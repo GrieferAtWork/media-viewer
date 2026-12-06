@@ -9,7 +9,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 |---|---|---|
 | 0 | T0.1 – T0.9 | the harness itself: negative probe, window/capture, config seam, fixtures, determinism, time budget, input injection, clock and stubs, dynamic buffers |
 | 0 | T0.10 – T0.24 | the utility layer (`src/app/util.c`): buffers, raw heap blocks, string duplication and UTF-8/wide conversion, formatted allocation, path helpers, module directory, absolute paths, file write/read, `file_open_read`, error slots, `dpi_scale`, the wide command line |
-| 1 | T1.1 – T1.17 | config defaults, `.ini` parsing, clamping, warnings, bindings, remembered geometry, window recreation without leaks, config locking |
+| 1 | T1.1 – T1.18 | config defaults, `.ini` parsing, clamping, warnings, bindings, derived rules over a whole file, remembered geometry, window recreation without leaks, config locking |
 | 2 | T2.1 – T2.16 | window shell: client size, background, flicker-free commit, fullscreen, DPI scaling, bar visibility, status text, closed-window controls |
 | 3 | T3.1 – T3.12 | format detection from headers and extensions, category filtering, loader routing, file names with non-ASCII characters |
 | 4 | T4.1 – T4.29 | still-image decoders (bmp/jpeg/png/tga/ppm/pgm/psd), alpha and 16-bit, error reporting, decode lifecycle, cancellation, frame-0 ownership |

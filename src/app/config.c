@@ -321,7 +321,10 @@ static bool parse_colour(const char* s, unsigned char rgb[3])
 }
 
 /* Derived rules: a value that follows from other keys is recomputed here so
-   every path (file load, UI setter) ends up in the same state. */
+   every path (file load, UI setter) ends up in the same state. It runs once
+   over the whole config, never per key: a rule like "bar-height is at least
+   button-height + 2 * bar-pad" cannot be judged while the file is still being
+   read, or the order of the lines decides the result. */
 static void normalize(void)
 {
     if (g_config.media_bg_alias) {
@@ -362,8 +365,9 @@ static void warn_keep(const KeyDef* k, int line, const char* fmt, ...)
 }
 
 /* Validate and store one key. Returns false when the text is unusable (the
-   old value is kept) after recording a warning. */
-static bool apply_value(const KeyDef* k, const char* text, int line)
+   old value is kept) after recording a warning. `derive` runs normalize()
+   afterwards; the .ini parser defers it until the whole file has been read. */
+static bool apply_value(const KeyDef* k, const char* text, int line, bool derive)
 {
     const void* p = (char*)&g_config + k->offset;
     bool changed = false;
@@ -499,7 +503,7 @@ static bool apply_value(const KeyDef* k, const char* text, int line)
         g_config.window_position_known = true;
 
     if (changed) g_dirty = true;
-    normalize();
+    if (derive) normalize();
     return true;
 }
 
@@ -514,7 +518,7 @@ bool config_set(const char* key, const char* value)
         config_unlock();
         return false;
     }
-    bool ok = apply_value(k, value ? value : "", 0);
+    bool ok = apply_value(k, value ? value : "", 0, true);
     config_unlock();
     return ok;
 }
@@ -593,8 +597,9 @@ void config_reset(void)
     config_clear_warnings();
     g_config.window_position_known = false;   /* defaults are placeholders, not a position */
     for (int i = 0; i < KEY_COUNT; ++i)
-        apply_value(&g_keys[i], g_keys[i].def, 0);
+        apply_value(&g_keys[i], g_keys[i].def, 0, false);
 
+    normalize();
     g_dirty = false;
     config_unlock();
 }
@@ -740,7 +745,7 @@ bool config_load_file(const char* path)
                     const KeyDef* k = find_key(key);
                     if (!k) add_warning("line %d: unknown key '%s' (ignored)", line, key);
                     else {
-                        bool ok = apply_value(k, value, line);
+                        bool ok = apply_value(k, value, line, false);
 
                         /* The writer only emits window-x/window-y when a real
                            position exists, so a readable pair means one was
@@ -758,6 +763,9 @@ bool config_load_file(const char* path)
     }
 
     free(text);
+    /* Every key has been read, so the derived rules see the whole file: their
+       result does not depend on the order of the lines. */
+    normalize();
     g_dirty = false;
     config_unlock();
     return true;

@@ -1015,6 +1015,53 @@ static void t1_17_lock_serializes_reads_and_writes(void)
     config_reset();
 }
 
+/* --------------------------------------------------------------- T1.18 */
+
+/* Derived rules run after the whole file is read, so a key is never clamped
+   against a default that a later line of the same file overrides. */
+static void t1_18_derived_rules_after_the_whole_file(void)
+{
+    start_config("t1-18.ini");
+
+    /* bar-height is the first line: at that point bar-pad and button-height
+       are still the defaults, and the band rule must not fire yet. */
+    write_ini(config_path(),
+             "bar-height=24\n"
+             "bar-pad=0\n"
+             "button-height=24\n");
+
+    expect(config_load_file(config_path()), "the file did not load: %s",
+           util_last_error());
+    expect(config_warning_count() == 0, "a valid file produced %d warnings",
+           config_warning_count());
+
+    expect(config()->bar_pad == 0, "bar-pad is %d", config()->bar_pad);
+    expect(config()->button_h == 24, "button-height is %d", config()->button_h);
+    expect(config()->bar_height == 24,
+           "bar-height became %d, expected the written 24 (button %d + 2 x pad %d)",
+           config()->bar_height, config()->button_h, config()->bar_pad);
+
+    /* Reordering the same three lines gives the same result. */
+    write_ini(config_path(),
+             "button-height=24\n"
+             "bar-height=24\n"
+             "bar-pad=0\n");
+    expect(config_load_file(config_path()), "the reordered file did not load");
+    expect(config()->bar_height == 24, "the reordered file gave a bar height of %d",
+           config()->bar_height);
+
+    /* The rule still grows a band that is genuinely too short. */
+    write_ini(config_path(),
+             "bar-height=1\n"
+             "button-height=20\n"
+             "bar-pad=3\n");
+    expect(config_load_file(config_path()), "the short-band file did not load");
+    expect(config()->bar_height == 26, "bar-height 1 grew to %d, expected 26",
+           config()->bar_height);
+
+    config_reset();
+}
+
 /* ------------------------------------------------------------ registration */
 
 const Test phase1_tests[] = {
@@ -1035,5 +1082,6 @@ const Test phase1_tests[] = {
     { "T1.15", "values that do not fit are rejected", t1_15_values_that_do_not_fit },
     { "T1.16", "recreating the window leaks no GDI objects", t1_16_window_recreation_leak },
     { "T1.17", "loader threads read the config through the lock", t1_17_lock_serializes_reads_and_writes },
+    { "T1.18", "derived rules see the whole file, not just the lines read so far", t1_18_derived_rules_after_the_whole_file },
     { NULL, NULL, NULL },   /* end of table */
 };

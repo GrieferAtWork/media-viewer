@@ -162,7 +162,8 @@ command carries.
 
 ## Derived rules
 
-`normalize()` runs after every accepted value, so all paths end in the same state:
+`normalize()` runs once over the whole config — after a `.ini` has been read in
+full and after every accepted setter value — so all paths end in the same state:
 
 - `media-background` set to the literal `display-background` records an alias:
   the media colour then tracks the display background and is written back as the
