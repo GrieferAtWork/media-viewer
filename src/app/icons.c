@@ -22,6 +22,7 @@ static const int g_icon_ids[CMD_COUNT] = {
     CMD_ICON_PREV,           /* CMD_PREV              */
     CMD_ICON_NEXT,           /* CMD_NEXT              */
     CMD_ICON_FULLSCREEN,     /* CMD_TOGGLE_FULLSCREEN */
+    CMD_ICON_ENTER_FULLSCREEN,/* CMD_ENTER_FULLSCREEN  */
     CMD_ICON_EXIT_FULLSCREEN,/* CMD_EXIT_FULLSCREEN   */
     CMD_ICON_RENAME,         /* CMD_RENAME            */
     CMD_ICON_SHOW_IN_EXPLORER,/* CMD_SHOW_IN_EXPLORER */

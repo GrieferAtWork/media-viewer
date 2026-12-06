@@ -337,15 +337,19 @@ it and `window_menu_show(win, x, y)` is how the gesture opens it. The popup is r
 whenever it is shown or inspected, so its entries match the media on screen.
 
 `ui_menu.c` builds the popup in `Command` order: every command with a label, whether or
-not it has a trigger. Entries the current media cannot carry — no view-order neighbour, no
-fullscreen to leave, nothing on screen to pan or zoom (`media_can_display()`, false for a
-failed load), pure text where zooming means nothing — are `MF_GRAYED`; "Open in default
+not it has a trigger — `CMD_ENTER_FULLSCREEN` and the four zoom rules
+(`CMD_ZOOM_AUTO`/`CMD_ZOOM_FIT`/`CMD_ZOOM_FILL`/`CMD_ZOOM_HUNDRED`) have no trigger and are
+reached only through the menu. Entries the current media cannot carry — no view-order
+neighbour, no fullscreen to enter or leave, nothing on screen to pan or zoom
+(`media_can_display()`, false for a failed load), pure text where zooming means nothing —
+are `MF_GRAYED`; "Open in default
 program", "Reload", "Show in Explorer", "Rename file", "Copy filename", "Copy reference"
 and "Move to trash" are greyed only when there is no file. Commands belonging to a dialog
 that isn't open (rename Confirm/Cancel) have no label and never appear. A greyed entry
 gets no click from the system, is painted with ink dimmed towards the menu background, and
 `test_ui_menu_item_enabled(menu, index)` reports it. Item ids are `MENU_COMMAND_BASE +
-Command`, as are the error view's "Open Externally" and "Retry" buttons.
+Command`, as are the error view's "Open Externally" and "Retry" buttons. The glyph of the
+zoom-rule entry whose rule the media is under sits on a tinted square (`doc/icons.md`).
 
 - "Copy filename" writes `heap_absolute_path(media_current_path(render_media()))` to the
   clipboard as `CF_UNICODETEXT` via `copy_to_clipboard()` (`stubs.c`).

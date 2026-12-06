@@ -47,7 +47,11 @@
 #define CMD_ICON_ZOOM_HUNDRED     33
 #define CMD_ICON_ZOOM_CUSTOM      34
 
+/* The glyph of "Enter fullscreen": four arrows diverging towards the monitor's
+   corners. It belongs to no control-bar button, only to the menu entry. */
+#define CMD_ICON_ENTER_FULLSCREEN  35
+
 /* Highest icon resource id; the glyph cache in icons.c is sized by it. */
-#define ICON_ID_MAX               34
+#define ICON_ID_MAX               35
 
 #endif

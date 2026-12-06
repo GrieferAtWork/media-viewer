@@ -135,6 +135,15 @@ static void icon_fullscreen(Glyph* g)
     g_seg(g, 6.4, 13.6, 2.4, 13.6, 2.0); g_seg(g, 2.4, 13.6, 2.4, 9.6, 2.0);
 }
 
+static void icon_enter_fullscreen(Glyph* g)
+{
+    /* Four arrows diverging towards the corners of the monitor. */
+    g_arrow(g, 7.0, 7.0, 2.4, 2.4, 1.9);
+    g_arrow(g, 9.0, 7.0, 13.6, 2.4, 1.9);
+    g_arrow(g, 9.0, 9.0, 13.6, 13.6, 1.9);
+    g_arrow(g, 7.0, 9.0, 2.4, 13.6, 1.9);
+}
+
 static void icon_exit_fullscreen(Glyph* g)
 {
     /* Four arrows converging on the centre. */
@@ -499,6 +508,7 @@ static void icon_app(Glyph* g)
 static void build_prev(Glyph* g, int d)             { (void)d; icon_prev(g); }
 static void build_next(Glyph* g, int d)            { (void)d; icon_next(g); }
 static void build_fs(Glyph* g, int d)              { (void)d; icon_fullscreen(g); }
+static void build_enterfs(Glyph* g, int d)         { (void)d; icon_enter_fullscreen(g); }
 static void build_exitfs(Glyph* g, int d)          { (void)d; icon_exit_fullscreen(g); }
 static void build_rename(Glyph* g, int d)          { (void)d; icon_rename(g); }
 static void build_folder(Glyph* g, int d)          { (void)d; icon_folder(g); }
@@ -538,6 +548,7 @@ const IconDef ICONS[] = {
     { "cmd-prev",             "Previous",                0, NULL,           build_prev     },
     { "cmd-next",             "Next",                    0, NULL,           build_next     },
     { "cmd-fullscreen",       "Fullscreen",              0, NULL,           build_fs       },
+    { "cmd-enter-fullscreen", "Enter fullscreen",        0, NULL,           build_enterfs  },
     { "cmd-exit-fullscreen",  "Exit fullscreen",         0, NULL,           build_exitfs   },
     { "cmd-rename",           "Rename file",             0, NULL,           build_rename   },
     { "cmd-show-in-explorer", "Show in Explorer",        0, NULL,           build_folder   },

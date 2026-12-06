@@ -174,6 +174,7 @@ void input_execute_command(Window* win, Command cmd)
 
     switch (cmd) {
         case CMD_TOGGLE_FULLSCREEN: window_toggle_fullscreen(win); break;
+        case CMD_ENTER_FULLSCREEN:  window_set_fullscreen(win, true);  break;
         case CMD_EXIT_FULLSCREEN:   window_set_fullscreen(win, false); break;
         case CMD_PREV:              render_go_prev(window_render(win)); break;
         case CMD_NEXT:              render_go_next(window_render(win)); break;

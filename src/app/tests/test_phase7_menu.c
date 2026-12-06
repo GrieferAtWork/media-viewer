@@ -34,38 +34,46 @@
 /* Every command with a label is on the menu; the media-gated ones (play/pause,
    the frame steps, the volume trio) only when the media on screen can use them.
    A command whose triggers are all removed stays on the menu if the media
-   supports the action. */
+   supports the action. The zoom rules and "Enter fullscreen" carry no binding:
+   the menu is their only trigger. */
 static void t7_11_menu_items(Window* win)
 {
-    static const Command always[] = {
+    static const Command bound[] = {
         CMD_PREV, CMD_NEXT, CMD_TOGGLE_FULLSCREEN, CMD_EXIT_FULLSCREEN, CMD_RENAME,
         CMD_SHOW_IN_EXPLORER, CMD_ZOOM_CYCLE, CMD_ZOOM_IN, CMD_ZOOM_OUT,
         CMD_PAN_LEFT, CMD_PAN_RIGHT, CMD_PAN_UP, CMD_PAN_DOWN,
         CMD_SETTINGS, CMD_OPEN_EXTERNALLY, CMD_RELOAD, CMD_COPY_FILENAME, CMD_COPY_REFERENCE,
         CMD_MOVE_TO_TRASH, CMD_CLOSE_APP
     };
+    static const Command unbound[] = {
+        CMD_ENTER_FULLSCREEN, CMD_ZOOM_AUTO, CMD_ZOOM_FIT, CMD_ZOOM_FILL, CMD_ZOOM_HUNDRED
+    };
     static const Command gated[] = {
         CMD_PLAY_PAUSE, CMD_PREV_FRAME, CMD_NEXT_FRAME,
         CMD_SEEK_BACK, CMD_SEEK_FORWARD,
         CMD_VOLUME_UP, CMD_VOLUME_DOWN, CMD_VOLUME_MUTE
     };
-    const int always_n = (int)countof(always);
-    const int gated_n  = (int)countof(gated);
+    const int bound_n   = (int)countof(bound);
+    const int unbound_n = (int)countof(unbound);
+    const int gated_n   = (int)countof(gated);
 
-    for (size_t i = 0; i != always_n; ++i)
-        expect(test_config_binding_count(always[i]) > 0,
-               "command %d has no default binding", (int)always[i]);
+    for (size_t i = 0; i != bound_n; ++i)
+        expect(test_config_binding_count(bound[i]) > 0,
+               "command %d has no default binding", (int)bound[i]);
 
     Frame* still = test_scene(win, "seed8.png", 400, 300);
     test_frame_free(still);
     int items = test_ui_menu_item_count(window_menu(win));
-    expect(items == always_n,
+    expect(items == bound_n + unbound_n,
            "a still image without audio has %d menu entries, expected %d",
-           items, always_n);
+           items, bound_n + unbound_n);
 
-    for (size_t i = 0; i != always_n; ++i)
-        expect(p7_menu_index_of(win, always[i]) >= 0,
-               "the menu is missing command %d", (int)always[i]);
+    for (size_t i = 0; i != bound_n; ++i)
+        expect(p7_menu_index_of(win, bound[i]) >= 0,
+               "the menu is missing command %d", (int)bound[i]);
+    for (size_t i = 0; i != unbound_n; ++i)
+        expect(p7_menu_index_of(win, unbound[i]) >= 0,
+               "the menu is missing command %d", (int)unbound[i]);
     for (size_t i = 0; i != gated_n; ++i)
         expect(p7_menu_index_of(win, gated[i]) < 0,
                "a still image offers the media-only command %d", (int)gated[i]);
@@ -80,9 +88,9 @@ static void t7_11_menu_items(Window* win)
     Frame* movie = test_scene(win, "video_av.mkv", 400, 300);
     test_frame_free(movie);
     items = test_ui_menu_item_count(window_menu(win));
-    expect(items == always_n + gated_n,
+    expect(items == bound_n + unbound_n + gated_n,
            "with animation and audio the menu has %d entries, expected %d",
-           items, always_n + gated_n);
+           items, bound_n + unbound_n + gated_n);
 
     expect(p7_menu_index_of(win, CMD_PLAY_PAUSE)    >= 0, "a playing video has no Play/pause entry");
     expect(p7_menu_index_of(win, CMD_PREV_FRAME)    >= 0, "a video has no Previous frame entry");
@@ -206,8 +214,9 @@ static void t7_45_unusable_menu_entries_are_greyed(Window* win)
     int prev_at  = p7_menu_index_of(win, CMD_PREV);
     int next_at  = p7_menu_index_of(win, CMD_NEXT);
     int toggle_at = p7_menu_index_of(win, CMD_TOGGLE_FULLSCREEN);
+    int enter_at  = p7_menu_index_of(win, CMD_ENTER_FULLSCREEN);
     int exit_at  = p7_menu_index_of(win, CMD_EXIT_FULLSCREEN);
-    expect(prev_at >= 0 && next_at >= 0 && toggle_at >= 0 && exit_at >= 0,
+    expect(prev_at >= 0 && next_at >= 0 && toggle_at >= 0 && enter_at >= 0 && exit_at >= 0,
            "the menu is missing a navigation entry");
 
     /* Outside fullscreen: "Exit fullscreen" is there, but cannot be used. */
@@ -221,12 +230,28 @@ static void t7_45_unusable_menu_entries_are_greyed(Window* win)
            test_input_command_exec_count(CMD_EXIT_FULLSCREEN) - exit_before);
     expect(!window_is_fullscreen(win), "the greyed entry changed the fullscreen state");
 
-    /* The toggle is always usable: it flips the state either way. */
+    /* Outside fullscreen both the toggle and "Enter fullscreen" are usable, and
+       each of them enters fullscreen. */
     expect(test_ui_menu_item_enabled(window_menu(win), toggle_at), "the Fullscreen entry is greyed");
+    expect(test_ui_menu_item_enabled(window_menu(win), enter_at), "the Enter fullscreen entry is greyed");
+    expect(test_ui_menu_invoke(window_menu(win), enter_at), "the Enter fullscreen entry could not be invoked");
+    expect(window_is_fullscreen(win), "the Enter fullscreen entry did not enter fullscreen");
+    expect(test_ui_menu_invoke(window_menu(win), toggle_at), "the Fullscreen entry could not be invoked");
+    expect(!window_is_fullscreen(win), "the Fullscreen entry did not leave fullscreen");
+
+    /* Inside fullscreen the toggle is still usable, "Enter fullscreen" is not. */
     expect(test_ui_menu_invoke(window_menu(win), toggle_at), "the Fullscreen entry could not be invoked");
     expect(window_is_fullscreen(win), "the Fullscreen entry did not enter fullscreen");
+    expect(!test_ui_menu_item_enabled(window_menu(win), enter_at),
+          "Enter fullscreen is enabled although the window is fullscreen");
+    int enter_before = test_input_command_exec_count(CMD_ENTER_FULLSCREEN);
+    expect(!test_ui_menu_invoke(window_menu(win), enter_at), "the greyed Enter fullscreen entry was invoked");
+    expect(test_input_command_exec_count(CMD_ENTER_FULLSCREEN) == enter_before,
+           "the greyed Enter fullscreen entry ran %d commands",
+           test_input_command_exec_count(CMD_ENTER_FULLSCREEN) - enter_before);
+    expect(window_is_fullscreen(win), "the greyed Enter fullscreen entry left fullscreen");
 
-    /* Inside fullscreen the entry is usable and leaves it. */
+    /* Inside fullscreen the exit entry is usable and leaves it. */
     expect(test_ui_menu_item_enabled(window_menu(win), exit_at), "Exit fullscreen is greyed inside fullscreen");
     expect(test_ui_menu_invoke(window_menu(win), exit_at), "the Exit fullscreen entry could not be invoked");
     expect(test_input_command_exec_count(CMD_EXIT_FULLSCREEN) == exit_before + 1,
@@ -262,7 +287,9 @@ static void t7_45_unusable_menu_entries_are_greyed(Window* win)
 
     long long zn = 0, zd = 0;
     transform_zoom_rational(media_view(render_media(window_render(win))), &zn, &zd);
-    static const Command zoom_cmds[] = { CMD_ZOOM_CYCLE, CMD_ZOOM_IN, CMD_ZOOM_OUT };
+    static const Command zoom_cmds[] = { CMD_ZOOM_CYCLE, CMD_ZOOM_AUTO, CMD_ZOOM_FIT,
+                                         CMD_ZOOM_FILL, CMD_ZOOM_HUNDRED,
+                                         CMD_ZOOM_IN, CMD_ZOOM_OUT };
     for (size_t i = 0; i < countof(zoom_cmds); ++i) {
         int at = p7_menu_index_of(win, zoom_cmds[i]);
         expect(at >= 0, "the menu has no entry for command %d", (int)zoom_cmds[i]);
@@ -578,6 +605,57 @@ static void t7_65_menu_instances_are_independent(Window* win)
            "the window's menu lost entries with the other menus gone");
 }
 
+/* -------------------------------------------------------------- T7.92 */
+
+/* Each zoom-rule entry runs its own rule and carries the mark of the rule in
+   effect: exactly one of the four is marked, and a custom level marks none. */
+static void t7_92_zoom_rule_entries_set_and_mark_the_rule(Window* win)
+{
+    p7_bar_always();
+    Frame* f = test_scene(win, "media100x50.ppm", 600, 400);
+
+    static const Command rules[] = { CMD_ZOOM_AUTO, CMD_ZOOM_FIT, CMD_ZOOM_FILL, CMD_ZOOM_HUNDRED };
+    static const ZoomMode modes[] = { ZOOM_AUTO_FIT, ZOOM_FIT, ZOOM_FILL, ZOOM_HUNDRED };
+    const size_t n = countof(rules);
+
+    for (size_t i = 0; i < n; ++i) {
+        int at = p7_menu_index_of(win, rules[i]);
+        expect(at >= 0, "the menu has no entry for command %d", (int)rules[i]);
+        expect(test_ui_menu_item_enabled(window_menu(win), at),
+               "the zoom entry \"%s\" is greyed with media on screen",
+               test_ui_menu_item_text(window_menu(win), at));
+
+        expect(test_ui_menu_invoke(window_menu(win), at), "the entry \"%s\" could not be invoked",
+               test_ui_menu_item_text(window_menu(win), at));
+
+        ZoomMode mode = transform_mode(media_view(render_media(window_render(win))));
+        expect(mode == modes[i], "the entry \"%s\" ends in rule %d, expected %d",
+               test_ui_menu_item_text(window_menu(win), at), (int)mode, (int)modes[i]);
+
+        int marked = 0;
+        for (size_t j = 0; j < n; ++j)
+            if (test_ui_menu_item_active(window_menu(win), p7_menu_index_of(win, rules[j]))) ++marked;
+        expect(marked == 1, "%d of the four zoom entries are marked while rule %d is in effect",
+               marked, (int)rules[i]);
+    }
+
+    /* A level of its own marks none of them. */
+    config_set("zoom-step", "0.5");
+    expect(test_ui_menu_invoke(window_menu(win), p7_menu_index_of(win, CMD_ZOOM_HUNDRED)),
+           "the 100% entry could not be invoked");
+    expect(test_ui_menu_invoke(window_menu(win), p7_menu_index_of(win, CMD_ZOOM_IN)),
+           "the zoom-in entry could not be invoked");
+    ZoomMode custom = transform_mode(media_view(render_media(window_render(win))));
+    expect(custom == ZOOM_CUSTOM, "a zoom step left rule %d", (int)custom);
+    for (size_t j = 0; j < n; ++j)
+        expect(!test_ui_menu_item_active(window_menu(win), p7_menu_index_of(win, rules[j])),
+               "the entry \"%s\" is marked under a custom level",
+               test_ui_menu_item_text(window_menu(win), p7_menu_index_of(win, rules[j])));
+    config_set("zoom-step", "0.1");
+
+    test_close_scene(win, f);
+}
+
 /* ------------------------------------------------------ registration */
 
 const Test phase7_menu_tests[] = {
@@ -589,5 +667,6 @@ const Test phase7_menu_tests[] = {
     INTEGRATION_TEST("T7.52", "Copy filename puts the current file's absolute path on the clipboard", t7_52_menu_copy_filename),
     INTEGRATION_TEST("T7.53", "mute is a soft override over the volume level", t7_53_mute_is_a_soft_override),
     INTEGRATION_TEST("T7.65", "two menus created at once are separate objects", t7_65_menu_instances_are_independent),
+    INTEGRATION_TEST("T7.92", "the zoom-rule entries set their rule and mark the one in effect", t7_92_zoom_rule_entries_set_and_mark_the_rule),
     TEST_TABLE_END,
 };

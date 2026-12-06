@@ -686,13 +686,18 @@ static void t7_34_menu_entries(Window* win)
         int br, bg, bb;
         surface_pixel(&s, 0, 0, &br, &bg, &bb);
 
+        /* The face right outside the glyph box: the menu background, or the
+           tinted square an active zoom rule carries behind its glyph. */
+        int fr, fg, fb;
+        surface_pixel(&s, gx - 1, gy - 1, &fr, &fg, &fb);
+
         int ink = 0, mismatch = 0;
         for (int y = 0; y < gs; ++y) {
             for (int x = 0; x < gs; ++x) {
                 int r, g, b;
                 surface_pixel(&s, gx + x, gy + y, &r, &g, &b);
                 if (!mask[(size_t)y * gs + x]) {
-                    if (r != br || g != bg || b != bb) ++mismatch;
+                    if (r != fr || g != fg || b != fb) ++mismatch;
                 } else if (r != br || g != bg || b != bb) {
                     ++ink;
                 }
@@ -856,6 +861,82 @@ static void t7_46_greyed_menu_entries_are_dimmed(Window* win)
     test_close_scene(win, f);
 }
 
+/* --------------------------------------------------------------- T7.93 */
+
+/* Ink inside the square drawn behind entry `index`'s glyph, outside the glyph
+    mask itself: 0 when the entry carries no mark. */
+static int menu_entry_mark_ink(Window* win, int index)
+{
+    MEASUREITEMSTRUCT mis;
+    memset(&mis, 0, sizeof(mis));
+    mis.CtlType = ODT_MENU;
+    mis.itemID  = (UINT)(MENU_COMMAND_BASE + test_ui_menu_item_command(window_menu(win), index));
+    ui_menu_measure_item(window_menu(win), &mis);
+    int w = (int)mis.itemWidth, h = (int)mis.itemHeight;
+
+    int gx, gy, gs;
+    if (!test_ui_menu_item_glyph(window_menu(win), index, &gx, &gy, &gs)) return 0;
+
+    unsigned char mask[64 * 64];
+    if (!test_icon_mask(test_ui_menu_item_command(window_menu(win), index), gs, mask)) return 0;
+
+    Surface s;
+    if (!surface_open(w, h, 0, 0, 0, &s)) return 0;
+    draw_menu_item(win, index, &s, w, h, 0);
+
+    int br, bg, bb;
+    surface_pixel(&s, 0, 0, &br, &bg, &bb);
+
+    int dpi = (int)window_dpi(win);
+    int pad = dpi_scale(2, dpi);
+
+    int ink = 0;
+    for (int y = gy - pad; y < gy + gs + pad; ++y) {
+        for (int x = gx - pad; x < gx + gs + pad; ++x) {
+            if (mask[(size_t)(y - gy) * gs + (x - gx)]) continue;   /* glyph ink */
+            int r, g, b;
+            surface_pixel(&s, x, y, &r, &g, &b);
+            if (r != br || g != bg || b != bb) ++ink;
+        }
+    }
+
+    surface_close(&s);
+    return ink;
+}
+
+/* Only the zoom-rule entry whose rule the media is under paints a tinted square
+   behind its glyph; the mark moves with the rule. */
+static void t7_93_the_active_zoom_rule_is_marked(Window* win)
+{
+    p7_bar_always();
+    Frame* f = test_scene(win, "media100x50.ppm", 600, 400);
+
+    static const Command rules[] = { CMD_ZOOM_AUTO, CMD_ZOOM_FIT, CMD_ZOOM_FILL, CMD_ZOOM_HUNDRED };
+    const size_t n = countof(rules);
+
+    for (size_t i = 0; i < n; ++i) {
+        input_execute_command(win, rules[i]);
+
+        int marked = 0;
+        for (size_t j = 0; j < n; ++j) {
+            int at = p7_menu_index_of(win, rules[j]);
+            expect(at >= 0, "the menu has no entry for command %d", (int)rules[j]);
+
+            int ink = menu_entry_mark_ink(win, at);
+            bool active = test_ui_menu_item_active(window_menu(win), at);
+            expect(active == (ink > 0),
+                   "entry \"%s\" is %s but paints %d marked px",
+                   test_ui_menu_item_text(window_menu(win), at),
+                   active ? "active" : "inactive", ink);
+            if (ink > 0) ++marked;
+        }
+        expect(marked == 1, "%d zoom-rule entries are marked while rule %d is in effect",
+               marked, (int)rules[i]);
+    }
+
+    test_close_scene(win, f);
+}
+
 /* --------------------------------------------------------------- T7.63 */
 
 /* The width in pixels of an icon's colour image. */
@@ -1000,6 +1081,7 @@ const Test phase7_icon_tests[] = {
     INTEGRATION_TEST("T7.36", "drawing glyphs leaves no GDI objects behind", t7_36_glyph_drawing_leaks_nothing),
     INTEGRATION_TEST("T7.82", "the time label is lettered inside its text width", t7_82_time_label_is_lettered),
     INTEGRATION_TEST("T7.46", "a greyed menu entry is painted dimmed", t7_46_greyed_menu_entries_are_dimmed),
+    INTEGRATION_TEST("T7.93", "the zoom-rule entry in effect is painted with a tinted square behind its glyph", t7_93_the_active_zoom_rule_is_marked),
     INTEGRATION_TEST("T7.63", "the exe carries an application icon and the window class uses it", t7_63_application_icon_is_registered),
     INTEGRATION_TEST("T7.64", "the window icons match the icon sizes of the monitor DPI", t7_64_window_icons_follow_the_monitor_dpi),
     UNIT_TEST("T7.87", "the seek glyphs point the way the run jumps", t7_87_seek_glyphs_point_the_right_way),

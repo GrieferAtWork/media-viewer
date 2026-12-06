@@ -62,6 +62,10 @@ const char* test_ui_menu_item_text(UIMenu* menu, int index);    /* the entry's l
 Command     test_ui_menu_item_command(UIMenu* menu, int index); /* the entry's command, or CMD_NONE */
 bool        test_ui_menu_item_enabled(UIMenu* menu, int index); /* false for a greyed entry        */
 
+/* true when entry `index` is a zoom rule the media on screen is under: its glyph
+   is drawn on a tinted square. */
+bool        test_ui_menu_item_active(UIMenu* menu, int index);
+
 /* Where the glyph of entry `index` sits inside that entry (device px, relative
    to the entry's rectangle). */
 bool test_ui_menu_item_glyph(UIMenu* menu, int index, int* x, int* y, int* size);

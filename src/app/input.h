@@ -30,6 +30,7 @@ typedef enum Command {
 
     /* Window */
     CMD_TOGGLE_FULLSCREEN,     /* F11, the bar button, double-click */
+    CMD_ENTER_FULLSCREEN,      /* the menu entry: fullscreen only when not in it  */
     CMD_EXIT_FULLSCREEN,       /* ESC */
     CMD_RENAME,
     CMD_SHOW_IN_EXPLORER,

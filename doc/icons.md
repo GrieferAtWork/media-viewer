@@ -13,11 +13,12 @@ have no glyph and no id. `src/app/icons.c` maps each `Command` to its id, and
 (`LookupIconIdFromDirectoryEx`) and caches it per id — the resource data is part of
 the executable image and is used in place. The cache is sized by `ICON_ID_MAX`.
 
-Five ids belong to no command: `CMD_ICON_ZOOM_AUTO`, `CMD_ICON_ZOOM_FIT`,
+Five ids have no control-bar button: `CMD_ICON_ZOOM_AUTO`, `CMD_ICON_ZOOM_FIT`,
 `CMD_ICON_ZOOM_FILL`, `CMD_ICON_ZOOM_HUNDRED` and `CMD_ICON_ZOOM_CUSTOM`. They are the
 glyphs of the zoom rules, drawn by the zoom button through
 `icon_id_for_zoom_mode(ZoomMode)` (the four special modes) and the custom mark for a
-level of its own.
+level of its own; the four rule commands carry them in the right-click menu.
+`CMD_ICON_ENTER_FULLSCREEN` belongs to the menu-only `CMD_ENTER_FULLSCREEN`.
 
 ## The zoom-rule glyphs
 
@@ -94,3 +95,7 @@ entries both use that amount.
   vertically centred. Entry width = left margin + glyph + `MENU_GAP_LOGICAL` 8 +
   label + `MENU_RIGHT_LOGICAL` 8; height = glyph + 2 × `MENU_ITEM_PAD_LOGICAL` 4.
   `test_ui_menu_item_glyph(menu, index)` reports the box.
+  A zoom-rule entry whose rule the media on screen is under draws a square behind
+  its glyph: `MENU_ACTIVE_PAD_LOGICAL` = 2 logical px of clearance around the
+  glyph, filled with the menu background mixed `MENU_ACTIVE_TINT` = 30 percent
+  towards the entry's ink. `test_ui_menu_item_active(menu, index)` reports it.

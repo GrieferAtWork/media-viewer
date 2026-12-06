@@ -13,6 +13,7 @@
 #include "media.h"
 #include "render.h"
 #include "vieworder.h"
+#include "transform.h"
 
 /* --------------------------------------------------------------------------
    The right-click menu: every command with a label gets an entry, so the menu and
@@ -28,6 +29,12 @@
 #define MENU_GAP_LOGICAL       8
 #define MENU_RIGHT_LOGICAL     8
 
+/* The square drawn behind the glyph of a zoom rule that is in effect: `pad`
+   logical px of clearance around the glyph, tinted `tint` percent towards the
+   ink. */
+#define MENU_ACTIVE_PAD_LOGICAL 2
+#define MENU_ACTIVE_TINT        30
+
 /* Labels are ASCII: every one is a static literal handed out as-is. */
 const char* ui_menu_label(Command cmd)
 {
@@ -35,10 +42,15 @@ const char* ui_menu_label(Command cmd)
         case CMD_PREV:              return "Previous";
         case CMD_NEXT:              return "Next";
         case CMD_TOGGLE_FULLSCREEN: return "Fullscreen";
+        case CMD_ENTER_FULLSCREEN:  return "Enter fullscreen";
         case CMD_EXIT_FULLSCREEN:   return "Exit fullscreen";
         case CMD_RENAME:            return "Rename file";
         case CMD_SHOW_IN_EXPLORER:  return "Show in Explorer";
         case CMD_ZOOM_CYCLE:        return "Zoom: fit / fill / 100%";
+        case CMD_ZOOM_AUTO:         return "Zoom: auto-fit";
+        case CMD_ZOOM_FIT:          return "Zoom: fit";
+        case CMD_ZOOM_FILL:         return "Zoom: fill";
+        case CMD_ZOOM_HUNDRED:      return "Zoom: 100%";
         case CMD_ZOOM_IN:           return "Zoom in";
         case CMD_ZOOM_OUT:          return "Zoom out";
         case CMD_PAN_LEFT:          return "Pan left";
@@ -84,9 +96,9 @@ static bool menu_action_shown(const UIMenu* m, Command cmd)
 }
 
 /* An entry is clickable only when the current state carries it: no neighbour, no
-   fullscreen to leave, nothing on screen to pan or zoom. Reloading, opening a file
-   externally, revealing it in Explorer, renaming it and copying its name need only
-   the file. */
+   fullscreen to enter or leave, nothing on screen to pan or zoom. Reloading,
+   opening a file externally, revealing it in Explorer, renaming it and copying its
+   name need only the file. */
 static bool menu_action_clickable(const UIMenu* m, Command cmd)
 {
     Render* r = window_render(m->_owner_window);
@@ -96,8 +108,14 @@ static bool menu_action_clickable(const UIMenu* m, Command cmd)
     switch (cmd) {
         case CMD_PREV:            return vo_has_prev(window_view_order(m->_owner_window));
         case CMD_NEXT:            return vo_has_next(window_view_order(m->_owner_window));
-        case CMD_EXIT_FULLSCREEN: return window_is_fullscreen(m->_owner_window);
+        case CMD_TOGGLE_FULLSCREEN: return true;
+        case CMD_ENTER_FULLSCREEN:  return !window_is_fullscreen(m->_owner_window);
+        case CMD_EXIT_FULLSCREEN:   return window_is_fullscreen(m->_owner_window);
         case CMD_ZOOM_CYCLE:
+        case CMD_ZOOM_AUTO:
+        case CMD_ZOOM_FIT:
+        case CMD_ZOOM_FILL:
+        case CMD_ZOOM_HUNDRED:
         case CMD_ZOOM_IN:
         case CMD_ZOOM_OUT:        return viewable && media_kind(item) != KIND_TEXT;
         case CMD_PAN_LEFT:
@@ -118,6 +136,25 @@ static bool menu_action_clickable(const UIMenu* m, Command cmd)
 static int menu_dpi(const UIMenu* m)
 {
     return (int)window_dpi(m->_owner_window);
+}
+
+/* true when `cmd` is one of the four zoom rules and the media on screen is under
+   exactly that rule. */
+static bool menu_rule_is_active(const UIMenu* m, Command cmd)
+{
+    if (cmd < CMD_ZOOM_AUTO || cmd > CMD_ZOOM_HUNDRED) return false;
+
+    Media* item = render_media(window_render(m->_owner_window));
+    if (!item || !media_can_display(item)) return false;
+
+    ZoomMode mode = transform_mode(media_view(item));
+    switch (cmd) {
+        case CMD_ZOOM_AUTO:    return mode == ZOOM_AUTO_FIT;
+        case CMD_ZOOM_FIT:     return mode == ZOOM_FIT;
+        case CMD_ZOOM_FILL:    return mode == ZOOM_FILL;
+        case CMD_ZOOM_HUNDRED: return mode == ZOOM_HUNDRED;
+        default:               return false;
+    }
 }
 
 /* The font the entries are lettered in: config ui-font at the owner's DPI. */
@@ -293,10 +330,24 @@ void ui_menu_draw_item(UIMenu* m, const DRAWITEMSTRUCT* dis)
     int gs = dpi_scale(MENU_ICON_LOGICAL, dpi);
     if (gs > h) gs = h;
 
+    int gx = r.left + dpi_scale(MENU_LEFT_LOGICAL, dpi);
+    int gy = r.top + (h - gs) / 2;
+
+    /* The zoom rule the media on screen is under: its glyph sits on a square
+       tinted towards the ink, so the four rule entries show which one is in
+       effect. */
+    if (menu_rule_is_active(m, cmd)) {
+        int pad = dpi_scale(MENU_ACTIVE_PAD_LOGICAL, dpi);
+        RECT face = { gx - pad, gy - pad, gx + gs + pad, gy + gs + pad };
+        HBRUSH face_brush = CreateSolidBrush(mix_colors(bg, ink, MENU_ACTIVE_TINT));
+        if (face_brush) {
+            FillRect(dis->hDC, &face, face_brush);
+            DeleteObject(face_brush);
+        }
+    }
+
     if (gs > 0)
-        icon_draw(dis->hDC, cmd,
-                  r.left + dpi_scale(MENU_LEFT_LOGICAL, dpi),
-                  r.top + (h - gs) / 2, gs,
+        icon_draw(dis->hDC, cmd, gx, gy, gs,
                   (unsigned char)((ink >> 16) & 0xFF),
                   (unsigned char)((ink >> 8) & 0xFF),
                   (unsigned char)(ink & 0xFF));
@@ -388,6 +439,14 @@ bool test_ui_menu_item_enabled(UIMenu* m, int index)
     Command cmd = test_ui_menu_item_command(m, index);
     if (cmd == CMD_NONE) return false;
     return menu_action_shown(m, cmd) && menu_action_clickable(m, cmd);
+}
+
+/* true when entry `index` is a zoom rule the media on screen is under: its glyph
+   is drawn on a tinted square. */
+bool test_ui_menu_item_active(UIMenu* m, int index)
+{
+    Command cmd = test_ui_menu_item_command(m, index);
+    return menu_rule_is_active(m, cmd);
 }
 
 /* Where an entry's glyph sits inside that entry (device px, relative to the
