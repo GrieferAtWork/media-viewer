@@ -11,16 +11,25 @@
   `dpi_scale(logical, dpi) = logical * dpi / 96`.
 - `window_set_size(w, h)` makes the **client** area exactly `w x h` device px: it
   measures the non-client border and adds it, retrying up to 3 times. Values
-  below 1 are clamped to 1. `window_set_size_logical()` scales first.
-  Windows clamps the geometry of a captioned window (a request for 1x1 ends up
-  at the OS minimum, e.g. 176x1 on this machine); the app never assumes the
-  request was honoured, it re-measures.
-- Fullscreen: style switches to `WS_POPUP` (no caption/borders) and the window
+  below 1 are clamped to 1. `window_set_size_logical()` scales first. The
+  correction attempts are shielded from rendering, and a render pass is issued
+  only when the client area actually changed. Windows clamps the geometry of a
+  captioned window (a request for 1x1 ends up at the OS minimum, e.g. 176x1 on
+  this machine); the app never assumes the request was honoured, it re-measures.
+- The window is created with `WS_CLIPCHILDREN`, so the composite blit (which
+  covers the whole client area) cannot paint over the control-bar buttons.
+- Fullscreen is a **toggle** (`window_toggle_fullscreen()`, bound to F11 and the
+  "fullscreen" bar button; a double-click on the window toggles it too, ESC always
+  leaves). The style switches to `WS_POPUP` (no caption/borders) and the window
   covers the monitor. The previous position, size, style and the bar's **master
   switch** (`ui_bar_master_visible()`, not the effective visibility) are restored
   on exit: a bar that was hidden by the media rule before entering fullscreen is
-  still available afterwards. Fullscreen geometry is not recorded in the config.
+  still available afterwards. The intermediate `WM_SIZE`/`WM_MOVE` messages of the
+  transition are shielded from rendering, so one toggle equals one render pass.
+  Fullscreen geometry is not recorded in the config.
 - `WM_SIZE` → `render_resize()` + `ui_invalidate()` (one render pass).
+  `WM_DPICHANGED` re-fits the window to the rect the system suggests
+  (`SetWindowPos` with that rect), which then delivers `WM_SIZE`.
   `WM_ERASEBKGND` returns 1: the system never erases, the composite covers
   everything. `WM_PAINT` blits the already-composited visible buffer.
 - `WM_MOUSEWHEEL` is the one mouse message whose `lParam` is in **screen**
@@ -45,15 +54,18 @@ ui_invalidate()  render_resize(if needed) + render_stage + render_commit + ui_ba
 it in one `memcpy`. A half-composed frame is therefore never observable: the
 visible content changes atomically. Buffers are heap-allocated per client size
 (`render_resize()` destroys and recreates them); there is no maximum size, and a
-client area of 0 (minimised) leaves the last usable buffers in place. If the
-stage allocation or the status-text conversion fails, the stage is zeroed and
-`g_pending` is cleared, so no partial frame can be committed.
+client area of 0 (minimised) leaves the last usable buffers in place. If the stage
+allocation fails, `g_pending` is cleared so no partial frame can be committed. A
+status text that cannot be converted to wide characters is dropped and reported
+through `util_set_error()`; the rest of the scene is still composited and
+published, so the window never freezes on the previous frame.
 
 Counters exist so "exactly one render pass" is an assertion, not an inference:
 `render_composite_count()`, `render_commit_count()`, `render_blit_count()`,
-`render_pending()`, `render_buffer_size()`. A resize only reallocates: one resize
-equals exactly one composite and one commit. `WM_PAINT` blits add to the blit
-count without committing, so `blits >= commits`.
+`render_pending()`, `render_buffer_size()`. A resize that actually changes the
+client area reallocates and produces exactly one composite and one commit; a
+request for the size already in place produces none. `WM_PAINT` blits add to the
+blit count without committing, so `blits >= commits`.
 
 `frame_capture()` copies the **visible** buffer as RGBA (DIBs are opaque, so alpha
 is 255). It reflects exactly what the BitBlt delivers, and works even though the
@@ -81,9 +93,11 @@ stay hidden afterwards). `ui_bar_master_visible()` reads that switch alone.
 
 The composite paints the media area as everything above the band - the whole
 client area when there is no band (`never`, or fullscreen). The placeholder /
-error status text belongs to the media area, so it is drawn in either case. If
-the status text cannot be converted to wide characters the stage is blanked and
-left uncommitted rather than half-composed.
+error status text belongs to the media area, so it is drawn in either case, and
+the media area is a hard boundary: the text is clipped to it (a window barely
+taller than the band shows a truncated line instead of text running over the
+band). When the band fills the whole client area there is no media area and no
+text is drawn.
 
 Geometry is `ui_bar_height() = dpi_scale(config bar-height, window_dpi())`, or 0
 when hidden. `ui_bar_band_height(client_h)` clamps that to the client area, so a

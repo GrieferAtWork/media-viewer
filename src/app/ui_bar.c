@@ -127,7 +127,7 @@ void ui_bar_create(void)
     if (g_bar_font)
         SendMessageW(g_fullscreen_btn, WM_SETFONT, (WPARAM)g_bar_font, TRUE);
 
-    ui_register_control("fullscreen", g_fullscreen_btn, cid, CMD_FULLSCREEN);
+    ui_register_control("fullscreen", g_fullscreen_btn, cid, CMD_TOGGLE_FULLSCREEN);
 }
 
 static void sync_control_visibility(int band_h)

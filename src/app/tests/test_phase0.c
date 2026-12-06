@@ -472,10 +472,10 @@ static void t0_7_input_injection(void)
            input_drag_end_x(), input_drag_end_y());
 
     /* Clicking the button dispatches its command. */
-    int fullscreen_before = input_command_exec_count(CMD_FULLSCREEN);
+    int fullscreen_before = input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
     expect(ui_click_button("fullscreen") == 1, "BM_CLICK on 'fullscreen' failed");
-    expect(input_command_exec_count(CMD_FULLSCREEN) == fullscreen_before + 1,
-           "clicking the button did not dispatch CMD_FULLSCREEN");
+    expect(input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == fullscreen_before + 1,
+           "clicking the button did not dispatch CMD_TOGGLE_FULLSCREEN");
     expect(window_is_fullscreen() == 1, "the window did not enter fullscreen");
 
     int mw = 0, mh = 0;
@@ -504,18 +504,17 @@ static void t0_7_input_injection(void)
            h == dpi_scale(config()->logical_h, window_dpi()),
            "after leaving fullscreen the client is %dx%d", w, h);
 
-    /* Double-click toggles fullscreen through the same dispatch path. */
-    int dbl_before = input_command_exec_count(CMD_FULLSCREEN);
+    /* Double-click toggles fullscreen through the same dispatch path as F11. */
+    int dbl_before = input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
     ui_mouse_double_click(50, 50);
     expect(window_is_fullscreen() == 1, "a double-click did not enter fullscreen");
-    expect(input_command_exec_count(CMD_FULLSCREEN) == dbl_before + 1,
-           "the double-click did not dispatch a fullscreen command");
+    expect(input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == dbl_before + 1,
+           "the double-click did not dispatch a fullscreen toggle");
 
-    int out_before = input_command_exec_count(CMD_EXIT_FULLSCREEN);
     ui_mouse_double_click(50, 50);
     expect(window_is_fullscreen() == 0, "a second double-click did not leave fullscreen");
-    expect(input_command_exec_count(CMD_EXIT_FULLSCREEN) == out_before + 1,
-           "the second double-click did not dispatch an exit-fullscreen command");
+    expect(input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == dbl_before + 2,
+           "the second double-click did not dispatch a fullscreen toggle");
 
     ui_mouse_move(120, 240);
     expect(input_cursor_x() == 120 && input_cursor_y() == 240,

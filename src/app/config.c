@@ -97,7 +97,7 @@ static KeyDef g_keys[] = {
 
     {"key-prev",              K_KEY,    "left",    BIND(CMD_PREV),               0, 0, 0, 0, {NULL}, 0, NULL},
     {"key-next",              K_KEY,    "right",   BIND(CMD_NEXT),               0, 0, 0, 0, {NULL}, 0, NULL},
-    {"key-fullscreen",        K_KEY,    "f11",     BIND(CMD_FULLSCREEN),         0, 0, 0, 0, {NULL}, 0, NULL},
+    {"key-fullscreen",        K_KEY,    "f11",     BIND(CMD_TOGGLE_FULLSCREEN),  0, 0, 0, 0, {NULL}, 0, NULL},
     {"key-exit-fullscreen",   K_KEY,    "esc",     BIND(CMD_EXIT_FULLSCREEN),    0, 0, 0, 0, {NULL}, 0, NULL},
     {"key-rename",            K_KEY,    "f2",      BIND(CMD_RENAME),             0, 0, 0, 0, {NULL}, 0, NULL},
     {"key-explorer",          K_KEY,    "l",       BIND(CMD_SHOW_IN_EXPLORER),   0, 0, 0, 0, {NULL}, 0, NULL},

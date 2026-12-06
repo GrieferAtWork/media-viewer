@@ -18,8 +18,8 @@ typedef enum Command {
     CMD_NONE = 0,
     CMD_PREV,
     CMD_NEXT,
-    CMD_FULLSCREEN,
-    CMD_EXIT_FULLSCREEN,
+    CMD_TOGGLE_FULLSCREEN,   /* F11, the bar button, double-click */
+    CMD_EXIT_FULLSCREEN,     /* ESC */
     CMD_RENAME,
     CMD_SHOW_IN_EXPLORER,
     CMD_ZOOM_CYCLE,
@@ -48,8 +48,9 @@ void input_shutdown(void);
 /* --- programmatic input injection (used by the self-test harness) --- */
 void input_pump(void);
 void ui_send_key(int vk);
-int  ui_click_button(const char* id);
+int  ui_click_button(const char* id);      /* 0 when the control is gone or hidden */
 HWND ui_control_by_id(const char* id);
+int  ui_control_is_shown(const char* id);   /* WS_VISIBLE bit of a registered control */
 void ui_mouse_move(int x, int y);
 void ui_mouse_wheel(int x, int y, int delta);
 void ui_mouse_click(int x, int y);          /* press+release, no movement */

@@ -68,7 +68,7 @@ void input_execute_command(Command cmd)
     g_command_counts[(int)cmd]++;
 
     switch (cmd) {
-        case CMD_FULLSCREEN:        window_set_fullscreen(1); break;
+        case CMD_TOGGLE_FULLSCREEN: window_toggle_fullscreen(); break;
         case CMD_EXIT_FULLSCREEN:   window_set_fullscreen(0); break;
         case CMD_SHOW_IN_EXPLORER:  show_in_explorer(NULL);   break;
         default:
@@ -126,12 +126,11 @@ void input_handle_mouse_up(int x, int y)
     g_drag_active  = 0;
 }
 
-/* Double-click toggles fullscreen (single click is play/pause later). */
+/* Double-click toggles fullscreen, exactly like F11 and the bar button. */
 void input_handle_double_click(int x, int y)
 {
     (void)x; (void)y;
-    input_execute_command(window_is_fullscreen() ? CMD_EXIT_FULLSCREEN
-                                                 : CMD_FULLSCREEN);
+    input_execute_command(CMD_TOGGLE_FULLSCREEN);
 }
 
 /* ------------------------------------------------------- control registry */
@@ -268,10 +267,21 @@ void ui_send_key(int vk)
     input_pump();
 }
 
+/* A control is "shown" when its WS_VISIBLE style bit is set. IsWindowVisible()
+   cannot be used: the harness never shows the top-level window, so every child
+   reports invisible no matter what the app did. */
+int ui_control_is_shown(const char* id)
+{
+    HWND h = ui_control_by_id(id);
+    if (!h || !IsWindow(h)) return 0;
+    return (GetWindowLongPtrW(h, GWL_STYLE) & WS_VISIBLE) != 0;
+}
+
 int ui_click_button(const char* id)
 {
     HWND btn = ui_control_by_id(id);
     if (!btn || !IsWindow(btn)) return 0;   /* the control is gone with its window */
+    if (!(GetWindowLongPtrW(btn, GWL_STYLE) & WS_VISIBLE)) return 0;  /* a hidden control cannot be clicked */
     SendMessageW(btn, BM_CLICK, 0, 0);
     input_pump();
     return 1;

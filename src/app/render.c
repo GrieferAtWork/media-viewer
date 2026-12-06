@@ -216,14 +216,15 @@ void render_stage(void)
     const Config* c = config();
     int w = g_buf_w, h = g_buf_h;
 
-    /* The text is converted before anything is drawn: if the conversion fails
-       the stage is blanked and left unpublished, instead of half-composed with
-       the counters still claiming that nothing happened. */
-    wchar_t* wide = (g_status && g_status[0]) ? wide_from_utf8(g_status) : NULL;
-    if (g_status && g_status[0] && !wide) {
-        memset(g_stage, 0, buffer_bytes());
-        g_pending = 0;
-        return;
+    /* The text is converted before anything is drawn, so a status string that
+       cannot be converted can never produce a half-composed frame. It is still
+       a complete scene without the text: blanking the stage would freeze the
+       window on whatever was visible before. */
+    wchar_t* wide = NULL;
+    if (g_status && g_status[0]) {
+        wide = wide_from_utf8(g_status);
+        if (!wide)
+            util_set_error("could not decode the status text \"%s\"", g_status);
     }
 
     /* Everything that is not media or UI is the display background. */
@@ -247,6 +248,11 @@ void render_stage(void)
         SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
         SetBkMode(dc, TRANSPARENT);
 
+        /* The media area is a hard boundary: when the window is shorter than
+           the font the text is clipped at the band instead of painting over it. */
+        SelectClipRgn(dc, NULL);
+        IntersectClipRect(dc, 0, 0, w, media_bottom);
+
         int len = (int)wcslen(wide);
         SIZE sz;
         GetTextExtentPoint32W(dc, wide, len, &sz);
@@ -255,6 +261,8 @@ void render_stage(void)
         if (cx < 0) cx = 0;
         if (cy < 0) cy = 0;
         TextOutW(dc, cx, cy, wide, len);
+
+        SelectClipRgn(dc, NULL);
     }
     free(wide);
 

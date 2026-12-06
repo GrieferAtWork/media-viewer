@@ -5,6 +5,8 @@
 #include "../util.h"
 #include "../window.h"
 #include "../render.h"
+#include "../config.h"
+#include "../input.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -273,6 +275,55 @@ static void init_paths(void)
 
 const char* selftest_dir(void)       { init_paths(); return g_selftest_dir; }
 const char* selftest_media_dir(void) { init_paths(); return g_media_dir; }
+
+/* ---------------------------------------------------------------- scene helpers
+   Shared by every UI test so a scene is always set up - and torn down - the
+   same way. Both call ui_invalidate(), so the composite is up to date before
+   the frame is captured.
+*/
+Frame* test_open_scene(int w, int h)
+{
+    window_set_size(w, h);
+    render_set_status_text(NULL);
+    ui_invalidate();
+    input_pump();
+    return frame_capture();
+}
+
+void test_close_scene(Frame* f)
+{
+    frame_free(f);
+    config_reset();
+    render_set_status_text("no media loaded");
+    window_set_size_logical(config()->logical_w, config()->logical_h);
+    ui_invalidate();
+}
+
+int test_control_shown(HWND h)
+{
+    if (!h) return 0;
+    return (GetWindowLongPtrW(h, GWL_STYLE) & WS_VISIBLE) != 0;
+}
+
+int test_ink_extent(const Frame* f, int y0, int y1, int* left, int* right)
+{
+    if (!f || y0 < 0 || y1 > f->h || y0 >= y1) return -1;
+    const Config* c = config();
+    int n = 0;
+    *left = f->w;
+    *right = -1;
+    for (int y = y0; y < y1; ++y)
+        for (int x = 0; x < f->w; ++x) {
+            int r, g, b, a;
+            if (!frame_px(f, x, y, &r, &g, &b, &a)) return -1;
+            if (r == c->display_bg[0] && g == c->display_bg[1] && b == c->display_bg[2])
+                continue;
+            ++n;
+            if (x < *left) *left = x;
+            if (x > *right) *right = x;
+        }
+    return n;
+}
 
 int test_run_all(int phase, const char* only_id)
 {

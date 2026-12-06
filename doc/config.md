@@ -16,13 +16,13 @@ One critical section guards the config. Every setter (`config_set*()`,
 itself, so a write is atomic and the derived rules in `normalize()` can never be
 observed half-applied.
 
-`config()` returns a pointer to the shared struct. The UI/main thread may read it
-without the lock, because it is the only writer. The image loader and the media
-view-order loader threads must briefly hold `config_lock()` / `config_unlock()`
-around a `config()` read, and copy any string they need while holding it — a
-setter frees and replaces the heap strings. Key names and defaults are static
-table data and need no lock. Critical sections are re-entrant, so a setter may be
-called while the same thread already holds the lock.
+`config()` returns a pointer to the shared struct. Only the UI/main thread ever
+calls a setter, so UI code reads `config()` directly, without the lock. The image
+loader and the media view-order loader threads never write: they must briefly hold
+`config_lock()` / `config_unlock()` around a `config()` read, and copy any string
+they need while holding it — a setter frees and replaces the heap strings. Key
+names and defaults are static table data and need no lock. Critical sections are
+re-entrant, so a setter may be called while the same thread already holds the lock.
 
 ## File
 

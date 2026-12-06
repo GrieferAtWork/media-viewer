@@ -26,6 +26,7 @@ static int  g_fullscreen = 0;
 static int  g_saved_x = 0, g_saved_y = 0, g_saved_w = 0, g_saved_h = 0;
 static LONG g_saved_style = 0;
 static int  g_saved_bar_master = 1;   /* bar master switch before fullscreen */
+static int  g_sizing = 0;             /* a resize is still being corrected */
 
 static const wchar_t WINDOW_CLASS[] = L"ImageViewerWindowClass";
 
@@ -93,14 +94,20 @@ void window_monitor_size(int* w, int* h)
 /* Make the *client* area exactly w x h device pixels. The non-client
    (border/title) size is measured rather than assumed, and degenerate values
    are clamped to 1 rather than rejected, so a 1x1 window is really created.
-   SetWindowPos delivers WM_SIZE, which resizes the render buffers and
-   repaints: exactly one render pass per resize. */
+   The correction attempts are shielded from rendering (g_sizing): every
+   SetWindowPos delivers WM_SIZE, so without the shield one resize could
+   composite several times. A render pass is issued only when the client area
+   actually changed. */
 void window_set_size(int w, int h)
 {
     if (!g_hwnd) return;
     if (w < 1) w = 1;
     if (h < 1) h = 1;
 
+    int before_w = 0, before_h = 0;
+    window_get_client_size(&before_w, &before_h);
+
+    g_sizing = 1;
     for (int attempt = 0; attempt < 3; ++attempt) {
         RECT outer, client;
         GetWindowRect(g_hwnd, &outer);
@@ -116,6 +123,14 @@ void window_set_size(int w, int h)
         window_get_client_size(&cw, &ch);
         if (cw == w && ch == h) break;
     }
+    g_sizing = 0;
+
+    /* A resize that changed nothing is a no-op: no WM_SIZE arrived, so there is
+       no reason to repaint. */
+    int after_w = 0, after_h = 0;
+    window_get_client_size(&after_w, &after_h);
+    if (after_w != before_w || after_h != before_h)
+        ui_invalidate();
 }
 
 void window_set_size_logical(int logical_w, int logical_h)
@@ -148,6 +163,10 @@ void window_set_fullscreen(int on)
            that follow must not be recorded as the window's own geometry. */
         g_fullscreen = 1;
 
+        /* One render pass for the whole transition: the style change and the
+           move/size that follow would otherwise composite several times. */
+        g_sizing = 1;
+
         /* True fullscreen means no caption, no borders: swap the style so the
            client area really is the whole monitor. */
         LONG popup = (g_saved_style & ~WS_OVERLAPPEDWINDOW) | WS_POPUP;
@@ -155,12 +174,17 @@ void window_set_fullscreen(int on)
         if (config()->fullscreen_hides_bar) ui_bar_set_visible(0);
         SetWindowPos(g_hwnd, NULL, 0, 0, mw, mh,
                      SWP_NOZORDER | SWP_FRAMECHANGED);
+
+        g_sizing = 0;
     } else {
-        g_fullscreen = 1;   /* still fullscreen until the restore completes */
+        /* g_fullscreen stays 1 while the restore runs, so the intermediate
+           WM_SIZE does not overwrite the remembered geometry. */
+        g_sizing = 1;
         SetWindowLongPtrW(g_hwnd, GWL_STYLE, g_saved_style);
         ui_bar_set_visible(g_saved_bar_master);
         SetWindowPos(g_hwnd, NULL, g_saved_x, g_saved_y, g_saved_w, g_saved_h,
                      SWP_NOZORDER | SWP_FRAMECHANGED);
+        g_sizing = 0;
         g_fullscreen = 0;   /* the restored geometry is the window's again */
     }
 
@@ -176,7 +200,23 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_SIZE:
             render_resize((int)LOWORD(lp), (int)HIWORD(lp));
             note_window_geometry(hwnd);
-            ui_invalidate();
+            /* While a resize is still being corrected, the intermediate
+               geometry is not worth a render pass: window_set_size() composites
+               once the final size is reached. */
+            if (!g_sizing) ui_invalidate();
+            return 0;
+
+        case WM_DPICHANGED:
+            /* The OS proposes a window rect that keeps the same logical size on
+               the new monitor. Applying it delivers WM_SIZE, which resizes the
+               buffers and repaints - so the composite always matches the client
+               area at the new DPI. */
+            {
+                const RECT* r = (const RECT*)lp;
+                SetWindowPos(hwnd, NULL, r->left, r->top,
+                             r->right - r->left, r->bottom - r->top,
+                             SWP_NOZORDER | SWP_NOACTIVATE);
+            }
             return 0;
 
         case WM_MOVE:
@@ -245,7 +285,7 @@ int window_create(void)
     WNDCLASSEXW wc;
     memset(&wc, 0, sizeof(wc));
     wc.cbSize        = sizeof(wc);
-    wc.style         = CS_HREDRAW | CS_VREDRAW;
+    wc.style         = CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS;
     wc.lpfnWndProc   = on_message;
     wc.hInstance     = GetModuleHandleW(NULL);
     wc.hCursor       = LoadCursor(NULL, IDC_ARROW);
@@ -270,8 +310,11 @@ int window_create(void)
     int px = config_window_position_known() ? config()->window_x : CW_USEDEFAULT;
     int py = config_window_position_known() ? config()->window_y : CW_USEDEFAULT;
 
+    /* WS_CLIPCHILDREN: the composite blits the whole client area, so the control
+       bar's child windows must be clipped out of it - otherwise every render
+       pass paints the band over the buttons and they flicker as they repaint. */
     g_hwnd = CreateWindowExW(0, WINDOW_CLASS, L"Image Viewer",
-                             WS_OVERLAPPEDWINDOW,
+                             WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                              px, py,
                              r.right - r.left, r.bottom - r.top,
                              NULL, NULL, GetModuleHandleW(NULL), NULL);

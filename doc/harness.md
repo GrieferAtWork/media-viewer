@@ -26,10 +26,11 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 |---|---|
 | `src/app/main.c` | arg parsing, master `__try/__except`, `shutdown_all()` |
 | `src/app/definc.h` | CRT debug config + `LEAK_DBG_*` macros (first include everywhere) |
-| `src/app/tests/test_core.c` | registry, `expect()`, failure dumps, report |
+| `src/app/tests/test_core.c` | registry, `expect()`, failure dumps, report, shared scene helpers (`test_open_scene`, `test_close_scene`, `test_control_shown`, `test_ink_extent`) |
 | `src/app/tests/test_phase0.c` | Phase 0 tests |
 | `src/app/tests/test_phase1.c` | Phase 1 (config) tests |
 | `src/app/tests/test_phase2.c` | Phase 2 (window/render pipeline) tests |
+| `src/app/tests/test_phase2_bar.c` | Phase 2 (control bar, fullscreen, status-text clipping) tests |
 | `src/app/tests/fixtures.c` | seed-derived media writers + decoder |
 | `src/app/config.c` | every tunable: defaults, .ini parsing, validation |
 | `src/app/util.c` | dynamic buffers, heap strings, CRT debug setup |
@@ -103,14 +104,17 @@ ui_send_key(VK_F11);            /* posts WM_KEYDOWN/WM_KEYUP */
 ui_mouse_click(x, y);           /* press + release */
 ui_mouse_drag(x0, y0, x1, y1);  /* press, move, release */
 ui_mouse_wheel(x, y, delta);    /* delta in wheel units */
-input_command_exec_count(CMD_FULLSCREEN);
+input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
 ```
 
 Injected mouse coordinates are **client** coordinates; the window handler converts
 the wheel message (which arrives in screen coordinates) back with `ScreenToClient`,
-so `input_cursor_x()`/`input_cursor_y()` are always client-space. A control whose
-window has been closed has `hwnd == NULL` in the registry, so `ui_click_button()`
-returns 0 instead of firing its command.
+so `input_cursor_x()`/`input_cursor_y()` are always client-space. A control is
+clickable only while it exists **and** carries the `WS_VISIBLE` style bit:
+`ui_click_button()` returns 0 when its `HWND` is `NULL` (window closed) or when the
+control is hidden (by the visibility rule, or because the band is too short for
+it), without firing its command. `ui_control_is_shown("fullscreen")` reports that
+state directly.
 
 A click vs. a drag is decided by whether the pointer moved between press and
 release (`input_click_count()` / `input_drag_count()`).
