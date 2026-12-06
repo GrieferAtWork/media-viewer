@@ -47,7 +47,7 @@ bool vieworder_init(ViewOrder* order, Window* owner_window)
 /* Stop the walk and release every entry. The caller owns the storage. */
 void vieworder_fini(ViewOrder* order)
 {
-    if (!order) return;
+    app_assert(order != NULL);
     vo_shutdown(order);
     if (order->_change_event) {
         CloseHandle(order->_change_event);
@@ -152,7 +152,7 @@ static int append_locked(ViewOrder* order, const char* path)
 
 int vo_append(ViewOrder* order, const char* path)   // [lock]
 {
-    if (!order) return -1;
+    app_assert(order != NULL);
     AcquireSRWLockExclusive(&order->_lock);
     int at = append_locked(order, path);
     ReleaseSRWLockExclusive(&order->_lock);
@@ -161,7 +161,7 @@ int vo_append(ViewOrder* order, const char* path)   // [lock]
 
 void vo_rebuild_start(ViewOrder* order)   // [lock]
 {
-    if (!order) return;
+    app_assert(order != NULL);
     AcquireSRWLockExclusive(&order->_lock);
     clear_locked(order);
     ReleaseSRWLockExclusive(&order->_lock);
@@ -169,7 +169,7 @@ void vo_rebuild_start(ViewOrder* order)   // [lock]
 
 void vo_freeze(ViewOrder* order)   // [lock]
 {
-    if (!order) return;
+    app_assert(order != NULL);
     AcquireSRWLockExclusive(&order->_lock);
     order->_closed = true;
     wake(order);
@@ -179,7 +179,7 @@ void vo_freeze(ViewOrder* order)   // [lock]
 
 int vo_seed(ViewOrder* order, const char** paths, int count, const char* initial)   // [lock]
 {
-    if (!order) return -1;
+    app_assert(order != NULL);
     AcquireSRWLockExclusive(&order->_lock);
     clear_locked(order);
 
@@ -222,7 +222,8 @@ char* heap_vo_seed_filename_dbg(LEAK_DBG_PARAMS)
 
 bool vo_write_seed_file(ViewOrder* order, const char* path)   // [lock]
 {
-    if (!order || !path) return false;
+    app_assert(order != NULL);
+    if (!path) return false;
 
     AcquireSRWLockExclusive(&order->_lock);
     Buf b; buf_init(&b);
@@ -242,7 +243,8 @@ bool vo_write_seed_file(ViewOrder* order, const char* path)   // [lock]
 bool vo_seed_from_file(ViewOrder* order, const char* path, const char* initial,
                        bool delete_after)   // [lock]
 {
-    if (!order || !path) return false;
+    app_assert(order != NULL);
+    if (!path) return false;
 
     size_t len = 0;
     char* text = heap_read_file(path, &len);
@@ -291,7 +293,7 @@ bool vo_seed_from_file(ViewOrder* order, const char* path, const char* initial,
 
 int vo_count(ViewOrder* order)   // [lock]
 {
-    if (!order) return 0;
+    app_assert(order != NULL);
     AcquireSRWLockExclusive(&order->_lock);
     int n = order->_path_count;
     ReleaseSRWLockExclusive(&order->_lock);
@@ -300,7 +302,7 @@ int vo_count(ViewOrder* order)   // [lock]
 
 bool test_vo_is_resolved(ViewOrder* order, int index)   // [lock]
 {
-    if (!order) return false;
+    app_assert(order != NULL);
     AcquireSRWLockExclusive(&order->_lock);
     bool ok = index >= 0 && index < order->_path_count &&
               order->_path_entries[index].resolved;
@@ -310,7 +312,7 @@ bool test_vo_is_resolved(ViewOrder* order, int index)   // [lock]
 
 bool test_vo_is_complete(ViewOrder* order)   // [lock]
 {
-    if (!order) return false;
+    app_assert(order != NULL);
     AcquireSRWLockExclusive(&order->_lock);
     bool closed = order->_closed;
     ReleaseSRWLockExclusive(&order->_lock);
@@ -319,7 +321,7 @@ bool test_vo_is_complete(ViewOrder* order)   // [lock]
 
 int test_vo_index(ViewOrder* order)   // [lock]
 {
-    if (!order) return -1;
+    app_assert(order != NULL);
     AcquireSRWLockExclusive(&order->_lock);
     int i = order->_current_index;
     ReleaseSRWLockExclusive(&order->_lock);
@@ -328,7 +330,7 @@ int test_vo_index(ViewOrder* order)   // [lock]
 
 const char* vo_current_path(ViewOrder* order)   // [lock]
 {
-    if (!order) return NULL;
+    app_assert(order != NULL);
     AcquireSRWLockExclusive(&order->_lock);
     const char* path = (order->_current_index >= 0 &&
                         order->_current_index < order->_path_count)
@@ -340,7 +342,7 @@ const char* vo_current_path(ViewOrder* order)   // [lock]
 
 const char* vo_path_at(ViewOrder* order, int index)   // [lock]
 {
-    if (!order) return NULL;
+    app_assert(order != NULL);
     AcquireSRWLockExclusive(&order->_lock);
     const char* path = (index >= 0 && index < order->_path_count)
                        ? order->_path_entries[index].path : NULL;
@@ -350,7 +352,7 @@ const char* vo_path_at(ViewOrder* order, int index)   // [lock]
 
 int vo_find(ViewOrder* order, const char* path)   // [lock]
 {
-    if (!order) return -1;
+    app_assert(order != NULL);
     AcquireSRWLockExclusive(&order->_lock);
     int at = find_locked(order, path);
     ReleaseSRWLockExclusive(&order->_lock);
@@ -359,7 +361,7 @@ int vo_find(ViewOrder* order, const char* path)   // [lock]
 
 bool vo_set_index(ViewOrder* order, int i)   // [lock]
 {
-    if (!order) return false;
+    app_assert(order != NULL);
     AcquireSRWLockExclusive(&order->_lock);
     if (i < 0 || i >= order->_path_count) {
         ReleaseSRWLockExclusive(&order->_lock);
@@ -398,7 +400,7 @@ static bool wait_until(bool (*holds)(const VoWait*), const VoWait* wait, int tim
 
 bool test_vo_wait_resolved(ViewOrder* order, int index, int timeout_ms)   // [lock]
 {
-    if (!order) return false;
+    app_assert(order != NULL);
     VoWait wait = { order, index };
     return wait_until(entry_is_resolved, &wait, timeout_ms);
 }
@@ -407,7 +409,7 @@ bool test_vo_wait_resolved(ViewOrder* order, int index, int timeout_ms)   // [lo
    that ran it is back, waited for with the same timeout. */
 bool test_vo_wait_complete(ViewOrder* order, int timeout_ms)   // [lock]
 {
-    if (!order) return false;
+    app_assert(order != NULL);
 
     VoWait wait = { order, 0 };
     if (!wait_until(order_is_closed, &wait, timeout_ms)) return false;
@@ -429,7 +431,7 @@ bool test_vo_wait_complete(ViewOrder* order, int timeout_ms)   // [lock]
    it is showing. */
 void vo_set_origin(ViewOrder* order, HWND view_window)   // [lock]
 {
-    if (!order) return;
+    app_assert(order != NULL);
     AcquireSRWLockExclusive(&order->_lock);
     if (view_window) order->_origin_view_window = view_window;
     ReleaseSRWLockExclusive(&order->_lock);
@@ -437,7 +439,7 @@ void vo_set_origin(ViewOrder* order, HWND view_window)   // [lock]
 
 HWND vo_origin_window(ViewOrder* order)   // [lock]
 {
-    if (!order) return NULL;
+    app_assert(order != NULL);
     AcquireSRWLockExclusive(&order->_lock);
     HWND hwnd = order->_origin_view_window;
     ReleaseSRWLockExclusive(&order->_lock);
@@ -482,7 +484,7 @@ static int neighbour_locked(ViewOrder* order, int delta)
 
 bool vo_has_prev(ViewOrder* order)   // [lock]
 {
-    if (!order) return false;
+    app_assert(order != NULL);
     AcquireSRWLockExclusive(&order->_lock);
     bool ok = neighbour_locked(order, -1) >= 0;
     ReleaseSRWLockExclusive(&order->_lock);
@@ -491,7 +493,7 @@ bool vo_has_prev(ViewOrder* order)   // [lock]
 
 bool vo_has_next(ViewOrder* order)   // [lock]
 {
-    if (!order) return false;
+    app_assert(order != NULL);
     AcquireSRWLockExclusive(&order->_lock);
     bool ok = neighbour_locked(order, +1) >= 0;
     ReleaseSRWLockExclusive(&order->_lock);
@@ -500,7 +502,7 @@ bool vo_has_next(ViewOrder* order)   // [lock]
 
 const char* vo_move(ViewOrder* order, int delta)   // [lock]
 {
-    if (!order) return NULL;
+    app_assert(order != NULL);
     AcquireSRWLockExclusive(&order->_lock);
 
     int target = neighbour_locked(order, delta);
@@ -599,7 +601,8 @@ static DWORD WINAPI view_order_thread(void* arg)
 bool vo_start(ViewOrder* order, const char* initial_path, HWND foreground_window,
               const char** source_paths, int source_count)   // [lock]
 {
-    if (!order || !initial_path) return false;
+    app_assert(order != NULL);
+    if (!initial_path) return false;
 
     VoWalkJob* job = (VoWalkJob*)heap_alloc_zero(sizeof(VoWalkJob));
     if (!job) return false;
@@ -647,7 +650,7 @@ bool vo_start(ViewOrder* order, const char* initial_path, HWND foreground_window
 
 bool test_vo_thread_exited(ViewOrder* order)   // [lock]
 {
-    if (!order) return true;
+    app_assert(order != NULL);
     AcquireSRWLockExclusive(&order->_lock);
     HANDLE thread = order->_walk_thread;
     ReleaseSRWLockExclusive(&order->_lock);
@@ -657,7 +660,7 @@ bool test_vo_thread_exited(ViewOrder* order)   // [lock]
 
 void vo_shutdown(ViewOrder* order)   // [lock]
 {
-    if (!order) return;
+    app_assert(order != NULL);
 
     AcquireSRWLockExclusive(&order->_lock);
     HANDLE thread = order->_walk_thread;
@@ -679,7 +682,7 @@ void vo_shutdown(ViewOrder* order)   // [lock]
 
 void test_vo_clear(ViewOrder* order)   // [lock]
 {
-    if (!order) return;
+    app_assert(order != NULL);
     AcquireSRWLockExclusive(&order->_lock);
     clear_locked(order);
     ReleaseSRWLockExclusive(&order->_lock);

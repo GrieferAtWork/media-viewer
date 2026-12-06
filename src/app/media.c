@@ -122,7 +122,7 @@ static Media* media_new(Window* owner_window)
    to media.c: the self-test suite reaches it through test_media_clear. */
 static void media_clear(Media* m)   // [lock]
 {
-    if (!m) return;
+    app_assert(m != NULL);
     ++m->_content_gen;
 
     AcquireSRWLockExclusive(&m->_anim_lock);
@@ -161,8 +161,9 @@ static void media_clear(Media* m)   // [lock]
     media_overlay_hide_open_button(&m->_overlay);
 }
 
-/* Drop the current item: pixels, error text, pane, playback. */
-void test_media_clear(Media* media) { media_clear(media); }
+/* Drop the current item: pixels, error text, pane, playback. A harness call on a
+   pipeline that holds no item does nothing. */
+void test_media_clear(Media* media) { if (media) media_clear(media); }
 
 Media* media_create(Window* owner_window, const char* path)
 {
@@ -194,7 +195,7 @@ Media* test_media_create(Window* owner_window, const char* path)
 
 void media_destroy(Media* media)
 {
-    if (!media) return;
+    app_assert(media != NULL);
 
     loader_thread_fini(&media->_loader);   /* the decode stops before the item goes */
 
@@ -206,57 +207,57 @@ void media_destroy(Media* media)
 }
 
 /* ---------------------------------------------------------------- observables
-   Every one of these takes the "nothing is there" answer for a NULL item, so a
-   window whose pipelines are not up yet asks the same question safely. */
+   Every one of these takes the item it is asked about: a caller whose pipeline
+   holds no item decides that before the call. */
 
-const char*  media_current_path(Media* m) { return m ? m->_path : NULL; }
-const Image* test_media_image(Media* m)   { return m ? &m->_pixels : NULL; }
-const char*  media_error_text(Media* m)   { return m ? error_get(m->_error) : ""; }
-bool         media_has_pixels(Media* m)   { return m && image_is_valid(&m->_pixels); }
-MediaFormat  test_media_format(Media* m)  { return m ? m->_format : FMT_UNKNOWN; }
-MediaKind    media_kind(Media* m)         { return m ? m->_kind : KIND_UNKNOWN; }
+const char*  media_current_path(Media* m) { app_assert(m != NULL); return m->_path; }
+const Image* test_media_image(Media* m)   { app_assert(m != NULL); return &m->_pixels; }
+const char*  media_error_text(Media* m)   { app_assert(m != NULL); return error_get(m->_error); }
+bool         media_has_pixels(Media* m)   { app_assert(m != NULL); return image_is_valid(&m->_pixels); }
+MediaFormat  test_media_format(Media* m)  { app_assert(m != NULL); return m->_format; }
+MediaKind    media_kind(Media* m)         { app_assert(m != NULL); return m->_kind; }
 
 /* A file whose decode failed shows its error text, not media: there is nothing
    to pan or zoom in that state. */
-bool media_can_display(Media* m) { return m && m->_path && error_get(m->_error)[0] == 0; }
+bool media_can_display(Media* m) { app_assert(m != NULL); return m->_path && error_get(m->_error)[0] == 0; }
 
 /* Something is on screen: pixels, or the error text that replaced them. */
 bool media_item_present(Media* m)
 {
-    return m && (m->_path != NULL || error_get(m->_error)[0] != 0);
+    app_assert(m != NULL);
+    return m->_path != NULL || error_get(m->_error)[0] != 0;
 }
 
 /* A handler walks frames only if it can; the frame count of a file the loader
    cannot seek is discovered while it is read, so it starts at 0. */
-bool media_is_animated(Media* m) { return m && media_anim(m) != NULL; }
-bool media_is_vector(Media* m)   { return m && m->_vec_ctx != NULL; }
-int  test_media_frame_count(Media* m) { return m ? m->_frames : 0; }
-int  test_media_loops(Media* m)       { return m ? m->_loops : 0; }
+bool media_is_animated(Media* m) { app_assert(m != NULL); return media_anim(m) != NULL; }
+bool media_is_vector(Media* m)   { app_assert(m != NULL); return m->_vec_ctx != NULL; }
+int  test_media_frame_count(Media* m) { app_assert(m != NULL); return m->_frames; }
+int  test_media_loops(Media* m)       { app_assert(m != NULL); return m->_loops; }
 
 void test_media_image_size(Media* m, int* w, int* h)
 {
-    int vw = 0, vh = 0;
-    if (m) {
-        vw = media_is_vector(m) ? m->_vec_w : m->_pixels.w;
-        vh = media_is_vector(m) ? m->_vec_h : m->_pixels.h;
-    }
+    app_assert(m != NULL);
+    int vw = media_is_vector(m) ? m->_vec_w : m->_pixels.w;
+    int vh = media_is_vector(m) ? m->_vec_h : m->_pixels.h;
     if (w) *w = vw;
     if (h) *h = vh;
 }
 
 void test_media_display_rect(Media* m, int* x0, int* y0, int* x1, int* y1)
 {
-    if (x0) *x0 = m ? m->_rect_x0 : 0;
-    if (y0) *y0 = m ? m->_rect_y0 : 0;
-    if (x1) *x1 = m ? m->_rect_x1 : 0;
-    if (y1) *y1 = m ? m->_rect_y1 : 0;
+    app_assert(m != NULL);
+    if (x0) *x0 = m->_rect_x0;
+    if (y0) *y0 = m->_rect_y0;
+    if (x1) *x1 = m->_rect_x1;
+    if (y1) *y1 = m->_rect_y1;
 }
 
-Transform*      media_view(Media* m)      { return m ? &m->_view : NULL; }
-MediaOverlay*   media_overlay(Media* m)   { return m ? &m->_overlay : NULL; }
-LoaderThread*   media_loader(Media* m)    { return m ? &m->_loader : NULL; }
-TextView*       media_textview(Media* m)  { return (m && m->_kind == KIND_TEXT) ? &m->_textview : NULL; }
-MediaRefine*    media_refine(Media* m)    { return m ? &m->_refine : NULL; }
+Transform*      media_view(Media* m)      { app_assert(m != NULL); return &m->_view; }
+MediaOverlay*   media_overlay(Media* m)   { app_assert(m != NULL); return &m->_overlay; }
+LoaderThread*   media_loader(Media* m)    { app_assert(m != NULL); return &m->_loader; }
+TextView*       media_textview(Media* m)  { app_assert(m != NULL); return m->_kind == KIND_TEXT ? &m->_textview : NULL; }
+MediaRefine*    media_refine(Media* m)    { app_assert(m != NULL); return &m->_refine; }
 
 /* The playback object of the item: only the UI thread writes `_anim`, so
    `media_anim` - the UI thread's handle - reads it plainly. The decode thread
@@ -264,7 +265,7 @@ MediaRefine*    media_refine(Media* m)    { return m ? &m->_refine : NULL; }
    pointer goes under `_anim_lock`. */
 Anim* media_anim(Media* m)   // [lock]
 {
-    if (!m) return NULL;
+    app_assert(m != NULL);
     AcquireSRWLockShared(&m->_anim_lock);
     Anim* anim = m->_anim;
     ReleaseSRWLockShared(&m->_anim_lock);
@@ -273,20 +274,20 @@ Anim* media_anim(Media* m)   // [lock]
 
 Anim* media_anim_ref(Media* m)   // [lock]
 {
-    if (!m) return NULL;
+    app_assert(m != NULL);
     AcquireSRWLockExclusive(&m->_anim_lock);
-    Anim* anim = anim_retain(m->_anim);
+    Anim* anim = m->_anim ? anim_retain(m->_anim) : NULL;
     ReleaseSRWLockExclusive(&m->_anim_lock);
     return anim;
 }
 
-void media_scene_reset(Media* m) { if (m) m->_scene_valid = false; }
+void media_scene_reset(Media* m) { app_assert(m != NULL); m->_scene_valid = false; }
 
 /* The frame on screen is new: everything keyed on those pixels is stale. The
    composite that follows uses the fresh pixels. */
 void media_frame_changed(Media* m)
 {
-    if (!m) return;
+    app_assert(m != NULL);
     ++m->_content_gen;
 }
 
@@ -296,12 +297,15 @@ void media_frame_changed(Media* m)
    move, they are not copied. */
 static void media_apply_stage(Media* m, MediaStage* s)   // [lock]
 {
+    app_assert(m != NULL);
+    app_assert(s != NULL);
     /* An embedded preview promoted to the full media of the same file keeps the
     view and the playback state; the item's first stage starts from the
     configured default zoom. */
     bool first_stage = m->_path == NULL;
     Anim* previous = media_anim(m);
-    bool was_playing = anim_active(previous) ? anim_playing(previous) : config()->autoplay;
+    bool was_playing = (previous && anim_active(previous)) ? anim_playing(previous)
+                                                          : config()->autoplay;
 
     media_clear(m);
 
@@ -341,13 +345,13 @@ static void media_apply_stage(Media* m, MediaStage* s)   // [lock]
 
     /* The object is published before the pump it wakes can reach it. */
     AcquireSRWLockExclusive(&m->_anim_lock);
-            m->_anim = anim_create(m, s, &m->_pixels, m->_owner_window, was_playing);
+    m->_anim = anim_create(m, s, &m->_pixels, m->_owner_window, was_playing);
     ReleaseSRWLockExclusive(&m->_anim_lock);
 }
 
 bool media_poll(Media* m)
 {
-    if (!m) return false;
+    app_assert(m != NULL);
     bool changed = false;
     MediaStage stage;
 
@@ -358,7 +362,8 @@ bool media_poll(Media* m)
         break;
     }
 
-    if (anim_harvest(media_anim(m))) changed = true;
+    Anim* anim = media_anim(m);
+    if (anim && anim_harvest(anim)) changed = true;
     return changed;
 }
 
@@ -366,17 +371,17 @@ bool media_poll(Media* m)
    state event; timeout_ms bounds the wait. */
 bool test_media_wait_loaded(Media* m, int timeout_ms)
 {
-    if (!m) return true;
+    app_assert(m != NULL);
     return test_loader_wait_terminal(&m->_loader, timeout_ms);
 }
 
 bool test_media_loading(Media* m)
 {
-    if (!m) return false;
+    app_assert(m != NULL);
     return !loader_idle(&m->_loader);
 }
 
-bool test_media_displayed_is_preview(Media* m) { return m && m->_preview; }
+bool test_media_displayed_is_preview(Media* m) { app_assert(m != NULL); return m->_preview; }
 
 /* ---------------------------------------------------------------- composite */
 
@@ -385,7 +390,7 @@ bool test_media_displayed_is_preview(Media* m) { return m && m->_preview; }
    there is nothing to hide then, the rest of the file is simply still being read. */
 bool media_overlay_wanted(Media* m)
 {
-    if (!m) return false;
+    app_assert(m != NULL);
     if (!loader_overlay_armed(&m->_loader)) return false;
     if (m->_preview && loader_running(&m->_loader)) return false;
     return true;
@@ -400,6 +405,7 @@ static bool scene_matches(const Media* m, const MediaRect* view, const Image* im
                           int client_w, int client_h, int media_bottom,
                           const PaneRect* pane)
 {
+    app_assert(m != NULL);
     if (!m->_scene_valid || refine || loading) return false;
     if (m->_scene_px != im->bgra || m->_scene_gen != m->_content_gen) return false;
     if (m->_scene_dw != view->dw || m->_scene_dh != view->dh) return false;
@@ -432,6 +438,7 @@ static bool composite_vector(Media* m, HDC dc, unsigned char* dst, int world_w, 
                              int media_bottom, const Config* c, bool loading,
                              const PaneRect* pane)
 {
+    app_assert(m != NULL);
     MediaRect view;
     transform_note_media(&m->_view, m->_vec_w, m->_vec_h, SVG_RASTERIZER_RANGE);
     transform_note_area(&m->_view, pane->w, pane->h);
@@ -504,7 +511,8 @@ static bool composite_vector(Media* m, HDC dc, unsigned char* dst, int world_w, 
 /* The Scintilla pane of a text item: hidden when it holds no document. */
 void media_place_pane(Media* m, const PaneRect* pane)
 {
-    if (!m || m->_kind != KIND_TEXT) return;
+    app_assert(m != NULL);
+    if (m->_kind != KIND_TEXT) return;
     TextView* tv = &m->_textview;
     if (!textview_has_document(tv)) { textview_hide(tv); return; }
     textview_layout(tv, pane->x, pane->y, pane->w, pane->h);
@@ -516,7 +524,9 @@ void media_place_pane(Media* m, const PaneRect* pane)
    embedded preview is already on screen. */
 void media_draw_loading(Media* m, HDC dc, const PaneRect* pane, int view_x, int view_y)
 {
-    if (!m || !dc || !pane || pane->w <= 0 || pane->h <= 0) return;
+    app_assert(m != NULL);
+    app_assert(pane != NULL);
+    if (!dc || pane->w <= 0 || pane->h <= 0) return;
     if (!media_overlay_wanted(m)) return;
     media_overlay_draw_loading(m->_owner_window, dc, pane->w, pane->h,
                                  view_x + pane->x, view_y + pane->y);
@@ -526,7 +536,7 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
                      int* view_x, int* view_y, int client_w, int client_h,
                      int media_bottom, const PaneRect* pane)
 {
-    if (!m) return false;
+    app_assert(m != NULL);
 
     /* The refinement belongs to the view being composited. A client with no
        media area (a window no taller than the control band) paints nothing and
@@ -537,7 +547,7 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
     if (!dc || !dst || client_w <= 0 || client_h <= 0 ||
         world_w < client_w || world_h < client_h) return false;
     if (media_bottom < 0) media_bottom = 0;
-    if (!pane) return false;
+    app_assert(pane != NULL);
     const Config* c = config();
     bool loading = media_overlay_wanted(m);
     int area_h = media_bottom;

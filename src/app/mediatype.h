@@ -18,6 +18,8 @@
    A conclusive header beats the extension; the plain-text rule applies only when
    neither identified the file. A binary signature is trusted only when the head
    contains a byte plain text cannot produce (SVG is exempt: SVG is text).
+
+   Every entry point asserts the probe and path it is given.
    -------------------------------------------------------------------------- */
 
 #define MEDIATYPE_HEAD_BYTES 64

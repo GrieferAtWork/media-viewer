@@ -43,7 +43,9 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 
    Playback owns the item's clock: the UI thread arms it on the window the item
     belongs to, and
-   anim_tick feeds the accumulator the pump decodes against.
+   anim_tick feeds the accumulator the pump decodes against. Every entry point
+   asserts the playback object it is handed; whether an item has one at all is
+   what `media_anim` answers.
    -------------------------------------------------------------------------- */
 
 typedef struct Anim Anim;

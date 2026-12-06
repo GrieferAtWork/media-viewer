@@ -31,6 +31,11 @@ adopts that source and its `close` releases it. Handlers take no path and never
 re-open the file. The bytes the probe already read sit in `ByteSource.head`, so a
 handle that cannot be re-wound still starts at byte 0.
 
+Every handler entry point asserts the context it is handed: a handler is only
+ever driven with a context its own `open` produced. `open` also asserts its
+source and its out arguments; a source with no handle behind it is a state it
+reports as `LOAD_ERROR`.
+
 ```c
 typedef enum LoadStatus { LOAD_OK, LOAD_ERROR, LOAD_CANCELLED, LOAD_END } LoadStatus;
 ```
@@ -151,6 +156,9 @@ bool          loader_hand_over_frame(out, frame0, last_call, streaming);
 
 Adding a format = one row in the extension table (`mediatype.c`) plus one entry in
 a handler's `formats[]` (or a new handler struct).
+
+`loader_find_format` hands out NULL for a format with no handler; the three
+capability probes answer false for a NULL handler.
 
 ## Tests
 

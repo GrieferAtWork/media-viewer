@@ -213,7 +213,8 @@ bool touchpad_motion_apply(TouchpadMotion* m, size_t count,
             if (pan_y > INT_MAX) pan_y = INT_MAX;
             if (pan_y < INT_MIN) pan_y = INT_MIN;
 
-            Transform* view = media_view(render_media(window_render(m->_owner_window)));
+            Media* item = render_media(window_render(m->_owner_window));
+            Transform* view = item ? media_view(item) : NULL;
 
             if (view && (pan_x || pan_y)) {
                 transform_pan(view, (int)pan_x, (int)pan_y);

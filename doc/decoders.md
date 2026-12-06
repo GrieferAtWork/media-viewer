@@ -12,7 +12,8 @@ read sit in front of the stream, so a handle that cannot be re-wound - a pipe, a
 character device - still reads from the beginning in a single pass. `GetFileType` on
 the CRT handle is checked once by `source_open` and kept in `ByteSource.seekable`;
 `source_seek`, `source_pos` and the `LoaderInfo.can_seek` flag follow from it. `source_read`, `source_skip`, `source_seek` and `source_pos` are the only ways
-a decoder touches the file, and the decoder's `close` closes the handle.
+a decoder touches the file, and the decoder's `close` closes the handle. Every one
+of them asserts the source it is given.
 
 Decoders report faults without the file name; the caller that owns the request
 prefixes it with the file's basename (`failed to read "<basename>": <decoder

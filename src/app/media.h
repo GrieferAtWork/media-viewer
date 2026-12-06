@@ -38,7 +38,8 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
    decode is terminal, so the item is on screen when the call returns.
 
    The composite draws into render.c's composite buffer, inside the pane it is
-   given, and reports where the viewport ended up.
+   given, and reports where the viewport ended up. Every entry point asserts the
+   item it is given; a caller whose pipeline holds none decides that first.
 
    | what a Media holds          | who reads it                              |
    |-----------------------------|-------------------------------------------|

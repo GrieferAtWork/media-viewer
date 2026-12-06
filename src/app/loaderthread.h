@@ -47,7 +47,8 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
    | LOADER_FAILED     | an error text was handed over                  |
 
    Every wait blocks on an event the worker sets at each state change: no
-   polling, no sleeping; a timeout is a safety net only.
+   polling, no sleeping; a timeout is a safety net only. Every entry point
+   asserts the loader thread it is handed.
    -------------------------------------------------------------------------- */
 
 #define LOADER_OVERLAY_MS 10   /* a decode still in flight past this arms the overlay */

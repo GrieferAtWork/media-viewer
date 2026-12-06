@@ -48,8 +48,11 @@ void test_shutdown(void);
 int test_run_all(int phase, const char* only_id, bool verbose);
 void test_list(void);
 
-/* Assertion. The id of the running test is supplied by the harness. */
-void expect(bool cond, const char* fmt, ...);
+/* Assertion. The message arguments are evaluated only when the predicate fails,
+   so they may safely inspect state the predicate itself establishes. The id of
+   the running test is supplied by the harness. */
+void test_failure(const char* fmt, ...);
+#define expect(pred, ...) (void)((pred) || (test_failure(__VA_ARGS__), 0))
 
 /* Region golden check: fails if the region is outside the frame or any pixel
    differs. Dumps build\selftest\fail-T<id>.png with the region marked red. */

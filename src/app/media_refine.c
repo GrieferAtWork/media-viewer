@@ -62,6 +62,8 @@ static void cells_copy_overlap(const CellGrid* from, const CellGrid* to)
 bool media_refine_cells(MediaRefine* r, const Image* im, long long zn, long long zd,
                         int dx0, int dy0, int dx1, int dy1, long long content_gen)
 {
+    app_assert(r != NULL);
+    app_assert(im != NULL);
     int w = dx1 - dx0, h = dy1 - dy0;
     if (w <= 0 || h <= 0) { cells_release(r); return false; }
 
@@ -103,11 +105,12 @@ bool media_refine_cells(MediaRefine* r, const Image* im, long long zn, long long
     return true;
 }
 
-CellGrid* media_refine_grid(MediaRefine* r) { return &r->_cell_cache; }
+CellGrid* media_refine_grid(MediaRefine* r) { app_assert(r != NULL); return &r->_cell_cache; }
 
 /* The cached cell at destination (dx, dy) of the current grid. */
 unsigned char* media_refine_cell(const MediaRefine* r, int dx, int dy)
 {
+    app_assert(r != NULL);
     return r->_cell_cache.cells +
            ((size_t)(dy - r->_cell_cache.y0) * (size_t)r->_cell_cache.grid_w +
             (size_t)(dx - r->_cell_cache.x0)) * 4;
@@ -117,6 +120,7 @@ unsigned char* media_refine_cell(const MediaRefine* r, int dx, int dy)
    displayed image. 0 when nothing is cached. */
 int test_media_cell_cache_cells(const MediaRefine* r)
 {
+    app_assert(r != NULL);
     return r->_cell_cache.cells ? r->_cell_cache.grid_w * r->_cell_cache.grid_h : 0;
 }
 
@@ -127,6 +131,9 @@ int test_media_cell_cache_cells(const MediaRefine* r)
 void media_refine_start(MediaRefine* r, const Image* im, const MediaRect* view,
                         const MediaBg* bg, int x0, int y0, int x1, int y1)
 {
+    app_assert(r != NULL);
+    app_assert(view != NULL);
+    app_assert(bg != NULL);
     r->_pass_pixels    = im;
     r->_pass_view      = *view;
     r->_pass_background = *bg;
@@ -138,6 +145,7 @@ void media_refine_start(MediaRefine* r, const Image* im, const MediaRect* view,
 
 void media_refine_clear(MediaRefine* r)
 {
+    app_assert(r != NULL);
     r->_pass_pending  = false;
     r->_pass_x0 = r->_pass_y0 = r->_pass_x1 = r->_pass_y1 = 0;
     r->_pass_next_row = 0;
@@ -146,12 +154,14 @@ void media_refine_clear(MediaRefine* r)
 
 void media_refine_release(MediaRefine* r)
 {
+    app_assert(r != NULL);
     cells_release(r);
     media_refine_clear(r);
 }
 
 bool media_refine_range(const MediaRefine* r, int* x0, int* y0, int* x1, int* y1)
 {
+    app_assert(r != NULL);
     if (!r->_pass_pending) return false;
     if (x0) *x0 = r->_pass_x0;
     if (y0) *y0 = r->_pass_next_row;
@@ -165,6 +175,7 @@ bool media_refine_range(const MediaRefine* r, int* x0, int* y0, int* x1, int* y1
    already computed is copied, not recalculated. */
 int media_refine_row(MediaRefine* r, int y, unsigned char* bits, int stride, int row_w)
 {
+    app_assert(r != NULL);
     if (!r->_pass_pending || !bits || row_w <= 0) return 0;
     if (y < r->_pass_next_row || y >= r->_pass_y1) return 0;
     r->_pass_next_row = y + 1;
@@ -197,12 +208,12 @@ int media_refine_row(MediaRefine* r, int y, unsigned char* bits, int stride, int
 
 void media_refine_init(MediaRefine* r)
 {
-    if (!r) return;
+    app_assert(r != NULL);
     memset(r, 0, sizeof(*r));
 }
 
 void media_refine_fini(MediaRefine* r)
 {
-    if (!r) return;
+    app_assert(r != NULL);
     media_refine_release(r);
 }

@@ -25,7 +25,7 @@ void cli_print_usage(void)
    result without wanting the usage text in their report. */
 bool cli_parse(int argc, char** argv, CliOptions* out, bool quiet)
 {
-    if (!out) return false;
+    app_assert(out != NULL);
     memset(out, 0, sizeof(*out));
     out->phase = -1;
 
@@ -94,7 +94,7 @@ bool cli_parse(int argc, char** argv, CliOptions* out, bool quiet)
 
 void cli_free(CliOptions* o)
 {
-    if (!o) return;
+    app_assert(o != NULL);
     free(o->initial_file);
     free(o->vo_seed_file);
     free(o->only);

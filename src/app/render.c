@@ -70,7 +70,11 @@ Media* render_media(Render* r) { return split_shown_a(&r->_pipeline); }
 MediaSplit* render_split(Render* r) { return &r->_pipeline; }
 
 /* The text pane currently on screen. */
-TextView* render_textview(Render* r) { return media_textview(split_shown_pane(&r->_pipeline)); }
+TextView* render_textview(Render* r)
+{
+    Media* item = split_shown_pane(&r->_pipeline);
+    return item ? media_textview(item) : NULL;
+}
 
 /* The unit under the cursor can appear at any pass: the view order fills in
    lazily, so a pair only becomes a unit once both of its entries are in it. */
@@ -129,7 +133,7 @@ bool render_load(Render* r, const char* path)
     test_split_wait_loaded(&r->_pipeline);
 
     Media* pane = render_media(r);
-    return media_has_pixels(pane) || media_is_vector(pane) || media_kind(pane) == KIND_TEXT;
+    return pane && (media_has_pixels(pane) || media_is_vector(pane) || media_kind(pane) == KIND_TEXT);
 }
 
 /* Empty the pipeline: no unit, no backdrop, no pane. */
@@ -427,7 +431,9 @@ bool render_input_pending(void)
 
 void render_refine(Render* r)
 {
-    MediaRefine* refine = media_refine(render_media(r));
+    Media* item = render_media(r);
+    if (!item) return;
+    MediaRefine* refine = media_refine(item);
     int x0, y0, x1, y1;
     if (!refine || !media_refine_range(refine, &x0, &y0, &x1, &y1)) return;
 

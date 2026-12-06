@@ -362,11 +362,12 @@ const char* mediatype_kind_name(MediaKind kind)
 bool mediatype_detect(const char* path, const unsigned char* head, size_t head_len,
                       MediaProbe* out)
 {
-    if (!out) return false;
+    app_assert(out != NULL);
+    app_assert(path != NULL);
     if (head_len > MEDIATYPE_HEAD_BYTES) head_len = MEDIATYPE_HEAD_BYTES;
     memset(out, 0, sizeof(*out));
 
-    out->path      = heap_strdup(path ? path : "");
+    out->path      = heap_strdup(path);
     out->header    = mediatype_probe_header(head, head_len);
     out->extension = heap_strdup("");
 
@@ -464,7 +465,8 @@ bool mediatype_detect(const char* path, const unsigned char* head, size_t head_l
    for the decoder that reads the same file. false on a read error (util_last_error()). */
 bool mediatype_probe_file(const char* path, MediaProbe* out)
 {
-    if (!path || !out) return false;
+    app_assert(path != NULL);
+    app_assert(out != NULL);
     memset(out, 0, sizeof(*out));
 
     FILE* f = file_open_read(path);
@@ -494,7 +496,7 @@ bool mediatype_probe_file(const char* path, MediaProbe* out)
 
 void mediatype_probe_free(MediaProbe* p)
 {
-    if (!p) return;
+    app_assert(p != NULL);
     if (p->stream) { fclose(p->stream); p->stream = NULL; }
     free(p->path);
     free(p->detail);
@@ -504,5 +506,6 @@ void mediatype_probe_free(MediaProbe* p)
 
 const char* mediatype_error_text(const MediaProbe* p)
 {
-    return p ? error_get(p->detail) : "";
+    app_assert(p != NULL);
+    return error_get(p->detail);
 }

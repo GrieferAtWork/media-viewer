@@ -216,7 +216,7 @@ static LoadStatus produce_frame(Anim* anim, int index, LoaderCtx* ctx)
    Nothing else decodes. The caller holds a reference for the whole pass. */
 void anim_pump(Anim* anim)   // [lock]
 {
-    if (!anim) return;
+    app_assert(anim != NULL);
 
     for (;;) {
         int target;
@@ -362,7 +362,7 @@ static bool harvest_locked(Anim* anim)
     if (count > 1)
         ui_bar_set_seek_range(window_bar(anim->_owner_window), 0, count - 1);
     ui_bar_set_seek(window_bar(anim->_owner_window), index);
-    clock_set_interval(anim->_clock_is_armed ? &anim->_clock : NULL, delay);
+    if (anim->_clock_is_armed) clock_set_interval(&anim->_clock, delay);
     if (ended) clock_stop(anim);
     media_frame_changed(anim->_media);
     return true;
@@ -370,7 +370,7 @@ static bool harvest_locked(Anim* anim)
 
 bool anim_harvest(Anim* anim)   // [lock]
 {
-    if (!anim) return false;
+    app_assert(anim != NULL);
     AcquireSRWLockExclusive(&anim->_lock);
     bool taken = harvest_locked(anim);
     ReleaseSRWLockExclusive(&anim->_lock);
@@ -381,7 +381,7 @@ bool anim_harvest(Anim* anim)   // [lock]
    delivered frame is on screen. */
 bool test_anim_wait_quiet(Anim* anim, int timeout_ms)   // [lock]
 {
-    if (!anim) return true;
+    app_assert(anim != NULL);
 
     long long left = timeout_ms > 0 ? timeout_ms : 0;
     for (;;) {
@@ -500,7 +500,7 @@ Anim* anim_create(struct Media* media, MediaStage* stage, Image* display,
    screen showed moves into the object, which frees it with its last reference. */
 void anim_retire(Anim* anim)   // [lock]
 {
-    if (!anim) return;
+    app_assert(anim != NULL);
 
     AcquireSRWLockExclusive(&anim->_lock);
     if (!anim->_retired) {
@@ -522,7 +522,7 @@ void anim_retire(Anim* anim)   // [lock]
 /* Drop a reference. The last one frees the object and everything it owns. */
 void anim_release(Anim* anim)   // [lock]
 {
-    if (!anim) return;
+    app_assert(anim != NULL);
 
     AcquireSRWLockExclusive(&anim->_lock);
     bool destroy = --anim->_refs == 0;
@@ -533,7 +533,7 @@ void anim_release(Anim* anim)   // [lock]
 
 Anim* anim_retain(Anim* anim)   // [lock]
 {
-    if (!anim) return NULL;
+    app_assert(anim != NULL);
     AcquireSRWLockExclusive(&anim->_lock);
     ++anim->_refs;
     ReleaseSRWLockExclusive(&anim->_lock);
@@ -544,7 +544,7 @@ Anim* anim_retain(Anim* anim)   // [lock]
 
 bool anim_active(Anim* anim)   // [lock]
 {
-    if (!anim) return false;
+    app_assert(anim != NULL);
     AcquireSRWLockExclusive(&anim->_lock);
     bool open = !anim->_retired;
     ReleaseSRWLockExclusive(&anim->_lock);
@@ -553,7 +553,7 @@ bool anim_active(Anim* anim)   // [lock]
 
 bool anim_playing(Anim* anim)   // [lock]
 {
-    if (!anim) return false;
+    app_assert(anim != NULL);
     AcquireSRWLockExclusive(&anim->_lock);
     bool playing = !anim->_retired && anim->_playing;
     ReleaseSRWLockExclusive(&anim->_lock);
@@ -562,7 +562,7 @@ bool anim_playing(Anim* anim)   // [lock]
 
 Clock* anim_clock(Anim* anim)   // [lock]
 {
-    if (!anim) return NULL;
+    app_assert(anim != NULL);
     AcquireSRWLockExclusive(&anim->_lock);
     Clock* clock = anim->_clock_is_armed ? &anim->_clock : NULL;
     ReleaseSRWLockExclusive(&anim->_lock);
@@ -571,7 +571,7 @@ Clock* anim_clock(Anim* anim)   // [lock]
 
 bool anim_playable(Anim* anim)   // [lock]
 {
-    if (!anim) return false;
+    app_assert(anim != NULL);
     AcquireSRWLockExclusive(&anim->_lock);
     bool playable = !anim->_retired &&
                     frame_delay(anim, anim->_current_frame) < FRAME_DELAY_FOREVER;
@@ -581,7 +581,7 @@ bool anim_playable(Anim* anim)   // [lock]
 
 void anim_set_playing(Anim* anim, bool playing)   // [lock]
 {
-    if (!anim) return;
+    app_assert(anim != NULL);
 
     AcquireSRWLockExclusive(&anim->_lock);
     if (anim->_retired || playing == anim->_playing) {
@@ -617,7 +617,7 @@ void anim_set_playing(Anim* anim, bool playing)   // [lock]
 
 void anim_toggle(Anim* anim)   // [lock]
 {
-    if (!anim) return;
+    app_assert(anim != NULL);
     AcquireSRWLockExclusive(&anim->_lock);
     bool playing = anim->_playing;
     ReleaseSRWLockExclusive(&anim->_lock);
@@ -627,7 +627,8 @@ void anim_toggle(Anim* anim)   // [lock]
 /* One clock tick: the accumulator advances and the pump is woken. */
 void anim_tick(Anim* anim, int delta_ms)   // [lock]
 {
-    if (!anim || delta_ms <= 0) return;
+    app_assert(anim != NULL);
+    if (delta_ms <= 0) return;
 
     AcquireSRWLockExclusive(&anim->_lock);
     if (anim->_retired || !anim->_playing) {
@@ -642,7 +643,7 @@ void anim_tick(Anim* anim, int delta_ms)   // [lock]
 
 void anim_seek(Anim* anim, int index)   // [lock]
 {
-    if (!anim) return;
+    app_assert(anim != NULL);
 
     AcquireSRWLockExclusive(&anim->_lock);
     if (anim->_retired) {
@@ -666,7 +667,8 @@ void anim_seek(Anim* anim, int index)   // [lock]
 
 void anim_step(Anim* anim, int direction)   // [lock]
 {
-    if (!anim || direction == 0) return;
+    app_assert(anim != NULL);
+    if (direction == 0) return;
 
     AcquireSRWLockExclusive(&anim->_lock);
     if (anim->_retired) {
@@ -685,7 +687,7 @@ void anim_step(Anim* anim, int direction)   // [lock]
 
 int test_anim_frame_count(Anim* anim)   // [lock]
 {
-    if (!anim) return 0;
+    app_assert(anim != NULL);
     AcquireSRWLockExclusive(&anim->_lock);
     int count = anim->_frame_count;
     ReleaseSRWLockExclusive(&anim->_lock);
@@ -694,7 +696,7 @@ int test_anim_frame_count(Anim* anim)   // [lock]
 
 int test_anim_frame_index(Anim* anim)   // [lock]
 {
-    if (!anim) return 0;
+    app_assert(anim != NULL);
     AcquireSRWLockExclusive(&anim->_lock);
     int index = anim->_current_frame;
     ReleaseSRWLockExclusive(&anim->_lock);
@@ -703,7 +705,7 @@ int test_anim_frame_index(Anim* anim)   // [lock]
 
 int test_anim_frame_delay(Anim* anim)   // [lock]
 {
-    if (!anim) return 0;
+    app_assert(anim != NULL);
     AcquireSRWLockExclusive(&anim->_lock);
     int delay = anim->_retired ? 0 : frame_delay(anim, anim->_current_frame);
     ReleaseSRWLockExclusive(&anim->_lock);
@@ -712,7 +714,7 @@ int test_anim_frame_delay(Anim* anim)   // [lock]
 
 bool test_anim_streaming(Anim* anim)   // [lock]
 {
-    if (!anim) return false;
+    app_assert(anim != NULL);
     AcquireSRWLockExclusive(&anim->_lock);
     bool streamed = !anim->_retired && anim->_cached_frames == NULL;
     ReleaseSRWLockExclusive(&anim->_lock);
@@ -721,7 +723,7 @@ bool test_anim_streaming(Anim* anim)   // [lock]
 
 int test_anim_playback_buffers(Anim* anim)   // [lock]
 {
-    if (!anim) return 0;
+    app_assert(anim != NULL);
     AcquireSRWLockExclusive(&anim->_lock);
     int buffers = anim->_retired
                   ? (image_is_valid(&anim->_screen_buffer) +

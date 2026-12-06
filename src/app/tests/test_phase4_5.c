@@ -32,7 +32,8 @@ static LoadStatus open_fixture(const char* fixture, bool streaming,
     char* path = fixture_path(fixture);
     MediaProbe probe;
 
-    if (!ctx || !info) { free(path); return LOAD_ERROR; }
+    app_assert(ctx != NULL);
+    app_assert(info != NULL);
 
     if (!mediatype_probe_file(path, &probe)) {
         expect(false, "the probe of %s failed: %s", fixture, mediatype_error_text(&probe));
@@ -503,7 +504,7 @@ static LoadStatus seq_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_coo
 {
     (void)cancel; (void)cookie;
     SeqCtx* c = (SeqCtx*)ctx_;
-    if (!c) return LOAD_ERROR;
+    app_assert(c != NULL);
 
     if (!seq_frame(c, 0, &c->frame0)) return LOAD_ERROR;
 
@@ -531,7 +532,8 @@ static LoadStatus seq_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameIn
 {
     (void)cancel; (void)cookie;
     SeqCtx* c = (SeqCtx*)ctx_;
-    if (!c || !out) return LOAD_ERROR;
+    app_assert(c != NULL);
+    app_assert(out != NULL);
 
     if (!image_is_valid(&c->frame0) && !seq_frame(c, 0, &c->frame0)) return LOAD_ERROR;
     if (!loader_hand_over_frame(out, &c->frame0, last_call, c->streaming)) return LOAD_ERROR;
@@ -546,7 +548,8 @@ static LoadStatus seq_next(LoaderCtx* ctx_, Image* inout, FrameInfo* info,
 {
     (void)cancel; (void)cookie;
     SeqCtx* c = (SeqCtx*)ctx_;
-    if (!c || !inout) return LOAD_ERROR;
+    app_assert(c != NULL);
+    app_assert(inout != NULL);
 
     if (c->next_index >= c->frames) return LOAD_END;   /* nothing to give: inout stays */
     if (!seq_frame(c, c->next_index, inout)) return LOAD_ERROR;
@@ -561,7 +564,8 @@ static LoadStatus seq_seek(LoaderCtx* ctx_, int index, Image* out, FrameInfo* in
 {
     (void)cancel; (void)cookie;
     SeqCtx* c = (SeqCtx*)ctx_;
-    if (!c || !out) return LOAD_ERROR;
+    app_assert(c != NULL);
+    app_assert(out != NULL);
     if (index < 0 || index >= c->frames) return LOAD_ERROR;
 
     if (!seq_frame(c, index, out)) return LOAD_ERROR;
@@ -575,7 +579,10 @@ static LoadStatus seq_raster(const LoaderCtx* ctx_, Image* out, const RasterRequ
 {
     (void)cancel; (void)cookie;
     const SeqCtx* c = (const SeqCtx*)ctx_;
-    if (!c || !out || !req || req->dst_w <= 0 || req->dst_h <= 0) return LOAD_ERROR;
+    app_assert(c != NULL);
+    app_assert(out != NULL);
+    app_assert(req != NULL);
+    if (req->dst_w <= 0 || req->dst_h <= 0) return LOAD_ERROR;
 
     if (!image_reuse(out, req->dst_w, req->dst_h)) return LOAD_ERROR;
 
@@ -595,7 +602,7 @@ static LoadStatus seq_raster(const LoaderCtx* ctx_, Image* out, const RasterRequ
 static void seq_close(LoaderCtx* ctx_)
 {
     SeqCtx* c = (SeqCtx*)ctx_;
-    if (!c) return;
+    app_assert(c != NULL);
     image_free(&c->frame0);
     free(c);
 }

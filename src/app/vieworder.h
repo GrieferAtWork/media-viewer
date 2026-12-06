@@ -34,7 +34,7 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 
    The members are private to vieworder.c. The functions marked [lock] take the
    order's own _lock, so the UI thread and the walk thread cannot overlap inside
-   an order.
+   an order. Every entry point asserts the order it is handed.
    -------------------------------------------------------------------------- */
 
 /* An entry of the list: its shape belongs to vieworder.c. */

@@ -35,6 +35,8 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
    |--------|--------------------------------------|
    | A      | the media pane                       |
    | B      | the other pane, NULL without a unit  |
+
+   Every entry point asserts the pipeline it is handed.
    -------------------------------------------------------------------------- */
 
 /* One pipeline. Its members belong to split.c. */

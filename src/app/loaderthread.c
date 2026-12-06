@@ -63,7 +63,7 @@ static void nudge_ui(LoaderThread* loader, int reason)
 
 void loader_clear_stage(MediaStage* s)
 {
-    if (!s) return;
+    app_assert(s != NULL);
 
     if (s->ctx) {
         if (s->loader) s->loader->close(s->ctx);
@@ -117,7 +117,8 @@ static void publish_stage(LoaderThread* loader, MediaStage* s)
 
 bool loader_take_stage(LoaderThread* loader, MediaStage* out)   // [lock]
 {
-    if (!loader || !out) return false;
+    app_assert(loader != NULL);
+    app_assert(out != NULL);
 
     AcquireSRWLockExclusive(&loader->_lock);
     if (loader->_stage_count == 0) {
@@ -381,8 +382,9 @@ typedef struct SinkCookie {
 static void preview_sink(void* cookie, Image* thumb)
 {
     SinkCookie* c = (SinkCookie*)cookie;
+    app_assert(c != NULL);
 
-    if (!c || !image_is_valid(thumb)) {
+    if (!image_is_valid(thumb)) {
         if (thumb) image_free(thumb);
         return;
     }
@@ -559,7 +561,7 @@ static int decode_media(const char* path, MediaStage* out,
 
 bool test_loader_decode_now(const char* path, MediaStage* out)
 {
-    if (!out) return false;
+    app_assert(out != NULL);
     return decode_media(path, out, NULL, NULL, false) == 1;
 }
 
@@ -659,7 +661,7 @@ bool loader_thread_init(LoaderThread* loader, struct Media* media,
 
 void loader_thread_fini(LoaderThread* loader)                                 // [lock]
 {
-    if (!loader) return;
+    app_assert(loader != NULL);
 
     AcquireSRWLockExclusive(&loader->_lock);
     loader->_stop_requested = true;
@@ -694,7 +696,7 @@ void loader_thread_fini(LoaderThread* loader)                                 //
 
 DWORD test_loader_thread_id(LoaderThread* loader)                             // [lock]
 {
-    if (!loader) return 0;
+    app_assert(loader != NULL);
     AcquireSRWLockExclusive(&loader->_lock);
     LoaderWorker* worker = loader->_worker;
     DWORD id = worker ? GetThreadId(worker->_thread) : 0;
@@ -704,7 +706,7 @@ DWORD test_loader_thread_id(LoaderThread* loader)                             //
 
 void loader_wake(LoaderThread* loader)                                         // [lock]
 {
-    if (!loader) return;
+    app_assert(loader != NULL);
     AcquireSRWLockExclusive(&loader->_lock);
     bool up = loader->_thread_is_up;
     ReleaseSRWLockExclusive(&loader->_lock);
@@ -715,7 +717,7 @@ void loader_nudge_frames(LoaderThread* loader) { nudge_ui(loader, LOADER_NUDGE_F
 
 void loader_abandon(LoaderThread* loader)                                     // [lock]
 {
-    if (!loader) return;
+    app_assert(loader != NULL);
     AcquireSRWLockExclusive(&loader->_lock);
     loader->_abandoned     = true;
     loader->_overlay_armed = false;
@@ -725,7 +727,7 @@ void loader_abandon(LoaderThread* loader)                                     //
 
 LoaderStatus test_loader_status(LoaderThread* loader)                          // [lock]
 {
-    if (!loader) return LOADER_PENDING;
+    app_assert(loader != NULL);
     AcquireSRWLockExclusive(&loader->_lock);
     LoaderStatus st = loader->_status;
     ReleaseSRWLockExclusive(&loader->_lock);
@@ -745,7 +747,7 @@ bool loader_idle(LoaderThread* loader)                                         /
 
 int test_loader_pending_stages(LoaderThread* loader)                           // [lock]
 {
-    if (!loader) return 0;
+    app_assert(loader != NULL);
     AcquireSRWLockExclusive(&loader->_lock);
     int n = loader->_stage_count;
     ReleaseSRWLockExclusive(&loader->_lock);
@@ -754,7 +756,7 @@ int test_loader_pending_stages(LoaderThread* loader)                           /
 
 bool loader_overlay_armed(LoaderThread* loader)                                // [lock]
 {
-    if (!loader) return false;
+    app_assert(loader != NULL);
     AcquireSRWLockExclusive(&loader->_lock);
     bool armed = loader->_overlay_armed;
     ReleaseSRWLockExclusive(&loader->_lock);
@@ -763,7 +765,7 @@ bool loader_overlay_armed(LoaderThread* loader)                                /
 
 static bool loader_flag(LoaderThread* loader, bool* field)
 {
-    if (!loader) return false;
+    app_assert(loader != NULL);
     AcquireSRWLockExclusive(&loader->_lock);
     bool v = *field;
     ReleaseSRWLockExclusive(&loader->_lock);
@@ -772,7 +774,7 @@ static bool loader_flag(LoaderThread* loader, bool* field)
 
 bool test_loader_preview(LoaderThread* loader)                                 // [lock]
 {
-    if (!loader) return false;
+    app_assert(loader != NULL);
     AcquireSRWLockExclusive(&loader->_lock);
     bool v = loader->_preview_published;
     ReleaseSRWLockExclusive(&loader->_lock);
@@ -781,7 +783,7 @@ bool test_loader_preview(LoaderThread* loader)                                 /
 
 bool test_loader_first_frame(LoaderThread* loader)                             // [lock]
 {
-    if (!loader) return false;
+    app_assert(loader != NULL);
     AcquireSRWLockExclusive(&loader->_lock);
     bool v = loader->_first_frame_ready;
     ReleaseSRWLockExclusive(&loader->_lock);
@@ -795,7 +797,7 @@ typedef bool (*LoaderPredicate)(LoaderThread*);
 
 static bool loader_wait(LoaderThread* loader, LoaderPredicate pred, int timeout_ms)
 {
-    if (!loader) return false;
+    app_assert(loader != NULL);
 
     LARGE_INTEGER start = now_ticks();
     long long freq = loader->_qpc_frequency.QuadPart;

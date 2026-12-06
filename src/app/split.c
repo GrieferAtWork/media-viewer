@@ -182,7 +182,9 @@ void split_init(MediaSplit* split, Window* owner_window)
    the unit on screen changes nothing. */
 void split_show(MediaSplit* split, const char* item)
 {
-    if (!split || !item || !item[0]) return;
+    app_assert(split != NULL);
+    app_assert(item != NULL);
+    app_assert(item[0] != '\0');
     if (split_item_in_unit(split, item)) return;
 
     /* The entry the pipeline already holds: its files are read from the start, the
@@ -196,32 +198,33 @@ void split_show(MediaSplit* split, const char* item)
 
 void split_fini(MediaSplit* split)
 {
+    app_assert(split != NULL);
     split_clear(split);
 }
 
 void split_clear(MediaSplit* split)
 {
-    if (!split) return;
+    app_assert(split != NULL);
 
     free(split->_item);    split->_item    = NULL;
     free(split->_a_path);  split->_a_path  = NULL;
     free(split->_b_path);  split->_b_path  = NULL;
-    media_destroy(split->_a);      split->_a      = NULL;
-    media_destroy(split->_b);      split->_b      = NULL;
-    media_destroy(split->_prev_a); split->_prev_a = NULL;
-    media_destroy(split->_prev_b); split->_prev_b = NULL;
+    release(split->_a);      split->_a      = NULL;
+    release(split->_b);      split->_b      = NULL;
+    release(split->_prev_a); split->_prev_a = NULL;
+    release(split->_prev_b); split->_prev_b = NULL;
 }
 
-Media* split_side_a(const MediaSplit* split) { return split ? split->_a : NULL; }
-Media* split_side_b(const MediaSplit* split) { return split ? split->_b : NULL; }
+Media* split_side_a(const MediaSplit* split) { app_assert(split != NULL); return split->_a; }
+Media* split_side_b(const MediaSplit* split) { app_assert(split != NULL); return split->_b; }
 
 /* The side that paints a pane: the unit's own side once it has something to
    display, otherwise the backdrop of the unit it replaced. NULL when neither has
    anything. */
 static Media* painted_side(Media* own, Media* backdrop)
 {
-    if (media_item_present(own))      return own;
-    return media_item_present(backdrop) ? backdrop : NULL;
+    if (own && media_item_present(own))      return own;
+    return (backdrop && media_item_present(backdrop)) ? backdrop : NULL;
 }
 
 /* The media a pane belongs to: the one on screen, or the side of the unit that is
@@ -234,53 +237,55 @@ static Media* pane_item(Media* own, Media* backdrop)
 
 Media* split_shown_a(const MediaSplit* split)
 {
-    return split ? pane_item(split->_a, split->_prev_a) : NULL;
+    app_assert(split != NULL);
+    return pane_item(split->_a, split->_prev_a);
 }
 
 Media* split_shown_b(const MediaSplit* split)
 {
-    return split ? pane_item(split->_b, split->_prev_b) : NULL;
+    app_assert(split != NULL);
+    return pane_item(split->_b, split->_prev_b);
 }
 
 /* The media object whose Scintilla pane is on screen: side B's when the unit is
    shown side by side, side A's when the entry is a text file on its own. */
 Media* split_shown_pane(const MediaSplit* split)
 {
-    if (!split) return NULL;
+    app_assert(split != NULL);
     if (split_active(split)) return pane_item(split->_b, split->_prev_b);
     return pane_item(split->_a, split->_prev_a);
 }
 
 void split_reset_scenes(MediaSplit* split)
 {
-    if (!split) return;
+    app_assert(split != NULL);
 
     Media* sides[4] = { split->_a, split->_b, split->_prev_a, split->_prev_b };
-    for (int i = 0; i < 4; ++i) media_scene_reset(sides[i]);
+    for (int i = 0; i < 4; ++i) if (sides[i]) media_scene_reset(sides[i]);
 }
 
 /* Re-read the unit and harvest the decodes of every media object the pipeline
    holds: its own sides and the backdrops still painting a pane. */
 bool split_poll(MediaSplit* split)
 {
-    if (!split) return false;
+    app_assert(split != NULL);
 
     bool harvested = sync_unit(split, false);
 
     Media* sides[4] = { split->_a, split->_b, split->_prev_a, split->_prev_b };
     for (int i = 0; i < 4; ++i)
-        if (media_poll(sides[i])) harvested = true;
+        if (sides[i] && media_poll(sides[i])) harvested = true;
 
     return harvested;
 }
 
 bool test_split_wait_idle(const MediaSplit* split, int timeout_ms)
 {
-    if (!split) return true;
+    app_assert(split != NULL);
 
     Media* sides[4] = { split->_a, split->_b, split->_prev_a, split->_prev_b };
     for (int i = 0; i < 4; ++i) {
-        LoaderThread* loader = media_loader(sides[i]);
+        LoaderThread* loader = sides[i] ? media_loader(sides[i]) : NULL;
         if (loader && !loader_wait_idle(loader, timeout_ms)) return false;
     }
     return true;
@@ -290,7 +295,7 @@ bool test_split_wait_idle(const MediaSplit* split, int timeout_ms)
    its stages applied before the call returns. */
 void test_split_wait_loaded(MediaSplit* split)
 {
-    if (!split) return;
+    app_assert(split != NULL);
     sync_unit(split, false);
 
     Media* sides[4] = { split->_a, split->_b, split->_prev_a, split->_prev_b };
@@ -305,11 +310,13 @@ void test_split_wait_loaded(MediaSplit* split)
 /* The unit exists as soon as both of its sides have a media object. */
 static bool unit_exists(const MediaSplit* s)
 {
-    return s && s->_a && s->_b;
+    app_assert(s != NULL);
+    return s->_a && s->_b;
 }
 
 bool split_active(const MediaSplit* s)
 {
+    app_assert(s != NULL);
     return unit_exists(s) && media_error_text(s->_b)[0] == 0;
 }
 
@@ -319,7 +326,9 @@ const char* split_item_path(const MediaSplit* s)   { return s->_item; }
 
 bool split_item_in_unit(const MediaSplit* s, const char* path)
 {
-    if (!path || !unit_exists(s)) return false;
+    app_assert(s != NULL);
+    app_assert(path != NULL);
+    if (!unit_exists(s)) return false;
     return same_string(path, s->_a_path) || same_string(path, s->_b_path);
 }
 
@@ -328,6 +337,7 @@ bool split_item_in_unit(const MediaSplit* s, const char* path)
 /* The client area and the media area above the control-bar band. */
 static void client_and_area(const MediaSplit* s, int* w, int* h, int* area_h)
 {
+    app_assert(s != NULL);
     *w = 0; *h = 0; *area_h = 0;
 
     HWND hwnd = window_handle(s->_owner_window);
@@ -488,7 +498,7 @@ static void blank_area(unsigned char* dst, int world_w, int world_h, int client_
 bool split_composite(MediaSplit* s, HDC dc, unsigned char* dst, int world_w, int world_h,
                      int* view_x, int* view_y, int client_w, int client_h, int media_bottom)
 {
-    if (!s) return false;
+    app_assert(s != NULL);
 
     adopt_panes(s);
 
@@ -502,7 +512,7 @@ bool split_composite(MediaSplit* s, HDC dc, unsigned char* dst, int world_w, int
     Media* a = painted_side(s->_a, s->_prev_a);
     Media* b = painted_side(s->_b, s->_prev_b);
 
-    media_place_pane(b, &text);
+    if (b) media_place_pane(b, &text);
 
     bool painted = a && media_composite(a, dc, dst, world_w, world_h, view_x, view_y,
                                        client_w, client_h, media_bottom, &media);
@@ -511,24 +521,28 @@ bool split_composite(MediaSplit* s, HDC dc, unsigned char* dst, int world_w, int
         /* Nothing fills the media area. While one of the unit's files is still
            decoding it is painted with the loading text; otherwise render.c puts
            the status text here. */
-        if (!media_overlay_wanted(s->_a) && !media_overlay_wanted(s->_b)) return false;
+        bool overlay = (s->_a && media_overlay_wanted(s->_a)) ||
+                       (s->_b && media_overlay_wanted(s->_b));
+        if (!overlay) return false;
         blank_area(dst, world_w, world_h, client_w, client_h, media_bottom, view_x, view_y);
     }
 
     /* A pane held by the unit this one replaced carries the loading text of the
        side that has to fill it. */
-    if (a != s->_a) media_draw_loading(s->_a, dc, &media, *view_x, *view_y);
-    if (b != s->_b) media_draw_loading(s->_b, dc, &text, *view_x, *view_y);
+    if (s->_a && a != s->_a) media_draw_loading(s->_a, dc, &media, *view_x, *view_y);
+    if (s->_b && b != s->_b) media_draw_loading(s->_b, dc, &text, *view_x, *view_y);
 
     return true;
 }
 
 const char* test_split_side_b_error(const MediaSplit* split)
 {
-    return split ? media_error_text(split->_b) : "";
+    app_assert(split != NULL);
+    return split->_b ? media_error_text(split->_b) : "";
 }
 
 bool test_split_has_no_backdrop(const MediaSplit* split)
 {
-    return split && !split->_prev_a && !split->_prev_b;
+    app_assert(split != NULL);
+    return !split->_prev_a && !split->_prev_b;
 }

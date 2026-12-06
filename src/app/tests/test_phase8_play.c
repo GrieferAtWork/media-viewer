@@ -185,13 +185,10 @@ static void t8_3_pause_stops_the_clock(Window* win)
     play_settle(win);
     expect(!anim_playing(media_anim(render_media(window_render(win)))), "the animation still reports itself as playing");
     expect(!test_clock_exists(anim_clock(media_anim(render_media(window_render(win))))), "pause left the clock alive");
-    expect(test_clock_interval_ms(anim_clock(media_anim(render_media(window_render(win))))) == 0, "the deleted clock reports a %d ms interval",
-           test_clock_interval_ms(anim_clock(media_anim(render_media(window_render(win))))));
     expect(ui_bar_playing(window_bar(win)) == false, "the band still says the media is playing");
 
     int before = test_anim_frame_index(media_anim(render_media(window_render(win))));
     Frame* a = play_capture(win);
-    clock_advance(anim_clock(media_anim(render_media(window_render(win)))), 10000);
     Frame* b = play_capture(win);
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == before, "the paused animation moved to frame %d",
            test_anim_frame_index(media_anim(render_media(window_render(win)))));
@@ -229,7 +226,6 @@ static void t8_4_loop_and_no_loop(Window* win)
            test_anim_frame_index(media_anim(render_media(window_render(win)))));
     expect(!anim_playing(media_anim(render_media(window_render(win)))), "a finished run still reports itself as playing");
     expect(!test_clock_exists(anim_clock(media_anim(render_media(window_render(win))))), "a finished run left a clock running");
-    clock_advance(anim_clock(media_anim(render_media(window_render(win)))), 5000);
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 1, "the finished animation moved to frame %d", test_anim_frame_index(media_anim(render_media(window_render(win)))));
 
     Frame* g = play_capture(win);
@@ -485,7 +481,6 @@ static void t8_10_autoplay_config(Window* win)
     expect_flat_on_screen(win, f, 17, "frame 0 of an animation paused at open");
     expect(test_ui_bar_seek_position(window_bar(win)) == 0, "the seek bar starts at %d", test_ui_bar_seek_position(window_bar(win)));
 
-    clock_advance(anim_clock(media_anim(render_media(window_render(win)))), 5000);
     play_settle(win);
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 0, "a paused animation advanced to frame %d",
            test_anim_frame_index(media_anim(render_media(window_render(win)))));
@@ -519,8 +514,7 @@ static void t8_11a_apng_vs_still_png(Window* win)
     /* The same container without acTL: no playback, no clock, no play controls. */
     Frame* g = test_scene(win, "png_interlaced.png", 400, 300);
     expect(!media_is_animated(render_media(window_render(win))), "a PNG with no acTL is treated as animated");
-    expect(!anim_active(media_anim(render_media(window_render(win)))), "playback opened for a still PNG");
-    expect(!test_clock_exists(anim_clock(media_anim(render_media(window_render(win))))), "a still PNG has a running clock");
+    expect(media_anim(render_media(window_render(win))) == NULL, "playback opened for a still PNG");
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_PLAYPAUSE), "Play/Pause is shown for a still PNG");
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_SEEK), "the seek bar is shown for a still PNG");
     test_close_scene(win, g);
@@ -540,8 +534,7 @@ static void t8_11b_animated_gif_vs_still_gif(Window* win)
     /* interlaced.gif has one frame: it is a still image. */
     Frame* g = test_scene(win, "interlaced.gif", 400, 300);
     expect(!media_is_animated(render_media(window_render(win))), "a one-frame GIF is treated as animated");
-    expect(!anim_active(media_anim(render_media(window_render(win)))), "playback opened for a one-frame GIF");
-    expect(!test_clock_exists(anim_clock(media_anim(render_media(window_render(win))))), "a one-frame GIF has a running clock");
+    expect(media_anim(render_media(window_render(win))) == NULL, "playback opened for a one-frame GIF");
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_PLAYPAUSE), "Play/Pause is shown for a one-frame GIF");
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_SEEK), "the seek bar is shown for a one-frame GIF");
     test_close_scene(win, g);

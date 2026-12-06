@@ -49,7 +49,7 @@ void test_svg_last_raster_size(int* w, int* h)
 
 static void svg_release(SvgCtx* c)
 {
-    if (!c) return;
+    app_assert(c != NULL);
     nsvgDelete(c->image);
     free(c);
 }
@@ -59,7 +59,9 @@ LoadStatus dec_svg_open(ByteSource* src, const LoaderOptions* opts,
                         LoaderCtx** ctx, LoaderInfo* info)
 {
     (void)opts;
-    if (!src || !ctx || !info) return LOAD_ERROR;
+    app_assert(src != NULL);
+    app_assert(ctx != NULL);
+    app_assert(info != NULL);
     *ctx = NULL;
     memset(info, 0, sizeof(*info));
 
@@ -128,10 +130,12 @@ LoadStatus dec_svg_raster(const LoaderCtx* ctx_, Image* out, const RasterRequest
                           CancelCheckFn cancel, void* cancel_cookie)
 {
     const SvgCtx* c = (const SvgCtx*)ctx_;
-    if (!c || !c->image || !out || !req || req->dst_w <= 0 || req->dst_h <= 0) {
-        util_set_error("the svg raster request has no region");
-        return LOAD_ERROR;
-    }
+    app_assert(c != NULL);
+    app_assert(c->image != NULL);
+    app_assert(out != NULL);
+    app_assert(req != NULL);
+    app_assert(req->dst_w > 0);
+    app_assert(req->dst_h > 0);
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
     double scale = req->zoom;

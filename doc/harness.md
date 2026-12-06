@@ -212,7 +212,8 @@ expect(cond, "printf-style detail", args...);
 expect_region_is(frame, x0, y0, x1, y1, r, g, b, a, "what it is");
 ```
 
-The running test id is implicit. On failure the harness prints `FAIL <ID> <detail>`,
+`expect` is a macro: the detail arguments are evaluated only when the predicate
+fails. The running test id is implicit. On failure the harness prints `FAIL <ID> <detail>`,
 dumps the captured frame to `build\selftest\fail-<ID>.png` with the offending
 region outlined in red, and records the failure. `expect_region_is` also fails if
 the region lies outside the frame.
@@ -230,7 +231,9 @@ point itself is the assertion.
 invariants a function assumes are asserted before the function touches them. A
 constructor (`*_init`, `*_create`) asserts every argument it stores or
 dereferences instead of reporting a bad argument - the caller is responsible for
-passing a valid object, window and path. Those constructors still fail for a
+passing a valid object, window and path. An object accessor asserts its instance
+argument for the same reason: passing NULL is a caller bug, never a state the
+function has to survive. Those constructors still fail for a
 genuine reason (no memory, an OS call that refused) and then return false or NULL
 with the reason in the thread's last-error slot. A failing `app_assert` calls
 `_app_assert()` (`src/app/tests/test_core.c`), which prints the expression, the
@@ -326,9 +329,8 @@ playback owns the clock of the item on screen: `anim_clock()` returns it, and it
 is NULL while nothing plays. The struct's members are private to `clock.c`;
 `clock_fini` clears the timer and the counters, and whether a clock is in use at
 all is the owner's bookkeeping: `test_clock_exists(clock)` is true for any
-non-NULL pointer,
-`test_clock_interval_ms(clock)` reads its tick spacing and `test_clock_now_ms(clock)`
-the time it has counted. In a running GUI `clock_resume` arms a `SetTimer` on the
+non-NULL pointer, `test_clock_interval_ms(clock)` reads its tick spacing and `test_clock_now_ms(clock)`
+the time it has counted - the latter two assert that a clock is there. In a running GUI `clock_resume` arms a `SetTimer` on the
 window the clock belongs to, with the clock's own address as its timer id (only a timer belonging to
 a window keeps the id it is given), whose callback feeds `clock_advance`
 with the real time since the previous tick; in the self-test (`selftest_mode()`)

@@ -22,7 +22,9 @@ owns are freed when the last reference goes.
 `media_anim(media)` returns the object without a reference: UI thread only, valid
 while the item still holds it. `media_anim_ref(media)` takes the reference the
 caller must release; both read the pointer under the item's private `_anim_lock`,
-which every write of that pointer also takes.
+which every write of that pointer also takes. Every `anim_*` entry point asserts
+the playback object it is handed: deciding whether an item has one is the caller's
+job.
 
 `anim_retire` is the UI thread's "the item is gone": the clock is deleted and the
 buffer the screen showed is taken into the object. A retired object still lives

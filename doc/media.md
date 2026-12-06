@@ -53,7 +53,8 @@ hiding calls take that instance. Every `Media` owns its own overlay
 (`media_overlay(m)`) and the button handle sits in that object's private
 `_open_externally_button`.
 
-Every observable takes the item: `media_current_path(m)` (NULL when nothing is
+Every observable takes the item, which its caller guarantees exists:
+`media_current_path(m)` (NULL when nothing is
 displayed), `test_media_image(m)`, `media_error_text(m)`, `media_has_pixels(m)`,
 `media_is_vector(m)` (the item carries parsed vector geometry instead of pixels),
 `media_can_display(m)`, `test_media_format(m)`, `media_kind(m)`,

@@ -54,14 +54,15 @@ void clock_init(Clock* clock, Window* owner_window,
    the owner's business. */
 void clock_fini(Clock* clock)
 {
-    if (!clock) return;
+    app_assert(clock != NULL);
     clock_pause(clock);
     memset(clock, 0, sizeof(Clock));
 }
 
 void clock_resume(Clock* clock)
 {
-    if (!clock || clock->_running) return;
+    app_assert(clock != NULL);
+    if (clock->_running) return;
     clock->_running      = true;
     clock->_last_real_ms = real_ms();
     if (!selftest_mode() && clock->_timer_id == 0)
@@ -73,7 +74,8 @@ void clock_resume(Clock* clock)
 
 void clock_pause(Clock* clock)
 {
-    if (!clock || !clock->_running) return;
+    app_assert(clock != NULL);
+    if (!clock->_running) return;
     clock->_running = false;
     if (clock->_timer_id) {
         KillTimer(window_handle(clock->_owner_window), clock->_timer_id);
@@ -83,7 +85,8 @@ void clock_pause(Clock* clock)
 
 void clock_advance(Clock* clock, int delta_ms)
 {
-    if (!clock || !clock->_running || delta_ms <= 0) return;
+    app_assert(clock != NULL);
+    if (!clock->_running || delta_ms <= 0) return;
     clock->_elapsed_ms += delta_ms;
     clock->_tick(clock->_ctx, delta_ms);
 }
@@ -91,17 +94,26 @@ void clock_advance(Clock* clock, int delta_ms)
 /* The tick spacing. A running timer is re-armed with the new value. */
 void clock_set_interval(Clock* clock, int ms)
 {
-    if (!clock || ms <= 0 || ms == clock->_interval_ms) return;
+    app_assert(clock != NULL);
+    if (ms <= 0 || ms == clock->_interval_ms) return;
     clock->_interval_ms = ms;
     if (clock->_timer_id)
         SetTimer(window_handle(clock->_owner_window), clock->_timer_id,
              (UINT_PTR)ms, timer_callback);
 }
 
-int test_clock_interval_ms(const Clock* clock) { return clock ? clock->_interval_ms : 0; }
+int test_clock_interval_ms(const Clock* clock)
+{
+    app_assert(clock != NULL);
+    return clock->_interval_ms;
+}
 
 /* A clock exists when the owner is holding it: anim.c keeps a NULL pointer while
    nothing plays. */
 bool test_clock_exists(const Clock* clock) { return clock != NULL; }
 
-long long test_clock_now_ms(const Clock* clock) { return clock ? clock->_elapsed_ms : 0; }
+long long test_clock_now_ms(const Clock* clock)
+{
+    app_assert(clock != NULL);
+    return clock->_elapsed_ms;
+}

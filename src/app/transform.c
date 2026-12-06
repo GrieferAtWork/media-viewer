@@ -452,7 +452,7 @@ void transform_rect(const Transform* t, MediaRect* out)
     long long n, d;
     int dw, dh;
 
-    if (!out) return;
+    app_assert(out != NULL);
     effective_zoom(t, &n, &d);
     displayed_size(t->_media_w, t->_media_h, n, d, &dw, &dh);
 

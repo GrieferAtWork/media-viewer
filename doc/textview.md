@@ -39,7 +39,8 @@ screen. Scintilla's `WM_NCDESTROY` handling releases the editor object, its
 document and its render surface. `window.c` and `input.c` never touch a pane
 directly - they call `textview_handle_notify`, `textview_forward_message`,
 `textview_is_focused` and `textview_clear_focus` on `render_textview()`, the pane
-currently on screen (NULL when there is none, and every entry point tolerates that).
+currently on screen, and only when one is there: every entry point asserts the
+pane it is handed.
 
 ## Layout and visibility
 
@@ -100,8 +101,8 @@ The pane's own behaviour: read-only document, `SC_EOL_LF`, word wrap, two margin
 the arrow keys; clicking a control bar button or navigating returns focus with
 `SetFocus`.
 
-`window.c` also answers `WM_NOTIFY` with `textview_handle_notify(render_textview(), lp)`,
-which calls `textview_handle_notify(tv, lp)`: a notification is only answered by
+`window.c` also answers `WM_NOTIFY` with `textview_handle_notify` on the pane
+`render_textview()` hands out, when there is one: a notification is only answered by
 the pane whose window sent it. Only input the pane reports as *not consumed by
 Scintilla* is dispatched, and the only notification that means that is `SCN_KEY`
 (`ch` = the key code): a key with no entry in Scintilla's key map (`w`, `s`, `o`,
@@ -133,8 +134,7 @@ original procedure.
 ## System messages
 
 `window.c` forwards `WM_SETTINGCHANGE`, `WM_SYSCOLORCHANGE` and `WM_DPICHANGED`
-to the pane through `textview_forward_message(render_textview(), msg, wp, lp)`, which calls
-`textview_forward_message(tv, msg, wp, lp)`: Scintilla reads the mouse settings,
+to the pane `render_textview()` hands out, when there is one: Scintilla reads the mouse settings,
 the colour scheme and the monitor resolution from them. With no pane there is
 nothing to forward to.
 

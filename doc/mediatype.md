@@ -101,6 +101,7 @@ again. `mediatype_probe_free` closes the handle if nobody adopted it.
 `mediatype_detect()` zero-initialises `*out`,
 so a probe must be freed before it is reused. `mediatype_error_text()` is never
 NULL for a probe built by `mediatype_detect()` and is what the error view shows.
+Every entry point asserts the probe and path it is handed.
 
 When `mediatype_probe_file()` cannot open or read the file, the probe is still
 filled: `format`/`kind` are `FMT_UNKNOWN` and `detail` carries the read error, so

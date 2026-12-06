@@ -38,7 +38,8 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
    entry the current state cannot use is greyed: it stays on the menu, but
    test_ui_menu_invoke() refuses it.
 
-   Every member of UIMenu is private to ui_menu.c.
+   Every entry point asserts the menu instance it is given, and every member of
+   UIMenu is private to ui_menu.c.
    -------------------------------------------------------------------------- */
 
 #define MENU_COMMAND_BASE 0x1000

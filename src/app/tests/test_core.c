@@ -115,10 +115,8 @@ static void record_failure(const char* message)
     fflush(stdout);
 }
 
-void expect(bool cond, const char* fmt, ...)
+void test_failure(const char* fmt, ...)
 {
-    if (cond) return;
-
     va_list ap;
     va_start(ap, fmt);
     char* msg = heap_format_v(fmt, ap);
@@ -304,8 +302,8 @@ MediaRect test_display_rect(Window* win)
 {
     MediaRect r;
     memset(&r, 0, sizeof(r));
-    Transform* view = media_view(render_media(window_render(win)));
-    if (view) transform_rect(view, &r);
+    Media* item = render_media(window_render(win));
+    if (item) transform_rect(media_view(item), &r);
     return r;
 }
 

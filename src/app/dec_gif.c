@@ -101,7 +101,7 @@ static bool gif_read(GifCtx* c, void* dst, size_t n)
 
 static void gif_release(GifCtx* c)
 {
-    if (!c) return;
+    app_assert(c != NULL);
     source_close(&c->src);
     buf_free(&c->index);
     image_free(&c->canvas);
@@ -367,7 +367,10 @@ LoadStatus dec_gif_open(ByteSource* src, const LoaderOptions* opts,
                         CancelCheckFn cancel, void* cancel_cookie,
                         LoaderCtx** ctx, LoaderInfo* info)
 {
-    if (!src || !src->file || !ctx || !info) {
+    app_assert(src != NULL);
+    app_assert(ctx != NULL);
+    app_assert(info != NULL);
+    if (!src->file) {
         util_set_error("the media stream is closed");
         return LOAD_ERROR;
     }
@@ -774,7 +777,8 @@ LoadStatus dec_gif_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo*
                          CancelCheckFn cancel, void* cancel_cookie)
 {
     GifCtx* c = (GifCtx*)ctx_;
-    if (!c || !out) return LOAD_ERROR;
+    app_assert(c != NULL);
+    app_assert(out != NULL);
     c->cancel        = cancel;
     c->cancel_cookie = cancel_cookie;
     c->cancelled     = false;
@@ -807,7 +811,8 @@ LoadStatus dec_gif_next(LoaderCtx* ctx_, Image* inout, FrameInfo* info,
                         CancelCheckFn cancel, void* cancel_cookie)
 {
     GifCtx* c = (GifCtx*)ctx_;
-    if (!c || !inout) return LOAD_ERROR;
+    app_assert(c != NULL);
+    app_assert(inout != NULL);
     if (!c->sequential && c->cursor + 1 >= c->frames) return LOAD_END;
 
     c->cancel        = cancel;
@@ -832,7 +837,8 @@ LoadStatus dec_gif_seek(LoaderCtx* ctx_, int frame_index, Image* out, FrameInfo*
                         CancelCheckFn cancel, void* cancel_cookie)
 {
     GifCtx* c = (GifCtx*)ctx_;
-    if (!c || !out) return LOAD_ERROR;
+    app_assert(c != NULL);
+    app_assert(out != NULL);
 
     if (c->sequential) {
         util_set_error("the frames of a GIF without a re-windable handle "

@@ -163,7 +163,9 @@ void input_execute_command(Window* win, Command cmd)
 
     /* Zoom and pan steer the media on screen; with no media there is nothing to
         move. */
-    Transform* view = media_view(render_media(window_render(win)));
+    Media* item = render_media(window_render(win));
+    Transform* view = item ? media_view(item) : NULL;
+    Anim* anim = item ? media_anim(item) : NULL;
 
     switch (cmd) {
         case CMD_TOGGLE_FULLSCREEN: window_toggle_fullscreen(win); break;
@@ -171,7 +173,7 @@ void input_execute_command(Window* win, Command cmd)
         case CMD_PREV:              render_go_prev(window_render(win)); break;
         case CMD_NEXT:              render_go_next(window_render(win)); break;
         case CMD_SHOW_IN_EXPLORER:
-            show_in_explorer(media_current_path(render_media(window_render(win))), vo_origin_window(window_view_order(win)));
+            if (item) show_in_explorer(media_current_path(item), vo_origin_window(window_view_order(win)));
             break;
         case CMD_ZOOM_CYCLE:
             if (view) transform_cycle_mode(view);
@@ -205,12 +207,12 @@ void input_execute_command(Window* win, Command cmd)
             break;
         }
         case CMD_OPEN_EXTERNALLY: {
-            const char* path = media_current_path(render_media(window_render(win)));
+            const char* path = item ? media_current_path(item) : NULL;
             if (path && path[0]) open_externally(path);
             break;
         }
         case CMD_COPY_FILENAME: {
-            const char* path = media_current_path(render_media(window_render(win)));
+            const char* path = item ? media_current_path(item) : NULL;
             if (path && path[0]) {
                 char* abs = heap_absolute_path(path);
                 if (abs) { copy_to_clipboard(abs); free(abs); }
@@ -224,10 +226,10 @@ void input_execute_command(Window* win, Command cmd)
             ui_bar_toggle_play_pause(window_bar(win));
             break;
         case CMD_PREV_FRAME:
-            anim_step(media_anim(render_media(window_render(win))), -1);
+            if (anim) anim_step(anim, -1);
             break;
         case CMD_NEXT_FRAME:
-            anim_step(media_anim(render_media(window_render(win))), 1);
+            if (anim) anim_step(anim, 1);
             break;
         case CMD_VOLUME_UP:
             ui_bar_volume_step(window_bar(win), UI_BAR_VOLUME_STEP);
@@ -265,9 +267,9 @@ void input_handle_mouse_move(Window* win, int x, int y)
         int dx = x - g_drag_x1;
         int dy = y - g_drag_y1;
         if (dx || dy) {
-            Transform* view = media_view(render_media(window_render(win)));
-            if (view) {
-                transform_pan(view, dx, dy);
+            Media* item = render_media(window_render(win));
+            if (item) {
+                transform_pan(media_view(item), dx, dy);
                 ui_invalidate(window_render(win));
             }
         }
@@ -288,7 +290,8 @@ void input_handle_mouse_wheel(Window* win, int x, int y, int delta)
 
     /* Zoom needs media the composite can draw: decoded pixels or vector
        geometry. */
-    if (!delta || (!media_has_pixels(render_media(window_render(win))) && !media_is_vector(render_media(window_render(win))))) return;
+    Media* item = render_media(window_render(win));
+    if (!delta || !item || (!media_has_pixels(item) && !media_is_vector(item))) return;
 
     /* A notch is WHEEL_DELTA units. Windows can deliver several notches in one
        message, so each of them is applied as its own step: ten notches zoom by
@@ -304,7 +307,7 @@ void input_handle_mouse_wheel(Window* win, int x, int y, int delta)
     split_media_pointer(render_split(window_render(win)), x, y, &local_x, &local_y);
 
     for (int i = 0; i < notches; ++i)
-        transform_zoom_about(media_view(render_media(window_render(win))), local_x, local_y, dir);
+        transform_zoom_about(media_view(item), local_x, local_y, dir);
 
     ui_invalidate(window_render(win));
 }
@@ -321,7 +324,8 @@ void input_handle_mouse_down(Window* win, int x, int y)
 {
     /* The press is on the window's own area, not on the text pane: the keys are
        the application's again. */
-    textview_clear_focus(render_textview(window_render(win)));
+    TextView* pane = render_textview(window_render(win));
+    if (pane) textview_clear_focus(pane);
 
     if (split_separator_grab(render_split(window_render(win)), x, y)) {
         g_separator_down = true;

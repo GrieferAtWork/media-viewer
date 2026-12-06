@@ -20,13 +20,13 @@
 
 void media_overlay_init(MediaOverlay* overlay)
 {
-    if (!overlay) return;
+    app_assert(overlay != NULL);
     memset(overlay, 0, sizeof(MediaOverlay));
 }
 
 void media_overlay_fini(MediaOverlay* overlay)
 {
-    if (!overlay) return;
+    app_assert(overlay != NULL);
     if (overlay->_open_externally_button && IsWindow(overlay->_open_externally_button))
         DestroyWindow(overlay->_open_externally_button);
     overlay->_open_externally_button = NULL;
@@ -34,7 +34,7 @@ void media_overlay_fini(MediaOverlay* overlay)
 
 void media_overlay_hide_open_button(MediaOverlay* overlay)
 {
-    if (!overlay) return;
+    app_assert(overlay != NULL);
     if (overlay->_open_externally_button && IsWindow(overlay->_open_externally_button))
         ShowWindow(overlay->_open_externally_button, SW_HIDE);
 }
@@ -136,7 +136,8 @@ void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
                                   int area_w, int area_h, int ox, int oy,
                                   const char* error_text)
 {
-    if (!overlay || !error_text) return;
+    app_assert(overlay != NULL);
+    app_assert(error_text != NULL);
 
     const Config* c = config();
     int dpi  = (int)window_dpi(window);
@@ -257,5 +258,6 @@ void media_overlay_draw_loading(Window* window, HDC dc, int area_w, int area_h,
 
 HWND test_media_open_button(const MediaOverlay* overlay)
 {
-    return overlay ? overlay->_open_externally_button : NULL;
+    app_assert(overlay != NULL);
+    return overlay->_open_externally_button;
 }

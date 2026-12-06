@@ -175,8 +175,7 @@ static void t11_6_leaving_and_returning(Window* win)
 
     expect(render_load(window_render(win), png), "the image media did not display");
     ui_invalidate(window_render(win));
-    expect(!textview_is_showing(render_textview(window_render(win))), "the text pane is still showing for an image");
-    expect(textview_handle(render_textview(window_render(win))) == NULL, "the pane stayed resident for an image");
+    expect(render_textview(window_render(win)) == NULL, "an image still carries a text pane");
 
     expect(render_load(window_render(win), txt), "the text media did not display a second time");
     ui_invalidate(window_render(win));
@@ -202,7 +201,7 @@ static void t11_7_navigation_over_text(Window* win)
 
     Frame* f = test_open_scene(win, 640, 400);
     expect(render_load(window_render(win), png), "the first item did not display");
-    expect(!textview_is_showing(render_textview(window_render(win))), "a pane is showing for an image");
+    expect(render_textview(window_render(win)) == NULL, "an image owns a text pane");
 
     int before = test_input_command_exec_count(CMD_NEXT);
     test_ui_send_key(win, VK_RIGHT);
@@ -233,7 +232,8 @@ static void t11_8_txt_that_is_not_text(Window* win)
     free(path);
 
     expect(!ok, "a PNG named .txt was displayed as text");
-    expect(!textview_is_showing(render_textview(window_render(win))), "the text pane is showing for a file that is not text");
+    TextView* pane = render_textview(window_render(win));
+    expect(!pane || !textview_is_showing(pane), "the text pane is showing for a file that is not text");
     expect(media_error_text(render_media(window_render(win)))[0] != 0, "no error text for the misnamed file");
 }
 

@@ -727,8 +727,7 @@ static void t8_77_a_single_entry_icon_is_a_still_image(Window* win)
     Frame* f = test_scene(win, "icon1.ico", 400, 300);
 
     expect(media_is_animated(render_media(window_render(win))) == false, "a single-entry icon is treated as animated");
-    expect(!anim_active(media_anim(render_media(window_render(win)))), "playback took over a single-entry icon");
-    expect(!test_clock_exists(anim_clock(media_anim(render_media(window_render(win))))), "a single-entry icon created a clock");
+    expect(media_anim(render_media(window_render(win))) == NULL, "playback took over a single-entry icon");
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_PLAYPAUSE), "Play/Pause is shown for a single-entry icon");
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_SEEK), "the seek bar is shown for a single-entry icon");
     expect(icon_menu_index(win, CMD_NEXT_FRAME) < 0, "a single-entry icon has a Next frame entry");

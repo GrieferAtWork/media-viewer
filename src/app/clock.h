@@ -23,7 +23,9 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
    cleared.
 
    A running clock ticks through the OS timer of the window it belongs to. In self-test mode no OS timer is
-   created: the caller advances the clock with clock_advance().
+   created: the caller advances the clock with clock_advance(). Every entry point
+   asserts the clock it is given; deciding whether a clock exists at all is the
+   owner's business.
    -------------------------------------------------------------------------- */
 
 /* One clock. Its members belong to clock.c and are touched by the UI thread
@@ -58,7 +60,7 @@ void clock_advance(Clock* clock, int delta_ms);
 /* Tick spacing; re-arms a running timer. */
 void clock_set_interval(Clock* clock, int ms);
 
-int       test_clock_interval_ms(const Clock* clock);   /* 0 for no clock       */
+int       test_clock_interval_ms(const Clock* clock);   /* spacing of a clock that exists */
 bool      test_clock_exists(const Clock* clock);        /* false for a NULL one */
 long long test_clock_now_ms(const Clock* clock);        /* time it has counted  */
 

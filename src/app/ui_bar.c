@@ -69,7 +69,7 @@ static int control_stamp(const UIBarControl* c)
    exist yet - and is pushed into the control whenever the two disagree. */
 static void slider_set(UIBarControl* c, int min, int max, int pos)
 {
-    if (!c) return;
+    app_assert(c != NULL);
     if (max < min) max = min;
     if (pos < min) pos = min;
     if (pos > max) pos = max;
@@ -97,7 +97,9 @@ static bool config_allows_bar(const UIBar* bar)
         default:                   /* BAR_VIDEO_ANIMATION */
             /* Nothing on screen yet: the bar is the shell of the window. */
             Render* r = window_render(bar->_owner_window);
-            return media_item_present(render_media(r)) ? media_is_animated(render_media(r)) : true;
+            Media* item = render_media(r);
+            if (!item || !media_item_present(item)) return true;
+            return media_is_animated(item);
     }
 }
 
@@ -155,9 +157,13 @@ bool ui_bar_master_visible(UIBar* bar)
    nothing to play. */
 bool ui_bar_playing(UIBar* bar)
 {
-    Render* r = window_render(bar->_owner_window);
-    switch (media_kind(render_media(r))) {
-        case KIND_IMAGE: return anim_playing(media_anim(render_media(r)));
+    Media* item = render_media(window_render(bar->_owner_window));
+    if (!item) return false;
+    switch (media_kind(item)) {
+        case KIND_IMAGE: {
+            Anim* anim = media_anim(item);
+            return anim && anim_playing(anim);
+        }
         case KIND_VIDEO: return false;   /* video playback is not implemented */
         default:        return false;   /* text, stills, nothing loaded      */
     }
@@ -167,16 +173,16 @@ bool ui_bar_playing(UIBar* bar)
    has no state to change, and a frame that never ends cannot be started. */
 bool ui_bar_playable(UIBar* bar)
 {
-    Render* r = window_render(bar->_owner_window);
-    return media_is_animated(render_media(r)) && anim_playable(media_anim(render_media(r)));
+    Media* item = render_media(window_render(bar->_owner_window));
+    return item && media_is_animated(item) && anim_playable(media_anim(item));
 }
 
 bool ui_bar_toggle_play_pause(UIBar* bar)
 {
     if (!ui_bar_playable(bar)) return false;
-    Render* r = window_render(bar->_owner_window);
-    anim_toggle(media_anim(render_media(r)));
-    return anim_playing(media_anim(render_media(r)));
+    Anim* anim = media_anim(render_media(window_render(bar->_owner_window)));
+    anim_toggle(anim);
+    return anim_playing(anim);
 }
 
 void ui_bar_set_seek_range(UIBar* bar, int min_pos, int max_pos)
@@ -231,6 +237,8 @@ static bool slot_wants(UIBar* bar, BarSlot slot)
 {
     if (!ui_bar_is_visible(bar)) return false;
 
+    Media* item = render_media(window_render(bar->_owner_window));
+
     switch (slot) {
         case SLOT_PREV:
         case SLOT_NEXT:
@@ -239,12 +247,12 @@ static bool slot_wants(UIBar* bar, BarSlot slot)
         case SLOT_PLAYPAUSE:
             return ui_bar_playable(bar);
         case SLOT_SEEK:
-            return media_is_animated(render_media(window_render(bar->_owner_window)));
+            return item && media_is_animated(item);
         case SLOT_ZOOMFIT:
         case SLOT_ZOOMIN:
         case SLOT_ZOOMOUT:
             /* Zooming a wall of text is meaningless: no zoom controls for it. */
-            return media_kind(render_media(window_render(bar->_owner_window))) != KIND_TEXT;
+            return item && media_kind(item) != KIND_TEXT;
         case SLOT_VOLUME:
             return bar->_media_has_audio;
         default:
@@ -262,7 +270,10 @@ static bool slot_enabled(UIBar* bar, BarSlot slot)
         case SLOT_NEXT: return vo_has_next(window_view_order(bar->_owner_window));
         case SLOT_ZOOMFIT:
         case SLOT_ZOOMIN:
-        case SLOT_ZOOMOUT: return media_can_display(render_media(window_render(bar->_owner_window)));
+        case SLOT_ZOOMOUT: {
+            Media* item = render_media(window_render(bar->_owner_window));
+            return item && media_can_display(item);
+        }
         default:        return true;
     }
 }
@@ -285,7 +296,8 @@ static void set_label(UIBarControl* c, const char* text)
    or +/- left behind. `scratch` holds a custom percentage. */
 static const char* zoom_button_label(const UIBar* bar, char* scratch, size_t scratch_size)
 {
-    const Transform* view = media_view(render_media(window_render(bar->_owner_window)));
+    Media* item = render_media(window_render(bar->_owner_window));
+    const Transform* view = item ? media_view(item) : NULL;
     if (!view) return "Fit";             /* nothing on screen: the button is disabled */
     switch (transform_mode(view)) {
         case ZOOM_FIT:     return "Fit";
@@ -557,7 +569,9 @@ static void paint_button(UIBar* bar, HDC dc, int w, int h,
 
 void ui_bar_draw_item(UIBar* bar, const DRAWITEMSTRUCT* dis)
 {
-    if (!dis || dis->hDC == NULL) return;
+    app_assert(bar != NULL);
+    app_assert(dis != NULL);
+    if (dis->hDC == NULL) return;
 
     UIBarControl* c = bar_slot_of_id(bar, dis->CtlID);
     if (!c || c->_is_slider) return;
@@ -658,20 +672,23 @@ static LRESULT CALLBACK bar_slider_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
 bool ui_bar_seek_scroll(UIBar* bar, int request, int position)
 {
     UIBarControl* s = &bar->_controls[SLOT_SEEK];
+    Media* item = render_media(window_render(bar->_owner_window));
+    Anim* anim = item ? media_anim(item) : NULL;
+    if (!anim) return false;
 
     switch (request) {
         /* The pointer dragged the thumb: the code carries the thumb position. */
         case TB_THUMBTRACK:
             if (!bar->_seek_dragging) {
                 bar->_seek_dragging     = true;
-                bar->_seek_drag_playing = anim_playing(media_anim(render_media(window_render(bar->_owner_window))));
-                anim_set_playing(media_anim(render_media(window_render(bar->_owner_window))), false);
+                bar->_seek_drag_playing = anim_playing(anim);
+                anim_set_playing(anim, false);
             }
-            anim_seek(media_anim(render_media(window_render(bar->_owner_window))), position);
+            anim_seek(anim, position);
             return true;
 
         case TB_THUMBPOSITION:
-            anim_seek(media_anim(render_media(window_render(bar->_owner_window))), position);
+            anim_seek(anim, position);
             return true;
 
         /* Line, page, Home and End are applied by the control itself: the
@@ -682,13 +699,13 @@ bool ui_bar_seek_scroll(UIBar* bar, int request, int position)
         case TB_PAGEDOWN:
         case TB_TOP:
         case TB_BOTTOM:
-            anim_seek(media_anim(render_media(window_render(bar->_owner_window))), (int)SendMessageW(s->_hwnd, TBM_GETPOS, 0, 0));
+            anim_seek(anim, (int)SendMessageW(s->_hwnd, TBM_GETPOS, 0, 0));
             return true;
 
         case TB_ENDTRACK:
             if (bar->_seek_dragging) {
                 bar->_seek_dragging = false;
-                anim_set_playing(media_anim(render_media(window_render(bar->_owner_window))), bar->_seek_drag_playing);
+                anim_set_playing(anim, bar->_seek_drag_playing);
             }
             SetFocus(window_handle(bar->_owner_window));   /* the keyboard shortcuts live there */
             return true;

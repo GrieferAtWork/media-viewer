@@ -77,7 +77,10 @@ static bool menu_action_shown(const UIMenu* m, Command cmd)
     switch (cmd) {
         case CMD_PLAY_PAUSE:        return ui_bar_playable(window_bar(m->_owner_window));
         case CMD_PREV_FRAME:
-        case CMD_NEXT_FRAME:        return media_is_animated(render_media(window_render(m->_owner_window)));
+        case CMD_NEXT_FRAME: {
+            Media* item = render_media(window_render(m->_owner_window));
+            return item && media_is_animated(item);
+        }
         case CMD_VOLUME_UP:
         case CMD_VOLUME_DOWN:
         case CMD_VOLUME_MUTE:  return ui_bar_has_audio(window_bar(m->_owner_window));
@@ -92,7 +95,8 @@ static bool menu_action_shown(const UIMenu* m, Command cmd)
 static bool menu_action_clickable(const UIMenu* m, Command cmd)
 {
     Render* r = window_render(m->_owner_window);
-    bool viewable = media_can_display(render_media(r));
+    Media* item = render_media(r);
+    bool viewable = item && media_can_display(item);
 
     switch (cmd) {
         case CMD_PREV:            return vo_has_prev(window_view_order(m->_owner_window));
@@ -100,7 +104,7 @@ static bool menu_action_clickable(const UIMenu* m, Command cmd)
         case CMD_EXIT_FULLSCREEN: return window_is_fullscreen(m->_owner_window);
         case CMD_ZOOM_CYCLE:
         case CMD_ZOOM_IN:
-        case CMD_ZOOM_OUT:        return viewable && media_kind(render_media(r)) != KIND_TEXT;
+        case CMD_ZOOM_OUT:        return viewable && media_kind(item) != KIND_TEXT;
         case CMD_PAN_LEFT:
         case CMD_PAN_RIGHT:
         case CMD_PAN_UP:
@@ -108,7 +112,7 @@ static bool menu_action_clickable(const UIMenu* m, Command cmd)
         case CMD_OPEN_EXTERNALLY:
         case CMD_SHOW_IN_EXPLORER:
         case CMD_RENAME:
-        case CMD_COPY_FILENAME:   return media_current_path(render_media(r)) != NULL;
+        case CMD_COPY_FILENAME:   return item && media_current_path(item) != NULL;
         default:                  return true;
     }
 }
@@ -205,7 +209,7 @@ static HMENU menu_build(UIMenu* m)
    is looked at or shown. */
 static HMENU menu_current(UIMenu* m)
 {
-    if (!m) return NULL;
+    app_assert(m != NULL);
     if (m->_shortcut_menu) DestroyMenu(m->_shortcut_menu);
     m->_shortcut_menu = menu_build(m);
     return m->_shortcut_menu;
@@ -223,7 +227,7 @@ void ui_menu_init(UIMenu* menu, Window* owner_window)
 
 void ui_menu_fini(UIMenu* menu)
 {
-    if (!menu) return;
+    app_assert(menu != NULL);
     if (menu->_shortcut_menu) DestroyMenu(menu->_shortcut_menu);
     if (menu->_entry_font)    DeleteObject(menu->_entry_font);
     menu->_shortcut_menu   = NULL;
@@ -237,7 +241,8 @@ HMENU ui_menu_handle(UIMenu* m) { return menu_current(m); }
 /* WM_MEASUREITEM: the system asks for the size of an owner-drawn entry. */
 void ui_menu_measure_item(UIMenu* m, MEASUREITEMSTRUCT* mis)
 {
-    if (!m || !mis) return;
+    app_assert(m != NULL);
+    app_assert(mis != NULL);
 
     Command cmd = (Command)((int)mis->itemID - MENU_COMMAND_BASE);
     int w = 0, h = 0;
@@ -264,7 +269,9 @@ static COLORREF mix_colors(COLORREF a, COLORREF b, int percent_b)
 /* WM_DRAWITEM for one entry: the command's glyph, then the command name. */
 void ui_menu_draw_item(UIMenu* m, const DRAWITEMSTRUCT* dis)
 {
-    if (!m || !dis || dis->hDC == NULL) return;
+    app_assert(m != NULL);
+    app_assert(dis != NULL);
+    app_assert(dis->hDC != NULL);
 
     Command cmd = (Command)((int)dis->itemID - MENU_COMMAND_BASE);
     if (cmd <= 0 || cmd >= CMD_COUNT) return;
@@ -321,7 +328,8 @@ void ui_menu_draw_item(UIMenu* m, const DRAWITEMSTRUCT* dis)
 
 void ui_menu_show(UIMenu* m, int x, int y)
 {
-    if (!m || !m->_owner_window) return;
+    app_assert(m != NULL);
+    app_assert(m->_owner_window != NULL);
 
     m->_show_count++;
 
@@ -371,7 +379,7 @@ Command test_ui_menu_item_command(UIMenu* m, int index)
 
 const char* test_ui_menu_item_text(UIMenu* m, int index)
 {
-    if (!m) return "";
+    app_assert(m != NULL);
 
     const wchar_t* label = menu_label(test_ui_menu_item_command(m, index));
     m->_label_scratch[0] = '\0';
@@ -393,7 +401,7 @@ bool test_ui_menu_item_enabled(UIMenu* m, int index)
    entry's rectangle). false when the entry has no room for one. */
 bool test_ui_menu_item_glyph(UIMenu* m, int index, int* x, int* y, int* size)
 {
-    if (!m) return false;
+    app_assert(m != NULL);
 
     Command cmd = test_ui_menu_item_command(m, index);
     if (cmd == CMD_NONE) return false;
@@ -414,7 +422,8 @@ bool test_ui_menu_item_glyph(UIMenu* m, int index, int* x, int* y, int* size)
    A greyed entry is not clicked: nothing is posted and the call returns false. */
 bool test_ui_menu_invoke(UIMenu* m, int index)
 {
-    if (!m || !m->_owner_window) return false;
+    app_assert(m != NULL);
+    app_assert(m->_owner_window != NULL);
     Command cmd = test_ui_menu_item_command(m, index);
     if (cmd == CMD_NONE || !menu_action_clickable(m, cmd)) return false;
 
@@ -425,4 +434,4 @@ bool test_ui_menu_invoke(UIMenu* m, int index)
     return true;
 }
 
-int test_ui_menu_show_count(UIMenu* m) { return m ? m->_show_count : 0; }
+int test_ui_menu_show_count(UIMenu* m) { app_assert(m != NULL); return m->_show_count; }

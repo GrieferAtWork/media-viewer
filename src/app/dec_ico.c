@@ -312,10 +312,9 @@ LoadStatus dec_ico_open(ByteSource* src, const LoaderOptions* opts,
                         CancelCheckFn cancel, void* cancel_cookie,
                         LoaderCtx** ctx, LoaderInfo* info)
 {
-    if (!src) {
-        util_set_error("no stream to read the icon from");
-        return LOAD_ERROR;
-    }
+    app_assert(src != NULL);
+    app_assert(ctx != NULL);
+    app_assert(info != NULL);
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
     unsigned char head[ICO_HEADER_BYTES];
@@ -421,7 +420,8 @@ LoadStatus dec_ico_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo*
                          CancelCheckFn cancel, void* cancel_cookie)
 {
     IcoCtx* c = (IcoCtx*)ctx_;
-    if (!c || !out) return LOAD_ERROR;
+    app_assert(c != NULL);
+    app_assert(out != NULL);
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
     if (c->cursor != 0 || !image_is_valid(&c->frame0)) {
@@ -446,7 +446,8 @@ LoadStatus dec_ico_next(LoaderCtx* ctx_, Image* inout, FrameInfo* info,
                         CancelCheckFn cancel, void* cancel_cookie)
 {
     IcoCtx* c = (IcoCtx*)ctx_;
-    if (!c || !inout) return LOAD_ERROR;
+    app_assert(c != NULL);
+    app_assert(inout != NULL);
 
     int index = c->cursor + 1;
     if (index >= c->frames) return LOAD_END;
@@ -467,7 +468,8 @@ LoadStatus dec_ico_seek(LoaderCtx* ctx_, int frame_index, Image* out, FrameInfo*
                         CancelCheckFn cancel, void* cancel_cookie)
 {
     IcoCtx* c = (IcoCtx*)ctx_;
-    if (!c || !out) return LOAD_ERROR;
+    app_assert(c != NULL);
+    app_assert(out != NULL);
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
     LoadStatus st = ico_decode(c, frame_index, out, cancel, cancel_cookie);
@@ -484,7 +486,7 @@ LoadStatus dec_ico_seek(LoaderCtx* ctx_, int frame_index, Image* out, FrameInfo*
 void dec_ico_close(LoaderCtx* ctx_)
 {
     IcoCtx* c = (IcoCtx*)ctx_;
-    if (!c) return;
+    app_assert(c != NULL);
 
     image_free(&c->frame0);
     free(c->entries);

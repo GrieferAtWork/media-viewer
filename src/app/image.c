@@ -34,7 +34,7 @@ static void test_account_release(int w, int h)
 
 void image_init(Image* im)
 {
-    if (!im) return;
+    app_assert(im != NULL);
     im->w = im->h = 0;
     im->bgra = NULL;
     im->has_alpha = false;
@@ -42,7 +42,7 @@ void image_init(Image* im)
 
 void image_free(Image* im)
 {
-    if (!im) return;
+    app_assert(im != NULL);
     if (im->bgra) {
         test_account_release(im->w, im->h);
         free(im->bgra);
@@ -54,12 +54,14 @@ void image_free(Image* im)
 
 bool image_is_valid(const Image* im)
 {
-    return im && im->w > 0 && im->h > 0 && im->bgra != NULL;
+    app_assert(im != NULL);
+    return im->w > 0 && im->h > 0 && im->bgra != NULL;
 }
 
 size_t image_byte_count(const Image* im)
 {
-    if (!im || im->w <= 0 || im->h <= 0) return 0;
+    app_assert(im != NULL);
+    if (im->w <= 0 || im->h <= 0) return 0;
     return (size_t)im->w * (size_t)im->h * 4;
 }
 
@@ -95,7 +97,7 @@ static bool any_alpha(const unsigned char* px, size_t count)
 
 bool image_set(Image* im, int w, int h, unsigned char* bgra)
 {
-    if (!im) { free(bgra); return false; }
+    app_assert(im != NULL);
 
     if (w <= 0 || h <= 0 || !bgra) {
         free(bgra);
@@ -115,7 +117,8 @@ bool image_set(Image* im, int w, int h, unsigned char* bgra)
 
 bool image_alloc(Image* im, int w, int h)
 {
-    if (!im || w <= 0 || h <= 0) return false;
+    app_assert(im != NULL);
+    if (w <= 0 || h <= 0) return false;
 
     unsigned char* px = (unsigned char*)heap_alloc_zero((size_t)w * (size_t)h * 4);
     if (!px) {
@@ -127,14 +130,14 @@ bool image_alloc(Image* im, int w, int h)
 
 bool image_reuse(Image* im, int w, int h)
 {
-    if (!im) return false;
+    app_assert(im != NULL);
     if (image_is_valid(im) && im->w == w && im->h == h) return true;   /* same size: keep the buffer */
     return image_alloc(im, w, h);
 }
 
 bool image_copy(Image* dst, const Image* src)
 {
-    if (!dst) return false;
+    app_assert(dst != NULL);
     if (!image_is_valid(src)) {
         image_free(dst);
         return false;

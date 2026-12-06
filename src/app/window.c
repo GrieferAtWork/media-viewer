@@ -106,21 +106,25 @@ static void note_window_geometry(Window* w)
                             device_to_logical(client.bottom - client.top, dpi));
 }
 
-HWND window_handle(const Window* w) { return w ? w->_hwnd : NULL; }
+HWND window_handle(const Window* w)
+{
+    app_assert(w != NULL);
+    return w->_hwnd;
+}
 
 /* The right-click menu this window owns. */
-UIMenu* window_menu(Window* w) { return w ? &w->_right_click_menu : NULL; }
+UIMenu* window_menu(Window* w) { app_assert(w != NULL); return &w->_right_click_menu; }
 
 /* The control bar this window owns: built with it, emptied with it. */
-UIBar* window_bar(Window* w) { return w ? &w->_control_bar : NULL; }
+UIBar* window_bar(Window* w) { app_assert(w != NULL); return &w->_control_bar; }
 
 /* The display pipeline this window owns: built with it, emptied with it. */
-Render* window_render(Window* w) { return w ? &w->_pipeline : NULL; }
+Render* window_render(Window* w) { app_assert(w != NULL); return &w->_pipeline; }
 
-TouchpadMotion* window_touchpad(Window* w) { return w ? &w->_gesture_session : NULL; }
+TouchpadMotion* window_touchpad(Window* w) { app_assert(w != NULL); return &w->_gesture_session; }
 
 /* The view order this window walks: created with it, finished with it. */
-ViewOrder* window_view_order(Window* w) { return w ? &w->_media_order : NULL; }
+ViewOrder* window_view_order(Window* w) { app_assert(w != NULL); return &w->_media_order; }
 
 void window_menu_show(Window* w, int x, int y) { ui_menu_show(window_menu(w), x, y); }
 
@@ -128,7 +132,8 @@ void window_menu_show(Window* w, int x, int y) { ui_menu_show(window_menu(w), x,
    the media area shows when there is no item. */
 void window_set_title(Window* w, const char* utf8)
 {
-    if (!w || !w->_hwnd) return;
+    app_assert(w != NULL);
+    if (!w->_hwnd) return;
     wchar_t* wide = wide_from_utf8(utf8 ? utf8 : "");
     if (!wide) return;
     SetWindowTextW(w->_hwnd, wide);
@@ -138,14 +143,16 @@ void window_set_title(Window* w, const char* utf8)
 /* The "close app" command: the same path as the title bar's close button. */
 void window_request_close(Window* w)
 {
-    if (w && w->_hwnd) PostMessageW(w->_hwnd, WM_CLOSE, 0, 0);
+    app_assert(w != NULL);
+    if (w->_hwnd) PostMessageW(w->_hwnd, WM_CLOSE, 0, 0);
 }
 
 /* Is the mouse pointer on this window, with nothing stacked on top of it?
    Self-test mode has no pointer on screen, so it reports true. */
 bool window_pointer_is_over(Window* w)
 {
-    if (!w || !w->_hwnd) return false;
+    app_assert(w != NULL);
+    if (!w->_hwnd) return false;
     if (selftest_mode()) return true;
 
     POINT pt;
@@ -156,13 +163,15 @@ bool window_pointer_is_over(Window* w)
 
 UINT window_dpi(Window* w)
 {
-    if (!w || !w->_hwnd) return 96;
+    app_assert(w != NULL);
+    if (!w->_hwnd) return 96;
     return GetDpiForWindow(w->_hwnd);
 }
 
 void window_get_client_size(Window* w, int* width, int* height)
 {
-    if (!w || !w->_hwnd) { if (width) *width = 0; if (height) *height = 0; return; }
+    app_assert(w != NULL);
+    if (!w->_hwnd) { if (width) *width = 0; if (height) *height = 0; return; }
     RECT rc;
     GetClientRect(w->_hwnd, &rc);
     if (width)  *width  = rc.right - rc.left;
@@ -171,11 +180,12 @@ void window_get_client_size(Window* w, int* width, int* height)
 
 void window_monitor_rect(Window* w, RECT* out)
 {
-    if (!out) return;
+    app_assert(w != NULL);
+    app_assert(out != NULL);
     *out = (RECT){ 0, 0, 0, 0 };
 
-    HMONITOR mon = (w && w->_hwnd) ? MonitorFromWindow(w->_hwnd, MONITOR_DEFAULTTONEAREST)
-                                   : MonitorFromPoint((POINT){ 0, 0 }, MONITOR_DEFAULTTONEAREST);
+    HMONITOR mon = w->_hwnd ? MonitorFromWindow(w->_hwnd, MONITOR_DEFAULTTONEAREST)
+                            : MonitorFromPoint((POINT){ 0, 0 }, MONITOR_DEFAULTTONEAREST);
     MONITORINFO mi;
     mi.cbSize = sizeof(mi);
     if (mon && GetMonitorInfoW(mon, &mi)) *out = mi.rcMonitor;
@@ -196,7 +206,8 @@ void window_monitor_size(Window* w, int* width, int* height)
    changed. */
 void window_set_size(Window* w, int width, int height)
 {
-    if (!w || !w->_hwnd) return;
+    app_assert(w != NULL);
+    if (!w->_hwnd) return;
     if (width < 1) width = 1;
     if (height < 1) height = 1;
 
@@ -237,7 +248,8 @@ void test_window_set_size_logical(Window* w, int logical_w, int logical_h)
 
 void window_set_fullscreen(Window* w, bool on)
 {
-    if (!w || !w->_hwnd || on == w->_fullscreen) return;
+    app_assert(w != NULL);
+    if (!w->_hwnd || on == w->_fullscreen) return;
 
     if (on) {
         RECT outer;
@@ -285,7 +297,7 @@ void window_set_fullscreen(Window* w, bool on)
     ui_invalidate(window_render(w));
 }
 
-bool window_is_fullscreen(const Window* w) { return w && w->_fullscreen; }
+bool window_is_fullscreen(const Window* w) { app_assert(w != NULL); return w->_fullscreen; }
 void window_toggle_fullscreen(Window* w) { window_set_fullscreen(w, !window_is_fullscreen(w)); }
 
 static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
@@ -307,7 +319,10 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_SYSCOLORCHANGE:
             /* Scintilla keeps its own picture of the system: the pane is
                forwarded these messages, as its documentation asks. */
-            textview_forward_message(render_textview(window_render(w)), msg, wp, lp);
+            {
+                TextView* pane = render_textview(window_render(w));
+                if (pane) textview_forward_message(pane, msg, wp, lp);
+            }
             return 0;
 
         case WM_DPICHANGED:
@@ -332,7 +347,8 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
                 /* The pane re-measures its fonts, caret and cursors at the new
                    DPI. */
-                textview_forward_message(render_textview(window_render(w)), msg, wp, lp);
+                TextView* pane = render_textview(window_render(w));
+                if (pane) textview_forward_message(pane, msg, wp, lp);
             }
             return 0;
 
@@ -383,19 +399,26 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_NOTIFY:
             /* The text pane reports the input it did not consume itself; keys
                it handled (caret movement, scrolling) never arrive here. */
-            textview_handle_notify(render_textview(window_render(w)), lp);
+            {
+                TextView* pane = render_textview(window_render(w));
+                if (pane) textview_handle_notify(pane, lp);
+            }
             return 0;
 
         case WM_KEYDOWN:
             /* A focused text pane takes the keystroke itself: the application
                does not see it, so navigation never fights the caret. */
-            if (!textview_is_focused(render_textview(window_render(w))))
-                input_handle_key(w, (int)wp);
+            {
+                TextView* pane = render_textview(window_render(w));
+                if (!pane || !textview_is_focused(pane)) input_handle_key(w, (int)wp);
+            }
             return 0;
 
         case WM_KEYUP:
-            if (!textview_is_focused(render_textview(window_render(w))))
-                input_handle_key_release(w, (int)wp);
+            {
+                TextView* pane = render_textview(window_render(w));
+                if (!pane || !textview_is_focused(pane)) input_handle_key_release(w, (int)wp);
+            }
             return 0;
 
         case WM_COMMAND:
@@ -498,7 +521,8 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
             if (config()->reopen_after_restart) {
                 const char* shown = vo_current_path(window_view_order(w));
-                if (!shown) shown = media_current_path(render_media(window_render(w)));
+                Media* item = render_media(window_render(w));
+                if (!shown && item) shown = media_current_path(item);
 
                 char* restore_cli = NULL;
                 if (vo_count(window_view_order(w)) > 0) {
@@ -640,7 +664,7 @@ Window* window_create(const char* title)
 
 void window_destroy(Window* w)
 {
-    if (!w) return;
+    app_assert(w != NULL);
 
     touchpad_motion_release(window_touchpad(w));   /* the pad goes with the window */
     render_fini(window_render(w));                 /* the media items, their decode threads and their

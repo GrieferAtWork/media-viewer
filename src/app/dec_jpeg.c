@@ -184,7 +184,7 @@ static void jpeg_end_stream(JpegCtx* c)
 
 static void jpeg_release(JpegCtx* c)
 {
-    if (!c) return;
+    app_assert(c != NULL);
     if (c->jpeg_open) jpeg_destroy_decompress(&c->jpeg);
     free(c->scratch);
     free(c->exif);
@@ -606,7 +606,9 @@ LoadStatus dec_jpeg_open(ByteSource* src, const LoaderOptions* opts,
                          CancelCheckFn cancel, void* cancel_cookie,
                          LoaderCtx** ctx_out, LoaderInfo* info)
 {
-    if (!src || !src->file || !ctx_out) {
+    app_assert(src != NULL);
+    app_assert(ctx_out != NULL);
+    if (!src->file) {
         util_set_error("the media stream is closed");
         return LOAD_ERROR;
     }
@@ -663,7 +665,7 @@ LoadStatus dec_jpeg_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_cooki
                          CancelCheckFn cancel, void* cancel_cookie)
 {
     JpegCtx* c = (JpegCtx*)ctx_;
-    if (!c) return LOAD_ERROR;
+    app_assert(c != NULL);
 
     /* The EXIF preview is handed over before the main pixels: it is small,
        complete, and already in the header the decompressor kept. */
@@ -690,7 +692,8 @@ LoadStatus dec_jpeg_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo
                           CancelCheckFn cancel, void* cancel_cookie)
 {
     JpegCtx* c = (JpegCtx*)ctx_;
-    if (!c || !out) return LOAD_ERROR;
+    app_assert(c != NULL);
+    app_assert(out != NULL);
 
     int r = jpeg_frame0(c, cancel, cancel_cookie);
     if (r == -1) return LOAD_CANCELLED;

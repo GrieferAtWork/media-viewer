@@ -69,7 +69,8 @@ int textview_instance_count(void)
 
 static sptr_t sci(const TextView* tv, unsigned int msg, uptr_t w, sptr_t l)
 {
-    if (!tv || !tv->_fn) return 0;
+    app_assert(tv != NULL);
+    if (!tv->_fn) return 0;
     return tv->_fn(tv->_ptr, msg, w, l);
 }
 
@@ -218,7 +219,8 @@ bool textview_init(TextView* tv, Window* owner_window)
 
 void textview_fini(TextView* tv)
 {
-    if (!tv || !window_handle(tv->_owner_window)) return;   /* storage that was never initialized */
+    app_assert(tv != NULL);
+    if (!tv->_hwnd) return;   /* the pane never opened */
     textview_hide(tv);
     memset(tv, 0, sizeof *tv);
     pane_count_down();
@@ -226,7 +228,8 @@ void textview_fini(TextView* tv)
 
 bool textview_set_text(TextView* tv, const TextDoc* doc)
 {
-    if (!tv) return false;
+    app_assert(tv != NULL);
+    app_assert(doc != NULL);
     if (!pane_open(tv)) return false;
 
     apply_style(tv);
@@ -255,12 +258,13 @@ bool textview_set_text(TextView* tv, const TextDoc* doc)
 
 bool textview_has_document(const TextView* tv)
 {
-    return tv && tv->_hwnd && IsWindow(tv->_hwnd) && tv->_has_text;
+    app_assert(tv != NULL);
+    return tv->_hwnd && IsWindow(tv->_hwnd) && tv->_has_text;
 }
 
 void textview_layout(TextView* tv, int x, int y, int w, int h)
 {
-    if (!tv) return;
+    app_assert(tv != NULL);
     if (!tv->_hwnd || !IsWindow(tv->_hwnd) || !tv->_has_text) { textview_hide(tv); return; }
     if (w < 1) w = 1;
     if (h < 1) h = 1;
@@ -271,7 +275,8 @@ void textview_layout(TextView* tv, int x, int y, int w, int h)
 
 void textview_hide(TextView* tv)
 {
-    if (!tv || !tv->_hwnd || !IsWindow(tv->_hwnd)) return;
+    app_assert(tv != NULL);
+    if (!tv->_hwnd || !IsWindow(tv->_hwnd)) return;
     if (GetFocus() == tv->_hwnd) SetFocus(window_handle(tv->_owner_window));
 
     /* The pane belongs to the item that filled it. Destroying it releases the
@@ -289,23 +294,27 @@ void textview_hide(TextView* tv)
 /* The parent window owns the keyboard again: the pane keeps no focus. */
 void textview_clear_focus(TextView* tv)
 {
-    if (tv && tv->_hwnd && IsWindow(tv->_hwnd) && window_handle(tv->_owner_window) && GetFocus() == tv->_hwnd)
+    app_assert(tv != NULL);
+    if (tv->_hwnd && IsWindow(tv->_hwnd) && window_handle(tv->_owner_window) && GetFocus() == tv->_hwnd)
         SetFocus(window_handle(tv->_owner_window));
 }
 
 bool textview_is_showing(const TextView* tv)
 {
-    return tv && tv->_hwnd && IsWindow(tv->_hwnd) && tv->_has_text && tv->_visible;
+    app_assert(tv != NULL);
+    return tv->_hwnd && IsWindow(tv->_hwnd) && tv->_has_text && tv->_visible;
 }
 
 bool textview_is_focused(const TextView* tv)
 {
-    return tv && tv->_hwnd && IsWindow(tv->_hwnd) && GetFocus() == tv->_hwnd;
+    app_assert(tv != NULL);
+    return tv->_hwnd && IsWindow(tv->_hwnd) && GetFocus() == tv->_hwnd;
 }
 
 HWND textview_handle(const TextView* tv)
 {
-    return tv ? tv->_hwnd : NULL;
+    app_assert(tv != NULL);
+    return tv->_hwnd;
 }
 
 /* Scintilla keeps its own picture of the system (mouse settings, colour scheme,
@@ -314,7 +323,8 @@ HWND textview_handle(const TextView* tv)
    forwarded to. */
 void textview_forward_message(TextView* tv, UINT msg, WPARAM wp, LPARAM lp)
 {
-    if (tv && tv->_hwnd && IsWindow(tv->_hwnd)) SendMessageW(tv->_hwnd, msg, wp, lp);
+    app_assert(tv != NULL);
+    if (tv->_hwnd && IsWindow(tv->_hwnd)) SendMessageW(tv->_hwnd, msg, wp, lp);
 }
 
 /* -------------------------- input the pane does not consume ---------------- */
@@ -328,8 +338,9 @@ void textview_forward_message(TextView* tv, UINT msg, WPARAM wp, LPARAM lp)
    call tips or completion lists - none of which this pane uses. */
 bool textview_handle_notify(const TextView* tv, LPARAM lp)
 {
+    app_assert(tv != NULL);
     const SCNotification* n = (const SCNotification*)lp;
-    if (!n || (HWND)(intptr_t)n->nmhdr.hwndFrom != (tv ? tv->_hwnd : NULL)) return false;
+    if (!n || (HWND)(intptr_t)n->nmhdr.hwndFrom != tv->_hwnd) return false;
 
     switch (n->nmhdr.code) {
         case SCN_KEY:

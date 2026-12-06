@@ -23,7 +23,8 @@
    | source_pos    | the offset of the next byte, -1 when unknown     |
    | source_close  | release the handle                               |
 
-   A source whose handle refuses source_seek is read in order only.
+   A source whose handle refuses source_seek is read in order only. Every entry
+   point asserts the source it is handed.
    -------------------------------------------------------------------------- */
 
 typedef struct ByteSource {

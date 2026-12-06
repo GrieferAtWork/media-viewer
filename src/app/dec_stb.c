@@ -298,7 +298,9 @@ LoadStatus dec_stb_open(ByteSource* src, const LoaderOptions* opts,
                         CancelCheckFn cancel, void* cancel_cookie,
                         LoaderCtx** ctx_out, LoaderInfo* info)
 {
-    if (!src || !src->file || !ctx_out) {
+    app_assert(src != NULL);
+    app_assert(ctx_out != NULL);
+    if (!src->file) {
         util_set_error("the media stream is closed");
         return LOAD_ERROR;
     }
@@ -372,7 +374,7 @@ LoadStatus dec_stb_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_cookie
                         CancelCheckFn cancel, void* cancel_cookie)
 {
     StbCtx* c = (StbCtx*)ctx_;
-    if (!c) return LOAD_ERROR;
+    app_assert(c != NULL);
 
     /* Photoshop writes a flattened preview after the channel planes: the only
        embedded image an stb format carries. */
@@ -395,7 +397,8 @@ LoadStatus dec_stb_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo*
                          CancelCheckFn cancel, void* cancel_cookie)
 {
     StbCtx* c = (StbCtx*)ctx_;
-    if (!c || !out) return LOAD_ERROR;
+    app_assert(c != NULL);
+    app_assert(out != NULL);
 
     int r = stb_frame0(c, cancel, cancel_cookie);
     if (r == -1) return LOAD_CANCELLED;
@@ -416,7 +419,7 @@ LoadStatus dec_stb_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo*
 void dec_stb_close(LoaderCtx* ctx_)
 {
     StbCtx* c = (StbCtx*)ctx_;
-    if (!c) return;
+    app_assert(c != NULL);
 
     image_free(&c->frame0);
     source_close(&c->src);

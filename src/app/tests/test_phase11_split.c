@@ -174,14 +174,16 @@ static void t11_14_names_that_do_not_pair(Window* win)
     f = test_frame_capture(win, window_render(win));
 
     expect(!split_active(render_split(window_render(win))), "a .txt two entries away was paired");
-    expect(!textview_is_showing(render_textview(window_render(win))), "a pane appeared for an unpaired .txt");
+    TextView* pane = render_textview(window_render(win));
+    expect(!pane || !textview_is_showing(pane), "a pane appeared for an unpaired .txt");
     test_close_scene(win, f);
 
     /* A real pair with the layout switched off. */
     config_set("split-layout", "none");
     f = load_unit(win, "pair.png", "pair.txt");
     expect(!split_active(render_split(window_render(win))), "a pair split with the layout none");
-    expect(!textview_is_showing(render_textview(window_render(win))), "the pane survived a layout of none");
+    pane = render_textview(window_render(win));
+    expect(!pane || !textview_is_showing(pane), "the pane survived a layout of none");
     test_close_scene(win, f);
 
     /* The stem match is case-insensitive. */
@@ -251,7 +253,8 @@ static void t11_16_the_five_layouts(Window* win)
             expect(!split, "%s produced panes anyway", layouts[i]);
             expect(pane.w == w && pane.h == bottom, "%s leaves the media pane %dx%d",
                    layouts[i], pane.w, pane.h);
-            expect(!textview_is_showing(render_textview(window_render(win))), "%s shows a text pane", layouts[i]);
+            TextView* tv = render_textview(window_render(win));
+            expect(!tv || !textview_is_showing(tv), "%s shows a text pane", layouts[i]);
         } else {
             expect(split, "%s produced no panes", layouts[i]);
             int half = w / 2, halfh = bottom / 2;

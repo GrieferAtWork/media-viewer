@@ -13,7 +13,7 @@
    by the kind of handle the operating system actually gave the file. */
 static bool source_is_seekable(FILE* f)
 {
-    if (!f) return false;
+    app_assert(f != NULL);
     HANDLE h = (HANDLE)_get_osfhandle(_fileno(f));
     if (h == INVALID_HANDLE_VALUE) return false;
     return GetFileType(h) == FILE_TYPE_DISK;
@@ -21,7 +21,8 @@ static bool source_is_seekable(FILE* f)
 
 bool source_open(MediaProbe* probe, ByteSource* out)
 {
-    if (!probe || !out) return false;
+    app_assert(probe != NULL);
+    app_assert(out != NULL);
     memset(out, 0, sizeof(*out));
 
     FILE* f = probe->stream;
@@ -49,7 +50,9 @@ bool source_open(MediaProbe* probe, ByteSource* out)
 
 size_t source_read(ByteSource* s, void* dst, size_t count)
 {
-    if (!s || !dst || !count) return 0;
+    app_assert(s != NULL);
+    app_assert(dst != NULL);
+    if (!count) return 0;
 
     size_t got = 0;
     if (s->head_pos < s->head_len) {
@@ -66,7 +69,7 @@ size_t source_read(ByteSource* s, void* dst, size_t count)
 
 bool source_skip(ByteSource* s, size_t count)
 {
-    if (!s) return false;
+    app_assert(s != NULL);
 
     /* A re-wound handle moves the cursor without touching the bytes. */
     long long here = source_pos(s);
@@ -83,7 +86,8 @@ bool source_skip(ByteSource* s, size_t count)
 
 bool source_seek(ByteSource* s, long long offset)
 {
-    if (!s || !s->file || offset < 0 || !s->seekable) return false;
+    app_assert(s != NULL);
+    if (!s->file || offset < 0 || !s->seekable) return false;
     if (_fseeki64(s->file, offset, SEEK_SET) != 0) return false;
     s->head_pos = 0;           /* a re-wound handle starts the stream over */
     return true;
@@ -91,7 +95,8 @@ bool source_seek(ByteSource* s, long long offset)
 
 long long source_pos(const ByteSource* s)
 {
-    if (!s || !s->file || !s->seekable) return -1;
+    app_assert(s != NULL);
+    if (!s->file || !s->seekable) return -1;
     long long f = _ftelli64(s->file);
     if (f < 0) return -1;
     return f - (long long)s->head_len + (long long)s->head_pos;
@@ -99,7 +104,7 @@ long long source_pos(const ByteSource* s)
 
 void source_close(ByteSource* s)
 {
-    if (!s) return;
+    app_assert(s != NULL);
     if (s->file) fclose(s->file);
     memset(s, 0, sizeof(*s));
 }

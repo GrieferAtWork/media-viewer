@@ -99,10 +99,7 @@ static void png_warn(png_structp png, png_const_charp message)
 static void png_read_bytes(png_structp png, png_bytep out, png_size_t count)
 {
     PngCtx* c = (PngCtx*)png_get_io_ptr(png);
-    if (!c) {
-        png_error(png, "the PNG stream is closed");
-        return;
-    }
+    app_assert(c != NULL);
     if (c->cancelled) return;
     if (c->cancel && c->cancel(c->cancel_cookie)) {
         c->cancelled = true;
@@ -115,7 +112,7 @@ static void png_read_bytes(png_structp png, png_bytep out, png_size_t count)
 
 static void png_release(PngCtx* c)
 {
-    if (!c) return;
+    app_assert(c != NULL);
     if (c->png) png_destroy_read_struct(&c->png, &c->info, NULL);
     source_close(&c->src);
     image_free(&c->frame0);
@@ -445,7 +442,9 @@ LoadStatus dec_png_open(ByteSource* src, const LoaderOptions* opts,
                         CancelCheckFn cancel, void* cancel_cookie,
                         LoaderCtx** ctx_out, LoaderInfo* info)
 {
-    if (!src || !src->file || !ctx_out) {
+    app_assert(src != NULL);
+    app_assert(ctx_out != NULL);
+    if (!src->file) {
         util_set_error("the media stream is closed");
         return LOAD_ERROR;
     }
@@ -501,7 +500,7 @@ LoadStatus dec_png_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_cookie
     (void)sink_cookie;
 
     PngCtx* c = (PngCtx*)ctx_;
-    if (!c) return LOAD_ERROR;
+    app_assert(c != NULL);
 
     c->cancel        = cancel;
     c->cancel_cookie = cancel_cookie;
@@ -516,7 +515,8 @@ LoadStatus dec_png_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo*
                          CancelCheckFn cancel, void* cancel_cookie)
 {
     PngCtx* c = (PngCtx*)ctx_;
-    if (!c || !out) return LOAD_ERROR;
+    app_assert(c != NULL);
+    app_assert(out != NULL);
 
     c->cancel        = cancel;
     c->cancel_cookie = cancel_cookie;
@@ -549,7 +549,8 @@ LoadStatus dec_png_next(LoaderCtx* ctx_, Image* inout, FrameInfo* info,
                         CancelCheckFn cancel, void* cancel_cookie)
 {
     PngCtx* c = (PngCtx*)ctx_;
-    if (!c || !inout) return LOAD_ERROR;
+    app_assert(c != NULL);
+    app_assert(inout != NULL);
     if (c->cursor + 1 >= c->frames) return LOAD_END;
 
     c->cancel        = cancel;
@@ -574,7 +575,8 @@ LoadStatus dec_png_seek(LoaderCtx* ctx_, int frame_index, Image* out, FrameInfo*
                         CancelCheckFn cancel, void* cancel_cookie)
 {
     PngCtx* c = (PngCtx*)ctx_;
-    if (!c || !out) return LOAD_ERROR;
+    app_assert(c != NULL);
+    app_assert(out != NULL);
 
     if (c->sequential) {
         util_set_error("the frames of a PNG without a re-windable handle "

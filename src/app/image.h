@@ -15,6 +15,9 @@
    here.
    -------------------------------------------------------------------------- */
 
+/* Every entry point asserts the `Image` it is handed: the caller owns the
+   storage and never passes NULL. */
+
 typedef struct Image {
     int            w;
     int            h;

@@ -91,7 +91,8 @@ bool loader_decoder_ready(const Loader* l)
 
 bool loader_hand_over_frame(Image* out, Image* frame0, bool last_call, bool streaming)
 {
-    if (!out || !image_is_valid(frame0)) return false;
+    app_assert(out != NULL);
+    if (!image_is_valid(frame0)) return false;
 
     if (last_call || !streaming) {
         /* Frame 0 moves to the caller. */

@@ -20,7 +20,8 @@
    A window is an opaque object: its layout is known only to window.c. Any
    number of instances can live in one process - window_create() returns a
    fresh one and window_destroy() finalizes and releases it. Every other
-   function in this header works on the instance it is given.
+   function in this header works on the instance it is given and asserts that
+   instance is there.
 
    Creation order: the HWND exists before the components are built, so a
    component's constructor can already reach the window it belongs to.
@@ -37,8 +38,7 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
    message. NULL when creation failed; the reason is then in util_last_error(). */
 Window* window_create(const char* title);
 
-/* Finalizes the window and everything it owns and releases the object itself.
-   Safe on NULL. */
+/* Finalizes the window and everything it owns and releases the object itself. */
 void    window_destroy(Window* window);
 
 HWND    window_handle(const Window* window);

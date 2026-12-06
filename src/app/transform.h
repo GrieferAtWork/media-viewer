@@ -19,6 +19,9 @@
    is deliberately not used - a 53-bit mantissa cannot hold the products this
    model reaches - so "zoom twice by 15%" is exactly 1.15^2 and never
    1.1499999.
+
+   Every entry point asserts the view it is handed and the out parameter it
+   writes to.
    -------------------------------------------------------------------------- */
 
 typedef struct MediaRect {
