@@ -22,3 +22,5 @@ Reading order for a newcomer: `harness.md` (how everything is wired and tested) 
 Tool notes live with the tools, not here:
 `src/tools/explorer-items/doc/notes-enumerate-explorer.txt` (POC for capturing
 Explorer sibling order) and `src/tools/explorer-items/doc/notes-find-explorer-parent.txt`.
+`src/tools/loader-api-mock/doc/design.md` describes the loader interface as the
+mock implements it (entry points, ownership, cancellation, threading).
