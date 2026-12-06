@@ -97,6 +97,7 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `pan-invert` | false | bool | reject |
 | `preload-prev` / `preload-next` | false / true | bool | reject |
 | `stream-animations` | true | bool | reject |
+| `shell-thumbnail-cache` | true | bool | reject |
 | `loader-thread-worker-timeout-ms` | 30000 | 1..3600000 | clamp |
 | `reopen-after-restart` | true | bool | reject |
 | `touchpad-enabled` | true | bool | reject |
@@ -115,7 +116,9 @@ cycle — `doc/transform.md`); `pan-invert` in `input.c` (keys move the media
 instead of steering the view; drags and pad gestures unaffected);
 `reopen-after-restart` at session end (`WM_QUERYENDSESSION` writes the view-order
 to a seed file and registers the process with `RegisterApplicationRestart` —
-`doc/vieworder.md`).
+`doc/vieworder.md`); `shell-thumbnail-cache` in `thumbcache.c` (a loader thread
+asks the shell's thumbnail cache for a stored picture of the file before decoding
+it; the lookup is skipped in self-test mode — `doc/thumbcache.md`).
 
 ## Wildcard lists
 

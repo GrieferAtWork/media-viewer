@@ -32,7 +32,7 @@ struct Media {                      /* members are private to media.c (_) */
     WatchHandle*        _watch;     /* [0..1] [owned] the item's file in the window's change watch */
     MediaFormat         _format;    MediaKind _kind;
     const Loader*       _handler;   /* [0..1] the handler that served it        */
-    bool                _preview;   /* _pixels came from an embedded preview    */
+    bool                _preview;   /* _pixels came from a preview stage       */
     int                 _frames;    /* 1 for a still, 0 when unknown            */
     int                 _loops;     /* 0 = forever, 1 = once, N = N passes      */
     int                 _rect_x0, _rect_y0, _rect_x1, _rect_y1;  /* on-screen rect */
@@ -100,7 +100,7 @@ reason in the calling thread's last-error slot. A failed decode puts the decoder
 message in the item's error slot; in the GUI a start-up failure also raises a dialog.
 
 A decode abandoned by navigation publishes nothing, so the item on screen stays. An
-embedded preview arrives as its own stage (`is_thumbnail = true`) and is displayed as
+embedded or shell-cached preview arrives as its own stage (`is_thumbnail = true`) and is displayed as
 the media item; the full decode of the same file is a second stage replacing it.
 `_preview` records which is on screen. `media_item_present(media)` is true when a path
 is displayed or an error is shown. When a stage is applied, an animated item gets its

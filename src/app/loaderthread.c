@@ -11,6 +11,7 @@
 #include "anim.h"
 #include "media.h"
 #include "video.h"
+#include "thumbcache.h"
 
 /* ---------------------------------------------------------------- the pool
    A worker is a thread plus the events driving it. It sits in the pool until a
@@ -22,6 +23,8 @@ struct LoaderWorker {
     HANDLE            _claim;    /* [1..1] [owned] auto-reset: a loader is attached          */
     LoaderThread*     _loader;   /* [1..1] the loader this thread runs                       */
     bool              _quit;     /* the joining thread wants this one to end, not to park   */
+    bool              _sta;      /* this thread has a COM (STA) context for the shell
+                                    thumbnail cache; ended when the thread ends              */
 };
 
 static LoaderWorker* g_pool[LOADER_WORKER_POOL];  /* [0..LOADER_WORKER_POOL] [lock(g_pool_lock)] parked workers */
@@ -29,7 +32,7 @@ static int           g_pool_count = 0;            /* [lock(g_pool_lock)] how man
 static SRWLOCK       g_pool_lock  = SRWLOCK_INIT;
 static HANDLE        g_pool_empty;                /* [0..1] [owned] manual reset: no worker parked */
 
-static void loader_thread_body(LoaderThread* loader);
+static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker);
 
 /* A monotonic tick reading: the overlay timer and the waits use it, never a
    wall-clock date. */
@@ -220,8 +223,9 @@ static DWORD WINAPI worker_loop(LPVOID arg)
     for (;;) {
         if (WaitForSingleObject(w->_claim, worker_idle_ms()) == WAIT_OBJECT_0) {
             if (w->_quit) break;              /* the pool owner joins and frees it */
-            loader_thread_body(w->_loader);
+            loader_thread_body(w->_loader, w);
         } else if (worker_retire(w)) {
+            thumbcache_thread_release(&w->_sta);
             CloseHandle(w->_claim);
             CloseHandle(w->_thread);
             free(w);
@@ -229,6 +233,7 @@ static DWORD WINAPI worker_loop(LPVOID arg)
         }
     }
 
+    thumbcache_thread_release(&w->_sta);   /* the COM context this thread opened */
     util_thread_shutdown();   /* this thread's last-error slot */
     TRACE_THREAD_CRASHES_END("media loader thread");
     return 0;
@@ -590,7 +595,49 @@ static void video_loader_body(LoaderThread* loader, MediaProbe* probe)
     }
 }
 
-static void loader_thread_body(LoaderThread* loader)
+/* ---------------------------------------------------------------- cached preview
+   The shell thumbnail cache is asked for a picture of the file before it is
+   decoded: whatever Explorer already stored, never a freshly extracted one.
+   The largest cached entry is published as a preview stage, exactly like an
+   embedded thumbnail. Nothing happens when the cache has nothing. */
+static void publish_cached_preview(LoaderThread* loader, MediaProbe* probe,
+                                   LoaderWorker* worker)
+{
+    app_assert(loader != NULL);
+    app_assert(probe != NULL);
+    app_assert(worker != NULL);
+
+    Image thumb;
+    image_init(&thumb);
+    if (!thumbcache_lookup(loader->_path, &worker->_sta, &thumb)) return;
+
+    LoaderInfo info;
+    memset(&info, 0, sizeof(info));
+    info.width  = thumb.w;
+    info.height = thumb.h;
+    info.frames = 1;
+    info.loops  = 1;
+
+    MediaStage s;
+    memset(&s, 0, sizeof(s));
+    image_init(&s.pixels);
+    s.is_thumbnail = true;
+    s.path         = heap_strdup(loader->_path);
+    s.pixels       = thumb;      /* the stage owns the buffer from here on */
+    image_init(&thumb);
+    s.format       = probe->format;
+    s.kind         = probe->kind;
+    s.info         = info;
+
+    AcquireSRWLockExclusive(&loader->_lock);
+    publish_stage_locked(loader, &s);
+    loader->_preview_published = true;
+    loader_nudge(loader, LOADER_NUDGE_STAGE);
+    ReleaseSRWLockExclusive(&loader->_lock);
+    SetEvent(loader->_state_event);
+}
+
+static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker)
 {
     DecodeCookie cookie;
     cookie.loader = loader;
@@ -605,10 +652,13 @@ static void loader_thread_body(LoaderThread* loader)
        else by a format handler. */
     MediaProbe probe;
     memset(&probe, 0, sizeof(probe));
-    if (mediatype_probe_file(loader->_path, &probe) && probe.kind == KIND_VIDEO) {
-        video_loader_body(loader, &probe);
-        SetEvent(loader->_finished_event);
-        return;
+    if (mediatype_probe_file(loader->_path, &probe)) {
+        publish_cached_preview(loader, &probe, worker);
+        if (probe.kind == KIND_VIDEO) {
+            video_loader_body(loader, &probe);
+            SetEvent(loader->_finished_event);
+            return;
+        }
     }
 
     MediaStage stage;

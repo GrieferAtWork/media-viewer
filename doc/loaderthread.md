@@ -27,10 +27,13 @@ composite pass.
 | `loader_pool_clear()` | every parked worker exits, is joined and freed. Called at exit (`shutdown_all`) and by the harness before each test |
 
 A worker is a `LoaderWorker` (`_thread`, `_claim` — auto-reset event —, the
-`LoaderThread` it was claimed for, an exit flag). `worker_loop` waits on `_claim`,
-runs `loader_thread_body` for the claimed loader, then parks again. Claiming, parking
-and retiring all happen under `g_pool_lock`, so "in the pool" is the whole story of who
-is idle. Joining a worker that must exit happens outside that lock.
+`LoaderThread` it was claimed for, an exit flag, and the `_sta` flag marking the
+COM (STA) context it opened for the shell thumbnail cache — `doc/thumbcache.md`).
+`worker_loop` waits on `_claim`, runs `loader_thread_body` for the claimed loader,
+then parks again. Claiming, parking and retiring all happen under `g_pool_lock`,
+so "in the pool" is the whole story of who is idle. Joining a worker that must
+exit happens outside that lock. Before a worker thread ends — retired by itself
+or joined by the pool owner — `thumbcache_thread_release()` ends its COM context.
 
 | entry point | what it does |
 |---|---|
@@ -74,7 +77,10 @@ the paints that follow (`doc/media.md`).
 
 ## The decode
 
-`loader_thread_body` probes the path first: a `KIND_VIDEO` never reaches a handler —
+`loader_thread_body` probes the path first. A picture the shell cache holds for
+the file is queued as a preview stage before the decode starts
+(`publish_cached_preview`, `doc/thumbcache.md`); a file the cache knows nothing
+about publishes nothing. A `KIND_VIDEO` then never reaches a handler —
 `video_loader_body` opens the container, publishes one stage (geometry, or the failure
 text) and then pumps the decode (`doc/video.md`). Everything else goes through
 `decode_media(path, probe, &stage, cancel, cookie, publish_preview)`: the probe → registry
@@ -89,8 +95,9 @@ It returns true when `_stop_requested` or `_abandoned` is set and arms
 read *inside* the decode — no timer thread, no polling — so a decode finishing under
 10 ms never arms anything. `_overlay_armed` is cleared before the terminal state is
 published. Elapsed time comes from `QueryPerformanceCounter` converted to ms using the
-object's `_qpc_frequency`, measured from the decode's start. An embedded preview reaches
-the queue through `preview_sink`, which sets `_preview_published`.
+object's `_qpc_frequency`, measured from the decode's start. An embedded preview reaches the queue through `preview_sink`, which sets
+`_preview_published`; a cached thumbnail is queued the same way and sets the same
+flag.
 
 ## The playback pump
 

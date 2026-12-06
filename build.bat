@@ -226,7 +226,7 @@ if %DBG% equ 1 set LINKCRT=/MTd
 cl /nologo /W3 /Zi !LINKCRT! /Fe"!EXE!" !OBJLIST! "!RESFILE!" ^
    /link /DEBUG /INCREMENTAL:NO /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup !LINKOPT! !LINKNODEFAULT! ^
    user32.lib gdi32.lib kernel32.lib shell32.lib ole32.lib comdlg32.lib uxtheme.lib hid.lib ^
-   imm32.lib oleaut32.lib advapi32.lib ^
+   imm32.lib oleaut32.lib advapi32.lib uuid.lib ^
    "%PNGLIB%\libpng.lib" "%PNGLIB%\zlib.lib" ^
    "%JPEGLIB%\jpeg-static.lib" ^
    "%SCILIB%"

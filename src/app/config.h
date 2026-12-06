@@ -124,6 +124,9 @@ typedef struct Config {
     bool preload_prev;
     bool preload_next;
     bool stream_animations;
+    bool shell_thumbnail_cache;       /* a loader thread asks the shell's thumbnail
+                                         cache for a stored picture of the file it
+                                         is about to decode                             */
     bool reopen_after_restart;        /* re-launch after the OS ends the session */
     int  loader_worker_timeout_ms;    /* how long a parked loader worker waits
                                          for the next claim before it ends:

@@ -59,7 +59,8 @@ typedef struct LoaderWorker LoaderWorker;
    over. An animated item leaves its context open: playback reads the remaining
    frames from it. */
 typedef struct MediaStage {
-    bool          is_thumbnail; /* true: an embedded preview, not the media    */
+    bool          is_thumbnail; /* true: a preview (embedded or from the shell
+                                   thumbnail cache), not the media             */
     char*         path;         /* [0..1] [owned] the file this stage came from */
     char*         error;        /* [0..1] [owned] NULL when the stage carries pixels */
     TextDoc       text;         /* a text media: UTF-8, LF line endings;
