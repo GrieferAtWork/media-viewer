@@ -91,10 +91,15 @@ void window_monitor_size(int* w, int* h)
 }
 
 /* Make the *client* area exactly w x h device pixels. The non-client
-   (border/title) size is measured rather than assumed. */
-void window_set_client_size(int w, int h)
+   (border/title) size is measured rather than assumed, and degenerate values
+   are clamped to 1 rather than rejected, so a 1x1 window is really created.
+   SetWindowPos delivers WM_SIZE, which resizes the render buffers and
+   repaints: exactly one render pass per resize. */
+void window_set_size(int w, int h)
 {
-    if (!g_hwnd || w <= 0 || h <= 0) return;
+    if (!g_hwnd) return;
+    if (w < 1) w = 1;
+    if (h < 1) h = 1;
 
     for (int attempt = 0; attempt < 3; ++attempt) {
         RECT outer, client;
@@ -111,6 +116,12 @@ void window_set_client_size(int w, int h)
         window_get_client_size(&cw, &ch);
         if (cw == w && ch == h) break;
     }
+}
+
+void window_set_size_logical(int logical_w, int logical_h)
+{
+    UINT dpi = window_dpi();
+    window_set_size(dpi_scale(logical_w, dpi), dpi_scale(logical_h, dpi));
 }
 
 void window_set_fullscreen(int on)
@@ -263,7 +274,7 @@ int window_create(void)
 
     dpi = GetDpiForWindow(g_hwnd);
     ui_bar_create();
-    window_set_client_size(dpi_scale(logical_w, dpi), dpi_scale(logical_h, dpi));
+    window_set_size(dpi_scale(logical_w, dpi), dpi_scale(logical_h, dpi));
     render_init();
 
     if (!selftest_mode()) ShowWindow(g_hwnd, SW_SHOW);

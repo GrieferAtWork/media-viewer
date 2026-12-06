@@ -1,0 +1,82 @@
+# Window shell & rendering pipeline
+
+`window.c`, `render.c`, `ui_bar.c`.
+
+## Window
+
+- `SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)` is
+  called before the window is created, so every measurement is in device pixels.
+- `window_dpi()` = `GetDpiForWindow(hwnd)`; it is read at use time, never cached.
+  All config sizes are **logical** (96 dpi) and converted with
+  `dpi_scale(logical, dpi) = logical * dpi / 96`.
+- `window_set_size(w, h)` makes the **client** area exactly `w x h` device px: it
+  measures the non-client border and adds it, retrying up to 3 times. Values
+  below 1 are clamped to 1. `window_set_size_logical()` scales first.
+  Windows clamps the geometry of a captioned window (a request for 1x1 ends up
+  at the OS minimum, e.g. 176x1 on this machine); the app never assumes the
+  request was honoured, it re-measures.
+- Fullscreen: style switches to `WS_POPUP` (no caption/borders) and the window
+  covers the monitor. The previous position, size, style and bar visibility are
+  restored on exit. Fullscreen geometry is not recorded in the config.
+- `WM_SIZE` → `render_resize()` + `ui_invalidate()` (one render pass).
+  `WM_ERASEBKGND` returns 1: the system never erases, the composite covers
+  everything. `WM_PAINT` blits the already-composited visible buffer.
+
+## Two buffers
+
+`render.c` keeps two top-down 32-bit BGRA DIBs, both the size of the client area:
+
+| buffer | role |
+|---|---|
+| stage | the scene being composed |
+| visible | the scene currently on screen |
+
+```
+render_stage()   fill display background -> bar band -> status text   (stage only)
+render_commit()  memcpy(stage -> visible) then one BitBlt to the window
+ui_invalidate()  render_resize(if needed) + render_stage + render_commit + ui_bar_repaint
+```
+
+`render_stage()` never touches the visible buffer, and `render_commit()` publishes
+it in one `memcpy`. A half-composed frame is therefore never observable: the
+visible content changes atomically. Buffers are heap-allocated per client size
+(`render_resize()` destroys and recreates them); there is no maximum size, and a
+client area of 0 (minimised) leaves the last usable buffers in place.
+
+Counters exist so "exactly one render pass" is an assertion, not an inference:
+`render_composite_count()`, `render_commit_count()`, `render_blit_count()`,
+`render_pending()`, `render_buffer_size()`. A resize only reallocates: one resize
+equals exactly one composite and one commit. `WM_PAINT` blits add to the blit
+count without committing, so `blits >= commits`.
+
+`frame_capture()` copies the **visible** buffer as RGBA (DIBs are opaque, so alpha
+is 255). It reflects exactly what the BitBlt delivers, and works even though the
+self-test never shows the window. GDI child controls are drawn by Windows, not by
+the composite, so they are asserted through their `HWND`s.
+
+## Control bar
+
+Real GDI `BUTTON` child windows (accessibility + clickable by the harness),
+laid out by the composite so they always match the band that was painted.
+
+Visibility = master switch **and** config rule **and** media kind:
+
+| `control-bar-visibility` | bar shown when |
+|---|---|
+| `never` | never |
+| `video+animation` (default) | no media loaded yet, or the loaded media is animated |
+| `always` | always (unless fullscreen turns the master switch off) |
+
+`ui_bar_set_visible(0)` is set on entering fullscreen when
+`fullscreen-hides-bar` is true (the state saved before entering is restored on
+leaving).
+
+Geometry is `ui_bar_height() = dpi_scale(config bar-height, window_dpi())`, or 0
+when hidden. `ui_bar_band_height(client_h)` clamps that to the client area, so a
+window shorter than the bar still paints (a 1-row client gets a 1-row band). The
+band occupies rows `client_h - band .. client_h - 1`; `ui_bar_band_top()` returns
+-1 when there is no band. Controls are placed at
+`x = dpi_scale(bar-pad)`, `y = band_top + (band_h - button_h) / 2`, sized to the
+DPI-scaled `button-width`/`button-height`, and hidden when the band is smaller
+than the control. `normalize()` guarantees `bar-height >= button-height + 2*bar-pad`,
+so a band can only be clamped by the window itself, never by the config.

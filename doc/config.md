@@ -102,9 +102,10 @@ with a warning.
 
 Sizes are logical (96 dpi) pixels; `dpi_scale()` converts them at use time.
 
-`control-bar-visibility` is parsed, validated and stored; the bar itself applies
-it only once the media model exists (Phase 7). Right now the bar is hidden only
-in fullscreen.
+`control-bar-visibility` is applied by `ui_bar.c`: `never` hides the bar,
+`always` shows it, and the default `video+animation` shows it only for animated
+media — until any media is loaded at all, when the bar is the window shell. See
+`doc/rendering.md`.
 
 If two commands are bound to the same key, `input_binding_for_key()` resolves the
 first match in table order and the other is silently dead — that is a config

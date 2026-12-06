@@ -17,7 +17,12 @@ void  window_close(void);      /* destroys the window: used by self-test mode */
 HWND  window_handle(void);
 
 void  window_get_client_size(int* w, int* h);
-void  window_set_client_size(int w, int h);
+/* Make the client area exactly w x h device pixels. Degenerate values are
+   clamped to 1; WM_SIZE then drives the render pipeline. */
+void  window_set_size(int w, int h);
+
+/* Convenience: set the client size from logical (96 dpi) pixels. */
+void  window_set_size_logical(int logical_w, int logical_h);
 
 void  window_set_fullscreen(int on);
 void  window_toggle_fullscreen(void);

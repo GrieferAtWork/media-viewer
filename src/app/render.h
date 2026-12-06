@@ -10,15 +10,18 @@
 /* --------------------------------------------------------------------------
    render.c - flicker-free rendering pipeline.
 
-   Everything is composited into an off-screen DIB the size of the client
-   area, then copied to the window with a single BitBlt. `ui_invalidate()`
-   is the only redraw entry point.
+    * Two off-screen DIBs the size of the client area: a *stage* buffer that
+      is composed, and a *visible* buffer that is on screen.
+    * render_stage() fills the stage only. render_commit() publishes it with a
+      single memcpy and copies it to the window with a single BitBlt, so the
+      content on screen never passes through a half-drawn frame.
+    * ui_invalidate() is the only redraw entry point: stage + commit.
 
-   `frame_capture()` returns that composited buffer as RGBA. It is the exact
-   content that lands on the window, and it works even when the window has
-   never been shown. Child GDI controls (buttons) are drawn by Windows, not
-   by the composite, so they are asserted through their HWNDs, not pixels.
-   -------------------------------------------------------------------------- */
+    `frame_capture()` returns the composited visible buffer as RGBA. It is the
+    exact content that lands on the window, and it works even when the window
+    has never been shown. Child GDI controls (buttons) are drawn by Windows,
+    not by the composite, so they are asserted through their HWNDs, not pixels.
+    -------------------------------------------------------------------------- */
 
 typedef struct Frame {
     int          w;
@@ -27,16 +30,24 @@ typedef struct Frame {
 } Frame;
 
 void render_init(void);
-void render_resize(int w, int h);
-void render_shutdown(void);           /* release buffer, font, status text */
+void render_resize(int w, int h);        /* client size change; no-op if <=0 */
+void render_shutdown(void);              /* release buffer, font, status text */
 
 void render_set_status_text(const char* utf8);   /* config() owns the colours */
 
-void render_composite(void);
-void render_paint(HDC dc);              /* blit the composite into `dc` */
-void ui_invalidate(void);               /* composite + one atomic paint */
+void render_stage(void);                 /* compose into the stage buffer only */
+void render_commit(void);                /* publish stage -> window, atomically */
+void render_paint(HDC dc);               /* blit the visible composite into `dc` */
+void ui_invalidate(void);                /* stage + commit + control repaint    */
 
-Frame* frame_capture(void);         /* caller must frame_free() */
+/* Pipeline observability for the self-test suite. */
+int  render_composite_count(void);       /* how many scenes have been composed */
+int  render_commit_count(void);          /* how many have been published       */
+int  render_blit_count(void);            /* BitBlts into the window            */
+int  render_pending(void);               /* 1: a staged scene awaits commit    */
+void render_buffer_size(int* w, int* h); /* size of the composite buffers      */
+
+Frame* frame_capture(void);              /* caller must frame_free()           */
 void   frame_free(Frame* f);
 
 int frame_px(const Frame* f, int x, int y, int* r, int* g, int* b, int* a);

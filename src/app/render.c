@@ -10,28 +10,74 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-   Off-screen buffer. Stored as 32-bit BGRA (the native DIB layout); the
+   Flicker-free rendering pipeline.
+
+   Two off-screen DIBs the size of the client area:
+
+     stage   - the scene being composed (background, control-bar band, text)
+     visible - the scene that is currently on screen
+
+   render_stage() only ever touches the stage buffer. render_commit() publishes
+   it with one memcpy and copies it to the window with one BitBlt, so there is
+   never a half-drawn frame on screen: the visible buffer changes atomically.
+
+   Counters (composite / commit / blit) make the pipeline observable to the
+   self-test suite: "exactly one render pass" is an assertion, not a guess.
+
+   The composited buffer is stored as 32-bit BGRA (native DIB layout); the
    public Frame type is RGBA.
    -------------------------------------------------------------------------- */
 
-static HBITMAP        g_dib      = NULL;
-static unsigned char* g_bits     = NULL;
-static HDC            g_mem_dc   = NULL;
-static int            g_buf_w    = 0;
-static int            g_buf_h    = 0;
+static HBITMAP        g_dib_visible = NULL;
+static HBITMAP        g_dib_stage   = NULL;
+static unsigned char* g_bits        = NULL;   /* what the window shows       */
+static unsigned char* g_stage       = NULL;   /* what is being composed      */
+static HDC            g_dc_visible  = NULL;
+static HDC            g_dc_stage    = NULL;
 
-static HFONT          g_font     = NULL;
-static int            g_font_size = 0;   /* device pixels the font was built for */
-static char*          g_font_name = NULL;/* name the current g_font was built from */
+static int            g_buf_w       = 0;
+static int            g_buf_h       = 0;
+static int            g_pending     = 0;      /* a staged scene awaits commit */
 
-static char*          g_status = NULL;   /* heap allocated, no fixed length */
+static long long      g_composite_count = 0;
+static long long      g_commit_count    = 0;
+static long long      g_blit_count      = 0;
+
+static HFONT          g_font      = NULL;
+static int            g_font_size = 0;        /* device px the font was built for */
+static char*          g_font_name = NULL;     /* name the current g_font came from */
+
+static char*          g_status    = NULL;     /* heap allocated, no fixed length */
+
+static size_t buffer_bytes(void)
+{
+    return (size_t)g_buf_w * (size_t)g_buf_h * 4;
+}
+
+static HBITMAP make_dib(HDC ref_dc, unsigned char** out_bits)
+{
+    BITMAPINFO bmi;
+    memset(&bmi, 0, sizeof(bmi));
+    bmi.bmiHeader.biSize        = sizeof(BITMAPINFOHEADER);
+    bmi.bmiHeader.biWidth       = g_buf_w;
+    bmi.bmiHeader.biHeight      = -g_buf_h;   /* top-down */
+    bmi.bmiHeader.biPlanes      = 1;
+    bmi.bmiHeader.biBitCount    = 32;
+    bmi.bmiHeader.biCompression = BI_RGB;
+
+    return CreateDIBSection(ref_dc, &bmi, DIB_RGB_COLORS, (void**)out_bits, NULL, 0);
+}
 
 static void destroy_buffer(void)
 {
-    if (g_mem_dc) { DeleteDC(g_mem_dc); g_mem_dc = NULL; }
-    if (g_dib)    { DeleteObject(g_dib); g_dib = NULL; }
-    g_bits = NULL;
-    g_buf_w = g_buf_h = 0;
+    if (g_dc_visible) { DeleteDC(g_dc_visible);    g_dc_visible = NULL; }
+    if (g_dc_stage)   { DeleteDC(g_dc_stage);     g_dc_stage   = NULL; }
+    if (g_dib_visible){ DeleteObject(g_dib_visible); g_dib_visible = NULL; }
+    if (g_dib_stage)  { DeleteObject(g_dib_stage);   g_dib_stage  = NULL; }
+    g_bits   = NULL;
+    g_stage  = NULL;
+    g_buf_w  = g_buf_h = 0;
+    g_pending = 0;
 }
 
 static int create_buffer(int w, int h)
@@ -39,34 +85,32 @@ static int create_buffer(int w, int h)
     if (w <= 0 || h <= 0) return 0;
 
     HWND hwnd = window_handle();
-    HDC  dc   = GetDC(hwnd);
-
-    BITMAPINFO bmi;
-    memset(&bmi, 0, sizeof(bmi));
-    bmi.bmiHeader.biSize        = sizeof(BITMAPINFOHEADER);
-    bmi.bmiHeader.biWidth       = w;
-    bmi.bmiHeader.biHeight      = -h;          /* top-down */
-    bmi.bmiHeader.biPlanes      = 1;
-    bmi.bmiHeader.biBitCount    = 32;
-    bmi.bmiHeader.biCompression = BI_RGB;
-
-    g_dib = CreateDIBSection(dc, &bmi, DIB_RGB_COLORS, (void**)&g_bits, NULL, 0);
-
-    /* The compatible DC must be created before the reference DC is released;
-       a DC built from a released handle is invalid and silently breaks GDI
-       text calls (GetTextExtentPoint32W returns 0). */
-    g_mem_dc = CreateCompatibleDC(dc);
-    ReleaseDC(hwnd, dc);
-
-    if (!g_dib || !g_bits || !g_mem_dc) {
-        util_set_error("CreateDIBSection/CreateCompatibleDC failed for %dx%d buffer", w, h);
-        return 0;
-    }
-
-    SelectObject(g_mem_dc, g_dib);
+    HDC  ref  = GetDC(hwnd);
 
     g_buf_w = w;
     g_buf_h = h;
+
+    g_dib_visible = make_dib(ref, &g_bits);
+
+    /* The compatible DCs must be created before the reference DC is released:
+       a DC built from a released handle is invalid and silently breaks GDI
+       text calls (GetTextExtentPoint32W returns 0). */
+    g_dc_visible = CreateCompatibleDC(ref);
+
+    if (g_dib_visible && g_dc_visible) {
+        SelectObject(g_dc_visible, g_dib_visible);
+        g_dib_stage = make_dib(ref, &g_stage);
+        g_dc_stage  = CreateCompatibleDC(ref);
+        if (g_dib_stage && g_dc_stage) SelectObject(g_dc_stage, g_dib_stage);
+    }
+
+    ReleaseDC(hwnd, ref);
+
+    if (!g_bits || !g_stage || !g_dc_visible || !g_dc_stage) {
+        util_set_error("could not allocate the %dx%d render buffers", w, h);
+        destroy_buffer();
+        return 0;
+    }
     return 1;
 }
 
@@ -84,7 +128,8 @@ static HFONT ensure_font(void)
     if (g_font) DeleteObject(g_font);
 
     wchar_t* wide = wide_from_utf8(name);
-    g_font = CreateFontW(-size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, wide ? wide : L"Consolas");
+    g_font = CreateFontW(-size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                         wide ? wide : L"Consolas");
     free(wide);
 
     if (!g_font)
@@ -96,27 +141,28 @@ static HFONT ensure_font(void)
     return g_font;
 }
 
-static void fill_band(int y0, int y1, unsigned char r, unsigned char g, unsigned char b)
+static void fill_band(unsigned char* dst, int w, int h, int y0, int y1,
+                      unsigned char r, unsigned char g, unsigned char b)
 {
     if (y0 < 0) y0 = 0;
-    if (y1 > g_buf_h) y1 = g_buf_h;
+    if (y1 > h) y1 = h;
     if (y0 >= y1) return;
 
     /* one row of the target colour, memcpy'd down the band */
-    unsigned char* row = g_bits + (size_t)y0 * (size_t)g_buf_w * 4;
-    for (int x = 0; x < g_buf_w; ++x) {
+    unsigned char* row = dst + (size_t)y0 * (size_t)w * 4;
+    for (int x = 0; x < w; ++x) {
         row[x * 4 + 0] = b;   /* BGRA */
         row[x * 4 + 1] = g;
         row[x * 4 + 2] = r;
         row[x * 4 + 3] = 0xFF;
     }
     for (int y = y0 + 1; y < y1; ++y)
-        memcpy(g_bits + (size_t)y * (size_t)g_buf_w * 4, row, (size_t)g_buf_w * 4);
+        memcpy(dst + (size_t)y * (size_t)w * 4, row, (size_t)w * 4);
 }
 
 /* Called for every window: a window can be closed and recreated inside one
-   process, so the previous buffer (if any) has to go first or its DC and DIB
-   leak. */
+   process, so the previous buffers (if any) have to go first or their DIBs
+   and DCs leak. */
 void render_init(void)
 {
     int w, h;
@@ -125,6 +171,8 @@ void render_init(void)
     create_buffer(w, h);
     ensure_font();
     if (!g_status) g_status = heap_strdup("no media loaded");
+    render_stage();
+    render_commit();
 }
 
 void render_shutdown(void)
@@ -135,44 +183,54 @@ void render_shutdown(void)
     g_font_name = NULL;
     free(g_status);
     g_status = NULL;
+
+    g_composite_count = 0;
+    g_commit_count    = 0;
+    g_blit_count      = 0;
 }
 
 void render_resize(int w, int h)
 {
+    /* A zero-size client area (window minimised) keeps the last usable
+       buffer; there is nothing to composite into. */
+    if (w <= 0 || h <= 0) return;
+    if (w == g_buf_w && h == g_buf_h) return;
+
     destroy_buffer();
+    /* The new buffers are zero-filled; render_stage() paints them completely
+       on the next redraw. Resizing never composites by itself, so "one resize
+       = exactly one render pass" stays true for the caller. */
     create_buffer(w, h);
 }
 
 void render_set_status_text(const char* utf8)
 {
-    if (!utf8) {
-        free(g_status);
-        g_status = NULL;
-        return;
-    }
     free(g_status);
-    g_status = heap_strdup(utf8);
+    g_status = utf8 ? heap_strdup(utf8) : NULL;
 }
 
-void render_composite(void)
+void render_stage(void)
 {
-    if (!g_bits) return;
+    if (!g_stage) return;
 
     const Config* c = config();
-    fill_band(0, g_buf_h, c->display_bg[0], c->display_bg[1], c->display_bg[2]);
+    int w = g_buf_w, h = g_buf_h;
 
-    int bar_h = ui_bar_height();
-    int bar_top = g_buf_h - bar_h;
-    if (bar_h > 0) {
-        ui_bar_layout(g_buf_w, bar_top);
-        fill_band(bar_top, g_buf_h, c->bar_bg[0], c->bar_bg[1], c->bar_bg[2]);
-    }
+    /* Everything that is not media or UI is the display background. */
+    fill_band(g_stage, w, h, 0, h, c->display_bg[0], c->display_bg[1], c->display_bg[2]);
 
-    if (g_status && g_status[0] && bar_h < g_buf_h) {
+    /* Control-bar band: clamped to the client area, so a degenerate window
+       (1x1) still renders instead of drawing outside its buffer. */
+    int bar_top = ui_bar_composite_band(w, h);
+
+    if (bar_top >= 0)
+        fill_band(g_stage, w, h, bar_top, h, c->bar_bg[0], c->bar_bg[1], c->bar_bg[2]);
+
+    if (g_status && g_status[0] && bar_top > 0) {
         wchar_t* wide = wide_from_utf8(g_status);
         if (!wide) return;
 
-        HDC dc = g_mem_dc;
+        HDC dc = g_dc_stage;
         SelectObject(dc, ensure_font());
         SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
         SetBkMode(dc, TRANSPARENT);
@@ -180,19 +238,46 @@ void render_composite(void)
         int len = (int)wcslen(wide);
         SIZE sz;
         GetTextExtentPoint32W(dc, wide, len, &sz);
-        int cx = (g_buf_w - sz.cx) / 2;
+        int cx = (w - sz.cx) / 2;
         int cy = (bar_top - sz.cy) / 2;
         if (cx < 0) cx = 0;
         if (cy < 0) cy = 0;
         TextOutW(dc, cx, cy, wide, len);
         free(wide);
     }
+
+    g_composite_count++;
+    g_pending = 1;
+}
+
+/* Publish the staged scene: one memcpy makes the visible buffer the new scene
+   in a single step, then one BitBlt puts it on the window. */
+void render_commit(void)
+{
+    if (!g_bits) return;
+
+    if (g_pending) {
+        memcpy(g_bits, g_stage, buffer_bytes());
+        g_pending = 0;
+        g_commit_count++;
+    }
+
+    HWND hwnd = window_handle();
+    if (!hwnd) return;
+
+    HDC dc = GetDC(hwnd);
+    if (dc) {
+        BitBlt(dc, 0, 0, g_buf_w, g_buf_h, g_dc_visible, 0, 0, SRCCOPY);
+        ReleaseDC(hwnd, dc);
+        g_blit_count++;
+    }
 }
 
 void render_paint(HDC dc)
 {
     if (!g_bits || !dc) return;
-    BitBlt(dc, 0, 0, g_buf_w, g_buf_h, g_mem_dc, 0, 0, SRCCOPY);
+    BitBlt(dc, 0, 0, g_buf_w, g_buf_h, g_dc_visible, 0, 0, SRCCOPY);
+    g_blit_count++;
 }
 
 void ui_invalidate(void)
@@ -204,21 +289,29 @@ void ui_invalidate(void)
     window_get_client_size(&w, &h);
     if (w != g_buf_w || h != g_buf_h) render_resize(w, h);
 
-    render_composite();
-
-    HDC win_dc = GetDC(hwnd);
-    render_paint(win_dc);
-    ReleaseDC(hwnd, win_dc);
+    render_stage();
+    render_commit();
 
     /* The composite paints the whole client area, so child controls need an
-       explicit repaint to re-appear on top of it (they are clipped out of
-       the parent's painting, never overpainted by us). */
+       explicit repaint to re-appear on top of it (they are clipped out of the
+       parent's painting, never overpainted by us). */
     ui_bar_repaint();
 }
 
-/* The composited off-screen buffer *is* the client-area content: ui_invalidate
+int render_composite_count(void) { return (int)g_composite_count; }
+int render_commit_count(void)    { return (int)g_commit_count; }
+int render_blit_count(void)      { return (int)g_blit_count; }
+int render_pending(void)         { return g_pending; }
+
+void render_buffer_size(int* w, int* h)
+{
+    if (w) *w = g_buf_w;
+    if (h) *h = g_buf_h;
+}
+
+/* The composited *visible* buffer *is* the client-area content: ui_invalidate
    copies it to the window with a single BitBlt. Reading it back is both
-   flicker-free and works for a window that the harness never shows. */
+   flicker-free and works for a window the harness never shows. */
 Frame* frame_capture(void)
 {
     HWND hwnd = window_handle();
@@ -249,6 +342,7 @@ Frame* frame_capture(void)
     f->rgba = (unsigned char*)malloc((size_t)w * h * 4);
     if (!f->rgba) {
         free(f);
+        util_set_error("frame_capture: out of memory for a %dx%d frame", w, h);
         return NULL;
     }
 

@@ -29,12 +29,13 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 | `src/app/tests/test_core.c` | registry, `expect()`, failure dumps, report |
 | `src/app/tests/test_phase0.c` | Phase 0 tests |
 | `src/app/tests/test_phase1.c` | Phase 1 (config) tests |
+| `src/app/tests/test_phase2.c` | Phase 2 (window/render pipeline) tests |
 | `src/app/tests/fixtures.c` | seed-derived media writers + decoder |
 | `src/app/config.c` | every tunable: defaults, .ini parsing, validation |
 | `src/app/util.c` | dynamic buffers, heap strings, CRT debug setup |
 | `src/app/window.c` | window, DPI, client-size forcing, fullscreen |
-| `src/app/render.c` | off-screen BGRA buffer, composite, `frame_capture` |
-| `src/app/ui_bar.c` | control bar (real GDI `BUTTON`s) |
+| `src/app/render.c` | stage + visible off-screen DIBs, atomic commit, `frame_capture` |
+| `src/app/ui_bar.c` | control bar (real GDI `BUTTON`s), visibility rules |
 | `src/app/input.c` | command table + injected key/click dispatch |
 | `src/app/clock.c` | manual media clock |
 | `src/app/stubs.c` | side-effect stubs (open-externally, explorer, audio) |
@@ -72,13 +73,18 @@ the region lies outside the frame.
 
 ## Frame capture
 
-`render.c` keeps one off-screen top-down 32-bit DIB sized to the client area.
-`render_composite()` fills display background, control-bar band, status text;
-`render_paint()` blits it in a single `BitBlt` (no flicker).
+`render.c` keeps two off-screen top-down 32-bit DIBs sized to the client area: a
+*stage* buffer that is composed and a *visible* buffer that is on screen.
+`render_stage()` fills the stage (display background, control-bar band, status
+text); `render_commit()` publishes it with one `memcpy` and one `BitBlt`.
+`ui_invalidate()` is the only redraw entry point (stage + commit + control
+repaint). See `doc/rendering.md`.
 
-`frame_capture()` returns that buffer as RGBA — the buffer, not the screen, since
-an unshown window is never painted. GDI child controls are asserted through their
-`HWND`s, not pixels.
+`frame_capture()` returns the *visible* buffer as RGBA — the exact content the
+`BitBlt` delivers, since an unshown window is never painted by the system. GDI
+child controls are asserted through their `HWND`s, not pixels.
+`render_composite_count()`, `render_commit_count()`, `render_blit_count()` and
+`render_pending()` make "exactly one render pass" an assertion.
 
 ## Input injection
 

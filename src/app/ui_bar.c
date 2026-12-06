@@ -19,7 +19,10 @@ static HWND  g_fullscreen_btn = NULL;
 static HFONT g_bar_font       = NULL;
 static int   g_bar_font_size  = 0;
 static char* g_bar_font_name  = NULL;
-static int   g_visible        = 1;
+
+static int   g_master_visible = 1;   /* fullscreen toggling drives this       */
+static int   g_media_loaded   = 0;   /* set by the loader (Phase 5+)          */
+static int   g_media_animated = 0;
 
 static HFONT ensure_bar_font(void)
 {
@@ -34,7 +37,8 @@ static HFONT ensure_bar_font(void)
     if (g_bar_font) DeleteObject(g_bar_font);
 
     wchar_t* wide = wide_from_utf8(name);
-    g_bar_font = CreateFontW(-size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, wide ? wide : L"Segoe UI");
+    g_bar_font = CreateFontW(-size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                             wide ? wide : L"Segoe UI");
     free(wide);
 
     g_bar_font_size = size;
@@ -43,13 +47,52 @@ static HFONT ensure_bar_font(void)
     return g_bar_font;
 }
 
+/* Does the config rule allow the bar with the media the user is looking at? */
+static int config_allows_bar(void)
+{
+    switch (config()->bar_visibility) {
+        case BAR_NEVER:            return 0;
+        case BAR_ALWAYS:           return 1;
+        default:                   /* BAR_VIDEO_ANIMATION */
+            /* No media loaded yet: the bar is the shell of the window. */
+            return g_media_loaded ? g_media_animated : 1;
+    }
+}
+
+int ui_bar_is_visible(void)
+{
+    return (g_master_visible && config_allows_bar()) ? 1 : 0;
+}
+
+void ui_bar_media_loaded(int loaded)   { g_media_loaded   = loaded ? 1 : 0; }
+void ui_bar_media_animated(int animated) { g_media_animated = animated ? 1 : 0; }
+
 int ui_bar_height(void)
 {
-    if (!g_visible) return 0;
+    if (!ui_bar_is_visible()) return 0;
     return dpi_scale(config()->bar_height, window_dpi());
 }
 
-int ui_bar_is_visible(void) { return g_visible; }
+/* A window smaller than the band still renders: the band is clamped instead
+   of drawn outside the client area. */
+int ui_bar_band_height(int client_h)
+{
+    int h = ui_bar_height();
+    if (h > client_h) h = client_h;
+    return h < 0 ? 0 : h;
+}
+
+int ui_bar_band_top(int client_h)
+{
+    int band = ui_bar_band_height(client_h);
+    if (band <= 0) return -1;
+    return client_h - band;
+}
+
+void ui_bar_set_visible(int visible)
+{
+    g_master_visible = visible ? 1 : 0;
+}
 
 void ui_bar_create(void)
 {
@@ -67,7 +110,8 @@ void ui_bar_create(void)
                                        0, 0, w, h, parent,
                                        (HMENU)(UINT_PTR)cid, NULL, NULL);
     if (!g_fullscreen_btn) {
-        util_set_error("could not create the fullscreen control (error %lu)", GetLastError());
+        util_set_error("could not create the fullscreen control (error %lu)",
+                       GetLastError());
         return;
     }
 
@@ -78,38 +122,56 @@ void ui_bar_create(void)
     ui_register_control("fullscreen", g_fullscreen_btn, cid, CMD_FULLSCREEN);
 }
 
-void ui_bar_set_visible(int visible)
+static void sync_control_visibility(int band_h)
 {
-    g_visible = visible ? 1 : 0;
-    if (g_fullscreen_btn)
-        ShowWindow(g_fullscreen_btn, g_visible ? SW_SHOW : SW_HIDE);
-}
-
-void ui_bar_layout(int client_w, int client_top)
-{
-    (void)client_w;
     if (!g_fullscreen_btn) return;
 
-    int dpi = (int)window_dpi();
-    int w   = dpi_scale(config()->button_w, dpi);
-    int h   = dpi_scale(config()->button_h, dpi);
-    int bar = dpi_scale(config()->bar_height, dpi);
-    int pad = dpi_scale(config()->bar_pad, dpi);
+    int visible = ui_bar_is_visible();
+    int fits    = band_h >= dpi_scale(config()->button_h, window_dpi());
 
-    /* Buttons sit centred in the band; config guarantees the band is tall
-       enough for a padded row, so this never clips. */
-    int y_off = (bar - h) / 2;
-    if (y_off < 0) y_off = 0;
-
-    SetWindowPos(g_fullscreen_btn, NULL, pad, client_top + y_off, w, h, 0);
+    ShowWindow(g_fullscreen_btn, (visible && fits) ? SW_SHOW : SW_HIDE);
 }
 
 void ui_bar_repaint(void)
 {
-    if (g_fullscreen_btn && g_visible) {
+    if (g_fullscreen_btn && IsWindowVisible(g_fullscreen_btn)) {
         SendMessageW(g_fullscreen_btn, WM_SETFONT, (WPARAM)ensure_bar_font(), TRUE);
         RedrawWindow(g_fullscreen_btn, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW);
     }
+}
+
+/* Laid out by the composite, so controls always match the band currently
+   painted in the client area. */
+int ui_bar_composite_band(int client_w, int client_h)
+{
+    int band_h = ui_bar_band_height(client_h);
+    int band_top = band_h > 0 ? client_h - band_h : -1;
+
+    sync_control_visibility(band_h);
+
+    if (band_top < 0) return -1;
+
+    int dpi = (int)window_dpi();
+    int w   = dpi_scale(config()->button_w, dpi);
+    int h   = dpi_scale(config()->button_h, dpi);
+    int pad = dpi_scale(config()->bar_pad, dpi);
+
+    /* Never draw outside the band or the client area. */
+    if (h > band_h) h = band_h;
+    if (w > client_w - 2 * pad) w = client_w - 2 * pad;
+    if (w < 1) w = 1;
+    if (h < 1) h = 1;
+    if (pad > (client_w - w) / 2) pad = (client_w - w) / 2;
+
+    int y_off = (band_h - h) / 2;
+
+    if (g_fullscreen_btn) {
+        SendMessageW(g_fullscreen_btn, WM_SETFONT, (WPARAM)ensure_bar_font(), TRUE);
+        SetWindowPos(g_fullscreen_btn, NULL, pad, band_top + y_off, w, h,
+                     SWP_NOZORDER);
+    }
+
+    return band_top;
 }
 
 HWND ui_bar_control(const char* id)
@@ -127,5 +189,7 @@ void ui_bar_shutdown(void)
     g_bar_font_name = NULL;
     g_bar_font_size = 0;
     g_fullscreen_btn = NULL;
-    g_visible = 1;
+    g_master_visible = 1;
+    g_media_loaded   = 0;
+    g_media_animated = 0;
 }

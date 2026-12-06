@@ -703,7 +703,7 @@ static void t1_12_window_size(void)
     UINT dpi = window_dpi();
     const int lw = 1024, lh = 720;
 
-    window_set_client_size(dpi_scale(lw, dpi), dpi_scale(lh, dpi));
+    window_set_size(dpi_scale(lw, dpi), dpi_scale(lh, dpi));
     input_pump();
 
     expect(config()->logical_w == lw && config()->logical_h == lh,
@@ -749,7 +749,7 @@ static void t1_12_window_size(void)
     /* Leaving remembering off stops recording, but keeps the last size. */
     config_set_bool("remember-position", 0);
     config_save();                                  /* the switch itself is a change */
-    window_set_client_size(dpi_scale(500, window_dpi()), dpi_scale(400, window_dpi()));
+    window_set_size(dpi_scale(500, window_dpi()), dpi_scale(400, window_dpi()));
     input_pump();
     expect(config()->logical_w == saved_w && config()->logical_h == saved_h,
            "a resize was recorded while remember-position was off (%dx%d)",
