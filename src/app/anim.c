@@ -13,43 +13,45 @@
 
 /* --------------------------------------------------------------------------
    The whole object is private to this file. The helpers below take the object
-   and never lock: they run while the caller holds `_lock`.
+   and never lock: they run while the caller holds `_lock`. The pump releases
+   `_lock` while it decodes a frame and reads nothing there but the decode it
+   is running.
    -------------------------------------------------------------------------- */
 
 struct Anim {
-    struct Media* _media;              /* [1..1] the item this playback belongs to */
-    SRWLOCK       _lock;
-    int           _refs;               /* [lock(_lock)] holders: media.c, a pump pass */
-    bool          _retired;            /* [lock(_lock)] the item left the screen   */
+    struct Media* _media;              /* [1..1] [const] the item this playback belongs to */
+    SRWLOCK       _lock;               /* guards every field below except the two const ones */
+    int           _refs;               /* [1..1] [lock(_lock)] holders: media.c, a pump pass */
+    bool          _retired;            /* [lock(_lock)] the item left the screen           */
 
-    const Loader* _loader;             /* [1..1]                                   */
-    LoaderCtx*    _decode_context;     /* [0..1] [lock(_lock)]                     */
-    bool          _decoding;           /* [lock(_lock)] a pump pass is reading a frame */
+    const Loader* _loader;             /* [1..1] [const] handler of the item's file        */
+    LoaderCtx*    _decode_context;     /* [0..1] [lock(_lock)] [owned] open decode of the file */
+    bool          _decoding;           /* [lock(_lock)] a pump pass is reading a frame     */
 
-    int           _frame_count;        /* frames of the item                       */
-    int           _declared_loops;
-    int           _passes_left;        /* 0: forever                               */
-    int           _current_frame;
-    int           _current_delay_ms;
-    int           _dwell_ms;           /* milliseconds the pump has accumulated    */
-    int           _requested_frame;    /* -1: nothing asked for                    */
-    int           _delivered_frame;    /* -1: nothing waiting for the harvest      */
-    int           _delivered_delay_ms;
-    bool          _playing;
-    bool          _run_finished;
+    int           _frame_count;        /* [lock(_lock)] frames of the item                 */
+    int           _declared_loops;     /* [const] loops the file declares                  */
+    int           _passes_left;        /* [lock(_lock)] 0: forever                         */
+    int           _current_frame;      /* [lock(_lock)] 0.._frame_count-1                  */
+    int           _current_delay_ms;   /* [lock(_lock)] ms _current_frame is held for      */
+    int           _dwell_ms;           /* [lock(_lock)] milliseconds the pump has accumulated */
+    int           _requested_frame;    /* [lock(_lock)] -1: nothing asked for              */
+    int           _delivered_frame;    /* [lock(_lock)] -1: nothing waiting for the harvest */
+    int           _delivered_delay_ms; /* [lock(_lock)] delay of that delivered frame      */
+    bool          _playing;            /* [lock(_lock)] the clock is running               */
+    bool          _run_finished;       /* [lock(_lock)] a finite run reached its last frame */
 
-    Image*        _display;            /* [0..1] [valid_if(!_retired)] the screen  */
-    Image         _screen_buffer;      /* the display's pixels once retired        */
-    Image         _decode_slot;        /* the pump's own decode target             */
+    Image*        _display;            /* [0..1] [valid_if(!_retired)] [lock(_lock)] the screen */
+    Image         _screen_buffer;      /* [owned] [valid_if(_retired)] the display's pixels once retired */
+    Image         _decode_slot;        /* [owned] the pump's own decode target             */
 
-    Image*        _cached_frames;      /* [0..1] one Image per frame (cached runs) */
-    int*          _cached_delays;      /* [valid_if(_cached_frames)]               */
-    int           _cache_capacity;
-    int           _cache_filled;
+    Image*        _cached_frames;      /* [0.._cache_capacity] [owned] one Image per frame, NULL while streaming */
+    int*          _cached_delays;      /* [valid_if(_cached_frames)] [owned] delay of each cached frame */
+    int           _cache_capacity;     /* [lock(_lock)] slots allocated in the cache       */
+    int           _cache_filled;       /* [lock(_lock)] frames resident in the cache       */
 
-    Clock         _clock;
-    bool          _clock_is_armed;
-    HANDLE        _quiet_event;        /* manual-reset: set when the pump is idle  */
+    Clock         _clock;              /* [valid_if(_clock_is_armed)] the playback clock   */
+    bool          _clock_is_armed;     /* [lock(_lock)] the clock has been prepared        */
+    HANDLE        _quiet_event;        /* [0..1] [owned] manual-reset: set when the pump is idle */
 };
 
 static bool frames_are_cached(Anim* anim) { return anim->_cached_frames != NULL; }

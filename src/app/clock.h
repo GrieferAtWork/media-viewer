@@ -21,15 +21,16 @@
    created: the caller advances the clock with clock_advance().
    -------------------------------------------------------------------------- */
 
-/* One clock. Its members belong to clock.c. */
+/* One clock. Its members belong to clock.c and are touched by the UI thread
+   only: the OS timer callback and every clock call run there. */
 typedef struct Clock {
-    long long _elapsed_ms;              /* time this clock has counted           */
-    long long _last_real_ms;            /* wall time of its most recent tick     */
-    bool      _running;                 /* its timer is armed                    */
-    UINT_PTR  _timer_id;                /* its OS timer   [valid_if(_running)]  */
-    int       _interval_ms;             /* tick spacing                          */
-    void    (*_tick)(void* ctx, int delta_ms);   /* [1..1]                       */
-    void*     _ctx;                     /* [0..1] handed to _tick               */
+    long long _elapsed_ms;              /* ms this clock has counted                */
+    long long _last_real_ms;            /* [valid_if(_running)] wall time of its tick */
+    bool      _running;                 /* its timer is armed                       */
+    UINT_PTR  _timer_id;                /* [0..1] [owned] its OS timer: set while _running */
+    int       _interval_ms;             /* [1..1] tick spacing, in ms               */
+    void    (*_tick)(void* ctx, int delta_ms);   /* [1..1]                         */
+    void*     _ctx;                     /* [0..1] handed to _tick                   */
 } Clock;
 
 /* Prepare the clock the caller supplies: it ticks `tick` with `ctx`. */

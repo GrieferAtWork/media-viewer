@@ -64,6 +64,9 @@ typedef enum BarVisibility {
     BAR_ALWAYS = 2
 } BarVisibility;
 
+/* The one shared model. Its heap strings are owned by it and replaced by the
+   setters; every field is read or written while the config lock is held, except
+   by the UI thread, which is the only writer. */
 typedef struct Config {
     /* Colours (RGB). */
     unsigned char display_bg[3];      /* everything that is not media or UI */
@@ -72,7 +75,7 @@ typedef struct Config {
     unsigned char media_bg[3];        /* solid "media background" colour    */
     MediaBgMode media_bg_mode;      /* checkerboard (default) or solid    */
     bool media_bg_alias;              /* true: media_bg tracks display_bg   */
-    int checker_tile;                 /* logical px per checkerboard tile   */
+    int checker_tile;                 /* [1..10000] logical px per checkerboard tile */
 
     /* Geometry and fonts, in logical (96 dpi) pixels. */
     int logical_w;                    /* default client width               */
@@ -83,25 +86,25 @@ typedef struct Config {
     int button_h;
     int font_size;                    /* status / text-view font            */
     int ui_font_size;                 /* context-menu text font             */
-    char* font_name;                  /* heap allocated, never fixed size   */
-    char* ui_font_name;
+    char* font_name;                  /* [0..1] [owned] heap string, never fixed size */
+    char* ui_font_name;               /* [0..1] [owned] heap string                   */
 
     /* Behaviour. */
     bool fullscreen_hides_bar;
     BarVisibility bar_visibility;   /* never / video+animation / always     */
     ZoomMode default_zoom;
-    double zoom_step;
+    double zoom_step;                 /* [0.01..10] fraction of the zoom per +/- */
     bool autoplay;
-    char* view_order_pattern;         /* heap string; ';' separated wildcards  */
+    char* view_order_pattern;         /* [0..1] [owned] heap string; ';' separated wildcards */
     SplitLayout split_layout;
-    char* split_text_pattern;         /* wildcards a neighbour must match to be
-                                         the description side of a unit         */
-    double split_separator;           /* 0.0 = left/top, 1.0 = right/bottom */
+    char* split_text_pattern;         /* [0..1] [owned] heap string; wildcards a neighbour
+                                         must match to be the description side of a unit */
+    double split_separator;           /* [0.0..1.0]: 0.0 = left/top, 1.0 = right/bottom */
     bool watch_changes;
     bool remember_position;           /* remembers position *and* size        */
     bool window_position_known;       /* false: window-x/window-y are placeholders */
-    int window_x;                   /* outer window origin, valid when known */
-    int window_y;
+    int window_x;                   /* [valid_if(window_position_known)] outer window origin */
+    int window_y;                   /* [valid_if(window_position_known)] ... */
     ScaleMethod upscale_image;
     ScaleMethod downscale_image;
     ScaleMethod upscale_animation;
@@ -116,15 +119,17 @@ typedef struct Config {
     bool preload_next;
     bool stream_animations;
     bool reopen_after_restart;        /* re-launch after the OS ends the session */
-    int  loader_worker_timeout_ms;    /* how long a parked loader worker waits
-                                         for the next claim before it ends       */
+    int  loader_worker_timeout_ms;    /* [1..3600000] how long a parked loader worker
+                                         waits for the next claim before it ends */
     bool touchpad_enabled;            /* two-finger pad gestures are handled    */
     double touchpad_scale_x;          /* screen px a full left-to-right pad sweep pans */
     double touchpad_scale_y;          /* screen px a full top-to-bottom pad sweep pans  */
 
-    /* Bindings: every command carries the list of triggers that run it. */
+    /* Bindings: every command carries the list of triggers that run it. The
+       row is a fixed cap; only the first binding_count[cmd] entries of it are in
+       use, so a trigger lives in bindings[cmd][0..binding_count[cmd]-1]. */
     Binding bindings[CMD_COUNT][MAX_BINDINGS_PER_COMMAND];
-    int     binding_count[CMD_COUNT];
+    int     binding_count[CMD_COUNT];                        /* [0..MAX_BINDINGS_PER_COMMAND] */
 } Config;
 
 /* Locking. Setters take the lock themselves. config_lock()/config_unlock()

@@ -41,12 +41,13 @@
 #define MENU_RIGHT_LOGICAL     8
 
 struct UIMenu {
-    HWND  owner;        /* the window the popup is tracked on */
-    HMENU menu;        /* the shortcut menu, rebuilt as the state changes */
-    HFONT font;        /* the entry font, made at the owner's DPI */
-    int   font_size;   /* the size `font` was made for */
-    int   shows;       /* how many times this menu has been opened */
-    char  label[64];   /* labels are short compile-time strings */
+    HWND  owner;       /* [1..1] [const] the window the popup is tracked on       */
+    HMENU menu;        /* [0..1] [owned] the shortcut menu, rebuilt as the state changes */
+    HFONT font;        /* [0..1] [owned] the entry font, made at the owner's DPI   */
+    int   font_size;   /* [valid_if(font)] the size `font` was made for            */
+    int   shows;       /* how many times this menu has been opened                 */
+    char  label[64];   /* [1..1] scratch: UTF-8 text of the last label asked for;
+                          every menu label fits in it                              */
 };
 
 static const wchar_t* menu_label(Command cmd)

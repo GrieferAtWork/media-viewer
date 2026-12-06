@@ -92,18 +92,19 @@ typedef struct MediaStage {
    [lock(_lock)] move only while _lock is held. */
 typedef struct LoaderThread {
     SRWLOCK          _lock;                            /* guards the state, the flags and the stages */
-    struct Media*    _media;                           /* [1..1] the item this thread decodes */
-    HWND             _window;                          /* [1..1] the window the nudges go to  */
-    char*            _path;                            /* [1..1] the one file this loader decodes */
+    struct Media*    _media;                           /* [1..1] [const] the item this thread decodes */
+    HWND             _window;                          /* [1..1] [const] the window the nudges go to  */
+    char*            _path;                            /* [1..1] [const] [owned] the one file this loader decodes */
     struct LoaderWorker* _worker;                      /* [0..1] [valid_if(_thread_is_up)] the
-                                                      thread running this loader              */
-    HANDLE           _queue_event;                     /* [0..1] [valid_if(_thread_is_up)] a
+                                                      worker running this loader: handed back to
+                                                      the pool at fini, not owned here      */
+    HANDLE           _queue_event;                     /* [0..1] [owned] [valid_if(_thread_is_up)] a
                                                       wake-up for the pump or the stop       */
-    HANDLE           _state_event;                     /* [0..1] [valid_if(_thread_is_up)] set
+    HANDLE           _state_event;                     /* [0..1] [owned] [valid_if(_thread_is_up)] set
                                                       at every state change                  */
-    HANDLE           _finished_event;                  /* [0..1] manual reset: the loader's
+    HANDLE           _finished_event;                  /* [0..1] [owned] manual reset: the loader's
                                                       work is done, the worker parked        */
-    HANDLE           _first_frame_event;               /* [0..1] manual reset: frame 0 of the
+    HANDLE           _first_frame_event;               /* [0..1] [owned] manual reset: frame 0 of the
                                                       media is decodable                     */
     LoaderStatus     _status;                          /* [lock(_lock)] the state of the decode */
     long long        _started_ms;                      /* [lock(_lock)] when the decode began */
@@ -117,10 +118,13 @@ typedef struct LoaderThread {
                                                       shut down                              */
     bool             _abandoned;                       /* [lock(_lock)] the decode is no
                                                       longer wanted by the UI               */
-    MediaStage       _stage_queue[LOADER_STAGE_QUEUE]; /* [lock(_lock)] awaiting the UI thread */
-    int              _stage_head;                      /* [lock(_lock)]                      */
-    int              _stage_count;                     /* [lock(_lock)]                      */
-    LARGE_INTEGER    _qpc_frequency;                   /* the tick size of this clock      */
+    MediaStage       _stage_queue[LOADER_STAGE_QUEUE]; /* [0..LOADER_STAGE_QUEUE] [owned] [lock(_lock)]
+                                                      ring of stages awaiting the UI thread  */
+    int              _stage_head;                      /* [lock(_lock)] [0..LOADER_STAGE_QUEUE-1] ring
+                                                      slot holding the oldest stage         */
+    int              _stage_count;                     /* [lock(_lock)] [0..LOADER_STAGE_QUEUE] stages
+                                                      waiting in the ring                   */
+    LARGE_INTEGER    _qpc_frequency;                   /* [1..1] [const] the tick size of this clock */
 } LoaderThread;
 
 /* Prepare the loader the caller owns: its lock, its events, its empty queues,

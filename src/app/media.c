@@ -45,40 +45,44 @@
    -------------------------------------------------------------------------- */
 
 struct Media {
-    HWND                _window;          /* [1..1] the window the item is shown in */
-    LoaderThread        _loader;          /* the thread that decodes this item      */
+    HWND                _window;          /* [1..1] [const] the window the item is shown in */
+    LoaderThread        _loader;          /* [1..1] [owned] the thread that decodes this item */
 
-    Image               _pixels;          /* the pixels currently displayed         */
-    char*               _error;           /* [0..1] why the item has no pixels      */
-    char*               _path;            /* [0..1] the file the pixels came from   */
-    MediaFormat         _format;
-    MediaKind           _kind;
+    Image               _pixels;          /* [owned] the pixels currently displayed         */
+    char*               _error;           /* [0..1] [owned] why the item has no pixels      */
+    char*               _path;            /* [0..1] [owned] the file the pixels came from   */
+    MediaFormat         _format;          /* FMT_UNKNOWN while nothing is decoded           */
+    MediaKind           _kind;            /* KIND_UNKNOWN likewise                          */
 
-    const Loader*       _handler;         /* [0..1] the handler that served the item */
-    int                 _frames;          /* frames the file has: 1 for a still      */
-    int                 _loops;           /* 0 = forever, 1 = once, N = N passes     */
-    bool                _preview;         /* on-screen pixels came from a preview    */
+    const Loader*       _handler;         /* [0..1] the handler that served the item: a
+                                           static table entry, not owned here               */
+    int                 _frames;          /* frames the file has: 1 for a still,
+                                           0 while the count is unknown                    */
+    int                 _loops;           /* 0 = forever, 1 = once, N = N passes           */
+    bool                _preview;         /* on-screen pixels came from a preview          */
 
-    int                 _rect_x0, _rect_y0;
+    int                 _rect_x0, _rect_y0;  /* on-screen rect of the media, all zero
+                                              while nothing is displayed                   */
     int                 _rect_x1, _rect_y1;
 
-    long long           _content_gen;     /* bumped whenever _pixels' pixels change */
+    long long           _content_gen;     /* bumped whenever _pixels' pixels change       */
 
-    TextView*           _textview;        /* [0..1] the pane of a text item          */
-    Transform           _view;            /* the zoom/pan of the pane                */
-    MediaOverlay        _overlay;         /* loading text, error view, its button    */
-    MediaRefine         _refine;          /* the cell cache and the exact averages
-                                          the last composite left outstanding      */
+    TextView*           _textview;        /* [0..1] [owned] the pane of a text item        */
+    Transform           _view;            /* the zoom/pan of the pane                      */
+    MediaOverlay        _overlay;         /* [owned] loading text, error view, its button  */
+    MediaRefine         _refine;          /* [owned] the cell cache and the exact averages
+                                           the last composite left outstanding             */
 
-    Anim*               _anim;            /* [0..1] [lock(_anim_lock)] the playback  */
-    SRWLOCK             _anim_lock;       /* the decode thread reads the pointer     */
+    Anim*               _anim;            /* [0..1] [lock(_anim_lock)] [owned] the playback
+                                           of an animated item                             */
+    SRWLOCK             _anim_lock;       /* guards _anim: the decode thread reads it too  */
 
     /* A raster-per-paint item (SVG): the handler keeps the parsed geometry and each
        paint rasterizes the region it shows. `_vec_raster` is the scratch it paints
        from - one buffer, the size of the pane. */
-    LoaderCtx*          _vec_ctx;         /* [0..1]                                  */
-    int                 _vec_w, _vec_h;
-    Image               _vec_raster;
+    LoaderCtx*          _vec_ctx;         /* [0..1] [owned] the parsed drawing             */
+    int                 _vec_w, _vec_h;   /* [valid_if(_vec_ctx)] natural size of the drawing */
+    Image               _vec_raster;      /* [owned] the window-sized scratch one paint fills */
 
     /* The composited scene, so a slide of the view can reuse it: the composite
        buffer is a world DIB and the client area a viewport into it. A view that
@@ -86,15 +90,16 @@ struct Media {
        is already composited; only the newly exposed strips are painted. The scene
        is reusable while the pixels, the displayed size, the kernel, the window,
        the media background and the bar colour all stay the same. */
-    bool                _scene_valid;
-    const unsigned char* _scene_px;
-    long long           _scene_gen;
-    int                 _scene_dw, _scene_dh;
-    int                 _scene_w, _scene_h, _scene_bottom;
-    int                 _scene_mx, _scene_my, _scene_mw, _scene_mh;
-    int                 _scene_bg_mode, _scene_tile;
-    unsigned char       _scene_bg[3], _scene_bar[3];
-    long long           _scene_anchor_x, _scene_anchor_y;
+    bool                _scene_valid;     /* every field below describes a real composite */
+    const unsigned char* _scene_px;       /* [0..1] [valid_if(_scene_valid)] the media's own
+                                           pixel buffer the scene was painted from         */
+    long long           _scene_gen;       /* [valid_if(_scene_valid)] content generation of those pixels */
+    int                 _scene_dw, _scene_dh;      /* [valid_if(_scene_valid)] displayed media size */
+    int                 _scene_w, _scene_h, _scene_bottom;   /* [valid_if(_scene_valid)] window geometry */
+    int                 _scene_mx, _scene_my, _scene_mw, _scene_mh;  /* [valid_if(_scene_valid)] media rect */
+    int                 _scene_bg_mode, _scene_tile;         /* [valid_if(_scene_valid)] media background */
+    unsigned char       _scene_bg[3], _scene_bar[3];         /* [valid_if(_scene_valid)] colours used */
+    long long           _scene_anchor_x, _scene_anchor_y;    /* [valid_if(_scene_valid)] world origin of the scene */
 };
 
 /* The pane object for a text item, made the first time a document needs one.

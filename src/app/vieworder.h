@@ -36,18 +36,20 @@ struct VoEntry;
 
 typedef struct ViewOrder {
     SRWLOCK          _lock;               /* guards every field below          */
-    struct VoEntry*  _path_entries;       /* [0.._path_count] the list         */
-    int              _path_count;         /* entries the order holds           */
-    int              _path_capacity;      /* slots allocated for the list      */
-    int              _current_index;      /* the item on screen, -1 for none   */
-    bool             _closed;             /* the walk is over                  */
-    HANDLE           _change_event;       /* set at every change to the order  */
-    HANDLE           _walk_thread;        /* [0..1] the enumeration thread     */
+    struct VoEntry*  _path_entries;       /* [0.._path_count] [owned] the list */
+    int              _path_count;         /* [0.._path_capacity] entries the order holds */
+    int              _path_capacity;      /* [0..] slots allocated for the list */
+    int              _current_index;      /* the item on screen: -1 for none, else
+                                             [0.._path_count-1]                */
+    bool             _closed;             /* the walk is over: nothing is appended later */
+    HANDLE           _change_event;       /* [1..1] [owned] auto-reset: set at every
+                                             change to the order               */
+    HANDLE           _walk_thread;        /* [0..1] [owned] the enumeration thread */
     HWND             _origin_view_window; /* [0..1] the Explorer view the viewer came from */
-    char*            _launched_path;      /* [0..1] the file the viewer was opened with */
+    char*            _launched_path;      /* [0..1] [owned] the file the viewer was opened with */
 
-    /* Every field above _lock is [lock(_lock)]: it is read or written only
-       while that lock is held. */
+    /* Every field between _lock and the end of the struct is [lock(_lock)]: it
+       is read or written only while that lock is held. */
 } ViewOrder;
 
 /* Prepare the order the caller supplies. false when its change event cannot be
