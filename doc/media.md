@@ -35,7 +35,7 @@ for "no error" checks the first character, not the pointer - and released by
 
 | entry point | what it does |
 |---|---|
-| `media_load_request(path)` / `media_show(path)` | queue a decode on the loader thread and return its request handle; returns at once |
+| `media_load_request(path)` | queue a decode on the loader thread and return its request handle; returns at once |
 | `media_go_prev()` / `media_go_next()` | step the view-order (`doc/vieworder.md`) and queue that file |
 | `media_current_request()` | the handle of the last request queued, owned by `media.c` |
 | `media_poll()` | harvest published stages during the composite pass; 1 when one became the item |
@@ -95,7 +95,7 @@ different file. The return value is 1 only when pixels exist.
 
 ## Composite
 
-`media_composite(dc, stage, client_w, media_bottom)` is called by `render_stage()`
+`media_composite(dc, dst, client_w, media_bottom)` is called by `render_stage()`
 for the area above the control-bar band.
 
 **Pixels:** the view model (`doc/transform.md`) is asked for the media rect in the

@@ -34,7 +34,7 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 |---|---|
 | `src/app/main.c` | arg parsing, master `__try/__except`, `shutdown_all()` |
 | `src/app/definc.h` | CRT debug config + `LEAK_DBG_*` macros (first include everywhere) |
-| `src/app/tests/test_core.c` | registry, `expect()`, failure dumps, report, shared scene helpers (`test_open_scene`, `test_close_scene`, `test_control_shown`, `test_ink_extent`) |
+| `src/app/tests/test_core.c` | phase tables, `expect()`, failure dumps, report, shared scene helpers (`test_open_scene`, `test_scene`, `test_scene_logical`, `test_close_scene`, `test_press`, `test_display_rect`, `test_control_shown`, `test_ink_extent`) |
 | `src/app/tests/test_phase0.c` | Phase 0 tests |
 | `src/app/tests/test_phase1.c` | Phase 1 (config) tests |
 | `src/app/tests/test_phase2.c` | Phase 2 (window/render pipeline) tests |
@@ -61,7 +61,7 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 | `src/app/config.c` | every tunable: defaults, .ini parsing, validation |
 | `src/app/util.c` | dynamic buffers, heap strings, CRT debug setup, perf tracing |
 | `src/app/window.c` | window, DPI, client-size forcing, fullscreen |
-| `src/app/render.c` | stage + visible off-screen DIBs, atomic commit, downsample refinement, `frame_capture` |
+| `src/app/render.c` | the composite off-screen DIB, commit, downsample refinement, `frame_capture` |
 | `src/app/ui_bar.c` | control bar (real GDI `BUTTON`s), visibility rules |
 | `src/app/ui_menu.c` | owner-draw right-click menu |
 | `src/app/icons.c` | command glyphs: resource lookup, masks, alpha blending (see `doc/icons.md`) |
@@ -88,14 +88,20 @@ Every module that owns process-lifetime memory has a `*_shutdown()`;
 
 ## Tests
 
+Each phase file exports its own table of tests, terminated by a NULL row:
+
 ```c
-test_register("T0.1", "harness negative probe", t0_1_negative_probe);
+const Test phase0_tests[] = {
+    { "T0.1", "harness negative probe", t0_1_negative_probe },
+    ...
+    { NULL, NULL, NULL },   /* end of table */
+};
 ```
 
-`test_register()` appends to a heap-grown table: no fixed test count, nothing is
-ever removed (old tests stay as regression protection). A test that crashes is
-not caught by the harness: the exception unwinds to the `__try/__except` in
-`main.c`, which prints the code and exits with `3`.
+`test_core.c` lists those tables in run order, so the suite size is known at
+build time; no test is ever removed (old tests stay as regression protection). A
+test that crashes is not caught by the harness: the exception unwinds to the
+`__try/__except` in `main.c`, which prints the code and exits with `3`.
 
 Before every test the config is reset to the documented defaults, then
 `default-zoom` is pinned to `100` so the composite is 1:1: pixel probes can
@@ -103,10 +109,10 @@ compare a screen pixel with a media pixel directly. Zoom/pan tests set their own
 mode (`doc/transform.md`). `test_close_scene()` resets the config and re-applies
 the pin, so a test that changed zoom or config cannot leak into the next one.
 
-Every test function is `static`: only the registry needs to see it. A helper that
-two test files share is the sole non-static symbol in a test file and carries the
-prefix of its phase (`p7_bar_always`, `p7_open_media_logical`, ...); the core and
-fixture helpers are the same idea with `test_`/`fixture_`. Nothing else from the
+Every test function is `static`: only its own table refers to it. Helpers shared
+between test files are the exceptions: the general ones sit in `test_core.c`
+(`test_`) and `fixtures.c` (`fixture_`), the phase-specific ones carry that
+phase's prefix (`p7_bar_always`, `p7_menu_index_of`). Nothing else from the
 tests reaches the linker namespace.
 
 ## Assertions
@@ -121,24 +127,23 @@ dumps the captured frame to `build\selftest\fail-<ID>.png` with the offending
 region outlined in red, and records the failure. `expect_region_is` also fails if
 the region lies outside the frame.
 
-**Use `expect_region_is` for every pixel/region check**, not
-`frame_region_is()` - only the former dumps the frame on failure. Single-pixel boundary probes (`frame_px`) are fine when
-the point itself is the assertion.
+**Use `expect_region_is` for every pixel/region check**: it also fails when the
+region lies outside the frame. Single-pixel probes (`frame_px`) are fine when the
+point itself is the assertion.
 
 `test_probe_begin()` / `test_probe_end()` temporarily allow failures — used by
 `T0.1` to prove a broken assertion is actually detected.
 
 ## Frame capture
 
-`render.c` keeps two off-screen top-down 32-bit DIBs sized to the client area: a
-*stage* buffer that is composed and a *visible* buffer that is on screen.
-`render_stage()` fills the stage (display background, control-bar band, status
-text); `render_commit()` publishes it with one `memcpy` and one `BitBlt`.
+`render.c` keeps one off-screen top-down 32-bit DIB sized to the client area: the
+scene. `render_stage()` fills it (display background, control-bar band, status
+text); `render_commit()` copies it to the window with one `BitBlt`.
 `ui_invalidate()` is the only redraw entry point (stage + commit + control
 repaint). See `doc/rendering.md`.
 
-`frame_capture()` returns the *visible* buffer as RGBA — the exact content the
-`BitBlt` delivers, since an unshown window is never painted by the system. GDI
+`frame_capture()` returns that DIB as RGBA — the exact content the `BitBlt`
+delivers, since an unshown window is never painted by the system. GDI
 child controls are asserted through their `HWND`s, not pixels.
 `render_composite_count()`, `render_commit_count()`, `render_blit_count()` and
 `render_pending()` make "exactly one render pass" an assertion.
@@ -151,7 +156,7 @@ to the slot's command with `ui_bar_command_for_id()`. Menu entries and the error
 view's "Open Externally" button carry `MENU_COMMAND_BASE + command`.
 
 ```c
-ui_click_button(ui_bar_control("fullscreen"));  /* SendMessageW(BM_CLICK) through the real handler */
+ui_click_button(ui_bar_control(SLOT_FULLSCREEN));  /* SendMessageW(BM_CLICK) through the real handler */
 ui_send_key(VK_F11);            /* posts WM_KEYDOWN/WM_KEYUP */
 ui_mouse_click(x, y);           /* press + release */
 ui_mouse_double_click(x, y);    /* press, double-click, release */

@@ -24,33 +24,13 @@
    off-screen, and a finished picture is published in a single frame.
    -------------------------------------------------------------------------- */
 
-static Frame* scene_with(const char* fixture, int w, int h)
-{
-    char* path = fixture_path(fixture);
-    media_load(path);
-    free(path);
-    return test_open_scene(w, h);
-}
-
-static void press(Command cmd, int times)
-{
-    for (int i = 0; i < times; ++i) input_execute_command(cmd);
-}
-
-static MediaRect current_rect(void)
-{
-    MediaRect r;
-    transform_rect(&r);
-    return r;
-}
-
 /* A 100x50 media at 4/5 zoom is an 80x40 downsample in a 640x480 area. */
 static Frame* downsample_scene(void)
 {
-    Frame* f = scene_with("media100x50.ppm", 640, 480);
+    Frame* f = test_scene("media100x50.ppm", 640, 480);
     config_set("zoom-step", "1");
     transform_set_mode(ZOOM_FIT);          /* 32/5 */
-    press(CMD_ZOOM_OUT, 3);                /* 32/5 -> 16/5 -> 8/5 -> 4/5 */
+    test_press(CMD_ZOOM_OUT, 3);                /* 32/5 -> 16/5 -> 8/5 -> 4/5 */
     ui_invalidate();
     return f;
 }
@@ -109,7 +89,7 @@ static void t6_20_refine_after_nearest(void)
     /* A new zoom builds a new cell grid: the picture starts with the nearest
        source pixels and the exact averages follow row by row. */
     PostMessageW(window_handle(), WM_MOUSEMOVE, 0, MAKELONG(12, 12));
-    press(CMD_ZOOM_OUT, 1);                    /* 4/5 -> 2/5: 40x20, pass stops */
+    test_press(CMD_ZOOM_OUT, 1);                    /* 4/5 -> 2/5: 40x20, pass stops */
 
     media_display_rect(&x0, &y0, &x1, &y1);
     expect(x1 - x0 == 40 && y1 - y0 == 20, "the zoomed-out view is %dx%d",
@@ -173,7 +153,7 @@ static void t6_21_refine_restart_on_pan(void)
     input_pump();                                        /* the drag is underway */
     PostMessageW(hwnd, WM_MOUSEMOVE, 0, MAKELONG(310, 230));   /* waiting, unhandled */
 
-    MediaRect before = current_rect();
+    MediaRect before = test_display_rect();
     ui_invalidate();                                    /* repaint, refinement stops */
     expect(render_refine_aborts() == aborts0 + 1,
            "the drag did not interrupt the refinement");
@@ -181,7 +161,7 @@ static void t6_21_refine_restart_on_pan(void)
            rows0, render_refine_rows());
 
     input_pump();                                        /* the pointer move pans */
-    MediaRect after = current_rect();
+    MediaRect after = test_display_rect();
     expect(after.x0 - before.x0 == 10 && after.y0 == before.y0,
            "the pending drag moved the view by (10,0), got (%d,%d)",
            after.x0 - before.x0, after.y0 - before.y0);
@@ -210,7 +190,7 @@ static void t6_22_large_downsample_refines(void)
     int rows0 = render_refine_rows(), cells0 = render_refine_cells();
     int aborts0 = render_refine_aborts();
 
-    Frame* f = scene_with("media1200x600.ppm", 640, 480);
+    Frame* f = test_scene("media1200x600.ppm", 640, 480);
 
     /* Input is already queued when the 640x320 (Fit, 8/15) view is composited,
        so the pass stops after the nearest samples have been painted. */
@@ -277,11 +257,11 @@ static void t6_24_pan_reuses_cells(void)
 {
     int cells0 = render_refine_cells();
 
-    Frame* f = scene_with("media1200x600.ppm", 640, 480);
+    Frame* f = test_scene("media1200x600.ppm", 640, 480);
     transform_set_mode(ZOOM_FIT);                   /* 8/15 */
-    press(CMD_ZOOM_IN, 1);                          /* 44/75 -> 704x352 */
+    test_press(CMD_ZOOM_IN, 1);                          /* 44/75 -> 704x352 */
 
-    MediaRect view = current_rect();
+    MediaRect view = test_display_rect();
     expect(view.dw == 704 && view.dh == 352, "the media displays as %dx%d, expected 704x352",
            view.dw, view.dh);
 
@@ -298,7 +278,7 @@ static void t6_24_pan_reuses_cells(void)
     transform_pan(100, 0);                          /* the media slides right */
     ui_invalidate();
 
-    MediaRect after = current_rect();
+    MediaRect after = test_display_rect();
     expect(after.x0 - view.x0 == 100, "the pan moved the media by %d px",
            after.x0 - view.x0);
 
@@ -335,7 +315,7 @@ static void t6_24_pan_reuses_cells(void)
     bg.rgb[2] = config()->display_bg[2];
     bg.tile = 0;
 
-    unsigned char* row = (unsigned char*)calloc((size_t)view.dw * 4, 1);
+    unsigned char* row = heap_alloc_zero((size_t)view.dw * 4);
     expect(row != NULL, "could not allocate the reference row");
     scale_composite_row(media_image(), view.dw, view.dh, KERNEL_LINEAR,
                         row, view.dw, 0, 0, 0, 0, view.dw, &bg);
@@ -365,11 +345,11 @@ static void t6_24_pan_reuses_cells(void)
 
 static void t6_25_cache_follows_visible_rect(void)
 {
-    Frame* f = scene_with("media1200x600.ppm", 640, 480);
+    Frame* f = test_scene("media1200x600.ppm", 640, 480);
     transform_set_mode(ZOOM_FIT);
-    press(CMD_ZOOM_IN, 1);                          /* 44/75 -> 704x352 */
+    test_press(CMD_ZOOM_IN, 1);                          /* 44/75 -> 704x352 */
 
-    MediaRect view = current_rect();
+    MediaRect view = test_display_rect();
     expect(view.dw == 704 && view.dh == 352, "the media displays as %dx%d",
            view.dw, view.dh);
 
@@ -387,7 +367,7 @@ static void t6_25_cache_follows_visible_rect(void)
     transform_pan(100, 0);                          /* part of the media leaves */
     ui_invalidate();
     media_display_rect(&x0, &y0, &x1, &y1);
-    MediaRect after = current_rect();
+    MediaRect after = test_display_rect();
     int db0 = x0 - after.x0, db1 = x1 - after.x0;
     int carried = (da1 < db1 ? da1 : db1) - (da0 > db0 ? da0 : db0);
     int forgotten = (da1 - da0) - carried;
@@ -410,7 +390,7 @@ static void t6_25_cache_follows_visible_rect(void)
     /* Same destination cell before and after the round trip: the recomputed
        cells agree with the ones that were carried over. */
     Frame* g2 = frame_capture();
-    MediaRect back = current_rect();
+    MediaRect back = test_display_rect();
     int r0, g0, b0, a0, r1, g1, b1, a1;
     expect(frame_px(g, after.x0 + 300, after.y0 + 100, &r0, &g0, &b0, &a0) &&
            frame_px(g2, back.x0 + 300, back.y0 + 100, &r1, &g1, &b1, &a1),
@@ -430,7 +410,7 @@ static void t6_32_empty_area_cancels_refinement(void)
 {
     config_set("control-bar-visibility", "always");
 
-    Frame* f = scene_with("media1200x600.ppm", 640, 480);
+    Frame* f = test_scene("media1200x600.ppm", 640, 480);
     transform_set_mode(ZOOM_FIT);                      /* 640x320 in the area */
     ui_invalidate();
 
@@ -469,7 +449,7 @@ static void t6_32_empty_area_cancels_refinement(void)
 
 static void t6_33_refine_clipped_to_the_buffer(void)
 {
-    Frame* f = scene_with("media1200x600.ppm", 640, 480);
+    Frame* f = test_scene("media1200x600.ppm", 640, 480);
 
     /* Queue input so the 640x320 pass stops with its rows still outstanding. */
     PostMessageW(window_handle(), WM_MOUSEMOVE, 0, MAKELONG(5, 5));
@@ -504,13 +484,13 @@ static void t6_33_refine_clipped_to_the_buffer(void)
     test_close_scene(f);
 }
 
-void register_phase6_render_tests(void)
-{
-    test_register("T6.20", "a linear downsample paints nearest first, then refines",        t6_20_refine_after_nearest);
-    test_register("T6.21", "input during the refinement restarts it with the new view",     t6_21_refine_restart_on_pan);
-    test_register("T6.22", "a large downsample finishes its refinement after the input",    t6_22_large_downsample_refines);
-    test_register("T6.24", "panning resamples only the cells that were off-screen",         t6_24_pan_reuses_cells);
-    test_register("T6.25", "the cell cache covers the visible rect, not the whole media",   t6_25_cache_follows_visible_rect);
-    test_register("T6.32", "a client area with no media drops the outstanding refinement",  t6_32_empty_area_cancels_refinement);
-    test_register("T6.33", "a shrink clips the outstanding refinement rows",                t6_33_refine_clipped_to_the_buffer);
-}
+const Test phase6_render_tests[] = {
+    { "T6.20", "a linear downsample paints nearest first, then refines", t6_20_refine_after_nearest },
+    { "T6.21", "input during the refinement restarts it with the new view", t6_21_refine_restart_on_pan },
+    { "T6.22", "a large downsample finishes its refinement after the input", t6_22_large_downsample_refines },
+    { "T6.24", "panning resamples only the cells that were off-screen", t6_24_pan_reuses_cells },
+    { "T6.25", "the cell cache covers the visible rect, not the whole media", t6_25_cache_follows_visible_rect },
+    { "T6.32", "a client area with no media drops the outstanding refinement", t6_32_empty_area_cancels_refinement },
+    { "T6.33", "a shrink clips the outstanding refinement rows", t6_33_refine_clipped_to_the_buffer },
+    { NULL, NULL, NULL },   /* end of table */
+};

@@ -366,7 +366,7 @@ static void t0_4_fixture_roundtrip(void)
             size_t off = ((size_t)py * (size_t)dw + (size_t)px) * 4;
             int r = dec[off], g = dec[off + 1], b = dec[off + 2];
             if (strstr(others[i], "pgm")) {
-                int gray = (er * 299 + eg * 587 + eb * 114) / 1000;
+                int gray = (int)fixture_gray_at(SEED, px, py);
                 expect(r >= gray - 1 && r <= gray + 1,
                        "%s pixel is %d, expected luminance %d", p, r, gray);
             } else {
@@ -441,7 +441,7 @@ static void t0_6_time_budget(void)
 
 static void t0_7_input_injection(void)
 {
-    expect(ui_bar_control("fullscreen") != NULL,
+    expect(ui_bar_control(SLOT_FULLSCREEN) != NULL,
            "the 'fullscreen' control is not registered with the input layer");
     expect(ui_click_button(NULL) == 0,
            "clicking a control that does not exist did not fail cleanly");
@@ -473,7 +473,7 @@ static void t0_7_input_injection(void)
 
     /* Clicking the button dispatches its command. */
     int fullscreen_before = input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
-    expect(ui_click_button(ui_bar_control("fullscreen")) == 1, "BM_CLICK on 'fullscreen' failed");
+    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)) == 1, "BM_CLICK on 'fullscreen' failed");
     expect(input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == fullscreen_before + 1,
            "clicking the button did not dispatch CMD_TOGGLE_FULLSCREEN");
     expect(window_is_fullscreen() == 1, "the window did not enter fullscreen");
@@ -638,16 +638,16 @@ static void t0_9_buffers_and_file_reads(void)
 }
 
 
-void register_phase0_tests(void)
-{
-    test_register("T0.1", "harness negative probe",           t0_1_negative_probe);
-    test_register("T0.2", "window exists and captures",       t0_2_window_and_capture);
-    test_register("T0.3", "config drives the UI",             t0_3_config_seam);
-    test_register("T0.4", "fixture factory round trip",       t0_4_fixture_roundtrip);
-    test_register("T0.5", "capture is deterministic",         t0_5_capture_is_deterministic);
-    test_register("T0.6", "per-test time budget",             t0_6_time_budget);
-    test_register("T0.7", "input injection: click vs drag",   t0_7_input_injection);
-    test_register("T0.8", "clock lifecycle + stubbed effects",t0_8_clock_and_stubs);
-    test_register("T0.9", "dynamic buffers, reads, errors",   t0_9_buffers_and_file_reads);
-}
+const Test phase0_tests[] = {
+    { "T0.1", "harness negative probe", t0_1_negative_probe },
+    { "T0.2", "window exists and captures", t0_2_window_and_capture },
+    { "T0.3", "config drives the UI", t0_3_config_seam },
+    { "T0.4", "fixture factory round trip", t0_4_fixture_roundtrip },
+    { "T0.5", "capture is deterministic", t0_5_capture_is_deterministic },
+    { "T0.6", "per-test time budget", t0_6_time_budget },
+    { "T0.7", "input injection: click vs drag", t0_7_input_injection },
+    { "T0.8", "clock lifecycle + stubbed effects", t0_8_clock_and_stubs },
+    { "T0.9", "dynamic buffers, reads, errors", t0_9_buffers_and_file_reads },
+    { NULL, NULL, NULL },   /* end of table */
+};
 

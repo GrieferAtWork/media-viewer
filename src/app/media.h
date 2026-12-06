@@ -24,7 +24,7 @@
    technical description in the error text, which the composite draws in place of
    the media together with an "Open Externally" button.
 
-   The composite draws into render.c's stage buffer and reports where the image
+   The composite draws into render.c's composite buffer and reports where the image
    landed.
    -------------------------------------------------------------------------- */
 
@@ -53,10 +53,9 @@ int media_displayed_is_preview(void);
    reference with loader_request_retain before keeping the handle. */
 Request* media_current_request(void);
 
-/* Queue a decode for one file, and step along the view-order. Navigation
-   supersedes a decode in flight; the item on screen stays until the new one
-   is ready. Returns the request handle, or NULL when there is nothing to show. */
-Request* media_show(const char* path);
+/* Step along the view-order. Navigation supersedes a decode in flight; the item
+   on screen stays until the new one is ready. Returns the request handle, or
+   NULL when there is nothing to show. */
 Request* media_go_prev(void);
 Request* media_go_next(void);
 
@@ -87,10 +86,10 @@ void media_image_size(int* w, int* h);
 /* Rectangle of the image inside the client area, clipped to the media area. */
 void media_display_rect(int* x0, int* y0, int* x1, int* y1);
 
-/* Compose the current item into `stage` (client_w wide, media area 0..media_bottom,
+/* Compose the current item into `dst` (client_w wide, media area 0..media_bottom,
    BGRA). Returns 1 when the item painted something - pixels or the error view -
    and 0 when the render fallback (the status text) should be used. */
-int media_composite(HDC dc, unsigned char* stage, int client_w, int media_bottom);
+int media_composite(HDC dc, unsigned char* dst, int client_w, int media_bottom);
 
 /* The exact linear downsample that the composite deliberately left undone.
    media_refine_range() reports the visible rect still outstanding (1 when there

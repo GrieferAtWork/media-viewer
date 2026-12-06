@@ -18,6 +18,15 @@ void stubs_set_selftest(int on) { g_selftest = on ? 1 : 0; }
 
 int selftest_mode(void) { return g_selftest; }
 
+/* ShellExecuteW takes UTF-16, so every open goes through here. */
+static void shell_open(const char* path)
+{
+    wchar_t* w = wide_from_utf8(path);
+    if (!w) return;
+    ShellExecuteW(NULL, L"open", w, NULL, NULL, 0);
+    free(w);
+}
+
 void open_externally(const char* path)
 {
     if (!path) return;
@@ -26,11 +35,7 @@ void open_externally(const char* path)
         g_last_open = heap_strdup(path);
         return;
     }
-    wchar_t* w = wide_from_utf8(path);
-    if (w) {
-        ShellExecuteW(NULL, L"open", w, NULL, NULL, 0);
-        free(w);
-    }
+    shell_open(path);
 }
 
 void show_in_explorer(const char* folder)
@@ -40,14 +45,7 @@ void show_in_explorer(const char* folder)
         g_last_explorer = heap_strdup(folder ? folder : "");
         return;
     }
-    /* Opening the folder in Explorer is how the originating view is reached. */
-    if (folder) {
-        wchar_t* w = wide_from_utf8(folder);
-        if (w) {
-            ShellExecuteW(NULL, L"open", w, NULL, NULL, 0);
-            free(w);
-        }
-    }
+    if (folder) shell_open(folder);
 }
 
 /* Null audio sink: the decode/resample path still runs, nothing is played. */

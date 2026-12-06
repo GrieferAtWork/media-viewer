@@ -51,7 +51,6 @@ typedef enum MediaFormat {
 typedef struct HeaderProbe {
     MediaFormat format;     /* FMT_UNKNOWN when nothing conclusive was seen */
     MediaKind   kind;
-    int         complete;   /* the whole minimum header was inside the head */
     int         conclusive; /* the header settles the question: a signature matched,
                             or the family was identified as unsupported */
     const char* rule;       /* which magic matched, for the error view */
@@ -68,9 +67,6 @@ typedef struct MediaProbe {
     char*       detail;      /* heap string; technical description for the error view */
     char*       extension;   /* heap string; the extension without the dot (may be "") */
 } MediaProbe;
-
-/* Pure sniff: no file I/O, works on at most MEDIATYPE_HEAD_BYTES bytes. */
-HeaderProbe mediatype_probe_header(const unsigned char* head, size_t head_len);
 
 MediaFormat mediatype_format_from_extension(const char* path);
 MediaKind   mediatype_kind_of_format(MediaFormat fmt);

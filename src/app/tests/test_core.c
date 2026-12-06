@@ -2,34 +2,57 @@
 //
 
 #include "test_core.h"
+#include "fixtures.h"
 #include "../util.h"
 #include "../window.h"
 #include "../render.h"
 #include "../config.h"
 #include "../input.h"
+#include "../media.h"
+#include "../transform.h"
+
+#include "test_phase0.h"
+#include "test_phase1.h"
+#include "test_phase2.h"
+#include "test_phase2_bar.h"
+#include "test_phase3.h"
+#include "test_phase4.h"
+#include "test_phase4_5.h"
+#include "test_phase5.h"
+#include "test_phase6.h"
+#include "test_phase6_render.h"
+#include "test_phase7.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   Registration is a table of (id, name, function) that grows on demand.
+   The suite is fixed at build time: every phase file exports its own table of
+   tests, terminated by a NULL entry. This lists them in run order.
    -------------------------------------------------------------------------- */
 
-typedef struct Test {
-    char*   id;
-    char*   name;
-    TestFn  fn;
-    int     phase;
-} Test;
+static const struct { int phase; const Test* tests; } g_tables[] = {
+    { 0, phase0_tests },
+    { 1, phase1_tests },
+    { 2, phase2_tests },
+    { 2, phase2_bar_tests },
+    { 3, phase3_tests },
+    { 4, phase4_tests },
+    { 4, phase4_5_tests },
+    { 5, phase5_tests },
+    { 6, phase6_tests },
+    { 6, phase6_render_tests },
+    { 7, phase7_tests },
+    { 7, phase7_input_tests },
+    { 7, phase7_icon_tests },
+};
 
-static Test*  g_tests      = NULL;
-static int    g_test_count = 0;
-static int    g_test_cap   = 0;
+#define TABLE_COUNT (int)(sizeof(g_tables) / sizeof(g_tables[0]))
 
-static int          g_failure_count  = 0;
-static int          g_probe_depth    = 0;
-static int          g_probe_failures = 0;
+static int g_failure_count  = 0;
+static int g_probe_depth    = 0;
+static int g_probe_failures = 0;
 
 static const char*   g_current_id    = "";
 static LARGE_INTEGER g_qpc_freq;
@@ -38,43 +61,16 @@ static LARGE_INTEGER g_test_start;
 static char* g_selftest_dir = NULL;
 static char* g_media_dir    = NULL;
 
-static int test_phase_of(const char* id)
+static int test_total(void)
 {
-    /* "T0.3" -> 0 ; "T12.1" -> 12 */
-    if (!id || id[0] != 'T') return -1;
-    int p = 0;
-    int i = 1;
-    while (id[i] >= '0' && id[i] <= '9') { p = p * 10 + (id[i] - '0'); ++i; }
-    return p;
-}
-
-void test_register(const char* id, const char* name, TestFn fn)
-{
-    if (g_test_count == g_test_cap) {
-        int new_cap = g_test_cap ? g_test_cap * 2 : 16;
-        Test* grown = (Test*)realloc(g_tests, (size_t)new_cap * sizeof(Test));
-        if (!grown) return;
-        g_tests = grown;
-        g_test_cap = new_cap;
-    }
-    g_tests[g_test_count].id    = heap_strdup(id);
-    g_tests[g_test_count].name  = heap_strdup(name);
-    g_tests[g_test_count].fn    = fn;
-    g_tests[g_test_count].phase = test_phase_of(id);
-    g_test_count++;
+    int n = 0;
+    for (int t = 0; t < TABLE_COUNT; ++t)
+        for (const Test* test = g_tables[t].tests; test->id; ++test) ++n;
+    return n;
 }
 
 void test_shutdown(void)
 {
-    for (int i = 0; i < g_test_count; ++i) {
-        free(g_tests[i].id);
-        free(g_tests[i].name);
-    }
-    free(g_tests);
-    g_tests      = NULL;
-    g_test_count = 0;
-    g_test_cap   = 0;
-
     free(g_selftest_dir);
     free(g_media_dir);
     g_selftest_dir = NULL;
@@ -119,7 +115,7 @@ static void dump_failure_frame(const Frame* f, int x0, int y0, int x1, int y1)
 {
     if (!f) return;
 
-    unsigned char* copy = (unsigned char*)malloc((size_t)f->w * f->h * 4);
+    unsigned char* copy = heap_alloc((size_t)f->w * f->h * 4);
     if (!copy) return;
     memcpy(copy, f->rgba, (size_t)f->w * f->h * 4);
 
@@ -236,13 +232,46 @@ const char* selftest_media_dir(void) { init_paths(); return g_media_dir; }
    the frame is captured. The zoom is pinned to 100% by test_run_all, so a
    probe can compare a screen pixel with the media pixel under it one for one.
 */
-Frame* test_open_scene(int w, int h)
+static Frame* scene_capture(int w, int h, int logical)
 {
-    window_set_size(w, h);
+    if (logical) window_set_size_logical(w, h);
+    else         window_set_size(w, h);
     render_set_status_text(NULL);
     ui_invalidate();
     input_pump();
     return frame_capture();
+}
+
+Frame* test_open_scene(int w, int h) { return scene_capture(w, h, 0); }
+
+Frame* test_scene(const char* fixture, int w, int h)
+{
+    char* path = fixture_path(fixture);
+    media_load(path);
+    free(path);
+    return scene_capture(w, h, 0);
+}
+
+/* The size is logical, so band and control geometry can be asserted in logical
+   pixels whatever the display DPI is. */
+Frame* test_scene_logical(const char* fixture, int logical_w, int logical_h)
+{
+    char* path = fixture_path(fixture);
+    media_load(path);
+    free(path);
+    return scene_capture(logical_w, logical_h, 1);
+}
+
+void test_press(Command cmd, int times)
+{
+    for (int i = 0; i < times; ++i) input_execute_command(cmd);
+}
+
+MediaRect test_display_rect(void)
+{
+    MediaRect r;
+    transform_rect(&r);
+    return r;
 }
 
 void test_close_scene(Frame* f)
@@ -289,40 +318,42 @@ int test_run_all(int phase, const char* only_id)
     int ran = 0;
     int passed = 0;
 
-    printf("self-test suite: %d registered test(s)\n", g_test_count);
+    printf("self-test suite: %d test(s)\n", test_total());
     fflush(stdout);
 
-    for (int i = 0; i < g_test_count; ++i) {
-        if (phase >= 0 && g_tests[i].phase != phase) continue;
-        if (only_id && strcmp(g_tests[i].id, only_id) != 0) continue;
+    for (int t = 0; t < TABLE_COUNT; ++t) {
+        if (phase >= 0 && g_tables[t].phase != phase) continue;
+        for (const Test* test = g_tables[t].tests; test->id; ++test) {
+            if (only_id && strcmp(test->id, only_id) != 0) continue;
 
-        /* Every test starts from the documented defaults. The zoom pin keeps
-           the composite 1:1, so pixel probes can compare screen pixels with
-           media pixels directly; the zoom and pan tests set their own mode. */
-        config_reset();
-        config_set("default-zoom", "100");
+            /* Every test starts from the documented defaults. The zoom pin keeps
+               the composite 1:1, so pixel probes can compare screen pixels with
+               media pixels directly; the zoom and pan tests set their own mode. */
+            config_reset();
+            config_set("default-zoom", "100");
 
-        int failures_before = g_failure_count;
-        g_current_id = g_tests[i].id;
-        QueryPerformanceCounter(&g_test_start);
+            int failures_before = g_failure_count;
+            g_current_id = test->id;
+            QueryPerformanceCounter(&g_test_start);
 
-        /* A crash is not caught: it unwinds to the guard in main.c, which ends
-           the process. Nothing afterwards can run on half-defined globals. */
-        g_tests[i].fn();
-        long long elapsed = live_elapsed_ms();
+            /* A crash is not caught: it unwinds to the guard in main.c, which ends
+               the process. Nothing afterwards can run on half-defined globals. */
+            test->fn();
+            long long elapsed = live_elapsed_ms();
 
-        if (elapsed > TEST_BUDGET_MS) {
-            char* why = heap_format("budget exceeded: %lld ms > %d ms",
-                                   elapsed, TEST_BUDGET_MS);
-            record_failure(why);
-            free(why);
-        }
+            if (elapsed > TEST_BUDGET_MS) {
+                char* why = heap_format("budget exceeded: %lld ms > %d ms",
+                                       elapsed, TEST_BUDGET_MS);
+                record_failure(why);
+                free(why);
+            }
 
-        ran++;
-        if (g_failure_count == failures_before) {
-            printf("PASS %-8s %-42s (%lld ms)\n",
-                   g_tests[i].id, g_tests[i].name, elapsed);
-            passed++;
+            ran++;
+            if (g_failure_count == failures_before) {
+                printf("PASS %-8s %-42s (%lld ms)\n",
+                       test->id, test->name, elapsed);
+                passed++;
+            }
         }
     }
 
@@ -346,9 +377,9 @@ int test_run_all(int phase, const char* only_id)
 
 void test_list(void)
 {
-    printf("%d test(s) registered:\n", g_test_count);
-    for (int i = 0; i < g_test_count; ++i)
-        printf("  %-8s  phase %2d  %s\n",
-               g_tests[i].id, g_tests[i].phase, g_tests[i].name);
+    printf("%d test(s):\n", test_total());
+    for (int t = 0; t < TABLE_COUNT; ++t)
+        for (const Test* test = g_tables[t].tests; test->id; ++test)
+            printf("  %-8s  phase %2d  %s\n", test->id, g_tables[t].phase, test->name);
     fflush(stdout);
 }

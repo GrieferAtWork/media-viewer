@@ -13,31 +13,21 @@
 /* --------------------------------------------------------------------------
    Posting and consuming requests.
 
-   The UI thread *posts* a request and returns. The loader thread *consumes*
-   it: pop one request from the pending queue, decode it, publish a stage and
-   nudge the UI thread with a message. Nothing is polled and nothing is slept
-   on.
+   The UI thread posts a request and returns. The loader thread pops one request
+   from the pending queue, decodes it, publishes a stage and nudges the UI thread
+   with a message. Nothing is polled and nothing is slept on.
 
-   The pending queue is a linked list of the requests the UI thread still
-   wants. Posting a foreground request supersedes everything queued before it
-   at that moment: those records leave the queue and are marked cancelled, so
-   the queue never holds work the user has abandoned and the loader thread
-   never scans a history to find out what is wanted.
+   The pending queue holds only what the UI thread still wants: posting a
+   foreground request supersedes everything queued before it, and a decode in
+   flight stops at its next unit of work because its request is no longer the
+   active one.
 
-   A record is reference counted. Two references exist when a request is
-   posted: one for the loader (the queue while it is pending, the decode in
-   flight while it is running) and one for the caller of loader_request. The
-   loader's reference travels with the record when it is popped, and is
-   released as soon as the request reaches a terminal state. The caller's is
-   released by loader_request_close. A record therefore lives exactly as long
-   as somebody can still ask about it, and nothing accumulates.
-
-   A decode in flight is stopped cooperatively. Its record carries a `wanted`
-   flag, and that flag is the cancel predicate every decoder already consults
-   at each unit of work.
+   A record is reference counted: one reference for the loader (the queue while
+   pending, the decode while running) and one for the caller of loader_request.
+   A record lives as long as somebody can still ask about it.
 
    | request state      | meaning                                          |
-   |--------------------|-------------------------------------------------|
+   |--------------------|--------------------------------------------------|
    | REQUEST_PENDING    | queued, the loader thread has not started it     |
    | REQUEST_RUNNING    | the decode is in flight on the loader thread     |
    | REQUEST_LOADED     | the media's pixels reached the UI thread         |
@@ -50,7 +40,6 @@ typedef struct Request {
     int             refs;      /* references held: loader + callers           */
     char*           path;
     int             status;    /* RequestStatus                                */
-    int             wanted;    /* 1 while the UI thread still wants this request */
     int             preview;   /* 1: an embedded preview stage was handed over   */
     int             overlay;   /* 1: this decode passed the LOADER_OVERLAY_MS mark */
     long long       issued_ms; /* when the UI thread posted it                    */
@@ -65,7 +54,6 @@ static DWORD            g_thread_id;     /* the loader thread's own id       */
 
 static Request*         g_head;          /* pending queue, in posting order  */
 static Request*         g_tail;
-static Request*         g_running;       /* the decode in flight, NULL if none */
 
 static int              g_next_id       = 0;   /* tags requests in posting order */
 
@@ -241,7 +229,6 @@ static Request* record_new(const char* path)
     r->id        = ++g_next_id;      /* a tag, never looked up again */
     r->refs      = 1;                /* the queue holds it           */
     r->status    = REQUEST_PENDING;
-    r->wanted    = 1;
     r->issued_ms = now_ms();
     return r;
 }
@@ -255,7 +242,6 @@ static void drop_queued_locked(void)
     while (q) {
         Request* next = q->next;
         q->next  = NULL;
-        InterlockedExchange(&q->wanted, 0);
         q->status = REQUEST_CANCELLED;
         request_release(q);           /* the queue's reference is gone */
         q = next;
@@ -304,7 +290,6 @@ Request* loader_request(const char* path)
            posted, and the decode in flight is told to stop at its next unit of
            work. The queue then holds exactly one foreground request. */
         drop_queued_locked();
-        if (g_running) InterlockedExchange(&g_running->wanted, 0);
 
         push_record(r);
         InterlockedExchange(&g_active_id, r->id);
@@ -327,15 +312,7 @@ Request* loader_request(const char* path)
    about one the UI thread already owns. Returns the same handle. */
 Request* loader_request_retain(Request* r)
 {
-    if (!r) return NULL;
-
-    /* Without a loader thread nobody else can touch the record, so the lock is
-       not in play - and may not even exist yet. */
-    if (!g_started) { InterlockedIncrement(&r->refs); return r; }
-
-    EnterCriticalSection(&g_lock);
-    InterlockedIncrement(&r->refs);
-    LeaveCriticalSection(&g_lock);
+    if (r) InterlockedIncrement(&r->refs);   /* the caller already holds a reference */
     return r;
 }
 
@@ -359,7 +336,6 @@ void loader_cancel_pending(void)
 
     EnterCriticalSection(&g_lock);
     drop_queued_locked();
-    if (g_running) InterlockedExchange(&g_running->wanted, 0);
 
     for (int i = 0; i < LOADER_STAGE_QUEUE; ++i) loader_clear_stage(&g_stages[i]);
     g_stage_head  = 0;
@@ -444,7 +420,7 @@ int loader_idle(void)
     if (!g_started) return 1;
     if (InterlockedCompareExchange(&g_running_id, 0, 0) != -1) return 0;
 
-    /* The queue holds only requests that are still wanted, so being idle is a
+    /* The queue holds only requests the UI thread still wants, so being idle is a
        pointer test - no history is scanned. */
     EnterCriticalSection(&g_lock);
     int queued = g_head != NULL;
@@ -512,7 +488,7 @@ static int decode_cancel(void* cookie)
 {
     DecodeCookie* c = (DecodeCookie*)cookie;
 
-    if (!InterlockedCompareExchange(&c->r->wanted, 0, 0)) return 1;
+    if (!loader_request_is_active(c->r->id)) return 1;
 
     if (!InterlockedCompareExchange(&g_overlay, 0, 0)) {
         if (now_ms() - c->start_ms >= LOADER_OVERLAY_MS) mark_overlay_armed(c->r);
@@ -584,7 +560,7 @@ static int decode_media(const char* path, MediaStage* out,
 
     out->format = probe.format;
     out->kind   = probe.kind;
-    out->loader = loader_for_probe(&probe);
+    out->loader = loader_find_format(probe.format);
 
     int result = 0;
 
@@ -673,23 +649,17 @@ static DWORD WINAPI loader_thread(LPVOID arg)
         for (;;) {
             Request* r;
 
-            /* Popping and claiming are one locked step. Taken separately, a
-               request posted in between would find no decode in flight and
-               could not mark the one it supersedes as unwanted. */
+            /* The queue is shared with the UI thread: popping and claiming are
+               one locked step. */
             EnterCriticalSection(&g_lock);
             r = pop_record();
-            while (r && !r->wanted) {
+            while (r && !loader_request_is_active(r->id)) {
                 r->status = REQUEST_CANCELLED;
                 request_release(r);       /* the queue no longer holds it */
                 SetEvent(g_state_event);
                 r = pop_record();
             }
-            if (r) {
-                /* Popping transfers the queue's reference to this thread: the
-                   record stays alive until the decode reaches a terminal state. */
-                r->status  = REQUEST_RUNNING;
-                g_running  = r;
-            }
+            if (r) r->status = REQUEST_RUNNING;
             LeaveCriticalSection(&g_lock);
 
             if (!r) break;
@@ -709,25 +679,20 @@ static DWORD WINAPI loader_thread(LPVOID arg)
             int rid = r->id;
             stage.request_id = rid;
 
-            /* The `wanted` read, the terminal state and the release of this
-               thread's reference are one locked step. `loader_request` clears
-               `wanted` under the same lock, so a navigation that arrives exactly
-               as a decode finishes cannot be missed: a request superseded at that
-               moment is reported cancelled and publishes no stage. */
-            int wanted;
+            /* A decode superseded while it was running is reported cancelled and
+               publishes no stage. */
             EnterCriticalSection(&g_lock);
-            wanted     = r->wanted;
-            r->status  = st == 1 ? (wanted ? REQUEST_LOADED : REQUEST_CANCELLED)
+            int active = loader_request_is_active(r->id);
+            r->status  = st == 1 ? (active ? REQUEST_LOADED : REQUEST_CANCELLED)
                                  : st == 0 ? REQUEST_FAILED
                                            : REQUEST_CANCELLED;
-            g_running  = NULL;
             request_release(r);   /* the decode is over: the loader's reference goes */
             LeaveCriticalSection(&g_lock);
 
             InterlockedExchange(&g_running_id, -1);
             InterlockedExchange(&g_overlay, 0);
 
-            if (st >= 0 && wanted) {
+            if (st >= 0 && active) {
                 publish_stage(&stage);
             } else {
                 /* A decode abandoned halfway may already have handed over its
@@ -794,20 +759,14 @@ int loader_thread_start(void)
     return 1;
 }
 
-int loader_thread_alive(void)
-{
-    return g_started && g_thread && WaitForSingleObject(g_thread, 0) == WAIT_TIMEOUT;
-}
-
 DWORD loader_thread_id(void) { return g_thread_id; }
 
 void loader_thread_shutdown(void)
 {
     if (!g_started) return;
 
-    /* Nothing in flight survives the shutdown: the queue is emptied, the active
-       id goes away and the running decode's `wanted` flag is cleared, so it
-       returns at its next unit of work. */
+    /* Nothing in flight survives the shutdown: the queue is emptied and the
+       active id goes away, so a running decode returns at its next unit of work. */
     g_stop = 1;
     loader_cancel_pending();
     SetEvent(g_queue_event);   /* wake the thread so it can see the stop flag */
@@ -825,7 +784,7 @@ void loader_thread_shutdown(void)
     for (int i = 0; i < LOADER_STAGE_QUEUE; ++i) loader_clear_stage(&g_stages[i]);
     g_stage_head  = 0;
     g_stage_count = 0;
-    g_head = g_tail = g_running = NULL;
+    g_head = g_tail = NULL;
     LeaveCriticalSection(&g_lock);
 
     CloseHandle(g_queue_event);

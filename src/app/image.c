@@ -73,15 +73,11 @@ int image_set(Image* im, int w, int h, unsigned char* rgba)
         return 0;
     }
 
-    if (im->rgba) {
-        account_release(im->w, im->h);
-        free(im->rgba);
-    }
-
+    image_free(im);
     im->w = w;
     im->h = h;
-    account_hold(w, h);
     im->rgba = rgba;
+    account_hold(w, h);
     return 1;
 }
 
@@ -99,24 +95,9 @@ int image_alloc(Image* im, int w, int h)
 
 int image_reuse(Image* im, int w, int h)
 {
-    if (!im || w <= 0 || h <= 0) return 0;
-
-    if (im->rgba && im->w == w && im->h == h) return 1;   /* same size: keep the buffer */
-
-    if (im->rgba) {
-        account_release(im->w, im->h);
-        free(im->rgba);
-    }
-    im->rgba = (unsigned char*)heap_alloc_zero((size_t)w * (size_t)h * 4);
-    if (!im->rgba) {
-        im->w = im->h = 0;
-        util_set_error("out of memory for a %dx%d image", w, h);
-        return 0;
-    }
-    im->w = w;
-    im->h = h;
-    account_hold(w, h);
-    return 1;
+    if (!im) return 0;
+    if (image_is_valid(im) && im->w == w && im->h == h) return 1;   /* same size: keep the buffer */
+    return image_alloc(im, w, h);
 }
 
 int image_copy(Image* dst, const Image* src)

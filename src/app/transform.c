@@ -65,7 +65,7 @@ static void reduce(long long* n, long long* d)
 }
 
 /* num/den rounded to the nearest integer, halves away from zero. den > 0. */
-long long transform_round_div(long long num, long long den)
+static long long round_div(long long num, long long den)
 {
     if (den <= 0) return 0;
     if (num >= 0) return (num + den / 2) / den;
@@ -86,8 +86,8 @@ static long long mul_div_round(long long a, long long b, long long c)
         /* Past every rail of the model: saturate, keeping the sign. */
         return neg ? LLONG_MIN : LLONG_MAX;
     }
-    return neg ? -transform_round_div((long long)(ua * ub), (long long)uc)
-               :  transform_round_div((long long)(ua * ub), (long long)uc);
+    return neg ? -round_div((long long)(ua * ub), (long long)uc)
+               :  round_div((long long)(ua * ub), (long long)uc);
 }
 
 /* Is n1/d1 < n2/d2 ? All four values are positive. The cross products are not
@@ -128,7 +128,7 @@ static void zoom_step_rational(long long* n, long long* d)
 }
 
 /* Keep the ratio inside the rails. */
-void transform_quantise(long long* n, long long* d)
+static void quantise_zoom(long long* n, long long* d)
 {
     reduce(n, d);
     if (n[0] <= ZOOM_MAG_LIMIT && n[0] >= -ZOOM_MAG_LIMIT &&
@@ -196,11 +196,11 @@ static void clamp_zoom(long long* n, long long* d)
 
     /* Back on the rails first: the comparisons below then multiply numbers
        that are small enough to stay exact in 64 bits. */
-    transform_quantise(n, d);
+    quantise_zoom(n, d);
 
     if (rational_less(*n, *d, mn, md))      { *n = mn; *d = md; }
     else if (rational_less(mx, mxd, *n, *d)) { *n = mx; *d = mxd; }
-    transform_quantise(n, d);
+    quantise_zoom(n, d);
 }
 
 /* The zoom that actually applies right now. */
@@ -215,15 +215,15 @@ static void effective_zoom(long long* n, long long* d)
     if (*d <= 0) { *n = 1; *d = 1; }
 }
 
-void transform_displayed_size(int src_w, int src_h,
-                              long long zn, long long zd, int* dw, int* dh)
+static void displayed_size(int src_w, int src_h,
+                           long long zn, long long zd, int* dw, int* dh)
 {
     if (src_w <= 0) src_w = 1;
     if (src_h <= 0) src_h = 1;
     if (zd <= 0) { *dw = src_w; *dh = src_h; return; }
 
-    long long w = transform_round_div((long long)src_w * zn, zd);
-    long long h = transform_round_div((long long)src_h * zn, zd);
+    long long w = round_div((long long)src_w * zn, zd);
+    long long h = round_div((long long)src_h * zn, zd);
     if (w < 1) w = 1;
     if (h < 1) h = 1;
     if (w > DISPLAY_LIMIT) w = DISPLAY_LIMIT;
@@ -252,7 +252,7 @@ static void clamp_pan(void)
     long long n, d, lo, hi;
     int dw, dh;
     effective_zoom(&n, &d);
-    transform_displayed_size(g_media_w, g_media_h, n, d, &dw, &dh);
+    displayed_size(g_media_w, g_media_h, n, d, &dw, &dh);
 
     origin_limit(dw, g_area_w, &lo, &hi);
     long long centre_x = (long long)g_area_w / 2 - dw / 2;
@@ -336,7 +336,7 @@ void transform_pan_delta(int* dx, int* dy)
     int dw, dh;
 
     effective_zoom(&n, &d);
-    transform_displayed_size(g_media_w, g_media_h, n, d, &dw, &dh);
+    displayed_size(g_media_w, g_media_h, n, d, &dw, &dh);
     zoom_step_rational(&sn, &sd);
 
     long long step_x = mul_div_round(dw, sn, sd);
@@ -379,7 +379,7 @@ static void apply_zoom_step(int direction, int anchor_x, int anchor_y, int ancho
         transform_rect(&old);
 
         int dw1, dh1;
-        transform_displayed_size(g_media_w, g_media_h, n1, d1, &dw1, &dh1);
+        displayed_size(g_media_w, g_media_h, n1, d1, &dw1, &dh1);
 
         /* Destination cell d covers the media span [d*S/D, (d+1)*S/D), so the
            cell sitting under the anchor scales with the displayed size:
@@ -412,7 +412,7 @@ void transform_rect(MediaRect* out)
 
     if (!out) return;
     effective_zoom(&n, &d);
-    transform_displayed_size(g_media_w, g_media_h, n, d, &dw, &dh);
+    displayed_size(g_media_w, g_media_h, n, d, &dw, &dh);
 
     long long origin_x = (long long)g_area_w / 2 + g_pan_x - (long long)dw / 2;
     long long origin_y = (long long)g_area_h / 2 + g_pan_y - (long long)dh / 2;

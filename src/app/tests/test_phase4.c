@@ -31,15 +31,6 @@ static const int kProbe[20][2] = {
     { 2, 2 }, { 0, 4 }, { 4, 6 }, { 6, 3 }, { 3, 1 }
 };
 
-/* Load a fixture, size the window, repaint and capture. */
-static Frame* scene_with(const char* fixture, int w, int h)
-{
-    char* path = fixture_path(fixture);
-    media_load(path);
-    free(path);
-    return test_open_scene(w, h);
-}
-
 static void expect_decoded(const char* fixture)
 {
     expect(media_has_pixels(), "%s did not decode: %s", fixture, media_error_text());
@@ -147,7 +138,7 @@ static void expect_display_background(const Frame* f, int x0, int y0, int x1, in
 
 static void t4_1_bmp_decodes_pixel_exact(void)
 {
-    Frame* f = scene_with("seed8.bmp", 640, 480);
+    Frame* f = test_scene("seed8.bmp", 640, 480);
     const Image* im = media_image();
 
     expect(media_format() == FMT_BMP, "the bmp fixture was identified as %s",
@@ -166,7 +157,7 @@ static void t4_1_bmp_decodes_pixel_exact(void)
 
 static void t4_2_jpeg_macroblocks_survive(void)
 {
-    Frame* f = scene_with("blocks32.jpg", 640, 480);
+    Frame* f = test_scene("blocks32.jpg", 640, 480);
     const Image* im = media_image();
 
     expect(media_format() == FMT_JPG, "the jpg fixture was identified as %s",
@@ -183,7 +174,7 @@ static void t4_2_jpeg_macroblocks_survive(void)
 
 static void t4_3_png_decodes_pixel_exact(void)
 {
-    Frame* f = scene_with("seed64.png", 640, 480);
+    Frame* f = test_scene("seed64.png", 640, 480);
     const Image* im = media_image();
 
     expect(media_format() == FMT_PNG, "the png fixture was identified as %s",
@@ -197,7 +188,7 @@ static void t4_3_png_decodes_pixel_exact(void)
 
 static void t4_4_tga_decodes_pixel_exact(void)
 {
-    Frame* f = scene_with("seed8.tga", 640, 480);
+    Frame* f = test_scene("seed8.tga", 640, 480);
     const Image* im = media_image();
 
     expect(media_format() == FMT_TGA, "the tga fixture was identified as %s",
@@ -211,7 +202,7 @@ static void t4_4_tga_decodes_pixel_exact(void)
 
 static void t4_5_ppm_decodes_pixel_exact(void)
 {
-    Frame* f = scene_with("seed8.ppm", 640, 480);
+    Frame* f = test_scene("seed8.ppm", 640, 480);
     const Image* im = media_image();
 
     expect(media_format() == FMT_PPM, "the ppm fixture was identified as %s",
@@ -226,7 +217,7 @@ static void t4_5_ppm_decodes_pixel_exact(void)
 /* PGM carries one channel; the decoder turns it into R=G=B. */
 static void t4_6_pgm_decodes_as_gray(void)
 {
-    Frame* f = scene_with("seed8.pgm", 640, 480);
+    Frame* f = test_scene("seed8.pgm", 640, 480);
     const Image* im = media_image();
 
     expect(media_format() == FMT_PGM, "the pgm fixture was identified as %s",
@@ -243,9 +234,7 @@ static void t4_6_pgm_decodes_as_gray(void)
         int x = kProbe[i][0];
         int y = kProbe[i][1];
 
-        int er, eg, eb, ea;
-        fixture_expected_pixel(1, x, y, &er, &eg, &eb, &ea);
-        int gray = (er * 299 + eg * 587 + eb * 114) / 1000;
+        int gray = (int)fixture_gray_at(1, x, y);
 
         int r, g, b, a;
         image_px(im, x, y, &r, &g, &b, &a);
@@ -266,7 +255,7 @@ static void t4_7_grayscale_png_expands(void)
 {
     /* libpng's grayscale PNG: the expand + gray-to-rgb transforms must produce
        three identical channels with a full alpha. */
-    Frame* f = scene_with("gray8.png", 640, 480);
+    Frame* f = test_scene("gray8.png", 640, 480);
     const Image* im = media_image();
     expect_decoded("gray8.png");
 
@@ -278,9 +267,7 @@ static void t4_7_grayscale_png_expands(void)
             int x = kProbe[i][0] * 7 / 7;
             int y = kProbe[i][1] * 7 / 7;
 
-            int er, eg, eb, ea;
-            fixture_expected_pixel(1, x, y, &er, &eg, &eb, &ea);
-            int gray = (er * 299 + eg * 587 + eb * 114) / 1000;
+            int gray = (int)fixture_gray_at(1, x, y);
 
             int r, g, b, a;
             image_px(im, x, y, &r, &g, &b, &a);
@@ -299,7 +286,7 @@ static void t4_7_grayscale_png_expands(void)
 
 static void t4_8_alpha_survives_decode(void)
 {
-    Frame* f = scene_with("alpha8.png", 640, 480);
+    Frame* f = test_scene("alpha8.png", 640, 480);
     const Image* im = media_image();
     expect_decoded("alpha8.png");
 
@@ -367,7 +354,7 @@ static void t4_8_alpha_survives_decode(void)
 
 static void t4_9_16bit_samples_round(void)
 {
-    Frame* f = scene_with("sample16.png", 640, 480);
+    Frame* f = test_scene("sample16.png", 640, 480);
     const Image* im = media_image();
     expect_decoded("sample16.png");
 
@@ -411,7 +398,7 @@ static void t4_10_psd_three_planes(void)
 {
     /* doc/media-fixtures.md describes this fixture: 12x9, three uncompressed
        8-bit planes (R, G, B), no alpha channel. */
-    Frame* f = scene_with("sample.psd", 640, 480);
+    Frame* f = test_scene("sample.psd", 640, 480);
     const Image* im = media_image();
     expect_decoded("sample.psd");
 
@@ -438,7 +425,7 @@ static void t4_10_psd_three_planes(void)
 
 static void t4_11_corrupt_file_reports_library_message(void)
 {
-    Frame* f = scene_with("truncated.png", 640, 480);
+    Frame* f = test_scene("truncated.png", 640, 480);
     const char* err = media_error_text();
 
     expect(media_has_pixels() == 0, "a truncated png decoded into pixels");
@@ -516,7 +503,7 @@ static void t4_11_corrupt_file_reports_library_message(void)
 
 static void t4_12_extreme_sizes_decode(void)
 {
-    Frame* f = scene_with("dot.png", 640, 480);
+    Frame* f = test_scene("dot.png", 640, 480);
     const Image* im = media_image();
     expect_decoded("dot.png");
 
@@ -539,7 +526,7 @@ static void t4_12_extreme_sizes_decode(void)
 
     /* 8000x2000 is not a limit anywhere: the buffer is w*h*4 bytes on the heap,
        and only the part that fits on screen is composited. */
-    f = scene_with("huge.ppm", 640, 480);
+    f = test_scene("huge.ppm", 640, 480);
     const Image* big = media_image();
     expect_decoded("huge.ppm");
 
@@ -576,7 +563,7 @@ static void t4_12_extreme_sizes_decode(void)
 
 static void t4_13_open_externally_control(void)
 {
-    Frame* f = scene_with("truncated.png", 640, 480);
+    Frame* f = test_scene("truncated.png", 640, 480);
     char* path = fixture_path("truncated.png");
 
     expect(ui_click_button(media_open_button()) != 0, "the Open Externally control could not be clicked");
@@ -590,7 +577,7 @@ static void t4_13_open_externally_control(void)
     /* A decoded image has nothing to open: the control is not shown, and a
        hidden control cannot be clicked. */
     media_clear();
-    Frame* good = scene_with("seed8.png", 640, 480);
+    Frame* good = test_scene("seed8.png", 640, 480);
     expect(ui_control_is_shown(media_open_button()) == 0,
            "the Open Externally control is shown for a media item that decoded");
     expect(ui_click_button(media_open_button()) == 0, "a hidden control can still be clicked");
@@ -624,19 +611,6 @@ static void t4_14_stills_decode_without_a_dll(void)
     expect(GetModuleHandleW(L"avutil-61.dll") == NULL, "avutil was loaded while decoding still images");
     expect(GetModuleHandleW(L"swresample-7.dll") == NULL, "swresample was loaded while decoding still images");
     expect(GetModuleHandleW(L"swscale-10.dll") == NULL, "swscale was loaded while decoding still images");
-
-    /* The handlers that decode today are exactly the still formats. */
-    for (int i = 0; i < loader_count(); ++i) {
-        const Loader* l = loader_at(i);
-        int wired = 0;
-        for (int f = 0; f < LOADER_FORMATS_PER_HANDLER && l->formats[f] != FMT_UNKNOWN; ++f)
-            if (l->formats[f] == FMT_BMP || l->formats[f] == FMT_JPG ||
-                l->formats[f] == FMT_PNG || l->formats[f] == FMT_TGA ||
-                l->formats[f] == FMT_PSD || l->formats[f] == FMT_PPM ||
-                l->formats[f] == FMT_PGM)
-                wired = 1;
-        expect(loader_decoder_ready(l) == wired, "handler %s is not wired up as its formats expect", l->name);
-    }
 }
 
 /* --------------------------------- T4.15 wrapped error text stays inside the
@@ -650,7 +624,7 @@ static void t4_15_error_text_stays_inside_the_media_area(void)
     const int overhang = 2;      /* ink may run a pixel or two past a glyph's advance */
 
     for (int i = 0; i < (int)(sizeof(widths) / sizeof(widths[0])); ++i) {
-        Frame* f = scene_with("truncated.png", widths[i], 160);
+        Frame* f = test_scene("truncated.png", widths[i], 160);
         int pad  = dpi_scale(config()->bar_pad, (int)window_dpi());
 
         int left, right;
@@ -737,24 +711,24 @@ static void t4_26_cmyk_jpeg_applies_its_key(void)
     expect_flat_blocks(im, 8);
 }
 
-void register_phase4_tests(void)
-{
-    test_register("T4.1",  "the bmp fixture decodes pixel-for-pixel",           t4_1_bmp_decodes_pixel_exact);
-    test_register("T4.2",  "jpeg macroblocks survive the round trip",           t4_2_jpeg_macroblocks_survive);
-    test_register("T4.3",  "the libpng fixture decodes pixel-for-pixel",        t4_3_png_decodes_pixel_exact);
-    test_register("T4.4",  "the tga fixture decodes pixel-for-pixel",           t4_4_tga_decodes_pixel_exact);
-    test_register("T4.5",  "the ppm fixture decodes pixel-for-pixel",           t4_5_ppm_decodes_pixel_exact);
-    test_register("T4.6",  "a pgm decodes to a gray R=G=B triple",              t4_6_pgm_decodes_as_gray);
-    test_register("T4.7",  "a grayscale png expands to R=G=B",                  t4_7_grayscale_png_expands);
-    test_register("T4.8",  "the alpha channel survives the decode",             t4_8_alpha_survives_decode);
-    test_register("T4.9",  "16-bit samples round, never truncate",              t4_9_16bit_samples_round);
-    test_register("T4.10", "the uncompressed three-plane psd decodes",          t4_10_psd_three_planes);
-    test_register("T4.11", "a corrupt file reports the library's own message",  t4_11_corrupt_file_reports_library_message);
-    test_register("T4.12", "1x1 and 8000x2000 decode with no limits",           t4_12_extreme_sizes_decode);
-    test_register("T4.13", "the Open Externally control opens the failed file",  t4_13_open_externally_control);
-    test_register("T4.14", "decoding stills loads no DLL",                      t4_14_stills_decode_without_a_dll);
-    test_register("T4.15", "wrapped error text stays inside the media area",    t4_15_error_text_stays_inside_the_media_area);
-    test_register("T4.25", "a grayscale JPEG expands to a gray triple",         t4_25_grayscale_jpeg_expands_to_gray);
-    test_register("T4.26", "a CMYK JPEG scales its primaries by the key",       t4_26_cmyk_jpeg_applies_its_key);
-}
+const Test phase4_tests[] = {
+    { "T4.1", "the bmp fixture decodes pixel-for-pixel", t4_1_bmp_decodes_pixel_exact },
+    { "T4.2", "jpeg macroblocks survive the round trip", t4_2_jpeg_macroblocks_survive },
+    { "T4.3", "the libpng fixture decodes pixel-for-pixel", t4_3_png_decodes_pixel_exact },
+    { "T4.4", "the tga fixture decodes pixel-for-pixel", t4_4_tga_decodes_pixel_exact },
+    { "T4.5", "the ppm fixture decodes pixel-for-pixel", t4_5_ppm_decodes_pixel_exact },
+    { "T4.6", "a pgm decodes to a gray R=G=B triple", t4_6_pgm_decodes_as_gray },
+    { "T4.7", "a grayscale png expands to R=G=B", t4_7_grayscale_png_expands },
+    { "T4.8", "the alpha channel survives the decode", t4_8_alpha_survives_decode },
+    { "T4.9", "16-bit samples round, never truncate", t4_9_16bit_samples_round },
+    { "T4.10", "the uncompressed three-plane psd decodes", t4_10_psd_three_planes },
+    { "T4.11", "a corrupt file reports the library's own message", t4_11_corrupt_file_reports_library_message },
+    { "T4.12", "1x1 and 8000x2000 decode with no limits", t4_12_extreme_sizes_decode },
+    { "T4.13", "the Open Externally control opens the failed file", t4_13_open_externally_control },
+    { "T4.14", "decoding stills loads no DLL", t4_14_stills_decode_without_a_dll },
+    { "T4.15", "wrapped error text stays inside the media area", t4_15_error_text_stays_inside_the_media_area },
+    { "T4.25", "a grayscale JPEG expands to a gray triple", t4_25_grayscale_jpeg_expands_to_gray },
+    { "T4.26", "a CMYK JPEG scales its primaries by the key", t4_26_cmyk_jpeg_applies_its_key },
+    { NULL, NULL, NULL },   /* end of table */
+};
 

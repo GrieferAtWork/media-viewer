@@ -52,11 +52,4 @@ void transform_rect(MediaRect* out);
 void transform_zoom_rational(long long* n, long long* d);
 int  transform_zoom_percent(void);
 
-/* Pure arithmetic; the suite asserts the model directly. */
-long long transform_round_div(long long num, long long den);
-void      transform_quantise(long long* n, long long* d);
-void      transform_displayed_size(int src_w, int src_h,
-                                   long long zn, long long zd,
-                                   int* dw, int* dh);
-
 #endif

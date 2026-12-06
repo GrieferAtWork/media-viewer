@@ -1,4 +1,4 @@
-﻿#include "../definc.h"
+#include "../definc.h"
 //
 
 #include "test_core.h"
@@ -36,64 +36,23 @@ void p7_bar_always(void)
     config_set("control-bar-visibility", "always");
 }
 
-Frame* p7_open_media(const char* fixture, int w, int h)
+/* Text on a control: the band's labels are short, so a fixed buffer suffices. */
+char* p7_control_text(BarSlot slot)
 {
-    char* path = fixture_path(fixture);
-    media_load(path);
-    free(path);
-
-    window_set_size(w, h);
-    render_set_status_text(NULL);
-    ui_invalidate();
-    input_pump();
-    return frame_capture();
-}
-
-/* Same, but the size is logical: the band and every control scale with the DPI
-   together, so a layout assertion written in logical px holds on any display. */
-Frame* p7_open_media_logical(const char* fixture, int logical_w, int logical_h)
-{
-    char* path = fixture_path(fixture);
-    media_load(path);
-    free(path);
-
-    window_set_size_logical(logical_w, logical_h);
-    render_set_status_text(NULL);
-    ui_invalidate();
-    input_pump();
-    return frame_capture();
-}
-
-/* Text on a control, heap allocated (there is no fixed label length). */
-char* p7_control_text(const char* id)
-{
-    HWND h = ui_bar_control(id);
+    HWND h = ui_bar_control(slot);
     if (!h || !IsWindow(h)) return heap_strdup("");
 
-    size_t cap = 16;
-    for (;;) {
-        wchar_t* buf = (wchar_t*)malloc((cap + 1) * sizeof(wchar_t));
-        if (!buf) return heap_strdup("");
-        /* GetMenuStringW/GetWindowTextW copy at most cap-1 characters, so only
-           a shorter result is the whole text. */
-        int n = GetWindowTextW(h, buf, (int)cap);
-        if (n < 0 || (size_t)n < cap - 1) {
-            char* utf8 = heap_dup_w(buf);
-            free(buf);
-            return utf8 ? utf8 : heap_strdup("");
-        }
-        free(buf);
-        cap *= 2;
-    }
+    wchar_t buf[64];
+    GetWindowTextW(h, buf, (int)sizeof(buf));
+    char* utf8 = heap_dup_w(buf);
+    return utf8 ? utf8 : heap_strdup("");
 }
 
 int p7_shown_bar_controls(void)
 {
-    static const char* ids[] = { "prev", "next", "fullscreen", "playpause", "seek",
-                                 "zoomfit", "zoomin", "zoomout", "volume" };
     int n = 0;
-    for (size_t i = 0; i < sizeof(ids) / sizeof(ids[0]); ++i)
-        if (ui_bar_control_shown(ids[i])) ++n;
+    for (int i = 0; i < SLOT_COUNT; ++i)
+        if (ui_bar_control_shown((BarSlot)i)) ++n;
     return n;
 }
 
@@ -112,35 +71,35 @@ static void t7_1_prev_next_state(void)
     const char* order[3] = { a, b, c };
 
     vo_seed(order, 3, a);
-    media_show(a);
+    media_load_request(a);
     expect(media_wait_loaded(2000), "the first item never finished loading");
     ui_invalidate();
     input_pump();
 
-    expect(ui_bar_control_shown("prev") && ui_bar_control_shown("next"),
+    expect(ui_bar_control_shown(SLOT_PREV) && ui_bar_control_shown(SLOT_NEXT),
            "Prev and Next are missing from the bar");
 
     /* Looping (the default) makes both ends reachable. */
     expect(config()->loop_vieworder == 1, "loop-vieworder defaults to %d",
            config()->loop_vieworder);
-    expect(ui_bar_control_enabled("prev") == 1,
+    expect(ui_bar_control_enabled(SLOT_PREV) == 1,
            "Prev is disabled at the first item although looping is on");
-    expect(ui_bar_control_enabled("next") == 1,
+    expect(ui_bar_control_enabled(SLOT_NEXT) == 1,
            "Next is disabled although a second item exists");
 
     config_set("loop-vieworder", "false");
     ui_invalidate();
-    expect(ui_bar_control_enabled("prev") == 0,
+    expect(ui_bar_control_enabled(SLOT_PREV) == 0,
            "with looping off Prev is still enabled at the first item");
 
     int prev_before = input_command_exec_count(CMD_PREV);
-    expect(ui_click_button(ui_bar_control("prev")) == 0, "the disabled Prev accepted a click");
+    expect(ui_click_button(ui_bar_control(SLOT_PREV)) == 0, "the disabled Prev accepted a click");
     expect(input_command_exec_count(CMD_PREV) == prev_before,
            "clicking a disabled Prev ran %d commands",
            input_command_exec_count(CMD_PREV) - prev_before);
     expect(vo_index() == 0, "the disabled Prev moved the view-order to %d", vo_index());
 
-    expect(ui_click_button(ui_bar_control("next")) == 1, "Next could not be clicked");
+    expect(ui_click_button(ui_bar_control(SLOT_NEXT)) == 1, "Next could not be clicked");
     expect(vo_index() == 1, "Next moved the view-order to %d, expected 1", vo_index());
     expect(media_wait_loaded(2000), "navigation to the second item never finished");
     ui_invalidate();
@@ -151,21 +110,21 @@ static void t7_1_prev_next_state(void)
     /* Last item: the neighbour on the right is gone. */
     vo_set_index(2);
     ui_invalidate();
-    expect(ui_bar_control_enabled("prev") == 1, "Prev is disabled in the middle of the list");
-    expect(ui_bar_control_enabled("next") == 0, "Next is enabled at the last item with looping off");
+    expect(ui_bar_control_enabled(SLOT_PREV) == 1, "Prev is disabled in the middle of the list");
+    expect(ui_bar_control_enabled(SLOT_NEXT) == 0, "Next is enabled at the last item with looping off");
 
     /* The loop config is live: it changes the answer without a reload. */
     config_set("loop-vieworder", "true");
     ui_invalidate();
-    expect(ui_bar_control_enabled("next") == 1, "loop-vieworder=true did not enable Next");
-    expect(ui_click_button(ui_bar_control("next")) == 1, "the enabled Next could not be clicked");
+    expect(ui_bar_control_enabled(SLOT_NEXT) == 1, "loop-vieworder=true did not enable Next");
+    expect(ui_click_button(ui_bar_control(SLOT_NEXT)) == 1, "the enabled Next could not be clicked");
     expect(vo_index() == 0, "looping from the last item landed on %d, expected 0", vo_index());
 
     /* A file with no siblings has no neighbour at all, loop or not. */
     config_set("loop-vieworder", "true");
     vo_seed(order, 1, a);
     ui_invalidate();
-    expect(ui_bar_control_enabled("prev") == 0 && ui_bar_control_enabled("next") == 0,
+    expect(ui_bar_control_enabled(SLOT_PREV) == 0 && ui_bar_control_enabled(SLOT_NEXT) == 0,
            "a lone file shows a usable Prev/Next pair");
 
     free(a); free(b); free(c);
@@ -212,7 +171,7 @@ static void t7_2_fullscreen_button(void)
     View before = view_now();
     expect(before.fullscreen == 0, "the scene starts in fullscreen");
 
-    expect(ui_click_button(ui_bar_control("fullscreen")) == 1, "the fullscreen button could not be clicked");
+    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)) == 1, "the fullscreen button could not be clicked");
     View via_button = view_now();
     expect_fullscreen(via_button, "the bar button");
 
@@ -220,7 +179,7 @@ static void t7_2_fullscreen_button(void)
     expect(via_button.bar_visible == 0 && via_button.controls_shown == 0,
            "fullscreen left the bar up (%d controls still shown)",
            via_button.controls_shown);
-    expect(ui_click_button(ui_bar_control("fullscreen")) == 0,
+    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)) == 0,
            "the hidden fullscreen button was still clickable inside fullscreen");
 
     /* With the config allowing the bar, the button itself is the way back out. */
@@ -229,12 +188,12 @@ static void t7_2_fullscreen_button(void)
     input_pump();
     ui_invalidate();
 
-    expect(ui_click_button(ui_bar_control("fullscreen")) == 1, "the button could not be clicked");
+    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)) == 1, "the button could not be clicked");
     View stays = view_now();
     expect_fullscreen(stays, "the button with fullscreen-hides-bar=false");
     expect(stays.bar_visible == 1 && stays.controls_shown > 0,
            "fullscreen-hides-bar=false still hid the bar");
-    expect(ui_click_button(ui_bar_control("fullscreen")) == 1, "the button is gone inside fullscreen");
+    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)) == 1, "the button is gone inside fullscreen");
 
     View back = view_now();
     expect(back.fullscreen == 0, "the button did not leave fullscreen");
@@ -259,7 +218,7 @@ static void t7_3_F11_equals_button(void)
     expect_fullscreen(via_key, "F11");
     ui_send_key(VK_F11);
 
-    ui_click_button(ui_bar_control("fullscreen"));
+    ui_click_button(ui_bar_control(SLOT_FULLSCREEN));
     View via_button = view_now();
 
     expect(via_button.fullscreen     == via_key.fullscreen,
@@ -343,20 +302,20 @@ static void t7_5_esc_exits_fullscreen(void)
 static void t7_6_zoom_cycle(void)
 {
     p7_bar_always();
-    Frame* f = p7_open_media("media100x50.ppm", 600, 400);
+    Frame* f = test_scene("media100x50.ppm", 600, 400);
     int cw = 0, ch = 0;
     window_get_client_size(&cw, &ch);
     int area_h = ui_bar_band_top(ch);
 
     expect(transform_mode() == ZOOM_HUNDRED,
            "the harness pins the zoom to 100%%, the model says %d", transform_mode());
-    expect(ui_bar_control_shown("zoomfit") == 1, "the zoom control is missing from the bar");
+    expect(ui_bar_control_shown(SLOT_ZOOMFIT) == 1, "the zoom control is missing from the bar");
 
-    char* label = p7_control_text("zoomfit");
+    char* label = p7_control_text(SLOT_ZOOMFIT);
     expect(strcmp(label, "100%") == 0, "the zoom button reads \"%s\" at 100%% zoom", label);
     free(label);
 
-    ui_click_button(ui_bar_control("zoomfit"));
+    ui_click_button(ui_bar_control(SLOT_ZOOMFIT));
     expect(transform_mode() == ZOOM_FIT, "the zoom button cycled to %d, expected Fit", transform_mode());
     int x0, y0, x1, y1;
     media_display_rect(&x0, &y0, &x1, &y1);
@@ -364,19 +323,19 @@ static void t7_6_zoom_cycle(void)
            "Fit of a 100x50 media in a %dx%d area gives %dx%d",
            cw, area_h, x1 - x0, y1 - y0);
 
-    label = p7_control_text("zoomfit");
+    label = p7_control_text(SLOT_ZOOMFIT);
     expect(strcmp(label, "Fit") == 0, "the zoom button reads \"%s\" in Fit mode", label);
     free(label);
 
-    ui_click_button(ui_bar_control("zoomfit"));
+    ui_click_button(ui_bar_control(SLOT_ZOOMFIT));
     expect(transform_mode() == ZOOM_FILL, "the second press gives %d, expected Fill", transform_mode());
-    label = p7_control_text("zoomfit");
+    label = p7_control_text(SLOT_ZOOMFIT);
     expect(strcmp(label, "Fill") == 0, "the zoom button reads \"%s\" in Fill mode", label);
     free(label);
 
-    ui_click_button(ui_bar_control("zoomfit"));
+    ui_click_button(ui_bar_control(SLOT_ZOOMFIT));
     expect(transform_mode() == ZOOM_HUNDRED, "the third press returns to 100%%, got %d", transform_mode());
-    label = p7_control_text("zoomfit");
+    label = p7_control_text(SLOT_ZOOMFIT);
     expect(strcmp(label, "100%") == 0, "the zoom button reads \"%s\" back at 100%%", label);
     free(label);
 
@@ -392,10 +351,10 @@ static void t7_6_zoom_cycle(void)
     transform_reset();
     ui_invalidate();
     long long n, d;
-    ui_click_button(ui_bar_control("zoomin"));
+    ui_click_button(ui_bar_control(SLOT_ZOOMIN));
     transform_zoom_rational(&n, &d);
     expect(n == 3 && d == 2, "the + button gives %lld/%lld, expected 3/2", n, d);
-    ui_click_button(ui_bar_control("zoomout"));
+    ui_click_button(ui_bar_control(SLOT_ZOOMOUT));
     transform_zoom_rational(&n, &d);
     expect(n == 1 && d == 1, "the - button returns to %lld/%lld, expected 1/1", n, d);
 
@@ -407,7 +366,7 @@ static void t7_6_zoom_cycle(void)
 static void t7_7_WASD_pan(void)
 {
     config_set("control-bar-visibility", "never");   /* the bar would shrink the media area */
-    Frame* f = p7_open_media("media100x50.ppm", 200, 200);
+    Frame* f = test_scene("media100x50.ppm", 200, 200);
 
     int x0, y0, x1, y1;
     media_display_rect(&x0, &y0, &x1, &y1);
@@ -451,7 +410,7 @@ static void t7_7_WASD_pan(void)
 
 static void t7_8_bar_visibility_modes(void)
 {
-    Frame* f = p7_open_media("seed8.png", 400, 300);
+    Frame* f = test_scene("seed8.png", 400, 300);
     int band = ui_bar_band_top(f->h);
 
     /* Default "video+animation": a still image gets no bar at all. */
@@ -512,7 +471,7 @@ static void t7_9_wheel_zoom_direction(void)
 {
     config_set("control-bar-visibility", "never");
     config_set("zoom-step", "0.5");
-    Frame* f = p7_open_media("media100x50.ppm", 400, 400);
+    Frame* f = test_scene("media100x50.ppm", 400, 400);
 
     long long n, d;
     transform_zoom_rational(&n, &d);
@@ -548,7 +507,7 @@ static void t7_9_wheel_zoom_direction(void)
 static void t7_10_drag_pan(void)
 {
     config_set("control-bar-visibility", "never");
-    Frame* f = p7_open_media("media100x50.ppm", 200, 200);
+    Frame* f = test_scene("media100x50.ppm", 200, 200);
 
     int x0, y0, x1, y1;
     media_display_rect(&x0, &y0, &x1, &y1);
@@ -660,7 +619,7 @@ static void t7_11_menu_items(void)
 static void t7_12_bindings_config_live(void)
 {
     config_set("control-bar-visibility", "never");
-    Frame* f = p7_open_media("seed8.png", 300, 300);
+    Frame* f = test_scene("seed8.png", 300, 300);
 
     expect(config_set("key-zoom-in", "none") == 1, "unbind key-zoom-in was rejected");
     ui_invalidate();
@@ -701,22 +660,22 @@ static void t7_12_bindings_config_live(void)
 static void t7_13_zoom_not_shown_for_text(void)
 {
     p7_bar_always();
-    Frame* f = p7_open_media("notes.txt", 400, 300);
+    Frame* f = test_scene("notes.txt", 400, 300);
 
     expect(media_kind() == KIND_TEXT, "notes.txt is detected as kind %d, expected text",
            (int)media_kind());
-    expect(ui_bar_control_shown("fullscreen") == 1, "the bar lost its fullscreen button");
-    expect(ui_bar_control_shown("prev") == 1, "the bar lost Prev");
-    expect(ui_bar_control_shown("zoomfit") == 0, "a text file shows a zoom control");
-    expect(ui_bar_control_shown("zoomin")  == 0, "a text file shows a zoom-in control");
-    expect(ui_bar_control_shown("zoomout") == 0, "a text file shows a zoom-out control");
+    expect(ui_bar_control_shown(SLOT_FULLSCREEN) == 1, "the bar lost its fullscreen button");
+    expect(ui_bar_control_shown(SLOT_PREV) == 1, "the bar lost Prev");
+    expect(ui_bar_control_shown(SLOT_ZOOMFIT) == 0, "a text file shows a zoom control");
+    expect(ui_bar_control_shown(SLOT_ZOOMIN)  == 0, "a text file shows a zoom-in control");
+    expect(ui_bar_control_shown(SLOT_ZOOMOUT) == 0, "a text file shows a zoom-out control");
 
     /* An image in the same window has them back. */
     char* path = fixture_path("seed8.png");
     media_load(path);
     free(path);
     ui_invalidate();
-    expect(ui_bar_control_shown("zoomfit") == 1, "an image has no zoom control on the bar");
+    expect(ui_bar_control_shown(SLOT_ZOOMFIT) == 1, "an image has no zoom control on the bar");
 
     test_close_scene(f);
 }
@@ -727,28 +686,28 @@ static void t7_13_zoom_not_shown_for_text(void)
 static void t7_14_media_specific_controls(void)
 {
     p7_bar_always();
-    Frame* f = p7_open_media("seed8.png", 800, 300);
+    Frame* f = test_scene("seed8.png", 800, 300);
 
-    expect(ui_bar_control_shown("playpause") == 0, "a still image shows a play/pause button");
-    expect(ui_bar_control_shown("seek") == 0, "a still image shows a seek bar");
-    expect(ui_bar_control_shown("volume") == 0, "media without audio shows a volume control");
+    expect(ui_bar_control_shown(SLOT_PLAYPAUSE) == 0, "a still image shows a play/pause button");
+    expect(ui_bar_control_shown(SLOT_SEEK) == 0, "a still image shows a seek bar");
+    expect(ui_bar_control_shown(SLOT_VOLUME) == 0, "media without audio shows a volume control");
 
     /* Animated media (the loader sets this flag): play/pause and seek appear. */
     ui_bar_media_animated(1);
     ui_invalidate();
-    expect(ui_bar_control_shown("playpause") == 1, "animated media has no play/pause button");
-    expect(ui_bar_control_shown("seek") == 1, "animated media has no seek bar");
-    expect(ui_bar_control_shown("volume") == 0, "animation without audio shows a volume control");
+    expect(ui_bar_control_shown(SLOT_PLAYPAUSE) == 1, "animated media has no play/pause button");
+    expect(ui_bar_control_shown(SLOT_SEEK) == 1, "animated media has no seek bar");
+    expect(ui_bar_control_shown(SLOT_VOLUME) == 0, "animation without audio shows a volume control");
 
     ui_bar_media_has_audio(1);
     ui_invalidate();
-    expect(ui_bar_control_shown("volume") == 1, "media with audio has no volume control");
+    expect(ui_bar_control_shown(SLOT_VOLUME) == 1, "media with audio has no volume control");
 
     ui_bar_media_animated(0);
     ui_bar_media_has_audio(0);
     ui_invalidate();
-    expect(ui_bar_control_shown("seek") == 0, "the seek bar stayed after the media stopped being animated");
-    expect(ui_bar_control_shown("volume") == 0, "the volume control stayed after the audio went away");
+    expect(ui_bar_control_shown(SLOT_SEEK) == 0, "the seek bar stayed after the media stopped being animated");
+    expect(ui_bar_control_shown(SLOT_VOLUME) == 0, "the volume control stayed after the audio went away");
 
     test_close_scene(f);
 }
@@ -760,7 +719,7 @@ static void t7_14_media_specific_controls(void)
 static void t7_27_menu_volume_actions(void)
 {
     p7_bar_always();
-    Frame* f = p7_open_media("seed8.png", 800, 300);
+    Frame* f = test_scene("seed8.png", 800, 300);
 
     ui_bar_media_animated(1);
     ui_bar_media_has_audio(1);
@@ -794,7 +753,7 @@ static void t7_27_menu_volume_actions(void)
     expect(ui_bar_volume() == 100, "unmute gave %d", ui_bar_volume());
 
     /* The scroll bar's own thumb follows the bar's model. */
-    HWND vol = ui_bar_control("volume");
+    HWND vol = ui_bar_control(SLOT_VOLUME);
     expect(vol != NULL, "the volume control is gone");
     expect((int)SendMessageW(vol, SBM_GETPOS, 0, 0) == 100,
            "the volume control reports a thumb at %d",
@@ -805,29 +764,23 @@ static void t7_27_menu_volume_actions(void)
 
 /* ------------------------------------------------------ registration */
 
-void register_phase7_tests(void)
-{
-    test_register("T7.1",  "prev/next enable per neighbour and loop config", t7_1_prev_next_state);
-    test_register("T7.2",  "the fullscreen button toggles fullscreen",       t7_2_fullscreen_button);
-    test_register("T7.3",  "F11 and the button give the identical state",    t7_3_F11_equals_button);
-    test_register("T7.4",  "a double-click toggles fullscreen",              t7_4_double_click);
-    test_register("T7.5",  "ESC leaves fullscreen, never enters it",         t7_5_esc_exits_fullscreen);
-    test_register("T7.6",  "zoom cycle Fit/Fill/100 via button and O",       t7_6_zoom_cycle);
-    test_register("T7.7",  "WASD pans in the documented directions",         t7_7_WASD_pan);
-    test_register("T7.8",  "control-bar visibility modes",                   t7_8_bar_visibility_modes);
-    test_register("T7.9",  "wheel direction and multi-notch zoom",           t7_9_wheel_zoom_direction);
-    test_register("T7.10", "dragging the pointer pans the media",            t7_10_drag_pan);
-    test_register("T7.11", "menu entries mirror the keyboard bindings and the media's actions", t7_11_menu_items);
-    test_register("T7.12", "a changed key binding takes effect at once",     t7_12_bindings_config_live);
-    test_register("T7.13", "zoom controls are absent for pure text",         t7_13_zoom_not_shown_for_text);
-    test_register("T7.14", "controls the media cannot use are hidden",       t7_14_media_specific_controls);
-
-    /* Clicks, the double-click, the band, the scrollbars and the play state. */
-    register_phase7_input_tests();
-
-    test_register("T7.27", "the menu's volume entries step and mute the volume", t7_27_menu_volume_actions);
-
-    register_phase7_icon_tests();
-}
+const Test phase7_tests[] = {
+    { "T7.1", "prev/next enable per neighbour and loop config", t7_1_prev_next_state },
+    { "T7.2", "the fullscreen button toggles fullscreen", t7_2_fullscreen_button },
+    { "T7.3", "F11 and the button give the identical state", t7_3_F11_equals_button },
+    { "T7.4", "a double-click toggles fullscreen", t7_4_double_click },
+    { "T7.5", "ESC leaves fullscreen, never enters it", t7_5_esc_exits_fullscreen },
+    { "T7.6", "zoom cycle Fit/Fill/100 via button and O", t7_6_zoom_cycle },
+    { "T7.7", "WASD pans in the documented directions", t7_7_WASD_pan },
+    { "T7.8", "control-bar visibility modes", t7_8_bar_visibility_modes },
+    { "T7.9", "wheel direction and multi-notch zoom", t7_9_wheel_zoom_direction },
+    { "T7.10", "dragging the pointer pans the media", t7_10_drag_pan },
+    { "T7.11", "menu entries mirror the keyboard bindings and the media's actions", t7_11_menu_items },
+    { "T7.12", "a changed key binding takes effect at once", t7_12_bindings_config_live },
+    { "T7.13", "zoom controls are absent for pure text", t7_13_zoom_not_shown_for_text },
+    { "T7.14", "controls the media cannot use are hidden", t7_14_media_specific_controls },
+    { "T7.27", "the menu's volume entries step and mute the volume", t7_27_menu_volume_actions },
+    { NULL, NULL, NULL },   /* end of table */
+};
 
 

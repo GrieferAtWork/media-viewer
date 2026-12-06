@@ -106,7 +106,6 @@ static int jpeg_silent(j_common_ptr cinfo, int msg_level)
     (void)msg_level;
     return 1;                    /* 0 would abort the decompression */
 }
-
 static void jpeg_init_source(j_decompress_ptr cinfo)
 {
     JpegSource* s = (JpegSource*)cinfo->src;
@@ -398,12 +397,6 @@ static void preview_fail(j_common_ptr cinfo)
     longjmp(e->jump, 1);
 }
 
-static int preview_silent(j_common_ptr cinfo, int msg_level)
-{
-    (void)cinfo; (void)msg_level;
-    return 1;
-}
-
 /* The jump handler's state lives in this struct, not on the stack. */
 typedef struct PreviewDecode {
     Image          px;
@@ -429,7 +422,7 @@ static int jpeg_preview_from_exif(JpegCtx* c, Image* out,
     err.cancelled = 0;
     jpeg.err = jpeg_std_error(&err.pub);
     err.pub.error_exit   = preview_fail;
-    err.pub.emit_message = preview_silent;
+    err.pub.emit_message = jpeg_silent;
 
     if (setjmp(err.jump)) {
         jpeg_destroy_decompress(&jpeg);
@@ -503,6 +496,12 @@ static int jpeg_preview_from_exif(JpegCtx* c, Image* out,
     return 1;
 }
 
+static void jpeg_report_failure(const JpegCtx* c)
+{
+    util_set_error("libjpeg could not decode \"%s\": %s", c->path,
+                   c->message ? c->message : "unknown error");
+}
+
 /* -1: cancelled. 0: failed (reason in c->message). 1: frame 0 is available. */
 static int jpeg_frame0(JpegCtx* c, CancelCheckFn cancel, void* cancel_cookie)
 {
@@ -526,8 +525,9 @@ static int jpeg_frame0(JpegCtx* c, CancelCheckFn cancel, void* cancel_cookie)
     }
 
     /* frame 0's buffer belongs to a caller now: the stream starts over. */
-    if (c->frame0_released && !jpeg_stream_start(c)) return 0;
-    if (!c->jpeg_open && !jpeg_stream_start(c)) return 0;
+    if (c->frame0_released || !c->jpeg_open) {
+        if (!jpeg_stream_start(c)) return 0;
+    }
 
     jpeg_start_decompress(&c->jpeg);
 
@@ -569,11 +569,7 @@ static int jpeg_frame0(JpegCtx* c, CancelCheckFn cancel, void* cancel_cookie)
         if (n > JPEG_ROW_BLOCK) n = JPEG_ROW_BLOCK;
 
         int got = jpeg_read_scanlines(&c->jpeg, rows, n);
-        if (got == 0) {
-            if (!c->cancelled)
-                error_set(&c->message, "libjpeg stopped at row %d of %d", y, out_h);
-            break;
-        }
+        if (got == 0) break;
         for (int r = 0; r < got; ++r)
             widen_row(c->frame0.rgba + (size_t)(y + r) * (size_t)out_w * 4,
                       rows[r], out_w, comps);
@@ -638,11 +634,6 @@ LoadStatus dec_jpeg_open(const char* path, const MediaProbe* probe,
     c->cancel        = cancel;
     c->cancel_cookie = cancel_cookie;
 
-    if (cancel && cancel(cancel_cookie)) {
-        jpeg_release(c);
-        return LOAD_CANCELLED;
-    }
-
     if (setjmp(c->err.jump)) {
         LoadStatus st = c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;
         if (st == LOAD_ERROR)
@@ -668,8 +659,6 @@ LoadStatus dec_jpeg_open(const char* path, const MediaProbe* probe,
         info->height            = c->h;
         info->frames            = 1;      /* a JPEG carries one image        */
         info->loops             = 1;
-        info->seekable          = 1;      /* the handle stays open and can be rewound */
-        info->rasterize_at_zoom = 0;
     }
 
     *ctx_out = (LoaderCtx*)c;
@@ -697,8 +686,7 @@ LoadStatus dec_jpeg_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_cooki
     int r = jpeg_frame0(c, cancel, cancel_cookie);
     if (r == -1) return LOAD_CANCELLED;
     if (!r) {
-        util_set_error("libjpeg could not decode \"%s\": %s", c->path,
-                       c->message ? c->message : "unknown error");
+        jpeg_report_failure(c);
         return LOAD_ERROR;
     }
     return LOAD_OK;
@@ -713,8 +701,7 @@ LoadStatus dec_jpeg_first(LoaderCtx* ctx_, Image* out, int last_call, FrameInfo*
     int r = jpeg_frame0(c, cancel, cancel_cookie);
     if (r == -1) return LOAD_CANCELLED;
     if (!r) {
-        util_set_error("libjpeg could not decode \"%s\": %s", c->path,
-                       c->message ? c->message : "unknown error");
+        jpeg_report_failure(c);
         return LOAD_ERROR;
     }
 

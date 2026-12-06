@@ -44,7 +44,7 @@ typedef struct KeyDef {
 
 /* Order == the order the .ini is written in. Keys that depend on earlier
    keys (media-background following display-background) must come after them. */
-static KeyDef g_keys[] = {
+static const KeyDef g_keys[] = {
     {"display-background",    K_COLOUR, "#000000", OFF(display_bg),      0,   0, 0, 0, {NULL}, 0},
     {"bar-background",        K_COLOUR, "#333333", OFF(bar_bg),          0,   0, 0, 0, {NULL}, 0},
     {"text-color",            K_COLOUR, "#ffffff", OFF(text_fg),         0,   0, 0, 0, {NULL}, 0},
@@ -119,8 +119,6 @@ static char**   g_warnings    = NULL;
 static int      g_warning_count = 0;
 static int      g_warning_cap   = 0;
 
-static char*    g_serialized  = NULL;
-
 /* ------------------------------------------------------------ locking */
 
 /* One lock guards the shared config: setters and readers both take it.
@@ -145,7 +143,7 @@ void config_unlock(void)
 
 /* ------------------------------------------------------------ key lookup */
 
-static KeyDef* find_key(const char* name)
+static const KeyDef* find_key(const char* name)
 {
     if (!name) return NULL;
     for (int i = 0; i < KEY_COUNT; ++i)
@@ -171,9 +169,7 @@ static void add_warning(const char* fmt, ...)
 
     if (g_warning_count == g_warning_cap) {
         int cap = g_warning_cap ? g_warning_cap * 2 : 16;
-        char** grown = (char**)dbg_realloc(g_warnings,
-                                          (size_t)cap * sizeof(char*),
-                                          __FILE__, __LINE__);
+        char** grown = (char**)realloc(g_warnings, (size_t)cap * sizeof(char*));
         if (!grown) { free(msg); return; }
         g_warnings = grown;
         g_warning_cap = cap;
@@ -396,7 +392,7 @@ static void warn_keep(const KeyDef* k, int line, const char* fmt, ...)
 
 /* Validate and store one key. Returns 0 when the text is unusable (the old
    value is kept) after recording a warning. */
-static int apply_value(KeyDef* k, const char* text, int line)
+static int apply_value(const KeyDef* k, const char* text, int line)
 {
     const void* p = (char*)&g_config + k->offset;
     int changed = 0;
@@ -536,7 +532,7 @@ static int apply_value(KeyDef* k, const char* text, int line)
 int config_set(const char* key, const char* value)
 {
     config_lock();
-    KeyDef* k = find_key(key);
+    const KeyDef* k = find_key(key);
     if (!k) {
         add_warning("unknown key '%s' (ignored)", key ? key : "");
         config_unlock();
@@ -575,7 +571,7 @@ int config_set_colour(const char* key, int r, int g, int b)
 char* config_value_text(const char* key)
 {
     config_lock();
-    KeyDef* k = find_key(key);
+    const KeyDef* k = find_key(key);
     char* text = k ? key_text(k) : NULL;
     config_unlock();
     return text;
@@ -583,17 +579,11 @@ char* config_value_text(const char* key)
 
 const char* config_default_text(const char* key)
 {
-    KeyDef* k = find_key(key);
+    const KeyDef* k = find_key(key);
     return k ? k->def : "";
 }
 
 int config_key_count(void) { return KEY_COUNT; }
-
-const char* config_key_name(int i)
-{
-    if (i < 0 || i >= KEY_COUNT) return "";
-    return g_keys[i].name;
-}
 
 int config_key_exists(const char* key) { return find_key(key) ? 1 : 0; }
 
@@ -635,14 +625,16 @@ int config_save(void)
     config_lock();
     if (!g_dirty) { config_unlock(); return 0; }
 
-    const char* text = config_serialize();
+    char* text = config_serialize();
     if (!text) { config_unlock(); return 0; }
 
     if (!heap_write_file(config_path(), text, strlen(text))) {
         util_set_error("could not write %s (error %lu)", config_path(), (unsigned long)GetLastError());
+        free(text);
         config_unlock();
         return 0;
     }
+    free(text);
     g_dirty = 0;
     config_unlock();
     return 1;
@@ -656,7 +648,7 @@ int config_dirty(void)
     return dirty;
 }
 
-const char* config_serialize(void)
+char* config_serialize(void)
 {
     config_lock();
     Buf b;
@@ -676,11 +668,9 @@ const char* config_serialize(void)
         free(text);
     }
 
-    free(g_serialized);
-    g_serialized = buf_take(&b);
-    const char* text = g_serialized;
+    char* out = buf_take(&b);
     config_unlock();
-    return text;
+    return out;
 }
 
 static void trim(char* s)
@@ -751,7 +741,7 @@ int config_load_file(const char* path)
                     }
                     trim(value);
 
-                    KeyDef* k = find_key(key);
+                    const KeyDef* k = find_key(key);
                     if (!k) add_warning("line %d: unknown key '%s' (ignored)", line, key);
                     else {
                         int ok = apply_value(k, value, line);
@@ -784,33 +774,23 @@ int config_load(void)
 
 void config_note_window_position(int x, int y)
 {
-    config_lock();
-    if (!g_config.remember_position) { config_unlock(); return; }
-    if (g_config.window_position_known &&
-        g_config.window_x == x && g_config.window_y == y) { config_unlock(); return; }
+    if (!g_config.remember_position) return;
 
+    config_lock();
     /* Set the flag before the values: a real position may be exactly the
        placeholder coordinates (-1,-1), which apply_value() alone cannot tell
        apart from "no position". */
     g_config.window_position_known = 1;
     config_set_int("window-x", x);
     config_set_int("window-y", y);
-    g_dirty = 1;
     config_unlock();
 }
 
 void config_note_window_size(int logical_w, int logical_h)
 {
-    config_lock();
-    if (!g_config.remember_position || logical_w <= 0 || logical_h <= 0 ||
-        (g_config.logical_w == logical_w && g_config.logical_h == logical_h)) {
-        config_unlock();
-        return;
-    }
-
+    if (!g_config.remember_position) return;
     config_set_int("window-width", logical_w);
     config_set_int("window-height", logical_h);
-    config_unlock();
 }
 
 int config_window_position_known(void)
@@ -830,8 +810,6 @@ void config_shutdown(void)
 
     free(g_path);
     g_path = NULL;
-    free(g_serialized);
-    g_serialized = NULL;
 
     free(g_config.font_name);
     g_config.font_name = NULL;

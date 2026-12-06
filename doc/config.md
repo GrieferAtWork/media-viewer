@@ -11,10 +11,10 @@ takes effect on the next `ui_invalidate()`; the window is not recreated.
 
 ## Locking
 
-One critical section guards the config. Every setter (`config_set*()`,
-`config_note_*()`, `config_reset()`, `config_load*()`, `config_save()`) takes it
-itself, so a write is atomic and the derived rules in `normalize()` can never be
-observed half-applied.
+One critical section guards the config. Every write path (`config_set*()`,
+`config_note_*()`, `config_reset()`, `config_load*()`, `config_save()`) takes it,
+directly or through `config_set_int()`, so a write is atomic and the derived rules
+in `normalize()` can never be observed half-applied.
 
 `config()` returns a pointer to the shared struct. Only the UI/main thread ever
 calls a setter, so UI code reads `config()` directly, without the lock. The image
@@ -140,6 +140,5 @@ window.
 ## Serialisation
 
 `config_serialize()` emits the canonical text (keys in table order, canonical
-value spelling); the returned pointer is rebuilt on the next call, so copy it if
-it must outlive that. `config_value_text()` returns the canonical text of one
-key as a heap string the caller frees.
+value spelling) as a heap string the caller frees. `config_value_text()` returns
+the canonical text of one key as a heap string the caller frees.

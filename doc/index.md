@@ -5,8 +5,8 @@ and doc disagree, the doc is wrong.
 
 | Document | Covers | Source files |
 |---|---|---|
-| `doc/harness.md` | CLI self-test harness: commands, exit codes, test registration, `expect()`/`expect_region_is`, frame capture, input injection, media clock, heap discipline, per-thread last error. Module map of the whole app. | `build.bat`, `test.bat`, `src/app/main.c`, `src/app/definc.h`, `src/app/tests/test_core.c`, `src/app/tests/test_phase{0,1,2,2_bar,3,4,4_5,5,6,7,7_input,7_icons}.c`, `src/app/input.c`, `src/app/clock.c`, `src/app/stubs.c` |
-| `doc/rendering.md` | Window shell and the two-buffer render pipeline: DPI awareness, exact client-size forcing, fullscreen toggle, stage/visible DIBs and atomic commit, render counters, control-bar layout and visibility rules, keyboard/mouse dispatch, the right-click menu. | `src/app/window.c`, `src/app/render.c`, `src/app/ui_bar.c`, `src/app/input.c`, `src/app/ui_menu.c` |
+| `doc/harness.md` | CLI self-test harness: commands, exit codes, test tables, `expect()`/`expect_region_is`, frame capture, input injection, media clock, heap discipline, per-thread last error. Module map of the whole app. | `build.bat`, `test.bat`, `src/app/main.c`, `src/app/definc.h`, `src/app/tests/test_core.c`, `src/app/tests/test_phase{0,1,2,2_bar,3,4,4_5,5,6,7,7_input,7_icons}.c`, `src/app/input.c`, `src/app/clock.c`, `src/app/stubs.c` |
+| `doc/rendering.md` | Window shell and the render pipeline: DPI awareness, exact client-size forcing, fullscreen toggle, the composite DIB and its commit, render counters, control-bar layout and visibility rules, keyboard/mouse dispatch, the right-click menu. | `src/app/window.c`, `src/app/render.c`, `src/app/ui_bar.c`, `src/app/input.c`, `src/app/ui_menu.c` |
 | `doc/icons.md` | Command glyphs: `CMD_<COMMAND>` resources and their sizes, coverage masks, the alpha blend, the contrast-ink rule, glyph placement in the bar and in the menu. | `src/app/icons.c`, `src/app/icons.h`, `src/app/res.rc`, `src/app/ui_bar.c`, `src/app/ui_menu.c` |
 | `doc/config.md` | The single key table (defaults, kinds, ranges), `.ini` syntax and warnings, locking rules, derived rules in `normalize()`, remembered window geometry, serialisation. | `src/app/config.c` |
 | `doc/mediatype.md` | Format sniffing before decoding: header signatures vs. extension precedence, the plain-text heuristic, truncation reporting, the `MediaProbe`, config-category filtering. | `src/app/mediatype.c` |
@@ -18,7 +18,7 @@ and doc disagree, the doc is wrong.
 | `doc/scale.md` | The resampling kernels and their integer weights, the config→kernel dispatch, the composite and its cached destination cells, the media background. | `src/app/scale.c`, `src/app/scale.h` |
 | `doc/media.md` | The media item on screen: queueing a request, harvesting stages, preview versus media, the "Loading..." overlay, error messages for every failure mode, frame/loop/animation state, centred/clipped composite, wrapped error text plus the "Open Externally" button. | `src/app/media.c` |
 | `doc/media-fixtures.md` | Self-test media: seed-derived pixel formulae, every fixture file (shape, writer, which test uses it), the lossy-JPEG tolerance, `fixture_decode_rgba()`. | `src/app/tests/fixtures.c` |
-| `doc/selftest.md` | The test-ID catalogue: what every registered ID proves, grouped by phase. | `src/app/tests/*.c` |
+| `doc/selftest.md` | The test-ID catalogue: what every test proves, grouped by phase. | `src/app/tests/*.c` |
 | `doc/leak-detection.md` | Debug-build heap tracking: call-site attribution macros, `dbg_*` allocators, CRT setup, how to read a leak dump, how to add an attributed helper. | `src/app/definc.h`, `src/app/util.h`, `src/app/util.c`, `src/app/main.c`, `build.bat` |
 | `doc/perf-tracing.md` | The `perf_trace` macro: enabling it with `--perf-log`, the line format, the log next to the exe, thread safety. | `src/app/util.h`, `src/app/util.c`, `src/app/main.c` |
 

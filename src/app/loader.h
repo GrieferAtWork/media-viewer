@@ -13,7 +13,7 @@
    One struct per handler, one opaque context per open file. The decoder never
    spawns a thread and never blocks: the consumer drives it step by step.
 
-   | entry point | what it does                                              |
+   | entry point | what it does                                            |
    |-------------|---------------------------------------------------------|
    | open        | create the stream, read the header only, report geometry|
    | load        | decode frame 0, fire the sink for an embedded preview   |
@@ -64,8 +64,6 @@ typedef struct LoaderInfo {
     int height;
     int frames;             /* 1 for a still, 0 while unknown                 */
     int loops;              /* 0 = forever, 1 = once, N = N passes then pause  */
-    int seekable;           /* 0 forces the caller to cache frames            */
-    int rasterize_at_zoom;  /* no cached bitmap exists (svg)                  */
 } LoaderInfo;
 
 typedef struct FrameInfo {
@@ -129,15 +127,9 @@ typedef struct Loader {
     LoaderCloseFn  close;
 } Loader;
 
-int           loader_count(void);
-const Loader* loader_at(int index);
-const Loader* loader_find_format(MediaFormat fmt);
-const Loader* loader_find_kind(MediaKind kind);      /* first handler for a kind */
-const Loader* loader_for_probe(const MediaProbe* p); /* the handler this item routes to */
+const Loader* loader_find_format(MediaFormat fmt);   /* the handler this item routes to */
 
 int           loader_is_animated(const Loader* l);   /* next exists             */
-int           loader_can_seek(const Loader* l);      /* seek exists             */
-int           loader_rasterizes(const Loader* l);    /* raster exists           */
 int           loader_decoder_ready(const Loader* l); /* open && close && (first || raster) */
 
 /* Frame-0 ownership, shared by every bitmap handler: with last_call, or when the

@@ -66,12 +66,11 @@ static int min_header_bytes(MediaFormat fmt)
     }
 }
 
-static HeaderProbe probe_result(MediaFormat fmt, size_t head_len, const char* rule)
+static HeaderProbe probe_result(MediaFormat fmt, const char* rule)
 {
     HeaderProbe r;
     r.format     = fmt;
     r.kind       = mediatype_kind_of_format(fmt);
-    r.complete   = (fmt != FMT_UNKNOWN) && head_len >= (size_t)min_header_bytes(fmt);
     r.conclusive = (fmt != FMT_UNKNOWN);
     r.rule       = rule;
     return r;
@@ -81,7 +80,7 @@ static HeaderProbe probe_result(MediaFormat fmt, size_t head_len, const char* ru
    extension is not consulted. */
 static HeaderProbe probe_unsupported(const char* rule)
 {
-    HeaderProbe r = probe_result(FMT_UNKNOWN, 0, rule);
+    HeaderProbe r = probe_result(FMT_UNKNOWN, rule);
     r.conclusive = 1;
     return r;
 }
@@ -208,65 +207,63 @@ static int looks_like_text(const unsigned char* h, size_t len)
     return 1;
 }
 
-HeaderProbe mediatype_probe_header(const unsigned char* head, size_t head_len)
+static HeaderProbe mediatype_probe_header(const unsigned char* head, size_t head_len)
 {
-    if (head_len > MEDIATYPE_HEAD_BYTES) head_len = MEDIATYPE_HEAD_BYTES;
-
-    if (head_len == 0) return probe_result(FMT_UNKNOWN, 0, "the file is empty");
+    if (head_len == 0) return probe_result(FMT_UNKNOWN, "the file is empty");
 
     if (head_is_binary(head, head_len)) {
         if (head_has(head, head_len, 0, "BM"))
-            return probe_result(FMT_BMP, head_len, "magic 'BM'");
+            return probe_result(FMT_BMP, "magic 'BM'");
 
         if (head_has_n(head, head_len, 0, (const unsigned char*)"\x89PNG\r\n\x1a\n", 8))
-            return probe_result(FMT_PNG, head_len,
+            return probe_result(FMT_PNG,
                                 "PNG signature 89 50 4E 47 0D 0A 1A 0A");
 
         if (head_has_n(head, head_len, 0, (const unsigned char*)"\xFF\xD8\xFF", 3))
-            return probe_result(FMT_JPG, head_len, "JPEG signature FF D8 FF");
+            return probe_result(FMT_JPG, "JPEG signature FF D8 FF");
 
         if (head_has(head, head_len, 0, "GIF89a") || head_has(head, head_len, 0, "GIF87a"))
-            return probe_result(FMT_GIF, head_len, "magic 'GIF89a'/'GIF87a'");
+            return probe_result(FMT_GIF, "magic 'GIF89a'/'GIF87a'");
 
         if (head_has(head, head_len, 0, "8BPS"))
-            return probe_result(FMT_PSD, head_len, "magic '8BPS'");
+            return probe_result(FMT_PSD, "magic '8BPS'");
 
         /* EBML top-level tag. */
         if (head_has_n(head, head_len, 0, (const unsigned char*)"\x1A\x45\xDF\xA3", 4))
-            return probe_result(FMT_MKV, head_len, "EBML tag 1A 45 DF A3");
+            return probe_result(FMT_MKV, "EBML tag 1A 45 DF A3");
 
         if (head_has(head, head_len, 4, "ftyp"))
-            return probe_result(FMT_MP4, head_len, "ISO box 'ftyp' at offset 4");
+            return probe_result(FMT_MP4, "ISO box 'ftyp' at offset 4");
 
         if (head_has(head, head_len, 0, "RIFF") && head_has(head, head_len, 8, "AVI "))
-            return probe_result(FMT_AVI, head_len, "magic 'RIFF' + 'AVI ' at offset 8");
+            return probe_result(FMT_AVI, "magic 'RIFF' + 'AVI ' at offset 8");
 
         if (head_has(head, head_len, 0, "FLV"))
-            return probe_result(FMT_FLV, head_len, "magic 'FLV'");
+            return probe_result(FMT_FLV, "magic 'FLV'");
 
         /* Netpbm: only P2/P3/P5/P6 are decodable; P1/P4 (PBM) are unsupported. */
         if (head_len >= 2 && head[0] == 'P' && head[1] >= '1' && head[1] <= '6') {
             switch (head[1]) {
-                case '2': return probe_result(FMT_PGM, head_len, "Netpbm magic 'P2' (PGM)");
-                case '5': return probe_result(FMT_PGM, head_len, "Netpbm magic 'P5' (PGM)");
-                case '3': return probe_result(FMT_PPM, head_len, "Netpbm magic 'P3' (PPM)");
-                case '6': return probe_result(FMT_PPM, head_len, "Netpbm magic 'P6' (PPM)");
+                case '2': return probe_result(FMT_PGM, "Netpbm magic 'P2' (PGM)");
+                case '5': return probe_result(FMT_PGM, "Netpbm magic 'P5' (PGM)");
+                case '3': return probe_result(FMT_PPM, "Netpbm magic 'P3' (PPM)");
+                case '6': return probe_result(FMT_PPM, "Netpbm magic 'P6' (PPM)");
                 default:  return probe_unsupported(
                                 "Netpbm bitmap magic 'P1'/'P4' (PBM) is not supported");
             }
         }
 
         if (looks_like_tga(head, head_len))
-            return probe_result(FMT_TGA, head_len, "structurally valid TGA header");
+            return probe_result(FMT_TGA, "structurally valid TGA header");
     }
 
     {
         int at = skip_bom_and_ws(head, head_len);
         if (head_has(head, head_len, (size_t)at, "<svg"))
-            return probe_result(FMT_SVG, head_len, "tag '<svg'");
+            return probe_result(FMT_SVG, "tag '<svg'");
         if (head_has(head, head_len, (size_t)at, "<?xml")) {
             if (head_contains_ci(head, head_len, "svg"))
-                return probe_result(FMT_SVG, head_len,
+                return probe_result(FMT_SVG,
                                     "XML declaration carrying an <svg> element");
             return probe_unsupported("XML that is not an SVG document");
         }
@@ -275,13 +272,13 @@ HeaderProbe mediatype_probe_header(const unsigned char* head, size_t head_len)
     /* The text rule decides only when neither the header nor the extension
        identified the file. */
     if (looks_like_text(head, head_len)) {
-        HeaderProbe r = probe_result(FMT_TXT, head_len,
+        HeaderProbe r = probe_result(FMT_TXT,
                                      "content looks like plain text");
         r.conclusive = 0;
         return r;
     }
 
-    return probe_result(FMT_UNKNOWN, 0, "no known header signature");
+    return probe_result(FMT_UNKNOWN, "no known header signature");
 }
 
 /* ---------------------------------------------------------------- formats */

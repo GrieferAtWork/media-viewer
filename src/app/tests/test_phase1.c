@@ -326,10 +326,11 @@ static void t1_5_dirty_only_writes(void)
     char* on_disk = heap_read_file(config_path(), &len);
     expect(on_disk != NULL, "could not read back %s", config_path());
     if (on_disk) {
-        const char* canonical = config_serialize();
+        char* canonical = config_serialize();
         expect(len == strlen(canonical) && memcmp(on_disk, canonical, len) == 0,
                "the file on disk (%zu bytes) differs from the canonical text (%zu bytes)",
                len, strlen(canonical));
+        free(canonical);
         free(on_disk);
     }
 
@@ -357,7 +358,9 @@ static void t1_6_round_trip(void)
     config_set_int("window-x", 25);
     config_set_int("window-y", 30);
 
-    size_t text_len = strlen(config_serialize());
+    char* canonical = config_serialize();
+    size_t text_len = strlen(canonical);
+    free(canonical);
 
     expect(config_save() == 1, "the changed config was not written");
 
@@ -366,9 +369,10 @@ static void t1_6_round_trip(void)
 
     size_t disk_len = 0;
     char* disk = heap_read_file(config_path(), &disk_len);
-    const char* again = config_serialize();
+    char* again = config_serialize();
     expect(disk != NULL && disk_len == text_len && memcmp(disk, again, disk_len) == 0,
            "re-serialising the loaded config produced different text");
+    free(again);
     free(disk);
 
     /* Idempotent: re-saving a freshly loaded config writes nothing. */
@@ -559,7 +563,7 @@ static void t1_11_invalid_input_changes_nothing(void)
 {
     start_config("t1-9.ini");
 
-    char* before = heap_strdup(config_serialize());
+    char* before = config_serialize();
 
     expect(config_set_int("window-width", -100) == 0, "window-width -100 was accepted");
     expect(config_set_int("button-height", 0) == 0, "button-height 0 was accepted");
@@ -585,7 +589,9 @@ static void t1_11_invalid_input_changes_nothing(void)
     expect(config()->zoom_step == 0.1, "zoom-step became %g", config()->zoom_step);
     expect(config()->autoplay == 1, "autoplay became %d", config()->autoplay);
 
-    expect(strcmp(config_serialize(), before) == 0, "invalid input changed the config");
+    char* now = config_serialize();
+    expect(strcmp(now, before) == 0, "invalid input changed the config");
+    free(now);
     free(before);
     expect(config_dirty() == 0, "invalid input marked the config dirty");
     expect(config_warning_count() == 10, "%d invalid inputs produced %d warnings",
@@ -612,8 +618,10 @@ static void t1_10_window_position(void)
     /* Nothing has been remembered yet, so the position keys are not written. */
     expect(config_window_position_known() == 0,
            "a fresh config claims a remembered position");
-    expect(strstr(config_serialize(), "window-x") == NULL,
+    char* ini = config_serialize();
+    expect(strstr(ini, "window-x") == NULL,
            "the default file carries window-x/window-y although no position is known");
+    free(ini);
 
     const int nx = 137, ny = 211;
     SetWindowPos(hwnd, NULL, nx, ny, w, h, 0);
@@ -652,8 +660,10 @@ static void t1_10_window_position(void)
            config()->window_x, config()->window_y);
     expect(config_window_position_known() == 0,
            "remember-position=false still claims a remembered position");
-    expect(strstr(config_serialize(), "window-x") == NULL,
+    ini = config_serialize();
+    expect(strstr(ini, "window-x") == NULL,
            "the serialised config still carries a position after forgetting it");
+    free(ini);
     config_save();
 
     /* Moving the window now leaves the config untouched. */
@@ -759,8 +769,9 @@ static void t1_13_negative_position(void)
            "the origin was stored as %d,%d", config()->window_x, config()->window_y);
     expect(config_dirty() == 1, "a new position did not mark the config dirty");
 
-    const char* text = config_serialize();
+    char* text = config_serialize();
     expect(strstr(text, "window-x=-300") != NULL, "the position serialised as '%s'", text);
+    free(text);
 
     config_save();
     config_reset();
@@ -951,24 +962,23 @@ static void t1_17_lock_serializes_reads_and_writes(void)
 
 /* ------------------------------------------------------------ registration */
 
-void register_phase1_tests(void)
-{
-    test_register("T1.1",  "every key has the documented default",     t1_1_defaults);
-    test_register("T1.2",  "a real .ini loads with typed values",      t1_2_load_real_ini);
-    test_register("T1.3",  "garbage values keep defaults and warn",    t1_3_garbage_values);
-    test_register("T1.4",  "unknown keys are ignored and warned about",t1_4_unknown_keys);
-    test_register("T1.5",  "only a changed config is written",         t1_5_dirty_only_writes);
-    test_register("T1.6",  "write then reload gives the same config",  t1_6_round_trip);
-    test_register("T1.7",  "out-of-range values are clamped",          t1_7_clamps);
-    test_register("T1.8",  "the media-background colour alias",        t1_8_colour_aliases);
-    test_register("T1.9",  "keyboard bindings come from the config",   t1_9_bindings_remap);
-    test_register("T1.10", "window position is remembered",            t1_10_window_position);
-    test_register("T1.11", "invalid input changes nothing and warns",  t1_11_invalid_input_changes_nothing);
-    test_register("T1.12", "window size is remembered",                t1_12_window_size);
-    test_register("T1.13", "a negative position round-trips",          t1_13_negative_position);
-    test_register("T1.14", "BOM and comment lines are parsed",         t1_14_comments_and_bom);
-    test_register("T1.15", "values that do not fit are rejected",      t1_15_values_that_do_not_fit);
-    test_register("T1.16", "recreating the window leaks no GDI objects",t1_16_window_recreation_leak);
-    test_register("T1.17", "loader threads read the config through the lock",
-                  t1_17_lock_serializes_reads_and_writes);
-}
+const Test phase1_tests[] = {
+    { "T1.1", "every key has the documented default", t1_1_defaults },
+    { "T1.2", "a real .ini loads with typed values", t1_2_load_real_ini },
+    { "T1.3", "garbage values keep defaults and warn", t1_3_garbage_values },
+    { "T1.4", "unknown keys are ignored and warned about", t1_4_unknown_keys },
+    { "T1.5", "only a changed config is written", t1_5_dirty_only_writes },
+    { "T1.6", "write then reload gives the same config", t1_6_round_trip },
+    { "T1.7", "out-of-range values are clamped", t1_7_clamps },
+    { "T1.8", "the media-background colour alias", t1_8_colour_aliases },
+    { "T1.9", "keyboard bindings come from the config", t1_9_bindings_remap },
+    { "T1.10", "window position is remembered", t1_10_window_position },
+    { "T1.11", "invalid input changes nothing and warns", t1_11_invalid_input_changes_nothing },
+    { "T1.12", "window size is remembered", t1_12_window_size },
+    { "T1.13", "a negative position round-trips", t1_13_negative_position },
+    { "T1.14", "BOM and comment lines are parsed", t1_14_comments_and_bom },
+    { "T1.15", "values that do not fit are rejected", t1_15_values_that_do_not_fit },
+    { "T1.16", "recreating the window leaks no GDI objects", t1_16_window_recreation_leak },
+    { "T1.17", "loader threads read the config through the lock", t1_17_lock_serializes_reads_and_writes },
+    { NULL, NULL, NULL },   /* end of table */
+};

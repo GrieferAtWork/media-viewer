@@ -20,8 +20,6 @@ char* fixture_path(const char* name);   /* heap allocated; caller frees */
 void fixture_expected_pixel(unsigned int seed, int x, int y,
                             int* r, int* g, int* b, int* a);
 
-void fixture_fill_rgba(int w, int h, unsigned char* rgba, unsigned int seed);
-
 int fixture_write_png (const char* name, int w, int h, unsigned int seed);
 int fixture_write_bmp (const char* name, int w, int h, unsigned int seed);
 int fixture_write_jpg (const char* name, int w, int h, unsigned int seed, int quality);

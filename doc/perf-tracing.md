@@ -9,7 +9,7 @@ expands to nothing, so the arguments are not even evaluated.
 
 | Symbol | What it does |
 |---|---|
-| `perf_trace_enabled` | set by `main` when `-perf-log` / `--perf-log` is on the command line |
+| `perf_trace_enabled` | set by `main` when `--perf-log` is on the command line |
 | `perf_trace(fmt, ...)` | macro: nothing when disabled, otherwise `perf_trace_impl(__FILE__, __LINE__, ...)` |
 | `perf_trace_impl(file, line, fmt, ...)` | formats the message printf-style and appends one line |
 | `perf_span(name)` / `perf_span_end(name, fmt, ...)` | times a section and writes one line whose message ends with `: <duration> us` |

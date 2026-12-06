@@ -1,6 +1,8 @@
 #ifndef APP_TESTS_TEST_PHASE5_H
 #define APP_TESTS_TEST_PHASE5_H
 
+#include "test_core.h"
+
 /* --------------------------------------------------------------------------
    test_phase5.c - asynchronous loading, embedded previews, the "Loading..."
    overlay and cancellation on navigation.
@@ -19,6 +21,6 @@
                are both done with it
    -------------------------------------------------------------------------- */
 
-void register_phase5_tests(void);
+extern const Test phase5_tests[];
 
 #endif

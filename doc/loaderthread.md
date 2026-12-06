@@ -10,9 +10,8 @@ pass.
 
 `loader_request(path)` creates a record, links it at the tail of the pending
 queue and makes it the **active** request. Every request queued before it at that
-moment leaves the queue and is marked cancelled, and the decode in flight has its
-record's `wanted` flag cleared - that flag is the cancel predicate every decoder
-already consults.
+moment leaves the queue and is marked cancelled; the decode in flight stops at its
+next unit of work because its id is no longer the active one.
 
 | status | meaning |
 |---|---|
@@ -39,7 +38,7 @@ with the active request. Nothing looks a record up by id.
 | entry point | returns |
 |---|---|
 | `loader_thread_start` / `loader_thread_shutdown` | start (idempotent; 0 and a last-error message if the thread or its events cannot be created) / stop and drain |
-| `loader_thread_alive` / `loader_thread_id` | is the thread up, and which id |
+| `loader_thread_id()` | the loader thread's id |
 | `loader_request(path)` | the request handle, NULL for an empty path |
 | `loader_request_close(r)` | release the caller's reference |
 | `loader_request_retain(r)` | an extra reference, for a caller that keeps the handle |
@@ -90,7 +89,7 @@ a stage and repaints.
 
 `decode_cancel` is the predicate every decoder consults at each unit of work
 (JPEG refills and 32-row blocks, stb 4096-byte refills, PNG refills). It returns
-1 when the request's `wanted` flag is clear, and arms the overlay once the
+1 when the request is no longer the active one, and arms the overlay once the
 request's elapsed time passes `LOADER_OVERLAY_MS`. The timer is therefore read
 *inside* the decode - no timer thread, no polling, and a decode that finishes in
 under 10 ms never arms anything. `g_overlay` is a hot flag set with
@@ -117,14 +116,14 @@ sleep: in a correct run the predicate is true long before it.
 ## Locking
 
 - `g_lock` protects the pending queue, the stage queue and the reference counts.
-- `g_active_id`, `g_running_id`, `g_overlay` and each record's `wanted` flag are
-  read in the cancel path with `Interlocked*`, so the predicate needs no lock.
+- `g_active_id`, `g_running_id` and `g_overlay` are read in the cancel path with
+  `Interlocked*`, so the predicate needs no lock.
 - A request is popped and marked running in one locked step, so there is no
   moment in which the loader holds a decode the UI thread cannot reach. Popping
   hands the loader the record's reference; the terminal block releases it.
 - Config reads from the loader thread go through `config_lock()`/`config_unlock()`.
-- `loader_thread_shutdown()` sets `g_stop`, empties the queue, clears the running
-  decode's `wanted` flag and waits for the thread to return - cancellation is
+- `loader_thread_shutdown()` sets `g_stop`, empties the queue and clears the
+  active id, and waits for the thread to return - cancellation is
   cooperative, so the decode comes back at its next unit of work. It then clears
   the stages. Records a caller still holds are released by that caller. The
   thread's per-thread error slot is released by `util_thread_shutdown()`.

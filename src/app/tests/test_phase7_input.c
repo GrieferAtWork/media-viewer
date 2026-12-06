@@ -24,8 +24,7 @@
 /* --------------------------------------------------------------------------
    Phase 7, the input half: what a click, a double-click and a stray release do,
    the media-specific controls, the seek/volume bars and the play state. The bar
-   layout and its buttons are in test_phase7.c; register_phase7_tests() registers
-   these tests too.
+   layout and its buttons are in test_phase7.c.
    -------------------------------------------------------------------------- */
 
 /* -------------------------------------------------------------- T7.15 */
@@ -35,7 +34,7 @@
 static void t7_15_click_and_right_click(void)
 {
     p7_bar_always();
-    Frame* f = p7_open_media("seed8.png", 800, 300);
+    Frame* f = test_scene("seed8.png", 800, 300);
 
     expect(ui_bar_playable() == 0, "a still image is treated as playable");
     int play_before = input_command_exec_count(CMD_PLAY_PAUSE);
@@ -77,7 +76,7 @@ static void t7_15_click_and_right_click(void)
 static void t7_16_menu_equals_key(void)
 {
     config_set("control-bar-visibility", "never");
-    Frame* f = p7_open_media("seed16.png", 300, 300);
+    Frame* f = test_scene("seed16.png", 300, 300);
 
     int items = ui_menu_item_count();
     int zoom_out_at = -1;
@@ -122,29 +121,27 @@ static void t7_16_menu_equals_key(void)
 static void t7_17_controls_fit_the_band(void)
 {
     p7_bar_always();
-    Frame* f = p7_open_media("seed64.png", 800, 600);
+    Frame* f = test_scene("seed64.png", 800, 600);
 
     int cw = 0, ch = 0;
     window_get_client_size(&cw, &ch);
     int band_top = ui_bar_band_top(ch);
     expect(band_top >= 0, "the bar is visible but has no band");
 
-    static const char* ids[] = { "prev", "next", "fullscreen", "playpause", "seek",
-                                 "zoomfit", "zoomin", "zoomout", "volume" };
     int prev_right = -1;
     int shown = 0;
 
-    for (size_t i = 0; i < sizeof(ids) / sizeof(ids[0]); ++i) {
+    for (int i = 0; i < SLOT_COUNT; ++i) {
         int x, y, w, h;
-        if (!ui_bar_control_geometry(ids[i], &x, &y, &w, &h)) continue;
+        if (!ui_bar_control_geometry((BarSlot)i, &x, &y, &w, &h)) continue;
 
         ++shown;
         expect(x >= 0 && y >= band_top && x + w <= cw && y + h <= ch,
-               "control \"%s\" occupies (%d,%d)-(%d,%d) outside the band at row %d",
-               ids[i], x, y, x + w, y + h, band_top);
-        expect(w > 0 && h > 0, "control \"%s\" has size %dx%d", ids[i], w, h);
-        expect(x > prev_right, "control \"%s\" starts at %d, inside its neighbour ending at %d",
-               ids[i], x, prev_right);
+               "band control %d occupies (%d,%d)-(%d,%d) outside the band at row %d",
+               i, x, y, x + w, y + h, band_top);
+        expect(w > 0 && h > 0, "band control %d has size %dx%d", i, w, h);
+        expect(x > prev_right, "band control %d starts at %d, inside its neighbour ending at %d",
+               i, x, prev_right);
         prev_right = x + w;
     }
 
@@ -165,29 +162,29 @@ static void t7_18_narrow_window(void)
     /* Logical sizes: the band and its controls scale with the DPI together, so
        which controls fit is the same on every display. 130 logical px leave
        room for three buttons at the minimum width and nothing more. */
-    Frame* f = p7_open_media_logical("seed8.png", 130, 120);
+    Frame* f = test_scene_logical("seed8.png", 130, 120);
 
-    expect(ui_bar_control_shown("prev") == 1, "the narrow bar dropped Prev");
-    expect(ui_bar_control_shown("next") == 1, "the narrow bar dropped Next");
-    expect(ui_bar_control_shown("fullscreen") == 1, "the narrow bar dropped the fullscreen button");
-    expect(ui_bar_control_shown("zoomout") == 0, "the narrow bar kept a zoom button that does not fit");
-    expect(ui_bar_control_shown("zoomin")  == 0, "the narrow bar kept a zoom button that does not fit");
-    expect(ui_bar_control_shown("zoomfit") == 0, "the narrow bar kept a zoom button that does not fit");
+    expect(ui_bar_control_shown(SLOT_PREV) == 1, "the narrow bar dropped Prev");
+    expect(ui_bar_control_shown(SLOT_NEXT) == 1, "the narrow bar dropped Next");
+    expect(ui_bar_control_shown(SLOT_FULLSCREEN) == 1, "the narrow bar dropped the fullscreen button");
+    expect(ui_bar_control_shown(SLOT_ZOOMOUT) == 0, "the narrow bar kept a zoom button that does not fit");
+    expect(ui_bar_control_shown(SLOT_ZOOMIN)  == 0, "the narrow bar kept a zoom button that does not fit");
+    expect(ui_bar_control_shown(SLOT_ZOOMFIT) == 0, "the narrow bar kept a zoom button that does not fit");
 
     int cw = 0, ch = 0;
     window_get_client_size(&cw, &ch);
     int x, y, w, h;
-    expect(ui_bar_control_geometry("prev", &x, &y, &w, &h) == 1, "Prev has no geometry");
+    expect(ui_bar_control_geometry(SLOT_PREV, &x, &y, &w, &h) == 1, "Prev has no geometry");
     expect(x + w <= cw && y + h <= ch,
            "Prev occupies (%d,%d)-(%d,%d) inside a %dx%d client area", x, y, x + w, y + h, cw, ch);
-    expect(ui_bar_control_geometry("next", &x, &y, &w, &h) == 1, "Next has no geometry");
+    expect(ui_bar_control_geometry(SLOT_NEXT, &x, &y, &w, &h) == 1, "Next has no geometry");
     expect(x + w <= cw, "Next is drawn %d px past a %d px wide client area", x + w, cw);
 
     /* A wider window brings the dropped controls back. */
     window_set_size_logical(600, 120);
     ui_invalidate();
-    expect(ui_bar_control_shown("zoomfit") == 1, "the zoom control did not return when the bar grew wider");
-    expect(ui_bar_control_shown("zoomout") == 1, "Zoom-out did not return with the wider band");
+    expect(ui_bar_control_shown(SLOT_ZOOMFIT) == 1, "the zoom control did not return when the bar grew wider");
+    expect(ui_bar_control_shown(SLOT_ZOOMOUT) == 1, "Zoom-out did not return with the wider band");
 
     /* The commands behind the dropped controls still work from the keyboard. */
     config_set("zoom-step", "1");
@@ -214,7 +211,7 @@ static void t7_18_narrow_window(void)
 static void t7_19_seek_and_volume(void)
 {
     p7_bar_always();
-    Frame* f = p7_open_media("media100x50.ppm", 800, 300);
+    Frame* f = test_scene("media100x50.ppm", 800, 300);
 
     ui_bar_media_animated(1);
     ui_bar_media_has_audio(1);
@@ -223,8 +220,8 @@ static void t7_19_seek_and_volume(void)
     ui_bar_set_volume(75);
     ui_invalidate();
 
-    HWND seek = ui_bar_control("seek");
-    HWND vol  = ui_bar_control("volume");
+    HWND seek = ui_bar_control(SLOT_SEEK);
+    HWND vol  = ui_bar_control(SLOT_VOLUME);
     expect(seek != NULL && vol != NULL, "the seek/volume controls do not exist");
 
     expect((GetWindowLongPtrW(seek, GWL_STYLE) & WS_VISIBLE) != 0,
@@ -279,7 +276,7 @@ static void t7_19_seek_and_volume(void)
 static void t7_20_play_pause_button(void)
 {
     p7_bar_always();
-    Frame* f = p7_open_media("media100x50.ppm", 800, 300);
+    Frame* f = test_scene("media100x50.ppm", 800, 300);
     ui_bar_media_animated(1);
     ui_invalidate();
 
@@ -287,19 +284,19 @@ static void t7_20_play_pause_button(void)
            "a freshly loaded animation is %d, autoplay says %d",
            ui_bar_playing(), config()->autoplay);
 
-    char* label = p7_control_text("playpause");
+    char* label = p7_control_text(SLOT_PLAYPAUSE);
     expect(strcmp(label, config()->autoplay ? "Pause" : "Play") == 0,
            "the play/pause button reads \"%s\" while playing=%d", label, ui_bar_playing());
     free(label);
 
-    ui_click_button(ui_bar_control("playpause"));
+    ui_click_button(ui_bar_control(SLOT_PLAYPAUSE));
     ui_invalidate();
     expect(ui_bar_playing() == 0, "clicking Pause did not pause");
-    label = p7_control_text("playpause");
+    label = p7_control_text(SLOT_PLAYPAUSE);
     expect(strcmp(label, "Play") == 0, "after pausing the button reads \"%s\"", label);
     free(label);
 
-    ui_click_button(ui_bar_control("playpause"));
+    ui_click_button(ui_bar_control(SLOT_PLAYPAUSE));
     ui_invalidate();
     expect(ui_bar_playing() == 1, "clicking Play did not resume");
 
@@ -353,7 +350,7 @@ static void t7_21_pause_survives_preview_promotion(void)
 static void t7_22_unusable_controls_dispatch_nothing(void)
 {
     p7_bar_always();
-    Frame* f = p7_open_media("seed8.png", 800, 600);
+    Frame* f = test_scene("seed8.png", 800, 600);
 
     char* a = fixture_path("seed8.png");
     char* b = fixture_path("seed16.png");
@@ -365,8 +362,8 @@ static void t7_22_unusable_controls_dispatch_nothing(void)
 
     config_set("loop-vieworder", "false");
     ui_invalidate();
-    expect(ui_bar_control_shown("prev") == 1, "Prev is not on the band");
-    expect(ui_bar_control_enabled("prev") == 0, "Prev is enabled with no neighbour");
+    expect(ui_bar_control_shown(SLOT_PREV) == 1, "Prev is not on the band");
+    expect(ui_bar_control_enabled(SLOT_PREV) == 0, "Prev is enabled with no neighbour");
     expect(ui_bar_command_for_id(prev_id) == CMD_NONE,
            "a disabled Prev still carries command %d",
            ui_bar_command_for_id(prev_id));
@@ -381,14 +378,14 @@ static void t7_22_unusable_controls_dispatch_nothing(void)
     /* Re-enabled: it carries its command again. */
     config_set("loop-vieworder", "true");
     ui_invalidate();
-    expect(ui_bar_control_enabled("prev") == 1, "Prev stayed disabled with looping on");
+    expect(ui_bar_control_enabled(SLOT_PREV) == 1, "Prev stayed disabled with looping on");
     expect(ui_bar_command_for_id(prev_id) == CMD_PREV,
            "an enabled Prev carries command %d", ui_bar_command_for_id(prev_id));
 
     /* A control dropped from a narrow band carries none either. */
     window_set_size_logical(130, 120);
     ui_invalidate();
-    expect(ui_bar_control_shown("zoomout") == 0, "the narrow band kept Zoom-out");
+    expect(ui_bar_control_shown(SLOT_ZOOMOUT) == 0, "the narrow band kept Zoom-out");
     expect(ui_bar_command_for_id(UI_BAR_CONTROL_ID(SLOT_ZOOMOUT)) == CMD_NONE,
            "a dropped Zoom-out still carries command %d",
            ui_bar_command_for_id(UI_BAR_CONTROL_ID(SLOT_ZOOMOUT)));
@@ -404,7 +401,7 @@ static void t7_22_unusable_controls_dispatch_nothing(void)
 static void t7_23_double_click_is_fullscreen_only(void)
 {
     p7_bar_always();
-    Frame* f = p7_open_media("media100x50.ppm", 600, 400);
+    Frame* f = test_scene("media100x50.ppm", 600, 400);
     ui_bar_media_animated(1);
     ui_invalidate();
 
@@ -436,7 +433,7 @@ static void t7_23_double_click_is_fullscreen_only(void)
 static void t7_24_band_click_is_not_a_media_click(void)
 {
     p7_bar_always();
-    Frame* f = p7_open_media("media100x50.ppm", 600, 400);
+    Frame* f = test_scene("media100x50.ppm", 600, 400);
     ui_bar_media_animated(1);
     ui_invalidate();
 
@@ -465,7 +462,7 @@ static void t7_24_band_click_is_not_a_media_click(void)
 static void t7_25_release_without_press(void)
 {
     p7_bar_always();
-    Frame* f = p7_open_media("media100x50.ppm", 600, 400);
+    Frame* f = test_scene("media100x50.ppm", 600, 400);
     ui_bar_media_animated(1);
     ui_invalidate();
 
@@ -500,15 +497,15 @@ static void t7_25_release_without_press(void)
 static void t7_26_focus_returns_to_the_window_after_a_bar_click(void)
 {
     p7_bar_always();
-    Frame* f = p7_open_media("seed8.png", 800, 600);
+    Frame* f = test_scene("seed8.png", 800, 600);
 
-    HWND fullscreen = ui_bar_control("fullscreen");
+    HWND fullscreen = ui_bar_control(SLOT_FULLSCREEN);
     expect(fullscreen != NULL, "the fullscreen control does not exist");
 
     SetFocus(fullscreen);                        /* what a real click does */
     expect(GetFocus() == fullscreen, "the control did not take the focus");
 
-    ui_click_button(ui_bar_control("fullscreen"));
+    ui_click_button(ui_bar_control(SLOT_FULLSCREEN));
     ui_invalidate();
     expect(GetFocus() == window_handle(),
            "the focus stayed on the bar control: keys would never reach the window");
@@ -524,20 +521,20 @@ static void t7_26_focus_returns_to_the_window_after_a_bar_click(void)
 
 /* ------------------------------------------------------ registration */
 
-void register_phase7_input_tests(void)
-{
-    test_register("T7.15", "click plays/pauses, right-click opens the menu", t7_15_click_and_right_click);
-    test_register("T7.16", "a menu item runs the same command as the key",   t7_16_menu_equals_key);
-    test_register("T7.17", "controls are laid out inside the band",          t7_17_controls_fit_the_band);
-    test_register("T7.18", "a narrow window drops what does not fit",        t7_18_narrow_window);
-    test_register("T7.19", "seek and volume are real scrollbars",            t7_19_seek_and_volume);
-    test_register("T7.20", "the play/pause button mirrors the playing state",t7_20_play_pause_button);
-    test_register("T7.21", "a pause survives the preview-to-media promotion", t7_21_pause_survives_preview_promotion);
-    test_register("T7.22", "a disabled or dropped control dispatches nothing", t7_22_unusable_controls_dispatch_nothing);
-    test_register("T7.23", "the press/double-click/release pair only toggles fullscreen", t7_23_double_click_is_fullscreen_only);
-    test_register("T7.24", "a click inside the band is not a click on the media", t7_24_band_click_is_not_a_media_click);
-    test_register("T7.25", "a release without a press is not a click",         t7_25_release_without_press);
-    test_register("T7.26", "a bar click returns the focus to the window",      t7_26_focus_returns_to_the_window_after_a_bar_click);
-}
+const Test phase7_input_tests[] = {
+    { "T7.15", "click plays/pauses, right-click opens the menu", t7_15_click_and_right_click },
+    { "T7.16", "a menu item runs the same command as the key", t7_16_menu_equals_key },
+    { "T7.17", "controls are laid out inside the band", t7_17_controls_fit_the_band },
+    { "T7.18", "a narrow window drops what does not fit", t7_18_narrow_window },
+    { "T7.19", "seek and volume are real scrollbars", t7_19_seek_and_volume },
+    { "T7.20", "the play/pause button mirrors the playing state", t7_20_play_pause_button },
+    { "T7.21", "a pause survives the preview-to-media promotion", t7_21_pause_survives_preview_promotion },
+    { "T7.22", "a disabled or dropped control dispatches nothing", t7_22_unusable_controls_dispatch_nothing },
+    { "T7.23", "the press/double-click/release pair only toggles fullscreen", t7_23_double_click_is_fullscreen_only },
+    { "T7.24", "a click inside the band is not a click on the media", t7_24_band_click_is_not_a_media_click },
+    { "T7.25", "a release without a press is not a click", t7_25_release_without_press },
+    { "T7.26", "a bar click returns the focus to the window", t7_26_focus_returns_to_the_window_after_a_bar_click },
+    { NULL, NULL, NULL },   /* end of table */
+};
 
 

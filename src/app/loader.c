@@ -59,14 +59,6 @@ static const Loader g_loaders[] = {
 
 static const int g_loader_count = (int)(sizeof(g_loaders) / sizeof(g_loaders[0]));
 
-int loader_count(void) { return g_loader_count; }
-
-const Loader* loader_at(int index)
-{
-    if (index < 0 || index >= g_loader_count) return NULL;
-    return &g_loaders[index];
-}
-
 const Loader* loader_find_format(MediaFormat fmt)
 {
     if (fmt == FMT_UNKNOWN) return NULL;
@@ -81,22 +73,7 @@ const Loader* loader_find_format(MediaFormat fmt)
     return NULL;
 }
 
-const Loader* loader_find_kind(MediaKind kind)
-{
-    for (int i = 0; i < g_loader_count; ++i)
-        if (g_loaders[i].kind == kind) return &g_loaders[i];
-    return NULL;
-}
-
-const Loader* loader_for_probe(const MediaProbe* p)
-{
-    if (!p) return NULL;
-    return loader_find_format(p->format);
-}
-
-int loader_is_animated(const Loader* l) { return l && l->next   ? 1 : 0; }
-int loader_can_seek(const Loader* l)    { return l && l->seek   ? 1 : 0; }
-int loader_rasterizes(const Loader* l)  { return l && l->raster ? 1 : 0; }
+int loader_is_animated(const Loader* l) { return l && l->next ? 1 : 0; }
 
 int loader_decoder_ready(const Loader* l)
 {

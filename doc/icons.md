@@ -45,11 +45,9 @@ luminance of the face, black or white is used instead.
   `BAR_ICON_MARGIN_LOGICAL` = 2 logical px clearance from the frame.
   `ui_bar_draw_item` paints the themed face first (normal/hot/pressed/disabled),
   then the glyph, so a disabled button shows its glyph on the disabled face.
-  `ui_bar_control_glyph` reports the glyph box; `ui_bar_render_control` paints
-  one button into a freshly allocated RGBA buffer.
+  `ui_bar_control_glyph` reports the glyph box.
 - **Menu entries** (`src/app/ui_menu.c`): the glyph is `MENU_ICON_LOGICAL` = 20
   logical px, placed `MENU_LEFT_LOGICAL` = 8 px from the left edge and
   vertically centred. Entry width = left margin + glyph + `MENU_GAP_LOGICAL` 8 +
   label + `MENU_RIGHT_LOGICAL` 8; height = glyph + 2 × `MENU_ITEM_PAD_LOGICAL` 4.
-  `ui_menu_item_glyph` reports the box, `ui_menu_render_item` paints the entry
-  into a freshly allocated RGBA buffer.
+  `ui_menu_item_glyph` reports the box.

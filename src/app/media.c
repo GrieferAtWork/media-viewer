@@ -32,13 +32,13 @@
    probe, open (header only), load, first frame, close - and is used where a
    result is needed synchronously.
 
-   | what is on screen          | how it got there                            |
+   | what is on screen          | how it got there                          |
    |----------------------------|-------------------------------------------|
-   | the current item's pixels  | media_poll applied a stage                 |
-   | an embedded preview        | a preview stage arrived before the media   |
-   | "Loading..."               | a decode passed 10 ms and nothing else to  |
-   |                            | show was already on screen                 |
-   | an error text and a button | a stage carried no pixels                  |
+   | the current item's pixels  | media_poll applied a stage                |
+   | an embedded preview        | a preview stage arrived before the media  |
+   | "Loading..."               | a decode passed 10 ms and nothing else to |
+   |                            | show was already on screen                |
+   | an error text and a button | a stage carried no pixels                 |
    -------------------------------------------------------------------------- */
 
 static Image     g_item;                /* the pixels currently displayed      */
@@ -133,8 +133,8 @@ static int cells_for(const Image* im, long long zn, long long zd,
 
     size_t n = (size_t)w * (size_t)h;
     CellGrid fresh;
-    fresh.cells  = (unsigned char*)malloc(n * 4);
-    fresh.exact  = (unsigned char*)calloc(n, 1);
+    fresh.cells  = (unsigned char*)heap_alloc(n * 4);
+    fresh.exact  = (unsigned char*)heap_alloc_zero(n);
     fresh.x0     = dx0; fresh.y0 = dy0;
     fresh.grid_w = w;   fresh.grid_h = h;
 
@@ -316,9 +316,6 @@ Request* media_current_request(void) { return g_request; }
 
 /* ----------------------------------------------------------- navigation */
 
-/* Queue a decode for one file. */
-Request* media_show(const char* path) { return media_load_request(path); }
-
 /* Step along the view-order. A navigation request supersedes the decode in
    flight: the loader thread abandons it at its next unit of work, and the item
    already on screen stays there until the new one is ready. */
@@ -454,7 +451,7 @@ static int wrap_lines(const wchar_t* wide, int len, HDC dc, int max_width, TextL
     return n;
 }
 
-static void draw_error_view(HDC dc, unsigned char* stage, int area_w, int area_h)
+static void draw_error_view(HDC dc, int area_w, int area_h)
 {
     const Config* c = config();
     int dpi  = (int)window_dpi();
@@ -568,7 +565,7 @@ static void draw_loading_overlay(HDC dc, int area_w, int area_h)
     The composite paints the nearest source sample for every cell of a linear
     downsample and schedules the exact averages as a row-by-row pass. The pass
     works on the cells cached in g_cells and writes the blended result into
-    the staging buffer. */
+    render.c's composite buffer. */
 static MediaRect g_refine_view;
 static MediaBg   g_refine_bg;
 static int       g_refine_x0, g_refine_y0, g_refine_x1, g_refine_y1;
@@ -586,7 +583,7 @@ static void refine_clear(void)
 
 int media_refine_range(int* x0, int* y0, int* x1, int* y1)
 {
-    if (!g_refine_pending || !media_has_pixels()) return 0;
+    if (!g_refine_pending) return 0;
     if (x0) *x0 = g_refine_x0;
     if (y0) *y0 = g_refine_next;
     if (x1) *x1 = g_refine_x1;
@@ -628,7 +625,7 @@ int media_refine_row(int y, unsigned char* bits, int bits_w)
     return sampled;
 }
 
-int media_composite(HDC dc, unsigned char* stage, int client_w, int media_bottom)
+int media_composite(HDC dc, unsigned char* dst, int client_w, int media_bottom)
 {
     /* The refinement belongs to the view being composited. A client with no
        media area (a window no taller than the control band) paints nothing and
@@ -636,7 +633,7 @@ int media_composite(HDC dc, unsigned char* stage, int client_w, int media_bottom
        no longer has those rows. */
     refine_clear();
 
-    if (!dc || !stage || client_w <= 0 || media_bottom <= 0) return 0;
+    if (!dc || !dst || client_w <= 0 || media_bottom <= 0) return 0;
     int area_h = media_bottom;
     int loading = overlay_wanted();
 
@@ -683,11 +680,11 @@ int media_composite(HDC dc, unsigned char* stage, int client_w, int media_bottom
                     int dy = y - view.y0;
                     scale_grid_nearest(im, view.dw, view.dh, &g_cells, dy, dx0, dx1);
                     scale_blend_cells(cell_at(dx0, dy), dx1 - dx0,
-                                      stage, client_w, x0, y, &bg);
+                                      dst, client_w, x0, y, &bg);
                 }
             } else {
                 scale_composite(im, view.dw, view.dh, refine ? KERNEL_NEAREST : kernel,
-                                stage, client_w, view.x0, view.y0, x0, y0, x1, y1, &bg);
+                                dst, client_w, view.x0, view.y0, x0, y0, x1, y1, &bg);
             }
 
             if (refine) {
@@ -720,7 +717,7 @@ int media_composite(HDC dc, unsigned char* stage, int client_w, int media_bottom
     }
 
     if (media_error_text()[0]) {
-        draw_error_view(dc, stage, client_w, area_h);
+        draw_error_view(dc, client_w, area_h);
         g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
         return 1;
     }

@@ -39,12 +39,6 @@
 /* Logical pixels of clearance between a glyph and the button's frame. */
 #define BAR_ICON_MARGIN_LOGICAL 2
 
-/* Left to right, the order the controls appear in the band. */
-static const char* g_slot_ids[SLOT_COUNT] = {
-    "prev", "next", "fullscreen", "playpause", "seek",
-    "zoomfit", "zoomin", "zoomout", "volume"
-};
-
 /* Scrollbar controls take at least this much (logical) width; below it they are
    dropped from the band. */
 #define SEEK_MIN_LOGICAL 24
@@ -325,7 +319,6 @@ void ui_bar_create(void)
         BarCtl* c = &g_bar[i];
         if (c->hwnd && IsWindow(c->hwnd)) continue;   /* already created */
 
-        const char* id = g_slot_ids[i];
         c->is_scrollbar = (i == SLOT_SEEK || i == SLOT_VOLUME);
         c->cmd = CMD_NONE;
         c->shown   = 0;
@@ -341,8 +334,8 @@ void ui_bar_create(void)
                                       0, 0, w, h, parent,
                                       (HMENU)(UINT_PTR)c->control_id, NULL, NULL);
             if (!c->hwnd) {
-                util_set_error("could not create the %s control (error %lu)",
-                               id, (unsigned long)GetLastError());
+                util_set_error("could not create a band control (error %lu)",
+                               (unsigned long)GetLastError());
                 continue;
             }
             /* A scroll bar control starts with an empty range (0..0); the range
@@ -364,8 +357,8 @@ void ui_bar_create(void)
                                       0, 0, w, h, parent,
                                       (HMENU)(UINT_PTR)c->control_id, NULL, NULL);
             if (!c->hwnd) {
-                util_set_error("could not create the %s control (error %lu)",
-                               id, (unsigned long)GetLastError());
+                util_set_error("could not create a band control (error %lu)",
+                               (unsigned long)GetLastError());
                 continue;
             }
             /* Owner-drawn buttons do not track the pointer themselves; the hot
@@ -389,17 +382,15 @@ static int control_is_shown(HWND h)
     return (GetWindowLongPtrW(h, GWL_STYLE) & WS_VISIBLE) != 0;
 }
 
-int ui_bar_control_shown(const char* id)
+int ui_bar_control_shown(BarSlot slot)
 {
-    if (!id) return 0;
-    for (int i = 0; i < SLOT_COUNT; ++i)
-        if (strcmp(g_slot_ids[i], id) == 0) return control_is_shown(g_bar[i].hwnd);
-    return 0;
+    if (slot < 0 || slot >= SLOT_COUNT) return 0;
+    return control_is_shown(g_bar[slot].hwnd);
 }
 
-int ui_bar_control_enabled(const char* id)
+int ui_bar_control_enabled(BarSlot slot)
 {
-    HWND h = ui_bar_control(id);
+    HWND h = ui_bar_control(slot);
     return (h && IsWindow(h) && IsWindowEnabled(h)) ? 1 : 0;
 }
 
@@ -412,14 +403,6 @@ int ui_bar_control_enabled(const char* id)
    that face. A button without a glyph (or on a system where the theme call
    fails) still gets a plain face and frame.
    -------------------------------------------------------------------------- */
-
-static BarCtl* bar_find_by_id(const char* id)
-{
-    if (!id) return NULL;
-    for (int i = 0; i < SLOT_COUNT; ++i)
-        if (strcmp(g_slot_ids[i], id) == 0) return &g_bar[i];
-    return NULL;
-}
 
 static BarCtl* bar_find_by_hwnd(HWND h)
 {
@@ -510,74 +493,12 @@ void ui_bar_draw_item(const DRAWITEMSTRUCT* dis)
 }
 
 /* Where a control's glyph sits inside its own box, in device pixels. */
-int ui_bar_control_glyph(const char* id, int* gx, int* gy, int* gs)
+int ui_bar_control_glyph(BarSlot slot, int* gx, int* gy, int* gs)
 {
-    BarCtl* c = bar_find_by_id(id);
-    if (!c || !c->shown || c->is_scrollbar) return 0;
+    if (slot < 0 || slot >= SLOT_COUNT) return 0;
+    BarCtl* c = &g_bar[slot];
+    if (!c->shown || c->is_scrollbar) return 0;
     return glyph_box(c->w, c->h, gx, gy, gs);
-}
-
-/* Paint one control into a freshly allocated RGBA buffer. This is the same
-   drawing code WM_DRAWITEM runs, executed against an off-screen DC, so a test
-   can look at the pixels of a button the window never had to show. */
-int ui_bar_render_control(const char* id, unsigned char** rgba, int* w, int* h)
-{
-    BarCtl* c = bar_find_by_id(id);
-    if (!rgba || !w || !h) return 0;
-    if (!c || !c->hwnd || !c->shown || c->is_scrollbar) return 0;
-    if (c->w <= 0 || c->h <= 0) return 0;
-
-    BITMAPINFO bmi;
-    memset(&bmi, 0, sizeof(bmi));
-    bmi.bmiHeader.biSize        = sizeof(BITMAPINFOHEADER);
-    bmi.bmiHeader.biWidth       = c->w;
-    bmi.bmiHeader.biHeight      = -c->h;
-    bmi.bmiHeader.biPlanes      = 1;
-    bmi.bmiHeader.biBitCount    = 32;
-    bmi.bmiHeader.biCompression = BI_RGB;
-
-    void* bits = NULL;
-    HBITMAP dib = CreateDIBSection(NULL, &bmi, DIB_RGB_COLORS, &bits, NULL, 0);
-    if (!dib || !bits) { if (dib) DeleteObject(dib); return 0; }
-
-    HDC dc = CreateCompatibleDC(NULL);
-    HBITMAP old = SelectObject(dc, dib);
-
-    DRAWITEMSTRUCT dis;
-    memset(&dis, 0, sizeof(dis));
-    dis.CtlType      = ODT_BUTTON;
-    dis.CtlID        = (UINT)c->control_id;
-    dis.itemAction   = ODA_DRAWENTIRE;
-    dis.hwndItem     = c->hwnd;
-    dis.hDC          = dc;
-    dis.rcItem.left  = 0;
-    dis.rcItem.top   = 0;
-    dis.rcItem.right = c->w;
-    dis.rcItem.bottom = c->h;
-    dis.itemState    = c->enabled ? 0 : ODS_DISABLED;
-
-    ui_bar_draw_item(&dis);
-
-    unsigned char* out = (unsigned char*)heap_alloc((size_t)c->w * (size_t)c->h * 4);
-    if (out) {
-        for (int i = 0; i < c->w * c->h; ++i) {
-            const unsigned char* p = (const unsigned char*)bits + (size_t)i * 4;
-            out[i * 4 + 0] = p[2];
-            out[i * 4 + 1] = p[1];
-            out[i * 4 + 2] = p[0];
-            out[i * 4 + 3] = 255;
-        }
-    }
-
-    SelectObject(dc, old);
-    DeleteDC(dc);
-    DeleteObject(dib);
-
-    if (!out) return 0;
-    *rgba = out;
-    *w = c->w;
-    *h = c->h;
-    return 1;
 }
 
 /* An owner-drawn button has no built-in pointer tracking, so the hot state is
@@ -741,27 +662,22 @@ int ui_bar_composite_band(int client_w, int client_h)
     return band_top;
 }
 
-HWND ui_bar_control(const char* id)
+HWND ui_bar_control(BarSlot slot)
 {
-    if (!id) return NULL;
-    for (int i = 0; i < SLOT_COUNT; ++i)
-        if (strcmp(g_slot_ids[i], id) == 0) return g_bar[i].hwnd;
-    return NULL;
+    if (slot < 0 || slot >= SLOT_COUNT) return NULL;
+    return g_bar[slot].hwnd;
 }
 
-int ui_bar_control_geometry(const char* id, int* x, int* y, int* w, int* h)
+int ui_bar_control_geometry(BarSlot slot, int* x, int* y, int* w, int* h)
 {
-    if (!id) return 0;
-    for (int i = 0; i < SLOT_COUNT; ++i) {
-        if (strcmp(g_slot_ids[i], id) != 0) continue;
-        if (!g_bar[i].shown) return 0;
-        if (x) *x = g_bar[i].x;
-        if (y) *y = g_bar[i].y;
-        if (w) *w = g_bar[i].w;
-        if (h) *h = g_bar[i].h;
-        return 1;
-    }
-    return 0;
+    if (slot < 0 || slot >= SLOT_COUNT) return 0;
+    BarCtl* c = &g_bar[slot];
+    if (!c->shown) return 0;
+    if (x) *x = c->x;
+    if (y) *y = c->y;
+    if (w) *w = c->w;
+    if (h) *h = c->h;
+    return 1;
 }
 
 void ui_bar_shutdown(void)

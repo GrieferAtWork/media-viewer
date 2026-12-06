@@ -29,7 +29,7 @@
 void fixture_expected_pixel(unsigned int seed, int x, int y,
                             int* r, int* g, int* b, int* a)
 {
-    unsigned int rr = (unsigned int)(x * 31 + y * 17 + seed)       & 0xFFu;
+    unsigned int rr = (unsigned int)(x * 31 + y * 17 + seed)      & 0xFFu;
     unsigned int gg = (unsigned int)(x * 7  + y * 11 + seed * 3u) & 0xFFu;
     unsigned int bb = (unsigned int)(x * 13 + y * 5  + seed * 5u) & 0xFFu;
 
@@ -38,35 +38,36 @@ void fixture_expected_pixel(unsigned int seed, int x, int y,
     if (gg < 16) gg = 16 + (gg * 5) % 64;
     if (bb < 16) bb = 16 + (bb * 7) % 64;
 
-    if (r) *r = (int)rr;
-    if (g) *g = (int)gg;
-    if (b) *b = (int)bb;
-    if (a) *a = 255;
+    *r = (int)rr; *g = (int)gg; *b = (int)bb; *a = 255;
 }
 
-void fixture_fill_rgba(int w, int h, unsigned char* rgba, unsigned int seed)
+/* The gray a grayscale fixture stores for (x,y): the luminance of the seeded
+   colour at that coordinate. */
+unsigned int fixture_gray_at(unsigned int seed, int x, int y)
 {
-    for (int y = 0; y < h; ++y) {
-        for (int x = 0; x < w; ++x) {
-            int r, g, b, a;
-            fixture_expected_pixel(seed, x, y, &r, &g, &b, &a);
-            size_t i = ((size_t)y * (size_t)w + (size_t)x) * 4;
-            rgba[i]     = (unsigned char)r;
-            rgba[i + 1] = (unsigned char)g;
-            rgba[i + 2] = (unsigned char)b;
-            rgba[i + 3] = (unsigned char)a;
-        }
-    }
+    int r, g, b, a;
+    fixture_expected_pixel(seed, x, y, &r, &g, &b, &a);
+    return (unsigned int)((r * 299 + g * 587 + b * 114) / 1000);
 }
 
-static void fill_rgb(int w, int h, unsigned char* rgb, unsigned int seed)
+/* Fills `px` with w*h pixels of `channels` bytes each: 1 = gray, 3 = RGB,
+   4 = RGBA. `block` > 1 quantises the coordinate to its block cell, which is
+   how the JPEG fixtures are built. */
+static void fill_pixels(int w, int h, int channels, int block,
+                        unsigned char* px, unsigned int seed)
 {
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
+            int bx = x / block, by = y / block;
+            unsigned char* p = px + ((size_t)y * (size_t)w + (size_t)x) * (size_t)channels;
+            if (channels == 1) {
+                p[0] = (unsigned char)fixture_gray_at(seed, bx, by);
+                continue;
+            }
             int r, g, b, a;
-            fixture_expected_pixel(seed, x, y, &r, &g, &b, &a);
-            size_t i = ((size_t)y * (size_t)w + (size_t)x) * 3;
-            rgb[i] = (unsigned char)r; rgb[i + 1] = (unsigned char)g; rgb[i + 2] = (unsigned char)b;
+            fixture_expected_pixel(seed, bx, by, &r, &g, &b, &a);
+            p[0] = (unsigned char)r; p[1] = (unsigned char)g; p[2] = (unsigned char)b;
+            if (channels == 4) p[3] = (unsigned char)a;
         }
 }
 
@@ -77,9 +78,9 @@ char* fixture_path(const char* name)
 
 int fixture_write_png(const char* name, int w, int h, unsigned int seed)
 {
-    unsigned char* rgba = (unsigned char*)malloc((size_t)w * h * 4);
+    unsigned char* rgba = heap_alloc((size_t)w * h * 4);
     if (!rgba) return 0;
-    fixture_fill_rgba(w, h, rgba, seed);
+    fill_pixels(w, h, 4, 1, rgba, seed);
 
     char* path = fixture_path(name);
     int ok = write_png_rgba(path, w, h, rgba);
@@ -90,9 +91,9 @@ int fixture_write_png(const char* name, int w, int h, unsigned int seed)
 
 int fixture_write_bmp(const char* name, int w, int h, unsigned int seed)
 {
-    unsigned char* rgb = (unsigned char*)malloc((size_t)w * h * 3);
+    unsigned char* rgb = heap_alloc((size_t)w * h * 3);
     if (!rgb) return 0;
-    fill_rgb(w, h, rgb, seed);
+    fill_pixels(w, h, 3, 1, rgb, seed);
 
     char* path = fixture_path(name);
     int ok = write_bmp_rgb(path, w, h, rgb) != 0;
@@ -103,9 +104,9 @@ int fixture_write_bmp(const char* name, int w, int h, unsigned int seed)
 
 int fixture_write_jpg(const char* name, int w, int h, unsigned int seed, int quality)
 {
-    unsigned char* rgb = (unsigned char*)malloc((size_t)w * h * 3);
+    unsigned char* rgb = heap_alloc((size_t)w * h * 3);
     if (!rgb) return 0;
-    fill_rgb(w, h, rgb, seed);
+    fill_pixels(w, h, 3, 1, rgb, seed);
 
     char* path = fixture_path(name);
     int ok = write_jpg_rgb(path, w, h, rgb, quality) != 0;
@@ -119,9 +120,9 @@ int fixture_write_ppm(const char* name, int w, int h, unsigned int seed)
 {
     if (w <= 0 || h <= 0) return 0;
 
-    unsigned char* rgb = (unsigned char*)malloc((size_t)w * h * 3);
+    unsigned char* rgb = heap_alloc((size_t)w * h * 3);
     if (!rgb) return 0;
-    fill_rgb(w, h, rgb, seed);
+    fill_pixels(w, h, 3, 1, rgb, seed);
 
     Buf b; buf_init(&b);
     char hdr[64];
@@ -148,9 +149,7 @@ int fixture_write_pgm(const char* name, int w, int h, unsigned int seed)
 
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
-            int r, g, bl, a;
-            fixture_expected_pixel(seed, x, y, &r, &g, &bl, &a);
-            unsigned char gray = (unsigned char)((r * 299 + g * 587 + bl * 114) / 1000);
+            unsigned char gray = (unsigned char)fixture_gray_at(seed, x, y);
             buf_append(&b, &gray, 1);
         }
 
@@ -164,23 +163,13 @@ int fixture_write_pgm(const char* name, int w, int h, unsigned int seed)
 /* TGA fixtures use stb_image_write's RLE writer, which stb_image reads back. */
 int fixture_write_tga(const char* name, int w, int h, unsigned int seed)
 {
-    unsigned char* rgba = (unsigned char*)malloc((size_t)w * h * 4);
+    unsigned char* rgba = heap_alloc((size_t)w * h * 4);
     if (!rgba) {
         util_set_error("fixture_write_tga: out of memory for %dx%d", w, h);
         return 0;
     }
 
-    for (int y = 0; y < h; ++y) {
-        for (int x = 0; x < w; ++x) {
-            int r, g, b, a;
-            fixture_expected_pixel(seed, x, y, &r, &g, &b, &a);
-            unsigned char* px = rgba + ((size_t)y * w + x) * 4;
-            px[0] = (unsigned char)r;
-            px[1] = (unsigned char)g;
-            px[2] = (unsigned char)b;
-            px[3] = (unsigned char)a;
-        }
-    }
+    fill_pixels(w, h, 4, 1, rgba, seed);
 
     char* path = fixture_path(name);
     int ok = stbi_write_tga(path, w, h, 4, rgba) != 0;
@@ -227,8 +216,7 @@ static int write_png_libpng(const char* path, int w, int h, int color_type,
                  PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
 
     /* png_write_png only re-emits IDAT that already exists in the info struct;
-       a fresh image has to go through png_write_image row by row, and that
-       requires the header to be written first. */
+       a fresh image is written row by row after the header. */
     int channels = 1;
     if (color_type == PNG_COLOR_TYPE_GRAY_ALPHA) channels = 2;
     else if (color_type == PNG_COLOR_TYPE_RGB)   channels = 3;
@@ -236,43 +224,22 @@ static int write_png_libpng(const char* path, int w, int h, int color_type,
 
     size_t row_bytes = ((size_t)w * (size_t)channels * (size_t)bit_depth + 7) / 8;
 
-    png_bytep* rows = (png_bytep*)malloc((size_t)h * sizeof(png_bytep));
-    if (!rows) {
-        fclose(f);
-        png_destroy_write_struct(&png, &info);
-        util_set_error("out of memory for the row table of %s", path);
-        return 0;
-    }
-    for (int y = 0; y < h; ++y) rows[y] = (png_bytep)(data + (size_t)y * row_bytes);
-
     png_write_info(png, info);
-    png_write_image(png, rows);
+    for (int y = 0; y < h; ++y)
+        png_write_row(png, (png_bytep)(data + (size_t)y * row_bytes));
     png_write_end(png, NULL);
-
-    free(rows);
 
     fclose(f);
     png_destroy_write_struct(&png, &info);
     return 1;
 }
 
-static unsigned int gray_of(int r, int g, int b)
-{
-    return (unsigned int)((r * 299 + g * 587 + b * 114) / 1000);
-}
-
 int fixture_write_png_gray(const char* name, int w, int h, unsigned int seed)
 {
     if (w <= 0 || h <= 0) return 0;
-    unsigned char* px = (unsigned char*)malloc((size_t)w * h);
+    unsigned char* px = heap_alloc((size_t)w * h);
     if (!px) return 0;
-
-    for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x) {
-            int r, g, b, a;
-            fixture_expected_pixel(seed, x, y, &r, &g, &b, &a);
-            px[(size_t)y * w + x] = (unsigned char)gray_of(r, g, b);
-        }
+    fill_pixels(w, h, 1, 1, px, seed);
 
     char* path = fixture_path(name);
     int ok = write_png_libpng(path, w, h, PNG_COLOR_TYPE_GRAY, 8, px);
@@ -290,19 +257,13 @@ unsigned int fixture_alpha_at(unsigned int seed, int x, int y)
 int fixture_write_png_alpha(const char* name, int w, int h, unsigned int seed)
 {
     if (w <= 0 || h <= 0) return 0;
-    unsigned char* px = (unsigned char*)malloc((size_t)w * h * 4);
+    unsigned char* px = heap_alloc((size_t)w * h * 4);
     if (!px) return 0;
 
+    fill_pixels(w, h, 4, 1, px, seed);
     for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x) {
-            int r, g, b, a;
-            fixture_expected_pixel(seed, x, y, &r, &g, &b, &a);
-            unsigned char* p = px + ((size_t)y * w + x) * 4;
-            p[0] = (unsigned char)r;
-            p[1] = (unsigned char)g;
-            p[2] = (unsigned char)b;
-            p[3] = (unsigned char)fixture_alpha_at(seed, x, y);
-        }
+        for (int x = 0; x < w; ++x)
+            px[((size_t)y * w + x) * 4 + 3] = (unsigned char)fixture_alpha_at(seed, x, y);
 
     char* path = fixture_path(name);
     int ok = write_png_rgba(path, w, h, px);
@@ -317,19 +278,11 @@ int fixture_write_png_alpha(const char* name, int w, int h, unsigned int seed)
 int fixture_write_png_clear(const char* name, int w, int h)
 {
     if (w <= 0 || h <= 0) return 0;
-    unsigned char* px = (unsigned char*)malloc((size_t)w * h * 4);
+    unsigned char* px = heap_alloc((size_t)w * h * 4);
     if (!px) return 0;
 
-    for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x) {
-            int r, g, b, a;
-            fixture_expected_pixel(1, x, y, &r, &g, &b, &a);
-            unsigned char* p = px + ((size_t)y * w + x) * 4;
-            p[0] = (unsigned char)r;
-            p[1] = (unsigned char)g;
-            p[2] = (unsigned char)b;
-            p[3] = 0;
-        }
+    fill_pixels(w, h, 4, 1, px, 1);
+    for (size_t i = 3; i < (size_t)w * h * 4; i += 4) px[i] = 0;
 
     char* path = fixture_path(name);
     int ok = write_png_rgba(path, w, h, px);
@@ -350,7 +303,7 @@ unsigned int fixture_png16_sample(unsigned int seed, int x, int y, int channel)
 int fixture_write_png_16(const char* name, int w, int h, unsigned int seed)
 {
     if (w <= 0 || h <= 0) return 0;
-    unsigned char* px = (unsigned char*)malloc((size_t)w * h * 6);
+    unsigned char* px = heap_alloc((size_t)w * h * 6);
     if (!px) return 0;
 
     for (int y = 0; y < h; ++y)
@@ -440,16 +393,9 @@ int fixture_write_psd(const char* name, int w, int h, unsigned int seed,
 int fixture_write_jpg_blocks(const char* name, int w, int h, unsigned int seed, int quality)
 {
     if (w <= 0 || h <= 0) return 0;
-    unsigned char* rgb = (unsigned char*)malloc((size_t)w * h * 3);
+    unsigned char* rgb = heap_alloc((size_t)w * h * 3);
     if (!rgb) return 0;
-
-    for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x) {
-            int r, g, b, a;
-            fixture_expected_pixel(seed, x / 8, y / 8, &r, &g, &b, &a);
-            size_t i = ((size_t)y * w + x) * 3;
-            rgb[i] = (unsigned char)r; rgb[i + 1] = (unsigned char)g; rgb[i + 2] = (unsigned char)b;
-        }
+    fill_pixels(w, h, 3, 8, rgb, seed);
 
     char* path = fixture_path(name);
     int ok = write_jpg_rgb(path, w, h, rgb, quality) != 0;
@@ -459,8 +405,11 @@ int fixture_write_jpg_blocks(const char* name, int w, int h, unsigned int seed, 
 }
 
 /* --------------------------------------------------------------------------
-   libjpeg's compressor: the only writer here that can emit a one-channel or
-   a four-channel JPEG. Samples are supplied in the order the file stores them.
+   libjpeg's compressor: the writer that can emit a one-channel or a
+   four-channel JPEG, and the one that compresses into memory so a preview
+   strip can be spliced into an APP1 marker. Samples are supplied in the order
+   the file stores them; with `out` the bytes go to that buffer instead of to
+   the file named by `path`.
    -------------------------------------------------------------------------- */
 
 typedef struct FixJpegErr {
@@ -484,12 +433,14 @@ static int fix_jpeg_silent(j_common_ptr cinfo, int msg_level)
     return 1;
 }
 
-static int write_jpg_channels(const char* path, int w, int h, int comps,
-                              const unsigned char* samples, int quality)
+static int write_jpg_libjpeg(const char* path, int w, int h, int comps,
+                             const unsigned char* samples, int quality, Buf* out)
 {
     struct jpeg_compress_struct cinfo;
     FixJpegErr err;
     FILE* f = NULL;
+    unsigned char* mem = NULL;
+    unsigned long mem_len = 0;
 
     cinfo.err = jpeg_std_error(&err.pub);
     err.pub.error_exit   = fix_jpeg_fail;
@@ -504,23 +455,36 @@ static int write_jpg_channels(const char* path, int w, int h, int comps,
     }
     jpeg_create_compress(&cinfo);
 
-    f = fopen(path, "wb");
-    if (!f) {
-        util_set_error("could not open %s for writing", path);
-        jpeg_destroy_compress(&cinfo);
-        return 0;
+    if (out) {
+        jpeg_mem_dest(&cinfo, &mem, &mem_len);
+    } else {
+        f = fopen(path, "wb");
+        if (!f) {
+            util_set_error("could not open %s for writing", path);
+            jpeg_destroy_compress(&cinfo);
+            return 0;
+        }
+        jpeg_stdio_dest(&cinfo, f);
     }
-    jpeg_stdio_dest(&cinfo, f);
 
     cinfo.image_width      = (JDIMENSION)w;
     cinfo.image_height     = (JDIMENSION)h;
     cinfo.input_components = comps;
-    cinfo.in_color_space   = (comps == 1) ? JCS_GRAYSCALE : JCS_CMYK;
+    cinfo.in_color_space   = (comps == 1) ? JCS_GRAYSCALE
+                             : (comps == 4) ? JCS_CMYK : JCS_RGB;
     jpeg_set_defaults(&cinfo);
     jpeg_set_quality(&cinfo, quality, TRUE);
 
     /* A CMYK file announces its ink convention with an Adobe APP14 marker. */
     cinfo.write_Adobe_marker = (comps == 4) ? TRUE : FALSE;
+
+    /* Sampling every component at every sample keeps each 8x8 block
+       independent, so the fixture's flat blocks survive the round trip. */
+    if (comps == 3)
+        for (int comp = 0; comp < cinfo.num_components; ++comp) {
+            cinfo.comp_info[comp].h_samp_factor = 1;
+            cinfo.comp_info[comp].v_samp_factor = 1;
+        }
 
     jpeg_start_compress(&cinfo, TRUE);
     for (int y = 0; y < h; ++y) {
@@ -529,32 +493,26 @@ static int write_jpg_channels(const char* path, int w, int h, int comps,
     }
     jpeg_finish_compress(&cinfo);
     jpeg_destroy_compress(&cinfo);
-    fclose(f);
-    return 1;
-}
+    if (f) fclose(f);
 
-/* The gray a grayscale fixture stores for (x,y): the seeded colour averaged. */
-unsigned int fixture_gray_at(unsigned int seed, int x, int y)
-{
-    int r, g, b, a;
-    fixture_expected_pixel(seed, x, y, &r, &g, &b, &a);
-    return (unsigned int)((r + g + b) / 3);
+    if (out) {
+        if (!mem) return 0;
+        buf_append(out, mem, (size_t)mem_len);
+        free(mem);
+    }
+    return 1;
 }
 
 int fixture_write_jpg_gray_blocks(const char* name, int w, int h,
                                   unsigned int seed, int quality)
 {
     if (w <= 0 || h <= 0) return 0;
-    unsigned char* gray = (unsigned char*)malloc((size_t)w * (size_t)h);
+    unsigned char* gray = heap_alloc((size_t)w * (size_t)h);
     if (!gray) return 0;
-
-    for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x)
-            gray[(size_t)y * (size_t)w + (size_t)x] =
-                (unsigned char)fixture_gray_at(seed, x / 8, y / 8);
+    fill_pixels(w, h, 1, 8, gray, seed);
 
     char* path = fixture_path(name);
-    int ok = write_jpg_channels(path, w, h, 1, gray, quality);
+    int ok = write_jpg_libjpeg(path, w, h, 1, gray, quality, NULL);
     free(path);
     free(gray);
     return ok;
@@ -589,23 +547,18 @@ int fixture_write_jpg_cmyk_blocks(const char* name, int w, int h,
                                   unsigned int seed, int quality)
 {
     if (w <= 0 || h <= 0) return 0;
-    unsigned char* cmyk = (unsigned char*)malloc((size_t)w * (size_t)h * 4);
+    unsigned char* cmyk = heap_alloc((size_t)w * (size_t)h * 4);
     if (!cmyk) return 0;
 
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
-            unsigned char s[4];
-            fixture_cmyk_block(seed, x / 8, y / 8, s);
-            size_t i = ((size_t)y * (size_t)w + (size_t)x) * 4;
-            cmyk[i]     = s[0];
-            cmyk[i + 1] = s[1];
-            cmyk[i + 2] = s[2];
-            cmyk[i + 3] = s[3];
+            unsigned char* p = cmyk + ((size_t)y * (size_t)w + (size_t)x) * 4;
+            fixture_cmyk_block(seed, x / 8, y / 8, p);
         }
     }
 
     char* path = fixture_path(name);
-    int ok = write_jpg_channels(path, w, h, 4, cmyk, quality);
+    int ok = write_jpg_libjpeg(path, w, h, 4, cmyk, quality, NULL);
     free(path);
     free(cmyk);
     return ok;
@@ -616,62 +569,6 @@ int fixture_write_jpg_cmyk_blocks(const char* name, int w, int h,
    libjpeg compresses into memory, so the thumbnail and the main picture can be
    assembled into one file: SOI, an APP1 marker holding a TIFF whose IFD points
    at the thumbnail strip, then the rest of the main JPEG. */
-
-static int write_jpg_rgb_mem(Buf* out, int w, int h, const unsigned char* rgb, int quality)
-{
-    struct jpeg_compress_struct cinfo;
-    FixJpegErr err;
-    unsigned char* dest = NULL;
-    unsigned long dest_len = 0;
-
-    cinfo.err = jpeg_std_error(&err.pub);
-    err.pub.error_exit   = fix_jpeg_fail;
-    err.pub.emit_message = fix_jpeg_silent;
-
-    if (setjmp(err.jump)) {
-        jpeg_destroy_compress(&cinfo);
-        return 0;
-    }
-    jpeg_create_compress(&cinfo);
-    jpeg_mem_dest(&cinfo, &dest, &dest_len);
-
-    cinfo.image_width      = (JDIMENSION)w;
-    cinfo.image_height     = (JDIMENSION)h;
-    cinfo.input_components = 3;
-    cinfo.in_color_space   = JCS_RGB;
-    jpeg_set_defaults(&cinfo);
-    jpeg_set_quality(&cinfo, quality, TRUE);
-    /* Sampling every component at every sample keeps each 8x8 block
-       independent, so the fixture's flat blocks survive the round trip. */
-    for (int comp = 0; comp < cinfo.num_components; ++comp) {
-        cinfo.comp_info[comp].h_samp_factor = 1;
-        cinfo.comp_info[comp].v_samp_factor = 1;
-    }
-
-    jpeg_start_compress(&cinfo, TRUE);
-    for (int y = 0; y < h; ++y) {
-        JSAMPROW row = (JSAMPROW)(rgb + (size_t)y * (size_t)w * 3);
-        jpeg_write_scanlines(&cinfo, &row, 1);
-    }
-    jpeg_finish_compress(&cinfo);
-    jpeg_destroy_compress(&cinfo);
-
-    if (!dest) return 0;
-    buf_append(out, dest, (size_t)dest_len);
-    free(dest);
-    return 1;
-}
-
-static void fill_block_rgb(int w, int h, unsigned char* rgb, unsigned int seed)
-{
-    for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x) {
-            int r, g, b, a;
-            fixture_expected_pixel(seed, x / 8, y / 8, &r, &g, &b, &a);
-            size_t i = ((size_t)y * w + x) * 3;
-            rgb[i] = (unsigned char)r; rgb[i + 1] = (unsigned char)g; rgb[i + 2] = (unsigned char)b;
-        }
-}
 
 static void put_le16(Buf* b, unsigned int v)
 {
@@ -699,20 +596,20 @@ int fixture_write_jpg_preview(const char* name, int w, int h, unsigned int seed,
 {
     if (w <= 0 || h <= 0 || tw <= 0 || th <= 0) return 0;
 
-    unsigned char* rgb_main  = (unsigned char*)malloc((size_t)w * (size_t)h * 3);
-    unsigned char* rgb_thumb = (unsigned char*)malloc((size_t)tw * (size_t)th * 3);
+    unsigned char* rgb_main  = heap_alloc((size_t)w * (size_t)h * 3);
+    unsigned char* rgb_thumb = heap_alloc((size_t)tw * (size_t)th * 3);
     if (!rgb_main || !rgb_thumb) { free(rgb_main); free(rgb_thumb); return 0; }
 
-    fill_block_rgb(w, h, rgb_main, seed);
-    fill_block_rgb(tw, th, rgb_thumb, tseed);
+    fill_pixels(w, h, 3, 8, rgb_main,  seed);
+    fill_pixels(tw, th, 3, 8, rgb_thumb, tseed);
 
     Buf main;  buf_init(&main);
     Buf thumb; buf_init(&thumb);
     Buf out;   buf_init(&out);
 
     int ok = 0;
-    if (write_jpg_rgb_mem(&main, w, h, rgb_main, quality) &&
-        write_jpg_rgb_mem(&thumb, tw, th, rgb_thumb, 100) && main.len > 2) {
+    if (write_jpg_libjpeg(NULL, w, h, 3, rgb_main,  quality, &main) &&
+        write_jpg_libjpeg(NULL, tw, th, 3, rgb_thumb, 100,   &thumb) && main.len > 2) {
         /* A marker's length word counts itself: the payload is the value minus
            two. The IFD body is 2 + 5*12 bytes and the "next IFD" field is 4
            more, so the strip starts at offset 74 of the TIFF - that is the
@@ -753,7 +650,6 @@ int fixture_write_jpg_preview(const char* name, int w, int h, unsigned int seed,
 /* Exact bytes - the media-type tests need files whose contents are known
    verbatim: truncated headers, a PNG under a .txt name, tiny text files. */
 int fixture_write_raw(const char* name, const void* data, size_t len)
-
 {
     char* path = fixture_path(name);
     int ok = heap_write_file(path, data, len) != 0;

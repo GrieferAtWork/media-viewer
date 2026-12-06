@@ -531,7 +531,6 @@ static void t5_7_main_thread_never_blocks(void)
     c0 = render_composite_count();
     id = media_load_request(path);
     expect(id != NULL, "the request for huge.ppm was not queued");
-    expect(loader_thread_alive(), "queueing a request did not start the loader thread");
     expect(loader_thread_id() != GetCurrentThreadId(),
            "the decode runs on the UI thread (%lu)", (unsigned long)loader_thread_id());
 
@@ -920,19 +919,19 @@ static void t5_13_request_records_are_freed(void)
     free(path);
 }
 
-void register_phase5_tests(void)
-{
-    test_register("T5.1", "thumbnail_first",              t5_1_thumbnail_first);
-    test_register("T5.2", "loading_overlay",              t5_2_loading_overlay);
-    test_register("T5.3", "no_overlay_for_fast",          t5_3_no_overlay_for_fast);
-    test_register("T5.4", "previous_stays",               t5_4_previous_stays);
-    test_register("T5.5", "cancel_on_navigate",           t5_5_cancel_on_navigate);
-    test_register("T5.6", "zoom_survives_promotion",      t5_6_zoom_survives_promotion);
-    test_register("T5.7", "main_thread_never_blocks",     t5_7_main_thread_never_blocks);
-    test_register("T5.8", "loader_is_reentrant",          t5_8_loader_is_reentrant);
-    test_register("T5.9", "psd_preview_first",            t5_9_psd_preview_first);
-    test_register("T5.10", "no_stage_from_cancelled",      t5_10_no_stage_from_cancelled_request);
-    test_register("T5.11", "overlay_by_nudge",            t5_11_overlay_comes_and_goes_by_nudge);
-    test_register("T5.12", "overlay_over_previous_media", t5_12_overlay_over_previous_media);
-    test_register("T5.13", "request_records_are_freed",   t5_13_request_records_are_freed);
-}
+const Test phase5_tests[] = {
+    { "T5.1", "thumbnail_first", t5_1_thumbnail_first },
+    { "T5.2", "loading_overlay", t5_2_loading_overlay },
+    { "T5.3", "no_overlay_for_fast", t5_3_no_overlay_for_fast },
+    { "T5.4", "previous_stays", t5_4_previous_stays },
+    { "T5.5", "cancel_on_navigate", t5_5_cancel_on_navigate },
+    { "T5.6", "zoom_survives_promotion", t5_6_zoom_survives_promotion },
+    { "T5.7", "main_thread_never_blocks", t5_7_main_thread_never_blocks },
+    { "T5.8", "loader_is_reentrant", t5_8_loader_is_reentrant },
+    { "T5.9", "psd_preview_first", t5_9_psd_preview_first },
+    { "T5.10", "no_stage_from_cancelled", t5_10_no_stage_from_cancelled_request },
+    { "T5.11", "overlay_by_nudge", t5_11_overlay_comes_and_goes_by_nudge },
+    { "T5.12", "overlay_over_previous_media", t5_12_overlay_over_previous_media },
+    { "T5.13", "request_records_are_freed", t5_13_request_records_are_freed },
+    { NULL, NULL, NULL },   /* end of table */
+};

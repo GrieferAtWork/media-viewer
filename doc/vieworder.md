@@ -8,12 +8,11 @@ The module holds a list and a cursor; whoever supplies the files seeds it.
 | entry point | behaviour |
 |---|---|
 | `vo_seed(paths, count, initial)` | replaces the list with heap copies of `paths`; the cursor lands on `initial` (or index 0 when it is not in the list); returns that index, -1 on failure |
-| `vo_count` / `vo_index` | list length, current position |
-| `vo_path(i)` / `vo_current_path()` | path at `i` (NULL out of range), path under the cursor |
+| `vo_index` | current position (-1 when the list is empty) |
+| `vo_current_path()` | path under the cursor |
 | `vo_find(path)` | index of a path, -1 when absent |
 | `vo_set_index(i)` | move the cursor; 0 when `i` is out of range |
 | `vo_has_prev` / `vo_has_next` | 1 when a neighbour exists. With **loop view-order** on, the ends wrap onto the opposite end. A list of one file has no neighbour: both are 0 whatever the config says |
-| `vo_prev_path` / `vo_next_path` | the neighbour, or NULL when there is none |
 | `vo_move(delta)` | advances by `delta`; returns the new path, NULL when there is no step to take |
 | `vo_clear` / `vo_shutdown` | release the list, cursor becomes -1 |
 

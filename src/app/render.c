@@ -13,14 +13,10 @@
 /* --------------------------------------------------------------------------
    Flicker-free rendering pipeline.
 
-   Two off-screen DIBs the size of the client area:
+   One off-screen DIB the size of the client area holds the scene:
 
-     stage   - the scene being composed (background, control-bar band, text)
-     visible - the scene that is currently on screen
-
-   render_stage() only ever touches the stage buffer. render_commit() publishes
-   it with one memcpy and copies it to the window with one BitBlt, so there is
-   never a half-drawn frame on screen: the visible buffer changes atomically.
+   render_stage() composes it; render_commit() copies it to the window with one
+   BitBlt, which is the only place the window's pixels change.
 
    Counters (composite / commit / blit) make the pipeline observable to the
    self-test suite: "exactly one render pass" is an assertion, not a guess.
@@ -29,12 +25,9 @@
    public Frame type is RGBA.
    -------------------------------------------------------------------------- */
 
-static HBITMAP        g_dib_visible = NULL;
-static HBITMAP        g_dib_stage   = NULL;
-static unsigned char* g_bits        = NULL;   /* what the window shows       */
-static unsigned char* g_stage       = NULL;   /* what is being composed      */
-static HDC            g_dc_visible  = NULL;
-static HDC            g_dc_stage    = NULL;
+static HBITMAP        g_dib   = NULL;
+static unsigned char* g_bits  = NULL;         /* the composed scene, BGRA    */
+static HDC            g_dc    = NULL;
 
 static int            g_buf_w       = 0;
 static int            g_buf_h       = 0;
@@ -53,11 +46,6 @@ static char*          g_font_name = NULL;     /* name the current g_font came fr
 
 static char*          g_status    = NULL;     /* heap allocated, no fixed length */
 
-static size_t buffer_bytes(void)
-{
-    return (size_t)g_buf_w * (size_t)g_buf_h * 4;
-}
-
 static HBITMAP make_dib(HDC ref_dc, unsigned char** out_bits)
 {
     BITMAPINFO bmi;
@@ -74,13 +62,10 @@ static HBITMAP make_dib(HDC ref_dc, unsigned char** out_bits)
 
 static void destroy_buffer(void)
 {
-    if (g_dc_visible) { DeleteDC(g_dc_visible);    g_dc_visible = NULL; }
-    if (g_dc_stage)   { DeleteDC(g_dc_stage);     g_dc_stage   = NULL; }
-    if (g_dib_visible){ DeleteObject(g_dib_visible); g_dib_visible = NULL; }
-    if (g_dib_stage)  { DeleteObject(g_dib_stage);   g_dib_stage  = NULL; }
-    g_bits   = NULL;
-    g_stage  = NULL;
-    g_buf_w  = g_buf_h = 0;
+    if (g_dc)  { DeleteDC(g_dc);       g_dc  = NULL; }
+    if (g_dib) { DeleteObject(g_dib);  g_dib = NULL; }
+    g_bits    = NULL;
+    g_buf_w   = g_buf_h = 0;
     g_pending = 0;
 }
 
@@ -94,24 +79,18 @@ static int create_buffer(int w, int h)
     g_buf_w = w;
     g_buf_h = h;
 
-    g_dib_visible = make_dib(ref, &g_bits);
+    g_dib = make_dib(ref, &g_bits);
 
-    /* The compatible DCs must be created before the reference DC is released:
+    /* The compatible DC must be created before the reference DC is released:
        a DC built from a released handle is invalid and silently breaks GDI
        text calls (GetTextExtentPoint32W returns 0). */
-    g_dc_visible = CreateCompatibleDC(ref);
-
-    if (g_dib_visible && g_dc_visible) {
-        SelectObject(g_dc_visible, g_dib_visible);
-        g_dib_stage = make_dib(ref, &g_stage);
-        g_dc_stage  = CreateCompatibleDC(ref);
-        if (g_dib_stage && g_dc_stage) SelectObject(g_dc_stage, g_dib_stage);
-    }
+    g_dc = CreateCompatibleDC(ref);
+    if (g_dib && g_dc) SelectObject(g_dc, g_dib);
 
     ReleaseDC(hwnd, ref);
 
-    if (!g_bits || !g_stage || !g_dc_visible || !g_dc_stage) {
-        util_set_error("could not allocate the %dx%d render buffers", w, h);
+    if (!g_bits || !g_dc) {
+        util_set_error("could not allocate the %dx%d render buffer", w, h);
         destroy_buffer();
         return 0;
     }
@@ -226,7 +205,7 @@ void render_set_status_text(const char* utf8)
 
 void render_stage(void)
 {
-    if (!g_stage) return;
+    if (!g_bits) return;
 
     /* A decode that finished since the last composite becomes the media item
        here. Only this thread composites, so the stage is taken on the thread
@@ -248,14 +227,14 @@ void render_stage(void)
     }
 
     /* Everything that is not media or UI is the display background. */
-    fill_band(g_stage, w, h, 0, h, c->display_bg[0], c->display_bg[1], c->display_bg[2]);
+    fill_band(g_bits, w, h, 0, h, c->display_bg[0], c->display_bg[1], c->display_bg[2]);
 
     /* Control-bar band: clamped to the client area, so a degenerate window
        (1x1) still renders instead of drawing outside its buffer. */
     int bar_top = ui_bar_composite_band(w, h);
 
     if (bar_top >= 0)
-        fill_band(g_stage, w, h, bar_top, h, c->bar_bg[0], c->bar_bg[1], c->bar_bg[2]);
+        fill_band(g_bits, w, h, bar_top, h, c->bar_bg[0], c->bar_bg[1], c->bar_bg[2]);
 
     /* The media area is everything above the band - the whole client area when
        the bar is hidden (visibility "never", or fullscreen). Placeholder and
@@ -265,10 +244,10 @@ void render_stage(void)
     /* The media item owns the area above the band: its pixels, or the error
        view that stands in for them. The status text is what shows when there
        is no media at all. */
-    int media_painted = media_composite(g_dc_stage, g_stage, w, media_bottom);
+    int media_painted = media_composite(g_dc, g_bits, w, media_bottom);
 
     if (!media_painted && wide && media_bottom > 0) {
-        HDC dc = g_dc_stage;
+        HDC dc = g_dc;
         SelectObject(dc, ensure_font());
         SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
         SetBkMode(dc, TRANSPARENT);
@@ -295,33 +274,28 @@ void render_stage(void)
     g_pending = 1;
 }
 
-/* Publish the staged scene: one memcpy makes the visible buffer the new scene
-   in a single step, then one BitBlt puts it on the window. */
+/* The composed scene reaches the window with a single BitBlt. */
 void render_commit(void)
 {
-    if (!g_bits) return;
-
-    if (g_pending) {
-        memcpy(g_bits, g_stage, buffer_bytes());
-        g_pending = 0;
-        g_commit_count++;
-    }
+    if (!g_pending || !g_bits) return;
 
     HWND hwnd = window_handle();
     if (!hwnd) return;
 
     HDC dc = GetDC(hwnd);
     if (dc) {
-        BitBlt(dc, 0, 0, g_buf_w, g_buf_h, g_dc_visible, 0, 0, SRCCOPY);
+        BitBlt(dc, 0, 0, g_buf_w, g_buf_h, g_dc, 0, 0, SRCCOPY);
         ReleaseDC(hwnd, dc);
         g_blit_count++;
     }
+    g_pending = 0;
+    g_commit_count++;
 }
 
 void render_paint(HDC dc)
 {
     if (!g_bits || !dc) return;
-    BitBlt(dc, 0, 0, g_buf_w, g_buf_h, g_dc_visible, 0, 0, SRCCOPY);
+    BitBlt(dc, 0, 0, g_buf_w, g_buf_h, g_dc, 0, 0, SRCCOPY);
     g_blit_count++;
 }
 
@@ -329,9 +303,10 @@ void render_paint(HDC dc)
    Progressive refinement of a linear downsample.
 
    media_composite() paints the nearest sample of a linear downsample and queues
-   the exact averages, produced one screen row at a time into the stage buffer.
-   The window shows the fast picture until the pass finishes; the finished picture
-   is published by a single render_commit(). Nothing is drawn half-way on screen.
+   the exact averages, produced one screen row at a time into the composite
+   buffer. A finished pass is published by a single render_commit(); an
+   interrupted one is recomposited by the next repaint, reusing the cells the
+   previous view already sampled.
 
    Each row checks whether UI input is waiting: if it is, the pass stops, the
    message loop handles the input, and the next repaint resumes it with the camera
@@ -366,7 +341,7 @@ void render_refine(void)
             return;
         }
 
-        int cells = media_refine_row(y, g_stage, g_buf_w);
+        int cells = media_refine_row(y, g_bits, g_buf_w);
         if (cells) {
             g_refine_rows++;
             sampled += cells;
@@ -441,11 +416,11 @@ Frame* frame_capture(void)
         return NULL;
     }
 
-    Frame* f = (Frame*)malloc(sizeof(Frame));
+    Frame* f = (Frame*)heap_alloc(sizeof(Frame));
     if (!f) return NULL;
     f->w = w;
     f->h = h;
-    f->rgba = (unsigned char*)malloc((size_t)w * h * 4);
+    f->rgba = (unsigned char*)heap_alloc((size_t)w * h * 4);
     if (!f->rgba) {
         free(f);
         util_set_error("frame_capture: out of memory for a %dx%d frame", w, h);
@@ -478,18 +453,5 @@ int frame_px(const Frame* f, int x, int y, int* r, int* g, int* b, int* a)
     if (g) *g = f->rgba[i + 1];
     if (b) *b = f->rgba[i + 2];
     if (a) *a = f->rgba[i + 3];
-    return 1;
-}
-
-int frame_region_is(const Frame* f, int x0, int y0, int x1, int y1,
-                    int r, int g, int b, int a)
-{
-    if (!f || x1 < x0 || y1 < y0) return 0;
-    for (int y = y0; y <= y1; ++y)
-        for (int x = x0; x <= x1; ++x) {
-            int pr, pg, pb, pa;
-            if (!frame_px(f, x, y, &pr, &pg, &pb, &pa)) return 0;
-            if (pr != r || pg != g || pb != b || pa != a) return 0;
-        }
     return 1;
 }

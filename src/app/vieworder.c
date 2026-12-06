@@ -49,14 +49,7 @@ int vo_seed(const char** paths, int count, const char* initial)
     return g_index;
 }
 
-int vo_count(void)  { return g_count; }
 int vo_index(void)  { return g_index; }
-
-const char* vo_path(int i)
-{
-    if (i < 0 || i >= g_count) return NULL;
-    return g_paths[i];
-}
 
 const char* vo_current_path(void)
 {
@@ -89,20 +82,6 @@ int vo_has_next(void)
 {
     if (g_count <= 1) return 0;
     return g_index < g_count - 1 || config()->loop_vieworder;
-}
-
-const char* vo_prev_path(void)
-{
-    if (g_count <= 1 || g_index < 0) return NULL;
-    if (g_index > 0) return g_paths[g_index - 1];
-    return config()->loop_vieworder ? g_paths[g_count - 1] : NULL;
-}
-
-const char* vo_next_path(void)
-{
-    if (g_count <= 1 || g_index < 0) return NULL;
-    if (g_index < g_count - 1) return g_paths[g_index + 1];
-    return config()->loop_vieworder ? g_paths[0] : NULL;
 }
 
 const char* vo_move(int delta)

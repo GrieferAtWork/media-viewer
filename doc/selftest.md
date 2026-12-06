@@ -1,6 +1,6 @@
 # Self-test catalogue
 
-Every registered test ID, grouped by phase. IDs are never removed; the notes at
+Every test ID, grouped by phase. IDs are never removed; the notes at
 the bottom state what each one asserts.
 
 Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
@@ -54,9 +54,9 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T7.31 | the ink is dark on a light face and light on a dark one; when the configured colour is within 64 luminance of the face, black or white is used |
 | T7.32 | each bar button paints its command's glyph centred in the box its size allows (2 logical px clear of the frame): ink exactly where the mask has coverage, face untouched where it does not |
 | T7.33 | a disabled button is painted with the disabled face and still shows its glyph |
-| T7.34 | an entry's measured size equals its drawn size; the 20 logical px glyph sits in the left margin, vertically centred, and the label is painted to its right; the widest entry has the longest label |
+| T7.34 | the 20 logical px glyph of an entry sits in the left margin, vertically centred in its measured size, and the label is painted to its right; the widest entry has the longest label |
 | T7.35 | `ui-font-size` 10 against 28 changes an entry's measured width; the glyph size stays the same |
-| T7.36 | rendering every button and menu entry five times and reading every mask leaves the process's GDI object count unchanged |
+| T7.36 | painting every button and menu entry five times and reading every mask leaves the process's GDI object count unchanged |
 
 ## Assertion notes
 

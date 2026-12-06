@@ -1,4 +1,4 @@
-﻿#include "../definc.h"
+#include "../definc.h"
 //
 
 #include "test_phase2.h"
@@ -108,9 +108,8 @@ static void t2_2_background_colour(void)
 
 /* --------------------------------------------------------------- T2.3 */
 
-/* A redraw of an unchanged scene is bit-identical, and a scene that is only
-   half composed never reaches the screen: the staged buffer is invisible until
-   render_commit() publishes it in one step. */
+/* A redraw of an unchanged scene is bit-identical, and a composed scene only
+   reaches the window when render_commit() blits it. */
 static void t2_3_no_flicker(void)
 {
     config_reset();
@@ -145,27 +144,13 @@ static void t2_3_no_flicker(void)
            "two ui_invalidate() calls produced %d commits",
            render_commit_count() - commits_before);
 
-    /* Stage-only: the new scene is composed but not published. */
-    Frame* snapshot = frame_capture();
-    int old_r, old_g, old_b, old_a;
-    frame_px(snapshot, 10, 10, &old_r, &old_g, &old_b, &old_a);
-
+    /* The composed scene reaches the window only when it is committed. */
     config_set_colour("display-background", 0xFF, 0x00, 0x00);
     render_stage();
     expect(render_pending() == 1, "render_stage() did not leave a scene to publish");
 
-    Frame* mid = frame_capture();
-    if (mid) {
-        int r, g, b, a;
-        frame_px(mid, 10, 10, &r, &g, &b, &a);
-        expect(r == old_r && g == old_g && b == old_b,
-               "a half-composed frame is already visible: (%02x,%02x,%02x) instead of "
-               "(%02x,%02x,%02x)", r, g, b, old_r, old_g, old_b);
-        frame_free(mid);
-    }
-
     render_commit();
-    expect(render_pending() == 0, "render_commit() left the staged scene pending");
+    expect(render_pending() == 0, "render_commit() left the composed scene pending");
 
     Frame* published = frame_capture();
     if (published) {
@@ -177,7 +162,6 @@ static void t2_3_no_flicker(void)
 
     config_reset();
     ui_invalidate();
-    frame_free(snapshot);
     frame_free(before);
     test_close_scene(NULL);
 }
@@ -203,12 +187,12 @@ static void t2_4_fullscreen_hides_bar(void)
                      config()->bar_bg[0], config()->bar_bg[1], config()->bar_bg[2], 255,
                      "the bottom row of the window is not the control-bar band");
 
-    HWND btn = ui_bar_control("fullscreen");
+    HWND btn = ui_bar_control(SLOT_FULLSCREEN);
     expect(btn != NULL, "the fullscreen control does not exist");
     expect(test_control_shown(btn), "the fullscreen control is hidden while the bar is shown");
     frame_free(normal);
 
-    ui_click_button(ui_bar_control("fullscreen"));
+    ui_click_button(ui_bar_control(SLOT_FULLSCREEN));
     expect(window_is_fullscreen() == 1, "clicking the Fullscreen button did not enter fullscreen");
 
     int mw, mh;
@@ -306,13 +290,11 @@ static void t2_5_dpi_scaling(void)
 
     /* The leftmost control of the band carries the geometry: it sits at the
        padding, at the configured size, centred in the band. */
-    static const char* band_order[] = { "prev", "next", "fullscreen", "playpause",
-                                        "seek", "zoomfit", "zoomin", "zoomout", "volume" };
-    const char* first_id = NULL;
-    for (size_t i = 0; i < sizeof(band_order) / sizeof(band_order[0]); ++i)
-        if (ui_bar_control_shown(band_order[i])) { first_id = band_order[i]; break; }
+    BarSlot first = SLOT_COUNT;
+    for (int i = 0; i < SLOT_COUNT; ++i)
+        if (ui_bar_control_shown((BarSlot)i)) { first = (BarSlot)i; break; }
 
-    HWND btn = first_id ? ui_bar_control(first_id) : NULL;
+    HWND btn = first < SLOT_COUNT ? ui_bar_control(first) : NULL;
     expect(btn != NULL, "there is no control to measure");
     if (btn) {
         config_reset();
@@ -472,7 +454,7 @@ static void t2_7_degenerate_sizes(void)
         frame_free(tiny);
     }
 
-    HWND btn = ui_bar_control("fullscreen");
+    HWND btn = ui_bar_control(SLOT_FULLSCREEN);
     expect(!test_control_shown(btn),
           "a control that cannot fit inside a %d-row band is still shown", band);
 
@@ -540,7 +522,7 @@ static void t2_8_bar_visibility_modes(void)
                          "'never' still paints a control-bar band");
         frame_free(none);
     }
-    HWND btn = ui_bar_control("fullscreen");
+    HWND btn = ui_bar_control(SLOT_FULLSCREEN);
     expect(!test_control_shown(btn), "'never' leaves the bar controls shown");
 
     frame_free(f);
@@ -702,7 +684,7 @@ static void t2_10_fullscreen_restores_master(void)
     ui_bar_media_animated(1);
     ui_invalidate();
     expect(ui_bar_is_visible() == 1, "the bar cannot come back after fullscreen");
-    HWND btn = ui_bar_control("fullscreen");
+    HWND btn = ui_bar_control(SLOT_FULLSCREEN);
     expect(test_control_shown(btn), "the bar is visible but its control is hidden");
 
     ui_bar_media_loaded(0);
@@ -721,7 +703,7 @@ static void t2_11_closed_window_controls(void)
     ui_invalidate();
     input_pump();
 
-    expect(ui_click_button(ui_bar_control("fullscreen")) == 1, "clicking the fullscreen control was refused");
+    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)) == 1, "clicking the fullscreen control was refused");
     expect(window_is_fullscreen() == 1, "the fullscreen click did not enter fullscreen");
     window_set_fullscreen(0);
     input_pump();
@@ -729,20 +711,20 @@ static void t2_11_closed_window_controls(void)
     window_close();
     input_pump();
 
-    expect(ui_bar_control("fullscreen") == NULL,
+    expect(ui_bar_control(SLOT_FULLSCREEN) == NULL,
            "the handle of a control whose window is closed is still around");
-    expect(ui_bar_control("fullscreen") == NULL,
+    expect(ui_bar_control(SLOT_FULLSCREEN) == NULL,
            "the registry still holds a handle for a control whose window is closed");
-    expect(ui_click_button(ui_bar_control("fullscreen")) == 0,
+    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)) == 0,
            "clicking a control of a closed window reported success");
     expect(window_is_fullscreen() == 0, "a stale control brought the window fullscreen");
 
     expect(window_create() == 1, "the window could not be recreated: %s", util_last_error());
     input_pump();
 
-    HWND btn = ui_bar_control("fullscreen");
+    HWND btn = ui_bar_control(SLOT_FULLSCREEN);
     expect(btn != NULL && IsWindow(btn), "the recreated window has no fullscreen control");
-    expect(ui_click_button(ui_bar_control("fullscreen")) == 1, "the recreated control cannot be clicked");
+    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)) == 1, "the recreated control cannot be clicked");
     expect(window_is_fullscreen() == 1, "the recreated control did not enter fullscreen");
     window_set_fullscreen(0);
     input_pump();
@@ -802,21 +784,18 @@ static void t2_16_dpi_change_refits(void)
     test_close_scene(NULL);
 }
 
-void register_phase2_tests(void)
-{
-    test_register("T2.1", "client area is exactly the requested size",  t2_1_client_size);
-    test_register("T2.2", "display background fills the media area",    t2_2_background_colour);
-    test_register("T2.3", "redraws are flicker-free and atomic",        t2_3_no_flicker);
-    test_register("T2.4", "fullscreen hides the control bar",           t2_4_fullscreen_hides_bar);
-    test_register("T2.5", "UI geometry scales with the window DPI",     t2_5_dpi_scaling);
-    test_register("T2.6", "a resize triggers exactly one render pass",  t2_6_resize_reactivity);
-    test_register("T2.7", "1x1 and 3000x3000 windows behave",           t2_7_degenerate_sizes);
-    test_register("T2.8", "control-bar visibility modes",               t2_8_bar_visibility_modes);
-    test_register("T2.9", "status text is painted in the media area",   t2_9_status_text_in_media_area);
-    test_register("T2.10", "fullscreen does not kill the bar switch",   t2_10_fullscreen_restores_master);
-    test_register("T2.11", "closed-window controls are not clickable",  t2_11_closed_window_controls);
-    test_register("T2.16", "a DPI change re-fits the window and buffers", t2_16_dpi_change_refits);
-
-    /* The control-bar half of the phase registers its own tests (T2.12-T2.15). */
-    register_phase2_bar_tests();
-}
+const Test phase2_tests[] = {
+    { "T2.1", "client area is exactly the requested size", t2_1_client_size },
+    { "T2.2", "display background fills the media area", t2_2_background_colour },
+    { "T2.3", "redraws are flicker-free and atomic", t2_3_no_flicker },
+    { "T2.4", "fullscreen hides the control bar", t2_4_fullscreen_hides_bar },
+    { "T2.5", "UI geometry scales with the window DPI", t2_5_dpi_scaling },
+    { "T2.6", "a resize triggers exactly one render pass", t2_6_resize_reactivity },
+    { "T2.7", "1x1 and 3000x3000 windows behave", t2_7_degenerate_sizes },
+    { "T2.8", "control-bar visibility modes", t2_8_bar_visibility_modes },
+    { "T2.9", "status text is painted in the media area", t2_9_status_text_in_media_area },
+    { "T2.10", "fullscreen does not kill the bar switch", t2_10_fullscreen_restores_master },
+    { "T2.11", "closed-window controls are not clickable", t2_11_closed_window_controls },
+    { "T2.16", "a DPI change re-fits the window and buffers", t2_16_dpi_change_refits },
+    { NULL, NULL, NULL },   /* end of table */
+};

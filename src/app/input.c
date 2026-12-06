@@ -31,7 +31,6 @@ int input_binding_for_key(int vk)
 /* ------------------------------------------------------------- observables */
 
 static int g_command_counts[CMD_COUNT];
-static int g_last_command = CMD_NONE;
 
 static int g_cursor_x = 0, g_cursor_y = 0;
 static int g_wheel_accum = 0;
@@ -49,7 +48,6 @@ int input_command_exec_count(int cmd)
     return g_command_counts[cmd];
 }
 
-int input_last_command(void)   { return g_last_command; }
 int input_cursor_x(void)       { return g_cursor_x; }
 int input_cursor_y(void)       { return g_cursor_y; }
 int input_wheel_accum(void)    { return g_wheel_accum; }
@@ -69,7 +67,6 @@ void input_execute_command(Command cmd)
 {
     if (cmd == CMD_NONE) return;
 
-    g_last_command = (int)cmd;
     g_command_counts[(int)cmd]++;
 
     switch (cmd) {

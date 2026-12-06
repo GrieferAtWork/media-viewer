@@ -35,10 +35,10 @@ fit → fill → 100% → fit and clears the pan.
 
 Two limits keep the arithmetic exact:
 
-- **`ZOOM_MAG_LIMIT` (1<<30)**: when a numerator or denominator grows past it,
-  `transform_quantise()` re-expresses the ratio with a denominator of at most
-  `ZOOM_QUOT_DEN` (1000). A ratio that is itself past the limit is capped, since
-  no zoom beyond it can be displayed.
+- **`ZOOM_MAG_LIMIT` (1<<30)**: when a numerator or denominator grows past it, the
+  ratio is re-expressed with a denominator of at most `ZOOM_QUOT_DEN` (1000). A
+  ratio that is itself past the limit is capped, since no zoom beyond it can be
+  displayed.
 - **`DISPLAY_LIMIT` (1<<27)**: a displayed side never exceeds it. Past that point
   the visible pixels are identical - only the clipped rect is ever sampled - and
   a destination cell's weights (which add up to the displayed area, times at most

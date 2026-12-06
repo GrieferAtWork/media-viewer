@@ -42,12 +42,12 @@ no magic, so it must never override a real extension.
 
 | Bytes | Format | Notes |
 |---|---|---|
-| `BM` | bmp | complete at 26 bytes |
+| `BM` | bmp | needs 26 bytes |
 | `89 50 4E 47 0D 0A 1A 0A` | png | |
 | `FF D8 FF` | jpg | |
 | `GIF87a` / `GIF89a` | gif | |
 | `8BPS` | psd | |
-| `1A 45 DF A3` | mkv | EBML top-level tag; complete when the header carries its size and `DocType` (16 bytes) |
+| `1A 45 DF A3` | mkv | EBML top-level tag; 16 bytes are the minimum trustworthy header |
 | `ftyp` at offset 4 | mp4 | also covers `.mov` |
 | `RIFF` + `AVI ` at offset 8 | avi | |
 | `FLV` | flv | |
@@ -75,8 +75,8 @@ Text has no magic: the rule is a pattern test, not a signature:
 ## Truncation
 
 `min_header_bytes()` gives the number of bytes each format needs before its
-header is trustworthy. When the readable head is shorter, `header.complete` is
-0 and the detail text says `the header is truncated (N of M bytes readable)`.
+header is trustworthy. When the readable head is shorter, the detail text says
+`the header is truncated (N of M bytes readable)`.
 An empty file is reported as `the file is empty`. Detection still reports the
 format, so the error view can name it; the decode error text comes from the
 loader.

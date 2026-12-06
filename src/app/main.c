@@ -21,15 +21,6 @@
 #include "util.h"
 
 #include "tests/test_core.h"
-#include "tests/test_phase0.h"
-#include "tests/test_phase1.h"
-#include "tests/test_phase2.h"
-#include "tests/test_phase3.h"
-#include "tests/test_phase4.h"
-#include "tests/test_phase4_5.h"
-#include "tests/test_phase5.h"
-#include "tests/test_phase6.h"
-#include "tests/test_phase7.h"
 #include "tests/fixtures.h"
 
 /* Exit codes: 0 = passed, 1 = assertion failure, 2 = bad usage/no test
@@ -100,15 +91,6 @@ static int run_selftest(int list, int phase, const char* only)
         char* selftest_config = heap_join_path(selftest_dir(), "config.ini");
         config_set_path(selftest_config);
         free(selftest_config);
-        register_phase0_tests();
-        register_phase1_tests();
-        register_phase2_tests();
-        register_phase3_tests();
-        register_phase4_tests();
-        register_phase4_5_tests();
-        register_phase5_tests();
-        register_phase6_tests();
-    register_phase7_tests();
 
         if (list) {
             test_list();
@@ -170,14 +152,14 @@ int main(int argc, char** argv)
     for (int i = 1; i < argc; ++i) {
         const char* a = argv[i];
 
-        if (strcmp(a, "-selftest") == 0 || strcmp(a, "--selftest") == 0) {
+        if (strcmp(a, "--selftest") == 0) {
             selftest = 1;
-        } else if (strcmp(a, "-list") == 0 || strcmp(a, "--list") == 0) {
+        } else if (strcmp(a, "--list") == 0) {
             list = 1;
-        } else if (strcmp(a, "-only") == 0 || strcmp(a, "--only") == 0) {
+        } else if (strcmp(a, "--only") == 0) {
             if (i + 1 >= argc) { printf("--only needs a test id\n"); return 2; }
             only = argv[++i];
-        } else if (strcmp(a, "-phase") == 0 || strcmp(a, "--phase") == 0) {
+        } else if (strcmp(a, "--phase") == 0) {
             if (i + 1 >= argc) { printf("--phase needs a number\n"); return 2; }
             char* end = NULL;
             long p = strtol(argv[++i], &end, 10);
@@ -186,7 +168,7 @@ int main(int argc, char** argv)
                 return 2;
             }
             phase = (int)p;
-        } else if (strcmp(a, "-perf-log") == 0 || strcmp(a, "--perf-log") == 0) {
+        } else if (strcmp(a, "--perf-log") == 0) {
             perf_trace_enabled = 1;
         } else if (a[0] == '-') {
             printf("unknown option: %s\n", a);
@@ -218,7 +200,7 @@ int main(int argc, char** argv)
         const char* alone[1] = { initial_file };
         vo_seed(alone, 1, initial_file);
         render_set_status_text(initial_file);
-        media_show(initial_file);        /* decoded on the loader thread       */
+        media_load_request(initial_file);  /* decoded on the loader thread       */
     }
 
     ui_invalidate();

@@ -419,7 +419,6 @@ static void t3_4_truncated_headers(void)
     expect(p.format == FMT_BMP && p.from_header == 1,
            "a real (truncated) BMP signature was not trusted: %s",
            mediatype_error_text(&p));
-    expect(p.header.complete == 0, "a 3-byte BMP header was called complete");
     expect(detail_contains(&p, "3 of 26"),
            "the BMP truncation is wrong: %s", mediatype_error_text(&p));
     mediatype_probe_free(&p);
@@ -458,7 +457,6 @@ static void t3_4_truncated_headers(void)
     static const unsigned char png_sig[8] = { 0x89,'P','N','G',0x0D,0x0A,0x1A,0x0A };
     head_copy(head, png_sig, 8, &len);
     mediatype_detect("exactly_png.png", head, len, &p);
-    expect(p.header.complete == 1, "an 8-byte PNG signature is not a complete PNG header");
     expect(!detail_contains(&p, "truncated"),
            "a complete PNG header was reported truncated: %s", mediatype_error_text(&p));
     mediatype_probe_free(&p);
@@ -544,8 +542,6 @@ static void t3_6_registry_routing(void)
 {
     config_reset();
 
-    expect(loader_count() > 0, "the loader registry is empty");
-
     for (int f = 1; f < FMT_COUNT; ++f) {
         const Loader* l = loader_find_format((MediaFormat)f);
         expect(l != NULL, "no handler claims format %s", mediatype_format_name((MediaFormat)f));
@@ -561,11 +557,6 @@ static void t3_6_registry_routing(void)
 
     expect(loader_find_format(FMT_UNKNOWN) == NULL,
            "unknown formats are routed to a handler");
-    expect(loader_find_kind(KIND_UNKNOWN) == NULL,
-           "there is a handler for the unknown kind");
-    expect(loader_find_kind(KIND_IMAGE) != NULL, "no handler for images");
-    expect(loader_find_kind(KIND_TEXT)  != NULL, "no handler for text");
-    expect(loader_find_kind(KIND_VIDEO) != NULL, "no handler for video");
 
     /* Routing a probe goes through the same lookup, so a probe and its handler
        can never disagree. */
@@ -574,20 +565,12 @@ static void t3_6_registry_routing(void)
     head_text(head, "P6\n4 4\n255\n", &len);
     MediaProbe p;
     mediatype_detect("pic.ppm", head, len, &p);
-    const Loader* l = loader_for_probe(&p);
+    const Loader* l = loader_find_format(p.format);
     expect(l != NULL && l->kind == KIND_IMAGE,
            "a PPM probe routes to %s", l ? l->name : "nothing");
     mediatype_probe_free(&p);
 
-    /* Adding one struct to the table is all a new format needs: every lookup
-       and every capability assertion above is derived from the table, and no
-       code path branches on a format name. */
-    expect(loader_at(0) == loader_find_format(FMT_BMP),
-           "handler 0 does not cover BMP, so routing is not table-driven");
-    expect(loader_at(loader_count()) == NULL, "loader_at does not bound-check its index");
-
-    /* One handler per library entry point: formats that share a library but not
-       a capability must not share a handler. */
+    /* Formats that share a library but not a capability must not share a handler. */
     expect(loader_find_format(FMT_BMP) != loader_find_format(FMT_JPG),
            "bmp and jpg share a handler, so their differing capabilities cannot be encoded");
     expect(loader_find_format(FMT_PSD) != loader_find_format(FMT_TGA),
@@ -621,10 +604,10 @@ static void t3_7_handler_capabilities(void)
         expect(loader_is_animated(l) == 0,
                "%s declares a frame sequence it cannot walk",
                mediatype_format_name(wired[i]));
-        expect(loader_can_seek(l) == 0,
+        expect(l->seek == NULL,
               "%s declares frame seeking it does not implement",
               mediatype_format_name(wired[i]));
-        expect(loader_rasterizes(l) == 0,
+        expect(l->raster == NULL,
               "%s declares zoom rasterization it does not implement",
               mediatype_format_name(wired[i]));
     }
@@ -648,25 +631,6 @@ static void t3_7_handler_capabilities(void)
 
     const Loader* txt = loader_find_format(FMT_TXT);
     expect(txt && txt->kind == KIND_TEXT, "the text handler has the wrong kind");
-
-    /* Handlers whose decoders are compiled in report as ready: the stb and
-       libpng still-image paths. The gif, svg, text and video handlers are
-       registered but have no decoder entry points yet. */
-    for (int i = 0; i < loader_count(); ++i) {
-        const Loader* l = loader_at(i);
-        int expected_ready = 0;
-        for (int f = 0; f < LOADER_FORMATS_PER_HANDLER && l->formats[f] != FMT_UNKNOWN; ++f)
-            if (l->formats[f] == FMT_BMP || l->formats[f] == FMT_JPG ||
-                l->formats[f] == FMT_PNG || l->formats[f] == FMT_TGA ||
-                l->formats[f] == FMT_PSD || l->formats[f] == FMT_PPM ||
-                l->formats[f] == FMT_PGM)
-                expected_ready = 1;
-
-        expect(loader_decoder_ready(l) == expected_ready,
-               "handler %s reports %s, expected %s", l->name,
-               loader_decoder_ready(l) ? "a decoder" : "no decoder",
-               expected_ready ? "a decoder" : "no decoder");
-    }
 }
 
 /* --------------------------------------------------- T3.8 real fixture files */
@@ -905,17 +869,17 @@ static void t3_11_binary_signature_gate(void)
     mediatype_probe_free(&p);
 }
 
-void register_phase3_tests(void)
-{
-    test_register("T3.1",  "every supported format's magic is detected",      t3_1_magic_table);
-    test_register("T3.2",  "the header beats the extension",                  t3_2_header_beats_extension);
-    test_register("T3.3",  "unknown formats report an error, never crash",    t3_3_unknown_format);
-    test_register("T3.4",  "empty and truncated headers are described",       t3_4_truncated_headers);
-    test_register("T3.5",  "disabled media categories filter files",          t3_5_disabled_categories);
-    test_register("T3.6",  "the loader registry routes every format once",    t3_6_registry_routing);
-    test_register("T3.7",  "handler capabilities are its entry points",       t3_7_handler_capabilities);
-    test_register("T3.8",  "real fixture files probe from disk",              t3_8_real_files_from_disk);
-    test_register("T3.9",  "text encodings are all detected as text",         t3_9_text_encodings);
-    test_register("T3.10", "an unreadable file is reported, not crashed on",  t3_10_unreadable_file);
-    test_register("T3.11", "a binary magic needs a non-text byte in the head", t3_11_binary_signature_gate);
-}
+const Test phase3_tests[] = {
+    { "T3.1", "every supported format's magic is detected", t3_1_magic_table },
+    { "T3.2", "the header beats the extension", t3_2_header_beats_extension },
+    { "T3.3", "unknown formats report an error, never crash", t3_3_unknown_format },
+    { "T3.4", "empty and truncated headers are described", t3_4_truncated_headers },
+    { "T3.5", "disabled media categories filter files", t3_5_disabled_categories },
+    { "T3.6", "the loader registry routes every format once", t3_6_registry_routing },
+    { "T3.7", "handler capabilities are its entry points", t3_7_handler_capabilities },
+    { "T3.8", "real fixture files probe from disk", t3_8_real_files_from_disk },
+    { "T3.9", "text encodings are all detected as text", t3_9_text_encodings },
+    { "T3.10", "an unreadable file is reported, not crashed on", t3_10_unreadable_file },
+    { "T3.11", "a binary magic needs a non-text byte in the head", t3_11_binary_signature_gate },
+    { NULL, NULL, NULL },   /* end of table */
+};

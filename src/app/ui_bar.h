@@ -10,15 +10,15 @@
    ui_bar.c - the control bar: real GDI child windows laid out inside a band
    at the bottom of the client area.
 
-   | control     | class      | id          | shown when                    |
+   | control     | class      | slot          | shown when                    |
    |-------------|------------|-------------|-------------------------------|
-   | Prev / Next | BUTTON     | prev/next   | the bar is visible            |
-   | Fullscreen  | BUTTON     | fullscreen  | the bar is visible            |
-   | Play/Pause  | BUTTON     | playpause   | the media animates            |
-   | Seek        | SCROLLBAR  | seek        | the media animates            |
-   | Zoom cycle  | BUTTON     | zoomfit     | the media is not pure text    |
-   | Zoom in/out | BUTTON     | zoomin/out  | the media is not pure text    |
-   | Volume      | SCROLLBAR  | volume      | the media has an audio track  |
+   | Prev / Next | BUTTON     | PREV/NEXT   | the bar is visible            |
+   | Fullscreen  | BUTTON     | FULLSCREEN  | the bar is visible            |
+   | Play/Pause  | BUTTON     | PLAYPAUSE   | the media animates            |
+   | Seek        | SCROLLBAR  | SEEK        | the media animates            |
+   | Zoom cycle  | BUTTON     | ZOOMFIT     | the media is not pure text    |
+   | Zoom in/out | BUTTON     | ZOOMIN/OUT  | the media is not pure text    |
+   | Volume      | SCROLLBAR  | VOLUME      | the media has an audio track  |
 
    Buttons are BS_OWNERDRAW: Windows owns the control, while the frame and the
     glyph of the command it carries are painted here. The window text of a
@@ -41,7 +41,7 @@
    -------------------------------------------------------------------------- */
 
 /* The band's controls, left to right. A control's WM_COMMAND id is slot + 1. */
-enum BarSlot {
+typedef enum BarSlot {
     SLOT_PREV,
     SLOT_NEXT,
     SLOT_FULLSCREEN,
@@ -52,7 +52,7 @@ enum BarSlot {
     SLOT_ZOOMOUT,
     SLOT_VOLUME,
     SLOT_COUNT
-};
+} BarSlot;
 
 /* The hMenu/WM_COMMAND id of a band slot. */
 #define UI_BAR_CONTROL_ID(slot) ((slot) + 1)
@@ -108,26 +108,21 @@ int  ui_bar_volume(void);
 int  ui_bar_volume_step(int delta_percent);  /* +/- one step, clamped to 0..100 */
 int  ui_bar_toggle_mute(void);               /* 0, or back to 100 when already 0 */
 
-HWND ui_bar_control(const char* id);        /* stable id -> HWND, or NULL       */
-int  ui_bar_control_shown(const char* id);  /* WS_VISIBLE bit of that control   */
+HWND ui_bar_control(BarSlot slot);        /* the control of a band slot, or NULL */
+int  ui_bar_control_shown(BarSlot slot);  /* WS_VISIBLE bit of that control   */
 int  ui_bar_command_for_id(int control_id); /* command of a bar control id      */
-int  ui_bar_control_enabled(const char* id);/* 1 when clicking it does something*/
+int  ui_bar_control_enabled(BarSlot slot);  /* 1 when clicking it does something*/
 
 /* Where the last layout put the control, in client coordinates: 0 when the
    control is not part of the band right now. */
-int  ui_bar_control_geometry(const char* id, int* x, int* y, int* w, int* h);
+int  ui_bar_control_geometry(BarSlot slot, int* x, int* y, int* w, int* h);
 
 /* WM_DRAWITEM for one of the bar's buttons. */
 void ui_bar_draw_item(const DRAWITEMSTRUCT* dis);
 
 /* Where the glyph of a shown control sits inside its own box (device px,
    relative to the control's top-left): 0 when it has no glyph. */
-int  ui_bar_control_glyph(const char* id, int* gx, int* gy, int* gs);
-
-/* Paint a control into a heap-allocated RGBA buffer (w*h*4 bytes) using the
-   same code WM_DRAWITEM runs - a control the window never showed can still be
-   inspected pixel by pixel. Returns 0 when the control is not part of the band. */
-int  ui_bar_render_control(const char* id, unsigned char** rgba, int* w, int* h);
+int  ui_bar_control_glyph(BarSlot slot, int* gx, int* gy, int* gs);
 
 void ui_bar_shutdown(void);                 /* release GDI objects              */
 

@@ -29,7 +29,7 @@ byte is 0xFF: rounding and truncating always differ (T4.9).
 | `cmyk_blocks32.jpg` | 32x32 of flat 8x8 blocks, four CMYK samples per pixel, seed 2, quality 100, Adobe marker | libjpeg writer (`JCS_CMYK`) | T4.26 |
 | `handover.jpg` | 32x32 of flat 8x8 blocks, seed 2, quality 100 | libjpeg writer | T4.17 (its own bytes are cut 20 past the start-of-scan marker partway through that test) |
 | `seed256.jpg` | 256x256, seed 9, quality 80 | stb JPEG writer | T4.20 |
-| `exif_thumb.jpg` | 2000x2000 of flat 8x8 blocks, seed 2, quality 100, carrying a 32x32 seed-5 JPEG strip in its APP1 `Exif` IFD | libjpeg writer, then the strip spliced into an hand-built TIFF | T5.1, T5.6, T5.8 |
+| `exif_thumb.jpg` | 2000x2000 of flat 8x8 blocks, seed 2, quality 100, carrying a 32x32 seed-5 JPEG strip in its APP1 `Exif` IFD | libjpeg writer, then the strip spliced into a hand-built TIFF | T5.1, T5.6, T5.8 |
 | `gray8.png` | 8x8, 8-bit gray, seed 1 | libpng | T4.7 |
 | `alpha8.png` | 8x8 RGBA, per-pixel alpha, seed 4 | libpng | T4.8 |
 | `sample16.png` | 8x8, 16-bit RGB, seed 5 | libpng | T4.9 |
@@ -54,8 +54,9 @@ The JPEG fixtures are the only lossy ones. Flat blocks at quality 100 mean unit
 quantization tables and no chroma subsampling, so a block survives the DCT intact;
 the YCbCr round trip and the decoder's fixed-point IDCT still leave at most one unit
 per channel, which T4.2 allows and T4.2 also checks that every decoded block is
-uniform. The gray fixture's expected sample is `(r+g+b)/3` of the seeded block
-pixel, and the CMYK fixture's ink samples are `fixture_cmyk_block(seed,bx,by,s)` -
+uniform. Every gray fixture stores `fixture_gray_at(seed,x,y)`, the luminance
+`(r*299 + g*587 + b*114)/1000` of the seeded pixel (block-quantised in the JPEG
+fixtures). The CMYK fixture's ink samples are `fixture_cmyk_block(seed,bx,by,s)` -
 stored ink (0 is full ink), so the pixel the decoder must produce is
 `s[0]*s[3]/255, s[1]*s[3]/255, s[2]*s[3]/255`; the product takes the tolerance to
 two units per channel. `seed256.jpg` carries no pixel assertions: its size is what

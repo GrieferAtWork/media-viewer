@@ -314,12 +314,8 @@ LoadStatus dec_stb_open(const char* path, const MediaProbe* probe,
     c->streaming = opts ? opts->stream_frames : 1;
     image_init(&c->frame0);
 
-    if (cancel && cancel(cancel_cookie)) {
-        dec_stb_close((LoaderCtx*)c);
-        return LOAD_CANCELLED;
-    }
-
-    /* Header only: dimensions and channel count, no pixel data. */
+    /* Header only: dimensions and channel count, no pixel data. The stream read
+       consults the cancel predicate, so a cancelled request stops here. */
     StbStream s;
     s.file      = file;
     s.cancel    = cancel;
@@ -349,8 +345,6 @@ LoadStatus dec_stb_open(const char* path, const MediaProbe* probe,
         info->height            = c->h;
         info->frames            = 1;      /* no handler here carries a second frame */
         info->loops             = 1;
-        info->seekable          = 1;      /* the handle stays open and can be rewound */
-        info->rasterize_at_zoom = 0;
     }
 
     *ctx_out = (LoaderCtx*)c;

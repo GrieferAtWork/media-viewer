@@ -32,5 +32,5 @@ rem  Run inside out\ so any stray relative path a test writes lands in the
 rem  build output directory (which build.bat regenerates) rather than the repo.
 cd /d "%ROOT%out"
 
-"%EXE%" -selftest %RUN_ARGS%
+"%EXE%" --selftest %RUN_ARGS%
 exit /b %errorlevel%

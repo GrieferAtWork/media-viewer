@@ -1,6 +1,8 @@
 #ifndef APP_TESTS_TEST_PHASE4_H
 #define APP_TESTS_TEST_PHASE4_H
 
+#include "test_core.h"
+
 /* --------------------------------------------------------------------------
    test_phase4.c - still-image decoding and the error view.
 
@@ -15,6 +17,6 @@
    T4.14       decoding stills loads no DLL
    -------------------------------------------------------------------------- */
 
-void register_phase4_tests(void);
+extern const Test phase4_tests[];
 
 #endif

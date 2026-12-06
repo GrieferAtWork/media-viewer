@@ -140,19 +140,15 @@ wchar_t* wide_from_utf8_dbg(const char* s LEAK_DBG__PARAMS)
     return out;
 }
 
-/* Exact-length formatted allocation: measure into a small probe, then
-   allocate the precise size. Never truncates. */
+/* Formatted allocation of the exact length: vsnprintf reports the size it
+   would have written, so the buffer is allocated once and never truncated. */
 char* heap_format_v_dbg(LEAK_DBG_PARAMS_ const char* fmt, va_list ap)
 {
-    char probe[256];
-
     va_list ap2;
     va_copy(ap2, ap);
-    int n = vsnprintf(probe, sizeof(probe), fmt, ap2);
+    int n = vsnprintf(NULL, 0, fmt, ap2);
     va_end(ap2);
     if (n < 0) return NULL;
-
-    if (n < (int)sizeof(probe)) return heap_dup_n_dbg(probe, (size_t)n LEAK_DBG__ARGS);
 
     char* out = (char*)dbg_malloc((size_t)n + 1, LEAK_DBG_GETFILE(), LEAK_DBG_GETLINE());
     if (!out) return NULL;

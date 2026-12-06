@@ -12,7 +12,7 @@
    config.c - the single configuration model: defaults, .ini parsing, typed
    setters with validation, and write-on-change-only saving.
 
-   Every tunable the app has is a *key* in one table (config_key_name()). The
+   Every tunable the app has is a *key* in one table. The
    table carries the documented default: defaults, parsing, serialisation and the
    settings dialog all read it.
 
@@ -152,11 +152,10 @@ int  config_set_colour(const char* key, int r, int g, int b);
 char*         config_value_text(const char* key);
 const char* config_default_text(const char* key);
 int         config_key_count(void);
-const char* config_key_name(int index);
 int         config_key_exists(const char* key);
 
-/* Canonical .ini text of the current config (owned by config.c). */
-const char* config_serialize(void);
+/* Canonical .ini text of the current config (heap string, caller frees). */
+char* config_serialize(void);
 
 /* Invalid values, one heap string each: "line 4: zoom-step 'banana' ...". */
 int         config_warning_count(void);

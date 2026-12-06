@@ -31,7 +31,7 @@
   `WM_DPICHANGED` re-fits the window to the rect the system suggests
   (`SetWindowPos` with that rect), which then delivers `WM_SIZE`.
   `WM_ERASEBKGND` returns 1: the system never erases, the composite covers
-  everything. `WM_PAINT` blits the already-composited visible buffer.
+  everything. `WM_PAINT` blits the composite buffer.
 - `WM_MOUSEWHEEL` is the one mouse message whose `lParam` is in **screen**
   coordinates; the handler converts it with `ScreenToClient` before use.
 - A left press takes mouse capture (`SetCapture`): the drag keeps panning while
@@ -39,34 +39,29 @@
   `WM_CAPTURECHANGED` ends the drag only when the capture really went to another
   window, so the media never keeps following a pointer no button is held.
 
-## Two buffers
+## The composite buffer
 
-`render.c` keeps two top-down 32-bit BGRA DIBs, both the size of the client area:
-
-| buffer | role |
-|---|---|
-| stage | the scene being composed |
-| visible | the scene currently on screen |
+`render.c` keeps one top-down 32-bit BGRA DIB, the size of the client area: the
+scene.
 
 ```
-render_stage()   fill display background -> bar band -> media area -> status text   (stage only)
-render_commit()  memcpy(stage -> visible) then one BitBlt to the window
-render_refine()  finish a linear downsample row by row (stage buffer, one commit)
+render_stage()   fill display background -> bar band -> media area -> status text
+render_commit()  one BitBlt of that DIB to the window
+render_refine()  finish a linear downsample row by row, then commit
 ui_invalidate()  render_resize(if needed) + render_stage + render_commit + render_refine + ui_bar_repaint
 ```
 
 The UI message loop calls `render_refine()` after every dispatched message, so an
 interrupted pass is never left unfinished.
 
-`render_stage()` never touches the visible buffer, and `render_commit()` publishes
-it in one `memcpy`. A half-composed frame is therefore never observable: the
-visible content changes atomically. Buffers are heap-allocated per client size
-(`render_resize()` destroys and recreates them); there is no maximum size, and a
-client area of 0 (minimised) leaves the last usable buffers in place. If the stage
-allocation fails, `g_pending` is cleared so no partial frame can be committed. A
-status text that cannot be converted to wide characters is dropped and reported
-through `util_set_error()`; the rest of the scene is still composited and
-published, so the window never freezes on the previous frame.
+The window's pixels change only inside `render_commit()`, so a half-composed
+frame is never observable. The buffer is heap-allocated per client size
+(`render_resize()` destroys and recreates it); there is no maximum size, and a
+client area of 0 (minimised) leaves the last usable buffer in place. If the
+allocation fails, `g_pending` is cleared so nothing can be committed. A status
+text that cannot be converted to wide characters is dropped and reported through
+`util_set_error()`; the rest of the scene is still composited and published, so
+the window never freezes on the previous frame.
 
 Counters exist so "exactly one render pass" is an assertion, not an inference:
 `render_composite_count()`, `render_commit_count()`, `render_blit_count()`
@@ -83,9 +78,9 @@ slower than the user is willing to wait for. When `scale_method_for` selects
 sample instead, and the exact averages are produced afterwards by `render_refine()`
 (`render.c`) walking the visible media rows:
 
-- each row is computed into the **stage** buffer and marked in the destination cell
-  cache (`doc/scale.md`); the picture is published by a single `render_commit()`
-  once the whole rect is exact, so a partially refined frame is never blitted;
+- each row is computed into the **composite** buffer and marked in the destination
+  cell cache (`doc/scale.md`); once the whole rect is exact a single
+  `render_commit()` publishes it;
 - before every row `render_input_pending()` looks for a UI message in the queue
   (`PM_QS_INPUT | PM_QS_PAINT | PM_QS_SENDMESSAGE | PM_QS_POSTMESSAGE`: keys,
   mouse moves, wheel, button presses, `WM_COMMAND`, `WM_APP`, a pending repaint);
@@ -119,15 +114,17 @@ seek and volume - so the accessibility layer sees them and the harness can click
 them with `BM_CLICK`. They are created once with the window and laid out by the
 composite, so the controls always match the band that was painted.
 
-| id | control | command |
+| slot | control | command |
 |---|---|---|
-| `prev` / `next` | buttons | `CMD_PREV` / `CMD_NEXT` |
-| `fullscreen` | button | `CMD_TOGGLE_FULLSCREEN` |
-| `playpause` | button ("Play"/"Pause") | `CMD_PLAY_PAUSE` |
-| `seek` | horizontal scrollbar | seek position |
-| `zoomfit` | button, labelled "Fit", "Fill", "100%" or the current percentage | `CMD_ZOOM_CYCLE` |
-| `zoomin` / `zoomout` | buttons "+"/"-" | `CMD_ZOOM_IN` / `CMD_ZOOM_OUT` |
-| `volume` | horizontal scrollbar | volume percent; `CMD_VOLUME_UP` / `CMD_VOLUME_DOWN` / `CMD_VOLUME_MUTE` step it |
+| `SLOT_PREV` / `SLOT_NEXT` | buttons | `CMD_PREV` / `CMD_NEXT` |
+| `SLOT_FULLSCREEN` | button | `CMD_TOGGLE_FULLSCREEN` |
+| `SLOT_PLAYPAUSE` | button ("Play"/"Pause") | `CMD_PLAY_PAUSE` |
+| `SLOT_SEEK` | horizontal scrollbar | seek position |
+| `SLOT_ZOOMFIT` | button, labelled "Fit", "Fill", "100%" or the current percentage | `CMD_ZOOM_CYCLE` |
+| `SLOT_ZOOMIN` / `SLOT_ZOOMOUT` | buttons "+"/"-" | `CMD_ZOOM_IN` / `CMD_ZOOM_OUT` |
+| `SLOT_VOLUME` | horizontal scrollbar | volume percent; `CMD_VOLUME_UP` / `CMD_VOLUME_DOWN` / `CMD_VOLUME_MUTE` step it |
+
+The `WM_COMMAND` id of a control is `UI_BAR_CONTROL_ID(slot)`, i.e. `slot + 1`.
 
 Bar visibility = master switch **and** config rule **and** media kind:
 

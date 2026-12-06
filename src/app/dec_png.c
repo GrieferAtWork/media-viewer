@@ -169,12 +169,17 @@ static int png_read_header(PngCtx* c, LoaderInfo* info)
         info->height            = c->h;
         info->frames            = c->frames;
         info->loops             = c->loops;
-        info->seekable          = 1;   /* the handle stays open and can be rewound */
-        info->rasterize_at_zoom = 0;
     }
 
     c->header_pending = 0;
     return 1;
+}
+
+/* libpng's own text, phrased for the error view. */
+static void png_report_failure(const PngCtx* c)
+{
+    util_set_error("libpng could not decode \"%s\": %s", c->path,
+                   c->message ? c->message : "unknown error");
 }
 
 /* -1: cancelled. 0: failed (reason in c->message). 1: frame 0 is available. */
@@ -283,12 +288,6 @@ LoadStatus dec_png_open(const char* path, const MediaProbe* probe,
         return st;
     }
 
-    if (cancel && cancel(cancel_cookie)) {
-        c->cancelled = 1;
-        png_release(c);
-        return LOAD_CANCELLED;
-    }
-
     if (!png_read_header(c, info)) {
         png_release(c);
         return LOAD_ERROR;
@@ -311,8 +310,7 @@ LoadStatus dec_png_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_cookie
     int r = png_frame0(c, cancel, cancel_cookie);
     if (r == -1) return LOAD_CANCELLED;
     if (!r) {
-        util_set_error("libpng could not decode \"%s\": %s", c->path,
-                       c->message ? c->message : "unknown error");
+        png_report_failure(c);
         return LOAD_ERROR;
     }
     return LOAD_OK;
@@ -327,8 +325,7 @@ LoadStatus dec_png_first(LoaderCtx* ctx_, Image* out, int last_call, FrameInfo* 
     int r = png_frame0(c, cancel, cancel_cookie);
     if (r == -1) return LOAD_CANCELLED;
     if (!r) {
-        util_set_error("libpng could not decode \"%s\": %s", c->path,
-                       c->message ? c->message : "unknown error");
+        png_report_failure(c);
         return LOAD_ERROR;
     }
 

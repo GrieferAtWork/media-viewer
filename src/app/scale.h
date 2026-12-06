@@ -54,12 +54,12 @@ int scale_area   (const unsigned char* src, int sw, int sh,
 /* The kernel the config picks for going from (sw,sh) to (dw,dh). */
 int scale_method_for(const Config* c, int is_video, int sw, int sh, int dw, int dh);
 
-/* Draw the part of `src` that falls inside [x0,x1) x [y0,y1) of the stage
-   buffer (BGRA, stride stage_w). The media is displayed as dw x dh with its
+/* Draw the part of `src` that falls inside [x0,x1) x [y0,y1) of the composite
+   buffer (BGRA, stride dst_w). The media is displayed as dw x dh with its
    top-left corner at (origin_x, origin_y); transparent pixels are composited
    over the media background. */
 void scale_composite(const Image* src, int dw, int dh, int kernel,
-                     unsigned char* stage, int stage_w,
+                     unsigned char* dst, int dst_w,
                      int origin_x, int origin_y,
                      int x0, int y0, int x1, int y1,
                      const MediaBg* bg);

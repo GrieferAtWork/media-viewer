@@ -91,7 +91,6 @@ void ui_mouse_right_click(int x, int y);      /* opens the context menu         
 
 /* --- observable state --- */
 int input_command_exec_count(int cmd);
-int input_last_command(void);
 int input_cursor_x(void);
 int input_cursor_y(void);
 int input_wheel_accum(void);

@@ -35,10 +35,10 @@ whenever the axis shrinks.
 
 ## Composite
 
-`scale_composite(src, dw, dh, kernel, stage, stage_w, origin_x, origin_y,
+`scale_composite(src, dw, dh, kernel, dst, dst_w, origin_x, origin_y,
 x0, y0, x1, y1, bg)` samples the media for every screen pixel of the visible
 rect (the rect, not the whole displayed size, is walked), and writes BGRA into
-the stage buffer. `scale_composite_row` does exactly one screen row of it.
+the composite buffer. `scale_composite_row` does exactly one screen row of it.
 
 - Opaque pixels are written directly (RGB swapped to BGRA).
 - Pixels with alpha are blended against the media background:
@@ -59,7 +59,7 @@ rect moves, the cells both rects share are carried over, the rest are dropped.
 |---|---|
 | `scale_grid_nearest(src, dw, dh, grid, dy, x0, x1)` | nearest source samples for destination row `dy`, columns `[x0,x1)`, skipping cells already exact |
 | `scale_grid_exact(src, dw, dh, grid, dy, x0, x1)` | exact area averages for the same cells; returns how many were sampled |
-| `scale_blend_cells(cells, count, dst, dst_w, screen_x, screen_y, bg)` | blends a run of cells into the stage buffer |
+| `scale_blend_cells(cells, count, dst, dst_w, screen_x, screen_y, bg)` | blends a run of cells into the composite buffer |
 
 `media_refine_row()` reports the cells it sampled and `render_refine_cells()`
 accumulates them (`doc/rendering.md`).
@@ -78,8 +78,9 @@ media here":
   still fits, `c - 64` otherwise - so the pattern is visible even when the media
   background equals the display background.
 
-The background is only drawn where the media is: outside the media rect the stage
-keeps the display background (`doc/rendering.md` fills it before compositing).
+The background is only drawn where the media is: outside the media rect the
+composite buffer keeps the display background (`doc/rendering.md` fills it before
+compositing).
 
 ## Tests
 

@@ -39,7 +39,7 @@ static LoadStatus open_fixture(const char* fixture, int streaming,
         return LOAD_ERROR;
     }
 
-    const Loader* l = loader_for_probe(&probe);
+    const Loader* l = loader_find_format(probe.format);
     if (!l || !loader_decoder_ready(l)) {
         expect(0, "%s routes to a handler with no decoder", fixture);
         mediatype_probe_free(&probe);
@@ -109,9 +109,6 @@ static void t4_16_open_reports_geometry_without_pixels(void)
                cases[i].fixture, info.width, info.height, cases[i].w, cases[i].h);
         expect(info.frames >= 1, "%s reports %d frames", cases[i].fixture, info.frames);
         expect(info.loops >= 0, "%s reports a negative loop count", cases[i].fixture);
-        expect(info.seekable == 1, "%s is not reported as rewindable", cases[i].fixture);
-        expect(info.rasterize_at_zoom == 0, "%s claims rasterization on paint",
-               cases[i].fixture);
 
         /* A header without pixel data is readable, and the decode that follows
            it is what fails - the geometry never depends on the pixels. */
@@ -487,8 +484,6 @@ static LoadStatus seq_open(const char* path, const MediaProbe* probe, const Load
         info->height            = c->h;
         info->frames            = c->frames;
         info->loops             = c->loops;
-        info->seekable          = 1;
-        info->rasterize_at_zoom = 0;
     }
     *ctx = (LoaderCtx*)c;
     return LOAD_OK;
@@ -614,8 +609,6 @@ static void t4_21_a_frame_sequence_ends_with_load_end(void)
     expect(info.frames == 3 && info.loops == 2, "the sequence reports %d frames and %d loops",
            info.frames, info.loops);
     expect(loader_is_animated(&g_seq_loader) == 1, "a handler with `next` is not animated");
-    expect(loader_can_seek(&g_seq_loader) == 1, "a handler with `seek` is not seekable");
-    expect(loader_rasterizes(&g_seq_loader) == 1, "a handler with `raster` does not rasterize");
     expect(loader_decoder_ready(&g_seq_loader) == 1, "the sequence handler is not ready");
 
     Image img; image_init(&img);
@@ -774,11 +767,8 @@ static void t4_23_capabilities_are_the_declared_entry_points(void)
     };
 
     expect(loader_is_animated(&still_loader) == 0, "a handler without `next` is animated");
-    expect(loader_can_seek(&still_loader) == 0, "a handler without `seek` can seek");
-    expect(loader_rasterizes(&still_loader) == 0, "a handler without `raster` rasterizes");
     expect(loader_decoder_ready(&still_loader) == 1, "a handler with open/first/close is not ready");
 
-    expect(loader_rasterizes(&vector_loader) == 1, "the vector handler does not rasterize");
     expect(loader_decoder_ready(&vector_loader) == 1, "a raster-only handler is not decodable");
     expect(loader_is_animated(&vector_loader) == 0, "the raster-only handler animates");
 
@@ -790,8 +780,6 @@ static void t4_23_capabilities_are_the_declared_entry_points(void)
     expect(loader_is_animated(&empty_loader) == 0, "an unwired handler reports animation");
     expect(loader_decoder_ready(NULL) == 0, "no handler is reported as ready");
     expect(loader_is_animated(NULL) == 0, "no handler is animated");
-    expect(loader_can_seek(NULL) == 0, "no handler can seek");
-    expect(loader_rasterizes(NULL) == 0, "no handler rasterizes");
 }
 
 /* ----------------------------------- T4.24 what the media item keeps */
@@ -885,12 +873,11 @@ static void t4_28_a_cancelled_header_read_cancels_the_open(void)
 {
     config_reset();
 
-    /* The predicate fires on its third consultation: open checks it twice
-       before the stream is created, so the stop lands inside libjpeg's own
-       header read, which is where the refill happens. */
+    /* The predicate fires on its second consultation: the entry check passes,
+       so the stop lands inside libjpeg's own header read, at a buffer refill. */
     CancelCounter cc;
     cc.calls = 0;
-    cc.limit = 3;
+    cc.limit = 2;
 
     util_set_error("");
     LoaderCtx* ctx = NULL;
@@ -903,7 +890,7 @@ static void t4_28_a_cancelled_header_read_cancels_the_open(void)
     expect(st == LOAD_CANCELLED, "a header read stopped by the predicate returned %d",
            (int)st);
     expect(ctx == NULL, "a cancelled open handed out a context");
-    expect(cc.calls >= 3, "the header read never consulted the predicate (%d calls)",
+    expect(cc.calls >= 2, "the header read never consulted the predicate (%d calls)",
            cc.calls);
 
     const char* err = util_last_error();
@@ -911,17 +898,17 @@ static void t4_28_a_cancelled_header_read_cancels_the_open(void)
            err ? err : "");
 }
 
-void register_phase4_5_tests(void)
-{
-    test_register("T4.16", "open reports geometry before pixels exist",      t4_16_open_reports_geometry_without_pixels);
-    test_register("T4.17", "the last call takes ownership of frame 0",       t4_17_last_call_gives_frame_0_to_the_caller);
-    test_register("T4.18", "first keeps frame 0 for a streaming caller",     t4_18_first_keeps_frame_0_while_the_caller_streams);
-    test_register("T4.19", "frame-0 handover moves or copies as asked",       t4_19_handover_moves_or_copies_as_asked);
-    test_register("T4.20", "cancellation stops the decode without an error",  t4_20_cancellation_stops_at_each_unit_of_work);
-    test_register("T4.21", "a frame sequence ends with LOAD_END",             t4_21_a_frame_sequence_ends_with_load_end);
-    test_register("T4.22", "the thumbnail sink owns the buffer it gets",      t4_22_the_sink_owns_what_it_is_handed);
-    test_register("T4.23", "capabilities are the entry points declared",      t4_23_capabilities_are_the_declared_entry_points);
-    test_register("T4.24", "the media item keeps what its handler reported",  t4_24_the_media_item_carries_what_its_handler_reported);
-    test_register("T4.27", "a failed decode can be tried again",              t4_27_a_failed_decode_can_be_tried_again);
-    test_register("T4.28", "the header read consults the cancel predicate",   t4_28_a_cancelled_header_read_cancels_the_open);
-}
+const Test phase4_5_tests[] = {
+    { "T4.16", "open reports geometry before pixels exist", t4_16_open_reports_geometry_without_pixels },
+    { "T4.17", "the last call takes ownership of frame 0", t4_17_last_call_gives_frame_0_to_the_caller },
+    { "T4.18", "first keeps frame 0 for a streaming caller", t4_18_first_keeps_frame_0_while_the_caller_streams },
+    { "T4.19", "frame-0 handover moves or copies as asked", t4_19_handover_moves_or_copies_as_asked },
+    { "T4.20", "cancellation stops the decode without an error", t4_20_cancellation_stops_at_each_unit_of_work },
+    { "T4.21", "a frame sequence ends with LOAD_END", t4_21_a_frame_sequence_ends_with_load_end },
+    { "T4.22", "the thumbnail sink owns the buffer it gets", t4_22_the_sink_owns_what_it_is_handed },
+    { "T4.23", "capabilities are the entry points declared", t4_23_capabilities_are_the_declared_entry_points },
+    { "T4.24", "the media item keeps what its handler reported", t4_24_the_media_item_carries_what_its_handler_reported },
+    { "T4.27", "a failed decode can be tried again", t4_27_a_failed_decode_can_be_tried_again },
+    { "T4.28", "the header read consults the cancel predicate", t4_28_a_cancelled_header_read_cancels_the_open },
+    { NULL, NULL, NULL },   /* end of table */
+};

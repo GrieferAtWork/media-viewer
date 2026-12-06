@@ -20,8 +20,8 @@
 
    The pending queue contains only requests the UI thread still wants: posting a
    foreground request supersedes everything queued before it, and a decode in
-   flight is stopped cooperatively through the `wanted` flag of its own record,
-   which is the cancel predicate every decoder already consults.
+   flight is stopped cooperatively - its cancel predicate checks whether its
+   request is still the active one.
 
    A posted request is a reference-counted record. The loader holds one
    reference - the queue while the request is pending, the decode while it is in
@@ -29,7 +29,7 @@
    loader_request_close.
 
    | request state      | meaning                                          |
-   |--------------------|-------------------------------------------------|
+   |--------------------|--------------------------------------------------|
    | REQUEST_PENDING    | queued, the loader thread has not started it     |
    | REQUEST_RUNNING    | the decode is in flight on the loader thread     |
    | REQUEST_LOADED     | the media's pixels have been handed over         |
@@ -76,7 +76,6 @@ typedef struct MediaStage {
    leaves the reason in the calling thread's last-error slot. Idempotent. */
 int  loader_thread_start(void);
 void loader_thread_shutdown(void);   /* stops the thread and frees the queue    */
-int  loader_thread_alive(void);      /* 1 while the loader thread is running    */
 DWORD loader_thread_id(void);        /* its thread id, 0 before it is started   */
 
 /* Queue a foreground load. Returns the request handle, or NULL for an empty

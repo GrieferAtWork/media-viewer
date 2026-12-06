@@ -35,7 +35,7 @@ format from the bytes, not from the name.
   `FILE*` in the context; no file bytes are read yet. It also remembers the format
   the probe routed the file to. It reads the header only, through
   `stbi_info2_from_callbacks`, and reports `width`, `height`, `frames = 1`,
-  `loops = 1` and `seekable = 1` from it. For a PSD it also records where the
+  `loops = 1` from it. For a PSD it also records where the
   flattened preview plane begins, or 0 when the file has no readable preview - that
   is not an error, the media simply has none.
 - `load` decodes frame 0 (rewinding to the start of the handle with `fseek`). Only
@@ -66,7 +66,7 @@ format from the bytes, not from the name.
 libpng is linked into the exe; it is the only decoder that produces the PNG
 variants the app must handle. `open` reads the header (`png_read_info`) and reports
 the geometry, plus `frames`/`loops` from `acTL` when the file is animated; the handler
-has no `next`. The same handle stays open in the context, and `seekable` is 1. Transforms, in the order they
+has no `next`. The same handle stays open in the context. Transforms, in the order they
 matter:
 
 | source | transform | result |
@@ -113,7 +113,7 @@ frees the scratch rows and empties frame 0.
 
 - `open` opens the handle, installs the cancel predicate, reads the header with
   `jpeg_read_header` and reports `width`/`height` from the SOF marker, `frames = 1`,
-  `loops = 1`, `seekable = 1`. A header with zero dimensions is a failure, and a
+  `loops = 1`. A header with zero dimensions is a failure, and a
   predicate that turns true while the header is still arriving yields
   `LOAD_CANCELLED` with no error text.
 - The library reads through a source manager with a 4096-byte window over the

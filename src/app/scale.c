@@ -224,6 +224,27 @@ static void partner_colour(const unsigned char rgb[3], unsigned char out[3])
     }
 }
 
+/* One destination pixel: sampled RGBA composited over the media background. */
+static void blend_px(unsigned char* out, int r, int g, int b, int a,
+                     int screen_x, int screen_y, const MediaBg* bg)
+{
+    if (a >= 255) {
+        out[0] = (unsigned char)b;      /* BGRA */
+        out[1] = (unsigned char)g;
+        out[2] = (unsigned char)r;
+        out[3] = 255;
+        return;
+    }
+
+    unsigned char back[3];              /* RGB */
+    media_bg_colour(bg, screen_x, screen_y, back);
+    int inv = 255 - a;
+    out[0] = (unsigned char)((b * a + back[2] * inv + 127) / 255);
+    out[1] = (unsigned char)((g * a + back[1] * inv + 127) / 255);
+    out[2] = (unsigned char)((r * a + back[0] * inv + 127) / 255);
+    out[3] = 255;
+}
+
 void media_bg_colour(const MediaBg* bg, int screen_x, int screen_y,
                      unsigned char* out)
 {
@@ -261,35 +282,21 @@ void scale_composite_row(const Image* src, int dw, int dh, int kernel,
         sample_column(src->rgba, src->w, src->h, dw, sx - origin_x, kernel,
                       &ay, &r, &g, &b, &a);
 
-        if (a >= 255) {
-            out[0] = (unsigned char)b;      /* BGRA */
-            out[1] = (unsigned char)g;
-            out[2] = (unsigned char)r;
-            out[3] = 255;
-            continue;
-        }
-
-        unsigned char back[3];              /* RGB */
-        media_bg_colour(bg, sx, y, back);
-        int inv = 255 - a;
-        out[0] = (unsigned char)((b * a + back[2] * inv + 127) / 255);
-        out[1] = (unsigned char)((g * a + back[1] * inv + 127) / 255);
-        out[2] = (unsigned char)((r * a + back[0] * inv + 127) / 255);
-        out[3] = 255;
+        blend_px(out, r, g, b, a, sx, y, bg);
     }
 }
 
 void scale_composite(const Image* src, int dw, int dh, int kernel,
-                     unsigned char* stage, int stage_w,
+                     unsigned char* dst, int dst_w,
                      int origin_x, int origin_y,
                      int x0, int y0, int x1, int y1,
                      const MediaBg* bg)
 {
-    if (!image_is_valid(src) || !stage || dw <= 0 || dh <= 0) return;
+    if (!image_is_valid(src) || !dst || dw <= 0 || dh <= 0) return;
     if (x1 <= x0 || y1 <= y0) return;
 
     for (int y = y0; y < y1; ++y)
-        scale_composite_row(src, dw, dh, kernel, stage, stage_w,
+        scale_composite_row(src, dw, dh, kernel, dst, dst_w,
                             origin_x, origin_y, y, x0, x1, bg);
 }
 
@@ -379,23 +386,7 @@ void scale_blend_cells(const unsigned char* cells, int count,
 
     unsigned char* out = dst + ((size_t)screen_y * (size_t)dst_w + (size_t)screen_x) * 4;
 
-    for (int i = 0; i < count; ++i, cells += 4, out += 4) {
-        int b = cells[0], g = cells[1], r = cells[2], a = cells[3];
-
-        if (a >= 255) {
-            out[0] = (unsigned char)b;
-            out[1] = (unsigned char)g;
-            out[2] = (unsigned char)r;
-            out[3] = 255;
-            continue;
-        }
-
-        unsigned char back[3];          /* RGB */
-        media_bg_colour(bg, screen_x + i, screen_y, back);
-        int inv = 255 - a;
-        out[0] = (unsigned char)((b * a + back[2] * inv + 127) / 255);
-        out[1] = (unsigned char)((g * a + back[1] * inv + 127) / 255);
-        out[2] = (unsigned char)((r * a + back[0] * inv + 127) / 255);
-        out[3] = 255;
-    }
+    for (int i = 0; i < count; ++i, cells += 4, out += 4)
+        blend_px(out, cells[2], cells[1], cells[0], cells[3],
+                 screen_x + i, screen_y, bg);
 }

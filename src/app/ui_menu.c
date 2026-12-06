@@ -10,7 +10,7 @@
 #include "icons.h"
 #include "window.h"
 #include "util.h"
-#include "stubs.h"
+#include "stubs.h"   /* selftest_mode() */
 
 /* --------------------------------------------------------------------------
    The right-click menu. Every command with a key binding gets an entry, so the
@@ -163,16 +163,14 @@ int ui_menu_item_count(void)
     return n < 0 ? 0 : n;
 }
 
-static char* g_item_text = NULL;   /* owned here; replaced on every query */
-
+/* Labels are short compile-time strings, so a fixed buffer is enough. */
 const char* ui_menu_item_text(int index)
 {
-    /* Owner-drawn entries: the label comes from this module's table. */
-    const wchar_t* text = menu_label((Command)ui_menu_item_command(index));
-
-    free(g_item_text);
-    g_item_text = text ? heap_dup_w(text) : heap_strdup("");
-    return g_item_text ? g_item_text : "";
+    static char text[64];
+    const wchar_t* label = menu_label((Command)ui_menu_item_command(index));
+    if (!label) return "";
+    WideCharToMultiByte(CP_UTF8, 0, label, -1, text, (int)sizeof(text), NULL, NULL);
+    return text;
 }
 
 int ui_menu_item_command(int index)
@@ -188,10 +186,9 @@ int ui_menu_item_command(int index)
     return (cmd > 0 && cmd < CMD_COUNT) ? cmd : CMD_NONE;
 }
 
-static COLORREF colour_luminance(COLORREF c)
+static int colour_luminance(COLORREF c)
 {
-    return (COLORREF)(((c & 0xFF) * 114 + ((c >> 8) & 0xFF) * 587 +
-                       ((c >> 16) & 0xFF) * 299) / 1000);
+    return ((c & 0xFF) * 114 + ((c >> 8) & 0xFF) * 587 + ((c >> 16) & 0xFF) * 299) / 1000;
 }
 
 static COLORREF mix_colors(COLORREF a, COLORREF b, int percent_b)
@@ -289,69 +286,6 @@ int ui_menu_item_glyph(int index, int* x, int* y, int* size)
     return 1;
 }
 
-/* Paint one entry into a heap-allocated RGBA buffer with the same code
-   WM_DRAWITEM runs, so the menu can be inspected without a window on screen. */
-int ui_menu_render_item(int index, unsigned char** rgba, int* w, int* h)
-{
-    if (!rgba || !w || !h) return 0;
-
-    int cmd = ui_menu_item_command(index);
-    if (cmd == CMD_NONE) return 0;
-
-    int cw = 0, ch = 0;
-    if (!menu_item_size(cmd, &cw, &ch) || cw <= 0 || ch <= 0) return 0;
-
-    BITMAPINFO bmi;
-    memset(&bmi, 0, sizeof(bmi));
-    bmi.bmiHeader.biSize        = sizeof(BITMAPINFOHEADER);
-    bmi.bmiHeader.biWidth       = cw;
-    bmi.bmiHeader.biHeight      = -ch;
-    bmi.bmiHeader.biPlanes      = 1;
-    bmi.bmiHeader.biBitCount    = 32;
-    bmi.bmiHeader.biCompression = BI_RGB;
-
-    void* bits = NULL;
-    HBITMAP dib = CreateDIBSection(NULL, &bmi, DIB_RGB_COLORS, &bits, NULL, 0);
-    if (!dib || !bits) { if (dib) DeleteObject(dib); return 0; }
-
-    HDC dc = CreateCompatibleDC(NULL);
-    HBITMAP old = SelectObject(dc, dib);
-
-    DRAWITEMSTRUCT dis;
-    memset(&dis, 0, sizeof(dis));
-    dis.CtlType      = ODT_MENU;
-    dis.itemID       = (UINT)(MENU_COMMAND_BASE + cmd);
-    dis.itemAction   = ODA_DRAWENTIRE;
-    dis.hDC          = dc;
-    dis.rcItem.left  = 0;
-    dis.rcItem.top   = 0;
-    dis.rcItem.right = cw;
-    dis.rcItem.bottom = ch;
-
-    ui_menu_draw_item(&dis);
-
-    unsigned char* out = (unsigned char*)heap_alloc((size_t)cw * (size_t)ch * 4);
-    if (out) {
-        for (int i = 0; i < cw * ch; ++i) {
-            const unsigned char* p = (const unsigned char*)bits + (size_t)i * 4;
-            out[i * 4 + 0] = p[2];
-            out[i * 4 + 1] = p[1];
-            out[i * 4 + 2] = p[0];
-            out[i * 4 + 3] = 255;
-        }
-    }
-
-    SelectObject(dc, old);
-    DeleteDC(dc);
-    DeleteObject(dib);
-
-    if (!out) return 0;
-    *rgba = out;
-    *w = cw;
-    *h = ch;
-    return 1;
-}
-
 static int g_show_count = 0;
 
 int ui_menu_show_count(void) { return g_show_count; }
@@ -407,8 +341,6 @@ int ui_menu_invoke(int index)
 
 void ui_menu_shutdown(void)
 {
-    free(g_item_text);
-    g_item_text = NULL;
     if (g_menu_font) { DeleteObject(g_menu_font); g_menu_font = NULL; }
     g_menu_font_size = 0;
     g_show_count = 0;

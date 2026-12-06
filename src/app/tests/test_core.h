@@ -3,12 +3,15 @@
 
 #include <windows.h>
 #include "../render.h"
+#include "../input.h"
+#include "../transform.h"
 
 /* --------------------------------------------------------------------------
    test_core.c - the self-test harness.
 
-   Tests are registered as (id, name, function). `expect()` records a failure
-   for the test that is currently running; every test has a 1 second budget.
+   Each phase file exports a static table of (id, name, function) tests; the
+   harness runs the tables in phase order. `expect()` records a failure for the
+   test that is currently running; every test has a 1 second budget.
    A crash is not caught by the harness: it unwinds to the guard in main.c,
    which prints the exception and exits. test_run_all() returns 0 when
    everything passed, 1 when something failed and 2 when the phase/id filter
@@ -16,10 +19,10 @@
    -------------------------------------------------------------------------- */
 
 typedef void (*TestFn)(void);
+typedef struct Test { const char* id; const char* name; TestFn fn; } Test;
 
 #define TEST_BUDGET_MS 1000
 
-void test_register(const char* id, const char* name, TestFn fn);
 void test_shutdown(void);
 
 /* Runs every registered test. phase < 0 runs all phases; `only_id` restricts
@@ -53,16 +56,25 @@ const char* selftest_media_dir(void);
    Shared by the UI tests: a scene is always set up the same way.
 
    test_open_scene(): size the window, clear the status text, repaint, capture.
+   test_scene(): a fixture loaded through media_load, then test_open_scene.
+   test_scene_logical(): the same with a logical window size, so band and
+   control geometry can be asserted in logical pixels at any DPI.
    test_close_scene(): free the frame, reset the config, restore the default
    window size.
+   test_press(): execute a command `times` times.
+   test_display_rect(): the transform's media rectangle.
    test_control_shown(): is a control's WS_VISIBLE bit set? In self-test mode
    the top-level window is never shown, so IsWindowVisible() is meaningless.
    test_ink_extent(): how many pixels in rows y0..y1-1 differ from the display
    background, and which columns do they span? -1 on bad coordinates.
 */
-Frame* test_open_scene(int w, int h);
-void   test_close_scene(Frame* f);
-int    test_control_shown(HWND h);
-int    test_ink_extent(const Frame* f, int y0, int y1, int* left, int* right);
+Frame*    test_open_scene(int w, int h);
+Frame*    test_scene(const char* fixture, int w, int h);
+Frame*    test_scene_logical(const char* fixture, int logical_w, int logical_h);
+void      test_close_scene(Frame* f);
+void      test_press(Command cmd, int times);
+MediaRect test_display_rect(void);
+int       test_control_shown(HWND h);
+int       test_ink_extent(const Frame* f, int y0, int y1, int* left, int* right);
 
 #endif

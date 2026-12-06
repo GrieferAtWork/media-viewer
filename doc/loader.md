@@ -62,8 +62,6 @@ typedef struct LoaderInfo {
     int width, height;          /* natural size, 0 while unknown            */
     int frames;                 /* 1 for a still, 0 when the count is unknown*/
     int loops;                  /* 0 = forever, 1 = once, N = N passes      */
-    int seekable;               /* 0 forces the caller to cache the frames  */
-    int rasterize_at_zoom;      /* no cached bitmap exists (vector formats)  */
 } LoaderInfo;
 ```
 
@@ -89,14 +87,14 @@ carries the destination rect, the zoom and the source sub-region for a raster.
 Read straight off that table:
 
 - animated = `next != NULL` (`loader_is_animated`)
-- addressable by index = `seek != NULL` (`loader_can_seek`)
-- rasterized per paint = `raster != NULL` (`loader_rasterizes`)
+- addressable by index = `seek != NULL`
+- rasterized per paint = `raster != NULL`
 - decodable = `open && close && (first || raster)` (`loader_decoder_ready`)
 
 A handler with no decoder compiled in has all-NULL entry points; the media engine
 reports it as "no decoder yet" and the composite draws the technical message
-instead of pixels. `LoaderInfo.seekable` is set by the file-based decoders: their
-handle stays open and can be rewound.
+instead of pixels. The file-based decoders keep their handle open in the context,
+so a frame cursor can be rewound.
 
 There is no separate "streaming" flag: **Stream animations** in the config becomes
 `LoaderOptions.stream_frames`, which decides whether the loader or the caller holds
@@ -105,14 +103,8 @@ the frames.
 ## API
 
 ```c
-int           loader_count(void);
-const Loader* loader_at(i);              /* index into the table */
 const Loader* loader_find_format(fmt);   /* NULL for FMT_UNKNOWN */
-const Loader* loader_find_kind(kind);    /* first handler of that kind */
-const Loader* loader_for_probe(&probe);  /* routes a MediaProbe */
 int           loader_is_animated(l);     /* next exists            */
-int           loader_can_seek(l);        /* seek exists            */
-int           loader_rasterizes(l);      /* raster exists          */
 int           loader_decoder_ready(l);   /* open && close && (first || raster) */
 int           loader_hand_over_frame(out, frame0, last_call, streaming);
 ```

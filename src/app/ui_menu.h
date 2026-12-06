@@ -45,10 +45,6 @@ void ui_menu_draw_item(const DRAWITEMSTRUCT* dis);
    to the entry's rectangle). */
 int ui_menu_item_glyph(int index, int* x, int* y, int* size);
 
-/* Paint entry `index` into a heap-allocated RGBA buffer (w*h*4 bytes) using the
-   drawing code above, without ever displaying the menu. */
-int ui_menu_render_item(int index, unsigned char** rgba, int* w, int* h);
-
 /* Post the WM_COMMAND menu item `index` would send, and pump it. */
 int ui_menu_invoke(int index);
 
