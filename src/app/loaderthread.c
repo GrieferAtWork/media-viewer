@@ -643,8 +643,16 @@ static void video_loader_body(LoaderThread* loader, MediaProbe* probe,
         stage.info.width      = video_width(video);
         stage.info.height     = video_height(video);
         stage.first_delay     = video_frame_delay_ms(video);
+    } else if (video) {
+        /* The decoder refused the container and named the reason in its own error. */
+        stage.error = heap_strdup(video_error(video));
     } else {
-        stage.error = heap_strdup(video ? video_error(video) : "the video could not be decoded");
+        /* video_create never built a playback object: the reason it refused the
+           file is the last error recorded on this thread. */
+        const char* why = util_last_error();
+        stage.error = heap_format("unable to decode video \"%s\": %s",
+                                  path_basename(loader->_path),
+                                  why && why[0] ? why : "no FFmpeg decoder is available");
     }
 
     /* The stage carries geometry, not a picture: the pane stays empty until the

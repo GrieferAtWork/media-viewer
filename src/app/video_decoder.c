@@ -255,9 +255,13 @@ static AVCodecContext* open_codec_context(const LibFFmpeg* ff, const AVCodec* co
     app_assert(d != NULL);
 
     AVCodecContext* ctx = ff->avcodec_alloc_context3(codec);
-    if (!ctx) return NULL;
+    if (!ctx) {
+        util_set_error("could not allocate the %s decoder", codec->name);
+        return NULL;
+    }
     if (ff->avcodec_parameters_to_context(ctx, par) < 0) {
         ff->avcodec_free_context(&ctx);
+        util_set_error("FFmpeg could not prepare the %s decoder", codec->name);
         return NULL;
     }
 
@@ -265,6 +269,7 @@ static AVCodecContext* open_codec_context(const LibFFmpeg* ff, const AVCodec* co
         AVBufferRef* dev = NULL;
         if (ff->av_hwdevice_ctx_create(&dev, device, NULL, NULL, 0) < 0) {
             ff->avcodec_free_context(&ctx);
+            util_set_error("this machine has no hardware decoder for %s", codec->name);
             return NULL;
         }
         ctx->hw_device_ctx = dev;
@@ -275,6 +280,7 @@ static AVCodecContext* open_codec_context(const LibFFmpeg* ff, const AVCodec* co
 
     if (ff->avcodec_open2(ctx, codec, NULL) < 0) {
         ff->avcodec_free_context(&ctx);
+        util_set_error("FFmpeg could not open the %s decoder", codec->name);
         d->_hw_format = AV_PIX_FMT_NONE;
         return NULL;
     }
@@ -353,7 +359,7 @@ static void decoder_fail(Decoder* d, const char* fmt, ...)
 {
     Video* v = d->_video;
     char* message = NULL;
-    if (fmt) {
+    if (fmt && fmt[0]) {
         va_list ap;
         va_start(ap, fmt);
         message = heap_format_v(fmt, ap);
@@ -362,7 +368,8 @@ static void decoder_fail(Decoder* d, const char* fmt, ...)
 
     AcquireSRWLockExclusive(&v->_lock);
     if (message) error_set(&v->_error, "%s", message);
-    else         error_set(&v->_error, "the video could not be decoded");
+    else         error_set(&v->_error, "unable to decode video \"%s\": no FFmpeg decoder is available",
+                           path_basename(v->_path));
     v->_failed = true;
     ReleaseSRWLockExclusive(&v->_lock);
 

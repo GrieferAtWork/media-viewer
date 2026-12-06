@@ -80,7 +80,9 @@ the paints that follow (`doc/media.md`).
 `loader_thread_body` probes the path first. A `KIND_VIDEO` never reaches a handler —
 `video_loader_body` queues a picture the shell cache holds for the file as a preview
 stage (its `info` is the picture's own size, the container not being read yet), then
-opens the container and publishes one stage (geometry, or the failure text) and pumps
+opens the container and publishes one stage (geometry, or the failure text — from
+`video_error()` when the playback object exists, from the thread's last error when
+`video_create` never built one) and pumps
 the decode (`doc/video.md`, `doc/thumbcache.md`). Everything else goes through
 `decode_media(path, probe, &stage, cancel, cookie, publish_preview)`: the probe → registry
 route (`doc/loader.md`) → `open` through `source_open(probe, ...)` (header) → the shell

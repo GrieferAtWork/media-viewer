@@ -122,7 +122,8 @@ PCM buffer, error text. `media_destroy` clears the item first, dropping its view
 frame while the playback object still owns the buffer; `media_video(media)` hands out the
 object, `media_clear` never frees its pixels. A video whose container will not open keeps
 its `Video` around so `video_error()` can name the failure, and the loader publishes the
-error stage.
+error stage. A video whose FFmpeg modules cannot be loaded has no `Video` at all: the
+stage then carries `unable to decode video "<name>": <reason ffmpeg_require recorded>`.
 
 `ffmpeg_shutdown()` unloads the modules: whoever calls it must have destroyed every media
 item first, so no decoder, context or frame is still holding FFmpeg.

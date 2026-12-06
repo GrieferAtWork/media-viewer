@@ -1043,6 +1043,52 @@ static void t13_20_seek_keys_jump(Window* win)
            test_input_command_exec_count(CMD_SEEK_FORWARD) - forward_before);
 }
 
+/* -------------------------------------- T13.21 an FFmpeg module is not beside the exe */
+
+/* The five modules are moved aside for the duration of the test: the loader has no
+   decoder to build, so the stage it publishes carries LoadLibrary's reason. */
+static void t13_21_ffmpeg_dll_missing(Window* win)
+{
+    char* dir     = heap_module_dir();
+    char* dll     = heap_join_path(dir, "avutil-61.dll");
+    char* hidden  = heap_join_path(dir, "avutil-61.dll.selftest-hidden");
+    free(dir);
+
+    ffmpeg_shutdown();
+    expect(!test_ffmpeg_loaded(), "the modules were still bound when the test started");
+
+    wchar_t* from = wide_from_utf8(dll);
+    wchar_t* to   = wide_from_utf8(hidden);
+    bool moved = from && to && MoveFileW(from, to);
+    free(from); free(to);
+    expect(moved, "avutil-61.dll could not be moved aside (error %lu)",
+           (unsigned long)GetLastError());
+    if (!moved) { free(dll); free(hidden); return; }
+
+    char* path = fixture_path("video10.mkv");
+    test_render_load(window_render(win), path);
+    free(path);
+
+    Media* item = render_media(window_render(win));
+    expect(test_media_wait_loaded(item, 900), "the decode never came to rest");
+
+    const char* text = media_error_text(item);
+    expect(strstr(text, "video10.mkv") != NULL, "the error names no file: \"%s\"", text);
+    expect(strstr(text, "avutil-61.dll") != NULL, "the error names no module: \"%s\"", text);
+    expect(strstr(text, "FFmpeg") != NULL, "the error says nothing about FFmpeg: \"%s\"", text);
+    expect(!media_has_pixels(item), "a video with no decoder produced pixels");
+
+    from = wide_from_utf8(hidden);
+    to   = wide_from_utf8(dll);
+    expect(from && to && MoveFileW(from, to), "avutil-61.dll could not be put back (error %lu)",
+           (unsigned long)GetLastError());
+    free(from); free(to);
+
+    expect(ffmpeg_require() != NULL, "the modules did not bind again: %s", util_last_error());
+
+    free(dll); free(hidden);
+}
+
 const Test phase13_video_tests[] = {    INTEGRATION_TEST("T13.1",  "FFmpeg is bound on the first video only",     t13_1_lazy_dll),
     INTEGRATION_TEST("T13.2",  "decoded frames carry the fixture's colours",  t13_2_frame_pixels),
     INTEGRATION_TEST("T13.3",  "seeking selects the expected frame",          t13_3_seek_accuracy),
@@ -1063,5 +1109,6 @@ const Test phase13_video_tests[] = {    INTEGRATION_TEST("T13.1",  "FFmpeg is bo
     INTEGRATION_TEST("T13.18", "a frame step pauses a playing video",              t13_18_step_pauses_playing),
     INTEGRATION_TEST("T13.19", "a decoding video keeps the picture, then its first frame", t13_19_a_decoding_video_keeps_the_picture),
     INTEGRATION_TEST("T13.20", "the seek keys jump a video by the configured seconds", t13_20_seek_keys_jump),
+    INTEGRATION_TEST("T13.21", "a video whose FFmpeg module is missing names it", t13_21_ffmpeg_dll_missing),
     TEST_TABLE_END
 };
