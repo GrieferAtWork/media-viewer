@@ -60,6 +60,7 @@ Every received picture becomes one `AVFrame` the decoder allocated with
 `av_frame_alloc`: no pixel copy, no conversion. Stamps are relative to the earliest
 stream start (`_base_ms`); a frame without a pts is timed as its index times the exact
 frame interval. Frames sit oldest-first in `_frames` as `VideoFrame { frame, pts_ms }`;
+a picture decoded while `_seek_ms` is pending is freed before it joins the ring.
 `video_harvest` moves every frame whose stamp is at or before `_play_ms` into `_shown`
 and compacts the ring. `_shown_ms` is the stamp of the picture that moved there; emptying
 the ring (a seek, a loop restart) sets it to -1, so the frame still on screen is never

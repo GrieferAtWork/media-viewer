@@ -121,15 +121,3 @@ The overlay arms once the decode is still in flight past `LOADER_OVERLAY_MS` (10
 ms); the decode is only checked for that at the decode loop's cancel callbacks,
 so a release build that walks the pixels fast enough can reach the end of the
 file before the first check after the 10 ms mark, and the wait times out.
-
-### T13.15
-
-```
-  FAIL  T13.15   the stepped position never landed a frame
-  FAIL  T13.15   the frame previous frame showed: region (234,108)-(265,131) expected 94,160,140,255 but got 147,249,177,255 at (234,108)
-```
-
-Each step key queues a seek and the test waits on the frame stamp, then pumps the
-UI thread before reading the pixels. The decode thread can post the stepped frame
-after `test_input_pump` has sampled the pane, so the assertion sees the picture of
-the previous step.

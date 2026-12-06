@@ -158,6 +158,15 @@ static void push_frame(Decoder* d, AVFrame* frame, int64_t stamp_ms)
     if (!frame) return;
 
     AcquireSRWLockExclusive(&v->_lock);
+
+    /* With `_seek_ms` pending the round's pictures are pre-seek: they are dropped,
+       so the queue only ever holds frames of the seeked position. */
+    if (v->_seek_ms >= 0) {
+        ReleaseSRWLockExclusive(&v->_lock);
+        ff->av_frame_free(&frame);
+        return;
+    }
+
     int64_t when = stamp_ms;
     if (when < 0) {
         if (frame->pts != AV_NOPTS_VALUE)
