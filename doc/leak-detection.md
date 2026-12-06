@@ -57,7 +57,7 @@ Paths: `heap_join_path`, `heap_parent_dir`, `heap_module_dir`, `heap_module_name
 `heap_module_sidecar`. `path_basename`
 allocates nothing - it returns a pointer into the string it was handed.
 File I/O: `heap_read_file`, `heap_read_file_head` (`heap_write_file` allocates a temporary wide path via `wide_from_utf8`).
-Errors: `error_set`.
+Errors: `error_set`, `win_error_text`.
 
 Everything else (`media.c`, `input.c`, `render.c`, `scale.c`, the test
 files, ...) allocates with `heap_alloc` / `heap_alloc_zero`, which injects the

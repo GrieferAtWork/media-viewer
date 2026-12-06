@@ -637,7 +637,9 @@ Window* window_create(const char* title)
     wc.hIconSm = app_icon_handle(GetSystemMetrics(SM_CXSMICON));
 
     if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
-        util_set_error("RegisterClassExW failed (%lu)", (unsigned long)GetLastError());
+        char* why = win_error_text(GetLastError());
+        util_set_error("RegisterClassExW failed (%s)", why);
+        free(why);
         return NULL;
     }
 
@@ -669,7 +671,9 @@ Window* window_create(const char* title)
     free(wide_title);
 
     if (!w->_hwnd) {
-        util_set_error("CreateWindowExW failed (%lu)", (unsigned long)GetLastError());
+        char* why = win_error_text(GetLastError());
+        util_set_error("CreateWindowExW failed (%s)", why);
+        free(why);
         free(w);
         return NULL;
     }

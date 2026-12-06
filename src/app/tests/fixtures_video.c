@@ -96,7 +96,9 @@ static bool run_ffmpeg(const char* args)
     if (out != INVALID_HANDLE_VALUE) CloseHandle(out);
 
     if (!started) {
-        util_set_error("could not run ffmpeg.exe (error %lu)", (unsigned long)GetLastError());
+        char* why = win_error_text(GetLastError());
+        util_set_error("could not run ffmpeg.exe (error %s)", why);
+        free(why);
         return false;
     }
     if (code != 0) {

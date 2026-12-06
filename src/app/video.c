@@ -94,8 +94,9 @@ Video* video_create(Window* owner_window, LoaderThread* loader, const char* path
 
     v->_frames_ready = CreateEventW(NULL, TRUE, FALSE, NULL);
     if (!v->_frames_ready) {
-        util_set_error("could not create the decoder events (error %lu)",
-                       (unsigned long)GetLastError());
+        char* why = win_error_text(GetLastError());
+        util_set_error("could not create the decoder events (error %s)", why);
+        free(why);
         video_destroy(v);
         return NULL;
     }

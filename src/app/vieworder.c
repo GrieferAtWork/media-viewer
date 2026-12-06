@@ -37,8 +37,9 @@ bool vieworder_init(ViewOrder* order, Window* owner_window)
     order->_current_index = -1;
     order->_change_event  = CreateEventW(NULL, FALSE, FALSE, NULL);
     if (!order->_change_event) {
-        util_set_error("the view-order change event could not be created (error %lu)",
-                       (unsigned long)GetLastError());
+        char* why = win_error_text(GetLastError());
+        util_set_error("the view-order change event could not be created (error %s)", why);
+        free(why);
         return false;
     }
     return true;
@@ -626,8 +627,9 @@ bool vo_start(ViewOrder* order, const char* initial_path, HWND foreground_window
     if (!thread) {
         ReleaseSRWLockExclusive(&order->_lock);
         free_job(job);
-        util_set_error("the view-order thread could not be started (error %lu)",
-                       (unsigned long)GetLastError());
+        char* why = win_error_text(GetLastError());
+        util_set_error("the view-order thread could not be started (error %s)", why);
+        free(why);
         return false;
     }
     order->_walk_thread = thread;

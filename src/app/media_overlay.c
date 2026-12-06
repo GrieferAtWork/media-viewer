@@ -66,9 +66,11 @@ static HWND ensure_button(MediaOverlay* overlay, HWND* slot, Window* window,
                             0, 0, 1, 1, parent,
                             (HMENU)(UINT_PTR)(MENU_COMMAND_BASE + cmd),
                             NULL, NULL);
-    if (!*slot)
-        util_set_error("could not create the %s control (error %lu)",
-                       what, (unsigned long)GetLastError());
+    if (!*slot) {
+        char* why = win_error_text(GetLastError());
+        util_set_error("could not create the %s control (error %s)", what, why);
+        free(why);
+    }
     return *slot;
 }
 

@@ -24,8 +24,10 @@ static bool load_module(const wchar_t* name, HMODULE* out)
 {
     *out = LoadLibraryW(name);
     if (!*out) {
-        util_set_error("FFmpeg's %ls is missing next to the executable (Win32 error %lu)",
-                       name, (unsigned long)GetLastError());
+        char* why = win_error_text(GetLastError());
+        util_set_error("FFmpeg's %ls is missing next to the executable (Win32 error %s)",
+                       name, why);
+        free(why);
         return false;
     }
     return true;

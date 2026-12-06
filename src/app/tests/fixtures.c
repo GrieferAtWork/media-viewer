@@ -672,8 +672,10 @@ bool fixture_replace_open(const char* name, const void* data, size_t len)
     free(wide);
 
     if (!h) {
-        util_set_error("fixture_replace_open failed for %s (error %lu)",
-                       path_basename(path), GetLastError());
+        char* why = win_error_text(GetLastError());
+        util_set_error("fixture_replace_open failed for %s (error %s)",
+                       path_basename(path), why);
+        free(why);
         free(path);
         return false;
     }

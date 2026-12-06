@@ -94,8 +94,9 @@ void copy_to_clipboard(const char* text)
 
     if (!OpenClipboard(NULL)) {
         free(wide);
-        util_set_error("could not open the clipboard (error %lu)",
-                       (unsigned long)GetLastError());
+        char* why = win_error_text(GetLastError());
+        util_set_error("could not open the clipboard (error %s)", why);
+        free(why);
         return;
     }
 
@@ -118,8 +119,9 @@ void copy_to_clipboard(const char* text)
     if (!block || !SetClipboardData(CF_UNICODETEXT, hmem)) {
         GlobalFree(hmem);
         CloseClipboard();
-        util_set_error("could not write to the clipboard (error %lu)",
-                       (unsigned long)GetLastError());
+        char* why = win_error_text(GetLastError());
+        util_set_error("could not write to the clipboard (error %s)", why);
+        free(why);
         return;
     }
 

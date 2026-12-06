@@ -254,8 +254,9 @@ static bool watch_start(ChangeWatch* watch, const char* dirname)
     free(dirname_w);
 
     if (dir == INVALID_HANDLE_VALUE) {
-        util_set_error("the change watch could not open '%s' (error %lu)",
-                       dirname, (unsigned long)GetLastError());
+        char* why = win_error_text(GetLastError());
+        util_set_error("the change watch could not open '%s' (error %s)", dirname, why);
+        free(why);
         return false;
     }
     /* The pipe namespace opens as a handle too, but reports no file changes: a
@@ -274,8 +275,9 @@ static bool watch_start(ChangeWatch* watch, const char* dirname)
         if (stop) CloseHandle(stop);
         if (done) CloseHandle(done);
         CloseHandle(dir);
-        util_set_error("the change watch could not set up (error %lu)",
-                       (unsigned long)GetLastError());
+        char* why = win_error_text(GetLastError());
+        util_set_error("the change watch could not set up (error %s)", why);
+        free(why);
         return false;
     }
 

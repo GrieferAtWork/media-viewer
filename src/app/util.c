@@ -340,7 +340,9 @@ char* heap_temp_path_dbg(LEAK_DBG_PARAMS)
         DWORD n = GetTempPathW((DWORD)(cap + 1), path);
         if (n == 0) {
             free(path);
-            util_set_error("GetTempPath failed (error %lu)", (unsigned long)GetLastError());
+            char* why = win_error_text(GetLastError());
+            util_set_error("GetTempPath failed (error %s)", why);
+            free(why);
             return NULL;
         }
         if (n > cap) {                 /* the path needs a bigger buffer */
@@ -382,8 +384,10 @@ char* heap_absolute_path_dbg(const char* path LEAK_DBG__PARAMS)
         free(out);
         if (n == 0) {
             free(wide);
-            util_set_error("could not resolve '%s' (error %lu)",
-                           path_basename(path), (unsigned long)GetLastError());
+            char* why = win_error_text(GetLastError());
+            util_set_error("could not resolve '%s' (error %s)",
+                           path_basename(path), why);
+            free(why);
             return NULL;
         }
         cap = n + 1;
@@ -403,7 +407,9 @@ static char* read_file_bounded_dbg(const char* path, size_t max_bytes,
                            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     free(wpath);
     if (h == INVALID_HANDLE_VALUE) {
-        util_set_error("could not read '%s' (error %lu)", path_basename(path), GetLastError());
+        char* why = win_error_text(GetLastError());
+        util_set_error("could not read '%s' (error %s)", path_basename(path), why);
+        free(why);
         return NULL;
     }
 
@@ -464,7 +470,9 @@ bool heap_write_file(const char* path, const void* data, size_t len)
                            FILE_ATTRIBUTE_NORMAL, NULL);
     free(wpath);
     if (h == INVALID_HANDLE_VALUE) {
-        util_set_error("could not write '%s' (error %lu)", path_basename(path), GetLastError());
+        char* why = win_error_text(GetLastError());
+        util_set_error("could not write '%s' (error %s)", path_basename(path), why);
+        free(why);
         return false;
     }
 
@@ -509,6 +517,34 @@ void error_clear(char** slot)
 const char* error_get(const char* slot)
 {
     return slot ? slot : "";
+}
+
+/* "0x<hex> (<decimal>): <FormatMessageW message>" for a Win32 error code.
+   FormatMessageW allocates the message itself (no size limit here); its trailing
+   CR/LF is dropped. Codes with no system message read as "(no message)". The
+   returned UTF-8 string is heap-allocated and owned by the caller. */
+char* win_error_text_dbg(DWORD code LEAK_DBG__PARAMS)
+{
+    wchar_t* wide = NULL;
+    DWORD n = FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_ALLOCATE_BUFFER |
+                             FORMAT_MESSAGE_IGNORE_INSERTS,
+                             NULL, code, 0, (LPWSTR)&wide, 0, NULL);
+
+    if (n == 0 || !wide) {
+        return heap_format_dbg(LEAK_DBG_ARGS_ "0x%x (%u): (no message)",
+                               (unsigned)code, (unsigned)code);
+    }
+
+    while (n > 0 && (wide[n - 1] == L'\r' || wide[n - 1] == L'\n')) wide[--n] = L'\0';
+
+    char* text  = heap_dup_w_dbg(wide LEAK_DBG__ARGS);
+    LocalFree(wide);
+    if (!text) return NULL;
+
+    char* out = heap_format_dbg(LEAK_DBG_ARGS_ "0x%x (%u): %s",
+                                (unsigned)code, (unsigned)code, text);
+    free(text);
+    return out;
 }
 
 /* Per-thread last-error slot. The string is owned by the thread that set it and

@@ -110,6 +110,12 @@ void        util_set_error(const char* fmt, ...);
 const char* util_last_error(void);          /* the calling thread's last error */
 void        util_thread_shutdown(void);     /* release the calling thread's slot */
 
+/* A Win32 error code as readable text: "0x<hex> (<decimal>): <message>", where
+   `message` is FormatMessageW's system message (codes without one read as
+   "(no message)"). Heap-allocated UTF-8: the caller frees it. */
+char*       win_error_text_dbg(DWORD code LEAK_DBG__PARAMS);
+#define win_error_text(code) win_error_text_dbg(code LEAK_DBG__HERE)
+
 /* Modal dialog on the calling thread. The message is formatted printf-style,
     widened and released inside the call. */
 void        show_messagebox(const char* fmt, ...);

@@ -451,8 +451,9 @@ void ui_bar_init(UIBar* bar, Window* owner_window)
                                        0, 0, w, h, parent,
                                        (HMENU)(UINT_PTR)c->_control_id, NULL, NULL);
             if (!c->_hwnd) {
-                util_set_error("could not create a band control (error %lu)",
-                               (unsigned long)GetLastError());
+                char* why = win_error_text(GetLastError());
+                util_set_error("could not create a band control (error %s)", why);
+                free(why);
                 continue;
             }
             /* The press of a click is retargeted onto the thumb (see
@@ -487,8 +488,9 @@ void ui_bar_init(UIBar* bar, Window* owner_window)
                                        0, 0, w, h, parent,
                                        (HMENU)(UINT_PTR)c->_control_id, NULL, NULL);
             if (!c->_hwnd) {
-                util_set_error("could not create a band control (error %lu)",
-                               (unsigned long)GetLastError());
+                char* why = win_error_text(GetLastError());
+                util_set_error("could not create a band control (error %s)", why);
+                free(why);
                 continue;
             }
             /* Owner-drawn buttons do not track the pointer themselves; the hot

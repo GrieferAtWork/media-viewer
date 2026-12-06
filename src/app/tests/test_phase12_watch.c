@@ -244,8 +244,10 @@ static void t12_5_delete_moves_to_next(Window* win)
     ChangeWatchManager* mgr = window_change_manager(win);
 
     wchar_t* gone_w = wide_from_utf8(gone);
-    expect(DeleteFileW(gone_w), "the fixture could not be deleted (error %lu)",
-           (unsigned long)GetLastError());
+    bool deleted = DeleteFileW(gone_w);
+    char* why = win_error_text(GetLastError());
+    expect(deleted, "the fixture could not be deleted (error %s)", why);
+    free(why);
     free(gone_w);
     expect(watch_manager_wait_reload(mgr, gone, 2000), "the watch never saw the file go away");
     test_input_pump(win);
@@ -338,8 +340,9 @@ static void t12_7_named_pipe_arms_nothing(Window* win)
 {
     HANDLE pipe = CreateNamedPipeW(L"\\\\.\\pipe\\mv-watch-pipe", PIPE_ACCESS_INBOUND,
                                    PIPE_TYPE_BYTE | PIPE_READMODE_BYTE, 1, 0, 0, 0, NULL);
-    expect(pipe != INVALID_HANDLE_VALUE, "the named pipe could not be created (error %lu)",
-           (unsigned long)GetLastError());
+    char* why = win_error_text(GetLastError());
+    expect(pipe != INVALID_HANDLE_VALUE, "the named pipe could not be created (error %s)", why);
+    free(why);
     if (pipe == INVALID_HANDLE_VALUE) return;
 
     ChangeWatchManager* mgr = window_change_manager(win);

@@ -173,8 +173,9 @@ static HMENU menu_build(UIMenu* m)
 {
     HMENU menu = CreatePopupMenu();
     if (!menu) {
-        util_set_error("could not create the context menu (error %lu)",
-                       (unsigned long)GetLastError());
+        char* why = win_error_text(GetLastError());
+        util_set_error("could not create the context menu (error %s)", why);
+        free(why);
         return NULL;
     }
 
@@ -193,8 +194,9 @@ static HMENU menu_build(UIMenu* m)
 
         if (!AppendMenuW(menu, flags, (UINT_PTR)(MENU_COMMAND_BASE + cmd),
                          (LPCWSTR)(UINT_PTR)cmd)) {
-            util_set_error("could not add the menu entry \"%s\" (error %lu)",
-                           text, (unsigned long)GetLastError());
+            char* why = win_error_text(GetLastError());
+            util_set_error("could not add the menu entry \"%s\" (error %s)", text, why);
+            free(why);
         }
     }
 
@@ -345,8 +347,9 @@ void ui_menu_show(UIMenu* m, int x, int y)
        button is what picks an item. */
     if (!TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RIGHTBUTTON,
                         pt.x, pt.y, 0, window_handle(m->_owner_window), NULL)) {
-        util_set_error("could not display the context menu (error %lu)",
-                       (unsigned long)GetLastError());
+        char* why = win_error_text(GetLastError());
+        util_set_error("could not display the context menu (error %s)", why);
+        free(why);
     }
 }
 

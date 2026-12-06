@@ -233,6 +233,9 @@ about to show; every thread that sets an error calls `util_thread_shutdown()` be
 exiting. A media item's own error lives in its `char*` slot
 (`error_set`/`error_clear`/`error_get`). File names in a message are basenames:
 `path_basename()` returns the tail after the last `\` or `/` — a pointer, not a copy.
+A Win32 code quoted in a message goes through `win_error_text(code)`, which renders it as
+`0x<hex> (<decimal>): <FormatMessageW message>` (codes without a system message as
+`... : (no message)`); the string is heap-allocated and freed by the caller.
 
 ## Message dialogs
 

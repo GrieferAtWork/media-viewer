@@ -779,8 +779,9 @@ static void t1_17_lock_serializes_reads_and_writes(void)
 
     HANDLE reader = CreateThread(NULL, 0, config_reader_thread,
                                  (void*)(intptr_t)3000, 0, NULL);
-    expect(reader != NULL, "could not start the reader thread (error %lu)",
-           (unsigned long)GetLastError());
+    char* why = win_error_text(GetLastError());
+    expect(reader != NULL, "could not start the reader thread (error %s)", why);
+    free(why);
 
     /* Opposite geometry values force normalize() to grow and shrink the bar;
        the alias toggle makes the media colour follow the display colour. */
@@ -794,8 +795,9 @@ static void t1_17_lock_serializes_reads_and_writes(void)
 
     DWORD waited = WaitForSingleObject(reader, 2000);
     CloseHandle(reader);
-    expect(waited == WAIT_OBJECT_0, "the reader thread did not finish (error %lu)",
-           (unsigned long)GetLastError());
+    char* why_wait = win_error_text(GetLastError());
+    expect(waited == WAIT_OBJECT_0, "the reader thread did not finish (error %s)", why_wait);
+    free(why_wait);
 
     expect(g_lock_reads > 0, "the reader thread read nothing");
     expect(g_lock_inconsist == 0, "%d of %d locked reads saw a half-applied config",

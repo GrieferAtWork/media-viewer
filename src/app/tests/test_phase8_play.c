@@ -628,7 +628,9 @@ static char* pipe_stream_of(const char* fixture, const char* pipe_name,
     if (h == INVALID_HANDLE_VALUE) {
         free(data);
         free(path);
-        util_set_error("CreateNamedPipe failed with %lu", (unsigned long)GetLastError());
+        char* why = win_error_text(GetLastError());
+        util_set_error("CreateNamedPipe failed with %s", why);
+        free(why);
         return NULL;
     }
 

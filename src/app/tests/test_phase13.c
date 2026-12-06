@@ -1061,8 +1061,9 @@ static void t13_21_ffmpeg_dll_missing(Window* win)
     wchar_t* to   = wide_from_utf8(hidden);
     bool moved = from && to && MoveFileW(from, to);
     free(from); free(to);
-    expect(moved, "avutil-61.dll could not be moved aside (error %lu)",
-           (unsigned long)GetLastError());
+    char* why = win_error_text(GetLastError());
+    expect(moved, "avutil-61.dll could not be moved aside (error %s)", why);
+    free(why);
     if (!moved) { free(dll); free(hidden); return; }
 
     char* path = fixture_path("video10.mkv");
@@ -1080,8 +1081,10 @@ static void t13_21_ffmpeg_dll_missing(Window* win)
 
     from = wide_from_utf8(hidden);
     to   = wide_from_utf8(dll);
-    expect(from && to && MoveFileW(from, to), "avutil-61.dll could not be put back (error %lu)",
-           (unsigned long)GetLastError());
+    bool restored = from && to && MoveFileW(from, to);
+    char* why_back = win_error_text(GetLastError());
+    expect(restored, "avutil-61.dll could not be put back (error %s)", why_back);
+    free(why_back);
     free(from); free(to);
 
     expect(ffmpeg_require() != NULL, "the modules did not bind again: %s", util_last_error());

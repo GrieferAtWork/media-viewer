@@ -70,8 +70,9 @@ static bool create_engine(AudioSink* sink)
 
     sink->_xaudio2 = LoadLibraryExA(XAUDIO2_DLL_A, NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!sink->_xaudio2) {
-        util_set_error("%s is not available (Win32 error %lu)",
-                       XAUDIO2_DLL_A, (unsigned long)GetLastError());
+        char* why = win_error_text(GetLastError());
+        util_set_error("%s is not available (Win32 error %s)", XAUDIO2_DLL_A, why);
+        free(why);
         return false;
     }
 

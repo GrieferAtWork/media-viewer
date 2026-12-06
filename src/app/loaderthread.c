@@ -262,8 +262,9 @@ static LoaderWorker* worker_take(LoaderThread* loader)
 
     w->_claim = CreateEvent(NULL, FALSE, FALSE, NULL);
     if (!w->_claim) {
-        util_set_error("worker_take: the claim event could not be created (error %lu)",
-                       GetLastError());
+        char* why = win_error_text(GetLastError());
+        util_set_error("worker_take: the claim event could not be created (error %s)", why);
+        free(why);
         free(w);
         return NULL;
     }
@@ -271,8 +272,9 @@ static LoaderWorker* worker_take(LoaderThread* loader)
     w->_loader = loader;
     w->_thread = CreateThread(NULL, 0, worker_loop, w, 0, NULL);
     if (!w->_thread) {
-        util_set_error("worker_take: the worker thread could not be created (error %lu)",
-                       GetLastError());
+        char* why = win_error_text(GetLastError());
+        util_set_error("worker_take: the worker thread could not be created (error %s)", why);
+        free(why);
         CloseHandle(w->_claim);
         free(w);
         return NULL;
@@ -768,8 +770,10 @@ bool loader_thread_init(LoaderThread* loader, struct Media* media,
 
     if (!loader->_queue_event || !loader->_state_event ||
         !loader->_finished_event || !loader->_first_frame_event) {
-        util_set_error("loader_thread_init: the loader events could not be created (error %lu)",
-                       GetLastError());
+        char* why = win_error_text(GetLastError());
+        util_set_error("loader_thread_init: the loader events could not be created (error %s)",
+                       why);
+        free(why);
         return false;          /* the owner's loader_thread_fini closes what exists */
     }
 

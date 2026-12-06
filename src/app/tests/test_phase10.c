@@ -780,8 +780,9 @@ static void t10_21_restore_minimized_window(void)
     HWND probe = CreateWindowExW(0, L"BUTTON", L"restore-probe",
                                  WS_OVERLAPPEDWINDOW | WS_VISIBLE,
                                  0, 0, 64, 64, NULL, NULL, NULL, NULL);
-    expect(probe != NULL, "the probe window could not be created (error %lu)",
-           (unsigned long)GetLastError());
+    char* why = win_error_text(GetLastError());
+    expect(probe != NULL, "the probe window could not be created (error %s)", why);
+    free(why);
     if (!probe) return;
 
     ShowWindow(probe, SW_SHOWMINIMIZED);

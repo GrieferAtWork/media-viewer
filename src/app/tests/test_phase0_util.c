@@ -519,7 +519,9 @@ static void t0_20_thread_local_last_error(void)
            "util_last_error() reads '%s'", util_last_error());
 
     HANDLE th = CreateThread(NULL, 0, thread_set_error, NULL, 0, NULL);
-    expect(th != NULL, "could not create the helper thread: %lu", GetLastError());
+    char* why = win_error_text(GetLastError());
+    expect(th != NULL, "could not create the helper thread: %s", why);
+    free(why);
     if (th) {
         expect(WaitForSingleObject(th, 1000) == WAIT_OBJECT_0,
                "the helper thread did not finish");
@@ -726,6 +728,40 @@ static void t0_26_module_name_and_sidecar(void)
     free(sidecar);
 }
 
+/* -------------------------------------------------------------- T0.27 */
+
+/* win_error_text: "0x<hex> (<decimal>): <message>". The message wording is
+   locale-dependent, so only the prefix and the absence of a message are
+   asserted here. */
+static void t0_27_win_error_text(void)
+{
+    char* missing = win_error_text(ERROR_FILE_NOT_FOUND);
+    expect(missing != NULL, "win_error_text(2) returned NULL");
+    if (missing) {
+        expect(strncmp(missing, "0x2 (2): ", 9) == 0,
+               "win_error_text(ERROR_FILE_NOT_FOUND) gave '%s'", missing);
+        expect(missing[9] != '\0', "win_error_text(2) carries no message: '%s'", missing);
+        size_t n = strlen(missing);
+        expect(missing[n - 1] != '\r' && missing[n - 1] != '\n',
+               "win_error_text(2) keeps the message's trailing newline: '%s'", missing);
+        free(missing);
+    }
+
+    char* success = win_error_text(0);
+    expect(success != NULL && strncmp(success, "0x0 (0): ", 9) == 0,
+           "win_error_text(0) gave '%s'", success ? success : "(null)");
+    free(success);
+
+    /* A code FormatMessageW has no text for still reads as a complete prefix. */
+    char* unknown = win_error_text(0xFFFFFFFF);
+    expect(unknown != NULL && strncmp(unknown, "0xffffffff (4294967295): ", 25) == 0,
+           "win_error_text(0xFFFFFFFF) gave '%s'", unknown ? unknown : "(null)");
+    if (unknown) {
+        expect(unknown[25] != '\0', "the unknown code left the message empty: '%s'", unknown);
+        free(unknown);
+    }
+}
+
 const Test phase0_util_tests[] = {
     UNIT_TEST("T0.10", "growable buffer",              t0_10_growable_buffer),
     UNIT_TEST("T0.11", "raw heap blocks, 0-size cases", t0_11_heap_blocks),
@@ -744,5 +780,6 @@ const Test phase0_util_tests[] = {
     UNIT_TEST("T0.24", "heap_absolute_path resolves a path",  t0_24_absolute_path),
     UNIT_TEST("T0.25", "heap_temp_path is the temp directory", t0_25_temp_path),
     UNIT_TEST("T0.26", "the exe name and its .ini sidecar",    t0_26_module_name_and_sidecar),
+    UNIT_TEST("T0.27", "win_error_text spells out a Win32 code", t0_27_win_error_text),
     TEST_TABLE_END,
 };
