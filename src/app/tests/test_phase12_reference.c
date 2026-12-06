@@ -1,0 +1,323 @@
+#include "../definc.h"
+//
+
+#include "test_core.h"
+#include "fixtures.h"
+#include "test_phase12.h"
+
+#include "../window.h"
+#include "../render.h"
+#include "../media.h"
+#include "../split.h"
+#include "../vieworder.h"
+#include "../loaderthread.h"
+#include "../textview.h"
+#include "../anim.h"
+#include "../input.h"
+#include "../icons.h"
+#include "../ui_menu.h"
+#include "../reference.h"
+#include "../util.h"
+#include "../stubs.h"
+
+#include <stdio.h>
+#include <string.h>
+
+/* --------------------------------------------------------------------------
+   Phase 12: "Copy reference".
+
+   The clipboard gets the file's absolute path in double quotes plus where the
+   view sits inside it: the frame for animated media, the selection or the caret
+   line for text. A split-screen unit reports both of its files.
+
+   "text_lf.txt" is "one\ntwo\nthree\n": line 1 spans positions 0..3, line 2
+   4..7 and line 3 8..13, so a position fixes a line and a column exactly.
+   -------------------------------------------------------------------------- */
+
+/* The absolute path of a fixture in quotes: the reference of a file with no
+   position inside it. Heap string; the caller frees it. */
+static char* quoted_fixture(const char* name)
+{
+    char* path = fixture_path(name);
+    char* abs  = heap_absolute_path(path);
+    char* out  = heap_format("\"%s\"", abs);
+    free(path);
+    free(abs);
+    return out;
+}
+
+/* The quoted path of a fixture with the position appended. */
+static char* reference_of(const char* name, const char* position)
+{
+    char* base = quoted_fixture(name);
+    char* out  = heap_format("%s%s", base, position ? position : "");
+    free(base);
+    return out;
+}
+
+static void expect_clipboard(const char* want)
+{
+    const char* got = test_last_clipboard();
+    expect(got && strcmp(got, want) == 0,
+           "the clipboard holds \"%s\", expected \"%s\"",
+           got ? got : "(nothing)", want);
+}
+
+static void copy_reference(Window* win)
+{
+    test_press(win, CMD_COPY_REFERENCE, 1);
+}
+
+static int menu_index_of(Window* win, Command cmd)
+{
+    UIMenu* m = window_menu(win);
+    int n = test_ui_menu_item_count(m);
+    for (int i = 0; i < n; ++i)
+        if (test_ui_menu_item_command(m, i) == cmd) return i;
+    return -1;
+}
+
+/* Let the pump deliver the frame anim_seek asked for. */
+static void settle(Anim* anim)
+{
+    test_anim_wait_quiet(anim, 1000);
+}
+
+/* --------------------------------------------------------------- T12.1 */
+
+/* A still image carries no position: the quoted path is the whole reference. */
+static void t12_1_still_image(Window* win)
+{
+    Frame* f = test_scene(win, "seed64.png", 400, 300);
+
+    copy_reference(win);
+    char* want = reference_of("seed64.png", NULL);
+    expect_clipboard(want);
+    free(want);
+
+    test_close_scene(win, f);
+}
+
+/* --------------------------------------------------------------- T12.2 */
+
+/* Animated media: the frame on screen, in seconds under a minute and as
+   minutes plus seconds beyond it. slow75.gif holds one frame per second. */
+static void t12_2_animation_frame(Window* win)
+{
+    Frame* f = test_scene(win, "slow75.gif", 400, 300);
+    Media* item = render_media(window_render(win));
+    Anim*  anim = media_anim(item);
+    expect(anim != NULL, "slow75.gif has no playback object");
+    if (!anim) { test_close_scene(win, f); return; }
+
+    anim_set_playing(anim, false);
+
+    for (int frame = 0; frame < 60; frame += 20) {
+        anim_seek(anim, frame);
+        settle(anim);
+        ui_invalidate(window_render(win));
+
+        char position[16];
+        snprintf(position, sizeof(position), ":%ds", frame);
+        char* want = reference_of("slow75.gif", position);
+        copy_reference(win);
+        expect_clipboard(want);
+        free(want);
+    }
+
+    anim_seek(anim, 70);
+    settle(anim);
+    ui_invalidate(window_render(win));
+
+    char* want = reference_of("slow75.gif", ":1m10s");
+    copy_reference(win);
+    expect_clipboard(want);
+    free(want);
+
+    /* A paused animation on frame 0 still reports 0s. */
+    anim_seek(anim, 0);
+    settle(anim);
+    ui_invalidate(window_render(win));
+    want = reference_of("slow75.gif", ":0s");
+    copy_reference(win);
+    expect_clipboard(want);
+    free(want);
+
+    test_close_scene(win, f);
+}
+
+/* --------------------------------------------------------------- T12.3 */
+
+/* Text: the caret line while the pane is focused, the bare name when it is not. */
+static void t12_3_text_caret_line(Window* win)
+{
+    Frame* f = test_scene(win, "text_lf.txt", 600, 400);
+    TextView* pane = render_textview(window_render(win));
+    expect(pane != NULL, "the text item has no pane");
+    if (!pane) { test_close_scene(win, f); return; }
+
+    copy_reference(win);
+    char* bare = reference_of("text_lf.txt", NULL);
+    expect_clipboard(bare);
+
+    test_textview_focus(pane);
+    /* A freshly loaded document leaves the caret at the end of the text: the
+       empty line after the last newline. */
+    expect(textview_caret_line(pane) == 4, "the caret of a fresh document is on line %d",
+           textview_caret_line(pane));
+
+    test_textview_set_caret(pane, 4);          /* the 't' of "two": line 2, column 1 */
+    expect(textview_caret_line(pane) == 2, "the caret moved to line %d", textview_caret_line(pane));
+    copy_reference(win);
+    char* want = reference_of("text_lf.txt", ":2");
+    expect_clipboard(want);
+    free(want);
+
+    test_textview_clear_focus(pane);
+    expect(textview_caret_line(pane) == 0, "a pane without focus reports caret line %d",
+           textview_caret_line(pane));
+    copy_reference(win);
+    expect_clipboard(bare);
+
+    free(bare);
+    test_close_scene(win, f);
+}
+
+/* --------------------------------------------------------------- T12.4 */
+
+/* A selection: the two ends as 1-based line/column pairs, earlier end first. */
+static void t12_4_text_selection(Window* win)
+{
+    Frame* f = test_scene(win, "text_lf.txt", 600, 400);
+    TextView* pane = render_textview(window_render(win));
+    expect(pane != NULL, "the text item has no pane");
+    if (!pane) { test_close_scene(win, f); return; }
+
+    int l1, c1, l2, c2;
+    expect(!textview_selection_range(pane, &l1, &c1, &l2, &c2),
+           "an empty selection reports the range %d:%d-%d:%d", l1, c1, l2, c2);
+
+    test_textview_select(pane, 2, 9);          /* "e\ntwo\n" -> line 1 col 3 to line 3 col 2 */
+    expect(textview_selection_range(pane, &l1, &c1, &l2, &c2), "the selection was not seen");
+    expect(l1 == 1 && c1 == 3 && l2 == 3 && c2 == 2,
+           "the selection reads %d:%d-%d:%d, expected 1:3-3:2", l1, c1, l2, c2);
+
+    /* The selection reaches the clipboard whichever end the caret is on. */
+    copy_reference(win);
+    char* want = reference_of("text_lf.txt", ":1:3-3:2");
+    expect_clipboard(want);
+
+    test_textview_select(pane, 9, 2);
+    copy_reference(win);
+    expect_clipboard(want);
+
+    /* A selection outranks the caret: the pane is focused and the caret sits at
+       the selection's end. */
+    test_textview_focus(pane);
+    copy_reference(win);
+    expect_clipboard(want);
+    free(want);
+
+    test_close_scene(win, f);
+}
+
+/* --------------------------------------------------------------- T12.5 */
+
+/* A split-screen unit: "<media>, <text>". */
+static void t12_5_media_pair(Window* win)
+{
+    Frame* f = test_scene(win, "pair.png", 700, 400);
+
+    char* media = fixture_path("pair.png");
+    char* text  = fixture_path("pair.txt");
+    const char* order[2] = { media, text };
+
+    vo_seed(window_view_order(win), order, 2, media);
+    render_show(window_render(win), media);
+    test_render_wait_idle(window_render(win), 2000);
+    ui_invalidate(window_render(win));
+
+    expect(split_active(render_split(window_render(win))), "the unit is not shown side by side");
+
+    TextView* pane = render_textview(window_render(win));
+    expect(pane != NULL, "the unit has no text pane");
+
+    char* media_ref = quoted_fixture("pair.png");
+    char* text_ref  = reference_of("pair.txt", ":2:1-2:7");
+    char* want = heap_format("%s, %s", media_ref, text_ref);
+
+    /* From the media entry: the media side first. */
+    if (pane) test_textview_select(pane, 15, 21);      /* "the sec" -> line 2, columns 1..7 */
+    copy_reference(win);
+    expect_clipboard(want);
+
+    /* From the text entry: still the media side first. */
+    render_show(window_render(win), text);
+    test_render_wait_idle(window_render(win), 2000);
+    ui_invalidate(window_render(win));
+    pane = render_textview(window_render(win));
+    if (pane) test_textview_select(pane, 15, 21);
+
+    copy_reference(win);
+    expect_clipboard(want);
+
+    free(want);
+    free(media_ref);
+    free(text_ref);
+    free(media);
+    free(text);
+    test_close_scene(win, f);
+}
+
+/* --------------------------------------------------------------- T12.6 */
+
+/* The entry, its glyph and its key. */
+static void t12_6_menu_and_key(Window* win)
+{
+    Frame* f = test_scene(win, "seed8.png", 400, 300);
+
+    int at = menu_index_of(win, CMD_COPY_REFERENCE);
+    expect(at >= 0, "the context menu has no \"Copy reference\" entry");
+    if (at >= 0) {
+        expect(strcmp(test_ui_menu_item_text(window_menu(win), at), "Copy reference") == 0,
+               "the entry reads \"%s\"", test_ui_menu_item_text(window_menu(win), at));
+        expect(test_ui_menu_invoke(window_menu(win), at), "the entry could not be invoked");
+
+        char* want = reference_of("seed8.png", NULL);
+        expect_clipboard(want);
+        free(want);
+    }
+
+    /* Its glyph is its own, not the one "Copy filename" uses. */
+    static unsigned char a[32 * 32], b[32 * 32];
+    expect(test_icon_mask(CMD_COPY_REFERENCE, 32, a), "the command has no glyph");
+    expect(test_icon_mask(CMD_COPY_FILENAME,  32, b), "\"Copy filename\" has no glyph");
+    bool same = true;
+    for (int i = 0; i < 32 * 32; ++i) if (a[i] != b[i]) { same = false; break; }
+    expect(!same, "\"Copy reference\" is drawn with the \"Copy filename\" glyph");
+
+    /* ctrl+shift+c runs it; ctrl+c still runs the plain copy. */
+    int refs  = test_input_command_exec_count(CMD_COPY_REFERENCE);
+    int names = test_input_command_exec_count(CMD_COPY_FILENAME);
+    test_ui_send_key_combo(win, 'C', KEY_MOD_SHIFT);
+    expect(test_input_command_exec_count(CMD_COPY_REFERENCE) == refs,
+           "shift+c alone ran the reference command");
+    test_ui_send_key_combo(win, 'C', KEY_MOD_CTRL | KEY_MOD_SHIFT);
+    expect(test_input_command_exec_count(CMD_COPY_REFERENCE) == refs + 1,
+           "ctrl+shift+c ran %d reference commands",
+           test_input_command_exec_count(CMD_COPY_REFERENCE) - refs);
+    expect(test_input_command_exec_count(CMD_COPY_FILENAME) == names,
+           "ctrl+shift+c also ran the plain copy");
+
+    test_close_scene(win, f);
+}
+
+const Test phase12_reference_tests[] = {
+    INTEGRATION_TEST("T12.1", "a still image copies its quoted path",            t12_1_still_image),
+    INTEGRATION_TEST("T12.2", "animated media carry the frame's time",           t12_2_animation_frame),
+    INTEGRATION_TEST("T12.3", "text copies the caret line only while focused",   t12_3_text_caret_line),
+    INTEGRATION_TEST("T12.4", "a text selection copies its line/column range",   t12_4_text_selection),
+    INTEGRATION_TEST("T12.5", "a media pair copies \"<media>, <text>\"",         t12_5_media_pair),
+    INTEGRATION_TEST("T12.6", "the menu entry, its glyph and ctrl+shift+c",      t12_6_menu_and_key),
+    TEST_TABLE_END
+};

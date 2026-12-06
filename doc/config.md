@@ -181,7 +181,7 @@ the context menu.
 | `bind-zoom-cycle` / `bind-zoom-in` / `bind-zoom-out` | `o` / `plus` / `minus` | zoom |
 | `bind-pan-up` / `bind-pan-down` / `bind-pan-left` / `bind-pan-right` | `w` / `s` / `a` / `d` | pan |
 | `bind-volume-up` / `bind-volume-down` / `bind-mute` | `volume_up` / `volume_down` / `m, volume_mute` | volume |
-| `bind-rename` / `bind-explorer` / `bind-copy-filename` | `f2` / `l` / `ctrl+c` | file actions |
+| `bind-rename` / `bind-explorer` / `bind-copy-filename` / `bind-copy-reference` | `f2` / `l` / `ctrl+c` / `ctrl+shift+c` | file actions |
 | `bind-open-externally` / `bind-settings` / `bind-close-app` | `e` / `ctrl+p` / `ctrl+w` | open / settings / quit |
 | `bind-rename-confirm` / `bind-rename-cancel` / `bind-settings-close` | `none` | dialog buttons |
 

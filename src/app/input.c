@@ -17,6 +17,7 @@
 #include "split.h"
 #include "ui_bar.h"
 #include "anim.h"
+#include "reference.h"
 
 /* ---------------------------------------------------------------- bindings */
 
@@ -195,6 +196,11 @@ void input_execute_command(Window* win, Command cmd)
                 char* abs = heap_absolute_path(path);
                 if (abs) { copy_to_clipboard(abs); free(abs); }
             }
+            break;
+        }
+        case CMD_COPY_REFERENCE: {
+            char* ref = screen_reference(window_render(win));
+            if (ref) { copy_to_clipboard(ref); free(ref); }
             break;
         }
         case CMD_CLOSE_APP:

@@ -52,6 +52,7 @@ static const int g_icon_ids[CMD_COUNT] = {
     0,                       /* CMD_SETTINGS_CLOSE    */
     CMD_ICON_OPEN_EXTERNALLY,/* CMD_OPEN_EXTERNALLY   */
     CMD_ICON_COPY_FILENAME,  /* CMD_COPY_FILENAME     */
+    CMD_ICON_COPY_REFERENCE, /* CMD_COPY_REFERENCE    */
     CMD_ICON_CLOSE,          /* CMD_CLOSE_APP         */
 };
 

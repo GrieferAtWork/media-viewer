@@ -40,6 +40,8 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
     | textview_has_document     | whether the pane currently holds one   |
     | textview_layout           | show the pane over a client-area rect  |
     | textview_hide             | destroy the pane window, keep the object |
+    | textview_selection_range  | the main selection as line/column bounds |
+    | textview_caret_line       | the line the caret is on, 0 with no caret |
     | test_textview_is_showing       | the pane is visible and holds text     |
     | textview_is_focused       | the pane is the focused window         |
     | textview_handle_notify    | a notification this pane sent          |
@@ -104,6 +106,14 @@ void textview_clear_focus(TextView* tv);
 
 bool textview_is_focused(const TextView* tv);
 
+/* The pane's position for a reference: the main selection as 1-based
+   line/column bounds, ordered so (lno1,col1) is the earlier end. false when
+   nothing is selected. The line the caret sits on is 1-based too; 0 means no
+   caret is showing - the pane is hidden, holds no document or is not focused. */
+bool textview_selection_range(const TextView* tv, int* lno1, int* col1,
+                              int* lno2, int* col2);
+int  textview_caret_line(const TextView* tv);
+
 /* The pane window, or NULL while it is hidden. */
 HWND textview_handle(const TextView* tv);
 
@@ -129,6 +139,8 @@ int  test_textview_display_lines(const TextView* tv); /* rows the document occup
 int  test_textview_first_visible_line(const TextView* tv);
 void test_textview_scroll_to_line(TextView* tv, int line);
 void test_textview_send_command(TextView* tv, unsigned int command); /* a command the pane runs for a key it handles */
+void test_textview_set_caret(TextView* tv, int position);            /* caret at a document position, nothing selected */
+void test_textview_select(TextView* tv, int from, int to);           /* select the document range [from,to) */
 int  test_textview_caret_line(const TextView* tv);
 int  test_textview_caret_column(const TextView* tv);
 bool test_textview_line_highlight_on(const TextView* tv);

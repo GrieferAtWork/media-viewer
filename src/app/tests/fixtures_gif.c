@@ -297,6 +297,23 @@ void fixtures_prepare_gif(void)
         free(px);
     }
 
+    /* Seventy-five frames held one second each: long enough for a frame
+       reference to reach minutes. */
+    {
+        int w = 8, h = 8, frames = 75;
+        int* px     = (int*)malloc((size_t)w * h * frames * sizeof(int));
+        int* delay  = (int*)malloc((size_t)frames * sizeof(int));
+        if (px && delay) {
+            for (int f = 0; f < frames; ++f) {
+                delay[f] = 100;                      /* centiseconds: 1 s */
+                for (int i = 0; i < w * h; ++i) px[(size_t)f * w * h + i] = 17 + f;
+            }
+            fixture_write_gif_pixels("slow75.gif", w, h, 0, px, delay, frames);
+        }
+        free(px);
+        free(delay);
+    }
+
     /* No Netscape extension: the file plays once. */
     {
         int w = 8, h = 8, frames = 2;

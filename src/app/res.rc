@@ -44,4 +44,5 @@ CMD_ICON_VOLUME_MUTE        ICON "tools/icon-generator/icons/cmd-volume-mute.ico
 CMD_ICON_SETTINGS           ICON "tools/icon-generator/icons/cmd-settings.ico"
 CMD_ICON_OPEN_EXTERNALLY    ICON "tools/icon-generator/icons/cmd-open-externally.ico"
 CMD_ICON_COPY_FILENAME      ICON "tools/icon-generator/icons/cmd-copy-filename.ico"
+CMD_ICON_COPY_REFERENCE     ICON "tools/icon-generator/icons/cmd-copy-reference.ico"
 CMD_ICON_CLOSE              ICON "tools/icon-generator/icons/cmd-close.ico"

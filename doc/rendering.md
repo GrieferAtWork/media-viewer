@@ -328,7 +328,7 @@ whether or not it has a trigger. Entries the current media cannot carry - no
 view-order neighbour, no fullscreen to leave, nothing on screen to pan or zoom
 (`media_can_display(render_media())`, false for a load that failed as well), pure text where
 zooming means nothing - are `MF_GRAYED`; "Open in default program", "Show in
-Explorer", "Rename file" and "Copy filename" are greyed only when there is no
+Explorer", "Rename file", "Copy filename" and "Copy reference" are greyed only when there is no
 file. A command that belongs to a dialog that is not open (the rename popup's
 Confirm/Cancel) has no label and never appears. A greyed entry gets no click from
 the system, is painted with ink dimmed towards the menu background, and
@@ -337,7 +337,10 @@ are `MENU_COMMAND_BASE + Command`, as is the id of the error view's "Open
 Externally" button; a bar control's id is its band slot + 1. "Copy filename"
 writes `heap_absolute_path(media_current_path(render_media()))` to the clipboard as
 `CF_UNICODETEXT` through `copy_to_clipboard()` (`src/app/stubs.c`), which the
-self-test records instead of performing. In self-test mode the
+self-test records instead of performing. "Copy reference" (`src/app/reference.c`)
+writes the same path in double quotes plus the position inside the file - the
+frame time of an animation, the selection or the caret line of a text pane - and
+for a split-screen unit both sides, `"<media>, <text>"`. In self-test mode the
 popup is not drawn - nothing is on screen - but the menu is still built, and
 `test_ui_menu_invoke(menu, index)` posts exactly the `WM_COMMAND` a real click would send,
 for a greyed entry nothing at all.

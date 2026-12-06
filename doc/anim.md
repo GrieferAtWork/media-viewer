@@ -114,6 +114,13 @@ screen, `playing` becomes false, the clock is deleted and the band's button read
 "Play". Pressing Play clears `run_finished`, restores `_passes_left`, queues
 frame 0. `anim_step` wraps around the ends regardless of the loop config.
 
+## Where the frame is
+
+`anim_frame_offset_ms(anim)` is the offset of the frame on screen from the first
+frame of the pass: the sum of the delays of the frames before it. In a streamed
+run the frames before the current one are not decoded, so each counts as the
+current frame's delay. It reads `_current_frame` under the lock.
+
 ## Tests
 
 Playback tests live in `src/app/tests/test_phase8_play.c`: frame count reaching

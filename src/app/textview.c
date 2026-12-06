@@ -298,6 +298,35 @@ bool textview_is_focused(const TextView* tv)
     return tv->_hwnd && IsWindow(tv->_hwnd) && GetFocus() == tv->_hwnd;
 }
 
+bool textview_selection_range(const TextView* tv, int* lno1, int* col1,
+                              int* lno2, int* col2)
+{
+    app_assert(tv != NULL);
+    app_assert(lno1 != NULL); app_assert(col1 != NULL);
+    app_assert(lno2 != NULL); app_assert(col2 != NULL);
+
+    if (!tv->_has_text) return false;
+
+    sptr_t a = sci(tv, SCI_GETSELECTIONSTART, 0, 0);
+    sptr_t b = sci(tv, SCI_GETSELECTIONEND, 0, 0);
+    if (a == b) return false;
+    if (a > b) { sptr_t t = a; a = b; b = t; }
+
+    *lno1 = (int)sci(tv, SCI_LINEFROMPOSITION, (uptr_t)a, 0) + 1;
+    *col1 = (int)sci(tv, SCI_GETCOLUMN, (uptr_t)a, 0) + 1;
+    *lno2 = (int)sci(tv, SCI_LINEFROMPOSITION, (uptr_t)b, 0) + 1;
+    *col2 = (int)sci(tv, SCI_GETCOLUMN, (uptr_t)b, 0) + 1;
+    return true;
+}
+
+/* Scintilla draws the caret only while the pane has focus. */
+int textview_caret_line(const TextView* tv)
+{
+    app_assert(tv != NULL);
+    if (!tv->_visible || !tv->_has_text || !textview_is_focused(tv)) return 0;
+    return (int)sci(tv, SCI_LINEFROMPOSITION, (uptr_t)sci(tv, SCI_GETSELECTIONSTART, 0, 0), 0) + 1;
+}
+
 HWND textview_handle(const TextView* tv)
 {
     app_assert(tv != NULL);
@@ -384,6 +413,18 @@ void test_textview_paint(TextView* tv)
 void test_textview_send_command(TextView* tv, unsigned int command)
 {
     sci(tv, command, 0, 0);
+}
+
+/* The caret at a document position with nothing selected, or the range
+   [from,to) selected - a position without a keyboard. */
+void test_textview_set_caret(TextView* tv, int position)
+{
+    sci(tv, SCI_SETSEL, (uptr_t)position, (sptr_t)(intptr_t)position);
+}
+
+void test_textview_select(TextView* tv, int from, int to)
+{
+    sci(tv, SCI_SETSEL, (uptr_t)from, (sptr_t)(intptr_t)to);
 }
 
 int test_textview_caret_line(const TextView* tv)

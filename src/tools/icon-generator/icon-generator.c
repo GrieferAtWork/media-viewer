@@ -537,6 +537,18 @@ static void icon_copy_filename(Glyph* g)
     g_poly(g, copy, 5);
 }
 
+/* Quote marks and the colon that introduces a position. */
+static void icon_copy_reference(Glyph* g)
+{
+    g_seg(g, 3.4, 2.4, 3.4, 5.6, 2.0);
+    g_seg(g, 6.4, 2.4, 6.4, 5.6, 2.0);
+    g_seg(g, 3.4, 5.6, 2.0, 6.8, 1.5);
+    g_seg(g, 6.4, 5.6, 5.0, 6.8, 1.5);
+
+    g_disc(g, 11.2, 6.0, 1.4);
+    g_disc(g, 11.2, 10.6, 1.4);
+}
+
 /* A window with an X across it. */
 static void icon_close(Glyph* g)
 {
@@ -616,6 +628,7 @@ static void build_volmute(Glyph* g, int d)         { (void)d; icon_volume_mute(g
 static void build_settings(Glyph* g, int d)        { (void)d; icon_settings(g); }
 static void build_openext(Glyph* g, int d)         { (void)d; icon_open_externally(g); }
 static void build_copyfilename(Glyph* g, int d)   { (void)d; icon_copy_filename(g); }
+static void build_copyreference(Glyph* g, int d)  { (void)d; icon_copy_reference(g); }
 static void build_close(Glyph* g, int d)          { (void)d; icon_close(g); }
 static void build_app(Glyph* g, int d)           { (void)d; icon_app(g); }
 
@@ -648,6 +661,7 @@ static const IconDef ICONS[] = {
     { "cmd-settings",         "Settings...",             0, NULL,           build_settings },
     { "cmd-open-externally",  "Open in default program", 0, NULL,           build_openext  },
     { "cmd-copy-filename",    "Copy filename",           0, NULL,           build_copyfilename },
+    { "cmd-copy-reference",   "Copy reference",          0, NULL,           build_copyreference  },
     { "cmd-close",            "Close",                   0, NULL,           build_close    },
 };
 

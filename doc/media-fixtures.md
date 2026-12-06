@@ -70,6 +70,7 @@ the tests expect.
 | name | shape | writer | used by |
 |---|---|---|---|
 | `anim4.gif` | 8x8, four flat frames (indices 17/33/51/67), 100/200/300/400 ms, loops forever | gifcap | T8.20, T8.21, T8.22, T8.23 |
+| `slow75.gif` | 8x8, 75 flat frames (index `17 + f`), one second each, loops forever | gifcap | T12.2 |
 | `anim_once.gif` | 8x8, two frames, no Netscape extension | gifcap | T8.20 |
 | `delta.gif` | 16x16, frame 1 redraws only its left half | gifcap | T8.25 |
 | `noisy.gif` | 100x100, three frames, per-pixel index `1 + (x*7 + y*13 + f*5) % 8` | gifcap | T8.35, T8.36, T8.37 |

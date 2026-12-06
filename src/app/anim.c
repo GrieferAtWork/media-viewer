@@ -651,6 +651,17 @@ void anim_step(Anim* anim, int direction)   // [lock]
     anim_seek(anim, next);
 }
 
+int anim_frame_offset_ms(Anim* anim)   // [lock]
+{
+    app_assert(anim != NULL);
+
+    AcquireSRWLockExclusive(&anim->_lock);
+    int total = 0;
+    for (int i = 0; i < anim->_current_frame; ++i) total += frame_delay(anim, i);
+    ReleaseSRWLockExclusive(&anim->_lock);
+    return total;
+}
+
 #ifndef WITHOUT_TESTS
 /* true once the pump has produced every frame the clock asked for and the
    delivered frame is on screen. */

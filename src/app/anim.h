@@ -80,6 +80,12 @@ void  anim_tick(Anim* anim, int delta_ms);        // [lock]
 void  anim_seek(Anim* anim, int index);           // [lock]
 void  anim_step(Anim* anim, int direction);       // [lock]
 
+/* The offset of the frame on screen from the first frame of the pass, in ms:
+   the sum of the delays of the frames before it. A streamed run only holds the
+   current frame, so a frame it has not decoded counts as long as the one on
+   screen. */
+int anim_frame_offset_ms(Anim* anim);   // [lock]
+
 
 
 #ifndef WITHOUT_TESTS

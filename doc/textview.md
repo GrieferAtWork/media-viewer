@@ -93,6 +93,15 @@ function.
 The pane's own behaviour: read-only document, `SC_EOL_LF`, word wrap, two margins
 (`0`: the number column, sized from the line count; `1`: a 10 px pad).
 
+## Where the caret and the selection are
+
+`textview_selection_range(tv, &l1, &c1, &l2, &c2)` returns false when nothing is
+selected, otherwise the two ends as 1-based line/column pairs, the earlier end
+first. `textview_caret_line(tv)` is the caret's 1-based line, or 0 when the pane
+is hidden, holds no document or does not have focus - without focus Scintilla
+draws no caret. Both read `SCI_GETSELECTIONSTART`/`SCI_GETSELECTIONEND` and
+`SCI_GETCOLUMN`.
+
 ## Keyboard
 
 `window.c` routes `WM_KEYDOWN`/`WM_KEYUP` to `input_handle_key()` only when
@@ -162,6 +171,7 @@ Every one of them takes the pane it is asking about.
 | `test_textview_display_lines(tv)` | the sum of `SCI_WRAPCOUNT` over the lines - the rows the document occupies |
 | `test_textview_first_visible_line(tv)` / `test_textview_scroll_to_line(tv, line)` | read and set `SCI_GETFIRSTVISIBLELINE` |
 | `test_textview_send_command(tv, command)` | a Scintilla command sent straight to the pane (`SCI_HOME`, `SCI_LINEUP`, ...) - steadier than a key, since the key map reads the physical modifier state |
+| `test_textview_set_caret(tv, position)` / `test_textview_select(tv, from, to)` | put the caret at a document position, or select the range `[from,to)` |
 | `test_textview_caret_line(tv)` / `test_textview_caret_column(tv)` | where the caret is |
 | `test_textview_line_highlight_on(tv)` | `SCI_GETCARETLINEVISIBLE` |
 | `test_textview_highlight_colour(tv)` / `test_textview_document_colour(tv)` | the caret line's back colour (`SC_ELEMENT_CARET_LINE_BACK`) and the document's own |

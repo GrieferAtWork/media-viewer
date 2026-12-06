@@ -124,6 +124,7 @@ static const KeyDef g_keys[] = {
     {"bind-rename",           K_BINDING, "f2",                                          OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_RENAME},
     {"bind-explorer",         K_BINDING, "l",                                           OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_SHOW_IN_EXPLORER},
     {"bind-copy-filename",    K_BINDING, "ctrl+c",                                      OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_COPY_FILENAME},
+    {"bind-copy-reference",   K_BINDING, "ctrl+shift+c",                                OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_COPY_REFERENCE},
     {"bind-open-externally",  K_BINDING, "e",                                           OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_OPEN_EXTERNALLY},
     {"bind-settings",         K_BINDING, "ctrl+p",                                      OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_SETTINGS},
     {"bind-close-app",        K_BINDING, "ctrl+w",                                      OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_CLOSE_APP},
