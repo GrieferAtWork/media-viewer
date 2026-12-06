@@ -60,5 +60,10 @@ Every documented failure should look like this:
   FAIL  T<id>    <the assertion, as the test states it>
 \```
 
-<which asynchronous step has not landed at the moment the test looks>
+<which asynchronous step(s) might still be running at the moment the test looks>
 ```
+
+When writing one such report, I should NOT overanalyse the issue or get distraced.
+Actually figuring out the issue will require a process as stated above, so an overly
+verbose analysis wouldn't even be that useful once the process of actually fixing
+the issue starts.
