@@ -98,6 +98,20 @@ static bool head_is_binary(const unsigned char* h, size_t len)
     return false;
 }
 
+/* Text with nothing to confuse it with a container: no NUL and no control byte
+   besides whitespace. MPEG-TS packets are full of NULs, so a real stream never
+   passes here while a '.ts' source file does. */
+static bool head_is_unambiguous_text(const unsigned char* h, size_t len)
+{
+    if (len == 0) return false;
+    for (size_t i = 0; i < len; ++i) {
+        unsigned char c = h[i];
+        if (c == 9 || c == 10 || c == 12 || c == 13) continue;
+        if (c < 32) return false;
+    }
+    return true;
+}
+
 /* TGA has no leading magic: it is identified structurally from the 18-byte
    TrueVision header stb_image reads (id length, colormap flag/type/size/bits,
    origin, width, height, bits per pixel, descriptor). The accepted combinations
@@ -398,12 +412,19 @@ bool mediatype_detect(const char* path, const unsigned char* head, size_t head_l
 
     MediaFormat ext = mediatype_format_from_extension(path);
 
+    /* MPEG-TS is the one format the head can never confirm - its sync byte sits
+       188 bytes in - so there plainly-text bytes outweigh the extension:
+       'app.ts' is TypeScript, not a transport stream. */
+    bool text_displaces_extension = ext != FMT_UNKNOWN && ext != FMT_TXT &&
+                                    min_header_bytes(ext) == 0 &&
+                                    head_is_unambiguous_text(head, head_len);
+
     if (out->header.conclusive) {
         /* A real signature is decisive: a header always beats the extension. */
         out->format      = out->header.format;
         out->kind        = out->header.kind;
         out->from_header = true;
-    } else if (ext != FMT_UNKNOWN) {
+    } else if (ext != FMT_UNKNOWN && !text_displaces_extension) {
         out->format      = ext;
         out->kind        = mediatype_kind_of_format(ext);
         out->from_header = false;
@@ -450,7 +471,8 @@ bool mediatype_detect(const char* path, const unsigned char* head, size_t head_l
             buf_append_str(&b, out->extension);
             buf_append_str(&b, "' says ");
             buf_append_str(&b, mediatype_format_name(ext));
-            buf_append_str(&b, ", but the header wins");
+            buf_append_str(&b, out->header.conclusive ? ", but the header wins"
+                                                     : ", but the contents are plain text");
         }
 
         if (!out->from_header && out->header.format != FMT_UNKNOWN &&

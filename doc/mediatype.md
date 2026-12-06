@@ -24,11 +24,13 @@ kind is handed to FFmpeg by name.
 1. **A conclusive header** (`header.conclusive`) — wins over the extension. A
    magic signature is conclusive, and so is a header identifying a family with no
    decoder: `P4` stays unknown even when named `bitmap.ppm`.
-2. **The extension** — when no signature matched.
-3. **"Looks like plain text"** — only when 1 and 2 both came up empty, so
-   `README` is text while a truncated `one_byte.ppm` is still PPM. This sets
-   `format = FMT_TXT` with `conclusive = 0`: text has no magic and must never
-   override an extension.
+2. **The extension** — when no signature matched. The one exception: MPEG-TS has
+   no magic the head can show (its sync byte sits 188 bytes in), so a `.ts`/`.mts`/
+   `.m2ts` file whose bytes are plain text is treated as text.
+3. **"Looks like plain text"** — when 1 gave nothing and 2 has nothing to confirm,
+   so `README` is text, `app.ts` holding source code is text, while a truncated
+   `one_byte.ppm` is still PPM. This sets `format = FMT_TXT` with `conclusive = 0`:
+   text has no magic and never overrides a signature.
 4. Otherwise `KIND_UNKNOWN`.
 
 Every binary magic is additionally gated by a "not plain text" check: the head
@@ -109,6 +111,7 @@ directory is one such failure: the head read uses `CreateFileW` without
 ```
 image (png) identified by PNG signature 89 50 4E 47 0D 0A 1A 0A; the extension 'txt' says txt, but the header wins
 image (bmp) identified by the file extension; the header is truncated (3 of 26 bytes readable)
+text (txt) identified by content looks like plain text; the extension 'ts' says mpegts, but the contents are plain text
 unrecognised file type: Netpbm bitmap magic 'P1'/'P4' (PBM) is not supported; the extension '.ppm' (ppm) is supported, but the header rules it out
 ```
 

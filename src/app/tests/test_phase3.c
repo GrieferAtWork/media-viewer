@@ -388,6 +388,28 @@ static void t3_2_header_beats_extension(Window* win)
            "the description ignores that the contents are text: %s", mediatype_error_text(&p));
     mediatype_probe_free(&p);
 
+    /* MPEG-TS is the only format whose signature the head cannot see - its sync
+       byte sits 188 bytes in - so there plainly-text content outweighs the
+       extension: 'app.ts' is TypeScript, not a transport stream. */
+    head_text(head, "export const flag = true;\n", &len);
+    mediatype_detect("app.ts", head, len, &p);
+    expect(p.format == FMT_TXT && p.kind == KIND_TEXT,
+           "'app.ts' holding source text was detected as %s / %s",
+           mediatype_format_name(p.format), mediatype_kind_name(p.kind));
+    expect(detail_contains(&p, "the contents are plain text"),
+           "the description does not say why '.ts' was ignored: %s",
+           mediatype_error_text(&p));
+    mediatype_probe_free(&p);
+
+    /* A transport stream keeps its extension: its head is binary. */
+    static const unsigned char ts_sig[8] = { 0x47,0x40,0x11,0x10,0x00,0x42,0xF0,0x25 };
+    head_copy(head, ts_sig, sizeof(ts_sig), &len);
+    mediatype_detect("stream.ts", head, len, &p);
+    expect(p.format == FMT_MPEGTS && p.kind == KIND_VIDEO,
+           "'stream.ts' was detected as %s / %s",
+           mediatype_format_name(p.format), mediatype_kind_name(p.kind));
+    mediatype_probe_free(&p);
+
     /* No extension and no magic: the plain-text rule identifies the file. */
     head_text(head, "README contents\n", &len);
     mediatype_detect("README", head, len, &p);

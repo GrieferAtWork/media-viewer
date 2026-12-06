@@ -114,3 +114,15 @@ waits 900 ms on `_frames_ready` for the frame the seek queues. In a full run the
 worker may not have been woken by `video_seek` before the first wait slice expires,
 and the walk from the keyframe has to finish before that frame is stamped; run
 alone, the test takes 70-130 ms.
+
+### T13.15
+
+```
+  FAIL  T13.15   the stepped position never landed a frame
+  FAIL  T13.15   the frame previous frame showed: region (234,108)-(265,131) expected 94,160,140,255 but got 147,249,177,255 at (234,108)
+```
+
+Each step key queues a seek and the test waits on the frame stamp, then pumps the
+UI thread before reading the pixels. The decode thread can post the stepped frame
+after `test_input_pump` has sampled the pane, so the assertion sees the picture of
+the previous step.
