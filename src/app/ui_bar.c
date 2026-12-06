@@ -50,11 +50,11 @@
 typedef struct BarCtl {
     HWND  hwnd;
     int   control_id;
-    int   is_scrollbar;
+    bool  is_scrollbar;
     Command cmd;
-    int   shown;        /* laid out in the band by the last composite */
-    int   enabled;      /* buttons: clicking them does something     */
-    int   hot;          /* the pointer is over this button           */
+    bool  shown;        /* laid out in the band by the last composite */
+    bool  enabled;      /* buttons: clicking them does something     */
+    bool  hot;          /* the pointer is over this button           */
     int   x, y, w, h;   /* geometry the last layout gave it          */
     char* label;        /* the button's accessible name              */
     int   min, max, pos;/* scrollbars: range and thumb position      */
@@ -66,11 +66,11 @@ static WNDPROC  g_stock_button_proc = NULL; /* BUTTON's own window proc  */
 
 static LRESULT CALLBACK bar_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
 
-static int g_master_visible = 1;   /* fullscreen toggling drives this       */
-static int g_media_loaded   = 0;   /* set by the media model                */
-static int g_media_animated = 0;
-static int g_media_audio    = 0;
-static int g_playing        = 0;
+static bool g_master_visible  = true;   /* fullscreen toggling drives this       */
+static bool g_media_loaded    = false;  /* set by the media model                */
+static bool g_media_animated  = false;
+static bool g_media_audio     = false;
+static bool g_playing         = false;
 
 /* A scroll bar control is driven by its SBM_* messages: the SetScrollRange/
    SetScrollPos wrappers do not reach a control, and SBM_SETPOS repaints it only when
@@ -95,32 +95,32 @@ static void scrollbar_set(BarCtl* c, int min, int max, int pos)
 }
 
 /* Does the config rule allow the bar with the media the user is looking at? */
-static int config_allows_bar(void)
+static bool config_allows_bar(void)
 {
     switch (config()->bar_visibility) {
-        case BAR_NEVER:            return 0;
-        case BAR_ALWAYS:           return 1;
+        case BAR_NEVER:            return false;
+        case BAR_ALWAYS:           return true;
         default:                   /* BAR_VIDEO_ANIMATION */
             /* No media loaded yet: the bar is the shell of the window. */
-            return g_media_loaded ? g_media_animated : 1;
+            return g_media_loaded ? g_media_animated : true;
     }
 }
 
-int ui_bar_is_visible(void)
+bool ui_bar_is_visible(void)
 {
-    return (g_master_visible && config_allows_bar()) ? 1 : 0;
+    return g_master_visible && config_allows_bar();
 }
 
 /* A new item plays according to the autoplay config; the bar's button and the
    clock follow that flag. */
 static void reset_play_state(void)
 {
-    g_playing = config()->autoplay ? 1 : 0;
+    g_playing = config()->autoplay;
 }
 
-void ui_bar_media_loaded(int loaded)
+void ui_bar_media_loaded(bool loaded)
 {
-    g_media_loaded = loaded ? 1 : 0;
+    g_media_loaded = loaded;
 }
 
 /* A new media item starts in the state the autoplay config asks for. The media
@@ -131,10 +131,10 @@ void ui_bar_restart_play_state(void)
     reset_play_state();
 }
 
-void ui_bar_media_animated(int animated) { g_media_animated = animated ? 1 : 0; }
-void ui_bar_media_has_audio(int audio)   { g_media_audio    = audio ? 1 : 0; }
+void ui_bar_media_animated(bool animated) { g_media_animated = animated; }
+void ui_bar_media_has_audio(bool audio)   { g_media_audio    = audio; }
 
-int ui_bar_has_audio(void) { return g_media_audio; }
+bool ui_bar_has_audio(void) { return g_media_audio; }
 
 int ui_bar_height(void)
 {
@@ -158,34 +158,34 @@ int ui_bar_band_top(int client_h)
     return client_h - band;
 }
 
-void ui_bar_set_visible(int visible)
+void ui_bar_set_visible(bool visible)
 {
-    g_master_visible = visible ? 1 : 0;
+    g_master_visible = visible;
 }
 
 /* The master switch alone, without the config rule or the media kind: this is
    what fullscreen saves and restores, so a temporary hide never overwrites the
    rule that decides visibility afterwards. */
-int ui_bar_master_visible(void)
+bool ui_bar_master_visible(void)
 {
     return g_master_visible;
 }
 
-int ui_bar_playing(void) { return g_playing; }
+bool ui_bar_playing(void) { return g_playing; }
 
 /* Only animated media can be played or paused: a still image has no state to
    change, so Play/Pause is a no-op there. */
-int ui_bar_playable(void) { return g_media_animated; }
+bool ui_bar_playable(void) { return g_media_animated; }
 
-void ui_bar_set_playing(int playing)
+void ui_bar_set_playing(bool playing)
 {
-    g_playing = playing ? 1 : 0;
+    g_playing = playing;
 }
 
-int ui_bar_toggle_play_pause(void)
+bool ui_bar_toggle_play_pause(void)
 {
     if (!g_media_animated) return g_playing;
-    g_playing = g_playing ? 0 : 1;
+    g_playing = !g_playing;
     return g_playing;
 }
 
@@ -231,15 +231,15 @@ int ui_bar_toggle_mute(void)
 int ui_bar_volume(void) { return g_bar[SLOT_VOLUME].pos; }
 
 /* The media decides which controls exist at all. */
-static int slot_wants(BarSlot slot)
+static bool slot_wants(BarSlot slot)
 {
-    if (!ui_bar_is_visible()) return 0;
+    if (!ui_bar_is_visible()) return false;
 
     switch (slot) {
         case SLOT_PREV:
         case SLOT_NEXT:
         case SLOT_FULLSCREEN:
-            return 1;
+            return true;
         case SLOT_PLAYPAUSE:
         case SLOT_SEEK:
             return g_media_animated;
@@ -251,18 +251,18 @@ static int slot_wants(BarSlot slot)
         case SLOT_VOLUME:
             return g_media_audio;
         default:
-            return 0;
+            return false;
     }
 }
 
 /* Prev and Next are only useful where a neighbour exists; the loop config is
    part of that answer (vieworder.c), and an unloaded view-order has none. */
-static int slot_enabled(BarSlot slot)
+static bool slot_enabled(BarSlot slot)
 {
     switch (slot) {
         case SLOT_PREV: return vo_has_prev();
         case SLOT_NEXT: return vo_has_next();
-        default:        return 1;
+        default:        return true;
     }
 }
 
@@ -321,8 +321,8 @@ void ui_bar_create(void)
 
         c->is_scrollbar = (i == SLOT_SEEK || i == SLOT_VOLUME);
         c->cmd = CMD_NONE;
-        c->shown   = 0;
-        c->enabled = 1;
+        c->shown   = false;
+        c->enabled = true;
         c->x = c->y = c->w = c->h = 0;
         c->min = c->max = c->pos = 0;
 
@@ -376,22 +376,22 @@ void ui_bar_create(void)
 }
 
 /* Shown = the WS_VISIBLE style bit. IsWindowVisible() also checks ancestors. */
-static int control_is_shown(HWND h)
+static bool control_is_shown(HWND h)
 {
-    if (!h) return 0;
+    if (!h) return false;
     return (GetWindowLongPtrW(h, GWL_STYLE) & WS_VISIBLE) != 0;
 }
 
-int ui_bar_control_shown(BarSlot slot)
+bool ui_bar_control_shown(BarSlot slot)
 {
-    if (slot < 0 || slot >= SLOT_COUNT) return 0;
+    if (slot < 0 || slot >= SLOT_COUNT) return false;
     return control_is_shown(g_bar[slot].hwnd);
 }
 
-int ui_bar_control_enabled(BarSlot slot)
+bool ui_bar_control_enabled(BarSlot slot)
 {
     HWND h = ui_bar_control(slot);
-    return (h && IsWindow(h) && IsWindowEnabled(h)) ? 1 : 0;
+    return h && IsWindow(h) && IsWindowEnabled(h);
 }
 
 /* --------------------------------------------------------------------------
@@ -442,15 +442,15 @@ static int button_theme_state(const BarCtl* c, const DRAWITEMSTRUCT* dis)
 }
 
 /* The glyph of a button: centred, with margin_logical logical pixels clear of
-   the frame. Returns 0 when the box is too small for a glyph. */
-static int glyph_box(int w, int h, int* gx, int* gy, int* gs)
+   the frame. Returns false when the box is too small for a glyph. */
+static bool glyph_box(int w, int h, int* gx, int* gy, int* gs)
 {
     int s = icon_square_size(w, h, BAR_ICON_MARGIN_LOGICAL, window_dpi());
-    if (s <= 0) return 0;
+    if (s <= 0) return false;
     if (gx) *gx = (w - s) / 2;
     if (gy) *gy = (h - s) / 2;
     if (gs) *gs = s;
-    return 1;
+    return true;
 }
 
 static void paint_button_face(HDC dc, const RECT* r, int state)
@@ -493,11 +493,11 @@ void ui_bar_draw_item(const DRAWITEMSTRUCT* dis)
 }
 
 /* Where a control's glyph sits inside its own box, in device pixels. */
-int ui_bar_control_glyph(BarSlot slot, int* gx, int* gy, int* gs)
+bool ui_bar_control_glyph(BarSlot slot, int* gx, int* gy, int* gs)
 {
-    if (slot < 0 || slot >= SLOT_COUNT) return 0;
+    if (slot < 0 || slot >= SLOT_COUNT) return false;
     BarCtl* c = &g_bar[slot];
-    if (!c->shown || c->is_scrollbar) return 0;
+    if (!c->shown || c->is_scrollbar) return false;
     return glyph_box(c->w, c->h, gx, gy, gs);
 }
 
@@ -508,7 +508,7 @@ static LRESULT CALLBACK bar_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
     if (msg == WM_MOUSEMOVE) {
         BarCtl* c = bar_find_by_hwnd(hwnd);
         if (c && !c->hot) {
-            c->hot = 1;
+            c->hot = true;
             TRACKMOUSEEVENT tme;
             tme.cbSize      = sizeof(TRACKMOUSEEVENT);
             tme.dwFlags     = TME_LEAVE;
@@ -519,7 +519,7 @@ static LRESULT CALLBACK bar_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
     } else if (msg == WM_MOUSELEAVE) {
         BarCtl* c = bar_find_by_hwnd(hwnd);
         if (c && c->hot) {
-            c->hot = 0;
+            c->hot = false;
             RedrawWindow(hwnd, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW);
         }
     }
@@ -540,7 +540,7 @@ static void hide_all_controls(void)
 {
     for (int i = 0; i < SLOT_COUNT; ++i) {
         if (!g_bar[i].hwnd) continue;
-        g_bar[i].shown = 0;
+        g_bar[i].shown = false;
         ShowWindow(g_bar[i].hwnd, SW_HIDE);
     }
 }
@@ -573,7 +573,7 @@ int ui_bar_composite_band(int client_w, int client_h)
     if (inner < 1) inner = 1;
     if (bw > inner) bw = inner;
 
-    int shown[SLOT_COUNT];
+    bool shown[SLOT_COUNT];
     for (BarSlot i = 0; i < SLOT_COUNT; ++i) shown[i] = slot_wants(i);
 
     /* Narrow windows shrink buttons first; when even the minimum width cannot
@@ -597,7 +597,7 @@ int ui_bar_composite_band(int client_w, int client_h)
         }
 
         for (int i = SLOT_COUNT - 1; i >= 0; --i)
-            if (shown[i]) { shown[i] = 0; break; }
+            if (shown[i]) { shown[i] = false; break; }
     }
 
     int buttons = 0, slots = 0, sb_total = 0;
@@ -631,14 +631,14 @@ int ui_bar_composite_band(int client_w, int client_h)
         if (!c->hwnd) continue;
 
         if (!shown[i]) {
-            c->shown = 0;
+            c->shown = false;
             ShowWindow(c->hwnd, SW_HIDE);
             continue;
         }
 
         int w = c->is_scrollbar ? sb_widths[i] : bw;
         if (w < 1) w = 1;
-        int en = c->is_scrollbar ? 1 : slot_enabled(i);
+        bool en = c->is_scrollbar ? true : slot_enabled(i);
 
         /* Controls are moved or resized only when the geometry differs. */
         if (c->x != x || c->y != band_y || c->w != w || c->h != bh) {
@@ -648,7 +648,7 @@ int ui_bar_composite_band(int client_w, int client_h)
 
         ShowWindow(c->hwnd, SW_SHOW);
         EnableWindow(c->hwnd, en);
-        c->shown   = 1;
+        c->shown   = true;
         c->enabled = en;
 
         x += w + pad;
@@ -668,16 +668,16 @@ HWND ui_bar_control(BarSlot slot)
     return g_bar[slot].hwnd;
 }
 
-int ui_bar_control_geometry(BarSlot slot, int* x, int* y, int* w, int* h)
+bool ui_bar_control_geometry(BarSlot slot, int* x, int* y, int* w, int* h)
 {
-    if (slot < 0 || slot >= SLOT_COUNT) return 0;
+    if (slot < 0 || slot >= SLOT_COUNT) return false;
     BarCtl* c = &g_bar[slot];
-    if (!c->shown) return 0;
+    if (!c->shown) return false;
     if (x) *x = c->x;
     if (y) *y = c->y;
     if (w) *w = c->w;
     if (h) *h = c->h;
-    return 1;
+    return true;
 }
 
 void ui_bar_shutdown(void)
@@ -688,17 +688,17 @@ void ui_bar_shutdown(void)
         free(g_bar[i].label);
         g_bar[i].hwnd = NULL;
         g_bar[i].label = NULL;
-        g_bar[i].shown = 0;
-        g_bar[i].enabled = 1;
-        g_bar[i].hot = 0;
+        g_bar[i].shown = false;
+        g_bar[i].enabled = true;
+        g_bar[i].hot = false;
         g_bar[i].min = g_bar[i].max = g_bar[i].pos = 0;
     }
 
     if (g_bar_theme) { CloseThemeData(g_bar_theme); g_bar_theme = NULL; }
 
-    g_master_visible = 1;
-    g_media_loaded   = 0;
-    g_media_animated = 0;
-    g_media_audio    = 0;
-    g_playing        = 0;
+    g_master_visible  = true;
+    g_media_loaded    = false;
+    g_media_animated  = false;
+    g_media_audio     = false;
+    g_playing         = false;
 }

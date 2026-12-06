@@ -148,7 +148,7 @@ static void t4_1_bmp_decodes_pixel_exact(void)
 
     /* A still image is not video or animation, so the default bar rule hides
        the control bar and the whole client area is media area. */
-    expect(ui_bar_is_visible() == 0, "the control bar is shown for a still image");
+    expect(!ui_bar_is_visible(), "the control bar is shown for a still image");
     expect_display_background(f, 0, 0, 31, 31);
 
     media_clear();
@@ -428,7 +428,7 @@ static void t4_11_corrupt_file_reports_library_message(void)
     Frame* f = test_scene("truncated.png", 640, 480);
     const char* err = media_error_text();
 
-    expect(media_has_pixels() == 0, "a truncated png decoded into pixels");
+    expect(!media_has_pixels(), "a truncated png decoded into pixels");
     expect(err && err[0], "the error view has no technical message");
     expect(media_format() == FMT_PNG, "a truncated png is reported as %s",
            mediatype_format_name(media_format()));
@@ -454,7 +454,7 @@ static void t4_11_corrupt_file_reports_library_message(void)
         media_load(p);
         free(p);
         err = media_error_text();
-        expect(media_has_pixels() == 0, "a 3-byte bmp decoded into pixels");
+        expect(!media_has_pixels(), "a 3-byte bmp decoded into pixels");
         expect(err && strstr(err, "stb") != NULL,
                "the bmp error does not name the library: \"%s\"", err ? err : "(empty)");
         expect(err && strstr(err, "unknown image type") != NULL,
@@ -466,7 +466,7 @@ static void t4_11_corrupt_file_reports_library_message(void)
         media_load(p);
         free(p);
         err = media_error_text();
-        expect(media_has_pixels() == 0, "a truncated jpeg decoded into pixels");
+        expect(!media_has_pixels(), "a truncated jpeg decoded into pixels");
         expect(media_format() == FMT_JPG, "a truncated jpeg is reported as %s",
                mediatype_format_name(media_format()));
         /* libjpeg reads the header, runs out of scan data, and names itself. */
@@ -481,7 +481,7 @@ static void t4_11_corrupt_file_reports_library_message(void)
         media_load(p);
         free(p);
         err = media_error_text();
-        expect(media_has_pixels() == 0, "a header-only jpeg decoded into pixels");
+        expect(!media_has_pixels(), "a header-only jpeg decoded into pixels");
         expect(err && strstr(err, "libjpeg could not read the header") != NULL,
                "the header-only jpeg is not reported as a header failure: \"%s\"",
                err ? err : "(empty)");
@@ -492,7 +492,7 @@ static void t4_11_corrupt_file_reports_library_message(void)
         media_load(p);
         free(p);
         err = media_error_text();
-        expect(media_has_pixels() == 0, "a 0-byte png decoded into pixels");
+        expect(!media_has_pixels(), "a 0-byte png decoded into pixels");
         expect(err && err[0], "an empty file produces no error text");
     }
 
@@ -566,7 +566,7 @@ static void t4_13_open_externally_control(void)
     Frame* f = test_scene("truncated.png", 640, 480);
     char* path = fixture_path("truncated.png");
 
-    expect(ui_click_button(media_open_button()) != 0, "the Open Externally control could not be clicked");
+    expect(ui_click_button(media_open_button()), "the Open Externally control could not be clicked");
 
     const char* opened = test_last_open();
     expect(opened && strcmp(opened, path) == 0,
@@ -578,9 +578,9 @@ static void t4_13_open_externally_control(void)
        hidden control cannot be clicked. */
     media_clear();
     Frame* good = test_scene("seed8.png", 640, 480);
-    expect(ui_control_is_shown(media_open_button()) == 0,
+    expect(!ui_control_is_shown(media_open_button()),
            "the Open Externally control is shown for a media item that decoded");
-    expect(ui_click_button(media_open_button()) == 0, "a hidden control can still be clicked");
+    expect(!ui_click_button(media_open_button()), "a hidden control can still be clicked");
     expect(strcmp(test_last_open(), path) == 0, "clicking a hidden control opened something");
 
     free(path);
@@ -731,4 +731,3 @@ const Test phase4_tests[] = {
     { "T4.26", "a CMYK JPEG scales its primaries by the key", t4_26_cmyk_jpeg_applies_its_key },
     { NULL, NULL, NULL },   /* end of table */
 };
-

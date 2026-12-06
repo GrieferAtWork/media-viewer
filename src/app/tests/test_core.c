@@ -91,7 +91,7 @@ static void record_failure(const char* message)
     fflush(stdout);
 }
 
-void expect(int cond, const char* fmt, ...)
+void expect(bool cond, const char* fmt, ...)
 {
     if (cond) return;
 
@@ -191,11 +191,11 @@ static long long live_elapsed_ms(void)
 }
 
 long long test_elapsed_ms(void)     { return live_elapsed_ms(); }
-int       test_budget_tripped(void) { return live_elapsed_ms() > TEST_BUDGET_MS; }
+bool       test_budget_tripped(void) { return live_elapsed_ms() > TEST_BUDGET_MS; }
 
 /* Pure predicate, so the budget rule itself is verifiable without burning
    wall-clock time. */
-int test_budget_would_trip(long long ms) { return ms > TEST_BUDGET_MS; }
+bool test_budget_would_trip(long long ms) { return ms > TEST_BUDGET_MS; }
 
 int test_failure_count(void) { return g_failure_count; }
 
@@ -286,9 +286,9 @@ void test_close_scene(Frame* f)
     ui_invalidate();
 }
 
-int test_control_shown(HWND h)
+bool test_control_shown(HWND h)
 {
-    if (!h) return 0;
+    if (!h) return false;
     return (GetWindowLongPtrW(h, GWL_STYLE) & WS_VISIBLE) != 0;
 }
 

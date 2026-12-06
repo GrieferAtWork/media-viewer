@@ -76,52 +76,52 @@ char* fixture_path(const char* name)
     return heap_join_path(selftest_media_dir(), name);
 }
 
-int fixture_write_png(const char* name, int w, int h, unsigned int seed)
+bool fixture_write_png(const char* name, int w, int h, unsigned int seed)
 {
     unsigned char* rgba = heap_alloc((size_t)w * h * 4);
-    if (!rgba) return 0;
+    if (!rgba) return false;
     fill_pixels(w, h, 4, 1, rgba, seed);
 
     char* path = fixture_path(name);
-    int ok = write_png_rgba(path, w, h, rgba);
+    bool ok = write_png_rgba(path, w, h, rgba);
     free(path);
     free(rgba);
     return ok;
 }
 
-int fixture_write_bmp(const char* name, int w, int h, unsigned int seed)
+bool fixture_write_bmp(const char* name, int w, int h, unsigned int seed)
 {
     unsigned char* rgb = heap_alloc((size_t)w * h * 3);
-    if (!rgb) return 0;
+    if (!rgb) return false;
     fill_pixels(w, h, 3, 1, rgb, seed);
 
     char* path = fixture_path(name);
-    int ok = write_bmp_rgb(path, w, h, rgb) != 0;
+    bool ok = write_bmp_rgb(path, w, h, rgb) != 0;
     free(path);
     free(rgb);
     return ok;
 }
 
-int fixture_write_jpg(const char* name, int w, int h, unsigned int seed, int quality)
+bool fixture_write_jpg(const char* name, int w, int h, unsigned int seed, int quality)
 {
     unsigned char* rgb = heap_alloc((size_t)w * h * 3);
-    if (!rgb) return 0;
+    if (!rgb) return false;
     fill_pixels(w, h, 3, 1, rgb, seed);
 
     char* path = fixture_path(name);
-    int ok = write_jpg_rgb(path, w, h, rgb, quality) != 0;
+    bool ok = write_jpg_rgb(path, w, h, rgb, quality) != 0;
     free(path);
     free(rgb);
     return ok;
 }
 
 /* P6 binary PPM */
-int fixture_write_ppm(const char* name, int w, int h, unsigned int seed)
+bool fixture_write_ppm(const char* name, int w, int h, unsigned int seed)
 {
-    if (w <= 0 || h <= 0) return 0;
+    if (w <= 0 || h <= 0) return false;
 
     unsigned char* rgb = heap_alloc((size_t)w * h * 3);
-    if (!rgb) return 0;
+    if (!rgb) return false;
     fill_pixels(w, h, 3, 1, rgb, seed);
 
     Buf b; buf_init(&b);
@@ -132,7 +132,7 @@ int fixture_write_ppm(const char* name, int w, int h, unsigned int seed)
     buf_append(&b, rgb, (size_t)w * h * 3);
 
     char* path = fixture_path(name);
-    int ok = heap_write_file(path, b.data, b.len);
+    bool ok = heap_write_file(path, b.data, b.len);
     buf_free(&b);
     free(path);
     free(rgb);
@@ -140,7 +140,7 @@ int fixture_write_ppm(const char* name, int w, int h, unsigned int seed)
 }
 
 /* P5 binary PGM */
-int fixture_write_pgm(const char* name, int w, int h, unsigned int seed)
+bool fixture_write_pgm(const char* name, int w, int h, unsigned int seed)
 {
     Buf b; buf_init(&b);
     char hdr[64];
@@ -154,25 +154,25 @@ int fixture_write_pgm(const char* name, int w, int h, unsigned int seed)
         }
 
     char* path = fixture_path(name);
-    int ok = heap_write_file(path, b.data, b.len);
+    bool ok = heap_write_file(path, b.data, b.len);
     buf_free(&b);
     free(path);
     return ok;
 }
 
 /* TGA fixtures use stb_image_write's RLE writer, which stb_image reads back. */
-int fixture_write_tga(const char* name, int w, int h, unsigned int seed)
+bool fixture_write_tga(const char* name, int w, int h, unsigned int seed)
 {
     unsigned char* rgba = heap_alloc((size_t)w * h * 4);
     if (!rgba) {
         util_set_error("fixture_write_tga: out of memory for %dx%d", w, h);
-        return 0;
+        return false;
     }
 
     fill_pixels(w, h, 4, 1, rgba, seed);
 
     char* path = fixture_path(name);
-    int ok = stbi_write_tga(path, w, h, 4, rgba) != 0;
+    bool ok = stbi_write_tga(path, w, h, 4, rgba) != 0;
     if (!ok) util_set_error("stbi_write_tga failed for %s", path);
     free(path);
     free(rgba);
@@ -181,34 +181,34 @@ int fixture_write_tga(const char* name, int w, int h, unsigned int seed)
 
 /* libpng write helper: `data` is w*h*channels*(bit_depth/8) bytes, row-major,
    top row first, in PNG's own big-endian sample order. */
-static int write_png_libpng(const char* path, int w, int h, int color_type,
+static bool write_png_libpng(const char* path, int w, int h, int color_type,
                             int bit_depth, const unsigned char* data)
 {
     png_structp png = png_create_write_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
     if (!png) {
         util_set_error("libpng could not create a write struct for %s", path);
-        return 0;
+        return false;
     }
 
     png_infop info = png_create_info_struct(png);
     if (!info) {
         png_destroy_write_struct(&png, NULL);
         util_set_error("libpng could not create the PNG info struct for %s", path);
-        return 0;
+        return false;
     }
 
     FILE* f = fopen(path, "wb");
     if (!f) {
         png_destroy_write_struct(&png, &info);
         util_set_error("could not write %s", path);
-        return 0;
+        return false;
     }
 
     if (setjmp(png_jmpbuf(png))) {
         fclose(f);
         png_destroy_write_struct(&png, &info);
         util_set_error("libpng failed to write %s", path);
-        return 0;
+        return false;
     }
 
     png_init_io(png, f);
@@ -231,18 +231,18 @@ static int write_png_libpng(const char* path, int w, int h, int color_type,
 
     fclose(f);
     png_destroy_write_struct(&png, &info);
-    return 1;
+    return true;
 }
 
-int fixture_write_png_gray(const char* name, int w, int h, unsigned int seed)
+bool fixture_write_png_gray(const char* name, int w, int h, unsigned int seed)
 {
-    if (w <= 0 || h <= 0) return 0;
+    if (w <= 0 || h <= 0) return false;
     unsigned char* px = heap_alloc((size_t)w * h);
-    if (!px) return 0;
+    if (!px) return false;
     fill_pixels(w, h, 1, 1, px, seed);
 
     char* path = fixture_path(name);
-    int ok = write_png_libpng(path, w, h, PNG_COLOR_TYPE_GRAY, 8, px);
+    bool ok = write_png_libpng(path, w, h, PNG_COLOR_TYPE_GRAY, 8, px);
     free(path);
     free(px);
     return ok;
@@ -254,11 +254,11 @@ unsigned int fixture_alpha_at(unsigned int seed, int x, int y)
     return (unsigned int)(x * 5 + y * 3 + seed * 11u) & 0xFFu;
 }
 
-int fixture_write_png_alpha(const char* name, int w, int h, unsigned int seed)
+bool fixture_write_png_alpha(const char* name, int w, int h, unsigned int seed)
 {
-    if (w <= 0 || h <= 0) return 0;
+    if (w <= 0 || h <= 0) return false;
     unsigned char* px = heap_alloc((size_t)w * h * 4);
-    if (!px) return 0;
+    if (!px) return false;
 
     fill_pixels(w, h, 4, 1, px, seed);
     for (int y = 0; y < h; ++y)
@@ -266,7 +266,7 @@ int fixture_write_png_alpha(const char* name, int w, int h, unsigned int seed)
             px[((size_t)y * w + x) * 4 + 3] = (unsigned char)fixture_alpha_at(seed, x, y);
 
     char* path = fixture_path(name);
-    int ok = write_png_rgba(path, w, h, px);
+    bool ok = write_png_rgba(path, w, h, px);
     free(path);
     free(px);
     return ok;
@@ -275,17 +275,17 @@ int fixture_write_png_alpha(const char* name, int w, int h, unsigned int seed)
 /* An RGBA image with alpha 0 everywhere: the media background is what shows
    through it, which is how the checkerboard is probed. The RGB samples are the
    seeded colours, so a decoder that premultiplies wrongly is visible. */
-int fixture_write_png_clear(const char* name, int w, int h)
+bool fixture_write_png_clear(const char* name, int w, int h)
 {
-    if (w <= 0 || h <= 0) return 0;
+    if (w <= 0 || h <= 0) return false;
     unsigned char* px = heap_alloc((size_t)w * h * 4);
-    if (!px) return 0;
+    if (!px) return false;
 
     fill_pixels(w, h, 4, 1, px, 1);
     for (size_t i = 3; i < (size_t)w * h * 4; i += 4) px[i] = 0;
 
     char* path = fixture_path(name);
-    int ok = write_png_rgba(path, w, h, px);
+    bool ok = write_png_rgba(path, w, h, px);
     free(path);
     free(px);
     return ok;
@@ -300,11 +300,11 @@ unsigned int fixture_png16_sample(unsigned int seed, int x, int y, int channel)
     return (v << 8) | 0xFFu;
 }
 
-int fixture_write_png_16(const char* name, int w, int h, unsigned int seed)
+bool fixture_write_png_16(const char* name, int w, int h, unsigned int seed)
 {
-    if (w <= 0 || h <= 0) return 0;
+    if (w <= 0 || h <= 0) return false;
     unsigned char* px = heap_alloc((size_t)w * h * 6);
-    if (!px) return 0;
+    if (!px) return false;
 
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
@@ -317,7 +317,7 @@ int fixture_write_png_16(const char* name, int w, int h, unsigned int seed)
         }
 
     char* path = fixture_path(name);
-    int ok = write_png_libpng(path, w, h, PNG_COLOR_TYPE_RGB, 16, px);
+    bool ok = write_png_libpng(path, w, h, PNG_COLOR_TYPE_RGB, 16, px);
     free(path);
     free(px);
     return ok;
@@ -337,10 +337,10 @@ static void put_be16(Buf* b, unsigned int v)
     buf_append(b, d, 2);
 }
 
-int fixture_write_psd(const char* name, int w, int h, unsigned int seed,
+bool fixture_write_psd(const char* name, int w, int h, unsigned int seed,
                       unsigned int preview_seed)
 {
-    if (w <= 0 || h <= 0) return 0;
+    if (w <= 0 || h <= 0) return false;
 
     Buf b; buf_init(&b);
 
@@ -383,22 +383,22 @@ int fixture_write_psd(const char* name, int w, int h, unsigned int seed,
     }
 
     char* path = fixture_path(name);
-    int ok = heap_write_file(path, b.data, b.len);
+    bool ok = heap_write_file(path, b.data, b.len);
     buf_free(&b);
     if (!ok) util_set_error("could not write PSD fixture %s", path);
     free(path);
     return ok;
 }
 
-int fixture_write_jpg_blocks(const char* name, int w, int h, unsigned int seed, int quality)
+bool fixture_write_jpg_blocks(const char* name, int w, int h, unsigned int seed, int quality)
 {
-    if (w <= 0 || h <= 0) return 0;
+    if (w <= 0 || h <= 0) return false;
     unsigned char* rgb = heap_alloc((size_t)w * h * 3);
-    if (!rgb) return 0;
+    if (!rgb) return false;
     fill_pixels(w, h, 3, 8, rgb, seed);
 
     char* path = fixture_path(name);
-    int ok = write_jpg_rgb(path, w, h, rgb, quality) != 0;
+    bool ok = write_jpg_rgb(path, w, h, rgb, quality) != 0;
     free(path);
     free(rgb);
     return ok;
@@ -433,7 +433,7 @@ static int fix_jpeg_silent(j_common_ptr cinfo, int msg_level)
     return 1;
 }
 
-static int write_jpg_libjpeg(const char* path, int w, int h, int comps,
+static bool write_jpg_libjpeg(const char* path, int w, int h, int comps,
                              const unsigned char* samples, int quality, Buf* out)
 {
     struct jpeg_compress_struct cinfo;
@@ -451,7 +451,7 @@ static int write_jpg_libjpeg(const char* path, int w, int h, int comps,
     if (setjmp(err.jump)) {
         jpeg_destroy_compress(&cinfo);
         if (f) fclose(f);
-        return 0;
+        return false;
     }
     jpeg_create_compress(&cinfo);
 
@@ -462,7 +462,7 @@ static int write_jpg_libjpeg(const char* path, int w, int h, int comps,
         if (!f) {
             util_set_error("could not open %s for writing", path);
             jpeg_destroy_compress(&cinfo);
-            return 0;
+            return false;
         }
         jpeg_stdio_dest(&cinfo, f);
     }
@@ -496,23 +496,23 @@ static int write_jpg_libjpeg(const char* path, int w, int h, int comps,
     if (f) fclose(f);
 
     if (out) {
-        if (!mem) return 0;
+        if (!mem) return false;
         buf_append(out, mem, (size_t)mem_len);
         free(mem);
     }
-    return 1;
+    return true;
 }
 
-int fixture_write_jpg_gray_blocks(const char* name, int w, int h,
+bool fixture_write_jpg_gray_blocks(const char* name, int w, int h,
                                   unsigned int seed, int quality)
 {
-    if (w <= 0 || h <= 0) return 0;
+    if (w <= 0 || h <= 0) return false;
     unsigned char* gray = heap_alloc((size_t)w * (size_t)h);
-    if (!gray) return 0;
+    if (!gray) return false;
     fill_pixels(w, h, 1, 8, gray, seed);
 
     char* path = fixture_path(name);
-    int ok = write_jpg_libjpeg(path, w, h, 1, gray, quality, NULL);
+    bool ok = write_jpg_libjpeg(path, w, h, 1, gray, quality, NULL);
     free(path);
     free(gray);
     return ok;
@@ -543,12 +543,12 @@ void fixture_cmyk_pixel(unsigned int seed, int x, int y,
     *b = (int)(((unsigned int)s[2] * (unsigned int)s[3]) / 255u);
 }
 
-int fixture_write_jpg_cmyk_blocks(const char* name, int w, int h,
+bool fixture_write_jpg_cmyk_blocks(const char* name, int w, int h,
                                   unsigned int seed, int quality)
 {
-    if (w <= 0 || h <= 0) return 0;
+    if (w <= 0 || h <= 0) return false;
     unsigned char* cmyk = heap_alloc((size_t)w * (size_t)h * 4);
-    if (!cmyk) return 0;
+    if (!cmyk) return false;
 
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
@@ -558,7 +558,7 @@ int fixture_write_jpg_cmyk_blocks(const char* name, int w, int h,
     }
 
     char* path = fixture_path(name);
-    int ok = write_jpg_libjpeg(path, w, h, 4, cmyk, quality, NULL);
+    bool ok = write_jpg_libjpeg(path, w, h, 4, cmyk, quality, NULL);
     free(path);
     free(cmyk);
     return ok;
@@ -591,14 +591,14 @@ static void put_ifd_entry(Buf* b, unsigned int tag, unsigned int value)
     put_le32(b, value);
 }
 
-int fixture_write_jpg_preview(const char* name, int w, int h, unsigned int seed,
+bool fixture_write_jpg_preview(const char* name, int w, int h, unsigned int seed,
                               int quality, int tw, int th, unsigned int tseed)
 {
-    if (w <= 0 || h <= 0 || tw <= 0 || th <= 0) return 0;
+    if (w <= 0 || h <= 0 || tw <= 0 || th <= 0) return false;
 
     unsigned char* rgb_main  = heap_alloc((size_t)w * (size_t)h * 3);
     unsigned char* rgb_thumb = heap_alloc((size_t)tw * (size_t)th * 3);
-    if (!rgb_main || !rgb_thumb) { free(rgb_main); free(rgb_thumb); return 0; }
+    if (!rgb_main || !rgb_thumb) { free(rgb_main); free(rgb_thumb); return false; }
 
     fill_pixels(w, h, 3, 8, rgb_main,  seed);
     fill_pixels(tw, th, 3, 8, rgb_thumb, tseed);
@@ -607,7 +607,7 @@ int fixture_write_jpg_preview(const char* name, int w, int h, unsigned int seed,
     Buf thumb; buf_init(&thumb);
     Buf out;   buf_init(&out);
 
-    int ok = 0;
+    bool ok = false;
     if (write_jpg_libjpeg(NULL, w, h, 3, rgb_main,  quality, &main) &&
         write_jpg_libjpeg(NULL, tw, th, 3, rgb_thumb, 100,   &thumb) && main.len > 2) {
         /* A marker's length word counts itself: the payload is the value minus
@@ -634,7 +634,7 @@ int fixture_write_jpg_preview(const char* name, int w, int h, unsigned int seed,
 
     if (out.len) {
         char* path = fixture_path(name);
-        ok = heap_write_file(path, out.data, out.len) != 0;
+        ok = heap_write_file(path, out.data, out.len);
         if (!ok) util_set_error("could not write the preview fixture %s", path);
         free(path);
     }
@@ -649,10 +649,10 @@ int fixture_write_jpg_preview(const char* name, int w, int h, unsigned int seed,
 
 /* Exact bytes - the media-type tests need files whose contents are known
    verbatim: truncated headers, a PNG under a .txt name, tiny text files. */
-int fixture_write_raw(const char* name, const void* data, size_t len)
+bool fixture_write_raw(const char* name, const void* data, size_t len)
 {
     char* path = fixture_path(name);
-    int ok = heap_write_file(path, data, len) != 0;
+    bool ok = heap_write_file(path, data, len);
     if (!ok) util_set_error("fixture_write_raw failed for %s", path);
     free(path);
     return ok;
@@ -660,7 +660,7 @@ int fixture_write_raw(const char* name, const void* data, size_t len)
 
 /* Same bytes, but the write shares read access: the fixture can be replaced
    while a decoder still has the file open. */
-int fixture_replace_open(const char* name, const void* data, size_t len)
+bool fixture_replace_open(const char* name, const void* data, size_t len)
 {
     char* path = fixture_path(name);
     wchar_t* wide = wide_from_utf8(path);
@@ -672,10 +672,10 @@ int fixture_replace_open(const char* name, const void* data, size_t len)
         util_set_error("fixture_replace_open failed for %s (error %lu)",
                        path, GetLastError());
         free(path);
-        return 0;
+        return false;
     }
 
-    int ok = 1;
+    bool ok = true;
     const unsigned char* p = (const unsigned char*)data;
     size_t remaining = len;
     while (remaining > 0) {
@@ -694,20 +694,20 @@ int fixture_replace_open(const char* name, const void* data, size_t len)
     return ok;
 }
 
-int fixture_write_txt(const char* name, const char* utf8_text)
+bool fixture_write_txt(const char* name, const char* utf8_text)
 {
     return fixture_write_raw(name, utf8_text, strlen(utf8_text));
 }
 
-int fixture_write_svg(const char* name, int w, int h)
+bool fixture_write_svg(const char* name, int w, int h)
 {
-    if (w <= 0 || h <= 0) return 0;
+    if (w <= 0 || h <= 0) return false;
     char* body = heap_format("<svg xmlns=\"http://www.w3.org/2000/svg\" "
                              "width=\"%d\" height=\"%d\">"
                              "<rect width=\"100%%\" height=\"100%%\" fill=\"#123456\"/>"
                              "</svg>\n", w, h);
-    if (!body) return 0;
-    int ok = fixture_write_raw(name, body, strlen(body));
+    if (!body) return false;
+    bool ok = fixture_write_raw(name, body, strlen(body));
     free(body);
     return ok;
 }

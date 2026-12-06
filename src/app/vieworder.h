@@ -4,7 +4,7 @@
 #include "definc.h"
 //
 
-
+#include <stdbool.h>
 
 /* --------------------------------------------------------------------------
    vieworder.c - the order in which media is navigated.
@@ -31,10 +31,10 @@ int         vo_index(void);
 const char* vo_current_path(void);
 
 int         vo_find(const char* path);      /* -1 when the path is not in the list */
-int         vo_set_index(int i);            /* 1 when i is a valid position        */
+bool        vo_set_index(int i);            /* true when i is a valid position     */
 
-int         vo_has_prev(void);
-int         vo_has_next(void);
+bool        vo_has_prev(void);
+bool        vo_has_next(void);
 
 /* Move by `delta` honouring the "loop view order" config. Returns the path the
    current item became, or NULL when the move is not possible - a list of one

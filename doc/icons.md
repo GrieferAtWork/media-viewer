@@ -23,7 +23,7 @@ source pixels into the cell grid of the requested size, so a glyph is always
 
 | Function | Behaviour |
 |---|---|
-| `icon_mask(cmd, size, out)` | writes `size*size` coverage bytes; returns 0 when the command has no glyph |
+| `icon_mask(cmd, size, out)` | writes `size*size` coverage bytes; returns false when the command has no glyph |
 | `icon_square_size(w, h, margin, dpi)` | largest square fitting a `w x h` box with `margin` logical px clear on each side; 0 when nothing is left |
 | `icon_draw(dc, cmd, x, y, size, r, g, b)` | blends the glyph in the given ink over the pixels already there |
 | `icon_draw_contrast(dc, cmd, x, y, size)` | same, with the ink chosen against that face |

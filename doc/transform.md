@@ -3,7 +3,7 @@
 Where the media sits on screen. One state, entirely in whole numbers:
 
 ```c
-int       g_mode;              /* ZOOM_FIT / ZOOM_FILL / ZOOM_HUNDRED / ZOOM_CUSTOM */
+ZoomMode  g_mode;              /* ZOOM_FIT / ZOOM_FILL / ZOOM_HUNDRED / ZOOM_CUSTOM */
 long long g_zn, g_zd;          /* the custom zoom, reduced                 */
 long long g_pan_x, g_pan_y;    /* device pixels off the area centre        */
 int       g_media_w, g_media_h;/* the media, in its own pixels             */

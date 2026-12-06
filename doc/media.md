@@ -14,7 +14,7 @@ Image     g_item;      /* w, h and the RGBA buffer - nothing else */
 char*     g_error;     /* why the item has no pixels: an error_set() slot */
 char*     g_path;      MediaFormat g_format;   MediaKind g_kind;
 const Loader* g_loader;/* the handler that served this item - NULL if none    */
-int       g_preview;   /* 1 when g_item is an embedded preview, not the media */
+bool      g_preview;   /* true when g_item is an embedded preview, not the media */
 Request*  g_request;   /* the request this UI thread last queued - it owns it  */
 int       g_frames;    /* frames the file has: 1 for a still, 0 when unknown  */
 int       g_loops;     /* 0 = forever, 1 = once, N = N passes then pause      */
@@ -38,9 +38,9 @@ for "no error" checks the first character, not the pointer - and released by
 | `media_load_request(path)` | queue a decode on the loader thread and return its request handle; returns at once |
 | `media_go_prev()` / `media_go_next()` | step the view-order (`doc/vieworder.md`) and queue that file |
 | `media_current_request()` | the handle of the last request queued, owned by `media.c` |
-| `media_poll()` | harvest published stages during the composite pass; 1 when one became the item |
+| `media_poll()` | harvest published stages during the composite pass; true when one became the item |
 | `media_wait_loaded(ms)` | block until the newest request is loaded, failed or abandoned |
-| `media_loading()` | 1 while a queued request is pending or in flight |
+| `media_loading()` | true while a queued request is pending or in flight |
 | `media_load(path)` | decode on the calling thread (see below) |
 
 `media.c` owns the request it queued: posting a new one releases its reference to
@@ -50,9 +50,9 @@ releases it with `loader_request_close` (see `doc/loaderthread.md`).
 
 A request that navigation superseded publishes nothing, so the item already on
 screen stays. An embedded preview arrives as its own stage with
-`is_thumbnail = 1` and is displayed as the media item; the full decode of the
+`is_thumbnail = true` and is displayed as the media item; the full decode of the
 same request is a second stage that replaces it. `g_preview` records which of
-the two is on screen. `ui_bar_media_loaded(1)` and `ui_bar_media_animated()` are
+the two is on screen. `ui_bar_media_loaded(true)` and `ui_bar_media_animated()` are
 set when a stage is applied, not when the request is queued.
 
 `media_load_request` returns NULL when the request cannot be queued at all - an
@@ -75,7 +75,7 @@ the text appears and disappears without any user input.
 
 `media_load(path)` clears everything, probes the file (`doc/mediatype.md`), routes
 the probe through the registry (`doc/loader.md`) and runs the handler's lifecycle:
-`open` (header only) → `load` (frame 0) → `first(..., last_call = 1)` → `close`.
+`open` (header only) → `load` (frame 0) → `first(..., last_call = true)` → `close`.
 `LoaderOptions.stream_frames` comes from the **Stream animations** config.
 
 | situation | message |
@@ -88,10 +88,10 @@ the probe through the registry (`doc/loader.md`) and runs the handler's lifecycl
 | the load was cancelled | no message: the item stays empty on purpose |
 
 On success `g_frames` and `g_loops` hold what `open` reported.
-`ui_bar_media_loaded(1)` and `ui_bar_media_animated(media_is_animated())` are set
+`ui_bar_media_loaded(true)` and `ui_bar_media_animated(media_is_animated())` are set
 for every loaded item, so the control-bar rule (`doc/rendering.md`) sees the right
 kind of media; the play state is restarted from `autoplay` only when the item is a
-different file. The return value is 1 only when pixels exist.
+different file. The return value is true only when pixels exist.
 
 ## Composite
 

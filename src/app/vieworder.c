@@ -64,23 +64,23 @@ int vo_find(const char* path)
     return -1;
 }
 
-int vo_set_index(int i)
+bool vo_set_index(int i)
 {
-    if (i < 0 || i >= g_count) return 0;
+    if (i < 0 || i >= g_count) return false;
     g_index = i;
-    return 1;
+    return true;
 }
 
-int vo_has_prev(void)
+bool vo_has_prev(void)
 {
     /* A list of one file has no neighbour: wrapping onto itself is not a step. */
-    if (g_count <= 1) return 0;
+    if (g_count <= 1) return false;
     return g_index > 0 || config()->loop_vieworder;
 }
 
-int vo_has_next(void)
+bool vo_has_next(void)
 {
-    if (g_count <= 1) return 0;
+    if (g_count <= 1) return false;
     return g_index < g_count - 1 || config()->loop_vieworder;
 }
 

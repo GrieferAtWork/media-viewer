@@ -8,15 +8,15 @@
 #include <stdlib.h>
 #include "util.h"
 
-static int    g_selftest = 0;
+static bool   g_selftest = false;
 static char*  g_last_open = NULL;
 static char*  g_last_explorer = NULL;
 static long   g_audio_samples = 0;
 static int    g_audio_peak = 0;
 
-void stubs_set_selftest(int on) { g_selftest = on ? 1 : 0; }
+void stubs_set_selftest(bool on) { g_selftest = on; }
 
-int selftest_mode(void) { return g_selftest; }
+bool selftest_mode(void) { return g_selftest; }
 
 /* ShellExecuteW takes UTF-16, so every open goes through here. */
 static void shell_open(const char* path)

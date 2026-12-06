@@ -5,6 +5,6 @@
 
 /* Mock-only introspection: whether the context still owns its retained frame 0.
    Used by the consumer demo to prove the ownership rule of first(). */
-int mock_first_retained(const LoaderCtx* ctx);
+bool mock_first_retained(const LoaderCtx* ctx);
 
 #endif

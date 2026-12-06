@@ -43,7 +43,7 @@ retained frame 0 — never the file.
 | `width`, `height` | natural size, 0 while unknown |
 | `frames` | number of frames (1 for a still), 0 while unknown |
 | `loops` | passes to play: 0 = forever, 1 = once, N = N then pause. Read from the header (gif's Netscape count, apng's chunk count); a header naming no count reports 1 |
-| `seekable` | per file, not per handler: 0 forces frame caching; a frame loop needs a way back to frame 0 |
+| `seekable` | per file, not per handler: false forces frame caching; a frame loop needs a way back to frame 0 |
 | `rasterize_at_zoom` | no cached bitmap exists (svg) |
 
 There is no `has_thumbnail` field: `load` either fires the sink or it does not.
@@ -61,10 +61,10 @@ are worth preloading), not one file.
 
 ## Ownership of pixels
 
-- `first(..., last_call = 1)` — the caller will not ask for another frame from
+- `first(..., last_call = true)` — the caller will not ask for another frame from
   this context (it caches frames itself, or the format has no `next`): the
   loader transfers the frame-0 buffer into `out` and keeps nothing.
-- `first(..., last_call = 0)` — the loader retains frame 0 for looping; `out` is
+- `first(..., last_call = false)` — the loader retains frame 0 for looping; `out` is
   refilled in place, reallocated only when the dimensions differ.
 - `next(...)` / `seek(...)` — afterwards the caller-provided Image owns exactly
   the new frame. Matching dimensions are refilled in place (`image_reuse`),
@@ -82,9 +82,9 @@ last frame.
 ## Cancellation
 
 Every entry point that can take time, `open` included, takes
-`int (*cancel)(void* cookie)`. The predicate is called on the loader thread at
-each unit of work — header read, chunk read, row block, frame — and returns
-nonzero once the in-flight load must be abandoned. It carries its state in the
+`bool (*cancel)(void* cookie)`. The predicate is called on the loader thread at
+each unit of work — header read, chunk read, row block, frame — and returns true
+once the in-flight load must be abandoned. It carries its state in the
 cookie; there are no globals. A cancelled call returns `LOAD_CANCELLED` and sets
 no error text, so the previous media stays on screen. Navigation posts a new
 request and flips the flag of the running job; the loader thread notices it at
@@ -132,5 +132,5 @@ Each section of `mock_consumer.c` is a self-check for one Phase-5 rule:
 | still image | `next == NULL` ⇒ no play/pause, one frame, nothing to seek |
 | cancelled mid-decode | the predicate abandons `open` before the header is read, and a decode after 3 work units; staging keeps the previous media, no error text |
 | navigated away | two queued loads, only the newest one runs |
-| caller-cached frames | `last_call = 1` transfers frame 0, the cache holds every frame, the loader retains none |
+| caller-cached frames | `last_call = true` transfers frame 0, the cache holds every frame, the loader retains none |
 | rasterized per paint | two paints at different zooms from one context, no cached bitmap |

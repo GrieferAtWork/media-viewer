@@ -4,6 +4,7 @@
 #include "definc.h"
 //
 
+#include <stdbool.h>
 /* --------------------------------------------------------------------------
    clock.c - the media clock.
    Exactly one clock exists, and only while an animation or video is playing:
@@ -18,7 +19,7 @@ void      clock_pause(void);
 void      clock_resume(void);
 void      clock_delete(void);
 
-int       clock_exists(void);         /* 0 when nothing is playing           */
+bool      clock_exists(void);         /* false when nothing is playing       */
 long long clock_now_ms(void);         /* elapsed time of the current clock   */
 
 #endif

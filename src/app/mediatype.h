@@ -51,7 +51,7 @@ typedef enum MediaFormat {
 typedef struct HeaderProbe {
     MediaFormat format;     /* FMT_UNKNOWN when nothing conclusive was seen */
     MediaKind   kind;
-    int         conclusive; /* the header settles the question: a signature matched,
+    bool        conclusive; /* the header settles the question: a signature matched,
                             or the family was identified as unsupported */
     const char* rule;       /* which magic matched, for the error view */
 } HeaderProbe;
@@ -62,8 +62,8 @@ typedef struct MediaProbe {
     HeaderProbe header;
     MediaFormat format;
     MediaKind   kind;
-    int         from_header; /* 1 when the header, not the extension, decided */
-    int         allowed;     /* the config enables this media category */
+    bool        from_header; /* true when the header, not the extension, decided */
+    bool        allowed;     /* the config enables this media category */
     char*       detail;      /* heap string; technical description for the error view */
     char*       extension;   /* heap string; the extension without the dot (may be "") */
 } MediaProbe;
@@ -76,17 +76,17 @@ const char* mediatype_kind_name(MediaKind kind);
 /* Combine a sniffed header with a path. Writes *out (the caller frees it with
    mediatype_probe_free); *out is zero-initialised, so a probe must be freed
    with mediatype_probe_free before mediatype_detect is called on it again.
-   Returns 1 when a kind was identified. */
-int  mediatype_detect(const char* path, const unsigned char* head, size_t head_len,
-                      MediaProbe* out);
+   Returns true when a kind was identified. */
+bool  mediatype_detect(const char* path, const unsigned char* head, size_t head_len,
+                       MediaProbe* out);
 
-/* Read the head from disk and detect. 0 on a read error (util_last_error()). */
-int  mediatype_probe_file(const char* path, MediaProbe* out);
-void mediatype_probe_free(MediaProbe* p);
+/* Read the head from disk and detect. false on a read error (util_last_error()). */
+bool  mediatype_probe_file(const char* path, MediaProbe* out);
+void  mediatype_probe_free(MediaProbe* p);
 
 /* Config category filtering. The initial file is never filtered, so pass
-   is_initial_file = 1 for the file the app was launched with. */
-int mediatype_allowed(const MediaProbe* p, int is_initial_file);
+   is_initial_file = true for the file the app was launched with. */
+bool mediatype_allowed(const MediaProbe* p, bool is_initial_file);
 
 /* Text for the error view; never NULL for a probe built by mediatype_detect. */
 const char* mediatype_error_text(const MediaProbe* p);

@@ -20,7 +20,7 @@
 static void write_ini(const char* path, const char* text)
 {
     if (!heap_write_file(path, text, strlen(text)))
-        expect(0, "could not write the fixture %s (%s)", path, util_last_error());
+        expect(false, "could not write the fixture %s (%s)", path, util_last_error());
 }
 
 /* Each test starts from the documented defaults and works on its own file. */
@@ -130,8 +130,8 @@ static void t1_1_defaults(void)
            config()->bar_height, config()->button_h, config()->bar_pad);
 
     /* Nothing was changed, so nothing needs writing. */
-    expect(config_dirty() == 0, "config_reset() left the config dirty");
-    expect(config_save() == 0, "config_save() wrote a file although nothing changed");
+    expect(!config_dirty(), "config_reset() left the config dirty");
+    expect(!config_save(), "config_save() wrote a file although nothing changed");
 }
 
 /* --------------------------------------------------------------- T1.2 */
@@ -165,7 +165,7 @@ static void t1_2_load_real_ini(void)
 
     write_ini(config_path(), text);
 
-    expect(config_load_file(config_path()) == 1, "config_load_file() failed: %s",
+    expect(config_load_file(config_path()), "config_load_file() failed: %s",
            util_last_error());
     expect(config_warning_count() == 0, "a valid .ini produced %d warnings",
            config_warning_count());
@@ -191,16 +191,16 @@ static void t1_2_load_real_ini(void)
            "font is '%s'", c->font_name ? c->font_name : "");
     expect(c->default_zoom == ZOOM_HUNDRED, "default-zoom is %d", c->default_zoom);
     expect(c->zoom_step == 0.25, "zoom-step is %g", c->zoom_step);
-    expect(c->autoplay == 0, "autoplay is %d", c->autoplay);
+    expect(!c->autoplay, "autoplay stayed on");
     expect(c->split_layout == SPLIT_TOP_BOTTOM, "split-layout is %d", c->split_layout);
     expect(c->split_separator == 0.25, "split-separator is %g", c->split_separator);
-    expect(c->loop_videos == 0, "loop-videos is %d", c->loop_videos);
+    expect(!c->loop_videos, "loop-videos stayed on");
     expect(c->upscale_image == SCALE_LINEAR, "upscale-image is %d", c->upscale_image);
     expect(c->bindings[CMD_PREV] == VK_HOME, "key-prev resolved to %d, not VK_HOME",
            c->bindings[CMD_PREV]);
 
     /* A loaded file is not dirty: reloading it changes nothing. */
-    expect(config_dirty() == 0, "loading a file left the config dirty");
+    expect(!config_dirty(), "loading a file left the config dirty");
 
     /* The UI follows the loaded config on the next repaint. */
     ui_invalidate();
@@ -231,7 +231,7 @@ static void t1_3_garbage_values(void)
         "this line is not a pair\n";
 
     write_ini(config_path(), text);
-    expect(config_load_file(config_path()) == 1, "the garbage file did not load");
+    expect(config_load_file(config_path()), "the garbage file did not load");
 
     expect(config_warning_count() == 8, "8 bad lines produced %d warnings",
            config_warning_count());
@@ -242,7 +242,7 @@ static void t1_3_garbage_values(void)
            "garbage changed display-background to %02x%02x%02x",
            config()->display_bg[0], config()->display_bg[1], config()->display_bg[2]);
     expect(config()->zoom_step == 0.1, "zoom-step became %g", config()->zoom_step);
-    expect(config()->autoplay == 1, "autoplay became %d", config()->autoplay);
+    expect(config()->autoplay, "autoplay is off");
     expect(config()->split_layout == SPLIT_LEFT_RIGHT, "split-layout became %d",
            config()->split_layout);
     expect(config()->bar_height == 40, "bar-height became %d", config()->bar_height);
@@ -250,7 +250,7 @@ static void t1_3_garbage_values(void)
            config()->bindings[CMD_PREV]);
     expect(config()->checker_tile == 16, "checker-tile became %d", config()->checker_tile);
 
-    expect(config_dirty() == 0, "a file of rejected values marked the config dirty");
+    expect(!config_dirty(), "a file of rejected values marked the config dirty");
 
     /* Warnings are readable and identify the offending line. */
     int with_line = 0;
@@ -276,7 +276,7 @@ static void t1_4_unknown_keys(void)
         "; another comment\n";
 
     write_ini(config_path(), text);
-    expect(config_load_file(config_path()) == 1, "the file did not load");
+    expect(config_load_file(config_path()), "the file did not load");
 
     expect(config_warning_count() == 2, "two unknown keys produced %d warnings",
            config_warning_count());
@@ -290,7 +290,7 @@ static void t1_4_unknown_keys(void)
     expect(config()->display_bg[0] == 0xFF && config()->display_bg[1] == 0xFF &&
            config()->display_bg[2] == 0xFF, "the valid key was not applied");
     expect(config()->bar_bg[0] == 0x33, "an unknown key changed bar-background");
-    expect(config_key_exists("display-backgroundX") == 0,
+    expect(!config_key_exists("display-backgroundX"),
            "'display-backgroundX' was accepted as a key");
 
     config_reset();
@@ -302,24 +302,24 @@ static void t1_5_dirty_only_writes(void)
 {
     start_config("t1-5.ini");
 
-    expect(config_dirty() == 0, "a fresh config is dirty before anything changes");
-    expect(config_save() == 0, "config_save() wrote a file although nothing changed");
+    expect(!config_dirty(), "a fresh config is dirty before anything changes");
+    expect(!config_save(), "config_save() wrote a file although nothing changed");
 
     config_set_int("bar-height", 64);
-    expect(config_dirty() == 1, "changing bar-height did not mark the config dirty");
+    expect(config_dirty(), "changing bar-height did not mark the config dirty");
 
-    expect(config_save() == 1, "the first real change was not written");
+    expect(config_save(), "the first real change was not written");
 
     /* Saving again with no change in between writes nothing. */
-    expect(config_save() == 0, "a second save with no change wrote again");
+    expect(!config_save(), "a second save with no change wrote again");
 
     /* Setting a key to the value it already has is not a change. */
     config_set_int("bar-height", 64);
-    expect(config_dirty() == 0, "setting a key to its current value marked it dirty");
-    expect(config_save() == 0, "a no-op change still wrote the file");
+    expect(!config_dirty(), "setting a key to its current value marked it dirty");
+    expect(!config_save(), "a no-op change still wrote the file");
 
     config_set_int("bar-height", 72);
-    expect(config_save() == 1, "the second real change was not written");
+    expect(config_save(), "the second real change was not written");
 
     /* What landed on disk is exactly the canonical text. */
     size_t len = 0;
@@ -354,7 +354,7 @@ static void t1_6_round_trip(void)
     config_set("font", "Cascadia Mono");
     config_set("ui-font", "Arial");
     config_set("key-pan-up", "up");
-    config_set_bool("preload-prev", 1);
+    config_set_bool("preload-prev", true);
     config_set_int("window-x", 25);
     config_set_int("window-y", 30);
 
@@ -362,10 +362,10 @@ static void t1_6_round_trip(void)
     size_t text_len = strlen(canonical);
     free(canonical);
 
-    expect(config_save() == 1, "the changed config was not written");
+    expect(config_save(), "the changed config was not written");
 
     config_reset();
-    expect(config_load_file(config_path()) == 1, "the written file did not reload");
+    expect(config_load_file(config_path()), "the written file did not reload");
 
     size_t disk_len = 0;
     char* disk = heap_read_file(config_path(), &disk_len);
@@ -376,8 +376,8 @@ static void t1_6_round_trip(void)
     free(disk);
 
     /* Idempotent: re-saving a freshly loaded config writes nothing. */
-    expect(config_dirty() == 0, "loading a file left the config dirty");
-    expect(config_save() == 0, "re-saving an unchanged config wrote a second time");
+    expect(!config_dirty(), "loading a file left the config dirty");
+    expect(!config_save(), "re-saving an unchanged config wrote a second time");
 
     /* Spot-check that derived values survived too. */
     expect(config()->media_bg[0] == 0x20 && config()->media_bg[1] == 0x21 &&
@@ -449,7 +449,7 @@ static void t1_8_colour_aliases(void)
     start_config("t1-8.ini");
 
     /* By default the media background is an alias of the display background. */
-    expect(config()->media_bg_alias == 1, "media-background is not an alias by default");
+    expect(config()->media_bg_alias, "media-background is not an alias by default");
     config_set_colour("display-background", 0x10, 0x20, 0x30);
     expect(config()->media_bg[0] == 0x10 && config()->media_bg[1] == 0x20 &&
            config()->media_bg[2] == 0x30,
@@ -459,7 +459,7 @@ static void t1_8_colour_aliases(void)
 
     /* A literal colour breaks the alias. */
     config_set_colour("media-background", 0xAA, 0xBB, 0xCC);
-    expect(config()->media_bg_alias == 0, "a literal colour kept the alias");
+    expect(!config()->media_bg_alias, "a literal colour kept the alias");
     config_set_colour("display-background", 0x01, 0x02, 0x03);
     expect(config()->media_bg[0] == 0xAA && config()->media_bg[1] == 0xBB &&
            config()->media_bg[2] == 0xCC,
@@ -503,7 +503,7 @@ static void t1_9_bindings_remap(void)
            "the default left-arrow binding did not run prev");
 
     /* Rebind prev to J: the old key stops working, the new one takes over. */
-    expect(config_set("key-prev", "j") == 1, "rebinding key-prev was rejected");
+    expect(config_set("key-prev", "j"), "rebinding key-prev was rejected");
     expect_value_text("key-prev", "j");
 
     ui_send_key(VK_LEFT);
@@ -521,7 +521,7 @@ static void t1_9_bindings_remap(void)
            "remapping prev broke arrow-key dispatch for next");
 
     /* An unbound key does nothing. */
-    expect(config_set("key-prev", "none") == 1, "unbinding key-prev was rejected");
+    expect(config_set("key-prev", "none"), "unbinding key-prev was rejected");
     int unbound_before = input_command_exec_count(CMD_PREV);
     ui_send_key('J');
     ui_send_key(VK_LEFT);
@@ -530,7 +530,7 @@ static void t1_9_bindings_remap(void)
            input_command_exec_count(CMD_PREV) - unbound_before);
 
     /* A nonsense key name is refused; the binding stays as it was. */
-    expect(config_set("key-prev", "qwertyuiop") == 0, "an invalid key name was accepted");
+    expect(!config_set("key-prev", "qwertyuiop"), "an invalid key name was accepted");
     expect(config()->bindings[CMD_PREV] == 0,
            "the rejected binding changed key-prev to %d", config()->bindings[CMD_PREV]);
     expect(config_warning_count() >= 1, "the invalid key name produced no warning");
@@ -565,18 +565,18 @@ static void t1_11_invalid_input_changes_nothing(void)
 
     char* before = config_serialize();
 
-    expect(config_set_int("window-width", -100) == 0, "window-width -100 was accepted");
-    expect(config_set_int("button-height", 0) == 0, "button-height 0 was accepted");
-    expect(config_set_int("bar-height", -5) == 0, "bar-height -5 was accepted");
-    expect(config_set_int("font-size", -3) == 0, "font-size -3 was accepted");
-    expect(config_set_colour("text-color", 256, -1, 0) == 0,
+    expect(!config_set_int("window-width", -100), "window-width -100 was accepted");
+    expect(!config_set_int("button-height", 0), "button-height 0 was accepted");
+    expect(!config_set_int("bar-height", -5), "bar-height -5 was accepted");
+    expect(!config_set_int("font-size", -3), "font-size -3 was accepted");
+    expect(!config_set_colour("text-color", 256, -1, 0),
            "the colour 256,-1,0 was accepted");
-    expect(config_set("display-background", "zzzzzz") == 0,
+    expect(!config_set("display-background", "zzzzzz"),
            "an invalid colour string was accepted");
-    expect(config_set("zoom-step", "1e999") == 0, "zoom-step 1e999 was accepted");
-    expect(config_set("autoplay", "truex") == 0, "autoplay 'truex' was accepted");
-    expect(config_set("split-layout", "sideways") == 0, "split-layout 'sideways' accepted");
-    expect(config_set(NULL, "x") == 0, "a NULL key was accepted");
+    expect(!config_set("zoom-step", "1e999"), "zoom-step 1e999 was accepted");
+    expect(!config_set("autoplay", "truex"), "autoplay 'truex' was accepted");
+    expect(!config_set("split-layout", "sideways"), "split-layout 'sideways' accepted");
+    expect(!config_set(NULL, "x"), "a NULL key was accepted");
 
     expect(config()->logical_w == 800 && config()->logical_h == 600,
            "the window size became %dx%d", config()->logical_w, config()->logical_h);
@@ -587,13 +587,13 @@ static void t1_11_invalid_input_changes_nothing(void)
            "text colour became %02x%02x%02x",
            config()->text_fg[0], config()->text_fg[1], config()->text_fg[2]);
     expect(config()->zoom_step == 0.1, "zoom-step became %g", config()->zoom_step);
-    expect(config()->autoplay == 1, "autoplay became %d", config()->autoplay);
+    expect(config()->autoplay, "autoplay is off");
 
     char* now = config_serialize();
     expect(strcmp(now, before) == 0, "invalid input changed the config");
     free(now);
     free(before);
-    expect(config_dirty() == 0, "invalid input marked the config dirty");
+    expect(!config_dirty(), "invalid input marked the config dirty");
     expect(config_warning_count() == 10, "%d invalid inputs produced %d warnings",
            10, config_warning_count());
 
@@ -616,7 +616,7 @@ static void t1_10_window_position(void)
     int h = outer.bottom - outer.top;
 
     /* Nothing has been remembered yet, so the position keys are not written. */
-    expect(config_window_position_known() == 0,
+    expect(!config_window_position_known(),
            "a fresh config claims a remembered position");
     char* ini = config_serialize();
     expect(strstr(ini, "window-x") == NULL,
@@ -627,26 +627,26 @@ static void t1_10_window_position(void)
     SetWindowPos(hwnd, NULL, nx, ny, w, h, 0);
     input_pump();                        /* WM_MOVE is delivered, not waited on */
 
-    expect(config()->remember_position == 1, "remember-position is not true by default");
-    expect(config_window_position_known() == 1, "moving the window did not record a position");
+    expect(config()->remember_position, "remember-position is not true by default");
+    expect(config_window_position_known(), "moving the window did not record a position");
     expect(config()->window_x == nx && config()->window_y == ny,
            "moving the window to %d,%d stored %d,%d",
            nx, ny, config()->window_x, config()->window_y);
-    expect(config_dirty() == 1, "a moved window did not mark the config dirty");
-    expect(config_save() == 1, "the remembered position was not written");
+    expect(config_dirty(), "a moved window did not mark the config dirty");
+    expect(config_save(), "the remembered position was not written");
 
     /* Reload: the stored position is back. */
     config_reset();
     expect(config()->window_x == -1 && config()->window_y == -1,
            "config_reset() did not clear the remembered position");
-    expect(config_load_file(config_path()) == 1, "the position file did not reload");
+    expect(config_load_file(config_path()), "the position file did not reload");
     expect(config()->window_x == nx && config()->window_y == ny,
            "the remembered position came back as %d,%d",
            config()->window_x, config()->window_y);
 
     /* A window created from that config opens where it was left. */
     window_close();
-    expect(window_create() == 1, "the window could not be recreated: %s",
+    expect(window_create(), "the window could not be recreated: %s",
            util_last_error());
     GetWindowRect(window_handle(), &outer);
     expect(outer.left == nx && outer.top == ny,
@@ -654,11 +654,11 @@ static void t1_10_window_position(void)
            outer.left, outer.top, nx, ny);
 
     /* Turning remembering off drops the stored position at once. */
-    config_set_bool("remember-position", 0);
+    config_set_bool("remember-position", false);
     expect(config()->window_x == -1 && config()->window_y == -1,
            "remember-position=false kept the position at %d,%d",
            config()->window_x, config()->window_y);
-    expect(config_window_position_known() == 0,
+    expect(!config_window_position_known(),
            "remember-position=false still claims a remembered position");
     ini = config_serialize();
     expect(strstr(ini, "window-x") == NULL,
@@ -669,7 +669,7 @@ static void t1_10_window_position(void)
     /* Moving the window now leaves the config untouched. */
     SetWindowPos(window_handle(), NULL, 400, 400, w, h, 0);
     input_pump();
-    expect(config_dirty() == 0, "moving the window changed the config while "
+    expect(!config_dirty(), "moving the window changed the config while "
                                 "remembering is off");
     expect(config()->window_x == -1 && config()->window_y == -1,
            "a moved window stored %d,%d while remembering is off",
@@ -701,17 +701,17 @@ static void t1_12_window_size(void)
     expect(config()->logical_w == lw && config()->logical_h == lh,
            "resizing the window to %dx%d logical recorded %dx%d",
            lw, lh, config()->logical_w, config()->logical_h);
-    expect(config_dirty() == 1, "resizing the window did not mark the config dirty");
-    expect(config_save() == 1, "the new window size was not written");
+    expect(config_dirty(), "resizing the window did not mark the config dirty");
+    expect(config_save(), "the new window size was not written");
 
     /* Fullscreen is the monitor's geometry, not the window's: entering it must
        not overwrite the remembered size or position. */
     int saved_w = config()->logical_w, saved_h = config()->logical_h;
     int saved_x = config()->window_x, saved_y = config()->window_y;
 
-    window_set_fullscreen(1);
+    window_set_fullscreen(true);
     input_pump();
-    expect(window_is_fullscreen() == 1, "the fullscreen test could not enter fullscreen");
+    expect(window_is_fullscreen(), "the fullscreen test could not enter fullscreen");
     expect(config()->logical_w == saved_w && config()->logical_h == saved_h,
            "fullscreen recorded the monitor size as %dx%d",
            config()->logical_w, config()->logical_h);
@@ -719,18 +719,18 @@ static void t1_12_window_size(void)
            "fullscreen stored the window origin as %d,%d",
            config()->window_x, config()->window_y);
 
-    window_set_fullscreen(0);
+    window_set_fullscreen(false);
     input_pump();
 
     /* Reload and rebuild: the window opens at the remembered size. */
     config_reset();
-    expect(config_load_file(config_path()) == 1, "the size file did not reload");
+    expect(config_load_file(config_path()), "the size file did not reload");
     expect(config()->logical_w == saved_w && config()->logical_h == saved_h,
            "the remembered size came back as %dx%d",
            config()->logical_w, config()->logical_h);
 
     window_close();
-    expect(window_create() == 1, "the window could not be recreated: %s",
+    expect(window_create(), "the window could not be recreated: %s",
            util_last_error());
     int cw, ch;
     window_get_client_size(&cw, &ch);
@@ -739,14 +739,14 @@ static void t1_12_window_size(void)
           cw, ch, dpi_scale(saved_w, window_dpi()), dpi_scale(saved_h, window_dpi()));
 
     /* Leaving remembering off stops recording, but keeps the last size. */
-    config_set_bool("remember-position", 0);
+    config_set_bool("remember-position", false);
     config_save();                                  /* the switch itself is a change */
     window_set_size(dpi_scale(500, window_dpi()), dpi_scale(400, window_dpi()));
     input_pump();
     expect(config()->logical_w == saved_w && config()->logical_h == saved_h,
            "a resize was recorded while remember-position was off (%dx%d)",
            config()->logical_w, config()->logical_h);
-    expect(config_dirty() == 0, "resizing while remembering is off marked the config dirty");
+    expect(!config_dirty(), "resizing while remembering is off marked the config dirty");
 
     config_reset();
     window_close();
@@ -761,13 +761,13 @@ static void t1_13_negative_position(void)
 {
     start_config("t1-13.ini");
 
-    expect(config_window_position_known() == 0, "a fresh config should not know a position");
+    expect(!config_window_position_known(), "a fresh config should not know a position");
 
     config_note_window_position(-300, -150);
-    expect(config_window_position_known() == 1, "note_window_position did not record the origin");
+    expect(config_window_position_known(), "note_window_position did not record the origin");
     expect(config()->window_x == -300 && config()->window_y == -150,
            "the origin was stored as %d,%d", config()->window_x, config()->window_y);
-    expect(config_dirty() == 1, "a new position did not mark the config dirty");
+    expect(config_dirty(), "a new position did not mark the config dirty");
 
     char* text = config_serialize();
     expect(strstr(text, "window-x=-300") != NULL, "the position serialised as '%s'", text);
@@ -775,15 +775,15 @@ static void t1_13_negative_position(void)
 
     config_save();
     config_reset();
-    expect(config_load_file(config_path()) == 1, "the position file did not reload");
-    expect(config_window_position_known() == 1, "the reloaded position is not flagged as known");
+    expect(config_load_file(config_path()), "the position file did not reload");
+    expect(config_window_position_known(), "the reloaded position is not flagged as known");
     expect(config()->window_x == -300 && config()->window_y == -150,
            "the negative position came back as %d,%d",
            config()->window_x, config()->window_y);
 
     /* Re-noting the same origin is not a change. */
     config_note_window_position(-300, -150);
-    expect(config_dirty() == 0, "re-noting the same position marked the config dirty");
+    expect(!config_dirty(), "re-noting the same position marked the config dirty");
 
     config_reset();
 }
@@ -803,7 +803,7 @@ static void t1_14_comments_and_bom(void)
         "font-size=22\n";
 
     write_ini(config_path(), text);
-    expect(config_load_file(config_path()) == 1, "the file did not load");
+    expect(config_load_file(config_path()), "the file did not load");
     expect(config_warning_count() == 0, "a clean file produced %d warnings",
            config_warning_count());
 
@@ -815,7 +815,7 @@ static void t1_14_comments_and_bom(void)
            "bar-background parsed as %02x%02x%02x",
            config()->bar_bg[0], config()->bar_bg[1], config()->bar_bg[2]);
     expect(config()->font_size == 22, "font-size is %d", config()->font_size);
-    expect(config_window_position_known() == 0,
+    expect(!config_window_position_known(),
            "a comment mentioning window-x recorded a position");
 
     config_reset();
@@ -828,26 +828,26 @@ static void t1_15_values_that_do_not_fit(void)
     start_config("t1-15.ini");
 
     /* A number outside the int range must be rejected, not silently wrapped. */
-    expect(config_set_int("window-x", 9999999999LL) == 0,
+    expect(!config_set_int("window-x", 9999999999LL),
            "window-x = 9999999999 was accepted");
     expect(config()->window_x == -1, "window-x became %d after an overflow",
            config()->window_x);
-    expect(config_set_int("window-width", 2147483648LL) == 0,
+    expect(!config_set_int("window-width", 2147483648LL),
            "window-width = 2147483648 was accepted");
     expect(config()->logical_w == 800, "window-width became %d", config()->logical_w);
 
     /* An empty string is not a font name. */
-    expect(config_set("font", "") == 0, "an empty font name was accepted");
+    expect(!config_set("font", ""), "an empty font name was accepted");
     expect(config()->font_name && strcmp(config()->font_name, "Consolas") == 0,
            "the font became '%s'", config()->font_name ? config()->font_name : "");
-    expect(config_set("ui-font", "   ") == 0, "a whitespace-only font name was accepted");
+    expect(!config_set("ui-font", "   "), "a whitespace-only font name was accepted");
 
     /* The visibility enum is validated like every other enum. */
-    expect(config_set("control-bar-visibility", "always") == 1,
+    expect(config_set("control-bar-visibility", "always"),
            "control-bar-visibility=always was rejected");
     expect(config()->bar_visibility == BAR_ALWAYS, "bar_visibility is %d",
            config()->bar_visibility);
-    expect(config_set("control-bar-visibility", "sometimes") == 0,
+    expect(!config_set("control-bar-visibility", "sometimes"),
            "an invalid visibility mode was accepted");
     expect(config()->bar_visibility == BAR_ALWAYS,
            "the rejected visibility mode changed bar_visibility to %d",
@@ -855,7 +855,7 @@ static void t1_15_values_that_do_not_fit(void)
 
     expect(config_warning_count() == 5, "5 rejected values produced %d warnings",
            config_warning_count());
-    expect(config_dirty() == 1, "the accepted change did not mark the config dirty");
+    expect(config_dirty(), "the accepted change did not mark the config dirty");
 
     config_reset();
 }
@@ -919,10 +919,10 @@ static void t1_17_lock_serializes_reads_and_writes(void)
     /* Critical sections are re-entrant: a setter called while the lock is
        already held must work, not deadlock. */
     config_lock();
-    int nested_ok = config_set_int("checker-tile", 20);
+    bool nested_ok = config_set_int("checker-tile", 20);
     config_unlock();
     config_unlock();
-    expect(nested_ok == 1, "a setter inside a held lock was rejected");
+    expect(nested_ok, "a setter inside a held lock was rejected");
     expect(config()->checker_tile == 20, "the nested setter left checker-tile at %d",
            config()->checker_tile);
 

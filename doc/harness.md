@@ -172,7 +172,7 @@ Injected mouse coordinates are **client** coordinates; the window handler conver
 the wheel message (which arrives in screen coordinates) back with `ScreenToClient`,
 so `input_cursor_x()`/`input_cursor_y()` are always client-space. A control is
 clickable only while its `HWND` exists, holds the `WS_VISIBLE` bit and is enabled:
-`ui_click_button()` returns 0 otherwise — window closed, hidden by the visibility
+`ui_click_button()` returns false otherwise — window closed, hidden by the visibility
 rule, dropped from a too narrow band, or disabled — without firing its command.
 `ui_bar_control_shown()`/`ui_bar_control_enabled()` report those states.
 

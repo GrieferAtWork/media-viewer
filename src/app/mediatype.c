@@ -14,34 +14,34 @@
    it opens no file and allocates nothing.
    -------------------------------------------------------------------------- */
 
-static int head_has(const unsigned char* h, size_t len, size_t at, const char* lit)
+static bool head_has(const unsigned char* h, size_t len, size_t at, const char* lit)
 {
     size_t n = strlen(lit);
     return h && at + n <= len && memcmp(h + at, lit, n) == 0;
 }
 
-static int head_has_n(const unsigned char* h, size_t len, size_t at,
-                      const unsigned char* lit, size_t n)
+static bool head_has_n(const unsigned char* h, size_t len, size_t at,
+                       const unsigned char* lit, size_t n)
 {
     return h && at + n <= len && memcmp(h + at, lit, n) == 0;
 }
 
-static int head_contains_ci(const unsigned char* h, size_t len, const char* lit)
+static bool head_contains_ci(const unsigned char* h, size_t len, const char* lit)
 {
-    if (!h) return 0;
+    if (!h) return false;
     size_t n = strlen(lit);
-    if (n == 0 || n > len) return 0;
+    if (n == 0 || n > len) return false;
     for (size_t i = 0; i + n <= len; ++i) {
-        int ok = 1;
+        bool ok = true;
         for (size_t j = 0; j < n; ++j) {
             unsigned char a = h[i + j], b = (unsigned char)lit[j];
             if (a >= 'A' && a <= 'Z') a = (unsigned char)(a - 'A' + 'a');
             if (b >= 'A' && b <= 'Z') b = (unsigned char)(b - 'A' + 'a');
-            if (a != b) { ok = 0; break; }
+            if (a != b) { ok = false; break; }
         }
-        if (ok) return 1;
+        if (ok) return true;
     }
-    return 0;
+    return false;
 }
 
 /* Bytes a conclusive header needs for the format to be trusted. */
@@ -81,18 +81,18 @@ static HeaderProbe probe_result(MediaFormat fmt, const char* rule)
 static HeaderProbe probe_unsupported(const char* rule)
 {
     HeaderProbe r = probe_result(FMT_UNKNOWN, rule);
-    r.conclusive = 1;
+    r.conclusive = true;
     return r;
 }
 
 /* A magic match counts only when the head holds a control byte (<0x20) or a
    byte >=0x7F. A match inside pure printable ASCII is not trusted. SVG is
    exempt: an SVG file is text. */
-static int head_is_binary(const unsigned char* h, size_t len)
+static bool head_is_binary(const unsigned char* h, size_t len)
 {
     for (size_t i = 0; i < len; ++i)
-        if (h[i] < 0x20 || h[i] >= 0x7F) return 1;
-    return 0;
+        if (h[i] < 0x20 || h[i] >= 0x7F) return true;
+    return false;
 }
 
 /* TGA has no leading magic: it is identified structurally from the 18-byte
@@ -102,36 +102,36 @@ static int head_is_binary(const unsigned char* h, size_t len)
       12-13 width, 14-15 height, 16 bits_per_pixel, 17 descriptor.
    The accepted combinations are the ones stbi__tga_info accepts. id_length is
    skipped by stb. */
-static int looks_like_tga(const unsigned char* h, size_t len)
+static bool looks_like_tga(const unsigned char* h, size_t len)
 {
-    if (len < 18) return 0;
+    if (len < 18) return false;
 
     int cmap_flag = h[1];
-    if (cmap_flag > 1) return 0;              /* stb: only RGB or indexed */
+    if (cmap_flag > 1) return false;              /* stb: only RGB or indexed */
 
     int type = h[2];
     int w    = h[12] | (h[13] << 8);
     int ht   = h[14] | (h[15] << 8);
     int bpp  = h[16];
-    if (w == 0 || ht == 0) return 0;
+    if (w == 0 || ht == 0) return false;
 
     if (cmap_flag == 1) {
         /* paletted: raw (1) or RLE (9); palette entries are 8/15/16/24/32 bits
            and the index is one or two bytes wide */
-        if (type != 1 && type != 9) return 0;
+        if (type != 1 && type != 9) return false;
         int cbits = h[7];
         if (cbits != 8 && cbits != 15 && cbits != 16 &&
-            cbits != 24 && cbits != 32) return 0;
-        if (h[5] == 0 && h[6] == 0) return 0; /* empty palette: nothing to index */
-        if (bpp != 8 && bpp != 16) return 0;
+            cbits != 24 && cbits != 32) return false;
+        if (h[5] == 0 && h[6] == 0) return false; /* empty palette: nothing to index */
+        if (bpp != 8 && bpp != 16) return false;
     } else {
         /* no palette: 2 raw RGB, 3 raw greyscale, 10/11 their RLE variants */
-        if (type != 2 && type != 3 && type != 10 && type != 11) return 0;
-        if (h[3] != 0 || h[4] != 0 || h[5] != 0 || h[6] != 0) return 0;
-        if (bpp != 8 && bpp != 15 && bpp != 16 && bpp != 24 && bpp != 32) return 0;
+        if (type != 2 && type != 3 && type != 10 && type != 11) return false;
+        if (h[3] != 0 || h[4] != 0 || h[5] != 0 || h[6] != 0) return false;
+        if (bpp != 8 && bpp != 15 && bpp != 16 && bpp != 24 && bpp != 32) return false;
     }
 
-    return 1;
+    return true;
 }
 
 /* Skip a byte-order mark / leading whitespace; return the offset of the first
@@ -151,7 +151,7 @@ static int skip_bom_and_ws(const unsigned char* h, size_t len)
 /* Do the NULs line up with a 16- or 32-bit encoding? UTF-16 puts them on one
    side of every code unit; UTF-32 leaves at least one byte of every 4-byte
    code unit free (the high bytes of a BMP character are always zero). */
-static int nuls_are_utf16_or_utf32(const unsigned char* h, size_t len)
+static bool nuls_are_utf16_or_utf32(const unsigned char* h, size_t len)
 {
     int per4[4] = { 0, 0, 0, 0 };
     int odd = 0, even = 0;
@@ -162,29 +162,29 @@ static int nuls_are_utf16_or_utf32(const unsigned char* h, size_t len)
         if (i & 1) ++odd; else ++even;
     }
 
-    if (odd == 0 || even == 0) return 1;             /* UTF-16 */
+    if (odd == 0 || even == 0) return true;             /* UTF-16 */
     if (len >= 4) {
         for (int r = 0; r < 4; ++r)
-            if (per4[r] == 0) return 1;             /* UTF-32, one empty byte per unit */
+            if (per4[r] == 0) return true;             /* UTF-32, one empty byte per unit */
     }
-    return 0;
+    return false;
 }
 
 /* The text rule: accepts plain text and UTF-8/ANSI/UTF-16/UTF-32; rejects
    anything with an unexplained control byte or a NUL pattern that is not a
    valid 16/32-bit encoding. */
-static int looks_like_text(const unsigned char* h, size_t len)
+static bool looks_like_text(const unsigned char* h, size_t len)
 {
-    if (len == 0) return 0;
+    if (len == 0) return false;
 
-    if (head_has_n(h, len, 0, (const unsigned char*)"\xEF\xBB\xBF", 3)) return 1;
+    if (head_has_n(h, len, 0, (const unsigned char*)"\xEF\xBB\xBF", 3)) return true;
 
     size_t nul_count = 0;
     for (size_t i = 0; i < len; ++i)
         if (h[i] == 0) ++nul_count;
 
     if (nul_count) {
-        if (len < 2 || !nuls_are_utf16_or_utf32(h, len)) return 0;
+        if (len < 2 || !nuls_are_utf16_or_utf32(h, len)) return false;
 
         size_t non_nul = 0, textish = 0;
         for (size_t i = 0; i < len; ++i) {
@@ -193,18 +193,18 @@ static int looks_like_text(const unsigned char* h, size_t len)
             ++non_nul;
             if (c == 9 || c == 10 || c == 12 || c == 13 || c >= 32) ++textish;
         }
-        if (non_nul == 0) return 0;          /* nothing but NULs: not text */
-        if (textish * 2 < non_nul) return 0; /* mostly control bytes: binary */
-        return 1;
+        if (non_nul == 0) return false;          /* nothing but NULs: not text */
+        if (textish * 2 < non_nul) return false; /* mostly control bytes: binary */
+        return true;
     }
 
     for (size_t i = 0; i < len; ++i) {
         unsigned char c = h[i];
         if (c == 9 || c == 10 || c == 12 || c == 13) continue;   /* tab, LF, FF, CR */
         if (c >= 32) continue;              /* printable ASCII or any >= 0x80 byte */
-        return 0;
+        return false;
     }
-    return 1;
+    return true;
 }
 
 static HeaderProbe mediatype_probe_header(const unsigned char* head, size_t head_len)
@@ -274,7 +274,7 @@ static HeaderProbe mediatype_probe_header(const unsigned char* head, size_t head
     if (looks_like_text(head, head_len)) {
         HeaderProbe r = probe_result(FMT_TXT,
                                      "content looks like plain text");
-        r.conclusive = 0;
+        r.conclusive = false;
         return r;
     }
 
@@ -339,10 +339,10 @@ const char* mediatype_kind_name(MediaKind kind)
 
 /* -------------------------------------------------------------- full probe */
 
-int mediatype_detect(const char* path, const unsigned char* head, size_t head_len,
-                     MediaProbe* out)
+bool mediatype_detect(const char* path, const unsigned char* head, size_t head_len,
+                      MediaProbe* out)
 {
-    if (!out) return 0;
+    if (!out) return false;
     if (head_len > MEDIATYPE_HEAD_BYTES) head_len = MEDIATYPE_HEAD_BYTES;
     memset(out, 0, sizeof(*out));
 
@@ -362,20 +362,20 @@ int mediatype_detect(const char* path, const unsigned char* head, size_t head_le
         /* A real signature is decisive: a header always beats the extension. */
         out->format      = out->header.format;
         out->kind        = out->header.kind;
-        out->from_header = 1;
+        out->from_header = true;
     } else if (ext != FMT_UNKNOWN) {
         out->format      = ext;
         out->kind        = mediatype_kind_of_format(ext);
-        out->from_header = 0;
+        out->from_header = false;
     } else if (out->header.format != FMT_UNKNOWN) {
         /* No signature, no known extension: the weak "looks like text" rule. */
         out->format      = out->header.format;
         out->kind        = out->header.kind;
-        out->from_header = 1;
+        out->from_header = true;
     } else {
         out->format      = FMT_UNKNOWN;
         out->kind        = KIND_UNKNOWN;
-        out->from_header = 0;
+        out->from_header = false;
     }
 
     Buf b; buf_init(&b);
@@ -437,14 +437,14 @@ int mediatype_detect(const char* path, const unsigned char* head, size_t head_le
         buf_append_str(&b, "; the file is empty");
 
     out->detail  = buf_take(&b);
-    out->allowed = mediatype_allowed(out, 0);
+    out->allowed = mediatype_allowed(out, false);
     return out->kind != KIND_UNKNOWN;
 }
 
 /* `allowed` is the config state at probe time. */
-int mediatype_probe_file(const char* path, MediaProbe* out)
+bool mediatype_probe_file(const char* path, MediaProbe* out)
 {
-    if (!path || !out) return 0;
+    if (!path || !out) return false;
 
     size_t len = 0;
     char* head = heap_read_file_head(path, MEDIATYPE_HEAD_BYTES, &len);
@@ -458,13 +458,13 @@ int mediatype_probe_file(const char* path, MediaProbe* out)
         out->header.rule = "the file could not be read";
         out->detail    = heap_format("could not read '%s': %s",
                                      path, util_last_error());
-        out->allowed   = 0;
-        return 0;
+        out->allowed   = false;
+        return false;
     }
 
     mediatype_detect(path, (const unsigned char*)head, len, out);
     free(head);
-    return 1;
+    return true;
 }
 
 void mediatype_probe_free(MediaProbe* p)
@@ -476,20 +476,20 @@ void mediatype_probe_free(MediaProbe* p)
     memset(p, 0, sizeof(*p));
 }
 
-int mediatype_allowed(const MediaProbe* p, int is_initial_file)
+bool mediatype_allowed(const MediaProbe* p, bool is_initial_file)
 {
-    if (!p) return 0;
-    if (is_initial_file) return 1;   /* the launched file is never filtered */
-    if (p->kind == KIND_UNKNOWN) return 0;
+    if (!p) return false;
+    if (is_initial_file) return true;   /* the launched file is never filtered */
+    if (p->kind == KIND_UNKNOWN) return false;
 
-    int on;
+    bool on;
     config_lock();
     const Config* c = config();
     switch (p->kind) {
         case KIND_IMAGE: on = c->enable_images; break;
         case KIND_TEXT:  on = c->enable_text;   break;
         case KIND_VIDEO: on = c->enable_videos; break;
-        default:         on = 0;                break;
+        default:         on = false;            break;
     }
     config_unlock();
     return on;

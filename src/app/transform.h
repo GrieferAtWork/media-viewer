@@ -25,7 +25,7 @@ typedef struct MediaRect {
     int x0, y0, x1, y1;       /* exclusive x1/y1: the rect on screen   */
     int dw, dh;               /* displayed size of the media          */
     long long zn, zd;         /* the effective zoom, reduced          */
-    int clipped;              /* 1: part of the media is off-screen   */
+    bool clipped;             /* true when part of the media is off-screen   */
 } MediaRect;
 
 /* Called by the media model whenever the media or the media area changes. */

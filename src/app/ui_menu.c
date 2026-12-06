@@ -60,14 +60,14 @@ static const wchar_t* menu_label(Command cmd)
 
 /* Bound commands are always listed; unbound ones appear only when the media
    supports them. */
-static int menu_action_possible(Command cmd)
+static bool menu_action_possible(Command cmd)
 {
     switch (cmd) {
         case CMD_PLAY_PAUSE:    return ui_bar_playable();
         case CMD_VOLUME_UP:
         case CMD_VOLUME_DOWN:
         case CMD_VOLUME_MUTE:   return ui_bar_has_audio();
-        default:                return 1;
+        default:                return true;
     }
 }
 
@@ -93,7 +93,7 @@ static HFONT menu_font(void)
 }
 
 /* The size an entry needs: the glyph plus padding, wide enough for the label. */
-static int menu_item_size(Command cmd, int* out_w, int* out_h)
+static bool menu_item_size(Command cmd, int* out_w, int* out_h)
 {
     const wchar_t* text = menu_label(cmd);
     int dpi = (int)window_dpi();
@@ -117,7 +117,7 @@ static int menu_item_size(Command cmd, int* out_w, int* out_h)
              dpi_scale(MENU_GAP_LOGICAL, dpi) + tw +
              dpi_scale(MENU_RIGHT_LOGICAL, dpi);
     *out_h = gs + 2 * dpi_scale(MENU_ITEM_PAD_LOGICAL, dpi);
-    return 1;
+    return true;
 }
 
 HMENU ui_menu_build(void)
@@ -269,21 +269,21 @@ void ui_menu_draw_item(const DRAWITEMSTRUCT* dis)
 }
 
 /* Where an entry's glyph sits inside that entry (device px, relative to the
-   entry's rectangle). Returns 0 when the entry has no room for one. */
-int ui_menu_item_glyph(int index, int* x, int* y, int* size)
+   entry's rectangle). false when the entry has no room for one. */
+bool ui_menu_item_glyph(int index, int* x, int* y, int* size)
 {
     Command cmd = ui_menu_item_command(index);
-    if (cmd == CMD_NONE) return 0;
+    if (cmd == CMD_NONE) return false;
 
     int w = 0, h = 0;
-    if (!menu_item_size(cmd, &w, &h)) return 0;
+    if (!menu_item_size(cmd, &w, &h)) return false;
 
     int gs = dpi_scale(MENU_ICON_LOGICAL, (int)window_dpi());
-    if (gs <= 0) return 0;
+    if (gs <= 0) return false;
     if (x)    *x = dpi_scale(MENU_LEFT_LOGICAL, (int)window_dpi());
     if (y)    *y = (h - gs) / 2;
     if (size) *size = gs;
-    return 1;
+    return true;
 }
 
 static int g_show_count = 0;
@@ -324,19 +324,19 @@ void ui_menu_show(int x, int y)
 }
 
 /* Post exactly the WM_COMMAND the system would send when that item is clicked. */
-int ui_menu_invoke(int index)
+bool ui_menu_invoke(int index)
 {
     Command cmd = ui_menu_item_command(index);
-    if (cmd == CMD_NONE) return 0;
+    if (cmd == CMD_NONE) return false;
 
     HWND hwnd = window_handle();
-    if (!hwnd) return 0;
+    if (!hwnd) return false;
 
     PostMessageW(hwnd, WM_COMMAND,
                  (WPARAM)(MENU_COMMAND_BASE + cmd),
                  (LPARAM)0);
     input_pump();
-    return 1;
+    return true;
 }
 
 void ui_menu_shutdown(void)

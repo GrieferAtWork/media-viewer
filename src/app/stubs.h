@@ -4,6 +4,8 @@
 #include "definc.h"
 //
 
+#include <stdbool.h>
+
 /* --------------------------------------------------------------------------
    stubs.c - external side effects, routed through a single indirection so
    the self-test binary can record them instead of performing them.
@@ -22,8 +24,8 @@ const char* test_last_explorer(void);
 long        test_audio_sample_count(void);
 int         test_audio_peak(void);
 
-int selftest_mode(void);
-void stubs_set_selftest(int on);
+bool selftest_mode(void);
+void stubs_set_selftest(bool on);
 void stubs_shutdown(void);
 
 #endif

@@ -60,7 +60,7 @@ static void surface_fill(Surface* s, int r, int g, int b)
     }
 }
 
-static int surface_open(int w, int h, int r, int g, int b, Surface* s)
+static bool surface_open(int w, int h, int r, int g, int b, Surface* s)
 {
     BITMAPINFO bmi;
     memset(&bmi, 0, sizeof(bmi));
@@ -73,7 +73,7 @@ static int surface_open(int w, int h, int r, int g, int b, Surface* s)
 
     void* bits = NULL;
     s->dib = CreateDIBSection(NULL, &bmi, DIB_RGB_COLORS, &bits, NULL, 0);
-    if (!s->dib || !bits) { if (s->dib) DeleteObject(s->dib); return 0; }
+    if (!s->dib || !bits) { if (s->dib) DeleteObject(s->dib); return false; }
 
     s->dc   = CreateCompatibleDC(NULL);
     SelectObject(s->dc, s->dib);
@@ -81,7 +81,7 @@ static int surface_open(int w, int h, int r, int g, int b, Surface* s)
     s->w    = w;
     s->h    = h;
     surface_fill(s, r, g, b);
-    return 1;
+    return true;
 }
 
 static void surface_close(Surface* s)
@@ -115,10 +115,10 @@ static Command bar_slot_command(BarSlot slot)
 }
 
 /* Paint a band button into `s` the way WM_DRAWITEM does. */
-static int draw_bar_button(BarSlot slot, Surface* s)
+static bool draw_bar_button(BarSlot slot, Surface* s)
 {
     int w = 0, h = 0;
-    if (!ui_bar_control_geometry(slot, NULL, NULL, &w, &h)) return 0;
+    if (!ui_bar_control_geometry(slot, NULL, NULL, &w, &h)) return false;
 
     DRAWITEMSTRUCT dis;
     memset(&dis, 0, sizeof(dis));
@@ -132,7 +132,7 @@ static int draw_bar_button(BarSlot slot, Surface* s)
     dis.itemState     = ui_bar_control_enabled(slot) ? 0 : ODS_DISABLED;
 
     ui_bar_draw_item(&dis);
-    return 1;
+    return true;
 }
 
 /* Paint menu entry `index` into `s` over its `w` x `h` rectangle, the way
@@ -243,8 +243,8 @@ static void t7_28_embedded_glyphs(void)
         icon_mask(with_glyph[i], 24, a);
         for (int j = i + 1; j < n; ++j) {
             icon_mask(with_glyph[j], 24, b);
-            int same = 1;
-            for (int k = 0; k < 24 * 24; ++k) if (a[k] != b[k]) { same = 0; break; }
+            bool same = true;
+            for (int k = 0; k < 24 * 24; ++k) if (a[k] != b[k]) { same = false; break; }
             expect(!same, "commands %d and %d are drawn with the same glyph",
                    (int)with_glyph[i], (int)with_glyph[j]);
         }
@@ -287,7 +287,7 @@ static void t7_30_blending_is_exact(void)
     const int S = 32, X = 8, Y = 8;
     Surface s;
     if (!surface_open(48, 48, 70, 130, 190, &s)) {
-        expect(0, "the test surface could not be created");
+        expect(false, "the test surface could not be created");
         return;
     }
 
@@ -348,7 +348,7 @@ static void t7_31_contrast_ink(void)
     const int S = 32;
     Surface s;
     if (!surface_open(S, S, 0, 0, 0, &s)) {
-        expect(0, "the test surface could not be created");
+        expect(false, "the test surface could not be created");
         return;
     }
 
@@ -402,7 +402,7 @@ static void t7_32_bar_button_glyphs(void)
     static const BarSlot slots[] = { SLOT_PREV, SLOT_NEXT, SLOT_FULLSCREEN,
                                      SLOT_ZOOMFIT, SLOT_ZOOMIN, SLOT_ZOOMOUT };
     static const char* names[] = { "Prev", "Next", "Fullscreen", "Zoom", "+", "-" };
-    window_set_fullscreen(0);
+    window_set_fullscreen(false);
     p7_bar_always();
     Frame* f = test_scene("media100x50.ppm", 1200, 600);
 
@@ -469,7 +469,7 @@ static void t7_32_bar_button_glyphs(void)
    its glyph in ink that reads against that face. */
 static void t7_33_disabled_button_keeps_its_glyph(void)
 {
-    window_set_fullscreen(0);
+    window_set_fullscreen(false);
     p7_bar_always();
     Frame* f = test_scene("seed8.png", 1200, 600);
 
@@ -485,7 +485,7 @@ static void t7_33_disabled_button_keeps_its_glyph(void)
     Surface on, off;
     expect(surface_open(w, h, 0, 0, 0, &on), "no surface for the enabled Prev button");
     draw_bar_button(SLOT_PREV, &on);
-    expect(ui_bar_control_enabled(SLOT_PREV) == 1, "Prev is disabled although looping is on");
+    expect(ui_bar_control_enabled(SLOT_PREV), "Prev is disabled although looping is on");
 
     config_set("loop-vieworder", "false");
     vo_set_index(0);
@@ -493,7 +493,7 @@ static void t7_33_disabled_button_keeps_its_glyph(void)
 
     expect(surface_open(w, h, 0, 0, 0, &off), "no surface for the disabled Prev button");
     draw_bar_button(SLOT_PREV, &off);
-    expect(ui_bar_control_enabled(SLOT_PREV) == 0, "Prev is enabled at the first item with looping off");
+    expect(!ui_bar_control_enabled(SLOT_PREV), "Prev is enabled at the first item with looping off");
 
     int gx, gy, gs;
     expect(ui_bar_control_glyph(SLOT_PREV, &gx, &gy, &gs), "the disabled Prev button has no glyph box");
@@ -575,12 +575,12 @@ static void t7_34_menu_entries(void)
         expect(mismatch == 0, "menu entry %d inks %d cells its glyph leaves empty", i, mismatch);
         expect(ink > 0, "menu entry %d shows no glyph", i);
 
-        int label = 0;
+        bool label = false;
         for (int y = 0; y < h && !label; ++y)
             for (int x = gx + gs; x < w; ++x) {
                 int r, g, b;
                 surface_pixel(&s, x, y, &r, &g, &b);
-                if (r != br || g != bg || b != bb) { label = 1; break; }
+                if (r != br || g != bg || b != bb) { label = true; break; }
             }
         expect(label, "menu entry %d (\"%s\") paints no label", i, ui_menu_item_text(i));
 
@@ -640,7 +640,7 @@ static void t7_36_glyph_drawing_leaks_nothing(void)
 {
     static const BarSlot slots[] = { SLOT_PREV, SLOT_NEXT, SLOT_FULLSCREEN,
                                      SLOT_ZOOMFIT, SLOT_ZOOMIN, SLOT_ZOOMOUT };
-    window_set_fullscreen(0);
+    window_set_fullscreen(false);
     p7_bar_always();
     Frame* f = test_scene("media100x50.ppm", 1200, 600);
     int items = ui_menu_item_count();

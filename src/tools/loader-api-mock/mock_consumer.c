@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdbool.h>
 
 #ifdef _DEBUG
 #include <crtdbg.h>
@@ -49,8 +50,8 @@ typedef struct Job {
 
     int           index;          /* frame currently on screen */
     int           passes;         /* complete passes of this animation played so far */
-    int           ended;          /* the stream ran out once */
-    int           paused;         /* LoaderInfo.loops reached: stop at the last frame */
+    bool          ended;          /* the stream ran out once */
+    bool          paused;         /* LoaderInfo.loops reached: stop at the last frame */
 
     /* Caller-side frame cache, used when "Stream animations" is off. The
        loader transfers ownership of each frame into it, so no frame is
@@ -63,9 +64,9 @@ typedef struct UiState {
     Image         display;        /* pixels the next paint will blit */
     Image         thumbnail;      /* shown while the full media is still loading */
     long          generation;     /* which media the display belongs to */
-    int           animated;
-    int           loading;        /* the loader is busy with this item */
-    int           overlay_shown;  /* decode work exceeded 10 ms */
+    bool          animated;
+    bool          loading;        /* the loader is busy with this item */
+    bool          overlay_shown;  /* decode work exceeded 10 ms */
     int           decode_ms;
     const Loader* loader;
     char*         error;          /* UI-owned copy of the loader's last error */
@@ -90,11 +91,11 @@ static Image              g_stream_frame;
 static const unsigned char* g_stream_buffer;
 static int                g_buffer_reuses;
 
-static LoaderOptions g_opts = { 1 };         /* stream_frames; retention is the caller's choice */
+static LoaderOptions g_opts = { true };         /* stream_frames; retention is the caller's choice */
 
 static int g_checks, g_failures;
 
-static void expect(int cond, const char* what)
+static void expect(bool cond, const char* what)
 {
     ++g_checks;
     if (!cond) { ++g_failures; printf("  FAIL: %s\n", what); }
@@ -149,7 +150,7 @@ static void ui_paint(void)
 
 /* Production cancellation predicate: the cookie is the job the loader thread
    is working on, and the UI thread flips its flag on navigation. */
-static int job_cancel_check(void* cookie)
+static bool job_cancel_check(void* cookie)
 {
     Job* job = (Job*)cookie;
     return job && InterlockedCompareExchange(&job->cancelled, 0, 0) != 0;
@@ -157,17 +158,17 @@ static int job_cancel_check(void* cookie)
 
 /* The same predicate with a scripted trigger, so the cancellation demo does
    not depend on timing. */
-static int scripted_cancel(void* cookie)
+static bool scripted_cancel(void* cookie)
 {
     int* counter = (int*)cookie;
-    return (++*counter >= 3) ? 1 : 0;
+    return ++*counter >= 3;
 }
 
 /* Already satisfied: shows that `open` is cancellable before it reads a byte. */
-static int already_cancelled(void* cookie)
+static bool already_cancelled(void* cookie)
 {
     (void)cookie;
-    return 1;
+    return true;
 }
 
 /* The sink runs on the loader thread and owns the thumbnail buffer it is
@@ -188,7 +189,7 @@ static void ui_publish_error(const char* message)
     free(g_ui.error);
     g_ui.error = message ? (char*)malloc(strlen(message) + 1) : NULL;
     if (g_ui.error && message) strcpy(g_ui.error, message);
-    g_ui.loading = 0;
+    g_ui.loading = false;
     ui_leave();
     printf("  the UI would show in place of the media: %s\n", g_ui.error ? g_ui.error : "(no message)");
 }
@@ -202,7 +203,7 @@ static void ui_publish_frame(const Job* job, const Image* src)
     g_ui.generation = job->generation;
     g_ui.animated = loader_is_animated(job->loader);
     g_ui.loader = job->loader;
-    g_ui.loading = 0;
+    g_ui.loading = false;
     ui_leave();
 }
 
@@ -262,8 +263,8 @@ static void close_running_ctx(void)
     g_running.cache_count = 0;
     g_running.index = 0;
     g_running.passes = 0;
-    g_running.ended = 0;
-    g_running.paused = 0;
+    g_running.ended = false;
+    g_running.paused = false;
     g_running.cancelled = 0;
 }
 
@@ -271,7 +272,7 @@ static void publish_cancelled(void)
 {
     close_running_ctx();
     ui_enter();
-    g_ui.loading = 0;          /* no error text: the previous media stays */
+    g_ui.loading = false;          /* no error text: the previous media stays */
     ui_leave();
 }
 
@@ -288,7 +289,7 @@ static void handle_load(const char* path)
     if (g_running.path) strcpy(g_running.path, path);
     g_running.loader = loader_for_probe(&probe);
     g_running.cancelled = 0;
-    g_ui.loading = 1;
+    g_ui.loading = true;
     g_ui.loader = g_running.loader;
     free(g_ui.error);
     g_ui.error = NULL;
@@ -326,8 +327,8 @@ static void handle_load(const char* path)
         g_ui.display.h = job->info.height;
         g_ui.display.rgba = NULL;
         g_ui.generation = job->generation;
-        g_ui.animated = 0;
-        g_ui.loading = 0;
+        g_ui.animated = false;
+        g_ui.loading = false;
         ui_leave();
         return;
     }
@@ -338,7 +339,7 @@ static void handle_load(const char* path)
 
     /* last_call = 1 whenever the caller will never ask for another frame from
        this context: it caches frames itself, or the format has no next(). */
-    int last_call = !loader_is_animated(l) || !g_opts.stream_frames;
+    bool last_call = !loader_is_animated(l) || !g_opts.stream_frames;
 
     /* Streaming: the loader thread's one frame buffer is used for the whole
        run, so next() can refill it in place. Caching: frame 0 lands in the
@@ -352,7 +353,7 @@ static void handle_load(const char* path)
     if (st != LOAD_OK) { ui_publish_error(util_last_error()); close_running_ctx(); return; }
 
     if (!g_opts.stream_frames) {
-        /* The caller owns every frame. first(last_call=1) transferred the
+        /* The caller owns every frame. first(last_call=true) transferred the
            buffer of frame 0, so it is adopted straight into the cache. */
         size_t n = (size_t)(job->info.frames > 0 ? job->info.frames : 1);
         job->cache = (Image*)malloc(sizeof(Image) * n);
@@ -383,7 +384,7 @@ static void handle_load(const char* path)
 
     ui_enter();
     g_ui.decode_ms = ms;
-    g_ui.overlay_shown = (ms > 10) ? 1 : 0;
+    g_ui.overlay_shown = ms > 10;
     ui_leave();
 
     if (g_opts.stream_frames) {
@@ -399,15 +400,15 @@ static void handle_load(const char* path)
 
 /* The caller owns the loop policy. LoaderInfo.loops came from the header, and
    says how many complete passes to play: 0 = forever, N = N passes then pause.
-   Returns 1 when playback restarts at frame 0, 0 when it stops on the last
+   Returns true when playback restarts at frame 0, false when it stops on the last
    frame - the loader only says the stream is exhausted. */
-static int loop_should_restart(Job* job)
+static bool loop_should_restart(Job* job)
 {
     ++job->passes;
-    job->ended = 1;
-    if (job->info.loops == 0 || job->passes < job->info.loops) return 1;
-    job->paused = 1;
-    return 0;
+    job->ended = true;
+    if (job->info.loops == 0 || job->passes < job->info.loops) return true;
+    job->paused = true;
+    return false;
 }
 
 static void handle_tick(void)
@@ -428,7 +429,7 @@ static void handle_tick(void)
                 /* The stream is exhausted and `g_stream_frame` was left
                    untouched - it still holds the last frame delivered. */
                 if (!loop_should_restart(&g_running)) return;   /* pause on the last frame */
-                LoadStatus r = l->first(g_running.ctx, &g_stream_frame, 0, &g_running.frame,
+                LoadStatus r = l->first(g_running.ctx, &g_stream_frame, false, &g_running.frame,
                                         job_cancel_check, &g_running);
                 if (r == LOAD_CANCELLED) { publish_cancelled(); return; }
                 if (r != LOAD_OK) { ui_publish_error(util_last_error()); close_running_ctx(); return; }
@@ -476,12 +477,12 @@ static void handle_restart(void)
     ui_enter();
     g_running.index = 0;
     g_running.passes = 0;      /* pressing play starts a fresh run */
-    g_running.paused = 0;
-    g_running.ended = 0;
+    g_running.paused = false;
+    g_running.ended = false;
     ui_leave();
 
     if (g_opts.stream_frames) {
-        LoadStatus st = l->first(g_running.ctx, &g_stream_frame, 0, &g_running.frame,
+        LoadStatus st = l->first(g_running.ctx, &g_stream_frame, false, &g_running.frame,
                                  job_cancel_check, &g_running);
         if (st == LOAD_CANCELLED) { publish_cancelled(); return; }
         if (st != LOAD_OK) { ui_publish_error(util_last_error()); close_running_ctx(); return; }
@@ -510,8 +511,8 @@ static void handle_seek(int index)
 
     ui_enter();
     g_running.index = index;
-    g_running.paused = 0;
-    g_running.ended = 0;
+    g_running.paused = false;
+    g_running.ended = false;
     if (g_opts.stream_frames) g_stream_buffer = g_stream_frame.rgba;
     ui_leave();
     ui_publish_frame(&g_running, target);
@@ -600,11 +601,11 @@ static void put_u16(FILE* f, int v)
     fwrite(b, 1, 2, f);
 }
 
-static int write_mock_file(const char* path, int w, int h, int frames, int delay_ms,
+static bool write_mock_file(const char* path, int w, int h, int frames, int delay_ms,
                            int loops, int thumb_w, int thumb_h)
 {
     FILE* f = fopen(path, "wb");
-    if (!f) return 0;
+    if (!f) return false;
 
     fwrite("MOCK", 1, 4, f);
     put_u16(f, w);
@@ -636,18 +637,18 @@ static int write_mock_file(const char* path, int w, int h, int frames, int delay
             }
     }
     fclose(f);
-    return 1;
+    return true;
 }
 
-static int write_mock_vector(const char* path, int w, int h)
+static bool write_mock_vector(const char* path, int w, int h)
 {
     FILE* f = fopen(path, "wb");
-    if (!f) return 0;
+    if (!f) return false;
     fwrite("MOCK", 1, 4, f);
     put_u16(f, w);
     put_u16(f, h);
     fclose(f);
-    return 1;
+    return true;
 }
 
 /* --------------------------------------------------------------------------
@@ -658,7 +659,7 @@ static void show_first_pixel(const char* label)
 {
     int r = 0, g = 0, b = 0, a = 0;
     ui_enter();
-    int ok = image_px(&g_ui.display, 0, 0, &r, &g, &b, &a);
+    bool ok = image_px(&g_ui.display, 0, 0, &r, &g, &b, &a);
     int idx = g_running.index;
     int w = g_ui.display.w, h = g_ui.display.h;
     ui_leave();
@@ -706,13 +707,13 @@ int main(void)
     expect(g_ui.thumbnail.w == 3 && g_ui.thumbnail.h == 3, "thumbnail geometry");
     expect(g_ui.display.rgba != NULL, "the first frame is displayable right after load");
     expect(g_ui.generation == g_generation, "staging belongs to the newest request");
-    expect(loader_is_animated(g_ui.loader) == 1, "the animated handler has next()");
-    expect(loader_can_seek(g_ui.loader) == 1, "the animated handler can address frames");
-    expect(g_running.info.seekable == 1, "the mock stream is seekable");
+    expect(loader_is_animated(g_ui.loader), "the animated handler has next()");
+    expect(loader_can_seek(g_ui.loader), "the animated handler can address frames");
+    expect(g_running.info.seekable, "the mock stream is seekable");
     expect(g_running.info.frames == 4, "the header reports the frame count");
     expect(g_running.info.loops == 2, "the header reports how many passes to play");
-    expect(mock_first_retained(g_running.ctx) == 1,
-          "first(last_call=0) left frame 0 in the loader for looping");
+    expect(mock_first_retained(g_running.ctx),
+          "first(last_call=false) left frame 0 in the loader for looping");
     ui_leave();
     show_first_pixel("frame 0");
 
@@ -739,7 +740,8 @@ int main(void)
         ui_enter();
         int r = 0, g = 0, b = 0, a = 0;
         image_px(&g_ui.display, 0, 0, &r, &g, &b, &a);
-        int idx = g_running.index, paused = g_running.paused, passes = g_running.passes;
+        int idx = g_running.index, passes = g_running.passes;
+    bool paused = g_running.paused;
         ui_leave();
         printf("  LOAD_END: next() gave no frame; the caller's buffer keeps its last one\n");
         if (paused) {
@@ -758,7 +760,7 @@ int main(void)
     ui_enter();
     int r = 0, g = 0, b = 0, a = 0;
     image_px(&g_ui.display, 0, 0, &r, &g, &b, &a);
-    expect(g_running.paused == 1, "the second pass pauses playback");
+    expect(g_running.paused, "the second pass pauses playback");
     expect(g_running.index == 3 && r == 159 && g == 47,
            "the paused frame is the last frame the loader delivered");
     expect(g_buffer_reuses == 7, "the whole run reused one frame buffer");
@@ -793,7 +795,7 @@ int main(void)
     }
     ui_enter();
     expect(g_running.info.loops == 0, "the header reported an endless loop");
-    expect(g_running.paused == 0 && g_running.passes >= 1, "an endless animation keeps restarting");
+    expect(!g_running.paused && g_running.passes >= 1, "an endless animation keeps restarting");
     printf("  after %d pass(es) playback is still running (frame %d)\n",
            g_running.passes, g_running.index);
     ui_leave();
@@ -803,13 +805,13 @@ int main(void)
     ui_post(REQ_LOAD, "still.mockstill", 0);
     ui_wait_idle();
     ui_enter();
-    expect(loader_is_animated(g_ui.loader) == 0, "the still handler has no next()");
-    expect(loader_can_seek(g_ui.loader) == 0, "a still has nothing to seek");
+    expect(!loader_is_animated(g_ui.loader), "the still handler has no next()");
+    expect(!loader_can_seek(g_ui.loader), "a still has nothing to seek");
     expect(g_running.info.frames == 1 && g_running.info.loops == 1,
            "a still reports one frame and one pass");
-    expect(g_ui.animated == 0, "play/pause would be hidden for a still");
-    expect(mock_first_retained(g_running.ctx) == 0,
-           "last_call = 1: a still hands its only frame to the caller");
+    expect(!g_ui.animated, "play/pause would be hidden for a still");
+    expect(!mock_first_retained(g_running.ctx),
+           "last_call = true: a still hands its only frame to the caller");
     ui_leave();
     show_first_pixel("still");
 
@@ -843,14 +845,14 @@ int main(void)
 
     /* --- 5. Stream animations = false: the caller owns every frame --- */
     printf("\n[frames cached by the caller]\n");
-    g_opts.stream_frames = 0;
+    g_opts.stream_frames = false;
     ui_post(REQ_LOAD, "loop.mock", 0);
     ui_wait_idle();
     ui_enter();
     expect(g_running.cache_count == g_running.info.frames,
            "the loader handed the caller one buffer per frame");
-    expect(mock_first_retained(g_running.ctx) == 0,
-          "first(last_call=1) gave frame 0 away instead of keeping it");
+    expect(!mock_first_retained(g_running.ctx),
+          "first(last_call=true) gave frame 0 away instead of keeping it");
     printf("  caller cache holds %d frames of %dx%d; the loader keeps none\n",
            g_running.cache_count, g_running.info.width, g_running.info.height);
     ui_leave();
@@ -861,7 +863,7 @@ int main(void)
         show_first_pixel("cached frame");
     }
     ui_enter();
-    expect(g_running.index == 0 && g_running.passes == 1 && g_running.paused == 0,
+    expect(g_running.index == 0 && g_running.passes == 1 && !g_running.paused,
            "the cached run wrapped for pass 2");
     ui_leave();
 
@@ -871,7 +873,7 @@ int main(void)
     expect(g_running.index == 0 && g_running.passes == 0,
            "pressing play starts a fresh pass from the caller's own cache");
     ui_leave();
-    g_opts.stream_frames = 1;
+    g_opts.stream_frames = true;
 
     /* --- 6. raster on demand (the svg shape) --- */
     printf("\n[rasterized per paint]\n");
@@ -879,9 +881,9 @@ int main(void)
     ui_wait_idle();
     ui_enter();
     const Loader* vl = g_running.loader;
-    expect(loader_rasterizes(g_ui.loader) == 1, "the vector handler rasterizes");
+    expect(loader_rasterizes(g_ui.loader), "the vector handler rasterizes");
     expect(g_ui.display.rgba == NULL, "no bitmap is cached for a vector file");
-    expect(g_ui.loading == 0, "a vector item is not stuck in 'loading'");
+    expect(!g_ui.loading, "a vector item is not stuck in 'loading'");
     ui_leave();
 
     if (vl && vl->raster && g_running.ctx) {
@@ -915,7 +917,7 @@ int main(void)
         }
         image_free(&raster);
     } else {
-        expect(0, "the vector item was loaded and can be rasterized");
+        expect(false, "the vector item was loaded and can be rasterized");
     }
 
     ui_post(REQ_STOP, NULL, 0);

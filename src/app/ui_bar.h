@@ -5,6 +5,7 @@
 //
 
 #include <windows.h>
+#include <stdbool.h>
 #include "input.h"    /* Command */
 
 /* --------------------------------------------------------------------------
@@ -60,12 +61,12 @@ typedef enum BarSlot {
 
 void ui_bar_create(void);
 
-/* Master switch. Fullscreen sets it to 0 when the config asks for it. */
-void ui_bar_set_visible(int visible);
-int  ui_bar_master_visible(void);   /* the switch alone, without the config rule */
+/* Master switch. Fullscreen sets it to false when the config asks for it. */
+void  ui_bar_set_visible(bool visible);
+bool  ui_bar_master_visible(void);  /* the switch alone, without the config rule */
 
 /* Effective visibility: master switch AND config rule AND media kind. */
-int ui_bar_is_visible(void);
+bool  ui_bar_is_visible(void);
 
 int ui_bar_height(void);                 /* device px of the band; 0 when hidden */
 int ui_bar_band_height(int client_h);    /* same, clamped to fit the client area */
@@ -78,22 +79,22 @@ int ui_bar_composite_band(int client_w, int client_h);
 void ui_bar_repaint(void);               /* force controls to redraw           */
 
 /* Media state, set by the media model. */
-void ui_bar_media_loaded(int loaded);
-void ui_bar_media_animated(int animated);
-void ui_bar_media_has_audio(int has_audio);
-int  ui_bar_has_audio(void);           /* 1 when the media carries an audio track */
+void  ui_bar_media_loaded(bool loaded);
+void  ui_bar_media_animated(bool animated);
+void  ui_bar_media_has_audio(bool has_audio);
+bool  ui_bar_has_audio(void);          /* true when the media carries an audio track */
 
 /* A new media item: the playing state restarts from the autoplay config. A
    preview of the same file promoted to the full media is not a new item. */
-void ui_bar_restart_play_state(void);
+void  ui_bar_restart_play_state(void);
 
 /* Play/pause state of the media currently on screen. Only animated media has a
-   playing state: ui_bar_playable() is 0 for a still image or text, and the
+   playing state: ui_bar_playable() is false for a still image or text, and the
    toggle then changes nothing. */
-int  ui_bar_playable(void);
-int  ui_bar_playing(void);
-void ui_bar_set_playing(int playing);
-int  ui_bar_toggle_play_pause(void);
+bool  ui_bar_playable(void);
+bool  ui_bar_playing(void);
+void  ui_bar_set_playing(bool playing);
+bool  ui_bar_toggle_play_pause(void);
 
 /* Seek and volume, tracked by the bar so the controls and the tests agree. A
    reversed seek range is normalised to min..max. */
@@ -109,21 +110,21 @@ int  ui_bar_volume(void);
 int  ui_bar_volume_step(int delta_percent);  /* +/- one step, clamped to 0..100 */
 int  ui_bar_toggle_mute(void);               /* 0, or back to 100 when already 0 */
 
-HWND ui_bar_control(BarSlot slot);        /* the control of a band slot, or NULL */
-int  ui_bar_control_shown(BarSlot slot);  /* WS_VISIBLE bit of that control   */
+HWND  ui_bar_control(BarSlot slot);      /* the control of a band slot, or NULL */
+bool  ui_bar_control_shown(BarSlot slot);/* WS_VISIBLE bit of that control      */
 Command ui_bar_command_for_id(int control_id); /* command of a bar control id    */
-int  ui_bar_control_enabled(BarSlot slot);  /* 1 when clicking it does something*/
+bool  ui_bar_control_enabled(BarSlot slot);    /* true when clicking it does something */
 
-/* Where the last layout put the control, in client coordinates: 0 when the
+/* Where the last layout put the control, in client coordinates: false when the
    control is not part of the band right now. */
-int  ui_bar_control_geometry(BarSlot slot, int* x, int* y, int* w, int* h);
+bool  ui_bar_control_geometry(BarSlot slot, int* x, int* y, int* w, int* h);
 
 /* WM_DRAWITEM for one of the bar's buttons. */
-void ui_bar_draw_item(const DRAWITEMSTRUCT* dis);
+void  ui_bar_draw_item(const DRAWITEMSTRUCT* dis);
 
 /* Where the glyph of a shown control sits inside its own box (device px,
-   relative to the control's top-left): 0 when it has no glyph. */
-int  ui_bar_control_glyph(BarSlot slot, int* gx, int* gy, int* gs);
+   relative to the control's top-left): false when it has no glyph. */
+bool  ui_bar_control_glyph(BarSlot slot, int* gx, int* gy, int* gs);
 
 void ui_bar_shutdown(void);                 /* release GDI objects              */
 

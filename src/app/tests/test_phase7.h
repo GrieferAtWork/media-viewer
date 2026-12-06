@@ -27,4 +27,3 @@ int    p7_shown_bar_controls(void);
 int    p7_menu_index_of(Command cmd);     /* menu entry carrying `cmd`, or -1 */
 
 #endif
-

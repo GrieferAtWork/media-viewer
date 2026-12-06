@@ -34,20 +34,20 @@
    the UI thread never waits here. */
 Request* media_load_request(const char* path);
 
-/* Apply a stage the loader thread published. Returns 1 when one was waiting.
+/* Apply a stage the loader thread published. Returns true when one was waiting.
    Called from the UI thread's composite pass. */
-int media_poll(void);
+bool media_poll(void);
 
 /* Wait for the newest request this module queued to reach a final state. The
    wait blocks on the loader's state event; timeout_ms is a safety net. */
-int media_wait_loaded(int timeout_ms);
+bool media_wait_loaded(int timeout_ms);
 
-/* 1 while a decode of a queued request is pending or in flight. */
-int media_loading(void);
+/* true while a decode of a queued request is pending or in flight. */
+bool media_loading(void);
 
-/* 1 when the on-screen pixels came from an embedded preview, not the
+/* true when the on-screen pixels came from an embedded preview, not the
    media file. */
-int media_displayed_is_preview(void);
+bool media_displayed_is_preview(void);
 
 /* The request this module last queued, or NULL. Not owned by the caller: take a
    reference with loader_request_retain before keeping the handle. */
@@ -59,16 +59,16 @@ Request* media_current_request(void);
 Request* media_go_prev(void);
 Request* media_go_next(void);
 
-/* Decode `path` on the calling thread. Returns 1 when pixels are available, 0
-   when the item carries an error instead. The previous item is replaced. */
-int media_load(const char* path);
+/* Decode `path` on the calling thread. Returns true when pixels are available,
+   false when the item carries an error instead. The previous item is replaced. */
+bool media_load(const char* path);
 
 /* Drop the current item (pixels, error text, button visibility). */
 void media_clear(void);
 
 const char*   media_current_path(void);
 const Image*  media_image(void);
-int           media_has_pixels(void);
+bool          media_has_pixels(void);
 const char*   media_error_text(void);
 MediaFormat   media_format(void);
 MediaKind     media_kind(void);
@@ -76,7 +76,7 @@ MediaKind     media_kind(void);
 /* What the handler reported about the file: whether it can produce successive
    frames, how many frames it has (1 for a still, 0 when the count is unknown),
    and how many times the sequence plays (0 = forever). */
-int           media_is_animated(void);
+bool          media_is_animated(void);
 int           media_frame_count(void);
 int           media_loops(void);
 
@@ -87,16 +87,16 @@ void media_image_size(int* w, int* h);
 void media_display_rect(int* x0, int* y0, int* x1, int* y1);
 
 /* Compose the current item into `dst` (client_w wide, media area 0..media_bottom,
-   BGRA). Returns 1 when the item painted something - pixels or the error view -
-   and 0 when the render fallback (the status text) should be used. */
-int media_composite(HDC dc, unsigned char* dst, int client_w, int media_bottom);
+   BGRA). Returns true when the item painted something - pixels or the error view -
+   and false when the render fallback (the status text) should be used. */
+bool media_composite(HDC dc, unsigned char* dst, int client_w, int media_bottom);
 
 /* The exact linear downsample that the composite deliberately left undone.
-   media_refine_range() reports the visible rect still outstanding (1 when there
+   media_refine_range() reports the visible rect still outstanding (true when there
    is any); media_refine_row() computes one of its rows into `bits` and returns
    how many cells it sampled. The cells of the visible rect are cached, so a pan
    only samples the cells that were off-screen. */
-int  media_refine_range(int* x0, int* y0, int* x1, int* y1);
+bool media_refine_range(int* x0, int* y0, int* x1, int* y1);
 int  media_refine_row(int y, unsigned char* bits, int bits_w);
 int  media_cell_cache_cells(void);   /* cells the refinement cache holds       */
 

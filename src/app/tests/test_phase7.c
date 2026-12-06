@@ -80,26 +80,25 @@ static void t7_1_prev_next_state(void)
            "Prev and Next are missing from the bar");
 
     /* Looping (the default) makes both ends reachable. */
-    expect(config()->loop_vieworder == 1, "loop-vieworder defaults to %d",
-           config()->loop_vieworder);
-    expect(ui_bar_control_enabled(SLOT_PREV) == 1,
+    expect(config()->loop_vieworder, "loop-vieworder is off by default");
+    expect(ui_bar_control_enabled(SLOT_PREV),
            "Prev is disabled at the first item although looping is on");
-    expect(ui_bar_control_enabled(SLOT_NEXT) == 1,
+    expect(ui_bar_control_enabled(SLOT_NEXT),
            "Next is disabled although a second item exists");
 
     config_set("loop-vieworder", "false");
     ui_invalidate();
-    expect(ui_bar_control_enabled(SLOT_PREV) == 0,
+    expect(!ui_bar_control_enabled(SLOT_PREV),
            "with looping off Prev is still enabled at the first item");
 
     int prev_before = input_command_exec_count(CMD_PREV);
-    expect(ui_click_button(ui_bar_control(SLOT_PREV)) == 0, "the disabled Prev accepted a click");
+    expect(!ui_click_button(ui_bar_control(SLOT_PREV)), "the disabled Prev accepted a click");
     expect(input_command_exec_count(CMD_PREV) == prev_before,
            "clicking a disabled Prev ran %d commands",
            input_command_exec_count(CMD_PREV) - prev_before);
     expect(vo_index() == 0, "the disabled Prev moved the view-order to %d", vo_index());
 
-    expect(ui_click_button(ui_bar_control(SLOT_NEXT)) == 1, "Next could not be clicked");
+    expect(ui_click_button(ui_bar_control(SLOT_NEXT)), "Next could not be clicked");
     expect(vo_index() == 1, "Next moved the view-order to %d, expected 1", vo_index());
     expect(media_wait_loaded(2000), "navigation to the second item never finished");
     ui_invalidate();
@@ -110,21 +109,21 @@ static void t7_1_prev_next_state(void)
     /* Last item: the neighbour on the right is gone. */
     vo_set_index(2);
     ui_invalidate();
-    expect(ui_bar_control_enabled(SLOT_PREV) == 1, "Prev is disabled in the middle of the list");
-    expect(ui_bar_control_enabled(SLOT_NEXT) == 0, "Next is enabled at the last item with looping off");
+    expect(ui_bar_control_enabled(SLOT_PREV), "Prev is disabled in the middle of the list");
+    expect(!ui_bar_control_enabled(SLOT_NEXT), "Next is enabled at the last item with looping off");
 
     /* The loop config is live: it changes the answer without a reload. */
     config_set("loop-vieworder", "true");
     ui_invalidate();
-    expect(ui_bar_control_enabled(SLOT_NEXT) == 1, "loop-vieworder=true did not enable Next");
-    expect(ui_click_button(ui_bar_control(SLOT_NEXT)) == 1, "the enabled Next could not be clicked");
+    expect(ui_bar_control_enabled(SLOT_NEXT), "loop-vieworder=true did not enable Next");
+    expect(ui_click_button(ui_bar_control(SLOT_NEXT)), "the enabled Next could not be clicked");
     expect(vo_index() == 0, "looping from the last item landed on %d, expected 0", vo_index());
 
     /* A file with no siblings has no neighbour at all, loop or not. */
     config_set("loop-vieworder", "true");
     vo_seed(order, 1, a);
     ui_invalidate();
-    expect(ui_bar_control_enabled(SLOT_PREV) == 0 && ui_bar_control_enabled(SLOT_NEXT) == 0,
+    expect(!ui_bar_control_enabled(SLOT_PREV) && !ui_bar_control_enabled(SLOT_NEXT),
            "a lone file shows a usable Prev/Next pair");
 
     free(a); free(b); free(c);
@@ -134,8 +133,8 @@ static void t7_1_prev_next_state(void)
 /* ----------------------------------------------------------- T7.2 / T7.3 */
 
 typedef struct View {
-    int fullscreen;
-    int bar_visible;
+    bool fullscreen;
+    bool bar_visible;
     int controls_shown;
     int client_w, client_h;
 } View;
@@ -156,7 +155,7 @@ static void expect_fullscreen(View v, const char* how)
 {
     int mw = 0, mh = 0;
     window_monitor_size(&mw, &mh);
-    expect(v.fullscreen == 1, "%s did not enter fullscreen", how);
+    expect(v.fullscreen, "%s did not enter fullscreen", how);
     expect(v.client_w == mw && v.client_h == mh,
            "%s fullscreen shows a %dx%d client area on a %dx%d monitor",
            how, v.client_w, v.client_h, mw, mh);
@@ -169,34 +168,34 @@ static void t7_2_fullscreen_button(void)
     ui_invalidate();
 
     View before = view_now();
-    expect(before.fullscreen == 0, "the scene starts in fullscreen");
+    expect(!before.fullscreen, "the scene starts in fullscreen");
 
-    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)) == 1, "the fullscreen button could not be clicked");
+    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)), "the fullscreen button could not be clicked");
     View via_button = view_now();
     expect_fullscreen(via_button, "the bar button");
 
     /* fullscreen-hides-bar is on by default: nothing of the bar survives. */
-    expect(via_button.bar_visible == 0 && via_button.controls_shown == 0,
+    expect(!via_button.bar_visible && via_button.controls_shown == 0,
            "fullscreen left the bar up (%d controls still shown)",
            via_button.controls_shown);
-    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)) == 0,
+    expect(!ui_click_button(ui_bar_control(SLOT_FULLSCREEN)),
            "the hidden fullscreen button was still clickable inside fullscreen");
 
     /* With the config allowing the bar, the button itself is the way back out. */
     config_set("fullscreen-hides-bar", "false");
-    window_set_fullscreen(0);
+    window_set_fullscreen(false);
     input_pump();
     ui_invalidate();
 
-    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)) == 1, "the button could not be clicked");
+    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)), "the button could not be clicked");
     View stays = view_now();
     expect_fullscreen(stays, "the button with fullscreen-hides-bar=false");
-    expect(stays.bar_visible == 1 && stays.controls_shown > 0,
+    expect(stays.bar_visible && stays.controls_shown > 0,
            "fullscreen-hides-bar=false still hid the bar");
-    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)) == 1, "the button is gone inside fullscreen");
+    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)), "the button is gone inside fullscreen");
 
     View back = view_now();
-    expect(back.fullscreen == 0, "the button did not leave fullscreen");
+    expect(!back.fullscreen, "the button did not leave fullscreen");
     expect(back.client_w == before.client_w && back.client_h == before.client_h,
            "leaving fullscreen through the button restored %dx%d, not %dx%d",
            back.client_w, back.client_h, before.client_w, before.client_h);
@@ -222,11 +221,11 @@ static void t7_3_F11_equals_button(void)
     View via_button = view_now();
 
     expect(via_button.fullscreen     == via_key.fullscreen,
-           "the button gives fullscreen=%d where F11 gives %d",
-           via_button.fullscreen, via_key.fullscreen);
+           "the button and F11 disagree about fullscreen");
     expect(via_button.bar_visible    == via_key.bar_visible,
-           "the button leaves the bar %d, F11 leaves it %d",
-           via_button.bar_visible, via_key.bar_visible);
+           "the button leaves the bar %s, F11 leaves it %s",
+           via_button.bar_visible ? "visible" : "hidden",
+           via_key.bar_visible ? "visible" : "hidden");
     expect(via_button.controls_shown == via_key.controls_shown,
            "the button shows %d controls where F11 shows %d",
            via_button.controls_shown, via_key.controls_shown);
@@ -251,13 +250,12 @@ static void t7_4_double_click(void)
     expect_fullscreen(inside, "a double-click");
 
     expect(inside.fullscreen != outside.fullscreen,
-           "the double-click did not toggle fullscreen (%d -> %d)",
-           outside.fullscreen, inside.fullscreen);
+           "the double-click left fullscreen as it was");
 
     /* Leaving uses the key, since the bar (and its button) is hidden inside. */
     ui_send_key(VK_ESCAPE);
     View back = view_now();
-    expect(back.fullscreen == 0, "a double-click in, ESC out: still fullscreen");
+    expect(!back.fullscreen, "a double-click in, ESC out: still fullscreen");
     expect(back.client_w == outside.client_w && back.client_h == outside.client_h,
            "the double-click changed the client area from %dx%d to %dx%d",
            outside.client_w, outside.client_h, back.client_w, back.client_h);
@@ -276,7 +274,7 @@ static void t7_5_esc_exits_fullscreen(void)
 
     int before = input_command_exec_count(CMD_EXIT_FULLSCREEN);
     ui_send_key(VK_ESCAPE);
-    expect(window_is_fullscreen() == 0, "ESC outside fullscreen entered it");
+    expect(!window_is_fullscreen(), "ESC outside fullscreen entered it");
     expect(input_command_exec_count(CMD_EXIT_FULLSCREEN) == before + 1,
            "ESC did not dispatch the exit-fullscreen command");
     int cw = 0, ch = 0;
@@ -284,15 +282,15 @@ static void t7_5_esc_exits_fullscreen(void)
     expect(cw == 640 && ch == 480, "ESC shrank the client area to %dx%d", cw, ch);
 
     ui_send_key(VK_F11);
-    expect(window_is_fullscreen() == 1, "F11 did not enter fullscreen");
+    expect(window_is_fullscreen(), "F11 did not enter fullscreen");
     ui_send_key(VK_ESCAPE);
-    expect(window_is_fullscreen() == 0, "ESC inside fullscreen did not leave it");
+    expect(!window_is_fullscreen(), "ESC inside fullscreen did not leave it");
 
     cw = 0; ch = 0;
     window_get_client_size(&cw, &ch);
     expect(cw == 640 && ch == 480,
            "ESC restored a %dx%d client area, not the 640x480 it had before", cw, ch);
-    expect(ui_bar_is_visible() == 1, "the bar stayed hidden after leaving fullscreen");
+    expect(ui_bar_is_visible(), "the bar stayed hidden after leaving fullscreen");
 
     test_close_scene(NULL);
 }
@@ -309,7 +307,7 @@ static void t7_6_zoom_cycle(void)
 
     expect(transform_mode() == ZOOM_HUNDRED,
            "the harness pins the zoom to 100%%, the model says %d", transform_mode());
-    expect(ui_bar_control_shown(SLOT_ZOOMFIT) == 1, "the zoom control is missing from the bar");
+    expect(ui_bar_control_shown(SLOT_ZOOMFIT), "the zoom control is missing from the bar");
 
     char* label = p7_control_text(SLOT_ZOOMFIT);
     expect(strcmp(label, "100%") == 0, "the zoom button reads \"%s\" at 100%% zoom", label);
@@ -416,7 +414,7 @@ static void t7_8_bar_visibility_modes(void)
     /* Default "video+animation": a still image gets no bar at all. */
     expect(config()->bar_visibility == BAR_VIDEO_ANIMATION,
            "the documented default visibility is %d", config()->bar_visibility);
-    expect(ui_bar_is_visible() == 0, "a still image gets a control bar by default");
+    expect(!ui_bar_is_visible(), "a still image gets a control bar by default");
     expect(band < 0, "the hidden bar still paints a band at row %d", band);
     expect(p7_shown_bar_controls() == 0, "a hidden bar still has %d controls shown",
            p7_shown_bar_controls());
@@ -438,29 +436,29 @@ static void t7_8_bar_visibility_modes(void)
     frame_free(g);
 
     /* "never": no bar for any media type. */
-    ui_bar_media_animated(1);
+    ui_bar_media_animated(true);
     config_set("control-bar-visibility", "never");
     ui_invalidate();
-    expect(ui_bar_is_visible() == 0, "'never' shows the bar for animated media");
+    expect(!ui_bar_is_visible(), "'never' shows the bar for animated media");
     expect(p7_shown_bar_controls() == 0, "'never' leaves %d controls on the band",
            p7_shown_bar_controls());
 
     /* And back to the media rule: animated media gets the bar, still media does not. */
     config_set("control-bar-visibility", "video+animation");
     ui_invalidate();
-    expect(ui_bar_is_visible() == 1, "animated media gets no bar under 'video+animation'");
-    ui_bar_media_animated(0);
+    expect(ui_bar_is_visible(), "animated media gets no bar under 'video+animation'");
+    ui_bar_media_animated(false);
     ui_invalidate();
-    expect(ui_bar_is_visible() == 0, "a still media gets a bar under 'video+animation'");
+    expect(!ui_bar_is_visible(), "a still media gets a bar under 'video+animation'");
 
     /* Fullscreen turns the master switch off, whatever the config says. */
     config_set("control-bar-visibility", "always");
     ui_invalidate();
     ui_send_key(VK_F11);
-    expect(window_is_fullscreen() == 1, "F11 did not enter fullscreen");
-    expect(ui_bar_is_visible() == 0, "fullscreen with fullscreen-hides-bar=true shows the bar");
+    expect(window_is_fullscreen(), "F11 did not enter fullscreen");
+    expect(!ui_bar_is_visible(), "fullscreen with fullscreen-hides-bar=true shows the bar");
     ui_send_key(VK_ESCAPE);
-    expect(ui_bar_is_visible() == 1, "the bar is still gone after leaving fullscreen");
+    expect(ui_bar_is_visible(), "the bar is still gone after leaving fullscreen");
 
     test_close_scene(f);
 }
@@ -558,8 +556,8 @@ static void t7_11_menu_items(void)
         if (c->bindings[cmd]) ++bound;
 
     /* Keyless actions with no media support requirement. */
-    ui_bar_media_animated(0);
-    ui_bar_media_has_audio(0);
+    ui_bar_media_animated(false);
+    ui_bar_media_has_audio(false);
     int items = ui_menu_item_count();
     expect(items == bound + 2,
            "the menu has %d entries for %d bound commands plus Settings and "
@@ -576,8 +574,8 @@ static void t7_11_menu_items(void)
            "the rename popup's buttons are on the context menu");
 
     /* Animated media with an audio track: play/pause and the three volume entries. */
-    ui_bar_media_animated(1);
-    ui_bar_media_has_audio(1);
+    ui_bar_media_animated(true);
+    ui_bar_media_has_audio(true);
     items = ui_menu_item_count();
     expect(items == bound + 2 + 1 + 3,
            "with animation and audio the menu has %d entries, expected %d",
@@ -609,8 +607,8 @@ static void t7_11_menu_items(void)
         expect(p7_menu_index_of(cmd) == i, "command %d is on the menu twice", cmd);
     }
 
-    ui_bar_media_animated(0);
-    ui_bar_media_has_audio(0);
+    ui_bar_media_animated(false);
+    ui_bar_media_has_audio(false);
     test_close_scene(NULL);
 }
 
@@ -621,7 +619,7 @@ static void t7_12_bindings_config_live(void)
     config_set("control-bar-visibility", "never");
     Frame* f = test_scene("seed8.png", 300, 300);
 
-    expect(config_set("key-zoom-in", "none") == 1, "unbind key-zoom-in was rejected");
+    expect(config_set("key-zoom-in", "none"), "unbind key-zoom-in was rejected");
     ui_invalidate();
 
     int zoom_before = input_command_exec_count(CMD_ZOOM_IN);
@@ -633,7 +631,7 @@ static void t7_12_bindings_config_live(void)
     transform_zoom_rational(&n, &d);
     expect(n == 1 && d == 1, "the unbound key changed the zoom to %lld/%lld", n, d);
 
-    expect(config_set("key-zoom-in", "j") == 1, "binding key-zoom-in to 'j' was rejected");
+    expect(config_set("key-zoom-in", "j"), "binding key-zoom-in to 'j' was rejected");
     ui_invalidate();
     ui_send_key('J');
     expect(input_command_exec_count(CMD_ZOOM_IN) == zoom_before + 1,
@@ -664,18 +662,18 @@ static void t7_13_zoom_not_shown_for_text(void)
 
     expect(media_kind() == KIND_TEXT, "notes.txt is detected as kind %d, expected text",
            (int)media_kind());
-    expect(ui_bar_control_shown(SLOT_FULLSCREEN) == 1, "the bar lost its fullscreen button");
-    expect(ui_bar_control_shown(SLOT_PREV) == 1, "the bar lost Prev");
-    expect(ui_bar_control_shown(SLOT_ZOOMFIT) == 0, "a text file shows a zoom control");
-    expect(ui_bar_control_shown(SLOT_ZOOMIN)  == 0, "a text file shows a zoom-in control");
-    expect(ui_bar_control_shown(SLOT_ZOOMOUT) == 0, "a text file shows a zoom-out control");
+    expect(ui_bar_control_shown(SLOT_FULLSCREEN), "the bar lost its fullscreen button");
+    expect(ui_bar_control_shown(SLOT_PREV), "the bar lost Prev");
+    expect(!ui_bar_control_shown(SLOT_ZOOMFIT), "a text file shows a zoom control");
+    expect(!ui_bar_control_shown(SLOT_ZOOMIN), "a text file shows a zoom-in control");
+    expect(!ui_bar_control_shown(SLOT_ZOOMOUT), "a text file shows a zoom-out control");
 
     /* An image in the same window has them back. */
     char* path = fixture_path("seed8.png");
     media_load(path);
     free(path);
     ui_invalidate();
-    expect(ui_bar_control_shown(SLOT_ZOOMFIT) == 1, "an image has no zoom control on the bar");
+    expect(ui_bar_control_shown(SLOT_ZOOMFIT), "an image has no zoom control on the bar");
 
     test_close_scene(f);
 }
@@ -688,26 +686,26 @@ static void t7_14_media_specific_controls(void)
     p7_bar_always();
     Frame* f = test_scene("seed8.png", 800, 300);
 
-    expect(ui_bar_control_shown(SLOT_PLAYPAUSE) == 0, "a still image shows a play/pause button");
-    expect(ui_bar_control_shown(SLOT_SEEK) == 0, "a still image shows a seek bar");
-    expect(ui_bar_control_shown(SLOT_VOLUME) == 0, "media without audio shows a volume control");
+    expect(!ui_bar_control_shown(SLOT_PLAYPAUSE), "a still image shows a play/pause button");
+    expect(!ui_bar_control_shown(SLOT_SEEK), "a still image shows a seek bar");
+    expect(!ui_bar_control_shown(SLOT_VOLUME), "media without audio shows a volume control");
 
     /* Animated media (the loader sets this flag): play/pause and seek appear. */
-    ui_bar_media_animated(1);
+    ui_bar_media_animated(true);
     ui_invalidate();
-    expect(ui_bar_control_shown(SLOT_PLAYPAUSE) == 1, "animated media has no play/pause button");
-    expect(ui_bar_control_shown(SLOT_SEEK) == 1, "animated media has no seek bar");
-    expect(ui_bar_control_shown(SLOT_VOLUME) == 0, "animation without audio shows a volume control");
+    expect(ui_bar_control_shown(SLOT_PLAYPAUSE), "animated media has no play/pause button");
+    expect(ui_bar_control_shown(SLOT_SEEK), "animated media has no seek bar");
+    expect(!ui_bar_control_shown(SLOT_VOLUME), "animation without audio shows a volume control");
 
-    ui_bar_media_has_audio(1);
+    ui_bar_media_has_audio(true);
     ui_invalidate();
-    expect(ui_bar_control_shown(SLOT_VOLUME) == 1, "media with audio has no volume control");
+    expect(ui_bar_control_shown(SLOT_VOLUME), "media with audio has no volume control");
 
-    ui_bar_media_animated(0);
-    ui_bar_media_has_audio(0);
+    ui_bar_media_animated(false);
+    ui_bar_media_has_audio(false);
     ui_invalidate();
-    expect(ui_bar_control_shown(SLOT_SEEK) == 0, "the seek bar stayed after the media stopped being animated");
-    expect(ui_bar_control_shown(SLOT_VOLUME) == 0, "the volume control stayed after the audio went away");
+    expect(!ui_bar_control_shown(SLOT_SEEK), "the seek bar stayed after the media stopped being animated");
+    expect(!ui_bar_control_shown(SLOT_VOLUME), "the volume control stayed after the audio went away");
 
     test_close_scene(f);
 }
@@ -721,8 +719,8 @@ static void t7_27_menu_volume_actions(void)
     p7_bar_always();
     Frame* f = test_scene("seed8.png", 800, 300);
 
-    ui_bar_media_animated(1);
-    ui_bar_media_has_audio(1);
+    ui_bar_media_animated(true);
+    ui_bar_media_has_audio(true);
     ui_invalidate();
 
     int up   = p7_menu_index_of(CMD_VOLUME_UP);
@@ -782,5 +780,3 @@ const Test phase7_tests[] = {
     { "T7.27", "the menu's volume entries step and mute the volume", t7_27_menu_volume_actions },
     { NULL, NULL, NULL },   /* end of table */
 };
-
-

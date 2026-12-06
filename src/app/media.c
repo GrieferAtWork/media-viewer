@@ -52,7 +52,7 @@ static int         g_frames    = 0;     /* frames the file has: 1 for a still   
 static int         g_loops     = 0;     /* 0 = forever, 1 = once, N = N passes  */
 
 static Request*    g_request  = NULL;   /* the newest load the UI asked for     */
-static int       g_preview    = 0;      /* on-screen pixels came from a preview */
+static bool      g_preview  = false;    /* on-screen pixels came from a preview */
 
 static int       g_rect_x0 = 0, g_rect_y0 = 0;
 static int       g_rect_x1 = 0, g_rect_y1 = 0;
@@ -114,22 +114,22 @@ static void cells_copy_overlap(const CellGrid* from, const CellGrid* to)
 
 /* The grid covering destination rect [dx0,dx1) x [dy0,dy1) for this item and
    zoom: rebuilt when any of them changes, carrying over the cells the old rect
-   and the new one share. Returns 0 when the grid cannot be allocated, in which
+   and the new one share. Returns false when the grid cannot be allocated, in which
    case the refinement averages each row without a cache. */
-static int cells_for(const Image* im, long long zn, long long zd,
-                     int dx0, int dy0, int dx1, int dy1)
+static bool cells_for(const Image* im, long long zn, long long zd,
+                      int dx0, int dy0, int dx1, int dy1)
 {
     int w = dx1 - dx0, h = dy1 - dy0;
-    if (w <= 0 || h <= 0) { cells_release(); return 0; }
+    if (w <= 0 || h <= 0) { cells_release(); return false; }
 
     if (g_cells.cells && g_cells_src == im->rgba && g_cells_zn == zn &&
         g_cells_zd == zd && g_cells.x0 == dx0 && g_cells.y0 == dy0 &&
         g_cells.grid_w == w && g_cells.grid_h == h)
-        return 1;
+        return true;
 
     CellGrid old = g_cells;
-    int carry = old.cells && g_cells_src == im->rgba &&
-                g_cells_zn == zn && g_cells_zd == zd;
+    bool carry = old.cells && g_cells_src == im->rgba &&
+                 g_cells_zn == zn && g_cells_zd == zd;
 
     size_t n = (size_t)w * (size_t)h;
     CellGrid fresh;
@@ -142,7 +142,7 @@ static int cells_for(const Image* im, long long zn, long long zd,
         free(fresh.cells);
         free(fresh.exact);
         cells_release();
-        return 0;
+        return false;
     }
 
     if (carry) cells_copy_overlap(&old, &fresh);
@@ -153,7 +153,7 @@ static int cells_for(const Image* im, long long zn, long long zd,
     g_cells_src = im->rgba;
     g_cells_zn  = zn;
     g_cells_zd  = zd;
-    return 1;
+    return true;
 }
 
 /* The cached cell at destination (dx, dy) of the current grid. */
@@ -173,12 +173,12 @@ static void hide_open_button(void)
 const char*  media_current_path(void) { return g_path; }
 const Image* media_image(void)        { return &g_item; }
 const char*  media_error_text(void)   { return error_get(g_error); }
-int          media_has_pixels(void)   { return image_is_valid(&g_item); }
+bool         media_has_pixels(void)   { return image_is_valid(&g_item); }
 MediaFormat  media_format(void)       { return g_format; }
 MediaKind    media_kind(void)         { return g_kind; }
 HWND         media_open_button(void)  { return g_open_btn; }
 
-int media_is_animated(void)     { return loader_is_animated(g_loader); }
+bool media_is_animated(void)     { return loader_is_animated(g_loader); }
 int media_frame_count(void)     { return g_frames; }
 int media_loops(void)           { return g_loops; }
 
@@ -218,13 +218,13 @@ void media_clear(void)
     g_loader = NULL;
     g_frames = 0;
     g_loops  = 0;
-    g_preview = 0;
+    g_preview = false;
     g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
 
     hide_open_button();
 
-    ui_bar_media_loaded(0);
-    ui_bar_media_animated(0);
+    ui_bar_media_loaded(false);
+    ui_bar_media_animated(false);
 }
 
 /* ------------------------------------------------------- request and harvest */
@@ -239,7 +239,7 @@ Request* media_load_request(const char* path)
         media_clear();
         error_set(&g_error, "could not start loading \"%s\": %s",
                   path ? path : "", util_last_error());
-        ui_bar_media_loaded(1);
+        ui_bar_media_loaded(true);
         return NULL;
     }
 
@@ -255,7 +255,7 @@ static void media_apply_stage(MediaStage* s)
 {
     /* A preview promoted to the full media keeps the view; a different file
        starts from the configured default zoom. */
-    int same_file = g_path && s->path && strcmp(g_path, s->path) == 0;
+    bool same_file = g_path && s->path && strcmp(g_path, s->path) == 0;
 
     media_clear();
 
@@ -272,43 +272,43 @@ static void media_apply_stage(MediaStage* s)
 
     if (!same_file) transform_reset();
 
-    ui_bar_media_loaded(1);
+    ui_bar_media_loaded(true);
     ui_bar_media_animated(loader_is_animated(g_loader));
     /* A promoted preview keeps the playing state. */
     if (!same_file) ui_bar_restart_play_state();
 }
 
-/* 1 when a stage from an active request became the item. Stages of abandoned
+/* true when a stage from an active request became the item. Stages of abandoned
    requests are dropped. */
-int media_poll(void)
+bool media_poll(void)
 {
     MediaStage stage;
     while (loader_take_stage(&stage)) {
         if (loader_request_is_active(stage.request_id)) {
             media_apply_stage(&stage);
             loader_clear_stage(&stage);
-            return 1;
+            return true;
         }
         loader_clear_stage(&stage);
     }
-    return 0;
+    return false;
 }
 
 /* Waits for the newest request to reach a final state: loaded, failed or
    abandoned. Blocks on the loader's state event; timeout_ms bounds the wait. */
-int media_wait_loaded(int timeout_ms)
+bool media_wait_loaded(int timeout_ms)
 {
-    if (!g_request) return 1;
+    if (!g_request) return true;
     return loader_wait_terminal(g_request, timeout_ms);
 }
 
-int media_loading(void)
+bool media_loading(void)
 {
-    if (loader_is_running()) return 1;
+    if (loader_is_running()) return true;
     return g_request && loader_status(g_request) == REQUEST_PENDING;
 }
 
-int media_displayed_is_preview(void) { return g_preview; }
+bool media_displayed_is_preview(void) { return g_preview; }
 
 /* The request this module last queued, or NULL. The handle belongs to media.c:
    a caller that wants to keep using it takes its own reference. */
@@ -331,7 +331,7 @@ Request* media_go_next(void)
     return path ? media_load_request(path) : NULL;
 }
 
-int media_load(const char* path)
+bool media_load(const char* path)
 {
     /* A synchronous load owns the screen: nothing in the queue may publish a
        stage over it afterwards. */
@@ -342,8 +342,8 @@ int media_load(const char* path)
 
     if (!path || !path[0]) {
         error_set(&g_error, "no media file was given");
-        ui_bar_media_loaded(1);
-        return 0;
+        ui_bar_media_loaded(true);
+        return false;
     }
 
     /* A stage left over from an earlier request must not be applied. */
@@ -532,14 +532,14 @@ static void draw_error_view(HDC dc, int area_w, int area_h)
 /* The overlay belongs to the decode in flight, not to the item on screen. It is
    off when the pixels already shown are that request's own embedded preview:
    then there is nothing to hide while the rest of the file is read. */
-static int overlay_wanted(void)
+static bool overlay_wanted(void)
 {
-    if (!loader_overlay_armed()) return 0;
+    if (!loader_overlay_armed()) return false;
 
     int running = loader_running_request_id();
-    if (running <= 0) return 0;
-    if (g_preview && g_request && loader_request_id(g_request) == running) return 0;
-    return 1;
+    if (running <= 0) return false;
+    if (g_preview && g_request && loader_request_id(g_request) == running) return false;
+    return true;
 }
 
 static void draw_loading_overlay(HDC dc, int area_w, int area_h)
@@ -570,20 +570,20 @@ static MediaRect g_refine_view;
 static MediaBg   g_refine_bg;
 static int       g_refine_x0, g_refine_y0, g_refine_x1, g_refine_y1;
 static int       g_refine_next;          /* first row of the job not yet drawn */
-static int       g_refine_pending = 0;
+static bool      g_refine_pending = false;
 
 /* The refinement job belongs to the composite just drawn; refine_clear()
    drops it. */
 static void refine_clear(void)
 {
-    g_refine_pending = 0;
+    g_refine_pending = false;
     g_refine_x0 = g_refine_y0 = g_refine_x1 = g_refine_y1 = 0;
     g_refine_next = 0;
 }
 
-int media_refine_range(int* x0, int* y0, int* x1, int* y1)
+bool media_refine_range(int* x0, int* y0, int* x1, int* y1)
 {
-    if (!g_refine_pending) return 0;
+    if (!g_refine_pending) return false;
     if (x0) *x0 = g_refine_x0;
     if (y0) *y0 = g_refine_next;
     if (x1) *x1 = g_refine_x1;
@@ -625,7 +625,7 @@ int media_refine_row(int y, unsigned char* bits, int bits_w)
     return sampled;
 }
 
-int media_composite(HDC dc, unsigned char* dst, int client_w, int media_bottom)
+bool media_composite(HDC dc, unsigned char* dst, int client_w, int media_bottom)
 {
     /* The refinement belongs to the view being composited. A client with no
        media area (a window no taller than the control band) paints nothing and
@@ -633,9 +633,9 @@ int media_composite(HDC dc, unsigned char* dst, int client_w, int media_bottom)
        no longer has those rows. */
     refine_clear();
 
-    if (!dc || !dst || client_w <= 0 || media_bottom <= 0) return 0;
+    if (!dc || !dst || client_w <= 0 || media_bottom <= 0) return false;
     int area_h = media_bottom;
-    int loading = overlay_wanted();
+    bool loading = overlay_wanted();
 
     if (media_has_pixels()) {
         const Config* c = config();
@@ -665,9 +665,9 @@ int media_composite(HDC dc, unsigned char* dst, int client_w, int media_bottom)
             /* Averaging source pixels is the only step slow enough to be worth
                painting the nearest sample now and the exact average afterwards.
                The cell grid is never bigger than the media it came from. */
-            int refine = kernel == KERNEL_LINEAR && (view.dw < im->w || view.dh < im->h) &&
-                         (long long)view.dw * (long long)view.dh <=
-                         (long long)im->w * (long long)im->h;
+            bool refine = kernel == KERNEL_LINEAR && (view.dw < im->w || view.dh < im->h) &&
+                          (long long)view.dw * (long long)view.dh <=
+                          (long long)im->w * (long long)im->h;
 
             long long zn, zd;
             transform_zoom_rational(&zn, &zd);
@@ -693,7 +693,7 @@ int media_composite(HDC dc, unsigned char* dst, int client_w, int media_bottom)
                 g_refine_x0      = x0; g_refine_y0 = y0;
                 g_refine_x1      = x1; g_refine_y1 = y1;
                 g_refine_next    = y0;
-                g_refine_pending = 1;
+                g_refine_pending = true;
             }
 
             g_rect_x0 = x0; g_rect_y0 = y0;
@@ -705,7 +705,7 @@ int media_composite(HDC dc, unsigned char* dst, int client_w, int media_bottom)
         if (loading) draw_loading_overlay(dc, client_w, area_h);
 
         hide_open_button();
-        return 1;
+        return true;
     }
 
     if (loading) {
@@ -713,17 +713,17 @@ int media_composite(HDC dc, unsigned char* dst, int client_w, int media_bottom)
         draw_loading_overlay(dc, client_w, area_h);
         g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
         hide_open_button();
-        return 1;
+        return true;
     }
 
     if (media_error_text()[0]) {
         draw_error_view(dc, client_w, area_h);
         g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
-        return 1;
+        return true;
     }
 
     hide_open_button();
-    return 0;
+    return false;
 }
 
 void media_shutdown(void)

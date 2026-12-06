@@ -355,28 +355,28 @@ static void t6_11_four_mode_configs(void)
     config_set("upscale-video",    "nearest");
     config_set("downscale-video",  "linear");
 
-    expect(scale_method_for(c, 0, 10, 10, 20, 20) == KERNEL_LINEAR,
+    expect(scale_method_for(c, false, 10, 10, 20, 20) == KERNEL_LINEAR,
            "an image that grows must use upscale-image (linear)");
-    expect(scale_method_for(c, 0, 20, 20, 10, 10) == KERNEL_NEAREST,
+    expect(scale_method_for(c, false, 20, 20, 10, 10) == KERNEL_NEAREST,
            "an image that shrinks must use downscale-image (nearest)");
-    expect(scale_method_for(c, 1, 10, 10, 20, 20) == KERNEL_NEAREST,
+    expect(scale_method_for(c, true, 10, 10, 20, 20) == KERNEL_NEAREST,
            "a video that grows must use upscale-video (nearest)");
-    expect(scale_method_for(c, 1, 20, 20, 10, 10) == KERNEL_LINEAR,
+    expect(scale_method_for(c, true, 20, 20, 10, 10) == KERNEL_LINEAR,
            "a video that shrinks must use downscale-video (linear)");
 
     /* One axis grows while the other shrinks: the kernel of the axis that
        moves is the one that matters. */
-    expect(scale_method_for(c, 0, 10, 20, 20, 10) == KERNEL_LINEAR,
+    expect(scale_method_for(c, false, 10, 20, 20, 10) == KERNEL_LINEAR,
            "a mixed image pair follows the growing axis (upscale-image)");
-    expect(scale_method_for(c, 0, 10, 10, 10, 10) == KERNEL_NEAREST,
+    expect(scale_method_for(c, false, 10, 10, 10, 10) == KERNEL_NEAREST,
            "an unchanged size is copied pixel for pixel");
-    expect(scale_method_for(c, 0, 10, 10, 10, 11) == KERNEL_LINEAR,
+    expect(scale_method_for(c, false, 10, 10, 10, 11) == KERNEL_LINEAR,
            "one axis unchanged and one growing is an upscale (upscale-image), "
            "not a downsample");
 
     config_set("upscale-image",    "nearest");
     config_set("downscale-image",  "linear");
-    expect(scale_method_for(c, 0, 10, 10, 20, 20) == KERNEL_NEAREST,
+    expect(scale_method_for(c, false, 10, 10, 20, 20) == KERNEL_NEAREST,
            "the config is read live, not at load time");
 }
 
@@ -387,7 +387,7 @@ static void expect_checker_pixel(const Frame* f, int x, int y, int tile, const c
     const Config* c = config();
     int r, g, b, a;
     if (!frame_px(f, x, y, &r, &g, &b, &a)) {
-        expect(0, "screen pixel (%d,%d) is outside the capture", x, y);
+        expect(false, "screen pixel (%d,%d) is outside the capture", x, y);
         return;
     }
 
@@ -792,7 +792,7 @@ static void t6_26_drag_past_the_window_edge(void)
 
     ui_mouse_up(far_x, start_y);                /* released outside the window */
     expect(GetCapture() == NULL, "the release left mouse capture in place");
-    expect(input_drag_active() == 0, "the drag was still active after the release");
+    expect(!input_drag_active(), "the drag was still active after the release");
 
     MediaRect now = test_display_rect();
     ui_mouse_move(start_x, start_y);            /* pointer back inside, no button held */
@@ -814,17 +814,17 @@ static void t6_27_capture_lost_ends_drag(void)
 
     ui_mouse_down(100, 100);
     ui_mouse_move(160, 100);
-    expect(input_drag_active() == 1, "pressing and moving did not start a drag");
+    expect(input_drag_active(), "pressing and moving did not start a drag");
 
     /* Capturing the mouse again for the same window is not a lost capture. */
     SetCapture(window_handle());
     input_pump();
-    expect(input_drag_active() == 1, "a repeated capture ended the drag");
+    expect(input_drag_active(), "a repeated capture ended the drag");
 
     ReleaseCapture();                    /* the system takes the capture away */
     input_pump();
 
-    expect(input_drag_active() == 0, "the drag survived the lost capture");
+    expect(!input_drag_active(), "the drag survived the lost capture");
     expect(input_drag_count() == drags0 + 1, "the interrupted drag counted as %d drags",
            input_drag_count() - drags0);
 

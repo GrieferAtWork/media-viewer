@@ -43,14 +43,14 @@ typedef struct PngCtx {
     int           w, h;
     int           frames;          /* 1 for a still, the acTL count for an APNG */
     int           loops;           /* acTL num_plays: 0 = forever, 1 = once     */
-    int           streaming;
+    bool          streaming;
 
     CancelCheckFn cancel;          /* the predicate of the call in progress      */
     void*         cancel_cookie;
-    int           cancelled;
+    bool          cancelled;
 
-    int           header_pending;  /* 1: the stream sits on IHDR, header not read */
-    int           frame0_released; /* 1: frame 0's buffer moved to a caller       */
+    bool          header_pending;  /* true: the stream sits on IHDR, header not read */
+    bool          frame0_released; /* true: frame 0's buffer moved to a caller    */
 
     char*         message;         /* libpng's own text, owned by the context    */
     Image         frame0;
@@ -80,7 +80,7 @@ static void png_read_bytes(png_structp png, png_bytep out, png_size_t count)
     }
     if (c->cancelled) return;
     if (c->cancel && c->cancel(c->cancel_cookie)) {
-        c->cancelled = 1;
+        c->cancelled = true;
         png_error(png, "the PNG load was cancelled");
         return;
     }
@@ -114,12 +114,12 @@ static void png_stream_start(PngCtx* c)
 
     png_set_error_fn(c->png, c, png_fail, png_warn);
     png_set_read_fn(c->png, c, png_read_bytes);
-    c->header_pending = 1;
+    c->header_pending = true;
 }
 
 /* Header geometry plus the transform declarations that make every row exactly
    four bytes. The caller guards this with setjmp on the read structure. */
-static int png_read_header(PngCtx* c, LoaderInfo* info)
+static bool png_read_header(PngCtx* c, LoaderInfo* info)
 {
     png_read_info(c->png, c->info);
 
@@ -138,12 +138,12 @@ static int png_read_header(PngCtx* c, LoaderInfo* info)
 
     if (c->w <= 0 || c->h <= 0) {
         util_set_error("libpng read \"%s\" as %dx%d", c->path, c->w, c->h);
-        return 0;
+        return false;
     }
 
     int color     = png_get_color_type(c->png, c->info);
     int bit_depth = png_get_bit_depth(c->png, c->info);
-    int has_alpha = (color & PNG_COLOR_MASK_ALPHA) != 0;
+    bool has_alpha = (color & PNG_COLOR_MASK_ALPHA) != 0;
 
     if (color == PNG_COLOR_TYPE_PALETTE)
         png_set_palette_to_rgb(c->png);
@@ -153,7 +153,7 @@ static int png_read_header(PngCtx* c, LoaderInfo* info)
 
     if (png_get_valid(c->png, c->info, PNG_INFO_tRNS)) {
         png_set_tRNS_to_alpha(c->png);
-        has_alpha = 1;
+        has_alpha = true;
     }
 
     if (bit_depth == 16) png_set_scale_16(c->png);   /* rounds, unlike strip_16 */
@@ -171,8 +171,8 @@ static int png_read_header(PngCtx* c, LoaderInfo* info)
         info->loops             = c->loops;
     }
 
-    c->header_pending = 0;
-    return 1;
+    c->header_pending = false;
+    return true;
 }
 
 /* libpng's own text, phrased for the error view. */
@@ -191,7 +191,7 @@ static int png_frame0(PngCtx* c, CancelCheckFn cancel, void* cancel_cookie)
 
     c->cancel        = cancel;
     c->cancel_cookie = cancel_cookie;
-    c->cancelled     = 0;
+    c->cancelled     = false;
 
     /* frame 0's buffer belongs to a caller now: the stream starts over. */
     if (c->frame0_released) {
@@ -223,7 +223,7 @@ static int png_frame0(PngCtx* c, CancelCheckFn cancel, void* cancel_cookie)
     /* Row blocks are the granularity at which a running decode can be stopped. */
     for (int y = 0; y < c->h; y += PNG_ROW_BLOCK) {
         if (c->cancel && c->cancel(c->cancel_cookie)) {
-            c->cancelled = 1;
+            c->cancelled = true;
             break;
         }
         int n = c->h - y;
@@ -267,7 +267,7 @@ LoadStatus dec_png_open(const char* path, const MediaProbe* probe,
     }
 
     c->file      = file;
-    c->streaming = opts ? opts->stream_frames : 1;
+    c->streaming = opts ? opts->stream_frames : true;
     c->cancel    = cancel;
     c->cancel_cookie = cancel_cookie;
     image_init(&c->frame0);
@@ -316,7 +316,7 @@ LoadStatus dec_png_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_cookie
     return LOAD_OK;
 }
 
-LoadStatus dec_png_first(LoaderCtx* ctx_, Image* out, int last_call, FrameInfo* info,
+LoadStatus dec_png_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo* info,
                          CancelCheckFn cancel, void* cancel_cookie)
 {
     PngCtx* c = (PngCtx*)ctx_;
@@ -333,7 +333,7 @@ LoadStatus dec_png_first(LoaderCtx* ctx_, Image* out, int last_call, FrameInfo* 
         util_set_error("out of memory for the first frame of \"%s\"", c->path);
         return LOAD_ERROR;
     }
-    if (!image_is_valid(&c->frame0)) c->frame0_released = 1;
+    if (!image_is_valid(&c->frame0)) c->frame0_released = true;
 
     if (info) {
         info->index    = 0;

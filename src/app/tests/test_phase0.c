@@ -41,7 +41,7 @@ static void expect_png_structure(const char* raw, size_t len, int want_w, int wa
            "written file is not a PNG (%lu bytes read)", (unsigned long)len);
 
     size_t pos = 8;
-    int saw_ihdr = 0, saw_iend = 0, chunks = 0;
+    bool saw_ihdr = false, saw_iend = false; int chunks = 0;
     while (pos + 8 <= len) {
         unsigned long clen = ((unsigned long)(unsigned char)raw[pos]     << 24) |
                              ((unsigned long)(unsigned char)raw[pos + 1] << 16) |
@@ -56,7 +56,7 @@ static void expect_png_structure(const char* raw, size_t len, int want_w, int wa
                type, (unsigned long)clen, (unsigned long)len);
 
         if (strcmp(type, "IHDR") == 0) {
-            saw_ihdr = 1;
+            saw_ihdr = true;
             unsigned long iw = ((unsigned long)(unsigned char)raw[pos + 8]  << 24) |
                                ((unsigned long)(unsigned char)raw[pos + 9]  << 16) |
                                ((unsigned long)(unsigned char)raw[pos + 10] << 8)  |
@@ -68,7 +68,7 @@ static void expect_png_structure(const char* raw, size_t len, int want_w, int wa
             expect((int)iw == want_w && (int)ih == want_h,
                    "IHDR says %lux%lu, the fixture is %dx%d", iw, ih, want_w, want_h);
         } else if (strcmp(type, "IEND") == 0) {
-            saw_iend = 1;
+            saw_iend = true;
             break;
         }
 
@@ -92,13 +92,13 @@ static void t0_1_negative_probe(void)
 
     /* A deliberately false assertion must be caught... */
     test_probe_begin();
-    expect(0, "deliberately false assertion");
+    expect(false, "deliberately false assertion");
     int caught = test_probe_end();
     expect(caught == 1, "harness did not detect the failing probe (caught=%d)", caught);
 
     /* ...and a passing one inside a probe must not be counted as a failure. */
     test_probe_begin();
-    expect(1, "this assertion passes");
+    expect(true, "this assertion passes");
     int false_positives = test_probe_end();
     expect(false_positives == 0,
            "probe counted a passing assertion as a failure (%d)", false_positives);
@@ -118,10 +118,11 @@ static void t0_1_negative_probe(void)
                "failure dump is %dx%d but the frame was %dx%d", w, h, f->w, f->h);
 
         Frame dumped_frame = { w, h, dumped };
-        int r, g, b, a, red_found = 0;
+        int r, g, b, a;
+        bool red_found = false;
         for (int x = 0; x <= 3 && !red_found; ++x)
             if (frame_px(&dumped_frame, x, 0, &r, &g, &b, &a) &&
-                r == 255 && g == 0 && b == 0) red_found = 1;
+                r == 255 && g == 0 && b == 0) red_found = true;
         expect(red_found, "the failure dump does not mark the region in red");
         free(dumped);
     }
@@ -269,14 +270,14 @@ static void t0_3_config_seam(void)
     expect(config()->display_bg[0] == 0x00 &&
            config()->bar_bg[0] == 0x33 &&
            config()->bar_height == 40 &&
-           config()->fullscreen_hides_bar == 1,
+           config()->fullscreen_hides_bar,
            "config_reset() did not restore the defaults");
 
-    config_set_bool("fullscreen-hides-bar", 0);
-    window_set_fullscreen(1);
-    expect(ui_bar_is_visible() == 1,
+    config_set_bool("fullscreen-hides-bar", false);
+    window_set_fullscreen(true);
+    expect(ui_bar_is_visible(),
            "the bar stayed hidden in fullscreen although hiding is disabled");
-    window_set_fullscreen(0);
+    window_set_fullscreen(false);
     config_reset();
 }
 
@@ -425,13 +426,13 @@ static void t0_5_capture_is_deterministic(void)
 
 static void t0_6_time_budget(void)
 {
-    expect(test_budget_would_trip(TEST_BUDGET_MS + 1) == 1,
+    expect(test_budget_would_trip(TEST_BUDGET_MS + 1),
            "the budget check does not trip at %d ms", TEST_BUDGET_MS + 1);
-    expect(test_budget_would_trip(TEST_BUDGET_MS) == 0,
+    expect(!test_budget_would_trip(TEST_BUDGET_MS),
            "the budget check trips at exactly the budget (%d ms)", TEST_BUDGET_MS);
-    expect(test_budget_would_trip(0) == 0, "the budget check trips on a 0 ms test");
+    expect(!test_budget_would_trip(0), "the budget check trips on a 0 ms test");
 
-    expect(test_budget_tripped() == 0,
+    expect(!test_budget_tripped(),
            "the budget fired although this test took %lld ms", test_elapsed_ms());
     expect(test_elapsed_ms() < TEST_BUDGET_MS / 2,
            "the harness itself is slow: %lld ms so far", test_elapsed_ms());
@@ -443,7 +444,7 @@ static void t0_7_input_injection(void)
 {
     expect(ui_bar_control(SLOT_FULLSCREEN) != NULL,
            "the 'fullscreen' control is not registered with the input layer");
-    expect(ui_click_button(NULL) == 0,
+    expect(!ui_click_button(NULL),
            "clicking a control that does not exist did not fail cleanly");
 
     /* A press/release without movement is a click, not a drag. */
@@ -464,7 +465,7 @@ static void t0_7_input_injection(void)
            "ui_mouse_drag recorded %d drags", input_drag_count() - drags0);
     expect(input_click_count() == clicks0 + 1,
            "the drag was also counted as a click");
-    expect(input_drag_active() == 0, "the drag is still active after mouse-up");
+    expect(!input_drag_active(), "the drag is still active after mouse-up");
     expect(input_drag_start_x() == 10 && input_drag_start_y() == 20 &&
            input_drag_end_x() == 70 && input_drag_end_y() == 80,
            "drag recorded as (%d,%d)->(%d,%d)",
@@ -473,10 +474,10 @@ static void t0_7_input_injection(void)
 
     /* Clicking the button dispatches its command. */
     int fullscreen_before = input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
-    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)) == 1, "BM_CLICK on 'fullscreen' failed");
+    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)), "BM_CLICK on 'fullscreen' failed");
     expect(input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == fullscreen_before + 1,
            "clicking the button did not dispatch CMD_TOGGLE_FULLSCREEN");
-    expect(window_is_fullscreen() == 1, "the window did not enter fullscreen");
+    expect(window_is_fullscreen(), "the window did not enter fullscreen");
 
     int mw = 0, mh = 0;
     window_monitor_size(&mw, &mh);
@@ -484,7 +485,7 @@ static void t0_7_input_injection(void)
     window_get_client_size(&w, &h);
     expect(w == mw && h == mh, "fullscreen client is %dx%d, the monitor is %dx%d",
            w, h, mw, mh);
-    expect(ui_bar_is_visible() == 0, "the control bar is still visible in fullscreen");
+    expect(!ui_bar_is_visible(), "the control bar is still visible in fullscreen");
 
     Frame* f = frame_capture();
     if (f) {
@@ -497,8 +498,8 @@ static void t0_7_input_injection(void)
 
     /* Leaving fullscreen restores the bar the user had before entering it. */
     ui_send_key(VK_ESCAPE);
-    expect(window_is_fullscreen() == 0, "ESC did not leave fullscreen");
-    expect(ui_bar_is_visible() == 1, "the bar did not reappear after fullscreen");
+    expect(!window_is_fullscreen(), "ESC did not leave fullscreen");
+    expect(ui_bar_is_visible(), "the bar did not reappear after fullscreen");
     window_get_client_size(&w, &h);
     expect(w == dpi_scale(config()->logical_w, window_dpi()) &&
            h == dpi_scale(config()->logical_h, window_dpi()),
@@ -507,12 +508,12 @@ static void t0_7_input_injection(void)
     /* Double-click toggles fullscreen through the same dispatch path as F11. */
     int dbl_before = input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
     ui_mouse_double_click(50, 50);
-    expect(window_is_fullscreen() == 1, "a double-click did not enter fullscreen");
+    expect(window_is_fullscreen(), "a double-click did not enter fullscreen");
     expect(input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == dbl_before + 1,
            "the double-click did not dispatch a fullscreen toggle");
 
     ui_mouse_double_click(50, 50);
-    expect(window_is_fullscreen() == 0, "a second double-click did not leave fullscreen");
+    expect(!window_is_fullscreen(), "a second double-click did not leave fullscreen");
     expect(input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == dbl_before + 2,
            "the second double-click did not dispatch a fullscreen toggle");
 
@@ -545,11 +546,11 @@ static void clock_tick(void* ctx, int delta_ms)
 
 static void t0_8_clock_and_stubs(void)
 {
-    expect(clock_exists() == 0,
+    expect(!clock_exists(),
            "a clock exists before anything plays (idle CPU would not be 0)");
 
     clock_create(clock_tick, NULL);
-    expect(clock_exists() == 1, "the created clock does not exist");
+    expect(clock_exists(), "the created clock does not exist");
 
     clock_resume();
 
@@ -565,9 +566,9 @@ static void t0_8_clock_and_stubs(void)
            clock_now_ms());
 
     clock_delete();
-    expect(clock_exists() == 0, "the clock still exists after delete");
+    expect(!clock_exists(), "the clock still exists after delete");
 
-    expect(selftest_mode() == 1, "the binary is not in self-test mode");
+    expect(selftest_mode(), "the binary is not in self-test mode");
 
     open_externally("C:\\selftest\\sample.jpg");
     expect(test_last_open() != NULL &&
@@ -650,4 +651,3 @@ const Test phase0_tests[] = {
     { "T0.9", "dynamic buffers, reads, errors", t0_9_buffers_and_file_reads },
     { NULL, NULL, NULL },   /* end of table */
 };
-

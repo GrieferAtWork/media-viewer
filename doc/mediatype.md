@@ -118,8 +118,8 @@ unrecognised file type: Netpbm bitmap magic 'P1'/'P4' (PBM) is not supported; th
 
 ## Config filtering
 
-`mediatype_allowed(probe, is_initial_file)` returns 1 for the file the app was
-launched with (never filtered), 0 for `KIND_UNKNOWN`, otherwise the matching
+`mediatype_allowed(probe, is_initial_file)` returns true for the file the app was
+launched with (never filtered), false for `KIND_UNKNOWN`, otherwise the matching
 config flag: `enable-images`, `enable-text`, `enable-videos`. The config is
 read under `config_lock()`/`config_unlock()`. `MediaProbe.allowed` is filled
 with the non-initial case, so the view-order filter can use it directly.

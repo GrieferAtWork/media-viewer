@@ -25,7 +25,7 @@ LoadStatus dec_jpeg_open(const char* path, const MediaProbe* probe,
 LoadStatus dec_jpeg_load(LoaderCtx* ctx, ThumbnailSinkFn sink, void* sink_cookie,
                          CancelCheckFn cancel, void* cancel_cookie);
 
-LoadStatus dec_jpeg_first(LoaderCtx* ctx, Image* out, int last_call, FrameInfo* info,
+LoadStatus dec_jpeg_first(LoaderCtx* ctx, Image* out, bool last_call, FrameInfo* info,
                           CancelCheckFn cancel, void* cancel_cookie);
 
 void       dec_jpeg_close(LoaderCtx* ctx);

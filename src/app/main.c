@@ -79,14 +79,14 @@ static void shutdown_all(void)
     perf_trace_close();       /* flush and release the perf log */
 }
 
-static int run_selftest(int list, int phase, const char* only)
+static int run_selftest(bool list, int phase, const char* only)
 {
     int rc = 3;
 
     debug_runtime_setup();
 
     __try {
-        stubs_set_selftest(1);
+        stubs_set_selftest(true);
         config_reset();
         char* selftest_config = heap_join_path(selftest_dir(), "config.ini");
         config_set_path(selftest_config);
@@ -133,9 +133,9 @@ static int run_selftest(int list, int phase, const char* only)
 
 int main(int argc, char** argv)
 {
-    int selftest = 0;
-    int list = 0;
-    int phase = -1;
+    bool selftest = false;
+    bool list     = false;
+    int  phase    = -1;
     const char* only = NULL;
     const char* initial_file = NULL;
 
@@ -153,9 +153,9 @@ int main(int argc, char** argv)
         const char* a = argv[i];
 
         if (strcmp(a, "--selftest") == 0) {
-            selftest = 1;
+            selftest = true;
         } else if (strcmp(a, "--list") == 0) {
-            list = 1;
+            list = true;
         } else if (strcmp(a, "--only") == 0) {
             if (i + 1 >= argc) { printf("--only needs a test id\n"); return 2; }
             only = argv[++i];
@@ -169,7 +169,7 @@ int main(int argc, char** argv)
             }
             phase = (int)p;
         } else if (strcmp(a, "--perf-log") == 0) {
-            perf_trace_enabled = 1;
+            perf_trace_enabled = true;
         } else if (a[0] == '-') {
             printf("unknown option: %s\n", a);
             print_usage();

@@ -36,11 +36,11 @@ static void t7_15_click_and_right_click(void)
     p7_bar_always();
     Frame* f = test_scene("seed8.png", 800, 300);
 
-    expect(ui_bar_playable() == 0, "a still image is treated as playable");
+    expect(!ui_bar_playable(), "a still image is treated as playable");
     int play_before = input_command_exec_count(CMD_PLAY_PAUSE);
     int clicks_before = input_click_count();
     int drags_before = input_drag_count();
-    int playing_before = ui_bar_playing();
+    bool playing_before = ui_bar_playing();
 
     ui_mouse_click(400, 100);
     ui_invalidate();
@@ -49,19 +49,19 @@ static void t7_15_click_and_right_click(void)
     expect(input_command_exec_count(CMD_PLAY_PAUSE) == play_before + 1,
            "a single click did not dispatch play/pause");
     expect(ui_bar_playing() == playing_before,
-           "clicking a still image changed its playing state from %d to %d",
-           playing_before, ui_bar_playing());
+           "clicking a still image changed its playing state from %s to %s",
+           playing_before ? "playing" : "paused", ui_bar_playing() ? "playing" : "paused");
 
     /* Animated media: the same click pauses and then resumes. */
-    ui_bar_media_animated(1);
+    ui_bar_media_animated(true);
     ui_invalidate();
-    expect(ui_bar_playable() == 1, "animated media is not playable");
+    expect(ui_bar_playable(), "animated media is not playable");
     ui_mouse_click(400, 100);
     ui_invalidate();
-    expect(ui_bar_playing() == 0, "clicking a playing animation did not pause it");
+    expect(!ui_bar_playing(), "clicking a playing animation did not pause it");
     ui_mouse_click(400, 100);
     ui_invalidate();
-    expect(ui_bar_playing() == 1, "the second click did not resume playback");
+    expect(ui_bar_playing(), "the second click did not resume playback");
 
     int menus_before = ui_menu_show_count();
     ui_mouse_right_click(400, 100);
@@ -164,27 +164,27 @@ static void t7_18_narrow_window(void)
        room for three buttons at the minimum width and nothing more. */
     Frame* f = test_scene_logical("seed8.png", 130, 120);
 
-    expect(ui_bar_control_shown(SLOT_PREV) == 1, "the narrow bar dropped Prev");
-    expect(ui_bar_control_shown(SLOT_NEXT) == 1, "the narrow bar dropped Next");
-    expect(ui_bar_control_shown(SLOT_FULLSCREEN) == 1, "the narrow bar dropped the fullscreen button");
-    expect(ui_bar_control_shown(SLOT_ZOOMOUT) == 0, "the narrow bar kept a zoom button that does not fit");
-    expect(ui_bar_control_shown(SLOT_ZOOMIN)  == 0, "the narrow bar kept a zoom button that does not fit");
-    expect(ui_bar_control_shown(SLOT_ZOOMFIT) == 0, "the narrow bar kept a zoom button that does not fit");
+    expect(ui_bar_control_shown(SLOT_PREV), "the narrow bar dropped Prev");
+    expect(ui_bar_control_shown(SLOT_NEXT), "the narrow bar dropped Next");
+    expect(ui_bar_control_shown(SLOT_FULLSCREEN), "the narrow bar dropped the fullscreen button");
+    expect(!ui_bar_control_shown(SLOT_ZOOMOUT), "the narrow bar kept a zoom button that does not fit");
+    expect(!ui_bar_control_shown(SLOT_ZOOMIN), "the narrow bar kept a zoom button that does not fit");
+    expect(!ui_bar_control_shown(SLOT_ZOOMFIT), "the narrow bar kept a zoom button that does not fit");
 
     int cw = 0, ch = 0;
     window_get_client_size(&cw, &ch);
     int x, y, w, h;
-    expect(ui_bar_control_geometry(SLOT_PREV, &x, &y, &w, &h) == 1, "Prev has no geometry");
+    expect(ui_bar_control_geometry(SLOT_PREV, &x, &y, &w, &h), "Prev has no geometry");
     expect(x + w <= cw && y + h <= ch,
            "Prev occupies (%d,%d)-(%d,%d) inside a %dx%d client area", x, y, x + w, y + h, cw, ch);
-    expect(ui_bar_control_geometry(SLOT_NEXT, &x, &y, &w, &h) == 1, "Next has no geometry");
+    expect(ui_bar_control_geometry(SLOT_NEXT, &x, &y, &w, &h), "Next has no geometry");
     expect(x + w <= cw, "Next is drawn %d px past a %d px wide client area", x + w, cw);
 
     /* A wider window brings the dropped controls back. */
     window_set_size_logical(600, 120);
     ui_invalidate();
-    expect(ui_bar_control_shown(SLOT_ZOOMFIT) == 1, "the zoom control did not return when the bar grew wider");
-    expect(ui_bar_control_shown(SLOT_ZOOMOUT) == 1, "Zoom-out did not return with the wider band");
+    expect(ui_bar_control_shown(SLOT_ZOOMFIT), "the zoom control did not return when the bar grew wider");
+    expect(ui_bar_control_shown(SLOT_ZOOMOUT), "Zoom-out did not return with the wider band");
 
     /* The commands behind the dropped controls still work from the keyboard. */
     config_set("zoom-step", "1");
@@ -198,7 +198,7 @@ static void t7_18_narrow_window(void)
     expect(n == 2 && d == 1, "zoom-in still works without its button: %lld/%lld", n, d);
 
     ui_send_key(VK_F11);
-    expect(window_is_fullscreen() == 1, "the fullscreen key still works without its button");
+    expect(window_is_fullscreen(), "the fullscreen key still works without its button");
     ui_send_key(VK_ESCAPE);
 
     test_close_scene(f);
@@ -213,8 +213,8 @@ static void t7_19_seek_and_volume(void)
     p7_bar_always();
     Frame* f = test_scene("media100x50.ppm", 800, 300);
 
-    ui_bar_media_animated(1);
-    ui_bar_media_has_audio(1);
+    ui_bar_media_animated(true);
+    ui_bar_media_has_audio(true);
     ui_bar_set_seek_range(0, 100);
     ui_bar_set_seek(40);
     ui_bar_set_volume(75);
@@ -277,28 +277,30 @@ static void t7_20_play_pause_button(void)
 {
     p7_bar_always();
     Frame* f = test_scene("media100x50.ppm", 800, 300);
-    ui_bar_media_animated(1);
+    ui_bar_media_animated(true);
     ui_invalidate();
 
     expect(ui_bar_playing() == config()->autoplay,
-           "a freshly loaded animation is %d, autoplay says %d",
-           ui_bar_playing(), config()->autoplay);
+           "a freshly loaded animation is %s, autoplay says %s",
+           ui_bar_playing() ? "playing" : "paused",
+           config()->autoplay ? "on" : "off");
 
     char* label = p7_control_text(SLOT_PLAYPAUSE);
     expect(strcmp(label, config()->autoplay ? "Pause" : "Play") == 0,
-           "the play/pause button reads \"%s\" while playing=%d", label, ui_bar_playing());
+           "the play/pause button reads \"%s\" while the media is %s",
+           label, ui_bar_playing() ? "playing" : "paused");
     free(label);
 
     ui_click_button(ui_bar_control(SLOT_PLAYPAUSE));
     ui_invalidate();
-    expect(ui_bar_playing() == 0, "clicking Pause did not pause");
+    expect(!ui_bar_playing(), "clicking Pause did not pause");
     label = p7_control_text(SLOT_PLAYPAUSE);
     expect(strcmp(label, "Play") == 0, "after pausing the button reads \"%s\"", label);
     free(label);
 
     ui_click_button(ui_bar_control(SLOT_PLAYPAUSE));
     ui_invalidate();
-    expect(ui_bar_playing() == 1, "clicking Play did not resume");
+    expect(ui_bar_playing(), "clicking Play did not resume");
 
     test_close_scene(f);
 }
@@ -321,16 +323,16 @@ static void t7_21_pause_survives_preview_promotion(void)
     ui_invalidate();
     expect(media_displayed_is_preview(), "the preview was not applied");
 
-    ui_bar_media_animated(1);     /* the bar may offer Play/Pause for it */
-    ui_bar_set_playing(0);
-    expect(ui_bar_playing() == 0, "the pause was not recorded");
+    ui_bar_media_animated(true);     /* the bar may offer Play/Pause for it */
+    ui_bar_set_playing(false);
+    expect(!ui_bar_playing(), "the pause was not recorded");
 
     expect(loader_wait_terminal(id, 3000), "the full decode never finished");
     ui_invalidate();
     expect(!media_displayed_is_preview(), "the full media did not replace the preview");
-    expect(ui_bar_playing() == 0,
-           "promoting the preview of the same file reset the playing state to %d",
-           ui_bar_playing());
+    expect(!ui_bar_playing(),
+           "promoting the preview of the same file reset the playing state to %s",
+           ui_bar_playing() ? "playing" : "paused");
 
     /* A different file does restart it. */
     char* other = fixture_path("seed8.png");
@@ -362,8 +364,8 @@ static void t7_22_unusable_controls_dispatch_nothing(void)
 
     config_set("loop-vieworder", "false");
     ui_invalidate();
-    expect(ui_bar_control_shown(SLOT_PREV) == 1, "Prev is not on the band");
-    expect(ui_bar_control_enabled(SLOT_PREV) == 0, "Prev is enabled with no neighbour");
+    expect(ui_bar_control_shown(SLOT_PREV), "Prev is not on the band");
+    expect(!ui_bar_control_enabled(SLOT_PREV), "Prev is enabled with no neighbour");
     expect(ui_bar_command_for_id(prev_id) == CMD_NONE,
            "a disabled Prev still carries command %d",
            ui_bar_command_for_id(prev_id));
@@ -378,14 +380,14 @@ static void t7_22_unusable_controls_dispatch_nothing(void)
     /* Re-enabled: it carries its command again. */
     config_set("loop-vieworder", "true");
     ui_invalidate();
-    expect(ui_bar_control_enabled(SLOT_PREV) == 1, "Prev stayed disabled with looping on");
+    expect(ui_bar_control_enabled(SLOT_PREV), "Prev stayed disabled with looping on");
     expect(ui_bar_command_for_id(prev_id) == CMD_PREV,
            "an enabled Prev carries command %d", ui_bar_command_for_id(prev_id));
 
     /* A control dropped from a narrow band carries none either. */
     window_set_size_logical(130, 120);
     ui_invalidate();
-    expect(ui_bar_control_shown(SLOT_ZOOMOUT) == 0, "the narrow band kept Zoom-out");
+    expect(!ui_bar_control_shown(SLOT_ZOOMOUT), "the narrow band kept Zoom-out");
     expect(ui_bar_command_for_id(UI_BAR_CONTROL_ID(SLOT_ZOOMOUT)) == CMD_NONE,
            "a dropped Zoom-out still carries command %d",
            ui_bar_command_for_id(UI_BAR_CONTROL_ID(SLOT_ZOOMOUT)));
@@ -402,11 +404,11 @@ static void t7_23_double_click_is_fullscreen_only(void)
 {
     p7_bar_always();
     Frame* f = test_scene("media100x50.ppm", 600, 400);
-    ui_bar_media_animated(1);
+    ui_bar_media_animated(true);
     ui_invalidate();
 
-    int fullscreen_before = window_is_fullscreen();
-    int playing_before    = ui_bar_playing();
+    bool fullscreen_before = window_is_fullscreen();
+    bool playing_before    = ui_bar_playing();
     int play_pause_before = input_command_exec_count(CMD_PLAY_PAUSE);
 
     ui_mouse_double_click(300, 100);   /* press, double-click, release */
@@ -417,8 +419,9 @@ static void t7_23_double_click_is_fullscreen_only(void)
            "the double-click ran play/pause %d times, expected twice",
            input_command_exec_count(CMD_PLAY_PAUSE) - play_pause_before);
     expect(ui_bar_playing() == playing_before,
-           "a double-click left the media %d; it was %d",
-           ui_bar_playing(), playing_before);
+           "a double-click left the media %s; it was %s",
+           ui_bar_playing() ? "playing" : "paused",
+           playing_before ? "playing" : "paused");
 
     ui_send_key(VK_ESCAPE);
     expect(window_is_fullscreen() == fullscreen_before, "ESC did not restore the window");
@@ -434,7 +437,7 @@ static void t7_24_band_click_is_not_a_media_click(void)
 {
     p7_bar_always();
     Frame* f = test_scene("media100x50.ppm", 600, 400);
-    ui_bar_media_animated(1);
+    ui_bar_media_animated(true);
     ui_invalidate();
 
     int cw = 0, ch = 0;
@@ -463,12 +466,12 @@ static void t7_25_release_without_press(void)
 {
     p7_bar_always();
     Frame* f = test_scene("media100x50.ppm", 600, 400);
-    ui_bar_media_animated(1);
+    ui_bar_media_animated(true);
     ui_invalidate();
 
     int clicks_before  = input_click_count();
     int play_pause     = input_command_exec_count(CMD_PLAY_PAUSE);
-    int playing        = ui_bar_playing();
+    bool playing        = ui_bar_playing();
 
     ui_mouse_up(300, 100);
     expect(input_click_count() == clicks_before,
@@ -536,5 +539,3 @@ const Test phase7_input_tests[] = {
     { "T7.26", "a bar click returns the focus to the window", t7_26_focus_returns_to_the_window_after_a_bar_click },
     { NULL, NULL, NULL },   /* end of table */
 };
-
-

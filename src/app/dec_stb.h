@@ -22,7 +22,7 @@ LoadStatus dec_stb_open(const char* path, const MediaProbe* probe,
 LoadStatus dec_stb_load(LoaderCtx* ctx, ThumbnailSinkFn sink, void* sink_cookie,
                         CancelCheckFn cancel, void* cancel_cookie);
 
-LoadStatus dec_stb_first(LoaderCtx* ctx, Image* out, int last_call, FrameInfo* info,
+LoadStatus dec_stb_first(LoaderCtx* ctx, Image* out, bool last_call, FrameInfo* info,
                          CancelCheckFn cancel, void* cancel_cookie);
 
 void       dec_stb_close(LoaderCtx* ctx);

@@ -2,6 +2,7 @@
 #define LOADER_API_H
 
 #include <stddef.h>
+#include <stdbool.h>
 
 #include "mini_image.h"
 #include "mini_mediatype.h"
@@ -54,11 +55,11 @@
    `first` and `next` fill a caller-provided Image. The loader never returns a
    pointer into its own buffers unless it also gives up those buffers:
 
-     - `first(..., last_call = 1)`: the caller will not ask for another frame
+     - `first(..., last_call = true)`: the caller will not ask for another frame
        from this context - it caches the frames itself, or the format has no
        `next` - so the loader transfers ownership of the frame-0 buffer into
        `out` and keeps nothing.
-     - `first(..., last_call = 0)`: the loader keeps frame 0 so the animation
+     - `first(..., last_call = false)`: the loader keeps frame 0 so the animation
        can loop, and `out` is refilled in place (reallocating only when the
        dimensions differ). Ignored when `next` is NULL.
      - `next(...)` and `seek(...)`: afterwards the caller-provided Image owns
@@ -115,8 +116,8 @@ typedef enum LoadStatus {
 
 #define LOAD_SUCCEEDED(s) ((s) == LOAD_OK)
 
-/* Called on the loader thread; nonzero means "stop". */
-typedef int  (*CancelCheckFn)(void* cookie);
+/* Called on the loader thread; true means "stop". */
+typedef bool (*CancelCheckFn)(void* cookie);
 
 /* Called on the loader thread with an embedded preview. The sink takes
    ownership of thumb->rgba: it either adopts the buffer or frees it. When
@@ -124,19 +125,19 @@ typedef int  (*CancelCheckFn)(void* cookie);
 typedef void (*ThumbnailSinkFn)(void* cookie, Image* thumb);
 
 typedef struct LoaderOptions {
-    int stream_frames;      /* 1: loader keeps only first+current+next.
-                               0: caller caches every frame itself. */
+    bool stream_frames;     /* true: loader keeps only first+current+next.
+                             false: caller caches every frame itself. */
 } LoaderOptions;
 
 /* Everything the UI needs before a single pixel is decoded. */
 typedef struct LoaderInfo {
-    int width;              /* natural size of the media, 0 if unknown yet */
-    int height;
-    int frames;             /* 0 = unknown until the stream is walked */
-    int loops;              /* 0 = forever, 1 = once, N = N passes, then pause */
-    int seekable;           /* frames can be re-read from the stream; when 0,
-                               the loader falls back to caching all frames */
-    int rasterize_at_zoom;  /* svg-style: no cached bitmap exists */
+    int  width;             /* natural size of the media, 0 if unknown yet */
+    int  height;
+    int  frames;            /* 0 = unknown until the stream is walked */
+    int  loops;             /* 0 = forever, 1 = once, N = N passes, then pause */
+    bool seekable;          /* frames can be re-read from the stream; when false,
+                            the loader falls back to caching all frames */
+    bool rasterize_at_zoom; /* svg-style: no cached bitmap exists */
 } LoaderInfo;
 
 typedef struct FrameInfo {
@@ -160,7 +161,7 @@ typedef LoadStatus (*LoaderOpenFn)(const char* path, const MediaProbe* probe,
 typedef LoadStatus (*LoaderLoadFn)(LoaderCtx* ctx,
                                    ThumbnailSinkFn sink, void* sink_cookie,
                                    CancelCheckFn cancel, void* cancel_cookie);
-typedef LoadStatus (*LoaderFirstFn)(LoaderCtx* ctx, Image* out, int last_call,
+typedef LoadStatus (*LoaderFirstFn)(LoaderCtx* ctx, Image* out, bool last_call,
                                     FrameInfo* info,
                                     CancelCheckFn cancel, void* cancel_cookie);
 typedef LoadStatus (*LoaderNextFn)(LoaderCtx* ctx, Image* inout, FrameInfo* info,
@@ -178,7 +179,7 @@ typedef struct Loader {
     MediaKind    kind;
     MediaFormat  formats[LOADER_FORMATS_PER_HANDLER];  /* FMT_UNKNOWN terminated */
 
-    int preloadable;                    /* prev/next preloading is allowed (images) */
+    bool preloadable;                   /* prev/next preloading is allowed (images) */
 
     LoaderOpenFn   open;
     LoaderLoadFn   load;
@@ -192,10 +193,10 @@ typedef struct Loader {
 /* Capabilities are derived from the entry points, never from a redundant flag:
    an animation is exactly "next != NULL", a raster-only format is
    "raster != NULL", and a thumbnail is simply "the sink was called". */
-int loader_is_animated(const Loader* l);
-int loader_rasterizes(const Loader* l);
-int loader_can_seek(const Loader* l);
-int loader_decoder_ready(const Loader* l);
+bool loader_is_animated(const Loader* l);
+bool loader_rasterizes(const Loader* l);
+bool loader_can_seek(const Loader* l);
+bool loader_decoder_ready(const Loader* l);
 
 int           loader_count(void);
 const Loader* loader_at(int index);

@@ -2,6 +2,7 @@
 #define APP_TESTS_TEST_CORE_H
 
 #include <windows.h>
+#include <stdbool.h>
 #include "../render.h"
 #include "../input.h"
 #include "../transform.h"
@@ -31,7 +32,7 @@ int test_run_all(int phase, const char* only_id);
 void test_list(void);
 
 /* Assertion. The id of the running test is supplied by the harness. */
-void expect(int cond, const char* fmt, ...);
+void expect(bool cond, const char* fmt, ...);
 
 /* Region golden check: fails if the region is outside the frame or any pixel
    differs. Dumps build\selftest\fail-T<id>.png with the region marked red. */
@@ -45,8 +46,8 @@ int  test_probe_end(void);   /* failures caught inside the probe */
 
 const char* test_current_id(void);      /* id of the test being run */
 long long   test_elapsed_ms(void);      /* ms spent so far in that test */
-int         test_budget_tripped(void);  /* current test over TEST_BUDGET_MS? */
-int         test_budget_would_trip(long long ms);
+bool        test_budget_tripped(void);   /* current test over TEST_BUDGET_MS? */
+bool        test_budget_would_trip(long long ms);
 int         test_failure_count(void);
 
 const char* selftest_dir(void);
@@ -74,7 +75,7 @@ Frame*    test_scene_logical(const char* fixture, int logical_w, int logical_h);
 void      test_close_scene(Frame* f);
 void      test_press(Command cmd, int times);
 MediaRect test_display_rect(void);
-int       test_control_shown(HWND h);
+bool      test_control_shown(HWND h);
 int       test_ink_extent(const Frame* f, int y0, int y1, int* left, int* right);
 
 #endif

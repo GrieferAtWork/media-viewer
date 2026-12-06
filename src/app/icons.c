@@ -81,25 +81,25 @@ static int luminance(int r, int g, int b)
 
 /* Fill in the geometry of a loaded image. In an .ico image the header height
    counts the AND mask rows as well (biHeight = 2 * width). */
-static int parse_image(IconImage* ic)
+static bool parse_image(IconImage* ic)
 {
     BITMAPINFOHEADER hdr;
     memcpy(&hdr, ic->data, sizeof(hdr));
 
-    if (hdr.biSize != sizeof(hdr) || hdr.biWidth <= 0 || hdr.biHeight <= 0) return 0;
+    if (hdr.biSize != sizeof(hdr) || hdr.biWidth <= 0 || hdr.biHeight <= 0) return false;
 
     ic->w    = hdr.biWidth;
     ic->h    = (hdr.biHeight == 2 * ic->w) ? ic->w : hdr.biHeight;
     ic->bits = hdr.biBitCount;
-    if (ic->h <= 0 || ic->bits <= 0) return 0;
+    if (ic->h <= 0 || ic->bits <= 0) return false;
 
     ic->stride      = ((size_t)ic->bits * (size_t)ic->w + 31) / 32 * 4;
     ic->mask_off    = sizeof(hdr) + ic->stride * (size_t)ic->h;
     ic->mask_stride = ((size_t)ic->w + 31) / 32 * 4;
 
-    if (ic->len < ic->stride * (size_t)ic->h) return 0;
-    if (ic->bits != 32 && ic->len < ic->mask_off + ic->mask_stride * (size_t)ic->h) return 0;
-    return 1;
+    if (ic->len < ic->stride * (size_t)ic->h) return false;
+    if (ic->bits != 32 && ic->len < ic->mask_off + ic->mask_stride * (size_t)ic->h) return false;
+    return true;
 }
 
 /* Coverage of one source pixel (0 = empty, 255 = full ink). A 32-bit image
@@ -170,15 +170,15 @@ static const IconImage* icon_image(Command cmd, int size)
     return ic;
 }
 
-int icon_mask(Command cmd, int size, unsigned char* out)
+bool icon_mask(Command cmd, int size, unsigned char* out)
 {
     const IconImage* ic = icon_image(cmd, size);
-    if (!ic || !out) return 0;
+    if (!ic || !out) return false;
 
     for (int y = 0; y < size; ++y)
         for (int x = 0; x < size; ++x)
             out[(size_t)y * size + x] = (unsigned char)cell_coverage(ic, x, y, size);
-    return 1;
+    return true;
 }
 
 int icon_square_size(int w, int h, int margin_logical, UINT dpi)
@@ -256,28 +256,28 @@ static void blend_ink(unsigned char* surface, int stride, const IconImage* ic, i
     }
 }
 
-int icon_draw(HDC dc, Command cmd, int x, int y, int size,
-              unsigned char ink_r, unsigned char ink_g, unsigned char ink_b)
+bool icon_draw(HDC dc, Command cmd, int x, int y, int size,
+               unsigned char ink_r, unsigned char ink_g, unsigned char ink_b)
 {
-    if (!dc || size <= 0) return 0;
+    if (!dc || size <= 0) return false;
 
     const IconImage* ic = icon_image(cmd, size);
     unsigned char* surface = scratch_surface(size, size);
-    if (!ic || !surface) return 0;
+    if (!ic || !surface) return false;
 
-    if (BitBlt(g_scratch_dc, 0, 0, size, size, dc, x, y, SRCCOPY) != TRUE) return 0;
+    if (BitBlt(g_scratch_dc, 0, 0, size, size, dc, x, y, SRCCOPY) != TRUE) return false;
     blend_ink(surface, g_scratch_w, ic, size, ink_r, ink_g, ink_b);
     return BitBlt(dc, x, y, size, size, g_scratch_dc, 0, 0, SRCCOPY) == TRUE;
 }
 
-int icon_draw_contrast(HDC dc, Command cmd, int x, int y, int size)
+bool icon_draw_contrast(HDC dc, Command cmd, int x, int y, int size)
 {
-    if (!dc || size <= 0) return 0;
+    if (!dc || size <= 0) return false;
 
     const IconImage* ic = icon_image(cmd, size);
     unsigned char* surface = scratch_surface(size, size);
-    if (!ic || !surface) return 0;
-    if (BitBlt(g_scratch_dc, 0, 0, size, size, dc, x, y, SRCCOPY) != TRUE) return 0;
+    if (!ic || !surface) return false;
+    if (BitBlt(g_scratch_dc, 0, 0, size, size, dc, x, y, SRCCOPY) != TRUE) return false;
 
     long long sum = 0;
     for (int y = 0; y < size; ++y) {

@@ -25,6 +25,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdbool.h>
 #include <math.h>
 #include <direct.h>
 #include <windows.h>   /* BITMAPINFOHEADER / BI_RGB for the .ico writer */
@@ -57,7 +58,7 @@ typedef struct Prim {
     double   r;           /* disc/ring/arc radius         */
     double   a0, sweep;   /* arc start angle and sweep    */
     double   rx, ry, rw, rh, cr;  /* rectangle and corner */
-    int      hole;        /* 1: this primitive cuts a hole */
+    bool     hole;        /* true: this primitive cuts a hole */
 } Prim;
 
 typedef struct Glyph {
@@ -105,7 +106,7 @@ static void g_hole(Glyph* g, double cx, double cy, double r)
 {
     Prim* p = &g->prim[g->count++];
     memset(p, 0, sizeof(*p));
-    p->kind = P_DISC; p->p[0].x = cx; p->p[0].y = cy; p->r = r; p->hole = 1;
+    p->kind = P_DISC; p->p[0].x = cx; p->p[0].y = cy; p->r = r; p->hole = true;
 }
 
 static void g_ring(Glyph* g, double cx, double cy, double r, double w)
@@ -174,9 +175,9 @@ static double seg_dist(Vec a, Vec b, double x, double y)
     return sqrt(px*px + py*py);
 }
 
-static int poly_inside(const Vec* v, int n, double x, double y)
+static bool poly_inside(const Vec* v, int n, double x, double y)
 {
-    int inside = 0;
+    bool inside = false;
     for (int i = 0, j = n - 1; i < n; j = i++) {
         double xi = v[i].x, yi = v[i].y, xj = v[j].x, yj = v[j].y;
         if (((yi > y) != (yj > y)) &&
@@ -207,15 +208,15 @@ static double rrect_sdf(double x, double y, const Prim* p)
     return -(dx < dy ? dx : dy);
 }
 
-static int prim_inside(const Prim* p, double x, double y)
+static bool prim_inside(const Prim* p, double x, double y)
 {
     switch (p->kind) {
         case P_POLY: return poly_inside(p->p, p->n, x, y);
 
         case P_PATH:
             for (int i = 0; i + 1 < p->n; ++i)
-                if (seg_dist(p->p[i], p->p[i+1], x, y) <= p->w / 2.0) return 1;
-            return 0;
+                if (seg_dist(p->p[i], p->p[i+1], x, y) <= p->w / 2.0) return true;
+            return false;
 
         case P_DISC: {
             double dx = x - p->p[0].x, dy = y - p->p[0].y;
@@ -229,7 +230,7 @@ static int prim_inside(const Prim* p, double x, double y)
 
         case P_ARC: {
             double dx = x - p->p[0].x, dy = y - p->p[0].y;
-            if (fabs(sqrt(dx*dx + dy*dy) - p->r) > p->w / 2.0) return 0;
+            if (fabs(sqrt(dx*dx + dy*dy) - p->r) > p->w / 2.0) return false;
             double a = atan2(dy, dx) * 180.0 / PI;
             if (a < 0) a += 360.0;
             double delta = a - p->a0;
@@ -244,7 +245,7 @@ static int prim_inside(const Prim* p, double x, double y)
             return p->w > 0 ? fabs(d) <= p->w / 2.0 : d <= 0.0;
         }
     }
-    return 0;
+    return false;
 }
 
 /* ---------------------------------------------------------------------------
@@ -263,10 +264,10 @@ static void render_glyph(const Glyph* g, int size, unsigned char* rgba)
                 for (int sx = 0; sx < SUB; ++sx) {
                     double gx = (px + (sx + 0.5) / SUB) / scale;
                     double gy = (py + (sy + 0.5) / SUB) / scale;
-                    int on = 0, hole = 0;
+                    bool on = false, hole = false;
                     for (int i = 0; i < g->count; ++i) {
                         if (!prim_inside(&g->prim[i], gx, gy)) continue;
-                        if (g->prim[i].hole) hole = 1; else on = 1;
+                        if (g->prim[i].hole) hole = true; else on = true;
                     }
                     if (on && !hole) ++hit;
                 }
@@ -538,11 +539,11 @@ static const IconDef ICONS[] = {
    alpha channel carries the anti-aliasing; the mask is the fallback.
    --------------------------------------------------------------------------- */
 
-static int write_ico(const char* path, const Glyph* g, const int* sizes, int ns)
+static bool write_ico(const char* path, const Glyph* g, const int* sizes, int ns)
 {
     unsigned char** img = (unsigned char**)malloc((size_t)ns * sizeof(unsigned char*));
     int* isize = (int*)malloc((size_t)ns * sizeof(int));
-    if (!img || !isize) { free(img); free(isize); return 0; }
+    if (!img || !isize) { free(img); free(isize); return false; }
 
     /* Each size is rasterised before the directory is written. */
     for (int k = 0; k < ns; ++k) {
@@ -551,7 +552,7 @@ static int write_ico(const char* path, const Glyph* g, const int* sizes, int ns)
         if (!img[k]) {
             for (int j = 0; j < k; ++j) free(img[j]);
             free(img); free(isize);
-            return 0;
+            return false;
         }
         render_glyph(g, n, img[k]);
         int maskbytes = ((n + 31) / 32) * 4 * n;
@@ -562,7 +563,7 @@ static int write_ico(const char* path, const Glyph* g, const int* sizes, int ns)
     if (!f) {
         for (int k = 0; k < ns; ++k) free(img[k]);
         free(img); free(isize);
-        return 0;
+        return false;
     }
 
     unsigned char dir[6] = { 0, 0, 1, 0, (unsigned char)ns, 0 };
@@ -630,7 +631,7 @@ static int write_ico(const char* path, const Glyph* g, const int* sizes, int ns)
     fclose(f);
     for (int k = 0; k < ns; ++k) free(img[k]);
     free(img); free(isize);
-    return 1;
+    return true;
 }
 
 static void write_sheet(const char* outdir, int size)
@@ -680,17 +681,17 @@ static void write_sheet(const char* outdir, int size)
     free(sheet);
 }
 
-static int push_size(int** sizes, int* ns, int* cap, int s)
+static bool push_size(int** sizes, int* ns, int* cap, int s)
 {
     if (*ns == *cap) {
         int ncap = *cap ? *cap * 2 : 8;
         int* p = (int*)realloc(*sizes, (size_t)ncap * sizeof(int));
-        if (!p) return 0;
+        if (!p) return false;
         *sizes = p;
         *cap = ncap;
     }
     (*sizes)[(*ns)++] = s;
-    return 1;
+    return true;
 }
 
 int main(int argc, char** argv)
@@ -699,11 +700,11 @@ int main(int argc, char** argv)
     int size = DEFAULT_SIZE;
     int* sizes = NULL;
     int ns = 0, cap = 0;
-    int preview = 0;
+    bool preview = false;
 
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--size") == 0 && i + 1 < argc)        size = atoi(argv[++i]);
-        else if (strcmp(argv[i], "--preview") == 0)                preview = 1;
+        else if (strcmp(argv[i], "--preview") == 0)                preview = true;
         else if (strcmp(argv[i], "--sizes") == 0 && i + 1 < argc) {
             char* list = argv[++i];
             for (char* tok = strtok(list, ","); tok; tok = strtok(NULL, ",")) {

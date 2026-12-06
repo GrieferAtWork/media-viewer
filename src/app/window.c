@@ -22,13 +22,13 @@
       drives it through the same message handlers a real user would.
    -------------------------------------------------------------------------- */
 
-static HWND g_hwnd = NULL;
-static int  g_fullscreen = 0;
+static HWND  g_hwnd = NULL;
+static bool  g_fullscreen = false;
 
 static int  g_saved_x = 0, g_saved_y = 0, g_saved_w = 0, g_saved_h = 0;
 static LONG g_saved_style = 0;
-static int  g_saved_bar_master = 1;   /* bar master switch before fullscreen */
-static int  g_sizing = 0;             /* a resize is still being corrected */
+static bool g_saved_bar_master = true;  /* bar master switch before fullscreen */
+static bool g_sizing = false;           /* a resize is still being corrected */
 
 static const wchar_t WINDOW_CLASS[] = L"ImageViewerWindowClass";
 
@@ -107,7 +107,7 @@ void window_set_size(int w, int h)
     int before_w = 0, before_h = 0;
     window_get_client_size(&before_w, &before_h);
 
-    g_sizing = 1;
+    g_sizing = true;
     for (int attempt = 0; attempt < 3; ++attempt) {
         RECT outer, client;
         GetWindowRect(g_hwnd, &outer);
@@ -123,7 +123,7 @@ void window_set_size(int w, int h)
         window_get_client_size(&cw, &ch);
         if (cw == w && ch == h) break;
     }
-    g_sizing = 0;
+    g_sizing = false;
 
     /* A resize that changed nothing is a no-op: no WM_SIZE arrived, so there is
        no reason to repaint. */
@@ -139,7 +139,7 @@ void window_set_size_logical(int logical_w, int logical_h)
     window_set_size(dpi_scale(logical_w, dpi), dpi_scale(logical_h, dpi));
 }
 
-void window_set_fullscreen(int on)
+void window_set_fullscreen(bool on)
 {
     if (!g_hwnd || on == g_fullscreen) return;
 
@@ -159,36 +159,36 @@ void window_set_fullscreen(int on)
 
         /* Set the flag before the geometry changes: the move/size messages
            that follow must not be recorded as the window's own geometry. */
-        g_fullscreen = 1;
+        g_fullscreen = true;
 
         /* One render pass for the whole transition. */
-        g_sizing = 1;
+        g_sizing = true;
 
         /* True fullscreen means no caption, no borders: swap the style so the
            client area really is the whole monitor. */
         LONG popup = (g_saved_style & ~WS_OVERLAPPEDWINDOW) | WS_POPUP;
         SetWindowLongPtrW(g_hwnd, GWL_STYLE, popup);
-        if (config()->fullscreen_hides_bar) ui_bar_set_visible(0);
+        if (config()->fullscreen_hides_bar) ui_bar_set_visible(false);
         SetWindowPos(g_hwnd, NULL, 0, 0, mw, mh,
                      SWP_NOZORDER | SWP_FRAMECHANGED);
 
-        g_sizing = 0;
+        g_sizing = false;
     } else {
-        /* g_fullscreen stays 1 while the restore runs, so the intermediate
+        /* g_fullscreen stays true while the restore runs, so the intermediate
            WM_SIZE does not overwrite the remembered geometry. */
-        g_sizing = 1;
+        g_sizing = true;
         SetWindowLongPtrW(g_hwnd, GWL_STYLE, g_saved_style);
         ui_bar_set_visible(g_saved_bar_master);
         SetWindowPos(g_hwnd, NULL, g_saved_x, g_saved_y, g_saved_w, g_saved_h,
                      SWP_NOZORDER | SWP_FRAMECHANGED);
-        g_sizing = 0;
-        g_fullscreen = 0;   /* the restored geometry is the window's again */
+        g_sizing = false;
+        g_fullscreen = false;   /* the restored geometry is the window's again */
     }
 
     ui_invalidate();
 }
 
-int window_is_fullscreen(void) { return g_fullscreen; }
+bool window_is_fullscreen(void) { return g_fullscreen; }
 void window_toggle_fullscreen(void) { window_set_fullscreen(!g_fullscreen); }
 
 static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
@@ -314,7 +314,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
-int window_create(void)
+bool window_create(void)
 {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
@@ -330,7 +330,7 @@ int window_create(void)
 
     if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
         util_set_error("RegisterClassExW failed (%lu)", (unsigned long)GetLastError());
-        return 0;
+        return false;
     }
 
     UINT dpi = 96;
@@ -356,7 +356,7 @@ int window_create(void)
 
     if (!g_hwnd) {
         util_set_error("CreateWindowExW failed (%lu)", (unsigned long)GetLastError());
-        return 0;
+        return false;
     }
 
     dpi = GetDpiForWindow(g_hwnd);
@@ -374,7 +374,7 @@ void window_close(void)
     if (!g_hwnd) return;
     DestroyWindow(g_hwnd);      /* destroys the child controls with it */
     g_hwnd = NULL;
-    g_fullscreen = 0;
+    g_fullscreen = false;
     /* The bar's controls are gone with the window: forget their handles so
        nothing can touch a destroyed HWND before the next window is created. */
     ui_bar_shutdown();

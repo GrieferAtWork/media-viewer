@@ -23,8 +23,8 @@
    -------------------------------------------------------------------------- */
 
 /* Coverage of the glyph at `size` device pixels: size*size bytes, 0 empty,
-   255 fully covered. Returns 0 when there is no glyph for the command. */
-int icon_mask(Command cmd, int size, unsigned char* out);
+   255 fully covered. false when there is no glyph for the command. */
+bool icon_mask(Command cmd, int size, unsigned char* out);
 
 /* Largest square glyph that fits a w x h box with `margin` logical pixels of
    clearance on every side. 0 when the box is too small for any glyph. */
@@ -32,12 +32,12 @@ int icon_square_size(int w, int h, int margin_logical, UINT dpi);
 
 /* Paint the glyph at (x,y) in the given ink, blended over what `dc` already
    shows there. */
-int icon_draw(HDC dc, Command cmd, int x, int y, int size,
-              unsigned char ink_r, unsigned char ink_g, unsigned char ink_b);
+bool icon_draw(HDC dc, Command cmd, int x, int y, int size,
+               unsigned char ink_r, unsigned char ink_g, unsigned char ink_b);
 
 /* Same, with the ink chosen so it contrasts with the pixels already in the
    rectangle: dark ink on a light face, light ink on a dark one. */
-int icon_draw_contrast(HDC dc, Command cmd, int x, int y, int size);
+bool icon_draw_contrast(HDC dc, Command cmd, int x, int y, int size);
 
 /* Release the scratch surface used for blending. */
 void icons_shutdown(void);

@@ -23,7 +23,7 @@
 /* ---------------------------------------------------------------- helpers */
 
 /* Open a fixture through the handler its probe routes to. */
-static LoadStatus open_fixture(const char* fixture, int streaming,
+static LoadStatus open_fixture(const char* fixture, bool streaming,
                                CancelCheckFn cancel, void* cookie,
                                LoaderCtx** ctx, LoaderInfo* info,
                                const Loader** loader)
@@ -34,14 +34,14 @@ static LoadStatus open_fixture(const char* fixture, int streaming,
     if (!ctx || !info) { free(path); return LOAD_ERROR; }
 
     if (!mediatype_probe_file(path, &probe)) {
-        expect(0, "the probe of %s failed: %s", fixture, mediatype_error_text(&probe));
+        expect(false, "the probe of %s failed: %s", fixture, mediatype_error_text(&probe));
         free(path);
         return LOAD_ERROR;
     }
 
     const Loader* l = loader_find_format(probe.format);
     if (!l || !loader_decoder_ready(l)) {
-        expect(0, "%s routes to a handler with no decoder", fixture);
+        expect(false, "%s routes to a handler with no decoder", fixture);
         mediatype_probe_free(&probe);
         free(path);
         return LOAD_ERROR;
@@ -63,7 +63,7 @@ static LoadStatus open_fixture(const char* fixture, int streaming,
 /* Compare an RGBA buffer with the fixture's seed-driven colours. */
 static void expect_pixels_match(const Image* im, unsigned int seed, const char* what)
 {
-    if (!image_is_valid(im)) { expect(0, "%s carries no pixels", what); return; }
+    if (!image_is_valid(im)) { expect(false, "%s carries no pixels", what); return; }
 
     for (int y = 0; y < im->h; ++y) {
         for (int x = 0; x < im->w; ++x) {
@@ -99,7 +99,7 @@ static void t4_16_open_reports_geometry_without_pixels(void)
         LoaderInfo info;
         const Loader* l = NULL;
 
-        LoadStatus st = open_fixture(cases[i].fixture, 1, NULL, NULL, &ctx, &info, &l);
+        LoadStatus st = open_fixture(cases[i].fixture, true, NULL, NULL, &ctx, &info, &l);
         expect(st == LOAD_OK, "open of %s returned %d: %s",
                cases[i].fixture, (int)st, util_last_error());
         if (st != LOAD_OK) continue;
@@ -148,7 +148,7 @@ static void t4_17_last_call_gives_frame_0_to_the_caller(void)
     LoaderInfo info;
     const Loader* l = NULL;
 
-    if (open_fixture("seed8.bmp", 1, NULL, NULL, &ctx, &info, &l) != LOAD_OK) return;
+    if (open_fixture("seed8.bmp", true, NULL, NULL, &ctx, &info, &l) != LOAD_OK) return;
 
     Image a; image_init(&a);
     FrameInfo fi; fi.index = -1; fi.delay_ms = -1;
@@ -175,7 +175,7 @@ static void t4_17_last_call_gives_frame_0_to_the_caller(void)
     LoaderCtx* pctx = NULL;
     LoaderInfo pinfo;
     const Loader* png = NULL;
-    if (open_fixture("seed64.png", 1, NULL, NULL, &pctx, &pinfo, &png) != LOAD_OK) return;
+    if (open_fixture("seed64.png", true, NULL, NULL, &pctx, &pinfo, &png) != LOAD_OK) return;
 
     Image c; image_init(&c);
     expect(png->first(pctx, &c, 1, &fi, NULL, NULL) == LOAD_OK,
@@ -196,7 +196,7 @@ static void t4_17_last_call_gives_frame_0_to_the_caller(void)
     LoaderCtx* jctx = NULL;
     LoaderInfo jinfo;
     const Loader* jpeg = NULL;
-    if (open_fixture("blocks32.jpg", 1, NULL, NULL, &jctx, &jinfo, &jpeg) != LOAD_OK) return;
+    if (open_fixture("blocks32.jpg", true, NULL, NULL, &jctx, &jinfo, &jpeg) != LOAD_OK) return;
 
     Image e; image_init(&e);
     expect(jpeg->first(jctx, &e, 1, &fi, NULL, NULL) == LOAD_OK,
@@ -221,7 +221,7 @@ static void t4_17_last_call_gives_frame_0_to_the_caller(void)
     LoaderCtx* hctx = NULL;
     LoaderInfo hinfo;
     const Loader* hjpeg = NULL;
-    if (open_fixture("handover.jpg", 1, NULL, NULL, &hctx, &hinfo, &hjpeg) != LOAD_OK) return;
+    if (open_fixture("handover.jpg", true, NULL, NULL, &hctx, &hinfo, &hjpeg) != LOAD_OK) return;
 
     Image ok; image_init(&ok);
     expect(hjpeg->first(hctx, &ok, 1, &fi, NULL, NULL) == LOAD_OK,
@@ -276,20 +276,20 @@ static void t4_18_first_keeps_frame_0_while_the_caller_streams(void)
     LoaderInfo info;
     const Loader* l = NULL;
 
-    if (open_fixture("seed64.png", 1, NULL, NULL, &ctx, &info, &l) != LOAD_OK) return;
+    if (open_fixture("seed64.png", true, NULL, NULL, &ctx, &info, &l) != LOAD_OK) return;
 
     Image copy; image_init(&copy);
     FrameInfo fi; fi.index = -1; fi.delay_ms = -1;
 
-    /* last_call = 0: the caller will loop, so the context holds frame 0 and the
+    /* last_call = false: the caller will loop, so the context holds frame 0 and the
        caller gets a copy. */
     expect(l->first(ctx, &copy, 0, &fi, NULL, NULL) == LOAD_OK,
-           "first(last_call=0) failed: %s", util_last_error());
+           "first(last_call=false) failed: %s", util_last_error());
     expect_pixels_match(&copy, 7, "the copied frame 0");
 
     Image moved; image_init(&moved);
     expect(l->first(ctx, &moved, 1, &fi, NULL, NULL) == LOAD_OK,
-           "first(last_call=1) failed: %s", util_last_error());
+           "first(last_call=true) failed: %s", util_last_error());
     expect(moved.rgba != copy.rgba, "the retained frame 0 was handed to two callers");
     expect_pixels_match(&moved, 7, "the retained frame 0 after transfer");
 
@@ -314,7 +314,7 @@ static void t4_19_handover_moves_or_copies_as_asked(void)
 
     Image out; image_init(&out);
 
-    expect(loader_hand_over_frame(&out, &f0, 1, 1) == 1, "the last-call hand-over failed");
+    expect(loader_hand_over_frame(&out, &f0, true, true), "the last-call hand-over failed");
     expect(out.rgba == original, "the last call copied instead of moving the buffer");
     expect(f0.rgba == NULL, "the context kept the buffer it handed away");
     expect(out.w == 3 && out.h == 2, "the transferred image is %dx%d", out.w, out.h);
@@ -324,12 +324,12 @@ static void t4_19_handover_moves_or_copies_as_asked(void)
     for (int i = 0; i < 6; ++i) f0.rgba[i * 4] = (unsigned char)(i + 100);
     original = f0.rgba;
 
-    expect(loader_hand_over_frame(&out, &f0, 0, 1) == 1, "the streaming hand-over failed");
+    expect(loader_hand_over_frame(&out, &f0, false, true), "the streaming hand-over failed");
     expect(out.rgba != original, "a streaming caller was given the loader's buffer");
     expect(f0.rgba == original, "the context lost frame 0 it should keep for looping");
     expect(memcmp(out.rgba, original, 24) == 0, "the copied frame 0 differs from the stored one");
     /* A caller that caches every frame needs nothing from the context. */
-    expect(loader_hand_over_frame(&out, &f0, 0, 0) == 1, "the non-streaming hand-over failed");
+    expect(loader_hand_over_frame(&out, &f0, false, false), "the non-streaming hand-over failed");
     expect(out.rgba == original, "a frame-caching caller got a copy instead of the buffer");
     expect(f0.rgba == NULL, "the context still holds a frame it transferred");
 
@@ -338,16 +338,16 @@ static void t4_19_handover_moves_or_copies_as_asked(void)
 
     /* image_reuse keeps the buffer when the size is unchanged. */
     Image frame; image_init(&frame);
-    expect(image_reuse(&frame, 4, 4) == 1, "image_reuse could not allocate 4x4");
+    expect(image_reuse(&frame, 4, 4), "image_reuse could not allocate 4x4");
     unsigned char* p = frame.rgba;
-    expect(image_reuse(&frame, 4, 4) == 1 && frame.rgba == p,
+    expect(image_reuse(&frame, 4, 4) && frame.rgba == p,
            "image_reuse reallocated a buffer of the same size");
-    expect(image_reuse(&frame, 5, 4) == 1 && frame.rgba != p,
+    expect(image_reuse(&frame, 5, 4) && frame.rgba != p,
            "image_reuse kept a buffer of the wrong size");
     expect(frame.w == 5 && frame.h == 4, "image_reuse left the size at %dx%d", frame.w, frame.h);
 
     Image dup; image_init(&dup);
-    expect(image_copy(&dup, &frame) == 1, "image_copy failed");
+    expect(image_copy(&dup, &frame), "image_copy failed");
     expect(dup.rgba != frame.rgba && memcmp(dup.rgba, frame.rgba, image_byte_count(&frame)) == 0,
            "image_copy did not copy the pixels");
     image_free(&dup);
@@ -363,11 +363,11 @@ typedef struct CancelCounter {
 
 /* Deterministic: the predicate fires after a fixed number of units of work,
    never after a delay. */
-static int cancel_after_n_calls(void* cookie)
+static bool cancel_after_n_calls(void* cookie)
 {
     CancelCounter* cc = (CancelCounter*)cookie;
     ++cc->calls;
-    return cc->calls >= cc->limit ? 1 : 0;
+    return cc->calls >= cc->limit;
 }
 
 static void expect_cancelled_decode(const char* fixture, int limit)
@@ -381,13 +381,13 @@ static void expect_cancelled_decode(const char* fixture, int limit)
 
     util_set_error("");   /* a cancelled load must leave nothing behind */
 
-    LoadStatus st = open_fixture(fixture, 1, cancel_after_n_calls, &cc, &ctx, &info, &l);
+    LoadStatus st = open_fixture(fixture, true, cancel_after_n_calls, &cc, &ctx, &info, &l);
     if (st == LOAD_OK) {
         if (l->load) st = l->load(ctx, NULL, NULL, cancel_after_n_calls, &cc);
         if (st == LOAD_OK) {
             Image out; image_init(&out);
             FrameInfo fi; fi.index = -1; fi.delay_ms = -1;
-            st = l->first(ctx, &out, 1, &fi, cancel_after_n_calls, &cc);
+            st = l->first(ctx, &out, true, &fi, cancel_after_n_calls, &cc);
             expect(!image_is_valid(&out), "a cancelled decode of %s produced pixels", fixture);
             image_free(&out);
         }
@@ -416,13 +416,13 @@ static void t4_20_cancellation_stops_at_each_unit_of_work(void)
         cc.calls = 0;
         cc.limit = INT_MAX;
 
-        LoadStatus st = open_fixture(fixtures[i], 1, cancel_after_n_calls, &cc, &ctx, &info, &l);
+        LoadStatus st = open_fixture(fixtures[i], true, cancel_after_n_calls, &cc, &ctx, &info, &l);
         if (st == LOAD_OK) {
             if (l->load) st = l->load(ctx, NULL, NULL, cancel_after_n_calls, &cc);
             if (st == LOAD_OK) {
                 Image out; image_init(&out);
                 FrameInfo fi; fi.index = 0; fi.delay_ms = 0;
-                st = l->first(ctx, &out, 1, &fi, cancel_after_n_calls, &cc);
+                st = l->first(ctx, &out, true, &fi, cancel_after_n_calls, &cc);
                 image_free(&out);
             }
             if (ctx) l->close(ctx);
@@ -442,14 +442,15 @@ static void t4_20_cancellation_stops_at_each_unit_of_work(void)
 /* A handler written inside the test: three 4x3 frames, a thumbnail, seeking and
    a raster. It exercises the entry points no compiled decoder implements yet. */
 typedef struct SeqCtx {
-    int   w, h, frames, loops, streaming, next_index;
+    int   w, h, frames, loops, next_index;
+    bool  streaming;
     Image frame0;
     int   sink_calls;
 } SeqCtx;
 
-static int seq_frame(SeqCtx* c, int index, Image* out)
+static bool seq_frame(SeqCtx* c, int index, Image* out)
 {
-    if (!image_reuse(out, c->w, c->h)) return 0;
+    if (!image_reuse(out, c->w, c->h)) return false;
     for (int y = 0; y < c->h; ++y) {
         for (int x = 0; x < c->w; ++x) {
             unsigned char* p = out->rgba + ((size_t)y * (size_t)c->w + (size_t)x) * 4;
@@ -459,7 +460,7 @@ static int seq_frame(SeqCtx* c, int index, Image* out)
             p[3] = 255;
         }
     }
-    return 1;
+    return true;
 }
 
 static LoadStatus seq_open(const char* path, const MediaProbe* probe, const LoaderOptions* opts,
@@ -475,7 +476,7 @@ static LoadStatus seq_open(const char* path, const MediaProbe* probe, const Load
     c->h        = 3;
     c->frames   = 3;
     c->loops    = 2;
-    c->streaming = opts ? opts->stream_frames : 1;
+    c->streaming = opts ? opts->stream_frames : true;
     c->next_index = 0;
     image_init(&c->frame0);
 
@@ -517,7 +518,7 @@ static LoadStatus seq_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_coo
     return LOAD_OK;
 }
 
-static LoadStatus seq_first(LoaderCtx* ctx_, Image* out, int last_call, FrameInfo* info,
+static LoadStatus seq_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo* info,
                             CancelCheckFn cancel, void* cookie)
 {
     (void)cancel; (void)cookie;
@@ -602,14 +603,14 @@ static void t4_21_a_frame_sequence_ends_with_load_end(void)
 
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    LoaderOptions opts; opts.stream_frames = 1;
+    LoaderOptions opts; opts.stream_frames = true;
 
     expect(g_seq_loader.open("", NULL, &opts, NULL, NULL, &ctx, &info) == LOAD_OK,
            "the sequence handler could not open");
     expect(info.frames == 3 && info.loops == 2, "the sequence reports %d frames and %d loops",
            info.frames, info.loops);
-    expect(loader_is_animated(&g_seq_loader) == 1, "a handler with `next` is not animated");
-    expect(loader_decoder_ready(&g_seq_loader) == 1, "the sequence handler is not ready");
+    expect(loader_is_animated(&g_seq_loader), "a handler with `next` is not animated");
+    expect(loader_decoder_ready(&g_seq_loader), "the sequence handler is not ready");
 
     Image img; image_init(&img);
     FrameInfo fi; fi.index = -1; fi.delay_ms = -1;
@@ -712,7 +713,7 @@ static void t4_22_the_sink_owns_what_it_is_handed(void)
     image_init(&g_adopted_thumb);
     g_sink_calls = 0;
 
-    if (open_fixture("seed64.png", 1, NULL, NULL, &ctx, &info, NULL) != LOAD_OK) return;
+    if (open_fixture("seed64.png", true, NULL, NULL, &ctx, &info, NULL) != LOAD_OK) return;
     const Loader* l = loader_find_format(FMT_PNG);
 
     /* A compiled-in decoder has no embedded preview, so the sink is never fired. */
@@ -766,20 +767,20 @@ static void t4_23_capabilities_are_the_declared_entry_points(void)
         NULL, NULL, NULL, NULL, NULL, NULL, NULL
     };
 
-    expect(loader_is_animated(&still_loader) == 0, "a handler without `next` is animated");
-    expect(loader_decoder_ready(&still_loader) == 1, "a handler with open/first/close is not ready");
+    expect(!loader_is_animated(&still_loader), "a handler without `next` is animated");
+    expect(loader_decoder_ready(&still_loader), "a handler with open/first/close is not ready");
 
-    expect(loader_decoder_ready(&vector_loader) == 1, "a raster-only handler is not decodable");
-    expect(loader_is_animated(&vector_loader) == 0, "the raster-only handler animates");
+    expect(loader_decoder_ready(&vector_loader), "a raster-only handler is not decodable");
+    expect(!loader_is_animated(&vector_loader), "the raster-only handler animates");
 
-    expect(loader_is_animated(&walker_loader) == 1, "the walker has no `next`");
-    expect(loader_decoder_ready(&walker_loader) == 0,
+    expect(loader_is_animated(&walker_loader), "the walker has no `next`");
+    expect(!loader_decoder_ready(&walker_loader),
            "a handler with neither `first` nor `raster` cannot decode");
 
-    expect(loader_decoder_ready(&empty_loader) == 0, "an unwired handler reports a decoder");
-    expect(loader_is_animated(&empty_loader) == 0, "an unwired handler reports animation");
-    expect(loader_decoder_ready(NULL) == 0, "no handler is reported as ready");
-    expect(loader_is_animated(NULL) == 0, "no handler is animated");
+    expect(!loader_decoder_ready(&empty_loader), "an unwired handler reports a decoder");
+    expect(!loader_is_animated(&empty_loader), "an unwired handler reports animation");
+    expect(!loader_decoder_ready(NULL), "no handler is reported as ready");
+    expect(!loader_is_animated(NULL), "no handler is animated");
 }
 
 /* ----------------------------------- T4.24 what the media item keeps */
@@ -789,18 +790,18 @@ static void t4_24_the_media_item_carries_what_its_handler_reported(void)
     config_reset();
 
     char* path = fixture_path("seed8.png");
-    expect(media_load(path) == 1, "seed8.png did not load: %s", media_error_text());
+    expect(media_load(path), "seed8.png did not load: %s", media_error_text());
     expect(media_frame_count() == 1, "a still PNG reports %d frames", media_frame_count());
     expect(media_loops() == 1, "a still PNG loops %d times", media_loops());
-    expect(media_is_animated() == 0, "a still PNG is reported as animated");
+    expect(!media_is_animated(), "a still PNG is reported as animated");
     int w = 0, h = 0;
     media_image_size(&w, &h);
     expect(w == 8 && h == 8, "the loaded item is %dx%d", w, h);
     free(path);
 
     path = fixture_path("sample.psd");
-    expect(media_load(path) == 1, "sample.psd did not load: %s", media_error_text());
-    expect(media_frame_count() == 1 && media_is_animated() == 0,
+    expect(media_load(path), "sample.psd did not load: %s", media_error_text());
+    expect(media_frame_count() == 1 && !media_is_animated(),
            "the PSD item reports %d frames and animation %d",
            media_frame_count(), media_is_animated());
     free(path);
@@ -808,8 +809,8 @@ static void t4_24_the_media_item_carries_what_its_handler_reported(void)
     /* Handlers with no decoder: the item has no pixels and says why. */
     path = fixture_path("square.svg");
     media_load(path);
-    expect(media_has_pixels() == 0, "the SVG handler produced pixels");
-    expect(media_is_animated() == 0, "an undecoded SVG is reported as animated");
+    expect(!media_has_pixels(), "the SVG handler produced pixels");
+    expect(!media_is_animated(), "an undecoded SVG is reported as animated");
     expect(media_frame_count() == 0, "an undecoded item reports %d frames", media_frame_count());
     expect(strstr(media_error_text(), "no decoder") != NULL,
            "the SVG error text is \"%s\"", media_error_text());
@@ -817,13 +818,13 @@ static void t4_24_the_media_item_carries_what_its_handler_reported(void)
 
     path = fixture_path("clip.mp4");
     media_load(path);
-    expect(media_has_pixels() == 0, "the video handler produced pixels");
+    expect(!media_has_pixels(), "the video handler produced pixels");
     expect(strstr(media_error_text(), "ffmpeg") != NULL,
            "the video error text is \"%s\"", media_error_text());
     free(path);
 
     media_clear();
-    expect(media_frame_count() == 0 && media_loops() == 0 && media_is_animated() == 0,
+    expect(media_frame_count() == 0 && media_loops() == 0 && !media_is_animated(),
            "media_clear did not reset the handler state");
 }
 
@@ -836,7 +837,7 @@ static void t4_27_a_failed_decode_can_be_tried_again(void)
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
     const Loader* l = NULL;
-    if (open_fixture("truncated.jpg", 1, NULL, NULL, &ctx, &info, &l) != LOAD_OK) return;
+    if (open_fixture("truncated.jpg", true, NULL, NULL, &ctx, &info, &l) != LOAD_OK) return;
 
     expect(info.width == 32 && info.height == 32,
            "the truncated JPEG reports %dx%d from its header", info.width, info.height);
@@ -884,7 +885,7 @@ static void t4_28_a_cancelled_header_read_cancels_the_open(void)
     LoaderInfo info;
     const Loader* l = NULL;
 
-    LoadStatus st = open_fixture("blocks32.jpg", 1, cancel_after_n_calls, &cc,
+    LoadStatus st = open_fixture("blocks32.jpg", true, cancel_after_n_calls, &cc,
                                  &ctx, &info, &l);
 
     expect(st == LOAD_CANCELLED, "a header read stopped by the predicate returned %d",

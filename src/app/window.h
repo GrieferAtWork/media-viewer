@@ -5,14 +5,15 @@
 //
 
 #include <windows.h>
+#include <stdbool.h>
 
 /* --------------------------------------------------------------------------
    window.c - the GDI window: creation, DPI awareness, resizing, fullscreen.
    -------------------------------------------------------------------------- */
 
 /* Creates the window at the client size from config(), scaled to the
-   monitor's DPI. Returns 0 when creation failed (error in util_last_error()). */
-int   window_create(void);
+   monitor's DPI. Returns false when creation failed (error in util_last_error()). */
+bool  window_create(void);
 void  window_close(void);      /* destroys the window: used by self-test mode */
 HWND  window_handle(void);
 
@@ -24,9 +25,9 @@ void  window_set_size(int w, int h);
 /* Convenience: set the client size from logical (96 dpi) pixels. */
 void  window_set_size_logical(int logical_w, int logical_h);
 
-void  window_set_fullscreen(int on);
+void  window_set_fullscreen(bool on);
 void  window_toggle_fullscreen(void);
-int   window_is_fullscreen(void);
+bool  window_is_fullscreen(void);
 
 void  window_monitor_size(int* w, int* h);
 UINT  window_dpi(void);

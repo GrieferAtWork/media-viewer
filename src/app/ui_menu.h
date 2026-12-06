@@ -43,10 +43,10 @@ void ui_menu_draw_item(const DRAWITEMSTRUCT* dis);
 
 /* Where the glyph of entry `index` sits inside that entry (device px, relative
    to the entry's rectangle). */
-int ui_menu_item_glyph(int index, int* x, int* y, int* size);
+bool ui_menu_item_glyph(int index, int* x, int* y, int* size);
 
 /* Post the WM_COMMAND menu item `index` would send, and pump it. */
-int ui_menu_invoke(int index);
+bool ui_menu_invoke(int index);
 
 int ui_menu_show_count(void);               /* how many times it was opened */
 

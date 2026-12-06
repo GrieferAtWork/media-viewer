@@ -36,12 +36,12 @@ static void t0_10_growable_buffer(void)
 
     /* Reserving grows the capacity without touching the length, and repeated
        reservations never shrink it. */
-    expect(buf_reserve(&b, 100) == 1, "buf_reserve(100) failed on a fresh buffer");
+    expect(buf_reserve(&b, 100), "buf_reserve(100) failed on a fresh buffer");
     expect(b.data != NULL && b.cap >= 101 && b.len == 0,
            "buf_reserve(100) gave cap=%lu (need 101) with len=%lu",
            (unsigned long)b.cap, (unsigned long)b.len);
     size_t cap_before = b.cap;
-    expect(buf_reserve(&b, 1) == 1 && b.cap == cap_before,
+    expect(buf_reserve(&b, 1) && b.cap == cap_before,
            "buf_reserve(1) on a %lu-byte capacity reallocated to %lu",
            (unsigned long)cap_before, (unsigned long)b.cap);
 
@@ -172,7 +172,7 @@ static void t0_12_string_duplication(void)
            "heap_dup_w(L\"plain\") gave '%s'", ascii ? ascii : "(null)");
     free(ascii);
 
-    char* uni = heap_dup_w(L"\u00e9\u4e00");   /* é and 一: 2 + 3 UTF-8 bytes */
+    char* uni = heap_dup_w(L"\u00e9\u4e00");   /* Ã© and ä¸€: 2 + 3 UTF-8 bytes */
     expect(uni != NULL && strlen(uni) == 5,
            "heap_dup_w of two non-ASCII code points gave %lu bytes, expected 5",
            uni ? (unsigned long)strlen(uni) : 0);
@@ -209,7 +209,7 @@ static void t0_13_utf8_to_wide(void)
 
     /* UTF-8 in, wide out, UTF-8 out: the bytes come back identical. Written as
        escapes so the source stays readable in any code page. */
-    static const char utf8[] = "\xC3\xA9\xE4\xB8\x80";   /* é + 一 */
+    static const char utf8[] = "\xC3\xA9\xE4\xB8\x80";   /* Ã© + ä¸€ */
     wchar_t* uni = wide_from_utf8(utf8);
     expect(uni != NULL && wcslen(uni) == 2,
            "wide_from_utf8 of a 5-byte UTF-8 name decoded %d wide char(s)",
@@ -364,7 +364,7 @@ static void t0_17_write_read_roundtrip(void)
     static const char payload[] = "line one\r\nline two\r\n\x00\x01\x02\x03\xFF\xFE";
     const size_t payload_len = sizeof(payload) - 1;
 
-    expect(heap_write_file(path, payload, payload_len) == 1,
+    expect(heap_write_file(path, payload, payload_len),
            "heap_write_file('%s') failed: %s", path, util_last_error());
 
     size_t len = 0;
@@ -378,7 +378,7 @@ static void t0_17_write_read_roundtrip(void)
     free(got);
 
     /* Rewriting with zero length truncates the file rather than failing. */
-    expect(heap_write_file(path, NULL, 0) == 1,
+    expect(heap_write_file(path, NULL, 0),
            "heap_write_file('%s', NULL, 0) failed: %s", path, util_last_error());
     len = 1;
     char* empty = heap_read_file(path, &len);
@@ -388,7 +388,7 @@ static void t0_17_write_read_roundtrip(void)
 
     /* A path whose directory does not exist fails cleanly and reports why. */
     util_set_error("");
-    expect(heap_write_file("C:\\definitely-not-here\\t17.bin", "x", 1) == 0,
+    expect(!heap_write_file("C:\\definitely-not-here\\t17.bin", "x", 1),
            "writing into a missing directory reported success");
     expect(util_last_error()[0] != '\0', "the write failure left no error message");
 
@@ -401,7 +401,7 @@ static void t0_18_file_open_read(void)
 {
     char* path = fixture_path("t18_open.txt");
     const char text[] = "The quick brown fox.\n";
-    expect(heap_write_file(path, text, sizeof(text) - 1) == 1,
+    expect(heap_write_file(path, text, sizeof(text) - 1),
            "could not create the fixture '%s': %s", path, util_last_error());
 
     FILE* f = file_open_read(path);
@@ -423,7 +423,7 @@ static void t0_18_file_open_read(void)
     expect(uni_path != NULL, "could not build the unicode fixture path");
 
     static const unsigned char bytes[] = { 0x00, 0x01, 0xFF, 0xFE };
-    expect(uni_path && heap_write_file(uni_path, bytes, sizeof(bytes)) == 1,
+    expect(uni_path && heap_write_file(uni_path, bytes, sizeof(bytes)),
            "could not write the unicode-named fixture: %s", util_last_error());
 
     FILE* g = uni_path ? file_open_read(uni_path) : NULL;

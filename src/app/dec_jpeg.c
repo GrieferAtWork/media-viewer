@@ -69,14 +69,14 @@ typedef struct JpegCtx {
     JpegSource    src;
 
     int           w, h;            /* geometry from the SOF marker              */
-    int           streaming;
-    int           jpeg_open;       /* 1: a decompressor structure is live       */
+    bool          streaming;
+    bool          jpeg_open;       /* true: a decompressor structure is live    */
 
     CancelCheckFn cancel;          /* the predicate of the call in progress     */
     void*         cancel_cookie;
-    int           cancelled;
+    bool          cancelled;
 
-    int           frame0_released; /* 1: frame 0's buffer moved to a caller     */
+    bool          frame0_released; /* true: frame 0's buffer moved to a caller  */
 
     unsigned char* exif;           /* the APP1 TIFF block, if the file has one  */
     size_t        exif_len;
@@ -121,7 +121,7 @@ static boolean jpeg_fill_input(j_decompress_ptr cinfo)
 
     if (c->cancelled) return FALSE;
     if (c->cancel && c->cancel(c->cancel_cookie)) {
-        c->cancelled = 1;
+        c->cancelled = true;
         return FALSE;
     }
     size_t n = fread(s->buffer, 1, sizeof s->buffer, c->file);
@@ -177,7 +177,7 @@ static void jpeg_end_stream(JpegCtx* c)
 {
     if (c->jpeg_open) {
         jpeg_destroy_decompress(&c->jpeg);
-        c->jpeg_open = 0;
+        c->jpeg_open = false;
     }
 }
 
@@ -196,12 +196,12 @@ static void jpeg_release(JpegCtx* c)
 
 /* (Re)start the stream: drop the decompressor, rewind the handle, attach the
    byte source, read the header. The caller guards this with setjmp. */
-static int jpeg_stream_start(JpegCtx* c)
+static bool jpeg_stream_start(JpegCtx* c)
 {
     jpeg_end_stream(c);
     if (fseek(c->file, 0, SEEK_SET) != 0) {
         error_set(&c->message, "could not rewind \"%s\"", c->path);
-        return 0;
+        return false;
     }
 
     jpeg_std_error(&c->err.pub);
@@ -220,7 +220,7 @@ static int jpeg_stream_start(JpegCtx* c)
     c->src.pub.term_source       = jpeg_term_source;
     c->jpeg.src = (struct jpeg_source_mgr*)&c->src;
 
-    c->jpeg_open = 1;
+    c->jpeg_open = true;
 
     /* EXIF markers are kept: the embedded preview is read during the header pass. */
     jpeg_save_markers(&c->jpeg, JPEG_APP0 + 1, 65535);
@@ -229,18 +229,18 @@ static int jpeg_stream_start(JpegCtx* c)
         /* A cancelled header read carries no error text. */
         if (!c->cancelled)
             error_set(&c->message, "the JPEG header is not readable");
-        return 0;
+        return false;
     }
 
     c->w = (int)c->jpeg.image_width;
     c->h = (int)c->jpeg.image_height;
     if (c->w <= 0 || c->h <= 0) {
         error_set(&c->message, "libjpeg read the JPEG as %dx%d", c->w, c->h);
-        return 0;
+        return false;
     }
 
     capture_exif(c);
-    return 1;
+    return true;
 }
 
 /* One libjpeg row becomes four bytes per pixel here. */
@@ -284,77 +284,77 @@ static void widen_row(unsigned char* dst, const JSAMPLE* src, int w, int comps)
 typedef struct Tiff {
     const unsigned char* d;
     size_t               len;
-    int                  big_endian;
+    bool                 big_endian;
 } Tiff;
 
-static int tiff_u16(const Tiff* t, size_t at, unsigned int* out)
+static bool tiff_u16(const Tiff* t, size_t at, unsigned int* out)
 {
-    if (at + 2 > t->len) return 0;
+    if (at + 2 > t->len) return false;
     *out = t->big_endian ? ((unsigned int)t->d[at] << 8) | t->d[at + 1]
                          : ((unsigned int)t->d[at + 1] << 8) | t->d[at];
-    return 1;
+    return true;
 }
 
-static int tiff_u32(const Tiff* t, size_t at, size_t* out)
+static bool tiff_u32(const Tiff* t, size_t at, size_t* out)
 {
-    if (at + 4 > t->len) return 0;
+    if (at + 4 > t->len) return false;
     unsigned int a = t->d[at], b = t->d[at + 1], c = t->d[at + 2], d = t->d[at + 3];
     if (t->big_endian) *out = ((size_t)a << 24) | ((size_t)b << 16) | ((size_t)c << 8) | d;
     else               *out = ((size_t)d << 24) | ((size_t)c << 16) | ((size_t)b << 8) | a;
-    return 1;
+    return true;
 }
 
-static int ifd_embedded_jpeg(const Tiff* t, size_t ifd_at, size_t* out_off, size_t* out_len)
+static bool ifd_embedded_jpeg(const Tiff* t, size_t ifd_at, size_t* out_off, size_t* out_len)
 {
     unsigned int count;
-    if (!tiff_u16(t, ifd_at, &count) || count > 256) return 0;
+    if (!tiff_u16(t, ifd_at, &count) || count > 256) return false;
 
     unsigned int compression = 0;
     size_t off = 0, len = 0;
-    int have_off = 0, have_len = 0;
+    bool have_off = false, have_len = false;
 
     for (unsigned int i = 0; i < count; ++i) {
         size_t entry = ifd_at + 2 + (size_t)i * 12;
         unsigned int tag, type;
-        if (!tiff_u16(t, entry, &tag) || !tiff_u16(t, entry + 2, &type)) return 0;
+        if (!tiff_u16(t, entry, &tag) || !tiff_u16(t, entry + 2, &type)) return false;
 
         unsigned int value;
         if (type == 1) {                        /* one SHORT in the first two bytes */
-            if (!tiff_u16(t, entry + 8, &value)) return 0;
+            if (!tiff_u16(t, entry + 8, &value)) return false;
         } else if (type == 4) {                 /* one LONG in the first four bytes  */
             size_t wide;
-            if (!tiff_u32(t, entry + 8, &wide) || wide > 0xffffffffu) return 0;
+            if (!tiff_u32(t, entry + 8, &wide) || wide > 0xffffffffu) return false;
             value = (unsigned int)wide;
         } else {
             continue;                           /* stored elsewhere: not a thumbnail */
         }
 
         if (tag == 0x0103)      compression = value;
-        else if (tag == 0x0111) { off   = value; have_off = 1; }
-        else if (tag == 0x0117) { len   = value; have_len = 1; }
+        else if (tag == 0x0111) { off   = value; have_off = true; }
+        else if (tag == 0x0117) { len   = value; have_len = true; }
     }
 
-    if (compression != 6 || !have_off || !have_len) return 0;
-    if (off >= t->len || len > t->len - off) return 0;
+    if (compression != 6 || !have_off || !have_len) return false;
+    if (off >= t->len || len > t->len - off) return false;
     *out_off = off;
     *out_len = len;
-    return 1;
+    return true;
 }
 
-static int exif_preview_location(const unsigned char* data, size_t len,
-                                 size_t* out_off, size_t* out_len)
+static bool exif_preview_location(const unsigned char* data, size_t len,
+                                  size_t* out_off, size_t* out_len)
 {
-    Tiff t; t.d = data; t.len = len; t.big_endian = 0;
+    Tiff t; t.d = data; t.len = len; t.big_endian = false;
 
-    if (len < 8) return 0;
-    if (data[0] == 'M' && data[1] == 'M') t.big_endian = 1;
-    else if (data[0] != 'I' || data[1] != 'I') return 0;
+    if (len < 8) return false;
+    if (data[0] == 'M' && data[1] == 'M') t.big_endian = true;
+    else if (data[0] != 'I' || data[1] != 'I') return false;
 
     unsigned int magic;
-    if (!tiff_u16(&t, 2, &magic) || magic != 42) return 0;
+    if (!tiff_u16(&t, 2, &magic) || magic != 42) return false;
 
     size_t ifd0;
-    if (!tiff_u32(&t, 4, &ifd0) || ifd0 + 2 > len) return 0;
+    if (!tiff_u32(&t, 4, &ifd0) || ifd0 + 2 > len) return false;
 
     size_t candidates[3];
     int n = 0;
@@ -380,15 +380,15 @@ static int exif_preview_location(const unsigned char* data, size_t len,
     }
 
     for (int i = 0; i < n; ++i)
-        if (ifd_embedded_jpeg(&t, candidates[i], out_off, out_len)) return 1;
+        if (ifd_embedded_jpeg(&t, candidates[i], out_off, out_len)) return true;
 
-    return 0;
+    return false;
 }
 
 typedef struct PreviewErr {
     struct jpeg_error_mgr pub;
     jmp_buf               jump;
-    int                   cancelled;
+    bool                   cancelled;
 } PreviewErr;
 
 static void preview_fail(j_common_ptr cinfo)
@@ -401,7 +401,7 @@ static void preview_fail(j_common_ptr cinfo)
 typedef struct PreviewDecode {
     Image          px;
     unsigned char* scratch;
-    int            cancelled;
+    bool           cancelled;
 } PreviewDecode;
 
 /* -1 cancelled, 0 nothing usable, 1: *out holds the preview pixels. */
@@ -419,7 +419,7 @@ static int jpeg_preview_from_exif(JpegCtx* c, Image* out,
 
     struct jpeg_decompress_struct jpeg;
     PreviewErr err;
-    err.cancelled = 0;
+    err.cancelled = false;
     jpeg.err = jpeg_std_error(&err.pub);
     err.pub.error_exit   = preview_fail;
     err.pub.emit_message = jpeg_silent;
@@ -472,7 +472,7 @@ static int jpeg_preview_from_exif(JpegCtx* c, Image* out,
 
     int y = 0;
     while (y < h) {
-        if (cancel && cancel(cancel_cookie)) { pd->cancelled = 1; break; }
+        if (cancel && cancel(cancel_cookie)) { pd->cancelled = true; break; }
 
         int block = h - y;
         if (block > JPEG_ROW_BLOCK) block = JPEG_ROW_BLOCK;
@@ -510,7 +510,7 @@ static int jpeg_frame0(JpegCtx* c, CancelCheckFn cancel, void* cancel_cookie)
 
     c->cancel        = cancel;
     c->cancel_cookie = cancel_cookie;
-    c->cancelled     = 0;
+    c->cancelled     = false;
     c->scratch       = NULL;
 
     /* The guard unwinds the stream, the scratch rows and frame 0. The scratch
@@ -562,7 +562,7 @@ static int jpeg_frame0(JpegCtx* c, CancelCheckFn cancel, void* cancel_cookie)
     int y = 0;
     while (y < out_h) {
         if (c->cancel && c->cancel(c->cancel_cookie)) {
-            c->cancelled = 1;
+            c->cancelled = true;
             break;
         }
         int n = out_h - y;
@@ -627,7 +627,7 @@ LoadStatus dec_jpeg_open(const char* path, const MediaProbe* probe,
     }
 
     c->file      = file;
-    c->streaming = opts ? opts->stream_frames : 1;
+    c->streaming = opts ? opts->stream_frames : true;
     image_init(&c->frame0);
 
     /* The cancel predicate is installed before the first read. */
@@ -692,7 +692,7 @@ LoadStatus dec_jpeg_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_cooki
     return LOAD_OK;
 }
 
-LoadStatus dec_jpeg_first(LoaderCtx* ctx_, Image* out, int last_call, FrameInfo* info,
+LoadStatus dec_jpeg_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo* info,
                           CancelCheckFn cancel, void* cancel_cookie)
 {
     JpegCtx* c = (JpegCtx*)ctx_;
@@ -709,7 +709,7 @@ LoadStatus dec_jpeg_first(LoaderCtx* ctx_, Image* out, int last_call, FrameInfo*
         util_set_error("out of memory for the first frame of \"%s\"", c->path);
         return LOAD_ERROR;
     }
-    if (!image_is_valid(&c->frame0)) c->frame0_released = 1;
+    if (!image_is_valid(&c->frame0)) c->frame0_released = true;
 
     if (info) {
         info->index    = 0;

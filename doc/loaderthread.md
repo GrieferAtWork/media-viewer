@@ -89,7 +89,7 @@ a stage and repaints.
 
 `decode_cancel` is the predicate every decoder consults at each unit of work
 (JPEG refills and 32-row blocks, stb 4096-byte refills, PNG refills). It returns
-1 when the request is no longer the active one, and arms the overlay once the
+true when the request is no longer the active one, and arms the overlay once the
 request's elapsed time passes `LOADER_OVERLAY_MS`. The timer is therefore read
 *inside* the decode - no timer thread, no polling, and a decode that finishes in
 under 10 ms never arms anything. `g_overlay` is a hot flag set with
@@ -110,7 +110,7 @@ loader_wait_terminal(r,ms);    loader_wait_loaded(r,ms);
 loader_wait_thumbnail(r,ms);   loader_wait_overlay(r,ms);
 ```
 
-They return 1 when the state is reached. The timeout is a safety net, not a
+They return true when the state is reached. The timeout is a safety net, not a
 sleep: in a correct run the predicate is true long before it.
 
 ## Locking

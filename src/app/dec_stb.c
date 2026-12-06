@@ -38,7 +38,7 @@ typedef struct StbStream {
     FILE*         file;
     CancelCheckFn cancel;
     void*         cookie;
-    int           cancelled;
+    bool          cancelled;
 } StbStream;
 
 static int stb_stream_read(void* user, char* data, int size)
@@ -54,7 +54,7 @@ static int stb_stream_read(void* user, char* data, int size)
     while (got < (size_t)size) {
         if (s->cancelled) return (int)got;
         if (s->cancel && s->cancel(s->cookie)) {
-            s->cancelled = 1;
+            s->cancelled = true;
             return (int)got;
         }
 
@@ -87,7 +87,7 @@ typedef struct StbCtx {
     MediaFormat format;      /* the format the probe routed this file to */
     FILE*       file;        /* left open: stb reads the bytes as it decodes */
     int         w, h;        /* geometry read from the header */
-    int         streaming;   /* LoaderOptions.stream_frames: the caller streams frames */
+    bool        streaming;   /* LoaderOptions.stream_frames: the caller streams frames */
     Image       frame0;      /* decoded frame 0, owned by the context until handed over */
 
     /* PSD only: where Photoshop's flattened preview plane starts. preview_at is
@@ -107,7 +107,7 @@ static int stb_frame0(StbCtx* c, CancelCheckFn cancel, void* cancel_cookie)
     s.file      = c->file;
     s.cancel    = cancel;
     s.cookie    = cancel_cookie;
-    s.cancelled = 0;
+    s.cancelled = false;
 
     if (fseek(c->file, 0, SEEK_SET) != 0) {
         util_set_error("could not read \"%s\"", c->path);
@@ -149,21 +149,21 @@ static int stb_frame0(StbCtx* c, CancelCheckFn cancel, void* cancel_cookie)
    is therefore not located here. The preview carries no dimensions of its own:
    it uses the image's. */
 
-static int read_be32(FILE* f, long long* out)
+static bool read_be32(FILE* f, long long* out)
 {
     unsigned char b[4];
-    if (fread(b, 1, 4, f) != 4) return 0;
+    if (fread(b, 1, 4, f) != 4) return false;
     *out = ((long long)b[0] << 24) | ((long long)b[1] << 16)
          | ((long long)b[2] << 8)  | (long long)b[3];
-    return 1;
+    return true;
 }
 
-static int read_be16(FILE* f, int* out)
+static bool read_be16(FILE* f, int* out)
 {
     unsigned char b[2];
-    if (fread(b, 1, 2, f) != 2) return 0;
+    if (fread(b, 1, 2, f) != 2) return false;
     *out = (b[0] << 8) | b[1];
-    return 1;
+    return true;
 }
 
 /* Records where the preview plane starts. 0 when the file has none (or when it
@@ -311,7 +311,7 @@ LoadStatus dec_stb_open(const char* path, const MediaProbe* probe,
 
     c->file      = file;
     c->format    = probe ? probe->format : FMT_UNKNOWN;
-    c->streaming = opts ? opts->stream_frames : 1;
+    c->streaming = opts ? opts->stream_frames : true;
     image_init(&c->frame0);
 
     /* Header only: dimensions and channel count, no pixel data. The stream read
@@ -320,7 +320,7 @@ LoadStatus dec_stb_open(const char* path, const MediaProbe* probe,
     s.file      = file;
     s.cancel    = cancel;
     s.cookie    = cancel_cookie;
-    s.cancelled = 0;
+    s.cancelled = false;
 
     stbi_info_res r = stbi_info2_from_callbacks(&g_stb_io, &s);
     if (s.cancelled) {
@@ -374,7 +374,7 @@ LoadStatus dec_stb_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_cookie
     return r ? LOAD_OK : LOAD_ERROR;
 }
 
-LoadStatus dec_stb_first(LoaderCtx* ctx_, Image* out, int last_call, FrameInfo* info,
+LoadStatus dec_stb_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo* info,
                          CancelCheckFn cancel, void* cancel_cookie)
 {
     StbCtx* c = (StbCtx*)ctx_;

@@ -51,7 +51,7 @@ void image_free(Image* im)
 long long image_live_buffers(void) { return g_live_buffers; }
 size_t    image_live_bytes(void)   { return g_live_bytes; }
 
-int image_is_valid(const Image* im)
+bool image_is_valid(const Image* im)
 {
     return im && im->w > 0 && im->h > 0 && im->rgba != NULL;
 }
@@ -62,15 +62,15 @@ size_t image_byte_count(const Image* im)
     return (size_t)im->w * (size_t)im->h * 4;
 }
 
-int image_set(Image* im, int w, int h, unsigned char* rgba)
+bool image_set(Image* im, int w, int h, unsigned char* rgba)
 {
-    if (!im) { free(rgba); return 0; }
+    if (!im) { free(rgba); return false; }
 
     if (w <= 0 || h <= 0 || !rgba) {
         free(rgba);
         image_free(im);
         util_set_error("decoder produced an image of %dx%d", w, h);
-        return 0;
+        return false;
     }
 
     image_free(im);
@@ -78,48 +78,48 @@ int image_set(Image* im, int w, int h, unsigned char* rgba)
     im->h = h;
     im->rgba = rgba;
     account_hold(w, h);
-    return 1;
+    return true;
 }
 
-int image_alloc(Image* im, int w, int h)
+bool image_alloc(Image* im, int w, int h)
 {
-    if (!im || w <= 0 || h <= 0) return 0;
+    if (!im || w <= 0 || h <= 0) return false;
 
     unsigned char* px = (unsigned char*)heap_alloc_zero((size_t)w * (size_t)h * 4);
     if (!px) {
         util_set_error("out of memory for a %dx%d image", w, h);
-        return 0;
+        return false;
     }
     return image_set(im, w, h, px);
 }
 
-int image_reuse(Image* im, int w, int h)
+bool image_reuse(Image* im, int w, int h)
 {
-    if (!im) return 0;
-    if (image_is_valid(im) && im->w == w && im->h == h) return 1;   /* same size: keep the buffer */
+    if (!im) return false;
+    if (image_is_valid(im) && im->w == w && im->h == h) return true;   /* same size: keep the buffer */
     return image_alloc(im, w, h);
 }
 
-int image_copy(Image* dst, const Image* src)
+bool image_copy(Image* dst, const Image* src)
 {
-    if (!dst) return 0;
+    if (!dst) return false;
     if (!image_is_valid(src)) {
         image_free(dst);
-        return 0;
+        return false;
     }
-    if (!image_reuse(dst, src->w, src->h)) return 0;
+    if (!image_reuse(dst, src->w, src->h)) return false;
     memcpy(dst->rgba, src->rgba, image_byte_count(src));
-    return 1;
+    return true;
 }
 
-int image_px(const Image* im, int x, int y, int* r, int* g, int* b, int* a)
+bool image_px(const Image* im, int x, int y, int* r, int* g, int* b, int* a)
 {
-    if (!image_is_valid(im) || x < 0 || y < 0 || x >= im->w || y >= im->h) return 0;
+    if (!image_is_valid(im) || x < 0 || y < 0 || x >= im->w || y >= im->h) return false;
 
     size_t i = ((size_t)y * (size_t)im->w + (size_t)x) * 4;
     if (r) *r = im->rgba[i + 0];
     if (g) *g = im->rgba[i + 1];
     if (b) *b = im->rgba[i + 2];
     if (a) *a = im->rgba[i + 3];
-    return 1;
+    return true;
 }

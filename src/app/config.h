@@ -5,6 +5,7 @@
 //
 
 #include <stddef.h>
+#include <stdbool.h>
 #include <windows.h>
 #include "input.h"     /* Command enum: keyboard bindings live in the config */
 
@@ -62,7 +63,7 @@ typedef struct Config {
     unsigned char text_fg[3];         /* status / error text                */
     unsigned char media_bg[3];        /* solid "media background" colour    */
     MediaBgMode media_bg_mode;      /* checkerboard (default) or solid    */
-    int media_bg_alias;               /* 1: media_bg tracks display_bg      */
+    bool media_bg_alias;              /* true: media_bg tracks display_bg   */
     int checker_tile;                 /* logical px per checkerboard tile   */
 
     /* Geometry and fonts, in logical (96 dpi) pixels. */
@@ -78,32 +79,32 @@ typedef struct Config {
     char* ui_font_name;
 
     /* Behaviour. */
-    int fullscreen_hides_bar;
+    bool fullscreen_hides_bar;
     BarVisibility bar_visibility;   /* never / video+animation / always     */
     ZoomMode default_zoom;
     double zoom_step;
-    int autoplay;
-    int enable_images;
-    int enable_videos;
-    int enable_text;
+    bool autoplay;
+    bool enable_images;
+    bool enable_videos;
+    bool enable_text;
     SplitLayout split_layout;
     double split_separator;           /* 0.0 = left/top, 1.0 = right/bottom */
-    int watch_changes;
-    int remember_position;          /* remembers position *and* size        */
-    int window_position_known;      /* 0: window-x/window-y are placeholders */
+    bool watch_changes;
+    bool remember_position;           /* remembers position *and* size        */
+    bool window_position_known;       /* false: window-x/window-y are placeholders */
     int window_x;                   /* outer window origin, valid when known */
     int window_y;
     ScaleMethod upscale_image;
     ScaleMethod downscale_image;
     ScaleMethod upscale_video;
     ScaleMethod downscale_video;
-    int loop_vieworder;
-    int loop_videos;
-    int loop_animations;
-    int pan_beyond_edges;
-    int preload_prev;
-    int preload_next;
-    int stream_animations;
+    bool loop_vieworder;
+    bool loop_videos;
+    bool loop_animations;
+    bool pan_beyond_edges;
+    bool preload_prev;
+    bool preload_next;
+    bool stream_animations;
 
     /* VK code bound to each command (0 = unbound). */
     int bindings[CMD_COUNT];
@@ -129,30 +130,30 @@ void config_reset(void);
 const char* config_path(void);
 void        config_set_path(const char* path);
 
-/* Load from config_path(). Returns 1 if a file was read, 0 if it was absent.
+/* Load from config_path(). true when a file was read, false when it was absent.
    A missing file is not an error: defaults simply stay in effect. */
-int  config_load(void);
-int  config_load_file(const char* path);
+bool  config_load(void);
+bool  config_load_file(const char* path);
 
-/* Write the .ini. Returns 1 if a file was written, 0 if nothing changed. */
-int  config_save(void);
-int  config_dirty(void);
+/* Write the .ini. true when a file was written, false when nothing changed. */
+bool  config_save(void);
+bool  config_dirty(void);
 
 /* Set a key from text, exactly as the .ini parser would. Invalid text is
-   rejected (previous value kept) and a warning is recorded. Returns 1 on
-   success. Unknown keys are ignored (also warned about). */
-int  config_set(const char* key, const char* value);
-int  config_set_int(const char* key, long long value);
-int  config_set_bool(const char* key, int value);
-int  config_set_double(const char* key, double value);
-int  config_set_colour(const char* key, int r, int g, int b);
+   rejected (previous value kept) and a warning is recorded. true on success.
+   Unknown keys are ignored (also warned about). */
+bool  config_set(const char* key, const char* value);
+bool  config_set_int(const char* key, long long value);
+bool  config_set_bool(const char* key, bool value);
+bool  config_set_double(const char* key, double value);
+bool  config_set_colour(const char* key, int r, int g, int b);
 
 /* Lookups: canonical text of the current value (heap string, caller frees)
    and of the documented default. */
 char*         config_value_text(const char* key);
 const char* config_default_text(const char* key);
 int         config_key_count(void);
-int         config_key_exists(const char* key);
+bool        config_key_exists(const char* key);
 
 /* Canonical .ini text of the current config (heap string, caller frees). */
 char* config_serialize(void);
@@ -168,9 +169,9 @@ void        config_clear_warnings(void);
 void config_note_window_position(int x, int y);
 void config_note_window_size(int logical_w, int logical_h);
 
-/* 1 when an outer origin has actually been recorded (window-x/window-y are
-   only written to the .ini in that case), 0 when they are placeholders. */
-int config_window_position_known(void);
+/* true when an outer origin has actually been recorded (window-x/window-y are
+   only written to the .ini in that case), false when they are placeholders. */
+bool config_window_position_known(void);
 
 void config_shutdown(void);
 

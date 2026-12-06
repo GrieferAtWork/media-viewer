@@ -73,16 +73,16 @@ const Loader* loader_find_format(MediaFormat fmt)
     return NULL;
 }
 
-int loader_is_animated(const Loader* l) { return l && l->next ? 1 : 0; }
+bool loader_is_animated(const Loader* l) { return l && l->next; }
 
-int loader_decoder_ready(const Loader* l)
+bool loader_decoder_ready(const Loader* l)
 {
-    return l && l->open && l->close && (l->first || l->raster) ? 1 : 0;
+    return l && l->open && l->close && (l->first || l->raster);
 }
 
-int loader_hand_over_frame(Image* out, Image* frame0, int last_call, int streaming)
+bool loader_hand_over_frame(Image* out, Image* frame0, bool last_call, bool streaming)
 {
-    if (!out || !image_is_valid(frame0)) return 0;
+    if (!out || !image_is_valid(frame0)) return false;
 
     if (last_call || !streaming) {
         /* Frame 0 moves to the caller. */
@@ -92,11 +92,11 @@ int loader_hand_over_frame(Image* out, Image* frame0, int last_call, int streami
         out->rgba   = frame0->rgba;
         frame0->rgba = NULL;
         frame0->w   = frame0->h = 0;
-        return 1;
+        return true;
     }
 
     /* The context keeps frame 0 for the loop; the caller's buffer is refilled. */
-    if (!image_reuse(out, frame0->w, frame0->h)) return 0;
+    if (!image_reuse(out, frame0->w, frame0->h)) return false;
     memcpy(out->rgba, frame0->rgba, image_byte_count(frame0));
-    return 1;
+    return true;
 }

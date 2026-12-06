@@ -157,7 +157,7 @@ band **shrinks the buttons** (down to `BUTTON_MIN_LOGICAL` = 24 logical px) and,
 when even that does not fit, drops the controls at the end of the band - Volume,
 then Zoom-, Zoom+, Zoom, then Seek, Play/Pause, Fullscreen, Next, Prev - keeping
 navigation. `ui_bar_control_geometry(id, ...)` reports the box the last layout
-gave a control, 0 when the control is not in the band. Scrollbars share whatever
+gave a control, false when the control is not in the band. Scrollbars share whatever
 width is left after the buttons. `normalize()` guarantees
 `bar-height >= button-height + 2*bar-pad`, so a band can only be clamped by the
 window itself, never by the config.
@@ -166,7 +166,7 @@ The bar also holds the play state: `ui_bar_restart_play_state()` - called by the
 media model when the file on screen changes - sets it from the `autoplay` config,
 `ui_bar_toggle_play_pause()` flips it (a single click on the media does the same)
 and the Play/Pause button's label follows it. Only animated media has a playing
-state - `ui_bar_playable()` is 0 for a still image or text, and the toggle then
+state - `ui_bar_playable()` is false for a still image or text, and the toggle then
 changes nothing. A preview of the same file promoted to the full media is not a
 new file, so what the user chose for it survives that promotion. Seek and volume
 are kept both in the bar and on the scrollbar (`SBM_SETRANGE`/`SBM_SETPOS`),
@@ -179,7 +179,7 @@ Whether a control is shown is its `WS_VISIBLE` **style bit** - `IsWindowVisible(
 reports false for every child of a window that has never been `ShowWindow`'d, so
 the style bit is what both the app and the tests check. `ui_bar_shutdown()` (on
 `window_close()`) clears every control's `HWND`, so `ui_click_button()` on a
-control of a closed window returns 0.
+control of a closed window returns false.
 
 ## Right-click menu and input dispatch
 

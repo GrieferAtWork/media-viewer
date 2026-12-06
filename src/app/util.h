@@ -6,6 +6,7 @@
 
 #include <windows.h>
 #include <stddef.h>
+#include <stdbool.h>
 #include <stdarg.h>
 #include <stdio.h>
 
@@ -22,7 +23,7 @@ typedef struct Buf {
 } Buf;
 
 void  buf_init(Buf* b);
-int   buf_reserve_dbg(Buf* b, size_t needed LEAK_DBG__PARAMS); /* 0 on allocation failure */
+bool  buf_reserve_dbg(Buf* b, size_t needed LEAK_DBG__PARAMS); /* false on allocation failure */
 #define buf_reserve(b, needed) buf_reserve_dbg(b, needed LEAK_DBG__HERE)
 void  buf_append_dbg(Buf* b, const void* src, size_t n LEAK_DBG__PARAMS);
 #define buf_append(b, src, n) buf_append_dbg(b, src, n LEAK_DBG__HERE)
@@ -65,16 +66,16 @@ char* heap_read_file_dbg(const char* path, size_t* out_len LEAK_DBG__PARAMS); /*
 #define heap_read_file(p, out_len) heap_read_file_dbg(p, out_len LEAK_DBG__HERE)
 char* heap_read_file_head_dbg(const char* path, size_t max_bytes, size_t* out_len LEAK_DBG__PARAMS);
 #define heap_read_file_head(p, max, out_len) heap_read_file_head_dbg(p, max, out_len LEAK_DBG__HERE)
-int   heap_write_file(const char* path, const void* data, size_t len);
+bool  heap_write_file(const char* path, const void* data, size_t len);
 
 /* Opens a file for reading from a UTF-8 path. NULL on failure; the message is in
    the calling thread's last-error slot. */
 FILE* file_open_read(const char* path);
 
 /* PNG dump helper (stb_image_write). rgba is w*h*4 bytes. */
-int write_png_rgba(const char* path, int w, int h, const unsigned char* rgba);
-int write_bmp_rgb(const char* path, int w, int h, const unsigned char* rgb);
-int write_jpg_rgb(const char* path, int w, int h, const unsigned char* rgb, int quality);
+bool write_png_rgba(const char* path, int w, int h, const unsigned char* rgba);
+bool write_bmp_rgb(const char* path, int w, int h, const unsigned char* rgb);
+bool write_jpg_rgb(const char* path, int w, int h, const unsigned char* rgb, int quality);
 
 /* --------------------------------------------------------------------------
    Errors. Each error is a heap string in a slot the caller owns.
@@ -95,8 +96,8 @@ void        util_thread_shutdown(void);     /* release the calling thread's slot
 void        show_messagebox(const char* fmt, ...);
 
 /* Attaches the console of the process that launched this GUI-subsystem process.
-    Returns 1 when output has somewhere to go. */
-int         util_attach_console(void);
+    Returns true when output has somewhere to go. */
+bool        util_attach_console(void);
 
 /* --------------------------------------------------------------------------
    Performance tracing.
@@ -108,7 +109,7 @@ int         util_attach_console(void);
    The log is opened by the first trace. The handle and the preceding timestamp
    are guarded by a lock.
    -------------------------------------------------------------------------- */
-extern int perf_trace_enabled;
+extern bool perf_trace_enabled;
 
 void perf_trace_start(void);   /* anchor the clock at process start */
 void perf_trace_close(void);   /* flush and release the log file */
@@ -141,14 +142,14 @@ void     perf_span_end_impl(PerfSpan span, const char* file, int line,
 void debug_runtime_setup(void);
 
 #ifdef _DEBUG
-/* Returns 1 if the CRT heap is consistent, 0 if it is damaged. */
-int  debug_heap_check(void);
+/* Returns true when the CRT heap is consistent, false when it is damaged. */
+bool  debug_heap_check(void);
 
-/* Returns 1 when there are no leaks, 0 when leaks were reported. */
-int  debug_dump_leaks(void);
+/* Returns true when there are no leaks, false when leaks were reported. */
+bool  debug_dump_leaks(void);
 #else
-#define debug_heap_check()     1
-#define debug_dump_leaks()     1
+#define debug_heap_check()     true
+#define debug_dump_leaks()     true
 #endif
 
 /* DPI-aware pixel sizing helper: logical (96dpi) value -> device pixels. */

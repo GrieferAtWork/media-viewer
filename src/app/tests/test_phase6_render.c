@@ -425,7 +425,7 @@ static void t6_32_empty_area_cancels_refinement(void)
     ui_invalidate();
 
     int rx0, ry0, rx1, ry1;
-    expect(media_refine_range(&rx0, &ry0, &rx1, &ry1) == 1,
+    expect(media_refine_range(&rx0, &ry0, &rx1, &ry1),
            "the interrupted pass has no rows left outstanding");
     expect(ry0 == y0 && ry1 == y1, "the outstanding pass covers rows %d..%d, expected %d..%d",
            ry0, ry1, y0, y1);
@@ -437,7 +437,7 @@ static void t6_32_empty_area_cancels_refinement(void)
     ui_invalidate();
     input_pump();
 
-    expect(media_refine_range(&rx0, &ry0, &rx1, &ry1) == 0,
+    expect(!media_refine_range(&rx0, &ry0, &rx1, &ry1),
            "the composite left rows %d..%d queued for a %d-row client area",
            ry0, ry1, band);
 
@@ -457,7 +457,7 @@ static void t6_33_refine_clipped_to_the_buffer(void)
     ui_invalidate();
 
     int x0, y0, x1, y1;
-    expect(media_refine_range(&x0, &y0, &x1, &y1) == 1,
+    expect(media_refine_range(&x0, &y0, &x1, &y1),
            "the interrupted pass has no rows left outstanding");
     expect(x1 - x0 == 640, "the outstanding rows span columns %d..%d", x0, x1);
 
@@ -474,9 +474,9 @@ static void t6_33_refine_clipped_to_the_buffer(void)
            y0, cells, narrow);
 
     size_t past = (size_t)(y0 + 1) * (size_t)narrow * 4;
-    int overrun = 0;
+    bool overrun = false;
     for (size_t i = past; i < bytes; ++i)
-        if (bits[i] != 0x5A) { overrun = 1; break; }
+        if (bits[i] != 0x5A) { overrun = true; break; }
     expect(!overrun, "refining row %d wrote %d bytes past the end of its row",
            y0, y0);
 

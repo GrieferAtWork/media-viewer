@@ -38,8 +38,8 @@ static int g_click_count = 0, g_drag_count = 0;
 static int g_last_click_x = 0, g_last_click_y = 0;
 
 /* A press is a click unless the pointer moves while it is held down. */
-static int g_button_down = 0;
-static int g_drag_active = 0;
+static bool g_button_down = false;
+static bool g_drag_active = false;
 static int g_drag_x0 = 0, g_drag_y0 = 0, g_drag_x1 = 0, g_drag_y1 = 0;
 
 int input_command_exec_count(Command cmd)
@@ -55,7 +55,7 @@ int input_click_count(void)    { return g_click_count; }
 int input_drag_count(void)     { return g_drag_count; }
 int input_last_click_x(void)   { return g_last_click_x; }
 int input_last_click_y(void)   { return g_last_click_y; }
-int input_drag_active(void)    { return g_drag_active; }
+bool input_drag_active(void)    { return g_drag_active; }
 int input_drag_start_x(void)   { return g_drag_x0; }
 int input_drag_start_y(void)   { return g_drag_y0; }
 int input_drag_end_x(void)     { return g_drag_x1; }
@@ -71,7 +71,7 @@ void input_execute_command(Command cmd)
 
     switch (cmd) {
         case CMD_TOGGLE_FULLSCREEN: window_toggle_fullscreen(); break;
-        case CMD_EXIT_FULLSCREEN:   window_set_fullscreen(0); break;
+        case CMD_EXIT_FULLSCREEN:   window_set_fullscreen(false); break;
         case CMD_PREV:              media_go_prev(); break;
         case CMD_NEXT:              media_go_next(); break;
         case CMD_SHOW_IN_EXPLORER:  show_in_explorer(NULL);   break;
@@ -142,7 +142,7 @@ void input_handle_mouse_move(int x, int y)
 
     if (!g_button_down) return;
 
-    if (x != g_drag_x0 || y != g_drag_y0) g_drag_active = 1;
+    if (x != g_drag_x0 || y != g_drag_y0) g_drag_active = true;
     if (g_drag_active) {
         /* The media follows the pointer: every move shifts it by the distance
            the pointer travelled. */
@@ -180,7 +180,7 @@ void input_handle_mouse_wheel(int x, int y, int delta)
 
 /* The control-bar band is UI, not media: a pointer inside it is on the bar, and
    the Play/Pause gesture belongs to the picture above it. */
-static int click_is_on_media(int y)
+static bool click_is_on_media(int y)
 {
     int w = 0, h = 0;
     window_get_client_size(&w, &h);
@@ -191,8 +191,8 @@ static int click_is_on_media(int y)
 
 void input_handle_mouse_down(int x, int y)
 {
-    g_button_down  = 1;
-    g_drag_active  = 0;
+    g_button_down  = true;
+    g_drag_active  = false;
     g_drag_x0 = g_drag_x1 = x;
     g_drag_y0 = g_drag_y1 = y;
 }
@@ -218,8 +218,8 @@ void input_handle_mouse_up(int x, int y)
             input_execute_command(CMD_PLAY_PAUSE);
     }
 
-    g_button_down  = 0;
-    g_drag_active  = 0;
+    g_button_down  = false;
+    g_drag_active  = false;
 }
 
 /* The window lost mouse capture before the button came up: whatever drag was in
@@ -229,8 +229,8 @@ void input_handle_capture_lost(void)
     if (!g_button_down) return;
 
     if (g_drag_active) g_drag_count++;
-    g_button_down = 0;
-    g_drag_active = 0;
+    g_button_down = false;
+    g_drag_active = false;
 }
 
 /* Double-click toggles fullscreen, exactly like F11 and the bar button.
@@ -258,7 +258,7 @@ static void input_return_focus_to_window(void)
     if (win && GetFocus() != win) SetFocus(win);
 }
 
-int input_handle_command(int control_id, int notification)
+bool input_handle_command(int control_id, int notification)
 {
     /* A menu item's id is MENU_COMMAND_BASE + the command: it has no HWND, the
        id alone decides what runs. A bar control reports its own id; a scroll bar
@@ -266,18 +266,18 @@ int input_handle_command(int control_id, int notification)
     Command cmd;
     if (control_id >= MENU_COMMAND_BASE) {
         cmd = (Command)(control_id - MENU_COMMAND_BASE);
-        if (cmd <= 0 || cmd >= CMD_COUNT) return 0;
+        if (cmd <= 0 || cmd >= CMD_COUNT) return false;
     } else {
-        if (notification != BN_CLICKED) return 0;
+        if (notification != BN_CLICKED) return false;
         cmd = ui_bar_command_for_id(control_id);
-        if (cmd == CMD_NONE) return 0;
+        if (cmd == CMD_NONE) return false;
     }
 
     /* Whatever was clicked holds the keyboard focus, and the window needs it
        back for the shortcuts to keep working. */
     input_return_focus_to_window();
     input_execute_command(cmd);
-    return 1;
+    return true;
 }
 
 /* ------------------------------------------------------- input injection */
@@ -304,19 +304,19 @@ void ui_send_key(int vk)
 /* A control is "shown" when its WS_VISIBLE style bit is set. IsWindowVisible()
    cannot be used: the harness never shows the top-level window, so every child
    reports invisible no matter what the app did. */
-int ui_control_is_shown(HWND hwnd)
+bool ui_control_is_shown(HWND hwnd)
 {
-    if (!hwnd || !IsWindow(hwnd)) return 0;
+    if (!hwnd || !IsWindow(hwnd)) return false;
     return (GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_VISIBLE) != 0;
 }
 
-int ui_click_button(HWND hwnd)
+bool ui_click_button(HWND hwnd)
 {
-    if (!ui_control_is_shown(hwnd)) return 0;
-    if (!IsWindowEnabled(hwnd)) return 0;
+    if (!ui_control_is_shown(hwnd)) return false;
+    if (!IsWindowEnabled(hwnd)) return false;
     SendMessageW(hwnd, BM_CLICK, 0, 0);
     input_pump();
-    return 1;
+    return true;
 }
 
 void ui_mouse_move(int x, int y)

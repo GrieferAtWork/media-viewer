@@ -77,9 +77,9 @@ static void t2_2_background_colour(void)
     const int dr = 0x12, dg = 0x34, db = 0x56;
     const int br = 0xF0, bg = 0xAB, bb = 0x11;
 
-    expect(config_set_colour("display-background", dr, dg, db) == 1,
+    expect(config_set_colour("display-background", dr, dg, db),
            "the display background could not be set");
-    expect(config_set_colour("bar-background", br, bg, bb) == 1,
+    expect(config_set_colour("bar-background", br, bg, bb),
            "the control bar colour could not be set");
 
     Frame* f = test_open_scene(512, 384);
@@ -147,10 +147,10 @@ static void t2_3_no_flicker(void)
     /* The composed scene reaches the window only when it is committed. */
     config_set_colour("display-background", 0xFF, 0x00, 0x00);
     render_stage();
-    expect(render_pending() == 1, "render_stage() did not leave a scene to publish");
+    expect(render_pending(), "render_stage() did not leave a scene to publish");
 
     render_commit();
-    expect(render_pending() == 0, "render_commit() left the composed scene pending");
+    expect(!render_pending(), "render_commit() left the composed scene pending");
 
     Frame* published = frame_capture();
     if (published) {
@@ -193,7 +193,7 @@ static void t2_4_fullscreen_hides_bar(void)
     frame_free(normal);
 
     ui_click_button(ui_bar_control(SLOT_FULLSCREEN));
-    expect(window_is_fullscreen() == 1, "clicking the Fullscreen button did not enter fullscreen");
+    expect(window_is_fullscreen(), "clicking the Fullscreen button did not enter fullscreen");
 
     int mw, mh;
     window_monitor_size(&mw, &mh);
@@ -201,7 +201,7 @@ static void t2_4_fullscreen_hides_bar(void)
     expect(cw == mw && ch == mh, "fullscreen client area is %dx%d, the monitor is %dx%d",
            cw, ch, mw, mh);
 
-    expect(ui_bar_is_visible() == 0, "the control bar survived fullscreen");
+    expect(!ui_bar_is_visible(), "the control bar survived fullscreen");
     expect(ui_bar_height() == 0, "the bar reports a height of %d in fullscreen",
            ui_bar_height());
     expect(btn && !test_control_shown(btn), "the fullscreen button is still shown in fullscreen");
@@ -220,8 +220,8 @@ static void t2_4_fullscreen_hides_bar(void)
     }
 
     ui_send_key(VK_ESCAPE);
-    expect(window_is_fullscreen() == 0, "ESC did not leave fullscreen");
-    expect(ui_bar_is_visible() == 1, "the control bar did not come back after ESC");
+    expect(!window_is_fullscreen(), "ESC did not leave fullscreen");
+    expect(ui_bar_is_visible(), "the control bar did not come back after ESC");
 
     Frame* back = frame_capture();
     if (back) {
@@ -235,15 +235,15 @@ static void t2_4_fullscreen_hides_bar(void)
     }
 
     /* Config override: fullscreen keeps the bar when asked to. */
-    config_set_bool("fullscreen-hides-bar", 0);
+    config_set_bool("fullscreen-hides-bar", false);
     ui_invalidate();
-    window_set_fullscreen(1);
+    window_set_fullscreen(true);
     input_pump();
-    expect(ui_bar_is_visible() == 1,
+    expect(ui_bar_is_visible(),
            "the bar was hidden in fullscreen although fullscreen-hides-bar is false");
-    window_set_fullscreen(0);
+    window_set_fullscreen(false);
     input_pump();
-    expect(window_is_fullscreen() == 0, "the window did not return from fullscreen");
+    expect(!window_is_fullscreen(), "the window did not return from fullscreen");
 
     test_close_scene(NULL);
 }
@@ -509,7 +509,7 @@ static void t2_8_bar_visibility_modes(void)
     Frame* f = test_open_scene(400, 300);
     if (!f) { test_close_scene(NULL); return; }
 
-    expect(config_set("control-bar-visibility", "never") == 1,
+    expect(config_set("control-bar-visibility", "never"),
            "the visibility mode could not be set to never");
     ui_invalidate();
     expect(ui_bar_height() == 0, "'never' leaves a bar height of %d", ui_bar_height());
@@ -547,17 +547,17 @@ static void t2_8_bar_visibility_modes(void)
     /* "video+animation": a still/text media hides the bar, an animated one
        shows it. The loader sets these flags. */
     config_set("control-bar-visibility", "video+animation");
-    ui_bar_media_loaded(1);
-    ui_bar_media_animated(0);
+    ui_bar_media_loaded(true);
+    ui_bar_media_animated(false);
     ui_invalidate();
     expect(ui_bar_height() == 0, "a still image still gets a control bar");
 
-    ui_bar_media_animated(1);
+    ui_bar_media_animated(true);
     ui_invalidate();
     expect(ui_bar_height() > 0, "an animation has no control bar");
 
-    ui_bar_media_loaded(0);
-    ui_bar_media_animated(0);
+    ui_bar_media_loaded(false);
+    ui_bar_media_animated(false);
 
     test_close_scene(NULL);
 }
@@ -571,11 +571,11 @@ static void t2_9_status_text_in_media_area(void)
 {
     config_reset();
     const int dr = 0x10, dg = 0x20, db = 0x30;
-    expect(config_set_colour("display-background", dr, dg, db) == 1,
+    expect(config_set_colour("display-background", dr, dg, db),
            "the display background could not be set");
-    expect(config_set_colour("bar-background", 0xF0, 0xAB, 0x11) == 1,
+    expect(config_set_colour("bar-background", 0xF0, 0xAB, 0x11),
            "the control bar colour could not be set");
-    expect(config_set_colour("text-color", 0xFF, 0xFF, 0xFF) == 1,
+    expect(config_set_colour("text-color", 0xFF, 0xFF, 0xFF),
            "the text colour could not be set");
 
     window_set_size(600, 400);
@@ -622,7 +622,7 @@ static void t2_9_status_text_in_media_area(void)
     /* Fullscreen: the bar is gone, so the text fills the whole client area. */
     config_reset();
     config_set_colour("display-background", dr, dg, db);
-    window_set_fullscreen(1);
+    window_set_fullscreen(true);
     input_pump();
     f = frame_capture();
     if (f) {
@@ -633,7 +633,7 @@ static void t2_9_status_text_in_media_area(void)
         expect(ink > 0, "the status text is not painted in fullscreen");
         frame_free(f);
     }
-    window_set_fullscreen(0);
+    window_set_fullscreen(false);
     input_pump();
 
     /* Nothing is painted when there is no status text. */
@@ -662,33 +662,33 @@ static void t2_10_fullscreen_restores_master(void)
     config_set("control-bar-visibility", "video+animation");
 
     /* A still image: the media rule hides the bar, the master switch is on. */
-    ui_bar_media_loaded(1);
-    ui_bar_media_animated(0);
+    ui_bar_media_loaded(true);
+    ui_bar_media_animated(false);
     window_set_size(600, 400);
     ui_invalidate();
     input_pump();
-    expect(ui_bar_is_visible() == 0, "a still image shows the control bar");
-    expect(ui_bar_master_visible() == 1, "the bar master switch is already off");
+    expect(!ui_bar_is_visible(), "a still image shows the control bar");
+    expect(ui_bar_master_visible(), "the bar master switch is already off");
 
-    window_set_fullscreen(1);
+    window_set_fullscreen(true);
     input_pump();
-    expect(ui_bar_master_visible() == 0, "fullscreen did not switch the bar off");
+    expect(!ui_bar_master_visible(), "fullscreen did not switch the bar off");
 
-    window_set_fullscreen(0);
+    window_set_fullscreen(false);
     input_pump();
 
-    expect(ui_bar_master_visible() == 1,
+    expect(ui_bar_master_visible(),
            "leaving fullscreen left the bar master switch off: the bar can never return");
 
     /* The bar is available again as soon as the media rule allows it. */
-    ui_bar_media_animated(1);
+    ui_bar_media_animated(true);
     ui_invalidate();
-    expect(ui_bar_is_visible() == 1, "the bar cannot come back after fullscreen");
+    expect(ui_bar_is_visible(), "the bar cannot come back after fullscreen");
     HWND btn = ui_bar_control(SLOT_FULLSCREEN);
     expect(test_control_shown(btn), "the bar is visible but its control is hidden");
 
-    ui_bar_media_loaded(0);
-    ui_bar_media_animated(0);
+    ui_bar_media_loaded(false);
+    ui_bar_media_animated(false);
     test_close_scene(NULL);
 }
 
@@ -703,9 +703,9 @@ static void t2_11_closed_window_controls(void)
     ui_invalidate();
     input_pump();
 
-    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)) == 1, "clicking the fullscreen control was refused");
-    expect(window_is_fullscreen() == 1, "the fullscreen click did not enter fullscreen");
-    window_set_fullscreen(0);
+    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)), "clicking the fullscreen control was refused");
+    expect(window_is_fullscreen(), "the fullscreen click did not enter fullscreen");
+    window_set_fullscreen(false);
     input_pump();
 
     window_close();
@@ -715,18 +715,18 @@ static void t2_11_closed_window_controls(void)
            "the handle of a control whose window is closed is still around");
     expect(ui_bar_control(SLOT_FULLSCREEN) == NULL,
            "the registry still holds a handle for a control whose window is closed");
-    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)) == 0,
+    expect(!ui_click_button(ui_bar_control(SLOT_FULLSCREEN)),
            "clicking a control of a closed window reported success");
-    expect(window_is_fullscreen() == 0, "a stale control brought the window fullscreen");
+    expect(!window_is_fullscreen(), "a stale control brought the window fullscreen");
 
-    expect(window_create() == 1, "the window could not be recreated: %s", util_last_error());
+    expect(window_create(), "the window could not be recreated: %s", util_last_error());
     input_pump();
 
     HWND btn = ui_bar_control(SLOT_FULLSCREEN);
     expect(btn != NULL && IsWindow(btn), "the recreated window has no fullscreen control");
-    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)) == 1, "the recreated control cannot be clicked");
-    expect(window_is_fullscreen() == 1, "the recreated control did not enter fullscreen");
-    window_set_fullscreen(0);
+    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)), "the recreated control cannot be clicked");
+    expect(window_is_fullscreen(), "the recreated control did not enter fullscreen");
+    window_set_fullscreen(false);
     input_pump();
 
     test_close_scene(NULL);

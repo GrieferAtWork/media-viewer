@@ -49,7 +49,7 @@ void ui_invalidate(void);                /* stage + commit + refine + repaint   
    finished picture is published by a single commit. render_input_pending()
    reports whether UI messages are waiting; a pending message stops the pass,
    and it picks up again at the row it stopped at once the queue is empty. */
-int  render_input_pending(void);
+bool render_input_pending(void);
 void render_refine(void);              /* continue/finish the refinement pass   */
 
 /* Pipeline observability for the self-test suite. */
@@ -59,12 +59,12 @@ int  render_blit_count(void);            /* whole-window BitBlts               *
 int  render_refine_rows(void);           /* rows the refinement sampled        */
 int  render_refine_cells(void);          /* destination cells the refinement sampled */
 int  render_refine_aborts(void);         /* refinements stopped by input       */
-int  render_pending(void);               /* 1: a staged scene awaits commit    */
+bool render_pending(void);               /* true while a staged scene awaits commit */
 void render_buffer_size(int* w, int* h); /* size of the composite buffer       */
 
 Frame* frame_capture(void);              /* caller must frame_free()           */
 void   frame_free(Frame* f);
 
-int frame_px(const Frame* f, int x, int y, int* r, int* g, int* b, int* a);
+bool frame_px(const Frame* f, int x, int y, int* r, int* g, int* b, int* a);
 
 #endif

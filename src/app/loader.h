@@ -45,17 +45,17 @@ typedef enum LoadStatus {
     LOAD_END       = 3    /* only from next: the frame stream is exhausted*/
 } LoadStatus;
 
-/* Returns nonzero once the in-flight load must be abandoned. The state lives in
+/* Returns true once the in-flight load must be abandoned. The state lives in
    the cookie; there are no globals. */
-typedef int (*CancelCheckFn)(void* cookie);
+typedef bool (*CancelCheckFn)(void* cookie);
 
 /* Called with an embedded preview as soon as the stream yields one. The sink
    owns the buffer it is handed: it adopts it or frees it. */
 typedef void (*ThumbnailSinkFn)(void* cookie, Image* thumb);
 
 typedef struct LoaderOptions {
-    int stream_frames;      /* 1: the loader keeps frame 0 + current frame.
-                             0: the caller caches every frame itself. */
+    bool stream_frames;     /* true: the loader keeps frame 0 + current frame.
+                             false: the caller caches every frame itself. */
 } LoaderOptions;
 
 /* Everything the UI needs before a single pixel is decoded. */
@@ -89,10 +89,10 @@ typedef LoadStatus (*LoaderLoadFn)(LoaderCtx* ctx,
                                    ThumbnailSinkFn sink, void* sink_cookie,
                                    CancelCheckFn cancel, void* cancel_cookie);
 
-/* last_call = 1: this is the last call the caller will make on this context, so
-   the frame-0 buffer moves into out and the loader keeps nothing. last_call = 0:
+/* last_call = true: this is the last call the caller will make on this context, so
+   the frame-0 buffer moves into out and the loader keeps nothing. last_call = false:
    the loader retains frame 0 for looping and out is refilled in place. */
-typedef LoadStatus (*LoaderFirstFn)(LoaderCtx* ctx, Image* out, int last_call,
+typedef LoadStatus (*LoaderFirstFn)(LoaderCtx* ctx, Image* out, bool last_call,
                                     FrameInfo* info,
                                     CancelCheckFn cancel, void* cancel_cookie);
 
@@ -129,14 +129,14 @@ typedef struct Loader {
 
 const Loader* loader_find_format(MediaFormat fmt);   /* the handler this item routes to */
 
-int           loader_is_animated(const Loader* l);   /* next exists             */
-int           loader_decoder_ready(const Loader* l); /* open && close && (first || raster) */
+bool          loader_is_animated(const Loader* l);   /* next exists             */
+bool          loader_decoder_ready(const Loader* l); /* open && close && (first || raster) */
 
 /* Frame-0 ownership, shared by every bitmap handler: with last_call, or when the
    caller caches frames itself, the context gives up its frame-0 buffer to `out`
    and keeps nothing; otherwise `out` is refilled in place and the context keeps
-   frame 0 for looping. Returns 0 when the refill could not be allocated. */
-int           loader_hand_over_frame(Image* out, Image* frame0,
-                                     int last_call, int streaming);
+   frame 0 for looping. Returns false when the refill could not be allocated. */
+bool          loader_hand_over_frame(Image* out, Image* frame0,
+                                     bool last_call, bool streaming);
 
 #endif

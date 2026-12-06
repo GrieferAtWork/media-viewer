@@ -40,8 +40,8 @@ typedef struct Request {
     int             refs;      /* references held: loader + callers           */
     char*           path;
     RequestStatus   status;
-    int             preview;   /* 1: an embedded preview stage was handed over   */
-    int             overlay;   /* 1: this decode passed the LOADER_OVERLAY_MS mark */
+    bool            preview;   /* true: an embedded preview stage was handed over   */
+    bool            overlay;   /* true: this decode passed the LOADER_OVERLAY_MS mark */
     long long       issued_ms; /* when the UI thread posted it                    */
     struct Request* next;      /* link in the pending queue                      */
 } Request;
@@ -60,8 +60,8 @@ static int              g_next_id       = 0;   /* tags requests in posting order
 static int              g_active_id   = 0;   /* hot copies for the fast path   */
 static int              g_running_id  = -1;
 static int              g_overlay     = 0;   /* that decode passed 10 ms       */
-static volatile int     g_stop        = 0;
-static int              g_started     = 0;
+static volatile bool    g_stop        = false;
+static bool             g_started     = false;
 
 static LARGE_INTEGER    g_qpc_freq;
 
@@ -146,16 +146,16 @@ static void publish_stage(MediaStage* s)
     SetEvent(g_state_event);
 }
 
-int loader_take_stage(MediaStage* out)
+bool loader_take_stage(MediaStage* out)
 {
-    if (!out || !g_started) return 0;
+    if (!out || !g_started) return false;
 
     EnterCriticalSection(&g_lock);
     if (!g_stage_count) {
         LeaveCriticalSection(&g_lock);
         memset(out, 0, sizeof(*out));
         image_init(&out->pixels);
-        return 0;
+        return false;
     }
 
     int slot = g_stage_head;
@@ -166,7 +166,7 @@ int loader_take_stage(MediaStage* out)
     g_stage_head = (g_stage_head + 1) % LOADER_STAGE_QUEUE;
     g_stage_count--;
     LeaveCriticalSection(&g_lock);
-    return 1;
+    return true;
 }
 
 int loader_pending_stages(void)
@@ -350,11 +350,11 @@ void loader_cancel_pending(void)
 
 /* ------------------------------------------------------------------- querying */
 
-static int request_flag(const Request* r, int which)
+static bool request_flag(const Request* r, bool overlay_flag)
 {
-    if (!r || !g_started) return 0;
+    if (!r || !g_started) return false;
     EnterCriticalSection(&g_lock);
-    int v = which ? r->overlay : r->preview;
+    bool v = overlay_flag ? r->overlay : r->preview;
     LeaveCriticalSection(&g_lock);
     return v;
 }
@@ -365,7 +365,7 @@ static void mark_preview_delivered(Request* r)
 {
     if (!r) return;
     EnterCriticalSection(&g_lock);
-    r->preview = 1;
+    r->preview = true;
     LeaveCriticalSection(&g_lock);
     SetEvent(g_state_event);
 }
@@ -378,15 +378,15 @@ static void mark_overlay_armed(Request* r)
     InterlockedExchange(&g_overlay, 1);
 
     EnterCriticalSection(&g_lock);
-    r->overlay = 1;
+    r->overlay = true;
     LeaveCriticalSection(&g_lock);
 
     nudge_ui(LOADER_NUDGE_OVERLAY);
     SetEvent(g_state_event);
 }
 
-int loader_request_preview(const Request* r) { return request_flag(r, 0); }
-int loader_request_overlay(const Request* r) { return request_flag(r, 1); }
+bool loader_request_preview(const Request* r) { return request_flag(r, false); }
+bool loader_request_overlay(const Request* r) { return request_flag(r, true); }
 
 RequestStatus loader_status(const Request* r)
 {
@@ -399,80 +399,80 @@ RequestStatus loader_status(const Request* r)
 
 int loader_request_id(const Request* r) { return r ? r->id : 0; }
 
-int loader_is_running(void)       { return InterlockedCompareExchange(&g_running_id, 0, 0) != -1; }
+bool loader_is_running(void)       { return InterlockedCompareExchange(&g_running_id, 0, 0) != -1; }
 int loader_running_request_id(void) { return InterlockedCompareExchange(&g_running_id, 0, 0); }
 
-int loader_request_is_active(int id)
+bool loader_request_is_active(int id)
 {
     return InterlockedCompareExchange(&g_active_id, 0, 0) == id;
 }
 
-int loader_overlay_armed(void)
+bool loader_overlay_armed(void)
 {
     /* The overlay belongs to the decode in flight: it is off whenever nothing is
        running, so a finished or abandoned request cannot leave it on. */
-    if (InterlockedCompareExchange(&g_running_id, 0, 0) == -1) return 0;
+    if (InterlockedCompareExchange(&g_running_id, 0, 0) == -1) return false;
     return InterlockedCompareExchange(&g_overlay, 0, 0) != 0;
 }
 
-int loader_idle(void)
+bool loader_idle(void)
 {
-    if (!g_started) return 1;
-    if (InterlockedCompareExchange(&g_running_id, 0, 0) != -1) return 0;
+    if (!g_started) return true;
+    if (InterlockedCompareExchange(&g_running_id, 0, 0) != -1) return false;
 
     /* The queue holds only requests the UI thread still wants, so being idle is a
        pointer test - no history is scanned. */
     EnterCriticalSection(&g_lock);
-    int queued = g_head != NULL;
+    bool queued = g_head != NULL;
     LeaveCriticalSection(&g_lock);
-    return queued ? 0 : 1;
+    return !queued;
 }
 
 /* -------------------------------------------------------------------- the wait */
 
-static int pred_idle(const Request* r)      { (void)r; return loader_idle(); }
-static int pred_running(const Request* r)  { (void)r; return loader_is_running(); }
-static int pred_loaded(const Request* r)   { return loader_status(r) == REQUEST_LOADED; }
-static int pred_terminal(const Request* r)
+static bool pred_idle(const Request* r)      { (void)r; return loader_idle(); }
+static bool pred_running(const Request* r)  { (void)r; return loader_is_running(); }
+static bool pred_loaded(const Request* r)   { return loader_status(r) == REQUEST_LOADED; }
+static bool pred_terminal(const Request* r)
 {
     RequestStatus st = loader_status(r);
     return st != REQUEST_PENDING && st != REQUEST_RUNNING;
 }
-static int pred_thumbnail(const Request* r) { return request_flag(r, 0); }
-static int pred_overlay(const Request* r)   { return request_flag(r, 1); }
+static bool pred_thumbnail(const Request* r) { return request_flag(r, false); }
+static bool pred_overlay(const Request* r)   { return request_flag(r, true); }
 
 /* Blocks on the loader's state event until the predicate holds. No polling: the
    loader thread sets the event at every state change it makes. */
-static int wait_for(int (*pred)(const Request*), const Request* r, int timeout_ms)
+static bool wait_for(bool (*pred)(const Request*), const Request* r, int timeout_ms)
 {
     /* Checked before the "not started yet" guard: with nothing queued the loader
        is idle, and that is a predicate the caller may legitimately be waiting
        for. */
-    if (pred(r)) return 1;
-    if (!g_started) return 0;
+    if (pred(r)) return true;
+    if (!g_started) return false;
     if (timeout_ms < 0) {
         WaitForSingleObject(g_state_event, INFINITE);
         return pred(r);
     }
-    if (timeout_ms == 0) return 0;
+    if (timeout_ms == 0) return false;
 
     long long deadline = now_ms() + (long long)timeout_ms;
 
     for (;;) {
         long long rem = deadline - now_ms();
-        if (rem <= 0) return 0;
+        if (rem <= 0) return false;
         DWORD wait = (rem > 0x7fffffffL) ? 0x7fffffffL : (DWORD)rem;
-        if (WaitForSingleObject(g_state_event, wait) == WAIT_TIMEOUT) return 0;
-        if (pred(r)) return 1;
+        if (WaitForSingleObject(g_state_event, wait) == WAIT_TIMEOUT) return false;
+        if (pred(r)) return true;
     }
 }
 
-int loader_wait_idle(int timeout_ms)             { return wait_for(pred_idle, NULL, timeout_ms); }
-int loader_wait_running(int timeout_ms)          { return wait_for(pred_running, NULL, timeout_ms); }
-int loader_wait_terminal(const Request* r, int ms) { return wait_for(pred_terminal, r, ms); }
-int loader_wait_loaded(const Request* r, int ms)   { return wait_for(pred_loaded, r, ms); }
-int loader_wait_thumbnail(const Request* r, int ms) { return wait_for(pred_thumbnail, r, ms); }
-int loader_wait_overlay(const Request* r, int ms)   { return wait_for(pred_overlay, r, ms); }
+bool loader_wait_idle(int timeout_ms)             { return wait_for(pred_idle, NULL, timeout_ms); }
+bool loader_wait_running(int timeout_ms)          { return wait_for(pred_running, NULL, timeout_ms); }
+bool loader_wait_terminal(const Request* r, int ms) { return wait_for(pred_terminal, r, ms); }
+bool loader_wait_loaded(const Request* r, int ms)   { return wait_for(pred_loaded, r, ms); }
+bool loader_wait_thumbnail(const Request* r, int ms) { return wait_for(pred_thumbnail, r, ms); }
+bool loader_wait_overlay(const Request* r, int ms)   { return wait_for(pred_overlay, r, ms); }
 
 /* ----------------------------------------------------------- the cancel check */
 
@@ -484,16 +484,16 @@ typedef struct DecodeCookie {
 /* Consulted at every unit of work of a decode, so the elapsed time is read as
    the decode progresses - the "Loading..." timer is passive, there is no clock
    polling and no separate timer thread. */
-static int decode_cancel(void* cookie)
+static bool decode_cancel(void* cookie)
 {
     DecodeCookie* c = (DecodeCookie*)cookie;
 
-    if (!loader_request_is_active(c->r->id)) return 1;
+    if (!loader_request_is_active(c->r->id)) return true;
 
     if (!InterlockedCompareExchange(&g_overlay, 0, 0)) {
         if (now_ms() - c->start_ms >= LOADER_OVERLAY_MS) mark_overlay_armed(c->r);
     }
-    return 0;
+    return false;
 }
 
 typedef struct SinkCookie {
@@ -504,7 +504,7 @@ typedef struct SinkCookie {
     MediaKind     kind;
     const Loader* loader;
     const LoaderInfo* info;
-    int           publish;   /* 0: a synchronous caller keeps no stages */
+    bool          publish;   /* false: a synchronous caller keeps no stages */
 } SinkCookie;
 
 static void preview_sink(void* cookie, Image* thumb)
@@ -522,7 +522,7 @@ static void preview_sink(void* cookie, Image* thumb)
     memset(&s, 0, sizeof(s));
     image_init(&s.pixels);
     s.request_id   = c->request_id;
-    s.is_thumbnail = 1;
+    s.is_thumbnail = true;
     s.path         = heap_strdup(c->path);
     s.pixels       = *thumb;        /* the sink owns the buffer from here on */
     image_init(thumb);
@@ -539,7 +539,7 @@ static void preview_sink(void* cookie, Image* thumb)
 
 /* 1: pixels in *out. 0: an error text in *out. -1: cancelled, nothing produced. */
 static int decode_media(const char* path, MediaStage* out,
-                        CancelCheckFn cancel, void* cancel_cookie, int publish_preview)
+                        CancelCheckFn cancel, void* cancel_cookie, bool publish_preview)
 {
     memset(out, 0, sizeof(*out));
     image_init(&out->pixels);
@@ -572,9 +572,9 @@ static int decode_media(const char* path, MediaStage* out,
                                  mediatype_format_name(probe.format), out->loader->name);
     } else {
         LoaderOptions opts;
-        opts.stream_frames = 1;
+        opts.stream_frames = true;
         config_lock();
-        opts.stream_frames = config()->stream_animations ? 1 : 0;
+        opts.stream_frames = config()->stream_animations;
         config_unlock();
 
         LoaderCtx* ctx = NULL;
@@ -629,10 +629,10 @@ static int decode_media(const char* path, MediaStage* out,
     return result;
 }
 
-int loader_decode_now(const char* path, MediaStage* out)
+bool loader_decode_now(const char* path, MediaStage* out)
 {
-    if (!out) return 0;
-    return decode_media(path, out, NULL, NULL, 0) == 1;
+    if (!out) return false;
+    return decode_media(path, out, NULL, NULL, false) == 1;
 }
 
 /* ----------------------------------------------------------- the loader thread */
@@ -675,14 +675,14 @@ static DWORD WINAPI loader_thread(LPVOID arg)
             cookie.start_ms = r->issued_ms;
 
             MediaStage stage;
-            int st  = decode_media(r->path, &stage, decode_cancel, &cookie, 1);
+            int st  = decode_media(r->path, &stage, decode_cancel, &cookie, true);
             int rid = r->id;
             stage.request_id = rid;
 
             /* A decode superseded while it was running is reported cancelled and
                publishes no stage. */
             EnterCriticalSection(&g_lock);
-            int active = loader_request_is_active(r->id);
+            bool active = loader_request_is_active(r->id);
             r->status  = st == 1 ? (active ? REQUEST_LOADED : REQUEST_CANCELLED)
                                  : st == 0 ? REQUEST_FAILED
                                            : REQUEST_CANCELLED;
@@ -714,11 +714,11 @@ static DWORD WINAPI loader_thread(LPVOID arg)
     return 0;
 }
 
-/* 1: the loader thread is up (or was up already). 0: it could not be started,
-   and the reason is in the calling thread's last-error slot. */
-int loader_thread_start(void)
+/* true: the loader thread is up (or was up already). false: it could not be
+   started, and the reason is in the calling thread's last-error slot. */
+bool loader_thread_start(void)
 {
-    if (g_started) return 1;
+    if (g_started) return true;
 
     InitializeCriticalSection(&g_lock);
     g_queue_event = CreateEvent(NULL, FALSE, FALSE, NULL);
@@ -731,7 +731,7 @@ int loader_thread_start(void)
         if (g_state_event) CloseHandle(g_state_event);
         g_queue_event = g_state_event = NULL;
         DeleteCriticalSection(&g_lock);
-        return 0;
+        return false;
     }
 
     QueryPerformanceFrequency(&g_qpc_freq);   /* the overlay timer's tick size */
@@ -740,7 +740,7 @@ int loader_thread_start(void)
     g_active_id  = 0;
     g_running_id = -1;
     g_overlay    = 0;
-    g_stop       = 0;
+    g_stop       = false;
 
     /* CreateThread supplies the thread id. */
     g_thread = CreateThread(NULL, 0, loader_thread, NULL, 0, &g_thread_id);
@@ -752,11 +752,11 @@ int loader_thread_start(void)
         CloseHandle(g_state_event);
         g_queue_event = g_state_event = NULL;
         DeleteCriticalSection(&g_lock);
-        return 0;
+        return false;
     }
 
-    g_started = 1;
-    return 1;
+    g_started = true;
+    return true;
 }
 
 DWORD loader_thread_id(void) { return g_thread_id; }
@@ -767,7 +767,7 @@ void loader_thread_shutdown(void)
 
     /* Nothing in flight survives the shutdown: the queue is emptied and the
        active id goes away, so a running decode returns at its next unit of work. */
-    g_stop = 1;
+    g_stop = true;
     loader_cancel_pending();
     SetEvent(g_queue_event);   /* wake the thread so it can see the stop flag */
 
@@ -795,6 +795,6 @@ void loader_thread_shutdown(void)
     g_active_id  = 0;
     g_running_id = -1;
     g_overlay    = 0;
-    g_stop       = 0;
-    g_started    = 0;
+    g_stop       = false;
+    g_started    = false;
 }

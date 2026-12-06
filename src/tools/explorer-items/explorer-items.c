@@ -34,6 +34,7 @@
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdbool.h>
 
 #include <shobjidl.h>   /* IShellBrowser, IShellView, IServiceProvider, IDataObject */
 #include <exdisp.h>     /* IShellWindows, IWebBrowser2, CLSID_ShellWindows           */
@@ -57,9 +58,9 @@ typedef struct {
 
 /* ------------------------------------------------------- the window context    */
 
-/* Build the shell context of shell window `index`. Returns FALSE (nothing to
+/* Build the shell context of shell window `index`. Returns false (nothing to
  * release) when that entry is not an Explorer window. */
-static BOOL make_context(IShellWindows *windows, long index, WinCtx *ctx)
+static bool make_context(IShellWindows *windows, long index, WinCtx *ctx)
 {
     memset(ctx, 0, sizeof(*ctx));
 
@@ -70,7 +71,7 @@ static BOOL make_context(IShellWindows *windows, long index, WinCtx *ctx)
 
     IDispatch *disp = NULL;
     if (FAILED(windows->lpVtbl->Item(windows, i, &disp)) || !disp)
-        return FALSE;
+        return false;
 
     /* Ask the shell object for its top-level browser service. */
     IShellBrowser *browser = NULL;
@@ -78,21 +79,21 @@ static BOOL make_context(IShellWindows *windows, long index, WinCtx *ctx)
     if (FAILED(disp->lpVtbl->QueryInterface(disp, &IID_IServiceProvider,
                                            (void **)&prov)) || !prov) {
         disp->lpVtbl->Release(disp);
-        return FALSE;
+        return false;
     }
     HRESULT hr = prov->lpVtbl->QueryService(prov, &SID_STopLevelBrowser,
                                     &IID_IShellBrowser, (void **)&browser);
     prov->lpVtbl->Release(prov);
     if (FAILED(hr) || !browser) {
         disp->lpVtbl->Release(disp);
-        return FALSE;
+        return false;
     }
 
     IShellView *view = NULL;
     if (FAILED(browser->lpVtbl->QueryActiveShellView(browser, &view)) || !view) {
         browser->lpVtbl->Release(browser);
         disp->lpVtbl->Release(disp);
-        return FALSE;
+        return false;
     }
 
     /* The HWND comes from the IWebBrowser2 side; the view's own window is the
@@ -117,7 +118,7 @@ static BOOL make_context(IShellWindows *windows, long index, WinCtx *ctx)
         GetWindowTextW(hwnd, ctx->title, N_ELEMENTS(ctx->title));
 
     disp->lpVtbl->Release(disp);
-    return TRUE;
+    return true;
 }
 
 static void release_context(WinCtx *ctx)
@@ -144,9 +145,9 @@ static PCIDLIST_ABSOLUTE cida_pidl(LPIDA cida, UINT i)
     return (PCIDLIST_ABSOLUTE)((const BYTE *)cida + cida->aoffset[i]);
 }
 
-/* The filesystem path of a PIDL: TRUE and `out` filled for a real file, FALSE
+/* The filesystem path of a PIDL: true and `out` filled for a real file, false
  * for a namespace item such as the search folder of a search-results view. */
-static BOOL pidl_path(PCIDLIST_ABSOLUTE pidl, wchar_t *out, size_t cap)
+static bool pidl_path(PCIDLIST_ABSOLUTE pidl, wchar_t *out, size_t cap)
 {
     out[0] = 0;
     return pidl && SHGetPathFromIDListEx(pidl, out, (DWORD)cap, 0);
@@ -157,12 +158,12 @@ static BOOL pidl_path(PCIDLIST_ABSOLUTE pidl, wchar_t *out, size_t cap)
  * its item PIDLs are relative to that search folder.  ILCombine turns them into
  * PIDLs that resolve to the real file, but they are not equal to the PIDL
  * SHParseDisplayName returns for that file - so compare the paths too. */
-static BOOL pidls_match(PCIDLIST_ABSOLUTE a, PCIDLIST_ABSOLUTE b)
+static bool pidls_match(PCIDLIST_ABSOLUTE a, PCIDLIST_ABSOLUTE b)
 {
     if (!a || !b)
-        return FALSE;
+        return false;
     if (ILIsEqual(a, b))
-        return TRUE;
+        return true;
 
     wchar_t pa[MAX_PATH], pb[MAX_PATH];
     return pidl_path(a, pa, MAX_PATH) && pidl_path(b, pb, MAX_PATH) &&
@@ -170,12 +171,12 @@ static BOOL pidls_match(PCIDLIST_ABSOLUTE a, PCIDLIST_ABSOLUTE b)
 }
 
 /* Is this view item the file we are looking for? */
-static BOOL item_is_target(PCIDLIST_ABSOLUTE folder, PCIDLIST_ABSOLUTE pidl,
+static bool item_is_target(PCIDLIST_ABSOLUTE folder, PCIDLIST_ABSOLUTE pidl,
                            PCIDLIST_ABSOLUTE target)
 {
     PIDLIST_ABSOLUTE combined = ILCombine((PIDLIST_ABSOLUTE)folder,
                                          (PIDLIST_RELATIVE)pidl);
-    BOOL eq = pidls_match(combined, target);
+    bool eq = pidls_match(combined, target);
     if (combined)
         ILFree(combined);
     return eq;
@@ -218,7 +219,7 @@ static void free_cida(STGMEDIUM *medium, LPIDA cida)
 
 /* Read one Shell IDList Array from a view (SVGIO_SELECTION, SVGIO_ALLVIEW, ...).
  * On success *cida points into the locked HGLOBAL; the caller must free_cida it. */
-static BOOL load_cida(IShellView *view, UINT flags, STGMEDIUM *medium, LPIDA *cida)
+static bool load_cida(IShellView *view, UINT flags, STGMEDIUM *medium, LPIDA *cida)
 {
     ZeroMemory(medium, sizeof(*medium));   /* safe to release even on failure */
     *cida = NULL;
@@ -226,7 +227,7 @@ static BOOL load_cida(IShellView *view, UINT flags, STGMEDIUM *medium, LPIDA *ci
     IDataObject *data = NULL;
     if (FAILED(view->lpVtbl->GetItemObject(view, flags, &IID_IDataObject,
                                            (void **)&data)) || !data)
-        return FALSE;
+        return false;
 
     FORMATETC fmt;
     fmt.cfFormat = (CLIPFORMAT)RegisterClipboardFormatW(CFSTR_SHELLIDLIST); /* CF_IDLIST */
@@ -238,7 +239,7 @@ static BOOL load_cida(IShellView *view, UINT flags, STGMEDIUM *medium, LPIDA *ci
     HRESULT hr = data->lpVtbl->GetData(data, &fmt, medium);
     data->lpVtbl->Release(data);
     if (FAILED(hr))
-        return FALSE;
+        return false;
 
     LPIDA c = (medium->tymed == TYMED_HGLOBAL && medium->hGlobal)
                 ? (LPIDA)GlobalLock(medium->hGlobal) : NULL;
@@ -246,15 +247,15 @@ static BOOL load_cida(IShellView *view, UINT flags, STGMEDIUM *medium, LPIDA *ci
     if (!c || bytes < sizeof(CIDA) || c->cidl < 1 ||
         c->cidl > (UINT)(bytes / 4)) {
         free_cida(medium, c);
-        return FALSE;
+        return false;
     }
 
     *cida = c;
-    return TRUE;
+    return true;
 }
 
 /* Does this IDList array contain the file we are looking for? */
-static BOOL cida_contains(LPIDA cida, SIZE_T bytes, PCIDLIST_ABSOLUTE target)
+static bool cida_contains(LPIDA cida, SIZE_T bytes, PCIDLIST_ABSOLUTE target)
 {
     PCIDLIST_ABSOLUTE folder = cida_pidl(cida, 0);
 
@@ -262,19 +263,19 @@ static BOOL cida_contains(LPIDA cida, SIZE_T bytes, PCIDLIST_ABSOLUTE target)
         if (cida->aoffset[i] + 4 > bytes)      /* truncated array */
             break;
         if (item_is_target(folder, cida_pidl(cida, i), target))
-            return TRUE;
+            return true;
     }
-    return FALSE;
+    return false;
 }
 
 /* Does the view contain the file, looked up under `flags` (selection or all)? */
-static BOOL view_contains(IShellView *view, UINT flags, PCIDLIST_ABSOLUTE target)
+static bool view_contains(IShellView *view, UINT flags, PCIDLIST_ABSOLUTE target)
 {
     STGMEDIUM medium;
     LPIDA cida;
     if (!load_cida(view, flags, &medium, &cida))
-        return FALSE;
-    BOOL hit = cida_contains(cida, GlobalSize(medium.hGlobal), target);
+        return false;
+    bool hit = cida_contains(cida, GlobalSize(medium.hGlobal), target);
     free_cida(&medium, cida);
     return hit;
 }
@@ -312,7 +313,7 @@ static void print_view(IShellView *view, PCIDLIST_ABSOLUTE target)
         }
 
         PCIDLIST_ABSOLUTE pidl = cida_pidl(cida, i);
-        BOOL isTarget = target && item_is_target(folder, pidl, target);
+        bool isTarget = target && item_is_target(folder, pidl, target);
 
         wchar_t name[512], path[MAX_PATH];
         describe_pidl(folder, pidl, name, N_ELEMENTS(name),
@@ -345,7 +346,7 @@ static void print_view(IShellView *view, PCIDLIST_ABSOLUTE target)
  * set, only that window is considered. The FIRST match is left loaded in *out
  * so the caller can print it and release it afterwards; every other window's
  * context is released right away, so only one context is ever alive. */
-static BOOL find_window(IShellWindows *windows, HWND onlyHwnd,
+static bool find_window(IShellWindows *windows, HWND onlyHwnd,
                         PCIDLIST_ABSOLUTE target, UINT flags, WinCtx *out)
 {
     long total = 0;
@@ -359,11 +360,11 @@ static BOOL find_window(IShellWindows *windows, HWND onlyHwnd,
         if ((!onlyHwnd || ctx.hwnd == onlyHwnd) &&
             view_contains(ctx.view, flags, target)) {
             *out = ctx;
-            return TRUE;
+            return true;
         }
         release_context(&ctx);
     }
-    return FALSE;
+    return false;
 }
 
 /* Turn a command-line argument into an absolute PIDL.

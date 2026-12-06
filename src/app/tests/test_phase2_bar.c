@@ -36,13 +36,13 @@ static void t2_12_fullscreen_toggles(void)
     int passes_before = render_composite_count();
 
     ui_send_key(VK_F11);
-    expect(window_is_fullscreen() == 1, "F11 did not enter fullscreen");
+    expect(window_is_fullscreen(), "F11 did not enter fullscreen");
     expect(render_composite_count() == passes_before + 1,
            "entering fullscreen composited %d scenes, expected one",
            render_composite_count() - passes_before);
     passes_before = render_composite_count();
     ui_send_key(VK_F11);
-    expect(window_is_fullscreen() == 0, "F11 a second time did not leave fullscreen");
+    expect(!window_is_fullscreen(), "F11 a second time did not leave fullscreen");
     expect(render_composite_count() == passes_before + 1,
            "leaving fullscreen composited %d scenes, expected one",
            render_composite_count() - passes_before);
@@ -60,15 +60,15 @@ static void t2_12_fullscreen_toggles(void)
     config_set("fullscreen-hides-bar", "false");
     ui_invalidate();
     input_pump();
-    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)) == 1, "the fullscreen button could not be clicked");
-    expect(window_is_fullscreen() == 1, "the button did not enter fullscreen");
-    expect(ui_bar_is_visible() == 1, "fullscreen-hides-bar=false still hid the bar");
-    expect(ui_bar_control_shown(SLOT_FULLSCREEN) == 1, "the button disappeared inside fullscreen");
-    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)) == 1, "the button could not be clicked in fullscreen");
-    expect(window_is_fullscreen() == 0, "the button did not leave fullscreen");
+    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)), "the fullscreen button could not be clicked");
+    expect(window_is_fullscreen(), "the button did not enter fullscreen");
+    expect(ui_bar_is_visible(), "fullscreen-hides-bar=false still hid the bar");
+    expect(ui_bar_control_shown(SLOT_FULLSCREEN), "the button disappeared inside fullscreen");
+    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)), "the button could not be clicked in fullscreen");
+    expect(!window_is_fullscreen(), "the button did not leave fullscreen");
 
     ui_send_key(VK_ESCAPE);
-    expect(window_is_fullscreen() == 0, "ESC did not leave fullscreen");
+    expect(!window_is_fullscreen(), "ESC did not leave fullscreen");
 
     test_close_scene(NULL);
 }
@@ -93,30 +93,30 @@ static void t2_13_hidden_controls_are_not_clickable(void)
     config_set("control-bar-visibility", "never");
     ui_invalidate();
     input_pump();
-    expect(ui_bar_control_shown(SLOT_FULLSCREEN) == 0, "'never' leaves the control shown");
-    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)) == 0, "clicking a hidden control reported success");
+    expect(!ui_bar_control_shown(SLOT_FULLSCREEN), "'never' leaves the control shown");
+    expect(!ui_click_button(ui_bar_control(SLOT_FULLSCREEN)), "clicking a hidden control reported success");
     expect(input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == before,
            "clicking a hidden control still ran its command");
-    expect(window_is_fullscreen() == 0, "a hidden control entered fullscreen");
+    expect(!window_is_fullscreen(), "a hidden control entered fullscreen");
 
     /* The same when the band cannot hold the button. */
     config_reset();
     window_set_size(600, 20);
     ui_invalidate();
     input_pump();
-    expect(ui_bar_control_shown(SLOT_FULLSCREEN) == 0,
+    expect(!ui_bar_control_shown(SLOT_FULLSCREEN),
            "a %d-row band still shows a control", ui_bar_band_height(20));
-    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)) == 0,
+    expect(!ui_click_button(ui_bar_control(SLOT_FULLSCREEN)),
            "the control that does not fit is still clickable");
 
     window_set_size(600, 400);
     ui_invalidate();
     input_pump();
-    expect(ui_bar_control_shown(SLOT_FULLSCREEN) == 1,
+    expect(ui_bar_control_shown(SLOT_FULLSCREEN),
            "the control did not reappear when the band grew back");
-    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)) == 1, "a visible control could not be clicked");
-    expect(window_is_fullscreen() == 1, "clicking the visible control did not enter fullscreen");
-    window_set_fullscreen(0);
+    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)), "a visible control could not be clicked");
+    expect(window_is_fullscreen(), "clicking the visible control did not enter fullscreen");
+    window_set_fullscreen(false);
     input_pump();
 
     test_close_scene(NULL);
@@ -220,4 +220,3 @@ const Test phase2_bar_tests[] = {
     { "T2.15", "the band clamps when it fills the window", t2_15_band_covers_the_whole_window },
     { NULL, NULL, NULL },   /* end of table */
 };
-

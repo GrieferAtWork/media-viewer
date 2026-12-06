@@ -33,8 +33,8 @@ typedef struct KeyDef {
     const char*  def;          /* documented default, in .ini syntax */
     size_t       offset;       /* address of the field inside Config */
     double       min, max;     /* valid range, when has_range is set */
-    int          has_range;
-    int          clamp;        /* out of range -> clamp; otherwise keep old */
+    bool         has_range;
+    bool         clamp;        /* out of range -> clamp; otherwise keep old */
     const char*  enums[8];     /* valid enum/key names, when applicable     */
     int          enum_count;
 } KeyDef;
@@ -45,75 +45,75 @@ typedef struct KeyDef {
 /* Order == the order the .ini is written in. Keys that depend on earlier
    keys (media-background following display-background) must come after them. */
 static const KeyDef g_keys[] = {
-    {"display-background",    K_COLOUR, "#000000", OFF(display_bg),      0,   0, 0, 0, {NULL}, 0},
-    {"bar-background",        K_COLOUR, "#333333", OFF(bar_bg),          0,   0, 0, 0, {NULL}, 0},
-    {"text-color",            K_COLOUR, "#ffffff", OFF(text_fg),         0,   0, 0, 0, {NULL}, 0},
-    {"media-background-mode", K_ENUM,   "checkerboard", OFF(media_bg_mode), 0, 1, 1, 0,
+    {"display-background",    K_COLOUR, "#000000", OFF(display_bg),      0,   0,     false, false, {NULL}, 0},
+    {"bar-background",        K_COLOUR, "#333333", OFF(bar_bg),          0,   0,     false, false, {NULL}, 0},
+    {"text-color",            K_COLOUR, "#ffffff", OFF(text_fg),         0,   0,     false, false, {NULL}, 0},
+    {"media-background-mode", K_ENUM,   "checkerboard", OFF(media_bg_mode), 0, 1, true, false,
         {"checkerboard", "solid"}, 2},
-    {"media-background",      K_COLOUR, "display-background", OFF(media_bg), 0, 0, 0, 0, {NULL}, 0},
-    {"checker-tile",          K_INT,    "16",      OFF(checker_tile),     1,   10000,  1, 1, {NULL}, 0},
+    {"media-background",      K_COLOUR, "display-background", OFF(media_bg), 0, 0, false, false, {NULL}, 0},
+    {"checker-tile",          K_INT,    "16",      OFF(checker_tile),     1,   10000,  true, true, {NULL}, 0},
 
-    {"window-width",          K_INT,    "800",     OFF(logical_w),        1,   100000, 1, 0, {NULL}, 0},
-    {"window-height",         K_INT,    "600",     OFF(logical_h),        1,   100000, 1, 0, {NULL}, 0},
+    {"window-width",          K_INT,    "800",     OFF(logical_w),        1,   100000, true, false, {NULL}, 0},
+    {"window-height",         K_INT,    "600",     OFF(logical_h),        1,   100000, true, false, {NULL}, 0},
     /* bar-height is accepted at 1; normalize() grows it to fit its padding. */
-    {"bar-height",            K_INT,    "40",      OFF(bar_height),       1,   100000, 1, 0, {NULL}, 0},
-    {"bar-pad",               K_INT,    "8",       OFF(bar_pad),          0,   10000,  1, 1, {NULL}, 0},
-    {"button-width",          K_INT,    "36",      OFF(button_w),         1,   100000, 1, 0, {NULL}, 0},
-    {"button-height",         K_INT,    "24",      OFF(button_h),         1,   100000, 1, 0, {NULL}, 0},
-    {"font-size",             K_INT,    "20",      OFF(font_size),        1,   10000,  1, 0, {NULL}, 0},
-    {"ui-font-size",          K_INT,    "14",      OFF(ui_font_size),     1,   10000,  1, 0, {NULL}, 0},
-    {"font",                  K_STRING, "Consolas", OFF(font_name),       0,   0, 0, 0, {NULL}, 0},
-    {"ui-font",               K_STRING, "Segoe UI", OFF(ui_font_name),    0,   0, 0, 0, {NULL}, 0},
+    {"bar-height",            K_INT,    "40",      OFF(bar_height),       1,   100000, true, false, {NULL}, 0},
+    {"bar-pad",               K_INT,    "8",       OFF(bar_pad),          0,   10000,  true, true, {NULL}, 0},
+    {"button-width",          K_INT,    "36",      OFF(button_w),         1,   100000, true, false, {NULL}, 0},
+    {"button-height",         K_INT,    "24",      OFF(button_h),         1,   100000, true, false, {NULL}, 0},
+    {"font-size",             K_INT,    "20",      OFF(font_size),        1,   10000,  true, false, {NULL}, 0},
+    {"ui-font-size",          K_INT,    "14",      OFF(ui_font_size),     1,   10000,  true, false, {NULL}, 0},
+    {"font",                  K_STRING, "Consolas", OFF(font_name),       0,   0,     false, false, {NULL}, 0},
+    {"ui-font",               K_STRING, "Segoe UI", OFF(ui_font_name),    0,   0,     false, false, {NULL}, 0},
 
-    {"fullscreen-hides-bar",  K_BOOL,   "true",    OFF(fullscreen_hides_bar), 0, 0, 0, 0, {NULL}, 0},
-    {"control-bar-visibility",K_ENUM,   "video+animation", OFF(bar_visibility), 0, 2, 1, 0,
+    {"fullscreen-hides-bar",  K_BOOL,   "true",    OFF(fullscreen_hides_bar), 0, 0, false, false, {NULL}, 0},
+    {"control-bar-visibility",K_ENUM,   "video+animation", OFF(bar_visibility), 0, 2, true, false,
         {"never", "video+animation", "always"}, 3},
-    {"default-zoom",          K_ENUM,   "fit",     OFF(default_zoom),     0, 2, 1, 0,
+    {"default-zoom",          K_ENUM,   "fit",     OFF(default_zoom),     0, 2, true, false,
         {"fit", "fill", "100"}, 3},
-    {"zoom-step",             K_FLOAT,  "0.1",     OFF(zoom_step),        0.01, 10.0, 1, 1, {NULL}, 0},
-    {"autoplay",              K_BOOL,   "true",    OFF(autoplay),         0, 0, 0, 0, {NULL}, 0},
-    {"enable-images",         K_BOOL,   "true",    OFF(enable_images),    0, 0, 0, 0, {NULL}, 0},
-    {"enable-videos",         K_BOOL,   "true",    OFF(enable_videos),    0, 0, 0, 0, {NULL}, 0},
-    {"enable-text",           K_BOOL,   "true",    OFF(enable_text),      0, 0, 0, 0, {NULL}, 0},
-    {"split-layout",          K_ENUM,   "left-right", OFF(split_layout),  0, 4, 1, 0,
+    {"zoom-step",             K_FLOAT,  "0.1",     OFF(zoom_step),        0.01, 10.0, true, true, {NULL}, 0},
+    {"autoplay",              K_BOOL,   "true",    OFF(autoplay),         0, 0,     false, false, {NULL}, 0},
+    {"enable-images",         K_BOOL,   "true",    OFF(enable_images),    0, 0,     false, false, {NULL}, 0},
+    {"enable-videos",         K_BOOL,   "true",    OFF(enable_videos),    0, 0,     false, false, {NULL}, 0},
+    {"enable-text",           K_BOOL,   "true",    OFF(enable_text),      0, 0,     false, false, {NULL}, 0},
+    {"split-layout",          K_ENUM,   "left-right", OFF(split_layout),  0, 4, true, false,
         {"left-right", "right-left", "top-bottom", "bottom-top", "disabled"}, 5},
-    {"split-separator",       K_FLOAT,  "0.5",     OFF(split_separator),  0.0, 1.0, 1, 1, {NULL}, 0},
-    {"watch-changes",         K_BOOL,   "true",    OFF(watch_changes),    0, 0, 0, 0, {NULL}, 0},
-    {"remember-position",     K_BOOL,   "true",    OFF(remember_position), 0, 0, 0, 0, {NULL}, 0},
-    {"window-x",              K_INT,    "-1",      OFF(window_x),         0, 0, 0, 0, {NULL}, 0},
-    {"window-y",              K_INT,    "-1",      OFF(window_y),         0, 0, 0, 0, {NULL}, 0},
-    {"upscale-image",         K_ENUM,   "nearest", OFF(upscale_image),    0, 1, 1, 0, {"nearest", "linear"}, 2},
-    {"downscale-image",       K_ENUM,   "linear",  OFF(downscale_image),  0, 1, 1, 0, {"nearest", "linear"}, 2},
-    {"upscale-video",         K_ENUM,   "nearest", OFF(upscale_video),    0, 1, 1, 0, {"nearest", "linear"}, 2},
-    {"downscale-video",       K_ENUM,   "nearest", OFF(downscale_video),  0, 1, 1, 0, {"nearest", "linear"}, 2},
-    {"loop-vieworder",        K_BOOL,   "true",    OFF(loop_vieworder),   0, 0, 0, 0, {NULL}, 0},
-    {"loop-videos",           K_BOOL,   "true",    OFF(loop_videos),      0, 0, 0, 0, {NULL}, 0},
-    {"loop-animations",       K_BOOL,   "true",    OFF(loop_animations),  0, 0, 0, 0, {NULL}, 0},
-    {"pan-beyond-edges",      K_BOOL,   "true",    OFF(pan_beyond_edges), 0, 0, 0, 0, {NULL}, 0},
-    {"preload-prev",          K_BOOL,   "false",   OFF(preload_prev),     0, 0, 0, 0, {NULL}, 0},
-    {"preload-next",          K_BOOL,   "true",    OFF(preload_next),     0, 0, 0, 0, {NULL}, 0},
-    {"stream-animations",     K_BOOL,   "true",    OFF(stream_animations),0, 0, 0, 0, {NULL}, 0},
+    {"split-separator",       K_FLOAT,  "0.5",     OFF(split_separator),  0.0, 1.0, true, true, {NULL}, 0},
+    {"watch-changes",         K_BOOL,   "true",    OFF(watch_changes),    0, 0,     false, false, {NULL}, 0},
+    {"remember-position",     K_BOOL,   "true",    OFF(remember_position), 0, 0, false, false, {NULL}, 0},
+    {"window-x",              K_INT,    "-1",      OFF(window_x),         0, 0,     false, false, {NULL}, 0},
+    {"window-y",              K_INT,    "-1",      OFF(window_y),         0, 0,     false, false, {NULL}, 0},
+    {"upscale-image",         K_ENUM,   "nearest", OFF(upscale_image),    0, 1, true, false, {"nearest", "linear"}, 2},
+    {"downscale-image",       K_ENUM,   "linear",  OFF(downscale_image),  0, 1, true, false, {"nearest", "linear"}, 2},
+    {"upscale-video",         K_ENUM,   "nearest", OFF(upscale_video),    0, 1, true, false, {"nearest", "linear"}, 2},
+    {"downscale-video",       K_ENUM,   "nearest", OFF(downscale_video),  0, 1, true, false, {"nearest", "linear"}, 2},
+    {"loop-vieworder",        K_BOOL,   "true",    OFF(loop_vieworder),   0, 0,     false, false, {NULL}, 0},
+    {"loop-videos",           K_BOOL,   "true",    OFF(loop_videos),      0, 0,     false, false, {NULL}, 0},
+    {"loop-animations",       K_BOOL,   "true",    OFF(loop_animations),  0, 0,     false, false, {NULL}, 0},
+    {"pan-beyond-edges",      K_BOOL,   "true",    OFF(pan_beyond_edges), 0, 0,     false, false, {NULL}, 0},
+    {"preload-prev",          K_BOOL,   "false",   OFF(preload_prev),     0, 0,     false, false, {NULL}, 0},
+    {"preload-next",          K_BOOL,   "true",    OFF(preload_next),     0, 0,     false, false, {NULL}, 0},
+    {"stream-animations",     K_BOOL,   "true",    OFF(stream_animations),0, 0,     false, false, {NULL}, 0},
 
-    {"key-prev",              K_KEY,    "left",    BIND(CMD_PREV),               0, 0, 0, 0, {NULL}, 0},
-    {"key-next",              K_KEY,    "right",   BIND(CMD_NEXT),               0, 0, 0, 0, {NULL}, 0},
-    {"key-fullscreen",        K_KEY,    "f11",     BIND(CMD_TOGGLE_FULLSCREEN),  0, 0, 0, 0, {NULL}, 0},
-    {"key-exit-fullscreen",   K_KEY,    "esc",     BIND(CMD_EXIT_FULLSCREEN),    0, 0, 0, 0, {NULL}, 0},
-    {"key-rename",            K_KEY,    "f2",      BIND(CMD_RENAME),             0, 0, 0, 0, {NULL}, 0},
-    {"key-explorer",          K_KEY,    "l",       BIND(CMD_SHOW_IN_EXPLORER),   0, 0, 0, 0, {NULL}, 0},
-    {"key-zoom-cycle",        K_KEY,    "o",       BIND(CMD_ZOOM_CYCLE),         0, 0, 0, 0, {NULL}, 0},
-    {"key-zoom-in",           K_KEY,    "plus",    BIND(CMD_ZOOM_IN),            0, 0, 0, 0, {NULL}, 0},
-    {"key-zoom-out",          K_KEY,    "minus",   BIND(CMD_ZOOM_OUT),           0, 0, 0, 0, {NULL}, 0},
-    {"key-pan-up",            K_KEY,    "w",       BIND(CMD_PAN_UP),             0, 0, 0, 0, {NULL}, 0},
-    {"key-pan-left",          K_KEY,    "a",       BIND(CMD_PAN_LEFT),           0, 0, 0, 0, {NULL}, 0},
-    {"key-pan-down",          K_KEY,    "s",       BIND(CMD_PAN_DOWN),           0, 0, 0, 0, {NULL}, 0},
-    {"key-pan-right",         K_KEY,    "d",       BIND(CMD_PAN_RIGHT),          0, 0, 0, 0, {NULL}, 0},
+    {"key-prev",              K_KEY,    "left",    BIND(CMD_PREV),               0, 0,     false, false, {NULL}, 0},
+    {"key-next",              K_KEY,    "right",   BIND(CMD_NEXT),               0, 0,     false, false, {NULL}, 0},
+    {"key-fullscreen",        K_KEY,    "f11",     BIND(CMD_TOGGLE_FULLSCREEN),  0, 0,     false, false, {NULL}, 0},
+    {"key-exit-fullscreen",   K_KEY,    "esc",     BIND(CMD_EXIT_FULLSCREEN),    0, 0,     false, false, {NULL}, 0},
+    {"key-rename",            K_KEY,    "f2",      BIND(CMD_RENAME),             0, 0,     false, false, {NULL}, 0},
+    {"key-explorer",          K_KEY,    "l",       BIND(CMD_SHOW_IN_EXPLORER),   0, 0,     false, false, {NULL}, 0},
+    {"key-zoom-cycle",        K_KEY,    "o",       BIND(CMD_ZOOM_CYCLE),         0, 0,     false, false, {NULL}, 0},
+    {"key-zoom-in",           K_KEY,    "plus",    BIND(CMD_ZOOM_IN),            0, 0,     false, false, {NULL}, 0},
+    {"key-zoom-out",          K_KEY,    "minus",   BIND(CMD_ZOOM_OUT),           0, 0,     false, false, {NULL}, 0},
+    {"key-pan-up",            K_KEY,    "w",       BIND(CMD_PAN_UP),             0, 0,     false, false, {NULL}, 0},
+    {"key-pan-left",          K_KEY,    "a",       BIND(CMD_PAN_LEFT),           0, 0,     false, false, {NULL}, 0},
+    {"key-pan-down",          K_KEY,    "s",       BIND(CMD_PAN_DOWN),           0, 0,     false, false, {NULL}, 0},
+    {"key-pan-right",         K_KEY,    "d",       BIND(CMD_PAN_RIGHT),          0, 0,     false, false, {NULL}, 0},
 };
 
 #define KEY_COUNT (int)(sizeof(g_keys) / sizeof(g_keys[0]))
 
 static Config   g_config;
 static char*    g_path        = NULL;
-static int      g_dirty       = 0;
+static bool     g_dirty       = false;
 
 static char**   g_warnings    = NULL;
 static int      g_warning_count = 0;
@@ -124,14 +124,14 @@ static int      g_warning_cap   = 0;
 /* One lock guards the shared config: setters and readers both take it.
    Critical sections are re-entrant. */
 static CRITICAL_SECTION g_config_lock;
-static int              g_config_lock_ready = 0;
+static bool             g_config_lock_ready = false;
 
 void config_lock(void)
 {
     /* Created on first use. */
     if (!g_config_lock_ready) {
         InitializeCriticalSection(&g_config_lock);
-        g_config_lock_ready = 1;
+        g_config_lock_ready = true;
     }
     EnterCriticalSection(&g_config_lock);
 }
@@ -152,7 +152,7 @@ static const KeyDef* find_key(const char* name)
 }
 
 /* window-x/window-y are only meaningful as a remembered window origin. */
-static int is_position_key(const KeyDef* k)
+static bool is_position_key(const KeyDef* k)
 {
     return _stricmp(k->name, "window-x") == 0 || _stricmp(k->name, "window-y") == 0;
 }
@@ -216,20 +216,20 @@ static const struct { const char* name; int vk; } g_vk_names[] = {
     {"none", 0},
 };
 
-static int vk_from_name(const char* s, int* out)
+static bool vk_from_name(const char* s, int* out)
 {
-    if (!s || !*s) return 0;
+    if (!s || !*s) return false;
 
     for (size_t i = 0; i < sizeof(g_vk_names) / sizeof(g_vk_names[0]); ++i)
-        if (_stricmp(g_vk_names[i].name, s) == 0) { *out = g_vk_names[i].vk; return 1; }
+        if (_stricmp(g_vk_names[i].name, s) == 0) { *out = g_vk_names[i].vk; return true; }
 
     if (strlen(s) == 1) {
         char c = s[0];
-        if (c >= 'a' && c <= 'z') { *out = (int)(c - 'a') + 'A'; return 1; }
-        if (c >= 'A' && c <= 'Z') { *out = (int)c; return 1; }
-        if (c >= '0' && c <= '9') { *out = (int)c; return 1; }   /* VK codes for digits are ASCII */
+        if (c >= 'a' && c <= 'z') { *out = (int)(c - 'a') + 'A'; return true; }
+        if (c >= 'A' && c <= 'Z') { *out = (int)c; return true; }
+        if (c >= '0' && c <= '9') { *out = (int)c; return true; }   /* VK codes for digits are ASCII */
     }
-    return 0;
+    return false;
 }
 
 static char g_letter_buf[2];
@@ -260,7 +260,7 @@ static char* key_text(const KeyDef* k)
     const void* p = (const char*)&g_config + k->offset;
 
     switch (k->kind) {
-        case K_BOOL:   return heap_format("%s", *(const int*)p ? "true" : "false");
+        case K_BOOL:   return heap_format("%s", *(const bool*)p ? "true" : "false");
         case K_INT:    return heap_format("%d", *(const int*)p);
         case K_FLOAT:  return heap_format("%g", *(const double*)p);
         case K_ENUM:   return heap_format("%s", k->enums[*(const int*)p] ? k->enums[*(const int*)p] : "?");
@@ -278,34 +278,34 @@ static char* key_text(const KeyDef* k)
 }
 
 /* "true"/"1"/"yes"/"on" and their opposites. */
-static int parse_bool(const char* s, int* out)
+static bool parse_bool(const char* s, bool* out)
 {
-    if (!_stricmp(s, "true") || !_stricmp(s, "1") || !_stricmp(s, "yes") || !_stricmp(s, "on")) { *out = 1; return 1; }
-    if (!_stricmp(s, "false") || !_stricmp(s, "0") || !_stricmp(s, "no") || !_stricmp(s, "off")) { *out = 0; return 1; }
-    return 0;
+    if (!_stricmp(s, "true") || !_stricmp(s, "1") || !_stricmp(s, "yes") || !_stricmp(s, "on")) { *out = true; return true; }
+    if (!_stricmp(s, "false") || !_stricmp(s, "0") || !_stricmp(s, "no") || !_stricmp(s, "off")) { *out = false; return true; }
+    return false;
 }
 
-static int parse_int(const char* s, long long* out)
+static bool parse_int(const char* s, long long* out)
 {
     char* end = NULL;
     long long v = strtoll(s, &end, 10);
-    if (end == s) return 0;
+    if (end == s) return false;
     while (end && *end == ' ') ++end;
-    if (end && *end != '\0') return 0;
+    if (end && *end != '\0') return false;
     *out = v;
-    return 1;
+    return true;
 }
 
-static int parse_float(const char* s, double* out)
+static bool parse_float(const char* s, double* out)
 {
     char* end = NULL;
     double v = strtod(s, &end);
-    if (end == s) return 0;
+    if (end == s) return false;
     while (end && *end == ' ') ++end;
-    if (end && *end != '\0') return 0;
-    if (isnan(v) || isinf(v)) return 0;
+    if (end && *end != '\0') return false;
+    if (isnan(v) || isinf(v)) return false;
     *out = v;
-    return 1;
+    return true;
 }
 
 static int hex_digit(char c)
@@ -315,30 +315,30 @@ static int hex_digit(char c)
 }
 
 /* #rrggbb, rrggbb or the alias "display-background". */
-static int parse_colour(const char* s, unsigned char rgb[3])
+static bool parse_colour(const char* s, unsigned char rgb[3])
 {
     if (!_stricmp(s, "display-background")) {
         rgb[0] = g_config.display_bg[0];
         rgb[1] = g_config.display_bg[1];
         rgb[2] = g_config.display_bg[2];
-        return 1;
+        return true;
     }
 
     const char* h = (s[0] == '#') ? s + 1 : s;
     size_t n = strlen(h);
-    if (n != 6 && n != 3) return 0;
+    if (n != 6 && n != 3) return false;
 
     int v[3] = { 0, 0, 0 };
     if (n == 6) {
         for (int i = 0; i < 3; ++i) {
             char a = h[i * 2], b = h[i * 2 + 1];
-            if (!isxdigit((unsigned char)a) || !isxdigit((unsigned char)b)) return 0;
+            if (!isxdigit((unsigned char)a) || !isxdigit((unsigned char)b)) return false;
             v[i] = hex_digit(a) * 16 + hex_digit(b);
         }
     } else {
         for (int i = 0; i < 3; ++i) {
             char a = h[i];
-            if (!isxdigit((unsigned char)a)) return 0;
+            if (!isxdigit((unsigned char)a)) return false;
             v[i] = hex_digit(a) * 17;
         }
     }
@@ -346,7 +346,7 @@ static int parse_colour(const char* s, unsigned char rgb[3])
     rgb[0] = (unsigned char)v[0];
     rgb[1] = (unsigned char)v[1];
     rgb[2] = (unsigned char)v[2];
-    return 1;
+    return true;
 }
 
 /* Derived rules: a value that follows from other keys is recomputed here so
@@ -362,16 +362,16 @@ static void normalize(void)
     int need = g_config.button_h + 2 * g_config.bar_pad;
     if (g_config.bar_height < need) {
         g_config.bar_height = need;
-        g_dirty = 1;
+        g_dirty = true;
     }
 
     /* Turning geometry-remembering off discards the stored position at once.
        (window-width/window-height simply stop being recorded.) */
     if (!g_config.remember_position && g_config.window_position_known) {
-        g_config.window_position_known = 0;
+        g_config.window_position_known = false;
         g_config.window_x = -1;
         g_config.window_y = -1;
-        g_dirty = 1;
+        g_dirty = true;
     }
 }
 
@@ -390,40 +390,40 @@ static void warn_keep(const KeyDef* k, int line, const char* fmt, ...)
     free(cur);
 }
 
-/* Validate and store one key. Returns 0 when the text is unusable (the old
-   value is kept) after recording a warning. */
-static int apply_value(const KeyDef* k, const char* text, int line)
+/* Validate and store one key. Returns false when the text is unusable (the
+   old value is kept) after recording a warning. */
+static bool apply_value(const KeyDef* k, const char* text, int line)
 {
     const void* p = (char*)&g_config + k->offset;
-    int changed = 0;
+    bool changed = false;
 
     switch (k->kind) {
         case K_BOOL: {
-            int v;
+            bool v;
             if (!parse_bool(text, &v)) {
                 warn_keep(k, line, "'%s' is not a boolean", text);
-                return 0;
+                return false;
             }
-            changed = (*(int*)p != v);
-            *(int*)p = v;
+            changed = (*(bool*)p != v);
+            *(bool*)p = v;
             break;
         }
         case K_INT: {
             long long v;
             if (!parse_int(text, &v)) {
                 warn_keep(k, line, "'%s' is not an integer", text);
-                return 0;
+                return false;
             }
             /* Keys without a range (window-x/window-y) still have to fit in
                the int field; otherwise the value would silently wrap. */
             if (v < (long long)INT_MIN || v > (long long)INT_MAX) {
                 warn_keep(k, line, "%lld does not fit in an integer", v);
-                return 0;
+                return false;
             }
             if (k->has_range && (v < k->min || v > k->max)) {
                 if (!k->clamp) {
                     warn_keep(k, line, "%lld is outside [%g, %g]", v, k->min, k->max);
-                    return 0;
+                    return false;
                 }
                 add_warning("line %d: %s %lld clamped to %d",
                             line, k->name, v,
@@ -438,12 +438,12 @@ static int apply_value(const KeyDef* k, const char* text, int line)
             double v;
             if (!parse_float(text, &v)) {
                 warn_keep(k, line, "'%s' is not a number", text);
-                return 0;
+                return false;
             }
             if (k->has_range && (v < k->min || v > k->max)) {
                 if (!k->clamp) {
                     warn_keep(k, line, "%g is outside [%g, %g]", v, k->min, k->max);
-                    return 0;
+                    return false;
                 }
                 add_warning("line %d: %s %g clamped to %g",
                             line, k->name, v, v < k->min ? k->min : k->max);
@@ -457,7 +457,7 @@ static int apply_value(const KeyDef* k, const char* text, int line)
             unsigned char rgb[3];
             if (!parse_colour(text, rgb)) {
                 warn_keep(k, line, "'%s' is not a colour (#rrggbb)", text);
-                return 0;
+                return false;
             }
             changed = memcmp(p, rgb, 3) != 0;
             memcpy((void*)p, rgb, 3);
@@ -466,10 +466,10 @@ static int apply_value(const KeyDef* k, const char* text, int line)
                the flag changes how the key is written even when the colour
                itself is unchanged, so it has to count as a change. */
             if (strcmp(k->name, "media-background") == 0) {
-                int alias = (_stricmp(text, "display-background") == 0);
+                bool alias = (_stricmp(text, "display-background") == 0);
                 if (alias != g_config.media_bg_alias) {
                     g_config.media_bg_alias = alias;
-                    changed = 1;
+                    changed = true;
                 }
             }
             break;
@@ -480,7 +480,7 @@ static int apply_value(const KeyDef* k, const char* text, int line)
                 if (_stricmp(k->enums[i], text) == 0) { idx = i; break; }
             if (idx < 0) {
                 warn_keep(k, line, "'%s' is not one of the accepted values", text);
-                return 0;
+                return false;
             }
             changed = (*(int*)p != idx);
             *(int*)p = idx;
@@ -490,7 +490,7 @@ static int apply_value(const KeyDef* k, const char* text, int line)
             int vk = 0;
             if (!vk_from_name(text, &vk)) {
                 warn_keep(k, line, "'%s' is not a known key name", text);
-                return 0;
+                return false;
             }
             changed = (*(int*)p != vk);
             *(int*)p = vk;
@@ -500,19 +500,19 @@ static int apply_value(const KeyDef* k, const char* text, int line)
             /* An empty name/face is not a value: it would reach CreateFontW
                as an empty string and silently fall back to some other font. */
             char* value = heap_strdup(text ? text : "");
-            if (!value) return 0;
+            if (!value) return false;
             trim(value);
             if (value[0] == '\0') {
                 warn_keep(k, line, "is empty");
                 free(value);
-                return 0;
+                return false;
             }
 
             char* old = *(char**)p;
             if (old && strcmp(old, value) == 0) { free(value); break; }
             free(old);
             *(char**)p = value;
-            changed = 1;
+            changed = true;
             break;
         }
     }
@@ -520,49 +520,49 @@ static int apply_value(const KeyDef* k, const char* text, int line)
     /* A position key holding something other than the placeholder default is
        a real remembered origin. */
     if (changed && is_position_key(k) && strcmp(text, k->def) != 0)
-        g_config.window_position_known = 1;
+        g_config.window_position_known = true;
 
-    if (changed) g_dirty = 1;
+    if (changed) g_dirty = true;
     normalize();
-    return 1;
+    return true;
 }
 
 /* ----------------------------------------------------------- public setters */
 
-int config_set(const char* key, const char* value)
+bool config_set(const char* key, const char* value)
 {
     config_lock();
     const KeyDef* k = find_key(key);
     if (!k) {
         add_warning("unknown key '%s' (ignored)", key ? key : "");
         config_unlock();
-        return 0;
+        return false;
     }
-    int ok = apply_value(k, value ? value : "", 0);
+    bool ok = apply_value(k, value ? value : "", 0);
     config_unlock();
     return ok;
 }
 
 /* Text is the only input path: a typed setter formats to canonical text and
    goes through the same validation as the .ini parser. */
-static int set_from_formatted(const char* key, char* text)
+static bool set_from_formatted(const char* key, char* text)
 {
-    int ok = config_set(key, text);
+    bool ok = config_set(key, text);
     free(text);
     return ok;
 }
 
-int config_set_int(const char* key, long long v)     { return set_from_formatted(key, heap_format("%lld", v)); }
-int config_set_bool(const char* key, int v)          { return set_from_formatted(key, heap_format("%s", v ? "true" : "false")); }
-int config_set_double(const char* key, double v)     { return set_from_formatted(key, heap_format("%g", v)); }
+bool config_set_int(const char* key, long long v)     { return set_from_formatted(key, heap_format("%lld", v)); }
+bool config_set_bool(const char* key, bool v)         { return set_from_formatted(key, heap_format("%s", v ? "true" : "false")); }
+bool config_set_double(const char* key, double v)     { return set_from_formatted(key, heap_format("%g", v)); }
 
-int config_set_colour(const char* key, int r, int g, int b)
+bool config_set_colour(const char* key, int r, int g, int b)
 {
     if (r < 0 || r > 255 || g < 0 || g > 255 || b < 0 || b > 255) {
         config_lock();
         add_warning("%s (%d,%d,%d) is out of the 0-255 range (ignored)", key, r, g, b);
         config_unlock();
-        return 0;
+        return false;
     }
     return set_from_formatted(key, heap_format("#%02x%02x%02x", r, g, b));
 }
@@ -585,7 +585,7 @@ const char* config_default_text(const char* key)
 
 int config_key_count(void) { return KEY_COUNT; }
 
-int config_key_exists(const char* key) { return find_key(key) ? 1 : 0; }
+bool config_key_exists(const char* key) { return find_key(key) != NULL; }
 
 /* ---------------------------------------------------------- defaults / file */
 
@@ -595,11 +595,11 @@ void config_reset(void)
 {
     config_lock();
     config_clear_warnings();
-    g_config.window_position_known = 0;   /* defaults are placeholders, not a position */
+    g_config.window_position_known = false;   /* defaults are placeholders, not a position */
     for (int i = 0; i < KEY_COUNT; ++i)
         apply_value(&g_keys[i], g_keys[i].def, 0);
 
-    g_dirty = 0;
+    g_dirty = false;
     config_unlock();
 }
 
@@ -620,30 +620,30 @@ const char* config_path(void)
     return g_path;
 }
 
-int config_save(void)
+bool config_save(void)
 {
     config_lock();
-    if (!g_dirty) { config_unlock(); return 0; }
+    if (!g_dirty) { config_unlock(); return false; }
 
     char* text = config_serialize();
-    if (!text) { config_unlock(); return 0; }
+    if (!text) { config_unlock(); return false; }
 
     if (!heap_write_file(config_path(), text, strlen(text))) {
         util_set_error("could not write %s (error %lu)", config_path(), (unsigned long)GetLastError());
         free(text);
         config_unlock();
-        return 0;
+        return false;
     }
     free(text);
-    g_dirty = 0;
+    g_dirty = false;
     config_unlock();
-    return 1;
+    return true;
 }
 
-int config_dirty(void)
+bool config_dirty(void)
 {
     config_lock();
-    int dirty = g_dirty;
+    bool dirty = g_dirty;
     config_unlock();
     return dirty;
 }
@@ -687,7 +687,7 @@ static void trim(char* s)
     s[len] = '\0';
 }
 
-int config_load_file(const char* path)
+bool config_load_file(const char* path)
 {
     config_lock();
     config_reset();
@@ -697,7 +697,7 @@ int config_load_file(const char* path)
     if (!text) {
         util_set_error("could not read %s (error %lu)", path, (unsigned long)GetLastError());
         config_unlock();
-        return 0;
+        return false;
     }
 
     int line = 0;
@@ -744,12 +744,12 @@ int config_load_file(const char* path)
                     const KeyDef* k = find_key(key);
                     if (!k) add_warning("line %d: unknown key '%s' (ignored)", line, key);
                     else {
-                        int ok = apply_value(k, value, line);
+                        bool ok = apply_value(k, value, line);
 
                         /* The writer only emits window-x/window-y when a real
                            position exists, so a readable pair means one was
                            stored - even a legitimate origin of (-1,-1). */
-                        if (ok && is_position_key(k)) g_config.window_position_known = 1;
+                        if (ok && is_position_key(k)) g_config.window_position_known = true;
                     }
                 } else {
                     add_warning("line %d: '%s' is not a key=value pair (ignored)", line, raw);
@@ -762,12 +762,12 @@ int config_load_file(const char* path)
     }
 
     free(text);
-    g_dirty = 0;
+    g_dirty = false;
     config_unlock();
-    return 1;
+    return true;
 }
 
-int config_load(void)
+bool config_load(void)
 {
     return config_load_file(config_path());
 }
@@ -780,7 +780,7 @@ void config_note_window_position(int x, int y)
     /* Set the flag before the values: a real position may be exactly the
        placeholder coordinates (-1,-1), which apply_value() alone cannot tell
        apart from "no position". */
-    g_config.window_position_known = 1;
+    g_config.window_position_known = true;
     config_set_int("window-x", x);
     config_set_int("window-y", y);
     config_unlock();
@@ -793,10 +793,10 @@ void config_note_window_size(int logical_w, int logical_h)
     config_set_int("window-height", logical_h);
 }
 
-int config_window_position_known(void)
+bool config_window_position_known(void)
 {
     config_lock();
-    int known = g_config.window_position_known;
+    bool known = g_config.window_position_known;
     config_unlock();
     return known;
 }
@@ -818,6 +818,6 @@ void config_shutdown(void)
 
     if (g_config_lock_ready) {
         DeleteCriticalSection(&g_config_lock);
-        g_config_lock_ready = 0;
+        g_config_lock_ready = false;
     }
 }

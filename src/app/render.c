@@ -31,7 +31,7 @@ static HDC            g_dc    = NULL;
 
 static int            g_buf_w       = 0;
 static int            g_buf_h       = 0;
-static int            g_pending     = 0;      /* a staged scene awaits commit */
+static bool           g_pending     = false;  /* a staged scene awaits commit */
 
 static long long      g_composite_count = 0;
 static long long      g_commit_count    = 0;
@@ -66,12 +66,12 @@ static void destroy_buffer(void)
     if (g_dib) { DeleteObject(g_dib);  g_dib = NULL; }
     g_bits    = NULL;
     g_buf_w   = g_buf_h = 0;
-    g_pending = 0;
+    g_pending = false;
 }
 
-static int create_buffer(int w, int h)
+static bool create_buffer(int w, int h)
 {
-    if (w <= 0 || h <= 0) return 0;
+    if (w <= 0 || h <= 0) return false;
 
     HWND hwnd = window_handle();
     HDC  ref  = GetDC(hwnd);
@@ -92,9 +92,9 @@ static int create_buffer(int w, int h)
     if (!g_bits || !g_dc) {
         util_set_error("could not allocate the %dx%d render buffer", w, h);
         destroy_buffer();
-        return 0;
+        return false;
     }
-    return 1;
+    return true;
 }
 
 /* Font heights are logical pixels scaled by the window's DPI; the font is
@@ -244,7 +244,7 @@ void render_stage(void)
     /* The media item owns the area above the band: its pixels, or the error
        view that stands in for them. The status text is what shows when there
        is no media at all. */
-    int media_painted = media_composite(g_dc, g_bits, w, media_bottom);
+    bool media_painted = media_composite(g_dc, g_bits, w, media_bottom);
 
     if (!media_painted && wide && media_bottom > 0) {
         HDC dc = g_dc;
@@ -271,7 +271,7 @@ void render_stage(void)
     free(wide);
 
     g_composite_count++;
-    g_pending = 1;
+    g_pending = true;
 }
 
 /* The composed scene reaches the window with a single BitBlt. */
@@ -288,7 +288,7 @@ void render_commit(void)
         ReleaseDC(hwnd, dc);
         g_blit_count++;
     }
-    g_pending = 0;
+    g_pending = false;
     g_commit_count++;
 }
 
@@ -313,14 +313,14 @@ void render_paint(HDC dc)
    the user just moved. Cells the previous view already sampled are reused.
    -------------------------------------------------------------------------- */
 
-int render_input_pending(void)
+bool render_input_pending(void)
 {
     MSG msg;
     if (PeekMessageW(&msg, NULL, 0, (UINT)-1,
                      PM_NOREMOVE | PM_QS_INPUT | PM_QS_PAINT |
                      PM_QS_SENDMESSAGE | PM_QS_POSTMESSAGE))
-        return 1;
-    return 0;
+        return true;
+    return false;
 }
 
 void render_refine(void)
@@ -352,7 +352,7 @@ void render_refine(void)
 
     /* Every cell of the picture is exact: publish it in one go. */
     if (sampled) {
-        g_pending = 1;
+        g_pending = true;
         render_commit();
     }
 }
@@ -379,7 +379,7 @@ void ui_invalidate(void)
 int render_composite_count(void) { return (int)g_composite_count; }
 int render_commit_count(void)    { return (int)g_commit_count; }
 int render_blit_count(void)      { return (int)g_blit_count; }
-int render_pending(void)         { return g_pending; }
+bool render_pending(void)         { return g_pending; }
 int render_refine_rows(void)     { return (int)g_refine_rows; }
 int render_refine_cells(void)    { return (int)g_refine_cells; }
 int render_refine_aborts(void)   { return (int)g_refine_aborts; }
@@ -445,13 +445,13 @@ void frame_free(Frame* f)
     free(f);
 }
 
-int frame_px(const Frame* f, int x, int y, int* r, int* g, int* b, int* a)
+bool frame_px(const Frame* f, int x, int y, int* r, int* g, int* b, int* a)
 {
-    if (!f || x < 0 || y < 0 || x >= f->w || y >= f->h) return 0;
+    if (!f || x < 0 || y < 0 || x >= f->w || y >= f->h) return false;
     size_t i = ((size_t)y * (size_t)f->w + (size_t)x) * 4;
     if (r) *r = f->rgba[i + 0];
     if (g) *g = f->rgba[i + 1];
     if (b) *b = f->rgba[i + 2];
     if (a) *a = f->rgba[i + 3];
-    return 1;
+    return true;
 }

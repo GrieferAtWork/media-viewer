@@ -17,6 +17,7 @@
 #include <errno.h>
 #include <setjmp.h>
 #include <direct.h>
+#include <stdbool.h>
 #include <windows.h>
 #include <excpt.h>
 
@@ -29,13 +30,13 @@ typedef struct
     unsigned char *snapshot;   /* canvas as it was before the last frame  */
 } Canvas;
 
-static int make_dir(const char *path)
+static bool make_dir(const char *path)
 {
     size_t len = strlen(path);
     char *buf = (char *)malloc(len + 1);
     size_t i;
 
-    if (!buf) return 0;
+    if (!buf) return false;
     memcpy(buf, path, len + 1);
 
     /* Create every path segment so nested OUT_DIR values work too. */
@@ -45,14 +46,14 @@ static int make_dir(const char *path)
 
         char c = buf[i];
         buf[i] = '\0';
-        int ok = (_mkdir(buf) == 0 || errno == EEXIST);
+        bool ok = (_mkdir(buf) == 0 || errno == EEXIST);
         buf[i] = c;
-        if (!ok) { free(buf); return 0; }
+        if (!ok) { free(buf); return false; }
     }
 
-    if (_mkdir(buf) != 0 && errno != EEXIST) { free(buf); return 0; }
+    if (_mkdir(buf) != 0 && errno != EEXIST) { free(buf); return false; }
     free(buf);
-    return 1;
+    return true;
 }
 
 /* src drawn over dst, per the APNG "blend_op = OVER" rule. */
@@ -117,7 +118,7 @@ static void clear_region(Canvas *cv, png_uint_32 fx, png_uint_32 fy,
         memset(cv->px + ((size_t)(fy + y) * cv->w + fx) * 4, 0, (size_t)fw * 4);
 }
 
-static int write_png(const char *path, png_uint_32 w, png_uint_32 h,
+static bool write_png(const char *path, png_uint_32 w, png_uint_32 h,
                      const unsigned char *px)
 {
     FILE *fp;
@@ -125,24 +126,24 @@ static int write_png(const char *path, png_uint_32 w, png_uint_32 h,
     png_infop info;
     png_bytep *rows;
     png_uint_32 y;
-    int ok = 0;
+    bool ok = false;
 
     fp = fopen(path, "wb");
     if (!fp)
     {
         fprintf(stderr, "error: cannot write %s\n", path);
-        return 0;
+        return false;
     }
 
     png = png_create_write_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
-    if (!png) { fclose(fp); return 0; }
+    if (!png) { fclose(fp); return false; }
 
     info = png_create_info_struct(png);
     if (!info)
     {
         png_destroy_write_struct(&png, NULL);
         fclose(fp);
-        return 0;
+        return false;
     }
 
     rows = (png_bytep *)malloc((size_t)h * sizeof(png_bytep));
@@ -150,7 +151,7 @@ static int write_png(const char *path, png_uint_32 w, png_uint_32 h,
     {
         png_destroy_write_struct(&png, &info);
         fclose(fp);
-        return 0;
+        return false;
     }
     for (y = 0; y < h; y++) rows[y] = (png_bytep)(px + (size_t)y * w * 4);
 
@@ -171,7 +172,7 @@ static int write_png(const char *path, png_uint_32 w, png_uint_32 h,
             png_write_info(png, info);
             png_write_image(png, rows);
             png_write_end(png, NULL);
-            ok = 1;
+            ok = true;
         }
     }
     __except(EXCEPTION_EXECUTE_HANDLER)
@@ -204,20 +205,20 @@ static int verify_frames(const char *out_dir, int count,
         png_bytep *rows;
         png_uint_32 y, rw, rh;
         unsigned long long hash;
-        int good = 0;
+        bool good = false;
 
-        if (!path) return 0;
+        if (!path) return false;
         sprintf(path, "%s\\frame_%03d.png", out_dir, i);
         fp = fopen(path, "rb");
         if (!fp)
         {
             fprintf(stderr, "error: cannot reopen %s\n", path);
             free(path);
-            return 0;
+            return false;
         }
 
         png = png_create_read_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
-        if (!png) { fclose(fp); free(path); return 0; }
+        if (!png) { fclose(fp); free(path); return false; }
 
         info = png_create_info_struct(png);
         if (!info)
@@ -225,7 +226,7 @@ static int verify_frames(const char *out_dir, int count,
             png_destroy_read_struct(&png, NULL, NULL);
             fclose(fp);
             free(path);
-            return 0;
+            return false;
         }
 
         px = (png_byte *)malloc((size_t)w * h * 4);
@@ -237,7 +238,7 @@ static int verify_frames(const char *out_dir, int count,
             free(px);
             free(rows);
             free(path);
-            return 0;
+            return false;
         }
 
         __try
@@ -263,7 +264,7 @@ static int verify_frames(const char *out_dir, int count,
                 {
                     for (y = 0; y < rh; y++) rows[y] = px + (size_t)y * rw * 4;
                     png_read_image(png, rows);
-                    good = 1;
+                    good = true;
                 }
                 else
                 {
@@ -277,7 +278,7 @@ static int verify_frames(const char *out_dir, int count,
         {
             fprintf(stderr, "error: access violation (0x%x) reading %s\n",
                     (unsigned)GetLastError(), path);
-            good = 0;
+            good = false;
         }
 
         if (good)
@@ -295,12 +296,12 @@ static int verify_frames(const char *out_dir, int count,
         fclose(fp);
         free(path);
 
-        if (!good) return 0;
+        if (!good) return false;
     }
 
     printf("verify: %d frame(s) decoded as %ux%u RGBA, %d distinct image(s)\n",
            count, (unsigned)w, (unsigned)h, distinct);
-    return 1;
+    return true;
 }
 
 int main(int argc, char *argv[])
@@ -431,7 +432,7 @@ int main(int argc, char *argv[])
         png_byte *frame = NULL;   /* fw*4 bytes per row, one contiguous block */
         png_bytep *rows = NULL;
         png_uint_32 y;
-        int read_ok = 0;
+        bool read_ok = false;
 
         __try
         {
@@ -479,7 +480,7 @@ int main(int argc, char *argv[])
                         for (y = 0; y < fh; y++)
                             rows[y] = frame + (size_t)y * fw * 4;
                         png_read_image(png, rows);
-                        read_ok = 1;
+                        read_ok = true;
                     }
                 }
 
@@ -512,7 +513,7 @@ int main(int argc, char *argv[])
         {
             fprintf(stderr, "error: access violation (0x%x) on frame %d\n",
                     (unsigned)GetLastError(), i);
-            read_ok = 0;
+            read_ok = false;
         }
 
         free(frame);

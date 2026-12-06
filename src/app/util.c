@@ -28,20 +28,20 @@ void buf_init(Buf* b)
     b->cap  = 0;
 }
 
-/* Returns 1 when the buffer can hold `needed` bytes (plus the NUL). */
-int buf_reserve_dbg(Buf* b, size_t needed LEAK_DBG__PARAMS)
+/* Returns true when the buffer can hold `needed` bytes (plus the NUL). */
+bool buf_reserve_dbg(Buf* b, size_t needed LEAK_DBG__PARAMS)
 {
-    if (needed + 1 <= b->cap) return 1;
+    if (needed + 1 <= b->cap) return true;
 
     size_t cap = b->cap ? b->cap : 64;
     while (cap < needed + 1) cap *= 2;
 
     char* grown = (char*)dbg_realloc(b->data, cap, LEAK_DBG_GETFILE(), LEAK_DBG_GETLINE());
-    if (!grown) return 0;
+    if (!grown) return false;
 
     b->data = grown;
     b->cap  = cap;
-    return 1;
+    return true;
 }
 
 void buf_append_dbg(Buf* b, const void* src, size_t n LEAK_DBG__PARAMS)
@@ -282,9 +282,9 @@ char* heap_read_file_head_dbg(const char* path, size_t max_bytes,
     return read_file_bounded_dbg(path, max_bytes, out_len LEAK_DBG__ARGS);
 }
 
-int heap_write_file(const char* path, const void* data, size_t len)
+bool heap_write_file(const char* path, const void* data, size_t len)
 {
-    if (!path) return 0;
+    if (!path) return false;
 
     wchar_t* wpath = wide_from_utf8(path);
     HANDLE h = CreateFileW(wpath, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
@@ -292,7 +292,7 @@ int heap_write_file(const char* path, const void* data, size_t len)
     free(wpath);
     if (h == INVALID_HANDLE_VALUE) {
         util_set_error("could not write '%s' (error %lu)", path, GetLastError());
-        return 0;
+        return false;
     }
 
     const unsigned char* p = (const unsigned char*)data;
@@ -303,30 +303,30 @@ int heap_write_file(const char* path, const void* data, size_t len)
         if (!WriteFile(h, p, chunk, &written, NULL) || written != chunk) {
             CloseHandle(h);
             util_set_error("write to '%s' failed", path);
-            return 0;
+            return false;
         }
         p += chunk;
         remaining -= chunk;
     }
     CloseHandle(h);
-    return 1;
+    return true;
 }
 
-int write_png_rgba(const char* path, int w, int h, const unsigned char* rgba)
+bool write_png_rgba(const char* path, int w, int h, const unsigned char* rgba)
 {
-    if (!path || w <= 0 || h <= 0 || !rgba) return 0;
+    if (!path || w <= 0 || h <= 0 || !rgba) return false;
     return stbi_write_png(path, w, h, 4, rgba, w * 4) != 0;
 }
 
-int write_bmp_rgb(const char* path, int w, int h, const unsigned char* rgb)
+bool write_bmp_rgb(const char* path, int w, int h, const unsigned char* rgb)
 {
-    if (!path || w <= 0 || h <= 0 || !rgb) return 0;
+    if (!path || w <= 0 || h <= 0 || !rgb) return false;
     return stbi_write_bmp(path, w, h, 3, rgb) != 0;
 }
 
-int write_jpg_rgb(const char* path, int w, int h, const unsigned char* rgb, int quality)
+bool write_jpg_rgb(const char* path, int w, int h, const unsigned char* rgb, int quality)
 {
-    if (!path || w <= 0 || h <= 0 || !rgb) return 0;
+    if (!path || w <= 0 || h <= 0 || !rgb) return false;
     return stbi_write_jpg(path, w, h, 3, rgb, quality) != 0;
 }
 
@@ -380,13 +380,13 @@ int dpi_scale(int logical_px, UINT dpi)
 
 /* Enabled by --perf-log in main(). The log is opened by the first trace and
    closed by perf_trace_close(). Traces are serialised by a lock. */
-int perf_trace_enabled = 0;
+bool perf_trace_enabled = false;
 
 static SRWLOCK       g_perf_lock  = SRWLOCK_INIT;
 static LARGE_INTEGER g_perf_start;
 static LARGE_INTEGER g_perf_freq;
 static long long     g_perf_last_us;   /* -1: no trace has been written yet */
-static int           g_perf_started;
+static bool          g_perf_started = false;
 static HANDLE        g_perf_log;       /* opened with FILE_SHARE_READ */
 
 /* Microseconds between two counter readings. */
@@ -420,7 +420,7 @@ void perf_trace_start(void)
     g_perf_freq    = freq;
     g_perf_start   = start;
     g_perf_last_us = -1;
-    g_perf_started = 1;
+    g_perf_started = true;
 }
 
 /* The log sits next to the exe and is created fresh on each run. Returns NULL
@@ -543,17 +543,17 @@ void show_messagebox(const char* fmt, ...)
 
 /* The viewer is a GUI-subsystem process: it owns no console. Its standard handles
    are inherited from whoever started it. If none were inherited, the parent
-   process's console is attached. Returns 1 when output has somewhere to go. */
-int util_attach_console(void)
+   process's console is attached. Returns true when output has somewhere to go. */
+bool util_attach_console(void)
 {
-    if (GetStdHandle(STD_OUTPUT_HANDLE) != NULL) return 1;   /* already usable */
+    if (GetStdHandle(STD_OUTPUT_HANDLE) != NULL) return true;   /* already usable */
 
-    if (!AttachConsole(ATTACH_PARENT_PROCESS)) return 0;
+    if (!AttachConsole(ATTACH_PARENT_PROCESS)) return false;
 
     /* Rebind stdout/stderr to the console device. */
     freopen("CON", "w", stdout);
     freopen("CON", "w", stderr);
-    return 1;
+    return true;
 }
 
 /* ------------------------------------------------------------ debug helpers */
@@ -576,15 +576,15 @@ void debug_runtime_setup(void)
 }
 
 #ifdef _DEBUG
-int debug_heap_check(void)
+bool debug_heap_check(void)
 {
-    return _CrtCheckMemory() ? 1 : 0;
+    return _CrtCheckMemory();
 }
 
 
-int debug_dump_leaks(void)
+bool debug_dump_leaks(void)
 {
-    return _CrtDumpMemoryLeaks() ? 0 : 1;
+    return !_CrtDumpMemoryLeaks();
 }
 #endif
 

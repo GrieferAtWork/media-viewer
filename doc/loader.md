@@ -36,7 +36,7 @@ state. An out-of-range `seek` index is `LOAD_ERROR`, never `LOAD_END`.
 
 ## Cancellation
 
-Every entry point that can take time takes `int (*CancelCheckFn)(void* cookie)`.
+Every entry point that can take time takes `bool (*CancelCheckFn)(void* cookie)`.
 The state lives in the cookie; there are no globals. The predicate is consulted at
 each unit of work - the header read, each chunk read, each row block, each frame -
 so an abandoned load returns `LOAD_CANCELLED` quickly and leaves nothing behind.
@@ -44,16 +44,16 @@ so an abandoned load returns `LOAD_CANCELLED` quickly and leaves nothing behind.
 ## Frame-0 ownership
 
 ```c
-int loader_hand_over_frame(Image* out, Image* frame0, int last_call, int streaming);
+bool loader_hand_over_frame(Image* out, Image* frame0, bool last_call, bool streaming);
 ```
 
-- `last_call` (no further call will come from this context) **or** `streaming == 0`
+- `last_call` (no further call will come from this context) **or** `!streaming`
   (the caller caches every frame itself): frame 0's buffer moves into `out` and
   the context keeps nothing.
 - otherwise: the context retains frame 0 for the loop and `out` is refilled in
   place (`image_reuse`, so a same-size loop reuses one buffer).
 
-Returns 0 only when the refill could not be allocated.
+Returns false only when the refill could not be allocated.
 
 ## What `open` reports before any pixel exists
 
@@ -104,9 +104,9 @@ the frames.
 
 ```c
 const Loader* loader_find_format(fmt);   /* NULL for FMT_UNKNOWN */
-int           loader_is_animated(l);     /* next exists            */
-int           loader_decoder_ready(l);   /* open && close && (first || raster) */
-int           loader_hand_over_frame(out, frame0, last_call, streaming);
+bool          loader_is_animated(l);     /* next exists            */
+bool          loader_decoder_ready(l);   /* open && close && (first || raster) */
+bool          loader_hand_over_frame(out, frame0, last_call, streaming);
 ```
 
 Adding a format = one row in the extension table (`mediatype.c`) plus one entry in

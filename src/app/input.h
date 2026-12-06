@@ -64,7 +64,7 @@ typedef enum Command {
 
 /* --- handlers wired to the window procedure --- */
 void input_handle_key(int vk);
-int  input_handle_command(int control_id, int notification);
+bool input_handle_command(int control_id, int notification);
 void input_handle_mouse_move(int x, int y);
 void input_handle_mouse_wheel(int x, int y, int delta);
 void input_handle_mouse_down(int x, int y);
@@ -78,8 +78,8 @@ void input_execute_command(Command cmd);
 /* --- programmatic input injection (used by the self-test harness) --- */
 void input_pump(void);
 void ui_send_key(int vk);
-int  ui_click_button(HWND hwnd);          /* 0 when the control is gone, hidden or disabled */
-int  ui_control_is_shown(HWND hwnd);      /* WS_VISIBLE bit of a control */
+bool ui_click_button(HWND hwnd);          /* false when the control is gone, hidden or disabled */
+bool ui_control_is_shown(HWND hwnd);      /* WS_VISIBLE bit of a control */
 void ui_mouse_move(int x, int y);
 void ui_mouse_wheel(int x, int y, int delta);
 void ui_mouse_click(int x, int y);          /* press+release, no movement */
@@ -98,7 +98,7 @@ int input_click_count(void);        /* press/release with no movement */
 int input_drag_count(void);         /* press/release with movement */
 int input_last_click_x(void);
 int input_last_click_y(void);
-int input_drag_active(void);
+bool input_drag_active(void);
 int input_drag_start_x(void);
 int input_drag_start_y(void);
 int input_drag_end_x(void);

@@ -38,6 +38,7 @@
 #endif
 
 #include <crtdbg.h>
+#include <stdbool.h>
 
 
 /* Debugging helpers... */

@@ -44,15 +44,15 @@ typedef enum ScaleKernel {
 } ScaleKernel;
 
 /* Pure whole-image resampling; dst is dw*dh*4 bytes. */
-int scale_nearest(const unsigned char* src, int sw, int sh,
-                  unsigned char* dst, int dw, int dh);
-int scale_linear (const unsigned char* src, int sw, int sh,
-                  unsigned char* dst, int dw, int dh);
-int scale_area   (const unsigned char* src, int sw, int sh,
-                  unsigned char* dst, int dw, int dh);
+bool scale_nearest(const unsigned char* src, int sw, int sh,
+                   unsigned char* dst, int dw, int dh);
+bool scale_linear (const unsigned char* src, int sw, int sh,
+                   unsigned char* dst, int dw, int dh);
+bool scale_area   (const unsigned char* src, int sw, int sh,
+                   unsigned char* dst, int dw, int dh);
 
 /* The kernel the config picks for going from (sw,sh) to (dw,dh). */
-ScaleKernel scale_method_for(const Config* c, int is_video, int sw, int sh, int dw, int dh);
+ScaleKernel scale_method_for(const Config* c, bool is_video, int sw, int sh, int dw, int dh);
 
 /* Draw the part of `src` that falls inside [x0,x1) x [y0,y1) of the composite
    buffer (BGRA, stride dst_w). The media is displayed as dw x dh with its

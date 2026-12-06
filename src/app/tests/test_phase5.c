@@ -163,40 +163,40 @@ static void expect_screen_matches(const Frame* f, unsigned int seed, int block,
 
 /* The glyph box "Loading..." occupies when centred in a `area_h` tall media area
    of width `area_w`. Returns 0 when the font cannot be measured. */
-static int overlay_text_box(int area_w, int area_h, int* x, int* y, int* w, int* h)
+static bool overlay_text_box(int area_w, int area_h, int* x, int* y, int* w, int* h)
 {
     static const wchar_t text[] = L"Loading...";
     SIZE ext;
     HDC dc = CreateCompatibleDC(NULL);
 
     *x = 0; *y = 0; *w = 0; *h = 0;
-    if (!dc) return 0;
+    if (!dc) return false;
     SelectObject(dc, render_text_font());
-    if (!GetTextExtentPoint32W(dc, text, (int)wcslen(text), &ext)) { DeleteDC(dc); return 0; }
+    if (!GetTextExtentPoint32W(dc, text, (int)wcslen(text), &ext)) { DeleteDC(dc); return false; }
     DeleteDC(dc);
 
     *w = ext.cx;
     *h = ext.cy;
     *x = (area_w - ext.cx) / 2;
     *y = (area_h - ext.cy) / 2;
-    return 1;
+    return true;
 }
 
 /* Pixels in rows 0..y1-1 that differ between two captures of the same frame:
    how many, and their bounding box. Returns 0 when the frames cannot be
    compared. */
-static int changed_box(const Frame* a, const Frame* b, int y1, int* left, int* top,
+static bool changed_box(const Frame* a, const Frame* b, int y1, int* left, int* top,
                        int* right, int* bottom, int* count)
 {
-    if (!a || !b || a->w != b->w || a->h != b->h) return 0;
+    if (!a || !b || a->w != b->w || a->h != b->h) return false;
     if (y1 > a->h) y1 = a->h;
 
     *left = a->w; *top = a->h; *right = -1; *bottom = -1; *count = 0;
     for (int y = 0; y < y1; ++y) {
         for (int x = 0; x < a->w; ++x) {
             int r1, g1, b1, a1, r2, g2, b2, a2;
-            if (!frame_px(a, x, y, &r1, &g1, &b1, &a1)) return 0;
-            if (!frame_px(b, x, y, &r2, &g2, &b2, &a2)) return 0;
+            if (!frame_px(a, x, y, &r1, &g1, &b1, &a1)) return false;
+            if (!frame_px(b, x, y, &r2, &g2, &b2, &a2)) return false;
             if (r1 == r2 && g1 == g2 && b1 == b2 && a1 == a2) continue;
             ++*count;
             if (x < *left)  *left  = x;
@@ -205,12 +205,12 @@ static int changed_box(const Frame* a, const Frame* b, int y1, int* left, int* t
             if (y > *bottom) *bottom = y;
         }
     }
-    return 1;
+    return true;
 }
 
-static int frames_equal(const Frame* a, const Frame* b)
+static bool frames_equal(const Frame* a, const Frame* b)
 {
-    if (!a || !b || a->w != b->w || a->h != b->h) return 0;
+    if (!a || !b || a->w != b->w || a->h != b->h) return false;
     return memcmp(a->rgba, b->rgba, (size_t)a->w * (size_t)a->h * 4) == 0;
 }
 
@@ -315,8 +315,8 @@ static void t5_2_loading_overlay(void)
     expect(loader_wait_terminal(id, 4000), "the 8000x2000 decode never finished");
     expect(loader_status(id) == REQUEST_LOADED, "the 8000x2000 decode ended %s",
            request_state(id));
-    expect(loader_overlay_armed() == 0, "the overlay is still armed once the media is loaded");
-    expect(media_loading() == 0, "the media is still reported as loading");
+    expect(!loader_overlay_armed(), "the overlay is still armed once the media is loaded");
+    expect(!media_loading(), "the media is still reported as loading");
 
     ui_invalidate();
     f = frame_capture();
@@ -346,8 +346,8 @@ static void t5_3_no_overlay_for_fast(void)
     expect(loader_wait_terminal(id, 2000), "the 16x16 decode never finished");
     expect(loader_status(id) == REQUEST_LOADED, "the 16x16 decode ended %s",
            request_state(id));
-    expect(loader_request_overlay(id) == 0, "the 16x16 decode armed the overlay");
-    expect(loader_request_preview(id) == 0, "the PNG carries no preview stage");
+    expect(!loader_request_overlay(id), "the 16x16 decode armed the overlay");
+    expect(!loader_request_preview(id), "the PNG carries no preview stage");
 
     ui_invalidate();
     Frame* f = frame_capture();
@@ -553,7 +553,7 @@ static void t5_7_main_thread_never_blocks(void)
            render_commit_count() - m0);
     expect(render_blit_count() <= b0 + 1, "one repaint wrote the window %d times",
            render_blit_count() - b0);
-    expect(render_pending() == 0, "a composed scene was never committed");
+    expect(!render_pending(), "a composed scene was never committed");
 
     /* The repaint is back while the decode is still in flight, so it cannot have
        waited for it. */
@@ -638,7 +638,7 @@ static void t5_8_loader_is_reentrant(void)
     expect(w > 0 && h > 0, "nothing is on screen after 50 navigations");
     expect(strcmp(shown_path(), order[50]) == 0,
            "the screen shows %s, the last navigation was %s", shown_path(), order[50]);
-    expect(media_displayed_is_preview() == 0, "the last item is still shown as a preview");
+    expect(!media_displayed_is_preview(), "the last item is still shown as a preview");
     expect(loader_pending_stages() == 0, "%d stages are still queued", loader_pending_stages());
 
     expect(image_live_buffers() == baseline + 1,
@@ -709,7 +709,7 @@ static void t5_10_no_stage_from_cancelled_request(void)
 
     expect(id != NULL, "the request for huge.ppm was not queued");
     expect(loader_wait_running(2000), "the loader thread never started huge.ppm");
-    expect(loader_request_preview(id) == 0, "a PPM has no embedded preview");
+    expect(!loader_request_preview(id), "a PPM has no embedded preview");
 
     loader_cancel_pending();
     expect(loader_wait_idle(2000), "the abandoned request is still in flight");
@@ -790,7 +790,7 @@ static void t5_11_overlay_comes_and_goes_by_nudge(void)
     /* The media arrives: the same nudge takes the overlay off. */
     expect(loader_wait_terminal(id, 4000), "the 8000x2000 decode never finished");
     expect(loader_wait_idle(2000), "the loader never came to rest");
-    expect(loader_overlay_armed() == 0, "the overlay is still armed once the media is loaded");
+    expect(!loader_overlay_armed(), "the overlay is still armed once the media is loaded");
 
     input_pump();
     f = frame_capture();
@@ -859,7 +859,7 @@ static void t5_12_overlay_over_previous_media(void)
     expect(loader_wait_idle(2000), "the loader never came to rest");
     expect(loader_status(second) == REQUEST_CANCELLED,
            "the abandoned decode is %s", request_state(second));
-    expect(loader_overlay_armed() == 0,
+    expect(!loader_overlay_armed(),
            "the overlay is still armed after the decode was abandoned");
 
     input_pump();

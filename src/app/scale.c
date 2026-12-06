@@ -27,7 +27,7 @@
 typedef struct Axis {
     int       first;    /* first source index that contributes           */
     int       last;     /* one past the last                             */
-    int       linear;   /* 1: the axis grew and interpolates             */
+    bool      linear;   /* true: the axis grew and interpolates          */
     int       len;      /* destination length this axis is built for     */
     long long frac;     /* weight of first+1                            */
     long long lo, hi;   /* the span, in units of 1/len                  */
@@ -44,7 +44,7 @@ static void axis_of(int d, int S, int D, ScaleKernel kernel, Axis* a)
 
         a->first  = s0;
         a->last   = s0 + 2;
-        a->linear = 1;
+        a->linear = true;
         a->frac   = n % D;
         a->lo     = (long long)s0 * D;
         a->hi     = (long long)(s0 + 2) * D;
@@ -59,7 +59,7 @@ static void axis_of(int d, int S, int D, ScaleKernel kernel, Axis* a)
 
     a->first  = first;
     a->last   = last;
-    a->linear = 0;
+    a->linear = false;
     a->frac   = 0;
     a->lo     = (long long)d * S;
     a->hi     = (long long)(d + 1) * S;
@@ -145,10 +145,10 @@ static void sample_px(const unsigned char* src, int sw, int sh, int dw, int dh,
     sample_column(src, sw, sh, dw, dx, kernel, &ay, r, g, b, a);
 }
 
-static int run_kernel(const unsigned char* src, int sw, int sh,
-                      unsigned char* dst, int dw, int dh, ScaleKernel kernel)
+static bool run_kernel(const unsigned char* src, int sw, int sh,
+                       unsigned char* dst, int dw, int dh, ScaleKernel kernel)
 {
-    if (!src || !dst || sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0) return 0;
+    if (!src || !dst || sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0) return false;
 
     for (int y = 0; y < dh; ++y) {
         for (int x = 0; x < dw; ++x) {
@@ -161,23 +161,23 @@ static int run_kernel(const unsigned char* src, int sw, int sh,
             dst[i + 3] = (unsigned char)a;
         }
     }
-    return 1;
+    return true;
 }
 
-int scale_nearest(const unsigned char* src, int sw, int sh,
-                  unsigned char* dst, int dw, int dh)
+bool scale_nearest(const unsigned char* src, int sw, int sh,
+                   unsigned char* dst, int dw, int dh)
 {
     return run_kernel(src, sw, sh, dst, dw, dh, KERNEL_NEAREST);
 }
 
-int scale_linear(const unsigned char* src, int sw, int sh,
-                 unsigned char* dst, int dw, int dh)
+bool scale_linear(const unsigned char* src, int sw, int sh,
+                  unsigned char* dst, int dw, int dh)
 {
     return run_kernel(src, sw, sh, dst, dw, dh, KERNEL_LINEAR);
 }
 
-int scale_area(const unsigned char* src, int sw, int sh,
-               unsigned char* dst, int dw, int dh)
+bool scale_area(const unsigned char* src, int sw, int sh,
+                unsigned char* dst, int dw, int dh)
 {
     return run_kernel(src, sw, sh, dst, dw, dh, KERNEL_AREA);
 }
@@ -190,7 +190,7 @@ static ScaleKernel kernel_of(ScaleMethod method)
 /* Which kernel the config picks for going from (sw,sh) to (dw,dh). An axis
    that does not change is copied pixel for pixel, so a mixed pair uses the
    kernel of the axis that does move. The answer is a ScaleKernel. */
-ScaleKernel scale_method_for(const Config* c, int is_video, int sw, int sh, int dw, int dh)
+ScaleKernel scale_method_for(const Config* c, bool is_video, int sw, int sh, int dw, int dh)
 {
     if (dw == sw && dh == sh) return KERNEL_NEAREST;
 
@@ -309,7 +309,7 @@ void scale_composite(const Image* src, int dw, int dh, ScaleKernel kernel,
    screen are simply not part of the grid.
    -------------------------------------------------------------------------- */
 
-static int grid_covers(const CellGrid* g, int dy, int x0, int x1)
+static bool grid_covers(const CellGrid* g, int dy, int x0, int x1)
 {
     return g && g->cells && g->exact &&
            dy >= g->y0 && dy < g->y0 + g->grid_h &&

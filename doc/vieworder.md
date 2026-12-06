@@ -11,8 +11,8 @@ The module holds a list and a cursor; whoever supplies the files seeds it.
 | `vo_index` | current position (-1 when the list is empty) |
 | `vo_current_path()` | path under the cursor |
 | `vo_find(path)` | index of a path, -1 when absent |
-| `vo_set_index(i)` | move the cursor; 0 when `i` is out of range |
-| `vo_has_prev` / `vo_has_next` | 1 when a neighbour exists. With **loop view-order** on, the ends wrap onto the opposite end. A list of one file has no neighbour: both are 0 whatever the config says |
+| `vo_set_index(i)` | move the cursor; false when `i` is out of range |
+| `vo_has_prev` / `vo_has_next` | true when a neighbour exists. With **loop view-order** on, the ends wrap onto the opposite end. A list of one file has no neighbour: both are false whatever the config says |
 | `vo_move(delta)` | advances by `delta`; returns the new path, NULL when there is no step to take |
 | `vo_clear` / `vo_shutdown` | release the list, cursor becomes -1 |
 

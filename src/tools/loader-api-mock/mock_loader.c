@@ -38,24 +38,24 @@ typedef struct MockCtx {
     int delay_ms;
     int loops;                  /* from the header: 0 = forever, N = N passes */
 
-    int has_thumbnail;          /* internal only: where the preview lives */
+    bool has_thumbnail;         /* internal only: where the preview lives */
     int thumb_w, thumb_h;
     long thumb_offset;
     long frames_offset;
 
     int next_index;           /* streaming cursor: the frame `next` will read */
     Image first;              /* retained frame 0, in streaming mode */
-    int   first_retained;
-    int   streaming;
-    int   seekable;
+    bool  first_retained;
+    bool  streaming;
+    bool  seekable;
 } MockCtx;
 
-static int read_u16(FILE* f, int* out)
+static bool read_u16(FILE* f, int* out)
 {
     unsigned char b[2];
-    if (fread(b, 1, 2, f) != 2) return 0;
+    if (fread(b, 1, 2, f) != 2) return false;
     *out = (int)b[0] | (b[1] << 8);
-    return 1;
+    return true;
 }
 
 static long mock_frame_offset(const MockCtx* c, int index)
@@ -109,7 +109,7 @@ static int ensure_first(MockCtx* c, CancelCheckFn cancel, void* cookie)
     if (r == -1) return -1;
     if (!r) return 0;
 
-    c->first_retained = 1;
+    c->first_retained = true;
     return 1;
 }
 
@@ -153,7 +153,7 @@ static LoadStatus mock_open(const char* path, const MediaProbe* probe,
         util_set_error("mock header of \"%s\" is truncated", path);
         return LOAD_ERROR;
     }
-    c->has_thumbnail = has_thumb ? 1 : 0;
+    c->has_thumbnail = has_thumb != 0;
 
     if (c->has_thumbnail) {
         if (!read_u16(f, &c->thumb_w) || !read_u16(f, &c->thumb_h)) {
@@ -169,9 +169,9 @@ static LoadStatus mock_open(const char* path, const MediaProbe* probe,
 
     /* A stream that cannot be re-positioned cannot be re-parsed for looping,
        so streaming is refused and every frame has to be cached by the caller. */
-    c->seekable = (fseek(f, c->frames_offset, SEEK_SET) == 0) ? 1 : 0;
-    c->streaming = opts ? opts->stream_frames : 1;
-    if (!c->seekable) c->streaming = 0;
+    c->seekable = fseek(f, c->frames_offset, SEEK_SET) == 0;
+    c->streaming = opts ? opts->stream_frames : true;
+    if (!c->seekable) c->streaming = false;
 
     c->file = f;
     c->path = (char*)malloc(strlen(path) + 1);
@@ -188,7 +188,7 @@ static LoadStatus mock_open(const char* path, const MediaProbe* probe,
         info->frames = c->frames;
         info->loops = c->loops;
         info->seekable = c->seekable;
-        info->rasterize_at_zoom = 0;
+        info->rasterize_at_zoom = false;
     }
 
     *ctx_out = (LoaderCtx*)c;
@@ -230,7 +230,7 @@ static LoadStatus mock_load(MockCtx* c, ThumbnailSinkFn sink, void* sink_cookie,
     return LOAD_OK;
 }
 
-static LoadStatus mock_first(MockCtx* c, Image* out, int last_call, FrameInfo* info,
+static LoadStatus mock_first(MockCtx* c, Image* out, bool last_call, FrameInfo* info,
                              CancelCheckFn cancel, void* cancel_cookie)
 {
     if (!c || !out) return LOAD_ERROR;
@@ -249,7 +249,7 @@ static LoadStatus mock_first(MockCtx* c, Image* out, int last_call, FrameInfo* i
         out->h = c->first.h;
         out->rgba = c->first.rgba;
         c->first.rgba = NULL;
-        c->first_retained = 0;
+        c->first_retained = false;
     } else {
         /* Refill in place: a streaming caller reuses one buffer for the run. */
         if (!image_reuse(out, c->first.w, c->first.h)) {
@@ -327,7 +327,7 @@ static void mock_close(MockCtx* c)
     free(c);
 }
 
-int mock_first_retained(const LoaderCtx* ctx_)
+bool mock_first_retained(const LoaderCtx* ctx_)
 {
     const MockCtx* c = (const MockCtx*)ctx_;
     return c && c->first_retained && image_has_pixels(&c->first);
@@ -383,8 +383,8 @@ static LoadStatus vec_open(const char* path, const MediaProbe* probe,
         info->height = c->h;
         info->frames = 1;
         info->loops = 1;
-        info->seekable = 0;
-        info->rasterize_at_zoom = 1;
+        info->seekable = false;
+        info->rasterize_at_zoom = true;
     }
     *ctx_out = (LoaderCtx*)c;
     return LOAD_OK;
@@ -438,21 +438,21 @@ static void vec_close(LoaderCtx* ctx_)
 static const Loader g_loaders[] = {
     /* animated mock: frame 0 + streaming frames + seeking */
     { "mock anim",  KIND_IMAGE, { FMT_MOCK, FMT_UNKNOWN },
-      1,
+      true,
       (LoaderOpenFn)mock_open,  (LoaderLoadFn)mock_load,  (LoaderFirstFn)mock_first,
       (LoaderNextFn)mock_next,  (LoaderSeekFn)mock_seek,  NULL,
       (LoaderCloseFn)mock_close },
 
     /* still mock: `next` is NULL, which is the whole animation test */
     { "mock still", KIND_IMAGE, { FMT_MOCK_STILL, FMT_UNKNOWN },
-      1,
+      true,
       (LoaderOpenFn)mock_open,  (LoaderLoadFn)mock_load,  (LoaderFirstFn)mock_first,
       NULL, NULL, NULL,
       (LoaderCloseFn)mock_close },
 
     /* vector mock: raster produced per render, nothing cached */
     { "mock vector", KIND_IMAGE, { FMT_MOCK_VECTOR, FMT_UNKNOWN },
-      0,
+      false,
       (LoaderOpenFn)vec_open,   NULL,                     NULL,
       NULL, NULL, vec_raster,        /* exact type match: no cast needed */
       (LoaderCloseFn)vec_close },
@@ -460,13 +460,13 @@ static const Loader g_loaders[] = {
 
 static const int g_loader_count = (int)(sizeof(g_loaders) / sizeof(g_loaders[0]));
 
-int loader_is_animated(const Loader* l)    { return l && l->next != NULL; }
-int loader_rasterizes(const Loader* l)     { return l && l->raster != NULL; }
-int loader_can_seek(const Loader* l)       { return l && l->seek != NULL; }
+bool loader_is_animated(const Loader* l)    { return l && l->next != NULL; }
+bool loader_rasterizes(const Loader* l)     { return l && l->raster != NULL; }
+bool loader_can_seek(const Loader* l)       { return l && l->seek != NULL; }
 
 /* A handler is ready when it can open a stream and produce *something*: a
    decoded frame, or a raster for a format that is rendered on demand. */
-int loader_decoder_ready(const Loader* l)
+bool loader_decoder_ready(const Loader* l)
 {
     return l && l->open && l->close && (l->first || l->raster);
 }

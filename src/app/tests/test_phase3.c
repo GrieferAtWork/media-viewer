@@ -30,10 +30,10 @@ static void head_text(unsigned char* head, const char* text, size_t* out_len)
     head_copy(head, (const unsigned char*)text, strlen(text), out_len);
 }
 
-static int detail_contains(const MediaProbe* p, const char* needle)
+static bool detail_contains(const MediaProbe* p, const char* needle)
 {
     const char* d = mediatype_error_text(p);
-    return d && strstr(d, needle) != NULL;
+    return d != NULL && strstr(d, needle) != NULL;
 }
 
 /* mediatype_detect zero-initialises the probe, so a probe reused for a second
@@ -112,7 +112,7 @@ static void t3_1_magic_table(void)
         head_copy(head, cases[i].head, cases[i].len, &len);
 
         MediaProbe p;
-        int identified = mediatype_detect(cases[i].path, head, len, &p);
+        bool identified = mediatype_detect(cases[i].path, head, len, &p);
 
         expect(identified, "%s: nothing detected (%s)", cases[i].path,
                mediatype_error_text(&p));
@@ -126,7 +126,7 @@ static void t3_1_magic_table(void)
                "%s: the sniff recorded no rule", cases[i].path);
         expect(p.detail != NULL && p.detail[0] != '\0',
                "%s: the probe has no description for the error view", cases[i].path);
-        expect(p.allowed == 1, "%s: the default config filters this kind out",
+        expect(p.allowed, "%s: the default config filters this kind out",
                cases[i].path);
         mediatype_probe_free(&p);
     }
@@ -168,7 +168,7 @@ static void t3_1_magic_table(void)
            the header has already identified as an unsupported bitmap. */
         head_text(head, "P4\n4 4\n\x88\x11\n", &len);
         mediatype_detect("bitmap.ppm", head, len, &p);
-        expect(p.kind == KIND_UNKNOWN && p.from_header == 1,
+        expect(p.kind == KIND_UNKNOWN && p.from_header,
                "a '.ppm' extension rescued a binary PBM bitmap");
         mediatype_probe_free(&p);
     }
@@ -283,7 +283,7 @@ static void t3_2_header_beats_extension(void)
     expect(p.format == FMT_PNG && p.kind == KIND_IMAGE,
            "'holiday.txt' holding a PNG was detected as %s / %s",
            mediatype_format_name(p.format), mediatype_kind_name(p.kind));
-    expect(p.from_header == 1, "the header did not win over the extension");
+    expect(p.from_header, "the header did not win over the extension");
     expect(detail_contains(&p, "header wins"), "the description does not mention the extension conflict: %s",
            mediatype_error_text(&p));
     mediatype_probe_free(&p);
@@ -292,7 +292,7 @@ static void t3_2_header_beats_extension(void)
     static const unsigned char jpg_sig[3] = { 0xFF, 0xD8, 0xFF };
     head_copy(head, jpg_sig, 3, &len);
     mediatype_detect("photo.png", head, len, &p);
-    expect(p.format == FMT_JPG && p.from_header == 1,
+    expect(p.format == FMT_JPG && p.from_header,
            "'photo.png' holding JPEG bytes was detected as %s",
            mediatype_format_name(p.format));
     mediatype_probe_free(&p);
@@ -309,7 +309,7 @@ static void t3_2_header_beats_extension(void)
     /* When the header says nothing, the extension is used. */
     head_text(head, "just some words, no magic", &len);
     mediatype_detect("script.txt", head, len, &p);
-    expect(p.format == FMT_TXT && p.from_header == 0,
+    expect(p.format == FMT_TXT && !p.from_header,
            "'script.txt' was not attributed to its extension");
     expect(detail_contains(&p, "file extension"),
            "the description does not say the extension decided: %s",
@@ -329,7 +329,7 @@ static void t3_2_header_beats_extension(void)
     /* No extension and no magic: the plain-text rule identifies the file. */
     head_text(head, "README contents\n", &len);
     mediatype_detect("README", head, len, &p);
-    expect(p.format == FMT_TXT && p.kind == KIND_TEXT && p.from_header == 1,
+    expect(p.format == FMT_TXT && p.kind == KIND_TEXT && p.from_header,
            "'README' (no extension) was detected as %s", mediatype_format_name(p.format));
     expect(detail_contains(&p, "plain text"),
            "the description does not name the text rule: %s", mediatype_error_text(&p));
@@ -354,8 +354,8 @@ static void t3_3_unknown_format(void)
     }
 
     MediaProbe p;
-    int identified = mediatype_detect("mystery.dat", head, MEDIATYPE_HEAD_BYTES, &p);
-    expect(identified == 0, "random bytes were identified as %s", mediatype_format_name(p.format));
+    bool identified = mediatype_detect("mystery.dat", head, MEDIATYPE_HEAD_BYTES, &p);
+    expect(!identified, "random bytes were identified as %s", mediatype_format_name(p.format));
     expect(p.kind == KIND_UNKNOWN && p.format == FMT_UNKNOWN,
            "the probe guessed %s / %s for an unrecognised file",
            mediatype_kind_name(p.kind), mediatype_format_name(p.format));
@@ -365,8 +365,8 @@ static void t3_3_unknown_format(void)
            "the error text is not explicit about an unknown type: %s", mediatype_error_text(&p));
     expect(detail_contains(&p, "dat"),
            "the error text does not name the offending extension: %s", mediatype_error_text(&p));
-    expect(p.allowed == 0, "an unknown file is not filtered out");
-    expect(mediatype_allowed(&p, 1) == 1,
+    expect(!p.allowed, "an unknown file is not filtered out");
+    expect(mediatype_allowed,
            "the initial file is filtered out even though it is unknown");
     mediatype_probe_free(&p);
 
@@ -402,9 +402,9 @@ static void t3_4_truncated_headers(void)
        decides - but the header is still reported as truncated. */
     head_text(head, "BMx", &len);
     mediatype_detect("truncated.bmp", head, len, &p);
-    expect(p.format == FMT_BMP && p.from_header == 0,
+    expect(p.format == FMT_BMP && !p.from_header,
            "a 3-byte 'BM' head was treated as a conclusive BMP signature");
-    expect(p.header.format == FMT_TXT && p.header.conclusive == 0,
+    expect(p.header.format == FMT_TXT && !p.header.conclusive,
            "a head of printable ASCII was read as the conclusive format %s",
            mediatype_format_name(p.header.format));
     expect(detail_contains(&p, "truncated") && detail_contains(&p, "3 of 26"),
@@ -416,7 +416,7 @@ static void t3_4_truncated_headers(void)
     static const unsigned char short_bmp[3] = { 'B','M', 0x04 };
     head_copy(head, short_bmp, sizeof(short_bmp), &len);
     mediatype_detect("cut.bmp", head, len, &p);
-    expect(p.format == FMT_BMP && p.from_header == 1,
+    expect(p.format == FMT_BMP && p.from_header,
            "a real (truncated) BMP signature was not trusted: %s",
            mediatype_error_text(&p));
     expect(detail_contains(&p, "3 of 26"),
@@ -427,7 +427,7 @@ static void t3_4_truncated_headers(void)
     static const unsigned char short_gif[8] = { 'G','I','F','8','9','a', 8, 0 };
     head_copy(head, short_gif, sizeof(short_gif), &len);
     mediatype_detect("truncated.gif", head, len, &p);
-    expect(p.format == FMT_GIF && p.from_header == 1,
+    expect(p.format == FMT_GIF && p.from_header,
            "a 6-byte GIF header lost the GIF magic");
     expect(detail_contains(&p, "8 of 13"),
            "the GIF truncation is wrong: %s", mediatype_error_text(&p));
@@ -437,7 +437,7 @@ static void t3_4_truncated_headers(void)
        decides - but the header is still reported as truncated. */
     head_text(head, "P", &len);
     mediatype_detect("one_byte.ppm", head, len, &p);
-    expect(p.format == FMT_PPM && p.from_header == 0,
+    expect(p.format == FMT_PPM && !p.from_header,
            "'one_byte.ppm' was detected as %s", mediatype_format_name(p.format));
     expect(detail_contains(&p, "truncated"),
            "a 1-byte Netpbm file is not reported as truncated: %s", mediatype_error_text(&p));
@@ -493,42 +493,42 @@ static void t3_5_disabled_categories(void)
     head_copy(head, txt_body, sizeof(txt_body), &len);
     reprobe(&txt, "holiday.txt", head, len);
 
-    expect(img.kind == KIND_IMAGE && img.allowed == 1, "images are not enabled by default");
-    expect(vid.kind == KIND_VIDEO && vid.allowed == 1, "videos are not enabled by default");
-    expect(txt.kind == KIND_TEXT  && txt.allowed == 1, "text is not enabled by default");
+    expect(img.kind == KIND_IMAGE && img.allowed, "images are not enabled by default");
+    expect(vid.kind == KIND_VIDEO && vid.allowed, "videos are not enabled by default");
+    expect(txt.kind == KIND_TEXT  && txt.allowed, "text is not enabled by default");
 
-    expect(config_set_bool("enable-videos", 0) == 1, "enable-videos could not be turned off");
+    expect(config_set_bool("enable-videos", false), "enable-videos could not be turned off");
     head_copy(head, mp4_sig, sizeof(mp4_sig), &len);
     reprobe(&vid, "movie.mp4", head, len);
-    expect(vid.allowed == 0, "a video survived the disabled video category");
-    expect(mediatype_allowed(&vid, 1) == 1,
+    expect(!vid.allowed, "a video survived the disabled video category");
+    expect(mediatype_allowed,
            "the initial file was filtered out although videos are disabled");
     head_copy(head, png_sig, sizeof(png_sig), &len);
     reprobe(&img, "holiday.png", head, len);
-    expect(img.allowed == 1, "disabling videos also disabled images");
+    expect(img.allowed, "disabling videos also disabled images");
     head_copy(head, txt_body, sizeof(txt_body), &len);
     reprobe(&txt, "holiday.txt", head, len);
-    expect(txt.allowed == 1, "disabling videos also disabled text");
+    expect(txt.allowed, "disabling videos also disabled text");
 
-    expect(config_set_bool("enable-images", 0) == 1, "enable-images could not be turned off");
+    expect(config_set_bool("enable-images", false), "enable-images could not be turned off");
     head_copy(head, png_sig, sizeof(png_sig), &len);
     reprobe(&img, "holiday.png", head, len);
-    expect(img.allowed == 0, "an image survived the disabled image category");
-    expect(mediatype_allowed(&img, 1) == 1, "the initial image was filtered out");
+    expect(!img.allowed, "an image survived the disabled image category");
+    expect(mediatype_allowed, "the initial image was filtered out");
 
-    expect(config_set_bool("enable-text", 0) == 1, "enable-text could not be turned off");
+    expect(config_set_bool("enable-text", false), "enable-text could not be turned off");
     head_copy(head, txt_body, sizeof(txt_body), &len);
     reprobe(&txt, "holiday.txt", head, len);
-    expect(txt.allowed == 0, "text survived the disabled text category");
-    expect(mediatype_allowed(&txt, 1) == 1, "the initial text file was filtered out");
+    expect(!txt.allowed, "text survived the disabled text category");
+    expect(mediatype_allowed, "the initial text file was filtered out");
 
-    expect(config_set_bool("enable-images", 1) == 1 &&
-           config_set_bool("enable-videos", 1) == 1 &&
-           config_set_bool("enable-text", 1) == 1,
+    expect(config_set_bool("enable-images", true) &&
+           config_set_bool("enable-videos", true) &&
+           config_set_bool("enable-text", true),
            "the categories could not be re-enabled");
     head_copy(head, png_sig, sizeof(png_sig), &len);
     reprobe(&img, "holiday.png", head, len);
-    expect(img.allowed == 1, "re-enabling images did not restore them");
+    expect(img.allowed, "re-enabling images did not restore them");
 
     mediatype_probe_free(&img);
     mediatype_probe_free(&vid);
@@ -599,9 +599,9 @@ static void t3_7_handler_capabilities(void)
         expect(l->open && l->close && l->first,
                "the %s handler is missing part of its frame path",
                mediatype_format_name(wired[i]));
-        expect(loader_decoder_ready(l) == 1,
+        expect(loader_decoder_ready(l),
                "%s is not reported as decodable", mediatype_format_name(wired[i]));
-        expect(loader_is_animated(l) == 0,
+        expect(!loader_is_animated(l),
                "%s declares a frame sequence it cannot walk",
                mediatype_format_name(wired[i]));
         expect(l->seek == NULL,
@@ -620,10 +620,10 @@ static void t3_7_handler_capabilities(void)
         const Loader* l = loader_find_format(unwired[i]);
         expect(l != NULL, "no handler for %s", mediatype_format_name(unwired[i]));
         if (l) {
-            expect(loader_decoder_ready(l) == 0,
+            expect(!loader_decoder_ready(l),
                    "%s reports a decoder that is not compiled in",
                    mediatype_format_name(unwired[i]));
-            expect(loader_is_animated(l) == 0,
+            expect(!loader_is_animated(l),
                    "%s reports animation without a decoder",
                    mediatype_format_name(unwired[i]));
         }
@@ -658,8 +658,8 @@ static void t3_8_real_files_from_disk(void)
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
         char* path = fixture_path(cases[i].name);
         MediaProbe p;
-        int ok = mediatype_probe_file(path, &p);
-        expect(ok == 1, "could not probe %s: %s", cases[i].name, util_last_error());
+        bool ok = mediatype_probe_file(path, &p);
+        expect(ok, "could not probe %s: %s", cases[i].name, util_last_error());
         if (ok) {
             expect(p.format == cases[i].want && p.kind == cases[i].kind,
                    "%s probed as %s / %s, expected %s / %s",
@@ -775,8 +775,8 @@ static void t3_10_unreadable_file(void)
 
     MediaProbe p = {0};
     char* missing = heap_join_path(selftest_media_dir(), "does_not_exist.png");
-    int ok = mediatype_probe_file(missing, &p);
-    expect(ok == 0, "probing a non-existent file reported success");
+    bool ok = mediatype_probe_file(missing, &p);
+    expect(!ok, "probing a non-existent file reported success");
     expect(util_last_error()[0] != '\0', "the read failure carries no message");
     /* The reason is copied into the probe itself, so the item that failed can
        be described even after another item has touched the global last error. */
@@ -790,10 +790,10 @@ static void t3_10_unreadable_file(void)
     /* An empty file is detected by extension and reported as empty. */
     char* empty = fixture_path("empty.png");
     ok = mediatype_probe_file(empty, &p);
-    expect(ok == 1, "an existing empty file could not be probed: %s", util_last_error());
+    expect(ok, "an existing empty file could not be probed: %s", util_last_error());
     expect(p.format == FMT_PNG && p.kind == KIND_IMAGE,
            "'empty.png' probed as %s", mediatype_format_name(p.format));
-    expect(p.allowed == 1, "the empty PNG is filtered out of the view-order");
+    expect(p.allowed, "the empty PNG is filtered out of the view-order");
     mediatype_probe_free(&p);
     free(empty);
 }
@@ -816,7 +816,7 @@ static void t3_11_binary_signature_gate(void)
     expect(p.format == FMT_TXT && p.kind == KIND_TEXT,
            "a sentence beginning with 'BM' was detected as %s",
            mediatype_format_name(p.format));
-    expect(p.header.format == FMT_TXT && p.header.conclusive == 0,
+    expect(p.header.format == FMT_TXT && !p.header.conclusive,
            "a head of printable ASCII produced the conclusive format %s",
            mediatype_format_name(p.header.format));
     mediatype_probe_free(&p);
@@ -824,7 +824,7 @@ static void t3_11_binary_signature_gate(void)
     /* The same coincidence with a media extension: the extension still decides,
        and it is not described as a header hit. */
     mediatype_detect("notes.bmp", head, len, &p);
-    expect(p.format == FMT_BMP && p.from_header == 0,
+    expect(p.format == FMT_BMP && !p.from_header,
            "'notes.bmp' full of sentences was identified by the header: %s",
            mediatype_error_text(&p));
     expect(detail_contains(&p, "file extension"),
@@ -844,7 +844,7 @@ static void t3_11_binary_signature_gate(void)
        wins over a contradictory extension. */
     head_text(head, "P3\n4 4\n255\n0 0 0 255 255 255\n", &len);
     mediatype_detect("picture.txt", head, len, &p);
-    expect(p.format == FMT_PPM && p.from_header == 1,
+    expect(p.format == FMT_PPM && p.from_header,
            "an ASCII PPM header was not recognised: %s", mediatype_error_text(&p));
     mediatype_probe_free(&p);
 
@@ -861,7 +861,7 @@ static void t3_11_binary_signature_gate(void)
     };
     head_copy(head, real_bmp, sizeof(real_bmp), &len);
     mediatype_detect("photo.txt", head, len, &p);
-    expect(p.format == FMT_BMP && p.from_header == 1,
+    expect(p.format == FMT_BMP && p.from_header,
            "a genuine BMP header was rejected by the binary check: %s",
            mediatype_error_text(&p));
     expect(detail_contains(&p, "the header wins"),

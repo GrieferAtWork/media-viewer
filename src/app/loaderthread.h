@@ -62,7 +62,7 @@ typedef struct Request Request;
    error string and its pixel buffer until somebody takes them over. */
 typedef struct MediaStage {
     int           request_id;   /* the tag of the request this stage came from */
-    int           is_thumbnail; /* 1: an embedded preview, not the media     */
+    bool          is_thumbnail; /* true: an embedded preview, not the media    */
     char*         path;         /* the file this stage came from             */
     char*         error;        /* NULL when the stage carries pixels        */
     Image         pixels;       /* empty for an error stage                  */
@@ -72,9 +72,9 @@ typedef struct MediaStage {
     const Loader* loader;       /* NULL when no handler covers the format    */
 } MediaStage;
 
-/* 1 when the loader thread is up, 0 when it could not be started; a failure
-   leaves the reason in the calling thread's last-error slot. Idempotent. */
-int  loader_thread_start(void);
+/* true when the loader thread is up, false when it could not be started; a
+   failure leaves the reason in the calling thread's last-error slot. Idempotent. */
+bool loader_thread_start(void);
 void loader_thread_shutdown(void);   /* stops the thread and frees the queue    */
 DWORD loader_thread_id(void);        /* its thread id, 0 before it is started   */
 
@@ -95,35 +95,35 @@ void loader_cancel_pending(void);
 
 int  loader_request_id(const Request* r); /* the request's own tag               */
 RequestStatus loader_status(const Request* r); /* RequestStatus, PENDING for NULL     */
-int  loader_is_running(void);             /* a decode is in flight               */
+bool loader_is_running(void);             /* a decode is in flight               */
 int  loader_running_request_id(void);     /* its tag, -1 when nothing is running */
-int  loader_request_is_active(int id);    /* 1 when `id` is the request the UI wants */
-int  loader_overlay_armed(void);          /* the in-flight decode passed 10 ms   */
-int  loader_idle(void);                   /* nothing queued and nothing running  */
+bool loader_request_is_active(int id);    /* true when `id` is the request the UI wants */
+bool loader_overlay_armed(void);          /* the in-flight decode passed 10 ms   */
+bool loader_idle(void);                   /* nothing queued and nothing running  */
 int  loader_pending_stages(void);         /* stages published but not yet harvested */
 
 /* Per-request history, independent of what the loader is doing right now:
    did this request ever hand over a preview, or ever pass the 10 ms mark? */
-int loader_request_preview(const Request* r);
-int loader_request_overlay(const Request* r);
+bool loader_request_preview(const Request* r);
+bool loader_request_overlay(const Request* r);
 
-/* Explicit waits on loader state. 0 means "not reached within timeout_ms".
+/* Explicit waits on loader state. false means "not reached within timeout_ms".
    The waits that name a request look at that request's own history: a preview
    wait succeeds when the request handed one over, an overlay wait when its
    decode passed the 10 ms mark. */
-int loader_wait_idle(int timeout_ms);
-int loader_wait_running(int timeout_ms);
-int loader_wait_terminal(const Request* r, int timeout_ms);
-int loader_wait_loaded(const Request* r, int timeout_ms);
-int loader_wait_thumbnail(const Request* r, int timeout_ms);
-int loader_wait_overlay(const Request* r, int timeout_ms);
+bool loader_wait_idle(int timeout_ms);
+bool loader_wait_running(int timeout_ms);
+bool loader_wait_terminal(const Request* r, int timeout_ms);
+bool loader_wait_loaded(const Request* r, int timeout_ms);
+bool loader_wait_thumbnail(const Request* r, int timeout_ms);
+bool loader_wait_overlay(const Request* r, int timeout_ms);
 
-/* Harvest: 1 when a stage was waiting, and *out takes ownership of it. */
-int loader_take_stage(MediaStage* out);
+/* Harvest: true when a stage was waiting, and *out takes ownership of it. */
+bool loader_take_stage(MediaStage* out);
 void loader_clear_stage(MediaStage* s);
 
 /* Decode on the calling thread: no queue, no cancellation, no preview stage.
-   Returns 1 when the stage carries pixels. */
-int loader_decode_now(const char* path, MediaStage* out);
+   Returns true when the stage carries pixels. */
+bool loader_decode_now(const char* path, MediaStage* out);
 
 #endif
