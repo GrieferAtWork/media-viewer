@@ -59,7 +59,7 @@ static void t10_1_pattern_filter(void)
 /* Entries arrive one at a time, and Prev/Next answer for the entries that are
    there: a list of one has no neighbour, an index past the end is not resolved,
    and an end only wraps once the order is complete. */
-static void t10_2_lazy_growth_body(Window* win)
+static void t10_2_lazy_growth(Window* win)
 {
     p10_write_order_files();
     config_set("view-order-pattern", "*.png;*.txt");
@@ -97,22 +97,11 @@ static void t10_2_lazy_growth_body(Window* win)
     free(png); free(txt); free(mp4);
 }
 
-static void t10_2_lazy_growth(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t10_2_lazy_growth_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T10.3 */
 
 /* The enumeration runs on its own thread, filters by the pattern, and once it
    is complete the order is closed. */
-static void t10_3_closed_order_body(Window* win)
+static void t10_3_closed_order(Window* win)
 {
     p10_write_order_files();
     config_set("view-order-pattern", "*.png;*.txt");
@@ -146,22 +135,11 @@ static void t10_3_closed_order_body(Window* win)
     free(png); free(txt); free(exe); free(spelled);
 }
 
-static void t10_3_closed_order(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t10_3_closed_order_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T10.8 */
 
 /* The launched file's extension is not in the pattern: it is still in the
    order, at the position its view holds. */
-static void t10_8_filtered_initial_file_body(Window* win)
+static void t10_8_filtered_initial_file(Window* win)
 {
     p10_write_order_files();
     config_set("view-order-pattern", "*.png");
@@ -187,22 +165,11 @@ static void t10_8_filtered_initial_file_body(Window* win)
     free(png); free(txt); free(mp4);
 }
 
-static void t10_8_filtered_initial_file(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t10_8_filtered_initial_file_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T10.4 */
 
 /* A file deleted while the order is walked is stepped over: navigation lands
    on the next entry whose file is still there. */
-static void t10_4_gone_sibling_body(Window* win)
+static void t10_4_gone_sibling(Window* win)
 {
     char* a = fixture_path("gone-a.png");
     char* b = fixture_path("gone-b.png");   /* removed during the test */
@@ -230,21 +197,10 @@ static void t10_4_gone_sibling_body(Window* win)
     free(a); free(b); free(c);
 }
 
-static void t10_4_gone_sibling(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t10_4_gone_sibling_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T10.5 */
 
 /* With looping off the ends have no neighbour; with looping on they wrap. */
-static void t10_5_loop_config_body(Window* win)
+static void t10_5_loop_config(Window* win)
 {
     char* a = fixture_path("loop-a.png");
     char* b = fixture_path("loop-b.png");
@@ -278,22 +234,11 @@ static void t10_5_loop_config_body(Window* win)
     free(a); free(b); free(c);
 }
 
-static void t10_5_loop_config(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t10_5_loop_config_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T10.6 */
 
 /* L names the file the current item is; there is no Explorer view in the
    self-test, so no window is remembered. */
-static void t10_6_show_in_explorer_body(Window* win)
+static void t10_6_show_in_explorer(Window* win)
 {
     char* a = fixture_path("explorer-a.png");
     char* b = fixture_path("explorer-b.png");
@@ -319,22 +264,11 @@ static void t10_6_show_in_explorer_body(Window* win)
     free(a); free(b);
 }
 
-static void t10_6_show_in_explorer(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t10_6_show_in_explorer_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T10.7 */
 
 /* The enumeration thread exits once the order is complete; with no Explorer
    context the launched file stands alone. */
-static void t10_7_thread_exits_body(Window* win)
+static void t10_7_thread_exits(Window* win)
 {
     char* a = fixture_path("exit-a.png");
     char* other = fixture_path("exit-other.png");
@@ -360,22 +294,11 @@ static void t10_7_thread_exits_body(Window* win)
     free(a); free(other);
 }
 
-static void t10_7_thread_exits(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t10_7_thread_exits_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T10.9 */
 
 /* Neighbours show up as the order grows: the launched file's own neighbour is
    enough for Prev/Next, and only the wrapped ends wait for the whole order. */
-static void t10_9_neighbours_while_growing_body(Window* win)
+static void t10_9_neighbours_while_growing(Window* win)
 {
     char* a = fixture_path("grow-a.png");
     char* b = fixture_path("grow-b.png");   /* the launched file */
@@ -420,22 +343,11 @@ static void t10_9_neighbours_while_growing_body(Window* win)
     free(a); free(b); free(c);
 }
 
-static void t10_9_neighbours_while_growing(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t10_9_neighbours_while_growing_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T10.10 */
 
 /* With the window gone there is nothing to fill an order for: the walk through
    Explorer's windows and item lists stops at once. */
-static void t10_10_close_stops_enumeration_body(Window* win)
+static void t10_10_close_stops_enumeration(Window* win)
 {
     const char* source[64];
     for (int i = 0; i < 64; ++i) source[i] = heap_format("close-%d.png", i);
@@ -463,23 +375,12 @@ static void t10_10_close_stops_enumeration_body(Window* win)
     free(a);
 }
 
-static void t10_10_close_stops_enumeration(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t10_10_close_stops_enumeration_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T10.11 */
 
 /* A seed file's lines are the order: every line becomes an entry verbatim -
    no filtering, no path resolution, no rewriting - and the seeded order is
    closed. */
-static void t10_11_seed_file_verbatim_body(Window* win)
+static void t10_11_seed_file_verbatim(Window* win)
 {
     char* a = fixture_path("seed-a.png");
     char* b = fixture_path("seed b.png");          /* a space in the name */
@@ -518,22 +419,11 @@ static void t10_11_seed_file_verbatim_body(Window* win)
     free(a); free(b); free(seed); free(missing);
 }
 
-static void t10_11_seed_file_verbatim(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t10_11_seed_file_verbatim_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T10.12 */
 
 /* CRLF line endings, a last line with no terminator, and the file being gone
    once it has been read in full. */
-static void t10_12_seed_file_crlf_and_delete_body(Window* win)
+static void t10_12_seed_file_crlf_and_delete(Window* win)
 {
     char* a = fixture_path("seed2-a.png");
     fixture_write_png("seed2-a.png", 8, 8, 93);
@@ -560,22 +450,11 @@ static void t10_12_seed_file_crlf_and_delete_body(Window* win)
     free(a); free(seed);
 }
 
-static void t10_12_seed_file_crlf_and_delete(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t10_12_seed_file_crlf_and_delete_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T10.13 */
 
 /* The seed file is written from the order as it stands: an order that is still
    being populated is not waited for and keeps growing after the write. */
-static void t10_13_seed_file_written_now_body(Window* win)
+static void t10_13_seed_file_written_now(Window* win)
 {
     char* a = fixture_path("wseed-a.png");
     char* b = fixture_path("wseed-b.png");
@@ -619,17 +498,6 @@ static void t10_13_seed_file_written_now_body(Window* win)
 
     vo_shutdown(window_view_order(win));
     free(a); free(b); free(c); free(seed);
-}
-
-static void t10_13_seed_file_written_now(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t10_13_seed_file_written_now_body(win);
-    window_destroy(win);
 }
 
 /* --------------------------------------------------------------- T10.14 */
@@ -720,7 +588,7 @@ static void t10_15_cli_arguments(void)
 /* WM_QUERYENDSESSION registers the restart and writes the order to the seed
    file the restarted process will read; with the config off, nothing is
    registered. */
-static void t10_16_query_end_session_body(Window* win)
+static void t10_16_query_end_session(Window* win)
 {
     char* a = fixture_path("end-a.png");
     char* b = fixture_path("end-b.png");
@@ -773,22 +641,11 @@ static void t10_16_query_end_session_body(Window* win)
     free(a); free(b); free(seed); free(want);
 }
 
-static void t10_16_query_end_session(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t10_16_query_end_session_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T10.17 */
 
 /* An order with no entries has nothing to seed: the restart command names only
    the file on screen and no seed file is written. */
-static void t10_17_empty_order_seeds_nothing_body(Window* win)
+static void t10_17_empty_order_seeds_nothing(Window* win)
 {
     char* a = fixture_path("end-empty.png");
     fixture_write_png("end-empty.png", 8, 8, 103);
@@ -821,21 +678,10 @@ static void t10_17_empty_order_seeds_nothing_body(Window* win)
     free(a); free(seed); free(want);
 }
 
-static void t10_17_empty_order_seeds_nothing(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t10_17_empty_order_seeds_nothing_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T10.18 */
 
 /* A changed configuration is written to its file when the session ends. */
-static void t10_18_config_saved_at_session_end_body(Window* win)
+static void t10_18_config_saved_at_session_end(Window* win)
 {
     config_set("autoplay", "false");
     expect(test_config_dirty(), "config_set did not mark the config dirty");
@@ -853,17 +699,6 @@ static void t10_18_config_saved_at_session_end_body(Window* win)
     expect(w && GetFileAttributesW(w) != INVALID_FILE_ATTRIBUTES,
            "the config file disappeared");
     free(w);
-}
-
-static void t10_18_config_saved_at_session_end(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t10_18_config_saved_at_session_end_body(win);
-    window_destroy(win);
 }
 
 /* --------------------------------------------------------------- T10.19 */
@@ -898,7 +733,7 @@ static void t10_19_text_patterns_are_admitted_by_the_filter(void)
 
 /* An order is an object: two of them hold their own lists and cursors, and one
    can be filled by a walk while the other stays untouched. */
-static void t10_20_two_orders_are_independent_body(Window* win)
+static void t10_20_two_orders_are_independent(Window* win)
 {
     ViewOrder first, second;
     expect(vieworder_init(&first, win), "the first order could not be prepared");
@@ -935,38 +770,27 @@ static void t10_20_two_orders_are_independent_body(Window* win)
     free(a); free(b);
 }
 
-static void t10_20_two_orders_are_independent(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t10_20_two_orders_are_independent_body(win);
-    window_destroy(win);
-}
-
 const Test phase10_tests[] = {
-    { "T10.1", "view-order pattern filters names",            t10_1_pattern_filter },
-    { "T10.2", "the order grows entry by entry",              t10_2_lazy_growth },
-    { "T10.3", "the order closes when it is complete",       t10_3_closed_order },
-    { "T10.4", "a deleted sibling is skipped",                t10_4_gone_sibling },
-    { "T10.5", "loop on/off at the ends of the order",        t10_5_loop_config },
-    { "T10.6", "show in explorer names the file",             t10_6_show_in_explorer },
-    { "T10.7", "the enumeration thread exits",                t10_7_thread_exits },
-    { "T10.8", "the launched file is always in the order",    t10_8_filtered_initial_file },
-    { "T10.9", "neighbours appear while the order grows",     t10_9_neighbours_while_growing },
-    { "T10.10","a closed window stops the enumeration",       t10_10_close_stops_enumeration },
-    { "T10.11","a seed file becomes the order verbatim",      t10_11_seed_file_verbatim },
-    { "T10.12","CRLF lines and the deleted seed file",        t10_12_seed_file_crlf_and_delete },
-    { "T10.13","the order is written to a seed file at once", t10_13_seed_file_written_now },
-    { "T10.14","the seed file lives in the temp directory",   t10_14_seed_filename },
-    { "T10.15","the --vo-seed and --verbose flags parse",   t10_15_cli_arguments },
-    { "T10.16","the session end registers a restart",         t10_16_query_end_session },
-    { "T10.17","an empty order seeds nothing",                t10_17_empty_order_seeds_nothing },
-    { "T10.18","a dirty config is saved at the session end",  t10_18_config_saved_at_session_end },
-    { "T10.19","every description pattern is admitted by the filter",
-                                                          t10_19_text_patterns_are_admitted_by_the_filter },
-    { "T10.20","two orders are independent objects",          t10_20_two_orders_are_independent },
+    UNIT_TEST("T10.1", "view-order pattern filters names",            t10_1_pattern_filter),
+    INTEGRATION_TEST("T10.2", "the order grows entry by entry",              t10_2_lazy_growth),
+    INTEGRATION_TEST("T10.3", "the order closes when it is complete",       t10_3_closed_order),
+    INTEGRATION_TEST("T10.4", "a deleted sibling is skipped",                t10_4_gone_sibling),
+    INTEGRATION_TEST("T10.5", "loop on/off at the ends of the order",        t10_5_loop_config),
+    INTEGRATION_TEST("T10.6", "show in explorer names the file",             t10_6_show_in_explorer),
+    INTEGRATION_TEST("T10.7", "the enumeration thread exits",                t10_7_thread_exits),
+    INTEGRATION_TEST("T10.8", "the launched file is always in the order",    t10_8_filtered_initial_file),
+    INTEGRATION_TEST("T10.9", "neighbours appear while the order grows",     t10_9_neighbours_while_growing),
+    INTEGRATION_TEST("T10.10","a closed window stops the enumeration",       t10_10_close_stops_enumeration),
+    INTEGRATION_TEST("T10.11","a seed file becomes the order verbatim",      t10_11_seed_file_verbatim),
+    INTEGRATION_TEST("T10.12","CRLF lines and the deleted seed file",        t10_12_seed_file_crlf_and_delete),
+    INTEGRATION_TEST("T10.13","the order is written to a seed file at once", t10_13_seed_file_written_now),
+    UNIT_TEST("T10.14","the seed file lives in the temp directory",   t10_14_seed_filename),
+    UNIT_TEST("T10.15","the --vo-seed and --verbose flags parse",   t10_15_cli_arguments),
+    INTEGRATION_TEST("T10.16","the session end registers a restart",         t10_16_query_end_session),
+    INTEGRATION_TEST("T10.17","an empty order seeds nothing",                t10_17_empty_order_seeds_nothing),
+    INTEGRATION_TEST("T10.18","a dirty config is saved at the session end",  t10_18_config_saved_at_session_end),
+    UNIT_TEST("T10.19","every description pattern is admitted by the filter",
+                                                          t10_19_text_patterns_are_admitted_by_the_filter),
+    INTEGRATION_TEST("T10.20","two orders are independent objects",          t10_20_two_orders_are_independent),
     { NULL, NULL, NULL }
 };

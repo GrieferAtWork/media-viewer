@@ -51,7 +51,7 @@ static bool bound_gesture(Command cmd, int gesture, int area)
 
 /* The multimedia keys are plain key codes: they run the commands the config
    binds them to, exactly like any other key. */
-static void t7_54_multimedia_keys_body(Window* win)
+static void t7_54_multimedia_keys(Window* win)
 {
     bar_always(win);
     Frame* f = test_scene(win, "anim4.gif", 600, 400);
@@ -89,22 +89,11 @@ static void t7_54_multimedia_keys_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_54_multimedia_keys(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_54_multimedia_keys_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.55 */
 
 /* The mouse back and forward buttons navigate, in the media area as well as in
    the control-bar band: they are bound to the "anywhere" area. */
-static void t7_55_mouse_back_and_forward_body(Window* win)
+static void t7_55_mouse_back_and_forward(Window* win)
 {
     bar_always(win);
     Frame* f = test_scene(win, "seed8.png", 600, 400);
@@ -136,22 +125,11 @@ static void t7_55_mouse_back_and_forward_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_55_mouse_back_and_forward(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_55_mouse_back_and_forward_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.56 */
 
 /* A gesture bound "_on_media" fires only above the control-bar band; the same
    gesture without the suffix fires everywhere. */
-static void t7_56_gesture_area_body(Window* win)
+static void t7_56_gesture_area(Window* win)
 {
     bar_always(win);
     Frame* f = test_scene(win, "seed8.png", 600, 400);
@@ -184,22 +162,11 @@ static void t7_56_gesture_area_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_56_gesture_area(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_56_gesture_area_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.57 */
 
 /* Right-click opens the context menu only while no command is bound to it. Once
    a command takes the gesture, the menu stays closed. */
-static void t7_57_bound_gesture_replaces_the_menu_body(Window* win)
+static void t7_57_bound_gesture_replaces_the_menu(Window* win)
 {
     Frame* f = test_scene(win, "seed8.png", 600, 400);
     ui_invalidate(window_render(win));
@@ -228,22 +195,11 @@ static void t7_57_bound_gesture_replaces_the_menu_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_57_bound_gesture_replaces_the_menu(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_57_bound_gesture_replaces_the_menu_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.58 */
 
 /* A binding matches only with exactly the modifiers it names: 'w' pans up, and
    Ctrl+w does not. */
-static void t7_58_modifier_bindings_body(Window* win)
+static void t7_58_modifier_bindings(Window* win)
 {
     bar_always(win);
     Frame* f = test_scene(win, "anim4.gif", 600, 400);
@@ -285,22 +241,11 @@ static void t7_58_modifier_bindings_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_58_modifier_bindings(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_58_modifier_bindings_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.59 */
 
 /* The frame steps are bound to ',' and '.' - the OEM key codes a keyboard
    sends for those characters. */
-static void t7_59_frame_step_keys_body(Window* win)
+static void t7_59_frame_step_keys(Window* win)
 {
     bar_always(win);
     Frame* f = test_scene(win, "anim4.gif", 600, 400);
@@ -349,21 +294,10 @@ static void t7_59_frame_step_keys_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_59_frame_step_keys(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_59_frame_step_keys_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.60 */
 
 /* The middle mouse button is a gesture like the others: it can be bound. */
-static void t7_60_middle_click_body(Window* win)
+static void t7_60_middle_click(Window* win)
 {
     bar_always(win);
     Frame* f = test_scene(win, "seed8.png", 600, 400);
@@ -392,23 +326,17 @@ static void t7_60_middle_click_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_60_middle_click(void)
+/* -------------------------------------------------------------- T7.61 */
+
+/* Ctrl+w closes the window and everything hanging off it; the object itself
+   lives until window_destroy(). */
+static void t7_61_close_app(void)
 {
     Window* win = window_create(NULL);
     if (!win) {
         expect(false, "the test window could not be created");
         return;
     }
-    t7_60_middle_click_body(win);
-    window_destroy(win);
-}
-
-/* -------------------------------------------------------------- T7.61 */
-
-/* Ctrl+w closes the window and everything hanging off it; the object itself
-   lives until window_destroy(). */
-static Window* t7_61_close_app_body(Window* win)
-{
     bar_always(win);
     Frame* f = test_scene(win, "seed8.png", 600, 400);
     ui_invalidate(window_render(win));
@@ -437,17 +365,7 @@ static Window* t7_61_close_app_body(Window* win)
     bar_always(win);
 
     test_close_scene(win, f);
-    return win;
-}
-
-static void t7_61_close_app(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    window_destroy(t7_61_close_app_body(win));
+    window_destroy(win);
 }
 
 /* -------------------------------------------------------------- T7.62 */
@@ -485,14 +403,14 @@ static void t7_62_binding_round_trip(void)
 }
 
 const Test phase7_binding_tests[] = {
-    { "T7.54", "the multimedia keys run their commands",                t7_54_multimedia_keys        },
-    { "T7.55", "the mouse back and forward buttons navigate",           t7_55_mouse_back_and_forward },
-    { "T7.56", "a media-only gesture ignores clicks in the band",       t7_56_gesture_area           },
-    { "T7.57", "a bound right click replaces the context menu",         t7_57_bound_gesture_replaces_the_menu },
-    { "T7.58", "bindings match their modifiers exactly",                t7_58_modifier_bindings      },
-    { "T7.59", "the frame steps are bound to ',' and '.'",              t7_59_frame_step_keys        },
-    { "T7.60", "the middle mouse button can be bound",                  t7_60_middle_click           },
-    { "T7.61", "ctrl+w closes the window",                              t7_61_close_app              },
-    { "T7.62", "trigger lists survive a write/read cycle",              t7_62_binding_round_trip     },
+    INTEGRATION_TEST("T7.54", "the multimedia keys run their commands",                t7_54_multimedia_keys),
+    INTEGRATION_TEST("T7.55", "the mouse back and forward buttons navigate",           t7_55_mouse_back_and_forward),
+    INTEGRATION_TEST("T7.56", "a media-only gesture ignores clicks in the band",       t7_56_gesture_area),
+    INTEGRATION_TEST("T7.57", "a bound right click replaces the context menu",         t7_57_bound_gesture_replaces_the_menu),
+    INTEGRATION_TEST("T7.58", "bindings match their modifiers exactly",                t7_58_modifier_bindings),
+    INTEGRATION_TEST("T7.59", "the frame steps are bound to ',' and '.'",              t7_59_frame_step_keys),
+    INTEGRATION_TEST("T7.60", "the middle mouse button can be bound",                  t7_60_middle_click),
+    UNIT_TEST("T7.61", "ctrl+w closes the window",                              t7_61_close_app),
+    UNIT_TEST("T7.62", "trigger lists survive a write/read cycle",              t7_62_binding_round_trip),
     { NULL, NULL, NULL }
 };

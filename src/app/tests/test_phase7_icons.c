@@ -214,7 +214,7 @@ static void mask_bbox(const unsigned char* mask, int size, int* x0, int* y0, int
    dialog that is not on screen carry none. A glyph never touches the edge of
    its box, and its coverage stays the same fraction of the box from 16 px to
    96 px. */
-static void t7_28_embedded_glyphs_body(Window* win)
+static void t7_28_embedded_glyphs(Window* win)
 {
     static unsigned char a[96 * 96], b[96 * 96];
 
@@ -270,17 +270,6 @@ static void t7_28_embedded_glyphs_body(Window* win)
                    (int)with_glyph[i], (int)with_glyph[j]);
         }
     }
-}
-
-static void t7_28_embedded_glyphs(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_28_embedded_glyphs_body(win);
-    window_destroy(win);
 }
 
 /* --------------------------------------------------------------- T7.29 */
@@ -439,7 +428,7 @@ static void t7_31_contrast_ink(void)
 
 /* Every control-bar button paints the glyph of the command it carries: the ink
    covers the cells the glyph fills, inside the box the layout gives it. */
-static void t7_32_bar_button_glyphs_body(Window* win)
+static void t7_32_bar_button_glyphs(Window* win)
 {
     static const BarSlot slots[] = { SLOT_PREV, SLOT_NEXT, SLOT_FULLSCREEN,
                                      SLOT_ZOOMFIT, SLOT_ZOOMIN, SLOT_ZOOMOUT };
@@ -505,22 +494,11 @@ static void t7_32_bar_button_glyphs_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_32_bar_button_glyphs(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_32_bar_button_glyphs_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T7.33 */
 
 /* A disabled button is painted in the system's disabled state and shows its
    glyph dimmed towards that face, the way a greyed menu entry is. */
-static void t7_33_disabled_button_keeps_its_glyph_body(Window* win)
+static void t7_33_disabled_button_keeps_its_glyph(Window* win)
 {
     window_set_fullscreen(win, false);
     p7_bar_always();
@@ -595,22 +573,11 @@ static void t7_33_disabled_button_keeps_its_glyph_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_33_disabled_button_keeps_its_glyph(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_33_disabled_button_keeps_its_glyph_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T7.34 */
 
 /* A menu entry is measured and drawn around its glyph: the glyph sits in the
    left margin and the label starts after it. */
-static void t7_34_menu_entries_body(Window* win)
+static void t7_34_menu_entries(Window* win)
 {
     int dpi   = (int)window_dpi(win);
     int items = test_ui_menu_item_count(window_menu(win));
@@ -685,22 +652,11 @@ static void t7_34_menu_entries_body(Window* win)
            widest, narrowest);
 }
 
-static void t7_34_menu_entries(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_34_menu_entries_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T7.35 */
 
 /* The label of a menu entry is set in the configured UI font: a larger
    ui-font-size makes the entry wider, the glyph size stays the same. */
-static void t7_35_menu_font_size_body(Window* win)
+static void t7_35_menu_font_size(Window* win)
 {
     int index = p7_menu_index_of(win, CMD_SHOW_IN_EXPLORER);
     expect(index >= 0, "the menu has no \"Show in Explorer\" entry");
@@ -730,18 +686,6 @@ static void t7_35_menu_font_size_body(Window* win)
           "the glyph changed size with the font: %d -> %d", gs_narrow, gs_wide);
 
 }
-
-static void t7_35_menu_font_size(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_35_menu_font_size_body(win);
-    window_destroy(win);
-}
-
 
 /* --------------------------------------------------------------- T7.36 */
 
@@ -773,7 +717,7 @@ static void draw_every_glyph(Window* win, int items, Surface* band, unsigned cha
     for (Command cmd = 1; cmd < CMD_COUNT; ++cmd) test_icon_mask(cmd, 96, mask);
 }
 
-static void t7_36_glyph_drawing_leaks_nothing_body(Window* win)
+static void t7_36_glyph_drawing_leaks_nothing(Window* win)
 {
     window_set_fullscreen(win, false);
     p7_bar_always();
@@ -799,22 +743,11 @@ static void t7_36_glyph_drawing_leaks_nothing_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_36_glyph_drawing_leaks_nothing(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_36_glyph_drawing_leaks_nothing_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T7.46 */
 
 /* A greyed entry is painted dimmed: the same entry drawn with ODS_DISABLED
    stands away from its face less than the enabled one, and is not blank. */
-static void t7_46_greyed_menu_entries_are_dimmed_body(Window* win)
+static void t7_46_greyed_menu_entries_are_dimmed(Window* win)
 {
     window_set_fullscreen(win, false);
     Frame* f = test_scene(win, "seed8.png", 600, 400);
@@ -853,17 +786,6 @@ static void t7_46_greyed_menu_entries_are_dimmed_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_46_greyed_menu_entries_are_dimmed(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_46_greyed_menu_entries_are_dimmed_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T7.63 */
 
 /* The width in pixels of an icon's colour image. */
@@ -886,7 +808,7 @@ static int icon_image_size(HICON icon)
 /* The application icon is embedded in the executable and the window class
    registers it: drawn on a white surface its panel is dark, its rounded
    corners stay empty. */
-static void t7_63_application_icon_is_registered_body(Window* win)
+static void t7_63_application_icon_is_registered(Window* win)
 {
     HICON icon = app_icon_handle(32);
     expect(icon != NULL, "the executable carries no application icon");
@@ -928,22 +850,11 @@ static void t7_63_application_icon_is_registered_body(Window* win)
            icon_image_size(wc.hIconSm), GetSystemMetrics(SM_CXSMICON));
 }
 
-static void t7_63_application_icon_is_registered(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_63_application_icon_is_registered_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T7.64 */
 
 /* A monitor change hands the window icons of the sizes the new monitor draws
    them at. */
-static void t7_64_window_icons_follow_the_monitor_dpi_body(Window* win)
+static void t7_64_window_icons_follow_the_monitor_dpi(Window* win)
 {
     RECT wr;
     expect(GetWindowRect(window_handle(win), &wr), "the window has no rect");
@@ -965,29 +876,18 @@ static void t7_64_window_icons_follow_the_monitor_dpi_body(Window* win)
            icon_image_size(hbig), want_big);
 }
 
-static void t7_64_window_icons_follow_the_monitor_dpi(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_64_window_icons_follow_the_monitor_dpi_body(win);
-    window_destroy(win);
-}
-
 const Test phase7_icon_tests[] = {
-    { "T7.28", "every command with a control carries an embedded glyph", t7_28_embedded_glyphs },
-    { "T7.29", "the glyph size comes from box, margin and DPI", t7_29_glyph_size_rules },
-    { "T7.30", "a glyph is alpha-blended into the pixels below it", t7_30_blending_is_exact },
-    { "T7.31", "the glyph ink contrasts with the surface it is drawn on", t7_31_contrast_ink },
-    { "T7.32", "control-bar buttons paint their command's glyph", t7_32_bar_button_glyphs },
-    { "T7.33", "a disabled button keeps its glyph on its own face", t7_33_disabled_button_keeps_its_glyph },
-    { "T7.34", "menu entries are measured and drawn around the glyph", t7_34_menu_entries },
-    { "T7.35", "a menu entry's width follows ui-font-size", t7_35_menu_font_size },
-    { "T7.36", "drawing glyphs leaves no GDI objects behind", t7_36_glyph_drawing_leaks_nothing },
-    { "T7.46", "a greyed menu entry is painted dimmed", t7_46_greyed_menu_entries_are_dimmed },
-    { "T7.63", "the exe carries an application icon and the window class uses it", t7_63_application_icon_is_registered },
-    { "T7.64", "the window icons match the icon sizes of the monitor DPI", t7_64_window_icons_follow_the_monitor_dpi },
+    INTEGRATION_TEST("T7.28", "every command with a control carries an embedded glyph", t7_28_embedded_glyphs),
+    UNIT_TEST("T7.29", "the glyph size comes from box, margin and DPI", t7_29_glyph_size_rules),
+    UNIT_TEST("T7.30", "a glyph is alpha-blended into the pixels below it", t7_30_blending_is_exact),
+    UNIT_TEST("T7.31", "the glyph ink contrasts with the surface it is drawn on", t7_31_contrast_ink),
+    INTEGRATION_TEST("T7.32", "control-bar buttons paint their command's glyph", t7_32_bar_button_glyphs),
+    INTEGRATION_TEST("T7.33", "a disabled button keeps its glyph on its own face", t7_33_disabled_button_keeps_its_glyph),
+    INTEGRATION_TEST("T7.34", "menu entries are measured and drawn around the glyph", t7_34_menu_entries),
+    INTEGRATION_TEST("T7.35", "a menu entry's width follows ui-font-size", t7_35_menu_font_size),
+    INTEGRATION_TEST("T7.36", "drawing glyphs leaves no GDI objects behind", t7_36_glyph_drawing_leaks_nothing),
+    INTEGRATION_TEST("T7.46", "a greyed menu entry is painted dimmed", t7_46_greyed_menu_entries_are_dimmed),
+    INTEGRATION_TEST("T7.63", "the exe carries an application icon and the window class uses it", t7_63_application_icon_is_registered),
+    INTEGRATION_TEST("T7.64", "the window icons match the icon sizes of the monitor DPI", t7_64_window_icons_follow_the_monitor_dpi),
     { NULL, NULL, NULL },   /* end of table */
 };

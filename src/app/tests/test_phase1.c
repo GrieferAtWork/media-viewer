@@ -174,7 +174,7 @@ static void t1_1_defaults(void)
 
 /* --------------------------------------------------------------- T1.2 */
 
-static void t1_2_load_real_ini_body(Window* win)
+static void t1_2_load_real_ini(Window* win)
 {
     start_config("t1-2.ini");
 
@@ -250,17 +250,6 @@ static void t1_2_load_real_ini_body(Window* win)
                          "display background after loading an .ini");
         test_frame_free(f);
     }
-}
-
-static void t1_2_load_real_ini(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t1_2_load_real_ini_body(win);
-    window_destroy(win);
 }
 
 /* --------------------------------------------------------------- T1.3 */
@@ -537,7 +526,7 @@ static void t1_8_colour_aliases(void)
 
 /* --------------------------------------------------------------- T1.9 */
 
-static void t1_9_bindings_remap_body(Window* win)
+static void t1_9_bindings_remap(Window* win)
 {
     start_config("t1-9.ini");
 
@@ -601,17 +590,6 @@ static void t1_9_bindings_remap_body(Window* win)
     expect_value_text("bind-prev", "left, shift+right, mouse_back_on_media");
 }
 
-static void t1_9_bindings_remap(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t1_9_bindings_remap_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T1.11 */
 
 static void t1_11_invalid_input_changes_nothing(void)
@@ -652,216 +630,6 @@ static void t1_11_invalid_input_changes_nothing(void)
     expect(!test_config_dirty(), "invalid input marked the config dirty");
     expect(test_config_warning_count() == 10, "%d invalid inputs produced %d warnings",
            10, test_config_warning_count());
-}
-
-/* --------------------------------------------------------------- T1.10 */
-
-static Window* t1_10_window_position_body(Window* win)
-{
-    /* A window writes the geometry it is built with, so the checks for a
-       config with nothing remembered run before one exists. */
-    window_destroy(win);
-    start_config("t1-10.ini");
-    config_reset();
-
-    expect(!config_window_position_known(),
-           "a fresh config claims a remembered position");
-    char* ini = config_serialize();
-    expect(strstr(ini, "window-x") == NULL,
-           "the default file carries window-x/window-y although no position is known");
-    free(ini);
-
-    expect(win = window_create(NULL), "the window could not be created: %s",
-           util_last_error());
-
-    HWND hwnd = window_handle(win);
-    expect(hwnd != NULL, "there is no window to move");
-    if (!hwnd) return win;
-
-    RECT outer;
-    GetWindowRect(hwnd, &outer);
-    int w = outer.right - outer.left;
-    int h = outer.bottom - outer.top;
-
-    const int nx = 137, ny = 211;
-    SetWindowPos(hwnd, NULL, nx, ny, w, h, 0);
-    test_input_pump(win);                        /* WM_MOVE is delivered, not waited on */
-
-    expect(config()->remember_position, "remember-position is not true by default");
-    expect(config_window_position_known(), "moving the window did not record a position");
-    expect(config()->window_x == nx && config()->window_y == ny,
-           "moving the window to %d,%d stored %d,%d",
-           nx, ny, config()->window_x, config()->window_y);
-    expect(test_config_dirty(), "a moved window did not mark the config dirty");
-    expect(config_save(), "the remembered position was not written");
-
-    /* Reload: the stored position is back. */
-    config_reset();
-    expect(config()->window_x == -1 && config()->window_y == -1,
-           "config_reset() did not clear the remembered position");
-    expect(config_load_file(config_path()), "the position file did not reload");
-    expect(config()->window_x == nx && config()->window_y == ny,
-           "the remembered position came back as %d,%d",
-           config()->window_x, config()->window_y);
-
-    /* A window created from that config opens where it was left. */
-    window_destroy(win);
-    expect(win = window_create(NULL), "the window could not be recreated: %s",
-           util_last_error());
-    GetWindowRect(window_handle(win), &outer);
-    expect(outer.left == nx && outer.top == ny,
-           "a recreated window opened at %d,%d instead of the remembered %d,%d",
-           outer.left, outer.top, nx, ny);
-
-    /* Turning remembering off drops the stored position at once. */
-    test_config_set_bool("remember-position", false);
-    expect(config()->window_x == -1 && config()->window_y == -1,
-           "remember-position=false kept the position at %d,%d",
-           config()->window_x, config()->window_y);
-    expect(!config_window_position_known(),
-           "remember-position=false still claims a remembered position");
-    ini = config_serialize();
-    expect(strstr(ini, "window-x") == NULL,
-           "the serialised config still carries a position after forgetting it");
-    free(ini);
-    config_save();
-
-    /* Moving the window now leaves the config untouched. */
-    SetWindowPos(window_handle(win), NULL, 400, 400, w, h, 0);
-    test_input_pump(win);
-    expect(!test_config_dirty(), "moving the window changed the config while "
-                                "remembering is off");
-    expect(config()->window_x == -1 && config()->window_y == -1,
-           "a moved window stored %d,%d while remembering is off",
-           config()->window_x, config()->window_y);
-
-    /* Leave the config at its defaults for the tests that follow. */
-    config_reset();
-    return win;
-}
-
-static void t1_10_window_position(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    window_destroy(t1_10_window_position_body(win));
-}
-
-/* --------------------------------------------------------------- T1.12 */
-
-/* The window geometry - position and size - is part of the config. */
-static Window* t1_12_window_size_body(Window* win)
-{
-    start_config("t1-12.ini");
-
-    HWND hwnd = window_handle(win);
-    expect(hwnd != NULL, "there is no window to resize");
-    if (!hwnd) return win;
-
-    UINT dpi = window_dpi(win);
-    const int lw = 1024, lh = 720;
-
-    window_set_size(win, dpi_scale(lw, dpi), dpi_scale(lh, dpi));
-    test_input_pump(win);
-
-    expect(config()->logical_w == lw && config()->logical_h == lh,
-           "resizing the window to %dx%d logical recorded %dx%d",
-           lw, lh, config()->logical_w, config()->logical_h);
-    expect(test_config_dirty(), "resizing the window did not mark the config dirty");
-    expect(config_save(), "the new window size was not written");
-
-    /* Fullscreen is the monitor's geometry, not the window's: entering it must
-       not overwrite the remembered size or position. */
-    int saved_w = config()->logical_w, saved_h = config()->logical_h;
-    int saved_x = config()->window_x, saved_y = config()->window_y;
-
-    window_set_fullscreen(win, true);
-    test_input_pump(win);
-    expect(window_is_fullscreen(win), "the fullscreen test could not enter fullscreen");
-    expect(config()->logical_w == saved_w && config()->logical_h == saved_h,
-           "fullscreen recorded the monitor size as %dx%d",
-           config()->logical_w, config()->logical_h);
-    expect(config()->window_x == saved_x && config()->window_y == saved_y,
-           "fullscreen stored the window origin as %d,%d",
-           config()->window_x, config()->window_y);
-
-    window_set_fullscreen(win, false);
-    test_input_pump(win);
-
-    /* Reload and rebuild: the window opens at the remembered size. */
-    config_reset();
-    expect(config_load_file(config_path()), "the size file did not reload");
-    expect(config()->logical_w == saved_w && config()->logical_h == saved_h,
-           "the remembered size came back as %dx%d",
-           config()->logical_w, config()->logical_h);
-
-    window_destroy(win);
-    expect(win = window_create(NULL), "the window could not be recreated: %s",
-           util_last_error());
-    int cw, ch;
-    window_get_client_size(win, &cw, &ch);
-    expect(cw == dpi_scale(saved_w, window_dpi(win)) && ch == dpi_scale(saved_h, window_dpi(win)),
-          "a recreated window has a %dx%d client area, expected %dx%d",
-          cw, ch, dpi_scale(saved_w, window_dpi(win)), dpi_scale(saved_h, window_dpi(win)));
-
-    /* Leaving remembering off stops recording, but keeps the last size. */
-    test_config_set_bool("remember-position", false);
-    config_save();                                  /* the switch itself is a change */
-    window_set_size(win, dpi_scale(500, window_dpi(win)), dpi_scale(400, window_dpi(win)));
-    test_input_pump(win);
-    expect(config()->logical_w == saved_w && config()->logical_h == saved_h,
-           "a resize was recorded while remember-position was off (%dx%d)",
-           config()->logical_w, config()->logical_h);
-    expect(!test_config_dirty(), "resizing while remembering is off marked the config dirty");
-
-    config_reset();
-    return win;
-}
-
-static void t1_12_window_size(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    window_destroy(t1_12_window_size_body(win));
-}
-
-/* --------------------------------------------------------------- T1.13 */
-
-/* A remembered position may legitimately be negative: the placeholder default
-   (-1) must not be confused with a real coordinate. */
-static void t1_13_negative_position(void)
-{
-    start_config("t1-13.ini");
-
-    expect(!config_window_position_known(), "a fresh config should not know a position");
-
-    config_note_window_position(-300, -150);
-    expect(config_window_position_known(), "note_window_position did not record the origin");
-    expect(config()->window_x == -300 && config()->window_y == -150,
-           "the origin was stored as %d,%d", config()->window_x, config()->window_y);
-    expect(test_config_dirty(), "a new position did not mark the config dirty");
-
-    char* text = config_serialize();
-    expect(strstr(text, "window-x=-300") != NULL, "the position serialised as '%s'", text);
-    free(text);
-
-    config_save();
-    config_reset();
-    expect(config_load_file(config_path()), "the position file did not reload");
-    expect(config_window_position_known(), "the reloaded position is not flagged as known");
-    expect(config()->window_x == -300 && config()->window_y == -150,
-           "the negative position came back as %d,%d",
-           config()->window_x, config()->window_y);
-
-    /* Re-noting the same origin is not a change. */
-    config_note_window_position(-300, -150);
-    expect(!test_config_dirty(), "re-noting the same position marked the config dirty");
 }
 
 /* --------------------------------------------------------------- T1.14 */
@@ -941,39 +709,6 @@ static void t1_15_values_that_do_not_fit(void)
     expect(test_config_warning_count() == 6, "6 rejected values produced %d warnings",
            test_config_warning_count());
     expect(test_config_dirty(), "the accepted change did not mark the config dirty");
-}
-
-/* --------------------------------------------------------------- T1.16 */
-
-/* Recreating the window must not accumulate GDI objects. */
-static Window* t1_16_window_recreation_leak_body(Window* win)
-{
-    size_t before = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
-
-    window_destroy(win);
-    config_reset();
-    win = window_create(NULL);
-    window_destroy(win);
-    config_reset();
-    win = window_create(NULL);
-
-    size_t after = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
-    expect(after <= before, "two window recreations leaked %zu GDI objects",
-           after - before);
-
-    /* The last creation is the window this test hands back. */
-    expect(window_handle(win) != NULL, "the recreated window is not there");
-    return win;
-}
-
-static void t1_16_window_recreation_leak(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    window_destroy(t1_16_window_recreation_leak_body(win));
 }
 
 /* --------------------------------------------------------------- T1.17 */
@@ -1098,25 +833,20 @@ static void t1_18_derived_rules_after_the_whole_file(void)
 }
 
 /* ------------------------------------------------------------ registration */
-
 const Test phase1_tests[] = {
-    { "T1.1", "every key has the documented default", t1_1_defaults },
-    { "T1.2", "a real .ini loads with typed values", t1_2_load_real_ini },
-    { "T1.3", "garbage values keep defaults and warn", t1_3_garbage_values },
-    { "T1.4", "unknown keys are ignored and warned about", t1_4_unknown_keys },
-    { "T1.5", "only a changed config is written", t1_5_dirty_only_writes },
-    { "T1.6", "write then reload gives the same config", t1_6_round_trip },
-    { "T1.7", "out-of-range values are clamped", t1_7_clamps },
-    { "T1.8", "the media-background colour alias", t1_8_colour_aliases },
-    { "T1.9", "keyboard bindings come from the config", t1_9_bindings_remap },
-    { "T1.10", "window position is remembered", t1_10_window_position },
-    { "T1.11", "invalid input changes nothing and warns", t1_11_invalid_input_changes_nothing },
-    { "T1.12", "window size is remembered", t1_12_window_size },
-    { "T1.13", "a negative position round-trips", t1_13_negative_position },
-    { "T1.14", "BOM and comment lines are parsed", t1_14_comments_and_bom },
-    { "T1.15", "values that do not fit are rejected", t1_15_values_that_do_not_fit },
-    { "T1.16", "recreating the window leaks no GDI objects", t1_16_window_recreation_leak },
-    { "T1.17", "loader threads read the config through the lock", t1_17_lock_serializes_reads_and_writes },
-    { "T1.18", "derived rules see the whole file, not just the lines read so far", t1_18_derived_rules_after_the_whole_file },
+    UNIT_TEST("T1.1", "every key has the documented default", t1_1_defaults),
+    INTEGRATION_TEST("T1.2", "a real .ini loads with typed values", t1_2_load_real_ini),
+    UNIT_TEST("T1.3", "garbage values keep defaults and warn", t1_3_garbage_values),
+    UNIT_TEST("T1.4", "unknown keys are ignored and warned about", t1_4_unknown_keys),
+    UNIT_TEST("T1.5", "only a changed config is written", t1_5_dirty_only_writes),
+    UNIT_TEST("T1.6", "write then reload gives the same config", t1_6_round_trip),
+    UNIT_TEST("T1.7", "out-of-range values are clamped", t1_7_clamps),
+    UNIT_TEST("T1.8", "the media-background colour alias", t1_8_colour_aliases),
+    INTEGRATION_TEST("T1.9", "keyboard bindings come from the config", t1_9_bindings_remap),
+    UNIT_TEST("T1.11", "invalid input changes nothing and warns", t1_11_invalid_input_changes_nothing),
+    UNIT_TEST("T1.14", "BOM and comment lines are parsed", t1_14_comments_and_bom),
+    UNIT_TEST("T1.15", "values that do not fit are rejected", t1_15_values_that_do_not_fit),
+    UNIT_TEST("T1.17", "loader threads read the config through the lock", t1_17_lock_serializes_reads_and_writes),
+    UNIT_TEST("T1.18", "derived rules see the whole file, not just the lines read so far", t1_18_derived_rules_after_the_whole_file),
     { NULL, NULL, NULL },   /* end of table */
 };

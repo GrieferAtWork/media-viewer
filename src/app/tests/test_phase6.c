@@ -35,7 +35,7 @@ static Frame* refreshed(Window* win, Frame* f)
 
 /* ---------------------------------------------------------- T6.1 fit vs fill */
 
-static void t6_1_fit_vs_fill_body(Window* win)
+static void t6_1_fit_vs_fill(Window* win)
 {
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
     long long n, d;
@@ -62,20 +62,9 @@ static void t6_1_fit_vs_fill_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_1_fit_vs_fill(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_1_fit_vs_fill_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T6.2 100% zoom */
 
-static void t6_2_zoom_100_body(Window* win)
+static void t6_2_zoom_100(Window* win)
 {
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);   /* the harness pins 100% */
     long long n, d;
@@ -95,20 +84,9 @@ static void t6_2_zoom_100_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_2_zoom_100(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_2_zoom_100_body(win);
-    window_destroy(win);
-}
-
 /* ------------------------------------------------------ T6.3 the zoom step is exact */
 
-static void t6_3_plus_minus_step_body(Window* win)
+static void t6_3_plus_minus_step(Window* win)
 {
     Frame* f = test_scene(win, "seed8.png", 640, 480);
     long long n, d;
@@ -138,20 +116,9 @@ static void t6_3_plus_minus_step_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_3_plus_minus_step(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_3_plus_minus_step_body(win);
-    window_destroy(win);
-}
-
 /* ------------------------------------------------------- T6.4 wheel zoom anchor */
 
-static void t6_4_wheel_anchor_body(Window* win)
+static void t6_4_wheel_anchor(Window* win)
 {
     Frame* f = test_scene(win, "seed8.png", 640, 480);
     config_set("zoom-step", "1");          /* every wheel notch doubles the zoom */
@@ -193,20 +160,9 @@ static void t6_4_wheel_anchor_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_4_wheel_anchor(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_4_wheel_anchor_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------- T6.5 resizing at Fit/Fill */
 
-static void t6_5_resize_fit_body(Window* win)
+static void t6_5_resize_fit(Window* win)
 {
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
     long long n, d;
@@ -231,20 +187,9 @@ static void t6_5_resize_fit_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_5_resize_fit(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_5_resize_fit_body(win);
-    window_destroy(win);
-}
-
 /* ------------------------------------------------------- T6.6 resizing at 100% */
 
-static void t6_6_resize_100pct_body(Window* win)
+static void t6_6_resize_100pct(Window* win)
 {
     Frame* f = test_scene(win, "seed64.png", 400, 300);
     long long n, d;
@@ -271,20 +216,9 @@ static void t6_6_resize_100pct_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_6_resize_100pct(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_6_resize_100pct_body(win);
-    window_destroy(win);
-}
-
 /* ----------------------------------------------------------- T6.7 pan clamping */
 
-static void t6_7_pan_clamp_body(Window* win)
+static void t6_7_pan_clamp(Window* win)
 {
     const Config* c = config();
 
@@ -335,17 +269,6 @@ static void t6_7_pan_clamp_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_7_pan_clamp(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_7_pan_clamp_body(win);
-    window_destroy(win);
-}
-
 /* ------------------------------------------------------ T6.12 the checkerboard */
 
 static void expect_checker_pixel(const Frame* f, int x, int y, int tile, const char* what)
@@ -372,7 +295,7 @@ static void expect_checker_pixel(const Frame* f, int x, int y, int tile, const c
            c->media_bg[0], c->media_bg[1], c->media_bg[2], want[0], want[1], want[2]);
 }
 
-static void t6_12_checkerboard_invariant_body(Window* win)
+static void t6_12_checkerboard_invariant(Window* win)
 {
     config_set("checker-tile", "8");
     config_set("media-background-mode", "checkerboard");
@@ -419,20 +342,9 @@ static void t6_12_checkerboard_invariant_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_12_checkerboard_invariant(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_12_checkerboard_invariant_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------- T6.13 Fit leaves bars */
 
-static void t6_13_fit_bars_visible_body(Window* win)
+static void t6_13_fit_bars_visible(Window* win)
 {
     config_set("pan-beyond-edges", "false");
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
@@ -454,20 +366,9 @@ static void t6_13_fit_bars_visible_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_13_fit_bars_visible(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_13_fit_bars_visible_body(win);
-    window_destroy(win);
-}
-
 /* ---------------------------------------------------- T6.14 zoom out stops at Fit */
 
-static void t6_14_zoom_out_clamped_at_fit_body(Window* win)
+static void t6_14_zoom_out_clamped_at_fit(Window* win)
 {
     config_set("pan-beyond-edges", "false");
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
@@ -489,20 +390,9 @@ static void t6_14_zoom_out_clamped_at_fit_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_14_zoom_out_clamped_at_fit(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_14_zoom_out_clamped_at_fit_body(win);
-    window_destroy(win);
-}
-
 /* ------------------------------------------------ T6.15 zoom out to a single pixel */
 
-static void t6_15_zoom_floor_one_pixel_body(Window* win)
+static void t6_15_zoom_floor_one_pixel(Window* win)
 {
     config_set("pan-beyond-edges", "true");
     config_set("zoom-step", "1");
@@ -544,17 +434,6 @@ static void t6_15_zoom_floor_one_pixel_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_15_zoom_floor_one_pixel(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_15_zoom_floor_one_pixel_body(win);
-    window_destroy(win);
-}
-
 /* ------------------------------------------------------ T6.16 the integer rails */
 
 /* The exact value of destination cell (dx,dy) when an 8x8 seeded source is
@@ -588,7 +467,7 @@ static void rail_expected(long long dx, long long dy, long long D, int out[3])
     for (int i = 0; i < 3; ++i) out[i] = (int)((sum[i] + tot / 2) / tot);
 }
 
-static void t6_16_zoom_rails_body(Window* win)
+static void t6_16_zoom_rails(Window* win)
 {
     const long long MAG = 1LL << 30;
     long long n, d;
@@ -639,20 +518,9 @@ static void t6_16_zoom_rails_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_16_zoom_rails(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_16_zoom_rails_body(win);
-    window_destroy(win);
-}
-
 /* ------------------------------------------------- T6.17 pan follows the zoom */
 
-static void t6_17_pan_step_follows_zoom_body(Window* win)
+static void t6_17_pan_step_follows_zoom(Window* win)
 {
     Frame* f = test_scene(win, "seed8.png", 640, 480);
     config_set("zoom-step", "0.5");
@@ -682,20 +550,9 @@ static void t6_17_pan_step_follows_zoom_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_17_pan_step_follows_zoom(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_17_pan_step_follows_zoom_body(win);
-    window_destroy(win);
-}
-
 /* ------------------------------------------------- T6.18 solid media background */
 
-static void t6_18_solid_media_background_body(Window* win)
+static void t6_18_solid_media_background(Window* win)
 {
     config_set("media-background-mode", "solid");
     test_config_set_colour("media-background", 250, 100, 20);
@@ -710,20 +567,9 @@ static void t6_18_solid_media_background_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_18_solid_media_background(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_18_solid_media_background_body(win);
-    window_destroy(win);
-}
-
 /* ------------------------------------------------- T6.19 the pan key directions */
 
-static void t6_19_pan_directions_body(Window* win)
+static void t6_19_pan_directions(Window* win)
 {
     Frame* f = test_scene(win, "seed8.png", 640, 480);
     config_set("zoom-step", "0.5");      /* one press = 4 px of an 8 px media */
@@ -773,21 +619,9 @@ static void t6_19_pan_directions_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_19_pan_directions(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_19_pan_directions_body(win);
-    window_destroy(win);
-}
-
-
 /* ------------------------- T6.23 a wheel message carries many notches */
 
-static void t6_23_wheel_notches_body(Window* win)
+static void t6_23_wheel_notches(Window* win)
 {
     Frame* f = test_scene(win, "media100x50.ppm", 640, 480);
     config_set("zoom-step", "1");
@@ -818,20 +652,9 @@ static void t6_23_wheel_notches_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_23_wheel_notches(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_23_wheel_notches_body(win);
-    window_destroy(win);
-}
-
 /* ------------------- T6.26 a drag keeps working outside the window */
 
-static void t6_26_drag_past_the_window_edge_body(Window* win)
+static void t6_26_drag_past_the_window_edge(Window* win)
 {
     config_set("pan-beyond-edges", "true");     /* unclamped: the pan is measurable */
     Frame* f = test_scene(win, "media100x50.ppm", 640, 480);
@@ -865,20 +688,9 @@ static void t6_26_drag_past_the_window_edge_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_26_drag_past_the_window_edge(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_26_drag_past_the_window_edge_body(win);
-    window_destroy(win);
-}
-
 /* ------------------- T6.27 losing mouse capture ends the drag */
 
-static void t6_27_capture_lost_ends_drag_body(Window* win)
+static void t6_27_capture_lost_ends_drag(Window* win)
 {
     config_set("pan-beyond-edges", "true");
     Frame* f = test_scene(win, "media100x50.ppm", 640, 480);
@@ -910,20 +722,9 @@ static void t6_27_capture_lost_ends_drag_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_27_capture_lost_ends_drag(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_27_capture_lost_ends_drag_body(win);
-    window_destroy(win);
-}
-
 /* ------------------- T6.28 a clamped drag stops at the area edge */
 
-static void t6_28_drag_is_clamped_body(Window* win)
+static void t6_28_drag_is_clamped(Window* win)
 {
     config_set("pan-beyond-edges", "false");
     Frame* f = test_scene(win, "media1200x600.ppm", 640, 480);
@@ -949,20 +750,9 @@ static void t6_28_drag_is_clamped_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_28_drag_is_clamped(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_28_drag_is_clamped_body(win);
-    window_destroy(win);
-}
-
 /* ------------------- T6.29 an anchored zoom keeps the media inside the area */
 
-static void t6_29_zoom_keeps_media_inside_body(Window* win)
+static void t6_29_zoom_keeps_media_inside(Window* win)
 {
     config_set("pan-beyond-edges", "false");
     config_set("zoom-step", "1");
@@ -980,20 +770,9 @@ static void t6_29_zoom_keeps_media_inside_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_29_zoom_keeps_media_inside(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_29_zoom_keeps_media_inside_body(win);
-    window_destroy(win);
-}
-
 /* ----------------------- T6.30 the pan step at the largest zoom */
 
-static void t6_30_pan_step_at_the_rails_body(Window* win)
+static void t6_30_pan_step_at_the_rails(Window* win)
 {
     Frame* f = test_scene(win, "seed8.png", 640, 480);
     config_set("zoom-step", "10");
@@ -1026,20 +805,9 @@ static void t6_30_pan_step_at_the_rails_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_30_pan_step_at_the_rails(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_30_pan_step_at_the_rails_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------- T6.31 the zoom percentage is bounded */
 
-static void t6_31_zoom_percent_bounded_body(Window* win)
+static void t6_31_zoom_percent_bounded(Window* win)
 {
     /* A 1x1 media at the rail is a zoom of 1<<27, i.e. 13,421,772,800 percent -
        more than an int can hold, so the read-out saturates. */
@@ -1065,20 +833,9 @@ static void t6_31_zoom_percent_bounded_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_31_zoom_percent_bounded(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_31_zoom_percent_bounded_body(win);
-    window_destroy(win);
-}
-
 /* --------------------- T6.34 a zoom factor that is not a step */
 
-static void t6_34_zoom_ratio_body(Window* win)
+static void t6_34_zoom_ratio(Window* win)
 {
     Frame* f = test_scene(win, "seed8.png", 640, 480);   /* an 8x8 media */
     long long n, d;
@@ -1126,20 +883,9 @@ static void t6_34_zoom_ratio_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_34_zoom_ratio(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_34_zoom_ratio_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------- T6.40 auto-fit never upscales */
 
-static void t6_40_auto_fit_body(Window* win)
+static void t6_40_auto_fit(Window* win)
 {
     config_set("default-zoom", "auto-fit");
     long long n, d, fn, fd;
@@ -1201,105 +947,30 @@ static void t6_40_auto_fit_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_40_auto_fit(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_40_auto_fit_body(win);
-    window_destroy(win);
-}
-
-/* -------------------------- T6.42 a view is an object the caller owns */
-
-static void t6_42_view_objects_are_independent_body(Window* win)
-{
-    /* Two views the test allocates and initializes itself. Both see the same
-       media and the same area, and each keeps its own zoom and pan. */
-    Transform a, b;
-    transform_init(&a);
-    transform_init(&b);
-
-    transform_note_media(&a, 100, 50, DISPLAY_LIMIT);
-    transform_note_media(&b, 100, 50, DISPLAY_LIMIT);
-    transform_note_area(&a, 200, 200);
-    transform_note_area(&b, 200, 200);
-    test_transform_set_mode(&a, ZOOM_FIT);
-    test_transform_set_mode(&b, ZOOM_HUNDRED);
-
-    long long an, ad, bn, bd;
-    transform_zoom_rational(&a, &an, &ad);
-    transform_zoom_rational(&b, &bn, &bd);
-    expect(an == 2 && ad == 1, "the fitted view zooms to %lld/%lld", an, ad);
-    expect(bn == 1 && bd == 1, "the second view is untouched at %lld/%lld", bn, bd);
-
-    transform_zoom_in(&b);
-    transform_pan(&a, 10, 0);
-
-    MediaRect ra, rb;
-    transform_rect(&a, &ra);
-    transform_rect(&b, &rb);
-    expect(ra.x0 == 10 && ra.y0 == 50 && ra.dw == 200 && ra.dh == 100,
-           "the panned view sits at [%d,%d)-[%d,%d)", ra.x0, ra.y0, ra.x1, ra.y1);
-    expect(rb.dw == 110 && rb.dh == 55, "the zoomed view displays %dx%d", rb.dw, rb.dh);
-    expect(transform_mode(&a) == ZOOM_FIT && transform_mode(&b) == ZOOM_CUSTOM,
-           "zooming one view changed the other's mode (%d, %d)",
-           (int)transform_mode(&a), (int)transform_mode(&b));
-
-    int adx, ady, bdx, bdy;
-    transform_pan_delta(&a, &adx, &ady);
-    transform_pan_delta(&b, &bdx, &bdy);
-    expect(adx == 20 && ady == 10, "the fitted view pans by %d x %d", adx, ady);
-    expect(bdx == 11 && bdy == 6, "the zoomed view pans by %d x %d", bdx, bdy);
-
-    /* The view the media module owns is not touched by either of them. */
-    char* path = fixture_path("seed64.png");
-    expect(render_load(window_render(win), path), "seed64.png did not come up: %s", util_last_error());
-    Media* item = render_media(window_render(win));
-    transform_zoom_rational(media_view(item), &bn, &bd);
-    expect(transform_mode(media_view(item)) == ZOOM_HUNDRED && bn == 1 && bd == 1,
-          "the module's own view reads %d at %lld/%lld", (int)transform_mode(media_view(item)), bn, bd);
-    free(path);
-}
-
-static void t6_42_view_objects_are_independent(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_42_view_objects_are_independent_body(win);
-    window_destroy(win);
-}
-
 const Test phase6_tests[] = {
-    { "T6.1", "fit vs fill zoom are exact rationals", t6_1_fit_vs_fill },
-    { "T6.2", "100% zoom displays the media pixel for pixel", t6_2_zoom_100 },
-    { "T6.3", "the zoom step is an exact rational", t6_3_plus_minus_step },
-    { "T6.4", "wheel zoom is anchored at the cursor", t6_4_wheel_anchor },
-    { "T6.5", "resizing recomputes Fit and Fill", t6_5_resize_fit },
-    { "T6.6", "resizing at 100% keeps the relative centre", t6_6_resize_100pct },
-    { "T6.7", "pan clamping with and without pan-beyond-edges", t6_7_pan_clamp },
-    { "T6.12", "the checkerboard is anchored to the client origin", t6_12_checkerboard_invariant },
-    { "T6.13", "Fit leaves display-background bars", t6_13_fit_bars_visible },
-    { "T6.14", "zooming out stops at Fit when clamped", t6_14_zoom_out_clamped_at_fit },
-    { "T6.15", "zooming out ends at a single rendered pixel", t6_15_zoom_floor_one_pixel },
-    { "T6.16", "zoom rationals stay inside the integer rails", t6_16_zoom_rails },
-    { "T6.17", "the pan step follows the zoom level", t6_17_pan_step_follows_zoom },
-    { "T6.18", "a solid media background fills the media rect", t6_18_solid_media_background },
-    { "T6.19", "the WASD keys pan in the direction they name", t6_19_pan_directions },
-    { "T6.23", "a wheel message with several notches zooms that many steps", t6_23_wheel_notches },
-    { "T6.26", "a drag keeps panning when the pointer leaves the window", t6_26_drag_past_the_window_edge },
-    { "T6.27", "losing mouse capture ends the drag", t6_27_capture_lost_ends_drag },
-    { "T6.28", "a clamped drag stops at the edge of the media area", t6_28_drag_is_clamped },
-    { "T6.29", "an anchored zoom keeps the media inside the area", t6_29_zoom_keeps_media_inside },
-    { "T6.30", "the pan step stays a positive int at the largest zoom", t6_30_pan_step_at_the_rails },
-    { "T6.31", "the zoom percentage is exact and bounded", t6_31_zoom_percent_bounded },
-    { "T6.34", "a zoom factor is applied exactly, not as a step", t6_34_zoom_ratio },
-    { "T6.40", "auto-fit shows the whole media without upscaling", t6_40_auto_fit },
-    { "T6.42", "each view is an object the caller allocates and owns", t6_42_view_objects_are_independent },
+    INTEGRATION_TEST("T6.1", "fit vs fill zoom are exact rationals", t6_1_fit_vs_fill),
+    INTEGRATION_TEST("T6.2", "100% zoom displays the media pixel for pixel", t6_2_zoom_100),
+    INTEGRATION_TEST("T6.3", "the zoom step is an exact rational", t6_3_plus_minus_step),
+    INTEGRATION_TEST("T6.4", "wheel zoom is anchored at the cursor", t6_4_wheel_anchor),
+    INTEGRATION_TEST("T6.5", "resizing recomputes Fit and Fill", t6_5_resize_fit),
+    INTEGRATION_TEST("T6.6", "resizing at 100% keeps the relative centre", t6_6_resize_100pct),
+    INTEGRATION_TEST("T6.7", "pan clamping with and without pan-beyond-edges", t6_7_pan_clamp),
+    INTEGRATION_TEST("T6.12", "the checkerboard is anchored to the client origin", t6_12_checkerboard_invariant),
+    INTEGRATION_TEST("T6.13", "Fit leaves display-background bars", t6_13_fit_bars_visible),
+    INTEGRATION_TEST("T6.14", "zooming out stops at Fit when clamped", t6_14_zoom_out_clamped_at_fit),
+    INTEGRATION_TEST("T6.15", "zooming out ends at a single rendered pixel", t6_15_zoom_floor_one_pixel),
+    INTEGRATION_TEST("T6.16", "zoom rationals stay inside the integer rails", t6_16_zoom_rails),
+    INTEGRATION_TEST("T6.17", "the pan step follows the zoom level", t6_17_pan_step_follows_zoom),
+    INTEGRATION_TEST("T6.18", "a solid media background fills the media rect", t6_18_solid_media_background),
+    INTEGRATION_TEST("T6.19", "the WASD keys pan in the direction they name", t6_19_pan_directions),
+    INTEGRATION_TEST("T6.23", "a wheel message with several notches zooms that many steps", t6_23_wheel_notches),
+    INTEGRATION_TEST("T6.26", "a drag keeps panning when the pointer leaves the window", t6_26_drag_past_the_window_edge),
+    INTEGRATION_TEST("T6.27", "losing mouse capture ends the drag", t6_27_capture_lost_ends_drag),
+    INTEGRATION_TEST("T6.28", "a clamped drag stops at the edge of the media area", t6_28_drag_is_clamped),
+    INTEGRATION_TEST("T6.29", "an anchored zoom keeps the media inside the area", t6_29_zoom_keeps_media_inside),
+    INTEGRATION_TEST("T6.30", "the pan step stays a positive int at the largest zoom", t6_30_pan_step_at_the_rails),
+    INTEGRATION_TEST("T6.31", "the zoom percentage is exact and bounded", t6_31_zoom_percent_bounded),
+    INTEGRATION_TEST("T6.34", "a zoom factor is applied exactly, not as a step", t6_34_zoom_ratio),
+    INTEGRATION_TEST("T6.40", "auto-fit shows the whole media without upscaling", t6_40_auto_fit),
     { NULL, NULL, NULL },   /* end of table */
 };

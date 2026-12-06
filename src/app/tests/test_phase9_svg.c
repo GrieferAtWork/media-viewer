@@ -259,7 +259,7 @@ static void t9_2_the_shape_moves_exactly_with_the_zoom(void)
 
 /* --------------------------------------------------- T9.3 one raster buffer */
 
-static void t9_3_fifty_zoom_changes_allocate_one_buffer_body(Window* win)
+static void t9_3_fifty_zoom_changes_allocate_one_buffer(Window* win)
 {
     const Loader* l = svg_handler();
     if (!l) return;
@@ -308,20 +308,9 @@ static void t9_3_fifty_zoom_changes_allocate_one_buffer_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t9_3_fifty_zoom_changes_allocate_one_buffer(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t9_3_fifty_zoom_changes_allocate_one_buffer_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------- T9.4 a viewBox-only file */
 
-static void t9_4_a_viewbox_only_svg_fits_the_window_body(Window* win)
+static void t9_4_a_viewbox_only_svg_fits_the_window(Window* win)
 {
     config_set("default-zoom", "fit");
 
@@ -348,20 +337,9 @@ static void t9_4_a_viewbox_only_svg_fits_the_window_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t9_4_a_viewbox_only_svg_fits_the_window(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t9_4_a_viewbox_only_svg_fits_the_window_body(win);
-    window_destroy(win);
-}
-
 /* ---------------------------------------------------- T9.5 a malformed file */
 
-static void t9_5_an_unterminated_tag_reports_the_parse_error_body(Window* win)
+static void t9_5_an_unterminated_tag_reports_the_parse_error(Window* win)
 {
     char* path = fixture_path("broken.svg");
     expect(!render_load(window_render(win), path), "an svg whose tag never closes loaded anyway");
@@ -372,20 +350,9 @@ static void t9_5_an_unterminated_tag_reports_the_parse_error_body(Window* win)
     free(path);
 }
 
-static void t9_5_an_unterminated_tag_reports_the_parse_error(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t9_5_an_unterminated_tag_reports_the_parse_error_body(win);
-    window_destroy(win);
-}
-
 /* ------------------------------------------------- T9.6 no resident bitmap */
 
-static void t9_6_an_svg_keeps_no_full_resolution_pixels_body(Window* win)
+static void t9_6_an_svg_keeps_no_full_resolution_pixels(Window* win)
 {
     char* path = fixture_path("shapes100.svg");
     expect(render_load(window_render(win), path), "shapes100.svg did not load: %s", media_error_text(render_media(window_render(win))));
@@ -411,20 +378,9 @@ static void t9_6_an_svg_keeps_no_full_resolution_pixels_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t9_6_an_svg_keeps_no_full_resolution_pixels(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t9_6_an_svg_keeps_no_full_resolution_pixels_body(win);
-    window_destroy(win);
-}
-
 /* ------------------------------------------------- T9.7 the wheel zooms it */
 
-static void t9_7_the_wheel_zooms_an_svg_body(Window* win)
+static void t9_7_the_wheel_zooms_an_svg(Window* win)
 {
     config_set("zoom-step", "1");            /* every notch doubles the zoom */
     config_set("media-background-mode", "solid");
@@ -472,23 +428,12 @@ static void t9_7_the_wheel_zooms_an_svg_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t9_7_the_wheel_zooms_an_svg(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t9_7_the_wheel_zooms_an_svg_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------- T9.8 the band fills the window */
 
 /* A window no taller than the band has no media area. Nothing is rasterized,
    the band still covers the client area, and no error is left behind: the zoom
    controls stay live. */
-static void t9_8_an_svg_with_no_media_area_paints_no_error_body(Window* win)
+static void t9_8_an_svg_with_no_media_area_paints_no_error(Window* win)
 {
     config_set("control-bar-visibility", "always");
     test_config_set_colour("bar-background", 0xF0, 0xAB, 0x11);
@@ -515,23 +460,12 @@ static void t9_8_an_svg_with_no_media_area_paints_no_error_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t9_8_an_svg_with_no_media_area_paints_no_error(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t9_8_an_svg_with_no_media_area_paints_no_error_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------- T9.9 the zoom stops at the rasterizer range */
 
 /* nanosvg addresses 2^20 device pixels. The zoom of a vector is capped by that
    range, so the raster always matches the media rect instead of being squeezed
    into a smaller scale. */
-static void t9_9_the_zoom_stops_where_the_rasterizer_does_body(Window* win)
+static void t9_9_the_zoom_stops_where_the_rasterizer_does(Window* win)
 {
     Frame* f = test_scene(win, "viewbox64x32.svg", 400, 300);
     if (!f) return;
@@ -562,26 +496,15 @@ static void t9_9_the_zoom_stops_where_the_rasterizer_does_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t9_9_the_zoom_stops_where_the_rasterizer_does(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t9_9_the_zoom_stops_where_the_rasterizer_does_body(win);
-    window_destroy(win);
-}
-
 const Test phase9_svg_tests[] = {
-    { "T9.1", "the raster reproduces the drawing",              t9_1_the_raster_matches_the_shapes },
-    { "T9.2", "the drawing scales exactly with the zoom",       t9_2_the_shape_moves_exactly_with_the_zoom },
-    { "T9.3", "fifty zoom changes allocate one raster buffer",  t9_3_fifty_zoom_changes_allocate_one_buffer },
-    { "T9.4", "a viewBox-only svg fills the window",            t9_4_a_viewbox_only_svg_fits_the_window },
-    { "T9.5", "a malformed svg reports the parse error",        t9_5_an_unterminated_tag_reports_the_parse_error },
-    { "T9.6", "an svg keeps no full-resolution bitmap",         t9_6_an_svg_keeps_no_full_resolution_pixels },
-    { "T9.7", "the mouse wheel zooms an svg at the cursor",     t9_7_the_wheel_zooms_an_svg },
-    { "T9.8", "an svg with no media area reports no error",     t9_8_an_svg_with_no_media_area_paints_no_error },
-    { "T9.9", "the zoom stops where the rasterizer stops",       t9_9_the_zoom_stops_where_the_rasterizer_does },
+    UNIT_TEST("T9.1", "the raster reproduces the drawing",              t9_1_the_raster_matches_the_shapes),
+    UNIT_TEST("T9.2", "the drawing scales exactly with the zoom",       t9_2_the_shape_moves_exactly_with_the_zoom),
+    INTEGRATION_TEST("T9.3", "fifty zoom changes allocate one raster buffer",  t9_3_fifty_zoom_changes_allocate_one_buffer),
+    INTEGRATION_TEST("T9.4", "a viewBox-only svg fills the window",            t9_4_a_viewbox_only_svg_fits_the_window),
+    INTEGRATION_TEST("T9.5", "a malformed svg reports the parse error",        t9_5_an_unterminated_tag_reports_the_parse_error),
+    INTEGRATION_TEST("T9.6", "an svg keeps no full-resolution bitmap",         t9_6_an_svg_keeps_no_full_resolution_pixels),
+    INTEGRATION_TEST("T9.7", "the mouse wheel zooms an svg at the cursor",     t9_7_the_wheel_zooms_an_svg),
+    INTEGRATION_TEST("T9.8", "an svg with no media area reports no error",     t9_8_an_svg_with_no_media_area_paints_no_error),
+    INTEGRATION_TEST("T9.9", "the zoom stops where the rasterizer stops",       t9_9_the_zoom_stops_where_the_rasterizer_does),
     { NULL, NULL, NULL }
 };

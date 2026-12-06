@@ -35,7 +35,7 @@
    the frame steps, the volume trio) only when the media on screen can use them.
    A command whose triggers are all removed stays on the menu if the media
    supports the action. */
-static void t7_11_menu_items_body(Window* win)
+static void t7_11_menu_items(Window* win)
 {
     static const Command always[] = {
         CMD_PREV, CMD_NEXT, CMD_TOGGLE_FULLSCREEN, CMD_EXIT_FULLSCREEN, CMD_RENAME,
@@ -122,22 +122,11 @@ static void t7_11_menu_items_body(Window* win)
     test_close_scene(win, NULL);
 }
 
-static void t7_11_menu_items(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_11_menu_items_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.27 */
 
 /* The keyless menu actions do something: Volume up/down step the thumb, mute
    silences it, and each entry is dispatched as its own command. */
-static void t7_27_menu_volume_actions_body(Window* win)
+static void t7_27_menu_volume_actions(Window* win)
 {
     p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 800, 300);
@@ -196,22 +185,12 @@ static void t7_27_menu_volume_actions_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_27_menu_volume_actions(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_27_menu_volume_actions_body(win);
-    window_destroy(win);
-}
 /* -------------------------------------------------------------- T7.45 */
 
 /* An entry the current state cannot carry stays on the menu greyed: no
    view-order neighbour, no fullscreen to leave, no zoomable media. Invoking a
    greyed entry dispatches nothing. */
-static void t7_45_unusable_menu_entries_are_greyed_body(Window* win)
+static void t7_45_unusable_menu_entries_are_greyed(Window* win)
 {
     p7_bar_always();
 
@@ -303,16 +282,6 @@ static void t7_45_unusable_menu_entries_are_greyed_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_45_unusable_menu_entries_are_greyed(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_45_unusable_menu_entries_are_greyed_body(win);
-    window_destroy(win);
-}
 /* -------------------------------------------------------------- T7.47 */
 
 /* Pan and zoom need media that actually shows something: with nothing loaded, or
@@ -321,7 +290,7 @@ static void t7_45_unusable_menu_entries_are_greyed(void)
    "Open in default program", "Show in Explorer", "Rename file" and
    "Copy filename" need only the file, so they are greyed only when there is no
    file at all. */
-static void t7_47_menu_entries_need_viewable_media_body(Window* win)
+static void t7_47_menu_entries_need_viewable_media(Window* win)
 {
     p7_bar_always();
 
@@ -419,22 +388,11 @@ static void t7_47_menu_entries_need_viewable_media_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_47_menu_entries_need_viewable_media(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_47_menu_entries_need_viewable_media_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.51 */
 
 /* The frame entries are on the menu only for animated media, are clickable
    there, carry their own glyphs and dispatch their own commands. */
-static void t7_51_menu_frame_entries_body(Window* win)
+static void t7_51_menu_frame_entries(Window* win)
 {
     p7_bar_always();
     Frame* f = test_scene(win, "media100x50.ppm", 600, 400);
@@ -475,22 +433,12 @@ static void t7_51_menu_frame_entries_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_51_menu_frame_entries(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_51_menu_frame_entries_body(win);
-    window_destroy(win);
-}
 /* -------------------------------------------------------------- T7.52 */
 
 /* "Copy filename" puts the absolute path of the file on screen onto the
    clipboard. With no file it is on the menu but greyed, and invoking it copies
    nothing. */
-static void t7_52_menu_copy_filename_body(Window* win)
+static void t7_52_menu_copy_filename(Window* win)
 {
     p7_bar_always();
 
@@ -538,22 +486,11 @@ static void t7_52_menu_copy_filename_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_52_menu_copy_filename(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_52_menu_copy_filename_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.53 */
 
 /* Mute is a soft override: the slider keeps the level, the media is silent, and
    any level change unmutes. Unmuting restores the level that was there before. */
-static void t7_53_mute_is_a_soft_override_body(Window* win)
+static void t7_53_mute_is_a_soft_override(Window* win)
 {
     p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 800, 300);
@@ -596,23 +533,12 @@ static void t7_53_mute_is_a_soft_override_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_53_mute_is_a_soft_override(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_53_mute_is_a_soft_override_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.65 */
 
 /* A menu is an object: two instances at once hold their own shortcut menu, their
    own show count and their own entries, and emptying one leaves the other
    intact. */
-static void t7_65_menu_instances_are_independent_body(Window* win)
+static void t7_65_menu_instances_are_independent(Window* win)
 {
     HWND hwnd = window_handle(win);
     expect(hwnd != NULL, "there is no window to own a menu");
@@ -651,27 +577,16 @@ static void t7_65_menu_instances_are_independent_body(Window* win)
            "the window's menu lost entries with the other menus gone");
 }
 
-static void t7_65_menu_instances_are_independent(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_65_menu_instances_are_independent_body(win);
-    window_destroy(win);
-}
-
 /* ------------------------------------------------------ registration */
 
 const Test phase7_menu_tests[] = {
-    { "T7.11", "menu entries mirror the keyboard bindings and the media's actions", t7_11_menu_items },
-    { "T7.27", "the menu's volume entries step the level and mute the media", t7_27_menu_volume_actions },
-    { "T7.45", "menu entries the current state cannot use are greyed", t7_45_unusable_menu_entries_are_greyed },
-    { "T7.47", "pan/zoom need viewable media, Explorer/open-external/rename/copy-filename a file", t7_47_menu_entries_need_viewable_media },
-    { "T7.51", "the frame entries exist for animated media and dispatch their commands", t7_51_menu_frame_entries },
-    { "T7.52", "Copy filename puts the current file's absolute path on the clipboard", t7_52_menu_copy_filename },
-    { "T7.53", "mute is a soft override over the volume level", t7_53_mute_is_a_soft_override },
-    { "T7.65", "two menus created at once are separate objects", t7_65_menu_instances_are_independent },
+    INTEGRATION_TEST("T7.11", "menu entries mirror the keyboard bindings and the media's actions", t7_11_menu_items),
+    INTEGRATION_TEST("T7.27", "the menu's volume entries step the level and mute the media", t7_27_menu_volume_actions),
+    INTEGRATION_TEST("T7.45", "menu entries the current state cannot use are greyed", t7_45_unusable_menu_entries_are_greyed),
+    INTEGRATION_TEST("T7.47", "pan/zoom need viewable media, Explorer/open-external/rename/copy-filename a file", t7_47_menu_entries_need_viewable_media),
+    INTEGRATION_TEST("T7.51", "the frame entries exist for animated media and dispatch their commands", t7_51_menu_frame_entries),
+    INTEGRATION_TEST("T7.52", "Copy filename puts the current file's absolute path on the clipboard", t7_52_menu_copy_filename),
+    INTEGRATION_TEST("T7.53", "mute is a soft override over the volume level", t7_53_mute_is_a_soft_override),
+    INTEGRATION_TEST("T7.65", "two menus created at once are separate objects", t7_65_menu_instances_are_independent),
     { NULL, NULL, NULL },   /* end of table */
 };

@@ -31,7 +31,7 @@
 /* Two fingers on the pad carry the view with their average motion. One side of
    the pad covers touchpad-scale-x (or -y) DPI-adjusted screen pixels, so the
    media slides with the fingers. */
-static void t7_37_two_finger_pan_body(Window* win)
+static void t7_37_two_finger_pan(Window* win)
 {
     Frame* f = test_scene(win, "seed8.png", 800, 600);
     config_set("touchpad-scale-x", "900");
@@ -69,22 +69,11 @@ static void t7_37_two_finger_pan_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_37_two_finger_pan(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_37_two_finger_pan_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.38 */
 
 /* Motion below a pixel is carried into the next frame instead of rounding away,
    so a slow slide keeps moving the media. */
-static void t7_38_pan_accumulates_below_a_pixel_body(Window* win)
+static void t7_38_pan_accumulates_below_a_pixel(Window* win)
 {
     Frame* f = test_scene(win, "seed8.png", 800, 600);
     config_set("touchpad-scale-x", "2");
@@ -119,22 +108,11 @@ static void t7_38_pan_accumulates_below_a_pixel_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_38_pan_accumulates_below_a_pixel(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_38_pan_accumulates_below_a_pixel_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.39 */
 
 /* Spreading the fingers zooms in, pinching zooms out. The factor is the exact
    ratio of the two distances, not a zoom step. */
-static void t7_39_spread_and_pinch_zoom_body(Window* win)
+static void t7_39_spread_and_pinch_zoom(Window* win)
 {
     Frame* f = test_scene(win, "seed8.png", 640, 480);
     config_set("zoom-step", "50");          /* a factor never consults the step */
@@ -165,22 +143,11 @@ static void t7_39_spread_and_pinch_zoom_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_39_spread_and_pinch_zoom(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_39_spread_and_pinch_zoom_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.40 */
 
 /* Motion needs exactly two pressed contacts: one finger, three fingers and a
    lifted contact all do nothing. */
-static void t7_40_motion_needs_exactly_two_contacts_body(Window* win)
+static void t7_40_motion_needs_exactly_two_contacts(Window* win)
 {
     Frame* f = test_scene(win, "seed8.png", 800, 600);
     config_set("touchpad-scale-x", "1000");
@@ -211,22 +178,11 @@ static void t7_40_motion_needs_exactly_two_contacts_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_40_motion_needs_exactly_two_contacts(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_40_motion_needs_exactly_two_contacts_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.41 */
 
 /* Two fingers on the pad own the view: the wheel is ignored while the gesture
    is on and works again when a finger lifts. */
-static void t7_41_wheel_is_ignored_during_a_gesture_body(Window* win)
+static void t7_41_wheel_is_ignored_during_a_gesture(Window* win)
 {
     Frame* f = test_scene(win, "seed8.png", 800, 600);
     config_set("zoom-step", "10");
@@ -269,23 +225,12 @@ static void t7_41_wheel_is_ignored_during_a_gesture_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_41_wheel_is_ignored_during_a_gesture(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_41_wheel_is_ignored_during_a_gesture_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.42 */
 
 /* A pinch zooms about the fingers' midpoint, not the media centre: the pad
    spans the monitor, so that midpoint is a point on the screen and the media
    point under it stays under it. */
-static void t7_42_pinch_zooms_about_the_finger_midpoint_body(Window* win)
+static void t7_42_pinch_zooms_about_the_finger_midpoint(Window* win)
 {
     Frame* f = test_scene(win, "seed8.png", 800, 600);
     config_set("touchpad-scale-x", "1000");
@@ -325,22 +270,11 @@ static void t7_42_pinch_zooms_about_the_finger_midpoint_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_42_pinch_zooms_about_the_finger_midpoint(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_42_pinch_zooms_about_the_finger_midpoint_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.43 */
 
 /* Where the fingers sit decides the anchor: the same spread with the midpoint
    at the left edge of the pad pans the media differently than at the right. */
-static void t7_43_zoom_anchor_follows_the_fingers_body(Window* win)
+static void t7_43_zoom_anchor_follows_the_fingers(Window* win)
 {
     Frame* f = test_scene(win, "seed8.png", 800, 600);
     config_set("zoom-step", "50");
@@ -375,22 +309,11 @@ static void t7_43_zoom_anchor_follows_the_fingers_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_43_zoom_anchor_follows_the_fingers(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_43_zoom_anchor_follows_the_fingers_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.44 */
 
 /* A burst of pad packets moves the view many times but paints it once: the
    repaint waits while another WM_INPUT is still in the queue. */
-static void t7_44_repaint_waits_for_the_last_packet_body(Window* win)
+static void t7_44_repaint_waits_for_the_last_packet(Window* win)
 {
     Frame* f = test_scene(win, "seed8.png", 800, 600);
     config_set("touchpad-scale-x", "900");
@@ -439,23 +362,12 @@ static void t7_44_repaint_waits_for_the_last_packet_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_44_repaint_waits_for_the_last_packet(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_44_repaint_waits_for_the_last_packet_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.66 */
 
 /* Each session is an object the caller owns: two sessions seeded with different
    frames keep their own history, so the same frame is a jump for one and no
    motion at all for the other. */
-static void t7_66_pad_sessions_are_independent_body(Window* win)
+static void t7_66_pad_sessions_are_independent(Window* win)
 {
     Frame* f = test_scene(win, "seed8.png", 800, 600);
     config_set("touchpad-scale-x", "900");
@@ -495,22 +407,11 @@ static void t7_66_pad_sessions_are_independent_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_66_pad_sessions_are_independent(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_66_pad_sessions_are_independent_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.48 */
 
 /* The touchpad hook follows the pointer: a leave closes it, a move back over
    the window opens it again. */
-static void t7_48_touchpad_hook_follows_the_pointer_body(Window* win)
+static void t7_48_touchpad_hook_follows_the_pointer(Window* win)
 {
     Frame* f = test_scene(win, "seed8.png", 800, 600);
     HWND hwnd = window_handle(win);
@@ -532,28 +433,18 @@ static void t7_48_touchpad_hook_follows_the_pointer_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_48_touchpad_hook_follows_the_pointer(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_48_touchpad_hook_follows_the_pointer_body(win);
-    window_destroy(win);
-}
 /* ------------------------------------------------------ registration */
 
 const Test phase7_touchpad_tests[] = {
-    { "T7.37", "two fingers pan with their average pad motion", t7_37_two_finger_pan },
-    { "T7.38", "sub-pixel pad motion accumulates", t7_38_pan_accumulates_below_a_pixel },
-    { "T7.39", "spread and pinch zoom by exact factors", t7_39_spread_and_pinch_zoom },
-    { "T7.40", "motion needs exactly two pressed contacts", t7_40_motion_needs_exactly_two_contacts },
-    { "T7.41", "the wheel is ignored while two fingers are down", t7_41_wheel_is_ignored_during_a_gesture },
-    { "T7.42", "a pinch zooms about the fingers' midpoint", t7_42_pinch_zooms_about_the_finger_midpoint },
-    { "T7.43", "the zoom anchor follows the fingers", t7_43_zoom_anchor_follows_the_fingers },
-    { "T7.44", "a burst of packets repaints once", t7_44_repaint_waits_for_the_last_packet },
-    { "T7.66", "two gesture sessions keep their own history", t7_66_pad_sessions_are_independent },
-    { "T7.48", "the touchpad hook follows the pointer", t7_48_touchpad_hook_follows_the_pointer },
+    INTEGRATION_TEST("T7.37", "two fingers pan with their average pad motion", t7_37_two_finger_pan),
+    INTEGRATION_TEST("T7.38", "sub-pixel pad motion accumulates", t7_38_pan_accumulates_below_a_pixel),
+    INTEGRATION_TEST("T7.39", "spread and pinch zoom by exact factors", t7_39_spread_and_pinch_zoom),
+    INTEGRATION_TEST("T7.40", "motion needs exactly two pressed contacts", t7_40_motion_needs_exactly_two_contacts),
+    INTEGRATION_TEST("T7.41", "the wheel is ignored while two fingers are down", t7_41_wheel_is_ignored_during_a_gesture),
+    INTEGRATION_TEST("T7.42", "a pinch zooms about the fingers' midpoint", t7_42_pinch_zooms_about_the_finger_midpoint),
+    INTEGRATION_TEST("T7.43", "the zoom anchor follows the fingers", t7_43_zoom_anchor_follows_the_fingers),
+    INTEGRATION_TEST("T7.44", "a burst of packets repaints once", t7_44_repaint_waits_for_the_last_packet),
+    INTEGRATION_TEST("T7.66", "two gesture sessions keep their own history", t7_66_pad_sessions_are_independent),
+    INTEGRATION_TEST("T7.48", "the touchpad hook follows the pointer", t7_48_touchpad_hook_follows_the_pointer),
     { NULL, NULL, NULL },   /* end of table */
 };

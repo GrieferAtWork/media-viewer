@@ -99,7 +99,7 @@ static bool loading_box(Window* win, int pane_w, int pane_h, int* x, int* y, int
 /* Navigating to a unit whose media is still decoding: the description of the new
    unit is already on screen, the media pane still holds the media of the unit
    before it and carries the loading text of the decoding one. */
-static void t11_33_a_decoding_side_keeps_the_media_pane_body(Window* win)
+static void t11_33_a_decoding_side_keeps_the_media_pane(Window* win)
 {
     char* fast_media = fixture_path("pair.png");
     char* fast_text  = fixture_path("pair.txt");
@@ -166,22 +166,11 @@ static void t11_33_a_decoding_side_keeps_the_media_pane_body(Window* win)
     free(fast_media); free(fast_text); free(slow_media); free(slow_text);
 }
 
-static void t11_33_a_decoding_side_keeps_the_media_pane(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t11_33_a_decoding_side_keeps_the_media_pane_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T11.34 */
 
 /* The loading text of a decoding side stays in the pane its media has not
    reached, through a pan, and goes as soon as that media is on screen. */
-static void t11_34_the_loading_text_survives_a_pan_body(Window* win)
+static void t11_34_the_loading_text_survives_a_pan(Window* win)
 {
     char* fast_media = fixture_path("pair.png");
     char* fast_text  = fixture_path("pair.txt");
@@ -234,23 +223,12 @@ static void t11_34_the_loading_text_survives_a_pan_body(Window* win)
     free(fast_media); free(fast_text); free(slow_media); free(slow_text);
 }
 
-static void t11_34_the_loading_text_survives_a_pan(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t11_34_the_loading_text_survives_a_pan_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T11.35 */
 
 /* A unit with no side B has no text pane: the description of the unit before it
    is released with its pane, while the media pane keeps the picture the cursor
    left behind until the new one is ready. */
-static void t11_35_a_unit_without_side_b_has_no_text_pane_body(Window* win)
+static void t11_35_a_unit_without_side_b_has_no_text_pane(Window* win)
 {
     char* fast_media = fixture_path("pair.png");
     char* fast_text  = fixture_path("pair.txt");
@@ -296,20 +274,9 @@ static void t11_35_a_unit_without_side_b_has_no_text_pane_body(Window* win)
     free(fast_media); free(fast_text); free(slow_media);
 }
 
-static void t11_35_a_unit_without_side_b_has_no_text_pane(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t11_35_a_unit_without_side_b_has_no_text_pane_body(win);
-    window_destroy(win);
-}
-
 const Test phase11_backdrop_tests[] = {
-    { "T11.33", "a decoding side keeps the media pane it replaced",        t11_33_a_decoding_side_keeps_the_media_pane },
-    { "T11.34", "the loading text survives a pan and ends with the media", t11_34_the_loading_text_survives_a_pan },
-    { "T11.35", "a unit without side B has no text pane",                  t11_35_a_unit_without_side_b_has_no_text_pane },
+    INTEGRATION_TEST("T11.33", "a decoding side keeps the media pane it replaced",        t11_33_a_decoding_side_keeps_the_media_pane),
+    INTEGRATION_TEST("T11.34", "the loading text survives a pan and ends with the media", t11_34_the_loading_text_survives_a_pan),
+    INTEGRATION_TEST("T11.35", "a unit without side B has no text pane",                  t11_35_a_unit_without_side_b_has_no_text_pane),
     { NULL, NULL, NULL }
 };

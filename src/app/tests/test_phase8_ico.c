@@ -616,7 +616,7 @@ static void t8_74_non_streaming_hands_entry_zero_over(void)
 
 /* --------------------------------- T8.75 an icon on screen has no play state */
 
-static void t8_75_a_multi_resolution_icon_never_plays_body(Window* win)
+static void t8_75_a_multi_resolution_icon_never_plays(Window* win)
 {
     Frame* f = test_scene(win, "icon3.ico", 400, 300);
 
@@ -670,20 +670,9 @@ static void t8_75_a_multi_resolution_icon_never_plays_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t8_75_a_multi_resolution_icon_never_plays(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t8_75_a_multi_resolution_icon_never_plays_body(win);
-    window_destroy(win);
-}
-
 /* ---------------------------------------- T8.76 the seek bar picks an entry */
 
-static void t8_76_seek_bar_spans_the_entries_body(Window* win)
+static void t8_76_seek_bar_spans_the_entries(Window* win)
 {
     Frame* f = test_scene(win, "icon3.ico", 400, 300);
     HWND bar = ui_bar_control(window_bar(win), SLOT_SEEK);
@@ -731,20 +720,9 @@ static void t8_76_seek_bar_spans_the_entries_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t8_76_seek_bar_spans_the_entries(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t8_76_seek_bar_spans_the_entries_body(win);
-    window_destroy(win);
-}
-
 /* ----------------------------------------- T8.77 a single entry is a still */
 
-static void t8_77_a_single_entry_icon_is_a_still_image_body(Window* win)
+static void t8_77_a_single_entry_icon_is_a_still_image(Window* win)
 {
     Frame* f = test_scene(win, "icon1.ico", 400, 300);
 
@@ -758,34 +736,23 @@ static void t8_77_a_single_entry_icon_is_a_still_image_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t8_77_a_single_entry_icon_is_a_still_image(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t8_77_a_single_entry_icon_is_a_still_image_body(win);
-    window_destroy(win);
-}
-
 const Test phase8_ico_tests[] = {
-    { "T8.60", "the directory gives the sizes and the entry count",   t8_60_directory_geometry },
-    { "T8.61", "entries come in order and are held forever",          t8_61_frames_in_order_held_forever },
-    { "T8.62", "every entry keeps its own size",                      t8_62_entries_keep_their_own_size },
-    { "T8.63", "a 32-bit entry's alpha is its channel",               t8_63_32_bit_alpha_from_the_channel },
-    { "T8.64", "the AND mask paints transparency",                    t8_64_masks_and_maskless_entries },
-    { "T8.65", "a PNG entry decodes as a frame",                      t8_65_png_entries_decode_as_frames },
-    { "T8.66", "a directory size of 0 is 256",                        t8_66_a_directory_size_of_zero_is_256 },
-    { "T8.67", "seek lands on any entry, out of range is an error",   t8_67_seek_lands_on_any_entry },
-    { "T8.68", "first() rewinds to the first entry",                  t8_68_first_rewinds_to_entry_zero },
-    { "T8.70", "a header that is not an icon fails to open",          t8_70_a_directory_that_does_not_add_up },
-    { "T8.71", "an entry the file cannot supply is an error",         t8_71_broken_entries_are_errors },
-    { "T8.72", "cancellation stops open, first, next and seek",       t8_72_cancellation_stops_the_decode },
-    { "T8.73", "streaming keeps two pixel buffers",                   t8_73_streaming_keeps_two_pixel_buffers },
-    { "T8.74", "non-streaming hands entry 0 to the caller",           t8_74_non_streaming_hands_entry_zero_over },
-    { "T8.75", "a multi-entry icon has no play state",                t8_75_a_multi_resolution_icon_never_plays },
-    { "T8.76", "the seek bar spans the entries",                      t8_76_seek_bar_spans_the_entries },
-    { "T8.77", "a single-entry icon is a still image",                t8_77_a_single_entry_icon_is_a_still_image },
+    UNIT_TEST("T8.60", "the directory gives the sizes and the entry count",   t8_60_directory_geometry),
+    UNIT_TEST("T8.61", "entries come in order and are held forever",          t8_61_frames_in_order_held_forever),
+    UNIT_TEST("T8.62", "every entry keeps its own size",                      t8_62_entries_keep_their_own_size),
+    UNIT_TEST("T8.63", "a 32-bit entry's alpha is its channel",               t8_63_32_bit_alpha_from_the_channel),
+    UNIT_TEST("T8.64", "the AND mask paints transparency",                    t8_64_masks_and_maskless_entries),
+    UNIT_TEST("T8.65", "a PNG entry decodes as a frame",                      t8_65_png_entries_decode_as_frames),
+    UNIT_TEST("T8.66", "a directory size of 0 is 256",                        t8_66_a_directory_size_of_zero_is_256),
+    UNIT_TEST("T8.67", "seek lands on any entry, out of range is an error",   t8_67_seek_lands_on_any_entry),
+    UNIT_TEST("T8.68", "first() rewinds to the first entry",                  t8_68_first_rewinds_to_entry_zero),
+    UNIT_TEST("T8.70", "a header that is not an icon fails to open",          t8_70_a_directory_that_does_not_add_up),
+    UNIT_TEST("T8.71", "an entry the file cannot supply is an error",         t8_71_broken_entries_are_errors),
+    UNIT_TEST("T8.72", "cancellation stops open, first, next and seek",       t8_72_cancellation_stops_the_decode),
+    UNIT_TEST("T8.73", "streaming keeps two pixel buffers",                   t8_73_streaming_keeps_two_pixel_buffers),
+    UNIT_TEST("T8.74", "non-streaming hands entry 0 to the caller",           t8_74_non_streaming_hands_entry_zero_over),
+    INTEGRATION_TEST("T8.75", "a multi-entry icon has no play state",                t8_75_a_multi_resolution_icon_never_plays),
+    INTEGRATION_TEST("T8.76", "the seek bar spans the entries",                      t8_76_seek_bar_spans_the_entries),
+    INTEGRATION_TEST("T8.77", "a single-entry icon is a still image",                t8_77_a_single_entry_icon_is_a_still_image),
     { NULL, NULL, NULL }
 };

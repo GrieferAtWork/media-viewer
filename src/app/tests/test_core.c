@@ -20,12 +20,14 @@
 #include "test_phase0.h"
 #include "test_phase0_util.h"
 #include "test_phase1.h"
+#include "test_phase1_window.h"
 #include "test_phase2.h"
 #include "test_phase2_bar.h"
 #include "test_phase3.h"
 #include "test_phase4.h"
 #include "test_phase4_5.h"
 #include "test_phase5.h"
+#include "test_phase5_overlay.h"
 #include "test_phase5_pool.h"
 #include "test_phase6.h"
 #include "test_phase6_render.h"
@@ -39,6 +41,7 @@
 #include "test_phase9_svg.h"
 #include "test_phase10.h"
 #include "test_phase11.h"
+#include "test_phase11_split.h"
 #include "test_phase11_backdrop.h"
 
 #include <stdio.h>
@@ -54,12 +57,14 @@ static const struct { int phase; const Test* tests; } g_tables[] = {
     { 0, phase0_tests },
     { 0, phase0_util_tests },
     { 1, phase1_tests },
+    { 1, phase1_window_tests },
     { 2, phase2_tests },
     { 2, phase2_bar_tests },
     { 3, phase3_tests },
     { 4, phase4_tests },
     { 4, phase4_5_tests },
     { 5, phase5_tests },
+    { 5, phase5_overlay_tests },
     { 5, phase5_pool_tests },
     { 6, phase6_tests },
     { 6, phase6_render_tests },
@@ -77,6 +82,7 @@ static const struct { int phase; const Test* tests; } g_tables[] = {
     { 9, phase9_svg_tests },
     { 10, phase10_tests },
     { 11, phase11_tests },
+    { 11, phase11_split_tests },
     { 11, phase11_backdrop_tests },
 };
 

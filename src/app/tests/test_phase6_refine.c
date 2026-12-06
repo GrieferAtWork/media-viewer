@@ -38,7 +38,7 @@ static Frame* downsample_scene(Window* win)
 
 /* --------------------------------- T6.20 nearest first, then the exact average */
 
-static void t6_20_refine_after_nearest_body(Window* win)
+static void t6_20_refine_after_nearest(Window* win)
 {
     /* The counters are cumulative over the run, so every check is a delta. */
     int rows0 = test_render_refine_rows(window_render(win)), cells0 = test_render_refine_cells(window_render(win));
@@ -144,20 +144,9 @@ static void t6_20_refine_after_nearest_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_20_refine_after_nearest(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_20_refine_after_nearest_body(win);
-    window_destroy(win);
-}
-
 /* ---------------------- T6.21 input during refinement restarts the render */
 
-static void t6_21_refine_restart_on_pan_body(Window* win)
+static void t6_21_refine_restart_on_pan(Window* win)
 {
     Frame* f = downsample_scene(win);
 
@@ -199,20 +188,9 @@ static void t6_21_refine_restart_on_pan_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_21_refine_restart_on_pan(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_21_refine_restart_on_pan_body(win);
-    window_destroy(win);
-}
-
 /* ---------------------- T6.22 a large downsample: nearest, then the average */
 
-static void t6_22_large_downsample_refines_body(Window* win)
+static void t6_22_large_downsample_refines(Window* win)
 {
     int rows0 = test_render_refine_rows(window_render(win)), cells0 = test_render_refine_cells(window_render(win));
     int aborts0 = test_render_refine_aborts(window_render(win));
@@ -278,20 +256,9 @@ static void t6_22_large_downsample_refines_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_22_large_downsample_refines(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_22_large_downsample_refines_body(win);
-    window_destroy(win);
-}
-
 /* ------------------------------- T6.24 panning reuses the sampled cells */
 
-static void t6_24_pan_reuses_cells_body(Window* win)
+static void t6_24_pan_reuses_cells(Window* win)
 {
     int cells0 = test_render_refine_cells(window_render(win));
 
@@ -379,20 +346,9 @@ static void t6_24_pan_reuses_cells_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_24_pan_reuses_cells(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_24_pan_reuses_cells_body(win);
-    window_destroy(win);
-}
-
 /* ---------------------- T6.25 the cache follows the visible rect, not the media */
 
-static void t6_25_cache_follows_visible_rect_body(Window* win)
+static void t6_25_cache_follows_visible_rect(Window* win)
 {
     Frame* f = test_scene(win, "media1200x600.ppm", 640, 480);
     test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
@@ -454,20 +410,9 @@ static void t6_25_cache_follows_visible_rect_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_25_cache_follows_visible_rect(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_25_cache_follows_visible_rect_body(win);
-    window_destroy(win);
-}
-
 /* ------------- T6.32 an empty media area drops the outstanding refinement */
 
-static void t6_32_empty_area_cancels_refinement_body(Window* win)
+static void t6_32_empty_area_cancels_refinement(Window* win)
 {
     config_set("control-bar-visibility", "always");
 
@@ -507,20 +452,9 @@ static void t6_32_empty_area_cancels_refinement_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_32_empty_area_cancels_refinement(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_32_empty_area_cancels_refinement_body(win);
-    window_destroy(win);
-}
-
 /* ------------- T6.33 a shrink clips the outstanding refinement rows */
 
-static void t6_33_refine_clipped_to_the_buffer_body(Window* win)
+static void t6_33_refine_clipped_to_the_buffer(Window* win)
 {
     Frame* f = test_scene(win, "media1200x600.ppm", 640, 480);
 
@@ -558,24 +492,13 @@ static void t6_33_refine_clipped_to_the_buffer_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_33_refine_clipped_to_the_buffer(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_33_refine_clipped_to_the_buffer_body(win);
-    window_destroy(win);
-}
-
 const Test phase6_refine_tests[] = {
-    { "T6.20", "a linear downsample paints nearest first, then refines", t6_20_refine_after_nearest },
-    { "T6.21", "input during the refinement restarts it with the new view", t6_21_refine_restart_on_pan },
-    { "T6.22", "a large downsample finishes its refinement after the input", t6_22_large_downsample_refines },
-    { "T6.24", "panning resamples only the cells that were off-screen", t6_24_pan_reuses_cells },
-    { "T6.25", "the cell cache covers the visible rect, not the whole media", t6_25_cache_follows_visible_rect },
-    { "T6.32", "a client area with no media drops the outstanding refinement", t6_32_empty_area_cancels_refinement },
-    { "T6.33", "a shrink clips the outstanding refinement rows", t6_33_refine_clipped_to_the_buffer },
+    INTEGRATION_TEST("T6.20", "a linear downsample paints nearest first, then refines", t6_20_refine_after_nearest),
+    INTEGRATION_TEST("T6.21", "input during the refinement restarts it with the new view", t6_21_refine_restart_on_pan),
+    INTEGRATION_TEST("T6.22", "a large downsample finishes its refinement after the input", t6_22_large_downsample_refines),
+    INTEGRATION_TEST("T6.24", "panning resamples only the cells that were off-screen", t6_24_pan_reuses_cells),
+    INTEGRATION_TEST("T6.25", "the cell cache covers the visible rect, not the whole media", t6_25_cache_follows_visible_rect),
+    INTEGRATION_TEST("T6.32", "a client area with no media drops the outstanding refinement", t6_32_empty_area_cancels_refinement),
+    INTEGRATION_TEST("T6.33", "a shrink clips the outstanding refinement rows", t6_33_refine_clipped_to_the_buffer),
     { NULL, NULL, NULL },   /* end of table */
 };

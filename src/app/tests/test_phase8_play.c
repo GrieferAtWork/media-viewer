@@ -103,7 +103,7 @@ static void expect_media_bg(Window* win, int screen_x, int screen_y, int* r, int
 /* ------------------------------------------------ T8.1 the frame count reaches
    playback from the handler */
 
-static void t8_1_frame_count_body(Window* win)
+static void t8_1_frame_count(Window* win)
 {
     static const ApngFrameSpec six[6] = {
         { 0, 0, 6, 6,  1, 255, 20, 0, 0, 0 },
@@ -133,20 +133,9 @@ static void t8_1_frame_count_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t8_1_frame_count(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t8_1_frame_count_body(win);
-    window_destroy(win);
-}
-
 /* ------------------------------------------ T8.2 the clock drives the frames */
 
-static void t8_2_manual_clock_frames_body(Window* win)
+static void t8_2_manual_clock_frames(Window* win)
 {
     Frame* f = test_scene(win, "anim4.gif", 400, 300);
     expect(test_clock_exists(anim_clock(media_anim(render_media(window_render(win))))), "autoplay created no clock");
@@ -184,20 +173,9 @@ static void t8_2_manual_clock_frames_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t8_2_manual_clock_frames(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t8_2_manual_clock_frames_body(win);
-    window_destroy(win);
-}
-
 /* ----------------------------------------- T8.3 pause deletes the clock */
 
-static void t8_3_pause_stops_the_clock_body(Window* win)
+static void t8_3_pause_stops_the_clock(Window* win)
 {
     Frame* f = test_scene(win, "anim4.gif", 400, 300);
     expect(test_clock_exists(anim_clock(media_anim(render_media(window_render(win))))) && anim_playing(media_anim(render_media(window_render(win)))), "the animation is not running to pause");
@@ -233,20 +211,9 @@ static void t8_3_pause_stops_the_clock_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t8_3_pause_stops_the_clock(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t8_3_pause_stops_the_clock_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------- T8.4 looping and its end */
 
-static void t8_4_loop_and_no_loop_body(Window* win)
+static void t8_4_loop_and_no_loop(Window* win)
 {
     /* anim_once.gif: two frames, 250 ms each, no Netscape extension. */
     test_config_set_bool("loop_animations", false);
@@ -296,20 +263,9 @@ static void t8_4_loop_and_no_loop_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t8_4_loop_and_no_loop(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t8_4_loop_and_no_loop_body(win);
-    window_destroy(win);
-}
-
 /* ------------------------------------------ T8.5 streamed frames in memory */
 
-static void t8_5_streaming_residency_body(Window* win)
+static void t8_5_streaming_residency(Window* win)
 {
     long long baseline;
 
@@ -355,21 +311,10 @@ static void t8_5_streaming_residency_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t8_5_streaming_residency(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t8_5_streaming_residency_body(win);
-    window_destroy(win);
-}
-
 /* ---------------------------------------- T8.6 playback starts before the file
    is read to the end */
 
-static void t8_6_first_frame_early_body(Window* win)
+static void t8_6_first_frame_early(Window* win)
 {
     /* Frame 1's compressed data stops after 8 pixels: the file cannot be read
        to the end, yet frame 0 is decodable. */
@@ -417,20 +362,9 @@ static void t8_6_first_frame_early_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t8_6_first_frame_early(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t8_6_first_frame_early_body(win);
-    window_destroy(win);
-}
-
 /* ------------------------------------------- T8.7 the seek bar picks a frame */
 
-static void t8_7_seek_bar_selects_the_frame_body(Window* win)
+static void t8_7_seek_bar_selects_the_frame(Window* win)
 {
     Frame* f = test_scene(win, "anim4.gif", 400, 300);
     HWND bar = ui_bar_control(window_bar(win), SLOT_SEEK);
@@ -489,20 +423,9 @@ static void t8_7_seek_bar_selects_the_frame_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t8_7_seek_bar_selects_the_frame(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t8_7_seek_bar_selects_the_frame_body(win);
-    window_destroy(win);
-}
-
 /* ----------------------------------------- T8.8 transparent GIF pixels */
 
-static void t8_8_gif_transparency_body(Window* win)
+static void t8_8_gif_transparency(Window* win)
 {
     /* transparent.gif: rows 0 and 4 carry the frame's transparent index. */
     config_set("media-background-mode", "solid");
@@ -547,20 +470,9 @@ static void t8_8_gif_transparency_body(Window* win)
     test_close_scene(win, g);
 }
 
-static void t8_8_gif_transparency(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t8_8_gif_transparency_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------- T8.10 autoplay */
 
-static void t8_10_autoplay_config_body(Window* win)
+static void t8_10_autoplay_config(Window* win)
 {
     test_config_set_bool("autoplay", false);
     Frame* f = test_scene(win, "anim4.gif", 400, 300);
@@ -593,20 +505,9 @@ static void t8_10_autoplay_config_body(Window* win)
     test_close_scene(win, g);
 }
 
-static void t8_10_autoplay_config(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t8_10_autoplay_config_body(win);
-    window_destroy(win);
-}
-
 /* ------------------------------------- T8.11a APNG versus a still PNG */
 
-static void t8_11a_apng_vs_still_png_body(Window* win)
+static void t8_11a_apng_vs_still_png(Window* win)
 {
     Frame* f = test_scene(win, "apng4.png", 400, 300);
     expect(media_is_animated(render_media(window_render(win))), "apng4.png is not recognised as animated");
@@ -625,20 +526,9 @@ static void t8_11a_apng_vs_still_png_body(Window* win)
     test_close_scene(win, g);
 }
 
-static void t8_11a_apng_vs_still_png(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t8_11a_apng_vs_still_png_body(win);
-    window_destroy(win);
-}
-
 /* ------------------------------------ T8.11b animated GIF versus a still GIF */
 
-static void t8_11b_animated_gif_vs_still_gif_body(Window* win)
+static void t8_11b_animated_gif_vs_still_gif(Window* win)
 {
     Frame* f = test_scene(win, "anim4.gif", 400, 300);
     expect(media_is_animated(render_media(window_render(win))), "anim4.gif is not recognised as animated");
@@ -657,20 +547,9 @@ static void t8_11b_animated_gif_vs_still_gif_body(Window* win)
     test_close_scene(win, g);
 }
 
-static void t8_11b_animated_gif_vs_still_gif(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t8_11b_animated_gif_vs_still_gif_body(win);
-    window_destroy(win);
-}
-
 /* ------------------------------- T8.12 Play/Pause and seek only for animation */
 
-static void t8_12_play_pause_only_for_animation_body(Window* win)
+static void t8_12_play_pause_only_for_animation(Window* win)
 {
     /* The band is up regardless of the media, so the missing controls are the
        media's doing, not the bar's visibility rule. */
@@ -695,17 +574,6 @@ static void t8_12_play_pause_only_for_animation_body(Window* win)
     expect(test_ui_bar_control_shown(window_bar(win), SLOT_PLAYPAUSE), "an APNG has no Play/Pause button");
     expect(test_ui_bar_control_shown(window_bar(win), SLOT_SEEK), "an APNG has no seek bar");
     test_close_scene(win, h);
-}
-
-static void t8_12_play_pause_only_for_animation(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t8_12_play_pause_only_for_animation_body(win);
-    window_destroy(win);
 }
 
 /* --------------------------------------------------------------------------
@@ -800,7 +668,7 @@ static void pipe_feed_finish(PipeFeed* feed, HANDLE thread)
 
 /* --------------------------------- T8.9 a handle that cannot be re-wound */
 
-static void t8_9_non_seekable_fallback_body(Window* win)
+static void t8_9_non_seekable_fallback(Window* win)
 {
     PipeFeed feed;
     HANDLE feed_thread = NULL;
@@ -849,17 +717,6 @@ static void t8_9_non_seekable_fallback_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t8_9_non_seekable_fallback(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t8_9_non_seekable_fallback_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------- T8.13 streaming is off when the file cannot seek */
 
 static void t8_13_streaming_disabled_if_not_seekable(void)
@@ -902,7 +759,7 @@ static void t8_13_streaming_disabled_if_not_seekable(void)
 
 /* ----------------------------------- T8.14 a thumb drag holds the frame still */
 
-static void t8_14_drag_holds_and_restores_body(Window* win)
+static void t8_14_drag_holds_and_restores(Window* win)
 {
     Frame* f = test_scene(win, "anim4.gif", 800, 300);
     HWND   bar = ui_bar_control(window_bar(win), SLOT_SEEK);
@@ -985,17 +842,6 @@ static void t8_14_drag_holds_and_restores_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t8_14_drag_holds_and_restores(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t8_14_drag_holds_and_restores_body(win);
-    window_destroy(win);
-}
-
 /* ---------------- T8.15 a handle that cannot be re-wound: the stb formats */
 
 static void t8_15_pipe_fed_stb_image(void)
@@ -1046,21 +892,21 @@ static void t8_15_pipe_fed_stb_image(void)
 }
 
 const Test phase8_play_tests[] = {
-    { "T8.1",  "the frame count reaches playback",                t8_1_frame_count },
-    { "T8.2",  "the clock advances frames and the pixels follow", t8_2_manual_clock_frames },
-    { "T8.3",  "pause deletes the clock and stops the frames",    t8_3_pause_stops_the_clock },
-    { "T8.4",  "looping ends a run; Play restarts it",            t8_4_loop_and_no_loop },
-    { "T8.5",  "streamed frames stay bounded, full ones are N",   t8_5_streaming_residency },
-    { "T8.6",  "playback starts before the file is read to the end", t8_6_first_frame_early },
-    { "T8.7",  "the seek bar selects the frame it is set to",     t8_7_seek_bar_selects_the_frame },
-    { "T8.8",  "transparent GIF pixels show the media background",t8_8_gif_transparency },
-    { "T8.9",  "a handle that cannot seek preloads every frame",  t8_9_non_seekable_fallback },
-    { "T8.10", "autoplay=false opens paused on frame 0",          t8_10_autoplay_config },
-    { "T8.11a","an APNG plays, a still PNG does not",             t8_11a_apng_vs_still_png },
-    { "T8.11b","a multi-frame GIF plays, a one-frame GIF does not",t8_11b_animated_gif_vs_still_gif },
-    { "T8.12", "Play/Pause and seek exist only for animation",    t8_12_play_pause_only_for_animation },
-    { "T8.13", "streaming is off when the handle cannot be re-wound", t8_13_streaming_disabled_if_not_seekable },
-    { "T8.14", "a thumb drag pauses the frame and the release resumes it", t8_14_drag_holds_and_restores },
-    { "T8.15", "a handle that cannot be re-wound decodes the stb formats", t8_15_pipe_fed_stb_image },
+    INTEGRATION_TEST("T8.1",  "the frame count reaches playback",                t8_1_frame_count),
+    INTEGRATION_TEST("T8.2",  "the clock advances frames and the pixels follow", t8_2_manual_clock_frames),
+    INTEGRATION_TEST("T8.3",  "pause deletes the clock and stops the frames",    t8_3_pause_stops_the_clock),
+    INTEGRATION_TEST("T8.4",  "looping ends a run; Play restarts it",            t8_4_loop_and_no_loop),
+    INTEGRATION_TEST("T8.5",  "streamed frames stay bounded, full ones are N",   t8_5_streaming_residency),
+    INTEGRATION_TEST("T8.6",  "playback starts before the file is read to the end", t8_6_first_frame_early),
+    INTEGRATION_TEST("T8.7",  "the seek bar selects the frame it is set to",     t8_7_seek_bar_selects_the_frame),
+    INTEGRATION_TEST("T8.8",  "transparent GIF pixels show the media background",t8_8_gif_transparency),
+    INTEGRATION_TEST("T8.9",  "a handle that cannot seek preloads every frame",  t8_9_non_seekable_fallback),
+    INTEGRATION_TEST("T8.10", "autoplay=false opens paused on frame 0",          t8_10_autoplay_config),
+    INTEGRATION_TEST("T8.11a","an APNG plays, a still PNG does not",             t8_11a_apng_vs_still_png),
+    INTEGRATION_TEST("T8.11b","a multi-frame GIF plays, a one-frame GIF does not",t8_11b_animated_gif_vs_still_gif),
+    INTEGRATION_TEST("T8.12", "Play/Pause and seek exist only for animation",    t8_12_play_pause_only_for_animation),
+    UNIT_TEST("T8.13", "streaming is off when the handle cannot be re-wound", t8_13_streaming_disabled_if_not_seekable),
+    INTEGRATION_TEST("T8.14", "a thumb drag pauses the frame and the release resumes it", t8_14_drag_holds_and_restores),
+    UNIT_TEST("T8.15", "a handle that cannot be re-wound decodes the stb formats", t8_15_pipe_fed_stb_image),
     { NULL, NULL, NULL }
 };

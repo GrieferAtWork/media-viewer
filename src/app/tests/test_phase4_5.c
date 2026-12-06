@@ -791,7 +791,7 @@ static void t4_23_capabilities_are_the_declared_entry_points(void)
 
 /* ----------------------------------- T4.24 what the media item keeps */
 
-static void t4_24_the_media_item_carries_what_its_handler_reported_body(Window* win)
+static void t4_24_the_media_item_carries_what_its_handler_reported(Window* win)
 {
 
     char* path = fixture_path("seed8.png");
@@ -835,17 +835,6 @@ static void t4_24_the_media_item_carries_what_its_handler_reported_body(Window* 
            "clearing the item did not reset the handler state (frames=%d loops=%d animated=%d)",
            test_media_frame_count(on_screen), test_media_loops(on_screen),
            media_is_animated(on_screen) ? 1 : 0);
-}
-
-static void t4_24_the_media_item_carries_what_its_handler_reported(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t4_24_the_media_item_carries_what_its_handler_reported_body(win);
-    window_destroy(win);
 }
 
 /* ------------------------------- T4.27 a failed decode restarts cleanly */
@@ -918,16 +907,16 @@ static void t4_28_a_cancelled_header_read_cancels_the_open(void)
 }
 
 const Test phase4_5_tests[] = {
-    { "T4.16", "open reports geometry before pixels exist", t4_16_open_reports_geometry_without_pixels },
-    { "T4.17", "the last call takes ownership of frame 0", t4_17_last_call_gives_frame_0_to_the_caller },
-    { "T4.18", "first keeps frame 0 for a streaming caller", t4_18_first_keeps_frame_0_while_the_caller_streams },
-    { "T4.19", "frame-0 handover moves or copies as asked", t4_19_handover_moves_or_copies_as_asked },
-    { "T4.20", "cancellation stops the decode without an error", t4_20_cancellation_stops_at_each_unit_of_work },
-    { "T4.21", "a frame sequence ends with LOAD_END", t4_21_a_frame_sequence_ends_with_load_end },
-    { "T4.22", "the thumbnail sink owns the buffer it gets", t4_22_the_sink_owns_what_it_is_handed },
-    { "T4.23", "capabilities are the entry points declared", t4_23_capabilities_are_the_declared_entry_points },
-    { "T4.24", "the media item keeps what its handler reported", t4_24_the_media_item_carries_what_its_handler_reported },
-    { "T4.27", "a failed decode can be tried again", t4_27_a_failed_decode_can_be_tried_again },
-    { "T4.28", "the header read consults the cancel predicate", t4_28_a_cancelled_header_read_cancels_the_open },
+    UNIT_TEST("T4.16", "open reports geometry before pixels exist", t4_16_open_reports_geometry_without_pixels),
+    UNIT_TEST("T4.17", "the last call takes ownership of frame 0", t4_17_last_call_gives_frame_0_to_the_caller),
+    UNIT_TEST("T4.18", "first keeps frame 0 for a streaming caller", t4_18_first_keeps_frame_0_while_the_caller_streams),
+    UNIT_TEST("T4.19", "frame-0 handover moves or copies as asked", t4_19_handover_moves_or_copies_as_asked),
+    UNIT_TEST("T4.20", "cancellation stops the decode without an error", t4_20_cancellation_stops_at_each_unit_of_work),
+    UNIT_TEST("T4.21", "a frame sequence ends with LOAD_END", t4_21_a_frame_sequence_ends_with_load_end),
+    UNIT_TEST("T4.22", "the thumbnail sink owns the buffer it gets", t4_22_the_sink_owns_what_it_is_handed),
+    UNIT_TEST("T4.23", "capabilities are the entry points declared", t4_23_capabilities_are_the_declared_entry_points),
+    INTEGRATION_TEST("T4.24", "the media item keeps what its handler reported", t4_24_the_media_item_carries_what_its_handler_reported),
+    UNIT_TEST("T4.27", "a failed decode can be tried again", t4_27_a_failed_decode_can_be_tried_again),
+    UNIT_TEST("T4.28", "the header read consults the cancel predicate", t4_28_a_cancelled_header_read_cancels_the_open),
     { NULL, NULL, NULL },   /* end of table */
 };

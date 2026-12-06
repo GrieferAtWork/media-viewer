@@ -164,7 +164,7 @@ static Frame* recapture(Window* win)
     return test_frame_capture(win, window_render(win));
 }
 
-static void t6_41_each_kind_uses_its_own_configs_body(Window* win)
+static void t6_41_each_kind_uses_its_own_configs(Window* win)
 {
     /* A half-size view of a 100x100 media: every screen cell covers more than
        one source pixel, so nearest and area-average disagree. */
@@ -219,17 +219,6 @@ static void t6_41_each_kind_uses_its_own_configs_body(Window* win)
     test_frame_free(still_averaged);
     test_frame_free(still_same);
     test_close_scene(win, f);
-}
-
-static void t6_41_each_kind_uses_its_own_configs(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_41_each_kind_uses_its_own_configs_body(win);
-    window_destroy(win);
 }
 
 /* ------------- T6.35 the composite blends media over background in one pass */
@@ -446,7 +435,7 @@ static int frame_diff(const Frame* a, const Frame* b)
     return n;
 }
 
-static void t6_36_pan_reuses_the_composited_scene_body(Window* win)
+static void t6_36_pan_reuses_the_composited_scene(Window* win)
 {
     config_set("control-bar-visibility", "always");
 
@@ -506,20 +495,9 @@ static void t6_36_pan_reuses_the_composited_scene_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_36_pan_reuses_the_composited_scene(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_36_pan_reuses_the_composited_scene_body(win);
-    window_destroy(win);
-}
-
 /* -------------- T6.37 a pan past the world margin recomposites the scene */
 
-static void t6_37_pan_past_the_world_margin_body(Window* win)
+static void t6_37_pan_past_the_world_margin(Window* win)
 {
     Frame* f = test_scene(win, "media100x50.ppm", 640, 480);
     test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
@@ -546,20 +524,9 @@ static void t6_37_pan_past_the_world_margin_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t6_37_pan_past_the_world_margin(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_37_pan_past_the_world_margin_body(win);
-    window_destroy(win);
-}
-
 /* -------------- T6.38 an alpha media keeps the tiles client-anchored */
 
-static void t6_38_alpha_pan_keeps_the_tiles_anchored_body(Window* win)
+static void t6_38_alpha_pan_keeps_the_tiles_anchored(Window* win)
 {
     Frame* f = test_scene(win, "alpha8.png", 640, 480);   /* per-pixel alpha, checkerboard bg */
     test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
@@ -609,17 +576,6 @@ static void t6_38_alpha_pan_keeps_the_tiles_anchored_body(Window* win)
     test_frame_free(slid);
     test_frame_free(fresh);
     test_close_scene(win, f);
-}
-
-static void t6_38_alpha_pan_keeps_the_tiles_anchored(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t6_38_alpha_pan_keeps_the_tiles_anchored_body(win);
-    window_destroy(win);
 }
 
 /* ------------ T6.39 the composite row equals the plain kernel */
@@ -728,22 +684,76 @@ static void t6_43_nearest_samples_the_cell_centre(void)
     free(src); free(fast); free(avg);
 }
 
+/* -------------------------- T6.42 a view is an object the caller owns */
+
+static void t6_42_view_objects_are_independent(Window* win)
+{
+    /* Two views the test allocates and initializes itself. Both see the same
+       media and the same area, and each keeps its own zoom and pan. */
+    Transform a, b;
+    transform_init(&a);
+    transform_init(&b);
+
+    transform_note_media(&a, 100, 50, DISPLAY_LIMIT);
+    transform_note_media(&b, 100, 50, DISPLAY_LIMIT);
+    transform_note_area(&a, 200, 200);
+    transform_note_area(&b, 200, 200);
+    test_transform_set_mode(&a, ZOOM_FIT);
+    test_transform_set_mode(&b, ZOOM_HUNDRED);
+
+    long long an, ad, bn, bd;
+    transform_zoom_rational(&a, &an, &ad);
+    transform_zoom_rational(&b, &bn, &bd);
+    expect(an == 2 && ad == 1, "the fitted view zooms to %lld/%lld", an, ad);
+    expect(bn == 1 && bd == 1, "the second view is untouched at %lld/%lld", bn, bd);
+
+    transform_zoom_in(&b);
+    transform_pan(&a, 10, 0);
+
+    MediaRect ra, rb;
+    transform_rect(&a, &ra);
+    transform_rect(&b, &rb);
+    expect(ra.x0 == 10 && ra.y0 == 50 && ra.dw == 200 && ra.dh == 100,
+           "the panned view sits at [%d,%d)-[%d,%d)", ra.x0, ra.y0, ra.x1, ra.y1);
+    expect(rb.dw == 110 && rb.dh == 55, "the zoomed view displays %dx%d", rb.dw, rb.dh);
+    expect(transform_mode(&a) == ZOOM_FIT && transform_mode(&b) == ZOOM_CUSTOM,
+           "zooming one view changed the other's mode (%d, %d)",
+           (int)transform_mode(&a), (int)transform_mode(&b));
+
+    int adx, ady, bdx, bdy;
+    transform_pan_delta(&a, &adx, &ady);
+    transform_pan_delta(&b, &bdx, &bdy);
+    expect(adx == 20 && ady == 10, "the fitted view pans by %d x %d", adx, ady);
+    expect(bdx == 11 && bdy == 6, "the zoomed view pans by %d x %d", bdx, bdy);
+
+    /* The view the media module owns is not touched by either of them. */
+    char* path = fixture_path("seed64.png");
+    expect(render_load(window_render(win), path), "seed64.png did not come up: %s", util_last_error());
+    Media* item = render_media(window_render(win));
+    transform_zoom_rational(media_view(item), &bn, &bd);
+    expect(transform_mode(media_view(item)) == ZOOM_HUNDRED && bn == 1 && bd == 1,
+          "the module's own view reads %d at %lld/%lld", (int)transform_mode(media_view(item)), bn, bd);
+    free(path);
+}
+
 const Test phase6_render_tests[] = {
-    { "T6.8", "nearest upscale duplicates the source pixels", t6_8_upscale_nearest },
-    { "T6.9", "linear upscale interpolates exactly", t6_9_upscale_linear },
-    { "T6.10", "downsampling averages the overlapped area", t6_10_downsample_area },
-    { "T6.11", "the six scale configs select the right kernel", t6_11_scale_mode_configs },
-    { "T6.41", "each media kind samples with its own scale configs", t6_41_each_kind_uses_its_own_configs },
-    { "T6.35", "the composite blends media and background in one pass", t6_35_composite_blend_matches_the_formula },
-    { "T6.36", "a pan inside the world margin reuses the composited scene",
-      t6_36_pan_reuses_the_composited_scene },
-    { "T6.37", "a pan past the world margin recomposites the scene",
-      t6_37_pan_past_the_world_margin },
-    { "T6.38", "a panned alpha media keeps the tiles anchored to the client",
-      t6_38_alpha_pan_keeps_the_tiles_anchored },
-    { "T6.39", "a composite row matches the linear and area kernels",
-      t6_39_row_composite_matches_the_kernel },
-    { "T6.43", "nearest samples the source pixel at the cell centre",
-      t6_43_nearest_samples_the_cell_centre },
+    UNIT_TEST("T6.8", "nearest upscale duplicates the source pixels", t6_8_upscale_nearest),
+    UNIT_TEST("T6.9", "linear upscale interpolates exactly", t6_9_upscale_linear),
+    UNIT_TEST("T6.10", "downsampling averages the overlapped area", t6_10_downsample_area),
+    UNIT_TEST("T6.11", "the six scale configs select the right kernel", t6_11_scale_mode_configs),
+    INTEGRATION_TEST("T6.41", "each media kind samples with its own scale configs", t6_41_each_kind_uses_its_own_configs),
+    UNIT_TEST("T6.35", "the composite blends media and background in one pass", t6_35_composite_blend_matches_the_formula),
+    INTEGRATION_TEST("T6.36", "a pan inside the world margin reuses the composited scene",
+      t6_36_pan_reuses_the_composited_scene),
+    INTEGRATION_TEST("T6.37", "a pan past the world margin recomposites the scene",
+      t6_37_pan_past_the_world_margin),
+    INTEGRATION_TEST("T6.38", "a panned alpha media keeps the tiles anchored to the client",
+      t6_38_alpha_pan_keeps_the_tiles_anchored),
+    UNIT_TEST("T6.39", "a composite row matches the linear and area kernels",
+      t6_39_row_composite_matches_the_kernel),
+    UNIT_TEST("T6.43", "nearest samples the source pixel at the cell centre",
+      t6_43_nearest_samples_the_cell_centre),
+    INTEGRATION_TEST("T6.42", "each view is an object the caller allocates and owns",
+      t6_42_view_objects_are_independent),
     { NULL, NULL, NULL },   /* end of table */
 };

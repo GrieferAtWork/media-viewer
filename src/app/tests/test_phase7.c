@@ -63,7 +63,7 @@ int p7_shown_bar_controls(Window* win)
 /* Prev/Next follow the view-order: with looping on, every item has both
    neighbours; with looping off the first item has no previous one and the last
    has no next one. A disabled control cannot be clicked and dispatches nothing. */
-static void t7_1_prev_next_state_body(Window* win)
+static void t7_1_prev_next_state(Window* win)
 {
     p7_bar_always();
 
@@ -132,17 +132,6 @@ static void t7_1_prev_next_state_body(Window* win)
     test_close_scene(win, NULL);
 }
 
-static void t7_1_prev_next_state(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_1_prev_next_state_body(win);
-    window_destroy(win);
-}
-
 /* ----------------------------------------------------------- T7.2 / T7.3 */
 
 typedef struct View {
@@ -174,7 +163,7 @@ static void expect_fullscreen(Window* win, View v, const char* how)
            how, v.client_w, v.client_h, mw, mh);
 }
 
-static void t7_2_fullscreen_button_body(Window* win)
+static void t7_2_fullscreen_button(Window* win)
 {
     window_set_size(win, 640, 480);
     p7_bar_always();
@@ -216,19 +205,8 @@ static void t7_2_fullscreen_button_body(Window* win)
     test_close_scene(win, NULL);
 }
 
-static void t7_2_fullscreen_button(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_2_fullscreen_button_body(win);
-    window_destroy(win);
-}
-
 /* F11 and the bar button produce the identical state change. */
-static void t7_3_F11_equals_button_body(Window* win)
+static void t7_3_F11_equals_button(Window* win)
 {
     window_set_size(win, 640, 480);
     p7_bar_always();
@@ -261,19 +239,8 @@ static void t7_3_F11_equals_button_body(Window* win)
     test_close_scene(win, NULL);
 }
 
-static void t7_3_F11_equals_button(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_3_F11_equals_button_body(win);
-    window_destroy(win);
-}
-
 /* A double-click does the same thing. */
-static void t7_4_double_click_body(Window* win)
+static void t7_4_double_click(Window* win)
 {
     window_set_size(win, 640, 480);
     p7_bar_always();
@@ -298,21 +265,10 @@ static void t7_4_double_click_body(Window* win)
     test_close_scene(win, NULL);
 }
 
-static void t7_4_double_click(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_4_double_click_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.5 */
 
 /* ESC always leaves fullscreen and never enters it. */
-static void t7_5_esc_exits_fullscreen_body(Window* win)
+static void t7_5_esc_exits_fullscreen(Window* win)
 {
     window_set_size(win, 640, 480);
     p7_bar_always();
@@ -341,20 +297,9 @@ static void t7_5_esc_exits_fullscreen_body(Window* win)
     test_close_scene(win, NULL);
 }
 
-static void t7_5_esc_exits_fullscreen(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_5_esc_exits_fullscreen_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.6 */
 
-static void t7_6_zoom_cycle_body(Window* win)
+static void t7_6_zoom_cycle(Window* win)
 {
     p7_bar_always();
     Frame* f = test_scene(win, "media100x50.ppm", 600, 400);
@@ -416,20 +361,9 @@ static void t7_6_zoom_cycle_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_6_zoom_cycle(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_6_zoom_cycle_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.7 */
 
-static void t7_7_WASD_pan_body(Window* win)
+static void t7_7_WASD_pan(Window* win)
 {
     config_set("control-bar-visibility", "never");   /* the bar would shrink the media area */
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
@@ -472,20 +406,9 @@ static void t7_7_WASD_pan_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_7_WASD_pan(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_7_WASD_pan_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.8 */
 
-static void t7_8_bar_visibility_modes_body(Window* win)
+static void t7_8_bar_visibility_modes(Window* win)
 {
     Frame* f = test_scene(win, "seed8.png", 400, 300);
     int band = ui_bar_band_top(window_bar(win), f->h);
@@ -543,20 +466,9 @@ static void t7_8_bar_visibility_modes_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_8_bar_visibility_modes(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_8_bar_visibility_modes_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.9 */
 
-static void t7_9_wheel_zoom_direction_body(Window* win)
+static void t7_9_wheel_zoom_direction(Window* win)
 {
     config_set("control-bar-visibility", "never");
     config_set("zoom-step", "0.5");
@@ -591,20 +503,9 @@ static void t7_9_wheel_zoom_direction_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_9_wheel_zoom_direction(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_9_wheel_zoom_direction_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.10 */
 
-static void t7_10_drag_pan_body(Window* win)
+static void t7_10_drag_pan(Window* win)
 {
     config_set("control-bar-visibility", "never");
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
@@ -635,17 +536,6 @@ static void t7_10_drag_pan_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_10_drag_pan(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_10_drag_pan_body(win);
-    window_destroy(win);
-}
-
 /* ------------------------------------------------------ menu helper */
 
 /* Position of the entry running `cmd`, or -1 when the menu has no such entry. */
@@ -659,7 +549,7 @@ int p7_menu_index_of(Window* win, Command cmd)
 
 /* -------------------------------------------------------------- T7.12 */
 
-static void t7_12_bindings_config_live_body(Window* win)
+static void t7_12_bindings_config_live(Window* win)
 {
     config_set("control-bar-visibility", "never");
     Frame* f = test_scene(win, "seed8.png", 300, 300);
@@ -698,20 +588,9 @@ static void t7_12_bindings_config_live_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_12_bindings_config_live(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_12_bindings_config_live_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.13 */
 
-static void t7_13_zoom_not_shown_for_text_body(Window* win)
+static void t7_13_zoom_not_shown_for_text(Window* win)
 {
     p7_bar_always();
     Frame* f = test_scene(win, "notes.txt", 400, 300);
@@ -734,21 +613,10 @@ static void t7_13_zoom_not_shown_for_text_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_13_zoom_not_shown_for_text(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_13_zoom_not_shown_for_text_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.14 */
 
 /* Controls the current media cannot use are not on the bar. */
-static void t7_14_media_specific_controls_body(Window* win)
+static void t7_14_media_specific_controls(Window* win)
 {
     p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 800, 300);
@@ -782,22 +650,9 @@ static void t7_14_media_specific_controls_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_14_media_specific_controls(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_14_media_specific_controls_body(win);
-    window_destroy(win);
-}
-
-
-
 /* -------------------------------------------------------------- T7.49 */
 
-static void t7_49_zoom_button_reads_auto_fit_body(Window* win)
+static void t7_49_zoom_button_reads_auto_fit(Window* win)
 {
     p7_bar_always();
     config_set("default-zoom", "auto-fit");
@@ -828,33 +683,22 @@ static void t7_49_zoom_button_reads_auto_fit_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_49_zoom_button_reads_auto_fit(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_49_zoom_button_reads_auto_fit_body(win);
-    window_destroy(win);
-}
-
 /* ------------------------------------------------------ registration */
 
 const Test phase7_tests[] = {
-    { "T7.1", "prev/next enable per neighbour and loop config", t7_1_prev_next_state },
-    { "T7.2", "the fullscreen button toggles fullscreen", t7_2_fullscreen_button },
-    { "T7.3", "F11 and the button give the identical state", t7_3_F11_equals_button },
-    { "T7.4", "a double-click toggles fullscreen", t7_4_double_click },
-    { "T7.5", "ESC leaves fullscreen, never enters it", t7_5_esc_exits_fullscreen },
-    { "T7.6", "zoom cycle Fit/Fill/100 via button and O", t7_6_zoom_cycle },
-    { "T7.7", "WASD pans in the documented directions", t7_7_WASD_pan },
-    { "T7.8", "control-bar visibility modes", t7_8_bar_visibility_modes },
-    { "T7.9", "wheel direction and multi-notch zoom", t7_9_wheel_zoom_direction },
-    { "T7.10", "dragging the pointer pans the media", t7_10_drag_pan },
-    { "T7.12", "a changed key binding takes effect at once", t7_12_bindings_config_live },
-    { "T7.13", "zoom controls are absent for pure text", t7_13_zoom_not_shown_for_text },
-    { "T7.14", "controls the media cannot use are hidden", t7_14_media_specific_controls },
-    { "T7.49", "the zoom button names auto-fit and the cycle steps out of it", t7_49_zoom_button_reads_auto_fit },
+    INTEGRATION_TEST("T7.1", "prev/next enable per neighbour and loop config", t7_1_prev_next_state),
+    INTEGRATION_TEST("T7.2", "the fullscreen button toggles fullscreen", t7_2_fullscreen_button),
+    INTEGRATION_TEST("T7.3", "F11 and the button give the identical state", t7_3_F11_equals_button),
+    INTEGRATION_TEST("T7.4", "a double-click toggles fullscreen", t7_4_double_click),
+    INTEGRATION_TEST("T7.5", "ESC leaves fullscreen, never enters it", t7_5_esc_exits_fullscreen),
+    INTEGRATION_TEST("T7.6", "zoom cycle Fit/Fill/100 via button and O", t7_6_zoom_cycle),
+    INTEGRATION_TEST("T7.7", "WASD pans in the documented directions", t7_7_WASD_pan),
+    INTEGRATION_TEST("T7.8", "control-bar visibility modes", t7_8_bar_visibility_modes),
+    INTEGRATION_TEST("T7.9", "wheel direction and multi-notch zoom", t7_9_wheel_zoom_direction),
+    INTEGRATION_TEST("T7.10", "dragging the pointer pans the media", t7_10_drag_pan),
+    INTEGRATION_TEST("T7.12", "a changed key binding takes effect at once", t7_12_bindings_config_live),
+    INTEGRATION_TEST("T7.13", "zoom controls are absent for pure text", t7_13_zoom_not_shown_for_text),
+    INTEGRATION_TEST("T7.14", "controls the media cannot use are hidden", t7_14_media_specific_controls),
+    INTEGRATION_TEST("T7.49", "the zoom button names auto-fit and the cycle steps out of it", t7_49_zoom_button_reads_auto_fit),
     { NULL, NULL, NULL },   /* end of table */
 };

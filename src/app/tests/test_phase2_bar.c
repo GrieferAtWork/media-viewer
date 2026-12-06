@@ -25,7 +25,7 @@
 /* Fullscreen is a toggle: F11 and the bar button both enter and leave it, ESC
    always leaves. The geometry restored on exit is the one in place before
    entry, not the config's logical size. */
-static void t2_12_fullscreen_toggles_body(Window* win)
+static void t2_12_fullscreen_toggles(Window* win)
 {
     window_set_size(win, 640, 480);
     ui_invalidate(window_render(win));
@@ -72,23 +72,12 @@ static void t2_12_fullscreen_toggles_body(Window* win)
     test_close_scene(win, NULL);
 }
 
-static void t2_12_fullscreen_toggles(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t2_12_fullscreen_toggles_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T2.13 */
 
 /* A control the user cannot see cannot be clicked: hidden by the visibility
    rule, or hidden when the band is too short for it. The composite blits the
    whole client area; WS_CLIPCHILDREN keeps the controls out of it. */
-static void t2_13_hidden_controls_are_not_clickable_body(Window* win)
+static void t2_13_hidden_controls_are_not_clickable(Window* win)
 {
     window_set_size(win, 600, 400);
     ui_invalidate(window_render(win));
@@ -131,23 +120,12 @@ static void t2_13_hidden_controls_are_not_clickable_body(Window* win)
     test_close_scene(win, NULL);
 }
 
-static void t2_13_hidden_controls_are_not_clickable(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t2_13_hidden_controls_are_not_clickable_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T2.14 */
 
 /* The media area is a hard boundary. When the window is only a little taller
    than the band, one line of status text is taller than the media area: it is
    clipped at the band instead of painting over it. */
-static void t2_14_status_text_clipped_at_the_band_body(Window* win)
+static void t2_14_status_text_clipped_at_the_band(Window* win)
 {
     test_config_set_colour("display-background", 0x10, 0x20, 0x30);
     test_config_set_colour("bar-background", 0xF0, 0xAB, 0x11);
@@ -185,23 +163,12 @@ static void t2_14_status_text_clipped_at_the_band_body(Window* win)
     test_close_scene(win, NULL);
 }
 
-static void t2_14_status_text_clipped_at_the_band(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t2_14_status_text_clipped_at_the_band_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T2.15 */
 
 /* A window no taller than the band has no media area: the band fills the whole
    client area, no status text is drawn, and the scene is still composited and
    published instead of being left blank. */
-static void t2_15_band_covers_the_whole_window_body(Window* win)
+static void t2_15_band_covers_the_whole_window(Window* win)
 {
     test_config_set_colour("display-background", 0x10, 0x20, 0x30);
     test_config_set_colour("bar-background", 0xF0, 0xAB, 0x11);
@@ -239,24 +206,12 @@ static void t2_15_band_covers_the_whole_window_body(Window* win)
     test_close_scene(win, NULL);
 }
 
-static void t2_15_band_covers_the_whole_window(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t2_15_band_covers_the_whole_window_body(win);
-    window_destroy(win);
-}
-
-
 /* ------------------------------------------------------------ registration */
 
 const Test phase2_bar_tests[] = {
-    { "T2.12", "fullscreen is a toggle (F11, button, ESC)", t2_12_fullscreen_toggles },
-    { "T2.13", "hidden controls are not clickable", t2_13_hidden_controls_are_not_clickable },
-    { "T2.14", "status text is clipped at the control-bar band", t2_14_status_text_clipped_at_the_band },
-    { "T2.15", "the band clamps when it fills the window", t2_15_band_covers_the_whole_window },
+    INTEGRATION_TEST("T2.12", "fullscreen is a toggle (F11, button, ESC)", t2_12_fullscreen_toggles),
+    INTEGRATION_TEST("T2.13", "hidden controls are not clickable", t2_13_hidden_controls_are_not_clickable),
+    INTEGRATION_TEST("T2.14", "status text is clipped at the control-bar band", t2_14_status_text_clipped_at_the_band),
+    INTEGRATION_TEST("T2.15", "the band clamps when it fills the window", t2_15_band_covers_the_whole_window),
     { NULL, NULL, NULL },   /* end of table */
 };

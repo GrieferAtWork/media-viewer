@@ -36,7 +36,7 @@
 
 /* A single click on the media plays or pauses it - and is a no-op for a still
    image. A right click opens the menu. */
-static void t7_15_click_and_right_click_body(Window* win)
+static void t7_15_click_and_right_click(Window* win)
 {
     p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 800, 300);
@@ -76,21 +76,10 @@ static void t7_15_click_and_right_click_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_15_click_and_right_click(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_15_click_and_right_click_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.16 */
 
 /* A menu item performs the same command as the key bound to it. */
-static void t7_16_menu_equals_key_body(Window* win)
+static void t7_16_menu_equals_key(Window* win)
 {
     config_set("control-bar-visibility", "never");
     Frame* f = test_scene(win, "seed16.png", 300, 300);
@@ -131,22 +120,11 @@ static void t7_16_menu_equals_key_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_16_menu_equals_key(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_16_menu_equals_key_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.17 */
 
 /* Every control the band displays sits inside the band, left to right, without
    overlapping its neighbour or spilling out of the client area. */
-static void t7_17_controls_fit_the_band_body(Window* win)
+static void t7_17_controls_fit_the_band(Window* win)
 {
     p7_bar_always();
     Frame* f = test_scene(win, "seed64.png", 800, 600);
@@ -180,22 +158,11 @@ static void t7_17_controls_fit_the_band_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_17_controls_fit_the_band(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_17_controls_fit_the_band_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.18 */
 
 /* A window too narrow for the whole bar shrinks the buttons, and when even the
    smallest button will not fit, drops the controls at the end of the band. */
-static void t7_18_narrow_window_body(Window* win)
+static void t7_18_narrow_window(Window* win)
 {
     p7_bar_always();
     /* Logical sizes: the band and its controls scale with the DPI together, so
@@ -243,22 +210,11 @@ static void t7_18_narrow_window_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_18_narrow_window(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_18_narrow_window_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.19 */
 
 /* The seek and volume controls are real track bars: their thumb and range are
    set on the control itself, not only in the bar's own state. */
-static void t7_19_seek_and_volume_body(Window* win)
+static void t7_19_seek_and_volume(Window* win)
 {
     p7_bar_always();
     Frame* f = test_scene(win, "anim4.gif", 800, 300);
@@ -337,22 +293,11 @@ static void t7_19_seek_and_volume_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_19_seek_and_volume(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_19_seek_and_volume_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.20 */
 
 /* The play/pause button reads what the media is doing, and clicking it flips
    that state. */
-static void t7_20_play_pause_button_body(Window* win)
+static void t7_20_play_pause_button(Window* win)
 {
     p7_bar_always();
     Frame* f = test_scene(win, "anim4.gif", 800, 300);
@@ -383,22 +328,11 @@ static void t7_20_play_pause_button_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_20_play_pause_button(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_20_play_pause_button_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.21 */
 
 /* Showing the entry the pipeline already holds reloads it: both sides are built
    from the start, and the play state comes from the autoplay config again. */
-static void t7_21_reload_of_the_same_entry_restarts_playback_body(Window* win)
+static void t7_21_reload_of_the_same_entry_restarts_playback(Window* win)
 {
     p7_bar_always();
     test_window_set_size_logical(win, 800, 600);
@@ -440,22 +374,11 @@ static void t7_21_reload_of_the_same_entry_restarts_playback_body(Window* win)
     test_close_scene(win, test_frame_capture(win, window_render(win)));
 }
 
-static void t7_21_reload_of_the_same_entry_restarts_playback(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_21_reload_of_the_same_entry_restarts_playback_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.22 */
 
 /* What the bar cannot use dispatches nothing: a disabled or dropped control is
    not a command, so even the WM_COMMAND its button would send has no effect. */
-static void t7_22_unusable_controls_dispatch_nothing_body(Window* win)
+static void t7_22_unusable_controls_dispatch_nothing(Window* win)
 {
     p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 800, 600);
@@ -501,23 +424,12 @@ static void t7_22_unusable_controls_dispatch_nothing_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_22_unusable_controls_dispatch_nothing(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_22_unusable_controls_dispatch_nothing_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.23 */
 
 /* The system reports a double-click as press, double-click, release: the
    double-click runs the double-click gesture and its release is also a click,
    so a double-click toggles fullscreen and runs the single-click action once. */
-static void t7_23_double_click_is_fullscreen_only_body(Window* win)
+static void t7_23_double_click_is_fullscreen_only(Window* win)
 {
     p7_bar_always();
     Frame* f = test_scene(win, "anim4.gif", 600, 400);
@@ -549,22 +461,11 @@ static void t7_23_double_click_is_fullscreen_only_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_23_double_click_is_fullscreen_only(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_23_double_click_is_fullscreen_only_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.24 */
 
 /* The control-bar band is UI: a click inside it is not a click on the media and
    does not play or pause anything. */
-static void t7_24_band_click_is_not_a_media_click_body(Window* win)
+static void t7_24_band_click_is_not_a_media_click(Window* win)
 {
     p7_bar_always();
     Frame* f = test_scene(win, "anim4.gif", 600, 400);
@@ -588,22 +489,11 @@ static void t7_24_band_click_is_not_a_media_click_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_24_band_click_is_not_a_media_click(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_24_band_click_is_not_a_media_click_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.25 */
 
 /* A release with no press ends nothing: it is not counted as a click and
    dispatches no command. */
-static void t7_25_release_without_press_body(Window* win)
+static void t7_25_release_without_press(Window* win)
 {
     p7_bar_always();
     Frame* f = test_scene(win, "anim4.gif", 600, 400);
@@ -632,23 +522,12 @@ static void t7_25_release_without_press_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_25_release_without_press(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_25_release_without_press_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.26 */
 
 /* A bar control takes the keyboard focus when it is clicked. The dispatch hands
    it back to the window, so the keyboard shortcuts keep working after any bar
    interaction. */
-static void t7_26_focus_returns_to_the_window_after_a_bar_click_body(Window* win)
+static void t7_26_focus_returns_to_the_window_after_a_bar_click(Window* win)
 {
     p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 800, 600);
@@ -673,23 +552,12 @@ static void t7_26_focus_returns_to_the_window_after_a_bar_click_body(Window* win
     test_close_scene(win, f);
 }
 
-static void t7_26_focus_returns_to_the_window_after_a_bar_click(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_26_focus_returns_to_the_window_after_a_bar_click_body(win);
-    window_destroy(win);
-}
-
 /* -------------------------------------------------------------- T7.50 */
 
 /* A real double-click reaches a bar button as press, release, double-click,
    release. Each release clicks - the presses do not - so the command runs
    twice, on the two releases. */
-static void t7_50_bar_button_double_click_runs_twice_body(Window* win)
+static void t7_50_bar_button_double_click_runs_twice(Window* win)
 {
     p7_bar_always();
     window_set_fullscreen(win, false);
@@ -739,33 +607,21 @@ static void t7_50_bar_button_double_click_runs_twice_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t7_50_bar_button_double_click_runs_twice(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t7_50_bar_button_double_click_runs_twice_body(win);
-    window_destroy(win);
-}
-
-
 /* ------------------------------------------------------ registration */
 
 const Test phase7_input_tests[] = {
-    { "T7.15", "click plays/pauses, right-click opens the menu", t7_15_click_and_right_click },
-    { "T7.16", "a menu item runs the same command as the key", t7_16_menu_equals_key },
-    { "T7.17", "controls are laid out inside the band", t7_17_controls_fit_the_band },
-    { "T7.18", "a narrow window drops what does not fit", t7_18_narrow_window },
-    { "T7.19", "seek and volume are real track bars", t7_19_seek_and_volume },
-    { "T7.20", "the play/pause button mirrors the playing state", t7_20_play_pause_button },
-    { "T7.21", "a reload of the entry on screen restarts playback", t7_21_reload_of_the_same_entry_restarts_playback },
-    { "T7.22", "a disabled or dropped control dispatches nothing", t7_22_unusable_controls_dispatch_nothing },
-    { "T7.23", "the press/double-click/release pair only toggles fullscreen", t7_23_double_click_is_fullscreen_only },
-    { "T7.24", "a click inside the band is not a click on the media", t7_24_band_click_is_not_a_media_click },
-    { "T7.25", "a release without a press is not a click", t7_25_release_without_press },
-    { "T7.26", "a bar click returns the focus to the window", t7_26_focus_returns_to_the_window_after_a_bar_click },
-    { "T7.50", "a double-click on a bar button runs its command twice", t7_50_bar_button_double_click_runs_twice },
+    INTEGRATION_TEST("T7.15", "click plays/pauses, right-click opens the menu", t7_15_click_and_right_click),
+    INTEGRATION_TEST("T7.16", "a menu item runs the same command as the key", t7_16_menu_equals_key),
+    INTEGRATION_TEST("T7.17", "controls are laid out inside the band", t7_17_controls_fit_the_band),
+    INTEGRATION_TEST("T7.18", "a narrow window drops what does not fit", t7_18_narrow_window),
+    INTEGRATION_TEST("T7.19", "seek and volume are real track bars", t7_19_seek_and_volume),
+    INTEGRATION_TEST("T7.20", "the play/pause button mirrors the playing state", t7_20_play_pause_button),
+    INTEGRATION_TEST("T7.21", "a reload of the entry on screen restarts playback", t7_21_reload_of_the_same_entry_restarts_playback),
+    INTEGRATION_TEST("T7.22", "a disabled or dropped control dispatches nothing", t7_22_unusable_controls_dispatch_nothing),
+    INTEGRATION_TEST("T7.23", "the press/double-click/release pair only toggles fullscreen", t7_23_double_click_is_fullscreen_only),
+    INTEGRATION_TEST("T7.24", "a click inside the band is not a click on the media", t7_24_band_click_is_not_a_media_click),
+    INTEGRATION_TEST("T7.25", "a release without a press is not a click", t7_25_release_without_press),
+    INTEGRATION_TEST("T7.26", "a bar click returns the focus to the window", t7_26_focus_returns_to_the_window_after_a_bar_click),
+    INTEGRATION_TEST("T7.50", "a double-click on a bar button runs its command twice", t7_50_bar_button_double_click_runs_twice),
     { NULL, NULL, NULL },   /* end of table */
 };

@@ -72,12 +72,15 @@ soon as the app itself starts calling it.
 | `src/app/tests/test_phase0.c` | Phase 0 tests |
 | `src/app/tests/test_phase0_util.c` | Phase 0 (`src/app/util.c`: buffers, heap blocks, strings, paths, file I/O, error slots, DPI scaling) tests |
 | `src/app/tests/test_phase1.c` | Phase 1 (config) tests |
+| `src/app/tests/test_phase1_window.c` | Phase 1 (the window position and size the config remembers) tests |
 | `src/app/tests/test_phase2.c` | Phase 2 (window/render pipeline) tests |
 | `src/app/tests/test_phase2_bar.c` | Phase 2 (control bar, fullscreen, status-text clipping) tests |
 | `src/app/tests/test_phase3.c` | Phase 3 (media-type detection, loader registry) tests |
 | `src/app/tests/test_phase4.c` | Phase 4 (still-image decoding, error view) tests |
 | `src/app/tests/test_phase4_5.c` | Phase 4.5 (decode interface: status codes, cancellation, frame-0 ownership, capabilities) tests |
-| `src/app/tests/test_phase5.c` | Phase 5 (async loading: previews, the overlay, cancellation, re-entrancy) tests |
+| `src/app/tests/test_phase5.c` | Phase 5 (async loading: previews, cancellation, re-entrancy) tests |
+| `src/app/tests/test_phase5_pool.c` | Phase 5 (the loader worker pool: an idle worker leaving, a parked one being reused) tests |
+| `src/app/tests/test_phase5_overlay.c` | Phase 5 (the "Loading..." overlay and its shadow, the pipelines a navigation abandoned, the `Media` objects that own a decode) tests |
 | `src/app/tests/test_phase6.c` | Phase 6 (zoom/pan maths, resampling kernels, media background) tests |
 | `src/app/tests/test_phase6_render.c` | Phase 6 (the resampling kernels, the single-pass composite, the scene a pan reuses) tests |
 | `src/app/tests/test_phase6_refine.c` | Phase 6 (the nearest-first paint, the row-by-row refinement, the destination-cell cache) tests |
@@ -86,13 +89,16 @@ soon as the app itself starts calling it.
 | `src/app/tests/test_phase7_touchpad.c` | Phase 7 (the two-finger pad gestures and the sessions they run through) tests |
 | `src/app/tests/test_phase7_menu.c` | Phase 7 (the right-click menu: its entries, which are greyed, what invoking one does) tests |
 | `src/app/tests/test_phase7_icons.c` | Phase 7 (the embedded command glyphs: size, ink, blending) tests |
+| `src/app/tests/test_phase7_bindings.c` | Phase 7 (the trigger lists: which key runs which command, remapping, conflicts) tests |
 | `src/app/tests/test_phase8_play.c` | Phase 8 (animation playback: frame count, clock ticks, pause, looping, streamed residency, first-frame event, seek bar, transparency, non-seekable handles, pipe-fed stb decoding, autoplay, animated-vs-still) tests |
 | `src/app/tests/test_phase8_gif.c` | Phase 8 (GIF parsing: header geometry, frame index, delays, disposal, transparency, interlacing, streaming) tests |
 | `src/app/tests/test_phase8_apng.c` | Phase 8 (APNG parsing: header counts, frame order and delays, compositing, disposal, blending, interlacing, malformed fcTLs, streaming) tests |
 | `src/app/tests/test_phase8_ico.c` | Phase 8 (icon files: directory geometry, entry sizes, AND-mask and PNG entries, forever delays, the missing play state) tests |
 | `src/app/tests/test_phase9_svg.c` | Phase 9 (SVG: nanosvg parsing, the per-paint raster and its geometry, the single scratch buffer a vector item keeps) tests |
 | `src/app/tests/test_phase10.c` | Phase 10 (the Explorer view-order and its seed files) tests |
-| `src/app/tests/test_phase11.c` | Phase 11 (text media: the Scintilla pane, decoding, focus, the split-screen unit, its layouts, separator and pairing rule) tests |
+| `src/app/tests/test_phase11.c` | Phase 11 (text media: the Scintilla pane, decoding, focus, panes living side by side) tests |
+| `src/app/tests/test_phase11_split.c` | Phase 11 (the split-screen unit: pairing, layouts, the separator, the description pane) tests |
+| `src/app/tests/test_phase11_backdrop.c` | Phase 11 (the panes of a unit and the media objects holding them while one side is still decoding) tests |
 | `src/app/tests/fixtures.c` | seed-derived media writers + decoder; the text fixtures in every encoding the pane reads |
 | `src/app/tests/fixtures_gif.c` | GIF fixture writers, with `src/external/gifcap`'s `jo_gif.c`/`kdtree.c` included as source |
 | `src/app/tests/fixtures_apng.c` | APNG fixture writers through libpng's APNG writer |
@@ -158,7 +164,7 @@ Each phase file exports its own table of tests, terminated by a NULL row:
 
 ```c
 const Test phase0_tests[] = {
-    { "T0.1", "harness negative probe", t0_1_negative_probe },
+    UNIT_TEST("T0.1", "harness negative probe", t0_1_negative_probe),
     ...
     { NULL, NULL, NULL },   /* end of table */
 };
@@ -169,18 +175,20 @@ build time; no test is ever removed (old tests stay as regression protection). A
 test that crashes is not caught by the harness: the exception unwinds to the
 `__try/__except` in `main.c`, which prints the code and exits with `3`.
 
-Every entry of a phase table is a wrapper: it builds the window the test needs
-with `window_create(title)`, runs the body (`<name>_body(win)`) on it and releases
-it with `window_destroy(win)`. The window brings its own pipeline, bar, menu,
-view order and pad session, so nothing is shared between tests and no test can
-see another one's state. A body that closes its window (the fullscreen and
-close-app tests) hands the live object back, and the wrapper destroys whatever it
-returns.
+Two kinds of entry. `UNIT_TEST(id, name, fn)` registers `void fn(void)`: the test
+touches no window. `INTEGRATION_TEST(id, name, fn)` registers `void fn(Window *win)`:
+`run_test()` creates the window with `window_create(NULL)`, hands it to the test and
+destroys it when the test returns - a test never releases the window it was given.
+The window brings its own pipeline, bar, menu, view order and pad session, so
+nothing is shared between tests and no test can see another one's state. A test
+that must control the window itself - one created with a given title, or one it
+closes and rebuilds - takes no parameter, creates and releases its own window, and
+is registered as a `UNIT_TEST`.
 
 Before every test `test_reset_state()` (`test_core.c`) clears the worker pool
 (`loader_pool_clear()`), resets the config to the documented defaults and pins
 `default-zoom` to `100`. Everything else - pipeline, playback, text pane, view
-order, geometry - starts fresh with the window the wrapper created.
+order, geometry - starts fresh with the window the test runs on.
 
 `test_close_scene()` frees the captured frame, resets the config, re-applies the
 zoom pin, sets the status placeholder and resizes the window to the configured

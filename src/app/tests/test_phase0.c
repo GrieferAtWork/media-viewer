@@ -86,7 +86,7 @@ static void expect_png_structure(const char* raw, size_t len, int want_w, int wa
 
 /* --------------------------------------------------------------- T0.1 */
 
-static void t0_1_negative_probe_body(Window* win)
+static void t0_1_negative_probe(Window* win)
 {
     Frame* f = test_frame_capture(win, window_render(win));
     expect(f != NULL, "test_frame_capture(win) returned NULL: %s",
@@ -144,20 +144,9 @@ static void t0_1_negative_probe_body(Window* win)
     test_frame_free(f);
 }
 
-static void t0_1_negative_probe(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t0_1_negative_probe_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T0.2 */
 
-static void t0_2_window_and_capture_body(Window* win)
+static void t0_2_window_and_capture(Window* win)
 {
     HWND hwnd = window_handle(win);
     expect(hwnd != NULL, "the window was not created");
@@ -226,20 +215,9 @@ static void t0_2_window_and_capture_body(Window* win)
     test_frame_free(f);
 }
 
-static void t0_2_window_and_capture(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t0_2_window_and_capture_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T0.3 */
 
-static void t0_3_config_seam_body(Window* win)
+static void t0_3_config_seam(Window* win)
 {
     int w = 0, h = 0;
     window_get_client_size(win, &w, &h);
@@ -306,17 +284,6 @@ static void t0_3_config_seam_body(Window* win)
     expect(ui_bar_is_visible(window_bar(win)),
            "the bar stayed hidden in fullscreen although hiding is disabled");
     window_set_fullscreen(win, false);
-}
-
-static void t0_3_config_seam(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t0_3_config_seam_body(win);
-    window_destroy(win);
 }
 
 /* --------------------------------------------------------------- T0.4 */
@@ -422,7 +389,7 @@ static void t0_4_fixture_roundtrip(void)
 
 /* --------------------------------------------------------------- T0.5 */
 
-static void t0_5_capture_is_deterministic_body(Window* win)
+static void t0_5_capture_is_deterministic(Window* win)
 {
     ui_invalidate(window_render(win));
 
@@ -460,17 +427,6 @@ static void t0_5_capture_is_deterministic_body(Window* win)
     test_frame_free(b);
 }
 
-static void t0_5_capture_is_deterministic(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t0_5_capture_is_deterministic_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T0.6 */
 
 static void t0_6_time_budget(void)
@@ -489,7 +445,7 @@ static void t0_6_time_budget(void)
 
 /* --------------------------------------------------------------- T0.7 */
 
-static void t0_7_input_injection_body(Window* win)
+static void t0_7_input_injection(Window* win)
 {
     expect(ui_bar_control(window_bar(win), SLOT_FULLSCREEN) != NULL,
            "the 'fullscreen' control is not registered with the input layer");
@@ -583,17 +539,6 @@ static void t0_7_input_injection_body(Window* win)
            test_input_cursor_x(), test_input_cursor_y());
 }
 
-static void t0_7_input_injection(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t0_7_input_injection_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T0.8 */
 
 static int g_clock_ticks = 0;
@@ -604,7 +549,7 @@ static void clock_tick(void* ctx, int delta_ms)
     g_clock_ticks++;
 }
 
-static void t0_8_clock_and_stubs_body(Window* win)
+static void t0_8_clock_and_stubs(Window* win)
 {
     expect(!test_clock_exists(anim_clock(media_anim(render_media(window_render(win))))),
            "a playback clock exists before anything plays (idle CPU would not be 0)");
@@ -661,17 +606,6 @@ static void t0_8_clock_and_stubs_body(Window* win)
     expect(test_audio_peak() >= 32768, "audio peak is %d", test_audio_peak());
 }
 
-static void t0_8_clock_and_stubs(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t0_8_clock_and_stubs_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T0.9 */
 
 static void t0_9_buffers_and_file_reads(void)
@@ -721,7 +655,6 @@ static void t0_9_buffers_and_file_reads(void)
     free(slot_b);
 }
 
-
 /* -------------------------------------------------------------- T0.26 */
 
 /* Two clocks of their own: each counts, pauses and holds its interval on its
@@ -732,7 +665,7 @@ static void clock_total_tick(void* ctx, int delta_ms)
     *total += delta_ms;
 }
 
-static void t0_26_two_clocks_are_independent_body(Window* win)
+static void t0_26_two_clocks_are_independent(Window* win)
 {
     int total_a = 0, total_b = 0;
     Clock a, b;
@@ -770,27 +703,16 @@ static void t0_26_two_clocks_are_independent_body(Window* win)
     expect(total_a == 200 && total_b == 60, "a finished clock still ticked");
 }
 
-static void t0_26_two_clocks_are_independent(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t0_26_two_clocks_are_independent_body(win);
-    window_destroy(win);
-}
-
 const Test phase0_tests[] = {
-    { "T0.1", "harness negative probe", t0_1_negative_probe },
-    { "T0.2", "window exists and captures", t0_2_window_and_capture },
-    { "T0.3", "config drives the UI", t0_3_config_seam },
-    { "T0.4", "fixture factory round trip", t0_4_fixture_roundtrip },
-    { "T0.5", "capture is deterministic", t0_5_capture_is_deterministic },
-    { "T0.6", "per-test time budget", t0_6_time_budget },
-    { "T0.7", "input injection: click vs drag", t0_7_input_injection },
-    { "T0.8", "clock lifecycle + stubbed effects", t0_8_clock_and_stubs },
-    { "T0.9", "dynamic buffers, reads, errors", t0_9_buffers_and_file_reads },
-    { "T0.26", "two clocks count separately", t0_26_two_clocks_are_independent },
+    INTEGRATION_TEST("T0.1", "harness negative probe", t0_1_negative_probe),
+    INTEGRATION_TEST("T0.2", "window exists and captures", t0_2_window_and_capture),
+    INTEGRATION_TEST("T0.3", "config drives the UI", t0_3_config_seam),
+    UNIT_TEST("T0.4", "fixture factory round trip", t0_4_fixture_roundtrip),
+    INTEGRATION_TEST("T0.5", "capture is deterministic", t0_5_capture_is_deterministic),
+    UNIT_TEST("T0.6", "per-test time budget", t0_6_time_budget),
+    INTEGRATION_TEST("T0.7", "input injection: click vs drag", t0_7_input_injection),
+    INTEGRATION_TEST("T0.8", "clock lifecycle + stubbed effects", t0_8_clock_and_stubs),
+    UNIT_TEST("T0.9", "dynamic buffers, reads, errors", t0_9_buffers_and_file_reads),
+    INTEGRATION_TEST("T0.26", "two clocks count separately", t0_26_two_clocks_are_independent),
     { NULL, NULL, NULL },   /* end of table */
 };

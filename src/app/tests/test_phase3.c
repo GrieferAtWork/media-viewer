@@ -297,7 +297,7 @@ static void t3_1_magic_table(void)
 
 /* --------------------------------------------------- T3.2 header vs extension */
 
-static void t3_2_header_beats_extension_body(Window* win)
+static void t3_2_header_beats_extension(Window* win)
 {
 
     unsigned char head[MEDIATYPE_HEAD_BYTES];
@@ -362,17 +362,6 @@ static void t3_2_header_beats_extension_body(Window* win)
     expect(detail_contains(&p, "plain text"),
            "the description does not name the text rule: %s", mediatype_error_text(&p));
     mediatype_probe_free(&p);
-}
-
-static void t3_2_header_beats_extension(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t3_2_header_beats_extension_body(win);
-    window_destroy(win);
 }
 
 /* -------------------------------------------------------------- T3.3 unknown */
@@ -980,17 +969,17 @@ static void t3_12_non_ascii_file_name(void)
 }
 
 const Test phase3_tests[] = {
-    { "T3.1", "every supported format's magic is detected", t3_1_magic_table },
-    { "T3.2", "the header beats the extension", t3_2_header_beats_extension },
-    { "T3.3", "unknown formats report an error, never crash", t3_3_unknown_format },
-    { "T3.4", "empty and truncated headers are described", t3_4_truncated_headers },
-    { "T3.5", "the view-order pattern filters file names", t3_5_view_order_pattern },
-    { "T3.6", "the loader registry routes every format once", t3_6_registry_routing },
-    { "T3.7", "handler capabilities are its entry points", t3_7_handler_capabilities },
-    { "T3.8", "real fixture files probe from disk", t3_8_real_files_from_disk },
-    { "T3.9", "text encodings are all detected as text", t3_9_text_encodings },
-    { "T3.10", "an unreadable file is reported, not crashed on", t3_10_unreadable_file },
-    { "T3.11", "a binary magic needs a non-text byte in the head", t3_11_binary_signature_gate },
-    { "T3.12", "a file name with non-ASCII characters", t3_12_non_ascii_file_name },
+    UNIT_TEST("T3.1", "every supported format's magic is detected", t3_1_magic_table),
+    INTEGRATION_TEST("T3.2", "the header beats the extension", t3_2_header_beats_extension),
+    UNIT_TEST("T3.3", "unknown formats report an error, never crash", t3_3_unknown_format),
+    UNIT_TEST("T3.4", "empty and truncated headers are described", t3_4_truncated_headers),
+    UNIT_TEST("T3.5", "the view-order pattern filters file names", t3_5_view_order_pattern),
+    UNIT_TEST("T3.6", "the loader registry routes every format once", t3_6_registry_routing),
+    UNIT_TEST("T3.7", "handler capabilities are its entry points", t3_7_handler_capabilities),
+    UNIT_TEST("T3.8", "real fixture files probe from disk", t3_8_real_files_from_disk),
+    UNIT_TEST("T3.9", "text encodings are all detected as text", t3_9_text_encodings),
+    UNIT_TEST("T3.10", "an unreadable file is reported, not crashed on", t3_10_unreadable_file),
+    UNIT_TEST("T3.11", "a binary magic needs a non-text byte in the head", t3_11_binary_signature_gate),
+    UNIT_TEST("T3.12", "a file name with non-ASCII characters", t3_12_non_ascii_file_name),
     { NULL, NULL, NULL },   /* end of table */
 };

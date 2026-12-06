@@ -24,7 +24,7 @@
 /* T5.17 idle_worker_exits: a parked worker waits for the next claim only as long
    as loader-thread-worker-timeout-ms allows, then leaves the pool and its thread
    ends. */
-static void t5_17_idle_worker_leaves_the_pool_body(Window* win)
+static void t5_17_idle_worker_leaves_the_pool(Window* win)
 {
     char* path = fixture_path("seed64.png");
     const char* order[1] = { path };
@@ -58,20 +58,9 @@ static void t5_17_idle_worker_leaves_the_pool_body(Window* win)
     free(path);
 }
 
-static void t5_17_idle_worker_leaves_the_pool(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t5_17_idle_worker_leaves_the_pool_body(win);
-    window_destroy(win);
-}
-
 /* T5.18 parked_worker_is_reused: within the idle timeout a released worker stays
    in the pool and the next load claims that same thread. */
-static void t5_18_parked_worker_is_reused_body(Window* win)
+static void t5_18_parked_worker_is_reused(Window* win)
 {
     char* a = fixture_path("seed64.png");
     char* b = fixture_path("seed8.png");
@@ -102,19 +91,8 @@ static void t5_18_parked_worker_is_reused_body(Window* win)
     free(b);
 }
 
-static void t5_18_parked_worker_is_reused(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t5_18_parked_worker_is_reused_body(win);
-    window_destroy(win);
-}
-
 const Test phase5_pool_tests[] = {
-    { "T5.17", "idle_worker_leaves_the_pool", t5_17_idle_worker_leaves_the_pool },
-    { "T5.18", "parked_worker_is_reused",     t5_18_parked_worker_is_reused },
+    INTEGRATION_TEST("T5.17", "idle_worker_leaves_the_pool", t5_17_idle_worker_leaves_the_pool),
+    INTEGRATION_TEST("T5.18", "parked_worker_is_reused",     t5_18_parked_worker_is_reused),
     { NULL, NULL, NULL },   /* end of table */
 };

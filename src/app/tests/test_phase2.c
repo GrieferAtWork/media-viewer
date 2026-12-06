@@ -27,7 +27,7 @@
 /* window_set_size() makes the client area exactly the requested size - the
    non-client border is measured, never assumed - and the composite buffer and
    the capture follow it. */
-static void t2_1_client_size_body(Window* win)
+static void t2_1_client_size(Window* win)
 {
 
     window_set_size(win, 640, 480);
@@ -68,22 +68,11 @@ static void t2_1_client_size_body(Window* win)
     test_close_scene(win, NULL);
 }
 
-static void t2_1_client_size(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t2_1_client_size_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T2.2 */
 
 /* With no media loaded every pixel that is not the control-bar band is the
    configured display background, pixel for pixel. */
-static void t2_2_background_colour_body(Window* win)
+static void t2_2_background_colour(Window* win)
 {
 
     const int dr = 0x12, dg = 0x34, db = 0x56;
@@ -118,22 +107,11 @@ static void t2_2_background_colour_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t2_2_background_colour(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t2_2_background_colour_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T2.3 */
 
 /* A redraw of an unchanged scene is bit-identical, and a composed scene only
    reaches the window when render_commit() blits it. */
-static void t2_3_no_flicker_body(Window* win)
+static void t2_3_no_flicker(Window* win)
 {
 
     Frame* before = test_open_scene(win, 600, 400);
@@ -186,23 +164,12 @@ static void t2_3_no_flicker_body(Window* win)
     test_close_scene(win, NULL);
 }
 
-static void t2_3_no_flicker(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t2_3_no_flicker_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T2.4 */
 
 /* Fullscreen removes the control bar: its rows become plain display
    background, the button is gone, and ESC brings it back - unless the config
    says fullscreen may keep the bar. */
-static void t2_4_fullscreen_hides_bar_body(Window* win)
+static void t2_4_fullscreen_hides_bar(Window* win)
 {
 
     Frame* normal = test_open_scene(win, 700, 500);
@@ -278,22 +245,11 @@ static void t2_4_fullscreen_hides_bar_body(Window* win)
     test_close_scene(win, NULL);
 }
 
-static void t2_4_fullscreen_hides_bar(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t2_4_fullscreen_hides_bar_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T5 (T2.5) */
 
 /* Every control-bar dimension is the logical config value scaled by the
    window's actual DPI, and the real child-window geometry matches it. */
-static void t2_5_dpi_scaling_body(Window* win)
+static void t2_5_dpi_scaling(Window* win)
 {
 
     UINT dpi = window_dpi(win);
@@ -389,22 +345,11 @@ static void t2_5_dpi_scaling_body(Window* win)
     test_close_scene(win, NULL);
 }
 
-static void t2_5_dpi_scaling(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t2_5_dpi_scaling_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T2.6 */
 
 /* A resize is answered by exactly one render pass, and the new capture shows
    the control bar at the bottom of the new geometry. */
-static void t2_6_resize_reactivity_body(Window* win)
+static void t2_6_resize_reactivity(Window* win)
 {
     render_set_status_text(window_render(win), NULL);
 
@@ -453,23 +398,12 @@ static void t2_6_resize_reactivity_body(Window* win)
     test_close_scene(win, NULL);
 }
 
-static void t2_6_resize_reactivity(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t2_6_resize_reactivity_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T2.7 */
 
 /* Degenerate sizes: the smallest window Windows will draw and a window far
    bigger than the monitor. Both must render without crashing, and the band
    must clamp instead of spilling outside the client area. */
-static void t2_7_degenerate_sizes_body(Window* win)
+static void t2_7_degenerate_sizes(Window* win)
 {
     render_set_status_text(window_render(win), NULL);
 
@@ -557,22 +491,11 @@ static void t2_7_degenerate_sizes_body(Window* win)
     test_close_scene(win, NULL);
 }
 
-static void t2_7_degenerate_sizes(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t2_7_degenerate_sizes_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T2.8 */
 
 /* The three control-bar visibility modes, and the media kind the
    "video+animation" mode keys on. */
-static void t2_8_bar_visibility_modes_body(Window* win)
+static void t2_8_bar_visibility_modes(Window* win)
 {
 
     Frame* f = test_open_scene(win, 400, 300);
@@ -636,23 +559,12 @@ static void t2_8_bar_visibility_modes_body(Window* win)
     test_close_scene(win, NULL);
 }
 
-static void t2_8_bar_visibility_modes(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t2_8_bar_visibility_modes_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T2.9 */
 
 /* The status text belongs to the media area, not to the bar: it is painted when
    the bar is there, when the bar is switched off, and in fullscreen - and
    nowhere when there is no status text. */
-static void t2_9_status_text_in_media_area_body(Window* win)
+static void t2_9_status_text_in_media_area(Window* win)
 {
     const int dr = 0x10, dg = 0x20, db = 0x30;
     expect(test_config_set_colour("display-background", dr, dg, db),
@@ -736,22 +648,11 @@ static void t2_9_status_text_in_media_area_body(Window* win)
     test_close_scene(win, NULL);
 }
 
-static void t2_9_status_text_in_media_area(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t2_9_status_text_in_media_area_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T2.10 */
 
 /* Fullscreen turns the bar's master switch off for the duration; leaving it
    must restore what was there before, not latch the bar off permanently. */
-static void t2_10_fullscreen_restores_master_body(Window* win)
+static void t2_10_fullscreen_restores_master(Window* win)
 {
     config_set("control-bar-visibility", "video+animation");
 
@@ -784,23 +685,17 @@ static void t2_10_fullscreen_restores_master_body(Window* win)
     test_close_scene(win, NULL);
 }
 
-static void t2_10_fullscreen_restores_master(void)
+/* --------------------------------------------------------------- T2.11 */
+
+/* Closing the window takes its controls with it: the bar keeps their handles,
+   and a click on them fails. */
+static void t2_11_closed_window_controls(void)
 {
     Window* win = window_create(NULL);
     if (!win) {
         expect(false, "the test window could not be created");
         return;
     }
-    t2_10_fullscreen_restores_master_body(win);
-    window_destroy(win);
-}
-
-/* --------------------------------------------------------------- T2.11 */
-
-/* Closing the window takes its controls with it: the bar keeps their handles,
-   and a click on them fails. */
-static Window* t2_11_closed_window_controls_body(Window* win)
-{
     window_set_size(win, 400, 300);
     ui_invalidate(window_render(win));
     test_input_pump(win);
@@ -834,24 +729,14 @@ static Window* t2_11_closed_window_controls_body(Window* win)
     test_input_pump(win);
 
     test_close_scene(win, NULL);
-    return win;
-}
-
-static void t2_11_closed_window_controls(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    window_destroy(t2_11_closed_window_controls_body(win));
+    window_destroy(win);
 }
 
 /* --------------------------------------------------------------- T2.16 */
 
 /* WM_DPICHANGED hands the app a rect for the new monitor. Applying it keeps the
    composite buffers and the capture in step with the client area. */
-static void t2_16_dpi_change_refits_body(Window* win)
+static void t2_16_dpi_change_refits(Window* win)
 {
     window_set_size(win, 600, 400);
     ui_invalidate(window_render(win));
@@ -898,24 +783,21 @@ static void t2_16_dpi_change_refits_body(Window* win)
     test_close_scene(win, NULL);
 }
 
-static void t2_16_dpi_change_refits(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t2_16_dpi_change_refits_body(win);
-    window_destroy(win);
-}
-
 /* --------------------------------------------------------------- T2.17 */
 
 /* The title bar names the media the viewer is on - its basename, never the
    whole path - and the message the empty media area carries when nothing is
    displayed. */
-static void t2_17_title_names_the_item_body(Window* win)
+static void t2_17_title_names_the_item(void)
 {
+    /* The window is built here: the assertion needs a title given at creation,
+       which the harness's plain test window never has. */
+    Window* win = window_create("holiday.jpg");
+    if (!win) {
+        expect(false, "the test window could not be created: %s", util_last_error());
+        return;
+    }
+
     char* title;
 
     /* A window created on a file starts with that file's name. */
@@ -960,16 +842,6 @@ static void t2_17_title_names_the_item_body(Window* win)
     free(path);
     free(broken);
     test_close_scene(win, f);
-}
-
-static void t2_17_title_names_the_item(void)
-{
-    Window* win = window_create("holiday.jpg");
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t2_17_title_names_the_item_body(win);
     window_destroy(win);
 }
 
@@ -979,7 +851,7 @@ static void t2_17_title_names_the_item(void)
    its pane until the one that replaces it is ready, and the object of a pane the new
    unit does not have is destroyed with it. Through all of that the title names the
    media the pipeline is on - the media of a split unit, never the .txt beside it. */
-static void t2_18_title_follows_a_view_order_step_body(Window* win)
+static void t2_18_title_follows_a_view_order_step(Window* win)
 {
     char* first  = fixture_path("seed64.png");
     char* second = fixture_path("media100x50.ppm");
@@ -1019,31 +891,20 @@ static void t2_18_title_follows_a_view_order_step_body(Window* win)
     test_close_scene(win, f);
 }
 
-static void t2_18_title_follows_a_view_order_step(void)
-{
-    Window* win = window_create(NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
-        return;
-    }
-    t2_18_title_follows_a_view_order_step_body(win);
-    window_destroy(win);
-}
-
 const Test phase2_tests[] = {
-    { "T2.1", "client area is exactly the requested size", t2_1_client_size },
-    { "T2.2", "display background fills the media area", t2_2_background_colour },
-    { "T2.3", "redraws are flicker-free and atomic", t2_3_no_flicker },
-    { "T2.4", "fullscreen hides the control bar", t2_4_fullscreen_hides_bar },
-    { "T2.5", "UI geometry scales with the window DPI", t2_5_dpi_scaling },
-    { "T2.6", "a resize triggers exactly one render pass", t2_6_resize_reactivity },
-    { "T2.7", "1x1 and 3000x3000 windows behave", t2_7_degenerate_sizes },
-    { "T2.8", "control-bar visibility modes", t2_8_bar_visibility_modes },
-    { "T2.9", "status text is painted in the media area", t2_9_status_text_in_media_area },
-    { "T2.10", "fullscreen does not kill the bar switch", t2_10_fullscreen_restores_master },
-    { "T2.11", "closed-window controls are not clickable", t2_11_closed_window_controls },
-    { "T2.16", "a DPI change re-fits the window and buffers", t2_16_dpi_change_refits },
-    { "T2.17", "the title bar names the item on screen", t2_17_title_names_the_item },
-    { "T2.18", "a view-order step keeps the title on the item", t2_18_title_follows_a_view_order_step },
+    INTEGRATION_TEST("T2.1", "client area is exactly the requested size", t2_1_client_size),
+    INTEGRATION_TEST("T2.2", "display background fills the media area", t2_2_background_colour),
+    INTEGRATION_TEST("T2.3", "redraws are flicker-free and atomic", t2_3_no_flicker),
+    INTEGRATION_TEST("T2.4", "fullscreen hides the control bar", t2_4_fullscreen_hides_bar),
+    INTEGRATION_TEST("T2.5", "UI geometry scales with the window DPI", t2_5_dpi_scaling),
+    INTEGRATION_TEST("T2.6", "a resize triggers exactly one render pass", t2_6_resize_reactivity),
+    INTEGRATION_TEST("T2.7", "1x1 and 3000x3000 windows behave", t2_7_degenerate_sizes),
+    INTEGRATION_TEST("T2.8", "control-bar visibility modes", t2_8_bar_visibility_modes),
+    INTEGRATION_TEST("T2.9", "status text is painted in the media area", t2_9_status_text_in_media_area),
+    INTEGRATION_TEST("T2.10", "fullscreen does not kill the bar switch", t2_10_fullscreen_restores_master),
+    UNIT_TEST("T2.11", "closed-window controls are not clickable", t2_11_closed_window_controls),
+    INTEGRATION_TEST("T2.16", "a DPI change re-fits the window and buffers", t2_16_dpi_change_refits),
+    UNIT_TEST("T2.17", "the title bar names the item on screen", t2_17_title_names_the_item),
+    INTEGRATION_TEST("T2.18", "a view-order step keeps the title on the item", t2_18_title_follows_a_view_order_step),
     { NULL, NULL, NULL },   /* end of table */
 };
