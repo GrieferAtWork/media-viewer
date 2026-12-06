@@ -52,9 +52,11 @@ The UI thread owns the timing: `window_loop` (`src/app/window.c`) waits until th
 frame on screen has run out of its hold and only then calls `render_poll`, which
 harvests. `anim_frame_delay_ms(anim)` is the hold time of the frame on screen;
 `anim_tick(anim, delta_ms)` adds elapsed time to the dwell accumulator and wakes the
-loader thread. Nothing is decoded or harvested on the UI thread otherwise, so a
-paused, finished or absent animation costs no CPU. Tests drive the timing with
-`anim_tick(anim, ms)`.
+loader thread. The dwell therefore tracks the wall clock: a pump pass spends it one
+frame delay at a time, so a boundary that came late advances more than one frame and
+the ones in between are never seen. Nothing is decoded or harvested on the UI thread
+otherwise, so a paused, finished or absent animation costs no CPU. Tests drive the
+timing with `anim_tick(anim, ms)`.
 
 ## Forever-delay frames
 

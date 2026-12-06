@@ -928,11 +928,11 @@ void window_loop(Window* w)
             if (!running || current != paced) break;
 
             /* The position moves by the time that really passed. The fraction of a
-               millisecond left over at every boundary is carried to the next one,
-               so rounding never accumulates. */
-            long long delta  = now.QuadPart - last_frame.QuadPart + pace_carry;
+               millisecond left over at every boundary is carried to the next one in
+               ticks, so rounding never accumulates. */
+            long long delta   = now.QuadPart - last_frame.QuadPart + pace_carry;
             long long elapsed = delta * 1000 / freq.QuadPart;
-            pace_carry        = delta * 1000 % freq.QuadPart;
+            pace_carry        = delta - elapsed * freq.QuadPart / 1000;
             if (elapsed > 0) media_tick(current, (int)(elapsed > 0x7FFFFFFF ? 0x7FFFFFFF : elapsed));
             last_frame = now;
 

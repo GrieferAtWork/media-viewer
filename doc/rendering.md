@@ -86,7 +86,11 @@ seek queued is taken by that nudge. A repaint for any other reason applies stage
 (`render_apply_stages`) and never takes a frame. The item the boundary belongs to is
 `render_paced_media()`: the unit's own side while its playback runs, the backdrop
 painting its pane when it does not — a video decoding behind a backdrop is paced by
-its own clock, so its frames come off the decoder before the pane takes them.
+its own clock, so its frames come off the decoder before the pane takes them. The
+boundaries are counted from one anchor QPC reading plus the exact holds; the QPC ticks
+elapsed between two of them are fed to that item as elapsed time, and the part of them
+shorter than a millisecond is carried to the next boundary in ticks (`doc/anim.md`,
+`doc/video.md`).
 
 A stage writes the viewport pixels it needs: band and area around the media rect keep
 what the item last painted unless the rect, the area, the viewport, the display colour
