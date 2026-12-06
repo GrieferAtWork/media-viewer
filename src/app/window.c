@@ -4,7 +4,6 @@
 #include "window.h"
 #include "render.h"
 #include "media.h"
-#include "textview.h"
 #include "ui_bar.h"
 #include "ui_menu.h"
 #include "input.h"
@@ -264,7 +263,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_SYSCOLORCHANGE:
             /* Scintilla keeps its own picture of the system: the pane is
                forwarded these messages, as its documentation asks. */
-            textview_forward_message(msg, wp, lp);
+            media_textview_forward_message(msg, wp, lp);
             return 0;
 
         case WM_DPICHANGED:
@@ -289,7 +288,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
                 /* The pane re-measures its fonts, caret and cursors at the new
                    DPI. */
-                textview_forward_message(msg, wp, lp);
+                media_textview_forward_message(msg, wp, lp);
             }
             return 0;
 
@@ -340,17 +339,17 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_NOTIFY:
             /* The text pane reports the input it did not consume itself; keys
                it handled (caret movement, scrolling) never arrive here. */
-            textview_handle_notify(lp);
+            media_textview_handle_notify(lp);
             return 0;
 
         case WM_KEYDOWN:
             /* A focused text pane takes the keystroke itself: the application
                does not see it, so navigation never fights the caret. */
-            if (!textview_is_focused()) input_handle_key((int)wp);
+            if (!media_textview_is_focused()) input_handle_key((int)wp);
             return 0;
 
         case WM_KEYUP:
-            if (!textview_is_focused()) input_handle_key_release((int)wp);
+            if (!media_textview_is_focused()) input_handle_key_release((int)wp);
             return 0;
 
         case WM_COMMAND:

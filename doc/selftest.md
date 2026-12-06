@@ -20,7 +20,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | 8 | T8.1 – T8.77 | GIF, APNG and icon parsing and playback: geometry, frame and loop counts, frame order and delays, compositing, disposal, blending, transparency, interlacing, local palettes, GIF87a, malformed chunks, cancellation, streaming, the clock, seek bar, residency, non-seekable handles, forever-delay icon frames |
 | 9 | T9.1 – T9.9 | SVG: nanosvg parsing, the raster a paint asks for, zoom geometry of the raster, one scratch buffer per item, viewBox scaling, malformed files, wheel zoom, a window with no media area, the zoom cap the rasterizer imposes |
 | 10 | T10.1 – T10.19 | the Explorer view-order: pattern filtering, lazy growth and resolved flags, the closed order, deleted siblings, loop boundaries, "Show in Explorer", the enumeration thread's exit, neighbours while the order grows, a closed window stopping the enumeration; and the seed files: reading, writing, the file name, the `--vo-seed` and `--verbose` arguments, the session-end restart and the config saved with it |
-| 11 | T11.1 – T11.30 | the text pane: it appears for a `.txt` media and covers the media area, line endings and encodings decode into one document, a focused pane keeps the keystrokes it consumes, the pane is unloaded when the media stops being text, navigation across a text item, a `.txt` that is not text, empty text and a resize, documents that contain NUL bytes, keys the pane does not consume reach the bindings, mouse buttons over the pane run the gestures; the split-screen unit: pairing, the five layouts plus `none`, the draggable separator, one navigation step per pair, wrapping, scrolling, the growing number margin, the caret line, invalid UTF-8, zoom inside the media pane, a media press that frees the pane's focus, the separator's resize cursor, the description decoded before the media, `split-text-pattern`, a `.md` read as text |
+| 11 | T11.1 – T11.32 | the text pane: it appears for a `.txt` media and covers the media area, line endings and encodings decode into one document, a focused pane keeps the keystrokes it consumes, the pane is unloaded when the media stops being text, navigation across a text item, a `.txt` that is not text, empty text and a resize, documents that contain NUL bytes, keys the pane does not consume reach the bindings, mouse buttons over the pane run the gestures; the split-screen unit: pairing, the five layouts plus `none`, the draggable separator, one navigation step per pair, wrapping, scrolling, the growing number margin, the caret line, invalid UTF-8, zoom inside the media pane, a media press that frees the pane's focus, the separator's resize cursor, the description decoded before the media, `split-text-pattern`, a `.md` read as text; pane objects: two panes coexist with their own windows, documents, positions and notifications, and Scintilla's window class exists exactly while a pane is alive |
 
 ## Phase 0 utility tests in detail
 
@@ -235,7 +235,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T11.3 | `text_lf.txt`, `text_crlf.txt` and `text_cr.txt` all read as `one\ntwo\nthree\n` |
 | T11.4 | the UTF-8, UTF-8-with-BOM, UTF-16 LE/BE and UTF-32 LE/BE fixtures decode to the same document; the CP1252 fixture (bytes `E9 93 94 80 92`) decodes to the UTF-8 bytes of "é", the curly quotes, the euro sign and the right single quote |
 | T11.5 | with focus in the pane `VK_RIGHT` runs no command (the `CMD_NEXT` exec count does not move); after focus returns to the window the same key advances the view |
-| T11.6 | the pane shows for a text media, its window is gone once an image is loaded (`test_textview_handle()` is NULL), and a new pane is created when a text media is loaded again |
+| T11.6 | the pane shows for a text media, its window is gone once an image is loaded (`textview_handle(tv)` is NULL), and a new pane is created when a text media is loaded again |
 | T11.7 | with `seed8.png`, `text_lf.txt`, `seed8.bmp` seeded as the view order, `VK_RIGHT` executes Next, the cursor lands on the text entry, the loader comes to rest, the pane is showing with four lines and never took focus |
 | T11.8 | a PNG header under a `.txt` name is not displayed as text, no pane is showing, and the media carries an error text |
 | T11.9 | an empty `.txt` displays as a one-line document and the pane survives a resize to 300x240 and back to 640x400 |
@@ -254,12 +254,14 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T11.22 | the caret line is highlighted, its colour differs from the document's own back colour, and `VK_HOME`, `VK_UP`, `VK_DOWN`, `VK_RIGHT` and `VK_END` move the caret to the expected line and column |
 | T11.23 | `mixed_utf8.txt` (a valid `é` in UTF-8 followed by `E9 FF`) is invalid UTF-8 as a whole, so it reads as CP1252: 13 bytes, `cafÃ© éÿ` plus the newline, and the pane holds them |
 | T11.24 | a wheel notch delivered over the description pane zooms the media, and the zoomed media's display rect stays inside the media pane |
-| T11.25 | with the pane focused, a click at the centre of the media pane clears that focus (`textview_is_focused()` is false) and `VK_RIGHT` afterwards executes Next |
+| T11.25 | with the pane focused, a click at the centre of the media pane clears that focus (`media_textview_is_focused()` is false) and `VK_RIGHT` afterwards executes Next |
 | T11.26 | `input_cursor_at` on a left-right boundary is `IDC_SIZEWE`, on a top-bottom boundary `IDC_SIZENS`, and `IDC_ARROW` over either pane; a `WM_SETCURSOR` posted for the same point sets that cursor |
 | T11.27 | with `split-layout` `none` a `pair.png`/`pair.txt` neighbour pair produces no unit, `split_rects` returns false with the media pane equal to the whole media area, the media corners are still the fixture's, and Next steps to the `.txt` as an ordinary item whose pane covers the whole area |
 | T11.28 | `huge.ppm` (8000x2000) with `huge.txt` beside it: the description request reaches `REQUEST_LOADED` while `test_media_loading()` is still true for the media |
 | T11.29 | `mdpair.png`/`mdpair.md` pair under the default pattern; `*.txt` leaves the `.md` unpaired; `" *.md ;  *.text "` pairs it and `?.md` does not match the nine-character name |
 | T11.30 | a `.md` loaded on its own opens the text pane covering the media area and holds its 15 bytes |
+| T11.31 | two `TextView` objects created at once: different objects, different windows, a document each, each laid out where its own `textview_layout` says, focus in one only, and `textview_handle_notify` answers a key only for the pane whose window sent it |
+| T11.32 | `textview_instance_count()` counts the live panes; with none alive the `"Scintilla"` window class is not registered, the first pane registers it, the last one releases it, and the next pane registers it again and holds a document |
 
 ## Assertion notes
 
@@ -269,7 +271,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 - **T2.5 / T7.17** both rely on the layout rule in `doc/rendering.md`: buttons are
   shrunk to fit a narrow band, never below 24 logical px, and controls are dropped
   from the end of the band only when even the minimum width cannot hold them.
-- **T11.1 – T11.30** assert the pane through its window and through Scintilla
+- **T11.1 – T11.32** assert the pane through its window and through Scintilla
   messages. The main window carries `WS_CLIPCHILDREN`, so a frame captured by
   `test_frame_capture` never contains the pane's pixels: a layout test reads the
   pane's geometry from its `HWND` (`GetWindowRect` converted to client

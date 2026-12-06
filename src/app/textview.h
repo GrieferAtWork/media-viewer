@@ -10,80 +10,103 @@
 #include "loader.h"   /* TextDoc */
 
 /* --------------------------------------------------------------------------
-    textview.c - the text pane.
+    textview.c - one Scintilla text pane.
 
-    A Scintilla window (GDI surface, class "Scintilla") is a child of the main
-    window and is the only thing that renders .txt media. All of its state -
-    the pane handle, its direct-call function, whether it holds a document -
-    lives here, so a split-screen layout can place it next to an image without
-    touching either side's state.
+    A pane is a heap object: `TextView*`. Every piece of its state - the child
+    window handle, Scintilla's direct-call function, whether it holds a
+    document, whether it is shown - is inside that object, so any number of
+    panes can exist in the same process at the same time. The module has no
+    state of its own beyond a lock and a counter of live panes: with the first
+    pane Scintilla's window classes are registered, with the last one they are
+    released.
 
-    | entry point              | what it does                                   |
-    |--------------------------|-----------------------------------------------|
-    | textview_set_text        | put a document in the pane                    |
-    | textview_has_document    | whether the pane currently holds one          |
-    | textview_layout          | show the pane over a client-area rect         |
-    | textview_hide            | destroy it, giving focus back to the window   |
-    | textview_is_focused      | whether the pane is the focused window        |
-    | textview_handle_notify   | a notification the pane sent to the window    |
-    | textview_forward_message | a window message sent on to the pane          |
+    The component that shows a document owns its pane: it creates the object,
+    keeps the pointer, and hands the window's messages to it.
 
-    The pane is created for the first text media and destroyed when the media on
-    screen is no longer text, so nothing of it stays resident while it is unused.
-    Its window procedure is subclassed: the extra mouse buttons are the
-    application's gestures, not editor input.
+    | entry point                 | what it does                             |
+    |-----------------------------|----------------------------------------|
+    | textview_create             | make a pane for a parent window        |
+    | textview_destroy            | destroy the pane window and the object |
+    | textview_set_text         | put a document in the pane             |
+    | textview_has_document     | whether the pane currently holds one   |
+    | textview_layout           | show the pane over a client-area rect  |
+    | textview_hide             | destroy the pane window, keep the object |
+    | textview_is_showing       | the pane is visible and holds text     |
+    | textview_is_focused       | the pane is the focused window         |
+    | textview_handle_notify    | a notification this pane sent          |
+    | textview_forward_message  | a window message sent on to the pane   |
+
+    The pane window is created for the first document and destroyed by
+    textview_hide(); the object survives, so a later document reopens the window
+    without allocating a new pane. Its window procedure is subclassed: the extra
+    mouse buttons are the application's gestures, not editor input.
     -------------------------------------------------------------------------- */
 
-/* Replace the pane's document. false when the pane could not be created. */
-bool textview_set_text(const TextDoc* doc);
+typedef struct TextView TextView;
 
-/* A WM_NOTIFY sent by the pane: keys Scintilla did not consume are dispatched
+/* Make a pane whose parent window is `parent`. Registers Scintilla's window
+   classes when it is the first pane of the process. NULL on failure, with the
+   reason in util_last_error(). */
+TextView* textview_create(HWND parent);
+
+/* Destroy the pane window and the object. Releases Scintilla's classes when
+   this was the last live pane. NULL is a no-op. */
+void textview_destroy(TextView* tv);
+
+/* How many panes are alive. */
+int textview_instance_count(void);
+
+/* Replace the pane's document. false when the pane window could not be opened. */
+bool textview_set_text(TextView* tv, const TextDoc* doc);
+
+/* A WM_NOTIFY sent by this pane: keys Scintilla did not consume are dispatched
    like a WM_KEYDOWN of the main window. true when the notification was used. */
-bool textview_handle_notify(LPARAM lp);
+bool textview_handle_notify(const TextView* tv, LPARAM lp);
 
-/* Send a message the main window received on to the pane, when one exists. */
-void textview_forward_message(UINT msg, WPARAM wp, LPARAM lp);
+/* Send a message the parent window received on to this pane. */
+void textview_forward_message(TextView* tv, UINT msg, WPARAM wp, LPARAM lp);
 
 /* True while the pane holds a document, shown or not. */
-bool textview_has_document(void);
+bool textview_has_document(const TextView* tv);
 
 /* Show the pane over the client-area rect (x,y,w,h), or unload it when it holds
    no document. */
-void textview_layout(int x, int y, int w, int h);
+void textview_layout(TextView* tv, int x, int y, int w, int h);
 
-/* Unload the pane and return focus to the main window. */
-void textview_hide(void);
+/* Destroy the pane window and return focus to the parent. The object stays
+   usable: the next document opens the window again. */
+void textview_hide(TextView* tv);
 
-/* Give focus back to the main window: the keystrokes go to the application
+/* Give focus back to the parent window: the keystrokes go to the application
    again, not to the pane. */
-void textview_clear_focus(void);
+void textview_clear_focus(TextView* tv);
 
-bool textview_is_showing(void);
-bool textview_is_focused(void);
+bool textview_is_showing(const TextView* tv);
+bool textview_is_focused(const TextView* tv);
 
-void textview_shutdown(void);
+/* The pane window, or NULL while it is hidden. */
+HWND textview_handle(const TextView* tv);
 
 /* --------------------------------------------------- self-test observables --- */
 
-HWND test_textview_handle(void);
-int  test_textview_line_count(void);
-int  test_textview_number_margin(void);
-TextDoc test_textview_text(void);      /* heap copy of the document, caller frees */
-void  test_textview_focus(void);
-void  test_textview_clear_focus(void);
+int  test_textview_line_count(const TextView* tv);
+int  test_textview_number_margin(const TextView* tv);
+TextDoc test_textview_text(const TextView* tv);   /* heap copy, caller frees */
+void  test_textview_focus(TextView* tv);
+void  test_textview_clear_focus(TextView* tv);
 
 /* Wrapping, scrolling and the caret. Wrapping is computed while the pane draws,
    so display-line counts need test_textview_paint() first. */
-bool test_textview_wraps_words(void);      /* SC_WRAP_WORD is in effect */
-void test_textview_paint(void);            /* make the pane lay its text out */
-int  test_textview_display_lines(void);    /* rows the document occupies, wraps included */
-int  test_textview_first_visible_line(void);
-void test_textview_scroll_to_line(int line);
-void test_textview_send_key(unsigned int vk);/* a key delivered to the pane itself */
-int  test_textview_caret_line(void);
-int  test_textview_caret_column(void);
-bool test_textview_line_highlight_on(void);
-int  test_textview_highlight_colour(void);   /* the caret line's back colour */
-int  test_textview_document_colour(void);    /* the document's own back colour */
+bool test_textview_wraps_words(const TextView* tv);   /* SC_WRAP_WORD is in effect */
+void test_textview_paint(TextView* tv);               /* make the pane lay its text out */
+int  test_textview_display_lines(const TextView* tv); /* rows the document occupies, wraps included */
+int  test_textview_first_visible_line(const TextView* tv);
+void test_textview_scroll_to_line(TextView* tv, int line);
+void test_textview_send_key(TextView* tv, unsigned int vk); /* a key delivered to the pane itself */
+int  test_textview_caret_line(const TextView* tv);
+int  test_textview_caret_column(const TextView* tv);
+bool test_textview_line_highlight_on(const TextView* tv);
+int  test_textview_highlight_colour(const TextView* tv);   /* the caret line's back colour */
+int  test_textview_document_colour(const TextView* tv);    /* the document's own back colour */
 
 #endif

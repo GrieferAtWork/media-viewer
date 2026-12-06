@@ -9,7 +9,6 @@
 #include "window.h"
 #include "render.h"
 #include "media.h"
-#include "textview.h"
 #include "loaderthread.h"
 #include "vieworder.h"
 #include "ui_bar.h"
@@ -58,7 +57,6 @@ static void shutdown_all(void)
 {
     loader_thread_shutdown();   /* stop the decode before the item is freed */
     window_close();             /* the view-order enumeration stops with the window */
-    textview_shutdown();        /* the pane went with the window; free its classes */
     vo_shutdown();
     media_shutdown();
     touchpad_shutdown();

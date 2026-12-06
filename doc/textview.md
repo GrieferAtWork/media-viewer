@@ -4,41 +4,55 @@
 
 A text media is not painted into the composite buffer. It is a Scintilla child
 window (window class `"Scintilla"`, its own GDI surface) of the main window.
-Every piece of pane state - handle, direct-call function, whether it holds a
-document, whether it is shown - lives in this file, so a split-screen layout can
-place the pane beside an image without touching media or image state.
+A pane is an object - `TextView*` - and every piece of its state (handle,
+direct-call function, whether it holds a document, whether it is shown) lives
+inside that object, so several panes can exist in one process at the same time.
+A component that shows a document owns its pane object: it allocates the pane,
+keeps the pointer, and hands the window's events to it. `media.c` owns the pane
+of the unit on screen.
 
-## Creating it
+`textview.c` has no state beyond a lock and a counter of live panes. With the
+first pane `Scintilla_RegisterClasses(GetModuleHandleW(NULL))` registers the
+window class; with the last one `Scintilla_ReleaseResources()` releases it.
+`textview_instance_count()` reports the counter.
 
-`pane_create()` runs `Scintilla_RegisterClasses(GetModuleHandleW(NULL))` once and
-creates the child window with `WS_CHILD` only - the pane is never visible until
-a text media fills it, and never given focus. Its document is reached through
-`SCI_GETDIRECTFUNCTION` / `SCI_GETDIRECTPOINTER`; every call goes through the
-static `sci(msg, w, l)` wrapper. Its window procedure is then subclassed: the
-original one is kept in `g_base_proc` and every message except the extra mouse
-buttons goes to it. `textview_shutdown()` destroys the window and
-calls `Scintilla_ReleaseResources()`.
+## Creating and destroying a pane
 
-## Lifetime
+| call | effect |
+|---|---|
+| `textview_create(parent)` | registers the class if this is the first pane, then makes the `WS_CHILD` pane window under `parent` and takes its `SCI_GETDIRECTFUNCTION` / `SCI_GETDIRECTPOINTER`. Returns NULL when either step fails. |
+| `textview_hide(tv)` | destroys the pane window and clears the document. The object stays: the next document reopens the window. |
+| `textview_destroy(tv)` | hides the pane and frees the object; releases Scintilla's resources when it was the last live pane. |
 
-The pane exists only while a text media is on screen. `media_clear()` calls
-`textview_hide()`, which destroys the pane window - Scintilla's `WM_NCDESTROY`
-handling releases the editor object, its document and its render surface. The
-next text media creates a new pane; the registered window class stays.
+The pane window procedure is subclassed: `tv->base_proc` keeps Scintilla's own
+procedure and every message except the extra mouse buttons goes to it. The
+pane object is found inside that procedure through `GWLP_USERDATA`.
+
+## Lifetime in the viewer
+
+`media.c` holds `g_textview`. `media_apply_stage` and `place_description_pane`
+create it when a document arrives; `media_clear()` destroys it, so a pane
+exists only while the item that filled it is on screen. Scintilla's
+`WM_NCDESTROY` handling releases the editor object, its document and its render
+surface. `window.c` and `input.c` never touch the pane directly - they call
+`media_textview_handle_notify`, `media_textview_forward_message`,
+`media_textview_is_focused` and `media_textview_clear_focus`, which pass the
+event to the pane the module owns.
 
 ## Layout and visibility
 
-`textview_layout(x, y, w, h)` shows the pane over a client-area rectangle and
+`textview_layout(tv, x, y, w, h)` shows the pane over a client-area rectangle and
 clamps w/h to at least 1. `media_composite` gives it the whole media area
 (`0, 0, client_w, area_h`) for a stand-alone text media, or the text pane of a
 split-screen unit (`doc/split.md`) - the control-bar band is painted into the
-composite beforehand. `textview_hide()` returns focus to the main window and
-unloads the pane; `media_clear()` calls it whenever the current item changes.
+composite beforehand. `textview_hide(tv)` returns focus to the parent window and
+unloads the pane.
 
-`textview_has_document()` is true while the pane holds text; `textview_is_showing()`
-additionally requires it to be visible.
+`textview_has_document(tv)` is true while the pane holds text;
+`textview_is_showing(tv)` additionally requires it to be visible.
+`textview_handle(tv)` is the pane window, or NULL while it is hidden.
 
-## The document: `textview_set_text(const TextDoc* doc)`
+## The document: `textview_set_text(tv, const TextDoc* doc)`
 
 ```c
 typedef struct TextDoc { char* data; size_t len; } TextDoc;
@@ -61,7 +75,7 @@ and `media_apply_stage`/`loader_clear_stage` own and free it.
 
 ## Style
 
-`apply_style()` is the only place the pane's appearance is set, and it runs before
+`apply_style(tv)` is the only place a pane's appearance is set, and it runs before
 every document insert.
 
 | driven by config | font (`font_name`, fallback "Consolas"), size (`font_size`, points - Scintilla scales it for DPI itself), text and pane colours (`text_fg`, `display_bg`) |
@@ -74,27 +88,27 @@ Nothing else in the app reads these values - the pane's look is entirely this
 function.
 
 The pane's own behaviour: read-only document, `SC_EOL_LF`, word wrap, two margins
-(`0` = line numbers, `1` = pad column). `set_number_margin()` sizes margin 0 with
-`SCI_TEXTWIDTH` of the largest line number, so it grows with the line count.
+(`0`: the number column, sized from the line count; `1`: a 10 px pad).
 
 ## Keyboard
 
-`src/app/window.c` routes `WM_KEYDOWN`/`WM_KEYUP` to `input_handle_key()` only
-when `textview_is_focused()` is false. Scintilla takes focus on its own
+`window.c` routes `WM_KEYDOWN`/`WM_KEYUP` to `input_handle_key()` only when
+`media_textview_is_focused()` is false. Scintilla takes focus on its own
 `WM_LBUTTONDOWN`/`WM_RBUTTONDOWN`, so a click in the pane makes the caret own
 the arrow keys; clicking a control bar button or navigating returns focus with
 `SetFocus`.
 
-`window.c` also answers `WM_NOTIFY` with `textview_handle_notify(lp)`. Only
-input the pane reports as *not consumed by Scintilla* is dispatched, and the
-only notification that means that is `SCN_KEY` (`ch` = the key code): a key with
-no entry in Scintilla's key map (`w`, `a`, `s`, `d`, `o`, `+`, `f`, ...) runs
-its binding as if the window had the focus. Consumed input - caret movement,
-scrolling, typing (`SCN_CHARADDED`, `SCN_MODIFIED`, `SCN_UPDATEUI`, `SCN_ZOOM`)
-- never reaches `input_handle_key()`. The other input notifications exist only
-when the pane uses the feature behind them (sensitive margins, hotspots,
-indicators, call tips, autocompletion or user lists, a dwell time), and the pane
-uses none of them, so they are ignored.
+`window.c` also answers `WM_NOTIFY` with `media_textview_handle_notify(lp)`,
+which calls `textview_handle_notify(tv, lp)`: a notification is only answered by
+the pane whose window sent it. Only input the pane reports as *not consumed by
+Scintilla* is dispatched, and the only notification that means that is `SCN_KEY`
+(`ch` = the key code): a key with no entry in Scintilla's key map (`w`, `a`, `s`,
+`d`, `o`, `+`, `f`, ...) runs its binding as if the window had the focus.
+Consumed input - caret movement, scrolling, typing (`SCN_CHARADDED`,
+`SCN_MODIFIED`, `SCN_UPDATEUI`, `SCN_ZOOM`) - never reaches `input_handle_key()`.
+The other input notifications exist only when the pane uses the feature behind
+them (sensitive margins, hotspots, indicators, call tips, autocompletion or user
+lists, a dwell time), and the pane uses none of them, so they are ignored.
 
 Stock Scintilla sends `SCN_KEY` on GTK only; `src/external/scintilla/src/win32/ScintillaWin.cxx`
 is patched so `ScintillaWin::KeyMessage` calls `NotifyKey(wParam, modifiers)`
@@ -113,9 +127,10 @@ original procedure.
 ## System messages
 
 `window.c` forwards `WM_SETTINGCHANGE`, `WM_SYSCOLORCHANGE` and `WM_DPICHANGED`
-to the pane through `textview_forward_message(msg, wp, lp)`: Scintilla reads the
-mouse settings, the colour scheme and the monitor resolution from them. With no
-pane there is nothing to forward to.
+to the pane through `media_textview_forward_message(msg, wp, lp)`, which calls
+`textview_forward_message(tv, msg, wp, lp)`: Scintilla reads the mouse settings,
+the colour scheme and the monitor resolution from them. With no pane there is
+nothing to forward to.
 
 ## Build
 
@@ -127,18 +142,26 @@ pane there is nothing to forward to.
 
 ## Self-test observables
 
+Every one of them takes the pane it is asking about.
+
 | function | proves |
 |---|---|
-| `test_textview_handle()` | the pane window exists |
-| `test_textview_line_count()` | the document Scintilla holds |
-| `test_textview_number_margin()` | the number margin is sized |
-| `test_textview_text()` | a `TextDoc` copy of the document (caller frees `data`) |
-| `test_textview_focus()` / `test_textview_clear_focus()` | put focus in/away from the pane |
-| `test_textview_wraps_words()` | `SCI_GETWRAPMODE` is `SC_WRAP_WORD` |
-| `test_textview_paint()` | `WM_PAINT` to the pane: wrapping is computed while drawing, so this lays the text out |
-| `test_textview_display_lines()` | the sum of `SCI_WRAPCOUNT` over the lines - the rows the document occupies |
-| `test_textview_first_visible_line()` / `test_textview_scroll_to_line(line)` | read and set `SCI_GETFIRSTVISIBLELINE` |
-| `test_textview_send_key(vk)` | a `WM_KEYDOWN`/`WM_KEYUP` pair sent to the pane window |
-| `test_textview_caret_line()` / `test_textview_caret_column()` | where the caret is |
-| `test_textview_line_highlight_on()` | `SCI_GETCARETLINEVISIBLE` |
-| `test_textview_highlight_colour()` / `test_textview_document_colour()` | the caret line's back colour (`SC_ELEMENT_CARET_LINE_BACK`) and the document's own |
+| `textview_handle(tv)` | the pane window exists |
+| `test_textview_line_count(tv)` | the document Scintilla holds |
+| `test_textview_number_margin(tv)` | the number margin is sized |
+| `test_textview_text(tv)` | a `TextDoc` copy of the document (caller frees `data`) |
+| `test_textview_focus(tv)` / `test_textview_clear_focus(tv)` | put focus in/away from the pane |
+| `test_textview_wraps_words(tv)` | `SCI_GETWRAPMODE` is `SC_WRAP_WORD` |
+| `test_textview_paint(tv)` | `WM_PAINT` to the pane: wrapping is computed while drawing, so this lays the text out |
+| `test_textview_display_lines(tv)` | the sum of `SCI_WRAPCOUNT` over the lines - the rows the document occupies |
+| `test_textview_first_visible_line(tv)` / `test_textview_scroll_to_line(tv, line)` | read and set `SCI_GETFIRSTVISIBLELINE` |
+| `test_textview_send_key(tv, vk)` | a `WM_KEYDOWN`/`WM_KEYUP` pair sent to the pane window |
+| `test_textview_caret_line(tv)` / `test_textview_caret_column(tv)` | where the caret is |
+| `test_textview_line_highlight_on(tv)` | `SCI_GETCARETLINEVISIBLE` |
+| `test_textview_highlight_colour(tv)` / `test_textview_document_colour(tv)` | the caret line's back colour (`SC_ELEMENT_CARET_LINE_BACK`) and the document's own |
+| `textview_instance_count()` | how many panes are alive |
+
+Tests: T11.31 two panes created at once keep their own window, document,
+position and notifications; T11.32 the `"Scintilla"` window class exists exactly
+while at least one pane is alive (register with the first, release with the last,
+register again with the next).

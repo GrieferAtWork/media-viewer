@@ -11,7 +11,6 @@
 #include "../media.h"
 #include "../media_overlay.h"
 #include "../split.h"
-#include "../textview.h"
 #include "../transform.h"
 #include "../vieworder.h"
 #include "../clock.h"
@@ -365,7 +364,6 @@ static void test_reset_state(void)
     media_clear();                    /* no item, no pane, no caches                */
     media_scene_reset();              /* nothing composited to reuse                */
     split_shutdown();                 /* no unit, no description                    */
-    textview_hide();                  /* no text pane                               */
     test_vo_clear();                  /* no view order, no cursor                   */
     config_reset();                   /* the documented defaults                    */
     config_set("default-zoom", "100");

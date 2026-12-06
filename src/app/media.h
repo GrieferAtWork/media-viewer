@@ -8,6 +8,7 @@
 #include "image.h"
 #include "mediatype.h"
 #include "loaderthread.h"
+#include "textview.h"
 
 /* --------------------------------------------------------------------------
    media.c - the media item currently on screen.
@@ -69,6 +70,16 @@ bool media_load(const char* path);
 
 /* Drop the current item (pixels, error text, button visibility). */
 void media_clear(void);
+
+/* The Scintilla pane this module owns for the text side of the unit on screen,
+   or NULL while no pane object exists. It is created when a document arrives
+   and destroyed with the module; every event that reaches the pane goes through
+   the calls below. */
+TextView* media_textview(void);
+bool      media_textview_handle_notify(LPARAM lp);
+void      media_textview_forward_message(UINT msg, WPARAM wp, LPARAM lp);
+bool      media_textview_is_focused(void);
+void      media_textview_clear_focus(void);
 
 /* The frame shown by an animation changed: the caches keyed on its pixels are
    stale and the window is repainted. */

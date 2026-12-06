@@ -86,7 +86,7 @@ split axis and the arrow everywhere else.
 ownership of what they are given; `split_text_doc()` returns the document or NULL
 when the description is on screen as text. `media_composite` calls
 `place_description_pane(&text)` for a unit: with a document it runs
-`textview_layout(text.x, text.y, text.w, text.h)`, without one the pane is
+`textview_layout(tv, text.x, text.y, text.w, text.h)`, without one the pane is
 hidden. When the pane cannot hold the document, the error text replaces the
 description and `split_active()` goes false.
 

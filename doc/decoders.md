@@ -328,7 +328,7 @@ and their count. NUL bytes are part of the text, so the count bounds it.
 | conversion | code points are decoded and re-encoded by hand: UTF-16 pairs surrogates, UTF-32 rejects values above `0x10FFFF` and lone surrogates, CP1252 maps `0x80-0x9F` through a table (`0xA0-0xFF` are Latin-1, the five undefined entries keep their own value). A sequence its encoding cannot express becomes U+FFFD |
 | line endings | CR and CRLF become LF; a leading U+FEFF is dropped |
 
-`test_textview_text()` reads the pane's document back as a `TextDoc`.
+`test_textview_text(tv)` reads the pane's document back as a `TextDoc`.
 
 ## Embedded previews
 

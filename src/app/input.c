@@ -18,7 +18,6 @@
 #include "ui_bar.h"
 #include "ui_menu.h"
 #include "anim.h"
-#include "textview.h"
 
 /* ---------------------------------------------------------------- bindings */
 
@@ -313,7 +312,7 @@ void input_handle_mouse_down(int x, int y)
 {
     /* The press is on the window's own area, not on the text pane: the keys are
        the application's again. */
-    textview_clear_focus();
+    media_textview_clear_focus();
 
     if (split_separator_grab(x, y)) {
         g_separator_down = true;

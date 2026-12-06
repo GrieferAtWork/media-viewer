@@ -166,7 +166,7 @@ changes keep one buffer. `g_rect_*` records the visible rect; a raster failure p
 the decoder's message in the error slot and draws the error view.
 
 **Text:** a `KIND_TEXT` item has no pixels and no raster. The composite paints the
-band and the display background, then calls `textview_layout(0, 0, client_w, area_h)`
+band and the display background, then calls `textview_layout(g_textview, 0, 0, client_w, area_h)`
 so the Scintilla pane covers the media area; the pane's own pixels never enter the
 buffer (the window has `WS_CLIPCHILDREN`). The media rect is recorded as empty and
 the "Open Externally" button stays hidden. Inside a split-screen unit the pane is

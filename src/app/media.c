@@ -73,6 +73,11 @@ static int       g_rect_x1 = 0, g_rect_y1 = 0;
 
 static long long g_content_gen = 0;      /* bumped whenever g_item's pixels change */
 
+/* The text pane of the unit on screen. This module owns the object: it is made
+   when a document needs a pane and destroyed with the item that filled it, and
+   every event that reaches the pane is passed to it here. */
+static TextView* g_textview = NULL;
+
 /* A raster-per-paint item (SVG): the handler keeps the parsed geometry and each
    paint rasterizes the region it shows. `g_vec_raster` is the scratch it paints
    from - one buffer, the size of the media area. */
@@ -270,11 +275,42 @@ static void note_window_title(const char* path)
     window_set_title(path && path[0] ? path_basename(path) : NO_MEDIA_MESSAGE);
 }
 
+/* The pane object for the unit on screen, made the first time a document needs
+   one. NULL when the pane could not be created. */
+static TextView* text_pane(void)
+{
+    if (!g_textview) g_textview = textview_create(window_handle());
+    return g_textview;
+}
+
+TextView* media_textview(void) { return g_textview; }
+
+bool media_textview_handle_notify(LPARAM lp)
+{
+    return textview_handle_notify(g_textview, lp);
+}
+
+void media_textview_forward_message(UINT msg, WPARAM wp, LPARAM lp)
+{
+    textview_forward_message(g_textview, msg, wp, lp);
+}
+
+bool media_textview_is_focused(void)
+{
+    return textview_is_focused(g_textview);
+}
+
+void media_textview_clear_focus(void)
+{
+    textview_clear_focus(g_textview);
+}
+
 void media_clear(void)
 {
     ++g_content_gen;
     anim_close();                 /* the playback state owns the frame buffers */
-    textview_hide();              /* a pane belongs to the item that filled it */
+    textview_destroy(g_textview); /* a pane belongs to the item that filled it */
+    g_textview = NULL;
     image_free(&g_item);
     image_free(&g_vec_raster);
     if (g_vec_ctx) {
@@ -380,7 +416,8 @@ static void media_apply_stage(MediaStage* s)
     g_kind    = s->kind;
     g_loader  = s->loader;
     if (s->text.data) {
-        if (!textview_set_text(&s->text)) {
+        TextView* tv = text_pane();
+        if (!tv || !textview_set_text(tv, &s->text)) {
             g_error = heap_format("could not display \"%s\": %s",
                                   path_basename(g_path), util_last_error());
         }
@@ -720,18 +757,19 @@ static bool composite_vector(HDC dc, unsigned char* dst, int world_w, int world_
    the composite only fills the area the pane sits on. */
 static void place_description_pane(const PaneRect* text)
 {
+    TextView* tv = text_pane();
     const TextDoc* doc = split_text_doc();
-    if (!doc) { textview_hide(); return; }
+    if (!tv || !doc) { if (tv) textview_hide(tv); return; }
 
-    if (!textview_has_document() && !textview_set_text(doc)) {
+    if (!textview_has_document(tv) && !textview_set_text(tv, doc)) {
         split_set_text_error(heap_format("could not display \"%s\": %s",
                                          path_basename(split_text_path()),
                                          util_last_error()));
-        textview_hide();
+        textview_hide(tv);
         return;
     }
 
-    textview_layout(text->x, text->y, text->w, text->h);
+    textview_layout(tv, text->x, text->y, text->w, text->h);
 }
 
 bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
@@ -764,7 +802,7 @@ bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
 
     /* A text media is the pane: the composite fills the area it sits on and
        the pane's own pixels come from Scintilla. */
-    if (media_kind() == KIND_TEXT && textview_has_document()) {
+    if (media_kind() == KIND_TEXT && textview_has_document(g_textview)) {
         int vx = (world_w - client_w) / 2;
         int vy = (world_h - client_h) / 2;
         *view_x = vx; *view_y = vy;
@@ -772,7 +810,7 @@ bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
 
         paint_band(vb, world_w, client_w, media_bottom, client_h, c);
         paint_area_background(vb, world_w, client_w, area_h, 0, 0, 0, 0, c);
-        textview_layout(0, 0, client_w, area_h);
+        textview_layout(g_textview, 0, 0, client_w, area_h);
 
         if (loading) media_draw_loading_overlay(dc, client_w, area_h, vx, vy);
 
