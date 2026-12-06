@@ -26,9 +26,14 @@ key = value          # or ; comment; blank lines ignored
 
 - Keys are case-insensitive; surrounding spaces are trimmed.
 - Unknown keys are ignored and recorded as warnings.
+- A line starting with `#` or `;` is a comment, even if it contains `=`. Inside
+  a value, `;` ends the value and a `#` preceded by whitespace does too (so a
+  colour value may still start with `#`).
 - A line with no `=` (and not a comment) is warned about and ignored.
+- A leading UTF-8 BOM is skipped.
 - An invalid value keeps the previous value and records a warning. Warnings are
   heap strings, queryable with `config_warning_count()` / `config_warning(i)`.
+  Nothing in the GUI surfaces them: only the self-tests read them.
 
 Value formats:
 
@@ -40,7 +45,10 @@ Value formats:
 | colour | `#rrggbb`, `rrggbb`, `#rgb` (any hex case) | `#rrggbb` lowercase |
 | enum | one of the listed names, case-insensitive | the name |
 | key | name (`left`, `f11`, `plus`) or a single letter/digit, `none` | the name |
-| string | anything after `=` | as given |
+| string | non-empty text after `=` | as given |
+
+An int that does not fit in `C int` and an empty string value are both rejected
+with a warning.
 
 ## Keys and defaults
 
@@ -59,6 +67,7 @@ Value formats:
 | `font-size` / `ui-font-size` | 20 / 14 | 1..10000 | reject |
 | `font` / `ui-font` | `Consolas` / `Segoe UI` | string | — |
 | `fullscreen-hides-bar` | true | bool | reject |
+| `control-bar-visibility` | `video+animation` | never, video+animation, always | reject |
 | `default-zoom` | `fit` | fit, fill, 100 | reject |
 | `zoom-step` | 0.1 | 0.01..10 | clamp |
 | `autoplay` | true | bool | reject |
@@ -78,6 +87,14 @@ Value formats:
 
 Sizes are logical (96 dpi) pixels; `dpi_scale()` converts them at use time.
 
+`control-bar-visibility` is parsed, validated and stored; the bar itself applies
+it only once the media model exists (Phase 7). Right now the bar is hidden only
+in fullscreen.
+
+If two commands are bound to the same key, `input_binding_for_key()` resolves the
+first match in table order and the other is silently dead — that is a config
+error on the user's side, not something the code tries to detect.
+
 ## Derived rules
 
 `normalize()` runs after every accepted value, so all paths end in the same state:
@@ -88,11 +105,21 @@ Sizes are logical (96 dpi) pixels; `dpi_scale()` converts them at use time.
 - `bar-height` is grown to at least `button-height + 2 * bar-pad`.
 - `remember-position = false` clears `window-x`/`window-y` to -1.
 
-## Window position
+## Window geometry
 
-`window.c` handles `WM_MOVE` and calls `config_note_window_position()`, which
-stores the outer window origin when remembering is enabled. `window_create()`
-uses the stored position, or `CW_USEDEFAULT` when there is none.
+`window.c` handles `WM_MOVE` and `WM_SIZE` and calls `config_note_window_position()`
+and `config_note_window_size()`, which store the outer origin and the logical
+client size when remembering is enabled. Nothing else is recorded: fullscreen
+geometry belongs to the monitor, not to the window.
+
+`window-x`/`window-y` are written only when a position has actually been
+remembered (`config_window_position_known()`), so a genuine position of `-1` is
+never confused with "no position". `window_create()` uses the remembered origin,
+or `CW_USEDEFAULT` when there is none.
+
+These keys are geometry, not UI settings: they are read once in `window_create()`
+and changing them through a setter does not move or resize an already-created
+window.
 
 ## Serialisation and identity
 

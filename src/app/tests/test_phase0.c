@@ -510,7 +510,12 @@ static void t0_7_input_injection(void)
     expect(window_is_fullscreen() == 1, "a double-click did not enter fullscreen");
     expect(input_command_exec_count(CMD_FULLSCREEN) == dbl_before + 1,
            "the double-click did not dispatch a fullscreen command");
-    ui_send_key(VK_ESCAPE);
+
+    int out_before = input_command_exec_count(CMD_EXIT_FULLSCREEN);
+    ui_mouse_double_click(50, 50);
+    expect(window_is_fullscreen() == 0, "a second double-click did not leave fullscreen");
+    expect(input_command_exec_count(CMD_EXIT_FULLSCREEN) == out_before + 1,
+           "the second double-click did not dispatch an exit-fullscreen command");
 
     ui_mouse_move(120, 240);
     expect(input_cursor_x() == 120 && input_cursor_y() == 240,

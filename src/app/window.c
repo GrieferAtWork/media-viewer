@@ -33,6 +33,31 @@ static const wchar_t WINDOW_CLASS[] = L"ImageViewerWindowClass";
 static int coord_x(LPARAM lp) { return (int)(short)LOWORD(lp); }
 static int coord_y(LPARAM lp) { return (int)(short)HIWORD(lp); }
 
+/* Device pixels back to logical (96 dpi) pixels, rounded to nearest, so a
+   recorded size round-trips through dpi_scale() without drifting. */
+static int device_to_logical(int device_px, UINT dpi)
+{
+    if (dpi == 0) return device_px;
+    return (int)(((long long)device_px * 96 + (long long)dpi / 2) / (long long)dpi);
+}
+
+/* The window geometry is part of the config: a move or a resize is remembered
+   so the next start opens the window exactly where it was left. Fullscreen
+   sizes are not recorded - they belong to the monitor, not to the window. */
+static void note_window_geometry(HWND hwnd)
+{
+    if (g_fullscreen) return;
+
+    RECT outer, client;
+    GetWindowRect(hwnd, &outer);
+    GetClientRect(hwnd, &client);
+
+    UINT dpi = GetDpiForWindow(hwnd);
+    config_note_window_position(outer.left, outer.top);
+    config_note_window_size(device_to_logical(client.right - client.left, dpi),
+                            device_to_logical(client.bottom - client.top, dpi));
+}
+
 HWND window_handle(void) { return g_hwnd; }
 
 UINT window_dpi(void)
@@ -105,6 +130,10 @@ void window_set_fullscreen(int on)
         int mw = 0, mh = 0;
         window_monitor_size(&mw, &mh);
 
+        /* Set the flag before the geometry changes: the move/size messages
+           that follow must not be recorded as the window's own geometry. */
+        g_fullscreen = 1;
+
         /* True fullscreen means no caption, no borders: swap the style so the
            client area really is the whole monitor. */
         LONG popup = (g_saved_style & ~WS_OVERLAPPEDWINDOW) | WS_POPUP;
@@ -113,13 +142,14 @@ void window_set_fullscreen(int on)
         SetWindowPos(g_hwnd, NULL, 0, 0, mw, mh,
                      SWP_NOZORDER | SWP_FRAMECHANGED);
     } else {
+        g_fullscreen = 1;   /* still fullscreen until the restore completes */
         SetWindowLongPtrW(g_hwnd, GWL_STYLE, g_saved_style);
         ui_bar_set_visible(g_saved_bar_visible);
         SetWindowPos(g_hwnd, NULL, g_saved_x, g_saved_y, g_saved_w, g_saved_h,
                      SWP_NOZORDER | SWP_FRAMECHANGED);
+        g_fullscreen = 0;   /* the restored geometry is the window's again */
     }
 
-    g_fullscreen = on;
     ui_invalidate();
 }
 
@@ -131,15 +161,12 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     switch (msg) {
         case WM_SIZE:
             render_resize((int)LOWORD(lp), (int)HIWORD(lp));
+            note_window_geometry(hwnd);
             ui_invalidate();
             return 0;
 
         case WM_MOVE:
-            {
-                RECT outer;
-                GetWindowRect(hwnd, &outer);
-                config_note_window_position(outer.left, outer.top);
-            }
+            note_window_geometry(hwnd);
             return 0;
 
         case WM_ERASEBKGND:
@@ -218,14 +245,14 @@ int window_create(void)
     RECT r = { 0, 0, (LONG)logical_w, (LONG)logical_h };
     AdjustWindowRectExForDpi(&r, WS_OVERLAPPEDWINDOW, FALSE, 0, dpi);
 
-    /* A remembered position is restored verbatim; -1 means "let Windows pick". */
-    int px = config()->window_x;
-    int py = config()->window_y;
+    /* A remembered position is restored verbatim (it may legitimately be
+       negative); with none stored, Windows chooses the placement. */
+    int px = config_window_position_known() ? config()->window_x : CW_USEDEFAULT;
+    int py = config_window_position_known() ? config()->window_y : CW_USEDEFAULT;
 
     g_hwnd = CreateWindowExW(0, WINDOW_CLASS, L"Image Viewer",
                              WS_OVERLAPPEDWINDOW,
-                             px >= 0 ? px : CW_USEDEFAULT,
-                             py >= 0 ? py : CW_USEDEFAULT,
+                             px, py,
                              r.right - r.left, r.bottom - r.top,
                              NULL, NULL, GetModuleHandleW(NULL), NULL);
 
@@ -250,4 +277,7 @@ void window_close(void)
     DestroyWindow(g_hwnd);      /* destroys the child controls with it */
     g_hwnd = NULL;
     g_fullscreen = 0;
+    /* The bar's controls are gone with the window: forget their handles so
+       nothing can touch a destroyed HWND before the next window is created. */
+    ui_bar_shutdown();
 }

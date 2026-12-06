@@ -45,6 +45,14 @@ typedef enum ScaleMethod {
     SCALE_LINEAR  = 1     /* area average when downsampling */
 } ScaleMethod;
 
+/* Control-bar visibility modes. The value is parsed and stored here; the bar
+   itself applies it once the media model exists (Phase 7). */
+typedef enum BarVisibility {
+    BAR_NEVER = 0,
+    BAR_VIDEO_ANIMATION = 1,   /* default: bar for video / animation media */
+    BAR_ALWAYS = 2
+} BarVisibility;
+
 typedef struct Config {
     /* Colours (RGB). */
     unsigned char display_bg[3];      /* everything that is not media or UI */
@@ -69,6 +77,7 @@ typedef struct Config {
 
     /* Behaviour. */
     int fullscreen_hides_bar;
+    int bar_visibility;             /* never / video+animation / always     */
     int default_zoom;
     double zoom_step;
     int autoplay;
@@ -78,8 +87,9 @@ typedef struct Config {
     int split_layout;
     double split_separator;           /* 0.0 = left/top, 1.0 = right/bottom */
     int watch_changes;
-    int remember_position;
-    int window_x;                     /* -1 = no remembered position        */
+    int remember_position;          /* remembers position *and* size        */
+    int window_position_known;      /* 0: window-x/window-y are placeholders */
+    int window_x;                   /* outer window origin, valid when known */
     int window_y;
     int upscale_image;
     int downscale_image;
@@ -141,8 +151,15 @@ int         config_warning_count(void);
 const char* config_warning(int index);
 void        config_clear_warnings(void);
 
-/* Called by window.c when the window moves, so the position can be remembered. */
+/* Called by window.c when the window moves or is resized, so the geometry can
+   be remembered. Sizes are logical (96 dpi) pixels. Remembering is disabled
+   by remember-position = false. */
 void config_note_window_position(int x, int y);
+void config_note_window_size(int logical_w, int logical_h);
+
+/* 1 when an outer origin has actually been recorded (window-x/window-y are
+   only written to the .ini in that case), 0 when they are placeholders. */
+int config_window_position_known(void);
 
 void config_shutdown(void);
 

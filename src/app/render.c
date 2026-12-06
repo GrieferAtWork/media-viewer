@@ -114,10 +114,14 @@ static void fill_band(int y0, int y1, unsigned char r, unsigned char g, unsigned
         memcpy(g_bits + (size_t)y * (size_t)g_buf_w * 4, row, (size_t)g_buf_w * 4);
 }
 
+/* Called for every window: a window can be closed and recreated inside one
+   process, so the previous buffer (if any) has to go first or its DC and DIB
+   leak. */
 void render_init(void)
 {
     int w, h;
     window_get_client_size(&w, &h);
+    destroy_buffer();
     create_buffer(w, h);
     ensure_font();
     if (!g_status) g_status = heap_strdup("no media loaded");

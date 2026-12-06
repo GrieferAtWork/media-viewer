@@ -67,6 +67,8 @@ static KeyDef g_keys[] = {
     {"ui-font",               K_STRING, "Segoe UI", OFF(ui_font_name),    0,   0, 0, 0, {NULL}, 0, NULL},
 
     {"fullscreen-hides-bar",  K_BOOL,   "true",    OFF(fullscreen_hides_bar), 0, 0, 0, 0, {NULL}, 0, NULL},
+    {"control-bar-visibility",K_ENUM,   "video+animation", OFF(bar_visibility), 0, 2, 1, 0,
+        {"never", "video+animation", "always"}, 3, NULL},
     {"default-zoom",          K_ENUM,   "fit",     OFF(default_zoom),     0, 2, 1, 0,
         {"fit", "fill", "100"}, 3, NULL},
     {"zoom-step",             K_FLOAT,  "0.1",     OFF(zoom_step),        0.01, 10.0, 1, 1, {NULL}, 0, NULL},
@@ -132,6 +134,14 @@ static KeyDef* find_key(const char* name)
         if (_stricmp(g_keys[i].name, name) == 0) return &g_keys[i];
     return NULL;
 }
+
+/* window-x/window-y are only meaningful as a remembered window origin. */
+static int is_position_key(const KeyDef* k)
+{
+    return _stricmp(k->name, "window-x") == 0 || _stricmp(k->name, "window-y") == 0;
+}
+
+static void trim(char* s);   /* defined with the file parser */
 
 static void add_warning(const char* fmt, ...)
 {
@@ -335,9 +345,10 @@ static void normalize(void)
         g_dirty = 1;
     }
 
-    /* Turning position-remembering off discards the stored position. */
-    if (!g_config.remember_position &&
-        (g_config.window_x != -1 || g_config.window_y != -1)) {
+    /* Turning geometry-remembering off discards the stored position at once.
+       (window-width/window-height simply stop being recorded.) */
+    if (!g_config.remember_position && g_config.window_position_known) {
+        g_config.window_position_known = 0;
         g_config.window_x = -1;
         g_config.window_y = -1;
         g_dirty = 1;
@@ -377,6 +388,13 @@ static int apply_value(KeyDef* k, const char* text, int line)
             if (!parse_int(text, &v)) {
                 add_warning("line %d: %s '%s' is not an integer; keeping %s",
                             line, k->name, text, k->cache ? k->cache : k->def);
+                return 0;
+            }
+            /* Keys without a range (window-x/window-y) still have to fit in
+               the int field; otherwise the value would silently wrap. */
+            if (v < (long long)INT_MIN || v > (long long)INT_MAX) {
+                add_warning("line %d: %s %lld does not fit in an integer; keeping %s",
+                            line, k->name, v, k->cache ? k->cache : k->def);
                 return 0;
             }
             if (k->has_range && (v < k->min || v > k->max)) {
@@ -427,9 +445,16 @@ static int apply_value(KeyDef* k, const char* text, int line)
             changed = memcmp(p, rgb, 3) != 0;
             memcpy((void*)p, rgb, 3);
 
-            /* "display-background" is an alias, not a literal colour. */
-            if (strcmp(k->name, "media-background") == 0)
-                g_config.media_bg_alias = (_stricmp(text, "display-background") == 0);
+            /* "display-background" is an alias, not a literal colour. Flipping
+               the flag changes how the key is written even when the colour
+               itself is unchanged, so it has to count as a change. */
+            if (strcmp(k->name, "media-background") == 0) {
+                int alias = (_stricmp(text, "display-background") == 0);
+                if (alias != g_config.media_bg_alias) {
+                    g_config.media_bg_alias = alias;
+                    changed = 1;
+                }
+            }
             break;
         }
         case K_ENUM: {
@@ -457,16 +482,31 @@ static int apply_value(KeyDef* k, const char* text, int line)
             break;
         }
         case K_STRING: {
+            /* An empty name/face is not a value: it would reach CreateFontW
+               as an empty string and silently fall back to some other font. */
+            char* value = heap_strdup(text ? text : "");
+            if (!value) return 0;
+            trim(value);
+            if (value[0] == '\0') {
+                add_warning("line %d: %s is empty; keeping %s",
+                            line, k->name, k->cache ? k->cache : k->def);
+                free(value);
+                return 0;
+            }
+
             char* old = *(char**)p;
-            if (old && strcmp(old, text) == 0) break;
-            char* neu = heap_strdup(text);
-            if (!neu) return 0;
+            if (old && strcmp(old, value) == 0) { free(value); break; }
             free(old);
-            *(char**)p = neu;
+            *(char**)p = value;
             changed = 1;
             break;
         }
     }
+
+    /* A position key holding something other than the placeholder default is
+       a real remembered origin. */
+    if (changed && is_position_key(k) && strcmp(text, k->def) != 0)
+        g_config.window_position_known = 1;
 
     if (changed) g_dirty = 1;
     normalize();
@@ -544,6 +584,8 @@ void config_reset(void)
         free(g_keys[i].cache);
         g_keys[i].cache = NULL;
     }
+    g_config.window_position_known = 0;   /* defaults are placeholders, not a position */
+    g_write_count = 0;                    /* a reset starts the write tally from zero */
     for (int i = 0; i < KEY_COUNT; ++i)
         apply_value(&g_keys[i], g_keys[i].def, 0);
 
@@ -594,6 +636,11 @@ const char* config_serialize(void)
     buf_append_str(&b, "# image-viewer configuration\n");
 
     for (int i = 0; i < KEY_COUNT; ++i) {
+        /* A remembered position is written as a pair; when there is none, the
+           keys are left out so a real -1 coordinate is never mistaken for
+           "unset". */
+        if (is_position_key(&g_keys[i]) && !g_config.window_position_known) continue;
+
         if (!g_keys[i].cache) refresh_cache(&g_keys[i]);
         buf_append_str(&b, g_keys[i].name);
         buf_append_str(&b, "=");
@@ -651,6 +698,11 @@ int config_load_file(const char* path)
 
     int line = 0;
     char* p = text;
+
+    /* A UTF-8 BOM is not part of the first key name. */
+    if ((unsigned char)text[0] == 0xEF && (unsigned char)text[1] == 0xBB &&
+        (unsigned char)text[2] == 0xBF) p = text + 3;
+
     while (*p) {
         char* nl = strchr(p, '\n');
         size_t n = nl ? (size_t)(nl - p) : strlen(p);
@@ -658,31 +710,48 @@ int config_load_file(const char* path)
         char* raw = heap_dup_n(p, n);
         if (raw) {
             ++line;
+            trim(raw);                        /* also drops the trailing '\r' */
 
-            char* eq = strchr(raw, '=');
-            if (eq) {
-                *eq = '\0';
-                char* key   = raw;
-                char* value = eq + 1;
+            /* A line that starts with ';' or '#' is a comment, even when it
+               contains '='. */
+            if (raw[0] == '\0' || raw[0] == '#' || raw[0] == ';') {
+                /* nothing to do */
+            } else {
+                char* eq = strchr(raw, '=');
+                if (eq) {
+                    *eq = '\0';
+                    char* key   = raw;
+                    char* value = eq + 1;
 
-                /* A comment starts at ';' anywhere in the value, or at a '#'
-                   that follows whitespace - a colour value starts with '#'. */
-                for (char* c = value; *c; ++c) {
-                    if (*c == ';') { *c = '\0'; break; }
-                    if (*c == '#' && c != value && (c[-1] == ' ' || c[-1] == '\t')) {
-                        *c = '\0';
-                        break;
+                    trim(key);
+                    trim(value);
+
+                    /* A comment starts at ';' anywhere in the value, or at a '#'
+                       that follows whitespace - a colour value starts with '#'.
+                       The value is trimmed first so a leading space does not
+                       make a colour's own '#' look like a comment. */
+                    for (char* c = value; *c; ++c) {
+                        if (*c == ';') { *c = '\0'; break; }
+                        if (*c == '#' && c != value && (c[-1] == ' ' || c[-1] == '\t')) {
+                            *c = '\0';
+                            break;
+                        }
                     }
+                    trim(value);
+
+                    KeyDef* k = find_key(key);
+                    if (!k) add_warning("line %d: unknown key '%s' (ignored)", line, key);
+                    else {
+                        int ok = apply_value(k, value, line);
+
+                        /* The writer only emits window-x/window-y when a real
+                           position exists, so a readable pair means one was
+                           stored - even a legitimate origin of (-1,-1). */
+                        if (ok && is_position_key(k)) g_config.window_position_known = 1;
+                    }
+                } else {
+                    add_warning("line %d: '%s' is not a key=value pair (ignored)", line, raw);
                 }
-
-                trim(key);
-                trim(value);
-
-                KeyDef* k = find_key(key);
-                if (!k) add_warning("line %d: unknown key '%s' (ignored)", line, key);
-                else apply_value(k, value, line);
-            } else if (raw[0] != '\0' && raw[0] != '#' && raw[0] != ';') {
-                add_warning("line %d: '%s' is not a key=value pair (ignored)", line, raw);
             }
             free(raw);
         }
@@ -704,10 +773,29 @@ int config_load(void)
 void config_note_window_position(int x, int y)
 {
     if (!g_config.remember_position) return;
-    if (g_config.window_x == x && g_config.window_y == y) return;
+    if (g_config.window_position_known &&
+        g_config.window_x == x && g_config.window_y == y) return;
+
+    /* Set the flag before the values: a real position may be exactly the
+       placeholder coordinates (-1,-1), which apply_value() alone cannot tell
+       apart from "no position". */
+    g_config.window_position_known = 1;
     config_set_int("window-x", x);
     config_set_int("window-y", y);
+    g_dirty = 1;
 }
+
+void config_note_window_size(int logical_w, int logical_h)
+{
+    if (!g_config.remember_position) return;
+    if (logical_w <= 0 || logical_h <= 0) return;
+    if (g_config.logical_w == logical_w && g_config.logical_h == logical_h) return;
+
+    config_set_int("window-width", logical_w);
+    config_set_int("window-height", logical_h);
+}
+
+int config_window_position_known(void) { return g_config.window_position_known; }
 
 void config_shutdown(void)
 {

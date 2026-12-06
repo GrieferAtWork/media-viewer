@@ -57,6 +57,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"ui-font",               "Segoe UI"},
 
     {"fullscreen-hides-bar",  "true"},
+    {"control-bar-visibility","video+animation"},
     {"default-zoom",          "fit"},
     {"zoom-step",             "0.1"},
     {"autoplay",              "true"},
@@ -626,11 +627,18 @@ static void t1_10_window_position(void)
     int w = outer.right - outer.left;
     int h = outer.bottom - outer.top;
 
+    /* Nothing has been remembered yet, so the position keys are not written. */
+    expect(config_window_position_known() == 0,
+           "a fresh config claims a remembered position");
+    expect(strstr(config_serialize(), "window-x") == NULL,
+           "the default file carries window-x/window-y although no position is known");
+
     const int nx = 137, ny = 211;
     SetWindowPos(hwnd, NULL, nx, ny, w, h, 0);
     input_pump();                        /* WM_MOVE is delivered, not waited on */
 
     expect(config()->remember_position == 1, "remember-position is not true by default");
+    expect(config_window_position_known() == 1, "moving the window did not record a position");
     expect(config()->window_x == nx && config()->window_y == ny,
            "moving the window to %d,%d stored %d,%d",
            nx, ny, config()->window_x, config()->window_y);
@@ -660,8 +668,10 @@ static void t1_10_window_position(void)
     expect(config()->window_x == -1 && config()->window_y == -1,
            "remember-position=false kept the position at %d,%d",
            config()->window_x, config()->window_y);
-    expect(strstr(config_serialize(), "window-x=-1") != NULL,
-           "the saved file still carries a position");
+    expect(config_window_position_known() == 0,
+           "remember-position=false still claims a remembered position");
+    expect(strstr(config_serialize(), "window-x") == NULL,
+           "the serialised config still carries a position after forgetting it");
     config_save();
 
     /* Moving the window now leaves the config untouched. */
@@ -679,6 +689,206 @@ static void t1_10_window_position(void)
     window_create();
 }
 
+/* --------------------------------------------------------------- T1.12 */
+
+/* The window geometry - position and size - is part of the config. */
+static void t1_12_window_size(void)
+{
+    start_config("t1-12.ini");
+
+    HWND hwnd = window_handle();
+    expect(hwnd != NULL, "there is no window to resize");
+    if (!hwnd) return;
+
+    UINT dpi = window_dpi();
+    const int lw = 1024, lh = 720;
+
+    window_set_client_size(dpi_scale(lw, dpi), dpi_scale(lh, dpi));
+    input_pump();
+
+    expect(config()->logical_w == lw && config()->logical_h == lh,
+           "resizing the window to %dx%d logical recorded %dx%d",
+           lw, lh, config()->logical_w, config()->logical_h);
+    expect(config_dirty() == 1, "resizing the window did not mark the config dirty");
+    expect(config_save() == 1, "the new window size was not written");
+
+    /* Fullscreen is the monitor's geometry, not the window's: entering it must
+       not overwrite the remembered size or position. */
+    int saved_w = config()->logical_w, saved_h = config()->logical_h;
+    int saved_x = config()->window_x, saved_y = config()->window_y;
+
+    window_set_fullscreen(1);
+    input_pump();
+    expect(window_is_fullscreen() == 1, "the fullscreen test could not enter fullscreen");
+    expect(config()->logical_w == saved_w && config()->logical_h == saved_h,
+           "fullscreen recorded the monitor size as %dx%d",
+           config()->logical_w, config()->logical_h);
+    expect(config()->window_x == saved_x && config()->window_y == saved_y,
+           "fullscreen stored the window origin as %d,%d",
+           config()->window_x, config()->window_y);
+
+    window_set_fullscreen(0);
+    input_pump();
+
+    /* Reload and rebuild: the window opens at the remembered size. */
+    config_reset();
+    expect(config_load_file(config_path()) == 1, "the size file did not reload");
+    expect(config()->logical_w == saved_w && config()->logical_h == saved_h,
+           "the remembered size came back as %dx%d",
+           config()->logical_w, config()->logical_h);
+
+    window_close();
+    expect(window_create() == 1, "the window could not be recreated: %s",
+           util_last_error());
+    int cw, ch;
+    window_get_client_size(&cw, &ch);
+    expect(cw == dpi_scale(saved_w, window_dpi()) && ch == dpi_scale(saved_h, window_dpi()),
+          "a recreated window has a %dx%d client area, expected %dx%d",
+          cw, ch, dpi_scale(saved_w, window_dpi()), dpi_scale(saved_h, window_dpi()));
+
+    /* Leaving remembering off stops recording, but keeps the last size. */
+    config_set_bool("remember-position", 0);
+    config_save();                                  /* the switch itself is a change */
+    window_set_client_size(dpi_scale(500, window_dpi()), dpi_scale(400, window_dpi()));
+    input_pump();
+    expect(config()->logical_w == saved_w && config()->logical_h == saved_h,
+           "a resize was recorded while remember-position was off (%dx%d)",
+           config()->logical_w, config()->logical_h);
+    expect(config_dirty() == 0, "resizing while remembering is off marked the config dirty");
+
+    config_reset();
+    window_close();
+    window_create();
+}
+
+/* --------------------------------------------------------------- T1.13 */
+
+/* A remembered position may legitimately be negative: the placeholder default
+   (-1) must not be confused with a real coordinate. */
+static void t1_13_negative_position(void)
+{
+    start_config("t1-13.ini");
+
+    expect(config_window_position_known() == 0, "a fresh config should not know a position");
+
+    config_note_window_position(-300, -150);
+    expect(config_window_position_known() == 1, "note_window_position did not record the origin");
+    expect(config()->window_x == -300 && config()->window_y == -150,
+           "the origin was stored as %d,%d", config()->window_x, config()->window_y);
+    expect(config_dirty() == 1, "a new position did not mark the config dirty");
+
+    const char* text = config_serialize();
+    expect(strstr(text, "window-x=-300") != NULL, "the position serialised as '%s'", text);
+
+    config_save();
+    config_reset();
+    expect(config_load_file(config_path()) == 1, "the position file did not reload");
+    expect(config_window_position_known() == 1, "the reloaded position is not flagged as known");
+    expect(config()->window_x == -300 && config()->window_y == -150,
+           "the negative position came back as %d,%d",
+           config()->window_x, config()->window_y);
+
+    /* Re-noting the same origin is not a change. */
+    config_note_window_position(-300, -150);
+    expect(config_dirty() == 0, "re-noting the same position marked the config dirty");
+
+    config_reset();
+}
+
+/* --------------------------------------------------------------- T1.14 */
+
+static void t1_14_comments_and_bom(void)
+{
+    start_config("t1-14.ini");
+
+    const char* text =
+        "\xEF\xBB\xBF"                                   /* UTF-8 BOM           */
+        "# window-x = 12 was commented out by hand\n"    /* '=' inside a comment*/
+        "  ; checker-tile = 99, keep it off\n"
+        "zoom-step = 0.2    ; inline comment\n"
+        "bar-background = #223344 # trailing hash\n"
+        "font-size=22\n";
+
+    write_ini(config_path(), text);
+    expect(config_load_file(config_path()) == 1, "the file did not load");
+    expect(config_warning_count() == 0, "a clean file produced %d warnings",
+           config_warning_count());
+
+    expect(config()->zoom_step == 0.2, "zoom-step is %g", config()->zoom_step);
+    expect(config()->checker_tile == 16, "the commented-out key changed checker-tile to %d",
+           config()->checker_tile);
+    expect(config()->bar_bg[0] == 0x22 && config()->bar_bg[1] == 0x33 &&
+           config()->bar_bg[2] == 0x44,
+           "bar-background parsed as %02x%02x%02x",
+           config()->bar_bg[0], config()->bar_bg[1], config()->bar_bg[2]);
+    expect(config()->font_size == 22, "font-size is %d", config()->font_size);
+    expect(config_window_position_known() == 0,
+           "a comment mentioning window-x recorded a position");
+
+    config_reset();
+}
+
+/* --------------------------------------------------------------- T1.15 */
+
+static void t1_15_values_that_do_not_fit(void)
+{
+    start_config("t1-15.ini");
+
+    /* A number outside the int range must be rejected, not silently wrapped. */
+    expect(config_set_int("window-x", 9999999999LL) == 0,
+           "window-x = 9999999999 was accepted");
+    expect(config()->window_x == -1, "window-x became %d after an overflow",
+           config()->window_x);
+    expect(config_set_int("window-width", 2147483648LL) == 0,
+           "window-width = 2147483648 was accepted");
+    expect(config()->logical_w == 800, "window-width became %d", config()->logical_w);
+
+    /* An empty string is not a font name. */
+    expect(config_set("font", "") == 0, "an empty font name was accepted");
+    expect(config()->font_name && strcmp(config()->font_name, "Consolas") == 0,
+           "the font became '%s'", config()->font_name ? config()->font_name : "");
+    expect(config_set("ui-font", "   ") == 0, "a whitespace-only font name was accepted");
+
+    /* The visibility enum is validated like every other enum. */
+    expect(config_set("control-bar-visibility", "always") == 1,
+           "control-bar-visibility=always was rejected");
+    expect(config()->bar_visibility == BAR_ALWAYS, "bar_visibility is %d",
+           config()->bar_visibility);
+    expect(config_set("control-bar-visibility", "sometimes") == 0,
+           "an invalid visibility mode was accepted");
+    expect(config()->bar_visibility == BAR_ALWAYS,
+           "the rejected visibility mode changed bar_visibility to %d",
+           config()->bar_visibility);
+
+    expect(config_warning_count() == 5, "5 rejected values produced %d warnings",
+           config_warning_count());
+    expect(config_dirty() == 1, "the accepted change did not mark the config dirty");
+
+    config_reset();
+}
+
+/* --------------------------------------------------------------- T1.16 */
+
+/* Recreating the window must not accumulate GDI objects. */
+static void t1_16_window_recreation_leak(void)
+{
+    size_t before = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
+
+    window_close();
+    config_reset();
+    window_create();
+    window_close();
+    config_reset();
+    window_create();
+
+    size_t after = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
+    expect(after <= before, "two window recreations leaked %zu GDI objects",
+           after - before);
+
+    /* The new window is the one the remaining tests use. */
+    expect(window_handle() != NULL, "the suite ended without a window");
+}
+
 /* ------------------------------------------------------------ registration */
 
 void register_phase1_tests(void)
@@ -694,4 +904,9 @@ void register_phase1_tests(void)
     test_register("T1.9",  "keyboard bindings come from the config",   t1_9_bindings_remap);
     test_register("T1.10", "window position is remembered",            t1_10_window_position);
     test_register("T1.11", "invalid input changes nothing and warns",  t1_11_invalid_input_changes_nothing);
+    test_register("T1.12", "window size is remembered",                t1_12_window_size);
+    test_register("T1.13", "a negative position round-trips",          t1_13_negative_position);
+    test_register("T1.14", "BOM and comment lines are parsed",         t1_14_comments_and_bom);
+    test_register("T1.15", "values that do not fit are rejected",      t1_15_values_that_do_not_fit);
+    test_register("T1.16", "recreating the window leaks no GDI objects",t1_16_window_recreation_leak);
 }
