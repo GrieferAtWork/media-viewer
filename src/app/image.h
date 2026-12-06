@@ -32,7 +32,8 @@ size_t image_byte_count(const Image* im);
    cannot deliver 4 bytes per pixel has to expand it before calling this. */
 int    image_set(Image* im, int w, int h, unsigned char* rgba);
 
-/* Allocate a zeroed RGBA buffer for w x h. */
+/* Give an empty image a zeroed RGBA buffer of w x h. An image that already has
+   pixels is resized with image_reuse, which releases the buffer it held. */
 int    image_alloc(Image* im, int w, int h);
 
 /* Make the image exactly w x h, keeping the existing buffer when the size

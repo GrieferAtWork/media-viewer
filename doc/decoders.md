@@ -15,9 +15,11 @@ typedef struct Image {
 `image_set()` adopts a decoder's heap buffer - it must be exactly `w*h*4` bytes,
 so a format with fewer channels is expanded before the call. Ownership moves to the
 `Image`; on failure the buffer is freed and the image stays empty.
-`image_alloc()` allocates a zeroed RGBA buffer, `image_reuse()` sizes an existing
-image (keeping the buffer when the dimensions are unchanged, so a streaming loop
-refills one buffer), `image_copy()` duplicates pixels into the caller's buffer,
+`image_alloc()` gives an empty image a fresh zeroed RGBA buffer. A caller that
+refills an image it already owns - a raster paint, a streaming loop - uses
+`image_reuse()`, which sizes the image and keeps the buffer when the dimensions
+are unchanged. `image_copy()` duplicates pixels into the caller's buffer,
+releasing whatever it held,
 `image_px()` reads one pixel, `image_is_valid()` is true only for a non-empty
 buffer, `image_byte_count()` is `w*h*4`. There is no maximum size: everything is
 sized from the decoded dimensions. The struct carries pixels only - no channel

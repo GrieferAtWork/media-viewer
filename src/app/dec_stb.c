@@ -68,7 +68,7 @@ typedef struct StbCtx {
     MediaFormat format;      /* the format the probe routed this file to */
     FILE*       file;        /* left open: stb reads the bytes as it decodes */
     int         w, h;        /* geometry read from the header */
-    int         streaming;   /* LoaderOptions, clamped by what the stream allows */
+    int         streaming;   /* LoaderOptions.stream_frames: the caller streams frames */
     Image       frame0;      /* decoded frame 0, owned by the context until handed over */
 } StbCtx;
 

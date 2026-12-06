@@ -497,7 +497,7 @@ static LoadStatus seq_raster(const LoaderCtx* ctx_, Image* out, const RasterRequ
     const SeqCtx* c = (const SeqCtx*)ctx_;
     if (!c || !out || !req || req->dst_w <= 0 || req->dst_h <= 0) return LOAD_ERROR;
 
-    if (!image_alloc(out, req->dst_w, req->dst_h)) return LOAD_ERROR;
+    if (!image_reuse(out, req->dst_w, req->dst_h)) return LOAD_ERROR;
 
     unsigned char zoom_value = (unsigned char)(req->zoom * 50.0);
     for (int y = 0; y < req->dst_h; ++y) {
@@ -556,7 +556,7 @@ static void t4_21_a_frame_sequence_ends_with_load_end(void)
         if (st == LOAD_END) break;
         expect(st == LOAD_OK, "next() returned %d", (int)st);
         expect(fi.index == delivered, "next() delivered frame %d as number %d",
-               fi.index, delivered + 1);
+               fi.index, delivered);
         expect(fi.delay_ms == 100 + fi.index * 50, "frame %d has a %d ms delay",
                fi.index, fi.delay_ms);
         ++delivered;
