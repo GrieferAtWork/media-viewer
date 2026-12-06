@@ -4,80 +4,81 @@
 #include "definc.h"
 //
 
+#include "clock.h"
 #include "image.h"
 #include "loader.h"
 #include "loaderthread.h"
-#include "clock.h"
 
 /* --------------------------------------------------------------------------
-    anim.c - playing the animation that is on screen.
+   anim.c - playing one animation: an object per animated item.
 
-    The clock ticks on the UI thread and the loader thread decodes: a tick feeds
-    the frame accumulator and wakes the pump, the pump produces one frame and
-    nudges the window, and the composite picks that frame up in the same pass
-    that paints it.
+   The object is opaque: its whole struct lives in anim.c and every field of it
+   is private.
 
-    | shape    | frames in memory                                   |
-    |----------|----------------------------------------------------|
-    | streamed | the context's frame 0 + the frame on screen        |
-    | cached   | one buffer per frame, filled as the file is read   |
+   References. anim_create returns an object with one reference, the owner's
+   (media.c). A caller that uses the object across a call takes a temporary
+   reference with anim_retain and hands it back with anim_release; the object and
+   every buffer it owns are freed when the last reference goes. media_getanim
+   hands out the owner's pointer without a reference: UI thread only, and valid
+   only while media.c still holds the item.
 
-    Playback owns the item's Clock: it runs while the item plays and is deleted
-    the moment it is paused or the item stops being an animation, so a paused
-    animation uses no CPU. A frame whose delay is FRAME_DELAY_FOREVER never ends:
-    the item opens paused, gets no clock, and cannot be played.
-    -------------------------------------------------------------------------- */
+   Threads.
+   - the UI thread creates the object, retires it, ticks the clock, seeks and
+     harvests;
+   - the loader thread pumps: it is the only decoder, and it holds a reference
+     for the length of a pump pass, so a buffer is never freed while a decode is
+     running.
 
-/* Takes over the stage's open context. Does nothing for a still image, a
-   preview stage or media with a single frame; what the stage still owns is
-   released by loader_clear_stage. */
-void anim_open(MediaStage* stage, Image* display, bool start_playing);
-void anim_close(void);
+   Buffers. While the object lives it owns the pixels of the item: a streamed run
+   keeps the buffer the screen shows plus the pump's decode slot, a cached run
+   one buffer per frame (the screen views one of them). anim_retire takes the
+   screen's buffer into the object, so media.c stops touching it; the memory goes
+   with the last reference.
 
-/* The loader thread's playback pump: decodes the frame the accumulator asked
-   for, one at a time, until nothing is outstanding. */
-void anim_pump(void);
+   Playback owns the item's clock: the UI thread arms it on the app window, and
+   anim_tick feeds the accumulator the pump decodes against.
+   -------------------------------------------------------------------------- */
 
-/* Put the frame the pump delivered on screen. Returns true when one was there.
-   Called by the UI thread inside its composite pass. */
-bool anim_harvest(Image* display);
+typedef struct Anim Anim;
+
+/* The playback object for `stage`, whose first frame is already in `display`.
+   NULL when the stage carries no animation. The caller owns the one reference. */
+Anim* anim_create(MediaStage* stage, Image* display, bool start_playing);
+
+/* Reference counting: the release that drops the last reference frees the
+   object and every buffer it owns. */
+Anim* anim_retain(Anim* anim);    // [lock]
+void  anim_release(Anim* anim);   // [lock]
+
+/* The UI thread: the item leaves the screen. The clock stops and the buffer the
+   screen showed belongs to the object until it is freed. */
+void  anim_retire(Anim* anim);    // [lock]
+
+/* The loader thread: decode frames while the accumulator has one to ask for. */
+void  anim_pump(Anim* anim);      // [lock]
+
+/* The UI thread: the frame the pump produced lands on the screen. */
+bool  anim_harvest(Anim* anim);   // [lock]
+
+bool  anim_active(Anim* anim);    // [lock]
+bool  anim_playing(Anim* anim);   // [lock]
+bool  anim_playable(Anim* anim);  // [lock]
+Clock* anim_clock(Anim* anim);    // [lock]
+void  anim_set_playing(Anim* anim, bool playing);  // [lock]
+void  anim_toggle(Anim* anim);                    // [lock]
+void  anim_tick(Anim* anim, int delta_ms);        // [lock]
+void  anim_seek(Anim* anim, int index);           // [lock]
+void  anim_step(Anim* anim, int direction);       // [lock]
+
+/* ------------------------------------------------------------- for the tests */
 
 /* true once the pump has produced every frame the clock asked for and the
-   delivered frame is on screen. Blocks on an event; timeout_ms bounds the wait. */
-bool test_anim_wait_quiet(int timeout_ms);
+   delivered frame is on screen. */
+bool test_anim_wait_quiet(Anim* anim, int timeout_ms);   // [lock]
+int  test_anim_frame_count(Anim* anim);                  // [lock]
+int  test_anim_frame_index(Anim* anim);                  // [lock]
+int  test_anim_frame_delay(Anim* anim);                  // [lock]
+bool test_anim_streaming(Anim* anim);                    // [lock]
+int  test_anim_playback_buffers(Anim* anim);             // [lock]
 
-/* Releases contexts the pump never got to. Runs when the loader thread is gone. */
-void anim_close_pending(void);
-
-bool anim_active(void);
-bool anim_playing(void);
-void anim_set_playing(bool playing);
-void anim_toggle(void);
-
-/* The clock playback owns: NULL while nothing plays. */
-Clock* anim_clock(void);
-
-/* true when the animation on screen can be started and stopped. A media whose
-   frames never end - an icon's resolutions - has no play state at all: it is
-   shown paused and cannot be unpaused. */
-bool anim_playable(void);
-
-int  test_anim_frame_count(void);
-int  test_anim_frame_index(void);
-int  test_anim_frame_delay(void);     /* ms the frame on screen is held    */
-bool test_anim_streaming(void);
-/* Pixel buffers playback itself holds: the frame on screen plus the pump's
-   delivery slot when streamed, one Image per cached frame when a full load.
-   The decoder context's canvas and its retained frame 0 are not counted. */
-int  test_anim_playback_buffers(void);
-
-/* Frame moves. anim_step wraps around the ends; anim_seek clamps to the range.
-   Both work while paused and leave the playing state untouched. */
-void anim_step(int direction);
-void anim_seek(int index);
-
-/* One clock tick: the frame accumulator advances by delta_ms and the pump is
-   woken to produce what that time covers. */
-void anim_tick(int delta_ms);
-
-#endif
+#endif /* APP_ANIM_H */

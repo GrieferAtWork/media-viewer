@@ -343,7 +343,7 @@ static void t7_21_pause_survives_preview_promotion(void)
     expect(id != NULL, "the request was not queued");
     expect(test_loader_wait_first_frame(media_loader(), id, 2000), "the animation handed over no frame");
     ui_invalidate();
-    expect(anim_active(), "the animation did not open");
+    expect(anim_active(media_getanim()), "the animation did not open");
 
     test_ui_click_button(ui_bar_control(SLOT_PLAYPAUSE));
     expect(!ui_bar_playing(), "the pause was not recorded");

@@ -128,7 +128,7 @@ typedef struct LoaderThread {
 bool loader_thread_init(LoaderThread* loader);
 void loader_thread_fini(LoaderThread* loader);
 
-DWORD test_loader_thread_id(LoaderThread* loader);             /* its thread id, 0 while down */
+DWORD test_loader_thread_id(LoaderThread* loader);             // [lock]  its thread id, 0 while down
 
 /* Wake the loader thread so it runs its playback pump. Nothing else on the UI
    thread decodes a frame. */

@@ -168,8 +168,8 @@ static void t6_41_each_kind_uses_its_own_configs(void)
     /* A half-size view of a 100x100 media: every screen cell covers more than
        one source pixel, so nearest and area-average disagree. */
     Frame* f = test_scene("noisy.gif", 200, 200);
-    test_anim_wait_quiet(2000);
-    anim_set_playing(false);
+    test_anim_wait_quiet(media_getanim(), 2000);
+    anim_set_playing(media_getanim(), false);
     test_transform_set_mode(media_view(), ZOOM_HUNDRED);
     transform_zoom_ratio(media_view(), 1, 2);
     MediaRect r = test_display_rect();

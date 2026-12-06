@@ -217,10 +217,10 @@ void input_execute_command(Command cmd)
             ui_bar_toggle_play_pause();
             break;
         case CMD_PREV_FRAME:
-            anim_step(-1);
+            anim_step(media_getanim(), -1);
             break;
         case CMD_NEXT_FRAME:
-            anim_step(1);
+            anim_step(media_getanim(), 1);
             break;
         case CMD_VOLUME_UP:
             ui_bar_volume_step(UI_BAR_VOLUME_STEP);

@@ -8,6 +8,7 @@
 #include "image.h"
 #include "mediatype.h"
 #include "loaderthread.h"
+#include "anim.h"
 #include "textview.h"
 #include "transform.h"
 #include "media_refine.h"
@@ -94,6 +95,14 @@ ViewOrder*    media_view_order(void);
 /* The decode thread this module owns. Its members are private to
    loaderthread.c; every request, stage and wait works on this object. */
 LoaderThread* media_loader(void);
+
+/* The playback object for the animation on screen - one object per animated
+   item, its members private to anim.c. `media_getanim` is the UI thread's
+   handle: no reference attached, and valid only while media.c still holds the
+   item. `media_getanimref` hands out the same object with a reference that the
+   caller must give back with anim_release. */
+Anim*         media_getanim(void);
+Anim*         media_getanimref(void);   // [lock]
 
 /* The Scintilla pane this module owns for the text side of the unit on screen,
    or NULL while no pane object exists. It is created when a document arrives

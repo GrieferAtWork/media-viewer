@@ -101,7 +101,7 @@ soon as the app itself starts calling it.
 | `src/app/vieworder.c` | the `ViewOrder` object: its list, cursor, waits and name filter (see `doc/vieworder.md`) |
 | `src/app/vieworder_explorer.c` | the Explorer enumeration that fills the view-order, and selecting a file in the originating view |
 | `src/app/stream.c` | the `ByteSource` a decoder reads through: one handle per file, head-prefix replay, `source_seek`/`source_pos` (see `doc/decoders.md`) |
-| `src/app/anim.c` | animation playback: frame cursor, clock, looping, residency (see `doc/anim.md`) |
+| `src/app/anim.c` | the opaque `Anim` object: one per animated item, its reference count, frame cursor, clock, looping and residency (see `doc/anim.md`) |
 | `src/app/loader.h` | the decode interface: `LoadStatus`, entry-point typedefs, `LoaderInfo`, `FrameInfo`, `RasterRequest` (see `doc/loader.md`) |
 | `src/app/loader.c` | handler registry: routing and capabilities (see `doc/loader.md`) |
 | `src/app/image.c` | one decoded still image: heap BGRA + its error string (see `doc/decoders.md`) |

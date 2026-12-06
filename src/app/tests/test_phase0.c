@@ -14,6 +14,7 @@
 #include "../config.h"
 #include "../input.h"
 #include "../anim.h"
+#include "../media.h"
 #include "../clock.h"
 #include "../stubs.h"
 #include "../util.h"
@@ -550,7 +551,7 @@ static void clock_tick(void* ctx, int delta_ms)
 
 static void t0_8_clock_and_stubs(void)
 {
-    expect(!test_clock_exists(anim_clock()),
+    expect(!test_clock_exists(anim_clock(media_getanim())),
            "a playback clock exists before anything plays (idle CPU would not be 0)");
 
     Clock clock;

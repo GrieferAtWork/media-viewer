@@ -3,7 +3,6 @@
 
 #include "anim.h"
 
-#include <string.h>
 #include "clock.h"
 #include "config.h"
 #include "image.h"
@@ -13,100 +12,67 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-    Playing the animation on screen.
+   The whole object is private to this file. The helpers below take the object
+   and never lock: they run while the caller holds `_lock`.
+   -------------------------------------------------------------------------- */
 
-    The clock ticks on the UI thread; every frame is produced on the loader
-    thread. A tick feeds the frame accumulator and wakes the pump; the pump
-    decodes the frame the accumulator asked for, puts it in the delivery slot
-    and nudges the window. The composite picks the delivered frame up in the
-    same pass that paints it, so the UI thread never touches a decoder.
+struct Anim {
+    SRWLOCK       _lock;
+    int           _refs;               /* [lock(_lock)] holders: media.c, a pump pass */
+    bool          _retired;            /* [lock(_lock)] the item left the screen   */
 
-    | shape    | frame buffers playback holds                       |
-    |----------|----------------------------------------------------|
-    | streamed | the frame on screen + the pump's delivery slot     |
-    | cached   | one buffer per frame, filled as the file is read   |
+    const Loader* _loader;             /* [1..1]                                   */
+    LoaderCtx*    _decode_context;     /* [0..1] [lock(_lock)]                     */
+    bool          _decoding;           /* [lock(_lock)] a pump pass is reading a frame */
 
-    A streamed context is kept open and pulls one frame at a time; looping
-    calls first(), which rewinds and repaints frame 0. A cached run keeps every
-    frame it has read, so a frame already in the cache is served without
-    touching the file.
+    int           _frame_count;        /* frames of the item                       */
+    int           _declared_loops;
+    int           _passes_left;        /* 0: forever                               */
+    int           _current_frame;
+    int           _current_delay_ms;
+    int           _dwell_ms;           /* milliseconds the pump has accumulated    */
+    int           _requested_frame;    /* -1: nothing asked for                    */
+    int           _delivered_frame;    /* -1: nothing waiting for the harvest      */
+    int           _delivered_delay_ms;
+    bool          _playing;
+    bool          _run_finished;
 
-    The pump owns the decoder context. Closing one is queued and carried out
-    by the pump, so no decoder call ever happens on the UI thread.
+    Image*        _display;            /* [0..1] [valid_if(!_retired)] the screen  */
+    Image         _screen_buffer;      /* the display's pixels once retired        */
+    Image         _decode_slot;        /* the pump's own decode target             */
 
-    The clock exists only while the item plays: playback owns the Clock object,
-    creates it on play and deletes it on pause, at the end of a finite run and on
-    media_clear.
-    -------------------------------------------------------------------------- */
+    Image*        _cached_frames;      /* [0..1] one Image per frame (cached runs) */
+    int*          _cached_delays;      /* [valid_if(_cached_frames)]               */
+    int           _cache_capacity;
+    int           _cache_filled;
 
-typedef struct Anim {
-    const Loader* loader;
-    LoaderCtx*    ctx;            /* the open decoder; NULL once it is closed  */
-    int           generation;     /* changes with every open and close          */
-    bool          pumping;        /* the pump is inside a decode                */
+    Clock         _clock;
+    bool          _clock_is_armed;
+    HANDLE        _quiet_event;        /* manual-reset: set when the pump is idle  */
+};
 
-    Image*        frames;         /* cached: one owned buffer per frame         */
-    int*          delays;         /* cached: hold time of each frame, ms        */
-    int           cap;            /* entries frames/delays can hold             */
-    int           filled;         /* frames the cache holds                     */
+static bool frames_are_cached(Anim* anim) { return anim->_cached_frames != NULL; }
 
-    int           count;          /* frames in the file; 0 while unknown        */
-    bool          open;           /* playback owns an item's frames             */
-    int           loops;          /* 0 = forever, 1 = once, N = N passes        */
-    int           passes_left;    /* 0: loop forever                            */
-    int           index;          /* the frame the screen shows                 */
-    int           delay_ms;       /* hold time of that frame                    */
-    int           dwell_ms;       /* how long it has been shown                 */
-    int           wanted;         /* >= 0: an index the pump still has to make  */
-    int           ready;          /* >= 0: a produced frame waiting for screen  */
-    int           ready_delay;    /* hold time of the frame in the slot         */
-    Image         staging;        /* streamed: the produced frame               */
-
-    bool          playing;
-    bool          finished;       /* a finite run reached its last frame        */
-    Image*        display;        /* the buffer the screen shows                */
-    Clock*        clock;          /* the playback clock       [0..1]
-                                     [lock(PRIVATE("UI thread"))]              */
-} Anim;
-
-/* A context the pump has to release. */
-typedef struct CtxClose {
-    LoaderCtx*       ctx;
-    const Loader*    loader;
-    struct CtxClose* next;
-} CtxClose;
-
-static Anim             g_anim;
-static Clock            g_clock;        /* playback's clock: g_anim.clock points
-                                           at it while it runs                   */
-static CtxClose*        g_close_head;
-static CRITICAL_SECTION g_anim_lock;
-static HANDLE           g_quiet_event;    /* manual reset: the pump is idle    */
-static bool             g_anim_ready = false;
-
-static void anim_lock_prepare(void)
+/* How long frame `index` is held. */
+static int frame_delay(Anim* anim, int index)
 {
-    if (g_anim_ready) return;
-    InitializeCriticalSection(&g_anim_lock);
-    g_quiet_event = CreateEvent(NULL, TRUE, TRUE, NULL);
-    g_anim_ready = true;
-}
-
-static bool anim_caching(void) { return g_anim.frames != NULL; }
-
-static int frame_delay(int index)
-{
-    int d = anim_caching() ? (index < g_anim.filled ? g_anim.delays[index]
-                                                    : g_anim.delay_ms)
-                           : g_anim.delay_ms;
+    int d = frames_are_cached(anim)
+            ? (index < anim->_cache_filled ? anim->_cached_delays[index]
+                                          : anim->_current_delay_ms)
+            : anim->_current_delay_ms;
     return d > 0 ? d : 1;
 }
 
-/* The clock hands its delta to the frame accumulator: the pump does the work. */
-static void anim_clock_tick(void* ctx, int delta_ms)
+/* The frame after the one the pump is at; -1 when the run is over. */
+static int next_frame_index(Anim* anim)
 {
-    (void)ctx;
-    anim_tick(delta_ms);
+    if (anim->_frame_count == 0 || anim->_current_frame + 1 < anim->_frame_count)
+        return anim->_current_frame + 1;
+
+    if (anim->_passes_left == 0) return 0;
+    if (anim->_passes_left > 1) { --anim->_passes_left; return 0; }
+    anim->_run_finished = true;
+    return -1;
 }
 
 /* The number of passes left for a finite run; 0 loops forever. */
@@ -116,102 +82,110 @@ static int passes_of(int loops)
     return loops > 0 ? loops : 0;
 }
 
-static void start_clock(void)
+/* The clock ticks on the UI thread and hands its delta to the accumulator: the
+   pump does the decoding. */
+static void anim_clock_tick(void* ctx, int delta_ms)
 {
-    if (!g_anim.clock) {
-        clock_init(&g_clock, anim_clock_tick, NULL);
-        g_anim.clock = &g_clock;
+    anim_tick((Anim*)ctx, delta_ms);
+}
+
+static void clock_start(Anim* anim)
+{
+    if (!anim->_clock_is_armed) {
+        clock_init(&anim->_clock, anim_clock_tick, anim);
+        anim->_clock_is_armed = true;
     }
-    clock_set_interval(g_anim.clock, frame_delay(g_anim.index));
-    clock_resume(g_anim.clock);
+    clock_set_interval(&anim->_clock, frame_delay(anim, anim->_current_frame));
+    clock_resume(&anim->_clock);
 }
 
-static void stop_clock(void)
+/* The clock is finished where it is: deleting it is the UI thread's job, and
+   this runs on the UI thread. */
+static void clock_stop(Anim* anim)
 {
-    if (!g_anim.clock) return;
-    clock_fini(g_anim.clock);
-    g_anim.clock = NULL;
+    if (!anim->_clock_is_armed) return;
+    clock_fini(&anim->_clock);
+    anim->_clock_is_armed = false;
 }
 
-/* Release the contexts the UI thread handed over. The list is pushed by the UI
-   thread and popped here, so the swap happens under the playback lock; a queue
-   only exists once that lock is live. */
-static void drain_closed_contexts(void)
+/* The last reference: nothing else can reach the object, so every buffer it
+   owns goes here. Runs on the UI thread or on the loader thread, never while a
+   decode is running. */
+static void anim_destroy(Anim* anim)
 {
-    if (!g_anim_ready) return;
-
-    EnterCriticalSection(&g_anim_lock);
-    CtxClose* head = g_close_head;
-    g_close_head = NULL;
-    LeaveCriticalSection(&g_anim_lock);
-
-    while (head) {
-        CtxClose* n = head;
-        head = n->next;
-        if (n->loader && n->ctx) n->loader->close(n->ctx);
-        free(n);
+    if (anim->_cached_frames) {
+        for (int i = 0; i < anim->_cache_filled; ++i)
+            image_free(&anim->_cached_frames[i]);
+        free(anim->_cached_frames);
     }
+    free(anim->_cached_delays);
+    image_free(&anim->_decode_slot);
+    image_free(&anim->_screen_buffer);
+    if (anim->_decode_context && anim->_loader) anim->_loader->close(anim->_decode_context);
+    if (anim->_quiet_event) CloseHandle(anim->_quiet_event);
+    free(anim);
 }
 
-static void queue_close(LoaderCtx* ctx, const Loader* loader)
-{
-    CtxClose* n = (CtxClose*)malloc(sizeof(CtxClose));
-    if (!n) { if (loader && ctx) loader->close(ctx); return; }
-    n->ctx    = ctx;
-    n->loader = loader;
+/* ------------------------------------------------------ taking the item over */
 
-    EnterCriticalSection(&g_anim_lock);
-    n->next      = g_close_head;
-    g_close_head = n;
-    LeaveCriticalSection(&g_anim_lock);
-}
-
-/* Grow the cache until frame `index` is in it. LOAD_END: the file has no more
-   frames; LOAD_ERROR: the decoder failed. */
-static LoadStatus cache_reach(int index, LoaderCtx* ctx)
+/* Grow the cache until frame `index` is in it. The loader thread only. */
+static LoadStatus cache_reach(Anim* anim, int index, LoaderCtx* ctx)
 {
-    while (g_anim.filled <= index) {
+    while (anim->_cache_filled <= index) {
         if (!ctx) return LOAD_ERROR;
 
-        if (g_anim.filled == g_anim.cap) {
-            int bigger = g_anim.cap * 2;
-            Image* nc = (Image*)realloc(g_anim.frames, (size_t)bigger * sizeof(Image));
-            int*   nd = (int*)realloc(g_anim.delays, (size_t)bigger * sizeof(int));
+        AcquireSRWLockExclusive(&anim->_lock);
+        if (anim->_cache_filled == anim->_cache_capacity) {
+            int bigger = anim->_cache_capacity * 2;
+            Image* nc = (Image*)realloc(anim->_cached_frames,
+                                        (size_t)bigger * sizeof(Image));
+            int*   nd = (int*)realloc(anim->_cached_delays,
+                                      (size_t)bigger * sizeof(int));
             if (!nc || !nd) {
-                if (nc) g_anim.frames = nc;
-                if (nd) g_anim.delays = nd;
+                if (nc) anim->_cached_frames  = nc;
+                if (nd) anim->_cached_delays  = nd;
+                anim->_cache_capacity = bigger;
+                ReleaseSRWLockExclusive(&anim->_lock);
                 util_set_error("out of memory for the frames of the animation");
                 return LOAD_ERROR;
             }
-            g_anim.frames = nc;
-            g_anim.delays = nd;
-            for (int i = g_anim.cap; i < bigger; ++i) image_init(&g_anim.frames[i]);
-            g_anim.cap = bigger;
+            anim->_cached_frames  = nc;
+            anim->_cached_delays  = nd;
+            for (int i = anim->_cache_capacity; i < bigger; ++i)
+                image_init(&anim->_cached_frames[i]);
+            anim->_cache_capacity = bigger;
         }
+        int slot = anim->_cache_filled;
+        ReleaseSRWLockExclusive(&anim->_lock);
 
         FrameInfo fi;
-        fi.index    = g_anim.filled;
+        fi.index    = slot;
         fi.delay_ms = 0;
-        LoadStatus st = g_anim.loader->next(ctx, &g_anim.frames[g_anim.filled],
+        LoadStatus st = anim->_loader->next(ctx, &anim->_cached_frames[slot],
                                            &fi, NULL, NULL);
         if (st != LOAD_OK) return st;
-        g_anim.delays[g_anim.filled] = fi.delay_ms;
-        ++g_anim.filled;
+
+        AcquireSRWLockExclusive(&anim->_lock);
+        anim->_cached_delays[slot] = fi.delay_ms;
+        anim->_cache_filled        = slot + 1;
+        ReleaseSRWLockExclusive(&anim->_lock);
     }
     return LOAD_OK;
 }
 
-/* Frame `index` reaches the delivery slot. `ctx` is the context the pump holds. */
-static LoadStatus produce_frame(int index, LoaderCtx* ctx)
+/* Frame `index` reaches the pump's slot. The slot is playback's own buffer: the
+   screen never writes into it, so the decode is safe even if the harvest swaps
+   buffers while it runs. `ctx` is the context the pump holds. */
+static LoadStatus produce_frame(Anim* anim, int index, LoaderCtx* ctx)
 {
-    if (anim_caching()) {
-        if (index < g_anim.filled) {
-            g_anim.ready_delay = g_anim.delays[index];
+    if (frames_are_cached(anim)) {
+        if (index < anim->_cache_filled) {
+            anim->_delivered_delay_ms = anim->_cached_delays[index];
             return LOAD_OK;
         }
         if (!ctx) return LOAD_ERROR;
-        LoadStatus st = cache_reach(index, ctx);
-        if (st == LOAD_OK) g_anim.ready_delay = g_anim.delays[index];
+        LoadStatus st = cache_reach(anim, index, ctx);
+        if (st == LOAD_OK) anim->_delivered_delay_ms = anim->_cached_delays[index];
         return st;
     }
 
@@ -222,396 +196,525 @@ static LoadStatus produce_frame(int index, LoaderCtx* ctx)
     fi.delay_ms = 0;
 
     LoadStatus st;
-    if (index == 0)                      st = g_anim.loader->first(ctx, &g_anim.staging, false, &fi, NULL, NULL);
-    else if (index == g_anim.index + 1)  st = g_anim.loader->next(ctx, &g_anim.staging, &fi, NULL, NULL);
-    else if (g_anim.loader->seek)        st = g_anim.loader->seek(ctx, index, &g_anim.staging, &fi, NULL, NULL);
-    else                                 return LOAD_ERROR;
+    if (index == 0)                           st = anim->_loader->first(ctx, &anim->_decode_slot, false, &fi, NULL, NULL);
+    else if (index == anim->_current_frame + 1) st = anim->_loader->next(ctx, &anim->_decode_slot, &fi, NULL, NULL);
+    else if (anim->_loader->seek)             st = anim->_loader->seek(ctx, index, &anim->_decode_slot, &fi, NULL, NULL);
+    else                                      return LOAD_ERROR;
 
-    if (st == LOAD_OK) g_anim.ready_delay = fi.delay_ms;
+    if (st == LOAD_OK) anim->_delivered_delay_ms = fi.delay_ms;
     return st;
 }
 
-/* The frame after the one on screen; -1 when the run is over. */
-static int next_index(void)
-{
-    if (g_anim.count == 0 || g_anim.index + 1 < g_anim.count) return g_anim.index + 1;
+/* ------------------------------------------------------------- the pump */
 
-    if (g_anim.passes_left == 0) return 0;
-    if (g_anim.passes_left > 1) { --g_anim.passes_left; return 0; }
-    g_anim.finished = true;
-    return -1;
-}
-
-/* The loader thread's playback pump: runs while the accumulator has a frame
-   to ask for. */
-void anim_pump(void)
+/* The loader thread's pump: runs while the accumulator has a frame to ask for.
+   Nothing else decodes. The caller holds a reference for the whole pass. */
+void anim_pump(Anim* anim)   // [lock]
 {
-    drain_closed_contexts();
-    if (!anim_active()) return;
+    if (!anim) return;
 
     for (;;) {
         int target;
 
-        EnterCriticalSection(&g_anim_lock);
-        if (g_anim.wanted >= 0) {
-            target = g_anim.wanted;
-            g_anim.wanted = -1;
-        } else if (!g_anim.playing) {
-            SetEvent(g_quiet_event);
-            LeaveCriticalSection(&g_anim_lock);
+        AcquireSRWLockExclusive(&anim->_lock);
+        if (anim->_retired) {
+            ReleaseSRWLockExclusive(&anim->_lock);
             return;
-        } else if (g_anim.dwell_ms < frame_delay(g_anim.index)) {
-            SetEvent(g_quiet_event);
-            LeaveCriticalSection(&g_anim_lock);
+        }
+        if (anim->_requested_frame >= 0) {
+            target = anim->_requested_frame;
+            anim->_requested_frame = -1;
+        } else if (!anim->_playing) {
+            SetEvent(anim->_quiet_event);
+            ReleaseSRWLockExclusive(&anim->_lock);
+            return;
+        } else if (anim->_dwell_ms < frame_delay(anim, anim->_current_frame)) {
+            SetEvent(anim->_quiet_event);
+            ReleaseSRWLockExclusive(&anim->_lock);
             return;
         } else {
-            g_anim.dwell_ms -= frame_delay(g_anim.index);
-            target = next_index();
+            anim->_dwell_ms -= frame_delay(anim, anim->_current_frame);
+            target = next_frame_index(anim);
             if (target < 0) {
-                g_anim.playing  = false;
-                g_anim.finished = true;
-                SetEvent(g_quiet_event);
-                LeaveCriticalSection(&g_anim_lock);
-                /* The clock belongs to the UI thread: the nudge below makes the
-                   harvest delete it. */
+                anim->_playing      = false;
+                anim->_run_finished = true;
+                SetEvent(anim->_quiet_event);
+                ReleaseSRWLockExclusive(&anim->_lock);
+                /* The clock belongs to the UI thread: the nudge below deletes it. */
                 loader_nudge_frames();
                 return;
             }
         }
 
-        LoaderCtx* ctx    = g_anim.ctx;
-        int        gen    = g_anim.generation;
-        g_anim.pumping    = true;
-        LeaveCriticalSection(&g_anim_lock);
+        LoaderCtx* ctx = anim->_decode_context;
+        anim->_decoding = true;
+        ReleaseSRWLockExclusive(&anim->_lock);
 
-        LoadStatus st = produce_frame(target, ctx);
+        LoadStatus st = produce_frame(anim, target, ctx);
 
-        EnterCriticalSection(&g_anim_lock);
-        g_anim.pumping = false;
+        AcquireSRWLockExclusive(&anim->_lock);
+        anim->_decoding = false;
 
-        if (g_anim.generation != gen) {
-            /* The item changed while the frame was being read. */
-            LeaveCriticalSection(&g_anim_lock);
-            drain_closed_contexts();
+        /* The item left the screen while the frame was being read: the decode
+           wrote into buffers this object still owns, and they go with it. */
+        if (anim->_retired) {
+            ReleaseSRWLockExclusive(&anim->_lock);
             return;
         }
 
         if (st == LOAD_END) {
-            /* The file is exhausted: the count is what was read and the run
-               wraps around the start. A cached run no longer needs the decoder. */
-            g_anim.count = anim_caching() ? g_anim.filled : g_anim.index + 1;
-            if (anim_caching() && g_anim.ctx == ctx) {
-                g_anim.ctx = NULL;
-                g_anim.loader->close(ctx);
+            /* The file is exhausted: the count is what was read. The dwell that
+               asked for the missing frame is already spent, so the wrap - frame 0
+               again, or the end of a finite run - is due right now. */
+            anim->_frame_count = frames_are_cached(anim) ? anim->_cache_filled
+                                                         : anim->_current_frame + 1;
+            if (frames_are_cached(anim) && anim->_decode_context == ctx) {
+                LoaderCtx* done = anim->_decode_context;
+                anim->_decode_context = NULL;
+                anim->_loader->close(done);
             }
-            target = next_index();
-            st = target < 0 ? LOAD_END : produce_frame(target, g_anim.ctx);
+
+            int wrap = next_frame_index(anim);
+            if (wrap < 0) {
+                anim->_playing      = false;
+                anim->_run_finished = true;
+                SetEvent(anim->_quiet_event);
+                ReleaseSRWLockExclusive(&anim->_lock);
+                loader_nudge_frames();
+                return;
+            }
+            anim->_requested_frame = wrap;
+            ReleaseSRWLockExclusive(&anim->_lock);
+            continue;
         }
 
         if (st != LOAD_OK) {
-            g_anim.playing  = false;
-            g_anim.finished = true;
-            SetEvent(g_quiet_event);
-            LeaveCriticalSection(&g_anim_lock);
+            anim->_playing      = false;
+            anim->_run_finished = true;
+            SetEvent(anim->_quiet_event);
+            ReleaseSRWLockExclusive(&anim->_lock);
             loader_nudge_frames();
             return;
         }
 
         /* Every frame of a cached run is resident: the decoder is done. */
-        if (anim_caching() && g_anim.ctx && g_anim.count > 0 &&
-            g_anim.filled >= g_anim.count) {
-            LoaderCtx* done  = g_anim.ctx;
-            g_anim.ctx       = NULL;
-            g_anim.loader->close(done);
+        if (frames_are_cached(anim) && anim->_decode_context && anim->_frame_count > 0 &&
+            anim->_cache_filled >= anim->_frame_count) {
+            LoaderCtx* done = anim->_decode_context;
+            anim->_decode_context = NULL;
+            anim->_loader->close(done);
         }
 
-        g_anim.index     = target;
-        g_anim.ready     = target;
-        g_anim.delay_ms  = g_anim.ready_delay;
-        LeaveCriticalSection(&g_anim_lock);
+        anim->_current_frame    = target;
+        anim->_delivered_frame  = target;
+        anim->_current_delay_ms = anim->_delivered_delay_ms;
+        ReleaseSRWLockExclusive(&anim->_lock);
 
         loader_nudge_frames();
-        drain_closed_contexts();
-        if (!anim_active()) return;
     }
 }
 
-/* The UI thread: the frame the pump produced lands on the screen. */
-bool anim_harvest(Image* display)
+/* ------------------------------------------------------------ the harvest */
+
+/* The UI thread: the frame the pump produced lands on the screen. The lock is
+   held. */
+static bool harvest_locked(Anim* anim)
 {
-    if (!display || !g_anim_ready || !g_anim.open) return false;
+    if (!anim->_display) return false;
 
     int  index, delay, count;
-    bool ended;
+    bool ended = anim->_run_finished;
 
-    EnterCriticalSection(&g_anim_lock);
-    ended = g_anim.finished;
-    if (g_anim.ready < 0) {
-        LeaveCriticalSection(&g_anim_lock);
+    if (anim->_delivered_frame < 0) {
         /* A run that ended has no frame to deliver: its clock goes here, on the
            UI thread, and nowhere else. */
-        if (ended) stop_clock();
+        if (ended) clock_stop(anim);
         return false;
     }
-    index  = g_anim.ready;
-    delay  = g_anim.ready_delay;
-    count  = g_anim.count;
 
-    if (anim_caching()) {
-        *display = g_anim.frames[index];
+    index  = anim->_delivered_frame;
+    delay  = anim->_delivered_delay_ms;
+    count  = anim->_frame_count;
+
+    if (frames_are_cached(anim)) {
+        /* The screen views a buffer of the cache. */
+        *anim->_display = anim->_cached_frames[index];
     } else {
-        /* The delivered frame and the buffer the screen held swap: no copy. */
-        Image tmp = *display;
-        *display = g_anim.staging;
-        g_anim.staging = tmp;
+        /* The pump's slot and the screen buffer swap: no pixels are copied. The
+           slot now holds the buffer the screen used before, and the pump is the
+           only one that writes into it. */
+        Image previous = *anim->_display;
+        *anim->_display    = anim->_decode_slot;
+        anim->_decode_slot = previous;
     }
-    g_anim.ready    = -1;
-    g_anim.delay_ms = delay;
+    anim->_delivered_frame  = -1;
+    anim->_current_frame    = index;
+    anim->_current_delay_ms = delay;
 
     /* A frame that never ends has no play state: the pump holds it there. */
-    if (delay >= FRAME_DELAY_FOREVER) g_anim.playing = false;
-
-    LeaveCriticalSection(&g_anim_lock);
+    if (delay >= FRAME_DELAY_FOREVER) anim->_playing = false;
 
     if (count > 1) ui_bar_set_seek_range(0, count - 1);
     ui_bar_set_seek(index);
-    clock_set_interval(g_anim.clock, delay);
-    if (ended) stop_clock();
+    clock_set_interval(anim->_clock_is_armed ? &anim->_clock : NULL, delay);
+    if (ended) clock_stop(anim);
     media_frame_changed();
     return true;
 }
 
+bool anim_harvest(Anim* anim)   // [lock]
+{
+    if (!anim) return false;
+    AcquireSRWLockExclusive(&anim->_lock);
+    bool taken = harvest_locked(anim);
+    ReleaseSRWLockExclusive(&anim->_lock);
+    return taken;
+}
+
 /* true once the pump has produced every frame the clock asked for and the
    delivered frame is on screen. */
-bool test_anim_wait_quiet(int timeout_ms)
+bool test_anim_wait_quiet(Anim* anim, int timeout_ms)   // [lock]
 {
-    if (!anim_active()) return true;
-    anim_lock_prepare();
+    if (!anim) return true;
 
     long long left = timeout_ms > 0 ? timeout_ms : 0;
     for (;;) {
         bool busy;
 
-        EnterCriticalSection(&g_anim_lock);
-        busy = g_anim.pumping || g_anim.ready >= 0 || g_anim.wanted >= 0 ||
-               (g_anim.playing && g_anim.dwell_ms >= frame_delay(g_anim.index));
+        AcquireSRWLockExclusive(&anim->_lock);
+        if (anim->_retired) {
+            ReleaseSRWLockExclusive(&anim->_lock);
+            return true;
+        }
+        busy = anim->_decoding ||
+               anim->_delivered_frame >= 0 ||
+               anim->_requested_frame >= 0 ||
+               (anim->_playing &&
+                anim->_dwell_ms >= frame_delay(anim, anim->_current_frame));
         if (!busy) {
-            LeaveCriticalSection(&g_anim_lock);
+            ReleaseSRWLockExclusive(&anim->_lock);
             break;
         }
-        ResetEvent(g_quiet_event);
-        LeaveCriticalSection(&g_anim_lock);
+        ResetEvent(anim->_quiet_event);
+        ReleaseSRWLockExclusive(&anim->_lock);
 
         if (left <= 0) return false;
         DWORD slice = left < 100 ? (DWORD)left : 100;
-        WaitForSingleObject(g_quiet_event, slice);
+        WaitForSingleObject(anim->_quiet_event, slice);
         left -= slice;
-        anim_harvest(g_anim.display);
+        anim_harvest(anim);
     }
-    anim_harvest(g_anim.display);
+    anim_harvest(anim);
     return true;
 }
 
-void anim_tick(int delta_ms)
+/* ------------------------------------------------ creating and finishing */
+
+/* The UI thread builds the object for one item, right after the loader thread
+   handed the stage over. */
+Anim* anim_create(MediaStage* stage, Image* display, bool start_playing)
 {
-    if (!anim_active() || !g_anim.playing || delta_ms <= 0) return;
+    if (!stage || !display) return NULL;
+    if (stage->is_thumbnail) return NULL;
+    if (!loader_is_animated(stage->loader) || stage->info.frames == 1) return NULL;
+    if (!stage->ctx) return NULL;
 
-    EnterCriticalSection(&g_anim_lock);
-    g_anim.dwell_ms += delta_ms;
-    LeaveCriticalSection(&g_anim_lock);
+    Anim* anim = (Anim*)calloc(1, sizeof(Anim));
+    if (!anim) {
+        util_set_error("out of memory for the animation");
+        return NULL;
+    }
 
-    loader_wake(media_loader());
-}
-
-void anim_open(MediaStage* stage, Image* display, bool start_playing)
-{
-    anim_close();
-    if (!stage || !display) return;
-    if (stage->is_thumbnail) return;
-    if (!loader_is_animated(stage->loader) || stage->info.frames == 1) return;
-    if (!stage->ctx) return;
-
-    anim_lock_prepare();
-
-    g_anim.generation  = g_anim.generation + 1;
-    g_anim.loader      = stage->loader;
-    g_anim.ctx         = stage->ctx;      /* the pump decodes with it           */
-    stage->ctx         = NULL;
-    g_anim.count       = stage->info.frames;
-    g_anim.loops       = stage->info.loops;
-    g_anim.index       = 0;
-    g_anim.dwell_ms    = 0;
-    g_anim.delay_ms    = stage->first_delay;
-    g_anim.passes_left = passes_of(g_anim.loops);
-    g_anim.wanted      = -1;
-    g_anim.ready       = -1;
-    g_anim.ready_delay = stage->first_delay;
-    g_anim.playing     = start_playing;
-    g_anim.finished    = false;
-    g_anim.pumping     = false;
-    g_anim.display     = display;
-    image_init(&g_anim.staging);
+    anim->_refs              = 1;      /* the owner's reference */
+    anim->_quiet_event       = CreateEvent(NULL, TRUE, TRUE, NULL);
+    anim->_loader            = stage->loader;
+    anim->_decode_context    = stage->ctx;      /* the pump decodes with it */
+    stage->ctx               = NULL;
+    anim->_frame_count       = stage->info.frames;
+    anim->_declared_loops    = stage->info.loops;
+    anim->_passes_left       = passes_of(anim->_declared_loops);
+    anim->_current_frame     = 0;
+    anim->_dwell_ms          = 0;
+    anim->_current_delay_ms  = stage->first_delay;
+    anim->_requested_frame   = -1;
+    anim->_delivered_frame   = -1;
+    anim->_delivered_delay_ms = stage->first_delay;
+    anim->_playing           = start_playing;
+    anim->_run_finished      = false;
+    anim->_display           = display;         /* playback owns its buffer */
+    image_init(&anim->_decode_slot);
 
     if (stage->keep_frames) {
-        /* The frame the decode produced is the first entry of the cache. */
-        g_anim.cap    = g_anim.count > 1 ? g_anim.count : 4;
-        g_anim.frames = (Image*)calloc((size_t)g_anim.cap, sizeof(Image));
-        g_anim.delays = (int*)calloc((size_t)g_anim.cap, sizeof(int));
-        if (!g_anim.frames || !g_anim.delays) {
-            free(g_anim.frames);
-            free(g_anim.delays);
-            g_anim.frames = NULL;
-            g_anim.delays = NULL;
-            g_anim.cap    = 0;
-            queue_close(g_anim.ctx, g_anim.loader);
-            g_anim.ctx = NULL;
-            return;
+        /* The frame the decode produced is the first entry of the cache, and it
+           is what the screen already views. */
+        anim->_cache_capacity = anim->_frame_count > 1 ? anim->_frame_count : 4;
+        anim->_cached_frames  = (Image*)calloc((size_t)anim->_cache_capacity, sizeof(Image));
+        anim->_cached_delays  = (int*)calloc((size_t)anim->_cache_capacity, sizeof(int));
+        if (!anim->_cached_frames || !anim->_cached_delays) {
+            free(anim->_cached_frames);
+            free(anim->_cached_delays);
+            anim->_cached_frames  = NULL;
+            anim->_cached_delays  = NULL;
+            anim->_cache_capacity = 0;
+            util_set_error("out of memory for the frames of the animation");
+            anim_destroy(anim);
+            return NULL;
         }
-        for (int i = 0; i < g_anim.cap; ++i) image_init(&g_anim.frames[i]);
-        g_anim.frames[0] = *display;      /* the screen already views this buffer */
-        g_anim.delays[0] = stage->first_delay;
-        g_anim.filled    = 1;
-    } else {
-        /* Streamed: the pump decodes into its own slot; the display keeps the
-           buffer the decode produced. */
+        for (int i = 0; i < anim->_cache_capacity; ++i)
+            image_init(&anim->_cached_frames[i]);
+        anim->_cached_frames[0] = *display;
+        anim->_cached_delays[0] = stage->first_delay;
+        anim->_cache_filled     = 1;
     }
 
-    ResetEvent(g_quiet_event);
-    g_anim.open = true;
+    /* A frame that never ends has no play state: it stays until the viewer asks
+       for a different one. */
+    if (anim->_current_delay_ms >= FRAME_DELAY_FOREVER) anim->_playing = false;
 
-    /* The seek bar knows the frame count from the moment the animation is
-       open, not only once the pump has produced a frame. */
-    if (g_anim.count > 1) ui_bar_set_seek_range(0, g_anim.count - 1);
-    /* A frame that never ends has no play state: it stays until the viewer
-       asks for a different one. */
-    if (g_anim.delay_ms >= FRAME_DELAY_FOREVER) g_anim.playing = false;
+    if (anim->_quiet_event) ResetEvent(anim->_quiet_event);
+    if (anim->_playing) clock_start(anim);
 
-    if (g_anim.playing) start_clock();
+    /* The seek bar knows the frame count from the moment the animation exists,
+       not only once the pump has produced a frame. */
+    if (anim->_frame_count > 1) ui_bar_set_seek_range(0, anim->_frame_count - 1);
+
     loader_wake(media_loader());
+    return anim;
 }
 
-void anim_close(void)
+/* The UI thread: the item leaves the screen. The clock stops and the buffer the
+   screen showed moves into the object, which frees it with its last reference. */
+void anim_retire(Anim* anim)   // [lock]
 {
-    anim_lock_prepare();
+    if (!anim) return;
 
-    LoaderCtx* ctx;
-    bool       pumping;
-
-    EnterCriticalSection(&g_anim_lock);
-    ++g_anim.generation;
-    g_anim.wanted = -1;
-    g_anim.ready  = -1;
-    ctx           = g_anim.ctx;
-    pumping       = g_anim.pumping;
-    g_anim.ctx    = NULL;
-    LeaveCriticalSection(&g_anim_lock);
-
-    /* Only the pump releases a context it is decoding with; closing it here would
-       free it under the pump's feet. */
-    if (ctx) {
-        if (pumping) queue_close(ctx, g_anim.loader);
-        else         g_anim.loader->close(ctx);
+    AcquireSRWLockExclusive(&anim->_lock);
+    if (!anim->_retired) {
+        clock_stop(anim);
+        if (anim->_display) {
+            /* A cached run views a buffer of the cache; a streamed run owns the
+               screen buffer itself. */
+            if (!frames_are_cached(anim)) anim->_screen_buffer = *anim->_display;
+            image_init(anim->_display);
+            anim->_display = NULL;
+        }
+        anim->_retired         = true;
+        anim->_playing         = false;
+        anim->_requested_frame = -1;
     }
-
-    bool cached = g_anim.frames != NULL;
-
-    if (g_anim.frames) {
-        for (int i = 0; i < g_anim.cap; ++i) image_free(&g_anim.frames[i]);
-        free(g_anim.frames);
-        g_anim.frames = NULL;
-    }
-    free(g_anim.delays);
-    g_anim.delays = NULL;
-    g_anim.cap = g_anim.filled = 0;
-
-    /* Cached: the cache owns the buffer the screen views. Streamed: playback
-       owns both the screen buffer and the delivery slot. */
-    if (g_anim.display) {
-        if (!cached) image_free(g_anim.display);
-        image_init(g_anim.display);
-    }
-    image_free(&g_anim.staging);
-
-    stop_clock();
-    memset(&g_anim, 0, sizeof(g_anim));
+    ReleaseSRWLockExclusive(&anim->_lock);
 }
 
-/* Anything the pump never got to: released here, on the UI thread, once the
-   loader thread is gone. */
-void anim_close_pending(void) { drain_closed_contexts(); }
-
-bool anim_active(void)  { return g_anim.open; }
-bool anim_playing(void) { return anim_active() && g_anim.playing; }
-
-Clock* anim_clock(void) { return g_anim.clock; }
-
-bool anim_playable(void)
+/* Drop a reference. The last one frees the object and everything it owns. */
+void anim_release(Anim* anim)   // [lock]
 {
-    return anim_active() && frame_delay(g_anim.index) < FRAME_DELAY_FOREVER;
+    if (!anim) return;
+
+    AcquireSRWLockExclusive(&anim->_lock);
+    bool destroy = --anim->_refs == 0;
+    ReleaseSRWLockExclusive(&anim->_lock);
+    if (destroy)
+        anim_destroy(anim);
 }
 
-void anim_set_playing(bool playing)
+Anim* anim_retain(Anim* anim)   // [lock]
 {
-    if (!anim_active() || playing == g_anim.playing) return;
-    if (playing && !anim_playable()) return;   /* forever frames never start */
+    if (!anim) return NULL;
+    AcquireSRWLockExclusive(&anim->_lock);
+    ++anim->_refs;
+    ReleaseSRWLockExclusive(&anim->_lock);
+    return anim;
+}
 
-    EnterCriticalSection(&g_anim_lock);
-    g_anim.playing = playing;
+/* ------------------------------------------------------------- play state */
+
+bool anim_active(Anim* anim)   // [lock]
+{
+    if (!anim) return false;
+    AcquireSRWLockExclusive(&anim->_lock);
+    bool open = !anim->_retired;
+    ReleaseSRWLockExclusive(&anim->_lock);
+    return open;
+}
+
+bool anim_playing(Anim* anim)   // [lock]
+{
+    if (!anim) return false;
+    AcquireSRWLockExclusive(&anim->_lock);
+    bool playing = !anim->_retired && anim->_playing;
+    ReleaseSRWLockExclusive(&anim->_lock);
+    return playing;
+}
+
+Clock* anim_clock(Anim* anim)   // [lock]
+{
+    if (!anim) return NULL;
+    AcquireSRWLockExclusive(&anim->_lock);
+    Clock* clock = anim->_clock_is_armed ? &anim->_clock : NULL;
+    ReleaseSRWLockExclusive(&anim->_lock);
+    return clock;
+}
+
+bool anim_playable(Anim* anim)   // [lock]
+{
+    if (!anim) return false;
+    AcquireSRWLockExclusive(&anim->_lock);
+    bool playable = !anim->_retired &&
+                    frame_delay(anim, anim->_current_frame) < FRAME_DELAY_FOREVER;
+    ReleaseSRWLockExclusive(&anim->_lock);
+    return playable;
+}
+
+void anim_set_playing(Anim* anim, bool playing)   // [lock]
+{
+    if (!anim) return;
+
+    AcquireSRWLockExclusive(&anim->_lock);
+    if (anim->_retired || playing == anim->_playing) {
+        ReleaseSRWLockExclusive(&anim->_lock);
+        return;
+    }
+    if (playing &&
+        frame_delay(anim, anim->_current_frame) >= FRAME_DELAY_FOREVER) {
+        /* A frame that never ends cannot be played. */
+        ReleaseSRWLockExclusive(&anim->_lock);
+        return;
+    }
+
+    anim->_playing = playing;
     if (playing) {
-        if (g_anim.finished) {          /* a finished run starts over */
-            g_anim.finished    = false;
-            g_anim.passes_left = passes_of(g_anim.loops);
-            g_anim.index       = 0;
-            g_anim.wanted      = 0;
+        if (anim->_run_finished) {          /* a finished run starts over */
+            anim->_run_finished   = false;
+            anim->_passes_left    = passes_of(anim->_declared_loops);
+            anim->_current_frame  = 0;
+            anim->_requested_frame = 0;
         }
-        g_anim.dwell_ms = 0;
+        anim->_dwell_ms = 0;
     } else {
-        g_anim.wanted   = -1;
-        g_anim.dwell_ms = 0;
+        anim->_requested_frame = -1;
+        anim->_dwell_ms        = 0;
     }
-    LeaveCriticalSection(&g_anim_lock);
+    if (playing) clock_start(anim);
+    else         clock_stop(anim);
+    ReleaseSRWLockExclusive(&anim->_lock);
 
-    if (playing) start_clock();
-    else         stop_clock();
     loader_wake(media_loader());
 }
 
-void anim_toggle(void) { anim_set_playing(!g_anim.playing); }
-
-int  test_anim_frame_count(void)  { return g_anim.count; }
-int  test_anim_frame_index(void)  { return g_anim.index; }
-int  test_anim_frame_delay(void)  { return anim_active() ? frame_delay(g_anim.index) : 0; }
-bool test_anim_streaming(void)    { return anim_active() && g_anim.frames == NULL; }
-
-int test_anim_playback_buffers(void)
+void anim_toggle(Anim* anim)   // [lock]
 {
-    if (!anim_active()) return 0;
-    return test_anim_streaming() ? 2 : g_anim.filled;
+    if (!anim) return;
+    AcquireSRWLockExclusive(&anim->_lock);
+    bool playing = anim->_playing;
+    ReleaseSRWLockExclusive(&anim->_lock);
+    anim_set_playing(anim, !playing);
 }
 
-void anim_seek(int index)
+/* One clock tick: the accumulator advances and the pump is woken. */
+void anim_tick(Anim* anim, int delta_ms)   // [lock]
 {
-    if (!anim_active()) return;
+    if (!anim || delta_ms <= 0) return;
+
+    AcquireSRWLockExclusive(&anim->_lock);
+    if (anim->_retired || !anim->_playing) {
+        ReleaseSRWLockExclusive(&anim->_lock);
+        return;
+    }
+    anim->_dwell_ms += delta_ms;
+    ReleaseSRWLockExclusive(&anim->_lock);
+
+    loader_wake(media_loader());
+}
+
+void anim_seek(Anim* anim, int index)   // [lock]
+{
+    if (!anim) return;
+
+    AcquireSRWLockExclusive(&anim->_lock);
+    if (anim->_retired) {
+        ReleaseSRWLockExclusive(&anim->_lock);
+        return;
+    }
     if (index < 0) index = 0;
-    if (g_anim.count > 1 && index >= g_anim.count) index = g_anim.count - 1;
-    if (index == g_anim.index) return;
-
-    EnterCriticalSection(&g_anim_lock);
-    g_anim.dwell_ms  = 0;
-    g_anim.finished  = false;
-    g_anim.wanted    = index;
-    LeaveCriticalSection(&g_anim_lock);
+    if (anim->_frame_count > 1 && index >= anim->_frame_count)
+        index = anim->_frame_count - 1;
+    if (index == anim->_current_frame) {
+        ReleaseSRWLockExclusive(&anim->_lock);
+        return;
+    }
+    anim->_dwell_ms        = 0;
+    anim->_run_finished    = false;
+    anim->_requested_frame = index;
+    ReleaseSRWLockExclusive(&anim->_lock);
 
     loader_wake(media_loader());
 }
 
-void anim_step(int direction)
+void anim_step(Anim* anim, int direction)   // [lock]
 {
-    if (!anim_active() || direction == 0) return;
+    if (!anim || direction == 0) return;
 
-    int next = g_anim.index + direction;
-    if (next >= g_anim.count) next = 0;
-    if (next < 0) next = g_anim.count - 1;
+    AcquireSRWLockExclusive(&anim->_lock);
+    if (anim->_retired) {
+        ReleaseSRWLockExclusive(&anim->_lock);
+        return;
+    }
+    int next = anim->_current_frame + direction;
+    if (next >= anim->_frame_count) next = 0;
+    if (next < 0) next = anim->_frame_count - 1;
+    ReleaseSRWLockExclusive(&anim->_lock);
 
-    anim_seek(next);
+    anim_seek(anim, next);
+}
+
+/* ------------------------------------------------------------ the tests */
+
+int test_anim_frame_count(Anim* anim)   // [lock]
+{
+    if (!anim) return 0;
+    AcquireSRWLockExclusive(&anim->_lock);
+    int count = anim->_frame_count;
+    ReleaseSRWLockExclusive(&anim->_lock);
+    return count;
+}
+
+int test_anim_frame_index(Anim* anim)   // [lock]
+{
+    if (!anim) return 0;
+    AcquireSRWLockExclusive(&anim->_lock);
+    int index = anim->_current_frame;
+    ReleaseSRWLockExclusive(&anim->_lock);
+    return index;
+}
+
+int test_anim_frame_delay(Anim* anim)   // [lock]
+{
+    if (!anim) return 0;
+    AcquireSRWLockExclusive(&anim->_lock);
+    int delay = anim->_retired ? 0 : frame_delay(anim, anim->_current_frame);
+    ReleaseSRWLockExclusive(&anim->_lock);
+    return delay;
+}
+
+bool test_anim_streaming(Anim* anim)   // [lock]
+{
+    if (!anim) return false;
+    AcquireSRWLockExclusive(&anim->_lock);
+    bool streamed = !anim->_retired && anim->_cached_frames == NULL;
+    ReleaseSRWLockExclusive(&anim->_lock);
+    return streamed;
+}
+
+int test_anim_playback_buffers(Anim* anim)   // [lock]
+{
+    if (!anim) return 0;
+    AcquireSRWLockExclusive(&anim->_lock);
+    int buffers = anim->_retired
+                  ? (image_is_valid(&anim->_screen_buffer) +
+                     image_is_valid(&anim->_decode_slot))
+                  : (anim->_cached_frames ? anim->_cache_filled
+                                         : (image_is_valid(anim->_display) +
+                                            image_is_valid(&anim->_decode_slot)));
+    ReleaseSRWLockExclusive(&anim->_lock);
+    return buffers;
 }

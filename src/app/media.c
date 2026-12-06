@@ -96,11 +96,15 @@ static ViewOrder g_view_order;
    comes up with it - and media_shutdown stops it. `media_loader()` is the handle
    every request, stage and wait works on; its members are private to
    loaderthread.c. */
-/* The decode thread this module drives. media_init prepares it - its thread
-   comes up with it - and media_shutdown stops it. `media_loader()` is the handle
-   every request, stage and wait works on; its members are private to
-   loaderthread.c. */
 static LoaderThread g_loader_thread;
+
+/* The playback of the item on screen: one object per animated item, made when a
+   stage becomes the media and retired when that item leaves the screen. media.c
+   holds its reference; the decode thread holds one for the length of a pump
+   pass. `media_getanim()` is the handle every frame, seek and play call works
+   on; the object itself is private to anim.c. */
+static Anim*   g_anim;
+static SRWLOCK g_anim_lock = SRWLOCK_INIT;   /* the decode thread reads the pointer */
 
 /* A raster-per-paint item (SVG): the handler keeps the parsed geometry and each
    paint rasterizes the region it shows. `g_vec_raster` is the scratch it paints
@@ -155,7 +159,7 @@ bool media_item_present(void)
 
 /* A handler walks frames only if it can; the frame count of a file the loader
    cannot seek is discovered while it is read, so it starts at 0. */
-bool media_is_animated(void)  { return anim_active(); }
+bool media_is_animated(void)  { return media_getanim() != NULL; }
 bool media_is_vector(void)    { return g_vec_ctx != NULL; }
 int  test_media_frame_count(void)  { return g_frames; }
 int  test_media_loops(void)        { return g_loops; }
@@ -227,10 +231,36 @@ MediaOverlay* media_overlay(void) { return &g_overlay; }
 ViewOrder* media_view_order(void) { return &g_view_order; }
 LoaderThread* media_loader(void)  { return &g_loader_thread; }
 
+/* The playback object of the item on screen, NULL when there is none. Only the
+   UI thread writes `g_anim`, so `media_getanim` - the UI thread's handle - reads
+   it plainly. The decode thread takes a reference through `media_getanimref`,
+   which is why every write of the pointer goes under `g_anim_lock`. */
+Anim* media_getanim(void) { return g_anim; }
+
+Anim* media_getanimref(void)  // [lock]
+{
+    AcquireSRWLockExclusive(&g_anim_lock);
+    Anim* anim = anim_retain(g_anim);
+    ReleaseSRWLockExclusive(&g_anim_lock);
+    return anim;
+}
+
 void media_clear(void)
 {
     ++g_content_gen;
-    anim_close();                 /* the playback state owns the frame buffers */
+
+    AcquireSRWLockExclusive(&g_anim_lock);
+    Anim* retired = g_anim;
+    g_anim = NULL;
+    ReleaseSRWLockExclusive(&g_anim_lock);
+
+    if (retired) {
+        /* Playback owns the frame buffers of the item: the object frees them
+           once the decode thread has let go of it too. */
+        anim_retire(retired);
+        anim_release(retired);
+    }
+
     textview_destroy(g_textview); /* a pane belongs to the item that filled it */
     g_textview = NULL;
     image_free(&g_item);
@@ -325,7 +355,7 @@ static void media_apply_stage(MediaStage* s)
     bool same_file = g_path && s->path && strcmp(g_path, s->path) == 0;
     /* A preview stage never opened playback, so "was playing" means "this file
        would have autoplayed". */
-    bool was_playing = anim_active() ? anim_playing() : config()->autoplay;
+    bool was_playing = anim_active(g_anim) ? anim_playing(g_anim) : config()->autoplay;
 
     media_clear();
 
@@ -362,7 +392,10 @@ static void media_apply_stage(MediaStage* s)
     /* A promoted preview of the same file keeps the playing state. */
     if (!same_file) ui_bar_restart_play_state();
 
-    anim_open(s, &g_item, same_file ? was_playing : config()->autoplay);
+    /* The object is published before the pump it wakes can reach it. */
+    AcquireSRWLockExclusive(&g_anim_lock);
+    g_anim = anim_create(s, &g_item, same_file ? was_playing : config()->autoplay);
+    ReleaseSRWLockExclusive(&g_anim_lock);
     note_window_title(g_path);
 }
 
@@ -401,7 +434,7 @@ bool media_poll(void)
         loader_clear_stage(&stage);
     }
 
-    if (anim_harvest(&g_item)) changed = true;
+    if (anim_harvest(media_getanim())) changed = true;
     return changed;
 }
 

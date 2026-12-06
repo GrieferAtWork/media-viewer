@@ -42,7 +42,7 @@ hiding calls take that instance. `media.c` owns the one for the media area
 parsed vector geometry instead of pixels), `media_can_display()` (a file is
 displayed and its error slot is empty), `test_media_format()`, `media_kind()`,
 `test_media_open_button()`, `test_media_image_size()`, `test_media_display_rect()`,
-`media_is_animated()` (playback is open for the item),
+`media_is_animated()` (the item on screen has a playback object),
 `test_media_frame_count()`,
 `test_media_loops()`, `test_media_displayed_is_preview()`. The error slot is written with
 `error_set()`, read with `error_get()` - an empty slot reads as `""`, so a test
@@ -81,10 +81,12 @@ screen stays. An embedded preview arrives as its own stage with
 same request is a second stage that replaces it. `g_preview` records which of
 the two is on screen. `media_item_present()` is true when a path is displayed or an
 error is shown. When a stage is applied, an animated item gets its seek range
-(`0..frames-1`) and `anim_open` takes the stage's context (`doc/anim.md`). A stage
+(`0..frames-1`) and `anim_create` makes the playback object that takes the
+stage's context (`doc/anim.md`). A stage
 from a raster handler carries no pixels: its context moves to `g_vec_ctx` and its
-`info` size to `g_vec_w`/`g_vec_h`. `media_clear()` closes playback first: the
-animation state owns those buffers, and it closes the vector context. The title bar
+`info` size to `g_vec_w`/`g_vec_h`. `media_clear()` retires the playback object
+first: it owns the item's buffers until the decode thread's reference goes, and
+the vector context is closed. The title bar
 names the file the viewer is on: `media_load_request` writes the media side's basename
 as soon as a decode is queued, a stage keeps it, and `media_clear()` returns the title to
 `NO_MEDIA_MESSAGE` (`doc/rendering.md`).

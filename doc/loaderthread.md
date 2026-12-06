@@ -84,7 +84,7 @@ Ownership: `publish_stage` moves the stage's `pixels`, `path`, `error`, `text`
 (`TextDoc`: heap bytes plus their count), `ctx` and `keep_frames` into the queue.
 `loader_take_stage` moves them out; `media_apply_stage` steals the pixels into the
 media item and a text media's `text` into the pane (`doc/textview.md`), and for an
-animation `anim_open` takes the context (`doc/anim.md`). A stage that is never
+animation `anim_create` takes the context (`doc/anim.md`). A stage that is never
 taken is released by `loader_clear_stage` (dropped stages, shutdown).
 
 `loader_decode_now(path, &stage)` runs the same lifecycle on the calling thread
@@ -107,7 +107,9 @@ follow (`doc/media.md`).
 
 `loader_wake(loader)` sets the queue event so the loader thread reaches
 `anim_pump()` after the request queue is drained; `loader_nudge_frames()` posts
-`WM_APP`/`LOADER_NUDGE_FRAME` when a produced frame waits for the UI. The pump
+`WM_APP`/`LOADER_NUDGE_FRAME` when a produced frame waits for the UI. Before a
+pass the thread takes a reference with `media_getanimref()` and gives it back with
+`anim_release`, so a frame is never freed while the pump is decoding it. The pump
 never touches window or bar state: it only fills the delivery slot
 (`doc/anim.md`).
 

@@ -254,7 +254,7 @@ static void t7_59_frame_step_keys(void)
     expect(bound_key(CMD_PREV_FRAME, VK_OEM_COMMA, 0), "prev-frame is not bound to comma");
     expect(bound_key(CMD_NEXT_FRAME, VK_OEM_PERIOD, 0), "next-frame is not bound to period");
 
-    anim_set_playing(false);
+    anim_set_playing(media_getanim(), false);
     ui_invalidate();
 
     int prev_before = test_input_command_exec_count(CMD_PREV_FRAME);
@@ -262,20 +262,20 @@ static void t7_59_frame_step_keys(void)
 
     /* Each step is settled before the next one, so the steps accumulate. */
     test_ui_send_key(VK_OEM_COMMA);
-    expect(test_anim_wait_quiet(2000), "the step back did not settle");
-    expect(test_anim_frame_index() == 3, "the comma key moved the frame to %d", test_anim_frame_index());
+    expect(test_anim_wait_quiet(media_getanim(), 2000), "the step back did not settle");
+    expect(test_anim_frame_index(media_getanim()) == 3, "the comma key moved the frame to %d", test_anim_frame_index(media_getanim()));
 
     test_ui_send_key(VK_OEM_PERIOD);
-    expect(test_anim_wait_quiet(2000), "the first step forward did not settle");
-    expect(test_anim_frame_index() == 0, "the period key wrapped to frame %d", test_anim_frame_index());
+    expect(test_anim_wait_quiet(media_getanim(), 2000), "the first step forward did not settle");
+    expect(test_anim_frame_index(media_getanim()) == 0, "the period key wrapped to frame %d", test_anim_frame_index(media_getanim()));
 
     test_ui_send_key(VK_OEM_PERIOD);
-    expect(test_anim_wait_quiet(2000), "the second step forward did not settle");
-    expect(test_anim_frame_index() == 1, "the period key moved to frame %d", test_anim_frame_index());
+    expect(test_anim_wait_quiet(media_getanim(), 2000), "the second step forward did not settle");
+    expect(test_anim_frame_index(media_getanim()) == 1, "the period key moved to frame %d", test_anim_frame_index(media_getanim()));
 
     test_ui_send_key(VK_OEM_COMMA);
-    expect(test_anim_wait_quiet(2000), "the last step did not settle");
-    expect(test_anim_frame_index() == 0, "wrapping back landed on frame %d", test_anim_frame_index());
+    expect(test_anim_wait_quiet(media_getanim(), 2000), "the last step did not settle");
+    expect(test_anim_frame_index(media_getanim()) == 0, "wrapping back landed on frame %d", test_anim_frame_index(media_getanim()));
 
     expect(test_input_command_exec_count(CMD_PREV_FRAME) == prev_before + 2,
            "the comma key stepped %d frames back",

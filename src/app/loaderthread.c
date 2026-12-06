@@ -10,6 +10,7 @@
 #include "mediatype.h"
 #include "window.h"
 #include "anim.h"
+#include "media.h"
 
 /* The record behind a posted request. It is private to this component: callers
    only ever pass the handle back to the functions loaderthread.h declares. */
@@ -902,8 +903,13 @@ static DWORD WINAPI loader_thread(LPVOID arg)
         }
 
         /* No request is waiting: the playback pump produces the frame the clock
-           asked for, one at a time. */
-        anim_pump();
+           asked for, one at a time. The reference the thread takes for the pass
+           keeps the buffers a decode is writing into alive until it is over. */
+        Anim* anim = media_getanimref();
+        if (anim) {
+            anim_pump(anim);
+            anim_release(anim);
+        }
     }
 
     util_thread_shutdown();   /* this thread's last-error slot goes with it */
@@ -993,10 +999,6 @@ void loader_thread_fini(LoaderThread* loader)
             CloseHandle(loader->_thread);
             loader->_thread = NULL;
         }
-
-        /* Contexts playback handed over for the pump to release: the pump is gone,
-           so they are released here. */
-        anim_close_pending();
     }
 
     AcquireSRWLockExclusive(&loader->_lock);

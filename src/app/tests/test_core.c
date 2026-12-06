@@ -359,8 +359,7 @@ int test_ink_extent(const Frame* f, int y0, int y1, int* left, int* right)
 static void test_reset_state(void)
 {
     loader_cancel_pending(media_loader());          /* nothing queued, no description companion */
-    anim_close();                     /* no playback buffers, no clock            */
-    media_clear();                    /* no item, no pane, no caches                */
+    media_clear();                    /* no item, no playback, no pane, no caches   */
     media_scene_reset();              /* nothing composited to reuse                */
     split_shutdown();                 /* no unit, no description                    */
     test_vo_clear(media_view_order());                  /* no view order, no cursor                   */

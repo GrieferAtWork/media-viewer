@@ -182,7 +182,7 @@ bool ui_bar_master_visible(void)
 bool ui_bar_playing(void)
 {
     switch (media_kind()) {
-        case KIND_IMAGE: return anim_playing();
+        case KIND_IMAGE: return anim_playing(media_getanim());
         case KIND_VIDEO: return false;   /* video playback is not implemented */
         default:         return false;   /* text, stills, nothing loaded      */
     }
@@ -190,13 +190,13 @@ bool ui_bar_playing(void)
 
 /* Only animated media whose frames end can be played or paused: a still image
    has no state to change, and a frame that never ends cannot be started. */
-bool ui_bar_playable(void) { return media_is_animated() && anim_playable(); }
+bool ui_bar_playable(void) { return media_is_animated() && anim_playable(media_getanim()); }
 
 bool ui_bar_toggle_play_pause(void)
 {
     if (!ui_bar_playable()) return false;
-    anim_toggle();
-    return anim_playing();
+    anim_toggle(media_getanim());
+    return anim_playing(media_getanim());
 }
 
 void ui_bar_set_seek_range(int min_pos, int max_pos)
@@ -652,14 +652,14 @@ bool ui_bar_seek_scroll(int request, int position)
         case TB_THUMBTRACK:
             if (!g_seek_dragging) {
                 g_seek_dragging     = true;
-                g_seek_drag_playing = anim_playing();
-                anim_set_playing(false);
+                g_seek_drag_playing = anim_playing(media_getanim());
+                anim_set_playing(media_getanim(), false);
             }
-            anim_seek(position);
+            anim_seek(media_getanim(), position);
             return true;
 
         case TB_THUMBPOSITION:
-            anim_seek(position);
+            anim_seek(media_getanim(), position);
             return true;
 
         /* Line, page, Home and End are applied by the control itself: the
@@ -670,13 +670,13 @@ bool ui_bar_seek_scroll(int request, int position)
         case TB_PAGEDOWN:
         case TB_TOP:
         case TB_BOTTOM:
-            anim_seek((int)SendMessageW(s->hwnd, TBM_GETPOS, 0, 0));
+            anim_seek(media_getanim(), (int)SendMessageW(s->hwnd, TBM_GETPOS, 0, 0));
             return true;
 
         case TB_ENDTRACK:
             if (g_seek_dragging) {
                 g_seek_dragging     = false;
-                anim_set_playing(g_seek_drag_playing);
+                anim_set_playing(media_getanim(), g_seek_drag_playing);
             }
             SetFocus(window_handle());   /* the keyboard shortcuts live there */
             return true;
