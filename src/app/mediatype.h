@@ -18,9 +18,11 @@
    Precedence: a conclusive header always beats the extension (a PNG named
    holiday.txt is a PNG); the extension is consulted whenever no signature
    matched; the "looks like plain text" rule - weak, because text has no
-   magic - applies only when neither of the two identified the file. A probe
-   never touches the decoder: it says what kind of file this is and carries
-   the technical description the error view shows when the file is unreadable.
+   magic - applies only when neither of the two identified the file. A binary
+   signature is only trusted when the head contains a byte that plain text
+   cannot produce (SVG is exempt: an SVG file is text). A probe never touches
+   the decoder: it says what kind of file this is and carries the technical
+   description the error view shows when the file is unreadable.
    -------------------------------------------------------------------------- */
 
 #define MEDIATYPE_HEAD_BYTES 64
@@ -55,7 +57,6 @@ typedef enum MediaFormat {
 typedef struct HeaderProbe {
     MediaFormat format;     /* FMT_UNKNOWN when nothing conclusive was seen */
     MediaKind   kind;
-    int         animated;   /* this particular file carries animation (apng/gif) */
     int         complete;   /* the whole minimum header was inside the head */
     int         conclusive; /* the header settles the question: a signature matched,
                             or the family was identified as unsupported */

@@ -23,6 +23,11 @@ Extension → format lives in `g_ext_table`; kind comes from `g_format_kinds`.
    magic signature is conclusive, and so is a header that identifies a family
    no decoder supports: `P4` bitmap stays unknown even when it is named
    `bitmap.ppm`. A PNG named `holiday.txt` is an image (PNG).
+   Every binary format's magic is validated by one more condition: the head must
+   contain at least one byte plain text cannot produce — a control byte (below
+   `0x20`) or `0x7F`, or a byte `>= 0x80`. A magic that matches inside a head of
+   purely printable ASCII ("BMP files were introduced in 1990.") is a
+   coincidence. SVG is exempt: an SVG file is text.
 2. **The extension** — used when no signature matched.
 3. **The weak "looks like plain text" rule** — used only when 1 and 2 both came
    up empty, so `README` (no extension, printable bytes) is text, while a
@@ -38,9 +43,9 @@ no magic, so it must never override a real extension.
 | Bytes | Format | Notes |
 |---|---|---|
 | `BM` | bmp | complete at 26 bytes |
-| `89 50 4E 47 0D 0A 1A 0A` | png | `animated` = an `acTL` chunk found in the sniffed head |
+| `89 50 4E 47 0D 0A 1A 0A` | png | |
 | `FF D8 FF` | jpg | |
-| `GIF87a` / `GIF89a` | gif | `animated` = `NETSCAPE` present in the head |
+| `GIF87a` / `GIF89a` | gif | |
 | `8BPS` | psd | |
 | `1A 45 DF A4` | mkv | |
 | `ftyp` at offset 4 | mp4 | also covers `.mov` |
@@ -49,16 +54,14 @@ no magic, so it must never override a real extension.
 | `P2`/`P5` at offset 0 | pgm | ASCII and binary PGM |
 | `P3`/`P6` at offset 0 | ppm | ASCII and binary PPM |
 | `P1`/`P4` at offset 0 | — | PBM bitmaps: no decoder supports them, and the header is decisive, so a `.ppm` name does not rescue them |
-| structural 18-byte TGA header | tga | type 1/2/3/8/9/10/11, colour-map flag 0 or 1, bpp 8/16/24/32, non-zero w/h, consistent colour-map fields (`id_length` is arbitrary, like in stb) |
+| structural 18-byte TGA header | tga | exactly what `stbi__tga_info` accepts: colour-map flag 0 or 1; paletted ⇒ type 1/9, palette bits 8/15/16/24/32, non-empty palette, bpp 8 or 16; unpaletted ⇒ type 2/3/10/11, bpp 8/15/16/24/32; non-zero w/h (`id_length` is arbitrary, like in stb) |
 | `<svg` after an optional BOM/whitespace | svg | |
 | `<?xml` + an `svg` element | svg | XML without `svg` ⇒ unknown ("XML that is not an SVG document") |
 | printable bytes, or NULs shaped like UTF-16/UTF-32 | txt | weak rule, see above |
 | nothing matched | unknown | "no known header signature" |
 
-The PNG animation walk stops at an implausible chunk length, at `IEND`, or at
-the end of the 64-byte window; an `acTL` past byte 64 is therefore invisible to
-the sniff. That flag is advisory — the PNG decoder re-checks the chunk stream
-when it loads the file.
+Animation is not part of the sniff: `header` carries no frame information, and
+how frames are read is decided in Phase 8.
 
 ## The text sniff
 
@@ -95,7 +98,7 @@ NULL for a probe built by `mediatype_detect()` and is what the error view shows.
 
 When `mediatype_probe_file()` cannot open or read the file, the probe is still
 filled: `format`/`kind` are `FMT_UNKNOWN` and `detail` carries the read error, so
-the failing item is described without consulting the process-global
+the failing item is described without consulting the thread-local
 `util_last_error()`. (Opening a directory is one of those failures: the head read
 uses `CreateFileW` without `FILE_FLAG_BACKUP_SEMANTICS`.)
 
@@ -109,7 +112,9 @@ overridden, e.g.:
 ```
 image (png) identified by PNG signature 89 50 4E 47 0D 0A 1A 0A; the extension 'txt' says txt, but the header wins
 text (txt) identified by the file extension; the contents only look like txt (content looks like plain text), so the extension decides
+image (bmp) identified by the file extension; the header is truncated (3 of 26 bytes readable)
 unrecognised file type: no known header signature and the extension '.dat' is not a supported media type
+unrecognised file type: Netpbm bitmap magic 'P1'/'P4' (PBM) is not supported; the extension '.ppm' (ppm) is supported, but the header rules it out
 ```
 
 ## Config filtering
@@ -122,8 +127,8 @@ with the non-initial case, so the view-order filter can use it directly.
 
 ## Tests
 
-T3.1 magic table (incl. Netpbm variants and the TGA structural rule) · T3.2 APNG
-vs PNG · T3.3 header beats extension · T3.4 unknown · T3.5 truncated/empty headers
-· T3.6 disabled categories · T3.7 loader registry routing · T3.8 handler
-capabilities · T3.9 real fixture files · T3.10 text encodings (UTF-8/16/32, form
-feed) · T3.11 unreadable file (`src/app/tests/test_phase3.c`).
+T3.1 magic table (incl. Netpbm variants and the TGA structural rule) · T3.2 header
+beats extension · T3.3 unknown · T3.4 truncated/empty headers · T3.5 disabled
+categories · T3.6 loader registry routing · T3.7 handler capabilities · T3.8 real
+fixture files · T3.9 text encodings (UTF-8/16/32, form feed) · T3.10 unreadable
+file · T3.11 the binary-head gate (`src/app/tests/test_phase3.c`).

@@ -30,9 +30,9 @@ typedef struct LoaderCtx LoaderCtx;   /* opaque: each decoder defines its own st
 
 typedef int  (*LoaderOpenFn)(const char* path, const MediaProbe* probe, LoaderCtx** ctx);
 /* load_frame writes a heap-allocated RGBA buffer (w*h*4) into *rgba; the
-   caller frees it. frame_index is 0-based and ignored by still images. */
-typedef int  (*LoaderFrameFn)(LoaderCtx* ctx, int frame_index,
-                              unsigned char** rgba, int* w, int* h);
+   caller frees it. There is no frame index: how frames are addressed is an
+   animation decision, and no animation API is defined before Phase 8. */
+typedef int  (*LoaderFrameFn)(LoaderCtx* ctx, unsigned char** rgba, int* w, int* h);
 typedef void (*LoaderCloseFn)(LoaderCtx* ctx);
 
 typedef struct Loader {

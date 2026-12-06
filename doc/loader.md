@@ -7,7 +7,7 @@ formats that do not actually have it (stb is split per decoder).
 
 ## Handlers
 
-| Handler | Kind | Formats | animated | thumbnail | rasterize at zoom | keep full res | preloadable |
+| Handler | Kind | Formats | animation | thumbnail | rasterize at zoom | keep full res | preloadable |
 |---|---|---|---|---|---|---|---|
 | `stb bmp` | image | bmp | no | no | no | yes | yes |
 | `stb jpg` | image | jpg/jpeg | no | yes (EXIF) | no | yes | yes |
@@ -40,7 +40,9 @@ cache when it is there, and re-computes when it is not.
 
 `open` / `load_frame` / `close` are `NULL` for every handler: the registry
 exists, the decoders come in later phases. `loader_decoder_ready()` reports
-whether a handler is wired up.
+whether a handler is wired up. `load_frame` takes no frame index - addressing
+frames is an animation decision, and no animation API is defined before Phase 8.
+Until then a handler produces exactly one frame.
 
 ## API
 
@@ -65,8 +67,8 @@ in a handler's `formats[]` (or a new handler struct).
 
 ## Tests
 
-T3.7 registry routing (every format maps to exactly one handler, none for
-unknown; handlers are split per decoder) · T3.8 capabilities match the UI rules.
+T3.6 registry routing (every format maps to exactly one handler, none for
+unknown; handlers are split per decoder) · T3.7 capabilities match the UI rules.
 The "all 14 supported formats are claimed" count is not asserted separately - it
-is printed in T3.7's failure message when `loader_registry_consistent()` reports a
+is printed in T3.6's failure message when `loader_registry_consistent()` reports a
 gap or a double claim.

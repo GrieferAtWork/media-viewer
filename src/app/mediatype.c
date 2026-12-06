@@ -63,13 +63,12 @@ static int head_contains_ci(const unsigned char* h, size_t len, const char* lit)
     return 0;
 }
 
-static HeaderProbe probe_result(MediaFormat fmt, int animated, int complete,
+static HeaderProbe probe_result(MediaFormat fmt, int complete,
                                 const char* rule)
 {
     HeaderProbe r;
     r.format    = fmt;
     r.kind      = mediatype_kind_of_format(fmt);
-    r.animated  = animated;
     r.complete  = complete;
     r.conclusive = (fmt != FMT_UNKNOWN);
     r.rule      = rule;
@@ -80,29 +79,20 @@ static HeaderProbe probe_result(MediaFormat fmt, int animated, int complete,
    settled, so the extension must not second-guess it. */
 static HeaderProbe probe_unsupported(const char* rule)
 {
-    HeaderProbe r = probe_result(FMT_UNKNOWN, 0, 1, rule);
+    HeaderProbe r = probe_result(FMT_UNKNOWN, 0, rule);
     r.conclusive = 1;
     return r;
 }
 
-/* PNG: the acTL chunk anywhere in the sniffed head means "animated". Chunk
-   lengths are trusted only as far as they are plausible, so a corrupt length
-   stops the walk instead of spinning on it. */
-static int png_is_apng(const unsigned char* h, size_t len)
+/* A binary header always carries at least one byte that cannot occur in plain
+   text: a control byte (below 0x20, or 0x7F) or a byte >= 0x80. A magic that
+   matches inside a head made purely of printable ASCII is a coincidence - a
+   text file can begin with "BM" or with "P3", and the sniff would then decide
+   against the extension. SVG is exempt: an SVG file is text. */
+static int head_is_binary(const unsigned char* h, size_t len)
 {
-    size_t p = 8;
-    while (p + 8 <= len) {
-        unsigned long clen = ((unsigned long)h[p]     << 24) |
-                             ((unsigned long)h[p + 1] << 16) |
-                             ((unsigned long)h[p + 2] << 8)  |
-                             ((unsigned long)h[p + 3]);
-        if (clen > (unsigned long)len) return 0;         /* implausible: stop */
-        if (head_has(h, len, p + 4, "acTL")) return 1;
-        if (head_has(h, len, p + 4, "IEND")) return 0;
-        if (clen + 12 < 12) return 0;                   /* overflow guard */
-        if (p > len - (clen + 12)) break;               /* head ends mid-chunk */
-        p += clen + 12;
-    }
+    for (size_t i = 0; i < len; ++i)
+        if (h[i] < 0x20 || h[i] >= 0x7F) return 1;
     return 0;
 }
 
@@ -111,32 +101,38 @@ static int png_is_apng(const unsigned char* h, size_t len)
       0 id_length, 1 colormap_flag, 2 image_type, 3-4 colormap_start,
       5-6 colormap_size, 7 colormap_bits, 8-9 x_origin, 10-11 y_origin,
       12-13 width, 14-15 height, 16 bits_per_pixel, 17 descriptor.
-   A self-consistent header of that shape is the signature. */
+   A self-consistent header of that shape is the signature. The accepted
+   combinations are exactly the ones stbi__tga_info accepts, so what the sniff
+   calls TGA is also what the decoder can read. Byte 0 (id_length) is
+   arbitrary: stb simply skips that many bytes. */
 static int looks_like_tga(const unsigned char* h, size_t len)
 {
     if (len < 18) return 0;
 
-    /* stb accepts 1/9 (paletted), 2/10 (raw) and 3/11 (greyscale); 8..11 are
-       the RLE variants of 0..3. Byte 0 (id_length) is arbitrary: stb just
-       skips that many bytes. */
+    int cmap_flag = h[1];
+    if (cmap_flag > 1) return 0;              /* stb: only RGB or indexed */
+
     int type = h[2];
-    if (type != 1 && type != 2 && type != 3 &&
-        type != 8 && type != 9 && type != 10 && type != 11)
-        return 0;
-
-    int bpp = h[16];
-    if (bpp != 8 && bpp != 16 && bpp != 24 && bpp != 32) return 0;
-
-    int w = h[12] | (h[13] << 8);
-    int ht = h[14] | (h[15] << 8);
+    int w    = h[12] | (h[13] << 8);
+    int ht   = h[14] | (h[15] << 8);
+    int bpp  = h[16];
     if (w == 0 || ht == 0) return 0;
 
-    int cmap_flag  = h[1];
-    int cmap_start = h[3] | (h[4] << 8);
-    int cmap_size  = h[5] | (h[6] << 8);
-    if (cmap_flag > 1) return 0;              /* stb: only RGB or indexed */
-    if (!cmap_flag && (cmap_start != 0 || cmap_size != 0)) return 0;
-    if (cmap_flag && cmap_size == 0) return 0;
+    if (cmap_flag == 1) {
+        /* paletted: raw (1) or RLE (9); palette entries are 8/15/16/24/32 bits
+           and the index is one or two bytes wide */
+        if (type != 1 && type != 9) return 0;
+        int cbits = h[7];
+        if (cbits != 8 && cbits != 15 && cbits != 16 &&
+            cbits != 24 && cbits != 32) return 0;
+        if (h[5] == 0 && h[6] == 0) return 0; /* empty palette: nothing to index */
+        if (bpp != 8 && bpp != 16) return 0;
+    } else {
+        /* no palette: 2 raw RGB, 3 raw greyscale, 10/11 their RLE variants */
+        if (type != 2 && type != 3 && type != 10 && type != 11) return 0;
+        if (h[3] != 0 || h[4] != 0 || h[5] != 0 || h[6] != 0) return 0;
+        if (bpp != 8 && bpp != 15 && bpp != 16 && bpp != 24 && bpp != 32) return 0;
+    }
 
     return 1;
 }
@@ -242,76 +238,77 @@ HeaderProbe mediatype_probe_header(const unsigned char* head, size_t head_len)
 {
     if (head_len > MEDIATYPE_HEAD_BYTES) head_len = MEDIATYPE_HEAD_BYTES;
 
-    if (head_len == 0) return probe_result(FMT_UNKNOWN, 0, 0, "the file is empty");
+    if (head_len == 0) return probe_result(FMT_UNKNOWN, 0, "the file is empty");
 
-    if (head_has(head, head_len, 0, "BM"))
-        return probe_result(FMT_BMP, 0, head_len >= 26, "magic 'BM'");
+    if (head_is_binary(head, head_len)) {
+        if (head_has(head, head_len, 0, "BM"))
+            return probe_result(FMT_BMP, head_len >= 26, "magic 'BM'");
 
-    if (head_has_n(head, head_len, 0, (const unsigned char*)"\x89PNG\r\n\x1a\n", 8))
-        return probe_result(FMT_PNG, png_is_apng(head, head_len),
-                            head_len >= 8, "PNG signature 89 50 4E 47 0D 0A 1A 0A");
+        if (head_has_n(head, head_len, 0, (const unsigned char*)"\x89PNG\r\n\x1a\n", 8))
+            return probe_result(FMT_PNG, head_len >= 8,
+                                "PNG signature 89 50 4E 47 0D 0A 1A 0A");
 
-    if (head_has_n(head, head_len, 0, (const unsigned char*)"\xFF\xD8\xFF", 3))
-        return probe_result(FMT_JPG, 0, head_len >= 3, "JPEG signature FF D8 FF");
+        if (head_has_n(head, head_len, 0, (const unsigned char*)"\xFF\xD8\xFF", 3))
+            return probe_result(FMT_JPG, head_len >= 3, "JPEG signature FF D8 FF");
 
-    if (head_has(head, head_len, 0, "GIF89a") || head_has(head, head_len, 0, "GIF87a"))
-        return probe_result(FMT_GIF, head_contains(head, head_len, "NETSCAPE"),
-                            head_len >= 13, "magic 'GIF89a'/'GIF87a'");
+        if (head_has(head, head_len, 0, "GIF89a") || head_has(head, head_len, 0, "GIF87a"))
+            return probe_result(FMT_GIF, head_len >= 13, "magic 'GIF89a'/'GIF87a'");
 
-    if (head_has(head, head_len, 0, "8BPS"))
-        return probe_result(FMT_PSD, 0, head_len >= 26, "magic '8BPS'");
+        if (head_has(head, head_len, 0, "8BPS"))
+            return probe_result(FMT_PSD, head_len >= 26, "magic '8BPS'");
 
-    if (head_has_n(head, head_len, 0, (const unsigned char*)"\x1A\x45\xDF\xA4", 4))
-        return probe_result(FMT_MKV, 0, head_len >= 4, "Matroska signature 1A 45 DF A4");
+        if (head_has_n(head, head_len, 0, (const unsigned char*)"\x1A\x45\xDF\xA4", 4))
+            return probe_result(FMT_MKV, head_len >= 4, "Matroska signature 1A 45 DF A4");
 
-    if (head_has(head, head_len, 4, "ftyp"))
-        return probe_result(FMT_MP4, 0, head_len >= 12, "ISO box 'ftyp' at offset 4");
+        if (head_has(head, head_len, 4, "ftyp"))
+            return probe_result(FMT_MP4, head_len >= 12, "ISO box 'ftyp' at offset 4");
 
-    if (head_has(head, head_len, 0, "RIFF") && head_has(head, head_len, 8, "AVI "))
-        return probe_result(FMT_AVI, 0, head_len >= 12, "magic 'RIFF' + 'AVI ' at offset 8");
+        if (head_has(head, head_len, 0, "RIFF") && head_has(head, head_len, 8, "AVI "))
+            return probe_result(FMT_AVI, head_len >= 12, "magic 'RIFF' + 'AVI ' at offset 8");
 
-    if (head_has(head, head_len, 0, "FLV"))
-        return probe_result(FMT_FLV, 0, head_len >= 3, "magic 'FLV'");
+        if (head_has(head, head_len, 0, "FLV"))
+            return probe_result(FMT_FLV, head_len >= 3, "magic 'FLV'");
 
-    /* Netpbm: only P2/P3/P5/P6 are decodable (stb's stbi__pnm_test rejects
-       P1/P4). PBM bitmaps are therefore not recognised at all rather than
-       promised as PPM. The rule names the magic byte that actually matched. */
-    if (head_len >= 2 && head[0] == 'P' && head[1] >= '1' && head[1] <= '6') {
-        switch (head[1]) {
-            case '2': return probe_result(FMT_PGM, 0, head_len >= 2, "Netpbm magic 'P2' (PGM)");
-            case '5': return probe_result(FMT_PGM, 0, head_len >= 2, "Netpbm magic 'P5' (PGM)");
-            case '3': return probe_result(FMT_PPM, 0, head_len >= 2, "Netpbm magic 'P3' (PPM)");
-            case '6': return probe_result(FMT_PPM, 0, head_len >= 2, "Netpbm magic 'P6' (PPM)");
-            default:  return probe_unsupported(
-                            "Netpbm bitmap magic 'P1'/'P4' (PBM) is not supported");
+        /* Netpbm: only P2/P3/P5/P6 are decodable (stb's stbi__pnm_test rejects
+           P1/P4). PBM bitmaps are therefore not recognised at all rather than
+           promised as PPM. The rule names the magic byte that actually matched. */
+        if (head_len >= 2 && head[0] == 'P' && head[1] >= '1' && head[1] <= '6') {
+            switch (head[1]) {
+                case '2': return probe_result(FMT_PGM, head_len >= 2, "Netpbm magic 'P2' (PGM)");
+                case '5': return probe_result(FMT_PGM, head_len >= 2, "Netpbm magic 'P5' (PGM)");
+                case '3': return probe_result(FMT_PPM, head_len >= 2, "Netpbm magic 'P3' (PPM)");
+                case '6': return probe_result(FMT_PPM, head_len >= 2, "Netpbm magic 'P6' (PPM)");
+                default:  return probe_unsupported(
+                                "Netpbm bitmap magic 'P1'/'P4' (PBM) is not supported");
+            }
         }
-    }
 
-    if (looks_like_tga(head, head_len))
-        return probe_result(FMT_TGA, 0, head_len >= 18, "structurally valid TGA header");
+        if (looks_like_tga(head, head_len))
+            return probe_result(FMT_TGA, head_len >= 18, "structurally valid TGA header");
+    }
 
     {
         int at = skip_bom_and_ws(head, head_len);
         if (head_has(head, head_len, (size_t)at, "<svg"))
-            return probe_result(FMT_SVG, 0, head_len >= (size_t)at + 4, "tag '<svg'");
+            return probe_result(FMT_SVG, head_len >= (size_t)at + 4, "tag '<svg'");
         if (head_has(head, head_len, (size_t)at, "<?xml")) {
             if (head_contains_ci(head, head_len, "svg"))
-                return probe_result(FMT_SVG, 0, head_len >= (size_t)at + 5,
+                return probe_result(FMT_SVG, head_len >= (size_t)at + 5,
                                     "XML declaration carrying an <svg> element");
-            return probe_result(FMT_UNKNOWN, 0, 0, "XML that is not an SVG document");
+            return probe_unsupported("XML that is not an SVG document");
         }
     }
 
     /* Plain text has no magic, so this is a weak rule: it only decides when
        neither a signature nor the extension identifies the file. */
     if (looks_like_text(head, head_len)) {
-        HeaderProbe r = probe_result(FMT_TXT, 0, head_len >= 1,
+        HeaderProbe r = probe_result(FMT_TXT, head_len >= 1,
                                      "content looks like plain text");
         r.conclusive = 0;
         return r;
     }
 
-    return probe_result(FMT_UNKNOWN, 0, 0, "no known header signature");
+    return probe_result(FMT_UNKNOWN, 0, "no known header signature");
 }
 
 /* ---------------------------------------------------------------- formats */
@@ -422,7 +419,17 @@ int mediatype_detect(const char* path, const unsigned char* head, size_t head_le
     if (out->kind == KIND_UNKNOWN) {
         buf_append_str(&b, "unrecognised file type: ");
         buf_append_str(&b, out->header.rule);
-        if (out->extension[0]) {
+
+        if (out->header.conclusive && ext != FMT_UNKNOWN) {
+            /* The extension names a type the app can handle, but the header
+               identified a family no decoder supports: say so, rather than
+               claiming the extension itself is unsupported. */
+            buf_append_str(&b, "; the extension '.");
+            buf_append_str(&b, out->extension);
+            buf_append_str(&b, "' (");
+            buf_append_str(&b, mediatype_format_name(ext));
+            buf_append_str(&b, ") is supported, but the header rules it out");
+        } else if (out->extension[0]) {
             buf_append_str(&b, " and the extension '.");
             buf_append_str(&b, out->extension);
             buf_append_str(&b, "' is not a supported media type");

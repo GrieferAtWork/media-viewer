@@ -54,7 +54,7 @@ static void shutdown_all(void)
     stubs_shutdown();
     config_shutdown();
     test_shutdown();
-    util_shutdown();
+    util_thread_shutdown();   /* this thread's last-error slot */
 }
 
 static int run_selftest(int list, int phase, const char* only)

@@ -69,8 +69,11 @@ int write_jpg_rgb(const char* path, int w, int h, const unsigned char* rgb, int 
 /* --------------------------------------------------------------------------
    Errors. Each error is a heap string in a slot the caller owns, so a media
    item or a loader thread can have its own message without racing with a
-   shared global. util_set_error/util_last_error is the shared "last error"
-   sink; util_shutdown releases it.
+   shared global. util_set_error/util_last_error is the "last error" sink of
+   the calling thread: the slot is thread-local, so a loader thread's failure
+   never clobbers the message the UI thread is about to show. Every thread
+   that sets an error releases its own slot with util_thread_shutdown() before
+   it exits.
    -------------------------------------------------------------------------- */
 void        error_set_dbg(LEAK_DBG_PARAMS_ char** slot, const char* fmt, ...);
 #define error_set(slot, ...) error_set_dbg(LEAK_DBG_HERE_ slot, __VA_ARGS__)
@@ -78,8 +81,8 @@ void        error_clear(char** slot);
 const char* error_get(const char* slot);
 
 void        util_set_error(const char* fmt, ...);
-const char* util_last_error(void);
-void        util_shutdown(void);
+const char* util_last_error(void);          /* the calling thread's last error */
+void        util_thread_shutdown(void);     /* release the calling thread's slot */
 
 /* --------------------------------------------------------------------------
    Debug instrumentation.

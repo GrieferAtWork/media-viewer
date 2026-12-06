@@ -331,7 +331,11 @@ const char* error_get(const char* slot)
     return slot ? slot : "";
 }
 
-static char* g_last_error = NULL;
+/* One last-error slot per thread: a loader thread's failure must not overwrite
+   the message the UI thread is about to show. `__declspec(thread)` gives each
+   thread its own copy of the pointer; the string it points at is owned by that
+   thread and freed by util_thread_shutdown(). */
+static __declspec(thread) char* g_last_error = NULL;
 
 void util_set_error(const char* fmt, ...)
 {
@@ -386,9 +390,10 @@ int debug_dump_leaks(void)
 }
 #endif
 
-/* Releases the process-lifetime allocations. Called by the self-test before it
-   exits; a real GUI run keeps these alive. */
-void util_shutdown(void)
+/* Releases the last-error string owned by the *calling* thread. Every thread
+   that sets an error - main, the image loader, the view-order loader - must
+   call this before it exits; a thread that never sets one may skip it. */
+void util_thread_shutdown(void)
 {
     free(g_last_error);
     g_last_error = NULL;

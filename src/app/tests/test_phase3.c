@@ -14,7 +14,7 @@
 #include "../util.h"
 
 /* Phase 3 tests are almost entirely pure unit tests: a 64-byte header plus a
-   path, no file I/O and no window. Only T3.9, T3.11 touch the fixture files. */
+   path, no file I/O and no window. Only T3.8 and T3.10 touch the fixture files. */
 
 static void head_copy(unsigned char* head, const unsigned char* bytes, size_t n,
                       size_t* out_len)
@@ -202,6 +202,56 @@ static void t3_1_magic_table(void)
                "a TGA header with an impossible colormap flag was read as %s",
                mediatype_format_name(p.format));
         mediatype_probe_free(&p);
+
+        /* The paths below carry no media extension on purpose: the sniff is
+           tested on its own, without the extension as a fallback. */
+
+        /* Image type 8 (RLE colormap) does not exist in the TrueVision
+           format: only 1, 2, 3, 9, 10 and 11 are decodable. */
+        unsigned char t8[18] = { 0 };
+        t8[1] = 1;               /* colormap present */
+        t8[2] = 8;               /* RLE colormap */
+        t8[5] = 1;               /* palette size 256 */
+        t8[7] = 8;               /* palette entry bits */
+        t8[12] = 8; t8[14] = 8; t8[16] = 8;
+        head_copy(head, t8, sizeof(t8), &len);
+        mediatype_detect("image_type_8", head, len, &p);
+        expect(p.kind == KIND_UNKNOWN,
+               "TGA image type 8 was read as %s", mediatype_format_name(p.format));
+        mediatype_probe_free(&p);
+
+        /* A paletted image indexes one byte per pixel: a colormap with 24 bpp
+           is self-contradictory and is not accepted. */
+        unsigned char wide[18] = { 0 };
+        wide[1] = 1; wide[2] = 1; wide[5] = 1; wide[7] = 8;
+        wide[12] = 8; wide[14] = 8; wide[16] = 24;
+        head_copy(head, wide, sizeof(wide), &len);
+        mediatype_detect("palette_24bpp", head, len, &p);
+        expect(p.kind == KIND_UNKNOWN,
+               "a paletted TGA with 24 bits per pixel was read as %s",
+               mediatype_format_name(p.format));
+        mediatype_probe_free(&p);
+
+        /* A header with no size is a shape, not an image. */
+        unsigned char zero[18] = { 0 };
+        zero[2] = 2; zero[16] = 24;
+        head_copy(head, zero, sizeof(zero), &len);
+        mediatype_detect("zero_sized", head, len, &p);
+        expect(p.kind == KIND_UNKNOWN,
+               "a 0 x 0 TGA header was read as %s", mediatype_format_name(p.format));
+        mediatype_probe_free(&p);
+
+        /* A paletted TGA (indexed, 8 bpp, 8-bit palette) is a valid TGA. */
+        unsigned char pal[18] = { 0 };
+        pal[1] = 1; pal[2] = 1; pal[5] = 1; pal[7] = 8;
+        pal[12] = 8; pal[14] = 8; pal[16] = 8;
+        head_copy(head, pal, sizeof(pal), &len);
+        mediatype_detect("indexed", head, len, &p);
+        expect(p.format == FMT_TGA && p.kind == KIND_IMAGE,
+               "a paletted TGA was read as %s", mediatype_format_name(p.format));
+        expect(detail_contains(&p, "structurally valid TGA header"),
+               "the TGA description is not usable: %s", mediatype_error_text(&p));
+        mediatype_probe_free(&p);
     }
 
     /* Case-insensitive extensions. */
@@ -215,88 +265,9 @@ static void t3_1_magic_table(void)
            "'zip' is not a supported media extension");
 }
 
-/* ------------------------------------------------------ T3.2 animated PNG sniff */
+/* --------------------------------------------------- T3.2 header vs extension */
 
-/* Append a PNG chunk to a 64-byte sniff buffer; the CRC is left at zero since
-   the probe never looks at it. Returns the offset of the next chunk. */
-static size_t png_chunk(unsigned char* head, size_t at, const char* type,
-                        const unsigned char* data, size_t dlen)
-{
-    head[at]     = (unsigned char)((dlen >> 24) & 0xFFu);
-    head[at + 1] = (unsigned char)((dlen >> 16) & 0xFFu);
-    head[at + 2] = (unsigned char)((dlen >> 8) & 0xFFu);
-    head[at + 3] = (unsigned char)(dlen & 0xFFu);
-    memcpy(head + at + 4, type, 4);
-    if (data && dlen) memcpy(head + at + 8, data, dlen);
-    return at + 12 + dlen;
-}
-
-static void t3_2_apng_vs_png(void)
-{
-    config_reset();
-
-    static const unsigned char ihdr_data[13] = {
-        0,0,0,8, 0,0,0,8, 8, 6, 0, 0, 0
-    };
-    static const unsigned char actl_data[8] = { 0,0,0,3, 0,0,0,3 };
-
-    unsigned char head[MEDIATYPE_HEAD_BYTES];
-    memset(head, 0, sizeof(head));
-    memcpy(head, "\x89PNG\r\n\x1a\n", 8);
-    size_t next = png_chunk(head, 8, "IHDR", ihdr_data, sizeof(ihdr_data));   /* -> 33 */
-
-    /* acTL right after IHDR: inside the 64-byte sniff. */
-    size_t actl_at = png_chunk(head, next, "acTL", actl_data, sizeof(actl_data));
-    MediaProbe apng;
-    mediatype_detect("anim.png", head, actl_at, &apng);
-    expect(apng.format == FMT_PNG, "an APNG header was detected as %s",
-           mediatype_format_name(apng.format));
-    expect(apng.header.animated == 1, "the acTL chunk was not seen in the APNG header");
-    expect(apng.header.complete == 1, "a PNG signature + IHDR is not a complete header");
-
-    /* Same file with the acTL chunk replaced by IEND: still a PNG, not animated. */
-    png_chunk(head, next, "IEND", NULL, 0);
-    MediaProbe plain;
-    mediatype_detect("still.png", head, actl_at, &plain);
-    expect(plain.format == FMT_PNG, "the plain PNG header was detected as %s",
-           mediatype_format_name(plain.format));
-    expect(plain.header.animated == 0, "a plain PNG is flagged as animated");
-
-    /* A chunk whose declared data extends beyond the 64-byte window: the walk
-       stops at the end of the sniff, so an acTL behind it is invisible (the
-       PNG decoder re-checks the chunk stream when it loads the file). */
-    memset(head, 0, sizeof(head));
-    memcpy(head, "\x89PNG\r\n\x1a\n", 8);
-    next = png_chunk(head, 8, "IHDR", ihdr_data, sizeof(ihdr_data));
-    head[next]     = 0; head[next + 1] = 0; head[next + 2] = 0; head[next + 3] = 40;
-    memcpy(head + next + 4, "tEXt", 4);
-    /* the acTL chunk would start at 85, past the sniff */
-    MediaProbe late;
-    mediatype_detect("anim2.png", head, MEDIATYPE_HEAD_BYTES, &late);
-    expect(late.format == FMT_PNG && late.header.animated == 0,
-           "the sniff claimed animation from a window that does not contain acTL");
-    expect(late.header.complete == 1, "a complete PNG signature was reported as truncated");
-
-    /* An implausible chunk length stops the walk instead of looping on it. */
-    unsigned char corrupt[MEDIATYPE_HEAD_BYTES];
-    memset(corrupt, 0, sizeof(corrupt));
-    memcpy(corrupt, "\x89PNG\r\n\x1a\n", 8);
-    corrupt[8] = 0xFF; corrupt[9] = 0xFF; corrupt[10] = 0xFF; corrupt[11] = 0xFF;
-    memcpy(corrupt + 12, "acTL", 4);
-    MediaProbe bad;
-    mediatype_detect("broken.png", corrupt, MEDIATYPE_HEAD_BYTES, &bad);
-    expect(bad.format == FMT_PNG, "a corrupt PNG chunk length lost the PNG magic");
-    expect(bad.header.animated == 0, "a corrupt chunk length invented animation");
-
-    mediatype_probe_free(&apng);
-    mediatype_probe_free(&plain);
-    mediatype_probe_free(&late);
-    mediatype_probe_free(&bad);
-}
-
-/* --------------------------------------------------- T3.3 header vs extension */
-
-static void t3_3_header_beats_extension(void)
+static void t3_2_header_beats_extension(void)
 {
     config_reset();
 
@@ -364,9 +335,9 @@ static void t3_3_header_beats_extension(void)
     mediatype_probe_free(&p);
 }
 
-/* -------------------------------------------------------------- T3.4 unknown */
+/* -------------------------------------------------------------- T3.3 unknown */
 
-static void t3_4_unknown_format(void)
+static void t3_3_unknown_format(void)
 {
     config_reset();
 
@@ -416,9 +387,9 @@ static void t3_4_unknown_format(void)
     mediatype_probe_free(&p);
 }
 
-/* ------------------------------------------------------ T3.5 truncated headers */
+/* ------------------------------------------------------ T3.4 truncated headers */
 
-static void t3_5_truncated_headers(void)
+static void t3_4_truncated_headers(void)
 {
     config_reset();
 
@@ -426,21 +397,39 @@ static void t3_5_truncated_headers(void)
     size_t len = 0;
     MediaProbe p;
 
-    /* 3 bytes: the magic is there, the rest of the BMP header is not. */
+    /* 3 bytes: "BM" is not enough to call the file binary, so the extension
+       decides - but the header is still reported as truncated. */
     head_text(head, "BMx", &len);
     mediatype_detect("truncated.bmp", head, len, &p);
-    expect(p.format == FMT_BMP && p.from_header == 1,
-           "a 3-byte BMP header was not recognised as BMP");
-    expect(p.header.complete == 0, "a 3-byte BMP header was called complete");
+    expect(p.format == FMT_BMP && p.from_header == 0,
+           "a 3-byte 'BM' head was treated as a conclusive BMP signature");
+    expect(p.header.format == FMT_TXT && p.header.conclusive == 0,
+           "a head of printable ASCII was read as the conclusive format %s",
+           mediatype_format_name(p.header.format));
     expect(detail_contains(&p, "truncated") && detail_contains(&p, "3 of 26"),
            "the truncation is reported imprecisely: %s", mediatype_error_text(&p));
     mediatype_probe_free(&p);
 
+    /* A head that really is binary: the magic is there, the rest of the BMP
+       header is not. */
+    static const unsigned char short_bmp[3] = { 'B','M', 0x04 };
+    head_copy(head, short_bmp, sizeof(short_bmp), &len);
+    mediatype_detect("cut.bmp", head, len, &p);
+    expect(p.format == FMT_BMP && p.from_header == 1,
+           "a real (truncated) BMP signature was not trusted: %s",
+           mediatype_error_text(&p));
+    expect(p.header.complete == 0, "a 3-byte BMP header was called complete");
+    expect(detail_contains(&p, "3 of 26"),
+           "the BMP truncation is wrong: %s", mediatype_error_text(&p));
+    mediatype_probe_free(&p);
+
     /* 6 bytes of GIF: magic yes, logical screen descriptor no. */
-    head_text(head, "GIF89a", &len);
+    static const unsigned char short_gif[8] = { 'G','I','F','8','9','a', 8, 0 };
+    head_copy(head, short_gif, sizeof(short_gif), &len);
     mediatype_detect("truncated.gif", head, len, &p);
-    expect(p.format == FMT_GIF, "a 6-byte GIF header lost the GIF magic");
-    expect(detail_contains(&p, "6 of 13"),
+    expect(p.format == FMT_GIF && p.from_header == 1,
+           "a 6-byte GIF header lost the GIF magic");
+    expect(detail_contains(&p, "8 of 13"),
            "the GIF truncation is wrong: %s", mediatype_error_text(&p));
     mediatype_probe_free(&p);
 
@@ -482,9 +471,9 @@ static void t3_5_truncated_headers(void)
     mediatype_probe_free(&p);
 }
 
-/* ------------------------------------------------- T3.6 disabled categories */
+/* ------------------------------------------------- T3.5 disabled categories */
 
-static void t3_6_disabled_categories(void)
+static void t3_5_disabled_categories(void)
 {
     config_reset();
 
@@ -548,9 +537,9 @@ static void t3_6_disabled_categories(void)
     config_reset();
 }
 
-/* -------------------------------------------------- T3.7 the loader registry */
+/* -------------------------------------------------- T3.6 the loader registry */
 
-static void t3_7_registry_routing(void)
+static void t3_6_registry_routing(void)
 {
     config_reset();
 
@@ -609,9 +598,9 @@ static void t3_7_registry_routing(void)
            "ppm and pgm share a handler although they are separate decoders");
 }
 
-/* ------------------------------------------- T3.8 capability flags = UI rules */
+/* ------------------------------------------- T3.7 capability flags = UI rules */
 
-static void t3_8_handler_capabilities(void)
+static void t3_7_handler_capabilities(void)
 {
     config_reset();
 
@@ -669,9 +658,9 @@ static void t3_8_handler_capabilities(void)
                "handler %s reports a ready decoder before Phase 4", loader_at(i)->name);
 }
 
-/* --------------------------------------------------- T3.9 real fixture files */
+/* --------------------------------------------------- T3.8 real fixture files */
 
-static void t3_9_real_files_from_disk(void)
+static void t3_8_real_files_from_disk(void)
 {
     config_reset();
 
@@ -705,13 +694,16 @@ static void t3_9_real_files_from_disk(void)
                    mediatype_kind_name(cases[i].kind));
             mediatype_probe_free(&p);
         }
+        /* A failed probe owns heap strings too (its path and its description),
+           so it is freed on both paths. */
+        mediatype_probe_free(&p);
         free(path);
     }
 }
 
-/* ---------------------------------------------- T3.10 text encodings are text */
+/* ---------------------------------------------- T3.9 text encodings are text */
 
-static void t3_10_text_encodings(void)
+static void t3_9_text_encodings(void)
 {
     config_reset();
 
@@ -800,9 +792,9 @@ static void t3_10_text_encodings(void)
     mediatype_probe_free(&p);
 }
 
-/* ------------------------------------------------ T3.11 unreadable / missing */
+/* ------------------------------------------------ T3.10 unreadable / missing */
 
-static void t3_11_unreadable_file(void)
+static void t3_10_unreadable_file(void)
 {
     config_reset();
 
@@ -832,17 +824,88 @@ static void t3_11_unreadable_file(void)
     free(empty);
 }
 
+/* ---------------------- T3.11 a binary magic needs a binary-looking head */
+
+static void t3_11_binary_signature_gate(void)
+{
+    config_reset();
+
+    unsigned char head[MEDIATYPE_HEAD_BYTES];
+    size_t len = 0;
+    MediaProbe p;
+
+    /* "BM" is a two-byte magic that plain text can spell. A head made only of
+       printable ASCII has nothing that a decoder could be built on, so the
+       text rule decides and the extension cannot be overridden. */
+    head_text(head, "BMP files were introduced by Microsoft in 1990.", &len);
+    mediatype_detect("notes", head, len, &p);
+    expect(p.format == FMT_TXT && p.kind == KIND_TEXT,
+           "a sentence beginning with 'BM' was detected as %s",
+           mediatype_format_name(p.format));
+    expect(p.header.format == FMT_TXT && p.header.conclusive == 0,
+           "a head of printable ASCII produced the conclusive format %s",
+           mediatype_format_name(p.header.format));
+    mediatype_probe_free(&p);
+
+    /* The same coincidence with a media extension: the extension still decides,
+       and it is not described as a header hit. */
+    mediatype_detect("notes.bmp", head, len, &p);
+    expect(p.format == FMT_BMP && p.from_header == 0,
+           "'notes.bmp' full of sentences was identified by the header: %s",
+           mediatype_error_text(&p));
+    expect(detail_contains(&p, "file extension"),
+           "the description does not say what decided it: %s", mediatype_error_text(&p));
+    mediatype_probe_free(&p);
+
+    /* "P1"..."P6" behave the same way: the magic is two ASCII bytes. */
+    head_text(head, "P6 is the hex code for magenta. P1 and P4 are bitmaps.", &len);
+    mediatype_detect("colours", head, len, &p);
+    expect(p.kind == KIND_TEXT && p.format == FMT_TXT,
+           "text beginning with 'P6' was detected as %s",
+           mediatype_format_name(p.format));
+    mediatype_probe_free(&p);
+
+    /* A Netpbm header is text too, but it is a header: the magic plus the
+       control bytes that separate the fields make it binary, so the header
+       wins over a contradictory extension. */
+    head_text(head, "P3\n4 4\n255\n0 0 0 255 255 255\n", &len);
+    mediatype_detect("picture.txt", head, len, &p);
+    expect(p.format == FMT_PPM && p.from_header == 1,
+           "an ASCII PPM header was not recognised: %s", mediatype_error_text(&p));
+    mediatype_probe_free(&p);
+
+    /* SVG is the one format whose header may consist purely of ASCII text. */
+    head_text(head, "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>", &len);
+    mediatype_detect("icon", head, len, &p);
+    expect(p.format == FMT_SVG && p.kind == KIND_IMAGE,
+           "a pure-ASCII SVG was detected as %s", mediatype_format_name(p.format));
+    mediatype_probe_free(&p);
+
+    /* Real headers carry NULs or high bytes, so the gate lets them through. */
+    static const unsigned char real_bmp[26] = {
+        'B','M', 0,0,0,0, 0,0,0,0,0,0, 0,0,0,0,0,0, 0x28,0,0,0, 4,0,0,0
+    };
+    head_copy(head, real_bmp, sizeof(real_bmp), &len);
+    mediatype_detect("photo.txt", head, len, &p);
+    expect(p.format == FMT_BMP && p.from_header == 1,
+           "a genuine BMP header was rejected by the binary check: %s",
+           mediatype_error_text(&p));
+    expect(detail_contains(&p, "the header wins"),
+           "the conflicting extension is not mentioned: %s", mediatype_error_text(&p));
+    mediatype_probe_free(&p);
+}
+
 void register_phase3_tests(void)
 {
-    test_register("T3.1",  "every supported format's magic is detected",     t3_1_magic_table);
-    test_register("T3.2",  "APNG is animation, plain PNG is not",            t3_2_apng_vs_png);
-    test_register("T3.3",  "the header beats the extension",                t3_3_header_beats_extension);
-    test_register("T3.4",  "unknown formats report an error, never crash",   t3_4_unknown_format);
-    test_register("T3.5",  "empty and truncated headers are described",      t3_5_truncated_headers);
-    test_register("T3.6",  "disabled media categories filter files",         t3_6_disabled_categories);
-    test_register("T3.7",  "the loader registry routes every format once",   t3_7_registry_routing);
-    test_register("T3.8",  "handler capabilities encode the UI rules",       t3_8_handler_capabilities);
-    test_register("T3.9",  "real fixture files probe from disk",             t3_9_real_files_from_disk);
-    test_register("T3.10", "text encodings are all detected as text",        t3_10_text_encodings);
-    test_register("T3.11", "an unreadable file is reported, not crashed on", t3_11_unreadable_file);
+    test_register("T3.1",  "every supported format's magic is detected",      t3_1_magic_table);
+    test_register("T3.2",  "the header beats the extension",                  t3_2_header_beats_extension);
+    test_register("T3.3",  "unknown formats report an error, never crash",    t3_3_unknown_format);
+    test_register("T3.4",  "empty and truncated headers are described",       t3_4_truncated_headers);
+    test_register("T3.5",  "disabled media categories filter files",          t3_5_disabled_categories);
+    test_register("T3.6",  "the loader registry routes every format once",    t3_6_registry_routing);
+    test_register("T3.7",  "handler capabilities encode the UI rules",        t3_7_handler_capabilities);
+    test_register("T3.8",  "real fixture files probe from disk",              t3_8_real_files_from_disk);
+    test_register("T3.9",  "text encodings are all detected as text",         t3_9_text_encodings);
+    test_register("T3.10", "an unreadable file is reported, not crashed on",  t3_10_unreadable_file);
+    test_register("T3.11", "a binary magic needs a non-text byte in the head", t3_11_binary_signature_gate);
 }

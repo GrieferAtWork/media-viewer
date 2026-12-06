@@ -142,3 +142,13 @@ delete clocks rather than waiting on time.
 `heap_format`, `heap_read_file`, ... — no fixed-size string buffers anywhere.
 Debug builds track every allocation and report leaks and corruption; see
 `doc/leak-detection.md`.
+
+## Last error (one per thread)
+
+`util_set_error()` / `util_last_error()` address the **calling thread's** slot
+(`__declspec(thread)`), so a loader thread's failure never overwrites the message
+the UI thread is about to show. `util_thread_shutdown()` releases the slot of the
+thread that calls it: every thread that sets an error calls it before it exits
+(the image loader and the view-order loader threads as well as the main thread).
+Errors that belong to one media item live in that item's own `char*` slot
+(`error_set`/`error_clear`/`error_get`), not in the thread's last error.
