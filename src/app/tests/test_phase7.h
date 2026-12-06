@@ -24,7 +24,7 @@ extern const Test phase7_icon_tests[];    /* T7.28 - T7.36 */
 void   p7_bar_always(void);
 char*  p7_control_text(BarSlot slot);
 int    p7_shown_bar_controls(void);
-int    p7_menu_index_of(int cmd);         /* menu entry carrying `cmd`, or -1 */
+int    p7_menu_index_of(Command cmd);     /* menu entry carrying `cmd`, or -1 */
 
 #endif
 

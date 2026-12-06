@@ -613,7 +613,7 @@ static void t5_8_loader_is_reentrant(void)
            "the 48 MB decode overtaken by navigation is %s", request_state(first));
 
     for (int i = 0; i < 50; ++i) {
-        int st = loader_status(posted[i]);
+        RequestStatus st = loader_status(posted[i]);
         if (st == REQUEST_LOADED)    ++loaded;
         if (st == REQUEST_CANCELLED) ++cancelled;
         if (st == REQUEST_PENDING || st == REQUEST_RUNNING) ++nonterminal;

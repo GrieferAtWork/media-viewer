@@ -94,7 +94,7 @@ Request* loader_request_retain(Request* r);
 void loader_cancel_pending(void);
 
 int  loader_request_id(const Request* r); /* the request's own tag               */
-int  loader_status(const Request* r);     /* RequestStatus, PENDING for NULL     */
+RequestStatus loader_status(const Request* r); /* RequestStatus, PENDING for NULL     */
 int  loader_is_running(void);             /* a decode is in flight               */
 int  loader_running_request_id(void);     /* its tag, -1 when nothing is running */
 int  loader_request_is_active(int id);    /* 1 when `id` is the request the UI wants */

@@ -90,7 +90,7 @@ void ui_mouse_double_click(int x, int y);
 void ui_mouse_right_click(int x, int y);      /* opens the context menu         */
 
 /* --- observable state --- */
-int input_command_exec_count(int cmd);
+int input_command_exec_count(Command cmd);
 int input_cursor_x(void);
 int input_cursor_y(void);
 int input_wheel_accum(void);
@@ -105,6 +105,6 @@ int input_drag_end_x(void);
 int input_drag_end_y(void);
 
 /* vk -> command: the binding stored in the config. */
-int input_binding_for_key(int vk);
+Command input_binding_for_key(int vk);
 
 #endif

@@ -93,9 +93,9 @@ static HFONT menu_font(void)
 }
 
 /* The size an entry needs: the glyph plus padding, wide enough for the label. */
-static int menu_item_size(int cmd, int* out_w, int* out_h)
+static int menu_item_size(Command cmd, int* out_w, int* out_h)
 {
-    const wchar_t* text = menu_label((Command)cmd);
+    const wchar_t* text = menu_label(cmd);
     int dpi = (int)window_dpi();
 
     int gs = dpi_scale(MENU_ICON_LOGICAL, dpi);
@@ -136,10 +136,10 @@ HMENU ui_menu_build(void)
     /* In enum order: every bound command, plus the key-less actions the media
        allows. The id is the command, offset by MENU_COMMAND_BASE so a menu click
        is distinguishable from a button click. */
-    for (int cmd = 1; cmd < CMD_COUNT; ++cmd) {
-        const wchar_t* text = menu_label((Command)cmd);
+    for (Command cmd = 1; cmd < CMD_COUNT; ++cmd) {
+        const wchar_t* text = menu_label(cmd);
         if (!text) continue;
-        if (c->bindings[cmd] == 0 && !menu_action_possible((Command)cmd)) continue;
+        if (c->bindings[cmd] == 0 && !menu_action_possible(cmd)) continue;
 
         /* MF_OWNERDRAW: lpNewItem is application data, here the command itself. */
         if (!AppendMenuW(menu, MF_OWNERDRAW, (UINT_PTR)(MENU_COMMAND_BASE + cmd),
@@ -167,13 +167,13 @@ int ui_menu_item_count(void)
 const char* ui_menu_item_text(int index)
 {
     static char text[64];
-    const wchar_t* label = menu_label((Command)ui_menu_item_command(index));
+    const wchar_t* label = menu_label(ui_menu_item_command(index));
     if (!label) return "";
     WideCharToMultiByte(CP_UTF8, 0, label, -1, text, (int)sizeof(text), NULL, NULL);
     return text;
 }
 
-int ui_menu_item_command(int index)
+Command ui_menu_item_command(int index)
 {
     HMENU menu = ui_menu_build();
     if (!menu) return CMD_NONE;
@@ -182,7 +182,7 @@ int ui_menu_item_command(int index)
     DestroyMenu(menu);
 
     if (id < (UINT_PTR)MENU_COMMAND_BASE) return CMD_NONE;
-    int cmd = (int)id - MENU_COMMAND_BASE;
+    Command cmd = (Command)((int)id - MENU_COMMAND_BASE);
     return (cmd > 0 && cmd < CMD_COUNT) ? cmd : CMD_NONE;
 }
 
@@ -204,7 +204,7 @@ static COLORREF mix_colors(COLORREF a, COLORREF b, int percent_b)
 void ui_menu_measure_item(MEASUREITEMSTRUCT* mis)
 {
     if (!mis) return;
-    int cmd = (int)mis->itemID - MENU_COMMAND_BASE;
+    Command cmd = (Command)((int)mis->itemID - MENU_COMMAND_BASE);
     int w = 0, h = 0;
     if (menu_item_size(cmd, &w, &h)) {
         mis->itemWidth  = (size_t)w;
@@ -217,7 +217,7 @@ void ui_menu_draw_item(const DRAWITEMSTRUCT* dis)
 {
     if (!dis || dis->hDC == NULL) return;
 
-    int cmd = (int)dis->itemID - MENU_COMMAND_BASE;
+    Command cmd = (Command)((int)dis->itemID - MENU_COMMAND_BASE);
     if (cmd <= 0 || cmd >= CMD_COUNT) return;
 
     RECT r = dis->rcItem;
@@ -241,14 +241,14 @@ void ui_menu_draw_item(const DRAWITEMSTRUCT* dis)
     if (gs > h) gs = h;
 
     if (gs > 0)
-        icon_draw(dis->hDC, (Command)cmd,
+        icon_draw(dis->hDC, cmd,
                   r.left + dpi_scale(MENU_LEFT_LOGICAL, dpi),
                   r.top + (h - gs) / 2, gs,
                   (unsigned char)((ink >> 16) & 0xFF),
                   (unsigned char)((ink >> 8) & 0xFF),
                   (unsigned char)(ink & 0xFF));
 
-    const wchar_t* text = menu_label((Command)cmd);
+    const wchar_t* text = menu_label(cmd);
     if (text) {
         HFONT old = SelectObject(dis->hDC, menu_font());
         SIZE sz;
@@ -272,7 +272,7 @@ void ui_menu_draw_item(const DRAWITEMSTRUCT* dis)
    entry's rectangle). Returns 0 when the entry has no room for one. */
 int ui_menu_item_glyph(int index, int* x, int* y, int* size)
 {
-    int cmd = ui_menu_item_command(index);
+    Command cmd = ui_menu_item_command(index);
     if (cmd == CMD_NONE) return 0;
 
     int w = 0, h = 0;
@@ -326,7 +326,7 @@ void ui_menu_show(int x, int y)
 /* Post exactly the WM_COMMAND the system would send when that item is clicked. */
 int ui_menu_invoke(int index)
 {
-    int cmd = ui_menu_item_command(index);
+    Command cmd = ui_menu_item_command(index);
     if (cmd == CMD_NONE) return 0;
 
     HWND hwnd = window_handle();

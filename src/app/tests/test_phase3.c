@@ -542,16 +542,16 @@ static void t3_6_registry_routing(void)
 {
     config_reset();
 
-    for (int f = 1; f < FMT_COUNT; ++f) {
-        const Loader* l = loader_find_format((MediaFormat)f);
-        expect(l != NULL, "no handler claims format %s", mediatype_format_name((MediaFormat)f));
+    for (MediaFormat f = 1; f < FMT_COUNT; ++f) {
+        const Loader* l = loader_find_format(f);
+        expect(l != NULL, "no handler claims format %s", mediatype_format_name(f));
         if (l) {
-            expect(l->kind == mediatype_kind_of_format((MediaFormat)f),
+            expect(l->kind == mediatype_kind_of_format(f),
                    "the handler for %s is kind %s, but the format is %s",
-                   mediatype_format_name((MediaFormat)f), mediatype_kind_name(l->kind),
-                   mediatype_kind_name(mediatype_kind_of_format((MediaFormat)f)));
+                   mediatype_format_name(f), mediatype_kind_name(l->kind),
+                   mediatype_kind_name(mediatype_kind_of_format(f)));
             expect(l->name != NULL && l->name[0] != '\0',
-                   "the handler for %s has no name", mediatype_format_name((MediaFormat)f));
+                   "the handler for %s has no name", mediatype_format_name(f));
         }
     }
 

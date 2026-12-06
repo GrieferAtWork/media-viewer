@@ -5,6 +5,7 @@
 //
 
 #include <windows.h>
+#include "input.h"    /* Command */
 
 /* --------------------------------------------------------------------------
    ui_bar.c - the control bar: real GDI child windows laid out inside a band
@@ -110,7 +111,7 @@ int  ui_bar_toggle_mute(void);               /* 0, or back to 100 when already 0
 
 HWND ui_bar_control(BarSlot slot);        /* the control of a band slot, or NULL */
 int  ui_bar_control_shown(BarSlot slot);  /* WS_VISIBLE bit of that control   */
-int  ui_bar_command_for_id(int control_id); /* command of a bar control id      */
+Command ui_bar_command_for_id(int control_id); /* command of a bar control id    */
 int  ui_bar_control_enabled(BarSlot slot);  /* 1 when clicking it does something*/
 
 /* Where the last layout put the control, in client coordinates: 0 when the

@@ -61,7 +61,7 @@ typedef struct Config {
     unsigned char bar_bg[3];          /* control-bar band                   */
     unsigned char text_fg[3];         /* status / error text                */
     unsigned char media_bg[3];        /* solid "media background" colour    */
-    int media_bg_mode;                /* checkerboard (default) or solid    */
+    MediaBgMode media_bg_mode;      /* checkerboard (default) or solid    */
     int media_bg_alias;               /* 1: media_bg tracks display_bg      */
     int checker_tile;                 /* logical px per checkerboard tile   */
 
@@ -79,24 +79,24 @@ typedef struct Config {
 
     /* Behaviour. */
     int fullscreen_hides_bar;
-    int bar_visibility;             /* never / video+animation / always     */
-    int default_zoom;
+    BarVisibility bar_visibility;   /* never / video+animation / always     */
+    ZoomMode default_zoom;
     double zoom_step;
     int autoplay;
     int enable_images;
     int enable_videos;
     int enable_text;
-    int split_layout;
+    SplitLayout split_layout;
     double split_separator;           /* 0.0 = left/top, 1.0 = right/bottom */
     int watch_changes;
     int remember_position;          /* remembers position *and* size        */
     int window_position_known;      /* 0: window-x/window-y are placeholders */
     int window_x;                   /* outer window origin, valid when known */
     int window_y;
-    int upscale_image;
-    int downscale_image;
-    int upscale_video;
-    int downscale_video;
+    ScaleMethod upscale_image;
+    ScaleMethod downscale_image;
+    ScaleMethod upscale_video;
+    ScaleMethod downscale_video;
     int loop_vieworder;
     int loop_videos;
     int loop_animations;

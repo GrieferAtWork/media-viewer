@@ -19,12 +19,12 @@
 
 /* The bindings live in the config (config.c holds the documented defaults),
    so rebinding is just another config key and takes effect immediately. */
-int input_binding_for_key(int vk)
+Command input_binding_for_key(int vk)
 {
     const Config* c = config();
     if (!vk) return CMD_NONE;
     for (int i = 0; i < CMD_COUNT; ++i)
-        if (c->bindings[i] == vk) return i;
+        if (c->bindings[i] == vk) return (Command)i;
     return CMD_NONE;
 }
 
@@ -42,7 +42,7 @@ static int g_button_down = 0;
 static int g_drag_active = 0;
 static int g_drag_x0 = 0, g_drag_y0 = 0, g_drag_x1 = 0, g_drag_y1 = 0;
 
-int input_command_exec_count(int cmd)
+int input_command_exec_count(Command cmd)
 {
     if (cmd < 0 || cmd >= CMD_COUNT) return 0;
     return g_command_counts[cmd];
@@ -132,7 +132,7 @@ void input_execute_command(Command cmd)
 
 void input_handle_key(int vk)
 {
-    input_execute_command((Command)input_binding_for_key(vk));
+    input_execute_command(input_binding_for_key(vk));
 }
 
 void input_handle_mouse_move(int x, int y)
@@ -263,9 +263,9 @@ int input_handle_command(int control_id, int notification)
     /* A menu item's id is MENU_COMMAND_BASE + the command: it has no HWND, the
        id alone decides what runs. A bar control reports its own id; a scroll bar
        reports SBM_* codes, which dispatch nothing. */
-    int cmd;
+    Command cmd;
     if (control_id >= MENU_COMMAND_BASE) {
-        cmd = control_id - MENU_COMMAND_BASE;
+        cmd = (Command)(control_id - MENU_COMMAND_BASE);
         if (cmd <= 0 || cmd >= CMD_COUNT) return 0;
     } else {
         if (notification != BN_CLICKED) return 0;
@@ -276,7 +276,7 @@ int input_handle_command(int control_id, int notification)
     /* Whatever was clicked holds the keyboard focus, and the window needs it
        back for the shortcuts to keep working. */
     input_return_focus_to_window();
-    input_execute_command((Command)cmd);
+    input_execute_command(cmd);
     return 1;
 }
 

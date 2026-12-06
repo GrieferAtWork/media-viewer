@@ -200,8 +200,8 @@ static void t7_28_embedded_glyphs(void)
     int items = ui_menu_item_count();
     expect(items > 0, "the context menu has no entries");
     for (int i = 0; i < items; ++i) {
-        int cmd = ui_menu_item_command(i);
-        expect(icon_mask((Command)cmd, 32, a),
+        Command cmd = ui_menu_item_command(i);
+        expect(icon_mask(cmd, 32, a),
                "the menu entry \"%s\" has no glyph", ui_menu_item_text(i));
     }
 
@@ -212,9 +212,9 @@ static void t7_28_embedded_glyphs(void)
                "command %d has a glyph without having a control", (int)no_glyph[i]);
 
     int with_glyph[CMD_COUNT], n = 0;
-    for (int cmd = 1; cmd < CMD_COUNT; ++cmd) {
-        if (!icon_mask((Command)cmd, 32, a)) continue;
-        with_glyph[n++] = (Command)cmd;
+    for (Command cmd = 1; cmd < CMD_COUNT; ++cmd) {
+        if (!icon_mask(cmd, 32, a)) continue;
+        with_glyph[n++] = cmd;
 
         int covered = 0;
         for (int y = 0; y < 32; ++y)
@@ -224,9 +224,9 @@ static void t7_28_embedded_glyphs(void)
                "the glyph of command %d fills %d of 1024 cells at 32 px", cmd, covered);
 
         long long f16 = 0, f96 = 0;
-        icon_mask((Command)cmd, 16, a);
+        icon_mask(cmd, 16, a);
         for (int i = 0; i < 16 * 16; ++i) f16 += a[i];
-        icon_mask((Command)cmd, 96, b);
+        icon_mask(cmd, 96, b);
         for (int i = 0; i < 96 * 96; ++i) f96 += b[i];
         /* Average coverage per cell: f16/256 against f96/9216. */
         long long diff = f16 * 36 - f96;
@@ -527,10 +527,11 @@ static void t7_34_menu_entries(void)
     int items = ui_menu_item_count();
     expect(items > 0, "the context menu is empty");
 
-    int widest = 0, widest_cmd = CMD_NONE, narrowest = 0, narrowest_cmd = CMD_NONE;
+    Command widest_cmd = CMD_NONE, narrowest_cmd = CMD_NONE;
+    int widest = 0, narrowest = 0;
 
     for (int i = 0; i < items; ++i) {
-        int cmd = ui_menu_item_command(i);
+        Command cmd = ui_menu_item_command(i);
 
         int gx, gy, gs;
         expect(ui_menu_item_glyph(i, &gx, &gy, &gs), "menu entry %d has no glyph", i);
@@ -550,7 +551,7 @@ static void t7_34_menu_entries(void)
         expect(w >= gx + gs + dpi_scale(8, dpi), "entry %d (%d px) leaves no room for its label", i, w);
 
         unsigned char mask[64 * 64];
-        expect(icon_mask((Command)cmd, gs, mask), "no glyph is available for menu entry %d at %d px", i, gs);
+        expect(icon_mask(cmd, gs, mask), "no glyph is available for menu entry %d at %d px", i, gs);
 
         Surface s;
         expect(surface_open(w, h, 0, 0, 0, &s), "no surface for menu entry %d", i);
@@ -666,7 +667,7 @@ static void t7_36_glyph_drawing_leaks_nothing(void)
             }
         }
         unsigned char mask[96 * 96];
-        for (int cmd = 1; cmd < CMD_COUNT; ++cmd) icon_mask((Command)cmd, 96, mask);
+        for (Command cmd = 1; cmd < CMD_COUNT; ++cmd) icon_mask(cmd, 96, mask);
     }
     surface_close(&s);
     size_t after = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);

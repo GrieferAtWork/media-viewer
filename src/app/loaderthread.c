@@ -39,7 +39,7 @@ typedef struct Request {
     int             id;        /* a tag, unique within one run of the loader  */
     int             refs;      /* references held: loader + callers           */
     char*           path;
-    int             status;    /* RequestStatus                                */
+    RequestStatus   status;
     int             preview;   /* 1: an embedded preview stage was handed over   */
     int             overlay;   /* 1: this decode passed the LOADER_OVERLAY_MS mark */
     long long       issued_ms; /* when the UI thread posted it                    */
@@ -388,11 +388,11 @@ static void mark_overlay_armed(Request* r)
 int loader_request_preview(const Request* r) { return request_flag(r, 0); }
 int loader_request_overlay(const Request* r) { return request_flag(r, 1); }
 
-int loader_status(const Request* r)
+RequestStatus loader_status(const Request* r)
 {
     if (!r || !g_started) return REQUEST_PENDING;
     EnterCriticalSection(&g_lock);
-    int st = r->status;
+    RequestStatus st = r->status;
     LeaveCriticalSection(&g_lock);
     return st;
 }
@@ -435,7 +435,7 @@ static int pred_running(const Request* r)  { (void)r; return loader_is_running()
 static int pred_loaded(const Request* r)   { return loader_status(r) == REQUEST_LOADED; }
 static int pred_terminal(const Request* r)
 {
-    int st = loader_status(r);
+    RequestStatus st = loader_status(r);
     return st != REQUEST_PENDING && st != REQUEST_RUNNING;
 }
 static int pred_thumbnail(const Request* r) { return request_flag(r, 0); }

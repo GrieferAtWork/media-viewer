@@ -51,8 +51,8 @@ char* p7_control_text(BarSlot slot)
 int p7_shown_bar_controls(void)
 {
     int n = 0;
-    for (int i = 0; i < SLOT_COUNT; ++i)
-        if (ui_bar_control_shown((BarSlot)i)) ++n;
+    for (BarSlot i = 0; i < SLOT_COUNT; ++i)
+        if (ui_bar_control_shown(i)) ++n;
     return n;
 }
 
@@ -538,7 +538,7 @@ static void t7_10_drag_pan(void)
 /* -------------------------------------------------------------- T7.11 */
 
 /* Position of the entry running `cmd`, or -1 when the menu has no such entry. */
-int p7_menu_index_of(int cmd)
+int p7_menu_index_of(Command cmd)
 {
     int items = ui_menu_item_count();
     for (int i = 0; i < items; ++i)
@@ -554,7 +554,7 @@ static void t7_11_menu_items(void)
     const Config* c = config();
 
     int bound = 0;
-    for (int cmd = 1; cmd < CMD_COUNT; ++cmd)
+    for (Command cmd = 1; cmd < CMD_COUNT; ++cmd)
         if (c->bindings[cmd]) ++bound;
 
     /* Keyless actions with no media support requirement. */
@@ -589,7 +589,7 @@ static void t7_11_menu_items(void)
     expect(p7_menu_index_of(CMD_VOLUME_MUTE)   >= 0, "media with audio has no mute entry");
 
     /* Each bound command is reachable through the menu. */
-    for (int cmd = 1; cmd < CMD_COUNT; ++cmd) {
+    for (Command cmd = 1; cmd < CMD_COUNT; ++cmd) {
         if (!c->bindings[cmd]) continue;
         expect(p7_menu_index_of(cmd) >= 0,
                "the menu has no entry for command %d (bound to key code %d)",
@@ -604,7 +604,7 @@ static void t7_11_menu_items(void)
     /* Every entry has text, maps to a real command, and appears exactly once. */
     for (int i = 0; i < items; ++i) {
         expect(ui_menu_item_text(i)[0] != 0, "menu item %d has no text", i);
-        int cmd = ui_menu_item_command(i);
+        Command cmd = ui_menu_item_command(i);
         expect(cmd != CMD_NONE, "menu item %d carries no command", i);
         expect(p7_menu_index_of(cmd) == i, "command %d is on the menu twice", cmd);
     }

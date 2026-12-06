@@ -40,7 +40,7 @@
 typedef char display_limit_inside_64_bits[
     (255LL * DISPLAY_LIMIT * DISPLAY_LIMIT <= LLONG_MAX) ? 1 : -1];
 
-static int       g_mode     = ZOOM_FIT;
+static ZoomMode  g_mode     = ZOOM_FIT;
 static long long g_zn = 1, g_zd = 1;           /* the custom zoom           */
 static long long g_pan_x = 0, g_pan_y = 0;     /* px off the area centre    */
 static int       g_media_w = 0, g_media_h = 0;
@@ -290,14 +290,14 @@ void transform_reset(void)
     g_pan_x = 0; g_pan_y = 0;
 }
 
-void transform_set_mode(int mode)
+void transform_set_mode(ZoomMode mode)
 {
     if (mode < ZOOM_FIT || mode > ZOOM_HUNDRED) return;
     g_mode = mode;
     g_pan_x = 0; g_pan_y = 0;
 }
 
-int transform_mode(void) { return g_mode; }
+ZoomMode transform_mode(void) { return g_mode; }
 
 void transform_cycle_mode(void)
 {

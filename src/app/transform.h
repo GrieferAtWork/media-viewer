@@ -35,8 +35,8 @@ void transform_note_area(int w, int h);
 /* Start from the configured default zoom, media centred. */
 void transform_reset(void);
 
-void transform_set_mode(int mode);     /* ZOOM_FIT / ZOOM_FILL / ZOOM_HUNDRED */
-int  transform_mode(void);
+void transform_set_mode(ZoomMode mode); /* ZOOM_FIT / ZOOM_FILL / ZOOM_HUNDRED */
+ZoomMode transform_mode(void);
 void transform_cycle_mode(void);       /* fit -> fill -> 100% -> fit */
 
 void transform_zoom_in(void);

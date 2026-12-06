@@ -131,9 +131,9 @@ static void t7_17_controls_fit_the_band(void)
     int prev_right = -1;
     int shown = 0;
 
-    for (int i = 0; i < SLOT_COUNT; ++i) {
+    for (BarSlot i = 0; i < SLOT_COUNT; ++i) {
         int x, y, w, h;
-        if (!ui_bar_control_geometry((BarSlot)i, &x, &y, &w, &h)) continue;
+        if (!ui_bar_control_geometry(i, &x, &y, &w, &h)) continue;
 
         ++shown;
         expect(x >= 0 && y >= band_top && x + w <= cw && y + h <= ch,

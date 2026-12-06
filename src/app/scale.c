@@ -33,7 +33,7 @@ typedef struct Axis {
     long long lo, hi;   /* the span, in units of 1/len                  */
 } Axis;
 
-static void axis_of(int d, int S, int D, int kernel, Axis* a)
+static void axis_of(int d, int S, int D, ScaleKernel kernel, Axis* a)
 {
     a->len = D;
 
@@ -86,7 +86,7 @@ static int clamp_index(int s, int S)
 /* One destination pixel of a row whose source axis is already known. Walking
    the composite row by row is what makes a slow downsample interruptible. */
 static void sample_column(const unsigned char* src, int sw, int sh, int dw,
-                          int dx, int kernel, const Axis* ay,
+                          int dx, ScaleKernel kernel, const Axis* ay,
                           int* r, int* g, int* b, int* a)
 {
     dx = clamp_index(dx, dw);
@@ -137,7 +137,7 @@ static void sample_column(const unsigned char* src, int sw, int sh, int dw,
 }
 
 static void sample_px(const unsigned char* src, int sw, int sh, int dw, int dh,
-                      int dx, int dy, int kernel,
+                      int dx, int dy, ScaleKernel kernel,
                       int* r, int* g, int* b, int* a)
 {
     Axis ay;
@@ -146,7 +146,7 @@ static void sample_px(const unsigned char* src, int sw, int sh, int dw, int dh,
 }
 
 static int run_kernel(const unsigned char* src, int sw, int sh,
-                      unsigned char* dst, int dw, int dh, int kernel)
+                      unsigned char* dst, int dw, int dh, ScaleKernel kernel)
 {
     if (!src || !dst || sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0) return 0;
 
@@ -182,7 +182,7 @@ int scale_area(const unsigned char* src, int sw, int sh,
     return run_kernel(src, sw, sh, dst, dw, dh, KERNEL_AREA);
 }
 
-static int kernel_of(int method)
+static ScaleKernel kernel_of(ScaleMethod method)
 {
     return (method == SCALE_LINEAR) ? KERNEL_LINEAR : KERNEL_NEAREST;
 }
@@ -190,7 +190,7 @@ static int kernel_of(int method)
 /* Which kernel the config picks for going from (sw,sh) to (dw,dh). An axis
    that does not change is copied pixel for pixel, so a mixed pair uses the
    kernel of the axis that does move. The answer is a ScaleKernel. */
-int scale_method_for(const Config* c, int is_video, int sw, int sh, int dw, int dh)
+ScaleKernel scale_method_for(const Config* c, int is_video, int sw, int sh, int dw, int dh)
 {
     if (dw == sw && dh == sh) return KERNEL_NEAREST;
 
@@ -200,7 +200,7 @@ int scale_method_for(const Config* c, int is_video, int sw, int sh, int dw, int 
     long long ly = dh > sh ? dh : sh;
     if (lx * ly > SAMPLING_AREA_LIMIT) return KERNEL_NEAREST;
 
-    int up, down;
+    ScaleMethod up, down;
     if (is_video) { up = c->upscale_video;   down = c->downscale_video; }
     else          { up = c->upscale_image;   down = c->downscale_image; }
 
@@ -264,7 +264,7 @@ void media_bg_colour(const MediaBg* bg, int screen_x, int screen_y,
     out[0] = c[0]; out[1] = c[1]; out[2] = c[2];
 }
 
-void scale_composite_row(const Image* src, int dw, int dh, int kernel,
+void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
                          unsigned char* dst, int dst_w,
                          int origin_x, int origin_y,
                          int y, int x0, int x1, const MediaBg* bg)
@@ -286,7 +286,7 @@ void scale_composite_row(const Image* src, int dw, int dh, int kernel,
     }
 }
 
-void scale_composite(const Image* src, int dw, int dh, int kernel,
+void scale_composite(const Image* src, int dw, int dh, ScaleKernel kernel,
                      unsigned char* dst, int dst_w,
                      int origin_x, int origin_y,
                      int x0, int y0, int x1, int y1,

@@ -659,7 +659,7 @@ int media_composite(HDC dc, unsigned char* dst, int client_w, int media_bottom)
             bg.rgb[2] = c->media_bg[2];
             bg.tile = dpi_scale(c->checker_tile, window_dpi());
 
-            int kernel = scale_method_for(c, media_kind() == KIND_VIDEO,
+            ScaleKernel kernel = scale_method_for(c, media_kind() == KIND_VIDEO,
                                          im->w, im->h, view.dw, view.dh);
 
             /* Averaging source pixels is the only step slow enough to be worth

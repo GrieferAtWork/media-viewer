@@ -24,7 +24,7 @@
    -------------------------------------------------------------------------- */
 
 typedef struct MediaBg {
-    int           mode;          /* MEDIA_BG_CHECKERBOARD or MEDIA_BG_SOLID */
+    MediaBgMode   mode;          /* MEDIA_BG_CHECKERBOARD or MEDIA_BG_SOLID */
     unsigned char rgb[3];        /* one tile of the checkerboard            */
     int           tile;          /* device px per checkerboard tile         */
 } MediaBg;
@@ -52,13 +52,13 @@ int scale_area   (const unsigned char* src, int sw, int sh,
                   unsigned char* dst, int dw, int dh);
 
 /* The kernel the config picks for going from (sw,sh) to (dw,dh). */
-int scale_method_for(const Config* c, int is_video, int sw, int sh, int dw, int dh);
+ScaleKernel scale_method_for(const Config* c, int is_video, int sw, int sh, int dw, int dh);
 
 /* Draw the part of `src` that falls inside [x0,x1) x [y0,y1) of the composite
    buffer (BGRA, stride dst_w). The media is displayed as dw x dh with its
    top-left corner at (origin_x, origin_y); transparent pixels are composited
    over the media background. */
-void scale_composite(const Image* src, int dw, int dh, int kernel,
+void scale_composite(const Image* src, int dw, int dh, ScaleKernel kernel,
                      unsigned char* dst, int dst_w,
                      int origin_x, int origin_y,
                      int x0, int y0, int x1, int y1,
@@ -67,7 +67,7 @@ void scale_composite(const Image* src, int dw, int dh, int kernel,
 /* One scanline of the same composite: columns [x0,x1) of row y. Letting the
    caller walk the media one row at a time is what makes a slow downsample
    interruptible. */
-void scale_composite_row(const Image* src, int dw, int dh, int kernel,
+void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
                          unsigned char* dst, int dst_w,
                          int origin_x, int origin_y,
                          int y, int x0, int x1, const MediaBg* bg);

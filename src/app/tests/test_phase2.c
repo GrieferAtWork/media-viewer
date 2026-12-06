@@ -291,8 +291,8 @@ static void t2_5_dpi_scaling(void)
     /* The leftmost control of the band carries the geometry: it sits at the
        padding, at the configured size, centred in the band. */
     BarSlot first = SLOT_COUNT;
-    for (int i = 0; i < SLOT_COUNT; ++i)
-        if (ui_bar_control_shown((BarSlot)i)) { first = (BarSlot)i; break; }
+    for (BarSlot i = 0; i < SLOT_COUNT; ++i)
+        if (ui_bar_control_shown(i)) { first = i; break; }
 
     HWND btn = first < SLOT_COUNT ? ui_bar_control(first) : NULL;
     expect(btn != NULL, "there is no control to measure");

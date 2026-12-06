@@ -34,7 +34,7 @@ void ui_menu_show(int x, int y);
 /* Inspecting the menu without showing it. */
 int         ui_menu_item_count(void);
 const char* ui_menu_item_text(int index);    /* the entry's label, owned here */
-int         ui_menu_item_command(int index); /* Command value, or CMD_NONE    */
+Command     ui_menu_item_command(int index); /* the entry's command, or CMD_NONE */
 
 /* WM_MEASUREITEM / WM_DRAWITEM for the owner-drawn entries: each one shows the
    glyph of its command followed by the command name. */

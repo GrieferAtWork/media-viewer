@@ -29,12 +29,13 @@
    on screen.
    =========================================================================== */
 
-enum ReqKind { REQ_LOAD = 1, REQ_TICK, REQ_RESTART, REQ_SEEK, REQ_CANCEL_DEMO, REQ_STOP };
+typedef enum ReqKind { REQ_LOAD = 1, REQ_TICK, REQ_RESTART, REQ_SEEK,
+                       REQ_CANCEL_DEMO, REQ_STOP } ReqKind;
 
 typedef struct Request {
-    int   kind;
-    char* path;
-    int   index;          /* frame index for REQ_SEEK */
+    ReqKind kind;
+    char*   path;
+    int     index;          /* frame index for REQ_SEEK */
 } Request;
 
 typedef struct Job {
@@ -106,7 +107,7 @@ static void ui_leave(void) { LeaveCriticalSection(&g_lock); }
    UI side: request, cancel, paint. Nothing here blocks.
    -------------------------------------------------------------------------- */
 
-static void ui_post(int kind, const char* path, int index)
+static void ui_post(ReqKind kind, const char* path, int index)
 {
     Request req;
     req.kind = kind;

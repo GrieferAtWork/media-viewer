@@ -231,7 +231,7 @@ int ui_bar_toggle_mute(void)
 int ui_bar_volume(void) { return g_bar[SLOT_VOLUME].pos; }
 
 /* The media decides which controls exist at all. */
-static int slot_wants(int slot)
+static int slot_wants(BarSlot slot)
 {
     if (!ui_bar_is_visible()) return 0;
 
@@ -257,7 +257,7 @@ static int slot_wants(int slot)
 
 /* Prev and Next are only useful where a neighbour exists; the loop config is
    part of that answer (vieworder.c), and an unloaded view-order has none. */
-static int slot_enabled(int slot)
+static int slot_enabled(BarSlot slot)
 {
     switch (slot) {
         case SLOT_PREV: return vo_has_prev();
@@ -315,7 +315,7 @@ void ui_bar_create(void)
     int w   = dpi_scale(config()->button_w, dpi);
     int h   = dpi_scale(config()->button_h, dpi);
 
-    for (int i = 0; i < SLOT_COUNT; ++i) {
+    for (BarSlot i = 0; i < SLOT_COUNT; ++i) {
         BarCtl* c = &g_bar[i];
         if (c->hwnd && IsWindow(c->hwnd)) continue;   /* already created */
 
@@ -420,11 +420,11 @@ static BarCtl* bar_slot_of_id(UINT control_id)
 
 /* The command a click on a bar control runs: nothing for a hidden or disabled
    slot, and nothing for an id that is not a bar slot. */
-int ui_bar_command_for_id(int control_id)
+Command ui_bar_command_for_id(int control_id)
 {
     BarCtl* c = bar_slot_of_id((UINT)control_id);
     if (!c || !c->shown || !c->enabled) return CMD_NONE;
-    return (int)c->cmd;
+    return c->cmd;
 }
 
 static HANDLE bar_theme(void)
@@ -574,7 +574,7 @@ int ui_bar_composite_band(int client_w, int client_h)
     if (bw > inner) bw = inner;
 
     int shown[SLOT_COUNT];
-    for (int i = 0; i < SLOT_COUNT; ++i) shown[i] = slot_wants(i);
+    for (BarSlot i = 0; i < SLOT_COUNT; ++i) shown[i] = slot_wants(i);
 
     /* Narrow windows shrink buttons first; when even the minimum width cannot
        hold every control, the ones at the end of the band are dropped. */
@@ -626,7 +626,7 @@ int ui_bar_composite_band(int client_w, int client_h)
     int band_y = band_top + (band_h - bh) / 2;
 
     int x = pad;
-    for (int i = 0; i < SLOT_COUNT; ++i) {
+    for (BarSlot i = 0; i < SLOT_COUNT; ++i) {
         BarCtl* c = &g_bar[i];
         if (!c->hwnd) continue;
 
