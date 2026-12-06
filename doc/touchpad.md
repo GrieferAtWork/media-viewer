@@ -85,10 +85,10 @@ exactly two fingers. With exactly two pressed contacts, both of them known from
 the previous frame:
 
 - **Pan**: the average of the two finger deltas. Their sum accumulates in
-  half-thousandths of a pixel; whole pixels go to `transform_pan(media_view(), dx, dy)` and the
+  half-thousandths of a pixel; whole pixels go to `transform_pan(media_view(render_media()), dx, dy)` and the
   remainder carries over. Finger right pans left, finger down pans up.
 - **Zoom**: `new_distance / old_distance` between the two fingers, rounded to
-  millionths and applied with `transform_zoom_ratio_about(media_view(), x, y, factor, 1000000)`.
+  millionths and applied with `transform_zoom_ratio_about(media_view(render_media()), x, y, factor, 1000000)`.
   Spreading zooms in, pinching zooms out. The anchor is the fingers' midpoint: the
   pad spans the monitor the window is on, so pad units `(mid_x, mid_y)` become
   screen pixels `monitor.left + mid_x / max_x * monitor_width` (likewise for y),

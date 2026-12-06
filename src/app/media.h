@@ -11,17 +11,20 @@
 #include "anim.h"
 #include "textview.h"
 #include "transform.h"
-#include "media_refine.h"
 #include "media_overlay.h"
-#include "vieworder.h"
 
 /* --------------------------------------------------------------------------
-   media.c - the media item currently on screen.
+   media.c - one media item and everything needed to show it.
 
-   Decoding happens on the loader thread (loaderthread.c). The UI thread asks
-   for a file with media_load_request, keeps painting the item it already has,
-   and applies a stage with media_poll on its next composite pass. A stage is an
-   embedded preview, the finished media, or the reason the decode failed.
+   A Media owns its decode thread, its zoom/pan, its overlay and - for a text
+   item - its Scintilla pane. It shows exactly one item: nothing in it knows
+   about more than one, so two Media objects can run side by side (split.c) or
+   in two windows.
+
+   Decoding happens on that item's loader thread (loaderthread.c). The UI thread
+   asks for a file with media_load_request, keeps painting the item it already
+   has, and applies a stage with media_poll on its next composite pass. A stage
+   is an embedded preview, the finished media, or the reason the decode failed.
 
    media_load() decodes on the calling thread through the same path - probe the
    file, take the handler the registry routes it to, open it (header only), let
@@ -30,142 +33,134 @@
    technical description in the error text, which the composite draws in place of
    the media together with an "Open Externally" button.
 
-   The composite draws into render.c's composite buffer and reports where the image
-   landed.
+   The composite draws into render.c's composite buffer, inside the pane it is
+   given, and reports where the viewport ended up.
+
+   | what a Media holds          | who reads it                              |
+   |-----------------------------|-------------------------------------------|
+   | its loader thread           | media_loader(), loaderthread.c            |
+   | its pixels or its error     | media_composite(), the observables        |
+   | its zoom/pan                | media_view(), input.c                     |
+   | its overlay                 | media_overlay()                           |
+   | its playback                | media_anim()                              |
+   | its text pane               | media_textview()                          |
    -------------------------------------------------------------------------- */
 
-/* Queue a decode on the loader thread and return its request handle, or NULL for
-   an empty path. This module holds the handle's reference and releases it when
-   a newer request is posted or the media item is shut down. Returns immediately:
+/* One media item. Its members belong to media.c. */
+typedef struct Media Media;
+
+/* A pane of the media area: the region a media item is painted into. */
+typedef struct PaneRect { int x, y, w, h; } PaneRect;
+
+/* A media item for the window `window`: its decode thread comes up with it.
+   NULL when the thread could not be created; the reason lands in the calling
+   thread's last-error slot. media_destroy stops the thread and releases what the
+   item holds, never the object's storage. */
+Media* media_create(HWND window);
+void   media_destroy(Media* media);
+
+/* Queue a decode on this item's loader thread and return its request handle, or
+   NULL for an empty path. The item holds the handle's reference and releases it
+   when a newer request is posted or the item is destroyed. Returns immediately:
    the UI thread never waits here. */
-LoaderThreadRequest* media_load_request(const char* path);
+LoaderThreadRequest* media_load_request(Media* media, const char* path);
 
 /* Apply a stage the loader thread published, and take the frame playback just
    produced. Returns true when either changed what is on screen. Called from the
    UI thread's composite pass. */
-bool media_poll(void);
+bool media_poll(Media* media);
 
-/* Wait for the newest request this module queued to reach a final state. The
-   wait blocks on the loader's state event; timeout_ms is a safety net. */
-bool test_media_wait_loaded(int timeout_ms);
+/* Wait for the newest request this item queued to reach a final state. The wait
+   blocks on the loader's state event; timeout_ms is a safety net. */
+bool test_media_wait_loaded(Media* media, int timeout_ms);
 
 /* true while a decode of a queued request is pending or in flight. */
-bool test_media_loading(void);
+bool test_media_loading(Media* media);
 
-/* true when the on-screen pixels came from an embedded preview, not the
-   media file. */
-bool test_media_displayed_is_preview(void);
+/* true when the on-screen pixels came from an embedded preview, not the media. */
+bool test_media_displayed_is_preview(Media* media);
 
-/* The request this module last queued, or NULL. Not owned by the caller: take a
+/* The request this item last queued, or NULL. Not owned by the caller: take a
    reference with test_loader_request_retain before keeping the handle. */
-LoaderThreadRequest* test_media_current_request(void);
-
-/* The request queued for the current unit's description side, or NULL. */
-LoaderThreadRequest* test_media_text_request(void);
-
-/* Step along the view-order. Navigation supersedes a decode in flight; the item
-   on screen stays until the new one is ready. Returns the request handle, or
-   NULL when there is nothing to show. */
-LoaderThreadRequest* media_go_prev(void);
-LoaderThreadRequest* media_go_next(void);
+LoaderThreadRequest* test_media_current_request(Media* media);
 
 /* Decode `path` on the calling thread. Returns true when pixels are available,
    false when the item carries an error instead. The previous item is replaced. */
-bool media_load(const char* path);
+bool media_load(Media* media, const char* path);
 
 /* Drop the current item (pixels, error text, button visibility). */
-void media_clear(void);
+void media_clear(Media* media);             // [lock]
 
-/* Initialize the zoom/pan model of the media area, which this module owns.
-   Call once, before anything is composited. `media_view()` is the object every
-   transform call works on; its members are private to transform.c. false when
-   the decode thread this module owns could not come up. */
-bool          media_init(void);
-Transform*    media_view(void);
+/* The handles to the parts this item owns: the zoom/pan of its pane, its
+   overlay, its decode thread, its text pane and its playback object. The
+   members of each are private to their own module. */
+Transform*      media_view(Media* media);
+MediaOverlay*   media_overlay(Media* media);
+LoaderThread*   media_loader(Media* media);
+TextView*       media_textview(Media* media);
 
-/* The overlay object this module owns for the media area: its "Loading..." text
-   and the error view with its "Open Externally" button. Its members are private
-   to media_overlay.c. */
-MediaOverlay* media_overlay(void);
-
-/* The view order this module owns: the list Prev/Next walk, filled by the
-   enumeration thread. Its members are private to vieworder.c. */
-ViewOrder*    media_view_order(void);
-
-/* The decode thread this module owns. Its members are private to
-   loaderthread.c; every request, stage and wait works on this object. */
-LoaderThread* media_loader(void);
-
-/* The playback object for the animation on screen - one object per animated
-   item, its members private to anim.c. `media_getanim` is the UI thread's
-   handle: no reference attached, and valid only while media.c still holds the
-   item. `media_getanimref` hands out the same object with a reference that the
-   caller must give back with anim_release. */
-Anim*         media_getanim(void);
-Anim*         media_getanimref(void);   // [lock]
-
-/* The Scintilla pane this module owns for the text side of the unit on screen,
-   or NULL while no pane object exists. It is created when a document arrives
-   and destroyed with the module; every event that reaches the pane goes through
-   the calls below. */
-TextView* media_textview(void);
-bool      media_textview_handle_notify(LPARAM lp);
-void      media_textview_forward_message(UINT msg, WPARAM wp, LPARAM lp);
-bool      media_textview_is_focused(void);
-void      media_textview_clear_focus(void);
+/* The playback object for the animation in this item: one object per animated
+   item. `media_anim` is the UI thread's handle: no reference attached, valid
+   only while the item still holds it. `media_anim_ref` hands out the same object
+   with a reference the caller must give back with anim_release. */
+Anim*           media_anim(Media* media);           // [lock]
+Anim*           media_anim_ref(Media* media);       // [lock]
 
 /* The frame shown by an animation changed: the caches keyed on its pixels are
    stale and the window is repainted. */
-void media_frame_changed(void);
+void media_frame_changed(Media* media);
 
-const char*   media_current_path(void);
-const Image*  test_media_image(void);
-bool          media_has_pixels(void);
-const char*   media_error_text(void);
-MediaFormat   test_media_format(void);
-MediaKind     media_kind(void);
+/* Position the Scintilla pane of a text item. The composite paints the area the
+   pane sits on; Scintilla draws the text itself. */
+void media_place_pane(Media* media, const PaneRect* pane);
 
-/* true when the item on screen is media the user can look at: a file is loaded
-   and it did not come back as an error. */
-bool          media_can_display(void);
+const char*   media_current_path(Media* media);
+const Image*  test_media_image(Media* media);
+bool          media_has_pixels(Media* media);
+const char*   media_error_text(Media* media);
+MediaFormat   test_media_format(Media* media);
+MediaKind     media_kind(Media* media);
 
-/* Something occupies the screen: pixels, or the error text that replaced them. */
-bool          media_item_present(void);
+/* true when the item is media the user can look at: a file is loaded and it did
+   not come back as an error. */
+bool          media_can_display(Media* media);
+
+/* Something occupies the pane: pixels, or the error text that replaced them. */
+bool          media_item_present(Media* media);
 
 /* What the handler reported about the file: whether it can produce successive
    frames, how many frames it has (1 for a still, 0 when the count is unknown),
    and how many times the sequence plays (0 = forever). */
-bool          media_is_animated(void);
-int           test_media_frame_count(void);
-int           test_media_loops(void);
+bool          media_is_animated(Media* media);
+int           test_media_frame_count(Media* media);
+int           test_media_loops(Media* media);
 
 /* true when the item is media rasterized for each paint (SVG): no decoded
    bitmap is held, the handler keeps the parsed geometry. */
-bool          media_is_vector(void);
+bool          media_is_vector(Media* media);
 
 /* Size of the decoded image, 0/0 when there is none. */
-void test_media_image_size(int* w, int* h);
+void test_media_image_size(Media* media, int* w, int* h);
 
-/* Rectangle of the image inside the client area, clipped to the media area. */
-void test_media_display_rect(int* x0, int* y0, int* x1, int* y1);
+/* Rectangle of the image inside the client area, clipped to the pane. */
+void test_media_display_rect(Media* media, int* x0, int* y0, int* x1, int* y1);
 
-/* Compose the current item into the world buffer `dst` (world_w x world_h, BGRA,
-    rows `world_w` pixels apart). `view_x`/`view_y` are the viewport origin inside
-    it: they move when the view is only a shift of the scene already composited,
-    and the newly exposed strips are the only pixels painted. Otherwise the
-    viewport is centred and the whole client area is composited. Returns true when
-    the item painted something - pixels or the error view - and false when the
-    render fallback (the status text) should be used. */
-bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
+/* Compose this item into the world buffer `dst` (world_w x world_h, BGRA, rows
+   `world_w` pixels apart), inside `pane` - the part of the media area the item
+   fills. `view_x`/`view_y` are the viewport origin inside the buffer: they move
+   when the view is only a shift of the scene already composited, and the newly
+   exposed strips are the only pixels painted. Otherwise the viewport is centred
+   and the pane is composited whole. Returns true when the item painted
+   something - pixels or the error view - and false when the render fallback
+   (the status text) should be used. */
+bool media_composite(Media* media, HDC dc, unsigned char* dst, int world_w, int world_h,
                      int* view_x, int* view_y, int client_w, int client_h,
-                     int media_bottom);
+                     int media_bottom, const PaneRect* pane);
 
 /* Forgets the composited scene: a new composite buffer holds none. */
-void media_scene_reset(void);
+void media_scene_reset(Media* media);
 
 /* The exact linear downsample the composite left undone lives in media_refine.c:
    see media_refine.h. */
-
-void media_shutdown(void);
 
 #endif

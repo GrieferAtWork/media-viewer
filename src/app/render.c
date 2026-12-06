@@ -7,6 +7,9 @@
 #include "window.h"
 #include "ui_bar.h"
 #include "media.h"
+#include "media_refine.h"
+#include "split.h"
+#include "vieworder.h"
 #include "scale.h"
 #include "config.h"
 #include "util.h"
@@ -22,8 +25,14 @@
    render_stage() composes it; render_commit() copies the viewport to the window
    with one BitBlt, which is the only place the window's pixels change.
 
+   This module owns the two display pipelines of the window: a Media for a single
+   item and a MediaSplit for a media item and its description side by side. The
+   media pane is painted by whichever of them holds the item on screen; the one a
+   navigation left behind goes as soon as the other takes over, so a decode in
+   flight never blanks the window.
+
    Every dirty pixel is written once per stage: the control-bar band takes the
-   bar colour, and media_composite() paints everything above it - the display
+   bar colour, and the media pipeline paints everything above it - the display
    background where there is no media, media blended over the media background
    where there is.
 
@@ -62,6 +71,190 @@ static char*          g_font_name = NULL;     /* name the current g_font came fr
 
 static char*          g_status    = NULL;     /* heap allocated, no fixed length */
 
+/* The display pipelines this window owns. */
+static Media*         g_media     = NULL;     /* [0..1] a single item             */
+static MediaSplit*    g_split     = NULL;     /* [0..1] a unit of two items       */
+
+/* The Media that paints the media pane. The pipeline a navigation aimed at
+   takes over as soon as its item has pixels; until then the item already on
+   screen keeps painting, so a decode in flight never blanks the window. */
+static Media* pane_media(void)
+{
+    if (!g_media) return NULL;
+
+    Media* unit   = split_media(g_split);
+    Media* newest = (g_split && split_has_media(g_split)) ? unit : g_media;
+    Media* other  = (newest == g_media) ? unit : g_media;
+
+    if (media_item_present(newest)) return newest;
+    if (other && media_item_present(other)) return other;
+    return newest;
+}
+
+/* A pipeline that no longer paints the media pane holds nothing worth keeping:
+   its pixels, its playback and its pane go with it. */
+static void retire_unused_pipeline(Media* pane)
+{
+    if (pane != g_media && media_item_present(g_media)) media_clear(g_media);
+    if (g_split && pane != split_media(g_split) && media_item_present(split_media(g_split)))
+        split_clear(g_split);
+}
+
+Media* render_media(void) { return pane_media(); }
+
+MediaSplit* render_split(void) { return g_split; }
+
+TextView* render_textview(void)
+{
+    if (g_split && pane_media() == split_media(g_split))
+        return media_textview(split_text_media(g_split));
+    return media_textview(g_media);
+}
+
+/* The unit under the cursor can appear at any pass: the view order fills in
+   lazily, so a pair only becomes a unit once both of its entries are in it.
+   Returns whether a pipeline took a finished decode. */
+bool render_poll(void)
+{
+    if (!g_media) return false;
+
+    bool harvested = false;
+
+    if (g_split && split_refresh(g_split)) {
+        /* The unit may have formed while its media was already on screen: the
+           split pipeline still has to decode it before it can paint. */
+        Media*      unit_media = split_media(g_split);
+        const char* unit       = split_media_path(g_split);
+        const char* loaded     = media_current_path(unit_media);
+        if (unit && (!loaded || strcmp(unit, loaded) != 0) &&
+            !test_media_loading(unit_media))
+            render_show(split_item_path(g_split));
+    }
+
+    if (media_poll(g_media)) harvested = true;
+    if (g_split) {
+        if (media_poll(split_media(g_split)))      harvested = true;
+        if (media_poll(split_text_media(g_split))) harvested = true;
+    }
+    return harvested;
+}
+
+/* Every loader of every pipeline of the window is at rest. */
+bool test_render_wait_idle(int timeout_ms)
+{
+    if (g_media && !loader_wait_idle(media_loader(g_media), timeout_ms)) return false;
+    if (g_split) {
+        if (!loader_wait_idle(media_loader(split_media(g_split)), timeout_ms)) return false;
+        if (!loader_wait_idle(media_loader(split_text_media(g_split)), timeout_ms)) return false;
+    }
+    return true;
+}
+
+LoaderThreadRequest* render_show(const char* path)
+{
+    if (!g_media || !g_split || !path || !path[0]) return NULL;
+
+    split_set_item(g_split, path);
+
+    LoaderThreadRequest* r;
+    if (split_has_media(g_split)) {
+        /* Each side of the unit decodes on its own loader thread. */
+        r = split_load(g_split);
+    } else {
+        split_clear(g_split);
+        r = media_load_request(g_media, path);
+    }
+    return r;
+}
+
+/* Step along the view-order. A navigation request supersedes the decode in
+   flight: the loader thread abandons it at its next unit of work, and the item
+   already on screen stays there until the new one is ready.
+
+   A unit is stepped over as a whole: landing on the .txt beside the media means
+   the step continues to the entry beyond it. */
+static const char* step_unit(int delta)
+{
+    ViewOrder* order = window_view_order();
+    int start = test_vo_index(order);
+    const char* path = vo_move(order, delta);
+
+    if (path && split_item_in_unit(g_split, path)) {
+        const char* beyond = vo_move(order, delta);
+        if (beyond && !split_item_in_unit(g_split, beyond)) return beyond;
+
+        /* Nothing beyond this unit: the cursor goes back where it started. */
+        vo_set_index(order, start);
+        return NULL;
+    }
+    return path;
+}
+
+LoaderThreadRequest* render_go_prev(void)
+{
+    const char* path = step_unit(-1);
+    return path ? render_show(path) : NULL;
+}
+
+LoaderThreadRequest* render_go_next(void)
+{
+    const char* path = step_unit(+1);
+    return path ? render_show(path) : NULL;
+}
+
+/* A synchronous display: the item decodes on the calling thread, in the pipeline
+   that will paint it. */
+bool render_load(const char* path)
+{
+    if (!path || !path[0]) return media_load(g_media, path);
+
+    split_set_item(g_split, path);
+
+    Media* target = g_media;
+    if (g_split && split_has_media(g_split))
+        target = (strcmp(path, split_media_path(g_split)) == 0)
+                 ? split_media(g_split)
+                 : split_text_media(g_split);
+
+    return media_load(target, path);
+}
+
+void render_clear_display(void)
+{
+    if (g_media) {
+        loader_cancel_pending(media_loader(g_media));
+        media_clear(g_media);
+        media_scene_reset(g_media);
+    }
+    if (g_split) {
+        split_set_item(g_split, NULL);
+        loader_cancel_pending(media_loader(split_media(g_split)));
+        loader_cancel_pending(media_loader(split_text_media(g_split)));
+        split_clear(g_split);
+        media_scene_reset(split_media(g_split));
+        media_scene_reset(split_text_media(g_split));
+    }
+}
+
+static void destroy_pipelines(void)
+{
+    media_destroy(g_media);      g_media = NULL;
+    split_destroy(g_split);      g_split = NULL;
+}
+
+static bool create_pipelines(void)
+{
+    HWND hwnd = window_handle();
+    if (!hwnd) return false;
+    g_media = media_create(hwnd);
+    g_split = split_create(hwnd, window_view_order());
+    if (!g_media || !g_split) {
+        destroy_pipelines();
+        return false;
+    }
+    return true;
+}
+
 static HBITMAP make_dib(HDC ref_dc, unsigned char** out_bits)
 {
     BITMAPINFO bmi;
@@ -87,6 +280,16 @@ static void destroy_buffer(void)
     g_pending = false;
 }
 
+/* A new buffer holds no composited scene. */
+static void reset_scenes(void)
+{
+    if (g_media) media_scene_reset(g_media);
+    if (g_split) {
+        media_scene_reset(split_media(g_split));
+        media_scene_reset(split_text_media(g_split));
+    }
+}
+
 static bool create_buffer(int w, int h)
 {
     if (w <= 0 || h <= 0) return false;
@@ -101,7 +304,7 @@ static bool create_buffer(int w, int h)
     g_view_x  = g_view_y = PAN_MARGIN;
 
     /* A new buffer holds no composited scene. */
-    media_scene_reset();
+    reset_scenes();
 
     g_dib = make_dib(ref, &g_bits);
 
@@ -164,21 +367,28 @@ static unsigned char* view_bits(void)
 /* Called for every window: a window can be closed and recreated inside one
    process, so the previous buffers (if any) have to go first or their DIBs
    and DCs leak. */
-void render_init(void)
+bool render_init(void)
 {
+    if (!create_pipelines()) return false;
+
     int w, h;
     window_get_client_size(&w, &h);
     destroy_buffer();
-    create_buffer(w, h);
+    if (!create_buffer(w, h)) {
+        destroy_pipelines();
+        return false;
+    }
     ensure_font();
     if (!g_status) g_status = heap_strdup(NO_MEDIA_MESSAGE);
     render_stage();
     render_commit();
     render_refine();
+    return true;
 }
 
 void render_shutdown(void)
 {
+    destroy_pipelines();
     destroy_buffer();
     if (g_font) { DeleteObject(g_font); g_font = NULL; g_font_size = 0; }
     free(g_font_name);
@@ -216,13 +426,12 @@ void render_set_status_text(const char* utf8)
 
 void render_stage(void)
 {
-    if (!g_bits) return;
+    if (!g_bits || !g_media) return;
 
-    /* A decode that finished since the last composite becomes the media item
-       here. Only this thread composites, so the stage is taken on the thread
+    /* Decodes that finished since the last composite become the items on screen
+       here. Only this thread composites, so the stages are taken on the thread
        that owns the window. */
-
-    media_poll();
+    render_poll();
 
     const Config* c = config();
     int w = g_buf_w, h = g_buf_h;
@@ -243,13 +452,26 @@ void render_stage(void)
 
     int bar_top = ui_bar_composite_band(w, h);
 
-    /* The media item owns the area above the band: its pixels over the media
+    /* The area above the band is the media pane: its pixels over the media
        background, or the display background with the error/placeholder text on
-       top. media_composite() also paints the band. */
+       top. The pipeline painting it also paints the band. A unit divides the
+       area into the media pane and the description pane. */
     int media_bottom = (bar_top >= 0) ? bar_top : h;
+    Media* unit = g_split ? split_media(g_split) : NULL;
+    Media* pane = pane_media();
+    retire_unused_pipeline(pane);
 
-    bool media_painted = media_composite(g_dc, g_bits, g_world_w, g_world_h,
+    bool media_painted;
+    if (pane == unit) {
+        media_painted = split_composite(g_split, g_dc, g_bits, g_world_w, g_world_h,
                                         &g_view_x, &g_view_y, w, h, media_bottom);
+    } else {
+        PaneRect whole = { 0, 0, w, media_bottom };
+        media_painted = pane ? media_composite(pane, g_dc, g_bits, g_world_w, g_world_h,
+                                              &g_view_x, &g_view_y, w, h, media_bottom,
+                                              &whole)
+                             : false;
+    }
 
     if (!media_painted && wide && media_bottom > 0) {
         HDC dc = g_dc;
@@ -371,11 +593,9 @@ void ui_invalidate(void)
     int w, h;
     window_get_client_size(&w, &h);
     if (w != g_buf_w || h != g_buf_h) render_resize(w, h);
-
     render_stage();
     render_commit();
     render_refine();
-
     ui_bar_repaint();
 }
 

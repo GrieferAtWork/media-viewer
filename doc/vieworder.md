@@ -7,8 +7,8 @@ The list is filled entry by entry and closed once the enumeration is done.
 An order is a `ViewOrder` object the caller keeps storage for:
 `vieworder_init()` prepares it, `vieworder_fini()` empties it, and every other
 call works on the instance given - any number of orders can live in one process.
-`media.c` owns the order of the item on screen and hands it out with
-`media_view_order()`. Its fields are private to `vieworder.c` (prefixed `_`) and
+`window.c` owns the order belonging to a window and hands it out with
+`window_view_order()`. Its fields are private to `vieworder.c` (prefixed `_`) and
 are read and written only while the object's own `_lock` (an `SRWLOCK`) is held;
 the functions marked `[lock]` acquire that lock, so the UI thread and the
 enumeration thread cannot overlap inside an order.

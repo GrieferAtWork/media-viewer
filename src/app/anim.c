@@ -17,6 +17,7 @@
    -------------------------------------------------------------------------- */
 
 struct Anim {
+    struct Media* _media;              /* [1..1] the item this playback belongs to */
     SRWLOCK       _lock;
     int           _refs;               /* [lock(_lock)] holders: media.c, a pump pass */
     bool          _retired;            /* [lock(_lock)] the item left the screen   */
@@ -241,7 +242,7 @@ void anim_pump(Anim* anim)   // [lock]
                 SetEvent(anim->_quiet_event);
                 ReleaseSRWLockExclusive(&anim->_lock);
                 /* The clock belongs to the UI thread: the nudge below deletes it. */
-                loader_nudge_frames();
+                loader_nudge_frames(media_loader(anim->_media));
                 return;
             }
         }
@@ -280,7 +281,7 @@ void anim_pump(Anim* anim)   // [lock]
                 anim->_run_finished = true;
                 SetEvent(anim->_quiet_event);
                 ReleaseSRWLockExclusive(&anim->_lock);
-                loader_nudge_frames();
+                loader_nudge_frames(media_loader(anim->_media));
                 return;
             }
             anim->_requested_frame = wrap;
@@ -293,7 +294,7 @@ void anim_pump(Anim* anim)   // [lock]
             anim->_run_finished = true;
             SetEvent(anim->_quiet_event);
             ReleaseSRWLockExclusive(&anim->_lock);
-            loader_nudge_frames();
+            loader_nudge_frames(media_loader(anim->_media));
             return;
         }
 
@@ -310,7 +311,7 @@ void anim_pump(Anim* anim)   // [lock]
         anim->_current_delay_ms = anim->_delivered_delay_ms;
         ReleaseSRWLockExclusive(&anim->_lock);
 
-        loader_nudge_frames();
+        loader_nudge_frames(media_loader(anim->_media));
     }
 }
 
@@ -358,7 +359,7 @@ static bool harvest_locked(Anim* anim)
     ui_bar_set_seek(index);
     clock_set_interval(anim->_clock_is_armed ? &anim->_clock : NULL, delay);
     if (ended) clock_stop(anim);
-    media_frame_changed();
+    media_frame_changed(anim->_media);
     return true;
 }
 
@@ -412,9 +413,10 @@ bool test_anim_wait_quiet(Anim* anim, int timeout_ms)   // [lock]
 
 /* The UI thread builds the object for one item, right after the loader thread
    handed the stage over. */
-Anim* anim_create(MediaStage* stage, Image* display, bool start_playing)
+Anim* anim_create(struct Media* media, MediaStage* stage, Image* display,
+                  bool start_playing)
 {
-    if (!stage || !display) return NULL;
+    if (!media || !stage || !display) return NULL;
     if (stage->is_thumbnail) return NULL;
     if (!loader_is_animated(stage->loader) || stage->info.frames == 1) return NULL;
     if (!stage->ctx) return NULL;
@@ -425,6 +427,7 @@ Anim* anim_create(MediaStage* stage, Image* display, bool start_playing)
         return NULL;
     }
 
+    anim->_media             = media;    /* the item this playback belongs to */
     anim->_refs              = 1;      /* the owner's reference */
     anim->_quiet_event       = CreateEvent(NULL, TRUE, TRUE, NULL);
     anim->_loader            = stage->loader;
@@ -478,7 +481,7 @@ Anim* anim_create(MediaStage* stage, Image* display, bool start_playing)
        not only once the pump has produced a frame. */
     if (anim->_frame_count > 1) ui_bar_set_seek_range(0, anim->_frame_count - 1);
 
-    loader_wake(media_loader());
+    loader_wake(media_loader(anim->_media));
     return anim;
 }
 
@@ -598,7 +601,7 @@ void anim_set_playing(Anim* anim, bool playing)   // [lock]
     else         clock_stop(anim);
     ReleaseSRWLockExclusive(&anim->_lock);
 
-    loader_wake(media_loader());
+    loader_wake(media_loader(anim->_media));
 }
 
 void anim_toggle(Anim* anim)   // [lock]
@@ -623,7 +626,7 @@ void anim_tick(Anim* anim, int delta_ms)   // [lock]
     anim->_dwell_ms += delta_ms;
     ReleaseSRWLockExclusive(&anim->_lock);
 
-    loader_wake(media_loader());
+    loader_wake(media_loader(anim->_media));
 }
 
 void anim_seek(Anim* anim, int index)   // [lock]
@@ -647,7 +650,7 @@ void anim_seek(Anim* anim, int index)   // [lock]
     anim->_requested_frame = index;
     ReleaseSRWLockExclusive(&anim->_lock);
 
-    loader_wake(media_loader());
+    loader_wake(media_loader(anim->_media));
 }
 
 void anim_step(Anim* anim, int direction)   // [lock]

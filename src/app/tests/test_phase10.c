@@ -69,31 +69,31 @@ static void t10_2_lazy_growth(void)
     char* txt = fixture_path("order.txt");
     char* mp4 = fixture_path("order.mp4");
 
-    vo_rebuild_start(media_view_order());
-    expect(vo_count(media_view_order()) == 0, "the rebuild did not empty the order");
-    expect(!vo_has_prev(media_view_order()) && !vo_has_next(media_view_order()), "an empty order has neighbours");
-    expect(!test_vo_is_resolved(media_view_order(), 0), "an empty order has a resolved entry");
+    vo_rebuild_start(window_view_order());
+    expect(vo_count(window_view_order()) == 0, "the rebuild did not empty the order");
+    expect(!vo_has_prev(window_view_order()) && !vo_has_next(window_view_order()), "an empty order has neighbours");
+    expect(!test_vo_is_resolved(window_view_order(), 0), "an empty order has a resolved entry");
 
-    expect(vo_append(media_view_order(), png) == 0, "the first entry was not appended");
-    vo_set_index(media_view_order(), 0);
-    expect(!vo_has_next(media_view_order()) && !vo_has_prev(media_view_order()), "a single entry has a neighbour");
+    expect(vo_append(window_view_order(), png) == 0, "the first entry was not appended");
+    vo_set_index(window_view_order(), 0);
+    expect(!vo_has_next(window_view_order()) && !vo_has_prev(window_view_order()), "a single entry has a neighbour");
     ui_invalidate();
     expect(!test_ui_bar_control_enabled(SLOT_NEXT), "Next is enabled with only one entry");
 
-    expect(vo_append(media_view_order(), txt) == 1, "the second entry was not appended");
-    expect(vo_has_next(media_view_order()), "the entry after the cursor is not a neighbour");
-    expect(!vo_has_prev(media_view_order()), "an incomplete order wraps onto its end");
-    expect(test_vo_is_resolved(media_view_order(), 1), "an appended entry is not resolved");
-    expect(!test_vo_is_resolved(media_view_order(), 2), "an index past the end reports as resolved");
-    expect(!test_vo_wait_resolved(media_view_order(), 2, 0), "an index past the end became resolved");
+    expect(vo_append(window_view_order(), txt) == 1, "the second entry was not appended");
+    expect(vo_has_next(window_view_order()), "the entry after the cursor is not a neighbour");
+    expect(!vo_has_prev(window_view_order()), "an incomplete order wraps onto its end");
+    expect(test_vo_is_resolved(window_view_order(), 1), "an appended entry is not resolved");
+    expect(!test_vo_is_resolved(window_view_order(), 2), "an index past the end reports as resolved");
+    expect(!test_vo_wait_resolved(window_view_order(), 2, 0), "an index past the end became resolved");
     ui_invalidate();
     expect(test_ui_bar_control_enabled(SLOT_NEXT) && !test_ui_bar_control_enabled(SLOT_PREV),
            "the bar's controls do not match the neighbours");
 
-    vo_freeze(media_view_order());
-    expect(vo_has_prev(media_view_order()), "the first entry has no wrapped neighbour when complete");
+    vo_freeze(window_view_order());
+    expect(vo_has_prev(window_view_order()), "the first entry has no wrapped neighbour when complete");
 
-    vo_shutdown(media_view_order());
+    vo_shutdown(window_view_order());
     free(png); free(txt); free(mp4);
 }
 
@@ -113,25 +113,25 @@ static void t10_3_closed_order(void)
     const char* source[3] = { png, txt, exe };
 
     const char* alone[1] = { png };
-    vo_seed(media_view_order(), alone, 1, png);
+    vo_seed(window_view_order(), alone, 1, png);
 
     /* The launched file is remembered in absolute form, however it is spelled:
        the entries the enumeration appends are resolved paths. */
     char* spelled = heap_join_path(selftest_media_dir(), ".\\order.png");
-    expect(vo_start(media_view_order(), spelled, NULL, source, 3), "the view-order thread did not start");
-    expect(test_vo_wait_complete(media_view_order(), 1000), "the enumeration did not finish");
+    expect(vo_start(window_view_order(), spelled, NULL, source, 3), "the view-order thread did not start");
+    expect(test_vo_wait_complete(window_view_order(), 1000), "the enumeration did not finish");
 
-    int count = vo_count(media_view_order());
+    int count = vo_count(window_view_order());
     expect(count == 2, "the order holds %d entries, expected 2", count);
-    expect(test_vo_index(media_view_order()) == 0, "the cursor is not on the launched file");
-    expect(vo_find(media_view_order(), png) == 0, "the launched file is not the first entry");
-    expect(vo_find(media_view_order(), txt) == 1, "the second admitted file is missing");
-    expect(vo_find(media_view_order(), exe) < 0, "a filtered file joined the order");
+    expect(test_vo_index(window_view_order()) == 0, "the cursor is not on the launched file");
+    expect(vo_find(window_view_order(), png) == 0, "the launched file is not the first entry");
+    expect(vo_find(window_view_order(), txt) == 1, "the second admitted file is missing");
+    expect(vo_find(window_view_order(), exe) < 0, "a filtered file joined the order");
 
-    expect(vo_append(media_view_order(), exe) < 0, "a closed order accepted an entry");
-    expect(vo_count(media_view_order()) == count, "the closed order changed");
+    expect(vo_append(window_view_order(), exe) < 0, "a closed order accepted an entry");
+    expect(vo_count(window_view_order()) == count, "the closed order changed");
 
-    vo_shutdown(media_view_order());
+    vo_shutdown(window_view_order());
     free(png); free(txt); free(exe); free(spelled);
 }
 
@@ -151,17 +151,17 @@ static void t10_8_filtered_initial_file(void)
     const char* source[3] = { txt, png, mp4 };
 
     const char* alone[1] = { txt };
-    vo_seed(media_view_order(), alone, 1, txt);
-    expect(vo_start(media_view_order(), txt, NULL, source, 3), "the view-order thread did not start");
-    expect(test_vo_wait_complete(media_view_order(), 1000), "the enumeration did not finish");
+    vo_seed(window_view_order(), alone, 1, txt);
+    expect(vo_start(window_view_order(), txt, NULL, source, 3), "the view-order thread did not start");
+    expect(test_vo_wait_complete(window_view_order(), 1000), "the enumeration did not finish");
 
-    expect(vo_count(media_view_order()) == 2, "the order holds %d entries, expected 2", vo_count(media_view_order()));
-    expect(vo_find(media_view_order(), txt) >= 0, "the filtered launched file is missing from the order");
-    expect(test_vo_index(media_view_order()) == vo_find(media_view_order(), txt), "the cursor is not on the launched file");
-    expect(vo_find(media_view_order(), png) >= 0, "the admitted file is missing from the order");
-    expect(vo_find(media_view_order(), mp4) < 0, "a filtered file joined the order");
+    expect(vo_count(window_view_order()) == 2, "the order holds %d entries, expected 2", vo_count(window_view_order()));
+    expect(vo_find(window_view_order(), txt) >= 0, "the filtered launched file is missing from the order");
+    expect(test_vo_index(window_view_order()) == vo_find(window_view_order(), txt), "the cursor is not on the launched file");
+    expect(vo_find(window_view_order(), png) >= 0, "the admitted file is missing from the order");
+    expect(vo_find(window_view_order(), mp4) < 0, "a filtered file joined the order");
 
-    vo_shutdown(media_view_order());
+    vo_shutdown(window_view_order());
     free(png); free(txt); free(mp4);
 }
 
@@ -179,21 +179,21 @@ static void t10_4_gone_sibling(void)
     fixture_write_png("gone-c.png", 8, 8, 23);
 
     const char* order[3] = { a, b, c };
-    vo_seed(media_view_order(), order, 3, a);
+    vo_seed(window_view_order(), order, 3, a);
 
     wchar_t* wb = wide_from_utf8(b);
     expect(wb && DeleteFileW(wb), "the test could not delete the sibling");
     free(wb);
 
-    expect(test_vo_index(media_view_order()) == 0, "the cursor is not at the start of the order");
-    const char* landed = vo_move(media_view_order(), +1);
+    expect(test_vo_index(window_view_order()) == 0, "the cursor is not at the start of the order");
+    const char* landed = vo_move(window_view_order(), +1);
     expect(landed && strcmp(landed, c) == 0,
            "navigation landed on '%s' instead of the file that is still there",
            landed ? landed : "(null)");
-    expect(!test_vo_is_resolved(media_view_order(), 1), "the deleted entry still counts as resolved");
-    expect(test_vo_index(media_view_order()) == 2, "the cursor did not move to the live entry");
+    expect(!test_vo_is_resolved(window_view_order(), 1), "the deleted entry still counts as resolved");
+    expect(test_vo_index(window_view_order()) == 2, "the cursor did not move to the live entry");
 
-    vo_shutdown(media_view_order());
+    vo_shutdown(window_view_order());
     free(a); free(b); free(c);
 }
 
@@ -213,24 +213,24 @@ static void t10_5_loop_config(void)
 
     config_set("loop-vieworder", "false");
     config_set("control-bar-visibility", "always");
-    vo_seed(media_view_order(), order, 3, c);
+    vo_seed(window_view_order(), order, 3, c);
     ui_invalidate();
-    expect(test_vo_index(media_view_order()) == 2, "the cursor is not on the last entry");
-    expect(vo_has_prev(media_view_order()) && !vo_has_next(media_view_order()), "the last entry reports a next neighbour");
+    expect(test_vo_index(window_view_order()) == 2, "the cursor is not on the last entry");
+    expect(vo_has_prev(window_view_order()) && !vo_has_next(window_view_order()), "the last entry reports a next neighbour");
     expect(test_ui_bar_control_enabled(SLOT_PREV) && !test_ui_bar_control_enabled(SLOT_NEXT),
            "the bar's Next is enabled where there is none");
-    expect(vo_move(media_view_order(), +1) == NULL, "stepping past the end moved anyway");
+    expect(vo_move(window_view_order(), +1) == NULL, "stepping past the end moved anyway");
 
-    vo_seed(media_view_order(), order, 3, a);
-    expect(!vo_has_prev(media_view_order()) && vo_has_next(media_view_order()), "the first entry reports a previous neighbour");
-    expect(vo_move(media_view_order(), -1) == NULL, "stepping before the start moved anyway");
+    vo_seed(window_view_order(), order, 3, a);
+    expect(!vo_has_prev(window_view_order()) && vo_has_next(window_view_order()), "the first entry reports a previous neighbour");
+    expect(vo_move(window_view_order(), -1) == NULL, "stepping before the start moved anyway");
 
     config_set("loop-vieworder", "true");
-    vo_seed(media_view_order(), order, 3, c);
-    expect(vo_has_next(media_view_order()), "with looping on the last entry has no next neighbour");
-    expect(strcmp(vo_move(media_view_order(), +1), a) == 0, "the last entry did not wrap to the first");
+    vo_seed(window_view_order(), order, 3, c);
+    expect(vo_has_next(window_view_order()), "with looping on the last entry has no next neighbour");
+    expect(strcmp(vo_move(window_view_order(), +1), a) == 0, "the last entry did not wrap to the first");
 
-    vo_shutdown(media_view_order());
+    vo_shutdown(window_view_order());
     free(a); free(b); free(c);
 }
 
@@ -246,21 +246,21 @@ static void t10_6_show_in_explorer(void)
     fixture_write_png("explorer-b.png", 8, 8, 42);
 
     const char* order[2] = { a, b };
-    vo_seed(media_view_order(), order, 2, a);
-    vo_set_origin(media_view_order(), NULL);
+    vo_seed(window_view_order(), order, 2, a);
+    vo_set_origin(window_view_order(), NULL);
 
-    media_load_request(a);
-    expect(test_media_wait_loaded(1000), "the media never finished loading");
+    render_show(a);
+    expect(test_media_wait_loaded(render_media(), 2000), "the media never finished loading");
     ui_invalidate();
 
-    expect(vo_origin_window(media_view_order()) == NULL, "the self-test remembers an Explorer window");
+    expect(vo_origin_window(window_view_order()) == NULL, "the self-test remembers an Explorer window");
 
     test_press(CMD_SHOW_IN_EXPLORER, 1);
     expect(test_last_explorer() && strcmp(test_last_explorer(), a) == 0,
            "'show in explorer' recorded '%s' instead of the current file",
            test_last_explorer() ? test_last_explorer() : "(null)");
 
-    vo_shutdown(media_view_order());
+    vo_shutdown(window_view_order());
     free(a); free(b);
 }
 
@@ -278,19 +278,19 @@ static void t10_7_thread_exits(void)
     /* A complete seeded order: whatever ends up in the list came from the thread,
        not from vo_start. */
     const char* seeded[1] = { other };
-    vo_seed(media_view_order(), seeded, 1, other);
+    vo_seed(window_view_order(), seeded, 1, other);
 
-    expect(vo_start(media_view_order(), a, NULL, NULL, 0), "the view-order thread did not start");
-    expect(test_vo_wait_complete(media_view_order(), 1000), "the enumeration did not finish");
-    expect(test_vo_thread_exited(media_view_order()), "the enumeration thread is still running");
+    expect(vo_start(window_view_order(), a, NULL, NULL, 0), "the view-order thread did not start");
+    expect(test_vo_wait_complete(window_view_order(), 1000), "the enumeration did not finish");
+    expect(test_vo_thread_exited(window_view_order()), "the enumeration thread is still running");
 
-    int count = vo_count(media_view_order());
+    int count = vo_count(window_view_order());
     expect(count == 1, "a file with no context is not alone in the order (%d)", count);
-    expect(vo_current_path(media_view_order()) && strcmp(vo_current_path(media_view_order()), a) == 0,
+    expect(vo_current_path(window_view_order()) && strcmp(vo_current_path(window_view_order()), a) == 0,
            "the order does not hold the launched file");
-    expect(vo_find(media_view_order(), other) < 0, "the seeded entry survived the enumeration");
+    expect(vo_find(window_view_order(), other) < 0, "the seeded entry survived the enumeration");
 
-    vo_shutdown(media_view_order());
+    vo_shutdown(window_view_order());
     free(a); free(other);
 }
 
@@ -309,37 +309,37 @@ static void t10_9_neighbours_while_growing(void)
 
     config_set("control-bar-visibility", "always");
 
-    vo_rebuild_start(media_view_order());
-    vo_append(media_view_order(), a);
-    vo_append(media_view_order(), b);
-    vo_set_index(media_view_order(), 1);
+    vo_rebuild_start(window_view_order());
+    vo_append(window_view_order(), a);
+    vo_append(window_view_order(), b);
+    vo_set_index(window_view_order(), 1);
 
-    expect(vo_has_prev(media_view_order()), "the file before the launched one is not a neighbour");
-    expect(!vo_has_next(media_view_order()), "the newest entry reports a next neighbour");
+    expect(vo_has_prev(window_view_order()), "the file before the launched one is not a neighbour");
+    expect(!vo_has_next(window_view_order()), "the newest entry reports a next neighbour");
     ui_invalidate();
     expect(test_ui_bar_control_enabled(SLOT_PREV) && !test_ui_bar_control_enabled(SLOT_NEXT),
            "the bar does not match the growing order");
 
-    vo_append(media_view_order(), c);
-    expect(vo_has_next(media_view_order()), "the entry after the newest one is not a neighbour");
+    vo_append(window_view_order(), c);
+    expect(vo_has_next(window_view_order()), "the entry after the newest one is not a neighbour");
 
     /* The ends: the first entry has no previous neighbour until the far end
        of the order is known. */
-    vo_set_index(media_view_order(), 0);
-    expect(!vo_has_prev(media_view_order()), "the first entry steps back before the order is done");
-    vo_freeze(media_view_order());
-    expect(vo_has_prev(media_view_order()), "the first entry does not wrap once the order is complete");
+    vo_set_index(window_view_order(), 0);
+    expect(!vo_has_prev(window_view_order()), "the first entry steps back before the order is done");
+    vo_freeze(window_view_order());
+    expect(vo_has_prev(window_view_order()), "the first entry does not wrap once the order is complete");
 
-    vo_set_index(media_view_order(), 2);
-    expect(vo_has_next(media_view_order()), "the last entry does not wrap once the order is complete");
+    vo_set_index(window_view_order(), 2);
+    expect(vo_has_next(window_view_order()), "the last entry does not wrap once the order is complete");
 
     config_set("loop-vieworder", "false");
-    vo_set_index(media_view_order(), 0);
-    expect(!vo_has_prev(media_view_order()), "looping off still wraps to the end");
-    vo_set_index(media_view_order(), 2);
-    expect(!vo_has_next(media_view_order()), "looping off still wraps to the start");
+    vo_set_index(window_view_order(), 0);
+    expect(!vo_has_prev(window_view_order()), "looping off still wraps to the end");
+    vo_set_index(window_view_order(), 2);
+    expect(!vo_has_next(window_view_order()), "looping off still wraps to the start");
 
-    vo_shutdown(media_view_order());
+    vo_shutdown(window_view_order());
     free(a); free(b); free(c);
 }
 
@@ -358,17 +358,21 @@ static void t10_10_close_stops_enumeration(void)
     window_close();
     expect(window_handle() == NULL, "the window did not close");
 
-    expect(vo_start(media_view_order(), a, NULL, source, 64),
+    /* The walk belongs to a window: here it runs on an order of its own while
+       the viewer is gone. */
+    ViewOrder order;
+    vieworder_init(&order);
+    expect(vo_start(&order, a, NULL, source, 64),
            "the view-order thread did not start");
     for (int i = 0; i < 64; ++i) free((void*)source[i]);
 
-    expect(test_vo_wait_complete(media_view_order(), 1000), "the enumeration did not finish");
-    expect(vo_count(media_view_order()) == 0, "the order was filled after the window was gone");
-    expect(test_vo_thread_exited(media_view_order()), "the enumeration thread is still running");
+    expect(test_vo_wait_complete(&order, 1000), "the enumeration did not finish");
+    expect(vo_count(&order) == 0, "the order was filled after the window was gone");
+    expect(test_vo_thread_exited(&order), "the enumeration thread is still running");
+    vieworder_fini(&order);
 
     expect(window_create(NULL), "the harness could not open a new window: %s",
            util_last_error());
-    vo_shutdown(media_view_order());
     free(a);
 }
 
@@ -390,29 +394,29 @@ static void t10_11_seed_file_verbatim(void)
            util_last_error());
     free(text);
 
-    expect(vo_seed_from_file(media_view_order(), seed, b, false), "the seed file was not read: %s",
+    expect(vo_seed_from_file(window_view_order(), seed, b, false), "the seed file was not read: %s",
            util_last_error());
 
-    expect(vo_count(media_view_order()) == 3, "the seed file produced %d entries, expected 3", vo_count(media_view_order()));
-    expect(vo_find(media_view_order(), a) == 0, "the first seed line is missing from the order");
-    expect(vo_find(media_view_order(), b) == 1, "the second seed line is missing from the order");
-    expect(vo_find(media_view_order(), "C:\\a\\..\\b.png") == 2, "a seed line was normalised or dropped");
-    expect(strcmp(vo_current_path(media_view_order()), b) == 0, "the cursor is not on the launched file");
-    expect(test_vo_is_complete(media_view_order()), "a seeded order is not closed");
-    expect(vo_append(media_view_order(), "extra.png") < 0, "the seeded order accepted an entry");
+    expect(vo_count(window_view_order()) == 3, "the seed file produced %d entries, expected 3", vo_count(window_view_order()));
+    expect(vo_find(window_view_order(), a) == 0, "the first seed line is missing from the order");
+    expect(vo_find(window_view_order(), b) == 1, "the second seed line is missing from the order");
+    expect(vo_find(window_view_order(), "C:\\a\\..\\b.png") == 2, "a seed line was normalised or dropped");
+    expect(strcmp(vo_current_path(window_view_order()), b) == 0, "the cursor is not on the launched file");
+    expect(test_vo_is_complete(window_view_order()), "a seeded order is not closed");
+    expect(vo_append(window_view_order(), "extra.png") < 0, "the seeded order accepted an entry");
 
     /* With an initial file that is not in the file, the cursor starts at the
        first entry. */
-    expect(vo_seed_from_file(media_view_order(), seed, "C:\\nowhere.png", false), "the seed file was not read again");
-    expect(test_vo_index(media_view_order()) == 0, "the cursor is not at the start of the order");
-    expect(vo_seed_from_file(media_view_order(), seed, a, false) && test_vo_index(media_view_order()) == 0, "the cursor did not land on the launched file");
+    expect(vo_seed_from_file(window_view_order(), seed, "C:\\nowhere.png", false), "the seed file was not read again");
+    expect(test_vo_index(window_view_order()) == 0, "the cursor is not at the start of the order");
+    expect(vo_seed_from_file(window_view_order(), seed, a, false) && test_vo_index(window_view_order()) == 0, "the cursor did not land on the launched file");
 
     /* A file that is not there is not read. */
     char* missing = fixture_path("no-such-seed.txt");
-    expect(!vo_seed_from_file(media_view_order(), missing, a, false), "a missing seed file reported success");
-    expect(!vo_seed_from_file(media_view_order(), NULL, a, false), "no seed file reported success");
+    expect(!vo_seed_from_file(window_view_order(), missing, a, false), "a missing seed file reported success");
+    expect(!vo_seed_from_file(window_view_order(), NULL, a, false), "no seed file reported success");
 
-    vo_shutdown(media_view_order());
+    vo_shutdown(window_view_order());
     free(a); free(b); free(seed); free(missing);
 }
 
@@ -430,10 +434,10 @@ static void t10_12_seed_file_crlf_and_delete(void)
     expect(heap_write_file(seed, text, strlen(text)), "could not write the seed file");
     free(text);
 
-    expect(vo_seed_from_file(media_view_order(), seed, a, true), "the seed file was not read");
-    expect(vo_count(media_view_order()) == 2, "the seed file produced %d entries, expected 2", vo_count(media_view_order()));
-    expect(strcmp(vo_current_path(media_view_order()), a) == 0, "the carriage return is part of the first entry");
-    expect(vo_find(media_view_order(), "D:\\gone.png") == 1, "the last line was not read");
+    expect(vo_seed_from_file(window_view_order(), seed, a, true), "the seed file was not read");
+    expect(vo_count(window_view_order()) == 2, "the seed file produced %d entries, expected 2", vo_count(window_view_order()));
+    expect(strcmp(vo_current_path(window_view_order()), a) == 0, "the carriage return is part of the first entry");
+    expect(vo_find(window_view_order(), "D:\\gone.png") == 1, "the last line was not read");
 
     wchar_t* w = wide_from_utf8(seed);
     expect(w && GetFileAttributesW(w) == INVALID_FILE_ATTRIBUTES,
@@ -441,9 +445,9 @@ static void t10_12_seed_file_crlf_and_delete(void)
     free(w);
 
     /* Reading a file that is gone reports failure. */
-    expect(!vo_seed_from_file(media_view_order(), seed, a, true), "a deleted seed file was read again");
+    expect(!vo_seed_from_file(window_view_order(), seed, a, true), "a deleted seed file was read again");
 
-    vo_shutdown(media_view_order());
+    vo_shutdown(window_view_order());
     free(a); free(seed);
 }
 
@@ -462,12 +466,12 @@ static void t10_13_seed_file_written_now(void)
 
     char* seed = fixture_path("vo-seed3.txt");
 
-    vo_rebuild_start(media_view_order());
-    vo_append(media_view_order(), a);
-    vo_append(media_view_order(), b);
+    vo_rebuild_start(window_view_order());
+    vo_append(window_view_order(), a);
+    vo_append(window_view_order(), b);
 
-    expect(vo_write_seed_file(media_view_order(), seed), "the seed file was not written: %s", util_last_error());
-    expect(!test_vo_is_complete(media_view_order()), "writing a seed file closed the order");
+    expect(vo_write_seed_file(window_view_order(), seed), "the seed file was not written: %s", util_last_error());
+    expect(!test_vo_is_complete(window_view_order()), "writing a seed file closed the order");
 
     char* text = heap_read_file(seed, NULL);
     char* want = heap_format("%s\n%s\n", a, b);
@@ -476,24 +480,24 @@ static void t10_13_seed_file_written_now(void)
     free(text); free(want);
 
     /* The order is still open: it grows, and a later write holds the new entry. */
-    expect(vo_append(media_view_order(), c) == 2, "the open order stopped growing");
-    expect(vo_write_seed_file(media_view_order(), seed), "the second write failed");
+    expect(vo_append(window_view_order(), c) == 2, "the open order stopped growing");
+    expect(vo_write_seed_file(window_view_order(), seed), "the second write failed");
     text = heap_read_file(seed, NULL);
     want = heap_format("%s\n%s\n%s\n", a, b, c);
     expect(text && strcmp(text, want) == 0, "the rewritten seed file is wrong");
     free(text); free(want);
 
     /* An empty order writes an empty file. */
-    vo_rebuild_start(media_view_order());
+    vo_rebuild_start(window_view_order());
     size_t len = 0;
-    expect(vo_write_seed_file(media_view_order(), seed), "an empty order could not be written");
+    expect(vo_write_seed_file(window_view_order(), seed), "an empty order could not be written");
     text = heap_read_file(seed, &len);
     expect(len == 0, "an empty order wrote %lu bytes", (unsigned long)len);
     free(text);
 
-    expect(!vo_write_seed_file(media_view_order(), NULL), "no path given still wrote something");
+    expect(!vo_write_seed_file(window_view_order(), NULL), "no path given still wrote something");
 
-    vo_shutdown(media_view_order());
+    vo_shutdown(window_view_order());
     free(a); free(b); free(c); free(seed);
 }
 
@@ -593,7 +597,7 @@ static void t10_16_query_end_session(void)
     fixture_write_png("end-b.png", 8, 8, 102);
 
     const char* order[2] = { a, b };
-    vo_seed(media_view_order(), order, 2, b);
+    vo_seed(window_view_order(), order, 2, b);
 
     HWND hwnd = window_handle();
     expect(hwnd != NULL, "the self-test has no window to query");
@@ -617,11 +621,11 @@ static void t10_16_query_end_session(void)
 
     /* Reading it back gives the identical order, and --vo-seed-and-delete
        removes the file with it. */
-    expect(vo_seed_from_file(media_view_order(), seed, b, true), "the seed file did not restore the order");
-    expect(vo_count(media_view_order()) == 2 && vo_find(media_view_order(), a) == 0 && vo_find(media_view_order(), b) == 1,
+    expect(vo_seed_from_file(window_view_order(), seed, b, true), "the seed file did not restore the order");
+    expect(vo_count(window_view_order()) == 2 && vo_find(window_view_order(), a) == 0 && vo_find(window_view_order(), b) == 1,
           "the restored order is not the one that was written");
-    expect(strcmp(vo_current_path(media_view_order()), b) == 0, "the restored cursor is not on the file");
-    expect(test_vo_is_complete(media_view_order()), "the restored order is not closed");
+    expect(strcmp(vo_current_path(window_view_order()), b) == 0, "the restored cursor is not on the file");
+    expect(test_vo_is_complete(window_view_order()), "the restored order is not closed");
 
     wchar_t* w = wide_from_utf8(seed);
     expect(w && GetFileAttributesW(w) == INVALID_FILE_ATTRIBUTES,
@@ -634,7 +638,7 @@ static void t10_16_query_end_session(void)
     SendMessageW(hwnd, WM_QUERYENDSESSION, 0, 0);
     expect(test_restart_count() == before, "a restart was registered with the config off");
 
-    vo_shutdown(media_view_order());
+    vo_shutdown(window_view_order());
     free(a); free(b); free(seed); free(want);
 }
 
@@ -647,11 +651,11 @@ static void t10_17_empty_order_seeds_nothing(void)
     char* a = fixture_path("end-empty.png");
     fixture_write_png("end-empty.png", 8, 8, 103);
 
-    test_vo_clear(media_view_order());
-    media_clear();
-    media_load_request(a);
-    expect(test_media_wait_loaded(1000), "the media never finished loading");
-    expect(media_poll(), "the loaded media was not applied");
+    test_vo_clear(window_view_order());
+    media_clear(render_media());
+    render_show(a);
+    expect(test_media_wait_loaded(render_media(), 2000), "the media never finished loading");
+    expect(render_poll(), "the loaded media was not applied");
 
     char* seed = heap_vo_seed_filename();
     wchar_t* w = wide_from_utf8(seed);
@@ -671,7 +675,7 @@ static void t10_17_empty_order_seeds_nothing(void)
            "an empty order wrote a seed file");
     free(w);
 
-    vo_shutdown(media_view_order());
+    vo_shutdown(window_view_order());
     free(a); free(seed); free(want);
 }
 

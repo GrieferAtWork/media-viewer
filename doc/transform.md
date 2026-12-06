@@ -16,7 +16,7 @@ typedef struct Transform {
 
 The caller allocates the object (static, stack or heap) and initializes it with
 `transform_init()`. `media.c` owns the view of the media area and passes it to
-every transform call through `media_view()`; the `_` members are touched only
+every transform call through `media_view(render_media())`; the `_` members are touched only
 inside `transform.c`. A caller can create as many views as it wants, each with
 its own zoom and pan.
 

@@ -551,7 +551,7 @@ static void clock_tick(void* ctx, int delta_ms)
 
 static void t0_8_clock_and_stubs(void)
 {
-    expect(!test_clock_exists(anim_clock(media_getanim())),
+    expect(!test_clock_exists(anim_clock(media_anim(render_media()))),
            "a playback clock exists before anything plays (idle CPU would not be 0)");
 
     Clock clock;

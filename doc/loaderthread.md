@@ -1,10 +1,12 @@
 # Loader thread (`src/app/loaderthread.c`, `src/app/loaderthread.h`)
 
 A `LoaderThread` object owns one thread, the requests it still has to drain and
-the stages it has published. `loader_thread_init(&loader)` prepares an object the
-caller supplies and starts its thread; every call below works on that object, so
-any number of loaders can run side by side. The media module owns one of them
-(`media_loader()`, `doc/media.md`).
+the stages it has published. `loader_thread_init(&loader, media, window)` prepares
+an object the caller supplies and starts its thread, remembering the `Media` it
+decodes for and the window it nudges; every call below works on that object, so any
+number of loaders can run side by side. Each `Media` owns exactly one of them
+(`media_loader(media)`, `doc/media.md`), so a split-screen pair decodes its two
+files on two independent threads.
 
 The UI thread never decodes and never waits. It **posts** a request and returns;
 the loader thread drains the pending queue and hands back a **stage** - an
@@ -18,14 +20,6 @@ pass.
 pending queue and makes it the **active** request. Every request queued before it
 at that moment leaves the queue and is marked cancelled; the decode in flight
 stops at its next unit of work because its id is no longer the active one.
-
-A split-screen unit also has a **companion** request:
-`loader_request_companion(loader, path)` posts the unit's description at the
-**front** of the pending queue without making it active, so the thread picks it up
-before the media file. Its id goes to `_companion_request_id`, and
-`loader_request_is_active(loader, id)` answers true for the active request *or*
-the companion, so the description is not abandoned by a navigation request.
-`loader_cancel_pending(loader)` and `loader_clear_companion(loader)` clear it.
 
 | status | meaning |
 |---|---|
@@ -58,7 +52,7 @@ Nothing looks a record up by id.
 
 | entry point | returns |
 |---|---|
-| `loader_thread_init(loader)` / `loader_thread_fini(loader)` | prepare the object and its thread (0 and a last-error message if the events or the thread cannot be created) / stop the thread and release what the object holds, never the object |
+| `loader_thread_init(loader, media, window)` / `loader_thread_fini(loader)` | prepare the object, its thread and the item it decodes for (0 and a last-error message if the events or the thread cannot be created) / stop the thread and release what the object holds, never the object |
 | `test_loader_thread_id(loader)` | that loader thread's id, 0 while it is down |
 | `loader_request(loader, path)` | the request handle, NULL for an empty path |
 | `loader_request_close(loader, r)` | release the caller's reference |
@@ -108,7 +102,7 @@ follow (`doc/media.md`).
 `loader_wake(loader)` sets the queue event so the loader thread reaches
 `anim_pump()` after the request queue is drained; `loader_nudge_frames()` posts
 `WM_APP`/`LOADER_NUDGE_FRAME` when a produced frame waits for the UI. Before a
-pass the thread takes a reference with `media_getanimref()` and gives it back with
+pass the thread takes a reference with `media_anim_ref(media)` and gives it back with
 `anim_release`, so a frame is never freed while the pump is decoding it. The pump
 never touches window or bar state: it only fills the delivery slot
 (`doc/anim.md`).

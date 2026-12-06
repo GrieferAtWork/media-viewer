@@ -8,7 +8,6 @@
 #include "config.h"
 #include "util.h"
 #include "mediatype.h"
-#include "window.h"
 #include "anim.h"
 #include "media.h"
 
@@ -50,9 +49,9 @@ static long long loader_now_ms(LoaderThread* loader)
 
 /* The loader thread never draws: it queues a stage and nudges the UI thread,
    which harvests it inside its own message handler. */
-static void nudge_ui(int reason)
+static void nudge_ui(LoaderThread* loader, int reason)
 {
-    HWND hwnd = window_handle();
+    HWND hwnd = loader->_window;
     if (hwnd) PostMessageW(hwnd, WM_APP, (UINT_PTR)reason, 0);
 }
 
@@ -107,7 +106,7 @@ static void publish_stage(LoaderThread* loader, MediaStage* s)
     /* The nudge goes out before the event: a UI thread woken by the event must
        already have the message in its queue, otherwise a wait-then-pump test
        could miss the repaint the state change caused. */
-    nudge_ui(LOADER_NUDGE_STAGE);
+    nudge_ui(loader, LOADER_NUDGE_STAGE);
     SetEvent(loader->_state_event);
 }
 
@@ -211,33 +210,17 @@ static void push_record(LoaderThread* loader, LoaderThreadRequest* r)
     loader->_pending_tail = r;
 }
 
-/* Caller holds loader->_lock. The description of a unit is decoded before its
-   media, so it goes in front of whatever is already queued. */
-static void push_record_front(LoaderThread* loader, LoaderThreadRequest* r)
-{
-    r->next = loader->_pending_head;
-    loader->_pending_head = r;
-    if (!loader->_pending_tail) loader->_pending_tail = r;
-}
-
-/* Drops every queued request except the unit's description: a posted foreground
-   request supersedes them all, but the description belongs to the unit that
-   request is part of. Caller holds loader->_lock. */
+/* Caller holds loader->_lock. Every queued request is superseded by the one just
+   posted: a posted request supersedes them all. */
 static void drop_queued_locked(LoaderThread* loader)
 {
-    int keep = loader->_companion_request_id;
-
     LoaderThreadRequest* q = loader->_pending_head;
     loader->_pending_head = loader->_pending_tail = NULL;
     while (q) {
         LoaderThreadRequest* next = q->next;
         q->next = NULL;
-        if (q->request_id == keep) {
-            push_record(loader, q);           /* the description stays in front */
-        } else {
-            q->status = REQUEST_CANCELLED;
-            request_release(q);               /* the queue's reference is gone */
-        }
+        q->status = REQUEST_CANCELLED;
+        request_release(q);               /* the queue's reference is gone */
         q = next;
     }
 }
@@ -257,8 +240,7 @@ static LoaderThreadRequest* pop_record(LoaderThread* loader)
 /* Caller holds loader->_lock. */
 static bool request_is_active_locked(LoaderThread* loader, int request_id)
 {
-    return loader->_active_request_id == request_id
-        || loader->_companion_request_id == request_id;
+    return loader->_active_request_id == request_id;
 }
 
 /* -------------------------------------------------------------- posting a request */
@@ -276,42 +258,12 @@ LoaderThreadRequest* loader_request(LoaderThread* loader, const char* path)   //
     if (r) {
         /* Everything queued before this request is superseded the moment it is
            posted, and the decode in flight is told to stop at its next unit of
-           work. The unit's description keeps its place in front of it. */
+           work. */
         drop_queued_locked(loader);
 
         push_record(loader, r);
         loader->_active_request_id = r->request_id;
         r->references++;                    /* the caller holds one reference */
-    }
-
-    ReleaseSRWLockExclusive(&loader->_lock);
-
-    if (r) {
-        SetEvent(loader->_queue_event);
-        SetEvent(loader->_state_event);
-        return r;
-    }
-
-    util_set_error("could not queue the request for \"%s\"", path_basename(path));
-    return NULL;
-}
-
-/* The other file of a split-screen unit. It is queued in front of the media:
-   the description is on screen while a large media is still decoding. */
-LoaderThreadRequest* loader_request_companion(LoaderThread* loader, const char* path)   // [lock]
-{
-    if (!path || !path[0]) {
-        util_set_error("no media file was given");
-        return NULL;
-    }
-
-    AcquireSRWLockExclusive(&loader->_lock);
-
-    LoaderThreadRequest* r = record_new(loader, path);
-    if (r) {
-        push_record_front(loader, r);
-        loader->_companion_request_id = r->request_id;
-        r->references++;
     }
 
     ReleaseSRWLockExclusive(&loader->_lock);
@@ -349,23 +301,12 @@ void loader_request_close(LoaderThread* loader, LoaderThreadRequest* r)         
     ReleaseSRWLockExclusive(&loader->_lock);
 }
 
-/* The item being posted has no description of its own: the id stops pointing at
-   one, and a queued description goes with the next foreground request. */
-void loader_clear_companion(LoaderThread* loader)                                // [lock]
-{
-    AcquireSRWLockExclusive(&loader->_lock);
-    loader->_companion_request_id = 0;
-    ReleaseSRWLockExclusive(&loader->_lock);
-}
-
 /* Abandon every queued request. A synchronous load takes over the screen, so no
    request left in the queue may later publish a stage over it. */
 void loader_cancel_pending(LoaderThread* loader)                                 // [lock]
 {
     AcquireSRWLockExclusive(&loader->_lock);
 
-    /* No description belongs to this load: dropping it is part of it. */
-    loader->_companion_request_id = -1;
     drop_queued_locked(loader);
 
     for (int i = 0; i < LOADER_STAGE_QUEUE; ++i)
@@ -376,7 +317,7 @@ void loader_cancel_pending(LoaderThread* loader)                                
     loader->_active_request_id = -1;            /* the running decode stops at its next check */
     ReleaseSRWLockExclusive(&loader->_lock);
 
-    nudge_ui(LOADER_NUDGE_OVERLAY);
+    nudge_ui(loader, LOADER_NUDGE_OVERLAY);
     if (loader->_state_event) SetEvent(loader->_state_event);
 }
 
@@ -429,7 +370,7 @@ static void mark_overlay_armed(LoaderThread* loader, LoaderThreadRequest* r)
     r->overlay_armed       = true;
     ReleaseSRWLockExclusive(&loader->_lock);
 
-    nudge_ui(LOADER_NUDGE_OVERLAY);
+    nudge_ui(loader, LOADER_NUDGE_OVERLAY);
     SetEvent(loader->_state_event);
 }
 
@@ -612,8 +553,8 @@ static bool decode_cancel(void* cookie)
 
     if (!loader_request_is_active(c->loader, c->request->request_id)) return true;
 
-    /* The "Loading..." overlay belongs to the media on screen, not to the
-       companion file of a split-screen unit. */
+    /* A decode still in flight past the mark arms the "Loading..." overlay of
+       the item this thread decodes. */
     if (!loader_overlay_armed(c->loader) &&
         loader_request_is_active(c->loader, c->request->request_id) &&
         c->request->request_id == loader_running_request_id(c->loader) &&
@@ -898,14 +839,14 @@ static DWORD WINAPI loader_thread(LPVOID arg)
 
             /* The nudge goes out before the event: a UI thread woken by the event
                already has the message that schedules its repaint. */
-            nudge_ui(handed ? LOADER_NUDGE_STAGE : LOADER_NUDGE_OVERLAY);
+            nudge_ui(loader, handed ? LOADER_NUDGE_STAGE : LOADER_NUDGE_OVERLAY);
             SetEvent(loader->_state_event);
         }
 
         /* No request is waiting: the playback pump produces the frame the clock
            asked for, one at a time. The reference the thread takes for the pass
            keeps the buffers a decode is writing into alive until it is over. */
-        Anim* anim = media_getanimref();
+        Anim* anim = media_anim_ref(loader->_media);
         if (anim) {
             anim_pump(anim);
             anim_release(anim);
@@ -924,14 +865,16 @@ void loader_wake(LoaderThread* loader)                                         /
     if (up) SetEvent(loader->_queue_event);   /* playback needs the loader thread */
 }
 
-void loader_nudge_frames(void) { nudge_ui(LOADER_NUDGE_FRAME); }
+void loader_nudge_frames(LoaderThread* loader) { nudge_ui(loader, LOADER_NUDGE_FRAME); }
 
 /* Prepare the loader the caller supplies and start its thread. */
-bool loader_thread_init(LoaderThread* loader)
+bool loader_thread_init(LoaderThread* loader, struct Media* media, HWND window)
 {
-    if (!loader) return false;
+    if (!loader || !media || !window) return false;
 
     memset(loader, 0, sizeof(LoaderThread));
+    loader->_media              = media;
+    loader->_window             = window;
     loader->_running_request_id = -1;
 
     QueryPerformanceFrequency(&loader->_qpc_frequency);   /* the overlay timer's tick size */

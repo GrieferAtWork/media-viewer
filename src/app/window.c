@@ -12,6 +12,7 @@
 #include "util.h"
 #include "stubs.h"
 #include "vieworder.h"
+#include "textview.h"
 #include "icons.h"
 #include "icon_ids.h"
 
@@ -29,6 +30,7 @@
 static HWND  g_hwnd = NULL;
 static UIMenu* g_menu = NULL;          /* the right-click menu of this window */
 static TouchpadMotion g_pad;           /* the pad session this window owns    */
+static ViewOrder g_view_order;         /* the order Prev/Next walks           */
 static bool  g_fullscreen = false;
 static bool  g_leave_tracked = false;   /* WM_MOUSELEAVE has been requested */
 
@@ -90,6 +92,9 @@ HWND window_handle(void) { return g_hwnd; }
 UIMenu* window_menu(void) { return g_menu; }
 
 TouchpadMotion* window_touchpad(void) { return &g_pad; }
+
+/* The view order this window walks: created with the window, finished with it. */
+ViewOrder* window_view_order(void) { return &g_view_order; }
 
 void window_menu_show(int x, int y) { ui_menu_show(g_menu, x, y); }
 
@@ -272,7 +277,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_SYSCOLORCHANGE:
             /* Scintilla keeps its own picture of the system: the pane is
                forwarded these messages, as its documentation asks. */
-            media_textview_forward_message(msg, wp, lp);
+            textview_forward_message(render_textview(), msg, wp, lp);
             return 0;
 
         case WM_DPICHANGED:
@@ -297,7 +302,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
                 /* The pane re-measures its fonts, caret and cursors at the new
                    DPI. */
-                media_textview_forward_message(msg, wp, lp);
+                textview_forward_message(render_textview(), msg, wp, lp);
             }
             return 0;
 
@@ -337,7 +342,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             /* The loader thread posts this when a stage is ready, or when the
                "Loading..." overlay appeared or went away. The UI thread harvests
                and repaints; nothing is polled or waited on. */
-            if (media_poll() || wp != 0) ui_invalidate();
+            if (render_poll() || wp != 0) ui_invalidate();
             return 0;
 
         case WM_INPUT:
@@ -348,17 +353,17 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_NOTIFY:
             /* The text pane reports the input it did not consume itself; keys
                it handled (caret movement, scrolling) never arrive here. */
-            media_textview_handle_notify(lp);
+            textview_handle_notify(render_textview(), lp);
             return 0;
 
         case WM_KEYDOWN:
             /* A focused text pane takes the keystroke itself: the application
                does not see it, so navigation never fights the caret. */
-            if (!media_textview_is_focused()) input_handle_key((int)wp);
+            if (!textview_is_focused(render_textview())) input_handle_key((int)wp);
             return 0;
 
         case WM_KEYUP:
-            if (!media_textview_is_focused()) input_handle_key_release((int)wp);
+            if (!textview_is_focused(render_textview())) input_handle_key_release((int)wp);
             return 0;
 
         case WM_COMMAND:
@@ -460,14 +465,14 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             config_save();               /* nothing is written when it is clean */
 
             if (config()->reopen_after_restart) {
-                const char* shown = vo_current_path(media_view_order());
-                if (!shown) shown = media_current_path();
+                const char* shown = vo_current_path(window_view_order());
+                if (!shown) shown = media_current_path(render_media());
 
                 char* restore_cli = NULL;
-                if (vo_count(media_view_order()) > 0) {
+                if (vo_count(window_view_order()) > 0) {
                     char* seed_filename = heap_vo_seed_filename();
                     if (seed_filename) {
-                        if (vo_write_seed_file(media_view_order(), seed_filename)) {
+                        if (vo_write_seed_file(window_view_order(), seed_filename)) {
                             restore_cli = shown
                                 ? heap_format("\"--vo-seed-and-delete=%s\" \"%s\"",
                                             seed_filename, shown)
@@ -557,7 +562,20 @@ bool window_create(const char* title)
     ui_bar_create();
     g_menu = ui_menu_create(g_hwnd);
     window_set_size(dpi_scale(logical_w, dpi), dpi_scale(logical_h, dpi));
-    render_init();
+
+    /* The display pipelines belong to this window: they read the view order and
+       paint into the composite buffers render.c owns. A reopened window starts
+       with an empty order. */
+    vieworder_fini(&g_view_order);
+    vieworder_init(&g_view_order);
+    if (!render_init()) {
+        vieworder_fini(&g_view_order);
+        DestroyWindow(g_hwnd);
+        g_hwnd = NULL;
+        util_set_error("the display pipelines could not be created: %s",
+                       util_last_error());
+        return false;
+    }
 
     if (!selftest_mode()) ShowWindow(g_hwnd, SW_SHOW);
 
@@ -574,6 +592,9 @@ void window_close(void)
 {
     if (!g_hwnd) return;
     touchpad_motion_release(&g_pad);   /* the pad goes with the window */
+    render_shutdown();                 /* the media items, their decode threads and their
+                                          panes go with the window */
+    vieworder_fini(&g_view_order);     /* the walk stops with the window */
     g_leave_tracked = false;
     DestroyWindow(g_hwnd);      /* destroys the child controls with it */
     g_hwnd = NULL;

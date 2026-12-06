@@ -199,7 +199,7 @@ static void t7_45_unusable_menu_entries_are_greyed(void)
     const char* order[3] = { a, b, c };
 
     Frame* f = test_scene("seed8.png", 600, 400);
-    vo_seed(media_view_order(), order, 3, a);
+    vo_seed(window_view_order(), order, 3, a);
     config_set("loop-vieworder", "false");
     ui_invalidate();
 
@@ -236,32 +236,32 @@ static void t7_45_unusable_menu_entries_are_greyed(void)
     expect(!test_ui_menu_item_enabled(window_menu(), exit_at), "Exit fullscreen is enabled after leaving fullscreen");
 
     /* Neighbours: the first item with looping off has no previous one. */
-    vo_set_index(media_view_order(), 0);
+    vo_set_index(window_view_order(), 0);
     ui_invalidate();
     expect(!test_ui_menu_item_enabled(window_menu(), prev_at), "Prev is enabled at the first item with looping off");
     expect(!test_ui_menu_invoke(window_menu(), prev_at), "the greyed Prev entry was invoked");
-    expect(test_vo_index(media_view_order()) == 0, "the greyed Prev moved the view-order to %d", test_vo_index(media_view_order()));
+    expect(test_vo_index(window_view_order()) == 0, "the greyed Prev moved the view-order to %d", test_vo_index(window_view_order()));
 
     expect(test_ui_menu_item_enabled(window_menu(), next_at), "Next is greyed although a second item exists");
     expect(test_ui_menu_invoke(window_menu(), next_at), "the Next entry could not be invoked");
-    expect(test_vo_index(media_view_order()) == 1, "Next moved the view-order to %d, expected 1", test_vo_index(media_view_order()));
-    expect(test_media_wait_loaded(2000), "navigation to the second item never finished");
+    expect(test_vo_index(window_view_order()) == 1, "Next moved the view-order to %d, expected 1", test_vo_index(window_view_order()));
+    expect(test_media_wait_loaded(render_media(), 2000), "navigation to the second item never finished");
 
     /* Turning looping on makes Prev usable again without a reload. */
     config_set("loop-vieworder", "true");
     ui_invalidate();
     expect(test_ui_menu_item_enabled(window_menu(), prev_at), "loop-vieworder=true did not enable Prev");
     expect(test_ui_menu_invoke(window_menu(), prev_at), "the enabled Prev entry could not be invoked");
-    expect(test_vo_index(media_view_order()) == 0, "looping from the second item landed on %d", test_vo_index(media_view_order()));
+    expect(test_vo_index(window_view_order()) == 0, "looping from the second item landed on %d", test_vo_index(window_view_order()));
 
     /* Pure text has no zoom: the zoom entries stay, greyed. */
     char* txt = fixture_path("notes.txt");
-    media_load(txt);
+    render_load(txt);
     free(txt);
     ui_invalidate();
 
     long long zn = 0, zd = 0;
-    transform_zoom_rational(media_view(), &zn, &zd);
+    transform_zoom_rational(media_view(render_media()), &zn, &zd);
     static const Command zoom_cmds[] = { CMD_ZOOM_CYCLE, CMD_ZOOM_IN, CMD_ZOOM_OUT };
     for (size_t i = 0; i < sizeof(zoom_cmds) / sizeof(zoom_cmds[0]); ++i) {
         int at = p7_menu_index_of(zoom_cmds[i]);
@@ -272,7 +272,7 @@ static void t7_45_unusable_menu_entries_are_greyed(void)
         expect(!test_ui_menu_invoke(window_menu(), at), "the greyed zoom entry was invoked");
     }
     long long zn_after = 0, zd_after = 0;
-    transform_zoom_rational(media_view(), &zn_after, &zd_after);
+    transform_zoom_rational(media_view(render_media()), &zn_after, &zd_after);
     expect(zn_after == zn && zd_after == zd,
            "the greyed zoom entries changed the zoom to %lld/%lld", zn_after, zd_after);
 
@@ -296,7 +296,7 @@ static void t7_47_menu_entries_need_viewable_media(void)
     const char* order[1] = { a };
 
     Frame* f = test_scene("seed8.png", 600, 400);
-    vo_seed(media_view_order(), order, 1, a);
+    vo_seed(window_view_order(), order, 1, a);
     ui_invalidate();
 
     static const Command cmds[] = { CMD_PAN_LEFT, CMD_PAN_RIGHT, CMD_PAN_UP,
@@ -317,7 +317,7 @@ static void t7_47_menu_entries_need_viewable_media(void)
     }
     expect(test_ui_bar_control_enabled(SLOT_ZOOMFIT), "the zoom button is disabled with media loaded");
 
-    media_clear();
+    media_clear(render_media());
     ui_invalidate();
 
     for (size_t i = 0; i < n; ++i) {
@@ -339,8 +339,8 @@ static void t7_47_menu_entries_need_viewable_media(void)
            "the disabled zoom-in control carries command %d",
            ui_bar_command_for_id(UI_BAR_CONTROL_ID(SLOT_ZOOMIN)));
 
-    media_load(a);
-    expect(test_media_wait_loaded(2000), "the reload never finished");
+    render_load(a);
+    expect(test_media_wait_loaded(render_media(), 2000), "the reload never finished");
     ui_invalidate();
 
     for (size_t i = 0; i < n; ++i) {
@@ -352,9 +352,9 @@ static void t7_47_menu_entries_need_viewable_media(void)
 
     /* A file whose decode failed: its error text stands in place of the media. */
     char* bad = fixture_path("truncated.png");
-    media_load(bad);
+    render_load(bad);
     ui_invalidate();
-    expect(media_error_text()[0], "the broken file did not produce an error view");
+    expect(media_error_text(render_media())[0], "the broken file did not produce an error view");
 
     for (size_t i = 0; i < n; ++i) {
         Command cmd = cmds[i];
@@ -378,7 +378,7 @@ static void t7_47_menu_entries_need_viewable_media(void)
     }
 
     expect(!test_ui_bar_control_enabled(SLOT_ZOOMFIT), "the zoom button is live for a failed load");
-    expect(test_media_open_button(media_overlay()) && IsWindowEnabled(test_media_open_button(media_overlay())),
+    expect(test_media_open_button(media_overlay(render_media())) && IsWindowEnabled(test_media_open_button(media_overlay(render_media()))),
            "the error view's Open Externally control is unusable");
 
     free(bad);
@@ -443,7 +443,7 @@ static void t7_52_menu_copy_filename(void)
     const char* order[1] = { a };
 
     Frame* f = test_scene("seed8.png", 600, 400);
-    vo_seed(media_view_order(), order, 1, a);
+    vo_seed(window_view_order(), order, 1, a);
     ui_invalidate();
 
     int at = p7_menu_index_of(CMD_COPY_FILENAME);
@@ -464,7 +464,7 @@ static void t7_52_menu_copy_filename(void)
            test_input_command_exec_count(CMD_COPY_FILENAME) - before);
 
     const char* copied = test_last_clipboard();
-    char* want = heap_absolute_path(media_current_path());
+    char* want = heap_absolute_path(media_current_path(render_media()));
     expect(copied && copied[0], "nothing reached the clipboard");
     expect(want && strcmp(copied, want) == 0,
            "the clipboard holds \"%s\", expected the absolute path \"%s\"",
@@ -472,7 +472,7 @@ static void t7_52_menu_copy_filename(void)
     free(want);
 
     /* No media on screen: the entry stays, but is greyed and does nothing. */
-    media_clear();
+    media_clear(render_media());
     ui_invalidate();
     at = p7_menu_index_of(CMD_COPY_FILENAME);
     expect(at >= 0, "the menu lost the \"Copy filename\" entry");

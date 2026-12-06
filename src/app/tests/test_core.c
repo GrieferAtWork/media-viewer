@@ -281,7 +281,7 @@ Frame* test_open_scene(int w, int h) { return scene_capture(w, h, 0); }
 Frame* test_scene(const char* fixture, int w, int h)
 {
     char* path = fixture_path(fixture);
-    media_load(path);
+    render_load(path);
     free(path);
     return scene_capture(w, h, 0);
 }
@@ -291,7 +291,7 @@ Frame* test_scene(const char* fixture, int w, int h)
 Frame* test_scene_logical(const char* fixture, int logical_w, int logical_h)
 {
     char* path = fixture_path(fixture);
-    media_load(path);
+    render_load(path);
     free(path);
     return scene_capture(logical_w, logical_h, 1);
 }
@@ -304,7 +304,7 @@ void test_press(Command cmd, int times)
 MediaRect test_display_rect(void)
 {
     MediaRect r;
-    transform_rect(media_view(), &r);
+    transform_rect(media_view(render_media()), &r);
     return r;
 }
 
@@ -358,14 +358,11 @@ int test_ink_extent(const Frame* f, int y0, int y1, int* left, int* right)
    starts from here, so nothing a test leaves behind can reach the next one. */
 static void test_reset_state(void)
 {
-    loader_cancel_pending(media_loader());          /* nothing queued, no description companion */
-    media_clear();                    /* no item, no playback, no pane, no caches   */
-    media_scene_reset();              /* nothing composited to reuse                */
-    split_shutdown();                 /* no unit, no description                    */
-    test_vo_clear(media_view_order());                  /* no view order, no cursor                   */
+    render_clear_display();               /* no item, no unit, no playback, no pane, no caches */
+    test_vo_clear(window_view_order());                  /* no view order, no cursor                   */
     config_reset();                   /* the documented defaults                    */
     config_set("default-zoom", "100");
-    transform_reset(media_view());                /* the pinned zoom, no pan                    */
+    transform_reset(media_view(render_media()));                /* the pinned zoom, no pan                    */
     touchpad_motion_reset(window_touchpad());          /* no gesture in progress                     */
     window_set_fullscreen(false);     /* the window in its own frame                */
     test_window_set_size_logical(config()->logical_w, config()->logical_h);

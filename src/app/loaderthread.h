@@ -13,20 +13,19 @@
 /* --------------------------------------------------------------------------
    loaderthread.c - a loader thread and the requests it drains.
 
-   A LoaderThread owns one thread, the queue of requests it still has to
-   decode and the stages it has published. loader_thread_init prepares an
-   object the caller supplies; every call below works on that object, so any
-   number of loaders can run side by side, each with its own thread.
+   A LoaderThread belongs to one media item (media.c) and owns one thread, the
+   queue of requests it still has to decode and the stages it has published.
+   loader_thread_init prepares an object the caller supplies; every call below
+   works on that object, so any number of loaders can run side by side, each with
+   its own thread.
 
    The UI thread posts a request and returns; the loader thread pops one
    request, decodes it, publishes a stage - an embedded preview, the finished
    media, or the reason it failed - and nudges the UI thread to harvest it.
 
    The pending queue holds only what the UI thread still wants: posting a
-   foreground request supersedes everything queued before it, and a decode in
-   flight stops at its next unit of work because its request is no longer the
-   active one. A split-screen unit posts its .txt beside the media; both stay
-   active until a new foreground request replaces them.
+   request supersedes everything queued before it, and a decode in flight stops
+   at its next unit of work because its request is no longer the active one.
 
    A request record is reference counted: the loader holds one reference (the
    queue while it is pending, the decode while it runs) and loader_request's
@@ -93,6 +92,8 @@ typedef struct MediaStage {
    loaderthread.c; those marked [lock(_lock)] move only while _lock is held. */
 typedef struct LoaderThread {
     SRWLOCK                _lock;                           /* guards the queue, the ids and the stages */
+    struct Media*          _media;                          /* [1..1] the item this thread decodes */
+    HWND                   _window;                         /* [1..1] the window the nudges go to    */
     HANDLE                 _thread;                         /* [0..1] its loader thread
                                                               [valid_if(_thread_is_up)]              */
     DWORD                  _thread_id;                      /* that thread's id, 0 while it is down */
@@ -105,7 +106,6 @@ typedef struct LoaderThread {
     LoaderThreadRequest*   _pending_tail;                 /* [0..1] [lock(_lock)]               */
     int                    _next_request_id;              /* [lock(_lock)] tags in posting order */
     int                    _active_request_id;            /* [lock(_lock)] what the UI asked for */
-    int                    _companion_request_id;         /* [lock(_lock)] the .txt beside it    */
     int                    _running_request_id;           /* [lock(_lock)] the decode in flight,
                                                             -1 while the thread is idle          */
     bool                   _overlay_armed;                /* [lock(_lock)] that decode passed
@@ -122,10 +122,12 @@ typedef struct LoaderThread {
 } LoaderThread;
 
 /* Prepare a loader the caller owns: its lock, its events, its empty queues, and
-   its thread. false when its events or its thread could not be created; the
-   reason lands in the calling thread's last-error slot. loader_thread_fini
-   stops the thread and releases what the object holds, never the object. */
-bool loader_thread_init(LoaderThread* loader);
+   its thread. It decodes for `media` and nudges `window` when the UI thread has
+   something to harvest. false when its events or its thread could not be
+   created; the reason lands in the calling thread's last-error slot.
+   loader_thread_fini stops the thread and releases what the object holds, never
+   the object. */
+bool loader_thread_init(LoaderThread* loader, struct Media* media, HWND window);
 void loader_thread_fini(LoaderThread* loader);
 
 DWORD test_loader_thread_id(LoaderThread* loader);             // [lock]  its thread id, 0 while down
@@ -133,17 +135,13 @@ DWORD test_loader_thread_id(LoaderThread* loader);             // [lock]  its th
 /* Wake the loader thread so it runs its playback pump. Nothing else on the UI
    thread decodes a frame. */
 void loader_wake(LoaderThread* loader);                         // [lock]
-void loader_nudge_frames(void);                                 /* posts the frame nudge     */
+void loader_nudge_frames(LoaderThread* loader);                 /* posts the frame nudge     */
 
-/* Queue a foreground load. The caller holds one reference to the record and
+/* Queue a load. The caller holds one reference to the record and
    releases it with loader_request_close. */
 LoaderThreadRequest* loader_request(LoaderThread* loader, const char* path);             // [lock]
-LoaderThreadRequest* loader_request_companion(LoaderThread* loader, const char* path);   // [lock]
 void                 loader_request_close(LoaderThread* loader, LoaderThreadRequest* r); // [lock]
 LoaderThreadRequest* test_loader_request_retain(LoaderThread* loader, LoaderThreadRequest* r); // [lock]
-
-/* No description belongs to the item being loaded: forget the current one. */
-void loader_clear_companion(LoaderThread* loader);              // [lock]
 
 /* Abandon everything queued: a synchronous decode on the calling thread takes
    over the screen, and no queued request may publish a stage afterwards. */

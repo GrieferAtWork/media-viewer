@@ -8,21 +8,21 @@ takes the delivered frame.
 
 ## References
 
-`anim_create(stage, display, start_playing)` returns an object with one
-reference - the owner's (media.c). A caller that keeps using the object across a
-call takes a temporary reference with `anim_retain` and gives it back with
-`anim_release`; the object, its clock and every pixel buffer it owns are freed
-when the last reference goes.
+`anim_create(media, stage, display, start_playing)` returns an object with one
+reference - the owner's (the `Media` whose item it plays). A caller that keeps
+using the object across a call takes a temporary reference with `anim_retain` and
+gives it back with `anim_release`; the object, its clock and every pixel buffer it
+owns are freed when the last reference goes.
 
 | holder | when |
 |---|---|
-| `media.c` | from the moment a stage becomes the item until the item leaves the screen |
+| the `Media` | from the moment a stage becomes the item until the item leaves the screen |
 | the loader thread | for the length of one `anim_pump` pass |
 
-`media_getanim()` returns the object without a reference: UI thread only, valid
-while media.c still holds the item. `media_getanimref()` takes the reference the
-caller must release; it reads the pointer under `g_anim_lock`, which every write
-of that pointer also takes.
+`media_anim(media)` returns the object without a reference: UI thread only, valid
+while the item still holds it. `media_anim_ref(media)` takes the reference the
+caller must release; both read the pointer under the item's private `_anim_lock`,
+which every write of that pointer also takes.
 
 `anim_retire` is the UI thread's "the item is gone": the clock is deleted and the
 buffer the screen showed is taken into the object. A retired object still lives
@@ -80,7 +80,7 @@ bar spans the frames.
 
 ## The pump
 
-`anim_pump(anim)` runs on the loader thread whenever `loader_wake(media_loader())`
+`anim_pump(anim)` runs on the loader thread whenever `loader_wake(media_loader(render_media()))`
 sets the queue event; the thread holds a reference for the whole pass. It takes a
 requested frame (a seek), or spends the dwell: while `dwell_ms >= frame_delay(index)`
 it subtracts the delay, resolves the target with `next_frame_index` and decodes it

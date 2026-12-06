@@ -118,7 +118,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 
 | ID | Proves |
 |---|---|
-| T8.1 | playback takes the frame count from the handler: a six-frame APNG reports 6 to `test_anim_frame_count()` and `test_media_frame_count()`, starts at frame 0 with the seek thumb at 0; a streamed GIF's count comes from the header walk |
+| T8.1 | playback takes the frame count from the handler: a six-frame APNG reports 6 to `test_anim_frame_count()` and `test_media_frame_count(render_media())`, starts at frame 0 with the seek thumb at 0; a streamed GIF's count comes from the header walk |
 | T8.2 | each frame's delay is what the clock ticks at (`test_clock_interval_ms()`), `clock_advance(delay)` moves to the next frame, the captured media rect is that frame's colour, and ticks shorter than the hold time accumulate before moving |
 | T8.3 | clicking Play/Pause stops the clock (`test_clock_exists()` false, interval 0), the frame index and the capture stop changing, and clicking it again prepares the clock again from the current frame |
 | T8.4 | with `loop-animations=false` a two-frame file ends on its last frame, stops playing and stops the clock; pressing Play restarts at frame 0; a file declaring 3 loops plays exactly 3 passes and stops; a 0-loop file runs forever |
@@ -196,7 +196,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 |---|---|
 | T9.1 | `open` reports the fixture's 100x100 size, one frame, no frame path; every one of the 10,000 zoom-1 raster pixels is the shape's exact colour where the shape fully covers it, alpha 0 where nothing does, and the shape's colour where coverage is partial |
 | T9.2 | at zoom 1 the rect ends at raster column 70 and row 50; at zoom 4 the raster is 400x400 and the same boundaries land at columns 280 and rows 200, the circle centre at (320,320); a raster with `sub_x = 30` starts at that vector point; rasterizing again into the same Image holds only the new region and allocates no buffer |
-| T9.3 | the raster size equals the media area; 25 zoom-ins and 25 zoom-outs (exact rationals, back to 100%) repaint 51 times and allocate exactly one raster buffer; `test_image_live_buffers()` is 1, `media_has_pixels()` is false, and the captured screen shows the rect, the circle and the solid media background between them |
+| T9.3 | the raster size equals the media area; 25 zoom-ins and 25 zoom-outs (exact rationals, back to 100%) repaint 51 times and allocate exactly one raster buffer; `test_image_live_buffers()` is 1, `media_has_pixels(render_media())` is false, and the captured screen shows the rect, the circle and the solid media background between them |
 | T9.4 | an `<svg>` with only a `viewBox="0 0 64 32"` reports 64x32 and, at Fit, spans the whole 300 px window width in green |
 | T9.5 | an svg whose `<rect>` never closes fails to load with nanosvg's "unterminated tag" message, leaves no vector context and no pixels |
 | T9.6 | a loaded svg has no decoded bitmap; zoomed to 2000x2000 on screen, the resident pixel bytes stay within the window's media area and are far smaller than the displayed size |
@@ -217,7 +217,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T10.7 | the thread has not exited before the order is built, `test_vo_wait_complete` returns once the order is closed, the thread handle is then signalled, and with no Explorer context the file stands alone in the order |
 | T10.8 | under the pattern `*.png` the launched `order.txt` is still in the order and is the cursor's entry, `order.png` joins it, `order.mp4` does not |
 | T10.9 | with the cursor on the launched file (second entry of a still-growing order) Prev is enabled and Next is not; appending the third entry enables Next; the first entry gets its wrapped neighbour only after `vo_freeze()`, and with looping off neither end wraps |
-| T10.10 | with the window destroyed, a 64-entry injected source fills nothing: the order stays empty, the thread exits, and the window is opened again for the rest of the suite |
+| T10.10 | with the window destroyed, a 64-entry injected source fills nothing: the walk runs on an order of its own, which stays empty, its thread exits and it is finished; the window is opened again for the rest of the suite |
 | T10.11 | `vo_seed_from_file` takes every line as an entry verbatim - a name with a space and `C:\a\..\b.png` stay exactly as written, a blank line yields no entry - the order is closed (`vo_append` returns -1), the cursor lands on the launched file, an initial file absent from the file starts the cursor at index 0, and a missing or NULL path reports failure |
 | T10.12 | CRLF endings and a last line without a terminator are read; with `delete_after` the seed file is gone once read, and reading it again fails |
 | T10.13 | `vo_write_seed_file` writes one line per entry the order holds at that moment and does not close it: the order keeps growing, a second write contains the new entry, an empty order writes an empty file, and a NULL path writes nothing |
@@ -244,7 +244,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T11.10 | `text_utf8_nul.txt` and `text_utf16le_nul.txt` both yield the 4-byte document `a` NUL `b` LF: the pane's length, not a terminator, bounds it |
 | T11.11 | with focus in the pane, `WM_KEYDOWN VK_RIGHT` sent to the pane window runs no command (Scintilla consumes it for the caret), while `WM_KEYDOWN 'D'` sent to it runs the pan binding through the pane's `SCN_KEY` notification |
 | T11.12 | `WM_XBUTTONDOWN` and `WM_XBUTTONDBLCLK` sent to the pane window run the back/forward gesture bindings - Prev and Next each execute once; the matching `WM_XBUTTONUP` runs nothing |
-| T11.13 | `pair.png` beside `pair.txt` is one unit: `split_active()` is true, the media and text sides are the two files, `split_item_in_unit()` answers true for them and false for the third entry; at separator 0.5 the media pane is the left half, the pane window sits in the right half, that half reads as the display background and the media's four corners are the fixture's corner pixels |
+| T11.13 | `pair.png` beside `pair.txt` is one unit: `split_active(render_split())` is true, the media and text sides are the two files, `split_item_in_unit(render_split(), path)` answers true for them and false for the third entry; at separator 0.5 the media pane is the left half, the pane window sits in the right half, that half reads as the display background and the media's four corners are the fixture's corner pixels |
 | T11.14 | `lonely.png` beside `other.txt` does not pair; a `.txt` with the right name but one entry in between does not pair; with `split-layout` `none` a real pair produces no unit and no pane; `PairCaps.PNG` and `paircaps.txt` do pair |
 | T11.15 | an order of one entry splits nothing; appending the `.txt` neighbour and composite again turns the split on and the pane appears |
 | T11.16 | each of the five layouts: the media and text pane sizes, the pane window sitting exactly on the text rect, the media's display rect inside the media pane, the text pane's area painted the display background, the media corners still the fixture's; `none` yields no panes and no pane window |
@@ -256,10 +256,10 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T11.22 | the caret line is highlighted, its colour differs from the document's own back colour, and `VK_HOME`, `VK_UP`, `VK_DOWN`, `VK_RIGHT` and `VK_END` move the caret to the expected line and column |
 | T11.23 | `mixed_utf8.txt` (a valid `é` in UTF-8 followed by `E9 FF`) is invalid UTF-8 as a whole, so it reads as CP1252: 13 bytes, `cafÃ© éÿ` plus the newline, and the pane holds them |
 | T11.24 | a wheel notch delivered over the description pane zooms the media, and the zoomed media's display rect stays inside the media pane |
-| T11.25 | with the pane focused, a click at the centre of the media pane clears that focus (`media_textview_is_focused()` is false) and `VK_RIGHT` afterwards executes Next |
+| T11.25 | with the pane focused, a click at the centre of the media pane clears that focus (`textview_is_focused(render_textview())` is false) and `VK_RIGHT` afterwards executes Next |
 | T11.26 | `input_cursor_at` on a left-right boundary is `IDC_SIZEWE`, on a top-bottom boundary `IDC_SIZENS`, and `IDC_ARROW` over either pane; a `WM_SETCURSOR` posted for the same point sets that cursor |
 | T11.27 | with `split-layout` `none` a `pair.png`/`pair.txt` neighbour pair produces no unit, `split_rects` returns false with the media pane equal to the whole media area, the media corners are still the fixture's, and Next steps to the `.txt` as an ordinary item whose pane covers the whole area |
-| T11.28 | `huge.ppm` (8000x2000) with `huge.txt` beside it: the description request reaches `REQUEST_LOADED` while `test_media_loading()` is still true for the media |
+| T11.28 | `huge.ppm` (8000x2000) with `huge.txt` beside it: the description request reaches `REQUEST_LOADED` while `test_media_loading(render_media())` is still true for the media |
 | T11.29 | `mdpair.png`/`mdpair.md` pair under the default pattern; `*.txt` leaves the `.md` unpaired; `" *.md ;  *.text "` pairs it and `?.md` does not match the nine-character name |
 | T11.30 | a `.md` loaded on its own opens the text pane covering the media area and holds its 15 bytes |
 | T11.31 | two `TextView` objects created at once: different objects, different windows, a document each, each laid out where its own `textview_layout` says, focus in one only, and `textview_handle_notify` answers a key only for the pane whose window sent it |

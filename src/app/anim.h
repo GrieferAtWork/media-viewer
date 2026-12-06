@@ -18,7 +18,7 @@
    References. anim_create returns an object with one reference, the owner's
    (media.c). A caller that uses the object across a call takes a temporary
    reference with anim_retain and hands it back with anim_release; the object and
-   every buffer it owns are freed when the last reference goes. media_getanim
+   every buffer it owns are freed when the last reference goes. media_anim
    hands out the owner's pointer without a reference: UI thread only, and valid
    only while media.c still holds the item.
 
@@ -41,9 +41,11 @@
 
 typedef struct Anim Anim;
 
-/* The playback object for `stage`, whose first frame is already in `display`.
-   NULL when the stage carries no animation. The caller owns the one reference. */
-Anim* anim_create(MediaStage* stage, Image* display, bool start_playing);
+/* The playback object for `stage` of the media item `media`, whose first frame is
+   already in `display`. NULL when the stage carries no animation. The caller owns
+   the one reference. */
+Anim* anim_create(struct Media* media, MediaStage* stage, Image* display,
+                  bool start_playing);
 
 /* Reference counting: the release that drops the last reference frees the
    object and every buffer it owns. */

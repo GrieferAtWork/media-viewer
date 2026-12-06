@@ -33,21 +33,18 @@
 
 static const char* k_three_lines = "one\ntwo\nthree\n";
 
-/* The pane the media module owns for the item on screen; NULL when it has none. */
-static TextView* media_pane(void) { return media_textview(); }
-
 /* Load a fixture synchronously and return the pane's document (heap data,
    caller frees) with an empty document when the item did not display. */
 static TextDoc open_text(const char* fixture)
 {
     char* path = fixture_path(fixture);
-    bool shown = media_load(path);
+    bool shown = render_load(path);
     free(path);
 
     TextDoc empty;
     empty.data = NULL;
     empty.len  = 0;
-    return shown ? test_textview_text(media_pane()) : empty;
+    return shown ? test_textview_text(render_textview()) : empty;
 }
 
 /* The document is exactly `expected`: same bytes, same length. */
@@ -67,14 +64,14 @@ static void t11_1_pane_shown(void)
 {
     Frame* f = test_scene("notes.txt", 640, 400);
 
-    HWND pane = textview_handle(media_pane());
+    HWND pane = textview_handle(render_textview());
     expect(pane != NULL, "a .txt media produced no text pane");
     expect(test_control_shown(pane), "the text pane is not visible");
-    expect(textview_is_showing(media_pane()), "the pane is hidden while a text media is current");
-    expect(test_textview_line_count(media_pane()) == 4,
-           "the pane counts %d lines, not 4", test_textview_line_count(media_pane()));
-    expect(test_textview_number_margin(media_pane()) > 0, "the line-number margin has no width");
-    expect(!textview_is_focused(media_pane()), "the pane took focus without being asked");
+    expect(textview_is_showing(render_textview()), "the pane is hidden while a text media is current");
+    expect(test_textview_line_count(render_textview()) == 4,
+           "the pane counts %d lines, not 4", test_textview_line_count(render_textview()));
+    expect(test_textview_number_margin(render_textview()) > 0, "the line-number margin has no width");
+    expect(!textview_is_focused(render_textview()), "the pane took focus without being asked");
 
     test_close_scene(f);
 }
@@ -91,7 +88,7 @@ static void t11_2_pane_covers_the_media_area(void)
     RECT client, pane;
     POINT origin = { 0, 0 };
     GetClientRect(hwnd, &client);
-    GetWindowRect(textview_handle(media_pane()), &pane);
+    GetWindowRect(textview_handle(render_textview()), &pane);
     ClientToScreen(hwnd, &origin);
 
     int left = pane.left - origin.x, top = pane.top - origin.y;
@@ -147,16 +144,16 @@ static void t11_5_focus_owns_the_keys(void)
 {
     Frame* f = test_scene("notes.txt", 640, 400);
 
-    test_textview_focus(media_pane());
-    expect(textview_is_focused(media_pane()), "the pane could not be given focus");
-    if (!textview_is_focused(media_pane())) { test_close_scene(f); return; }
+    test_textview_focus(render_textview());
+    expect(textview_is_focused(render_textview()), "the pane could not be given focus");
+    if (!textview_is_focused(render_textview())) { test_close_scene(f); return; }
 
     int before = test_input_command_exec_count(CMD_NEXT);
     test_ui_send_key(VK_RIGHT);
     expect(test_input_command_exec_count(CMD_NEXT) == before,
            "the view moved while the text pane had focus");
 
-    test_textview_clear_focus(media_pane());
+    test_textview_clear_focus(render_textview());
     test_ui_send_key(VK_RIGHT);
     expect(test_input_command_exec_count(CMD_NEXT) == before + 1,
            "the view did not move once the pane lost focus");
@@ -174,18 +171,18 @@ static void t11_6_leaving_and_returning(void)
 
     Frame* f = test_open_scene(640, 400);
 
-    expect(media_load(txt), "the text media did not display");
+    expect(render_load(txt), "the text media did not display");
     ui_invalidate();
-    expect(textview_is_showing(media_pane()), "the pane is not showing a text media");
+    expect(textview_is_showing(render_textview()), "the pane is not showing a text media");
 
-    expect(media_load(png), "the image media did not display");
+    expect(render_load(png), "the image media did not display");
     ui_invalidate();
-    expect(!textview_is_showing(media_pane()), "the text pane is still showing for an image");
-    expect(textview_handle(media_pane()) == NULL, "the pane stayed resident for an image");
+    expect(!textview_is_showing(render_textview()), "the text pane is still showing for an image");
+    expect(textview_handle(render_textview()) == NULL, "the pane stayed resident for an image");
 
-    expect(media_load(txt), "the text media did not display a second time");
+    expect(render_load(txt), "the text media did not display a second time");
     ui_invalidate();
-    expect(textview_is_showing(media_pane()), "the pane was not created again for the text item");
+    expect(textview_is_showing(render_textview()), "the pane was not created again for the text item");
 
     test_close_scene(f);
     free(png);
@@ -203,25 +200,25 @@ static void t11_7_navigation_over_text(void)
     char* bmp = fixture_path("seed8.bmp");
 
     const char* order[3] = { png, txt, bmp };
-    vo_seed(media_view_order(), order, 3, png);
+    vo_seed(window_view_order(), order, 3, png);
 
     Frame* f = test_open_scene(640, 400);
-    expect(media_load(png), "the first item did not display");
-    expect(!textview_is_showing(media_pane()), "a pane is showing for an image");
+    expect(render_load(png), "the first item did not display");
+    expect(!textview_is_showing(render_textview()), "a pane is showing for an image");
 
     int before = test_input_command_exec_count(CMD_NEXT);
     test_ui_send_key(VK_RIGHT);
     expect(test_input_command_exec_count(CMD_NEXT) == before + 1,
            "the right arrow did not run Next");
-    expect(test_vo_index(media_view_order()) == 1, "the view-order cursor is not on the text item");
+    expect(test_vo_index(window_view_order()) == 1, "the view-order cursor is not on the text item");
 
-    expect(loader_wait_idle(media_loader(), 2000), "the loader never came to rest");
+    expect(test_render_wait_idle(2000), "the loader never came to rest");
     ui_invalidate();
 
-    expect(textview_is_showing(media_pane()), "the text item produced no pane");
-    expect(test_textview_line_count(media_pane()) == 4, "the pane holds %d lines",
-           test_textview_line_count(media_pane()));
-    expect(!textview_is_focused(media_pane()), "the pane took focus during navigation");
+    expect(textview_is_showing(render_textview()), "the text item produced no pane");
+    expect(test_textview_line_count(render_textview()) == 4, "the pane holds %d lines",
+           test_textview_line_count(render_textview()));
+    expect(!textview_is_focused(render_textview()), "the pane took focus during navigation");
 
     test_close_scene(f);
     free(png); free(txt); free(bmp);
@@ -234,12 +231,12 @@ static void t11_7_navigation_over_text(void)
 static void t11_8_txt_that_is_not_text(void)
 {
     char* path = fixture_path("png_named_as_txt.txt");
-    bool ok = media_load(path);
+    bool ok = render_load(path);
     free(path);
 
     expect(!ok, "a PNG named .txt was displayed as text");
-    expect(!textview_is_showing(media_pane()), "the text pane is showing for a file that is not text");
-    expect(media_error_text()[0] != 0, "no error text for the misnamed file");
+    expect(!textview_is_showing(render_textview()), "the text pane is showing for a file that is not text");
+    expect(media_error_text(render_media())[0] != 0, "no error text for the misnamed file");
 }
 
 /* --------------------------------------------------------------- T11.9 */
@@ -250,15 +247,15 @@ static void t11_9_empty_text_and_resize(void)
     fixture_write_raw("empty_text.txt", NULL, 0);
 
     char* path = fixture_path("empty_text.txt");
-    expect(media_load(path), "an empty text file did not display");
+    expect(render_load(path), "an empty text file did not display");
     free(path);
 
-    expect(test_textview_line_count(media_pane()) == 1, "an empty document counts %d lines",
-           test_textview_line_count(media_pane()));
+    expect(test_textview_line_count(render_textview()) == 1, "an empty document counts %d lines",
+           test_textview_line_count(render_textview()));
 
     test_window_set_size_logical(300, 240);
     ui_invalidate();
-    expect(textview_is_showing(media_pane()), "the pane vanished at the smaller size");
+    expect(textview_is_showing(render_textview()), "the pane vanished at the smaller size");
 
     test_window_set_size_logical(640, 400);
     ui_invalidate();
@@ -284,11 +281,11 @@ static void t11_11_keys_the_pane_does_not_consume(void)
 {
     Frame* f = test_scene("notes.txt", 640, 400);
 
-    HWND pane = textview_handle(media_pane());
+    HWND pane = textview_handle(render_textview());
     if (!pane) { test_close_scene(f); return; }
 
-    test_textview_focus(media_pane());
-    if (!textview_is_focused(media_pane())) { test_close_scene(f); return; }
+    test_textview_focus(render_textview());
+    if (!textview_is_focused(render_textview())) { test_close_scene(f); return; }
 
     int next_before = test_input_command_exec_count(CMD_NEXT);
     int pan_before  = test_input_command_exec_count(CMD_PAN_RIGHT);
@@ -301,7 +298,7 @@ static void t11_11_keys_the_pane_does_not_consume(void)
     expect(test_input_command_exec_count(CMD_PAN_RIGHT) == pan_before + 1,
            "a key the pane did not consume never reached the application");
 
-    test_textview_clear_focus(media_pane());
+    test_textview_clear_focus(render_textview());
     test_close_scene(f);
 }
 
@@ -315,7 +312,7 @@ static void t11_12_x_buttons_on_the_pane(void)
 {
     Frame* f = test_scene("notes.txt", 640, 400);
 
-    HWND pane = textview_handle(media_pane());
+    HWND pane = textview_handle(render_textview());
     if (!pane) { test_close_scene(f); return; }
 
     int prev_before = test_input_command_exec_count(CMD_PREV);
@@ -357,7 +354,7 @@ static void media_area(int* w, int* bottom)
 /* The text pane's rect in client coordinates. false when there is no pane. */
 static bool pane_rect(int* x, int* y, int* w, int* h)
 {
-    HWND pane = textview_handle(media_pane());
+    HWND pane = textview_handle(render_textview());
     HWND main = window_handle();
     if (!pane || !main) return false;
 
@@ -381,11 +378,10 @@ static Frame* load_unit(const char* media_name, const char* text_name)
     char* media = fixture_path(media_name);
     char* text  = fixture_path(text_name);
     const char* order[2] = { media, text };
-
-    transform_reset(media_view());                    /* the view starts at the pinned zoom */
-    vo_seed(media_view_order(), order, 2, media);
-    media_load_request(media);
-    loader_wait_idle(media_loader(), 2000);
+    transform_reset(media_view(render_media()));                    /* the view starts at the pinned zoom */
+    vo_seed(window_view_order(), order, 2, media);
+    render_show(media);
+    test_render_wait_idle(2000);
     for (int i = 0; i < 4; ++i) ui_invalidate();
 
     free(media);
@@ -397,7 +393,7 @@ static Frame* load_unit(const char* media_name, const char* text_name)
 static void expect_media_corners(const Frame* f, unsigned int seed)
 {
     int x0, y0, x1, y1;
-    test_media_display_rect(&x0, &y0, &x1, &y1);
+    test_media_display_rect(render_media(), &x0, &y0, &x1, &y1);
     expect(x1 > x0 && y1 > y0, "the media occupies no screen rect");
 
     int w = x1 - x0, h = y1 - y0;
@@ -428,19 +424,19 @@ static void t11_13_a_pair_is_one_unit(void)
     const char* order[3] = { media, text, other };
 
     window_set_size(800, 600);
-    vo_seed(media_view_order(), order, 3, media);
-    media_load_request(media);
-    loader_wait_idle(media_loader(), 2000);
+    vo_seed(window_view_order(), order, 3, media);
+    render_show(media);
+    test_render_wait_idle(2000);
     for (int i = 0; i < 4; ++i) ui_invalidate();
     Frame* f = test_frame_capture();
 
-    expect(split_active(), "pair.png and pair.txt are not a unit: %s",
-           test_split_text_error());
-    expect(strcmp(split_media_path(), media) == 0, "the media side is \"%s\"",
-           split_media_path() ? split_media_path() : "(none)");
-    expect(strcmp(split_text_path(), text) == 0, "the text side is \"%s\"",
-           split_text_path() ? split_text_path() : "(none)");
-    expect(split_item_in_unit(media) && split_item_in_unit(other) == false,
+    expect(split_active(render_split()), "pair.png and pair.txt are not a unit: %s",
+           test_split_text_error(render_split()));
+    expect(strcmp(split_media_path(render_split()), media) == 0, "the media side is \"%s\"",
+           split_media_path(render_split()) ? split_media_path(render_split()) : "(none)");
+    expect(strcmp(split_text_path(render_split()), text) == 0, "the text side is \"%s\"",
+           split_text_path(render_split()) ? split_text_path(render_split()) : "(none)");
+    expect(split_item_in_unit(render_split(), media) && split_item_in_unit(render_split(), other) == false,
            "the unit holds the wrong files");
 
     int w, bottom;
@@ -448,7 +444,7 @@ static void t11_13_a_pair_is_one_unit(void)
     int half = w / 2;
 
     PaneRect pane, tp;
-    expect(split_rects(w, bottom, &pane, &tp), "the unit produced no panes");
+    expect(split_rects(render_split(), w, bottom, &pane, &tp), "the unit produced no panes");
     expect(pane.x == 0 && pane.y == 0 && pane.w == half && pane.h == bottom,
            "the media pane is (%d,%d) %dx%d, not (0,0) %dx%d",
            pane.x, pane.y, pane.w, pane.h, half, bottom);
@@ -476,37 +472,35 @@ static void t11_14_names_that_do_not_pair(void)
 {
     /* The .txt is beside the media but has a different name. */
     Frame* f = load_unit("lonely.png", "other.txt");
-    expect(!split_active(), "lonely.png and other.txt were paired");
-    expect(split_media_path() == NULL, "a non-pair still has a media side");
+    expect(!split_active(render_split()), "lonely.png and other.txt were paired");
+    expect(split_media_path(render_split()) == NULL, "a non-pair still has a media side");
     test_close_scene(f);
-
     /* Same name, one entry in between. */
     char* media = fixture_path("pair.png");
     char* text  = fixture_path("pair.txt");
     char* extra = fixture_path("seed8.bmp");
     const char* order[3] = { media, extra, text };
-
     window_set_size(800, 600);
-    vo_seed(media_view_order(), order, 3, media);
-    media_load_request(media);
-    loader_wait_idle(media_loader(), 2000);
+    vo_seed(window_view_order(), order, 3, media);
+    render_show(media);
+    test_render_wait_idle(2000);
     for (int i = 0; i < 4; ++i) ui_invalidate();
     f = test_frame_capture();
 
-    expect(!split_active(), "a .txt two entries away was paired");
-    expect(!textview_is_showing(media_pane()), "a pane appeared for an unpaired .txt");
+    expect(!split_active(render_split()), "a .txt two entries away was paired");
+    expect(!textview_is_showing(render_textview()), "a pane appeared for an unpaired .txt");
     test_close_scene(f);
 
     /* A real pair with the layout switched off. */
     config_set("split-layout", "none");
     f = load_unit("pair.png", "pair.txt");
-    expect(!split_active(), "a pair split with the layout none");
-    expect(!textview_is_showing(media_pane()), "the pane survived a layout of none");
+    expect(!split_active(render_split()), "a pair split with the layout none");
+    expect(!textview_is_showing(render_textview()), "the pane survived a layout of none");
     test_close_scene(f);
 
     /* The stem match is case-insensitive. */
     f = load_unit("PairCaps.PNG", "paircaps.txt");
-    expect(split_active(), "PairCaps.PNG and paircaps.txt are not a unit");
+    expect(split_active(render_split()), "PairCaps.PNG and paircaps.txt are not a unit");
     test_close_scene(f);
 
     free(media); free(text); free(extra);
@@ -521,27 +515,27 @@ static void t11_15_split_waits_for_the_neighbour(void)
     char* text  = fixture_path("pair.txt");
 
     window_set_size(800, 600);
-    vo_rebuild_start(media_view_order());
-    expect(vo_append(media_view_order(), media) == 0, "the media entry was not appended");
-    expect(vo_set_index(media_view_order(), 0), "the cursor could not be placed on the media");
+    vo_rebuild_start(window_view_order());
+    expect(vo_append(window_view_order(), media) == 0, "the media entry was not appended");
+    expect(vo_set_index(window_view_order(), 0), "the cursor could not be placed on the media");
 
-    media_load_request(media);
-    loader_wait_idle(media_loader(), 2000);
+    render_show(media);
+    test_render_wait_idle(2000);
     for (int i = 0; i < 3; ++i) ui_invalidate();
 
-    expect(!split_active(), "the pair split before the .txt was in the order");
-    expect(vo_count(media_view_order()) == 1, "the order holds %d entries", vo_count(media_view_order()));
+    expect(!split_active(render_split()), "the pair split before the .txt was in the order");
+    expect(vo_count(window_view_order()) == 1, "the order holds %d entries", vo_count(window_view_order()));
 
-    expect(vo_append(media_view_order(), text) == 1, "the .txt was not appended");
+    expect(vo_append(window_view_order(), text) == 1, "the .txt was not appended");
     test_input_pump();
     ui_invalidate();
-    loader_wait_idle(media_loader(), 2000);
+    test_render_wait_idle(2000);
     for (int i = 0; i < 4; ++i) ui_invalidate();
 
-    expect(split_active(), "the pair did not split once both entries were known");
-    expect(strcmp(split_text_path(), text) == 0, "the text side is \"%s\"",
-           split_text_path() ? split_text_path() : "(none)");
-    expect(textview_is_showing(media_pane()), "the late neighbour produced no pane");
+    expect(split_active(render_split()), "the pair did not split once both entries were known");
+    expect(strcmp(split_text_path(render_split()), text) == 0, "the text side is \"%s\"",
+           split_text_path(render_split()) ? split_text_path(render_split()) : "(none)");
+    expect(textview_is_showing(render_textview()), "the late neighbour produced no pane");
 
     test_close_scene(test_frame_capture());
     free(media);
@@ -565,13 +559,13 @@ static void t11_16_the_five_layouts(void)
         int w, bottom;
         media_area(&w, &bottom);
         PaneRect pane, tp;
-        bool split = split_rects(w, bottom, &pane, &tp);
+        bool split = split_rects(render_split(), w, bottom, &pane, &tp);
 
         if (strcmp(layouts[i], "none") == 0) {
             expect(!split, "%s produced panes anyway", layouts[i]);
             expect(pane.w == w && pane.h == bottom, "%s leaves the media pane %dx%d",
                    layouts[i], pane.w, pane.h);
-            expect(!textview_is_showing(media_pane()), "%s shows a text pane", layouts[i]);
+            expect(!textview_is_showing(render_textview()), "%s shows a text pane", layouts[i]);
         } else {
             expect(split, "%s produced no panes", layouts[i]);
             int half = w / 2, halfh = bottom / 2;
@@ -594,7 +588,7 @@ static void t11_16_the_five_layouts(void)
                   layouts[i], px, py, pw, ph, tp.x, tp.y, tp.w, tp.h);
 
             int x0, y0, x1, y1;
-            test_media_display_rect(&x0, &y0, &x1, &y1);
+            test_media_display_rect(render_media(), &x0, &y0, &x1, &y1);
             expect(x0 >= pane.x && x1 <= pane.x + pane.w &&
                    y0 >= pane.y && y1 <= pane.y + pane.h,
                    "%s: the media at (%d,%d)-(%d,%d) crosses the separator",
@@ -639,7 +633,7 @@ static void t11_17_the_separator_is_draggable(void)
            config()->split_separator);
 
     PaneRect pane, tp;
-    split_rects(w, bottom, &pane, &tp);
+    split_rects(render_split(), w, bottom, &pane, &tp);
     expect(tp.x == 600 && tp.w == 200, "the text pane is (%d, %dx%d), not (600, 200x%d)",
            tp.x, tp.w, tp.h, bottom);
 
@@ -662,37 +656,37 @@ static void t11_18_the_pair_is_one_step(void)
     const char* order[4] = { first, media, text, last };
 
     window_set_size(800, 600);
-    vo_seed(media_view_order(), order, 4, first);
-    media_load_request(first);
-    loader_wait_idle(media_loader(), 2000);
+    vo_seed(window_view_order(), order, 4, first);
+    render_show(first);
+    test_render_wait_idle(2000);
     for (int i = 0; i < 3; ++i) ui_invalidate();
 
-    expect(test_vo_index(media_view_order()) == 0, "the cursor starts at entry %d", test_vo_index(media_view_order()));
+    expect(test_vo_index(window_view_order()) == 0, "the cursor starts at entry %d", test_vo_index(window_view_order()));
 
-    expect(media_go_next() != NULL, "next queued nothing");
-    loader_wait_idle(media_loader(), 2000);
+    expect(render_go_next() != NULL, "next queued nothing");
+    test_render_wait_idle(2000);
     for (int i = 0; i < 4; ++i) ui_invalidate();
-    expect(test_vo_index(media_view_order()) == 1, "next landed on entry %d, not the media", test_vo_index(media_view_order()));
-    expect(strcmp(media_current_path(), media) == 0, "the media on screen is \"%s\"",
-           media_current_path());
-    expect(split_active(), "the pair did not split");
+    expect(test_vo_index(window_view_order()) == 1, "next landed on entry %d, not the media", test_vo_index(window_view_order()));
+    expect(strcmp(media_current_path(render_media()), media) == 0, "the media on screen is \"%s\"",
+           media_current_path(render_media()));
+    expect(split_active(render_split()), "the pair did not split");
 
-    expect(media_go_next() != NULL, "next queued nothing");
-    loader_wait_idle(media_loader(), 2000);
+    expect(render_go_next() != NULL, "next queued nothing");
+    test_render_wait_idle(2000);
     for (int i = 0; i < 4; ++i) ui_invalidate();
-    expect(test_vo_index(media_view_order()) == 3, "next landed on entry %d instead of stepping over the pair",
-           test_vo_index(media_view_order()));
-    expect(strcmp(media_current_path(), last) == 0, "the media on screen is \"%s\"",
-           media_current_path());
+    expect(test_vo_index(window_view_order()) == 3, "next landed on entry %d instead of stepping over the pair",
+           test_vo_index(window_view_order()));
+    expect(strcmp(media_current_path(render_media()), last) == 0, "the media on screen is \"%s\"",
+           media_current_path(render_media()));
 
-    expect(media_go_prev() != NULL, "prev queued nothing");
-    loader_wait_idle(media_loader(), 2000);
+    expect(render_go_prev() != NULL, "prev queued nothing");
+    test_render_wait_idle(2000);
     for (int i = 0; i < 4; ++i) ui_invalidate();
-    expect(test_vo_index(media_view_order()) == 1 || test_vo_index(media_view_order()) == 2,
-           "prev landed on entry %d, outside the pair", test_vo_index(media_view_order()));
-    expect(split_active(), "returning to the pair did not split");
-    expect(strcmp(media_current_path(), media) == 0, "the media side is \"%s\"",
-           media_current_path());
+    expect(test_vo_index(window_view_order()) == 1 || test_vo_index(window_view_order()) == 2,
+           "prev landed on entry %d, outside the pair", test_vo_index(window_view_order()));
+    expect(split_active(render_split()), "returning to the pair did not split");
+    expect(strcmp(media_current_path(render_media()), media) == 0, "the media side is \"%s\"",
+           media_current_path(render_media()));
 
     test_close_scene(test_frame_capture());
     free(first); free(media); free(text); free(last);
@@ -708,27 +702,27 @@ static void t11_19_a_long_line_wraps(void)
     config_set("split-separator", "0.25");
     Frame* f = load_unit("wrappair.png", "wrappair.txt");
 
-    expect(test_textview_wraps_words(media_pane()), "the pane does not wrap words");
+    expect(test_textview_wraps_words(render_textview()), "the pane does not wrap words");
 
-    int lines = test_textview_line_count(media_pane());
+    int lines = test_textview_line_count(render_textview());
     expect(lines == 2, "the long line plus its newline counts %d logical lines", lines);
 
     int px, py, pw, ph;
     expect(pane_rect(&px, &py, &pw, &ph), "the pane's geometry cannot be read");
-    test_textview_paint(media_pane());
-    int wide_rows = test_textview_display_lines(media_pane());
+    test_textview_paint(render_textview());
+    int wide_rows = test_textview_display_lines(render_textview());
     expect(wide_rows > lines, "a %d px wide pane shows the long line as %d rows",
            pw, wide_rows);
 
     config_set("split-separator", "0.9");
     ui_invalidate();
     expect(pane_rect(&px, &py, &pw, &ph), "the pane's geometry cannot be read");
-    test_textview_paint(media_pane());
-    int thin_rows = test_textview_display_lines(media_pane());
+    test_textview_paint(render_textview());
+    int thin_rows = test_textview_display_lines(render_textview());
     expect(thin_rows > wide_rows, "a %d px wide pane shows %d rows, not more than %d",
            pw, thin_rows, wide_rows);
-    expect(test_textview_line_count(media_pane()) == lines, "the numbers still count %d lines",
-           test_textview_line_count(media_pane()));
+    expect(test_textview_line_count(render_textview()) == lines, "the numbers still count %d lines",
+           test_textview_line_count(render_textview()));
 
     config_set("split-separator", "0.5");
     test_close_scene(f);
@@ -746,24 +740,24 @@ static void t11_20_scrolling_a_long_document(void)
 
     int px, py, pw, ph;
     expect(pane_rect(&px, &py, &pw, &ph), "the pane's geometry cannot be read");
-    expect(test_textview_line_count(media_pane()) == 201, "the document has %d lines",
-           test_textview_line_count(media_pane()));
+    expect(test_textview_line_count(render_textview()) == 201, "the document has %d lines",
+           test_textview_line_count(render_textview()));
 
-    test_textview_scroll_to_line(media_pane(), 80);
-    expect(test_textview_first_visible_line(media_pane()) == 80,
-           "the pane scrolled to line %d, not 80", test_textview_first_visible_line(media_pane()));
+    test_textview_scroll_to_line(render_textview(), 80);
+    expect(test_textview_first_visible_line(render_textview()) == 80,
+           "the pane scrolled to line %d, not 80", test_textview_first_visible_line(render_textview()));
 
-    test_textview_scroll_to_line(media_pane(), 0);
-    expect(test_textview_first_visible_line(media_pane()) == 0, "the pane did not return to the top");
+    test_textview_scroll_to_line(render_textview(), 0);
+    expect(test_textview_first_visible_line(render_textview()) == 0, "the pane did not return to the top");
 
     test_close_scene(f);
 
     /* A document that fits: the scroll request has nowhere to go. */
     f = load_unit("pair.png", "pair.txt");
-    test_textview_scroll_to_line(media_pane(), 50);
-    expect(test_textview_first_visible_line(media_pane()) == 0,
+    test_textview_scroll_to_line(render_textview(), 50);
+    expect(test_textview_first_visible_line(render_textview()) == 0,
            "a three-line document scrolled to line %d",
-           test_textview_first_visible_line(media_pane()));
+           test_textview_first_visible_line(render_textview()));
     test_close_scene(f);
 }
 
@@ -773,12 +767,12 @@ static void t11_20_scrolling_a_long_document(void)
 static void t11_21_the_number_margin_grows(void)
 {
     Frame* f = load_unit("pair.png", "pair.txt");
-    int few = test_textview_number_margin(media_pane());
+    int few = test_textview_number_margin(render_textview());
     expect(few > 0, "the margin for 2 lines has width %d", few);
     test_close_scene(f);
 
     f = load_unit("scrollpair.png", "scrollpair.txt");
-    int many = test_textview_number_margin(media_pane());
+    int many = test_textview_number_margin(render_textview());
     expect(many > few, "the margin for 200 lines is %d px, the one for 2 lines is %d px",
            many, few);
     test_close_scene(f);
@@ -792,30 +786,30 @@ static void t11_22_the_current_line_is_highlighted(void)
 {
     Frame* f = load_unit("pair.png", "pair.txt");
 
-    expect(test_textview_line_highlight_on(media_pane()), "the caret line is not highlighted");
-    expect(test_textview_highlight_colour(media_pane()) != test_textview_document_colour(media_pane()),
+    expect(test_textview_line_highlight_on(render_textview()), "the caret line is not highlighted");
+    expect(test_textview_highlight_colour(render_textview()) != test_textview_document_colour(render_textview()),
            "the highlight colour %d equals the document colour %d",
-           test_textview_highlight_colour(media_pane()), test_textview_document_colour(media_pane()));
+           test_textview_highlight_colour(render_textview()), test_textview_document_colour(render_textview()));
 
     /* The caret ends up at the end of the document after the text is inserted. */
-    expect(test_textview_caret_line(media_pane()) == 2, "the caret starts on line %d",
-           test_textview_caret_line(media_pane()));
+    expect(test_textview_caret_line(render_textview()) == 2, "the caret starts on line %d",
+           test_textview_caret_line(render_textview()));
 
-    test_textview_send_key(media_pane(), VK_HOME);
-    expect(test_textview_caret_column(media_pane()) == 0, "Home left the caret in column %d",
-           test_textview_caret_column(media_pane()));
-    test_textview_send_key(media_pane(), VK_UP);
-    expect(test_textview_caret_line(media_pane()) == 1, "the caret moved up to line %d",
-           test_textview_caret_line(media_pane()));
-    test_textview_send_key(media_pane(), VK_UP);
-    expect(test_textview_caret_line(media_pane()) == 0, "the caret moved up to line %d",
-           test_textview_caret_line(media_pane()));
-    test_textview_send_key(media_pane(), VK_RIGHT);
-    expect(test_textview_caret_column(media_pane()) == 1, "the caret is in column %d, not 1",
-           test_textview_caret_column(media_pane()));
-    test_textview_send_key(media_pane(), VK_END);
-    expect(test_textview_caret_column(media_pane()) == 14, "End left the caret in column %d",
-           test_textview_caret_column(media_pane()));
+    test_textview_send_key(render_textview(), VK_HOME);
+    expect(test_textview_caret_column(render_textview()) == 0, "Home left the caret in column %d",
+           test_textview_caret_column(render_textview()));
+    test_textview_send_key(render_textview(), VK_UP);
+    expect(test_textview_caret_line(render_textview()) == 1, "the caret moved up to line %d",
+           test_textview_caret_line(render_textview()));
+    test_textview_send_key(render_textview(), VK_UP);
+    expect(test_textview_caret_line(render_textview()) == 0, "the caret moved up to line %d",
+           test_textview_caret_line(render_textview()));
+    test_textview_send_key(render_textview(), VK_RIGHT);
+    expect(test_textview_caret_column(render_textview()) == 1, "the caret is in column %d, not 1",
+           test_textview_caret_column(render_textview()));
+    test_textview_send_key(render_textview(), VK_END);
+    expect(test_textview_caret_column(render_textview()) == 14, "End left the caret in column %d",
+           test_textview_caret_column(render_textview()));
 
     test_close_scene(f);
 }
@@ -843,7 +837,7 @@ static void t11_24_zoom_stays_in_the_media_pane(void)
     Frame* f = load_unit("pair.png", "pair.txt");
 
     int x0, y0, x1, y1;
-    test_media_display_rect(&x0, &y0, &x1, &y1);
+    test_media_display_rect(render_media(), &x0, &y0, &x1, &y1);
     int before = x1 - x0;
     test_frame_free(f);
 
@@ -852,12 +846,12 @@ static void t11_24_zoom_stays_in_the_media_pane(void)
     int w, bottom;
     media_area(&w, &bottom);
     PaneRect pane, tp;
-    split_rects(w, bottom, &pane, &tp);
+    split_rects(render_split(), w, bottom, &pane, &tp);
 
     ui_invalidate();
     f = test_frame_capture();
 
-    test_media_display_rect(&x0, &y0, &x1, &y1);
+    test_media_display_rect(render_media(), &x0, &y0, &x1, &y1);
     expect(x1 - x0 > before, "the wheel did not zoom: the media is still %d px wide",
            x1 - x0);
     expect(x0 >= pane.x && x1 <= pane.x + pane.w &&
@@ -881,19 +875,19 @@ static void t11_25_a_media_click_clears_the_pane_focus(void)
 {
     Frame* f = load_unit("pair.png", "pair.txt");
 
-    test_textview_focus(media_pane());
-    expect(textview_is_focused(media_pane()), "the pane could not be given focus");
+    test_textview_focus(render_textview());
+    expect(textview_is_focused(render_textview()), "the pane could not be given focus");
 
     int w, bottom;
     media_area(&w, &bottom);
     PaneRect pane, tp;
-    expect(split_rects(w, bottom, &pane, &tp), "the unit produced no panes");
+    expect(split_rects(render_split(), w, bottom, &pane, &tp), "the unit produced no panes");
 
     int cx = pane.x + pane.w / 2, cy = pane.y + pane.h / 2;
     test_ui_mouse_down(cx, cy);
     test_ui_mouse_up(cx, cy);
 
-    expect(!textview_is_focused(media_pane()), "the press on the media left the focus in the pane");
+    expect(!textview_is_focused(render_textview()), "the press on the media left the focus in the pane");
 
     int before = test_input_command_exec_count(CMD_NEXT);
     test_ui_send_key(VK_RIGHT);
@@ -957,31 +951,31 @@ static void t11_27_none_layout_keeps_the_files_apart(void)
     char* text  = fixture_path("pair.txt");
     const char* order[2] = { media, text };
 
-    vo_seed(media_view_order(), order, 2, media);
-    media_load_request(media);
-    loader_wait_idle(media_loader(), 2000);
+    vo_seed(window_view_order(), order, 2, media);
+    render_show(media);
+    test_render_wait_idle(2000);
     for (int i = 0; i < 4; ++i) ui_invalidate();
     Frame* f = test_frame_capture();
 
-    expect(!split_active(), "the pair split with the layout none");
-    expect(!split_item_in_unit(media), "the media belongs to a unit");
-    expect(!split_item_in_unit(text), "the .txt belongs to a unit");
+    expect(!split_active(render_split()), "the pair split with the layout none");
+    expect(!split_item_in_unit(render_split(), media), "the media belongs to a unit");
+    expect(!split_item_in_unit(render_split(), text), "the .txt belongs to a unit");
 
     int w, bottom;
     media_area(&w, &bottom);
     PaneRect pane, tp;
-    expect(!split_rects(w, bottom, &pane, &tp), "layout none still divided the area");
+    expect(!split_rects(render_split(), w, bottom, &pane, &tp), "layout none still divided the area");
     expect(pane.x == 0 && pane.y == 0 && pane.w == w && pane.h == bottom,
            "the media pane is (%d,%d) %dx%d, not the whole area %dx%d",
            pane.x, pane.y, pane.w, pane.h, w, bottom);
     expect_media_corners(f, 31);
 
-    expect(media_go_next() != NULL, "next did not step to the .txt");
-    loader_wait_idle(media_loader(), 2000);
+    expect(render_go_next() != NULL, "next did not step to the .txt");
+    test_render_wait_idle(2000);
     ui_invalidate();
-    expect(strcmp(media_current_path(), text) == 0, "the next item is \"%s\"",
-           media_current_path() ? media_current_path() : "(none)");
-    expect(textview_is_showing(media_pane()), "the .txt item produced no pane");
+    expect(strcmp(media_current_path(render_media()), text) == 0, "the next item is \"%s\"",
+           media_current_path(render_media()) ? media_current_path(render_media()) : "(none)");
+    expect(textview_is_showing(render_textview()), "the .txt item produced no pane");
 
     int px, py, pw, ph;
     expect(pane_rect(&px, &py, &pw, &ph), "the pane's geometry cannot be read");
@@ -1005,26 +999,26 @@ static void t11_28_the_description_is_read_first(void)
     char* text  = fixture_path("huge.txt");
     const char* order[2] = { media, text };
 
-    vo_seed(media_view_order(), order, 2, media);
-    LoaderThreadRequest* m = media_load_request(media);
-    LoaderThreadRequest* t = test_media_text_request();
+    vo_seed(window_view_order(), order, 2, media);
+    LoaderThreadRequest* m = render_show(media);
+    LoaderThreadRequest* t = test_media_current_request(split_text_media(render_split()));
 
     expect(m != NULL, "the media request was not queued");
     expect(t != NULL, "the unit produced no description request");
 
-    expect(test_loader_wait_terminal(media_loader(), t, 4000), "the description never finished");
-    expect(test_loader_status(media_loader(), t) == REQUEST_LOADED, "the description ended with status %d",
-           (int)test_loader_status(media_loader(), t));
-    expect(test_media_loading(), "the media finished before its description was read");
+    expect(test_loader_wait_terminal(media_loader(render_media()), t, 4000), "the description never finished");
+    expect(test_loader_status(media_loader(render_media()), t) == REQUEST_LOADED, "the description ended with status %d",
+           (int)test_loader_status(media_loader(render_media()), t));
+    expect(test_media_loading(render_media()), "the media finished before its description was read");
 
-    expect(test_loader_wait_terminal(media_loader(), m, 6000), "the media never finished");
-    expect(test_loader_status(media_loader(), m) == REQUEST_LOADED, "the media ended with status %d",
-           (int)test_loader_status(media_loader(), m));
+    expect(test_loader_wait_terminal(media_loader(render_media()), m, 6000), "the media never finished");
+    expect(test_loader_status(media_loader(render_media()), m) == REQUEST_LOADED, "the media ended with status %d",
+           (int)test_loader_status(media_loader(render_media()), m));
 
     for (int i = 0; i < 4; ++i) ui_invalidate();
     Frame* f = test_frame_capture();
-    expect(split_active(), "the pair did not split");
-    expect(textview_is_showing(media_pane()), "the description produced no pane");
+    expect(split_active(render_split()), "the pair did not split");
+    expect(textview_is_showing(render_textview()), "the description produced no pane");
     test_close_scene(f);
 
     free(media);
@@ -1040,11 +1034,11 @@ static void t11_29_the_pattern_decides_the_description(void)
 
     /* .md matches the default pattern. */
     Frame* f = load_unit("mdpair.png", "mdpair.md");
-    expect(split_active(), "mdpair.png and mdpair.md are not a unit: %s",
-           test_split_text_error());
-    expect(split_text_path() && strcmp(path_basename(split_text_path()), "mdpair.md") == 0,
-           "the description side is \"%s\"", split_text_path() ? split_text_path() : "(none)");
-    TextDoc doc = test_textview_text(media_pane());
+    expect(split_active(render_split()), "mdpair.png and mdpair.md are not a unit: %s",
+           test_split_text_error(render_split()));
+    expect(split_text_path(render_split()) && strcmp(path_basename(split_text_path(render_split())), "mdpair.md") == 0,
+           "the description side is \"%s\"", split_text_path(render_split()) ? split_text_path(render_split()) : "(none)");
+    TextDoc doc = test_textview_text(render_textview());
     expect(doc.data && doc.len == 15 && memcmp(doc.data, "# heading\nbody\n", 15) == 0,
            "the pane holds \"%s\"", doc.data ? doc.data : "(empty)");
     free(doc.data);
@@ -1053,19 +1047,19 @@ static void t11_29_the_pattern_decides_the_description(void)
     /* A pattern naming only .txt leaves the .md as an ordinary neighbour. */
     config_set("split-text-pattern", "*.txt");
     f = load_unit("mdpair.png", "mdpair.md");
-    expect(!split_active(), "the .md paired although the pattern names only .txt");
+    expect(!split_active(render_split()), "the .md paired although the pattern names only .txt");
     test_close_scene(f);
 
     /* A list of wildcards; the spacing around each entry is ignored. */
     config_set("split-text-pattern", " *.md ;  *.text ");
     f = load_unit("mdpair.png", "mdpair.md");
-    expect(split_active(), "the pattern *.md did not match mdpair.md");
+    expect(split_active(render_split()), "the pattern *.md did not match mdpair.md");
     test_close_scene(f);
 
     /* ? is exactly one character: mdpair.md is longer. */
     config_set("split-text-pattern", "?.md");
     f = load_unit("mdpair.png", "mdpair.md");
-    expect(!split_active(), "the pattern ?.md matched the nine-character mdpair.md");
+    expect(!split_active(render_split()), "the pattern ?.md matched the nine-character mdpair.md");
     test_close_scene(f);
 }
 
@@ -1076,8 +1070,8 @@ static void t11_30_a_markdown_file_is_text(void)
 {
     Frame* f = test_scene("mdpair.md", 640, 400);
 
-    expect(textview_is_showing(media_pane()), "a .md produced no text pane");
-    TextDoc doc = test_textview_text(media_pane());
+    expect(textview_is_showing(render_textview()), "a .md produced no text pane");
+    TextDoc doc = test_textview_text(render_textview());
     expect(doc.data != NULL && doc.len == 15 && memcmp(doc.data, "# heading\nbody\n", 15) == 0,
            "the .md reads as \"%s\"", doc.data ? doc.data : "(empty)");
     free(doc.data);

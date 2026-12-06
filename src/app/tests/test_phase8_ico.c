@@ -620,15 +620,15 @@ static void t8_75_a_multi_resolution_icon_never_plays(void)
 {
     Frame* f = test_scene("icon3.ico", 400, 300);
 
-    expect(media_is_animated(), "a three-entry icon is not treated as multi-frame media");
-    expect(anim_active(media_getanim()), "playback did not take over the icon");
-    expect(test_media_frame_count() == 3, "the media model counts %d frames", test_media_frame_count());
-    expect(test_anim_frame_count(media_getanim()) == 3, "playback counts %d frames", test_anim_frame_count(media_getanim()));
+    expect(media_is_animated(render_media()), "a three-entry icon is not treated as multi-frame media");
+    expect(anim_active(media_anim(render_media())), "playback did not take over the icon");
+    expect(test_media_frame_count(render_media()) == 3, "the media model counts %d frames", test_media_frame_count(render_media()));
+    expect(test_anim_frame_count(media_anim(render_media())) == 3, "playback counts %d frames", test_anim_frame_count(media_anim(render_media())));
 
-    expect(!anim_playing(media_getanim()), "an icon opened playing");
-    expect(!test_clock_exists(anim_clock(media_getanim())), "an icon that cannot play created a clock");
-    expect(test_anim_frame_delay(media_getanim()) == FRAME_DELAY_FOREVER,
-           "the frame on screen is held %d ms", test_anim_frame_delay(media_getanim()));
+    expect(!anim_playing(media_anim(render_media())), "an icon opened playing");
+    expect(!test_clock_exists(anim_clock(media_anim(render_media()))), "an icon that cannot play created a clock");
+    expect(test_anim_frame_delay(media_anim(render_media())) == FRAME_DELAY_FOREVER,
+           "the frame on screen is held %d ms", test_anim_frame_delay(media_anim(render_media())));
 
     expect(!test_ui_bar_control_shown(SLOT_PLAYPAUSE), "Play/Pause is shown for an icon");
     expect(!ui_bar_playable(), "ui_bar_playable() is true for media that cannot be played");
@@ -642,30 +642,30 @@ static void t8_75_a_multi_resolution_icon_never_plays(void)
     /* Play/pause does nothing: no clock appears, the frame stays put. */
     test_press(CMD_PLAY_PAUSE, 3);
     test_input_pump();
-    expect(!anim_playing(media_getanim()), "Play/Pause started an icon");
-    expect(!test_clock_exists(anim_clock(media_getanim())), "Play created a clock for an icon");
-    expect(test_anim_frame_index(media_getanim()) == 0, "Play/Pause moved the icon to frame %d",
-           test_anim_frame_index(media_getanim()));
+    expect(!anim_playing(media_anim(render_media())), "Play/Pause started an icon");
+    expect(!test_clock_exists(anim_clock(media_anim(render_media()))), "Play created a clock for an icon");
+    expect(test_anim_frame_index(media_anim(render_media())) == 0, "Play/Pause moved the icon to frame %d",
+           test_anim_frame_index(media_anim(render_media())));
 
     /* The frame commands walk the entries. */
     int landed[4];
     for (int i = 0; i < 4; ++i) {
         test_press(CMD_NEXT_FRAME, 1);
         test_input_pump();
-        expect(test_anim_wait_quiet(media_getanim(), 2000), "the frame step did not settle");
-        landed[i] = test_anim_frame_index(media_getanim());
+        expect(test_anim_wait_quiet(media_anim(render_media()), 2000), "the frame step did not settle");
+        landed[i] = test_anim_frame_index(media_anim(render_media()));
         expect(landed[i] == (i + 1) % 3, "the %dth Next frame landed on frame %d",
                i + 1, landed[i]);
     }
 
     test_press(CMD_PREV_FRAME, 1);
     test_input_pump();
-    expect(test_anim_wait_quiet(media_getanim(), 2000), "the step back did not settle");
-    expect(test_anim_frame_index(media_getanim()) == 0, "Previous frame went to frame %d",
-           test_anim_frame_index(media_getanim()));
+    expect(test_anim_wait_quiet(media_anim(render_media()), 2000), "the step back did not settle");
+    expect(test_anim_frame_index(media_anim(render_media())) == 0, "Previous frame went to frame %d",
+           test_anim_frame_index(media_anim(render_media())));
 
     /* Stepping frames leaves the media paused and clock-less. */
-    expect(!anim_playing(media_getanim()) && !test_clock_exists(anim_clock(media_getanim())), "stepping frames started playback");
+    expect(!anim_playing(media_anim(render_media())) && !test_clock_exists(anim_clock(media_anim(render_media()))), "stepping frames started playback");
 
     test_close_scene(f);
 }
@@ -690,13 +690,13 @@ static void t8_76_seek_bar_spans_the_entries(void)
         PostMessageW(window_handle(), WM_HSCROLL,
                      MAKEWPARAM(TB_THUMBPOSITION, pick[i]), (LPARAM)bar);
         test_input_pump();
-        expect(test_anim_wait_quiet(media_getanim(), 2000), "the thumb at %d did not settle", pick[i]);
+        expect(test_anim_wait_quiet(media_anim(render_media()), 2000), "the thumb at %d did not settle", pick[i]);
 
-        expect(test_anim_frame_index(media_getanim()) == pick[i], "the thumb at %d selected frame %d",
-               pick[i], test_anim_frame_index(media_getanim()));
+        expect(test_anim_frame_index(media_anim(render_media())) == pick[i], "the thumb at %d selected frame %d",
+               pick[i], test_anim_frame_index(media_anim(render_media())));
         expect(test_ui_bar_seek_position() == pick[i], "the bar reports position %d",
                test_ui_bar_seek_position());
-        expect(!anim_playing(media_getanim()) && !test_clock_exists(anim_clock(media_getanim())), "the thumb started playback");
+        expect(!anim_playing(media_anim(render_media())) && !test_clock_exists(anim_clock(media_anim(render_media()))), "the thumb started playback");
 
         ui_invalidate();
         Frame* g = test_frame_capture();
@@ -714,8 +714,8 @@ static void t8_76_seek_bar_spans_the_entries(void)
     PostMessageW(window_handle(), WM_HSCROLL, MAKEWPARAM(TB_THUMBTRACK, 1), (LPARAM)bar);
     PostMessageW(window_handle(), WM_HSCROLL, MAKEWPARAM(TB_ENDTRACK, 1), (LPARAM)bar);
     test_input_pump();
-    expect(test_anim_frame_index(media_getanim()) == 1, "the drag left frame %d on screen", test_anim_frame_index(media_getanim()));
-    expect(!anim_playing(media_getanim()) && !test_clock_exists(anim_clock(media_getanim())), "the drag released a play state");
+    expect(test_anim_frame_index(media_anim(render_media())) == 1, "the drag left frame %d on screen", test_anim_frame_index(media_anim(render_media())));
+    expect(!anim_playing(media_anim(render_media())) && !test_clock_exists(anim_clock(media_anim(render_media()))), "the drag released a play state");
 
     test_close_scene(f);
 }
@@ -726,9 +726,9 @@ static void t8_77_a_single_entry_icon_is_a_still_image(void)
 {
     Frame* f = test_scene("icon1.ico", 400, 300);
 
-    expect(media_is_animated() == false, "a single-entry icon is treated as animated");
-    expect(!anim_active(media_getanim()), "playback took over a single-entry icon");
-    expect(!test_clock_exists(anim_clock(media_getanim())), "a single-entry icon created a clock");
+    expect(media_is_animated(render_media()) == false, "a single-entry icon is treated as animated");
+    expect(!anim_active(media_anim(render_media())), "playback took over a single-entry icon");
+    expect(!test_clock_exists(anim_clock(media_anim(render_media()))), "a single-entry icon created a clock");
     expect(!test_ui_bar_control_shown(SLOT_PLAYPAUSE), "Play/Pause is shown for a single-entry icon");
     expect(!test_ui_bar_control_shown(SLOT_SEEK), "the seek bar is shown for a single-entry icon");
     expect(icon_menu_index(CMD_NEXT_FRAME) < 0, "a single-entry icon has a Next frame entry");

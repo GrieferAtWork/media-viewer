@@ -52,8 +52,7 @@ static int exception_filter(DWORD code)
 /* Release everything we own before the process exits. */
 static void shutdown_all(void)
 {
-    window_close();             /* the view-order walk stops with the window */
-    media_shutdown();           /* the decode thread and the view order go there */
+    window_close();             /* its pipelines, panes and view-order walk go with it */
     ui_bar_shutdown();
     icons_shutdown();
     render_shutdown();
@@ -78,18 +77,11 @@ static int run_selftest(bool list, int phase, char* only, bool verbose)
         char* selftest_config = heap_join_path(selftest_dir(), "config.ini");
         config_set_path(selftest_config);
         free(selftest_config);
-        if (!media_init()) {            /* the view model and the loader thread */
-            printf("could not start the loader thread: %s\n", util_last_error());
-            fflush(stdout);
-            free(only);
-            shutdown_all();
-            return 1;
-        }
 
         if (list) {
             test_list();
             free(only);
-            shutdown_all();
+        shutdown_all();
             return 0;
         }
 
@@ -97,14 +89,13 @@ static int run_selftest(bool list, int phase, char* only, bool verbose)
             printf("could not create the window: %s\n", util_last_error());
             fflush(stdout);
             free(only);
-            shutdown_all();
+        shutdown_all();
             return 1;
         }
 
         fixtures_prepare();
         rc = test_run_all(phase, only, verbose);
         free(only);
-
         shutdown_all();
 
         /* The heap check runs inside the exception guard: corruption surfaces
@@ -172,12 +163,7 @@ int main(void)
 
     config_reset();
     config_load();                 /* image-viewer.ini next to the exe, if present */
-    if (!media_init()) {
-        show_messagebox("Image viewer cannot load media: the media loader thread "
-                        "could not be started.\n\n%s", util_last_error());
-        cli_free(&opt);
-        return 1;
-    }
+
     /* The title bar names the file the viewer opened with; with no file it
        shows the message the empty media area carries. */
     if (!window_create(opt.initial_file ? path_basename(opt.initial_file)
@@ -194,19 +180,19 @@ int main(void)
         /* A seed file gives the order verbatim: the Explorer enumeration is
            skipped, so a restarted app walks exactly the order it had before. */
         bool seeded = opt.vo_seed_file &&
-                      vo_seed_from_file(media_view_order(), opt.vo_seed_file, file, opt.vo_seed_delete);
+                      vo_seed_from_file(window_view_order(), opt.vo_seed_file, file, opt.vo_seed_delete);
 
         if (!seeded) {
             const char* alone[1] = { file };
-            vo_seed(media_view_order(), alone, 1, file);
+            vo_seed(window_view_order(), alone, 1, file);
         }
 
         render_set_status_text(file);
-        media_load_request(file);          /* decoded on the loader thread       */
+        render_show(file);                  /* decoded on the item's loader thread */
 
         /* Without a seed the order Explorer displays fills in on its own
            thread while the first media is already on screen. */
-        if (!seeded) vo_start(media_view_order(), file, startup_foreground, NULL, 0);
+        if (!seeded) vo_start(window_view_order(), file, startup_foreground, NULL, 0);
     }
 
     ui_invalidate();

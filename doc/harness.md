@@ -56,7 +56,7 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 Every function in `src/app` (outside `src/app/tests`) that exists solely to drive
 the suite - input injection, frame capture, counters, state getters - is named
 `test_...`: `test_ui_send_key()`, `test_render_composite_count()`,
-`test_media_display_rect()`, `test_scale_nearest()`. Nothing in the application
+`test_media_display_rect(render_media(), &x0, &y0, &x1, &y1)`, `test_scale_nearest()`. Nothing in the application
 calls them; they are dead code in a normal run. A function loses the prefix as
 soon as the app itself starts calling it.
 
@@ -111,7 +111,7 @@ soon as the app itself starts calling it.
 | `src/app/dec_gif.c` | GIF decoder: header-only frame index, LZW, disposal, transparency, interlacing (see `doc/decoders.md`) |
 | `src/app/dec_ico.c` | icon decoder: the directory walk, BMP and PNG entries, AND masks, forever frame delays (see `doc/decoders.md`) |
 | `src/app/dec_txt.c` | the text handler: encoding detection and conversion to UTF-8 (see `doc/decoders.md`) |
-| `src/app/media.c` | the current media item: load, composite, unit navigation (see `doc/media.md`) |
+| `src/app/media.c` | a `Media` object: the item's load, composite and observables (see `doc/media.md`) |
 | `src/app/media_overlay.c` | a `MediaOverlay` object: the loading overlay, the error view and its "Open Externally" button; declared in `src/app/media_overlay.h` (see `doc/media.md`) |
 | `src/app/media_paint.c` | the composite's background: bar band, display background beside the media rect, the runs a slid viewport exposes (see `doc/media.md`) |
 | `src/app/media_refine.c` | the exact linear downsample: the destination-cell cache and the row-by-row pass `render.c` walks; declared in `src/app/media_refine.h` (see `doc/media.md`) |
@@ -122,7 +122,7 @@ soon as the app itself starts calling it.
 | `src/app/config.c` | every tunable: defaults, .ini parsing, validation |
 | `src/app/util.c` | dynamic buffers, heap strings, CRT debug setup, perf tracing |
 | `src/app/window.c` | window, DPI, client-size forcing, fullscreen |
-| `src/app/render.c` | the composite off-screen DIB, commit, downsample refinement, `test_frame_capture` |
+| `src/app/render.c` | the window's display pipelines (one `Media`, one `MediaSplit`), the composite off-screen DIB, commit, downsample refinement, `test_frame_capture` |
 | `src/app/ui_bar.c` | control bar (real GDI `BUTTON`s), visibility rules |
 | `src/app/ui_menu.c` | owner-draw right-click menu: one `UIMenu` object per menu, owned by the window that shows it (see `doc/rendering.md`) |
 | `src/app/icons.c` | command glyphs: resource lookup, masks, alpha blending (see `doc/icons.md`) |
@@ -169,7 +169,7 @@ test that crashes is not caught by the harness: the exception unwinds to the
 `__try/__except` in `main.c`, which prints the code and exits with `3`.
 
 Before every test `test_reset_state()` (`test_core.c`) puts the whole application
-back to its starting state: the loader queue and its description companion are
+back to its starting state: every pipeline's loader queue is
 cancelled, playback and its clock closed, the media item cleared, the
 composited scene invalidated, the split unit dropped, the text pane hidden, the
 view order emptied, the config reset to the documented defaults, `default-zoom`

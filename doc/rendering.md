@@ -60,9 +60,16 @@ ui_invalidate()  render_resize(if needed) + render_stage + render_commit + rende
 ```
 
 Every viewport pixel is written once per stage: the band takes the bar colour,
-`media_composite()` paints everything above it (`doc/media.md`), and the status
+`split_composite()` or `media_composite()` paints everything above it
+(`doc/media.md`, `doc/split.md`), and the status
 text overwrites the band. Nothing is painted under the media - the blend of media
 and media background happens in the same write.
+
+`render.c` owns the display pipelines of the window: one `Media` and one
+`MediaSplit`, created with it by `render_init()` and destroyed by
+`render_shutdown()`. The media pane is painted by the pipeline whose item actually
+has something to show - the split's media when the unit is on screen, the single
+`Media` otherwise - and the other one is cleared so it holds nothing.
 
 A pan that only shifts the view slides the viewport inside the world instead of
 repainting the whole client area: the media rect keeps its world position and only
@@ -164,15 +171,15 @@ Bar visibility = master switch **and** config rule **and** media kind:
 
 Which of the controls the band *contains* is decided per composite by the media:
 Prev/Next/Fullscreen are always there when the bar is; Play/Pause only for media
-that can actually play (`ui_bar_playable()` = `media_is_animated()` and the frame
+that can actually play (`ui_bar_playable()` = `media_is_animated(render_media())` and the frame
 on screen has a finite delay), Seek for any animated media
-(`media_is_animated()`, i.e. an animation opened by `anim.c`); the three zoom
+(`media_is_animated(render_media())`, i.e. an animation opened by `anim.c`); the three zoom
 controls for anything that is not pure text; Volume only for media
 with audio (`test_ui_bar_media_has_audio()`).
 
 Prev/Next are **enabled** only when a neighbour exists in the view-order
 (`vo_has_prev()`/`vo_has_next()`, which honour `loop-vieworder`); the zoom
-controls only when the item on screen is viewable media (`media_can_display()`).
+controls only when the item on screen is viewable media (`media_can_display(render_media())`).
 A disabled
 button is `EnableWindow(hwnd, FALSE)`, and `ui_bar_command_for_id()` answers
 `CMD_NONE` for a hidden or disabled slot, so a `WM_COMMAND` carrying its id does
@@ -227,7 +234,7 @@ whole config binding table (`bind-prev`, `bind-zoom-in`, ...) and runs every
 command whose trigger matches; `WM_KEYUP` clears the modifier bits tracked from
 `VK_CONTROL`/`VK_SHIFT`/`VK_MENU` (in the GUI `GetAsyncKeyState` supplies them
 instead). Neither reaches `input_handle_key*` while the text pane holds focus -
-`media_textview_is_focused()` (`doc/textview.md`) - so the caret keeps the arrow keys. Mouse gestures go through the same table: a left release, a
+`textview_is_focused(render_textview())` (`doc/textview.md`) - so the caret keeps the arrow keys. Mouse gestures go through the same table: a left release, a
 double-click, and the press - or double-click - of the right, middle or X button
 (`WM_XBUTTONDOWN`, `HIWORD(wParam)` = `XBUTTON1` for back, `XBUTTON2` for
 forward) each map to a gesture; `gesture_is_on_media()` compares the pointer's y
@@ -255,7 +262,7 @@ from a drag (movement → `transform_pan` by the distance the pointer travelled)
 release with no press is ignored, and a click inside the band is not a click on
 the media. A press within 4 logical px of a split-screen separator starts a
 separator drag instead (`doc/split.md`): the moves that follow call
-`split_separator_drag()`, the release or a lost capture ends it, and no pan or
+`split_separator_drag(render_split(), x, y)`, the release or a lost capture ends it, and no pan or
 click happens. `WM_LBUTTONDBLCLK` runs the double-click gesture (fullscreen by
 default); its release is a left click of its own, so a double-click on the media
 also runs play/pause once. A middle click (`WM_MBUTTONDOWN`, `WM_MBUTTONDBLCLK`)
@@ -289,7 +296,7 @@ count of times it has been opened.
 `ui_menu.c` builds the popup in `Command` order: every command with a label,
 whether or not it has a trigger. Entries the current media cannot carry - no
 view-order neighbour, no fullscreen to leave, nothing on screen to pan or zoom
-(`media_can_display()`, false for a load that failed as well), pure text where
+(`media_can_display(render_media())`, false for a load that failed as well), pure text where
 zooming means nothing - are `MF_GRAYED`; "Open in default program", "Show in
 Explorer", "Rename file" and "Copy filename" are greyed only when there is no
 file. A command that belongs to a dialog that is not open (the rename popup's
@@ -298,7 +305,7 @@ the system, is painted with ink dimmed towards the menu background, and
 `test_ui_menu_item_enabled(menu, index)` reports it. Menu item ids
 are `MENU_COMMAND_BASE + Command`, as is the id of the error view's "Open
 Externally" button; a bar control's id is its band slot + 1. "Copy filename"
-writes `heap_absolute_path(media_current_path())` to the clipboard as
+writes `heap_absolute_path(media_current_path(render_media()))` to the clipboard as
 `CF_UNICODETEXT` through `copy_to_clipboard()` (`src/app/stubs.c`), which the
 self-test records instead of performing. In self-test mode the
 popup is not drawn - nothing is on screen - but the menu is still built, and

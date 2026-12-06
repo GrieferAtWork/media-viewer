@@ -168,10 +168,10 @@ static void t6_41_each_kind_uses_its_own_configs(void)
     /* A half-size view of a 100x100 media: every screen cell covers more than
        one source pixel, so nearest and area-average disagree. */
     Frame* f = test_scene("noisy.gif", 200, 200);
-    test_anim_wait_quiet(media_getanim(), 2000);
-    anim_set_playing(media_getanim(), false);
-    test_transform_set_mode(media_view(), ZOOM_HUNDRED);
-    transform_zoom_ratio(media_view(), 1, 2);
+    test_anim_wait_quiet(media_anim(render_media()), 2000);
+    anim_set_playing(media_anim(render_media()), false);
+    test_transform_set_mode(media_view(render_media()), ZOOM_HUNDRED);
+    transform_zoom_ratio(media_view(render_media()), 1, 2);
     MediaRect r = test_display_rect();
     expect(r.dw < 100 && r.dw > 0, "the animation is displayed at %dx%d, "
                                    "which is not a downsample", r.dw, r.dh);
@@ -197,8 +197,8 @@ static void t6_41_each_kind_uses_its_own_configs(void)
 
     /* A still image: the other way round. */
     f = test_scene("media100x50.ppm", 200, 200);
-    test_transform_set_mode(media_view(), ZOOM_HUNDRED);
-    transform_zoom_ratio(media_view(), 1, 2);
+    test_transform_set_mode(media_view(render_media()), ZOOM_HUNDRED);
+    transform_zoom_ratio(media_view(render_media()), 1, 2);
     r = test_display_rect();
 
     config_set("downscale-image",     "nearest");
@@ -439,15 +439,15 @@ static void t6_36_pan_reuses_the_composited_scene(void)
     config_set("control-bar-visibility", "always");
 
     Frame* f = test_scene("media100x50.ppm", 640, 480);
-    test_transform_set_mode(media_view(), ZOOM_HUNDRED);
+    test_transform_set_mode(media_view(render_media()), ZOOM_HUNDRED);
     ui_invalidate();
 
-    transform_pan(media_view(), 20, 12);                    /* inside the PAN_MARGIN world */
+    transform_pan(media_view(render_media()), 20, 12);                    /* inside the PAN_MARGIN world */
     ui_invalidate();
     Frame* slid = test_frame_capture();
 
     /* The same view built from scratch: identical picture, strip by strip. */
-    media_scene_reset();
+    media_scene_reset(render_media());
     ui_invalidate();
     Frame* fresh = test_frame_capture();
 
@@ -476,11 +476,11 @@ static void t6_36_pan_reuses_the_composited_scene(void)
 
     /* Sliding back the other way moves the control band over rows the world
        buffer still holds as media. */
-    transform_pan(media_view(), -40, -30);
+    transform_pan(media_view(render_media()), -40, -30);
     ui_invalidate();
     Frame* back = test_frame_capture();
 
-    media_scene_reset();
+    media_scene_reset(render_media());
     ui_invalidate();
     Frame* fresh2 = test_frame_capture();
 
@@ -499,18 +499,18 @@ static void t6_36_pan_reuses_the_composited_scene(void)
 static void t6_37_pan_past_the_world_margin(void)
 {
     Frame* f = test_scene("media100x50.ppm", 640, 480);
-    test_transform_set_mode(media_view(), ZOOM_HUNDRED);
+    test_transform_set_mode(media_view(render_media()), ZOOM_HUNDRED);
     ui_invalidate();
 
     /* Four steps of 100 px: the last viewport no longer fits inside the world,
        so that composite starts from scratch. */
     for (int i = 0; i < 4; ++i) {
-        transform_pan(media_view(), 100, 0);
+        transform_pan(media_view(render_media()), 100, 0);
         ui_invalidate();
     }
     Frame* stepped = test_frame_capture();
 
-    media_scene_reset();
+    media_scene_reset(render_media());
     ui_invalidate();
     Frame* fresh = test_frame_capture();
 
@@ -528,14 +528,14 @@ static void t6_37_pan_past_the_world_margin(void)
 static void t6_38_alpha_pan_keeps_the_tiles_anchored(void)
 {
     Frame* f = test_scene("alpha8.png", 640, 480);   /* per-pixel alpha, checkerboard bg */
-    test_transform_set_mode(media_view(), ZOOM_HUNDRED);
+    test_transform_set_mode(media_view(render_media()), ZOOM_HUNDRED);
     ui_invalidate();
 
-    transform_pan(media_view(), 13, 9);
+    transform_pan(media_view(render_media()), 13, 9);
     ui_invalidate();
     Frame* slid = test_frame_capture();
 
-    media_scene_reset();
+    media_scene_reset(render_media());
     ui_invalidate();
     Frame* fresh = test_frame_capture();
 

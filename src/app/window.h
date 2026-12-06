@@ -8,11 +8,12 @@
 #include <stdbool.h>
 #include "ui_menu.h"
 #include "touchpad_motion.h"
+#include "vieworder.h"
 
 /* --------------------------------------------------------------------------
    window.c - the GDI window: creation, DPI awareness, resizing, fullscreen.
-   The window also owns the right-click menu it displays and the touchpad
-   session its hook feeds.
+   The window also owns the right-click menu it displays, the touchpad session
+   its hook feeds and the view order Prev/Next walk.
    -------------------------------------------------------------------------- */
 
 /* Creates the window at the client size from config(), scaled to the
@@ -50,6 +51,10 @@ void    window_menu_show(int x, int y);      /* client coordinates */
 /* The touchpad session this window owns: the pad its hook registers, and the
    gesture state that pad's frames land in. */
 TouchpadMotion* window_touchpad(void);
+
+/* The media view-order this window walks: Prev/Next and the split unit are read
+   from it. It comes up with the window and goes with it. */
+ViewOrder* window_view_order(void);
 
 void  window_monitor_size(int* w, int* h);
 /* The monitor the window lives on, in screen coordinates. */

@@ -163,21 +163,21 @@ void input_execute_command(Command cmd)
     switch (cmd) {
         case CMD_TOGGLE_FULLSCREEN: window_toggle_fullscreen(); break;
         case CMD_EXIT_FULLSCREEN:   window_set_fullscreen(false); break;
-        case CMD_PREV:              media_go_prev(); break;
-        case CMD_NEXT:              media_go_next(); break;
+        case CMD_PREV:              render_go_prev(); break;
+        case CMD_NEXT:              render_go_next(); break;
         case CMD_SHOW_IN_EXPLORER:
-            show_in_explorer(media_current_path(), vo_origin_window(media_view_order()));
+            show_in_explorer(media_current_path(render_media()), vo_origin_window(window_view_order()));
             break;
         case CMD_ZOOM_CYCLE:
-            transform_cycle_mode(media_view());
+            transform_cycle_mode(media_view(render_media()));
             ui_invalidate();
             break;
         case CMD_ZOOM_IN:
-            transform_zoom_in(media_view());
+            transform_zoom_in(media_view(render_media()));
             ui_invalidate();
             break;
         case CMD_ZOOM_OUT:
-            transform_zoom_out(media_view());
+            transform_zoom_out(media_view(render_media()));
             ui_invalidate();
             break;
         case CMD_PAN_LEFT:
@@ -187,23 +187,23 @@ void input_execute_command(Command cmd)
             /* The keys steer the view: pressing A looks further left, which
                slides the media to the right. Each key moves one axis only. */
             int step_x, step_y;
-            transform_pan_delta(media_view(), &step_x, &step_y);
+            transform_pan_delta(media_view(render_media()), &step_x, &step_y);
             switch (cmd) {
-                case CMD_PAN_LEFT:  transform_pan(media_view(),  step_x, 0); break;
-                case CMD_PAN_RIGHT: transform_pan(media_view(), -step_x, 0); break;
-                case CMD_PAN_UP:    transform_pan(media_view(), 0,  step_y); break;
-                default:            transform_pan(media_view(), 0, -step_y); break;   /* CMD_PAN_DOWN */
+                case CMD_PAN_LEFT:  transform_pan(media_view(render_media()),  step_x, 0); break;
+                case CMD_PAN_RIGHT: transform_pan(media_view(render_media()), -step_x, 0); break;
+                case CMD_PAN_UP:    transform_pan(media_view(render_media()), 0,  step_y); break;
+                default:            transform_pan(media_view(render_media()), 0, -step_y); break;   /* CMD_PAN_DOWN */
             }
             ui_invalidate();
             break;
         }
         case CMD_OPEN_EXTERNALLY: {
-            const char* path = media_current_path();
+            const char* path = media_current_path(render_media());
             if (path && path[0]) open_externally(path);
             break;
         }
         case CMD_COPY_FILENAME: {
-            const char* path = media_current_path();
+            const char* path = media_current_path(render_media());
             if (path && path[0]) {
                 char* abs = heap_absolute_path(path);
                 if (abs) { copy_to_clipboard(abs); free(abs); }
@@ -217,10 +217,10 @@ void input_execute_command(Command cmd)
             ui_bar_toggle_play_pause();
             break;
         case CMD_PREV_FRAME:
-            anim_step(media_getanim(), -1);
+            anim_step(media_anim(render_media()), -1);
             break;
         case CMD_NEXT_FRAME:
-            anim_step(media_getanim(), 1);
+            anim_step(media_anim(render_media()), 1);
             break;
         case CMD_VOLUME_UP:
             ui_bar_volume_step(UI_BAR_VOLUME_STEP);
@@ -244,7 +244,7 @@ void input_handle_mouse_move(int x, int y)
     g_cursor_y = y;
 
     if (g_separator_down) {
-        split_separator_drag(x, y);
+        split_separator_drag(render_split(), x, y);
         ui_invalidate();
         return;
     }
@@ -258,7 +258,7 @@ void input_handle_mouse_move(int x, int y)
         int dx = x - g_drag_x1;
         int dy = y - g_drag_y1;
         if (dx || dy) {
-            transform_pan(media_view(), dx, dy);
+            transform_pan(media_view(render_media()), dx, dy);
             ui_invalidate();
         }
         g_drag_x1 = x;
@@ -278,7 +278,7 @@ void input_handle_mouse_wheel(int x, int y, int delta)
 
     /* Zoom needs media the composite can draw: decoded pixels or vector
        geometry. */
-    if (!delta || (!media_has_pixels() && !media_is_vector())) return;
+    if (!delta || (!media_has_pixels(render_media()) && !media_is_vector(render_media()))) return;
 
     /* A notch is WHEEL_DELTA units. Windows can deliver several notches in one
        message, so each of them is applied as its own step: ten notches zoom by
@@ -291,10 +291,10 @@ void input_handle_mouse_wheel(int x, int y, int delta)
     /* The zoom is anchored where the pointer is, in the coordinates of the pane
        that holds the media. */
     int local_x, local_y;
-    split_media_pointer(x, y, &local_x, &local_y);
+    split_media_pointer(render_split(), x, y, &local_x, &local_y);
 
     for (int i = 0; i < notches; ++i)
-        transform_zoom_about(media_view(), local_x, local_y, dir);
+        transform_zoom_about(media_view(render_media()), local_x, local_y, dir);
 
     ui_invalidate();
 }
@@ -303,7 +303,7 @@ void input_handle_mouse_wheel(int x, int y, int delta)
    over the separator, the window's arrow everywhere else. */
 HCURSOR input_cursor_at(int x, int y)
 {
-    if (split_separator_grab(x, y)) return split_separator_cursor();
+    if (split_separator_grab(render_split(), x, y)) return split_separator_cursor(render_split());
     return LoadCursor(NULL, IDC_ARROW);
 }
 
@@ -311,9 +311,9 @@ void input_handle_mouse_down(int x, int y)
 {
     /* The press is on the window's own area, not on the text pane: the keys are
        the application's again. */
-    media_textview_clear_focus();
+    textview_clear_focus(render_textview());
 
-    if (split_separator_grab(x, y)) {
+    if (split_separator_grab(render_split(), x, y)) {
         g_separator_down = true;
         return;
     }

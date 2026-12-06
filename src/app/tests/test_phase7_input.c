@@ -91,18 +91,18 @@ static void t7_16_menu_equals_key(void)
     expect(zoom_out_at >= 0, "the menu has no \"Zoom out\" entry");
 
     long long n, d;
-    transform_reset(media_view());
+    transform_reset(media_view(render_media()));
     test_ui_send_key(VK_OEM_MINUS);
     ui_invalidate();
-    transform_zoom_rational(media_view(), &n, &d);
+    transform_zoom_rational(media_view(render_media()), &n, &d);
     long long key_n = n, key_d = d;
 
     /* Same starting zoom, other route: the menu instead of the key. */
-    transform_reset(media_view());
+    transform_reset(media_view(render_media()));
     ui_invalidate();
     test_ui_menu_invoke(window_menu(), zoom_out_at);
     ui_invalidate();
-    transform_zoom_rational(media_view(), &n, &d);
+    transform_zoom_rational(media_view(render_media()), &n, &d);
     expect(n == key_n && d == key_d,
            "the menu zooms to %lld/%lld where the key zoomed to %lld/%lld",
            n, d, key_n, key_d);
@@ -112,10 +112,10 @@ static void t7_16_menu_equals_key(void)
     for (int i = 0; i < items; ++i)
         if (test_ui_menu_item_command(window_menu(), i) == CMD_OPEN_EXTERNALLY) { open_at = i; break; }
     test_ui_menu_invoke(window_menu(), open_at);
-    expect(test_last_open() && strcmp(test_last_open(), media_current_path()) == 0,
+    expect(test_last_open() && strcmp(test_last_open(), media_current_path(render_media())) == 0,
            "\"Open in default program\" opened \"%s\" instead of \"%s\"",
            test_last_open() ? test_last_open() : "",
-           media_current_path() ? media_current_path() : "");
+           media_current_path(render_media()) ? media_current_path(render_media()) : "");
 
     test_close_scene(f);
 }
@@ -196,11 +196,11 @@ static void t7_18_narrow_window(void)
     config_set("zoom-step", "1");
     test_window_set_size_logical(130, 120);
     ui_invalidate();
-    transform_reset(media_view());
+    transform_reset(media_view(render_media()));
     long long n, d;
     test_ui_send_key(VK_OEM_PLUS);
     ui_invalidate();
-    transform_zoom_rational(media_view(), &n, &d);
+    transform_zoom_rational(media_view(render_media()), &n, &d);
     expect(n == 2 && d == 1, "zoom-in still works without its button: %lld/%lld", n, d);
 
     test_ui_send_key(VK_F11);
@@ -337,23 +337,23 @@ static void t7_21_pause_survives_preview_promotion(void)
     p7_bar_always();
     test_window_set_size_logical(800, 600);
     char* path = fixture_path("anim4.gif");
-    LoaderThreadRequest* id = media_load_request(path);
+    LoaderThreadRequest* id = render_show(path);
     free(path);
 
     expect(id != NULL, "the request was not queued");
-    expect(test_loader_wait_first_frame(media_loader(), id, 2000), "the animation handed over no frame");
+    expect(test_loader_wait_first_frame(media_loader(render_media()), id, 2000), "the animation handed over no frame");
     ui_invalidate();
-    expect(anim_active(media_getanim()), "the animation did not open");
+    expect(anim_active(media_anim(render_media())), "the animation did not open");
 
     test_ui_click_button(ui_bar_control(SLOT_PLAYPAUSE));
     expect(!ui_bar_playing(), "the pause was not recorded");
 
     /* The same file is decoded again: the paused state survives. */
     path = fixture_path("anim4.gif");
-    LoaderThreadRequest* again = media_load_request(path);
+    LoaderThreadRequest* again = render_show(path);
     free(path);
     expect(again != NULL, "the second request was not queued");
-    expect(test_loader_wait_first_frame(media_loader(), again, 2000), "the second decode produced no frame");
+    expect(test_loader_wait_first_frame(media_loader(render_media()), again, 2000), "the second decode produced no frame");
     ui_invalidate();
     expect(!ui_bar_playing(),
            "decoding the same file again reset the playing state to %s",
@@ -361,7 +361,7 @@ static void t7_21_pause_survives_preview_promotion(void)
 
     /* A different file does restart it. */
     char* other = fixture_path("apng4.png");
-    media_load(other);
+    render_load(other);
     free(other);
     ui_invalidate();
     expect(ui_bar_playing() == config()->autoplay,
@@ -382,7 +382,7 @@ static void t7_22_unusable_controls_dispatch_nothing(void)
     char* a = fixture_path("seed8.png");
     char* b = fixture_path("seed16.png");
     const char* order[2] = { a, b };
-    vo_seed(media_view_order(), order, 2, a);      /* at the first item: no neighbour before it */
+    vo_seed(window_view_order(), order, 2, a);      /* at the first item: no neighbour before it */
     free(a); free(b);
 
     int prev_id = UI_BAR_CONTROL_ID(SLOT_PREV);
@@ -559,7 +559,7 @@ static void t7_50_bar_button_double_click_runs_twice(void)
     window_set_fullscreen(false);
     Frame* f = test_scene("seed8.png", 800, 600);
     config_set("zoom-step", "0.1");
-    test_transform_set_mode(media_view(), ZOOM_HUNDRED);
+    test_transform_set_mode(media_view(render_media()), ZOOM_HUNDRED);
     ui_invalidate();
     test_input_pump();          /* the composite lays the band out */
 
@@ -586,7 +586,7 @@ static void t7_50_bar_button_double_click_runs_twice(void)
            "the second release did not run the command");
 
     long long zn = 0, zd = 0;
-    transform_zoom_rational(media_view(), &zn, &zd);
+    transform_zoom_rational(media_view(render_media()), &zn, &zd);
     expect(zn == 121 && zd == 100, "the double-click zoomed to %lld/%lld, expected 121/100",
            zn, zd);
 

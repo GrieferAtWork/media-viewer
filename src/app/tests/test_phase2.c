@@ -540,19 +540,19 @@ static void t2_8_bar_visibility_modes(void)
     config_set("control-bar-visibility", "video+animation");
 
     Frame* still = test_scene("seed8.png", 400, 300);
-    expect(media_item_present(), "the still image is not on screen");
-    expect(!media_is_animated(), "a still image is treated as animated");
+    expect(media_item_present(render_media()), "the still image is not on screen");
+    expect(!media_is_animated(render_media()), "a still image is treated as animated");
     expect(ui_bar_height() == 0, "a still image still gets a control bar");
     test_frame_free(still);
 
     Frame* anim = test_scene("anim4.gif", 400, 300);
-    expect(media_is_animated(), "anim4.gif is not treated as animated");
+    expect(media_is_animated(render_media()), "anim4.gif is not treated as animated");
     expect(ui_bar_height() > 0, "an animation has no control bar");
     test_frame_free(anim);
 
-    media_clear();
+    media_clear(render_media());
     ui_invalidate();
-    expect(!media_item_present(), "media_clear left the item on screen");
+    expect(!media_item_present(render_media()), "media_clear left the item on screen");
     expect(ui_bar_height() > 0, "with no media the bar disappeared");
 
     test_close_scene(NULL);
@@ -796,7 +796,7 @@ static void t2_17_title_names_the_item(void)
 
     /* The item on screen takes over: its basename, never the whole path. */
     char* path = fixture_path("seed64.png");
-    expect(media_load(path), "seed64.png could not be loaded: %s", util_last_error());
+    expect(render_load(path), "seed64.png could not be loaded: %s", util_last_error());
     title = test_window_title();
     expect(strcmp(title, "seed64.png") == 0,
            "the title reads \"%s\"; the item on screen is %s", title, path);
@@ -804,17 +804,17 @@ static void t2_17_title_names_the_item(void)
 
     /* A decode that fails still names the file it tried to read. */
     char* broken = fixture_path("empty.png");
-    expect(!media_load(broken), "the empty fixture reported as loaded");
+    expect(!render_load(broken), "the empty fixture reported as loaded");
     title = test_window_title();
     expect(strcmp(title, "empty.png") == 0,
            "the title reads \"%s\" while the error view holds %s", title, broken);
     free(title);
 
     /* With no item at all the placeholder message returns. */
-    media_clear();
+    media_clear(render_media());
     title = test_window_title();
     expect(strcmp(title, "no media loaded") == 0,
-           "after media_clear() the title reads \"%s\"", title);
+           "after media_clear(render_media()) the title reads \"%s\"", title);
     free(title);
 
     free(path);
