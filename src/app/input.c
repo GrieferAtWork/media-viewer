@@ -273,6 +273,8 @@ bool input_handle_command(int control_id, int notification)
         cmd = (Command)(control_id - MENU_COMMAND_BASE);
         if (cmd <= 0 || cmd >= CMD_COUNT) return false;
     } else {
+        /* A bar button clicks on release. Scroll bars report other codes and
+           carry no command. */
         if (notification != BN_CLICKED) return false;
         cmd = ui_bar_command_for_id(control_id);
         if (cmd == CMD_NONE) return false;

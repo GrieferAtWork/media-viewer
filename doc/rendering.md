@@ -203,9 +203,12 @@ control of a closed window returns false.
 `input.c` is the single place input becomes a `Command`. A key is looked up in
 the config binding table (`key-prev`, `key-zoom-in`, ...), a bar button or a menu
 item arrives as `WM_COMMAND` and is resolved by its control id; both paths end in
-`input_execute_command()`, so a menu entry and its key are the same action. A
-control click gives that control the keyboard focus, so `WM_COMMAND` handling hands
-the focus back to the window: the shortcuts keep working after any bar interaction.
+`input_execute_command()`, so a menu entry and its key are the same action. A bar
+button dispatches on release: the second press of a double-click is handed to the
+control as a plain press, so each release of it is a `BN_CLICKED`. Scrollbar
+notifications carry no click code and dispatch nothing. A control click gives that
+control the keyboard focus, so `WM_COMMAND` handling hands the focus back to the
+window: the shortcuts keep working after any bar interaction.
 `WM_LBUTTONDOWN`/`WM_LBUTTONUP` distinguish a click (no movement → play/pause)
 from a drag (movement → `transform_pan` by the distance the pointer travelled); a
 release with no press is ignored, and a click inside the band is not a click on

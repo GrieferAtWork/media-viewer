@@ -526,6 +526,61 @@ static void t7_26_focus_returns_to_the_window_after_a_bar_click(void)
     test_close_scene(f);
 }
 
+/* -------------------------------------------------------------- T7.50 */
+
+/* A real double-click reaches a bar button as press, release, double-click,
+   release. Each release clicks - the presses do not - so the command runs
+   twice, on the two releases. */
+static void t7_50_bar_button_double_click_runs_twice(void)
+{
+    p7_bar_always();
+    window_set_fullscreen(false);
+    Frame* f = test_scene("seed8.png", 800, 600);
+    config_set("zoom-step", "0.1");
+    transform_set_mode(ZOOM_HUNDRED);
+    ui_invalidate();
+    input_pump();          /* the composite lays the band out */
+
+    HWND btn = ui_bar_control(SLOT_ZOOMIN);
+    expect(btn != NULL, "the Zoom-in control does not exist");
+    expect(ui_bar_control_shown(SLOT_ZOOMIN), "the Zoom-in control is not in the band");
+
+    int before = input_command_exec_count(CMD_ZOOM_IN);
+
+    PostMessageW(btn, WM_LBUTTONDOWN,   0, 0); input_pump();
+    expect(input_command_exec_count(CMD_ZOOM_IN) == before,
+           "the first press ran the command");
+
+    PostMessageW(btn, WM_LBUTTONUP,     0, 0); input_pump();
+    expect(input_command_exec_count(CMD_ZOOM_IN) == before + 1,
+           "the first release did not run the command");
+
+    PostMessageW(btn, WM_LBUTTONDBLCLK, 0, 0); input_pump();
+    expect(input_command_exec_count(CMD_ZOOM_IN) == before + 1,
+           "the second press ran the command");
+
+    PostMessageW(btn, WM_LBUTTONUP,     0, 0); input_pump();
+    expect(input_command_exec_count(CMD_ZOOM_IN) == before + 2,
+           "the second release did not run the command");
+
+    long long zn = 0, zd = 0;
+    transform_zoom_rational(&zn, &zd);
+    expect(zn == 121 && zd == 100, "the double-click zoomed to %lld/%lld, expected 121/100",
+           zn, zd);
+
+    /* A control dropped from a narrow band answers nothing, double-click included. */
+    window_set_size_logical(130, 120);
+    ui_invalidate();
+    input_pump();
+    int zoom_out_before = input_command_exec_count(CMD_ZOOM_OUT);
+    PostMessageW(ui_bar_control(SLOT_ZOOMOUT), WM_LBUTTONDBLCLK, 0, 0);
+    input_pump();
+    expect(input_command_exec_count(CMD_ZOOM_OUT) == zoom_out_before,
+           "a dropped Zoom-out still answered a double-click");
+
+    test_close_scene(f);
+}
+
 /* -------------------------------------------------------------- T7.37 */
 
 /* Two fingers on the pad carry the view with their average motion. One side of
@@ -912,5 +967,6 @@ const Test phase7_input_tests[] = {
     { "T7.43", "the zoom anchor follows the fingers", t7_43_zoom_anchor_follows_the_fingers },
     { "T7.44", "a burst of packets repaints once", t7_44_repaint_waits_for_the_last_packet },
     { "T7.48", "the touchpad hook follows the pointer", t7_48_touchpad_hook_follows_the_pointer },
+    { "T7.50", "a double-click on a bar button runs its command twice", t7_50_bar_button_double_click_runs_twice },
     { NULL, NULL, NULL },   /* end of table */
 };

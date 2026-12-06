@@ -160,8 +160,10 @@ child controls are asserted through their `HWND`s, not pixels.
 
 Bar controls are created with `hMenu` = band slot + 1 (`UI_BAR_CONTROL_ID(SLOT_FULLSCREEN)`);
 `WM_COMMAND` reports it in `LOWORD(wp)`, and `input_handle_command()` maps it back
-to the slot's command with `ui_bar_command_for_id()`. Menu entries and the error
-view's "Open Externally" button carry `MENU_COMMAND_BASE + command`.
+to the slot's command with `ui_bar_command_for_id()`. A bar button dispatches on
+`BN_CLICKED`, which its control sends on release; the second press of a double-click
+is passed to the control as a plain press, so its release dispatches as well.
+Menu entries and the error view's "Open Externally" button carry `MENU_COMMAND_BASE + command`.
 
 ```c
 ui_click_button(ui_bar_control(SLOT_FULLSCREEN));  /* SendMessageW(BM_CLICK) through the real handler */

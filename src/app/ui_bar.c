@@ -507,9 +507,14 @@ bool ui_bar_control_glyph(BarSlot slot, int* gx, int* gy, int* gs)
 }
 
 /* An owner-drawn button has no built-in pointer tracking, so the hot state is
-   recorded here and the frame is repainted when the pointer leaves. */
+   recorded here and the frame is repainted when the pointer leaves. The second
+   press of a double-click is handed to the stock control as a plain press, so
+   the button answers its release - never the press - with a click. */
 static LRESULT CALLBACK bar_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
+    if (msg == WM_LBUTTONDBLCLK)
+        return CallWindowProcW(g_stock_button_proc, hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lp);
+
     if (msg == WM_MOUSEMOVE) {
         BarCtl* c = bar_find_by_hwnd(hwnd);
         if (c && !c->hot) {
