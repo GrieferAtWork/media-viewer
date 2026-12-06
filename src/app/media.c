@@ -89,6 +89,15 @@ struct Media {
     int                 _vec_w, _vec_h;   /* [valid_if(_vec_ctx)] natural size of the drawing */
     Image               _vec_raster;      /* [owned] the window-sized scratch one paint fills */
 
+    /* The display background last painted around the media rect of this item. It
+       needs repainting only when that rect, the area it sits in, the viewport or
+       the display colour differ from these. */
+    bool            _bg_valid;                          /* true when the fields below describe a painted area */
+    int             _bg_w, _bg_h, _bg_bottom;           /* [valid_if(_bg_valid)] client size and band position */
+    int             _bg_vx, _bg_vy;                     /* [valid_if(_bg_valid)] viewport origin it was painted at */
+    int             _bg_x0, _bg_y0, _bg_x1, _bg_y1;     /* [valid_if(_bg_valid)] media rect left unpainted */
+    unsigned char   _bg_rgb[3];                         /* [valid_if(_bg_valid)] display colour used */
+
     /* The composited scene, reusable when a view only slides the media rect by whole
        device pixels: the composite buffer is a world DIB, the client area a viewport,
        so only the newly exposed strips are painted. Reusable while the pixels,
@@ -307,6 +316,8 @@ Video* media_video(Media* m)   { app_assert(m != NULL); return loader_video(&m->
 
 void media_scene_reset(Media* m) { app_assert(m != NULL); m->_scene_valid = false; }
 
+void media_background_reset(Media* m) { app_assert(m != NULL); m->_bg_valid = false; }
+
 /* The frame on screen is new: everything keyed on those pixels is stale. The
    composite that follows uses the fresh pixels. */
 void media_frame_changed(Media* m)
@@ -454,6 +465,44 @@ static void pane_background(const Config* c, Window* window, MediaBg* bg)
     bg->tile   = dpi_scale(c->checker_tile, window_dpi(window));
 }
 
+/* The display background around the media rect, painted only when that rect, the
+   area it sits in, the viewport origin or the display colour changed since the last
+   paint of this item. A composite that paints the area records what it painted; one
+   that paints nothing hands the area to the render fallback, so the record goes. */
+static void record_media_background(Media* m, int vx, int vy, int area_w, int area_h, int client_h,
+                                    int rect_x0, int rect_y0, int rect_x1, int rect_y1,
+                                    const Config* c)
+{
+    m->_bg_valid  = true;
+    m->_bg_vx = vx; m->_bg_vy = vy;
+    m->_bg_w  = area_w; m->_bg_h = client_h; m->_bg_bottom = area_h;
+    m->_bg_x0 = rect_x0; m->_bg_y0 = rect_y0; m->_bg_x1 = rect_x1; m->_bg_y1 = rect_y1;
+    m->_bg_rgb[0] = c->display_bg[0];
+    m->_bg_rgb[1] = c->display_bg[1];
+    m->_bg_rgb[2] = c->display_bg[2];
+}
+
+static void paint_media_background(Media* m, unsigned char* vb, int stride,
+                                   int vx, int vy, int area_w, int area_h, int client_h,
+                                   int rect_x0, int rect_y0, int rect_x1, int rect_y1,
+                                   const Config* c)
+{
+    bool same = m->_bg_valid &&
+                m->_bg_vx     == vx    && m->_bg_vy     == vy    &&
+                m->_bg_w      == area_w && m->_bg_h     == client_h &&
+                m->_bg_bottom == area_h &&
+                m->_bg_x0     == rect_x0 && m->_bg_y0   == rect_y0 &&
+                m->_bg_x1     == rect_x1 && m->_bg_y1   == rect_y1 &&
+                m->_bg_rgb[0] == c->display_bg[0] &&
+                m->_bg_rgb[1] == c->display_bg[1] &&
+                m->_bg_rgb[2] == c->display_bg[2];
+    if (same) return;
+
+    paint_area_background(vb, stride, area_w, area_h, rect_x0, rect_y0, rect_x1, rect_y1, c);
+    record_media_background(m, vx, vy, area_w, area_h, client_h,
+                           rect_x0, rect_y0, rect_x1, rect_y1, c);
+}
+
 /* A vector paints from a raster of the whole media area: the buffer is
    window-sized and allocated once, the zoom decides only what the rasterizer
    puts into it. Pixels outside the media rect stay the display background. */
@@ -483,7 +532,8 @@ static bool composite_vector(Media* m, HDC dc, unsigned char* dst, int world_w, 
     int y1 = ry1 < media_bottom ? ry1 : media_bottom;
 
     paint_band(vb, world_w, client_w, media_bottom, client_h, c);
-    paint_area_background(vb, world_w, client_w, media_bottom, x0, y0, x1, y1, c);
+    paint_media_background(m, vb, world_w, vx, vy, client_w, media_bottom, client_h,
+                          x0, y0, x1, y1, c);
 
     /* The pane has no area: there is nothing to rasterize. */
     if (pane->w <= 0 || pane->h <= 0) {
@@ -659,7 +709,8 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
         unsigned char* vb = dst + (size_t)vy * (size_t)world_w * 4 + (size_t)vx * 4;
 
         paint_band(vb, world_w, client_w, media_bottom, client_h, c);
-        paint_area_background(vb, world_w, client_w, area_h, 0, 0, 0, 0, c);
+        paint_media_background(m, vb, world_w, vx, vy, client_w, area_h, client_h,
+                              0, 0, 0, 0, c);
         media_place_pane(m, pane);
 
         if (loading) media_draw_loading(m, dc, pane, vx, vy);
@@ -676,7 +727,8 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
         unsigned char* vb = dst + (size_t)vy * (size_t)world_w * 4 + (size_t)vx * 4;
 
         paint_band(vb, world_w, client_w, media_bottom, client_h, c);
-        paint_area_background(vb, world_w, client_w, area_h, 0, 0, 0, 0, c);
+        paint_media_background(m, vb, world_w, vx, vy, client_w, area_h, client_h,
+                              0, 0, 0, 0, c);
 
         if (loading) {
             /* No pixels yet: the overlay covers the pane. */
@@ -695,6 +747,9 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
         }
 
         media_overlay_hide_error_buttons(&m->_overlay);
+        /* The render fallback paints this area itself: the background record no
+           longer describes it. */
+        m->_bg_valid = false;
         return false;
     }
     const Image* im = &m->_pixels;
@@ -739,7 +794,8 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
 
         unsigned char* vb = dst + (size_t)vy * (size_t)world_w * 4 + (size_t)vx * 4;
         paint_band(vb, world_w, client_w, media_bottom, client_h, c);
-        paint_area_background(vb, world_w, client_w, area_h, x0, y0, x1, y1, c);
+        paint_media_background(m, vb, world_w, vx, vy, client_w, area_h, client_h,
+                              x0, y0, x1, y1, c);
         if (x1 > x0 && y1 > y0)
             composite_ffmpeg_frame(m, fr, vb, world_w, &view, x0, y0, x1, y1, kernel);
     } else {
@@ -798,12 +854,16 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
 
         if (slid) {
             /* paint_exposed walks every viewport row: the shifted control band is
-               part of the region it repaints. */
+               part of the region it repaints. Everything the viewport holds after
+               it matches this rect, so the background record moves with it. */
             paint_exposed(vb, world_w, client_w, client_h, media_bottom, shx, shy,
                           c, im, &view, kernel, &bg, x0, y0, x1, y1);
+            record_media_background(m, vx, vy, client_w, area_h, client_h,
+                                    x0, y0, x1, y1, c);
         } else {
             paint_band(vb, world_w, client_w, media_bottom, client_h, c);
-            paint_area_background(vb, world_w, client_w, area_h, x0, y0, x1, y1, c);
+            paint_media_background(m, vb, world_w, vx, vy, client_w, area_h, client_h,
+                                   x0, y0, x1, y1, c);
 
             if (x1 > x0 && y1 > y0) {
                 long long zn, zd;

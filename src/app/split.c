@@ -259,12 +259,13 @@ Media* split_shown_pane(const MediaSplit* split)
     return pane_item(split->_a, split->_prev_a);
 }
 
-void split_reset_scenes(MediaSplit* split)
+void split_reset_buffers(MediaSplit* split)
 {
     app_assert(split != NULL);
 
     Media* sides[4] = { split->_a, split->_b, split->_prev_a, split->_prev_b };
-    for (int i = 0; i < 4; ++i) if (sides[i]) media_scene_reset(sides[i]);
+    for (int i = 0; i < 4; ++i)
+        if (sides[i]) { media_scene_reset(sides[i]); media_background_reset(sides[i]); }
 }
 
 /* Re-read the unit and harvest the decodes of every media object the pipeline

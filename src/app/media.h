@@ -121,6 +121,9 @@ bool media_composite(Media* media, HDC dc, unsigned char* dst, int world_w, int 
 /* Forgets the composited scene: a new composite buffer holds none. */
 void media_scene_reset(Media* media);
 
+/* Forgets the display background last painted around the media rect. */
+void media_background_reset(Media* media);
+
 #ifndef WITHOUT_TESTS
 /* The self-test constructor: the same item, with its decode waited for. */
 Media* test_media_create(Window* owner_window, const char* path);

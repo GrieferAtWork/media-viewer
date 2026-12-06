@@ -131,7 +131,11 @@ client_h, media_bottom, &pane)` is called by `render_stage()`, `pane` being the 
 the media area this item fills. `dst` is the world buffer (`doc/rendering.md`); the
 function chooses where the client-sized viewport sits in it and reports the origin
 through `view_x`/`view_y`. The band and display background come from `paint_band()`,
-`paint_area_background()`, `paint_span()` and `paint_exposed()` (`media_paint.c`).
+`paint_area_background()`, `paint_span()` and `paint_exposed()` (`media_paint.c`). Each
+item records the area background it last painted - viewport origin, area size, media
+rect, display colour - and paints it again only when one of those changes; a composite
+that paints nothing hands the area to the render fallback and drops the record. A new
+composite buffer holds none of it (`split_reset_buffers()`).
 
 `split_rects(...)` divides the media area (`doc/split.md`); without a unit `pane` is the
 whole area. The transform is told the pane's size (`transform_note_area`), so the rect
@@ -159,8 +163,9 @@ invalidates it.
   buffer pixel. `_rect_*` records the visible rect, or all-zero when nothing of the image
   fits. Error-view controls are hidden.
 - **Video frame:** when `_video_frame` is set there are no pixels of the item's own. The
-  band and display background are painted and `sws_scale` writes the frame straight into
-  the clipped media rect: the cached `_sws` context is built for the source crop lying
+  band is painted, the display background only when the rect, the area or the display
+  colour changed; `sws_scale` writes the frame straight into the clipped media rect:
+  the cached `_sws` context is built for the source crop lying
   behind that rect and the rect's size, output `AV_PIX_FMT_RGB32`, `SWS_POINT` for a
   nearest kernel, `SWS_BILINEAR` when the media grows and `SWS_AREA` when it shrinks. The
   media size the transform uses is the frame's `width`/`height`. No scene is cached and no

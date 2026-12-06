@@ -102,9 +102,9 @@ HCURSOR split_separator_cursor(const MediaSplit* split);
 void split_media_pointer(const MediaSplit* split, int x, int y,
                          int* local_x, int* local_y);
 
-/* Forget the composited scenes of every media object the pipeline holds: a new
-   composite buffer contains none of them. */
-void split_reset_scenes(MediaSplit* split);
+/* Forget the scenes and the backgrounds every media object the pipeline holds
+   painted: a new composite buffer contains none of them. */
+void split_reset_buffers(MediaSplit* split);
 
 /* Composite the unit: the media pane, side B's pane placed over its area, and the
    "Loading..." text of every side whose own file is still decoding. Returns true

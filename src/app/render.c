@@ -149,8 +149,8 @@ static bool create_buffer(Render* r, int w, int h)
     r->_world_height    = h + 2 * PAN_MARGIN;
     r->_viewport_x      = r->_viewport_y = PAN_MARGIN;
 
-    /* A new buffer holds no composited scene. */
-    split_reset_scenes(&r->_pipeline);
+    /* A new buffer holds no composited scene and no painted background. */
+    split_reset_buffers(&r->_pipeline);
 
     r->_scene_bitmap = make_dib(ref, r->_world_width, r->_world_height, &r->_scene_bits);
 

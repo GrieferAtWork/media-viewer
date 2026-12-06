@@ -72,10 +72,12 @@ render_refine()  finish a linear downsample row by row, then commit
 ui_invalidate()  render_resize(if needed) + stage + commit + refine + ui_bar_repaint
 ```
 
-Every viewport pixel is written once per stage: the band takes the bar colour,
-`split_composite()` or `media_composite()` paints above it (`doc/media.md`,
-`doc/split.md`), and the status text overwrites the band. Nothing is painted under the
-media — media and media background blend in the same write.
+A stage writes the viewport pixels it needs: the band takes the bar colour, the area
+around the media rect keeps the background it already holds unless the rect, the area
+or the display colour changed (`doc/media.md`), `split_composite()` or
+`media_composite()` paints the media above it (`doc/split.md`), and the status text
+overwrites the band. Nothing is painted under the media — media and media background
+blend in the same write.
 
 Each instance owns one `MediaSplit`, prepared by `render_init()` for its window and that
 window's `ViewOrder`. `render_show(path)` puts a unit on it and writes the title bar;
