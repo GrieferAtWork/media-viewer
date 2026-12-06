@@ -67,3 +67,23 @@ When writing one such report, I should NOT overanalyse the issue or get distrace
 Actually figuring out the issue will require a process as stated above, so an overly
 verbose analysis wouldn't even be that useful once the process of actually fixing
 the issue starts.
+
+### T5.11
+
+```
+  FAIL  T5.11    the loaded media never reached the screen
+  FAIL  T5.11    there is no media on screen to compare against
+```
+
+Sporadic: one full debug run, every other run (including `--only T5.11`) passes.
+The loader is at rest and its overlay is disarmed, so the decode is finished -
+only its pixels are not yet on screen. Steps that can still be in flight when the
+test captures the frame:
+
+- the finished stage sits in the loader's stage queue and the `WM_APP` nudge that
+  carries it has not been dispatched, so `render_poll()` -> `split_poll()` ->
+  `media_poll()` has not applied it (`media_has_pixels` is still false);
+- the view-order thread is still walking the folder, so `sync_unit()` inside
+  `split_poll()` can re-read the unit and `set_pair()` swap the media objects;
+- a refinement pass started by `test_input_pump()` (`render_refine()`) is still
+  writing the composite buffer the capture reads.
