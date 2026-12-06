@@ -29,7 +29,8 @@ typedef struct VoEntry {
 
 bool vieworder_init(ViewOrder* order, Window* owner_window)
 {
-    if (!order || !owner_window) return false;
+    app_assert(order != NULL);
+    app_assert(owner_window != NULL);
 
     memset(order, 0, sizeof(ViewOrder));
     order->_owner_window  = owner_window;

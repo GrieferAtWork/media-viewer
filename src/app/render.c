@@ -239,10 +239,9 @@ HFONT render_text_font(Render* r)
    be created; the reason is then in util_last_error(). */
 bool render_init(Render* r, Window* owner_window)
 {
-    if (!owner_window) {
-        util_set_error("a render pipeline needs a window");
-        return false;
-    }
+    app_assert(r != NULL);
+    app_assert(owner_window != NULL);
+
     memset(r, 0, sizeof(*r));
     r->_owner_window = owner_window;
 

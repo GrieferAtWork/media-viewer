@@ -421,7 +421,11 @@ bool test_anim_wait_quiet(Anim* anim, int timeout_ms)   // [lock]
 Anim* anim_create(struct Media* media, MediaStage* stage, Image* display,
                   Window* owner_window, bool start_playing)
 {
-    if (!media || !stage || !display || !owner_window) return NULL;
+    app_assert(media != NULL);
+    app_assert(stage != NULL);
+    app_assert(display != NULL);
+    app_assert(owner_window != NULL);
+
     if (stage->is_thumbnail) return NULL;
     if (!loader_is_animated(stage->loader) || stage->info.frames == 1) return NULL;
     if (!stage->ctx) return NULL;

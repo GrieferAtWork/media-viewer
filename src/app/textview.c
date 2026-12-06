@@ -199,14 +199,9 @@ static bool pane_open(TextView* tv)
 
 bool textview_init(TextView* tv, Window* owner_window)
 {
-    if (!tv) {
-        util_set_error("the text pane needs its own storage");
-        return false;
-    }
-    if (!owner_window || !window_handle(owner_window)) {
-        util_set_error("the text pane needs a parent window");
-        return false;
-    }
+    app_assert(tv != NULL);
+    app_assert(owner_window != NULL);
+    app_assert(window_handle(owner_window) != NULL);
 
     memset(tv, 0, sizeof *tv);
     if (!pane_count_up()) return false;

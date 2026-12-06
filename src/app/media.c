@@ -105,8 +105,6 @@ struct Media {
 
 static Media* media_new(Window* owner_window)
 {
-    app_assert(owner_window != NULL);
-
     Media* m = (Media*)heap_alloc(sizeof(Media));
     if (!m) return NULL;
 
@@ -168,10 +166,9 @@ void test_media_clear(Media* media) { media_clear(media); }
 
 Media* media_create(Window* owner_window, const char* path)
 {
-    if (!owner_window || !path || !path[0]) {
-        util_set_error("a media item needs a window and a file");
-        return NULL;
-    }
+    app_assert(owner_window != NULL);
+    app_assert(path != NULL);
+    app_assert(path[0] != '\0');
 
     Media* m = media_new(owner_window);
     if (!m) { util_set_error("out of memory"); return NULL; }

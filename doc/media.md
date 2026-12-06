@@ -107,8 +107,9 @@ title bar is the pipeline's business, not the media object's (`doc/rendering.md`
 a different frame - bumps the content generation (which invalidates the cached
 composite scene and the destination-cell cache) and posts a repaint.
 
-`media_create` returns NULL when the item cannot be built at all - no window, an
-empty path, or a loader thread that could not be started - and the reason lands in
+`media_create` asserts the window and the path it is given; it returns NULL only
+when the item cannot be built at all - out of memory, or a loader thread that
+could not be started - and the reason lands in
 the calling thread's last-error slot. A decode that fails puts the decoder's message
 in the item's error slot; in the GUI a start-up failure also raises a dialog
 (`show_messagebox`, `src/app/util.c`).

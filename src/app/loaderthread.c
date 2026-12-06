@@ -620,11 +620,11 @@ static void loader_thread_body(LoaderThread* loader)
 bool loader_thread_init(LoaderThread* loader, struct Media* media,
                         Window* owner_window, const char* path)   // [lock]
 {
-    if (!loader) { util_set_error("loader_thread_init: no loader object"); return false; }
-    if (!media || !owner_window || !path || !path[0]) {
-        util_set_error("loader_thread_init: a loader needs a media item, a window and a file");
-        return false;
-    }
+    app_assert(loader != NULL);
+    app_assert(media != NULL);
+    app_assert(owner_window != NULL);
+    app_assert(path != NULL);
+    app_assert(path[0] != '\0');
 
     memset(loader, 0, sizeof(LoaderThread));
     loader->_media = media;

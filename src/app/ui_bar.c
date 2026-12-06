@@ -328,7 +328,7 @@ void ui_bar_init(UIBar* bar, Window* owner_window)
     bar->_owner_window   = owner_window;
 
     HWND parent = window_handle(owner_window);
-    if (!parent) return;
+    app_assert(parent != NULL);
 
     int dpi = (int)window_dpi(owner_window);
     int w   = dpi_scale(config()->button_w, dpi);

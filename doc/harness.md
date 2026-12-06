@@ -227,11 +227,14 @@ point itself is the assertion.
 ## Invariants (`app_assert`) and `countof`
 
 `app_assert(expr)` (`src/app/definc.h`) checks a precondition the code relies on:
-invariants a function assumes are asserted before the function touches them, and
-a constructor asserts that every argument a `[1..1]` or `[const]` field is
-initialized from is non-NULL. A failing `app_assert` calls `_app_assert()`
-(`src/app/tests/test_core.c`), which prints the expression, the source file, line
-and function, and the id of the test that was running:
+invariants a function assumes are asserted before the function touches them. A
+constructor (`*_init`, `*_create`) asserts every argument it stores or
+dereferences instead of reporting a bad argument - the caller is responsible for
+passing a valid object, window and path. Those constructors still fail for a
+genuine reason (no memory, an OS call that refused) and then return false or NULL
+with the reason in the thread's last-error slot. A failing `app_assert` calls
+`_app_assert()` (`src/app/tests/test_core.c`), which prints the expression, the
+source file, line and function, and the id of the test that was running:
 
 - in self-test mode: `subsequent tests were skipped` follows and the process exits
   with `6`;
