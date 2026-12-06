@@ -30,6 +30,7 @@ typedef enum Command {
     CMD_PAN_UP,
     CMD_PAN_DOWN,
     CMD_PLAY_PAUSE,
+    CMD_OPEN_EXTERNALLY,       /* the error view's "Open Externally" button */
     CMD_COUNT
 } Command;
 

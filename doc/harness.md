@@ -32,9 +32,14 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 | `src/app/tests/test_phase2.c` | Phase 2 (window/render pipeline) tests |
 | `src/app/tests/test_phase2_bar.c` | Phase 2 (control bar, fullscreen, status-text clipping) tests |
 | `src/app/tests/test_phase3.c` | Phase 3 (media-type detection, loader registry) tests |
+| `src/app/tests/test_phase4.c` | Phase 4 (still-image decoding, error view) tests |
 | `src/app/tests/fixtures.c` | seed-derived media writers + decoder |
 | `src/app/mediatype.c` | header sniff + extension table + config filtering (see `doc/mediatype.md`) |
 | `src/app/loader.c` | handler registry: routing and capabilities (see `doc/loader.md`) |
+| `src/app/image.c` | one decoded still image: heap RGBA + its error string (see `doc/decoders.md`) |
+| `src/app/dec_stb.c` | stb decoder for bmp/jpg/tga/psd/ppm/pgm |
+| `src/app/dec_png.c` | libpng decoder, always 8-bit RGBA |
+| `src/app/media.c` | the current media item: load, composite, error view (see `doc/media.md`) |
 | `src/app/config.c` | every tunable: defaults, .ini parsing, validation |
 | `src/app/util.c` | dynamic buffers, heap strings, CRT debug setup |
 | `src/app/window.c` | window, DPI, client-size forcing, fullscreen |
@@ -44,8 +49,8 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 | `src/app/clock.c` | manual media clock |
 | `src/app/stubs.c` | side-effect stubs (open-externally, explorer, audio) |
 
-Artifacts: `build\selftest\` (fixtures in `build\selftest\media\`, failure dumps
-as `fail-<ID>.png`).
+Artifacts: `build\selftest\` (fixtures in `build\selftest\media\`, see
+`doc/media-fixtures.md`, failure dumps as `fail-<ID>.png`).
 
 Every module that owns process-lifetime memory has a `*_shutdown()`;
 `shutdown_all()` calls them before exit.

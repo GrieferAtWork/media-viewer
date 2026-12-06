@@ -45,7 +45,7 @@
 | visible | the scene currently on screen |
 
 ```
-render_stage()   fill display background -> bar band -> status text   (stage only)
+render_stage()   fill display background -> bar band -> media area -> status text   (stage only)
 render_commit()  memcpy(stage -> visible) then one BitBlt to the window
 ui_invalidate()  render_resize(if needed) + render_stage + render_commit + ui_bar_repaint
 ```
@@ -92,12 +92,13 @@ visibility is not, so a bar hidden by the media rule before fullscreen does not
 stay hidden afterwards). `ui_bar_master_visible()` reads that switch alone.
 
 The composite paints the media area as everything above the band - the whole
-client area when there is no band (`never`, or fullscreen). The placeholder /
-error status text belongs to the media area, so it is drawn in either case, and
-the media area is a hard boundary: the text is clipped to it (a window barely
-taller than the band shows a truncated line instead of text running over the
-band). When the band fills the whole client area there is no media area and no
-text is drawn.
+client area when there is no band (`never`, or fullscreen). The media area belongs
+to `media.c` (`doc/media.md`): decoded pixels, centred and clipped to it, or the
+error view when a load failed. The placeholder status text is drawn there only
+when the media item contributes nothing. The text is clipped to the area (a window
+barely taller than the band shows a truncated line instead of text running over
+the band). When the band fills the whole client area there is no media area and
+nothing is drawn there.
 
 Geometry is `ui_bar_height() = dpi_scale(config bar-height, window_dpi())`, or 0
 when hidden. `ui_bar_band_height(client_h)` clamps that to the client area, so a

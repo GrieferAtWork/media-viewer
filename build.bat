@@ -74,7 +74,7 @@ if errorlevel 1 (
 )
 
 set CLFLAGS=/nologo /W3 /TC /c /O2 /Zi /D_CRT_SECURE_NO_WARNINGS /I"%STB%" /I"%PNGINC%" /I"%SVG%"
-if %DBG% equ 1 set CLFLAGS=%CLFLAGS% /MTd /D_DEBUG
+if %DBG% equ 1 set CLFLAGS=/nologo /W3 /TC /c /Zi /D_CRT_SECURE_NO_WARNINGS /I"%STB%" /I"%PNGINC%" /I"%SVG%" /MTd /D_DEBUG
 set SRCCOUNT=0
 set OBJLIST=
 set COMPILED=0
@@ -129,10 +129,16 @@ rem ---------------------------------------------------------------------------
 rem link (always; it is fast and keeps .pdb up to date)
 rem ---------------------------------------------------------------------------
 echo [link] !EXE! ^(from !SRCCOUNT! translation unit^(s^)^)
+rem The pre-built libpng/zlib .libs were built against the static release CRT
+rem (they carry "/DEFAULTLIB:LIBCMT"). The debug binary uses the static debug
+rem CRT (/MTd -> LIBCMTD), so ignoring the release defaultlib keeps one CRT
+rem and silences LNK4098.
+set LINKNODEFAULT=
+if %DBG% equ 1 set LINKNODEFAULT=/NODEFAULTLIB:LIBCMT
 set LINKCRT=
 if %DBG% equ 1 set LINKCRT=/MTd
 cl /nologo /W3 /Zi !LINKCRT! /Fe"!EXE!" !OBJLIST! ^
-   /link /DEBUG /INCREMENTAL:NO ^
+   /link /DEBUG /INCREMENTAL:NO !LINKNODEFAULT! ^
    user32.lib gdi32.lib kernel32.lib shell32.lib ole32.lib comdlg32.lib ^
    "%PNGLIB%\libpng.lib" "%PNGLIB%\zlib.lib"
 if errorlevel 1 (

@@ -35,6 +35,10 @@ void render_shutdown(void);              /* release buffer, font, status text */
 
 void render_set_status_text(const char* utf8);   /* config() owns the colours */
 
+/* The config text font (DPI scaled), for anything that draws text into the
+   stage buffer. */
+HFONT render_text_font(void);
+
 void render_stage(void);                 /* compose into the stage buffer only */
 void render_commit(void);                /* publish stage -> window, atomically */
 void render_paint(HDC dc);               /* blit the visible composite into `dc` */

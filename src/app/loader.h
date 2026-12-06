@@ -17,11 +17,11 @@
    split per format, because its capabilities differ per decoder (jpg carries
    an EXIF thumbnail, bmp does not).
 
-   The open / load_frame / close function pointers stay NULL until the actual
-   decoder exists (Phase 4: stb, Phase 8: libpng/gif, Phase 9: nanosvg,
-   Phase 11: text, Phase 13: FFmpeg). The routing and the capability flags are
-   already in effect: the loader thread dispatches on them, and the zoom,
-   preloading and streaming rules read them.
+   The open / load_frame / close entry points are NULL for handlers whose
+   decoder is not compiled in yet: stb formats and libpng decode today,
+   gif, nanosvg, text and FFmpeg arrive with their own phases. The routing and
+   the capability flags are already in effect: the loader thread dispatches on
+   them, and the zoom, preloading and streaming rules read them.
    -------------------------------------------------------------------------- */
 
 #define LOADER_FORMATS_PER_HANDLER 8

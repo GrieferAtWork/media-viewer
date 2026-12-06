@@ -6,6 +6,7 @@
 #include <string.h>
 #include "window.h"
 #include "ui_bar.h"
+#include "media.h"
 #include "config.h"
 #include "util.h"
 
@@ -141,6 +142,13 @@ static HFONT ensure_font(void)
     return g_font;
 }
 
+/* The text font every module that draws into the stage uses: config font, DPI
+   scaled. render_set_status_text and the media error view share it. */
+HFONT render_text_font(void)
+{
+    return ensure_font();
+}
+
 static void fill_band(unsigned char* dst, int w, int h, int y0, int y1,
                       unsigned char r, unsigned char g, unsigned char b)
 {
@@ -242,7 +250,12 @@ void render_stage(void)
        error text belongs to the media area either way. */
     int media_bottom = (bar_top >= 0) ? bar_top : h;
 
-    if (wide && media_bottom > 0) {
+    /* The media item owns the area above the band: its pixels, or the error
+       view that stands in for them. The status text is what shows when there
+       is no media at all. */
+    int media_painted = media_composite(g_dc_stage, g_stage, w, media_bottom);
+
+    if (!media_painted && wide && media_bottom > 0) {
         HDC dc = g_dc_stage;
         SelectObject(dc, ensure_font());
         SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));

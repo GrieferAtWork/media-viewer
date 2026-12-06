@@ -8,6 +8,7 @@
 
 #include "window.h"
 #include "render.h"
+#include "media.h"
 #include "ui_bar.h"
 #include "input.h"
 #include "config.h"
@@ -20,6 +21,7 @@
 #include "tests/test_phase1.h"
 #include "tests/test_phase2.h"
 #include "tests/test_phase3.h"
+#include "tests/test_phase4.h"
 #include "tests/fixtures.h"
 
 /* Exit codes: 0 = passed, 1 = assertion failure, 2 = bad usage/no test
@@ -46,6 +48,7 @@ static int exception_filter(DWORD code)
 /* Release everything we own before the process exits. */
 static void shutdown_all(void)
 {
+    media_shutdown();
     window_close();
     ui_bar_shutdown();
     render_shutdown();
@@ -73,6 +76,7 @@ static int run_selftest(int list, int phase, const char* only)
         register_phase1_tests();
         register_phase2_tests();
         register_phase3_tests();
+        register_phase4_tests();
 
         if (list) {
             test_list();

@@ -80,6 +80,22 @@ void buf_free(Buf* b)
     b->cap = 0;
 }
 
+/* ------------------------------------------------------------- raw blocks */
+
+/* Pixel buffers are sized from the media itself, so their allocation is
+   tracked like every other one in the project. */
+void* heap_alloc_dbg(size_t n LEAK_DBG__PARAMS)
+{
+    if (n == 0) n = 1;
+    return dbg_malloc(n, LEAK_DBG_GETFILE(), LEAK_DBG_GETLINE());
+}
+
+void* heap_alloc_zero_dbg(size_t n LEAK_DBG__PARAMS)
+{
+    if (n == 0) n = 1;
+    return dbg_calloc(n, 1, LEAK_DBG_GETFILE(), LEAK_DBG_GETLINE());
+}
+
 /* --------------------------------------------------------------- strings */
 
 char* heap_strdup_dbg(const char* s LEAK_DBG__PARAMS)

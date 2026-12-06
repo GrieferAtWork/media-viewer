@@ -29,6 +29,26 @@ int fixture_write_ppm (const char* name, int w, int h, unsigned int seed);
 int fixture_write_pgm (const char* name, int w, int h, unsigned int seed);
 int fixture_write_tga (const char* name, int w, int h, unsigned int seed);
 
+/* PNG shapes that libpng writes: 8-bit grayscale, 8-bit RGBA with a varying
+   alpha channel, and 16-bit RGB. A raw uncompressed PSD is written by hand. */
+int fixture_write_png_gray (const char* name, int w, int h, unsigned int seed);
+int fixture_write_png_alpha(const char* name, int w, int h, unsigned int seed);
+int fixture_write_png_16   (const char* name, int w, int h, unsigned int seed);
+int fixture_write_psd      (const char* name, int w, int h, unsigned int seed);
+
+/* JPEG made of flat 8x8 blocks, each block the seeded colour of its block
+   coordinate. Quality 100 means unit quantization tables and no chroma
+   subsampling, so a block survives the DCT whole; the YCbCr round trip and the
+   decoder's fixed-point IDCT still leave at most one unit per channel. */
+int fixture_write_jpg_blocks(const char* name, int w, int h, unsigned int seed, int quality);
+
+/* The alpha channel fixture_write_png_alpha stores for (x,y). */
+unsigned int fixture_alpha_at(unsigned int seed, int x, int y);
+
+/* The 16-bit sample fixture_write_png_16 stores for (x,y,channel). Reading it
+   back rounds to (sample + 128) / 256, which is not sample >> 8. */
+unsigned int fixture_png16_sample(unsigned int seed, int x, int y, int channel);
+
 /* Exact bytes: used to build truncated headers, disguised extensions and
    small text/SVG fixtures whose contents are asserted verbatim. */
 int fixture_write_raw (const char* name, const void* data, size_t len);

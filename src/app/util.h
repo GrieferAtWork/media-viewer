@@ -32,6 +32,13 @@ char* buf_take_dbg(Buf* b LEAK_DBG__PARAMS); /* NUL-terminated heap string; call
 #define buf_take(b) buf_take_dbg(b LEAK_DBG__HERE)
 void  buf_free(Buf* b);
 
+/* Raw heap blocks for pixel buffers: leak-tracked like every other
+   allocation in the project, NULL on failure. */
+void* heap_alloc_dbg(size_t n LEAK_DBG__PARAMS);
+#define heap_alloc(n) heap_alloc_dbg(n LEAK_DBG__HERE)
+void* heap_alloc_zero_dbg(size_t n LEAK_DBG__PARAMS);
+#define heap_alloc_zero(n) heap_alloc_zero_dbg(n LEAK_DBG__HERE)
+
 char* heap_strdup_dbg(const char* s LEAK_DBG__PARAMS);
 #define heap_strdup(s) heap_strdup_dbg(s LEAK_DBG__HERE)
 char* heap_dup_n_dbg(const char* s, size_t n LEAK_DBG__PARAMS);

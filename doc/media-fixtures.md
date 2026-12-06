@@ -1,0 +1,47 @@
+# Self-test fixtures (`src/app/tests/fixtures.c`)
+
+`fixtures_prepare()` writes every file into `build\selftest\media\` before the
+first assertion runs. Nothing is read from disk to know what a fixture contains:
+the expected pixels come from the same seed function the writer used.
+
+## Seeded pixels
+
+```c
+fixture_expected_pixel(seed, x, y, &r, &g, &b, &a)
+    r = (x*31 + y*17 + seed)      & 0xFF
+    g = (x*7  + y*11 + seed*3)    & 0xFF
+    b = (x*13 + y*5  + seed*5)    & 0xFF
+    a = 255
+```
+Values below 16 are pushed up, so no fixture is ever near-black.
+`fixture_alpha_at(seed,x,y) = (x*5 + y*3 + seed*11) & 0xFF` and
+`fixture_png16_sample(seed,x,y,ch) = ((v & 0xFF) % 127 << 8) | 0xFF`, whose low
+byte is 0xFF - rounding and truncating therefore always differ, which is what
+T4.9 asserts.
+
+## Files
+
+| name | shape | writer | used by |
+|---|---|---|---|
+| `seed8.png/bmp/jpg/ppm/pgm/tga` | 8x8, seed 1 | stb writers (`stb_image_write.h`) | T3.x, T4.1, T4.4, T4.5, T4.6 |
+| `seed64.png` | 64x64, seed 7 | libpng | T4.3, source of `truncated.png` |
+| `blocks32.jpg` | 32x32 of flat 8x8 blocks, seed 2, quality 100 | stb JPEG writer | T4.2 |
+| `gray8.png` | 8x8, 8-bit gray, seed 1 | libpng | T4.7 |
+| `alpha8.png` | 8x8 RGBA, per-pixel alpha, seed 4 | libpng | T4.8 |
+| `sample16.png` | 8x8, 16-bit RGB, seed 5 | libpng | T4.9 |
+| `sample.psd` | 12x9, three uncompressed 8-bit planes (R,G,B), seed 6 | hand-written header + planes | T4.10 |
+| `dot.png` | 1x1, seed 3 | libpng | T4.12 |
+| `huge.ppm` | 8000x2000, seed 9 | hand-written P6 | T4.12 |
+| `truncated.png` | first 40 bytes of `seed64.png` | raw copy | T4.11, T4.13 |
+| `square.svg`, `notes.txt` | 12x9 svg / mixed line endings | text | T3.x |
+| `clip.mp4/mkv/avi/flv/mov`, `png_named_as_txt.txt` | header-only containers | raw bytes | T3.x |
+| `empty.png` (0 B), `truncated_bmp.bmp` ("BMx"), `truncated_gif.gif` (6 B), `one_byte.ppm`, `mystery.dat` | deliberately broken | raw bytes | T3.x, T4.11 |
+
+JPEG is the only lossy fixture. Flat blocks at quality 100 mean unit quantization
+tables and no chroma subsampling, so a block survives the DCT intact; the YCbCr
+round trip and the decoder's fixed-point IDCT still leave at most one unit per
+channel, which T4.2 allows and T4.2 also checks that every decoded block is
+uniform.
+
+`fixture_decode_rgba(path, &w, &h)` decodes any fixture back to RGBA through stb
+(caller frees); it exists for tests that need the bytes, not the media engine.

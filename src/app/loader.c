@@ -6,36 +6,43 @@
 
 #include "loader.h"
 #include "mediatype.h"
+#include "dec_stb.h"
+#include "dec_png.h"
 
 /* --------------------------------------------------------------------------
    One struct per handler. This table is the whole loader: routing, capability
-   flags and the "which formats exist" answer all come from it. stb is split
-   into one handler per decoder, so a capability never has to be shared by
-   formats that do not actually have it.
+   flags, the "which formats exist" answer and the decoder entry points all come
+   from it. stb is split into one handler per decoder, so a capability never has
+   to be shared by formats that do not actually have it - the entry points are
+   shared, the flags are not.
+
+   A handler whose decoder is not compiled in yet has NULL entry points; the
+   loader reports it as "not ready" and the media engine shows a technical
+   message instead of pixels.
    -------------------------------------------------------------------------- */
 
 static const Loader g_loaders[] = {
     /* name          kind        formats                     anim thumb raster fullres preload */
     { "stb bmp",     KIND_IMAGE, { FMT_BMP,  FMT_UNKNOWN },
-      0, 0, 0, 1, 1, NULL, NULL, NULL },
+      0, 0, 0, 1, 1, dec_stb_open, dec_stb_load_frame, dec_stb_close },
 
     { "stb jpg",     KIND_IMAGE, { FMT_JPG,  FMT_UNKNOWN },
-      0, 1, 0, 1, 1, NULL, NULL, NULL },   /* EXIF thumbnail */
+      0, 1, 0, 1, 1, dec_stb_open, dec_stb_load_frame, dec_stb_close },   /* EXIF thumbnail */
 
     { "stb tga",     KIND_IMAGE, { FMT_TGA,  FMT_UNKNOWN },
-      0, 0, 0, 1, 1, NULL, NULL, NULL },
+      0, 0, 0, 1, 1, dec_stb_open, dec_stb_load_frame, dec_stb_close },
 
     { "stb psd",     KIND_IMAGE, { FMT_PSD,  FMT_UNKNOWN },
-      0, 1, 0, 1, 1, NULL, NULL, NULL },   /* embedded PSD thumbnail */
+      0, 1, 0, 1, 1, dec_stb_open, dec_stb_load_frame, dec_stb_close },   /* embedded PSD thumbnail */
 
     { "stb ppm",     KIND_IMAGE, { FMT_PPM,  FMT_UNKNOWN },
-      0, 0, 0, 1, 1, NULL, NULL, NULL },
+      0, 0, 0, 1, 1, dec_stb_open, dec_stb_load_frame, dec_stb_close },
 
     { "stb pgm",     KIND_IMAGE, { FMT_PGM,  FMT_UNKNOWN },
-      0, 0, 0, 1, 1, NULL, NULL, NULL },
+      0, 0, 0, 1, 1, dec_stb_open, dec_stb_load_frame, dec_stb_close },
 
     { "libpng",      KIND_IMAGE, { FMT_PNG,  FMT_UNKNOWN },
-      1, 0, 0, 1, 1, NULL, NULL, NULL },
+      1, 0, 0, 1, 1, dec_png_open, dec_png_load_frame, dec_png_close },
 
     { "stb gif",     KIND_IMAGE, { FMT_GIF,  FMT_UNKNOWN },
       1, 0, 0, 1, 1, NULL, NULL, NULL },

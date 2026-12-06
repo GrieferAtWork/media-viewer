@@ -38,11 +38,13 @@ off, all frames are kept in memory; when it is on, only `first`+`current`+`next`
 are kept and looping re-parses frames from the file. Seeking uses that same
 cache when it is there, and re-computes when it is not.
 
-`open` / `load_frame` / `close` are `NULL` for every handler: the registry
-exists, the decoders come in later phases. `loader_decoder_ready()` reports
-whether a handler is wired up. `load_frame` takes no frame index - addressing
-frames is an animation decision, and no animation API is defined before Phase 8.
-Until then a handler produces exactly one frame.
+The six stb handlers and `libpng` are wired (`dec_stb_*`, `dec_png_*` - see
+`doc/decoders.md`). `gif`, `nanosvg`, `ffmpeg` and the text handler still have
+`NULL` entry points; `loader_decoder_ready()` reports whether a handler is wired,
+and the media engine turns a missing decoder into an error message instead of
+pixels. `load_frame` takes no frame index - addressing frames is an animation
+decision, and no animation API is defined before Phase 8. Until then a handler
+produces exactly one frame.
 
 ## API
 
@@ -68,7 +70,8 @@ in a handler's `formats[]` (or a new handler struct).
 ## Tests
 
 T3.6 registry routing (every format maps to exactly one handler, none for
-unknown; handlers are split per decoder) · T3.7 capabilities match the UI rules.
-The "all 14 supported formats are claimed" count is not asserted separately - it
-is printed in T3.6's failure message when `loader_registry_consistent()` reports a
-gap or a double claim.
+unknown; handlers are split per decoder) · T3.7 capabilities match the UI rules ·
+T4.14 the handlers whose formats decode are exactly the wired ones. The "all 14
+supported formats are claimed" count is not asserted separately - it is printed in
+T3.6's failure message when `loader_registry_consistent()` reports a gap or a
+double claim.

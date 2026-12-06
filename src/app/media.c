@@ -1,0 +1,368 @@
+#include "definc.h"
+//
+
+#include "media.h"
+
+#include <string.h>
+
+#include "window.h"
+#include "render.h"
+#include "ui_bar.h"
+#include "input.h"
+#include "config.h"
+#include "util.h"
+#include "image.h"
+#include "loader.h"
+#include "mediatype.h"
+
+/* --------------------------------------------------------------------------
+   One media item at a time: its decoded pixels or the reason it has none.
+
+   Decoding is synchronous here - the loader thread and the "keep the previous
+   media visible while a new one loads" rule arrive with the async phase. What
+   is fixed by this module is the shape of the result: full-resolution RGBA on
+   the heap, or a textual error that the composite renders where the media would
+   have been.
+   -------------------------------------------------------------------------- */
+
+static Image     g_item;                /* the pixels currently displayed      */
+static char*     g_path    = NULL;
+static MediaFormat g_format = FMT_UNKNOWN;
+static MediaKind   g_kind   = KIND_UNKNOWN;
+
+static int       g_rect_x0 = 0, g_rect_y0 = 0;
+static int       g_rect_x1 = 0, g_rect_y1 = 0;
+
+static HWND      g_open_btn = NULL;
+
+const char*  media_current_path(void) { return g_path; }
+const Image* media_image(void)        { return &g_item; }
+const char*  media_error_text(void)   { return g_item.source_error; }
+int          media_has_pixels(void)   { return image_is_valid(&g_item); }
+MediaFormat  media_format(void)       { return g_format; }
+MediaKind    media_kind(void)         { return g_kind; }
+HWND         media_open_button(void)  { return g_open_btn; }
+
+void media_image_size(int* w, int* h)
+{
+    if (w) *w = g_item.w;
+    if (h) *h = g_item.h;
+}
+
+void media_display_rect(int* x0, int* y0, int* x1, int* y1)
+{
+    if (x0) *x0 = g_rect_x0;
+    if (y0) *y0 = g_rect_y0;
+    if (x1) *x1 = g_rect_x1;
+    if (y1) *y1 = g_rect_y1;
+}
+
+/* The message travels in the media item's own error slot, which is also the
+    Image's `source_error`: one string, cleared with the pixels. */
+static void note_error(const char* fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    char* msg = heap_format_v(fmt, ap);
+    va_end(ap);
+
+    image_note_error(&g_item, "%s", msg);
+    free(msg);
+}
+
+/* A decoder reports its failure in the thread's last-error slot. */
+static void note_decoder_error(const char* fallback)
+{
+    const char* msg = util_last_error();
+    note_error("%s", msg && msg[0] ? msg : fallback);
+}
+
+void media_clear(void)
+{
+    image_free(&g_item);
+    error_clear(&g_path);
+    g_format = FMT_UNKNOWN;
+    g_kind   = KIND_UNKNOWN;
+    g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
+
+    if (g_open_btn) ShowWindow(g_open_btn, SW_HIDE);
+
+    ui_bar_media_loaded(0);
+    ui_bar_media_animated(0);
+}
+
+int media_load(const char* path)
+{
+    media_clear();
+
+    if (!path || !path[0]) {
+        note_error("no media file was given");
+        ui_bar_media_loaded(1);
+        return 0;
+    }
+
+    g_path = heap_strdup(path);
+
+    MediaProbe probe;
+    if (!mediatype_probe_file(path, &probe)) {
+        note_error("%s", mediatype_error_text(&probe));
+        mediatype_probe_free(&probe);
+        ui_bar_media_loaded(1);
+        return 0;
+    }
+
+    g_format = probe.format;
+    g_kind   = probe.kind;
+
+    const Loader* loader = loader_for_probe(&probe);
+    if (!loader) {
+        note_error("no media handler covers %s (\"%s\")",
+                   mediatype_format_name(probe.format), path);
+    } else if (!loader_decoder_ready(loader)) {
+        note_error("%s has no decoder yet (handler %s)",
+                   mediatype_format_name(probe.format), loader->name);
+    } else {
+        LoaderCtx* ctx = NULL;
+        if (!loader->open(path, &probe, &ctx)) {
+            note_decoder_error("the handler could not open the file");
+        } else {
+            unsigned char* rgba = NULL;
+            int w = 0, h = 0;
+            if (!loader->load_frame(ctx, &rgba, &w, &h)) {
+                note_decoder_error("the decoder produced no pixels");
+            } else if (!image_set(&g_item, w, h, 4, rgba)) {
+                note_decoder_error("the decoder produced an unusable image");
+            }
+            loader->close(ctx);
+        }
+    }
+
+    mediatype_probe_free(&probe);
+
+    ui_bar_media_loaded(1);
+    ui_bar_media_animated(0);
+
+    return media_has_pixels();
+}
+
+/* -------------------------------------------------------------- the error view */
+
+static void ensure_open_button(void)
+{
+    if (g_open_btn) return;
+
+    HWND parent = window_handle();
+    if (!parent) return;
+
+    int cid = ui_control_alloc_id("open-externally");
+
+    g_open_btn = CreateWindowExW(0, L"BUTTON", L"Open Externally",
+                                 WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+                                 0, 0, 1, 1, parent,
+                                 (HMENU)(UINT_PTR)cid, NULL, NULL);
+    if (!g_open_btn) {
+        util_set_error("could not create the open-externally control (error %lu)",
+                       GetLastError());
+        return;
+    }
+
+    ui_register_control("open-externally", g_open_btn, cid, CMD_OPEN_EXTERNALLY);
+}
+
+typedef struct TextLine { int start; int end; } TextLine;
+
+/* Greedy word wrap: whole words are kept on one line as long as they fit; a
+   single word wider than the area is cut at the edge. Returns the line count. */
+static int wrap_lines(const wchar_t* wide, int len, HDC dc, int max_width, TextLine* lines)
+{
+    int n = 0;
+    int i = 0;
+
+    while (i < len) {
+        while (i < len && (wide[i] == L' ' || wide[i] == L'\n')) ++i;
+        if (i >= len) break;
+
+        int line_start = i;
+        int line_end   = i;
+
+        while (i < len && wide[i] != L'\n') {
+            /* Spaces between words: skipping them here keeps `i` ahead of the
+               word end, so the scan below always starts on a non-space char. */
+            while (i < len && wide[i] == L' ') ++i;
+            if (i >= len || wide[i] == L'\n') break;
+
+            int j = i;
+            while (j < len && wide[j] != L' ' && wide[j] != L'\n') ++j;
+
+            SIZE ext;
+            GetTextExtentPoint32W(dc, wide + line_start, j - line_start, &ext);
+
+            if (ext.cx <= max_width) {
+                line_end = j;
+                i = j;
+            } else {
+                if (line_end == line_start) {
+                    /* The first word does not fit: cut it where the text ends. */
+                    int k = line_start;
+                    while (k < len) {
+                        SIZE cut;
+                        GetTextExtentPoint32W(dc, wide + line_start, k - line_start, &cut);
+                        if (cut.cx > max_width) break;
+                        ++k;
+                    }
+                    line_end = k > line_start ? k : line_start + 1;
+                }
+                break;
+            }
+        }
+
+        lines[n].start = line_start;
+        lines[n].end   = line_end;
+        ++n;
+        i = line_end + 1;
+    }
+    return n;
+}
+
+static void draw_error_view(HDC dc, unsigned char* stage, int area_w, int area_h)
+{
+    const Config* c = config();
+    int dpi  = (int)window_dpi();
+    int pad  = dpi_scale(c->bar_pad, dpi);
+
+    wchar_t* wide = wide_from_utf8(media_error_text());
+    if (!wide) return;
+
+    int len = (int)wcslen(wide);
+    if (len <= 0) { free(wide); return; }
+
+    int max_line = area_w - 2 * pad;
+    if (max_line < 8) max_line = 8;
+
+    TextLine* lines = (TextLine*)heap_alloc((size_t)(len + 1) * sizeof(TextLine));
+    if (!lines) { free(wide); return; }
+
+    int line_count = wrap_lines(wide, len, dc, max_line, lines);
+    if (line_count <= 0) {
+        free(lines);
+        free(wide);
+        return;
+    }
+
+    SIZE measure;
+    GetTextExtentPoint32W(dc, L"W", 1, &measure);
+    int line_h  = measure.cy;
+    int gap     = line_h / 2;
+    int block_h = line_count * line_h + (line_count - 1) * gap;
+
+    int bw = dpi_scale(c->button_w, dpi);
+    int bh = dpi_scale(c->button_h, dpi);
+    if (bw > area_w) bw = area_w;
+    if (bh > area_h) bh = area_h;
+    if (bw < 1) bw = 1;
+    if (bh < 1) bh = 1;
+
+    int block_top = (area_h - block_h - gap - bh) / 2;
+    if (block_top < 0) block_top = 0;
+
+    SelectObject(dc, render_text_font());
+    SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
+    SetBkMode(dc, TRANSPARENT);
+
+    /* Text and the button never leave the media area. */
+    SelectClipRgn(dc, NULL);
+    IntersectClipRect(dc, 0, 0, area_w, area_h);
+
+    for (int i = 0; i < line_count; ++i) {
+        SIZE ext;
+        GetTextExtentPoint32W(dc, wide + lines[i].start, lines[i].end - lines[i].start, &ext);
+        int x = (area_w - ext.cx) / 2;
+        if (x < 0) x = 0;
+        TextOutW(dc, x, block_top + i * (line_h + gap), wide + lines[i].start, lines[i].end - lines[i].start);
+    }
+
+    int button_top = block_top + block_h + gap;
+    if (button_top + bh > area_h) button_top = area_h - bh;
+    if (button_top < 0) button_top = 0;
+
+    ensure_open_button();
+    if (g_open_btn) {
+        SendMessageW(g_open_btn, WM_SETFONT, (WPARAM)render_text_font(), TRUE);
+        ShowWindow(g_open_btn, SW_SHOW);
+        SetWindowPos(g_open_btn, NULL, (area_w - bw) / 2, button_top, bw, bh, SWP_NOZORDER);
+    }
+
+    SelectClipRgn(dc, NULL);
+
+    free(lines);
+    free(wide);
+}
+
+/* ---------------------------------------------------------------- composite */
+
+static void blit_image(const Image* im, unsigned char* stage, int stage_w,
+                       int origin_x, int origin_y, int x0, int y0, int x1, int y1)
+{
+    for (int y = y0; y < y1; ++y) {
+        const unsigned char* src = im->rgba + ((size_t)(y - origin_y) * (size_t)im->w
+                                              + (size_t)(x0 - origin_x)) * 4;
+        unsigned char* dst = stage + ((size_t)y * (size_t)stage_w + (size_t)x0) * 4;
+
+        for (int x = x0; x < x1; ++x) {
+            dst[0] = src[2];      /* BGRA */
+            dst[1] = src[1];
+            dst[2] = src[0];
+            dst[3] = 0xFF;
+            src += 4;
+            dst += 4;
+        }
+    }
+}
+
+int media_composite(HDC dc, unsigned char* stage, int client_w, int media_bottom)
+{
+    if (!dc || !stage || client_w <= 0 || media_bottom <= 0) return 0;
+    int area_h = media_bottom;
+
+    if (media_has_pixels()) {
+        const Image* im = &g_item;
+
+        int origin_x = (client_w - im->w) / 2;
+        int origin_y = (area_h - im->h) / 2;
+
+        int x0 = origin_x > 0 ? origin_x : 0;
+        int y0 = origin_y > 0 ? origin_y : 0;
+        int x1 = origin_x + im->w < client_w ? origin_x + im->w : client_w;
+        int y1 = origin_y + im->h < area_h ? origin_y + im->h : area_h;
+
+        if (x1 > x0 && y1 > y0) {
+            blit_image(im, stage, client_w, origin_x, origin_y, x0, y0, x1, y1);
+            g_rect_x0 = x0; g_rect_y0 = y0;
+            g_rect_x1 = x1; g_rect_y1 = y1;
+        } else {
+            g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
+        }
+
+        if (g_open_btn) ShowWindow(g_open_btn, SW_HIDE);
+        return 1;
+    }
+
+    if (media_error_text() && media_error_text()[0]) {
+        draw_error_view(dc, stage, client_w, area_h);
+        g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
+        return 1;
+    }
+
+    if (g_open_btn) ShowWindow(g_open_btn, SW_HIDE);
+    return 0;
+}
+
+void media_shutdown(void)
+{
+    media_clear();
+    if (g_open_btn) {
+        ui_forget_control("open-externally");
+        DestroyWindow(g_open_btn);
+        g_open_btn = NULL;
+    }
+}

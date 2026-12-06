@@ -652,10 +652,24 @@ static void t3_7_handler_capabilities(void)
     expect(txt && txt->supports_animation == 0, "text is flagged as animated");
     expect(txt && txt->keep_full_resolution == 0, "text keeps a bitmap in memory");
 
-    /* No decoder is wired up yet (that is Phase 4+), and the app says so. */
-    for (int i = 0; i < loader_count(); ++i)
-        expect(loader_decoder_ready(loader_at(i)) == 0,
-               "handler %s reports a ready decoder before Phase 4", loader_at(i)->name);
+    /* Handlers whose decoders are compiled in report as ready: the stb and
+       libpng still-image paths. The gif, svg, text and video handlers are
+       registered but have no decoder entry points yet. */
+    for (int i = 0; i < loader_count(); ++i) {
+        const Loader* l = loader_at(i);
+        int wired = 0;
+        for (int f = 0; f < LOADER_FORMATS_PER_HANDLER && l->formats[f] != FMT_UNKNOWN; ++f)
+            if (l->formats[f] == FMT_BMP || l->formats[f] == FMT_JPG ||
+                l->formats[f] == FMT_PNG || l->formats[f] == FMT_TGA ||
+                l->formats[f] == FMT_PSD || l->formats[f] == FMT_PPM ||
+                l->formats[f] == FMT_PGM)
+                wired = 1;
+
+        expect(loader_decoder_ready(l) == wired,
+               "handler %s reports %s, expected %s", l->name,
+               loader_decoder_ready(l) ? "a decoder" : "no decoder",
+               wired ? "a decoder" : "no decoder");
+    }
 }
 
 /* --------------------------------------------------- T3.8 real fixture files */

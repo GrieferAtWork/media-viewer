@@ -7,14 +7,18 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <setjmp.h>
 
 #include "../util.h"
 
-#define STB_IMAGE_IMPLEMENTATION
+/* Declarations only: dec_stb.c carries the STB_IMAGE_IMPLEMENTATION and
+   util.c carries the stb_image_write implementation. */
 #include "../../external/stb/stb_image.h"
-
-/* Declarations only: util.c carries the stb_image_write implementation. */
 #include "../../external/stb/stb_image_write.h"
+
+/* libpng is linked into the executable, and it is the only writer that can
+   emit the PNG shapes the decoder tests need (grayscale, 16-bit, alpha). */
+#include "../../external/libpng/include/png.h"
 
 /* The seed-driven pixel function: writers and assertions both use it, so a
    fixture's expected pixels can be computed without reading the file. */
@@ -109,23 +113,24 @@ int fixture_write_jpg(const char* name, int w, int h, unsigned int seed, int qua
 /* P6 binary PPM */
 int fixture_write_ppm(const char* name, int w, int h, unsigned int seed)
 {
+    if (w <= 0 || h <= 0) return 0;
+
+    unsigned char* rgb = (unsigned char*)malloc((size_t)w * h * 3);
+    if (!rgb) return 0;
+    fill_rgb(w, h, rgb, seed);
+
     Buf b; buf_init(&b);
     char hdr[64];
     int n = _snprintf(hdr, sizeof(hdr), "P6\n%d %d\n255\n", w, h);
+    buf_reserve(&b, (size_t)n + (size_t)w * h * 3);
     buf_append(&b, hdr, (size_t)n);
-
-    for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x) {
-            int r, g, bl, a;
-            fixture_expected_pixel(seed, x, y, &r, &g, &bl, &a);
-            unsigned char px[3] = { (unsigned char)r, (unsigned char)g, (unsigned char)bl };
-            buf_append(&b, px, 3);
-        }
+    buf_append(&b, rgb, (size_t)w * h * 3);
 
     char* path = fixture_path(name);
     int ok = heap_write_file(path, b.data, b.len);
     buf_free(&b);
     free(path);
+    free(rgb);
     return ok;
 }
 
@@ -179,6 +184,231 @@ int fixture_write_tga(const char* name, int w, int h, unsigned int seed)
     if (!ok) util_set_error("stbi_write_tga failed for %s", path);
     free(path);
     free(rgba);
+    return ok;
+}
+
+/* libpng write helper: `data` is w*h*channels*(bit_depth/8) bytes, row-major,
+   top row first, in PNG's own big-endian sample order. */
+static int write_png_libpng(const char* path, int w, int h, int color_type,
+                            int bit_depth, const unsigned char* data)
+{
+    png_structp png = png_create_write_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
+    if (!png) {
+        util_set_error("libpng could not create a write struct for %s", path);
+        return 0;
+    }
+
+    png_infop info = png_create_info_struct(png);
+    if (!info) {
+        png_destroy_write_struct(&png, NULL);
+        util_set_error("libpng could not create the PNG info struct for %s", path);
+        return 0;
+    }
+
+    FILE* f = fopen(path, "wb");
+    if (!f) {
+        png_destroy_write_struct(&png, &info);
+        util_set_error("could not write %s", path);
+        return 0;
+    }
+
+    if (setjmp(png_jmpbuf(png))) {
+        fclose(f);
+        png_destroy_write_struct(&png, &info);
+        util_set_error("libpng failed to write %s", path);
+        return 0;
+    }
+
+    png_init_io(png, f);
+    png_set_IHDR(png, info, (png_uint_32)w, (png_uint_32)h, bit_depth, color_type,
+                 PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
+
+    /* png_write_png only re-emits IDAT that already exists in the info struct;
+       a fresh image has to go through png_write_image row by row, and that
+       requires the header to be written first. */
+    int channels = 1;
+    if (color_type == PNG_COLOR_TYPE_GRAY_ALPHA) channels = 2;
+    else if (color_type == PNG_COLOR_TYPE_RGB)   channels = 3;
+    else if (color_type == PNG_COLOR_TYPE_RGBA)  channels = 4;
+
+    size_t row_bytes = ((size_t)w * (size_t)channels * (size_t)bit_depth + 7) / 8;
+
+    png_bytep* rows = (png_bytep*)malloc((size_t)h * sizeof(png_bytep));
+    if (!rows) {
+        fclose(f);
+        png_destroy_write_struct(&png, &info);
+        util_set_error("out of memory for the row table of %s", path);
+        return 0;
+    }
+    for (int y = 0; y < h; ++y) rows[y] = (png_bytep)(data + (size_t)y * row_bytes);
+
+    png_write_info(png, info);
+    png_write_image(png, rows);
+    png_write_end(png, NULL);
+
+    free(rows);
+
+    fclose(f);
+    png_destroy_write_struct(&png, &info);
+    return 1;
+}
+
+static unsigned int gray_of(int r, int g, int b)
+{
+    return (unsigned int)((r * 299 + g * 587 + b * 114) / 1000);
+}
+
+int fixture_write_png_gray(const char* name, int w, int h, unsigned int seed)
+{
+    if (w <= 0 || h <= 0) return 0;
+    unsigned char* px = (unsigned char*)malloc((size_t)w * h);
+    if (!px) return 0;
+
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            int r, g, b, a;
+            fixture_expected_pixel(seed, x, y, &r, &g, &b, &a);
+            px[(size_t)y * w + x] = (unsigned char)gray_of(r, g, b);
+        }
+
+    char* path = fixture_path(name);
+    int ok = write_png_libpng(path, w, h, PNG_COLOR_TYPE_GRAY, 8, px);
+    free(path);
+    free(px);
+    return ok;
+}
+
+/* RGBA with an alpha channel that varies per pixel: (x*5 + y*3 + seed*11) & 0xFF. */
+unsigned int fixture_alpha_at(unsigned int seed, int x, int y)
+{
+    return (unsigned int)(x * 5 + y * 3 + seed * 11u) & 0xFFu;
+}
+
+int fixture_write_png_alpha(const char* name, int w, int h, unsigned int seed)
+{
+    if (w <= 0 || h <= 0) return 0;
+    unsigned char* px = (unsigned char*)malloc((size_t)w * h * 4);
+    if (!px) return 0;
+
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            int r, g, b, a;
+            fixture_expected_pixel(seed, x, y, &r, &g, &b, &a);
+            unsigned char* p = px + ((size_t)y * w + x) * 4;
+            p[0] = (unsigned char)r;
+            p[1] = (unsigned char)g;
+            p[2] = (unsigned char)b;
+            p[3] = (unsigned char)fixture_alpha_at(seed, x, y);
+        }
+
+    char* path = fixture_path(name);
+    int ok = write_png_rgba(path, w, h, px);
+    free(path);
+    free(px);
+    return ok;
+}
+
+/* 16-bit samples are written in PNG's big-endian order, and are chosen so that
+   rounding (sample + 128) / 256 differs from the low byte: the decoder must
+   round, not truncate. */
+unsigned int fixture_png16_sample(unsigned int seed, int x, int y, int channel)
+{
+    unsigned int v = (unsigned int)(x * 31 + y * 17 + seed * (unsigned int)(channel + 1)) & 0xFFu;
+    v %= 127u;
+    return (v << 8) | 0xFFu;
+}
+
+int fixture_write_png_16(const char* name, int w, int h, unsigned int seed)
+{
+    if (w <= 0 || h <= 0) return 0;
+    unsigned char* px = (unsigned char*)malloc((size_t)w * h * 6);
+    if (!px) return 0;
+
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            unsigned char* p = px + ((size_t)y * w + x) * 6;
+            for (int ch = 0; ch < 3; ++ch) {
+                unsigned int s = fixture_png16_sample(seed, x, y, ch);
+                p[ch * 2 + 0] = (unsigned char)(s >> 8);
+                p[ch * 2 + 1] = (unsigned char)(s & 0xFFu);
+            }
+        }
+
+    char* path = fixture_path(name);
+    int ok = write_png_libpng(path, w, h, PNG_COLOR_TYPE_RGB, 16, px);
+    free(path);
+    free(px);
+    return ok;
+}
+
+/* Minimal uncompressed (compression 0) PSD: three 8-bit planes, R then G then B. */
+static void put_be32(Buf* b, unsigned int v)
+{
+    unsigned char d[4] = { (unsigned char)(v >> 24), (unsigned char)(v >> 16),
+                           (unsigned char)(v >> 8),  (unsigned char)(v) };
+    buf_append(b, d, 4);
+}
+
+static void put_be16(Buf* b, unsigned int v)
+{
+    unsigned char d[2] = { (unsigned char)(v >> 8), (unsigned char)(v) };
+    buf_append(b, d, 2);
+}
+
+int fixture_write_psd(const char* name, int w, int h, unsigned int seed)
+{
+    if (w <= 0 || h <= 0) return 0;
+
+    Buf b; buf_init(&b);
+
+    buf_append(&b, "8BPS", 4);
+    put_be16(&b, 1);            /* version 1 */
+    buf_append(&b, "\0\0\0\0\0\0", 6);  /* reserved */
+    put_be16(&b, 3);            /* channels: R, G, B */
+    put_be32(&b, (unsigned int)h);
+    put_be32(&b, (unsigned int)w);
+    put_be16(&b, 8);            /* bit depth */
+    put_be16(&b, 3);            /* RGB colour mode */
+    put_be32(&b, 0);            /* colour-mode data */
+    put_be32(&b, 0);            /* image resources */
+    put_be32(&b, 0);            /* reserved data */
+    put_be16(&b, 0);            /* uncompressed */
+
+    for (int ch = 0; ch < 3; ++ch)
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                int r, g, bl, a;
+                fixture_expected_pixel(seed, x, y, &r, &g, &bl, &a);
+                unsigned char v = (unsigned char)(ch == 0 ? r : (ch == 1 ? g : bl));
+                buf_append(&b, &v, 1);
+            }
+
+    char* path = fixture_path(name);
+    int ok = heap_write_file(path, b.data, b.len);
+    buf_free(&b);
+    free(path);
+    if (!ok) util_set_error("could not write PSD fixture %s", path);
+    return ok;
+}
+
+int fixture_write_jpg_blocks(const char* name, int w, int h, unsigned int seed, int quality)
+{
+    if (w <= 0 || h <= 0) return 0;
+    unsigned char* rgb = (unsigned char*)malloc((size_t)w * h * 3);
+    if (!rgb) return 0;
+
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            int r, g, b, a;
+            fixture_expected_pixel(seed, x / 8, y / 8, &r, &g, &b, &a);
+            size_t i = ((size_t)y * w + x) * 3;
+            rgb[i] = (unsigned char)r; rgb[i + 1] = (unsigned char)g; rgb[i + 2] = (unsigned char)b;
+        }
+
+    char* path = fixture_path(name);
+    int ok = write_jpg_rgb(path, w, h, rgb, quality) != 0;
+    free(path);
+    free(rgb);
     return ok;
 }
 
@@ -238,6 +468,29 @@ void fixtures_prepare(void)
     fixture_write_pgm("seed8.pgm",  8, 8, 1);
     fixture_write_tga("seed8.tga",  8, 8, 1);
     fixture_write_png("seed64.png", 64, 64, 7);
+
+    /* Phase 4 decoder fixtures: one per still format, in the shape each
+       decoder has to handle (flat JPEG blocks, grayscale, alpha, 16-bit). */
+    /* Quality 100 gives unit quantization tables and no chroma subsampling, so
+       a flat 8x8 block survives the DCT and the YCbCr round trip exactly. */
+    fixture_write_jpg_blocks("blocks32.jpg", 32, 32, 2, 100);
+    fixture_write_png_gray("gray8.png",  8, 8, 1);
+    fixture_write_png_alpha("alpha8.png", 8, 8, 4);
+    fixture_write_png_16("sample16.png", 8, 8, 5);
+    fixture_write_psd("sample.psd", 12, 9, 6);
+    fixture_write_png("dot.png", 1, 1, 3);
+    fixture_write_ppm("huge.ppm", 8000, 2000, 9);
+
+    /* A PNG cut in the middle of its image data: libpng's own message is what
+       the error view must show. */
+    {
+        char* p = fixture_path("seed64.png");
+        size_t len = 0;
+        char* data = heap_read_file(p, &len);
+        if (data && len > 40) fixture_write_raw("truncated.png", data, 40);
+        free(data);
+        free(p);
+    }
 
     /* Phase 3 fixtures: contents known verbatim, so the media-type probe can
        be asserted against them without any decoding. */
