@@ -50,7 +50,7 @@ struct Audio {
 bool audio_open(Audio *a, const Ffmpeg *ff, AVFormatContext *fmt, int stream,
                 int64_t start_offset_ms, float volume);
 bool audio_active(const Audio *a);
-bool audio_decode(Audio *a, AVPacket *pkt);
+bool audio_decode(Audio *a, const AVPacket *pkt);
 int  audio_queued_buffers(const Audio *a);
 uint64_t audio_samples_played(const Audio *a);
 void audio_pause(Audio *a);

@@ -69,6 +69,10 @@ typedef struct Ffmpeg {
  * relative to the current directory. */
 bool locate_ffmpeg_bin(wchar_t *out, size_t out_cap, const wchar_t *override);
 bool load_ffmpeg(Ffmpeg *ff, const wchar_t *bindir);
+
+/* Decoder context opened for `stream` of `fmt`; NULL on failure. */
+AVCodecContext *open_decoder(const Ffmpeg *ff, const AVFormatContext *fmt, int stream);
+
 void ff_error(const Ffmpeg *ff, int code);
 
 #endif /* FFMPEG_POC_FFMPEG_H */

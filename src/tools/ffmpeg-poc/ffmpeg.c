@@ -122,6 +122,27 @@ bool load_ffmpeg(Ffmpeg *ff, const wchar_t *bindir)
     return true;
 }
 
+AVCodecContext *open_decoder(const Ffmpeg *ff, const AVFormatContext *fmt, int stream)
+{
+    const AVCodec *codec = ff->avcodec_find_decoder(fmt->streams[stream]->codecpar->codec_id);
+    if (!codec) {
+        printf("[error] no decoder for stream %d (codec id %d)\n",
+               stream, (int)fmt->streams[stream]->codecpar->codec_id);
+        return NULL;
+    }
+
+    AVCodecContext *ctx = ff->avcodec_alloc_context3(codec);
+    if (!ctx ||
+        ff->avcodec_parameters_to_context(ctx, fmt->streams[stream]->codecpar) < 0 ||
+        ff->avcodec_open2(ctx, codec, NULL) < 0) {
+        printf("[error] could not open the decoder for stream %d\n", stream);
+        if (ctx) ff->avcodec_free_context(&ctx);
+        return NULL;
+    }
+    printf("[info] stream %d decoded by %s\n", stream, codec->name);
+    return ctx;
+}
+
 void ff_error(const Ffmpeg *ff, int code)
 {
     char buf[128] = "";

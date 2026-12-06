@@ -108,30 +108,17 @@ bool audio_open(Audio *a, const Ffmpeg *ff, AVFormatContext *fmt, int stream,
     a->drop_before_pts = AV_NOPTS_VALUE;
     if (stream < 0) { printf("[info] no audio stream\n"); return true; }
 
-    const AVCodec *codec = ff->avcodec_find_decoder(fmt->streams[stream]->codecpar->codec_id);
-    if (!codec) {
-        printf("[error] no decoder for audio codec id %d\n", (int)fmt->streams[stream]->codecpar->codec_id);
-        return false;
-    }
+    a->codec = open_decoder(ff, fmt, stream);
+    if (!a->codec) return false;
 
-    a->codec = ff->avcodec_alloc_context3(codec);
-    if (!a->codec) { printf("[error] could not allocate the audio codec context\n"); return false; }
-    if (ff->avcodec_parameters_to_context(a->codec, fmt->streams[stream]->codecpar) < 0) {
-        printf("[error] could not initialize the audio codec context\n");
-        return false;
-    }
-    if (ff->avcodec_open2(a->codec, codec, NULL) < 0) {
-        printf("[error] could not open the audio decoder\n");
-        return false;
-    }
     a->raw = ff->av_frame_alloc();
     if (!a->raw) { printf("[error] out of memory\n"); return false; }
 
     a->sample_rate      = a->codec->sample_rate > 0 ? a->codec->sample_rate : 48000;
     a->channels         = 2;
     a->start_offset_ms  = start_offset_ms;
-    printf("[info] audio stream %d: %s, %d Hz, %d channel(s), sample format %d\n",
-           stream, codec->name, a->sample_rate, a->codec->ch_layout.nb_channels, a->codec->sample_fmt);
+    printf("[info] audio stream %d: %d Hz, %d channel(s), sample format %d\n",
+           stream, a->sample_rate, a->codec->ch_layout.nb_channels, a->codec->sample_fmt);
 
     a->cb.lpVtbl = &g_voice_vtbl;
     a->cb.audio  = a;
@@ -180,7 +167,7 @@ bool audio_active(const Audio *a)
     return a->voice != NULL;
 }
 
-bool audio_decode(Audio *a, AVPacket *pkt)
+bool audio_decode(Audio *a, const AVPacket *pkt)
 {
     const Ffmpeg *ff = a->ff;
 
@@ -191,22 +178,20 @@ bool audio_decode(Audio *a, AVPacket *pkt)
     if (r == AVERROR(EAGAIN)) return true;      /* decoder needs more input */
     if (r < 0) { ff_error(ff, r); return false; }
 
-    /* After a seek the decoder still has to see the packets from the keyframe
-     * on, but the samples before the target are not played. */
+    /* After a seek the packets from the keyframe on are decoded as well; only
+     * the samples before the target are skipped. */
     if (a->raw->pts != AV_NOPTS_VALUE && a->raw->pts < a->drop_before_pts) return true;
 
     if (!a->swr) {
+        /* The converter is built from the format the decoder actually produces. */
         AVChannelLayout stereo = AV_CHANNEL_LAYOUT_STEREO;
         SwrContext *swr = NULL;
         if (ff->swr_alloc_set_opts2(&swr, &stereo, AV_SAMPLE_FMT_S16, a->sample_rate,
-                                   &a->raw->ch_layout, (enum AVSampleFormat)a->raw->format,
-                                   a->raw->sample_rate, 0, NULL) < 0) {
-            printf("[error] could not set up the audio converter\n");
-            return false;
-        }
-        if (ff->swr_init(swr) < 0) {
+                                    &a->raw->ch_layout, (enum AVSampleFormat)a->raw->format,
+                                    a->raw->sample_rate, 0, NULL) < 0 ||
+            ff->swr_init(swr) < 0) {
             ff->swr_free(&swr);
-            printf("[error] could not initialize the audio converter\n");
+            printf("[error] could not set up the audio converter\n");
             return false;
         }
         a->swr = swr;
@@ -239,20 +224,23 @@ bool audio_decode(Audio *a, AVPacket *pkt)
     return true;
 }
 
+static XAUDIO2_VOICE_STATE voice_state(const Audio *a, DWORD flags)
+{
+    XAUDIO2_VOICE_STATE state;
+    memset(&state, 0, sizeof state);
+    if (a->voice) IXAudio2SourceVoice_GetState(a->voice, &state, flags);
+    return state;
+}
+
 int audio_queued_buffers(const Audio *a)
 {
-    if (!a->voice) return 0;
-    XAUDIO2_VOICE_STATE state;
-    IXAudio2SourceVoice_GetState(a->voice, &state, XAUDIO2_VOICE_NOSAMPLESPLAYED);
-    return (int)state.BuffersQueued;
+    return (int)voice_state(a, XAUDIO2_VOICE_NOSAMPLESPLAYED).BuffersQueued;
 }
 
 uint64_t audio_samples_played(const Audio *a)
 {
-    if (!a->voice) return 0;
-    XAUDIO2_VOICE_STATE state;
-    IXAudio2SourceVoice_GetState(a->voice, &state, 0);
-    return state.SamplesPlayed > a->samples_base ? state.SamplesPlayed - a->samples_base : 0;
+    uint64_t played = voice_state(a, 0).SamplesPlayed;
+    return played > a->samples_base ? played - a->samples_base : 0;
 }
 
 void audio_pause(Audio *a)
@@ -270,11 +258,9 @@ void audio_flush(Audio *a)
     if (!a->voice) return;
     IXAudio2SourceVoice_FlushSourceBuffers(a->voice);
 
-    /* SamplesPlayed is not reset by flushing; re-baseline it so the playback
-     * clock starts over with the restarted stream. */
-    XAUDIO2_VOICE_STATE state;
-    IXAudio2SourceVoice_GetState(a->voice, &state, 0);
-    a->samples_base = state.SamplesPlayed;
+    /* SamplesPlayed survives the flush: re-baseline it so the playback clock
+     * starts over with the restarted stream. */
+    a->samples_base = voice_state(a, 0).SamplesPlayed;
 }
 
 void audio_set_volume(Audio *a, float volume)

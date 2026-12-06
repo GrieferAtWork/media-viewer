@@ -10,7 +10,7 @@ decode/pacing loop, rendering), `ffmpeg.c` (DLL loading and binding), `audio.c`
 ```
 tools\ffmpeg-poc\ffmpeg-poc.exe <video-file>
     --frames N        stop after N rendered frames (0 = play to the end)
-    --loop            restart automatically at end of file
+    --loop            restart at EOF instead of exiting
     --volume 0-100    initial volume
     --seek MS         start playback at MS
     --ffmpeg-bin DIR  directory to load the FFmpeg DLLs from
@@ -24,8 +24,10 @@ DLL search order: `--ffmpeg-bin`, the exe's directory,
 import the others.
 
 Window: 800x600 client area, video inside a 400x300 frame, centred and
-aspect-fitted. Drag moves the frame; SPACE pauses (and restarts after EOF);
-`-`/`+` change volume by 10%. A 42 px band at the bottom holds the seek bar.
+aspect-fitted. Drag moves the frame; SPACE pauses; `-`/`+` change volume by 10%.
+A 42 px band at the bottom holds the seek bar. The run ends when the whole file has
+been played (queues, frame ring and voice empty), when the frame limit is reached,
+or when the window is closed.
 
 ## Bindings
 
@@ -38,25 +40,28 @@ and the bound function pointers; `FF_BIND(name, module)` assigns them.
 
 ## Playback
 
-`open_video` opens the container, picks the first video and audio streams, opens
-the video decoder and computes the fitted destination size plus the earliest
-stream start time; all timestamps are relative to it.
+`open_video` opens the container, picks the first video and audio streams, opens the
+video decoder with `open_decoder` (`ffmpeg.c`, also used by `audio.c`), and computes
+the earliest stream start time (all timestamps are relative to it), the file
+duration, the frame delay and the fitted destination size.
 
-`fill_pipeline` reads packets into one queue per stream (self-resizing, capped at
-64 packets per stream, 2048 while a seek settles) while both queues have room,
-drains the audio queue into the XAudio2 voice while that voice has fewer than 8
-buffers, and decodes video packets into the 8-frame ring while there is space.
-Reading ahead is bounded, so one stream cannot starve the other decoder. Past EOF
-the queues are still drained; a `--loop` restart happens only once both queues, the
-ring and the voice are empty.
+`fill_pipeline` is three steps: `read_packets` fills one queue per stream while both
+queues have room, `drain_audio` hands audio packets to the XAudio2 voice while that
+voice has fewer than 8 buffers, and `decode_video` decodes video packets into the
+8-frame ring while there is space. Each queue is a ring of `PACKET_CAP` (2048) slots,
+throttled to 64 packets per stream while playing and to the full capacity while a seek
+settles; reading ahead is bounded, so one stream cannot starve the other decoder. Past
+EOF the queues are still drained.
 
 Frames are scaled with `sws_scale` into BGRA (`AV_PIX_FMT_RGB32`, the layout a
-32-bit Windows DIB reads) and stored in the ring. `render_due_frames` paints every
-frame whose timestamp is <= the clock. The clock is the audio position
-(`SamplesPlayed / sample rate` + the stream start), baselined on the wall clock at
-the first emitted sample, and falls back to `QueryPerformanceCounter` while no audio
-has played, with no audio stream, or after EOF. It only moves forward. `render`
-fills an off-screen `CreateDIBSection` and BitBlts it, so nothing flickers.
+32-bit Windows DIB reads) and stored in the ring with their display time.
+`render_due_frames` paints the last frame whose timestamp is <= the clock. The clock
+is the audio position (`SamplesPlayed / sample rate` + the stream start), baselined
+on the wall clock at the first emitted sample, and falls back to
+`QueryPerformanceCounter` while no audio has played, with no audio stream, or after
+EOF. It only moves forward. `render` fills an off-screen `CreateDIBSection` covering
+everything above the band and BitBlts it, so nothing flickers; the band itself is
+painted once, when the seek bar is created.
 
 ## Seeking
 
@@ -70,24 +75,25 @@ seeks live, `TB_THUMBPOSITION` seeks, line/page/top/bottom seek to the position 
 back with `TBM_GETPOS`, and `TB_ENDTRACK` restores the play state the scrub
 interrupted, re-anchors the clock and returns focus to the window. `seek_bar_proc`
 subclasses the control so a press on the track retargets onto the thumb and the
-press's own notification is suppressed.
+press's own notification (an unchanged position) seeks nothing.
 
 `seek_to_ms` clamps to `[0, duration_ms]` and calls `avformat_seek_file` with `ts`
 in `AV_TIME_BASE` units, absolute (target plus container start). Both decoders and
 packet queues are flushed, the voice's buffers flushed, its `SamplesPlayed` baseline
-reset, the clock set to the target.
+reset, and the clock set to the target.
 
-`settle_to_clock` runs `fill_pipeline` until a frame past the target is decoded.
-FFmpeg lands on the keyframe at or before the target, so frames at or below it are
-scaled into a scratch buffer (the last becomes the picture) and frames past it are
-decoded without scaling. Packets already read stay in the queues, so playback
-continues from the picture; audio before the target is dropped by
-`Audio.drop_before_pts`. While settling the audio queue cap is raised so reading does
-not stall against the stopped voice; the voice never holds more than
-`AUDIO_MAX_QUEUED` buffers.
+`settle_to_target` runs synchronously right after the seek: `avformat_seek_file` lands
+on the keyframe at or before the target, so packets are decoded until a frame at or
+past the target is produced. The frames before it are discarded; the frame reached sits
+in the first slot of the empty frame queue stamped with the target as its display time,
+so it is painted as the picture at the target. The packets still in the queue carry the
+playback on. Audio before the target is dropped by `Audio.drop_before_pts`. While
+settling the audio queue cap is `PACKET_CAP`, because a paused voice takes no buffers;
+it returns to 64 when the settling ends.
 
 The thumb tracks the clock while playing and is left alone while scrubbing.
-`clamp_frame` keeps the frame rect above the band; `restart_playback` is a seek to 0.
+`clamp_frame` keeps the frame rect above the band; `restart_playback` is a seek to 0
+with the same settling.
 
 ## Audio
 
