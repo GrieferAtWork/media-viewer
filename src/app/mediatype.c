@@ -308,8 +308,8 @@ static const struct { const char* ext; MediaFormat fmt; } g_ext_table[] = {
     {"bmp",  FMT_BMP}, {"jpg",  FMT_JPG}, {"jpeg", FMT_JPG}, {"png", FMT_PNG},
     {"apng", FMT_PNG}, {"gif",  FMT_GIF}, {"svg",  FMT_SVG}, {"psd", FMT_PSD},
     {"tga",  FMT_TGA}, {"ppm",  FMT_PPM}, {"pgm",  FMT_PGM}, {"ico",  FMT_ICO},
-    {"txt",  FMT_TXT}, {"mp4",  FMT_MP4}, {"mov",  FMT_MP4}, {"mkv",  FMT_MKV},
-    {"avi",  FMT_AVI}, {"flv",  FMT_FLV}
+    {"txt",  FMT_TXT}, {"md",   FMT_TXT}, {"mp4",  FMT_MP4}, {"mov",  FMT_MP4},
+    {"mkv",  FMT_MKV}, {"avi",  FMT_AVI}, {"flv",  FMT_FLV}
 };
 
 MediaFormat mediatype_format_from_extension(const char* path)

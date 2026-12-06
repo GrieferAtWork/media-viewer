@@ -54,6 +54,10 @@ void textview_layout(int x, int y, int w, int h);
 /* Unload the pane and return focus to the main window. */
 void textview_hide(void);
 
+/* Give focus back to the main window: the keystrokes go to the application
+   again, not to the pane. */
+void textview_clear_focus(void);
+
 bool textview_is_showing(void);
 bool textview_is_focused(void);
 
@@ -67,5 +71,19 @@ int  test_textview_number_margin(void);
 TextDoc test_textview_text(void);      /* heap copy of the document, caller frees */
 void  test_textview_focus(void);
 void  test_textview_clear_focus(void);
+
+/* Wrapping, scrolling and the caret. Wrapping is computed while the pane draws,
+   so display-line counts need test_textview_paint() first. */
+bool test_textview_wraps_words(void);      /* SC_WRAP_WORD is in effect */
+void test_textview_paint(void);            /* make the pane lay its text out */
+int  test_textview_display_lines(void);    /* rows the document occupies, wraps included */
+int  test_textview_first_visible_line(void);
+void test_textview_scroll_to_line(int line);
+void test_textview_send_key(unsigned int vk);/* a key delivered to the pane itself */
+int  test_textview_caret_line(void);
+int  test_textview_caret_column(void);
+bool test_textview_line_highlight_on(void);
+int  test_textview_highlight_colour(void);   /* the caret line's back colour */
+int  test_textview_document_colour(void);    /* the document's own back colour */
 
 #endif

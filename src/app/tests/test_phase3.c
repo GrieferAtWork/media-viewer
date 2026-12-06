@@ -75,7 +75,6 @@ typedef struct FileCase {
 
 static void t3_1_magic_table(void)
 {
-    config_reset();
 
     static const unsigned char bmp_head[]  = { 'B','M', 0,0,0,0, 0,0,0,0,0,0,
                                                0,0,0,0,0,0, 0x28,0,0,0,
@@ -300,7 +299,6 @@ static void t3_1_magic_table(void)
 
 static void t3_2_header_beats_extension(void)
 {
-    config_reset();
 
     unsigned char head[MEDIATYPE_HEAD_BYTES];
     size_t len = 0;
@@ -370,7 +368,6 @@ static void t3_2_header_beats_extension(void)
 
 static void t3_3_unknown_format(void)
 {
-    config_reset();
 
     unsigned char head[MEDIATYPE_HEAD_BYTES];
     size_t len = 0;
@@ -419,7 +416,6 @@ static void t3_3_unknown_format(void)
 
 static void t3_4_truncated_headers(void)
 {
-    config_reset();
 
     unsigned char head[MEDIATYPE_HEAD_BYTES];
     size_t len = 0;
@@ -512,7 +508,6 @@ static void t3_4_truncated_headers(void)
 
 static void t3_5_view_order_pattern(void)
 {
-    config_reset();
 
     /* The default pattern lists every extension the format table supports. */
     for (int i = 0; i < test_mediatype_supported_extension_count(); ++i) {
@@ -523,8 +518,10 @@ static void t3_5_view_order_pattern(void)
         free(name);
     }
 
-    expect(!vo_name_matches("notes.md"),
-           "the default pattern matches 'notes.md', an unsupported extension");
+    expect(vo_name_matches("notes.md"),
+           "the default pattern does not match 'notes.md'");
+    expect(!vo_name_matches("notes.zzz"),
+           "the default pattern matches 'notes.zzz', an unsupported extension");
     expect(vo_name_matches("HOLIDAY.PNG"),
            "the pattern is case-sensitive: 'HOLIDAY.PNG' did not match");
 
@@ -558,15 +555,12 @@ static void t3_5_view_order_pattern(void)
     expect(config()->view_order_pattern && strcmp(config()->view_order_pattern, "*.dat") == 0,
            "the rejected pattern changed the value to '%s'",
            config()->view_order_pattern ? config()->view_order_pattern : "");
-
-    config_reset();
 }
 
 /* -------------------------------------------------- T3.6 the loader registry */
 
 static void t3_6_registry_routing(void)
 {
-    config_reset();
 
     for (MediaFormat f = 1; f < FMT_COUNT; ++f) {
         const Loader* l = loader_find_format(f);
@@ -698,7 +692,6 @@ static void t3_7_handler_capabilities(void)
 
 static void t3_8_real_files_from_disk(void)
 {
-    config_reset();
 
     static const FileCase cases[] = {
         { "seed8.png",   FMT_PNG, KIND_IMAGE },
@@ -742,7 +735,6 @@ static void t3_8_real_files_from_disk(void)
 
 static void t3_9_text_encodings(void)
 {
-    config_reset();
 
     unsigned char head[MEDIATYPE_HEAD_BYTES];
     size_t len = 0;
@@ -833,7 +825,6 @@ static void t3_9_text_encodings(void)
 
 static void t3_10_unreadable_file(void)
 {
-    config_reset();
 
     MediaProbe p = {0};
     char* missing = heap_join_path(selftest_media_dir(), "does_not_exist.png");
@@ -870,7 +861,6 @@ static void t3_10_unreadable_file(void)
 
 static void t3_11_binary_signature_gate(void)
 {
-    config_reset();
 
     unsigned char head[MEDIATYPE_HEAD_BYTES];
     size_t len = 0;
@@ -941,7 +931,6 @@ static void t3_11_binary_signature_gate(void)
 
 static void t3_12_non_ascii_file_name(void)
 {
-    config_reset();
 
     char* name = heap_dup_w(L"\u30AA\u30F3\u25CB.png");   /* unicode name */
     expect(name != NULL, "could not build the unicode fixture name");

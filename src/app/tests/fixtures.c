@@ -904,6 +904,42 @@ void fixtures_prepare(void)
     fixture_write_txt_utf16("text_utf16le_nul.txt", L"a\0b\n", 4, false);
     fixture_write_raw("text_utf8_nul.txt", "a\0b\n", 4);
 
+    /* Valid UTF-8 beside a byte that is not: the whole file is read as CP1252. */
+    fixture_write_raw("mixed_utf8.txt", "caf\xC3\xA9 \xE9\xFF\n", 9);
+
+    /* Split-screen fixtures: a media file and the .txt of the same name. */
+    fixture_write_png("pair.png", 120, 90, 31);
+    fixture_write_txt("pair.txt", "the first line\nthe second line\n");
+    fixture_write_png("PairCaps.PNG", 60, 40, 32);
+    fixture_write_txt("paircaps.txt", "names match whatever the case\n");
+    fixture_write_png("lonely.png", 24, 20, 33);
+    fixture_write_txt("other.txt", "a different name\n");
+
+    /* A description the pattern matches by extension: a Markdown file. */
+    fixture_write_png("mdpair.png", 40, 30, 36);
+    fixture_write_txt("mdpair.md", "# heading\nbody\n");
+
+    /* A media that takes long to decode, with its description beside it. */
+    fixture_write_txt("huge.txt", "the description arrives first\n");
+
+    /* A line long enough to wrap and a document long enough to scroll. */
+    {
+        char line[700];
+        int n = 0;
+        for (int i = 0; i < 100; ++i) n += sprintf(line + n, "word%d ", i);
+        line[n] = '\n';
+        line[n + 1] = 0;
+        fixture_write_png("wrappair.png", 48, 32, 34);
+        fixture_write_txt("wrappair.txt", line);
+    }
+    {
+        static char many[4096];
+        int n = 0;
+        for (int i = 1; i <= 200; ++i) n += sprintf(many + n, "line %d\n", i);
+        fixture_write_png("scrollpair.png", 60, 40, 35);
+        fixture_write_txt("scrollpair.txt", many);
+    }
+
     static const unsigned char png_head[16] = {
         0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A,
         0x00, 0x00, 0x00, 0x0D, 'I', 'H', 'D', 'R'

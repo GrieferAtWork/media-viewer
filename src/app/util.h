@@ -60,6 +60,10 @@ char* heap_parent_dir_dbg(const char* path LEAK_DBG__PARAMS); /* parent of a fil
 /* Last component of a path: a pointer into the given string, never a copy.
    NULL reads as ""; a path ending in a separator has an empty basename. */
 const char* path_basename(const char* path);
+
+/* A name against a ';' separated list of wildcards: '*' stands for any run of
+   characters, '?' for exactly one. Comparison is case-insensitive. */
+bool name_matches_patterns(const char* patterns, const char* name);
 char* heap_module_dir_dbg(LEAK_DBG_PARAMS); /* directory of image-viewer.exe */
 #define heap_module_dir() heap_module_dir_dbg(LEAK_DBG_HERE)
 char* heap_temp_path_dbg(LEAK_DBG_PARAMS);  /* GetTempPath(): the user's temp

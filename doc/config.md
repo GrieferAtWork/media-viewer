@@ -89,8 +89,9 @@ with a warning.
 | `default-zoom` | `auto-fit` | fit, fill, 100, auto-fit | reject |
 | `zoom-step` | 0.1 | 0.01..10 | clamp |
 | `autoplay` | true | bool | reject |
-| `view-order-pattern` | `*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.ico;*.txt;*.mp4;*.mov;*.mkv;*.avi;*.flv` | wildcard list, see below | reject |
-| `split-layout` | `left-right` | left-right, right-left, top-bottom, bottom-top, disabled | reject |
+| `view-order-pattern` | `*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.ico;*.txt;*.md;*.mp4;*.mov;*.mkv;*.avi;*.flv` | wildcard list, see below | reject |
+| `split-layout` | `left-right` | left-right, right-left, top-bottom, bottom-top, none | reject |
+| `split-text-pattern` | `*.txt;*.md` | wildcard list, `;`-separated | reject |
 | `split-separator` | 0.5 | 0.0..1.0 | clamp |
 | `watch-changes` | true | bool | reject |
 | `remember-position` | true | bool | reject |
@@ -124,14 +125,19 @@ media — until any media is loaded at all, when the bar is the window shell. Se
 writes the view-order to a seed file and registers the process with
 `RegisterApplicationRestart`. See `doc/vieworder.md`.
 
-## View-order pattern
+## Wildcard lists
 
-`view-order-pattern` is a `;`-separated list of wildcards matched against the
-file name (the basename, not the path): `*` stands for any run of characters,
-`?` for exactly one, and the comparison is case-insensitive. Whitespace around
-an item is ignored. It is applied by the media view-order only (`doc/vieworder.md`);
+`view-order-pattern` and `split-text-pattern` are both `;`-separated lists of
+wildcards matched against the file name (the basename, not the path): `*` stands
+for any run of characters, `?` for exactly one, and the comparison is
+case-insensitive. Whitespace around an item is ignored. The matcher is
+`name_matches_patterns()` in `src/app/util.c`. An empty value is rejected like any
+other empty string.
+
+`view-order-pattern` filters the media view-order only (`doc/vieworder.md`);
 nothing else filters a file, and a file that is opened is displayed whatever its
-name. An empty value is rejected like any other empty string.
+name. `split-text-pattern` decides which neighbour of a media file counts as its
+description (`doc/split.md`).
 
 ## Bindings
 

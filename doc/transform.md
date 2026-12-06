@@ -7,8 +7,14 @@ ZoomMode  g_mode;              /* ZOOM_FIT / ZOOM_FILL / ZOOM_HUNDRED / ZOOM_AUT
 long long g_zn, g_zd;          /* the custom zoom, reduced                 */
 long long g_pan_x, g_pan_y;    /* device pixels off the area centre        */
 int       g_media_w, g_media_h;/* the media, in its own pixels             */
-int       g_area_w, g_area_h;  /* the media area (client minus bar band)   */
+int       g_area_w, g_area_h;  /* the area the media is fitted to            */
 ```
+
+`transform_note_area(w, h)` sets that area. For a split-screen unit it is the
+**media pane**, not the whole media area (`doc/split.md`): Fit/Fill, the rails and
+`transform_rect()` all work in pane-local coordinates, and the composite
+translates the resulting rect by the pane's origin before drawing. An area of
+zero width or height counts as zoom `1/1`.
 
 Zoom is the reduced rational `zn / zd`. Nothing about the view is ever derived
 from a floating-point value: at the sizes this model reaches a 53-bit mantissa

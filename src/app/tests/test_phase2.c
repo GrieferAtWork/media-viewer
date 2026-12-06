@@ -28,7 +28,6 @@
    the capture follow it. */
 static void t2_1_client_size(void)
 {
-    config_reset();
 
     window_set_size(640, 480);
     test_input_pump();
@@ -74,7 +73,6 @@ static void t2_1_client_size(void)
    configured display background, pixel for pixel. */
 static void t2_2_background_colour(void)
 {
-    config_reset();
 
     const int dr = 0x12, dg = 0x34, db = 0x56;
     const int br = 0xF0, bg = 0xAB, bb = 0x11;
@@ -114,7 +112,6 @@ static void t2_2_background_colour(void)
    reaches the window when render_commit() blits it. */
 static void t2_3_no_flicker(void)
 {
-    config_reset();
 
     Frame* before = test_open_scene(600, 400);
     if (!before) { test_close_scene(NULL); return; }
@@ -162,8 +159,6 @@ static void t2_3_no_flicker(void)
         test_frame_free(published);
     }
 
-    config_reset();
-    ui_invalidate();
     test_frame_free(before);
     test_close_scene(NULL);
 }
@@ -175,7 +170,6 @@ static void t2_3_no_flicker(void)
    says fullscreen may keep the bar. */
 static void t2_4_fullscreen_hides_bar(void)
 {
-    config_reset();
 
     Frame* normal = test_open_scene(700, 500);
     if (!normal) { test_close_scene(NULL); return; }
@@ -256,7 +250,6 @@ static void t2_4_fullscreen_hides_bar(void)
    window's actual DPI, and the real child-window geometry matches it. */
 static void t2_5_dpi_scaling(void)
 {
-    config_reset();
 
     UINT dpi = window_dpi();
     expect(dpi >= 96, "the window reports a DPI of %u", (unsigned)dpi);
@@ -299,7 +292,6 @@ static void t2_5_dpi_scaling(void)
     HWND btn = first < SLOT_COUNT ? ui_bar_control(first) : NULL;
     expect(btn != NULL, "there is no control to measure");
     if (btn) {
-        config_reset();
         ui_invalidate();
 
         RECT br;
@@ -358,7 +350,6 @@ static void t2_5_dpi_scaling(void)
    the control bar at the bottom of the new geometry. */
 static void t2_6_resize_reactivity(void)
 {
-    config_reset();
     render_set_status_text(NULL);
 
     window_set_size(640, 480);
@@ -413,7 +404,6 @@ static void t2_6_resize_reactivity(void)
    must clamp instead of spilling outside the client area. */
 static void t2_7_degenerate_sizes(void)
 {
-    config_reset();
     render_set_status_text(NULL);
 
     /* ---- the minimum geometry the OS accepts ---------------------------- */
@@ -506,7 +496,6 @@ static void t2_7_degenerate_sizes(void)
    "video+animation" mode keys on. */
 static void t2_8_bar_visibility_modes(void)
 {
-    config_reset();
 
     Frame* f = test_open_scene(400, 300);
     if (!f) { test_close_scene(NULL); return; }
@@ -576,7 +565,6 @@ static void t2_8_bar_visibility_modes(void)
    nowhere when there is no status text. */
 static void t2_9_status_text_in_media_area(void)
 {
-    config_reset();
     const int dr = 0x10, dg = 0x20, db = 0x30;
     expect(test_config_set_colour("display-background", dr, dg, db),
            "the display background could not be set");
@@ -665,7 +653,6 @@ static void t2_9_status_text_in_media_area(void)
    must restore what was there before, not latch the bar off permanently. */
 static void t2_10_fullscreen_restores_master(void)
 {
-    config_reset();
     config_set("control-bar-visibility", "video+animation");
 
     /* A still image: the media rule hides the bar, the master switch is on. */
@@ -694,7 +681,6 @@ static void t2_10_fullscreen_restores_master(void)
     HWND btn = ui_bar_control(SLOT_FULLSCREEN);
     expect(test_control_shown(btn), "the bar is visible but its control is hidden");
 
-    media_clear();
     test_close_scene(NULL);
 }
 
@@ -704,7 +690,6 @@ static void t2_10_fullscreen_restores_master(void)
    them fails. */
 static void t2_11_closed_window_controls(void)
 {
-    config_reset();
     window_set_size(400, 300);
     ui_invalidate();
     test_input_pump();
@@ -744,7 +729,6 @@ static void t2_11_closed_window_controls(void)
    composite buffers and the capture in step with the client area. */
 static void t2_16_dpi_change_refits(void)
 {
-    config_reset();
     window_set_size(600, 400);
     ui_invalidate();
     test_input_pump();
@@ -798,7 +782,6 @@ static void t2_16_dpi_change_refits(void)
 static void t2_17_title_names_the_item(void)
 {
     char* title;
-    media_clear();
 
     /* A window created on a file starts with that file's name. */
     window_close();

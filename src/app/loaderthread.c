@@ -61,6 +61,7 @@ static Request*         g_tail;
 static int              g_next_id       = 0;   /* tags requests in posting order */
 
 static int              g_active_id   = 0;   /* hot copies for the fast path   */
+static int              g_companion_id = 0;  /* the .txt beside the media       */
 static int              g_running_id  = -1;
 static int              g_overlay     = 0;   /* that decode passed 10 ms       */
 static volatile bool    g_stop        = false;
@@ -265,21 +266,6 @@ static Request* record_new(const char* path)
     return r;
 }
 
-/* Drops every queued request: a posted foreground request supersedes them all,
-   and a dropped request never reaches the screen. Caller holds g_lock. */
-static void drop_queued_locked(void)
-{
-    Request* q = g_head;
-    g_head = g_tail = NULL;
-    while (q) {
-        Request* next = q->next;
-        q->next  = NULL;
-        q->status = REQUEST_CANCELLED;
-        request_release(q);           /* the queue's reference is gone */
-        q = next;
-    }
-}
-
 /* Caller holds g_lock. */
 static void push_record(Request* r)
 {
@@ -287,6 +273,37 @@ static void push_record(Request* r)
     if (g_tail) g_tail->next = r;
     else        g_head = r;
     g_tail = r;
+}
+
+/* Caller holds g_lock. The description of a unit is decoded before its media,
+   so it goes in front of whatever is already queued. */
+static void push_record_front(Request* r)
+{
+    r->next = g_head;
+    g_head = r;
+    if (!g_tail) g_tail = r;
+}
+
+/* Drops every queued request except the unit's description: a posted foreground
+   request supersedes them all, but the description belongs to the unit that
+   request is part of. Caller holds g_lock. */
+static void drop_queued_locked(void)
+{
+    int keep = InterlockedCompareExchange(&g_companion_id, 0, 0);
+
+    Request* q = g_head;
+    g_head = g_tail = NULL;
+    while (q) {
+        Request* next = q->next;
+        q->next  = NULL;
+        if (q->id == keep) {
+            push_record(q);           /* the description stays in front */
+        } else {
+            q->status = REQUEST_CANCELLED;
+            request_release(q);       /* the queue's reference is gone */
+        }
+        q = next;
+    }
 }
 
 /* Pops the next request the UI thread still wants. Caller holds g_lock. */
@@ -320,12 +337,43 @@ Request* loader_request(const char* path)
     if (r) {
         /* Everything queued before this request is superseded the moment it is
            posted, and the decode in flight is told to stop at its next unit of
-           work. The queue then holds exactly one foreground request. */
+           work. The unit's description keeps its place in front of it. */
         drop_queued_locked();
 
         push_record(r);
         InterlockedExchange(&g_active_id, r->id);
         InterlockedIncrement(&r->refs);   /* the caller holds one reference */
+    }
+
+    LeaveCriticalSection(&g_lock);
+
+    if (r) {
+        SetEvent(g_queue_event);
+        SetEvent(g_state_event);
+        return r;
+    }
+
+    util_set_error("could not queue the request for \"%s\"", path_basename(path));
+    return NULL;
+}
+
+/* The other file of a split-screen unit. It is queued in front of the media:
+   the description is on screen while a large media is still decoding. */
+Request* loader_request_companion(const char* path)
+{
+    if (!path || !path[0]) {
+        util_set_error("no media file was given");
+        return NULL;
+    }
+    if (!loader_thread_start()) return NULL;
+
+    EnterCriticalSection(&g_lock);
+
+    Request* r = record_new(path);
+    if (r) {
+        push_record_front(r);
+        InterlockedExchange(&g_companion_id, r->id);
+        InterlockedIncrement(&r->refs);
     }
 
     LeaveCriticalSection(&g_lock);
@@ -360,6 +408,17 @@ void loader_request_close(Request* r)
     LeaveCriticalSection(&g_lock);
 }
 
+/* The item being posted has no description of its own: the id stops pointing at
+   one, and a queued description goes with the next foreground request. */
+void loader_clear_companion(void)
+{
+    if (!g_started) return;
+
+    EnterCriticalSection(&g_lock);
+    InterlockedExchange(&g_companion_id, 0);
+    LeaveCriticalSection(&g_lock);
+}
+
 /* Abandon every queued request. A synchronous load takes over the screen, so no
    request left in the queue may later publish a stage over it. */
 void loader_cancel_pending(void)
@@ -367,13 +426,16 @@ void loader_cancel_pending(void)
     if (!g_started) return;
 
     EnterCriticalSection(&g_lock);
+
+    /* No description belongs to this load: dropping it is part of it. */
+    InterlockedExchange(&g_companion_id, -1);
     drop_queued_locked();
 
     for (int i = 0; i < LOADER_STAGE_QUEUE; ++i) loader_clear_stage(&g_stages[i]);
     g_stage_head  = 0;
     g_stage_count = 0;
 
-    InterlockedExchange(&g_active_id, -1);   /* the running decode stops at its next check */
+    InterlockedExchange(&g_active_id, -1);     /* the running decode stops at its next check */
     LeaveCriticalSection(&g_lock);
 
     nudge_ui(LOADER_NUDGE_OVERLAY);
@@ -450,7 +512,8 @@ int loader_running_request_id(void) { return InterlockedCompareExchange(&g_runni
 
 bool loader_request_is_active(int id)
 {
-    return InterlockedCompareExchange(&g_active_id, 0, 0) == id;
+    if (InterlockedCompareExchange(&g_active_id, 0, 0) == id) return true;
+    return InterlockedCompareExchange(&g_companion_id, 0, 0) == id;
 }
 
 bool loader_overlay_armed(void)
@@ -559,7 +622,10 @@ static bool decode_cancel(void* cookie)
 
     if (!loader_request_is_active(c->r->id)) return true;
 
-    if (!InterlockedCompareExchange(&g_overlay, 0, 0)) {
+    /* The "Loading..." overlay belongs to the media on screen, not to the
+       companion file of a split-screen unit. */
+    if (!InterlockedCompareExchange(&g_overlay, 0, 0) &&
+        InterlockedCompareExchange(&g_active_id, 0, 0) == c->r->id) {
         if (now_ms() - c->start_ms >= LOADER_OVERLAY_MS) mark_overlay_armed(c->r);
     }
     return false;
@@ -888,6 +954,7 @@ bool loader_thread_start(void)
     for (int i = 0; i < LOADER_STAGE_QUEUE; ++i) image_init(&g_stages[i].pixels);
 
     g_active_id  = 0;
+    g_companion_id = 0;
     g_running_id = -1;
     g_overlay    = 0;
     g_stop       = false;
@@ -947,6 +1014,7 @@ void loader_thread_shutdown(void)
     DeleteCriticalSection(&g_lock);
 
     g_active_id  = 0;
+    g_companion_id = 0;
     g_running_id = -1;
     g_overlay    = 0;
     g_stop       = false;

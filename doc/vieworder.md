@@ -12,7 +12,7 @@ The list is filled entry by entry and closed once the enumeration is done.
 | `vo_rebuild_start()` | empties the list for a fresh enumeration |
 | `vo_append(path)` | adds one entry at the end, marked resolved; -1 when the order is complete or the allocation failed |
 | `vo_freeze()` | closes the order: no entry is added afterwards |
-| `vo_count` / `test_vo_index` / `vo_current_path()` / `vo_find(path)` / `vo_set_index(i)` | list and cursor |
+| `vo_count` / `test_vo_index` / `vo_current_path()` / `vo_path_at(i)` / `vo_find(path)` / `vo_set_index(i)` | list and cursor; `vo_path_at(i)` is the path at position `i`, NULL when out of range |
 | `test_vo_is_resolved(i)` | entry `i` exists and was handed over by the enumeration; its file is expected to be there - the flag is cleared when navigation finds it gone |
 | `test_vo_wait_resolved(i, ms)` / `test_vo_wait_complete(ms)` | block on the order's event until the condition holds; no polling. `test_vo_wait_complete` then waits for the enumeration thread with the same timeout |
 | `vo_has_prev` / `vo_has_next` | true when a *resolved* neighbour exists in that direction. A list of one file has no neighbour. The ends wrap onto the opposite end only when **loop view-order** is on **and** the order is complete |

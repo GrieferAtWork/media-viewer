@@ -21,7 +21,9 @@
    The pending queue contains only requests the UI thread still wants: posting a
    foreground request supersedes everything queued before it, and a decode in
    flight is stopped cooperatively - its cancel predicate checks whether its
-   request is still the active one.
+   request is still the active one. A split-screen unit posts one companion
+   request for its .txt beside the foreground request; both are active until a
+   new foreground request replaces them.
 
    A posted request is a reference-counted record. The loader holds one
    reference - the queue while the request is pending, the decode while it is in
@@ -96,6 +98,14 @@ void loader_nudge_frames(void);    /* the window has a frame to harvest        *
    loader_request_close. */
 Request* loader_request(const char* path);
 void     loader_request_close(Request* r);
+
+/* Queue the description side of a split-screen unit. It goes in front of the
+   foreground request and is decoded first; a later foreground request leaves it
+   in the queue. NULL for an empty path. */
+Request* loader_request_companion(const char* path);
+
+/* No description belongs to the item being loaded: forget the current one. */
+void loader_clear_companion(void);
 
 /* Adds a reference to a request so the caller can keep querying it after the
    UI thread has moved on. The added reference must be released with

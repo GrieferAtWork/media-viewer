@@ -73,10 +73,11 @@ static const KeyDef g_keys[] = {
         {"fit", "fill", "100", "auto-fit"}, 4},
     {"zoom-step",             K_FLOAT,  "0.1",     OFF(zoom_step),        0.01, 10.0, true, true, {NULL}, 0},
     {"autoplay",              K_BOOL,   "true",    OFF(autoplay),         0, 0,     false, false, {NULL}, 0},
-    {"view-order-pattern",    K_STRING, "*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.ico;*.txt;*.mp4;*.mov;*.mkv;*.avi;*.flv",
+    {"view-order-pattern",    K_STRING, "*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.ico;*.txt;*.md;*.mp4;*.mov;*.mkv;*.avi;*.flv",
                                     OFF(view_order_pattern), 0, 0,     false, false, {NULL}, 0},
     {"split-layout",          K_ENUM,   "left-right", OFF(split_layout),  0, 4, true, false,
-        {"left-right", "right-left", "top-bottom", "bottom-top", "disabled"}, 5},
+        {"left-right", "right-left", "top-bottom", "bottom-top", "none"}, 5},
+    {"split-text-pattern",    K_STRING, "*.txt;*.md", OFF(split_text_pattern), 0, 0, false, false, {NULL}, 0},
     {"split-separator",       K_FLOAT,  "0.5",     OFF(split_separator),  0.0, 1.0, true, true, {NULL}, 0},
     {"watch-changes",         K_BOOL,   "true",    OFF(watch_changes),    0, 0,     false, false, {NULL}, 0},
     {"remember-position",     K_BOOL,   "true",    OFF(remember_position), 0, 0, false, false, {NULL}, 0},
@@ -823,6 +824,8 @@ void config_shutdown(void)
     g_config.ui_font_name = NULL;
     free(g_config.view_order_pattern);
     g_config.view_order_pattern = NULL;
+    free(g_config.split_text_pattern);
+    g_config.split_text_pattern = NULL;
 
     if (g_config_lock_ready) {
         DeleteCriticalSection(&g_config_lock);

@@ -14,9 +14,11 @@
 #include "render.h"
 #include "stubs.h"
 #include "vieworder.h"
+#include "split.h"
 #include "ui_bar.h"
 #include "ui_menu.h"
 #include "anim.h"
+#include "textview.h"
 
 /* ---------------------------------------------------------------- bindings */
 
@@ -129,6 +131,9 @@ static bool g_button_down = false;
 static bool g_drag_active = false;
 static int g_drag_x0 = 0, g_drag_y0 = 0, g_drag_x1 = 0, g_drag_y1 = 0;
 
+/* A press on the split-screen separator moves the separator instead of panning. */
+static bool g_separator_down = false;
+
 int test_input_command_exec_count(Command cmd)
 {
     if (cmd < 0 || cmd >= CMD_COUNT) return 0;
@@ -143,6 +148,7 @@ int test_input_drag_count(void)     { return g_drag_count; }
 int test_input_last_click_x(void)   { return g_last_click_x; }
 int test_input_last_click_y(void)   { return g_last_click_y; }
 bool test_input_drag_active(void)    { return g_drag_active; }
+bool test_input_separator_drag(void) { return g_separator_down; }
 int test_input_drag_start_x(void)   { return g_drag_x0; }
 int test_input_drag_start_y(void)   { return g_drag_y0; }
 int test_input_drag_end_x(void)     { return g_drag_x1; }
@@ -239,6 +245,12 @@ void input_handle_mouse_move(int x, int y)
     g_cursor_x = x;
     g_cursor_y = y;
 
+    if (g_separator_down) {
+        split_separator_drag(x, y);
+        ui_invalidate();
+        return;
+    }
+
     if (!g_button_down) return;
 
     if (x != g_drag_x0 || y != g_drag_y0) g_drag_active = true;
@@ -277,14 +289,37 @@ void input_handle_mouse_wheel(int x, int y, int delta)
     if (notches < 1) notches = 1;
 
     int dir = delta > 0 ? 1 : -1;
+
+    /* The zoom is anchored where the pointer is, in the coordinates of the pane
+       that holds the media. */
+    int local_x, local_y;
+    split_media_pointer(x, y, &local_x, &local_y);
+
     for (int i = 0; i < notches; ++i)
-        transform_zoom_about(x, y, dir);
+        transform_zoom_about(local_x, local_y, dir);
 
     ui_invalidate();
 }
 
+/* The pointer shape of a client-area point: the resize cursor of the split axis
+   over the separator, the window's arrow everywhere else. */
+HCURSOR input_cursor_at(int x, int y)
+{
+    if (split_separator_grab(x, y)) return split_separator_cursor();
+    return LoadCursor(NULL, IDC_ARROW);
+}
+
 void input_handle_mouse_down(int x, int y)
 {
+    /* The press is on the window's own area, not on the text pane: the keys are
+       the application's again. */
+    textview_clear_focus();
+
+    if (split_separator_grab(x, y)) {
+        g_separator_down = true;
+        return;
+    }
+
     g_button_down  = true;
     g_drag_active  = false;
     g_drag_x0 = g_drag_x1 = x;
@@ -293,6 +328,11 @@ void input_handle_mouse_down(int x, int y)
 
 void input_handle_mouse_up(int x, int y)
 {
+    if (g_separator_down) {
+        g_separator_down = false;
+        return;
+    }
+
     /* A release that no press started is the end of nothing: counting it as a
        click would play/pause the media for a message this window never began. */
     if (!g_button_down) return;
@@ -317,6 +357,8 @@ void input_handle_mouse_up(int x, int y)
    progress is over, so the media stops following the pointer. */
 void input_handle_capture_lost(void)
 {
+    g_separator_down = false;
+
     if (!g_button_down) return;
 
     if (g_drag_active) g_drag_count++;

@@ -371,6 +371,20 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             input_handle_mouse_move(coord_x(lp), coord_y(lp));
             return 0;
 
+        case WM_SETCURSOR:
+            /* LOWORD(lp) is the hit-test code: over the client area the pointer
+               is the resize cursor of the split axis when it sits on the
+               separator, the window's own arrow everywhere else. */
+            if (LOWORD(lp) == HTCLIENT) {
+                POINT p;
+                if (GetCursorPos(&p)) {
+                    ScreenToClient(hwnd, &p);
+                    SetCursor(input_cursor_at(p.x, p.y));
+                }
+                return TRUE;
+            }
+            break;
+
         case WM_MOUSELEAVE:
             /* The pointer is gone: tracking is cancelled with the message, so
                it is re-armed the next time the pointer comes back. */

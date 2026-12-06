@@ -253,13 +253,17 @@ window: the shortcuts keep working after any bar interaction.
 `WM_LBUTTONDOWN`/`WM_LBUTTONUP` distinguish a click (no movement → play/pause)
 from a drag (movement → `transform_pan` by the distance the pointer travelled); a
 release with no press is ignored, and a click inside the band is not a click on
-the media. `WM_LBUTTONDBLCLK` runs the double-click gesture (fullscreen by
+the media. A press within 4 logical px of a split-screen separator starts a
+separator drag instead (`doc/split.md`): the moves that follow call
+`split_separator_drag()`, the release or a lost capture ends it, and no pan or
+click happens. `WM_LBUTTONDBLCLK` runs the double-click gesture (fullscreen by
 default); its release is a left click of its own, so a double-click on the media
 also runs play/pause once. A middle click (`WM_MBUTTONDOWN`, `WM_MBUTTONDBLCLK`)
 and an X-button press (`WM_XBUTTONDOWN`, `WM_XBUTTONDBLCLK`) are gestures too -
 the X buttons are the mouse back (`XBUTTON1`) and forward (`XBUTTON2`) buttons.
-`WM_MOUSEWHEEL` zooms about the cursor, one `zoom-step` per notch, and is ignored
-while two fingers are on the touchpad; `WM_RBUTTONDOWN` and `WM_RBUTTONDBLCLK` run
+`WM_MOUSEWHEEL` zooms about the cursor, one `zoom-step` per notch - in a split
+unit about the position inside the media pane, a pointer over the description
+clamped to the pane's edge - and is ignored while two fingers are on the touchpad; `WM_RBUTTONDOWN` and `WM_RBUTTONDBLCLK` run
 the right-click gesture, which opens the menu only when no command is bound to it.
 `WM_CLOSE` (the "Close app" command posts it) takes the window and every control
 it owns with it, and `WM_DESTROY` ends the message loop. `WM_QUERYENDSESSION`

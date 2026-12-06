@@ -52,8 +52,6 @@ static void t10_1_pattern_filter(void)
     config_set("view-order-pattern", "Seed?.png");
     expect(vo_name_matches("seed8.png"), "Seed?.png does not match seed8.png");
     expect(!vo_name_matches("seed88.png"), "Seed?.png matches a longer name");
-
-    config_reset();
 }
 
 /* --------------------------------------------------------------- T10.2 */
@@ -96,7 +94,6 @@ static void t10_2_lazy_growth(void)
     expect(vo_has_prev(), "the first entry has no wrapped neighbour when complete");
 
     vo_shutdown();
-    config_reset();
     free(png); free(txt); free(mp4);
 }
 
@@ -136,7 +133,6 @@ static void t10_3_closed_order(void)
     expect(vo_count() == count, "the closed order changed");
 
     vo_shutdown();
-    config_reset();
     free(png); free(txt); free(exe); free(spelled);
 }
 
@@ -168,7 +164,6 @@ static void t10_8_filtered_initial_file(void)
     expect(vo_find(mp4) < 0, "a filtered file joined the order");
 
     vo_shutdown();
-    config_reset();
     free(png); free(txt); free(mp4);
 }
 
@@ -238,7 +233,6 @@ static void t10_5_loop_config(void)
     expect(strcmp(vo_move(+1), a) == 0, "the last entry did not wrap to the first");
 
     vo_shutdown();
-    config_reset();
     free(a); free(b); free(c);
 }
 
@@ -348,7 +342,6 @@ static void t10_9_neighbours_while_growing(void)
     expect(!vo_has_next(), "looping off still wraps to the start");
 
     vo_shutdown();
-    config_reset();
     free(a); free(b); free(c);
 }
 
@@ -376,8 +369,6 @@ static void t10_10_close_stops_enumeration(void)
 
     expect(window_create(NULL), "the harness could not open a new window: %s",
            util_last_error());
-    media_clear();
-
     vo_shutdown();
     free(a);
 }
@@ -621,7 +612,6 @@ static void t10_16_query_end_session(void)
     before = test_restart_count();
     SendMessageW(hwnd, WM_QUERYENDSESSION, 0, 0);
     expect(test_restart_count() == before, "a restart was registered with the config off");
-    config_reset();
 
     vo_shutdown();
     free(a); free(b); free(seed); free(want);
@@ -685,8 +675,34 @@ static void t10_18_config_saved_at_session_end(void)
     expect(w && GetFileAttributesW(w) != INVALID_FILE_ATTRIBUTES,
            "the config file disappeared");
     free(w);
+}
 
-    config_reset();
+/* --------------------------------------------------------------- T10.19 */
+
+/* A description file only pairs when it is in the order, so every item of the
+   default split-text-pattern has to be a name the view-order filter admits. */
+static void t10_19_text_patterns_are_admitted_by_the_filter(void)
+{
+    const char* texts = config()->split_text_pattern;
+    const char* order = config()->view_order_pattern;
+
+    for (const char* item = texts; *item; ) {
+        while (*item == ' ' || *item == '\t') ++item;
+        const char* end = item;
+        while (*end && *end != ';') ++end;
+        while (end > item && (end[-1] == ' ' || end[-1] == '\t')) --end;
+
+        char* name = heap_dup_n(item, (size_t)(end - item));
+        expect(name && name[0], "an empty item in the pattern \"%s\"", texts);
+        expect(name_matches_patterns(order, name),
+               "\"%s\" is a description pattern the view-order filter rejects", name);
+        free(name);
+
+        item = (*end == ';') ? end + 1 : end;
+    }
+
+    /* The concrete case: a markdown description is enumerated. */
+    expect(vo_name_matches("holiday.md"), "the default filter rejects holiday.md");
 }
 
 const Test phase10_tests[] = {
@@ -708,5 +724,7 @@ const Test phase10_tests[] = {
     { "T10.16","the session end registers a restart",         t10_16_query_end_session },
     { "T10.17","an empty order seeds nothing",                t10_17_empty_order_seeds_nothing },
     { "T10.18","a dirty config is saved at the session end",  t10_18_config_saved_at_session_end },
+    { "T10.19","every description pattern is admitted by the filter",
+                                                          t10_19_text_patterns_are_admitted_by_the_filter },
     { NULL, NULL, NULL }
 };

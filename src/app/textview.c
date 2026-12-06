@@ -233,6 +233,13 @@ void textview_hide(void)
     g_visible   = false;
 }
 
+/* The main window owns the keyboard again: the pane keeps no focus. */
+void textview_clear_focus(void)
+{
+    HWND parent = window_handle();
+    if (g_edit && IsWindow(g_edit) && parent && GetFocus() == g_edit) SetFocus(parent);
+}
+
 bool textview_is_showing(void)
 {
     return g_edit && IsWindow(g_edit) && g_has_text && g_visible;
@@ -291,6 +298,50 @@ HWND test_textview_handle(void) { return g_edit; }
 int test_textview_line_count(void)        { return (int)sci(SCI_GETLINECOUNT, 0, 0); }
 int test_textview_number_margin(void)     { return (int)sci(SCI_GETMARGINWIDTHN, 0, 0); }
 
+bool test_textview_wraps_words(void)      { return sci(SCI_GETWRAPMODE, 0, 0) == SC_WRAP_WORD; }
+
+/* Rows the document occupies: a wrapped line counts once per display row. */
+int test_textview_display_lines(void)
+{
+    int lines = (int)sci(SCI_GETLINECOUNT, 0, 0);
+    int rows  = 0;
+    for (int i = 0; i < lines; ++i) rows += (int)sci(SCI_WRAPCOUNT, (uptr_t)i, 0);
+    return rows;
+}
+
+int  test_textview_first_visible_line(void) { return (int)sci(SCI_GETFIRSTVISIBLELINE, 0, 0); }
+void test_textview_scroll_to_line(int line) { sci(SCI_SETFIRSTVISIBLELINE, (uptr_t)line, 0); }
+
+/* Wrapping is computed while the pane draws, so a paint lays the text out. */
+void test_textview_paint(void)
+{
+    if (g_edit && IsWindow(g_edit)) SendMessageW(g_edit, WM_PAINT, 0, 0);
+}
+
+void test_textview_send_key(unsigned int vk)
+{
+    if (!g_edit || !IsWindow(g_edit)) return;
+    SendMessageW(g_edit, WM_KEYDOWN, vk, 0);
+    SendMessageW(g_edit, WM_KEYUP,   vk, 0);
+}
+
+int test_textview_caret_line(void)
+{
+    return (int)sci(SCI_LINEFROMPOSITION, (uptr_t)sci(SCI_GETSELECTIONSTART, 0, 0), 0);
+}
+
+int test_textview_caret_column(void)
+{
+    return (int)sci(SCI_GETCOLUMN, (uptr_t)sci(SCI_GETSELECTIONSTART, 0, 0), 0);
+}
+
+bool test_textview_line_highlight_on(void) { return sci(SCI_GETCARETLINEVISIBLE, 0, 0) != 0; }
+int  test_textview_highlight_colour(void)
+{
+    return (int)sci(SCI_GETELEMENTCOLOUR, SC_ELEMENT_CARET_LINE_BACK, 0);
+}
+int  test_textview_document_colour(void)   { return (int)sci(SCI_STYLEGETBACK, STYLE_DEFAULT, 0); }
+
 void test_textview_focus(void)
 {
     if (g_edit && IsWindow(g_edit)) SetFocus(g_edit);
@@ -298,8 +349,7 @@ void test_textview_focus(void)
 
 void test_textview_clear_focus(void)
 {
-    HWND parent = window_handle();
-    if (parent) SetFocus(parent);
+    textview_clear_focus();
 }
 
 TextDoc test_textview_text(void)

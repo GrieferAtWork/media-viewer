@@ -30,9 +30,10 @@ next text media creates a new pane; the registered window class stays.
 
 `textview_layout(x, y, w, h)` shows the pane over a client-area rectangle and
 clamps w/h to at least 1. `media_composite` gives it the whole media area
-(`0, 0, client_w, area_h`) - the control-bar band is painted into the composite
-beforehand. `textview_hide()` returns focus to the main window and unloads the
-pane; `media_clear()` calls it whenever the current item changes.
+(`0, 0, client_w, area_h`) for a stand-alone text media, or the text pane of a
+split-screen unit (`doc/split.md`) - the control-bar band is painted into the
+composite beforehand. `textview_hide()` returns focus to the main window and
+unloads the pane; `media_clear()` calls it whenever the current item changes.
 
 `textview_has_document()` is true while the pane holds text; `textview_is_showing()`
 additionally requires it to be visible.
@@ -133,3 +134,11 @@ pane there is nothing to forward to.
 | `test_textview_number_margin()` | the number margin is sized |
 | `test_textview_text()` | a `TextDoc` copy of the document (caller frees `data`) |
 | `test_textview_focus()` / `test_textview_clear_focus()` | put focus in/away from the pane |
+| `test_textview_wraps_words()` | `SCI_GETWRAPMODE` is `SC_WRAP_WORD` |
+| `test_textview_paint()` | `WM_PAINT` to the pane: wrapping is computed while drawing, so this lays the text out |
+| `test_textview_display_lines()` | the sum of `SCI_WRAPCOUNT` over the lines - the rows the document occupies |
+| `test_textview_first_visible_line()` / `test_textview_scroll_to_line(line)` | read and set `SCI_GETFIRSTVISIBLELINE` |
+| `test_textview_send_key(vk)` | a `WM_KEYDOWN`/`WM_KEYUP` pair sent to the pane window |
+| `test_textview_caret_line()` / `test_textview_caret_column()` | where the caret is |
+| `test_textview_line_highlight_on()` | `SCI_GETCARETLINEVISIBLE` |
+| `test_textview_highlight_colour()` / `test_textview_document_colour()` | the caret line's back colour (`SC_ELEMENT_CARET_LINE_BACK`) and the document's own |

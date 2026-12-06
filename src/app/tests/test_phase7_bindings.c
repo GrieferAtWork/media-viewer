@@ -86,7 +86,6 @@ static void t7_54_multimedia_keys(void)
            "media_play_pause still ran play/pause after being unbound");
     config_set("bind-play-pause", "space, left_click_on_media, media_play_pause");
 
-    media_clear();
     test_close_scene(f);
 }
 
@@ -123,7 +122,6 @@ static void t7_55_mouse_back_and_forward(void)
            test_input_command_exec_count(CMD_NEXT) == next_before + 2,
            "the arrows stopped running prev/next");
 
-    media_clear();
     test_close_scene(f);
 }
 
@@ -161,7 +159,6 @@ static void t7_56_gesture_area(void)
            "the unrestricted forward click ignored the band");
 
     config_set("bind-explorer", "l");
-    media_clear();
     test_close_scene(f);
 }
 
@@ -195,7 +192,6 @@ static void t7_57_bound_gesture_replaces_the_menu(void)
     expect(test_ui_menu_show_count() == menus_before + 1,
            "the menu did not come back after the gesture was unbound");
 
-    media_clear();
     test_close_scene(f);
 }
 
@@ -242,7 +238,6 @@ static void t7_58_modifier_bindings(void)
            "the two mute triggers ran %d commands",
            test_input_command_exec_count(CMD_VOLUME_MUTE) - mute_before);
 
-    media_clear();
     test_close_scene(f);
 }
 
@@ -296,7 +291,6 @@ static void t7_59_frame_step_keys(void)
     expect(test_input_command_exec_count(CMD_NEXT_FRAME) == next_before,
            "period still stepped after the binding was removed");
 
-    media_clear();
     test_close_scene(f);
 }
 
@@ -329,7 +323,6 @@ static void t7_60_middle_click(void)
            "the middle-click binding displaced the 'o' key");
 
     config_set("bind-zoom-cycle", "o");
-    media_clear();
     test_close_scene(f);
 }
 
@@ -364,7 +357,6 @@ static void t7_61_close_app(void)
            util_last_error());
     bar_always();
 
-    media_clear();
     test_close_scene(f);
 }
 

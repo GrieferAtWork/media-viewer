@@ -99,6 +99,7 @@ void test_vo_clear(void);
 
 int         test_vo_index(void);
 const char* vo_current_path(void);
+const char* vo_path_at(int index);        /* NULL for an index outside the list */
 
 int         vo_find(const char* path);      /* -1 when the path is not in the list */
 bool        vo_set_index(int i);            /* true when i is a valid position     */

@@ -8,7 +8,7 @@ first 64 bytes of the file and the path. No I/O inside the sniff itself.
 | Kind | Formats |
 |---|---|
 | `KIND_IMAGE` | bmp, jpg/jpeg, png/apng, gif, svg, psd, tga, ppm, pgm, ico |
-| `KIND_TEXT`  | txt |
+| `KIND_TEXT`  | txt, md |
 | `KIND_VIDEO` | mp4, mov, mkv, avi, flv |
 | `KIND_UNKNOWN` | anything else |
 

@@ -435,7 +435,6 @@ static void t9_7_the_wheel_zooms_an_svg(void)
    controls stay live. */
 static void t9_8_an_svg_with_no_media_area_paints_no_error(void)
 {
-    config_reset();
     config_set("control-bar-visibility", "always");
     test_config_set_colour("bar-background", 0xF0, 0xAB, 0x11);
 

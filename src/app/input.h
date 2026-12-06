@@ -117,6 +117,10 @@ void input_handle_mouse_move(int x, int y);
 void input_handle_mouse_wheel(int x, int y, int delta);
 void input_handle_mouse_down(int x, int y);
 void input_handle_mouse_up(int x, int y);
+
+/* The cursor a client-area point shows: the resize cursor on the split-screen
+   separator, the window's arrow everywhere else. */
+HCURSOR input_cursor_at(int x, int y);
 void input_handle_double_click(int x, int y);
 void input_handle_right_click(int x, int y);   /* the menu, unless it is bound  */
 void input_handle_middle_click(int x, int y);
@@ -153,6 +157,7 @@ int test_input_drag_count(void);         /* press/release with movement */
 int test_input_last_click_x(void);
 int test_input_last_click_y(void);
 bool test_input_drag_active(void);
+bool test_input_separator_drag(void);  /* a press landed on the split separator  */
 int test_input_drag_start_x(void);
 int test_input_drag_start_y(void);
 int test_input_drag_end_x(void);

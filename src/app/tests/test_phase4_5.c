@@ -91,7 +91,6 @@ static void expect_pixels_match(const Image* im, unsigned int seed, const char* 
 
 static void t4_16_open_reports_geometry_without_pixels(void)
 {
-    config_reset();
 
     static const struct { const char* fixture; int w, h; MediaFormat fmt; } cases[] = {
         { "seed8.bmp",   8,  8, FMT_BMP },
@@ -153,7 +152,6 @@ static void t4_16_open_reports_geometry_without_pixels(void)
 
 static void t4_17_last_call_gives_frame_0_to_the_caller(void)
 {
-    config_reset();
 
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
@@ -281,7 +279,6 @@ static void t4_17_last_call_gives_frame_0_to_the_caller(void)
 
 static void t4_18_first_keeps_frame_0_while_the_caller_streams(void)
 {
-    config_reset();
 
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
@@ -415,7 +412,6 @@ static void expect_cancelled_decode(const char* fixture, int limit)
 
 static void t4_20_cancellation_stops_at_each_unit_of_work(void)
 {
-    config_reset();
 
     static const char* fixtures[] = { "seed8.bmp", "seed64.png", "seed256.jpg", "huge.ppm" };
 
@@ -610,7 +606,6 @@ static const Loader g_seq_loader = {
 
 static void t4_21_a_frame_sequence_ends_with_load_end(void)
 {
-    config_reset();
 
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
@@ -717,7 +712,6 @@ static void sink_free(void* cookie, Image* thumb)
 
 static void t4_22_the_sink_owns_what_it_is_handed(void)
 {
-    config_reset();
 
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
@@ -798,7 +792,6 @@ static void t4_23_capabilities_are_the_declared_entry_points(void)
 
 static void t4_24_the_media_item_carries_what_its_handler_reported(void)
 {
-    config_reset();
 
     char* path = fixture_path("seed8.png");
     expect(media_load(path), "seed8.png did not load: %s", media_error_text());
@@ -844,7 +837,6 @@ static void t4_24_the_media_item_carries_what_its_handler_reported(void)
 
 static void t4_27_a_failed_decode_can_be_tried_again(void)
 {
-    config_reset();
 
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
@@ -884,7 +876,6 @@ static void t4_27_a_failed_decode_can_be_tried_again(void)
 
 static void t4_28_a_cancelled_header_read_cancels_the_open(void)
 {
-    config_reset();
 
     /* The predicate fires on its second consultation: the entry check passes,
        so the stop lands inside libjpeg's own header read, at a buffer refill. */

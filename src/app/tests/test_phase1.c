@@ -23,11 +23,10 @@ static void write_ini(const char* path, const char* text)
         expect(false, "could not write the fixture %s (%s)", path, util_last_error());
 }
 
-/* Each test starts from the documented defaults and works on its own file. */
+/* Each test works on its own file; the core has already reset the config. */
 static void start_config(const char* name)
 {
     char* path = fixture_path(name);
-    config_reset();
     config_set_path(path);
     free(path);
 }
@@ -90,9 +89,10 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"default-zoom",          "auto-fit"},
     {"zoom-step",             "0.1"},
     {"autoplay",              "true"},
-    {"view-order-pattern",    "*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.ico;*.txt;*.mp4;*.mov;*.mkv;*.avi;*.flv"},
+    {"view-order-pattern",    "*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.ico;*.txt;*.md;*.mp4;*.mov;*.mkv;*.avi;*.flv"},
     {"split-layout",          "left-right"},
     {"split-separator",       "0.5"},
+    {"split-text-pattern",    "*.txt;*.md"},
     {"watch-changes",         "true"},
     {"remember-position",     "true"},
     {"window-x",              "-1"},
@@ -249,8 +249,6 @@ static void t1_2_load_real_ini(void)
                          "display background after loading an .ini");
         test_frame_free(f);
     }
-
-    config_reset();
 }
 
 /* --------------------------------------------------------------- T1.3 */
@@ -298,8 +296,6 @@ static void t1_3_garbage_values(void)
     for (int i = 0; i < test_config_warning_count(); ++i)
         if (strstr(test_config_warning(i), "line ")) with_line++;
     expect(with_line == 8, "%d of 8 warnings name the offending line", with_line);
-
-    config_reset();
 }
 
 /* --------------------------------------------------------------- T1.4 */
@@ -333,14 +329,13 @@ static void t1_4_unknown_keys(void)
     expect(config()->bar_bg[0] == 0x33, "an unknown key changed bar-background");
     expect(!test_config_key_exists("display-backgroundX"),
            "'display-backgroundX' was accepted as a key");
-
-    config_reset();
 }
 
 /* --------------------------------------------------------------- T1.5 */
 
 static void t1_5_dirty_only_writes(void)
 {
+    config_reset();
     start_config("t1-5.ini");
 
     expect(!test_config_dirty(), "a fresh config is dirty before anything changes");
@@ -374,8 +369,6 @@ static void t1_5_dirty_only_writes(void)
         free(canonical);
         free(on_disk);
     }
-
-    config_reset();
 }
 
 /* --------------------------------------------------------------- T1.6 */
@@ -437,8 +430,6 @@ static void t1_6_round_trip(void)
     expect(config()->window_x == 25 && config()->window_y == 30,
            "the window position came back as %d,%d",
            config()->window_x, config()->window_y);
-
-    config_reset();
 }
 
 /* --------------------------------------------------------------- T1.7 */
@@ -484,8 +475,6 @@ static void t1_7_clamps(void)
 
     /* The clamped value is what gets written out. */
     expect_value_text("split-separator", "1");
-
-    config_reset();
 }
 
 /* --------------------------------------------------------------- T1.8 */
@@ -532,8 +521,6 @@ static void t1_8_colour_aliases(void)
            "#f0f expanded to %02x%02x%02x",
            config()->text_fg[0], config()->text_fg[1], config()->text_fg[2]);
     expect_value_text("text-color", "#ff00ff");
-
-    config_reset();
 }
 
 /* --------------------------------------------------------------- T1.9 */
@@ -600,14 +587,13 @@ static void t1_9_bindings_remap(void)
     expect(gesture_is_bound_to(CMD_PREV, GEST_BACK_BUTTON, AREA_MEDIA),
            "the reloaded list lost the mouse-back trigger");
     expect_value_text("bind-prev", "left, shift+right, mouse_back_on_media");
-
-    config_reset();
 }
 
 /* --------------------------------------------------------------- T1.11 */
 
 static void t1_11_invalid_input_changes_nothing(void)
 {
+    config_reset();
     start_config("t1-9.ini");
 
     char* before = config_serialize();
@@ -643,8 +629,6 @@ static void t1_11_invalid_input_changes_nothing(void)
     expect(!test_config_dirty(), "invalid input marked the config dirty");
     expect(test_config_warning_count() == 10, "%d invalid inputs produced %d warnings",
            10, test_config_warning_count());
-
-    config_reset();
 }
 
 /* --------------------------------------------------------------- T1.10 */
@@ -831,8 +815,6 @@ static void t1_13_negative_position(void)
     /* Re-noting the same origin is not a change. */
     config_note_window_position(-300, -150);
     expect(!test_config_dirty(), "re-noting the same position marked the config dirty");
-
-    config_reset();
 }
 
 /* --------------------------------------------------------------- T1.14 */
@@ -866,8 +848,6 @@ static void t1_14_comments_and_bom(void)
     expect_value_text("view-order-pattern", "*.bmp;*.png");
     expect(!config_window_position_known(),
            "a comment mentioning window-x recorded a position");
-
-    config_reset();
 }
 
 /* --------------------------------------------------------------- T1.15 */
@@ -914,8 +894,6 @@ static void t1_15_values_that_do_not_fit(void)
     expect(test_config_warning_count() == 6, "6 rejected values produced %d warnings",
            test_config_warning_count());
     expect(test_config_dirty(), "the accepted change did not mark the config dirty");
-
-    config_reset();
 }
 
 /* --------------------------------------------------------------- T1.16 */
@@ -1014,8 +992,6 @@ static void t1_17_lock_serializes_reads_and_writes(void)
            config()->bar_height == 140,
            "the final geometry is %d/%d/%d",
            config()->bar_pad, config()->button_h, config()->bar_height);
-
-    config_reset();
 }
 
 /* --------------------------------------------------------------- T1.18 */
@@ -1061,8 +1037,6 @@ static void t1_18_derived_rules_after_the_whole_file(void)
     expect(config_load_file(config_path()), "the short-band file did not load");
     expect(config()->bar_height == 26, "bar-height 1 grew to %d, expected 26",
            config()->bar_height);
-
-    config_reset();
 }
 
 /* ------------------------------------------------------------ registration */

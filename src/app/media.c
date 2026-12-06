@@ -8,7 +8,6 @@
 #include "window.h"
 #include "render.h"
 #include "ui_bar.h"
-#include "ui_menu.h"
 #include "input.h"
 #include "config.h"
 #include "util.h"
@@ -18,9 +17,11 @@
 #include "mediatype.h"
 #include "dec_svg.h"
 #include "vieworder.h"
+#include "split.h"
 #include "transform.h"
 #include "scale.h"
 #include "media_paint.h"
+#include "media_overlay.h"
 #include "anim.h"
 #include "textview.h"
 
@@ -36,10 +37,16 @@
    probe, open (header only), load, first frame, close - and is used where a
    result is needed synchronously.
 
+   A media item with a .txt of the same name directly beside it in the view
+   order is one unit (split.c): the media fills one pane of the media area, the
+   description the other. media_load_request queues the description first and
+   the media after it, so the pane holds its text while a large media is still
+decoding; the description's stage goes to the pane, not to the item.
+
    | what is on screen          | how it got there                          |
    |----------------------------|-------------------------------------------|
    | the current item's pixels  | media_poll applied a stage                |
-   | the text pane              | a text stage handed over its document     |
+   | the description pane       | a companion stage handed over its document|
    | an embedded preview        | a preview stage arrived before the media  |
    | "Loading..."               | a decode passed 10 ms and nothing else to |
    |                            | show was already on screen                |
@@ -57,6 +64,8 @@ static int         g_frames    = 0;     /* frames the file has: 1 for a still   
 static int         g_loops     = 0;     /* 0 = forever, 1 = once, N = N passes  */
 
 static Request*    g_request  = NULL;   /* the newest load the UI asked for     */
+static Request*    g_text_request = NULL; /* the .txt beside it, for a split unit */
+static char*       g_queued_media = NULL; /* the file the media pane is asking for */
 static bool      g_preview  = false;    /* on-screen pixels came from a preview */
 
 static int       g_rect_x0 = 0, g_rect_y0 = 0;
@@ -88,6 +97,7 @@ static const unsigned char* g_scene_px  = NULL;
 static long long       g_scene_gen   = 0;
 static int             g_scene_dw = 0, g_scene_dh = 0;
 static int             g_scene_w = 0, g_scene_h = 0, g_scene_bottom = 0;
+static int             g_scene_mx = 0, g_scene_my = 0, g_scene_mw = 0, g_scene_mh = 0;
 static int             g_scene_bg_mode = 0, g_scene_tile = 0;
 static unsigned char   g_scene_bg[3], g_scene_bar[3];
 static long long         g_scene_anchor_x = 0, g_scene_anchor_y = 0;
@@ -96,8 +106,6 @@ void media_scene_reset(void)
 {
     g_scene_valid = false;
 }
-
-static HWND      g_open_btn = NULL;
 
 /* --------------------------------------------------------------------------
    Cache of the displayed cells.
@@ -206,13 +214,6 @@ static unsigned char* cell_at(int dx, int dy)
                             (size_t)(dx - g_cells.x0)) * 4;
 }
 
-/* The button is a real window, so a handle is only usable while the window it
-   belongs to still exists. */
-static void hide_open_button(void)
-{
-    if (g_open_btn && IsWindow(g_open_btn)) ShowWindow(g_open_btn, SW_HIDE);
-}
-
 const char*  media_current_path(void) { return g_path; }
 const Image* test_media_image(void)        { return &g_item; }
 const char*  media_error_text(void)   { return error_get(g_error); }
@@ -223,7 +224,6 @@ MediaKind    media_kind(void)         { return g_kind; }
 /* A file whose decode failed shows its error text, not media: there is nothing
    to pan or zoom in that state. */
 bool         media_can_display(void)  { return g_path && error_get(g_error)[0] == 0; }
-HWND         test_media_open_button(void)  { return g_open_btn; }
 
 /* Something is on screen: pixels, or the error text that replaced them. */
 bool media_item_present(void)
@@ -294,7 +294,7 @@ void media_clear(void)
     g_preview = false;
     g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
 
-    hide_open_button();
+    media_hide_open_button();
     note_window_title(NULL);
 }
 
@@ -310,7 +310,19 @@ void media_frame_changed(void)
 /* Queue a decode on the loader thread. Returns the request handle, or NULL. */
 Request* media_load_request(const char* path)
 {
-    Request* r = loader_request(path);
+    /* The entry decides the unit it belongs to: with a description file of the
+       same name directly beside it in the view order, the media side fills the
+       media pane. */
+    split_set_item(path);
+    const char* media = split_media_path();
+
+    /* The description is queued first: it decodes before the media, so the pane
+       holds its text while a large media is still reading. */
+    loader_request_close(g_text_request);
+    g_text_request = split_text_path() ? loader_request_companion(split_text_path()) : NULL;
+    if (!g_text_request) loader_clear_companion();
+
+    Request* r = loader_request(media ? media : path);
     if (!r) {
         /* Nothing was queued: the attempt and the reason are shown in place of
            the media, as any other failed load is. */
@@ -321,14 +333,30 @@ Request* media_load_request(const char* path)
 
     /* The title names the file the decode is on from the moment it is queued,
        whether it is running, waiting or already failed. */
-    note_window_title(path);
+    note_window_title(media ? media : path);
 
     if (!r) return NULL;
 
     /* The previous request is closed; only the newest one is asked about. */
     loader_request_close(g_request);
     g_request = r;
+
+    free(g_queued_media);
+    g_queued_media = heap_strdup(media ? media : path);
+
     return r;
+}
+
+/* The document of the unit's .txt, or the reason it has none. */
+static void apply_text_stage(MediaStage* s)
+{
+    if (s->error) {
+        split_set_text_error(heap_format("%s: %s", path_basename(s->path), s->error));
+        return;
+    }
+    if (s->text.data) split_set_text(s->text);
+    s->text.data = NULL;
+    s->text.len  = 0;
 }
 
 /* The stage's path, error text and pixel buffer become the media item's: the
@@ -387,9 +415,27 @@ bool media_poll(void)
     bool changed = false;
     MediaStage stage;
 
+    /* The view order fills in lazily: a pair becomes a unit only when both of
+       its entries are in the order, so the unit is re-read on every pass. */
+    if (split_refresh()) {
+        const char* media = split_media_path();
+
+        if (media && (!g_queued_media || strcmp(g_queued_media, media) != 0)) {
+            media_load_request(split_item_path());
+            changed = true;
+        } else if (split_text_path()) {
+            loader_request_close(g_text_request);
+            g_text_request = loader_request_companion(split_text_path());
+        }
+    }
+
     while (loader_take_stage(&stage)) {
         if (loader_request_is_active(stage.request_id)) {
-            media_apply_stage(&stage);
+            if (g_text_request && stage.request_id == loader_request_id(g_text_request))
+                apply_text_stage(&stage);
+            else
+                media_apply_stage(&stage);
+
             loader_clear_stage(&stage);
             changed = true;
             break;
@@ -421,20 +467,42 @@ bool test_media_displayed_is_preview(void) { return g_preview; }
    a caller that wants to keep using it takes its own reference. */
 Request* test_media_current_request(void) { return g_request; }
 
+/* The request queued for the unit's description, or NULL when there is none. */
+Request* test_media_text_request(void) { return g_text_request; }
+
 /* ----------------------------------------------------------- navigation */
 
 /* Step along the view-order. A navigation request supersedes the decode in
    flight: the loader thread abandons it at its next unit of work, and the item
-   already on screen stays there until the new one is ready. */
+   already on screen stays there until the new one is ready.
+
+   A unit is stepped over as a whole: landing on the .txt beside the media means
+   the step continues to the entry beyond it. */
+static const char* step_unit(int delta)
+{
+    int start = test_vo_index();
+    const char* path = vo_move(delta);
+
+    if (path && split_item_in_unit(path)) {
+        const char* beyond = vo_move(delta);
+        if (beyond && !split_item_in_unit(beyond)) return beyond;
+
+        /* Nothing beyond this unit: the cursor goes back where it started. */
+        vo_set_index(start);
+        return NULL;
+    }
+    return path;
+}
+
 Request* media_go_prev(void)
 {
-    const char* path = vo_move(-1);
+    const char* path = step_unit(-1);
     return path ? media_load_request(path) : NULL;
 }
 
 Request* media_go_next(void)
 {
-    const char* path = vo_move(+1);
+    const char* path = step_unit(+1);
     return path ? media_load_request(path) : NULL;
 }
 
@@ -445,6 +513,7 @@ bool media_load(const char* path)
     loader_cancel_pending();
     loader_wait_idle(2000);
 
+    split_set_item(path);
     media_clear();
 
     if (!path || !path[0]) {
@@ -464,174 +533,6 @@ bool media_load(const char* path)
     return media_has_pixels() || media_is_vector() || media_kind() == KIND_TEXT;
 }
 
-/* -------------------------------------------------------------- the error view */
-
-static void ensure_open_button(void)
-{
-    if (g_open_btn) {
-        if (IsWindow(g_open_btn)) return;
-        g_open_btn = NULL;   /* the parent window is gone: the handle is dead */
-    }
-
-    HWND parent = window_handle();
-    if (!parent) return;
-
-    /* The id is the command itself, tagged as a menu id: a click on this button
-       dispatches CMD_OPEN_EXTERNALLY through the same path as a menu entry. */
-    g_open_btn = CreateWindowExW(0, L"BUTTON", L"Open Externally",
-                                 WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-                                 0, 0, 1, 1, parent,
-                                 (HMENU)(UINT_PTR)(MENU_COMMAND_BASE + CMD_OPEN_EXTERNALLY),
-                                 NULL, NULL);
-    if (!g_open_btn)
-        util_set_error("could not create the open-externally control (error %lu)",
-                       (unsigned long)GetLastError());
-}
-
-typedef struct TextLine { int start; int end; } TextLine;
-
-/* Width of wide[from .. to-1] with the font currently selected in dc. */
-static int text_width(HDC dc, const wchar_t* wide, int from, int to)
-{
-    SIZE ext;
-    GetTextExtentPoint32W(dc, wide + from, to - from, &ext);
-    return ext.cx;
-}
-
-/* Greedy word wrap: whole words stay on a line as long as they fit; a word
-   wider than the area on its own is cut after the last character that still
-   fits. Returns the number of lines. Each pass places at least one character,
-   so both loops are bounded by `len`. */
-static int wrap_lines(const wchar_t* wide, int len, HDC dc, int max_width, TextLine* lines)
-{
-    int n = 0;
-    int i = 0;                     /* first character not yet placed on a line */
-
-    while (i < len && n < len) {
-        /* Separators before a new line: spaces inside it, newlines between
-           lines. */
-        while (i < len && (wide[i] == L' ' || wide[i] == L'\n')) ++i;
-        if (i >= len) break;
-
-        int line_start = i;
-        int line_end   = i;        /* one past the last character of this line */
-
-        while (i < len) {
-            /* The spaces between the words of this line. */
-            while (i < len && wide[i] == L' ') ++i;
-            if (i >= len || wide[i] == L'\n') break;
-
-            /* A word is never empty: the body runs before the separator test, so
-               the first pass already leaves word_end past i, and each further
-               pass advances it by one. At most len - i passes are possible. */
-            int word_end = i;
-            do {
-                ++word_end;
-            } while (word_end < len && wide[word_end] != L' ' && wide[word_end] != L'\n');
-
-            if (text_width(dc, wide, line_start, word_end) <= max_width) {
-                line_end = word_end;
-                i = word_end;      /* at least one character consumed */
-                continue;
-            }
-
-            if (line_end > line_start) break;   /* the word starts the next line */
-
-            /* The line is empty and this word alone is too wide: keep the
-               longest prefix that fits, at least one glyph. */
-            int cut = line_start;
-            while (cut < word_end && text_width(dc, wide, line_start, cut + 1) <= max_width)
-                ++cut;
-            line_end = cut > line_start ? cut : line_start + 1;
-            break;
-        }
-
-        if (line_end <= line_start) line_end = line_start + 1;   /* never taken */
-
-        lines[n].start = line_start;
-        lines[n].end   = line_end;
-        ++n;
-        i = line_end;
-    }
-
-    return n;
-}
-
-static void draw_error_view(HDC dc, int area_w, int area_h, int ox, int oy)
-{
-    const Config* c = config();
-    int dpi  = (int)window_dpi();
-    int pad  = dpi_scale(c->bar_pad, dpi);
-
-    wchar_t* wide = wide_from_utf8(media_error_text());
-    if (!wide) return;
-
-    int len = (int)wcslen(wide);
-    if (len <= 0) { free(wide); return; }
-
-    /* The font is selected before anything is measured: the wrap, the line
-       height and the drawn glyphs have to use the same font. */
-    SelectObject(dc, render_text_font());
-    SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
-    SetBkMode(dc, TRANSPARENT);
-
-    int max_line = area_w - 2 * pad;
-    if (max_line < 8) max_line = 8;
-
-    TextLine* lines = (TextLine*)heap_alloc((size_t)(len + 1) * sizeof(TextLine));
-    if (!lines) { free(wide); return; }
-
-    int line_count = wrap_lines(wide, len, dc, max_line, lines);
-    if (line_count <= 0) {
-        free(lines);
-        free(wide);
-        return;
-    }
-
-    SIZE measure;
-    GetTextExtentPoint32W(dc, L"W", 1, &measure);
-    int line_h  = measure.cy;
-    int gap     = line_h / 2;
-    int block_h = line_count * line_h + (line_count - 1) * gap;
-
-    int bw = dpi_scale(c->button_w, dpi);
-    int bh = dpi_scale(c->button_h, dpi);
-    if (bw > area_w) bw = area_w;
-    if (bh > area_h) bh = area_h;
-    if (bw < 1) bw = 1;
-    if (bh < 1) bh = 1;
-
-    int block_top = (area_h - block_h - gap - bh) / 2;
-    if (block_top < 0) block_top = 0;
-
-    /* Text and the button never leave the media area. */
-    SelectClipRgn(dc, NULL);
-    IntersectClipRect(dc, ox, oy, ox + area_w, oy + area_h);
-
-    for (int i = 0; i < line_count; ++i) {
-        int ext = text_width(dc, wide, lines[i].start, lines[i].end);
-        int x = (area_w - ext) / 2;
-        if (x < 0) x = 0;
-        TextOutW(dc, ox + x, oy + block_top + i * (line_h + gap), wide + lines[i].start,
-                 lines[i].end - lines[i].start);
-    }
-
-    int button_top = block_top + block_h + gap;
-    if (button_top + bh > area_h) button_top = area_h - bh;
-    if (button_top < 0) button_top = 0;
-
-    ensure_open_button();
-    if (g_open_btn && IsWindow(g_open_btn)) {
-        SendMessageW(g_open_btn, WM_SETFONT, (WPARAM)render_text_font(), TRUE);
-        ShowWindow(g_open_btn, SW_SHOW);
-        SetWindowPos(g_open_btn, NULL, (area_w - bw) / 2, button_top, bw, bh, SWP_NOZORDER);
-    }
-
-    SelectClipRgn(dc, NULL);
-
-    free(lines);
-    free(wide);
-}
 
 /* ---------------------------------------------------------------- composite */
 
@@ -646,47 +547,6 @@ static bool overlay_wanted(void)
     if (running <= 0) return false;
     if (g_preview && g_request && loader_request_id(g_request) == running) return false;
     return true;
-}
-
-/* The ink of the overlay's shadow: the extreme that stands farthest from the
-   configured text colour, so the glyphs stay readable on a background that
-   matches that colour (a previous media whose pixels are the text colour). */
-void media_overlay_shadow_rgb(int* r, int* g, int* b)
-{
-    const Config* c = config();
-    int lum = (c->text_fg[0] * 299 + c->text_fg[1] * 587 + c->text_fg[2] * 114) / 1000;
-    *r = lum >= 128 ? 0 : 255;
-    *g = lum >= 128 ? 0 : 255;
-    *b = lum >= 128 ? 0 : 255;
-}
-
-/* The shadow sits one device pixel down and to the right of the glyphs. */
-static void draw_loading_overlay(HDC dc, int area_w, int area_h, int ox, int oy)
-{
-    const Config* c = config();
-    static const wchar_t text[] = L"Loading...";
-    int len = (int)wcslen(text);
-
-    SelectObject(dc, render_text_font());
-    SetBkMode(dc, TRANSPARENT);
-
-    SIZE ext;
-    GetTextExtentPoint32W(dc, text, len, &ext);
-
-    int x = ox + (area_w - ext.cx) / 2;
-    int y = oy + (area_h - ext.cy) / 2;
-
-    SelectClipRgn(dc, NULL);
-    IntersectClipRect(dc, ox, oy, ox + area_w, oy + area_h);
-
-    int sr, sg, sb;
-    media_overlay_shadow_rgb(&sr, &sg, &sb);
-    SetTextColor(dc, RGB(sr, sg, sb));
-    TextOutW(dc, x + 1, y + 1, text, len);
-
-    SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
-    TextOutW(dc, x, y, text, len);
-    SelectClipRgn(dc, NULL);
 }
 
 /* ---------------------------------------------------------------- refinement
@@ -760,13 +620,16 @@ int media_refine_row(int y, unsigned char* bits, int stride, int row_w)
    would move them with the media. */
 static bool scene_matches(const MediaRect* view, const Image* im, const MediaBg* bg,
                           const Config* c, bool refine, bool loading,
-                          int client_w, int client_h, int media_bottom)
+                          int client_w, int client_h, int media_bottom,
+                          const PaneRect* pane)
 {
     if (!g_scene_valid || refine || loading) return false;
     if (g_scene_px != im->bgra || g_scene_gen != g_content_gen) return false;
     if (g_scene_dw != view->dw || g_scene_dh != view->dh) return false;
     if (g_scene_w != client_w || g_scene_h != client_h || g_scene_bottom != media_bottom)
         return false;
+    if (g_scene_mx != pane->x || g_scene_my != pane->y ||
+        g_scene_mw != pane->w || g_scene_mh != pane->h) return false;
     if (g_scene_bg_mode != bg->mode || g_scene_tile != bg->tile) return false;
     if (memcmp(g_scene_bg, bg->rgb, 3) != 0 || memcmp(g_scene_bar, c->bar_bg, 3) != 0)
         return false;
@@ -779,13 +642,12 @@ static bool scene_matches(const MediaRect* view, const Image* im, const MediaBg*
    puts into it. Pixels outside the media rect stay the display background. */
 static bool composite_vector(HDC dc, unsigned char* dst, int world_w, int world_h,
                              int* view_x, int* view_y, int client_w, int client_h,
-                             int media_bottom, const Config* c, bool loading)
+                             int media_bottom, const Config* c, bool loading,
+                             const PaneRect* pane)
 {
-    int area_h = media_bottom;
-
     MediaRect view;
     transform_note_media(g_vec_w, g_vec_h, SVG_RASTERIZER_RANGE);
-    transform_note_area(client_w, area_h);
+    transform_note_area(pane->w, pane->h);
     transform_rect(&view);
 
     int vx = (world_w - client_w) / 2;
@@ -793,18 +655,22 @@ static bool composite_vector(HDC dc, unsigned char* dst, int world_w, int world_
     *view_x = vx; *view_y = vy;
     unsigned char* vb = dst + (size_t)vy * (size_t)world_w * 4 + (size_t)vx * 4;
 
-    int x0 = view.x0 > 0 ? view.x0 : 0;
-    int y0 = view.y0 > 0 ? view.y0 : 0;
-    int x1 = view.x1 < client_w ? view.x1 : client_w;
-    int y1 = view.y1 < area_h ? view.y1 : area_h;
+    /* view is pane-local; the composite works in client coordinates. */
+    int ox = view.x0 + pane->x;
+    int oy = view.y0 + pane->y;
+    int x0 = ox > 0 ? ox : 0;
+    int y0 = oy > 0 ? oy : 0;
+    int rx1 = view.x1 + pane->x, ry1 = view.y1 + pane->y;
+    int x1 = rx1 < client_w ? rx1 : client_w;
+    int y1 = ry1 < media_bottom ? ry1 : media_bottom;
 
     paint_band(vb, world_w, client_w, media_bottom, client_h, c);
-    paint_area_background(vb, world_w, client_w, area_h, x0, y0, x1, y1, c);
+    paint_area_background(vb, world_w, client_w, media_bottom, x0, y0, x1, y1, c);
 
-    /* The band fills the window: there is no media area to rasterize. */
-    if (area_h <= 0 || client_w <= 0) {
+    /* The pane has no area: there is nothing to rasterize. */
+    if (pane->w <= 0 || pane->h <= 0) {
         g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
-        hide_open_button();
+        media_hide_open_button();
         return true;
     }
 
@@ -821,20 +687,20 @@ static bool composite_vector(HDC dc, unsigned char* dst, int world_w, int world_
 
     RasterRequest req;
     req.zoom  = zoom;
-    req.dst_w = client_w;
-    req.dst_h = area_h;
+    req.dst_w = pane->w;
+    req.dst_h = pane->h;
     req.sub_x = -(double)view.x0 / zoom;
     req.sub_y = -(double)view.y0 / zoom;
 
     if (g_loader && g_loader->raster &&
         g_loader->raster(g_vec_ctx, &g_vec_raster, &req, NULL, NULL) == LOAD_OK) {
         if (x1 > x0 && y1 > y0)
-            scale_composite(&g_vec_raster, client_w, area_h, KERNEL_NEAREST,
-                            vb, world_w, 0, 0, x0, y0, x1, y1, &bg);
+            scale_composite(&g_vec_raster, pane->w, pane->h, KERNEL_NEAREST,
+                            vb, world_w, pane->x, pane->y, x0, y0, x1, y1, &bg);
     } else {
         error_set(&g_error, "%s", util_last_error());
         g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
-        draw_error_view(dc, client_w, area_h, vx, vy);
+        media_draw_error_view(dc, pane->w, pane->h, vx + pane->x, vy + pane->y);
         return true;
     }
 
@@ -845,9 +711,27 @@ static bool composite_vector(HDC dc, unsigned char* dst, int world_w, int world_
         g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
     }
 
-    if (loading) draw_loading_overlay(dc, client_w, area_h, vx, vy);
-    hide_open_button();
+    if (loading) media_draw_loading_overlay(dc, pane->w, pane->h, vx + pane->x, vy + pane->y);
+    media_hide_open_button();
     return true;
+}
+
+/* The description pane of the unit on screen. Scintilla draws its own pixels:
+   the composite only fills the area the pane sits on. */
+static void place_description_pane(const PaneRect* text)
+{
+    const TextDoc* doc = split_text_doc();
+    if (!doc) { textview_hide(); return; }
+
+    if (!textview_has_document() && !textview_set_text(doc)) {
+        split_set_text_error(heap_format("could not display \"%s\": %s",
+                                         path_basename(split_text_path()),
+                                         util_last_error()));
+        textview_hide();
+        return;
+    }
+
+    textview_layout(text->x, text->y, text->w, text->h);
 }
 
 bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
@@ -868,10 +752,14 @@ bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
     bool loading = overlay_wanted();
     int area_h = media_bottom;
 
+    PaneRect pane, text;
+    bool split = split_rects(client_w, media_bottom, &pane, &text);
+    if (split) place_description_pane(&text);
+
     if (g_vec_ctx) {
         media_scene_reset();
         return composite_vector(dc, dst, world_w, world_h, view_x, view_y,
-                                client_w, client_h, media_bottom, c, loading);
+                                client_w, client_h, media_bottom, c, loading, &pane);
     }
 
     /* A text media is the pane: the composite fills the area it sits on and
@@ -886,10 +774,10 @@ bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
         paint_area_background(vb, world_w, client_w, area_h, 0, 0, 0, 0, c);
         textview_layout(0, 0, client_w, area_h);
 
-        if (loading) draw_loading_overlay(dc, client_w, area_h, vx, vy);
+        if (loading) media_draw_loading_overlay(dc, client_w, area_h, vx, vy);
 
         g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
-        hide_open_button();
+        media_hide_open_button();
         return true;
     }
 
@@ -903,20 +791,20 @@ bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
         paint_area_background(vb, world_w, client_w, area_h, 0, 0, 0, 0, c);
 
         if (loading) {
-            /* No pixels yet: the overlay covers the media area. */
-            draw_loading_overlay(dc, client_w, area_h, vx, vy);
+            /* No pixels yet: the overlay covers the media pane. */
+            media_draw_loading_overlay(dc, pane.w, pane.h, vx + pane.x, vy + pane.y);
             g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
-            hide_open_button();
+            media_hide_open_button();
             return true;
         }
 
         if (media_error_text()[0]) {
-            draw_error_view(dc, client_w, area_h, vx, vy);
+            media_draw_error_view(dc, pane.w, pane.h, vx + pane.x, vy + pane.y);
             g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
             return true;
         }
 
-        hide_open_button();
+        media_hide_open_button();
         return false;
     }
 
@@ -924,8 +812,14 @@ bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
     MediaRect view;
 
     transform_note_media(im->w, im->h, DISPLAY_LIMIT);
-    transform_note_area(client_w, media_bottom);
+    transform_note_area(pane.w, pane.h);
     transform_rect(&view);
+
+    /* view is pane-local: from here on it is in client coordinates. */
+    int dw = view.dw, dh = view.dh;
+    view.x0 += pane.x; view.y0 += pane.y;
+    view.x1  = view.x0 + dw;
+    view.y1  = view.y0 + dh;
 
     int x0 = view.x0 > 0 ? view.x0 : 0;
     int y0 = view.y0 > 0 ? view.y0 : 0;
@@ -958,7 +852,8 @@ bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
     int vx = *view_x, vy = *view_y;
     int shx = 0, shy = 0;
     bool slid = false;
-    if (scene_matches(&view, im, &bg, c, refine, loading, client_w, client_h, media_bottom)) {
+    if (scene_matches(&view, im, &bg, c, refine, loading, client_w, client_h,
+                      media_bottom, &pane)) {
         long long nx = g_scene_anchor_x - (long long)view.x0;
         long long ny = g_scene_anchor_y - (long long)view.y0;
         if (nx >= 0 && nx + client_w <= world_w &&
@@ -985,6 +880,10 @@ bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
     g_scene_w       = client_w;
     g_scene_h       = client_h;
     g_scene_bottom  = media_bottom;
+    g_scene_mx      = pane.x;
+    g_scene_my      = pane.y;
+    g_scene_mw      = pane.w;
+    g_scene_mh      = pane.h;
     g_scene_bg_mode = bg.mode;
     g_scene_tile    = bg.tile;
     memcpy(g_scene_bg, bg.rgb, 3);
@@ -1041,9 +940,9 @@ bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
         g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
     }
 
-    if (loading) draw_loading_overlay(dc, client_w, area_h, vx, vy);
+    if (loading) media_draw_loading_overlay(dc, pane.w, pane.h, vx + pane.x, vy + pane.y);
 
-    hide_open_button();
+    media_hide_open_button();
     return true;
 }
 
@@ -1051,8 +950,12 @@ void media_shutdown(void)
 {
     loader_request_close(g_request);
     g_request = NULL;
+    loader_request_close(g_text_request);
+    g_text_request = NULL;
+    free(g_queued_media);
+    g_queued_media = NULL;
 
     media_clear();
-    if (g_open_btn && IsWindow(g_open_btn)) DestroyWindow(g_open_btn);
-    g_open_btn = NULL;
+    media_overlays_shutdown();
+    split_shutdown();
 }

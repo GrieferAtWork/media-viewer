@@ -8,6 +8,7 @@
 #include "../window.h"
 #include "../render.h"
 #include "../media.h"
+#include "../media_overlay.h"
 #include "../loaderthread.h"
 #include "../ui_bar.h"
 #include "../ui_menu.h"
@@ -118,7 +119,6 @@ static void t7_11_menu_items(void)
     }
 
     test_ui_bar_media_has_audio(false);
-    media_clear();
     test_close_scene(NULL);
 }
 
@@ -428,7 +428,6 @@ static void t7_51_menu_frame_entries(void)
            "the Next frame entry ran %d commands",
            test_input_command_exec_count(CMD_NEXT_FRAME) - next_before);
 
-    media_clear();
     test_close_scene(f);
 }
 /* -------------------------------------------------------------- T7.52 */

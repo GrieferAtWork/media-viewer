@@ -75,7 +75,6 @@ static void t7_15_click_and_right_click(void)
     test_ui_mouse_right_click(400, 100);
     expect(test_ui_menu_show_count() == menus_before + 1, "the right click did not open the menu");
 
-    media_clear();
     test_close_scene(f);
 }
 

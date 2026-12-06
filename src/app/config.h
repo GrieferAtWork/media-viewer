@@ -49,7 +49,7 @@ typedef enum SplitLayout {
     SPLIT_RIGHT_LEFT  = 1,
     SPLIT_TOP_BOTTOM  = 2,
     SPLIT_BOTTOM_TOP  = 3,
-    SPLIT_DISABLED    = 4
+    SPLIT_NONE        = 4    /* no split-screen: media and text stay separate items */
 } SplitLayout;
 
 typedef enum ScaleMethod {
@@ -94,6 +94,8 @@ typedef struct Config {
     bool autoplay;
     char* view_order_pattern;         /* heap string; ';' separated wildcards  */
     SplitLayout split_layout;
+    char* split_text_pattern;         /* wildcards a neighbour must match to be
+                                         the description side of a unit         */
     double split_separator;           /* 0.0 = left/top, 1.0 = right/bottom */
     bool watch_changes;
     bool remember_position;           /* remembers position *and* size        */

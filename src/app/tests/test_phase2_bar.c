@@ -27,7 +27,6 @@
    entry, not the config's logical size. */
 static void t2_12_fullscreen_toggles(void)
 {
-    config_reset();
     window_set_size(640, 480);
     ui_invalidate();
     test_input_pump();
@@ -80,7 +79,6 @@ static void t2_12_fullscreen_toggles(void)
    whole client area; WS_CLIPCHILDREN keeps the controls out of it. */
 static void t2_13_hidden_controls_are_not_clickable(void)
 {
-    config_reset();
     window_set_size(600, 400);
     ui_invalidate();
     test_input_pump();
@@ -129,7 +127,6 @@ static void t2_13_hidden_controls_are_not_clickable(void)
    clipped at the band instead of painting over it. */
 static void t2_14_status_text_clipped_at_the_band(void)
 {
-    config_reset();
     test_config_set_colour("display-background", 0x10, 0x20, 0x30);
     test_config_set_colour("bar-background", 0xF0, 0xAB, 0x11);
     test_config_set_colour("text-color", 0xFF, 0xFF, 0xFF);
@@ -173,7 +170,6 @@ static void t2_14_status_text_clipped_at_the_band(void)
    published instead of being left blank. */
 static void t2_15_band_covers_the_whole_window(void)
 {
-    config_reset();
     test_config_set_colour("display-background", 0x10, 0x20, 0x30);
     test_config_set_colour("bar-background", 0xF0, 0xAB, 0x11);
 

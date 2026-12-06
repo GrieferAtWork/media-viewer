@@ -1,11 +1,13 @@
-# Media item (`src/app/media.c`, `src/app/media_paint.c`)
+# Media item (`src/app/media.c`, `src/app/media_paint.c`, `src/app/media_overlay.c`)
 
 One media item at a time: its decoded pixels, its vector geometry, or the reason
 it has neither. The decode runs on the loader thread (`doc/loaderthread.md`); this
 module holds what the screen currently shows and applies whatever the loader hands
 back. What this module fixes is the shape of the result: full-resolution BGRA on
 the heap, a rasterized-per-paint vector, or a technical error string that the
-composite renders where the media would have been.
+composite renders where the media would have been. A media file paired with an
+adjacent `.txt` is one unit (`doc/split.md`): the media fills the media pane of
+the area, the description the other.
 
 ## State
 
@@ -16,15 +18,22 @@ char*     g_path;      MediaFormat g_format;   MediaKind g_kind;
 const Loader* g_loader;/* the handler that served this item - NULL if none    */
 bool      g_preview;   /* true when g_item is an embedded preview, not the media */
 Request*  g_request;   /* the request this UI thread last queued - it owns it  */
+Request*  g_text_request; /* the unit's .txt, queued beside the media           */
+char*     g_queued_media; /* the file the media pane is asking for              */
 int       g_frames;    /* frames the file has: 1 for a still, 0 when unknown  */
 int       g_loops;     /* 0 = forever, 1 = once, N = N passes then pause      */
 int       g_rect_x0, g_rect_y0, g_rect_x1, g_rect_y1;   /* on-screen image rect */
-HWND      g_open_btn;  /* "Open Externally", shown only for a failed load        */
 
 LoaderCtx* g_vec_ctx;  /* the handler context of a raster-per-paint item (svg) */
 int        g_vec_w, g_vec_h;    /* the drawing's natural size                   */
 Image      g_vec_raster;        /* the scratch one paint rasterizes into        */
 ```
+
+The loading overlay, the error view and the "Open Externally" button live in
+`src/app/media_overlay.c` and are declared in `src/app/media_overlay.h`:
+`media_draw_loading_overlay()`, `media_draw_error_view()`,
+`media_hide_open_button()`, `media_overlays_shutdown()`, `media_overlay_shadow_rgb()`
+and `test_media_open_button()`. `g_open_btn` is that module's.
 
 `media_current_path()` (NULL when nothing is displayed), `test_media_image()`,
 `media_error_text()`, `media_has_pixels()`, `media_is_vector()` (the item carries
@@ -42,10 +51,10 @@ for "no error" checks the first character, not the pointer - and released by
 
 | entry point | what it does |
 |---|---|
-| `media_load_request(path)` | queue a decode on the loader thread and return its request handle; returns at once |
-| `media_go_prev()` / `media_go_next()` | step the view-order (`doc/vieworder.md`) and queue that file |
+| `media_load_request(path)` | decide the unit the entry belongs to (`split_set_item`), queue the media side of it on the loader thread and return its request handle; returns at once |
+| `media_go_prev()` / `media_go_next()` | step the view-order (`doc/vieworder.md`) - a unit is stepped over as a whole - and queue that file |
 | `test_media_current_request()` | the handle of the last request queued, owned by `media.c` |
-| `media_poll()` | harvest published stages and delivered animation frames during the composite pass; true when the item changed |
+| `media_poll()` | re-read the unit, harvest published stages and delivered animation frames during the composite pass; true when the item changed |
 | `test_media_wait_loaded(ms)` | block until the newest request is loaded, failed or abandoned |
 | `test_media_loading()` | true while a queued request is pending or in flight |
 | `media_load(path)` | decode on the calling thread (see below) |
@@ -54,6 +63,15 @@ for "no error" checks the first character, not the pointer - and released by
 the previous one, and `media_shutdown()` releases the last. Code that must keep
 asking about a request takes its own reference with `test_loader_request_retain` and
 releases it with `loader_request_close` (see `doc/loaderthread.md`).
+
+`media_load_request` first asks `split.c` for the unit the entry belongs to. When
+the entry has a description file of the same stem beside it in the order, the media
+side - not the clicked entry - is what is queued, and the description goes in as a
+companion request (`loader_request_companion`), pushed **ahead of** the media so it
+decodes while a large media file is still being read. `g_queued_media` records the
+file the media pane is asking for, so `media_poll()` can tell when a unit discovered
+late changes the media side; a stage whose id is the companion's goes to the
+description pane (`apply_text_stage`), every other stage to the item.
 
 A request that navigation superseded publishes nothing, so the item already on
 screen stays. An embedded preview arrives as its own stage with
@@ -65,8 +83,8 @@ error is shown. When a stage is applied, an animated item gets its seek range
 from a raster handler carries no pixels: its context moves to `g_vec_ctx` and its
 `info` size to `g_vec_w`/`g_vec_h`. `media_clear()` closes playback first: the
 animation state owns those buffers, and it closes the vector context. The title bar
-names the file the viewer is on: `media_load_request` writes its basename as soon as
-a decode is queued, a stage keeps it, and `media_clear()` returns the title to
+names the file the viewer is on: `media_load_request` writes the media side's basename
+as soon as a decode is queued, a stage keeps it, and `media_clear()` returns the title to
 `NO_MEDIA_MESSAGE` (`doc/rendering.md`).
 
 `media_frame_changed()` - called by playback whenever the pixels on screen are a
@@ -81,10 +99,11 @@ media error; in the GUI a start-up failure also raises a dialog
 
 ## The "Loading..." overlay
 
-`media_composite` draws `draw_loading_overlay()` centred in the media area when
-the loader's decode has passed `LOADER_OVERLAY_MS` (10 ms) and the item on
+`media_composite` draws `media_draw_loading_overlay()` centred in the media pane
+when the loader's decode has passed `LOADER_OVERLAY_MS` (10 ms) and the item on
 screen is not already that request's own preview. The timer is read inside the
-decode - no clock polling - and the overlay is a text run in
+decode - no clock polling, and only for the foreground request, never for a unit's
+companion - and the overlay is a text run in
 `render_text_font()`; it never covers the control bar (`doc/rendering.md`).
 The run is painted twice: first one device pixel down and right in the shadow
 ink, then at its own position in `text-color`. The shadow ink is the extreme
@@ -126,12 +145,20 @@ it and reports that origin through `view_x`/`view_y`. The band and the display
 background come from `paint_band()`, `paint_area_background()`, `paint_span()` and
 `paint_exposed()` in `src/app/media_paint.c`.
 
+The media area is first divided by `split_rects(client_w, media_bottom, &pane, &text)`
+(`doc/split.md`). For a unit the media works inside `pane` and the description pane
+is placed with `place_description_pane(&text)`; without a unit `pane` is the whole
+area. The transform is told the pane's size (`transform_note_area(pane.w, pane.h)`),
+so the rect it returns is pane-local and is translated by `pane.x`/`pane.y` before
+it is clipped to the client area. The cached scene compares pane position and size
+too (`scene_matches(..., &pane)`), so a separator move invalidates it.
+
 **Vector (svg):** when the item carries a handler context with a `raster` entry,
 the composite takes that path instead. The cached scene is dropped
 (`media_scene_reset()`), the band and the area background are painted, and when
-the band fills the client area there is no media area left: nothing is rasterized
-and the rect is recorded as empty. Otherwise one `raster` call fills a scratch the
-size of the media area (`client_w x media_bottom`) with the vector region that area
+there is no pane left to draw in the raster is empty and the rect is recorded as
+empty. Otherwise one `raster` call fills a scratch the size of the media pane
+(`pane.w x pane.h`) with the vector region that pane
 shows at the current zoom, whose zoom is capped by the handler's rasterizer range.
 Only the clipped media rect is blended out of that raster; outside it is the
 display background. The scratch is refilled with `image_reuse`, so repeated zoom
@@ -142,7 +169,8 @@ the decoder's message in the error slot and draws the error view.
 band and the display background, then calls `textview_layout(0, 0, client_w, area_h)`
 so the Scintilla pane covers the media area; the pane's own pixels never enter the
 buffer (the window has `WS_CLIPCHILDREN`). The media rect is recorded as empty and
-the "Open Externally" button stays hidden. See `doc/textview.md`.
+the "Open Externally" button stays hidden. Inside a split-screen unit the pane is
+placed on the text pane instead (`doc/split.md`). See `doc/textview.md`.
 
 **Pixels:** the view model (`doc/transform.md`) is asked for the media rect in the
 area, the rect is clipped to it, and the viewport is painted in one pass: the
@@ -174,18 +202,18 @@ media and the area before the rect is computed; `transform_reset()` runs when a
 view).
 
 **Error text:** `render_text_font()` is selected on the DC before anything is
-measured. Greedy word wrap at `client_w - 2*bar_pad`: a whole word is kept on the
+measured. Greedy word wrap at `pane.w - 2*bar_pad`: a whole word is kept on the
 line while it fits, otherwise the line ends there and the word starts the next one;
-a word alone wider than the area is cut after the last glyph that still fits. Every
-line is then at most `client_w - 2*bar_pad` wide, so nothing spills into the
+a word alone wider than the pane is cut after the last glyph that still fits. Every
+line is then at most `pane.w - 2*bar_pad` wide, so nothing spills into the
 control-bar band or past the window edge. The block of lines plus the button is
-vertically centred, each line horizontally centred, drawn in `config text_fg` and
-clipped to the media area. The button is a real GDI `BUTTON` whose `hMenu` id is
-`MENU_COMMAND_BASE + CMD_OPEN_EXTERNALLY`, so a click runs the same command a menu
-entry would; it is sized to the config button dimensions, placed under the text
-and re-created if its window is gone.
+vertically centred in the pane, each line horizontally centred, drawn in
+`config text_fg` and clipped to the pane. The button is a real GDI `BUTTON` whose
+`hMenu` id is `MENU_COMMAND_BASE + CMD_OPEN_EXTERNALLY`, so a click runs the same
+command a menu entry would; it is sized to the config button dimensions, placed
+under the text and re-created if its window is gone.
 
-`media_shutdown()` clears the item and destroys the button.
+`media_shutdown()` clears the item, releases the overlays and `split_shutdown()`.
 
 ## Tests
 
@@ -215,4 +243,6 @@ area however far the drawing is zoomed · T9.7 a wheel notch doubles the zoom of
 vector item and its raster spans the client area · T9.8 with the band filling the
 window an svg composite leaves no error and its zoom controls stay enabled ·
 T9.9 the zoom of a vector stops at the rasterizer's range and the raster still
-covers the whole clipped rect.
+covers the whole clipped rect. Split-screen units: T11.13-T11.18 the unit, its
+panes, its separator and one navigation step per pair · T11.24 the wheel zoom
+stays inside the media pane.

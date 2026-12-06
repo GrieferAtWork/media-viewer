@@ -13,6 +13,13 @@ queue and makes it the **active** request. Every request queued before it at tha
 moment leaves the queue and is marked cancelled; the decode in flight stops at its
 next unit of work because its id is no longer the active one.
 
+A split-screen unit also has a **companion** request: `loader_request_companion(path)`
+posts the unit's description at the **front** of the pending queue without making it
+active, so the thread picks it up before the media file. Its id goes to
+`g_companion_id`, and `loader_request_is_active(id)` answers true for the active
+request *or* the companion, so the description is not abandoned by a navigation
+request. `loader_cancel_pending()` and `loader_clear_companion()` clear it.
+
 | status | meaning |
 |---|---|
 | `REQUEST_PENDING` | queued, not started |

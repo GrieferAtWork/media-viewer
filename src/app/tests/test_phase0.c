@@ -282,7 +282,6 @@ static void t0_3_config_seam(void)
     expect(ui_bar_is_visible(),
            "the bar stayed hidden in fullscreen although hiding is disabled");
     window_set_fullscreen(false);
-    config_reset();
 }
 
 /* --------------------------------------------------------------- T0.4 */

@@ -324,7 +324,7 @@ and their count. NUL bytes are part of the text, so the count bounds it.
 | step | what happens |
 |---|---|
 | encoding | a BOM decides: `00 00 FE FF` UTF-32 BE, `FF FE 00 00` UTF-32 LE, `EF BB BF` UTF-8, `FF FE` UTF-16 LE, `FE FF` UTF-16 BE |
-| no BOM | every byte of a phase being zero says UTF-32 (three of four) or UTF-16 (every second one); bytes that form valid UTF-8 stay UTF-8; everything else is CP1252 |
+| no BOM | every byte of a phase being zero says UTF-32 (three of four) or UTF-16 (every second one); the whole file is UTF-8 only when every byte sequence decodes as UTF-8, otherwise the whole file is read as CP1252 |
 | conversion | code points are decoded and re-encoded by hand: UTF-16 pairs surrogates, UTF-32 rejects values above `0x10FFFF` and lone surrogates, CP1252 maps `0x80-0x9F` through a table (`0xA0-0xFF` are Latin-1, the five undefined entries keep their own value). A sequence its encoding cannot express becomes U+FFFD |
 | line endings | CR and CRLF become LF; a leading U+FEFF is dropped |
 

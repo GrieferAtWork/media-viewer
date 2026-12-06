@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <stdarg.h>
 #include <string.h>
+#include <ctype.h>
 #include <errno.h>
 
 #include <windows.h>
@@ -224,6 +225,46 @@ const char* path_basename(const char* path)
     const char* fwd = strrchr(path, '/');
     if (fwd && (cut == NULL || fwd > cut)) cut = fwd;
     return cut ? cut + 1 : path;
+}
+
+/* One wildcard of a ';' separated list: '*' stands for any run of characters,
+   '?' for exactly one. Comparison is case-insensitive; the recursion is bounded
+   by the length of the pattern. */
+static bool wildcard_match(const char* pat, const char* pat_end, const char* text)
+{
+    while (pat < pat_end) {
+        char p = *pat++;
+        if (p == '*') {
+            /* The rest of the pattern has to match somewhere in what is left. */
+            while (*text) {
+                if (wildcard_match(pat, pat_end, text)) return true;
+                ++text;
+            }
+            return pat >= pat_end;
+        }
+        if (!*text) return false;
+        if (p == '?') { ++text; continue; }
+        if (tolower((unsigned char)p) != tolower((unsigned char)*text)) return false;
+        ++text;
+    }
+    return *text == '\0';
+}
+
+bool name_matches_patterns(const char* patterns, const char* name)
+{
+    if (!name) return false;
+
+    while (patterns) {
+        const char* end = strchr(patterns, ';');
+        const char* seg_end = end ? end : patterns + strlen(patterns);
+
+        while (patterns < seg_end && (*patterns == ' ' || *patterns == '\t')) ++patterns;
+        while (seg_end > patterns && (seg_end[-1] == ' ' || seg_end[-1] == '\t')) --seg_end;
+
+        if (wildcard_match(patterns, seg_end, name)) return true;
+        patterns = end ? end + 1 : NULL;
+    }
+    return false;
 }
 
 char* heap_module_dir_dbg(LEAK_DBG_PARAMS)

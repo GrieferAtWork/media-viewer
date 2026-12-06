@@ -54,6 +54,9 @@ bool test_media_displayed_is_preview(void);
    reference with test_loader_request_retain before keeping the handle. */
 Request* test_media_current_request(void);
 
+/* The request queued for the current unit's description side, or NULL. */
+Request* test_media_text_request(void);
+
 /* Step along the view-order. Navigation supersedes a decode in flight; the item
    on screen stays until the new one is ready. Returns the request handle, or
    NULL when there is nothing to show. */
@@ -116,10 +119,6 @@ bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
 /* Forgets the composited scene: a new composite buffer holds none. */
 void media_scene_reset(void);
 
-/* The RGB of the ink the "Loading..." overlay's shadow is drawn in: black when
-   the configured text colour is light, white when it is dark. */
-void media_overlay_shadow_rgb(int* r, int* g, int* b);
-
 /* The exact linear downsample that the composite deliberately left undone.
    media_refine_range() reports the visible rect still outstanding (true when there
    is any); media_refine_row() computes one of its rows into `bits` (row `row_w`
@@ -129,10 +128,6 @@ void media_overlay_shadow_rgb(int* r, int* g, int* b);
 bool media_refine_range(int* x0, int* y0, int* x1, int* y1);
 int  media_refine_row(int y, unsigned char* bits, int stride, int row_w);
 int  test_media_cell_cache_cells(void);   /* cells the refinement cache holds       */
-
-/* The "Open Externally" control: a real GDI button, shown only when the
-   current item failed to decode. */
-HWND test_media_open_button(void);
 
 void media_shutdown(void);
 

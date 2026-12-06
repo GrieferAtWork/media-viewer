@@ -50,7 +50,7 @@ soon as the app itself starts calling it.
 | `src/app/main.c` | command-line setup, master `__try/__except`, `shutdown_all()` |
 | `src/app/cli.c` | argument parsing: `[file]`, `--selftest`, `--list`, `--only`, `--phase`, `--perf-log`, `--vo-seed=`, `--vo-seed-and-delete=` |
 | `src/app/definc.h` | CRT debug config + `LEAK_DBG_*` macros (first include everywhere) |
-| `src/app/tests/test_core.c` | phase tables, `expect()`, failure dumps, report, shared scene helpers (`test_open_scene`, `test_scene`, `test_scene_logical`, `test_close_scene`, `test_press`, `test_display_rect`, `test_control_shown`, `test_ink_extent`, `test_window_title`) |
+| `src/app/tests/test_core.c` | phase tables, `expect()`, failure dumps, report, the per-test `test_reset_state()`, shared scene helpers (`test_open_scene`, `test_scene`, `test_scene_logical`, `test_close_scene`, `test_press`, `test_display_rect`, `test_control_shown`, `test_ink_extent`, `test_window_title`) |
 | `src/app/tests/test_phase0.c` | Phase 0 tests |
 | `src/app/tests/test_phase0_util.c` | Phase 0 (`src/app/util.c`: buffers, heap blocks, strings, paths, file I/O, error slots, DPI scaling) tests |
 | `src/app/tests/test_phase1.c` | Phase 1 (config) tests |
@@ -73,7 +73,7 @@ soon as the app itself starts calling it.
 | `src/app/tests/test_phase8_ico.c` | Phase 8 (icon files: directory geometry, entry sizes, AND-mask and PNG entries, forever delays, the missing play state) tests |
 | `src/app/tests/test_phase9_svg.c` | Phase 9 (SVG: nanosvg parsing, the per-paint raster and its geometry, the single scratch buffer a vector item keeps) tests |
 | `src/app/tests/test_phase10.c` | Phase 10 (the Explorer view-order and its seed files) tests |
-| `src/app/tests/test_phase11.c` | Phase 11 (text media: the Scintilla pane, decoding, focus) tests |
+| `src/app/tests/test_phase11.c` | Phase 11 (text media: the Scintilla pane, decoding, focus, the split-screen unit, its layouts, separator and pairing rule) tests |
 | `src/app/tests/fixtures.c` | seed-derived media writers + decoder; the text fixtures in every encoding the pane reads |
 | `src/app/tests/fixtures_gif.c` | GIF fixture writers, with `src/external/gifcap`'s `jo_gif.c`/`kdtree.c` included as source |
 | `src/app/tests/fixtures_apng.c` | APNG fixture writers through libpng's APNG writer |
@@ -93,8 +93,10 @@ soon as the app itself starts calling it.
 | `src/app/dec_gif.c` | GIF decoder: header-only frame index, LZW, disposal, transparency, interlacing (see `doc/decoders.md`) |
 | `src/app/dec_ico.c` | icon decoder: the directory walk, BMP and PNG entries, AND masks, forever frame delays (see `doc/decoders.md`) |
 | `src/app/dec_txt.c` | the text handler: encoding detection and conversion to UTF-8 (see `doc/decoders.md`) |
-| `src/app/media.c` | the current media item: load, composite, error view (see `doc/media.md`) |
+| `src/app/media.c` | the current media item: load, composite, unit navigation (see `doc/media.md`) |
+| `src/app/media_overlay.c` | the loading overlay, the error view and its "Open Externally" button; declared in `src/app/media_overlay.h` (see `doc/media.md`) |
 | `src/app/media_paint.c` | the composite's background: bar band, display background beside the media rect, the runs a slid viewport exposes (see `doc/media.md`) |
+| `src/app/split.c` | the split-screen unit: pairing, pane rects, the separator, pane-local coordinates (see `doc/split.md`) |
 | `src/app/textview.c` | the text pane: Scintilla child window, style, layout, focus rule, its subclassed window procedure, the messages forwarded to it, its creation and unloading (see `doc/textview.md`) |
 | `src/app/transform.c` | zoom/pan state as exact rationals (see `doc/transform.md`) |
 | `src/app/scale.c` | resampling kernels + media background (see `doc/scale.md`) |
@@ -147,11 +149,19 @@ build time; no test is ever removed (old tests stay as regression protection). A
 test that crashes is not caught by the harness: the exception unwinds to the
 `__try/__except` in `main.c`, which prints the code and exits with `3`.
 
-Before every test the config is reset to the documented defaults, then
-`default-zoom` is pinned to `100` so the composite is 1:1: pixel probes can
-compare a screen pixel with a media pixel directly. Zoom/pan tests set their own
-mode (`doc/transform.md`). `test_close_scene()` resets the config and re-applies
-the pin, so a test that changed zoom or config cannot leak into the next one.
+Before every test `test_reset_state()` (`test_core.c`) puts the whole application
+back to its starting state: the loader queue and its description companion are
+cancelled, the clock deleted, playback closed, the media item cleared, the
+composited scene invalidated, the split unit dropped, the text pane hidden, the
+view order emptied, the config reset to the documented defaults, `default-zoom`
+pinned to `100`, the transform reset to that zoom with no pan, the touchpad
+gesture cleared, fullscreen turned off, the window sized to the config's logical
+size and the status text set to the placeholder. A test therefore starts from a
+clean machine and only needs the resets its own body requires.
+
+`test_close_scene()` frees the captured frame, resets the config, re-applies the
+zoom pin, sets the status placeholder and resizes the window to the configured
+logical size - the state a following test expects.
 
 Every test function is `static`: only its own table refers to it. Helpers shared
 between test files are the exceptions: the general ones sit in `test_core.c`

@@ -9,7 +9,14 @@
 #include "../config.h"
 #include "../input.h"
 #include "../media.h"
+#include "../media_overlay.h"
+#include "../split.h"
+#include "../textview.h"
 #include "../transform.h"
+#include "../vieworder.h"
+#include "../clock.h"
+#include "../anim.h"
+#include "../touchpad_motion.h"
 
 #include "test_phase0.h"
 #include "test_phase0_util.h"
@@ -348,6 +355,27 @@ int test_ink_extent(const Frame* f, int y0, int y1, int* left, int* right)
     return n;
 }
 
+/* Every system's runtime state, back to the state a fresh run has. Each test
+   starts from here, so nothing a test leaves behind can reach the next one. */
+static void test_reset_state(void)
+{
+    loader_cancel_pending();          /* nothing queued, no description companion */
+    clock_delete();                   /* nothing plays                              */
+    anim_close();                     /* no playback buffers                        */
+    media_clear();                    /* no item, no pane, no caches                */
+    media_scene_reset();              /* nothing composited to reuse                */
+    split_shutdown();                 /* no unit, no description                    */
+    textview_hide();                  /* no text pane                               */
+    test_vo_clear();                  /* no view order, no cursor                   */
+    config_reset();                   /* the documented defaults                    */
+    config_set("default-zoom", "100");
+    transform_reset();                /* the pinned zoom, no pan                    */
+    touchpad_motion_reset();          /* no gesture in progress                     */
+    window_set_fullscreen(false);     /* the window in its own frame                */
+    test_window_set_size_logical(config()->logical_w, config()->logical_h);
+    render_set_status_text(NO_MEDIA_MESSAGE);  /* the placeholder status line         */
+}
+
 int test_run_all(int phase, const char* only_id)
 {
     init_paths();
@@ -364,11 +392,11 @@ int test_run_all(int phase, const char* only_id)
         for (const Test* test = g_tables[t].tests; test->id; ++test) {
             if (only_id && strcmp(test->id, only_id) != 0) continue;
 
-            /* Every test starts from the documented defaults. The zoom pin keeps
-               the composite 1:1, so pixel probes can compare screen pixels with
-               media pixels directly; the zoom and pan tests set their own mode. */
-            config_reset();
-            config_set("default-zoom", "100");
+            /* A clean slate: every system's state, then the documented defaults.
+               The zoom pin keeps the composite 1:1, so pixel probes can compare a
+               screen pixel with a media pixel directly; the zoom and pan tests set
+               their own mode. */
+            test_reset_state();
 
             int failures_before = g_failure_count;
             g_current_id = test->id;

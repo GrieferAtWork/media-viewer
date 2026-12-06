@@ -421,7 +421,6 @@ static void t7_31_contrast_ink(void)
         }
     }
 
-    config_reset();
     surface_close(&s);
 }
 
@@ -686,8 +685,8 @@ static void t7_35_menu_font_size(void)
     expect(gs_narrow == gs_wide && gs_wide > 0,
           "the glyph changed size with the font: %d -> %d", gs_narrow, gs_wide);
 
-    config_reset();
 }
+
 
 /* --------------------------------------------------------------- T7.36 */
 

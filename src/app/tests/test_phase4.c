@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "../media.h"
+#include "../media_overlay.h"
 #include "../image.h"
 #include "../window.h"
 #include "../loader.h"
@@ -151,7 +152,6 @@ static void t4_1_bmp_decodes_pixel_exact(void)
     expect(!ui_bar_is_visible(), "the control bar is shown for a still image");
     expect_display_background(f, 0, 0, 31, 31);
 
-    media_clear();
     test_close_scene(f);
 }
 
@@ -168,7 +168,6 @@ static void t4_2_jpeg_macroblocks_survive(void)
     expect_flat_blocks(im, 8);
     expect_screen_matches_image(f, im);
 
-    media_clear();
     test_close_scene(f);
 }
 
@@ -182,7 +181,6 @@ static void t4_3_png_decodes_pixel_exact(void)
     expect_golden_pixels("seed64.png", 7, 64, 64, 0, 0);
     expect_screen_matches_image(f, im);
 
-    media_clear();
     test_close_scene(f);
 }
 
@@ -196,7 +194,6 @@ static void t4_4_tga_decodes_pixel_exact(void)
     expect_golden_pixels("seed8.tga", 1, 8, 8, 0, 0);
     expect_screen_matches_image(f, im);
 
-    media_clear();
     test_close_scene(f);
 }
 
@@ -210,7 +207,6 @@ static void t4_5_ppm_decodes_pixel_exact(void)
     expect_golden_pixels("seed8.ppm", 1, 8, 8, 0, 0);
     expect_screen_matches_image(f, im);
 
-    media_clear();
     test_close_scene(f);
 }
 
@@ -245,7 +241,6 @@ static void t4_6_pgm_decodes_as_gray(void)
 
     expect_screen_matches_image(f, im);
 
-    media_clear();
     test_close_scene(f);
 }
 
@@ -278,7 +273,6 @@ static void t4_7_grayscale_png_expands(void)
         expect_screen_matches_image(f, im);
     }
 
-    media_clear();
     test_close_scene(f);
 }
 
@@ -346,7 +340,6 @@ static void t4_8_alpha_survives_decode(void)
         }
     }
 
-    media_clear();
     test_close_scene(f);
 }
 
@@ -388,7 +381,6 @@ static void t4_9_16bit_samples_round(void)
         expect_screen_matches_image(f, im);
     }
 
-    media_clear();
     test_close_scene(f);
 }
 
@@ -417,7 +409,6 @@ static void t4_10_psd_three_planes(void)
         expect_screen_matches_image(f, im);
     }
 
-    media_clear();
     test_close_scene(f);
 }
 
@@ -450,7 +441,6 @@ static void t4_11_corrupt_file_reports_library_message(void)
     expect(test_media_open_button() != NULL, "the error view has no Open Externally control");
     expect(test_ui_control_is_shown(test_media_open_button()), "the Open Externally control is hidden for a failed load");
 
-    media_clear();
     test_close_scene(f);
 
     /* The same path carries stb's reason for a file it cannot parse. */
@@ -500,8 +490,6 @@ static void t4_11_corrupt_file_reports_library_message(void)
         expect(!media_has_pixels(), "a 0-byte png decoded into pixels");
         expect(err && err[0], "an empty file produces no error text");
     }
-
-    media_clear();
 }
 
 /* --------------------------------------------- T4.12 1x1 and 8000x2000 work */
@@ -526,7 +514,6 @@ static void t4_12_extreme_sizes_decode(void)
                r, g, b, a, er, eg, eb, ea);
         expect_screen_matches_image(f, im);
     }
-    media_clear();
     test_close_scene(f);
 
     /* 8000x2000 is not a limit anywhere: the buffer is w*h*4 bytes on the heap,
@@ -560,7 +547,6 @@ static void t4_12_extreme_sizes_decode(void)
                sx, sy, r, g, b, ix, iy, er, eg, eb);
     }
 
-    media_clear();
     test_close_scene(f);
 }
 
@@ -589,7 +575,6 @@ static void t4_13_open_externally_control(void)
     expect(strcmp(test_last_open(), path) == 0, "clicking a hidden control opened something");
 
     free(path);
-    media_clear();
     test_close_scene(f);
     test_close_scene(good);
 }
@@ -641,7 +626,6 @@ static void t4_15_error_text_stays_inside_the_media_area(void)
         expect(right <= f->w - pad - 1 + overhang, "error text ends at column %d in a %d px frame with %d px padding",
                right, f->w, pad);
 
-        media_clear();
         test_close_scene(f);
     }
 }
@@ -720,7 +704,6 @@ static void t4_26_cmyk_jpeg_applies_its_key(void)
 
 static void t4_29_non_ascii_name_decodes(void)
 {
-    config_reset();
 
     char*  name  = heap_dup_w(L"\u30AA\u30F3\u25CB.png");   /* unicode name */
     char*  path  = fixture_path(name);
@@ -750,7 +733,6 @@ static void t4_29_non_ascii_name_decodes(void)
             }
         }
     }
-    media_clear();
     free(path);
     free(name);
 }

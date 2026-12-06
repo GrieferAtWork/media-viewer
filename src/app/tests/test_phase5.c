@@ -11,6 +11,7 @@
 
 #include "../loaderthread.h"
 #include "../media.h"
+#include "../media_overlay.h"
 #include "../image.h"
 #include "../vieworder.h"
 #include "../window.h"
@@ -265,7 +266,6 @@ static void t5_1_thumbnail_first(void)
     expect_screen_matches(f, 2, 8, 1, 1);
 
     test_frame_free(f);
-    media_clear();
     test_close_scene(scene);
     free(path);
 }
@@ -330,7 +330,6 @@ static void t5_2_loading_overlay(void)
     expect_screen_matches(f, 9, 0, 0, 1);
     test_frame_free(f);
 
-    media_clear();
     test_close_scene(scene);
     free(path);
 }
@@ -362,7 +361,6 @@ static void t5_3_no_overlay_for_fast(void)
     expect_screen_matches(f, 11, 0, 0, 1);
 
     test_frame_free(f);
-    media_clear();
     test_close_scene(scene);
     free(path);
 }
@@ -412,7 +410,6 @@ static void t5_4_previous_stays(void)
     expect(strcmp(shown_path(), coming) == 0, "the screen still shows %s", shown_path());
 
     test_frame_free(f);
-    media_clear();
     test_close_scene(scene);
     free(shown);
     free(coming);
@@ -465,8 +462,6 @@ static void t5_5_cancel_on_navigate(void)
     test_frame_free(f);
     loader_request_close(first);
     loader_request_close(second);
-    test_vo_clear();
-    media_clear();
     test_close_scene(scene);
     free(a);
     free(b);
@@ -516,7 +511,6 @@ static void t5_6_zoom_survives_promotion(void)
     expect(rx0 == bx0 && ry0 == by0 && rx1 == bx1 && ry1 == by1, "the display rect is not the media rect");
 
     test_frame_free(f);
-    media_clear();
     test_close_scene(scene);
     free(path);
 }
@@ -570,7 +564,6 @@ static void t5_7_main_thread_never_blocks(void)
     expect_screen_matches(f, 9, 0, 0, 1);
     test_frame_free(f);
 
-    media_clear();
     test_close_scene(scene);
     free(path);
 }
@@ -652,8 +645,6 @@ static void t5_8_loader_is_reentrant(void)
     expect(test_image_live_bytes() == 0, "%zu bytes of pixels are still held", test_image_live_bytes());
 
     for (int i = 0; i < 61; ++i) free(paths[i]);
-    test_vo_clear();
-    media_clear();
     test_close_scene(scene);
 }
 
@@ -695,7 +686,6 @@ static void t5_9_psd_preview_first(void)
     expect_screen_matches(f, 7, 0, 0, 1);
     test_frame_free(f);
 
-    media_clear();
     test_close_scene(scene);
     free(path);
 }
@@ -733,7 +723,6 @@ static void t5_10_no_stage_from_cancelled_request(void)
     expect_screen_matches(f, 1, 0, 0, 1);
     test_frame_free(f);
 
-    media_clear();
     test_close_scene(scene);
     free(a);
     free(b);
@@ -804,7 +793,6 @@ static void t5_11_overlay_comes_and_goes_by_nudge(void)
     test_frame_free(f);
 
     test_frame_free(before);
-    media_clear();
     test_close_scene(scene);
     free(path);
 }
@@ -890,8 +878,6 @@ static void t5_12_overlay_over_previous_media(void)
     test_frame_free(f);
     test_frame_free(before);
     loader_request_close(second);
-    test_vo_clear();
-    media_clear();
     test_close_scene(scene);
     free(shown);
     free(slow);
@@ -918,7 +904,6 @@ static void t5_13_request_records_are_freed(void)
 
     loader_request_close(r);
 
-    media_clear();
     test_close_scene(scene);
     free(path);
 }
@@ -929,7 +914,6 @@ static void t5_13_request_records_are_freed(void)
    shadow - one pixel down and right of the text box. */
 static void t5_14_overlay_shadow(void)
 {
-    config_reset();
     test_config_set_colour("text-color", 120, 120, 120);
     test_config_set_colour("display-background", 120, 120, 120);
 
@@ -984,10 +968,8 @@ static void t5_14_overlay_shadow(void)
            left, right, top, bottom);
     test_frame_free(f);
 
-    media_clear();
     test_close_scene(scene);
     free(path);
-    config_reset();
 }
 
 /* T5.15 title_at_request: the title bar names the file the decode started on,
@@ -1038,7 +1020,6 @@ static void t5_15_title_names_the_request(void)
            "the title reads \"%s\" with no media at all", title);
     free(title);
 
-    media_clear();
     test_close_scene(scene);
     free(shown);
     free(coming);
