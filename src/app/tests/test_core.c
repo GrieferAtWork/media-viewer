@@ -35,50 +35,6 @@ static const char*   g_current_id    = "";
 static LARGE_INTEGER g_qpc_freq;
 static LARGE_INTEGER g_test_start;
 
-static DWORD  g_last_exception  = 0;
-static char*  g_exception_text  = NULL;
-
-/* Windows exception codes worth naming, so a crash is legible in the report. */
-static const char* exception_name(DWORD code)
-{
-    switch (code) {
-        case 0xC0000005: return "access violation";
-        case 0xC0000006: return "array bounds exceeded";
-        case 0xC0000007: return "unhandled floating-point exception";
-        case 0xC0000008: return "divide by zero";
-        case 0xC0000009: return "integer overflow";
-        case 0xC00000FD: return "stack overflow";
-        case 0xC0000409: return "stack buffer overrun / guard failure";
-        default:         return "unhandled exception";
-    }
-}
-
-/* The top-level guard in main.c reports codes with the same names. */
-const char* test_exception_name(DWORD code) { return exception_name(code); }
-
-/* Runs fn inside a structured-exception guard. Returns 1 if it crashed. */
-static int run_guarded(TestFn fn)
-{
-    g_last_exception = 0;
-    __try {
-        fn();
-        return 0;
-    }
-    __except (g_last_exception = GetExceptionCode(), EXCEPTION_EXECUTE_HANDLER) {
-        return 1;
-    }
-}
-
-const char* test_last_exception_code(void)
-{
-    if (!g_last_exception) return "";
-    free(g_exception_text);
-    g_exception_text = heap_format("0x%08lx (%s)",
-                                   (unsigned long)g_last_exception,
-                                   exception_name(g_last_exception));
-    return g_exception_text ? g_exception_text : "unknown exception";
-}
-
 static char* g_selftest_dir = NULL;
 static char* g_media_dir    = NULL;
 
@@ -119,8 +75,6 @@ void test_shutdown(void)
     g_test_count = 0;
     g_test_cap   = 0;
 
-    free(g_exception_text);
-    g_exception_text   = NULL;
     free(g_selftest_dir);
     free(g_media_dir);
     g_selftest_dir = NULL;
@@ -352,15 +306,10 @@ int test_run_all(int phase, const char* only_id)
         g_current_id = g_tests[i].id;
         QueryPerformanceCounter(&g_test_start);
 
-        int crashed = run_guarded(g_tests[i].fn);
+        /* A crash is not caught: it unwinds to the guard in main.c, which ends
+           the process. Nothing afterwards can run on half-defined globals. */
+        g_tests[i].fn();
         long long elapsed = live_elapsed_ms();
-
-        if (crashed) {
-            char* why = heap_format("unhandled exception: %s",
-                                   test_last_exception_code());
-            record_failure(why);
-            free(why);
-        }
 
         if (elapsed > TEST_BUDGET_MS) {
             char* why = heap_format("budget exceeded: %lld ms > %d ms",

@@ -8,10 +8,11 @@
    test_core.c - the self-test harness.
 
    Tests are registered as (id, name, function). `expect()` records a failure
-   for the test that is currently running; every test is wrapped in a SEH
-   guard and has a 1 second budget. test_run_all() returns 0 when everything
-   passed, 1 when something failed and 2 when the phase/id filter matched no
-   test at all.
+   for the test that is currently running; every test has a 1 second budget.
+   A crash is not caught by the harness: it unwinds to the guard in main.c,
+   which prints the exception and exits. test_run_all() returns 0 when
+   everything passed, 1 when something failed and 2 when the phase/id filter
+   matched no test at all.
    -------------------------------------------------------------------------- */
 
 typedef void (*TestFn)(void);
@@ -25,11 +26,6 @@ void test_shutdown(void);
    the run to one test id. */
 int test_run_all(int phase, const char* only_id);
 void test_list(void);
-
-/* Structured exception reporting: a crash is reported as a FAIL carrying the
-   exception code instead of killing the process. */
-const char* test_last_exception_code(void);
-const char* test_exception_name(DWORD code);   /* shared by main.c's top guard */
 
 /* Assertion. The id of the running test is supplied by the harness. */
 void expect(int cond, const char* fmt, ...);

@@ -78,8 +78,10 @@ test_register("T0.1", "harness negative probe", t0_1_negative_probe);
 ```
 
 `test_register()` appends to a heap-grown table: no fixed test count, nothing is
-ever removed (old tests stay as regression protection). Each test runs under its
-own `__try/__except`.
+ever removed (old tests stay as regression protection). A test that crashes is
+not caught by the harness: the exception unwinds to the `__try/__except` in
+`main.c`, which prints the code and exits with `3`, so no later test runs with
+globals left in an undefined state.
 
 Before every test the config is reset to the documented defaults, then
 `default-zoom` is pinned to `100` so the composite is 1:1: pixel probes can

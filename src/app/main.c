@@ -43,10 +43,25 @@ static void print_usage(void)
     printf("  --perf-log       write perf_trace() lines to image-viewer-perf.log next to the exe\n");
 }
 
+/* Windows exception codes worth naming, so a crash is legible in the report. */
+static const char* exception_name(DWORD code)
+{
+    switch (code) {
+        case 0xC0000005: return "access violation";
+        case 0xC0000006: return "array bounds exceeded";
+        case 0xC0000007: return "unhandled floating-point exception";
+        case 0xC0000008: return "divide by zero";
+        case 0xC0000009: return "integer overflow";
+        case 0xC00000FD: return "stack overflow";
+        case 0xC0000409: return "stack buffer overrun / guard failure";
+        default:         return "unhandled exception";
+    }
+}
+
 static int exception_filter(DWORD code)
 {
     printf("self-test aborted: exception 0x%08lx (%s)\n",
-           (unsigned long)code, test_exception_name(code));
+           (unsigned long)code, exception_name(code));
     fflush(stdout);
     return EXCEPTION_EXECUTE_HANDLER;
 }
