@@ -1,0 +1,199 @@
+#include "../definc.h"
+
+#include "fixtures.h"
+#include "fixtures_video.h"
+#include "test_core.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <windows.h>
+
+#include "../util.h"
+
+/* --------------------------------------------------------------------------
+   fixtures_video.c - video fixtures built by ffmpeg.exe, which build.bat copies
+   next to the executable.
+
+   The picture: frame f is flat, its colour fixture_frame_colour(f). FFV1 keeps
+   it lossless, so the decoded pixels are those values exactly.
+   The sound: one channel of pcm_s16le, fixture_audio_sample(i) per sample -
+   8192 for a half second, 24576 for the next, alternating. Both are exact
+   binary fractions of 1/2^k, so no rounding happens on the way in or out.
+   doc/media-fixtures.md.
+   -------------------------------------------------------------------------- */
+
+void fixture_frame_colour(int frame, int* r, int* g, int* b)
+{
+    app_assert(r != NULL);
+    app_assert(g != NULL);
+    app_assert(b != NULL);
+
+    *r = (frame * 53 + 41) & 0xFF;
+    *g = (frame * 89 + 71) & 0xFF;
+    *b = (frame * 37 + 103) & 0xFF;
+}
+
+int fixture_audio_sample(int index, int sample_rate)
+{
+    app_assert(sample_rate > 0);
+    app_assert(index >= 0);
+
+    int half_second = index * 2 / sample_rate;
+    return (half_second % 2) ? 24576 : 8192;
+}
+
+/* ffmpeg.exe with `args`; its output goes to build\selftest\ffmpeg.log instead
+   of the console. false when the process could not run or reported an error. */
+static bool run_ffmpeg(const char* args)
+{
+    app_assert(args != NULL);
+    char *final_args = heap_format("ffmpeg.exe -y %s", args); /* -y: always overwrite files */
+    if (!final_args) { util_set_error("failed to construct cli"); return false; }
+
+    char* dir = heap_module_dir();
+    wchar_t* dir_w = wide_from_utf8(dir);
+    char* exe = heap_join_path(dir, "ffmpeg.exe");
+    free(dir);
+
+    char* log = heap_join_path(selftest_dir(), "ffmpeg.log");
+    wchar_t* log_w = wide_from_utf8(log);
+    HANDLE out = CreateFileW(log_w, GENERIC_WRITE, FILE_SHARE_READ, NULL,
+                             CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    free(log_w);
+
+    STARTUPINFOW si;
+    memset(&si, 0, sizeof(si));
+    si.cb = sizeof(si);
+    if (out != INVALID_HANDLE_VALUE) {
+        si.dwFlags    = STARTF_USESTDHANDLES;
+        si.hStdOutput = out;
+        si.hStdError  = out;
+    }
+
+    wchar_t* exe_w  = wide_from_utf8(exe);
+    wchar_t* args_w = wide_from_utf8(final_args);
+    free(final_args);
+
+    PROCESS_INFORMATION pi;
+    bool started = CreateProcessW(exe_w, args_w, NULL, NULL, TRUE, 0,
+                                  NULL, dir_w, &si, &pi);
+    free(dir_w);
+    free(exe_w);
+    free(args_w);
+    free(exe);
+
+    int code = 1;
+    if (started) {
+        WaitForSingleObject(pi.hProcess, 20000);
+        DWORD exit_code = 1;
+        GetExitCodeProcess(pi.hProcess, &exit_code);
+        code = (int)exit_code;
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    }
+    if (out != INVALID_HANDLE_VALUE) CloseHandle(out);
+
+    if (!started) {
+        util_set_error("could not run ffmpeg.exe (error %lu)", (unsigned long)GetLastError());
+        return false;
+    }
+    if (code != 0) {
+        size_t len = 0;
+        char* why = heap_read_file(log, &len);
+        util_set_error("ffmpeg.exe exited with %d: %s", code, why && *why ? why : "no output");
+        free(why);
+        free(log);
+        return false;
+    }
+    free(log);
+    return true;
+}
+
+/* "frame N" is the frame number ffmpeg's geq filter sees. Commas inside a lavfi
+   option are escaped so the filter graph parser does not split on them. */
+static char* video_source(int w, int h, int fps)
+{
+    return heap_format("-f lavfi -i \"nullsrc=s=%dx%d:r=%d,format=rgb24,"
+                       "geq=r='mod(N*53+41\\,256)':g='mod(N*89+71\\,256)':b='mod(N*37+103\\,256)'\"",
+                       w, h, fps);
+}
+
+static char* audio_source(int sample_rate, int frames, int fps)
+{
+    /* Two identical expressions: aevalsrc makes one channel per expression, so the
+       stream is stereo and the app's converter is a plain passthrough. `n` is the
+       sample index, so the level flips every half second. */
+    char* flip = heap_format("0.25+0.5*mod(floor(n/%d)\\,2)", sample_rate / 2);
+    char* source = heap_format("%s|%s", flip, flip);
+    free(flip);
+    char* args = heap_format("-f lavfi -i \"aevalsrc=%s:sample_rate=%d:duration=%g\"",
+                             source, sample_rate, (double)frames / (double)fps);
+    free(source);
+    return args;
+}
+
+bool fixture_write_video(const char* name, int w, int h, int frames, int fps, int sample_rate)
+{
+    app_assert(name != NULL);
+    app_assert(w > 0 && h > 0 && frames > 0 && fps > 0);
+
+    char* out    = fixture_path(name);
+    char* source = video_source(w, h, fps);
+    char* args;
+
+    if (sample_rate > 0) {
+        char* sound = audio_source(sample_rate, frames, fps);
+        args   = heap_format("%s %s -frames:v %d -c:v ffv1 -c:a pcm_s16le \"%s\"",
+                             source, sound, frames, out);
+        free(sound);
+    } else {
+        args = heap_format("%s -frames:v %d -c:v ffv1 \"%s\"", source, frames, out);
+    }
+
+    bool ok = run_ffmpeg(args);
+    free(args);
+    free(source);
+    free(out);
+    return ok;
+}
+
+bool fixture_write_video_broken(const char* name, int w, int h, int frames, int fps,
+                                size_t keep_bytes)
+{
+    app_assert(name != NULL);
+
+    char* whole = fixture_path("_video_whole.mkv");
+    if (!fixture_write_video("_video_whole.mkv", w, h, frames, fps, 48000)) {
+        free(whole);
+        return false;
+    }
+
+    size_t len = 0;
+    char* data = heap_read_file(whole, &len);
+    free(whole);
+    if (!data) { util_set_error("the video fixture could not be read back"); return false; }
+
+    bool ok = fixture_write_raw(name, data, keep_bytes < len ? keep_bytes : len);
+    free(data);
+    return ok;
+}
+
+void fixtures_prepare_video(void)
+{
+    /* 10 frames at 10 fps: one second of picture and of sound. */
+    if (!fixture_write_video("video10.mkv",  32, 24, 10,  10, 48000))
+        printf("[fixtures] video10.mkv: %s\n", util_last_error());
+    if (!fixture_write_video("video_av.mkv", 32, 24, 10,  10, 48000))
+        printf("[fixtures] video_av.mkv: %s\n", util_last_error());
+    if (!fixture_write_video("video_noaudio.mkv", 32, 24, 10, 10, 0))
+        printf("[fixtures] video_noaudio.mkv: %s\n", util_last_error());
+    /* 600 frames: far more than the lookahead can ever hold, so decoding it
+       proves the pipeline streams instead of buffering the file. */
+    if (!fixture_write_video("video_long.mkv", 64, 48, 600, 10, 48000))
+        printf("[fixtures] video_long.mkv: %s\n", util_last_error());
+    /* A real MKV whose container is cut off: FFmpeg reports the failure itself. */
+    if (!fixture_write_video_broken("broken.mkv", 32, 24, 10, 10, 256))
+        printf("[fixtures] broken.mkv: %s\n", util_last_error());
+}

@@ -44,6 +44,7 @@ struct Video {
 
     HANDLE      _work;           /* [1..1] [owned] manual reset: the decoder has work   */
     HANDLE      _terminal;       /* [1..1] [owned] manual reset: the state was published */
+    HANDLE      _frames_ready;   /* [1..1] [owned] manual reset: a frame was decoded     */
     HANDLE      _thread;         /* [1..1] [owned] the decoder thread                   */
     bool        _stopping;       /* [lock(_lock)] the decoder is being shut down        */
 
@@ -68,6 +69,11 @@ struct Video {
     Buf         _pcm;            /* [lock(_lock)] [owned] decoded samples: packed s16 stereo */
     size_t      _pcm_taken;      /* [lock(_lock)] samples of _pcm handed to the sink:
                                    at most _pcm.len / 2                                  */
+
+    int64_t     _video_to_ms;    /* [lock(_lock)] display time of the last frame the decoder
+                                   read: how far the frame buffer reaches                 */
+    int64_t     _audio_to_ms;    /* [lock(_lock)] [valid_if(_has_audio)] display time of the
+                                   last audio frame the decoder read                     */
 
     int         _seek_ms;        /* [lock(_lock)] pending seek target, -1 while none    */
     bool        _prescale;       /* [lock(_lock)] pre-scale requested (not implemented) */
@@ -216,7 +222,9 @@ static void push_frame(Decoder* d, int64_t stamp_ms)
         if (image_set(&v->_frames[v->_frame_count].pixels, w, h, px)) {
             v->_frames[v->_frame_count].pts_ms = when;
             v->_frame_count++;
+            v->_video_to_ms = when;
             d->_frames_decoded++;
+            SetEvent(v->_frames_ready);
         }
     } else {
         free(px);
@@ -264,6 +272,8 @@ static void decoder_publish(Decoder* d)
     v->_has_audio = d->_acodec != NULL;
     v->_audio_rate = d->_acodec && d->_acodec->sample_rate > 0 ? d->_acodec->sample_rate : 48000;
     v->_play_ms = 0;
+    v->_video_to_ms = -1;
+    v->_audio_to_ms = -1;
     v->_ready = true;
     ReleaseSRWLockExclusive(&v->_lock);
     SetEvent(v->_terminal);
@@ -355,19 +365,17 @@ static void decoder_close(Decoder* d)
     free(d->_pcm);
 }
 
-/* Does either relevant buffer still need filling? */
+/* Does either relevant buffer still need filling? Both streams are decoded up to
+   the lookahead horizon: what the UI thread has already consumed is irrelevant,
+   the decoder only cares how far it has read. */
 static bool decoder_needs_work(Video* v)   // [lock(_lock)]
 {
     if (v->_seek_ms >= 0) return true;
     if (v->_eof) return false;
 
     int64_t horizon = v->_play_ms + v->_ahead_ms;
-    if (v->_frame_count == 0 || v->_frames[v->_frame_count - 1].pts_ms < horizon) return true;
-
-    if (v->_has_audio) {
-        size_t wanted = (size_t)((int64_t)v->_ahead_ms * v->_audio_rate / 1000) * 2;
-        if (pcm_waiting_samples(v) < wanted) return true;
-    }
+    if (v->_video_to_ms < horizon) return true;
+    if (v->_has_audio && v->_audio_to_ms < horizon) return true;
     return false;
 }
 
@@ -426,6 +434,8 @@ static void decode_audio_packet(Decoder* d)
 
         AcquireSRWLockExclusive(&v->_lock);
         pcm_append(v, d->_pcm, (size_t)got * 2);
+        v->_audio_to_ms = pts_to_ms(d->_frame->pts, d->_fmt->streams[d->_astream]->time_base)
+                        - d->_base_ms;
         ReleaseSRWLockExclusive(&v->_lock);
     }
 }
@@ -440,6 +450,10 @@ static bool decoder_step(Decoder* d)
     if (r == AVERROR_EOF) {
         ff->avcodec_send_packet(d->_vcodec, NULL);     /* flush what is still inside */
         if (d->_acodec) ff->avcodec_send_packet(d->_acodec, NULL);
+        if (d->_frames_decoded == 0) {
+            decoder_fail(d, "FFmpeg found no picture in \"%s\"", path_basename(v->_path));
+            return false;
+        }
         AcquireSRWLockExclusive(&v->_lock);
         mark_eof(v);
         ReleaseSRWLockExclusive(&v->_lock);
@@ -464,16 +478,28 @@ static bool decoder_step(Decoder* d)
 /* Rewind the container and decode forward to the target: the frames before it
    only rebuild the decoder state and are dropped; the frame reached carries the
    target as its display time. */
+static int64_t picture_display_ms(Decoder* d)   // [lock(PRIVATE("decoder thread"))]
+{
+    AVStream* st = d->_fmt->streams[d->_vstream];
+    int64_t pts = d->_frame->pts == AV_NOPTS_VALUE ? st->start_time : d->_frame->pts;
+    return pts_to_ms(pts, st->time_base) - d->_base_ms;
+}
+
 static void decoder_seek(Decoder* d, int target_ms)
 {
     Video* v = d->_video;
     const LibFFmpeg* ff = d->_ff;
 
-    int64_t ts = (int64_t)(target_ms + d->_base_ms) * AV_TIME_BASE / 1000;
+    /* A target past the last frame lands on that frame: the container has no
+       timestamp for times beyond the end of the stream. */
+    int land_ms = target_ms;
+    int64_t total = container_duration_ms(d->_fmt);
+    int delay = frame_delay_ms(d);
+    if (land_ms >= total) land_ms = (int)(total - delay) >= 0 ? (int)(total - delay) : 0;
+
+    int64_t ts = (int64_t)(land_ms + d->_base_ms) * AV_TIME_BASE / 1000;
     if (ff->avformat_seek_file(d->_fmt, -1, INT64_MIN, ts, INT64_MAX, AVSEEK_FLAG_BACKWARD) < 0) {
-        char* why = ffmpeg_error_text(ff, (int)ts);
-        util_set_error("this video cannot be seeked: %s", why);
-        free(why);
+        util_set_error("this video cannot be seeked");
         AcquireSRWLockExclusive(&v->_lock);
         mark_eof(v);
         ReleaseSRWLockExclusive(&v->_lock);
@@ -482,22 +508,30 @@ static void decoder_seek(Decoder* d, int target_ms)
 
     ff->avcodec_flush_buffers(d->_vcodec);
     if (d->_acodec) ff->avcodec_flush_buffers(d->_acodec);
-    d->_drop_before_pts = d->_astream >= 0
-                       ? ms_to_pts(target_ms + d->_base_ms, d->_fmt->streams[d->_astream]->time_base)
-                       : AV_NOPTS_VALUE;
+    /* Audio packets that start before the target are dropped; a target at or
+       before the beginning keeps every packet. */
+    d->_drop_before_pts = target_ms > 0
+                        ? ms_to_pts(target_ms + d->_base_ms, d->_fmt->streams[d->_astream]->time_base)
+                        : AV_NOPTS_VALUE;
 
     AcquireSRWLockExclusive(&v->_lock);
     v->_eof = false;
     frames_clear(v);
     pcm_clear(v);
+    v->_video_to_ms = target_ms;
+    v->_audio_to_ms = target_ms;
     ReleaseSRWLockExclusive(&v->_lock);
 
-    int64_t picture_ms = -1;
-    while (picture_ms < target_ms) {
+    /* FFmpeg rewinds to the keyframe before the target. The frames in between
+       are needed as references and are decoded but not queued; the frame that
+       reaches the target is queued, stamped with the target. */
+    bool queued = false;
+    while (!queued) {
         int r = ff->av_read_frame(d->_fmt, d->_pkt);
         if (r == AVERROR_EOF) {
-            ff->avcodec_send_packet(d->_vcodec, NULL);
-            if (d->_acodec) ff->avcodec_send_packet(d->_acodec, NULL);
+            ff->avcodec_send_packet(d->_vcodec, NULL);      /* flush what is left */
+            while (ff->avcodec_receive_frame(d->_vcodec, d->_frame) == 0)
+                if (picture_display_ms(d) >= land_ms) { push_frame(d, target_ms); queued = true; break; }
             AcquireSRWLockExclusive(&v->_lock);
             mark_eof(v);
             ReleaseSRWLockExclusive(&v->_lock);
@@ -506,14 +540,10 @@ static void decoder_seek(Decoder* d, int target_ms)
         if (r < 0) break;
 
         if (d->_pkt->stream_index == d->_vstream) {
-            if (ff->avcodec_send_packet(d->_vcodec, d->_pkt) == 0 &&
-                ff->avcodec_receive_frame(d->_vcodec, d->_frame) == 0) {
-                if (d->_frame->pts == AV_NOPTS_VALUE)
-                    picture_ms = pts_to_ms(d->_fmt->streams[d->_vstream]->start_time,
-                                          d->_fmt->streams[d->_vstream]->time_base) - d->_base_ms;
-                else
-                    picture_ms = pts_to_ms(d->_frame->pts, d->_fmt->streams[d->_vstream]->time_base) - d->_base_ms;
-                if (picture_ms >= target_ms) push_frame(d, target_ms);
+            if (ff->avcodec_send_packet(d->_vcodec, d->_pkt) == 0) {
+                while (ff->avcodec_receive_frame(d->_vcodec, d->_frame) == 0) {
+                    if (picture_display_ms(d) >= land_ms) { push_frame(d, target_ms); queued = true; break; }
+                }
             }
         } else if (d->_pkt->stream_index == d->_astream) {
             decode_audio_packet(d);
@@ -528,6 +558,7 @@ static void decoder_seek(Decoder* d, int target_ms)
 
 static DWORD WINAPI decoder_thread(void* arg)
 {
+    TRACE_THREAD_CRASHES_BEGIN();
     Video* v = (Video*)arg;
     Decoder d;
     memset(&d, 0, sizeof(d));
@@ -535,23 +566,35 @@ static DWORD WINAPI decoder_thread(void* arg)
     d._ff = v->_ffmpeg;
 
     if (decoder_open(&d, v)) {
-        for (;;) {
+        bool running = true;
+        while (running) {
             WaitForSingleObject(v->_work, INFINITE);
 
-            AcquireSRWLockExclusive(&v->_lock);
-            if (v->_stopping) { ReleaseSRWLockExclusive(&v->_lock); break; }
-            int target = v->_seek_ms;
-            if (target >= 0) v->_seek_ms = -1;
-            bool need = decoder_needs_work(v);
-            ReleaseSRWLockExclusive(&v->_lock);
+            /* One wake covers all the work it asked for: the decoder keeps going
+               while either relevant buffer is below the lookahead. */
+            while (running) {
+                AcquireSRWLockExclusive(&v->_lock);
+                if (v->_stopping) {
+                    ReleaseSRWLockExclusive(&v->_lock);
+                    running = false;
+                    break;
+                }
+                ResetEvent(v->_work);          /* this wake is spent */
+                int target = v->_seek_ms;
+                if (target >= 0) v->_seek_ms = -1;
+                bool need = decoder_needs_work(v);
+                ReleaseSRWLockExclusive(&v->_lock);
 
-            if (target >= 0) decoder_seek(&d, target);
-            else if (need) decoder_step(&d);
+                if (target >= 0) decoder_seek(&d, target);
+                else if (!need)  break;
+                else             decoder_step(&d);
+            }
         }
     }
 
     decoder_close(&d);
     util_thread_shutdown();
+    TRACE_THREAD_CRASHES_END("decoder thread");
     return 0;
 }
 
@@ -624,9 +667,10 @@ Video* video_create(Window* owner_window, const char* path)
     v->_volume = 100;
     v->_seek_ms = -1;
 
-    v->_work     = CreateEventW(NULL, TRUE, FALSE, NULL);
-    v->_terminal = CreateEventW(NULL, TRUE, FALSE, NULL);
-    if (!v->_work || !v->_terminal) {
+    v->_work         = CreateEventW(NULL, TRUE, FALSE, NULL);
+    v->_terminal     = CreateEventW(NULL, TRUE, FALSE, NULL);
+    v->_frames_ready = CreateEventW(NULL, TRUE, FALSE, NULL);
+    if (!v->_work || !v->_terminal || !v->_frames_ready) {
         util_set_error("could not create the decoder events (error %lu)",
                        (unsigned long)GetLastError());
         video_destroy(v);
@@ -672,8 +716,9 @@ void video_destroy(Video* video)
     error_clear(&v->_error);
     free(v->_path);
 
-    if (v->_work)     CloseHandle(v->_work);
-    if (v->_terminal) CloseHandle(v->_terminal);
+    if (v->_work)         CloseHandle(v->_work);
+    if (v->_terminal)     CloseHandle(v->_terminal);
+    if (v->_frames_ready) CloseHandle(v->_frames_ready);
 
     DBG_memset(v, sizeof(*v));
     free(v);
@@ -702,13 +747,17 @@ bool video_harvest(Video* video)
 
     bool new_frame = false;
     while (v->_frame_count > 0 && v->_frames[0].pts_ms <= v->_play_ms) {
+        /* The queued frame becomes the one on screen: its pixels move to _shown,
+           so no slot may keep them a second time. */
         image_clear(&v->_shown.pixels);
         v->_shown = v->_frames[0];
-        memmove(&v->_frames[0], &v->_frames[1],
-                (size_t)(v->_frame_count - 1) * sizeof(VideoFrame));
+        image_init(&v->_frames[0].pixels);
         v->_frame_count--;
+        memmove(&v->_frames[0], &v->_frames[1], (size_t)v->_frame_count * sizeof(VideoFrame));
+        image_init(&v->_frames[v->_frame_count].pixels);   /* the slot the shift duplicated */
         new_frame = true;
     }
+    if (v->_frame_count == 0) ResetEvent(v->_frames_ready);
 
     if (v->_audio_up) {
         while (audio_sink_queued_buffers(&v->_audio) < AUDIO_MAX_QUEUED) {
@@ -721,16 +770,19 @@ bool video_harvest(Video* video)
         }
     }
 
-    /* Every packet of the file is decoded and handed on: the run is over. */
+    /* Every packet of the file is decoded and handed on, and the clock has run
+       out of the file: the run is over. */
     bool drained = v->_eof && v->_frame_count == 0 &&
                    pcm_waiting_samples(v) == 0 &&
-                   (!v->_audio_up || audio_sink_queued_buffers(&v->_audio) == 0);
+                   (!v->_audio_up || audio_sink_queued_buffers(&v->_audio) == 0) &&
+                   v->_play_ms >= v->_duration_ms;
     if (v->_playing && drained) {
         if (config()->loop_videos) {
             v->_play_ms = 0;
             pcm_clear(v);
             if (v->_audio_up) audio_sink_flush(&v->_audio);
             v->_seek_ms = 0;
+            SetEvent(v->_work);   /* the decoder thread restarts the run */
         } else {
             v->_playing = false;
             clock_stop(v);
@@ -906,7 +958,10 @@ void video_seek(Video* video, int ms)
     int target = clamp_to_duration(v, ms);
     v->_seek_ms = target;
     v->_play_ms = target;
+    v->_eof = false;        /* reading resumes from the seek position */
+    frames_clear(v);        /* the frames decoded before the seek are gone */
     pcm_clear(v);
+    ResetEvent(v->_frames_ready);
     if (v->_audio_up) audio_sink_flush(&v->_audio);
     ReleaseSRWLockExclusive(&v->_lock);
     wake_decoder(v);
@@ -977,6 +1032,25 @@ bool test_video_wait_terminal(Video* video, int timeout_ms)
     return WaitForSingleObject(v->_terminal, (DWORD)timeout_ms) == WAIT_OBJECT_0;
 }
 
+/* Blocks until `count` decoded frames are queued. False when the file runs out
+   or the timeout passes first. */
+bool test_video_wait_frames(Video* video, int count, int timeout_ms)
+{
+    Video* v = video;
+    app_assert(v != NULL);
+    app_assert(count >= 0);
+
+    unsigned long long start = GetTickCount64();
+    while (test_video_frames_ready(v) < count) {
+        if (video_eof(v)) break;
+        ResetEvent(v->_frames_ready);
+        wake_decoder(v);
+        if (WaitForSingleObject(v->_frames_ready, (DWORD)timeout_ms) == WAIT_TIMEOUT) break;
+        if (GetTickCount64() - start > (unsigned long long)timeout_ms) break;
+    }
+    return test_video_frames_ready(v) >= count;
+}
+
 int test_video_frames_ready(const Video* video)
 {
     Video* v = (Video*)video;
@@ -985,6 +1059,43 @@ int test_video_frames_ready(const Video* video)
     int count = v->_frame_count;
     ReleaseSRWLockShared(&v->_lock);
     return count;
+}
+
+/* How far the decoder has read into the file, in display milliseconds. */
+int test_video_decoded_ms(const Video* video)
+{
+    Video* v = (Video*)video;
+    app_assert(v != NULL);
+    AcquireSRWLockShared(&v->_lock);
+    int64_t to = v->_video_to_ms;
+    ReleaseSRWLockShared(&v->_lock);
+    return (int)to;
+}
+
+/* Blocks until the decoder has queued a frame whose display time reaches
+   `target_ms`: the frame a seek to that time lands on. */
+bool test_video_wait_seek(Video* video, int target_ms, int timeout_ms)
+{
+    Video* v = video;
+    app_assert(v != NULL);
+
+    unsigned long long start = GetTickCount64();
+    while (true) {
+        AcquireSRWLockShared(&v->_lock);
+        bool queued = v->_frame_count > 0 && v->_frames[0].pts_ms >= target_ms;
+        ReleaseSRWLockShared(&v->_lock);
+        if (queued) break;
+
+        if (GetTickCount64() - start > (unsigned long long)timeout_ms) break;
+        ResetEvent(v->_frames_ready);
+        wake_decoder(v);
+        if (WaitForSingleObject(v->_frames_ready, 200) == WAIT_TIMEOUT) break;
+    }
+
+    AcquireSRWLockShared(&v->_lock);
+    bool reached = v->_frame_count > 0 && v->_frames[0].pts_ms >= target_ms;
+    ReleaseSRWLockShared(&v->_lock);
+    return reached;
 }
 
 int test_video_pcm_samples(const Video* video)

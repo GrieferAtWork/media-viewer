@@ -48,6 +48,8 @@ typedef struct LibFFmpeg {
     HMODULE avformat;      // [1..1] [owned] [const]
 
     ffmpeg_av_log_set_level              av_log_set_level;              // [1..1] [const]
+    ffmpeg_av_log_set_callback           av_log_set_callback;           // [1..1] [const]
+    ffmpeg_av_log_default_callback       av_log_default_callback;       // [1..1] [const]
     ffmpeg_av_strerror                   av_strerror;                   // [1..1] [const]
     ffmpeg_av_frame_alloc                av_frame_alloc;                // [1..1] [const]
     ffmpeg_av_frame_free                 av_frame_free;                 // [1..1] [const]
@@ -102,6 +104,13 @@ AVCodecContext* ffmpeg_open_decoder(const LibFFmpeg* ff, const AVFormatContext* 
 #ifndef WITHOUT_TESTS
 /* true once ffmpeg_require() has bound the DLLs. */
 bool      test_ffmpeg_loaded(void);
+
+/* FFmpeg's own messages: with capture on they are collected instead of printed.
+   test_ffmpeg_log_text() returns everything collected since the capture started
+   (heap string, collector emptied). Tests that expect an FFmpeg error capture;
+   everything else keeps the default stderr output. */
+void      test_ffmpeg_capture_logs(bool on);
+char*     test_ffmpeg_log_text(void);
 #endif // !WITHOUT_TESTS
 
 #endif /* APP_FFMPEG_H */

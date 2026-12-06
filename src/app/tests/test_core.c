@@ -31,6 +31,7 @@
 #include "test_phase10.h"
 #include "test_phase11.h"
 #include "test_phase12.h"
+#include "test_phase13.h"
 
 #include <intrin.h>
 #include <stdio.h>
@@ -79,6 +80,7 @@ static const struct { int phase; const Test* tests; } g_tables[] = {
     { 12, phase12_reference_tests },
     { 12, phase12_trash_tests },
     { 12, phase12_reload_tests },
+    { 13, phase13_video_tests },
 };
 
 #define TABLE_COUNT (int)countof(g_tables)

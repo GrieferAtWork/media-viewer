@@ -12,9 +12,13 @@ test.bat                  build + run whole suite (debug binary)
 test.bat --release        same, against the release binary
 media-viewer.exe --selftest [--list | --only <ID> | --phase N] [--verbose]
 media-viewer.exe [file] [--perf-log] [--vo-seed=<file> | --vo-seed-and-delete=<file>]
+media-viewer.exe --preload-ffmpeg-dlls      loads the FFmpeg dlls and exits
 ```
 
 All builds emit `.pdb` files. Exit codes: `doc/exit-codes.md`.
+
+`test.bat` runs `--preload-ffmpeg-dlls` before the suite so the first video test
+does not pay for the cold `LoadLibrary` of the (95 MB) avcodec module.
 
 The binaries are GUI-subsystem (`/SUBSYSTEM:WINDOWS`): no command window is opened,
 and `util_attach_console()` attaches the spawning console when none was inherited.

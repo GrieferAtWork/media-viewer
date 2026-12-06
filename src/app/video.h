@@ -65,7 +65,10 @@ int          video_volume(const Video* video);               // [lock]
 #ifndef WITHOUT_TESTS
 /* Blocks until the decoder thread has published its state; false on timeout. */
 bool test_video_wait_terminal(Video* video, int timeout_ms);
+bool test_video_wait_frames(Video* video, int count, int timeout_ms); /* frames queued ahead of the screen */
+bool test_video_wait_seek(Video* video, int target_ms, int timeout_ms); /* the decoder reached target_ms */
 int  test_video_frames_ready(const Video* video);            // [lock] frames decoded ahead of the screen
+int  test_video_decoded_ms(const Video* video);              // how far into the file the decoder has read
 int  test_video_pcm_samples(const Video* video);             // [lock] audio samples waiting for the sink
 int  test_video_decode_ahead_ms(const Video* video);         // the configured lookahead target
 #endif // !WITHOUT_TESTS

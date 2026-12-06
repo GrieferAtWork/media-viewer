@@ -18,6 +18,7 @@ static char*  g_last_restart   = NULL;   /* [0..1] [owned] the last restart requ
 static int    g_restart_count  = 0;
 static long   g_audio_samples = 0;
 static int    g_audio_peak = 0;
+static Buf    g_audio_pcm;    // [owned] every sample the null sink was handed
 static char** g_trash_paths   = NULL;    /* [1..1] [owned] [0..g_trash_count] [owned]
                                          every path move_to_trash was asked for */
 static size_t g_trash_count   = 0;
@@ -239,6 +240,7 @@ void stubs_shutdown(void)
     g_restart_count = 0;
     g_audio_samples = 0;
     g_audio_peak    = 0;
+    buf_free(&g_audio_pcm);
 }
 
 bool stubs_active(void) { return g_selftest; }
@@ -253,6 +255,7 @@ void test_audio_sink_write(const short* pcm, int sample_count)
         int a = pcm[i] < 0 ? -pcm[i] : pcm[i];
         if (a > g_audio_peak) g_audio_peak = a;
     }
+    buf_append(&g_audio_pcm, pcm, (size_t)sample_count * sizeof(short));
     g_audio_samples += sample_count;
 }
 
@@ -272,4 +275,12 @@ const char* test_trash_path(size_t index)       { return index < g_trash_count ?
 
 long        test_audio_sample_count(void) { return g_audio_samples; }
 int         test_audio_peak(void)    { return g_audio_peak; }
+
+/* The sample the null sink recorded at position `index` (0 for the first one
+   ever submitted); 0 outside the recording. */
+short       test_audio_sample_at(long index)
+{
+    if (index < 0 || (size_t)index * sizeof(short) >= g_audio_pcm.len) return 0;
+    return ((const short*)g_audio_pcm.data)[index];
+}
 #endif // !WITHOUT_TESTS

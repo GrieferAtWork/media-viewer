@@ -462,7 +462,10 @@ bool test_render_load(Render* r, const char* path)
     test_split_wait_loaded(&r->_pipeline);
 
     Media* pane = render_media(r);
-    return pane && (media_has_pixels(pane) || media_is_vector(pane) || media_kind(pane) == KIND_TEXT);
+    /* A video has no pixels until its decoder delivers a frame: its playback
+       object is the sign that the item is in place. */
+    return pane && (media_has_pixels(pane) || media_is_vector(pane) ||
+                    media_kind(pane) == KIND_TEXT || media_video(pane) != NULL);
 }
 
 int test_render_composite_count(Render* r) { return (int)r->_composite_count; }

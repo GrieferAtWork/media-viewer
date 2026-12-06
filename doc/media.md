@@ -20,8 +20,11 @@ own loader thread.
 ```c
 struct Media {                      /* members are private to media.c (_) */
     Window*             _owner_window;  /* [1..1] [const] the window the item is shown in */
-    LoaderThread        _loader;    /* [1..1] [owned] the thread that decodes this item */
-    Image               _pixels;    /* [owned] the pixels currently displayed     */
+    LoaderThread        _loader;    /* [owned] [valid_if(_has_loader)] the thread that
+                                       decodes this item; a video has none          */
+    bool                _has_loader;
+    Image               _pixels;    /* the pixels currently displayed: this item's own
+                                       buffer, or _video's frame while _video is set */
     char*               _error;     /* [0..1] [owned] why the item has no pixels  */
     char*               _path;      /* [0..1] [owned] the file the pixels came from */
     WatchHandle*        _watch;     /* [0..1] [owned] the item's file in the window's change watch */
@@ -39,6 +42,8 @@ struct Media {                      /* members are private to media.c (_) */
     bool                _inherited; /* _view came from the item this one replaces */
     MediaOverlay        _overlay;   /* [owned] loading text, error view, its buttons */
     Anim*               _anim;      /* [0..1] [lock(_anim_lock)] [owned] the playback */
+    Video*              _video;     /* [0..1] [owned] playback of a video item; the
+                                       displayed pixels are a view of its frame          */
 
     LoaderCtx*          _vec_ctx;   /* [0..1] [owned] the context of a raster-per-paint item */
     int                 _vec_w, _vec_h;    /* [valid_if(_vec_ctx)] the drawing's natural size */
@@ -64,7 +69,8 @@ first character, not the pointer — and released by `media_clear(m)` with the p
 
 `media_view(m)`, `media_overlay(m)`, `media_loader(m)` and `media_textview(m)` hand out
 the item's transform, overlay, loader thread and text pane; the pane is NULL unless the
-kind is `KIND_TEXT`. `media_create` registers the file with the change watch of its
+kind is `KIND_TEXT` and the loader is NULL for a video, whose playback `media_video(m)`
+returns. `media_create` registers the file with the change watch of its
 directory before the loader thread starts and keeps the handle; with `watch-changes` off
 there is no handle (`doc/watch.md`).
 
@@ -72,9 +78,9 @@ there is no handle (`doc/watch.md`).
 
 | entry point | what it does |
 |---|---|
-| `media_create(window, path)` / `media_destroy(media)` | the item for one file, decode starting at once / stop the thread and release everything |
+| `media_create(window, path)` / `media_destroy(media)` | the item for one file, decode starting at once / stop the thread and release everything. `media_create` probes the file once (`doc/mediatype.md`) and hands that probe to whoever decodes it: a `KIND_VIDEO` gets a `Video` (`doc/video.md`) and no loader thread, every other kind gets a `LoaderThread` |
 | `test_media_create(window, path)` | the same item, with the decode waited for |
-| `media_poll(media)` | harvest published stages and delivered animation frames during the composite pass; true when the item changed |
+| `media_poll(media)` | harvest published stages and delivered animation frames during the composite pass; for a video it harvests frames and PCM; true when the item changed |
 | `test_media_wait_loaded(media, ms)` | block until the decode is loaded, failed or abandoned |
 | `test_media_loading(media)` | true while the decode is pending or in flight |
 | `test_media_clear(media)` | retire the item: pixels, error, playback object, vector context, pane (`media_clear`, static to `media.c`, is what `media_destroy` and the stage harvest call) |

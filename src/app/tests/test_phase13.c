@@ -1,0 +1,448 @@
+#include "../definc.h"
+
+#include "test_core.h"
+#include "test_phase13.h"
+#include "fixtures.h"
+#include "fixtures_video.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "../render.h"
+#include "../window.h"
+#include "../media.h"
+#include "../video.h"
+#include "../ffmpeg.h"
+#include "../clock.h"
+#include "../image.h"
+#include "../ui_bar.h"
+#include "../config.h"
+#include "../stubs.h"
+#include "../util.h"
+
+/* --------------------------------------------------------------------------
+   Phase 13: video decoded by FFmpeg on its own decoder thread. doc/video.md.
+
+   video_av.mkv / video_noaudio.mkv: ten flat 32x24 frames, 100 ms apart; the
+   first also carries one second of pcm_s16le audio at 48000 Hz.
+   video_long.mkv: 600 frames of 64x48 - far more than the lookahead can hold.
+   broken.mkv: a real MKV whose container is cut off after 256 bytes.
+   -------------------------------------------------------------------------- */
+
+static const int kVideoW      = 32;
+static const int kVideoH      = 24;
+enum { kVideoFrames = 10, kFrameMs = 100, kVideoMs = 10 * 100, kAudioRate = 48000 };
+
+/* A UI pass: poll, composite and repaint, so the screen is current. */
+static void video_settle(Window* win)
+{
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
+}
+
+/* Load a fixture and wait for the decoder to publish its header. The screen is
+   not painted yet, so nothing is fed to the audio sink. NULL when it failed. */
+static Video* video_scene_dry(Window* win, const char* fixture)
+{
+    char* path = fixture_path(fixture);
+    bool ok = test_render_load(window_render(win), path);
+    free(path);
+
+    Media* item = render_media(window_render(win));
+    expect(ok, "%s did not load: %s", fixture, media_error_text(item));
+
+    Video* video = media_video(item);
+    expect(video != NULL, "%s is not a video item: %s", fixture, media_error_text(item));
+    if (!video) return NULL;
+
+    expect(test_video_wait_terminal(video, 900), "the decoder for %s published nothing: %s",
+           fixture, video_error(video));
+    window_set_size(win, 400, 300);
+    return video;
+}
+
+/* The same, with the first frame on screen. */
+static Video* video_scene(Window* win, const char* fixture)
+{
+    Video* video = video_scene_dry(win, fixture);
+    if (video) video_settle(win);
+    return video;
+}
+
+/* The picture on screen is the flat colour of frame `frame`. */
+static void expect_flat_frame(Window* win, int frame, const char* what)
+{
+    Media* item  = render_media(window_render(win));
+    const Image* im = test_media_image(item);
+    int r, g, b;
+    fixture_frame_colour(frame, &r, &g, &b);
+
+    expect(image_is_valid(im), "%s: the media has no pixels", what);
+    if (!image_is_valid(im)) return;
+
+    expect(im->w == kVideoW && im->h == kVideoH, "%s: the frame is %dx%d, not %dx%d",
+           what, im->w, im->h, kVideoW, kVideoH);
+
+    int bad_x = -1, bad_y = -1, got_r = 0, got_g = 0, got_b = 0;
+    for (int y = 0; y < im->h && bad_x < 0; ++y) {
+        for (int x = 0; x < im->w; ++x) {
+            const unsigned char* px = im->bgra + (size_t)(y * im->w + x) * 4;
+            if (px[2] != r || px[1] != g || px[0] != b) {
+                bad_x = x; bad_y = y; got_r = px[2]; got_g = px[1]; got_b = px[0];
+                break;
+            }
+        }
+    }
+    expect(bad_x < 0, "%s: pixel (%d,%d) is %d,%d,%d, frame %d is %d,%d,%d",
+           what, bad_x, bad_y, got_r, got_g, got_b, frame, r, g, b);
+}
+
+/* Advance the manual clock one frame and let the UI catch up. */
+static void advance_one_frame(Video* video, Window* win)
+{
+    Clock* clock = video_clock(video);
+    expect(clock != NULL, "the playing video has no clock");
+    if (clock) clock_advance(clock, kFrameMs);
+    video_settle(win);
+}
+
+/* Advance the manual clock frame by frame until the run ends. */
+static void play_to_end(Video* video, Window* win)
+{
+    for (int step = 0; step < 40 && video_playing(video); ++step) advance_one_frame(video, win);
+    video_settle(win);
+}
+
+/* --------------------------------------------- T13.1 the DLLs come in lazily */
+
+static void t13_1_lazy_dll(Window* win)
+{
+    Video* video = video_scene(win, "video_av.mkv");
+    if (!video) return;
+
+    expect(test_ffmpeg_loaded(), "opening a video did not bind FFmpeg");
+    LibFFmpeg* ff = ffmpeg_require();
+    expect(ff->avformat_open_input != NULL, "the container entry point is missing");
+    expect(ff->sws_scale != NULL, "the scaling entry point is missing");
+
+    /* The singleton is the same object every time. */
+    expect(ffmpeg_require() == ff, "ffmpeg_require returned a different object");
+
+    /* Nothing of the video is alive after it is gone, so the modules can go. */
+    test_media_clear(render_media(window_render(win)));
+    ffmpeg_shutdown();
+    expect(!test_ffmpeg_loaded(), "ffmpeg_shutdown left the modules bound");
+    expect(ffmpeg_require() == ff, "the reloaded singleton changed identity");
+    expect(test_ffmpeg_loaded(), "the modules did not come back");
+}
+
+/* ---------------------------------------------- T13.2 the frames are the ones baked */
+
+static void t13_2_frame_pixels(Window* win)
+{
+    Video* video = video_scene(win, "video_av.mkv");
+    if (!video) return;
+
+    expect(video_width(video) == kVideoW, "the fixture is %d wide", video_width(video));
+    expect(video_height(video) == kVideoH, "the fixture is %d tall", video_height(video));
+    expect(video_duration_ms(video) == kVideoMs, "the fixture is %d ms long", video_duration_ms(video));
+    expect(video_frame_delay_ms(video) == kFrameMs, "a frame lasts %d ms", video_frame_delay_ms(video));
+    expect(video_playing(video), "autoplay did not start the video");
+
+    expect(test_video_wait_frames(video, 1, 500), "not one frame was decoded");
+    video_settle(win);
+    expect_flat_frame(win, 0, "the first frame");
+
+    for (int frame = 1; frame < kVideoFrames; ++frame) {
+        advance_one_frame(video, win);
+        expect_flat_frame(win, frame, "the frame the clock reached");
+    }
+}
+
+/* ------------------------------------------------ T13.3 seeking lands on the frame */
+
+static void t13_3_seek_accuracy(Window* win)
+{
+    Video* video = video_scene(win, "video_av.mkv");
+    if (!video) return;
+
+    video_set_playing(video, false);
+    video_settle(win);
+
+    static const int targets[4] = { 700, 300, 900, 0 };
+    for (int i = 0; i < 4; ++i) {
+        video_seek(video, targets[i]);
+        expect(test_video_wait_seek(video, targets[i], 500),
+               "seeking to %d ms decoded nothing: %s", targets[i], video_error(video));
+        video_settle(win);
+
+        expect(video_position_ms(video) == targets[i], "the position after a seek to %d ms is %d ms",
+               targets[i], video_position_ms(video));
+        expect_flat_frame(win, targets[i] / kFrameMs, "the frame the seek selected");
+    }
+
+    /* A seek past the end clamps to the last frame. */
+    video_seek(video, 99999);
+    expect(test_video_wait_seek(video, kVideoMs, 500), "the seek past the end decoded nothing: %s",
+           video_error(video));
+    video_settle(win);
+    expect(video_position_ms(video) == kVideoMs, "the seek past the end landed at %d ms",
+           video_position_ms(video));
+    expect_flat_frame(win, kVideoFrames - 1, "the frame after the seek past the end");
+}
+
+/* ------------------------------------------------ T13.4 the PCM is what the fixture has */
+
+static void t13_4_audio_samples(Window* win)
+{
+    /* Without looping the sink sees exactly one pass of the audio track. */
+    test_config_set_bool("loop-videos", false);
+
+    long before = test_audio_sample_count();
+    Video* video = video_scene(win, "video_av.mkv");
+    if (!video) return;
+    expect(video_has_audio(video), "the fixture has no audio stream");
+
+    play_to_end(video, win);
+    expect(!video_playing(video), "the video with audio never reached the end");
+
+    long count = test_audio_sample_count() - before;
+    expect(count == (long)kAudioRate * 2, "the sink recorded %ld samples, expected %d",
+           count, kAudioRate * 2);
+
+    int mismatches = 0;
+    short first_bad = 0, first_want = 0;
+    for (long i = 0; i < count; ++i) {
+        short got  = test_audio_sample_at(before + i);
+        short want = (short)fixture_audio_sample((int)(i / 2), kAudioRate);
+        if (got != want) {
+            if (!mismatches) { first_bad = got; first_want = want; }
+            mismatches++;
+        }
+    }
+    expect(mismatches == 0, "%ld of %ld samples differ (first: %d instead of %d)",
+           (long)mismatches, count, first_bad, first_want);
+
+    /* Half the volume: the volume is set before the sink is opened, so every
+       sample submitted for this video is halved. */
+    before = test_audio_sample_count();
+    video = video_scene_dry(win, "video_av.mkv");
+    if (!video) return;
+    video_set_volume(video, 50);
+    expect(video_volume(video) == 50, "the volume is %d", video_volume(video));
+    video_settle(win);
+
+    play_to_end(video, win);
+    count = test_audio_sample_count() - before;
+
+    mismatches = 0;
+    first_bad = 0; first_want = 0;
+    for (long i = 0; i < count; ++i) {
+        short got  = test_audio_sample_at(before + i);
+        short want = (short)(fixture_audio_sample((int)(i / 2), kAudioRate) / 2);
+        if (got != want) {
+            if (!mismatches) { first_bad = got; first_want = want; }
+            mismatches++;
+        }
+    }
+    expect(mismatches == 0, "at 50%% volume %ld of %ld samples are wrong (first: %d instead of %d)",
+           (long)mismatches, count, first_bad, first_want);
+}
+
+/* -------------------------------------------------- T13.5 looping past the end */
+
+static void t13_5_loop_video(Window* win)
+{
+    expect(config()->loop_videos, "loop-videos is off by default");
+
+    Video* video = video_scene(win, "video_noaudio.mkv");
+    if (!video) return;
+
+    for (int frame = 0; frame < kVideoFrames; ++frame) advance_one_frame(video, win);
+    video_settle(win);
+
+    expect(video_playing(video), "the video stopped at the end although looping is on");
+    expect(video_position_ms(video) == 0, "after the loop the position is %d ms",
+           video_position_ms(video));
+    expect(test_video_wait_seek(video, 0, 500), "the loop decoded nothing");
+    video_settle(win);
+    expect_flat_frame(win, 0, "the frame the loop returned to");
+
+    /* Looping off: the last frame stays and playback stops. */
+    test_config_set_bool("loop-videos", false);
+    video = video_scene(win, "video_noaudio.mkv");
+    if (!video) return;
+
+    for (int frame = 0; frame < kVideoFrames; ++frame) advance_one_frame(video, win);
+    video_settle(win);
+
+    expect(!video_playing(video), "the video keeps playing past the end without looping");
+    expect(video_clock(video) == NULL, "the finished video still has a clock");
+    expect(video_position_ms(video) == kVideoMs, "the position at the end is %d ms",
+           video_position_ms(video));
+    expect_flat_frame(win, kVideoFrames - 1, "the last frame of the file");
+}
+
+/* ------------------------------------------------ T13.6 the buffers stay short */
+
+static void t13_6_streaming_bound(Window* win)
+{
+    Video* video = video_scene(win, "video_long.mkv");
+    if (!video) return;
+
+    int ahead  = test_video_decode_ahead_ms(video);
+    int delay  = video_frame_delay_ms(video);
+    expect(delay == kFrameMs, "the long fixture runs at %d ms per frame", delay);
+    expect(video_duration_ms(video) == 60000, "the long fixture is %d ms long",
+           video_duration_ms(video));
+
+    /* Never more than the lookahead plus the frame on screen. */
+    int frame_bound = ahead / delay + 2;
+    /* Never more than the lookahead plus one audio block. */
+    int pcm_bound   = (ahead * kAudioRate / 1000) * 2 + 2048;
+
+    int peak_frames = 0, peak_pcm = 0;
+    for (int frame = 0; frame < 120; ++frame) {
+        advance_one_frame(video, win);
+
+        int queued = test_video_frames_ready(video);
+        int pcm    = test_video_pcm_samples(video);
+        if (queued > peak_frames) peak_frames = queued;
+        if (pcm > peak_pcm)       peak_pcm = pcm;
+
+        expect(queued <= frame_bound, "%d frames queued at position %d ms (bound %d)",
+               queued, video_position_ms(video), frame_bound);
+        expect(pcm <= pcm_bound, "%d audio samples buffered at position %d ms (bound %d)",
+               pcm, video_position_ms(video), pcm_bound);
+    }
+
+    expect(video_position_ms(video) == 12000, "the clock only reached %d ms of the 60 s file",
+           video_position_ms(video));
+    expect(!video_eof(video), "the whole 60 second fixture was read into memory");
+    expect(test_video_decoded_ms(video) <= 12000 + ahead + delay,
+           "the decoder ran ahead to %d ms at position %d ms",
+           test_video_decoded_ms(video), video_position_ms(video));
+    expect(peak_frames <= frame_bound, "the decoder peaked at %d frames", peak_frames);
+    expect(peak_pcm <= pcm_bound, "the audio peaked at %d samples", peak_pcm);
+}
+
+/* ---------------------------------------------- T13.7 an undecodable stream */
+
+static void t13_7_unsupported_codec(Window* win)
+{
+    /* FFmpeg's own message is expected here, so it is collected instead of
+       printed; everything else keeps printing. */
+    test_ffmpeg_capture_logs(true);
+
+    char* path = fixture_path("broken.mkv");
+    test_render_load(window_render(win), path);
+    free(path);
+
+    Media* item = render_media(window_render(win));
+    Video* video = media_video(item);
+    expect(video != NULL, "the broken fixture is not a video item");
+    expect(video_failed(video), "the decoder did not report a failure");
+    expect(!media_has_pixels(item), "the broken fixture produced pixels");
+    expect(strstr(media_error_text(item), "FFmpeg") != NULL,
+           "the error view reads \"%s\"", media_error_text(item));
+
+    char* log = test_ffmpeg_log_text();
+    expect(strstr(log, "Truncating") != NULL, "FFmpeg reported \"%s\"", log);
+    free(log);
+
+    test_ffmpeg_capture_logs(false);
+}
+
+/* ---------------------------------------------- T13.8 a video without audio */
+
+static void t13_8_video_without_audio(Window* win)
+{
+    long before = test_audio_sample_count();
+    test_config_set_bool("loop-videos", false);   /* so the run has an end */
+
+    Video* video = video_scene(win, "video_noaudio.mkv");
+    if (!video) return;
+
+    expect(!video_has_audio(video), "a silent fixture reports an audio stream");
+    play_to_end(video, win);
+
+    expect(test_audio_sample_count() == before, "the silent fixture fed %ld samples to the sink",
+           test_audio_sample_count() - before);
+    expect(test_video_pcm_samples(video) == 0, "the silent fixture buffered %d audio samples",
+           test_video_pcm_samples(video));
+    expect(video_eof(video), "the silent fixture never reached the end");
+    expect(!video_playing(video), "the silent fixture is still playing");
+    expect(video_frame_delay_ms(video) == kFrameMs, "the silent fixture runs at %d ms per frame",
+           video_frame_delay_ms(video));
+}
+
+/* ---------------------------------------------- T13.9 a paused video has no clock */
+
+static void t13_9_clock_deleted_on_pause(Window* win)
+{
+    Video* video = video_scene(win, "video_noaudio.mkv");
+    if (!video) return;
+
+    expect(video_clock(video) != NULL, "autoplay created no clock");
+
+    video_set_playing(video, false);
+    expect(!video_playing(video), "pause did not stop playback");
+    expect(video_clock(video) == NULL, "pause left the clock in place");
+
+    video_set_playing(video, true);
+    expect(video_clock(video) != NULL, "resume did not rebuild the clock");
+    expect(test_clock_interval_ms(video_clock(video)) == kFrameMs,
+           "the clock ticks every %d ms", test_clock_interval_ms(video_clock(video)));
+
+    /* A still image never has a playback object, and therefore no clock. */
+    char* path = fixture_path("seed8.png");
+    test_render_load(window_render(win), path);
+    free(path);
+    Media* item = render_media(window_render(win));
+    expect(media_anim(item) == NULL, "a still image has a playback object");
+    expect(media_video(item) == NULL, "a still image has a video object");
+}
+
+/* ---------------------------------------------- T13.10 volume follows the audio */
+
+static void t13_10_volume_only_with_audio(Window* win)
+{
+    /* Wide enough that the whole control band fits. */
+    Video* video = video_scene_dry(win, "video_av.mkv");
+    if (!video) return;
+    window_set_size(win, 900, 400);
+    video_settle(win);
+
+    expect(ui_bar_is_visible(window_bar(win)), "a playing video has no control bar");
+    expect(test_ui_bar_control_shown(window_bar(win), SLOT_VOLUME),
+           "a video with audio has no volume control");
+
+    video = video_scene_dry(win, "video_noaudio.mkv");
+    if (!video) return;
+    video_settle(win);
+    expect(ui_bar_is_visible(window_bar(win)), "a silent video has no control bar");
+    expect(!test_ui_bar_control_shown(window_bar(win), SLOT_VOLUME),
+           "a video without audio shows a volume control");
+
+    char* path = fixture_path("seed8.png");
+    test_render_load(window_render(win), path);
+    free(path);
+    video_settle(win);
+    expect(!test_ui_bar_control_shown(window_bar(win), SLOT_VOLUME),
+           "a still image shows a volume control");
+}
+
+const Test phase13_video_tests[] = {
+    INTEGRATION_TEST("T13.1",  "FFmpeg is bound on the first video only",     t13_1_lazy_dll),
+    INTEGRATION_TEST("T13.2",  "decoded frames carry the fixture's colours",  t13_2_frame_pixels),
+    INTEGRATION_TEST("T13.3",  "seeking selects the expected frame",          t13_3_seek_accuracy),
+    INTEGRATION_TEST("T13.4",  "the PCM matches the fixture, volume scales it", t13_4_audio_samples),
+    INTEGRATION_TEST("T13.5",  "looping returns to frame 0, otherwise it stops", t13_5_loop_video),
+    INTEGRATION_TEST("T13.6",  "the decode buffers stay within the lookahead", t13_6_streaming_bound),
+    INTEGRATION_TEST("T13.7",  "an undecodable stream reports FFmpeg's error", t13_7_unsupported_codec),
+    INTEGRATION_TEST("T13.8",  "a video without audio takes no audio path",   t13_8_video_without_audio),
+    INTEGRATION_TEST("T13.9",  "pausing deletes the clock",                   t13_9_clock_deleted_on_pause),
+    INTEGRATION_TEST("T13.10", "volume exists only with audio",               t13_10_volume_only_with_audio),
+    TEST_TABLE_END
+};

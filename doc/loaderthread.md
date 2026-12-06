@@ -1,12 +1,16 @@
 # Loader thread (`src/app/loaderthread.c`, `src/app/loaderthread.h`)
 
-A `LoaderThread` belongs to one `Media` and decodes exactly one file — the path it
-was prepared with. It owns the worker running that decode and its playback pump, the
-stages it published, and the state of that decode; there is no request queue because
-there is never more than one request. `loader_thread_init(&loader, media, window, path)`
-prepares caller-supplied storage and starts the worker. Any number of loaders can run
-side by side; each `Media` owns exactly one (`media_loader(media)`, `doc/media.md`), so
-a split-screen pair decodes its two files on two independent threads.
+A `LoaderThread` belongs to one `Media` and decodes exactly one file — the one
+`media_create()` probed for it. It owns the worker running that decode and its
+playback pump, the stages it published, and the state of that decode; there is no
+request queue because there is never more than one request.
+`loader_thread_init(&loader, media, window, path, &probe)` prepares caller-supplied
+storage, takes ownership of the `MediaProbe` and starts the worker; the worker opens
+the file through that probe, so a pipe is read once. Any number of loaders can run
+side by side; each `Media` owns exactly one (`media_loader(media)`, `doc/media.md`),
+so a split-screen pair decodes its two files on two independent threads. Video items
+have no loader thread at all (`doc/video.md`) and `media_loader()` returns `NULL` for
+them.
 
 The UI thread never decodes and never waits. It harvests published stages — a preview,
 the finished media, or the failure reason — in its `WM_APP` handler during the
@@ -32,7 +36,7 @@ is idle. Joining a worker that must exit happens outside that lock.
 
 | entry point | what it does |
 |---|---|
-| `loader_thread_init(loader, media, window, path)` / `loader_thread_fini(loader)` | prepare/retire the object, its events and worker; false plus a last-error message if the events or thread can't be created |
+| `loader_thread_init(loader, media, window, path, probe)` / `loader_thread_fini(loader)` | prepare/retire the object, its events and worker; false plus a last-error message if the events or thread can't be created. `fini` frees the probe it took |
 | `loader_pool_clear()` | empty the pool |
 | `loader_abandon(loader)` | the item is no longer on screen: the decode stops at its next unit of work and publishes nothing; the worker stays up for playback |
 | `loader_wake(loader)` | wake the worker so it runs its pump |
@@ -72,11 +76,12 @@ the paints that follow (`doc/media.md`).
 
 ## The decode
 
-`decode_media(path, &stage, cancel, cookie, publish_preview)` is the whole lifecycle:
-probe (`doc/mediatype.md`) → registry route (`doc/loader.md`) → `open` (header) →
-`load` (frame 0) → stream through the open context or cache every frame → publish.
-Returns 1 for a decoded media, 0 for an error stage, -1 when cancelled (a cancelled
-decode publishes nothing).
+`decode_media(path, probe, &stage, cancel, cookie, publish_preview)` is the whole
+lifecycle: the `MediaProbe` `media_create()` made (`doc/mediatype.md`) → registry route
+(`doc/loader.md`) → `open` through `source_open(probe, ...)` (header) → `load` (frame 0)
+→ stream through the open context or cache every frame → publish. The probe is consumed
+and freed there. Returns 1 for a decoded media, 0 for an error stage, -1 when cancelled
+(a cancelled decode publishes nothing).
 
 `cancel` is `decode_cancel`, the predicate every decoder consults at each unit of work.
 It returns true when `_stop_requested` or `_abandoned` is set and arms

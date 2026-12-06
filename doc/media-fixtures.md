@@ -166,3 +166,25 @@ long enough for the cancel predicate to stop it mid-file.
 
 `fixture_decode_rgba(path, &w, &h)` decodes any fixture back to RGBA through stb
 (caller frees) for tests that need the bytes rather than the media engine.
+
+## Video fixtures (`src/app/tests/fixtures_video.c`)
+
+`build.bat` copies `ffmpeg.exe` (and every FFmpeg dll it needs) next to the exe;
+`run_ffmpeg(args)` runs it from the module directory with stdout/stderr redirected
+to `build\selftest\ffmpeg.log`, waits up to 20 s and reports a non-zero exit
+through `util_set_error`.
+
+The picture comes from lavfi: `nullsrc=WxH:r=FPS,format=rgb24,geq=...` where the
+channel values are `mod(N*53+41,256)`, `mod(N*89+71,256)` and `mod(N*37+103,256)`
+(`N` = frame index). FFV1 (`-c:v ffv1`) is lossless, so `fixture_frame_colour(frame,
+&r, &g, &b)` reproduces every pixel exactly. The sound is two identical
+`aevalsrc` expressions - one per channel - that flip between 0.25 and 0.75 every
+half second of sample index `n`, encoded as `pcm_s16le`; `fixture_audio_sample(index,
+sample_rate)` is the resulting 8192 / 24576.
+
+| name | shape | used by |
+|---|---|---|
+| `video10.mkv`, `video_av.mkv` | 32x24, ten frames at 10 fps, 1 s of 48000 Hz stereo audio | T13.1-T13.4, T13.10 |
+| `video_noaudio.mkv` | the same picture, no audio stream | T13.5, T13.8, T13.9, T13.10 |
+| `video_long.mkv` | 64x48, 600 frames at 10 fps with audio | T13.6 |
+| `broken.mkv` | the first 256 bytes of a real MKV | T13.7 |

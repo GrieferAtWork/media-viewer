@@ -39,6 +39,7 @@ const char* test_last_explorer(void);
 const char* test_last_clipboard(void);
 long        test_audio_sample_count(void);
 int         test_audio_peak(void);
+short       test_audio_sample_at(long index);   /* the sample the null sink recorded there */
 const char* test_last_restart_command(void);  /* NULL when nothing was registered */
 int         test_restart_count(void);
 int         test_confirm_count(void);         /* yes/no popups the code asked about */

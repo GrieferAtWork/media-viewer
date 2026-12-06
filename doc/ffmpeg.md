@@ -16,11 +16,12 @@ singleton, so a later `ffmpeg_require()` starts over.
 A handed-out `LibFFmpeg` is complete: every handle and every function pointer is
 filled before the object is returned, so a user never tests an entry point.
 
-## The five modules
+## The modules
 
-`build.bat` copies `avutil-61.dll`, `swresample-7.dll`, `swscale-10.dll`,
-`avcodec-63.dll` and `avformat-63.dll` next to the executable. `ffmpeg_require()`
-names them exactly: a bare name passed to `LoadLibraryW` is looked up in the
+`build.bat` copies every dll in `src\external\FFmpeg\bin` next to the executable
+(`ffmpeg.exe` needs `avfilter` and `avdevice` as well), and `ffmpeg.exe` itself
+along with them - the fixture generator runs it. `ffmpeg_require()` loads the five
+it needs by name: a bare name passed to `LoadLibraryW` is looked up in the
 executable's own directory first. They come in dependency order - avutil,
 swresample, swscale, avcodec, avformat - because avcodec and avformat import the
 others, and go out in the reverse order. After binding,
@@ -41,6 +42,9 @@ the two sets of same-named headers cannot collide.
 - `ffmpeg_open_decoder(ff, fmt, stream)` — context for a stream: find the decoder,
   allocate a context, copy the stream parameters, open it. NULL plus a last-error
   message when any step fails.
+- `test_ffmpeg_capture_logs(on)` — swaps in a log callback that appends every message
+  of `AV_LOG_ERROR` or worse to a buffer, and `test_ffmpeg_log_text()` returns it
+  (caller frees). Off, the default callback is restored and the log goes to stdout.
 
 `--preload-ffmpeg-dlls` on the command line runs `ffmpeg_require()` and exits; the
 OS link cache is cold after every build, and this warms it before the suite runs

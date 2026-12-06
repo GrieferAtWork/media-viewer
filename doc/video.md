@@ -22,10 +22,13 @@ is ever in memory.
 ## Lookahead
 
 `video-decode-ahead` (10..60000 ms, default 250) is how far ahead of `_play_ms`
-both buffers are kept. A frame is queued while the newest queued frame's stamp is
-below `_play_ms + _ahead_ms`; PCM until the samples waiting for the sink reach
-`_ahead_ms * _audio_rate * 2`. The decoder wakes on every `_work` event, which
-`wake_decoder` also nudges the window with (`WM_APP`) so the composite runs.
+both buffers are kept. `_video_to_ms` and `_audio_to_ms` are the display times of
+the last frame and the last audio frame the decoder read; the decoder keeps
+reading packets until both reach `_play_ms + _ahead_ms` (or a seek is pending, or
+the container is exhausted). The buffers themselves grow as needed - the horizon
+is the only limit. The decoder wakes on every `_work` event, which `wake_decoder`
+also nudges the window with (`WM_APP`) so the composite runs. With nothing to do
+it blocks on `_work`: an idle video costs no CPU.
 
 ## Frames
 
@@ -63,14 +66,18 @@ hence no CPU use. Its tick adds `delta_ms` to `_play_ms`, clamped to
 `_duration_ms`, wakes the decoder and invalidates the render.
 
 `video_seek` clamps to the duration, clears both buffers, flushes the sink and
-seeks the container backwards; frames decoded before the target rebuild decoder
-state and are discarded, the frame reached carries the target as its stamp. A
-failed seek marks the container exhausted. `video_step_frame` seeks by one frame
-delay.
+wakes the decoder with the target. The decoder seeks the container backwards,
+which rewinds to the keyframe before the target: the frames in between are
+decoded as references and discarded, the frame that reaches the target is queued
+with the target as its stamp. A target past the end is addressed at the last
+frame (`_duration_ms - _frame_delay_ms`). A failed seek marks the container
+exhausted; so does a stream that yields no picture at all. `video_step_frame`
+seeks by one frame delay.
 
 `video_harvest` calls the run drained when the container is exhausted, no frames
-are queued, no PCM waits and the sink has no buffers left. Then `loop-videos`
-seeks to 0, otherwise playback stops: clock deleted, sink paused, `_playing` false.
+are queued, no PCM waits, the sink has no buffers left and `_play_ms` has reached
+`_duration_ms`. Then `loop-videos` seeks to 0, otherwise playback stops: clock
+deleted, sink paused, `_playing` false.
 
 ## Shutdown
 

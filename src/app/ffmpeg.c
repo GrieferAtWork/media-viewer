@@ -48,6 +48,8 @@ static bool bind_one(LibFFmpeg* ff, HMODULE module, const char* name, void** out
 static bool bind_all(LibFFmpeg* ff)
 {
     FF_BIND(av_log_set_level,              ff->avutil);
+    FF_BIND(av_log_set_callback,           ff->avutil);
+    FF_BIND(av_log_default_callback,       ff->avutil);
     FF_BIND(av_strerror,                   ff->avutil);
     FF_BIND(av_frame_alloc,                ff->avutil);
     FF_BIND(av_frame_free,                 ff->avutil);
@@ -177,5 +179,39 @@ bool test_ffmpeg_loaded(void)
     bool loaded = g_ffmpeg_bound;
     ReleaseSRWLockExclusive(&g_ffmpeg_lock);
     return loaded;
+}
+
+/* FFmpeg's messages collected into a buffer while a test expects an error. */
+static Buf  g_log_capture;   // [owned] the messages collected since the capture started
+
+static void collect_av_log(void* obj, int level, const char* fmt, va_list ap)
+{
+    if (level > AV_LOG_ERROR) return;   /* only what the app would have shown */
+    (void)obj;
+    char* line = heap_format_v(fmt, ap);
+    if (line) {
+        buf_append(&g_log_capture, line, strlen(line));
+        free(line);
+    }
+}
+
+void test_ffmpeg_capture_logs(bool on)
+{
+    LibFFmpeg* ff = ffmpeg_require();
+    if (!ff) return;
+
+    if (on) {
+        buf_free(&g_log_capture);
+        ff->av_log_set_callback(collect_av_log);
+    } else {
+        ff->av_log_set_callback(ff->av_log_default_callback);
+    }
+}
+
+char* test_ffmpeg_log_text(void)
+{
+    char* text = buf_take(&g_log_capture);
+    buf_free(&g_log_capture);
+    return text;
 }
 #endif // !WITHOUT_TESTS

@@ -232,13 +232,13 @@ if errorlevel 1 (
 )
 
 rem ---------------------------------------------------------------------------
-rem runtime DLLs the app LoadLibrary()s lazily
+rem runtime DLLs: the app LoadLibrary()s them lazily, ffmpeg.exe (which the
+rem self-test suite uses to generate its video fixtures) needs them all.
 rem ---------------------------------------------------------------------------
-for %%D in (avcodec avformat avutil swresample swscale) do (
-    for /f "delims=" %%F in ('dir /b "%FF%\bin\%%D-*.dll" 2^>nul') do (
-        copy /y "%FF%\bin\%%F" "%OUTDIR%\%%F" >nul
-    )
+for /f "delims=" %%F in ('dir /b "%FF%\bin\*.dll" 2^>nul') do (
+    copy /y "%FF%\bin\%%F" "%OUTDIR%\%%F" >nul
 )
+if exist "%FF%\bin\ffmpeg.exe" copy /y "%FF%\bin\ffmpeg.exe" "%OUTDIR%\ffmpeg.exe" >nul
 
 echo [ok] built !EXE!
 exit /b 0
