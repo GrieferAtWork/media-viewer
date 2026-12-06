@@ -276,13 +276,14 @@ changes the next capture. In self-test mode the config file is
 
 ## Media clock
 
-`clock_create(tick, ctx)` returns a `Clock*`; every other call takes it as its
-first argument: `clock_set_interval(clock, ms)`, `clock_resume(clock)`,
-`clock_advance(clock, ms)`, `clock_pause(clock)`, `clock_delete(clock)`. Any
+`clock_init(clock, tick, ctx)` prepares a `Clock` the caller supplies; every
+other call takes it as its first argument: `clock_set_interval(clock, ms)`,
+`clock_resume(clock)`, `clock_advance(clock, ms)`, `clock_pause(clock)`,
+`clock_fini(clock)`. Any
 number of clocks can live in the process and each counts on its own. Animation
 playback owns the clock of the item on screen: `anim_clock()` returns it, and it
 is NULL while nothing plays. The struct's members are private to `clock.c`;
-`test_clock_exists(clock)` reports whether a clock is there (NULL is no clock),
+`test_clock_exists(clock)` reports whether it is prepared,
 `test_clock_interval_ms(clock)` reads its tick spacing and `test_clock_now_ms(clock)`
 the time it has counted. In a running GUI `clock_resume` arms a `SetTimer`
 registered under the clock's own address, whose callback feeds `clock_advance`

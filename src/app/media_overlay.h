@@ -10,10 +10,11 @@
    the overlay of a decode in flight, and the error text of a failed load with
    its "Open Externally" button. Both are drawn inside the area at (ox, oy).
 
-   An overlay is an object: media_overlay_create makes one, media_overlay_destroy
-   frees it along with its button, and every other call works on the instance it
-   is given, so any number of overlays can live in one process. The media item
-   (media.c) owns the overlay of the media area on screen.
+   An overlay is an object the caller keeps storage for: media_overlay_init
+   prepares it, media_overlay_fini releases its button, and every other call
+   works on the instance it is given, so any number of overlays can live in one
+   process. The media item (media.c) owns the overlay of the media area on
+   screen.
    -------------------------------------------------------------------------- */
 
 /* One overlay. Its members belong to media_overlay.c. */
@@ -22,11 +23,11 @@ typedef struct MediaOverlay {
                                      * when an error view is drawn  [0..1]     */
 } MediaOverlay;
 
-/* An overlay with no button yet. NULL on allocation failure. */
-MediaOverlay* media_overlay_create(void);
+/* An overlay with no button yet. */
+void media_overlay_init(MediaOverlay* overlay);
 
-/* Destroy the button and free the overlay. NULL is a no-op. */
-void media_overlay_destroy(MediaOverlay* overlay);
+/* Destroy the button; the storage belongs to the caller. */
+void media_overlay_fini(MediaOverlay* overlay);
 
 /* `error_text` centred in the area, the button under it. `parent` is the window
    the button belongs to. */

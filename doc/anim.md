@@ -43,15 +43,15 @@ produced for an item that changed mid-decode disappear.
 
 ## The clock
 
-Playback owns the item's `Clock` object: `start_clock` = `clock_create` +
-`clock_set_interval(delay of the current frame)` + `clock_resume`; `stop_clock` =
-`clock_delete` and a NULL pointer. `anim_clock()` is the handle, NULL while
-nothing plays. Both run on the UI thread only: the pump never touches the clock,
-it sets `finished`/`playing` and nudges the window, and the harvest that follows
-deletes the clock. A paused, finished or absent animation has no clock, so an
-idle window wakes nothing. In the self-test `clock_advance(clock, ms)` drives the
-tick manually; in the GUI the clock's own `SetTimer` supplies the real elapsed
-time.
+Playback owns the item's `Clock` object, kept in `anim.c`'s own storage:
+`start_clock` = `clock_init` + `clock_set_interval(delay of the current frame)` +
+`clock_resume`; `stop_clock` = `clock_fini` and a NULL pointer. `anim_clock()` is
+the handle, NULL while nothing plays. Both run on the UI thread only: the pump
+never touches the clock, it sets `finished`/`playing` and nudges the window, and
+the harvest that follows stops the clock. A paused, finished or absent animation
+has no clock, so an idle window wakes nothing. In the self-test
+`clock_advance(clock, ms)` drives the tick manually; in the GUI the clock's own
+`SetTimer` supplies the real elapsed time.
 
 `anim_tick(delta_ms)` adds the delta to the dwell accumulator and wakes the
 loader thread. Nothing is decoded on the UI thread.
@@ -75,7 +75,7 @@ dwell: while `dwell_ms >= frame_delay(index)` it subtracts the delay, resolves
 the target with `next_index()` and decodes it into `staging`. On `LOAD_END` it
 sets `count` to what was read, closes a full-load context and wraps. On
 `LOAD_ERROR` the run stops: `playing` and `finished` are set and the window is
-nudged, so the harvest deletes the clock; the last good frame stays on screen.
+nudged, so the harvest stops the clock; the last good frame stays on screen.
 
 `anim_harvest(display)` is the UI side. In a full load it takes the cached
 `Image`; in a streamed run it swaps the display buffer with the delivery slot,

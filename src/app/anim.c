@@ -77,6 +77,8 @@ typedef struct CtxClose {
 } CtxClose;
 
 static Anim             g_anim;
+static Clock            g_clock;        /* playback's clock: g_anim.clock points
+                                           at it while it runs                   */
 static CtxClose*        g_close_head;
 static CRITICAL_SECTION g_anim_lock;
 static HANDLE           g_quiet_event;    /* manual reset: the pump is idle    */
@@ -116,14 +118,18 @@ static int passes_of(int loops)
 
 static void start_clock(void)
 {
-    if (!g_anim.clock) g_anim.clock = clock_create(anim_clock_tick, NULL);
+    if (!g_anim.clock) {
+        clock_init(&g_clock, anim_clock_tick, NULL);
+        g_anim.clock = &g_clock;
+    }
     clock_set_interval(g_anim.clock, frame_delay(g_anim.index));
     clock_resume(g_anim.clock);
 }
 
 static void stop_clock(void)
 {
-    clock_delete(g_anim.clock);
+    if (!g_anim.clock) return;
+    clock_fini(g_anim.clock);
     g_anim.clock = NULL;
 }
 

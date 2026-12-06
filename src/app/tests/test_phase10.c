@@ -732,9 +732,9 @@ static void t10_19_text_patterns_are_admitted_by_the_filter(void)
    can be filled by a walk while the other stays untouched. */
 static void t10_20_two_orders_are_independent(void)
 {
-    ViewOrder* first  = vieworder_create();
-    ViewOrder* second = vieworder_create();
-    expect(first && second, "an order could not be created");
+    ViewOrder first, second;
+    expect(vieworder_init(&first), "the first order could not be prepared");
+    expect(vieworder_init(&second), "the second order could not be prepared");
 
     fixture_write_png("two-a.png", 8, 8, 12);
     fixture_write_png("two-b.png", 8, 8, 13);
@@ -744,25 +744,26 @@ static void t10_20_two_orders_are_independent(void)
     const char* one[2]   = { a, b };
     const char* walked[2] = { b, a };
 
-    expect(vo_seed(first, one, 2, b) == 1, "the first order was not seeded");
-    expect(vo_start(second, a, NULL, walked, 2), "the second order's walk did not start");
-    expect(test_vo_wait_complete(second, 1000), "the second order's walk did not finish");
+    expect(vo_seed(&first, one, 2, b) == 1, "the first order was not seeded");
+    expect(vo_start(&second, a, NULL, walked, 2), "the second order's walk did not start");
+    expect(test_vo_wait_complete(&second, 1000), "the second order's walk did not finish");
 
-    expect(vo_count(first) == 2, "the first order holds %d entries", vo_count(first));
-    expect(vo_count(second) == 2, "the second order holds %d entries", vo_count(second));
-    expect(test_vo_index(first) == 1, "the first order's cursor moved");
-    expect(test_vo_index(second) == vo_find(second, a),
+    expect(vo_count(&first) == 2, "the first order holds %d entries", vo_count(&first));
+    expect(vo_count(&second) == 2, "the second order holds %d entries", vo_count(&second));
+    expect(test_vo_index(&first) == 1, "the first order's cursor moved");
+    expect(test_vo_index(&second) == vo_find(&second, a),
            "the second order's cursor is not on the launched file");
 
-    ViewOrder* open = vieworder_create();
-    expect(vo_append(open, a) == 0, "a new order did not take an entry");
-    expect(vo_append(open, b) == 1, "the new order did not grow");
-    expect(vo_count(first) == 2 && vo_count(second) == 2,
+    ViewOrder open;
+    vieworder_init(&open);
+    expect(vo_append(&open, a) == 0, "a new order did not take an entry");
+    expect(vo_append(&open, b) == 1, "the new order did not grow");
+    expect(vo_count(&first) == 2 && vo_count(&second) == 2,
            "another order changed with the new one");
-    vieworder_destroy(open);
+    vieworder_fini(&open);
 
-    vieworder_destroy(first);
-    vieworder_destroy(second);
+    vieworder_fini(&first);
+    vieworder_fini(&second);
     free(a); free(b);
 }
 

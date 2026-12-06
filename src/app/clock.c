@@ -34,24 +34,31 @@ static void timer_callback(HWND hwnd, UINT msg, UINT_PTR id, DWORD ms)
     if (delta > 0) clock_advance(clock, (int)delta);
 }
 
-Clock* clock_create(void (*tick)(void* ctx, int delta_ms), void* ctx)
+void clock_init(Clock* clock, void (*tick)(void* ctx, int delta_ms), void* ctx)
 {
-    Clock* clock = (Clock*)heap_alloc(sizeof(Clock));
-    if (!clock) return NULL;
+    if (!clock) return;
 
-    clock->_elapsed_ms  = 0;
-    clock->_last_real_ms = 0;
-    clock->_running     = false;
-    clock->_timer_id    = 0;
+    memset(clock, 0, sizeof(Clock));
+    clock->_live       = true;
     clock->_interval_ms = 40;           /* 25 fps default; media overrides it */
-    clock->_tick        = tick;
-    clock->_ctx         = ctx;
-    return clock;
+    clock->_tick       = tick;
+    clock->_ctx        = ctx;
+}
+
+/* The clock is no longer usable: its timer is gone and its counters reset. */
+void clock_fini(Clock* clock)
+{
+    if (!clock) return;
+    clock_pause(clock);
+    clock->_live       = false;
+    clock->_elapsed_ms = 0;
+    clock->_tick       = NULL;
+    clock->_ctx        = NULL;
 }
 
 void clock_resume(Clock* clock)
 {
-    if (!clock || clock->_running) return;
+    if (!clock || !clock->_live || clock->_running) return;
     clock->_running      = true;
     clock->_last_real_ms = real_ms();
     if (!selftest_mode() && clock->_timer_id == 0)
@@ -72,7 +79,7 @@ void clock_pause(Clock* clock)
 
 void clock_advance(Clock* clock, int delta_ms)
 {
-    if (!clock || !clock->_running || delta_ms <= 0) return;
+    if (!clock || !clock->_live || !clock->_running || delta_ms <= 0) return;
     clock->_elapsed_ms += delta_ms;
     clock->_tick(clock->_ctx, delta_ms);
 }
@@ -80,21 +87,16 @@ void clock_advance(Clock* clock, int delta_ms)
 /* The tick spacing. A running timer is re-armed with the new value. */
 void clock_set_interval(Clock* clock, int ms)
 {
-    if (!clock || ms <= 0 || ms == clock->_interval_ms) return;
+    if (!clock || !clock->_live || ms <= 0 || ms == clock->_interval_ms) return;
     clock->_interval_ms = ms;
     if (clock->_timer_id)
         SetTimer(NULL, clock->_timer_id, (UINT_PTR)ms, timer_callback);
 }
 
-void clock_delete(Clock* clock)
-{
-    if (!clock) return;
-    clock_pause(clock);
-    free(clock);
-}
+int test_clock_interval_ms(const Clock* clock)
+{ return (clock && clock->_live) ? clock->_interval_ms : 0; }
 
-int test_clock_interval_ms(const Clock* clock) { return clock ? clock->_interval_ms : 0; }
+bool test_clock_exists(const Clock* clock) { return clock && clock->_live; }
 
-bool test_clock_exists(const Clock* clock) { return clock != NULL; }
-
-long long test_clock_now_ms(const Clock* clock) { return clock ? clock->_elapsed_ms : 0; }
+long long test_clock_now_ms(const Clock* clock)
+{ return (clock && clock->_live) ? clock->_elapsed_ms : 0; }

@@ -518,10 +518,10 @@ static bool publish_view_order(const WinCtx* ctx, const char* target_path,
     return appended;
 }
 
-bool vo_explorer_order(ViewOrder* order, const char* initial_path,
-                       HWND foreground_window,
+bool vo_explorer_order(const char* initial_path, HWND foreground_window,
                        VoOrderSink sink, void* sink_ctx,
-                       VoCancelCheck cancelled, void* cancelled_ctx)
+                       VoCancelCheck cancelled, void* cancelled_ctx,
+                       VoOriginSink origin, void* origin_ctx)
 {
     Walk walk;
     walk.sink         = sink;
@@ -568,7 +568,7 @@ bool vo_explorer_order(ViewOrder* order, const char* initial_path,
             if (ctx.view) {
                 /* The view - not a folder: a view may be a virtual search folder
                    with no directory anyone can open. */
-                vo_set_origin(order, ctx.hwnd);
+                origin(ctx.hwnd, origin_ctx);
                 found = publish_view_order(&ctx, target_path, &walk);
                 release_context(&ctx);
             }

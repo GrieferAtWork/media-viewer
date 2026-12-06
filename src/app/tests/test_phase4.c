@@ -748,27 +748,27 @@ static void t4_30_two_overlays_own_their_own_buttons(void)
     HBITMAP bmp = CreateCompatibleBitmap(dc, 200, 120);
     SelectObject(dc, bmp);
 
-    MediaOverlay* a = media_overlay_create();
-    MediaOverlay* b = media_overlay_create();
-    expect(a && b, "an overlay could not be created");
+    MediaOverlay a, b;
+    media_overlay_init(&a);
+    media_overlay_init(&b);
 
-    media_overlay_draw_error(a, dc, 200, 120, 0, 0, "the first item failed", parent);
-    media_overlay_draw_error(b, dc, 200, 120, 0, 0, "the second item failed", parent);
+    media_overlay_draw_error(&a, dc, 200, 120, 0, 0, "the first item failed", parent);
+    media_overlay_draw_error(&b, dc, 200, 120, 0, 0, "the second item failed", parent);
 
-    HWND btn_a = test_media_open_button(a);
-    HWND btn_b = test_media_open_button(b);
+    HWND btn_a = test_media_open_button(&a);
+    HWND btn_b = test_media_open_button(&b);
     expect(btn_a && btn_b, "a drawn error view has no Open Externally control");
     expect(btn_a != btn_b, "two overlays share one control");
     expect(test_ui_control_is_shown(btn_a) && test_ui_control_is_shown(btn_b),
            "a drawn error view left its control hidden");
 
-    media_overlay_hide_open_button(a);
+    media_overlay_hide_open_button(&a);
     expect(!test_ui_control_is_shown(btn_a), "hiding an overlay left its control shown");
     expect(test_ui_control_is_shown(btn_b), "hiding one overlay hid the other's control");
 
-    media_overlay_destroy(a);
-    media_overlay_destroy(b);
-    expect(!IsWindow(btn_a) && !IsWindow(btn_b), "a destroyed overlay left its control alive");
+    media_overlay_fini(&a);
+    media_overlay_fini(&b);
+    expect(!IsWindow(btn_a) && !IsWindow(btn_b), "a finished overlay left its control alive");
 
     DeleteObject(bmp);
     DeleteDC(dc);

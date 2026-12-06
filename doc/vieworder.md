@@ -4,19 +4,20 @@
 The ordered list of files the viewer walks through, plus one current position.
 The list is filled entry by entry and closed once the enumeration is done.
 
-An order is a `ViewOrder` object: `vieworder_create()` makes one,
-`vieworder_destroy()` frees it, and every other call works on the instance given
-- any number of orders can live in one process. `media.c` owns the order of the
-item on screen and hands it out with `media_view_order()`. Its fields are private
-to `vieworder.c` (prefixed `_`) and are read and written only while the object's
-own `_lock` (an `SRWLOCK`) is held; every entry point acquires that lock, so the
-UI thread and the enumeration thread cannot overlap inside an order.
+An order is a `ViewOrder` object the caller keeps storage for:
+`vieworder_init()` prepares it, `vieworder_fini()` empties it, and every other
+call works on the instance given - any number of orders can live in one process.
+`media.c` owns the order of the item on screen and hands it out with
+`media_view_order()`. Its fields are private to `vieworder.c` (prefixed `_`) and
+are read and written only while the object's own `_lock` (an `SRWLOCK`) is held;
+the functions marked `[lock]` acquire that lock, so the UI thread and the
+enumeration thread cannot overlap inside an order.
 
 ## State and API
 
 | entry point | behaviour |
 |---|---|
-| `vieworder_create()` / `vieworder_destroy(order)` | make an empty order / stop the walk, release the list and free the object |
+| `vieworder_init(order)` / `vieworder_fini(order)` | prepare the order the caller supplies / stop the walk and release every entry |
 | `vo_seed(order, paths, count, initial)` | replaces the list with heap copies of `paths` and marks it complete; the cursor lands on `initial` (or index 0 when it is not in the list); returns that index, -1 on failure |
 | `vo_rebuild_start(order)` | empties the list for a fresh enumeration |
 | `vo_append(order, path)` | adds one entry at the end, marked resolved; -1 when the order is closed or the allocation failed |
@@ -58,12 +59,13 @@ use. It walks `IShellWindows` and finds the view
 holding the launched file with
 a ladder: the selection of the foreground window, then the selection of any
 Explorer window, then the contents of any Explorer window. At most one window
-context (browser + view) is alive at a time. `vo_explorer_order(order, initial_path,
-foreground, sink, sink_ctx, cancelled, cancelled_ctx)` hands each entry it keeps
-to `sink(path, sink_ctx)`; `vieworder.c` passes `vo_sink_append` with the order as
-context, which appends to the list. `cancelled(cancelled_ctx)` decides whether the
-walk is still wanted: `vieworder.c` passes `vo_walk_stopped`, true once the viewer
-window is gone.
+context (browser + view) is alive at a time. `vo_explorer_order(initial_path,
+foreground, sink, sink_ctx, cancelled, cancelled_ctx, origin, origin_ctx)` hands
+each entry it keeps to `sink(path, sink_ctx)` and the window of the view it found
+to `origin(view_window, origin_ctx)`; `vieworder.c` passes `vo_sink_append` and
+`vo_sink_origin`, both with the order as context. `cancelled(cancelled_ctx)`
+decides whether the walk is still wanted: `vieworder.c` passes `vo_walk_stopped`,
+true once the viewer window is gone.
 
 The order is the view's own item list, read with `SVGIO_FLAG_VIEWORDER` through
 `IDataObject::GetData` on `CFSTR_SHELLIDLIST`:
@@ -90,7 +92,8 @@ alone.
 Every loop over Explorer windows and over an IDList array stops when the
 cancellation check returns true: closing the app ends the enumeration.
 
-`vo_set_origin(view_window)` remembers only the window: a view may be a virtual
+`vo_set_origin(order, view_window)` - reached through the walk's `origin`
+callback - remembers only the window: a view may be a virtual
 folder with no path. `vo_explorer_select(window, file)` re-resolves that window
 through `IShellWindows` and selects the file with
 `IShellView::SelectItem(item, SVSI_SELECT | SVSI_FOCUSED | SVSI_DESELECTOTHERS)`
@@ -145,7 +148,7 @@ always-included launched file, deleted siblings, loop boundaries, "Show in
 Explorer", the thread's exit, neighbours while the order grows and a closed
 window ending the enumeration (`src/app/tests/test_phase10.c`). In the
 self-test the enumeration walks the list passed to `vo_start` instead of a live
-Explorer view. T10.20 creates orders with `vieworder_create()` and shows that two
+Explorer view. T10.20 prepares orders with `vieworder_init()` and shows that two
 of them hold their own lists, cursors and walks.
 
 T10.11-T10.16 cover the seed files: lines read verbatim (including a name with

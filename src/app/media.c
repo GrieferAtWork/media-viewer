@@ -84,13 +84,13 @@ static TextView* g_textview = NULL;
 static Transform g_view;
 
 /* The media area's overlays: the loading text and the error view with its
-   button. This module owns the object: media_init creates it and media_shutdown
-   destroys it. */
-static MediaOverlay* g_overlay = NULL;
+   button. This module owns the object: media_init prepares it, media_shutdown
+   finishes it, and every call is made on that instance. */
+static MediaOverlay g_overlay;
 
-/* The order Prev/Next walk. This module owns the object: media_init creates it,
-   media_shutdown destroys it, and every call on it goes through here. */
-static ViewOrder* g_view_order = NULL;
+/* The order Prev/Next walk. This module owns the object: media_init prepares
+   it, media_shutdown finishes it, and every call on it goes through here. */
+static ViewOrder g_view_order;
 
 /* A raster-per-paint item (SVG): the handler keeps the parsed geometry and each
    paint rasterizes the region it shows. `g_vec_raster` is the scratch it paints
@@ -206,13 +206,13 @@ void media_textview_clear_focus(void)
 void media_init(void)
 {
     transform_init(&g_view);
-    g_overlay = media_overlay_create();
-    g_view_order = vieworder_create();
+    media_overlay_init(&g_overlay);
+    vieworder_init(&g_view_order);
 }
 
 Transform* media_view(void)      { return &g_view; }
-MediaOverlay* media_overlay(void) { return g_overlay; }
-ViewOrder* media_view_order(void) { return g_view_order; }
+MediaOverlay* media_overlay(void) { return &g_overlay; }
+ViewOrder* media_view_order(void) { return &g_view_order; }
 
 void media_clear(void)
 {
@@ -238,7 +238,7 @@ void media_clear(void)
     g_preview = false;
     g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
 
-    media_overlay_hide_open_button(g_overlay);
+    media_overlay_hide_open_button(&g_overlay);
     note_window_title(NULL);
 }
 
@@ -425,15 +425,15 @@ Request* test_media_text_request(void) { return g_text_request; }
    the step continues to the entry beyond it. */
 static const char* step_unit(int delta)
 {
-    int start = test_vo_index(g_view_order);
-    const char* path = vo_move(g_view_order, delta);
+    int start = test_vo_index(&g_view_order);
+    const char* path = vo_move(&g_view_order, delta);
 
     if (path && split_item_in_unit(path)) {
-        const char* beyond = vo_move(g_view_order, delta);
+        const char* beyond = vo_move(&g_view_order, delta);
         if (beyond && !split_item_in_unit(beyond)) return beyond;
 
         /* Nothing beyond this unit: the cursor goes back where it started. */
-        vo_set_index(g_view_order, start);
+        vo_set_index(&g_view_order, start);
         return NULL;
     }
     return path;
@@ -550,7 +550,7 @@ static bool composite_vector(HDC dc, unsigned char* dst, int world_w, int world_
     /* The pane has no area: there is nothing to rasterize. */
     if (pane->w <= 0 || pane->h <= 0) {
         g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
-        media_overlay_hide_open_button(g_overlay);
+        media_overlay_hide_open_button(&g_overlay);
         return true;
     }
 
@@ -580,7 +580,7 @@ static bool composite_vector(HDC dc, unsigned char* dst, int world_w, int world_
     } else {
         error_set(&g_error, "%s", util_last_error());
         g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
-        media_overlay_draw_error(g_overlay, dc, pane->w, pane->h,
+        media_overlay_draw_error(&g_overlay, dc, pane->w, pane->h,
                                  vx + pane->x, vy + pane->y,
                                  media_error_text(), window_handle());
         return true;
@@ -594,7 +594,7 @@ static bool composite_vector(HDC dc, unsigned char* dst, int world_w, int world_
     }
 
     if (loading) media_overlay_draw_loading(dc, pane->w, pane->h, vx + pane->x, vy + pane->y);
-    media_overlay_hide_open_button(g_overlay);
+    media_overlay_hide_open_button(&g_overlay);
     return true;
 }
 
@@ -660,7 +660,7 @@ bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
         if (loading) media_overlay_draw_loading(dc, client_w, area_h, vx, vy);
 
         g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
-        media_overlay_hide_open_button(g_overlay);
+        media_overlay_hide_open_button(&g_overlay);
         return true;
     }
 
@@ -677,19 +677,19 @@ bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
             /* No pixels yet: the overlay covers the media pane. */
             media_overlay_draw_loading(dc, pane.w, pane.h, vx + pane.x, vy + pane.y);
             g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
-            media_overlay_hide_open_button(g_overlay);
+            media_overlay_hide_open_button(&g_overlay);
             return true;
         }
 
         if (media_error_text()[0]) {
-            media_overlay_draw_error(g_overlay, dc, pane.w, pane.h,
+            media_overlay_draw_error(&g_overlay, dc, pane.w, pane.h,
                                  vx + pane.x, vy + pane.y,
                                  media_error_text(), window_handle());
             g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
             return true;
         }
 
-        media_overlay_hide_open_button(g_overlay);
+        media_overlay_hide_open_button(&g_overlay);
         return false;
     }
 
@@ -822,7 +822,7 @@ bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
 
     if (loading) media_overlay_draw_loading(dc, pane.w, pane.h, vx + pane.x, vy + pane.y);
 
-    media_overlay_hide_open_button(g_overlay);
+    media_overlay_hide_open_button(&g_overlay);
     return true;
 }
 
@@ -836,8 +836,8 @@ void media_shutdown(void)
     g_queued_media = NULL;
 
     media_clear();
-    media_overlay_destroy(g_overlay);   /* the button goes with the item */
-    vieworder_destroy(g_view_order);    /* the order the steps walked      */
-    g_view_order = NULL;
+    media_overlay_fini(&g_overlay);     /* the button goes with the item   */
+    vieworder_fini(&g_view_order);    /* the order the steps walked      */
+    
     split_shutdown();
 }

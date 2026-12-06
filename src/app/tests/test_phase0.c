@@ -553,25 +553,26 @@ static void t0_8_clock_and_stubs(void)
     expect(!test_clock_exists(anim_clock()),
            "a playback clock exists before anything plays (idle CPU would not be 0)");
 
-    Clock* clock = clock_create(clock_tick, NULL);
-    expect(test_clock_exists(clock), "the created clock does not exist");
+    Clock clock;
+    clock_init(&clock, clock_tick, NULL);
+    expect(test_clock_exists(&clock), "the prepared clock does not exist");
 
-    clock_resume(clock);
+    clock_resume(&clock);
 
     g_clock_ticks = 0;
-    clock_advance(clock, 40);
-    clock_advance(clock, 40);
+    clock_advance(&clock, 40);
+    clock_advance(&clock, 40);
     expect(g_clock_ticks == 2, "the clock fired %d tick(s), expected 2", g_clock_ticks);
-    expect(test_clock_now_ms(clock) == 80, "test_clock_now_ms() is %lld, expected 80",
-           test_clock_now_ms(clock));
+    expect(test_clock_now_ms(&clock) == 80, "test_clock_now_ms() is %lld, expected 80",
+           test_clock_now_ms(&clock));
 
-    clock_pause(clock);
-    clock_advance(clock, 40);
-    expect(test_clock_now_ms(clock) == 80, "a paused clock still advanced (to %lld ms)",
-           test_clock_now_ms(clock));
+    clock_pause(&clock);
+    clock_advance(&clock, 40);
+    expect(test_clock_now_ms(&clock) == 80, "a paused clock still advanced (to %lld ms)",
+           test_clock_now_ms(&clock));
 
-    clock_delete(clock);
-    expect(!test_clock_exists(NULL), "a deleted clock still reports itself");
+    clock_fini(&clock);
+    expect(!test_clock_exists(&clock), "a finished clock still reports itself");
 
     expect(selftest_mode(), "the binary is not in self-test mode");
 
@@ -663,35 +664,36 @@ static void clock_total_tick(void* ctx, int delta_ms)
 static void t0_26_two_clocks_are_independent(void)
 {
     int total_a = 0, total_b = 0;
-    Clock* a = clock_create(clock_total_tick, &total_a);
-    Clock* b = clock_create(clock_total_tick, &total_b);
-    expect(a && b, "a clock could not be created");
+    Clock a, b;
+    clock_init(&a, clock_total_tick, &total_a);
+    clock_init(&b, clock_total_tick, &total_b);
 
-    clock_set_interval(a, 30);
-    clock_set_interval(b, 90);
-    clock_resume(a);
-    clock_resume(b);
+    clock_set_interval(&a, 30);
+    clock_set_interval(&b, 90);
+    clock_resume(&a);
+    clock_resume(&b);
 
-    clock_advance(a, 100);
-    clock_advance(a, 100);
-    clock_advance(b, 60);
+    clock_advance(&a, 100);
+    clock_advance(&a, 100);
+    clock_advance(&b, 60);
 
     expect(total_a == 200 && total_b == 60,
            "the clocks ticked %d and %d ms of their own", total_a, total_b);
-    expect(test_clock_now_ms(a) == 200 && test_clock_now_ms(b) == 60,
+    expect(test_clock_now_ms(&a) == 200 && test_clock_now_ms(&b) == 60,
            "the elapsed times are %lld and %lld",
-           test_clock_now_ms(a), test_clock_now_ms(b));
-    expect(test_clock_interval_ms(a) == 30 && test_clock_interval_ms(b) == 90,
+           test_clock_now_ms(&a), test_clock_now_ms(&b));
+    expect(test_clock_interval_ms(&a) == 30 && test_clock_interval_ms(&b) == 90,
            "one clock's interval reached the other: %d and %d",
-           test_clock_interval_ms(a), test_clock_interval_ms(b));
+           test_clock_interval_ms(&a), test_clock_interval_ms(&b));
 
-    clock_pause(a);
-    clock_advance(a, 100);
+    clock_pause(&a);
+    clock_advance(&a, 100);
     expect(total_a == 200 && total_b == 60, "pausing one clock stopped the other too");
 
-    clock_delete(a);
-    clock_delete(b);
-    expect(!test_clock_exists(NULL), "a deleted clock still reports itself");
+    clock_fini(&a);
+    clock_fini(&b);
+    expect(!test_clock_exists(&a) && !test_clock_exists(&b),
+           "a finished clock still reports itself");
 }
 
 const Test phase0_tests[] = {

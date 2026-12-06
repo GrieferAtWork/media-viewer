@@ -120,8 +120,8 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 |---|---|
 | T8.1 | playback takes the frame count from the handler: a six-frame APNG reports 6 to `test_anim_frame_count()` and `test_media_frame_count()`, starts at frame 0 with the seek thumb at 0; a streamed GIF's count comes from the header walk |
 | T8.2 | each frame's delay is what the clock ticks at (`test_clock_interval_ms()`), `clock_advance(delay)` moves to the next frame, the captured media rect is that frame's colour, and ticks shorter than the hold time accumulate before moving |
-| T8.3 | clicking Play/Pause deletes the clock (`test_clock_exists()` false, interval 0), the frame index and the capture stop changing, and clicking it again recreates the clock from the current frame |
-| T8.4 | with `loop-animations=false` a two-frame file ends on its last frame, stops playing and deletes the clock; pressing Play restarts at frame 0; a file declaring 3 loops plays exactly 3 passes and stops; a 0-loop file runs forever |
+| T8.3 | clicking Play/Pause stops the clock (`test_clock_exists()` false, interval 0), the frame index and the capture stop changing, and clicking it again prepares the clock again from the current frame |
+| T8.4 | with `loop-animations=false` a two-frame file ends on its last frame, stops playing and stops the clock; pressing Play restarts at frame 0; a file declaring 3 loops plays exactly 3 passes and stops; a 0-loop file runs forever |
 | T8.5 | 100 clock advances of a streamed GIF leave 3 live pixel buffers (frame 0, canvas, display) and `test_anim_playback_buffers()` = 2; with `stream-animations=false` a four-frame file holds exactly 4 buffers and 100 more advances change nothing |
 | T8.6 | `test_loader_wait_first_frame` succeeds for a file whose second frame is unreadable, and the decode afterwards fails with the frame-data error |
 | T8.7 | the seek control spans 0..3; setting its thumb and posting `WM_HSCROLL` selects exactly that frame index and its pixels; the arrow requests step one frame and stop at the ends |

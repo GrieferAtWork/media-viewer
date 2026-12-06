@@ -10,11 +10,12 @@
 /* --------------------------------------------------------------------------
    clock.c - a media clock.
 
-   A clock is an object the caller owns: clock_create allocates one, clock_delete
-   frees it, and every other call works on the instance it is given, so any
-   number of clocks can live in one process. The animation playback (anim.c)
-   owns the clock of the item on screen: it is created on play and deleted on
-   pause, at the end of a finite run and when the media is cleared.
+   A clock is an object the caller keeps storage for: clock_init prepares it,
+   clock_fini stops its timer, and every other call works on the instance it is
+   given, so any number of clocks can live in one process. The animation
+   playback (anim.c) owns the clock of the item on screen: it is prepared on
+   play and finished on pause, at the end of a finite run and when the media is
+   cleared.
 
    A running clock ticks through the OS timer. In self-test mode no OS timer is
    created: the caller advances the clock with clock_advance().
@@ -22,6 +23,7 @@
 
 /* One clock. Its members belong to clock.c. */
 typedef struct Clock {
+    bool      _live;                    /* clock_init prepared it                */
     long long _elapsed_ms;              /* time this clock has counted           */
     long long _last_real_ms;            /* wall time of its most recent tick     */
     bool      _running;                 /* its timer is armed                    */
@@ -31,11 +33,11 @@ typedef struct Clock {
     void*     _ctx;                     /* [0..1] handed to _tick               */
 } Clock;
 
-/* A clock that ticks `tick` with `ctx`. NULL on allocation failure. */
-Clock* clock_create(void (*tick)(void* ctx, int delta_ms), void* ctx);
+/* Prepare the clock the caller supplies: it ticks `tick` with `ctx`. */
+void clock_init(Clock* clock, void (*tick)(void* ctx, int delta_ms), void* ctx);
 
-/* Kill the timer and free the clock. NULL is a no-op. */
-void clock_delete(Clock* clock);
+/* Kill the timer and mark the clock unused; the storage belongs to the caller. */
+void clock_fini(Clock* clock);
 
 /* Arm the timer (no OS timer in self-test mode) / kill it. */
 void clock_resume(Clock* clock);
@@ -47,8 +49,8 @@ void clock_advance(Clock* clock, int delta_ms);
 /* Tick spacing; re-arms a running timer. */
 void clock_set_interval(Clock* clock, int ms);
 
-int       test_clock_interval_ms(const Clock* clock);   /* 0 for no clock       */
-bool      test_clock_exists(const Clock* clock);        /* false for a NULL one */
-long long test_clock_now_ms(const Clock* clock);        /* time it has counted  */
+int       test_clock_interval_ms(const Clock* clock);   /* 0 for a finished clock */
+bool      test_clock_exists(const Clock* clock);        /* false for NULL or fini */
+long long test_clock_now_ms(const Clock* clock);        /* time it has counted    */
 
 #endif

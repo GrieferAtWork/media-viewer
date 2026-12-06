@@ -18,19 +18,18 @@
    buffer at the origin and size of the area they cover.
    -------------------------------------------------------------------------- */
 
-MediaOverlay* media_overlay_create(void)
+void media_overlay_init(MediaOverlay* overlay)
 {
-    MediaOverlay* overlay = (MediaOverlay*)heap_alloc_zero(sizeof(MediaOverlay));
-    return overlay;
+    if (!overlay) return;
+    memset(overlay, 0, sizeof(MediaOverlay));
 }
 
-void media_overlay_destroy(MediaOverlay* overlay)
+void media_overlay_fini(MediaOverlay* overlay)
 {
     if (!overlay) return;
     if (overlay->_open_externally_button && IsWindow(overlay->_open_externally_button))
         DestroyWindow(overlay->_open_externally_button);
     overlay->_open_externally_button = NULL;
-    free(overlay);
 }
 
 void media_overlay_hide_open_button(MediaOverlay* overlay)

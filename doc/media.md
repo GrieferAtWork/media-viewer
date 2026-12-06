@@ -31,8 +31,8 @@ Image      g_vec_raster;        /* the scratch one paint rasterizes into        
 
 The loading overlay, the error view and the "Open Externally" button live in
 `src/app/media_overlay.c` and are declared in `src/app/media_overlay.h`. A
-`MediaOverlay` is an object: `media_overlay_create()` makes one and
-`media_overlay_destroy()` frees it together with its button; the drawing and
+`MediaOverlay` is an object the caller keeps storage for: `media_overlay_init()`
+prepares it and `media_overlay_fini()` destroys its button; the drawing and
 hiding calls take that instance. `media.c` owns the one for the media area
 (`media_overlay()`), and the button handle sits in the object's private
 `_open_externally_button`.
