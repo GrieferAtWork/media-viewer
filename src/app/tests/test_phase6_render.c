@@ -756,5 +756,5 @@ const Test phase6_render_tests[] = {
       t6_43_nearest_samples_the_cell_centre),
     INTEGRATION_TEST("T6.42", "each view is an object the caller allocates and owns",
       t6_42_view_objects_are_independent),
-    { NULL, NULL, NULL },   /* end of table */
+    TEST_TABLE_END,
 };

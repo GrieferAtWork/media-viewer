@@ -446,5 +446,5 @@ const Test phase7_touchpad_tests[] = {
     INTEGRATION_TEST("T7.44", "a burst of packets repaints once", t7_44_repaint_waits_for_the_last_packet),
     INTEGRATION_TEST("T7.66", "two gesture sessions keep their own history", t7_66_pad_sessions_are_independent),
     INTEGRATION_TEST("T7.48", "the touchpad hook follows the pointer", t7_48_touchpad_hook_follows_the_pointer),
-    { NULL, NULL, NULL },   /* end of table */
+    TEST_TABLE_END,
 };

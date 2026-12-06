@@ -777,5 +777,5 @@ const Test phase11_split_tests[] = {
     INTEGRATION_TEST("T11.28", "the description is read first",      t11_28_the_description_is_read_first),
     INTEGRATION_TEST("T11.29", "the pattern picks the description",  t11_29_the_pattern_decides_the_description),
     INTEGRATION_TEST("T11.30", "a .md is read as text",              t11_30_a_markdown_file_is_text),
-    { NULL, NULL, NULL }
+    TEST_TABLE_END
 };

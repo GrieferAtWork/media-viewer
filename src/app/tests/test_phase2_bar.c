@@ -212,5 +212,5 @@ const Test phase2_bar_tests[] = {
     INTEGRATION_TEST("T2.13", "hidden controls are not clickable", t2_13_hidden_controls_are_not_clickable),
     INTEGRATION_TEST("T2.14", "status text is clipped at the control-bar band", t2_14_status_text_clipped_at_the_band),
     INTEGRATION_TEST("T2.15", "the band clamps when it fills the window", t2_15_band_covers_the_whole_window),
-    { NULL, NULL, NULL },   /* end of table */
+    TEST_TABLE_END,
 };

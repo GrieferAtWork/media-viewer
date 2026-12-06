@@ -705,5 +705,5 @@ const Test phase0_util_tests[] = {
     UNIT_TEST("T0.23", "path_basename is a tail, not a copy", t0_23_path_basename),
     UNIT_TEST("T0.24", "heap_absolute_path resolves a path",  t0_24_absolute_path),
     UNIT_TEST("T0.25", "heap_temp_path is the temp directory", t0_25_temp_path),
-    { NULL, NULL, NULL },   /* end of table */
+    TEST_TABLE_END,
 };

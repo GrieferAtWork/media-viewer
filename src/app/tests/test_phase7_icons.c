@@ -889,5 +889,5 @@ const Test phase7_icon_tests[] = {
     INTEGRATION_TEST("T7.46", "a greyed menu entry is painted dimmed", t7_46_greyed_menu_entries_are_dimmed),
     INTEGRATION_TEST("T7.63", "the exe carries an application icon and the window class uses it", t7_63_application_icon_is_registered),
     INTEGRATION_TEST("T7.64", "the window icons match the icon sizes of the monitor DPI", t7_64_window_icons_follow_the_monitor_dpi),
-    { NULL, NULL, NULL },   /* end of table */
+    TEST_TABLE_END,
 };

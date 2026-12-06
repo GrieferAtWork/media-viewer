@@ -905,5 +905,5 @@ const Test phase2_tests[] = {
     INTEGRATION_TEST("T2.16", "a DPI change re-fits the window and buffers", t2_16_dpi_change_refits),
     UNIT_TEST("T2.17", "the title bar names the item on screen", t2_17_title_names_the_item),
     INTEGRATION_TEST("T2.18", "a view-order step keeps the title on the item", t2_18_title_follows_a_view_order_step),
-    { NULL, NULL, NULL },   /* end of table */
+    TEST_TABLE_END,
 };

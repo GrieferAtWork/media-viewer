@@ -278,5 +278,5 @@ const Test phase11_backdrop_tests[] = {
     INTEGRATION_TEST("T11.33", "a decoding side keeps the media pane it replaced",        t11_33_a_decoding_side_keeps_the_media_pane),
     INTEGRATION_TEST("T11.34", "the loading text survives a pan and ends with the media", t11_34_the_loading_text_survives_a_pan),
     INTEGRATION_TEST("T11.35", "a unit without side B has no text pane",                  t11_35_a_unit_without_side_b_has_no_text_pane),
-    { NULL, NULL, NULL }
+    TEST_TABLE_END
 };

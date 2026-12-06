@@ -506,5 +506,5 @@ const Test phase9_svg_tests[] = {
     INTEGRATION_TEST("T9.7", "the mouse wheel zooms an svg at the cursor",     t9_7_the_wheel_zooms_an_svg),
     INTEGRATION_TEST("T9.8", "an svg with no media area reports no error",     t9_8_an_svg_with_no_media_area_paints_no_error),
     INTEGRATION_TEST("T9.9", "the zoom stops where the rasterizer stops",       t9_9_the_zoom_stops_where_the_rasterizer_does),
-    { NULL, NULL, NULL }
+    TEST_TABLE_END
 };

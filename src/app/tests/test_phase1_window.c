@@ -254,5 +254,5 @@ const Test phase1_window_tests[] = {
     UNIT_TEST("T1.12", "window size is remembered", t1_12_window_size),
     UNIT_TEST("T1.13", "a negative position round-trips", t1_13_negative_position),
     UNIT_TEST("T1.16", "recreating the window leaks no GDI objects", t1_16_window_recreation_leak),
-    { NULL, NULL, NULL },   /* end of table */
+    TEST_TABLE_END,
 };

@@ -848,5 +848,5 @@ const Test phase1_tests[] = {
     UNIT_TEST("T1.15", "values that do not fit are rejected", t1_15_values_that_do_not_fit),
     UNIT_TEST("T1.17", "loader threads read the config through the lock", t1_17_lock_serializes_reads_and_writes),
     UNIT_TEST("T1.18", "derived rules see the whole file, not just the lines read so far", t1_18_derived_rules_after_the_whole_file),
-    { NULL, NULL, NULL },   /* end of table */
+    TEST_TABLE_END,
 };

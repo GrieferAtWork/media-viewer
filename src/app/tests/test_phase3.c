@@ -981,5 +981,5 @@ const Test phase3_tests[] = {
     UNIT_TEST("T3.10", "an unreadable file is reported, not crashed on", t3_10_unreadable_file),
     UNIT_TEST("T3.11", "a binary magic needs a non-text byte in the head", t3_11_binary_signature_gate),
     UNIT_TEST("T3.12", "a file name with non-ASCII characters", t3_12_non_ascii_file_name),
-    { NULL, NULL, NULL },   /* end of table */
+    TEST_TABLE_END,
 };

@@ -700,5 +700,5 @@ const Test phase7_tests[] = {
     INTEGRATION_TEST("T7.13", "zoom controls are absent for pure text", t7_13_zoom_not_shown_for_text),
     INTEGRATION_TEST("T7.14", "controls the media cannot use are hidden", t7_14_media_specific_controls),
     INTEGRATION_TEST("T7.49", "the zoom button names auto-fit and the cycle steps out of it", t7_49_zoom_button_reads_auto_fit),
-    { NULL, NULL, NULL },   /* end of table */
+    TEST_TABLE_END,
 };

@@ -972,5 +972,5 @@ const Test phase6_tests[] = {
     INTEGRATION_TEST("T6.31", "the zoom percentage is exact and bounded", t6_31_zoom_percent_bounded),
     INTEGRATION_TEST("T6.34", "a zoom factor is applied exactly, not as a step", t6_34_zoom_ratio),
     INTEGRATION_TEST("T6.40", "auto-fit shows the whole media without upscaling", t6_40_auto_fit),
-    { NULL, NULL, NULL },   /* end of table */
+    TEST_TABLE_END,
 };

@@ -412,5 +412,5 @@ const Test phase7_binding_tests[] = {
     INTEGRATION_TEST("T7.60", "the middle mouse button can be bound",                  t7_60_middle_click),
     UNIT_TEST("T7.61", "ctrl+w closes the window",                              t7_61_close_app),
     UNIT_TEST("T7.62", "trigger lists survive a write/read cycle",              t7_62_binding_round_trip),
-    { NULL, NULL, NULL }
+    TEST_TABLE_END
 };

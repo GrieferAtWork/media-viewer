@@ -588,5 +588,5 @@ const Test phase7_menu_tests[] = {
     INTEGRATION_TEST("T7.52", "Copy filename puts the current file's absolute path on the clipboard", t7_52_menu_copy_filename),
     INTEGRATION_TEST("T7.53", "mute is a soft override over the volume level", t7_53_mute_is_a_soft_override),
     INTEGRATION_TEST("T7.65", "two menus created at once are separate objects", t7_65_menu_instances_are_independent),
-    { NULL, NULL, NULL },   /* end of table */
+    TEST_TABLE_END,
 };

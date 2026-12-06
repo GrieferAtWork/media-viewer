@@ -908,5 +908,5 @@ const Test phase8_play_tests[] = {
     UNIT_TEST("T8.13", "streaming is off when the handle cannot be re-wound", t8_13_streaming_disabled_if_not_seekable),
     INTEGRATION_TEST("T8.14", "a thumb drag pauses the frame and the release resumes it", t8_14_drag_holds_and_restores),
     UNIT_TEST("T8.15", "a handle that cannot be re-wound decodes the stb formats", t8_15_pipe_fed_stb_image),
-    { NULL, NULL, NULL }
+    TEST_TABLE_END
 };

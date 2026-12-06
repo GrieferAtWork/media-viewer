@@ -714,5 +714,5 @@ const Test phase0_tests[] = {
     INTEGRATION_TEST("T0.8", "clock lifecycle + stubbed effects", t0_8_clock_and_stubs),
     UNIT_TEST("T0.9", "dynamic buffers, reads, errors", t0_9_buffers_and_file_reads),
     INTEGRATION_TEST("T0.26", "two clocks count separately", t0_26_two_clocks_are_independent),
-    { NULL, NULL, NULL },   /* end of table */
+    TEST_TABLE_END,
 };

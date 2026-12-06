@@ -34,6 +34,7 @@ typedef struct Test {
 
 #define UNIT_TEST(id, name, fn)        { id, name, &fn, TEST_KIND_UNIT }
 #define INTEGRATION_TEST(id, name, fn) { id, name, (void (*)(void))&fn, TEST_KIND_INTEGRATION }
+#define TEST_TABLE_END                 { NULL, NULL, NULL, TEST_KIND_UNIT }
 
 
 #define TEST_BUDGET_MS 1000

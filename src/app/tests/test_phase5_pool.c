@@ -94,5 +94,5 @@ static void t5_18_parked_worker_is_reused(Window* win)
 const Test phase5_pool_tests[] = {
     INTEGRATION_TEST("T5.17", "idle_worker_leaves_the_pool", t5_17_idle_worker_leaves_the_pool),
     INTEGRATION_TEST("T5.18", "parked_worker_is_reused",     t5_18_parked_worker_is_reused),
-    { NULL, NULL, NULL },   /* end of table */
+    TEST_TABLE_END,
 };

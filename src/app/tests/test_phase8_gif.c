@@ -727,5 +727,5 @@ const Test phase8_gif_tests[] = {
     UNIT_TEST("T8.36", "streaming reuses one pixel buffer",             t8_36_streaming_reuses_one_buffer),
     UNIT_TEST("T8.37", "non-streaming hands frame 0 to the caller",     t8_37_non_streaming_hands_over_frame_zero),
     UNIT_TEST("T8.38", "a frame with no color table is an error",       t8_38_a_frame_without_a_color_table_is_an_error),
-    { NULL, NULL, NULL }
+    TEST_TABLE_END
 };

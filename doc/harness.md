@@ -170,7 +170,7 @@ Each phase file exports its own table of tests, terminated by a NULL row:
 const Test phase0_tests[] = {
     UNIT_TEST("T0.1", "harness negative probe", t0_1_negative_probe),
     ...
-    { NULL, NULL, NULL },   /* end of table */
+    TEST_TABLE_END   /* end of table */
 };
 ```
 

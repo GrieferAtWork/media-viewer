@@ -754,5 +754,5 @@ const Test phase8_ico_tests[] = {
     INTEGRATION_TEST("T8.75", "a multi-entry icon has no play state",                t8_75_a_multi_resolution_icon_never_plays),
     INTEGRATION_TEST("T8.76", "the seek bar spans the entries",                      t8_76_seek_bar_spans_the_entries),
     INTEGRATION_TEST("T8.77", "a single-entry icon is a still image",                t8_77_a_single_entry_icon_is_a_still_image),
-    { NULL, NULL, NULL }
+    TEST_TABLE_END
 };

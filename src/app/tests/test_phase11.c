@@ -497,5 +497,5 @@ const Test phase11_tests[] = {
     INTEGRATION_TEST("T11.23", "invalid UTF-8 is read as CP1252",      t11_23_invalid_utf8_falls_back_to_cp1252),
     INTEGRATION_TEST("T11.31", "two panes live side by side",          t11_31_two_panes_coexist),
     INTEGRATION_TEST("T11.32", "the class follows the live panes",     t11_32_the_class_follows_the_panes),
-    { NULL, NULL, NULL }
+    TEST_TABLE_END
 };

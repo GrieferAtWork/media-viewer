@@ -918,5 +918,5 @@ const Test phase4_5_tests[] = {
     INTEGRATION_TEST("T4.24", "the media item keeps what its handler reported", t4_24_the_media_item_carries_what_its_handler_reported),
     UNIT_TEST("T4.27", "a failed decode can be tried again", t4_27_a_failed_decode_can_be_tried_again),
     UNIT_TEST("T4.28", "the header read consults the cancel predicate", t4_28_a_cancelled_header_read_cancels_the_open),
-    { NULL, NULL, NULL },   /* end of table */
+    TEST_TABLE_END,
 };

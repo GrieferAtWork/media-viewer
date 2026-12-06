@@ -793,5 +793,5 @@ const Test phase4_tests[] = {
     INTEGRATION_TEST("T4.26", "a CMYK JPEG scales its primaries by the key", t4_26_cmyk_jpeg_applies_its_key),
     INTEGRATION_TEST("T4.29", "a file name with non-ASCII characters decodes", t4_29_non_ascii_name_decodes),
     INTEGRATION_TEST("T4.30", "each overlay owns its own Open Externally control", t4_30_two_overlays_own_their_own_buttons),
-    { NULL, NULL, NULL },   /* end of table */
+    TEST_TABLE_END,
 };

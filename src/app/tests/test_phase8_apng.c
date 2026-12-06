@@ -882,5 +882,5 @@ const Test phase8_apng_tests[] = {
     UNIT_TEST("T8.56", "streaming reuses one pixel buffer",              t8_56_streaming_reuses_one_buffer),
     UNIT_TEST("T8.57", "non-streaming hands frame 0 to the caller",      t8_57_non_streaming_hands_over_frame_zero),
     UNIT_TEST("T8.58", "a single-frame acTL has no canvas",              t8_58_a_single_frame_apng_needs_no_canvas),
-    { NULL, NULL, NULL }
+    TEST_TABLE_END
 };

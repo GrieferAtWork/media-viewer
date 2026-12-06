@@ -501,5 +501,5 @@ const Test phase6_refine_tests[] = {
     INTEGRATION_TEST("T6.25", "the cell cache covers the visible rect, not the whole media", t6_25_cache_follows_visible_rect),
     INTEGRATION_TEST("T6.32", "a client area with no media drops the outstanding refinement", t6_32_empty_area_cancels_refinement),
     INTEGRATION_TEST("T6.33", "a shrink clips the outstanding refinement rows", t6_33_refine_clipped_to_the_buffer),
-    { NULL, NULL, NULL },   /* end of table */
+    TEST_TABLE_END,
 };

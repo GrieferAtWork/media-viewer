@@ -701,5 +701,5 @@ const Test phase5_tests[] = {
     INTEGRATION_TEST("T5.8", "loader_is_reentrant", t5_8_loader_is_reentrant),
     INTEGRATION_TEST("T5.9", "psd_preview_first", t5_9_psd_preview_first),
     INTEGRATION_TEST("T5.10", "no_stage_from_abandoned_pipeline", t5_10_no_stage_from_abandoned_pipeline),
-    { NULL, NULL, NULL },   /* end of table */
+    TEST_TABLE_END,
 };

@@ -792,5 +792,5 @@ const Test phase10_tests[] = {
     UNIT_TEST("T10.19","every description pattern is admitted by the filter",
                                                           t10_19_text_patterns_are_admitted_by_the_filter),
     INTEGRATION_TEST("T10.20","two orders are independent objects",          t10_20_two_orders_are_independent),
-    { NULL, NULL, NULL }
+    TEST_TABLE_END
 };

@@ -623,5 +623,5 @@ const Test phase7_input_tests[] = {
     INTEGRATION_TEST("T7.25", "a release without a press is not a click", t7_25_release_without_press),
     INTEGRATION_TEST("T7.26", "a bar click returns the focus to the window", t7_26_focus_returns_to_the_window_after_a_bar_click),
     INTEGRATION_TEST("T7.50", "a double-click on a bar button runs its command twice", t7_50_bar_button_double_click_runs_twice),
-    { NULL, NULL, NULL },   /* end of table */
+    TEST_TABLE_END,
 };

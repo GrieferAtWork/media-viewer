@@ -552,5 +552,5 @@ const Test phase5_overlay_tests[] = {
     INTEGRATION_TEST("T5.14", "overlay_shadow", t5_14_overlay_shadow),
     INTEGRATION_TEST("T5.15", "title_names_the_item", t5_15_title_names_the_item),
     INTEGRATION_TEST("T5.16", "loader_objects_are_independent", t5_16_two_loader_objects_are_independent),
-    { NULL, NULL, NULL },   /* end of table */
+    TEST_TABLE_END,
 };
