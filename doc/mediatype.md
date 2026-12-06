@@ -19,17 +19,19 @@ Extension → format lives in `g_ext_table`; kind comes from `g_format_kinds`.
 
 `mediatype_detect()` combines the two sources in this fixed order:
 
-1. **A conclusive header rule** (a real magic signature) — decides, whatever
-   the extension says. A PNG named `holiday.txt` is an image (PNG).
+1. **A conclusive header rule** — decides, whatever the extension says. A real
+   magic signature is conclusive, and so is a header that identifies a family
+   no decoder supports: `P4` bitmap stays unknown even when it is named
+   `bitmap.ppm`. A PNG named `holiday.txt` is an image (PNG).
 2. **The extension** — used when no signature matched.
 3. **The weak "looks like plain text" rule** — used only when 1 and 2 both came
    up empty, so `README` (no extension, printable bytes) is text, while a
    truncated `one_byte.ppm` is still reported as PPM.
 4. Otherwise `KIND_UNKNOWN`, and the error text explains why.
 
-"Conclusive" means a signature matched (`header.conclusive`). The text heuristic
-sets `format = FMT_TXT` but `conclusive = 0` on purpose: text has no magic, so
-it must never override a real extension.
+"Conclusive" means the header settles the question (`header.conclusive`). The
+text heuristic sets `format = FMT_TXT` but `conclusive = 0` on purpose: text has
+no magic, so it must never override a real extension.
 
 ## Header rules, in the order they are tested
 
@@ -44,17 +46,29 @@ it must never override a real extension.
 | `ftyp` at offset 4 | mp4 | also covers `.mov` |
 | `RIFF` + `AVI ` at offset 8 | avi | |
 | `FLV` | flv | |
-| `P1`..`P6` at offset 0 | ppm / pgm | `P2`/`P5` ⇒ pgm, the rest ⇒ ppm |
-| structural 18-byte TGA header | tga | id_length 0, type 1/2/3/8/9/10, bpp 8/16/24/32, non-zero w/h, consistent colour-map fields |
+| `P2`/`P5` at offset 0 | pgm | ASCII and binary PGM |
+| `P3`/`P6` at offset 0 | ppm | ASCII and binary PPM |
+| `P1`/`P4` at offset 0 | — | PBM bitmaps: no decoder supports them, and the header is decisive, so a `.ppm` name does not rescue them |
+| structural 18-byte TGA header | tga | type 1/2/3/8/9/10/11, colour-map flag 0 or 1, bpp 8/16/24/32, non-zero w/h, consistent colour-map fields (`id_length` is arbitrary, like in stb) |
 | `<svg` after an optional BOM/whitespace | svg | |
 | `<?xml` + an `svg` element | svg | XML without `svg` ⇒ unknown ("XML that is not an SVG document") |
-| printable / valid UTF-16/32 bytes | txt | weak rule, see above |
+| printable bytes, or NULs shaped like UTF-16/UTF-32 | txt | weak rule, see above |
 | nothing matched | unknown | "no known header signature" |
 
 The PNG animation walk stops at an implausible chunk length, at `IEND`, or at
 the end of the 64-byte window; an `acTL` past byte 64 is therefore invisible to
 the sniff. That flag is advisory — the PNG decoder re-checks the chunk stream
 when it loads the file.
+
+## The text sniff
+
+Text has no magic, so the rule is a pattern test rather than a signature:
+
+- a UTF-8 BOM (`EF BB BF`) is text immediately;
+- if the head contains NULs, they must fit a 16- or 32-bit encoding: all on one
+  side of every code unit (UTF-16), or with at least one byte of every 4-byte
+  code unit free (UTF-32, little or big endian). Anything else is binary;
+- the non-NUL bytes must be printable, or one of tab, LF, CR, form feed.
 
 ## Truncation
 
@@ -79,6 +93,16 @@ there are no fixed-size buffers. `mediatype_detect()` zero-initialises `*out`,
 so a probe must be freed before it is reused. `mediatype_error_text()` is never
 NULL for a probe built by `mediatype_detect()` and is what the error view shows.
 
+When `mediatype_probe_file()` cannot open or read the file, the probe is still
+filled: `format`/`kind` are `FMT_UNKNOWN` and `detail` carries the read error, so
+the failing item is described without consulting the process-global
+`util_last_error()`. (Opening a directory is one of those failures: the head read
+uses `CreateFileW` without `FILE_FLAG_BACKUP_SEMANTICS`.)
+
+A probe is short-lived - built for one item and one filtering decision, then
+freed. `allowed` is therefore a snapshot of the config at probe time; anything
+that decides later (after a settings change) calls `mediatype_allowed()` again.
+
 Detail text is assembled from the decided format plus the reasons it was
 overridden, e.g.:
 
@@ -98,6 +122,8 @@ with the non-initial case, so the view-order filter can use it directly.
 
 ## Tests
 
-T3.1 magic table · T3.2 APNG vs PNG · T3.3 header beats extension · T3.4 unknown
-· T3.5 truncated/empty headers · T3.6 disabled categories · T3.10 text
-encodings · T3.11 unreadable file (`src/app/tests/test_phase3.c`).
+T3.1 magic table (incl. Netpbm variants and the TGA structural rule) · T3.2 APNG
+vs PNG · T3.3 header beats extension · T3.4 unknown · T3.5 truncated/empty headers
+· T3.6 disabled categories · T3.7 loader registry routing · T3.8 handler
+capabilities · T3.9 real fixture files · T3.10 text encodings (UTF-8/16/32, form
+feed) · T3.11 unreadable file (`src/app/tests/test_phase3.c`).

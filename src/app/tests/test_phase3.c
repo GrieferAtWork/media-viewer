@@ -130,22 +130,77 @@ static void t3_1_magic_table(void)
         mediatype_probe_free(&p);
     }
 
-    /* Netpbm: P1/P4 (ASCII+binary PBM) and P3 map to the PPM handler, P2/P5
-       to PGM - the pixel layout is decided by the decoder, not the probe. */
+    /* Netpbm: P2/P5 are PGM and P3/P6 are PPM. P1/P4 are PBM bitmaps, which no
+       handler in the registry supports, so they are not guessed as PPM. */
     {
         unsigned char head[MEDIATYPE_HEAD_BYTES];
         size_t len = 0;
-        head_text(head, "P3\n4 4\n255\n0 0 0 255 255 255\n", &len);
         MediaProbe p;
+
+        head_text(head, "P3\n4 4\n255\n0 0 0 255 255 255\n", &len);
         mediatype_detect("ascii.ppm", head, len, &p);
         expect(p.format == FMT_PPM && p.kind == KIND_IMAGE,
                "ASCII PPM (P3) detected as %s", mediatype_format_name(p.format));
+        expect(detail_contains(&p, "'P3'"),
+               "the P3 description does not name the magic that matched: %s",
+               mediatype_error_text(&p));
         mediatype_probe_free(&p);
 
         head_text(head, "P2\n4 4\n255\n0 128\n", &len);
         mediatype_detect("ascii.pgm", head, len, &p);
         expect(p.format == FMT_PGM && p.kind == KIND_IMAGE,
                "ASCII PGM (P2) detected as %s", mediatype_format_name(p.format));
+        expect(detail_contains(&p, "'P2'"),
+               "the P2 description does not name the magic that matched: %s",
+               mediatype_error_text(&p));
+        mediatype_probe_free(&p);
+
+        head_text(head, "P1\n4 4\n0 1 0 1\n", &len);
+        mediatype_detect("bitmap.pbm", head, len, &p);
+        expect(p.kind == KIND_UNKNOWN, "PBM (P1) was detected as %s",
+               mediatype_format_name(p.format));
+        expect(detail_contains(&p, "PBM"),
+               "the PBM rejection does not say why: %s", mediatype_error_text(&p));
+        mediatype_probe_free(&p);
+
+        /* The PBM rejection is decisive: a '.ppm' name cannot rescue a file
+           the header has already identified as an unsupported bitmap. */
+        head_text(head, "P4\n4 4\n\x88\x11\n", &len);
+        mediatype_detect("bitmap.ppm", head, len, &p);
+        expect(p.kind == KIND_UNKNOWN && p.from_header == 1,
+               "a '.ppm' extension rescued a binary PBM bitmap");
+        mediatype_probe_free(&p);
+    }
+
+    /* TGA has no magic: the sniff is structural. Type 11 (RLE greyscale) is a
+       valid TGA, and a colormap flag bigger than 1 is not. */
+    {
+        unsigned char head[MEDIATYPE_HEAD_BYTES];
+        size_t len = 0;
+        MediaProbe p;
+
+        unsigned char rle[18] = { 0 };
+        rle[2]  = 11;            /* greyscale, RLE */
+        rle[12] = 8;             /* width  */
+        rle[14] = 8;             /* height */
+        rle[16] = 8;             /* bpp    */
+        head_copy(head, rle, sizeof(rle), &len);
+        mediatype_detect("grey.rle", head, len, &p);
+        expect(p.format == FMT_TGA && p.kind == KIND_IMAGE,
+               "RLE greyscale TGA (type 11) detected as %s",
+               mediatype_format_name(p.format));
+        mediatype_probe_free(&p);
+
+        unsigned char bad[18] = { 0 };
+        bad[1] = 2;              /* colormap flag > 1: stb rejects this */
+        bad[2] = 2;
+        bad[5] = 16;             /* a nonzero palette size makes it look plausible */
+        bad[12] = 8; bad[14] = 8; bad[16] = 24;
+        head_copy(head, bad, sizeof(bad), &len);
+        mediatype_detect("header.bin", head, len, &p);
+        expect(p.kind == KIND_UNKNOWN,
+               "a TGA header with an impossible colormap flag was read as %s",
+               mediatype_format_name(p.format));
         mediatype_probe_free(&p);
     }
 
@@ -543,6 +598,15 @@ static void t3_7_registry_routing(void)
     expect(loader_at(0) == loader_find_format(FMT_BMP),
            "handler 0 does not cover BMP, so routing is not table-driven");
     expect(loader_at(loader_count()) == NULL, "loader_at does not bound-check its index");
+
+    /* One handler per library entry point: formats that share a library but not
+       a capability must not share a handler. */
+    expect(loader_find_format(FMT_BMP) != loader_find_format(FMT_JPG),
+           "bmp and jpg share a handler, so their differing capabilities cannot be encoded");
+    expect(loader_find_format(FMT_PSD) != loader_find_format(FMT_TGA),
+           "psd and tga share a handler, so their differing capabilities cannot be encoded");
+    expect(loader_find_format(FMT_PPM) != loader_find_format(FMT_PGM),
+           "ppm and pgm share a handler although they are separate decoders");
 }
 
 /* ------------------------------------------- T3.8 capability flags = UI rules */
@@ -561,23 +625,36 @@ static void t3_8_handler_capabilities(void)
 
     const Loader* png = loader_find_format(FMT_PNG);
     expect(png && png->supports_animation == 1, "PNG cannot carry animation");
-    expect(png && png->seekable == 1, "PNG cannot be streamed by seeking");
     expect(png && png->keep_full_resolution == 1, "PNG does not keep the native resolution");
     expect(png && png->preloadable == 1, "PNG is not preloadable");
 
     const Loader* gif = loader_find_format(FMT_GIF);
     expect(gif && gif->supports_animation == 1, "GIF cannot carry animation");
-    expect(gif && gif->seekable == 1, "GIF cannot be streamed");
 
-    const Loader* stb = loader_find_format(FMT_BMP);
-    expect(stb && stb->supports_animation == 0, "BMP is flagged as animatable");
-    expect(stb && stb->supports_thumbnail == 1, "the stb handler claims no thumbnail source");
-    expect(stb && stb->preloadable == 1, "still images are not preloadable");
+    const Loader* bmp = loader_find_format(FMT_BMP);
+    expect(bmp && bmp->supports_animation == 0, "BMP is flagged as animatable");
+    expect(bmp && bmp->supports_thumbnail == 0, "BMP is credited with a thumbnail it cannot have");
+    expect(bmp && bmp->preloadable == 1, "still images are not preloadable");
 
+    const Loader* jpg = loader_find_format(FMT_JPG);
+    expect(jpg && jpg->supports_thumbnail == 1, "JPEG claims no EXIF thumbnail source");
+
+    const Loader* psd = loader_find_format(FMT_PSD);
+    expect(psd && psd->supports_thumbnail == 1, "PSD claims no embedded thumbnail");
+
+    const Loader* tga = loader_find_format(FMT_TGA);
+    expect(tga && tga->supports_thumbnail == 0, "TGA is credited with a thumbnail");
+    const Loader* ppm = loader_find_format(FMT_PPM);
+    expect(ppm && ppm->supports_thumbnail == 0, "PPM is credited with a thumbnail");
+    const Loader* pgm = loader_find_format(FMT_PGM);
+    expect(pgm && pgm->supports_thumbnail == 0, "PGM is credited with a thumbnail");
+
+    /* There is deliberately no "seekable" flag: every animation and video is
+       streamable, and whether frames are cached or re-parsed is the
+       "Stream animations" config option, not a per-format property. */
     const Loader* mov = loader_find_format(FMT_MP4);
     expect(mov && mov->supports_animation == 1, "video is not flagged as time-based media");
     expect(mov && mov->supports_thumbnail == 1, "video claims no poster frame");
-    expect(mov && mov->seekable == 1, "video is not seekable");
     expect(mov && mov->keep_full_resolution == 0, "video keeps full frames in memory");
     expect(mov && mov->preloadable == 0, "video is on the preload list");
 
@@ -666,10 +743,28 @@ static void t3_10_text_encodings(void)
            mediatype_format_name(p.format));
     mediatype_probe_free(&p);
 
-    static const unsigned char u32le[] = { 0xFF,0xFE,0,0,'h',0,0,0,'i',0,0,0 };
+    /* UTF-32 has NULs on both parities, so only the content rule can recognise
+       it: these paths deliberately have no extension to fall back on. */
+    static const unsigned char u32le[] = { 'h',0,0,0,'e',0,0,0,'l',0,0,0,'l',0,0,0,'o',0,0,0 };
     head_copy(head, u32le, sizeof(u32le), &len);
-    mediatype_detect("wide32.txt", head, len, &p);
-    expect(p.kind == KIND_TEXT, "UTF-32LE text was detected as %s",
+    mediatype_detect("wide32le", head, len, &p);
+    expect(p.format == FMT_TXT && p.kind == KIND_TEXT,
+           "UTF-32LE text was detected as %s", mediatype_format_name(p.format));
+    expect(detail_contains(&p, "plain text"),
+           "UTF-32LE was not decided by the text rule: %s", mediatype_error_text(&p));
+    mediatype_probe_free(&p);
+
+    static const unsigned char u32be[] = { 0,0,0,'h',0,0,0,'e',0,0,0,'l',0,0,0,'o',0,0,0 };
+    head_copy(head, u32be, sizeof(u32be), &len);
+    mediatype_detect("wide32be", head, len, &p);
+    expect(p.format == FMT_TXT && p.kind == KIND_TEXT,
+           "UTF-32BE text was detected as %s", mediatype_format_name(p.format));
+    mediatype_probe_free(&p);
+
+    /* A form feed is whitespace, not a binary control byte. */
+    head_text(head, "page one\r\n\fpage two\r\n", &len);
+    mediatype_detect("pagedoc", head, len, &p);
+    expect(p.kind == KIND_TEXT, "text containing a form feed was detected as %s",
            mediatype_format_name(p.format));
     mediatype_probe_free(&p);
 
@@ -716,6 +811,13 @@ static void t3_11_unreadable_file(void)
     int ok = mediatype_probe_file(missing, &p);
     expect(ok == 0, "probing a non-existent file reported success");
     expect(util_last_error()[0] != '\0', "the read failure carries no message");
+    /* The reason is copied into the probe itself, so the item that failed can
+       be described even after another item has touched the global last error. */
+    expect(p.kind == KIND_UNKNOWN && p.format == FMT_UNKNOWN,
+           "a failed probe claims %s", mediatype_format_name(p.format));
+    expect(detail_contains(&p, "could not read"),
+           "the failed probe describes nothing: %s", mediatype_error_text(&p));
+    mediatype_probe_free(&p);
     free(missing);
 
     /* An empty file is readable: it is detected by extension and described as

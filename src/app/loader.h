@@ -13,7 +13,9 @@
    A handler is exactly one struct: the formats it covers plus its
    capabilities. Routing a media item to a decoder is a table lookup, so
    supporting a new format means adding one struct to g_loaders[] - no other
-   code has to change.
+   code has to change. There is one handler per library entry point: stb is
+   split per format, because its capabilities differ per decoder (jpg carries
+   an EXIF thumbnail, bmp does not).
 
    The open / load_frame / close function pointers stay NULL until the actual
    decoder exists (Phase 4: stb, Phase 8: libpng/gif, Phase 9: nanosvg,
@@ -27,6 +29,8 @@
 typedef struct LoaderCtx LoaderCtx;   /* opaque: each decoder defines its own state */
 
 typedef int  (*LoaderOpenFn)(const char* path, const MediaProbe* probe, LoaderCtx** ctx);
+/* load_frame writes a heap-allocated RGBA buffer (w*h*4) into *rgba; the
+   caller frees it. frame_index is 0-based and ignored by still images. */
 typedef int  (*LoaderFrameFn)(LoaderCtx* ctx, int frame_index,
                               unsigned char** rgba, int* w, int* h);
 typedef void (*LoaderCloseFn)(LoaderCtx* ctx);
@@ -38,7 +42,6 @@ typedef struct Loader {
 
     int supports_animation;             /* the format can carry more than one frame */
     int supports_thumbnail;             /* an embedded thumbnail/poster can be shown early */
-    int seekable;                       /* frames can be re-read by seeking: streamable */
     int rasterize_at_zoom;              /* svg: raster produced per render, never cached */
     int keep_full_resolution;           /* fast pan/zoom keeps the native-resolution image */
     int preloadable;                    /* may be pre-loaded into memory (images only) */

@@ -57,7 +57,8 @@ typedef struct HeaderProbe {
     MediaKind   kind;
     int         animated;   /* this particular file carries animation (apng/gif) */
     int         complete;   /* the whole minimum header was inside the head */
-    int         conclusive; /* format != FMT_UNKNOWN */
+    int         conclusive; /* the header settles the question: a signature matched,
+                            or the family was identified as unsupported */
     const char* rule;       /* which magic matched, for the error view */
 } HeaderProbe;
 

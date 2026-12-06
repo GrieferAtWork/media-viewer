@@ -9,28 +9,45 @@
 
 /* --------------------------------------------------------------------------
    One struct per handler. This table is the whole loader: routing, capability
-   flags and the "which formats exist" answer all come from it.
+   flags and the "which formats exist" answer all come from it. stb is split
+   into one handler per decoder, so a capability never has to be shared by
+   formats that do not actually have it.
    -------------------------------------------------------------------------- */
 
 static const Loader g_loaders[] = {
-    /* name        kind        formats                                             anim thumb seek raster fullres preload */
-    { "stb",       KIND_IMAGE, { FMT_BMP, FMT_JPG, FMT_TGA, FMT_PSD, FMT_PPM, FMT_PGM, FMT_UNKNOWN },
-      0, 1, 0, 0, 1, 1, NULL, NULL, NULL },
+    /* name          kind        formats                     anim thumb raster fullres preload */
+    { "stb bmp",     KIND_IMAGE, { FMT_BMP,  FMT_UNKNOWN },
+      0, 0, 0, 1, 1, NULL, NULL, NULL },
 
-    { "libpng",    KIND_IMAGE, { FMT_PNG, FMT_UNKNOWN },
-      1, 0, 1, 0, 1, 1, NULL, NULL, NULL },
+    { "stb jpg",     KIND_IMAGE, { FMT_JPG,  FMT_UNKNOWN },
+      0, 1, 0, 1, 1, NULL, NULL, NULL },   /* EXIF thumbnail */
 
-    { "stb gif",   KIND_IMAGE, { FMT_GIF, FMT_UNKNOWN },
-      1, 0, 1, 0, 1, 1, NULL, NULL, NULL },
+    { "stb tga",     KIND_IMAGE, { FMT_TGA,  FMT_UNKNOWN },
+      0, 0, 0, 1, 1, NULL, NULL, NULL },
 
-    { "nanosvg",   KIND_IMAGE, { FMT_SVG, FMT_UNKNOWN },
-      0, 0, 0, 1, 0, 0, NULL, NULL, NULL },
+    { "stb psd",     KIND_IMAGE, { FMT_PSD,  FMT_UNKNOWN },
+      0, 1, 0, 1, 1, NULL, NULL, NULL },   /* embedded PSD thumbnail */
 
-    { "ffmpeg",    KIND_VIDEO, { FMT_MP4, FMT_MKV, FMT_AVI, FMT_FLV, FMT_UNKNOWN },
-      1, 1, 1, 0, 0, 0, NULL, NULL, NULL },
+    { "stb ppm",     KIND_IMAGE, { FMT_PPM,  FMT_UNKNOWN },
+      0, 0, 0, 1, 1, NULL, NULL, NULL },
 
-    { "gdi textbox", KIND_TEXT, { FMT_TXT, FMT_UNKNOWN },
-      0, 0, 1, 0, 0, 0, NULL, NULL, NULL }
+    { "stb pgm",     KIND_IMAGE, { FMT_PGM,  FMT_UNKNOWN },
+      0, 0, 0, 1, 1, NULL, NULL, NULL },
+
+    { "libpng",      KIND_IMAGE, { FMT_PNG,  FMT_UNKNOWN },
+      1, 0, 0, 1, 1, NULL, NULL, NULL },
+
+    { "stb gif",     KIND_IMAGE, { FMT_GIF,  FMT_UNKNOWN },
+      1, 0, 0, 1, 1, NULL, NULL, NULL },
+
+    { "nanosvg",     KIND_IMAGE, { FMT_SVG,  FMT_UNKNOWN },
+      0, 0, 1, 0, 0, NULL, NULL, NULL },
+
+    { "ffmpeg",      KIND_VIDEO, { FMT_MP4, FMT_MKV, FMT_AVI, FMT_FLV, FMT_UNKNOWN },
+      1, 1, 0, 0, 0, NULL, NULL, NULL },
+
+    { "gdi textbox", KIND_TEXT,  { FMT_TXT,  FMT_UNKNOWN },
+      0, 0, 0, 0, 0, NULL, NULL, NULL }
 };
 
 static const int g_loader_count = (int)(sizeof(g_loaders) / sizeof(g_loaders[0]));

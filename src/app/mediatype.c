@@ -76,6 +76,15 @@ static HeaderProbe probe_result(MediaFormat fmt, int animated, int complete,
     return r;
 }
 
+/* The header identified the family but no handler can decode it. The answer is
+   settled, so the extension must not second-guess it. */
+static HeaderProbe probe_unsupported(const char* rule)
+{
+    HeaderProbe r = probe_result(FMT_UNKNOWN, 0, 1, rule);
+    r.conclusive = 1;
+    return r;
+}
+
 /* PNG: the acTL chunk anywhere in the sniffed head means "animated". Chunk
    lengths are trusted only as far as they are plausible, so a corrupt length
    stops the walk instead of spinning on it. */
@@ -107,8 +116,12 @@ static int looks_like_tga(const unsigned char* h, size_t len)
 {
     if (len < 18) return 0;
 
+    /* stb accepts 1/9 (paletted), 2/10 (raw) and 3/11 (greyscale); 8..11 are
+       the RLE variants of 0..3. Byte 0 (id_length) is arbitrary: stb just
+       skips that many bytes. */
     int type = h[2];
-    if (type != 1 && type != 2 && type != 3 && type != 8 && type != 9 && type != 10)
+    if (type != 1 && type != 2 && type != 3 &&
+        type != 8 && type != 9 && type != 10 && type != 11)
         return 0;
 
     int bpp = h[16];
@@ -121,6 +134,7 @@ static int looks_like_tga(const unsigned char* h, size_t len)
     int cmap_flag  = h[1];
     int cmap_start = h[3] | (h[4] << 8);
     int cmap_size  = h[5] | (h[6] << 8);
+    if (cmap_flag > 1) return 0;              /* stb: only RGB or indexed */
     if (!cmap_flag && (cmap_start != 0 || cmap_size != 0)) return 0;
     if (cmap_flag && cmap_size == 0) return 0;
 
@@ -136,8 +150,31 @@ static int skip_bom_and_ws(const unsigned char* h, size_t len)
     else if (head_has_n(h, len, 0, (const unsigned char*)"\x00\x00\xFE\xFF", 4)) i = 4;
     else if (head_has_n(h, len, 0, (const unsigned char*)"\xFF\xFE\x00\x00", 4)) i = 4;
     else if (head_has_n(h, len, 0, (const unsigned char*)"\xFE\xFF", 2)) i = 2;
-    while (i < len && (h[i] == ' ' || h[i] == '\t' || h[i] == '\r' || h[i] == '\n')) ++i;
+    while (i < len && (h[i] == ' ' || h[i] == '\t' || h[i] == '\r' ||
+                       h[i] == '\n' || h[i] == '\f')) ++i;
     return (int)i;
+}
+
+/* Do the NULs line up with a 16- or 32-bit encoding? UTF-16 puts them on one
+   side of every code unit; UTF-32 leaves at least one byte of every 4-byte
+   code unit free (the high bytes of a BMP character are always zero). */
+static int nuls_are_utf16_or_utf32(const unsigned char* h, size_t len)
+{
+    int per4[4] = { 0, 0, 0, 0 };
+    int odd = 0, even = 0;
+
+    for (size_t i = 0; i < len; ++i) {
+        if (h[i]) continue;
+        ++per4[i & 3];
+        if (i & 1) ++odd; else ++even;
+    }
+
+    if (odd == 0 || even == 0) return 1;             /* UTF-16 */
+    if (len >= 4) {
+        for (int r = 0; r < 4; ++r)
+            if (per4[r] == 0) return 1;             /* UTF-32, one empty byte per unit */
+    }
+    return 0;
 }
 
 /* Plain text, UTF-8/ANSI/UTF-16/UTF-32: no magic bytes, so this is the
@@ -149,15 +186,12 @@ static int looks_like_text(const unsigned char* h, size_t len)
 
     if (head_has_n(h, len, 0, (const unsigned char*)"\xEF\xBB\xBF", 3)) return 1;
 
-    size_t nul_count = 0, nul_even = 0, nul_odd = 0;
-    for (size_t i = 0; i < len; ++i) {
-        if (h[i] == 0) { ++nul_count; if (i & 1) ++nul_odd; else ++nul_even; }
-    }
+    size_t nul_count = 0;
+    for (size_t i = 0; i < len; ++i)
+        if (h[i] == 0) ++nul_count;
 
     if (nul_count) {
-        /* All NULs on one side of every code unit => UTF-16/UTF-32 text. */
-        int one_side = (nul_odd == 0 || nul_even == 0);
-        if (!one_side || len < 4) return 0;
+        if (len < 2 || !nuls_are_utf16_or_utf32(h, len)) return 0;
 
         size_t non_nul = 0, textish = 0;
         for (size_t i = 0; i < len; ++i) {
@@ -173,8 +207,8 @@ static int looks_like_text(const unsigned char* h, size_t len)
 
     for (size_t i = 0; i < len; ++i) {
         unsigned char c = h[i];
-        if (c == 9 || c == 10 || c == 13) continue;
-        if (c >= 32) continue;           /* printable ASCII or any >= 0x80 byte */
+        if (c == 9 || c == 10 || c == 12 || c == 13) continue;   /* tab, LF, FF, CR */
+        if (c >= 32) continue;              /* printable ASCII or any >= 0x80 byte */
         return 0;
     }
     return 1;
@@ -239,10 +273,18 @@ HeaderProbe mediatype_probe_header(const unsigned char* head, size_t head_len)
     if (head_has(head, head_len, 0, "FLV"))
         return probe_result(FMT_FLV, 0, head_len >= 3, "magic 'FLV'");
 
+    /* Netpbm: only P2/P3/P5/P6 are decodable (stb's stbi__pnm_test rejects
+       P1/P4). PBM bitmaps are therefore not recognised at all rather than
+       promised as PPM. The rule names the magic byte that actually matched. */
     if (head_len >= 2 && head[0] == 'P' && head[1] >= '1' && head[1] <= '6') {
-        int pgm = (head[1] == '2' || head[1] == '5');
-        return probe_result(pgm ? FMT_PGM : FMT_PPM, 0, head_len >= 2,
-                            pgm ? "Netpbm magic 'P2'/'P5'" : "Netpbm magic 'P1'/'P4'/'P6'");
+        switch (head[1]) {
+            case '2': return probe_result(FMT_PGM, 0, head_len >= 2, "Netpbm magic 'P2' (PGM)");
+            case '5': return probe_result(FMT_PGM, 0, head_len >= 2, "Netpbm magic 'P5' (PGM)");
+            case '3': return probe_result(FMT_PPM, 0, head_len >= 2, "Netpbm magic 'P3' (PPM)");
+            case '6': return probe_result(FMT_PPM, 0, head_len >= 2, "Netpbm magic 'P6' (PPM)");
+            default:  return probe_unsupported(
+                            "Netpbm bitmap magic 'P1'/'P4' (PBM) is not supported");
+        }
     }
 
     if (looks_like_tga(head, head_len))
@@ -431,13 +473,29 @@ int mediatype_detect(const char* path, const unsigned char* head, size_t head_le
     return out->kind != KIND_UNKNOWN;
 }
 
+/* A probe is short-lived: it describes one item for one filtering decision and
+   is freed straight away. `allowed` is therefore a snapshot of the config at
+   probe time - code that decides later asks mediatype_allowed() again. */
 int mediatype_probe_file(const char* path, MediaProbe* out)
 {
     if (!path || !out) return 0;
 
     size_t len = 0;
     char* head = heap_read_file_head(path, MEDIATYPE_HEAD_BYTES, &len);
-    if (!head) return 0;   /* util_last_error() carries the read failure */
+    if (!head) {
+        /* The reason belongs to this item, not to the process-wide "last
+           error": copy it into the probe so the error view can show it. */
+        memset(out, 0, sizeof(*out));
+        out->path      = heap_strdup(path);
+        out->extension = heap_strdup("");
+        out->format    = FMT_UNKNOWN;
+        out->kind      = KIND_UNKNOWN;
+        out->header.rule = "the file could not be read";
+        out->detail    = heap_format("could not read '%s': %s",
+                                     path, util_last_error());
+        out->allowed   = 0;
+        return 0;
+    }
 
     mediatype_detect(path, (const unsigned char*)head, len, out);
     free(head);
