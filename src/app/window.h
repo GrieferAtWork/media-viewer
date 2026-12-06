@@ -12,10 +12,15 @@
    -------------------------------------------------------------------------- */
 
 /* Creates the window at the client size from config(), scaled to the
-   monitor's DPI. Returns false when creation failed (error in util_last_error()). */
-bool  window_create(void);
+   monitor's DPI. `title` is the title-bar text (UTF-8); NULL means the
+   "no media" message. Returns false when creation failed (error in
+   util_last_error()). */
+bool  window_create(const char* title);
 void  window_close(void);      /* destroys the window: used by self-test mode */
 HWND  window_handle(void);
+
+/* Replaces the title-bar text (UTF-8). A no-op when there is no window. */
+void  window_set_title(const char* utf8);
 
 void  window_get_client_size(int* w, int* h);
 /* Make the client area exactly w x h device pixels. Degenerate values are

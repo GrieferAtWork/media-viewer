@@ -18,6 +18,11 @@
   this machine); the app never assumes the request was honoured, it re-measures.
 - The window is created with `WS_CLIPCHILDREN`, so the composite blit (which
   covers the whole client area) cannot paint over the control-bar buttons.
+- The title bar names the media the viewer is on by its basename: the file whose
+  decode is queued as well as the one displayed. With nothing loaded it carries
+  `NO_MEDIA_MESSAGE` ("no media loaded"), the same text an empty media area
+  shows. `window_create(title)` takes the startup title (the file the app was
+  opened with, or that message); `window_set_title()` updates it.
 - Fullscreen is a **toggle** (`window_toggle_fullscreen()`, bound to F11 and the
   "fullscreen" bar button; a double-click on the window toggles it too, ESC always
   leaves). The style switches to `WS_POPUP` (no caption/borders) and the window

@@ -374,7 +374,7 @@ static void t10_10_close_stops_enumeration(void)
     expect(vo_count() == 0, "the order was filled after the window was gone");
     expect(test_vo_thread_exited(), "the enumeration thread is still running");
 
-    expect(window_create(), "the harness could not open a new window: %s",
+    expect(window_create(NULL), "the harness could not open a new window: %s",
            util_last_error());
     media_clear();
 

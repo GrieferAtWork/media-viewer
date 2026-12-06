@@ -990,6 +990,60 @@ static void t5_14_overlay_shadow(void)
     config_reset();
 }
 
+/* T5.15 title_at_request: the title bar names the file the decode started on,
+   long before its pixels reach the screen. */
+static void t5_15_title_names_the_request(void)
+{
+    char* shown  = fixture_path("seed64.png");
+    char* coming = fixture_path("huge.ppm");
+    Frame* scene = empty_scene(800, 600);
+    char* title;
+
+    Request* first = media_load_request(shown);
+    expect(first != NULL, "the request for seed64.png was not queued");
+    expect(test_loader_wait_loaded(first, 2000), "seed64.png never finished loading");
+    ui_invalidate();                       /* seed64.png lands on the screen */
+    title = test_window_title();
+    expect(strcmp(title, "seed64.png") == 0,
+           "the title reads \"%s\" for the item on screen", title);
+    free(title);
+
+    Request* second = media_load_request(coming);
+    expect(second != NULL, "the request for huge.ppm was not queued");
+    expect(test_loader_wait_running(2000), "the loader thread never picked up huge.ppm");
+    expect(test_loader_status(second) == REQUEST_RUNNING,
+           "huge.ppm is %s when the title is checked", request_state(second));
+
+    title = test_window_title();
+    expect(strcmp(title, "huge.ppm") == 0,
+           "the title reads \"%s\" while huge.ppm is being decoded", title);
+    free(title);
+
+    /* The media on screen is still the previous one. */
+    ui_invalidate();
+    int w = 0, h = 0;
+    test_media_image_size(&w, &h);
+    expect(w == 64 && h == 64, "the screen switched to %dx%d before huge.ppm decoded", w, h);
+
+    expect(test_loader_wait_terminal(second, 4000), "huge.ppm never finished");
+    title = test_window_title();
+    expect(strcmp(title, "huge.ppm") == 0,
+           "the title reads \"%s\" once the decode is over", title);
+    free(title);
+
+    /* Nothing displayed: the message the empty media area shows. */
+    media_clear();
+    title = test_window_title();
+    expect(strcmp(title, "no media loaded") == 0,
+           "the title reads \"%s\" with no media at all", title);
+    free(title);
+
+    media_clear();
+    test_close_scene(scene);
+    free(shown);
+    free(coming);
+}
+
 const Test phase5_tests[] = {
     { "T5.1", "thumbnail_first", t5_1_thumbnail_first },
     { "T5.2", "loading_overlay", t5_2_loading_overlay },
@@ -1005,5 +1059,6 @@ const Test phase5_tests[] = {
     { "T5.12", "overlay_over_previous_media", t5_12_overlay_over_previous_media },
     { "T5.13", "request_records_are_freed", t5_13_request_records_are_freed },
     { "T5.14", "overlay_shadow", t5_14_overlay_shadow },
+    { "T5.15", "title_names_the_request", t5_15_title_names_the_request },
     { NULL, NULL, NULL },   /* end of table */
 };

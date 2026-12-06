@@ -360,7 +360,7 @@ static void t7_61_close_app(void)
            "ctrl+w did not run the close command");
     expect(window_handle() == NULL, "the close request left the window open");
 
-    expect(window_create(), "the harness could not open a new window: %s",
+    expect(window_create(NULL), "the harness could not open a new window: %s",
            util_last_error());
     bar_always();
 

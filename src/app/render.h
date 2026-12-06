@@ -30,6 +30,10 @@ typedef struct Frame {
     unsigned char* bgra;   /* w*h*4, row-major, top row first */
 } Frame;
 
+/* The message the media area shows when there is nothing to display. It doubles
+   as the window title while no media item is on screen. */
+#define NO_MEDIA_MESSAGE "no media loaded"
+
 void render_init(void);
 void render_resize(int w, int h);        /* client size change; no-op if <=0 */
 void render_shutdown(void);              /* release buffer, font, status text */

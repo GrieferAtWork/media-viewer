@@ -4,6 +4,7 @@
 #include "test_phase2.h"
 #include "test_phase2_bar.h"
 #include "test_core.h"
+#include "fixtures.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -724,7 +725,7 @@ static void t2_11_closed_window_controls(void)
            "clicking a control of a closed window reported success");
     expect(!window_is_fullscreen(), "a stale control brought the window fullscreen");
 
-    expect(window_create(), "the window could not be recreated: %s", util_last_error());
+    expect(window_create(NULL), "the window could not be recreated: %s", util_last_error());
     test_input_pump();
 
     HWND btn = ui_bar_control(SLOT_FULLSCREEN);
@@ -789,6 +790,55 @@ static void t2_16_dpi_change_refits(void)
     test_close_scene(NULL);
 }
 
+/* --------------------------------------------------------------- T2.17 */
+
+/* The title bar names the media the viewer is on - its basename, never the
+   whole path - and the message the empty media area carries when nothing is
+   displayed. */
+static void t2_17_title_names_the_item(void)
+{
+    char* title;
+    media_clear();
+
+    /* A window created on a file starts with that file's name. */
+    window_close();
+    expect(window_create("holiday.jpg"), "the window could not be recreated: %s",
+           util_last_error());
+    title = test_window_title();
+    expect(strcmp(title, "holiday.jpg") == 0,
+           "a window opened on \"holiday.jpg\" is titled \"%s\"", title);
+    free(title);
+
+    Frame* f = test_open_scene(600, 400);
+
+    /* The item on screen takes over: its basename, never the whole path. */
+    char* path = fixture_path("seed64.png");
+    expect(media_load(path), "seed64.png could not be loaded: %s", util_last_error());
+    title = test_window_title();
+    expect(strcmp(title, "seed64.png") == 0,
+           "the title reads \"%s\"; the item on screen is %s", title, path);
+    free(title);
+
+    /* A decode that fails still names the file it tried to read. */
+    char* broken = fixture_path("empty.png");
+    expect(!media_load(broken), "the empty fixture reported as loaded");
+    title = test_window_title();
+    expect(strcmp(title, "empty.png") == 0,
+           "the title reads \"%s\" while the error view holds %s", title, broken);
+    free(title);
+
+    /* With no item at all the placeholder message returns. */
+    media_clear();
+    title = test_window_title();
+    expect(strcmp(title, "no media loaded") == 0,
+           "after media_clear() the title reads \"%s\"", title);
+    free(title);
+
+    free(path);
+    free(broken);
+    test_close_scene(f);
+}
+
 const Test phase2_tests[] = {
     { "T2.1", "client area is exactly the requested size", t2_1_client_size },
     { "T2.2", "display background fills the media area", t2_2_background_colour },
@@ -802,5 +852,6 @@ const Test phase2_tests[] = {
     { "T2.10", "fullscreen does not kill the bar switch", t2_10_fullscreen_restores_master },
     { "T2.11", "closed-window controls are not clickable", t2_11_closed_window_controls },
     { "T2.16", "a DPI change re-fits the window and buffers", t2_16_dpi_change_refits },
+    { "T2.17", "the title bar names the item on screen", t2_17_title_names_the_item },
     { NULL, NULL, NULL },   /* end of table */
 };

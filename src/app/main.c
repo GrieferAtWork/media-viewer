@@ -104,7 +104,7 @@ static int run_selftest(bool list, int phase, char* only)
             return 1;
         }
 
-        if (!window_create()) {
+        if (!window_create(NULL)) {
             printf("could not create the window: %s\n", util_last_error());
             fflush(stdout);
             free(only);
@@ -182,7 +182,10 @@ int main(void)
 
     config_reset();
     config_load();                 /* image-viewer.ini next to the exe, if present */
-    if (!window_create()) {
+    /* The title bar names the file the viewer opened with; with no file it
+       shows the message the empty media area carries. */
+    if (!window_create(opt.initial_file ? path_basename(opt.initial_file)
+                                        : NO_MEDIA_MESSAGE)) {
         show_messagebox("Image viewer could not open its window.\n\n%s",
                         util_last_error());
         cli_free(&opt);

@@ -262,6 +262,14 @@ int test_media_cell_cache_cells(void)
 /* Drops the outstanding refinement pass (defined with the refine state below). */
 static void refine_clear(void);
 
+/* The title bar names the item the viewer is on: the one on screen, or the one
+   whose decode has just started. With neither it carries the message the empty
+   media area shows. */
+static void note_window_title(const char* path)
+{
+    window_set_title(path && path[0] ? path_basename(path) : NO_MEDIA_MESSAGE);
+}
+
 void media_clear(void)
 {
     ++g_content_gen;
@@ -287,6 +295,7 @@ void media_clear(void)
     g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
 
     hide_open_button();
+    note_window_title(NULL);
 }
 
 /* The frame on screen is new: everything keyed on those pixels is stale. The
@@ -308,8 +317,13 @@ Request* media_load_request(const char* path)
         media_clear();
         error_set(&g_error, "could not start loading \"%s\": %s",
                   path_basename(path), util_last_error());
-        return NULL;
     }
+
+    /* The title names the file the decode is on from the moment it is queued,
+       whether it is running, waiting or already failed. */
+    note_window_title(path);
+
+    if (!r) return NULL;
 
     /* The previous request is closed; only the newest one is asked about. */
     loader_request_close(g_request);
@@ -363,6 +377,7 @@ static void media_apply_stage(MediaStage* s)
     if (!same_file) ui_bar_restart_play_state();
 
     anim_open(s, &g_item, same_file ? was_playing : config()->autoplay);
+    note_window_title(g_path);
 }
 
 /* true when the screen's content changed: a stage became the item, or playback

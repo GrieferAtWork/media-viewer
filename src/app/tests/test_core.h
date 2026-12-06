@@ -76,6 +76,7 @@ void      test_close_scene(Frame* f);
 void      test_press(Command cmd, int times);
 MediaRect test_display_rect(void);
 bool      test_control_shown(HWND h);
+char*     test_window_title(void);   /* title-bar text as UTF-8; caller frees it */
 int       test_ink_extent(const Frame* f, int y0, int y1, int* left, int* right);
 
 #endif

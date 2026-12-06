@@ -171,7 +171,7 @@ void render_init(void)
     destroy_buffer();
     create_buffer(w, h);
     ensure_font();
-    if (!g_status) g_status = heap_strdup("no media loaded");
+    if (!g_status) g_status = heap_strdup(NO_MEDIA_MESSAGE);
     render_stage();
     render_commit();
     render_refine();

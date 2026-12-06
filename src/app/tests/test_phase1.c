@@ -693,7 +693,7 @@ static void t1_10_window_position(void)
 
     /* A window created from that config opens where it was left. */
     window_close();
-    expect(window_create(), "the window could not be recreated: %s",
+    expect(window_create(NULL), "the window could not be recreated: %s",
            util_last_error());
     GetWindowRect(window_handle(), &outer);
     expect(outer.left == nx && outer.top == ny,
@@ -725,7 +725,7 @@ static void t1_10_window_position(void)
     /* Leave the window in the state the rest of the suite expects. */
     window_close();
     config_reset();
-    window_create();
+    window_create(NULL);
 }
 
 /* --------------------------------------------------------------- T1.12 */
@@ -777,7 +777,7 @@ static void t1_12_window_size(void)
            config()->logical_w, config()->logical_h);
 
     window_close();
-    expect(window_create(), "the window could not be recreated: %s",
+    expect(window_create(NULL), "the window could not be recreated: %s",
            util_last_error());
     int cw, ch;
     window_get_client_size(&cw, &ch);
@@ -797,7 +797,7 @@ static void t1_12_window_size(void)
 
     config_reset();
     window_close();
-    window_create();
+    window_create(NULL);
 }
 
 /* --------------------------------------------------------------- T1.13 */
@@ -927,10 +927,10 @@ static void t1_16_window_recreation_leak(void)
 
     window_close();
     config_reset();
-    window_create();
+    window_create(NULL);
     window_close();
     config_reset();
-    window_create();
+    window_create(NULL);
 
     size_t after = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
     expect(after <= before, "two window recreations leaked %zu GDI objects",

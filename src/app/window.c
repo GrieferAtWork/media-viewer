@@ -84,6 +84,17 @@ static void note_window_geometry(HWND hwnd)
 
 HWND window_handle(void) { return g_hwnd; }
 
+/* The title-bar text: the media item on screen by its basename, or the message
+   the media area shows when there is no item. */
+void window_set_title(const char* utf8)
+{
+    if (!g_hwnd) return;
+    wchar_t* wide = wide_from_utf8(utf8 ? utf8 : "");
+    if (!wide) return;
+    SetWindowTextW(g_hwnd, wide);
+    free(wide);
+}
+
 /* The "close app" command: the same path as the title bar's close button. */
 void window_request_close(void)
 {
@@ -449,7 +460,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
-bool window_create(void)
+bool window_create(const char* title)
 {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
@@ -489,11 +500,13 @@ bool window_create(void)
 
     /* WS_CLIPCHILDREN: the composite blits the whole client area; the control
        bar's child windows are clipped out of it. */
-    g_hwnd = CreateWindowExW(0, WINDOW_CLASS, L"Image Viewer",
+    wchar_t* wide_title = wide_from_utf8(title ? title : NO_MEDIA_MESSAGE);
+    g_hwnd = CreateWindowExW(0, WINDOW_CLASS, wide_title ? wide_title : L"",
                              WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                              px, py,
                              r.right - r.left, r.bottom - r.top,
                              NULL, NULL, GetModuleHandleW(NULL), NULL);
+    free(wide_title);
 
     if (!g_hwnd) {
         util_set_error("CreateWindowExW failed (%lu)", (unsigned long)GetLastError());

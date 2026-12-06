@@ -64,7 +64,10 @@ error is shown. When a stage is applied, an animated item gets its seek range
 (`0..frames-1`) and `anim_open` takes the stage's context (`doc/anim.md`). A stage
 from a raster handler carries no pixels: its context moves to `g_vec_ctx` and its
 `info` size to `g_vec_w`/`g_vec_h`. `media_clear()` closes playback first: the
-animation state owns those buffers, and it closes the vector context.
+animation state owns those buffers, and it closes the vector context. The title bar
+names the file the viewer is on: `media_load_request` writes its basename as soon as
+a decode is queued, a stage keeps it, and `media_clear()` returns the title to
+`NO_MEDIA_MESSAGE` (`doc/rendering.md`).
 
 `media_frame_changed()` - called by playback whenever the pixels on screen are a
 different frame - bumps the content generation (which invalidates the cached

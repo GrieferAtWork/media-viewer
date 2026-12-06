@@ -316,6 +316,16 @@ bool test_control_shown(HWND h)
     return (GetWindowLongPtrW(h, GWL_STYLE) & WS_VISIBLE) != 0;
 }
 
+/* The title-bar text as UTF-8; the caller frees it. */
+char* test_window_title(void)
+{
+    wchar_t buf[256];
+    if (!window_handle()) return heap_strdup("");
+    GetWindowTextW(window_handle(), buf, (int)sizeof(buf));
+    char* utf8 = heap_dup_w(buf);
+    return utf8 ? utf8 : heap_strdup("");
+}
+
 int test_ink_extent(const Frame* f, int y0, int y1, int* left, int* right)
 {
     if (!f || y0 < 0 || y1 > f->h || y0 >= y1) return -1;
