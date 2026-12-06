@@ -22,11 +22,6 @@
    thumbcache_thread_release() before the thread exits.
    -------------------------------------------------------------------------- */
 
-/* 1024 is the largest size GetThumbnail accepts. No snap or scale flag is set,
-   so the bitmap handed back is the cached entry at its own size: the biggest
-   one the cache holds for the file. */
-#define THUMBCACHE_REQUEST_SIZE 1024
-
 /* A bitmap is only worth showing when it has more than a couple of pixels. */
 #define THUMBCACHE_MIN_SIDE 4
 
@@ -108,7 +103,7 @@ bool thumbcache_lookup(const char* path, bool* sta, Image* out)
 
     IThumbnailCache* cache = NULL;
     if (FAILED(CoCreateInstance(&CLSID_LocalThumbnailCache, NULL, CLSCTX_INPROC_SERVER,
-                               &IID_IThumbnailCache, (void**)&cache)) || !cache) {
+                                &IID_IThumbnailCache, (void**)&cache)) || !cache) {
         IShellItem_Release(item);
         free(wide);
         return false;
@@ -119,8 +114,12 @@ bool thumbcache_lookup(const char* path, bool* sta, Image* out)
     WTS_ALPHATYPE alpha = WTSAT_UNKNOWN;
     bool got = false;
 
-    HRESULT hr = IThumbnailCache_GetThumbnail(cache, item, THUMBCACHE_REQUEST_SIZE,
-                                             WTS_INCACHEONLY, &shared, NULL, NULL);
+    HRESULT hr = IThumbnailCache_GetThumbnail(cache, item, 1024, WTS_INCACHEONLY,
+                                              &shared, NULL, NULL);
+    //if (hr != S_OK) {
+    //    hr = IThumbnailCache_GetThumbnail(cache, item, 256, WTS_EXTRACT,
+    //                                      &shared, NULL, NULL);
+    //}
     if (hr == S_OK && shared &&
         SUCCEEDED(ISharedBitmap_GetSharedBitmap(shared, &hbm)) && hbm) {
         ISharedBitmap_GetFormat(shared, &alpha);
