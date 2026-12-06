@@ -74,7 +74,7 @@ static int              g_live_records   = 0;   /* records currently allocated*/
 static int              g_active_id   = 0;   /* hot copies for the fast path   */
 static int              g_running_id  = -1;
 static int              g_overlay     = 0;   /* that decode passed 10 ms       */
-static int              g_stop        = 0;
+static volatile int     g_stop        = 0;
 static int              g_started     = 0;
 
 static LARGE_INTEGER    g_qpc_freq;
@@ -94,8 +94,13 @@ static LARGE_INTEGER now_ticks(void)
 static long long now_ms(void)
 {
     LARGE_INTEGER t = now_ticks();
-    if (g_qpc_freq.QuadPart <= 0) return 0;   /* no QPC: every wait ends at once */
-    return t.QuadPart * 1000 / g_qpc_freq.QuadPart;
+    long long freq  = g_qpc_freq.QuadPart;
+    if (freq <= 0) return 0;   /* no QPC: every wait ends at once */
+
+    /* Divide before multiplying. The counter is a tick count since boot, so
+       `ticks * 1000` overflows a signed 64-bit value after roughly a month of
+       uptime; the remainder term keeps every product small. */
+    return (t.QuadPart / freq) * 1000 + (t.QuadPart % freq) * 1000 / freq;
 }
 
 /* Stages travel through a small FIFO: an embedded preview and the media that
@@ -297,10 +302,14 @@ static Request* pop_record(void)
 
 Request* loader_request(const char* path)
 {
-    if (!path || !path[0]) return NULL;
+    if (!path || !path[0]) {
+        util_set_error("no media file was given");
+        return NULL;
+    }
 
-    loader_thread_start();
-    if (!g_started) return NULL;
+    /* A failure to start the loader thread already named itself in this
+       thread's last-error slot; the caller reports it. */
+    if (!loader_thread_start()) return NULL;
 
     EnterCriticalSection(&g_lock);
 
@@ -738,20 +747,23 @@ static DWORD WINAPI loader_thread(LPVOID arg)
             cookie.start_ms = r->issued_ms;
 
             MediaStage stage;
-            int st = decode_media(r->path, &stage, decode_cancel, &cookie, 1);
-            stage.request_id = r->id;
+            int st  = decode_media(r->path, &stage, decode_cancel, &cookie, 1);
+            int rid = r->id;
+            stage.request_id = rid;
 
-            /* The record says whether navigation still wants this request. */
-            int wanted = InterlockedCompareExchange(&r->wanted, 0, 0);
-
-            /* The terminal state, the running id and the overlay flag are settled
-               *before* the stage is published, so the UI thread can never compose
-               a finished request with the overlay still on. */
+            /* The `wanted` read, the terminal state and the release of this
+               thread's reference are one locked step. `loader_request` clears
+               `wanted` under the same lock, so a navigation that arrives exactly
+               as a decode finishes cannot be missed: a request superseded at that
+               moment is reported cancelled and publishes no stage. */
+            int wanted;
             EnterCriticalSection(&g_lock);
+            wanted     = r->wanted;
             r->status  = st == 1 ? (wanted ? REQUEST_LOADED : REQUEST_CANCELLED)
                                  : st == 0 ? REQUEST_FAILED
                                            : REQUEST_CANCELLED;
-            g_running = NULL;
+            g_running  = NULL;
+            request_release(r);   /* the decode is over: the loader's reference goes */
             LeaveCriticalSection(&g_lock);
 
             InterlockedExchange(&g_running_id, -1);
@@ -763,19 +775,13 @@ static DWORD WINAPI loader_thread(LPVOID arg)
                 /* A decode abandoned halfway may already have handed over its
                    embedded preview. That stage is dropped: a superseded request
                    changes nothing on screen. */
-                discard_stages_of(r->id);
+                discard_stages_of(rid);
                 loader_clear_stage(&stage);
 
                 /* The overlay of an abandoned request went off: the UI thread
                    needs a repaint to drop it. */
                 nudge_ui(LOADER_NUDGE_OVERLAY);
             }
-
-            /* The decode is over, so this thread's reference goes. A record
-               survives only while the queue, the decode or a caller holds it. */
-            EnterCriticalSection(&g_lock);
-            request_release(r);
-            LeaveCriticalSection(&g_lock);
 
             SetEvent(g_state_event);
         }
@@ -785,13 +791,26 @@ static DWORD WINAPI loader_thread(LPVOID arg)
     return 0;
 }
 
-void loader_thread_start(void)
+/* 1: the loader thread is up (or was up already). 0: it could not be started,
+   and the reason is in the calling thread's last-error slot. */
+int loader_thread_start(void)
 {
-    if (g_started) return;
+    if (g_started) return 1;
 
     InitializeCriticalSection(&g_lock);
     g_queue_event = CreateEvent(NULL, FALSE, FALSE, NULL);
     g_state_event = CreateEvent(NULL, FALSE, FALSE, NULL);
+
+    if (!g_queue_event || !g_state_event) {
+        util_set_error("could not create the loader thread's events (error %lu)",
+                       GetLastError());
+        if (g_queue_event) CloseHandle(g_queue_event);
+        if (g_state_event) CloseHandle(g_state_event);
+        g_queue_event = g_state_event = NULL;
+        DeleteCriticalSection(&g_lock);
+        return 0;
+    }
+
     QueryPerformanceFrequency(&g_qpc_freq);   /* the overlay timer's tick size */
     for (int i = 0; i < LOADER_STAGE_QUEUE; ++i) image_init(&g_stages[i].pixels);
 
@@ -800,8 +819,22 @@ void loader_thread_start(void)
     g_overlay    = 0;
     g_stop       = 0;
 
-    g_thread = CreateThread(NULL, 0, loader_thread, NULL, 0, NULL);
+    /* The thread id comes from CreateThread itself: a caller that asks
+       immediately after a request is posted must not see 0 because the thread
+       has not reached its own body yet. */
+    g_thread = CreateThread(NULL, 0, loader_thread, NULL, 0, &g_thread_id);
+    if (!g_thread) {
+        util_set_error("could not start the loader thread (error %lu)", GetLastError());
+        g_thread_id = 0;
+        CloseHandle(g_queue_event);
+        CloseHandle(g_state_event);
+        g_queue_event = g_state_event = NULL;
+        DeleteCriticalSection(&g_lock);
+        return 0;
+    }
+
     g_started = 1;
+    return 1;
 }
 
 int loader_thread_alive(void)

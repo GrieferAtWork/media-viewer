@@ -38,7 +38,7 @@ with the active request. Nothing looks a record up by id.
 
 | entry point | returns |
 |---|---|
-| `loader_thread_start` / `loader_thread_shutdown` | start (idempotent) / stop and drain |
+| `loader_thread_start` / `loader_thread_shutdown` | start (idempotent; 0 and a last-error message if the thread or its events cannot be created) / stop and drain |
 | `loader_thread_alive` / `loader_thread_id` | is the thread up, and which id |
 | `loader_request(path)` | the request handle, NULL for an empty path |
 | `loader_request_close(r)` | release the caller's reference |
@@ -76,6 +76,12 @@ into the media item. A stage that is never taken is released by
 
 `loader_decode_now(path, &stage)` runs the same lifecycle on the calling thread
 with no queue and no cancellation; `media_load()` uses it.
+
+**Streaming frames (phase 8)** needs an opened handler that outlives one decode
+pass. `decode_media` opens the handler, takes frame 0 and closes it in a single
+call, and a stage carries no context handle - so a frame loop cannot resume from
+a stage. Before frames are streamed, either the request record or the media item
+has to own the opened `LoaderCtx`.
 
 ## Nudging the UI thread
 

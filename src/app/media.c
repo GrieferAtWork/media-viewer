@@ -114,12 +114,19 @@ void media_clear(void)
 Request* media_load_request(const char* path)
 {
     Request* r = loader_request(path);
-    if (r) {
-        /* Only the newest request is ever asked about, so this module's
-           reference to the previous one is no longer needed. */
-        loader_request_close(g_request);
-        g_request = r;
+    if (!r) {
+        /* The decode could not be queued at all. The reason the loader thread
+           gave is shown in place of the media, as any other failed load is. */
+        media_clear();
+        error_set(&g_error, "%s", util_last_error());
+        ui_bar_media_loaded(1);
+        return NULL;
     }
+
+    /* Only the newest request is ever asked about, so this module's reference
+       to the previous one is no longer needed. */
+    loader_request_close(g_request);
+    g_request = r;
     return r;
 }
 

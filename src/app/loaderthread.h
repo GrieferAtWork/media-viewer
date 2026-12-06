@@ -73,7 +73,9 @@ typedef struct MediaStage {
     const Loader* loader;       /* NULL when no handler covers the format    */
 } MediaStage;
 
-void loader_thread_start(void);      /* idempotent                              */
+/* 1 when the loader thread is up, 0 when it could not be started; a failure
+   leaves the reason in the calling thread's last-error slot. Idempotent. */
+int  loader_thread_start(void);
 void loader_thread_shutdown(void);   /* stops the thread and frees the queue    */
 int  loader_thread_alive(void);      /* 1 while the loader thread is running    */
 DWORD loader_thread_id(void);        /* its thread id, 0 before it is started   */

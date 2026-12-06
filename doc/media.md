@@ -55,6 +55,11 @@ same request is a second stage that replaces it. `g_preview` records which of
 the two is on screen. `ui_bar_media_loaded(1)` and `ui_bar_media_animated()` are
 set when a stage is applied, not when the request is queued.
 
+`media_load_request` returns NULL when the request cannot be queued at all - an
+empty path, or a loader thread that could not be started. The item is then cleared
+and the loader thread's last-error message is shown as the media error, and in the
+GUI that start-up failure also raises a dialog.
+
 ## The "Loading..." overlay
 
 `media_composite` draws `draw_loading_overlay()` centred in the media area when
@@ -125,9 +130,9 @@ count and animated flag its handler reported, and an unwired handler yields the
 
 Async display: T5.1 the preview is the item before the media is · T5.2 "Loading..."
 is drawn while a large decode is in flight and gone once the media is · T5.3 a
-decode that finishes inside 10 ms never arms the overlay · T5.4 a request that
-fails while another item is on screen replaces nothing until its own stage
-arrives · T5.5 the item superseded by navigation never reaches the screen ·
+decode that finishes inside 10 ms never arms the overlay · T5.4 the item already
+on screen stays untouched while a new file decodes · T5.5 the item superseded by
+navigation never reaches the screen ·
 T5.8 the item on screen after fifty navigations is the last one requested ·
 T5.11 the overlay is painted by the loader's nudge, with no composite forced by
 the test · T5.12 the media that replaced a slow decode is not covered by the

@@ -35,7 +35,7 @@ T4.9 asserts.
 | `alpha8.png` | 8x8 RGBA, per-pixel alpha, seed 4 | libpng | T4.8 |
 | `sample16.png` | 8x8, 16-bit RGB, seed 5 | libpng | T4.9 |
 | `sample.psd` | 12x9, three uncompressed 8-bit planes (R,G,B), seed 6 | hand-written header + planes | T4.10 |
-| `preview.psd` | 1200x900, three uncompressed planes seed 7, followed by Photoshop's flattened preview plane (seed 12) | hand-written header + planes | T5.8, T5.10 |
+| `preview.psd` | 1200x900, three uncompressed planes seed 7, followed by Photoshop's flattened preview plane (seed 12) | hand-written header + planes | T5.8, T5.9 |
 | `dot.png` | 1x1, seed 3 | libpng | T4.12 |
 | `seed16.png` | 16x16, seed 11 | libpng | T5.3 |
 | `huge.ppm` | 8000x2000, seed 9 | hand-written P6 | T4.12, T4.20, T5.2, T5.4, T5.5, T5.7, T5.8, T5.10 |

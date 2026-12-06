@@ -196,14 +196,14 @@ static void psd_locate_preview(StbCtx* c, CancelCheckFn cancel, void* cancel_coo
     long long pos = 26;                       /* mode data, resources, reserved */
     for (int section = 0; section < 3; ++section) {
         if (cancel && cancel(cancel_cookie)) return;
-        if (fseek(f, (long)pos, SEEK_SET) != 0) return;
+        if (_fseeki64(f, pos, SEEK_SET) != 0) return;
         long long len;
         if (!read_be32(f, &len) || len < 0) return;
         pos += 4 + len;
     }
 
     if (cancel && cancel(cancel_cookie)) return;
-    if (fseek(f, (long)pos, SEEK_SET) != 0) return;
+    if (_fseeki64(f, pos, SEEK_SET) != 0) return;
 
     int comp;
     if (!read_be16(f, &comp) || comp != 0) return;    /* RLE: no fixed-length block */
@@ -212,7 +212,7 @@ static void psd_locate_preview(StbCtx* c, CancelCheckFn cancel, void* cancel_coo
     pos += 2 + pixels * channels;
 
     if (cancel && cancel(cancel_cookie)) return;
-    if (fseek(f, (long)pos, SEEK_SET) != 0) return;
+    if (_fseeki64(f, pos, SEEK_SET) != 0) return;
 
     long long preview_len;
     if (!read_be32(f, &preview_len) || preview_len < 6) return;
@@ -220,12 +220,15 @@ static void psd_locate_preview(StbCtx* c, CancelCheckFn cancel, void* cancel_coo
     int preview_comp;
     if (!read_be16(f, &preview_comp) || preview_comp != 0) return;
 
-    int planes = (int)((preview_len - 2) / pixels);
-    if (planes < 3) return;
-    if (planes > 4) planes = 4;
+    /* The preview is exactly a whole number of channel planes and nothing else.
+       A section whose length does not match `planes * pixels` is some other
+       trailing block, so it is not Photoshop's flattened preview. */
+    long long body   = preview_len - 2;
+    long long planes = body / pixels;
+    if (planes < 3 || planes > 4 || body != planes * pixels) return;
 
     c->preview_at       = pos + 6;
-    c->preview_planes   = planes;
+    c->preview_planes   = (int)planes;
 }
 
 /* -1 cancelled, 0 no preview, 1: *out holds the preview pixels. */
@@ -238,7 +241,7 @@ static int psd_preview_image(StbCtx* c, Image* out,
     size_t pixels = (size_t)w * (size_t)h;
 
     if (cancel && cancel(cancel_cookie)) return -1;
-    if (fseek(c->file, (long)c->preview_at, SEEK_SET) != 0) return 0;
+    if (_fseeki64(c->file, c->preview_at, SEEK_SET) != 0) return 0;
 
     unsigned char* planes = (unsigned char*)heap_alloc(pixels * (size_t)c->preview_planes);
     if (!planes) {

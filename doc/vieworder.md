@@ -22,5 +22,5 @@ strings owned by the module; callers keep their own copies.
 
 ## Tests
 
-T5.5 and T5.8 navigate with `vo_move` through a seeded list; the control-bar
-Prev/Next rules (`doc/rendering.md`) read `vo_has_prev`/`vo_has_next`.
+T5.5 and T5.8 navigate with `vo_move` through a seeded list; `vo_has_prev` and
+`vo_has_next` answer whether a neighbour exists at all.

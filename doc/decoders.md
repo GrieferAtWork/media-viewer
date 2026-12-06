@@ -185,6 +185,6 @@ text · T4.25 a grayscale JPEG becomes a gray triple · T4.26 a CMYK JPEG's prim
 carry its key · T4.27 a JPEG that failed to decode is retried from the top · T4.28
 the predicate is also consulted while the JPEG header is being read. Preview
 checks: T5.1 an EXIF JPEG thumbnail is handed over while the 2000x2000 picture is
-still decoding · T5.4 a decode that is abandoned changes nothing on screen ·
-T5.10 an abandoned request publishes no stage. Fixture shapes:
+still decoding · T5.9 a PSD's flattened preview plane arrives before its pixels
+are decoded · T5.10 an abandoned request publishes no stage. Fixture shapes:
 `doc/media-fixtures.md`.

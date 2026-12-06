@@ -126,6 +126,14 @@ static int run_selftest(int list, int phase, const char* only)
     return rc;
 }
 
+/* The GUI has no console: a start-up failure is reported in a dialog. */
+static void show_fatal_error(const char* message)
+{
+    wchar_t* wide = wide_from_utf8(message && message[0] ? message : "unknown error");
+    MessageBoxW(NULL, wide, L"Image viewer", MB_OK | MB_ICONERROR);
+    free(wide);
+}
+
 int main(int argc, char** argv)
 {
     int selftest = 0;
@@ -171,7 +179,11 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    loader_thread_start();
+    if (!loader_thread_start()) {
+        show_fatal_error(util_last_error());
+        shutdown_all();
+        return 1;
+    }
 
     if (initial_file) {
         const char* alone[1] = { initial_file };
