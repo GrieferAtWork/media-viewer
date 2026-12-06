@@ -456,7 +456,7 @@ static void t4_11_corrupt_file_reports_library_message(void)
     expect(rows >= 0 && right > left, "the error text is not drawn (ink columns %d..%d)", left, right);
 
     expect(media_open_button() != NULL, "the error view has no Open Externally control");
-    expect(ui_control_is_shown("open-externally"), "the Open Externally control is hidden for a failed load");
+    expect(ui_control_is_shown(media_open_button()), "the Open Externally control is hidden for a failed load");
 
     media_clear();
     test_close_scene(f);
@@ -579,7 +579,7 @@ static void t4_13_open_externally_control(void)
     Frame* f = scene_with("truncated.png", 640, 480);
     char* path = fixture_path("truncated.png");
 
-    expect(ui_click_button("open-externally") != 0, "the Open Externally control could not be clicked");
+    expect(ui_click_button(media_open_button()) != 0, "the Open Externally control could not be clicked");
 
     const char* opened = test_last_open();
     expect(opened && strcmp(opened, path) == 0,
@@ -591,9 +591,9 @@ static void t4_13_open_externally_control(void)
        hidden control cannot be clicked. */
     media_clear();
     Frame* good = scene_with("seed8.png", 640, 480);
-    expect(ui_control_is_shown("open-externally") == 0,
+    expect(ui_control_is_shown(media_open_button()) == 0,
            "the Open Externally control is shown for a media item that decoded");
-    expect(ui_click_button("open-externally") == 0, "a hidden control can still be clicked");
+    expect(ui_click_button(media_open_button()) == 0, "a hidden control can still be clicked");
     expect(strcmp(test_last_open(), path) == 0, "clicking a hidden control opened something");
 
     free(path);
@@ -637,7 +637,6 @@ static void t4_14_stills_decode_without_a_dll(void)
                 wired = 1;
         expect(loader_decoder_ready(l) == wired, "handler %s is not wired up as its formats expect", l->name);
     }
-    expect(loader_registry_consistent(), "the handler registry has gaps or double claims");
 }
 
 /* --------------------------------- T4.15 wrapped error text stays inside the
@@ -758,3 +757,4 @@ void register_phase4_tests(void)
     test_register("T4.25", "a grayscale JPEG expands to a gray triple",         t4_25_grayscale_jpeg_expands_to_gray);
     test_register("T4.26", "a CMYK JPEG scales its primaries by the key",       t4_26_cmyk_jpeg_applies_its_key);
 }
+

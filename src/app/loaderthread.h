@@ -94,11 +94,8 @@ Request* loader_request_retain(Request* r);
    over the screen, and no queued request may publish a stage afterwards. */
 void loader_cancel_pending(void);
 
-int  loader_request_count(void);          /* requests ever posted                */
-int  loader_live_requests(void);          /* records still allocated             */
 int  loader_request_id(const Request* r); /* the request's own tag               */
 int  loader_status(const Request* r);     /* RequestStatus, PENDING for NULL     */
-const char* loader_status_name(const Request* r);
 int  loader_is_running(void);             /* a decode is in flight               */
 int  loader_running_request_id(void);     /* its tag, -1 when nothing is running */
 int  loader_request_is_active(int id);    /* 1 when `id` is the request the UI wants */

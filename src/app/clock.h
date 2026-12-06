@@ -6,25 +6,19 @@
 
 /* --------------------------------------------------------------------------
    clock.c - the media clock.
-   A clock object exists only while an animation or video is playing; it is
-   deleted on pause and for still images and text.
+   Exactly one clock exists, and only while an animation or video is playing:
+   it is deleted on pause and for still images and text.
    In self-test mode no OS timer is created: tests advance the clock with
    clock_advance().
    -------------------------------------------------------------------------- */
 
-typedef struct Clock Clock;
+void      clock_create(void (*tick)(void* ctx, int delta_ms), void* ctx);
+void      clock_advance(int delta_ms);
+void      clock_pause(void);
+void      clock_resume(void);
+void      clock_delete(void);
 
-Clock* clock_create(void (*tick)(void* ctx, int delta_ms), void* ctx);
-void   clock_advance(Clock* c, int delta_ms);
-void   clock_pause(Clock* c);
-void   clock_resume(Clock* c);
-void   clock_delete(Clock* c);
-
-Clock* clock_active(void);          /* the clock driving the current media */
-long long clock_now_ms(void);
-int      clock_live_count(void);    /* how many clocks currently exist */
-
-void     clock_set_active(Clock* c);
-void     clock_shutdown(void);      /* stops every timer and empties the registry */
+int       clock_exists(void);         /* 0 when nothing is playing           */
+long long clock_now_ms(void);         /* elapsed time of the current clock   */
 
 #endif

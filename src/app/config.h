@@ -137,7 +137,6 @@ int  config_load_file(const char* path);
 /* Write the .ini. Returns 1 if a file was written, 0 if nothing changed. */
 int  config_save(void);
 int  config_dirty(void);
-int  config_write_count(void);
 
 /* Set a key from text, exactly as the .ini parser would. Invalid text is
    rejected (previous value kept) and a warning is recorded. Returns 1 on
@@ -148,8 +147,9 @@ int  config_set_bool(const char* key, int value);
 int  config_set_double(const char* key, double value);
 int  config_set_colour(const char* key, int r, int g, int b);
 
-/* Lookups: canonical text of the current value and of the documented default. */
-const char* config_value_text(const char* key);
+/* Lookups: canonical text of the current value (heap string, caller frees)
+   and of the documented default. */
+char*         config_value_text(const char* key);
 const char* config_default_text(const char* key);
 int         config_key_count(void);
 const char* config_key_name(int index);
@@ -157,7 +157,6 @@ int         config_key_exists(const char* key);
 
 /* Canonical .ini text of the current config (owned by config.c). */
 const char* config_serialize(void);
-unsigned long config_checksum(void);
 
 /* Invalid values, one heap string each: "line 4: zoom-step 'banana' ...". */
 int         config_warning_count(void);

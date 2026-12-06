@@ -3,7 +3,6 @@
 
 #include "loaderthread.h"
 
-#include <stdio.h>
 #include <string.h>
 
 #include "config.h"
@@ -68,8 +67,7 @@ static Request*         g_head;          /* pending queue, in posting order  */
 static Request*         g_tail;
 static Request*         g_running;       /* the decode in flight, NULL if none */
 
-static int              g_request_count  = 0;   /* requests ever posted       */
-static int              g_live_records   = 0;   /* records currently allocated*/
+static int              g_next_id       = 0;   /* tags requests in posting order */
 
 static int              g_active_id   = 0;   /* hot copies for the fast path   */
 static int              g_running_id  = -1;
@@ -225,19 +223,9 @@ static void discard_stages_of(int id)
    until it calls loader_request_close. Caller holds g_lock. */
 static void request_release(Request* r)
 {
-    if (!r) return;
-
-    int id  = r->id;
-    int left = InterlockedDecrement(&r->refs);
-
-    if (left == 0) {
+    if (InterlockedDecrement(&r->refs) == 0) {
         free(r->path);
         free(r);
-        InterlockedDecrement(&g_live_records);
-    } else if (left < 0) {
-        /* Released more times than retained: a bug in the caller. Keeping the
-           record makes the mistake visible instead of corrupting the heap. */
-        fprintf(stderr, "loader: request %d released %d times too often\n", id, -left);
     }
 }
 
@@ -250,12 +238,11 @@ static Request* record_new(const char* path)
     r->path = heap_strdup(path);
     if (!r->path) { free(r); return NULL; }
 
-    r->id        = ++g_request_count;   /* a tag, never looked up again */
-    r->refs      = 1;                   /* the queue holds it           */
+    r->id        = ++g_next_id;      /* a tag, never looked up again */
+    r->refs      = 1;                /* the queue holds it           */
     r->status    = REQUEST_PENDING;
     r->wanted    = 1;
     r->issued_ms = now_ms();
-    InterlockedIncrement(&g_live_records);
     return r;
 }
 
@@ -434,34 +421,7 @@ int loader_status(const Request* r)
     return st;
 }
 
-const char* loader_status_name(const Request* r)
-{
-    switch (loader_status(r)) {
-        case REQUEST_RUNNING:   return "running";
-        case REQUEST_LOADED:    return "loaded";
-        case REQUEST_FAILED:    return "failed";
-        case REQUEST_CANCELLED: return "cancelled";
-        default:                return "pending";
-    }
-}
-
 int loader_request_id(const Request* r) { return r ? r->id : 0; }
-
-int loader_request_count(void)
-{
-    if (!g_started) return 0;
-    EnterCriticalSection(&g_lock);
-    int n = g_request_count;
-    LeaveCriticalSection(&g_lock);
-    return n;
-}
-
-/* Records that are still allocated. A request outlives its own history only as
-   long as somebody holds a handle to it. */
-int loader_live_requests(void)
-{
-    return InterlockedCompareExchange(&g_live_records, 0, 0);
-}
 
 int loader_is_running(void)       { return InterlockedCompareExchange(&g_running_id, 0, 0) != -1; }
 int loader_running_request_id(void) { return InterlockedCompareExchange(&g_running_id, 0, 0); }

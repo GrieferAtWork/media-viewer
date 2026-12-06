@@ -292,14 +292,14 @@ static void t7_20_play_pause_button(void)
            "the play/pause button reads \"%s\" while playing=%d", label, ui_bar_playing());
     free(label);
 
-    ui_click_button("playpause");
+    ui_click_button(ui_bar_control("playpause"));
     ui_invalidate();
     expect(ui_bar_playing() == 0, "clicking Pause did not pause");
     label = p7_control_text("playpause");
     expect(strcmp(label, "Play") == 0, "after pausing the button reads \"%s\"", label);
     free(label);
 
-    ui_click_button("playpause");
+    ui_click_button(ui_bar_control("playpause"));
     ui_invalidate();
     expect(ui_bar_playing() == 1, "clicking Play did not resume");
 
@@ -349,8 +349,7 @@ static void t7_21_pause_survives_preview_promotion(void)
 /* -------------------------------------------------------------- T7.22 */
 
 /* What the bar cannot use dispatches nothing: a disabled or dropped control is
-   registered with CMD_NONE, so even the WM_COMMAND its button would send has no
-   effect. */
+   not a command, so even the WM_COMMAND its button would send has no effect. */
 static void t7_22_unusable_controls_dispatch_nothing(void)
 {
     p7_bar_always();
@@ -362,20 +361,19 @@ static void t7_22_unusable_controls_dispatch_nothing(void)
     vo_seed(order, 2, a);      /* at the first item: no neighbour before it */
     free(a); free(b);
 
-    int cid = ui_control_alloc_id("prev");
-    expect(cid > 0, "Prev has no numeric id");
+    int prev_id = UI_BAR_CONTROL_ID(SLOT_PREV);
 
     config_set("loop-vieworder", "false");
     ui_invalidate();
     expect(ui_bar_control_shown("prev") == 1, "Prev is not on the band");
     expect(ui_bar_control_enabled("prev") == 0, "Prev is enabled with no neighbour");
-    expect(ui_control_command("prev") == CMD_NONE,
-           "a disabled Prev is still registered with command %d",
-           ui_control_command("prev"));
+    expect(ui_bar_command_for_id(prev_id) == CMD_NONE,
+           "a disabled Prev still carries command %d",
+           ui_bar_command_for_id(prev_id));
 
     /* The very message the button would send: nothing happens. */
     int prev_moves = input_command_exec_count(CMD_PREV);
-    PostMessageW(window_handle(), WM_COMMAND, MAKEWPARAM(cid, BN_CLICKED), 0);
+    PostMessageW(window_handle(), WM_COMMAND, MAKEWPARAM(prev_id, BN_CLICKED), 0);
     input_pump();
     expect(input_command_exec_count(CMD_PREV) == prev_moves,
            "the disabled Prev control still dispatched a navigation");
@@ -384,16 +382,16 @@ static void t7_22_unusable_controls_dispatch_nothing(void)
     config_set("loop-vieworder", "true");
     ui_invalidate();
     expect(ui_bar_control_enabled("prev") == 1, "Prev stayed disabled with looping on");
-    expect(ui_control_command("prev") == CMD_PREV,
-           "an enabled Prev carries command %d", ui_control_command("prev"));
+    expect(ui_bar_command_for_id(prev_id) == CMD_PREV,
+           "an enabled Prev carries command %d", ui_bar_command_for_id(prev_id));
 
     /* A control dropped from a narrow band carries none either. */
     window_set_size_logical(130, 120);
     ui_invalidate();
     expect(ui_bar_control_shown("zoomout") == 0, "the narrow band kept Zoom-out");
-    expect(ui_control_command("zoomout") == CMD_NONE,
-           "a dropped Zoom-out is still registered with command %d",
-           ui_control_command("zoomout"));
+    expect(ui_bar_command_for_id(UI_BAR_CONTROL_ID(SLOT_ZOOMOUT)) == CMD_NONE,
+           "a dropped Zoom-out still carries command %d",
+           ui_bar_command_for_id(UI_BAR_CONTROL_ID(SLOT_ZOOMOUT)));
 
     test_close_scene(f);
 }
@@ -510,7 +508,7 @@ static void t7_26_focus_returns_to_the_window_after_a_bar_click(void)
     SetFocus(fullscreen);                        /* what a real click does */
     expect(GetFocus() == fullscreen, "the control did not take the focus");
 
-    ui_click_button("fullscreen");
+    ui_click_button(ui_bar_control("fullscreen"));
     ui_invalidate();
     expect(GetFocus() == window_handle(),
            "the focus stayed on the bar control: keys would never reach the window");
@@ -541,4 +539,5 @@ void register_phase7_input_tests(void)
     test_register("T7.25", "a release without a press is not a click",         t7_25_release_without_press);
     test_register("T7.26", "a bar click returns the focus to the window",      t7_26_focus_returns_to_the_window_after_a_bar_click);
 }
+
 

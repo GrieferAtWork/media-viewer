@@ -80,8 +80,7 @@ static void shutdown_all(void)
     ui_menu_shutdown();
     icons_shutdown();
     render_shutdown();
-    input_shutdown();
-    clock_shutdown();
+    clock_delete();
     stubs_shutdown();
     config_shutdown();
     test_shutdown();

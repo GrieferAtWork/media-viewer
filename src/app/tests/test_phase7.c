@@ -1,4 +1,4 @@
-#include "../definc.h"
+﻿#include "../definc.h"
 //
 
 #include "test_core.h"
@@ -134,13 +134,13 @@ static void t7_1_prev_next_state(void)
            "with looping off Prev is still enabled at the first item");
 
     int prev_before = input_command_exec_count(CMD_PREV);
-    expect(ui_click_button("prev") == 0, "the disabled Prev accepted a click");
+    expect(ui_click_button(ui_bar_control("prev")) == 0, "the disabled Prev accepted a click");
     expect(input_command_exec_count(CMD_PREV) == prev_before,
            "clicking a disabled Prev ran %d commands",
            input_command_exec_count(CMD_PREV) - prev_before);
     expect(vo_index() == 0, "the disabled Prev moved the view-order to %d", vo_index());
 
-    expect(ui_click_button("next") == 1, "Next could not be clicked");
+    expect(ui_click_button(ui_bar_control("next")) == 1, "Next could not be clicked");
     expect(vo_index() == 1, "Next moved the view-order to %d, expected 1", vo_index());
     expect(media_wait_loaded(2000), "navigation to the second item never finished");
     ui_invalidate();
@@ -158,7 +158,7 @@ static void t7_1_prev_next_state(void)
     config_set("loop-vieworder", "true");
     ui_invalidate();
     expect(ui_bar_control_enabled("next") == 1, "loop-vieworder=true did not enable Next");
-    expect(ui_click_button("next") == 1, "the enabled Next could not be clicked");
+    expect(ui_click_button(ui_bar_control("next")) == 1, "the enabled Next could not be clicked");
     expect(vo_index() == 0, "looping from the last item landed on %d, expected 0", vo_index());
 
     /* A file with no siblings has no neighbour at all, loop or not. */
@@ -212,7 +212,7 @@ static void t7_2_fullscreen_button(void)
     View before = view_now();
     expect(before.fullscreen == 0, "the scene starts in fullscreen");
 
-    expect(ui_click_button("fullscreen") == 1, "the fullscreen button could not be clicked");
+    expect(ui_click_button(ui_bar_control("fullscreen")) == 1, "the fullscreen button could not be clicked");
     View via_button = view_now();
     expect_fullscreen(via_button, "the bar button");
 
@@ -220,7 +220,7 @@ static void t7_2_fullscreen_button(void)
     expect(via_button.bar_visible == 0 && via_button.controls_shown == 0,
            "fullscreen left the bar up (%d controls still shown)",
            via_button.controls_shown);
-    expect(ui_click_button("fullscreen") == 0,
+    expect(ui_click_button(ui_bar_control("fullscreen")) == 0,
            "the hidden fullscreen button was still clickable inside fullscreen");
 
     /* With the config allowing the bar, the button itself is the way back out. */
@@ -229,12 +229,12 @@ static void t7_2_fullscreen_button(void)
     input_pump();
     ui_invalidate();
 
-    expect(ui_click_button("fullscreen") == 1, "the button could not be clicked");
+    expect(ui_click_button(ui_bar_control("fullscreen")) == 1, "the button could not be clicked");
     View stays = view_now();
     expect_fullscreen(stays, "the button with fullscreen-hides-bar=false");
     expect(stays.bar_visible == 1 && stays.controls_shown > 0,
            "fullscreen-hides-bar=false still hid the bar");
-    expect(ui_click_button("fullscreen") == 1, "the button is gone inside fullscreen");
+    expect(ui_click_button(ui_bar_control("fullscreen")) == 1, "the button is gone inside fullscreen");
 
     View back = view_now();
     expect(back.fullscreen == 0, "the button did not leave fullscreen");
@@ -259,7 +259,7 @@ static void t7_3_F11_equals_button(void)
     expect_fullscreen(via_key, "F11");
     ui_send_key(VK_F11);
 
-    ui_click_button("fullscreen");
+    ui_click_button(ui_bar_control("fullscreen"));
     View via_button = view_now();
 
     expect(via_button.fullscreen     == via_key.fullscreen,
@@ -356,7 +356,7 @@ static void t7_6_zoom_cycle(void)
     expect(strcmp(label, "100%") == 0, "the zoom button reads \"%s\" at 100%% zoom", label);
     free(label);
 
-    ui_click_button("zoomfit");
+    ui_click_button(ui_bar_control("zoomfit"));
     expect(transform_mode() == ZOOM_FIT, "the zoom button cycled to %d, expected Fit", transform_mode());
     int x0, y0, x1, y1;
     media_display_rect(&x0, &y0, &x1, &y1);
@@ -368,13 +368,13 @@ static void t7_6_zoom_cycle(void)
     expect(strcmp(label, "Fit") == 0, "the zoom button reads \"%s\" in Fit mode", label);
     free(label);
 
-    ui_click_button("zoomfit");
+    ui_click_button(ui_bar_control("zoomfit"));
     expect(transform_mode() == ZOOM_FILL, "the second press gives %d, expected Fill", transform_mode());
     label = p7_control_text("zoomfit");
     expect(strcmp(label, "Fill") == 0, "the zoom button reads \"%s\" in Fill mode", label);
     free(label);
 
-    ui_click_button("zoomfit");
+    ui_click_button(ui_bar_control("zoomfit"));
     expect(transform_mode() == ZOOM_HUNDRED, "the third press returns to 100%%, got %d", transform_mode());
     label = p7_control_text("zoomfit");
     expect(strcmp(label, "100%") == 0, "the zoom button reads \"%s\" back at 100%%", label);
@@ -392,10 +392,10 @@ static void t7_6_zoom_cycle(void)
     transform_reset();
     ui_invalidate();
     long long n, d;
-    ui_click_button("zoomin");
+    ui_click_button(ui_bar_control("zoomin"));
     transform_zoom_rational(&n, &d);
     expect(n == 3 && d == 2, "the + button gives %lld/%lld, expected 3/2", n, d);
-    ui_click_button("zoomout");
+    ui_click_button(ui_bar_control("zoomout"));
     transform_zoom_rational(&n, &d);
     expect(n == 1 && d == 1, "the - button returns to %lld/%lld, expected 1/1", n, d);
 
@@ -829,4 +829,5 @@ void register_phase7_tests(void)
 
     register_phase7_icon_tests();
 }
+
 

@@ -1,4 +1,4 @@
-#include "../definc.h"
+﻿#include "../definc.h"
 
 #include "test_phase2.h"
 #include "test_core.h"
@@ -60,11 +60,11 @@ static void t2_12_fullscreen_toggles(void)
     config_set("fullscreen-hides-bar", "false");
     ui_invalidate();
     input_pump();
-    expect(ui_click_button("fullscreen") == 1, "the fullscreen button could not be clicked");
+    expect(ui_click_button(ui_bar_control("fullscreen")) == 1, "the fullscreen button could not be clicked");
     expect(window_is_fullscreen() == 1, "the button did not enter fullscreen");
     expect(ui_bar_is_visible() == 1, "fullscreen-hides-bar=false still hid the bar");
-    expect(ui_control_is_shown("fullscreen") == 1, "the button disappeared inside fullscreen");
-    expect(ui_click_button("fullscreen") == 1, "the button could not be clicked in fullscreen");
+    expect(ui_bar_control_shown("fullscreen") == 1, "the button disappeared inside fullscreen");
+    expect(ui_click_button(ui_bar_control("fullscreen")) == 1, "the button could not be clicked in fullscreen");
     expect(window_is_fullscreen() == 0, "the button did not leave fullscreen");
 
     ui_send_key(VK_ESCAPE);
@@ -93,8 +93,8 @@ static void t2_13_hidden_controls_are_not_clickable(void)
     config_set("control-bar-visibility", "never");
     ui_invalidate();
     input_pump();
-    expect(ui_control_is_shown("fullscreen") == 0, "'never' leaves the control shown");
-    expect(ui_click_button("fullscreen") == 0, "clicking a hidden control reported success");
+    expect(ui_bar_control_shown("fullscreen") == 0, "'never' leaves the control shown");
+    expect(ui_click_button(ui_bar_control("fullscreen")) == 0, "clicking a hidden control reported success");
     expect(input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == before,
            "clicking a hidden control still ran its command");
     expect(window_is_fullscreen() == 0, "a hidden control entered fullscreen");
@@ -104,17 +104,17 @@ static void t2_13_hidden_controls_are_not_clickable(void)
     window_set_size(600, 20);
     ui_invalidate();
     input_pump();
-    expect(ui_control_is_shown("fullscreen") == 0,
+    expect(ui_bar_control_shown("fullscreen") == 0,
            "a %d-row band still shows a control", ui_bar_band_height(20));
-    expect(ui_click_button("fullscreen") == 0,
+    expect(ui_click_button(ui_bar_control("fullscreen")) == 0,
            "the control that does not fit is still clickable");
 
     window_set_size(600, 400);
     ui_invalidate();
     input_pump();
-    expect(ui_control_is_shown("fullscreen") == 1,
+    expect(ui_bar_control_shown("fullscreen") == 1,
            "the control did not reappear when the band grew back");
-    expect(ui_click_button("fullscreen") == 1, "a visible control could not be clicked");
+    expect(ui_click_button(ui_bar_control("fullscreen")) == 1, "a visible control could not be clicked");
     expect(window_is_fullscreen() == 1, "clicking the visible control did not enter fullscreen");
     window_set_fullscreen(0);
     input_pump();
@@ -220,3 +220,4 @@ void register_phase2_bar_tests(void)
     test_register("T2.14", "status text is clipped at the control-bar band", t2_14_status_text_clipped_at_the_band);
     test_register("T2.15", "the band clamps when it fills the window", t2_15_band_covers_the_whole_window);
 }
+

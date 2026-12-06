@@ -74,7 +74,6 @@ HeaderProbe mediatype_probe_header(const unsigned char* head, size_t head_len);
 
 MediaFormat mediatype_format_from_extension(const char* path);
 MediaKind   mediatype_kind_of_format(MediaFormat fmt);
-int         mediatype_format_is_supported(MediaFormat fmt);
 const char* mediatype_format_name(MediaFormat fmt);
 const char* mediatype_kind_name(MediaKind kind);
 

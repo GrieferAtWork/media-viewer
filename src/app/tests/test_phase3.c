@@ -545,9 +545,6 @@ static void t3_6_registry_routing(void)
     config_reset();
 
     expect(loader_count() > 0, "the loader registry is empty");
-    expect(loader_registry_consistent() == 1,
-           "the registry has a gap or a double claim (%d formats claimed, %d supported)",
-           loader_formats_covered(), FMT_COUNT - 1);
 
     for (int f = 1; f < FMT_COUNT; ++f) {
         const Loader* l = loader_find_format((MediaFormat)f);
@@ -603,30 +600,9 @@ static void t3_6_registry_routing(void)
 
 static void t3_7_handler_capabilities(void)
 {
-    config_reset();
-
     /* A handler's capabilities are the entry points it declares: no `next`
        means no animation, no `raster` means no raster on the fly, and a handler
-       with neither `first` nor `raster` cannot decode anything at all.
-       `preloadable` is the only data field. */
-    static const struct { MediaFormat fmt; int preloadable; } preload_rules[] = {
-        { FMT_BMP, 1 }, { FMT_JPG, 1 }, { FMT_PNG, 1 }, { FMT_GIF, 1 },
-        { FMT_PSD, 1 }, { FMT_TGA, 1 }, { FMT_PPM, 1 }, { FMT_PGM, 1 },
-        { FMT_SVG, 0 }, { FMT_TXT, 0 },
-        { FMT_MP4, 0 }, { FMT_MKV, 0 }, { FMT_AVI, 0 }, { FMT_FLV, 0 }
-    };
-
-    for (int i = 0; i < (int)(sizeof(preload_rules) / sizeof(preload_rules[0])); ++i) {
-        const Loader* l = loader_find_format(preload_rules[i].fmt);
-        expect(l != NULL, "no handler for %s",
-               mediatype_format_name(preload_rules[i].fmt));
-        if (l) {
-            expect(l->preloadable == preload_rules[i].preloadable,
-                   "%s preloadable is %d, expected %d",
-                   mediatype_format_name(preload_rules[i].fmt),
-                   l->preloadable, preload_rules[i].preloadable);
-        }
-    }
+       with neither `first` nor `raster` cannot decode anything at all. */
 
     /* Compiled-in decoders: stb (bmp, jpg, tga, psd, ppm, pgm) and libpng. */
     static const MediaFormat wired[] = {

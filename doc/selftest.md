@@ -42,7 +42,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T7.19 | seek and volume are real scrollbars carrying their range and thumb, clamped to it; a reversed range is normalised |
 | T7.20 | the Play/Pause button's label follows the playing state and clicking it flips that state |
 | T7.21 | promoting an embedded preview to the full media of the *same* file keeps the play/pause state; a different file restarts it from `autoplay` |
-| T7.22 | a disabled or dropped control is registered with `CMD_NONE`: the `WM_COMMAND` its id carries dispatches nothing |
+| T7.22 | a disabled or dropped control carries no command: the `WM_COMMAND` its id carries dispatches nothing |
 | T7.23 | the press/double-click/release sequence a real double-click sends toggles fullscreen and leaves the playing state unchanged (its two play/pause clicks cancel) |
 | T7.24 | a click inside the control-bar band is not a click on the media; the same click above the band is |
 | T7.25 | a `WM_LBUTTONUP` with no press before it is not counted as a click and dispatches nothing |

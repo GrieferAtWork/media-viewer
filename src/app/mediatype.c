@@ -16,22 +16,14 @@
 
 static int head_has(const unsigned char* h, size_t len, size_t at, const char* lit)
 {
-    if (!h) return 0;
     size_t n = strlen(lit);
-    if (at + n > len) return 0;
-    for (size_t i = 0; i < n; ++i)
-        if (h[at + i] != (unsigned char)lit[i]) return 0;
-    return 1;
+    return h && at + n <= len && memcmp(h + at, lit, n) == 0;
 }
 
 static int head_has_n(const unsigned char* h, size_t len, size_t at,
                       const unsigned char* lit, size_t n)
 {
-    if (!h) return 0;
-    if (at + n > len) return 0;
-    for (size_t i = 0; i < n; ++i)
-        if (h[at + i] != lit[i]) return 0;
-    return 1;
+    return h && at + n <= len && memcmp(h + at, lit, n) == 0;
 }
 
 static int head_contains_ci(const unsigned char* h, size_t len, const char* lit)
@@ -330,11 +322,6 @@ MediaKind mediatype_kind_of_format(MediaFormat fmt)
 {
     if (fmt <= FMT_UNKNOWN || fmt >= FMT_COUNT) return KIND_UNKNOWN;
     return g_format_kinds[fmt];
-}
-
-int mediatype_format_is_supported(MediaFormat fmt)
-{
-    return fmt != FMT_UNKNOWN && fmt < FMT_COUNT;
 }
 
 const char* mediatype_format_name(MediaFormat fmt)

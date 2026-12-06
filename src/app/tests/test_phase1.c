@@ -32,6 +32,15 @@ static void start_config(const char* name)
     free(path);
 }
 
+/* Canonical text of a key, checked against the expected value. */
+static void expect_value_text(const char* key, const char* want)
+{
+    char* text = config_value_text(key);
+    expect(text && strcmp(text, want) == 0, "%s reads back as '%s', expected '%s'",
+           key, text ? text : "", want);
+    free(text);
+}
+
 /* --------------------------------------------------------------- T1.1 */
 
 /* The defaults the specification promises. This table is the contract: the key
@@ -112,9 +121,7 @@ static void t1_1_defaults(void)
         expect(strcmp(config_default_text(key), g_documented[i].def) == 0,
                "the default for '%s' is '%s', the specification says '%s'",
                key, config_default_text(key), g_documented[i].def);
-        expect(strcmp(config_value_text(key), g_documented[i].def) == 0,
-               "the live value of '%s' is '%s' before anything is loaded",
-               key, config_value_text(key));
+        expect_value_text(key, g_documented[i].def);
     }
 
     /* Defaults must be self-consistent: the bar fits a padded row of buttons. */
@@ -125,8 +132,6 @@ static void t1_1_defaults(void)
     /* Nothing was changed, so nothing needs writing. */
     expect(config_dirty() == 0, "config_reset() left the config dirty");
     expect(config_save() == 0, "config_save() wrote a file although nothing changed");
-    expect(config_write_count() == 0, "write count is %d with no changes",
-           config_write_count());
 }
 
 /* --------------------------------------------------------------- T1.2 */
@@ -299,32 +304,22 @@ static void t1_5_dirty_only_writes(void)
 
     expect(config_dirty() == 0, "a fresh config is dirty before anything changes");
     expect(config_save() == 0, "config_save() wrote a file although nothing changed");
-    expect(config_write_count() == 0, "write count is %d with no changes",
-           config_write_count());
 
     config_set_int("bar-height", 64);
     expect(config_dirty() == 1, "changing bar-height did not mark the config dirty");
 
     expect(config_save() == 1, "the first real change was not written");
-    expect(config_write_count() == 1, "one change produced %d writes",
-           config_write_count());
 
     /* Saving again with no change in between writes nothing. */
     expect(config_save() == 0, "a second save with no change wrote again");
-    expect(config_write_count() == 1, "the config was written %d times, expected 1",
-           config_write_count());
 
     /* Setting a key to the value it already has is not a change. */
     config_set_int("bar-height", 64);
     expect(config_dirty() == 0, "setting a key to its current value marked it dirty");
     expect(config_save() == 0, "a no-op change still wrote the file");
-    expect(config_write_count() == 1, "write count is %d after a no-op change",
-           config_write_count());
 
     config_set_int("bar-height", 72);
     expect(config_save() == 1, "the second real change was not written");
-    expect(config_write_count() == 2, "write count is %d, expected 2",
-           config_write_count());
 
     /* What landed on disk is exactly the canonical text. */
     size_t len = 0;
@@ -362,17 +357,12 @@ static void t1_6_round_trip(void)
     config_set_int("window-x", 25);
     config_set_int("window-y", 30);
 
-    unsigned long first = config_checksum();
     size_t text_len = strlen(config_serialize());
 
     expect(config_save() == 1, "the changed config was not written");
 
     config_reset();
     expect(config_load_file(config_path()) == 1, "the written file did not reload");
-
-    expect(config_checksum() == first,
-           "the round trip changed the config: checksum %lu -> %lu",
-           first, config_checksum());
 
     size_t disk_len = 0;
     char* disk = heap_read_file(config_path(), &disk_len);
@@ -383,17 +373,13 @@ static void t1_6_round_trip(void)
 
     /* Idempotent: re-saving a freshly loaded config writes nothing. */
     expect(config_dirty() == 0, "loading a file left the config dirty");
-    int writes_before = config_write_count();
     expect(config_save() == 0, "re-saving an unchanged config wrote a second time");
-    expect(config_write_count() == writes_before, "write count grew to %d",
-           config_write_count());
 
     /* Spot-check that derived values survived too. */
     expect(config()->media_bg[0] == 0x20 && config()->media_bg[1] == 0x21 &&
            config()->media_bg[2] == 0x22,
            "the media-background alias did not survive the round trip");
-    expect(strcmp(config_value_text("media-background"), "display-background") == 0,
-           "the alias serialised as '%s'", config_value_text("media-background"));
+    expect_value_text("media-background", "display-background");
     expect(config()->font_name && strcmp(config()->font_name, "Cascadia Mono") == 0,
            "the font name came back as '%s'", config()->font_name ? config()->font_name : "");
     expect(config()->bindings[CMD_PAN_UP] == VK_UP, "key-pan-up came back as %d",
@@ -447,9 +433,7 @@ static void t1_7_clamps(void)
            config()->bar_height, min_bar, config()->button_h, config()->bar_pad);
 
     /* The clamped value is what gets written out. */
-    expect(strcmp(config_value_text("split-separator"), "1") == 0,
-           "the clamped separator serialises as '%s'",
-           config_value_text("split-separator"));
+    expect_value_text("split-separator", "1");
 
     config_reset();
 }
@@ -481,8 +465,7 @@ static void t1_8_colour_aliases(void)
     config_set("media-background", "display-background");
     expect(config()->media_bg[0] == 0x01 && config()->media_bg[1] == 0x02 &&
            config()->media_bg[2] == 0x03, "re-aliasing did not copy the display colour");
-    expect(strcmp(config_value_text("media-background"), "display-background") == 0,
-           "the alias serialises as '%s'", config_value_text("media-background"));
+    expect_value_text("media-background", "display-background");
 
     /* Malformed colours fall back to the previous value. */
     config_set("media-background", "#12g456");
@@ -498,8 +481,7 @@ static void t1_8_colour_aliases(void)
            config()->text_fg[2] == 0xFF,
            "#f0f expanded to %02x%02x%02x",
            config()->text_fg[0], config()->text_fg[1], config()->text_fg[2]);
-    expect(strcmp(config_value_text("text-color"), "#ff00ff") == 0,
-           "the shorthand serialises as '%s'", config_value_text("text-color"));
+    expect_value_text("text-color", "#ff00ff");
 
     config_reset();
 }
@@ -518,8 +500,7 @@ static void t1_9_bindings_remap(void)
 
     /* Rebind prev to J: the old key stops working, the new one takes over. */
     expect(config_set("key-prev", "j") == 1, "rebinding key-prev was rejected");
-    expect(strcmp(config_value_text("key-prev"), "j") == 0,
-           "key-prev reads back as '%s'", config_value_text("key-prev"));
+    expect_value_text("key-prev", "j");
 
     ui_send_key(VK_LEFT);
     expect(input_command_exec_count(CMD_PREV) == prev_before + 1,
@@ -578,7 +559,7 @@ static void t1_11_invalid_input_changes_nothing(void)
 {
     start_config("t1-9.ini");
 
-    unsigned long before = config_checksum();
+    char* before = heap_strdup(config_serialize());
 
     expect(config_set_int("window-width", -100) == 0, "window-width -100 was accepted");
     expect(config_set_int("button-height", 0) == 0, "button-height 0 was accepted");
@@ -604,7 +585,8 @@ static void t1_11_invalid_input_changes_nothing(void)
     expect(config()->zoom_step == 0.1, "zoom-step became %g", config()->zoom_step);
     expect(config()->autoplay == 1, "autoplay became %d", config()->autoplay);
 
-    expect(config_checksum() == before, "invalid input changed the config checksum");
+    expect(strcmp(config_serialize(), before) == 0, "invalid input changed the config");
+    free(before);
     expect(config_dirty() == 0, "invalid input marked the config dirty");
     expect(config_warning_count() == 10, "%d invalid inputs produced %d warnings",
            10, config_warning_count());

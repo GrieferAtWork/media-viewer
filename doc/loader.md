@@ -72,19 +72,19 @@ carries the destination rect, the zoom and the source sub-region for a raster.
 
 ## Handlers
 
-| Handler | Kind | Formats | Entry points | preloadable |
-|---|---|---|---|---|
-| `stb bmp` | image | bmp | open, load, first, close | yes |
-| `libjpeg` | image | jpg/jpeg | open, load, first, close | yes |
-| `stb tga` | image | tga | open, load, first, close | yes |
-| `stb psd` | image | psd | open, load, first, close | yes |
-| `stb ppm` | image | ppm | open, load, first, close | yes |
-| `stb pgm` | image | pgm | open, load, first, close | yes |
-| `libpng` | image | png (incl. apng) | open, load, first, close | yes |
-| `stb gif` | image | gif | none | yes |
-| `nanosvg` | image | svg | none | no |
-| `ffmpeg` | video | mp4/mov, mkv, avi, flv | none | no |
-| `gdi textbox` | text | txt | none | no |
+| Handler | Kind | Formats | Entry points |
+|---|---|---|---|
+| `stb bmp` | image | bmp | open, load, first, close |
+| `libjpeg` | image | jpg/jpeg | open, load, first, close |
+| `stb tga` | image | tga | open, load, first, close |
+| `stb psd` | image | psd | open, load, first, close |
+| `stb ppm` | image | ppm | open, load, first, close |
+| `stb pgm` | image | pgm | open, load, first, close |
+| `libpng` | image | png (incl. apng) | open, load, first, close |
+| `stb gif` | image | gif | none |
+| `nanosvg` | image | svg | none |
+| `ffmpeg` | video | mp4/mov, mkv, avi, flv | none |
+| `gdi textbox` | text | txt | none |
 
 Read straight off that table:
 
@@ -93,12 +93,10 @@ Read straight off that table:
 - rasterized per paint = `raster != NULL` (`loader_rasterizes`)
 - decodable = `open && close && (first || raster)` (`loader_decoder_ready`)
 
-`preloadable` is the only capability that is data rather than a pointer: it marks
-the image handlers as preloadable. A handler
-with no decoder compiled in has all-NULL entry points; the media engine reports it
-as "no decoder yet" and the composite draws the technical message instead of
-pixels. `LoaderInfo.seekable` is set by the file-based decoders: their handle
-stays open and can be rewound.
+A handler with no decoder compiled in has all-NULL entry points; the media engine
+reports it as "no decoder yet" and the composite draws the technical message
+instead of pixels. `LoaderInfo.seekable` is set by the file-based decoders: their
+handle stays open and can be rewound.
 
 There is no separate "streaming" flag: **Stream animations** in the config becomes
 `LoaderOptions.stream_frames`, which decides whether the loader or the caller holds
@@ -117,14 +115,7 @@ int           loader_can_seek(l);        /* seek exists            */
 int           loader_rasterizes(l);      /* raster exists          */
 int           loader_decoder_ready(l);   /* open && close && (first || raster) */
 int           loader_hand_over_frame(out, frame0, last_call, streaming);
-int           loader_formats_covered(void);
-int           loader_registry_consistent(void);
 ```
-
-`loader_registry_consistent()` is the guard against table mistakes: every supported
-format is claimed by exactly one handler, every handler's kind matches the formats
-it claims, no handler claims a format the detector cannot produce, and no handler
-is empty. It returns 0 on a gap or a double claim.
 
 Adding a format = one row in the extension table (`mediatype.c`) plus one entry in
 a handler's `formats[]` (or a new handler struct).

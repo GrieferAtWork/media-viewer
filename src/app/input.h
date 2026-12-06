@@ -74,14 +74,12 @@ void input_handle_right_click(int x, int y);   /* opens the context menu        
 void input_handle_capture_lost(void);   /* WM_CAPTURECHANGED: end the drag      */
 
 void input_execute_command(Command cmd);
-void input_shutdown(void);
 
 /* --- programmatic input injection (used by the self-test harness) --- */
 void input_pump(void);
 void ui_send_key(int vk);
-int  ui_click_button(const char* id);      /* 0 when the control is gone or hidden */
-HWND ui_control_by_id(const char* id);
-int  ui_control_is_shown(const char* id);   /* WS_VISIBLE bit of a registered control */
+int  ui_click_button(HWND hwnd);          /* 0 when the control is gone, hidden or disabled */
+int  ui_control_is_shown(HWND hwnd);      /* WS_VISIBLE bit of a control */
 void ui_mouse_move(int x, int y);
 void ui_mouse_wheel(int x, int y, int delta);
 void ui_mouse_click(int x, int y);          /* press+release, no movement */
@@ -90,19 +88,6 @@ void ui_mouse_up(int x, int y);
 void ui_mouse_drag(int x0, int y0, int x1, int y1);
 void ui_mouse_double_click(int x, int y);
 void ui_mouse_right_click(int x, int y);      /* opens the context menu         */
-
-/* Numeric ids handed to CreateWindowEx as a control's hMenu, and reported back
-   in WM_COMMAND's LOWORD. Reserve before creating the control. */
-int  ui_control_alloc_id(const char* id);
-void ui_register_control(const char* id, HWND hwnd, int control_id, int command);
-
-/* Detaches the HWND of a control whose window has been destroyed, keeping its
-   id registered. A control with no handle can no longer be clicked. */
-void ui_forget_control(const char* id);
-
-/* The command a click on this control would run: CMD_NONE for a control the
-   bar has hidden or disabled. */
-int ui_control_command(const char* id);
 
 /* --- observable state --- */
 int input_command_exec_count(int cmd);

@@ -124,12 +124,12 @@ a word alone wider than the area is cut after the last glyph that still fits. Ev
 line is then at most `client_w - 2*bar_pad` wide, so nothing spills into the
 control-bar band or past the window edge. The block of lines plus the button is
 vertically centred, each line horizontally centred, drawn in `config text_fg` and
-clipped to the media area. The button is a real GDI `BUTTON` with id
-`open-externally` and command `CMD_OPEN_EXTERNALLY`, sized to the config button
-dimensions and placed under the text; it is re-created if its window is gone.
+clipped to the media area. The button is a real GDI `BUTTON` whose `hMenu` id is
+`MENU_COMMAND_BASE + CMD_OPEN_EXTERNALLY`, so a click runs the same command a menu
+entry would; it is sized to the config button dimensions, placed under the text
+and re-created if its window is gone.
 
-`media_shutdown()` clears the item and destroys the control
-(`ui_forget_control("open-externally")`).
+`media_shutdown()` clears the item and destroys the button.
 
 ## Tests
 

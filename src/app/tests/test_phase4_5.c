@@ -597,7 +597,7 @@ static void seq_close(LoaderCtx* ctx_)
 }
 
 static const Loader g_seq_loader = {
-    "sequence", KIND_IMAGE, { FMT_UNKNOWN }, 1,
+    "sequence", KIND_IMAGE, { FMT_UNKNOWN },
     seq_open, seq_load, seq_first, seq_next, seq_seek, seq_raster, seq_close
 };
 
@@ -757,19 +757,19 @@ static void t4_22_the_sink_owns_what_it_is_handed(void)
 static void t4_23_capabilities_are_the_declared_entry_points(void)
 {
     static const Loader still_loader = {
-        "still", KIND_IMAGE, { FMT_UNKNOWN }, 1,
+        "still", KIND_IMAGE, { FMT_UNKNOWN },
         seq_open, seq_load, seq_first, NULL, NULL, NULL, seq_close
     };
     static const Loader vector_loader = {
-        "vector", KIND_IMAGE, { FMT_UNKNOWN }, 0,
+        "vector", KIND_IMAGE, { FMT_UNKNOWN },
         seq_open, NULL, NULL, NULL, NULL, seq_raster, seq_close
     };
     static const Loader walker_loader = {
-        "walker", KIND_IMAGE, { FMT_UNKNOWN }, 1,
+        "walker", KIND_IMAGE, { FMT_UNKNOWN },
         seq_open, NULL, NULL, seq_next, NULL, NULL, seq_close
     };
     static const Loader empty_loader = {
-        "unwired", KIND_VIDEO, { FMT_UNKNOWN }, 0,
+        "unwired", KIND_VIDEO, { FMT_UNKNOWN },
         NULL, NULL, NULL, NULL, NULL, NULL, NULL
     };
 

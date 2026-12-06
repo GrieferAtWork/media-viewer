@@ -1,4 +1,4 @@
-#include "../definc.h"
+﻿#include "../definc.h"
 //
 
 #include "test_phase2.h"
@@ -208,7 +208,7 @@ static void t2_4_fullscreen_hides_bar(void)
     expect(test_control_shown(btn), "the fullscreen control is hidden while the bar is shown");
     frame_free(normal);
 
-    ui_click_button("fullscreen");
+    ui_click_button(ui_bar_control("fullscreen"));
     expect(window_is_fullscreen() == 1, "clicking the Fullscreen button did not enter fullscreen");
 
     int mw, mh;
@@ -721,7 +721,7 @@ static void t2_11_closed_window_controls(void)
     ui_invalidate();
     input_pump();
 
-    expect(ui_click_button("fullscreen") == 1, "clicking the fullscreen control was refused");
+    expect(ui_click_button(ui_bar_control("fullscreen")) == 1, "clicking the fullscreen control was refused");
     expect(window_is_fullscreen() == 1, "the fullscreen click did not enter fullscreen");
     window_set_fullscreen(0);
     input_pump();
@@ -731,9 +731,9 @@ static void t2_11_closed_window_controls(void)
 
     expect(ui_bar_control("fullscreen") == NULL,
            "the handle of a control whose window is closed is still around");
-    expect(ui_control_by_id("fullscreen") == NULL,
+    expect(ui_bar_control("fullscreen") == NULL,
            "the registry still holds a handle for a control whose window is closed");
-    expect(ui_click_button("fullscreen") == 0,
+    expect(ui_click_button(ui_bar_control("fullscreen")) == 0,
            "clicking a control of a closed window reported success");
     expect(window_is_fullscreen() == 0, "a stale control brought the window fullscreen");
 
@@ -742,7 +742,7 @@ static void t2_11_closed_window_controls(void)
 
     HWND btn = ui_bar_control("fullscreen");
     expect(btn != NULL && IsWindow(btn), "the recreated window has no fullscreen control");
-    expect(ui_click_button("fullscreen") == 1, "the recreated control cannot be clicked");
+    expect(ui_click_button(ui_bar_control("fullscreen")) == 1, "the recreated control cannot be clicked");
     expect(window_is_fullscreen() == 1, "the recreated control did not enter fullscreen");
     window_set_fullscreen(0);
     input_pump();

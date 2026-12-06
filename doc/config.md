@@ -31,7 +31,6 @@ re-entrant, so a setter may be called while the same thread already holds the lo
   `build\selftest\config.ini`.
 - Written only when the config is dirty: `config_save()` writes once and clears
   the flag; calling it again with no change writes nothing. The GUI saves at exit.
-- `config_write_count()` counts real writes (used by the tests).
 
 ## Syntax
 
@@ -138,10 +137,9 @@ These keys are geometry, not UI settings: they are read once in `window_create()
 and changing them through a setter does not move or resize an already-created
 window.
 
-## Serialisation and identity
+## Serialisation
 
 `config_serialize()` emits the canonical text (keys in table order, canonical
 value spelling); the returned pointer is rebuilt on the next call, so copy it if
-it must outlive that. `config_checksum()` is an FNV-1a hash over that text, so
-"config unchanged" can be tested by comparing checksums; it is invalidated by
-any accepted change.
+it must outlive that. `config_value_text()` returns the canonical text of one
+key as a heap string the caller frees.

@@ -120,8 +120,6 @@ typedef struct Loader {
     MediaKind    kind;
     MediaFormat  formats[LOADER_FORMATS_PER_HANDLER];  /* FMT_UNKNOWN terminated */
 
-    int preloadable;        /* preloading prev/next is worth it for this family */
-
     LoaderOpenFn   open;
     LoaderLoadFn   load;    /* NULL when the format has no embedded preview     */
     LoaderFirstFn  first;
@@ -148,8 +146,5 @@ int           loader_decoder_ready(const Loader* l); /* open && close && (first 
    frame 0 for looping. Returns 0 when the refill could not be allocated. */
 int           loader_hand_over_frame(Image* out, Image* frame0,
                                      int last_call, int streaming);
-
-int           loader_formats_covered(void);          /* formats claimed by the table */
-int           loader_registry_consistent(void);      /* 1: no gaps, no double claims */
 
 #endif

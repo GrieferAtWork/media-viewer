@@ -254,100 +254,6 @@ void input_handle_right_click(int x, int y)
     ui_menu_show(x, y);
 }
 
-/* ------------------------------------------------------- control registry */
-
-typedef struct Control {
-    char*  id;          /* stable name the tests click on */
-    HWND   hwnd;
-    int    control_id;  /* the value BUTTON reports in WM_COMMAND */
-    int    command;
-} Control;
-
-static Control* g_controls      = NULL;
-static int      g_control_count = 0;
-static int      g_control_cap   = 0;
-static int      g_next_control_id = 1;
-
-static int ensure_controls(int wanted)
-{
-    if (wanted <= g_control_cap) return 1;
-
-    int new_cap = g_control_cap ? g_control_cap * 2 : 8;
-    while (new_cap < wanted) new_cap *= 2;
-
-    Control* grown = (Control*)realloc(g_controls, (size_t)new_cap * sizeof(Control));
-    if (!grown) return 0;
-    g_controls = grown;
-    g_control_cap = new_cap;
-    return 1;
-}
-
-/* Reserves the numeric id handed to CreateWindowEx as the control's hMenu. An
-   id that already exists for this name is reused, so rebuilding the bar (a
-   window close + recreate) does not leave stale entries behind. Returns 0 if
-   the registry cannot grow. */
-int ui_control_alloc_id(const char* id)
-{
-    for (int i = 0; i < g_control_count; ++i)
-        if (g_controls[i].id && id && strcmp(g_controls[i].id, id) == 0)
-            return g_controls[i].control_id;
-
-    if (!ensure_controls(g_control_count + 1)) return 0;
-
-    Control* c = &g_controls[g_control_count++];
-    c->id        = heap_strdup(id ? id : "");
-    c->hwnd      = NULL;
-    c->control_id = g_next_control_id++;
-    c->command   = CMD_NONE;
-    return c->control_id;
-}
-
-void ui_register_control(const char* id, HWND hwnd, int control_id, int command)
-{
-    if (!hwnd || control_id <= 0) return;
-
-    for (int i = 0; i < g_control_count; ++i) {
-        if (g_controls[i].control_id == control_id) {
-            if (id) {
-                free(g_controls[i].id);
-                g_controls[i].id = heap_strdup(id);
-            }
-            g_controls[i].hwnd     = hwnd;
-            g_controls[i].command  = command;
-            return;
-        }
-    }
-
-    if (!ensure_controls(g_control_count + 1)) return;
-    Control* c = &g_controls[g_control_count++];
-    c->id        = heap_strdup(id ? id : "");
-    c->hwnd      = hwnd;
-    c->control_id = control_id;
-    c->command   = command;
-}
-
-/* The control keeps its id and numeric command, but loses its handle: a
-   destroyed HWND must never receive a message. Re-creating the control
-   registers a fresh handle under the same id. */
-void ui_forget_control(const char* id)
-{
-    if (!id) return;
-    for (int i = 0; i < g_control_count; ++i)
-        if (g_controls[i].id && strcmp(g_controls[i].id, id) == 0)
-            g_controls[i].hwnd = NULL;
-}
-
-/* What a click on this control would run: CMD_NONE once the bar has hidden or
-   disabled it, so a WM_COMMAND carrying its id dispatches nothing. */
-int ui_control_command(const char* id)
-{
-    if (!id) return CMD_NONE;
-    for (int i = 0; i < g_control_count; ++i)
-        if (g_controls[i].id && strcmp(g_controls[i].id, id) == 0)
-            return g_controls[i].command;
-    return CMD_NONE;
-}
-
 /* Hands keyboard focus back to the window after a control is clicked. */
 static void input_return_focus_to_window(void)
 {
@@ -357,52 +263,24 @@ static void input_return_focus_to_window(void)
 
 int input_handle_command(int control_id, int notification)
 {
-    /* Every id below MENU_COMMAND_BASE belongs to a control of this window.
-       Whatever was clicked holds the keyboard focus, and the window needs it
-       back for the shortcuts to keep working. */
-    if (control_id > 0 && control_id < MENU_COMMAND_BASE)
-        input_return_focus_to_window();
-
-    if (notification != BN_CLICKED) return 0;
-
-    /* A menu item's id is MENU_COMMAND_BASE + the command. It has no HWND in
-       the control registry, so the id alone decides what runs. */
+    /* A menu item's id is MENU_COMMAND_BASE + the command: it has no HWND, the
+       id alone decides what runs. A bar control reports its own id; a scroll bar
+       reports SBM_* codes, which dispatch nothing. */
+    int cmd;
     if (control_id >= MENU_COMMAND_BASE) {
-        int cmd = control_id - MENU_COMMAND_BASE;
-        if (cmd > 0 && cmd < CMD_COUNT) {
-            input_execute_command((Command)cmd);
-            return 1;
-        }
-        return 0;
+        cmd = control_id - MENU_COMMAND_BASE;
+        if (cmd <= 0 || cmd >= CMD_COUNT) return 0;
+    } else {
+        if (notification != BN_CLICKED) return 0;
+        cmd = ui_bar_command_for_id(control_id);
+        if (cmd == CMD_NONE) return 0;
     }
 
-    for (int i = 0; i < g_control_count; ++i) {
-        if (g_controls[i].control_id == control_id) {
-            input_return_focus_to_window();
-            input_execute_command((Command)g_controls[i].command);
-            return 1;
-        }
-    }
-    return 0;
-}
-
-HWND ui_control_by_id(const char* id)
-{
-    if (!id) return NULL;
-    for (int i = 0; i < g_control_count; ++i)
-        if (g_controls[i].id && strcmp(g_controls[i].id, id) == 0)
-            return g_controls[i].hwnd;
-    return NULL;
-}
-
-void input_shutdown(void)
-{
-    for (int i = 0; i < g_control_count; ++i) free(g_controls[i].id);
-    free(g_controls);
-    g_controls      = NULL;
-    g_control_count = 0;
-    g_control_cap   = 0;
-    g_next_control_id = 1;
+    /* Whatever was clicked holds the keyboard focus, and the window needs it
+       back for the shortcuts to keep working. */
+    input_return_focus_to_window();
+    input_execute_command((Command)cmd);
+    return 1;
 }
 
 /* ------------------------------------------------------- input injection */
@@ -429,20 +307,17 @@ void ui_send_key(int vk)
 /* A control is "shown" when its WS_VISIBLE style bit is set. IsWindowVisible()
    cannot be used: the harness never shows the top-level window, so every child
    reports invisible no matter what the app did. */
-int ui_control_is_shown(const char* id)
+int ui_control_is_shown(HWND hwnd)
 {
-    HWND h = ui_control_by_id(id);
-    if (!h || !IsWindow(h)) return 0;
-    return (GetWindowLongPtrW(h, GWL_STYLE) & WS_VISIBLE) != 0;
+    if (!hwnd || !IsWindow(hwnd)) return 0;
+    return (GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_VISIBLE) != 0;
 }
 
-int ui_click_button(const char* id)
+int ui_click_button(HWND hwnd)
 {
-    HWND btn = ui_control_by_id(id);
-    if (!btn || !IsWindow(btn)) return 0;   /* the control is gone with its window */
-    if (!(GetWindowLongPtrW(btn, GWL_STYLE) & WS_VISIBLE)) return 0;  /* a hidden control cannot be clicked */
-    if (!IsWindowEnabled(btn)) return 0;   /* a disabled control cannot be clicked either */
-    SendMessageW(btn, BM_CLICK, 0, 0);
+    if (!ui_control_is_shown(hwnd)) return 0;
+    if (!IsWindowEnabled(hwnd)) return 0;
+    SendMessageW(hwnd, BM_CLICK, 0, 0);
     input_pump();
     return 1;
 }

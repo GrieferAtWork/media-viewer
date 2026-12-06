@@ -33,12 +33,29 @@
 
    A control is *enabled* only when the action it triggers is possible: Prev
    and Next follow the view-order's neighbour rules and the loop config. A
-   disabled control dispatches no command: the composite re-registers it with
-   CMD_NONE, so a `WM_COMMAND` carrying its id does nothing.
+   hidden or disabled control dispatches no command: `ui_bar_command_for_id()`
+   reports CMD_NONE for it, so a `WM_COMMAND` carrying its id does nothing.
 
    Geometry and fonts come from config(); heights are device pixels and are
    always the config value scaled by the window's DPI.
    -------------------------------------------------------------------------- */
+
+/* The band's controls, left to right. A control's WM_COMMAND id is slot + 1. */
+enum BarSlot {
+    SLOT_PREV,
+    SLOT_NEXT,
+    SLOT_FULLSCREEN,
+    SLOT_PLAYPAUSE,
+    SLOT_SEEK,
+    SLOT_ZOOMFIT,
+    SLOT_ZOOMIN,
+    SLOT_ZOOMOUT,
+    SLOT_VOLUME,
+    SLOT_COUNT
+};
+
+/* The hMenu/WM_COMMAND id of a band slot. */
+#define UI_BAR_CONTROL_ID(slot) ((slot) + 1)
 
 void ui_bar_create(void);
 
@@ -93,6 +110,7 @@ int  ui_bar_toggle_mute(void);               /* 0, or back to 100 when already 0
 
 HWND ui_bar_control(const char* id);        /* stable id -> HWND, or NULL       */
 int  ui_bar_control_shown(const char* id);  /* WS_VISIBLE bit of that control   */
+int  ui_bar_command_for_id(int control_id); /* command of a bar control id      */
 int  ui_bar_control_enabled(const char* id);/* 1 when clicking it does something*/
 
 /* Where the last layout put the control, in client coordinates: 0 when the

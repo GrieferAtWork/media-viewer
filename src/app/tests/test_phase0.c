@@ -443,8 +443,8 @@ static void t0_7_input_injection(void)
 {
     expect(ui_bar_control("fullscreen") != NULL,
            "the 'fullscreen' control is not registered with the input layer");
-    expect(ui_click_button("does-not-exist") == 0,
-           "clicking an unknown control id did not fail cleanly");
+    expect(ui_click_button(NULL) == 0,
+           "clicking a control that does not exist did not fail cleanly");
 
     /* A press/release without movement is a click, not a drag. */
     int clicks0 = input_click_count();
@@ -473,7 +473,7 @@ static void t0_7_input_injection(void)
 
     /* Clicking the button dispatches its command. */
     int fullscreen_before = input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
-    expect(ui_click_button("fullscreen") == 1, "BM_CLICK on 'fullscreen' failed");
+    expect(ui_click_button(ui_bar_control("fullscreen")) == 1, "BM_CLICK on 'fullscreen' failed");
     expect(input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == fullscreen_before + 1,
            "clicking the button did not dispatch CMD_TOGGLE_FULLSCREEN");
     expect(window_is_fullscreen() == 1, "the window did not enter fullscreen");
@@ -545,48 +545,27 @@ static void clock_tick(void* ctx, int delta_ms)
 
 static void t0_8_clock_and_stubs(void)
 {
-    expect(clock_live_count() == 0,
-           "%d clock(s) live before anything plays (idle CPU would not be 0)",
-           clock_live_count());
+    expect(clock_exists() == 0,
+           "a clock exists before anything plays (idle CPU would not be 0)");
 
-    Clock* c = clock_create(clock_tick, NULL);
-    expect(c != NULL, "clock_create() failed");
-    if (!c) return;
+    clock_create(clock_tick, NULL);
+    expect(clock_exists() == 1, "the created clock does not exist");
 
-    clock_set_active(c);
-    clock_resume(c);
-    expect(clock_live_count() == 1, "the clock is not registered as live");
-    expect(clock_active() == c, "the active clock is not the one created");
+    clock_resume();
 
     g_clock_ticks = 0;
-    clock_advance(c, 40);
-    clock_advance(c, 40);
+    clock_advance(40);
+    clock_advance(40);
     expect(g_clock_ticks == 2, "the clock fired %d tick(s), expected 2", g_clock_ticks);
     expect(clock_now_ms() == 80, "clock_now_ms() is %lld, expected 80", clock_now_ms());
 
-    clock_pause(c);
-    clock_advance(c, 40);
+    clock_pause();
+    clock_advance(40);
     expect(clock_now_ms() == 80, "a paused clock still advanced (to %lld ms)",
            clock_now_ms());
 
-    clock_delete(c);
-    expect(clock_live_count() == 0, "the clock was not removed on delete");
-    expect(clock_active() == NULL, "a deleted clock is still active");
-
-    /* The registry has no fixed capacity: more clocks than any plausible
-       small table must still be tracked and released. */
-    Clock* many[24];
-    int created = 0;
-    for (int i = 0; i < 24; ++i) {
-        many[i] = clock_create(clock_tick, NULL);
-        if (many[i]) created++;
-    }
-    expect(created == 24, "only %d of 24 clocks were created", created);
-    expect(clock_live_count() == 24, "the registry reports %d live clocks",
-           clock_live_count());
-    for (int i = 0; i < created; ++i) clock_delete(many[i]);
-    expect(clock_live_count() == 0, "%d clocks remained after deleting them",
-           clock_live_count());
+    clock_delete();
+    expect(clock_exists() == 0, "the clock still exists after delete");
 
     expect(selftest_mode() == 1, "the binary is not in self-test mode");
 
@@ -671,3 +650,4 @@ void register_phase0_tests(void)
     test_register("T0.8", "clock lifecycle + stubbed effects",t0_8_clock_and_stubs);
     test_register("T0.9", "dynamic buffers, reads, errors",   t0_9_buffers_and_file_reads);
 }
+

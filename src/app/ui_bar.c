@@ -39,19 +39,6 @@
 /* Logical pixels of clearance between a glyph and the button's frame. */
 #define BAR_ICON_MARGIN_LOGICAL 2
 
-enum BarSlot {
-    SLOT_PREV,
-    SLOT_NEXT,
-    SLOT_FULLSCREEN,
-    SLOT_PLAYPAUSE,
-    SLOT_SEEK,
-    SLOT_ZOOMFIT,
-    SLOT_ZOOMIN,
-    SLOT_ZOOMOUT,
-    SLOT_VOLUME,
-    SLOT_COUNT
-};
-
 /* Left to right, the order the controls appear in the band. */
 static const char* g_slot_ids[SLOT_COUNT] = {
     "prev", "next", "fullscreen", "playpause", "seek",
@@ -346,14 +333,13 @@ void ui_bar_create(void)
         c->x = c->y = c->w = c->h = 0;
         c->min = c->max = c->pos = 0;
 
-        int cid = ui_control_alloc_id(id);
-        c->control_id = cid;   /* later re-registrations need the numeric id */
+        c->control_id = i + 1;   /* WM_COMMAND reports this id when it is clicked */
 
         if (c->is_scrollbar) {
             c->hwnd = CreateWindowExW(0, L"SCROLLBAR", NULL,
                                       WS_CHILD | WS_VISIBLE | SBS_HORZ,
                                       0, 0, w, h, parent,
-                                      (HMENU)(UINT_PTR)cid, NULL, NULL);
+                                      (HMENU)(UINT_PTR)c->control_id, NULL, NULL);
             if (!c->hwnd) {
                 util_set_error("could not create the %s control (error %lu)",
                                id, (unsigned long)GetLastError());
@@ -376,7 +362,7 @@ void ui_bar_create(void)
             c->hwnd = CreateWindowExW(0, L"BUTTON", L"",
                                       WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
                                       0, 0, w, h, parent,
-                                      (HMENU)(UINT_PTR)cid, NULL, NULL);
+                                      (HMENU)(UINT_PTR)c->control_id, NULL, NULL);
             if (!c->hwnd) {
                 util_set_error("could not create the %s control (error %lu)",
                                id, (unsigned long)GetLastError());
@@ -389,8 +375,6 @@ void ui_bar_create(void)
             if (g_stock_button_proc)
                 SetWindowLongPtrW(c->hwnd, GWLP_WNDPROC,
                                   (LONG_PTR)bar_button_proc);
-
-            ui_register_control(id, c->hwnd, cid, c->cmd);
         }
     }
 
@@ -445,12 +429,19 @@ static BarCtl* bar_find_by_hwnd(HWND h)
     return NULL;
 }
 
-static BarCtl* bar_find_by_control_id(UINT control_id)
+static BarCtl* bar_slot_of_id(UINT control_id)
 {
-    for (int i = 0; i < SLOT_COUNT; ++i)
-        if (g_bar[i].hwnd && (UINT)g_bar[i].control_id == control_id)
-            return &g_bar[i];
-    return NULL;
+    if (control_id < 1 || control_id > (UINT)SLOT_COUNT) return NULL;
+    return &g_bar[control_id - 1];
+}
+
+/* The command a click on a bar control runs: nothing for a hidden or disabled
+   slot, and nothing for an id that is not a bar slot. */
+int ui_bar_command_for_id(int control_id)
+{
+    BarCtl* c = bar_slot_of_id((UINT)control_id);
+    if (!c || !c->shown || !c->enabled) return CMD_NONE;
+    return (int)c->cmd;
 }
 
 static HANDLE bar_theme(void)
@@ -502,7 +493,7 @@ void ui_bar_draw_item(const DRAWITEMSTRUCT* dis)
 {
     if (!dis || dis->hDC == NULL) return;
 
-    BarCtl* c = bar_find_by_control_id(dis->CtlID);
+    BarCtl* c = bar_slot_of_id(dis->CtlID);
     if (!c || c->is_scrollbar) return;
 
     RECT r = dis->rcItem;
@@ -630,9 +621,6 @@ static void hide_all_controls(void)
         if (!g_bar[i].hwnd) continue;
         g_bar[i].shown = 0;
         ShowWindow(g_bar[i].hwnd, SW_HIDE);
-        if (!g_bar[i].is_scrollbar)
-            ui_register_control(g_slot_ids[i], g_bar[i].hwnd,
-                                g_bar[i].control_id, CMD_NONE);
     }
 }
 
@@ -724,8 +712,6 @@ int ui_bar_composite_band(int client_w, int client_h)
         if (!shown[i]) {
             c->shown = 0;
             ShowWindow(c->hwnd, SW_HIDE);
-            if (!c->is_scrollbar)
-                ui_register_control(g_slot_ids[i], c->hwnd, c->control_id, CMD_NONE);
             continue;
         }
 
@@ -743,10 +729,6 @@ int ui_bar_composite_band(int client_w, int client_h)
         EnableWindow(c->hwnd, en);
         c->shown   = 1;
         c->enabled = en;
-
-        if (!c->is_scrollbar)
-            ui_register_control(g_slot_ids[i], c->hwnd, c->control_id,
-                                en ? c->cmd : CMD_NONE);
 
         x += w + pad;
     }
@@ -785,11 +767,8 @@ int ui_bar_control_geometry(const char* id, int* x, int* y, int* w, int* h)
 void ui_bar_shutdown(void)
 {
     /* Destroying the parent window destroys its child controls, so only the
-       objects we created ourselves need releasing. The registry must lose the
-       handle too: an id that still points at a destroyed HWND would silently
-       "succeed" on the next click. */
+       objects we created ourselves need releasing. */
     for (int i = 0; i < SLOT_COUNT; ++i) {
-        if (g_bar[i].hwnd) ui_forget_control(g_slot_ids[i]);
         free(g_bar[i].label);
         g_bar[i].hwnd = NULL;
         g_bar[i].label = NULL;

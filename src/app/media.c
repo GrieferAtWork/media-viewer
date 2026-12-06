@@ -8,6 +8,7 @@
 #include "window.h"
 #include "render.h"
 #include "ui_bar.h"
+#include "ui_menu.h"
 #include "input.h"
 #include "config.h"
 #include "util.h"
@@ -366,28 +367,22 @@ static void ensure_open_button(void)
 {
     if (g_open_btn) {
         if (IsWindow(g_open_btn)) return;
-        /* The parent window is gone: the handle is dead and its registry entry
-           must not keep pointing at it. */
-        ui_forget_control("open-externally");
-        g_open_btn = NULL;
+        g_open_btn = NULL;   /* the parent window is gone: the handle is dead */
     }
 
     HWND parent = window_handle();
     if (!parent) return;
 
-    int cid = ui_control_alloc_id("open-externally");
-
+    /* The id is the command itself, tagged as a menu id: a click on this button
+       dispatches CMD_OPEN_EXTERNALLY through the same path as a menu entry. */
     g_open_btn = CreateWindowExW(0, L"BUTTON", L"Open Externally",
                                  WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
                                  0, 0, 1, 1, parent,
-                                 (HMENU)(UINT_PTR)cid, NULL, NULL);
-    if (!g_open_btn) {
+                                 (HMENU)(UINT_PTR)(MENU_COMMAND_BASE + CMD_OPEN_EXTERNALLY),
+                                 NULL, NULL);
+    if (!g_open_btn)
         util_set_error("could not create the open-externally control (error %lu)",
-                       GetLastError());
-        return;
-    }
-
-    ui_register_control("open-externally", g_open_btn, cid, CMD_OPEN_EXTERNALLY);
+                       (unsigned long)GetLastError());
 }
 
 typedef struct TextLine { int start; int end; } TextLine;
@@ -740,9 +735,6 @@ void media_shutdown(void)
     g_request = NULL;
 
     media_clear();
-    if (g_open_btn) {
-        ui_forget_control("open-externally");
-        if (IsWindow(g_open_btn)) DestroyWindow(g_open_btn);
-        g_open_btn = NULL;
-    }
+    if (g_open_btn && IsWindow(g_open_btn)) DestroyWindow(g_open_btn);
+    g_open_btn = NULL;
 }

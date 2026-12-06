@@ -145,12 +145,13 @@ child controls are asserted through their `HWND`s, not pixels.
 
 ## Input injection
 
-Control-bar buttons get a numeric `hMenu` id from `ui_control_alloc_id("fullscreen")`;
-`WM_COMMAND` passes it in `LOWORD(wp)` (not the `HWND`), which
-`input_handle_command()` resolves through the control registry.
+Bar controls are created with `hMenu` = band slot + 1 (`UI_BAR_CONTROL_ID(SLOT_FULLSCREEN)`);
+`WM_COMMAND` reports it in `LOWORD(wp)`, and `input_handle_command()` maps it back
+to the slot's command with `ui_bar_command_for_id()`. Menu entries and the error
+view's "Open Externally" button carry `MENU_COMMAND_BASE + command`.
 
 ```c
-ui_click_button("fullscreen");  /* SendMessageW(BM_CLICK) through the real handler */
+ui_click_button(ui_bar_control("fullscreen"));  /* SendMessageW(BM_CLICK) through the real handler */
 ui_send_key(VK_F11);            /* posts WM_KEYDOWN/WM_KEYUP */
 ui_mouse_click(x, y);           /* press + release */
 ui_mouse_double_click(x, y);    /* press, double-click, release */
@@ -164,10 +165,10 @@ input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
 Injected mouse coordinates are **client** coordinates; the window handler converts
 the wheel message (which arrives in screen coordinates) back with `ScreenToClient`,
 so `input_cursor_x()`/`input_cursor_y()` are always client-space. A control is
-clickable only while it exists **and** carries the `WS_VISIBLE` style bit:
-`ui_click_button()` returns 0 when its `HWND` is `NULL` (window closed) or when the
-control is hidden (visibility rule, or a band too short for it), without firing
-its command. `ui_control_is_shown("fullscreen")` reports that state directly.
+clickable only while its `HWND` exists, holds the `WS_VISIBLE` bit and is enabled:
+`ui_click_button()` returns 0 otherwise — window closed, hidden by the visibility
+rule, dropped from a too narrow band, or disabled — without firing its command.
+`ui_bar_control_shown()`/`ui_bar_control_enabled()` report those states.
 
 A click vs. a drag is decided by whether the pointer moved between press and
 release (`input_click_count()` / `input_drag_count()`); a press that ends because
@@ -185,9 +186,11 @@ changes the next capture. In self-test mode the config file is
 
 ## Media clock
 
-`clock_create()` / `clock_advance(ms)` / `clock_pause()` / `clock_resume()` /
-`clock_delete()`; `clock_live_count()` reports how many exist. Tests advance and
-delete clocks rather than waiting on time.
+`clock_create(tick, ctx)` / `clock_resume()` / `clock_advance(ms)` /
+`clock_pause()` / `clock_delete()`: exactly one clock exists, its state is private
+to `clock.c`; `clock_exists()` says whether anything plays and `clock_now_ms()`
+reads the elapsed time. Tests advance and delete the clock rather than waiting on
+time.
 
 ## Threads
 

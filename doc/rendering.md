@@ -145,8 +145,9 @@ anything that is not pure text; Volume only for media with audio
 
 Prev/Next are **enabled** only when a neighbour exists in the view-order
 (`vo_has_prev()`/`vo_has_next()`, which honour `loop-vieworder`). A disabled
-button is `EnableWindow(hwnd, FALSE)` *and* re-registered with `CMD_NONE`, so
-clicking it is a no-op at the dispatch level too.
+button is `EnableWindow(hwnd, FALSE)`, and `ui_bar_command_for_id()` answers
+`CMD_NONE` for a hidden or disabled slot, so a `WM_COMMAND` carrying its id does
+nothing.
 
 Geometry is `ui_bar_height() = dpi_scale(config bar-height, window_dpi())`, or 0
 when hidden. `ui_bar_band_height(client_h)` clamps that to the client area, so a
@@ -180,9 +181,8 @@ back to 100 when it is already 0.
 Whether a control is shown is its `WS_VISIBLE` **style bit** - `IsWindowVisible()`
 reports false for every child of a window that has never been `ShowWindow`'d, so
 the style bit is what both the app and the tests check. `ui_bar_shutdown()` (on
-`window_close()`) destroys the controls and clears their registry entries with
-`ui_forget_control()`: the id survives, the `HWND` becomes `NULL`, and
-`ui_click_button()` on a closed window's control returns 0.
+`window_close()`) clears every control's `HWND`, so `ui_click_button()` on a
+control of a closed window returns 0.
 
 ## Right-click menu and input dispatch
 
@@ -206,7 +206,8 @@ plus the key-less actions the current media allows - Play/Pause when it is
 animated, Volume up/Volume down/Mute when it has an audio track, and always
 "Settings..." and "Open in default program". A command that belongs to a dialog
 that is not open (the rename popup's Confirm/Cancel) has no label and never
-appears. Menu item ids are `MENU_COMMAND_BASE + Command`, which is how a menu
-`WM_COMMAND` (HIWORD 0) is told apart from a button's. In self-test mode the
+appears. Menu item ids are `MENU_COMMAND_BASE + Command`, as is the id of the
+error view's "Open Externally" button; a bar control's id is its band slot + 1.
+In self-test mode the
 popup is not drawn - nothing is on screen - but the menu is still built, and
 `ui_menu_invoke(index)` posts exactly the `WM_COMMAND` a real click would send.

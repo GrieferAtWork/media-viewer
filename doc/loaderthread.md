@@ -30,7 +30,7 @@ the loader's and the caller's. Popping transfers the loader's reference from the
 queue to the decode, and the loader releases it when the request reaches a
 terminal state; the caller releases its own with `loader_request_close`. A record
 therefore lives exactly as long as somebody can still ask about it - nothing
-accumulates. `loader_live_requests()` reports how many records are allocated.
+accumulates.
 
 The `id` a record carries is only a tag: stages name the request they came from by
 id (`MediaStage.request_id`), and `loader_request_is_active(id)` compares that tag
@@ -44,8 +44,7 @@ with the active request. Nothing looks a record up by id.
 | `loader_request_close(r)` | release the caller's reference |
 | `loader_request_retain(r)` | an extra reference, for a caller that keeps the handle |
 | `loader_cancel_pending()` | abandon every queued request (used by a synchronous load) |
-| `loader_request_count` / `loader_live_requests` | requests ever posted, records still allocated |
-| `loader_status(r)` / `loader_status_name(r)` | one request's state |
+| `loader_status(r)` | one request's state |
 | `loader_request_preview(r)` / `loader_request_overlay(r)` | did this request hand over a preview, or pass 10 ms |
 | `loader_request_id(r)` | the request's tag |
 | `loader_is_running` / `loader_running_request_id` | the decode in flight, and its tag |
@@ -53,14 +52,6 @@ with the active request. Nothing looks a record up by id.
 | `loader_overlay_armed()` | the in-flight decode passed `LOADER_OVERLAY_MS` (10) |
 | `loader_idle()` | nothing queued and nothing running |
 | `loader_pending_stages()` | published stages not yet harvested |
-
-**Preloading** needs one field on the record: whether the request is
-foreground or background. A preload request is appended without superseding the
-active one, and `drop_queued_locked`, `decode_cancel` and `publish_stage` branch
-on that flag - a preload decode is never cancelled by navigation, and its stage
-never reaches the media item (`media_poll` applies only stages of the active
-request). The posting code owns each preload handle and closes it when the preload
-is dropped.
 
 ## Stages
 
