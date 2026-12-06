@@ -75,6 +75,21 @@ when `textview_is_focused()` is false. Scintilla takes focus on its own
 the arrow keys; clicking a control bar button or navigating returns focus with
 `SetFocus`.
 
+`window.c` also answers `WM_NOTIFY` with `textview_handle_notify(lp)`. Only
+input the pane reports as *not consumed by Scintilla* is dispatched, and the
+only notification that means that is `SCN_KEY` (`ch` = the key code): a key with
+no entry in Scintilla's key map (`w`, `a`, `s`, `d`, `o`, `+`, `f`, ...) runs
+its binding as if the window had the focus. Consumed input - caret movement,
+scrolling, typing (`SCN_CHARADDED`, `SCN_MODIFIED`, `SCN_UPDATEUI`, `SCN_ZOOM`)
+- never reaches `input_handle_key()`. The other input notifications exist only
+when the pane uses the feature behind them (sensitive margins, hotspots,
+indicators, call tips, autocompletion or user lists, a dwell time), and the pane
+uses none of them, so they are ignored.
+
+Stock Scintilla sends `SCN_KEY` on GTK only; `src/external/scintilla/src/win32/ScintillaWin.cxx`
+is patched so `ScintillaWin::KeyMessage` calls `NotifyKey(wParam, modifiers)`
+before passing an unconsumed key to `DefWindowProc`.
+
 ## Build
 
 `build.bat` links `src/external/scintilla/lib/scintilla.lib`, building it with

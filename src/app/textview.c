@@ -9,6 +9,7 @@
 #include "../external/scintilla/include/Scintilla.h"
 
 #include "window.h"
+#include "input.h"
 #include "config.h"
 #include "util.h"
 
@@ -200,6 +201,29 @@ bool textview_is_showing(void)
 bool textview_is_focused(void)
 {
     return g_edit && IsWindow(g_edit) && GetFocus() == g_edit;
+}
+
+/* -------------------------- input the pane does not consume ---------------- */
+
+/* Scintilla posts WM_NOTIFY for keys it did not handle: ch holds the key code,
+   modifiers the Scintilla modifier bits. Every other notification reports input
+   the pane acted on (SCN_CHARADDED, SCN_DOUBLECLICK, SCN_MODIFIED, SCN_ZOOM)
+   or state it changed itself, and the click notifications that exist
+   (SCN_MARGINCLICK, SCN_HOTSPOT*, SCN_INDICATOR*, SCN_CALLTIPCLICK, dwell,
+   autocompletion, user lists) need sensitive margins, hotspots, indicators,
+   call tips or completion lists - none of which this pane uses. */
+bool textview_handle_notify(LPARAM lp)
+{
+    const SCNotification* n = (const SCNotification*)lp;
+    if (!n || (HWND)(intptr_t)n->nmhdr.hwndFrom != g_edit) return false;
+
+    switch (n->nmhdr.code) {
+        case SCN_KEY:
+            input_handle_key(n->ch);
+            return true;
+        default:
+            return false;
+    }
 }
 
 void textview_shutdown(void)

@@ -269,6 +269,36 @@ static void t11_10_documents_with_nul_bytes(void)
                     "a\0b\n", 4);
 }
 
+/* -------------------------------------------------------------- T11.11 */
+
+/* The focused pane receives the keystrokes. The ones Scintilla consumes itself
+   (arrows move the caret) stay there; the ones it does not are reported to the
+   parent as SCN_KEY and run the bindings like a key pressed on the window. */
+static void t11_11_keys_the_pane_does_not_consume(void)
+{
+    Frame* f = test_scene("notes.txt", 640, 400);
+
+    HWND pane = test_textview_handle();
+    if (!pane) { test_close_scene(f); return; }
+
+    test_textview_focus();
+    if (!textview_is_focused()) { test_close_scene(f); return; }
+
+    int next_before = test_input_command_exec_count(CMD_NEXT);
+    int pan_before  = test_input_command_exec_count(CMD_PAN_RIGHT);
+
+    SendMessageW(pane, WM_KEYDOWN, (WPARAM)VK_RIGHT, 0);
+    expect(test_input_command_exec_count(CMD_NEXT) == next_before,
+           "an arrow key the pane consumed reached the application");
+
+    SendMessageW(pane, WM_KEYDOWN, (WPARAM)'D', 0);
+    expect(test_input_command_exec_count(CMD_PAN_RIGHT) == pan_before + 1,
+           "a key the pane did not consume never reached the application");
+
+    test_textview_clear_focus();
+    test_close_scene(f);
+}
+
 const Test phase11_tests[] = {
     { "T11.1", "pane shown for a text media",        t11_1_pane_shown },
     { "T11.2", "pane covers the media area",         t11_2_pane_covers_the_media_area },
@@ -280,5 +310,6 @@ const Test phase11_tests[] = {
     { "T11.8", "a .txt that is not text",            t11_8_txt_that_is_not_text },
     { "T11.9", "empty text and a resize",            t11_9_empty_text_and_resize },
     { "T11.10", "NUL bytes stay in the document",    t11_10_documents_with_nul_bytes },
+    { "T11.11", "keys the pane does not consume",    t11_11_keys_the_pane_does_not_consume },
     { NULL, NULL, NULL }
 };

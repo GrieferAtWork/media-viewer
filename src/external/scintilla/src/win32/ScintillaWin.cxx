@@ -645,6 +645,7 @@ class ScintillaWin :
 	int GetCtrlID() override;
 	void NotifyParent(NotificationData scn) override;
 	void NotifyDoubleClick(Point pt, KeyMod modifiers) override;
+	void NotifyKey(int key, KeyMod modifiers);
 	std::unique_ptr<CaseFolder> CaseFolderForEncoding() override;
 	std::string CaseMapString(const std::string &s, CaseMapping caseMapping) override;
 	void Copy() override;
@@ -1971,6 +1972,13 @@ sptr_t ScintillaWin::KeyMessage(unsigned int iMessage, uptr_t wParam, sptr_t lPa
 									     altDown),
 							     &lastKeyDownConsumed);
 			if (!ret && !lastKeyDownConsumed) {
+				// No key map entry matched: the key is not consumed here, so the
+				// container is told about it (SCN_KEY) before it goes to the
+				// default window procedure.
+				NotifyKey(static_cast<int>(wParam),
+				          ModifierFlags(KeyboardIsKeyDown(VK_SHIFT),
+				                      KeyboardIsKeyDown(VK_CONTROL),
+				                      altDown));
 				return ::DefWindowProc(MainHWND(), iMessage, wParam, lParam);
 			}
 			break;
@@ -2795,6 +2803,14 @@ void ScintillaWin::NotifyParent(NotificationData scn) {
 	scn.nmhdr.idFrom = GetCtrlID();
 	::SendMessage(::GetParent(MainHWND()), WM_NOTIFY,
 	              GetCtrlID(), reinterpret_cast<LPARAM>(&scn));
+}
+
+void ScintillaWin::NotifyKey(int key, KeyMod modifiers) {
+	NotificationData scn = {};
+	scn.nmhdr.code = Notification::Key;
+	scn.ch = key;
+	scn.modifiers = modifiers;
+	NotifyParent(scn);
 }
 
 void ScintillaWin::NotifyDoubleClick(Point pt, KeyMod modifiers) {

@@ -326,6 +326,12 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             touchpad_handle_input((HRAWINPUT)lp);
             return 0;
 
+        case WM_NOTIFY:
+            /* The text pane reports the input it did not consume itself; keys
+               it handled (caret movement, scrolling) never arrive here. */
+            textview_handle_notify(lp);
+            return 0;
+
         case WM_KEYDOWN:
             /* A focused text pane takes the keystroke itself: the application
                does not see it, so navigation never fights the caret. */

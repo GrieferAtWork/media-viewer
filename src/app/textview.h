@@ -28,12 +28,17 @@
 
     The pane is created on the first text media and destroyed with the window.
     It is never given focus by the application: focus arrives when the user
-    clicks it, and every keystroke that reaches the application while it is
-    focused is skipped.
+    clicks it. Keystrokes the pane consumes itself (caret movement) never reach
+    the application; the ones it does not are reported by WM_NOTIFY/SCN_KEY and
+    run the usual bindings.
     -------------------------------------------------------------------------- */
 
 /* Replace the pane's document. false when the pane could not be created. */
 bool textview_set_text(const TextDoc* doc);
+
+/* A WM_NOTIFY sent by the pane: keys Scintilla did not consume are dispatched
+   like a WM_KEYDOWN of the main window. true when the notification was used. */
+bool textview_handle_notify(LPARAM lp);
 
 /* True while the pane holds a document, shown or not. */
 bool textview_has_document(void);

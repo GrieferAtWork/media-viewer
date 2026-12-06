@@ -20,7 +20,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | 8 | T8.1 – T8.77 | GIF, APNG and icon parsing and playback: geometry, frame and loop counts, frame order and delays, compositing, disposal, blending, transparency, interlacing, local palettes, GIF87a, malformed chunks, cancellation, streaming, the clock, seek bar, residency, non-seekable handles, forever-delay icon frames |
 | 9 | T9.1 – T9.9 | SVG: nanosvg parsing, the raster a paint asks for, zoom geometry of the raster, one scratch buffer per item, viewBox scaling, malformed files, wheel zoom, a window with no media area, the zoom cap the rasterizer imposes |
 | 10 | T10.1 – T10.18 | the Explorer view-order: pattern filtering, lazy growth and resolved flags, the closed order, deleted siblings, loop boundaries, "Show in Explorer", the enumeration thread's exit, neighbours while the order grows, a closed window stopping the enumeration; and the seed files: reading, writing, the file name, the `--vo-seed` arguments, the session-end restart and the config saved with it |
-| 11 | T11.1 – T11.10 | the text pane: it appears for a `.txt` media and covers the media area, line endings and encodings decode into one document, a focused pane keeps the keystrokes, the pane hides when the media changes, navigation across a text item, a `.txt` that is not text, empty text and a resize, documents that contain NUL bytes |
+| 11 | T11.1 – T11.11 | the text pane: it appears for a `.txt` media and covers the media area, line endings and encodings decode into one document, a focused pane keeps the keystrokes it consumes, the pane hides when the media changes, navigation across a text item, a `.txt` that is not text, empty text and a resize, documents that contain NUL bytes, keys the pane does not consume reach the bindings |
 
 ## Phase 0 utility tests in detail
 
@@ -239,6 +239,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T11.8 | a PNG header under a `.txt` name is not displayed as text, no pane is showing, and the media carries an error text |
 | T11.9 | an empty `.txt` displays as a one-line document and the pane survives a resize to 300x240 and back to 640x400 |
 | T11.10 | `text_utf8_nul.txt` and `text_utf16le_nul.txt` both yield the 4-byte document `a` NUL `b` LF: the pane's length, not a terminator, bounds it |
+| T11.11 | with focus in the pane, `WM_KEYDOWN VK_RIGHT` sent to the pane window runs no command (Scintilla consumes it for the caret), while `WM_KEYDOWN 'D'` sent to it runs the pan binding through the pane's `SCN_KEY` notification |
 
 ## Assertion notes
 
