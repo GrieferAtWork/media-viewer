@@ -1,7 +1,21 @@
-# Still-image decoders (`src/app/image.c`, `dec_stb.c`, `dec_png.c`, `dec_jpeg.c`, `dec_gif.c`)
+# Decoders (`src/app/image.c`, `dec_stb.c`, `dec_png.c`, `dec_jpeg.c`, `dec_gif.c`)
 
 Every decoder ends in the same shape, so nothing downstream knows or cares which
 format the pixels came from.
+
+## The byte source (`src/app/stream.c`)
+
+A media file is opened exactly once. The type probe opens it and keeps the handle;
+`source_open` moves that handle into a `ByteSource` (the probe's field becomes NULL)
+and rewinds it to byte 0 when the handle is a disk file. The 64 head bytes the probe
+read sit in front of the stream, so a handle that cannot be re-wound - a pipe, a
+character device - still reads from the beginning in a single pass. `GetFileType` on
+the CRT handle is checked once by `source_open` and kept in `ByteSource.seekable`;
+`source_seek`, `source_pos` and the `LoaderInfo.can_seek` flag follow from it. `source_read`, `source_skip`, `source_seek` and `source_pos` are the only ways
+a decoder touches the file, and the decoder's `close` closes the handle.
+
+Decoders report faults without the file name; the caller that owns the request
+prefixes it (`failed to read "<path>": <decoder message>`).
 
 ## The decoded image
 
@@ -29,27 +43,30 @@ releasing whatever it held,
 buffer, `image_byte_count()` is `w*h*4`. There is no maximum size: everything is
 sized from the decoded dimensions. The struct carries pixels only - no channel
 count, no error string. The reason a decode failed belongs to whoever owns the
-media item.
+media item. `image_live_buffers()` and `image_live_bytes()` count the BGRA
+buffers currently allocated - every `image_alloc`/`image_set` increments, every
+`image_free` decrements - which is how a test measures what a decode is holding.
 
 ## `dec_stb.c` - bmp, tga, psd, ppm, pgm
 
 One `open`/`load`/`first`/`close` set serves all five handlers: stb picks the
 format from the bytes, not from the name.
 
-- `open` widens the path and opens it with `_wfopen` (`file_open_read`), keeping the
-  `FILE*` in the context; no file bytes are read yet. It also remembers the format
-  the probe routed the file to. It reads the header only, through
-  `stbi_info2_from_callbacks`, and reports `width`, `height`, `frames = 1`,
-  `loops = 1` from it. For a PSD it also records where the
+- `open` adopts the probe's `ByteSource` (`src/app/stream.c`) - no path, no second
+  `fopen`. It reads the header only, through `stbi_info2_from_callbacks`, and
+  reports `width`, `height`, `frames = 1`, `loops = 1` from it, plus `can_seek`
+  from the handle. For a PSD it also records where the
   flattened preview plane begins, or 0 when the file has no readable preview - that
   is not an error, the media simply has none.
-- `load` decodes frame 0 (rewinding to the start of the handle with `fseek`). Only
+- `load` decodes frame 0, positioned by `stb_goto` (a rewind when the handle allows
+  it). Only
   PSD carries an embedded preview that this decoder extracts, and it is handed to
   the sink before the main planes are read (see "Embedded previews"). Decoding runs
   through `stbi_load_from_callbacks` on the same handle, so stb streams from it and
-  peak memory is the decoded image only. stb converts every source to 8 bits per
-  channel; its channel out-parameter reports the channel count of the *file*, never
-  the requested one.
+  peak memory is the decoded image only. A handle that cannot be re-wound decodes
+  frame 0 in the pass that follows the header. stb converts every source to 8 bits
+  per channel; its channel out-parameter reports the channel count of the *file*,
+  never the requested one.
 - `first` delivers that frame through `loader_hand_over_frame`, so the buffer moves
   to the caller on the last call and is copied while the caller streams. It reports
   `index = 0`, `delay_ms = 0`.
@@ -58,20 +75,20 @@ format from the bytes, not from the name.
   unit of work even when stb asks for a whole pixel array in one go. A short return
   makes stb report a bad file, but the decoder checks its own cancellation flag
   first: a cancelled decode yields `LOAD_CANCELLED`, no pixels and no error text.
-- Failure: `util_set_error("stb could not decode \"%s\" (%s): %s", path, format,
-  stbi_failure_reason())` - the library's reason is always in the message, and
-  `stbi_info2_from_callbacks` failing on the header gives the same shape with
-  "could not read the header". A decoded size of 0 is a failure too. An unopenable
-  file gives `could not open "%s": %s` with `strerror(errno)`.
-- `close` frees frame 0 (already empty when it was transferred), closes the handle
-  and frees the context. `close` is also the single cleanup path when `open` fails.
+- Failure: `stb could not decode the image: <library reason>`, `stb could not read
+  the header: <library reason>` or `stb decoded the image as WxH`. A handle whose
+  stream ends before the header is read gives the same stb reason.
+- `close` frees frame 0 (already empty when it was transferred), closes the adopted
+  handle and frees the context. `close` is also the single cleanup path when `open`
+  fails.
 
 ## `dec_png.c` - PNG and APNG (libpng)
 
 libpng is linked into the exe; it is the only decoder that produces the PNG
-variants the app must handle. `open` reads the header (`png_read_info`) and reports
-the geometry, plus `frames`/`loops` from `acTL` when the file is animated. The same
-FILE handle stays open in the context and the read structure restarts from it.
+variants the app must handle. `open` adopts the probe's `ByteSource`, reads the
+header (`png_read_info`) and reports the geometry, plus `frames`/`loops` from `acTL`
+when the file is animated and `can_seek` from the handle. The read structure restarts
+from the same handle for each frame.
 Transforms, in the order they matter:
 
 | source | transform | result |
@@ -112,10 +129,14 @@ context's scratch image for a smaller one - and never into a temporary copy.
   delivered frame therefore shows exactly what it drew.
 - `delay_ms` is the fcTL delay rounded to whole milliseconds
   (`(delay_num*1000 + delay_den/2) / delay_den`, 0 when `delay_den` is 0).
-- The stream is sequential. `next` continues from the last frame read; `first` and
-  `seek` rewind - a fresh read structure, the file back at 0, the canvas zeroed -
-  and replay up to the index. An index outside `0..frames-1` fails with
-  `frame N is outside the M frames of "<path>"`.
+- The stream is sequential. `next` continues from the last frame read; `seek`
+  continues forward only while the read structure is open and the canvas holds a
+  frame; otherwise it rewinds - a fresh read structure, the stream back at 0, the
+  canvas zeroed - and replays up to the index.
+  `first` rewinds and replays frame 0. A handle that cannot be re-wound has no `first`
+  rewind and no `seek`: it reports `the frames of a PNG without a re-windable handle
+  cannot be addressed by index`. An index outside `0..frames-1` fails with
+  `frame N is outside the M frames`.
 - A frame whose fcTL is invalid - zero size, a rectangle outside the image, an
   unknown dispose or blend op - fails while that frame is read: `open` succeeds and
   `next`/`seek` fail with libpng's own message.
@@ -128,11 +149,11 @@ context's scratch image for a smaller one - and never into a temporary copy.
 libpng signals errors by `longjmp`. `png_set_error_fn` captures the library's
 message into a heap string through the error pointer, and every guarded block
 enters with `setjmp(png_jmpbuf(png))`. The captured message becomes the error text
-(`libpng could not read the header of "<path>": ...`, or `libpng could not decode
-frame N of "<path>": ...` when a frame fails); `png_release` is the single cleanup
+(`libpng could not read the header: ...`, or `libpng could not decode frame N: ...`
+when a frame fails); `png_release` is the single cleanup
 path for the structure, the info, the handle, frame 0, the canvas, the scratch
 frame, the row table, the disposal snapshot and the context. A header that yields
-zero dimensions is a failure too, reported as `libpng read "<path>" as WxH`.
+zero dimensions is a failure too, reported as `libpng read the image as WxH`.
 
 The read function is the unit of work: each chunk read consults the cancel
 predicate, and each 32-row block before it is read does the same. A cancelled read
@@ -150,11 +171,11 @@ formats the library's message into a heap string and `longjmp`s into that struct
 guarded block enters with `setjmp`, and the same jump path destroys the decompressor,
 frees the scratch rows and empties frame 0.
 
-- `open` opens the handle, installs the cancel predicate, reads the header with
-  `jpeg_read_header` and reports `width`/`height` from the SOF marker, `frames = 1`,
-  `loops = 1`. A header with zero dimensions is a failure, and a
-  predicate that turns true while the header is still arriving yields
-  `LOAD_CANCELLED` with no error text.
+- `open` adopts the probe's `ByteSource`, installs the cancel predicate, reads the
+  header with `jpeg_read_header` and reports `width`/`height` from the SOF marker,
+  `frames = 1`, `loops = 1`, `can_seek` from the handle. A header with zero dimensions
+  is a failure, and a predicate that turns true while the header is still arriving
+  yields `LOAD_CANCELLED` with no error text.
 - The library reads through a source manager with a 4096-byte window over the
   context's handle, so a decode never holds the whole file; the skip callback moves
   the file position when a marker is longer than the window.
@@ -167,39 +188,48 @@ frees the scratch rows and empties frame 0.
 - Cancellation: `fill_input_buffer` returns FALSE and the row loop breaks as soon as
   the predicate is true. The context records the cancellation, no library message is
   recorded, and the call returns `LOAD_CANCELLED` with no pixels and no error text.
-- Failure: `libjpeg could not decode "<path>": <library message>`, or
-  `libjpeg could not read the header of "<path>": ...` when the header itself fails
+- Failure: `libjpeg could not decode the image: <library message>`, or
+  `libjpeg could not read the header: ...` when the header itself fails
   (`the JPEG header is not readable`). A scan that ends early yields no frame: the
   reason is libjpeg's own (`Application transferred too few scanlines` for a file
   cut inside the scan data), and `libjpeg stopped at row R of H` is the fallback
   when the library says nothing.
 - Once frame 0 has been transferred, a further `first` destroys the decompressor,
-  rewinds the handle and reads the header again, so the same file decodes to the
-  same pixels every time. Every failure path closes the decompressor too, so a
-  retry - even on a file whose scan data is unreadable - starts from the top of the
-  file rather than tripping the library's state check.
+  rewinds the stream (a re-windable handle only) and reads the header again, so the
+  same file decodes to the same pixels every time. Every failure path closes the
+  decompressor too, so a retry - even on a file whose scan data is unreadable -
+  starts from the top of the file rather than tripping the library's state check.
 
 ## `dec_gif.c` - GIF
 
-GIF frames are decoded from the open handle on demand onto a `width x height`
+GIF frames are decoded from the adopted handle on demand onto a `width x height`
 canvas, so an animated file never holds more than the canvas plus the frame being
 delivered.
 
 - `open` reads no pixels. It takes the magic (`GIF87a` or `GIF89a`), the logical
   screen, and the global colour table when the packed flag says one exists
-  (`2 << (packed & 7)` entries), then walks the block chain recording one entry per
-  image descriptor: file offset, x/y/w/h, delay, dispose, transparent index, local
-  palette size, interlace flag. A Graphic Control Extension applies to the
-  descriptor that follows it; a `NETSCAPE2.0` extension sets `loops` (0 = forever),
-  which stays 1 without it. `frames` is the number of descriptors found, `loops` the
-  Netscape count. A missing trailer, a zero-sized frame, a frame without any colour table,
-   a minimum LZW code size
-  above 12, or a block byte that is neither an extension nor an image are errors.
+  (`2 << (packed & 7)` entries). A re-windable handle then gets a header-only walk of
+  the block chain, recording one entry per image descriptor: file offset, x/y/w/h,
+  delay, dispose, transparent index, local palette size, interlace flag - `frames` is
+  the number of descriptors found and `can_seek` is true. A handle that cannot be
+  re-wound stops at the first image descriptor: `frames` is 0, `can_seek` is false,
+  and the descriptor, its delay/dispose/transparent values and its palette are held in
+  the context. A Graphic Control Extension applies to the descriptor that follows it;
+  a `NETSCAPE2.0` extension sets `loops` (0 = forever), which stays 1 without it.
+  A missing trailer, a zero-sized frame, a frame without any colour table, a minimum
+  LZW code size above 12, or a block byte that is neither an extension nor an image
+  are errors.
 - A frame is composited by `first` (rewind, paint frame 0), `next` (continue) or
-  `seek` (rewind and paint up to the index). The disposal of the frame already
-  delivered is applied before the next one is painted: 2 clears that frame's rect,
-  3 restores the canvas snapshot taken before it was painted. The frame then paints
-  over the canvas, so a delivered frame shows exactly what it drew.
+  `seek`. `seek` walks forward when the index is at or after the cursor; when it is
+  behind and the frame covers the whole screen with opaque pixels and dispose is not
+  "restore", the frame is read on its own - nothing painted earlier survives -
+  otherwise the stream rewinds and paints up to the index. For a non-re-windable handle `first`
+  decodes the frame at the cursor and `next` decodes the following descriptor; `seek`
+  answers `LOAD_ERROR` with `the frames of a GIF without a re-windable handle cannot
+  be addressed by index`. The disposal of the frame already delivered is applied
+  before the next one is painted: 2 clears that frame's rect, 3 restores the canvas
+  snapshot taken before it was painted. The frame then paints over the canvas, so a
+  delivered frame shows exactly what it drew.
 - LZW runs at `min code size + 1` bits with a 4096-entry dictionary, reading
   sub-blocks until the terminator. A clear code resets the dictionary, an
   end-of-information code ends the frame, and a code equal to the next free entry
@@ -208,17 +238,18 @@ delivered.
   are looked up in the frame's own palette when it carries one, otherwise the global
   one; an index beyond the table clamps to the last entry. An interlaced frame walks
   its rows in pass order 0,4,2,6,1,3,5,7. A transparent index writes nothing and
-  leaves the canvas beneath it.
+  leaves the canvas beneath it. Once a frame's pixels are complete its remaining
+  sub-blocks are consumed, so a sequential cursor lands on the next block marker.
 - `gif_deliver` copies the canvas to the caller and sets `has_alpha` from the
   delivered pixels; frame 0 is handed over with `loader_hand_over_frame`, so a
   streaming caller keeps the loop buffer and a caching caller takes it.
 - Cancellation is checked at every byte and every sub-block read: `open`, `first`,
   `next` and `seek` all return `LOAD_CANCELLED` with no error text as soon as the
   predicate is true.
-- Failure messages name the file and the part that broke: `the screen descriptor of
-  "<path>" is truncated`, `the GIF "<path>" declares a 0x5 screen`, `the frame in the GIF "<path>" has no color table`,
-  `frame N of the GIF "<path>" has no image descriptor`, `the GIF frame data of
-  "<path>" ends after P of Q pixels (LZW code size N)`.
+- Failure messages name the part that broke: `the screen descriptor is truncated`,
+  `the GIF declares a 0x5 screen`, `the GIF frame has no color table`,
+  `frame N has no image descriptor`, `the frame data ends after P of Q pixels
+  (LZW code size N)`, `the media stream is closed`.
 
 ## Embedded previews
 

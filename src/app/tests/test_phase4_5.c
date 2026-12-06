@@ -52,7 +52,16 @@ static LoadStatus open_fixture(const char* fixture, bool streaming,
     memset(info, 0, sizeof(*info));
     *ctx = NULL;
 
-    LoadStatus st = l->open(path, &probe, &opts, cancel, cookie, ctx, info);
+    ByteSource src;
+    if (!source_open(&probe, &src)) {
+        expect(false, "the stream of %s could not be opened: %s",
+               fixture, util_last_error());
+        mediatype_probe_free(&probe);
+        free(path);
+        return LOAD_ERROR;
+    }
+
+    LoadStatus st = l->open(&src, &opts, cancel, cookie, ctx, info);
 
     if (loader) *loader = l;
     mediatype_probe_free(&probe);
@@ -127,15 +136,17 @@ static void t4_16_open_reports_geometry_without_pixels(void)
         l->close(ctx);
     }
 
-    /* A file that does not exist fails at open, with the reason in the slot. */
+    /* A handler with no stream behind it fails at open, with the reason in the
+       error slot. */
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
     memset(&info, 0, sizeof(info));
-    expect(loader_find_format(FMT_BMP)->open("build\\selftest\\media\\no_such_file.bmp",
-                                            NULL, NULL, NULL, NULL, &ctx, &info) == LOAD_ERROR,
-           "opening a missing file is not reported as an error");
+    ByteSource dead;
+    memset(&dead, 0, sizeof(dead));
+    expect(loader_find_format(FMT_BMP)->open(&dead, NULL, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+           "opening a handler with no stream is not reported as an error");
     expect(ctx == NULL, "open handed out a context it could not back");
-    expect(util_last_error() && util_last_error()[0], "opening a missing file set no error text");
+    expect(util_last_error() && util_last_error()[0], "a closed stream set no error text");
 }
 
 /* ------------------------------------------------- T4.17 last_call transfers */
@@ -463,11 +474,11 @@ static bool seq_frame(SeqCtx* c, int index, Image* out)
     return true;
 }
 
-static LoadStatus seq_open(const char* path, const MediaProbe* probe, const LoaderOptions* opts,
+static LoadStatus seq_open(ByteSource* src, const LoaderOptions* opts,
                            CancelCheckFn cancel, void* cookie,
                            LoaderCtx** ctx, LoaderInfo* info)
 {
-    (void)path; (void)probe; (void)cancel; (void)cookie;
+    (void)src; (void)cancel; (void)cookie;
 
     SeqCtx* c = (SeqCtx*)heap_alloc_zero(sizeof(SeqCtx));
     if (!c) return LOAD_ERROR;
@@ -605,7 +616,7 @@ static void t4_21_a_frame_sequence_ends_with_load_end(void)
     LoaderInfo info;
     LoaderOptions opts; opts.stream_frames = true;
 
-    expect(g_seq_loader.open("", NULL, &opts, NULL, NULL, &ctx, &info) == LOAD_OK,
+    expect(g_seq_loader.open(NULL, &opts, NULL, NULL, &ctx, &info) == LOAD_OK,
            "the sequence handler could not open");
     expect(info.frames == 3 && info.loops == 2, "the sequence reports %d frames and %d loops",
            info.frames, info.loops);
@@ -721,7 +732,7 @@ static void t4_22_the_sink_owns_what_it_is_handed(void)
     expect(g_sink_calls == 0, "the PNG decoder fired the thumbnail sink %d times", g_sink_calls);
     l->close(ctx);
 
-    if (g_seq_loader.open("", NULL, NULL, NULL, NULL, &ctx, &info) != LOAD_OK) return;
+    if (g_seq_loader.open(NULL, NULL, NULL, NULL, &ctx, &info) != LOAD_OK) return;
     g_sink_calls = 0;
     expect(g_seq_loader.load(ctx, sink_adopt, NULL, NULL, NULL) == LOAD_OK,
            "the sequence handler's load failed");
@@ -738,7 +749,7 @@ static void t4_22_the_sink_owns_what_it_is_handed(void)
     g_seq_loader.close(ctx);
 
     /* A sink that frees what it is handed leaks nothing either. */
-    if (g_seq_loader.open("", NULL, NULL, NULL, NULL, &ctx, &info) == LOAD_OK) {
+    if (g_seq_loader.open(NULL, NULL, NULL, NULL, &ctx, &info) == LOAD_OK) {
         g_sink_calls = 0;
         g_seq_loader.load(ctx, sink_free, NULL, NULL, NULL);
         expect(g_sink_calls == 1, "the freeing sink was not called");

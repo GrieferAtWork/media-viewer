@@ -62,15 +62,16 @@ typedef struct JpegSource {
 } JpegSource;
 
 typedef struct JpegCtx {
-    char*         path;
-    FILE*         file;
+    ByteSource      src;           /* the handle the probe opened              */
+    bool            sequential;    /* the handle cannot be re-wound            */
     struct jpeg_decompress_struct jpeg;
     JpegErr       err;
-    JpegSource    src;
+    JpegSource    io;
 
     int           w, h;            /* geometry from the SOF marker              */
     bool          streaming;
     bool          jpeg_open;       /* true: a decompressor structure is live    */
+    bool          stream_started;  /* the handle has been read past byte 0      */
 
     CancelCheckFn cancel;          /* the predicate of the call in progress     */
     void*         cancel_cookie;
@@ -124,7 +125,7 @@ static boolean jpeg_fill_input(j_decompress_ptr cinfo)
         c->cancelled = true;
         return FALSE;
     }
-    size_t n = fread(s->buffer, 1, sizeof s->buffer, c->file);
+    size_t n = source_read(&c->src, s->buffer, sizeof s->buffer);
     s->pub.next_input_byte = s->buffer;
     s->pub.bytes_in_buffer = n;
     return n != 0;
@@ -141,7 +142,7 @@ static void jpeg_skip_input(j_decompress_ptr cinfo, long num_bytes)
     }
     num_bytes -= (long)s->pub.bytes_in_buffer;
     s->pub.bytes_in_buffer = 0;
-    fseek(s->ctx->file, (long)num_bytes, SEEK_CUR);
+    source_skip(&s->ctx->src, (size_t)num_bytes);
 }
 
 /* The handle is the context's, so the source manager has nothing to close. */
@@ -187,10 +188,9 @@ static void jpeg_release(JpegCtx* c)
     if (c->jpeg_open) jpeg_destroy_decompress(&c->jpeg);
     free(c->scratch);
     free(c->exif);
-    if (c->file) fclose(c->file);
+    source_close(&c->src);
     image_free(&c->frame0);
     free(c->message);
-    free(c->path);
     free(c);
 }
 
@@ -198,9 +198,11 @@ static void jpeg_release(JpegCtx* c)
    byte source, read the header. The caller guards this with setjmp. */
 static bool jpeg_stream_start(JpegCtx* c)
 {
+    bool restart = c->stream_started;
+    c->stream_started = true;
     jpeg_end_stream(c);
-    if (fseek(c->file, 0, SEEK_SET) != 0) {
-        error_set(&c->message, "could not rewind \"%s\"", c->path);
+    if (restart && !source_seek(&c->src, 0)) {
+        error_set(&c->message, "the JPEG stream cannot be rewound");
         return false;
     }
 
@@ -212,13 +214,13 @@ static bool jpeg_stream_start(JpegCtx* c)
     c->jpeg.err = (struct jpeg_error_mgr*)&c->err;
     jpeg_create_decompress(&c->jpeg);
 
-    c->src.ctx                   = c;
-    c->src.pub.init_source       = jpeg_init_source;
-    c->src.pub.fill_input_buffer = jpeg_fill_input;
-    c->src.pub.skip_input_data   = jpeg_skip_input;
-    c->src.pub.resync_to_restart = jpeg_resync_to_restart;
-    c->src.pub.term_source       = jpeg_term_source;
-    c->jpeg.src = (struct jpeg_source_mgr*)&c->src;
+    c->io.ctx                   = c;
+    c->io.pub.init_source       = jpeg_init_source;
+    c->io.pub.fill_input_buffer = jpeg_fill_input;
+    c->io.pub.skip_input_data   = jpeg_skip_input;
+    c->io.pub.resync_to_restart = jpeg_resync_to_restart;
+    c->io.pub.term_source       = jpeg_term_source;
+    c->jpeg.src = (struct jpeg_source_mgr*)&c->io;
 
     c->jpeg_open = true;
 
@@ -500,7 +502,7 @@ static int jpeg_preview_from_exif(JpegCtx* c, Image* out,
 
 static void jpeg_report_failure(const JpegCtx* c)
 {
-    util_set_error("libjpeg could not decode \"%s\": %s", c->path,
+    util_set_error("libjpeg could not decode the image: %s",
                    c->message ? c->message : "unknown error");
 }
 
@@ -600,38 +602,25 @@ static int jpeg_frame0(JpegCtx* c, CancelCheckFn cancel, void* cancel_cookie)
     return 1;
 }
 
-LoadStatus dec_jpeg_open(const char* path, const MediaProbe* probe,
-                         const LoaderOptions* opts,
+LoadStatus dec_jpeg_open(ByteSource* src, const LoaderOptions* opts,
                          CancelCheckFn cancel, void* cancel_cookie,
                          LoaderCtx** ctx_out, LoaderInfo* info)
 {
-    (void)probe;                  /* the registry already matched the format  */
-    if (!path || !ctx_out) return LOAD_ERROR;
-    if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
-
-    FILE* file = file_open_read(path);
-    if (!file) {
-        util_set_error("could not open \"%s\": %s", path, strerror(errno));
+    if (!src || !src->file || !ctx_out) {
+        util_set_error("the media stream is closed");
         return LOAD_ERROR;
     }
+    if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
     JpegCtx* c = (JpegCtx*)heap_alloc_zero(sizeof(JpegCtx));
     if (!c) {
-        fclose(file);
-        util_set_error("out of memory for the libjpeg context of \"%s\"", path);
+        util_set_error("out of memory for the libjpeg context");
         return LOAD_ERROR;
     }
 
-    c->path      = heap_strdup(path);
-    if (!c->path) {
-        fclose(file);
-        free(c);
-        util_set_error("out of memory for the libjpeg context of \"%s\"", path);
-        return LOAD_ERROR;
-    }
-
-    c->file      = file;
-    c->streaming = opts ? opts->stream_frames : true;
+    c->src        = *src;
+    c->sequential = !source_seek(&c->src, 0);
+    c->streaming  = opts ? opts->stream_frames : true;
     image_init(&c->frame0);
 
     /* The cancel predicate is installed before the first read. */
@@ -641,8 +630,8 @@ LoadStatus dec_jpeg_open(const char* path, const MediaProbe* probe,
     if (setjmp(c->err.jump)) {
         LoadStatus st = c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;
         if (st == LOAD_ERROR)
-            util_set_error("libjpeg could not read the header of \"%s\": %s",
-                           path, c->message ? c->message : "unknown error");
+            util_set_error("libjpeg could not read the header: %s",
+                           c->message ? c->message : "unknown error");
         jpeg_release(c);
         return st;
     }
@@ -652,8 +641,8 @@ LoadStatus dec_jpeg_open(const char* path, const MediaProbe* probe,
             jpeg_release(c);
             return LOAD_CANCELLED;
         }
-        util_set_error("libjpeg could not read the header of \"%s\": %s",
-                       path, c->message ? c->message : "unknown error");
+        util_set_error("libjpeg could not read the header: %s",
+                       c->message ? c->message : "unknown error");
         jpeg_release(c);
         return LOAD_ERROR;
     }
@@ -663,6 +652,7 @@ LoadStatus dec_jpeg_open(const char* path, const MediaProbe* probe,
         info->height            = c->h;
         info->frames            = 1;      /* a JPEG carries one image        */
         info->loops             = 1;
+        info->can_seek          = !c->sequential;
     }
 
     *ctx_out = (LoaderCtx*)c;
@@ -710,7 +700,7 @@ LoadStatus dec_jpeg_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo
     }
 
     if (!loader_hand_over_frame(out, &c->frame0, last_call, c->streaming)) {
-        util_set_error("out of memory for the first frame of \"%s\"", c->path);
+        util_set_error("out of memory for the first frame");
         return LOAD_ERROR;
     }
     if (!image_is_valid(&c->frame0)) c->frame0_released = true;

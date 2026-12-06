@@ -12,6 +12,7 @@
 #include "util.h"
 #include "image.h"
 #include "mediatype.h"
+#include "stream.h"
 
 /* --------------------------------------------------------------------------
    The PNG decoder: libpng, always delivering 8-bit BGRA.
@@ -42,8 +43,8 @@
 #define PNG_ROW_BLOCK 32
 
 typedef struct PngCtx {
-    char*         path;
-    FILE*         file;
+    ByteSource    src;           /* the handle the probe opened               */
+    bool          sequential;    /* the handle cannot be re-wound            */
     png_structp   png;
     png_infop     info;
 
@@ -98,7 +99,7 @@ static void png_warn(png_structp png, png_const_charp message)
 static void png_read_bytes(png_structp png, png_bytep out, png_size_t count)
 {
     PngCtx* c = (PngCtx*)png_get_io_ptr(png);
-    if (!c || !c->file) {
+    if (!c) {
         png_error(png, "the PNG stream is closed");
         return;
     }
@@ -108,7 +109,7 @@ static void png_read_bytes(png_structp png, png_bytep out, png_size_t count)
         png_error(png, "the PNG load was cancelled");
         return;
     }
-    if (count && fread(out, 1, count, c->file) != count)
+    if (count && source_read(&c->src, out, count) != count)
         png_error(png, "Read Error");   /* libpng's own wording for a short read */
 }
 
@@ -116,14 +117,13 @@ static void png_release(PngCtx* c)
 {
     if (!c) return;
     if (c->png) png_destroy_read_struct(&c->png, &c->info, NULL);
-    if (c->file) fclose(c->file);
+    source_close(&c->src);
     image_free(&c->frame0);
     image_free(&c->canvas);
     image_free(&c->scratch);
     free(c->rows);
     free(c->restore);
     free(c->message);
-    free(c->path);
     free(c);
 }
 
@@ -132,7 +132,7 @@ static void png_release(PngCtx* c)
 static void png_stream_start(PngCtx* c)
 {
     if (c->png) png_destroy_read_struct(&c->png, &c->info, NULL);
-    if (c->file) fseek(c->file, 0, SEEK_SET);
+    source_seek(&c->src, 0);
 
     c->png = png_create_read_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
     if (!c->png) { c->info = NULL; return; }
@@ -168,7 +168,7 @@ static bool png_read_header(PngCtx* c, LoaderInfo* info)
 #endif
 
     if (c->w <= 0 || c->h <= 0) {
-        util_set_error("libpng read \"%s\" as %dx%d", c->path, c->w, c->h);
+        util_set_error("libpng read the image as %dx%d", c->w, c->h);
         return false;
     }
 
@@ -241,7 +241,7 @@ static bool png_snapshot_rect(PngCtx* c, int x, int y, int w, int h)
         c->restore = (unsigned char*)heap_alloc(need);
         if (!c->restore) {
             c->restore_cap = 0;
-            util_set_error("out of memory for the disposal buffer of \"%s\"", c->path);
+            util_set_error("out of memory for the disposal buffer");
             return false;
         }
         c->restore_cap = need;
@@ -330,7 +330,7 @@ static int png_paint(PngCtx* c, int index)
     if (!c->stream_open) {
         png_stream_start(c);
         if (!c->png) {
-            util_set_error("libpng could not create a read structure for \"%s\"", c->path);
+            util_set_error("libpng could not create a read structure");
             return 0;
         }
         c->stream_open = true;
@@ -355,7 +355,7 @@ static int png_paint(PngCtx* c, int index)
 
     Image* picture = png_picture(c);
     if (!image_reuse(picture, c->w, c->h)) {
-        util_set_error("out of memory for the canvas of \"%s\"", c->path);
+        util_set_error("out of memory for the canvas");
         return 0;
     }
     if (!c->rows) {
@@ -376,8 +376,7 @@ static int png_paint(PngCtx* c, int index)
 
     if (!whole) {
         if (!image_reuse(&c->scratch, (int)fw, (int)fh)) {
-            util_set_error("out of memory for frame %d of \"%s\"",
-                           index - c->first_visible, c->path);
+            util_set_error("out of memory for frame %d", index - c->first_visible);
             return 0;
         }
         frame = &c->scratch;
@@ -410,8 +409,8 @@ static bool png_composite_frames(PngCtx* c, int index)
         int r = png_paint(c, c->cursor + 1);
         if (r == 1) { ++c->cursor; continue; }
         if (r == 0 && c->message)
-            util_set_error("libpng could not decode frame %d of \"%s\": %s",
-                           c->cursor + 1 - c->first_visible, c->path, c->message);
+            util_set_error("libpng could not decode frame %d: %s",
+                           c->cursor + 1 - c->first_visible, c->message);
         return false;
     }
     return true;
@@ -419,6 +418,7 @@ static bool png_composite_frames(PngCtx* c, int index)
 
 static void png_rewind(PngCtx* c)
 {
+    if (c->sequential) return;    /* the walk continues where the stream is */
     c->cursor        = -1;
     c->stream_open   = false;
     c->restore_valid = false;
@@ -441,35 +441,24 @@ static bool png_deliver(PngCtx* c, Image* out)
 
 /* --------------------------------------------------------------- entry points */
 
-LoadStatus dec_png_open(const char* path, const MediaProbe* probe,
-                        const LoaderOptions* opts,
+LoadStatus dec_png_open(ByteSource* src, const LoaderOptions* opts,
                         CancelCheckFn cancel, void* cancel_cookie,
                         LoaderCtx** ctx_out, LoaderInfo* info)
 {
-    (void)probe;
-    if (!path || !ctx_out) return LOAD_ERROR;
+    if (!src || !src->file || !ctx_out) {
+        util_set_error("the media stream is closed");
+        return LOAD_ERROR;
+    }
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
-
-    FILE* file = file_open_read(path);
-    if (!file) return LOAD_ERROR;
 
     PngCtx* c = (PngCtx*)heap_alloc_zero(sizeof(PngCtx));
     if (!c) {
-        fclose(file);
-        util_set_error("out of memory for the libpng context of \"%s\"", path);
+        util_set_error("out of memory for the libpng context");
         return LOAD_ERROR;
     }
-
-    c->path      = heap_strdup(path);
-    if (!c->path) {
-        fclose(file);
-        free(c);
-        util_set_error("out of memory for the libpng context of \"%s\"", path);
-        return LOAD_ERROR;
-    }
-
-    c->file      = file;
-    c->streaming = opts ? opts->stream_frames : true;
+    c->src = *src;
+    c->sequential = !source_seek(&c->src, 0);
+    c->streaming  = (opts ? opts->stream_frames : true) && !c->sequential;
     c->cancel    = cancel;
     c->cancel_cookie = cancel_cookie;
     c->cursor    = -1;
@@ -488,8 +477,8 @@ LoadStatus dec_png_open(const char* path, const MediaProbe* probe,
     if (setjmp(png_jmpbuf(c->png))) {
         LoadStatus st = c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;
         if (st == LOAD_ERROR)
-            util_set_error("libpng could not read the header of \"%s\": %s",
-                           path, c->message ? c->message : "unknown error");
+            util_set_error("libpng could not read the header: %s",
+                           c->message ? c->message : "unknown error");
         png_release(c);
         return st;
     }
@@ -499,6 +488,7 @@ LoadStatus dec_png_open(const char* path, const MediaProbe* probe,
         return LOAD_ERROR;
     }
 
+    info->can_seek = !c->sequential;
     *ctx_out = (LoaderCtx*)c;
     return LOAD_OK;
 }
@@ -539,12 +529,12 @@ LoadStatus dec_png_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo*
         return c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;
 
     if (c->frames > 1 && !image_copy(&c->frame0, &c->canvas)) {
-        util_set_error("out of memory for the first frame of \"%s\"", c->path);
+        util_set_error("out of memory for the first frame");
         return LOAD_ERROR;
     }
 
     if (!loader_hand_over_frame(out, &c->frame0, last_call, c->streaming)) {
-        util_set_error("out of memory for the first frame of \"%s\"", c->path);
+        util_set_error("out of memory for the first frame");
         return LOAD_ERROR;
     }
 
@@ -570,8 +560,7 @@ LoadStatus dec_png_next(LoaderCtx* ctx_, Image* inout, FrameInfo* info,
         return c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;
 
     if (!png_deliver(c, inout)) {
-        util_set_error("out of memory for frame %d of \"%s\"",
-                       c->cursor - c->first_visible, c->path);
+        util_set_error("out of memory for frame %d", c->cursor - c->first_visible);
         return LOAD_ERROR;
     }
     if (info) {
@@ -587,10 +576,14 @@ LoadStatus dec_png_seek(LoaderCtx* ctx_, int frame_index, Image* out, FrameInfo*
     PngCtx* c = (PngCtx*)ctx_;
     if (!c || !out) return LOAD_ERROR;
 
+    if (c->sequential) {
+        util_set_error("the frames of a PNG without a re-windable handle "
+                       "cannot be addressed by index");
+        return LOAD_ERROR;
+    }
     int visible = c->frames - c->first_visible;
     if (frame_index < 0 || frame_index >= visible) {
-        util_set_error("frame %d is outside the %d frames of \"%s\"",
-                       frame_index, visible, c->path);
+        util_set_error("frame %d is outside the %d frames", frame_index, visible);
         return LOAD_ERROR;
     }
 
@@ -598,14 +591,20 @@ LoadStatus dec_png_seek(LoaderCtx* ctx_, int frame_index, Image* out, FrameInfo*
     c->cancel_cookie = cancel_cookie;
     c->cancelled     = false;
 
-    /* The stream is sequential: reaching a frame means replaying the ones
-       before it from the start of the file. */
-    png_rewind(c);
-    if (!png_composite_frames(c, frame_index + c->first_visible))
-        return c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;
+    int target = frame_index + c->first_visible;
+
+    if (c->stream_open && image_is_valid(png_picture(c)) && target >= c->cursor) {
+        /* The walk is still running: continue forward from the cursor. */
+        if (target > c->cursor && !png_composite_frames(c, target))
+            return c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;
+    } else {
+        png_rewind(c);
+        if (!png_composite_frames(c, target))
+            return c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;
+    }
 
     if (!png_deliver(c, out)) {
-        util_set_error("out of memory for frame %d of \"%s\"", frame_index, c->path);
+        util_set_error("out of memory for frame %d", frame_index);
         return LOAD_ERROR;
     }
     if (info) {

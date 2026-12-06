@@ -78,22 +78,18 @@ int ui_bar_composite_band(int client_w, int client_h);
 
 void ui_bar_repaint(void);               /* force controls to redraw           */
 
-/* Media state, set by the media model. */
-void  ui_bar_media_loaded(bool loaded);
-void  ui_bar_media_animated(bool animated);
+/* Media state the bar cannot derive from the media model on its own. */
 void  ui_bar_media_has_audio(bool has_audio);
 bool  ui_bar_has_audio(void);          /* true when the media carries an audio track */
 
-/* A new media item: the playing state restarts from the autoplay config. A
-   preview of the same file promoted to the full media is not a new item. */
+/* A new media item: the seek thumb starts at the first frame. */
 void  ui_bar_restart_play_state(void);
 
-/* Play/pause state of the media currently on screen. Only animated media has a
-   playing state: ui_bar_playable() is false for a still image or text, and the
-   toggle then changes nothing. */
+/* Play/pause state of the media currently on screen: playback owns it. Only
+   animated media has a playing state, so ui_bar_playable() is false for a still
+   image or text and the toggle then changes nothing. */
 bool  ui_bar_playable(void);
 bool  ui_bar_playing(void);
-void  ui_bar_set_playing(bool playing);
 bool  ui_bar_toggle_play_pause(void);
 
 /* Seek and volume, tracked by the bar so the controls and the tests agree. A
@@ -101,6 +97,11 @@ bool  ui_bar_toggle_play_pause(void);
 void ui_bar_set_seek_range(int min_pos, int max_pos);
 void ui_bar_set_seek(int pos);
 int  ui_bar_seek_position(void);
+
+/* A notification from the seek track bar. Holding the thumb pauses playback
+   for the length of the drag; TB_ENDTRACK brings the play state back. */
+bool ui_bar_seek_scroll(int request, int position);
+bool ui_bar_volume_scroll(int request, int position);
 void ui_bar_set_volume(int percent);     /* 0..100 */
 int  ui_bar_volume(void);
 

@@ -15,6 +15,7 @@
 #include "stubs.h"
 #include "ui_bar.h"
 #include "ui_menu.h"
+#include "anim.h"
 
 /* ---------------------------------------------------------------- bindings */
 
@@ -111,9 +112,13 @@ void input_execute_command(Command cmd)
             break;
         }
         case CMD_PLAY_PAUSE:
-            /* The bar owns the button state; the clock starts following it in
-               the animation and video phases. */
             ui_bar_toggle_play_pause();
+            break;
+        case CMD_PREV_FRAME:
+            anim_step(-1);
+            break;
+        case CMD_NEXT_FRAME:
+            anim_step(1);
             break;
         case CMD_VOLUME_UP:
             ui_bar_volume_step(UI_BAR_VOLUME_STEP);
@@ -125,8 +130,8 @@ void input_execute_command(Command cmd)
             ui_bar_toggle_mute();
             break;
         default:
-            /* Frame stepping, the settings dialog and the rename popup belong to
-               later phases: their commands are counted, but nothing runs yet. */
+            /* The settings dialog and the rename popup belong to later phases:
+               their commands are counted, but nothing runs yet. */
             break;
     }
 }
@@ -266,25 +271,40 @@ static void input_return_focus_to_window(void)
 bool input_handle_command(int control_id, int notification)
 {
     /* A menu item's id is MENU_COMMAND_BASE + the command: it has no HWND, the
-       id alone decides what runs. A bar control reports its own id; a scroll bar
-       reports SBM_* codes, which dispatch nothing. */
-    Command cmd;
+       id alone decides what runs. A bar button reports its own id. Scroll bars
+       arrive through WM_HSCROLL, not WM_COMMAND. */
     if (control_id >= MENU_COMMAND_BASE) {
-        cmd = (Command)(control_id - MENU_COMMAND_BASE);
+        Command cmd = (Command)(control_id - MENU_COMMAND_BASE);
         if (cmd <= 0 || cmd >= CMD_COUNT) return false;
-    } else {
-        /* A bar button clicks on release. Scroll bars report other codes and
-           carry no command. */
-        if (notification != BN_CLICKED) return false;
-        cmd = ui_bar_command_for_id(control_id);
-        if (cmd == CMD_NONE) return false;
+        input_return_focus_to_window();
+        input_execute_command(cmd);
+        return true;
     }
+
+    if (notification != BN_CLICKED) return false;
+    Command cmd = ui_bar_command_for_id(control_id);
+    if (cmd == CMD_NONE) return false;
 
     /* Whatever was clicked holds the keyboard focus, and the window needs it
        back for the shortcuts to keep working. */
     input_return_focus_to_window();
     input_execute_command(cmd);
     return true;
+}
+
+/* A band slider: the thumb position is the high word of wParam, the request
+   code the low word. The seek bar picks a frame; the volume bar a level. */
+bool input_handle_scroll(int request, int position, HWND control)
+{
+    if (control == ui_bar_control(SLOT_SEEK)) {
+        return ui_bar_seek_scroll(request, position);
+    }
+
+    if (control == ui_bar_control(SLOT_VOLUME)) {
+        return ui_bar_volume_scroll(request, position);
+    }
+
+    return false;
 }
 
 /* ------------------------------------------------------- input injection */

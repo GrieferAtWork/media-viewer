@@ -16,11 +16,11 @@
 
    APNG frames composite onto a canvas. `next` walks the frames in file order
    and `seek` replays the stream from the beginning up to the requested frame;
-   a still image has one frame, so `next` ends immediately.
+   a handle that cannot be re-wound makes `seek` an error. A still image has one
+   frame, so `next` ends immediately.
    -------------------------------------------------------------------------- */
 
-LoadStatus dec_png_open(const char* path, const MediaProbe* probe,
-                        const LoaderOptions* opts,
+LoadStatus dec_png_open(ByteSource* src, const LoaderOptions* opts,
                         CancelCheckFn cancel, void* cancel_cookie,
                         LoaderCtx** ctx, LoaderInfo* info);
 

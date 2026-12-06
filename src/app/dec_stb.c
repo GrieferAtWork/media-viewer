@@ -14,9 +14,10 @@
    The stb decoder: bmp, tga, psd, ppm and pgm.
 
    stb identifies the format from the bytes themselves, so one set of entry
-   points covers every handler that routes to it. The handle opened at "open"
+   points covers every handler that routes to it. The handle the probe opened
    stays in the context: `open` reads the header through it, `load`/`first`
-   decode frame 0 through it, `close` releases it.
+   decode frame 0 through it, `close` releases it. A handle that cannot be re-wound
+    is decoded in one pass at `open`, so its pixels are already in the context.
 
    stb reads bytes through callbacks: every refill is a unit of work at which
    the cancel predicate is consulted. A
@@ -35,7 +36,7 @@
 #define STB_READ_BLOCK 4096
 
 typedef struct StbStream {
-    FILE*         file;
+    ByteSource*   src;
     CancelCheckFn cancel;
     void*         cookie;
     bool          cancelled;
@@ -61,7 +62,7 @@ static int stb_stream_read(void* user, char* data, int size)
         size_t want = (size_t)size - got;
         if (want > STB_READ_BLOCK) want = STB_READ_BLOCK;
 
-        size_t read = fread(data + got, 1, want, s->file);
+        size_t read = source_read(s->src, data + got, want);
         if (read == 0) return (int)got;
         got += read;
     }
@@ -70,12 +71,14 @@ static int stb_stream_read(void* user, char* data, int size)
 
 static void stb_stream_skip(void* user, int n)
 {
-    if (n) fseek(((StbStream*)user)->file, n, SEEK_CUR);
+    if (n) source_skip(((StbStream*)user)->src, (size_t)n);
 }
 
 static int stb_stream_eof(void* user)
 {
-    return feof(((StbStream*)user)->file) ? 1 : 0;
+    StbStream* s = (StbStream*)user;
+    if (s->src->head_pos < s->src->head_len) return 0;
+    return feof(s->src->file) ? 1 : 0;
 }
 
 static const stbi_io_callbacks g_stb_io = {
@@ -83,18 +86,27 @@ static const stbi_io_callbacks g_stb_io = {
 };
 
 typedef struct StbCtx {
-    char*       path;
-    MediaFormat format;      /* the format the probe routed this file to */
-    FILE*       file;        /* left open: stb reads the bytes as it decodes */
-    int         w, h;        /* geometry read from the header */
-    bool        streaming;   /* LoaderOptions.stream_frames: the caller streams frames */
-    Image       frame0;      /* decoded frame 0, owned by the context until handed over */
+    ByteSource    src;           /* the handle the probe opened               */
+    bool          sequential;    /* the handle cannot be re-wound            */
+    int           w, h;          /* geometry read from the header            */
+    bool          streaming;     /* LoaderOptions.stream_frames: the caller streams frames */
+    Image         frame0;        /* decoded frame 0, owned by the context until handed over */
 
     /* PSD only: where Photoshop's flattened preview plane starts. preview_at is
        0 when the file has no readable preview. */
-    long long   preview_at;
-    int         preview_planes;
+    long long     preview_at;
+    int           preview_planes;
 } StbCtx;
+
+/* Move the stream to an absolute offset: forward by skipping, otherwise by
+   re-winding. FALSE when the handle allows neither. */
+static bool stb_goto(StbCtx* c, long long offset)
+{
+    long long here = source_pos(&c->src);
+    if (here == offset) return true;
+    if (here >= 0 && here < offset) return source_skip(&c->src, (size_t)(offset - here));
+    return source_seek(&c->src, offset);
+}
 
 /* -1: cancelled. 0: failed (reason in the thread's last-error slot). 1: frame 0
    is available in c->frame0. */
@@ -104,13 +116,13 @@ static int stb_frame0(StbCtx* c, CancelCheckFn cancel, void* cancel_cookie)
     if (cancel && cancel(cancel_cookie)) return -1;
 
     StbStream s;
-    s.file      = c->file;
+    s.src       = &c->src;
     s.cancel    = cancel;
     s.cookie    = cancel_cookie;
     s.cancelled = false;
 
-    if (fseek(c->file, 0, SEEK_SET) != 0) {
-        util_set_error("could not read \"%s\"", c->path);
+    if (!stb_goto(c, 0)) {
+        util_set_error("the stream cannot be re-wound");
         return 0;
     }
 
@@ -126,13 +138,12 @@ static int stb_frame0(StbCtx* c, CancelCheckFn cancel, void* cancel_cookie)
         return -1;
     }
     if (!px) {
-        util_set_error("stb could not decode \"%s\" (%s): %s", c->path,
-                       mediatype_format_name(c->format), stbi_failure_reason());
+        util_set_error("stb could not decode the image: %s", stbi_failure_reason());
         return 0;
     }
     if (w <= 0 || h <= 0) {
         stbi_image_free(px);
-        util_set_error("stb decoded \"%s\" as %dx%d", c->path, w, h);
+        util_set_error("stb decoded the image as %dx%d", w, h);
         return 0;
     }
 
@@ -150,19 +161,19 @@ static int stb_frame0(StbCtx* c, CancelCheckFn cancel, void* cancel_cookie)
    is therefore not located here. The preview carries no dimensions of its own:
    it uses the image's. */
 
-static bool read_be32(FILE* f, long long* out)
+static bool read_be32(ByteSource* f, long long* out)
 {
     unsigned char b[4];
-    if (fread(b, 1, 4, f) != 4) return false;
+    if (source_read(f, b, 4) != 4) return false;
     *out = ((long long)b[0] << 24) | ((long long)b[1] << 16)
          | ((long long)b[2] << 8)  | (long long)b[3];
     return true;
 }
 
-static bool read_be16(FILE* f, int* out)
+static bool read_be16(ByteSource* f, int* out)
 {
     unsigned char b[2];
-    if (fread(b, 1, 2, f) != 2) return false;
+    if (source_read(f, b, 2) != 2) return false;
     *out = (b[0] << 8) | b[1];
     return true;
 }
@@ -171,13 +182,11 @@ static bool read_be16(FILE* f, int* out)
    cannot be located); that is not an error, the media simply has no preview. */
 static void psd_locate_preview(StbCtx* c, CancelCheckFn cancel, void* cancel_cookie)
 {
-    FILE* f = c->file;
-
     if (cancel && cancel(cancel_cookie)) return;
-    if (fseek(f, 0, SEEK_SET) != 0) return;
+    if (!stb_goto(c, 0)) return;
 
     unsigned char head[26];
-    if (fread(head, 1, 26, f) != 26) return;
+    if (source_read(&c->src, head, 26) != 26) return;
     if (memcmp(head, "8BPS", 4) != 0) return;
 
     int channels   = (head[12] << 8) | head[13];
@@ -195,29 +204,29 @@ static void psd_locate_preview(StbCtx* c, CancelCheckFn cancel, void* cancel_coo
     long long pos = 26;                       /* mode data, resources, reserved */
     for (int section = 0; section < 3; ++section) {
         if (cancel && cancel(cancel_cookie)) return;
-        if (_fseeki64(f, pos, SEEK_SET) != 0) return;
+        if (!stb_goto(c, pos)) return;
         long long len;
-        if (!read_be32(f, &len) || len < 0) return;
+        if (!read_be32(&c->src, &len) || len < 0) return;
         pos += 4 + len;
     }
 
     if (cancel && cancel(cancel_cookie)) return;
-    if (_fseeki64(f, pos, SEEK_SET) != 0) return;
+    if (!stb_goto(c, pos)) return;
 
     int comp;
-    if (!read_be16(f, &comp) || comp != 0) return;    /* RLE: no fixed-length block */
+    if (!read_be16(&c->src, &comp) || comp != 0) return;    /* RLE: no fixed-length block */
 
     long long pixels = ww * hh;
     pos += 2 + pixels * channels;
 
     if (cancel && cancel(cancel_cookie)) return;
-    if (_fseeki64(f, pos, SEEK_SET) != 0) return;
+    if (!stb_goto(c, pos)) return;
 
     long long preview_len;
-    if (!read_be32(f, &preview_len) || preview_len < 6) return;
+    if (!read_be32(&c->src, &preview_len) || preview_len < 6) return;
 
     int preview_comp;
-    if (!read_be16(f, &preview_comp) || preview_comp != 0) return;
+    if (!read_be16(&c->src, &preview_comp) || preview_comp != 0) return;
 
     /* The preview is exactly a whole number of channel planes and nothing else.
        A section whose length does not match `planes * pixels` is some other
@@ -240,11 +249,11 @@ static int psd_preview_image(StbCtx* c, Image* out,
     size_t pixels = (size_t)w * (size_t)h;
 
     if (cancel && cancel(cancel_cookie)) return -1;
-    if (_fseeki64(c->file, c->preview_at, SEEK_SET) != 0) return 0;
+    if (!stb_goto(c, c->preview_at)) return 0;
 
     unsigned char* planes = (unsigned char*)heap_alloc(pixels * (size_t)c->preview_planes);
     if (!planes) {
-        util_set_error("out of memory for the preview of \"%s\"", c->path);
+        util_set_error("out of memory for the preview");
         return 0;
     }
 
@@ -254,15 +263,15 @@ static int psd_preview_image(StbCtx* c, Image* out,
         if (cancel && cancel(cancel_cookie)) { free(planes); return -1; }
         size_t chunk = total - got;
         if (chunk > 8192) chunk = 8192;
-        size_t n = fread(planes + got, 1, chunk, c->file);
-        if (n == 0) { free(planes); util_set_error("the preview of \"%s\" is truncated", c->path); return 0; }
+        size_t n = source_read(&c->src, planes + got, chunk);
+        if (n == 0) { free(planes); util_set_error("the preview is truncated"); return 0; }
         got += n;
     }
 
     unsigned char* bgra = (unsigned char*)heap_alloc(pixels * 4);
     if (!bgra) {
         free(planes);
-        util_set_error("out of memory for the preview of \"%s\"", c->path);
+        util_set_error("out of memory for the preview");
         return 0;
     }
 
@@ -283,69 +292,74 @@ static int psd_preview_image(StbCtx* c, Image* out,
     return 1;
 }
 
-LoadStatus dec_stb_open(const char* path, const MediaProbe* probe,
-                        const LoaderOptions* opts,
+LoadStatus dec_stb_open(ByteSource* src, const LoaderOptions* opts,
                         CancelCheckFn cancel, void* cancel_cookie,
                         LoaderCtx** ctx_out, LoaderInfo* info)
 {
-    (void)probe;
-    if (!path || !ctx_out) return LOAD_ERROR;
+    if (!src || !src->file || !ctx_out) {
+        util_set_error("the media stream is closed");
+        return LOAD_ERROR;
+    }
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
-
-    FILE* file = file_open_read(path);
-    if (!file) return LOAD_ERROR;
 
     StbCtx* c = (StbCtx*)heap_alloc_zero(sizeof(StbCtx));
     if (!c) {
-        fclose(file);
-        util_set_error("out of memory for the stb context of \"%s\"", path);
+        util_set_error("out of memory for the stb context");
         return LOAD_ERROR;
     }
 
-    c->path = heap_strdup(path);
-    if (!c->path) {
-        fclose(file);
-        free(c);
-        util_set_error("out of memory for the stb context of \"%s\"", path);
-        return LOAD_ERROR;
-    }
-
-    c->file      = file;
-    c->format    = probe ? probe->format : FMT_UNKNOWN;
-    c->streaming = opts ? opts->stream_frames : true;
+    c->src        = *src;
+    c->sequential = !source_seek(&c->src, 0);
+    c->streaming  = opts ? opts->stream_frames : true;
     image_init(&c->frame0);
 
-    /* Header only: dimensions and channel count, no pixel data. The stream read
-       consults the cancel predicate, so a cancelled request stops here. */
-    StbStream s;
-    s.file      = file;
-    s.cancel    = cancel;
-    s.cookie    = cancel_cookie;
-    s.cancelled = false;
+    if (c->sequential) {
+        /* A handle that cannot be re-wound is read once: the pixels are decoded
+           together with the header and stay in the context. */
+        int r = stb_frame0(c, cancel, cancel_cookie);
+        if (r == -1) {
+            dec_stb_close((LoaderCtx*)c);
+            return LOAD_CANCELLED;
+        }
+        if (!r) {
+            dec_stb_close((LoaderCtx*)c);
+            return LOAD_ERROR;
+        }
+        c->w = c->frame0.w;
+        c->h = c->frame0.h;
+    } else {
+        /* Header only: dimensions and channel count, no pixel data. The stream
+           read consults the cancel predicate, so a cancelled request stops here. */
+        StbStream s;
+        s.src       = &c->src;
+        s.cancel    = cancel;
+        s.cookie    = cancel_cookie;
+        s.cancelled = false;
 
-    stbi_info_res r = stbi_info2_from_callbacks(&g_stb_io, &s);
-    if (s.cancelled) {
-        dec_stb_close((LoaderCtx*)c);
-        return LOAD_CANCELLED;
-    }
-    if (r.type == STBI_type_unsupported || r.x <= 0 || r.y <= 0) {
-        util_set_error("stb could not read the header of \"%s\" (%s): %s", path,
-                       mediatype_format_name(c->format), stbi_failure_reason());
-        dec_stb_close((LoaderCtx*)c);
-        return LOAD_ERROR;
-    }
+        stbi_info_res r = stbi_info2_from_callbacks(&g_stb_io, &s);
+        if (s.cancelled) {
+            dec_stb_close((LoaderCtx*)c);
+            return LOAD_CANCELLED;
+        }
+        if (r.type == STBI_type_unsupported || r.x <= 0 || r.y <= 0) {
+            util_set_error("stb could not read the header: %s", stbi_failure_reason());
+            dec_stb_close((LoaderCtx*)c);
+            return LOAD_ERROR;
+        }
+        c->w = r.x;
+        c->h = r.y;
 
-    c->w = r.x;
-    c->h = r.y;
-
-    if (c->format == FMT_PSD)
+        /* Photoshop writes a flattened preview after the channel planes; a file
+           without that header layout simply reports no preview. */
         psd_locate_preview(c, cancel, cancel_cookie);
+    }
 
     if (info) {
         info->width             = c->w;
         info->height            = c->h;
         info->frames            = 1;      /* no handler here carries a second frame */
         info->loops             = 1;
+        info->can_seek          = !c->sequential;
     }
 
     *ctx_out = (LoaderCtx*)c;
@@ -360,7 +374,7 @@ LoadStatus dec_stb_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_cookie
 
     /* Photoshop writes a flattened preview after the channel planes: the only
        embedded image an stb format carries. */
-    if (sink && c->format == FMT_PSD) {
+    if (sink) {
         Image thumb; image_init(&thumb);
         int p = psd_preview_image(c, &thumb, cancel, cancel_cookie);
         if (p == -1) return LOAD_CANCELLED;
@@ -386,7 +400,7 @@ LoadStatus dec_stb_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo*
     if (!r)      return LOAD_ERROR;
 
     if (!loader_hand_over_frame(out, &c->frame0, last_call, c->streaming)) {
-        util_set_error("out of memory for the first frame of \"%s\"", c->path);
+        util_set_error("out of memory for the first frame");
         return LOAD_ERROR;
     }
 
@@ -403,7 +417,6 @@ void dec_stb_close(LoaderCtx* ctx_)
     if (!c) return;
 
     image_free(&c->frame0);
-    if (c->file) fclose(c->file);
-    free(c->path);
+    source_close(&c->src);
     free(c);
 }

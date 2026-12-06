@@ -23,11 +23,12 @@ exactly only while that product stays under `SAMPLING_AREA_LIMIT` (1<<54, since
 The config selects the kernel per media kind and direction:
 
 ```c
-scale_method_for(config, is_video, sw, sh, dw, dh)
+scale_method_for(config, source, sw, sh, dw, dh)
 ```
 
-`upscale-image` / `downscale-image` for images, `upscale-video` / `downscale-video`
-for video. An axis that does not change is copied pixel for pixel, so a pair with
+`source` is `SCALE_IMAGE`, `SCALE_ANIMATION` or `SCALE_VIDEO`, and picks the
+`upscale-…`/`downscale-…` pair of that kind. An axis that does not change is
+copied pixel for pixel, so a pair with
 one growing axis selects the upscale kernel and one shrinking axis the downscale
 one; when nothing changes, the pixels are copied (`KERNEL_NEAREST`).
 The .ini spells the kernels `nearest` and `linear`; `linear` means area-average

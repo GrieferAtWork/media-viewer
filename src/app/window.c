@@ -305,6 +305,12 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             input_handle_command((int)LOWORD(wp), (int)HIWORD(wp));
             return 0;
 
+        case WM_HSCROLL:
+            /* A band scroll bar: LOWORD is the request, HIWORD the thumb
+               position, lParam the control's handle. */
+            input_handle_scroll((int)LOWORD(wp), (int)HIWORD(wp), (HWND)lp);
+            return 0;
+
         case WM_MOUSEMOVE:
             /* A pointer on the window keeps the touchpad hook open. */
             request_leave_tracking(hwnd);

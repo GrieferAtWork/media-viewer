@@ -19,6 +19,7 @@
 #include "vieworder.h"
 #include "transform.h"
 #include "scale.h"
+#include "anim.h"
 
 /* --------------------------------------------------------------------------
    One media item at a time: its decoded pixels or the reason it has none.
@@ -98,6 +99,7 @@ static HWND      g_open_btn = NULL;
 
 static CellGrid             g_cells;
 static const unsigned char* g_cells_src;      /* the pixels the grid came from */
+static long long            g_cells_gen;      /* content generation of those pixels */
 static long long            g_cells_zn, g_cells_zd;
 
 static void cells_release(void)
@@ -109,6 +111,7 @@ static void cells_release(void)
     g_cells.x0 = g_cells.y0 = 0;
     g_cells.grid_w = g_cells.grid_h = 0;
     g_cells_src = NULL;
+    g_cells_gen = 0;
     g_cells_zn = g_cells_zd = 0;
 }
 
@@ -149,14 +152,14 @@ static bool cells_for(const Image* im, long long zn, long long zd,
     int w = dx1 - dx0, h = dy1 - dy0;
     if (w <= 0 || h <= 0) { cells_release(); return false; }
 
-    if (g_cells.cells && g_cells_src == im->bgra && g_cells_zn == zn &&
-        g_cells_zd == zd && g_cells.x0 == dx0 && g_cells.y0 == dy0 &&
+    if (g_cells.cells && g_cells_src == im->bgra && g_cells_gen == g_content_gen &&
+        g_cells_zn == zn && g_cells_zd == zd && g_cells.x0 == dx0 && g_cells.y0 == dy0 &&
         g_cells.grid_w == w && g_cells.grid_h == h)
         return true;
 
     CellGrid old = g_cells;
     bool carry = old.cells && g_cells_src == im->bgra &&
-                 g_cells_zn == zn && g_cells_zd == zd;
+                 g_cells_gen == g_content_gen && g_cells_zn == zn && g_cells_zd == zd;
 
     size_t n = (size_t)w * (size_t)h;
     CellGrid fresh;
@@ -178,6 +181,7 @@ static bool cells_for(const Image* im, long long zn, long long zd,
 
     g_cells     = fresh;
     g_cells_src = im->bgra;
+    g_cells_gen = g_content_gen;
     g_cells_zn  = zn;
     g_cells_zd  = zd;
     return true;
@@ -209,11 +213,17 @@ MediaKind    media_kind(void)         { return g_kind; }
 bool         media_can_display(void)  { return g_path && error_get(g_error)[0] == 0; }
 HWND         media_open_button(void)  { return g_open_btn; }
 
-/* A handler walks frames only if it can; a file is animated only if it has
-   more than one of them. */
-bool media_is_animated(void)     { return loader_is_animated(g_loader) && g_frames > 1; }
-int media_frame_count(void)     { return g_frames; }
-int media_loops(void)           { return g_loops; }
+/* Something is on screen: pixels, or the error text that replaced them. */
+bool media_item_present(void)
+{
+    return g_path != NULL || error_get(g_error)[0] != 0;
+}
+
+/* A handler walks frames only if it can; the frame count of a file the loader
+   cannot seek is discovered while it is read, so it starts at 0. */
+bool media_is_animated(void)  { return anim_active(); }
+int  media_frame_count(void)  { return g_frames; }
+int  media_loops(void)        { return g_loops; }
 
 void media_image_size(int* w, int* h)
 {
@@ -242,6 +252,7 @@ static void refine_clear(void);
 void media_clear(void)
 {
     ++g_content_gen;
+    anim_close();                 /* the playback state owns the frame buffers */
     image_free(&g_item);
     error_clear(&g_error);
     error_clear(&g_path);
@@ -256,9 +267,13 @@ void media_clear(void)
     g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
 
     hide_open_button();
+}
 
-    ui_bar_media_loaded(false);
-    ui_bar_media_animated(false);
+/* The frame on screen is new: everything keyed on those pixels is stale. The
+   composite that follows uses the fresh pixels. */
+void media_frame_changed(void)
+{
+    ++g_content_gen;
 }
 
 /* ------------------------------------------------------- request and harvest */
@@ -273,7 +288,6 @@ Request* media_load_request(const char* path)
         media_clear();
         error_set(&g_error, "could not start loading \"%s\": %s",
                   path ? path : "", util_last_error());
-        ui_bar_media_loaded(true);
         return NULL;
     }
 
@@ -290,6 +304,7 @@ static void media_apply_stage(MediaStage* s)
     /* A preview promoted to the full media keeps the view; a different file
        starts from the configured default zoom. */
     bool same_file = g_path && s->path && strcmp(g_path, s->path) == 0;
+    bool was_playing = anim_playing();
 
     media_clear();
 
@@ -306,26 +321,31 @@ static void media_apply_stage(MediaStage* s)
 
     if (!same_file) transform_reset();
 
-    ui_bar_media_loaded(true);
-    ui_bar_media_animated(media_is_animated());
-    /* A promoted preview keeps the playing state. */
+    /* A promoted preview of the same file keeps the playing state. */
     if (!same_file) ui_bar_restart_play_state();
+
+    anim_open(s, &g_item, same_file ? was_playing : config()->autoplay);
 }
 
-/* true when a stage from an active request became the item. Stages of abandoned
-   requests are dropped. */
+/* true when the screen's content changed: a stage became the item, or playback
+   delivered a frame. Stages of abandoned requests are dropped. */
 bool media_poll(void)
 {
+    bool changed = false;
     MediaStage stage;
+
     while (loader_take_stage(&stage)) {
         if (loader_request_is_active(stage.request_id)) {
             media_apply_stage(&stage);
             loader_clear_stage(&stage);
-            return true;
+            changed = true;
+            break;
         }
         loader_clear_stage(&stage);
     }
-    return false;
+
+    if (anim_harvest(&g_item)) changed = true;
+    return changed;
 }
 
 /* Waits for the newest request to reach a final state: loaded, failed or
@@ -376,7 +396,6 @@ bool media_load(const char* path)
 
     if (!path || !path[0]) {
         error_set(&g_error, "no media file was given");
-        ui_bar_media_loaded(true);
         return false;
     }
 
@@ -842,8 +861,11 @@ bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
     bg.rgb[2] = c->media_bg[2];
     bg.tile = dpi_scale(c->checker_tile, window_dpi());
 
-    ScaleKernel kernel = scale_method_for(c, media_kind() == KIND_VIDEO,
-                                         im->w, im->h, view.dw, view.dh);
+    ScaleSource source = SCALE_IMAGE;
+    if (media_kind() == KIND_VIDEO)      source = SCALE_VIDEO;
+    else if (media_is_animated())        source = SCALE_ANIMATION;
+
+    ScaleKernel kernel = scale_method_for(c, source, im->w, im->h, view.dw, view.dh);
 
     /* Averaging source pixels is the only step slow enough to be worth painting
        the nearest sample now and the exact average afterwards. The cell grid is

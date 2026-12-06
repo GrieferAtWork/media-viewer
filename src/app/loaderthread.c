@@ -9,6 +9,7 @@
 #include "util.h"
 #include "mediatype.h"
 #include "window.h"
+#include "anim.h"
 
 /* --------------------------------------------------------------------------
    Posting and consuming requests.
@@ -42,6 +43,8 @@ typedef struct Request {
     RequestStatus   status;
     bool            preview;   /* true: an embedded preview stage was handed over   */
     bool            overlay;   /* true: this decode passed the LOADER_OVERLAY_MS mark */
+    bool            first_frame;  /* true: frame 0 of the media is decodable   */
+    HANDLE          first_event;  /* manual-reset: set when frame 0 is ready   */
     long long       issued_ms; /* when the UI thread posted it                    */
     struct Request* next;      /* link in the pending queue                      */
 } Request;
@@ -101,6 +104,12 @@ static int              g_stage_count = 0;
 void loader_clear_stage(MediaStage* s)
 {
     if (!s) return;
+
+    if (s->ctx) {
+        if (s->loader) s->loader->close(s->ctx);
+        s->ctx = NULL;
+    }
+
     image_free(&s->pixels);
     free(s->path);
     free(s->error);
@@ -115,6 +124,14 @@ static void nudge_ui(int reason)
     HWND hwnd = window_handle();
     if (hwnd) PostMessageW(hwnd, WM_APP, (UINT_PTR)reason, 0);
 }
+
+/* Playback needs the loader thread: a tick, a seek or a close wakes it. */
+void loader_wake(void)
+{
+    if (g_started && g_queue_event) SetEvent(g_queue_event);
+}
+
+void loader_nudge_frames(void) { nudge_ui(LOADER_NUDGE_FRAME); }
 
 static void publish_stage(MediaStage* s)
 {
@@ -132,11 +149,12 @@ static void publish_stage(MediaStage* s)
     g_stages[slot] = *s;
     g_stage_count++;
 
-    /* Ownership of the pixels, path and error moves into the queue, so the
-       caller's stage is empty and can be cleared safely. */
+    /* Ownership of the pixels, path, error and context moves into the queue, so
+       the caller's stage is empty and can be cleared safely. */
     image_init(&s->pixels);
-    s->path  = NULL;
+    s->path = NULL;
     s->error = NULL;
+    s->ctx  = NULL;
     LeaveCriticalSection(&g_lock);
 
     /* The nudge goes out before the event: a UI thread woken by the event must
@@ -161,8 +179,9 @@ bool loader_take_stage(MediaStage* out)
     int slot = g_stage_head;
     *out = g_stages[slot];
     image_init(&g_stages[slot].pixels);
-    g_stages[slot].path  = NULL;
+    g_stages[slot].path = NULL;
     g_stages[slot].error = NULL;
+    g_stages[slot].ctx  = NULL;
     g_stage_head = (g_stage_head + 1) % LOADER_STAGE_QUEUE;
     g_stage_count--;
     LeaveCriticalSection(&g_lock);
@@ -212,6 +231,7 @@ static void discard_stages_of(int id)
 static void request_release(Request* r)
 {
     if (InterlockedDecrement(&r->refs) == 0) {
+        if (r->first_event) CloseHandle(r->first_event);
         free(r->path);
         free(r);
     }
@@ -230,6 +250,7 @@ static Request* record_new(const char* path)
     r->refs      = 1;                /* the queue holds it           */
     r->status    = REQUEST_PENDING;
     r->issued_ms = now_ms();
+    r->first_event = CreateEvent(NULL, TRUE, FALSE, NULL);  /* frame 0 is ready */
     return r;
 }
 
@@ -385,6 +406,20 @@ static void mark_overlay_armed(Request* r)
     SetEvent(g_state_event);
 }
 
+/* The first frame of the media is decodable: its pixels are in a stage, and the
+    waiters on the request's own event are released. */
+static void mark_first_frame_ready(Request* r)
+{
+    if (!r) return;
+
+    EnterCriticalSection(&g_lock);
+    r->first_frame = true;
+    LeaveCriticalSection(&g_lock);
+
+    if (r->first_event) SetEvent(r->first_event);
+    SetEvent(g_state_event);
+}
+
 bool loader_request_preview(const Request* r) { return request_flag(r, false); }
 bool loader_request_overlay(const Request* r) { return request_flag(r, true); }
 
@@ -440,18 +475,26 @@ static bool pred_terminal(const Request* r)
 }
 static bool pred_thumbnail(const Request* r) { return request_flag(r, false); }
 static bool pred_overlay(const Request* r)   { return request_flag(r, true); }
+static bool pred_first_frame(const Request* r)
+{
+    if (!r || !g_started) return false;
+    EnterCriticalSection(&g_lock);
+    bool v = r->first_frame;
+    LeaveCriticalSection(&g_lock);
+    return v;
+}
 
-/* Blocks on the loader's state event until the predicate holds. No polling: the
-   loader thread sets the event at every state change it makes. */
-static bool wait_for(bool (*pred)(const Request*), const Request* r, int timeout_ms)
+/* Blocks on `event` until the predicate holds. No polling: the loader thread sets
+   the event at every state change it makes. */
+static bool wait_on(HANDLE event, bool (*pred)(const Request*), const Request* r, int timeout_ms)
 {
     /* Checked before the "not started yet" guard: with nothing queued the loader
        is idle, and that is a predicate the caller may legitimately be waiting
        for. */
     if (pred(r)) return true;
-    if (!g_started) return false;
+    if (!g_started || !event) return false;
     if (timeout_ms < 0) {
-        WaitForSingleObject(g_state_event, INFINITE);
+        WaitForSingleObject(event, INFINITE);
         return pred(r);
     }
     if (timeout_ms == 0) return false;
@@ -462,9 +505,14 @@ static bool wait_for(bool (*pred)(const Request*), const Request* r, int timeout
         long long rem = deadline - now_ms();
         if (rem <= 0) return false;
         DWORD wait = (rem > 0x7fffffffL) ? 0x7fffffffL : (DWORD)rem;
-        if (WaitForSingleObject(g_state_event, wait) == WAIT_TIMEOUT) return false;
+        if (WaitForSingleObject(event, wait) == WAIT_TIMEOUT) return false;
         if (pred(r)) return true;
     }
+}
+
+static bool wait_for(bool (*pred)(const Request*), const Request* r, int timeout_ms)
+{
+    return wait_on(g_state_event, pred, r, timeout_ms);
 }
 
 bool loader_wait_idle(int timeout_ms)             { return wait_for(pred_idle, NULL, timeout_ms); }
@@ -473,6 +521,16 @@ bool loader_wait_terminal(const Request* r, int ms) { return wait_for(pred_termi
 bool loader_wait_loaded(const Request* r, int ms)   { return wait_for(pred_loaded, r, ms); }
 bool loader_wait_thumbnail(const Request* r, int ms) { return wait_for(pred_thumbnail, r, ms); }
 bool loader_wait_overlay(const Request* r, int ms)   { return wait_for(pred_overlay, r, ms); }
+
+/* Frame 0 of the media is decodable. The wait uses the request's own event, which
+   is set the moment the decoder hands over frame 0 - a streamed animation is
+   already playable while the rest of the file is still being read. */
+bool loader_request_first_frame(const Request* r) { return pred_first_frame(r); }
+bool loader_wait_first_frame(const Request* r, int ms)
+{
+    HANDLE event = (r && r->first_event) ? r->first_event : g_state_event;
+    return wait_on(event, pred_first_frame, r, ms);
+}
 
 /* ----------------------------------------------------------- the cancel check */
 
@@ -537,6 +595,9 @@ static void preview_sink(void* cookie, Image* thumb)
     mark_preview_delivered(c->request);
 }
 
+/* Every frame of an animation is decoded on the loader thread by the playback
+   pump (anim.c): the stage publishes frame 0 and hands the open context over. */
+
 /* 1: pixels in *out. 0: an error text in *out. -1: cancelled, nothing produced. */
 static int decode_media(const char* path, MediaStage* out,
                         CancelCheckFn cancel, void* cancel_cookie, bool publish_preview)
@@ -581,42 +642,71 @@ static int decode_media(const char* path, MediaStage* out,
         LoaderInfo info;
         memset(&info, 0, sizeof(info));
 
-        LoadStatus st = out->loader->open(path, &probe, &opts, cancel, cancel_cookie,
-                                         &ctx, &info);
-        if (st == LOAD_OK) {
-            const DecodeCookie* dc = (const DecodeCookie*)cancel_cookie;
-            SinkCookie sink;
-            sink.request    = dc ? dc->r : NULL;
-            sink.request_id = dc ? dc->r->id : 0;
-            sink.path       = path;
-            sink.format     = out->format;
-            sink.kind       = out->kind;
-            sink.loader     = out->loader;
-            sink.info       = &info;
-            sink.publish    = publish_preview;
-
-            if (out->loader->load)
-                st = out->loader->load(ctx, preview_sink, &sink, cancel, cancel_cookie);
-
+        /* The probe's handle is the decoder's: the file is opened exactly once
+           and the decoder releases it. */
+        LoadStatus st = LOAD_ERROR;
+        ByteSource src;
+        if (!source_open(&probe, &src)) {
+            out->error = heap_format("could not read \"%s\": %s", path, util_last_error());
+        } else {
+            st = out->loader->open(&src, &opts, cancel, cancel_cookie,
+                                   &ctx, &info);
             if (st == LOAD_OK) {
-                FrameInfo frame;
-                frame.index    = 0;
-                frame.delay_ms = 0;
-                st = out->loader->first(ctx, &out->pixels, 1, &frame, cancel, cancel_cookie);
+                out->info = info;
+                const DecodeCookie* dc = (const DecodeCookie*)cancel_cookie;
+                SinkCookie sink;
+                sink.request    = dc ? dc->r : NULL;
+                sink.request_id = dc ? dc->r->id : 0;
+                sink.path       = path;
+                sink.format     = out->format;
+                sink.kind       = out->kind;
+                sink.loader     = out->loader;
+                sink.info       = &info;
+                sink.publish    = publish_preview;
+
+                if (out->loader->load)
+                    st = out->loader->load(ctx, preview_sink, &sink, cancel, cancel_cookie);
+
+                if (st == LOAD_OK) {
+                    FrameInfo frame;
+                    frame.index    = 0;
+                    frame.delay_ms = 0;
+
+                    /* A streamed animation keeps the context open: playback pulls
+                       one frame at a time from it. A full load keeps it open too,
+                       with playback filling a cache of every frame as it reads it. */
+                    bool animated  = loader_is_animated(out->loader);
+                    bool streamed  = animated && opts.stream_frames && info.can_seek;
+
+                    st = out->loader->first(ctx, &out->pixels, streamed ? 0 : 1,
+                                           &frame, cancel, cancel_cookie);
+                    out->first_delay = frame.delay_ms;
+
+                    if (st == LOAD_OK) {
+                        /* Frame 0 is in hand: the waiters on the request's
+           first-frame event are released before the remaining frames are read. */
+                        const DecodeCookie* dc = (const DecodeCookie*)cancel_cookie;
+                        mark_first_frame_ready(dc ? dc->r : NULL);
+
+                        if (animated) {
+                            out->ctx         = ctx;
+                            out->keep_frames = !streamed;
+                        }
+                    }
+                }
+
+                /* An opened context is closed unless a streamed animation takes it
+                   over: an abandoned decode still owns its buffers. */
+                if (!out->ctx) out->loader->close(ctx);
             }
-
-            /* Every opened context is closed, whatever the outcome was: an
-               abandoned decode still owns its buffers. */
-            out->loader->close(ctx);
         }
-
-        out->info = info;
 
         if (st == LOAD_OK)         result = 1;
         else if (st == LOAD_CANCELLED) result = -1;
         else {
             const char* msg = util_last_error();
-            out->error = heap_strdup(msg && msg[0] ? msg : "the decoder produced no pixels");
+            out->error = heap_format("failed to read \"%s\": %s", path,
+                                     msg && msg[0] ? msg : "the decoder produced no pixels");
         }
     }
 
@@ -708,6 +798,10 @@ static DWORD WINAPI loader_thread(LPVOID arg)
 
             SetEvent(g_state_event);
         }
+
+        /* No request is waiting: the playback pump produces the frame the clock
+           asked for, one at a time. */
+        anim_pump();
     }
 
     util_thread_shutdown();   /* this thread's last-error slot goes with it */
@@ -779,6 +873,10 @@ void loader_thread_shutdown(void)
         CloseHandle(g_thread);
         g_thread = NULL;
     }
+
+    /* Contexts playback handed over for the pump to release: the pump is gone,
+       so they are released here. */
+    anim_close_pending();
 
     EnterCriticalSection(&g_lock);
     for (int i = 0; i < LOADER_STAGE_QUEUE; ++i) loader_clear_stage(&g_stages[i]);

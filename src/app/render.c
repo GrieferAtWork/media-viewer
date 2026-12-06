@@ -221,6 +221,7 @@ void render_stage(void)
     /* A decode that finished since the last composite becomes the media item
        here. Only this thread composites, so the stage is taken on the thread
        that owns the window. */
+
     media_poll();
 
     const Config* c = config();
@@ -239,6 +240,7 @@ void render_stage(void)
 
     /* Control-bar band: clamped to the client area, so a degenerate window
        (1x1) still renders instead of drawing outside its buffer. */
+
     int bar_top = ui_bar_composite_band(w, h);
 
     /* The media item owns the area above the band: its pixels over the media
@@ -373,6 +375,7 @@ void ui_invalidate(void)
     render_stage();
     render_commit();
     render_refine();
+
     ui_bar_repaint();
 }
 

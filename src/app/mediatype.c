@@ -441,35 +441,43 @@ bool mediatype_detect(const char* path, const unsigned char* head, size_t head_l
     return out->kind != KIND_UNKNOWN;
 }
 
-/* `allowed` is the config state at probe time. */
+/* Read the head from the file and detect. The open handle stays in the probe
+   for the decoder that reads the same file. false on a read error (util_last_error()). */
 bool mediatype_probe_file(const char* path, MediaProbe* out)
 {
     if (!path || !out) return false;
+    memset(out, 0, sizeof(*out));
 
-    size_t len = 0;
-    char* head = heap_read_file_head(path, MEDIATYPE_HEAD_BYTES, &len);
-    if (!head) {
+    FILE* f = file_open_read(path);
+    if (!f) {
         /* The read failure goes into the probe's own detail. */
-        memset(out, 0, sizeof(*out));
-        out->path      = heap_strdup(path);
-        out->extension = heap_strdup("");
-        out->format    = FMT_UNKNOWN;
-        out->kind      = KIND_UNKNOWN;
+        out->path        = heap_strdup(path);
+        out->extension   = heap_strdup("");
+        out->format      = FMT_UNKNOWN;
+        out->kind        = KIND_UNKNOWN;
         out->header.rule = "the file could not be read";
         /* The reader's message already names the file. */
-        out->detail    = heap_strdup(util_last_error());
-        out->allowed   = false;
+        out->detail      = heap_strdup(util_last_error());
+        out->allowed     = false;
         return false;
     }
 
-    mediatype_detect(path, (const unsigned char*)head, len, out);
-    free(head);
+    unsigned char head[MEDIATYPE_HEAD_BYTES];
+    size_t head_len = fread(head, 1, MEDIATYPE_HEAD_BYTES, f);
+
+    /* Detection zeroes the probe, so the handle and its head bytes are recorded
+       afterwards. */
+    mediatype_detect(path, head, head_len, out);
+    out->stream   = f;
+    out->head_len = head_len;
+    if (head_len) memcpy(out->head, head, head_len);
     return true;
 }
 
 void mediatype_probe_free(MediaProbe* p)
 {
     if (!p) return;
+    if (p->stream) { fclose(p->stream); p->stream = NULL; }
     free(p->path);
     free(p->detail);
     free(p->extension);

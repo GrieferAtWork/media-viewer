@@ -1,0 +1,69 @@
+#ifndef APP_ANIM_H
+#define APP_ANIM_H
+
+#include "definc.h"
+//
+
+#include "image.h"
+#include "loader.h"
+#include "loaderthread.h"
+
+/* --------------------------------------------------------------------------
+    anim.c - playing the animation that is on screen.
+
+    The clock ticks on the UI thread and the loader thread decodes: a tick feeds
+    the frame accumulator and wakes the pump, the pump produces one frame and
+    nudges the window, and the composite picks that frame up in the same pass
+    that paints it.
+
+    | shape    | frames in memory                                   |
+    |----------|----------------------------------------------------|
+    | streamed | the context's frame 0 + the frame on screen        |
+    | cached   | one buffer per frame, filled as the file is read   |
+
+    A clock runs while the item plays and is deleted the moment it is paused or
+    the item stops being an animation, so a paused animation uses no CPU.
+    -------------------------------------------------------------------------- */
+
+/* Takes over the stage's open context. Does nothing for a still image, a
+   preview stage or media with a single frame; what the stage still owns is
+   released by loader_clear_stage. */
+void anim_open(MediaStage* stage, Image* display, bool start_playing);
+void anim_close(void);
+
+/* The loader thread's playback pump: decodes the frame the accumulator asked
+   for, one at a time, until nothing is outstanding. */
+void anim_pump(void);
+
+/* Put the frame the pump delivered on screen. Returns true when one was there.
+   Called by the UI thread inside its composite pass. */
+bool anim_harvest(Image* display);
+
+/* true once the pump has produced every frame the clock asked for and the
+   delivered frame is on screen. Blocks on an event; timeout_ms bounds the wait. */
+bool anim_wait_quiet(int timeout_ms);
+
+/* Releases contexts the pump never got to. Runs when the loader thread is gone. */
+void anim_close_pending(void);
+
+bool anim_active(void);
+bool anim_playing(void);
+void anim_set_playing(bool playing);
+void anim_toggle(void);
+
+int  anim_frame_count(void);
+int  anim_frame_index(void);
+int  anim_frame_delay(void);     /* ms the frame on screen is held    */
+bool anim_streaming(void);
+int  anim_resident_frames(void); /* frame pixel buffers in memory     */
+
+/* Frame moves. anim_step wraps around the ends; anim_seek clamps to the range.
+   Both work while paused and leave the playing state untouched. */
+void anim_step(int direction);
+void anim_seek(int index);
+
+/* One clock tick: the frame accumulator advances by delta_ms and the pump is
+   woken to produce what that time covers. */
+void anim_tick(int delta_ms);
+
+#endif

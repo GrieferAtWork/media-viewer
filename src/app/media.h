@@ -34,8 +34,9 @@
    the UI thread never waits here. */
 Request* media_load_request(const char* path);
 
-/* Apply a stage the loader thread published. Returns true when one was waiting.
-   Called from the UI thread's composite pass. */
+/* Apply a stage the loader thread published, and take the frame playback just
+   produced. Returns true when either changed what is on screen. Called from the
+   UI thread's composite pass. */
 bool media_poll(void);
 
 /* Wait for the newest request this module queued to reach a final state. The
@@ -66,6 +67,10 @@ bool media_load(const char* path);
 /* Drop the current item (pixels, error text, button visibility). */
 void media_clear(void);
 
+/* The frame shown by an animation changed: the caches keyed on its pixels are
+   stale and the window is repainted. */
+void media_frame_changed(void);
+
 const char*   media_current_path(void);
 const Image*  media_image(void);
 bool          media_has_pixels(void);
@@ -76,6 +81,9 @@ MediaKind     media_kind(void);
 /* true when the item on screen is media the user can look at: a file is loaded
    and it did not come back as an error. */
 bool          media_can_display(void);
+
+/* Something occupies the screen: pixels, or the error text that replaced them. */
+bool          media_item_present(void);
 
 /* What the handler reported about the file: whether it can produce successive
    frames, how many frames it has (1 for a still, 0 when the count is unknown),

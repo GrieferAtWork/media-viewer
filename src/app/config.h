@@ -100,6 +100,8 @@ typedef struct Config {
     int window_y;
     ScaleMethod upscale_image;
     ScaleMethod downscale_image;
+    ScaleMethod upscale_animation;
+    ScaleMethod downscale_animation;
     ScaleMethod upscale_video;
     ScaleMethod downscale_video;
     bool loop_vieworder;

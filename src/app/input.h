@@ -67,6 +67,7 @@ typedef enum Command {
 /* --- handlers wired to the window procedure --- */
 void input_handle_key(int vk);
 bool input_handle_command(int control_id, int notification);
+bool input_handle_scroll(int request, int position, HWND control);
 void input_handle_mouse_move(int x, int y);
 void input_handle_mouse_wheel(int x, int y, int delta);
 void input_handle_mouse_down(int x, int y);

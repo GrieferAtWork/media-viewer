@@ -84,6 +84,8 @@ static const KeyDef g_keys[] = {
     {"window-y",              K_INT,    "-1",      OFF(window_y),         0, 0,     false, false, {NULL}, 0},
     {"upscale-image",         K_ENUM,   "nearest", OFF(upscale_image),    0, 1, true, false, {"nearest", "linear"}, 2},
     {"downscale-image",       K_ENUM,   "linear",  OFF(downscale_image),  0, 1, true, false, {"nearest", "linear"}, 2},
+    {"upscale-animation",     K_ENUM,   "nearest", OFF(upscale_animation),0, 1, true, false, {"nearest", "linear"}, 2},
+    {"downscale-animation",   K_ENUM,   "nearest", OFF(downscale_animation),0, 1, true, false, {"nearest", "linear"}, 2},
     {"upscale-video",         K_ENUM,   "nearest", OFF(upscale_video),    0, 1, true, false, {"nearest", "linear"}, 2},
     {"downscale-video",       K_ENUM,   "nearest", OFF(downscale_video),  0, 1, true, false, {"nearest", "linear"}, 2},
     {"loop-vieworder",        K_BOOL,   "true",    OFF(loop_vieworder),   0, 0,     false, false, {NULL}, 0},

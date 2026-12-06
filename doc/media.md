@@ -26,7 +26,7 @@ HWND      g_open_btn;  /* "Open Externally", shown only for a failed load       
 `media_error_text()`, `media_has_pixels()`, `media_can_display()` (a file is
 displayed and its error slot is empty), `media_format()`, `media_kind()`,
 `media_open_button()`, `media_image_size()`, `media_display_rect()`,
-`media_is_animated()` (the handler walks frames and the file has more than one),
+`media_is_animated()` (playback is open for the item),
 `media_frame_count()`,
 `media_loops()`, `media_displayed_is_preview()`. The error slot is written with
 `error_set()`, read with `error_get()` - an empty slot reads as `""`, so a test
@@ -40,7 +40,7 @@ for "no error" checks the first character, not the pointer - and released by
 | `media_load_request(path)` | queue a decode on the loader thread and return its request handle; returns at once |
 | `media_go_prev()` / `media_go_next()` | step the view-order (`doc/vieworder.md`) and queue that file |
 | `media_current_request()` | the handle of the last request queued, owned by `media.c` |
-| `media_poll()` | harvest published stages during the composite pass; true when one became the item |
+| `media_poll()` | harvest published stages and delivered animation frames during the composite pass; true when the item changed |
 | `media_wait_loaded(ms)` | block until the newest request is loaded, failed or abandoned |
 | `media_loading()` | true while a queued request is pending or in flight |
 | `media_load(path)` | decode on the calling thread (see below) |
@@ -54,8 +54,14 @@ A request that navigation superseded publishes nothing, so the item already on
 screen stays. An embedded preview arrives as its own stage with
 `is_thumbnail = true` and is displayed as the media item; the full decode of the
 same request is a second stage that replaces it. `g_preview` records which of
-the two is on screen. `ui_bar_media_loaded(true)` and `ui_bar_media_animated()` are
-set when a stage is applied, not when the request is queued.
+the two is on screen. `media_item_present()` is true when a path is displayed or an
+error is shown. When a stage is applied, an animated item gets its seek range
+(`0..frames-1`) and `anim_open` takes the stage's context (`doc/anim.md`).
+`media_clear()` closes playback first: the animation state owns those buffers.
+
+`media_frame_changed()` - called by playback whenever the pixels on screen are a
+different frame - bumps the content generation (which invalidates the cached
+composite scene and the destination-cell cache) and posts a repaint.
 
 `media_load_request` returns NULL when the request cannot be queued at all - an
 empty path, or a loader thread that could not be started. The item is then cleared
@@ -75,10 +81,12 @@ the text appears and disappears without any user input.
 
 ## Load
 
-`media_load(path)` clears everything, probes the file (`doc/mediatype.md`), routes
-the probe through the registry (`doc/loader.md`) and runs the handler's lifecycle:
-`open` (header only) → `load` (frame 0) → `first(..., last_call = true)` → `close`.
-`LoaderOptions.stream_frames` comes from the **Stream animations** config.
+`media_load(path)` clears everything and hands the path to
+`loader_decode_now` (`doc/loaderthread.md`): probe → registry route (`doc/loader.md`)
+→ `open` (header only) → `load` (frame 0) → frames either streamed through an open
+context or cached frame by frame by the pump → stage applied. `LoaderOptions.stream_frames` comes from the
+**Stream animations** config, and the handler's `can_seek` decides whether streaming
+is possible at all.
 
 | situation | message |
 |---|---|
@@ -90,10 +98,10 @@ the probe through the registry (`doc/loader.md`) and runs the handler's lifecycl
 | the load was cancelled | no message: the item stays empty on purpose |
 
 On success `g_frames` and `g_loops` hold what `open` reported.
-`ui_bar_media_loaded(true)` and `ui_bar_media_animated(media_is_animated())` are set
-for every loaded item, so the control-bar rule (`doc/rendering.md`) sees the right
-kind of media; the play state is restarted from `autoplay` only when the item is a
-different file. The return value is true only when pixels exist.
+The control-bar rule (`doc/rendering.md`) reads the item directly through
+`media_item_present()` and `media_is_animated()`; the play state is restarted from
+`autoplay` only when the item is a different file. The return value is true only
+when pixels exist.
 
 ## Composite
 

@@ -56,8 +56,15 @@ bool scale_linear (const unsigned char* src, int sw, int sh,
 bool scale_area   (const unsigned char* src, int sw, int sh,
                    unsigned char* dst, int dw, int dh);
 
+/* The media kind whose config pair decides the kernel. */
+typedef enum ScaleSource {
+    SCALE_IMAGE     = 0,
+    SCALE_ANIMATION = 1,
+    SCALE_VIDEO     = 2
+} ScaleSource;
+
 /* The kernel the config picks for going from (sw,sh) to (dw,dh). */
-ScaleKernel scale_method_for(const Config* c, bool is_video, int sw, int sh, int dw, int dh);
+ScaleKernel scale_method_for(const Config* c, ScaleSource source, int sw, int sh, int dw, int dh);
 
 /* Draw the part of `src` that falls inside [x0,x1) x [y0,y1) of the composite
    buffer (BGRA, stride dst_w). The media is displayed as dw x dh with its

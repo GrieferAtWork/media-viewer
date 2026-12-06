@@ -59,18 +59,30 @@ that follows it are two stages of the same request, and the UI must see both,
 never the second stepping over the first. If the UI is slow to harvest, the
 oldest stage is dropped.
 
-Ownership: `publish_stage` moves the stage's `pixels`, `path` and `error` into
-the queue. `loader_take_stage` moves them out; `media_apply_stage` steals them
-into the media item. A stage that is never taken is released by
-`loader_clear_stage` (dropped stages, shutdown).
+Ownership: `publish_stage` moves the stage's `pixels`, `path`, `error`, `ctx` and
+`keep_frames` into the queue. `loader_take_stage` moves them out;
+`media_apply_stage` steals the pixels into the media item, and for an animation
+`anim_open` takes the context (`doc/anim.md`). A stage that is never taken is
+released by `loader_clear_stage` (dropped stages, shutdown).
 
 `loader_decode_now(path, &stage)` runs the same lifecycle on the calling thread
 with no queue and no cancellation; `media_load()` uses it.
 
 **Streaming frames** needs an opened handler that outlives one decode pass.
-`decode_media` opens the handler, takes frame 0 and closes it in a single call,
-and a stage carries no context handle: a frame loop cannot resume from a stage.
-The request record or the media item owns the opened `LoaderCtx`.
+`decode_media` opens the handler and, when `opts.stream_frames` is on **and**
+`info.can_seek` is true, leaves the `LoaderCtx` in the stage with
+`keep_frames = false`: the pump keeps reading frames with `first`/`next`/`seek`.
+When either condition fails - a non-seekable handle, or `Stream animations` off -
+the stage still carries the context and sets `keep_frames = true`; the pump then
+decodes one frame at a time into its own cache and closes the context once the
+whole file has been read. A stage therefore never carries a frame list.
+
+## The playback pump
+
+`loader_wake()` sets the queue event so the loader thread reaches `anim_pump()`
+after the request queue is drained; `loader_nudge_frames()` posts
+`WM_APP`/`LOADER_NUDGE_FRAME` when a produced frame waits for the UI. The pump
+never touches window or bar state: it only fills the delivery slot (`doc/anim.md`).
 
 ## Nudging the UI thread
 
@@ -80,6 +92,7 @@ The loader thread never draws. It posts `WM_APP` with a reason in `wParam`:
 |---|---|
 | `LOADER_NUDGE_STAGE` (0) | a stage is waiting to be harvested |
 | `LOADER_NUDGE_OVERLAY` (1) | the "Loading..." overlay appeared or went away |
+| `LOADER_NUDGE_FRAME` (2) | a produced animation frame waits for the screen |
 
 A stage or an overlay change is invisible until the UI composites, and nothing
 else schedules a composite - so both events post a message. The handler harvests
@@ -108,10 +121,15 @@ that the loader sets on every state change:
 loader_wait_idle(ms);          loader_wait_running(ms);
 loader_wait_terminal(r,ms);    loader_wait_loaded(r,ms);
 loader_wait_thumbnail(r,ms);   loader_wait_overlay(r,ms);
+loader_wait_first_frame(r,ms);
 ```
 
 They return true when the state is reached. The timeout is a safety net, not a
 sleep: in a correct run the predicate is true long before it.
+`loader_request_first_frame(r)` / `loader_wait_first_frame(r,ms)` report whether
+frame 0 of the media is decodable: the decode marks the request's own manual-reset
+event as soon as its `first` call succeeds, so a file whose later frames are broken
+still answers this before its terminal state.
 
 ## Locking
 

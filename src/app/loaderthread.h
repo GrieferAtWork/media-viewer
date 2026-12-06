@@ -45,6 +45,7 @@
 /* Why the loader thread nudged the window: the wParam of the WM_APP message. */
 #define LOADER_NUDGE_STAGE   0  /* a stage is waiting to be harvested  */
 #define LOADER_NUDGE_OVERLAY 1  /* the overlay appeared or went away   */
+#define LOADER_NUDGE_FRAME   2  /* playback produced a frame           */
 
 typedef enum RequestStatus {
     REQUEST_PENDING   = 0,
@@ -59,7 +60,8 @@ typedef enum RequestStatus {
 typedef struct Request Request;
 
 /* What the loader thread hands to the UI thread. The stage owns its path, its
-   error string and its pixel buffer until somebody takes them over. */
+   error string and its pixel buffer until somebody takes them over. An animated
+   item leaves its context open: playback reads the remaining frames from it. */
 typedef struct MediaStage {
     int           request_id;   /* the tag of the request this stage came from */
     bool          is_thumbnail; /* true: an embedded preview, not the media    */
@@ -69,7 +71,10 @@ typedef struct MediaStage {
     MediaFormat   format;
     MediaKind     kind;
     LoaderInfo    info;         /* geometry the handler reported at open     */
+    int           first_delay;  /* how long frame 0 is held, in ms           */
     const Loader* loader;       /* NULL when no handler covers the format    */
+    LoaderCtx*    ctx;          /* open for animated media, NULL otherwise   */
+    bool          keep_frames;  /* playback caches every frame it reads      */
 } MediaStage;
 
 /* true when the loader thread is up, false when it could not be started; a
@@ -77,6 +82,11 @@ typedef struct MediaStage {
 bool loader_thread_start(void);
 void loader_thread_shutdown(void);   /* stops the thread and frees the queue    */
 DWORD loader_thread_id(void);        /* its thread id, 0 before it is started   */
+
+/* Wake the loader thread so it runs its playback pump. Nothing else on the UI
+   thread decodes a frame. */
+void loader_wake(void);
+void loader_nudge_frames(void);    /* the window has a frame to harvest        */
 
 /* Queue a foreground load. Returns the request handle, or NULL for an empty
    path. The caller owns one reference to the record and must release it with
@@ -107,16 +117,21 @@ int  loader_pending_stages(void);         /* stages published but not yet harves
 bool loader_request_preview(const Request* r);
 bool loader_request_overlay(const Request* r);
 
+/* Frame 0 of the media is decoded: its pixels exist, the rest of the file need
+   not have been read. */
+bool loader_request_first_frame(const Request* r);
+
 /* Explicit waits on loader state. false means "not reached within timeout_ms".
    The waits that name a request look at that request's own history: a preview
    wait succeeds when the request handed one over, an overlay wait when its
-   decode passed the 10 ms mark. */
+   decode passed the 10 ms mark, a first-frame wait when frame 0 is ready. */
 bool loader_wait_idle(int timeout_ms);
 bool loader_wait_running(int timeout_ms);
 bool loader_wait_terminal(const Request* r, int timeout_ms);
 bool loader_wait_loaded(const Request* r, int timeout_ms);
 bool loader_wait_thumbnail(const Request* r, int timeout_ms);
 bool loader_wait_overlay(const Request* r, int timeout_ms);
+bool loader_wait_first_frame(const Request* r, int timeout_ms);
 
 /* Harvest: true when a stage was waiting, and *out takes ownership of it. */
 bool loader_take_stage(MediaStage* out);

@@ -19,6 +19,9 @@ void      clock_pause(void);
 void      clock_resume(void);
 void      clock_delete(void);
 
+void      clock_set_interval(int ms);  /* tick spacing; re-arms a running timer */
+int       clock_interval_ms(void);     /* 0 when no clock exists                */
+
 bool      clock_exists(void);         /* false when nothing is playing       */
 long long clock_now_ms(void);         /* elapsed time of the current clock   */
 

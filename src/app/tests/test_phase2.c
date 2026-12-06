@@ -13,6 +13,7 @@
 #include "../ui_bar.h"
 #include "../config.h"
 #include "../input.h"
+#include "../media.h"
 #include "../util.h"
 
 /* Scene setup and the ink probes (test_open_scene, test_close_scene,
@@ -544,20 +545,25 @@ static void t2_8_bar_visibility_modes(void)
         frame_free(yes);
     }
 
-    /* "video+animation": a still/text media hides the bar, an animated one
-       shows it. The loader sets these flags. */
+    /* "video+animation": the media on screen decides. A still hides the bar, an
+       animation shows it; with nothing loaded the bar is the window shell. */
     config_set("control-bar-visibility", "video+animation");
-    ui_bar_media_loaded(true);
-    ui_bar_media_animated(false);
-    ui_invalidate();
+
+    Frame* still = test_scene("seed8.png", 400, 300);
+    expect(media_item_present(), "the still image is not on screen");
+    expect(!media_is_animated(), "a still image is treated as animated");
     expect(ui_bar_height() == 0, "a still image still gets a control bar");
+    frame_free(still);
 
-    ui_bar_media_animated(true);
-    ui_invalidate();
+    Frame* anim = test_scene("anim4.gif", 400, 300);
+    expect(media_is_animated(), "anim4.gif is not treated as animated");
     expect(ui_bar_height() > 0, "an animation has no control bar");
+    frame_free(anim);
 
-    ui_bar_media_loaded(false);
-    ui_bar_media_animated(false);
+    media_clear();
+    ui_invalidate();
+    expect(!media_item_present(), "media_clear left the item on screen");
+    expect(ui_bar_height() > 0, "with no media the bar disappeared");
 
     test_close_scene(NULL);
 }
@@ -662,8 +668,8 @@ static void t2_10_fullscreen_restores_master(void)
     config_set("control-bar-visibility", "video+animation");
 
     /* A still image: the media rule hides the bar, the master switch is on. */
-    ui_bar_media_loaded(true);
-    ui_bar_media_animated(false);
+    Frame* still = test_scene("seed8.png", 600, 400);
+    frame_free(still);
     window_set_size(600, 400);
     ui_invalidate();
     input_pump();
@@ -681,14 +687,13 @@ static void t2_10_fullscreen_restores_master(void)
            "leaving fullscreen left the bar master switch off: the bar can never return");
 
     /* The bar is available again as soon as the media rule allows it. */
-    ui_bar_media_animated(true);
-    ui_invalidate();
+    Frame* anim = test_scene("anim4.gif", 600, 400);
+    frame_free(anim);
     expect(ui_bar_is_visible(), "the bar cannot come back after fullscreen");
     HWND btn = ui_bar_control(SLOT_FULLSCREEN);
     expect(test_control_shown(btn), "the bar is visible but its control is hidden");
 
-    ui_bar_media_loaded(false);
-    ui_bar_media_animated(false);
+    media_clear();
     test_close_scene(NULL);
 }
 

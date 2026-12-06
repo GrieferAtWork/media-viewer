@@ -15,9 +15,9 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | 4 | T4.1 – T4.29 | still-image decoders (bmp/jpeg/png/tga/ppm/pgm/psd), alpha and 16-bit, error reporting, decode lifecycle, cancellation, frame-0 ownership |
 | 4.5 | T4.16 – T4.28 | the loader interface: open/load/first/next/seek/raster lifecycle, the thumbnail sink |
 | 5 | T5.1 – T5.13 | asynchronous loading: previews, the "Loading..." overlay, keeping the previous media, cancellation on navigation, reentrancy |
-| 6 | T6.1 – T6.40 | zoom/pan as exact rationals, the resampling kernels, checkerboard, refinement passes, capture/pan behaviour |
+| 6 | T6.1 – T6.41 | zoom/pan as exact rationals, the resampling kernels, per-kind scale configs, checkerboard, refinement passes, capture/pan behaviour |
 | 7 | T7.1 – T7.51 | the control bar, keyboard/mouse dispatch, the right-click menu and its command glyphs |
-| 8 | T8.20 – T8.58 | GIF and APNG parsing: geometry, frame and loop counts, frame order and delays, compositing, disposal, blending, transparency, interlacing, local palettes, GIF87a, malformed chunks, cancellation, streaming |
+| 8 | T8.1 – T8.58 | GIF and APNG parsing and playback: geometry, frame and loop counts, frame order and delays, compositing, disposal, blending, transparency, interlacing, local palettes, GIF87a, malformed chunks, cancellation, streaming, the clock, seek bar, residency, non-seekable handles |
 
 ## Phase 0 utility tests in detail
 
@@ -59,7 +59,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T7.16 | a menu item runs the same command its key runs; "Open in default program" reaches the stub with the current path |
 | T7.17 | every control the band lays out is inside the band, left to right, without overlapping |
 | T7.18 | a narrow window shrinks the buttons, drops what still cannot fit, and the keyboard still reaches the dropped commands - asserted in logical px, so it holds at any DPI |
-| T7.19 | seek and volume are real scrollbars carrying their range and thumb, clamped to it; a reversed range is normalised |
+| T7.19 | seek and volume are real track bars carrying their range and thumb, clamped to it; a reversed range is normalised; a press on either end of the track pulls the thumb there; End reaches the maximum |
 | T7.20 | the Play/Pause button's label follows the playing state and clicking it flips that state |
 | T7.21 | promoting an embedded preview to the full media of the *same* file keeps the play/pause state; a different file restarts it from `autoplay` |
 | T7.22 | a disabled or dropped control carries no command: the `WM_COMMAND` its id carries dispatches nothing |
@@ -67,7 +67,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T7.24 | a click inside the control-bar band is not a click on the media; the same click above the band is |
 | T7.25 | a `WM_LBUTTONUP` with no press before it is not counted as a click and dispatches nothing |
 | T7.26 | a bar control click hands the keyboard focus back to the window, so the shortcuts still reach it |
-| T7.27 | the menu's Volume entries step the thumb by 10% and stop at 100; Mute sets 0, a second Mute restores 100; the scroll bar's own thumb follows |
+| T7.27 | the menu's Volume entries step the thumb by 10% and stop at 100; Mute sets 0, a second Mute restores 100; the track bar's own thumb follows |
 | T7.45 | Prev/Next are greyed where the view-order has no neighbour (loop config live), "Exit fullscreen" is greyed outside fullscreen and usable inside it, the zoom entries are greyed for a text file; invoking a greyed entry dispatches nothing |
 | T7.47 | the pan/zoom menu entries are greyed and the band's zoom buttons disabled when nothing is displayed or the file failed to decode; "Open in default program", "Show in Explorer" and "Rename file" are greyed only when there is no file |
 | T7.28 | every menu entry has a glyph for its command; `CMD_NONE`, the rename popup's Confirm/Cancel and Settings-close have none; a glyph covers between 5% and 95% of its box, its average coverage per cell is the same at 16 and 96 px, and no two commands share a glyph |
@@ -97,6 +97,21 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 
 | ID | Proves |
 |---|---|
+| T8.1 | playback takes the frame count from the handler: a six-frame APNG reports 6 to `anim_frame_count()` and `media_frame_count()`, starts at frame 0 with the seek thumb at 0; a streamed GIF's count comes from the header walk |
+| T8.2 | each frame's delay is what the clock ticks at (`clock_interval_ms()`), `clock_advance(delay)` moves to the next frame, the captured media rect is that frame's colour, and ticks shorter than the hold time accumulate before moving |
+| T8.3 | clicking Play/Pause deletes the clock (`clock_exists()` false, interval 0), the frame index and the capture stop changing, and clicking it again recreates the clock from the current frame |
+| T8.4 | with `loop-animations=false` a two-frame file ends on its last frame, stops playing and deletes the clock; pressing Play restarts at frame 0; a file declaring 3 loops plays exactly 3 passes and stops; a 0-loop file runs forever |
+| T8.5 | 100 clock advances of a streamed GIF leave 3 live pixel buffers (frame 0, canvas, display) and `anim_resident_frames()` = 2; with `stream-animations=false` a four-frame file holds exactly 4 buffers and 100 more advances change nothing |
+| T8.6 | `loader_wait_first_frame` succeeds for a file whose second frame is unreadable, and the decode afterwards fails with the frame-data error |
+| T8.7 | the seek control spans 0..3; setting its thumb and posting `WM_HSCROLL` selects exactly that frame index and its pixels; the arrow requests step one frame and stop at the ends |
+| T8.8 | transparent GIF rows show the solid media background, and with `checker-tile=4` each transparent pixel shows the checkerboard tile its screen position falls in |
+| T8.9 | an `anim4.gif` fed through a named pipe decodes, is animated, is not streamed, preloads all 4 frames and plays them |
+| T8.10 | `autoplay=false` opens paused with no clock on frame 0 and the seek at 0; Play starts the clock from frame 0; the default starts playing and the band reads "Pause" |
+| T8.11a | `apng4.png` plays (animated, 4 frames, clock running); a PNG without `acTL` has no playback, no clock and no Play/Pause or seek control |
+| T8.11b | `anim4.gif` plays; `interlaced.gif` (one frame) is a still: no playback, no clock, no Play/Pause or seek control |
+| T8.12 | with the bar forced visible, a still image and a `.txt` have no Play/Pause and no seek bar (a hidden control answers no click), while an APNG has both |
+| T8.13 | a pipe-fed decode reports `can_seek = false`, leaves no streaming context and caches 4 frames; the same file from a regular file reports `can_seek = true`, keeps its context open and caches nothing |
+| T8.14 | the seek track bar spans every frame of an animation with a thumb short enough to reach each of them; a thumb drag pauses the animation, keeps it paused while the thumb moves, and `TB_ENDTRACK` restores the play state that was in effect before the grab; a press on the track jumps the thumb to that spot; Home/End reach the ends |
 | T8.20 | `open` reports the screen size, the frame count and the loop count from the header alone: 4 frames/0 loops (`anim4.gif`), 2 frames/1 loop with no Netscape extension (`anim_once.gif`), 3 frames/3 loops (`anim_loop3.gif`), one interlaced frame, a two-frame delta file, a GIF87a file |
 | T8.21 | `first` then `next` deliver frames 0..3 in file order with delays 100/200/300/400 ms and the fixture's colours; the call after the last frame returns `LOAD_END` and leaves both the pixels and the `FrameInfo` untouched |
 | T8.22 | running to the end and calling `first` again restarts the sequence; two full replays give identical frames and both end with `LOAD_END` |

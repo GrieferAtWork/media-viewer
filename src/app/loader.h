@@ -6,6 +6,7 @@
 
 #include "image.h"
 #include "mediatype.h"
+#include "stream.h"
 
 /* --------------------------------------------------------------------------
    loader.c - the handler registry and the decode interface.
@@ -15,7 +16,7 @@
 
    | entry point | what it does                                            |
    |-------------|---------------------------------------------------------|
-   | open        | create the stream, read the header only, report geometry|
+   | open        | adopt the stream, read the header only, report geometry|
    | load        | decode frame 0, fire the sink for an embedded preview   |
    | first       | hand frame 0 to the caller, rewind the frame cursor     |
    | next        | refill the caller's Image with the following frame      |
@@ -26,6 +27,11 @@
    Capability is which pointers exist, not a flag: `next != NULL` is animation,
    `raster != NULL` is raster-per-paint, `seek != NULL` is frame addressing. A
    handler is wired when it can open a stream and produce something.
+
+    The ByteSource is the file's only handle: the probe opens it, open adopts it,
+    close releases it. A handler never re-opens a file and never needs a path.
+    `can_seek` says whether the handle can be re-wound; one that cannot is read in
+    a single pass and `seek` is an error for it.
 
    Every entry point that can take time takes a cancel predicate, checked at each
    unit of work (header read, chunk read, row block, frame). A cancelled call
@@ -60,10 +66,12 @@ typedef struct LoaderOptions {
 
 /* Everything the UI needs before a single pixel is decoded. */
 typedef struct LoaderInfo {
-    int width;              /* natural size of the media, 0 while unknown     */
-    int height;
-    int frames;             /* 1 for a still, 0 while unknown                 */
-    int loops;              /* 0 = forever, 1 = once, N = N passes then pause  */
+    int  width;             /* natural size of the media, 0 while unknown     */
+    int  height;
+    int  frames;            /* 1 for a still, 0 while unknown                 */
+    int  loops;             /* 0 = forever, 1 = once, N = N passes then pause  */
+    bool can_seek;          /* the byte source can be re-wound, so frames
+                             can be streamed from it                           */
 } LoaderInfo;
 
 typedef struct FrameInfo {
@@ -80,8 +88,7 @@ typedef struct RasterRequest {
     int sub_w, sub_h;
 } RasterRequest;
 
-typedef LoadStatus (*LoaderOpenFn)(const char* path, const MediaProbe* probe,
-                                   const LoaderOptions* opts,
+typedef LoadStatus (*LoaderOpenFn)(ByteSource* src, const LoaderOptions* opts,
                                    CancelCheckFn cancel, void* cancel_cookie,
                                    LoaderCtx** ctx, LoaderInfo* info);
 

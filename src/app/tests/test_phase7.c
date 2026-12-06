@@ -21,6 +21,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <commctrl.h>
 
 /* --------------------------------------------------------------------------
    Phase 7: the control bar with its real GDI controls, keyboard/mouse dispatch
@@ -437,7 +438,6 @@ static void t7_8_bar_visibility_modes(void)
     frame_free(g);
 
     /* "never": no bar for any media type. */
-    ui_bar_media_animated(true);
     config_set("control-bar-visibility", "never");
     ui_invalidate();
     expect(!ui_bar_is_visible(), "'never' shows the bar for animated media");
@@ -446,10 +446,12 @@ static void t7_8_bar_visibility_modes(void)
 
     /* And back to the media rule: animated media gets the bar, still media does not. */
     config_set("control-bar-visibility", "video+animation");
-    ui_invalidate();
+    Frame* animated = test_scene("anim4.gif", 400, 300);
+    frame_free(animated);
     expect(ui_bar_is_visible(), "animated media gets no bar under 'video+animation'");
-    ui_bar_media_animated(false);
-    ui_invalidate();
+
+    Frame* still = test_scene("seed8.png", 400, 300);
+    frame_free(still);
     expect(!ui_bar_is_visible(), "a still media gets a bar under 'video+animation'");
 
     /* Fullscreen turns the master switch off, whatever the config says. */
@@ -557,7 +559,8 @@ static void t7_11_menu_items(void)
         if (c->bindings[cmd]) ++bound;
 
     /* Keyless actions with no media support requirement. */
-    ui_bar_media_animated(false);
+    Frame* still = test_scene("seed8.png", 400, 300);
+    frame_free(still);
     ui_bar_media_has_audio(false);
     int items = ui_menu_item_count();
     expect(items == bound + 2,
@@ -578,7 +581,8 @@ static void t7_11_menu_items(void)
 
     /* Animated media with an audio track: play/pause, the frame steps and the
        three volume entries. */
-    ui_bar_media_animated(true);
+    Frame* animated = test_scene("anim4.gif", 400, 300);
+    frame_free(animated);
     ui_bar_media_has_audio(true);
     items = ui_menu_item_count();
     expect(items == bound + 2 + 1 + 2 + 3,
@@ -613,8 +617,8 @@ static void t7_11_menu_items(void)
         expect(p7_menu_index_of(cmd) == i, "command %d is on the menu twice", cmd);
     }
 
-    ui_bar_media_animated(false);
     ui_bar_media_has_audio(false);
+    media_clear();
     test_close_scene(NULL);
 }
 
@@ -696,8 +700,10 @@ static void t7_14_media_specific_controls(void)
     expect(!ui_bar_control_shown(SLOT_SEEK), "a still image shows a seek bar");
     expect(!ui_bar_control_shown(SLOT_VOLUME), "media without audio shows a volume control");
 
-    /* Animated media (the loader sets this flag): play/pause and seek appear. */
-    ui_bar_media_animated(true);
+    /* Animated media: play/pause and seek appear. */
+    char* anim = fixture_path("anim4.gif");
+    expect(media_load(anim), "anim4.gif could not be loaded: %s", media_error_text());
+    free(anim);
     ui_invalidate();
     expect(ui_bar_control_shown(SLOT_PLAYPAUSE), "animated media has no play/pause button");
     expect(ui_bar_control_shown(SLOT_SEEK), "animated media has no seek bar");
@@ -707,7 +713,10 @@ static void t7_14_media_specific_controls(void)
     ui_invalidate();
     expect(ui_bar_control_shown(SLOT_VOLUME), "media with audio has no volume control");
 
-    ui_bar_media_animated(false);
+    /* A still image takes the animation controls away again. */
+    char* still = fixture_path("seed8.png");
+    expect(media_load(still), "seed8.png could not be loaded: %s", media_error_text());
+    free(still);
     ui_bar_media_has_audio(false);
     ui_invalidate();
     expect(!ui_bar_control_shown(SLOT_SEEK), "the seek bar stayed after the media stopped being animated");
@@ -725,7 +734,6 @@ static void t7_27_menu_volume_actions(void)
     p7_bar_always();
     Frame* f = test_scene("seed8.png", 800, 300);
 
-    ui_bar_media_animated(true);
     ui_bar_media_has_audio(true);
     ui_invalidate();
 
@@ -756,12 +764,12 @@ static void t7_27_menu_volume_actions(void)
     ui_menu_invoke(mute);
     expect(ui_bar_volume() == 100, "unmute gave %d", ui_bar_volume());
 
-    /* The scroll bar's own thumb follows the bar's model. */
+    /* The track bar's own thumb follows the bar's model. */
     HWND vol = ui_bar_control(SLOT_VOLUME);
     expect(vol != NULL, "the volume control is gone");
-    expect((int)SendMessageW(vol, SBM_GETPOS, 0, 0) == 100,
+    expect((int)SendMessageW(vol, TBM_GETPOS, 0, 0) == 100,
            "the volume control reports a thumb at %d",
-           (int)SendMessageW(vol, SBM_GETPOS, 0, 0));
+           (int)SendMessageW(vol, TBM_GETPOS, 0, 0));
 
     test_close_scene(f);
 }
@@ -1007,13 +1015,12 @@ static void t7_51_menu_frame_entries(void)
 {
     p7_bar_always();
     Frame* f = test_scene("media100x50.ppm", 600, 400);
-
-    ui_bar_media_animated(false);
     ui_invalidate();
     expect(p7_menu_index_of(CMD_PREV_FRAME) < 0, "a still image has a Previous frame entry");
     expect(p7_menu_index_of(CMD_NEXT_FRAME) < 0, "a still image has a Next frame entry");
 
-    ui_bar_media_animated(true);
+    Frame* g = test_scene("anim4.gif", 600, 400);
+    frame_free(g);
     ui_invalidate();
     int prev_at = p7_menu_index_of(CMD_PREV_FRAME);
     int next_at = p7_menu_index_of(CMD_NEXT_FRAME);
@@ -1042,7 +1049,7 @@ static void t7_51_menu_frame_entries(void)
            "the Next frame entry ran %d commands",
            input_command_exec_count(CMD_NEXT_FRAME) - next_before);
 
-    ui_bar_media_animated(false);
+    media_clear();
     test_close_scene(f);
 }
 

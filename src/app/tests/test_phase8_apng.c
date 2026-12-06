@@ -47,7 +47,14 @@ static LoadStatus png_open(const char* fixture, bool streaming,
 
     LoaderOptions opts;
     opts.stream_frames = streaming;
-    LoadStatus st = l->open(path, &probe, &opts, cancel, cookie, ctx, info);
+
+    ByteSource src;
+    if (!source_open(&probe, &src)) {
+        expect(false, "the stream of %s could not be opened: %s", fixture, util_last_error());
+        free(path);
+        return LOAD_ERROR;
+    }
+    LoadStatus st = l->open(&src, &opts, cancel, cookie, ctx, info);
 
     mediatype_probe_free(&probe);
     free(path);

@@ -9,30 +9,26 @@
 #include "util.h"
 #include "image.h"
 #include "mediatype.h"
+#include "stream.h"
 
-/* --------------------------------------------------------------------------
-   The GIF decoder.
+/*
+   GIF decoder: header, frame index, per-frame LZW, GIF87a and GIF89a.
 
-   open reads the header and walks every block, indexing each image descriptor
-   by its file offset. Nothing is decompressed there, so the frame count, the
-   delays and the loop count are known before a single pixel is decoded, and a
-   frame can be reached directly.
+   open reads the header only. With a re-windable handle it then walks the block
+   stream and records every image descriptor by offset, so any frame can be
+   painted on demand. With a handle that cannot be re-wound the blocks are read
+   in order and each frame is decoded as the walk reaches it; the frame count is
+   then unknown until the trailer is seen.
 
-   Frames composite onto the canvas: the logical screen as BGRA, alpha 0 where
-   nothing has been painted. A transparent palette index writes nothing;
-   disposal 2 clears the frame's region; disposal 3 restores the region from a
-   scratch copy taken before the frame was painted. Disposal is applied before
-   the next frame is painted, so a delivered frame shows exactly what it drew.
-   next() continues from the canvas; first() and seek() rewind it and replay
-   frames from the start, which makes any frame index reproducible.
+   A frame paints onto a logical-screen-sized canvas; the canvas is the delivered
+   image. Disposal modes are applied between frames, and transparency is written
+   as fully transparent pixels, so the compositing result is independent of the
+   order frames are visited.
+*/
 
-   LZW codes arrive in sub-blocks of at most 255 bytes; reading one sub-block
-   is a unit of work, and the cancel predicate is consulted at every one.
-   -------------------------------------------------------------------------- */
-
-#define GIF_CODE_BITS  12                          /* the format's own LZW ceiling */
-#define GIF_DICT_SIZE  (1 << GIF_CODE_BITS)
-#define GIF_PALETTE    256                         /* a colour table holds at most 256 entries */
+#define GIF_CODE_BITS 12
+#define GIF_DICT_SIZE (1 << GIF_CODE_BITS)
+#define GIF_PALETTE   256
 
 enum {
     GIF_DISPOSE_UNSPECIFIED = 0,
@@ -42,31 +38,35 @@ enum {
 };
 
 typedef struct GifFrame {
-    long long  offset;            /* file position of the image descriptor */
-    int        x, y, w, h;        /* the frame's rectangle on the logical screen */
-    int        delay_ms;
-    int        transparent;       /* palette index, -1 when the frame has none */
-    int        dispose;
-    int        palette_entries;   /* entries in the palette this frame uses */
-    bool       local_palette;
-    bool       interlaced;
+    long long offset;          /* file position of the image descriptor      */
+    int       x, y, w, h;
+    int       delay_ms;        /* from the preceding graphic control block    */
+    int       transparent;     /* palette index, or -1                       */
+    int       dispose;
+    int       palette_entries;
+    bool      local_palette;
+    bool      interlaced;
 } GifFrame;
 
 typedef struct GifCtx {
-    char*           path;
-    FILE*           file;
-    int             w, h;         /* the logical screen */
-    int             frames;
-    int             loops;        /* 0 = forever, 1 = once */
+    ByteSource      src;             /* the handle the probe opened          */
+    bool            sequential;      /* the handle cannot be re-wound        */
+    bool            pending_descriptor; /* the next frame's marker is read   */
+    int             w, h;            /* the logical screen                   */
+    int             frames;          /* 0 while a sequential stream is read  */
+    int             loops;           /* 0 = forever, 1 = once                */
     bool            streaming;
-    int             cursor;       /* the frame the canvas currently holds, -1 when rewound */
+    int             cursor;          /* canvas holds this frame, -1 when rewound */
+    int             pending_delay;        /* control values before a frame    */
+    int             pending_dispose;
+    int             pending_transparent;
     int             global_entries;
     unsigned char   palette[GIF_PALETTE * 3];
-    Buf             index;        /* one GifFrame per image descriptor */
-    Image           canvas;
-    Image           frame0;
 
-    unsigned char*  scratch;      /* disposal 3 save area */
+    Buf             index;           /* the frames, in file order            */
+    Image           canvas;          /* what is painted onto the screen      */
+    Image           frame0;          /* kept while the animation is replayed */
+    unsigned char*  scratch;         /* canvas snapshot for disposal 3       */
     size_t          scratch_cap;
     int             scratch_x0, scratch_y0, scratch_x1, scratch_y1;
     bool            scratch_valid;
@@ -76,233 +76,285 @@ typedef struct GifCtx {
     bool            cancelled;
 } GifCtx;
 
-/* Interlaced GIFs paint four passes: rows 0,8,16... then 4,12,... then 2,6,...
-   then the odd rows. */
 static const int g_pass_start[4] = { 0, 4, 2, 1 };
 static const int g_pass_step[4]  = { 8, 8, 4, 2 };
 
-static const GifFrame* gif_frame(const GifCtx* c, int i)
+static const GifFrame* gif_frame(const GifCtx* c, int index)
 {
-    return (const GifFrame*)c->index.data + i;
+    return (const GifFrame*)(c->index.data + (size_t)index * sizeof(GifFrame));
 }
 
-/* -2: cancelled, -1: end of file. */
 static int gif_byte(GifCtx* c)
 {
-    if (c->cancelled) return -2;
-    if (c->cancel && c->cancel(c->cancel_cookie)) {
-        c->cancelled = true;
-        return -2;
-    }
-    return fgetc(c->file);
+    if (c->cancel && c->cancel(c->cancel_cookie)) { c->cancelled = true; return -2; }
+    unsigned char ch;
+    if (!source_read(&c->src, &ch, 1)) return -1;
+    return (int)ch;
 }
 
 static bool gif_read(GifCtx* c, void* dst, size_t n)
 {
-    if (c->cancelled) return false;
-    if (c->cancel && c->cancel(c->cancel_cookie)) {
-        c->cancelled = true;
-        return false;
-    }
-    return n == 0 || fread(dst, 1, n, c->file) == n;
+    if (n == 0) return true;
+    if (c->cancel && c->cancel(c->cancel_cookie)) { c->cancelled = true; return false; }
+    return source_read(&c->src, dst, n) == n;
 }
 
 static void gif_release(GifCtx* c)
 {
     if (!c) return;
-    if (c->file) fclose(c->file);
+    source_close(&c->src);
     buf_free(&c->index);
     image_free(&c->canvas);
     image_free(&c->frame0);
     free(c->scratch);
-    free(c->path);
     free(c);
 }
 
-static void gif_frame_rect(const GifFrame* f, int w, int h, int* x0, int* y0, int* x1, int* y1)
+static void gif_frame_rect(const GifFrame* f, int screen_w, int screen_h,
+                           int* x0, int* y0, int* x1, int* y1)
 {
     *x0 = f->x < 0 ? 0 : f->x;
     *y0 = f->y < 0 ? 0 : f->y;
-    *x1 = f->x + f->w > w ? w : f->x + f->w;
-    *y1 = f->y + f->h > h ? h : f->y + f->h;
+    *x1 = f->x + f->w; if (*x1 > screen_w) *x1 = screen_w;
+    *y1 = f->y + f->h; if (*y1 > screen_h) *y1 = screen_h;
 }
 
-/* ------------------------------------------------------------- header + index */
+/* ------------------------------------------------------------- header + blocks */
 
-/* Walk the block stream, recording every image descriptor. */
+/* One extension block at the current position. */
+static bool gif_read_extension(GifCtx* c)
+{
+    int label = gif_byte(c);
+    if (c->cancelled) return false;
+    if (label < 0) {
+        util_set_error("a GIF extension is truncated");
+        return false;
+    }
+
+    Buf data;
+    buf_init(&data);
+    unsigned char chunk[256];
+    for (;;) {
+        int len = gif_byte(c);
+        if (c->cancelled) { buf_free(&data); return false; }
+        if (len < 0) {
+            util_set_error("a GIF extension is truncated");
+            buf_free(&data);
+            return false;
+        }
+        if (len == 0) break;
+        if (!gif_read(c, chunk, (size_t)len)) {
+            buf_free(&data);
+            util_set_error("a GIF extension is truncated");
+            return false;
+        }
+        buf_append(&data, chunk, (size_t)len);
+    }
+
+    if (label == 0xF9 && data.len >= 4) {              /* graphic control */
+        c->pending_dispose     = (data.data[0] >> 2) & 7;
+        c->pending_delay       = (int)(data.data[1] | (data.data[2] << 8)) * 10;
+        c->pending_transparent = (data.data[0] & 1) ? (unsigned char)data.data[3] : -1;
+    } else if (label == 0xFF && data.len >= 14 &&
+               memcmp(data.data, "NETSCAPE2.0", 11) == 0 &&
+               data.data[11] == 1) {                  /* loop count */
+        c->loops = data.data[12] | (data.data[13] << 8);
+    }
+    buf_free(&data);
+    return true;
+}
+
+/* The geometry of the image descriptor at the current position, plus its palette. */
+static bool gif_read_descriptor(GifCtx* c, GifFrame* f, unsigned char* pal)
+{
+    unsigned char head[9];
+    if (!gif_read(c, head, 9)) {
+        if (c->cancelled) return false;
+        util_set_error("an image descriptor is truncated");
+        return false;
+    }
+
+    f->x              = head[0] | (head[1] << 8);
+    f->y              = head[2] | (head[3] << 8);
+    f->w              = head[4] | (head[5] << 8);
+    f->h              = head[6] | (head[7] << 8);
+    f->interlaced     = (head[8] & 0x40) != 0;
+    f->local_palette  = (head[8] & 0x80) != 0;
+    f->palette_entries = f->local_palette ? (2 << (head[8] & 7)) : c->global_entries;
+    if (f->palette_entries > GIF_PALETTE) f->palette_entries = GIF_PALETTE;
+
+    if (f->w <= 0 || f->h <= 0) {
+        util_set_error("the GIF declares a %dx%d frame", f->w, f->h);
+        return false;
+    }
+    if (f->palette_entries == 0) {
+        util_set_error("the GIF frame has no color table");
+        return false;
+    }
+
+    if (f->local_palette) {
+        if (!gif_read(c, pal, (size_t)f->palette_entries * 3)) {
+            if (c->cancelled) return false;
+            util_set_error("a local palette is truncated");
+            return false;
+        }
+    } else {
+        memcpy(pal, c->palette, (size_t)f->palette_entries * 3);
+    }
+    return true;
+}
+
+/* The block stream, frame by frame, without decoding. */
 static bool gif_index_frames(GifCtx* c)
 {
-    int delay      = 0;
-    int dispose    = GIF_DISPOSE_UNSPECIFIED;
-    int transparent = -1;
+    GifFrame f;
+    unsigned char pal[GIF_PALETTE * 3];
     unsigned char chunk[256];
-    unsigned char local_palette[GIF_PALETTE * 3];
 
     for (;;) {
-        long long pos   = _ftelli64(c->file);
-        int marker      = gif_byte(c);
+        long long pos = source_pos(&c->src);
+        int marker = gif_byte(c);
         if (c->cancelled) return false;
         if (marker < 0) {
-            util_set_error("the GIF \"%s\" ends without a trailer", c->path);
+            util_set_error("the GIF ends without a trailer");
+            return false;
+        }
+        if (marker == 0x3B) break;                 /* ';' - the trailer */
+        if (marker == 0x21) {                      /* '!' - an extension */
+            if (!gif_read_extension(c)) return false;
+            continue;
+        }
+        if (marker != 0x2C) {                      /* ',' - an image descriptor */
+            util_set_error("the GIF has an unexpected block byte 0x%02X", marker);
             return false;
         }
 
-        if (marker == 0x3B) break;               /* ';' - the trailer */
+        if (!gif_read_descriptor(c, &f, pal)) return false;
+        f.offset      = pos;
+        f.delay_ms    = c->pending_delay;
+        f.dispose     = c->pending_dispose;
+        f.transparent = c->pending_transparent;
 
-        if (marker == 0x21) {                    /* '!' - an extension */
-            int label = gif_byte(c);
-            if (label < 0) {
-                util_set_error("the extension in the GIF \"%s\" is truncated", c->path);
-                return false;
-            }
-            Buf data;
-            buf_init(&data);
-            for (;;) {
-                int len = gif_byte(c);
-                if (c->cancelled) { buf_free(&data); return false; }
-                if (len < 0) {
-                    util_set_error("the extension in the GIF \"%s\" is truncated", c->path);
-                    buf_free(&data);
-                    return false;
-                }
-                if (len == 0) break;
-                if (!gif_read(c, chunk, (size_t)len)) {
-                    util_set_error("the extension in the GIF \"%s\" is truncated", c->path);
-                    buf_free(&data);
-                    return false;
-                }
-                buf_append(&data, chunk, (size_t)len);
-            }
-
-            if (label == 0xF9 && data.len >= 4) {              /* graphic control */
-                dispose    = (data.data[0] >> 2) & 7;
-                delay      = (int)(data.data[1] | (data.data[2] << 8)) * 10;
-                transparent = (data.data[0] & 1) ? (unsigned char)data.data[3] : -1;
-            } else if (label == 0xFF && data.len >= 14 &&
-                       memcmp(data.data, "NETSCAPE2.0", 11) == 0 &&
-                       data.data[11] == 1) {              /* loop count */
-                c->loops = data.data[12] | (data.data[13] << 8);
-            }
-            buf_free(&data);
-            continue;
+        int min_bits = gif_byte(c);
+        if (c->cancelled) return false;
+        if (min_bits < 0) {
+            util_set_error("the frame data is truncated");
+            return false;
         }
-
-        if (marker == 0x2C) {                    /* ',' - an image descriptor */
-            unsigned char head[9];
-            if (!gif_read(c, head, 9)) {
-                util_set_error("the image descriptor in the GIF \"%s\" is truncated", c->path);
-                return false;
-            }
-
-            GifFrame f;
-            f.offset      = pos;
-            f.x           = head[0] | (head[1] << 8);
-            f.y           = head[2] | (head[3] << 8);
-            f.w           = head[4] | (head[5] << 8);
-            f.h           = head[6] | (head[7] << 8);
-            f.interlaced  = (head[8] & 0x40) != 0;
-            f.local_palette = (head[8] & 0x80) != 0;
-            f.delay_ms    = delay;
-            f.dispose     = dispose;
-            f.transparent = transparent;
-            f.palette_entries = f.local_palette ? (2 << (head[8] & 7)) : c->global_entries;
-            if (f.palette_entries > GIF_PALETTE) f.palette_entries = GIF_PALETTE;
-
-            if (f.w <= 0 || f.h <= 0) {
-                util_set_error("the GIF \"%s\" has a %dx%d frame", c->path, f.w, f.h);
-                return false;
-            }
-            if (f.palette_entries == 0) {
-                util_set_error("the frame in the GIF \"%s\" has no color table", c->path);
-                return false;
-            }
-            if (f.local_palette &&
-                !gif_read(c, local_palette, (size_t)f.palette_entries * 3)) {
-                util_set_error("the local palette of the GIF \"%s\" is truncated", c->path);
-                return false;
-            }
-
-            int min_bits = gif_byte(c);
+        if (min_bits > GIF_CODE_BITS) {
+            util_set_error("the GIF declares a %d-bit LZW code size", min_bits);
+            return false;
+        }
+        for (;;) {                                 /* skip the compressed stream */
+            int len = gif_byte(c);
             if (c->cancelled) return false;
-            if (min_bits < 0) {
-                util_set_error("the frame data of the GIF \"%s\" is truncated", c->path);
+            if (len < 0) {
+                util_set_error("the frame data is truncated");
                 return false;
             }
-            if (min_bits > GIF_CODE_BITS) {
-                util_set_error("the GIF \"%s\" declares a %d-bit LZW code size", c->path, min_bits);
+            if (len == 0) break;
+            if (!gif_read(c, chunk, (size_t)len)) {
+                util_set_error("the frame data is truncated");
                 return false;
             }
-
-            for (;;) {                          /* skip the compressed stream */
-                int len = gif_byte(c);
-                if (c->cancelled) return false;
-                if (len < 0) {
-                    util_set_error("the frame data of the GIF \"%s\" is truncated", c->path);
-                    return false;
-                }
-                if (len == 0) break;
-                if (!gif_read(c, chunk, (size_t)len)) {
-                    util_set_error("the frame data of the GIF \"%s\" is truncated", c->path);
-                    return false;
-                }
-            }
-
-            buf_append(&c->index, &f, sizeof(f));
-            delay      = 0;
-            dispose    = GIF_DISPOSE_UNSPECIFIED;
-            transparent = -1;
-            continue;
         }
 
-        util_set_error("the GIF \"%s\" has an unexpected block byte 0x%02X", c->path, marker);
-        return false;
+        if (!buf_reserve(&c->index, c->index.len + sizeof(f))) {
+            util_set_error("out of memory for the frame index");
+            return false;
+        }
+        buf_append(&c->index, &f, sizeof(f));
+        c->pending_delay       = 0;
+        c->pending_dispose     = GIF_DISPOSE_UNSPECIFIED;
+        c->pending_transparent = -1;
     }
 
     c->frames = (int)(c->index.len / sizeof(GifFrame));
     if (c->frames == 0) {
-        util_set_error("the GIF \"%s\" contains no image data", c->path);
+        util_set_error("the GIF contains no image data");
         return false;
     }
     return true;
+}
+
+/* A sequential handle has no trailer to walk to: stop at the first frame. */
+static bool gif_open_sequential(GifCtx* c)
+{
+    for (;;) {
+        int marker = gif_byte(c);
+        if (c->cancelled) return false;
+        if (marker < 0) {
+            util_set_error("the GIF ends without a trailer");
+            return false;
+        }
+        if (marker == 0x2C) {                      /* the first frame follows */
+            c->pending_descriptor = true;
+            return true;
+        }
+        if (marker == 0x3B) {
+            util_set_error("the GIF contains no image data");
+            return false;
+        }
+        if (marker == 0x21) {
+            if (!gif_read_extension(c)) return false;
+            continue;
+        }
+        if (marker != 0x2C) {
+            util_set_error("the GIF has an unexpected block byte 0x%02X", marker);
+            return false;
+        }
+    }
 }
 
 static bool gif_read_header(GifCtx* c, LoaderInfo* info)
 {
     char magic[6];
     if (!gif_read(c, magic, 6)) {
-        util_set_error("the GIF \"%s\" is shorter than its header", c->path);
+        if (c->cancelled) return false;
+        util_set_error("the GIF is shorter than its header");
         return false;
     }
     if (memcmp(magic, "GIF87a", 6) != 0 && memcmp(magic, "GIF89a", 6) != 0) {
-        util_set_error("\"%s\" is not a GIF: it starts with \"%c%c%c%c%c%c\"",
-                       c->path, magic[0], magic[1], magic[2], magic[3], magic[4], magic[5]);
+        util_set_error("not a GIF: it starts with \"%c%c%c%c%c%c\"",
+                       magic[0], magic[1], magic[2], magic[3], magic[4], magic[5]);
         return false;
     }
 
     unsigned char screen[7];
     if (!gif_read(c, screen, 7)) {
-        util_set_error("the screen descriptor of the GIF \"%s\" is truncated", c->path);
+        if (c->cancelled) return false;
+        util_set_error("the screen descriptor is truncated");
         return false;
     }
     c->w = screen[0] | (screen[1] << 8);
     c->h = screen[2] | (screen[3] << 8);
     if (c->w <= 0 || c->h <= 0) {
-        util_set_error("the GIF \"%s\" declares a %dx%d screen", c->path, c->w, c->h);
+        util_set_error("the GIF declares a %dx%d screen", c->w, c->h);
         return false;
     }
 
     c->global_entries = (screen[4] & 0x80) ? (2 << (screen[4] & 7)) : 0;
     if (c->global_entries > GIF_PALETTE) c->global_entries = GIF_PALETTE;
-    if (c->global_entries && !gif_read(c, c->palette, (size_t)c->global_entries * 3)) {
-        util_set_error("the colour table of the GIF \"%s\" is truncated", c->path);
+    if (c->global_entries &&
+        !gif_read(c, c->palette, (size_t)c->global_entries * 3)) {
+        if (c->cancelled) return false;
+        util_set_error("the colour table is truncated");
         return false;
     }
-    c->loops = 1;
+    c->loops               = 1;
+    c->pending_delay       = 0;
+    c->pending_dispose     = GIF_DISPOSE_UNSPECIFIED;
+    c->pending_transparent = -1;
 
-    if (!gif_index_frames(c)) return false;
+    if (c->sequential) {
+        if (!gif_open_sequential(c)) return false;
+        c->frames = 0;
+    } else {
+        if (!gif_index_frames(c)) return false;
+    }
 
     if (!image_alloc(&c->canvas, c->w, c->h)) {
-        util_set_error("out of memory for the %dx%d canvas of \"%s\"", c->w, c->h, c->path);
+        util_set_error("out of memory for the %dx%d canvas", c->w, c->h);
         return false;
     }
 
@@ -313,43 +365,40 @@ static bool gif_read_header(GifCtx* c, LoaderInfo* info)
     return true;
 }
 
-LoadStatus dec_gif_open(const char* path, const MediaProbe* probe, const LoaderOptions* opts,
+LoadStatus dec_gif_open(ByteSource* src, const LoaderOptions* opts,
                         CancelCheckFn cancel, void* cancel_cookie,
                         LoaderCtx** ctx, LoaderInfo* info)
 {
-    (void)probe;
-    if (!path || !ctx || !info) return LOAD_ERROR;
-    *ctx = NULL;
-
-    FILE* file = file_open_read(path);
-    if (!file) {
-        util_set_error("the GIF \"%s\" could not be opened", path);
+    if (!src || !src->file || !ctx || !info) {
+        util_set_error("the media stream is closed");
         return LOAD_ERROR;
     }
+    *ctx = NULL;
+    if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
     GifCtx* c = (GifCtx*)heap_alloc_zero(sizeof(GifCtx));
     if (!c) {
-        fclose(file);
-        util_set_error("out of memory for the GIF context of \"%s\"", path);
+        util_set_error("out of memory for the GIF context");
         return LOAD_ERROR;
     }
-    c->path          = heap_strdup(path);
-    c->file          = file;
-    c->streaming     = opts ? opts->stream_frames : true;
-    c->cursor        = -1;
+
+    c->src        = *src;
+    c->sequential = !source_seek(&c->src, 0);
+    c->streaming  = (opts ? opts->stream_frames : true) && !c->sequential;
+    c->cursor     = -1;
     c->cancel        = cancel;
     c->cancel_cookie = cancel_cookie;
     buf_init(&c->index);
     image_init(&c->canvas);
     image_init(&c->frame0);
 
-    if (!c->path || !gif_read_header(c, info)) {
-        if (!c->path) util_set_error("out of memory for the GIF path \"%s\"", path);
+    if (!gif_read_header(c, info)) {
         LoadStatus st = c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;
         gif_release(c);
         return st;
     }
 
+    info->can_seek = !c->sequential;
     *ctx = (LoaderCtx*)c;
     return LOAD_OK;
 }
@@ -385,12 +434,12 @@ static int lzw_byte(GifCtx* c, LzwReader* r, int* out)
         int blen = gif_byte(c);
         if (blen == -2) return -2;
         if (blen == -1) {
-            util_set_error("the frame data of the GIF \"%s\" is truncated", c->path);
+            util_set_error("the frame data is truncated");
             return -1;
         }
         if (blen == 0) { r->ended = true; return 0; }
         if (!gif_read(c, r->block, (size_t)blen)) {
-            util_set_error("the frame data of the GIF \"%s\" is truncated", c->path);
+            util_set_error("the frame data is truncated");
             return -1;
         }
         r->pos = 0;
@@ -438,9 +487,8 @@ static bool gif_decode_pixels(GifCtx* c, int frame_index, const GifFrame* f,
         if (l.stack_size == 0) {
             int code;
             int st = lzw_code(c, &r, &l, &code);
-            if (st == -2) return false;                  /* cancelled */
-            if (st == -1) return false;                  /* the message is already set */
-            if (st == 0) break;                          /* the sub-blocks ended */
+            if (st != 1) return false;              /* the message is already set */
+            if (st == 0) break;                     /* the sub-blocks ended */
             if (code == l.clear_code) {
                 l.code_size = min_bits + 1;
                 l.next_code = l.eoi_code + 1;
@@ -449,8 +497,8 @@ static bool gif_decode_pixels(GifCtx* c, int frame_index, const GifFrame* f,
             }
             if (code == l.eoi_code) break;
             if (code > l.next_code) {
-                util_set_error("frame %d of the GIF \"%s\" uses LZW code %d, which the "
-                               "dictionary has not defined", frame_index, c->path, code);
+                util_set_error("frame %d uses LZW code %d, which the dictionary "
+                               "has not defined", frame_index, code);
                 return false;
             }
 
@@ -460,14 +508,14 @@ static bool gif_decode_pixels(GifCtx* c, int frame_index, const GifFrame* f,
                 l.prev       = code;
             } else {
                 int adj = code;
-                if (adj == l.next_code) {              /* the code created by the previous pair */
+                if (adj == l.next_code) {          /* the code created by the previous pair */
                     l.stack[l.stack_size++] = (unsigned char)l.first_byte;
                     adj = l.prev;
                 }
                 while (adj >= l.clear_code) {
                     if (l.stack_size >= GIF_DICT_SIZE) {
-                        util_set_error("frame %d of the GIF \"%s\" expands past the "
-                                       "dictionary limit", frame_index, c->path);
+                        util_set_error("frame %d expands past the dictionary limit",
+                                       frame_index);
                         return false;
                     }
                     l.stack[l.stack_size++] = l.suffix[adj];
@@ -516,9 +564,25 @@ static bool gif_decode_pixels(GifCtx* c, int frame_index, const GifFrame* f,
     }
 
     if (got != total) {
-        util_set_error("the GIF frame data of \"%s\" ends after %zu of %zu pixels "
-                       "(LZW code size %d)", c->path, got, total, min_bits);
+        util_set_error("the frame data ends after %zu of %zu pixels "
+                       "(LZW code size %d)", got, total, min_bits);
         return false;
+    }
+
+    /* The rest of this frame's compressed stream is consumed, so the cursor
+       sits on the following block marker. */
+    while (!r.ended) {
+        int blen = gif_byte(c);
+        if (blen == -2) return false;
+        if (blen < 0) {
+            util_set_error("the frame data is truncated");
+            return false;
+        }
+        if (blen == 0) break;
+        if (!gif_read(c, r.block, (size_t)blen)) {
+            util_set_error("the frame data is truncated");
+            return false;
+        }
     }
     return true;
 }
@@ -548,47 +612,10 @@ static void gif_apply_disposal(GifCtx* c, const GifFrame* f)
     c->scratch_valid = false;
 }
 
-static bool gif_paint(GifCtx* c, int index)
+/* Draw the frame at the current position onto the canvas. */
+static LoadStatus gif_paint_here(GifCtx* c, const GifFrame* f,
+                                 const unsigned char* pal, int index, int min_bits)
 {
-    const GifFrame* f = gif_frame(c, index);
-
-    if (_fseeki64(c->file, f->offset, SEEK_SET) != 0) {
-        util_set_error("the GIF \"%s\" cannot seek to frame %d", c->path, index);
-        return false;
-    }
-
-    int marker = gif_byte(c);
-    if (c->cancelled) return false;
-    if (marker != 0x2C) {
-        util_set_error("frame %d of the GIF \"%s\" has no image descriptor", index, c->path);
-        return false;
-    }
-
-    unsigned char head[9];
-    if (!gif_read(c, head, 9)) {
-        util_set_error("the descriptor of frame %d of the GIF \"%s\" is truncated", index, c->path);
-        return false;
-    }
-
-    unsigned char pal[GIF_PALETTE * 3];
-    int entries = f->palette_entries;
-    if (f->local_palette) {
-        if (!gif_read(c, pal, (size_t)entries * 3)) {
-            util_set_error("the local palette of frame %d of the GIF \"%s\" is truncated",
-                           index, c->path);
-            return false;
-        }
-    } else {
-        memcpy(pal, c->palette, (size_t)entries * 3);
-    }
-
-    int min_bits = gif_byte(c);
-    if (c->cancelled) return false;
-    if (min_bits < 0 || min_bits > GIF_CODE_BITS) {
-        util_set_error("frame %d of the GIF \"%s\" has no usable LZW code size", index, c->path);
-        return false;
-    }
-
     c->scratch_valid = false;
     if (f->dispose == GIF_DISPOSE_RESTORE) {
         int x0, y0, x1, y1;
@@ -600,8 +627,8 @@ static bool gif_paint(GifCtx* c, int index)
                 c->scratch = heap_alloc(need);
                 if (!c->scratch) {
                     c->scratch_cap = 0;
-                    util_set_error("out of memory for the disposal buffer of \"%s\"", c->path);
-                    return false;
+                    util_set_error("out of memory for the disposal buffer");
+                    return LOAD_ERROR;
                 }
                 c->scratch_cap = need;
             }
@@ -615,21 +642,109 @@ static bool gif_paint(GifCtx* c, int index)
         }
     }
 
-    if (!gif_decode_pixels(c, index, f, pal, entries, min_bits)) return false;
-
-    /* The frame has been delivered as painted; its disposal takes effect
-       before the next one is drawn. */
-    return true;
+    if (!gif_decode_pixels(c, index, f, pal, f->palette_entries, min_bits))
+        return c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;
+    return LOAD_OK;
 }
 
-static bool gif_composite(GifCtx* c, int index)
+/* Frame `index` reaches the canvas. */
+static LoadStatus gif_paint(GifCtx* c, int index)
+{
+    GifFrame fresh;
+    unsigned char pal[GIF_PALETTE * 3];
+
+    if (c->sequential) {
+        for (;;) {
+            int marker;
+            if (c->pending_descriptor) {
+                marker = 0x2C;
+                c->pending_descriptor = false;
+            } else {
+                marker = gif_byte(c);
+                if (c->cancelled) return LOAD_CANCELLED;
+                if (marker < 0) {
+                    util_set_error("the GIF ends without a trailer");
+                    return LOAD_ERROR;
+                }
+                if (marker == 0x3B) return LOAD_END;
+                if (marker == 0x21) {
+                    if (!gif_read_extension(c)) return c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;
+                    continue;
+                }
+                if (marker != 0x2C) {
+                    util_set_error("the GIF has an unexpected block byte 0x%02X", marker);
+                    return LOAD_ERROR;
+                }
+            }
+
+            if (!gif_read_descriptor(c, &fresh, pal))
+                return c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;
+            fresh.offset      = -1;
+            fresh.delay_ms    = c->pending_delay;
+            fresh.dispose     = c->pending_dispose;
+            fresh.transparent = c->pending_transparent;
+
+            int min_bits = gif_byte(c);
+            if (c->cancelled) return LOAD_CANCELLED;
+            if (min_bits < 0 || min_bits > GIF_CODE_BITS) {
+                util_set_error("frame %d has no usable LZW code size", index);
+                return LOAD_ERROR;
+            }
+            if (!buf_reserve(&c->index, c->index.len + sizeof(fresh))) {
+                util_set_error("out of memory for the frame index");
+                return LOAD_ERROR;
+            }
+            buf_append(&c->index, &fresh, sizeof(fresh));
+            c->frames = index + 1;
+            c->pending_delay       = 0;
+            c->pending_dispose     = GIF_DISPOSE_UNSPECIFIED;
+            c->pending_transparent = -1;
+            return gif_paint_here(c, gif_frame(c, index), pal, index, min_bits);
+        }
+    }
+
+    const GifFrame* f = gif_frame(c, index);
+    if (!source_seek(&c->src, f->offset)) {
+        util_set_error("frame %d cannot be re-read", index);
+        return LOAD_ERROR;
+    }
+
+    int marker = gif_byte(c);
+    if (c->cancelled) return LOAD_CANCELLED;
+    if (marker != 0x2C) {
+        util_set_error("frame %d has no image descriptor", index);
+        return LOAD_ERROR;
+    }
+
+    if (!gif_read_descriptor(c, &fresh, pal)) return c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;
+
+    int min_bits = gif_byte(c);
+    if (c->cancelled) return LOAD_CANCELLED;
+    if (min_bits < 0 || min_bits > GIF_CODE_BITS) {
+        util_set_error("frame %d has no usable LZW code size", index);
+        return LOAD_ERROR;
+    }
+
+    return gif_paint_here(c, f, pal, index, min_bits);
+}
+
+static LoadStatus gif_composite(GifCtx* c, int index)
 {
     while (c->cursor < index) {
         if (c->cursor >= 0) gif_apply_disposal(c, gif_frame(c, c->cursor));
-        if (!gif_paint(c, c->cursor + 1)) return false;
+        LoadStatus st = gif_paint(c, c->cursor + 1);
+        if (st != LOAD_OK) return st;
         c->cursor = c->cursor + 1;
     }
-    return true;
+    return LOAD_OK;
+}
+
+/* A frame that covers the whole screen with opaque pixels carries its own
+   history: nothing painted before it survives. */
+static bool gif_frame_is_whole_opaque(const GifCtx* c, const GifFrame* f)
+{
+    return f->x == 0 && f->y == 0 && f->w == c->w && f->h == c->h &&
+           f->transparent < 0 && f->dispose != GIF_DISPOSE_RESTORE;
 }
 
 static void gif_rewind(GifCtx* c)
@@ -667,15 +782,19 @@ LoadStatus dec_gif_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo*
     c->cancelled     = false;
 
     gif_rewind(c);
-    if (!gif_composite(c, 0))
-        return c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;
+    LoadStatus st = gif_composite(c, 0);
+    if (st == LOAD_END) {
+        util_set_error("the GIF contains no image data");
+        return LOAD_ERROR;
+    }
+    if (st != LOAD_OK) return st;
 
     if (!gif_deliver(c, &c->frame0)) {
-        util_set_error("out of memory for the first frame of \"%s\"", c->path);
+        util_set_error("out of memory for the first frame");
         return LOAD_ERROR;
     }
     if (!loader_hand_over_frame(out, &c->frame0, last_call, c->streaming)) {
-        util_set_error("out of memory for the first frame of \"%s\"", c->path);
+        util_set_error("out of memory for the first frame");
         return LOAD_ERROR;
     }
 
@@ -691,17 +810,17 @@ LoadStatus dec_gif_next(LoaderCtx* ctx_, Image* inout, FrameInfo* info,
 {
     GifCtx* c = (GifCtx*)ctx_;
     if (!c || !inout) return LOAD_ERROR;
-    if (c->cursor + 1 >= c->frames) return LOAD_END;
+    if (!c->sequential && c->cursor + 1 >= c->frames) return LOAD_END;
 
     c->cancel        = cancel;
     c->cancel_cookie = cancel_cookie;
     c->cancelled     = false;
 
-    if (!gif_composite(c, c->cursor + 1))
-        return c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;
+    LoadStatus st = gif_composite(c, c->cursor + 1);
+    if (st != LOAD_OK) return st;
 
     if (!gif_deliver(c, inout)) {
-        util_set_error("out of memory for frame %d of \"%s\"", c->cursor, c->path);
+        util_set_error("out of memory for frame %d", c->cursor);
         return LOAD_ERROR;
     }
     if (info) {
@@ -717,9 +836,13 @@ LoadStatus dec_gif_seek(LoaderCtx* ctx_, int frame_index, Image* out, FrameInfo*
     GifCtx* c = (GifCtx*)ctx_;
     if (!c || !out) return LOAD_ERROR;
 
+    if (c->sequential) {
+        util_set_error("the frames of a GIF without a re-windable handle "
+                       "cannot be addressed by index");
+        return LOAD_ERROR;
+    }
     if (frame_index < 0 || frame_index >= c->frames) {
-        util_set_error("frame %d is outside the %d frames of \"%s\"",
-                       frame_index, c->frames, c->path);
+        util_set_error("frame %d is outside the %d frames", frame_index, c->frames);
         return LOAD_ERROR;
     }
 
@@ -727,12 +850,27 @@ LoadStatus dec_gif_seek(LoaderCtx* ctx_, int frame_index, Image* out, FrameInfo*
     c->cancel_cookie = cancel_cookie;
     c->cancelled     = false;
 
-    gif_rewind(c);
-    if (!gif_composite(c, frame_index))
-        return c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;
+    LoadStatus st;
+
+    if (frame_index == c->cursor) {
+        st = LOAD_OK;
+    } else if (frame_index > c->cursor) {
+        /* The stream already sits before the target: walk forward. */
+        st = gif_composite(c, frame_index);
+    } else if (gif_frame_is_whole_opaque(c, gif_frame(c, frame_index))) {
+        /* Nothing earlier is visible: read the frame on its own. */
+        gif_rewind(c);
+        st = gif_paint(c, frame_index);
+        if (st == LOAD_OK) c->cursor = frame_index;
+    } else {
+        gif_rewind(c);
+        st = gif_composite(c, frame_index);
+    }
+
+    if (st != LOAD_OK) return st;
 
     if (!gif_deliver(c, out)) {
-        util_set_error("out of memory for frame %d of \"%s\"", frame_index, c->path);
+        util_set_error("out of memory for frame %d", frame_index);
         return LOAD_ERROR;
     }
     if (info) {

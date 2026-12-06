@@ -5,6 +5,7 @@
 //
 
 #include <stddef.h>
+#include <stdio.h>
 #include <windows.h>
 
 /* --------------------------------------------------------------------------
@@ -66,6 +67,9 @@ typedef struct MediaProbe {
     bool        allowed;     /* the config enables this media category */
     char*       detail;      /* heap string; technical description for the error view */
     char*       extension;   /* heap string; the extension without the dot (may be "") */
+    FILE*       stream;      /* the open read handle, handed to the decoder */
+    unsigned char head[MEDIATYPE_HEAD_BYTES];  /* the bytes the header sniff saw */
+    size_t      head_len;    /* how many of them there are */
 } MediaProbe;
 
 MediaFormat mediatype_format_from_extension(const char* path);

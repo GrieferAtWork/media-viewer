@@ -89,6 +89,8 @@ static int run_selftest(bool list, int phase, char* only)
 
     __try {
         stubs_set_selftest(true);
+        setvbuf(stdout, NULL, _IONBF, 0);
+        setvbuf(stderr, NULL, _IONBF, 0);
         config_reset();
         char* selftest_config = heap_join_path(selftest_dir(), "config.ini");
         config_set_path(selftest_config);
@@ -99,6 +101,14 @@ static int run_selftest(bool list, int phase, char* only)
             free(only);
             shutdown_all();
             return 0;
+        }
+
+        if (!loader_thread_start()) {
+            printf("could not start the loader thread: %s\n", util_last_error());
+            fflush(stdout);
+            free(only);
+            shutdown_all();
+            return 1;
         }
 
         if (!window_create()) {

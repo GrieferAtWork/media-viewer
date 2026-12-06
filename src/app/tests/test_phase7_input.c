@@ -5,9 +5,12 @@
 #include "fixtures.h"
 #include "test_phase7.h"
 
+#include <commctrl.h>
+
 #include "../window.h"
 #include "../render.h"
 #include "../media.h"
+#include "../anim.h"
 #include "../loaderthread.h"
 #include "../ui_bar.h"
 #include "../ui_menu.h"
@@ -57,7 +60,8 @@ static void t7_15_click_and_right_click(void)
            playing_before ? "playing" : "paused", ui_bar_playing() ? "playing" : "paused");
 
     /* Animated media: the same click pauses and then resumes. */
-    ui_bar_media_animated(true);
+    Frame* g = test_scene("anim4.gif", 800, 300);
+    frame_free(g);
     ui_invalidate();
     expect(ui_bar_playable(), "animated media is not playable");
     ui_mouse_click(400, 100);
@@ -71,6 +75,7 @@ static void t7_15_click_and_right_click(void)
     ui_mouse_right_click(400, 100);
     expect(ui_menu_show_count() == menus_before + 1, "the right click did not open the menu");
 
+    media_clear();
     test_close_scene(f);
 }
 
@@ -210,14 +215,13 @@ static void t7_18_narrow_window(void)
 
 /* -------------------------------------------------------------- T7.19 */
 
-/* The seek and volume controls are real scrollbars: their thumb and range are
+/* The seek and volume controls are real track bars: their thumb and range are
    set on the control itself, not only in the bar's own state. */
 static void t7_19_seek_and_volume(void)
 {
     p7_bar_always();
-    Frame* f = test_scene("media100x50.ppm", 800, 300);
+    Frame* f = test_scene("anim4.gif", 800, 300);
 
-    ui_bar_media_animated(true);
     ui_bar_media_has_audio(true);
     ui_bar_set_seek_range(0, 100);
     ui_bar_set_seek(40);
@@ -235,12 +239,12 @@ static void t7_19_seek_and_volume(void)
 
     expect(ui_bar_seek_position() == 40, "the seek position is %d, expected 40",
            ui_bar_seek_position());
-    expect((int)SendMessageW(seek, SBM_GETPOS, 0, 0) == 40,
-           "the seek control reports a thumb at %d", (int)SendMessageW(seek, SBM_GETPOS, 0, 0));
+    expect((int)SendMessageW(seek, TBM_GETPOS, 0, 0) == 40,
+           "the seek control reports a thumb at %d", (int)SendMessageW(seek, TBM_GETPOS, 0, 0));
 
     expect(ui_bar_volume() == 75, "the volume is %d, expected 75", ui_bar_volume());
-    expect((int)SendMessageW(vol, SBM_GETPOS, 0, 0) == 75,
-           "the volume control reports a thumb at %d", (int)SendMessageW(vol, SBM_GETPOS, 0, 0));
+    expect((int)SendMessageW(vol, TBM_GETPOS, 0, 0) == 75,
+           "the volume control reports a thumb at %d", (int)SendMessageW(vol, TBM_GETPOS, 0, 0));
 
     /* Out-of-range values are clamped to the range. */
     ui_bar_set_seek(150);
@@ -249,26 +253,45 @@ static void t7_19_seek_and_volume(void)
     ui_bar_set_volume(-5);
     expect(ui_bar_volume() == 0, "a negative volume landed at %d", ui_bar_volume());
 
+    /* A pointer press anywhere on the track pulls the thumb to that spot. */
+    int vx, vy, vw, vh;
+    expect(ui_bar_control_geometry(SLOT_VOLUME, &vx, &vy, &vw, &vh), "the volume bar has no geometry");
+    RECT vc;
+    SendMessageW(vol, TBM_GETCHANNELRECT, 0, (LPARAM)&vc);
+
+    ui_bar_set_volume(50);
+    PostMessageW(vol, WM_LBUTTONDOWN, 0, MAKELONG(vc.left + 2, vh / 2));
+    PostMessageW(vol, WM_LBUTTONUP,   0, MAKELONG(vc.left + 2, vh / 2));
+    input_pump();
+    expect(ui_bar_volume() < 30, "a press at the left end of the track set the volume to %d",
+           ui_bar_volume());
+
+    ui_bar_set_volume(50);
+    PostMessageW(vol, WM_LBUTTONDOWN, 0, MAKELONG(vc.right - 2, vh / 2));
+    PostMessageW(vol, WM_LBUTTONUP,   0, MAKELONG(vc.right - 2, vh / 2));
+    input_pump();
+    expect(ui_bar_volume() > 70, "a press at the right end of the track set the volume to %d",
+           ui_bar_volume());
+
     /* A reversed range is normalised: the bar and the control keep the same
        thumb position instead of disagreeing about it. */
     ui_bar_set_seek_range(100, 0);
     ui_bar_set_seek(30);
     expect(ui_bar_seek_position() == 30, "a reversed range put the seek at %d",
            ui_bar_seek_position());
-    expect((int)SendMessageW(seek, SBM_GETPOS, 0, 0) == 30,
+    expect((int)SendMessageW(seek, TBM_GETPOS, 0, 0) == 30,
            "the seek thumb is at %d after a reversed range",
-           (int)SendMessageW(seek, SBM_GETPOS, 0, 0));
+           (int)SendMessageW(seek, TBM_GETPOS, 0, 0));
 
     /* A wider range with a thumb that has not moved is still a change, and the
-       control's own range follows the bar's. SBM_GETRANGE is the only way to read
-       it: GetScrollRange answers with the empty range of a scroll-bar-less window. */
+       control's own range follows the bar's. */
     ui_bar_set_seek_range(0, 200);
-    int rmin = 0, rmax = 0;
-    SendMessageW(seek, SBM_GETRANGE, (WPARAM)&rmin, (LPARAM)&rmax);
+    int rmin = (int)SendMessageW(seek, TBM_GETRANGEMIN, 0, 0);
+    int rmax = (int)SendMessageW(seek, TBM_GETRANGEMAX, 0, 0);
     expect(rmin == 0 && rmax == 200, "the seek control's range is %d..%d, expected 0..200",
            rmin, rmax);
-    expect((int)SendMessageW(seek, SBM_GETPOS, 0, 0) == 30,
-           "the wider range moved the thumb to %d", (int)SendMessageW(seek, SBM_GETPOS, 0, 0));
+    expect((int)SendMessageW(seek, TBM_GETPOS, 0, 0) == 30,
+           "the wider range moved the thumb to %d", (int)SendMessageW(seek, TBM_GETPOS, 0, 0));
 
     test_close_scene(f);
 }
@@ -280,8 +303,7 @@ static void t7_19_seek_and_volume(void)
 static void t7_20_play_pause_button(void)
 {
     p7_bar_always();
-    Frame* f = test_scene("media100x50.ppm", 800, 300);
-    ui_bar_media_animated(true);
+    Frame* f = test_scene("anim4.gif", 800, 300);
     ui_invalidate();
 
     expect(ui_bar_playing() == config()->autoplay,
@@ -311,35 +333,37 @@ static void t7_20_play_pause_button(void)
 
 /* -------------------------------------------------------------- T7.21 */
 
-/* Pausing an animation that is still loading is not undone when its embedded
-   preview is replaced by the full picture: only a different file restarts the
-   playing state. */
+/* Pausing an animation is not undone when the same file is decoded again: only
+   a different file restarts the playing state. */
 static void t7_21_pause_survives_preview_promotion(void)
 {
     p7_bar_always();
     window_set_size_logical(800, 600);
-    char* path = fixture_path("exif_thumb.jpg");
+    char* path = fixture_path("anim4.gif");
     Request* id = media_load_request(path);
     free(path);
 
     expect(id != NULL, "the request was not queued");
-    expect(loader_wait_thumbnail(id, 2000), "exif_thumb.jpg handed over no preview");
+    expect(loader_wait_first_frame(id, 2000), "the animation handed over no frame");
     ui_invalidate();
-    expect(media_displayed_is_preview(), "the preview was not applied");
+    expect(anim_active(), "the animation did not open");
 
-    ui_bar_media_animated(true);     /* the bar may offer Play/Pause for it */
-    ui_bar_set_playing(false);
+    ui_click_button(ui_bar_control(SLOT_PLAYPAUSE));
     expect(!ui_bar_playing(), "the pause was not recorded");
 
-    expect(loader_wait_terminal(id, 3000), "the full decode never finished");
+    /* The same file is decoded again: the paused state survives. */
+    path = fixture_path("anim4.gif");
+    Request* again = media_load_request(path);
+    free(path);
+    expect(again != NULL, "the second request was not queued");
+    expect(loader_wait_first_frame(again, 2000), "the second decode produced no frame");
     ui_invalidate();
-    expect(!media_displayed_is_preview(), "the full media did not replace the preview");
     expect(!ui_bar_playing(),
-           "promoting the preview of the same file reset the playing state to %s",
+           "decoding the same file again reset the playing state to %s",
            ui_bar_playing() ? "playing" : "paused");
 
     /* A different file does restart it. */
-    char* other = fixture_path("seed8.png");
+    char* other = fixture_path("apng4.png");
     media_load(other);
     free(other);
     ui_invalidate();
@@ -407,8 +431,7 @@ static void t7_22_unusable_controls_dispatch_nothing(void)
 static void t7_23_double_click_is_fullscreen_only(void)
 {
     p7_bar_always();
-    Frame* f = test_scene("media100x50.ppm", 600, 400);
-    ui_bar_media_animated(true);
+    Frame* f = test_scene("anim4.gif", 600, 400);
     ui_invalidate();
 
     bool fullscreen_before = window_is_fullscreen();
@@ -440,8 +463,7 @@ static void t7_23_double_click_is_fullscreen_only(void)
 static void t7_24_band_click_is_not_a_media_click(void)
 {
     p7_bar_always();
-    Frame* f = test_scene("media100x50.ppm", 600, 400);
-    ui_bar_media_animated(true);
+    Frame* f = test_scene("anim4.gif", 600, 400);
     ui_invalidate();
 
     int cw = 0, ch = 0;
@@ -469,8 +491,7 @@ static void t7_24_band_click_is_not_a_media_click(void)
 static void t7_25_release_without_press(void)
 {
     p7_bar_always();
-    Frame* f = test_scene("media100x50.ppm", 600, 400);
-    ui_bar_media_animated(true);
+    Frame* f = test_scene("anim4.gif", 600, 400);
     ui_invalidate();
 
     int clicks_before  = input_click_count();
@@ -950,7 +971,7 @@ const Test phase7_input_tests[] = {
     { "T7.16", "a menu item runs the same command as the key", t7_16_menu_equals_key },
     { "T7.17", "controls are laid out inside the band", t7_17_controls_fit_the_band },
     { "T7.18", "a narrow window drops what does not fit", t7_18_narrow_window },
-    { "T7.19", "seek and volume are real scrollbars", t7_19_seek_and_volume },
+    { "T7.19", "seek and volume are real track bars", t7_19_seek_and_volume },
     { "T7.20", "the play/pause button mirrors the playing state", t7_20_play_pause_button },
     { "T7.21", "a pause survives the preview-to-media promotion", t7_21_pause_survives_preview_promotion },
     { "T7.22", "a disabled or dropped control dispatches nothing", t7_22_unusable_controls_dispatch_nothing },

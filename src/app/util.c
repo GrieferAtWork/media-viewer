@@ -297,7 +297,7 @@ FILE* file_open_read(const char* path)
     FILE* file = wide ? _wfopen(wide, L"rb") : NULL;
     free(wide);
 
-    if (!file) util_set_error("could not open \"%s\": %s", path, strerror(errno));
+    if (!file) util_set_error("could not read \"%s\": %s", path, strerror(errno));
     return file;
 }
 char* heap_read_file_head_dbg(const char* path, size_t max_bytes,

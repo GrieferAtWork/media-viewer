@@ -10,13 +10,25 @@ a flag.
 
 | entry point | what it does |
 |---|---|
-| `open` | create the stream, read the **header only**, fill `LoaderInfo` |
+| `open` | adopt the probe's stream, read the **header only**, fill `LoaderInfo` |
 | `load` | decode frame 0, hand an embedded preview to the thumbnail sink |
 | `first` | hand frame 0 to the caller, rewind the frame cursor |
 | `next` | refill the caller's `Image` with the following frame |
 | `seek` | read a frame by index |
 | `raster` | produce one raster for a zoom/region (formats with no bitmap) |
-| `close` | release everything the context owns |
+| `close` | release everything the context owns, the handle included |
+
+```c
+typedef LoadStatus (*LoaderOpenFn)(ByteSource* src, const LoaderOptions* opts,
+                                   CancelCheckFn cancel, void* cancel_cookie,
+                                   LoaderCtx** ctx, LoaderInfo* info);
+```
+
+A media file is opened once. The type probe opens the handle (`doc/mediatype.md`)
+and `source_open` moves it into the `ByteSource` (`src/app/stream.c`); `open`
+adopts that source and its `close` releases it. Handlers take no path and never
+re-open the file. The bytes the probe already read sit in `ByteSource.head`, so a
+handle that cannot be re-wound still starts at byte 0.
 
 ```c
 typedef enum LoadStatus { LOAD_OK, LOAD_ERROR, LOAD_CANCELLED, LOAD_END } LoadStatus;
@@ -59,11 +71,21 @@ Returns false only when the refill could not be allocated.
 
 ```c
 typedef struct LoaderInfo {
-    int width, height;          /* natural size, 0 while unknown            */
-    int frames;                 /* 1 for a still, 0 when the count is unknown*/
-    int loops;                  /* 0 = forever, 1 = once, N = N passes      */
+    int  width, height;         /* natural size, 0 while unknown            */
+    int  frames;                /* 1 for a still, 0 when the count is unknown*/
+    int  loops;                 /* 0 = forever, 1 = once, N = N passes      */
+    bool can_seek;              /* the handle can be re-wound               */
 } LoaderInfo;
+
+typedef struct LoaderOptions {
+    bool stream_frames;         /* the config's "Stream animations"         */
+} LoaderOptions;
 ```
+
+`can_seek` is false for a handle that refuses `source_seek` (a pipe, a
+directory-change-notification stream). Such a context reads the file in one pass:
+`first` decodes the frame at the cursor, `next` continues it, and `seek` answers
+`LOAD_ERROR`. `open` decides it and every entry point respects it.
 
 `FrameInfo { index, delay_ms }` describes a delivered frame; `RasterRequest`
 carries the destination rect, the zoom and the source sub-region for a raster.

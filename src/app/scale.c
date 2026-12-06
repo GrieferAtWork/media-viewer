@@ -194,7 +194,7 @@ static ScaleKernel kernel_of(ScaleMethod method)
 /* Which kernel the config picks for going from (sw,sh) to (dw,dh). An axis
    that does not change is copied pixel for pixel, so a mixed pair uses the
    kernel of the axis that does move. The answer is a ScaleKernel. */
-ScaleKernel scale_method_for(const Config* c, bool is_video, int sw, int sh, int dw, int dh)
+ScaleKernel scale_method_for(const Config* c, ScaleSource source, int sw, int sh, int dw, int dh)
 {
     if (dw == sw && dh == sh) return KERNEL_NEAREST;
 
@@ -205,8 +205,11 @@ ScaleKernel scale_method_for(const Config* c, bool is_video, int sw, int sh, int
     if (lx * ly > SAMPLING_AREA_LIMIT) return KERNEL_NEAREST;
 
     ScaleMethod up, down;
-    if (is_video) { up = c->upscale_video;   down = c->downscale_video; }
-    else          { up = c->upscale_image;   down = c->downscale_image; }
+    switch (source) {
+        case SCALE_VIDEO:     up = c->upscale_video;     down = c->downscale_video;     break;
+        case SCALE_ANIMATION: up = c->upscale_animation; down = c->downscale_animation; break;
+        default:              up = c->upscale_image;     down = c->downscale_image;     break;
+    }
 
     if (dw > sw && dh > sh) return kernel_of(up);
     if (dw < sw && dh < sh) return kernel_of(down);

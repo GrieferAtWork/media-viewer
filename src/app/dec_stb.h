@@ -11,11 +11,11 @@
 
    STB_IMAGE_IMPLEMENTATION is defined exactly once, here, so bmp, tga, psd,
    ppm and pgm all share one compiled decoder through the same registry
-   entry points: open reads the header, load/first produce frame 0.
+   entry points: open reads the header, load/first produce frame 0. A handle
+   that cannot be re-wound is decoded in one pass at open.
    -------------------------------------------------------------------------- */
 
-LoadStatus dec_stb_open(const char* path, const MediaProbe* probe,
-                        const LoaderOptions* opts,
+LoadStatus dec_stb_open(ByteSource* src, const LoaderOptions* opts,
                         CancelCheckFn cancel, void* cancel_cookie,
                         LoaderCtx** ctx, LoaderInfo* info);
 

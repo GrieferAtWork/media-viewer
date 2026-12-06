@@ -91,9 +91,9 @@ with a warning.
 | `watch-changes` | true | bool | reject |
 | `remember-position` | true | bool | reject |
 | `window-x` / `window-y` | -1 (none) | int | — |
-| `upscale-image` / `upscale-video` | `nearest` | nearest, linear | reject |
+| `upscale-image` / `upscale-animation` / `upscale-video` | `nearest` | nearest, linear | reject |
 | `downscale-image` | `linear` | nearest, linear | reject |
-| `downscale-video` | `nearest` | nearest, linear | reject |
+| `downscale-animation` / `downscale-video` | `nearest` | nearest, linear | reject |
 | `loop-vieworder` / `loop-videos` / `loop-animations` | true | bool | reject |
 | `pan-beyond-edges` | true | bool | reject |
 | `preload-prev` / `preload-next` | false / true | bool | reject |

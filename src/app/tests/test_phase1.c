@@ -81,6 +81,8 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"window-y",              "-1"},
     {"upscale-image",         "nearest"},
     {"downscale-image",       "linear"},
+    {"upscale-animation",     "nearest"},
+    {"downscale-animation",   "nearest"},
     {"upscale-video",         "nearest"},
     {"downscale-video",       "nearest"},
     {"loop-vieworder",        "true"},

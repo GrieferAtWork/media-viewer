@@ -85,13 +85,18 @@ loader.
 
 ```c
 MediaProbe p;                       /* zero-initialised */
-mediatype_probe_file("holiday.png", &p);   /* reads up to 64 bytes */
+mediatype_probe_file("holiday.png", &p);   /* one open, up to 64 bytes read */
 p.format;  p.kind;  p.from_header;  p.allowed;  p.detail;  p.extension;
+p.stream;  p.head;  p.head_len;     /* the handle the decoder adopts        */
 mediatype_probe_free(&p);
 ```
 
 All strings in the probe are heap-allocated (`path`, `detail`, `extension`);
-there are no fixed-size buffers. `mediatype_detect()` zero-initialises `*out`,
+there are no fixed-size buffers. `mediatype_probe_file()` opens the file once,
+reads `MEDIATYPE_HEAD_BYTES` (64) of it into `head`, and keeps the handle in
+`stream`: `source_open` takes it (`doc/decoders.md`), so no decoder opens the file
+again. `mediatype_probe_free` closes the handle if nobody adopted it.
+`mediatype_detect()` zero-initialises `*out`,
 so a probe must be freed before it is reused. `mediatype_error_text()` is never
 NULL for a probe built by `mediatype_detect()` and is what the error view shows.
 

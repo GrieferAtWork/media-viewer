@@ -124,20 +124,28 @@ the composite, so they are asserted through their `HWND`s.
 
 ## Control bar
 
-Real GDI child controls - `BUTTON` for the actions, `SCROLLBAR` (`SBS_HORZ`) for
-seek and volume - so the accessibility layer sees them and the harness can click
-them with `BM_CLICK`. They are created once with the window and laid out by the
-composite, so the controls always match the band that was painted.
+Real GDI child controls - `BUTTON` for the actions, track bars
+(`msctls_trackbar32`, `TBS_HORZ`) for seek and volume - so the accessibility layer
+sees them and the harness can click them with `BM_CLICK`. They are created once with
+the window and laid out by the composite, so the controls always match the band that
+was painted.
+
+Buttons are `BS_OWNERDRAW`. Each one carries a **stamp** - shown bit, enabled bit,
+hot bit and its width/height - and `ui_bar_repaint()` redraws only the controls
+whose stamp changed, so an animation frame does not repaint the band. The face of a
+button is painted into its own `CreateDIBSection` memory DC and copied to the
+control with a single `BitBlt`; `WM_ERASEBKGND` is answered with 1, so the control
+is never cleared before its face lands.
 
 | slot | control | command |
 |---|---|---|
 | `SLOT_PREV` / `SLOT_NEXT` | buttons | `CMD_PREV` / `CMD_NEXT` |
 | `SLOT_FULLSCREEN` | button | `CMD_TOGGLE_FULLSCREEN` |
 | `SLOT_PLAYPAUSE` | button ("Play"/"Pause") | `CMD_PLAY_PAUSE` |
-| `SLOT_SEEK` | horizontal scrollbar | seek position |
+| `SLOT_SEEK` | horizontal track bar | seek position |
 | `SLOT_ZOOMFIT` | button, labelled "Auto-fit", "Fit", "Fill", "100%" or the current percentage | `CMD_ZOOM_CYCLE` |
 | `SLOT_ZOOMIN` / `SLOT_ZOOMOUT` | buttons "+"/"-" | `CMD_ZOOM_IN` / `CMD_ZOOM_OUT` |
-| `SLOT_VOLUME` | horizontal scrollbar | volume percent; `CMD_VOLUME_UP` / `CMD_VOLUME_DOWN` / `CMD_VOLUME_MUTE` step it |
+| `SLOT_VOLUME` | horizontal track bar | volume percent; `CMD_VOLUME_UP` / `CMD_VOLUME_DOWN` / `CMD_VOLUME_MUTE` step it |
 
 The `WM_COMMAND` id of a control is `UI_BAR_CONTROL_ID(slot)`, i.e. `slot + 1`.
 
@@ -151,9 +159,9 @@ Bar visibility = master switch **and** config rule **and** media kind:
 
 Which of the controls the band *contains* is decided per composite by the media:
 Prev/Next/Fullscreen are always there when the bar is; Play/Pause and Seek only
-for animated media (`ui_bar_media_animated()`); the three zoom controls for
-anything that is not pure text; Volume only for media with audio
-(`ui_bar_media_has_audio()`).
+for animated media (`media_is_animated()`, i.e. an animation opened by `anim.c`);
+the three zoom controls for anything that is not pure text; Volume only for media
+with audio (`ui_bar_media_has_audio()`).
 
 Prev/Next are **enabled** only when a neighbour exists in the view-order
 (`vo_has_prev()`/`vo_has_next()`, which honour `loop-vieworder`); the zoom
@@ -174,8 +182,9 @@ band **shrinks the buttons** (down to `BUTTON_MIN_LOGICAL` = 24 logical px) and,
 when even that does not fit, drops the controls at the end of the band - Volume,
 then Zoom-, Zoom+, Zoom, then Seek, Play/Pause, Fullscreen, Next, Prev - keeping
 navigation. `ui_bar_control_geometry(id, ...)` reports the box the last layout
-gave a control, false when the control is not in the band. Scrollbars share whatever
-width is left after the buttons. `normalize()` guarantees
+gave a control, false when the control is not in the band. Track bars share whatever
+width is left after the buttons.
+`normalize()` guarantees
 `bar-height >= button-height + 2*bar-pad`, so a band can only be clamped by the
 window itself, never by the config.
 
@@ -185,9 +194,12 @@ media model when the file on screen changes - sets it from the `autoplay` config
 and the Play/Pause button's label follows it. Only animated media has a playing
 state - `ui_bar_playable()` is false for a still image or text, and the toggle then
 changes nothing. A preview of the same file promoted to the full media is not a
-new file, so what the user chose for it survives that promotion. Seek and volume
-are kept both in the bar and on the scrollbar (`SBM_SETRANGE`/`SBM_SETPOS`),
-clamped to their range; a reversed range is normalised to min..max. Volume has
+new file, so what the user chose for it survives that promotion - and the seek
+thumb returns to 0. Seek and volume
+are kept both in the bar and on the track bar (`TBM_SETRANGE`/`TBM_SETPOS`),
+clamped to their range; a reversed range is normalised to min..max. The seek range
+is `0..frames-1`, set when an animated item is opened,
+and `ui_bar_set_seek()` mirrors a frame change made by clock or keys. Volume has
 discrete actions too: `ui_bar_volume_step(delta)` moves the thumb by
 `UI_BAR_VOLUME_STEP` (10) percent and `ui_bar_toggle_mute()` sets it to 0, or
 back to 100 when it is already 0.
@@ -205,8 +217,18 @@ the config binding table (`key-prev`, `key-zoom-in`, ...), a bar button or a men
 item arrives as `WM_COMMAND` and is resolved by its control id; both paths end in
 `input_execute_command()`, so a menu entry and its key are the same action. A bar
 button dispatches on release: the second press of a double-click is handed to the
-control as a plain press, so each release of it is a `BN_CLICKED`. Scrollbar
-notifications carry no click code and dispatch nothing. A control click gives that
+control as a plain press, so each release of it is a `BN_CLICKED`. A track bar
+control reports `WM_HSCROLL` to its parent instead of `WM_COMMAND`: `LOWORD(wParam)`
+is the request (`TB_THUMBPOSITION`, `TB_THUMBTRACK`, `TB_LINEUP`, `TB_LINEDOWN`,
+`TB_PAGEUP`, `TB_PAGEDOWN`, `TB_TOP`, `TB_BOTTOM`, `TB_ENDTRACK`),
+`HIWORD(wParam)` the thumb position and `lParam` the control's `HWND`;
+`input_handle_scroll()` matches that `HWND` against the seek and volume controls and
+routes the move to `anim_seek` or to the volume state. A press on the bare track is
+turned into a drag of the thumb (`slider_start_drag`), so a click anywhere on the
+bar jumps the thumb to that spot. While a thumb drag is in progress the animation
+is paused and every `TB_THUMBTRACK` seeks; `TB_ENDTRACK` restores the play state
+that was in effect before the grab and hands the focus back to the window, where the
+keyboard shortcuts live. A control click gives that
 control the keyboard focus, so `WM_COMMAND` handling hands the focus back to the
 window: the shortcuts keep working after any bar interaction.
 `WM_LBUTTONDOWN`/`WM_LBUTTONUP` distinguish a click (no movement → play/pause)

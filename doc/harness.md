@@ -23,7 +23,9 @@ them never opens a command window. Their standard handles come from whatever
 started them - a command prompt, a pipe, or nothing at all when they are launched
 from Explorer. `main` calls `util_attach_console()` (`src/app/util.c`) before the
 harness runs, which attaches the spawning process's console when none was
-inherited; without one, the report simply goes nowhere.
+inherited; without one, the report simply goes nowhere. In self-test mode `stdout`
+and `stderr` are set to no buffering (`setvbuf(..., _IONBF, 0)`), so every line is
+written the moment it is printed.
 
 Arguments are split from the **wide** command line (`command_line_split(GetCommandLineW(), &argc)`,
 `src/app/util.c`) into heap-allocated UTF-8 strings: the CRT's `argv` is ANSI, so a
@@ -54,12 +56,15 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 | `src/app/tests/test_phase7.c` | Phase 7 (which controls the bar has, when they are enabled, how they are laid out) tests |
 | `src/app/tests/test_phase7_input.c` | Phase 7 (clicks, the double-click, the band, the seek/volume bars, the play state, the two-finger touchpad maths) tests |
 | `src/app/tests/test_phase7_icons.c` | Phase 7 (the embedded command glyphs: size, ink, blending) tests |
+| `src/app/tests/test_phase8_play.c` | Phase 8 (animation playback: frame count, clock ticks, pause, looping, streamed residency, first-frame event, seek bar, transparency, non-seekable handles, autoplay, animated-vs-still) tests |
 | `src/app/tests/test_phase8_gif.c` | Phase 8 (GIF parsing: header geometry, frame index, delays, disposal, transparency, interlacing, streaming) tests |
 | `src/app/tests/test_phase8_apng.c` | Phase 8 (APNG parsing: header counts, frame order and delays, compositing, disposal, blending, interlacing, malformed fcTLs, streaming) tests |
 | `src/app/tests/fixtures.c` | seed-derived media writers + decoder |
 | `src/app/tests/fixtures_gif.c` | GIF fixture writers, with `src/external/gifcap`'s `jo_gif.c`/`kdtree.c` included as source |
 | `src/app/tests/fixtures_apng.c` | APNG fixture writers through libpng's APNG writer |
 | `src/app/mediatype.c` | header sniff + extension table + config filtering (see `doc/mediatype.md`) |
+| `src/app/stream.c` | the `ByteSource` a decoder reads through: one handle per file, head-prefix replay, `source_seek`/`source_pos` (see `doc/decoders.md`) |
+| `src/app/anim.c` | animation playback: frame cursor, clock, looping, residency (see `doc/anim.md`) |
 | `src/app/loader.h` | the decode interface: `LoadStatus`, entry-point typedefs, `LoaderInfo`, `FrameInfo`, `RasterRequest` (see `doc/loader.md`) |
 | `src/app/loader.c` | handler registry: routing and capabilities (see `doc/loader.md`) |
 | `src/app/image.c` | one decoded still image: heap BGRA + its error string (see `doc/decoders.md`) |
@@ -78,7 +83,7 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 | `src/app/ui_menu.c` | owner-draw right-click menu |
 | `src/app/icons.c` | command glyphs: resource lookup, masks, alpha blending (see `doc/icons.md`) |
 | `src/app/input.c` | command table + injected key/click dispatch |
-| `src/app/clock.c` | manual media clock |
+| `src/app/clock.c` | media clock: created only while something plays, advanced by `SetTimer` in the GUI and by `clock_advance(ms)` in tests |
 | `src/app/stubs.c` | side-effect stubs (open-externally, explorer, audio) |
 
 Artifacts: `build\selftest\` (fixtures in `build\selftest\media\`, see
@@ -206,11 +211,14 @@ changes the next capture. In self-test mode the config file is
 
 ## Media clock
 
-`clock_create(tick, ctx)` / `clock_resume()` / `clock_advance(ms)` /
-`clock_pause()` / `clock_delete()`: exactly one clock exists, its state is private
-to `clock.c`; `clock_exists()` says whether anything plays and `clock_now_ms()`
-reads the elapsed time. Tests advance and delete the clock rather than waiting on
-time.
+`clock_create(tick, ctx)` / `clock_set_interval(ms)` / `clock_resume()` /
+`clock_advance(ms)` / `clock_pause()` / `clock_delete()`: exactly one clock exists,
+its state is private to `clock.c`; `clock_exists()` says whether anything plays,
+`clock_interval_ms()` reads the tick spacing and `clock_now_ms()` the elapsed time.
+In a running GUI `clock_resume` arms a `SetTimer` whose callback feeds
+`clock_advance` with the real time since the previous tick; in the self-test
+(`selftest_mode()`) no timer is armed and tests advance and delete the clock by
+hand.
 
 ## Threads
 

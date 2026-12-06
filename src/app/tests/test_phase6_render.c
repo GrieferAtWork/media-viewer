@@ -13,6 +13,7 @@
 #include "../render.h"
 #include "../ui_bar.h"
 #include "../image.h"
+#include "../anim.h"
 #include "../util.h"
 
 #include <stdlib.h>
@@ -97,40 +98,126 @@ static void t6_10_downsample_area(void)
            nearest_dst[2], nearest_dst[6]);
 }
 
-/* ------------------------------------------------------ T6.11 the four kernels */
+/* ------------------------------------------------ T6.11 the scale mode configs */
 
-static void t6_11_four_mode_configs(void)
+static void t6_11_scale_mode_configs(void)
 {
     const Config* c = config();
 
-    config_set("upscale-image",    "linear");
-    config_set("downscale-image",  "nearest");
-    config_set("upscale-video",    "nearest");
-    config_set("downscale-video",  "linear");
+    config_set("upscale-image",     "linear");
+    config_set("downscale-image",   "nearest");
+    config_set("upscale-animation", "nearest");
+    config_set("downscale-animation","linear");
+    config_set("upscale-video",     "nearest");
+    config_set("downscale-video",   "linear");
 
-    expect(scale_method_for(c, false, 10, 10, 20, 20) == KERNEL_LINEAR,
+    expect(scale_method_for(c, SCALE_IMAGE, 10, 10, 20, 20) == KERNEL_LINEAR,
            "an image that grows must use upscale-image (linear)");
-    expect(scale_method_for(c, false, 20, 20, 10, 10) == KERNEL_NEAREST,
+    expect(scale_method_for(c, SCALE_IMAGE, 20, 20, 10, 10) == KERNEL_NEAREST,
            "an image that shrinks must use downscale-image (nearest)");
-    expect(scale_method_for(c, true, 10, 10, 20, 20) == KERNEL_NEAREST,
+    expect(scale_method_for(c, SCALE_ANIMATION, 10, 10, 20, 20) == KERNEL_NEAREST,
+           "an animation that grows must use upscale-animation (nearest)");
+    expect(scale_method_for(c, SCALE_ANIMATION, 20, 20, 10, 10) == KERNEL_LINEAR,
+           "an animation that shrinks must use downscale-animation (linear)");
+    expect(scale_method_for(c, SCALE_VIDEO, 10, 10, 20, 20) == KERNEL_NEAREST,
            "a video that grows must use upscale-video (nearest)");
-    expect(scale_method_for(c, true, 20, 20, 10, 10) == KERNEL_LINEAR,
+    expect(scale_method_for(c, SCALE_VIDEO, 20, 20, 10, 10) == KERNEL_LINEAR,
            "a video that shrinks must use downscale-video (linear)");
 
     /* One axis grows while the other shrinks: the kernel of the axis that
        moves is the one that matters. */
-    expect(scale_method_for(c, false, 10, 20, 20, 10) == KERNEL_LINEAR,
+    expect(scale_method_for(c, SCALE_IMAGE, 10, 20, 20, 10) == KERNEL_LINEAR,
            "a mixed image pair follows the growing axis (upscale-image)");
-    expect(scale_method_for(c, false, 10, 10, 10, 10) == KERNEL_NEAREST,
+    expect(scale_method_for(c, SCALE_IMAGE, 10, 10, 10, 10) == KERNEL_NEAREST,
            "an unchanged size is copied pixel for pixel");
-    expect(scale_method_for(c, false, 10, 10, 10, 11) == KERNEL_LINEAR,
+    expect(scale_method_for(c, SCALE_IMAGE, 10, 10, 10, 11) == KERNEL_LINEAR,
            "one axis unchanged and one growing is an upscale (upscale-image), "
            "not a downsample");
 
     config_set("upscale-image",    "nearest");
     config_set("downscale-image",  "linear");
-    expect(scale_method_for(c, false, 10, 10, 20, 20) == KERNEL_NEAREST,
+    expect(scale_method_for(c, SCALE_IMAGE, 10, 10, 20, 20) == KERNEL_NEAREST,
            "the config is read live, not at load time");
+}
+
+/* ------------------------- T6.41 a scene samples with its own configs */
+
+/* Count the pixels of the media rect where two captures disagree. */
+static int rect_pixel_differences(const Frame* a, const Frame* b, const MediaRect* r)
+{
+    int n = 0;
+    for (int y = r->y0; y < r->y1; ++y) {
+        for (int x = r->x0; x < r->x1; ++x) {
+            int ar, ag, ab, aa, br, bg2, bb, ba;
+            if (!frame_px(a, x, y, &ar, &ag, &ab, &aa)) continue;
+            if (!frame_px(b, x, y, &br, &bg2, &bb, &ba)) continue;
+            if (ar != br || ag != bg2 || ab != bb) ++n;
+        }
+    }
+    return n;
+}
+
+static Frame* recapture(void)
+{
+    ui_invalidate();
+    return frame_capture();
+}
+
+static void t6_41_each_kind_uses_its_own_configs(void)
+{
+    /* A half-size view of a 100x100 media: every screen cell covers more than
+       one source pixel, so nearest and area-average disagree. */
+    Frame* f = test_scene("noisy.gif", 200, 200);
+    anim_wait_quiet(2000);
+    anim_set_playing(false);
+    transform_set_mode(ZOOM_HUNDRED);
+    transform_zoom_ratio(1, 2);
+    MediaRect r = test_display_rect();
+    expect(r.dw < 100 && r.dw > 0, "the animation is displayed at %dx%d, "
+                                   "which is not a downsample", r.dw, r.dh);
+
+    config_set("downscale-image",     "linear");
+    config_set("downscale-animation", "nearest");
+    Frame* nearest = recapture();
+
+    config_set("downscale-animation", "linear");
+    Frame* averaged = recapture();
+    expect(rect_pixel_differences(nearest, averaged, &r) > 0,
+           "downscale-animation has no effect on the animation's pixels");
+
+    /* The image configs do not touch an animation. */
+    config_set("downscale-image", "nearest");
+    Frame* same = recapture();
+    expect(rect_pixel_differences(averaged, same, &r) == 0,
+           "downscale-image changed the pixels of an animation");
+    frame_free(nearest);
+    frame_free(averaged);
+    frame_free(same);
+    test_close_scene(f);
+
+    /* A still image: the other way round. */
+    f = test_scene("media100x50.ppm", 200, 200);
+    transform_set_mode(ZOOM_HUNDRED);
+    transform_zoom_ratio(1, 2);
+    r = test_display_rect();
+
+    config_set("downscale-image",     "nearest");
+    config_set("downscale-animation", "linear");
+    Frame* still_nearest = recapture();
+
+    config_set("downscale-image", "linear");
+    Frame* still_averaged = recapture();
+    expect(rect_pixel_differences(still_nearest, still_averaged, &r) > 0,
+           "downscale-image has no effect on a still image's pixels");
+    frame_free(still_nearest);
+
+    config_set("downscale-animation", "nearest");
+    Frame* still_same = recapture();
+    expect(rect_pixel_differences(still_averaged, still_same, &r) == 0,
+           "downscale-animation changed the pixels of a still image");
+    frame_free(still_averaged);
+    frame_free(still_same);
+    test_close_scene(f);
 }
 
 /* ------------- T6.35 the composite blends media over background in one pass */
@@ -538,7 +625,8 @@ const Test phase6_render_tests[] = {
     { "T6.8", "nearest upscale duplicates the source pixels", t6_8_upscale_nearest },
     { "T6.9", "linear upscale interpolates exactly", t6_9_upscale_linear },
     { "T6.10", "downsampling averages the overlapped area", t6_10_downsample_area },
-    { "T6.11", "the four scale configs select the right kernel", t6_11_four_mode_configs },
+    { "T6.11", "the six scale configs select the right kernel", t6_11_scale_mode_configs },
+    { "T6.41", "each media kind samples with its own scale configs", t6_41_each_kind_uses_its_own_configs },
     { "T6.35", "the composite blends media and background in one pass", t6_35_composite_blend_matches_the_formula },
     { "T6.36", "a pan inside the world margin reuses the composited scene",
       t6_36_pan_reuses_the_composited_scene },
