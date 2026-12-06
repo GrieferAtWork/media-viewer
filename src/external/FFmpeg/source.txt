@@ -1,0 +1,1 @@
+https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/tag/latest

@@ -1,0 +1,93 @@
+Getting Explorer's displayed items in display order is doable via the shell COM interfaces — the trick is to reach the right window's IShellView and ask it for the view items, not just the folder contents (which would give you folder order, not the sorted order on screen). Two details matter:
+
+    Enumerate the actual Explorer windows with IShellWindows (each is a COM object, even though it looks like a plain window).
+    Request the items with the SVGIO_FLAG_VIEWORDER flag — that's the flag that guarantees the PIDLs come back in the order the view displays them (respecting sort, filtering, etc.).
+
+Here's the C++ skeleton:
+#include <windows.h>
+#include <shobjidl.h>
+#include <exdisp.h>     // IShellWindows
+#include <shlguid.h>    // SID_STopLevelBrowser
+#include <atlbase.h>
+#include <memory>
+
+std::vector<PIDLIST_ABSOLUTE> GetExplorerWindowItems(HWND hwndTarget)
+{
+    std::vector<PIDLIST_ABSOLUTE> pidls;
+    CComPtr<IShellWindows> spWindows;
+    if (FAILED(spWindows.CoCreateInstance(CLSID_ShellWindows)))
+        return pidls;
+
+    long count = 0;
+    spWindows->get_Count(&count);
+
+    for (long i = 0; i < count; ++i)
+    {
+        VARIANT vi; vi.vt = VT_I4; vi.lVal = i;
+        CComPtr<IDispatch> spDisp;
+        if (FAILED(spWindows->Item(vi, &spDisp)) || !spDisp)
+            continue;
+
+        // Match the window we care about
+        CComQIPtr<IWebBrowser2> spBrowser(spDisp);
+        if (!spBrowser) continue;
+        SHANDLE_PTR hwnd = 0;
+        spBrowser->get_HWND(&hwnd);
+        if ((HWND)hwnd != hwndTarget) continue;
+
+        // IWebBrowserApp -> IServiceProvider -> top-level browser -> active view
+        CComQIPtr<IServiceProvider> spProv(spDisp);
+        CComPtr<IShellBrowser> spBrowserSvc;
+        if (!spProv ||
+            FAILED(spProv->QueryService(SID_STopLevelBrowser,
+                                        IID_PPV_ARGS(&spBrowserSvc))))
+            continue;
+
+        CComPtr<IShellView> spView;
+        if (FAILED(spBrowserSvc->QueryActiveShellView(&spView)) || !spView)
+            continue;
+
+        // The important call: ALL view items, IN VIEW ORDER
+        CComPtr<IDataObject> spData;
+        if (FAILED(spView->GetItemObject(
+                SVGIO_ALLVIEW | SVGIO_FLAG_VIEWORDER,
+                IID_PPV_ARGS(&spData))))
+            continue;
+
+        // The object supports CFSTR_SHELLIDLIST ("Shell IDList Array")
+        FORMATETC fmt = { (CLIPFORMAT)RegisterClipboardFormat(CFSTR_SHELLIDLIST),
+                          nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
+        STGMEDIUM medium;
+        if (FAILED(spData->GetData(&fmt, &medium)))
+            continue;
+
+        // CIDA = { UINT cidl; UINT aoffset[cidl + 1]; } offsets to PIDLs
+        auto *cida = (CIDA *)GlobalLock(medium.hGlobal);
+        if (cida)
+        {
+            for (UINT j = 0; j < cida->cidl; ++j)
+            {
+                PCIDLIST_ABSOLUTE pidl =
+                    (PCIDLIST_ABSOLUTE)((BYTE *)cida + cida->aoffset[j + 1]);
+                pidls.push_back(ILCloneFull(pidl));
+            }
+            GlobalUnlock(medium.hGlobal);
+        }
+        ReleaseStgMedium(&medium);
+    }
+    return pidls; // caller frees with ILFree()
+}
+
+The index-0 PIDL in a CIDA is the folder itself; the child PIDLs start at offset 1 — that's why the loop uses aoffset[j + 1]. You can resolve each PIDL with SHGetNameFromIDList / SHCreateItemFromIDList if you want paths instead.
+
+A few practical caveats worth knowing:
+
+    Finding the window first: if you don't have an HWND yet, the IWebBrowser2 objects give you each window's HWND and LocationURL, so you can identify "the" Explorer window by path, title, or Z-order.
+    Grouped views ("group by…"): the returned order follows the view, which means items come grouped — group blocks in the order shown, items within each group in sort order.
+    Special views (Desktop, Control Panel, etc.): the same technique works, since they're shell views too, though the "files" may be namespace items rather than filesystem paths.
+    Timing: the view object reflects the live state, so call it after the window has finished navigating (you'll rarely hit issues in practice, but a freshly opened window may briefly return nothing).
+    Threading: this must run on a thread that has called CoInitialize, and the STA model of the shell windows collection makes an STA thread the safest choice.
+
+If you'd rather do this from .NET, the same chain works through the SHDocVw COM interop references (ShellWindows, IServiceProvider with QueryService via _QueryService-style interop declarations), or from PowerShell with New-Object -ComObject Shell.Application — though the latter only exposes the open folder (Windows() collection, Document.Folder.Items()), which gives you the folder's items but not reliably in the visually sorted order; the SVGIO_FLAG_VIEWORDER route above is the correct way to match what the user sees.
+
+Want me to sketch the C#/PowerShell version of the same flow, or extend the snippet to also detect which item(s) are currently selected?

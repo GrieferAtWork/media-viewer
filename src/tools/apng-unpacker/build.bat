@@ -1,0 +1,48 @@
+@echo off
+rem ---------------------------------------------------------------------------
+rem build.bat - compile apng-unpacker.c with the MSVC x64 toolchain,
+rem statically linked against the local libpng + zlib builds.
+rem
+rem   build.bat                        -> builds apng-unpacker.c
+rem   build.bat apng-unpacker.c
+rem
+rem Outputs, per the project layout:
+rem   tools\apng-unpacker\apng-unpacker.exe   the tool binary
+rem   build\tools\apng-unpacker\*.obj         object files
+rem ---------------------------------------------------------------------------
+
+rem Project root = three levels up from src\tools\apng-unpacker
+set ROOT=%~dp0..\..\..
+for %%i in ("%ROOT%") do set ROOT=%%~fi
+set BIN=%ROOT%\tools\apng-unpacker
+set OBJ=%ROOT%\build\tools\apng-unpacker
+set INC=%ROOT%\src\external\libpng\include
+set LBDIR=%ROOT%\src\external\libpng\lib
+
+set SRC=%1
+if "%SRC%"=="" set SRC=%~dp0apng-unpacker.c
+
+if not exist "%BIN%" mkdir "%BIN%"
+if not exist "%OBJ%" mkdir "%OBJ%"
+
+if not exist "%LBDIR%\libpng.lib" (
+    echo [error] missing %LBDIR%\libpng.lib - run src\external\libpng\build.bat first
+    exit /b 1
+)
+
+call D:\vs2022\ide\VC\Auxiliary\Build\vcvars64.bat
+if errorlevel 1 (
+    echo [error] vcvars64.bat failed
+    exit /b 1
+)
+
+cl /nologo /W3 /TC /O2 /Zi /D_CRT_SECURE_NO_WARNINGS /I"%INC%" ^
+   "%SRC%" /Fo"%OBJ%\apng-unpacker.obj" /Fe"%BIN%\apng-unpacker.exe" ^
+   /link /DEBUG "%LBDIR%\libpng.lib" "%LBDIR%\zlib.lib"
+if errorlevel 1 (
+    echo [error] compilation failed
+    exit /b 1
+)
+
+echo [ok] built %BIN%\apng-unpacker.exe
+exit /b 0
