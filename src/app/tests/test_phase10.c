@@ -117,7 +117,11 @@ static void t10_3_closed_order(void)
 
     const char* alone[1] = { png };
     vo_seed(alone, 1, png);
-    expect(vo_start(png, NULL), "the view-order thread did not start");
+
+    /* The launched file is remembered in absolute form, however it is spelled:
+       the entries the enumeration appends are resolved paths. */
+    char* spelled = heap_join_path(selftest_media_dir(), ".\\order.png");
+    expect(vo_start(spelled, NULL), "the view-order thread did not start");
     expect(vo_wait_complete(1000), "the enumeration did not finish");
 
     int count = vo_count();
@@ -132,7 +136,7 @@ static void t10_3_closed_order(void)
 
     vo_shutdown();
     config_reset();
-    free(png); free(txt); free(exe);
+    free(png); free(txt); free(exe); free(spelled);
 }
 
 /* --------------------------------------------------------------- T10.8 */

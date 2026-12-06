@@ -486,21 +486,27 @@ bool vo_start(const char* initial_path, HWND foreground_window)
 {
     if (!initial_path) return false;
 
+    /* The entries the enumeration appends are paths the shell resolved, so the
+       launched file is remembered in the same absolute form: a path spelled
+       differently would never be recognised as the current entry. */
+    char* absolute = heap_absolute_path(initial_path);
+    if (!absolute) return false;
+
     AcquireSRWLockExclusive(&g_lock);
     bool busy = (g_thread != NULL);
     ReleaseSRWLockExclusive(&g_lock);
-    if (busy) return false;
+    if (busy) { free(absolute); return false; }
 
     state_event();
     VoJob* job = (VoJob*)heap_alloc_zero(sizeof(VoJob));
-    if (!job) return false;
-    job->path       = heap_strdup(initial_path);
+    if (!job) { free(absolute); return false; }
+    job->path       = heap_strdup(absolute);
     job->foreground = foreground_window;
-    if (!job->path) { free(job); return false; }
+    if (!job->path) { free(job); free(absolute); return false; }
 
     AcquireSRWLockExclusive(&g_lock);
     free(g_initial_path);
-    g_initial_path = heap_strdup(initial_path);
+    g_initial_path = absolute;      /* this module now owns the copy */
     ReleaseSRWLockExclusive(&g_lock);
 
     HANDLE thread = CreateThread(NULL, 0, view_order_thread, job, 0, NULL);

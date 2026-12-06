@@ -42,7 +42,9 @@ file that is opened is displayed whatever its name. The config is read under
 
 Runs on its own STA thread, started by `vo_start(initial_path, foreground)`,
 where `foreground` is `GetForegroundWindow()` captured as the first thing `main`
-does. It walks `IShellWindows` and finds the view holding the launched file with
+does. `initial_path` is stored absolute (`heap_absolute_path`), which is the
+spelling the appended entries use. It walks `IShellWindows` and finds the view
+holding the launched file with
 a ladder: the selection of the foreground window, then the selection of any
 Explorer window, then the contents of any Explorer window. At most one window
 context (browser + view) is alive at a time.

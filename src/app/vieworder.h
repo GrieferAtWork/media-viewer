@@ -60,7 +60,8 @@ HWND vo_origin_window(void);
 /* Enumerate the view order of the Explorer window that launched this process,
    on a dedicated STA thread. `foreground_window` is GetForegroundWindow() as
    captured at startup: the search ladder starts with that window's selection.
-   false when the thread could not start. */
+   The launched path is remembered in its absolute form. false when the thread
+   could not start. */
 bool vo_start(const char* initial_path, HWND foreground_window);
 bool vo_thread_exited(void);
 
