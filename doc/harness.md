@@ -68,6 +68,7 @@ soon as the app itself starts calling it.
 | `src/app/cli.c` | argument parsing: `[file]`, `--selftest`, `--list`, `--only`, `--phase`, `--verbose`, `--perf-log`, `--vo-seed=`, `--vo-seed-and-delete=` |
 | `src/app/definc.h` | CRT debug config + `LEAK_DBG_*` macros (first include everywhere) |
 | `src/app/tests/test_core.c` | phase tables, `expect()`, failure dumps, report, the per-test `test_reset_state()`, shared scene helpers (`test_open_scene`, `test_scene`, `test_scene_logical`, `test_close_scene`, `test_press`, `test_display_rect`, `test_control_shown`, `test_ink_extent`, `test_window_title`) |
+| `src/app/tests/test_frame.c` | the captured frame: `test_frame_capture()` copies the pipeline's viewport, `test_frame_px()` reads one pixel, `test_frame_free()` releases the copy |
 | `src/app/tests/test_phase0.c` | Phase 0 tests |
 | `src/app/tests/test_phase0_util.c` | Phase 0 (`src/app/util.c`: buffers, heap blocks, strings, paths, file I/O, error slots, DPI scaling) tests |
 | `src/app/tests/test_phase1.c` | Phase 1 (config) tests |
@@ -122,7 +123,7 @@ soon as the app itself starts calling it.
 | `src/app/config.c` | every tunable: defaults, .ini parsing, validation |
 | `src/app/util.c` | dynamic buffers, heap strings, CRT debug setup, perf tracing |
 | `src/app/window.c` | window, DPI, client-size forcing, fullscreen |
-| `src/app/render.c` | a `Render` instance: its `MediaSplit` pipeline, the composite off-screen DIB, commit, downsample refinement, `test_frame_capture` |
+| `src/app/render.c` | a `Render` instance: its `MediaSplit` pipeline, the composite off-screen DIB, commit, downsample refinement |
 | `src/app/ui_bar.c` | control bar (real GDI `BUTTON`s), visibility rules |
 | `src/app/ui_menu.c` | owner-draw right-click menu: one `UIMenu` object per menu, owned by the window that shows it (see `doc/rendering.md`) |
 | `src/app/icons.c` | command glyphs: resource lookup, masks, alpha blending (see `doc/icons.md`) |
@@ -215,7 +216,7 @@ status text); `render_commit()` copies it to the window with one `BitBlt`.
 `ui_invalidate()` is the only redraw entry point (stage + commit + control
 repaint). See `doc/rendering.md`.
 
-`test_frame_capture()` returns that DIB as BGRA — the exact content the `BitBlt`
+`test_frame_capture()` (`src/app/tests/test_frame.c`) returns that DIB as BGRA — the exact content the `BitBlt`
 delivers, since an unshown window is never painted by the system. GDI
 child controls are asserted through their `HWND`s, not pixels.
 `test_render_composite_count()`, `test_render_commit_count()`, `test_render_blit_count()` and

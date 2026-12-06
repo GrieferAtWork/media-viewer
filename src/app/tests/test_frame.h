@@ -1,0 +1,30 @@
+#ifndef APP_TESTS_TEST_FRAME_H
+#define APP_TESTS_TEST_FRAME_H
+
+#include <windows.h>
+#include <stdbool.h>
+#include "../render.h"   /* Render */
+
+/* --------------------------------------------------------------------------
+   test_frame.c - the harness's copy of a rendered frame.
+
+   A Frame is the viewport of the pipeline's world buffer: the exact pixels
+   render_commit() BitBlts to the window, BGRA, top row first. It exists only
+   for the self-test suite; the viewer never reads it back.
+   -------------------------------------------------------------------------- */
+
+typedef struct Frame {
+    int            w;
+    int            h;
+    unsigned char* bgra;   /* w*h*4, row-major, top row first */
+} Frame;
+
+/* Copy the viewport `render` currently composites. The caller frees it with
+   test_frame_free(). NULL when there is no window or no buffer. */
+Frame* test_frame_capture(Render* render);
+void   test_frame_free(Frame* f);
+
+/* The BGRA channels at (x, y); false when the point is outside the frame. */
+bool   test_frame_px(const Frame* f, int x, int y, int* r, int* g, int* b, int* a);
+
+#endif

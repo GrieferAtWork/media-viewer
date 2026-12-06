@@ -25,23 +25,11 @@
    number of pipelines can live in one process. window.c owns the pipeline of
    its window and hands it out with window_render().
 
-   `test_frame_capture()` copies the composited buffer (BGRA, the DIB layout). It is
-   the exact content that lands on the window, and it works even when the
-   window has never been shown. Child GDI controls (buttons) are drawn by
-   Windows, not by the composite, so they are asserted through their HWNDs, not
-   pixels.
-
    Every member of Render is private to render.c.
    -------------------------------------------------------------------------- */
 
 /* Device px of scene the world DIB keeps around the viewport. */
 #define PAN_MARGIN 256
-
-typedef struct Frame {
-    int          w;
-    int          h;
-    unsigned char* bgra;   /* w*h*4, row-major, top row first */
-} Frame;
 
 /* The message the media area shows when there is nothing to display. It doubles
    as the window title while no media item is on screen. */
@@ -143,10 +131,5 @@ int  test_render_refine_cells(Render* render);          /* destination cells the
 int  test_render_refine_aborts(Render* render);         /* refinements stopped by input       */
 bool test_render_pending(Render* render);               /* true while a staged scene awaits commit */
 void test_render_buffer_size(Render* render, int* w, int* h); /* size of the composite buffer       */
-
-Frame* test_frame_capture(Render* render);              /* caller must test_frame_free()           */
-void   test_frame_free(Frame* f);
-
-bool test_frame_px(const Frame* f, int x, int y, int* r, int* g, int* b, int* a);
 
 #endif

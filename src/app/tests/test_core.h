@@ -6,6 +6,7 @@
 #include "../render.h"
 #include "../input.h"
 #include "../transform.h"
+#include "test_frame.h"   /* Frame, test_frame_capture/free/px */
 
 /* --------------------------------------------------------------------------
    test_core.c - the self-test harness.
