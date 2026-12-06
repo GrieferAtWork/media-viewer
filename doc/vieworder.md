@@ -57,8 +57,9 @@ The order is the view's own item list, read with `SVGIO_FLAG_VIEWORDER` through
   (`SHCreateItemFromIDList` + `GetDisplayName(SIGDN_FILESYSPATH)`, which returns
   nothing for namespace items such as a search-results folder);
 - an item is the launched file when its PIDL is `ILIsEqual` to the parsed path
-  **or** both resolve to the same filesystem path - search-result items are not
-  equal to the PIDL `SHParseDisplayName` produces for the same file;
+  **or** it resolves to the target's path - that path is resolved once per call
+  and compared with each item, because search-result items are not equal to the
+  PIDL `SHParseDisplayName` produces for the same file;
 - every CIDA is bounds-checked (`cidl`, `aoffset[i] + 4`) before use;
 - a PIDL's path comes from `SHCreateItemFromIDList` +
   `GetDisplayName(SIGDN_FILESYSPATH)`, which needs the DLLs in `preload_dlls`
