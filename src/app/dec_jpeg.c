@@ -74,6 +74,8 @@ typedef struct JpegCtx {
 
     int           frame0_released; /* 1: frame 0's buffer moved to a caller     */
 
+    unsigned char* scratch;        /* one block of scanline rows, per decode    */
+
     char*         message;         /* libjpeg's own text, owned by the context  */
     Image         frame0;
 } JpegCtx;
@@ -142,10 +144,21 @@ static void jpeg_term_source(j_decompress_ptr cinfo)
     (void)cinfo;
 }
 
+/* Take the decompressor apart: a stream that is closed cleanly can be
+   restarted from the top of the file by the next call. */
+static void jpeg_end_stream(JpegCtx* c)
+{
+    if (c->jpeg_open) {
+        jpeg_destroy_decompress(&c->jpeg);
+        c->jpeg_open = 0;
+    }
+}
+
 static void jpeg_release(JpegCtx* c)
 {
     if (!c) return;
     if (c->jpeg_open) jpeg_destroy_decompress(&c->jpeg);
+    free(c->scratch);
     if (c->file) fclose(c->file);
     image_free(&c->frame0);
     free(c->message);
@@ -157,10 +170,7 @@ static void jpeg_release(JpegCtx* c)
    byte source, read the header. The caller guards this with setjmp. */
 static int jpeg_stream_start(JpegCtx* c)
 {
-    if (c->jpeg_open) {
-        jpeg_destroy_decompress(&c->jpeg);
-        c->jpeg_open = 0;
-    }
+    jpeg_end_stream(c);
     if (fseek(c->file, 0, SEEK_SET) != 0) {
         error_set(&c->message, "could not rewind \"%s\"", c->path);
         return 0;
@@ -217,12 +227,15 @@ static void widen_row(unsigned char* dst, const JSAMPLE* src, int w, int comps)
             dst[x * 4 + 3] = 255;
         }
     } else {
-        /* A CMYK row keeps its key channel; the inks are subtractive, so the
-           primaries are the inverse of the first three samples. */
+        /* A CMYK file stores ink the way Adobe writers do: a sample of 0 is
+           full ink, 255 is bare paper, so each sample is already the ink-free
+           part of its primary. The key sample scales all three channels down,
+           which is what makes the key channel matter at all. */
         for (int x = 0; x < w; ++x) {
-            dst[x * 4 + 0] = (unsigned char)(255 - src[x * 4 + 0]);
-            dst[x * 4 + 1] = (unsigned char)(255 - src[x * 4 + 1]);
-            dst[x * 4 + 2] = (unsigned char)(255 - src[x * 4 + 2]);
+            unsigned int k = (unsigned int)src[x * 4 + 3];
+            dst[x * 4 + 0] = (unsigned char)(((unsigned int)src[x * 4 + 0] * k) / 255u);
+            dst[x * 4 + 1] = (unsigned char)(((unsigned int)src[x * 4 + 1] * k) / 255u);
+            dst[x * 4 + 2] = (unsigned char)(((unsigned int)src[x * 4 + 2] * k) / 255u);
             dst[x * 4 + 3] = 255;
         }
     }
@@ -237,19 +250,23 @@ static int jpeg_frame0(JpegCtx* c, CancelCheckFn cancel, void* cancel_cookie)
     c->cancel        = cancel;
     c->cancel_cookie = cancel_cookie;
     c->cancelled     = 0;
+    c->scratch       = NULL;
 
-    /* frame 0's buffer belongs to a caller now: the stream starts over. */
-    if (c->frame0_released && !jpeg_stream_start(c)) return 0;
-
+    /* Every libjpeg call below can raise, so the guard is armed before the
+       stream is touched: the jump lands here with the decompressor taken
+       apart, the scratch rows freed and frame 0 empty. The scratch pointer
+       lives in the context rather than in a local, because a longjmp leaves
+       non-volatile locals indeterminate. */
     if (setjmp(c->err.jump)) {
-        if (c->jpeg_open) {
-            jpeg_destroy_decompress(&c->jpeg);
-            c->jpeg_open = 0;
-        }
+        jpeg_end_stream(c);
+        free(c->scratch);
+        c->scratch = NULL;
         image_free(&c->frame0);
         return c->cancelled ? -1 : 0;
     }
 
+    /* frame 0's buffer belongs to a caller now: the stream starts over. */
+    if (c->frame0_released && !jpeg_stream_start(c)) return 0;
     if (!c->jpeg_open && !jpeg_stream_start(c)) return 0;
 
     jpeg_start_decompress(&c->jpeg);
@@ -261,23 +278,26 @@ static int jpeg_frame0(JpegCtx* c, CancelCheckFn cancel, void* cancel_cookie)
     if (out_w <= 0 || out_h <= 0 || (comps != 1 && comps != 3 && comps != 4)) {
         error_set(&c->message, "libjpeg could not start a %dx%d decode: %d channels per pixel",
                   out_w, out_h, comps);
+        jpeg_end_stream(c);
         return 0;
     }
 
     if (!image_reuse(&c->frame0, out_w, out_h)) {
         error_set(&c->message, "out of memory for a %dx%d JPEG", out_w, out_h);
+        jpeg_end_stream(c);
         return 0;
     }
 
     size_t row_bytes = (size_t)comps * (size_t)out_w;
-    unsigned char* scratch = (unsigned char*)heap_alloc((size_t)JPEG_ROW_BLOCK * row_bytes);
-    if (!scratch) {
+    c->scratch = (unsigned char*)heap_alloc((size_t)JPEG_ROW_BLOCK * row_bytes);
+    if (!c->scratch) {
         error_set(&c->message, "out of memory for the scanlines of a %dx%d JPEG", out_w, out_h);
+        jpeg_end_stream(c);
         return 0;
     }
 
     JSAMPROW rows[JPEG_ROW_BLOCK];
-    for (int i = 0; i < JPEG_ROW_BLOCK; ++i) rows[i] = scratch + (size_t)i * row_bytes;
+    for (int i = 0; i < JPEG_ROW_BLOCK; ++i) rows[i] = c->scratch + (size_t)i * row_bytes;
 
     int y = 0;
     while (y < out_h) {
@@ -300,13 +320,11 @@ static int jpeg_frame0(JpegCtx* c, CancelCheckFn cancel, void* cancel_cookie)
         y += got;
     }
 
-    free(scratch);
+    free(c->scratch);
+    c->scratch = NULL;
 
     if (!c->cancelled) jpeg_finish_decompress(&c->jpeg);
-    if (c->jpeg_open) {
-        jpeg_destroy_decompress(&c->jpeg);
-        c->jpeg_open = 0;
-    }
+    jpeg_end_stream(c);
 
     if (c->cancelled) {
         image_free(&c->frame0);
@@ -356,16 +374,23 @@ LoadStatus dec_jpeg_open(const char* path, const MediaProbe* probe,
     c->streaming = opts ? opts->stream_frames : 1;
     image_init(&c->frame0);
 
+    /* The predicate is installed before the first byte is read, so a header
+       that spans several refills can be abandoned as it arrives. */
+    c->cancel        = cancel;
+    c->cancel_cookie = cancel_cookie;
+
     if (cancel && cancel(cancel_cookie)) {
         jpeg_release(c);
         return LOAD_CANCELLED;
     }
 
     if (setjmp(c->err.jump)) {
-        util_set_error("libjpeg could not read the header of \"%s\": %s",
-                       path, c->message ? c->message : "unknown error");
+        LoadStatus st = c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;
+        if (st == LOAD_ERROR)
+            util_set_error("libjpeg could not read the header of \"%s\": %s",
+                           path, c->message ? c->message : "unknown error");
         jpeg_release(c);
-        return c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;
+        return st;
     }
 
     if (!jpeg_stream_start(c)) {

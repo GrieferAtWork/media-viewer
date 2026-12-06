@@ -104,20 +104,23 @@ route to `jpg`. Its error manager has no jump buffer of its own, so the context
 embeds a `jpeg_error_mgr` as the first member of a larger struct whose `error_exit`
 formats the library's message into a heap string and `longjmp`s into that struct's
 `jmp_buf`; `emit_message` returns 1, so library warnings never reach stderr. Every
-guarded block enters with `setjmp`, and the same jump path frees frame 0 and
-destroys the decompressor.
+guarded block enters with `setjmp`, and the same jump path destroys the decompressor,
+frees the scratch rows and empties frame 0.
 
-- `open` opens the handle, reads the header with `jpeg_read_header` and reports
-  `width`/`height` from the SOF marker, `frames = 1`, `loops = 1`, `seekable = 1`.
-  A header with zero dimensions is a failure.
+- `open` opens the handle, installs the cancel predicate, reads the header with
+  `jpeg_read_header` and reports `width`/`height` from the SOF marker, `frames = 1`,
+  `loops = 1`, `seekable = 1`. A header with zero dimensions is a failure, and a
+  predicate that turns true while the header is still arriving yields
+  `LOAD_CANCELLED` with no error text.
 - The library reads through a source manager with a 4096-byte window over the
   context's handle, so a decode never holds the whole file; the skip callback moves
   the file position when a marker is longer than the window.
 - `jpeg_start_decompress` keeps the library's own output color space: one channel
   for a grayscale source, three for RGB or YCbCr, four for CMYK. `widen_row` turns
-  each row into four bytes per pixel - grayscale repeats its sample, CMYK loses the
-  key channel and inverts the inks - and that is where the RGBA contract is met.
-  Rows arrive in blocks of 32 and are written straight into frame 0's buffer.
+  each row into four bytes per pixel - grayscale repeats its sample, CMYK multiplies
+  each primary by the key sample, since Adobe CMYK files store ink inverted (0 is
+  full ink, 255 is bare paper) - and that is where the RGBA contract is met. Rows
+  arrive in blocks of 32 and are written straight into frame 0's buffer.
 - Cancellation: `fill_input_buffer` returns FALSE and the row loop breaks as soon as
   the predicate is true. The context records the cancellation, no library message is
   recorded, and the call returns `LOAD_CANCELLED` with no pixels and no error text.
@@ -129,7 +132,9 @@ destroys the decompressor.
   when the library says nothing.
 - Once frame 0 has been transferred, a further `first` destroys the decompressor,
   rewinds the handle and reads the header again, so the same file decodes to the
-  same pixels every time.
+  same pixels every time. Every failure path closes the decompressor too, so a
+  retry - even on a file whose scan data is unreadable - starts from the top of the
+  file rather than tripping the library's state check.
 
 ## Error reporting
 
@@ -149,5 +154,9 @@ T4.10 uncompressed 3-plane PSD · T4.11 corrupt file (libpng "Read Error", libjp
 and 8000x2000 · T4.14 still formats decode with no DLL loaded. Interface-level checks
 on these decoders: T4.16 geometry from the header alone (a header-only PPM opens and
 then fails to decode) · T4.17/T4.18 frame-0 transfer versus retention, including a
-JPEG whose re-decode is byte-identical · T4.20 the cancel predicate stops each
-decoder mid-decode with no error text. Fixture shapes: `doc/media-fixtures.md`.
+JPEG whose re-decode is byte-identical and one whose re-decode fails after the file
+is cut short · T4.20 the cancel predicate stops each decoder mid-decode with no error
+text · T4.25 a grayscale JPEG becomes a gray triple · T4.26 a CMYK JPEG's primaries
+carry its key · T4.27 a JPEG that failed to decode is retried from the top · T4.28
+the predicate is also consulted while the JPEG header is being read. Fixture shapes:
+`doc/media-fixtures.md`.

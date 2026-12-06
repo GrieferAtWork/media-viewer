@@ -20,6 +20,10 @@
    emit the PNG shapes the decoder tests need (grayscale, 16-bit, alpha). */
 #include "../../external/libpng/include/png.h"
 
+/* libjpeg is linked statically as well, so a fixture can be written in the
+   component layouts stb's JPEG writer cannot produce: one channel and four. */
+#include <jpeglib.h>
+
 /* The seed-driven pixel function: writers and assertions both use it, so a
    fixture's expected pixels can be computed without reading the file. */
 void fixture_expected_pixel(unsigned int seed, int x, int y,
@@ -412,6 +416,159 @@ int fixture_write_jpg_blocks(const char* name, int w, int h, unsigned int seed, 
     return ok;
 }
 
+/* --------------------------------------------------------------------------
+   libjpeg's compressor: the only writer here that can emit a one-channel or
+   a four-channel JPEG. Samples are supplied in the order the file stores them.
+   -------------------------------------------------------------------------- */
+
+typedef struct FixJpegErr {
+    struct jpeg_error_mgr pub;
+    jmp_buf               jump;
+} FixJpegErr;
+
+static void fix_jpeg_fail(j_common_ptr cinfo)
+{
+    FixJpegErr* e = (FixJpegErr*)cinfo->err;
+    char text[JMSG_LENGTH_MAX];
+    cinfo->err->format_message(cinfo, text);
+    util_set_error("libjpeg could not write the fixture: %s", text);
+    longjmp(e->jump, 1);
+}
+
+static int fix_jpeg_silent(j_common_ptr cinfo, int msg_level)
+{
+    (void)cinfo;
+    (void)msg_level;
+    return 1;
+}
+
+static int write_jpg_channels(const char* path, int w, int h, int comps,
+                              const unsigned char* samples, int quality)
+{
+    struct jpeg_compress_struct cinfo;
+    FixJpegErr err;
+    FILE* f = NULL;
+
+    cinfo.err = jpeg_std_error(&err.pub);
+    err.pub.error_exit   = fix_jpeg_fail;
+    err.pub.emit_message = fix_jpeg_silent;
+
+    /* The guard is armed before the first library call, so a failure inside
+       the compressor lands here with the compressor and the handle closed. */
+    if (setjmp(err.jump)) {
+        jpeg_destroy_compress(&cinfo);
+        if (f) fclose(f);
+        return 0;
+    }
+    jpeg_create_compress(&cinfo);
+
+    f = fopen(path, "wb");
+    if (!f) {
+        util_set_error("could not open %s for writing", path);
+        jpeg_destroy_compress(&cinfo);
+        return 0;
+    }
+    jpeg_stdio_dest(&cinfo, f);
+
+    cinfo.image_width      = (JDIMENSION)w;
+    cinfo.image_height     = (JDIMENSION)h;
+    cinfo.input_components = comps;
+    cinfo.in_color_space   = (comps == 1) ? JCS_GRAYSCALE : JCS_CMYK;
+    jpeg_set_defaults(&cinfo);
+    jpeg_set_quality(&cinfo, quality, TRUE);
+
+    /* A CMYK file announces its ink convention with an Adobe APP14 marker. */
+    cinfo.write_Adobe_marker = (comps == 4) ? TRUE : FALSE;
+
+    jpeg_start_compress(&cinfo, TRUE);
+    for (int y = 0; y < h; ++y) {
+        JSAMPROW row = (JSAMPROW)(samples + (size_t)y * (size_t)w * (size_t)comps);
+        jpeg_write_scanlines(&cinfo, &row, 1);
+    }
+    jpeg_finish_compress(&cinfo);
+    jpeg_destroy_compress(&cinfo);
+    fclose(f);
+    return 1;
+}
+
+/* The gray a grayscale fixture stores for (x,y): the seeded colour averaged. */
+unsigned int fixture_gray_at(unsigned int seed, int x, int y)
+{
+    int r, g, b, a;
+    fixture_expected_pixel(seed, x, y, &r, &g, &b, &a);
+    return (unsigned int)((r + g + b) / 3);
+}
+
+int fixture_write_jpg_gray_blocks(const char* name, int w, int h,
+                                  unsigned int seed, int quality)
+{
+    if (w <= 0 || h <= 0) return 0;
+    unsigned char* gray = (unsigned char*)malloc((size_t)w * (size_t)h);
+    if (!gray) return 0;
+
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x)
+            gray[(size_t)y * (size_t)w + (size_t)x] =
+                (unsigned char)fixture_gray_at(seed, x / 8, y / 8);
+
+    char* path = fixture_path(name);
+    int ok = write_jpg_channels(path, w, h, 1, gray, quality);
+    free(path);
+    free(gray);
+    return ok;
+}
+
+/* The samples a CMYK fixture stores for the 8x8 block at (bx,by). Adobe
+   writers store ink the wrong way round - 0 is full coverage, 255 is bare
+   paper - so a sample is the ink-free part of its primary, and the key sample
+   never reaches 255: every block shows the key scaling the inks down. */
+void fixture_cmyk_block(unsigned int seed, int bx, int by, unsigned char s[4])
+{
+    unsigned int v = ((unsigned int)bx * 61u + (unsigned int)by * 37u + seed) & 0xFFu;
+    s[0] = (unsigned char)(255u - v);
+    s[1] = (unsigned char)((v * 3u) & 0xFFu);
+    s[2] = (unsigned char)((v * 5u) & 0xFFu);
+    s[3] = (unsigned char)(128u + (v & 0x7Fu));
+}
+
+/* The RGB those samples produce: each primary is its ink-free value scaled by
+   the key sample. */
+void fixture_cmyk_pixel(unsigned int seed, int x, int y,
+                        int* r, int* g, int* b)
+{
+    unsigned char s[4];
+    fixture_cmyk_block(seed, x / 8, y / 8, s);
+    *r = (int)(((unsigned int)s[0] * (unsigned int)s[3]) / 255u);
+    *g = (int)(((unsigned int)s[1] * (unsigned int)s[3]) / 255u);
+    *b = (int)(((unsigned int)s[2] * (unsigned int)s[3]) / 255u);
+}
+
+int fixture_write_jpg_cmyk_blocks(const char* name, int w, int h,
+                                  unsigned int seed, int quality)
+{
+    if (w <= 0 || h <= 0) return 0;
+    unsigned char* cmyk = (unsigned char*)malloc((size_t)w * (size_t)h * 4);
+    if (!cmyk) return 0;
+
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            unsigned char s[4];
+            fixture_cmyk_block(seed, x / 8, y / 8, s);
+            size_t i = ((size_t)y * (size_t)w + (size_t)x) * 4;
+            cmyk[i]     = s[0];
+            cmyk[i + 1] = s[1];
+            cmyk[i + 2] = s[2];
+            cmyk[i + 3] = s[3];
+        }
+    }
+
+    char* path = fixture_path(name);
+    int ok = write_jpg_channels(path, w, h, 4, cmyk, quality);
+    free(path);
+    free(cmyk);
+    return ok;
+}
+
 /* Exact bytes - the media-type tests need files whose contents are known
    verbatim: truncated headers, a PNG under a .txt name, tiny text files. */
 int fixture_write_raw(const char* name, const void* data, size_t len)
@@ -419,6 +576,42 @@ int fixture_write_raw(const char* name, const void* data, size_t len)
     char* path = fixture_path(name);
     int ok = heap_write_file(path, data, len) != 0;
     if (!ok) util_set_error("fixture_write_raw failed for %s", path);
+    free(path);
+    return ok;
+}
+
+/* Same bytes, but the write shares read access: the fixture can be replaced
+   while a decoder still has the file open. */
+int fixture_replace_open(const char* name, const void* data, size_t len)
+{
+    char* path = fixture_path(name);
+    wchar_t* wide = wide_from_utf8(path);
+    HANDLE h = wide ? CreateFileW(wide, GENERIC_WRITE, FILE_SHARE_READ, NULL,
+                                  CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL) : NULL;
+    free(wide);
+
+    if (!h) {
+        util_set_error("fixture_replace_open failed for %s (error %lu)",
+                       path, GetLastError());
+        free(path);
+        return 0;
+    }
+
+    int ok = 1;
+    const unsigned char* p = (const unsigned char*)data;
+    size_t remaining = len;
+    while (remaining > 0) {
+        DWORD chunk = remaining > 65536 ? 65536 : (DWORD)remaining;
+        DWORD written = 0;
+        if (!WriteFile(h, p, chunk, &written, NULL) || written != chunk) {
+            ok = 0;
+            break;
+        }
+        p += chunk;
+        remaining -= chunk;
+    }
+    CloseHandle(h);
+    if (!ok) util_set_error("fixture_replace_open wrote too little to %s", path);
     free(path);
     return ok;
 }
@@ -474,6 +667,14 @@ void fixtures_prepare(void)
     /* Quality 100 gives unit quantization tables and no chroma subsampling, so
        a flat 8x8 block survives the DCT and the YCbCr round trip exactly. */
     fixture_write_jpg_blocks("blocks32.jpg", 32, 32, 2, 100);
+    /* Component counts stb's JPEG writer cannot produce: one channel and four.
+       Flat 8x8 blocks at quality 100 keep the loss small: each sample comes
+       back within one unit. */
+    fixture_write_jpg_gray_blocks("gray_blocks32.jpg", 32, 32, 2, 100);
+    fixture_write_jpg_cmyk_blocks("cmyk_blocks32.jpg", 32, 32, 2, 100);
+    /* Decoded, handed over, then replaced by a truncated copy of itself inside
+       the test that uses it: the re-decode reads a file whose scan is cut off. */
+    fixture_write_jpg_blocks("handover.jpg", 32, 32, 2, 100);
     /* A JPEG large enough that a decode spans several row blocks and several
        buffer refills: cancellation has something to stop in the middle of. */
     fixture_write_jpg("seed256.jpg", 256, 256, 9, 80);

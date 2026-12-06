@@ -42,6 +42,19 @@ int fixture_write_psd      (const char* name, int w, int h, unsigned int seed);
    decoder's fixed-point IDCT still leave at most one unit per channel. */
 int fixture_write_jpg_blocks(const char* name, int w, int h, unsigned int seed, int quality);
 
+/* JPEGs libjpeg writes because stb's writer cannot emit them: a one-channel
+    grayscale file and a four-channel CMYK file, both made of flat 8x8 blocks.
+    fixture_gray_at and fixture_cmyk_pixel are the values the assertions read
+    back - CMYK samples are stored as ink complements (0 is full coverage), so
+    a CMYK pixel's primary is its sample scaled by the key sample. */
+unsigned int fixture_gray_at(unsigned int seed, int x, int y);
+int fixture_write_jpg_gray_blocks(const char* name, int w, int h,
+                                  unsigned int seed, int quality);
+void fixture_cmyk_pixel(unsigned int seed, int x, int y,
+                        int* r, int* g, int* b);
+int fixture_write_jpg_cmyk_blocks(const char* name, int w, int h,
+                                  unsigned int seed, int quality);
+
 /* The alpha channel fixture_write_png_alpha stores for (x,y). */
 unsigned int fixture_alpha_at(unsigned int seed, int x, int y);
 
@@ -52,6 +65,7 @@ unsigned int fixture_png16_sample(unsigned int seed, int x, int y, int channel);
 /* Exact bytes: used to build truncated headers, disguised extensions and
    small text/SVG fixtures whose contents are asserted verbatim. */
 int fixture_write_raw (const char* name, const void* data, size_t len);
+int fixture_replace_open(const char* name, const void* data, size_t len); /* shares read access: usable while a decoder holds the file */
 int fixture_write_txt (const char* name, const char* utf8_text);
 int fixture_write_svg (const char* name, int w, int h);
 

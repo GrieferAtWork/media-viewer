@@ -26,6 +26,9 @@ T4.9 asserts.
 | `seed8.png/bmp/jpg/ppm/pgm/tga` | 8x8, seed 1 | stb writers (`stb_image_write.h`) | T3.x, T4.1, T4.4, T4.5, T4.6, T4.16-T4.18, T4.20 |
 | `seed64.png` | 64x64, seed 7 | libpng | T4.3, source of `truncated.png` |
 | `blocks32.jpg` | 32x32 of flat 8x8 blocks, seed 2, quality 100 | stb JPEG writer | T4.2, T4.16, T4.17, source of `truncated.jpg` and `header_only.jpg` |
+| `gray_blocks32.jpg` | 32x32 of flat 8x8 blocks, one gray sample per pixel, seed 2, quality 100 | libjpeg writer (`JCS_GRAYSCALE`) | T4.25 |
+| `cmyk_blocks32.jpg` | 32x32 of flat 8x8 blocks, four CMYK samples per pixel, seed 2, quality 100, Adobe marker | libjpeg writer (`JCS_CMYK`) | T4.26 |
+| `handover.jpg` | 32x32 of flat 8x8 blocks, seed 2, quality 100 | libjpeg writer | T4.17 (its own bytes are cut 20 past the start-of-scan marker partway through that test) |
 | `seed256.jpg` | 256x256, seed 9, quality 80 | stb JPEG writer | T4.20 |
 | `gray8.png` | 8x8, 8-bit gray, seed 1 | libpng | T4.7 |
 | `alpha8.png` | 8x8 RGBA, per-pixel alpha, seed 4 | libpng | T4.8 |
@@ -45,8 +48,12 @@ The JPEG fixtures are the only lossy ones. Flat blocks at quality 100 mean unit
 quantization tables and no chroma subsampling, so a block survives the DCT intact;
 the YCbCr round trip and the decoder's fixed-point IDCT still leave at most one unit
 per channel, which T4.2 allows and T4.2 also checks that every decoded block is
-uniform. `seed256.jpg` carries no pixel assertions: its size is what makes a decode
-long enough for the cancel predicate to stop it in the middle.
+uniform. The gray fixture's expected sample is `(r+g+b)/3` of the seeded block
+pixel, and the CMYK fixture's ink samples are `fixture_cmyk_block(seed,bx,by,s)` -
+stored ink (0 is full ink), so the pixel the decoder must produce is
+`s[0]*s[3]/255, s[1]*s[3]/255, s[2]*s[3]/255`; the product takes the tolerance to
+two units per channel. `seed256.jpg` carries no pixel assertions: its size is what
+makes a decode long enough for the cancel predicate to stop it in the middle.
 
 `fixture_decode_rgba(path, &w, &h)` decodes any fixture back to RGBA through stb
 (caller frees); it exists for tests that need the bytes, not the media engine.

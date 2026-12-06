@@ -217,6 +217,56 @@ static void t4_17_last_call_gives_frame_0_to_the_caller(void)
     image_free(&e);
     image_free(&g);
     jpeg->close(jctx);
+
+    /* A re-decode after the file changed underneath the context reads the new
+       bytes from the top of the file and reports the library's own complaint:
+       a closed stream restarts, it does not raise a library state error. */
+    LoaderCtx* hctx = NULL;
+    LoaderInfo hinfo;
+    const Loader* hjpeg = NULL;
+    if (open_fixture("handover.jpg", 1, NULL, NULL, &hctx, &hinfo, &hjpeg) != LOAD_OK) return;
+
+    Image ok; image_init(&ok);
+    expect(hjpeg->first(hctx, &ok, 1, &fi, NULL, NULL) == LOAD_OK,
+           "the first handover decode failed: %s", util_last_error());
+    expect(ok.w == 32 && ok.h == 32, "the handover frame is %dx%d", ok.w, ok.h);
+
+    /* Replace the fixture with its own header and the first twenty scan bytes. */
+    char* hpath = fixture_path("handover.jpg");
+    size_t hlen = 0;
+    char* hbytes = heap_read_file(hpath, &hlen);
+    free(hpath);
+    size_t sos = 0;
+    if (hbytes) {
+        for (size_t i = 0; i + 1 < hlen; ++i) {
+            if ((unsigned char)hbytes[i] == 0xFF && (unsigned char)hbytes[i + 1] == 0xDA) {
+                sos = i;
+                break;
+            }
+        }
+        if (sos) {
+            /* The decoder still holds the file, so the replacement shares reads. */
+            int cut = fixture_replace_open("handover.jpg", hbytes, sos + 20);
+            expect(cut, "the handover fixture could not be truncated: %s", util_last_error());
+        }
+        free(hbytes);
+    }
+    expect(sos != 0, "handover.jpg has no start-of-scan marker");
+
+    util_set_error("");
+    Image bad; image_init(&bad);
+    LoadStatus st = hjpeg->first(hctx, &bad, 1, &fi, NULL, NULL);
+    expect(st == LOAD_ERROR, "re-decoding the truncated handover file returned %d", (int)st);
+    expect(!image_is_valid(&bad), "the failed re-decode produced pixels");
+
+    const char* err = util_last_error();
+    expect(err && err[0], "the failed re-decode set no error text");
+    expect(strstr(err, "Improper call") == NULL, "the failed re-decode reports \"%s\"",
+           err ? err : "");
+
+    image_free(&bad);
+    image_free(&ok);
+    hjpeg->close(hctx);
 }
 
 /* ------------------------------------------------ T4.18 retained frame 0 */
@@ -788,6 +838,78 @@ static void t4_24_the_media_item_carries_what_its_handler_reported(void)
            "media_clear did not reset the handler state");
 }
 
+/* ------------------------------- T4.27 a failed decode restarts cleanly */
+
+static void t4_27_a_failed_decode_can_be_tried_again(void)
+{
+    config_reset();
+
+    LoaderCtx* ctx = NULL;
+    LoaderInfo info;
+    const Loader* l = NULL;
+    if (open_fixture("truncated.jpg", 1, NULL, NULL, &ctx, &info, &l) != LOAD_OK) return;
+
+    expect(info.width == 32 && info.height == 32,
+           "the truncated JPEG reports %dx%d from its header", info.width, info.height);
+
+    FrameInfo fi; fi.index = -1; fi.delay_ms = -1;
+    util_set_error("");
+
+    Image a; image_init(&a);
+    LoadStatus st = l->first(ctx, &a, 1, &fi, NULL, NULL);
+    expect(st == LOAD_ERROR, "the truncated JPEG returned %d", (int)st);
+    expect(!image_is_valid(&a), "the failed decode handed out a buffer");
+
+    /* The second attempt starts the stream over rather than continuing one that
+       was left half-read, so it reports the same unfinished scan. */
+    Image b; image_init(&b);
+    st = l->first(ctx, &b, 1, &fi, NULL, NULL);
+    expect(st == LOAD_ERROR, "retrying the truncated JPEG returned %d", (int)st);
+    expect(!image_is_valid(&b), "the retry handed out a buffer");
+
+    const char* err = util_last_error();
+    expect(err && err[0], "retrying a broken JPEG set no error text");
+    expect(strstr(err, "Improper call") == NULL, "the retry reports \"%s\"", err ? err : "");
+    expect(strstr(err, "libjpeg") != NULL, "the retry does not name the library: \"%s\"",
+           err ? err : "");
+
+    image_free(&a);
+    image_free(&b);
+    l->close(ctx);
+}
+
+/* ------------------------------- T4.28 the header read is a unit of work */
+
+static void t4_28_a_cancelled_header_read_cancels_the_open(void)
+{
+    config_reset();
+
+    /* The predicate fires on its second consultation: open checks it once
+       before touching the file, so the stop lands inside libjpeg's own header
+       read, which is where the refill happens. */
+    CancelCounter cc;
+    cc.calls = 0;
+    cc.limit = 2;
+
+    util_set_error("");
+    LoaderCtx* ctx = NULL;
+    LoaderInfo info;
+    const Loader* l = NULL;
+
+    LoadStatus st = open_fixture("blocks32.jpg", 1, cancel_after_n_calls, &cc,
+                                 &ctx, &info, &l);
+
+    expect(st == LOAD_CANCELLED, "a header read stopped by the predicate returned %d",
+           (int)st);
+    expect(ctx == NULL, "a cancelled open handed out a context");
+    expect(cc.calls >= 2, "the header read never consulted the predicate (%d calls)",
+           cc.calls);
+
+    const char* err = util_last_error();
+    expect(err == NULL || err[0] == 0, "a cancelled header read set an error: %s",
+           err ? err : "");
+}
+
 void register_phase4_5_tests(void)
 {
     test_register("T4.16", "open reports geometry before pixels exist",      t4_16_open_reports_geometry_without_pixels);
@@ -799,4 +921,6 @@ void register_phase4_5_tests(void)
     test_register("T4.22", "the thumbnail sink owns the buffer it gets",      t4_22_the_sink_owns_what_it_is_handed);
     test_register("T4.23", "capabilities are the entry points declared",      t4_23_capabilities_are_the_declared_entry_points);
     test_register("T4.24", "the media item keeps what its handler reported",  t4_24_the_media_item_carries_what_its_handler_reported);
+    test_register("T4.27", "a failed decode can be tried again",              t4_27_a_failed_decode_can_be_tried_again);
+    test_register("T4.28", "the header read consults the cancel predicate",   t4_28_a_cancelled_header_read_cancels_the_open);
 }

@@ -637,6 +637,76 @@ static void t4_15_error_text_stays_inside_the_media_area(void)
     }
 }
 
+/* ------------------------------- T4.25 one channel: a grayscale JPEG is a
+   gray triple, and the 8x8 blocks stay flat. */
+
+static void t4_25_grayscale_jpeg_expands_to_gray(void)
+{
+    char* path = fixture_path("gray_blocks32.jpg");
+    media_load(path);
+    free(path);
+
+    expect_decoded("gray_blocks32.jpg");
+    if (!media_has_pixels()) return;
+
+    const Image* im = media_image();
+    expect(im->w == 32 && im->h == 32, "the grayscale JPEG decoded as %dx%d",
+           im->w, im->h);
+
+    for (int i = 0; i < 20; ++i) {
+        int x = kProbe[i][0] * 31 / 7;
+        int y = kProbe[i][1] * 31 / 7;
+        unsigned int want = fixture_gray_at(2u, x / 8, y / 8);
+
+        int r, g, b, a;
+        image_px(im, x, y, &r, &g, &b, &a);
+
+        expect(r == g && g == b, "a grayscale pixel is %d,%d,%d", r, g, b);
+        expect(abs(r - (int)want) <= 1, "pixel (%d,%d) is %d; its block's gray is %u",
+               x, y, r, want);
+        expect(a == 255, "a grayscale pixel carries alpha %d", a);
+    }
+
+    expect_flat_blocks(im, 8);
+}
+
+/* ------------------------------- T4.26 four channels: a CMYK JPEG's key
+   sample scales every primary down, and the blocks stay flat. */
+
+static void t4_26_cmyk_jpeg_applies_its_key(void)
+{
+    char* path = fixture_path("cmyk_blocks32.jpg");
+    media_load(path);
+    free(path);
+
+    expect_decoded("cmyk_blocks32.jpg");
+    if (!media_has_pixels()) return;
+
+    const Image* im = media_image();
+    expect(im->w == 32 && im->h == 32, "the CMYK JPEG decoded as %dx%d", im->w, im->h);
+
+    for (int i = 0; i < 20; ++i) {
+        int x = kProbe[i][0] * 31 / 7;
+        int y = kProbe[i][1] * 31 / 7;
+
+        int er, eg, eb;
+        fixture_cmyk_pixel(2u, x, y, &er, &eg, &eb);
+
+        int r, g, b, a;
+        image_px(im, x, y, &r, &g, &b, &a);
+
+        /* Each sample comes back within one unit of what was written, and the
+           key multiplies it, so a channel can be off by two. Ignoring the key
+           would put the channels off by more than a hundred. */
+        expect(abs(r - er) <= 2 && abs(g - eg) <= 2 && abs(b - eb) <= 2,
+               "pixel (%d,%d) is %d,%d,%d; the stored CMYK samples give %d,%d,%d",
+               x, y, r, g, b, er, eg, eb);
+        expect(a == 255, "a CMYK pixel carries alpha %d", a);
+    }
+
+    expect_flat_blocks(im, 8);
+}
+
 void register_phase4_tests(void)
 {
     test_register("T4.1",  "the bmp fixture decodes pixel-for-pixel",           t4_1_bmp_decodes_pixel_exact);
@@ -654,4 +724,6 @@ void register_phase4_tests(void)
     test_register("T4.13", "the Open Externally control opens the failed file",  t4_13_open_externally_control);
     test_register("T4.14", "decoding stills loads no DLL",                      t4_14_stills_decode_without_a_dll);
     test_register("T4.15", "wrapped error text stays inside the media area",    t4_15_error_text_stays_inside_the_media_area);
+    test_register("T4.25", "a grayscale JPEG expands to a gray triple",         t4_25_grayscale_jpeg_expands_to_gray);
+    test_register("T4.26", "a CMYK JPEG scales its primaries by the key",       t4_26_cmyk_jpeg_applies_its_key);
 }
