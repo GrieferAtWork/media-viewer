@@ -35,11 +35,13 @@ static void t1_10_window_position(void)
     start_config("t1-10.ini");
     config_reset();
 
-    expect(!config_window_position_known(),
+    expect(!config_window_placement_known(),
            "a fresh config claims a remembered position");
     char* ini = config_serialize();
     expect(strstr(ini, "window-x") == NULL,
-           "the default file carries window-x/window-y although no position is known");
+           "the default file carries window-x/window-y although no placement is known");
+    expect(strstr(ini, "window-maximized") == NULL,
+           "the default file carries window-maximized although no placement is known");
     free(ini);
 
     Window* win = window_create(NULL);
@@ -60,7 +62,7 @@ static void t1_10_window_position(void)
     test_input_pump(win);                        /* WM_MOVE is delivered, not waited on */
 
     expect(config()->remember_position, "remember-position is not true by default");
-    expect(config_window_position_known(), "moving the window did not record a position");
+    expect(config_window_placement_known(), "moving the window did not record a position");
     expect(config()->window_x == nx && config()->window_y == ny,
            "moving the window to %d,%d stored %d,%d",
            nx, ny, config()->window_x, config()->window_y);
@@ -90,7 +92,7 @@ static void t1_10_window_position(void)
     expect(config()->window_x == -1 && config()->window_y == -1,
            "remember-position=false kept the position at %d,%d",
            config()->window_x, config()->window_y);
-    expect(!config_window_position_known(),
+    expect(!config_window_placement_known(),
            "remember-position=false still claims a remembered position");
     ini = config_serialize();
     expect(strstr(ini, "window-x") == NULL,
@@ -196,10 +198,10 @@ static void t1_13_negative_position(void)
 {
     start_config("t1-13.ini");
 
-    expect(!config_window_position_known(), "a fresh config should not know a position");
+    expect(!config_window_placement_known(), "a fresh config should not know a position");
 
-    config_note_window_position(-300, -150);
-    expect(config_window_position_known(), "note_window_position did not record the origin");
+    config_note_window_placement(-300, -150, false);
+    expect(config_window_placement_known(), "note_window_placement did not record the origin");
     expect(config()->window_x == -300 && config()->window_y == -150,
            "the origin was stored as %d,%d", config()->window_x, config()->window_y);
     expect(test_config_dirty(), "a new position did not mark the config dirty");
@@ -211,13 +213,13 @@ static void t1_13_negative_position(void)
     config_save();
     config_reset();
     expect(config_load_file(config_path()), "the position file did not reload");
-    expect(config_window_position_known(), "the reloaded position is not flagged as known");
+    expect(config_window_placement_known(), "the reloaded position is not flagged as known");
     expect(config()->window_x == -300 && config()->window_y == -150,
            "the negative position came back as %d,%d",
            config()->window_x, config()->window_y);
 
     /* Re-noting the same origin is not a change. */
-    config_note_window_position(-300, -150);
+    config_note_window_placement(-300, -150, false);
     expect(!test_config_dirty(), "re-noting the same position marked the config dirty");
 }
 
@@ -249,10 +251,128 @@ static void t1_16_window_recreation_leak(void)
     window_destroy(win);
 }
 
+/* --------------------------------------------------------------- T1.20 */
+
+/* The show state is part of the remembered placement: maximizing records it, and
+   what is recorded is always the restored rectangle - never the one a maximized
+   or minimized window borrows from the monitor. */
+static void t1_20_show_state_recorded(void)
+{
+    start_config("t1-20.ini");
+    config_reset();
+
+    Window* win = window_create(NULL);
+    expect(win != NULL, "the window could not be created: %s", util_last_error());
+    if (!win) return;
+    HWND hwnd = window_handle(win);
+    if (!hwnd) { window_destroy(win); return; }
+
+    /* A known origin and size in the restored state. */
+    RECT outer;
+    GetWindowRect(hwnd, &outer);
+    const int nx = 240, ny = 180;
+    SetWindowPos(hwnd, NULL, nx, ny, outer.right - outer.left, outer.bottom - outer.top,
+                 SWP_NOZORDER);
+    test_input_pump(win);
+
+    const int normal_x = config()->window_x, normal_y = config()->window_y;
+    const int normal_w = config()->logical_w, normal_h = config()->logical_h;
+    expect(normal_x == nx && normal_y == ny, "the moved origin is %d,%d", normal_x, normal_y);
+    expect(!config()->window_maximized, "a restored window is remembered as maximized");
+
+    ShowWindow(hwnd, SW_SHOWMAXIMIZED);
+    test_input_pump(win);
+    GetWindowRect(hwnd, &outer);
+
+    expect(config()->window_maximized, "maximizing did not record the show state");
+    expect(config()->window_x == normal_x && config()->window_y == normal_y,
+           "maximizing recorded the origin %d,%d instead of the restored %d,%d",
+           config()->window_x, config()->window_y, normal_x, normal_y);
+    expect(config()->logical_w == normal_w && config()->logical_h == normal_h,
+           "maximizing recorded the size %dx%d instead of the restored %dx%d",
+           config()->logical_w, config()->logical_h, normal_w, normal_h);
+    expect(outer.left != config()->window_x || outer.top != config()->window_y,
+           "the maximized rectangle at %d,%d was stored as the window origin",
+           outer.left, outer.top);
+
+    /* Minimizing is remembered as the restored state. */
+    ShowWindow(hwnd, SW_SHOWMINIMIZED);
+    test_input_pump(win);
+    expect(!config()->window_maximized, "a minimized window is remembered as maximized");
+    expect(config()->window_x == normal_x && config()->window_y == normal_y,
+           "minimizing moved the recorded origin to %d,%d",
+           config()->window_x, config()->window_y);
+
+    /* Back to maximized, then through the file and back. */
+    ShowWindow(hwnd, SW_SHOWMAXIMIZED);
+    test_input_pump(win);
+    expect(config_save(), "the show state was not written");
+    expect(config()->window_maximized, "the stored show state is false");
+
+    config_reset();
+    expect(config_load_file(config_path()), "the placement file did not reload");
+    expect(config()->window_maximized, "the maximized state did not survive the reload");
+    expect(config()->window_x == normal_x && config()->window_y == normal_y,
+           "the restored placement came back at %d,%d", config()->window_x, config()->window_y);
+
+    config_reset();
+    window_destroy(win);
+}
+
+/* --------------------------------------------------------------- T1.21 */
+
+/* A window left maximized opens maximized; forgetting the placement forgets the
+   show state with it. */
+static void t1_21_maximized_restore(void)
+{
+    start_config("t1-21.ini");
+    config_reset();
+
+    config_note_window_placement(320, 200, true);
+    expect(config_save(), "the placement was not written");
+
+    Window* win = window_create(NULL);
+    expect(win != NULL, "the window could not be created: %s", util_last_error());
+    if (!win) return;
+    HWND hwnd = window_handle(win);
+    if (!hwnd) { window_destroy(win); return; }
+
+    WINDOWPLACEMENT place;
+    place.length = sizeof(place);
+    place.flags  = 0;
+    expect(GetWindowPlacement(hwnd, &place) && place.showCmd == SW_SHOWMAXIMIZED,
+           "a remembered maximized window opened with show state %d", (int)place.showCmd);
+    expect(IsZoomed(hwnd) != FALSE, "the recreated window is not maximized");
+    expect(place.rcNormalPosition.left == 320 && place.rcNormalPosition.top == 200,
+           "the recreated window's restored origin is %d,%d, expected 320,200",
+           place.rcNormalPosition.left, place.rcNormalPosition.top);
+
+    /* The maximized WM_SIZE re-notes the placement: the stored origin survives
+       the monitor-sized rectangle and the show state stays maximized. */
+    test_input_pump(win);
+    expect(config()->window_maximized, "the maximized window lost its show state");
+    expect(config()->window_x == 320 && config()->window_y == 200,
+           "the maximized window re-recorded the origin as %d,%d",
+           config()->window_x, config()->window_y);
+
+    /* Turning remembering off drops the show state along with the origin. */
+    test_config_set_bool("remember-position", false);
+    expect(!config()->window_maximized, "remember-position=false kept the show state");
+    char* ini = config_serialize();
+    expect(strstr(ini, "window-maximized") == NULL,
+           "the serialised config still carries a show state after forgetting it");
+    free(ini);
+
+    config_reset();
+    window_destroy(win);
+}
+
 const Test phase1_window_tests[] = {
     UNIT_TEST("T1.10", "window position is remembered", t1_10_window_position),
     UNIT_TEST("T1.12", "window size is remembered", t1_12_window_size),
     UNIT_TEST("T1.13", "a negative position round-trips", t1_13_negative_position),
     UNIT_TEST("T1.16", "recreating the window leaks no GDI objects", t1_16_window_recreation_leak),
+    UNIT_TEST("T1.20", "the maximized state is recorded as the restored placement", t1_20_show_state_recorded),
+    UNIT_TEST("T1.21", "a remembered maximized window opens maximized", t1_21_maximized_restore),
     TEST_TABLE_END,
 };

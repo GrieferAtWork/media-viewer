@@ -103,6 +103,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"remember-position",     "true"},
     {"window-x",              "-1"},
     {"window-y",              "-1"},
+    {"window-maximized",      "false"},
     {"upscale-image",         "nearest"},
     {"downscale-image",       "linear"},
     {"upscale-animation",     "nearest"},
@@ -684,7 +685,7 @@ static void t1_14_comments_and_bom(void)
            config()->bar_bg[0], config()->bar_bg[1], config()->bar_bg[2]);
     expect(config()->font_size == 22, "font-size is %d", config()->font_size);
     expect_value_text("view-order-pattern", "*.bmp;*.png");
-    expect(!config_window_position_known(),
+    expect(!config_window_placement_known(),
            "a comment mentioning window-x recorded a position");
 }
 

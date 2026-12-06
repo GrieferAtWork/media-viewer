@@ -117,10 +117,11 @@ typedef struct Config {
                                          match to be the description side of a unit */
     double split_separator;           /* 0.0 = left/top, 1.0 = right/bottom   */
     bool watch_changes;
-    bool remember_position;           /* remembers position *and* size        */
-    bool window_position_known;       /* false: window-x/window-y are placeholders */
-    int window_x;                     /* [valid_if(window_position_known)] outer window origin */
-    int window_y;                     /* [valid_if(window_position_known)] likewise */
+    bool remember_position;           /* remembers placement *and* size       */
+    bool window_placement_known;      /* false: window-x/window-y/window-maximized are placeholders */
+    int window_x;                     /* [valid_if(window_placement_known)] outer origin of the restored window */
+    int window_y;                     /* [valid_if(window_placement_known)] likewise */
+    bool window_maximized;            /* [valid_if(window_placement_known)] the show state the window was left in */
     ScaleMethod upscale_image;
     ScaleMethod downscale_image;
     ScaleMethod upscale_animation;
@@ -199,13 +200,14 @@ char* config_serialize(void); // [lock]
 void config_clear_warnings(void); // [lock]
 
 /* Called by window.c on move/resize so the geometry can be remembered (sizes are
-   logical px; disabled by remember-position = false). */
-void config_note_window_position(int x, int y);             // [lock]
-void config_note_window_size(int logical_w, int logical_h); // [lock]
+   logical px; disabled by remember-position = false). `x`/`y` are the outer origin
+   of the *restored* window and `maximized` its show state. */
+void config_note_window_placement(int x, int y, bool maximized); // [lock]
+void config_note_window_size(int logical_w, int logical_h);      // [lock]
 
-/* true when an outer origin has actually been recorded; window-x/window-y are
-   written to the .ini only then. */
-bool config_window_position_known(void);       // [lock]
+/* true when a placement has actually been recorded; window-x, window-y and
+   window-maximized are written to the .ini only then. */
+bool config_window_placement_known(void);        // [lock]
 
 /* Releases the model's heap strings and warnings. Teardown: no lock, nothing
    uses the config afterwards. */

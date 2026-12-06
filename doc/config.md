@@ -94,6 +94,7 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `watch-changes` | true | bool | reject |
 | `remember-position` | true | bool | reject |
 | `window-x` / `window-y` | -1 (none) | int | — |
+| `window-maximized` | false | bool | reject |
 | `upscale-image` / `upscale-animation` / `upscale-video` | `nearest` | nearest, linear | reject |
 | `downscale-image` | `linear` | nearest, linear | reject |
 | `downscale-animation` / `downscale-video` | `nearest` | nearest, linear | reject |
@@ -199,19 +200,27 @@ it always zooms about the cursor.
 - `media-background` set to the literal `display-background` records an alias: the
   media colour tracks the display background and is written back as the alias.
 - `bar-height` is grown to at least `button-height + 2 * bar-pad`.
-- `remember-position = false` clears `window-x`/`window-y` to -1.
+- `remember-position = false` clears `window-x`/`window-y` to -1 and
+  `window-maximized` to false.
 
 ## Window geometry
 
-`window.c` handles `WM_MOVE`/`WM_SIZE` and calls `config_note_window_position()` /
-`config_note_window_size()`, storing the outer origin and logical client size when
-remembering is enabled. Fullscreen geometry belongs to the monitor and is not
-recorded.
+`window.c` handles `WM_MOVE`/`WM_SIZE` and calls `config_note_window_placement()` /
+`config_note_window_size()`, storing the origin and the show state when remembering
+is enabled. The origin is `WINDOWPLACEMENT.rcNormalPosition` — the restored
+rectangle — so a maximized, snapped (`IsWindowArranged`) or minimized window never
+writes the rectangle it borrows from the monitor. Minimizing is remembered as the
+restored state. `window-width`/`window-height` (logical px) are recorded only while
+the window is restored: a maximized or snapped client area is the monitor's, and a
+minimized window has none to measure. Fullscreen geometry belongs to the monitor and
+is not recorded at all.
 
-`window-x`/`window-y` are written only when a position was actually remembered
-(`config_window_position_known()`), so a genuine `-1` isn't confused with "none".
-`window_create()` uses the remembered origin or `CW_USEDEFAULT`. These keys are
-read once at creation: changing them later does not move or resize a live window.
+`window-x`, `window-y` and `window-maximized` are written only when a placement was
+actually remembered (`config_window_placement_known()`), so a genuine `-1` isn't
+confused with "none". `window_create()` uses the remembered origin or
+`CW_USEDEFAULT`, and shows the window with `SW_SHOWMAXIMIZED` when the remembered
+show state says maximized. These keys are read once at creation: changing them later
+does not move or resize a live window.
 
 ## Serialisation
 

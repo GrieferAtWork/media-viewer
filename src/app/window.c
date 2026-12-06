@@ -84,21 +84,57 @@ static int device_to_logical(int device_px, UINT dpi)
     return (int)(((long long)device_px * 96 + (long long)dpi / 2) / (long long)dpi);
 }
 
-/* The window geometry is part of the config: a move or a resize is remembered
-   so the next start opens the window exactly where it was left. Fullscreen
-   sizes are not recorded - they belong to the monitor, not to the window. */
+/* IsWindowArranged has no declaration in the SDK headers: it is taken from
+   user32 by name on first use. The signature is spelled out with WINAPI so the
+   pointer matches the calling convention of every other user32 entry. Only the
+   UI thread calls it. */
+typedef BOOL (WINAPI *IsWindowArrangedFn)(HWND);
+static IsWindowArrangedFn g_is_window_arranged = NULL;   /* resolved on first use */
+
+static bool window_is_arranged(HWND hwnd)
+{
+    if (!g_is_window_arranged) {
+        HMODULE user32 = GetModuleHandleW(L"user32.dll");
+        g_is_window_arranged = user32
+                             ? (IsWindowArrangedFn)(void*)GetProcAddress(user32, "IsWindowArranged")
+                             : NULL;
+    }
+    return g_is_window_arranged && g_is_window_arranged(hwnd) != FALSE;
+}
+
+/* The window placement is part of the config: a move or a resize is remembered so
+   the next start opens the window as it was left, maximized or not. The origin
+   recorded is always the restored one - a maximized, snapped or minimized window
+   sits in a rectangle that belongs to the monitor, not to the window. Fullscreen
+   sizes are not recorded at all. */
 static void note_window_geometry(Window* w)
 {
     if (w->_fullscreen || !w->_hwnd) return;
 
-    RECT outer, client;
-    GetWindowRect(w->_hwnd, &outer);
-    GetClientRect(w->_hwnd, &client);
+    WINDOWPLACEMENT place;
+    place.length = sizeof(place);
+    place.flags  = 0;
+    if (!GetWindowPlacement(w->_hwnd, &place)) return;
 
-    UINT dpi = GetDpiForWindow(w->_hwnd);
-    config_note_window_position(outer.left, outer.top);
-    config_note_window_size(device_to_logical(client.right - client.left, dpi),
-                            device_to_logical(client.bottom - client.top, dpi));
+    /* Minimizing is remembered as the restored state: the window comes back
+       normal, not maximized. */
+    const bool maximized  = (place.showCmd == SW_SHOWMAXIMIZED);
+    const bool minimized  = IsIconic(w->_hwnd) != FALSE;
+    const bool snapped    = window_is_arranged(w->_hwnd);
+
+    config_note_window_placement(place.rcNormalPosition.left, place.rcNormalPosition.top,
+                                 maximized);
+
+    /* The remembered size is the restored window's client area: only a window in
+       that state has one. A maximized or snapped client area is the monitor's, and
+       a minimized window has no client area to measure. */
+    if (!maximized && !minimized && !snapped) {
+        RECT client;
+        GetClientRect(w->_hwnd, &client);
+        UINT dpi = GetDpiForWindow(w->_hwnd);
+        config_note_window_size(device_to_logical(client.right - client.left, dpi),
+                                device_to_logical(client.bottom - client.top, dpi));
+    }
 }
 
 HWND window_handle(const Window* w)
@@ -668,10 +704,14 @@ Window* window_create(const char* title)
     RECT r = { 0, 0, (LONG)logical_w, (LONG)logical_h };
     AdjustWindowRectExForDpi(&r, WS_OVERLAPPEDWINDOW, FALSE, 0, dpi);
 
-    /* A remembered position is restored verbatim (it may legitimately be
-       negative); with none stored, Windows chooses the placement. */
-    int px = config_window_position_known() ? config()->window_x : CW_USEDEFAULT;
-    int py = config_window_position_known() ? config()->window_y : CW_USEDEFAULT;
+    /* A remembered placement is restored verbatim (its origin may legitimately
+       be negative); with none stored, Windows chooses the placement. The show
+       state is read here, before the size is set: that first resize reports the
+       window as restored and would otherwise erase it. */
+    const bool remembered           = config_window_placement_known();
+    const bool remembered_maximized = remembered && config()->window_maximized;
+    int px = remembered ? config()->window_x : CW_USEDEFAULT;
+    int py = remembered ? config()->window_y : CW_USEDEFAULT;
 
     /* WS_CLIPCHILDREN: the composite blits the whole client area; the control
        bar's child windows are clipped out of it. */
@@ -728,7 +768,10 @@ Window* window_create(const char* title)
 
     window_set_size(w, dpi_scale(logical_w, dpi), dpi_scale(logical_h, dpi));
 
-    if (!stubs_active()) ShowWindow(w->_hwnd, SW_SHOW);
+    /* The show state belongs to the remembered placement: a window left
+       maximized comes back maximized. */
+    if (remembered_maximized) ShowWindow(w->_hwnd, SW_SHOWMAXIMIZED);
+    else if (!stubs_active()) ShowWindow(w->_hwnd, SW_SHOW);
 
     /* The pad session belongs to this window; its hook opens as soon as the
        pointer is on it. */

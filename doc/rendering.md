@@ -35,6 +35,12 @@ of windows can exist.
   a bar hidden by the media rule is still available afterwards. The transition's
   intermediate `WM_SIZE`/`WM_MOVE` messages are shielded from rendering: one toggle =
   one render pass. Fullscreen geometry is not recorded in the config.
+- The placement the window is left in is remembered: `WM_MOVE`/`WM_SIZE` note
+  `GetWindowPlacement`'s `rcNormalPosition` and the `SW_SHOWMAXIMIZED` show state, so a
+  maximized, snapped or minimized window records its restored rectangle rather than the
+  one it borrows from the monitor. A recreated window is shown with `SW_SHOWMAXIMIZED`
+  when the stored show state says maximized. `IsWindowArranged` (snapping) has no SDK
+  header declaration, so it is taken from `user32.dll` by name. `doc/config.md`.
 - `WM_SIZE` → `render_resize()` + `ui_invalidate()`. `WM_DPICHANGED` re-fits the window
   to the rect the system suggests, which then delivers `WM_SIZE`. `WM_ERASEBKGND`
   returns 1 (the composite covers everything). `WM_PAINT` blits the composite buffer.

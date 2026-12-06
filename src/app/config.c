@@ -84,6 +84,7 @@ static const KeyDef g_keys[] = {
     {"remember-position",     K_BOOL,   "true",    OFF(remember_position), 0, 0, false, false, {NULL}, 0},
     {"window-x",              K_INT,    "-1",      OFF(window_x),         0, 0,     false, false, {NULL}, 0},
     {"window-y",              K_INT,    "-1",      OFF(window_y),         0, 0,     false, false, {NULL}, 0},
+    {"window-maximized",      K_BOOL,   "false",   OFF(window_maximized), 0, 0,     false, false, {NULL}, 0},
     {"upscale-image",         K_ENUM,   "nearest", OFF(upscale_image),    0, 1, true, false, {"nearest", "linear"}, 2},
     {"downscale-image",       K_ENUM,   "linear",  OFF(downscale_image),  0, 1, true, false, {"nearest", "linear"}, 2},
     {"upscale-animation",     K_ENUM,   "nearest", OFF(upscale_animation),0, 1, true, false, {"nearest", "linear"}, 2},
@@ -187,10 +188,13 @@ static const KeyDef* find_key(const char* name)
     return NULL;
 }
 
-/* window-x/window-y are only meaningful as a remembered window origin. */
-static bool is_position_key(const KeyDef* k)
+/* window-x/window-y/window-maximized describe one remembered placement: they are
+   written as a group and mean nothing without it. */
+static bool is_placement_key(const KeyDef* k)
 {
-    return _stricmp(k->name, "window-x") == 0 || _stricmp(k->name, "window-y") == 0;
+    return _stricmp(k->name, "window-x") == 0 ||
+           _stricmp(k->name, "window-y") == 0 ||
+           _stricmp(k->name, "window-maximized") == 0;
 }
 
 static void trim(char* s);   /* defined with the file parser */
@@ -343,12 +347,13 @@ static void normalize(void)
         g_dirty = true;
     }
 
-    /* Turning geometry-remembering off discards the stored position at once.
+    /* Turning geometry-remembering off discards the stored placement at once.
        (window-width/window-height simply stop being recorded.) */
-    if (!g_config.remember_position && g_config.window_position_known) {
-        g_config.window_position_known = false;
+    if (!g_config.remember_position && g_config.window_placement_known) {
+        g_config.window_placement_known = false;
         g_config.window_x = -1;
         g_config.window_y = -1;
+        g_config.window_maximized = false;
         g_dirty = true;
     }
 }
@@ -516,10 +521,10 @@ static bool apply_value(const KeyDef* k, const char* text, int line, bool derive
         }
     }
 
-    /* A position key holding something other than the placeholder default is
-       a real remembered origin. */
-    if (changed && is_position_key(k) && strcmp(text, k->def) != 0)
-        g_config.window_position_known = true;
+    /* A placement key holding something other than its placeholder default is
+       a real remembered placement. */
+    if (changed && is_placement_key(k) && strcmp(text, k->def) != 0)
+        g_config.window_placement_known = true;
 
     if (changed) g_dirty = true;
     if (derive) normalize();
@@ -586,7 +591,7 @@ const Config* config(void) { return &g_config; }
 static void reset_locked(void)   /* caller holds the config lock */
 {
     clear_warnings_locked();
-    g_config.window_position_known = false;   /* defaults are placeholders, not a position */
+    g_config.window_placement_known = false;  /* defaults are placeholders, not a placement */
     for (int i = 0; i < KEY_COUNT; ++i)
         apply_value(&g_keys[i], g_keys[i].def, 0, false);
 
@@ -622,9 +627,9 @@ static char* serialize_locked(void)   /* caller holds the config lock */
     buf_append_str(&b, "# media-viewer configuration\n");
 
     for (int i = 0; i < KEY_COUNT; ++i) {
-        /* A remembered position is written as a pair; with none, both keys are
+        /* A remembered placement is written as a group; with none, its keys are
            omitted. */
-        if (is_position_key(&g_keys[i]) && !g_config.window_position_known) continue;
+        if (is_placement_key(&g_keys[i]) && !g_config.window_placement_known) continue;
 
         char* text = key_text(&g_keys[i]);
         buf_append_str(&b, g_keys[i].name);
@@ -744,10 +749,10 @@ bool config_load_file(const char* path)   // [lock]
                     else {
                         bool ok = apply_value(k, value, line, false);
 
-                        /* The writer only emits window-x/window-y when a real
-                           position exists, so a readable pair means one was
-                           stored - even a legitimate origin of (-1,-1). */
-                        if (ok && is_position_key(k)) g_config.window_position_known = true;
+                        /* The writer only emits a placement key when a real
+                           placement exists, so a readable one means a placement
+                           was stored - even a legitimate origin of (-1,-1). */
+                        if (ok && is_placement_key(k)) g_config.window_placement_known = true;
                     }
                 } else {
                     add_warning("line %d: '%s' is not a key=value pair (ignored)", line, raw);
@@ -773,16 +778,17 @@ bool config_load(void)   // [lock]
     return config_load_file(config_path());
 }
 
-void config_note_window_position(int x, int y)   // [lock]
+void config_note_window_placement(int x, int y, bool maximized)   // [lock]
 {
     config_lock();
     if (g_config.remember_position) {
-        /* Set the flag before the values: a real position may be exactly the
+        /* Set the flag before the values: a real placement may be exactly the
            placeholder coordinates (-1,-1), which apply_value() alone cannot tell
-           apart from "no position". */
-        g_config.window_position_known = true;
+           apart from "no placement". */
+        g_config.window_placement_known = true;
         set_int_locked("window-x", x);
         set_int_locked("window-y", y);
+        config_set_locked("window-maximized", maximized ? "true" : "false");
     }
     config_unlock();
 }
@@ -797,10 +803,10 @@ void config_note_window_size(int logical_w, int logical_h)   // [lock]
     config_unlock();
 }
 
-bool config_window_position_known(void)   // [lock]
+bool config_window_placement_known(void)   // [lock]
 {
     config_lock();
-    bool known = g_config.window_position_known;
+    bool known = g_config.window_placement_known;
     config_unlock();
     return known;
 }

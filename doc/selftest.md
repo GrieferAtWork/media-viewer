@@ -10,7 +10,7 @@ tests the optimized build).
 |---|---|---|
 | 0 | T0.1 – T0.9 | the harness: negative probe, window/capture, config seam, fixtures, determinism, time budget, input injection, stubbed side effects, dynamic buffers |
 | 0 | T0.10 – T0.27 | `src/app/util.c`: buffers, raw heap blocks, string duplication, UTF-8/wide conversion, formatted allocation, path helpers, module directory, exe name and its sidecar path, absolute paths, temp path, file write/read, `file_open_read`, error slots, `dpi_scale`, wide command line, `win_error_text` |
-| 1 | T1.1 – T1.19 | config defaults, `.ini` parsing, clamping, warnings, bindings, derived rules over a whole file, remembered geometry, window recreation without leaks, config locking, the exe-named default `.ini` |
+| 1 | T1.1 – T1.21 | config defaults, `.ini` parsing, clamping, warnings, bindings, derived rules over a whole file, remembered geometry (origin, size, maximized state, the restored rectangle behind a maximized/minimized window), window recreation without leaks, config locking, the exe-named default `.ini` |
 | 2 | T2.1 – T2.18 | window shell: client size, background, flicker-free commit, fullscreen, DPI scaling, bar visibility, status text, title bar, closed-window controls |
 | 3 | T3.1 – T3.12 | header/extension detection, view-order pattern filtering, loader routing, non-ASCII file names |
 | 4 | T4.1 – T4.30 | still-image decoders (bmp/jpeg/png/tga/ppm/pgm/psd), alpha and 16-bit, error reporting, lifecycle, cancellation, frame-0 ownership, overlays |
