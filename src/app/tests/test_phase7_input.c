@@ -1,4 +1,4 @@
-﻿#include "../definc.h"
+#include "../definc.h"
 //
 
 #include "test_core.h"
@@ -257,6 +257,17 @@ static void t7_19_seek_and_volume(void)
     expect((int)SendMessageW(seek, SBM_GETPOS, 0, 0) == 30,
            "the seek thumb is at %d after a reversed range",
            (int)SendMessageW(seek, SBM_GETPOS, 0, 0));
+
+    /* A wider range with a thumb that has not moved is still a change, and the
+       control's own range follows the bar's. SBM_GETRANGE is the only way to read
+       it: GetScrollRange answers with the empty range of a scroll-bar-less window. */
+    ui_bar_set_seek_range(0, 200);
+    int rmin = 0, rmax = 0;
+    SendMessageW(seek, SBM_GETRANGE, (WPARAM)&rmin, (LPARAM)&rmax);
+    expect(rmin == 0 && rmax == 200, "the seek control's range is %d..%d, expected 0..200",
+           rmin, rmax);
+    expect((int)SendMessageW(seek, SBM_GETPOS, 0, 0) == 30,
+           "the wider range moved the thumb to %d", (int)SendMessageW(seek, SBM_GETPOS, 0, 0));
 
     test_close_scene(f);
 }

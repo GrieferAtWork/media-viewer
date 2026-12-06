@@ -72,14 +72,26 @@ static int g_media_animated = 0;
 static int g_media_audio    = 0;
 static int g_playing        = 0;
 
-static void scrollbar_set(HWND h, int min, int max, int pos)
+/* A scroll bar control is driven by its SBM_* messages: the SetScrollRange/
+   SetScrollPos wrappers do not reach a control, and SBM_SETPOS repaints it only when
+   its redraw flag is set. The control is touched only when the range or the thumb
+   really moved, and every move is redrawn - otherwise the drawn thumb keeps showing
+   a position the bar's model has already left behind. */
+static void scrollbar_set(BarCtl* c, int min, int max, int pos)
 {
-    if (!h) return;
+    if (!c || !c->hwnd) return;
     if (max < min) max = min;
     if (pos < min) pos = min;
     if (pos > max) pos = max;
-    SendMessageW(h, SBM_SETRANGE, (WPARAM)min, (LPARAM)max);
-    SendMessageW(h, SBM_SETPOS,   (WPARAM)pos, 0);
+
+    if (c->min == min && c->max == max && c->pos == pos) return;
+
+    SendMessageW(c->hwnd, SBM_SETRANGE, (WPARAM)min, (LPARAM)max);
+    SendMessageW(c->hwnd, SBM_SETPOS,   (WPARAM)pos, TRUE);
+
+    c->min = min;
+    c->max = max;
+    c->pos = pos;
 }
 
 static HFONT ensure_bar_font(void)
@@ -205,20 +217,13 @@ void ui_bar_set_seek_range(int min_pos, int max_pos)
     if (max_pos < min_pos) { int t = min_pos; min_pos = max_pos; max_pos = t; }
 
     BarCtl* s = &g_bar[SLOT_SEEK];
-    s->min = min_pos;
-    s->max = max_pos;
-    if (s->pos < min_pos) s->pos = min_pos;
-    if (s->pos > max_pos) s->pos = max_pos;
-    scrollbar_set(s->hwnd, min_pos, max_pos, s->pos);
+    scrollbar_set(s, min_pos, max_pos, s->pos);
 }
 
 void ui_bar_set_seek(int pos)
 {
     BarCtl* s = &g_bar[SLOT_SEEK];
-    if (pos < s->min) pos = s->min;
-    if (pos > s->max) pos = s->max;
-    s->pos = pos;
-    scrollbar_set(s->hwnd, s->min, s->max, pos);
+    scrollbar_set(s, s->min, s->max, pos);
 }
 
 int ui_bar_seek_position(void) { return g_bar[SLOT_SEEK].pos; }
@@ -227,8 +232,7 @@ void ui_bar_set_volume(int percent)
 {
     if (percent < 0) percent = 0;
     if (percent > 100) percent = 100;
-    g_bar[SLOT_VOLUME].pos = percent;
-    scrollbar_set(g_bar[SLOT_VOLUME].hwnd, 0, 100, percent);
+    scrollbar_set(&g_bar[SLOT_VOLUME], 0, 100, percent);
 }
 
 int ui_bar_volume(void) { return g_bar[SLOT_VOLUME].pos; }
@@ -343,7 +347,9 @@ void ui_bar_create(void)
                                id, (unsigned long)GetLastError());
                 continue;
             }
-            scrollbar_set(c->hwnd, 0, 0, 0);
+            /* A scroll bar control starts with an empty range (0..0); the range
+               and the thumb are set when the media decides they are needed. */
+            c->min = c->max = c->pos = 0;
         } else {
             switch (i) {
                 case SLOT_PREV:       c->cmd = CMD_PREV;         break;
@@ -540,9 +546,9 @@ int ui_bar_composite_band(int client_w, int client_h)
     }
 
     update_labels();
-    scrollbar_set(g_bar[SLOT_SEEK].hwnd,   g_bar[SLOT_SEEK].min,
-                  g_bar[SLOT_SEEK].max,    g_bar[SLOT_SEEK].pos);
-    scrollbar_set(g_bar[SLOT_VOLUME].hwnd, 0, 100, g_bar[SLOT_VOLUME].pos);
+    scrollbar_set(&g_bar[SLOT_SEEK],   g_bar[SLOT_SEEK].min,
+                  g_bar[SLOT_SEEK].max, g_bar[SLOT_SEEK].pos);
+    scrollbar_set(&g_bar[SLOT_VOLUME], 0, 100, g_bar[SLOT_VOLUME].pos);
 
     return band_top;
 }
