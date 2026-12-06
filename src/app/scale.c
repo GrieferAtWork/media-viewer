@@ -4,6 +4,7 @@
 #include "scale.h"
 
 #include <string.h>
+#include <emmintrin.h>     /* SSE2: baseline on every x86-64 target */
 #include "config.h"
 #include "util.h"
 
@@ -224,25 +225,13 @@ static void partner_colour(const unsigned char rgb[3], unsigned char out[3])
     }
 }
 
-/* One destination pixel: sampled RGBA composited over the media background. */
-static void blend_px(unsigned char* out, int r, int g, int b, int a,
-                     int screen_x, int screen_y, const MediaBg* bg)
+/* The colour of the checkerboard tile at tile column tx, tile row ty. */
+static void tile_colour(const MediaBg* bg, int tx, int ty, unsigned char* out)
 {
-    if (a >= 255) {
-        out[0] = (unsigned char)b;      /* BGRA */
-        out[1] = (unsigned char)g;
-        out[2] = (unsigned char)r;
-        out[3] = 255;
-        return;
-    }
-
-    unsigned char back[3];              /* RGB */
-    media_bg_colour(bg, screen_x, screen_y, back);
-    int inv = 255 - a;
-    out[0] = (unsigned char)((b * a + back[2] * inv + 127) / 255);
-    out[1] = (unsigned char)((g * a + back[1] * inv + 127) / 255);
-    out[2] = (unsigned char)((r * a + back[0] * inv + 127) / 255);
-    out[3] = 255;
+    unsigned char alt[3];
+    partner_colour(bg->rgb, alt);
+    const unsigned char* c = ((tx + ty) & 1) ? alt : bg->rgb;
+    out[0] = c[0]; out[1] = c[1]; out[2] = c[2];
 }
 
 void media_bg_colour(const MediaBg* bg, int screen_x, int screen_y,
@@ -255,13 +244,206 @@ void media_bg_colour(const MediaBg* bg, int screen_x, int screen_y,
         return;
     }
 
-    unsigned char alt[3];
-    partner_colour(bg->rgb, alt);
+    tile_colour(bg, screen_x / bg->tile, screen_y / bg->tile, out);
+}
 
-    int tx = screen_x / bg->tile;
-    int ty = screen_y / bg->tile;
-    const unsigned char* c = ((tx + ty) & 1) ? alt : bg->rgb;
-    out[0] = c[0]; out[1] = c[1]; out[2] = c[2];
+/* --------------------------------------------------------------------------
+   BGRA runs.
+
+   A run of screen pixels is composited in one pass: the media pixel and the
+   background are combined where the run lands, nothing is painted underneath
+   first. Runs are cut at checkerboard tile edges so every pixel of a piece
+   shares one background colour, and each piece blends eight pixels at a time.
+   -------------------------------------------------------------------------- */
+
+/* Fill `count` BGRA pixels with one colour. */
+void fill_bgra(unsigned char* dst, int count,
+               unsigned char r, unsigned char g, unsigned char b, unsigned char a)
+{
+    if (!dst || count <= 0) return;
+
+    unsigned int px = (unsigned int)b | ((unsigned int)g << 8) |
+                      ((unsigned int)r << 16) | ((unsigned int)a << 24);
+    __m128i v = _mm_set1_epi32((int)px);
+    size_t bytes = (size_t)count * 4;
+    size_t i = 0;
+
+    for (; i + 16 <= bytes; i += 16)
+        _mm_storeu_si128((__m128i*)(dst + i), v);
+
+    for (; i < bytes; i += 4) {
+        dst[i]     = b;
+        dst[i + 1] = g;
+        dst[i + 2] = r;
+        dst[i + 3] = a;
+    }
+}
+
+/* n / 255, exactly, for the 0..65152 range a blend produces: 32897/2^23 is
+   slightly above 1/255 and the product never reaches the next quotient. */
+static inline __m128i div255(__m128i n)
+{
+    return _mm_srli_epi16(_mm_mulhi_epu16(n, _mm_set1_epi16(32897)), 7);
+}
+
+/* Each of the four packed pixels' alpha, copied into its four channel lanes. */
+static inline __m128i alpha_spread(__m128i p, bool high)
+{
+    __m128i a = _mm_srli_epi32(p, 24);                    /* A of every pixel, lanes 0,2,4,6 */
+    __m128i pair = high ? _mm_unpackhi_epi16(a, a) : _mm_unpacklo_epi16(a, a);
+    return _mm_or_si128(pair, _mm_slli_epi64(pair, 32));  /* [A,A,A,A, A,A,A,A] */
+}
+
+/* One BGRA pixel over one background colour. */
+static void blend_px(unsigned char* out, const unsigned char* src,
+                     unsigned char rb, unsigned char gb, unsigned char bb)
+{
+    int b = src[0], g = src[1], r = src[2], a = src[3];
+
+    if (a >= 255) {
+        out[0] = (unsigned char)b; out[1] = (unsigned char)g;
+        out[2] = (unsigned char)r; out[3] = 255;
+        return;
+    }
+
+    int inv = 255 - a;
+    out[0] = (unsigned char)((b * a + bb * inv + 127) / 255);
+    out[1] = (unsigned char)((g * a + gb * inv + 127) / 255);
+    out[2] = (unsigned char)((r * a + rb * inv + 127) / 255);
+    out[3] = 255;
+}
+
+static void blend_uniform(unsigned char* dst, const unsigned char* src, int count,
+                          unsigned char rb, unsigned char gb, unsigned char bb)
+{
+    const __m128i zero     = _mm_setzero_si128();
+    const __m128i all_ff   = _mm_set1_epi8(0xFF);
+    const __m128i c255     = _mm_set1_epi16(255);
+    const __m128i c127     = _mm_set1_epi16(127);
+    const __m128i alpha_l  = _mm_set_epi16(255, 0, 0, 0, 255, 0, 0, 0);  /* lanes 3 and 7 */
+    const __m128i back_px  = _mm_set1_epi32((int)((unsigned)bb | ((unsigned)gb << 8) |
+                                                  ((unsigned)rb << 16)));
+    const __m128i back_lo  = _mm_unpacklo_epi8(back_px, zero);   /* pixels 0,1 of a pair */
+    const __m128i back_hi  = _mm_unpackhi_epi8(back_px, zero);   /* pixels 2,3 of a pair */
+
+    int i = 0;
+    for (; i + 8 <= count; i += 8) {
+        unsigned char* d = dst + (size_t)i * 4;
+        __m128i p[2];
+        p[0] = _mm_loadu_si128((const __m128i*)(src + (size_t)i * 4));
+        p[1] = _mm_loadu_si128((const __m128i*)(src + (size_t)i * 4 + 16));
+
+        /* Opaque media: blending is the identity, so the run is a copy. The
+           alpha of each pixel is byte 3, 7, 11 or 15 of the pair. */
+        if ((_mm_movemask_epi8(_mm_cmpeq_epi8(p[0], all_ff)) & 0x8888) == 0x8888 &&
+            (_mm_movemask_epi8(_mm_cmpeq_epi8(p[1], all_ff)) & 0x8888) == 0x8888) {
+            _mm_storeu_si128((__m128i*)d, p[0]);
+            _mm_storeu_si128((__m128i*)(d + 16), p[1]);
+            continue;
+        }
+
+        __m128i chan[4], alph[4], outv[4];
+        chan[0] = _mm_unpacklo_epi8(p[0], zero);
+        chan[1] = _mm_unpackhi_epi8(p[0], zero);
+        chan[2] = _mm_unpacklo_epi8(p[1], zero);
+        chan[3] = _mm_unpackhi_epi8(p[1], zero);
+        alph[0] = alpha_spread(p[0], false);
+        alph[1] = alpha_spread(p[0], true);
+        alph[2] = alpha_spread(p[1], false);
+        alph[3] = alpha_spread(p[1], true);
+
+        for (int k = 0; k < 4; ++k) {
+            __m128i back = (k & 1) ? back_hi : back_lo;
+            __m128i inv  = _mm_sub_epi16(c255, alph[k]);
+            __m128i n    = _mm_add_epi16(_mm_add_epi16(_mm_mullo_epi16(chan[k], alph[k]),
+                                                      _mm_mullo_epi16(back, inv)), c127);
+            outv[k] = _mm_or_si128(div255(n), alpha_l);
+        }
+
+        _mm_storeu_si128((__m128i*)d,      _mm_packus_epi16(outv[0], outv[1]));
+        _mm_storeu_si128((__m128i*)(d + 16), _mm_packus_epi16(outv[2], outv[3]));
+    }
+
+    for (; i < count; ++i)
+        blend_px(dst + (size_t)i * 4, src + (size_t)i * 4, rb, gb, bb);
+}
+
+/* Blend `count` BGRA pixels of `src` onto the buffer at screen (screen_x,
+   screen_y): media and background in one write per pixel. */
+static void blend_span(unsigned char* dst, const unsigned char* src, int count,
+                       int screen_x, int screen_y, const MediaBg* bg)
+{
+    if (!dst || !src || count <= 0 || !bg) return;
+
+    if (bg->mode == MEDIA_BG_SOLID || bg->tile <= 0) {
+        blend_uniform(dst, src, count, bg->rgb[0], bg->rgb[1], bg->rgb[2]);
+        return;
+    }
+
+    int tile = bg->tile;
+    int tx = screen_x / tile;
+    int ty = screen_y / tile;
+    int x = screen_x, i = 0;
+
+    while (i < count) {
+        int len = (tx + 1) * tile - x;
+        if (len > count - i) len = count - i;
+
+        unsigned char back[3];
+        tile_colour(bg, tx, ty, back);
+        blend_uniform(dst + (size_t)i * 4, src + (size_t)i * 4, len,
+                     back[0], back[1], back[2]);
+
+        x += len;
+        i += len;
+        ++tx;
+    }
+}
+
+/* One media pixel repeated over a screen span: the blend is computed once per
+   background tile and the span filled with the result. `src` is RGBA. */
+static void blend_run(unsigned char* dst, int count, int screen_x, int screen_y,
+                      const unsigned char* src, const MediaBg* bg)
+{
+    if (!dst || count <= 0 || !src) return;
+
+    int a = src[3];
+    if (a >= 255) {
+        fill_bgra(dst, count, src[0], src[1], src[2], 255);
+        return;
+    }
+
+    int inv = 255 - a;
+
+    if (!bg || bg->mode == MEDIA_BG_SOLID || bg->tile <= 0) {
+        unsigned char back[3] = { 0, 0, 0 };
+        if (bg) { back[0] = bg->rgb[0]; back[1] = bg->rgb[1]; back[2] = bg->rgb[2]; }
+        fill_bgra(dst, count,
+                  (unsigned char)((src[0] * a + back[0] * inv + 127) / 255),
+                  (unsigned char)((src[1] * a + back[1] * inv + 127) / 255),
+                  (unsigned char)((src[2] * a + back[2] * inv + 127) / 255), 255);
+        return;
+    }
+
+    int tile = bg->tile;
+    int tx = screen_x / tile, ty = screen_y / tile;
+    int x = screen_x, i = 0;
+
+    while (i < count) {
+        int len = (tx + 1) * tile - x;
+        if (len > count - i) len = count - i;
+
+        unsigned char back[3];
+        tile_colour(bg, tx, ty, back);
+        fill_bgra(dst + (size_t)i * 4, len,
+                  (unsigned char)((src[0] * a + back[0] * inv + 127) / 255),
+                  (unsigned char)((src[1] * a + back[1] * inv + 127) / 255),
+                  (unsigned char)((src[2] * a + back[2] * inv + 127) / 255), 255);
+
+        x += len;
+        i += len;
+        ++tx;
+    }
 }
 
 void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
@@ -273,17 +455,52 @@ void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
     if (x1 <= x0) return;
 
     unsigned char* out = dst + ((size_t)y * (size_t)dst_w + (size_t)x0) * 4;
+    int sw = src->w;
 
     Axis ay;
     axis_of(clamp_index(y - origin_y, dh), src->h, dh, kernel, &ay);
 
-    for (int sx = x0; sx < x1; ++sx, out += 4) {
-        int r, g, b, a;
-        sample_column(src->rgba, src->w, src->h, dw, sx - origin_x, kernel,
-                      &ay, &r, &g, &b, &a);
+    if (kernel == KERNEL_NEAREST) {
+        /* Screen columns that map to the same source pixel form a run, so the
+           division is done once per run and one blended colour fills it. */
+        int x = x0;
+        int sx = clamp_index((int)((long long)(x - origin_x) * sw / dw), sw);
+        int next = origin_x + (int)(((long long)(sx + 1) * dw + sw - 1) / sw);
 
-        blend_px(out, r, g, b, a, sx, y, bg);
+        while (x < x1) {
+            if (x >= next) {
+                sx = clamp_index((int)((long long)(x - origin_x) * sw / dw), sw);
+                next = origin_x + (int)(((long long)(sx + 1) * dw + sw - 1) / sw);
+                if (next <= x) next = x + 1;
+            }
+
+            int len = next - x;
+            if (len > x1 - x) len = x1 - x;
+
+            const unsigned char* p = src->rgba + ((size_t)ay.first * (size_t)sw + (size_t)sx) * 4;
+            blend_run(out + (size_t)(x - x0) * 4, len, x, y, p, bg);
+
+            x += len;
+        }
+
+        return;
     }
+
+    unsigned char* row = heap_alloc((size_t)(x1 - x0) * 4);
+    if (!row) return;
+
+    for (int i = 0; i < x1 - x0; ++i) {
+        int r, g, b, a;
+        sample_column(src->rgba, sw, src->h, dw, x0 + i - origin_x, kernel,
+                      &ay, &r, &g, &b, &a);
+        row[i * 4]     = (unsigned char)b;   /* BGRA */
+        row[i * 4 + 1] = (unsigned char)g;
+        row[i * 4 + 2] = (unsigned char)r;
+        row[i * 4 + 3] = (unsigned char)a;
+    }
+
+    blend_span(out, row, x1 - x0, x0, y, bg);
+    free(row);
 }
 
 void scale_composite(const Image* src, int dw, int dh, ScaleKernel kernel,
@@ -339,9 +556,19 @@ void scale_grid_nearest(const Image* src, int dw, int dh, CellGrid* g,
     unsigned char* out = grid_cell(g, dy, x0);
     unsigned char* done = grid_flag(g, dy, x0);
 
+    /* Columns sharing a source pixel are walked as runs; the source index only
+       moves when a run ends. */
+    int sx = clamp_index((int)((long long)x0 * src->w / dw), src->w);
+    int next = (int)(((long long)(sx + 1) * dw + src->w - 1) / src->w);
+
     for (int x = x0; x < x1; ++x, out += 4, ++done) {
+        if (x >= next) {
+            sx = clamp_index((int)((long long)x * src->w / dw), src->w);
+            next = (int)(((long long)(sx + 1) * dw + src->w - 1) / src->w);
+            if (next <= x) next = x + 1;
+        }
         if (*done) continue;
-        int sx = clamp_index((int)((long long)x * src->w / dw), src->w);
+
         const unsigned char* p = srow + (size_t)sx * 4;
         out[0] = p[2]; out[1] = p[1]; out[2] = p[0]; out[3] = p[3];   /* BGRA */
     }
@@ -377,16 +604,14 @@ int scale_grid_exact(const Image* src, int dw, int dh, CellGrid* g,
     return sampled;
 }
 
-/* Blends a run of cached cells onto the buffer at (screen_x, screen_y). */
+/* Blends a run of cached cells onto the buffer at (screen_x, screen_y), against
+   the media background. */
 void scale_blend_cells(const unsigned char* cells, int count,
                        unsigned char* dst, int dst_w,
                        int screen_x, int screen_y, const MediaBg* bg)
 {
     if (!cells || !dst || count <= 0 || dst_w <= 0) return;
 
-    unsigned char* out = dst + ((size_t)screen_y * (size_t)dst_w + (size_t)screen_x) * 4;
-
-    for (int i = 0; i < count; ++i, cells += 4, out += 4)
-        blend_px(out, cells[2], cells[1], cells[0], cells[3],
-                 screen_x + i, screen_y, bg);
+    blend_span(dst + ((size_t)screen_y * (size_t)dst_w + (size_t)screen_x) * 4,
+               cells, count, screen_x, screen_y, bg);
 }

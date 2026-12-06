@@ -629,6 +629,33 @@ int media_refine_row(int y, unsigned char* bits, int bits_w)
     return sampled;
 }
 
+/* The display background everywhere in the media area except the media rect.
+   The rect itself is composited in one pass, so nothing is painted under it. */
+static void paint_area_background(unsigned char* dst, int area_w, int area_h,
+                                  int rect_x0, int rect_y0,
+                                  int rect_x1, int rect_y1, const Config* c)
+{
+    unsigned char r = c->display_bg[0], g = c->display_bg[1], b = c->display_bg[2];
+
+    if (rect_x1 <= rect_x0 || rect_y1 <= rect_y0) {
+        fill_bgra(dst, area_w * area_h, r, g, b, 255);
+        return;
+    }
+
+    if (rect_y0 > 0)
+        fill_bgra(dst, rect_y0 * area_w, r, g, b, 255);
+    if (rect_y1 < area_h)
+        fill_bgra(dst + (size_t)rect_y1 * (size_t)area_w * 4,
+                  (area_h - rect_y1) * area_w, r, g, b, 255);
+
+    for (int y = rect_y0; y < rect_y1; ++y) {
+        unsigned char* row = dst + (size_t)y * (size_t)area_w * 4;
+        if (rect_x0 > 0) fill_bgra(row, rect_x0, r, g, b, 255);
+        if (rect_x1 < area_w)
+            fill_bgra(row + (size_t)rect_x1 * 4, area_w - rect_x1, r, g, b, 255);
+    }
+}
+
 bool media_composite(HDC dc, unsigned char* dst, int client_w, int media_bottom)
 {
     /* The refinement belongs to the view being composited. A client with no
@@ -640,9 +667,9 @@ bool media_composite(HDC dc, unsigned char* dst, int client_w, int media_bottom)
     if (!dc || !dst || client_w <= 0 || media_bottom <= 0) return false;
     int area_h = media_bottom;
     bool loading = overlay_wanted();
+    const Config* c = config();
 
     if (media_has_pixels()) {
-        const Config* c = config();
         const Image* im = &g_item;
         MediaRect view;
 
@@ -654,6 +681,8 @@ bool media_composite(HDC dc, unsigned char* dst, int client_w, int media_bottom)
         int y0 = view.y0 > 0 ? view.y0 : 0;
         int x1 = view.x1 < client_w ? view.x1 : client_w;
         int y1 = view.y1 < media_bottom ? view.y1 : media_bottom;
+
+        paint_area_background(dst, client_w, area_h, x0, y0, x1, y1, c);
 
         if (x1 > x0 && y1 > y0) {
             MediaBg bg;
@@ -711,6 +740,11 @@ bool media_composite(HDC dc, unsigned char* dst, int client_w, int media_bottom)
         hide_open_button();
         return true;
     }
+
+    /* No media pixels: the whole area is display background, with the overlay
+       or the error text drawn on top of it. */
+    fill_bgra(dst, client_w * area_h, c->display_bg[0], c->display_bg[1],
+              c->display_bg[2], 255);
 
     if (loading) {
         /* No pixels yet: the overlay covers the media area. */

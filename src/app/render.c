@@ -7,6 +7,7 @@
 #include "window.h"
 #include "ui_bar.h"
 #include "media.h"
+#include "scale.h"
 #include "config.h"
 #include "util.h"
 
@@ -17,6 +18,11 @@
 
    render_stage() composes it; render_commit() copies it to the window with one
    BitBlt, which is the only place the window's pixels change.
+
+   Every buffer pixel is written once per stage: the control-bar band takes the
+   bar colour, and media_composite() paints everything above it - the display
+   background where there is no media, media blended over the media background
+   where there is.
 
    Counters (composite / commit / blit) make the pipeline observable to the
    self-test suite: "exactly one render pass" is an assertion, not a guess.
@@ -131,6 +137,7 @@ HFONT render_text_font(void)
     return ensure_font();
 }
 
+/* A band of the buffer, painted with one colour. */
 static void fill_band(unsigned char* dst, int w, int h, int y0, int y1,
                       unsigned char r, unsigned char g, unsigned char b)
 {
@@ -140,12 +147,7 @@ static void fill_band(unsigned char* dst, int w, int h, int y0, int y1,
 
     /* one row of the target colour, memcpy'd down the band */
     unsigned char* row = dst + (size_t)y0 * (size_t)w * 4;
-    for (int x = 0; x < w; ++x) {
-        row[x * 4 + 0] = b;   /* BGRA */
-        row[x * 4 + 1] = g;
-        row[x * 4 + 2] = r;
-        row[x * 4 + 3] = 0xFF;
-    }
+    fill_bgra(row, w, r, g, b, 255);
     for (int y = y0 + 1; y < y1; ++y)
         memcpy(dst + (size_t)y * (size_t)w * 4, row, (size_t)w * 4);
 }
@@ -226,9 +228,6 @@ void render_stage(void)
             util_set_error("could not decode the status text \"%s\"", g_status);
     }
 
-    /* Everything that is not media or UI is the display background. */
-    fill_band(g_bits, w, h, 0, h, c->display_bg[0], c->display_bg[1], c->display_bg[2]);
-
     /* Control-bar band: clamped to the client area, so a degenerate window
        (1x1) still renders instead of drawing outside its buffer. */
     int bar_top = ui_bar_composite_band(w, h);
@@ -236,14 +235,11 @@ void render_stage(void)
     if (bar_top >= 0)
         fill_band(g_bits, w, h, bar_top, h, c->bar_bg[0], c->bar_bg[1], c->bar_bg[2]);
 
-    /* The media area is everything above the band - the whole client area when
-       the bar is hidden (visibility "never", or fullscreen). Placeholder and
-       error text belongs to the media area either way. */
+    /* The media item owns the area above the band: its pixels over the media
+       background, or the display background with the error/placeholder text on
+       top. */
     int media_bottom = (bar_top >= 0) ? bar_top : h;
 
-    /* The media item owns the area above the band: its pixels, or the error
-       view that stands in for them. The status text is what shows when there
-       is no media at all. */
     bool media_painted = media_composite(g_dc, g_bits, w, media_bottom);
 
     if (!media_painted && wide && media_bottom > 0) {

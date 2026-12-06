@@ -39,10 +39,20 @@ whenever the axis shrinks.
 x0, y0, x1, y1, bg)` samples the media for every screen pixel of the visible
 rect (the rect, not the whole displayed size, is walked), and writes BGRA into
 the composite buffer. `scale_composite_row` does exactly one screen row of it.
+Media and background meet in that single write - nothing is painted first.
 
-- Opaque pixels are written directly (RGB swapped to BGRA).
-- Pixels with alpha are blended against the media background:
-  `(c * a + back * (255 - a) + 127) / 255`.
+- Nearest sampling walks **runs**: consecutive screen pixels that map to the same
+  source pixel. `blend_run()` blends the source pixel once per background tile it
+  crosses and fills the run with the result.
+- Exact samples are staged into a row buffer, then `blend_span()` writes the whole
+  row once.
+- Opaque media is a copy. Pixels with alpha are blended against the media
+  background: `(c * a + back * (255 - a) + 127) / 255`.
+- Blending goes eight pixels at a time with SSE2 (16-bit BGRA lanes, each pixel's
+  alpha spread over its four channels, `/255` as `mulhi_epu16(n, 32897) >> 7`); a
+  span is cut at checkerboard tile edges so every pixel of a piece shares one
+  background colour.
+  `fill_bgra(dst, count, r, g, b, a)` writes one BGRA colour over a run.
 
 ## Destination cells
 
@@ -57,7 +67,7 @@ rect moves, the cells both rects share are carried over, the rest are dropped.
 
 | helper | what it does |
 |---|---|
-| `scale_grid_nearest(src, dw, dh, grid, dy, x0, x1)` | nearest source samples for destination row `dy`, columns `[x0,x1)`, skipping cells already exact |
+| `scale_grid_nearest(src, dw, dh, grid, dy, x0, x1)` | nearest source samples for destination row `dy`, columns `[x0,x1)` - columns that share a source pixel are walked as one run - skipping cells already exact |
 | `scale_grid_exact(src, dw, dh, grid, dy, x0, x1)` | exact area averages for the same cells; returns how many were sampled |
 | `scale_blend_cells(cells, count, dst, dst_w, screen_x, screen_y, bg)` | blends a run of cells into the composite buffer |
 
@@ -79,8 +89,8 @@ media here":
   background equals the display background.
 
 The background is only drawn where the media is: outside the media rect the
-composite buffer keeps the display background (`doc/rendering.md` fills it before
-compositing).
+composite buffer holds the display background, painted by `media_composite()`
+(`doc/media.md`), so the media background never reaches those pixels.
 
 ## Tests
 
@@ -94,6 +104,8 @@ the nearest-first paint and the row-by-row refinement of a linear downsample ·
 T6.24 a pan resamples only the destination cells that came into view · T6.25 the
 cache covers the visible rect and forgets the cells that scrolled off it · T6.32 a
 client area with no media drops the refinement queued by the previous view · T6.33
-a shrink clips the outstanding refinement rows to the buffer they are drawn into.
+a shrink clips the outstanding refinement rows to the buffer they are drawn into ·
+T6.35 a composited row equals the blend formula applied pixel by pixel, opaque and
+alpha, nearest and area, over a checkerboard.
 At the zoom rail a destination cell has the largest weights the model allows, and
 `T6.16` checks its exact average is still computed there.

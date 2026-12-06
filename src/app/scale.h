@@ -34,6 +34,11 @@ typedef struct MediaBg {
 void media_bg_colour(const MediaBg* bg, int screen_x, int screen_y,
                      unsigned char* out);
 
+/* Write `count` BGRA pixels (RGBA colour given as components) with SSE2. Used
+   by the stage fills and by runs of media that need no blending. */
+void fill_bgra(unsigned char* dst, int count,
+               unsigned char r, unsigned char g, unsigned char b, unsigned char a);
+
 /* The kernel the sampler runs. The config offers "nearest" and "linear";
    "linear" interpolates on a growing axis and area-averages on a shrinking one,
    KERNEL_AREA averages on both. */

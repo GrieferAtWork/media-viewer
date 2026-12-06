@@ -100,10 +100,11 @@ different file. The return value is true only when pixels exist.
 for the area above the control-bar band.
 
 **Pixels:** the view model (`doc/transform.md`) is asked for the media rect in the
-area, the rect is clipped to it, and `scale_composite()` (`doc/scale.md`) samples
-the image into exactly those screen pixels - BGRA, alpha blended against the
-media background. `g_rect_*` records the visible rect, or all-zero when nothing of
-the image fits. The Open Externally control is hidden.
+area, the rect is clipped to it, and the area is painted in one pass: the display
+background everywhere outside the rect, media sampled over the media background
+inside it (`doc/scale.md`), BGRA, one write per buffer pixel. `g_rect_*` records
+the visible rect, or all-zero when nothing of the image fits. The Open Externally
+control is hidden.
 
 When the config kernel is a **linear downsample**, the composite fills a cached
 grid of destination cells with nearest samples and leaves the exact averages to

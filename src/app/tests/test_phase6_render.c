@@ -595,6 +595,135 @@ static void t6_33_refine_clipped_to_the_buffer(void)
     test_close_scene(f);
 }
 
+/* ------------- T6.35 the composite blends media over background in one pass */
+
+/* The blend, spelled out from the rules: media and background meet in the
+   screen pixel, nothing is painted underneath it first. */
+static int blend_ref(int c, int a, int back)
+{
+    return (c * a + back * (255 - a) + 127) / 255;
+}
+
+static void ref_bg(const MediaBg* bg, int x, int y, unsigned char* out)
+{
+    if (bg->mode == MEDIA_BG_SOLID || bg->tile <= 0) {
+        out[0] = bg->rgb[0]; out[1] = bg->rgb[1]; out[2] = bg->rgb[2];
+        return;
+    }
+
+    int tx = x / bg->tile, ty = y / bg->tile;
+    for (int i = 0; i < 3; ++i) {
+        int v = bg->rgb[i];
+        out[i] = ((tx + ty) & 1) ? (unsigned char)(v + 64 <= 255 ? v + 64 : v - 64)
+                                 : (unsigned char)v;
+    }
+}
+
+static void t6_35_composite_blend_matches_the_formula(void)
+{
+    int w = 17;                                  /* 8-pixel chunks plus a tail */
+    unsigned char* rgba = heap_alloc((size_t)w * 4);
+    expect(rgba != NULL, "could not allocate the test row");
+
+    for (int x = 0; x < w; ++x) {
+        rgba[x * 4 + 0] = (unsigned char)(x * 15);        /* r: 0..240 */
+        rgba[x * 4 + 1] = (unsigned char)(200 - x * 7);   /* g */
+        rgba[x * 4 + 2] = (unsigned char)(30 + x * 11);   /* b */
+        rgba[x * 4 + 3] = (unsigned char)(x * 15);        /* a: 0..240 */
+    }
+
+    Image im;
+    image_init(&im);
+    expect(image_set(&im, w, 1, rgba), "the test row could not become an image");
+
+    MediaBg bg;
+    bg.mode = MEDIA_BG_CHECKERBOARD;
+    bg.rgb[0] = 40; bg.rgb[1] = 90; bg.rgb[2] = 140;
+    bg.tile = 3;
+
+    unsigned char* dst = heap_alloc_zero((size_t)w * 4);
+    expect(dst != NULL, "could not allocate the composite row");
+
+    /* Nearest at 1:1, starting mid-tile: every column is the source pixel over
+       the checkerboard. */
+    scale_composite_row(&im, w, 1, KERNEL_NEAREST, dst, w, 0, 0, 0, 1, w, &bg);
+
+    for (int x = 1; x < w; ++x) {
+        unsigned char back[3];
+        ref_bg(&bg, x, 0, back);
+
+        int r = blend_ref(rgba[x * 4 + 0], rgba[x * 4 + 3], back[0]);
+        int g = blend_ref(rgba[x * 4 + 1], rgba[x * 4 + 3], back[1]);
+        int b = blend_ref(rgba[x * 4 + 2], rgba[x * 4 + 3], back[2]);
+
+        expect(dst[x * 4 + 2] == r && dst[x * 4 + 1] == g && dst[x * 4 + 0] == b,
+               "column %d blends to (%d,%d,%d), the composite gives (%d,%d,%d)",
+               x, r, g, b, dst[x * 4 + 2], dst[x * 4 + 1], dst[x * 4 + 0]);
+        expect(dst[x * 4 + 3] == 255, "column %d keeps an alpha of %d", x, dst[x * 4 + 3]);
+    }
+
+    /* An opaque run ignores the background entirely. */
+    Image solid;
+    image_init(&solid);
+    {
+        unsigned char* opaque = heap_alloc((size_t)w * 4);
+        expect(opaque != NULL, "could not allocate the opaque row");
+        for (int x = 0; x < w; ++x) {
+            opaque[x * 4 + 0] = rgba[x * 4 + 0];
+            opaque[x * 4 + 1] = rgba[x * 4 + 1];
+            opaque[x * 4 + 2] = rgba[x * 4 + 2];
+            opaque[x * 4 + 3] = 255;
+        }
+        expect(image_set(&solid, w, 1, opaque), "the opaque row could not become an image");
+    }
+
+    memset(dst, 0, (size_t)w * 4);
+    scale_composite_row(&solid, w, 1, KERNEL_NEAREST, dst, w, 0, 0, 0, 0, w, &bg);
+    for (int x = 0; x < w; ++x)
+        expect(dst[x * 4 + 2] == rgba[x * 4 + 0] &&
+               dst[x * 4 + 1] == rgba[x * 4 + 1] &&
+               dst[x * 4 + 0] == rgba[x * 4 + 2] &&
+               dst[x * 4 + 3] == 255,
+               "opaque column %d shows (%d,%d,%d), expected (%d,%d,%d)",
+               x, dst[x * 4 + 2], dst[x * 4 + 1], dst[x * 4 + 0],
+               rgba[x * 4 + 0], rgba[x * 4 + 1], rgba[x * 4 + 2]);
+
+    /* Linear upscale: the blend runs over interpolated pixels, so the runs are
+       shorter than the eight-pixel chunks. */
+    int up = 3 * w;
+    unsigned char* uprgba = heap_alloc((size_t)up * 4);
+    expect(uprgba != NULL, "could not allocate the upscaled row");
+    expect(scale_linear(rgba, w, 1, uprgba, up, 1), "the linear upscale could not run");
+
+    Image up_im;
+    image_init(&up_im);
+    expect(image_set(&up_im, up, 1, uprgba), "the upscaled row could not become an image");
+
+    unsigned char* wide = heap_alloc_zero((size_t)up * 4);
+    expect(wide != NULL, "could not allocate the wide composite row");
+
+    scale_composite_row(&up_im, up, 1, KERNEL_LINEAR, wide, up, 0, 0, 0, 0, up, &bg);
+
+    for (int x = 0; x < up; ++x) {
+        unsigned char back[3];
+        ref_bg(&bg, x, 0, back);
+
+        int r = blend_ref(uprgba[x * 4 + 0], uprgba[x * 4 + 3], back[0]);
+        int g = blend_ref(uprgba[x * 4 + 1], uprgba[x * 4 + 3], back[1]);
+        int b = blend_ref(uprgba[x * 4 + 2], uprgba[x * 4 + 3], back[2]);
+
+        expect(wide[x * 4 + 2] == r && wide[x * 4 + 1] == g && wide[x * 4 + 0] == b,
+               "upscaled column %d blends to (%d,%d,%d), the composite gives (%d,%d,%d)",
+               x, r, g, b, wide[x * 4 + 2], wide[x * 4 + 1], wide[x * 4 + 0]);
+    }
+
+    image_free(&im);
+    image_free(&solid);
+    image_free(&up_im);
+    free(dst);
+    free(wide);
+}
+
 const Test phase6_render_tests[] = {
     { "T6.8", "nearest upscale duplicates the source pixels", t6_8_upscale_nearest },
     { "T6.9", "linear upscale interpolates exactly", t6_9_upscale_linear },
@@ -607,5 +736,6 @@ const Test phase6_render_tests[] = {
     { "T6.25", "the cell cache covers the visible rect, not the whole media", t6_25_cache_follows_visible_rect },
     { "T6.32", "a client area with no media drops the outstanding refinement", t6_32_empty_area_cancels_refinement },
     { "T6.33", "a shrink clips the outstanding refinement rows", t6_33_refine_clipped_to_the_buffer },
+    { "T6.35", "the composite blends media and background in one pass", t6_35_composite_blend_matches_the_formula },
     { NULL, NULL, NULL },   /* end of table */
 };

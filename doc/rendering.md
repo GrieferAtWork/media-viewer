@@ -45,11 +45,17 @@
 scene.
 
 ```
-render_stage()   fill display background -> bar band -> media area -> status text
+render_stage()   bar band -> media area (display background around the media rect,
+                 media composited over the media background inside it) -> status text
 render_commit()  one BitBlt of that DIB to the window
 render_refine()  finish a linear downsample row by row, then commit
 ui_invalidate()  render_resize(if needed) + render_stage + render_commit + render_refine + ui_bar_repaint
 ```
+
+Every buffer pixel is written once per stage: the band takes the bar colour,
+`media_composite()` paints everything above it (`doc/media.md`), and the status
+text overwrites the band. Nothing is painted under the media - the blend of media
+and media background happens in the same write.
 
 The UI message loop calls `render_refine()` after every dispatched message, so an
 interrupted pass is never left unfinished.

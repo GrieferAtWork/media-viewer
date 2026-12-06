@@ -139,8 +139,8 @@ point itself is the assertion.
 ## Frame capture
 
 `render.c` keeps one off-screen top-down 32-bit DIB sized to the client area: the
-scene. `render_stage()` fills it (display background, control-bar band, status
-text); `render_commit()` copies it to the window with one `BitBlt`.
+scene. `render_stage()` fills it (control-bar band, media area, status text);
+`render_commit()` copies it to the window with one `BitBlt`.
 `ui_invalidate()` is the only redraw entry point (stage + commit + control
 repaint). See `doc/rendering.md`.
 
