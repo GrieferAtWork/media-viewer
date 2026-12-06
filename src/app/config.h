@@ -113,6 +113,7 @@ typedef struct Config {
     bool preload_prev;
     bool preload_next;
     bool stream_animations;
+    bool reopen_after_restart;        /* re-launch after the OS ends the session */
     bool touchpad_enabled;            /* two-finger pad gestures are handled    */
     double touchpad_scale_x;          /* screen px a full left-to-right pad sweep pans */
     double touchpad_scale_y;          /* screen px a full top-to-bottom pad sweep pans  */

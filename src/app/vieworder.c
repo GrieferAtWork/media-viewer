@@ -209,6 +209,86 @@ int vo_seed(const char** paths, int count, const char* initial)
     return g_index;
 }
 
+/* --------------------------------------------------------------- seed files */
+
+/* <temp>\image-viewer-seed-<pid>.txt: the file this process writes when the
+   session ends, so the order survives a reboot. */
+char* heap_vo_seed_filename_dbg(LEAK_DBG_PARAMS)
+{
+    char* temp = heap_temp_path_dbg(LEAK_DBG_ARGS);
+    if (!temp) return NULL;
+
+    char* name = heap_format_dbg(LEAK_DBG_HERE_ "image-viewer-seed-%lu.txt",
+                                 (unsigned long)GetCurrentProcessId());
+    if (!name) { free(temp); return NULL; }
+
+    char* path = heap_join_path_dbg(temp, name LEAK_DBG__ARGS);
+    free(temp);
+    free(name);
+    return path;
+}
+
+bool vo_write_seed_file(const char* path)
+{
+    if (!path) return false;
+
+    AcquireSRWLockExclusive(&g_lock);
+    Buf b; buf_init(&b);
+    for (int i = 0; i < g_count; ++i) {
+        if (!g_entries[i].path) continue;
+        buf_append_str(&b, g_entries[i].path);
+        buf_append_str(&b, "\n");
+    }
+    char* text = buf_take(&b);
+    ReleaseSRWLockExclusive(&g_lock);
+
+    bool ok = text && heap_write_file(path, text, strlen(text));
+    free(text);
+    return ok;
+}
+
+bool vo_seed_from_file(const char* path, const char* initial, bool delete_after)
+{
+    if (!path) return false;
+
+    size_t len = 0;
+    char* text = heap_read_file(path, &len);
+    if (!text) return false;
+
+    /* The whole file has been read: it is no longer needed. */
+    if (delete_after) {
+        wchar_t* w = wide_from_utf8(path);
+        if (w) { DeleteFileW(w); free(w); }
+    }
+
+    AcquireSRWLockExclusive(&g_lock);
+    clear_locked();
+
+    char* p = text;
+    while (p) {
+        char* nl = strchr(p, '\n');
+        size_t n = nl ? (size_t)(nl - p) : strlen(p);
+        if (n && p[n - 1] == '\r') --n;   /* CRLF is the line terminator */
+        if (n > 0) {
+            char* line = heap_dup_n(p, n);
+            if (line) { append_locked(line); free(line); }
+        }
+        p = nl ? nl + 1 : NULL;
+    }
+
+    bool ok = g_count > 0;
+    if (ok) {
+        g_complete = true;
+        g_index = find_locked(initial);
+        if (g_index < 0) g_index = 0;
+        wake();
+    }
+    ReleaseSRWLockExclusive(&g_lock);
+    free(text);
+
+    return ok;
+}
+
 void vo_clear(void)
 {
     AcquireSRWLockExclusive(&g_lock);

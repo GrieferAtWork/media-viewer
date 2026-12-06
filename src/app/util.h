@@ -62,6 +62,10 @@ char* heap_parent_dir_dbg(const char* path LEAK_DBG__PARAMS); /* parent of a fil
 const char* path_basename(const char* path);
 char* heap_module_dir_dbg(LEAK_DBG_PARAMS); /* directory of image-viewer.exe */
 #define heap_module_dir() heap_module_dir_dbg(LEAK_DBG_HERE)
+char* heap_temp_path_dbg(LEAK_DBG_PARAMS);  /* GetTempPath(): the user's temp
+                                              directory, heap-allocated UTF-8,
+                                              always ending in '\' */
+#define heap_temp_path() heap_temp_path_dbg(LEAK_DBG_HERE)
 char* heap_absolute_path_dbg(const char* path LEAK_DBG__PARAMS); /* a path as the OS resolves it */
 #define heap_absolute_path(p) heap_absolute_path_dbg(p LEAK_DBG__HERE)
 

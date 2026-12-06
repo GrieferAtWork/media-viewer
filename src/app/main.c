@@ -20,6 +20,7 @@
 #include "clock.h"
 #include "stubs.h"
 #include "util.h"
+#include "cli.h"
 
 #include "tests/test_core.h"
 #include "tests/fixtures.h"
@@ -27,16 +28,6 @@
 /* Exit codes: 0 = passed, 1 = assertion failure, 2 = bad usage/no test
    matched, 3 = unhandled exception, 4 = heap corruption,
    5 = memory leaks (debug build only). See doc/leak-detection.md. */
-
-static void print_usage(void)
-{
-    printf("usage: image-viewer.exe [file] [--selftest] [--list] [--only <ID>] [--phase N] [--perf-log]\n");
-    printf("  --selftest       run the built-in test harness instead of the GUI\n");
-    printf("  --list           print the registered tests and exit\n");
-    printf("  --only <ID>      run a single test (e.g. --only T0.3)\n");
-    printf("  --phase N        run only tests of phase N (e.g. --phase 0)\n");
-    printf("  --perf-log       write perf_trace() lines to image-viewer-perf.log next to the exe\n");
-}
 
 /* Windows exception codes named in the crash report. */
 static const char* exception_name(DWORD code)
@@ -152,12 +143,6 @@ int main(void)
        Explorer view that launched it. */
     HWND startup_foreground = GetForegroundWindow();
 
-    bool selftest = false;
-    bool list     = false;
-    int  phase    = -1;
-    char* only         = NULL;   /* heap: released by run_selftest */
-    char* initial_file = NULL;   /* heap: released once the media is queued */
-
     /* The perf clock is anchored before anything else runs, so a trace reports
        the time since this process really started. */
     perf_trace_start();
@@ -174,58 +159,31 @@ int main(void)
     char** argv  = command_line_split(GetCommandLineW(), &argc);
     if (!argv) { printf("could not read the command line\n"); return 2; }
 
-    for (int i = 1; i < argc; ++i) {
-        const char* a = argv[i];
-        if (!a) continue;
-
-        if (strcmp(a, "--selftest") == 0) {
-            selftest = true;
-        } else if (strcmp(a, "--list") == 0) {
-            list = true;
-        } else if (strcmp(a, "--only") == 0) {
-            if (i + 1 >= argc) {
-                printf("--only needs a test id\n");
-                command_line_split_free(argv, argc);
-                return 2;
-            }
-            free(only);                       /* a repeated --only replaces the first */
-            only = heap_strdup(argv[++i]);
-        } else if (strcmp(a, "--phase") == 0) {
-            if (i + 1 >= argc) {
-                printf("--phase needs a number\n");
-                command_line_split_free(argv, argc);
-                return 2;
-            }
-            char* end = NULL;
-            long p = strtol(argv[++i], &end, 10);
-            if (!end || *end != '\0' || p < 0) {
-                printf("invalid phase: %s\n", argv[i]);
-                command_line_split_free(argv, argc);
-                return 2;
-            }
-            phase = (int)p;
-        } else if (strcmp(a, "--perf-log") == 0) {
-            perf_trace_enabled = true;
-        } else if (a[0] == '-') {
-            printf("unknown option: %s\n", a);
-            print_usage();
-            command_line_split_free(argv, argc);
-            return 2;
-        } else {
-            initial_file = heap_strdup(a);
-        }
+    CliOptions opt;
+    if (!cli_parse(argc, argv, &opt)) {
+        command_line_split_free(argv, argc);
+        cli_free(&opt);
+        return 2;
     }
-
-    /* Every path above is a copy: the argument strings are no longer needed. */
     command_line_split_free(argv, argc);
 
-    if (selftest) return run_selftest(list, phase, only);
+    if (opt.perf_log) perf_trace_enabled = true;
+
+    if (opt.selftest) {
+        bool list   = opt.list;
+        int  phase  = opt.phase;
+        char* only  = opt.only;    /* run_selftest releases it */
+        opt.only    = NULL;
+        cli_free(&opt);            /* nothing is left before the leak check */
+        return run_selftest(list, phase, only);
+    }
 
     config_reset();
     config_load();                 /* image-viewer.ini next to the exe, if present */
     if (!window_create()) {
         show_messagebox("Image viewer could not open its window.\n\n%s",
                         util_last_error());
+        cli_free(&opt);
         return 1;
     }
 
@@ -233,18 +191,29 @@ int main(void)
         show_messagebox("Image viewer cannot load media: the media loader thread "
                         "could not be started.\n\n%s", util_last_error());
         shutdown_all();
+        cli_free(&opt);
         return 1;
     }
 
-    if (initial_file) {
-        const char* alone[1] = { initial_file };
-        vo_seed(alone, 1, initial_file);
-        render_set_status_text(initial_file);
-        media_load_request(initial_file);  /* decoded on the loader thread       */
-        /* The order Explorer displays fills in on its own thread while the
-           first media is already on screen. */
-        vo_start(initial_file, startup_foreground);
-        free(initial_file);
+    if (opt.initial_file) {
+        const char* file = opt.initial_file;
+
+        /* A seed file gives the order verbatim: the Explorer enumeration is
+           skipped, so a restarted app walks exactly the order it had before. */
+        bool seeded = opt.vo_seed_file &&
+                      vo_seed_from_file(opt.vo_seed_file, file, opt.vo_seed_delete);
+
+        if (!seeded) {
+            const char* alone[1] = { file };
+            vo_seed(alone, 1, file);
+        }
+
+        render_set_status_text(file);
+        media_load_request(file);          /* decoded on the loader thread       */
+
+        /* Without a seed the order Explorer displays fills in on its own
+           thread while the first media is already on screen. */
+        if (!seeded) vo_start(file, startup_foreground);
     }
 
     ui_invalidate();
@@ -261,5 +230,6 @@ int main(void)
     /* Written only when something actually changed. */
     config_save();
     shutdown_all();
+    cli_free(&opt);
     return 0;
 }

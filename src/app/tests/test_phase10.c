@@ -13,6 +13,7 @@
 #include "../config.h"
 #include "../vieworder.h"
 #include "../util.h"
+#include "../cli.h"
 #include "../stubs.h"
 
 #include <stdio.h>
@@ -381,6 +382,248 @@ static void t10_10_close_stops_enumeration(void)
     free(a);
 }
 
+/* --------------------------------------------------------------- T10.11 */
+
+/* A seed file's lines are the order: every line becomes an entry verbatim -
+   no filtering, no path resolution, no rewriting - and the seeded order is
+   closed. */
+static void t10_11_seed_file_verbatim(void)
+{
+    char* a = fixture_path("seed-a.png");
+    char* b = fixture_path("seed b.png");          /* a space in the name */
+    fixture_write_png("seed-a.png", 8, 8, 91);
+    fixture_write_png("seed b.png", 8, 8, 92);
+
+    char* seed = fixture_path("vo-seed.txt");
+    char* text = heap_format("%s\n%s\nC:\\a\\..\\b.png\n\n", a, b);   /* blank line: no path */
+    expect(heap_write_file(seed, text, strlen(text)), "could not write the seed file: %s",
+           util_last_error());
+    free(text);
+
+    expect(vo_seed_from_file(seed, b, false), "the seed file was not read: %s",
+           util_last_error());
+
+    expect(vo_count() == 3, "the seed file produced %d entries, expected 3", vo_count());
+    expect(vo_find(a) == 0, "the first seed line is missing from the order");
+    expect(vo_find(b) == 1, "the second seed line is missing from the order");
+    expect(vo_find("C:\\a\\..\\b.png") == 2, "a seed line was normalised or dropped");
+    expect(strcmp(vo_current_path(), b) == 0, "the cursor is not on the launched file");
+    expect(vo_is_complete(), "a seeded order is not closed");
+    expect(vo_append("extra.png") < 0, "the seeded order accepted an entry");
+
+    /* With an initial file that is not in the file, the cursor starts at the
+       first entry. */
+    expect(vo_seed_from_file(seed, "C:\\nowhere.png", false), "the seed file was not read again");
+    expect(vo_index() == 0, "the cursor is not at the start of the order");
+    expect(vo_seed_from_file(seed, a, false) && vo_index() == 0, "the cursor did not land on the launched file");
+
+    /* A file that is not there is not read. */
+    char* missing = fixture_path("no-such-seed.txt");
+    expect(!vo_seed_from_file(missing, a, false), "a missing seed file reported success");
+    expect(!vo_seed_from_file(NULL, a, false), "no seed file reported success");
+
+    vo_shutdown();
+    free(a); free(b); free(seed); free(missing);
+}
+
+/* --------------------------------------------------------------- T10.12 */
+
+/* CRLF line endings, a last line with no terminator, and the file being gone
+   once it has been read in full. */
+static void t10_12_seed_file_crlf_and_delete(void)
+{
+    char* a = fixture_path("seed2-a.png");
+    fixture_write_png("seed2-a.png", 8, 8, 93);
+
+    char* seed = fixture_path("vo-seed2.txt");
+    char* text = heap_format("%s\r\nD:\\gone.png", a);      /* CRLF, no final newline */
+    expect(heap_write_file(seed, text, strlen(text)), "could not write the seed file");
+    free(text);
+
+    expect(vo_seed_from_file(seed, a, true), "the seed file was not read");
+    expect(vo_count() == 2, "the seed file produced %d entries, expected 2", vo_count());
+    expect(strcmp(vo_current_path(), a) == 0, "the carriage return is part of the first entry");
+    expect(vo_find("D:\\gone.png") == 1, "the last line was not read");
+
+    wchar_t* w = wide_from_utf8(seed);
+    expect(w && GetFileAttributesW(w) == INVALID_FILE_ATTRIBUTES,
+           "the seed file survived being read");
+    free(w);
+
+    /* Reading a file that is gone reports failure. */
+    expect(!vo_seed_from_file(seed, a, true), "a deleted seed file was read again");
+
+    vo_shutdown();
+    free(a); free(seed);
+}
+
+/* --------------------------------------------------------------- T10.13 */
+
+/* The seed file is written from the order as it stands: an order that is still
+   being populated is not waited for and keeps growing after the write. */
+static void t10_13_seed_file_written_now(void)
+{
+    char* a = fixture_path("wseed-a.png");
+    char* b = fixture_path("wseed-b.png");
+    char* c = fixture_path("wseed-c.png");
+    fixture_write_png("wseed-a.png", 8, 8, 94);
+    fixture_write_png("wseed-b.png", 8, 8, 95);
+    fixture_write_png("wseed-c.png", 8, 8, 96);
+
+    char* seed = fixture_path("vo-seed3.txt");
+
+    vo_rebuild_start();
+    vo_append(a);
+    vo_append(b);
+
+    expect(vo_write_seed_file(seed), "the seed file was not written: %s", util_last_error());
+    expect(!vo_is_complete(), "writing a seed file closed the order");
+
+    char* text = heap_read_file(seed, NULL);
+    char* want = heap_format("%s\n%s\n", a, b);
+    expect(text && strcmp(text, want) == 0, "the seed file holds '%s', expected '%s'",
+           text ? text : "(null)", want);
+    free(text); free(want);
+
+    /* The order is still open: it grows, and a later write holds the new entry. */
+    expect(vo_append(c) == 2, "the open order stopped growing");
+    expect(vo_write_seed_file(seed), "the second write failed");
+    text = heap_read_file(seed, NULL);
+    want = heap_format("%s\n%s\n%s\n", a, b, c);
+    expect(text && strcmp(text, want) == 0, "the rewritten seed file is wrong");
+    free(text); free(want);
+
+    /* An empty order writes an empty file. */
+    vo_rebuild_start();
+    size_t len = 0;
+    expect(vo_write_seed_file(seed), "an empty order could not be written");
+    text = heap_read_file(seed, &len);
+    expect(len == 0, "an empty order wrote %lu bytes", (unsigned long)len);
+    free(text);
+
+    expect(!vo_write_seed_file(NULL), "no path given still wrote something");
+
+    vo_shutdown();
+    free(a); free(b); free(c); free(seed);
+}
+
+/* --------------------------------------------------------------- T10.14 */
+
+/* heap_temp_path() and heap_vo_seed_filename():
+   <temp>\image-viewer-seed-<pid>.txt */
+static void t10_14_seed_filename(void)
+{
+    char* temp = heap_temp_path();
+    expect(temp && temp[0], "heap_temp_path() returned nothing");
+    expect(temp && temp[strlen(temp) - 1] == '\\', "the temp path does not end in a separator");
+
+    wchar_t* wtemp = temp ? wide_from_utf8(temp) : NULL;
+    expect(wtemp && GetFileAttributesW(wtemp) != INVALID_FILE_ATTRIBUTES,
+           "the temp path is not a directory");
+    free(wtemp);
+
+    char* name = heap_vo_seed_filename();
+    char* want = heap_format("image-viewer-seed-%lu.txt", (unsigned long)GetCurrentProcessId());
+    expect(name != NULL, "heap_vo_seed_filename() returned nothing");
+    expect(temp && name && strncmp(name, temp, strlen(temp)) == 0,
+           "the seed path '%s' is not inside the temp directory", name ? name : "(null)");
+    expect(name && strcmp(name + strlen(temp), want) == 0,
+           "the seed file name is '%s', expected '%s'", name ? name : "(null)", want);
+
+    free(temp); free(name); free(want);
+}
+
+/* --------------------------------------------------------------- T10.15 */
+
+/* --vo-seed=<file> and --vo-seed-and-delete=<file> on the command line. */
+static void t10_15_cli_seed_arguments(void)
+{
+    char* argv[] = { "image-viewer.exe", "C:\\pic.png", "--vo-seed=order.txt", "--selftest" };
+    CliOptions o;
+    expect(cli_parse(4, argv, &o), "a valid command line was rejected");
+    expect(o.selftest, "--selftest was not recognised");
+    expect(o.initial_file && strcmp(o.initial_file, "C:\\pic.png") == 0,
+           "the file argument was lost");
+    expect(o.vo_seed_file && strcmp(o.vo_seed_file, "order.txt") == 0,
+           "--vo-seed= did not give the seed file");
+    expect(!o.vo_seed_delete, "--vo-seed= asks for the file to be deleted");
+    cli_free(&o);
+
+    char* argv2[] = { "image-viewer.exe", "--vo-seed-and-delete=order.txt", "C:\\pic.png" };
+    expect(cli_parse(3, argv2, &o), "a valid command line was rejected");
+    expect(o.vo_seed_file && strcmp(o.vo_seed_file, "order.txt") == 0,
+           "--vo-seed-and-delete= did not give the seed file");
+    expect(o.vo_seed_delete, "--vo-seed-and-delete= does not delete the seed file");
+    expect(!o.selftest, "--selftest was set without being asked for");
+    cli_free(&o);
+
+    /* An operand-less form is an unknown option; an empty one a usage error. */
+    char* argv3[] = { "image-viewer.exe", "--vo-seed" };
+    expect(!cli_parse(2, argv3, &o), "--vo-seed without '=' was accepted");
+    char* argv4[] = { "image-viewer.exe", "--vo-seed-and-delete=" };
+    expect(!cli_parse(2, argv4, &o), "an empty seed file name was accepted");
+    cli_free(&o);
+}
+
+/* --------------------------------------------------------------- T10.16 */
+
+/* WM_QUERYENDSESSION registers the restart and writes the order to the seed
+   file the restarted process will read; with the config off, nothing is
+   registered. */
+static void t10_16_query_end_session(void)
+{
+    char* a = fixture_path("end-a.png");
+    char* b = fixture_path("end-b.png");
+    fixture_write_png("end-a.png", 8, 8, 101);
+    fixture_write_png("end-b.png", 8, 8, 102);
+
+    const char* order[2] = { a, b };
+    vo_seed(order, 2, b);
+
+    HWND hwnd = window_handle();
+    expect(hwnd != NULL, "the self-test has no window to query");
+
+    int before = test_restart_count();
+    SendMessageW(hwnd, WM_QUERYENDSESSION, 0, 0);
+    expect(test_restart_count() == before + 1, "the session-end query registered no restart");
+
+    char* seed = heap_vo_seed_filename();
+    char* want = heap_format("\"--vo-seed-and-delete=%s\" \"%s\"", seed, b);
+    expect(test_last_restart_command() && strcmp(test_last_restart_command(), want) == 0,
+           "the restart command is '%s', expected '%s'",
+           test_last_restart_command() ? test_last_restart_command() : "(null)", want);
+
+    /* The seed file holds the order, one path per line, in order. */
+    char* text = heap_read_file(seed, NULL);
+    char* want_text = heap_format("%s\n%s\n", a, b);
+    expect(text && strcmp(text, want_text) == 0,
+           "the seed file holds '%s', expected '%s'", text ? text : "(null)", want_text);
+    free(text); free(want_text);
+
+    /* Reading it back gives the identical order, and --vo-seed-and-delete
+       removes the file with it. */
+    expect(vo_seed_from_file(seed, b, true), "the seed file did not restore the order");
+    expect(vo_count() == 2 && vo_find(a) == 0 && vo_find(b) == 1,
+          "the restored order is not the one that was written");
+    expect(strcmp(vo_current_path(), b) == 0, "the restored cursor is not on the file");
+    expect(vo_is_complete(), "the restored order is not closed");
+
+    wchar_t* w = wide_from_utf8(seed);
+    expect(w && GetFileAttributesW(w) == INVALID_FILE_ATTRIBUTES,
+           "the seed file was not deleted when it was read");
+    free(w);
+
+    /* With the config off the query answers, but registers nothing. */
+    config_set("reopen-after-restart", "false");
+    before = test_restart_count();
+    SendMessageW(hwnd, WM_QUERYENDSESSION, 0, 0);
+    expect(test_restart_count() == before, "a restart was registered with the config off");
+    config_reset();
+
+    vo_shutdown();
+    free(a); free(b); free(seed); free(want);
+}
+
 const Test phase10_tests[] = {
     { "T10.1", "view-order pattern filters names",            t10_1_pattern_filter },
     { "T10.2", "the order grows entry by entry",              t10_2_lazy_growth },
@@ -392,5 +635,11 @@ const Test phase10_tests[] = {
     { "T10.8", "the launched file is always in the order",    t10_8_filtered_initial_file },
     { "T10.9", "neighbours appear while the order grows",     t10_9_neighbours_while_growing },
     { "T10.10","a closed window stops the enumeration",       t10_10_close_stops_enumeration },
+    { "T10.11","a seed file becomes the order verbatim",      t10_11_seed_file_verbatim },
+    { "T10.12","CRLF lines and the deleted seed file",        t10_12_seed_file_crlf_and_delete },
+    { "T10.13","the order is written to a seed file at once", t10_13_seed_file_written_now },
+    { "T10.14","the seed file lives in the temp directory",   t10_14_seed_filename },
+    { "T10.15","the --vo-seed arguments are parsed",          t10_15_cli_seed_arguments },
+    { "T10.16","the session end registers a restart",         t10_16_query_end_session },
     { NULL, NULL, NULL }
 };

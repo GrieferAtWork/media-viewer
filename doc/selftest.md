@@ -8,7 +8,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | Phase | IDs | What they cover |
 |---|---|---|
 | 0 | T0.1 – T0.9 | the harness itself: negative probe, window/capture, config seam, fixtures, determinism, time budget, input injection, clock and stubs, dynamic buffers |
-| 0 | T0.10 – T0.24 | the utility layer (`src/app/util.c`): buffers, raw heap blocks, string duplication and UTF-8/wide conversion, formatted allocation, path helpers, module directory, absolute paths, file write/read, `file_open_read`, error slots, `dpi_scale`, the wide command line |
+| 0 | T0.10 – T0.25 | the utility layer (`src/app/util.c`): buffers, raw heap blocks, string duplication and UTF-8/wide conversion, formatted allocation, path helpers, module directory, absolute paths, the temp path, file write/read, `file_open_read`, error slots, `dpi_scale`, the wide command line |
 | 1 | T1.1 – T1.18 | config defaults, `.ini` parsing, clamping, warnings, bindings, derived rules over a whole file, remembered geometry, window recreation without leaks, config locking |
 | 2 | T2.1 – T2.16 | window shell: client size, background, flicker-free commit, fullscreen, DPI scaling, bar visibility, status text, closed-window controls |
 | 3 | T3.1 – T3.12 | format detection from headers and extensions, view-order pattern filtering, loader routing, file names with non-ASCII characters |
@@ -19,7 +19,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | 7 | T7.1 – T7.62 | the control bar, keyboard/mouse dispatch, the right-click menu, its command glyphs and the configurable trigger bindings |
 | 8 | T8.1 – T8.58 | GIF and APNG parsing and playback: geometry, frame and loop counts, frame order and delays, compositing, disposal, blending, transparency, interlacing, local palettes, GIF87a, malformed chunks, cancellation, streaming, the clock, seek bar, residency, non-seekable handles |
 | 9 | T9.1 – T9.9 | SVG: nanosvg parsing, the raster a paint asks for, zoom geometry of the raster, one scratch buffer per item, viewBox scaling, malformed files, wheel zoom, a window with no media area, the zoom cap the rasterizer imposes |
-| 10 | T10.1 – T10.10 | the Explorer view-order: pattern filtering, lazy growth and resolved flags, the closed order, deleted siblings, loop boundaries, "Show in Explorer", the enumeration thread's exit, neighbours while the order grows, a closed window stopping the enumeration |
+| 10 | T10.1 – T10.16 | the Explorer view-order: pattern filtering, lazy growth and resolved flags, the closed order, deleted siblings, loop boundaries, "Show in Explorer", the enumeration thread's exit, neighbours while the order grows, a closed window stopping the enumeration; and the seed files: reading, writing, the file name, the `--vo-seed` arguments, the session-end restart |
 
 ## Phase 0 utility tests in detail
 
@@ -40,6 +40,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T0.22 | `command_line_split` splits a wide command line into UTF-8 arguments: a quoted name made of non-ASCII code points survives intact and widens back to the same characters |
 | T0.23 | `path_basename` returns the tail after the last `\` or `/` (empty for a trailing separator, `""` for NULL), and that tail is a pointer into the string passed in, not a copy |
 | T0.24 | `heap_absolute_path` returns the path the OS resolves: separators normalised, `..` and `.` collapsed, a relative name anchored at the current directory, `""` for NULL/empty |
+| T0.25 | `heap_temp_path` returns `GetTempPath` as a heap string ending in `\`, it names an existing directory, and two calls give the same text |
 
 ## Phase 7 in detail
 
@@ -195,6 +196,12 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T10.8 | under the pattern `*.png` the launched `order.txt` is still in the order and is the cursor's entry, `order.png` joins it, `order.mp4` does not |
 | T10.9 | with the cursor on the launched file (second entry of a still-growing order) Prev is enabled and Next is not; appending the third entry enables Next; the first entry gets its wrapped neighbour only after `vo_freeze()`, and with looping off neither end wraps |
 | T10.10 | with the window destroyed, a 64-entry injected source fills nothing: the order stays empty, the thread exits, and the window is opened again for the rest of the suite |
+| T10.11 | `vo_seed_from_file` takes every line as an entry verbatim - a name with a space and `C:\a\..\b.png` stay exactly as written, a blank line yields no entry - the order is closed (`vo_append` returns -1), the cursor lands on the launched file, an initial file absent from the file starts the cursor at index 0, and a missing or NULL path reports failure |
+| T10.12 | CRLF endings and a last line without a terminator are read; with `delete_after` the seed file is gone once read, and reading it again fails |
+| T10.13 | `vo_write_seed_file` writes one line per entry the order holds at that moment and does not close it: the order keeps growing, a second write contains the new entry, an empty order writes an empty file, and a NULL path writes nothing |
+| T10.14 | `heap_temp_path()` is a directory ending in `\`, and `heap_vo_seed_filename()` is that directory plus `image-viewer-seed-<pid>.txt` |
+| T10.15 | `cli_parse` accepts `--vo-seed=<file>` and `--vo-seed-and-delete=<file>` (the second sets the delete flag), keeps the file argument, and rejects `--vo-seed` without `=` and an empty operand |
+| T10.16 | `WM_QUERYENDSESSION` registers `"--vo-seed-and-delete=<seed>" "<current file>"` and writes the order to the seed file; reading that file back with `delete_after` restores the same order, closes it and deletes the file; with `reopen-after-restart=false` nothing is registered |
 
 ## Assertion notes
 

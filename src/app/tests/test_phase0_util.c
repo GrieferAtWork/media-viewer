@@ -666,6 +666,28 @@ static void t0_24_absolute_path(void)
     free(rel);
 }
 
+/* -------------------------------------------------------------- T0.25 */
+
+/* heap_temp_path(): GetTempPath as a heap string, ending in '\'. */
+static void t0_25_temp_path(void)
+{
+    char* temp = heap_temp_path();
+    expect(temp && temp[0], "heap_temp_path() returned nothing");
+    expect(temp && temp[strlen(temp) - 1] == '\\',
+           "the temp path '%s' does not end in a separator", temp ? temp : "(null)");
+
+    wchar_t* wide = temp ? wide_from_utf8(temp) : NULL;
+    expect(wide && GetFileAttributesW(wide) != INVALID_FILE_ATTRIBUTES,
+           "the temp path is not a directory");
+    free(wide);
+
+    /* Every call gives the same answer, in a fresh buffer. */
+    char* again = heap_temp_path();
+    expect(temp && again && strcmp(temp, again) == 0, "heap_temp_path() is not stable");
+    free(temp);
+    free(again);
+}
+
 const Test phase0_util_tests[] = {
     { "T0.10", "growable buffer",              t0_10_growable_buffer },
     { "T0.11", "raw heap blocks, 0-size cases", t0_11_heap_blocks },
@@ -682,5 +704,6 @@ const Test phase0_util_tests[] = {
     { "T0.22", "wide command line split",       t0_22_command_line_split },
     { "T0.23", "path_basename is a tail, not a copy", t0_23_path_basename },
     { "T0.24", "heap_absolute_path resolves a path",  t0_24_absolute_path },
+    { "T0.25", "heap_temp_path is the temp directory", t0_25_temp_path },
     { NULL, NULL, NULL },   /* end of table */
 };

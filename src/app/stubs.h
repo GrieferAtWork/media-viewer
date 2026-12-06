@@ -22,6 +22,9 @@ void show_in_explorer(const char* file, HWND origin_window);
                                                  open the folder and select `file` */
 void copy_to_clipboard(const char* text);     /* CF_UNICODETEXT onto the clipboard */
 void audio_sink_write(const short* pcm, int sample_count);
+bool  register_restart(const char* command_line);
+                                               /* RegisterApplicationRestart for
+                                                  the next session start */
 
 /* Recorded side effects (self-test mode) */
 const char* test_last_open(void);
@@ -29,6 +32,8 @@ const char* test_last_explorer(void);
 const char* test_last_clipboard(void);
 long        test_audio_sample_count(void);
 int         test_audio_peak(void);
+const char* test_last_restart_command(void);  /* NULL when nothing was registered */
+int         test_restart_count(void);
 
 bool selftest_mode(void);
 void stubs_set_selftest(bool on);

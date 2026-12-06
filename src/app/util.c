@@ -250,6 +250,35 @@ char* heap_module_dir_dbg(LEAK_DBG_PARAMS)
     }
 }
 
+/* The user's temp directory, as GetTempPathW reports it: heap-allocated UTF-8,
+   ending in '\'. NULL when the OS gives no temp path. */
+char* heap_temp_path_dbg(LEAK_DBG_PARAMS)
+{
+    size_t cap = 260;
+    for (;;) {
+        wchar_t* path = (wchar_t*)dbg_malloc((cap + 1) * sizeof(wchar_t),
+                                            LEAK_DBG_GETFILE(), LEAK_DBG_GETLINE());
+        if (!path) return NULL;
+
+        DWORD n = GetTempPathW((DWORD)(cap + 1), path);
+        if (n == 0) {
+            free(path);
+            util_set_error("GetTempPath failed (error %lu)", (unsigned long)GetLastError());
+            return NULL;
+        }
+        if (n > cap) {                 /* the path needs a bigger buffer */
+            free(path);
+            cap = n;
+            continue;
+        }
+
+        path[n] = '\0';
+        char* out = heap_dup_w_dbg(path LEAK_DBG__ARGS);
+        free(path);
+        return out;
+    }
+}
+
 /* The path as the OS sees it: relative paths resolved against the current
    directory, separators normalised. Heap-allocated UTF-8. */
 char* heap_absolute_path_dbg(const char* path LEAK_DBG__PARAMS)

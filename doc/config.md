@@ -99,6 +99,7 @@ with a warning.
 | `pan-beyond-edges` | true | bool | reject |
 | `preload-prev` / `preload-next` | false / true | bool | reject |
 | `stream-animations` | true | bool | reject |
+| `reopen-after-restart` | true | bool | reject |
 | `touchpad-enabled` | true | bool | reject |
 | `touchpad-scale-x` / `touchpad-scale-y` | 1500 / 1500 | 0.0..100000.0 | clamp |
 | `bind-*` (26 keys, listed under "Bindings") | see below | trigger lists | reject |
@@ -115,6 +116,10 @@ media — until any media is loaded at all, when the bar is the window shell. Se
 
 `default-zoom` is read by `transform_reset()`; `auto-fit` means Fit capped at
 `1/1` and has no UI route — the zoom cycle never reaches it. See `doc/transform.md`.
+
+`reopen-after-restart` is read when the session ends: with it on, `WM_QUERYENDSESSION`
+writes the view-order to a seed file and registers the process with
+`RegisterApplicationRestart`. See `doc/vieworder.md`.
 
 ## View-order pattern
 

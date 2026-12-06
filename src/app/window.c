@@ -11,6 +11,7 @@
 #include "config.h"
 #include "util.h"
 #include "stubs.h"
+#include "vieworder.h"
 
 /* --------------------------------------------------------------------------
    window.c - the top-level GDI window.
@@ -385,6 +386,29 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                reports a change, which is not a loss. */
             if (GetCapture() != hwnd) input_handle_capture_lost();
             return 0;
+
+        case WM_QUERYENDSESSION: {
+            /* Windows is ending the session (a reboot): the view-order is
+               written to a seed file and the OS is asked to start the viewer
+               again with that file plus the media on screen, so a restarted app
+               shows what was showing before. Every step is best-effort: nothing
+               here may hinder the shutdown, and a failure is ignored. */
+            if (config()->reopen_after_restart) {
+                char* seed_filename = heap_vo_seed_filename();
+                if (seed_filename) {
+                    if (vo_write_seed_file(seed_filename)) {
+                        const char* shown = vo_current_path();
+                        if (!shown) shown = media_current_path();
+                        char* restore_cli = heap_format("\"--vo-seed-and-delete=%s\" \"%s\"",
+                                                       seed_filename, shown ? shown : "");
+                        if (restore_cli) register_restart(restore_cli);
+                        free(restore_cli);
+                    }
+                    free(seed_filename);
+                }
+            }
+            return TRUE;
+        }
 
         case WM_CLOSE:
             /* Takes the window and every control it owns with it; WM_DESTROY

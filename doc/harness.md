@@ -11,7 +11,7 @@ build.bat --debug         debug   -> out\image-viewer-d.exe  (/MTd, _DEBUG)
 test.bat                  build + run whole suite
 test.bat --debug          same, against the debug binary (heap/leak checks on)
 image-viewer.exe --selftest [--list | --only <ID> | --phase N]
-image-viewer.exe [file] [--perf-log]
+image-viewer.exe [file] [--perf-log] [--vo-seed=<file> | --vo-seed-and-delete=<file>]
 ```
 
 Exit codes: `0` all pass, `1` assertion failure, `2` bad usage / no matching test,
@@ -38,7 +38,8 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 
 | File | Role |
 |---|---|
-| `src/app/main.c` | arg parsing, master `__try/__except`, `shutdown_all()` |
+| `src/app/main.c` | command-line setup, master `__try/__except`, `shutdown_all()` |
+| `src/app/cli.c` | argument parsing: `[file]`, `--selftest`, `--list`, `--only`, `--phase`, `--perf-log`, `--vo-seed=`, `--vo-seed-and-delete=` |
 | `src/app/definc.h` | CRT debug config + `LEAK_DBG_*` macros (first include everywhere) |
 | `src/app/tests/test_core.c` | phase tables, `expect()`, failure dumps, report, shared scene helpers (`test_open_scene`, `test_scene`, `test_scene_logical`, `test_close_scene`, `test_press`, `test_display_rect`, `test_control_shown`, `test_ink_extent`) |
 | `src/app/tests/test_phase0.c` | Phase 0 tests |
@@ -90,7 +91,7 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 | `src/app/icons.c` | command glyphs: resource lookup, masks, alpha blending (see `doc/icons.md`) |
 | `src/app/input.c` | command table + injected key/click dispatch |
 | `src/app/clock.c` | media clock: created only while something plays, advanced by `SetTimer` in the GUI and by `clock_advance(ms)` in tests |
-| `src/app/stubs.c` | side-effect stubs (open-externally, explorer, clipboard, audio) |
+| `src/app/stubs.c` | side-effect stubs (open-externally, explorer, clipboard, audio, restart registration) |
 
 Artifacts: `build\selftest\` (fixtures in `build\selftest\media\`, see
 `doc/media-fixtures.md`, failure dumps as `fail-<ID>.png`).

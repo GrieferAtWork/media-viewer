@@ -1,0 +1,89 @@
+#include "definc.h"
+//
+
+#include "cli.h"
+#include "util.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+void cli_print_usage(void)
+{
+    printf("usage: image-viewer.exe [file] [--selftest] [--list] [--only <ID>] [--phase N] [--perf-log]\n");
+    printf("  --selftest                 run the built-in test harness instead of the GUI\n");
+    printf("  --list                     print the registered tests and exit\n");
+    printf("  --only <ID>                run a single test (e.g. --only T0.3)\n");
+    printf("  --phase N                  run only tests of phase N (e.g. --phase 0)\n");
+    printf("  --perf-log                 write perf_trace() lines to image-viewer-perf.log next to the exe\n");
+    printf("  --vo-seed=<file>           build the view-order from <file> (one absolute path per line)\n");
+    printf("  --vo-seed-and-delete=<file> the same, and delete <file> after it has been read\n");
+}
+
+bool cli_parse(int argc, char** argv, CliOptions* out)
+{
+    if (!out) return false;
+    memset(out, 0, sizeof(*out));
+    out->phase = -1;
+
+    for (int i = 1; i < argc; ++i) {
+        const char* a = argv[i];
+        if (!a) continue;
+
+        if (strcmp(a, "--selftest") == 0) {
+            out->selftest = true;
+        } else if (strcmp(a, "--list") == 0) {
+            out->list = true;
+        } else if (strcmp(a, "--only") == 0) {
+            if (i + 1 >= argc) {
+                printf("--only needs a test id\n");
+                return false;
+            }
+            free(out->only);                       /* a repeated --only replaces the first */
+            out->only = heap_strdup(argv[++i]);
+        } else if (strcmp(a, "--phase") == 0) {
+            if (i + 1 >= argc) {
+                printf("--phase needs a number\n");
+                return false;
+            }
+            char* end = NULL;
+            long p = strtol(argv[++i], &end, 10);
+            if (!end || *end != '\0' || p < 0) {
+                printf("invalid phase: %s\n", argv[i]);
+                return false;
+            }
+            out->phase = (int)p;
+        } else if (strcmp(a, "--perf-log") == 0) {
+            out->perf_log = true;
+        } else if (strncmp(a, "--vo-seed-and-delete=", 21) == 0) {
+            if (a[21] == '\0') { printf("--vo-seed-and-delete needs a file name\n"); return false; }
+            free(out->vo_seed_file);
+            out->vo_seed_file    = heap_strdup(a + 21);
+            out->vo_seed_delete  = true;
+        } else if (strncmp(a, "--vo-seed=", 10) == 0) {
+            if (a[10] == '\0') { printf("--vo-seed needs a file name\n"); return false; }
+            free(out->vo_seed_file);
+            out->vo_seed_file    = heap_strdup(a + 10);
+            out->vo_seed_delete  = false;
+        } else if (a[0] == '-') {
+            printf("unknown option: %s\n", a);
+            cli_print_usage();
+            return false;
+        } else {
+            free(out->initial_file);               /* the last file named wins */
+            out->initial_file = heap_strdup(a);
+        }
+    }
+    return true;
+}
+
+void cli_free(CliOptions* o)
+{
+    if (!o) return;
+    free(o->initial_file);
+    free(o->vo_seed_file);
+    free(o->only);
+    o->initial_file   = NULL;
+    o->vo_seed_file   = NULL;
+    o->only           = NULL;
+}

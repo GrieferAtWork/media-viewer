@@ -14,6 +14,8 @@ static bool   g_selftest = false;
 static char*  g_last_open = NULL;
 static char*  g_last_explorer = NULL;
 static char*  g_last_clipboard = NULL;
+static char*  g_last_restart   = NULL;
+static int    g_restart_count  = 0;
 static long   g_audio_samples = 0;
 static int    g_audio_peak = 0;
 
@@ -124,9 +126,33 @@ void audio_sink_write(const short* pcm, int sample_count)
     g_audio_samples += sample_count;
 }
 
+/* Re-register the process so the OS starts it again when the session ends.
+   The command line names the seed file the view-order is restored from; a
+   crash or a hang does not trigger the restart. */
+bool register_restart(const char* command_line)
+{
+    if (!command_line) return false;
+
+    if (g_selftest) {
+        free(g_last_restart);
+        g_last_restart = heap_strdup(command_line);
+        ++g_restart_count;
+        return true;
+    }
+
+    wchar_t* wide = wide_from_utf8(command_line);
+    if (!wide) return false;
+    bool ok = RegisterApplicationRestart(wide, RESTART_NO_CRASH | RESTART_NO_HANG) != FALSE;
+    free(wide);
+    return ok;
+}
+
 const char* test_last_open(void)     { return g_last_open; }
 const char* test_last_explorer(void) { return g_last_explorer; }
 const char* test_last_clipboard(void){ return g_last_clipboard; }
+const char* test_last_restart_command(void) { return g_last_restart; }
+int         test_restart_count(void)        { return g_restart_count; }
+
 long        test_audio_sample_count(void) { return g_audio_samples; }
 int         test_audio_peak(void)    { return g_audio_peak; }
 
@@ -135,9 +161,12 @@ void stubs_shutdown(void)
     free(g_last_open);
     free(g_last_explorer);
     free(g_last_clipboard);
+    free(g_last_restart);
     g_last_open     = NULL;
     g_last_explorer = NULL;
     g_last_clipboard = NULL;
+    g_last_restart  = NULL;
+    g_restart_count = 0;
     g_audio_samples = 0;
     g_audio_peak    = 0;
 }
