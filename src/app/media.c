@@ -62,6 +62,9 @@ struct Media {
                                            0 while the count is unknown                    */
     int                 _loops;           /* 0 = forever, 1 = once, N = N passes           */
     bool                _preview;         /* on-screen pixels came from a preview          */
+    int                 _natural_w, _natural_h;  /* the resolution the view is zoomed
+                                            against: the media's own size, which for a
+                                            preview is bigger than its pixel buffer       */
 
     int                 _rect_x0, _rect_y0;  /* on-screen rect of the media, all zero
                                               while nothing is displayed                   */
@@ -179,6 +182,7 @@ static void media_clear(Media* m)
     m->_frames  = 0;
     m->_loops   = 0;
     m->_preview = false;
+    m->_natural_w = m->_natural_h = 0;
     m->_rect_x0 = m->_rect_y0 = m->_rect_x1 = m->_rect_y1 = 0;
 
     media_overlay_hide_error_buttons(&m->_overlay);
@@ -359,6 +363,11 @@ static void media_apply_stage(Media* m, MediaStage* s)
     m->_frames  = s->info.frames;
     m->_loops   = s->info.loops;
     m->_preview = s->is_thumbnail;
+
+    /* The view is zoomed against the media's own resolution, not the preview's:
+       a preview stands for the whole media and is scaled up to its size. */
+    m->_natural_w = s->info.width  > 0 ? s->info.width  : m->_pixels.w;
+    m->_natural_h = s->info.height > 0 ? s->info.height : m->_pixels.h;
 
     if (s->ctx && m->_handler && m->_handler->raster) {
         m->_vec_ctx = s->ctx;  s->ctx = NULL;
@@ -802,7 +811,13 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
     int sw = fr ? fr->width : im->w;
     int sh = fr ? fr->height : im->h;
 
-    transform_note_media(&m->_view, sw, sh, DISPLAY_LIMIT);
+    /* The zoom is computed against the media's own resolution, which a preview
+       carries even though its pixels are smaller: the preview is sampled up into
+       the rect the media's size and the zoom describe. */
+    int mw = m->_natural_w > 0 ? m->_natural_w : sw;
+    int mh = m->_natural_h > 0 ? m->_natural_h : sh;
+
+    transform_note_media(&m->_view, mw, mh, DISPLAY_LIMIT);
     transform_note_area(&m->_view, pane->w, pane->h);
     transform_rect(&m->_view, &view);
 

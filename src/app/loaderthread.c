@@ -311,7 +311,9 @@ void loader_pool_clear(void)   // [lock]
 /* The decoder's cancellation check. Its cookie is the loader: the flags it
    consults belong to the single decode that loader is running. */
 typedef struct DecodeCookie {
-    LoaderThread* loader;   /* [1..1] [const] the loader running this decode */
+    LoaderThread*   loader;  /* [1..1] [const] the loader running this decode */
+    LoaderWorker*   worker;  /* [0..1] [const] the thread the decode runs on: its
+                             COM context is the one the shell thumbnail cache uses */
 } DecodeCookie;
 
 /* The decode's cancellation check: it runs on the loader thread while that decode
@@ -348,6 +350,49 @@ static void mark_first_frame_ready(LoaderThread* loader)
     ReleaseSRWLockExclusive(&loader->_lock);
 
     if (loader->_first_frame_event) SetEvent(loader->_first_frame_event);
+    SetEvent(loader->_state_event);
+}
+
+/* ---------------------------------------------------------------- cached preview
+   Whatever the shell thumbnail cache holds for the file - never a freshly
+   extracted one - is published as a preview stage, exactly like an embedded
+   thumbnail. Its geometry is the media's own: the cached picture stands for the
+   media it previews, so the view zooms against that size and the thumbnail is
+   sampled up to it. Nothing happens when the cache has nothing. */
+static void publish_cached_preview(LoaderThread* loader, LoaderWorker* worker,
+                                   MediaFormat format, MediaKind kind,
+                                   const LoaderInfo* natural)
+{
+    app_assert(loader != NULL);
+    app_assert(worker != NULL);
+
+    Image thumb;
+    image_init(&thumb);
+    if (!thumbcache_lookup(loader->_path, &worker->_sta, &thumb)) return;
+
+    LoaderInfo info;
+    memset(&info, 0, sizeof(info));
+    info.width  = (natural && natural->width  > 0) ? natural->width  : thumb.w;
+    info.height = (natural && natural->height > 0) ? natural->height : thumb.h;
+    info.frames = 1;
+    info.loops  = 1;
+
+    MediaStage s;
+    memset(&s, 0, sizeof(s));
+    image_init(&s.pixels);
+    s.is_thumbnail = true;
+    s.path         = heap_strdup(loader->_path);
+    s.pixels       = thumb;      /* the stage owns the buffer from here on */
+    image_init(&thumb);
+    s.format       = format;
+    s.kind         = kind;
+    s.info         = info;
+
+    AcquireSRWLockExclusive(&loader->_lock);
+    publish_stage_locked(loader, &s);
+    loader->_preview_published = true;
+    loader_nudge(loader, LOADER_NUDGE_STAGE);
+    ReleaseSRWLockExclusive(&loader->_lock);
     SetEvent(loader->_state_event);
 }
 
@@ -473,6 +518,12 @@ static int decode_media(const char* path, MediaProbe* probe, MediaStage* out,
                 out->info = info;
                 const DecodeCookie* dc = (const DecodeCookie*)cancel_cookie;
 
+                /* The shell's cached picture lands before the media's own pixels,
+                   carrying the geometry the handler read from the header. */
+                if (publish_preview && dc)
+                    publish_cached_preview(dc->loader, dc->worker, out->format,
+                                          out->kind, &info);
+
                 SinkCookie sink;
                 sink.loader  = dc ? dc->loader : NULL;
                 sink.path    = path;
@@ -552,7 +603,8 @@ static int decode_media(const char* path, MediaProbe* probe, MediaStage* out,
    is the decoder. It opens the file, fills the frame and PCM buffers to the
    configured lookahead, and then waits for the UI thread to wake it with a
    command or a frame tick. doc/video.md. */
-static void video_loader_body(LoaderThread* loader, MediaProbe* probe)
+static void video_loader_body(LoaderThread* loader, MediaProbe* probe,
+                              LoaderWorker* worker)
 {
     MediaFormat format = probe->format;
     mediatype_probe_free(probe);   /* FFmpeg reads the file by name: the handle is not needed */
@@ -564,7 +616,14 @@ static void video_loader_body(LoaderThread* loader, MediaProbe* probe)
     ReleaseSRWLockExclusive(&loader->_lock);
 
     bool opened = video != NULL && video_open(video);
-    if (opened) video_work(video);   /* the lookahead is filled before the stage lands */
+    if (opened) {
+        LoaderInfo natural;
+        memset(&natural, 0, sizeof(natural));
+        natural.width  = video_width(video);
+        natural.height = video_height(video);
+        publish_cached_preview(loader, worker, format, KIND_VIDEO, &natural);
+        video_work(video);   /* the lookahead is filled before the stage lands */
+    }
 
     MediaStage stage;
     memset(&stage, 0, sizeof(stage));
@@ -595,52 +654,11 @@ static void video_loader_body(LoaderThread* loader, MediaProbe* probe)
     }
 }
 
-/* ---------------------------------------------------------------- cached preview
-   The shell thumbnail cache is asked for a picture of the file before it is
-   decoded: whatever Explorer already stored, never a freshly extracted one.
-   The largest cached entry is published as a preview stage, exactly like an
-   embedded thumbnail. Nothing happens when the cache has nothing. */
-static void publish_cached_preview(LoaderThread* loader, MediaProbe* probe,
-                                   LoaderWorker* worker)
-{
-    app_assert(loader != NULL);
-    app_assert(probe != NULL);
-    app_assert(worker != NULL);
-
-    Image thumb;
-    image_init(&thumb);
-    if (!thumbcache_lookup(loader->_path, &worker->_sta, &thumb)) return;
-
-    LoaderInfo info;
-    memset(&info, 0, sizeof(info));
-    info.width  = thumb.w;
-    info.height = thumb.h;
-    info.frames = 1;
-    info.loops  = 1;
-
-    MediaStage s;
-    memset(&s, 0, sizeof(s));
-    image_init(&s.pixels);
-    s.is_thumbnail = true;
-    s.path         = heap_strdup(loader->_path);
-    s.pixels       = thumb;      /* the stage owns the buffer from here on */
-    image_init(&thumb);
-    s.format       = probe->format;
-    s.kind         = probe->kind;
-    s.info         = info;
-
-    AcquireSRWLockExclusive(&loader->_lock);
-    publish_stage_locked(loader, &s);
-    loader->_preview_published = true;
-    loader_nudge(loader, LOADER_NUDGE_STAGE);
-    ReleaseSRWLockExclusive(&loader->_lock);
-    SetEvent(loader->_state_event);
-}
-
 static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker)
 {
     DecodeCookie cookie;
-    cookie.loader = loader;
+    cookie.loader  = loader;
+    cookie.worker  = worker;
 
     AcquireSRWLockExclusive(&loader->_lock);
     loader->_status     = LOADER_RUNNING;
@@ -653,9 +671,8 @@ static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker)
     MediaProbe probe;
     memset(&probe, 0, sizeof(probe));
     if (mediatype_probe_file(loader->_path, &probe)) {
-        publish_cached_preview(loader, &probe, worker);
         if (probe.kind == KIND_VIDEO) {
-            video_loader_body(loader, &probe);
+            video_loader_body(loader, &probe, worker);
             SetEvent(loader->_finished_event);
             return;
         }

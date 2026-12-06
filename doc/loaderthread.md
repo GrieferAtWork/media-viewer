@@ -77,15 +77,16 @@ the paints that follow (`doc/media.md`).
 
 ## The decode
 
-`loader_thread_body` probes the path first. A picture the shell cache holds for
-the file is queued as a preview stage before the decode starts
-(`publish_cached_preview`, `doc/thumbcache.md`); a file the cache knows nothing
-about publishes nothing. A `KIND_VIDEO` then never reaches a handler —
-`video_loader_body` opens the container, publishes one stage (geometry, or the failure
-text) and then pumps the decode (`doc/video.md`). Everything else goes through
+`loader_thread_body` probes the path first. A `KIND_VIDEO` never reaches a handler —
+`video_loader_body` opens the container, queues a picture the shell cache holds for
+the file as a preview stage carrying the container's geometry, then publishes one
+stage (geometry, or the failure text) and pumps the decode (`doc/video.md`,
+`doc/thumbcache.md`). Everything else goes through
 `decode_media(path, probe, &stage, cancel, cookie, publish_preview)`: the probe → registry
-route (`doc/loader.md`) → `open` through `source_open(probe, ...)` (header) → `load` (frame 0)
-→ stream through the open context or cache every frame → publish. The probe is consumed
+route (`doc/loader.md`) → `open` through `source_open(probe, ...)` (header) → the shell
+cache is asked for the file's picture, queued as a preview stage carrying the geometry
+`open` reported → `load` (frame 0) → stream through the open context or cache every
+frame → publish. The probe is consumed
 and freed there. Returns 1 for a decoded media, 0 for an error stage, -1 when cancelled
 (a cancelled decode publishes nothing).
 
@@ -97,7 +98,8 @@ read *inside* the decode — no timer thread, no polling — so a decode finishi
 published. Elapsed time comes from `QueryPerformanceCounter` converted to ms using the
 object's `_qpc_frequency`, measured from the decode's start. An embedded preview reaches the queue through `preview_sink`, which sets
 `_preview_published`; a cached thumbnail is queued the same way and sets the same
-flag.
+flag. A preview stage's `info` is the media's own geometry, not the preview's pixel
+size: the item displays the preview at that size (`doc/media.md`).
 
 ## The playback pump
 
@@ -152,5 +154,5 @@ still answers `test_loader_first_frame` before its terminal state.
 
 ## Tests
 
-T5.1–T5.16 — previews, the overlay, abandoned decodes, navigations, pipeline
+T5.1–T5.19 — previews, the overlay, abandoned decodes, navigations, pipeline
 residency, two independent loader threads. See `doc/selftest.md`.

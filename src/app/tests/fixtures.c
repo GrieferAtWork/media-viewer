@@ -835,6 +835,9 @@ void fixtures_prepare(void)
        a flattened preview plane, and a small PNG whose decode cannot reach the
        ten milliseconds the overlay needs. */
     fixture_write_jpg_preview("exif_thumb.jpg", 2000, 2000, 2, 100, 32, 32, 5);
+    /* The same shape with a preview exactly a quarter the side of the picture:
+       the preview's pixels are large enough to read off the screen one by one. */
+    fixture_write_jpg_preview("exif_preview_4x.jpg", 2000, 2000, 3, 100, 500, 500, 6);
     fixture_write_psd("preview.psd", 1200, 900, 7, 12);
     fixture_write_png("seed16.png", 16, 16, 11);
 

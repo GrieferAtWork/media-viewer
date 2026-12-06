@@ -33,6 +33,10 @@ struct Media {                      /* members are private to media.c (_) */
     MediaFormat         _format;    MediaKind _kind;
     const Loader*       _handler;   /* [0..1] the handler that served it        */
     bool                _preview;   /* _pixels came from a preview stage       */
+    int                 _natural_w, _natural_h;  /* the size the view is zoomed
+                                                   against: the media's own size,
+                                                   which a preview carries without
+                                                   having its pixels             */
     int                 _frames;    /* 1 for a still, 0 when unknown            */
     int                 _loops;     /* 0 = forever, 1 = once, N = N passes      */
     int                 _rect_x0, _rect_y0, _rect_x1, _rect_y1;  /* on-screen rect */
@@ -102,7 +106,11 @@ message in the item's error slot; in the GUI a start-up failure also raises a di
 A decode abandoned by navigation publishes nothing, so the item on screen stays. An
 embedded or shell-cached preview arrives as its own stage (`is_thumbnail = true`) and is displayed as
 the media item; the full decode of the same file is a second stage replacing it.
-`_preview` records which is on screen. `media_item_present(media)` is true when a path
+`_preview` records which is on screen. A preview is displayed at the resolution of the
+media it stands for: its stage carries the geometry the handler read from the file
+(`info.width`/`info.height`), which is what `_natural_w`/`_natural_h` hold and what the
+view is zoomed against, while its own pixels are sampled up into that rect. Where the
+handler reported no size, the preview's own dimensions are used. `media_item_present(media)` is true when a path
 is displayed or an error is shown. When a stage is applied, an animated item gets its
 seek range (`0..frames-1`) and `anim_create(...)` takes the stage's context
 (`doc/anim.md`). A raster-handler stage carries no pixels: its context moves to
@@ -163,8 +171,9 @@ invalidates it.
   the Scintilla pane; the pane's pixels never enter the buffer (`WS_CLIPCHILDREN`). The
   media rect is recorded as empty and the error-view controls stay hidden. In a split unit
   the pane is placed on the text pane instead (`doc/split.md`, `doc/textview.md`).
-- **Pixels:** the view model (`doc/transform.md`) gives the media rect in the area, it is
-  clipped to it, and the viewport is painted in one pass: display background outside the
+- **Pixels:** the view model (`doc/transform.md`) is given `_natural_w`/`_natural_h` and
+  gives the media rect in the area, it is clipped to it, and the viewport is painted in
+  one pass: display background outside the
   rect, media sampled over the media background inside it (`doc/scale.md`), one write per
   buffer pixel. `_rect_*` records the visible rect, or all-zero when nothing of the image
   fits. Error-view controls are hidden.
@@ -238,5 +247,5 @@ same for the unit's sides and their backdrops (`doc/split.md`).
 ## Tests
 
 Golden pixels and error rendering: T4.1–T4.13, T4.15, T4.24, T4.30. Async display and
-overlay: T5.1–T5.5, T5.8, T5.11, T5.12, T5.14. Vector media: T9.3–T9.9. Split units:
+overlay: T5.1–T5.5, T5.8, T5.11, T5.12, T5.14, T5.19. Vector media: T9.3–T9.9. Split units:
 T11.13–T11.18, T11.24. See `doc/selftest.md`.

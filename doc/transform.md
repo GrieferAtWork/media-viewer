@@ -63,8 +63,9 @@ Two limits keep the arithmetic exact:
   255) would no longer sum inside 64 bits. `1<<27` is the largest side for which
   `255 * side * side` still fits.
 
-`transform_note_media(t, w, h, paint_limit)` sets the largest displayed side the
-handler showing the media can produce: `DISPLAY_LIMIT` for a handler sampling
+`transform_note_media(t, w, h, paint_limit)` sets the media's own size — the size a
+preview stands for, not the size of the pixels it holds — and the largest displayed
+side the handler showing the media can produce: `DISPLAY_LIMIT` for a handler sampling
 resident pixels, its rasterizer's range for one that rasterizes on demand (svg:
 `SVG_RASTERIZER_RANGE`, 1<<20, because nanosvg's fixed point counts 1024ths of a
 device pixel in an `int`).

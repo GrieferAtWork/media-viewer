@@ -64,16 +64,83 @@ static int media_area_bottom(Window* win)
     return h - ui_bar_height(window_bar(win));
 }
 
-/* Where image pixel (0,0) lands: the media is centred in the media area. */
-static void media_origin(Window* win, int* ox, int* oy)
+/* Where the media on screen sits and which pixels it is drawn from. A preview
+   is displayed at the size of the media it stands for, so the view's rect and
+   the pixel buffer are not the same size. */
+static void media_view_geometry(Window* win, MediaRect* r, int* sw, int* sh)
 {
-    int w, h;
-    const Image* im;
+    Media* m = render_media(window_render(win));
+    transform_rect(media_view(m), r);
+    test_media_image_size(m, sw, sh);
+}
 
-    window_get_client_size(win, &w, &h);
-    im = test_media_image(render_media(window_render(win)));
-    *ox = (w - im->w) / 2;
-    *oy = (media_area_bottom(win) - im->h) / 2;
+/* The media pixel a screen point shows: destination cell d of a rect of
+   `displayed` cells covers the source span [d*S/D, (d+1)*S/D), sampled at the
+   centre of that span. */
+static int media_index_at(int screen, int rect0, int displayed, int source)
+{
+    long long d = (long long)screen - (long long)rect0;
+    if (d < 0)             d = 0;
+    if (d >= displayed)    d = displayed - 1;
+    return (int)((2 * d + 1) * (long long)source / (2 * (long long)displayed));
+}
+
+/* The media's pixels as they appear on screen: the four corners of the display
+   rect, and its centre when `centre` is set. `block` > 0 means the fixture's
+   colour is a function of the macroblock coordinate (JPEG). The view's rect is
+   pane-local, and these tests show one media in the whole media area. */
+static void expect_screen_matches(Window* win, const Frame* f, unsigned int seed, int block,
+                                  int tolerance, int centre)
+{
+    MediaRect r;
+    int sw = 0, sh = 0;
+    int xs[4], ys[4];
+
+    expect(media_has_pixels(render_media(window_render(win))), "there is no media on screen to compare against");
+    if (!media_has_pixels(render_media(window_render(win)))) return;
+
+    media_view_geometry(win, &r, &sw, &sh);
+    int rx0, ry0, rx1, ry1;
+    test_media_display_rect(render_media(window_render(win)), &rx0, &ry0, &rx1, &ry1);
+    xs[0] = rx0;     ys[0] = ry0;
+    xs[1] = rx1 - 1; ys[1] = ry0;
+    xs[2] = rx0;     ys[2] = ry1 - 1;
+    xs[3] = rx1 - 1; ys[3] = ry1 - 1;
+
+    for (int i = 0; i < 4; ++i) {
+        int ix = media_index_at(xs[i], r.x0, r.dw, sw);
+        int iy = media_index_at(ys[i], r.y0, r.dh, sh);
+        int ex = ix, ey = iy;
+        int er, eg, eb, ea, rr, gg, bb, aa;
+
+        if (block > 1) { ex = ix / block; ey = iy / block; }
+        fixture_expected_pixel(seed, ex, ey, &er, &eg, &eb, &ea);
+
+        expect(test_frame_px(f, xs[i], ys[i], &rr, &gg, &bb, &aa),
+               "screen point (%d,%d) is outside the capture", xs[i], ys[i]);
+        expect(abs(rr - er) <= tolerance && abs(gg - eg) <= tolerance &&
+               abs(bb - eb) <= tolerance && aa == ea,
+               "screen pixel (%d,%d) is %d,%d,%d,%d; media pixel (%d,%d) is %d,%d,%d,%d",
+               xs[i], ys[i], rr, gg, bb, aa, ix, iy, er, eg, eb, ea);
+    }
+
+    if (centre) {
+        int sx = (rx0 + rx1) / 2, sy = (ry0 + ry1) / 2;
+        int ix = media_index_at(sx, r.x0, r.dw, sw);
+        int iy = media_index_at(sy, r.y0, r.dh, sh);
+        int ex = ix, ey = iy;
+        int er, eg, eb, ea, rr, gg, bb, aa;
+
+        if (block > 1) { ex = ix / block; ey = iy / block; }
+        fixture_expected_pixel(seed, ex, ey, &er, &eg, &eb, &ea);
+
+        expect(test_frame_px(f, sx, sy, &rr, &gg, &bb, &aa),
+               "the centre of the media is outside the capture");
+        expect(abs(rr - er) <= tolerance && abs(gg - eg) <= tolerance &&
+               abs(bb - eb) <= tolerance,
+               "screen pixel (%d,%d) is %d,%d,%d; media pixel (%d,%d) is %d,%d,%d",
+               sx, sy, rr, gg, bb, ix, iy, er, eg, eb);
+    }
 }
 
 /* Ink in rows 0..y1-1 (pixels that differ from the display background): its
@@ -103,59 +170,6 @@ static int ink_box(const Frame* f, int y1, int* left, int* top, int* right,
         }
     }
     return count;
-}
-
-/* The media's pixels as they appear on screen: the four corners of the display
-   rect, and its centre when `centre` is set. `block` > 0 means the fixture's
-   colour is a function of the macroblock coordinate (JPEG). */
-static void expect_screen_matches(Window* win, const Frame* f, unsigned int seed, int block,
-                                  int tolerance, int centre)
-{
-    int rx0, ry0, rx1, ry1, ox, oy;
-    int xs[4], ys[4];
-
-    expect(media_has_pixels(render_media(window_render(win))), "there is no media on screen to compare against");
-    if (!media_has_pixels(render_media(window_render(win)))) return;
-
-    test_media_display_rect(render_media(window_render(win)), &rx0, &ry0, &rx1, &ry1);
-    media_origin(win, &ox, &oy);
-    xs[0] = rx0;     ys[0] = ry0;
-    xs[1] = rx1 - 1; ys[1] = ry0;
-    xs[2] = rx0;     ys[2] = ry1 - 1;
-    xs[3] = rx1 - 1; ys[3] = ry1 - 1;
-
-    for (int i = 0; i < 4; ++i) {
-        int ix = xs[i] - ox, iy = ys[i] - oy;
-        int ex = ix, ey = iy;
-        int er, eg, eb, ea, r, g, b, a;
-
-        if (block > 1) { ex = ix / block; ey = iy / block; }
-        fixture_expected_pixel(seed, ex, ey, &er, &eg, &eb, &ea);
-
-        expect(test_frame_px(f, xs[i], ys[i], &r, &g, &b, &a),
-               "screen point (%d,%d) is outside the capture", xs[i], ys[i]);
-        expect(abs(r - er) <= tolerance && abs(g - eg) <= tolerance &&
-               abs(b - eb) <= tolerance && a == ea,
-               "screen pixel (%d,%d) is %d,%d,%d,%d; media pixel (%d,%d) is %d,%d,%d,%d",
-               xs[i], ys[i], r, g, b, a, ix, iy, er, eg, eb, ea);
-    }
-
-    if (centre) {
-        int sx = (rx0 + rx1) / 2, sy = (ry0 + ry1) / 2;
-        int ix = sx - ox, iy = sy - oy;
-        int ex = ix, ey = iy;
-        int er, eg, eb, ea, r, g, b, a;
-
-        if (block > 1) { ex = ix / block; ey = iy / block; }
-        fixture_expected_pixel(seed, ex, ey, &er, &eg, &eb, &ea);
-
-        expect(test_frame_px(f, sx, sy, &r, &g, &b, &a),
-               "the centre of the media is outside the capture");
-        expect(abs(r - er) <= tolerance && abs(g - eg) <= tolerance &&
-               abs(b - eb) <= tolerance,
-               "screen pixel (%d,%d) is %d,%d,%d; media pixel (%d,%d) is %d,%d,%d",
-               sx, sy, r, g, b, ix, iy, er, eg, eb);
-    }
 }
 
 /* The glyph box "Loading..." occupies when centred in a `area_h` tall media area
@@ -200,22 +214,29 @@ static void t5_1_thumbnail_first(Window* win)
     Frame* f = test_frame_capture(win, window_render(win));
 
     test_media_image_size(render_media(window_render(win)), &w, &h);
-    expect(w == 32 && h == 32, "the screen shows %dx%d; the embedded thumbnail is 32x32", w, h);
-    expect(test_media_displayed_is_preview(render_media(window_render(win))), "the thumbnail is not recorded as a preview");
+    expect(w == 32 && h == 32, "the screen holds %dx%d pixels; the embedded preview is 32x32", w, h);
+    expect(test_media_displayed_is_preview(render_media(window_render(win))), "the preview is not recorded as a preview");
     expect(strcmp(shown_path(win), path) == 0,
            "the preview belongs to %s", shown_path(win));
-    /* A file that already shows its own preview carries no "Loading..." text:
-       the ink is exactly the 32x32 thumbnail. */
+    /* The preview stands for the 2000x2000 picture it previews: at the pinned
+       100% zoom it covers the whole media area, its pixels sampled up. A file
+       that already shows its own preview carries no "Loading..." text. */
+    int area_w, area_h;
+    window_get_client_size(win, &area_w, &area_h);
+    area_h = media_area_bottom(win);
     int left, top, right, bottom, bright;
-    int ink = ink_box(f, media_area_bottom(win), &left, &top, &right, &bottom, &bright);
-    expect(ink == 32 * 32, "%d pixels are inked; the thumbnail covers 1024", ink);
-    expect(right - left + 1 == 32 && bottom - top + 1 == 32,
-           "the ink spans %dx%d, more than the thumbnail", right - left + 1, bottom - top + 1);
+    int ink = ink_box(f, area_h, &left, &top, &right, &bottom, &bright);
+    expect(ink == area_w * area_h, "%d pixels are inked; the preview covers %dx%d",
+           ink, area_w, area_h);
+    expect(left == 0 && top == 0 && right == area_w - 1 && bottom == area_h - 1,
+           "the ink spans %d..%d x %d..%d of the %dx%d media area",
+           left, right, top, bottom, area_w, area_h);
 
     int rx0, ry0, rx1, ry1;
     test_media_display_rect(render_media(window_render(win)), &rx0, &ry0, &rx1, &ry1);
-    expect(rx1 - rx0 == 32 && ry1 - ry0 == 32,
-           "the thumbnail covers %dx%d of the screen", rx1 - rx0, ry1 - ry0);
+    expect(rx1 - rx0 == area_w && ry1 - ry0 == area_h,
+           "the 32x32 preview covers %dx%d; the 2000x2000 picture clipped to the "
+           "area covers %dx%d", rx1 - rx0, ry1 - ry0, area_w, area_h);
     expect_screen_matches(win, f, 5, 8, 1, 1);
     /* The full picture replaces the preview: same file, own pixels. */
     test_frame_free(f);
@@ -690,6 +711,75 @@ static void t5_10_no_stage_from_abandoned_pipeline(Window* win)
     free(a);
     free(b);
 }
+/* T5.19 preview_at_media_size: a preview is displayed at the resolution of the
+   media it stands for. The 500x500 EXIF preview of a 2000x2000 picture covers
+   the media area at 100% zoom instead of its own 500x500, and at 25% zoom the
+   view is exactly 500x500 - the preview shown one pixel per media pixel. */
+static void t5_19_preview_at_media_size(Window* win)
+{
+    char* path = fixture_path("exif_preview_4x.jpg");
+    Frame* scene = empty_scene(win, 800, 600);
+    int w = 0, h = 0, rx0, ry0, rx1, ry1;
+
+    render_show(window_render(win), path);
+    LoaderThread* loader = media_loader(render_media(window_render(win)));
+    expect(loader != NULL, "no pipeline for exif_preview_4x.jpg: %s", util_last_error());
+    expect(test_loader_wait_thumbnail(loader, 2000), "exif_preview_4x.jpg handed over no embedded preview");
+    expect(loader_status(loader) == LOADER_RUNNING,
+           "the preview arrived when the decode was already %s", loader_state(loader));
+
+    ui_invalidate(window_render(win));
+    Frame* f = test_frame_capture(win, window_render(win));
+
+    test_media_image_size(render_media(window_render(win)), &w, &h);
+    expect(w == 500 && h == 500, "the preview holds %dx%d pixels", w, h);
+    expect(transform_zoom_percent(media_view(render_media(window_render(win)))) == 100,
+           "the preview reads %d%% zoom",
+           transform_zoom_percent(media_view(render_media(window_render(win)))));
+
+    int area_w, area_h;
+    window_get_client_size(win, &area_w, &area_h);
+    area_h = media_area_bottom(win);
+
+    test_media_display_rect(render_media(window_render(win)), &rx0, &ry0, &rx1, &ry1);
+    expect(rx1 - rx0 == area_w && ry1 - ry0 == area_h,
+           "the preview covers %dx%d of the screen; the 2000x2000 picture clipped "
+           "to the area covers %dx%d", rx1 - rx0, ry1 - ry0, area_w, area_h);
+
+    int left, top, right, bottom, bright;
+    int ink = ink_box(f, area_h, &left, &top, &right, &bottom, &bright);
+    expect(ink == area_w * area_h, "%d pixels are inked; the preview covers %dx%d",
+           ink, area_w, area_h);
+    expect_screen_matches(win, f, 6, 8, 1, 1);
+
+    /* At 25% zoom the view is the preview's own size: one screen pixel per media
+       pixel, and every macroblock of the picture lands in exactly one of them. */
+    transform_zoom_ratio(media_view(render_media(window_render(win))), 1, 4);
+    ui_invalidate(window_render(win));
+    test_frame_free(f);
+    f = test_frame_capture(win, window_render(win));
+    test_media_display_rect(render_media(window_render(win)), &rx0, &ry0, &rx1, &ry1);
+    expect(rx1 - rx0 == 500 && ry1 - ry0 == 500,
+           "the view is %dx%d at 25%% zoom; 25%% of a 2000x2000 media is 500x500",
+           rx1 - rx0, ry1 - ry0);
+    expect_screen_matches(win, f, 6, 8, 1, 1);
+
+    /* The promoted media keeps the same view. */
+    expect(test_loader_wait_terminal(loader, 4000), "the 2000x2000 decode never finished");
+    ui_invalidate(window_render(win));
+    test_frame_free(f);
+    f = test_frame_capture(win, window_render(win));
+    test_media_display_rect(render_media(window_render(win)), &rx0, &ry0, &rx1, &ry1);
+    expect(rx1 - rx0 == 500 && ry1 - ry0 == 500,
+           "the promoted media is displayed as %dx%d, its preview as 500x500",
+           rx1 - rx0, ry1 - ry0);
+    expect_screen_matches(win, f, 3, 8, 1, 1);
+
+    test_frame_free(f);
+    test_close_scene(win, scene);
+    free(path);
+}
+
 const Test phase5_tests[] = {
     INTEGRATION_TEST("T5.1", "thumbnail_first", t5_1_thumbnail_first),
     INTEGRATION_TEST("T5.2", "loading_overlay", t5_2_loading_overlay),
@@ -701,5 +791,6 @@ const Test phase5_tests[] = {
     INTEGRATION_TEST("T5.8", "loader_is_reentrant", t5_8_loader_is_reentrant),
     INTEGRATION_TEST("T5.9", "psd_preview_first", t5_9_psd_preview_first),
     INTEGRATION_TEST("T5.10", "no_stage_from_abandoned_pipeline", t5_10_no_stage_from_abandoned_pipeline),
+    INTEGRATION_TEST("T5.19", "preview_at_media_size", t5_19_preview_at_media_size),
     TEST_TABLE_END,
 };

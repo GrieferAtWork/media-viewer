@@ -31,6 +31,7 @@ Values below 16 are pushed up, so no fixture is near-black.
 | `handover.jpg` | 32x32 of flat 8x8 blocks, seed 2, quality 100 | libjpeg writer | T4.17 (its own bytes are cut 20 past the start-of-scan marker partway through that test) |
 | `seed256.jpg` | 256x256, seed 9, quality 80 | stb JPEG writer | T4.20 |
 | `exif_thumb.jpg` | 2000x2000 of flat 8x8 blocks, seed 2, quality 100, carrying a 32x32 seed-5 JPEG strip in its APP1 `Exif` IFD | libjpeg writer, then the strip spliced into a hand-built TIFF | T5.1, T5.6, T5.8 |
+| `exif_preview_4x.jpg` | 2000x2000 of flat 8x8 blocks, seed 3, quality 100, carrying a 500x500 seed-6 JPEG strip in its APP1 `Exif` IFD | libjpeg writer, then the strip spliced into a hand-built TIFF | T5.19 |
 | `gray8.png` | 8x8, 8-bit gray, seed 1 | libpng | T4.7 |
 | `alpha8.png` | 8x8 RGBA, per-pixel alpha, seed 4 | libpng | T4.8 |
 | `sample16.png` | 8x8, 16-bit RGB, seed 5 | libpng | T4.9 |
