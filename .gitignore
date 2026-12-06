@@ -37,3 +37,6 @@
 # Bytecode emitted by the Python scripts under tools/git-normalize
 __pycache__/
 *.pyc
+
+# VS stuff
+/tools/ffmpeg-poc/.vs/
