@@ -30,33 +30,44 @@
 
 /* -------------------------------------------------------------- T7.11 */
 
-/* Actions with no key are offered when the media can use them: volume only with
-   an audio track, play/pause only for animated media; Settings, "Open in default
-   program" and "Copy filename" are always there. */
+/* Every command with a label is on the menu; the media-gated ones (play/pause,
+   the frame steps, the volume trio) only when the media on screen can use them.
+   A command whose triggers are all removed stays on the menu if the media
+   supports the action. */
 static void t7_11_menu_items(void)
 {
-    const Config* c = config();
+    static const Command always[] = {
+        CMD_PREV, CMD_NEXT, CMD_TOGGLE_FULLSCREEN, CMD_EXIT_FULLSCREEN, CMD_RENAME,
+        CMD_SHOW_IN_EXPLORER, CMD_ZOOM_CYCLE, CMD_ZOOM_IN, CMD_ZOOM_OUT,
+        CMD_PAN_LEFT, CMD_PAN_RIGHT, CMD_PAN_UP, CMD_PAN_DOWN,
+        CMD_SETTINGS, CMD_OPEN_EXTERNALLY, CMD_COPY_FILENAME, CMD_CLOSE_APP
+    };
+    static const Command gated[] = {
+        CMD_PLAY_PAUSE, CMD_PREV_FRAME, CMD_NEXT_FRAME,
+        CMD_VOLUME_UP, CMD_VOLUME_DOWN, CMD_VOLUME_MUTE
+    };
+    const int always_n = (int)(sizeof(always) / sizeof(always[0]));
+    const int gated_n  = (int)(sizeof(gated) / sizeof(gated[0]));
 
-    int bound = 0;
-    for (Command cmd = 1; cmd < CMD_COUNT; ++cmd)
-        if (c->bindings[cmd]) ++bound;
+    for (size_t i = 0; i != always_n; ++i)
+        expect(config_binding_count(always[i]) > 0,
+               "command %d has no default binding", (int)always[i]);
 
-    /* Keyless actions that do not depend on the media. */
     Frame* still = test_scene("seed8.png", 400, 300);
     frame_free(still);
     ui_bar_media_has_audio(false);
     int items = ui_menu_item_count();
-    expect(items == bound + 3,
-           "the menu has %d entries for %d bound commands plus Settings, "
-           "\"Open in default program\" and \"Copy filename\"", items, bound);
+    expect(items == always_n,
+           "a still image without audio has %d menu entries, expected %d",
+           items, always_n);
 
-    expect(p7_menu_index_of(CMD_SETTINGS) >= 0, "the menu offers no Settings entry");
-    expect(p7_menu_index_of(CMD_PLAY_PAUSE) < 0, "a still image has a Play/pause entry");
-    expect(p7_menu_index_of(CMD_PREV_FRAME) < 0, "a still image has a Previous frame entry");
-    expect(p7_menu_index_of(CMD_NEXT_FRAME) < 0, "a still image has a Next frame entry");
-    expect(p7_menu_index_of(CMD_VOLUME_UP)   < 0, "media without audio has a volume entry");
-    expect(p7_menu_index_of(CMD_VOLUME_DOWN) < 0, "media without audio has a volume entry");
-    expect(p7_menu_index_of(CMD_VOLUME_MUTE) < 0, "media without audio has a mute entry");
+    for (size_t i = 0; i != always_n; ++i)
+        expect(p7_menu_index_of(always[i]) >= 0,
+               "the menu is missing command %d", (int)always[i]);
+    for (size_t i = 0; i != gated_n; ++i)
+        expect(p7_menu_index_of(gated[i]) < 0,
+               "a still image offers the media-only command %d", (int)gated[i]);
+
     expect(p7_menu_index_of(CMD_RENAME_CONFIRM) < 0,
            "the rename popup's buttons are on the context menu");
     expect(p7_menu_index_of(CMD_RENAME_CANCEL)  < 0,
@@ -68,9 +79,9 @@ static void t7_11_menu_items(void)
     frame_free(animated);
     ui_bar_media_has_audio(true);
     items = ui_menu_item_count();
-    expect(items == bound + 3 + 1 + 2 + 3,
+    expect(items == always_n + gated_n,
            "with animation and audio the menu has %d entries, expected %d",
-           items, bound + 3 + 1 + 2 + 3);
+           items, always_n + gated_n);
 
     expect(p7_menu_index_of(CMD_PLAY_PAUSE)    >= 0, "animated media has no Play/pause entry");
     expect(p7_menu_index_of(CMD_PREV_FRAME)    >= 0, "animated media has no Previous frame entry");
@@ -79,13 +90,19 @@ static void t7_11_menu_items(void)
     expect(p7_menu_index_of(CMD_VOLUME_DOWN)   >= 0, "media with audio has no Volume down entry");
     expect(p7_menu_index_of(CMD_VOLUME_MUTE)   >= 0, "media with audio has no mute entry");
 
-    /* Each bound command is reachable through the menu. */
+    /* Every command with a label and a trigger is reachable through the menu. */
     for (Command cmd = 1; cmd < CMD_COUNT; ++cmd) {
-        if (!c->bindings[cmd]) continue;
+        if (config_binding_count(cmd) == 0) continue;
         expect(p7_menu_index_of(cmd) >= 0,
-               "the menu has no entry for command %d (bound to key code %d)",
-               cmd, c->bindings[cmd]);
+               "the menu has no entry for command %d", cmd);
     }
+
+    /* Dropping all triggers of an action does not remove it from the menu. */
+    config_set("bind-settings", "none");
+    expect(config_binding_count(CMD_SETTINGS) == 0,
+           "bind-settings still reports %d triggers", config_binding_count(CMD_SETTINGS));
+    expect(p7_menu_index_of(CMD_SETTINGS) >= 0, "an unbound action left the menu");
+    config_set("bind-settings", "ctrl+p");
 
     int open_at = p7_menu_index_of(CMD_OPEN_EXTERNALLY);
     expect(open_at >= 0, "the menu offers no \"Open in default program\" entry");

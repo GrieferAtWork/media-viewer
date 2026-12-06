@@ -19,15 +19,99 @@
 
 /* ---------------------------------------------------------------- bindings */
 
-/* The bindings live in the config (config.c holds the documented defaults),
-   so rebinding is just another config key and takes effect immediately. */
-Command input_binding_for_key(int vk)
+/* The bindings live in the config (config.c holds the documented defaults), so
+   rebinding is just another config key and takes effect immediately. A press or
+   a gesture runs every command bound to it. */
+
+static bool key_binding_matches(const Binding* b, int vk, int mods)
+{
+    return b->kind == TRIG_KEY && b->code == vk && b->mods == mods;
+}
+
+static bool gesture_binding_matches(const Binding* b, int gesture, bool on_media)
+{
+    if (b->kind != TRIG_MOUSE || b->code != gesture) return false;
+    return b->area == AREA_ANY || on_media;
+}
+
+/* The control-bar band is UI, not media: a gesture inside it is not on the media. */
+static bool gesture_is_on_media(int y)
+{
+    int w = 0, h = 0;
+    window_get_client_size(&w, &h);
+    (void)w;
+    int band_top = ui_bar_band_top(h);
+    return band_top < 0 || y < band_top;
+}
+
+static int run_key_bindings(int vk, int mods)
 {
     const Config* c = config();
-    if (!vk) return CMD_NONE;
-    for (int i = 0; i < CMD_COUNT; ++i)
-        if (c->bindings[i] == vk) return (Command)i;
-    return CMD_NONE;
+    int ran = 0;
+
+    for (int cmd = 1; cmd < CMD_COUNT; ++cmd)
+        for (int i = 0; i < c->binding_count[cmd]; ++i)
+            if (key_binding_matches(&c->bindings[cmd][i], vk, mods)) {
+                input_execute_command((Command)cmd);
+                ++ran;
+            }
+
+    return ran;
+}
+
+static int run_gesture_bindings(int gesture, int y)
+{
+    bool on_media = gesture_is_on_media(y);
+    const Config* c = config();
+    int ran = 0;
+
+    for (int cmd = 1; cmd < CMD_COUNT; ++cmd)
+        for (int i = 0; i < c->binding_count[cmd]; ++i)
+            if (gesture_binding_matches(&c->bindings[cmd][i], gesture, on_media)) {
+                input_execute_command((Command)cmd);
+                ++ran;
+            }
+
+    return ran;
+}
+
+/* -------------------------------------------------------------- modifiers */
+
+static unsigned g_mod_state = 0;
+
+static unsigned modifier_of(int vk)
+{
+    if (vk == VK_CONTROL || vk == VK_LCONTROL || vk == VK_RCONTROL) return KEY_MOD_CTRL;
+    if (vk == VK_SHIFT   || vk == VK_LSHIFT   || vk == VK_RSHIFT)   return KEY_MOD_SHIFT;
+    if (vk == VK_MENU    || vk == VK_LMENU    || vk == VK_RMENU)    return KEY_MOD_ALT;
+    return 0;
+}
+
+/* Injected input never really presses a key, so in self-test mode the tracked
+   state is the only source. In the GUI the OS knows best: a modifier released
+   while this window was not focused has no WM_KEYUP here. */
+static int held_modifiers(void)
+{
+    if (selftest_mode()) return (int)g_mod_state;
+
+    int m = 0;
+    if (GetAsyncKeyState(VK_CONTROL) & 0x8000) m |= KEY_MOD_CTRL;
+    if (GetAsyncKeyState(VK_SHIFT)   & 0x8000) m |= KEY_MOD_SHIFT;
+    if (GetAsyncKeyState(VK_MENU)    & 0x8000) m |= KEY_MOD_ALT;
+    return m;
+}
+
+int input_modifier_state(void) { return held_modifiers(); }
+
+void input_handle_key(int vk)
+{
+    g_mod_state |= modifier_of(vk);
+    run_key_bindings(vk, held_modifiers());
+}
+
+void input_handle_key_release(int vk)
+{
+    g_mod_state &= ~modifier_of(vk);
 }
 
 /* ------------------------------------------------------------- observables */
@@ -119,6 +203,9 @@ void input_execute_command(Command cmd)
             }
             break;
         }
+        case CMD_CLOSE_APP:
+            window_request_close();
+            break;
         case CMD_PLAY_PAUSE:
             ui_bar_toggle_play_pause();
             break;
@@ -142,11 +229,6 @@ void input_execute_command(Command cmd)
                their commands are counted, but nothing runs yet. */
             break;
     }
-}
-
-void input_handle_key(int vk)
-{
-    input_execute_command(input_binding_for_key(vk));
 }
 
 void input_handle_mouse_move(int x, int y)
@@ -196,17 +278,6 @@ void input_handle_mouse_wheel(int x, int y, int delta)
     ui_invalidate();
 }
 
-/* The control-bar band is UI, not media: a pointer inside it is on the bar, and
-   the Play/Pause gesture belongs to the picture above it. */
-static bool click_is_on_media(int y)
-{
-    int w = 0, h = 0;
-    window_get_client_size(&w, &h);
-    (void)w;
-    int band_top = ui_bar_band_top(h);
-    return band_top < 0 || y < band_top;
-}
-
 void input_handle_mouse_down(int x, int y)
 {
     g_button_down  = true;
@@ -229,11 +300,8 @@ void input_handle_mouse_up(int x, int y)
         g_click_count++;
         g_last_click_x = x;
         g_last_click_y = y;
-        /* A single click on the media plays or pauses it. For a still image or
-           text the Play/Pause control is not on the bar at all, so the command
-           has nothing to do. */
-        if (click_is_on_media(y))
-            input_execute_command(CMD_PLAY_PAUSE);
+        /* A click of the left button is a gesture: whatever is bound to it runs. */
+        run_gesture_bindings(GEST_LEFT_CLICK, y);
     }
 
     g_button_down  = false;
@@ -251,22 +319,34 @@ void input_handle_capture_lost(void)
     g_drag_active = false;
 }
 
-/* Double-click toggles fullscreen, exactly like F11 and the bar button.
-   Windows reports a double-click as press, double-click, release, and the
-   release is a click by itself: running play/pause here makes the two of them
-   cancel, so a double-click only ever changes fullscreen. */
+/* Windows reports a double-click as press, double-click, release; the release is
+   a left click of its own, so a double-click on the media both toggles fullscreen
+   (the gesture binding) and runs whatever a single click runs. */
 void input_handle_double_click(int x, int y)
 {
     (void)x;
-    input_execute_command(CMD_TOGGLE_FULLSCREEN);
-    if (click_is_on_media(y))
-        input_execute_command(CMD_PLAY_PAUSE);
+    run_gesture_bindings(GEST_DOUBLE_CLICK, y);
 }
 
-/* Right-click opens the context menu at the pointer. */
+/* Right-click: bound to a command it runs that command, otherwise it opens the
+   context menu at the pointer. */
 void input_handle_right_click(int x, int y)
 {
-    ui_menu_show(x, y);
+    if (run_gesture_bindings(GEST_RIGHT_CLICK, y) == 0)
+        ui_menu_show(x, y);
+}
+
+void input_handle_middle_click(int x, int y)
+{
+    (void)x;
+    run_gesture_bindings(GEST_MIDDLE_CLICK, y);
+}
+
+/* The mouse back and forward buttons (XBUTTON1 and XBUTTON2). */
+void input_handle_x_button(int x, int y, int button)
+{
+    int gesture = (button == XBUTTON2) ? GEST_FORWARD_BUTTON : GEST_BACK_BUTTON;
+    run_gesture_bindings(gesture, y);
 }
 
 /* Hands keyboard focus back to the window after a control is clicked. */
@@ -333,6 +413,28 @@ void ui_send_key(int vk)
     if (!hwnd) return;
     PostMessageW(hwnd, WM_KEYDOWN, (WPARAM)vk, 0);
     PostMessageW(hwnd, WM_KEYUP,   (WPARAM)vk, 0);
+    input_pump();
+}
+
+/* A key press with modifiers held: the modifier key messages are posted first,
+   the key itself in the middle, the releases last. */
+void ui_send_key_combo(int vk, int mods)
+{
+    HWND hwnd = window_handle();
+    if (!hwnd) return;
+
+    static const int held[3] = { VK_CONTROL, VK_SHIFT, VK_MENU };
+    static const int bit[3]  = { KEY_MOD_CTRL, KEY_MOD_SHIFT, KEY_MOD_ALT };
+
+    for (int i = 0; i < 3; ++i)
+        if (mods & bit[i]) PostMessageW(hwnd, WM_KEYDOWN, (WPARAM)held[i], 0);
+
+    PostMessageW(hwnd, WM_KEYDOWN, (WPARAM)vk, 0);
+    PostMessageW(hwnd, WM_KEYUP,   (WPARAM)vk, 0);
+
+    for (int i = 2; i >= 0; --i)
+        if (mods & bit[i]) PostMessageW(hwnd, WM_KEYUP, (WPARAM)held[i], 0);
+
     input_pump();
 }
 
@@ -431,3 +533,30 @@ void ui_mouse_right_click(int x, int y)
     PostMessageW(hwnd, WM_RBUTTONDOWN, 0, MAKELONG(x, y));
     input_pump();
 }
+
+void ui_mouse_middle_click(int x, int y)
+{
+    HWND hwnd = window_handle();
+    if (!hwnd) return;
+    PostMessageW(hwnd, WM_MBUTTONDOWN, 0, MAKELONG(x, y));
+    PostMessageW(hwnd, WM_MBUTTONUP,   0, MAKELONG(x, y));
+    input_pump();
+}
+
+/* One press-release of the mouse back (XBUTTON1) or forward (XBUTTON2) button. */
+static void ui_mouse_x_button(int x, int y, int button)
+{
+    HWND hwnd = window_handle();
+    if (!hwnd) return;
+
+    int vk = (button == XBUTTON2) ? VK_XBUTTON2 : VK_XBUTTON1;
+    /* Windows sends the button number in the high word and the vk code in the
+       low word (WM_XBUTTONUP: HIWORD is 1 for back, 2 for forward). */
+    WPARAM wp = (WPARAM)(((unsigned)button << 16) | (unsigned)vk);
+    PostMessageW(hwnd, WM_XBUTTONDOWN, wp, MAKELONG(x, y));
+    PostMessageW(hwnd, WM_XBUTTONUP,   wp, MAKELONG(x, y));
+    input_pump();
+}
+
+void ui_mouse_back_click(int x, int y)    { ui_mouse_x_button(x, y, XBUTTON1); }
+void ui_mouse_forward_click(int x, int y) { ui_mouse_x_button(x, y, XBUTTON2); }

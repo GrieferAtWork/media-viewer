@@ -81,6 +81,12 @@ static void note_window_geometry(HWND hwnd)
 
 HWND window_handle(void) { return g_hwnd; }
 
+/* The "close app" command: the same path as the title bar's close button. */
+void window_request_close(void)
+{
+    if (g_hwnd) PostMessageW(g_hwnd, WM_CLOSE, 0, 0);
+}
+
 /* Is the mouse pointer on this window, with nothing stacked on top of it?
    Self-test mode has no pointer on screen, so it reports true. */
 bool window_pointer_is_over(void)
@@ -300,6 +306,10 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             input_handle_key((int)wp);
             return 0;
 
+        case WM_KEYUP:
+            input_handle_key_release((int)wp);
+            return 0;
+
         case WM_COMMAND:
             /* LOWORD(wp) is the control's id (its hMenu), HIWORD the notification. */
             input_handle_command((int)LOWORD(wp), (int)HIWORD(wp));
@@ -356,12 +366,27 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             input_handle_right_click(coord_x(lp), coord_y(lp));
             return 0;
 
+        case WM_MBUTTONUP:
+            input_handle_middle_click(coord_x(lp), coord_y(lp));
+            return 0;
+
+        case WM_XBUTTONUP:
+            /* HIWORD(wp) names the button: XBUTTON1 is "back", XBUTTON2 "forward". */
+            input_handle_x_button(coord_x(lp), coord_y(lp), (int)HIWORD(wp));
+            return 0;
+
         case WM_CAPTURECHANGED:
             /* The system took the capture away (another window was clicked, a
                control appeared): the drag is over, so the media stops following
                the pointer. Re-capturing the mouse for this same window also
                reports a change, which is not a loss. */
             if (GetCapture() != hwnd) input_handle_capture_lost();
+            return 0;
+
+        case WM_CLOSE:
+            /* Takes the window and every control it owns with it; WM_DESTROY
+               posts the quit that ends the message loop in main.c. */
+            window_close();
             return 0;
 
         case WM_DESTROY:

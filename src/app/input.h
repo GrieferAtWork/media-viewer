@@ -61,12 +61,56 @@ typedef enum Command {
     /* System */
     CMD_OPEN_EXTERNALLY,       /* the error view's "Open Externally" button */
     CMD_COPY_FILENAME,         /* the current file's path onto the clipboard */
+    CMD_CLOSE_APP,             /* quit the viewer */
 
     CMD_COUNT
 } Command;
 
+/* ---------------------------------------------------------------- bindings */
+
+/* A trigger that runs a command: a key press (with modifiers) or a mouse
+   gesture. Every command may have several of them; the list itself is stored
+   in the config. */
+typedef enum TriggerKind {
+    TRIG_NONE = 0,
+    TRIG_KEY,
+    TRIG_MOUSE
+} TriggerKind;
+
+/* A mouse gesture: a completed press of one of the buttons. */
+typedef enum MouseGesture {
+    GEST_LEFT_CLICK = 0,
+    GEST_RIGHT_CLICK,
+    GEST_MIDDLE_CLICK,
+    GEST_DOUBLE_CLICK,
+    GEST_BACK_BUTTON,      /* the mouse "back" button   (XBUTTON1) */
+    GEST_FORWARD_BUTTON,   /* the mouse "forward" button (XBUTTON2) */
+    GEST_COUNT
+} MouseGesture;
+
+/* Where a gesture counts: anywhere in the window, or only on the media (never
+   on the control-bar band). */
+typedef enum TriggerArea {
+    AREA_ANY = 0,
+    AREA_MEDIA = 1
+} TriggerArea;
+
+/* Modifier masks for a key binding. (winuser.h already uses MOD_* for menu
+   flags, hence the KEY_ prefix.) */
+#define KEY_MOD_CTRL  1
+#define KEY_MOD_SHIFT 2
+#define KEY_MOD_ALT   4
+
+typedef struct Binding {
+    int kind;     /* TriggerKind                                        */
+    int code;     /* a VK code (TRIG_KEY) or a MouseGesture (TRIG_MOUSE) */
+    int mods;     /* MOD_* mask; keyboard bindings only                 */
+    int area;     /* TriggerArea; mouse bindings only                   */
+} Binding;
+
 /* --- handlers wired to the window procedure --- */
-void input_handle_key(int vk);
+void input_handle_key(int vk);            /* WM_KEYDOWN: runs every binding    */
+void input_handle_key_release(int vk);    /* WM_KEYUP: releases a modifier     */
 bool input_handle_command(int control_id, int notification);
 bool input_handle_scroll(int request, int position, HWND control);
 void input_handle_mouse_move(int x, int y);
@@ -74,7 +118,9 @@ void input_handle_mouse_wheel(int x, int y, int delta);
 void input_handle_mouse_down(int x, int y);
 void input_handle_mouse_up(int x, int y);
 void input_handle_double_click(int x, int y);
-void input_handle_right_click(int x, int y);   /* opens the context menu        */
+void input_handle_right_click(int x, int y);   /* the menu, unless it is bound  */
+void input_handle_middle_click(int x, int y);
+void input_handle_x_button(int x, int y, int button);  /* XBUTTON1 / XBUTTON2   */
 void input_handle_capture_lost(void);   /* WM_CAPTURECHANGED: end the drag      */
 
 void input_execute_command(Command cmd);
@@ -82,6 +128,7 @@ void input_execute_command(Command cmd);
 /* --- programmatic input injection (used by the self-test harness) --- */
 void input_pump(void);
 void ui_send_key(int vk);
+void ui_send_key_combo(int vk, int mods);  /* KEY_MOD_CTRL | KEY_MOD_SHIFT | KEY_MOD_ALT */
 bool ui_click_button(HWND hwnd);          /* false when the control is gone, hidden or disabled */
 bool ui_control_is_shown(HWND hwnd);      /* WS_VISIBLE bit of a control */
 void ui_mouse_move(int x, int y);
@@ -91,7 +138,10 @@ void ui_mouse_down(int x, int y);           /* held until ui_mouse_up()   */
 void ui_mouse_up(int x, int y);
 void ui_mouse_drag(int x0, int y0, int x1, int y1);
 void ui_mouse_double_click(int x, int y);
-void ui_mouse_right_click(int x, int y);      /* opens the context menu         */
+void ui_mouse_right_click(int x, int y);      /* the context menu, unless bound */
+void ui_mouse_middle_click(int x, int y);
+void ui_mouse_back_click(int x, int y);       /* the mouse "back" button        */
+void ui_mouse_forward_click(int x, int y);    /* the mouse "forward" button     */
 
 /* --- observable state --- */
 int input_command_exec_count(Command cmd);
@@ -107,8 +157,6 @@ int input_drag_start_x(void);
 int input_drag_start_y(void);
 int input_drag_end_x(void);
 int input_drag_end_y(void);
-
-/* vk -> command: the binding stored in the config. */
-Command input_binding_for_key(int vk);
+int input_modifier_state(void);     /* MOD_* mask of the keys held down */
 
 #endif

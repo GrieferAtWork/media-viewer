@@ -58,7 +58,7 @@ Value formats:
 | float | decimal float | `%g` |
 | colour | `#rrggbb`, `rrggbb`, `#rgb` (any hex case) | `#rrggbb` lowercase |
 | enum | one of the listed names, case-insensitive | the name |
-| key | name (`left`, `f11`, `plus`) or a single letter/digit, `none` | the name |
+| bindings | comma-separated trigger list, see "Bindings" | canonical trigger list |
 | string | non-empty text after `=` | as given |
 
 An int that does not fit in `C int` and an empty string value are both rejected
@@ -100,7 +100,7 @@ with a warning.
 | `stream-animations` | true | bool | reject |
 | `touchpad-enabled` | true | bool | reject |
 | `touchpad-scale-x` / `touchpad-scale-y` | 1500 / 1500 | 0.0..100000.0 | clamp |
-| `key-prev`, `key-next`, `key-fullscreen`, `key-exit-fullscreen`, `key-rename`, `key-explorer`, `key-zoom-cycle`, `key-zoom-in`, `key-zoom-out`, `key-pan-up`, `key-pan-left`, `key-pan-down`, `key-pan-right` | left, right, f11, esc, f2, l, o, plus, minus, w, a, s, d | key names | reject |
+| `bind-*` (26 keys, listed under "Bindings") | see below | trigger lists | reject |
 
 Sizes are logical (96 dpi) pixels; `dpi_scale()` converts them at use time.
 `touchpad-scale-x`/`touchpad-scale-y` are the exception: they are DPI-adjusted
@@ -115,9 +115,50 @@ media — until any media is loaded at all, when the bar is the window shell. Se
 `default-zoom` is read by `transform_reset()`; `auto-fit` means Fit capped at
 `1/1` and has no UI route — the zoom cycle never reaches it. See `doc/transform.md`.
 
-If two commands are bound to the same key, `input_binding_for_key()` resolves the
-first match in table order and the other is silently dead — that is a config
-error on the user's side, not something the code tries to detect.
+## Bindings
+
+Every command has one `bind-<name>` key: a comma-separated list of triggers. A
+press or gesture runs **every** command that has a matching trigger, so one
+command can answer several triggers and one trigger can drive several commands.
+`MAX_BINDINGS_PER_COMMAND` (8) caps a list; duplicates inside it are counted once.
+A trigger that cannot be parsed rejects the whole value and warns.
+
+| Trigger | Written as |
+|---|---|
+| key | modifiers `ctrl`/`control`, `shift`, `alt`/`menu` joined by `+`, then exactly one key: a name (`left`, `f11`, `plus`, `media_next`), a single letter/digit, or a character (`,`, `.`, `+`) |
+| mouse gesture | `left_click`, `right_click`, `middle_click`, `double_click`, `mouse_back`, `mouse_forward`, with the optional suffix `_anywhere` (default) or `_on_media` |
+| none | `none` or an empty value — the command has no trigger |
+
+Key names: arrows, `home`, `end`, `pageup`, `pagedown`, `esc`/`escape`, `space`,
+`enter`, `tab`, `backspace`, `insert`, `delete`, `printscreen`, `numlock`,
+`scrolllock`, `capslock`, `plus`, `minus`, `comma`, `period`, `semicolon`,
+`slash`, `grave`, `backslash`, `quote`, `oem8`, `f1`–`f24`, `numpad0`–`numpad9`
+and the numpad operators, `media_play_pause`/`media_next`/`media_prev`/`media_stop`,
+`volume_mute`/`volume_down`/`volume_up`, the `browser_*` keys, `apps`.
+`play_pause`, `media_previous` and `mute` are aliases.
+
+A key trigger matches only with exactly its modifiers: `w` does not fire while
+Ctrl is held. A gesture fires wherever the pointer is; `_on_media` limits it to
+clicks above the control-bar band (`ui_bar_band_top`). A gesture bound to a
+command takes over its default behaviour — a bound `right_click` no longer opens
+the context menu.
+
+| Key | Default triggers | Command |
+|---|---|---|
+| `bind-prev` / `bind-next` | `mouse_back, left, media_prev` / `mouse_forward, right, media_next` | prev / next media |
+| `bind-play-pause` | `space, left_click_on_media, media_play_pause` | play/pause |
+| `bind-prev-frame` / `bind-next-frame` | `comma` / `period` | step one frame |
+| `bind-fullscreen` | `f11, f, double_click_on_media` | toggle fullscreen |
+| `bind-exit-fullscreen` | `esc` | leave fullscreen |
+| `bind-zoom-cycle` / `bind-zoom-in` / `bind-zoom-out` | `o` / `plus` / `minus` | zoom |
+| `bind-pan-up` / `bind-pan-down` / `bind-pan-left` / `bind-pan-right` | `w` / `s` / `a` / `d` | pan |
+| `bind-volume-up` / `bind-volume-down` / `bind-mute` | `volume_up` / `volume_down` / `m, volume_mute` | volume |
+| `bind-rename` / `bind-explorer` / `bind-copy-filename` | `f2` / `l` / `ctrl+c` | file actions |
+| `bind-open-externally` / `bind-settings` / `bind-close-app` | `e` / `ctrl+p` / `ctrl+w` | open / settings / quit |
+| `bind-rename-confirm` / `bind-rename-cancel` / `bind-settings-close` | `none` | dialog buttons |
+
+The mouse wheel is not a binding: it always zooms about the cursor, which no
+command carries.
 
 ## Derived rules
 

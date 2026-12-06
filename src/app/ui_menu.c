@@ -60,12 +60,12 @@ static const wchar_t* menu_label(Command cmd)
         case CMD_SETTINGS:          return L"Settings...";
         case CMD_OPEN_EXTERNALLY:   return L"Open in default program";
         case CMD_COPY_FILENAME:     return L"Copy filename";
+        case CMD_CLOSE_APP:         return L"Close";
         default:                    return NULL;
     }
 }
 
-/* Bound commands are always listed; unbound ones appear only when the media
-   supports them at all. */
+/* An entry is on the menu only when the media on screen can carry the action. */
 static bool menu_action_shown(Command cmd)
 {
     switch (cmd) {
@@ -166,15 +166,13 @@ HMENU ui_menu_build(void)
         return NULL;
     }
 
-    const Config* c = config();
-
-    /* In enum order: every bound command, plus the key-less actions the media
-       allows. The id is the command, offset by MENU_COMMAND_BASE so a menu click
-       is distinguishable from a button click. */
+    /* In enum order: every command the media on screen can carry, bound or not.
+       The id is the command, offset by MENU_COMMAND_BASE so a menu click is
+       distinguishable from a button click. */
     for (Command cmd = 1; cmd < CMD_COUNT; ++cmd) {
         const wchar_t* text = menu_label(cmd);
         if (!text) continue;
-        if (c->bindings[cmd] == 0 && !menu_action_shown(cmd)) continue;
+        if (!menu_action_shown(cmd)) continue;
 
         /* MF_OWNERDRAW: lpNewItem is application data, here the command itself.
            MF_GRAYED marks an entry the current state cannot carry. */

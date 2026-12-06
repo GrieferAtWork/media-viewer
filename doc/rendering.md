@@ -214,11 +214,19 @@ control of a closed window returns false.
 
 ## Right-click menu and input dispatch
 
-`input.c` is the single place input becomes a `Command`. A key is looked up in
-the config binding table (`key-prev`, `key-zoom-in`, ...), a bar button or a menu
-item arrives as `WM_COMMAND` and is resolved by its control id; both paths end in
-`input_execute_command()`, so a menu entry and its key are the same action. A bar
-button dispatches on release: the second press of a double-click is handed to the
+`input.c` is the single place input becomes a `Command`. `WM_KEYDOWN` walks the
+whole config binding table (`bind-prev`, `bind-zoom-in`, ...) and runs every
+command whose trigger matches; `WM_KEYUP` clears the modifier bits tracked from
+`VK_CONTROL`/`VK_SHIFT`/`VK_MENU` (in the GUI `GetAsyncKeyState` supplies them
+instead). Mouse gestures go through the same table: a left release, a
+double-click, a middle or X-button release (`WM_XBUTTONUP`, `HIWORD(wParam)` =
+`XBUTTON1` for back, `XBUTTON2` for forward) and a right-click each map to a
+gesture; `gesture_is_on_media()` compares the pointer's y against
+`ui_bar_band_top` to decide whether the gesture counts as "on the media" or
+"anywhere". A bar button or a menu item arrives as `WM_COMMAND` and is resolved by
+its control id; all paths end in `input_execute_command()`, so a menu entry, a key
+and a gesture are the same action. A bar button dispatches on release: the second
+press of a double-click is handed to the
 control as a plain press, so each release of it is a `BN_CLICKED`. A track bar
 control reports `WM_HSCROLL` to its parent instead of `WM_COMMAND`: `LOWORD(wParam)`
 is the request (`TB_THUMBPOSITION`, `TB_THUMBTRACK`, `TB_LINEUP`, `TB_LINEDOWN`,
@@ -236,31 +244,31 @@ window: the shortcuts keep working after any bar interaction.
 `WM_LBUTTONDOWN`/`WM_LBUTTONUP` distinguish a click (no movement → play/pause)
 from a drag (movement → `transform_pan` by the distance the pointer travelled); a
 release with no press is ignored, and a click inside the band is not a click on
-the media. `WM_LBUTTONDBLCLK` toggles fullscreen: the system reports a double-click
-as press, double-click, release, and both the double-click and its release count
-as clicks, so the play/pause they trigger cancels out and only fullscreen changes.
+the media. `WM_LBUTTONDBLCLK` runs the double-click gesture (fullscreen by
+default); its release is a left click of its own, so a double-click on the media
+also runs play/pause once. `WM_MBUTTONUP` and `WM_XBUTTONUP` are gestures too -
+the X buttons are the mouse back (`XBUTTON1`) and forward (`XBUTTON2`) buttons.
 `WM_MOUSEWHEEL` zooms about the cursor, one `zoom-step` per notch, and is ignored
-while two fingers are on the touchpad; `WM_RBUTTONDOWN` opens the menu.
+while two fingers are on the touchpad; `WM_RBUTTONDOWN` runs its bound command and
+opens the menu only when no command is bound to it. `WM_CLOSE` (the "Close app"
+command posts it) takes the window and its controls, and `WM_DESTROY` ends the
+message loop.
 `WM_MOUSEMOVE`/`WM_MOUSELEAVE` open and close the touchpad raw-input hook: it is
 registered while the pointer is on the window and removed when the pointer leaves
 (`doc/touchpad.md`). `WM_INPUT` passes the raw report to `touchpad.c`, which pans and zooms with two
 fingers on a precision touchpad; its repaint waits until no
 further `WM_INPUT` is queued.
 
-`ui_menu.c` builds the popup in `Command` order: every command with a binding,
-plus the key-less actions the current media allows - Play/Pause, Previous frame
-and Next frame when it is animated, Volume up/Volume down/Mute when it has an
-audio track, and always "Settings...", "Open in default program" and
-"Copy filename". A command
-that belongs to a dialog that is not open (the rename popup's Confirm/Cancel) has
-no label and never appears. An entry whose action the current state cannot carry - no view-order
-neighbour, no fullscreen to leave, nothing on screen to pan or zoom
+`ui_menu.c` builds the popup in `Command` order: every command with a label,
+whether or not it has a trigger. Entries the current media cannot carry - no
+view-order neighbour, no fullscreen to leave, nothing on screen to pan or zoom
 (`media_can_display()`, false for a load that failed as well), pure text where
-zooming means nothing - is `MF_GRAYED`; "Open in default program", "Show in
+zooming means nothing - are `MF_GRAYED`; "Open in default program", "Show in
 Explorer", "Rename file" and "Copy filename" are greyed only when there is no
-file. The
-system does not dispatch the click, the entry is painted with ink dimmed towards
-the menu background, and `ui_menu_item_enabled(index)` reports it. Menu item ids
+file. A command that belongs to a dialog that is not open (the rename popup's
+Confirm/Cancel) has no label and never appears. A greyed entry gets no click from
+the system, is painted with ink dimmed towards the menu background, and
+`ui_menu_item_enabled(index)` reports it. Menu item ids
 are `MENU_COMMAND_BASE + Command`, as is the id of the error view's "Open
 Externally" button; a bar control's id is its band slot + 1. "Copy filename"
 writes `heap_absolute_path(media_current_path())` to the clipboard as

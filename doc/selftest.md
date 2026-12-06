@@ -16,7 +16,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | 4.5 | T4.16 – T4.28 | the loader interface: open/load/first/next/seek/raster lifecycle, the thumbnail sink |
 | 5 | T5.1 – T5.13 | asynchronous loading: previews, the "Loading..." overlay, keeping the previous media, cancellation on navigation, reentrancy |
 | 6 | T6.1 – T6.41 | zoom/pan as exact rationals, the resampling kernels, per-kind scale configs, checkerboard, refinement passes, capture/pan behaviour |
-| 7 | T7.1 – T7.53 | the control bar, keyboard/mouse dispatch, the right-click menu and its command glyphs |
+| 7 | T7.1 – T7.62 | the control bar, keyboard/mouse dispatch, the right-click menu, its command glyphs and the configurable trigger bindings |
 | 8 | T8.1 – T8.58 | GIF and APNG parsing and playback: geometry, frame and loop counts, frame order and delays, compositing, disposal, blending, transparency, interlacing, local palettes, GIF87a, malformed chunks, cancellation, streaming, the clock, seek bar, residency, non-seekable handles |
 
 ## Phase 0 utility tests in detail
@@ -53,8 +53,8 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T7.8 | `never` / `video+animation` / `always` decide the band, and fullscreen turns the master switch off |
 | T7.9 | wheel up zooms in, wheel down zooms out, several notches in one message are several steps |
 | T7.10 | a drag pans by exactly the distance the pointer moved, and dragging back restores the position |
-| T7.11 | one menu entry per bound command plus the key-less actions the media allows (Play/Pause, Previous/Next frame, Volume up/down/Mute, Settings, "Open in default program", "Copy filename"); every entry has text, carries a real command, and no command appears twice |
-| T7.12 | changing `key-…` in the config takes effect immediately: the old key stops, the new one works |
+| T7.11 | every labelled command has a menu entry (17 for a still image without audio, 23 with animation and audio), each entry has text, carries a real command and no command appears twice; removing a command's triggers keeps its entry |
+| T7.12 | changing `bind-…` in the config takes effect immediately: the old trigger stops, the new one works |
 | T7.13 | no zoom controls for a text file; an image in the same window has them |
 | T7.14 | Play/Pause and Seek appear only for animated media, Volume only for media with audio |
 | T7.15 | a single click dispatches play/pause - a no-op for a still image, a pause and resume for animated media - and a right click opens the menu |
@@ -65,7 +65,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T7.20 | the Play/Pause button's label follows the playing state and clicking it flips that state |
 | T7.21 | promoting an embedded preview to the full media of the *same* file keeps the play/pause state; a different file restarts it from `autoplay` |
 | T7.22 | a disabled or dropped control carries no command: the `WM_COMMAND` its id carries dispatches nothing |
-| T7.23 | the press/double-click/release sequence a real double-click sends toggles fullscreen and leaves the playing state unchanged (its two play/pause clicks cancel) |
+| T7.23 | the press/double-click/release sequence a real double-click sends toggles fullscreen once; the release is one left click and runs play/pause once |
 | T7.24 | a click inside the control-bar band is not a click on the media; the same click above the band is |
 | T7.25 | a `WM_LBUTTONUP` with no press before it is not counted as a click and dispatches nothing |
 | T7.26 | a bar control click hands the keyboard focus back to the window, so the shortcuts still reach it |
@@ -82,6 +82,15 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T7.35 | `ui-font-size` 10 against 28 changes an entry's measured width; the glyph size stays the same |
 | T7.36 | painting every button and menu entry five times and reading every mask leaves the process's GDI object count unchanged |
 | T7.46 | a greyed menu entry is lettered and glyph'd in ink dimmed towards the menu face: less contrast than the same entry drawn enabled, and still visible |
+| T7.54 | `media_play_pause`, `media_next`, `media_prev`, `volume_mute`, `volume_up`, `volume_down` run their commands; unbinding a key stops it running that command |
+| T7.55 | the mouse back and forward buttons run prev/next on the media and inside the band, beside the arrow keys |
+| T7.56 | a gesture written `_on_media` ignores a click inside the band and fires above it; without the suffix it fires everywhere |
+| T7.57 | an unbound right click opens the menu; binding `right_click` to a command runs that command and suppresses the menu, and unbinding restores it |
+| T7.58 | `ctrl+p` runs settings while a bare `p` runs nothing; `shift+plus` does not run the plain `plus` binding; two triggers on one command both run it; the injected modifier state is cleared after the combo |
+| T7.59 | `,` and `.` step frames (with `anim_wait_quiet` settling each step), and `bind-next-frame = none` removes the trigger |
+| T7.60 | a middle click bound `_on_media` fires only above the band, and the letter key bound to the same command keeps working |
+| T7.61 | `ctrl+w` runs the close command and the window is gone (`window_handle() == NULL`); the harness reopens one for the tests that follow |
+| T7.62 | a mixed key/gesture list serialises in canonical form, survives save + reload, and a list longer than 8 triggers is rejected with a warning |
 | T7.37 | two fingers pan by the average of their pad deltas, scaled by `touchpad-scale-*` and DPI |
 | T7.38 | sub-pixel pad motion accumulates and keeps moving the media |
 | T7.39 | a spread and the matching pinch zoom by the exact distance ratio, not by `zoom-step` |

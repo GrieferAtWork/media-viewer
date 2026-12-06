@@ -41,6 +41,26 @@ static void expect_value_text(const char* key, const char* want)
     free(text);
 }
 
+/* Is `cmd` bound to the key `vk` held with exactly the modifiers `mods`? */
+static bool key_is_bound_to(Command cmd, int vk, int mods)
+{
+    for (int i = 0; i < config_binding_count(cmd); ++i) {
+        const Binding* b = config_binding(cmd, i);
+        if (b && b->kind == TRIG_KEY && b->code == vk && b->mods == mods) return true;
+    }
+    return false;
+}
+
+/* Is `cmd` bound to the mouse gesture `gesture` in the area `area`? */
+static bool gesture_is_bound_to(Command cmd, int gesture, int area)
+{
+    for (int i = 0; i < config_binding_count(cmd); ++i) {
+        const Binding* b = config_binding(cmd, i);
+        if (b && b->kind == TRIG_MOUSE && b->code == gesture && b->area == area) return true;
+    }
+    return false;
+}
+
 /* --------------------------------------------------------------- T1.1 */
 
 /* The defaults the specification promises. This table is the contract: the key
@@ -96,19 +116,32 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"touchpad-scale-x",      "1500"},
     {"touchpad-scale-y",      "1500"},
 
-    {"key-prev",              "left"},
-    {"key-next",              "right"},
-    {"key-fullscreen",        "f11"},
-    {"key-exit-fullscreen",   "esc"},
-    {"key-rename",            "f2"},
-    {"key-explorer",          "l"},
-    {"key-zoom-cycle",        "o"},
-    {"key-zoom-in",           "plus"},
-    {"key-zoom-out",          "minus"},
-    {"key-pan-up",            "w"},
-    {"key-pan-left",          "a"},
-    {"key-pan-down",          "s"},
-    {"key-pan-right",         "d"},
+    {"bind-prev",             "mouse_back, left, media_prev"},
+    {"bind-next",             "mouse_forward, right, media_next"},
+    {"bind-play-pause",       "space, left_click_on_media, media_play_pause"},
+    {"bind-prev-frame",       "comma"},
+    {"bind-next-frame",       "period"},
+    {"bind-fullscreen",       "f11, f, double_click_on_media"},
+    {"bind-exit-fullscreen",  "esc"},
+    {"bind-zoom-cycle",       "o"},
+    {"bind-zoom-in",          "plus"},
+    {"bind-zoom-out",         "minus"},
+    {"bind-pan-up",           "w"},
+    {"bind-pan-left",         "a"},
+    {"bind-pan-down",         "s"},
+    {"bind-pan-right",        "d"},
+    {"bind-volume-up",        "volume_up"},
+    {"bind-volume-down",      "volume_down"},
+    {"bind-mute",             "m, volume_mute"},
+    {"bind-rename",           "f2"},
+    {"bind-explorer",         "l"},
+    {"bind-copy-filename",    "ctrl+c"},
+    {"bind-open-externally",  "e"},
+    {"bind-settings",         "ctrl+p"},
+    {"bind-close-app",        "ctrl+w"},
+    {"bind-rename-confirm",   "none"},
+    {"bind-rename-cancel",    "none"},
+    {"bind-settings-close",   "none"},
 };
 
 static void t1_1_defaults(void)
@@ -166,7 +199,7 @@ static void t1_2_load_real_ini(void)
         "split-separator=0.25\n"
         "loop-videos=no\n"
         "upscale-image=linear\n"
-        "key-prev=home\n";
+        "bind-prev=home\n";
 
     write_ini(config_path(), text);
 
@@ -201,8 +234,10 @@ static void t1_2_load_real_ini(void)
     expect(c->split_separator == 0.25, "split-separator is %g", c->split_separator);
     expect(!c->loop_videos, "loop-videos stayed on");
     expect(c->upscale_image == SCALE_LINEAR, "upscale-image is %d", c->upscale_image);
-    expect(c->bindings[CMD_PREV] == VK_HOME, "key-prev resolved to %d, not VK_HOME",
-           c->bindings[CMD_PREV]);
+    expect(key_is_bound_to(CMD_PREV, VK_HOME, 0), "bind-prev did not parse 'home'");
+    expect(config_binding_count(CMD_PREV) == 1,
+           "bind-prev=home produced %d triggers, expected 1",
+           config_binding_count(CMD_PREV));
 
     /* A loaded file is not dirty: reloading it changes nothing. */
     expect(!config_dirty(), "loading a file left the config dirty");
@@ -231,7 +266,7 @@ static void t1_3_garbage_values(void)
         "autoplay=maybe\n"
         "split-layout=diagonal\n"
         "bar-height=twelve\n"
-        "key-prev=qwerty\n"
+        "bind-prev=qwerty\n"
         "checker-tile=\n"
         "this line is not a pair\n";
 
@@ -251,8 +286,10 @@ static void t1_3_garbage_values(void)
     expect(config()->split_layout == SPLIT_LEFT_RIGHT, "split-layout became %d",
            config()->split_layout);
     expect(config()->bar_height == 40, "bar-height became %d", config()->bar_height);
-    expect(config()->bindings[CMD_PREV] == VK_LEFT, "key-prev became %d",
-           config()->bindings[CMD_PREV]);
+    expect(key_is_bound_to(CMD_PREV, VK_LEFT, 0), "the rejected bind-prev changed the default");
+    expect(config_binding_count(CMD_PREV) == 3,
+           "the rejected bind-prev left %d triggers, expected the 3 defaults",
+           config_binding_count(CMD_PREV));
     expect(config()->checker_tile == 16, "checker-tile became %d", config()->checker_tile);
 
     expect(!config_dirty(), "a file of rejected values marked the config dirty");
@@ -358,7 +395,7 @@ static void t1_6_round_trip(void)
     config_set_double("zoom-step", 0.05);
     config_set("font", "Cascadia Mono");
     config_set("ui-font", "Arial");
-    config_set("key-pan-up", "up");
+    config_set("bind-pan-up", "w, up, mouse_forward_on_media");
     config_set_bool("preload-prev", true);
     config_set_int("window-x", 25);
     config_set_int("window-y", 30);
@@ -391,8 +428,11 @@ static void t1_6_round_trip(void)
     expect_value_text("media-background", "display-background");
     expect(config()->font_name && strcmp(config()->font_name, "Cascadia Mono") == 0,
            "the font name came back as '%s'", config()->font_name ? config()->font_name : "");
-    expect(config()->bindings[CMD_PAN_UP] == VK_UP, "key-pan-up came back as %d",
-           config()->bindings[CMD_PAN_UP]);
+    expect(key_is_bound_to(CMD_PAN_UP, VK_UP, 0), "bind-pan-up's 'up' did not survive the round trip");
+    expect(gesture_is_bound_to(CMD_PAN_UP, GEST_FORWARD_BUTTON, AREA_MEDIA),
+           "bind-pan-up's mouse trigger did not survive the round trip");
+    expect(config_binding_count(CMD_PAN_UP) == 3,
+           "bind-pan-up came back with %d triggers", config_binding_count(CMD_PAN_UP));
     expect(config()->window_x == 25 && config()->window_y == 30,
            "the window position came back as %d,%d",
            config()->window_x, config()->window_y);
@@ -503,30 +543,35 @@ static void t1_9_bindings_remap(void)
 
     int prev_before = input_command_exec_count(CMD_PREV);
 
+    /* The documented default is a list: a key and a mouse gesture both run it. */
+    expect(config_binding_count(CMD_PREV) == 3,
+           "bind-prev carries %d triggers, expected 3", config_binding_count(CMD_PREV));
     ui_send_key(VK_LEFT);
     expect(input_command_exec_count(CMD_PREV) == prev_before + 1,
-           "the default left-arrow binding did not run prev");
+           "the default left-arrow trigger did not run prev");
 
-    /* Rebind prev to J: the old key stops working, the new one takes over. */
-    expect(config_set("key-prev", "j"), "rebinding key-prev was rejected");
-    expect_value_text("key-prev", "j");
+    /* Replacing the list drops the old triggers and installs the new ones. */
+    expect(config_set("bind-prev", "j, k"), "rebinding bind-prev was rejected");
+    expect_value_text("bind-prev", "j, k");
 
     ui_send_key(VK_LEFT);
     expect(input_command_exec_count(CMD_PREV) == prev_before + 1,
            "left still triggered prev after the rebinding");
 
     ui_send_key('J');
-    expect(input_command_exec_count(CMD_PREV) == prev_before + 2,
-           "J did not trigger prev after the rebinding");
+    ui_send_key('K');
+    expect(input_command_exec_count(CMD_PREV) == prev_before + 3,
+           "the two new keys ran prev %d times, expected twice",
+           input_command_exec_count(CMD_PREV) - (prev_before + 1));
 
-    /* The other bindings are untouched: the right arrow still runs next. */
+    /* Other commands are untouched: the right arrow still runs next. */
     int next_before = input_command_exec_count(CMD_NEXT);
     ui_send_key(VK_RIGHT);
     expect(input_command_exec_count(CMD_NEXT) == next_before + 1,
            "remapping prev broke arrow-key dispatch for next");
 
-    /* An unbound key does nothing. */
-    expect(config_set("key-prev", "none"), "unbinding key-prev was rejected");
+    /* An unbound command runs nothing. */
+    expect(config_set("bind-prev", "none"), "unbinding bind-prev was rejected");
     int unbound_before = input_command_exec_count(CMD_PREV);
     ui_send_key('J');
     ui_send_key(VK_LEFT);
@@ -534,30 +579,26 @@ static void t1_9_bindings_remap(void)
            "an unbound key still ran prev (%d extra commands)",
            input_command_exec_count(CMD_PREV) - unbound_before);
 
-    /* A nonsense key name is refused; the binding stays as it was. */
-    expect(!config_set("key-prev", "qwertyuiop"), "an invalid key name was accepted");
-    expect(config()->bindings[CMD_PREV] == 0,
-           "the rejected binding changed key-prev to %d", config()->bindings[CMD_PREV]);
-    expect(config_warning_count() >= 1, "the invalid key name produced no warning");
+    /* A nonsense trigger is refused; the list stays as it was. */
+    expect(!config_set("bind-prev", "j, qwertyuiop"), "an invalid trigger was accepted");
+    expect(config_binding_count(CMD_PREV) == 0,
+           "the rejected list left %d triggers on prev", config_binding_count(CMD_PREV));
+    expect(config_warning_count() >= 1, "the invalid trigger produced no warning");
 
-    /* Bindings survive a write/read cycle and stay wired to the window. */
-    config_set("key-prev", "b");
-    config_set("key-next", "n");
+    /* Modifiers, mouse gestures and duplicates survive a write/read cycle. */
+    config_set("bind-prev", "left, shift+right, mouse_back_on_media, mouse_back_on_media");
     config_save();
     config_reset();
     config_load_file(config_path());
 
-    expect(config()->bindings[CMD_PREV] == 'B' && config()->bindings[CMD_NEXT] == 'N',
-           "bindings did not survive the reload (prev=%d next=%d)",
-           config()->bindings[CMD_PREV], config()->bindings[CMD_NEXT]);
-
-    int b_before = input_command_exec_count(CMD_PREV);
-    int n_before = input_command_exec_count(CMD_NEXT);
-    ui_send_key('B');
-    ui_send_key('N');
-    expect(input_command_exec_count(CMD_PREV) == b_before + 1 &&
-           input_command_exec_count(CMD_NEXT) == n_before + 1,
-           "the reloaded bindings are not wired to the window");
+    expect(config_binding_count(CMD_PREV) == 3,
+           "the reloaded bind-prev carries %d triggers (duplicates are merged)",
+           config_binding_count(CMD_PREV));
+    expect(key_is_bound_to(CMD_PREV, VK_LEFT, 0), "the reloaded list lost 'left'");
+    expect(key_is_bound_to(CMD_PREV, VK_RIGHT, KEY_MOD_SHIFT), "the reloaded list lost 'shift+right'");
+    expect(gesture_is_bound_to(CMD_PREV, GEST_BACK_BUTTON, AREA_MEDIA),
+           "the reloaded list lost the mouse-back trigger");
+    expect_value_text("bind-prev", "left, shift+right, mouse_back_on_media");
 
     config_reset();
 }

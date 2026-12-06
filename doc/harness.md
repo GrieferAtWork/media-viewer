@@ -179,14 +179,23 @@ Menu entries and the error view's "Open Externally" button carry `MENU_COMMAND_B
 ```c
 ui_click_button(ui_bar_control(SLOT_FULLSCREEN));  /* SendMessageW(BM_CLICK) through the real handler */
 ui_send_key(VK_F11);            /* posts WM_KEYDOWN/WM_KEYUP */
+ui_send_key_combo('W', KEY_MOD_CTRL);   /* modifier keydowns, the key, the releases */
 ui_mouse_click(x, y);           /* press + release */
 ui_mouse_double_click(x, y);    /* press, double-click, release */
+ui_mouse_middle_click(x, y);    /* WM_MBUTTONDOWN/WM_MBUTTONUP */
+ui_mouse_back_click(x, y);      /* WM_XBUTTON*, XBUTTON1: mouse back */
+ui_mouse_forward_click(x, y);   /* WM_XBUTTON*, XBUTTON2: mouse forward */
 ui_mouse_drag(x0, y0, x1, y1);  /* press, move, release */
 ui_mouse_down(x, y);            /* press, held until ui_mouse_up(x, y) */
 ui_mouse_move(x, y);            /* pointer travels while the press is held */
 ui_mouse_wheel(x, y, delta);    /* delta in wheel units */
 input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
+input_modifier_state();         /* KEY_MOD_CTRL / KEY_MOD_SHIFT / KEY_MOD_ALT */
 ```
+
+Injected input never really presses a key, so `input.c` tracks the modifier state
+from the injected `WM_KEYDOWN`/`WM_KEYUP` messages in self-test mode and reads
+`GetAsyncKeyState` in the GUI.
 
 Injected mouse coordinates are **client** coordinates; the window handler converts
 the wheel message (which arrives in screen coordinates) back with `ScreenToClient`,

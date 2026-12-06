@@ -425,9 +425,9 @@ static void t7_22_unusable_controls_dispatch_nothing(void)
 
 /* -------------------------------------------------------------- T7.23 */
 
-/* The system reports a double-click as press, double-click, release. Both the
-   double-click and its release are clicks, so the play/pause they each trigger
-   cancels out: a double-click only changes fullscreen. */
+/* The system reports a double-click as press, double-click, release: the
+   double-click runs the double-click gesture and its release is also a click,
+   so a double-click toggles fullscreen and runs the single-click action once. */
 static void t7_23_double_click_is_fullscreen_only(void)
 {
     p7_bar_always();
@@ -436,16 +436,20 @@ static void t7_23_double_click_is_fullscreen_only(void)
 
     bool fullscreen_before = window_is_fullscreen();
     bool playing_before    = ui_bar_playing();
-    int play_pause_before = input_command_exec_count(CMD_PLAY_PAUSE);
+    int play_pause_before  = input_command_exec_count(CMD_PLAY_PAUSE);
+    int fullscreen_cmd_before = input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
 
     ui_mouse_double_click(300, 100);   /* press, double-click, release */
 
     expect(window_is_fullscreen() != fullscreen_before,
            "the double-click did not toggle fullscreen");
-    expect(input_command_exec_count(CMD_PLAY_PAUSE) - play_pause_before == 2,
-           "the double-click ran play/pause %d times, expected twice",
+    expect(input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == fullscreen_cmd_before + 1,
+           "the double-click ran fullscreen %d times, expected once",
+           input_command_exec_count(CMD_TOGGLE_FULLSCREEN) - fullscreen_cmd_before);
+    expect(input_command_exec_count(CMD_PLAY_PAUSE) - play_pause_before == 1,
+           "the double-click ran play/pause %d times, expected once (its release)",
            input_command_exec_count(CMD_PLAY_PAUSE) - play_pause_before);
-    expect(ui_bar_playing() == playing_before,
+    expect(ui_bar_playing() != playing_before,
            "a double-click left the media %s; it was %s",
            ui_bar_playing() ? "playing" : "paused",
            playing_before ? "playing" : "paused");

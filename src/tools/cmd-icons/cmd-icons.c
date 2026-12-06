@@ -507,6 +507,14 @@ static void icon_copy_filename(Glyph* g)
     g_poly(g, copy, 5);
 }
 
+/* A window with an X across it. */
+static void icon_close(Glyph* g)
+{
+    g_rect_outline(g, 2.2, 2.2, 11.6, 11.6, 1.4, 1.6);
+    g_seg(g, 5.4, 5.4, 10.6, 10.6, 1.7);
+    g_seg(g, 10.6, 5.4, 5.4, 10.6, 1.7);
+}
+
 typedef struct IconDef {
     const char* name;
     const char* label;
@@ -534,6 +542,7 @@ static void build_volmute(Glyph* g, int d)         { (void)d; icon_volume_mute(g
 static void build_settings(Glyph* g, int d)        { (void)d; icon_settings(g); }
 static void build_openext(Glyph* g, int d)         { (void)d; icon_open_externally(g); }
 static void build_copyfilename(Glyph* g, int d)   { (void)d; icon_copy_filename(g); }
+static void build_close(Glyph* g, int d)          { (void)d; icon_close(g); }
 
 /* The file names double as the resource names embedded in image-viewer.exe by
    src/app/res.rc, so each one is "cmd-<command>". */
@@ -560,6 +569,7 @@ static const IconDef ICONS[] = {
     { "cmd-settings",         "Settings...",             0, build_settings  },
     { "cmd-open-externally",  "Open in default program", 0, build_openext   },
     { "cmd-copy-filename",    "Copy filename",           0, build_copyfilename },
+    { "cmd-close",            "Close",                   0, build_close        },
 };
 
 #define ICON_COUNT ((int)(sizeof(ICONS) / sizeof(ICONS[0])))

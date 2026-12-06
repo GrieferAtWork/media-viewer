@@ -554,7 +554,7 @@ static void t7_12_bindings_config_live(void)
     config_set("control-bar-visibility", "never");
     Frame* f = test_scene("seed8.png", 300, 300);
 
-    expect(config_set("key-zoom-in", "none"), "unbind key-zoom-in was rejected");
+    expect(config_set("bind-zoom-in", "none"), "unbind bind-zoom-in was rejected");
     ui_invalidate();
 
     int zoom_before = input_command_exec_count(CMD_ZOOM_IN);
@@ -566,7 +566,7 @@ static void t7_12_bindings_config_live(void)
     transform_zoom_rational(&n, &d);
     expect(n == 1 && d == 1, "the unbound key changed the zoom to %lld/%lld", n, d);
 
-    expect(config_set("key-zoom-in", "j"), "binding key-zoom-in to 'j' was rejected");
+    expect(config_set("bind-zoom-in", "j"), "binding bind-zoom-in to 'j' was rejected");
     ui_invalidate();
     ui_send_key('J');
     expect(input_command_exec_count(CMD_ZOOM_IN) == zoom_before + 1,
@@ -575,12 +575,12 @@ static void t7_12_bindings_config_live(void)
     expect(n == 11 && d == 10, "'j' zooms by %lld/%lld, expected 11/10 (zoom-step 0.1)", n, d);
 
     /* Rebinding the pan keys moves the media through the new key. */
-    config_set("key-pan-left", "h");
+    config_set("bind-pan-left", "h");
     ui_invalidate();
     int pan_before = input_command_exec_count(CMD_PAN_LEFT);
     ui_send_key('H');
     expect(input_command_exec_count(CMD_PAN_LEFT) == pan_before + 1,
-           "'h' does not pan after key-pan-left was changed to it");
+           "'h' does not pan after bind-pan-left was changed to it");
     ui_send_key('A');
     expect(input_command_exec_count(CMD_PAN_LEFT) == pan_before + 1,
            "'a' still pans although the binding moved to 'h'");

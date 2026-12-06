@@ -597,8 +597,7 @@ static void t6_19_pan_directions(void)
                           input_command_exec_count(CMD_PAN_UP) +
                           input_command_exec_count(CMD_PAN_DOWN);
         expect(after_count == before_count + 1,
-               "%s did not reach a pan command (binding for %d is %d)",
-               keys[i].name, keys[i].vk, input_binding_for_key(keys[i].vk));
+               "%s did not reach a pan command", keys[i].name);
         expect(after.x0 - before.x0 == keys[i].dx && after.y0 - before.y0 == keys[i].dy,
                "%s pans the view by (%d,%d), moving the media by (%d,%d), got (%d,%d)",
                keys[i].name, keys[i].dx, keys[i].dy, keys[i].dx, keys[i].dy,

@@ -7,7 +7,11 @@
 #include <stddef.h>
 #include <stdbool.h>
 #include <windows.h>
-#include "input.h"     /* Command enum: keyboard bindings live in the config */
+#include "input.h"     /* Command enum and Binding: the bindings live in the config */
+
+/* A command can be triggered by several keys and mouse gestures. The cap is a
+   fixed size because the command list is compile-time fixed. */
+#define MAX_BINDINGS_PER_COMMAND 8
 
 /* --------------------------------------------------------------------------
    config.c - the single configuration model: defaults, .ini parsing, typed
@@ -115,8 +119,9 @@ typedef struct Config {
     double touchpad_scale_x;          /* screen px a full left-to-right pad sweep pans */
     double touchpad_scale_y;          /* screen px a full top-to-bottom pad sweep pans  */
 
-    /* VK code bound to each command (0 = unbound). */
-    int bindings[CMD_COUNT];
+    /* Bindings: every command carries the list of triggers that run it. */
+    Binding bindings[CMD_COUNT][MAX_BINDINGS_PER_COMMAND];
+    int     binding_count[CMD_COUNT];
 } Config;
 
 /* Locking. Setters take the lock themselves. config_lock()/config_unlock()
@@ -166,6 +171,12 @@ bool        config_key_exists(const char* key);
 
 /* Canonical .ini text of the current config (heap string, caller frees). */
 char* config_serialize(void);
+
+/* How many triggers a command has, and the index-th one of them. Reading these
+   through the accessors is safe on any thread; indexing c->bindings directly
+   needs the lock. */
+int config_binding_count(Command cmd);
+const Binding* config_binding(Command cmd, int index);
 
 /* Invalid values, one heap string each: "line 4: zoom-step 'banana' ...". */
 int         config_warning_count(void);

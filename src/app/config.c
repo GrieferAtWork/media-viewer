@@ -2,6 +2,7 @@
 //
 
 #include "config.h"
+#include "config_bindings.h"
 #include "util.h"
 
 #include <stdio.h>
@@ -24,7 +25,7 @@
    -------------------------------------------------------------------------- */
 
 typedef enum ValKind {
-    K_BOOL, K_INT, K_FLOAT, K_COLOUR, K_ENUM, K_KEY, K_STRING
+    K_BOOL, K_INT, K_FLOAT, K_COLOUR, K_ENUM, K_BINDING, K_STRING
 } ValKind;
 
 typedef struct KeyDef {
@@ -37,10 +38,10 @@ typedef struct KeyDef {
     bool         clamp;        /* out of range -> clamp; otherwise keep old */
     const char*  enums[8];     /* valid enum/key names, when applicable     */
     int          enum_count;
+    int          slot;         /* the command a K_BINDING key belongs to    */
 } KeyDef;
 
 #define OFF(field) offsetof(Config, field)
-#define BIND(cmd)  (offsetof(Config, bindings) + sizeof(int) * (size_t)(cmd))
 
 /* Order == the order the .ini is written in. Keys that depend on earlier
    keys (media-background following display-background) must come after them. */
@@ -99,19 +100,34 @@ static const KeyDef g_keys[] = {
     {"touchpad-scale-x",      K_FLOAT,  "1500",    OFF(touchpad_scale_x),  0.0, 100000.0, true, true, {NULL}, 0},
     {"touchpad-scale-y",      K_FLOAT,  "1500",    OFF(touchpad_scale_y),  0.0, 100000.0, true, true, {NULL}, 0},
 
-    {"key-prev",              K_KEY,    "left",    BIND(CMD_PREV),               0, 0,     false, false, {NULL}, 0},
-    {"key-next",              K_KEY,    "right",   BIND(CMD_NEXT),               0, 0,     false, false, {NULL}, 0},
-    {"key-fullscreen",        K_KEY,    "f11",     BIND(CMD_TOGGLE_FULLSCREEN),  0, 0,     false, false, {NULL}, 0},
-    {"key-exit-fullscreen",   K_KEY,    "esc",     BIND(CMD_EXIT_FULLSCREEN),    0, 0,     false, false, {NULL}, 0},
-    {"key-rename",            K_KEY,    "f2",      BIND(CMD_RENAME),             0, 0,     false, false, {NULL}, 0},
-    {"key-explorer",          K_KEY,    "l",       BIND(CMD_SHOW_IN_EXPLORER),   0, 0,     false, false, {NULL}, 0},
-    {"key-zoom-cycle",        K_KEY,    "o",       BIND(CMD_ZOOM_CYCLE),         0, 0,     false, false, {NULL}, 0},
-    {"key-zoom-in",           K_KEY,    "plus",    BIND(CMD_ZOOM_IN),            0, 0,     false, false, {NULL}, 0},
-    {"key-zoom-out",          K_KEY,    "minus",   BIND(CMD_ZOOM_OUT),           0, 0,     false, false, {NULL}, 0},
-    {"key-pan-up",            K_KEY,    "w",       BIND(CMD_PAN_UP),             0, 0,     false, false, {NULL}, 0},
-    {"key-pan-left",          K_KEY,    "a",       BIND(CMD_PAN_LEFT),           0, 0,     false, false, {NULL}, 0},
-    {"key-pan-down",          K_KEY,    "s",       BIND(CMD_PAN_DOWN),           0, 0,     false, false, {NULL}, 0},
-    {"key-pan-right",         K_KEY,    "d",       BIND(CMD_PAN_RIGHT),          0, 0,     false, false, {NULL}, 0},
+    /* Bindings: one key per command, its value a comma-separated list of
+       triggers (keys with modifiers, mouse gestures). See doc/config.md. */
+    {"bind-prev",             K_BINDING, "mouse_back, left, media_prev",                 OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_PREV},
+    {"bind-next",             K_BINDING, "mouse_forward, right, media_next",             OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_NEXT},
+    {"bind-play-pause",       K_BINDING, "space, left_click_on_media, media_play_pause",OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_PLAY_PAUSE},
+    {"bind-prev-frame",       K_BINDING, "comma",                                       OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_PREV_FRAME},
+    {"bind-next-frame",       K_BINDING, "period",                                      OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_NEXT_FRAME},
+    {"bind-fullscreen",       K_BINDING, "f11, f, double_click_on_media",               OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_TOGGLE_FULLSCREEN},
+    {"bind-exit-fullscreen",  K_BINDING, "esc",                                         OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_EXIT_FULLSCREEN},
+    {"bind-zoom-cycle",       K_BINDING, "o",                                           OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_ZOOM_CYCLE},
+    {"bind-zoom-in",          K_BINDING, "plus",                                        OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_ZOOM_IN},
+    {"bind-zoom-out",         K_BINDING, "minus",                                       OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_ZOOM_OUT},
+    {"bind-pan-up",           K_BINDING, "w",                                           OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_PAN_UP},
+    {"bind-pan-left",         K_BINDING, "a",                                           OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_PAN_LEFT},
+    {"bind-pan-down",         K_BINDING, "s",                                           OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_PAN_DOWN},
+    {"bind-pan-right",        K_BINDING, "d",                                           OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_PAN_RIGHT},
+    {"bind-volume-up",        K_BINDING, "volume_up",                                   OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_VOLUME_UP},
+    {"bind-volume-down",      K_BINDING, "volume_down",                                 OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_VOLUME_DOWN},
+    {"bind-mute",             K_BINDING, "m, volume_mute",                              OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_VOLUME_MUTE},
+    {"bind-rename",           K_BINDING, "f2",                                          OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_RENAME},
+    {"bind-explorer",         K_BINDING, "l",                                           OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_SHOW_IN_EXPLORER},
+    {"bind-copy-filename",    K_BINDING, "ctrl+c",                                      OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_COPY_FILENAME},
+    {"bind-open-externally",  K_BINDING, "e",                                           OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_OPEN_EXTERNALLY},
+    {"bind-settings",         K_BINDING, "ctrl+p",                                      OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_SETTINGS},
+    {"bind-close-app",        K_BINDING, "ctrl+w",                                      OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_CLOSE_APP},
+    {"bind-rename-confirm",   K_BINDING, "none",                                        OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_RENAME_CONFIRM},
+    {"bind-rename-cancel",    K_BINDING, "none",                                        OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_RENAME_CANCEL},
+    {"bind-settings-close",   K_BINDING, "none",                                        OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_SETTINGS_CLOSE},
 };
 
 #define KEY_COUNT (int)(sizeof(g_keys) / sizeof(g_keys[0]))
@@ -205,60 +221,6 @@ void config_clear_warnings(void)
     g_warning_count = 0;
     config_unlock();
 }
-
-/* ------------------------------------------------------------ name <-> VK */
-
-static const struct { const char* name; int vk; } g_vk_names[] = {
-    {"left", VK_LEFT},   {"right", VK_RIGHT}, {"up", VK_UP},      {"down", VK_DOWN},
-    {"home", VK_HOME},   {"end", VK_END},     {"pageup", VK_PRIOR},{"pagedown", VK_NEXT},
-    {"esc", VK_ESCAPE},  {"escape", VK_ESCAPE},{"space", VK_SPACE},{"enter", VK_RETURN},
-    {"tab", VK_TAB},     {"backspace", VK_BACK},
-    {"plus", VK_OEM_PLUS},{"minus", VK_OEM_MINUS},
-    {"comma", VK_OEM_COMMA}, {"period", VK_OEM_PERIOD},
-    {"f1", VK_F1},  {"f2", VK_F2},  {"f3", VK_F3},  {"f4", VK_F4},
-    {"f5", VK_F5},  {"f6", VK_F6},  {"f7", VK_F7},  {"f8", VK_F8},
-    {"f9", VK_F9},  {"f10", VK_F10}, {"f11", VK_F11}, {"f12", VK_F12},
-    {"none", 0},
-};
-
-static bool vk_from_name(const char* s, int* out)
-{
-    if (!s || !*s) return false;
-
-    for (size_t i = 0; i < sizeof(g_vk_names) / sizeof(g_vk_names[0]); ++i)
-        if (_stricmp(g_vk_names[i].name, s) == 0) { *out = g_vk_names[i].vk; return true; }
-
-    if (strlen(s) == 1) {
-        char c = s[0];
-        if (c >= 'a' && c <= 'z') { *out = (int)(c - 'a') + 'A'; return true; }
-        if (c >= 'A' && c <= 'Z') { *out = (int)c; return true; }
-        if (c >= '0' && c <= '9') { *out = (int)c; return true; }   /* VK codes for digits are ASCII */
-    }
-    return false;
-}
-
-static char g_letter_buf[2];
-
-static const char* vk_to_name(int vk)
-{
-    for (size_t i = 0; i < sizeof(g_vk_names) / sizeof(g_vk_names[0]); ++i)
-        if (g_vk_names[i].vk == vk) return g_vk_names[i].name;
-
-    if (vk >= 'A' && vk <= 'Z') {
-        g_letter_buf[0] = (char)(vk - 'A' + 'a');
-        g_letter_buf[1] = '\0';
-        return g_letter_buf;
-    }
-    if (vk >= '0' && vk <= '9') {
-        g_letter_buf[0] = (char)vk;
-        g_letter_buf[1] = '\0';
-        return g_letter_buf;
-    }
-    return "none";
-}
-
-/* ------------------------------------------------------------ parsing one value */
-
 /* Canonical .ini text of a key's current value. Heap allocated; the caller frees. */
 static char* key_text(const KeyDef* k)
 {
@@ -269,8 +231,12 @@ static char* key_text(const KeyDef* k)
         case K_INT:    return heap_format("%d", *(const int*)p);
         case K_FLOAT:  return heap_format("%g", *(const double*)p);
         case K_ENUM:   return heap_format("%s", k->enums[*(const int*)p] ? k->enums[*(const int*)p] : "?");
-        case K_KEY:    return heap_format("%s", vk_to_name(*(const int*)p));
         case K_STRING: return heap_format("%s", *(const char* const*)p ? *(const char* const*)p : "");
+        case K_BINDING: {
+            const Binding* row = g_config.bindings[k->slot];
+            int n = g_config.binding_count[k->slot];
+            return binding_list_text(row, n);
+        }
         case K_COLOUR:
             if (k->offset == OFF(media_bg) && g_config.media_bg_alias)
                 return heap_strdup("display-background");
@@ -491,14 +457,19 @@ static bool apply_value(const KeyDef* k, const char* text, int line)
             *(int*)p = idx;
             break;
         }
-        case K_KEY: {
-            int vk = 0;
-            if (!vk_from_name(text, &vk)) {
-                warn_keep(k, line, "'%s' is not a known key name", text);
+        case K_BINDING: {
+            Binding list[MAX_BINDINGS_PER_COMMAND];
+            int count = 0;
+            if (!binding_parse(text, list, &count)) {
+                warn_keep(k, line, "'%s' is not a list of triggers", text);
                 return false;
             }
-            changed = (*(int*)p != vk);
-            *(int*)p = vk;
+
+            Binding* dst = g_config.bindings[k->slot];
+            changed = g_config.binding_count[k->slot] != count ||
+                      memcmp(dst, list, sizeof(Binding) * (size_t)count) != 0;
+            memcpy(dst, list, sizeof(Binding) * (size_t)count);
+            g_config.binding_count[k->slot] = count;
             break;
         }
         case K_STRING: {
@@ -586,6 +557,26 @@ const char* config_default_text(const char* key)
 {
     const KeyDef* k = find_key(key);
     return k ? k->def : "";
+}
+
+int config_binding_count(Command cmd)
+{
+    if (cmd <= 0 || cmd >= CMD_COUNT) return 0;
+    config_lock();
+    int n = g_config.binding_count[cmd];
+    config_unlock();
+    return n;
+}
+
+/* The index-th trigger of a command, or NULL when there is none. */
+const Binding* config_binding(Command cmd, int index)
+{
+    if (cmd <= 0 || cmd >= CMD_COUNT || index < 0) return NULL;
+    config_lock();
+    const Binding* b = (index < g_config.binding_count[cmd])
+                     ? &g_config.bindings[cmd][index] : NULL;
+    config_unlock();
+    return b;
 }
 
 int config_key_count(void) { return KEY_COUNT; }

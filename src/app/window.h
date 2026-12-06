@@ -29,6 +29,10 @@ void  window_set_fullscreen(bool on);
 void  window_toggle_fullscreen(void);
 bool  window_is_fullscreen(void);
 
+/* The "close app" command: posts WM_CLOSE, which destroys the window with all
+   its controls and ends the message loop. */
+void  window_request_close(void);
+
 void  window_monitor_size(int* w, int* h);
 /* The monitor the window lives on, in screen coordinates. */
 void  window_monitor_rect(RECT* out);
