@@ -125,8 +125,8 @@ void input_execute_command(Command cmd)
             ui_bar_toggle_mute();
             break;
         default:
-            /* The settings dialog and the rename popup belong to later phases:
-               their commands are counted, but nothing runs yet. */
+            /* Frame stepping, the settings dialog and the rename popup belong to
+               later phases: their commands are counted, but nothing runs yet. */
             break;
     }
 }

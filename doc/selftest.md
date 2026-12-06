@@ -16,7 +16,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | 4.5 | T4.16 – T4.28 | the loader interface: open/load/first/next/seek/raster lifecycle, the thumbnail sink |
 | 5 | T5.1 – T5.13 | asynchronous loading: previews, the "Loading..." overlay, keeping the previous media, cancellation on navigation, reentrancy |
 | 6 | T6.1 – T6.40 | zoom/pan as exact rationals, the resampling kernels, checkerboard, refinement passes, capture/pan behaviour |
-| 7 | T7.1 – T7.50 | the control bar, keyboard/mouse dispatch, the right-click menu and its command glyphs |
+| 7 | T7.1 – T7.51 | the control bar, keyboard/mouse dispatch, the right-click menu and its command glyphs |
 
 ## Phase 0 utility tests in detail
 
@@ -50,7 +50,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T7.8 | `never` / `video+animation` / `always` decide the band, and fullscreen turns the master switch off |
 | T7.9 | wheel up zooms in, wheel down zooms out, several notches in one message are several steps |
 | T7.10 | a drag pans by exactly the distance the pointer moved, and dragging back restores the position |
-| T7.11 | one menu entry per bound command plus the key-less actions the media allows (Play/Pause, Volume up/down/Mute, Settings, "Open in default program"); every entry has text, carries a real command, and no command appears twice |
+| T7.11 | one menu entry per bound command plus the key-less actions the media allows (Play/Pause, Previous/Next frame, Volume up/down/Mute, Settings, "Open in default program"); every entry has text, carries a real command, and no command appears twice |
 | T7.12 | changing `key-…` in the config takes effect immediately: the old key stops, the new one works |
 | T7.13 | no zoom controls for a text file; an image in the same window has them |
 | T7.14 | Play/Pause and Seek appear only for animated media, Volume only for media with audio |
@@ -90,6 +90,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T7.48 | the touchpad hook is closed by `WM_MOUSELEAVE`, reopened by a pointer move on the window, and closed again by the next leave |
 | T7.49 | with `default-zoom=auto-fit` the zoom button reads "Auto-fit"; pressing it lands on Fit and the cycle never returns to auto-fit |
 | T7.50 | press/release/double-click/release on a bar button dispatches on each release and never on a press (Zoom-in: 1/1 → 121/100); a control dropped from a narrow band answers nothing, double-click included |
+| T7.51 | "Previous frame"/"Next frame" are on the menu only for animated media, carry their own glyphs, are clickable, and dispatch `CMD_PREV_FRAME`/`CMD_NEXT_FRAME` |
 
 ## Assertion notes
 

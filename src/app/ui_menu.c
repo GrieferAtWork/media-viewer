@@ -52,6 +52,8 @@ static const wchar_t* menu_label(Command cmd)
         case CMD_PAN_UP:            return L"Pan up";
         case CMD_PAN_DOWN:          return L"Pan down";
         case CMD_PLAY_PAUSE:        return L"Play / pause";
+        case CMD_PREV_FRAME:        return L"Previous frame";
+        case CMD_NEXT_FRAME:        return L"Next frame";
         case CMD_VOLUME_UP:         return L"Volume up";
         case CMD_VOLUME_DOWN:       return L"Volume down";
         case CMD_VOLUME_MUTE:       return L"Mute / unmute";
@@ -66,11 +68,13 @@ static const wchar_t* menu_label(Command cmd)
 static bool menu_action_shown(Command cmd)
 {
     switch (cmd) {
-        case CMD_PLAY_PAUSE:    return ui_bar_playable();
+        case CMD_PLAY_PAUSE:
+        case CMD_PREV_FRAME:
+        case CMD_NEXT_FRAME:   return ui_bar_playable();
         case CMD_VOLUME_UP:
         case CMD_VOLUME_DOWN:
-        case CMD_VOLUME_MUTE:   return ui_bar_has_audio();
-        default:                return true;
+        case CMD_VOLUME_MUTE:  return ui_bar_has_audio();
+        default:               return true;
     }
 }
 

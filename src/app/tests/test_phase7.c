@@ -11,6 +11,7 @@
 #include "../loaderthread.h"
 #include "../ui_bar.h"
 #include "../ui_menu.h"
+#include "../icons.h"
 #include "../input.h"
 #include "../config.h"
 #include "../vieworder.h"
@@ -565,6 +566,8 @@ static void t7_11_menu_items(void)
 
     expect(p7_menu_index_of(CMD_SETTINGS) >= 0, "the menu offers no Settings entry");
     expect(p7_menu_index_of(CMD_PLAY_PAUSE) < 0, "a still image has a Play/pause entry");
+    expect(p7_menu_index_of(CMD_PREV_FRAME) < 0, "a still image has a Previous frame entry");
+    expect(p7_menu_index_of(CMD_NEXT_FRAME) < 0, "a still image has a Next frame entry");
     expect(p7_menu_index_of(CMD_VOLUME_UP)   < 0, "media without audio has a volume entry");
     expect(p7_menu_index_of(CMD_VOLUME_DOWN) < 0, "media without audio has a volume entry");
     expect(p7_menu_index_of(CMD_VOLUME_MUTE) < 0, "media without audio has a mute entry");
@@ -573,15 +576,18 @@ static void t7_11_menu_items(void)
     expect(p7_menu_index_of(CMD_RENAME_CANCEL)  < 0,
            "the rename popup's buttons are on the context menu");
 
-    /* Animated media with an audio track: play/pause and the three volume entries. */
+    /* Animated media with an audio track: play/pause, the frame steps and the
+       three volume entries. */
     ui_bar_media_animated(true);
     ui_bar_media_has_audio(true);
     items = ui_menu_item_count();
-    expect(items == bound + 2 + 1 + 3,
+    expect(items == bound + 2 + 1 + 2 + 3,
            "with animation and audio the menu has %d entries, expected %d",
-           items, bound + 2 + 1 + 3);
+           items, bound + 2 + 1 + 2 + 3);
 
     expect(p7_menu_index_of(CMD_PLAY_PAUSE)    >= 0, "animated media has no Play/pause entry");
+    expect(p7_menu_index_of(CMD_PREV_FRAME)    >= 0, "animated media has no Previous frame entry");
+    expect(p7_menu_index_of(CMD_NEXT_FRAME)    >= 0, "animated media has no Next frame entry");
     expect(p7_menu_index_of(CMD_VOLUME_UP)     >= 0, "media with audio has no Volume up entry");
     expect(p7_menu_index_of(CMD_VOLUME_DOWN)   >= 0, "media with audio has no Volume down entry");
     expect(p7_menu_index_of(CMD_VOLUME_MUTE)   >= 0, "media with audio has no mute entry");
@@ -993,6 +999,53 @@ static void t7_49_zoom_button_reads_auto_fit(void)
     test_close_scene(f);
 }
 
+/* -------------------------------------------------------------- T7.51 */
+
+/* The frame entries are on the menu only for animated media, are clickable
+   there, carry their own glyphs and dispatch their own commands. */
+static void t7_51_menu_frame_entries(void)
+{
+    p7_bar_always();
+    Frame* f = test_scene("media100x50.ppm", 600, 400);
+
+    ui_bar_media_animated(false);
+    ui_invalidate();
+    expect(p7_menu_index_of(CMD_PREV_FRAME) < 0, "a still image has a Previous frame entry");
+    expect(p7_menu_index_of(CMD_NEXT_FRAME) < 0, "a still image has a Next frame entry");
+
+    ui_bar_media_animated(true);
+    ui_invalidate();
+    int prev_at = p7_menu_index_of(CMD_PREV_FRAME);
+    int next_at = p7_menu_index_of(CMD_NEXT_FRAME);
+    expect(prev_at >= 0 && next_at >= 0, "animated media has no frame entry");
+
+    expect(strcmp(ui_menu_item_text(prev_at), "Previous frame") == 0,
+           "the frame entry reads \"%s\"", ui_menu_item_text(prev_at));
+    expect(strcmp(ui_menu_item_text(next_at), "Next frame") == 0,
+           "the frame entry reads \"%s\"", ui_menu_item_text(next_at));
+
+    unsigned char mask[64 * 64];
+    expect(icon_mask(CMD_PREV_FRAME, 32, mask), "the Previous frame entry has no glyph");
+    expect(icon_mask(CMD_NEXT_FRAME, 32, mask), "the Next frame entry has no glyph");
+
+    expect(ui_menu_item_enabled(prev_at) && ui_menu_item_enabled(next_at),
+           "a frame entry is greyed for animated media");
+
+    int prev_before = input_command_exec_count(CMD_PREV_FRAME);
+    int next_before = input_command_exec_count(CMD_NEXT_FRAME);
+    expect(ui_menu_invoke(prev_at), "the Previous frame entry could not be invoked");
+    expect(ui_menu_invoke(next_at), "the Next frame entry could not be invoked");
+    expect(input_command_exec_count(CMD_PREV_FRAME) == prev_before + 1,
+           "the Previous frame entry ran %d commands",
+           input_command_exec_count(CMD_PREV_FRAME) - prev_before);
+    expect(input_command_exec_count(CMD_NEXT_FRAME) == next_before + 1,
+           "the Next frame entry ran %d commands",
+           input_command_exec_count(CMD_NEXT_FRAME) - next_before);
+
+    ui_bar_media_animated(false);
+    test_close_scene(f);
+}
+
 /* ------------------------------------------------------ registration */
 
 const Test phase7_tests[] = {
@@ -1014,5 +1067,6 @@ const Test phase7_tests[] = {
     { "T7.45", "menu entries the current state cannot use are greyed", t7_45_unusable_menu_entries_are_greyed },
     { "T7.47", "pan/zoom need viewable media, Explorer/open-external/rename a file", t7_47_menu_entries_need_viewable_media },
     { "T7.49", "the zoom button names auto-fit and the cycle steps out of it", t7_49_zoom_button_reads_auto_fit },
+    { "T7.51", "the frame entries exist for animated media and dispatch their commands", t7_51_menu_frame_entries },
     { NULL, NULL, NULL },   /* end of table */
 };

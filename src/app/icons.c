@@ -41,6 +41,8 @@ static const char* g_icon_names[CMD_COUNT] = {
     "CMD_PAN_UP",              /* CMD_PAN_UP            */
     "CMD_PAN_DOWN",            /* CMD_PAN_DOWN          */
     "CMD_PLAY_PAUSE",          /* CMD_PLAY_PAUSE        */
+    "CMD_PREV_FRAME",          /* CMD_PREV_FRAME        */
+    "CMD_NEXT_FRAME",          /* CMD_NEXT_FRAME        */
     "CMD_VOLUME_UP",           /* CMD_VOLUME_UP         */
     "CMD_VOLUME_DOWN",         /* CMD_VOLUME_DOWN       */
     "CMD_VOLUME_MUTE",         /* CMD_VOLUME_MUTE       */

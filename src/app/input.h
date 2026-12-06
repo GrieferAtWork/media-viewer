@@ -44,6 +44,8 @@ typedef enum Command {
 
     /* Playback */
     CMD_PLAY_PAUSE,
+    CMD_PREV_FRAME,          /* step one frame back  */
+    CMD_NEXT_FRAME,          /* step one frame forward */
 
     /* Audio (bar and keys, once a video with a stream is on screen) */
     CMD_VOLUME_UP,

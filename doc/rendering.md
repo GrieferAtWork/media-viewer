@@ -224,11 +224,11 @@ fingers on a precision touchpad; its repaint waits until no
 further `WM_INPUT` is queued.
 
 `ui_menu.c` builds the popup in `Command` order: every command with a binding,
-plus the key-less actions the current media allows - Play/Pause when it is
-animated, Volume up/Volume down/Mute when it has an audio track, and always
-"Settings..." and "Open in default program". A command that belongs to a dialog
-that is not open (the rename popup's Confirm/Cancel) has no label and never
-appears. An entry whose action the current state cannot carry - no view-order
+plus the key-less actions the current media allows - Play/Pause, Previous frame
+and Next frame when it is animated, Volume up/Volume down/Mute when it has an
+audio track, and always "Settings..." and "Open in default program". A command
+that belongs to a dialog that is not open (the rename popup's Confirm/Cancel) has
+no label and never appears. An entry whose action the current state cannot carry - no view-order
 neighbour, no fullscreen to leave, nothing on screen to pan or zoom
 (`media_can_display()`, false for a load that failed as well), pure text where
 zooming means nothing - is `MF_GRAYED`; "Open in default program", "Show in

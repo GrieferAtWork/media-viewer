@@ -419,6 +419,22 @@ static void icon_play_pause(Glyph* g)
     g_rect(g, 13.4, 3.4, 2.2, 9.2, 0.8);
 }
 
+/* One frame stepped across the frame boundary: a solid bar standing for the
+   frame edge, a solid triangle pointing at it. */
+static void icon_prev_frame(Glyph* g)
+{
+    g_rect(g, 2.2, 3.6, 1.8, 8.8, 0.5);
+    static const double tri[] = { 12.2, 3.6, 12.2, 12.4, 5.4, 8.0 };
+    g_poly(g, tri, 3);
+}
+
+static void icon_next_frame(Glyph* g)
+{
+    static const double tri[] = { 3.8, 3.6, 3.8, 12.4, 10.6, 8.0 };
+    g_poly(g, tri, 3);
+    g_rect(g, 12.0, 3.6, 1.8, 8.8, 0.5);
+}
+
 static void g_speaker(Glyph* g)
 {
     static const double s[] = {
@@ -498,6 +514,8 @@ static void build_zoomin(Glyph* g, int d)          { (void)d; icon_zoom_in(g); }
 static void build_zoomout(Glyph* g, int d)         { (void)d; icon_zoom_out(g); }
 static void build_pan(Glyph* g, int d)             { icon_pan(g, d); }
 static void build_playpause(Glyph* g, int d)       { (void)d; icon_play_pause(g); }
+static void build_prevframe(Glyph* g, int d)       { (void)d; icon_prev_frame(g); }
+static void build_nextframe(Glyph* g, int d)       { (void)d; icon_next_frame(g); }
 static void build_volup(Glyph* g, int d)           { (void)d; icon_volume_up(g); }
 static void build_voldown(Glyph* g, int d)         { (void)d; icon_volume_down(g); }
 static void build_volmute(Glyph* g, int d)         { (void)d; icon_volume_mute(g); }
@@ -521,6 +539,8 @@ static const IconDef ICONS[] = {
     { "cmd-pan-up",           "Pan up",                  2, build_pan       },
     { "cmd-pan-down",         "Pan down",                3, build_pan       },
     { "cmd-play-pause",       "Play / pause",            0, build_playpause },
+    { "cmd-prev-frame",       "Previous frame",          0, build_prevframe },
+    { "cmd-next-frame",       "Next frame",              0, build_nextframe },
     { "cmd-volume-up",        "Volume up",               0, build_volup     },
     { "cmd-volume-down",      "Volume down",             0, build_voldown   },
     { "cmd-volume-mute",      "Mute / unmute",           0, build_volmute   },
