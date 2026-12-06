@@ -11,6 +11,7 @@
 #include "textview.h"
 #include "transform.h"
 #include "media_refine.h"
+#include "media_overlay.h"
 
 /* --------------------------------------------------------------------------
    media.c - the media item currently on screen.
@@ -76,8 +77,13 @@ void media_clear(void);
 /* Initialize the zoom/pan model of the media area, which this module owns.
    Call once, before anything is composited. `media_view()` is the object every
    transform call works on; its members are private to transform.c. */
-void       media_init(void);
-Transform* media_view(void);
+void          media_init(void);
+Transform*    media_view(void);
+
+/* The overlay object this module owns for the media area: its "Loading..." text
+   and the error view with its "Open Externally" button. Its members are private
+   to media_overlay.c. */
+MediaOverlay* media_overlay(void);
 
 /* The Scintilla pane this module owns for the text side of the unit on screen,
    or NULL while no pane object exists. It is created when a document arrives

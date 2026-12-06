@@ -30,10 +30,12 @@ Image      g_vec_raster;        /* the scratch one paint rasterizes into        
 ```
 
 The loading overlay, the error view and the "Open Externally" button live in
-`src/app/media_overlay.c` and are declared in `src/app/media_overlay.h`:
-`media_draw_loading_overlay()`, `media_draw_error_view()`,
-`media_hide_open_button()`, `media_overlays_shutdown()`, `media_overlay_shadow_rgb()`
-and `test_media_open_button()`. `g_open_btn` is that module's.
+`src/app/media_overlay.c` and are declared in `src/app/media_overlay.h`. A
+`MediaOverlay` is an object: `media_overlay_create()` makes one and
+`media_overlay_destroy()` frees it together with its button; the drawing and
+hiding calls take that instance. `media.c` owns the one for the media area
+(`media_overlay()`), and the button handle sits in the object's private
+`_open_externally_button`.
 
 `media_current_path()` (NULL when nothing is displayed), `test_media_image()`,
 `media_error_text()`, `media_has_pixels()`, `media_is_vector()` (the item carries
@@ -99,7 +101,7 @@ media error; in the GUI a start-up failure also raises a dialog
 
 ## The "Loading..." overlay
 
-`media_composite` draws `media_draw_loading_overlay()` centred in the media pane
+`media_composite` draws `media_overlay_draw_loading()` centred in the media pane
 when the loader's decode has passed `LOADER_OVERLAY_MS` (10 ms) and the item on
 screen is not already that request's own preview. The timer is read inside the
 decode - no clock polling, and only for the foreground request, never for a unit's

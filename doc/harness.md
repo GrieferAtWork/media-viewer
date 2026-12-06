@@ -112,7 +112,7 @@ soon as the app itself starts calling it.
 | `src/app/dec_ico.c` | icon decoder: the directory walk, BMP and PNG entries, AND masks, forever frame delays (see `doc/decoders.md`) |
 | `src/app/dec_txt.c` | the text handler: encoding detection and conversion to UTF-8 (see `doc/decoders.md`) |
 | `src/app/media.c` | the current media item: load, composite, unit navigation (see `doc/media.md`) |
-| `src/app/media_overlay.c` | the loading overlay, the error view and its "Open Externally" button; declared in `src/app/media_overlay.h` (see `doc/media.md`) |
+| `src/app/media_overlay.c` | a `MediaOverlay` object: the loading overlay, the error view and its "Open Externally" button; declared in `src/app/media_overlay.h` (see `doc/media.md`) |
 | `src/app/media_paint.c` | the composite's background: bar band, display background beside the media rect, the runs a slid viewport exposes (see `doc/media.md`) |
 | `src/app/media_refine.c` | the exact linear downsample: the destination-cell cache and the row-by-row pass `render.c` walks; declared in `src/app/media_refine.h` (see `doc/media.md`) |
 | `src/app/split.c` | the split-screen unit: pairing, pane rects, the separator, pane-local coordinates (see `doc/split.md`) |

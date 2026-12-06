@@ -378,7 +378,7 @@ static void t7_47_menu_entries_need_viewable_media(void)
     }
 
     expect(!test_ui_bar_control_enabled(SLOT_ZOOMFIT), "the zoom button is live for a failed load");
-    expect(test_media_open_button() && IsWindowEnabled(test_media_open_button()),
+    expect(test_media_open_button(media_overlay()) && IsWindowEnabled(test_media_open_button(media_overlay())),
            "the error view's Open Externally control is unusable");
 
     free(bad);

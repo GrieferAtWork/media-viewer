@@ -1,7 +1,6 @@
 #include "definc.h"
 //
 
-#include "media.h"
 #include "media_overlay.h"
 
 #include <string.h>
@@ -19,43 +18,49 @@
    buffer at the origin and size of the area they cover.
    -------------------------------------------------------------------------- */
 
-/* The button is a real window, so a handle is only usable while the window it
-   belongs to still exists. */
-static HWND g_open_btn = NULL;
-
-void media_hide_open_button(void)
+MediaOverlay* media_overlay_create(void)
 {
-    if (g_open_btn && IsWindow(g_open_btn)) ShowWindow(g_open_btn, SW_HIDE);
+    MediaOverlay* overlay = (MediaOverlay*)heap_alloc_zero(sizeof(MediaOverlay));
+    return overlay;
 }
 
-HWND test_media_open_button(void) { return g_open_btn; }
-
-static void ensure_open_button(void)
+void media_overlay_destroy(MediaOverlay* overlay)
 {
-    if (g_open_btn) {
-        if (IsWindow(g_open_btn)) return;
-        g_open_btn = NULL;   /* the parent window is gone: the handle is dead */
+    if (!overlay) return;
+    if (overlay->_open_externally_button && IsWindow(overlay->_open_externally_button))
+        DestroyWindow(overlay->_open_externally_button);
+    overlay->_open_externally_button = NULL;
+    free(overlay);
+}
+
+void media_overlay_hide_open_button(MediaOverlay* overlay)
+{
+    if (!overlay) return;
+    if (overlay->_open_externally_button && IsWindow(overlay->_open_externally_button))
+        ShowWindow(overlay->_open_externally_button, SW_HIDE);
+}
+
+/* The button is a real window, so a handle is only usable while the window it
+   belongs to still exists. */
+static void ensure_open_button(MediaOverlay* overlay, HWND parent)
+{
+    if (overlay->_open_externally_button) {
+        if (IsWindow(overlay->_open_externally_button)) return;
+        overlay->_open_externally_button = NULL;   /* the parent window is gone */
     }
 
-    HWND parent = window_handle();
     if (!parent) return;
 
     /* The id is the command itself, tagged as a menu id: a click on this button
        dispatches CMD_OPEN_EXTERNALLY through the same path as a menu entry. */
-    g_open_btn = CreateWindowExW(0, L"BUTTON", L"Open Externally",
-                                 WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-                                 0, 0, 1, 1, parent,
-                                 (HMENU)(UINT_PTR)(MENU_COMMAND_BASE + CMD_OPEN_EXTERNALLY),
-                                 NULL, NULL);
-    if (!g_open_btn)
+    overlay->_open_externally_button = CreateWindowExW(0, L"BUTTON", L"Open Externally",
+                                                       WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+                                                       0, 0, 1, 1, parent,
+                                                       (HMENU)(UINT_PTR)(MENU_COMMAND_BASE + CMD_OPEN_EXTERNALLY),
+                                                       NULL, NULL);
+    if (!overlay->_open_externally_button)
         util_set_error("could not create the open-externally control (error %lu)",
                        (unsigned long)GetLastError());
-}
-
-void media_overlays_shutdown(void)
-{
-    if (g_open_btn && IsWindow(g_open_btn)) DestroyWindow(g_open_btn);
-    g_open_btn = NULL;
 }
 
 typedef struct TextLine { int start; int end; } TextLine;
@@ -127,13 +132,16 @@ static int wrap_lines(const wchar_t* wide, int len, HDC dc, int max_width, TextL
     return n;
 }
 
-void media_draw_error_view(HDC dc, int area_w, int area_h, int ox, int oy)
+void media_overlay_draw_error(MediaOverlay* overlay, HDC dc, int area_w, int area_h,
+                              int ox, int oy, const char* error_text, HWND parent)
 {
+    if (!overlay || !error_text) return;
+
     const Config* c = config();
     int dpi  = (int)window_dpi();
     int pad  = dpi_scale(c->bar_pad, dpi);
 
-    wchar_t* wide = wide_from_utf8(media_error_text());
+    wchar_t* wide = wide_from_utf8(error_text);
     if (!wide) return;
 
     int len = (int)wcslen(wide);
@@ -190,11 +198,12 @@ void media_draw_error_view(HDC dc, int area_w, int area_h, int ox, int oy)
     if (button_top + bh > area_h) button_top = area_h - bh;
     if (button_top < 0) button_top = 0;
 
-    ensure_open_button();
-    if (g_open_btn && IsWindow(g_open_btn)) {
-        SendMessageW(g_open_btn, WM_SETFONT, (WPARAM)render_text_font(), TRUE);
-        ShowWindow(g_open_btn, SW_SHOW);
-        SetWindowPos(g_open_btn, NULL, (area_w - bw) / 2, button_top, bw, bh, SWP_NOZORDER);
+    ensure_open_button(overlay, parent);
+    if (overlay->_open_externally_button && IsWindow(overlay->_open_externally_button)) {
+        HWND btn = overlay->_open_externally_button;
+        SendMessageW(btn, WM_SETFONT, (WPARAM)render_text_font(), TRUE);
+        ShowWindow(btn, SW_SHOW);
+        SetWindowPos(btn, NULL, (area_w - bw) / 2, button_top, bw, bh, SWP_NOZORDER);
     }
 
     SelectClipRgn(dc, NULL);
@@ -216,7 +225,7 @@ void media_overlay_shadow_rgb(int* r, int* g, int* b)
 }
 
 /* The shadow sits one device pixel down and to the right of the glyphs. */
-void media_draw_loading_overlay(HDC dc, int area_w, int area_h, int ox, int oy)
+void media_overlay_draw_loading(HDC dc, int area_w, int area_h, int ox, int oy)
 {
     const Config* c = config();
     static const wchar_t text[] = L"Loading...";
@@ -242,4 +251,9 @@ void media_draw_loading_overlay(HDC dc, int area_w, int area_h, int ox, int oy)
     SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
     TextOutW(dc, x, y, text, len);
     SelectClipRgn(dc, NULL);
+}
+
+HWND test_media_open_button(const MediaOverlay* overlay)
+{
+    return overlay ? overlay->_open_externally_button : NULL;
 }

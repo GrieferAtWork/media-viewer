@@ -438,8 +438,8 @@ static void t4_11_corrupt_file_reports_library_message(void)
     int rows = test_ink_extent(f, 0, f->h, &left, &right);
     expect(rows >= 0 && right > left, "the error text is not drawn (ink columns %d..%d)", left, right);
 
-    expect(test_media_open_button() != NULL, "the error view has no Open Externally control");
-    expect(test_ui_control_is_shown(test_media_open_button()), "the Open Externally control is hidden for a failed load");
+    expect(test_media_open_button(media_overlay()) != NULL, "the error view has no Open Externally control");
+    expect(test_ui_control_is_shown(test_media_open_button(media_overlay())), "the Open Externally control is hidden for a failed load");
 
     test_close_scene(f);
 
@@ -557,7 +557,7 @@ static void t4_13_open_externally_control(void)
     Frame* f = test_scene("truncated.png", 640, 480);
     char* path = fixture_path("truncated.png");
 
-    expect(test_ui_click_button(test_media_open_button()), "the Open Externally control could not be clicked");
+    expect(test_ui_click_button(test_media_open_button(media_overlay())), "the Open Externally control could not be clicked");
 
     const char* opened = test_last_open();
     expect(opened && strcmp(opened, path) == 0,
@@ -569,9 +569,9 @@ static void t4_13_open_externally_control(void)
        hidden control cannot be clicked. */
     media_clear();
     Frame* good = test_scene("seed8.png", 640, 480);
-    expect(!test_ui_control_is_shown(test_media_open_button()),
+    expect(!test_ui_control_is_shown(test_media_open_button(media_overlay())),
            "the Open Externally control is shown for a media item that decoded");
-    expect(!test_ui_click_button(test_media_open_button()), "a hidden control can still be clicked");
+    expect(!test_ui_click_button(test_media_open_button(media_overlay())), "a hidden control can still be clicked");
     expect(strcmp(test_last_open(), path) == 0, "clicking a hidden control opened something");
 
     free(path);
@@ -737,6 +737,42 @@ static void t4_29_non_ascii_name_decodes(void)
     free(name);
 }
 
+/* --------------------------------------- T4.30 an overlay owns its own button */
+
+static void t4_30_two_overlays_own_their_own_buttons(void)
+{
+    HWND parent = window_handle();
+    expect(parent != NULL, "no window to attach an overlay to");
+
+    HDC dc = CreateCompatibleDC(NULL);
+    HBITMAP bmp = CreateCompatibleBitmap(dc, 200, 120);
+    SelectObject(dc, bmp);
+
+    MediaOverlay* a = media_overlay_create();
+    MediaOverlay* b = media_overlay_create();
+    expect(a && b, "an overlay could not be created");
+
+    media_overlay_draw_error(a, dc, 200, 120, 0, 0, "the first item failed", parent);
+    media_overlay_draw_error(b, dc, 200, 120, 0, 0, "the second item failed", parent);
+
+    HWND btn_a = test_media_open_button(a);
+    HWND btn_b = test_media_open_button(b);
+    expect(btn_a && btn_b, "a drawn error view has no Open Externally control");
+    expect(btn_a != btn_b, "two overlays share one control");
+    expect(test_ui_control_is_shown(btn_a) && test_ui_control_is_shown(btn_b),
+           "a drawn error view left its control hidden");
+
+    media_overlay_hide_open_button(a);
+    expect(!test_ui_control_is_shown(btn_a), "hiding an overlay left its control shown");
+    expect(test_ui_control_is_shown(btn_b), "hiding one overlay hid the other's control");
+
+    media_overlay_destroy(a);
+    media_overlay_destroy(b);
+    expect(!IsWindow(btn_a) && !IsWindow(btn_b), "a destroyed overlay left its control alive");
+
+    DeleteObject(bmp);
+    DeleteDC(dc);
+}
 const Test phase4_tests[] = {
     { "T4.1", "the bmp fixture decodes pixel-for-pixel", t4_1_bmp_decodes_pixel_exact },
     { "T4.2", "jpeg macroblocks survive the round trip", t4_2_jpeg_macroblocks_survive },
@@ -756,5 +792,6 @@ const Test phase4_tests[] = {
     { "T4.25", "a grayscale JPEG expands to a gray triple", t4_25_grayscale_jpeg_expands_to_gray },
     { "T4.26", "a CMYK JPEG scales its primaries by the key", t4_26_cmyk_jpeg_applies_its_key },
     { "T4.29", "a file name with non-ASCII characters decodes", t4_29_non_ascii_name_decodes },
+    { "T4.30", "each overlay owns its own Open Externally control", t4_30_two_overlays_own_their_own_buttons },
     { NULL, NULL, NULL },   /* end of table */
 };

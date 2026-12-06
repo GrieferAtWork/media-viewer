@@ -83,6 +83,11 @@ static TextView* g_textview = NULL;
    initializes it and every transform call is made on it. */
 static Transform g_view;
 
+/* The media area's overlays: the loading text and the error view with its
+   button. This module owns the object: media_init creates it and media_shutdown
+   destroys it. */
+static MediaOverlay* g_overlay = NULL;
+
 /* A raster-per-paint item (SVG): the handler keeps the parsed geometry and each
    paint rasterizes the region it shows. `g_vec_raster` is the scratch it paints
    from - one buffer, the size of the media area. */
@@ -197,9 +202,11 @@ void media_textview_clear_focus(void)
 void media_init(void)
 {
     transform_init(&g_view);
+    g_overlay = media_overlay_create();
 }
 
-Transform* media_view(void) { return &g_view; }
+Transform* media_view(void)     { return &g_view; }
+MediaOverlay* media_overlay(void) { return g_overlay; }
 
 void media_clear(void)
 {
@@ -225,7 +232,7 @@ void media_clear(void)
     g_preview = false;
     g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
 
-    media_hide_open_button();
+    media_overlay_hide_open_button(g_overlay);
     note_window_title(NULL);
 }
 
@@ -537,7 +544,7 @@ static bool composite_vector(HDC dc, unsigned char* dst, int world_w, int world_
     /* The pane has no area: there is nothing to rasterize. */
     if (pane->w <= 0 || pane->h <= 0) {
         g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
-        media_hide_open_button();
+        media_overlay_hide_open_button(g_overlay);
         return true;
     }
 
@@ -567,7 +574,9 @@ static bool composite_vector(HDC dc, unsigned char* dst, int world_w, int world_
     } else {
         error_set(&g_error, "%s", util_last_error());
         g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
-        media_draw_error_view(dc, pane->w, pane->h, vx + pane->x, vy + pane->y);
+        media_overlay_draw_error(g_overlay, dc, pane->w, pane->h,
+                                 vx + pane->x, vy + pane->y,
+                                 media_error_text(), window_handle());
         return true;
     }
 
@@ -578,8 +587,8 @@ static bool composite_vector(HDC dc, unsigned char* dst, int world_w, int world_
         g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
     }
 
-    if (loading) media_draw_loading_overlay(dc, pane->w, pane->h, vx + pane->x, vy + pane->y);
-    media_hide_open_button();
+    if (loading) media_overlay_draw_loading(dc, pane->w, pane->h, vx + pane->x, vy + pane->y);
+    media_overlay_hide_open_button(g_overlay);
     return true;
 }
 
@@ -642,10 +651,10 @@ bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
         paint_area_background(vb, world_w, client_w, area_h, 0, 0, 0, 0, c);
         textview_layout(g_textview, 0, 0, client_w, area_h);
 
-        if (loading) media_draw_loading_overlay(dc, client_w, area_h, vx, vy);
+        if (loading) media_overlay_draw_loading(dc, client_w, area_h, vx, vy);
 
         g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
-        media_hide_open_button();
+        media_overlay_hide_open_button(g_overlay);
         return true;
     }
 
@@ -660,19 +669,21 @@ bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
 
         if (loading) {
             /* No pixels yet: the overlay covers the media pane. */
-            media_draw_loading_overlay(dc, pane.w, pane.h, vx + pane.x, vy + pane.y);
+            media_overlay_draw_loading(dc, pane.w, pane.h, vx + pane.x, vy + pane.y);
             g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
-            media_hide_open_button();
+            media_overlay_hide_open_button(g_overlay);
             return true;
         }
 
         if (media_error_text()[0]) {
-            media_draw_error_view(dc, pane.w, pane.h, vx + pane.x, vy + pane.y);
+            media_overlay_draw_error(g_overlay, dc, pane.w, pane.h,
+                                 vx + pane.x, vy + pane.y,
+                                 media_error_text(), window_handle());
             g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
             return true;
         }
 
-        media_hide_open_button();
+        media_overlay_hide_open_button(g_overlay);
         return false;
     }
 
@@ -803,9 +814,9 @@ bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
         g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
     }
 
-    if (loading) media_draw_loading_overlay(dc, pane.w, pane.h, vx + pane.x, vy + pane.y);
+    if (loading) media_overlay_draw_loading(dc, pane.w, pane.h, vx + pane.x, vy + pane.y);
 
-    media_hide_open_button();
+    media_overlay_hide_open_button(g_overlay);
     return true;
 }
 
@@ -819,6 +830,6 @@ void media_shutdown(void)
     g_queued_media = NULL;
 
     media_clear();
-    media_overlays_shutdown();
+    media_overlay_destroy(g_overlay);   /* the button goes with the item */
     split_shutdown();
 }
