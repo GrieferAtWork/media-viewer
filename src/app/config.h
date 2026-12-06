@@ -101,6 +101,8 @@ typedef struct Config {
     bool loop_vieworder;
     bool loop_videos;
     bool loop_animations;
+    int  video_decode_ahead_ms;           /* milliseconds of video the decoder
+                                             keeps ready: 10..60000             */
     bool pan_beyond_edges;            /* the media may be dragged out of the area   */
     bool pan_invert;                  /* pan commands move the media the other way  */
     bool preload_prev;

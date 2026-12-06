@@ -24,20 +24,10 @@ disagree, the doc is wrong.
 | `watch.md` | Change watch: one watch per directory, per-file registrations and callbacks, manager hashing, notification filter and action mapping, overlapped read, race-free stop, window reaction | `watch.c`, `watch.h`, `window.c`, `media.c` |
 | `textview.md` | Text pane: caller-supplied storage (`textview_init`/`textview_fini`), `TextDoc`, `apply_style()` as the single styling point, layout and visibility, focus rule, input hand-back, own window procedure, forwarded system messages, Scintilla class registration lock, self-test observables | `textview.c`, `textview.h`, `media.c`, `window.c`, `build.bat` |
 | `anim.md` | Animation playback: opaque refcounted `Anim` per animated item, streamed vs. full frame residency, loader-thread pump, clock, loop counting, frame stepping and seeking | `anim.c`, `clock.c` |
+| `ffmpeg.md` | Runtime FFmpeg binding: lazy `LoadLibrary` of the five modules beside the exe, the complete `LibFFmpeg` entry-point table, `ffmpeg_error_text`, `ffmpeg_open_decoder`, the include/include-dyn header pair | `ffmpeg.c`, `ffmpeg.h`, `src/external/FFmpeg` |
+| `video.md` | Video playback: a video's own decoder thread, decode lookahead, frame stamps and the frame ring, PCM to the XAudio2 sink, clock, seeking, looping, shutdown | `video.c`, `video_audio.c` |
 | `media-fixtures.md` | Self-test media: seed-derived pixel formulae, fixture files (shape, writer, which test uses them), lossy-JPEG tolerance, `fixture_decode_rgba()` | `tests/fixtures.c`, `tests/fixtures_gif.c`, `tests/fixtures_apng.c`, `tests/fixtures_ico.c` |
 | `selftest.md` | Test-ID catalogue: what each test proves, grouped by phase | `tests/*.c` |
 | `leak-detection.md` | Debug heap tracking: call-site attribution macros, `dbg_*` allocators, CRT setup, reading a leak dump, adding an attributed helper | `definc.h`, `util.h`, `util.c`, `main.c`, `build.bat` |
 | `perf-tracing.md` | `perf_trace`: `--perf-log`, line format, log location, thread safety | `util.h`, `util.c`, `main.c` |
 | `tools.md` | Text-file conventions (UTF-8, no BOM, LF, trailing newline), pre-commit normalization hook, double-encoding repair script | `tools/git-normalize/*`, `.gitattributes` |
-
-Newcomer order: `object.md` → `harness.md` → `rendering.md` → `icons.md` →
-`config.md` → `mediatype.md` → `loader.md` → `loaderthread.md` → `vieworder.md` →
-`decoders.md` → `transform.md` → `touchpad.md` → `scale.md` → `media.md` →
-`textview.md` → `split.md` → `watch.md` → `anim.md` → `media-fixtures.md` →
-`leak-detection.md` → `perf-tracing.md`.
-
-Tool notes live with the tools:
-`src/tools/ffmpeg-poc/doc/ffmpeg-poc.md` (FFmpeg playback POC, generated
-function-pointer headers under `src/external/FFmpeg/include-dyn`),
-`src/tools/loader-api-mock/doc/design.md` (decode interface design: entry points,
-ownership, cancellation, UI-thread/loader-thread split).

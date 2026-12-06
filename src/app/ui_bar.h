@@ -92,6 +92,7 @@ int ui_bar_composite_band(UIBar* bar, int client_w, int client_h);
 void ui_bar_repaint(UIBar* bar);               /* force controls to redraw           */
 
 bool  ui_bar_has_audio(UIBar* bar);          /* true when the media carries an audio track */
+void  ui_bar_media_has_audio(UIBar* bar, bool has_audio);  /* the media on screen: audio or not */
 
 /* A new media item: the seek thumb starts at the first frame. */
 void  ui_bar_restart_play_state(UIBar* bar);

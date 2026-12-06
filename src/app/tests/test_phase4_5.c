@@ -832,7 +832,7 @@ static void t4_24_the_media_item_carries_what_its_handler_reported(Window* win)
     path = fixture_path("clip.mp4");
     test_render_load(window_render(win), path);
     expect(!media_has_pixels(render_media(window_render(win))), "the video handler produced pixels");
-    expect(strstr(media_error_text(render_media(window_render(win))), "ffmpeg") != NULL,
+    expect(strstr(media_error_text(render_media(window_render(win))), "FFmpeg") != NULL,
            "the video error text is \"%s\"", media_error_text(render_media(window_render(win))));
     free(path);
 

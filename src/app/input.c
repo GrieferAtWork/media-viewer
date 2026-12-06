@@ -143,6 +143,7 @@ void input_execute_command(Window* win, Command cmd)
     Media* item = render_media(window_render(win));
     Transform* view = item ? media_view(item) : NULL;
     Anim* anim = item ? media_anim(item) : NULL;
+    Video* video = item ? media_video(item) : NULL;
 
     switch (cmd) {
         case CMD_TOGGLE_FULLSCREEN: window_toggle_fullscreen(win); break;
@@ -223,10 +224,12 @@ void input_execute_command(Window* win, Command cmd)
             ui_bar_toggle_play_pause(window_bar(win));
             break;
         case CMD_PREV_FRAME:
-            if (anim) anim_step(anim, -1);
+            if (anim)   anim_step(anim, -1);
+            else if (video) video_step_frame(video, -1);
             break;
         case CMD_NEXT_FRAME:
-            if (anim) anim_step(anim, 1);
+            if (anim)   anim_step(anim, 1);
+            else if (video) video_step_frame(video, 1);
             break;
         case CMD_VOLUME_UP:
             ui_bar_volume_step(window_bar(win), UI_BAR_VOLUME_STEP);

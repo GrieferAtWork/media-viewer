@@ -126,7 +126,8 @@ static void set_pair(MediaSplit* s, const char* a, const char* b, bool restart)
                 /* The side the cursor leaves behind keeps painting its pane. */
                 release(i ? s->_prev_b : s->_prev_a);
                 if (i) s->_prev_b = old; else s->_prev_a = old;
-                loader_abandon(media_loader(old));
+                LoaderThread* retired_loader = media_loader(old);
+                if (retired_loader) loader_abandon(retired_loader);
             } else {
                 /* A pane the new unit does not have, and everything behind it, go
                    with the unit they came from. */
@@ -535,7 +536,12 @@ void test_split_wait_loaded(MediaSplit* split)
         Media* m = sides[i];
         if (!m) continue;
         test_media_wait_loaded(m, 4000);
-        while (test_loader_pending_stages(media_loader(m)) > 0) media_poll(m);
+        LoaderThread* loader = media_loader(m);
+        if (loader) {
+            while (test_loader_pending_stages(loader) > 0) media_poll(m);
+        } else {
+            media_poll(m);   /* a video has no stages: its state is applied here */
+        }
     }
 }
 

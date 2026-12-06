@@ -8,6 +8,7 @@
 #include "mediatype.h"
 #include "loaderthread.h"
 #include "anim.h"
+#include "video.h"
 #include "textview.h"
 #include "transform.h"
 #include "media_overlay.h"
@@ -63,6 +64,10 @@ MediaRefine*    media_refine(Media* media);   /* the cell cache and the queued
    caller must release with anim_release. */
 Anim*           media_anim(Media* media);           // [lock]
 Anim*           media_anim_ref(Media* media);       // [lock]
+
+/* The playback object of a video item, NULL for every other kind. media.c owns
+   it: it comes up with the item and goes with it. */
+Video*          media_video(Media* media);
 
 /* The frame shown by an animation changed: the caches keyed on its pixels are
    stale and the window is repainted. */

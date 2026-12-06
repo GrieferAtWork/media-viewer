@@ -76,6 +76,8 @@ typedef struct LoaderThread {
     struct Media*    _media;                           /* [1..1] [const] the item this thread decodes */
     Window*          _owner_window;                    /* [1..1] [const] the window the nudges go to  */
     char*            _path;                            /* [1..1] [const] [owned] the one file this loader decodes */
+    MediaProbe       _probe;                           /* [owned] the sniff the item made on that file: its
+                                                      open handle is the decoder's                          */
     struct LoaderWorker* _worker;                      /* [0..1] [valid_if(_thread_is_up)] the
                                                       worker running this loader: handed back to
                                                       the pool at fini, not owned here      */
@@ -109,12 +111,14 @@ typedef struct LoaderThread {
 } LoaderThread;
 
 /* Prepare the loader the caller owns and start its worker decoding `path` for
-   `media`. false when the events or the thread can't be created (reason in the
-   calling thread's last-error slot). fini stops the worker, releases everything
-   the object holds and hands the worker back to the pool; it never frees the
-   object. */
+   `media`. `probe` is the sniff the item already made on that file: the loader
+   takes it over (the caller must not free it), and its open handle is the one the
+   decoder reads - a file is never opened twice. false when the events or the
+   thread can't be created (reason in the calling thread's last-error slot). fini
+   stops the worker, releases everything the object holds and hands the worker back
+   to the pool; it never frees the object. */
 bool loader_thread_init(LoaderThread* loader, struct Media* media,
-                        Window* owner_window, const char* path);
+                        Window* owner_window, const char* path, MediaProbe* probe);
 void loader_thread_fini(LoaderThread* loader);
 
 /* Empty the worker pool (every parked worker exits, is joined and freed). */

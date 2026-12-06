@@ -389,12 +389,16 @@ static void preview_sink(void* cookie, Image* thumb)
     SetEvent(c->loader->_state_event);
 }
 
-/* Decode one file on the calling thread: probe, route, open, load, take frame 0.
-   The stage owns whatever the decode produced; a bad file's stage carries the
-   handler's description. Return: 1 pixels, 0 error, -1 cancelled. */
-static int decode_media(const char* path, MediaStage* out,
+/* Decode one file on the calling thread: route, open, load, take frame 0. The
+   probe is the item's own sniff of the file and its open handle: the file is not
+   opened again here. The stage owns whatever the decode produced; a bad file's
+   stage carries the handler's description. Return: 1 pixels, 0 error, -1 cancelled. */
+static int decode_media(const char* path, MediaProbe* probe, MediaStage* out,
                         CancelCheckFn cancel, void* cancel_cookie, bool publish_preview)
 {
+    app_assert(path != NULL);
+    app_assert(probe != NULL);
+
     memset(out, 0, sizeof(*out));
     image_init(&out->pixels);
 
@@ -404,24 +408,22 @@ static int decode_media(const char* path, MediaStage* out,
     }
     out->path = heap_strdup(path);
 
-    MediaProbe probe;
-    memset(&probe, 0, sizeof(probe));
-    if (!mediatype_probe_file(path, &probe)) {
-        out->error = heap_strdup(mediatype_error_text(&probe));
-        mediatype_probe_free(&probe);
+    /* The sniff failed: the file could not be read, and its probe says why. */
+    if (!probe->stream) {
+        out->error = heap_strdup(mediatype_error_text(probe));
         return 0;
     }
 
-    out->format = probe.format;
-    out->kind   = probe.kind;
-    out->loader = loader_find_format(probe.format);
+    out->format = probe->format;
+    out->kind   = probe->kind;
+    out->loader = loader_find_format(probe->format);
 
     int result = 0;
 
     /* A text media is read through the same stream every decoder uses. */
     if (loader_is_text(out->loader)) {
         ByteSource src;
-        if (!source_open(&probe, &src)) {
+        if (!source_open(probe, &src)) {
             out->error = heap_format("could not read \"%s\": %s",
                                      path_basename(path), util_last_error());
         } else {
@@ -435,10 +437,10 @@ static int decode_media(const char* path, MediaStage* out,
         }
     } else if (!out->loader) {
         out->error = heap_format("no media handler covers %s (\"%s\")",
-                                 mediatype_format_name(probe.format), path_basename(path));
+                                 mediatype_format_name(probe->format), path_basename(path));
     } else if (!loader_decoder_ready(out->loader)) {
         out->error = heap_format("%s has no decoder yet (handler %s)",
-                                 mediatype_format_name(probe.format), out->loader->name);
+                                 mediatype_format_name(probe->format), out->loader->name);
     } else {
         LoaderOptions opts;
         opts.stream_frames = true;
@@ -454,7 +456,7 @@ static int decode_media(const char* path, MediaStage* out,
            and the decoder releases it. */
         LoadStatus st = LOAD_ERROR;
         ByteSource src;
-        if (!source_open(&probe, &src)) {
+        if (!source_open(probe, &src)) {
             out->error = heap_format("could not read \"%s\": %s",
                                      path_basename(path), util_last_error());
         } else {
@@ -525,7 +527,8 @@ static int decode_media(const char* path, MediaStage* out,
         }
     }
 
-    mediatype_probe_free(&probe);
+    /* The decode is finished with the file: its handle and its sniff are released. */
+    mediatype_probe_free(probe);
 
     if (result == -1) {
         image_clear(&out->pixels);
@@ -548,7 +551,7 @@ static void loader_thread_body(LoaderThread* loader)
     SetEvent(loader->_state_event);
 
     MediaStage stage;
-    int st = decode_media(loader->_path, &stage, decode_cancel, &cookie, true);
+    int st = decode_media(loader->_path, &loader->_probe, &stage, decode_cancel, &cookie, true);
 
     AcquireSRWLockExclusive(&loader->_lock);
     if (st < 0) {
@@ -589,13 +592,14 @@ static void loader_thread_body(LoaderThread* loader)
 /* ----------------------------------------------------------- entry points */
 
 bool loader_thread_init(LoaderThread* loader, struct Media* media,
-                        Window* owner_window, const char* path)   // [lock]
+                        Window* owner_window, const char* path, MediaProbe* probe)   // [lock]
 {
     app_assert(loader != NULL);
     app_assert(media != NULL);
     app_assert(owner_window != NULL);
     app_assert(path != NULL);
     app_assert(path[0] != '\0');
+    app_assert(probe != NULL);
 
     memset(loader, 0, sizeof(LoaderThread));
     InitializeSRWLock(&loader->_lock);
@@ -603,6 +607,10 @@ bool loader_thread_init(LoaderThread* loader, struct Media* media,
     loader->_owner_window = owner_window;
     loader->_path   = heap_strdup(path);
     if (!loader->_path) { util_set_error("loader_thread_init: out of memory"); return false; }
+
+    /* The sniff and its open handle move in: the worker reads the file through it. */
+    loader->_probe = *probe;
+    memset(probe, 0, sizeof(*probe));
 
     QueryPerformanceFrequency(&loader->_qpc_frequency);
     for (int i = 0; i < LOADER_STAGE_QUEUE; ++i) image_init(&loader->_stage_queue[i].pixels);
@@ -655,6 +663,10 @@ void loader_thread_fini(LoaderThread* loader)                                 //
     if (loader->_state_event)       CloseHandle(loader->_state_event);
     if (loader->_finished_event)    CloseHandle(loader->_finished_event);
     if (loader->_first_frame_event) CloseHandle(loader->_first_frame_event);
+
+    /* The decode released the probe it was given; a loader that never decoded
+       still holds it. */
+    mediatype_probe_free(&loader->_probe);
 
     free(loader->_path);
     DBG_memset(loader, sizeof(LoaderThread));
@@ -782,7 +794,12 @@ bool test_loader_wait_pool_empty(int timeout_ms)                     // [lock]
 bool test_loader_decode_now(const char* path, MediaStage* out)
 {
     app_assert(out != NULL);
-    return decode_media(path, out, NULL, NULL, false) == 1;
+
+    MediaProbe probe;
+    memset(&probe, 0, sizeof(probe));
+    mediatype_probe_file(path, &probe);      /* decode_media frees the probe, whatever
+                                                the sniff found                          */
+    return decode_media(path, &probe, out, NULL, NULL, false) == 1;
 }
 
 DWORD test_loader_thread_id(LoaderThread* loader)                             // [lock]

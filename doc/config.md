@@ -89,6 +89,7 @@ An int that doesn't fit in `int` and an empty string are rejected with a warning
 | `upscale-image` / `upscale-animation` / `upscale-video` | `nearest` | nearest, linear | reject |
 | `downscale-image` | `linear` | nearest, linear | reject |
 | `downscale-animation` / `downscale-video` | `nearest` | nearest, linear | reject |
+| `video-decode-ahead` | 250 | 10..60000 (ms) | clamp |
 | `loop-vieworder` / `loop-videos` / `loop-animations` | true | bool | reject |
 | `pan-beyond-edges` | true | bool | reject |
 | `pan-invert` | false | bool | reject |

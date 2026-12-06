@@ -40,5 +40,7 @@ if not exist "%EXE%" (
 rem  Run inside out\ so a stray relative path lands in the build output, not the repo.
 cd /d "%ROOT%out"
 
+"%EXE%" --preload-ffmpeg-dlls
+
 "%EXE%" --selftest %RUN_ARGS%
 exit /b %errorlevel%

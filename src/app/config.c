@@ -81,6 +81,7 @@ static const KeyDef g_keys[] = {
     {"downscale-animation",   K_ENUM,   "nearest", OFF(downscale_animation),0, 1, true, false, {"nearest", "linear"}, 2},
     {"upscale-video",         K_ENUM,   "nearest", OFF(upscale_video),    0, 1, true, false, {"nearest", "linear"}, 2},
     {"downscale-video",       K_ENUM,   "nearest", OFF(downscale_video),  0, 1, true, false, {"nearest", "linear"}, 2},
+    {"video-decode-ahead",    K_INT,    "250",     OFF(video_decode_ahead_ms), 10, 60000, true, true, {NULL}, 0},
     {"loop-vieworder",        K_BOOL,   "true",    OFF(loop_vieworder),   0, 0,     false, false, {NULL}, 0},
     {"loop-videos",           K_BOOL,   "true",    OFF(loop_videos),      0, 0,     false, false, {NULL}, 0},
     {"loop-animations",       K_BOOL,   "true",    OFF(loop_animations),  0, 0,     false, false, {NULL}, 0},

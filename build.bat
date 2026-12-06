@@ -74,10 +74,14 @@ if errorlevel 1 (
     exit /b 1
 )
 
+rem FFmpeg is never linked: only its headers are read. include-dyn is NOT on the
+rem path - its headers share the real ones' names and are included by path.
+set FFINCLUDE=/I"%FF%\include"
+
 if %DBG% equ 1 (
-    set CLFLAGS=/nologo /W3 /TC /c /Zi /utf-8 /D_CRT_SECURE_NO_WARNINGS /MTd /D_DEBUG
+    set CLFLAGS=/nologo /W3 /TC /c /Zi /utf-8 /D_CRT_SECURE_NO_WARNINGS /MTd /D_DEBUG !FFINCLUDE!
 ) else (
-    set CLFLAGS=/nologo /W3 /TC /c /O2 /Zi /utf-8 /D_CRT_SECURE_NO_WARNINGS
+    set CLFLAGS=/nologo /W3 /TC /c /O2 /Zi /utf-8 /D_CRT_SECURE_NO_WARNINGS !FFINCLUDE!
 )
 rem --dist has no self-test suite: it compiles away and its sources are skipped below.
 if %NOTESTS% equ 1 set CLFLAGS=!CLFLAGS! /DWITHOUT_TESTS

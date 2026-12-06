@@ -2,6 +2,7 @@
 
 #include "cli.h"
 #include "util.h"
+#include "ffmpeg.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,6 +21,7 @@ void cli_print_usage(void)
 #endif // !WITHOUT_TESTS
     printf("  --vo-seed=<file>           build the view-order from <file> (one absolute path per line)\n");
     printf("  --vo-seed-and-delete=<file> the same, and delete <file> after it has been read\n");
+    printf("  --preload-ffmpeg-dlls      load the FFmpeg DLLs and exit: warms the OS link cache\n");
 }
 
 /* quiet: no message is printed, for callers (the self-test) that check the
@@ -84,6 +86,9 @@ bool cli_init(int argc, char** argv, CliOptions* out, bool quiet)
             free(out->vo_seed_file);
             out->vo_seed_file    = heap_strdup(a + 10);
             out->vo_seed_delete  = false;
+        } else if (strcmp(a, "--preload-ffmpeg-dlls") == 0) {
+            ffmpeg_require();
+            exit(0); // Don't care about leaks here - windows'll clean everything up
         } else if (a[0] == '-') {
             if (!quiet) {
                 printf("unknown option: %s\n", a);

@@ -65,14 +65,22 @@ static void slider_set(UIBarControl* c, int min, int max, int pos)
 
     if (c->_configured && c->_min == min && c->_max == max && c->_pos == pos) return;
 
+    int old_min = c->_configured ? c->_min : 0;
+    int old_max = c->_configured ? c->_max : 0;
+
     c->_min = min;
     c->_max = max;
     c->_pos = pos;
 
-    if (!c->_hwnd) return;
-
-    SendMessageW(c->_hwnd, TBM_SETRANGE, FALSE, MAKELONG(min, max));
-    SendMessageW(c->_hwnd, TBM_SETPOS,   TRUE,  (LPARAM)pos);
+    if (c->_hwnd) {
+        /* The range widens before it narrows: a track bar rejects a minimum
+           above its current maximum, and the other way round. */
+        if (min < old_min) SendMessageW(c->_hwnd, TBM_SETRANGEMIN, TRUE, (LPARAM)min);
+        if (max > old_max) SendMessageW(c->_hwnd, TBM_SETRANGEMAX, TRUE, (LPARAM)max);
+        if (min > old_min) SendMessageW(c->_hwnd, TBM_SETRANGEMIN, TRUE, (LPARAM)min);
+        if (max < old_max) SendMessageW(c->_hwnd, TBM_SETRANGEMAX, TRUE, (LPARAM)max);
+        SendMessageW(c->_hwnd, TBM_SETPOS,   TRUE, (LPARAM)pos);
+    }
 
     c->_configured = true;
 }
@@ -92,12 +100,26 @@ static bool config_allows_bar(const UIBar* bar)
     }
 }
 
+/* The playback object of the media on screen, NULL when there is none or it is
+   not a video. */
+static Video* bar_video(UIBar* bar)
+{
+    Media* item = render_media(window_render(bar->_owner_window));
+    return item ? media_video(item) : NULL;
+}
+
 bool ui_bar_is_visible(UIBar* bar)
 {
     return bar->_master_visible && config_allows_bar(bar);
 }
 
 bool ui_bar_has_audio(UIBar* bar) { return bar->_media_has_audio; }
+
+void ui_bar_media_has_audio(UIBar* bar, bool has_audio)
+{
+    app_assert(bar != NULL);
+    bar->_media_has_audio = has_audio;
+}
 
 /* A new item starts its seek bar at the first frame. */
 void ui_bar_restart_play_state(UIBar* bar)
@@ -150,23 +172,38 @@ bool ui_bar_playing(UIBar* bar)
             Anim* anim = media_anim(item);
             return anim && anim_playing(anim);
         }
-        case KIND_VIDEO: return false;   /* video playback is not implemented */
+        case KIND_VIDEO: {
+            Video* video = media_video(item);
+            return video && video_playing(video);
+        }
         default:        return false;   /* text, stills, nothing loaded      */
     }
 }
 
-/* Only animated media whose frames end can be played or paused: a still image
-   has no state to change, and a frame that never ends cannot be started. */
+/* Only media whose frames can be started and stopped is playable. */
 bool ui_bar_playable(UIBar* bar)
 {
     Media* item = render_media(window_render(bar->_owner_window));
-    return item && media_is_animated(item) && anim_playable(media_anim(item));
+    if (!item) return false;
+
+    Video* video = media_video(item);
+    if (video) return video_ready(video) && !video_failed(video);
+
+    return media_is_animated(item) && anim_playable(media_anim(item));
 }
 
 bool ui_bar_toggle_play_pause(UIBar* bar)
 {
     if (!ui_bar_playable(bar)) return false;
-    Anim* anim = media_anim(render_media(window_render(bar->_owner_window)));
+
+    Media* item = render_media(window_render(bar->_owner_window));
+    Video* video = media_video(item);
+    if (video) {
+        video_toggle(video);
+        return video_playing(video);
+    }
+
+    Anim* anim = media_anim(item);
     anim_toggle(anim);
     return anim_playing(anim);
 }
@@ -178,6 +215,14 @@ void ui_bar_set_seek_range(UIBar* bar, int min_pos, int max_pos)
 
     UIBarControl* s = &bar->_controls[SLOT_SEEK];
     slider_set(s, min_pos, max_pos, s->_pos);
+
+    /* A video's range counts milliseconds: a line is a tenth of a second, a page
+       a whole one. An animation's range counts frames, where the default of 1
+       already fits. */
+    if (s->_hwnd && bar_video(bar)) {
+        SendMessageW(s->_hwnd, TBM_SETLINESIZE, TRUE, 100);
+        SendMessageW(s->_hwnd, TBM_SETPAGESIZE, TRUE, 1000);
+    }
 }
 
 void ui_bar_set_seek(UIBar* bar, int pos)
@@ -192,6 +237,10 @@ void ui_bar_set_volume(UIBar* bar, int percent)     /* 0..100 */
     if (percent > 100) percent = 100;
     bar->_volume_muted = false;   /* an adjusted level is audible again */
     slider_set(&bar->_controls[SLOT_VOLUME], 0, 100, percent);
+
+    /* The media on screen hears it, when it has sound. */
+    Video* video = bar_video(bar);
+    if (video) video_set_volume(video, percent);
 }
 
 /* Discrete volume actions: a step moves the thumb by UI_BAR_VOLUME_STEP percent,
@@ -206,7 +255,12 @@ int ui_bar_volume_step(UIBar* bar, int delta_percent)
 int ui_bar_toggle_mute(UIBar* bar)
 {
     bar->_volume_muted = !bar->_volume_muted;
-    return ui_bar_effective_volume(bar);
+    int level = ui_bar_effective_volume(bar);
+
+    Video* video = bar_video(bar);
+    if (video) video_set_volume(video, level);
+
+    return level;
 }
 
 int  ui_bar_volume(UIBar* bar)             { return bar->_controls[SLOT_VOLUME]._pos; }
@@ -625,26 +679,35 @@ static LRESULT CALLBACK bar_slider_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
    restores the play state the drag interrupted.
    -------------------------------------------------------------------------- */
 
+/* A video seek counts milliseconds, an animation seek counts frames. */
+static void seek_media(Video* video, Anim* anim, int position)
+{
+    if (video) video_seek(video, position);
+    else       anim_seek(anim, position);
+}
+
 bool ui_bar_seek_scroll(UIBar* bar, int request, int position)
 {
     UIBarControl* s = &bar->_controls[SLOT_SEEK];
     Media* item = render_media(window_render(bar->_owner_window));
-    Anim* anim = item ? media_anim(item) : NULL;
-    if (!anim) return false;
+    Video* video = item ? media_video(item) : NULL;
+    Anim* anim = video ? NULL : media_anim(item);
+    if (!video && !anim) return false;
 
     switch (request) {
         /* The pointer dragged the thumb: the code carries the thumb position. */
         case TB_THUMBTRACK:
             if (!bar->_seek_dragging) {
                 bar->_seek_dragging     = true;
-                bar->_seek_drag_playing = anim_playing(anim);
-                anim_set_playing(anim, false);
+                bar->_seek_drag_playing = video ? video_playing(video) : anim_playing(anim);
+                if (video) video_set_playing(video, false);
+                else       anim_set_playing(anim, false);
             }
-            anim_seek(anim, position);
+            seek_media(video, anim, position);
             return true;
 
         case TB_THUMBPOSITION:
-            anim_seek(anim, position);
+            seek_media(video, anim, position);
             return true;
 
         /* Line, page, Home and End are applied by the control itself: the
@@ -655,13 +718,14 @@ bool ui_bar_seek_scroll(UIBar* bar, int request, int position)
         case TB_PAGEDOWN:
         case TB_TOP:
         case TB_BOTTOM:
-            anim_seek(anim, (int)SendMessageW(s->_hwnd, TBM_GETPOS, 0, 0));
+            seek_media(video, anim, (int)SendMessageW(s->_hwnd, TBM_GETPOS, 0, 0));
             return true;
 
         case TB_ENDTRACK:
             if (bar->_seek_dragging) {
                 bar->_seek_dragging = false;
-                anim_set_playing(anim, bar->_seek_drag_playing);
+                if (video) video_set_playing(video, bar->_seek_drag_playing);
+                else       anim_set_playing(anim, bar->_seek_drag_playing);
             }
             SetFocus(window_handle(bar->_owner_window));   /* the keyboard shortcuts live there */
             return true;

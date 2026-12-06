@@ -34,9 +34,11 @@
 
 struct Media {
     Window*             _owner_window;    /* [1..1] [const] the window the item is shown in */
-    LoaderThread        _loader;          /* [1..1] [owned] the thread that decodes this item */
+    LoaderThread        _loader;          /* [owned] [valid_if(_has_loader)] the thread that decodes this item */
+    bool                _has_loader;      /* _loader is prepared: a video item has no loader thread at all */
 
-    Image               _pixels;          /* [owned] the pixels currently displayed         */
+    Image               _pixels;          /* the pixels currently displayed: this item's own
+                                           buffer, or _video's frame while _video is set      */
     char*               _error;           /* [0..1] [owned] why the item has no pixels      */
     char*               _path;            /* [0..1] [owned] the file the pixels came from   */
     WatchHandle*        _watch;           /* [0..1] [owned] this item's file registered in the window's
@@ -50,6 +52,9 @@ struct Media {
                                            0 while the count is unknown                    */
     int                 _loops;           /* 0 = forever, 1 = once, N = N passes           */
     bool                _preview;         /* on-screen pixels came from a preview          */
+
+    Video*              _video;           /* [0..1] [owned] playback of a video item; the
+                                           displayed pixels are a view of its frame          */
 
     int                 _rect_x0, _rect_y0;  /* on-screen rect of the media, all zero
                                               while nothing is displayed                   */
@@ -131,7 +136,15 @@ static void media_clear(Media* m)   // [lock]
     /* A pane belongs to the item that filled it. */
     if (m->_kind == KIND_TEXT) textview_fini(&m->_textview);
 
-    image_clear(&m->_pixels);
+    /* A video item's pixels belong to its playback object; a frame buffer of a
+       decoded still belongs to the item. */
+    if (m->_video) {
+        video_destroy(m->_video);
+        m->_video = NULL;
+        image_init(&m->_pixels);
+    } else {
+        image_clear(&m->_pixels);
+    }
     image_clear(&m->_vec_raster);
     if (m->_vec_ctx) {
         if (m->_handler) m->_handler->close(m->_vec_ctx);
@@ -177,10 +190,28 @@ Media* media_create(Window* owner_window, const char* path)
         m->_watch = watch_manager_add(window_change_manager(owner_window), path,
                                       media_watch_notice, m);
 
-    if (!loader_thread_init(&m->_loader, m, owner_window, path)) {
+    /* A video is decoded by its own thread, never by a loader thread: the type
+       sniff decides who serves the file. */
+    MediaProbe probe;
+    memset(&probe, 0, sizeof(probe));
+    if (mediatype_probe_file(path, &probe) && probe.kind == KIND_VIDEO) {
+        m->_kind   = KIND_VIDEO;
+        m->_format = probe.format;
+        m->_path   = heap_strdup(path);
+        mediatype_probe_free(&probe);
+
+        m->_video = video_create(owner_window, path);
+        if (!m->_video) m->_error = heap_strdup(util_last_error());
+        return m;
+    }
+
+    /* The loader takes the sniff over: its open handle is the decoder's. */
+    if (!loader_thread_init(&m->_loader, m, owner_window, path, &probe)) {
+        mediatype_probe_free(&probe);
         media_destroy(m);
         return NULL;
     }
+    m->_has_loader = true;
 
     return m;
 }
@@ -189,7 +220,7 @@ void media_destroy(Media* media)
 {
     app_assert(media != NULL);
 
-    loader_thread_fini(&media->_loader);   /* the decode stops before the item goes */
+    if (media->_has_loader) loader_thread_fini(&media->_loader);  /* the decode stops before the item goes */
     if (media->_watch) {                   /* its file stops being watched          */
         watch_manager_remove(window_change_manager(media->_owner_window), media->_watch);
         media->_watch = NULL;
@@ -223,8 +254,9 @@ bool media_item_present(Media* m)
 }
 
 /* A handler walks frames only if it can; the frame count of a file the loader
-   cannot seek is discovered while it is read, so it starts at 0. */
-bool media_is_animated(Media* m) { app_assert(m != NULL); return media_anim(m) != NULL; }
+   cannot seek is discovered while it is read, so it starts at 0. A video always
+   has successive frames. */
+bool media_is_animated(Media* m) { app_assert(m != NULL); return media_anim(m) != NULL || m->_video != NULL; }
 bool media_is_vector(Media* m)   { app_assert(m != NULL); return m->_vec_ctx != NULL; }
 
 Transform*      media_view(Media* m)      { app_assert(m != NULL); return &m->_view; }
@@ -239,7 +271,7 @@ void media_inherit_view(Media* m, const Media* replaced)
     m->_inherited = true;
 }
 MediaOverlay*   media_overlay(Media* m)   { app_assert(m != NULL); return &m->_overlay; }
-LoaderThread*   media_loader(Media* m)    { app_assert(m != NULL); return &m->_loader; }
+LoaderThread*   media_loader(Media* m)    { app_assert(m != NULL); return m->_has_loader ? &m->_loader : NULL; }
 TextView*       media_textview(Media* m)  { app_assert(m != NULL); return m->_kind == KIND_TEXT ? &m->_textview : NULL; }
 MediaRefine*    media_refine(Media* m)    { app_assert(m != NULL); return &m->_refine; }
 
@@ -264,6 +296,8 @@ Anim* media_anim_ref(Media* m)   // [lock]
     ReleaseSRWLockExclusive(&m->_anim_lock);
     return anim;
 }
+
+Video* media_video(Media* m)   { app_assert(m != NULL); return m->_video; }
 
 void media_scene_reset(Media* m) { app_assert(m != NULL); m->_scene_valid = false; }
 
@@ -340,6 +374,28 @@ bool media_poll(Media* m)
 {
     app_assert(m != NULL);
     bool changed = false;
+
+    if (m->_video) {
+        /* A video has no stages: its decoder thread publishes a state and fills
+           the frame buffer the composite reads. */
+        if (video_failed(m->_video) && error_get(m->_error)[0] == 0) {
+            error_set(&m->_error, "%s", video_error(m->_video));
+            media_scene_reset(m);
+            return true;
+        }
+        if (video_harvest(m->_video)) {
+            const Image* frame = video_frame(m->_video);
+            if (frame) {
+                m->_pixels = *frame;    /* a view: the pixels belong to the video */
+                media_frame_changed(m);
+            }
+            changed = true;
+        }
+        return changed;
+    }
+
+    if (!m->_has_loader) return false;    /* a video whose decoder never came up has no stages */
+
     MediaStage stage;
 
     while (loader_take_stage(&m->_loader, &stage)) {
@@ -361,6 +417,7 @@ bool media_poll(Media* m)
 bool media_overlay_wanted(Media* m)
 {
     app_assert(m != NULL);
+    if (!m->_has_loader) return false;   /* no decode in flight: nothing to overlay */
     if (!loader_overlay_armed(&m->_loader)) return false;
     if (m->_preview && loader_running(&m->_loader)) return false;
     return true;
@@ -600,6 +657,10 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
 
     ScaleKernel kernel = scale_method_for(c, source, im->w, im->h, view.dw, view.dh);
 
+    /* A video frame is scaled by this thread with the nearest kernel: the decoder
+       hands out frames at source size and the pre-scale is not implemented yet. */
+    if (m->_video) kernel = KERNEL_NEAREST;
+
     /* Averaging source pixels is the only step slow enough to be worth painting
        the nearest sample now and the exact average afterwards. The cell grid is
        never bigger than the media it came from. */
@@ -745,12 +806,16 @@ void test_media_display_rect(Media* m, int* x0, int* y0, int* x1, int* y1)
 bool test_media_wait_loaded(Media* m, int timeout_ms)
 {
     app_assert(m != NULL);
+    if (m->_video) return test_video_wait_terminal(m->_video, timeout_ms);
+    if (!m->_has_loader) return true;    /* the item is terminal: it carries its error text */
     return test_loader_wait_terminal(&m->_loader, timeout_ms);
 }
 
 bool test_media_loading(Media* m)
 {
     app_assert(m != NULL);
+    if (m->_video) return !video_ready(m->_video) && !video_failed(m->_video);
+    if (!m->_has_loader) return false;
     return !loader_idle(&m->_loader);
 }
 
