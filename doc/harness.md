@@ -25,6 +25,10 @@ from Explorer. `main` calls `util_attach_console()` (`src/app/util.c`) before th
 harness runs, which attaches the spawning process's console when none was
 inherited; without one, the report simply goes nowhere.
 
+Arguments are split from the **wide** command line (`command_line_split(GetCommandLineW(), &argc)`,
+`src/app/util.c`) into heap-allocated UTF-8 strings: the CRT's `argv` is ANSI, so a
+file name with non-ASCII characters would otherwise arrive as `?`.
+
 In self-test mode the window is never `ShowWindow`'d; `ui_invalidate()` still
 composites and blits, so captures and clicks behave exactly as in normal mode.
 

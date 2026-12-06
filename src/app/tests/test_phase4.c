@@ -711,6 +711,45 @@ static void t4_26_cmyk_jpeg_applies_its_key(void)
     expect_flat_blocks(im, 8);
 }
 
+/* ---------------- T4.29 a file name with non-ASCII characters decodes */
+
+static void t4_29_non_ascii_name_decodes(void)
+{
+    config_reset();
+
+    char*  name  = heap_dup_w(L"\u30AA\u30F3\u25CB.png");   /* unicode name */
+    char*  path  = fixture_path(name);
+    char*  seed  = fixture_path("seed8.png");
+    size_t len   = 0;
+    char*  bytes = heap_read_file(seed, &len);
+    expect(bytes != NULL && len > 0, "the seed fixture could not be read: %s",
+           util_last_error());
+    expect(heap_write_file(path, bytes, len),
+           "could not write the unicode-named fixture: %s", util_last_error());
+    free(bytes); free(seed);
+
+    expect(media_load(path), "the unicode-named PNG did not decode: %s",
+           media_error_text());
+    const Image* im = media_image();
+    expect(im != NULL && im->w == 8 && im->h == 8, "the unicode-named PNG decoded as %dx%d",
+           im ? im->w : 0, im ? im->h : 0);
+    if (im) {
+        for (int y = 0; y < 8; ++y) {
+            for (int x = 0; x < 8; ++x) {
+                int er, eg, eb, ea, r, g, b, a;
+                fixture_expected_pixel(1, x, y, &er, &eg, &eb, &ea);
+                image_px(im, x, y, &r, &g, &b, &a);
+                expect(r == er && g == eg && b == eb && a == ea,
+                       "pixel (%d,%d) is %d,%d,%d,%d; the fixture has %d,%d,%d,%d",
+                       x, y, r, g, b, a, er, eg, eb, ea);
+            }
+        }
+    }
+    media_clear();
+    free(path);
+    free(name);
+}
+
 const Test phase4_tests[] = {
     { "T4.1", "the bmp fixture decodes pixel-for-pixel", t4_1_bmp_decodes_pixel_exact },
     { "T4.2", "jpeg macroblocks survive the round trip", t4_2_jpeg_macroblocks_survive },
@@ -729,5 +768,6 @@ const Test phase4_tests[] = {
     { "T4.15", "wrapped error text stays inside the media area", t4_15_error_text_stays_inside_the_media_area },
     { "T4.25", "a grayscale JPEG expands to a gray triple", t4_25_grayscale_jpeg_expands_to_gray },
     { "T4.26", "a CMYK JPEG scales its primaries by the key", t4_26_cmyk_jpeg_applies_its_key },
+    { "T4.29", "a file name with non-ASCII characters decodes", t4_29_non_ascii_name_decodes },
     { NULL, NULL, NULL },   /* end of table */
 };

@@ -456,8 +456,8 @@ bool mediatype_probe_file(const char* path, MediaProbe* out)
         out->format    = FMT_UNKNOWN;
         out->kind      = KIND_UNKNOWN;
         out->header.rule = "the file could not be read";
-        out->detail    = heap_format("could not read '%s': %s",
-                                     path, util_last_error());
+        /* The reader's message already names the file. */
+        out->detail    = heap_strdup(util_last_error());
         out->allowed   = false;
         return false;
     }

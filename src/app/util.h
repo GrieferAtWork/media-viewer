@@ -68,6 +68,12 @@ char* heap_read_file_head_dbg(const char* path, size_t max_bytes, size_t* out_le
 #define heap_read_file_head(p, max, out_len) heap_read_file_head_dbg(p, max, out_len LEAK_DBG__HERE)
 bool  heap_write_file(const char* path, const void* data, size_t len);
 
+/* Split a wide command line (GetCommandLineW()) into heap-allocated UTF-8
+   arguments. The CRT's argv is ANSI: non-ASCII characters in a file name are
+   lost there. NULL on failure; the caller frees with command_line_split_free. */
+char** command_line_split(const wchar_t* cmdline, int* out_argc);
+void   command_line_split_free(char** args, int argc);
+
 /* Opens a file for reading from a UTF-8 path. NULL on failure; the message is in
    the calling thread's last-error slot. */
 FILE* file_open_read(const char* path);

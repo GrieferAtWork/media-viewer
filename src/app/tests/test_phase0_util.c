@@ -562,6 +562,37 @@ static void t0_21_dpi_scale(void)
            "a large logical size at 300 dpi scaled to %d", dpi_scale(100000000, 300));
 }
 
+/* -------------------------------------------------------------- T0.22 */
+
+static void t0_22_command_line_split(void)
+{
+    /* The quoted name holds characters that no ANSI code page can carry. */
+    static const wchar_t* cmdline =
+        L"image-viewer.exe \"\u30AA\u30F3\u25CB.png\" --selftest";
+
+    int argc = 0;
+    char** args = command_line_split(cmdline, &argc);
+    expect(args != NULL, "command_line_split returned NULL: %s", util_last_error());
+    expect(argc == 3, "the command line split into %d arguments", argc);
+
+    if (args && argc == 3) {
+        char* want = heap_dup_w(L"\u30AA\u30F3\u25CB.png");
+        expect(strcmp(args[1], want) == 0,
+               "the unicode argument came back as '%s', not '%s'",
+               args[1] ? args[1] : "(null)", want);
+
+        wchar_t* back = wide_from_utf8(args[1]);
+        expect(back != NULL && wcscmp(back, L"\u30AA\u30F3\u25CB.png") == 0,
+               "the UTF-8 argument widens back to '%s'", back ? back : L"(null)");
+
+        expect(strcmp(args[2], "--selftest") == 0,
+               "the option after the quoted name is '%s'", args[2]);
+        free(want);
+        free(back);
+    }
+    command_line_split_free(args, argc);
+}
+
 const Test phase0_util_tests[] = {
     { "T0.10", "growable buffer",              t0_10_growable_buffer },
     { "T0.11", "raw heap blocks, 0-size cases", t0_11_heap_blocks },
@@ -575,5 +606,6 @@ const Test phase0_util_tests[] = {
     { "T0.19", "per-owner error slots",         t0_19_error_slots },
     { "T0.20", "last error is per thread",      t0_20_thread_local_last_error },
     { "T0.21", "dpi_scale",                     t0_21_dpi_scale },
+    { "T0.22", "wide command line split",       t0_22_command_line_split },
     { NULL, NULL, NULL },   /* end of table */
 };

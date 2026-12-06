@@ -36,6 +36,16 @@ static bool detail_contains(const MediaProbe* p, const char* needle)
     return d != NULL && strstr(d, needle) != NULL;
 }
 
+/* How often the error text mentions the needle. */
+static int detail_count(const MediaProbe* p, const char* needle)
+{
+    const char* d = mediatype_error_text(p);
+    int n = 0;
+    if (!d) return 0;
+    while ((d = strstr(d, needle)) != NULL) { ++n; d += strlen(needle); }
+    return n;
+}
+
 /* mediatype_detect zero-initialises the probe, so a probe reused for a second
    detection must be freed first; this helper keeps that discipline explicit. */
 static void reprobe(MediaProbe* p, const char* path,
@@ -784,6 +794,11 @@ static void t3_10_unreadable_file(void)
            "a failed probe claims %s", mediatype_format_name(p.format));
     expect(detail_contains(&p, "could not read"),
            "the failed probe describes nothing: %s", mediatype_error_text(&p));
+    /* The reason is a single sentence: the file name appears once, not once
+       per layer of the read. */
+    expect(detail_count(&p, "does_not_exist.png") == 1,
+           "the failure names the file %d times: %s",
+           detail_count(&p, "does_not_exist.png"), mediatype_error_text(&p));
     mediatype_probe_free(&p);
     free(missing);
 
@@ -869,6 +884,48 @@ static void t3_11_binary_signature_gate(void)
     mediatype_probe_free(&p);
 }
 
+/* ---------------- T3.12 a file name with non-ASCII characters */
+
+static void t3_12_non_ascii_file_name(void)
+{
+    config_reset();
+
+    char* name = heap_dup_w(L"\u30AA\u30F3\u25CB.png");   /* unicode name */
+    expect(name != NULL, "could not build the unicode fixture name");
+
+    /* A copy of an existing fixture, written under the unicode name. */
+    char* path      = fixture_path(name);
+    char* seed_path = fixture_path("seed8.png");
+    size_t len = 0;
+    char*  seed = heap_read_file(seed_path, &len);
+    expect(seed != NULL && len > 0, "the seed fixture could not be read: %s",
+           util_last_error());
+    expect(heap_write_file(path, seed, len),
+           "could not write the unicode-named fixture: %s", util_last_error());
+    free(seed);
+    free(seed_path);
+
+    MediaProbe p = {0};
+    expect(mediatype_probe_file(path, &p),
+           "the unicode-named PNG could not be probed: %s", util_last_error());
+    expect(p.format == FMT_PNG && p.kind == KIND_IMAGE,
+           "the unicode-named PNG probed as %s", mediatype_format_name(p.format));
+    mediatype_probe_free(&p);
+
+    /* The same name with a file that is not there: the reason quotes it once,
+       in its UTF-8 spelling. */
+    char* absent_name = heap_dup_w(L"\u30AA\u30F3\u25CB-missing.png");
+    char* absent      = heap_join_path(selftest_media_dir(), absent_name);
+    expect(!mediatype_probe_file(absent, &p),
+          "probing a missing unicode-named file reported success");
+    expect(detail_count(&p, absent_name) == 1,
+           "the failure names the file %d times: %s",
+           detail_count(&p, absent_name), mediatype_error_text(&p));
+    mediatype_probe_free(&p);
+
+    free(name); free(path); free(absent_name); free(absent);
+}
+
 const Test phase3_tests[] = {
     { "T3.1", "every supported format's magic is detected", t3_1_magic_table },
     { "T3.2", "the header beats the extension", t3_2_header_beats_extension },
@@ -881,5 +938,6 @@ const Test phase3_tests[] = {
     { "T3.9", "text encodings are all detected as text", t3_9_text_encodings },
     { "T3.10", "an unreadable file is reported, not crashed on", t3_10_unreadable_file },
     { "T3.11", "a binary magic needs a non-text byte in the head", t3_11_binary_signature_gate },
+    { "T3.12", "a file name with non-ASCII characters", t3_12_non_ascii_file_name },
     { NULL, NULL, NULL },   /* end of table */
 };

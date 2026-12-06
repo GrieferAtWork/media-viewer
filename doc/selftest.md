@@ -8,11 +8,11 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | Phase | IDs | What they cover |
 |---|---|---|
 | 0 | T0.1 – T0.9 | the harness itself: negative probe, window/capture, config seam, fixtures, determinism, time budget, input injection, clock and stubs, dynamic buffers |
-| 0 | T0.10 – T0.21 | the utility layer (`src/app/util.c`): buffers, raw heap blocks, string duplication and UTF-8/wide conversion, formatted allocation, path helpers, module directory, file write/read, `file_open_read`, error slots, `dpi_scale` |
+| 0 | T0.10 – T0.22 | the utility layer (`src/app/util.c`): buffers, raw heap blocks, string duplication and UTF-8/wide conversion, formatted allocation, path helpers, module directory, file write/read, `file_open_read`, error slots, `dpi_scale`, the wide command line |
 | 1 | T1.1 – T1.17 | config defaults, `.ini` parsing, clamping, warnings, bindings, remembered geometry, window recreation without leaks, config locking |
 | 2 | T2.1 – T2.16 | window shell: client size, background, flicker-free commit, fullscreen, DPI scaling, bar visibility, status text, closed-window controls |
-| 3 | T3.1 – T3.11 | format detection from headers and extensions, category filtering, loader routing |
-| 4 | T4.1 – T4.28 | still-image decoders (bmp/jpeg/png/tga/ppm/pgm/psd), alpha and 16-bit, error reporting, decode lifecycle, cancellation, frame-0 ownership |
+| 3 | T3.1 – T3.12 | format detection from headers and extensions, category filtering, loader routing, file names with non-ASCII characters |
+| 4 | T4.1 – T4.29 | still-image decoders (bmp/jpeg/png/tga/ppm/pgm/psd), alpha and 16-bit, error reporting, decode lifecycle, cancellation, frame-0 ownership |
 | 4.5 | T4.16 – T4.28 | the loader interface: open/load/first/next/seek/raster lifecycle, the thumbnail sink |
 | 5 | T5.1 – T5.13 | asynchronous loading: previews, the "Loading..." overlay, keeping the previous media, cancellation on navigation, reentrancy |
 | 6 | T6.1 – T6.35 | zoom/pan as exact rationals, the resampling kernels, checkerboard, refinement passes, capture/pan behaviour |
@@ -34,6 +34,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T0.19 | each `char*` slot holds its own message, a second `error_set` replaces it, `error_clear` empties it (twice is safe), `error_get` on an empty slot reads as `""`, and long messages are not truncated |
 | T0.20 | the last error is per thread: a helper thread's `util_set_error` does not change the main thread's, and `util_thread_shutdown` releases the slot of the thread that calls it |
 | T0.21 | `dpi_scale` scales by `logical * dpi / 96` (integer truncation), handles 0 dpi, a negative logical size and a 100000000 x 300 product that would overflow 32 bits |
+| T0.22 | `command_line_split` splits a wide command line into UTF-8 arguments: a quoted name made of non-ASCII code points survives intact and widens back to the same characters |
 
 ## Phase 7 in detail
 

@@ -140,6 +140,30 @@ wchar_t* wide_from_utf8_dbg(const char* s LEAK_DBG__PARAMS)
     return out;
 }
 
+/* Split a wide command line into heap-allocated UTF-8 arguments. */
+char** command_line_split(const wchar_t* cmdline, int* out_argc)
+{
+    int argc = 0;
+    wchar_t** wide = CommandLineToArgvW(cmdline ? cmdline : L"", &argc);
+    if (!wide) return NULL;
+
+    char** args = (char**)heap_alloc_zero((size_t)argc * sizeof(char*));
+    if (!args) { LocalFree(wide); return NULL; }
+
+    for (int i = 0; i < argc; ++i) args[i] = heap_dup_w(wide[i]);
+    LocalFree(wide);
+
+    *out_argc = argc;
+    return args;
+}
+
+void command_line_split_free(char** args, int argc)
+{
+    if (!args) return;
+    for (int i = 0; i < argc; ++i) free(args[i]);
+    free(args);
+}
+
 /* Formatted allocation of the exact length: vsnprintf reports the size it
    would have written, so the buffer is allocated once and never truncated. */
 char* heap_format_v_dbg(LEAK_DBG_PARAMS_ const char* fmt, va_list ap)
@@ -230,7 +254,7 @@ static char* read_file_bounded_dbg(const char* path, size_t max_bytes,
                            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     free(wpath);
     if (h == INVALID_HANDLE_VALUE) {
-        util_set_error("could not open '%s' (error %lu)", path, GetLastError());
+        util_set_error("could not read '%s' (error %lu)", path, GetLastError());
         return NULL;
     }
 

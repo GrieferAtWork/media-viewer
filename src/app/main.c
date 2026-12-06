@@ -81,7 +81,7 @@ static void shutdown_all(void)
     perf_trace_close();       /* flush and release the perf log */
 }
 
-static int run_selftest(bool list, int phase, const char* only)
+static int run_selftest(bool list, int phase, char* only)
 {
     int rc = 3;
 
@@ -96,6 +96,7 @@ static int run_selftest(bool list, int phase, const char* only)
 
         if (list) {
             test_list();
+            free(only);
             shutdown_all();
             return 0;
         }
@@ -103,12 +104,14 @@ static int run_selftest(bool list, int phase, const char* only)
         if (!window_create()) {
             printf("could not create the window: %s\n", util_last_error());
             fflush(stdout);
+            free(only);
             shutdown_all();
             return 1;
         }
 
         fixtures_prepare();
         rc = test_run_all(phase, only);
+        free(only);
 
         shutdown_all();
 
@@ -133,13 +136,13 @@ static int run_selftest(bool list, int phase, const char* only)
     return rc;
 }
 
-int main(int argc, char** argv)
+int main(void)
 {
     bool selftest = false;
     bool list     = false;
     int  phase    = -1;
-    const char* only = NULL;
-    const char* initial_file = NULL;
+    char* only         = NULL;   /* heap: released by run_selftest */
+    char* initial_file = NULL;   /* heap: released once the media is queued */
 
     /* The perf clock is anchored before anything else runs, so a trace reports
        the time since this process really started. */
@@ -151,22 +154,38 @@ int main(int argc, char** argv)
        from a command prompt), attach it so the report is visible. */
     util_attach_console();
 
+    /* The wide command line: the CRT's argv is ANSI, so a file name with
+       non-ASCII characters would arrive as '?'. */
+    int    argc  = 0;
+    char** argv  = command_line_split(GetCommandLineW(), &argc);
+    if (!argv) { printf("could not read the command line\n"); return 2; }
+
     for (int i = 1; i < argc; ++i) {
         const char* a = argv[i];
+        if (!a) continue;
 
         if (strcmp(a, "--selftest") == 0) {
             selftest = true;
         } else if (strcmp(a, "--list") == 0) {
             list = true;
         } else if (strcmp(a, "--only") == 0) {
-            if (i + 1 >= argc) { printf("--only needs a test id\n"); return 2; }
-            only = argv[++i];
+            if (i + 1 >= argc) {
+                printf("--only needs a test id\n");
+                command_line_split_free(argv, argc);
+                return 2;
+            }
+            only = heap_strdup(argv[++i]);
         } else if (strcmp(a, "--phase") == 0) {
-            if (i + 1 >= argc) { printf("--phase needs a number\n"); return 2; }
+            if (i + 1 >= argc) {
+                printf("--phase needs a number\n");
+                command_line_split_free(argv, argc);
+                return 2;
+            }
             char* end = NULL;
             long p = strtol(argv[++i], &end, 10);
             if (!end || *end != '\0' || p < 0) {
                 printf("invalid phase: %s\n", argv[i]);
+                command_line_split_free(argv, argc);
                 return 2;
             }
             phase = (int)p;
@@ -175,11 +194,15 @@ int main(int argc, char** argv)
         } else if (a[0] == '-') {
             printf("unknown option: %s\n", a);
             print_usage();
+            command_line_split_free(argv, argc);
             return 2;
         } else {
-            initial_file = a;
+            initial_file = heap_strdup(a);
         }
     }
+
+    /* Every path above is a copy: the argument strings are no longer needed. */
+    command_line_split_free(argv, argc);
 
     if (selftest) return run_selftest(list, phase, only);
 
@@ -203,6 +226,7 @@ int main(int argc, char** argv)
         vo_seed(alone, 1, initial_file);
         render_set_status_text(initial_file);
         media_load_request(initial_file);  /* decoded on the loader thread       */
+        free(initial_file);
     }
 
     ui_invalidate();

@@ -98,8 +98,10 @@ NULL for a probe built by `mediatype_detect()` and is what the error view shows.
 When `mediatype_probe_file()` cannot open or read the file, the probe is still
 filled: `format`/`kind` are `FMT_UNKNOWN` and `detail` carries the read error, so
 the failing item is described without consulting the thread-local
-`util_last_error()`. (Opening a directory is one of those failures: the head read
-uses `CreateFileW` without `FILE_FLAG_BACKUP_SEMANTICS`.)
+`util_last_error()`. That detail is the reader's own message
+(`could not read '<path>' (error <n>)`), so the path is named once. (Opening a
+directory is one of those failures: the head read uses `CreateFileW` without
+`FILE_FLAG_BACKUP_SEMANTICS`.)
 
 A probe is short-lived - built for one item and one filtering decision, then
 freed. `allowed` is therefore a snapshot of the config at probe time; anything
