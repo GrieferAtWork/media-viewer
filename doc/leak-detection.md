@@ -53,7 +53,8 @@ Comma placement differs, hence three shapes each:
 
 `Buf`: `buf_reserve`, `buf_append`, `buf_append_str`, `buf_take` (`buf_init`/`buf_free` allocate nothing).
 Strings: `heap_strdup`, `heap_dup_n`, `heap_dup_w`, `wide_from_utf8`, `heap_format`, `heap_format_v`.
-Paths: `heap_join_path`, `heap_parent_dir`, `heap_module_dir`. `path_basename`
+Paths: `heap_join_path`, `heap_parent_dir`, `heap_module_dir`, `heap_module_name`,
+`heap_module_sidecar`. `path_basename`
 allocates nothing - it returns a pointer into the string it was handed.
 File I/O: `heap_read_file`, `heap_read_file_head` (`heap_write_file` allocates a temporary wide path via `wide_from_utf8`).
 Errors: `error_set`.

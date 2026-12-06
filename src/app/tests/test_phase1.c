@@ -851,6 +851,51 @@ static void t1_18_derived_rules_after_the_whole_file(void)
            config()->bar_height);
 }
 
+/* --------------------------------------------------------------- T1.19 */
+
+/* The default .ini is named after the exe, beside it: with a renamed exe the
+   file the app reads and writes changes name with it. */
+static void t1_19_default_ini_is_named_after_the_exe(void)
+{
+    config_set_path(NULL);                     /* back to the exe-derived default */
+    const char* path = config_path();
+    char* exe_name = heap_module_name();
+
+    expect(path && path[0], "config_path() returned nothing with the default in place");
+    expect(exe_name && exe_name[0], "heap_module_name() returned nothing");
+
+    if (path && exe_name) {
+        const char* dot = strrchr(exe_name, '.');
+        char* want_name = heap_format("%.*s.ini",
+                                      (int)(dot ? dot - exe_name : strlen(exe_name)), exe_name);
+        expect(strcmp(path_basename(path), want_name) == 0,
+               "the default .ini is named '%s', expected '%s'",
+               path_basename(path), want_name);
+        free(want_name);
+
+        char* parent  = heap_parent_dir(path);
+        char* exe_dir = heap_module_dir();
+        expect(parent && exe_dir && strcmp(parent, exe_dir) == 0,
+               "the default .ini '%s' is not next to the exe", path);
+        free(parent);
+        free(exe_dir);
+    }
+
+    /* An explicit path still wins over the default. */
+    char* custom = fixture_path("t1-19.ini");
+    config_set_path(custom);
+    expect(strcmp(config_path(), custom) == 0, "the explicit path was ignored");
+    free(custom);
+
+    /* ... and NULL restores the default again. */
+    config_set_path(NULL);
+    char* default_path = heap_module_sidecar("ini");
+    expect(config_path() && default_path && strcmp(config_path(), default_path) == 0,
+           "the default was not restored");
+    free(default_path);
+    free(exe_name);
+}
+
 /* ------------------------------------------------------------ registration */
 const Test phase1_tests[] = {
     UNIT_TEST("T1.1", "every key has the documented default", t1_1_defaults),
@@ -867,5 +912,6 @@ const Test phase1_tests[] = {
     UNIT_TEST("T1.15", "values that do not fit are rejected", t1_15_values_that_do_not_fit),
     UNIT_TEST("T1.17", "loader threads read the config through the lock", t1_17_lock_serializes_reads_and_writes),
     UNIT_TEST("T1.18", "derived rules see the whole file, not just the lines read so far", t1_18_derived_rules_after_the_whole_file),
+    UNIT_TEST("T1.19", "the default .ini name follows the exe name", t1_19_default_ini_is_named_after_the_exe),
     TEST_TABLE_END,
 };

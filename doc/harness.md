@@ -195,8 +195,8 @@ window lost capture counts as a drag, and a release with no press is not a click
 ## Configuration
 
 Every setter validates its input; a setter plus `ui_invalidate()` changes the next
-capture (`doc/config.md`). Self-test mode uses `build\selftest\config.ini`, never a real
-`media-viewer.ini`.
+capture (`doc/config.md`). Self-test mode uses `build\selftest\config.ini`, never the
+`.ini` named after the exe.
 
 ## Frame pacing
 

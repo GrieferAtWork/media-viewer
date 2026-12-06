@@ -63,8 +63,14 @@ const char* path_basename(const char* path);
 /* A name against a ';' separated list of wildcards: '*' stands for any run of
    characters, '?' for exactly one. Comparison is case-insensitive. */
 bool name_matches_patterns(const char* patterns, const char* name);
-char* heap_module_dir_dbg(LEAK_DBG_PARAMS); /* directory of media-viewer.exe */
+char* heap_module_dir_dbg(LEAK_DBG_PARAMS); /* directory of the running exe */
 #define heap_module_dir() heap_module_dir_dbg(LEAK_DBG_HERE)
+char* heap_module_name_dbg(LEAK_DBG_PARAMS); /* the exe's own file name, extension included */
+#define heap_module_name() heap_module_name_dbg(LEAK_DBG_HERE)
+/* A file next to the exe named after it: "<exe name without extension>.<ext>".
+   `ext` carries no dot. NULL when the exe path is unknown. */
+char* heap_module_sidecar_dbg(const char* ext LEAK_DBG__PARAMS);
+#define heap_module_sidecar(ext) heap_module_sidecar_dbg(ext LEAK_DBG__HERE)
 char* heap_temp_path_dbg(LEAK_DBG_PARAMS);  /* GetTempPath(): the user's temp
                                                directory, heap-allocated UTF-8,
                                                always ending in '\' */

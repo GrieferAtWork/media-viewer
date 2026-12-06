@@ -597,21 +597,17 @@ void config_reset(void)   // [lock]
     config_unlock();
 }
 
-/* The .ini path is a plain global, not part of the config model: no lock. */
+/* The .ini path is a plain global, not part of the config model: no lock.
+   With no path set, the .ini is the one named after the exe, next to it. */
 void config_set_path(const char* path)
 {
-    if (!path) return;
     free(g_path);
-    g_path = heap_strdup(path);
+    g_path = path ? heap_strdup(path) : NULL;
 }
 
 const char* config_path(void)
 {
-    if (!g_path) {
-        char* dir = heap_module_dir();
-        g_path = heap_join_path(dir ? dir : ".", "media-viewer.ini");
-        free(dir);
-    }
+    if (!g_path) g_path = heap_module_sidecar("ini");
     return g_path;
 }
 

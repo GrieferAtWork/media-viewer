@@ -10,7 +10,7 @@
    the rules that decide when either is written to the file.
    -------------------------------------------------------------------------- */
 
-extern const Test phase1_tests[];         /* T1.1 - T1.9, T1.11, T1.14, T1.15, T1.17, T1.18 */
+extern const Test phase1_tests[];         /* T1.1 - T1.9, T1.11, T1.14, T1.15, T1.17 - T1.19 */
 extern const Test phase1_window_tests[];  /* T1.10, T1.12, T1.13, T1.16 */
 
 #endif

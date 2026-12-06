@@ -688,6 +688,44 @@ static void t0_25_temp_path(void)
     free(again);
 }
 
+/* -------------------------------------------------------------- T0.26 */
+
+/* heap_module_name() and heap_module_sidecar(): the exe's own file name and a
+   file beside it named after that name. */
+static void t0_26_module_name_and_sidecar(void)
+{
+    char* name    = heap_module_name();
+    char* dir     = heap_module_dir();
+    char* sidecar = heap_module_sidecar("ini");
+
+    expect(name && name[0], "heap_module_name() returned nothing");
+    expect(dir && dir[0], "heap_module_dir() returned nothing");
+    expect(sidecar && sidecar[0], "heap_module_sidecar(\"ini\") returned nothing");
+
+    if (name && dir && sidecar) {
+        const char* dot = strrchr(name, '.');
+        expect(dot && dot[1] != '\0', "the exe name '%s' has no extension", name);
+
+        size_t stem_len = dot ? (size_t)(dot - name) : strlen(name);
+        char*  want     = heap_format("%s\\%.*s.ini", dir, (int)stem_len, name);
+        expect(strcmp(sidecar, want) == 0, "the sidecar is '%s', expected '%s'",
+               sidecar, want);
+        free(want);
+
+        char*  parent     = heap_parent_dir(sidecar);
+        expect(parent && strcmp(parent, dir) == 0,
+               "the sidecar '%s' is not in the exe's directory", sidecar);
+        free(parent);
+    }
+
+    expect(heap_module_sidecar(NULL) == NULL, "a NULL extension produced a path");
+    expect(heap_module_sidecar("")   == NULL, "an empty extension produced a path");
+
+    free(name);
+    free(dir);
+    free(sidecar);
+}
+
 const Test phase0_util_tests[] = {
     UNIT_TEST("T0.10", "growable buffer",              t0_10_growable_buffer),
     UNIT_TEST("T0.11", "raw heap blocks, 0-size cases", t0_11_heap_blocks),
@@ -705,5 +743,6 @@ const Test phase0_util_tests[] = {
     UNIT_TEST("T0.23", "path_basename is a tail, not a copy", t0_23_path_basename),
     UNIT_TEST("T0.24", "heap_absolute_path resolves a path",  t0_24_absolute_path),
     UNIT_TEST("T0.25", "heap_temp_path is the temp directory", t0_25_temp_path),
+    UNIT_TEST("T0.26", "the exe name and its .ini sidecar",    t0_26_module_name_and_sidecar),
     TEST_TABLE_END,
 };

@@ -82,7 +82,7 @@ int main(void)
 #endif // !WITHOUT_TESTS
 
     config_reset();
-    config_load();                 /* media-viewer.ini next to the exe, if present */
+    config_load();                 /* the .ini named after this exe, next to it, if present */
 
     /* The title bar names the file the viewer opened with; with no file it
        shows the message the empty media area carries. */

@@ -24,8 +24,9 @@ lock.
 
 ## File
 
-`media-viewer.ini` next to the executable (`heap_module_dir()`), unless
-`config_set_path()` overrides it; self-tests use `build\selftest\config.ini`.
+The file beside the exe named after it (`heap_module_sidecar("ini")`: the exe's
+own stem plus `.ini`), unless `config_set_path()` overrides it — passing `NULL`
+restores the exe-derived default. Self-tests use `build\selftest\config.ini`.
 Written only when dirty: `config_save()` writes once and clears the flag. The GUI
 saves at exit.
 

@@ -266,7 +266,9 @@ bool name_matches_patterns(const char* patterns, const char* name)
     return false;
 }
 
-char* heap_module_dir_dbg(LEAK_DBG_PARAMS)
+/* The running executable's own path, heap-allocated UTF-8. NULL when the OS
+   reports none. */
+static char* module_path_dbg(LEAK_DBG_PARAMS)
 {
     size_t cap = 256;
     for (;;) {
@@ -282,12 +284,47 @@ char* heap_module_dir_dbg(LEAK_DBG_PARAMS)
         }
 
         path[n] = '\0';
-        char* utf8   = heap_dup_w_dbg(path LEAK_DBG__ARGS);
-        char* parent = heap_parent_dir_dbg(utf8 LEAK_DBG__ARGS);
-        free(utf8);
+        char* utf8 = heap_dup_w_dbg(path LEAK_DBG__ARGS);
         free(path);
-        return parent;
+        return utf8;
     }
+}
+
+char* heap_module_dir_dbg(LEAK_DBG_PARAMS)
+{
+    char* path  = module_path_dbg(LEAK_DBG_ARGS);
+    char* parent = heap_parent_dir_dbg(path LEAK_DBG__ARGS);
+    free(path);
+    return parent;
+}
+
+char* heap_module_name_dbg(LEAK_DBG_PARAMS)
+{
+    char* path = module_path_dbg(LEAK_DBG_ARGS);
+    char* name = heap_strdup_dbg(path_basename(path) LEAK_DBG__ARGS);
+    free(path);
+    return name;
+}
+
+char* heap_module_sidecar_dbg(const char* ext LEAK_DBG__PARAMS)
+{
+    if (!ext || !*ext) return NULL;
+
+    char* path = module_path_dbg(LEAK_DBG_ARGS);
+    if (!path) return NULL;
+
+    const char* name = path_basename(path);
+    const char* dot  = strrchr(name, '.');
+    size_t      stem = dot ? (size_t)(dot - name) : strlen(name);
+
+    char* dir     = heap_parent_dir_dbg(path LEAK_DBG__ARGS);
+    char* file    = heap_format_dbg(LEAK_DBG_ARGS_ "%.*s.%s", (int)stem, name, ext);
+    char* sidecar = heap_join_path_dbg(dir, file LEAK_DBG__ARGS);
+
+    free(dir);
+    free(file);
+    free(path);
+    return sidecar;
 }
 
 /* The user's temp directory, as GetTempPathW reports it: heap-allocated UTF-8,

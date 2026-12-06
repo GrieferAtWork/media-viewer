@@ -10,7 +10,7 @@
    strings, paths, file I/O, error slots and DPI scaling.
    -------------------------------------------------------------------------- */
 
-extern const Test phase0_tests[];        /* T0.1 - T0.9, T0.26 */
-extern const Test phase0_util_tests[];   /* T0.10 - T0.25 */
+extern const Test phase0_tests[];        /* T0.1 - T0.9 */
+extern const Test phase0_util_tests[];   /* T0.10 - T0.26 */
 
 #endif

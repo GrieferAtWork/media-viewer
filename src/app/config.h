@@ -167,8 +167,9 @@ const Config* config(void);
 /* Restore the built-in defaults (clears warnings and the dirty flag). */
 void config_reset(void);                       // [lock]
 
-/* The .ini lives next to the executable unless a path is supplied. Neither call
-   touches the model, so neither takes the lock. */
+/* The .ini sits next to the exe, named after it. A path supplied here overrides
+   that; NULL restores the exe-derived default. Neither call touches the model,
+   so neither takes the lock. */
 const char* config_path(void);
 void        config_set_path(const char* path);
 
