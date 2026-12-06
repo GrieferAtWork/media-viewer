@@ -43,7 +43,9 @@ static const char* exception_name(DWORD code)
 
 static int exception_filter(DWORD code)
 {
-    printf("self-test aborted: exception 0x%08lx (%s)\n",
+    const char* last_test = test_current_id();
+    printf("self-test aborted at <%s>: exception 0x%08lx (%s)\n",
+           (last_test && *last_test) ? last_test : "before first test / after last test",
            (unsigned long)code, exception_name(code));
     fflush(stdout);
     return EXCEPTION_EXECUTE_HANDLER;
@@ -56,6 +58,7 @@ static void shutdown_all(void)
     ui_bar_shutdown();
     icons_shutdown();
     render_shutdown();
+    loader_pool_clear();        /* the loader threads parked in the worker pool */
     stubs_shutdown();
     config_shutdown();
     test_shutdown();
@@ -81,7 +84,7 @@ static int run_selftest(bool list, int phase, char* only, bool verbose)
         if (list) {
             test_list();
             free(only);
-        shutdown_all();
+            shutdown_all();
             return 0;
         }
 
@@ -89,7 +92,7 @@ static int run_selftest(bool list, int phase, char* only, bool verbose)
             printf("could not create the window: %s\n", util_last_error());
             fflush(stdout);
             free(only);
-        shutdown_all();
+            shutdown_all();
             return 1;
         }
 

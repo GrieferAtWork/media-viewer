@@ -308,6 +308,7 @@ static const char* zoom_button_label(void)
 {
     static char custom[32];
     const Transform* view = media_view(render_media());
+    if (!view) return "Fit";             /* nothing on screen: the button is disabled */
     switch (transform_mode(view)) {
         case ZOOM_FIT:     return "Fit";
         case ZOOM_FILL:    return "Fill";

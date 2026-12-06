@@ -10,15 +10,18 @@
 #include "vieworder.h"
 
 /* --------------------------------------------------------------------------
-   split.c - a media item and the description file of the same name beside it in
-   the view order is one unit, shown side by side: the media in one pane of the
-   media area, the description in the other. Which names count as descriptions
-   is the split-text-pattern config key; with the layout set to "none" there is
-   no unit at all.
+   split.c - the display pipeline for one view-order entry.
 
-   A MediaSplit owns the two Media objects of the unit: one decodes and paints
-   the media side, the other the description side. Each has its own loader
-   thread, so both files decode at the same time.
+   The pipeline is one media object for the item the cursor is on, plus a second
+   one for the description file of the same name directly beside it in the order:
+   the media in one pane of the media area, the description in the other. Which
+   names count as descriptions is the split-text-pattern config key; with the
+   layout set to "none" there is no unit at all.
+
+   Each side is a Media of its own, decoding its own file on its own loader
+   thread, so both files decode at the same time. The order fills in lazily, so
+   the unit is re-read on every composite pass and a side that appears or goes
+   away gets its own media object then.
 
    | state                     | means                                        |
    |---------------------------|----------------------------------------------|
@@ -26,25 +29,20 @@
    | split_has_media()         | the media pane belongs to this split         |
    | split_media_path()/text   | the two files of the unit, NULL when absent  |
    | split_rects(...)          | the two panes the media area is divided into |
-
-   The unit is re-evaluated on every composite pass: the view order fills in
-   lazily, so a pair only becomes a unit once both entries are in it.
    -------------------------------------------------------------------------- */
 
-/* One split pair. Its members belong to split.c. */
+/* One pipeline. Its members belong to split.c. */
 typedef struct MediaSplit MediaSplit;
 
-/* A split for the window `window`, reading the view order `order`: its two
-   media objects come up with it. NULL when either could not be created. */
-MediaSplit* split_create(HWND window, ViewOrder* order);
+/* The pipeline for the view-order entry `item` in the window `window`, reading
+   the order `order`: its media objects come up with it. NULL when neither side
+   could be created. */
+MediaSplit* split_create(HWND window, ViewOrder* order, const char* item);
 void        split_destroy(MediaSplit* split);
 
 /* The media object of the media side and the one of the description side. */
 Media* split_media(MediaSplit* split);
 Media* split_text_media(MediaSplit* split);
-
-/* The view-order entry the cursor is on. Starts a fresh unit for it. */
-void split_set_item(MediaSplit* split, const char* path);
 
 /* Re-read the view order for the current item. true when the unit changed. */
 bool split_refresh(MediaSplit* split);
@@ -82,17 +80,12 @@ HCURSOR split_separator_cursor(const MediaSplit* split);
 void split_media_pointer(const MediaSplit* split, int x, int y,
                          int* local_x, int* local_y);
 
-/* Queue both sides of the unit on their own loader threads. Returns the handle
-   of the media side's request, or NULL when nothing was queued. */
-LoaderThreadRequest* split_load(MediaSplit* split);
 
 /* Composite the unit: the media side inside the media pane, the description pane
    placed over its area. */
 bool split_composite(MediaSplit* split, HDC dc, unsigned char* dst, int world_w, int world_h,
                      int* view_x, int* view_y, int client_w, int client_h, int media_bottom);
 
-/* Nothing is displayed by this split: no unit, no description, no pane. */
-void split_clear(MediaSplit* split);
 
 /* The reason the description is not there, or an empty string. */
 const char* test_split_text_error(const MediaSplit* split);

@@ -11,20 +11,22 @@
 #include "anim.h"
 #include "media.h"
 
-/* The record behind a posted request. It is private to this component: callers
-   only ever pass the handle back to the functions loaderthread.h declares. */
-struct LoaderThreadRequest {
-    int                         request_id;      /* a tag, unique within one loader        */
-    int                         references;      /* the loader's plus every caller's       */
-    char*                       path;            /* the file to decode                     */
-    RequestStatus               status;
-    bool                        preview_published;  /* an embedded preview was handed over    */
-    bool                        overlay_armed;      /* the decode passed the 10 ms mark       */
-    bool                        first_frame_ready;  /* frame 0 of the media is decodable      */
-    HANDLE                      first_frame_event;  /* manual reset: set when frame 0 is ready */
-    long long                   posted_ms;          /* when the UI thread posted it           */
-    struct LoaderThreadRequest* next;               /* link in the pending queue              */
+/* ---------------------------------------------------------------- the pool
+   A worker is a thread plus the events that drive it. It sits in the pool while
+   no LoaderThread runs on it; claiming it attaches a loader and wakes it. The
+   pool never holds a worker that is in use. */
+struct LoaderWorker {
+    HANDLE            _thread;   /* [1..1] the OS thread                              */
+    HANDLE            _claim;    /* [1..1] auto-reset: a loader is attached           */
+    LoaderThread*     _loader;   /* [1..1] the loader this thread runs                */
+    bool              _quit;     /* leave the loop instead of parking back in the pool */
 };
+
+static LoaderWorker* g_pool[LOADER_WORKER_POOL];  /* parked workers        */
+static int           g_pool_count = 0;            /* how many are parked   */
+static SRWLOCK       g_pool_lock  = SRWLOCK_INIT;
+
+static void loader_thread_body(LoaderThread* loader);
 
 /* A monotonic tick reading: the overlay timer and the waits use it, never a
    wall-clock date. */
@@ -103,477 +105,189 @@ static void publish_stage(LoaderThread* loader, MediaStage* s)
     publish_stage_locked(loader, s);
     ReleaseSRWLockExclusive(&loader->_lock);
 
-    /* The nudge goes out before the event: a UI thread woken by the event must
-       already have the message in its queue, otherwise a wait-then-pump test
-       could miss the repaint the state change caused. */
     nudge_ui(loader, LOADER_NUDGE_STAGE);
     SetEvent(loader->_state_event);
 }
 
 bool loader_take_stage(LoaderThread* loader, MediaStage* out)   // [lock]
 {
-    if (!out) return false;
+    if (!loader || !out) return false;
 
     AcquireSRWLockExclusive(&loader->_lock);
-    if (!loader->_stage_count) {
+    if (loader->_stage_count == 0) {
         ReleaseSRWLockExclusive(&loader->_lock);
         memset(out, 0, sizeof(*out));
         image_init(&out->pixels);
         return false;
     }
 
-    int slot = loader->_stage_head;
-    *out = loader->_stage_queue[slot];
-    image_init(&loader->_stage_queue[slot].pixels);
-    loader->_stage_queue[slot].path      = NULL;
-    loader->_stage_queue[slot].error     = NULL;
-    loader->_stage_queue[slot].text.data = NULL;
-    loader->_stage_queue[slot].text.len  = 0;
-    loader->_stage_queue[slot].ctx       = NULL;
-    loader->_stage_head  = (loader->_stage_head + 1) % LOADER_STAGE_QUEUE;
+    *out = loader->_stage_queue[loader->_stage_head];
+    memset(&loader->_stage_queue[loader->_stage_head], 0, sizeof(MediaStage));
+    image_init(&loader->_stage_queue[loader->_stage_head].pixels);
+    loader->_stage_head = (loader->_stage_head + 1) % LOADER_STAGE_QUEUE;
     loader->_stage_count--;
     ReleaseSRWLockExclusive(&loader->_lock);
     return true;
 }
 
-int test_loader_pending_stages(LoaderThread* loader)            // [lock]
+/* ----------------------------------------------------------- the worker pool */
+
+static void worker_park_or_exit(LoaderWorker* w)
 {
-    AcquireSRWLockExclusive(&loader->_lock);
-    int n = loader->_stage_count;
-    ReleaseSRWLockExclusive(&loader->_lock);
-    return n;
+    bool parked;
+
+    AcquireSRWLockExclusive(&g_pool_lock);
+    if (g_pool_count < LOADER_WORKER_POOL) {
+        g_pool[g_pool_count++] = w;
+        parked = true;
+    } else {
+        parked = false;
+    }
+    ReleaseSRWLockExclusive(&g_pool_lock);
+
+    if (parked) return;   /* the thread waits on _claim for the next loader */
+
+    w->_quit = true;
+    SetEvent(w->_claim);
+    WaitForSingleObject(w->_thread, INFINITE);
+    CloseHandle(w->_thread);
+    CloseHandle(w->_claim);
+    free(w);
 }
 
-/* A stage of a request the UI thread abandoned never reaches the screen: the
-   item already on screen stays the current one. Caller holds loader->_lock. */
-static void discard_stages_of_locked(LoaderThread* loader, int request_id)
+/* Attach a loader to a parked worker and wake it. */
+static void worker_claim(LoaderWorker* w, LoaderThread* loader)
 {
-    MediaStage keep[LOADER_STAGE_QUEUE];
-    int n = 0;
-    for (int i = 0; i < loader->_stage_count; ++i) {
-        MediaStage* s = &loader->_stage_queue[(loader->_stage_head + i) % LOADER_STAGE_QUEUE];
-        if (s->request_id == request_id) loader_clear_stage(s);
-        else                             keep[n++] = *s;
+    w->_loader = loader;
+    SetEvent(w->_claim);
+}
+
+/* A worker thread: wait to be claimed, run that loader, then park or exit. */
+static DWORD WINAPI worker_loop(LPVOID arg)
+{
+    LoaderWorker* w = (LoaderWorker*)arg;
+
+    for (;;) {
+        WaitForSingleObject(w->_claim, INFINITE);
+        if (w->_quit) break;
+        loader_thread_body(w->_loader);
     }
 
-    for (int i = 0; i < LOADER_STAGE_QUEUE; ++i) {
-        image_init(&loader->_stage_queue[i].pixels);
-        loader->_stage_queue[i].path      = NULL;
-        loader->_stage_queue[i].error     = NULL;
-        loader->_stage_queue[i].text.data = NULL;
-        loader->_stage_queue[i].text.len  = 0;
-    }
-    for (int i = 0; i < n; ++i) loader->_stage_queue[i] = keep[i];
-
-    loader->_stage_head  = 0;
-    loader->_stage_count = n;
+    util_thread_shutdown();   /* this thread's last-error slot */
+    return 0;
 }
 
-/* ------------------------------------------------------------ request records */
-
-/* A record is freed when its last reference goes. The loader holds one while
-   the request is queued or running; every caller of loader_request holds one
-   until it calls loader_request_close. Caller holds loader->_lock. */
-static void request_release(LoaderThreadRequest* r)
+/* Take a worker for this loader: a parked one if the pool has one, otherwise a
+   freshly created thread. NULL when a thread could not be created. */
+static LoaderWorker* worker_take(LoaderThread* loader)
 {
-    if (--r->references == 0) {
-        if (r->first_frame_event) CloseHandle(r->first_frame_event);
-        free(r->path);
-        free(r);
-    }
-}
+    LoaderWorker* w = NULL;
 
-/* Creates a record and gives it the loader's reference. Caller holds _lock. */
-static LoaderThreadRequest* record_new(LoaderThread* loader, const char* path)
-{
-    LoaderThreadRequest* r =
-        (LoaderThreadRequest*)heap_alloc_zero(sizeof(LoaderThreadRequest));
-    if (!r) return NULL;
+    AcquireSRWLockExclusive(&g_pool_lock);
+    if (g_pool_count > 0) w = g_pool[--g_pool_count];
+    ReleaseSRWLockExclusive(&g_pool_lock);
 
-    r->path = heap_strdup(path);
-    if (!r->path) { free(r); return NULL; }
+    if (w) { worker_claim(w, loader); return w; }
 
-    r->request_id        = ++loader->_next_request_id;  /* a tag, never looked up again */
-    r->references        = 1;                           /* the queue holds it           */
-    r->status            = REQUEST_PENDING;
-    r->posted_ms         = loader_now_ms(loader);
-    r->first_frame_event = CreateEvent(NULL, TRUE, FALSE, NULL);   /* frame 0 is ready */
-    return r;
-}
+    w = (LoaderWorker*)heap_alloc_zero(sizeof(LoaderWorker));
+    if (!w) { util_set_error("worker_take: out of memory"); return NULL; }
 
-/* Caller holds loader->_lock. */
-static void push_record(LoaderThread* loader, LoaderThreadRequest* r)
-{
-    r->next = NULL;
-    if (loader->_pending_tail) loader->_pending_tail->next = r;
-    else                       loader->_pending_head = r;
-    loader->_pending_tail = r;
-}
-
-/* Caller holds loader->_lock. Every queued request is superseded by the one just
-   posted: a posted request supersedes them all. */
-static void drop_queued_locked(LoaderThread* loader)
-{
-    LoaderThreadRequest* q = loader->_pending_head;
-    loader->_pending_head = loader->_pending_tail = NULL;
-    while (q) {
-        LoaderThreadRequest* next = q->next;
-        q->next = NULL;
-        q->status = REQUEST_CANCELLED;
-        request_release(q);               /* the queue's reference is gone */
-        q = next;
-    }
-}
-
-/* Pops the next request the UI thread still wants. Caller holds loader->_lock. */
-static LoaderThreadRequest* pop_record(LoaderThread* loader)
-{
-    LoaderThreadRequest* r = loader->_pending_head;
-    if (r) {
-        loader->_pending_head = r->next;
-        if (!loader->_pending_head) loader->_pending_tail = NULL;
-        r->next = NULL;
-    }
-    return r;
-}
-
-/* Caller holds loader->_lock. */
-static bool request_is_active_locked(LoaderThread* loader, int request_id)
-{
-    return loader->_active_request_id == request_id;
-}
-
-/* -------------------------------------------------------------- posting a request */
-
-LoaderThreadRequest* loader_request(LoaderThread* loader, const char* path)   // [lock]
-{
-    if (!path || !path[0]) {
-        util_set_error("no media file was given");
+    w->_claim = CreateEvent(NULL, FALSE, FALSE, NULL);
+    if (!w->_claim) {
+        util_set_error("worker_take: the claim event could not be created (error %lu)",
+                       GetLastError());
+        free(w);
         return NULL;
     }
 
-    AcquireSRWLockExclusive(&loader->_lock);
-
-    LoaderThreadRequest* r = record_new(loader, path);
-    if (r) {
-        /* Everything queued before this request is superseded the moment it is
-           posted, and the decode in flight is told to stop at its next unit of
-           work. */
-        drop_queued_locked(loader);
-
-        push_record(loader, r);
-        loader->_active_request_id = r->request_id;
-        r->references++;                    /* the caller holds one reference */
+    w->_loader = loader;
+    w->_thread = CreateThread(NULL, 0, worker_loop, w, 0, NULL);
+    if (!w->_thread) {
+        util_set_error("worker_take: the worker thread could not be created (error %lu)",
+                       GetLastError());
+        CloseHandle(w->_claim);
+        free(w);
+        return NULL;
     }
 
-    ReleaseSRWLockExclusive(&loader->_lock);
-
-    if (r) {
-        SetEvent(loader->_queue_event);
-        SetEvent(loader->_state_event);
-        return r;
-    }
-
-    util_set_error("could not queue the request for \"%s\"", path_basename(path));
-    return NULL;
+    SetEvent(w->_claim);
+    return w;
 }
 
-/* Takes an extra reference to a request, for a caller that wants to keep asking
-   about one the UI thread already owns. Returns the same handle. */
-LoaderThreadRequest* test_loader_request_retain(LoaderThread* loader,
-                                                LoaderThreadRequest* r)           // [lock]
+/* Empty the pool: every parked worker exits and its handle goes with it. */
+void loader_pool_clear(void)
 {
-    if (!r) return NULL;
-    AcquireSRWLockExclusive(&loader->_lock);
-    r->references++;                            /* this caller holds a reference too */
-    ReleaseSRWLockExclusive(&loader->_lock);
-    return r;
-}
+    LoaderWorker* idle[LOADER_WORKER_POOL];
+    int n;
 
-/* Releases the caller's reference to a request. The record is freed once the
-   loader has also finished with it. */
-void loader_request_close(LoaderThread* loader, LoaderThreadRequest* r)         // [lock]
-{
-    if (!r) return;
+    AcquireSRWLockExclusive(&g_pool_lock);
+    n = g_pool_count;
+    for (int i = 0; i < n; ++i) idle[i] = g_pool[i];
+    g_pool_count = 0;
+    ReleaseSRWLockExclusive(&g_pool_lock);
 
-    AcquireSRWLockExclusive(&loader->_lock);
-    request_release(r);
-    ReleaseSRWLockExclusive(&loader->_lock);
-}
-
-/* Abandon every queued request. A synchronous load takes over the screen, so no
-   request left in the queue may later publish a stage over it. */
-void loader_cancel_pending(LoaderThread* loader)                                 // [lock]
-{
-    AcquireSRWLockExclusive(&loader->_lock);
-
-    drop_queued_locked(loader);
-
-    for (int i = 0; i < LOADER_STAGE_QUEUE; ++i)
-        loader_clear_stage(&loader->_stage_queue[i]);
-    loader->_stage_head  = 0;
-    loader->_stage_count = 0;
-
-    loader->_active_request_id = -1;            /* the running decode stops at its next check */
-    ReleaseSRWLockExclusive(&loader->_lock);
-
-    nudge_ui(loader, LOADER_NUDGE_OVERLAY);
-    if (loader->_state_event) SetEvent(loader->_state_event);
-}
-
-/* ------------------------------------------------------------------- querying */
-
-bool loader_request_is_active(LoaderThread* loader, int request_id)              // [lock]
-{
-    AcquireSRWLockExclusive(&loader->_lock);
-    bool active = request_is_active_locked(loader, request_id);
-    ReleaseSRWLockExclusive(&loader->_lock);
-    return active;
-}
-
-/* Caller holds loader->_lock. */
-static bool request_flag_locked(LoaderThread* loader, const LoaderThreadRequest* r,
-                                bool overlay_flag)
-{
-    if (!r) return false;
-    return overlay_flag ? r->overlay_armed : r->preview_published;
-}
-
-static bool test_request_flag(LoaderThread* loader, const LoaderThreadRequest* r,
-                              bool overlay_flag)
-{
-    AcquireSRWLockExclusive(&loader->_lock);
-    bool v = request_flag_locked(loader, r, overlay_flag);
-    ReleaseSRWLockExclusive(&loader->_lock);
-    return v;
-}
-
-/* The loader thread owns these fields: it changes them with _lock held, so a
-   reader holding the same lock cannot see a half-written record. */
-static void mark_preview_delivered(LoaderThread* loader, LoaderThreadRequest* r)
-{
-    if (!r) return;
-    AcquireSRWLockExclusive(&loader->_lock);
-    r->preview_published = true;
-    ReleaseSRWLockExclusive(&loader->_lock);
-    SetEvent(loader->_state_event);
-}
-
-/* Once per request: the decode crossed the overlay threshold. The UI thread is
-   nudged to composite the overlay. */
-static void mark_overlay_armed(LoaderThread* loader, LoaderThreadRequest* r)
-{
-    if (!r) return;
-
-    AcquireSRWLockExclusive(&loader->_lock);
-    loader->_overlay_armed = true;
-    r->overlay_armed       = true;
-    ReleaseSRWLockExclusive(&loader->_lock);
-
-    nudge_ui(loader, LOADER_NUDGE_OVERLAY);
-    SetEvent(loader->_state_event);
-}
-
-/* The first frame of the media is decodable: its pixels are in a stage, and the
-   waiters on the request's own event are released. */
-static void mark_first_frame_ready(LoaderThread* loader, LoaderThreadRequest* r)
-{
-    if (!r) return;
-
-    AcquireSRWLockExclusive(&loader->_lock);
-    r->first_frame_ready = true;
-    ReleaseSRWLockExclusive(&loader->_lock);
-
-    if (r->first_frame_event) SetEvent(r->first_frame_event);
-    SetEvent(loader->_state_event);
-}
-
-bool test_loader_request_preview(LoaderThread* loader, const LoaderThreadRequest* r)   // [lock]
-{ return test_request_flag(loader, r, false); }
-
-bool test_loader_request_overlay(LoaderThread* loader, const LoaderThreadRequest* r)   // [lock]
-{ return test_request_flag(loader, r, true); }
-
-RequestStatus test_loader_status(LoaderThread* loader, const LoaderThreadRequest* r)   // [lock]
-{
-    if (!r) return REQUEST_PENDING;
-    AcquireSRWLockExclusive(&loader->_lock);
-    RequestStatus st = r->status;
-    ReleaseSRWLockExclusive(&loader->_lock);
-    return st;
-}
-
-int loader_request_id(const LoaderThreadRequest* r) { return r ? r->request_id : 0; }
-
-bool test_loader_is_running(LoaderThread* loader)                                    // [lock]
-{
-    AcquireSRWLockExclusive(&loader->_lock);
-    bool running = loader->_running_request_id != -1;
-    ReleaseSRWLockExclusive(&loader->_lock);
-    return running;
-}
-
-int loader_running_request_id(LoaderThread* loader)                                  // [lock]
-{
-    AcquireSRWLockExclusive(&loader->_lock);
-    int id = loader->_running_request_id;
-    ReleaseSRWLockExclusive(&loader->_lock);
-    return id;
-}
-
-bool loader_overlay_armed(LoaderThread* loader)                                      // [lock]
-{
-    /* The overlay belongs to the decode in flight: it is off whenever nothing is
-       running, so a finished or abandoned request cannot leave it on. */
-    AcquireSRWLockExclusive(&loader->_lock);
-    bool armed = loader->_running_request_id != -1 && loader->_overlay_armed;
-    ReleaseSRWLockExclusive(&loader->_lock);
-    return armed;
-}
-
-bool loader_idle(LoaderThread* loader)                                               // [lock]
-{
-    AcquireSRWLockExclusive(&loader->_lock);
-    /* The queue holds only requests the UI thread still wants, so being idle is a
-       pointer test - no history is scanned. */
-    bool idle = loader->_running_request_id == -1 && loader->_pending_head == NULL;
-    ReleaseSRWLockExclusive(&loader->_lock);
-    return idle;
-}
-
-/* -------------------------------------------------------------------- the wait */
-
-typedef bool (*LoaderPredicate)(LoaderThread*, const LoaderThreadRequest*);
-
-static bool pred_idle(LoaderThread* loader, const LoaderThreadRequest* r)
-{ (void)r; return loader_idle(loader); }
-
-static bool pred_running(LoaderThread* loader, const LoaderThreadRequest* r)
-{ (void)r; return test_loader_is_running(loader); }
-
-static bool pred_loaded(LoaderThread* loader, const LoaderThreadRequest* r)
-{ return test_loader_status(loader, r) == REQUEST_LOADED; }
-
-static bool pred_terminal(LoaderThread* loader, const LoaderThreadRequest* r)
-{
-    RequestStatus st = test_loader_status(loader, r);
-    return st != REQUEST_PENDING && st != REQUEST_RUNNING;
-}
-
-static bool pred_thumbnail(LoaderThread* loader, const LoaderThreadRequest* r)
-{ return test_request_flag(loader, r, false); }
-
-static bool pred_overlay(LoaderThread* loader, const LoaderThreadRequest* r)
-{ return test_request_flag(loader, r, true); }
-
-static bool pred_first_frame(LoaderThread* loader, const LoaderThreadRequest* r)
-{
-    AcquireSRWLockExclusive(&loader->_lock);
-    bool v = r && r->first_frame_ready;
-    ReleaseSRWLockExclusive(&loader->_lock);
-    return v;
-}
-
-/* Blocks on `event` until the predicate holds. No polling: the loader thread sets
-   the event at every state change it makes. */
-static bool wait_on(LoaderThread* loader, HANDLE event, LoaderPredicate pred,
-                    const LoaderThreadRequest* r, int timeout_ms)
-{
-    /* Checked before the "not started yet" guard: with nothing queued the loader
-       is idle, and that is a predicate the caller may legitimately be waiting
-       for. */
-    if (pred(loader, r)) return true;
-    if (!event) return false;
-    if (timeout_ms < 0) {
-        WaitForSingleObject(event, INFINITE);
-        return pred(loader, r);
-    }
-    if (timeout_ms == 0) return false;
-
-    long long deadline = loader_now_ms(loader) + (long long)timeout_ms;
-
-    for (;;) {
-        long long rem = deadline - loader_now_ms(loader);
-        if (rem <= 0) return false;
-        DWORD wait = (rem > 0x7fffffffL) ? 0x7fffffffL : (DWORD)rem;
-        if (WaitForSingleObject(event, wait) == WAIT_TIMEOUT) return false;
-        if (pred(loader, r)) return true;
+    for (int i = 0; i < n; ++i) {
+        LoaderWorker* w = idle[i];
+        w->_quit = true;
+        SetEvent(w->_claim);
+        WaitForSingleObject(w->_thread, INFINITE);
+        CloseHandle(w->_thread);
+        CloseHandle(w->_claim);
+        free(w);
     }
 }
 
-bool loader_wait_idle(LoaderThread* loader, int timeout_ms)                         // [lock]
-{ return wait_on(loader, loader->_state_event, pred_idle, NULL, timeout_ms); }
+/* ----------------------------------------------------------- decode state */
 
-bool test_loader_wait_running(LoaderThread* loader, int timeout_ms)                 // [lock]
-{ return wait_on(loader, loader->_state_event, pred_running, NULL, timeout_ms); }
+/* The decoder's cancellation check. Its cookie is the loader: the flags it
+   consults belong to the single decode that loader is running. */
+typedef struct DecodeCookie { LoaderThread* loader; } DecodeCookie;
 
-bool test_loader_wait_terminal(LoaderThread* loader, const LoaderThreadRequest* r,
-                               int timeout_ms)                                       // [lock]
-{ return wait_on(loader, loader->_state_event, pred_terminal, r, timeout_ms); }
-
-bool test_loader_wait_loaded(LoaderThread* loader, const LoaderThreadRequest* r,
-                             int timeout_ms)                                         // [lock]
-{ return wait_on(loader, loader->_state_event, pred_loaded, r, timeout_ms); }
-
-bool test_loader_wait_thumbnail(LoaderThread* loader, const LoaderThreadRequest* r,
-                                int timeout_ms)                                      // [lock]
-{ return wait_on(loader, loader->_state_event, pred_thumbnail, r, timeout_ms); }
-
-bool test_loader_wait_overlay(LoaderThread* loader, const LoaderThreadRequest* r,
-                              int timeout_ms)                                        // [lock]
-{ return wait_on(loader, loader->_state_event, pred_overlay, r, timeout_ms); }
-
-/* The wait uses the request's own event, set the moment the decoder hands over
-   frame 0 - a streamed animation is playable while the rest is still read. */
-bool test_loader_request_first_frame(LoaderThread* loader, const LoaderThreadRequest* r)   // [lock]
-{ return pred_first_frame(loader, r); }
-
-bool test_loader_wait_first_frame(LoaderThread* loader, const LoaderThreadRequest* r,
-                                  int timeout_ms)                                    // [lock]
-{
-    HANDLE event = (r && r->first_frame_event) ? r->first_frame_event
-                                               : loader->_state_event;
-    return wait_on(loader, event, pred_first_frame, r, timeout_ms);
-}
-
-/* ----------------------------------------------------------- the cancel check */
-
-typedef struct DecodeCookie {
-    LoaderThread*          loader;         /* the loader running this decode       */
-    LoaderThreadRequest*   request;        /* the record of the decode in flight   */
-    long long              posted_ms;      /* when the request was posted          */
-} DecodeCookie;
-
-/* Consulted at every unit of work of a decode, so the elapsed time is read as
-   the decode progresses - the "Loading..." timer is passive, there is no clock
-   polling and no separate timer thread. */
 static bool decode_cancel(void* cookie)
 {
     DecodeCookie* c = (DecodeCookie*)cookie;
+    LoaderThread* l = c->loader;
 
-    if (!loader_request_is_active(c->loader, c->request->request_id)) return true;
+    AcquireSRWLockExclusive(&l->_lock);
+    bool stop  = l->_stop_requested || l->_abandoned;
+    bool armed = l->_overlay_armed;
+    long long started = l->_started_ms;
+    ReleaseSRWLockExclusive(&l->_lock);
 
-    /* A decode still in flight past the mark arms the "Loading..." overlay of
-       the item this thread decodes. */
-    if (!loader_overlay_armed(c->loader) &&
-        loader_request_is_active(c->loader, c->request->request_id) &&
-        c->request->request_id == loader_running_request_id(c->loader) &&
-        loader_now_ms(c->loader) - c->posted_ms >= LOADER_OVERLAY_MS) {
-        mark_overlay_armed(c->loader, c->request);
+    if (stop) return true;
+
+    if (!armed && loader_now_ms(l) - started >= LOADER_OVERLAY_MS) {
+        AcquireSRWLockExclusive(&l->_lock);
+        l->_overlay_armed = true;
+        ReleaseSRWLockExclusive(&l->_lock);
+        nudge_ui(l, LOADER_NUDGE_OVERLAY);
+        SetEvent(l->_state_event);
     }
+
     return false;
 }
 
+static void mark_first_frame_ready(LoaderThread* loader)
+{
+    AcquireSRWLockExclusive(&loader->_lock);
+    if (loader->_first_frame_ready) { ReleaseSRWLockExclusive(&loader->_lock); return; }
+    loader->_first_frame_ready = true;
+    ReleaseSRWLockExclusive(&loader->_lock);
+
+    if (loader->_first_frame_event) SetEvent(loader->_first_frame_event);
+    SetEvent(loader->_state_event);
+}
+
+/* A handler that hands its embedded preview to the loader as soon as it has
+   one. The preview becomes a stage; the full media follows it. */
 typedef struct SinkCookie {
-    LoaderThread*        loader;
-    LoaderThreadRequest* request;         /* the record the preview belongs to, or NULL */
-    int                  request_id;
-    const char*          path;
-    MediaFormat          format;
-    MediaKind            kind;
-    const Loader*        handler;
-    const LoaderInfo*    info;
-    bool                 publish;         /* false: a synchronous caller keeps no stages */
+    LoaderThread*     loader;
+    const char*       path;
+    MediaFormat       format;
+    MediaKind         kind;
+    const Loader*     handler;
+    const LoaderInfo* info;
+    bool              publish;    /* false: a synchronous caller keeps no stages */
 } SinkCookie;
 
 static void preview_sink(void* cookie, Image* thumb)
@@ -590,23 +304,29 @@ static void preview_sink(void* cookie, Image* thumb)
     MediaStage s;
     memset(&s, 0, sizeof(s));
     image_init(&s.pixels);
-    s.request_id   = c->request_id;
     s.is_thumbnail = true;
     s.path         = heap_strdup(c->path);
-    s.pixels       = *thumb;              /* the sink owns the buffer from here on */
+    s.pixels       = *thumb;      /* the sink owns the buffer from here on */
     image_init(thumb);
     s.format       = c->format;
     s.kind         = c->kind;
     s.loader       = c->handler;
     if (c->info)   s.info = *c->info;
 
-    /* The stage is in the queue before the request is marked as having a
-       preview: a waiter that sees the preview therefore also finds the pixels. */
+    /* The stage is in the queue before the preview is marked delivered: a waiter
+       that sees the preview therefore also finds the pixels. */
     publish_stage(c->loader, &s);
-    mark_preview_delivered(c->loader, c->request);
+
+    AcquireSRWLockExclusive(&c->loader->_lock);
+    c->loader->_preview_published = true;
+    ReleaseSRWLockExclusive(&c->loader->_lock);
+    SetEvent(c->loader->_state_event);
 }
 
-/* 1: pixels in *out. 0: an error text in *out. -1: cancelled, nothing produced. */
+/* Decode one file on the calling thread: probe it, route it to a handler, open
+   it, load it, take frame 0. The stage owns whatever the decode produced. A bad
+   file produces a stage whose `error` carries the handler's own description.
+   The return: 1 pixels, 0 an error, -1 cancelled, nothing produced. */
 static int decode_media(const char* path, MediaStage* out,
                         CancelCheckFn cancel, void* cancel_cookie, bool publish_preview)
 {
@@ -679,15 +399,13 @@ static int decode_media(const char* path, MediaStage* out,
                 const DecodeCookie* dc = (const DecodeCookie*)cancel_cookie;
 
                 SinkCookie sink;
-                sink.loader     = dc ? dc->loader : NULL;
-                sink.request    = dc ? dc->request : NULL;
-                sink.request_id = dc ? dc->request->request_id : 0;
-                sink.path       = path;
-                sink.format     = out->format;
-                sink.kind       = out->kind;
-                sink.handler    = out->loader;
-                sink.info       = &info;
-                sink.publish    = publish_preview;
+                sink.loader  = dc ? dc->loader : NULL;
+                sink.path    = path;
+                sink.format  = out->format;
+                sink.kind    = out->kind;
+                sink.handler = out->loader;
+                sink.info    = &info;
+                sink.publish = publish_preview;
 
                 if (out->loader->load)
                     st = out->loader->load(ctx, preview_sink, &sink, cancel, cancel_cookie);
@@ -709,10 +427,9 @@ static int decode_media(const char* path, MediaStage* out,
                         out->first_delay = frame.delay_ms;
 
                         if (st == LOAD_OK) {
-                            /* Frame 0 is in hand: the waiters on the request's
-                               first-frame event are released before the remaining
-                               frames are read. */
-                            if (dc) mark_first_frame_ready(dc->loader, dc->request);
+                            /* Frame 0 is in hand: the waiters on the first-frame
+                               event are released before the remaining frames are read. */
+                            if (dc) mark_first_frame_ready(dc->loader);
 
                             if (animated) {
                                 out->ctx         = ctx;
@@ -724,7 +441,7 @@ static int decode_media(const char* path, MediaStage* out,
                            read in open is the whole media, and each paint rasterizes
                            from the context, which stays open. */
                         out->ctx = ctx;
-                        if (dc) mark_first_frame_ready(dc->loader, dc->request);
+                        if (dc) mark_first_frame_ready(dc->loader);
                     }
                 }
 
@@ -752,100 +469,54 @@ static int decode_media(const char* path, MediaStage* out,
     return result;
 }
 
-bool loader_decode_now(const char* path, MediaStage* out)
+bool test_loader_decode_now(const char* path, MediaStage* out)
 {
     if (!out) return false;
     return decode_media(path, out, NULL, NULL, false) == 1;
 }
 
-/* ----------------------------------------------------------- the loader thread */
+/* ----------------------------------------------------------- the loader body */
 
-static DWORD WINAPI loader_thread(LPVOID arg)
+static void loader_thread_body(LoaderThread* loader)
 {
-    LoaderThread* loader = (LoaderThread*)arg;
+    DecodeCookie cookie;
+    cookie.loader = loader;
 
-    for (;;) {
+    AcquireSRWLockExclusive(&loader->_lock);
+    loader->_status     = LOADER_RUNNING;
+    loader->_started_ms = loader_now_ms(loader);
+    ReleaseSRWLockExclusive(&loader->_lock);
+    SetEvent(loader->_state_event);
+
+    MediaStage stage;
+    int st = decode_media(loader->_path, &stage, decode_cancel, &cookie, true);
+
+    AcquireSRWLockExclusive(&loader->_lock);
+    if (st < 0) {
+        loader_clear_stage(&stage);
+        loader->_status = LOADER_FAILED;
+    } else if (loader->_stop_requested) {
+        /* The UI thread abandoned this decode before it finished: the work is
+        undone and nothing is handed over. */
+        loader_clear_stage(&stage);
+    } else {
+        loader->_status = (st == 1) ? LOADER_LOADED : LOADER_FAILED;
+        if (st >= 0) publish_stage_locked(loader, &stage);
+    }
+    loader->_overlay_armed = false;
+    ReleaseSRWLockExclusive(&loader->_lock);
+
+    if (st >= 0 && !loader->_stop_requested) {
+        nudge_ui(loader, (st == 1) ? LOADER_NUDGE_STAGE : LOADER_NUDGE_OVERLAY);
+        SetEvent(loader->_state_event);
+    }
+
+    /* The decode is over; the thread stays alive for as long as the LoaderThread
+       does, pumping the frames of an animation on playback. */
+    while (!loader->_stop_requested) {
         WaitForSingleObject(loader->_queue_event, INFINITE);
+        if (loader->_stop_requested) break;
 
-        AcquireSRWLockExclusive(&loader->_lock);
-        bool stop = loader->_stop_requested;
-        ReleaseSRWLockExclusive(&loader->_lock);
-        if (stop) break;
-
-        for (;;) {
-            LoaderThreadRequest* r;
-
-            /* The queue is shared with the UI thread: popping and claiming are
-               one locked step. */
-            AcquireSRWLockExclusive(&loader->_lock);
-            r = pop_record(loader);
-            while (r && !request_is_active_locked(loader, r->request_id)) {
-                r->status = REQUEST_CANCELLED;
-                request_release(r);           /* the queue no longer holds it */
-                SetEvent(loader->_state_event);
-                r = pop_record(loader);
-            }
-            /* Claiming the request and marking the loader busy are one locked
-               step: there is no moment where the queue is empty and the loader is
-               idle while a decode is about to start. */
-            if (r) {
-                r->status                 = REQUEST_RUNNING;
-                loader->_running_request_id = r->request_id;
-                loader->_overlay_armed    = false;
-            }
-            ReleaseSRWLockExclusive(&loader->_lock);
-
-            if (!r) break;
-
-            SetEvent(loader->_state_event);
-
-            /* The overlay timer counts from when the request was posted. */
-            DecodeCookie cookie;
-            cookie.loader    = loader;
-            cookie.request   = r;
-            cookie.posted_ms = r->posted_ms;
-
-            MediaStage stage;
-            int st  = decode_media(r->path, &stage, decode_cancel, &cookie, true);
-            int rid = r->request_id;
-            stage.request_id = rid;
-
-            /* Publishing the stage, ending the "decode in flight" state and
-               setting the request's terminal status are one locked step: a
-               waiter never sees one without the others. A superseded decode is
-               reported cancelled and publishes no stage. */
-            AcquireSRWLockExclusive(&loader->_lock);
-
-            bool active = request_is_active_locked(loader, rid);
-            bool handed = st >= 0 && active;
-
-            loader->_overlay_armed = false;
-
-            if (handed) {
-                publish_stage_locked(loader, &stage);
-            } else {
-                /* A preview handed over halfway is dropped too: a superseded
-                   request changes nothing on screen. */
-                discard_stages_of_locked(loader, rid);
-                loader_clear_stage(&stage);
-            }
-
-            r->status = st == 1 ? (active ? REQUEST_LOADED : REQUEST_CANCELLED)
-                                : st == 0 ? REQUEST_FAILED
-                                          : REQUEST_CANCELLED;
-            loader->_running_request_id = -1;
-            request_release(r);       /* the decode is over: the loader's reference goes */
-            ReleaseSRWLockExclusive(&loader->_lock);
-
-            /* The nudge goes out before the event: a UI thread woken by the event
-               already has the message that schedules its repaint. */
-            nudge_ui(loader, handed ? LOADER_NUDGE_STAGE : LOADER_NUDGE_OVERLAY);
-            SetEvent(loader->_state_event);
-        }
-
-        /* No request is waiting: the playback pump produces the frame the clock
-           asked for, one at a time. The reference the thread takes for the pass
-           keeps the buffers a decode is writing into alive until it is over. */
         Anim* anim = media_anim_ref(loader->_media);
         if (anim) {
             anim_pump(anim);
@@ -853,56 +524,44 @@ static DWORD WINAPI loader_thread(LPVOID arg)
         }
     }
 
-    util_thread_shutdown();   /* this thread's last-error slot goes with it */
-    return 0;
+    SetEvent(loader->_finished_event);
 }
 
-void loader_wake(LoaderThread* loader)                                         // [lock]
-{
-    AcquireSRWLockExclusive(&loader->_lock);
-    bool up = loader->_thread_is_up;
-    ReleaseSRWLockExclusive(&loader->_lock);
-    if (up) SetEvent(loader->_queue_event);   /* playback needs the loader thread */
-}
+/* ----------------------------------------------------------- entry points */
 
-void loader_nudge_frames(LoaderThread* loader) { nudge_ui(loader, LOADER_NUDGE_FRAME); }
-
-/* Prepare the loader the caller supplies and start its thread. */
-bool loader_thread_init(LoaderThread* loader, struct Media* media, HWND window)
+bool loader_thread_init(LoaderThread* loader, struct Media* media, HWND window, const char* path)   // [lock]
 {
-    if (!loader || !media || !window) return false;
+    if (!loader) { util_set_error("loader_thread_init: no loader object"); return false; }
+    if (!media || !window || !path || !path[0]) {
+        util_set_error("loader_thread_init: a loader needs a media item, a window and a file");
+        return false;
+    }
 
     memset(loader, 0, sizeof(LoaderThread));
-    loader->_media              = media;
-    loader->_window             = window;
-    loader->_running_request_id = -1;
+    loader->_media = media;
+    loader->_window = window;
+    loader->_path   = heap_strdup(path);
+    if (!loader->_path) { util_set_error("loader_thread_init: out of memory"); return false; }
 
-    QueryPerformanceFrequency(&loader->_qpc_frequency);   /* the overlay timer's tick size */
-    for (int i = 0; i < LOADER_STAGE_QUEUE; ++i)
-        image_init(&loader->_stage_queue[i].pixels);
+    QueryPerformanceFrequency(&loader->_qpc_frequency);
+    for (int i = 0; i < LOADER_STAGE_QUEUE; ++i) image_init(&loader->_stage_queue[i].pixels);
 
-    loader->_queue_event = CreateEvent(NULL, FALSE, FALSE, NULL);   /* a request is queued */
-    loader->_state_event = CreateEvent(NULL, FALSE, FALSE, NULL);   /* a state changed     */
-    if (!loader->_queue_event || !loader->_state_event) {
-        util_set_error("the loader thread's events could not be created (error %lu)",
-                       (unsigned long)GetLastError());
-        if (loader->_queue_event) CloseHandle(loader->_queue_event);
-        if (loader->_state_event) CloseHandle(loader->_state_event);
-        loader->_queue_event = NULL;
-        loader->_state_event = NULL;
+    loader->_queue_event        = CreateEvent(NULL, FALSE, FALSE, NULL);   /* a wake-up for the pump */
+    loader->_state_event        = CreateEvent(NULL, FALSE, FALSE, NULL);   /* a state changed        */
+    loader->_finished_event     = CreateEvent(NULL, TRUE,  FALSE, NULL);   /* the loader is done    */
+    loader->_first_frame_event  = CreateEvent(NULL, TRUE,  FALSE, NULL);   /* frame 0 is decodable  */
+
+    if (!loader->_queue_event || !loader->_state_event ||
+        !loader->_finished_event || !loader->_first_frame_event) {
+        util_set_error("loader_thread_init: the loader events could not be created (error %lu)",
+                       GetLastError());
+        loader_thread_fini(loader);
         return false;
     }
 
-    loader->_thread = CreateThread(NULL, 0, loader_thread, loader, 0, &loader->_thread_id);
-    if (!loader->_thread) {
-        util_set_error("the loader thread could not be created (error %lu)",
-                       (unsigned long)GetLastError());
-        CloseHandle(loader->_queue_event);
-        CloseHandle(loader->_state_event);
-        loader->_queue_event = NULL;
-        loader->_state_event = NULL;
-        return false;
-    }
+    loader->_worker = worker_take(loader);
+    if (!loader->_worker) { loader_thread_fini(loader); return false; }
+    loader->_thread_id = GetThreadId(loader->_worker->_thread);
 
     AcquireSRWLockExclusive(&loader->_lock);
     loader->_thread_is_up = true;
@@ -910,38 +569,20 @@ bool loader_thread_init(LoaderThread* loader, struct Media* media, HWND window)
     return true;
 }
 
-DWORD test_loader_thread_id(LoaderThread* loader)                               // [lock]
+void loader_thread_fini(LoaderThread* loader)                                 // [lock]
 {
-    AcquireSRWLockExclusive(&loader->_lock);
-    DWORD id = loader->_thread_id;
-    ReleaseSRWLockExclusive(&loader->_lock);
-    return id;
-}
-
-void loader_thread_fini(LoaderThread* loader)
-{
-    if (!loader || !loader->_queue_event) return;   /* never prepared, nothing to release */
+    if (!loader) return;
 
     AcquireSRWLockExclusive(&loader->_lock);
     loader->_stop_requested = true;
-    bool up = loader->_thread_is_up;
+    LoaderWorker* w = loader->_worker;
     ReleaseSRWLockExclusive(&loader->_lock);
 
-    if (up) {
-        /* Nothing in flight survives the shutdown: the queue is emptied and the
-           active id goes away, so a running decode returns at its next unit of
-           work. */
-        loader_cancel_pending(loader);
-        SetEvent(loader->_queue_event);   /* wake the thread so it sees the stop flag */
-
-        if (loader->_thread) {
-            /* Waiting forever is safe here: cancellation is cooperative and every
-               decoder consults the flag at each block it reads, so the decode comes
-               back in one unit of work. This runs only at process exit. */
-            WaitForSingleObject(loader->_thread, INFINITE);
-            CloseHandle(loader->_thread);
-            loader->_thread = NULL;
-        }
+    if (w) {
+        SetEvent(loader->_queue_event);                 /* wake the pump so it sees the stop */
+        WaitForSingleObject(loader->_finished_event, INFINITE);   /* the loader's work is done */
+        worker_park_or_exit(w);
+        loader->_worker = NULL;
     }
 
     AcquireSRWLockExclusive(&loader->_lock);
@@ -949,14 +590,180 @@ void loader_thread_fini(LoaderThread* loader)
         loader_clear_stage(&loader->_stage_queue[i]);
     loader->_stage_head    = 0;
     loader->_stage_count   = 0;
-    loader->_pending_head  = NULL;
-    loader->_pending_tail  = NULL;
     loader->_thread_is_up  = false;
     loader->_thread_id     = 0;
     ReleaseSRWLockExclusive(&loader->_lock);
 
-    CloseHandle(loader->_queue_event);
-    CloseHandle(loader->_state_event);
-    loader->_queue_event = NULL;
-    loader->_state_event = NULL;
+    if (loader->_queue_event)       CloseHandle(loader->_queue_event);
+    if (loader->_state_event)       CloseHandle(loader->_state_event);
+    if (loader->_finished_event)    CloseHandle(loader->_finished_event);
+    if (loader->_first_frame_event) CloseHandle(loader->_first_frame_event);
+    loader->_queue_event = loader->_state_event = loader->_finished_event =
+        loader->_first_frame_event = NULL;
+
+    free(loader->_path);
+    loader->_path = NULL;
+}
+
+DWORD test_loader_thread_id(LoaderThread* loader)                             // [lock]
+{
+    if (!loader) return 0;
+    AcquireSRWLockExclusive(&loader->_lock);
+    DWORD id = loader->_thread_id;
+    ReleaseSRWLockExclusive(&loader->_lock);
+    return id;
+}
+
+void loader_wake(LoaderThread* loader)                                         // [lock]
+{
+    if (!loader) return;
+    AcquireSRWLockExclusive(&loader->_lock);
+    bool up = loader->_thread_is_up;
+    ReleaseSRWLockExclusive(&loader->_lock);
+    if (up && loader->_queue_event) SetEvent(loader->_queue_event);
+}
+
+void loader_nudge_frames(LoaderThread* loader) { nudge_ui(loader, LOADER_NUDGE_FRAME); }
+
+void loader_abandon(LoaderThread* loader)                                     // [lock]
+{
+    if (!loader) return;
+    AcquireSRWLockExclusive(&loader->_lock);
+    loader->_abandoned     = true;
+    loader->_overlay_armed = false;
+    ReleaseSRWLockExclusive(&loader->_lock);
+    SetEvent(loader->_state_event);
+}
+
+LoaderStatus test_loader_status(LoaderThread* loader)                          // [lock]
+{
+    if (!loader) return LOADER_PENDING;
+    AcquireSRWLockExclusive(&loader->_lock);
+    LoaderStatus st = loader->_status;
+    ReleaseSRWLockExclusive(&loader->_lock);
+    return st;
+}
+
+bool loader_running(LoaderThread* loader)                                      // [lock]
+{
+    return test_loader_status(loader) == LOADER_RUNNING;
+}
+
+bool loader_idle(LoaderThread* loader)                                         // [lock]
+{
+    LoaderStatus st = test_loader_status(loader);
+    return st == LOADER_LOADED || st == LOADER_FAILED;
+}
+
+int test_loader_pending_stages(LoaderThread* loader)                           // [lock]
+{
+    if (!loader) return 0;
+    AcquireSRWLockExclusive(&loader->_lock);
+    int n = loader->_stage_count;
+    ReleaseSRWLockExclusive(&loader->_lock);
+    return n;
+}
+
+bool loader_overlay_armed(LoaderThread* loader)                                // [lock]
+{
+    if (!loader) return false;
+    AcquireSRWLockExclusive(&loader->_lock);
+    bool armed = loader->_overlay_armed;
+    ReleaseSRWLockExclusive(&loader->_lock);
+    return armed;
+}
+
+static bool loader_flag(LoaderThread* loader, bool* field)
+{
+    if (!loader) return false;
+    AcquireSRWLockExclusive(&loader->_lock);
+    bool v = *field;
+    ReleaseSRWLockExclusive(&loader->_lock);
+    return v;
+}
+
+bool test_loader_preview(LoaderThread* loader)                                 // [lock]
+{
+    if (!loader) return false;
+    AcquireSRWLockExclusive(&loader->_lock);
+    bool v = loader->_preview_published;
+    ReleaseSRWLockExclusive(&loader->_lock);
+    return v;
+}
+
+bool test_loader_first_frame(LoaderThread* loader)                             // [lock]
+{
+    if (!loader) return false;
+    AcquireSRWLockExclusive(&loader->_lock);
+    bool v = loader->_first_frame_ready;
+    ReleaseSRWLockExclusive(&loader->_lock);
+    return v;
+}
+
+/* Block until the loader's state satisfies the predicate. Each SetEvent of
+   _state_event wakes exactly one waiter, so the wait is repeated whenever a
+   wake-up did not satisfy the predicate. */
+typedef bool (*LoaderPredicate)(LoaderThread*);
+
+static bool loader_wait(LoaderThread* loader, LoaderPredicate pred, int timeout_ms)
+{
+    if (!loader) return false;
+
+    LARGE_INTEGER start = now_ticks();
+    long long freq = loader->_qpc_frequency.QuadPart;
+    if (freq <= 0) return pred(loader);
+
+    long long limit = (long long)timeout_ms * freq / 1000;
+    while (!pred(loader)) {
+        LARGE_INTEGER now = now_ticks();
+        if (now.QuadPart - start.QuadPart >= limit) break;
+
+        DWORD wait = (DWORD)(((limit - (now.QuadPart - start.QuadPart)) * 1000) / freq);
+        if (wait == 0) wait = 1;
+        WaitForSingleObject(loader->_state_event, wait);
+    }
+
+    return pred(loader);
+}
+
+static bool pred_running(LoaderThread* l)   { return test_loader_status(l) == LOADER_RUNNING; }
+static bool pred_terminal(LoaderThread* l)  { return loader_idle(l); }
+static bool pred_loaded(LoaderThread* l)    { return test_loader_status(l) == LOADER_LOADED; }
+static bool pred_thumbnail(LoaderThread* l) { return loader_flag(l, &l->_preview_published); }
+static bool pred_overlay(LoaderThread* l)   { return loader_flag(l, &l->_overlay_armed); }
+static bool pred_first_frame(LoaderThread* l) { return loader_flag(l, &l->_first_frame_ready); }
+
+bool loader_wait_idle(LoaderThread* loader, int timeout_ms)                    // [lock]
+{
+    return loader_wait(loader, pred_terminal, timeout_ms);
+}
+
+bool test_loader_wait_running(LoaderThread* loader, int timeout_ms)            // [lock]
+{
+    return loader_wait(loader, pred_running, timeout_ms);
+}
+
+bool test_loader_wait_terminal(LoaderThread* loader, int timeout_ms)           // [lock]
+{
+    return loader_wait(loader, pred_terminal, timeout_ms);
+}
+
+bool test_loader_wait_loaded(LoaderThread* loader, int timeout_ms)             // [lock]
+{
+    return loader_wait(loader, pred_loaded, timeout_ms);
+}
+
+bool test_loader_wait_thumbnail(LoaderThread* loader, int timeout_ms)          // [lock]
+{
+    return loader_wait(loader, pred_thumbnail, timeout_ms);
+}
+
+bool test_loader_wait_overlay(LoaderThread* loader, int timeout_ms)            // [lock]
+{
+    return loader_wait(loader, pred_overlay, timeout_ms);
+}
+
+bool test_loader_wait_first_frame(LoaderThread* loader, int timeout_ms)        // [lock]
+{
+    return loader_wait(loader, pred_first_frame, timeout_ms);
 }

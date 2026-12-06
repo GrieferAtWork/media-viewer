@@ -16,22 +16,19 @@
 /* --------------------------------------------------------------------------
    media.c - one media item and everything needed to show it.
 
-   A Media owns its decode thread, its zoom/pan, its overlay and - for a text
-   item - its Scintilla pane. It shows exactly one item: nothing in it knows
-   about more than one, so two Media objects can run side by side (split.c) or
-   in two windows.
+   A Media owns the file it was created with, its decode thread, its zoom/pan,
+   its overlay and - for a text item - its Scintilla pane. It shows exactly one
+   item: nothing in it knows about more than one, so two Media objects can run
+   side by side (split.c) or in two windows.
 
-   Decoding happens on that item's loader thread (loaderthread.c). The UI thread
-   asks for a file with media_load_request, keeps painting the item it already
-   has, and applies a stage with media_poll on its next composite pass. A stage
-   is an embedded preview, the finished media, or the reason the decode failed.
+   Decoding happens on that item's loader thread (loaderthread.c), which comes
+   up with the constructor and decodes the one path it was given. The UI thread
+   never waits for it: it applies a stage with media_poll on its next composite
+   pass. A stage is an embedded preview, the finished media, or the reason the
+   decode failed.
 
-   media_load() decodes on the calling thread through the same path - probe the
-   file, take the handler the registry routes it to, open it (header only), let
-   it load, take its first frame and close it. Any failure - unreadable file,
-   unknown format, a handler without a decoder - leaves the library's own
-   technical description in the error text, which the composite draws in place of
-   the media together with an "Open Externally" button.
+   test_media_create is the self-test suite's constructor: it blocks until that
+   decode is terminal, so the item is on screen when the call returns.
 
    The composite draws into render.c's composite buffer, inside the pane it is
    given, and reports where the viewport ended up.
@@ -52,41 +49,32 @@ typedef struct Media Media;
 /* A pane of the media area: the region a media item is painted into. */
 typedef struct PaneRect { int x, y, w, h; } PaneRect;
 
-/* A media item for the window `window`: its decode thread comes up with it.
-   NULL when the thread could not be created; the reason lands in the calling
-   thread's last-error slot. media_destroy stops the thread and releases what the
-   item holds, never the object's storage. */
-Media* media_create(HWND window);
+/* The media item for the file `path` in the window `window`: its decode thread
+   comes up with it and starts decoding that file at once. NULL when the thread
+   could not be created; the reason lands in the calling thread's last-error slot.
+   media_destroy stops the thread and releases what the item holds, never the
+   object's storage. */
+Media* media_create(HWND window, const char* path);
 void   media_destroy(Media* media);
 
-/* Queue a decode on this item's loader thread and return its request handle, or
-   NULL for an empty path. The item holds the handle's reference and releases it
-   when a newer request is posted or the item is destroyed. Returns immediately:
-   the UI thread never waits here. */
-LoaderThreadRequest* media_load_request(Media* media, const char* path);
+/* The self-test suite's constructor: the same item, with its decode waited for
+   before the call returns. */
+Media* test_media_create(HWND window, const char* path);
 
 /* Apply a stage the loader thread published, and take the frame playback just
    produced. Returns true when either changed what is on screen. Called from the
    UI thread's composite pass. */
 bool media_poll(Media* media);
 
-/* Wait for the newest request this item queued to reach a final state. The wait
-   blocks on the loader's state event; timeout_ms is a safety net. */
+/* Wait for this item's decode to reach a final state. The wait blocks on the
+   loader's state event; timeout_ms is a safety net. */
 bool test_media_wait_loaded(Media* media, int timeout_ms);
 
-/* true while a decode of a queued request is pending or in flight. */
+/* true while this item's decode is pending or in flight. */
 bool test_media_loading(Media* media);
 
 /* true when the on-screen pixels came from an embedded preview, not the media. */
 bool test_media_displayed_is_preview(Media* media);
-
-/* The request this item last queued, or NULL. Not owned by the caller: take a
-   reference with test_loader_request_retain before keeping the handle. */
-LoaderThreadRequest* test_media_current_request(Media* media);
-
-/* Decode `path` on the calling thread. Returns true when pixels are available,
-   false when the item carries an error instead. The previous item is replaced. */
-bool media_load(Media* media, const char* path);
 
 /* Drop the current item (pixels, error text, button visibility). */
 void media_clear(Media* media);             // [lock]

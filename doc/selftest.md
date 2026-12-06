@@ -14,7 +14,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | 3 | T3.1 – T3.12 | format detection from headers and extensions (Netpbm, icons, cursors), view-order pattern filtering, loader routing, file names with non-ASCII characters |
 | 4 | T4.1 – T4.30 | still-image decoders (bmp/jpeg/png/tga/ppm/pgm/psd), alpha and 16-bit, error reporting, decode lifecycle, cancellation, frame-0 ownership, overlays |
 | 4.5 | T4.16 – T4.28 | the loader interface: open/load/first/next/seek/raster lifecycle, the thumbnail sink |
-| 5 | T5.1 – T5.16 | asynchronous loading: previews, the "Loading..." overlay and its shadow ink, keeping the previous media, cancellation on navigation, the title following a queued request, reentrancy, two `LoaderThread` objects decoding independently |
+| 5 | T5.1 – T5.16 | asynchronous loading: previews, the "Loading..." overlay and its shadow ink, the previous pipeline staying on screen, decodes abandoned by navigation, the title naming the shown item, fifty navigations, two `LoaderThread` objects decoding independently |
 | 6 | T6.1 – T6.42 | zoom/pan as exact rationals, the resampling kernels, per-kind scale configs, checkerboard, refinement passes, capture/pan behaviour, one view object per caller |
 | 7 | T7.1 – T7.66 | the control bar, keyboard/mouse dispatch, the right-click menu, its command glyphs, the pad gestures and the configurable trigger bindings |
 | 8 | T8.1 – T8.77 | GIF, APNG and icon parsing and playback: geometry, frame and loop counts, frame order and delays, compositing, disposal, blending, transparency, interlacing, local palettes, GIF87a, malformed chunks, cancellation, streaming, the clock, seek bar, residency, non-seekable handles, forever-delay icon frames |
@@ -259,7 +259,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T11.25 | with the pane focused, a click at the centre of the media pane clears that focus (`textview_is_focused(render_textview())` is false) and `VK_RIGHT` afterwards executes Next |
 | T11.26 | `input_cursor_at` on a left-right boundary is `IDC_SIZEWE`, on a top-bottom boundary `IDC_SIZENS`, and `IDC_ARROW` over either pane; a `WM_SETCURSOR` posted for the same point sets that cursor |
 | T11.27 | with `split-layout` `none` a `pair.png`/`pair.txt` neighbour pair produces no unit, `split_rects` returns false with the media pane equal to the whole media area, the media corners are still the fixture's, and Next steps to the `.txt` as an ordinary item whose pane covers the whole area |
-| T11.28 | `huge.ppm` (8000x2000) with `huge.txt` beside it: the description request reaches `REQUEST_LOADED` while `test_media_loading(render_media())` is still true for the media |
+| T11.28 | `huge.ppm` (8000x2000) with `huge.txt` beside it: the description's decode is terminal and loaded while the media's loader is still running, and both end `LOADER_LOADED` |
 | T11.29 | `mdpair.png`/`mdpair.md` pair under the default pattern; `*.txt` leaves the `.md` unpaired; `" *.md ;  *.text "` pairs it and `?.md` does not match the nine-character name |
 | T11.30 | a `.md` loaded on its own opens the text pane covering the media area and holds its 15 bytes |
 | T11.31 | two `TextView` objects created at once: different objects, different windows, a document each, each laid out where its own `textview_layout` says, focus in one only, and `textview_handle_notify` answers a key only for the pane whose window sent it |

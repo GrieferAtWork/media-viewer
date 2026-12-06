@@ -378,7 +378,7 @@ static Frame* load_unit(const char* media_name, const char* text_name)
     char* media = fixture_path(media_name);
     char* text  = fixture_path(text_name);
     const char* order[2] = { media, text };
-    transform_reset(media_view(render_media()));                    /* the view starts at the pinned zoom */
+    if (render_media()) transform_reset(media_view(render_media()));   /* the view starts at the pinned zoom */
     vo_seed(window_view_order(), order, 2, media);
     render_show(media);
     test_render_wait_idle(2000);
@@ -473,7 +473,7 @@ static void t11_14_names_that_do_not_pair(void)
     /* The .txt is beside the media but has a different name. */
     Frame* f = load_unit("lonely.png", "other.txt");
     expect(!split_active(render_split()), "lonely.png and other.txt were paired");
-    expect(split_media_path(render_split()) == NULL, "a non-pair still has a media side");
+    expect(split_text_path(render_split()) == NULL, "a non-pair still has a description side");
     test_close_scene(f);
     /* Same name, one entry in between. */
     char* media = fixture_path("pair.png");
@@ -663,7 +663,7 @@ static void t11_18_the_pair_is_one_step(void)
 
     expect(test_vo_index(window_view_order()) == 0, "the cursor starts at entry %d", test_vo_index(window_view_order()));
 
-    expect(render_go_next() != NULL, "next queued nothing");
+    render_go_next();
     test_render_wait_idle(2000);
     for (int i = 0; i < 4; ++i) ui_invalidate();
     expect(test_vo_index(window_view_order()) == 1, "next landed on entry %d, not the media", test_vo_index(window_view_order()));
@@ -671,7 +671,7 @@ static void t11_18_the_pair_is_one_step(void)
            media_current_path(render_media()));
     expect(split_active(render_split()), "the pair did not split");
 
-    expect(render_go_next() != NULL, "next queued nothing");
+    render_go_next();
     test_render_wait_idle(2000);
     for (int i = 0; i < 4; ++i) ui_invalidate();
     expect(test_vo_index(window_view_order()) == 3, "next landed on entry %d instead of stepping over the pair",
@@ -679,7 +679,7 @@ static void t11_18_the_pair_is_one_step(void)
     expect(strcmp(media_current_path(render_media()), last) == 0, "the media on screen is \"%s\"",
            media_current_path(render_media()));
 
-    expect(render_go_prev() != NULL, "prev queued nothing");
+    render_go_prev();
     test_render_wait_idle(2000);
     for (int i = 0; i < 4; ++i) ui_invalidate();
     expect(test_vo_index(window_view_order()) == 1 || test_vo_index(window_view_order()) == 2,
@@ -970,7 +970,7 @@ static void t11_27_none_layout_keeps_the_files_apart(void)
            pane.x, pane.y, pane.w, pane.h, w, bottom);
     expect_media_corners(f, 31);
 
-    expect(render_go_next() != NULL, "next did not step to the .txt");
+    render_go_next();
     test_render_wait_idle(2000);
     ui_invalidate();
     expect(strcmp(media_current_path(render_media()), text) == 0, "the next item is \"%s\"",
@@ -1000,20 +1000,25 @@ static void t11_28_the_description_is_read_first(void)
     const char* order[2] = { media, text };
 
     vo_seed(window_view_order(), order, 2, media);
-    LoaderThreadRequest* m = render_show(media);
-    LoaderThreadRequest* t = test_media_current_request(split_text_media(render_split()));
+    render_show(media);
 
-    expect(m != NULL, "the media request was not queued");
-    expect(t != NULL, "the unit produced no description request");
+    Media* media_item = split_media(render_split());
+    Media* text_item  = split_text_media(render_split());
 
-    expect(test_loader_wait_terminal(media_loader(render_media()), t, 4000), "the description never finished");
-    expect(test_loader_status(media_loader(render_media()), t) == REQUEST_LOADED, "the description ended with status %d",
-           (int)test_loader_status(media_loader(render_media()), t));
-    expect(test_media_loading(render_media()), "the media finished before its description was read");
+    expect(media_item != NULL, "the media item was not created: %s", util_last_error());
+    expect(text_item  != NULL, "the unit produced no description item");
+    if (!media_item || !text_item) { free(media); free(text); return; }
 
-    expect(test_loader_wait_terminal(media_loader(render_media()), m, 6000), "the media never finished");
-    expect(test_loader_status(media_loader(render_media()), m) == REQUEST_LOADED, "the media ended with status %d",
-           (int)test_loader_status(media_loader(render_media()), m));
+    /* Both decodes run at once; the small one is read while the large one is
+       still being decoded. */
+    expect(test_loader_wait_terminal(media_loader(text_item), 4000), "the description never finished");
+    expect(test_loader_status(media_loader(text_item)) == LOADER_LOADED, "the description ended with status %d",
+           (int)test_loader_status(media_loader(text_item)));
+    expect(loader_running(media_loader(media_item)), "the media finished before its description was read");
+
+    expect(test_loader_wait_terminal(media_loader(media_item), 6000), "the media never finished");
+    expect(test_loader_status(media_loader(media_item)) == LOADER_LOADED, "the media ended with status %d",
+           (int)test_loader_status(media_loader(media_item)));
 
     for (int i = 0; i < 4; ++i) ui_invalidate();
     Frame* f = test_frame_capture();

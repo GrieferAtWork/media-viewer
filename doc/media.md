@@ -7,12 +7,14 @@ applies whatever the loader hands back. What this module fixes is the shape of
 the result: full-resolution BGRA on the heap, a rasterized-per-paint vector, or a
 technical error string that the composite renders where the media would have been.
 
-A `Media` is an opaque object: `media_create(window)` makes one (its loader thread
-comes up with it), `media_destroy(media)` takes the thread, the pane and the buffers
-with it. `render.c` owns two pipelines - a single `Media` for one item and a
-`MediaSplit` for a pair (`doc/split.md`) - and passes the one that paints the media
-pane to every composite. Each side of a split pair is a `Media` of its own with a
-loader thread of its own.
+A `Media` is an opaque object: `media_create(window, path)` makes one for one file -
+its decode thread comes up with it and starts on that path at once - and
+`media_destroy(media)` takes the thread, the pane and the buffers with it.
+`test_media_create(window, path)` is the same constructor for the self-test suite:
+it returns once the decode is terminal. `render.c` owns two pipelines - a single
+`Media` for one item and a `MediaSplit` for a pair (`doc/split.md`) - and passes the
+one that paints the media pane to every composite. Each side of a split pair is a
+`Media` of its own with a loader thread of its own.
 
 ## State
 
@@ -26,7 +28,6 @@ struct Media {                      /* members are private to media.c (_) */
     MediaFormat         _format;    MediaKind _kind;
     const Loader*       _handler;   /* [0..1] the handler that served it        */
     bool                _preview;   /* _pixels came from an embedded preview    */
-    LoaderThreadRequest* _request;  /* [0..1] the newest request this object owns */
     int                 _frames;    /* 1 for a still, 0 when unknown            */
     int                 _loops;     /* 0 = forever, 1 = once, N = N passes      */
     int                 _rect_x0, _rect_y0, _rect_x1, _rect_y1;  /* on-screen rect */
@@ -66,61 +67,57 @@ together with the pixels.
 `media_view(m)`, `media_overlay(m)`, `media_loader(m)` and `media_textview(m)`
 hand out the item's own transform, overlay, loader thread and text pane.
 
-## Request, poll, preview
+## Decode and poll
 
 | entry point | what it does |
 |---|---|
-| `media_load_request(m, path)` | queue the file on this item's loader thread and return its request handle; returns at once |
-| `test_media_current_request(m)` | the handle of the last request the item queued, owned by the item |
-| `media_poll(m)` | harvest published stages and delivered animation frames during the composite pass; true when the item changed |
-| `test_media_wait_loaded(m, ms)` | block until the newest request is loaded, failed or abandoned |
-| `test_media_loading(m)` | true while a queued request is pending or in flight |
-| `media_load(m, path)` | decode on the calling thread (see below) |
-| `media_clear(m)` | retire the item: pixels, error, playback object, vector context and pane |
+| `media_create(window, path)` / `media_destroy(media)` | the item for one file: its decode starts on its loader thread at once / the thread stops and everything the item holds is released |
+| `test_media_create(window, path)` | the same item, with the decode waited for before the call returns |
+| `media_poll(media)` | harvest published stages and delivered animation frames during the composite pass; true when the item changed |
+| `test_media_wait_loaded(media, ms)` | block until this item's decode is loaded, failed or abandoned |
+| `test_media_loading(media)` | true while its decode is pending or in flight |
+| `media_clear(media)` | retire the item: pixels, error, playback object, vector context and pane |
 
-The item owns the request it queued: posting a new one releases its reference to
-the previous one, and `media_destroy(m)` releases the last. Code that must keep
-asking about a request takes its own reference with `test_loader_request_retain` and
-releases it with `loader_request_close` (see `doc/loaderthread.md`).
+An item decodes exactly one file: `loader_thread_init(&loader, media, window, path)`
+copies the path into the loader and its thread runs that decode to a terminal state
+(`doc/loaderthread.md`). There is no second request - an item that must show a
+different file is a different `Media`.
 
-Which pipeline is asked for is `render.c`'s decision: `render_show(path)` looks up
-the unit the entry belongs to and queues it either on the split's media (`split_load`)
-or on the single `Media` (`media_load_request`), so a pair never goes through the
-single-item pipeline.
+Which pipeline is built is `render.c`'s decision: `render_show(path)` creates a
+pipeline for the unit the entry belongs to (`doc/split.md`), and the pipeline that
+was on screen stays alive until the new one has something to paint.
 
-A request that navigation superseded publishes nothing, so the item already on
-screen stays. An embedded preview arrives as its own stage with
-`is_thumbnail = true` and is displayed as the media item; the full decode of the
-same request is a second stage that replaces it. `_preview` records which of
-the two is on screen. `media_item_present(media)` is true when a path is displayed
-or an error is shown. When a stage is applied, an animated item gets its seek range
-(`0..frames-1`) and `anim_create(media, stage, display, start_playing)` makes the
-playback object that takes the stage's context (`doc/anim.md`). A stage
-from a raster handler carries no pixels: its context moves to `_vec_ctx` and its
-`info` size to `_vec_w`/`_vec_h`. `media_clear(media)` retires the playback object
-first: it owns the item's buffers until the decode thread's reference goes, and
-the vector context is closed. The title bar
-names the file the viewer is on: `media_load_request` writes the item's basename
-as soon as a decode is queued, a stage keeps it, and `media_clear(media)` returns
-the title to `NO_MEDIA_MESSAGE` (`doc/rendering.md`).
+A decode abandoned by navigation publishes nothing, so the item already on screen
+stays. An embedded preview arrives as its own stage with `is_thumbnail = true` and
+is displayed as the media item; the full decode of the same file is a second stage
+that replaces it. `_preview` records which of the two is on screen.
+`media_item_present(media)` is true when a path is displayed or an error is shown.
+When a stage is applied, an animated item gets its seek range (`0..frames-1`) and
+`anim_create(media, stage, display, start_playing)` makes the playback object that
+takes the stage's context (`doc/anim.md`). A stage from a raster handler carries no
+pixels: its context moves to `_vec_ctx` and its `info` size to `_vec_w`/`_vec_h`.
+`media_clear(media)` retires the playback object first: it owns the item's buffers
+until the decode thread's reference goes, and the vector context is closed. The
+title bar names the file the viewer is on: `media_create` writes the item's basename
+when the item is built, a stage keeps it, and `media_clear(media)` returns the title
+to `NO_MEDIA_MESSAGE` (`doc/rendering.md`).
 
 `media_frame_changed(media)` - called by playback whenever the pixels on screen are
 a different frame - bumps the content generation (which invalidates the cached
 composite scene and the destination-cell cache) and posts a repaint.
 
-`media_load_request` returns NULL when the request cannot be queued at all - an
-empty path, or a loader thread that could not be started. The item is then cleared
-and the failed attempt plus the loader thread's last-error message are shown as the
-media error; in the GUI a start-up failure also raises a dialog
+`media_create` returns NULL when the item cannot be built at all - no window, an
+empty path, or a loader thread that could not be started - and the reason lands in
+the calling thread's last-error slot. A decode that fails puts the decoder's message
+in the item's error slot; in the GUI a start-up failure also raises a dialog
 (`show_messagebox`, `src/app/util.c`).
 
 ## The "Loading..." overlay
 
 `media_composite(m, ...)` draws `media_overlay_draw_loading(&m->_overlay)` centred
-in the media pane when the loader's decode has passed `LOADER_OVERLAY_MS` (10 ms)
-and the item on screen is not already that request's own preview. The timer is read
-inside the decode - no clock polling, and only for the request that item is working
-on - and the overlay is a text run in
+in the media pane when the item's decode has passed `LOADER_OVERLAY_MS` (10 ms) and
+the pixels already on screen are not that same decode's own embedded preview. The
+timer is read inside the decode - no clock polling - and the overlay is a text run in
 `render_text_font()`; it never covers the control bar (`doc/rendering.md`).
 The run is painted twice: first one device pixel down and right in the shadow
 ink, then at its own position in `text-color`. The shadow ink is the extreme
@@ -129,29 +126,30 @@ when the text colour's luminance is 128 or more, white below it.
 Arming it and clearing it both post a `WM_APP` nudge (`doc/loaderthread.md`), so
 the text appears and disappears without any user input.
 
-## Load
+## The decode
 
-`media_load(path)` clears everything and hands the path to
-`loader_decode_now` (`doc/loaderthread.md`): probe → registry route (`doc/loader.md`)
-→ `open` (header only) → `load` (frame 0) → frames either streamed through an open
-context or cached frame by frame by the pump → stage applied. `LoaderOptions.stream_frames` comes from the
+The item's loader thread runs `decode_media` on the path it was built with
+(`doc/loaderthread.md`): probe → registry route (`doc/loader.md`) → `open` (header
+only) → `load` (frame 0) → frames either streamed through an open context or cached
+frame by frame by the pump → stage published. An embedded preview is published on
+the way through a `preview_sink`. `LoaderOptions.stream_frames` comes from the
 **Stream animations** config, and the handler's `can_seek` decides whether streaming
 is possible at all.
 
 | situation | message |
 |---|---|
-| empty path | `no media file was given` |
+| empty path | `a media item needs a window and a file` |
 | probe failed | the probe's own error text |
 | no handler for the format | `no media handler covers <format> ("<basename>")` |
 | handler has no decoder entry points | `<format> has no decoder yet (handler <name>)` |
 | `open`, `load`, `first` or the decode itself failed | the decoder's last-error message |
-| the load was cancelled | no message: the item stays empty on purpose |
+| the decode was abandoned | no message: the item stays empty on purpose |
 
 On success `_frames` and `_loops` hold what `open` reported.
 The control-bar rule (`doc/rendering.md`) reads the item directly through
-`media_item_present(media)` and `media_is_animated(media)`; the play state is
-restarted from `autoplay` only when the item is a different file. The return value
-is true when the item is displayable: pixels, vector geometry, or a text pane.
+`media_item_present(media)` and `media_is_animated(media)`. The first stage a
+`Media` applies resets its view and restarts the bar's play state from `autoplay`;
+a preview promoted to the full media of the same file keeps both.
 
 ## Composite
 
@@ -228,11 +226,11 @@ The view order belongs to the window (`window.c`, `doc/vieworder.md`), not to th
 item: `window_view_order()` is the handle `render.c` steps through and
 `MediaSplit` reads.
 
-The decode thread is a `LoaderThread` the item owns: `media_create()` prepares it
-(its thread comes up with it) and `media_destroy(m)` stops it. `media_loader(m)` is
-the handle every request, stage and wait works on; its members are private to
-`loaderthread.c` (`doc/loaderthread.md`). A `Media` whose thread cannot come up is
-never created.
+The decode thread is a `LoaderThread` the item owns: `media_create(window, path)`
+starts it on that path and `media_destroy(m)` stops it and returns its worker to the
+pool. `media_loader(m)` is the handle every stage and wait works on; its members are
+private to `loaderthread.c` (`doc/loaderthread.md`). A `Media` whose thread cannot
+come up is never created.
 
 **Error text:** `render_text_font()` is selected on the DC before anything is
 measured. Greedy word wrap at `pane.w - 2*bar_pad`: a whole word is kept on the

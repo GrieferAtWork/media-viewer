@@ -991,9 +991,13 @@ static void t6_42_view_objects_are_independent(void)
     expect(bdx == 11 && bdy == 6, "the zoomed view pans by %d x %d", bdx, bdy);
 
     /* The view the media module owns is not touched by either of them. */
-    transform_zoom_rational(media_view(render_media()), &bn, &bd);
-    expect(transform_mode(media_view(render_media())) == ZOOM_HUNDRED && bn == 1 && bd == 1,
-          "the module's own view reads %d at %lld/%lld", (int)transform_mode(media_view(render_media())), bn, bd);
+    char* path = fixture_path("seed64.png");
+    expect(render_load(path), "seed64.png did not come up: %s", util_last_error());
+    Media* item = render_media();
+    transform_zoom_rational(media_view(item), &bn, &bd);
+    expect(transform_mode(media_view(item)) == ZOOM_HUNDRED && bn == 1 && bd == 1,
+          "the module's own view reads %d at %lld/%lld", (int)transform_mode(media_view(item)), bn, bd);
+    free(path);
 }
 
 const Test phase6_tests[] = {

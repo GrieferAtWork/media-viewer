@@ -828,9 +828,12 @@ static void t4_24_the_media_item_carries_what_its_handler_reported(void)
            "the video error text is \"%s\"", media_error_text(render_media()));
     free(path);
 
-    media_clear(render_media());
-    expect(test_media_frame_count(render_media()) == 0 && test_media_loops(render_media()) == 0 && !media_is_animated(render_media()),
-           "media_clear did not reset the handler state");
+    Media* on_screen = render_media();
+    media_clear(on_screen);
+    expect(test_media_frame_count(on_screen) == 0 && test_media_loops(on_screen) == 0 && !media_is_animated(on_screen),
+           "media_clear did not reset the handler state (frames=%d loops=%d animated=%d)",
+           test_media_frame_count(on_screen), test_media_loops(on_screen),
+           media_is_animated(on_screen) ? 1 : 0);
 }
 
 /* ------------------------------- T4.27 a failed decode restarts cleanly */

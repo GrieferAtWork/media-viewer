@@ -330,33 +330,33 @@ static void t7_20_play_pause_button(void)
 
 /* -------------------------------------------------------------- T7.21 */
 
-/* Pausing an animation is not undone when the same file is decoded again: only
-   a different file restarts the playing state. */
+/* Pausing an animation is not undone when the item is shown again: only a
+   different item restarts the playing state. */
 static void t7_21_pause_survives_preview_promotion(void)
 {
     p7_bar_always();
     test_window_set_size_logical(800, 600);
     char* path = fixture_path("anim4.gif");
-    LoaderThreadRequest* id = render_show(path);
+    render_show(path);
     free(path);
 
-    expect(id != NULL, "the request was not queued");
-    expect(test_loader_wait_first_frame(media_loader(render_media()), id, 2000), "the animation handed over no frame");
+    expect(render_media() != NULL, "the pipeline was not created: %s", util_last_error());
+    expect(test_loader_wait_first_frame(media_loader(render_media()), 2000), "the animation handed over no frame");
     ui_invalidate();
     expect(anim_active(media_anim(render_media())), "the animation did not open");
 
     test_ui_click_button(ui_bar_control(SLOT_PLAYPAUSE));
     expect(!ui_bar_playing(), "the pause was not recorded");
 
-    /* The same file is decoded again: the paused state survives. */
+    /* The same item is shown again: its pipeline, and the paused state, stay. */
     path = fixture_path("anim4.gif");
-    LoaderThreadRequest* again = render_show(path);
+    render_show(path);
     free(path);
-    expect(again != NULL, "the second request was not queued");
-    expect(test_loader_wait_first_frame(media_loader(render_media()), again, 2000), "the second decode produced no frame");
+    expect(render_media() != NULL, "the item lost its pipeline");
+    expect(test_loader_wait_first_frame(media_loader(render_media()), 2000), "the item produced no frame");
     ui_invalidate();
     expect(!ui_bar_playing(),
-           "decoding the same file again reset the playing state to %s",
+           "showing the same item again reset the playing state to %s",
            ui_bar_playing() ? "playing" : "paused");
 
     /* A different file does restart it. */

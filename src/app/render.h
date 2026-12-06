@@ -37,34 +37,36 @@ typedef struct Frame {
    as the window title while no media item is on screen. */
 #define NO_MEDIA_MESSAGE "no media loaded"
 
-/* The pipelines this window's display owns: a Media for a single item and a
-   MediaSplit for a unit shown side by side. They come up with the window and go
-   with it. false when either could not be created. */
+/* The pipelines this window's display owns: one per view-order entry, each with
+   the description file beside it. They come up with the first item shown and go
+   with the window. */
 bool render_init(void);
 void render_resize(int w, int h);        /* client size change; no-op if <=0 */
 void render_shutdown(void);              /* release buffer, font, status text, media */
 
 /* The Media object painting the media pane: the media side of the unit on
-   screen, or the single item when there is no unit. Its zoom, its playback, its
+   screen, or the item itself when there is no unit. Its zoom, its playback, its
    loader and its observables are reached through it. */
 Media*      render_media(void);
-MediaSplit* render_split(void);          /* the split pipeline, NULL before the window */
+MediaSplit* render_split(void);          /* the pipeline the cursor is on, [0..1]  */
 TextView*   render_textview(void);       /* the description pane on screen, [0..1]   */
 
-/* Put the view-order entry `path` on screen. With a description file of the same
-   name directly beside it in the order the pair is one unit: the media fills one
-   pane of the media area, the description the other. Returns the handle of the
-   media side's request, or NULL. */
-LoaderThreadRequest* render_show(const char* path);
+/* Put the view-order entry `path` on screen: a pipeline for it, decoded on its
+   own loader threads. With a description file of the same name directly beside it
+   in the order the pair is one unit: the media fills one pane of the media area,
+   the description the other. */
+void render_show(const char* path);
 
 /* Step along the view-order, stepping over a unit as a whole. */
-LoaderThreadRequest* render_go_prev(void);
-LoaderThreadRequest* render_go_next(void);
+void render_go_prev(void);
+void render_go_next(void);
 
-/* Put `path` on screen and wait for it: the decode runs on the calling thread. */
+/* Put `path` on screen and wait for it: the decodes of its pipeline are waited
+   for and their stages applied before the call returns. true when the item is
+   displayable. */
 bool render_load(const char* path);
 
-/* Nothing is displayed: both pipelines are emptied and no unit is remembered. */
+/* Nothing is displayed: no pipeline, no item, no pane. */
 void render_clear_display(void);
 
 /* Harvest the decodes that finished since the last composite. True when one

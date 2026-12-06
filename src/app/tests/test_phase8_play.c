@@ -328,17 +328,18 @@ static void t8_6_first_frame_early(void)
 
     Frame* f = test_open_scene(400, 300);
     char* path = fixture_path("late_break.gif");
-    LoaderThreadRequest* r = render_show(path);
+    render_show(path);
     free(path);
-    expect(r, "the request was not queued: %s", util_last_error());
-    if (!r) return;
+    LoaderThread* loader = media_loader(render_media());
+    expect(loader, "the pipeline was not created: %s", util_last_error());
+    if (!loader) return;
 
-    expect(test_loader_wait_first_frame(media_loader(render_media()), r, 1000), "frame 0 of late_break.gif was never ready");
-    expect(test_loader_request_first_frame(media_loader(render_media()), r), "the request does not report its first frame");
+    expect(test_loader_wait_first_frame(loader, 1000), "frame 0 of late_break.gif was never ready");
+    expect(test_loader_first_frame(loader), "the loader does not report its first frame");
 
-    expect(test_loader_wait_terminal(media_loader(render_media()), r, 1000), "the decode never reached a terminal state");
-    expect(test_loader_status(media_loader(render_media()), r) == REQUEST_LOADED,
-           "a file whose second frame is broken ended as %d", (int)test_loader_status(media_loader(render_media()), r));
+    expect(test_loader_wait_terminal(loader, 1000), "the decode never reached a terminal state");
+    expect(test_loader_status(loader) == LOADER_LOADED,
+           "a file whose second frame is broken ended as %d", (int)test_loader_status(loader));
     expect(render_poll(), "the decode published no stage");
 
     expect(media_has_pixels(render_media()), "frame 0 of the broken file is not on screen");
@@ -727,7 +728,7 @@ static void t8_13_streaming_disabled_if_not_seekable(void)
 
     MediaStage stage;
     memset(&stage, 0, sizeof(stage));
-    bool ok = loader_decode_now(path, &stage);
+    bool ok = test_loader_decode_now(path, &stage);
     pipe_feed_finish(&feed, feed_thread);
     free(path);
 
@@ -745,7 +746,7 @@ static void t8_13_streaming_disabled_if_not_seekable(void)
     char* file = fixture_path("anim4.gif");
     MediaStage good;
     memset(&good, 0, sizeof(good));
-    expect(loader_decode_now(file, &good), "the file decode failed: %s",
+    expect(test_loader_decode_now(file, &good), "the file decode failed: %s",
            good.error ? good.error : util_last_error());
     free(file);
 
@@ -856,7 +857,7 @@ static void t8_15_pipe_fed_stb_image(void)
 
         MediaStage piped;
         memset(&piped, 0, sizeof(piped));
-        bool ok = loader_decode_now(pipe, &piped);
+        bool ok = test_loader_decode_now(pipe, &piped);
         pipe_feed_finish(&feed, feed_thread);
         free(pipe);
 
@@ -873,7 +874,7 @@ static void t8_15_pipe_fed_stb_image(void)
         char* file = fixture_path(fixtures[i]);
         MediaStage direct;
         memset(&direct, 0, sizeof(direct));
-        expect(loader_decode_now(file, &direct), "the file decode of %s failed: %s",
+        expect(test_loader_decode_now(file, &direct), "the file decode of %s failed: %s",
                fixtures[i], direct.error ? direct.error : util_last_error());
         free(file);
 

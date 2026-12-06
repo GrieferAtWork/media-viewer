@@ -80,8 +80,9 @@ bar spans the frames.
 
 ## The pump
 
-`anim_pump(anim)` runs on the loader thread whenever `loader_wake(media_loader(render_media()))`
-sets the queue event; the thread holds a reference for the whole pass. It takes a
+`anim_pump(anim)` runs on the loader thread of the media it belongs to whenever
+`loader_wake(media_loader(anim->_media))` sets the queue event; the thread holds a
+reference for the whole pass. It takes a
 requested frame (a seek), or spends the dwell: while `dwell_ms >= frame_delay(index)`
 it subtracts the delay, resolves the target with `next_frame_index` and decodes it
 into `_decode_slot`. On `LOAD_END` it sets `_frame_count` to what was read, closes

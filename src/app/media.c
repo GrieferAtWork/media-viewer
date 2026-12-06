@@ -27,14 +27,13 @@
 /* --------------------------------------------------------------------------
    One media item at a time: its decoded pixels or the reason it has none.
 
-   The pixels are produced by the item's own loader thread. The UI thread asks
-   for a file (media_load_request) and never waits for it; on its next composite
-   pass it takes whatever stage the loader published (media_poll). A stage is an
-   embedded preview, the finished media, or the reason it failed.
+   The pixels come from the item's own loader thread, which decodes the one file
+   the item was created with. The UI thread never waits for it; on its next
+   composite pass it takes whatever stage the loader published (media_poll). A
+   stage is an embedded preview, the finished media, or the reason it failed.
 
-   media_load() decodes on the calling thread through the same lifecycle - probe,
-   open (header only), load, first frame, close - and is used where a result is
-   needed synchronously.
+   test_media_create is the self-test suite's constructor: it waits for that
+   decode to finish before it returns.
 
    | what is on screen          | how it got there                          |
    |----------------------------|-------------------------------------------|
@@ -58,7 +57,6 @@ struct Media {
     const Loader*       _handler;         /* [0..1] the handler that served the item */
     int                 _frames;          /* frames the file has: 1 for a still      */
     int                 _loops;           /* 0 = forever, 1 = once, N = N passes     */
-    LoaderThreadRequest* _request;        /* [0..1] the newest load queued           */
     bool                _preview;         /* on-screen pixels came from a preview    */
 
     int                 _rect_x0, _rect_y0;
@@ -113,10 +111,8 @@ static TextView* text_pane(Media* m)
     return m->_textview;
 }
 
-Media* media_create(HWND window)
+static Media* media_new(HWND window)
 {
-    if (!window) return NULL;
-
     Media* m = (Media*)heap_alloc(sizeof(Media));
     if (!m) return NULL;
 
@@ -126,11 +122,36 @@ Media* media_create(HWND window)
     image_init(&m->_vec_raster);
     transform_init(&m->_view);
     media_overlay_init(&m->_overlay);
+    return m;
+}
 
-    if (!loader_thread_init(&m->_loader, m, window)) {
+Media* media_create(HWND window, const char* path)
+{
+    if (!window || !path || !path[0]) {
+        util_set_error("a media item needs a window and a file");
+        return NULL;
+    }
+
+    Media* m = media_new(window);
+    if (!m) { util_set_error("out of memory"); return NULL; }
+
+    if (!loader_thread_init(&m->_loader, m, window, path)) {
         media_destroy(m);
         return NULL;
     }
+
+    note_window_title(path);
+    return m;
+}
+
+/* The item, with its decode waited for and its stages applied. */
+Media* test_media_create(HWND window, const char* path)
+{
+    Media* m = media_create(window, path);
+    if (!m) return NULL;
+
+    test_media_wait_loaded(m, 4000);
+    while (media_poll(m)) {}
     return m;
 }
 
@@ -139,9 +160,6 @@ void media_destroy(Media* media)
     if (!media) return;
 
     loader_thread_fini(&media->_loader);   /* the decode stops before the item goes */
-
-    loader_request_close(&media->_loader, media->_request);
-    media->_request = NULL;
 
     media_clear(media);
     media_overlay_fini(&media->_overlay);  /* the button goes with the item   */
@@ -275,39 +293,16 @@ void media_frame_changed(Media* m)
     ++m->_content_gen;
 }
 
-/* ------------------------------------------------------- request and harvest */
-
-LoaderThreadRequest* media_load_request(Media* m, const char* path)
-{
-    if (!m || !path || !path[0]) return NULL;
-
-    LoaderThreadRequest* r = loader_request(&m->_loader, path);
-    if (!r) {
-        /* Nothing was queued: the attempt and the reason are shown in place of
-           the media, as any other failed load is. */
-        media_clear(m);
-        error_set(&m->_error, "could not start loading \"%s\": %s",
-                  path_basename(path), util_last_error());
-        return NULL;
-    }
-
-    /* The previous request is closed; only the newest one is asked about. */
-    loader_request_close(&m->_loader, m->_request);
-    m->_request = r;
-
-    note_window_title(path);
-    return r;
-}
+/* ---------------------------------------------------------- stage harvest */
 
 /* The stage's path, error text and pixel buffer become the item's: the buffers
    move, they are not copied. */
 static void media_apply_stage(Media* m, MediaStage* s)   // [lock]
 {
-    /* A preview promoted to the full media keeps the view; a different file
-       starts from the configured default zoom. */
-    bool same_file = m->_path && s->path && strcmp(m->_path, s->path) == 0;
-    /* A preview stage never opened playback, so "was playing" means "this file
-       would have autoplayed". */
+    /* An embedded preview promoted to the full media of the same file keeps the
+    view and the playback state; the item's first stage starts from the
+    configured default zoom. */
+    bool first_stage = m->_path == NULL;
     Anim* previous = media_anim(m);
     bool was_playing = anim_active(previous) ? anim_playing(previous) : config()->autoplay;
 
@@ -341,14 +336,14 @@ static void media_apply_stage(Media* m, MediaStage* s)   // [lock]
         m->_vec_h   = s->info.height;
     }
 
-    if (!same_file) transform_reset(&m->_view);
-
-    /* A promoted preview of the same file keeps the playing state. */
-    if (!same_file) ui_bar_restart_play_state();
+    if (first_stage) {
+        transform_reset(&m->_view);
+        ui_bar_restart_play_state();
+    }
 
     /* The object is published before the pump it wakes can reach it. */
     AcquireSRWLockExclusive(&m->_anim_lock);
-    m->_anim = anim_create(m, s, &m->_pixels, same_file ? was_playing : config()->autoplay);
+    m->_anim = anim_create(m, s, &m->_pixels, was_playing);
     ReleaseSRWLockExclusive(&m->_anim_lock);
 
     note_window_title(m->_path);
@@ -361,79 +356,41 @@ bool media_poll(Media* m)
     MediaStage stage;
 
     while (loader_take_stage(&m->_loader, &stage)) {
-        if (loader_request_is_active(&m->_loader, stage.request_id)) {
-            media_apply_stage(m, &stage);
-            loader_clear_stage(&stage);
-            changed = true;
-            break;
-        }
+        media_apply_stage(m, &stage);
         loader_clear_stage(&stage);
+        changed = true;
+        break;
     }
 
     if (anim_harvest(media_anim(m))) changed = true;
     return changed;
 }
 
-/* Waits for the newest request to reach a final state: loaded, failed or
-   abandoned. Blocks on the loader's state event; timeout_ms bounds the wait. */
+/* Waits for this item's decode to reach a final state. Blocks on the loader's
+   state event; timeout_ms bounds the wait. */
 bool test_media_wait_loaded(Media* m, int timeout_ms)
 {
-    if (!m || !m->_request) return true;
-    return test_loader_wait_terminal(&m->_loader, m->_request, timeout_ms);
+    if (!m) return true;
+    return test_loader_wait_terminal(&m->_loader, timeout_ms);
 }
 
 bool test_media_loading(Media* m)
 {
     if (!m) return false;
-    if (test_loader_is_running(&m->_loader)) return true;
-    return m->_request && test_loader_status(&m->_loader, m->_request) == REQUEST_PENDING;
+    return !loader_idle(&m->_loader);
 }
 
 bool test_media_displayed_is_preview(Media* m) { return m && m->_preview; }
 
-LoaderThreadRequest* test_media_current_request(Media* m) { return m ? m->_request : NULL; }
-
-bool media_load(Media* m, const char* path)
-{
-    if (!m) return false;
-    /* A synchronous load owns the screen: nothing in the queue may publish a
-       stage over it afterwards. */
-    loader_cancel_pending(&m->_loader);
-    loader_wait_idle(&m->_loader, 2000);
-
-    media_clear(m);
-
-    if (!path || !path[0]) {
-        error_set(&m->_error, "no media file was given");
-        return false;
-    }
-
-    /* A stage left over from an earlier request must not be applied. */
-    MediaStage stale;
-    if (loader_take_stage(&m->_loader, &stale)) loader_clear_stage(&stale);
-
-    MediaStage stage;
-    loader_decode_now(path, &stage);
-    media_apply_stage(m, &stage);
-    loader_clear_stage(&stage);
-
-    note_window_title(path);
-
-    return media_has_pixels(m) || media_is_vector(m) || media_kind(m) == KIND_TEXT;
-}
-
 /* ---------------------------------------------------------------- composite */
 
 /* The overlay belongs to the decode in flight, not to the item on screen. It is
-   off when the pixels already shown are that request's own embedded preview:
-   then there is nothing to hide while the rest of the file is read. */
+   off while the pixels already shown are that decode's own embedded preview:
+   there is nothing to hide then, the rest of the file is simply still being read. */
 static bool overlay_wanted(Media* m)
 {
     if (!loader_overlay_armed(&m->_loader)) return false;
-
-    int running = loader_running_request_id(&m->_loader);
-    if (running <= 0) return false;
-    if (m->_preview && m->_request && loader_request_id(m->_request) == running) return false;
+    if (m->_preview && loader_running(&m->_loader)) return false;
     return true;
 }
 

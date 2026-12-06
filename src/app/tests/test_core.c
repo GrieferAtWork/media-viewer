@@ -304,7 +304,9 @@ void test_press(Command cmd, int times)
 MediaRect test_display_rect(void)
 {
     MediaRect r;
-    transform_rect(media_view(render_media()), &r);
+    memset(&r, 0, sizeof(r));
+    Transform* view = media_view(render_media());
+    if (view) transform_rect(view, &r);
     return r;
 }
 
@@ -362,7 +364,7 @@ static void test_reset_state(void)
     test_vo_clear(window_view_order());                  /* no view order, no cursor                   */
     config_reset();                   /* the documented defaults                    */
     config_set("default-zoom", "100");
-    transform_reset(media_view(render_media()));                /* the pinned zoom, no pan                    */
+    if (render_media()) transform_reset(media_view(render_media()));   /* the pinned zoom, no pan */
     touchpad_motion_reset(window_touchpad());          /* no gesture in progress                     */
     window_set_fullscreen(false);     /* the window in its own frame                */
     test_window_set_size_logical(config()->logical_w, config()->logical_h);

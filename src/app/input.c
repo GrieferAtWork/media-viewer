@@ -160,6 +160,10 @@ void input_execute_command(Command cmd)
 
     g_command_counts[(int)cmd]++;
 
+    /* Zoom and pan steer the media on screen; with no media there is nothing to
+        move. */
+    Transform* view = media_view(render_media());
+
     switch (cmd) {
         case CMD_TOGGLE_FULLSCREEN: window_toggle_fullscreen(); break;
         case CMD_EXIT_FULLSCREEN:   window_set_fullscreen(false); break;
@@ -169,15 +173,15 @@ void input_execute_command(Command cmd)
             show_in_explorer(media_current_path(render_media()), vo_origin_window(window_view_order()));
             break;
         case CMD_ZOOM_CYCLE:
-            transform_cycle_mode(media_view(render_media()));
+            if (view) transform_cycle_mode(view);
             ui_invalidate();
             break;
         case CMD_ZOOM_IN:
-            transform_zoom_in(media_view(render_media()));
+            if (view) transform_zoom_in(view);
             ui_invalidate();
             break;
         case CMD_ZOOM_OUT:
-            transform_zoom_out(media_view(render_media()));
+            if (view) transform_zoom_out(view);
             ui_invalidate();
             break;
         case CMD_PAN_LEFT:
@@ -187,12 +191,14 @@ void input_execute_command(Command cmd)
             /* The keys steer the view: pressing A looks further left, which
                slides the media to the right. Each key moves one axis only. */
             int step_x, step_y;
-            transform_pan_delta(media_view(render_media()), &step_x, &step_y);
-            switch (cmd) {
-                case CMD_PAN_LEFT:  transform_pan(media_view(render_media()),  step_x, 0); break;
-                case CMD_PAN_RIGHT: transform_pan(media_view(render_media()), -step_x, 0); break;
-                case CMD_PAN_UP:    transform_pan(media_view(render_media()), 0,  step_y); break;
-                default:            transform_pan(media_view(render_media()), 0, -step_y); break;   /* CMD_PAN_DOWN */
+            if (view) {
+                transform_pan_delta(view, &step_x, &step_y);
+                switch (cmd) {
+                    case CMD_PAN_LEFT:  transform_pan(view,  step_x, 0); break;
+                    case CMD_PAN_RIGHT: transform_pan(view, -step_x, 0); break;
+                    case CMD_PAN_UP:    transform_pan(view, 0,  step_y); break;
+                    default:            transform_pan(view, 0, -step_y); break;   /* CMD_PAN_DOWN */
+                }
             }
             ui_invalidate();
             break;
@@ -258,8 +264,11 @@ void input_handle_mouse_move(int x, int y)
         int dx = x - g_drag_x1;
         int dy = y - g_drag_y1;
         if (dx || dy) {
-            transform_pan(media_view(render_media()), dx, dy);
-            ui_invalidate();
+            Transform* view = media_view(render_media());
+            if (view) {
+                transform_pan(view, dx, dy);
+                ui_invalidate();
+            }
         }
         g_drag_x1 = x;
         g_drag_y1 = y;

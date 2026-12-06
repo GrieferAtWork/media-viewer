@@ -102,7 +102,7 @@ static void t7_1_prev_next_state(void)
 
     expect(test_ui_click_button(ui_bar_control(SLOT_NEXT)), "Next could not be clicked");
     expect(test_vo_index(window_view_order()) == 1, "Next moved the view-order to %d, expected 1", test_vo_index(window_view_order()));
-    expect(test_media_wait_loaded(render_media(), 2000), "navigation to the second item never finished");
+    expect(test_media_wait_loaded(split_media(render_split()), 2000), "navigation to the second item never finished");
     ui_invalidate();
     expect(media_current_path(render_media()) && strcmp(media_current_path(render_media()), b) == 0,
            "the media on screen is \"%s\", expected \"%s\"",

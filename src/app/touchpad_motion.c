@@ -209,8 +209,10 @@ bool touchpad_motion_apply(TouchpadMotion* m, size_t count,
             if (pan_y > INT_MAX) pan_y = INT_MAX;
             if (pan_y < INT_MIN) pan_y = INT_MIN;
 
-            if (pan_x || pan_y) {
-                transform_pan(media_view(render_media()), (int)pan_x, (int)pan_y);
+            Transform* view = media_view(render_media());
+
+            if (view && (pan_x || pan_y)) {
+                transform_pan(view, (int)pan_x, (int)pan_y);
                 applied = true;
             }
 
@@ -219,7 +221,7 @@ bool touchpad_motion_apply(TouchpadMotion* m, size_t count,
                                                 old1->x_mp, old1->y_mp);
             long long new_distance = distance_mp(frame[0].x_mp, frame[0].y_mp,
                                                 frame[1].x_mp, frame[1].y_mp);
-            if (old_distance > 0 && new_distance > 0) {
+            if (view && old_distance > 0 && new_distance > 0) {
                 long long factor = (long long)llround((double)new_distance
                                                      / (double)old_distance
                                                      * (double)ZOOM_FACTOR_UNIT);
@@ -227,10 +229,10 @@ bool touchpad_motion_apply(TouchpadMotion* m, size_t count,
                     int anchor_x, anchor_y;
                     if (finger_midpoint_client(sum_x, sum_y, max_x, max_y,
                                              &anchor_x, &anchor_y))
-                        transform_zoom_ratio_about(media_view(render_media()), anchor_x, anchor_y,
+                        transform_zoom_ratio_about(view, anchor_x, anchor_y,
                                                    factor, ZOOM_FACTOR_UNIT);
                     else
-                        transform_zoom_ratio(media_view(render_media()), factor, ZOOM_FACTOR_UNIT);
+                        transform_zoom_ratio(view, factor, ZOOM_FACTOR_UNIT);
                     applied = true;
                 }
             }

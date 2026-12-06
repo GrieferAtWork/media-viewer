@@ -12,14 +12,16 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-   One unit, two media objects, two panes.
+   One pipeline, one item: the media object for the entry the cursor is on, plus
+   the description file of the same name beside it in the view order when there
+   is one - the media in one pane of the media area, the description in the other.
+   Which names count as descriptions is the split-text-pattern config key; with
+   the layout set to "none" there is no unit at all.
 
-   The unit is the view-order entry the cursor is on plus the description file of
-   the same name that sits directly before or after it - a name the
-   split-text-pattern matches. A pair is a unit only while the layout is not
-   "none"; the order fills in lazily, so the unit is re-read on every composite
-   pass. Each side of the unit is a Media of its own, decoding on its own loader
-   thread.
+   Each side is a Media of its own, decoding its own file on its own loader
+   thread, so both files decode at the same time. The order fills in lazily, so
+   the unit is re-read on every composite pass and a side that appears or goes
+   away gets its own media object then.
 
    | layout       | media pane | text pane | separator measured from |
    |--------------|------------|-----------|-------------------------|
@@ -34,12 +36,12 @@
 #define SEPARATOR_GRAB_LOGICAL 4
 
 struct MediaSplit {
-    ViewOrder* _order;          /* [1..1] the order the unit is read from */
-    Media*     _media;          /* [1..1] the media side of the unit      */
-    Media*     _text;           /* [1..1] the description side           */
-    char*      _item;           /* [0..1] the view-order entry the cursor is on */
-    char*      _media_path;     /* [0..1] the non-text file of the unit   */
-    char*      _text_path;      /* [0..1] the .txt of the unit            */
+    ViewOrder* _order;          /* [1..1] the order the unit is read from     */
+    Media*     _media;          /* [0..1] the media object of the media side  */
+    Media*     _text;           /* [0..1] the media object of the description side */
+    char*      _item;           /* [1..1] the view-order entry this pipeline shows */
+    char*      _media_path;     /* [0..1] the file _media decodes             */
+    char*      _text_path;      /* [0..1] the file _text decodes              */
 };
 
 /* ------------------------------------------------------------ name matching */
@@ -72,13 +74,6 @@ static bool same_string(const char* a, const char* b)
     return strcmp(a, b) == 0;
 }
 
-static void replace(char** slot, const char* value)
-{
-    if (same_string(*slot, value)) return;
-    free(*slot);
-    *slot = value ? heap_strdup(value) : NULL;
-}
-
 /* The partner of entry `index`: the resolved entry `delta` away whose name
    differs only in the .txt extension. -1 when there is none. */
 static int partner_index(ViewOrder* order, int index, int delta)
@@ -93,13 +88,14 @@ static int partner_index(ViewOrder* order, int index, int delta)
     return same_stem(here, other) ? j : -1;
 }
 
-/* Re-read the order around the cursor. true when the unit changed. */
-static bool find_unit(MediaSplit* s)
+/* Re-read the order around the item and give each side of the unit its own media
+   object. true when the unit changed. */
+static bool sync_unit(MediaSplit* s, HWND window)
 {
     char* media = NULL;
     char* text  = NULL;
 
-    if (s->_item && config()->split_layout != SPLIT_NONE) {
+    if (config()->split_layout != SPLIT_NONE) {
         int i = vo_find(s->_order, s->_item);
         if (i >= 0) {
             /* The neighbour ahead of the entry first, then the one behind it. */
@@ -114,30 +110,52 @@ static bool find_unit(MediaSplit* s)
         }
     }
 
-    bool changed = !same_string(media, s->_media_path) || !same_string(text, s->_text_path);
-    if (changed) {
+    /* With no partner the item is the only side of the pipeline. */
+    if (!media && !text) {
+        if (is_text_name(s->_item)) text  = heap_strdup(s->_item);
+        else                        media = heap_strdup(s->_item);
+    }
+
+    bool changed = false;
+
+    if (!same_string(media, s->_media_path)) {
         free(s->_media_path); s->_media_path = media;
-        free(s->_text_path);  s->_text_path  = text;
+        if (s->_media) media_destroy(s->_media);
+        s->_media = s->_media_path ? media_create(window, s->_media_path) : NULL;
+        changed = true;
     } else {
         free(media);
+    }
+
+    if (!same_string(text, s->_text_path)) {
+        free(s->_text_path); s->_text_path = text;
+        if (s->_text) media_destroy(s->_text);
+        s->_text = s->_text_path ? media_create(window, s->_text_path) : NULL;
+        changed = true;
+    } else {
         free(text);
     }
+
     return changed;
 }
 
-MediaSplit* split_create(HWND window, ViewOrder* order)
+MediaSplit* split_create(HWND window, ViewOrder* order, const char* item)
 {
-    if (!window || !order) return NULL;
+    if (!window || !order || !item || !item[0]) {
+        util_set_error("a pipeline needs a window, an order and an item");
+        return NULL;
+    }
 
     MediaSplit* s = (MediaSplit*)heap_alloc(sizeof(MediaSplit));
-    if (!s) return NULL;
+    if (!s) { util_set_error("split_create: out of memory"); return NULL; }
 
     memset(s, 0, sizeof(*s));
     s->_order = order;
-    s->_media = media_create(window);
-    s->_text  = media_create(window);
+    s->_item  = heap_strdup(item);
 
-    if (!s->_media || !s->_text) {
+    sync_unit(s, window);
+
+    if (!s->_media && !s->_text) {
         split_destroy(s);
         return NULL;
     }
@@ -148,41 +166,27 @@ void split_destroy(MediaSplit* split)
 {
     if (!split) return;
 
-    split_clear(split);
-    free(split->_item); split->_item = NULL;
-    media_destroy(split->_media);
-    media_destroy(split->_text);
+    free(split->_item);      split->_item = NULL;
+    free(split->_media_path); split->_media_path = NULL;
+    free(split->_text_path);  split->_text_path  = NULL;
+    media_destroy(split->_media); split->_media = NULL;
+    media_destroy(split->_text);  split->_text  = NULL;
     free(split);
 }
 
 Media* split_media(MediaSplit* split)      { return split ? split->_media : NULL; }
 Media* split_text_media(MediaSplit* split) { return split ? split->_text  : NULL; }
 
-/* The unit's names go; what its media objects hold stays until the pipeline is
-   retired, so the picture on screen survives a re-queued decode. */
-static void drop_unit(MediaSplit* s)
-{
-    free(s->_media_path); s->_media_path = NULL;
-    free(s->_text_path);  s->_text_path  = NULL;
-}
-
-void split_set_item(MediaSplit* split, const char* path)
-{
-    if (!split) return;
-    replace(&split->_item, path);
-    drop_unit(split);
-    find_unit(split);
-}
-
 bool split_refresh(MediaSplit* split)
 {
-    return split && find_unit(split);
+    if (!split) return false;
+    return sync_unit(split, window_handle());
 }
 
-/* The unit exists as soon as both of its files are adjacent in the order. */
+/* The unit exists as soon as both of its files have their own media object. */
 static bool unit_exists(const MediaSplit* s)
 {
-    return s && s->_media_path && s->_text_path;
+    return s && s->_media && s->_text;
 }
 
 bool split_active(const MediaSplit* s)
@@ -190,7 +194,7 @@ bool split_active(const MediaSplit* s)
     return unit_exists(s) && media_error_text(s->_text)[0] == 0;
 }
 
-bool split_has_media(const MediaSplit* s) { return s && s->_media_path != NULL; }
+bool split_has_media(const MediaSplit* s) { return s && s->_media != NULL; }
 
 const char* split_media_path(const MediaSplit* s) { return s->_media_path; }
 const char* split_text_path(const MediaSplit* s)  { return s->_text_path; }
@@ -338,18 +342,7 @@ void split_media_pointer(const MediaSplit* s, int x, int y, int* local_x, int* l
     if (local_y) *local_y = ly;
 }
 
-/* ------------------------------------------------------- the two decodes */
-
-LoaderThreadRequest* split_load(MediaSplit* s)
-{
-    if (!unit_exists(s)) return NULL;
-
-    /* Both sides decode on their own thread at the same time. */
-    media_load_request(s->_media, s->_media_path);
-    media_load_request(s->_text,  s->_text_path);
-
-    return test_media_current_request(s->_media);
-}
+/* ------------------------------------------------------------ composite */
 
 bool split_composite(MediaSplit* s, HDC dc, unsigned char* dst, int world_w, int world_h,
                      int* view_x, int* view_y, int client_w, int client_h, int media_bottom)
@@ -363,17 +356,11 @@ bool split_composite(MediaSplit* s, HDC dc, unsigned char* dst, int world_w, int
     }
     media_place_pane(s->_text, &text);
 
-    return media_composite(s->_media, dc, dst, world_w, world_h,
+    /* A pipeline with no media side is the description itself: the text item
+       fills the whole area. */
+    Media* item = s->_media ? s->_media : s->_text;
+    return media_composite(item, dc, dst, world_w, world_h,
                            view_x, view_y, client_w, client_h, media_bottom, &media);
-}
-
-void split_clear(MediaSplit* split)
-{
-    if (!split) return;
-
-    drop_unit(split);
-    if (split->_media) media_clear(split->_media);
-    if (split->_text)  media_clear(split->_text);
 }
 
 const char* test_split_text_error(const MediaSplit* split)
