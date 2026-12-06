@@ -75,7 +75,7 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `bar-pad` | 8 | 0..10000 | clamp |
 | `button-width` / `button-height` | 90 / 24 | 1..100000 | reject |
 | `volume-slider-max-width` | 150 | 1..100000 | reject |
-| `font-size` / `ui-font-size` | 20 / 14 | 1..10000 | reject |
+| `font-size` / `ui-font-size` | 14 / 14 | 1..10000 | reject |
 | `font` / `ui-font` | `Consolas` / `Segoe UI` | string | — |
 | `fullscreen-hides-bar` | true | bool | reject |
 | `control-bar-visibility` | `video+animation` | never, video+animation, always | reject |
