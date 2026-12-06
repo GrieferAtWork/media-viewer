@@ -364,9 +364,10 @@ static void mark_first_frame_ready(LoaderThread* loader)
 /* ---------------------------------------------------------------- cached preview
    Whatever the shell thumbnail cache holds for the file - never a freshly
    extracted one - is published as a preview stage, exactly like an embedded
-   thumbnail. Its geometry is the media's own: the cached picture stands for the
-   media it previews, so the view zooms against that size and the thumbnail is
-   sampled up to it. Nothing happens when the cache has nothing. */
+   thumbnail. `natural` is the media's geometry when it is already known: the
+   picture stands for the media it previews and is sampled up to that size.
+   Without it the preview is displayed at its own size until the stage carrying
+   the real geometry lands. Nothing happens when the cache has nothing. */
 static void publish_cached_preview(LoaderThread* loader, LoaderWorker* worker,
                                    MediaFormat format, MediaKind kind,
                                    const LoaderInfo* natural)
@@ -617,6 +618,11 @@ static void video_loader_body(LoaderThread* loader, MediaProbe* probe,
     MediaFormat format = probe->format;
     mediatype_probe_free(probe);   /* FFmpeg reads the file by name: the handle is not needed */
 
+    /* The shell picture is queued before FFmpeg touches the file: the container's
+       geometry is not known yet, so the preview stands at its own size until the
+       stage carrying the real one lands. */
+    publish_cached_preview(loader, worker, format, KIND_VIDEO, NULL);
+
     Video* video = decode_cancel(cookie) ? NULL
                                          : video_create(loader->_owner_window, loader, loader->_path);
 
@@ -625,14 +631,7 @@ static void video_loader_body(LoaderThread* loader, MediaProbe* probe,
     ReleaseSRWLockExclusive(&loader->_lock);
 
     bool opened = video != NULL && !decode_cancel(cookie) && video_open(video);
-    if (opened) {
-        LoaderInfo natural;
-        memset(&natural, 0, sizeof(natural));
-        natural.width  = video_width(video);
-        natural.height = video_height(video);
-        publish_cached_preview(loader, worker, format, KIND_VIDEO, &natural);
-        video_work(video);   /* the lookahead is filled before the stage lands */
-    }
+    if (opened) video_work(video);   /* the lookahead is filled before the stage lands */
 
     MediaStage stage;
     memset(&stage, 0, sizeof(stage));

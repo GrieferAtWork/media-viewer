@@ -193,6 +193,31 @@ static bool overlay_text_box(Window* win, int area_w, int area_h, int* x, int* y
     return true;
 }
 
+/* The box and the count of the area's pixels within `tol` units of an RGB
+   colour. A fixture's own colours never reach the overlay's ink: every channel
+   of every fixture pixel is 16 or more. */
+static int colour_box(const Frame* f, int area_w, int area_h, int r, int g, int b,
+                      int tol, int* left, int* top, int* right, int* bottom)
+{
+    int count = 0;
+    *left = area_w; *top = area_h; *right = -1; *bottom = -1;
+
+    for (int y = 0; y < area_h; ++y) {
+        for (int x = 0; x < area_w; ++x) {
+            int rr, gg, bb, aa;
+            if (!test_frame_px(f, x, y, &rr, &gg, &bb, &aa)) return 0;
+            if (abs(rr - r) <= tol && abs(gg - g) <= tol && abs(bb - b) <= tol) {
+                ++count;
+                if (x < *left)  *left  = x;
+                if (y < *top)   *top   = y;
+                if (x > *right) *right = x;
+                if (y > *bottom) *bottom = y;
+            }
+        }
+    }
+    return count;
+}
+
 /* T5.1 thumbnail_first: a JPEG that carries an EXIF thumbnail shows that
    thumbnail while its 2000x2000 picture is still being decoded. */
 static void t5_1_thumbnail_first(Window* win)
@@ -236,36 +261,6 @@ static void t5_1_thumbnail_first(Window* win)
     expect(rx1 - rx0 == area_w && ry1 - ry0 == area_h,
            "the 32x32 preview covers %dx%d; the 2000x2000 picture clipped to the "
            "area covers %dx%d", rx1 - rx0, ry1 - ry0, area_w, area_h);
-    expect_screen_matches(win, f, 5, 8, 1, 0);
-
-    /* The decode is still in flight and past the overlay mark: the "Loading..."
-       text is centred on the preview, which keeps being painted. */
-    expect(test_loader_wait_overlay(loader, 2000),
-           "the 2000x2000 decode never passed the %d ms mark", LOADER_OVERLAY_MS);
-    expect(loader_status(loader) == LOADER_RUNNING,
-           "the decode is %s while its preview is displayed", loader_state(loader));
-    expect(media_overlay_wanted(render_media(window_render(win))),
-           "the decode in flight wants no overlay while its preview is displayed");
-
-    ui_invalidate(window_render(win));
-    test_frame_free(f);
-    f = test_frame_capture(win, window_render(win));
-
-    int tx, ty, tw, th;
-    expect(overlay_text_box(win, area_w, area_h, &tx, &ty, &tw, &th),
-           "the overlay text cannot be measured");
-    const Config* c = config();
-    int glyph_ink = 0;
-    for (int y = ty; y < ty + th; ++y) {
-        for (int x = tx; x < tx + tw; ++x) {
-            int r, g, b, a;
-            if (!test_frame_px(f, x, y, &r, &g, &b, &a)) continue;
-            if (abs(r - c->text_fg[0]) <= 6 && abs(g - c->text_fg[1]) <= 6 &&
-                abs(b - c->text_fg[2]) <= 6) ++glyph_ink;
-        }
-    }
-    expect(glyph_ink > 20, "%d pixels of the text colour inside the centred cell: the "
-                           "overlay is not drawn over the preview", glyph_ink);
     expect_screen_matches(win, f, 5, 8, 1, 0);
 
     /* The full picture replaces the preview: same file, own pixels. */
@@ -810,6 +805,76 @@ static void t5_19_preview_at_media_size(Window* win)
     free(path);
 }
 
+/* T5.20 loading_text_over_preview: the "Loading..." text is painted on top of the
+   preview that stands for a decode still in flight, and its ink is gone once the
+   picture itself arrives. The fixture is 4000x4000: its decode spans well past
+   the overlay mark in a release build too. */
+static void t5_20_loading_text_over_preview(Window* win)
+{
+    char* path = fixture_path("exif_preview_big.jpg");
+    Frame* scene = empty_scene(win, 800, 600);
+
+    render_show(window_render(win), path);
+    LoaderThread* loader = media_loader(render_media(window_render(win)));
+    expect(loader != NULL, "no pipeline for exif_preview_big.jpg: %s", util_last_error());
+    if (!loader) { test_close_scene(win, scene); free(path); return; }
+
+    expect(test_loader_wait_thumbnail(loader, 2000), "exif_preview_big.jpg handed over no embedded preview");
+    expect(test_loader_wait_overlay(loader, 2000),
+           "the 4000x4000 decode never passed the %d ms mark", LOADER_OVERLAY_MS);
+    expect(loader_status(loader) == LOADER_RUNNING,
+           "the decode is %s while its preview is displayed", loader_state(loader));
+    expect(media_overlay_wanted(render_media(window_render(win))),
+           "the decode in flight wants no overlay over the preview it is building");
+
+    ui_invalidate(window_render(win));
+    Frame* f = test_frame_capture(win, window_render(win));
+
+    /* The media area as the composite used it: the band is hidden while a still
+       media - preview or picture - is on screen. */
+    int area_w, area_h;
+    window_get_client_size(win, &area_w, &area_h);
+    area_h = media_area_bottom(win);
+
+    const Config* c = config();
+    int sr, sg, sb;
+    media_overlay_shadow_rgb(&sr, &sg, &sb);
+    int gl, gt, gr, gb, sl, st, slr, slb;
+    int glyph  = colour_box(f, area_w, area_h, c->text_fg[0], c->text_fg[1], c->text_fg[2], 6, &gl, &gt, &gr, &gb);
+    int shadow = colour_box(f, area_w, area_h, sr, sg, sb, 6, &sl, &st, &slr, &slb);
+
+    expect(glyph > 20, "%d pixels of the text colour: the loading text is not drawn over the preview", glyph);
+    expect(shadow > 20, "%d pixels of the shadow colour: the loading text is not drawn over the preview", shadow);
+    expect(abs((gl + gr) / 2 - area_w / 2) <= 3, "the text spans columns %d..%d of a %d wide area", gl, gr, area_w);
+    expect(abs((gt + gb) / 2 - area_h / 2) <= 3, "the text spans rows %d..%d of a %d tall area", gt, gb, area_h);
+
+    /* Everything the overlay does not ink is the preview standing for the media. */
+    int left, top, right, bottom, bright;
+    int ink = ink_box(f, area_h, &left, &top, &right, &bottom, &bright);
+    expect(ink + shadow == area_w * area_h, "%d inked and %d overlay pixels do not cover the %dx%d area",
+           ink, shadow, area_w, area_h);
+    expect_screen_matches(win, f, 9, 8, 1, 0);
+
+    expect(test_loader_wait_terminal(loader, 4000), "the 4000x4000 decode never finished");
+    expect(!media_overlay_wanted(render_media(window_render(win))),
+           "the overlay is still wanted once the media's own pixels are on screen");
+
+    ui_invalidate(window_render(win));
+    test_frame_free(f);
+    f = test_frame_capture(win, window_render(win));
+    glyph  = colour_box(f, area_w, area_h, c->text_fg[0], c->text_fg[1], c->text_fg[2], 6, &gl, &gt, &gr, &gb);
+    shadow = colour_box(f, area_w, area_h, sr, sg, sb, 6, &sl, &st, &slr, &slb);
+    expect(glyph == 0, "%d pixels of the text colour are left after the decode", glyph);
+    expect(shadow == 0, "%d pixels of the shadow colour are left after the decode", shadow);
+    ink = ink_box(f, area_h, &left, &top, &right, &bottom, &bright);
+    expect(ink == area_w * area_h, "%d of the %dx%d area are inked by the picture", ink, area_w, area_h);
+    expect_screen_matches(win, f, 4, 8, 1, 1);
+
+    test_frame_free(f);
+    test_close_scene(win, scene);
+    free(path);
+}
+
 const Test phase5_tests[] = {
     INTEGRATION_TEST("T5.1", "thumbnail_first", t5_1_thumbnail_first),
     INTEGRATION_TEST("T5.2", "loading_overlay", t5_2_loading_overlay),
@@ -822,5 +887,6 @@ const Test phase5_tests[] = {
     INTEGRATION_TEST("T5.9", "psd_preview_first", t5_9_psd_preview_first),
     INTEGRATION_TEST("T5.10", "no_stage_from_abandoned_pipeline", t5_10_no_stage_from_abandoned_pipeline),
     INTEGRATION_TEST("T5.19", "preview_at_media_size", t5_19_preview_at_media_size),
+    INTEGRATION_TEST("T5.20", "loading_text_over_preview", t5_20_loading_text_over_preview),
     TEST_TABLE_END,
 };

@@ -352,7 +352,8 @@ static bool select_item(IShellView* view, PCUITEMID_CHILD item)
     if (!rel) return false;
 
     bool selected = SUCCEEDED(view->lpVtbl->SelectItem(
-        view, rel, (SVSIF)(SVSI_SELECT | SVSI_FOCUSED | SVSI_DESELECTOTHERS)));
+        view, rel, (SVSIF)(SVSI_SELECT | SVSI_FOCUSED |
+                           SVSI_DESELECTOTHERS | SVSI_ENSUREVISIBLE)));
 
     ILFree(rel);
     return selected;

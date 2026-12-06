@@ -33,10 +33,10 @@ struct Media {                      /* members are private to media.c (_) */
     MediaFormat         _format;    MediaKind _kind;
     const Loader*       _handler;   /* [0..1] the handler that served it        */
     bool                _preview;   /* _pixels came from a preview stage       */
-    int                 _preview_w, _preview_h;  /* the media's own resolution as
-                                                   a preview stage reports it; the
-                                                   view is zoomed against it while
-                                                   the preview is on screen       */
+    int                 _preview_w, _preview_h;  /* the media's own resolution as the
+                                                   latest stage reported it; the view
+                                                   is zoomed against it while a preview
+                                                   is on screen                    */
     int                 _frames;    /* 1 for a still, 0 when unknown            */
     int                 _loops;     /* 0 = forever, 1 = once, N = N passes      */
     int                 _rect_x0, _rect_y0, _rect_x1, _rect_y1;  /* on-screen rect */
@@ -109,7 +109,9 @@ the media item; the full decode of the same file is a second stage replacing it.
 `_preview` records which is on screen. A preview is displayed at the resolution of the
 media it stands for: its stage carries the geometry the handler read from the file
 (`info.width`/`info.height`), held in `_preview_w`/`_preview_h`, and its own pixels are
-sampled up into the rect that size and the zoom describe. Every other stage — each
+sampled up into the rect that size and the zoom describe. A video's cached picture is
+queued before FFmpeg has read the container, so that stage reports the picture's own
+size and the geometry stage later replaces the numbers. Every other stage — each
 entry of a multi-resolution icon included — is zoomed at the size of its own pixels.
 `media_item_present(media)` is true when the item paints something of its own:
 pixels, a video frame, a vector raster, a text pane, or the error text in their
@@ -257,5 +259,5 @@ same for the unit's sides and their backdrops (`doc/split.md`).
 ## Tests
 
 Golden pixels and error rendering: T4.1–T4.13, T4.15, T4.24, T4.30. Async display and
-overlay: T5.1–T5.5, T5.8, T5.11, T5.12, T5.14, T5.19. Vector media: T9.3–T9.9. Split units:
+overlay: T5.1–T5.5, T5.8, T5.11, T5.12, T5.14, T5.19, T5.20. Vector media: T9.3–T9.9. Split units:
 T11.13–T11.18, T11.24. See `doc/selftest.md`.

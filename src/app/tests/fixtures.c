@@ -838,6 +838,9 @@ void fixtures_prepare(void)
     /* The same shape with a preview exactly a quarter the side of the picture:
        the preview's pixels are large enough to read off the screen one by one. */
     fixture_write_jpg_preview("exif_preview_4x.jpg", 2000, 2000, 3, 100, 500, 500, 6);
+    /* Four times the side of the first one: its decode spans far more than the
+       ten milliseconds the overlay needs, in a release build too. */
+    fixture_write_jpg_preview("exif_preview_big.jpg", 4000, 4000, 4, 100, 32, 32, 9);
     fixture_write_psd("preview.psd", 1200, 900, 7, 12);
     fixture_write_png("seed16.png", 16, 16, 11);
 

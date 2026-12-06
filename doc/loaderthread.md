@@ -78,10 +78,10 @@ the paints that follow (`doc/media.md`).
 ## The decode
 
 `loader_thread_body` probes the path first. A `KIND_VIDEO` never reaches a handler —
-`video_loader_body` opens the container, queues a picture the shell cache holds for
-the file as a preview stage carrying the container's geometry, then publishes one
-stage (geometry, or the failure text) and pumps the decode (`doc/video.md`,
-`doc/thumbcache.md`). Everything else goes through
+`video_loader_body` queues a picture the shell cache holds for the file as a preview
+stage (its `info` is the picture's own size, the container not being read yet), then
+opens the container and publishes one stage (geometry, or the failure text) and pumps
+the decode (`doc/video.md`, `doc/thumbcache.md`). Everything else goes through
 `decode_media(path, probe, &stage, cancel, cookie, publish_preview)`: the probe → registry
 route (`doc/loader.md`) → `open` through `source_open(probe, ...)` (header) → the shell
 cache is asked for the file's picture, queued as a preview stage carrying the geometry
@@ -157,5 +157,5 @@ still answers `test_loader_first_frame` before its terminal state.
 
 ## Tests
 
-T5.1–T5.19 — previews, the overlay, abandoned decodes, navigations, pipeline
-residency, two independent loader threads. See `doc/selftest.md`.
+T5.1–T5.20 — previews, the overlay (drawn on a preview of the media still decoding),
+abandoned decodes, navigations, pipeline residency, two independent loader threads. See `doc/selftest.md`.

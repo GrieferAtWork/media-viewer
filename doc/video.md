@@ -16,11 +16,12 @@ doc/index.md.
   both decoders and publish the state under `_lock` (`_ready`, `_width`/`_height`,
   `_duration_ms`, `_frame_delay_ms`, `_has_audio`, `_audio_rate`). `video_work()` is one
   round: a pending `_seek_ms` first, otherwise packets until both buffers reach the
-  horizon. The worker publishes one stage - geometry, or the reason the file cannot be
-  decoded - and then stays alive as the playback pump. That stage carries no pixels: the
-  item keeps the preview the shell cache handed it, or the pane keeps the media of the
-  unit it replaced, and the "Loading..." text is centred over what is painted
-  (`doc/media.md`), until the first frame is harvested.
+  horizon. The worker first asks the shell thumbnail cache for the file's picture -
+  before FFmpeg opens the container - then publishes one stage: geometry, or the
+  reason the file cannot be decoded. The thread then stays alive as the playback pump.
+  That stage carries no pixels: the item keeps the preview the shell cache handed it,
+  or the pane keeps the media of the unit it replaced, and the "Loading..." text is
+  centred over what is painted (`doc/media.md`), until the first frame is harvested.
 - **UI thread.** Sends commands (seek, play/pause, volume), feeds elapsed time to
   `video_tick` at each frame boundary and harvests what the decoder
   produced: `video_harvest` moves frames to the screen and PCM to the sink.
