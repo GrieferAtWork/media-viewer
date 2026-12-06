@@ -865,6 +865,9 @@ void window_loop(Window* w)
     Media*        paced       = NULL;   /* the item the frame timing belongs to */
     LARGE_INTEGER next_frame  = {0};    /* QPC reading of the next frame boundary */
     LARGE_INTEGER last_frame  = {0};    /* QPC reading of the previous one        */
+    LARGE_INTEGER pace_anchor = {0};    /* QPC reading the boundary series is counted from */
+    long long     pace_ms     = 0;      /* exact ms of frame holds since pace_anchor     */
+    long long     pace_carry  = 0;      /* sub-millisecond remainder of the elapsed time */
 
     for (;;) {
         Media* item = render_paced_media(pipeline);
@@ -889,13 +892,15 @@ void window_loop(Window* w)
            now, and the decode of the one after it is started right away so it is
            ready by the boundary. */
         if (paced != item) {
-            paced      = item;
-            last_frame = qpc_now();
+            paced       = item;
+            last_frame  = qpc_now();
+            pace_anchor = last_frame;
 
             int delay = media_frame_delay_ms(item);
             if (delay < 1) delay = 1;
+            pace_ms     = delay;
             media_tick(item, delay);
-            next_frame.QuadPart = last_frame.QuadPart + qpc_ticks_of_ms(delay, freq.QuadPart);
+            next_frame.QuadPart = pace_anchor.QuadPart + qpc_ticks_of_ms(pace_ms, freq.QuadPart);
         }
 
         /* Time-driven: wait for the next message or for the current frame's hold
@@ -922,15 +927,24 @@ void window_loop(Window* w)
 
             if (!running || current != paced) break;
 
-            long long elapsed = qpc_ms_of_ticks(now.QuadPart - last_frame.QuadPart, freq.QuadPart);
+            /* The position moves by the time that really passed. The fraction of a
+               millisecond left over at every boundary is carried to the next one,
+               so rounding never accumulates. */
+            long long delta  = now.QuadPart - last_frame.QuadPart + pace_carry;
+            long long elapsed = delta * 1000 / freq.QuadPart;
+            pace_carry        = delta * 1000 % freq.QuadPart;
             if (elapsed > 0) media_tick(current, (int)(elapsed > 0x7FFFFFFF ? 0x7FFFFFFF : elapsed));
             last_frame = now;
 
             int delay = media_frame_delay_ms(current);
             if (delay < 1) delay = 1;
-            next_frame.QuadPart += qpc_ticks_of_ms(delay, freq.QuadPart);
-            if (next_frame.QuadPart <= now.QuadPart)
-                next_frame.QuadPart = now.QuadPart + qpc_ticks_of_ms(delay, freq.QuadPart);
+            pace_ms += delay;
+            next_frame.QuadPart = pace_anchor.QuadPart + qpc_ticks_of_ms(pace_ms, freq.QuadPart);
+            if (next_frame.QuadPart <= now.QuadPart) {
+                pace_anchor  = now;
+                pace_ms      = delay;
+                next_frame.QuadPart = pace_anchor.QuadPart + qpc_ticks_of_ms(pace_ms, freq.QuadPart);
+            }
         }
     }
 }

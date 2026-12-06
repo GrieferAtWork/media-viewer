@@ -37,6 +37,14 @@ typedef struct AudioSink {
     bool                      _null_sink;    // [const] self-test mode: samples are counted, not played
     bool                      _open;         // a sink (real or null) is in place
     float                     _volume;       // 0.0 silent .. 1.0 full
+
+    long long                 _played;       // interleaved s16 values of buffers whose playback
+                                             // ended since the last flush: the sink's own clock,
+                                             // raised by the XAudio2 callback, reset by a flush
+    unsigned long long        _epoch;        // raised by a flush: blocks submitted before it are
+                                             // not counted, the buffers it discarded included
+    long long                 _stub_clock;   // [valid_if(_null_sink)] ms of PCM the self-test's
+                                             // device has taken in since its last reset
 } AudioSink;
 
 /* Bring the sink up for PCM at `sample_rate`. false when XAudio2 cannot be
@@ -51,12 +59,25 @@ bool audio_sink_active(const AudioSink* sink);
    the producer never stalls on it. */
 int  audio_sink_queued_buffers(const AudioSink* sink);
 
+/* Interleaved s16 values the sink has taken in since its clock was last reset:
+   the audio clock the frames are held to. -1 when there is no sink. */
+long long audio_sink_samples_played(const AudioSink* sink);
+
 /* One packed s16 stereo block. The sink copies it; the caller keeps its buffer. */
 bool audio_sink_submit(AudioSink* sink, const short* pcm, int sample_count);
 
 void audio_sink_pause(AudioSink* sink);
 void audio_sink_resume(AudioSink* sink);
-void audio_sink_flush(AudioSink* sink);
+void audio_sink_flush(AudioSink* sink);   /* the clock starts over with the next block */
 void audio_sink_set_volume(AudioSink* sink, float volume);
+
+#ifndef WITHOUT_TESTS
+/* Self-test: the null sink plays nothing, so it runs no device clock of its own.
+   `audio_sink_stub_clock_ms` sets how much PCM it has taken in since its clock was
+   reset; `audio_sink_stub_advance` keeps that clock in step with playback. Both do
+   nothing on a real sink, whose clock the voice reports. */
+void audio_sink_stub_clock_ms(AudioSink* sink, int ms);
+void audio_sink_stub_advance(AudioSink* sink, int ms);
+#endif // !WITHOUT_TESTS
 
 #endif /* APP_VIDEO_AUDIO_H */

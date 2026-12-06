@@ -39,6 +39,42 @@ static void wake_decoder(Video* v)
     loader_wake(v->_loader);
 }
 
+/* ------------------------------------------------------- the audio clock */
+
+/* Where the sound reaching the device is inside the file: the position the sink's
+   clock was reset at, plus everything it has taken in since. -1 when there is no
+   sink at all. */
+static int64_t audio_position_ms(const Video* v)   /* caller holds _lock */
+{
+    if (!v->_audio_up) return -1;
+    long long played = audio_sink_samples_played(&v->_audio);
+    if (played < 0) return -1;
+    /* `played` counts interleaved s16 values: two per frame. */
+    return v->_audio_anchor_ms + played * 1000 / (2 * (int64_t)v->_audio_rate);
+}
+
+/* The frames are held to the sound: whenever the position drifts more than half a
+   frame away from the sink's clock, it is moved back to it. Half a frame keeps the
+   picture on screen the same, so the correction is invisible; the audio is never
+   touched. */
+static bool sync_frames_to_audio(Video* v)   /* caller holds _lock */
+{
+    int64_t audio_ms = audio_position_ms(v);
+    if (audio_ms < 0) return false;
+    /* Nothing to sync against once the sink has taken in all the audio there is. */
+    if (audio_ms >= v->_audio_end_ms) return false;
+
+    int tolerance = v->_frame_delay_ms / 2;
+    if (tolerance < 4) tolerance = 4;
+
+    int64_t drift = v->_play_ms - audio_ms;
+    if (drift > tolerance || drift < -tolerance) {
+        v->_play_ms = clamp_to_duration(v, (int)audio_ms);
+        return true;
+    }
+    return false;
+}
+
 /* ------------------------------------------------------- the frame position */
 
 /* The UI thread's step: the position advances by the time that really passed,
@@ -56,6 +92,11 @@ void video_tick(Video* video, int delta_ms)   // [lock]
     if (!v->_playing || !v->_ready) { ReleaseSRWLockExclusive(&v->_lock); return; }
     v->_play_ms += delta_ms;
     if (v->_duration_ms > 0 && v->_play_ms > v->_duration_ms) v->_play_ms = v->_duration_ms;
+#ifndef WITHOUT_TESTS
+    /* The stub sink plays nothing, so it has no voice to count samples: its clock
+       follows the playback time the UI feeds. */
+    if (v->_audio_up) audio_sink_stub_advance(&v->_audio, delta_ms);
+#endif // !WITHOUT_TESTS
     ReleaseSRWLockExclusive(&v->_lock);
 
     loader_wake(v->_loader);
@@ -91,6 +132,7 @@ Video* video_create(Window* owner_window, LoaderThread* loader, const char* path
     v->_volume       = 100;
     v->_seek_ms      = -1;
     v->_shown_ms     = -1;
+    v->_audio_new    = true;   /* the sink's clock anchor is settled with its first block */
 
     v->_frames_ready = CreateEventW(NULL, TRUE, FALSE, NULL);
     if (!v->_frames_ready) {
@@ -185,12 +227,22 @@ bool video_harvest(Video* video)   // [lock]
     if (v->_has_audio && !v->_audio_up) {
         if (audio_sink_open(&v->_audio, v->_audio_rate)) {
             v->_audio_up = true;
+            v->_audio_anchor_ms = v->_play_ms;
+            v->_audio_new = true;
             audio_sink_set_volume(&v->_audio, (float)v->_volume / 100.0f);
             if (!v->_playing) audio_sink_pause(&v->_audio);
         } else {
             v->_has_audio = false;   /* no device: the video plays silently */
         }
     }
+
+    /* The anchor is the display time of the first sample the sink is handed. */
+    if (v->_audio_up && v->_audio_new && pcm_waiting_samples(v) > 0) {
+        v->_audio_anchor_ms = v->_pcm_base_ms;
+        v->_audio_new = false;
+    }
+
+    bool synced = sync_frames_to_audio(v);
 
     bool new_frame = false;
     while (v->_frame_count > 0 && v->_frames[0].pts_ms <= v->_play_ms) {
@@ -229,7 +281,11 @@ bool video_harvest(Video* video)   // [lock]
         if (config()->loop_videos) {
             v->_play_ms = 0;
             pcm_clear(v);
-            if (v->_audio_up) audio_sink_flush(&v->_audio);
+            if (v->_audio_up) {
+                audio_sink_flush(&v->_audio);
+                v->_audio_anchor_ms = 0;
+                v->_audio_new = true;
+            }
             v->_seek_ms = 0;
             v->_shown_ms = -1;   /* the frame on screen belongs to the run that ended */
             restart = true;   /* the decoder restarts the run */
@@ -248,7 +304,7 @@ bool video_harvest(Video* video)   // [lock]
     }
 
     ReleaseSRWLockExclusive(&v->_lock);
-    if (new_frame || restart) wake_decoder(v);
+    if (new_frame || restart || synced) wake_decoder(v);
     return new_frame;
 }
 
@@ -418,7 +474,11 @@ void video_seek(Video* video, int ms)   // [lock]
     frames_clear(v);        /* the frames decoded before the seek are gone */
     pcm_clear(v);
     ResetEvent(v->_frames_ready);
-    if (v->_audio_up) audio_sink_flush(&v->_audio);
+    if (v->_audio_up) {
+        audio_sink_flush(&v->_audio);       /* the sink's clock starts over at the target */
+        v->_audio_anchor_ms = target;
+        v->_audio_new = true;
+    }
     ReleaseSRWLockExclusive(&v->_lock);
     wake_decoder(v);
 }
@@ -579,5 +639,25 @@ int test_video_decode_ahead_ms(const Video* video)
     Video* v = (Video*)video;
     app_assert(v != NULL);
     return v->_ahead_ms;
+}
+
+int test_video_audio_position_ms(const Video* video)   // [lock]
+{
+    Video* v = (Video*)video;
+    app_assert(v != NULL);
+    AcquireSRWLockShared(&v->_lock);
+    int64_t ms = audio_position_ms(v);
+    ReleaseSRWLockShared(&v->_lock);
+    return (int)ms;
+}
+
+void test_video_audio_clock_ms(Video* video, int ms)   // [lock]
+{
+    Video* v = video;
+    app_assert(v != NULL);
+    app_assert(ms >= 0);
+    AcquireSRWLockExclusive(&v->_lock);
+    audio_sink_stub_clock_ms(&v->_audio, ms);
+    ReleaseSRWLockExclusive(&v->_lock);
 }
 #endif // !WITHOUT_TESTS

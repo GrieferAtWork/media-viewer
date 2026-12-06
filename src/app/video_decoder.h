@@ -84,11 +84,19 @@ struct Video {
     Buf           _pcm;            /* [lock(_lock)] [owned] decoded samples: packed s16 stereo */
     size_t        _pcm_taken;      /* [lock(_lock)] samples of _pcm handed to the sink:
                                     at most _pcm.len / 2                                  */
+    int64_t       _pcm_base_ms;    /* [lock(_lock)] display time of the first sample sitting
+                                    in _pcm                                              */
+
+    int64_t       _audio_anchor_ms;/* [lock(_lock)] [valid_if(_audio_up)] file time of the
+                                    first sample the sink took in after its clock was reset */
+    bool          _audio_new;      /* [lock(_lock)] the anchor is not settled yet        */
 
     int64_t       _video_to_ms;    /* [lock(_lock)] display time of the last frame the decoder
                                     read: how far the frame buffer reaches                 */
     int64_t       _audio_to_ms;    /* [lock(_lock)] [valid_if(_has_audio)] display time of the
                                     last audio frame the decoder read                     */
+    int64_t       _audio_end_ms;   /* [lock(_lock)] [valid_if(_has_audio)] display time the
+                                    decoded audio runs up to: the end of that frame       */
 
     int           _seek_ms;        /* [lock(_lock)] pending seek target, -1 while none    */
 

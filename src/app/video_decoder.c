@@ -351,6 +351,7 @@ static void decoder_publish(Decoder* d)
     v->_play_ms = 0;
     v->_video_to_ms = -1;
     v->_audio_to_ms = -1;
+    v->_audio_end_ms = -1;
     v->_ready = true;
     ReleaseSRWLockExclusive(&v->_lock);
 }
@@ -514,10 +515,14 @@ static void decode_audio_packet(Decoder* d)
                                   d->_frame->nb_samples);
         if (got <= 0) continue;
 
-        AcquireSRWLockExclusive(&v->_lock);
-        pcm_append(v, d->_pcm, (size_t)got * 2);
-        v->_audio_to_ms = pts_to_ms(d->_frame->pts, d->_fmt->streams[d->_astream]->time_base)
+        int64_t when_ms = pts_to_ms(d->_frame->pts, d->_fmt->streams[d->_astream]->time_base)
                         - d->_base_ms;
+
+        AcquireSRWLockExclusive(&v->_lock);
+        if (pcm_waiting_samples(v) == 0) v->_pcm_base_ms = when_ms;   /* the buffer starts here */
+        pcm_append(v, d->_pcm, (size_t)got * 2);
+        v->_audio_to_ms   = when_ms;
+        v->_audio_end_ms  = when_ms + (int64_t)got * 1000 / v->_audio_rate;
         ReleaseSRWLockExclusive(&v->_lock);
     }
 }
@@ -607,6 +612,7 @@ void decoder_seek(Decoder* decoder, int target_ms)
     pcm_clear(v);
     v->_video_to_ms = target_ms;
     v->_audio_to_ms = target_ms;
+    v->_audio_end_ms = target_ms;
     ReleaseSRWLockExclusive(&v->_lock);
 
     /* FFmpeg rewinds to the keyframe before the target. The frames in between

@@ -319,7 +319,9 @@ static void t11_36_a_decoding_video_is_paced_by_its_own_clock(Window* win)
     expect(render_paced_media(r) == item, "the frame boundary paced the backdrop, not the video");
     expect(!media_playing(held), "the backdrop was paced while the video waited");
 
-    /* One boundary: the hold is armed, the frame the position reached takes the pane. */
+    /* One boundary: the hold is armed, the frame the position reached takes the
+       pane. The sink opens with that harvest and its clock starts at the first
+       sample of the file, so the picture is held to the start of the run. */
     media_tick(item, 100);
     expect(test_video_wait_lookahead(movie, 900), "the decoder fell behind at position %d ms",
            video_position_ms(movie));
@@ -332,7 +334,7 @@ static void t11_36_a_decoding_video_is_paced_by_its_own_clock(Window* win)
     test_media_display_rect(item, &x0, &y0, &x1, &y1);
     expect(x1 > x0 && y1 > y0, "the frame in the pane has no part on screen");
     int fr, fg, fb;
-    fixture_frame_colour(1, &fr, &fg, &fb);
+    fixture_frame_colour(0, &fr, &fg, &fb);
     Frame* f = test_frame_capture(win, r);
     expect_region_is(f, x0, y0, x1 - 1, y1 - 1, fr, fg, fb, 255, "the video frame in the pane");
     test_frame_free(f);

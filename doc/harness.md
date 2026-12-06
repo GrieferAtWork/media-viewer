@@ -206,7 +206,10 @@ capture (`doc/config.md`). Self-test mode uses `build\selftest\config.ini`, neve
 playing media it pumps messages with `GetMessageW`. With playing media it waits on
 `MsgWaitForMultipleObjects(0, NULL, FALSE, ms, QS_ALLINPUT)` until the frame on screen has
 run out of its hold (`QueryPerformanceCounter` timing), dispatches whatever messages
-arrived meanwhile, and only then calls `render_poll` to take the next frame. Tests
+arrived meanwhile, and only then calls `render_poll` to take the next frame. The boundary
+series is counted from one anchor reading plus the exact frame interval, and the ticks
+elapsed since the previous boundary are handed to `anim_tick`/`video_tick` with the
+sub-millisecond remainder carried to the next one. Tests
 advance playback by calling `anim_tick`/`video_tick` with an explicit number of
 milliseconds.
 

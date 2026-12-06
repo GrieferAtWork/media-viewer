@@ -12,7 +12,19 @@
 /* --------------------------------------------------------------------------
    The PCM sink of one video. XAudio2 is loaded on first use, exactly like the
    FFmpeg DLLs; in self-test mode the sink only counts what it is given.
+
+   The sink keeps its own clock: every buffer whose playback ended is added to
+   `_played`, which is what the frames are synced against. A flush raises the
+   epoch, so the buffers it discarded never count towards it.
    -------------------------------------------------------------------------- */
+
+/* The block the voice plays, carried as the buffer's context. */
+typedef struct PcmBlock {
+    short*                data;    // [1..1] [owned] the samples the voice plays
+    long long             samples; // interleaved s16 values in data
+    AudioSink*            sink;    // [1..1] [const] the sink that submitted it
+    unsigned long long    epoch;   // the sink's epoch at the time of submission
+} PcmBlock;
 
 static void STDMETHODCALLTYPE cb_pass_start(IXAudio2VoiceCallback* self, UINT32 bytes_required)
 {
@@ -34,11 +46,18 @@ static void STDMETHODCALLTYPE cb_buffer_start(IXAudio2VoiceCallback* self, void*
     (void)self; (void)context;
 }
 
-/* The block submitted with the buffer is the sink's own copy. */
+/* The block submitted with the buffer is the sink's own copy. The voice is
+   stopped before it is destroyed, so this never runs on a closed sink. A
+   buffer a flush discarded carries an older epoch and does not count. */
 static void STDMETHODCALLTYPE cb_buffer_end(IXAudio2VoiceCallback* self, void* context)
 {
     (void)self;
-    free(context);
+    PcmBlock* block = (PcmBlock*)context;
+    if (!block) return;
+    if (block->epoch == block->sink->_epoch)
+        InterlockedAdd64((LONGLONG*)&block->sink->_played, (LONGLONG)block->samples);
+    free(block->data);
+    free(block);
 }
 
 static void STDMETHODCALLTYPE cb_loop_end(IXAudio2VoiceCallback* self, void* context)
@@ -110,6 +129,7 @@ bool audio_sink_open(AudioSink* sink, int sample_rate)
         sink->_null_sink = true;
         sink->_open = true;
         sink->_sample_rate = sample_rate;
+        sink->_stub_clock = 0;
         return true;
     }
 
@@ -189,6 +209,16 @@ int audio_sink_queued_buffers(const AudioSink* sink)
     return (int)voice_state(sink, XAUDIO2_VOICE_NOSAMPLESPLAYED).BuffersQueued;
 }
 
+long long audio_sink_samples_played(const AudioSink* sink)
+{
+    app_assert(sink != NULL);
+    if (!sink->_open) return -1;
+    if (sink->_null_sink)
+        return sink->_stub_clock * 2 * (long long)sink->_sample_rate / 1000;  // ms -> s16 values
+    AudioSink* s = (AudioSink*)sink;   /* the atomic read writes the field back */
+    return (long long)InterlockedAdd64(&s->_played, 0);
+}
+
 bool audio_sink_submit(AudioSink* sink, const short* pcm, int sample_count)
 {
     app_assert(sink != NULL);
@@ -214,20 +244,27 @@ bool audio_sink_submit(AudioSink* sink, const short* pcm, int sample_count)
     }
 #endif // !WITHOUT_TESTS
 
-    short* copy = (short*)heap_alloc((size_t)sample_count * sizeof(short));
-    if (!copy) { util_set_error("out of memory for the audio block"); return false; }
-    memcpy(copy, pcm, (size_t)sample_count * sizeof(short));
+    PcmBlock* block = (PcmBlock*)heap_alloc(sizeof *block);
+    if (!block) { util_set_error("out of memory for the audio block"); return false; }
+
+    block->data = (short*)heap_alloc((size_t)sample_count * sizeof(short));
+    if (!block->data) { free(block); util_set_error("out of memory for the audio block"); return false; }
+    memcpy(block->data, pcm, (size_t)sample_count * sizeof(short));
+    block->samples = sample_count;
+    block->sink    = sink;
+    block->epoch   = sink->_epoch;
 
     XAUDIO2_BUFFER buf;
     memset(&buf, 0, sizeof buf);
     buf.AudioBytes = (UINT32)((size_t)sample_count * sizeof(short));
-    buf.pAudioData = (BYTE*)copy;
-    buf.pContext   = copy;   /* freed by cb_buffer_end */
+    buf.pAudioData = (BYTE*)block->data;
+    buf.pContext   = block;   /* freed by cb_buffer_end */
 
     HRESULT hr = IXAudio2SourceVoice_SubmitSourceBuffer(sink->_voice, &buf, NULL);
     if (FAILED(hr)) {
         util_set_error("could not submit an audio block (0x%08lx)", (unsigned long)hr);
-        free(copy);
+        free(block->data);
+        free(block);
         return false;
     }
     return true;
@@ -248,6 +285,12 @@ void audio_sink_resume(AudioSink* sink)
 void audio_sink_flush(AudioSink* sink)
 {
     app_assert(sink != NULL);
+    /* The clock starts over: nothing queued before here is played. */
+    sink->_epoch++;
+    sink->_played = 0;
+#ifndef WITHOUT_TESTS
+    if (sink->_null_sink) sink->_stub_clock = 0;
+#endif // !WITHOUT_TESTS
     if (sink->_voice) IXAudio2SourceVoice_FlushSourceBuffers(sink->_voice);
 }
 
@@ -259,3 +302,21 @@ void audio_sink_set_volume(AudioSink* sink, float volume)
     sink->_volume = volume;
     if (sink->_voice) IXAudio2SourceVoice_SetVolume(sink->_voice, volume, XAUDIO2_COMMIT_NOW);
 }
+
+#ifndef WITHOUT_TESTS
+void audio_sink_stub_clock_ms(AudioSink* sink, int ms)
+{
+    app_assert(sink != NULL);
+    app_assert(ms >= 0);
+    if (!sink->_null_sink) return;
+    sink->_stub_clock = ms;
+}
+
+void audio_sink_stub_advance(AudioSink* sink, int ms)
+{
+    app_assert(sink != NULL);
+    app_assert(ms >= 0);
+    if (!sink->_null_sink || !sink->_open) return;
+    sink->_stub_clock += ms;
+}
+#endif // !WITHOUT_TESTS

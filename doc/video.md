@@ -71,7 +71,8 @@ counted as one the decoder produced for the new position. `media.c` holds a view
 `swr_alloc_set_opts2`/`swr_init` resample to packed s16 stereo at `_audio_rate`, into a
 scratch buffer grown to the largest frame seen, then appended to `_pcm`. `_pcm_taken`
 marks the samples the sink has accepted; the buffer restarts once the sink has consumed
-all of it. Audio whose pts lies before the seek target is dropped.
+all of it and `_pcm_base_ms` then holds the display time of its first sample. Audio whose
+pts lies before the seek target is dropped.
 
 ## The sink (`video_audio.c`)
 
@@ -83,13 +84,40 @@ buffers are in flight, `AUDIO_CHUNK_SAMPLES` (2048) samples each. In self-test m
 (`stubs_active()`) the sink counts samples instead of playing them. The sink is opened on
 the first harvest that needs it; without an audio device the video plays silently.
 
+The sink keeps a clock of its own: every submitted block carries its sample count and the
+epoch of the submission, and `OnBufferEnd` adds that count to `_played` for blocks of the
+current epoch only. `audio_sink_samples_played()` reads it - how much PCM the device has
+taken in since the sink opened or since the last `audio_sink_flush()` - and returns -1
+while there is no sink. `audio_sink_flush()` raises the epoch, so the buffers it removes
+are not counted. In self-test mode the clock is a number of milliseconds the sink is
+started with and stepped by each `video_tick`; `audio_sink_stub_clock_ms` sets it outright.
+
+## The audio clock
+
+The UI ticks and the device are two clocks, so the picture slides away from the sound.
+`audio_position_ms` (`video.c`) turns the sink's clock into file time: the anchor
+`_audio_anchor_ms` - the display time of the first sample the sink took after it opened,
+after the last flush or after a seek - plus what it has taken in since, at `_audio_rate`.
+The anchor starts at `_play_ms` when the sink opens or a seek flushes it and is corrected to
+`_pcm_base_ms`, the display time of the first sample in `_pcm`, with the first submission.
+
+`video_harvest` runs `sync_frames_to_audio` before the frame loop: when `_play_ms` is more
+than half the frame interval (never less than 4 ms) away from that clock, it is set back to
+it. Half an interval leaves the picture on screen the same, so the correction is invisible;
+the audio is never touched. Nothing is corrected once the clock has taken in all the audio
+the decoder read (`_audio_end_ms`, the display time of the end of the last audio frame),
+which is where a sound shorter than the picture ends.
+
 ## Playback position, seeking and the end of a run
 
 `_play_ms` is the position the frames are timed against. `window_loop`
-(`src/app/window.c`) adds the time that passed at each frame boundary through
-`video_tick(video, delta_ms)`, clamped to `_duration_ms`, and wakes the decoder;
-harvesting happens only at that boundary. A paused or static video is never ticked,
-hence no CPU use. The boundary spacing is `video_frame_delay_ms()`, the frame interval
+(`src/app/window.c`) counts the boundaries from one anchor QPC reading plus the exact frame
+interval (`qpc_ticks_of_ms`) - a boundary the message loop fell behind on is re-anchored to
+the present rather than queueing up the missed ones - and hands the ticks elapsed since the
+previous boundary to `video_tick(video, delta_ms)`, carrying the sub-millisecond remainder
+to the next one so rounding never accumulates. `_play_ms` is clamped to `_duration_ms` and
+the decoder is woken; harvesting happens only at that boundary. A paused or static video is
+never ticked, hence no CPU use. The boundary spacing is `video_frame_delay_ms()`, the frame interval
 rounded **down** (`av_guess_frame_rate`, else `r_frame_rate`, else 40 ms): a
 spacing rounded up falls after the next frame's stamp and that frame is overtaken, so
 60 fps boundaries land every 16 ms. The position stays 0 until the decoder publishes
