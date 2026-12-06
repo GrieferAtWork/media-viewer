@@ -41,21 +41,21 @@ size_t image_byte_count(const Image* im)
     return (size_t)im->w * (size_t)im->h * (size_t)im->channels;
 }
 
-int image_set(Image* im, int w, int h, int channels, unsigned char* rgba)
+int image_set(Image* im, int w, int h, unsigned char* rgba)
 {
     if (!im) { free(rgba); return 0; }
 
-    if (w <= 0 || h <= 0 || channels <= 0 || !rgba) {
+    if (w <= 0 || h <= 0 || !rgba) {
         free(rgba);
         image_free(im);
-        util_set_error("decoder produced an image of %dx%d with %d channels",
-                       w, h, channels);
+        util_set_error("decoder produced an image of %dx%d", w, h);
         return 0;
     }
 
     im->w = w;
     im->h = h;
-    im->channels = channels;
+    im->channels = 4;          /* a decoder that cannot deliver 4 bytes per
+                                pixel expands them before calling this */
     im->rgba = rgba;
     error_clear(&im->source_error);
     return 1;
@@ -70,7 +70,7 @@ int image_alloc(Image* im, int w, int h)
         util_set_error("out of memory for a %dx%d image", w, h);
         return 0;
     }
-    return image_set(im, w, h, 4, px);
+    return image_set(im, w, h, px);
 }
 
 int image_px(const Image* im, int x, int y, int* r, int* g, int* b, int* a)

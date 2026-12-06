@@ -386,8 +386,8 @@ int fixture_write_psd(const char* name, int w, int h, unsigned int seed)
     char* path = fixture_path(name);
     int ok = heap_write_file(path, b.data, b.len);
     buf_free(&b);
-    free(path);
     if (!ok) util_set_error("could not write PSD fixture %s", path);
+    free(path);
     return ok;
 }
 

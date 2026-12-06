@@ -35,6 +35,13 @@ static int       g_rect_x1 = 0, g_rect_y1 = 0;
 
 static HWND      g_open_btn = NULL;
 
+/* The button is a real window, so a handle is only usable while the window it
+   belongs to still exists. */
+static void hide_open_button(void)
+{
+    if (g_open_btn && IsWindow(g_open_btn)) ShowWindow(g_open_btn, SW_HIDE);
+}
+
 const char*  media_current_path(void) { return g_path; }
 const Image* media_image(void)        { return &g_item; }
 const char*  media_error_text(void)   { return g_item.source_error; }
@@ -85,7 +92,7 @@ void media_clear(void)
     g_kind   = KIND_UNKNOWN;
     g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
 
-    if (g_open_btn) ShowWindow(g_open_btn, SW_HIDE);
+    hide_open_button();
 
     ui_bar_media_loaded(0);
     ui_bar_media_animated(0);
@@ -130,7 +137,7 @@ int media_load(const char* path)
             int w = 0, h = 0;
             if (!loader->load_frame(ctx, &rgba, &w, &h)) {
                 note_decoder_error("the decoder produced no pixels");
-            } else if (!image_set(&g_item, w, h, 4, rgba)) {
+            } else if (!image_set(&g_item, w, h, rgba)) {
                 note_decoder_error("the decoder produced an unusable image");
             }
             loader->close(ctx);
@@ -149,7 +156,13 @@ int media_load(const char* path)
 
 static void ensure_open_button(void)
 {
-    if (g_open_btn) return;
+    if (g_open_btn) {
+        if (IsWindow(g_open_btn)) return;
+        /* The parent window is gone: the handle is dead and its registry entry
+           must not keep pointing at it. */
+        ui_forget_control("open-externally");
+        g_open_btn = NULL;
+    }
 
     HWND parent = window_handle();
     if (!parent) return;
@@ -171,56 +184,75 @@ static void ensure_open_button(void)
 
 typedef struct TextLine { int start; int end; } TextLine;
 
-/* Greedy word wrap: whole words are kept on one line as long as they fit; a
-   single word wider than the area is cut at the edge. Returns the line count. */
+/* Width of wide[from .. to-1] with the font currently selected in dc. */
+static int text_width(HDC dc, const wchar_t* wide, int from, int to)
+{
+    SIZE ext;
+    GetTextExtentPoint32W(dc, wide + from, to - from, &ext);
+    return ext.cx;
+}
+
+/* Greedy word wrap: whole words stay on a line as long as they fit; a word
+   wider than the area on its own is cut after the last character that still
+   fits. Returns the number of lines.
+
+   Termination is structural, and visible in the two loops:
+
+   - Inner loop: every pass either places a whole word, moving `i` to the end of
+     a word that has at least one character, or exits. So `i` strictly increases
+     and is bounded by `len`.
+   - Outer loop: each pass emits one line, and `line_end` is always at least
+     `line_start + 1`, so `i` advances by at least one character per pass. `n`
+     also increments per pass and is capped by `len`, which is the number of
+     lines the array can hold. */
 static int wrap_lines(const wchar_t* wide, int len, HDC dc, int max_width, TextLine* lines)
 {
     int n = 0;
-    int i = 0;
+    int i = 0;                     /* first character not yet placed on a line */
 
-    while (i < len) {
+    while (i < len && n < len) {
+        /* Separators before a new line: spaces inside it, newlines between
+           lines. */
         while (i < len && (wide[i] == L' ' || wide[i] == L'\n')) ++i;
         if (i >= len) break;
 
         int line_start = i;
-        int line_end   = i;
+        int line_end   = i;        /* one past the last character of this line */
 
-        while (i < len && wide[i] != L'\n') {
-            /* Spaces between words: skipping them here keeps `i` ahead of the
-               word end, so the scan below always starts on a non-space char. */
+        while (i < len) {
+            /* The spaces between the words of this line. */
             while (i < len && wide[i] == L' ') ++i;
             if (i >= len || wide[i] == L'\n') break;
 
-            int j = i;
-            while (j < len && wide[j] != L' ' && wide[j] != L'\n') ++j;
+            int word_end = i;
+            while (word_end < len && wide[word_end] != L' ' && wide[word_end] != L'\n') ++word_end;
+            /* word_end > i: the word has at least one character. */
 
-            SIZE ext;
-            GetTextExtentPoint32W(dc, wide + line_start, j - line_start, &ext);
-
-            if (ext.cx <= max_width) {
-                line_end = j;
-                i = j;
-            } else {
-                if (line_end == line_start) {
-                    /* The first word does not fit: cut it where the text ends. */
-                    int k = line_start;
-                    while (k < len) {
-                        SIZE cut;
-                        GetTextExtentPoint32W(dc, wide + line_start, k - line_start, &cut);
-                        if (cut.cx > max_width) break;
-                        ++k;
-                    }
-                    line_end = k > line_start ? k : line_start + 1;
-                }
-                break;
+            if (text_width(dc, wide, line_start, word_end) <= max_width) {
+                line_end = word_end;
+                i = word_end;      /* at least one character consumed */
+                continue;
             }
+
+            if (line_end > line_start) break;   /* the word starts the next line */
+
+            /* The line is empty and this word alone is too wide: keep the
+               longest prefix that fits, at least one glyph. */
+            int cut = line_start;
+            while (cut < word_end && text_width(dc, wide, line_start, cut + 1) <= max_width)
+                ++cut;
+            line_end = cut > line_start ? cut : line_start + 1;
+            break;
         }
+
+        if (line_end <= line_start) line_end = line_start + 1;   /* never taken */
 
         lines[n].start = line_start;
         lines[n].end   = line_end;
         ++n;
-        i = line_end + 1;
+        i = line_end;
     }
+
     return n;
 }
 
@@ -235,6 +267,12 @@ static void draw_error_view(HDC dc, unsigned char* stage, int area_w, int area_h
 
     int len = (int)wcslen(wide);
     if (len <= 0) { free(wide); return; }
+
+    /* The font is selected before anything is measured: the wrap, the line
+       height and the drawn glyphs have to use the same font. */
+    SelectObject(dc, render_text_font());
+    SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
+    SetBkMode(dc, TRANSPARENT);
 
     int max_line = area_w - 2 * pad;
     if (max_line < 8) max_line = 8;
@@ -265,20 +303,16 @@ static void draw_error_view(HDC dc, unsigned char* stage, int area_w, int area_h
     int block_top = (area_h - block_h - gap - bh) / 2;
     if (block_top < 0) block_top = 0;
 
-    SelectObject(dc, render_text_font());
-    SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
-    SetBkMode(dc, TRANSPARENT);
-
     /* Text and the button never leave the media area. */
     SelectClipRgn(dc, NULL);
     IntersectClipRect(dc, 0, 0, area_w, area_h);
 
     for (int i = 0; i < line_count; ++i) {
-        SIZE ext;
-        GetTextExtentPoint32W(dc, wide + lines[i].start, lines[i].end - lines[i].start, &ext);
-        int x = (area_w - ext.cx) / 2;
+        int ext = text_width(dc, wide, lines[i].start, lines[i].end);
+        int x = (area_w - ext) / 2;
         if (x < 0) x = 0;
-        TextOutW(dc, x, block_top + i * (line_h + gap), wide + lines[i].start, lines[i].end - lines[i].start);
+        TextOutW(dc, x, block_top + i * (line_h + gap), wide + lines[i].start,
+                 lines[i].end - lines[i].start);
     }
 
     int button_top = block_top + block_h + gap;
@@ -286,7 +320,7 @@ static void draw_error_view(HDC dc, unsigned char* stage, int area_w, int area_h
     if (button_top < 0) button_top = 0;
 
     ensure_open_button();
-    if (g_open_btn) {
+    if (g_open_btn && IsWindow(g_open_btn)) {
         SendMessageW(g_open_btn, WM_SETFONT, (WPARAM)render_text_font(), TRUE);
         ShowWindow(g_open_btn, SW_SHOW);
         SetWindowPos(g_open_btn, NULL, (area_w - bw) / 2, button_top, bw, bh, SWP_NOZORDER);
@@ -343,7 +377,7 @@ int media_composite(HDC dc, unsigned char* stage, int client_w, int media_bottom
             g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
         }
 
-        if (g_open_btn) ShowWindow(g_open_btn, SW_HIDE);
+        hide_open_button();
         return 1;
     }
 
@@ -353,7 +387,7 @@ int media_composite(HDC dc, unsigned char* stage, int client_w, int media_bottom
         return 1;
     }
 
-    if (g_open_btn) ShowWindow(g_open_btn, SW_HIDE);
+    hide_open_button();
     return 0;
 }
 
@@ -362,7 +396,7 @@ void media_shutdown(void)
     media_clear();
     if (g_open_btn) {
         ui_forget_control("open-externally");
-        DestroyWindow(g_open_btn);
+        if (IsWindow(g_open_btn)) DestroyWindow(g_open_btn);
         g_open_btn = NULL;
     }
 }

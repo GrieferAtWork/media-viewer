@@ -14,25 +14,31 @@ typedef struct Image {
 };
 ```
 
-`image_set()` adopts a decoder's heap buffer (ownership moves to the `Image`; on
-failure the buffer is freed and the image stays empty). `image_alloc()` allocates
-a zeroed RGBA buffer, `image_px()` reads one pixel, `image_note_error()` stores a
-message, `image_byte_count()` is `w*h*4`. There is no maximum size: everything is
-sized from the decoded dimensions.
+`image_set()` adopts a decoder's heap buffer - it must be exactly `w*h*4` bytes,
+so a format with fewer channels is expanded before the call. Ownership moves to the
+`Image`; on failure the buffer is freed and the image stays empty.
+`image_alloc()` allocates a zeroed RGBA buffer, `image_px()` reads one pixel,
+`image_note_error()` stores a message, `image_byte_count()` is `w*h*4`. There is no
+maximum size: everything is sized from the decoded dimensions.
 
 ## `dec_stb.c` - bmp, jpg, tga, psd, ppm, pgm
 
 One `open`/`load_frame`/`close` trio serves all six handlers, because stb picks
 the format from the bytes rather than from the name.
 
-- `open` reads the whole file into a heap buffer and remembers the format the
-  probe routed the file to.
-- `load_frame` decodes from that buffer with `stbi_load_from_memory(..., 4)`, so
-  the file is read once even when open and load are separate calls. stb converts
-  every source to 8 bits per channel.
+- `open` widens the path and opens it with `_wfopen`, keeping the `FILE*` in the
+  context; no file bytes are read yet. It also remembers the format the probe
+  routed the file to.
+- `load_frame` rewinds to the start of that handle and decodes with
+  `stbi_load_from_file(file, ..., 4)`: stb streams from the handle, so peak memory
+  is the decoded image only. stb converts every source to 8 bits per channel; its
+  channel out-parameter reports the channel count of the *file*, never the
+  requested one.
 - Failure: `util_set_error("stb could not decode \"%s\" (%s): %s", path, format,
   stbi_failure_reason())` - the library's reason is always in the message. A
-  decoded size of 0 is a failure too.
+  decoded size of 0 is a failure too. An unopenable file gives
+  `could not open "%s": %s` with `strerror(errno)`.
+- `close` closes the handle and frees the context.
 
 ## `dec_png.c` - PNG (libpng)
 

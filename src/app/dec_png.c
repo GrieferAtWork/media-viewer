@@ -3,6 +3,7 @@
 
 #include "dec_png.h"
 
+#include <errno.h>
 #include <setjmp.h>
 #include <stdio.h>
 #include <string.h>
@@ -54,6 +55,11 @@ int dec_png_open(const char* path, const MediaProbe* probe, LoaderCtx** ctx)
         return 0;
     }
     c->path = heap_strdup(path);
+    if (!c->path) {
+        free(c);
+        util_set_error("out of memory for the libpng context of \"%s\"", path);
+        return 0;
+    }
     *ctx = (LoaderCtx*)c;
     return 1;
 }
@@ -73,9 +79,14 @@ int dec_png_load_frame(LoaderCtx* ctx_, unsigned char** rgba, int* w, int* h)
     *rgba = NULL;
     *w = *h = 0;
 
-    file = fopen(c->path, "rb");
+    /* The stored path is UTF-8, so it becomes wide before the C runtime opens
+       it: a non-ASCII name would otherwise be read as ANSI bytes. */
+    wchar_t* wide = wide_from_utf8(c->path);
+    file = wide ? _wfopen(wide, L"rb") : NULL;
+    free(wide);
+
     if (!file) {
-        util_set_error("could not open \"%s\": %s", c->path, util_last_error());
+        util_set_error("could not open \"%s\": %s", c->path, strerror(errno));
         return 0;
     }
 

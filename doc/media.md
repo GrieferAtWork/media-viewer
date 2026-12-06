@@ -48,12 +48,16 @@ phase; alpha-aware blending and the media background come later).
 `g_rect_*` records the visible rect, which is `min(image, area)` centred, or
 all-zero when nothing of the image fits. The Open Externally control is hidden.
 
-**Error text:** greedy word wrap at `client_w - 2*bar_pad` (a word longer than the
-area is cut at the edge), the block of lines plus the button is vertically
-centred, each line horizontally centred, drawn with `render_text_font()` in
-`config text_fg` and clipped to the media area. The button is a real GDI `BUTTON`
-with id `open-externally` and command `CMD_OPEN_EXTERNALLY`, sized to the config
-button dimensions and placed under the text.
+**Error text:** `render_text_font()` is selected on the DC before anything is
+measured. Greedy word wrap at `client_w - 2*bar_pad`: a whole word is kept on the
+line while it fits, otherwise the line ends there and the word starts the next one;
+a word alone wider than the area is cut after the last glyph that still fits. Every
+line is then at most `client_w - 2*bar_pad` wide, so nothing spills into the
+control-bar band or past the window edge. The block of lines plus the button is
+vertically centred, each line horizontally centred, drawn in `config text_fg` and
+clipped to the media area. The button is a real GDI `BUTTON` with id
+`open-externally` and command `CMD_OPEN_EXTERNALLY`, sized to the config button
+dimensions and placed under the text; it is re-created if its window is gone.
 
 `media_shutdown()` clears the item and destroys the control
 (`ui_forget_control("open-externally")`).
@@ -64,4 +68,5 @@ T4.1-T4.10 golden pixels · T4.11 corrupt file: message contains the library nam
 and its reason, ink is actually drawn, control is shown · T4.12 1x1 and 8000x2000
 (center of the media area = centre of the image) · T4.13 the control is clickable,
 records the path in `test_last_open()`, is hidden for a decoded item and a hidden
-control cannot be clicked.
+control cannot be clicked · T4.15 in narrow frames the wrapped error text stays
+inside the media area on both sides.

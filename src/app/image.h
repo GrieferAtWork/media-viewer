@@ -32,8 +32,9 @@ int    image_is_valid(const Image* im);
 size_t image_byte_count(const Image* im);
 
 /* Adopt a decoder's buffer. Takes ownership of rgba; on failure rgba is freed
-   and the image stays empty. */
-int    image_set(Image* im, int w, int h, int channels, unsigned char* rgba);
+   and the image stays empty. There is no channel argument: a decoder that
+   cannot deliver 4 bytes per pixel has to expand it before calling this. */
+int    image_set(Image* im, int w, int h, unsigned char* rgba);
 
 /* Allocate a zeroed RGBA buffer for w x h. */
 int    image_alloc(Image* im, int w, int h);

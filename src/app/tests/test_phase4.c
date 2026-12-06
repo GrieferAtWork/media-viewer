@@ -10,6 +10,7 @@
 
 #include "../media.h"
 #include "../image.h"
+#include "../window.h"
 #include "../loader.h"
 #include "../mediatype.h"
 #include "../input.h"
@@ -577,6 +578,34 @@ static void t4_14_stills_decode_without_a_dll(void)
     expect(loader_registry_consistent(), "the handler registry has gaps or double claims");
 }
 
+/* --------------------------------- T4.15 wrapped error text stays inside the
+   media area: each line is measured with the font that draws it, so no glyph
+   can cross the padding into the display background. */
+
+static void t4_15_error_text_stays_inside_the_media_area(void)
+{
+    /* Narrow frames force both wrapping and a cut inside a long path token. */
+    static const int widths[] = { 200, 120 };
+    const int overhang = 2;      /* ink may run a pixel or two past a glyph's advance */
+
+    for (int i = 0; i < (int)(sizeof(widths) / sizeof(widths[0])); ++i) {
+        Frame* f = scene_with("truncated.png", widths[i], 160);
+        int pad  = dpi_scale(config()->bar_pad, (int)window_dpi());
+
+        int left, right;
+        int ink = test_ink_extent(f, 0, f->h, &left, &right);
+
+        expect(ink > 0, "the error view drew nothing in a %dx%d frame", f->w, f->h);
+        expect(left >= pad - overhang, "error text starts at column %d in a %d px frame with %d px padding",
+               left, f->w, pad);
+        expect(right <= f->w - pad - 1 + overhang, "error text ends at column %d in a %d px frame with %d px padding",
+               right, f->w, pad);
+
+        media_clear();
+        test_close_scene(f);
+    }
+}
+
 void register_phase4_tests(void)
 {
     test_register("T4.1",  "the bmp fixture decodes pixel-for-pixel",           t4_1_bmp_decodes_pixel_exact);
@@ -593,4 +622,5 @@ void register_phase4_tests(void)
     test_register("T4.12", "1x1 and 8000x2000 decode with no limits",           t4_12_extreme_sizes_decode);
     test_register("T4.13", "the Open Externally control opens the failed file",  t4_13_open_externally_control);
     test_register("T4.14", "decoding stills loads no DLL",                      t4_14_stills_decode_without_a_dll);
+    test_register("T4.15", "wrapped error text stays inside the media area",    t4_15_error_text_stays_inside_the_media_area);
 }
