@@ -328,18 +328,14 @@ void render_paint(HDC dc)
 /* --------------------------------------------------------------------------
    Progressive refinement of a linear downsample.
 
-   media_composite() paints the nearest sample when the configured kernel is the
-   linear downsample, because averaging thousands of source pixels per screen
-   pixel is far slower than the user is willing to wait for. The exact averages
-   are then produced one complete screen row at a time, in the stage buffer: the
-   window sees the fast picture until the pass is finished, and the finished
-   picture is published by a single render_commit(). Nothing is ever drawn
-   half-way on screen.
+   media_composite() paints the nearest sample of a linear downsample and queues
+   the exact averages, produced one screen row at a time into the stage buffer.
+   The window shows the fast picture until the pass finishes; the finished picture
+   is published by a single render_commit(). Nothing is drawn half-way on screen.
 
-   Before every row the pass asks whether UI input is waiting: if it is, the pass
-   stops, the message loop handles the input, and the next repaint resumes it with
-   the camera the user just moved. Cells the previous view already sampled are
-   reused, so a pan only costs the cells that were off-screen.
+   Each row checks whether UI input is waiting: if it is, the pass stops, the
+   message loop handles the input, and the next repaint resumes it with the camera
+   the user just moved. Cells the previous view already sampled are reused.
    -------------------------------------------------------------------------- */
 
 int render_input_pending(void)

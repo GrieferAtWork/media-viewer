@@ -16,8 +16,7 @@ fixture_expected_pixel(seed, x, y, &r, &g, &b, &a)
 Values below 16 are pushed up, so no fixture is ever near-black.
 `fixture_alpha_at(seed,x,y) = (x*5 + y*3 + seed*11) & 0xFF` and
 `fixture_png16_sample(seed,x,y,ch) = ((v & 0xFF) % 127 << 8) | 0xFF`, whose low
-byte is 0xFF - rounding and truncating therefore always differ, which is what
-T4.9 asserts.
+byte is 0xFF: rounding and truncating always differ (T4.9).
 
 ## Files
 

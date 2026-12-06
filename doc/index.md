@@ -18,7 +18,7 @@ and doc disagree, the doc is wrong.
 | `doc/scale.md` | The resampling kernels and their integer weights, the config→kernel dispatch, the composite and its cached destination cells, the media background. | `src/app/scale.c`, `src/app/scale.h` |
 | `doc/media.md` | The media item on screen: queueing a request, harvesting stages, preview versus media, the "Loading..." overlay, error messages for every failure mode, frame/loop/animation state, centred/clipped composite, wrapped error text plus the "Open Externally" button. | `src/app/media.c` |
 | `doc/media-fixtures.md` | Self-test media: seed-derived pixel formulae, every fixture file (shape, writer, which test uses it), the lossy-JPEG tolerance, `fixture_decode_rgba()`. | `src/app/tests/fixtures.c` |
-| `doc/selftest.md` | The test-ID catalogue: what every registered ID proves, by phase, and the recorded changes to older assertions. | `src/app/tests/*.c` |
+| `doc/selftest.md` | The test-ID catalogue: what every registered ID proves, grouped by phase. | `src/app/tests/*.c` |
 | `doc/leak-detection.md` | Debug-build heap tracking: call-site attribution macros, `dbg_*` allocators, CRT setup, how to read a leak dump, how to add an attributed helper. | `src/app/definc.h`, `src/app/util.h`, `src/app/util.c`, `src/app/main.c`, `build.bat` |
 | `doc/perf-tracing.md` | The `perf_trace` macro: enabling it with `--perf-log`, the line format, the log next to the exe, thread safety. | `src/app/util.h`, `src/app/util.c`, `src/app/main.c` |
 

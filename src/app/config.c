@@ -127,18 +127,14 @@ static int      g_checksum_valid = 0;
 
 /* ------------------------------------------------------------ locking */
 
-/* One lock guards the shared config. Every setter takes it, so a loader
-   thread that only reads config() has to hold it briefly itself (see the
-   comment on config() in config.h). Critical sections are re-entrant, so a
-   setter called from inside a held lock is fine. */
+/* One lock guards the shared config: setters and readers both take it.
+   Critical sections are re-entrant. */
 static CRITICAL_SECTION g_config_lock;
 static int              g_config_lock_ready = 0;
 
 void config_lock(void)
 {
-    /* Created on first use: config_reset() is the first config call in both
-       the GUI and the self-test, and it always runs on the UI thread, i.e.
-       before any loader thread exists. */
+    /* Created on first use. */
     if (!g_config_lock_ready) {
         InitializeCriticalSection(&g_config_lock);
         g_config_lock_ready = 1;
@@ -699,9 +695,8 @@ const char* config_serialize(void)
     buf_append_str(&b, "# image-viewer configuration\n");
 
     for (int i = 0; i < KEY_COUNT; ++i) {
-        /* A remembered position is written as a pair; when there is none, the
-           keys are left out so a real -1 coordinate is never mistaken for
-           "unset". */
+        /* A remembered position is written as a pair; with none, both keys are
+           omitted. */
         if (is_position_key(&g_keys[i]) && !g_config.window_position_known) continue;
 
         if (!g_keys[i].cache) refresh_cache(&g_keys[i]);
@@ -800,9 +795,7 @@ int config_load_file(const char* path)
                     trim(value);
 
                     /* A comment starts at ';' anywhere in the value, or at a '#'
-                       that follows whitespace - a colour value starts with '#'.
-                       The value is trimmed first so a leading space does not
-                       make a colour's own '#' look like a comment. */
+                       that follows whitespace - a colour value starts with '#'. */
                     for (char* c = value; *c; ++c) {
                         if (*c == ';') { *c = '\0'; break; }
                         if (*c == '#' && c != value && (c[-1] == ' ' || c[-1] == '\t')) {

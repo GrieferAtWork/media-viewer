@@ -31,25 +31,27 @@ typedef struct
 
 static int make_dir(const char *path)
 {
-    char buf[1024];
+    size_t len = strlen(path);
+    char *buf = (char *)malloc(len + 1);
     size_t i;
 
-    if (strlen(path) >= sizeof(buf)) return 0;
-    strcpy(buf, path);
+    if (!buf) return 0;
+    memcpy(buf, path, len + 1);
 
     /* Create every path segment so nested OUT_DIR values work too. */
-    for (i = 1; i < strlen(buf); i++)
+    for (i = 1; i < len; i++)
     {
-        if (buf[i] == '/' || buf[i] == '\\')
-        {
-            char c = buf[i];
-            buf[i] = '\0';
-            if (_mkdir(buf) != 0 && errno != EEXIST) return 0;
-            buf[i] = c;
-        }
+        if (buf[i] != '/' && buf[i] != '\\') continue;
+
+        char c = buf[i];
+        buf[i] = '\0';
+        int ok = (_mkdir(buf) == 0 || errno == EEXIST);
+        buf[i] = c;
+        if (!ok) { free(buf); return 0; }
     }
 
-    if (_mkdir(buf) != 0 && errno != EEXIST) return 0;
+    if (_mkdir(buf) != 0 && errno != EEXIST) { free(buf); return 0; }
+    free(buf);
     return 1;
 }
 
@@ -184,8 +186,8 @@ static int write_png(const char *path, png_uint_32 w, png_uint_32 h,
     return ok;
 }
 
-/* Self-test: reopen every produced file, make sure it decodes, and count how
- * many frames actually differ from the previous one. */
+/* Self-test: reopen every produced file, check it decodes, and count the
+ * distinct frame images. */
 static int verify_frames(const char *out_dir, int count,
                          png_uint_32 w, png_uint_32 h)
 {
@@ -194,7 +196,7 @@ static int verify_frames(const char *out_dir, int count,
 
     for (i = 0; i < count; i++)
     {
-        char path[1024];
+        char *path = (char *)malloc(strlen(out_dir) + 16);
         FILE *fp;
         png_structp png;
         png_infop info;
@@ -204,22 +206,25 @@ static int verify_frames(const char *out_dir, int count,
         unsigned long long hash;
         int good = 0;
 
+        if (!path) return 0;
         sprintf(path, "%s\\frame_%03d.png", out_dir, i);
         fp = fopen(path, "rb");
         if (!fp)
         {
             fprintf(stderr, "error: cannot reopen %s\n", path);
+            free(path);
             return 0;
         }
 
         png = png_create_read_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
-        if (!png) { fclose(fp); return 0; }
+        if (!png) { fclose(fp); free(path); return 0; }
 
         info = png_create_info_struct(png);
         if (!info)
         {
             png_destroy_read_struct(&png, NULL, NULL);
             fclose(fp);
+            free(path);
             return 0;
         }
 
@@ -231,6 +236,7 @@ static int verify_frames(const char *out_dir, int count,
             fclose(fp);
             free(px);
             free(rows);
+            free(path);
             return 0;
         }
 
@@ -287,6 +293,7 @@ static int verify_frames(const char *out_dir, int count,
         free(rows);
         png_destroy_read_struct(&png, &info, NULL);
         fclose(fp);
+        free(path);
 
         if (!good) return 0;
     }
@@ -406,6 +413,16 @@ int main(int argc, char *argv[])
            in_path, (unsigned)w, (unsigned)h,
            (unsigned)num_frames, (unsigned)num_plays);
 
+    char *path = (char *)malloc(strlen(out_dir) + 16);
+    if (!path)
+    {
+        fprintf(stderr, "error: out of memory for frame paths\n");
+        free(cv.px); free(cv.snapshot);
+        png_destroy_read_struct(&png, &info, NULL);
+        fclose(fp);
+        return 1;
+    }
+
     for (i = 0; i < (int)num_frames; i++)
     {
         png_uint_32 fw, fh, fx, fy;
@@ -414,7 +431,6 @@ int main(int argc, char *argv[])
         png_byte *frame = NULL;   /* fw*4 bytes per row, one contiguous block */
         png_bytep *rows = NULL;
         png_uint_32 y;
-        char path[1024];
         int read_ok = 0;
 
         __try
@@ -507,6 +523,7 @@ int main(int argc, char *argv[])
 
     png_destroy_read_struct(&png, &info, NULL);
     fclose(fp);
+    free(path);
     free(cv.px);
     free(cv.snapshot);
 

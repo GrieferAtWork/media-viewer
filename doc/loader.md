@@ -93,12 +93,12 @@ Read straight off that table:
 - rasterized per paint = `raster != NULL` (`loader_rasterizes`)
 - decodable = `open && close && (first || raster)` (`loader_decoder_ready`)
 
-`preloadable` is the only capability that is data rather than a pointer: it says
-whether preloading prev/next is worth it, and only image handlers set it. A handler
+`preloadable` is the only capability that is data rather than a pointer: it marks
+the image handlers as preloadable. A handler
 with no decoder compiled in has all-NULL entry points; the media engine reports it
 as "no decoder yet" and the composite draws the technical message instead of
-pixels. `LoaderInfo.seekable` is set by the file-based decoders because their
-handle stays open and can be rewound.
+pixels. `LoaderInfo.seekable` is set by the file-based decoders: their handle
+stays open and can be rewound.
 
 There is no separate "streaming" flag: **Stream animations** in the config becomes
 `LoaderOptions.stream_frames`, which decides whether the loader or the caller holds

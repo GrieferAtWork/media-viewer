@@ -25,11 +25,9 @@
                      UI-owned error slot.
 
    Staging is what a paint would blit. It is replaced only when the loader has
-   something displayable, so a cancelled or failed load leaves the previous
-   media on screen.
+   something displayable: a cancelled or failed load leaves the previous media
+   on screen.
    =========================================================================== */
-
-#define MAX_DEMO_FRAMES 256
 
 enum ReqKind { REQ_LOAD = 1, REQ_TICK, REQ_RESTART, REQ_SEEK, REQ_CANCEL_DEMO, REQ_STOP };
 
@@ -56,7 +54,7 @@ typedef struct Job {
     /* Caller-side frame cache, used when "Stream animations" is off. The
        loader transfers ownership of each frame into it, so no frame is
        copied twice. */
-    Image         cache[MAX_DEMO_FRAMES];
+    Image*        cache;          /* cache_count frames, sized to info.frames */
     int           cache_count;
 } Job;
 
@@ -238,13 +236,22 @@ static MediaProbe probe_path(const char* path)
     return p;
 }
 
+static void free_frame_cache(Job* job)
+{
+    if (!job->cache) return;
+    for (int i = 0; i < job->cache_count; ++i) image_free(&job->cache[i]);
+    free(job->cache);
+    job->cache = NULL;
+    job->cache_count = 0;
+}
+
 static void close_running_ctx(void)
 {
     if (g_running.ctx && g_running.loader) {
         g_running.loader->close(g_running.ctx);
         g_running.ctx = NULL;
     }
-    for (int i = 0; i < MAX_DEMO_FRAMES; ++i) image_free(&g_running.cache[i]);
+    free_frame_cache(&g_running);
     free(g_running.path);
     image_free(&g_stream_frame);
     g_stream_buffer = NULL;
@@ -346,6 +353,15 @@ static void handle_load(const char* path)
     if (!g_opts.stream_frames) {
         /* The caller owns every frame. first(last_call=1) transferred the
            buffer of frame 0, so it is adopted straight into the cache. */
+        size_t n = (size_t)(job->info.frames > 0 ? job->info.frames : 1);
+        job->cache = (Image*)malloc(sizeof(Image) * n);
+        if (!job->cache) {
+            ui_publish_error("no memory for the frame cache");
+            close_running_ctx();
+            return;
+        }
+        for (size_t i = 0; i < n; ++i) image_init(&job->cache[i]);
+
         job->cache[0] = frame;
         image_init(&frame);
         ++job->cache_count;
@@ -370,8 +386,7 @@ static void handle_load(const char* path)
     ui_leave();
 
     if (g_opts.stream_frames) {
-        /* Remember the buffer first() filled so every later next() can be
-           counted as an in-place refill rather than a new allocation. */
+        /* The buffer first() filled is the one later next() calls refill. */
         ui_enter();
         g_stream_buffer = g_stream_frame.rgba;
         ui_leave();

@@ -14,14 +14,11 @@
 /* --------------------------------------------------------------------------
    One struct per handler. This table is the whole loader: routing, the "which
    formats exist" answer and the decoder entry points all come from it, and
-   capability is which pointers are present rather than a flag - so a handler
-   that cannot animate has no `next`, and a handler that decodes nothing has
-   nothing at all. stb is split into one handler per decoder, because the
-   entry points are shared while the format families are not.
+   Capability is which pointers are present, not a flag: a handler that cannot
+   animate has no `next`. stb is one handler per decoder family.
 
-   A handler whose decoder is not compiled in yet has NULL entry points; the
-   media engine reports it as "no decoder yet" and shows a technical message
-   instead of pixels.
+   Handlers without a decoder have NULL entry points; the media engine shows a
+   technical message instead of pixels.
    -------------------------------------------------------------------------- */
 
 static const Loader g_loaders[] = {
@@ -111,9 +108,7 @@ int loader_hand_over_frame(Image* out, Image* frame0, int last_call, int streami
     if (!out || !image_is_valid(frame0)) return 0;
 
     if (last_call || !streaming) {
-        /* Frame 0 belongs to the caller now: either no further call will come
-           from this context, or the caller caches frames itself because the
-           stream cannot be re-parsed. */
+        /* Frame 0 moves to the caller. */
         image_free(out);
         out->w      = frame0->w;
         out->h      = frame0->h;
@@ -149,9 +144,8 @@ int loader_formats_covered(void)
     return n;
 }
 
-/* The registry is consistent when every supported format is claimed by
-   exactly one handler and every handler's kind matches the kinds of the
-   formats it claims. A gap or a double claim is a bug in the table. */
+/* 1 when every supported format is claimed by exactly one handler and each
+   handler's kind matches the formats it claims. */
 int loader_registry_consistent(void)
 {
     int claims[FMT_COUNT];

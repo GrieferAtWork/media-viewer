@@ -348,9 +348,7 @@ int ui_control_command(const char* id)
     return CMD_NONE;
 }
 
-/* A clicked control holds the keyboard focus, and a key press only reaches the
-   window that has it - so the bar's own shortcuts would stop working after any
-   bar interaction. Hand the focus back to the window. */
+/* Hands keyboard focus back to the window after a control is clicked. */
 static void input_return_focus_to_window(void)
 {
     HWND win = window_handle();
@@ -481,8 +479,7 @@ void ui_mouse_drag(int x0, int y0, int x1, int y1)
     ui_mouse_up(x1, y1);
 }
 
-/* A press the caller releases later: lets a test hold the button while the
-   pointer wanders, which is exactly what a real drag does. */
+/* A press the caller releases later: the pointer moves between the two calls. */
 void ui_mouse_down(int x, int y)
 {
     HWND hwnd = window_handle();

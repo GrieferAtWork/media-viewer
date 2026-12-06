@@ -83,8 +83,7 @@ void buf_free(Buf* b)
 
 /* ------------------------------------------------------------- raw blocks */
 
-/* Pixel buffers are sized from the media itself, so their allocation is
-   tracked like every other one in the project. */
+/* Raw pixel buffers. NULL on failure. */
 void* heap_alloc_dbg(size_t n LEAK_DBG__PARAMS)
 {
     if (n == 0) n = 1;
@@ -198,7 +197,6 @@ char* heap_parent_dir_dbg(const char* path LEAK_DBG__PARAMS)
     return heap_dup_n_dbg(path, cut - 1 LEAK_DBG__ARGS);
 }
 
-/* No fixed path buffer: the name is read into a growable one. */
 char* heap_module_dir_dbg(LEAK_DBG_PARAMS)
 {
     size_t cap = 256;
@@ -224,8 +222,7 @@ char* heap_module_dir_dbg(LEAK_DBG_PARAMS)
 }
 
 /* Reads at most max_bytes from the start of a file. An empty file is a
-   successful read that yields "" (not an error). Media decoding must not use
-   this: whole-file reads are only for small fixtures and header sniffing. */
+   successful read that yields "". */
 static char* read_file_bounded_dbg(const char* path, size_t max_bytes,
                                    size_t* out_len LEAK_DBG__PARAMS)
 {
@@ -267,9 +264,8 @@ char* heap_read_file_dbg(const char* path, size_t* out_len LEAK_DBG__PARAMS)
     return read_file_bounded_dbg(path, (size_t)-1, out_len LEAK_DBG__ARGS);
 }
 
-/* A handle for reading, opened from a UTF-8 path: the name is widened before the
-   C runtime sees it, so a non-ASCII path is not read as ANSI bytes. NULL on
-   failure, with the reason in the thread's last-error slot. */
+/* Opens a file for reading from a UTF-8 path. NULL on failure; the message is in
+   the calling thread's last-error slot. */
 FILE* file_open_read(const char* path)
 {
     if (!path) {
@@ -340,9 +336,7 @@ int write_jpg_rgb(const char* path, int w, int h, const unsigned char* rgb, int 
 
 /* ---------------------------------------------------------------- errors */
 
-/* An error is a heap string owned by whoever stores it. Callers that need a
-   per-item error (one per media item, one per loader thread) pass their own
-   slot; util_set_error is the shared "last error" convenience sink. */
+/* An error is a heap string owned by the slot that stores it. */
 void error_set_dbg(LEAK_DBG_PARAMS_ char** slot, const char* fmt, ...)
 {
     va_list ap;
@@ -365,10 +359,8 @@ const char* error_get(const char* slot)
     return slot ? slot : "";
 }
 
-/* One last-error slot per thread: a loader thread's failure must not overwrite
-   the message the UI thread is about to show. `__declspec(thread)` gives each
-   thread its own copy of the pointer; the string it points at is owned by that
-   thread and freed by util_thread_shutdown(). */
+/* Per-thread last-error slot. The string is owned by the thread that set it and
+   released by util_thread_shutdown(). */
 static __declspec(thread) char* g_last_error = NULL;
 
 void util_set_error(const char* fmt, ...)
@@ -390,10 +382,8 @@ int dpi_scale(int logical_px, UINT dpi)
 
 /* ------------------------------------------------------- performance tracing */
 
-/* Off until main() sees --perf-log. The log is opened by the first trace and
-   closed by perf_trace_close(), so a run without --perf-log never touches the
-   file. The lock makes traces from the UI thread and the loader thread land in
-   one consistent sequence. */
+/* Enabled by --perf-log in main(). The log is opened by the first trace and
+   closed by perf_trace_close(). Traces are serialised by a lock. */
 int perf_trace_enabled = 0;
 
 static SRWLOCK       g_perf_lock  = SRWLOCK_INIT;
@@ -403,21 +393,23 @@ static long long     g_perf_last_us;   /* -1: no trace has been written yet */
 static int           g_perf_started;
 static HANDLE        g_perf_log;       /* opened with FILE_SHARE_READ */
 
-/* Microseconds since perf_trace_start(). The scaling is split into whole
-   seconds and the remainder so a counter delta can never overflow 64 bits:
-   (delta % freq) is smaller than the frequency, so it stays well inside range
-   even after the x1000000. */
-static long long perf_elapsed_us(void)
+/* Microseconds between two counter readings. */
+static long long counter_delta_us(LARGE_INTEGER from, LARGE_INTEGER to)
 {
     long long freq = g_perf_freq.QuadPart;
     if (freq <= 0) return 0;
 
+    long long delta = to.QuadPart - from.QuadPart;
+    if (delta < 0) delta = 0;
+    return (delta / freq) * 1000000LL + ((delta % freq) * 1000000LL) / freq;
+}
+
+/* Microseconds since perf_trace_start(). */
+static long long perf_elapsed_us(void)
+{
     LARGE_INTEGER now;
     QueryPerformanceCounter(&now);
-    long long delta = now.QuadPart - g_perf_start.QuadPart;
-    if (delta < 0) delta = 0;
-
-    return (delta / freq) * 1000000LL + ((delta % freq) * 1000000LL) / freq;
+    return counter_delta_us(g_perf_start, now);
 }
 
 void perf_trace_start(void)
@@ -425,8 +417,7 @@ void perf_trace_start(void)
     LARGE_INTEGER freq;
     LARGE_INTEGER start;
 
-    /* No performance counter: fall back to a 1-tick frequency so the arithmetic
-       stays sane instead of dividing by zero. */
+    /* Frequency falls back to 1 tick when no performance counter exists. */
     if (!QueryPerformanceFrequency(&freq) || freq.QuadPart <= 0) freq.QuadPart = 1;
     QueryPerformanceCounter(&start);
 
@@ -436,10 +427,8 @@ void perf_trace_start(void)
     g_perf_started = 1;
 }
 
-/* Called with the lock held: the log sits next to the exe, like the .ini, and
-   every run starts it fresh. NULL when it cannot be opened - a trace that
-   cannot be written is simply dropped. It is opened with FILE_SHARE_READ so a
-   second process can read the log while the viewer is running. */
+/* The log sits next to the exe and is created fresh on each run. Returns NULL
+   when it cannot be opened; such a trace is dropped. Opened with FILE_SHARE_READ. */
 static HANDLE perf_log_open(void)
 {
     if (g_perf_log) return g_perf_log;
@@ -474,8 +463,6 @@ void perf_trace_impl(const char* file, int line, const char* fmt, ...)
 
     AcquireSRWLockExclusive(&g_perf_lock);
 
-    /* main() anchors the clock before anything runs; the fallback keeps a trace
-       issued earlier from reporting a nonsensical elapsed time. */
     if (!g_perf_started) perf_trace_start();
 
     long long now        = perf_elapsed_us();
@@ -496,18 +483,6 @@ void perf_trace_impl(const char* file, int line, const char* fmt, ...)
 
     ReleaseSRWLockExclusive(&g_perf_lock);
     free(msg);
-}
-
-/* Microseconds between two counter readings. The split into whole seconds plus
-   the remainder keeps the multiplication by 1,000,000 inside 64 bits. */
-static long long counter_delta_us(LARGE_INTEGER from, LARGE_INTEGER to)
-{
-    long long freq = g_perf_freq.QuadPart;
-    if (freq <= 0) return 0;
-
-    long long delta = to.QuadPart - from.QuadPart;
-    if (delta < 0) delta = 0;
-    return (delta / freq) * 1000000LL + ((delta % freq) * 1000000LL) / freq;
 }
 
 PerfSpan perf_span_begin_impl(void)
@@ -553,10 +528,8 @@ void perf_trace_close(void)
 
 /* ------------------------------------------------------------- message dialogs */
 
-/* A modal dialog for a failure the GUI has to show. The message is formatted
-   printf-style, widened and freed inside this call, so a caller never juggles
-   buffers. The title is always the application name. Nothing in the self-test
-   path calls it: a modal dialog would block the headless harness. */
+/* Modal dialog for a GUI failure. The message is formatted printf-style, widened
+   and released inside the call. */
 void show_messagebox(const char* fmt, ...)
 {
     va_list ap;
@@ -572,19 +545,16 @@ void show_messagebox(const char* fmt, ...)
 
 /* ------------------------------------------------------- the harness's console */
 
-/* The image viewer is a GUI-subsystem process: it owns no console, so starting it
-   never opens a command window. Its standard handles are inherited from whoever
-   started it - a command prompt's console, a pipe, or nothing at all when it was
-   launched from Explorer. If nothing was inherited, the console of the process that
-   spawned this one is attached. Returns 1 when output has somewhere to go. */
+/* The viewer is a GUI-subsystem process: it owns no console. Its standard handles
+   are inherited from whoever started it. If none were inherited, the parent
+   process's console is attached. Returns 1 when output has somewhere to go. */
 int util_attach_console(void)
 {
     if (GetStdHandle(STD_OUTPUT_HANDLE) != NULL) return 1;   /* already usable */
 
     if (!AttachConsole(ATTACH_PARENT_PROCESS)) return 0;
 
-    /* The CRT captured the standard handles at start-up, before the console
-       existed, so stdout and stderr are rebound to the console device. */
+    /* Rebind stdout/stderr to the console device. */
     freopen("CON", "w", stdout);
     freopen("CON", "w", stderr);
     return 1;
@@ -592,12 +562,10 @@ int util_attach_console(void)
 
 /* ------------------------------------------------------------ debug helpers */
 
-/* Installed before the self-test runs: CRT errors go to stderr instead of a
-   dialog box, and (in a debug build) every allocation/free validates the heap. */
+/* Installed before the self-test runs: CRT errors go to stderr, and in a debug
+   build every allocation/free validates the heap. */
 void debug_runtime_setup(void)
 {
-    /* CRT errors are printed to stderr instead of raising a modal dialog,
-       which would hang the headless test harness. */
     _set_error_mode(_OUT_TO_STDERR);
     _CrtSetReportMode(_CRT_WARN, _CRTDBG_MODE_FILE);
     _CrtSetReportMode(_CRT_ERROR, _CRTDBG_MODE_FILE);
@@ -607,8 +575,6 @@ void debug_runtime_setup(void)
     _CrtSetReportFile(_CRT_ASSERT, _CRTDBG_FILE_STDERR);
 
 #ifdef _DEBUG
-    /* Validate the heap on every malloc/free, so a bad free is caught at the
-       moment it happens rather than during cleanup. */
     _CrtSetDbgFlag(_CRTDBG_ALLOC_MEM_DF | _CRTDBG_CHECK_ALWAYS_DF);
 #endif
 }

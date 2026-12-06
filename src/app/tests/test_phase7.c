@@ -478,7 +478,7 @@ static void t7_8_bar_visibility_modes(void)
     expect(p7_shown_bar_controls() >= 3, "'always' shows only %d controls", p7_shown_bar_controls());
     frame_free(g);
 
-    /* "never": nothing, even for media the bar would otherwise be shown for. */
+    /* "never": no bar for any media type. */
     ui_bar_media_animated(1);
     config_set("control-bar-visibility", "never");
     ui_invalidate();

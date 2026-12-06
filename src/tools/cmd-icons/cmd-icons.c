@@ -1,19 +1,13 @@
 /* cmd-icons.c -----------------------------------------------------------------
-   Generates the icons for every command that can appear in the viewer's
-   right-click menu. One .ico per command, written to the output directory as
-   "<command>.ico"; build.bat compiles src/app/res.rc, which embeds them as
-   ICON resources inside image-viewer.exe.
+   Generates one .ico per right-click menu command into the output directory as
+   "<command>.ico"; build.bat embeds them through src/app/res.rc.
 
-   The glyphs are vector primitives on a 16 x 16 grid, rasterised with 4x4
-   supersampling, so every pixel carries an anti-aliased coverage alpha and
-   nothing else: the pixels are white, the alpha is the coverage. The viewer
-   tints the glyph with its own UI colour, which keeps the icons legible on
-   every background the config can produce and lets them be drawn at any DPI.
+   Glyphs are vector primitives on a 16 x 16 grid, rasterised with 4x4
+   supersampling: pixels are white, the alpha channel is the coverage. The
+   viewer tints the glyph with its own UI colour.
 
-   Each .ico holds one image per size, so a single file serves the menu at
-   100% and at every DPI scaling. Images are uncompressed 32-bit BGRA BMPs with
-   an alpha channel plus the classic 1-bit AND mask (1 = transparent), so the
-   glyph survives readers that ignore alpha.
+   Each .ico holds one image per size: uncompressed 32-bit BGRA BMPs plus the
+   1-bit AND mask (1 = transparent).
 
    usage:
      cmd-icons.exe [out-dir] [--size N] [--sizes L] [--preview]
@@ -312,9 +306,7 @@ static void icon_fullscreen(Glyph* g)
 
 static void icon_exit_fullscreen(Glyph* g)
 {
-    /* Four arrows converging on the centre: the picture collapses back into
-       the window. Their tips meet close to the middle so the collapse reads as
-       one movement rather than four separate arrows. */
+    /* Four arrows converging on the centre. */
     g_arrow(g, 2.4, 2.4, 7.0, 7.0, 1.9);
     g_arrow(g, 13.6, 2.4, 9.0, 7.0, 1.9);
     g_arrow(g, 13.6, 13.6, 9.0, 9.0, 1.9);
@@ -546,20 +538,19 @@ static const IconDef ICONS[] = {
    alpha channel carries the anti-aliasing; the mask is the fallback.
    --------------------------------------------------------------------------- */
 
-#define MAX_SIZES 12
-
 static int write_ico(const char* path, const Glyph* g, const int* sizes, int ns)
 {
-    unsigned char* img[MAX_SIZES];
-    int isize[MAX_SIZES];
+    unsigned char** img = (unsigned char**)malloc((size_t)ns * sizeof(unsigned char*));
+    int* isize = (int*)malloc((size_t)ns * sizeof(int));
+    if (!img || !isize) { free(img); free(isize); return 0; }
 
-    /* Every size is rasterised up front, so the directory can be written with
-       the final image sizes before any pixel data is touched. */
+    /* Each size is rasterised before the directory is written. */
     for (int k = 0; k < ns; ++k) {
         int n = sizes[k];
         img[k] = (unsigned char*)malloc((size_t)n * n * 4);
         if (!img[k]) {
             for (int j = 0; j < k; ++j) free(img[j]);
+            free(img); free(isize);
             return 0;
         }
         render_glyph(g, n, img[k]);
@@ -570,6 +561,7 @@ static int write_ico(const char* path, const Glyph* g, const int* sizes, int ns)
     FILE* f = fopen(path, "wb");
     if (!f) {
         for (int k = 0; k < ns; ++k) free(img[k]);
+        free(img); free(isize);
         return 0;
     }
 
@@ -637,6 +629,7 @@ static int write_ico(const char* path, const Glyph* g, const int* sizes, int ns)
 
     fclose(f);
     for (int k = 0; k < ns; ++k) free(img[k]);
+    free(img); free(isize);
     return 1;
 }
 
@@ -678,33 +671,46 @@ static void write_sheet(const char* outdir, int size)
         free(rgba);
     }
 
-    char path[512];
-    snprintf(path, sizeof(path), "%s\\preview.png", outdir);
+    char* path = (char*)malloc(strlen(outdir) + 13);
+    if (!path) { free(sheet); return; }
+    sprintf(path, "%s\\preview.png", outdir);
     if (!stbi_write_png(path, W, H, 4, sheet, W * 4))
         fprintf(stderr, "cmd-icons: could not write %s\n", path);
+    free(path);
     free(sheet);
+}
+
+static int push_size(int** sizes, int* ns, int* cap, int s)
+{
+    if (*ns == *cap) {
+        int ncap = *cap ? *cap * 2 : 8;
+        int* p = (int*)realloc(*sizes, (size_t)ncap * sizeof(int));
+        if (!p) return 0;
+        *sizes = p;
+        *cap = ncap;
+    }
+    (*sizes)[(*ns)++] = s;
+    return 1;
 }
 
 int main(int argc, char** argv)
 {
     const char* outdir = "icons";
     int size = DEFAULT_SIZE;
-    int sizes[MAX_SIZES];
-    int ns = 0;
+    int* sizes = NULL;
+    int ns = 0, cap = 0;
     int preview = 0;
 
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--size") == 0 && i + 1 < argc)        size = atoi(argv[++i]);
         else if (strcmp(argv[i], "--preview") == 0)                preview = 1;
         else if (strcmp(argv[i], "--sizes") == 0 && i + 1 < argc) {
-            char list[128];
-            strncpy(list, argv[++i], sizeof(list) - 1);
-            list[sizeof(list) - 1] = '\0';
-            for (char* tok = strtok(list, ","); tok && ns < MAX_SIZES; tok = strtok(NULL, ",")) {
+            char* list = argv[++i];
+            for (char* tok = strtok(list, ","); tok; tok = strtok(NULL, ",")) {
                 int s = atoi(tok);
                 if (s < 8) s = 8;
                 if (s > 256) s = 256;
-                sizes[ns++] = s;
+                if (!push_size(&sizes, &ns, &cap, s)) return 1;
             }
         }
         else if (strcmp(argv[i], "--help") == 0) {
@@ -719,9 +725,9 @@ int main(int argc, char** argv)
     if (ns == 0) {
         /* The usual icon ladder, capped by the master size. */
         static const int ladder[] = { 16, 24, 32, 48, 64 };
-        for (int i = 0; i < (int)(sizeof(ladder) / sizeof(ladder[0])) && ns < MAX_SIZES; ++i)
-            if (ladder[i] <= size) sizes[ns++] = ladder[i];
-        if (ns == 0 || size > sizes[ns - 1]) sizes[ns++] = size;
+        for (int i = 0; i < (int)(sizeof(ladder) / sizeof(ladder[0])); ++i)
+            if (ladder[i] <= size) push_size(&sizes, &ns, &cap, ladder[i]);
+        if (ns == 0 || size > sizes[ns - 1]) push_size(&sizes, &ns, &cap, size);
     }
 
     _mkdir(outdir);
@@ -734,15 +740,20 @@ int main(int argc, char** argv)
         Glyph g; memset(&g, 0, sizeof(g));
         ICONS[i].build(&g, ICONS[i].dir);
 
-        char path[512];
-        snprintf(path, sizeof(path), "%s\\%s.ico", outdir, ICONS[i].name);
+        char* path = (char*)malloc(strlen(outdir) + strlen(ICONS[i].name) + 6);
+        if (!path) { free(sizes); return 1; }
+        sprintf(path, "%s\\%s.ico", outdir, ICONS[i].name);
         if (!write_ico(path, &g, sizes, ns)) {
             fprintf(stderr, "cmd-icons: could not write %s\n", path);
+            free(path);
+            free(sizes);
             return 1;
         }
         printf("  %-18s %s\n", ICONS[i].label, path);
+        free(path);
     }
 
+    free(sizes);
     if (preview) write_sheet(outdir, size);
 
     return 0;

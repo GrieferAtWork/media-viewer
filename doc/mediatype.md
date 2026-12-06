@@ -60,12 +60,11 @@ no magic, so it must never override a real extension.
 | printable bytes, or NULs shaped like UTF-16/UTF-32 | txt | weak rule, see above |
 | nothing matched | unknown | "no known header signature" |
 
-Animation is not part of the sniff: `header` carries no frame information, and
-how frames are read is decided in Phase 8.
+Animation is not part of the sniff: `header` carries no frame information.
 
 ## The text sniff
 
-Text has no magic, so the rule is a pattern test rather than a signature:
+Text has no magic: the rule is a pattern test, not a signature:
 
 - a UTF-8 BOM (`EF BB BF`) is text immediately;
 - if the head contains NULs, they must fit a 16- or 32-bit encoding: all on one
@@ -79,8 +78,8 @@ Text has no magic, so the rule is a pattern test rather than a signature:
 header is trustworthy. When the readable head is shorter, `header.complete` is
 0 and the detail text says `the header is truncated (N of M bytes readable)`.
 An empty file is reported as `the file is empty`. Detection still reports the
-format, so the error view can show a precise message; the real decoder error
-comes from Phase 4.
+format, so the error view can name it; the decode error text comes from the
+loader.
 
 ## The probe
 

@@ -47,9 +47,8 @@ static void expect_decoded(const char* fixture)
 
 /* Golden check: size, RGBA shape and 20 exact probe pixels. `block` > 0 means
    the fixture's colour is a function of the block coordinate (JPEG).
-   `tolerance` is 0 for lossless formats; a lossy format can only be checked
-   against a bound, so it carries the per-channel deviation the round trip
-   actually produces. */
+   `tolerance` is 0 for lossless formats; a lossy format carries a per-channel
+   bound. */
 static void expect_golden_pixels(const char* fixture, unsigned int seed,
                                  int w, int h, int block, int tolerance)
 {

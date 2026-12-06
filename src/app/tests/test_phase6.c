@@ -514,7 +514,7 @@ static void t6_14_zoom_out_clamped_at_fit(void)
     expect(n == 2 && d == 1,
            "zooming out below Fit with pan-beyond-edges off is clamped to Fit: got %lld/%lld", n, d);
     expect(transform_mode() == ZOOM_FIT,
-           "a clamped zoom-out leaves the mode at Fit rather than making it custom");
+           "a clamped zoom-out leaves the mode at Fit");
 
     MediaRect r = current_rect();
     expect(r.dw == 200 && r.dh == 100, "the media is still displayed as %dx%d", r.dw, r.dh);

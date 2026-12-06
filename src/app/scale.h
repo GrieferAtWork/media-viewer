@@ -34,9 +34,9 @@ typedef struct MediaBg {
 void media_bg_colour(const MediaBg* bg, int screen_x, int screen_y,
                      unsigned char* out);
 
-/* The kernel the sampler actually runs. The config only offers "nearest" and
-   "linear"; "linear" interpolates on a growing axis and area-averages on a
-   shrinking one, and KERNEL_AREA averages on both. */
+/* The kernel the sampler runs. The config offers "nearest" and "linear";
+   "linear" interpolates on a growing axis and area-averages on a shrinking one,
+   KERNEL_AREA averages on both. */
 typedef enum ScaleKernel {
     KERNEL_NEAREST = 0,
     KERNEL_LINEAR  = 1,

@@ -57,11 +57,10 @@ int fixture_write_jpg_blocks(const char* name, int w, int h, unsigned int seed, 
 int fixture_write_jpg_preview(const char* name, int w, int h, unsigned int seed,
                               int quality, int tw, int th, unsigned int tseed);
 
-/* JPEGs libjpeg writes because stb's writer cannot emit them: a one-channel
-    grayscale file and a four-channel CMYK file, both made of flat 8x8 blocks.
-    fixture_gray_at and fixture_cmyk_pixel are the values the assertions read
-    back - CMYK samples are stored as ink complements (0 is full coverage), so
-    a CMYK pixel's primary is its sample scaled by the key sample. */
+/* JPEGs written by libjpeg: a one-channel grayscale file and a four-channel
+    CMYK file, both of flat 8x8 blocks. fixture_gray_at and fixture_cmyk_pixel
+    are the values the assertions read back; CMYK samples are ink complements
+    (0 is full coverage) and a primary is its sample scaled by the key sample. */
 unsigned int fixture_gray_at(unsigned int seed, int x, int y);
 int fixture_write_jpg_gray_blocks(const char* name, int w, int h,
                                   unsigned int seed, int quality);

@@ -161,8 +161,7 @@ int fixture_write_pgm(const char* name, int w, int h, unsigned int seed)
     return ok;
 }
 
-/* stb_image_write has a TGA writer (RLE-compressed, which stb_image can read
-   back), so the fixture factory uses it rather than hand-rolling a header. */
+/* TGA fixtures use stb_image_write's RLE writer, which stb_image reads back. */
 int fixture_write_tga(const char* name, int w, int h, unsigned int seed)
 {
     unsigned char* rgba = (unsigned char*)malloc((size_t)w * h * 4);
@@ -339,9 +338,8 @@ int fixture_write_png_clear(const char* name, int w, int h)
     return ok;
 }
 
-/* 16-bit samples are written in PNG's big-endian order, and are chosen so that
-   rounding (sample + 128) / 256 differs from the low byte: the decoder must
-   round, not truncate. */
+/* 16-bit samples are written in PNG's big-endian order; rounding
+   (sample + 128) / 256 differs from the low byte. */
 unsigned int fixture_png16_sample(unsigned int seed, int x, int y, int channel)
 {
     unsigned int v = (unsigned int)(x * 31 + y * 17 + seed * (unsigned int)(channel + 1)) & 0xFFu;

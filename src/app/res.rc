@@ -4,8 +4,8 @@
    build.bat runs src\tools\cmd-icons\cmd-icons.exe, which writes one .ico per
    command into tools\cmd-icons\icons, and then compiles this file with rc into
    build\app\res.res, which the link step folds into image-viewer.exe. The icon
-   paths are relative to the project root; build.bat compiles this file with the
-   root as the working directory, so they resolve.
+   paths are relative to the project root, which build.bat uses as its working
+   directory.
 
    Every resource name is "CMD_<COMMAND>". Each .ico holds one image per size
    (16, 24, 32, 48, 64 and the 96 px master), so rc stores it as an icon group

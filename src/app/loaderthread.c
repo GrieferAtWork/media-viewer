@@ -97,9 +97,7 @@ static long long now_ms(void)
     long long freq  = g_qpc_freq.QuadPart;
     if (freq <= 0) return 0;   /* no QPC: every wait ends at once */
 
-    /* Divide before multiplying. The counter is a tick count since boot, so
-       `ticks * 1000` overflows a signed 64-bit value after roughly a month of
-       uptime; the remainder term keeps every product small. */
+    /* Divide before multiplying: every product stays small. */
     return (t.QuadPart / freq) * 1000 + (t.QuadPart % freq) * 1000 / freq;
 }
 
@@ -410,7 +408,7 @@ static void mark_preview_delivered(Request* r)
 }
 
 /* Once per request: the decode crossed the overlay threshold. The UI thread is
-   nudged because nothing else would make it composite the overlay. */
+   nudged to composite the overlay. */
 static void mark_overlay_armed(Request* r)
 {
     if (!r) return;
@@ -819,9 +817,7 @@ int loader_thread_start(void)
     g_overlay    = 0;
     g_stop       = 0;
 
-    /* The thread id comes from CreateThread itself: a caller that asks
-       immediately after a request is posted must not see 0 because the thread
-       has not reached its own body yet. */
+    /* CreateThread supplies the thread id. */
     g_thread = CreateThread(NULL, 0, loader_thread, NULL, 0, &g_thread_id);
     if (!g_thread) {
         util_set_error("CreateThread failed for the loader thread (error %lu)",

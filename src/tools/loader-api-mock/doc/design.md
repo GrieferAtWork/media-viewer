@@ -43,7 +43,7 @@ retained frame 0 — never the file.
 | `width`, `height` | natural size, 0 while unknown |
 | `frames` | number of frames (1 for a still), 0 while unknown |
 | `loops` | passes to play: 0 = forever, 1 = once, N = N then pause. Read from the header (gif's Netscape count, apng's chunk count); a header naming no count reports 1 |
-| `seekable` | per file, not per handler: 0 forces frame caching, because a loop cannot otherwise get back to frame 0 |
+| `seekable` | per file, not per handler: 0 forces frame caching; a frame loop needs a way back to frame 0 |
 | `rasterize_at_zoom` | no cached bitmap exists (svg) |
 
 There is no `has_thumbnail` field: `load` either fires the sink or it does not.

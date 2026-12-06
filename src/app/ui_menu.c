@@ -58,8 +58,8 @@ static const wchar_t* menu_label(Command cmd)
     }
 }
 
-/* A command with no key is on the menu only when the media supports it; a bound
-   command is always there, since the menu mirrors the keyboard. */
+/* Bound commands are always listed; unbound ones appear only when the media
+   supports them. */
 static int menu_action_possible(Command cmd)
 {
     switch (cmd) {
@@ -167,8 +167,7 @@ static char* g_item_text = NULL;   /* owned here; replaced on every query */
 
 const char* ui_menu_item_text(int index)
 {
-    /* The entries are owner-drawn, so the label lives in this module's own
-       table rather than in the menu. */
+    /* Owner-drawn entries: the label comes from this module's table. */
     const wchar_t* text = menu_label((Command)ui_menu_item_command(index));
 
     free(g_item_text);

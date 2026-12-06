@@ -120,7 +120,7 @@ int input_drag_start_y(void);
 int input_drag_end_x(void);
 int input_drag_end_y(void);
 
-/* vk -> command, using the documented defaults (config overrides in Phase 1) */
+/* vk -> command: the binding stored in the config. */
 int input_binding_for_key(int vk);
 
 #endif

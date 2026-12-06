@@ -4,7 +4,7 @@
 #include "definc.h"
 //
 
-#include "mediatype.h"
+
 
 /* --------------------------------------------------------------------------
    vieworder.c - the order in which media is navigated.

@@ -25,7 +25,7 @@
    the media together with an "Open Externally" button.
 
    The composite draws into render.c's stage buffer and reports where the image
-   landed, so pixel assertions and later zoom/pan phases use the same geometry.
+   landed.
    -------------------------------------------------------------------------- */
 
 /* Queue a decode on the loader thread and return its request handle, or NULL for
@@ -45,8 +45,8 @@ int media_wait_loaded(int timeout_ms);
 /* 1 while a decode of a queued request is pending or in flight. */
 int media_loading(void);
 
-/* 1 when the pixels on screen came from an embedded preview rather than the
-   media file itself. */
+/* 1 when the on-screen pixels came from an embedded preview, not the
+   media file. */
 int media_displayed_is_preview(void);
 
 /* The request this module last queued, or NULL. Not owned by the caller: take a

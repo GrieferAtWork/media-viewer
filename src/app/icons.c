@@ -51,10 +51,9 @@ static const char* g_icon_names[CMD_COUNT] = {
     "CMD_OPEN_EXTERNALLY"      /* CMD_OPEN_EXTERNALLY   */
 };
 
-/* An icon image is part of the executable image: LoadResource hands out a
-   pointer into the mapped file, which is valid for the whole run, so it is
-   simply kept. One entry per Command, holding the image for the glyph size it
-   was last fetched for. */
+/* LoadResource returns a pointer into the mapped file, valid for the whole
+   run. One entry per Command, holding the image for the glyph size it was
+   last fetched for. */
 typedef struct IconImage {
     const unsigned char* data;        /* BITMAPINFOHEADER followed by the DIB */
     size_t               len;

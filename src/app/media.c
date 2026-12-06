@@ -61,13 +61,11 @@ static HWND      g_open_btn = NULL;
 /* --------------------------------------------------------------------------
    Cache of the displayed cells.
 
-   A linear downsample averages many source pixels for every destination cell,
-   so the cells of the part of the view that is on screen are kept in a grid with
-   a byte per cell marking the ones whose value is the exact average. The grid
-   covers exactly the visible destination rect - it is keyed on the item's pixels,
-   the zoom and that rect - so a pan carries over the cells still on screen and
-   forgets the ones that scrolled away. Its size is therefore bounded by the
-   window, never by the media.
+   A linear downsample averages many source pixels per destination cell. The grid
+   covers exactly the visible destination rect and holds a byte per cell marking
+   the cells whose value is the exact average. It is keyed on the item's pixels,
+   the zoom and that rect: a pan keeps the cells still on screen and drops the
+   ones scrolled away. Its size is bounded by the window, not by the media.
    -------------------------------------------------------------------------- */
 
 static CellGrid             g_cells;
@@ -244,8 +242,7 @@ Request* media_load_request(const char* path)
         return NULL;
     }
 
-    /* Only the newest request is ever asked about, so this module's reference
-       to the previous one is no longer needed. */
+    /* The previous request is closed; only the newest one is asked about. */
     loader_request_close(g_request);
     g_request = r;
     return r;
@@ -276,14 +273,12 @@ static void media_apply_stage(MediaStage* s)
 
     ui_bar_media_loaded(1);
     ui_bar_media_animated(loader_is_animated(g_loader));
-    /* Only a different file restarts the playing state: a preview of this one
-       promoted to the full media keeps what the user chose. */
+    /* A promoted preview keeps the playing state. */
     if (!same_file) ui_bar_restart_play_state();
 }
 
-/* 1 when the loader thread had published a stage and it is now the item. A stage
-   belonging to a request navigation abandoned is dropped, so the item already on
-   screen stays the current one. */
+/* 1 when a stage from an active request became the item. Stages of abandoned
+   requests are dropped. */
 int media_poll(void)
 {
     MediaStage stage;
@@ -298,9 +293,8 @@ int media_poll(void)
     return 0;
 }
 
-/* Waits for this UI thread's newest request to reach a final state: loaded,
-   failed or abandoned. It blocks on the loader's state event, so there is no
-   polling; the timeout is a safety net. */
+/* Waits for the newest request to reach a final state: loaded, failed or
+   abandoned. Blocks on the loader's state event; timeout_ms bounds the wait. */
 int media_wait_loaded(int timeout_ms)
 {
     if (!g_request) return 1;
@@ -408,17 +402,8 @@ static int text_width(HDC dc, const wchar_t* wide, int from, int to)
 
 /* Greedy word wrap: whole words stay on a line as long as they fit; a word
    wider than the area on its own is cut after the last character that still
-   fits. Returns the number of lines.
-
-   Termination is structural, and visible in the two loops:
-
-   - Inner loop: every pass either places a whole word, moving `i` to the end of
-     a word that has at least one character, or exits. So `i` strictly increases
-     and is bounded by `len`.
-   - Outer loop: each pass emits one line, and `line_end` is always at least
-     `line_start + 1`, so `i` advances by at least one character per pass. `n`
-     also increments per pass and is capped by `len`, which is the number of
-     lines the array can hold. */
+   fits. Returns the number of lines. Each pass places at least one character,
+   so both loops are bounded by `len`. */
 static int wrap_lines(const wchar_t* wide, int len, HDC dc, int max_width, TextLine* lines)
 {
     int n = 0;
@@ -587,16 +572,16 @@ static void draw_loading_overlay(HDC dc, int area_w, int area_h)
 /* ---------------------------------------------------------------- refinement
     The composite paints the nearest source sample for every cell of a linear
     downsample and schedules the exact averages as a row-by-row pass. The pass
-    works on the cells cached in g_cells and writes the blended result into the
-    staging buffer, so the window only ever shows a finished picture. */
+    works on the cells cached in g_cells and writes the blended result into
+    the staging buffer. */
 static MediaRect g_refine_view;
 static MediaBg   g_refine_bg;
 static int       g_refine_x0, g_refine_y0, g_refine_x1, g_refine_y1;
 static int       g_refine_next;          /* first row of the job not yet drawn */
 static int       g_refine_pending = 0;
 
-/* The refinement job belongs to the view that was just composited: its rows
-   index the stage buffer of that composite, so it dies with it. */
+/* The refinement job belongs to the composite just drawn; refine_clear()
+   drops it. */
 static void refine_clear(void)
 {
     g_refine_pending = 0;
@@ -622,9 +607,8 @@ int media_refine_row(int y, unsigned char* bits, int bits_w)
     if (y < g_refine_next || y >= g_refine_y1) return 0;
     g_refine_next = y + 1;
 
-    /* The job was queued for the buffer of the view that was composited; a
-       resize since then can only have made that buffer narrower, so the part of
-       the row that no longer exists is skipped. */
+    /* A resize may have made the buffer narrower than the queued row: the
+       extra columns are skipped. */
     int x0 = g_refine_x0;
     int x1 = g_refine_x1 > bits_w ? bits_w : g_refine_x1;
     if (x1 <= x0) return 0;
@@ -733,8 +717,7 @@ int media_composite(HDC dc, unsigned char* stage, int client_w, int media_bottom
     }
 
     if (loading) {
-        /* Nothing to show yet: the overlay takes the place of an older error
-           text, which would otherwise stay on screen while a new file loads. */
+        /* No pixels yet: the overlay covers the media area. */
         draw_loading_overlay(dc, client_w, area_h);
         g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
         hide_open_button();

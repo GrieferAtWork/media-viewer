@@ -1,7 +1,7 @@
 # Self-test harness
 
-CLI-driven test skeleton that later phases plug into: window, placeholder render,
-input injection, pixel assertions. No user interaction, no sleeps.
+CLI-driven test skeleton: window, placeholder render, input injection, pixel
+assertions. No user interaction, no sleeps.
 
 ## Commands
 
@@ -95,8 +95,7 @@ test_register("T0.1", "harness negative probe", t0_1_negative_probe);
 `test_register()` appends to a heap-grown table: no fixed test count, nothing is
 ever removed (old tests stay as regression protection). A test that crashes is
 not caught by the harness: the exception unwinds to the `__try/__except` in
-`main.c`, which prints the code and exits with `3`, so no later test runs with
-globals left in an undefined state.
+`main.c`, which prints the code and exits with `3`.
 
 Before every test the config is reset to the documented defaults, then
 `default-zoom` is pinned to `100` so the composite is 1:1: pixel probes can
@@ -123,8 +122,7 @@ region outlined in red, and records the failure. `expect_region_is` also fails i
 the region lies outside the frame.
 
 **Use `expect_region_is` for every pixel/region check**, not
-`frame_region_is()` - only the former dumps the frame, which is what makes a
-region failure debuggable. Single-pixel boundary probes (`frame_px`) are fine when
+`frame_region_is()` - only the former dumps the frame on failure. Single-pixel boundary probes (`frame_px`) are fine when
 the point itself is the assertion.
 
 `test_probe_begin()` / `test_probe_end()` temporarily allow failures — used by
@@ -168,9 +166,8 @@ the wheel message (which arrives in screen coordinates) back with `ScreenToClien
 so `input_cursor_x()`/`input_cursor_y()` are always client-space. A control is
 clickable only while it exists **and** carries the `WS_VISIBLE` style bit:
 `ui_click_button()` returns 0 when its `HWND` is `NULL` (window closed) or when the
-control is hidden (by the visibility rule, or because the band is too short for
-it), without firing its command. `ui_control_is_shown("fullscreen")` reports that
-state directly.
+control is hidden (visibility rule, or a band too short for it), without firing
+its command. `ui_control_is_shown("fullscreen")` reports that state directly.
 
 A click vs. a drag is decided by whether the pointer moved between press and
 release (`input_click_count()` / `input_drag_count()`); a press that ends because

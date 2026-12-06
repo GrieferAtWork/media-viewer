@@ -59,7 +59,7 @@ static const char* g_slot_ids[SLOT_COUNT] = {
 };
 
 /* Scrollbar controls take at least this much (logical) width; below it they are
-   dropped from the band rather than squeezed to an unusable thumb. */
+   dropped from the band. */
 #define SEEK_MIN_LOGICAL 24
 
 /* Buttons are shrunk to fit a narrow window, but never below this (logical)
@@ -130,8 +130,8 @@ int ui_bar_is_visible(void)
     return (g_master_visible && config_allows_bar()) ? 1 : 0;
 }
 
-/* A new item plays according to the autoplay config; the bar's button shows
-   that state, and the clock (from Phase 8 on) follows the same flag. */
+/* A new item plays according to the autoplay config; the bar's button and the
+   clock follow that flag. */
 static void reset_play_state(void)
 {
     g_playing = config()->autoplay ? 1 : 0;
@@ -210,8 +210,7 @@ int ui_bar_toggle_play_pause(void)
 
 void ui_bar_set_seek_range(int min_pos, int max_pos)
 {
-    /* A reversed range is normalised, so the bar's own position and the thumb
-       on the scrollbar can never end up describing different values. */
+    /* A reversed range is normalised. */
     if (max_pos < min_pos) { int t = min_pos; min_pos = max_pos; max_pos = t; }
 
     BarCtl* s = &g_bar[SLOT_SEEK];
@@ -399,9 +398,7 @@ void ui_bar_create(void)
     ui_bar_set_volume(100);
 }
 
-/* Is the control flagged shown? IsWindowVisible() also requires every ancestor
-   to be visible, which is false for a child of a window the harness never
-   shows - so the style bit is the reliable test. */
+/* Shown = the WS_VISIBLE style bit. IsWindowVisible() also checks ancestors. */
 static int control_is_shown(HWND h)
 {
     if (!h) return 0;
@@ -736,8 +733,7 @@ int ui_bar_composite_band(int client_w, int client_h)
         if (w < 1) w = 1;
         int en = c->is_scrollbar ? 1 : slot_enabled(i);
 
-        /* Move/resize only when the geometry actually changed: a control that
-           already sits where it belongs is not touched every frame. */
+        /* Controls are moved or resized only when the geometry differs. */
         if (c->x != x || c->y != band_y || c->w != w || c->h != bh) {
             SetWindowPos(c->hwnd, NULL, x, band_y, w, bh, SWP_NOZORDER);
             c->x = x; c->y = band_y; c->w = w; c->h = bh;

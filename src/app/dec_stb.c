@@ -18,8 +18,8 @@
    stays in the context: `open` reads the header through it, `load`/`first`
    decode frame 0 through it, `close` releases it.
 
-   Bytes reach stb through callbacks rather than through FILE*, so every 128
-   byte refill is a unit of work at which the cancel predicate is consulted. A
+   stb reads bytes through callbacks: every refill is a unit of work at which
+   the cancel predicate is consulted. A
    cancelled read returns 0 - stb then stops at "end of file" and produces no
    pixels, and the decoder reports LOAD_CANCELLED with no error text.
 
@@ -31,9 +31,7 @@
 #define STBI_THREAD_LOCAL __declspec(thread)
 #include "../external/stb/stb_image.h"
 
-/* Bytes fetched per unit of work: small enough that a long decode can be
-   interrupted at any point, large enough that a 48 MB file needs only a few
-   thousand calls. */
+/* Bytes fetched per unit of work. */
 #define STB_READ_BLOCK 4096
 
 typedef struct StbStream {

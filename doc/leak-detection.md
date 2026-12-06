@@ -34,8 +34,8 @@ Exit codes: `4` heap corruption, `5` leaks; see `doc/harness.md` for the rest.
    so the dump points at the caller. `__FILE__`/`__LINE__` expand where the macro is
    written (`build.bat` passes absolute source paths). `free()` needs no attribution.
 
-Variadic helpers (`heap_format`, `heap_format_v`, `error_set`) must take the origin
-first, because `va_start` anchors on the parameter immediately before `...`.
+Variadic helpers (`heap_format`, `heap_format_v`, `error_set`) take the origin
+first: `va_start` anchors on the parameter immediately before `...`.
 
 ## Macros (`definc.h`)
 

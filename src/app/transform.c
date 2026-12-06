@@ -14,8 +14,7 @@
    and shifted by (pan_x, pan_y) device pixels; its displayed size is
    round(src * zn / zd), computed with integer arithmetic only. Nothing in the view is computed in floating point:
    the .ini's decimal zoom-step is turned into an exact rational before use, so two
-   presses of "+" with zoom-step 0.15 is exactly 1.15^2, never 1.1499999. A 53-bit
-mantissa cannot represent the products the model needs, so it is not used.
+   presses of "+" with zoom-step 0.15 is exactly 1.15^2, never 1.1499999.
 
    Two rails keep the arithmetic safe:
 
@@ -84,9 +83,7 @@ static long long mul_div_round(long long a, long long b, long long c)
     unsigned long long uc = (unsigned long long)c;
 
     if (ub && ua > 0xFFFFFFFFFFFFFFFFULL / ub) {
-        /* Beyond every rail of the model: no ratio the UI can produce reaches
-           this. Saturate rather than approximate, so no floating point is
-           involved and the sign still holds. */
+        /* Past every rail of the model: saturate, keeping the sign. */
         return neg ? LLONG_MIN : LLONG_MAX;
     }
     return neg ? -transform_round_div((long long)(ua * ub), (long long)uc)
@@ -374,8 +371,7 @@ static void apply_zoom_step(int direction, int anchor_x, int anchor_y, int ancho
     else               { n1 = n0 * sd;       d1 = d0 * (sn + sd); }
     clamp_zoom(&n1, &d1);
 
-    /* Clamped against Fit: the zoom did not actually change, and the media
-       stays in its Fit/Fill/100% mode. */
+    /* A zoom clamped at Fit leaves the Fit/Fill/100% mode in place. */
     if (n1 == n0 && d1 == d0) return;
 
     if (anchored) {

@@ -75,11 +75,9 @@ static void t2_12_fullscreen_toggles(void)
 
 /* --------------------------------------------------------------- T2.13 */
 
-/* A control the user cannot see cannot be clicked - hidden by the visibility
-   rule, or hidden because the band is too short for it. The parent must also
-   clip its children: the composite blits the whole client area, so without
-   WS_CLIPCHILDREN every render pass paints the band over the buttons and they
-   flicker as they repaint. */
+/* A control the user cannot see cannot be clicked: hidden by the visibility
+   rule, or hidden when the band is too short for it. The composite blits the
+   whole client area; WS_CLIPCHILDREN keeps the controls out of it. */
 static void t2_13_hidden_controls_are_not_clickable(void)
 {
     config_reset();

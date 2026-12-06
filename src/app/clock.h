@@ -6,15 +6,10 @@
 
 /* --------------------------------------------------------------------------
    clock.c - the media clock.
-
-   Rendering is event-driven: a clock object exists only while an animation
-   or video is actually playing, and it is deleted when paused or when the
-   current media is a still image / text. That is the mechanism that keeps
-   idle CPU usage at 0%.
-
-   In self-test mode there is no OS timer at all: tests advance the clock
-   explicitly with clock_advance(), which is the "manual clock" the test
-   suite needs (no sleeps, no polling).
+   A clock object exists only while an animation or video is playing; it is
+   deleted on pause and for still images and text.
+   In self-test mode no OS timer is created: tests advance the clock with
+   clock_advance().
    -------------------------------------------------------------------------- */
 
 typedef struct Clock Clock;

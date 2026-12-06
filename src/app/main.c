@@ -46,7 +46,7 @@ static void print_usage(void)
     printf("  --perf-log       write perf_trace() lines to image-viewer-perf.log next to the exe\n");
 }
 
-/* Windows exception codes worth naming, so a crash is legible in the report. */
+/* Windows exception codes named in the crash report. */
 static const char* exception_name(DWORD code)
 {
     switch (code) {
@@ -129,9 +129,8 @@ static int run_selftest(int list, int phase, const char* only)
 
         shutdown_all();
 
-        /* Validate the heap *inside* the guard: CRT cleanup after main()
-           returns would otherwise turn corruption into an unhandled
-           STATUS_HEAP_CORRUPTION the harness cannot report. */
+        /* The heap check runs inside the exception guard: corruption surfaces
+           as STATUS_HEAP_CORRUPTION. */
         if (!debug_heap_check()) {
             fprintf(stderr, "[heap] corruption detected at the end of the self-test\n");
             fflush(stderr);

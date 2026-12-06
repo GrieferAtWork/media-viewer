@@ -10,19 +10,13 @@
 /* --------------------------------------------------------------------------
    mediatype.c - "what is this file?"
 
-   Three pieces of evidence, in fixed order:
-     1. the header: a pure sniff of the first MEDIATYPE_HEAD_BYTES bytes;
-     2. the extension: a table of the extensions the app supports;
-     3. the "looks like plain text" rule, used when neither 1 nor 2 decided.
-
-   Precedence: a conclusive header always beats the extension (a PNG named
-   holiday.txt is a PNG); the extension is consulted whenever no signature
-   matched; the "looks like plain text" rule - weak, because text has no
-   magic - applies only when neither of the two identified the file. A binary
-   signature is only trusted when the head contains a byte that plain text
-   cannot produce (SVG is exempt: an SVG file is text). A probe never touches
-   the decoder: it says what kind of file this is and carries the technical
-   description the error view shows when the file is unreadable.
+   Evidence is used in this order:
+     1. the header: the first MEDIATYPE_HEAD_BYTES bytes;
+     2. the extension: the table of supported extensions;
+     3. the "looks like plain text" rule, when 1 and 2 say nothing.
+   A conclusive header beats the extension; the plain-text rule applies only when
+   neither identified the file. A binary signature is trusted only when the head
+   contains a byte plain text cannot produce (SVG is exempt: SVG is text).
    -------------------------------------------------------------------------- */
 
 #define MEDIATYPE_HEAD_BYTES 64

@@ -54,7 +54,7 @@ with the active request. Nothing looks a record up by id.
 | `loader_idle()` | nothing queued and nothing running |
 | `loader_pending_stages()` | published stages not yet harvested |
 
-**Preloading (phase 16)** needs one field on the record: whether the request is
+**Preloading** needs one field on the record: whether the request is
 foreground or background. A preload request is appended without superseding the
 active one, and `drop_queued_locked`, `decode_cancel` and `publish_stage` branch
 on that flag - a preload decode is never cancelled by navigation, and its stage
@@ -77,11 +77,10 @@ into the media item. A stage that is never taken is released by
 `loader_decode_now(path, &stage)` runs the same lifecycle on the calling thread
 with no queue and no cancellation; `media_load()` uses it.
 
-**Streaming frames (phase 8)** needs an opened handler that outlives one decode
-pass. `decode_media` opens the handler, takes frame 0 and closes it in a single
-call, and a stage carries no context handle - so a frame loop cannot resume from
-a stage. Before frames are streamed, either the request record or the media item
-has to own the opened `LoaderCtx`.
+**Streaming frames** needs an opened handler that outlives one decode pass.
+`decode_media` opens the handler, takes frame 0 and closes it in a single call,
+and a stage carries no context handle: a frame loop cannot resume from a stage.
+The request record or the media item owns the opened `LoaderCtx`.
 
 ## Nudging the UI thread
 

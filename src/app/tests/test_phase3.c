@@ -607,9 +607,8 @@ static void t3_7_handler_capabilities(void)
 
     /* A handler's capabilities are the entry points it declares: no `next`
        means no animation, no `raster` means no raster on the fly, and a handler
-       with neither `first` nor `raster` cannot decode anything at all. Only
-       `preloadable` is a data field, because preloading is a UI policy that the
-       entry points cannot express. */
+       with neither `first` nor `raster` cannot decode anything at all.
+       `preloadable` is the only data field. */
     static const struct { MediaFormat fmt; int preloadable; } preload_rules[] = {
         { FMT_BMP, 1 }, { FMT_JPG, 1 }, { FMT_PNG, 1 }, { FMT_GIF, 1 },
         { FMT_PSD, 1 }, { FMT_TGA, 1 }, { FMT_PPM, 1 }, { FMT_PGM, 1 },
@@ -848,8 +847,7 @@ static void t3_10_unreadable_file(void)
     mediatype_probe_free(&p);
     free(missing);
 
-    /* An empty file is readable: it is detected by extension and described as
-       empty rather than as an error. */
+    /* An empty file is detected by extension and reported as empty. */
     char* empty = fixture_path("empty.png");
     ok = mediatype_probe_file(empty, &p);
     expect(ok == 1, "an existing empty file could not be probed: %s", util_last_error());

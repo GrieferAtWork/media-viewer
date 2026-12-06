@@ -729,10 +729,9 @@ static void t5_10_no_stage_from_cancelled_request(void)
     free(b);
 }
 
-/* T5.11 overlay_by_nudge: nothing but the loader's message makes the UI
-   composite. After the request is posted the test never repaints, so the
-   "Loading..." text can only appear - and can only disappear - because the
-   loader nudged the window. */
+/* T5.11 overlay_by_nudge: only the loader's message makes the UI
+   composite. The test never repaints after posting the request; the
+   "Loading..." text appears and disappears through the loader's nudge. */
 static void t5_11_overlay_comes_and_goes_by_nudge(void)
 {
     char* path = fixture_path("huge.ppm");        /* 8000x2000: far past 10 ms */

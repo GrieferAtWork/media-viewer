@@ -1,8 +1,7 @@
 # Self-test catalogue
 
-Every registered test ID, by the phase that added it. IDs never disappear: a
-later phase may change what an older ID asserts, and that is recorded at the
-bottom of this file.
+Every registered test ID, grouped by phase. IDs are never removed; the notes at
+the bottom state what each one asserts.
 
 Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 
@@ -59,13 +58,11 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T7.35 | `ui-font-size` 10 against 28 changes an entry's measured width; the glyph size stays the same |
 | T7.36 | rendering every button and menu entry five times and reading every mask leaves the process's GDI object count unchanged |
 
-## Legitimate plan changes
+## Assertion notes
 
-- **T2.5** measures the geometry of the *leftmost* control of the band rather of
-  the fullscreen button specifically: since Phase 7 the band holds Prev, Next and
-  Fullscreen, so the fullscreen button no longer sits at the padding. The window
-  is also 1200x600 there, wide enough for every control to keep its configured
-  width.
+- **T2.5** measures the geometry of the *leftmost* control of the band: the band
+  holds Prev, Next and Fullscreen, and the window is 1200x600, wide enough for
+  every control to keep its configured width.
 - **T2.5 / T7.17** both rely on the layout rule in `doc/rendering.md`: buttons are
   shrunk to fit a narrow band, never below 24 logical px, and controls are dropped
   from the end of the band only when even the minimum width cannot hold them.

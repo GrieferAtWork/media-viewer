@@ -28,8 +28,8 @@ media item.
 
 ## `dec_stb.c` - bmp, tga, psd, ppm, pgm
 
-One `open`/`load`/`first`/`close` set serves all five handlers, because stb picks
-the format from the bytes rather than from the name.
+One `open`/`load`/`first`/`close` set serves all five handlers: stb picks the
+format from the bytes, not from the name.
 
 - `open` widens the path and opens it with `_wfopen` (`file_open_read`), keeping the
   `FILE*` in the context; no file bytes are read yet. It also remembers the format
@@ -65,9 +65,8 @@ the format from the bytes rather than from the name.
 
 libpng is linked into the exe; it is the only decoder that produces the PNG
 variants the app must handle. `open` reads the header (`png_read_info`) and reports
-the geometry, plus `frames`/`loops` from `acTL` when the file is animated - the
-frame loop is not wired yet, so the handler has no `next`. The same handle stays
-open in the context, which is why `seekable` is 1. Transforms, in the order they
+the geometry, plus `frames`/`loops` from `acTL` when the file is animated; the handler
+has no `next`. The same handle stays open in the context, and `seekable` is 1. Transforms, in the order they
 matter:
 
 | source | transform | result |

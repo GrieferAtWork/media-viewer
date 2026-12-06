@@ -13,8 +13,8 @@
    setters with validation, and write-on-change-only saving.
 
    Every tunable the app has is a *key* in one table (config_key_name()). The
-   table carries the documented default, so defaults, parsing, serialisation
-   and the settings dialog (Phase 17) all come from the same source.
+   table carries the documented default: defaults, parsing, serialisation and the
+   settings dialog all read it.
 
    Rule: no UI module hard-codes a colour, size or font. It reads config().
    A setter takes effect on the next ui_invalidate(); the window is not
@@ -25,8 +25,8 @@ typedef enum ZoomMode {
     ZOOM_FIT = 0,
     ZOOM_FILL = 1,
     ZOOM_HUNDRED = 2,
-    /* Set by zooming in/out or by the wheel: the zoom is a stored rational
-       rather than one derived from the media area. Not a .ini value. */
+    /* Zoom from the wheel or +/-. A stored rational, not derived from the
+       media area. Not a .ini value. */
     ZOOM_CUSTOM = 3
 } ZoomMode;
 
@@ -48,8 +48,7 @@ typedef enum ScaleMethod {
     SCALE_LINEAR  = 1     /* area average when downsampling */
 } ScaleMethod;
 
-/* Control-bar visibility modes. The value is parsed and stored here; the bar
-   itself applies it once the media model exists (Phase 7). */
+/* Control-bar visibility modes: parsed and stored here, applied by the bar. */
 typedef enum BarVisibility {
     BAR_NEVER = 0,
     BAR_VIDEO_ANIMATION = 1,   /* default: bar for video / animation media */

@@ -29,7 +29,7 @@
 
    Every entry point that can take time takes a cancel predicate, checked at each
    unit of work (header read, chunk read, row block, frame). A cancelled call
-   returns LOAD_CANCELLED and sets no error text, so the previous media stays on
+   returns LOAD_CANCELLED with no error text and leaves the previous media on
    screen. On LOAD_ERROR the technical message sits in the calling thread's
    last-error slot.
    -------------------------------------------------------------------------- */

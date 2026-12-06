@@ -18,17 +18,16 @@
 
    Palette images and grayscale images are expanded to RGB, tRNS becomes a real
    alpha channel, and 16-bit channels are scaled down with rounding
-   (png_set_scale_16 computes (V*255+32895)>>16 rather than dropping the low
-   byte). libpng's row size after those transforms is exactly 4 bytes per pixel,
+   (png_set_scale_16 rounds with (V*255+32895)>>16). libpng's row size after
+   those transforms is exactly 4 bytes per pixel,
    so the decoded rows land straight in the RGBA buffer: no scratch copy.
 
    Bytes come through a read function wrapping the FILE handle, so each chunk
    read is a unit of work where the cancel predicate is consulted; frames are
    additionally read in blocks of PNG_ROW_BLOCK rows, checked before every block.
 
-   libpng reports failures by longjmp, so every call that can fail is guarded by
-   one setjmp taken on png_jmpbuf(png) - a buffer the library never owns could
-   only longjmp to garbage. A cancelled read sets the context's cancelled flag
+   libpng reports failures by longjmp: every call that can fail is guarded by a
+   setjmp on png_jmpbuf(png). A cancelled read sets the context's cancelled flag
    before the longjmp, which turns the library's "premature end of file" into
    LOAD_CANCELLED with no error text.
    -------------------------------------------------------------------------- */

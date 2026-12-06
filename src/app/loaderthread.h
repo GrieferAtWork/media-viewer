@@ -25,9 +25,8 @@
 
    A posted request is a reference-counted record. The loader holds one
    reference - the queue while the request is pending, the decode while it is in
-   flight - and the caller of loader_request holds another. Queries take the
-   request handle, so a record cannot be looked at after it has been freed: the
-   caller releases its handle with loader_request_close when it is done asking.
+   flight - and the caller of loader_request holds another, released with
+   loader_request_close.
 
    | request state      | meaning                                          |
    |--------------------|-------------------------------------------------|

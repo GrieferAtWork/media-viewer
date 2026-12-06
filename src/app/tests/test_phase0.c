@@ -192,7 +192,7 @@ static void t0_2_window_and_capture(void)
                      c->display_bg[0], c->display_bg[1], c->display_bg[2], 255,
                      "row just above the control bar");
 
-    /* The placeholder status line must actually render above the bar. */
+    /* The placeholder status line renders above the bar. */
     int text_pixels = 0;
     for (int y = 0; y < bar_top; ++y)
         for (int x = 0; x < w; ++x) {

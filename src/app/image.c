@@ -9,12 +9,8 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-   A decoded still image is one heap buffer of RGBA pixels. Size comes from the
-   media, never from a constant: an 8000x2000 file allocates exactly what it
-   needs and nothing else.
-
-   The counters below track every pixel buffer an Image currently owns, so a
-   test can ask "how much pixel memory is alive right now?" instead of guessing.
+   A decoded still image is one heap buffer of RGBA pixels, sized from the media.
+   The counters track the pixel buffers an Image owns.
    -------------------------------------------------------------------------- */
 
 static volatile long long g_live_buffers = 0;
@@ -77,8 +73,6 @@ int image_set(Image* im, int w, int h, unsigned char* rgba)
         return 0;
     }
 
-    /* Adopting a buffer releases the one the image held: an Image can never
-       own two buffers at once. */
     if (im->rgba) {
         account_release(im->w, im->h);
         free(im->rgba);
@@ -86,9 +80,8 @@ int image_set(Image* im, int w, int h, unsigned char* rgba)
 
     im->w = w;
     im->h = h;
-    account_hold(w, h);   /* the buffer is now owned by this Image */
-    im->rgba = rgba;   /* a decoder that cannot deliver 4 bytes per pixel
-                         expands them before calling this */
+    account_hold(w, h);
+    im->rgba = rgba;
     return 1;
 }
 

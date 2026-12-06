@@ -56,8 +56,8 @@ static void t2_1_client_size(void)
     window_get_client_size(&cw, &ch);
     expect(cw == 331 && ch == 227, "a 331x227 request gave %dx%d", cw, ch);
 
-    /* Degenerate requests are clamped rather than ignored; the smallest client
-       area Windows accepts is still painted correctly (see T2.7). */
+    /* Degenerate requests are clamped: the smallest client area Windows
+       accepts is painted. */
     window_set_size(0, -8);
     input_pump();
     window_get_client_size(&cw, &ch);
@@ -563,7 +563,7 @@ static void t2_8_bar_visibility_modes(void)
     }
 
     /* "video+animation": a still/text media hides the bar, an animated one
-       shows it. The loader sets these flags from Phase 5 on. */
+       shows it. The loader sets these flags. */
     config_set("control-bar-visibility", "video+animation");
     ui_bar_media_loaded(1);
     ui_bar_media_animated(0);
@@ -712,8 +712,8 @@ static void t2_10_fullscreen_restores_master(void)
 
 /* --------------------------------------------------------------- T2.11 */
 
-/* Controls of a closed window are gone: their ids survive, but a click on them
-   must fail rather than fire a command against a destroyed HWND. */
+/* Controls of a closed window are gone: their ids survive, and a click on
+   them fails. */
 static void t2_11_closed_window_controls(void)
 {
     config_reset();

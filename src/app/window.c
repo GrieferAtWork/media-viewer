@@ -94,12 +94,10 @@ void window_monitor_size(int* w, int* h)
 }
 
 /* Make the *client* area exactly w x h device pixels. The non-client
-   (border/title) size is measured rather than assumed, and degenerate values
-   are clamped to 1 rather than rejected, so a 1x1 window is really created.
+   (border/title) size is measured; degenerate values are clamped to 1.
    The correction attempts are shielded from rendering (g_sizing): every
-   SetWindowPos delivers WM_SIZE, so without the shield one resize could
-   composite several times. A render pass is issued only when the client area
-   actually changed. */
+   SetWindowPos delivers WM_SIZE. A render pass runs when the client area
+   changed. */
 void window_set_size(int w, int h)
 {
     if (!g_hwnd) return;
@@ -153,9 +151,7 @@ void window_set_fullscreen(int on)
         g_saved_w = outer.right - outer.left;
         g_saved_h = outer.bottom - outer.top;
         g_saved_style = (LONG)GetWindowLongPtrW(g_hwnd, GWL_STYLE);
-        /* Save the master switch, not the effective visibility: the bar may be
-           off because of the media rule, and restoring that as the master would
-           kill the bar permanently. */
+        /* The bar's master visibility switch, not its effective state. */
         g_saved_bar_master = ui_bar_master_visible();
 
         int mw = 0, mh = 0;
@@ -165,8 +161,7 @@ void window_set_fullscreen(int on)
            that follow must not be recorded as the window's own geometry. */
         g_fullscreen = 1;
 
-        /* One render pass for the whole transition: the style change and the
-           move/size that follow would otherwise composite several times. */
+        /* One render pass for the whole transition. */
         g_sizing = 1;
 
         /* True fullscreen means no caption, no borders: swap the style so the
@@ -351,9 +346,8 @@ int window_create(void)
     int px = config_window_position_known() ? config()->window_x : CW_USEDEFAULT;
     int py = config_window_position_known() ? config()->window_y : CW_USEDEFAULT;
 
-    /* WS_CLIPCHILDREN: the composite blits the whole client area, so the control
-       bar's child windows must be clipped out of it - otherwise every render
-       pass paints the band over the buttons and they flicker as they repaint. */
+    /* WS_CLIPCHILDREN: the composite blits the whole client area; the control
+       bar's child windows are clipped out of it. */
     g_hwnd = CreateWindowExW(0, WINDOW_CLASS, L"Image Viewer",
                              WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                              px, py,

@@ -8,12 +8,9 @@
 
 /* --------------------------------------------------------------------------
    image.c - one decoded still image: a heap buffer, no caps.
-
-   Every decoder delivers the same shape: w x h pixels, 4 bytes per pixel in
-   RGBA order. Channel counts below 4 (grayscale, palette) and depths above 8
-   bits are expanded by the decoder on the way in, so nothing downstream has to
-   know which format the pixels came from. The reason a decode failed is not
-   stored here: whoever owns the media item keeps the message.
+   Decoders deliver w x h pixels, 4 bytes per pixel in RGBA order; grayscale,
+   palette and deeper-than-8-bit data are expanded by the decoder. The failure
+   message lives with the media item, not here.
    -------------------------------------------------------------------------- */
 
 typedef struct Image {

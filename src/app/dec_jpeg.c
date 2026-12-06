@@ -17,29 +17,27 @@
 /* --------------------------------------------------------------------------
    The JPEG decoder: libjpeg, always delivering 8-bit RGBA.
 
-   The output color space is left at the library's own choice, so a monochrome
-   source arrives as one channel, an RGB or YCbCr source as three, and a CMYK
-   source as four. widen_row turns those into four bytes per pixel, which is
-   where the RGBA contract of every decoder is met. The default (integer,
-   "slow") DCT is kept, so the reconstruction is libjpeg's reference one.
+   The output color space is the library's own choice: a monochrome source
+   arrives as one channel, an RGB or YCbCr source as three, a CMYK source as
+   four. widen_row turns those into four bytes per pixel: the RGBA contract of
+   every decoder. The default (integer, "slow") DCT is kept; the reconstruction
+   is libjpeg's reference one.
 
    Bytes come from the FILE handle through a source manager, and a refill of
    JPEG_READ_BUF bytes is the unit of work where the cancel predicate is
    consulted; rows are read in blocks of JPEG_ROW_BLOCK, checked before each
-   block. A refill that returns FALSE ends the stream, and libjpeg names the
+   block. A refill that returns FALSE ends the stream and libjpeg names the
    unfinished scan in its own words. When the stop was a cancellation, the
    cancelled flag suppresses that text and the load returns LOAD_CANCELLED.
 
-   libjpeg's error manager carries no jump buffer of its own, so the context
-   embeds a jpeg_error_mgr whose error_exit longjmps into the context's own
-   jmp_buf: a longjmp target the library never sees would be a wild jump.
-    emit_message is replaced, so warnings never reach stderr.
+   The context embeds a jpeg_error_mgr whose error_exit longjmps into the
+   context's own jmp_buf. emit_message is replaced: warnings do not reach
+   stderr.
 
    An APP1 marker holding an EXIF block is kept while the header is read. If
    that block announces an embedded JPEG (Compression 6 with strip offsets and
    byte counts), the second image is decoded on its own, from memory, before
-   the main pixels: it is handed to the thumbnail sink, so it can be shown while
-   the rest of the file is still being read.
+   the main pixels and handed to the thumbnail sink.
    -------------------------------------------------------------------------- */
 
 #define JPEG_ROW_BLOCK 32
@@ -225,13 +223,11 @@ static int jpeg_stream_start(JpegCtx* c)
 
     c->jpeg_open = 1;
 
-    /* The EXIF block is only reachable while the header is read: keeping the
-       marker means the embedded preview survives the header pass. */
+    /* EXIF markers are kept: the embedded preview is read during the header pass. */
     jpeg_save_markers(&c->jpeg, JPEG_APP0 + 1, 65535);
 
     if (jpeg_read_header(&c->jpeg, TRUE) != JPEG_HEADER_OK) {
-        /* A header abandoned by the cancel predicate is not a bad file, so it
-           gets no error text: the caller reports the cancellation. */
+        /* A cancelled header read carries no error text. */
         if (!c->cancelled)
             error_set(&c->message, "the JPEG header is not readable");
         return 0;
@@ -267,10 +263,8 @@ static void widen_row(unsigned char* dst, const JSAMPLE* src, int w, int comps)
             dst[x * 4 + 3] = 255;
         }
     } else {
-        /* A CMYK file stores ink the way Adobe writers do: a sample of 0 is
-           full ink, 255 is bare paper, so each sample is already the ink-free
-           part of its primary. The key sample scales all three channels down,
-           which is what makes the key channel matter at all. */
+        /* CMYK samples are ink-free values: 0 is full ink, 255 bare paper. The
+           key sample scales all three primaries down. */
         for (int x = 0; x < w; ++x) {
             unsigned int k = (unsigned int)src[x * 4 + 3];
             dst[x * 4 + 0] = (unsigned char)(((unsigned int)src[x * 4 + 0] * k) / 255u);
@@ -283,12 +277,10 @@ static void widen_row(unsigned char* dst, const JSAMPLE* src, int w, int comps)
 
 /* ------------------------------------------------------- the embedded preview
 
-   The EXIF TIFF is read with explicit bounds: every value is fetched only when
-   the bytes for it are inside the block, so a malformed preview cannot read past
-   it. A directory describes a thumbnail when it announces Compression 6 and
-   gives the offset and byte count of the JPEG it points at. The thumbnail lives
-   in the first IFD, in the next IFD, or in the Exif sub-IFD - all three are
-   tried. */
+   The EXIF TIFF is read with explicit bounds: a value is fetched only when its
+   bytes are inside the block. A directory describes a thumbnail when it
+   announces Compression 6 and gives the offset and byte count of the JPEG it
+   points at. The first IFD, the next IFD and the Exif sub-IFD are all tried. */
 
 typedef struct Tiff {
     const unsigned char* d;
@@ -412,8 +404,7 @@ static int preview_silent(j_common_ptr cinfo, int msg_level)
     return 1;
 }
 
-/* The state the jump handler needs is kept off the stack, so a longjmp out of
-   the decoder still reaches the buffers the decode allocated. */
+/* The jump handler's state lives in this struct, not on the stack. */
 typedef struct PreviewDecode {
     Image          px;
     unsigned char* scratch;
@@ -523,11 +514,9 @@ static int jpeg_frame0(JpegCtx* c, CancelCheckFn cancel, void* cancel_cookie)
     c->cancelled     = 0;
     c->scratch       = NULL;
 
-    /* Every libjpeg call below can raise, so the guard is armed before the
-       stream is touched: the jump lands here with the decompressor taken
-       apart, the scratch rows freed and frame 0 empty. The scratch pointer
-       lives in the context rather than in a local, because a longjmp leaves
-       non-volatile locals indeterminate. */
+    /* The guard unwinds the stream, the scratch rows and frame 0. The scratch
+       pointer lives in the context: longjmp leaves non-volatile locals
+       indeterminate. */
     if (setjmp(c->err.jump)) {
         jpeg_end_stream(c);
         free(c->scratch);
@@ -645,8 +634,7 @@ LoadStatus dec_jpeg_open(const char* path, const MediaProbe* probe,
     c->streaming = opts ? opts->stream_frames : 1;
     image_init(&c->frame0);
 
-    /* The predicate is installed before the first byte is read, so a header
-       that spans several refills can be abandoned as it arrives. */
+    /* The cancel predicate is installed before the first read. */
     c->cancel        = cancel;
     c->cancel_cookie = cancel_cookie;
 

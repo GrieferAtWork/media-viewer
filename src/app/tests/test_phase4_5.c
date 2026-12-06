@@ -861,8 +861,8 @@ static void t4_27_a_failed_decode_can_be_tried_again(void)
     expect(st == LOAD_ERROR, "the truncated JPEG returned %d", (int)st);
     expect(!image_is_valid(&a), "the failed decode handed out a buffer");
 
-    /* The second attempt starts the stream over rather than continuing one that
-       was left half-read, so it reports the same unfinished scan. */
+    /* The retry reads the stream from the start and reports the same
+       unfinished scan. */
     Image b; image_init(&b);
     st = l->first(ctx, &b, 1, &fi, NULL, NULL);
     expect(st == LOAD_ERROR, "retrying the truncated JPEG returned %d", (int)st);
