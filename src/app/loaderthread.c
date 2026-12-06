@@ -104,11 +104,13 @@ static void publish_stage_locked(LoaderThread* loader, MediaStage* s)
 
 static void publish_stage(LoaderThread* loader, MediaStage* s)
 {
+    /* The nudge goes out while the stage is still under the lock: a waiter that
+       can see the queued stage has therefore also had the message posted. */
     AcquireSRWLockExclusive(&loader->_lock);
     publish_stage_locked(loader, s);
+    nudge_ui(loader, LOADER_NUDGE_STAGE);
     ReleaseSRWLockExclusive(&loader->_lock);
 
-    nudge_ui(loader, LOADER_NUDGE_STAGE);
     SetEvent(loader->_state_event);
 }
 
@@ -342,8 +344,8 @@ static bool decode_cancel(void* cookie)
     if (!armed && loader_now_ms(l) - started >= LOADER_OVERLAY_MS) {
         AcquireSRWLockExclusive(&l->_lock);
         l->_overlay_armed = true;
-        ReleaseSRWLockExclusive(&l->_lock);
         nudge_ui(l, LOADER_NUDGE_OVERLAY);
+        ReleaseSRWLockExclusive(&l->_lock);
         SetEvent(l->_state_event);
     }
 
@@ -584,15 +586,15 @@ static void loader_thread_body(LoaderThread* loader)
         loader_clear_stage(&stage);
     } else {
         loader->_status = (st == 1) ? LOADER_LOADED : LOADER_FAILED;
-        if (st >= 0) publish_stage_locked(loader, &stage);
+        publish_stage_locked(loader, &stage);
+        /* Posted before the status can be seen: whoever waits for the loader to
+           come to rest also gets the message that carries the stage. */
+        nudge_ui(loader, (st == 1) ? LOADER_NUDGE_STAGE : LOADER_NUDGE_OVERLAY);
     }
     loader->_overlay_armed = false;
     ReleaseSRWLockExclusive(&loader->_lock);
 
-    if (st >= 0 && !loader->_stop_requested) {
-        nudge_ui(loader, (st == 1) ? LOADER_NUDGE_STAGE : LOADER_NUDGE_OVERLAY);
-        SetEvent(loader->_state_event);
-    }
+    SetEvent(loader->_state_event);
 
     /* The decode is over; the thread stays alive for as long as the LoaderThread
        does, pumping the frames of an animation on playback. */

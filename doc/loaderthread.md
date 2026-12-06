@@ -124,7 +124,8 @@ The loader thread never draws. It posts `WM_APP` with a reason in `wParam`:
 
 A stage or an overlay change is invisible until the UI composites, and nothing
 else schedules a composite - so both events post a message. The handler harvests a
-stage and repaints.
+stage and repaints. The nudge is posted while `_lock` is still held, so a state a
+waiter can read is never visible before the message carrying it has been posted.
 
 ## Waits
 
