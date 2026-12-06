@@ -47,7 +47,7 @@ sized from the decoded dimensions. The struct carries pixels only - no channel
 count, no error string. The reason a decode failed belongs to whoever owns the
 media item. `test_image_live_buffers()` and `test_image_live_bytes()` count the BGRA
 buffers currently allocated - every `image_alloc`/`image_set` increments, every
-`image_free` decrements - which is how a test measures what a decode is holding.
+`image_clear`/`image_fini` decrements - which is how a test measures what a decode is holding.
 
 ## `dec_stb.c` - bmp, tga, psd, ppm, pgm
 

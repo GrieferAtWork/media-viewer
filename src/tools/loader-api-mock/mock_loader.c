@@ -104,7 +104,7 @@ static int ensure_first(MockCtx* c, CancelCheckFn cancel, void* cookie)
         util_set_error("could not seek to frame 0 of \"%s\"", path_basename(c->path));
         return 0;
     }
-    image_free(&c->first);
+    image_fini(&c->first);
     int r = read_frame_into(c, &c->first, cancel, cookie);
     if (r == -1) return -1;
     if (!r) return 0;
@@ -214,7 +214,7 @@ static LoadStatus mock_load(MockCtx* c, ThumbnailSinkFn sink, void* sink_cookie,
         }
         size_t n = image_byte_count(&thumb);
         if (fread(thumb.rgba, 1, n, c->file) != n) {
-            image_free(&thumb);
+            image_fini(&thumb);
             util_set_error("mock thumbnail of \"%s\" is truncated", path_basename(c->path));
             return LOAD_ERROR;
         }
@@ -244,7 +244,7 @@ static LoadStatus mock_first(MockCtx* c, Image* out, bool last_call, FrameInfo* 
         /* Ownership of frame 0 moves to the caller: either this is the last
            call the caller will make on this context, or the caller caches
            frames itself (a non-seekable stream cannot be re-parsed). */
-        image_free(out);
+        image_fini(out);
         out->w = c->first.w;
         out->h = c->first.h;
         out->rgba = c->first.rgba;
@@ -321,7 +321,7 @@ static LoadStatus mock_seek(MockCtx* c, int index, Image* out, FrameInfo* info,
 static void mock_close(MockCtx* c)
 {
     if (!c) return;
-    image_free(&c->first);
+    image_fini(&c->first);
     if (c->file) fclose(c->file);
     free(c->path);
     free(c);

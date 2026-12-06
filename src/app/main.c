@@ -113,9 +113,9 @@ int main(void)
     if (!argv) { printf("could not read the command line\n"); return 2; }
 
     CliOptions opt;
-    if (!cli_parse(argc, argv, &opt, false)) {
+    if (!cli_init(argc, argv, &opt, false)) {
         command_line_split_free(argv, argc);
-        cli_free(&opt);
+        cli_fini(&opt);
         return 2;
     }
     command_line_split_free(argv, argc);
@@ -129,7 +129,7 @@ int main(void)
         bool  verbose = opt.verbose;
         char* only    = opt.only;    /* run_selftest releases it */
         opt.only      = NULL;
-        cli_free(&opt);            /* nothing is left before the leak check */
+        cli_fini(&opt);            /* nothing is left before the leak check */
         return run_selftest(list, phase, only, verbose);
     }
 #endif // !WITHOUT_TESTS
@@ -144,7 +144,7 @@ int main(void)
     if (!win) {
         show_messagebox("Image viewer could not open its window.\n\n%s",
                         util_last_error());
-        cli_free(&opt);
+        cli_fini(&opt);
         return 1;
     }
 
@@ -184,6 +184,6 @@ int main(void)
     config_save();
     window_destroy(win);   /* bar, pipeline, order and pad go with it */
     shutdown_all();
-    cli_free(&opt);
+    cli_fini(&opt);
     return 0;
 }

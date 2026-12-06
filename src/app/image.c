@@ -40,7 +40,9 @@ void image_init(Image* im)
     im->has_alpha = false;
 }
 
-void image_free(Image* im)
+/* Release the pixels the image holds; the image goes on living and can be
+   filled again. */
+void image_clear(Image* im)
 {
     app_assert(im != NULL);
     if (im->bgra) {
@@ -50,6 +52,14 @@ void image_free(Image* im)
     im->bgra = NULL;
     im->w = im->h = 0;
     im->has_alpha = false;
+}
+
+/* Last call on this instance: the struct ends up filled with garbage. */
+void image_fini(Image* im)
+{
+    app_assert(im != NULL);
+    image_clear(im);
+    DBG_memset(im, sizeof(Image));
 }
 
 bool image_is_valid(const Image* im)
@@ -101,12 +111,12 @@ bool image_set(Image* im, int w, int h, unsigned char* bgra)
 
     if (w <= 0 || h <= 0 || !bgra) {
         free(bgra);
-        image_free(im);
+        image_clear(im);
         util_set_error("decoder produced an image of %dx%d", w, h);
         return false;
     }
 
-    image_free(im);
+    image_clear(im);
     im->w = w;
     im->h = h;
     im->bgra = bgra;
@@ -139,7 +149,7 @@ bool image_copy(Image* dst, const Image* src)
 {
     app_assert(dst != NULL);
     if (!image_is_valid(src)) {
-        image_free(dst);
+        image_clear(dst);
         return false;
     }
     if (!image_reuse(dst, src->w, src->h)) return false;

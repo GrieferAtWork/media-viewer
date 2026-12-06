@@ -189,7 +189,7 @@ static void jpeg_release(JpegCtx* c)
     free(c->scratch);
     free(c->exif);
     source_close(&c->src);
-    image_free(&c->frame0);
+    image_fini(&c->frame0);
     free(c->message);
     free(c);
 }
@@ -429,7 +429,7 @@ static int jpeg_preview_from_exif(JpegCtx* c, Image* out,
     if (setjmp(err.jump)) {
         jpeg_destroy_decompress(&jpeg);
         free(pd->scratch);
-        image_free(&pd->px);
+        image_fini(&pd->px);
         free(pd);
         return err.cancelled ? -1 : 0;
     }
@@ -463,7 +463,7 @@ static int jpeg_preview_from_exif(JpegCtx* c, Image* out,
     if (!pd->scratch || !image_alloc(&pd->px, w, h)) {
         jpeg_destroy_decompress(&jpeg);
         free(pd->scratch);
-        image_free(&pd->px);
+        image_fini(&pd->px);
         free(pd);
         return 0;
     }
@@ -492,8 +492,8 @@ static int jpeg_preview_from_exif(JpegCtx* c, Image* out,
     jpeg_destroy_decompress(&jpeg);
     free(pd->scratch);
 
-    if (pd->cancelled) { image_free(&pd->px); free(pd); return -1; }
-    if (y < h)         { image_free(&pd->px); free(pd); return 0; }
+    if (pd->cancelled) { image_fini(&pd->px); free(pd); return -1; }
+    if (y < h)         { image_fini(&pd->px); free(pd); return 0; }
 
     *out = pd->px;
     free(pd);
@@ -524,7 +524,7 @@ static int jpeg_frame0(JpegCtx* c, CancelCheckFn cancel, void* cancel_cookie)
         jpeg_end_stream(c);
         free(c->scratch);
         c->scratch = NULL;
-        image_free(&c->frame0);
+        image_clear(&c->frame0);
         return c->cancelled ? -1 : 0;
     }
 
@@ -589,12 +589,12 @@ static int jpeg_frame0(JpegCtx* c, CancelCheckFn cancel, void* cancel_cookie)
     jpeg_end_stream(c);
 
     if (c->cancelled) {
-        image_free(&c->frame0);
+        image_clear(&c->frame0);
         return -1;
     }
     if (y < out_h) {
         /* The scan ended before the image did: partial pixels are not pixels. */
-        image_free(&c->frame0);
+        image_clear(&c->frame0);
         if (!c->message)
             error_set(&c->message, "libjpeg stopped at row %d of %d", y, out_h);
         return 0;

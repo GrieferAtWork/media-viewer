@@ -535,52 +535,52 @@ static void t10_15_cli_arguments(void)
 {
     char* argv[] = { "image-viewer.exe", "C:\\pic.png", "--vo-seed=order.txt", "--selftest" };
     CliOptions o;
-    expect(cli_parse(4, argv, &o, true), "a valid command line was rejected");
+    expect(cli_init(4, argv, &o, true), "a valid command line was rejected");
     expect(o.selftest, "--selftest was not recognised");
     expect(o.initial_file && strcmp(o.initial_file, "C:\\pic.png") == 0,
            "the file argument was lost");
     expect(o.vo_seed_file && strcmp(o.vo_seed_file, "order.txt") == 0,
            "--vo-seed= did not give the seed file");
     expect(!o.vo_seed_delete, "--vo-seed= asks for the file to be deleted");
-    cli_free(&o);
+    cli_fini(&o);
 
     char* argv2[] = { "image-viewer.exe", "--vo-seed-and-delete=order.txt", "C:\\pic.png" };
-    expect(cli_parse(3, argv2, &o, true), "a valid command line was rejected");
+    expect(cli_init(3, argv2, &o, true), "a valid command line was rejected");
     expect(o.vo_seed_file && strcmp(o.vo_seed_file, "order.txt") == 0,
            "--vo-seed-and-delete= did not give the seed file");
     expect(o.vo_seed_delete, "--vo-seed-and-delete= does not delete the seed file");
     expect(!o.selftest, "--selftest was set without being asked for");
-    cli_free(&o);
+    cli_fini(&o);
 
     /* An operand-less form is an unknown option; an empty one a usage error. */
     char* argv3[] = { "image-viewer.exe", "--vo-seed" };
-    expect(!cli_parse(2, argv3, &o, true), "--vo-seed without '=' was accepted");
+    expect(!cli_init(2, argv3, &o, true), "--vo-seed without '=' was accepted");
     char* argv4[] = { "image-viewer.exe", "--vo-seed-and-delete=" };
-    expect(!cli_parse(2, argv4, &o, true), "an empty seed file name was accepted");
+    expect(!cli_init(2, argv4, &o, true), "an empty seed file name was accepted");
     char* argv5[] = { "image-viewer.exe", "--only" };
-    expect(!cli_parse(2, argv5, &o, true), "--only without an id was accepted");
-    cli_free(&o);
+    expect(!cli_init(2, argv5, &o, true), "--only without an id was accepted");
+    cli_fini(&o);
 
     char* argv6[] = { "image-viewer.exe", "--selftest" };
-    expect(cli_parse(2, argv6, &o, true), "a plain self-test run was rejected");
+    expect(cli_init(2, argv6, &o, true), "a plain self-test run was rejected");
     expect(!o.verbose, "the report prints PASS lines without --verbose");
-    cli_free(&o);
+    cli_fini(&o);
 
     char* argv7[] = { "image-viewer.exe", "--selftest", "--verbose" };
-    expect(cli_parse(3, argv7, &o, true), "--verbose was rejected");
+    expect(cli_init(3, argv7, &o, true), "--verbose was rejected");
     expect(o.verbose, "--verbose was not recognised");
-    cli_free(&o);
+    cli_fini(&o);
 
     char* argv8[] = { "image-viewer.exe", "--selftest", "--only", "T0.1" };
-    expect(cli_parse(4, argv8, &o, true), "--only with an id was rejected");
+    expect(cli_init(4, argv8, &o, true), "--only with an id was rejected");
     expect(o.verbose, "--only does not imply --verbose");
-    cli_free(&o);
+    cli_fini(&o);
 
     char* argv9[] = { "image-viewer.exe", "--selftest", "--phase", "2" };
-    expect(cli_parse(4, argv9, &o, true), "--phase with a number was rejected");
+    expect(cli_init(4, argv9, &o, true), "--phase with a number was rejected");
     expect(o.phase == 2, "--phase 2 did not set the phase");
     expect(o.verbose, "--phase does not imply --verbose");
-    cli_free(&o);
+    cli_fini(&o);
 }
 
 /* --------------------------------------------------------------- T10.16 */

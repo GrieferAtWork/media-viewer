@@ -104,8 +104,8 @@ static void gif_release(GifCtx* c)
     app_assert(c != NULL);
     source_close(&c->src);
     buf_free(&c->index);
-    image_free(&c->canvas);
-    image_free(&c->frame0);
+    image_fini(&c->canvas);
+    image_fini(&c->frame0);
     free(c->scratch);
     free(c);
 }

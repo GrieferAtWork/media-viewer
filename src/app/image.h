@@ -26,7 +26,8 @@ typedef struct Image {
 } Image;
 
 void   image_init(Image* im);
-void   image_free(Image* im);
+void   image_clear(Image* im);            /* release the pixels, stay reusable */
+void   image_fini(Image* im);             /* last call on this instance        */
 bool   image_is_valid(const Image* im);
 size_t image_byte_count(const Image* im);
 

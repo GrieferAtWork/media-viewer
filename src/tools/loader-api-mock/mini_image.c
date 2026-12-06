@@ -11,7 +11,7 @@ void image_init(Image* im)
     im->rgba = NULL;
 }
 
-void image_free(Image* im)
+void image_fini(Image* im)
 {
     if (!im) return;
     free(im->rgba);
@@ -36,7 +36,7 @@ bool image_set(Image* im, int w, int h, unsigned char* rgba)
     if (!im) { free(rgba); return false; }
     if (w <= 0 || h <= 0 || !rgba) {
         free(rgba);
-        image_free(im);
+        image_fini(im);
         return false;
     }
     im->w = w;
@@ -47,10 +47,10 @@ bool image_set(Image* im, int w, int h, unsigned char* rgba)
 
 bool image_reuse(Image* im, int w, int h)
 {
-    if (!im || w <= 0 || h <= 0) { image_free(im); return false; }
+    if (!im || w <= 0 || h <= 0) { image_fini(im); return false; }
     if (im->rgba && im->w == w && im->h == h) return true;
 
-    image_free(im);
+    image_fini(im);
     size_t n = (size_t)w * (size_t)h * 4u;
     im->rgba = (unsigned char*)malloc(n);
     if (!im->rgba) return false;
@@ -62,7 +62,7 @@ bool image_reuse(Image* im, int w, int h)
 
 bool image_copy(Image* dst, const Image* src)
 {
-    if (!dst || !image_has_pixels(src)) { image_free(dst); return false; }
+    if (!dst || !image_has_pixels(src)) { image_fini(dst); return false; }
     if (!image_reuse(dst, src->w, src->h)) return false;
     memcpy(dst->rgba, src->rgba, image_byte_count(src));
     return true;

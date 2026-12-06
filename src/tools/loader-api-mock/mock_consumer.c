@@ -177,7 +177,7 @@ static void thumb_sink(void* cookie, Image* thumb)
 {
     (void)cookie;
     ui_enter();
-    image_free(&g_ui.thumbnail);
+    image_fini(&g_ui.thumbnail);
     g_ui.thumbnail = *thumb;
     image_init(thumb);
     ui_leave();
@@ -241,7 +241,7 @@ static MediaProbe probe_path(const char* path)
 static void free_frame_cache(Job* job)
 {
     if (!job->cache) return;
-    for (int i = 0; i < job->cache_count; ++i) image_free(&job->cache[i]);
+    for (int i = 0; i < job->cache_count; ++i) image_fini(&job->cache[i]);
     free(job->cache);
     job->cache = NULL;
     job->cache_count = 0;
@@ -255,7 +255,7 @@ static void close_running_ctx(void)
     }
     free_frame_cache(&g_running);
     free(g_running.path);
-    image_free(&g_stream_frame);
+    image_fini(&g_stream_frame);
     g_stream_buffer = NULL;
     g_buffer_reuses = 0;
     g_running.path = NULL;
@@ -279,7 +279,7 @@ static void publish_cancelled(void)
 static void handle_load(const char* path)
 {
     close_running_ctx();
-    image_free(&g_ui.thumbnail);
+    image_fini(&g_ui.thumbnail);
 
     MediaProbe probe = probe_path(path);
 
@@ -322,7 +322,7 @@ static void handle_load(const char* path)
        for Fit/Fill, and pixels come from raster() at paint time. */
     if (loader_rasterizes(l)) {
         ui_enter();
-        image_free(&g_ui.display);
+        image_fini(&g_ui.display);
         g_ui.display.w = job->info.width;
         g_ui.display.h = job->info.height;
         g_ui.display.rgba = NULL;
@@ -395,7 +395,7 @@ static void handle_load(const char* path)
     }
 
     ui_publish_frame(job, g_opts.stream_frames ? &g_stream_frame : &job->cache[0]);
-    image_free(&frame);
+    image_fini(&frame);
 }
 
 /* The caller owns the loop policy. LoaderInfo.loops came from the header, and
@@ -516,7 +516,7 @@ static void handle_seek(int index)
     if (g_opts.stream_frames) g_stream_buffer = g_stream_frame.rgba;
     ui_leave();
     ui_publish_frame(&g_running, target);
-    image_free(&tmp);
+    image_fini(&tmp);
 }
 
 static void handle_cancel_demo(void)
@@ -915,7 +915,7 @@ int main(void)
             expect(st == LOAD_OK && raster.w == req.dst_w && raster.h == req.dst_h,
                    "raster honours the requested size");
         }
-        image_free(&raster);
+        image_fini(&raster);
     } else {
         expect(false, "the vector item was loaded and can be rasterized");
     }
@@ -927,9 +927,9 @@ int main(void)
     ui_enter();
     printf("\nthe UI blitted staging %d times; nothing blocked on the loader thread.\n",
            g_ui.painted);
-    image_free(&g_ui.display);
-    image_free(&g_ui.thumbnail);
-    image_free(&g_stream_frame);
+    image_fini(&g_ui.display);
+    image_fini(&g_ui.thumbnail);
+    image_fini(&g_stream_frame);
     free(g_ui.error);
     free(g_running.path);
     ui_leave();

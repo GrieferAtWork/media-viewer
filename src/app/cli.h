@@ -11,7 +11,7 @@
 
    Arguments come from the wide command line (command_line_split), so a file
    name with non-ASCII characters survives; the CRT's argv is ANSI. Every
-   string in CliOptions is heap-allocated and released by cli_free.
+   string in CliOptions is heap-allocated and released by cli_fini.
 
    --vo-seed=<file>            take the media view-order from <file> instead of
                                enumerating Explorer: one absolute path per line,
@@ -38,8 +38,8 @@ typedef struct CliOptions {
 
 /* false when an argument is malformed; the reason is printed unless `quiet`
    is set (the self-test parses command lines without wanting the report). */
-bool cli_parse(int argc, char** argv, CliOptions* out, bool quiet);
-void cli_free(CliOptions* o);
+bool cli_init(int argc, char** argv, CliOptions* out, bool quiet);
+void cli_fini(CliOptions* o);
 void cli_print_usage(void);
 
 #endif

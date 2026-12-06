@@ -70,7 +70,7 @@ void loader_clear_stage(MediaStage* s)
         s->ctx = NULL;
     }
 
-    image_free(&s->pixels);
+    image_clear(&s->pixels);
     free(s->path);
     free(s->error);
     free(s->text.data);
@@ -387,11 +387,11 @@ static void preview_sink(void* cookie, Image* thumb)
     app_assert(c != NULL);
 
     if (!image_is_valid(thumb)) {
-        if (thumb) image_free(thumb);
+        if (thumb) image_fini(thumb);
         return;
     }
 
-    if (!c->publish) { image_free(thumb); return; }
+    if (!c->publish) { image_fini(thumb); return; }
 
     MediaStage s;
     memset(&s, 0, sizeof(s));
@@ -555,7 +555,7 @@ static int decode_media(const char* path, MediaStage* out,
     mediatype_probe_free(&probe);
 
     if (result == -1) {
-        image_free(&out->pixels);
+        image_clear(&out->pixels);
         error_clear(&out->error);
     }
     return result;

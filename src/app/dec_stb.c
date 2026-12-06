@@ -421,7 +421,7 @@ void dec_stb_close(LoaderCtx* ctx_)
     StbCtx* c = (StbCtx*)ctx_;
     app_assert(c != NULL);
 
-    image_free(&c->frame0);
+    image_fini(&c->frame0);
     source_close(&c->src);
     free(c);
 }

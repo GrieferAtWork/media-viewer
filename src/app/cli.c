@@ -25,7 +25,7 @@ void cli_print_usage(void)
 
 /* quiet: no message is printed, for callers (the self-test) that check the
    result without wanting the usage text in their report. */
-bool cli_parse(int argc, char** argv, CliOptions* out, bool quiet)
+bool cli_init(int argc, char** argv, CliOptions* out, bool quiet)
 {
     app_assert(out != NULL);
     memset(out, 0, sizeof(*out));
@@ -99,7 +99,7 @@ bool cli_parse(int argc, char** argv, CliOptions* out, bool quiet)
     return true;
 }
 
-void cli_free(CliOptions* o)
+void cli_fini(CliOptions* o)
 {
     app_assert(o != NULL);
     free(o->initial_file);

@@ -13,7 +13,7 @@ typedef struct Image {
 } Image;
 
 void   image_init(Image* im);
-void   image_free(Image* im);
+void   image_fini(Image* im);
 bool   image_has_pixels(const Image* im);
 size_t image_byte_count(const Image* im);
 

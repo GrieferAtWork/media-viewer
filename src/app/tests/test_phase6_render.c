@@ -411,9 +411,9 @@ static void t6_35_composite_blend_matches_the_formula(void)
                x, r, g, b, wide[x * 4 + 2], wide[x * 4 + 1], wide[x * 4 + 0]);
     }
 
-    image_free(&im);
-    image_free(&solid);
-    image_free(&up_im);
+    image_fini(&im);
+    image_fini(&solid);
+    image_fini(&up_im);
     free(dst);
     free(wide);
 }
@@ -620,7 +620,7 @@ static void t6_39_row_composite_matches_the_kernel(void)
         free(a); free(b);
     }
 
-    image_free(&im);
+    image_fini(&im);
 }
 
 /* ------------- T6.43 nearest samples the cell the average covers */

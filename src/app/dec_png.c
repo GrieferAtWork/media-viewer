@@ -115,9 +115,9 @@ static void png_release(PngCtx* c)
     app_assert(c != NULL);
     if (c->png) png_destroy_read_struct(&c->png, &c->info, NULL);
     source_close(&c->src);
-    image_free(&c->frame0);
-    image_free(&c->canvas);
-    image_free(&c->scratch);
+    image_fini(&c->frame0);
+    image_fini(&c->canvas);
+    image_fini(&c->scratch);
     free(c->rows);
     free(c->restore);
     free(c->message);

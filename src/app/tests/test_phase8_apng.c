@@ -234,7 +234,7 @@ static void t8_41_frame_order_and_delays(void)
            "LOAD_END rewrote the frame info to index %d, %d ms", fi.index, fi.delay_ms);
     expect_flat(&out, want_color[3], 255, "apng4.png after LOAD_END");
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -284,8 +284,8 @@ static void t8_42_still_pngs_stay_single_frame(void)
         expect(l->seek(ctx, 1, &again, &fi, NULL, NULL) == LOAD_ERROR,
                "seeking frame 1 of a still %s is not an error", cases[i].name);
 
-        image_free(&again);
-        image_free(&out);
+        image_fini(&again);
+        image_fini(&out);
         l->close(ctx);
     }
 }
@@ -310,7 +310,7 @@ static void t8_43_an_interlaced_still_is_complete(void)
        the same buffer, so the picture is complete. */
     expect_flat(&out, 41, 255, "png_interlaced.png");
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -350,8 +350,8 @@ static void t8_44_partial_frames_composite(void)
     expect(walk_frames(l, ctx, &walk, &fi, 3) == LOAD_END, "walking apng_partial.png did not end");
     expect(pixels_equal(&out, &walk), "walking to frame 2 gives a different canvas than seeking it");
 
-    image_free(&walk);
-    image_free(&out);
+    image_fini(&walk);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -382,7 +382,7 @@ static void t8_45_dispose_1_clears_the_frame(void)
     expect_color_at(&out, 10, 6, 33, 255, "apng_dispose1.png frame 2");
     expect_color_at(&out, 0, 0, 1, 255, "apng_dispose1.png untouched canvas");
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -414,7 +414,7 @@ static void t8_46_dispose_2_restores_the_canvas(void)
     expect_color_at(&out, 3, 3, 33, 255, "apng_dispose2.png frame 2 far corner");
     expect_color_at(&out, 4, 4, 1, 255, "apng_dispose2.png outside frame 2");
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -445,7 +445,7 @@ static void t8_47_blend_over_composites_alpha(void)
     expect_color_at(&out, 2, 1, 1, 200, "apng_blend.png outside the patch");
     expect_color_at(&out, 6, 6, 1, 200, "apng_blend.png beside the patch");
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -472,7 +472,7 @@ static void t8_48_blend_source_paints_transparency(void)
     expect_color_at(&out, 1, 2, 63, 255, "apng_hole.png left of the patch");
     expect_color_at(&out, 2, 1, 63, 255, "apng_hole.png above the patch");
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -499,7 +499,7 @@ static void t8_49_interlaced_frames_are_complete(void)
     expect(st == LOAD_OK, "the interlaced frame 1 failed: %s", util_last_error());
     expect_flat(&out, 17, 255, "apng_interlaced.png frame 1");
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -545,7 +545,7 @@ static void t8_50_a_hidden_first_frame_is_not_delivered(void)
     expect(st == LOAD_OK, "seeking to frame 1 failed: %s", util_last_error());
     expect_color_at(&out, 5, 5, 41, 255, "apng_hidden.png frame 1 after a seek");
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -582,10 +582,10 @@ static void t8_51_first_rewinds_the_animation(void)
         }
         expect(st == LOAD_END, "pass %d did not end with LOAD_END", pass);
         if (pass == 1) expect(pixels_equal(&out, &step), "the replay differs from the first run");
-        image_free(&step);
+        image_fini(&step);
     }
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -615,7 +615,7 @@ static void t8_52_seek_out_of_range(void)
            "seeking the last frame failed: %s", util_last_error());
     expect_flat(&out, 51, 255, "apng4.png frame 3 after the failed seeks");
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -650,7 +650,7 @@ static void t8_53_a_broken_fctl_is_an_error(void)
         expect(util_last_error() && strstr(util_last_error(), cases[i].reason) != NULL,
                "%s frame 1 reports \"%s\"", cases[i].name, util_last_error());
 
-        image_free(&out);
+        image_fini(&out);
         l->close(ctx);
     }
 }
@@ -684,7 +684,7 @@ static void t8_54_truncated_frame_data_is_an_error(void)
     expect(util_last_error() && util_last_error()[0] != 0,
            "the truncated frame reports no error text");
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -743,7 +743,7 @@ static void t8_55_cancellation_stops_the_decode(void)
         expect(st == LOAD_OK, "seek() after a cancelled attempt failed: %s", util_last_error());
         expect_flat(&out, 17, 255, "apng_big.png frame 1 after the cancelled seek");
 
-        image_free(&out);
+        image_fini(&out);
         l->close(ctx);
     }
 }
@@ -791,7 +791,7 @@ static void t8_56_streaming_reuses_one_buffer(void)
     expect(test_image_live_bytes() >= (size_t)info.width * (size_t)info.height * 4,
            "the caller's frame is not held");
 
-    image_free(&out);
+    image_fini(&out);
     expect(test_image_live_buffers() == baseline, "the test leaked a pixel buffer");
 }
 
@@ -824,7 +824,7 @@ static void t8_57_non_streaming_hands_over_frame_zero(void)
     l->close(ctx);
     expect(test_image_live_buffers() == baseline + 1, "close() left %d extra buffers",
            (int)(test_image_live_buffers() - baseline));
-    image_free(&out);
+    image_fini(&out);
     expect(test_image_live_buffers() == baseline, "the test leaked a pixel buffer");
 }
 
@@ -858,7 +858,7 @@ static void t8_58_a_single_frame_apng_needs_no_canvas(void)
     expect(st == LOAD_OK, "seeking to the only frame failed: %s", util_last_error());
     expect_flat(&out, 41, 255, "apng_still_dispose.png frame 0 after a seek");
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 

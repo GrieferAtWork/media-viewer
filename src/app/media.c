@@ -140,8 +140,8 @@ static void media_clear(Media* m)   // [lock]
     /* A pane belongs to the item that filled it. */
     if (m->_kind == KIND_TEXT) textview_fini(&m->_textview);
 
-    image_free(&m->_pixels);
-    image_free(&m->_vec_raster);
+    image_clear(&m->_pixels);
+    image_clear(&m->_vec_raster);
     if (m->_vec_ctx) {
         if (m->_handler) m->_handler->close(m->_vec_ctx);
         m->_vec_ctx = NULL;

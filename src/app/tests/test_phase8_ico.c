@@ -202,7 +202,7 @@ static void t8_61_frames_in_order_held_forever(void)
     expect(fi.index == before_index && fi.delay_ms == before_delay,
            "LOAD_END rewrote the frame info to index %d, %d ms", fi.index, fi.delay_ms);
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -236,7 +236,7 @@ static void t8_62_entries_keep_their_own_size(void)
            "seeking entry 1 failed: %s", util_last_error());
     expect(out.w == 8 && out.h == 8, "seek(1) gave a %dx%d frame", out.w, out.h);
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -258,7 +258,7 @@ static void t8_63_32_bit_alpha_from_the_channel(void)
     expect(out.has_alpha, "a 32-bit entry with a partial alpha reports no alpha");
     expect_ico_flat(&out, kSeed32, 32, true, "icon3.ico entry 0");
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -287,7 +287,7 @@ static void t8_64_masks_and_maskless_entries(void)
     expect(!out.has_alpha, "an entry with no mask reports alpha");
     expect_ico_flat(&out, kSeed16, 16, false, "icon3.ico entry 2");
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -316,7 +316,7 @@ static void t8_65_png_entries_decode_as_frames(void)
     expect(out.w == 20 && out.h == 20, "the second PNG entry decodes to %dx%d", out.w, out.h);
     expect_ico_flat(&out, kSeedPngB, 0, false, "iconpng.ico entry 1");
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -341,7 +341,7 @@ static void t8_66_a_directory_size_of_zero_is_256(void)
     expect(out.w == 256 && out.h == 256, "the 0x0 entry decodes to %dx%d", out.w, out.h);
     expect_ico_flat(&out, kSeed256, 8, true, "icon256.ico entry 0");
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -391,7 +391,7 @@ static void t8_67_seek_lands_on_any_entry(void)
     expect(l->seek(ctx, 2, &out, &fi, NULL, NULL) == LOAD_OK,
            "the rejected seeks broke the context: %s", util_last_error());
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -420,7 +420,7 @@ static void t8_68_first_rewinds_to_entry_zero(void)
         expect_ico_flat(&out, kSeed32, 32, true, "icon3.ico replayed entry 0");
     }
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -488,7 +488,7 @@ static void t8_71_broken_entries_are_errors(void)
         l->close(ctx);
     }
 
-    image_free(&out);
+    image_fini(&out);
 }
 
 /* ------------------------------------- T8.72 cancellation stops the decode */
@@ -538,7 +538,7 @@ static void t8_72_cancellation_stops_the_decode(void)
         st = l->seek(ctx, 2, &out, &fi, cancel_after, &probe);
         expect(st == LOAD_CANCELLED, "seek() of icon3.ico returned %d, not LOAD_CANCELLED", (int)st);
 
-        image_free(&out);
+        image_fini(&out);
         l->close(ctx);
     }
 }
@@ -575,7 +575,7 @@ static void t8_73_streaming_keeps_two_pixel_buffers(void)
     l->close(ctx);
     expect(test_image_live_buffers() == baseline + 1, "close() left %d extra buffers",
            (int)(test_image_live_buffers() - baseline));
-    image_free(&out);
+    image_fini(&out);
     expect(test_image_live_buffers() == baseline, "the test leaked a pixel buffer");
 }
 
@@ -610,7 +610,7 @@ static void t8_74_non_streaming_hands_entry_zero_over(void)
     l->close(ctx);
     expect(test_image_live_buffers() == baseline + 1, "close() left %d extra buffers",
            (int)(test_image_live_buffers() - baseline));
-    image_free(&out);
+    image_fini(&out);
     expect(test_image_live_buffers() == baseline, "the test leaked a pixel buffer");
 }
 

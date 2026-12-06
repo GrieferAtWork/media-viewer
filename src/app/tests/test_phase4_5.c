@@ -131,7 +131,7 @@ static void t4_16_open_reports_geometry_without_pixels(void)
             expect(!image_is_valid(&out), "the failed decode left a buffer behind");
             expect(util_last_error() && util_last_error()[0],
                    "the failed decode of a header-only PPM has no error text");
-            image_free(&out);
+            image_fini(&out);
         }
 
         l->close(ctx);
@@ -177,8 +177,8 @@ static void t4_17_last_call_gives_frame_0_to_the_caller(void)
     expect(a.bgra != b.bgra, "two transfers returned the same buffer");
     expect_pixels_match(&b, 1, "the re-decoded frame 0");
 
-    image_free(&a);
-    image_free(&b);
+    image_fini(&a);
+    image_fini(&b);
     l->close(ctx);
 
     /* libpng rewinds the handle after handing frame 0 away, so the transfer is
@@ -198,8 +198,8 @@ static void t4_17_last_call_gives_frame_0_to_the_caller(void)
     expect_pixels_match(&c, 7, "the PNG frame 0 after transfer");
     expect_pixels_match(&d, 7, "the PNG frame 0 re-decoded after transfer");
 
-    image_free(&c);
-    image_free(&d);
+    image_fini(&c);
+    image_fini(&d);
     png->close(pctx);
 
     /* libjpeg rewinds its handle after a transfer, so a JPEG re-decodes to
@@ -222,8 +222,8 @@ static void t4_17_last_call_gives_frame_0_to_the_caller(void)
         expect(e.bgra[i] == g.bgra[i], "the re-decoded JPEG differs at byte %d", i);
     expect(g.bgra[3] == 255, "a JPEG frame carries an alpha of %d", g.bgra[3]);
 
-    image_free(&e);
-    image_free(&g);
+    image_fini(&e);
+    image_fini(&g);
     jpeg->close(jctx);
 
     /* A re-decode after the file changed underneath the context reads the new
@@ -272,8 +272,8 @@ static void t4_17_last_call_gives_frame_0_to_the_caller(void)
     expect(strstr(err, "Improper call") == NULL, "the failed re-decode reports \"%s\"",
            err ? err : "");
 
-    image_free(&bad);
-    image_free(&ok);
+    image_fini(&bad);
+    image_fini(&ok);
     hjpeg->close(hctx);
 }
 
@@ -303,8 +303,8 @@ static void t4_18_first_keeps_frame_0_while_the_caller_streams(void)
     expect(moved.bgra != copy.bgra, "the retained frame 0 was handed to two callers");
     expect_pixels_match(&moved, 7, "the retained frame 0 after transfer");
 
-    image_free(&copy);
-    image_free(&moved);
+    image_fini(&copy);
+    image_fini(&moved);
     l->close(ctx);
 }
 
@@ -328,7 +328,7 @@ static void t4_19_handover_moves_or_copies_as_asked(void)
     expect(out.bgra == original, "the last call copied instead of moving the buffer");
     expect(f0.bgra == NULL, "the context kept the buffer it handed away");
     expect(out.w == 3 && out.h == 2, "the transferred image is %dx%d", out.w, out.h);
-    image_free(&out);
+    image_clear(&out);
 
     image_alloc(&f0, 3, 2);
     for (int i = 0; i < 6; ++i) f0.bgra[i * 4] = (unsigned char)(i + 100);
@@ -343,8 +343,8 @@ static void t4_19_handover_moves_or_copies_as_asked(void)
     expect(out.bgra == original, "a frame-caching caller got a copy instead of the buffer");
     expect(f0.bgra == NULL, "the context still holds a frame it transferred");
 
-    image_free(&f0);
-    image_free(&out);
+    image_fini(&f0);
+    image_fini(&out);
 
     /* image_reuse keeps the buffer when the size is unchanged. */
     Image frame; image_init(&frame);
@@ -360,8 +360,8 @@ static void t4_19_handover_moves_or_copies_as_asked(void)
     expect(image_copy(&dup, &frame), "image_copy failed");
     expect(dup.bgra != frame.bgra && memcmp(dup.bgra, frame.bgra, image_byte_count(&frame)) == 0,
            "image_copy did not copy the pixels");
-    image_free(&dup);
-    image_free(&frame);
+    image_fini(&dup);
+    image_fini(&frame);
 }
 
 /* ------------------------------------------------- T4.20 cancellation */
@@ -399,7 +399,7 @@ static void expect_cancelled_decode(const char* fixture, int limit)
             FrameInfo fi; fi.index = -1; fi.delay_ms = -1;
             st = l->first(ctx, &out, true, &fi, cancel_after_n_calls, &cc);
             expect(!image_is_valid(&out), "a cancelled decode of %s produced pixels", fixture);
-            image_free(&out);
+            image_fini(&out);
         }
         if (ctx) l->close(ctx);
     }
@@ -432,7 +432,7 @@ static void t4_20_cancellation_stops_at_each_unit_of_work(void)
                 Image out; image_init(&out);
                 FrameInfo fi; fi.index = 0; fi.delay_ms = 0;
                 st = l->first(ctx, &out, true, &fi, cancel_after_n_calls, &cc);
-                image_free(&out);
+                image_fini(&out);
             }
             if (ctx) l->close(ctx);
         }
@@ -603,7 +603,7 @@ static void seq_close(LoaderCtx* ctx_)
 {
     SeqCtx* c = (SeqCtx*)ctx_;
     app_assert(c != NULL);
-    image_free(&c->frame0);
+    image_fini(&c->frame0);
     free(c);
 }
 
@@ -689,10 +689,10 @@ static void t4_21_a_frame_sequence_ends_with_load_end(void)
     test_image_px(&raster, 5, 3, &r, &g, &b, &a);
     expect(r == 125 && g == 4 + 1 + 5 && b == 3 + 2 + 3,
            "the raster corner is %d,%d,%d", r, g, b);
-    image_free(&raster);
+    image_fini(&raster);
 
-    image_free(&img);
-    image_free(&target);
+    image_fini(&img);
+    image_fini(&target);
     g_seq_loader.close(ctx);
 }
 
@@ -705,7 +705,7 @@ static void sink_adopt(void* cookie, Image* thumb)
 {
     (void)cookie;
     ++g_sink_calls;
-    image_free(&g_adopted_thumb);
+    image_clear(&g_adopted_thumb);
     g_adopted_thumb = *thumb;          /* the buffer moves into the sink */
     thumb->bgra = NULL;
     thumb->w = thumb->h = 0;
@@ -715,7 +715,7 @@ static void sink_free(void* cookie, Image* thumb)
 {
     (void)cookie;
     ++g_sink_calls;
-    image_free(thumb);                 /* the sink chose to drop it */
+    image_fini(thumb);                 /* the sink chose to drop it */
 }
 
 static void t4_22_the_sink_owns_what_it_is_handed(void)
@@ -747,7 +747,7 @@ static void t4_22_the_sink_owns_what_it_is_handed(void)
     test_image_px(&g_adopted_thumb, 1, 1, &r, &g, &b, &a);
     expect(r == 90 && g == 40 && b == 50 && a == 255, "the thumbnail pixel is %d,%d,%d,%d",
            r, g, b, a);
-    image_free(&g_adopted_thumb);
+    image_fini(&g_adopted_thumb);
     g_seq_loader.close(ctx);
 
     /* A sink that frees what it is handed leaks nothing either. */
@@ -878,8 +878,8 @@ static void t4_27_a_failed_decode_can_be_tried_again(void)
     expect(strstr(err, "libjpeg") != NULL, "the retry does not name the library: \"%s\"",
            err ? err : "");
 
-    image_free(&a);
-    image_free(&b);
+    image_fini(&a);
+    image_fini(&b);
     l->close(ctx);
 }
 

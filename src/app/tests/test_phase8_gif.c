@@ -195,7 +195,7 @@ static void t8_21_frame_order_and_delays(void)
            "LOAD_END rewrote the frame info to index %d, %d ms", fi.index, fi.delay_ms);
     expect_color_at(&out, 0, 0, want_color[3], "anim4.gif after LOAD_END");
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -235,7 +235,7 @@ static void t8_22_first_rewinds_the_animation(void)
         expect(l->next(ctx, &out, &fi, NULL, NULL) == LOAD_END, "the replay does not end");
     }
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -272,7 +272,7 @@ static void t8_23_seek_lands_on_any_frame(void)
     expect(st == LOAD_OK && fi.index == 2, "next() after seek(1) gave index %d", fi.index);
     expect_color_at(&out, 0, 0, want_color[2], "anim4.gif after seek(1) + next");
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -300,7 +300,7 @@ static void t8_24_seek_out_of_range(void)
     expect(l->seek(ctx, 3, &out, &fi, NULL, NULL) == LOAD_OK,
            "the rejected seeks broke the context: %s", util_last_error());
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -330,7 +330,7 @@ static void t8_25_partial_frames_composite(void)
     expect_color_at(&out, 8,  8, 17, "delta.gif frame 1, right half");
     expect_color_at(&out, 15, 15, 17, "delta.gif frame 1, right edge");
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -370,8 +370,8 @@ static void t8_26_dispose_2_clears_the_frame(void)
     l->next(ctx, &walk, &fi, NULL, NULL);
     expect(pixels_equal(&out, &walk), "walking to frame 2 gives a different canvas than seeking it");
 
-    image_free(&walk);
-    image_free(&out);
+    image_fini(&walk);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -401,7 +401,7 @@ static void t8_27_dispose_3_restores_the_canvas(void)
     expect_color_at(&out, 5, 5, 17, "dispose3.gif after disposal 3");
     expect_color_at(&out, 0, 0, 51, "dispose3.gif frame 2");
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -428,7 +428,7 @@ static void t8_28_transparency_leaves_the_canvas(void)
         else            expect_color_at(&out, 2, y, y % 4, "transparent.gif painted row");
     }
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -452,7 +452,7 @@ static void t8_29_interlaced_pass_order(void)
     for (int y = 0; y < out.h; ++y)
         expect_color_at(&out, 3, y, 41 + (y % 4), "interlaced.gif row");
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -479,7 +479,7 @@ static void t8_30_a_frame_palette_overrides_the_global_one(void)
        the colour of global index 101. */
     expect_flat(&out, 101, "local_palette.gif frame 1 (local palette)");
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -506,7 +506,7 @@ static void t8_31_gif87a_has_no_delays(void)
     expect_flat(&out, 17, "gif87a.gif frame 0");
     expect(l->next(ctx, &out, &fi, NULL, NULL) == LOAD_END, "gif87a.gif has more frames than the file holds");
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -552,7 +552,7 @@ static void t8_33_frame_data_short_of_its_pixels(void)
     expect(util_last_error() && strstr(util_last_error(), "16 of 64") != NULL,
            "the short frame reports \"%s\"", util_last_error());
 
-    image_free(&out);
+    image_fini(&out);
     l->close(ctx);
 }
 
@@ -628,7 +628,7 @@ static void t8_35_cancellation_stops_the_decode(void)
         st = l->seek(ctx, 2, &out, &fi, cancel_after, &probe);
         expect(st == LOAD_CANCELLED, "seek() of noisy.gif returned %d, not LOAD_CANCELLED", (int)st);
 
-        image_free(&out);
+        image_fini(&out);
         l->close(ctx);
     }
 }
@@ -670,7 +670,7 @@ static void t8_36_streaming_reuses_one_buffer(void)
     expect(test_image_live_bytes() >= (size_t)info.width * (size_t)info.height * 4,
            "the caller's frame is not held");
 
-    image_free(&out);
+    image_fini(&out);
     expect(test_image_live_buffers() == baseline, "the test leaked a pixel buffer");
 }
 
@@ -703,7 +703,7 @@ static void t8_37_non_streaming_hands_over_frame_zero(void)
     l->close(ctx);
     expect(test_image_live_buffers() == baseline + 1, "close() left %d extra buffers",
            (int)(test_image_live_buffers() - baseline));
-    image_free(&out);
+    image_fini(&out);
     expect(test_image_live_buffers() == baseline, "the test leaked a pixel buffer");
 }
 

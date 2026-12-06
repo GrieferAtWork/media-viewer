@@ -120,12 +120,12 @@ static void anim_destroy(Anim* anim)
 {
     if (anim->_cached_frames) {
         for (int i = 0; i < anim->_cache_filled; ++i)
-            image_free(&anim->_cached_frames[i]);
+            image_fini(&anim->_cached_frames[i]);
         free(anim->_cached_frames);
     }
     free(anim->_cached_delays);
-    image_free(&anim->_decode_slot);
-    image_free(&anim->_screen_buffer);
+    image_fini(&anim->_decode_slot);
+    image_fini(&anim->_screen_buffer);
     if (anim->_decode_context && anim->_loader) anim->_loader->close(anim->_decode_context);
     if (anim->_quiet_event) CloseHandle(anim->_quiet_event);
     free(anim);

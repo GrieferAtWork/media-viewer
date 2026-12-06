@@ -175,7 +175,7 @@ static void t9_1_the_raster_matches_the_shapes(void)
         }
         expect(checked == w * h, "only %d of the %d raster pixels were checked", checked, w * h);
     }
-    image_free(&raster);
+    image_fini(&raster);
     l->close(ctx);
 }
 
@@ -206,7 +206,7 @@ static void t9_2_the_shape_moves_exactly_with_the_zoom(void)
     }
 
     /* Zoom 4: every boundary sits at 4x its zoom-1 position. */
-    image_free(&raster);
+    image_clear(&raster);
     if (raster_region(l, ctx, &raster, 4.0, 4 * w, 4 * h, 0.0, 0.0)) {
         int r, g, b, a;
         expect(raster.w == 4 * w && raster.h == 4 * h,
@@ -231,7 +231,7 @@ static void t9_2_the_shape_moves_exactly_with_the_zoom(void)
 
     /* A raster that starts inside the drawing: its first pixel is the vector
        point (sub_x, sub_y). */
-    image_free(&raster);
+    image_clear(&raster);
     if (raster_region(l, ctx, &raster, 2.0, 100, 100, 30.0, 30.0)) {
         int r, g, b, a;
         expect(test_image_px(&raster, 79, 10, &r, &g, &b, &a) && a == 255,
@@ -253,7 +253,7 @@ static void t9_2_the_shape_moves_exactly_with_the_zoom(void)
                "re-rasterizing the same region size allocated a new buffer");
     }
 
-    image_free(&raster);
+    image_fini(&raster);
     l->close(ctx);
 }
 

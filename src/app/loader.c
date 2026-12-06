@@ -96,7 +96,7 @@ bool loader_hand_over_frame(Image* out, Image* frame0, bool last_call, bool stre
 
     if (last_call || !streaming) {
         /* Frame 0 moves to the caller. */
-        image_free(out);
+        image_clear(out);
         out->w      = frame0->w;
         out->h      = frame0->h;
         out->bgra    = frame0->bgra;

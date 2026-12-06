@@ -488,7 +488,7 @@ void dec_ico_close(LoaderCtx* ctx_)
     IcoCtx* c = (IcoCtx*)ctx_;
     app_assert(c != NULL);
 
-    image_free(&c->frame0);
+    image_fini(&c->frame0);
     free(c->entries);
     source_close(&c->src);
     free(c);

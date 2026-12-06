@@ -24,7 +24,7 @@ named after it, one owner of its storage.
   `fini` itself; it leaves the storage in a state the owner's single `fini` can
   release.
 - Releasing what an object owns while it goes on living is `<name>_clear`
-  (`split_clear`, `media_refine_release`, `image_free`), never `<name>_fini`.
+  (`split_clear`, `media_refine_release`, `image_clear`), never `<name>_fini`.
 
 ## Fields
 
