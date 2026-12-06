@@ -28,6 +28,7 @@
 
 # Generated tool output
 /tools/apng-unpacker/frames/
+/tools/cmd-icons/icons/
 
 # Fixtures the loader-API mock writes when it runs
 *.mock*

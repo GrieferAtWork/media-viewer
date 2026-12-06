@@ -9,6 +9,8 @@ rem                          which validates the CRT heap on every allocation
 rem
 rem Layout produced (per AGENTS.md):
 rem   build\app\<sub>\<name>.obj    object files
+rem   build\app\res.res             command icons, compiled from src\app\res.rc
+rem   tools\cmd-icons\icons\*.ico   those icons, produced by cmd-icons.exe
 rem   out\image-viewer.exe          the viewer (also the self-test binary)
 rem   out\image-viewer.pdb          debug info
 rem   out\*.dll                   FFmpeg DLLs, copied for lazy LoadLibrary
@@ -131,6 +133,66 @@ if !COMPILED! equ 0 echo [skip] all !SRCCOUNT! translation unit^(s^) up to date
 
 
 rem ---------------------------------------------------------------------------
+rem Command icons: build the generator when its source is newer than the
+rem binary, regenerate the .ico files when they lag behind it, and compile
+rem src\app\res.rc into build\app\res.res (or build\app_d\res.res), which the
+rem link step below embeds as ICON resources.
+rem ---------------------------------------------------------------------------
+set TOOLSRC=%ROOT%\src\tools\cmd-icons
+set TOOLBIN=%ROOT%\tools\cmd-icons\cmd-icons.exe
+set ICONDIR=%ROOT%\tools\cmd-icons\icons
+set RESFILE=%OBJROOT%\res.res
+set ICONFLAGS=%OBJROOT%\icon_flags.txt
+
+if not exist "%ICONDIR%" mkdir "%ICONDIR%"
+
+rem One PowerShell pass decides what is stale: "tool" (generator), "icons",
+rem "res" (the compiled resource file vs. res.rc / the newest .ico).
+powershell -NoProfile -Command "$src='%TOOLSRC%'; $exe='%TOOLBIN%'; $ico='%ICONDIR%'; $rc='%APPSRC%\res.rc'; $res='%RESFILE%'; $c=Get-ChildItem $src -Filter '*.c' | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if (-not (Test-Path $exe) -or (Get-Item $exe).LastWriteTime -lt $c.LastWriteTime) { 'tool' }; $icons=Get-ChildItem $ico -Filter '*.ico' -ErrorAction SilentlyContinue; if (-not $icons) { 'icons' } elseif ((Test-Path $exe) -and (Get-Item $exe).LastWriteTime -gt ($icons | Sort-Object LastWriteTime | Select-Object -First 1).LastWriteTime) { 'icons' }; if (-not (Test-Path $res)) { 'res' } else { $newest=(Get-Item $rc).LastWriteTime; foreach ($i in $icons) { if ($i.LastWriteTime -gt $newest) { $newest=$i.LastWriteTime } }; if ((Get-Item $res).LastWriteTime -lt $newest) { 'res' } }" > "%ICONFLAGS%"
+if errorlevel 1 (
+    echo [error] icon staleness scan failed
+    exit /b 1
+)
+
+set NEED_TOOL=0
+set NEED_ICONS=0
+set NEED_RES=0
+for /f "usebackq delims=" %%A in ("%ICONFLAGS%") do (
+    if "%%A"=="tool" set NEED_TOOL=1
+    if "%%A"=="icons" set NEED_ICONS=1
+    if "%%A"=="res" set NEED_RES=1
+)
+
+if %NEED_TOOL% equ 1 (
+    echo [build] tools\cmd-icons\cmd-icons.exe
+    call "%TOOLSRC%\build.bat"
+    if errorlevel 1 (
+        echo [error] cmd-icons build failed
+        exit /b 1
+    )
+)
+if %NEED_ICONS% equ 1 (
+    echo [icons] %ICONDIR%
+    "%TOOLBIN%" "%ICONDIR%"
+    if errorlevel 1 (
+        echo [error] icon generation failed
+        exit /b 1
+    )
+)
+if %NEED_RES% equ 1 (
+    echo [resources] src\app\res.rc -^> res.res
+    rem res.rc names its icons relative to the root, so rc runs from the root
+    pushd "%ROOT%"
+    rc /nologo /Fo"!RESFILE!" "src\app\res.rc"
+    set RCERR=!errorlevel!
+    popd
+    if !RCERR! equ 1 (
+        echo [error] resource compilation failed
+        exit /b 1
+    )
+)
+
+rem ---------------------------------------------------------------------------
 rem link (always; it is fast and keeps .pdb up to date)
 rem
 rem The image viewer is a GUI-subsystem process: double-clicking it opens no
@@ -148,7 +210,7 @@ set LINKNODEFAULT=
 if %DBG% equ 1 set LINKNODEFAULT=/NODEFAULTLIB:LIBCMT
 set LINKCRT=
 if %DBG% equ 1 set LINKCRT=/MTd
-cl /nologo /W3 /Zi !LINKCRT! /Fe"!EXE!" !OBJLIST! ^
+cl /nologo /W3 /Zi !LINKCRT! /Fe"!EXE!" !OBJLIST! "!RESFILE!" ^
    /link /DEBUG /INCREMENTAL:NO /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup !LINKNODEFAULT! ^
    user32.lib gdi32.lib kernel32.lib shell32.lib ole32.lib comdlg32.lib ^
    "%PNGLIB%\libpng.lib" "%PNGLIB%\zlib.lib" ^

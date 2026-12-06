@@ -70,6 +70,16 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 Artifacts: `build\selftest\` (fixtures in `build\selftest\media\`, see
 `doc/media-fixtures.md`, failure dumps as `fail-<ID>.png`).
 
+## Icon resources
+
+`build.bat` runs `src\tools\cmd-icons\cmd-icons.exe`, which writes one `.ico` per
+menu command into `tools\cmd-icons\icons` (one image per size: 16, 24, 32, 48,
+64 and the 96 px master; white pixels, coverage in the alpha channel, plus the
+1-bit AND mask for mask-only readers). `src\app\res.rc` embeds them as `ICON`
+resources named `cmd-<command>`; rc compiles it into `build\app\res.res`, which
+the link step folds into the exe. The generator and the icons are regenerated
+only when they are stale.
+
 Every module that owns process-lifetime memory has a `*_shutdown()`;
 `shutdown_all()` calls them before exit.
 

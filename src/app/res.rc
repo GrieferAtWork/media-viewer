@@ -1,0 +1,34 @@
+/* res.rc ---------------------------------------------------------------------
+   Embeds the right-click-menu command icons as ICON resources.
+
+   build.bat runs src\tools\cmd-icons\cmd-icons.exe, which writes one .ico per
+   command into tools\cmd-icons\icons, and then compiles this file with rc into
+   build\app\res.res, which the link step folds into image-viewer.exe. The icon
+   paths are relative to the project root; build.bat compiles this file with the
+   root as the working directory, so they resolve.
+
+   Every resource name is "cmd-<command>", the same string the menu uses for the
+   command. Each .ico holds one image per size (16, 24, 32, 48, 64 and the 96
+   px master), so rc stores it as an icon group from which the best size can be
+   picked at runtime.
+   --------------------------------------------------------------------------- */
+
+ICON "cmd-prev"              "tools/cmd-icons/icons/cmd-prev.ico"
+ICON "cmd-next"              "tools/cmd-icons/icons/cmd-next.ico"
+ICON "cmd-fullscreen"       "tools/cmd-icons/icons/cmd-fullscreen.ico"
+ICON "cmd-exit-fullscreen"  "tools/cmd-icons/icons/cmd-exit-fullscreen.ico"
+ICON "cmd-rename"           "tools/cmd-icons/icons/cmd-rename.ico"
+ICON "cmd-show-in-explorer" "tools/cmd-icons/icons/cmd-show-in-explorer.ico"
+ICON "cmd-zoom-cycle"       "tools/cmd-icons/icons/cmd-zoom-cycle.ico"
+ICON "cmd-zoom-in"          "tools/cmd-icons/icons/cmd-zoom-in.ico"
+ICON "cmd-zoom-out"         "tools/cmd-icons/icons/cmd-zoom-out.ico"
+ICON "cmd-pan-left"         "tools/cmd-icons/icons/cmd-pan-left.ico"
+ICON "cmd-pan-right"        "tools/cmd-icons/icons/cmd-pan-right.ico"
+ICON "cmd-pan-up"           "tools/cmd-icons/icons/cmd-pan-up.ico"
+ICON "cmd-pan-down"         "tools/cmd-icons/icons/cmd-pan-down.ico"
+ICON "cmd-play-pause"       "tools/cmd-icons/icons/cmd-play-pause.ico"
+ICON "cmd-volume-up"        "tools/cmd-icons/icons/cmd-volume-up.ico"
+ICON "cmd-volume-down"      "tools/cmd-icons/icons/cmd-volume-down.ico"
+ICON "cmd-volume-mute"      "tools/cmd-icons/icons/cmd-volume-mute.ico"
+ICON "cmd-settings"         "tools/cmd-icons/icons/cmd-settings.ico"
+ICON "cmd-open-externally"  "tools/cmd-icons/icons/cmd-open-externally.ico"
