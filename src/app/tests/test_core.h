@@ -7,9 +7,11 @@
 /* --------------------------------------------------------------------------
    test_core.c - the self-test harness.
 
-   Tests are registered as (id, name, function) triples. `expect()` prints
-   PASS/FAIL and the reason, each test has a 1 second budget, and the run
-   ends with a summary report. Exit code 0 = everything passed.
+   Tests are registered as (id, name, function). `expect()` records a failure
+   for the test that is currently running; every test is wrapped in a SEH
+   guard and has a 1 second budget. test_run_all() returns 0 when everything
+   passed, 1 when something failed and 2 when the phase/id filter matched no
+   test at all.
    -------------------------------------------------------------------------- */
 
 typedef void (*TestFn)(void);
@@ -17,35 +19,38 @@ typedef void (*TestFn)(void);
 #define TEST_BUDGET_MS 1000
 
 void test_register(const char* id, const char* name, TestFn fn);
+void test_shutdown(void);
 
 /* Runs every registered test. phase < 0 runs all phases; `only_id` restricts
-   the run to one test id. Returns 0 when everything passed. */
+   the run to one test id. */
 int test_run_all(int phase, const char* only_id);
 void test_list(void);
 
-/* Structured exception reporting: every test runs inside a SEH guard so a
-   crash is reported as a FAIL with the exception code instead of killing the
-   whole process. */
+/* Structured exception reporting: a crash is reported as a FAIL carrying the
+   exception code instead of killing the process. */
 const char* test_last_exception_code(void);
+const char* test_exception_name(DWORD code);   /* shared by main.c's top guard */
 
-/* Assertion. Records PASS/FAIL for the currently running test. */
-void expect(int cond, const char* test_id, const char* fmt, ...);
+/* Assertion. The id of the running test is supplied by the harness. */
+void expect(int cond, const char* fmt, ...);
 
-/* Region golden check; dumps build\selftest\fail-T<id>.png on failure. */
+/* Region golden check: fails if the region is outside the frame or any pixel
+   differs. Dumps build\selftest\fail-T<id>.png with the region marked red. */
 void expect_region_is(const Frame* f, int x0, int y0, int x1, int y1,
-                      int r, int g, int b, int a,
-                      const char* test_id, const char* what);
+                      int r, int g, int b, int a, const char* what);
 
-/* Negative probe: assertions made inside a probe are expected to fail;
-   the harness must detect them without failing the actual test. */
+/* Negative probe: assertions made inside a probe are expected to fail; the
+   harness must catch them without failing the enclosing test. */
 void test_probe_begin(void);
-int  test_probe_end(void);   /* number of failures caught inside the probe */
+int  test_probe_end(void);   /* failures caught inside the probe */
 
-long long test_elapsed_ms(void);  /* time spent in the test currently running */
-int       test_budget_tripped(void);
-int       test_budget_would_trip(long long ms);
+const char* test_current_id(void);      /* id of the test being run */
+long long   test_elapsed_ms(void);      /* ms spent so far in that test */
+int         test_budget_tripped(void);  /* current test over TEST_BUDGET_MS? */
+int         test_budget_would_trip(long long ms);
+int         test_failure_count(void);
+
 const char* selftest_dir(void);
 const char* selftest_media_dir(void);
-int test_failure_count(void);
 
 #endif

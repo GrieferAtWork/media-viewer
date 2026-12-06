@@ -14,14 +14,28 @@ struct Clock {
     void*     ctx;
 };
 
-#define MAX_CLOCKS 16
-static Clock* g_live[MAX_CLOCKS];
-static int    g_live_count = 0;
-static Clock* g_active = NULL;
+static Clock** g_live     = NULL;   /* growable registry of live clocks */
+static int     g_live_count = 0;
+static int     g_live_cap   = 0;
+static Clock*  g_active     = NULL;
+
+static int ensure_live(int wanted)
+{
+    if (wanted <= g_live_cap) return 1;
+    int new_cap = g_live_cap ? g_live_cap * 2 : 4;
+    while (new_cap < wanted) new_cap *= 2;
+
+    Clock** grown = (Clock**)realloc(g_live, (size_t)new_cap * sizeof(Clock*));
+    if (!grown) return 0;
+    g_live = grown;
+    g_live_cap = new_cap;
+    return 1;
+}
 
 static void register_clock(Clock* c)
 {
-    if (g_live_count < MAX_CLOCKS) g_live[g_live_count++] = c;
+    if (!ensure_live(g_live_count + 1)) return;
+    g_live[g_live_count++] = c;
 }
 
 static void unregister_clock(Clock* c)
@@ -95,3 +109,15 @@ Clock* clock_active(void) { return g_active; }
 long long clock_now_ms(void) { return g_active ? g_active->elapsed_ms : 0; }
 
 int clock_live_count(void) { return g_live_count; }
+
+/* Stops every registered timer and releases the registry. Clock objects
+   themselves belong to whoever created them. */
+void clock_shutdown(void)
+{
+    for (int i = 0; i < g_live_count; ++i) clock_pause(g_live[i]);
+    free(g_live);
+    g_live      = NULL;
+    g_live_count = 0;
+    g_live_cap   = 0;
+    g_active     = NULL;
+}

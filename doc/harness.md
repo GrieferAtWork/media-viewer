@@ -16,9 +16,10 @@ out\image-viewer.exe -selftest --only T0.3
 out\image-viewer.exe -selftest --phase 0
 ```
 
-Exit code: `0` = all pass, `1` = at least one failure, `3` = an unhandled
-exception was caught by the top-level `__try`, `4` = the CRT heap was found
-corrupt at the end of the run (debug build only).
+Exit code: `0` = all pass, `1` = at least one failure, `2` = bad usage or no
+test matched the filter, `3` = an unhandled exception was caught by the
+top-level `__try`, `4` = the CRT heap was found corrupt at the end of the run
+(debug build only).
 
 The self-test never calls `ShowWindow`, so running the suite never pops a window
 on the desktop. `ui_invalidate()` still composites and blits, so captures and
@@ -32,6 +33,7 @@ control clicks behave exactly as they will in normal mode.
 | `src/app/tests/test_core.c` | registry, `expect()`, timers, failure dumps, report |
 | `src/app/tests/test_phase0.c` | the Phase 0 tests |
 | `src/app/tests/fixtures.c` | seed-derived media writers + decoder |
+| `src/app/settings.c` | every tunable (colours, geometry, fonts) in one place |
 | `src/app/util.c` | dynamic buffers, heap-allocated strings, CRT debug setup |
 | `src/app/window.c` | window, DPI, client-size forcing, fullscreen toggle |
 | `src/app/render.c` | off-screen BGRA buffer, composite, `frame_capture` |
@@ -43,18 +45,24 @@ control clicks behave exactly as they will in normal mode.
 Artifacts go to `build\selftest\` (fixtures in `build\selftest\media\`, failure
 dumps as `fail-<ID>.png`).
 
+Every module that owns memory for the lifetime of the process has an explicit
+`*_shutdown()` (`render_shutdown`, `ui_bar_shutdown`, `input_shutdown`,
+`clock_shutdown`, `stubs_shutdown`, `test_shutdown`, `util_shutdown`), which the
+self-test calls before it exits.
+
 ## How a test is registered
 
 ```c
-static const Test g_tests[] = {
-    { "T0.1", 0, "harness negative probe", t0_1_negative_probe },
+void register_phase0_tests(void)
+{
+    test_register("T0.1", "harness negative probe", t0_1_negative_probe);
     ...
-};
+}
 ```
 
-`register_phase0_tests()` appends it to the global table in `test_core.c`.
-Later phases call their own `register_phaseN_tests()`; nothing is ever removed,
-so old tests stay as regression protection.
+`test_register()` appends to a heap-grown table in `test_core.c`, so there is no
+fixed test count. Later phases call their own `register_phaseN_tests()`; nothing
+is ever removed, so old tests stay as regression protection.
 
 Each test runs under its own `__try/__except`, so one crashing test cannot take
 the process down or hide the other results.
@@ -62,14 +70,15 @@ the process down or hide the other results.
 ## Assertions
 
 ```c
-expect(cond, "T0.2", "printf-style detail", args...);
-expect_region_is(frame, x0, y0, x1, y1, r, g, b, a, "T0.2", "what it is");
+expect(cond, "printf-style detail", args...);
+expect_region_is(frame, x0, y0, x1, y1, r, g, b, a, "what it is");
 ```
 
-On failure the harness prints `FAIL <ID> <detail>`, dumps the whole captured
-frame to `build\selftest\fail-<ID>.png` with the offending region outlined in
-red, and records the failure. `expect()` returns 0/1 as well, so a test can bail
-early.
+The test id is implicit: the harness knows which test is running. On failure it
+prints `FAIL <ID> <detail>`, dumps the whole captured frame to
+`build\selftest\fail-<ID>.png` with the offending region outlined in red, and
+records the failure. `expect_region_is` also fails when the region is outside
+the frame, so a test cannot silently assert on nothing.
 
 `test_probe_begin()` / `test_probe_end()` temporarily allow failures. This is
 what makes `T0.1` possible: the probe deliberately asserts something false, the
@@ -83,11 +92,11 @@ area. `render_composite()` fills the display background, then the control-bar
 band, then the status text. `render_paint()` does a single `BitBlt` to the
 window - no flicker.
 
-`frame_capture()` returns that composited buffer as RGBA (800x600 -> 1.92 MB
-heap buffer). It captures the buffer, not the on-screen window, because in
-self-test mode the window is never shown and an unshown window's client area is
-never painted. The buffer is exactly what `ui_invalidate()` blits, so the test
-sees what the user would.
+`frame_capture()` returns that composited buffer as RGBA. It captures the buffer,
+not the on-screen window, because in self-test mode the window is never shown and
+an unshown window's client area is never painted. The buffer is exactly what
+`ui_invalidate()` blits, so the test sees what the user would. GDI child controls
+(buttons) are asserted through their `HWND`s, not through pixels.
 
 ## Input injection
 
@@ -99,18 +108,28 @@ control registry and executes the command.
 ```c
 ui_click_button("fullscreen");   /* SendMessageW(BM_CLICK) through the real handler */
 ui_send_key(VK_F11);             /* posts WM_KEYDOWN/WM_KEYUP to the window */
-input_command_count(CMD_FULLSCREEN);
+ui_mouse_click(x, y);            /* press + release, no movement */
+ui_mouse_drag(x0, y0, x1, y1);   /* press, move, release */
+input_command_exec_count(CMD_FULLSCREEN);
 ```
 
-Commands that are not implemented yet still increment their counter, which is
-what `T0.6` checks.
+A click and a drag are distinguished by whether the pointer moved between press
+and release (`input_click_count()` / `input_drag_count()`).
+
+## Settings seam
+
+`settings.c` is the single source of tunables; `settings()` hands out the current
+values and every setter validates them (a bar height too small for the buttons is
+clamped, bad colours are ignored). `ui_bar.c` and `render.c` read from it, so a
+setter followed by `ui_invalidate()` changes what the next capture shows - which
+is how `T0.3` proves the seam is real rather than decorative.
 
 ## Media clock
 
-`clock_create()` / `clock_advance(ms)` / `clock_destroy()` model the animation
-clock. `clock_is_live()` tells the render layer whether anything is animating.
-No test sleeps; `T0.7` creates a clock, advances it, destroys it and asserts the
-recorded state.
+`clock_create()` / `clock_advance(ms)` / `clock_pause()` / `clock_resume()` /
+`clock_delete()` model the animation clock; `clock_live_count()` reports how many
+exist. No test sleeps: `T0.8` creates clocks, advances them, deletes them and
+asserts the recorded state.
 
 ## Heap discipline and debugging
 
@@ -124,14 +143,18 @@ In the debug build `debug_runtime_setup()`:
   raising a dialog;
 - `_CrtSetDbgFlag(_CRTDBG_ALLOC_MEM_DF | _CRTDBG_CHECK_ALWAYS_DF)` - every
   allocation/free validates the heap immediately, so corruption is caught at the
-  instruction that caused it rather than at exit;
-- `debug_heap_check()` runs `_CrtCheckMemory()` at the end of the suite *inside*
-  the master `__try`, so corruption is reported as an exit code instead of
-  surfacing as a heap-corruption abort after `main()` returns;
-- `debug_leak_report()` dumps remaining allocations via `_CrtDumpMemoryLeaks()`.
+  instruction that caused it rather than at exit.
 
-In the release build those collapse to no-op macros, so the suite is identical
-and fast.
+`debug_heap_check()` runs `_CrtCheckMemory()` at the end of the suite *inside*
+the master `__try`, so corruption is reported as exit code 4 instead of surfacing
+as a heap-corruption abort after `main()` returns.
+
+Memory-leak detection is not part of the harness yet: MSVC's
+`_CrtMemDumpAllObjectsSince` / `_CrtDumpMemoryLeaks` produce no object listing on
+this toolchain, so leak accounting is left to a later phase.
+
+In the release build the debug helpers collapse to no-op macros, so the suite is
+identical and fast.
 
 Both builds emit `.pdb` files (`out\image-viewer.pdb`, `out\image-viewer-d.pdb`,
 and one per object under `build\app*\`).

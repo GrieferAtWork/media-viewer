@@ -3,7 +3,7 @@ setlocal enabledelayedexpansion
 
 rem  test.bat - build, then run the app's own self-test suite.
 rem  Pass --debug to build and run the /MTd debug binary, which validates the
-rem  CRT heap on every allocation and reports leaks.
+rem  CRT heap on every allocation.
 
 set ROOT=%~dp0
 set BUILD_ARGS=

@@ -2,16 +2,19 @@
 #include "render.h"
 #include "ui_bar.h"
 #include "input.h"
+#include "settings.h"
 #include "util.h"
 #include "stubs.h"
-
-#include <stdio.h>
 
 /* --------------------------------------------------------------------------
    window.c - the top-level GDI window.
 
-   Sizes are in device pixels; DPI awareness is set before anything is
-   measured so no blurry up-scaling ever happens.
+    * DPI awareness is set before anything is measured, so no blurry
+      up-scaling ever happens.
+    * Sizes passed to window_set_client_size() are device pixels; the default
+      geometry in settings() is logical (96 dpi) and is scaled per window.
+    * The window is created but not shown in self-test mode: the harness
+      drives it through the same message handlers a real user would.
    -------------------------------------------------------------------------- */
 
 static HWND g_hwnd = NULL;
@@ -19,10 +22,13 @@ static int  g_fullscreen = 0;
 
 static int  g_saved_x = 0, g_saved_y = 0, g_saved_w = 0, g_saved_h = 0;
 static LONG g_saved_style = 0;
-static int  g_logical_w = 800;
-static int  g_logical_h = 600;
+static int  g_saved_bar_visible = 1;
 
 static const wchar_t WINDOW_CLASS[] = L"ImageViewerWindowClass";
+
+/* Mouse coordinates arrive packed as two signed 16-bit values. */
+static int coord_x(LPARAM lp) { return (int)(short)LOWORD(lp); }
+static int coord_y(LPARAM lp) { return (int)(short)HIWORD(lp); }
 
 HWND window_handle(void) { return g_hwnd; }
 
@@ -57,7 +63,7 @@ void window_monitor_size(int* w, int* h)
 }
 
 /* Make the *client* area exactly w x h device pixels. The non-client
-   (borders/title) size is measured rather than assumed. */
+   (border/title) size is measured rather than assumed. */
 void window_set_client_size(int w, int h)
 {
     if (!g_hwnd || w <= 0 || h <= 0) return;
@@ -91,6 +97,7 @@ void window_set_fullscreen(int on)
         g_saved_w = outer.right - outer.left;
         g_saved_h = outer.bottom - outer.top;
         g_saved_style = (LONG)GetWindowLongPtrW(g_hwnd, GWL_STYLE);
+        g_saved_bar_visible = ui_bar_is_visible();
 
         int mw = 0, mh = 0;
         window_monitor_size(&mw, &mh);
@@ -99,12 +106,12 @@ void window_set_fullscreen(int on)
            client area really is the whole monitor. */
         LONG popup = (g_saved_style & ~WS_OVERLAPPEDWINDOW) | WS_POPUP;
         SetWindowLongPtrW(g_hwnd, GWL_STYLE, popup);
-        ui_bar_set_visible(0);
+        if (settings()->fullscreen_hides_bar) ui_bar_set_visible(0);
         SetWindowPos(g_hwnd, NULL, 0, 0, mw, mh,
                      SWP_NOZORDER | SWP_FRAMECHANGED);
     } else {
         SetWindowLongPtrW(g_hwnd, GWL_STYLE, g_saved_style);
-        ui_bar_set_visible(1);
+        ui_bar_set_visible(g_saved_bar_visible);
         SetWindowPos(g_hwnd, NULL, g_saved_x, g_saved_y, g_saved_w, g_saved_h,
                      SWP_NOZORDER | SWP_FRAMECHANGED);
     }
@@ -120,7 +127,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     switch (msg) {
         case WM_SIZE:
-            render_resize((int)(lp & 0xFFFF), (int)((lp >> 16) & 0xFFFF));
+            render_resize((int)LOWORD(lp), (int)HIWORD(lp));
             ui_invalidate();
             return 0;
 
@@ -147,20 +154,23 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
 
         case WM_MOUSEMOVE:
-            input_handle_mouse_move((int)(lp & 0xFFFF), (int)((lp >> 16) & 0xFFFF));
+            input_handle_mouse_move(coord_x(lp), coord_y(lp));
             return 0;
 
         case WM_MOUSEWHEEL:
-            input_handle_mouse_wheel((int)(lp & 0xFFFF), (int)((lp >> 16) & 0xFFFF),
-                                     (int)(short)HIWORD(wp));
+            input_handle_mouse_wheel(coord_x(lp), coord_y(lp), (int)(short)HIWORD(wp));
             return 0;
 
         case WM_LBUTTONDOWN:
-            input_handle_mouse_down((int)(lp & 0xFFFF), (int)((lp >> 16) & 0xFFFF));
+            input_handle_mouse_down(coord_x(lp), coord_y(lp));
             return 0;
 
         case WM_LBUTTONUP:
-            input_handle_mouse_up((int)(lp & 0xFFFF), (int)((lp >> 16) & 0xFFFF));
+            input_handle_mouse_up(coord_x(lp), coord_y(lp));
+            return 0;
+
+        case WM_LBUTTONDBLCLK:
+            input_handle_double_click(coord_x(lp), coord_y(lp));
             return 0;
 
         case WM_DESTROY:
@@ -170,7 +180,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
-void window_create(void)
+int window_create(void)
 {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
@@ -186,14 +196,14 @@ void window_create(void)
 
     if (!RegisterClassExW(&wc)) {
         util_set_error("RegisterClassExW failed (%lu)", (unsigned long)GetLastError());
-        return;
+        return 0;
     }
 
     UINT dpi = 96;
-    DWORD logical_w = (DWORD)g_logical_w;
-    DWORD logical_h = (DWORD)g_logical_h;
+    int logical_w = settings()->logical_w;
+    int logical_h = settings()->logical_h;
 
-    /* Create with a rough outer size, then correct the client area exactly. */
+    /* Rough outer size first, then the client area is corrected exactly. */
     RECT r = { 0, 0, (LONG)logical_w, (LONG)logical_h };
     AdjustWindowRectExForDpi(&r, WS_OVERLAPPEDWINDOW, FALSE, 0, dpi);
 
@@ -205,24 +215,23 @@ void window_create(void)
 
     if (!g_hwnd) {
         util_set_error("CreateWindowExW failed (%lu)", (unsigned long)GetLastError());
-        return;
+        return 0;
     }
 
     dpi = GetDpiForWindow(g_hwnd);
     ui_bar_create();
-    window_set_client_size((int)logical_w, (int)logical_h);
+    window_set_client_size(dpi_scale(logical_w, dpi), dpi_scale(logical_h, dpi));
     render_init();
 
-    /* In self-test mode the window is never shown: the harness drives the
-       real window and captures its real client area, and nothing pops up on
-       the desktop that a human has to close. */
     if (!selftest_mode()) ShowWindow(g_hwnd, SW_SHOW);
     ui_invalidate();
+    return 1;
 }
 
 void window_close(void)
 {
     if (!g_hwnd) return;
-    DestroyWindow(g_hwnd);
+    DestroyWindow(g_hwnd);      /* destroys the child controls with it */
     g_hwnd = NULL;
+    g_fullscreen = 0;
 }

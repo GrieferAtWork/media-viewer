@@ -27,5 +27,6 @@ long long clock_now_ms(void);
 int      clock_live_count(void);    /* how many clocks currently exist */
 
 void     clock_set_active(Clock* c);
+void     clock_shutdown(void);      /* stops every timer and empties the registry */
 
 #endif

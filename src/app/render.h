@@ -2,6 +2,7 @@
 #define APP_RENDER_H
 
 #include <windows.h>
+#include "settings.h"
 
 /* --------------------------------------------------------------------------
    render.c - flicker-free rendering pipeline.
@@ -10,8 +11,10 @@
    area, then copied to the window with a single BitBlt. `ui_invalidate()`
    is the only redraw entry point.
 
-   `frame_capture()` BitBlt's the *real* window client area into an RGBA
-   buffer so the self-test suite can assert on actual on-screen pixels.
+   `frame_capture()` returns that composited buffer as RGBA. It is the exact
+   content that lands on the window, and it works even when the window has
+   never been shown. Child GDI controls (buttons) are drawn by Windows, not
+   by the composite, so they are asserted through their HWNDs, not pixels.
    -------------------------------------------------------------------------- */
 
 typedef struct Frame {
@@ -22,15 +25,9 @@ typedef struct Frame {
 
 void render_init(void);
 void render_resize(int w, int h);
+void render_shutdown(void);           /* release buffer, font, status text */
 
-/* Colour model (Phase 1 wires these to the .ini config). */
-void render_set_display_background(unsigned char r, unsigned char g, unsigned char b);
-void render_set_bar_background(unsigned char r, unsigned char g, unsigned char b);
-void render_set_text_colour(unsigned char r, unsigned char g, unsigned char b);
-void render_set_status_text(const char* utf8);
-
-void render_get_display_background(int* r, int* g, int* b);
-void render_get_bar_background(int* r, int* g, int* b);
+void render_set_status_text(const char* utf8);   /* settings() owns the colours */
 
 void render_composite(void);
 void render_paint(HDC dc);              /* blit the composite into `dc` */

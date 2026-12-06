@@ -7,7 +7,9 @@
    window.c - the GDI window: creation, DPI awareness, resizing, fullscreen.
    -------------------------------------------------------------------------- */
 
-void  window_create(void);
+/* Creates the window at the default client size from settings(), scaled to the
+   monitor's DPI. Returns 0 when creation failed (error in util_last_error()). */
+int   window_create(void);
 void  window_close(void);      /* destroys the window: used by self-test mode */
 HWND  window_handle(void);
 

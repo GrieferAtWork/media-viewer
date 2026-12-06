@@ -1,6 +1,9 @@
 #include "input.h"
+#include "settings.h"
+#include "util.h"
 
 #include <string.h>
+#include <stdlib.h>
 #include "window.h"
 #include "stubs.h"
 
@@ -31,12 +34,18 @@ int input_binding_for_key(int vk)
     return CMD_NONE;
 }
 
-/* ------------------------------------------------------------ observable */
+/* ------------------------------------------------------------- observables */
 
 static int g_command_counts[CMD_COUNT];
 static int g_last_command = CMD_NONE;
+
 static int g_cursor_x = 0, g_cursor_y = 0;
 static int g_wheel_accum = 0;
+static int g_click_count = 0, g_drag_count = 0;
+static int g_last_click_x = 0, g_last_click_y = 0;
+
+/* A press is a click unless the pointer moves while it is held down. */
+static int g_button_down = 0;
 static int g_drag_active = 0;
 static int g_drag_x0 = 0, g_drag_y0 = 0, g_drag_x1 = 0, g_drag_y1 = 0;
 
@@ -46,15 +55,19 @@ int input_command_exec_count(int cmd)
     return g_command_counts[cmd];
 }
 
-int input_last_command(void)  { return g_last_command; }
-int input_cursor_x(void)     { return g_cursor_x; }
-int input_cursor_y(void)     { return g_cursor_y; }
-int input_wheel_accum(void)  { return g_wheel_accum; }
-int input_drag_active(void)  { return g_drag_active; }
-int input_drag_start_x(void) { return g_drag_x0; }
-int input_drag_start_y(void) { return g_drag_y0; }
-int input_drag_end_x(void)   { return g_drag_x1; }
-int input_drag_end_y(void)   { return g_drag_y1; }
+int input_last_command(void)   { return g_last_command; }
+int input_cursor_x(void)       { return g_cursor_x; }
+int input_cursor_y(void)       { return g_cursor_y; }
+int input_wheel_accum(void)    { return g_wheel_accum; }
+int input_click_count(void)    { return g_click_count; }
+int input_drag_count(void)     { return g_drag_count; }
+int input_last_click_x(void)   { return g_last_click_x; }
+int input_last_click_y(void)   { return g_last_click_y; }
+int input_drag_active(void)    { return g_drag_active; }
+int input_drag_start_x(void)   { return g_drag_x0; }
+int input_drag_start_y(void)   { return g_drag_y0; }
+int input_drag_end_x(void)     { return g_drag_x1; }
+int input_drag_end_y(void)     { return g_drag_y1; }
 
 /* ------------------------------------------------------------- dispatch */
 
@@ -70,8 +83,9 @@ void input_execute_command(Command cmd)
         case CMD_EXIT_FULLSCREEN:   window_set_fullscreen(0); break;
         case CMD_SHOW_IN_EXPLORER:  show_in_explorer(NULL);   break;
         default:
-            /* Prev/next/zoom/pan/rename are implemented in later phases; the
-               command counter already proves the dispatch path works. */
+            /* Navigation, zoom, pan and play/pause are wired to the media
+               engine once it exists; the counter already proves the dispatch
+               path works end to end. */
             break;
     }
 }
@@ -85,10 +99,11 @@ void input_handle_mouse_move(int x, int y)
 {
     g_cursor_x = x;
     g_cursor_y = y;
-    if (g_drag_active) {
-        g_drag_x1 = x;
-        g_drag_y1 = y;
-    }
+
+    if (!g_button_down) return;
+
+    if (x != g_drag_x0 || y != g_drag_y0) g_drag_active = 1;
+    if (g_drag_active) { g_drag_x1 = x; g_drag_y1 = y; }
 }
 
 void input_handle_mouse_wheel(int x, int y, int delta)
@@ -100,55 +115,100 @@ void input_handle_mouse_wheel(int x, int y, int delta)
 
 void input_handle_mouse_down(int x, int y)
 {
-    g_drag_active = 1;
+    g_button_down  = 1;
+    g_drag_active  = 0;
     g_drag_x0 = g_drag_x1 = x;
     g_drag_y0 = g_drag_y1 = y;
 }
 
 void input_handle_mouse_up(int x, int y)
 {
-    g_drag_active = 0;
-    g_drag_x1 = x;
-    g_drag_y1 = y;
+    if (g_drag_active) {
+        g_drag_count++;
+        g_drag_x1 = x;
+        g_drag_y1 = y;
+    } else {
+        g_click_count++;
+        g_last_click_x = x;
+        g_last_click_y = y;
+    }
+
+    g_button_down  = 0;
+    g_drag_active  = 0;
+}
+
+/* Double-click toggles fullscreen (single click is play/pause later). */
+void input_handle_double_click(int x, int y)
+{
+    (void)x; (void)y;
+    input_execute_command(window_is_fullscreen() ? CMD_EXIT_FULLSCREEN
+                                                 : CMD_FULLSCREEN);
 }
 
 /* ------------------------------------------------------- control registry */
 
 typedef struct Control {
-    char id[32];
-    HWND hwnd;
-    int  control_id;   /* the value the BUTTON reports in WM_COMMAND */
-    int  command;
+    char*  id;          /* stable name the tests click on */
+    HWND   hwnd;
+    int    control_id;  /* the value BUTTON reports in WM_COMMAND */
+    int    command;
 } Control;
 
-static Control g_controls[64];
-static int     g_control_count = 0;
+static Control* g_controls      = NULL;
+static int      g_control_count = 0;
+static int      g_control_cap   = 0;
+static int      g_next_control_id = 1;
 
-/* A control's numeric id is what WM_COMMAND carries, so it must be allocated
-   before the BUTTON is created (it is passed as the button's hMenu). */
+static int ensure_controls(int wanted)
+{
+    if (wanted <= g_control_cap) return 1;
+
+    int new_cap = g_control_cap ? g_control_cap * 2 : 8;
+    while (new_cap < wanted) new_cap *= 2;
+
+    Control* grown = (Control*)realloc(g_controls, (size_t)new_cap * sizeof(Control));
+    if (!grown) return 0;
+    g_controls = grown;
+    g_control_cap = new_cap;
+    return 1;
+}
+
+/* Reserves the numeric id handed to CreateWindowEx as the control's hMenu, so
+   it is known before the BUTTON exists. Returns 0 if the registry cannot grow. */
 int ui_control_alloc_id(const char* id)
 {
-    if (g_control_count >= (int)sizeof(g_controls)) return 0;
-    return g_control_count + 1;
+    if (!ensure_controls(g_control_count + 1)) return 0;
+
+    Control* c = &g_controls[g_control_count++];
+    c->id        = heap_strdup(id ? id : "");
+    c->hwnd      = NULL;
+    c->control_id = g_next_control_id++;
+    c->command   = CMD_NONE;
+    return c->control_id;
 }
 
 void ui_register_control(const char* id, HWND hwnd, int control_id, int command)
 {
-    if (!id || !hwnd) return;
+    if (!hwnd || control_id <= 0) return;
+
     for (int i = 0; i < g_control_count; ++i) {
-        if (strcmp(g_controls[i].id, id) == 0) {
-            g_controls[i].hwnd      = hwnd;
-            g_controls[i].control_id = control_id;
-            g_controls[i].command   = command;
+        if (g_controls[i].control_id == control_id) {
+            if (id) {
+                free(g_controls[i].id);
+                g_controls[i].id = heap_strdup(id);
+            }
+            g_controls[i].hwnd     = hwnd;
+            g_controls[i].command  = command;
             return;
         }
     }
-    if (g_control_count >= (int)sizeof(g_controls)) return;
-    strncpy(g_controls[g_control_count].id, id, sizeof(g_controls[0].id) - 1);
-    g_controls[g_control_count].hwnd      = hwnd;
-    g_controls[g_control_count].control_id = control_id;
-    g_controls[g_control_count].command   = command;
-    g_control_count++;
+
+    if (!ensure_controls(g_control_count + 1)) return;
+    Control* c = &g_controls[g_control_count++];
+    c->id        = heap_strdup(id ? id : "");
+    c->hwnd      = hwnd;
+    c->control_id = control_id;
+    c->command   = command;
 }
 
 int input_handle_command(int control_id, int notification)
@@ -167,8 +227,19 @@ HWND ui_control_by_id(const char* id)
 {
     if (!id) return NULL;
     for (int i = 0; i < g_control_count; ++i)
-        if (strcmp(g_controls[i].id, id) == 0) return g_controls[i].hwnd;
+        if (g_controls[i].id && strcmp(g_controls[i].id, id) == 0)
+            return g_controls[i].hwnd;
     return NULL;
+}
+
+void input_shutdown(void)
+{
+    for (int i = 0; i < g_control_count; ++i) free(g_controls[i].id);
+    free(g_controls);
+    g_controls      = NULL;
+    g_control_count = 0;
+    g_control_cap   = 0;
+    g_next_control_id = 1;
 }
 
 /* ------------------------------------------------------- input injection */
@@ -216,6 +287,7 @@ void ui_mouse_wheel(int x, int y, int delta)
     input_pump();
 }
 
+/* Press, move, release: counted as a drag, not a click. */
 void ui_mouse_drag(int x0, int y0, int x1, int y1)
 {
     HWND hwnd = window_handle();
@@ -224,5 +296,23 @@ void ui_mouse_drag(int x0, int y0, int x1, int y1)
     PostMessageW(hwnd, WM_MOUSEMOVE,   0, MAKELONG((x0 + x1) / 2, (y0 + y1) / 2));
     PostMessageW(hwnd, WM_MOUSEMOVE,   0, MAKELONG(x1, y1));
     PostMessageW(hwnd, WM_LBUTTONUP,   0, MAKELONG(x1, y1));
+    input_pump();
+}
+
+/* Press and release without moving: counted as a click. */
+void ui_mouse_click(int x, int y)
+{
+    HWND hwnd = window_handle();
+    if (!hwnd) return;
+    PostMessageW(hwnd, WM_LBUTTONDOWN, 0, MAKELONG(x, y));
+    PostMessageW(hwnd, WM_LBUTTONUP,   0, MAKELONG(x, y));
+    input_pump();
+}
+
+void ui_mouse_double_click(int x, int y)
+{
+    HWND hwnd = window_handle();
+    if (!hwnd) return;
+    PostMessageW(hwnd, WM_LBUTTONDBLCLK, 0, MAKELONG(x, y));
     input_pump();
 }

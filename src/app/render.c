@@ -3,6 +3,7 @@
 #include <string.h>
 #include "window.h"
 #include "ui_bar.h"
+#include "settings.h"
 #include "util.h"
 
 /* --------------------------------------------------------------------------
@@ -17,10 +18,7 @@ static int            g_buf_w    = 0;
 static int            g_buf_h    = 0;
 
 static HFONT          g_font     = NULL;
-
-static unsigned char  g_bg_r = 0,   g_bg_g = 0,   g_bg_b = 0;      /* black    */
-static unsigned char  g_bar_r = 0x33, g_bar_g = 0x33, g_bar_b = 0x33;
-static unsigned char  g_txt_r = 0xFF, g_txt_g = 0xFF, g_txt_b = 0xFF;
+static int            g_font_size = 0;   /* device pixels the font was built for */
 
 static char*          g_status = NULL;   /* heap allocated, no fixed length */
 
@@ -68,12 +66,18 @@ static int create_buffer(int w, int h)
     return 1;
 }
 
+/* Font heights are logical pixels scaled by the window's DPI; the font is
+   rebuilt whenever the configured size or the DPI changes. */
 static HFONT ensure_font(void)
 {
-    if (g_font) return g_font;
-    g_font = CreateFontW(-20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"Consolas");
+    int size = dpi_scale(settings()->font_size, window_dpi());
+    if (g_font && g_font_size == size) return g_font;
+
+    if (g_font) DeleteObject(g_font);
+    g_font = CreateFontW(-size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"Consolas");
     if (!g_font)
-        g_font = CreateFontW(-20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"Courier New");
+        g_font = CreateFontW(-size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"Courier New");
+    g_font_size = size;
     return g_font;
 }
 
@@ -104,39 +108,18 @@ void render_init(void)
     if (!g_status) g_status = heap_strdup("no media loaded");
 }
 
+void render_shutdown(void)
+{
+    destroy_buffer();
+    if (g_font) { DeleteObject(g_font); g_font = NULL; g_font_size = 0; }
+    free(g_status);
+    g_status = NULL;
+}
+
 void render_resize(int w, int h)
 {
     destroy_buffer();
     create_buffer(w, h);
-}
-
-void render_set_display_background(unsigned char r, unsigned char g, unsigned char b)
-{
-    g_bg_r = r; g_bg_g = g; g_bg_b = b;
-}
-
-void render_set_bar_background(unsigned char r, unsigned char g, unsigned char b)
-{
-    g_bar_r = r; g_bar_g = g; g_bar_b = b;
-}
-
-void render_set_text_colour(unsigned char r, unsigned char g, unsigned char b)
-{
-    g_txt_r = r; g_txt_g = g; g_txt_b = b;
-}
-
-void render_get_display_background(int* r, int* g, int* b)
-{
-    if (r) *r = g_bg_r;
-    if (g) *g = g_bg_g;
-    if (b) *b = g_bg_b;
-}
-
-void render_get_bar_background(int* r, int* g, int* b)
-{
-    if (r) *r = g_bar_r;
-    if (g) *g = g_bar_g;
-    if (b) *b = g_bar_b;
 }
 
 void render_set_status_text(const char* utf8)
@@ -154,13 +137,14 @@ void render_composite(void)
 {
     if (!g_bits) return;
 
-    fill_band(0, g_buf_h, g_bg_r, g_bg_g, g_bg_b);
+    const Settings* s = settings();
+    fill_band(0, g_buf_h, s->display_bg[0], s->display_bg[1], s->display_bg[2]);
 
     int bar_h = ui_bar_height();
     int bar_top = g_buf_h - bar_h;
     if (bar_h > 0) {
         ui_bar_layout(g_buf_w, bar_top);
-        fill_band(bar_top, g_buf_h, g_bar_r, g_bar_g, g_bar_b);
+        fill_band(bar_top, g_buf_h, s->bar_bg[0], s->bar_bg[1], s->bar_bg[2]);
     }
 
     if (g_status && g_status[0] && bar_h < g_buf_h) {
@@ -169,7 +153,7 @@ void render_composite(void)
 
         HDC dc = g_mem_dc;
         SelectObject(dc, ensure_font());
-        SetTextColor(dc, RGB(g_txt_r, g_txt_g, g_txt_b));
+        SetTextColor(dc, RGB(s->text_fg[0], s->text_fg[1], s->text_fg[2]));
         SetBkMode(dc, TRANSPARENT);
 
         int len = (int)wcslen(wide);

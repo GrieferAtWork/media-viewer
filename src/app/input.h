@@ -37,8 +37,10 @@ void input_handle_mouse_move(int x, int y);
 void input_handle_mouse_wheel(int x, int y, int delta);
 void input_handle_mouse_down(int x, int y);
 void input_handle_mouse_up(int x, int y);
+void input_handle_double_click(int x, int y);
 
 void input_execute_command(Command cmd);
+void input_shutdown(void);
 
 /* --- programmatic input injection (used by the self-test harness) --- */
 void input_pump(void);
@@ -47,10 +49,12 @@ int  ui_click_button(const char* id);
 HWND ui_control_by_id(const char* id);
 void ui_mouse_move(int x, int y);
 void ui_mouse_wheel(int x, int y, int delta);
+void ui_mouse_click(int x, int y);          /* press+release, no movement */
 void ui_mouse_drag(int x0, int y0, int x1, int y1);
+void ui_mouse_double_click(int x, int y);
 
 /* Numeric ids handed to CreateWindowEx as a control's hMenu, and reported back
-   in WM_COMMAND's LOWORD. Allocate before creating the control. */
+   in WM_COMMAND's LOWORD. Reserve before creating the control. */
 int  ui_control_alloc_id(const char* id);
 void ui_register_control(const char* id, HWND hwnd, int control_id, int command);
 
@@ -60,6 +64,10 @@ int input_last_command(void);
 int input_cursor_x(void);
 int input_cursor_y(void);
 int input_wheel_accum(void);
+int input_click_count(void);        /* press/release with no movement */
+int input_drag_count(void);         /* press/release with movement */
+int input_last_click_x(void);
+int input_last_click_y(void);
 int input_drag_active(void);
 int input_drag_start_x(void);
 int input_drag_start_y(void);

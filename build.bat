@@ -5,7 +5,7 @@ rem
 rem   build.bat              rebuild only sources whose .obj is missing/stale
 rem   build.bat --clean      throw away build\app and rebuild everything
 rem   build.bat --debug      build the debug-CRT variant (out\image-viewer-d.exe),
-rem                          which enables _CrtCheckMemory()/leak reporting
+rem                          which validates the CRT heap on every allocation
 rem
 rem Layout produced (per AGENTS.md):
 rem   build\app\<sub>\<name>.obj    object files

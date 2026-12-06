@@ -3,14 +3,12 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifdef _DEBUG
-#define _CRTDBG_MAP_ALLOC 1
-#include <crtdbg.h>
-#endif
-
 #include "window.h"
 #include "render.h"
+#include "ui_bar.h"
 #include "input.h"
+#include "settings.h"
+#include "clock.h"
 #include "stubs.h"
 #include "util.h"
 
@@ -18,10 +16,13 @@
 #include "tests/test_phase0.h"
 #include "tests/fixtures.h"
 
+/* Exit codes: 0 = passed, 1 = assertion failure, 2 = bad usage/no test
+   matched, 3 = unhandled exception, 4 = heap corruption. */
+
 static void print_usage(void)
 {
-    printf("usage: image-viewer.exe [file] [-selftest] [--list] [--only <ID>] [--phase N]\n");
-    printf("  -selftest        run the built-in test harness instead of the GUI\n");
+    printf("usage: image-viewer.exe [file] [--selftest] [--list] [--only <ID>] [--phase N]\n");
+    printf("  --selftest       run the built-in test harness instead of the GUI\n");
     printf("  --list           print the registered tests and exit\n");
     printf("  --only <ID>      run a single test (e.g. --only T0.3)\n");
     printf("  --phase N        run only tests of phase N (e.g. --phase 0)\n");
@@ -29,24 +30,25 @@ static void print_usage(void)
 
 static int exception_filter(DWORD code)
 {
-    const char* name = "unhandled exception";
-    switch (code) {
-        case 0xC0000005: name = "access violation"; break;
-        case 0xC0000006: name = "array bounds exceeded"; break;
-        case 0xC0000008: name = "divide by zero"; break;
-        case 0xC0000009: name = "integer overflow"; break;
-        case 0xC00000FD: name = "stack overflow"; break;
-        case 0xC0000409: name = "stack buffer overrun / guard failure"; break;
-    }
     printf("self-test aborted: exception 0x%08lx (%s)\n",
-           (unsigned long)code, name);
+           (unsigned long)code, test_exception_name(code));
     fflush(stdout);
     return EXCEPTION_EXECUTE_HANDLER;
 }
 
-/* Everything the self-test does, wrapped so a crash is reported with an
-   exception code instead of silently killing the process, and so the window
-   is always destroyed before we return. */
+/* Release everything we own before the process exits. */
+static void shutdown_all(void)
+{
+    window_close();
+    ui_bar_shutdown();
+    render_shutdown();
+    input_shutdown();
+    clock_shutdown();
+    stubs_shutdown();
+    test_shutdown();
+    util_shutdown();
+}
+
 static int run_selftest(int list, int phase, const char* only)
 {
     int rc = 3;
@@ -55,33 +57,39 @@ static int run_selftest(int list, int phase, const char* only)
 
     __try {
         stubs_set_selftest(1);
+        settings_reset();
         register_phase0_tests();
 
         if (list) {
             test_list();
-            fflush(stdout);
+            shutdown_all();
             return 0;
         }
 
-        window_create();
+        if (!window_create()) {
+            printf("could not create the window: %s\n", util_last_error());
+            fflush(stdout);
+            shutdown_all();
+            return 1;
+        }
+
         fixtures_prepare();
         rc = test_run_all(phase, only);
 
+        shutdown_all();
+
         /* Validate the heap *inside* the guard: CRT cleanup after main()
            returns would otherwise turn corruption into an unhandled
-           STATUS_HEAP_CORRUPTION that the harness cannot report. */
+           STATUS_HEAP_CORRUPTION the harness cannot report. */
         if (!debug_heap_check()) {
             fprintf(stderr, "[heap] corruption detected at the end of the self-test\n");
             fflush(stderr);
             rc = 4;
         }
-        debug_leak_report();
     }
     __except (exception_filter(GetExceptionCode())) {
         rc = 3;
     }
-
-    window_close();
 
     fflush(stdout);
     return rc;
@@ -97,14 +105,23 @@ int main(int argc, char** argv)
 
     for (int i = 1; i < argc; ++i) {
         const char* a = argv[i];
+
         if (strcmp(a, "-selftest") == 0 || strcmp(a, "--selftest") == 0) {
             selftest = 1;
         } else if (strcmp(a, "-list") == 0 || strcmp(a, "--list") == 0) {
             list = 1;
-        } else if ((strcmp(a, "-only") == 0 || strcmp(a, "--only") == 0) && i + 1 < argc) {
+        } else if (strcmp(a, "-only") == 0 || strcmp(a, "--only") == 0) {
+            if (i + 1 >= argc) { printf("--only needs a test id\n"); return 2; }
             only = argv[++i];
-        } else if ((strcmp(a, "-phase") == 0 || strcmp(a, "--phase") == 0) && i + 1 < argc) {
-            phase = atoi(argv[++i]);
+        } else if (strcmp(a, "-phase") == 0 || strcmp(a, "--phase") == 0) {
+            if (i + 1 >= argc) { printf("--phase needs a number\n"); return 2; }
+            char* end = NULL;
+            long p = strtol(argv[++i], &end, 10);
+            if (!end || *end != '\0' || p < 0) {
+                printf("invalid phase: %s\n", argv[i]);
+                return 2;
+            }
+            phase = (int)p;
         } else if (a[0] == '-') {
             printf("unknown option: %s\n", a);
             print_usage();
@@ -114,11 +131,14 @@ int main(int argc, char** argv)
         }
     }
 
-    if (selftest) {
-        return run_selftest(list, phase, only);
+    if (selftest) return run_selftest(list, phase, only);
+
+    settings_reset();
+    if (!window_create()) {
+        fprintf(stderr, "could not create the window: %s\n", util_last_error());
+        return 1;
     }
 
-    window_create();
     if (initial_file) render_set_status_text(initial_file);
     ui_invalidate();
 
@@ -127,5 +147,7 @@ int main(int argc, char** argv)
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
+
+    shutdown_all();
     return 0;
 }

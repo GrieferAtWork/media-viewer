@@ -24,24 +24,25 @@ void buf_init(Buf* b)
     b->cap  = 0;
 }
 
-void buf_reserve(Buf* b, size_t needed)
+/* Returns 1 when the buffer can hold `needed` bytes (plus the NUL). */
+int buf_reserve(Buf* b, size_t needed)
 {
-    if (needed + 1 <= b->cap) return;
+    if (needed + 1 <= b->cap) return 1;
 
     size_t cap = b->cap ? b->cap : 64;
     while (cap < needed + 1) cap *= 2;
 
     char* grown = (char*)realloc(b->data, cap);
-    if (!grown) return;
+    if (!grown) return 0;
 
     b->data = grown;
     b->cap  = cap;
+    return 1;
 }
 
 void buf_append(Buf* b, const void* src, size_t n)
 {
-    buf_reserve(b, b->len + n);
-    if (!b->data) return;
+    if (!buf_reserve(b, b->len + n)) return;
     memcpy(b->data + b->len, src, n);
     b->len += n;
     b->data[b->len] = '\0';
@@ -53,13 +54,18 @@ void buf_append_str(Buf* b, const char* s)
     buf_append(b, s, strlen(s));
 }
 
+/* Hands over the buffer contents as a NUL-terminated heap string, or NULL if
+   the buffer cannot be grown to hold the terminator. */
 char* buf_take(Buf* b)
 {
     if (!b->data) return heap_strdup("");
+    if (!buf_reserve(b, b->len)) { buf_free(b); return NULL; }
+
     char* out = b->data;
+    out[b->len] = '\0';
     b->data = NULL;
-    b->len = 0;
-    b->cap = 0;
+    b->len  = 0;
+    b->cap  = 0;
     return out;
 }
 
@@ -115,23 +121,33 @@ wchar_t* wide_from_utf8(const char* s)
     return out;
 }
 
+/* Exact-length formatted allocation: measure into a small probe, then
+   allocate the precise size. Never truncates. */
+char* heap_format_v(const char* fmt, va_list ap)
+{
+    char probe[256];
+
+    va_list ap2;
+    va_copy(ap2, ap);
+    int n = vsnprintf(probe, sizeof(probe), fmt, ap2);
+    va_end(ap2);
+    if (n < 0) return NULL;
+
+    if (n < (int)sizeof(probe)) return heap_dup_n(probe, (size_t)n);
+
+    char* out = (char*)malloc((size_t)n + 1);
+    if (!out) return NULL;
+    vsnprintf(out, (size_t)n + 1, fmt, ap);
+    return out;
+}
+
 char* heap_format(const char* fmt, ...)
 {
-    size_t cap = 128;
-    for (int attempt = 0; attempt < 6; ++attempt) {
-        char* buf = (char*)malloc(cap);
-        if (!buf) return NULL;
-
-        va_list ap;
-        va_start(ap, fmt);
-        int n = _vsnprintf(buf, cap, fmt, ap);
-        va_end(ap);
-
-        if (n >= 0 && (size_t)n < cap) return buf;   /* fits, NUL terminated */
-        free(buf);
-        cap *= 2;
-    }
-    return NULL;
+    va_list ap;
+    va_start(ap, fmt);
+    char* out = heap_format_v(fmt, ap);
+    va_end(ap);
+    return out;
 }
 
 char* heap_join_path(const char* a, const char* b_part)
@@ -162,19 +178,35 @@ char* heap_parent_dir(const char* path)
     return heap_dup_n(path, cut - 1);
 }
 
+/* No fixed path buffer: the name is read into a growable one. */
 char* heap_module_dir(void)
 {
-    wchar_t path[4096];
-    DWORD n = GetModuleFileNameW(NULL, path, (DWORD)(sizeof(path) / sizeof(path[0])));
-    if (n == 0) return NULL;
+    size_t cap = 256;
+    for (;;) {
+        wchar_t* path = (wchar_t*)malloc((cap + 1) * sizeof(wchar_t));
+        if (!path) return NULL;
 
-    char* utf8 = heap_dup_w(path);
-    char* parent = heap_parent_dir(utf8);
-    free(utf8);
-    return parent;
+        DWORD n = GetModuleFileNameW(NULL, path, (DWORD)cap);
+        if (n == 0 || n >= cap) {
+            free(path);
+            if (n == 0) return NULL;
+            cap *= 2;
+            continue;
+        }
+
+        path[n] = '\0';
+        char* utf8   = heap_dup_w(path);
+        char* parent = heap_parent_dir(utf8);
+        free(utf8);
+        free(path);
+        return parent;
+    }
 }
 
-char* heap_read_file(const char* path, size_t* out_len)
+/* Reads at most max_bytes from the start of a file. An empty file is a
+   successful read that yields "" (not an error). Media decoding must not use
+   this: whole-file reads are only for small fixtures and header sniffing. */
+static char* read_file_bounded(const char* path, size_t max_bytes, size_t* out_len)
 {
     if (out_len) *out_len = 0;
     if (!path) return NULL;
@@ -191,11 +223,15 @@ char* heap_read_file(const char* path, size_t* out_len)
     Buf b; buf_init(&b);
     unsigned char chunk[16384];
     DWORD read = 0;
-    while (ReadFile(h, chunk, sizeof(chunk), &read, NULL) && read > 0)
+    while (b.len < max_bytes) {
+        size_t want = max_bytes - b.len;
+        if (want > sizeof(chunk)) want = sizeof(chunk);
+        if (!ReadFile(h, chunk, (DWORD)want, &read, NULL) || read == 0) break;
         buf_append(&b, chunk, read);
+    }
     CloseHandle(h);
 
-    if (!b.data) {
+    if (!buf_reserve(&b, b.len)) { /* no memory */
         buf_free(&b);
         util_set_error("could not read '%s'", path);
         return NULL;
@@ -203,6 +239,16 @@ char* heap_read_file(const char* path, size_t* out_len)
 
     if (out_len) *out_len = b.len;
     return buf_take(&b);
+}
+
+char* heap_read_file(const char* path, size_t* out_len)
+{
+    return read_file_bounded(path, (size_t)-1, out_len);
+}
+
+char* heap_read_file_head(const char* path, size_t max_bytes, size_t* out_len)
+{
+    return read_file_bounded(path, max_bytes, out_len);
 }
 
 int heap_write_file(const char* path, const void* data, size_t len)
@@ -255,17 +301,44 @@ int write_jpg_rgb(const char* path, int w, int h, const unsigned char* rgb, int 
 
 /* ---------------------------------------------------------------- errors */
 
-static char g_last_error[2048];
+/* An error is a heap string owned by whoever stores it. Callers that need a
+   per-item error (one per media item, one per loader thread) pass their own
+   slot; util_set_error is the shared "last error" convenience sink. */
+void error_set(char** slot, const char* fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    char* msg = heap_format_v(fmt, ap);
+    va_end(ap);
+    if (!msg) return;
+    free(*slot);
+    *slot = msg;
+}
+
+void error_clear(char** slot)
+{
+    free(*slot);
+    *slot = NULL;
+}
+
+const char* error_get(const char* slot)
+{
+    return slot ? slot : "";
+}
+
+static char* g_last_error = NULL;
 
 void util_set_error(const char* fmt, ...)
 {
     va_list ap;
     va_start(ap, fmt);
-    vsnprintf(g_last_error, sizeof(g_last_error), fmt, ap);
+    char* msg = heap_format_v(fmt, ap);
     va_end(ap);
+    free(g_last_error);
+    g_last_error = msg;
 }
 
-const char* util_last_error(void) { return g_last_error; }
+const char* util_last_error(void) { return error_get(g_last_error); }
 
 int dpi_scale(int logical_px, UINT dpi)
 {
@@ -275,18 +348,16 @@ int dpi_scale(int logical_px, UINT dpi)
 /* ------------------------------------------------------------ debug helpers */
 
 /* Installed before the self-test runs: CRT errors go to stderr instead of a
-   dialog box, and (in a debug build) every allocation/free validates the heap
-   and leaks are reported at exit. */
+   dialog box, and (in a debug build) every allocation/free validates the heap. */
 void debug_runtime_setup(void)
 {
     /* CRT errors are printed to stderr instead of raising a modal dialog,
-       which would hang the headless test harness. (_seterr does not exist in
-       the UCRT, so the self-test's own return codes carry the "exit 1" part.) */
+       which would hang the headless test harness. */
     _set_error_mode(_OUT_TO_STDERR);
+
 #ifdef _DEBUG
-    /* Validate the heap on every malloc/free. Leak reporting is done
-       explicitly inside the self-test's __try, not at CRT exit, so a corrupt
-       heap is reported by our handler rather than during cleanup. */
+    /* Validate the heap on every malloc/free, so a bad free is caught at the
+       moment it happens rather than during cleanup. */
     _CrtSetDbgFlag(_CRTDBG_ALLOC_MEM_DF | _CRTDBG_CHECK_ALWAYS_DF);
 #endif
 }
@@ -296,9 +367,12 @@ int debug_heap_check(void)
 {
     return _CrtCheckMemory() ? 1 : 0;
 }
-
-void debug_leak_report(void)
-{
-    _CrtDumpMemoryLeaks();
-}
 #endif
+
+/* Releases the process-lifetime allocations. Called by the self-test before it
+   exits; a real GUI run keeps these alive. */
+void util_shutdown(void)
+{
+    free(g_last_error);
+    g_last_error = NULL;
+}

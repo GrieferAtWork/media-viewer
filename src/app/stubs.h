@@ -21,5 +21,6 @@ int         test_audio_peak(void);
 
 int selftest_mode(void);
 void stubs_set_selftest(int on);
+void stubs_shutdown(void);
 
 #endif

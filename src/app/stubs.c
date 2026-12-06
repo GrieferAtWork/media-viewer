@@ -23,8 +23,11 @@ void open_externally(const char* path)
         g_last_open = heap_strdup(path);
         return;
     }
-    ShellExecuteW(NULL, L"open", L"about:blank", NULL, NULL, 0);
-    /* Real implementation: convert path to wide and ShellExecute it. */
+    wchar_t* w = wide_from_utf8(path);
+    if (w) {
+        ShellExecuteW(NULL, L"open", w, NULL, NULL, 0);
+        free(w);
+    }
 }
 
 void show_in_explorer(const char* folder)
@@ -34,7 +37,14 @@ void show_in_explorer(const char* folder)
         g_last_explorer = heap_strdup(folder ? folder : "");
         return;
     }
-    /* Real implementation: re-open/activate the originating Explorer view. */
+    /* Opening the folder in Explorer is how the originating view is reached. */
+    if (folder) {
+        wchar_t* w = wide_from_utf8(folder);
+        if (w) {
+            ShellExecuteW(NULL, L"open", w, NULL, NULL, 0);
+            free(w);
+        }
+    }
 }
 
 /* Null audio sink: the decode/resample path still runs, nothing is played. */
@@ -52,3 +62,13 @@ const char* test_last_open(void)     { return g_last_open; }
 const char* test_last_explorer(void) { return g_last_explorer; }
 long        test_audio_sample_count(void) { return g_audio_samples; }
 int         test_audio_peak(void)    { return g_audio_peak; }
+
+void stubs_shutdown(void)
+{
+    free(g_last_open);
+    free(g_last_explorer);
+    g_last_open     = NULL;
+    g_last_explorer = NULL;
+    g_audio_samples = 0;
+    g_audio_peak    = 0;
+}
