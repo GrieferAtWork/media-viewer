@@ -7,6 +7,12 @@
 #include <windows.h>
 #include "input.h"
 
+#ifndef APP_WINDOW_FWD
+#define APP_WINDOW_FWD
+typedef struct Window Window;   /* opaque: the object window.c defines */
+#endif /* APP_WINDOW_FWD */
+
+
 /* --------------------------------------------------------------------------
    ui_menu.c - the right-click menu.
 
@@ -40,7 +46,7 @@
 /* A menu instance: the popup it holds, the font its entries are lettered in and
    the window the popup is tracked on. */
 typedef struct UIMenu {
-    HWND  _owner_window;        /* [1..1] [const] the window the popup is tracked on */
+    Window* _owner_window;      /* [1..1] [const] the window the popup is tracked on */
     HMENU _shortcut_menu;       /* [0..1] [owned] the popup, rebuilt as the state changes */
     HFONT _entry_font;          /* [0..1] [owned] the font the entries are lettered in */
     int   _entry_font_size;     /* [valid_if(_entry_font != NULL)] the size that font was made for */
@@ -51,7 +57,7 @@ typedef struct UIMenu {
 
 /* Prepare the menu the caller supplies: it belongs to `owner_window` and comes
    up with the shortcut menu for the state right now. */
-void ui_menu_init(UIMenu* menu, HWND owner_window);
+void ui_menu_init(UIMenu* menu, Window* owner_window);
 
 /* Release the popup and the font; the storage belongs to the caller. */
 void ui_menu_fini(UIMenu* menu);

@@ -297,7 +297,7 @@ static void t3_1_magic_table(void)
 
 /* --------------------------------------------------- T3.2 header vs extension */
 
-static void t3_2_header_beats_extension(void)
+static void t3_2_header_beats_extension_body(Window* win)
 {
 
     unsigned char head[MEDIATYPE_HEAD_BYTES];
@@ -362,6 +362,17 @@ static void t3_2_header_beats_extension(void)
     expect(detail_contains(&p, "plain text"),
            "the description does not name the text rule: %s", mediatype_error_text(&p));
     mediatype_probe_free(&p);
+}
+
+static void t3_2_header_beats_extension(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t3_2_header_beats_extension_body(win);
+    window_destroy(win);
 }
 
 /* -------------------------------------------------------------- T3.3 unknown */

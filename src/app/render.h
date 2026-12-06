@@ -10,6 +10,12 @@
 #include "split.h"      /* MediaSplit */
 #include "textview.h"   /* TextView */
 
+#ifndef APP_WINDOW_FWD
+#define APP_WINDOW_FWD
+typedef struct Window Window;   /* opaque: the object window.c defines */
+#endif /* APP_WINDOW_FWD */
+
+
 /* --------------------------------------------------------------------------
    render.c - flicker-free rendering pipeline.
 
@@ -22,8 +28,9 @@
 
    A pipeline is an object: the caller owns its storage, render_init() fills it
    and render_fini() empties it, and every call works on that instance - so any
-   number of pipelines can live in one process. window.c owns the pipeline of
-   its window and hands it out with window_render().
+   number of pipelines can live in one process. window.c owns the pipeline of its window, hands it out with window_render(),
+   and the instance keeps that window: the bar, the view order and the client area
+   it composites are read through it.
 
    Every member of Render is private to render.c.
    -------------------------------------------------------------------------- */
@@ -39,7 +46,8 @@
    composes, the text font the composite lettering uses and the counters that
    make "exactly one render pass" an assertion. */
 typedef struct Render {
-    HBITMAP        _scene_bitmap;            /* [0..1] [owned] the off-screen world DIB (BGRA) */
+    Window*        _owner_window;          /* [1..1] [const] the window this pipeline paints into */
+    HBITMAP        _scene_bitmap;          /* [0..1] [owned] the off-screen world DIB (BGRA) */
     unsigned char* _scene_bits;              /* [0..<_world_width * _world_height * 4>] pixels of _scene_bitmap */
     HDC            _scene_dc;                /* [0..1] [owned] memory DC selecting _scene_bitmap */
     int            _viewport_width;          /* client width the buffer was built for, 0 without one */
@@ -65,7 +73,7 @@ typedef struct Render {
 /* Build this pipeline for the window it belongs to: its buffers come up at the
    current client size and its pipeline is prepared for the window's view order.
    false when the buffer cannot be created; the reason is then in util_last_error(). */
-bool render_init(Render* render);
+bool render_init(Render* render, Window* owner_window);
 void render_resize(Render* render, int w, int h);   /* client size change; no-op if <=0 */
 void render_fini(Render* render);                   /* release buffer, font, status text, pipeline */
 

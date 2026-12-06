@@ -27,24 +27,24 @@
 /* window_set_size() makes the client area exactly the requested size - the
    non-client border is measured, never assumed - and the composite buffer and
    the capture follow it. */
-static void t2_1_client_size(void)
+static void t2_1_client_size_body(Window* win)
 {
 
-    window_set_size(640, 480);
-    test_input_pump();
+    window_set_size(win, 640, 480);
+    test_input_pump(win);
 
     int cw = 0, ch = 0;
-    window_get_client_size(&cw, &ch);
+    window_get_client_size(win, &cw, &ch);
     expect(cw == 640 && ch == 480,
-           "window_set_size(640,480) produced a %dx%d client area", cw, ch);
+           "window_set_size(win, 640,480) produced a %dx%d client area", cw, ch);
 
     int bw = 0, bh = 0;
-    test_render_buffer_size(window_render(), &bw, &bh);
+    test_render_buffer_size(window_render(win), &bw, &bh);
     expect(bw == cw && bh == ch,
            "the composite buffer is %dx%d while the client area is %dx%d",
            bw, bh, cw, ch);
 
-    Frame* f = test_open_scene(640, 480);
+    Frame* f = test_open_scene(win, 640, 480);
     expect(f != NULL, "test_frame_capture failed: %s", util_last_error());
     if (f) {
         expect(f->w == 640 && f->h == 480,
@@ -53,26 +53,37 @@ static void t2_1_client_size(void)
     }
 
     /* Odd dimensions are not rounded: the client area is exact. */
-    window_set_size(331, 227);
-    test_input_pump();
-    window_get_client_size(&cw, &ch);
+    window_set_size(win, 331, 227);
+    test_input_pump(win);
+    window_get_client_size(win, &cw, &ch);
     expect(cw == 331 && ch == 227, "a 331x227 request gave %dx%d", cw, ch);
 
     /* Degenerate requests are clamped: the smallest client area Windows
        accepts is painted. */
-    window_set_size(0, -8);
-    test_input_pump();
-    window_get_client_size(&cw, &ch);
+    window_set_size(win, 0, -8);
+    test_input_pump(win);
+    window_get_client_size(win, &cw, &ch);
     expect(cw >= 1 && ch >= 1, "a 0x-8 request gave %dx%d", cw, ch);
 
-    test_close_scene(NULL);
+    test_close_scene(win, NULL);
+}
+
+static void t2_1_client_size(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t2_1_client_size_body(win);
+    window_destroy(win);
 }
 
 /* --------------------------------------------------------------- T2.2 */
 
 /* With no media loaded every pixel that is not the control-bar band is the
    configured display background, pixel for pixel. */
-static void t2_2_background_colour(void)
+static void t2_2_background_colour_body(Window* win)
 {
 
     const int dr = 0x12, dg = 0x34, db = 0x56;
@@ -83,10 +94,10 @@ static void t2_2_background_colour(void)
     expect(test_config_set_colour("bar-background", br, bg, bb),
            "the control bar colour could not be set");
 
-    Frame* f = test_open_scene(512, 384);
-    if (!f) { test_close_scene(NULL); return; }
+    Frame* f = test_open_scene(win, 512, 384);
+    if (!f) { test_close_scene(win, NULL); return; }
 
-    int band_top = ui_bar_band_top(window_bar(), f->h);
+    int band_top = ui_bar_band_top(window_bar(win), f->h);
     expect(band_top > 0, "the control bar covers no rows of a 384-row client area");
 
     int mid = f->w / 2;
@@ -104,27 +115,38 @@ static void t2_2_background_colour(void)
     expect_region_is(f, mid, band_top, mid, band_top, br, bg, bb, 255,
                      "the first row of the band is not the bar colour");
 
-    test_close_scene(f);
+    test_close_scene(win, f);
+}
+
+static void t2_2_background_colour(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t2_2_background_colour_body(win);
+    window_destroy(win);
 }
 
 /* --------------------------------------------------------------- T2.3 */
 
 /* A redraw of an unchanged scene is bit-identical, and a composed scene only
    reaches the window when render_commit() blits it. */
-static void t2_3_no_flicker(void)
+static void t2_3_no_flicker_body(Window* win)
 {
 
-    Frame* before = test_open_scene(600, 400);
-    if (!before) { test_close_scene(NULL); return; }
+    Frame* before = test_open_scene(win, 600, 400);
+    if (!before) { test_close_scene(win, NULL); return; }
 
-    int passes_before = test_render_composite_count(window_render());
-    int commits_before = test_render_commit_count(window_render());
+    int passes_before = test_render_composite_count(window_render(win));
+    int commits_before = test_render_commit_count(window_render(win));
 
-    ui_invalidate(window_render());
-    ui_invalidate(window_render());
-    test_input_pump();
+    ui_invalidate(window_render(win));
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
 
-    Frame* after = test_frame_capture(window_render());
+    Frame* after = test_frame_capture(win, window_render(win));
     expect(after != NULL, "the second capture failed: %s", util_last_error());
     if (after) {
         expect(after->w == before->w && after->h == before->h,
@@ -137,31 +159,42 @@ static void t2_3_no_flicker(void)
         test_frame_free(after);
     }
 
-    expect(test_render_composite_count(window_render()) - passes_before == 2,
+    expect(test_render_composite_count(window_render(win)) - passes_before == 2,
            "two ui_invalidate() calls produced %d render passes",
-           test_render_composite_count(window_render()) - passes_before);
-    expect(test_render_commit_count(window_render()) - commits_before == 2,
+           test_render_composite_count(window_render(win)) - passes_before);
+    expect(test_render_commit_count(window_render(win)) - commits_before == 2,
            "two ui_invalidate() calls produced %d commits",
-           test_render_commit_count(window_render()) - commits_before);
+           test_render_commit_count(window_render(win)) - commits_before);
 
     /* The composed scene reaches the window only when it is committed. */
     test_config_set_colour("display-background", 0xFF, 0x00, 0x00);
-    render_stage(window_render());
-    expect(test_render_pending(window_render()), "render_stage() did not leave a scene to publish");
+    render_stage(window_render(win));
+    expect(test_render_pending(window_render(win)), "render_stage() did not leave a scene to publish");
 
-    render_commit(window_render());
-    expect(!test_render_pending(window_render()), "render_commit() left the composed scene pending");
+    render_commit(window_render(win));
+    expect(!test_render_pending(window_render(win)), "render_commit() left the composed scene pending");
 
-    Frame* published = test_frame_capture(window_render());
+    Frame* published = test_frame_capture(win, window_render(win));
     if (published) {
         expect_region_is(published, 0, 0, published->w - 1,
-                         ui_bar_band_top(window_bar(), published->h) - 1, 0xFF, 0x00, 0x00, 255,
+                         ui_bar_band_top(window_bar(win), published->h) - 1, 0xFF, 0x00, 0x00, 255,
                          "the committed scene did not appear on screen");
         test_frame_free(published);
     }
 
     test_frame_free(before);
-    test_close_scene(NULL);
+    test_close_scene(win, NULL);
+}
+
+static void t2_3_no_flicker(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t2_3_no_flicker_body(win);
+    window_destroy(win);
 }
 
 /* --------------------------------------------------------------- T2.4 */
@@ -169,41 +202,41 @@ static void t2_3_no_flicker(void)
 /* Fullscreen removes the control bar: its rows become plain display
    background, the button is gone, and ESC brings it back - unless the config
    says fullscreen may keep the bar. */
-static void t2_4_fullscreen_hides_bar(void)
+static void t2_4_fullscreen_hides_bar_body(Window* win)
 {
 
-    Frame* normal = test_open_scene(700, 500);
-    if (!normal) { test_close_scene(NULL); return; }
+    Frame* normal = test_open_scene(win, 700, 500);
+    if (!normal) { test_close_scene(win, NULL); return; }
 
     int cw, ch;
-    window_get_client_size(&cw, &ch);
-    int band_top = ui_bar_band_top(window_bar(), ch);
-    expect(band_top > 0 && ui_bar_is_visible(window_bar()), "the bar is not visible before fullscreen");
+    window_get_client_size(win, &cw, &ch);
+    int band_top = ui_bar_band_top(window_bar(win), ch);
+    expect(band_top > 0 && ui_bar_is_visible(window_bar(win)), "the bar is not visible before fullscreen");
 
     expect_region_is(normal, 0, ch - 1, cw - 1, ch - 1,
                      config()->bar_bg[0], config()->bar_bg[1], config()->bar_bg[2], 255,
                      "the bottom row of the window is not the control-bar band");
 
-    HWND btn = ui_bar_control(window_bar(), SLOT_FULLSCREEN);
+    HWND btn = ui_bar_control(window_bar(win), SLOT_FULLSCREEN);
     expect(btn != NULL, "the fullscreen control does not exist");
     expect(test_control_shown(btn), "the fullscreen control is hidden while the bar is shown");
     test_frame_free(normal);
 
-    test_ui_click_button(ui_bar_control(window_bar(), SLOT_FULLSCREEN));
-    expect(window_is_fullscreen(), "clicking the Fullscreen button did not enter fullscreen");
+    test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_FULLSCREEN));
+    expect(window_is_fullscreen(win), "clicking the Fullscreen button did not enter fullscreen");
 
     int mw, mh;
-    window_monitor_size(&mw, &mh);
-    window_get_client_size(&cw, &ch);
+    window_monitor_size(win, &mw, &mh);
+    window_get_client_size(win, &cw, &ch);
     expect(cw == mw && ch == mh, "fullscreen client area is %dx%d, the monitor is %dx%d",
            cw, ch, mw, mh);
 
-    expect(!ui_bar_is_visible(window_bar()), "the control bar survived fullscreen");
-    expect(ui_bar_height(window_bar()) == 0, "the bar reports a height of %d in fullscreen",
-           ui_bar_height(window_bar()));
+    expect(!ui_bar_is_visible(window_bar(win)), "the control bar survived fullscreen");
+    expect(ui_bar_height(window_bar(win)) == 0, "the bar reports a height of %d in fullscreen",
+           ui_bar_height(window_bar(win)));
     expect(btn && !test_control_shown(btn), "the fullscreen button is still shown in fullscreen");
 
-    Frame* fs = test_frame_capture(window_render());
+    Frame* fs = test_frame_capture(win, window_render(win));
     if (fs) {
         expect_region_is(fs, 0, ch - 1, cw - 1, ch - 1,
                          config()->display_bg[0], config()->display_bg[1],
@@ -216,13 +249,13 @@ static void t2_4_fullscreen_hides_bar(void)
         test_frame_free(fs);
     }
 
-    test_ui_send_key(VK_ESCAPE);
-    expect(!window_is_fullscreen(), "ESC did not leave fullscreen");
-    expect(ui_bar_is_visible(window_bar()), "the control bar did not come back after ESC");
+    test_ui_send_key(win, VK_ESCAPE);
+    expect(!window_is_fullscreen(win), "ESC did not leave fullscreen");
+    expect(ui_bar_is_visible(window_bar(win)), "the control bar did not come back after ESC");
 
-    Frame* back = test_frame_capture(window_render());
+    Frame* back = test_frame_capture(win, window_render(win));
     if (back) {
-        int back_band = ui_bar_band_top(window_bar(), back->h);
+        int back_band = ui_bar_band_top(window_bar(win), back->h);
         expect(back_band > 0, "the bar band is missing after leaving fullscreen");
         expect_region_is(back, 0, back_band, back->w - 1, back->h - 1,
                          config()->bar_bg[0], config()->bar_bg[1],
@@ -233,26 +266,37 @@ static void t2_4_fullscreen_hides_bar(void)
 
     /* Config override: fullscreen keeps the bar when asked to. */
     test_config_set_bool("fullscreen-hides-bar", false);
-    ui_invalidate(window_render());
-    window_set_fullscreen(true);
-    test_input_pump();
-    expect(ui_bar_is_visible(window_bar()),
+    ui_invalidate(window_render(win));
+    window_set_fullscreen(win, true);
+    test_input_pump(win);
+    expect(ui_bar_is_visible(window_bar(win)),
            "the bar was hidden in fullscreen although fullscreen-hides-bar is false");
-    window_set_fullscreen(false);
-    test_input_pump();
-    expect(!window_is_fullscreen(), "the window did not return from fullscreen");
+    window_set_fullscreen(win, false);
+    test_input_pump(win);
+    expect(!window_is_fullscreen(win), "the window did not return from fullscreen");
 
-    test_close_scene(NULL);
+    test_close_scene(win, NULL);
+}
+
+static void t2_4_fullscreen_hides_bar(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t2_4_fullscreen_hides_bar_body(win);
+    window_destroy(win);
 }
 
 /* --------------------------------------------------------------- T5 (T2.5) */
 
 /* Every control-bar dimension is the logical config value scaled by the
    window's actual DPI, and the real child-window geometry matches it. */
-static void t2_5_dpi_scaling(void)
+static void t2_5_dpi_scaling_body(Window* win)
 {
 
-    UINT dpi = window_dpi();
+    UINT dpi = window_dpi(win);
     expect(dpi >= 96, "the window reports a DPI of %u", (unsigned)dpi);
 
     expect(dpi_scale(100, 96)  == 100, "100 logical px at 96 dpi scaled to %d",
@@ -266,45 +310,45 @@ static void t2_5_dpi_scaling(void)
 
     /* Logical size: the band and its controls scale with the DPI together, so
        every control keeps its configured width at any display scale. */
-    test_window_set_size_logical(1200, 600);
-    ui_invalidate(window_render());
-    test_input_pump();
+    test_window_set_size_logical(win, 1200, 600);
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
 
     int want_bar = dpi_scale(config()->bar_height, dpi);
-    expect(ui_bar_height(window_bar()) == want_bar,
+    expect(ui_bar_height(window_bar(win)) == want_bar,
            "the bar is %d device px, config bar-height %d scaled by DPI %u is %d",
-           ui_bar_height(window_bar()), config()->bar_height, (unsigned)dpi, want_bar);
+           ui_bar_height(window_bar(win)), config()->bar_height, (unsigned)dpi, want_bar);
 
     /* Doubling the logical value doubles the device geometry exactly. */
     int doubled = config()->bar_height * 2;
     config_set_int("bar-height", doubled);
-    ui_invalidate(window_render());
-    expect(ui_bar_height(window_bar()) == dpi_scale(doubled, dpi),
+    ui_invalidate(window_render(win));
+    expect(ui_bar_height(window_bar(win)) == dpi_scale(doubled, dpi),
            "bar-height %d gives %d device px at DPI %u",
-           doubled, ui_bar_height(window_bar()), (unsigned)dpi);
+           doubled, ui_bar_height(window_bar(win)), (unsigned)dpi);
     config_reset();
 
     /* The leftmost control of the band carries the geometry: it sits at the
        padding, at the configured size, centred in the band. */
     BarSlot first = SLOT_COUNT;
     for (BarSlot i = 0; i < SLOT_COUNT; ++i)
-        if (test_ui_bar_control_shown(window_bar(), i)) { first = i; break; }
+        if (test_ui_bar_control_shown(window_bar(win), i)) { first = i; break; }
 
-    HWND btn = first < SLOT_COUNT ? ui_bar_control(window_bar(), first) : NULL;
+    HWND btn = first < SLOT_COUNT ? ui_bar_control(window_bar(win), first) : NULL;
     expect(btn != NULL, "there is no control to measure");
     if (btn) {
-        ui_invalidate(window_render());
+        ui_invalidate(window_render(win));
 
         RECT br;
         GetWindowRect(btn, &br);
         POINT o = { 0, 0 };
-        ClientToScreen(window_handle(), &o);   /* child rects come back in screen coords */
+        ClientToScreen(window_handle(win), &o);   /* child rects come back in screen coords */
 
         RECT cl;
-        GetClientRect(window_handle(), &cl);
+        GetClientRect(window_handle(win), &cl);
         int client_h = cl.bottom - cl.top;
-        int band_top = ui_bar_band_top(window_bar(), client_h);
-        int band_h   = ui_bar_band_height(window_bar(), client_h);
+        int band_top = ui_bar_band_top(window_bar(win), client_h);
+        int band_h   = ui_bar_band_height(window_bar(win), client_h);
         int bw = dpi_scale(config()->button_w, dpi);
         int bh = dpi_scale(config()->button_h, dpi);
         int pad = dpi_scale(config()->bar_pad, dpi);
@@ -329,54 +373,65 @@ static void t2_5_dpi_scaling(void)
         /* bar-height is normalized to button-height + 2*bar-pad, so the band
            always fits its controls; only a client area smaller than the band
            can clamp it away. */
-        window_set_size(600, 20);
-        ui_invalidate(window_render());
-        test_input_pump();
-        int clamp_band = ui_bar_band_height(window_bar(), 20);
+        window_set_size(win, 600, 20);
+        ui_invalidate(window_render(win));
+        test_input_pump(win);
+        int clamp_band = ui_bar_band_height(window_bar(win), 20);
         expect(clamp_band == 20, "a 20-row client area leaves a %d-row band", clamp_band);
         expect(!test_control_shown(btn), "a %d-row band still shows a %d px control",
                clamp_band, bh);
 
-        window_set_size(600, 400);
-        ui_invalidate(window_render());
+        window_set_size(win, 600, 400);
+        ui_invalidate(window_render(win));
         expect(test_control_shown(btn), "the control stayed hidden after the window grew back");
     }
 
-    test_close_scene(NULL);
+    test_close_scene(win, NULL);
+}
+
+static void t2_5_dpi_scaling(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t2_5_dpi_scaling_body(win);
+    window_destroy(win);
 }
 
 /* --------------------------------------------------------------- T2.6 */
 
 /* A resize is answered by exactly one render pass, and the new capture shows
    the control bar at the bottom of the new geometry. */
-static void t2_6_resize_reactivity(void)
+static void t2_6_resize_reactivity_body(Window* win)
 {
-    render_set_status_text(window_render(), NULL);
+    render_set_status_text(window_render(win), NULL);
 
-    window_set_size(640, 480);
-    test_input_pump();
+    window_set_size(win, 640, 480);
+    test_input_pump(win);
 
-    int passes_before = test_render_composite_count(window_render());
-    int commits_before = test_render_commit_count(window_render());
+    int passes_before = test_render_composite_count(window_render(win));
+    int commits_before = test_render_commit_count(window_render(win));
 
-    window_set_size(500, 300);
-    test_input_pump();
+    window_set_size(win, 500, 300);
+    test_input_pump(win);
 
     int cw, ch;
-    window_get_client_size(&cw, &ch);
+    window_get_client_size(win, &cw, &ch);
     expect(cw == 500 && ch == 300, "the client area is %dx%d after a resize to 500x300",
            cw, ch);
 
-    int passes = test_render_composite_count(window_render()) - passes_before;
-    int commits = test_render_commit_count(window_render()) - commits_before;
+    int passes = test_render_composite_count(window_render(win)) - passes_before;
+    int commits = test_render_commit_count(window_render(win)) - commits_before;
     expect(passes == 1, "the resize triggered %d render passes, expected exactly 1",
            passes);
     expect(commits == 1, "the resize published %d frames, expected exactly 1", commits);
 
-    Frame* f = test_frame_capture(window_render());
+    Frame* f = test_frame_capture(win, window_render(win));
     if (f) {
-        int band_top = ui_bar_band_top(window_bar(), f->h);
-        expect(band_top == f->h - ui_bar_height(window_bar()),
+        int band_top = ui_bar_band_top(window_bar(win), f->h);
+        expect(band_top == f->h - ui_bar_height(window_bar(win)),
                "the bar band starts at row %d in a %d-row window", band_top, f->h);
         expect_region_is(f, 0, 0, f->w - 1, band_top - 1,
                          config()->display_bg[0], config()->display_bg[1],
@@ -390,12 +445,23 @@ static void t2_6_resize_reactivity(void)
     }
 
     /* Resizing to the same size is a no-op: no extra pass, no damage. */
-    window_set_size(500, 300);
-    test_input_pump();
-    expect(test_render_composite_count(window_render()) == passes_before + 1,
+    window_set_size(win, 500, 300);
+    test_input_pump(win);
+    expect(test_render_composite_count(window_render(win)) == passes_before + 1,
            "resizing to the same size added render passes");
 
-    test_close_scene(NULL);
+    test_close_scene(win, NULL);
+}
+
+static void t2_6_resize_reactivity(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t2_6_resize_reactivity_body(win);
+    window_destroy(win);
 }
 
 /* --------------------------------------------------------------- T2.7 */
@@ -403,32 +469,32 @@ static void t2_6_resize_reactivity(void)
 /* Degenerate sizes: the smallest window Windows will draw and a window far
    bigger than the monitor. Both must render without crashing, and the band
    must clamp instead of spilling outside the client area. */
-static void t2_7_degenerate_sizes(void)
+static void t2_7_degenerate_sizes_body(Window* win)
 {
-    render_set_status_text(window_render(), NULL);
+    render_set_status_text(window_render(win), NULL);
 
     /* ---- the minimum geometry the OS accepts ---------------------------- */
-    window_set_size(1, 1);
-    test_input_pump();
+    window_set_size(win, 1, 1);
+    test_input_pump(win);
 
     int cw = 0, ch = 0;
-    window_get_client_size(&cw, &ch);
+    window_get_client_size(win, &cw, &ch);
     expect(cw >= 1 && ch >= 1, "the smallest window the OS accepted is %dx%d", cw, ch);
 
     int bw = 0, bh = 0;
-    test_render_buffer_size(window_render(), &bw, &bh);
+    test_render_buffer_size(window_render(win), &bw, &bh);
     expect(bw == cw && bh == ch,
            "the composite buffers are %dx%d for a %dx%d client area", bw, bh, cw, ch);
 
-    int band = ui_bar_band_height(window_bar(), ch);
-    int want_band = ui_bar_height(window_bar());
+    int band = ui_bar_band_height(window_bar(win), ch);
+    int want_band = ui_bar_height(window_bar(win));
     if (want_band > ch) want_band = ch;
     expect(band == want_band, "the band is %d rows in a %d-row client area", band, ch);
-    expect(ui_bar_band_top(window_bar(), ch) == ch - band,
+    expect(ui_bar_band_top(window_bar(win), ch) == ch - band,
            "the clamped band starts at row %d, expected %d",
-           ui_bar_band_top(window_bar(), ch), ch - band);
+           ui_bar_band_top(window_bar(win), ch), ch - band);
 
-    Frame* tiny = test_frame_capture(window_render());
+    Frame* tiny = test_frame_capture(win, window_render(win));
     expect(tiny != NULL, "capturing the smallest window failed: %s", util_last_error());
     if (tiny) {
         expect(tiny->w == cw && tiny->h == ch, "the tiny capture is %dx%d, expected %dx%d",
@@ -447,25 +513,25 @@ static void t2_7_degenerate_sizes(void)
         test_frame_free(tiny);
     }
 
-    HWND btn = ui_bar_control(window_bar(), SLOT_FULLSCREEN);
+    HWND btn = ui_bar_control(window_bar(win), SLOT_FULLSCREEN);
     expect(!test_control_shown(btn),
           "a control that cannot fit inside a %d-row band is still shown", band);
 
     /* ---- a window far larger than the monitor ---------------------------- */
-    window_set_size(3000, 3000);
-    test_input_pump();
-    window_get_client_size(&cw, &ch);
+    window_set_size(win, 3000, 3000);
+    test_input_pump(win);
+    window_get_client_size(win, &cw, &ch);
     expect(cw >= 1 && ch >= 1, "the oversized request gave a %dx%d client area", cw, ch);
 
-    test_render_buffer_size(window_render(), &bw, &bh);
+    test_render_buffer_size(window_render(win), &bw, &bh);
     expect(bw == cw && bh == ch,
            "the composite buffers are %dx%d for the oversized %dx%d client area",
            bw, bh, cw, ch);
 
-    Frame* big = test_frame_capture(window_render());
+    Frame* big = test_frame_capture(win, window_render(win));
     expect(big != NULL, "capturing the oversized window failed: %s", util_last_error());
     if (big) {
-        int big_band = ui_bar_band_top(window_bar(), big->h);
+        int big_band = ui_bar_band_top(window_bar(win), big->h);
         expect(big_band > 0, "the oversized window has no control-bar band");
         expect_region_is(big, 0, 0, big->w - 1, big_band - 1,
                          config()->display_bg[0], config()->display_bg[1],
@@ -480,33 +546,44 @@ static void t2_7_degenerate_sizes(void)
 
     /* The buffers are heap allocated, so a size no window can have is still
        composable: render_resize() does not cap it. */
-    render_resize(window_render(), 3000, 3000);
-    render_stage(window_render());
-    render_commit(window_render());
-    test_render_buffer_size(window_render(), &bw, &bh);
+    render_resize(window_render(win), 3000, 3000);
+    render_stage(window_render(win));
+    render_commit(window_render(win));
+    test_render_buffer_size(window_render(win), &bw, &bh);
     expect(bw == 3000 && bh == 3000, "render_resize(3000,3000) produced %dx%d buffers",
            bw, bh);
 
-    ui_invalidate(window_render());   /* back to the real client size */
-    test_close_scene(NULL);
+    ui_invalidate(window_render(win));   /* back to the real client size */
+    test_close_scene(win, NULL);
+}
+
+static void t2_7_degenerate_sizes(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t2_7_degenerate_sizes_body(win);
+    window_destroy(win);
 }
 
 /* --------------------------------------------------------------- T2.8 */
 
 /* The three control-bar visibility modes, and the media kind the
    "video+animation" mode keys on. */
-static void t2_8_bar_visibility_modes(void)
+static void t2_8_bar_visibility_modes_body(Window* win)
 {
 
-    Frame* f = test_open_scene(400, 300);
-    if (!f) { test_close_scene(NULL); return; }
+    Frame* f = test_open_scene(win, 400, 300);
+    if (!f) { test_close_scene(win, NULL); return; }
 
     expect(config_set("control-bar-visibility", "never"),
            "the visibility mode could not be set to never");
-    ui_invalidate(window_render());
-    expect(ui_bar_height(window_bar()) == 0, "'never' leaves a bar height of %d", ui_bar_height(window_bar()));
+    ui_invalidate(window_render(win));
+    expect(ui_bar_height(window_bar(win)) == 0, "'never' leaves a bar height of %d", ui_bar_height(window_bar(win)));
 
-    Frame* none = test_frame_capture(window_render());
+    Frame* none = test_frame_capture(win, window_render(win));
     if (none) {
         expect_region_is(none, 0, 0, none->w - 1, none->h - 1,
                          config()->display_bg[0], config()->display_bg[1],
@@ -514,19 +591,19 @@ static void t2_8_bar_visibility_modes(void)
                          "'never' still paints a control-bar band");
         test_frame_free(none);
     }
-    HWND btn = ui_bar_control(window_bar(), SLOT_FULLSCREEN);
+    HWND btn = ui_bar_control(window_bar(win), SLOT_FULLSCREEN);
     expect(!test_control_shown(btn), "'never' leaves the bar controls shown");
 
     test_frame_free(f);
 
     config_set("control-bar-visibility", "always");
-    ui_invalidate(window_render());
-    expect(ui_bar_height(window_bar()) == dpi_scale(config()->bar_height, window_dpi()),
+    ui_invalidate(window_render(win));
+    expect(ui_bar_height(window_bar(win)) == dpi_scale(config()->bar_height, window_dpi(win)),
            "'always' hides the bar even though nothing else asks for it");
 
-    Frame* yes = test_frame_capture(window_render());
+    Frame* yes = test_frame_capture(win, window_render(win));
     if (yes) {
-        int band = ui_bar_band_top(window_bar(), yes->h);
+        int band = ui_bar_band_top(window_bar(win), yes->h);
         expect(band > 0, "'always' paints no control-bar band");
         expect_region_is(yes, 0, band, yes->w - 1, yes->h - 1,
                          config()->bar_bg[0], config()->bar_bg[1],
@@ -540,23 +617,34 @@ static void t2_8_bar_visibility_modes(void)
        animation shows it; with nothing loaded the bar is the window shell. */
     config_set("control-bar-visibility", "video+animation");
 
-    Frame* still = test_scene("seed8.png", 400, 300);
-    expect(media_item_present(render_media(window_render())), "the still image is not on screen");
-    expect(!media_is_animated(render_media(window_render())), "a still image is treated as animated");
-    expect(ui_bar_height(window_bar()) == 0, "a still image still gets a control bar");
+    Frame* still = test_scene(win, "seed8.png", 400, 300);
+    expect(media_item_present(render_media(window_render(win))), "the still image is not on screen");
+    expect(!media_is_animated(render_media(window_render(win))), "a still image is treated as animated");
+    expect(ui_bar_height(window_bar(win)) == 0, "a still image still gets a control bar");
     test_frame_free(still);
 
-    Frame* anim = test_scene("anim4.gif", 400, 300);
-    expect(media_is_animated(render_media(window_render())), "anim4.gif is not treated as animated");
-    expect(ui_bar_height(window_bar()) > 0, "an animation has no control bar");
+    Frame* anim = test_scene(win, "anim4.gif", 400, 300);
+    expect(media_is_animated(render_media(window_render(win))), "anim4.gif is not treated as animated");
+    expect(ui_bar_height(window_bar(win)) > 0, "an animation has no control bar");
     test_frame_free(anim);
 
-    test_media_clear(render_media(window_render()));
-    ui_invalidate(window_render());
-    expect(!media_item_present(render_media(window_render())), "clearing the item left it on screen");
-    expect(ui_bar_height(window_bar()) > 0, "with no media the bar disappeared");
+    test_media_clear(render_media(window_render(win)));
+    ui_invalidate(window_render(win));
+    expect(!media_item_present(render_media(window_render(win))), "clearing the item left it on screen");
+    expect(ui_bar_height(window_bar(win)) > 0, "with no media the bar disappeared");
 
-    test_close_scene(NULL);
+    test_close_scene(win, NULL);
+}
+
+static void t2_8_bar_visibility_modes(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t2_8_bar_visibility_modes_body(win);
+    window_destroy(win);
 }
 
 /* --------------------------------------------------------------- T2.9 */
@@ -564,7 +652,7 @@ static void t2_8_bar_visibility_modes(void)
 /* The status text belongs to the media area, not to the bar: it is painted when
    the bar is there, when the bar is switched off, and in fullscreen - and
    nowhere when there is no status text. */
-static void t2_9_status_text_in_media_area(void)
+static void t2_9_status_text_in_media_area_body(Window* win)
 {
     const int dr = 0x10, dg = 0x20, db = 0x30;
     expect(test_config_set_colour("display-background", dr, dg, db),
@@ -574,15 +662,15 @@ static void t2_9_status_text_in_media_area(void)
     expect(test_config_set_colour("text-color", 0xFF, 0xFF, 0xFF),
            "the text colour could not be set");
 
-    window_set_size(600, 400);
-    render_set_status_text(window_render(), "no media loaded");
-    ui_invalidate(window_render());
-    test_input_pump();
+    window_set_size(win, 600, 400);
+    render_set_status_text(window_render(win), "no media loaded");
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
 
-    Frame* f = test_frame_capture(window_render());
-    if (!f) { test_close_scene(NULL); return; }
+    Frame* f = test_frame_capture(win, window_render(win));
+    if (!f) { test_close_scene(win, NULL); return; }
 
-    int band_top = ui_bar_band_top(window_bar(), f->h);
+    int band_top = ui_bar_band_top(window_bar(win), f->h);
     expect(band_top > 0, "the control bar is not painted in a 600x400 window");
 
     int left = 0, right = 0;
@@ -601,11 +689,11 @@ static void t2_9_status_text_in_media_area(void)
 
     /* With no bar at all the media area is the whole client area. */
     config_set("control-bar-visibility", "never");
-    ui_invalidate(window_render());
-    test_input_pump();
-    f = test_frame_capture(window_render());
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
+    f = test_frame_capture(win, window_render(win));
     if (f) {
-        expect(ui_bar_band_top(window_bar(), f->h) < 0, "'never' still reserves a control-bar band");
+        expect(ui_bar_band_top(window_bar(win), f->h) < 0, "'never' still reserves a control-bar band");
         ink = test_ink_extent(f, 0, f->h, &left, &right);
         expect(ink > 0, "the status text vanishes when the control bar is hidden");
         if (ink > 0)
@@ -618,134 +706,169 @@ static void t2_9_status_text_in_media_area(void)
     /* Fullscreen: the bar is gone, so the text fills the whole client area. */
     config_reset();
     test_config_set_colour("display-background", dr, dg, db);
-    window_set_fullscreen(true);
-    test_input_pump();
-    f = test_frame_capture(window_render());
+    window_set_fullscreen(win, true);
+    test_input_pump(win);
+    f = test_frame_capture(win, window_render(win));
     if (f) {
-        expect(ui_bar_band_top(window_bar(), f->h) < 0, "fullscreen still paints a control-bar band");
+        expect(ui_bar_band_top(window_bar(win), f->h) < 0, "fullscreen still paints a control-bar band");
         /* Scan only the middle rows: the text is centred vertically. */
         int mid = f->h / 2;
         ink = test_ink_extent(f, mid / 2, mid + f->h / 2, &left, &right);
         expect(ink > 0, "the status text is not painted in fullscreen");
         test_frame_free(f);
     }
-    window_set_fullscreen(false);
-    test_input_pump();
+    window_set_fullscreen(win, false);
+    test_input_pump(win);
 
     /* Nothing is painted when there is no status text. */
-    render_set_status_text(window_render(), NULL);
-    ui_invalidate(window_render());
-    test_input_pump();
-    f = test_frame_capture(window_render());
+    render_set_status_text(window_render(win), NULL);
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
+    f = test_frame_capture(win, window_render(win));
     if (f) {
-        band_top = ui_bar_band_top(window_bar(), f->h);
+        band_top = ui_bar_band_top(window_bar(win), f->h);
         expect(band_top > 0, "the control bar disappeared after leaving fullscreen");
         expect(test_ink_extent(f, 0, band_top, &left, &right) == 0,
                "rows of the media area are painted with no status text set");
         test_frame_free(f);
     }
 
-    test_close_scene(NULL);
+    test_close_scene(win, NULL);
+}
+
+static void t2_9_status_text_in_media_area(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t2_9_status_text_in_media_area_body(win);
+    window_destroy(win);
 }
 
 /* --------------------------------------------------------------- T2.10 */
 
 /* Fullscreen turns the bar's master switch off for the duration; leaving it
    must restore what was there before, not latch the bar off permanently. */
-static void t2_10_fullscreen_restores_master(void)
+static void t2_10_fullscreen_restores_master_body(Window* win)
 {
     config_set("control-bar-visibility", "video+animation");
 
     /* A still image: the media rule hides the bar, the master switch is on. */
-    Frame* still = test_scene("seed8.png", 600, 400);
+    Frame* still = test_scene(win, "seed8.png", 600, 400);
     test_frame_free(still);
-    window_set_size(600, 400);
-    ui_invalidate(window_render());
-    test_input_pump();
-    expect(!ui_bar_is_visible(window_bar()), "a still image shows the control bar");
-    expect(ui_bar_master_visible(window_bar()), "the bar master switch is already off");
+    window_set_size(win, 600, 400);
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
+    expect(!ui_bar_is_visible(window_bar(win)), "a still image shows the control bar");
+    expect(ui_bar_master_visible(window_bar(win)), "the bar master switch is already off");
 
-    window_set_fullscreen(true);
-    test_input_pump();
-    expect(!ui_bar_master_visible(window_bar()), "fullscreen did not switch the bar off");
+    window_set_fullscreen(win, true);
+    test_input_pump(win);
+    expect(!ui_bar_master_visible(window_bar(win)), "fullscreen did not switch the bar off");
 
-    window_set_fullscreen(false);
-    test_input_pump();
+    window_set_fullscreen(win, false);
+    test_input_pump(win);
 
-    expect(ui_bar_master_visible(window_bar()),
+    expect(ui_bar_master_visible(window_bar(win)),
            "leaving fullscreen left the bar master switch off: the bar can never return");
 
     /* The bar is available again as soon as the media rule allows it. */
-    Frame* anim = test_scene("anim4.gif", 600, 400);
+    Frame* anim = test_scene(win, "anim4.gif", 600, 400);
     test_frame_free(anim);
-    expect(ui_bar_is_visible(window_bar()), "the bar cannot come back after fullscreen");
-    HWND btn = ui_bar_control(window_bar(), SLOT_FULLSCREEN);
+    expect(ui_bar_is_visible(window_bar(win)), "the bar cannot come back after fullscreen");
+    HWND btn = ui_bar_control(window_bar(win), SLOT_FULLSCREEN);
     expect(test_control_shown(btn), "the bar is visible but its control is hidden");
 
-    test_close_scene(NULL);
+    test_close_scene(win, NULL);
+}
+
+static void t2_10_fullscreen_restores_master(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t2_10_fullscreen_restores_master_body(win);
+    window_destroy(win);
 }
 
 /* --------------------------------------------------------------- T2.11 */
 
-/* Controls of a closed window are gone: their ids survive, and a click on
-   them fails. */
+/* Closing the window takes its controls with it: the bar keeps their handles,
+   and a click on them fails. */
+static Window* t2_11_closed_window_controls_body(Window* win)
+{
+    window_set_size(win, 400, 300);
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
+
+    expect(test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_FULLSCREEN)), "clicking the fullscreen control was refused");
+    expect(window_is_fullscreen(win), "the fullscreen click did not enter fullscreen");
+    window_set_fullscreen(win, false);
+    test_input_pump(win);
+
+    window_request_close(win);
+    test_input_pump(win);
+
+    expect(window_handle(win) == NULL, "the window did not close");
+    HWND dead = ui_bar_control(window_bar(win), SLOT_FULLSCREEN);
+    expect(dead != NULL && !IsWindow(dead),
+           "a control of a closed window is still a live window");
+    expect(!test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_FULLSCREEN)),
+           "clicking a control of a closed window reported success");
+    expect(!window_is_fullscreen(win), "a stale control brought the window fullscreen");
+
+    /* The closed object is finished: a fresh one takes its place. */
+    window_destroy(win);
+    expect(win = window_create(NULL), "the window could not be recreated: %s", util_last_error());
+    test_input_pump(win);
+
+    HWND btn = ui_bar_control(window_bar(win), SLOT_FULLSCREEN);
+    expect(btn != NULL && IsWindow(btn), "the recreated window has no fullscreen control");
+    expect(test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_FULLSCREEN)), "the recreated control cannot be clicked");
+    expect(window_is_fullscreen(win), "the recreated control did not enter fullscreen");
+    window_set_fullscreen(win, false);
+    test_input_pump(win);
+
+    test_close_scene(win, NULL);
+    return win;
+}
+
 static void t2_11_closed_window_controls(void)
 {
-    window_set_size(400, 300);
-    ui_invalidate(window_render());
-    test_input_pump();
-
-    expect(test_ui_click_button(ui_bar_control(window_bar(), SLOT_FULLSCREEN)), "clicking the fullscreen control was refused");
-    expect(window_is_fullscreen(), "the fullscreen click did not enter fullscreen");
-    window_set_fullscreen(false);
-    test_input_pump();
-
-    window_close();
-    test_input_pump();
-
-    expect(ui_bar_control(window_bar(), SLOT_FULLSCREEN) == NULL,
-           "the handle of a control whose window is closed is still around");
-    expect(ui_bar_control(window_bar(), SLOT_FULLSCREEN) == NULL,
-           "the registry still holds a handle for a control whose window is closed");
-    expect(!test_ui_click_button(ui_bar_control(window_bar(), SLOT_FULLSCREEN)),
-           "clicking a control of a closed window reported success");
-    expect(!window_is_fullscreen(), "a stale control brought the window fullscreen");
-
-    expect(window_create(NULL), "the window could not be recreated: %s", util_last_error());
-    test_input_pump();
-
-    HWND btn = ui_bar_control(window_bar(), SLOT_FULLSCREEN);
-    expect(btn != NULL && IsWindow(btn), "the recreated window has no fullscreen control");
-    expect(test_ui_click_button(ui_bar_control(window_bar(), SLOT_FULLSCREEN)), "the recreated control cannot be clicked");
-    expect(window_is_fullscreen(), "the recreated control did not enter fullscreen");
-    window_set_fullscreen(false);
-    test_input_pump();
-
-    test_close_scene(NULL);
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    window_destroy(t2_11_closed_window_controls_body(win));
 }
 
 /* --------------------------------------------------------------- T2.16 */
 
 /* WM_DPICHANGED hands the app a rect for the new monitor. Applying it keeps the
    composite buffers and the capture in step with the client area. */
-static void t2_16_dpi_change_refits(void)
+static void t2_16_dpi_change_refits_body(Window* win)
 {
-    window_set_size(600, 400);
-    ui_invalidate(window_render());
-    test_input_pump();
+    window_set_size(win, 600, 400);
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
 
     RECT outer;
-    GetWindowRect(window_handle(), &outer);
+    GetWindowRect(window_handle(win), &outer);
     int w = outer.right - outer.left, h = outer.bottom - outer.top;
     RECT suggested = { outer.left + 37, outer.top + 21,
                        outer.left + 37 + w - 60, outer.top + 21 + h - 40 };
 
-    SendMessageW(window_handle(), WM_DPICHANGED,
-                 (WPARAM)GetDpiForWindow(window_handle()), (LPARAM)&suggested);
-    test_input_pump();
+    SendMessageW(window_handle(win), WM_DPICHANGED,
+                 (WPARAM)GetDpiForWindow(window_handle(win)), (LPARAM)&suggested);
+    test_input_pump(win);
 
     RECT now;
-    GetWindowRect(window_handle(), &now);
+    GetWindowRect(window_handle(win), &now);
     expect(now.left == suggested.left && now.top == suggested.top &&
            now.right == suggested.right && now.bottom == suggested.bottom,
            "WM_DPICHANGED was ignored: the window sits at (%d,%d)-(%d,%d), "
@@ -754,17 +877,17 @@ static void t2_16_dpi_change_refits(void)
            suggested.left, suggested.top, suggested.right, suggested.bottom);
 
     int cw = 0, ch = 0, bw = 0, bh = 0;
-    window_get_client_size(&cw, &ch);
-    test_render_buffer_size(window_render(), &bw, &bh);
+    window_get_client_size(win, &cw, &ch);
+    test_render_buffer_size(window_render(win), &bw, &bh);
     expect(bw == cw && bh == ch,
            "after the DPI change the buffers are %dx%d for a %dx%d client area",
            bw, bh, cw, ch);
 
-    Frame* f = test_frame_capture(window_render());
+    Frame* f = test_frame_capture(win, window_render(win));
     if (f) {
         expect(f->w == cw && f->h == ch, "the capture is %dx%d for a %dx%d client area",
                f->w, f->h, cw, ch);
-        int band_top = ui_bar_band_top(window_bar(), f->h);
+        int band_top = ui_bar_band_top(window_bar(win), f->h);
         expect(band_top > 0, "the control bar disappeared after the DPI change");
         expect_region_is(f, 0, band_top, f->w - 1, f->h - 1,
                          config()->bar_bg[0], config()->bar_bg[1], config()->bar_bg[2], 255,
@@ -772,7 +895,18 @@ static void t2_16_dpi_change_refits(void)
         test_frame_free(f);
     }
 
-    test_close_scene(NULL);
+    test_close_scene(win, NULL);
+}
+
+static void t2_16_dpi_change_refits(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t2_16_dpi_change_refits_body(win);
+    window_destroy(win);
 }
 
 /* --------------------------------------------------------------- T2.17 */
@@ -780,33 +914,30 @@ static void t2_16_dpi_change_refits(void)
 /* The title bar names the media the viewer is on - its basename, never the
    whole path - and the message the empty media area carries when nothing is
    displayed. */
-static void t2_17_title_names_the_item(void)
+static void t2_17_title_names_the_item_body(Window* win)
 {
     char* title;
 
     /* A window created on a file starts with that file's name. */
-    window_close();
-    expect(window_create("holiday.jpg"), "the window could not be recreated: %s",
-           util_last_error());
-    title = test_window_title();
+    title = test_window_title(win);
     expect(strcmp(title, "holiday.jpg") == 0,
            "a window opened on \"holiday.jpg\" is titled \"%s\"", title);
     free(title);
 
-    Frame* f = test_open_scene(600, 400);
+    Frame* f = test_open_scene(win, 600, 400);
 
     /* The item on screen takes over: its basename, never the whole path. */
     char* path = fixture_path("seed64.png");
-    expect(render_load(window_render(), path), "seed64.png could not be loaded: %s", util_last_error());
-    title = test_window_title();
+    expect(render_load(window_render(win), path), "seed64.png could not be loaded: %s", util_last_error());
+    title = test_window_title(win);
     expect(strcmp(title, "seed64.png") == 0,
            "the title reads \"%s\"; the item on screen is %s", title, path);
     free(title);
 
     /* A decode that fails still names the file it tried to read. */
     char* broken = fixture_path("empty.png");
-    expect(!render_load(window_render(), broken), "the empty fixture reported as loaded");
-    title = test_window_title();
+    expect(!render_load(window_render(win), broken), "the empty fixture reported as loaded");
+    title = test_window_title(win);
     expect(strcmp(title, "empty.png") == 0,
            "the title reads \"%s\" while the error view holds %s", title, broken);
     free(title);
@@ -814,21 +945,32 @@ static void t2_17_title_names_the_item(void)
     /* The media object is emptied while the pipeline still holds the item: the
        title keeps naming that item. Only a pipeline with no item gives way to the
        placeholder message. */
-    test_media_clear(render_media(window_render()));
-    title = test_window_title();
+    test_media_clear(render_media(window_render(win)));
+    title = test_window_title(win);
     expect(strcmp(title, "empty.png") == 0,
            "after test_media_clear(render_media()) the title reads \"%s\"", title);
     free(title);
 
-    render_clear_display(window_render());
-    title = test_window_title();
+    render_clear_display(window_render(win));
+    title = test_window_title(win);
     expect(strcmp(title, "no media loaded") == 0,
            "after render_clear_display() the title reads \"%s\"", title);
     free(title);
 
     free(path);
     free(broken);
-    test_close_scene(f);
+    test_close_scene(win, f);
+}
+
+static void t2_17_title_names_the_item(void)
+{
+    Window* win = window_create("holiday.jpg");
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t2_17_title_names_the_item_body(win);
+    window_destroy(win);
 }
 
 /* -------------------------------- T2.18 a view-order step keeps the title on the item */
@@ -837,7 +979,7 @@ static void t2_17_title_names_the_item(void)
    its pane until the one that replaces it is ready, and the object of a pane the new
    unit does not have is destroyed with it. Through all of that the title names the
    media the pipeline is on - the media of a split unit, never the .txt beside it. */
-static void t2_18_title_follows_a_view_order_step(void)
+static void t2_18_title_follows_a_view_order_step_body(Window* win)
 {
     char* first  = fixture_path("seed64.png");
     char* second = fixture_path("media100x50.ppm");
@@ -846,35 +988,46 @@ static void t2_18_title_follows_a_view_order_step(void)
     char* last   = fixture_path("seed8.png");
     const char* order[5] = { first, second, pair, pair_b, last };
     static const char* shown[4] = { "seed64.png", "media100x50.ppm", "pair.png", "seed8.png" };
-    Frame* f = test_open_scene(800, 600);
+    Frame* f = test_open_scene(win, 800, 600);
     char* title;
 
-    vo_seed(window_view_order(), order, 5, first);
-    expect(render_load(window_render(), first), "seed64.png could not be loaded: %s", util_last_error());
+    vo_seed(window_view_order(win), order, 5, first);
+    expect(render_load(window_render(win), first), "seed64.png could not be loaded: %s", util_last_error());
 
     /* One step at a time, including the composite that follows it. */
     for (int i = 0; i < 4; ++i) {
-        if (i) { test_ui_send_key(VK_RIGHT); test_input_pump(); }
-        expect(test_render_wait_idle(window_render(), 2000), "the step to %s never came to rest", shown[i]);
-        ui_invalidate(window_render());
-        title = test_window_title();
+        if (i) { test_ui_send_key(win, VK_RIGHT); test_input_pump(win); }
+        expect(test_render_wait_idle(window_render(win), 2000), "the step to %s never came to rest", shown[i]);
+        ui_invalidate(window_render(win));
+        title = test_window_title(win);
         expect(strcmp(title, shown[i]) == 0,
                "the title reads \"%s\" while the pipeline is on %s", title, shown[i]);
         free(title);
     }
 
     /* Back into a unit: the media pane holds pair.png, the title names it. */
-    test_ui_send_key(VK_LEFT);
-    test_input_pump();
-    expect(test_render_wait_idle(window_render(), 2000), "the step back never came to rest");
-    ui_invalidate(window_render());
-    title = test_window_title();
+    test_ui_send_key(win, VK_LEFT);
+    test_input_pump(win);
+    expect(test_render_wait_idle(window_render(win), 2000), "the step back never came to rest");
+    ui_invalidate(window_render(win));
+    title = test_window_title(win);
     expect(strcmp(title, "pair.png") == 0,
            "the title reads \"%s\" for the unit pair.png + pair.txt", title);
     free(title);
 
     free(first); free(second); free(pair); free(pair_b); free(last);
-    test_close_scene(f);
+    test_close_scene(win, f);
+}
+
+static void t2_18_title_follows_a_view_order_step(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t2_18_title_follows_a_view_order_step_body(win);
+    window_destroy(win);
 }
 
 const Test phase2_tests[] = {

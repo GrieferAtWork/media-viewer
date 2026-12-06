@@ -3,19 +3,20 @@
 A precision touchpad drives pan and zoom continuously, without steps. The raw HID
 reading lives in `src/app/touchpad.c`, the gesture maths in
 `src/app/touchpad_motion.c`. A gesture session is an object (`TouchpadMotion`,
-declared in `touchpad_motion.h`); it owns the pad it reads (`Touchpad`, declared
+declared in `touchpad_motion.h`); `touchpad_motion_init(session, window)` gives it the window
+it reports to, and it owns the pad it reads (`Touchpad`, declared
 in `touchpad.h`, with its hook and per-device state behind an opaque
 `TouchpadCtx` pointer). The window whose message loop receives the pad's reports
-owns the session and reaches it with `window_touchpad()`.
+owns the session and reaches it with `window_touchpad(win)`.
 
 ## The hook
 
 The hook follows the mouse pointer: a `WM_MOUSEMOVE` on the window opens it, a
-`WM_MOUSELEAVE` closes it, and `window_close()` releases the session with the
+`WM_MOUSELEAVE` closes it, and `window_destroy()` releases the session with the
 window. `TrackMouseEvent` with `TME_LEAVE` is armed on every move, so a pointer
 that walks out and stops still reports its exit.
 
-`touchpad_motion_open(session, hwnd)` registers `HID_USAGE_PAGE_DIGITIZER` /
+`touchpad_motion_open(session)` registers `HID_USAGE_PAGE_DIGITIZER` /
 `HID_USAGE_DIGITIZER_TOUCH_PAD` with `dwFlags = RIDEV_INPUTSINK` and
 `hwndTarget = hwnd`, so reports arrive whatever window has the focus;
 `touchpad_motion_close(session)` removes the registration with `RIDEV_REMOVE` and
@@ -27,7 +28,7 @@ pad reports. Every pad report arrives as `WM_INPUT` and goes to
 reports whether that session's pad is registered.
 
 A frame still only moves the view while the pointer is on the window with
-nothing stacked above it (`window_pointer_is_over()`).
+nothing stacked above it (`window_pointer_is_over(win)`).
 
 Pad input cannot be injected by the self-tests. `touchpad_motion.c` is exercised
 directly with hand-built frames (T7.37–T7.44, T7.66) and the hook state is driven
@@ -98,7 +99,7 @@ Any other finger count clears the pan accumulator and does nothing.
 
 **Pointer**: a frame is folded into the view only while the mouse pointer is on
 the window and nothing is stacked above it (`GetCursorPos` + `WindowFromPoint`,
-`window_pointer_is_over()`). Since the device is registered as an input sink,
+`window_pointer_is_over(win)`). Since the device is registered as an input sink,
 this check is what makes the pad behave like a mouse: the reports reach the app,
 but only the window under the pointer reacts. A frame arriving with the pointer
 elsewhere moves nothing, `touchpad_motion_gesture_active()` reports false, and

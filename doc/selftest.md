@@ -25,7 +25,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 ## Assertion notes
 
 - **T2.5** measures the geometry of the *leftmost* control of the band: the band
-  holds Prev, Next and Fullscreen, and the window is 1200x600, wide enough for
+  holds Prev, Next and Fullscreen, and the test window is 1200x600, wide enough for
   every control to keep its configured width.
 - **T2.5 / T7.17** both rely on the layout rule in `doc/rendering.md`: buttons are
   shrunk to fit a narrow band, never below 24 logical px, and controls are dropped

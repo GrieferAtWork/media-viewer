@@ -72,14 +72,14 @@ const char* selftest_media_dir(void);
    test_ink_extent(): how many pixels in rows y0..y1-1 differ from the display
    background, and which columns do they span? -1 on bad coordinates.
 */
-Frame*    test_open_scene(int w, int h);
-Frame*    test_scene(const char* fixture, int w, int h);
-Frame*    test_scene_logical(const char* fixture, int logical_w, int logical_h);
-void      test_close_scene(Frame* f);
-void      test_press(Command cmd, int times);
-MediaRect test_display_rect(void);
+Frame*    test_open_scene(Window* win, int w, int h);
+Frame*    test_scene(Window* win, const char* fixture, int w, int h);
+Frame*    test_scene_logical(Window* win, const char* fixture, int logical_w, int logical_h);
+void      test_close_scene(Window* win, Frame* f);
+void      test_press(Window* win, Command cmd, int times);
+MediaRect test_display_rect(Window* win);
 bool      test_control_shown(HWND h);
-char*     test_window_title(void);   /* title-bar text as UTF-8; caller frees it */
+char*     test_window_title(Window* win);   /* title-bar text as UTF-8; caller frees it */
 int       test_ink_extent(const Frame* f, int y0, int y1, int* left, int* right);
 
 #endif

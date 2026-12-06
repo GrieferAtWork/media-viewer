@@ -61,7 +61,8 @@ static unsigned char* view_bits(const Render* r)
 static void note_window_title(Render* r)
 {
     const char* media = split_side_a_path(&r->_pipeline);
-    window_set_title(media && media[0] ? path_basename(media) : NO_MEDIA_MESSAGE);
+    window_set_title(r->_owner_window,
+                       media && media[0] ? path_basename(media) : NO_MEDIA_MESSAGE);
 }
 
 Media* render_media(Render* r) { return split_shown_a(&r->_pipeline); }
@@ -100,7 +101,7 @@ void render_show(Render* r, const char* path)
    the step continues to the entry beyond it. */
 static const char* step_unit(Render* r, int delta)
 {
-    ViewOrder* order = window_view_order();
+    ViewOrder* order = window_view_order(r->_owner_window);
     int start = test_vo_index(order);
     const char* path = vo_move(order, delta);
 
@@ -167,7 +168,7 @@ static bool create_buffer(Render* r, int w, int h)
 {
     if (w <= 0 || h <= 0) return false;
 
-    HWND hwnd = window_handle();
+    HWND hwnd = window_handle(r->_owner_window);
     HDC  ref  = GetDC(hwnd);
 
     r->_viewport_width  = w;
@@ -202,7 +203,7 @@ static bool create_buffer(Render* r, int w, int h)
 static HFONT ensure_font(Render* r)
 {
     const Config* c = config();
-    int size = dpi_scale(c->font_size, window_dpi());
+    int size = dpi_scale(c->font_size, window_dpi(r->_owner_window));
     const char* name = c->font_name ? c->font_name : "Consolas";
 
     if (r->_text_font && r->_text_font_size == size && r->_text_font_name &&
@@ -236,14 +237,19 @@ HFONT render_text_font(Render* r)
    view order, its buffers come up at the current client size, and the first scene
    is composited and published before the call returns. false when the buffer cannot
    be created; the reason is then in util_last_error(). */
-bool render_init(Render* r)
+bool render_init(Render* r, Window* owner_window)
 {
+    if (!owner_window) {
+        util_set_error("a render pipeline needs a window");
+        return false;
+    }
     memset(r, 0, sizeof(*r));
+    r->_owner_window = owner_window;
 
-    split_init(&r->_pipeline, window_handle(), window_view_order());
+    split_init(&r->_pipeline, owner_window);
 
     int w, h;
-    window_get_client_size(&w, &h);
+    window_get_client_size(owner_window, &w, &h);
     if (!create_buffer(r, w, h)) return false;
 
     ensure_font(r);
@@ -320,7 +326,7 @@ void render_stage(Render* r)
     /* Control-bar band: clamped to the client area, so a degenerate window
        (1x1) still renders instead of drawing outside its buffer. */
 
-    int bar_top = ui_bar_composite_band(window_bar(), w, h);
+    int bar_top = ui_bar_composite_band(window_bar(r->_owner_window), w, h);
 
     /* The area above the band is the media pane: its pixels over the media
        background, or the display background with the error/placeholder text on
@@ -374,7 +380,7 @@ void render_commit(Render* r)
 {
     if (!r->_scene_pending || !r->_scene_bits) return;
 
-    HWND hwnd = window_handle();
+    HWND hwnd = window_handle(r->_owner_window);
     if (!hwnd) return;
 
     HDC dc = GetDC(hwnd);
@@ -457,16 +463,16 @@ void render_refine(Render* r)
 
 void ui_invalidate(Render* r)
 {
-    HWND hwnd = window_handle();
+    HWND hwnd = window_handle(r->_owner_window);
     if (!hwnd) return;
 
     int w, h;
-    window_get_client_size(&w, &h);
+    window_get_client_size(r->_owner_window, &w, &h);
     if (w != r->_viewport_width || h != r->_viewport_height) render_resize(r, w, h);
     render_stage(r);
     render_commit(r);
     render_refine(r);
-    ui_bar_repaint(window_bar());
+    ui_bar_repaint(window_bar(r->_owner_window));
 }
 
 int test_render_composite_count(Render* r) { return (int)r->_composite_count; }

@@ -115,41 +115,41 @@ static Command bar_slot_command(BarSlot slot)
 }
 
 /* Paint a band button into `s` the way WM_DRAWITEM does. */
-static bool draw_bar_button(BarSlot slot, Surface* s)
+static bool draw_bar_button(Window* win, BarSlot slot, Surface* s)
 {
     int w = 0, h = 0;
-    if (!test_ui_bar_control_geometry(window_bar(), slot, NULL, NULL, &w, &h)) return false;
+    if (!test_ui_bar_control_geometry(window_bar(win), slot, NULL, NULL, &w, &h)) return false;
 
     DRAWITEMSTRUCT dis;
     memset(&dis, 0, sizeof(dis));
     dis.CtlType       = ODT_BUTTON;
     dis.CtlID         = (UINT)UI_BAR_CONTROL_ID(slot);
     dis.itemAction    = ODA_DRAWENTIRE;
-    dis.hwndItem      = ui_bar_control(window_bar(), slot);
+    dis.hwndItem      = ui_bar_control(window_bar(win), slot);
     dis.hDC           = s->dc;
     dis.rcItem.right  = w;
     dis.rcItem.bottom = h;
-    dis.itemState     = test_ui_bar_control_enabled(window_bar(), slot) ? 0 : ODS_DISABLED;
+    dis.itemState     = test_ui_bar_control_enabled(window_bar(win), slot) ? 0 : ODS_DISABLED;
 
-    ui_bar_draw_item(window_bar(), &dis);
+    ui_bar_draw_item(window_bar(win), &dis);
     return true;
 }
 
 /* Paint menu entry `index` into `s` over its `w` x `h` rectangle, the way
    WM_DRAWITEM does. `state` is the DRAWITEMSTRUCT item state. */
-static void draw_menu_item(int index, Surface* s, int w, int h, unsigned state)
+static void draw_menu_item(Window* win, int index, Surface* s, int w, int h, unsigned state)
 {
     DRAWITEMSTRUCT dis;
     memset(&dis, 0, sizeof(dis));
     dis.CtlType       = ODT_MENU;
-    dis.itemID        = (UINT)(MENU_COMMAND_BASE + test_ui_menu_item_command(window_menu(), index));
+    dis.itemID        = (UINT)(MENU_COMMAND_BASE + test_ui_menu_item_command(window_menu(win), index));
     dis.itemAction    = ODA_DRAWENTIRE;
     dis.hDC           = s->dc;
     dis.rcItem.right  = w;
     dis.rcItem.bottom = h;
     dis.itemState     = state;
 
-    ui_menu_draw_item(window_menu(), &dis);
+    ui_menu_draw_item(window_menu(win), &dis);
 }
 
 /* Total luminance distance of every pixel from the entry's face colour. */
@@ -214,16 +214,16 @@ static void mask_bbox(const unsigned char* mask, int size, int* x0, int* y0, int
    dialog that is not on screen carry none. A glyph never touches the edge of
    its box, and its coverage stays the same fraction of the box from 16 px to
    96 px. */
-static void t7_28_embedded_glyphs(void)
+static void t7_28_embedded_glyphs_body(Window* win)
 {
     static unsigned char a[96 * 96], b[96 * 96];
 
-    int items = test_ui_menu_item_count(window_menu());
+    int items = test_ui_menu_item_count(window_menu(win));
     expect(items > 0, "the context menu has no entries");
     for (int i = 0; i < items; ++i) {
-        Command cmd = test_ui_menu_item_command(window_menu(), i);
+        Command cmd = test_ui_menu_item_command(window_menu(win), i);
         expect(test_icon_mask(cmd, 32, a),
-               "the menu entry \"%s\" has no glyph", test_ui_menu_item_text(window_menu(), i));
+               "the menu entry \"%s\" has no glyph", test_ui_menu_item_text(window_menu(win), i));
     }
 
     static const Command no_glyph[] = { CMD_NONE, CMD_RENAME_CONFIRM,
@@ -270,6 +270,17 @@ static void t7_28_embedded_glyphs(void)
                    (int)with_glyph[i], (int)with_glyph[j]);
         }
     }
+}
+
+static void t7_28_embedded_glyphs(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t7_28_embedded_glyphs_body(win);
+    window_destroy(win);
 }
 
 /* --------------------------------------------------------------- T7.29 */
@@ -428,14 +439,14 @@ static void t7_31_contrast_ink(void)
 
 /* Every control-bar button paints the glyph of the command it carries: the ink
    covers the cells the glyph fills, inside the box the layout gives it. */
-static void t7_32_bar_button_glyphs(void)
+static void t7_32_bar_button_glyphs_body(Window* win)
 {
     static const BarSlot slots[] = { SLOT_PREV, SLOT_NEXT, SLOT_FULLSCREEN,
                                      SLOT_ZOOMFIT, SLOT_ZOOMIN, SLOT_ZOOMOUT };
     static const char* names[] = { "Prev", "Next", "Fullscreen", "Zoom", "+", "-" };
-    window_set_fullscreen(false);
+    window_set_fullscreen(win, false);
     p7_bar_always();
-    Frame* f = test_scene("media100x50.ppm", 1200, 600);
+    Frame* f = test_scene(win, "media100x50.ppm", 1200, 600);
 
     unsigned char mask[64 * 64];
 
@@ -443,18 +454,18 @@ static void t7_32_bar_button_glyphs(void)
         BarSlot slot = slots[i];
         const char* name = names[i];
         int w = 0, h = 0;
-        expect(test_ui_bar_control_geometry(window_bar(), slot, NULL, NULL, &w, &h),
+        expect(test_ui_bar_control_geometry(window_bar(win), slot, NULL, NULL, &w, &h),
                "the \"%s\" button is not on the band", name);
 
         Surface s;
         expect(surface_open(w, h, 0, 0, 0, &s), "no surface for the \"%s\" button", name);
-        draw_bar_button(slot, &s);
+        draw_bar_button(win, slot, &s);
 
         int gx, gy, gs;
-        expect(test_ui_bar_control_glyph(window_bar(), slot, &gx, &gy, &gs), "the \"%s\" button has no glyph box", name);
+        expect(test_ui_bar_control_glyph(window_bar(win), slot, &gx, &gy, &gs), "the \"%s\" button has no glyph box", name);
         if (gs <= 0) { surface_close(&s); continue; }
 
-        expect(gs == icon_square_size(w, h, 2, window_dpi()),
+        expect(gs == icon_square_size(w, h, 2, window_dpi(win)),
                "the \"%s\" glyph is %d px in a %dx%d box", name, gs, w, h);
         expect(gx == (w - gs) / 2 && gy == (h - gs) / 2,
                "the \"%s\" glyph is not centred in its %dx%d button", name, gx, gy, w, h);
@@ -491,43 +502,54 @@ static void t7_32_bar_button_glyphs(void)
         surface_close(&s);
     }
 
-    test_close_scene(f);
+    test_close_scene(win, f);
+}
+
+static void t7_32_bar_button_glyphs(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t7_32_bar_button_glyphs_body(win);
+    window_destroy(win);
 }
 
 /* --------------------------------------------------------------- T7.33 */
 
 /* A disabled button is painted in the system's disabled state and shows its
    glyph dimmed towards that face, the way a greyed menu entry is. */
-static void t7_33_disabled_button_keeps_its_glyph(void)
+static void t7_33_disabled_button_keeps_its_glyph_body(Window* win)
 {
-    window_set_fullscreen(false);
+    window_set_fullscreen(win, false);
     p7_bar_always();
-    Frame* f = test_scene("seed8.png", 1200, 600);
+    Frame* f = test_scene(win, "seed8.png", 1200, 600);
 
     char* path1 = fixture_path("seed8.png");
     char* path2 = fixture_path("seed16.png");
     const char* order[2] = { path1, path2 };
-    vo_seed(window_view_order(), order, 2, path1);
-    ui_invalidate(window_render());
+    vo_seed(window_view_order(win), order, 2, path1);
+    ui_invalidate(window_render(win));
 
     int w = 0, h = 0;
-    expect(test_ui_bar_control_geometry(window_bar(), SLOT_PREV, NULL, NULL, &w, &h), "Prev is not on the band");
+    expect(test_ui_bar_control_geometry(window_bar(win), SLOT_PREV, NULL, NULL, &w, &h), "Prev is not on the band");
 
     Surface on, off;
     expect(surface_open(w, h, 0, 0, 0, &on), "no surface for the enabled Prev button");
-    draw_bar_button(SLOT_PREV, &on);
-    expect(test_ui_bar_control_enabled(window_bar(), SLOT_PREV), "Prev is disabled although looping is on");
+    draw_bar_button(win, SLOT_PREV, &on);
+    expect(test_ui_bar_control_enabled(window_bar(win), SLOT_PREV), "Prev is disabled although looping is on");
 
     config_set("loop-vieworder", "false");
-    vo_set_index(window_view_order(), 0);
-    ui_invalidate(window_render());
+    vo_set_index(window_view_order(win), 0);
+    ui_invalidate(window_render(win));
 
     expect(surface_open(w, h, 0, 0, 0, &off), "no surface for the disabled Prev button");
-    draw_bar_button(SLOT_PREV, &off);
-    expect(!test_ui_bar_control_enabled(window_bar(), SLOT_PREV), "Prev is enabled at the first item with looping off");
+    draw_bar_button(win, SLOT_PREV, &off);
+    expect(!test_ui_bar_control_enabled(window_bar(win), SLOT_PREV), "Prev is enabled at the first item with looping off");
 
     int gx, gy, gs;
-    expect(test_ui_bar_control_glyph(window_bar(), SLOT_PREV, &gx, &gy, &gs), "the disabled Prev button has no glyph box");
+    expect(test_ui_bar_control_glyph(window_bar(win), SLOT_PREV, &gx, &gy, &gs), "the disabled Prev button has no glyph box");
 
     unsigned char mask[64 * 64];
     expect(test_icon_mask(CMD_PREV, gs, mask), "no glyph for the Prev button at %d px", gs);
@@ -570,27 +592,38 @@ static void t7_33_disabled_button_keeps_its_glyph(void)
     surface_close(&off);
     free(path1);
     free(path2);
-    test_close_scene(f);
+    test_close_scene(win, f);
+}
+
+static void t7_33_disabled_button_keeps_its_glyph(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t7_33_disabled_button_keeps_its_glyph_body(win);
+    window_destroy(win);
 }
 
 /* --------------------------------------------------------------- T7.34 */
 
 /* A menu entry is measured and drawn around its glyph: the glyph sits in the
    left margin and the label starts after it. */
-static void t7_34_menu_entries(void)
+static void t7_34_menu_entries_body(Window* win)
 {
-    int dpi   = (int)window_dpi();
-    int items = test_ui_menu_item_count(window_menu());
+    int dpi   = (int)window_dpi(win);
+    int items = test_ui_menu_item_count(window_menu(win));
     expect(items > 0, "the context menu is empty");
 
     Command widest_cmd = CMD_NONE, narrowest_cmd = CMD_NONE;
     int widest = 0, narrowest = 0;
 
     for (int i = 0; i < items; ++i) {
-        Command cmd = test_ui_menu_item_command(window_menu(), i);
+        Command cmd = test_ui_menu_item_command(window_menu(win), i);
 
         int gx, gy, gs;
-        expect(test_ui_menu_item_glyph(window_menu(), i, &gx, &gy, &gs), "menu entry %d has no glyph", i);
+        expect(test_ui_menu_item_glyph(window_menu(win), i, &gx, &gy, &gs), "menu entry %d has no glyph", i);
         expect(gs == dpi_scale(20, dpi), "entry %d's glyph is %d px, expected %d",
                i, gs, dpi_scale(20, dpi));
         expect(gx == dpi_scale(8, dpi), "the glyph of entry %d is not in the left margin", i);
@@ -599,7 +632,7 @@ static void t7_34_menu_entries(void)
         memset(&mis, 0, sizeof(mis));
         mis.CtlType = ODT_MENU;
         mis.itemID  = (UINT)(MENU_COMMAND_BASE + cmd);
-        ui_menu_measure_item(window_menu(), &mis);
+        ui_menu_measure_item(window_menu(win), &mis);
         int w = (int)mis.itemWidth, h = (int)mis.itemHeight;
 
         expect(h == gs + 2 * dpi_scale(4, dpi), "entry %d is %d px tall, glyph plus padding", i, h);
@@ -611,7 +644,7 @@ static void t7_34_menu_entries(void)
 
         Surface s;
         expect(surface_open(w, h, 0, 0, 0, &s), "no surface for menu entry %d", i);
-        draw_menu_item(i, &s, w, h, 0);
+        draw_menu_item(win, i, &s, w, h, 0);
 
         int br, bg, bb;
         surface_pixel(&s, 0, 0, &br, &bg, &bb);
@@ -638,7 +671,7 @@ static void t7_34_menu_entries(void)
                 surface_pixel(&s, x, y, &r, &g, &b);
                 if (r != br || g != bg || b != bb) { label = true; break; }
             }
-        expect(label, "menu entry %d (\"%s\") paints no label", i, test_ui_menu_item_text(window_menu(), i));
+        expect(label, "menu entry %d (\"%s\") paints no label", i, test_ui_menu_item_text(window_menu(win), i));
 
         if (widest == 0 || w > widest)      { widest = w; widest_cmd = cmd; }
         if (narrowest == 0 || w < narrowest){ narrowest = w; narrowest_cmd = cmd; }
@@ -646,19 +679,30 @@ static void t7_34_menu_entries(void)
     }
 
     expect(widest > narrowest, "every menu entry is %d px wide", widest);
-    expect(strlen(test_ui_menu_item_text(window_menu(), p7_menu_index_of(widest_cmd))) >
-           strlen(test_ui_menu_item_text(window_menu(), p7_menu_index_of(narrowest_cmd))),
+    expect(strlen(test_ui_menu_item_text(window_menu(win), p7_menu_index_of(win, widest_cmd))) >
+           strlen(test_ui_menu_item_text(window_menu(win), p7_menu_index_of(win, narrowest_cmd))),
            "the widest entry (%d px) has a shorter label than the narrowest one (%d px)",
            widest, narrowest);
+}
+
+static void t7_34_menu_entries(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t7_34_menu_entries_body(win);
+    window_destroy(win);
 }
 
 /* --------------------------------------------------------------- T7.35 */
 
 /* The label of a menu entry is set in the configured UI font: a larger
    ui-font-size makes the entry wider, the glyph size stays the same. */
-static void t7_35_menu_font_size(void)
+static void t7_35_menu_font_size_body(Window* win)
 {
-    int index = p7_menu_index_of(CMD_SHOW_IN_EXPLORER);
+    int index = p7_menu_index_of(win, CMD_SHOW_IN_EXPLORER);
     expect(index >= 0, "the menu has no \"Show in Explorer\" entry");
 
     MEASUREITEMSTRUCT mis;
@@ -668,17 +712,17 @@ static void t7_35_menu_font_size(void)
     memset(&mis, 0, sizeof(mis));
     mis.CtlType = ODT_MENU;
     mis.itemID  = (UINT)(MENU_COMMAND_BASE + CMD_SHOW_IN_EXPLORER);
-    ui_menu_measure_item(window_menu(), &mis);
+    ui_menu_measure_item(window_menu(win), &mis);
     narrow_px = (int)mis.itemWidth;
-    expect(test_ui_menu_item_glyph(window_menu(), index, NULL, NULL, &gs_narrow), "the entry has no glyph");
+    expect(test_ui_menu_item_glyph(window_menu(win), index, NULL, NULL, &gs_narrow), "the entry has no glyph");
 
     config_set("ui-font-size", "28");
     memset(&mis, 0, sizeof(mis));
     mis.CtlType = ODT_MENU;
     mis.itemID  = (UINT)(MENU_COMMAND_BASE + CMD_SHOW_IN_EXPLORER);
-    ui_menu_measure_item(window_menu(), &mis);
+    ui_menu_measure_item(window_menu(win), &mis);
     wide_px = (int)mis.itemWidth;
-    test_ui_menu_item_glyph(window_menu(), index, NULL, NULL, &gs_wide);
+    test_ui_menu_item_glyph(window_menu(win), index, NULL, NULL, &gs_wide);
 
     expect(wide_px > narrow_px, "ui-font-size 28 gives a %d px entry, ui-font-size 10 gives %d px",
            wide_px, narrow_px);
@@ -687,83 +731,117 @@ static void t7_35_menu_font_size(void)
 
 }
 
+static void t7_35_menu_font_size(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t7_35_menu_font_size_body(win);
+    window_destroy(win);
+}
+
 
 /* --------------------------------------------------------------- T7.36 */
 
 /* Glyph drawing reuses one scratch surface: rendering every button and menu
    entry over and over creates no GDI objects that stay behind. */
-static void t7_36_glyph_drawing_leaks_nothing(void)
+static const BarSlot k_glyph_slots[] = { SLOT_PREV, SLOT_NEXT, SLOT_FULLSCREEN,
+                                        SLOT_ZOOMFIT, SLOT_ZOOMIN, SLOT_ZOOMOUT };
+
+/* Every band button, menu entry and icon mask drawn once. */
+static void draw_every_glyph(Window* win, int items, Surface* band, unsigned char* mask)
 {
-    static const BarSlot slots[] = { SLOT_PREV, SLOT_NEXT, SLOT_FULLSCREEN,
-                                     SLOT_ZOOMFIT, SLOT_ZOOMIN, SLOT_ZOOMOUT };
-    window_set_fullscreen(false);
+    for (size_t i = 0; i < sizeof(k_glyph_slots) / sizeof(k_glyph_slots[0]); ++i)
+        draw_bar_button(win, k_glyph_slots[i], band);
+
+    for (int i = 0; i < items; ++i) {
+        MEASUREITEMSTRUCT mis;
+        memset(&mis, 0, sizeof(mis));
+        mis.CtlType = ODT_MENU;
+        mis.itemID  = (UINT)(MENU_COMMAND_BASE + test_ui_menu_item_command(window_menu(win), i));
+        ui_menu_measure_item(window_menu(win), &mis);
+
+        Surface m;
+        if (surface_open((int)mis.itemWidth, (int)mis.itemHeight, 0, 0, 0, &m)) {
+            draw_menu_item(win, i, &m, (int)mis.itemWidth, (int)mis.itemHeight, 0);
+            surface_close(&m);
+        }
+    }
+
+    for (Command cmd = 1; cmd < CMD_COUNT; ++cmd) test_icon_mask(cmd, 96, mask);
+}
+
+static void t7_36_glyph_drawing_leaks_nothing_body(Window* win)
+{
+    window_set_fullscreen(win, false);
     p7_bar_always();
-    Frame* f = test_scene("media100x50.ppm", 1200, 600);
-    int items = test_ui_menu_item_count(window_menu());
+    Frame* f = test_scene(win, "media100x50.ppm", 1200, 600);
+    int items = test_ui_menu_item_count(window_menu(win));
 
     int bw = 0, bh = 0;
-    expect(test_ui_bar_control_geometry(window_bar(), SLOT_PREV, NULL, NULL, &bw, &bh), "the band has no buttons");
+    expect(test_ui_bar_control_geometry(window_bar(win), SLOT_PREV, NULL, NULL, &bw, &bh), "the band has no buttons");
     Surface s;
     expect(surface_open(bw, bh, 0, 0, 0, &s), "no surface for the band buttons");
 
-    size_t before = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
-    for (int pass = 0; pass < 5; ++pass) {
-        for (size_t i = 0; i < sizeof(slots) / sizeof(slots[0]); ++i) draw_bar_button(slots[i], &s);
-        for (int i = 0; i < items; ++i) {
-            MEASUREITEMSTRUCT mis;
-            memset(&mis, 0, sizeof(mis));
-            mis.CtlType = ODT_MENU;
-            mis.itemID  = (UINT)(MENU_COMMAND_BASE + test_ui_menu_item_command(window_menu(), i));
-            ui_menu_measure_item(window_menu(), &mis);
+    unsigned char mask[96 * 96];
 
-            Surface m;
-            if (surface_open((int)mis.itemWidth, (int)mis.itemHeight, 0, 0, 0, &m)) {
-                draw_menu_item(i, &m, (int)mis.itemWidth, (int)mis.itemHeight, 0);
-                surface_close(&m);
-            }
-        }
-        unsigned char mask[96 * 96];
-        for (Command cmd = 1; cmd < CMD_COUNT; ++cmd) test_icon_mask(cmd, 96, mask);
-    }
+    /* The first pass builds the surfaces the drawing keeps afterwards. */
+    draw_every_glyph(win, items, &s, mask);
+
+    size_t before = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
+    for (int pass = 0; pass < 5; ++pass) draw_every_glyph(win, items, &s, mask);
     surface_close(&s);
     size_t after = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
 
     expect(after <= before, "drawing glyphs left %zu GDI objects behind", after - before);
-    test_close_scene(f);
+    test_close_scene(win, f);
+}
+
+static void t7_36_glyph_drawing_leaks_nothing(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t7_36_glyph_drawing_leaks_nothing_body(win);
+    window_destroy(win);
 }
 
 /* --------------------------------------------------------------- T7.46 */
 
 /* A greyed entry is painted dimmed: the same entry drawn with ODS_DISABLED
    stands away from its face less than the enabled one, and is not blank. */
-static void t7_46_greyed_menu_entries_are_dimmed(void)
+static void t7_46_greyed_menu_entries_are_dimmed_body(Window* win)
 {
-    window_set_fullscreen(false);
-    Frame* f = test_scene("seed8.png", 600, 400);
+    window_set_fullscreen(win, false);
+    Frame* f = test_scene(win, "seed8.png", 600, 400);
 
     char* a = fixture_path("seed8.png");
     const char* order[1] = { a };
-    vo_seed(window_view_order(), order, 1, a);
+    vo_seed(window_view_order(win), order, 1, a);
 
-    int prev_at = p7_menu_index_of(CMD_PREV);
+    int prev_at = p7_menu_index_of(win, CMD_PREV);
     expect(prev_at >= 0, "the menu has no Prev entry");
-    expect(!test_ui_menu_item_enabled(window_menu(), prev_at), "Prev is not greyed for a file with no neighbours");
+    expect(!test_ui_menu_item_enabled(window_menu(win), prev_at), "Prev is not greyed for a file with no neighbours");
 
     MEASUREITEMSTRUCT mis;
     memset(&mis, 0, sizeof(mis));
     mis.CtlType = ODT_MENU;
     mis.itemID  = (UINT)(MENU_COMMAND_BASE + CMD_PREV);
-    ui_menu_measure_item(window_menu(), &mis);
+    ui_menu_measure_item(window_menu(win), &mis);
     int w = (int)mis.itemWidth, h = (int)mis.itemHeight;
 
     Surface s;
     expect(surface_open(w, h, 0, 0, 0, &s), "no surface for the menu entry");
 
-    draw_menu_item(prev_at, &s, w, h, 0);
+    draw_menu_item(win, prev_at, &s, w, h, 0);
     long long usable = ink_contrast(&s);
     surface_fill(&s, 0, 0, 0);
 
-    draw_menu_item(prev_at, &s, w, h, ODS_DISABLED);
+    draw_menu_item(win, prev_at, &s, w, h, ODS_DISABLED);
     long long greyed = ink_contrast(&s);
     surface_close(&s);
 
@@ -772,7 +850,18 @@ static void t7_46_greyed_menu_entries_are_dimmed(void)
     expect(greyed > 0, "the greyed entry paints nothing at all");
 
     free(a);
-    test_close_scene(f);
+    test_close_scene(win, f);
+}
+
+static void t7_46_greyed_menu_entries_are_dimmed(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t7_46_greyed_menu_entries_are_dimmed_body(win);
+    window_destroy(win);
 }
 
 /* --------------------------------------------------------------- T7.63 */
@@ -797,7 +886,7 @@ static int icon_image_size(HICON icon)
 /* The application icon is embedded in the executable and the window class
    registers it: drawn on a white surface its panel is dark, its rounded
    corners stay empty. */
-static void t7_63_application_icon_is_registered(void)
+static void t7_63_application_icon_is_registered_body(Window* win)
 {
     HICON icon = app_icon_handle(32);
     expect(icon != NULL, "the executable carries no application icon");
@@ -818,7 +907,7 @@ static void t7_63_application_icon_is_registered(void)
     surface_close(&s);
 
     wchar_t cls[64];
-    if (GetClassNameW(window_handle(), cls, (int)sizeof(cls)) <= 0) {
+    if (GetClassNameW(window_handle(win), cls, (int)sizeof(cls)) <= 0) {
         expect(false, "the window has no class name");
         return;
     }
@@ -839,23 +928,34 @@ static void t7_63_application_icon_is_registered(void)
            icon_image_size(wc.hIconSm), GetSystemMetrics(SM_CXSMICON));
 }
 
+static void t7_63_application_icon_is_registered(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t7_63_application_icon_is_registered_body(win);
+    window_destroy(win);
+}
+
 /* --------------------------------------------------------------- T7.64 */
 
 /* A monitor change hands the window icons of the sizes the new monitor draws
    them at. */
-static void t7_64_window_icons_follow_the_monitor_dpi(void)
+static void t7_64_window_icons_follow_the_monitor_dpi_body(Window* win)
 {
     RECT wr;
-    expect(GetWindowRect(window_handle(), &wr), "the window has no rect");
+    expect(GetWindowRect(window_handle(win), &wr), "the window has no rect");
 
     UINT dpi = 192;
-    SendMessageW(window_handle(), WM_DPICHANGED, MAKELONG(96, dpi), (LPARAM)&wr);
+    SendMessageW(window_handle(win), WM_DPICHANGED, MAKELONG(96, dpi), (LPARAM)&wr);
 
     int want_small = GetSystemMetricsForDpi(SM_CXSMICON, dpi);
     int want_big   = GetSystemMetricsForDpi(SM_CXICON, dpi);
 
-    HICON hsmall = (HICON)SendMessageW(window_handle(), WM_GETICON, ICON_SMALL, 0);
-    HICON hbig   = (HICON)SendMessageW(window_handle(), WM_GETICON, ICON_BIG, 0);
+    HICON hsmall = (HICON)SendMessageW(window_handle(win), WM_GETICON, ICON_SMALL, 0);
+    HICON hbig   = (HICON)SendMessageW(window_handle(win), WM_GETICON, ICON_BIG, 0);
 
     expect(icon_image_size(hsmall) == want_small,
            "after a DPI change the small icon is %d px, not %d",
@@ -863,6 +963,17 @@ static void t7_64_window_icons_follow_the_monitor_dpi(void)
     expect(icon_image_size(hbig) == want_big,
            "after a DPI change the big icon is %d px, not %d",
            icon_image_size(hbig), want_big);
+}
+
+static void t7_64_window_icons_follow_the_monitor_dpi(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t7_64_window_icons_follow_the_monitor_dpi_body(win);
+    window_destroy(win);
 }
 
 const Test phase7_icon_tests[] = {

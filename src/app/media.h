@@ -14,6 +14,12 @@
 #include "media_overlay.h"
 #include "media_refine.h"
 
+#ifndef APP_WINDOW_FWD
+#define APP_WINDOW_FWD
+typedef struct Window Window;   /* opaque: the object window.c defines */
+#endif /* APP_WINDOW_FWD */
+
+
 /* --------------------------------------------------------------------------
    media.c - one media item and everything needed to show it.
 
@@ -55,12 +61,12 @@ typedef struct PaneRect { int x, y, w, h; } PaneRect;
    could not be created; the reason lands in the calling thread's last-error slot.
    media_destroy stops the thread and releases what the item holds, never the
    object's storage. */
-Media* media_create(HWND window, const char* path);
+Media* media_create(Window* owner_window, const char* path);
 void   media_destroy(Media* media);
 
 /* The self-test suite's constructor: the same item, with its decode waited for
    before the call returns. */
-Media* test_media_create(HWND window, const char* path);
+Media* test_media_create(Window* owner_window, const char* path);
 
 /* Apply a stage the loader thread published, and take the frame playback just
    produced. Returns true when either changed what is on screen. Called from the

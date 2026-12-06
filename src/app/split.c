@@ -142,7 +142,7 @@ static void set_pair(MediaSplit* s, const char* a, const char* b, bool restart)
             }
         }
 
-        Media* made = paths[i] ? media_create(s->_window, paths[i]) : NULL;
+        Media* made = paths[i] ? media_create(s->_owner_window, paths[i]) : NULL;
         if (i) s->_b = made; else s->_a = made;
     }
 }
@@ -169,15 +169,14 @@ static bool sync_unit(MediaSplit* s, bool restart)
     return true;
 }
 
-void split_init(MediaSplit* split, HWND window, ViewOrder* order)
+void split_init(MediaSplit* split, Window* owner_window)
 {
     assert(split);
-    assert(window);
-    assert(order);
+    assert(owner_window);
 
     memset(split, 0, sizeof(*split));
-    split->_window = window;
-    split->_order  = order;
+    split->_owner_window = owner_window;
+    split->_order        = window_view_order(owner_window);
 }
 
 /* Put the view-order entry `item` on the pipeline. An entry that is already part of
@@ -328,18 +327,18 @@ bool split_item_in_unit(const MediaSplit* s, const char* path)
 /* ------------------------------------------------------------- the panes */
 
 /* The client area and the media area above the control-bar band. */
-static void client_and_area(int* w, int* h, int* area_h)
+static void client_and_area(const MediaSplit* s, int* w, int* h, int* area_h)
 {
     *w = 0; *h = 0; *area_h = 0;
 
+    HWND hwnd = window_handle(s->_owner_window);
     RECT client;
-    HWND hwnd = window_handle();
     if (!hwnd || !GetClientRect(hwnd, &client)) return;
 
     *w = client.right;
     *h = client.bottom;
 
-    int band_top = ui_bar_composite_band(window_bar(), *w, *h);
+    int band_top = ui_bar_composite_band(window_bar(s->_owner_window), *w, *h);
     *area_h = (band_top >= 0) ? band_top : *h;
 }
 
@@ -396,11 +395,11 @@ bool split_rects(const MediaSplit* s, int client_w, int media_bottom,
 bool split_separator_grab(const MediaSplit* s, int x, int y)
 {
     int w, h, area_h;
-    client_and_area(&w, &h, &area_h);
+    client_and_area(s, &w, &h, &area_h);
     if (!split_active(s) || w <= 0 || h <= 0 || area_h <= 0) return false;
 
     int b = separator_boundary(w, area_h);
-    int grab = dpi_scale(SEPARATOR_GRAB_LOGICAL, window_dpi());
+    int grab = dpi_scale(SEPARATOR_GRAB_LOGICAL, window_dpi(s->_owner_window));
 
     if (config()->split_layout == SPLIT_LEFT_RIGHT ||
         config()->split_layout == SPLIT_RIGHT_LEFT)
@@ -423,7 +422,7 @@ HCURSOR split_separator_cursor(const MediaSplit* s)
 void split_separator_drag(MediaSplit* s, int x, int y)
 {
     int w, h, area_h;
-    client_and_area(&w, &h, &area_h);
+    client_and_area(s, &w, &h, &area_h);
     if (!split_active(s) || w <= 0 || h <= 0 || area_h <= 0) return;
 
     bool horizontal = config()->split_layout == SPLIT_LEFT_RIGHT ||
@@ -444,7 +443,7 @@ void split_separator_drag(MediaSplit* s, int x, int y)
 void split_media_pointer(const MediaSplit* s, int x, int y, int* local_x, int* local_y)
 {
     int w = 0, h = 0, area_h = 0;
-    client_and_area(&w, &h, &area_h);
+    client_and_area(s, &w, &h, &area_h);
 
     PaneRect pane, text;
     split_rects(s, w, area_h, &pane, &text);

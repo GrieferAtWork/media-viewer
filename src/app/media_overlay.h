@@ -5,6 +5,12 @@
 
 #include <windows.h>
 
+#ifndef APP_WINDOW_FWD
+#define APP_WINDOW_FWD
+typedef struct Window Window;   /* opaque: the object window.c defines */
+#endif /* APP_WINDOW_FWD */
+
+
 /* --------------------------------------------------------------------------
    media_overlay.c - what a media area shows when it has no pixels of its own:
    the overlay of a decode in flight, and the error text of a failed load with
@@ -31,14 +37,18 @@ void media_overlay_fini(MediaOverlay* overlay);
 
 /* `error_text` centred in the area, the button under it. `parent` is the window
    the button belongs to. */
-void media_overlay_draw_error(MediaOverlay* overlay, HDC dc, int area_w, int area_h,
-                              int ox, int oy, const char* error_text, HWND parent);
+/* The error text of a failed load, with its "Open Externally" button attached
+   to `window`. */
+void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
+                              int area_w, int area_h, int ox, int oy,
+                              const char* error_text);
 
 /* Hide the button: it is shown only while an item failed to decode. */
 void media_overlay_hide_open_button(MediaOverlay* overlay);
 
 /* The "Loading..." text with its shadow, centred in the area. */
-void media_overlay_draw_loading(HDC dc, int area_w, int area_h, int ox, int oy);
+void media_overlay_draw_loading(Window* window, HDC dc, int area_w, int area_h,
+                                    int ox, int oy);
 
 /* The RGB of the ink the "Loading..." overlay's shadow is drawn in: black when
    the configured text colour is light, white when it is dark. */

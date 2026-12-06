@@ -101,7 +101,7 @@ E:\...\src\app\tests\test_phase0.c(640) : {1703} normal block at 0x000001994AE61
 The dump shows where a block was allocated, not where it should have been freed. To
 isolate one, run tests individually (`test.bat --debug --only T0.3`, `--phase N`):
 only the leaking test exits with `5`; blocks present in every run come from shared
-setup (window, settings, fixtures).
+setup (settings, fixtures).
 
 ## Adding a heap helper
 

@@ -158,67 +158,78 @@ static int rect_pixel_differences(const Frame* a, const Frame* b, const MediaRec
     return n;
 }
 
-static Frame* recapture(void)
+static Frame* recapture(Window* win)
 {
-    ui_invalidate(window_render());
-    return test_frame_capture(window_render());
+    ui_invalidate(window_render(win));
+    return test_frame_capture(win, window_render(win));
 }
 
-static void t6_41_each_kind_uses_its_own_configs(void)
+static void t6_41_each_kind_uses_its_own_configs_body(Window* win)
 {
     /* A half-size view of a 100x100 media: every screen cell covers more than
        one source pixel, so nearest and area-average disagree. */
-    Frame* f = test_scene("noisy.gif", 200, 200);
-    test_anim_wait_quiet(media_anim(render_media(window_render())), 2000);
-    anim_set_playing(media_anim(render_media(window_render())), false);
-    test_transform_set_mode(media_view(render_media(window_render())), ZOOM_HUNDRED);
-    transform_zoom_ratio(media_view(render_media(window_render())), 1, 2);
-    MediaRect r = test_display_rect();
+    Frame* f = test_scene(win, "noisy.gif", 200, 200);
+    test_anim_wait_quiet(media_anim(render_media(window_render(win))), 2000);
+    anim_set_playing(media_anim(render_media(window_render(win))), false);
+    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_zoom_ratio(media_view(render_media(window_render(win))), 1, 2);
+    MediaRect r = test_display_rect(win);
     expect(r.dw < 100 && r.dw > 0, "the animation is displayed at %dx%d, "
                                    "which is not a downsample", r.dw, r.dh);
 
     config_set("downscale-image",     "linear");
     config_set("downscale-animation", "nearest");
-    Frame* nearest = recapture();
+    Frame* nearest = recapture(win);
 
     config_set("downscale-animation", "linear");
-    Frame* averaged = recapture();
+    Frame* averaged = recapture(win);
     expect(rect_pixel_differences(nearest, averaged, &r) > 0,
            "downscale-animation has no effect on the animation's pixels");
 
     /* The image configs do not touch an animation. */
     config_set("downscale-image", "nearest");
-    Frame* same = recapture();
+    Frame* same = recapture(win);
     expect(rect_pixel_differences(averaged, same, &r) == 0,
            "downscale-image changed the pixels of an animation");
     test_frame_free(nearest);
     test_frame_free(averaged);
     test_frame_free(same);
-    test_close_scene(f);
+    test_close_scene(win, f);
 
     /* A still image: the other way round. */
-    f = test_scene("media100x50.ppm", 200, 200);
-    test_transform_set_mode(media_view(render_media(window_render())), ZOOM_HUNDRED);
-    transform_zoom_ratio(media_view(render_media(window_render())), 1, 2);
-    r = test_display_rect();
+    f = test_scene(win, "media100x50.ppm", 200, 200);
+    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_zoom_ratio(media_view(render_media(window_render(win))), 1, 2);
+    r = test_display_rect(win);
 
     config_set("downscale-image",     "nearest");
     config_set("downscale-animation", "linear");
-    Frame* still_nearest = recapture();
+    Frame* still_nearest = recapture(win);
 
     config_set("downscale-image", "linear");
-    Frame* still_averaged = recapture();
+    Frame* still_averaged = recapture(win);
     expect(rect_pixel_differences(still_nearest, still_averaged, &r) > 0,
            "downscale-image has no effect on a still image's pixels");
     test_frame_free(still_nearest);
 
     config_set("downscale-animation", "nearest");
-    Frame* still_same = recapture();
+    Frame* still_same = recapture(win);
     expect(rect_pixel_differences(still_averaged, still_same, &r) == 0,
            "downscale-animation changed the pixels of a still image");
     test_frame_free(still_averaged);
     test_frame_free(still_same);
-    test_close_scene(f);
+    test_close_scene(win, f);
+}
+
+static void t6_41_each_kind_uses_its_own_configs(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t6_41_each_kind_uses_its_own_configs_body(win);
+    window_destroy(win);
 }
 
 /* ------------- T6.35 the composite blends media over background in one pass */
@@ -435,29 +446,29 @@ static int frame_diff(const Frame* a, const Frame* b)
     return n;
 }
 
-static void t6_36_pan_reuses_the_composited_scene(void)
+static void t6_36_pan_reuses_the_composited_scene_body(Window* win)
 {
     config_set("control-bar-visibility", "always");
 
-    Frame* f = test_scene("media100x50.ppm", 640, 480);
-    test_transform_set_mode(media_view(render_media(window_render())), ZOOM_HUNDRED);
-    ui_invalidate(window_render());
+    Frame* f = test_scene(win, "media100x50.ppm", 640, 480);
+    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    ui_invalidate(window_render(win));
 
-    transform_pan(media_view(render_media(window_render())), 20, 12);                    /* inside the PAN_MARGIN world */
-    ui_invalidate(window_render());
-    Frame* slid = test_frame_capture(window_render());
+    transform_pan(media_view(render_media(window_render(win))), 20, 12);                    /* inside the PAN_MARGIN world */
+    ui_invalidate(window_render(win));
+    Frame* slid = test_frame_capture(win, window_render(win));
 
     /* The same view built from scratch: identical picture, strip by strip. */
-    media_scene_reset(render_media(window_render()));
-    ui_invalidate(window_render());
-    Frame* fresh = test_frame_capture(window_render());
+    media_scene_reset(render_media(window_render(win)));
+    ui_invalidate(window_render(win));
+    Frame* fresh = test_frame_capture(win, window_render(win));
 
     int diff = frame_diff(slid, fresh);
     expect(diff == 0, "the slid view differs from a full recomposite in %d pixels",
            diff);
 
     /* The area the media left is display background, the area it covers is media. */
-    MediaRect view = test_display_rect();
+    MediaRect view = test_display_rect(win);
     const Config* c = config();
     if (view.x0 > 0)
         expect_region_is(slid, 0, view.y0 + 10, view.x0 - 1, view.y0 + 20,
@@ -477,13 +488,13 @@ static void t6_36_pan_reuses_the_composited_scene(void)
 
     /* Sliding back the other way moves the control band over rows the world
        buffer still holds as media. */
-    transform_pan(media_view(render_media(window_render())), -40, -30);
-    ui_invalidate(window_render());
-    Frame* back = test_frame_capture(window_render());
+    transform_pan(media_view(render_media(window_render(win))), -40, -30);
+    ui_invalidate(window_render(win));
+    Frame* back = test_frame_capture(win, window_render(win));
 
-    media_scene_reset(render_media(window_render()));
-    ui_invalidate(window_render());
-    Frame* fresh2 = test_frame_capture(window_render());
+    media_scene_reset(render_media(window_render(win)));
+    ui_invalidate(window_render(win));
+    Frame* fresh2 = test_frame_capture(win, window_render(win));
 
     int diff2 = frame_diff(back, fresh2);
     expect(diff2 == 0, "the slid-back view differs from a full recomposite in %d pixels",
@@ -492,28 +503,39 @@ static void t6_36_pan_reuses_the_composited_scene(void)
     test_frame_free(back);
     test_frame_free(fresh2);
     config_set("control-bar-visibility", "video+animation");
-    test_close_scene(f);
+    test_close_scene(win, f);
+}
+
+static void t6_36_pan_reuses_the_composited_scene(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t6_36_pan_reuses_the_composited_scene_body(win);
+    window_destroy(win);
 }
 
 /* -------------- T6.37 a pan past the world margin recomposites the scene */
 
-static void t6_37_pan_past_the_world_margin(void)
+static void t6_37_pan_past_the_world_margin_body(Window* win)
 {
-    Frame* f = test_scene("media100x50.ppm", 640, 480);
-    test_transform_set_mode(media_view(render_media(window_render())), ZOOM_HUNDRED);
-    ui_invalidate(window_render());
+    Frame* f = test_scene(win, "media100x50.ppm", 640, 480);
+    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    ui_invalidate(window_render(win));
 
     /* Four steps of 100 px: the last viewport no longer fits inside the world,
        so that composite starts from scratch. */
     for (int i = 0; i < 4; ++i) {
-        transform_pan(media_view(render_media(window_render())), 100, 0);
-        ui_invalidate(window_render());
+        transform_pan(media_view(render_media(window_render(win))), 100, 0);
+        ui_invalidate(window_render(win));
     }
-    Frame* stepped = test_frame_capture(window_render());
+    Frame* stepped = test_frame_capture(win, window_render(win));
 
-    media_scene_reset(render_media(window_render()));
-    ui_invalidate(window_render());
-    Frame* fresh = test_frame_capture(window_render());
+    media_scene_reset(render_media(window_render(win)));
+    ui_invalidate(window_render(win));
+    Frame* fresh = test_frame_capture(win, window_render(win));
 
     int diff = frame_diff(stepped, fresh);
     expect(diff == 0, "after panning past the margin the picture differs in %d pixels",
@@ -521,24 +543,35 @@ static void t6_37_pan_past_the_world_margin(void)
 
     test_frame_free(stepped);
     test_frame_free(fresh);
-    test_close_scene(f);
+    test_close_scene(win, f);
+}
+
+static void t6_37_pan_past_the_world_margin(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t6_37_pan_past_the_world_margin_body(win);
+    window_destroy(win);
 }
 
 /* -------------- T6.38 an alpha media keeps the tiles client-anchored */
 
-static void t6_38_alpha_pan_keeps_the_tiles_anchored(void)
+static void t6_38_alpha_pan_keeps_the_tiles_anchored_body(Window* win)
 {
-    Frame* f = test_scene("alpha8.png", 640, 480);   /* per-pixel alpha, checkerboard bg */
-    test_transform_set_mode(media_view(render_media(window_render())), ZOOM_HUNDRED);
-    ui_invalidate(window_render());
+    Frame* f = test_scene(win, "alpha8.png", 640, 480);   /* per-pixel alpha, checkerboard bg */
+    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    ui_invalidate(window_render(win));
 
-    transform_pan(media_view(render_media(window_render())), 13, 9);
-    ui_invalidate(window_render());
-    Frame* slid = test_frame_capture(window_render());
+    transform_pan(media_view(render_media(window_render(win))), 13, 9);
+    ui_invalidate(window_render(win));
+    Frame* slid = test_frame_capture(win, window_render(win));
 
-    media_scene_reset(render_media(window_render()));
-    ui_invalidate(window_render());
-    Frame* fresh = test_frame_capture(window_render());
+    media_scene_reset(render_media(window_render(win)));
+    ui_invalidate(window_render(win));
+    Frame* fresh = test_frame_capture(win, window_render(win));
 
     int diff = frame_diff(slid, fresh);
     expect(diff == 0, "the panned alpha view differs from a full recomposite in %d pixels",
@@ -551,9 +584,9 @@ static void t6_38_alpha_pan_keeps_the_tiles_anchored(void)
     bg.rgb[0] = config()->media_bg[0];
     bg.rgb[1] = config()->media_bg[1];
     bg.rgb[2] = config()->media_bg[2];
-    bg.tile = dpi_scale(config()->checker_tile, window_dpi());
+    bg.tile = dpi_scale(config()->checker_tile, window_dpi(win));
 
-    MediaRect view = test_display_rect();
+    MediaRect view = test_display_rect(win);
     int x = view.x0 + 3, y = view.y0 + 3;   /* inside the media rect */
     unsigned char back[3];
     ref_bg(&bg, x, y, back);
@@ -575,7 +608,18 @@ static void t6_38_alpha_pan_keeps_the_tiles_anchored(void)
 
     test_frame_free(slid);
     test_frame_free(fresh);
-    test_close_scene(f);
+    test_close_scene(win, f);
+}
+
+static void t6_38_alpha_pan_keeps_the_tiles_anchored(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t6_38_alpha_pan_keeps_the_tiles_anchored_body(win);
+    window_destroy(win);
 }
 
 /* ------------ T6.39 the composite row equals the plain kernel */

@@ -9,7 +9,7 @@ the description fills the other. Which names count as descriptions is the
 unit at all and every file stays a separate item.
 
 `split.c` is the window's display pipeline: one `MediaSplit` per window. `render.c`
-supplies its storage, `split_init()` prepares it and it is kept across navigations.
+supplies its storage, `split_init(split, window)` prepares it and it is kept across navigations.
 It holds the two `Media` objects of the
 unit on screen - side A in the media pane, side B in the other - each with its own
 loader thread, so both files decode at the same time, plus the *backdrops*: the
@@ -38,7 +38,7 @@ typedef struct MediaSplit {            /* members are private to split.c (_) */
 
 | state | means |
 |---|---|
-| `split_init(split, window, order)` / `split_clear(split)` | prepare the caller's storage / release the unit's media objects, both backdrops, the item and the two paths, leaving the pipeline usable |
+| `split_init(split, window)` / `split_clear(split)` | prepare the caller's storage / release the unit's media objects, both backdrops, the item and the two paths, leaving the pipeline usable |
 | `split_show(split, item)` | put the entry `item` on the pipeline; an entry already in the unit on screen changes nothing |
 | `split_poll(split)` | re-read the order around the entry and harvest every decode the pipeline holds; true when something on screen changed |
 | `split_active(split)` | the unit is shown side by side: both sides exist and side B carries no error of its own |

@@ -27,11 +27,12 @@ typedef struct VoEntry {
 
 /* ------------------------------------------------------------ init / fini */
 
-bool vieworder_init(ViewOrder* order)
+bool vieworder_init(ViewOrder* order, Window* owner_window)
 {
-    if (!order) return false;
+    if (!order || !owner_window) return false;
 
     memset(order, 0, sizeof(ViewOrder));
+    order->_owner_window  = owner_window;
     order->_current_index = -1;
     order->_change_event  = CreateEventW(NULL, FALSE, FALSE, NULL);
     if (!order->_change_event) {
@@ -71,9 +72,9 @@ bool vo_name_matches(const char* name)
 static void wake(ViewOrder* order) { SetEvent(order->_change_event); }
 
 /* Tell the UI thread to re-read the order, so the bar's Prev/Next reflect it. */
-static void nudge_ui(void)
+static void nudge_ui(ViewOrder* order)
 {
-    HWND hwnd = window_handle();
+    HWND hwnd = window_handle(order->_owner_window);
     if (hwnd) PostMessageW(hwnd, WM_APP, (UINT_PTR)1, 0);
 }
 
@@ -142,7 +143,7 @@ static int append_locked(ViewOrder* order, const char* path)
        cursor itself moved; every other append leaves the neighbours alone. */
     if (cursor_moved ||
         (order->_current_index >= 0 && order->_path_count - 1 == order->_current_index + 1)) {
-        nudge_ui();
+        nudge_ui(order);
     }
 
     return order->_path_count - 1;
@@ -171,7 +172,7 @@ void vo_freeze(ViewOrder* order)   // [lock]
     AcquireSRWLockExclusive(&order->_lock);
     order->_closed = true;
     wake(order);
-    nudge_ui();            /* the ends can wrap now */
+    nudge_ui(order);            /* the ends can wrap now */
     ReleaseSRWLockExclusive(&order->_lock);
 }
 
@@ -549,8 +550,8 @@ static void vo_sink_origin(HWND view_window, void* ctx)
 /* The walk ends as soon as the viewer window it belongs to is gone. */
 static bool vo_walk_stopped(void* ctx)
 {
-    (void)ctx;
-    return window_handle() == NULL;
+    ViewOrder* order = (ViewOrder*)ctx;
+    return window_handle(order->_owner_window) == NULL;
 }
 
 static DWORD WINAPI view_order_thread(void* arg)
@@ -566,13 +567,13 @@ static DWORD WINAPI view_order_thread(void* arg)
     if (job->source_count > 0) {
         /* A list stands in for the shell's view: the same filter applies. */
         for (int i = 0; i < job->source_count; ++i) {
-            if (!window_handle()) break;           /* the app is closing */
+            if (!window_handle(order->_owner_window)) break;   /* the app is closing */
             const char* path = job->source_paths[i];
             if (!path) continue;
             if (_stricmp(path, launched) == 0 || vo_name_matches(path_basename(path)))
                 vo_append(order, path);
         }
-    } else if (!selftest_mode() && window_handle() &&
+    } else if (!selftest_mode() && window_handle(order->_owner_window) &&
                CoInitializeEx(NULL, COINIT_APARTMENTTHREADED) == S_OK) {
         vo_explorer_order(launched, job->foreground_window,
                           vo_sink_append, order, vo_walk_stopped, NULL,
@@ -582,10 +583,11 @@ static DWORD WINAPI view_order_thread(void* arg)
 
     /* The file the viewer was opened with belongs to the order whatever its
        name: it is the one the view is showing. */
-    if (window_handle() && vo_count(order) == 0) vo_append(order, launched);
+    if (window_handle(order->_owner_window) && vo_count(order) == 0)
+        vo_append(order, launched);
 
     int at = vo_find(order, launched);
-    if (window_handle() && at >= 0) vo_set_index(order, at);
+    if (window_handle(order->_owner_window) && at >= 0) vo_set_index(order, at);
     vo_freeze(order);
 
     free_job(job);

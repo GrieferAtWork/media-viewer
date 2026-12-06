@@ -4,9 +4,19 @@
 
 ## Window
 
+`Window` is an opaque object: `window_create(title)` allocates it, creates the
+`HWND`, records the pointer in the window's `GWLP_USERDATA` and then builds the
+bar, menu, pipeline, view order and pad session inside it - each sub-component
+is constructed with the `Window*` and reads the `HWND` through
+`window_handle(win)` when it needs it. `window_destroy(win)` releases those
+components and the `HWND`. Any number of windows can exist in one process; every
+other window call (`window_set_size`, `window_menu`, `window_touchpad`, ...)
+takes the instance.
+
+
 - `SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)` is
   called before the window is created, so every measurement is in device pixels.
-- `window_dpi()` = `GetDpiForWindow(hwnd)`; it is read at use time, never cached.
+- `window_dpi(win)` = `GetDpiForWindow(hwnd)`; it is read at use time, never cached.
   All config sizes are **logical** (96 dpi) and converted with
   `dpi_scale(logical, dpi) = logical * dpi / 96`.
 - `window_set_size(w, h)` makes the **client** area exactly `w x h` device px: it
@@ -26,11 +36,11 @@
   loaded"), the same text an empty media area shows. `window_create(title)` takes
   the startup title (the file the app was opened with, or that message);
   `window_set_title()` updates it.
-- Fullscreen is a **toggle** (`window_toggle_fullscreen()`, bound to F11 and the
+- Fullscreen is a **toggle** (`window_toggle_fullscreen(win)`, bound to F11 and the
   "fullscreen" bar button; a double-click on the window toggles it too, ESC always
   leaves). The style switches to `WS_POPUP` (no caption/borders) and the window
   covers the monitor. The previous position, size, style and the bar's **master
-  switch** (`ui_bar_master_visible()`, not the effective visibility) are restored
+  switch** (`ui_bar_master_visible(bar)`, not the effective visibility) are restored
   on exit: a bar that was hidden by the media rule before entering fullscreen is
   still available afterwards. The intermediate `WM_SIZE`/`WM_MOVE` messages of the
   transition are shielded from rendering, so one toggle equals one render pass.
@@ -50,7 +60,7 @@
 ## The composite buffer
 
 The pipeline is an instance (`Render`, `src/app/render.h`): `render_init()` builds
-its buffers in the window that owns it, `window_render()` hands that instance out
+its buffers in the window that owns it, `window_render(win)` hands that instance out
 and every `render_*` call works on it. Each instance keeps a top-down 32-bit BGRA
 DIB, the **world**: the client area plus `PAN_MARGIN` (256) device pixels of slack
 on every side. A **viewport** exactly the size of the client area sits inside it at
@@ -74,7 +84,7 @@ text overwrites the band. Nothing is painted under the media - the blend of medi
 and media background happens in the same write.
 
 Each instance owns one `MediaSplit`: the pipeline it composes, stored inside the
-`Render` object and prepared by `render_init()` with the window handle and the
+`Render` object and prepared by `render_init()` for the window that owns it and the
 window's `ViewOrder`. Putting a unit on it - `render_show(path)` - writes the title
 bar with the basename of the media pane's file; `render_clear_display()` empties it
 with `split_clear()` and returns the title to the placeholder. Each
@@ -157,7 +167,7 @@ Real GDI child controls - `BUTTON` for the actions, track bars
 (`msctls_trackbar32`, `TBS_HORZ`) for seek and volume - so the accessibility layer
 sees them and the harness can click them with `BM_CLICK`. A bar is an instance
 (`UIBar`, `src/app/ui_bar.h`): `ui_bar_init()` builds it in the window that owns it,
-`window_bar()` hands that instance out and every `ui_bar_*` call works on it. The
+`window_bar(win)` hands that instance out and every `ui_bar_*` call works on it. The
 controls are created once with the window and laid out by the composite, so they
 always match the band that was painted.
 
@@ -204,7 +214,7 @@ button is `EnableWindow(hwnd, FALSE)`, and `ui_bar_command_for_id()` answers
 `CMD_NONE` for a hidden or disabled slot, so a `WM_COMMAND` carrying its id does
 nothing.
 
-Geometry is `ui_bar_height() = dpi_scale(config bar-height, window_dpi())`, or 0
+Geometry is `ui_bar_height() = dpi_scale(config bar-height, window_dpi(win))`, or 0
 when hidden. `ui_bar_band_height(client_h)` clamps that to the client area, so a
 window shorter than the bar still paints (a 1-row client gets a 1-row band). The
 band occupies rows `client_h - band .. client_h - 1`; `ui_bar_band_top()` returns
@@ -243,7 +253,7 @@ still show the level and `ui_bar_effective_volume()` is 0; setting a level
 Whether a control is shown is its `WS_VISIBLE` **style bit** - `IsWindowVisible()`
 reports false for every child of a window that has never been `ShowWindow`'d, so
 the style bit is what both the app and the tests check. `ui_bar_fini()` (on
-`window_close()`) clears every control's `HWND`, so `test_ui_click_button()` on a
+`window_destroy()`) clears every control's `HWND`, so `test_ui_click_button()` on a
 control of a closed window returns false.
 
 ## Right-click menu and input dispatch
@@ -307,7 +317,7 @@ fills it and `ui_menu_fini(menu)` releases the popup and the font, and every cal
 `ui_menu_show`, `ui_menu_measure_item`, `ui_menu_draw_item`, the observables - works
 on that instance, so several menus can live in one process. `window.c` keeps the
 instance of its window as a static object and builds it with the window;
-`window_menu()` is that instance and `window_menu_show(x, y)` is how the right-click
+`window_menu(win)` is that instance and `window_menu_show(win, x, y)` is how the right-click
 gesture opens it. The shortcut menu the instance holds is
 rebuilt whenever it is shown or inspected, so its entries match the media on
 screen; the instance also holds the font its entries are lettered in and the

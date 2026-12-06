@@ -72,15 +72,15 @@ static const wchar_t* menu_label(Command cmd)
 }
 
 /* An entry is on the menu only when the media on screen can carry the action. */
-static bool menu_action_shown(Command cmd)
+static bool menu_action_shown(const UIMenu* m, Command cmd)
 {
     switch (cmd) {
-        case CMD_PLAY_PAUSE:        return ui_bar_playable(window_bar());
+        case CMD_PLAY_PAUSE:        return ui_bar_playable(window_bar(m->_owner_window));
         case CMD_PREV_FRAME:
-        case CMD_NEXT_FRAME:        return media_is_animated(render_media(window_render()));
+        case CMD_NEXT_FRAME:        return media_is_animated(render_media(window_render(m->_owner_window)));
         case CMD_VOLUME_UP:
         case CMD_VOLUME_DOWN:
-        case CMD_VOLUME_MUTE:  return ui_bar_has_audio(window_bar());
+        case CMD_VOLUME_MUTE:  return ui_bar_has_audio(window_bar(m->_owner_window));
         default:               return true;
     }
 }
@@ -89,17 +89,18 @@ static bool menu_action_shown(Command cmd)
    carry it: no neighbour, no fullscreen to leave, nothing on screen to pan or
    zoom. Opening a file externally, revealing it in Explorer, renaming it and
    copying its name need only the file, not a decoded item. */
-static bool menu_action_clickable(Command cmd)
+static bool menu_action_clickable(const UIMenu* m, Command cmd)
 {
-    bool viewable = media_can_display(render_media(window_render()));
+    Render* r = window_render(m->_owner_window);
+    bool viewable = media_can_display(render_media(r));
 
     switch (cmd) {
-        case CMD_PREV:            return vo_has_prev(window_view_order());
-        case CMD_NEXT:            return vo_has_next(window_view_order());
-        case CMD_EXIT_FULLSCREEN: return window_is_fullscreen();
+        case CMD_PREV:            return vo_has_prev(window_view_order(m->_owner_window));
+        case CMD_NEXT:            return vo_has_next(window_view_order(m->_owner_window));
+        case CMD_EXIT_FULLSCREEN: return window_is_fullscreen(m->_owner_window);
         case CMD_ZOOM_CYCLE:
         case CMD_ZOOM_IN:
-        case CMD_ZOOM_OUT:        return viewable && media_kind(render_media(window_render())) != KIND_TEXT;
+        case CMD_ZOOM_OUT:        return viewable && media_kind(render_media(r)) != KIND_TEXT;
         case CMD_PAN_LEFT:
         case CMD_PAN_RIGHT:
         case CMD_PAN_UP:
@@ -107,15 +108,14 @@ static bool menu_action_clickable(Command cmd)
         case CMD_OPEN_EXTERNALLY:
         case CMD_SHOW_IN_EXPLORER:
         case CMD_RENAME:
-        case CMD_COPY_FILENAME:   return media_current_path(render_media(window_render())) != NULL;
+        case CMD_COPY_FILENAME:   return media_current_path(render_media(r)) != NULL;
         default:                  return true;
     }
 }
 
 static int menu_dpi(const UIMenu* m)
 {
-    UINT dpi = m->_owner_window ? GetDpiForWindow(m->_owner_window) : 96;
-    return (int)dpi;
+    return (int)window_dpi(m->_owner_window);
 }
 
 /* The font the entries are lettered in: config ui-font at the owner's DPI. */
@@ -182,12 +182,12 @@ static HMENU menu_build(UIMenu* m)
     for (Command cmd = 1; cmd < CMD_COUNT; ++cmd) {
         const wchar_t* text = menu_label(cmd);
         if (!text) continue;
-        if (!menu_action_shown(cmd)) continue;
+        if (!menu_action_shown(m, cmd)) continue;
 
         /* MF_OWNERDRAW: lpNewItem is application data, here the command itself.
            MF_GRAYED marks an entry the current state cannot carry. */
         UINT flags = MF_OWNERDRAW;
-        if (!menu_action_clickable(cmd)) flags |= MF_GRAYED;
+        if (!menu_action_clickable(m, cmd)) flags |= MF_GRAYED;
 
         if (!AppendMenuW(menu, flags, (UINT_PTR)(MENU_COMMAND_BASE + cmd),
                          (LPCWSTR)(UINT_PTR)cmd)) {
@@ -211,7 +211,7 @@ static HMENU menu_current(UIMenu* m)
     return m->_shortcut_menu;
 }
 
-void ui_menu_init(UIMenu* menu, HWND owner_window)
+void ui_menu_init(UIMenu* menu, Window* owner_window)
 {
     memset(menu, 0, sizeof(*menu));
     menu->_owner_window = owner_window;
@@ -335,12 +335,12 @@ void ui_menu_show(UIMenu* m, int x, int y)
     POINT pt;
     pt.x = x;
     pt.y = y;
-    ClientToScreen(m->_owner_window, &pt);
+    ClientToScreen(window_handle(m->_owner_window), &pt);
 
     /* TPM_RIGHTBUTTON: the menu was opened with the right button, so the right
        button is what picks an item. */
     if (!TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RIGHTBUTTON,
-                        pt.x, pt.y, 0, m->_owner_window, NULL)) {
+                        pt.x, pt.y, 0, window_handle(m->_owner_window), NULL)) {
         util_set_error("could not display the context menu (error %lu)",
                        (unsigned long)GetLastError());
     }
@@ -383,7 +383,7 @@ bool test_ui_menu_item_enabled(UIMenu* m, int index)
 {
     Command cmd = test_ui_menu_item_command(m, index);
     if (cmd == CMD_NONE) return false;
-    return menu_action_shown(cmd) && menu_action_clickable(cmd);
+    return menu_action_shown(m, cmd) && menu_action_clickable(m, cmd);
 }
 
 /* Where an entry's glyph sits inside that entry (device px, relative to the
@@ -411,14 +411,14 @@ bool test_ui_menu_item_glyph(UIMenu* m, int index, int* x, int* y, int* size)
    A greyed entry is not clicked: nothing is posted and the call returns false. */
 bool test_ui_menu_invoke(UIMenu* m, int index)
 {
-    Command cmd = test_ui_menu_item_command(m, index);
-    if (cmd == CMD_NONE || !menu_action_clickable(cmd)) return false;
     if (!m || !m->_owner_window) return false;
+    Command cmd = test_ui_menu_item_command(m, index);
+    if (cmd == CMD_NONE || !menu_action_clickable(m, cmd)) return false;
 
-    PostMessageW(m->_owner_window, WM_COMMAND,
+    PostMessageW(window_handle(m->_owner_window), WM_COMMAND,
                  (WPARAM)(MENU_COMMAND_BASE + cmd),
                  (LPARAM)0);
-    test_input_pump();
+    test_input_pump(m->_owner_window);
     return true;
 }
 

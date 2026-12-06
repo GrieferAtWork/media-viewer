@@ -36,14 +36,16 @@ static void timer_callback(HWND hwnd, UINT msg, UINT_PTR id, DWORD ms)
     if (delta > 0) clock_advance(clock, (int)delta);
 }
 
-void clock_init(Clock* clock, void (*tick)(void* ctx, int delta_ms), void* ctx)
+void clock_init(Clock* clock, Window* owner_window,
+              void (*tick)(void* ctx, int delta_ms), void* ctx)
 {
     if (!clock) return;
 
     memset(clock, 0, sizeof(Clock));
-    clock->_interval_ms = 40;           /* 25 fps default; media overrides it */
-    clock->_tick       = tick;
-    clock->_ctx        = ctx;
+    clock->_interval_ms   = 40;         /* 25 fps default; media overrides it */
+    clock->_owner_window  = owner_window;
+    clock->_tick          = tick;
+    clock->_ctx           = ctx;
 }
 
 /* Kill the timer and reset the counters; whether the clock is in use at all is
@@ -62,7 +64,7 @@ void clock_resume(Clock* clock)
     clock->_last_real_ms = real_ms();
     if (!selftest_mode() && clock->_timer_id == 0)
         /* A timer owned by a window keeps the id it is given. */
-        clock->_timer_id = (UINT_PTR)SetTimer(window_handle(), (UINT_PTR)clock,
+        clock->_timer_id = (UINT_PTR)SetTimer(window_handle(clock->_owner_window), (UINT_PTR)clock,
                                             (UINT_PTR)clock->_interval_ms,
                                             timer_callback);
 }
@@ -72,7 +74,7 @@ void clock_pause(Clock* clock)
     if (!clock || !clock->_running) return;
     clock->_running = false;
     if (clock->_timer_id) {
-        KillTimer(window_handle(), clock->_timer_id);
+        KillTimer(window_handle(clock->_owner_window), clock->_timer_id);
         clock->_timer_id = 0;
     }
 }
@@ -90,7 +92,8 @@ void clock_set_interval(Clock* clock, int ms)
     if (!clock || ms <= 0 || ms == clock->_interval_ms) return;
     clock->_interval_ms = ms;
     if (clock->_timer_id)
-        SetTimer(window_handle(), clock->_timer_id, (UINT_PTR)ms, timer_callback);
+        SetTimer(window_handle(clock->_owner_window), clock->_timer_id,
+             (UINT_PTR)ms, timer_callback);
 }
 
 int test_clock_interval_ms(const Clock* clock) { return clock ? clock->_interval_ms : 0; }

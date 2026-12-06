@@ -18,9 +18,9 @@ static const unsigned char* viewport_bits(const Render* r)
 /* The composited *visible* buffer *is* the client-area content: ui_invalidate()
    copies it to the window with a single BitBlt. Reading it back is both
    flicker-free and works for a window the harness never shows. */
-Frame* test_frame_capture(Render* r)
+Frame* test_frame_capture(Window* win, Render* r)
 {
-    HWND hwnd = window_handle();
+    HWND hwnd = window_handle(win);
     if (!hwnd) {
         util_set_error("test_frame_capture: no window");
         return NULL;

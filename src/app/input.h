@@ -6,6 +6,12 @@
 
 #include <windows.h>
 
+#ifndef APP_WINDOW_FWD
+#define APP_WINDOW_FWD
+typedef struct Window Window;   /* opaque: the object window.c defines */
+#endif /* APP_WINDOW_FWD */
+
+
 /* --------------------------------------------------------------------------
    input.c - keyboard/mouse dispatch.
 
@@ -109,43 +115,44 @@ typedef struct Binding {
 } Binding;
 
 /* --- handlers wired to the window procedure --- */
-void input_handle_key(int vk);            /* WM_KEYDOWN: runs every binding    */
-void input_handle_key_release(int vk);    /* WM_KEYUP: releases a modifier     */
-bool input_handle_command(int control_id, int notification);
-bool input_handle_scroll(int request, int position, HWND control);
-void input_handle_mouse_move(int x, int y);
-void input_handle_mouse_wheel(int x, int y, int delta);
-void input_handle_mouse_down(int x, int y);
-void input_handle_mouse_up(int x, int y);
+/* Every handler works on the window whose message loop delivered the event. */
+void input_handle_key(Window* win, int vk);            /* WM_KEYDOWN: runs every binding    */
+void input_handle_key_release(Window* win, int vk);    /* WM_KEYUP: releases a modifier     */
+bool input_handle_command(Window* win, int control_id, int notification);
+bool input_handle_scroll(Window* win, int request, int position, HWND control);
+void input_handle_mouse_move(Window* win, int x, int y);
+void input_handle_mouse_wheel(Window* win, int x, int y, int delta);
+void input_handle_mouse_down(Window* win, int x, int y);
+void input_handle_mouse_up(Window* win, int x, int y);
 
 /* The cursor a client-area point shows: the resize cursor on the split-screen
    separator, the window's arrow everywhere else. */
-HCURSOR input_cursor_at(int x, int y);
-void input_handle_double_click(int x, int y);
-void input_handle_right_click(int x, int y);   /* the menu, unless it is bound  */
-void input_handle_middle_click(int x, int y);
-void input_handle_x_button(int x, int y, int button);  /* XBUTTON1 / XBUTTON2   */
-void input_handle_capture_lost(void);   /* WM_CAPTURECHANGED: end the drag      */
+HCURSOR input_cursor_at(Window* win, int x, int y);
+void input_handle_double_click(Window* win, int x, int y);
+void input_handle_right_click(Window* win, int x, int y);   /* the menu, unless it is bound  */
+void input_handle_middle_click(Window* win, int x, int y);
+void input_handle_x_button(Window* win, int x, int y, int button);  /* XBUTTON1 / XBUTTON2   */
+void input_handle_capture_lost(Window* win);  /* WM_CAPTURECHANGED: end the drag      */
 
-void input_execute_command(Command cmd);
+void input_execute_command(Window* win, Command cmd);
 
 /* --- programmatic input injection (used by the self-test harness) --- */
-void test_input_pump(void);
-void test_ui_send_key(int vk);
-void test_ui_send_key_combo(int vk, int mods);  /* KEY_MOD_CTRL | KEY_MOD_SHIFT | KEY_MOD_ALT */
-bool test_ui_click_button(HWND hwnd);          /* false when the control is gone, hidden or disabled */
+void test_input_pump(Window* win);
+void test_ui_send_key(Window* win, int vk);
+void test_ui_send_key_combo(Window* win, int vk, int mods);  /* KEY_MOD_CTRL | KEY_MOD_SHIFT | KEY_MOD_ALT */
+bool test_ui_click_button(Window* win, HWND hwnd);  /* false when the control is gone, hidden or disabled */
 bool test_ui_control_is_shown(HWND hwnd);      /* WS_VISIBLE bit of a control */
-void test_ui_mouse_move(int x, int y);
-void test_ui_mouse_wheel(int x, int y, int delta);
-void test_ui_mouse_click(int x, int y);          /* press+release, no movement */
-void test_ui_mouse_down(int x, int y);           /* held until test_ui_mouse_up()   */
-void test_ui_mouse_up(int x, int y);
-void test_ui_mouse_drag(int x0, int y0, int x1, int y1);
-void test_ui_mouse_double_click(int x, int y);
-void test_ui_mouse_right_click(int x, int y);      /* the context menu, unless bound */
-void test_ui_mouse_middle_click(int x, int y);
-void test_ui_mouse_back_click(int x, int y);       /* the mouse "back" button        */
-void test_ui_mouse_forward_click(int x, int y);    /* the mouse "forward" button     */
+void test_ui_mouse_move(Window* win, int x, int y);
+void test_ui_mouse_wheel(Window* win, int x, int y, int delta);
+void test_ui_mouse_click(Window* win, int x, int y);          /* press+release, no movement */
+void test_ui_mouse_down(Window* win, int x, int y);           /* held until test_ui_mouse_up()   */
+void test_ui_mouse_up(Window* win, int x, int y);
+void test_ui_mouse_drag(Window* win, int x0, int y0, int x1, int y1);
+void test_ui_mouse_double_click(Window* win, int x, int y);
+void test_ui_mouse_right_click(Window* win, int x, int y);      /* the context menu, unless bound */
+void test_ui_mouse_middle_click(Window* win, int x, int y);
+void test_ui_mouse_back_click(Window* win, int x, int y);       /* the mouse "back" button        */
+void test_ui_mouse_forward_click(Window* win, int x, int y);    /* the mouse "forward" button     */
 
 /* --- observable state --- */
 int test_input_command_exec_count(Command cmd);

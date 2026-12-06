@@ -271,58 +271,58 @@ const char* selftest_media_dir(void) { init_paths(); return g_media_dir; }
    the frame is captured. The zoom is pinned to 100% by test_run_all, so a
    probe can compare a screen pixel with the media pixel under it one for one.
 */
-static Frame* scene_capture(int w, int h, int logical)
+static Frame* scene_capture(Window* win, int w, int h, int logical)
 {
-    if (logical) test_window_set_size_logical(w, h);
-    else         window_set_size(w, h);
-    render_set_status_text(window_render(), NULL);
-    ui_invalidate(window_render());
-    test_input_pump();
-    return test_frame_capture(window_render());
+    if (logical) test_window_set_size_logical(win, w, h);
+    else         window_set_size(win, w, h);
+    render_set_status_text(window_render(win), NULL);
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
+    return test_frame_capture(win, window_render(win));
 }
 
-Frame* test_open_scene(int w, int h) { return scene_capture(w, h, 0); }
+Frame* test_open_scene(Window* win, int w, int h) { return scene_capture(win, w, h, 0); }
 
-Frame* test_scene(const char* fixture, int w, int h)
+Frame* test_scene(Window* win, const char* fixture, int w, int h)
 {
     char* path = fixture_path(fixture);
-    render_load(window_render(), path);
+    render_load(window_render(win), path);
     free(path);
-    return scene_capture(w, h, 0);
+    return scene_capture(win, w, h, 0);
 }
 
 /* The size is logical, so band and control geometry can be asserted in logical
    pixels whatever the display DPI is. */
-Frame* test_scene_logical(const char* fixture, int logical_w, int logical_h)
+Frame* test_scene_logical(Window* win, const char* fixture, int logical_w, int logical_h)
 {
     char* path = fixture_path(fixture);
-    render_load(window_render(), path);
+    render_load(window_render(win), path);
     free(path);
-    return scene_capture(logical_w, logical_h, 1);
+    return scene_capture(win, logical_w, logical_h, 1);
 }
 
-void test_press(Command cmd, int times)
+void test_press(Window* win, Command cmd, int times)
 {
-    for (int i = 0; i < times; ++i) input_execute_command(cmd);
+    for (int i = 0; i < times; ++i) input_execute_command(win, cmd);
 }
 
-MediaRect test_display_rect(void)
+MediaRect test_display_rect(Window* win)
 {
     MediaRect r;
     memset(&r, 0, sizeof(r));
-    Transform* view = media_view(render_media(window_render()));
+    Transform* view = media_view(render_media(window_render(win)));
     if (view) transform_rect(view, &r);
     return r;
 }
 
-void test_close_scene(Frame* f)
+void test_close_scene(Window* win, Frame* f)
 {
     test_frame_free(f);
     config_reset();
     config_set("default-zoom", "100");   /* the harness zoom pin, see doc/harness.md */
-    render_set_status_text(window_render(), "no media loaded");
-    test_window_set_size_logical(config()->logical_w, config()->logical_h);
-    ui_invalidate(window_render());
+    render_set_status_text(window_render(win), "no media loaded");
+    test_window_set_size_logical(win, config()->logical_w, config()->logical_h);
+    ui_invalidate(window_render(win));
 }
 
 bool test_control_shown(HWND h)
@@ -332,11 +332,11 @@ bool test_control_shown(HWND h)
 }
 
 /* The title-bar text as UTF-8; the caller frees it. */
-char* test_window_title(void)
+char* test_window_title(Window* win)
 {
     wchar_t buf[256];
-    if (!window_handle()) return heap_strdup("");
-    GetWindowTextW(window_handle(), buf, (int)sizeof(buf));
+    if (!window_handle(win)) return heap_strdup("");
+    GetWindowTextW(window_handle(win), buf, (int)sizeof(buf));
     char* utf8 = heap_dup_w(buf);
     return utf8 ? utf8 : heap_strdup("");
 }
@@ -361,16 +361,12 @@ int test_ink_extent(const Frame* f, int y0, int y1, int* left, int* right)
     return n;
 }
 
-/* Every system's runtime state, back to the state a fresh run has. Each test
-   starts from here, so nothing a test leaves behind can reach the next one. */
+/* Shared runtime state, back to what a fresh run has. Window state is not
+   touched here: every test builds and destroys its own window. */
 static void test_reset_state(void)
 {
-    /* Clear window state that may have been left by preceding tests. */
-    render_clear_display(window_render());
-    test_vo_clear(window_view_order());
-
-    loader_pool_clear();                  /* no worker thread is parked                      */
-    config_reset();                   /* the documented defaults                    */
+    loader_pool_clear();                  /* no worker thread is parked      */
+    config_reset();                       /* the documented defaults         */
     config_set("default-zoom", "100");
 }
 

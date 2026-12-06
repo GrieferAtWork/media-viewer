@@ -5,6 +5,12 @@
 //
 
 #include <windows.h>
+
+#ifndef APP_WINDOW_FWD
+#define APP_WINDOW_FWD
+typedef struct Window Window;   /* opaque: the object window.c defines */
+#endif /* APP_WINDOW_FWD */
+
 #include <stdbool.h>
 
 #include "../external/scintilla/include/Scintilla.h"
@@ -47,12 +53,12 @@
 
 /* One pane. Its storage belongs to the owner; every member is private to
    textview.c, hence the leading underscore. All-zero storage is a pane that
-   has not been initialized; `_parent` is NULL until textview_init succeeds.
+   has not been initialized; `_owner_window` is NULL until textview_init succeeds.
    The members belong to the thread that owns the parent window: the pane
    window and everything hanging off it lives and dies there. */
 typedef struct TextView {
     HWND        _hwnd;      /* [0..1] [owned] the pane window; NULL while the pane is hidden */
-    HWND        _parent;    /* [0..1] [const] the window the pane is a child of */
+    Window*     _owner_window; /* [1..1] [const] the window the pane is a child of */
     WNDPROC     _base_proc; /* [0..1] [valid_if(_hwnd)] Scintilla's own window procedure,
                                saved when the pane window is created          */
     SciFnDirect _fn;        /* [0..1] [valid_if(_hwnd)] Scintilla's direct call for this pane */
@@ -61,10 +67,10 @@ typedef struct TextView {
     bool        _visible;   /* [valid_if(_hwnd)] the pane window is shown      */
 } TextView;
 
-/* Initialize `tv` as a pane whose parent window is `parent`, opening its window
+/* Initialize `tv` as a pane whose parent is `owner_window`, opening its window
    and registering Scintilla's classes when it is the first pane of the process.
    false when either step fails; `tv` is left zeroed then. */
-bool textview_init(TextView* tv, HWND parent);
+bool textview_init(TextView* tv, Window* owner_window);
 
 /* Close the pane window and zero the object, releasing Scintilla's classes when
    this was the last live pane. A no-op on storage that was never initialized. */

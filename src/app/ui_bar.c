@@ -89,20 +89,21 @@ static void slider_set(UIBarControl* c, int min, int max, int pos)
 }
 
 /* Does the config rule allow the bar with the media the user is looking at? */
-static bool config_allows_bar(void)
+static bool config_allows_bar(const UIBar* bar)
 {
     switch (config()->bar_visibility) {
         case BAR_NEVER:            return false;
         case BAR_ALWAYS:           return true;
         default:                   /* BAR_VIDEO_ANIMATION */
             /* Nothing on screen yet: the bar is the shell of the window. */
-            return media_item_present(render_media(window_render())) ? media_is_animated(render_media(window_render())) : true;
+            Render* r = window_render(bar->_owner_window);
+            return media_item_present(render_media(r)) ? media_is_animated(render_media(r)) : true;
     }
 }
 
 bool ui_bar_is_visible(UIBar* bar)
 {
-    return bar->_master_visible && config_allows_bar();
+    return bar->_master_visible && config_allows_bar(bar);
 }
 
 void test_ui_bar_media_has_audio(UIBar* bar, bool audio) { bar->_media_has_audio = audio; }
@@ -118,7 +119,7 @@ void ui_bar_restart_play_state(UIBar* bar)
 int ui_bar_height(UIBar* bar)
 {
     if (!ui_bar_is_visible(bar)) return 0;
-    return dpi_scale(config()->bar_height, window_dpi());
+    return dpi_scale(config()->bar_height, window_dpi(bar->_owner_window));
 }
 
 /* A window smaller than the band still renders: the band is clamped instead
@@ -154,9 +155,9 @@ bool ui_bar_master_visible(UIBar* bar)
    nothing to play. */
 bool ui_bar_playing(UIBar* bar)
 {
-    (void)bar;
-    switch (media_kind(render_media(window_render()))) {
-        case KIND_IMAGE: return anim_playing(media_anim(render_media(window_render())));
+    Render* r = window_render(bar->_owner_window);
+    switch (media_kind(render_media(r))) {
+        case KIND_IMAGE: return anim_playing(media_anim(render_media(r)));
         case KIND_VIDEO: return false;   /* video playback is not implemented */
         default:        return false;   /* text, stills, nothing loaded      */
     }
@@ -166,15 +167,16 @@ bool ui_bar_playing(UIBar* bar)
    has no state to change, and a frame that never ends cannot be started. */
 bool ui_bar_playable(UIBar* bar)
 {
-    (void)bar;
-    return media_is_animated(render_media(window_render())) && anim_playable(media_anim(render_media(window_render())));
+    Render* r = window_render(bar->_owner_window);
+    return media_is_animated(render_media(r)) && anim_playable(media_anim(render_media(r)));
 }
 
 bool ui_bar_toggle_play_pause(UIBar* bar)
 {
     if (!ui_bar_playable(bar)) return false;
-    anim_toggle(media_anim(render_media(window_render())));
-    return anim_playing(media_anim(render_media(window_render())));
+    Render* r = window_render(bar->_owner_window);
+    anim_toggle(media_anim(render_media(r)));
+    return anim_playing(media_anim(render_media(r)));
 }
 
 void ui_bar_set_seek_range(UIBar* bar, int min_pos, int max_pos)
@@ -237,12 +239,12 @@ static bool slot_wants(UIBar* bar, BarSlot slot)
         case SLOT_PLAYPAUSE:
             return ui_bar_playable(bar);
         case SLOT_SEEK:
-            return media_is_animated(render_media(window_render()));
+            return media_is_animated(render_media(window_render(bar->_owner_window)));
         case SLOT_ZOOMFIT:
         case SLOT_ZOOMIN:
         case SLOT_ZOOMOUT:
             /* Zooming a wall of text is meaningless: no zoom controls for it. */
-            return media_kind(render_media(window_render())) != KIND_TEXT;
+            return media_kind(render_media(window_render(bar->_owner_window))) != KIND_TEXT;
         case SLOT_VOLUME:
             return bar->_media_has_audio;
         default:
@@ -256,11 +258,11 @@ static bool slot_wants(UIBar* bar, BarSlot slot)
 static bool slot_enabled(UIBar* bar, BarSlot slot)
 {
     switch (slot) {
-        case SLOT_PREV: return vo_has_prev(window_view_order());
-        case SLOT_NEXT: return vo_has_next(window_view_order());
+        case SLOT_PREV: return vo_has_prev(window_view_order(bar->_owner_window));
+        case SLOT_NEXT: return vo_has_next(window_view_order(bar->_owner_window));
         case SLOT_ZOOMFIT:
         case SLOT_ZOOMIN:
-        case SLOT_ZOOMOUT: return media_can_display(render_media(window_render()));
+        case SLOT_ZOOMOUT: return media_can_display(render_media(window_render(bar->_owner_window)));
         default:        return true;
     }
 }
@@ -281,9 +283,9 @@ static void set_label(UIBarControl* c, const char* text)
 
 /* The zoom button's label: the mode the media is in, or the percentage a wheel
    or +/- left behind. `scratch` holds a custom percentage. */
-static const char* zoom_button_label(char* scratch, size_t scratch_size)
+static const char* zoom_button_label(const UIBar* bar, char* scratch, size_t scratch_size)
 {
-    const Transform* view = media_view(render_media(window_render()));
+    const Transform* view = media_view(render_media(window_render(bar->_owner_window)));
     if (!view) return "Fit";             /* nothing on screen: the button is disabled */
     switch (transform_mode(view)) {
         case ZOOM_FIT:     return "Fit";
@@ -304,7 +306,8 @@ static void update_labels(UIBar* bar)
     set_label(&bar->_controls[SLOT_NEXT],      "Next");
     set_label(&bar->_controls[SLOT_FULLSCREEN],"Fullscreen");
     set_label(&bar->_controls[SLOT_PLAYPAUSE], ui_bar_playing(bar) ? "Pause" : "Play");
-    set_label(&bar->_controls[SLOT_ZOOMFIT],   zoom_button_label(zoom_label, sizeof(zoom_label)));
+    set_label(&bar->_controls[SLOT_ZOOMFIT],
+              zoom_button_label(bar, zoom_label, sizeof(zoom_label)));
     set_label(&bar->_controls[SLOT_ZOOMIN],    "+");
     set_label(&bar->_controls[SLOT_ZOOMOUT],   "-");
 }
@@ -314,16 +317,17 @@ static void update_labels(UIBar* bar)
 static LRESULT CALLBACK bar_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
 static LRESULT CALLBACK bar_slider_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
 
-void ui_bar_init(UIBar* bar)
+void ui_bar_init(UIBar* bar, Window* owner_window)
 {
     /* The caller's storage: everything is decided here, nothing is inherited. */
     memset(bar, 0, sizeof(*bar));
     bar->_master_visible = true;
+    bar->_owner_window   = owner_window;
 
-    HWND parent = window_handle();
+    HWND parent = window_handle(owner_window);
     if (!parent) return;
 
-    int dpi = (int)window_dpi();
+    int dpi = (int)window_dpi(owner_window);
     int w   = dpi_scale(config()->button_w, dpi);
     int h   = dpi_scale(config()->button_h, dpi);
 
@@ -460,7 +464,8 @@ Command ui_bar_command_for_id(UIBar* bar, int control_id)
 
 static HANDLE bar_theme(UIBar* bar)
 {
-    if (!bar->_theme) bar->_theme = OpenThemeData(window_handle(), L"Button");
+    if (!bar->_theme)
+        bar->_theme = OpenThemeData(window_handle(bar->_owner_window), L"Button");
     return bar->_theme;
 }
 
@@ -474,9 +479,10 @@ static int button_theme_state(const UIBarControl* c, const DRAWITEMSTRUCT* dis)
 
 /* The glyph of a button: centred, with margin_logical logical pixels clear of
    the frame. Returns false when the box is too small for a glyph. */
-static bool glyph_box(int w, int h, int* gx, int* gy, int* gs)
+static bool glyph_box(const UIBar* bar, int w, int h, int* gx, int* gy, int* gs)
 {
-    int s = icon_square_size(w, h, BAR_ICON_MARGIN_LOGICAL, window_dpi());
+    int s = icon_square_size(w, h, BAR_ICON_MARGIN_LOGICAL,
+                            window_dpi(bar->_owner_window));
     if (s <= 0) return false;
     if (gx) *gx = (w - s) / 2;
     if (gy) *gy = (h - s) / 2;
@@ -541,7 +547,7 @@ static void paint_button(UIBar* bar, HDC dc, int w, int h,
     if (dis->itemState & ODS_FOCUS) DrawFocusRect(dc, &r);
 
     int gx, gy, gs;
-    if (c->_command != CMD_NONE && glyph_box(w, h, &gx, &gy, &gs))
+    if (c->_command != CMD_NONE && glyph_box(bar, w, h, &gx, &gy, &gs))
         icon_draw_contrast(dc, c->_command, gx, gy, gs,
                            state == PBS_DISABLED ? DISABLED_INK_DIM : 0);
 }
@@ -573,7 +579,7 @@ bool test_ui_bar_control_glyph(UIBar* bar, BarSlot slot, int* gx, int* gy, int* 
     if (slot < 0 || slot >= SLOT_COUNT) return false;
     UIBarControl* c = &bar->_controls[slot];
     if (!control_is_shown(c->_hwnd) || c->_is_slider) return false;
-    return glyph_box(c->_w, c->_h, gx, gy, gs);
+    return glyph_box(bar, c->_w, c->_h, gx, gy, gs);
 }
 
 /* An owner-drawn button has no built-in pointer tracking, so the hot state is
@@ -655,14 +661,14 @@ bool ui_bar_seek_scroll(UIBar* bar, int request, int position)
         case TB_THUMBTRACK:
             if (!bar->_seek_dragging) {
                 bar->_seek_dragging     = true;
-                bar->_seek_drag_playing = anim_playing(media_anim(render_media(window_render())));
-                anim_set_playing(media_anim(render_media(window_render())), false);
+                bar->_seek_drag_playing = anim_playing(media_anim(render_media(window_render(bar->_owner_window))));
+                anim_set_playing(media_anim(render_media(window_render(bar->_owner_window))), false);
             }
-            anim_seek(media_anim(render_media(window_render())), position);
+            anim_seek(media_anim(render_media(window_render(bar->_owner_window))), position);
             return true;
 
         case TB_THUMBPOSITION:
-            anim_seek(media_anim(render_media(window_render())), position);
+            anim_seek(media_anim(render_media(window_render(bar->_owner_window))), position);
             return true;
 
         /* Line, page, Home and End are applied by the control itself: the
@@ -673,15 +679,15 @@ bool ui_bar_seek_scroll(UIBar* bar, int request, int position)
         case TB_PAGEDOWN:
         case TB_TOP:
         case TB_BOTTOM:
-            anim_seek(media_anim(render_media(window_render())), (int)SendMessageW(s->_hwnd, TBM_GETPOS, 0, 0));
+            anim_seek(media_anim(render_media(window_render(bar->_owner_window))), (int)SendMessageW(s->_hwnd, TBM_GETPOS, 0, 0));
             return true;
 
         case TB_ENDTRACK:
             if (bar->_seek_dragging) {
                 bar->_seek_dragging = false;
-                anim_set_playing(media_anim(render_media(window_render())), bar->_seek_drag_playing);
+                anim_set_playing(media_anim(render_media(window_render(bar->_owner_window))), bar->_seek_drag_playing);
             }
-            SetFocus(window_handle());   /* the keyboard shortcuts live there */
+            SetFocus(window_handle(bar->_owner_window));   /* the keyboard shortcuts live there */
             return true;
 
         default:
@@ -742,7 +748,7 @@ int ui_bar_composite_band(UIBar* bar, int client_w, int client_h)
 
     if (band_top < 0) { hide_all_controls(bar); return -1; }
 
-    int dpi = (int)window_dpi();
+    int dpi = (int)window_dpi(bar->_owner_window);
     int bw  = dpi_scale(config()->button_w, dpi);
     int bh  = dpi_scale(config()->button_h, dpi);
     int pad = dpi_scale(config()->bar_pad, dpi);

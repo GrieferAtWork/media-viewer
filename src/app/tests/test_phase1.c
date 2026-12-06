@@ -174,7 +174,7 @@ static void t1_1_defaults(void)
 
 /* --------------------------------------------------------------- T1.2 */
 
-static void t1_2_load_real_ini(void)
+static void t1_2_load_real_ini_body(Window* win)
 {
     start_config("t1-2.ini");
 
@@ -243,13 +243,24 @@ static void t1_2_load_real_ini(void)
     expect(!test_config_dirty(), "loading a file left the config dirty");
 
     /* The UI follows the loaded config on the next repaint. */
-    ui_invalidate(window_render());
-    Frame* f = test_frame_capture(window_render());
+    ui_invalidate(window_render(win));
+    Frame* f = test_frame_capture(win, window_render(win));
     if (f) {
         expect_region_is(f, 0, 0, 0, 0, 0xFF, 0x00, 0x00, 255,
                          "display background after loading an .ini");
         test_frame_free(f);
     }
+}
+
+static void t1_2_load_real_ini(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t1_2_load_real_ini_body(win);
+    window_destroy(win);
 }
 
 /* --------------------------------------------------------------- T1.3 */
@@ -526,7 +537,7 @@ static void t1_8_colour_aliases(void)
 
 /* --------------------------------------------------------------- T1.9 */
 
-static void t1_9_bindings_remap(void)
+static void t1_9_bindings_remap_body(Window* win)
 {
     start_config("t1-9.ini");
 
@@ -535,7 +546,7 @@ static void t1_9_bindings_remap(void)
     /* The documented default is a list: a key and a mouse gesture both run it. */
     expect(test_config_binding_count(CMD_PREV) == 3,
            "bind-prev carries %d triggers, expected 3", test_config_binding_count(CMD_PREV));
-    test_ui_send_key(VK_LEFT);
+    test_ui_send_key(win, VK_LEFT);
     expect(test_input_command_exec_count(CMD_PREV) == prev_before + 1,
            "the default left-arrow trigger did not run prev");
 
@@ -543,27 +554,27 @@ static void t1_9_bindings_remap(void)
     expect(config_set("bind-prev", "j, k"), "rebinding bind-prev was rejected");
     expect_value_text("bind-prev", "j, k");
 
-    test_ui_send_key(VK_LEFT);
+    test_ui_send_key(win, VK_LEFT);
     expect(test_input_command_exec_count(CMD_PREV) == prev_before + 1,
            "left still triggered prev after the rebinding");
 
-    test_ui_send_key('J');
-    test_ui_send_key('K');
+    test_ui_send_key(win, 'J');
+    test_ui_send_key(win, 'K');
     expect(test_input_command_exec_count(CMD_PREV) == prev_before + 3,
            "the two new keys ran prev %d times, expected twice",
            test_input_command_exec_count(CMD_PREV) - (prev_before + 1));
 
     /* Other commands are untouched: the right arrow still runs next. */
     int next_before = test_input_command_exec_count(CMD_NEXT);
-    test_ui_send_key(VK_RIGHT);
+    test_ui_send_key(win, VK_RIGHT);
     expect(test_input_command_exec_count(CMD_NEXT) == next_before + 1,
            "remapping prev broke arrow-key dispatch for next");
 
     /* An unbound command runs nothing. */
     expect(config_set("bind-prev", "none"), "unbinding bind-prev was rejected");
     int unbound_before = test_input_command_exec_count(CMD_PREV);
-    test_ui_send_key('J');
-    test_ui_send_key(VK_LEFT);
+    test_ui_send_key(win, 'J');
+    test_ui_send_key(win, VK_LEFT);
     expect(test_input_command_exec_count(CMD_PREV) == unbound_before,
            "an unbound key still ran prev (%d extra commands)",
            test_input_command_exec_count(CMD_PREV) - unbound_before);
@@ -588,6 +599,17 @@ static void t1_9_bindings_remap(void)
     expect(gesture_is_bound_to(CMD_PREV, GEST_BACK_BUTTON, AREA_MEDIA),
            "the reloaded list lost the mouse-back trigger");
     expect_value_text("bind-prev", "left, shift+right, mouse_back_on_media");
+}
+
+static void t1_9_bindings_remap(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t1_9_bindings_remap_body(win);
+    window_destroy(win);
 }
 
 /* --------------------------------------------------------------- T1.11 */
@@ -634,20 +656,14 @@ static void t1_11_invalid_input_changes_nothing(void)
 
 /* --------------------------------------------------------------- T1.10 */
 
-static void t1_10_window_position(void)
+static Window* t1_10_window_position_body(Window* win)
 {
+    /* A window writes the geometry it is built with, so the checks for a
+       config with nothing remembered run before one exists. */
+    window_destroy(win);
     start_config("t1-10.ini");
+    config_reset();
 
-    HWND hwnd = window_handle();
-    expect(hwnd != NULL, "there is no window to move");
-    if (!hwnd) return;
-
-    RECT outer;
-    GetWindowRect(hwnd, &outer);
-    int w = outer.right - outer.left;
-    int h = outer.bottom - outer.top;
-
-    /* Nothing has been remembered yet, so the position keys are not written. */
     expect(!config_window_position_known(),
            "a fresh config claims a remembered position");
     char* ini = config_serialize();
@@ -655,9 +671,21 @@ static void t1_10_window_position(void)
            "the default file carries window-x/window-y although no position is known");
     free(ini);
 
+    expect(win = window_create(NULL), "the window could not be created: %s",
+           util_last_error());
+
+    HWND hwnd = window_handle(win);
+    expect(hwnd != NULL, "there is no window to move");
+    if (!hwnd) return win;
+
+    RECT outer;
+    GetWindowRect(hwnd, &outer);
+    int w = outer.right - outer.left;
+    int h = outer.bottom - outer.top;
+
     const int nx = 137, ny = 211;
     SetWindowPos(hwnd, NULL, nx, ny, w, h, 0);
-    test_input_pump();                        /* WM_MOVE is delivered, not waited on */
+    test_input_pump(win);                        /* WM_MOVE is delivered, not waited on */
 
     expect(config()->remember_position, "remember-position is not true by default");
     expect(config_window_position_known(), "moving the window did not record a position");
@@ -677,10 +705,10 @@ static void t1_10_window_position(void)
            config()->window_x, config()->window_y);
 
     /* A window created from that config opens where it was left. */
-    window_close();
-    expect(window_create(NULL), "the window could not be recreated: %s",
+    window_destroy(win);
+    expect(win = window_create(NULL), "the window could not be recreated: %s",
            util_last_error());
-    GetWindowRect(window_handle(), &outer);
+    GetWindowRect(window_handle(win), &outer);
     expect(outer.left == nx && outer.top == ny,
            "a recreated window opened at %d,%d instead of the remembered %d,%d",
            outer.left, outer.top, nx, ny);
@@ -699,36 +727,45 @@ static void t1_10_window_position(void)
     config_save();
 
     /* Moving the window now leaves the config untouched. */
-    SetWindowPos(window_handle(), NULL, 400, 400, w, h, 0);
-    test_input_pump();
+    SetWindowPos(window_handle(win), NULL, 400, 400, w, h, 0);
+    test_input_pump(win);
     expect(!test_config_dirty(), "moving the window changed the config while "
                                 "remembering is off");
     expect(config()->window_x == -1 && config()->window_y == -1,
            "a moved window stored %d,%d while remembering is off",
            config()->window_x, config()->window_y);
 
-    /* Leave the window in the state the rest of the suite expects. */
-    window_close();
+    /* Leave the config at its defaults for the tests that follow. */
     config_reset();
-    window_create(NULL);
+    return win;
+}
+
+static void t1_10_window_position(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    window_destroy(t1_10_window_position_body(win));
 }
 
 /* --------------------------------------------------------------- T1.12 */
 
 /* The window geometry - position and size - is part of the config. */
-static void t1_12_window_size(void)
+static Window* t1_12_window_size_body(Window* win)
 {
     start_config("t1-12.ini");
 
-    HWND hwnd = window_handle();
+    HWND hwnd = window_handle(win);
     expect(hwnd != NULL, "there is no window to resize");
-    if (!hwnd) return;
+    if (!hwnd) return win;
 
-    UINT dpi = window_dpi();
+    UINT dpi = window_dpi(win);
     const int lw = 1024, lh = 720;
 
-    window_set_size(dpi_scale(lw, dpi), dpi_scale(lh, dpi));
-    test_input_pump();
+    window_set_size(win, dpi_scale(lw, dpi), dpi_scale(lh, dpi));
+    test_input_pump(win);
 
     expect(config()->logical_w == lw && config()->logical_h == lh,
            "resizing the window to %dx%d logical recorded %dx%d",
@@ -741,9 +778,9 @@ static void t1_12_window_size(void)
     int saved_w = config()->logical_w, saved_h = config()->logical_h;
     int saved_x = config()->window_x, saved_y = config()->window_y;
 
-    window_set_fullscreen(true);
-    test_input_pump();
-    expect(window_is_fullscreen(), "the fullscreen test could not enter fullscreen");
+    window_set_fullscreen(win, true);
+    test_input_pump(win);
+    expect(window_is_fullscreen(win), "the fullscreen test could not enter fullscreen");
     expect(config()->logical_w == saved_w && config()->logical_h == saved_h,
            "fullscreen recorded the monitor size as %dx%d",
            config()->logical_w, config()->logical_h);
@@ -751,8 +788,8 @@ static void t1_12_window_size(void)
            "fullscreen stored the window origin as %d,%d",
            config()->window_x, config()->window_y);
 
-    window_set_fullscreen(false);
-    test_input_pump();
+    window_set_fullscreen(win, false);
+    test_input_pump(win);
 
     /* Reload and rebuild: the window opens at the remembered size. */
     config_reset();
@@ -761,28 +798,37 @@ static void t1_12_window_size(void)
            "the remembered size came back as %dx%d",
            config()->logical_w, config()->logical_h);
 
-    window_close();
-    expect(window_create(NULL), "the window could not be recreated: %s",
+    window_destroy(win);
+    expect(win = window_create(NULL), "the window could not be recreated: %s",
            util_last_error());
     int cw, ch;
-    window_get_client_size(&cw, &ch);
-    expect(cw == dpi_scale(saved_w, window_dpi()) && ch == dpi_scale(saved_h, window_dpi()),
+    window_get_client_size(win, &cw, &ch);
+    expect(cw == dpi_scale(saved_w, window_dpi(win)) && ch == dpi_scale(saved_h, window_dpi(win)),
           "a recreated window has a %dx%d client area, expected %dx%d",
-          cw, ch, dpi_scale(saved_w, window_dpi()), dpi_scale(saved_h, window_dpi()));
+          cw, ch, dpi_scale(saved_w, window_dpi(win)), dpi_scale(saved_h, window_dpi(win)));
 
     /* Leaving remembering off stops recording, but keeps the last size. */
     test_config_set_bool("remember-position", false);
     config_save();                                  /* the switch itself is a change */
-    window_set_size(dpi_scale(500, window_dpi()), dpi_scale(400, window_dpi()));
-    test_input_pump();
+    window_set_size(win, dpi_scale(500, window_dpi(win)), dpi_scale(400, window_dpi(win)));
+    test_input_pump(win);
     expect(config()->logical_w == saved_w && config()->logical_h == saved_h,
            "a resize was recorded while remember-position was off (%dx%d)",
            config()->logical_w, config()->logical_h);
     expect(!test_config_dirty(), "resizing while remembering is off marked the config dirty");
 
     config_reset();
-    window_close();
-    window_create(NULL);
+    return win;
+}
+
+static void t1_12_window_size(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    window_destroy(t1_12_window_size_body(win));
 }
 
 /* --------------------------------------------------------------- T1.13 */
@@ -900,23 +946,34 @@ static void t1_15_values_that_do_not_fit(void)
 /* --------------------------------------------------------------- T1.16 */
 
 /* Recreating the window must not accumulate GDI objects. */
-static void t1_16_window_recreation_leak(void)
+static Window* t1_16_window_recreation_leak_body(Window* win)
 {
     size_t before = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
 
-    window_close();
+    window_destroy(win);
     config_reset();
-    window_create(NULL);
-    window_close();
+    win = window_create(NULL);
+    window_destroy(win);
     config_reset();
-    window_create(NULL);
+    win = window_create(NULL);
 
     size_t after = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
     expect(after <= before, "two window recreations leaked %zu GDI objects",
            after - before);
 
-    /* The new window is the one the remaining tests use. */
-    expect(window_handle() != NULL, "the suite ended without a window");
+    /* The last creation is the window this test hands back. */
+    expect(window_handle(win) != NULL, "the recreated window is not there");
+    return win;
+}
+
+static void t1_16_window_recreation_leak(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    window_destroy(t1_16_window_recreation_leak_body(win));
 }
 
 /* --------------------------------------------------------------- T1.17 */

@@ -21,6 +21,7 @@
 
 struct Anim {
     struct Media* _media;              /* [1..1] [const] the item this playback belongs to */
+    Window*       _owner_window;       /* [1..1] [const] the window the item is shown in  */
     SRWLOCK       _lock;               /* guards every field below except the two const ones */
     int           _refs;               /* [1..1] [lock(_lock)] holders: media.c, a pump pass */
     bool          _retired;            /* [lock(_lock)] the item left the screen           */
@@ -96,7 +97,7 @@ static void anim_clock_tick(void* ctx, int delta_ms)
 static void clock_start(Anim* anim)
 {
     if (!anim->_clock_is_armed) {
-        clock_init(&anim->_clock, anim_clock_tick, anim);
+        clock_init(&anim->_clock, anim->_owner_window, anim_clock_tick, anim);
         anim->_clock_is_armed = true;
     }
     clock_set_interval(&anim->_clock, frame_delay(anim, anim->_current_frame));
@@ -358,8 +359,9 @@ static bool harvest_locked(Anim* anim)
     /* A frame that never ends has no play state: the pump holds it there. */
     if (delay >= FRAME_DELAY_FOREVER) anim->_playing = false;
 
-    if (count > 1) ui_bar_set_seek_range(window_bar(), 0, count - 1);
-    ui_bar_set_seek(window_bar(), index);
+    if (count > 1)
+        ui_bar_set_seek_range(window_bar(anim->_owner_window), 0, count - 1);
+    ui_bar_set_seek(window_bar(anim->_owner_window), index);
     clock_set_interval(anim->_clock_is_armed ? &anim->_clock : NULL, delay);
     if (ended) clock_stop(anim);
     media_frame_changed(anim->_media);
@@ -417,9 +419,9 @@ bool test_anim_wait_quiet(Anim* anim, int timeout_ms)   // [lock]
 /* The UI thread builds the object for one item, right after the loader thread
    handed the stage over. */
 Anim* anim_create(struct Media* media, MediaStage* stage, Image* display,
-                  bool start_playing)
+                  Window* owner_window, bool start_playing)
 {
-    if (!media || !stage || !display) return NULL;
+    if (!media || !stage || !display || !owner_window) return NULL;
     if (stage->is_thumbnail) return NULL;
     if (!loader_is_animated(stage->loader) || stage->info.frames == 1) return NULL;
     if (!stage->ctx) return NULL;
@@ -431,6 +433,7 @@ Anim* anim_create(struct Media* media, MediaStage* stage, Image* display,
     }
 
     anim->_media             = media;    /* the item this playback belongs to */
+    anim->_owner_window        = owner_window;
     anim->_refs              = 1;      /* the owner's reference */
     anim->_quiet_event       = CreateEvent(NULL, TRUE, TRUE, NULL);
     anim->_loader            = stage->loader;
@@ -482,7 +485,8 @@ Anim* anim_create(struct Media* media, MediaStage* stage, Image* display,
 
     /* The seek bar knows the frame count from the moment the animation exists,
        not only once the pump has produced a frame. */
-    if (anim->_frame_count > 1) ui_bar_set_seek_range(window_bar(), 0, anim->_frame_count - 1);
+    if (anim->_frame_count > 1)
+        ui_bar_set_seek_range(window_bar(anim->_owner_window), 0, anim->_frame_count - 1);
 
     loader_wake(media_loader(anim->_media));
     return anim;

@@ -9,6 +9,12 @@
 #include "media.h"        /* Media, PaneRect */
 #include "vieworder.h"
 
+#ifndef APP_WINDOW_FWD
+#define APP_WINDOW_FWD
+typedef struct Window Window;   /* opaque: the object window.c defines */
+#endif /* APP_WINDOW_FWD */
+
+
 /* --------------------------------------------------------------------------
    split.c - the display pipeline of a window.
 
@@ -33,8 +39,8 @@
 
 /* One pipeline. Its members belong to split.c. */
 typedef struct MediaSplit {
-    ViewOrder* _order;        /* [1..1] [const] the order the unit is read from        */
-    HWND       _window;       /* [1..1] [const] the window the panes are painted into  */
+    Window*    _owner_window;   /* [1..1] [const] the window the panes are painted into  */
+    ViewOrder* _order;        /* [1..1] [const] that window's order the unit is read from */
     Media*     _a;            /* [0..1] [owned] the media object of side A             */
     Media*     _b;            /* [0..1] [owned] the media object of side B             */
     Media*     _prev_a;       /* [0..1] [owned] side A of the unit this one replaced,
@@ -47,9 +53,9 @@ typedef struct MediaSplit {
     char*      _b_path;       /* [0..1] [owned] the file _b decodes                    */
 } MediaSplit;
 
-/* Prepare the pipeline the caller supplies: empty, reading from `order` and
-   painting into `window`. All three arguments are required. */
-void split_init(MediaSplit* split, HWND window, ViewOrder* order);
+/* Prepare the pipeline the caller supplies: empty, painting into `owner_window`
+   and reading that window's view order. */
+void split_init(MediaSplit* split, Window* owner_window);
 void split_fini(MediaSplit* split);
 
 /* Release everything a pipeline owns: the unit's media objects, both backdrops,

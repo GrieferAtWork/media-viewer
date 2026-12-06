@@ -45,7 +45,7 @@
    -------------------------------------------------------------------------- */
 
 struct Media {
-    HWND                _window;          /* [1..1] [const] the window the item is shown in */
+    Window*             _owner_window;    /* [1..1] [const] the window the item is shown in */
     LoaderThread        _loader;          /* [1..1] [owned] the thread that decodes this item */
 
     Image               _pixels;          /* [owned] the pixels currently displayed         */
@@ -103,13 +103,13 @@ struct Media {
     long long           _scene_anchor_x, _scene_anchor_y;    /* [valid_if(_scene_valid)] world origin of the scene */
 };
 
-static Media* media_new(HWND window)
+static Media* media_new(Window* owner_window)
 {
     Media* m = (Media*)heap_alloc(sizeof(Media));
     if (!m) return NULL;
 
     memset(m, 0, sizeof(*m));
-    m->_window = window;
+    m->_owner_window = owner_window;
     image_init(&m->_pixels);
     image_init(&m->_vec_raster);
     transform_init(&m->_view);
@@ -164,17 +164,17 @@ static void media_clear(Media* m)   // [lock]
 /* Drop the current item: pixels, error text, pane, playback. */
 void test_media_clear(Media* media) { media_clear(media); }
 
-Media* media_create(HWND window, const char* path)
+Media* media_create(Window* owner_window, const char* path)
 {
-    if (!window || !path || !path[0]) {
+    if (!owner_window || !path || !path[0]) {
         util_set_error("a media item needs a window and a file");
         return NULL;
     }
 
-    Media* m = media_new(window);
+    Media* m = media_new(owner_window);
     if (!m) { util_set_error("out of memory"); return NULL; }
 
-    if (!loader_thread_init(&m->_loader, m, window, path)) {
+    if (!loader_thread_init(&m->_loader, m, owner_window, path)) {
         media_destroy(m);
         return NULL;
     }
@@ -183,9 +183,9 @@ Media* media_create(HWND window, const char* path)
 }
 
 /* The item, with its decode waited for and its stages applied. */
-Media* test_media_create(HWND window, const char* path)
+Media* test_media_create(Window* owner_window, const char* path)
 {
-    Media* m = media_create(window, path);
+    Media* m = media_create(owner_window, path);
     if (!m) return NULL;
 
     test_media_wait_loaded(m, 4000);
@@ -315,7 +315,8 @@ static void media_apply_stage(Media* m, MediaStage* s)   // [lock]
     m->_handler  = s->loader;
     if (m->_kind == KIND_TEXT && s->text.data) {
         TextView* tv = &m->_textview;
-        if (!textview_init(tv, m->_window) || !textview_set_text(tv, &s->text)) {
+        if (!textview_init(tv, m->_owner_window) ||
+        !textview_set_text(tv, &s->text)) {
             m->_error = heap_format("could not display \"%s\": %s",
                                     path_basename(m->_path), util_last_error());
         }
@@ -336,12 +337,12 @@ static void media_apply_stage(Media* m, MediaStage* s)   // [lock]
 
     if (first_stage) {
         transform_reset(&m->_view);
-        ui_bar_restart_play_state(window_bar());
+        ui_bar_restart_play_state(window_bar(m->_owner_window));
     }
 
     /* The object is published before the pump it wakes can reach it. */
     AcquireSRWLockExclusive(&m->_anim_lock);
-    m->_anim = anim_create(m, s, &m->_pixels, was_playing);
+            m->_anim = anim_create(m, s, &m->_pixels, m->_owner_window, was_playing);
     ReleaseSRWLockExclusive(&m->_anim_lock);
 }
 
@@ -415,13 +416,13 @@ static bool scene_matches(const Media* m, const MediaRect* view, const Image* im
 }
 
 /* The media background of the pane: solid, or the checkerboard of the config. */
-static void pane_background(const Config* c, MediaBg* bg)
+static void pane_background(const Config* c, Window* window, MediaBg* bg)
 {
     bg->mode   = c->media_bg_mode;
     bg->rgb[0] = c->media_bg[0];
     bg->rgb[1] = c->media_bg[1];
     bg->rgb[2] = c->media_bg[2];
-    bg->tile   = dpi_scale(c->checker_tile, window_dpi());
+    bg->tile   = dpi_scale(c->checker_tile, window_dpi(window));
 }
 
 /* A vector paints from a raster of the whole media area: the buffer is
@@ -462,7 +463,7 @@ static bool composite_vector(Media* m, HDC dc, unsigned char* dst, int world_w, 
     }
 
     MediaBg bg;
-    pane_background(c, &bg);
+    pane_background(c, m->_owner_window, &bg);
 
     long long zn, zd;
     transform_zoom_rational(&m->_view, &zn, &zd);
@@ -483,9 +484,9 @@ static bool composite_vector(Media* m, HDC dc, unsigned char* dst, int world_w, 
     } else {
         error_set(&m->_error, "%s", util_last_error());
         m->_rect_x0 = m->_rect_y0 = m->_rect_x1 = m->_rect_y1 = 0;
-        media_overlay_draw_error(&m->_overlay, dc, pane->w, pane->h,
-                                 vx + pane->x, vy + pane->y,
-                                 media_error_text(m), m->_window);
+        media_overlay_draw_error(&m->_overlay, m->_owner_window, dc,
+                                   pane->w, pane->h, vx + pane->x, vy + pane->y,
+                                   media_error_text(m));
         return true;
     }
 
@@ -518,7 +519,8 @@ void media_draw_loading(Media* m, HDC dc, const PaneRect* pane, int view_x, int 
 {
     if (!m || !dc || !pane || pane->w <= 0 || pane->h <= 0) return;
     if (!media_overlay_wanted(m)) return;
-    media_overlay_draw_loading(dc, pane->w, pane->h, view_x + pane->x, view_y + pane->y);
+    media_overlay_draw_loading(m->_owner_window, dc, pane->w, pane->h,
+                                 view_x + pane->x, view_y + pane->y);
 }
 
 bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int world_h,
@@ -584,9 +586,9 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
         }
 
         if (media_error_text(m)[0]) {
-            media_overlay_draw_error(&m->_overlay, dc, pane->w, pane->h,
-                                     vx + pane->x, vy + pane->y,
-                                     media_error_text(m), m->_window);
+            media_overlay_draw_error(&m->_overlay, m->_owner_window, dc,
+                                       pane->w, pane->h, vx + pane->x, vy + pane->y,
+                                       media_error_text(m));
             m->_rect_x0 = m->_rect_y0 = m->_rect_x1 = m->_rect_y1 = 0;
             return true;
         }
@@ -613,7 +615,7 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
     int y1 = view.y1 < media_bottom ? view.y1 : media_bottom;
 
     MediaBg bg;
-    pane_background(c, &bg);
+    pane_background(c, m->_owner_window, &bg);
 
     ScaleSource source = SCALE_IMAGE;
     if (media_kind(m) == KIND_VIDEO)      source = SCALE_VIDEO;

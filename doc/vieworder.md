@@ -5,10 +5,10 @@ The ordered list of files the viewer walks through, plus one current position.
 The list is filled entry by entry and closed once the enumeration is done.
 
 An order is a `ViewOrder` object the caller keeps storage for:
-`vieworder_init()` prepares it, `vieworder_fini()` empties it, and every other
+`vieworder_init(order, window)` prepares it, `vieworder_fini()` empties it, and every other
 call works on the instance given - any number of orders can live in one process.
 `window.c` owns the order belonging to a window and hands it out with
-`window_view_order()`. Its fields are private to `vieworder.c` (prefixed `_`) and
+`window_view_order(win)`. Its fields are private to `vieworder.c` (prefixed `_`) and
 are read and written only while the object's own `_lock` (an `SRWLOCK`) is held;
 the functions marked `[lock]` acquire that lock, so the UI thread and the
 enumeration thread cannot overlap inside an order.
@@ -17,7 +17,7 @@ enumeration thread cannot overlap inside an order.
 
 | entry point | behaviour |
 |---|---|
-| `vieworder_init(order)` / `vieworder_fini(order)` | prepare the order the caller supplies / stop the walk and release every entry |
+| `vieworder_init(order, window)` / `vieworder_fini(order)` | prepare the order the caller supplies / stop the walk and release every entry |
 | `vo_seed(order, paths, count, initial)` | replaces the list with heap copies of `paths` and marks it complete; the cursor lands on `initial` (or index 0 when it is not in the list); returns that index, -1 on failure |
 | `vo_rebuild_start(order)` | empties the list for a fresh enumeration |
 | `vo_append(order, path)` | adds one entry at the end, marked resolved; -1 when the order is closed or the allocation failed |
@@ -148,7 +148,7 @@ always-included launched file, deleted siblings, loop boundaries, "Show in
 Explorer", the thread's exit, neighbours while the order grows and a closed
 window ending the enumeration (`src/app/tests/test_phase10.c`). In the
 self-test the enumeration walks the list passed to `vo_start` instead of a live
-Explorer view. T10.20 prepares orders with `vieworder_init()` and shows that two
+Explorer view. T10.20 prepares orders with `vieworder_init(order, window)` and shows that two
 of them hold their own lists, cursors and walks.
 
 T10.11-T10.16 cover the seed files: lines read verbatim (including a name with

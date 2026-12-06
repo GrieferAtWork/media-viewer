@@ -10,6 +10,12 @@
 
 #include "touchpad.h"
 
+#ifndef APP_WINDOW_FWD
+#define APP_WINDOW_FWD
+typedef struct Window Window;   /* opaque: the object window.c defines */
+#endif /* APP_WINDOW_FWD */
+
+
 /* --------------------------------------------------------------------------
    touchpad_motion.c - the two-finger gesture math.
 
@@ -40,18 +46,19 @@ typedef struct TouchpadMotion {
     int       _pressed;         /* pressed contacts of the newest frame       */
     long long _pan_accum_x;     /* pan not yet applied, in half-thousandths   */
     long long _pan_accum_y;
+    Window*   _owner_window;    /* [1..1] [const] the window the pad frames arrive on  */
     bool      _repaint_pending; /* a view change waiting for the last packet  */
 } TouchpadMotion;
 
 /* Prepare a session and the pad it owns: the pad's completed frames are folded
    straight into this session. */
-void touchpad_motion_init(TouchpadMotion* m);
+void touchpad_motion_init(TouchpadMotion* m, Window* owner_window);
 
 /* Close the pad's hook and free the parsing state it built. */
 void touchpad_motion_release(TouchpadMotion* m);
 
 /* Open/close the pad this session owns for `hwnd`. */
-bool touchpad_motion_open(TouchpadMotion* m, HWND hwnd);
+bool touchpad_motion_open(TouchpadMotion* m);
 void touchpad_motion_close(TouchpadMotion* m);
 
 /* One WM_INPUT destined for this session's pad. */

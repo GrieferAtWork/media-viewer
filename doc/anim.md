@@ -8,7 +8,7 @@ takes the delivered frame.
 
 ## References
 
-`anim_create(media, stage, display, start_playing)` returns an object with one
+`anim_create(media, stage, display, window, start_playing)` returns an object with one
 reference - the owner's (the `Media` whose item it plays). A caller that keeps
 using the object across a call takes a temporary reference with `anim_retain` and
 gives it back with `anim_release`; the object, its clock and every pixel buffer it
@@ -62,7 +62,7 @@ never touches the clock, it sets `run_finished`/`playing` and nudges the window,
 and the harvest that follows stops the clock. A paused, finished or absent
 animation has no clock, so an idle window wakes nothing. In the self-test
 `clock_advance(clock, ms)` drives the tick manually; in the GUI the timer the
-clock arms on the app window supplies the real elapsed time.
+clock arms on the window the animation belongs to supplies the real elapsed time.
 
 `anim_tick(delta_ms)` adds the delta to the dwell accumulator and wakes the
 loader thread. Nothing is decoded on the UI thread.

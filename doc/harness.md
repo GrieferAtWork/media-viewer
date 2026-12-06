@@ -48,7 +48,7 @@ on their own, so a partial run always names the tests it executed. Without it,
 only `FAIL` lines are printed. A filter that matches nothing prints
 `no test matched the filter` and exits with 2.
 
-In self-test mode the window is never `ShowWindow`'d; `ui_invalidate()` still
+In self-test mode a window is never `ShowWindow`'d; `ui_invalidate()` still
 composites and blits, so captures and clicks behave exactly as in normal mode.
 
 ## Test-only functions
@@ -122,7 +122,7 @@ soon as the app itself starts calling it.
 | `src/app/scale.c` | resampling kernels + media background (see `doc/scale.md`) |
 | `src/app/config.c` | every tunable: defaults, .ini parsing, validation |
 | `src/app/util.c` | dynamic buffers, heap strings, CRT debug setup, perf tracing |
-| `src/app/window.c` | window, DPI, client-size forcing, fullscreen |
+| `src/app/window.c` | the opaque `Window` object: creation, DPI, client-size forcing, fullscreen, the components it owns |
 | `src/app/render.c` | a `Render` instance: its `MediaSplit` pipeline, the composite off-screen DIB, commit, downsample refinement |
 | `src/app/ui_bar.c` | control bar (real GDI `BUTTON`s), visibility rules |
 | `src/app/ui_menu.c` | owner-draw right-click menu: one `UIMenu` object per menu, owned by the window that shows it (see `doc/rendering.md`) |
@@ -169,14 +169,18 @@ build time; no test is ever removed (old tests stay as regression protection). A
 test that crashes is not caught by the harness: the exception unwinds to the
 `__try/__except` in `main.c`, which prints the code and exits with `3`.
 
-Before every test `test_reset_state()` (`test_core.c`) puts the whole application
-back to its starting state: the pipeline and everything it holds is destroyed
-(unit, backdrops, their decodes, playback and its clock, the text pane), the
-worker pool is emptied (`loader_pool_clear()`), the view order emptied, the config reset to the documented defaults, `default-zoom`
-pinned to `100`, the transform reset to that zoom with no pan, the touchpad
-gesture cleared, fullscreen turned off, the window sized to the config's logical
-size and the status text set to the placeholder. A test therefore starts from a
-clean machine and only needs the resets its own body requires.
+Every entry of a phase table is a wrapper: it builds the window the test needs
+with `window_create(title)`, runs the body (`<name>_body(win)`) on it and releases
+it with `window_destroy(win)`. The window brings its own pipeline, bar, menu,
+view order and pad session, so nothing is shared between tests and no test can
+see another one's state. A body that closes its window (the fullscreen and
+close-app tests) hands the live object back, and the wrapper destroys whatever it
+returns.
+
+Before every test `test_reset_state()` (`test_core.c`) clears the worker pool
+(`loader_pool_clear()`), resets the config to the documented defaults and pins
+`default-zoom` to `100`. Everything else - pipeline, playback, text pane, view
+order, geometry - starts fresh with the window the wrapper created.
 
 `test_close_scene()` frees the captured frame, resets the config, re-applies the
 zoom pin, sets the status placeholder and resizes the window to the configured
@@ -232,20 +236,20 @@ is passed to the control as a plain press, so its release dispatches as well.
 Menu entries and the error view's "Open Externally" button carry `MENU_COMMAND_BASE + command`.
 
 ```c
-test_ui_click_button(ui_bar_control(window_bar(), SLOT_FULLSCREEN));  /* SendMessageW(BM_CLICK) through the real handler */
-test_ui_send_key(VK_F11);            /* posts WM_KEYDOWN/WM_KEYUP */
-test_ui_send_key_combo('W', KEY_MOD_CTRL);   /* modifier keydowns, the key, the releases */
-test_ui_mouse_click(x, y);           /* press + release */
-test_ui_mouse_double_click(x, y);    /* press, double-click, release */
-test_ui_mouse_middle_click(x, y);    /* WM_MBUTTONDOWN/WM_MBUTTONUP */
-test_ui_mouse_back_click(x, y);      /* WM_XBUTTON*, XBUTTON1: mouse back */
-test_ui_mouse_forward_click(x, y);   /* WM_XBUTTON*, XBUTTON2: mouse forward */
-test_ui_mouse_drag(x0, y0, x1, y1);  /* press, move, release */
-test_ui_mouse_down(x, y);            /* press, held until test_ui_mouse_up(x, y) */
-test_ui_mouse_move(x, y);            /* pointer travels while the press is held */
-test_ui_mouse_wheel(x, y, delta);    /* delta in wheel units */
+test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_FULLSCREEN));  /* SendMessageW(BM_CLICK) through the real handler */
+test_ui_send_key(win, VK_F11);            /* posts WM_KEYDOWN/WM_KEYUP */
+test_ui_send_key_combo(win, 'W', KEY_MOD_CTRL);   /* modifier keydowns, the key, the releases */
+test_ui_mouse_click(win, x, y);           /* press + release */
+test_ui_mouse_double_click(win, x, y);    /* press, double-click, release */
+test_ui_mouse_middle_click(win, x, y);    /* WM_MBUTTONDOWN/WM_MBUTTONUP */
+test_ui_mouse_back_click(win, x, y);      /* WM_XBUTTON*, XBUTTON1: mouse back */
+test_ui_mouse_forward_click(win, x, y);   /* WM_XBUTTON*, XBUTTON2: mouse forward */
+test_ui_mouse_drag(win, x0, y0, x1, y1);  /* press, move, release */
+test_ui_mouse_down(win, x, y);            /* press, held until test_ui_mouse_up(win, x, y) */
+test_ui_mouse_move(win, x, y);            /* pointer travels while the press is held */
+test_ui_mouse_wheel(win, x, y, delta);    /* delta in wheel units */
 test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
-test_input_modifier_state();         /* KEY_MOD_CTRL / KEY_MOD_SHIFT / KEY_MOD_ALT */
+test_input_modifier_state();              /* KEY_MOD_CTRL / KEY_MOD_SHIFT / KEY_MOD_ALT */
 ```
 
 Injected input never really presses a key, so `input.c` tracks the modifier state
@@ -276,8 +280,9 @@ changes the next capture. In self-test mode the config file is
 
 ## Media clock
 
-`clock_init(clock, tick, ctx)` prepares a `Clock` the caller supplies; every
-other call takes it as its first argument: `clock_set_interval(clock, ms)`,
+`clock_init(clock, owner_window, tick, ctx)` prepares a `Clock` the caller supplies
+and remembers the window its timer is armed on; every other call takes the clock as
+its first argument: `clock_set_interval(clock, ms)`,
 `clock_resume(clock)`, `clock_advance(clock, ms)`, `clock_pause(clock)`,
 `clock_fini(clock)`. Any
 number of clocks can live in the process and each counts on its own. Animation
@@ -288,7 +293,7 @@ all is the owner's bookkeeping: `test_clock_exists(clock)` is true for any
 non-NULL pointer,
 `test_clock_interval_ms(clock)` reads its tick spacing and `test_clock_now_ms(clock)`
 the time it has counted. In a running GUI `clock_resume` arms a `SetTimer` on the
-app window with the clock's own address as its timer id (only a timer belonging to
+window the clock belongs to, with the clock's own address as its timer id (only a timer belonging to
 a window keeps the id it is given), whose callback feeds `clock_advance`
 with the real time since the previous tick; in the self-test (`selftest_mode()`)
 no timer is armed and tests advance and delete the clock by hand.

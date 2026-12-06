@@ -6,6 +6,7 @@
 #include <windows.h>
 #include "../render.h"
 #include "../ui_bar.h"
+#include "../window.h"
 
 /* --------------------------------------------------------------------------
    Phase 7 (control bar, keyboard, mouse, right-click menu) is tested from six
@@ -28,8 +29,8 @@ extern const Test phase7_binding_tests[]; /* T7.54 - T7.62 */
    them, hence the `p7_` prefix. Scene setup comes from test_core.c. Every test
    function itself is static. */
 void   p7_bar_always(void);
-char*  p7_control_text(BarSlot slot);
-int    p7_shown_bar_controls(void);
-int    p7_menu_index_of(Command cmd);     /* menu entry carrying `cmd`, or -1 */
+char*  p7_control_text(Window* win, BarSlot slot);
+int    p7_shown_bar_controls(Window* win);
+int    p7_menu_index_of(Window* win, Command cmd);     /* menu entry carrying `cmd`, or -1 */
 
 #endif

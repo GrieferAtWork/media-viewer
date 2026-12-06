@@ -150,11 +150,12 @@ static LRESULT pane_window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_XBUTTONDOWN:
         case WM_XBUTTONDBLCLK: {
             POINT p = { (int)(short)LOWORD(lp), (int)(short)HIWORD(lp) };
-            if (tv && tv->_parent) {
+            HWND parent = tv ? window_handle(tv->_owner_window) : NULL;
+            if (parent) {
                 ClientToScreen(hwnd, &p);
-                ScreenToClient(tv->_parent, &p);
+                ScreenToClient(parent, &p);
             }
-            input_handle_x_button(p.x, p.y, (int)HIWORD(wp));
+            input_handle_x_button(tv->_owner_window, p.x, p.y, (int)HIWORD(wp));
             return 0;
         }
         case WM_XBUTTONUP:
@@ -171,7 +172,8 @@ static bool pane_open(TextView* tv)
     if (tv->_hwnd && IsWindow(tv->_hwnd)) return true;
 
     tv->_hwnd = CreateWindowExW(0, L"Scintilla", L"", WS_CHILD, 0, 0, 1, 1,
-                               tv->_parent, NULL, NULL, NULL);
+                               window_handle(tv->_owner_window),
+                               NULL, NULL, NULL);
     if (!tv->_hwnd) {
         util_set_error("could not create the text pane");
         return false;
@@ -195,13 +197,13 @@ static bool pane_open(TextView* tv)
     return true;
 }
 
-bool textview_init(TextView* tv, HWND parent)
+bool textview_init(TextView* tv, Window* owner_window)
 {
     if (!tv) {
         util_set_error("the text pane needs its own storage");
         return false;
     }
-    if (!parent) {
+    if (!owner_window || !window_handle(owner_window)) {
         util_set_error("the text pane needs a parent window");
         return false;
     }
@@ -209,7 +211,7 @@ bool textview_init(TextView* tv, HWND parent)
     memset(tv, 0, sizeof *tv);
     if (!pane_count_up()) return false;
 
-    tv->_parent = parent;
+    tv->_owner_window = owner_window;
     if (!pane_open(tv)) {
         memset(tv, 0, sizeof *tv);
         pane_count_down();
@@ -221,7 +223,7 @@ bool textview_init(TextView* tv, HWND parent)
 
 void textview_fini(TextView* tv)
 {
-    if (!tv || !tv->_parent) return;   /* storage that was never initialized */
+    if (!tv || !window_handle(tv->_owner_window)) return;   /* storage that was never initialized */
     textview_hide(tv);
     memset(tv, 0, sizeof *tv);
     pane_count_down();
@@ -275,7 +277,7 @@ void textview_layout(TextView* tv, int x, int y, int w, int h)
 void textview_hide(TextView* tv)
 {
     if (!tv || !tv->_hwnd || !IsWindow(tv->_hwnd)) return;
-    if (GetFocus() == tv->_hwnd) SetFocus(tv->_parent);
+    if (GetFocus() == tv->_hwnd) SetFocus(window_handle(tv->_owner_window));
 
     /* The pane belongs to the item that filled it. Destroying it releases the
        editor object, its document and its render surface; a later document
@@ -292,8 +294,8 @@ void textview_hide(TextView* tv)
 /* The parent window owns the keyboard again: the pane keeps no focus. */
 void textview_clear_focus(TextView* tv)
 {
-    if (tv && tv->_hwnd && IsWindow(tv->_hwnd) && tv->_parent && GetFocus() == tv->_hwnd)
-        SetFocus(tv->_parent);
+    if (tv && tv->_hwnd && IsWindow(tv->_hwnd) && window_handle(tv->_owner_window) && GetFocus() == tv->_hwnd)
+        SetFocus(window_handle(tv->_owner_window));
 }
 
 bool textview_is_showing(const TextView* tv)
@@ -336,7 +338,7 @@ bool textview_handle_notify(const TextView* tv, LPARAM lp)
 
     switch (n->nmhdr.code) {
         case SCN_KEY:
-            input_handle_key(n->ch);
+            input_handle_key(tv->_owner_window, n->ch);
             return true;
         default:
             return false;

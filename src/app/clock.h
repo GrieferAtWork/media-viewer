@@ -7,6 +7,11 @@
 #include <windows.h>
 #include <stdbool.h>
 
+#ifndef APP_WINDOW_FWD
+#define APP_WINDOW_FWD
+typedef struct Window Window;   /* opaque: the object window.c defines */
+#endif /* APP_WINDOW_FWD */
+
 /* --------------------------------------------------------------------------
    clock.c - a media clock.
 
@@ -17,7 +22,7 @@
    play and finished on pause, at the end of a finite run and when the media is
    cleared.
 
-   A running clock ticks through the OS timer. In self-test mode no OS timer is
+   A running clock ticks through the OS timer of the window it belongs to. In self-test mode no OS timer is
    created: the caller advances the clock with clock_advance().
    -------------------------------------------------------------------------- */
 
@@ -29,12 +34,15 @@ typedef struct Clock {
     bool      _running;                 /* its timer is armed                       */
     UINT_PTR  _timer_id;                /* [0..1] [owned] its OS timer: set while _running */
     int       _interval_ms;             /* [1..1] tick spacing, in ms               */
+    Window*   _owner_window;            /* [1..1] [const] the window its OS timer is armed on */
     void    (*_tick)(void* ctx, int delta_ms);   /* [1..1]                         */
     void*     _ctx;                     /* [0..1] handed to _tick                   */
 } Clock;
 
-/* Prepare the clock the caller supplies: it ticks `tick` with `ctx`. */
-void clock_init(Clock* clock, void (*tick)(void* ctx, int delta_ms), void* ctx);
+/* Prepare the clock the caller supplies: it ticks `tick` with `ctx` and arms its
+   OS timer on `owner_window`. */
+void clock_init(Clock* clock, Window* owner_window,
+              void (*tick)(void* ctx, int delta_ms), void* ctx);
 
 /* Kill the timer and clear the counters. Whether the clock is in use at all is
    the owner's business: anim.c holds a NULL pointer while nothing plays. */

@@ -47,7 +47,7 @@ struct Media {                      /* members are private to media.c (_) */
 
 The loading overlay, the error view and the "Open Externally" button live in
 `src/app/media_overlay.c` and are declared in `src/app/media_overlay.h`. A
-`MediaOverlay` is an object the caller keeps storage for: `media_overlay_init()`
+`MediaOverlay` is an object the caller keeps storage for: `media_overlay_init(overlay)`
 prepares it and `media_overlay_fini()` destroys its button; the drawing and
 hiding calls take that instance. Every `Media` owns its own overlay
 (`media_overlay(m)`) and the button handle sits in that object's private
@@ -96,7 +96,7 @@ is displayed as the media item; the full decode of the same file is a second sta
 that replaces it. `_preview` records which of the two is on screen.
 `media_item_present(media)` is true when a path is displayed or an error is shown.
 When a stage is applied, an animated item gets its seek range (`0..frames-1`) and
-`anim_create(media, stage, display, start_playing)` makes the playback object that
+`anim_create(media, stage, display, window, start_playing)` makes the playback object that
 takes the stage's context (`doc/anim.md`). A stage from a raster handler carries no
 pixels: its context moves to `_vec_ctx` and its `info` size to `_vec_w`/`_vec_h`.
 `media_clear` retires the playback object first: it owns the item's buffers
@@ -226,7 +226,7 @@ it aware of the media and the area before the rect is computed;
 promoted to the full media keeps its view).
 
 The view order belongs to the window (`window.c`, `doc/vieworder.md`), not to the
-item: `window_view_order()` is the handle `render.c` steps through and
+item: `window_view_order(win)` is the handle `render.c` steps through and
 `MediaSplit` reads.
 
 The decode thread is a `LoaderThread` the item owns: `media_create(window, path)`

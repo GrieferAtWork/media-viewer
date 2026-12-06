@@ -4,6 +4,7 @@
 #include <windows.h>
 #include <stdbool.h>
 #include "../render.h"   /* Render */
+#include "../window.h"   /* Window */
 
 /* --------------------------------------------------------------------------
    test_frame.c - the harness's copy of a rendered frame.
@@ -19,9 +20,9 @@ typedef struct Frame {
     unsigned char* bgra;   /* w*h*4, row-major, top row first */
 } Frame;
 
-/* Copy the viewport `render` currently composites. The caller frees it with
-   test_frame_free(). NULL when there is no window or no buffer. */
-Frame* test_frame_capture(Render* render);
+/* Copy the viewport `render` currently composites in `win`. The caller frees
+   it with test_frame_free(). NULL when there is no window or no buffer. */
+Frame* test_frame_capture(Window* win, Render* render);
 void   test_frame_free(Frame* f);
 
 /* The BGRA channels at (x, y); false when the point is outside the frame. */

@@ -20,7 +20,7 @@ is part of the executable image and is used in place.
 
 The group under `IDI_APP` = **1** is `app-icon.ico`, 16/24/32/48/64/128/256 px.
 It is the first icon group of the executable, so Explorer shows it for the exe.
-`window_create()` registers it on the window class through `app_icon_handle(px)`
+`window_create(title)` registers it on the window class through `app_icon_handle(px)`
 — `LoadImage` on that group with `LR_SHARED`, the handle belongs to the system
 and is never destroyed — at the sizes the shell draws icons at:
 `GetSystemMetrics(SM_CXICON)` for `hIcon`, `SM_CXSMICON` for `hIconSm`.

@@ -2,6 +2,7 @@
 //
 
 #include "loaderthread.h"
+#include "window.h"
 
 #include <string.h>
 
@@ -56,7 +57,7 @@ static long long loader_now_ms(LoaderThread* loader)
    which harvests it inside its own message handler. */
 static void nudge_ui(LoaderThread* loader, int reason)
 {
-    HWND hwnd = loader->_window;
+    HWND hwnd = window_handle(loader->_owner_window);
     if (hwnd) PostMessageW(hwnd, WM_APP, (UINT_PTR)reason, 0);
 }
 
@@ -614,17 +615,18 @@ static void loader_thread_body(LoaderThread* loader)
 
 /* ----------------------------------------------------------- entry points */
 
-bool loader_thread_init(LoaderThread* loader, struct Media* media, HWND window, const char* path)   // [lock]
+bool loader_thread_init(LoaderThread* loader, struct Media* media,
+                        Window* owner_window, const char* path)   // [lock]
 {
     if (!loader) { util_set_error("loader_thread_init: no loader object"); return false; }
-    if (!media || !window || !path || !path[0]) {
+    if (!media || !owner_window || !path || !path[0]) {
         util_set_error("loader_thread_init: a loader needs a media item, a window and a file");
         return false;
     }
 
     memset(loader, 0, sizeof(LoaderThread));
     loader->_media = media;
-    loader->_window = window;
+    loader->_owner_window = owner_window;
     loader->_path   = heap_strdup(path);
     if (!loader->_path) { util_set_error("loader_thread_init: out of memory"); return false; }
 

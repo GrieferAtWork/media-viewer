@@ -7,6 +7,12 @@
 #include <stdbool.h>
 #include <windows.h>
 
+#ifndef APP_WINDOW_FWD
+#define APP_WINDOW_FWD
+typedef struct Window Window;   /* opaque: the object window.c defines */
+#endif /* APP_WINDOW_FWD */
+
+
 /* --------------------------------------------------------------------------
    vieworder.c - the order in which media is navigated.
 
@@ -45,6 +51,7 @@ typedef struct ViewOrder {
     HANDLE           _change_event;       /* [1..1] [owned] auto-reset: set at every
                                              change to the order               */
     HANDLE           _walk_thread;        /* [0..1] [owned] the enumeration thread */
+    Window*          _owner_window;       /* [1..1] [const] the window this order is walked by */
     HWND             _origin_view_window; /* [0..1] the Explorer view the viewer came from */
     char*            _launched_path;      /* [0..1] [owned] the file the viewer was opened with */
 
@@ -54,7 +61,8 @@ typedef struct ViewOrder {
 
 /* Prepare the order the caller supplies. false when its change event cannot be
    created. */
-bool vieworder_init(ViewOrder* order);
+/* Prepare an order whose changes nudge `owner_window`. */
+bool vieworder_init(ViewOrder* order, Window* owner_window);
 
 /* Stop the walk and release every entry; the storage belongs to the caller. */
 void vieworder_fini(ViewOrder* order);

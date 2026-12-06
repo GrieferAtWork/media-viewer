@@ -9,6 +9,12 @@
 #include "loader.h"
 #include "loaderthread.h"
 
+#ifndef APP_WINDOW_FWD
+#define APP_WINDOW_FWD
+typedef struct Window Window;   /* opaque: the object window.c defines */
+#endif /* APP_WINDOW_FWD */
+
+
 /* --------------------------------------------------------------------------
    anim.c - playing one animation: an object per animated item.
 
@@ -35,7 +41,8 @@
    screen's buffer into the object, so media.c stops touching it; the memory goes
    with the last reference.
 
-   Playback owns the item's clock: the UI thread arms it on the app window, and
+   Playback owns the item's clock: the UI thread arms it on the window the item
+    belongs to, and
    anim_tick feeds the accumulator the pump decodes against.
    -------------------------------------------------------------------------- */
 
@@ -45,7 +52,7 @@ typedef struct Anim Anim;
    already in `display`. NULL when the stage carries no animation. The caller owns
    the one reference. */
 Anim* anim_create(struct Media* media, MediaStage* stage, Image* display,
-                  bool start_playing);
+                   Window* owner_window, bool start_playing);
 
 /* Reference counting: the release that drops the last reference frees the
    object and every buffer it owns. */

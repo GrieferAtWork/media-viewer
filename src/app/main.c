@@ -51,9 +51,9 @@ static int exception_filter(DWORD code)
 }
 
 /* Release everything we own before the process exits. */
-static void shutdown_all(void)
+static void shutdown_all(Window* window)
 {
-    window_close();             /* its pipelines, panes, bar and view-order walk go with it */
+    if (window) window_destroy(window);   /* bar, pipeline, order and pad go with it */
     icons_shutdown();
     loader_pool_clear();        /* the loader threads parked in the worker pool */
     stubs_shutdown();
@@ -81,22 +81,14 @@ static int run_selftest(bool list, int phase, char* only, bool verbose)
         if (list) {
             test_list();
             free(only);
-            shutdown_all();
+            shutdown_all(NULL);
             return 0;
-        }
-
-        if (!window_create(NULL)) {
-            printf("could not create the window: %s\n", util_last_error());
-            fflush(stdout);
-            free(only);
-            shutdown_all();
-            return 1;
         }
 
         fixtures_prepare();
         rc = test_run_all(phase, only, verbose);
         free(only);
-        shutdown_all();
+        shutdown_all(NULL);
 
         /* The heap check runs inside the exception guard: corruption surfaces
            as STATUS_HEAP_CORRUPTION. */
@@ -166,8 +158,9 @@ int main(void)
 
     /* The title bar names the file the viewer opened with; with no file it
        shows the message the empty media area carries. */
-    if (!window_create(opt.initial_file ? path_basename(opt.initial_file)
-                                        : NO_MEDIA_MESSAGE)) {
+    Window* win = window_create(opt.initial_file ? path_basename(opt.initial_file)
+                                               : NO_MEDIA_MESSAGE);
+    if (!win) {
         show_messagebox("Image viewer could not open its window.\n\n%s",
                         util_last_error());
         cli_free(&opt);
@@ -180,22 +173,22 @@ int main(void)
         /* A seed file gives the order verbatim: the Explorer enumeration is
            skipped, so a restarted app walks exactly the order it had before. */
         bool seeded = opt.vo_seed_file &&
-                      vo_seed_from_file(window_view_order(), opt.vo_seed_file, file, opt.vo_seed_delete);
+                      vo_seed_from_file(window_view_order(win), opt.vo_seed_file, file, opt.vo_seed_delete);
 
         if (!seeded) {
             const char* alone[1] = { file };
-            vo_seed(window_view_order(), alone, 1, file);
+            vo_seed(window_view_order(win), alone, 1, file);
         }
 
-        render_set_status_text(window_render(), file);
-        render_show(window_render(), file);                  /* decoded on the item's loader thread */
+        render_set_status_text(window_render(win), file);
+        render_show(window_render(win), file);                  /* decoded on the item's loader thread */
 
         /* Without a seed the order Explorer displays fills in on its own
            thread while the first media is already on screen. */
-        if (!seeded) vo_start(window_view_order(), file, startup_foreground, NULL, 0);
+        if (!seeded) vo_start(window_view_order(win), file, startup_foreground, NULL, 0);
     }
 
-    ui_invalidate(window_render());
+    ui_invalidate(window_render(win));
 
     MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0)) {
@@ -203,12 +196,12 @@ int main(void)
         DispatchMessageW(&msg);
         /* A downsample interrupted by that input carries on from where it
            stopped: the exact picture arrives as soon as the queue is empty. */
-        render_refine(window_render());
+        render_refine(window_render(win));
     }
 
     /* Written only when something actually changed. */
     config_save();
-    shutdown_all();
+    shutdown_all(win);
     cli_free(&opt);
     return 0;
 }

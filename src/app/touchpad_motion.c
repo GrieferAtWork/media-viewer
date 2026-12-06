@@ -72,21 +72,21 @@ static void flush_repaint(TouchpadMotion* m)
 {
     if (!m->_repaint_pending) return;
     m->_repaint_pending = false;
-    ui_invalidate(window_render());
+    ui_invalidate(window_render(m->_owner_window));
 }
 
 /* The midpoint of the two fingers, in client-area coordinates. The pad spans
    the monitor the window is on: a finger at the pad's right edge is at the
    monitor's right edge. sum_x/sum_y are the two pad coordinates added. */
-static bool finger_midpoint_client(long long sum_x, long long sum_y,
-                                   ULONG max_x, ULONG max_y,
-                                   int* out_x, int* out_y)
+static bool finger_midpoint_client(const TouchpadMotion* m, long long sum_x, long long sum_y,
+                                      ULONG max_x, ULONG max_y,
+                                      int* out_x, int* out_y)
 {
-    HWND hwnd = window_handle();
+    HWND hwnd = window_handle(m->_owner_window);
     if (!hwnd || max_x == 0 || max_y == 0) return false;
 
     RECT mon;
-    window_monitor_rect(&mon);
+    window_monitor_rect(m->_owner_window, &mon);
     long long mon_w = mon.right - mon.left;
     long long mon_h = mon.bottom - mon.top;
     if (mon_w <= 0 || mon_h <= 0) return false;
@@ -116,17 +116,18 @@ static void pad_frame_arrived(const TouchPointerValue points[], size_t count,
     touchpad_motion_apply((TouchpadMotion*)ctx, count, points, max_x, max_y);
 }
 
-void touchpad_motion_init(TouchpadMotion* m)
+void touchpad_motion_init(TouchpadMotion* m, Window* owner_window)
 {
     memset(m, 0, sizeof(*m));
+    m->_owner_window = owner_window;
     touchpad_init(&m->_pad, pad_frame_arrived, m);
 }
 
 void touchpad_motion_release(TouchpadMotion* m) { touchpad_release(&m->_pad); }
 
-bool touchpad_motion_open(TouchpadMotion* m, HWND hwnd)
+bool touchpad_motion_open(TouchpadMotion* m)
 {
-    return touchpad_open(&m->_pad, hwnd);
+    return touchpad_open(&m->_pad, window_handle(m->_owner_window));
 }
 
 void touchpad_motion_close(TouchpadMotion* m) { touchpad_close(&m->_pad); }
@@ -163,10 +164,10 @@ bool touchpad_motion_apply(TouchpadMotion* m, size_t count,
     /* Pad reports are registered with RIDEV_INPUTSINK and reach this window
        whatever has the focus, so a frame counts only where a mouse would act:
        while the pointer is on this window and nothing is stacked above it. */
-    bool pointer_here = window_pointer_is_over();
+    bool pointer_here = window_pointer_is_over(m->_owner_window);
 
     const Config* cfg = config();
-    UINT dpi = window_dpi();
+    UINT dpi = window_dpi(m->_owner_window);
 
     PadPoint frame[2];
     long long sum_x = 0, sum_y = 0;
@@ -209,7 +210,7 @@ bool touchpad_motion_apply(TouchpadMotion* m, size_t count,
             if (pan_y > INT_MAX) pan_y = INT_MAX;
             if (pan_y < INT_MIN) pan_y = INT_MIN;
 
-            Transform* view = media_view(render_media(window_render()));
+            Transform* view = media_view(render_media(window_render(m->_owner_window)));
 
             if (view && (pan_x || pan_y)) {
                 transform_pan(view, (int)pan_x, (int)pan_y);
@@ -227,8 +228,8 @@ bool touchpad_motion_apply(TouchpadMotion* m, size_t count,
                                                      * (double)ZOOM_FACTOR_UNIT);
                 if (factor > 0 && factor != ZOOM_FACTOR_UNIT) {
                     int anchor_x, anchor_y;
-                    if (finger_midpoint_client(sum_x, sum_y, max_x, max_y,
-                                             &anchor_x, &anchor_y))
+                    if (finger_midpoint_client(m, sum_x, sum_y, max_x, max_y,
+                                                  &anchor_x, &anchor_y))
                         transform_zoom_ratio_about(view, anchor_x, anchor_y,
                                                    factor, ZOOM_FACTOR_UNIT);
                     else

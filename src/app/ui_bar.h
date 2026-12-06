@@ -8,6 +8,12 @@
 #include <stdbool.h>
 #include "input.h"    /* Command */
 
+#ifndef APP_WINDOW_FWD
+#define APP_WINDOW_FWD
+typedef struct Window Window;   /* opaque: the object window.c defines */
+#endif /* APP_WINDOW_FWD */
+
+
 /* --------------------------------------------------------------------------
    ui_bar.c - the control bar: real GDI child windows laid out inside a band
    at the bottom of the client area.
@@ -25,7 +31,8 @@
    A bar is an object: the caller owns its storage, ui_bar_init() fills it and
    ui_bar_fini() empties it, and every call below works on the instance handed
    to it - so any number of bars can live in one process at the same time.
-   window.c owns the bar of its window and hands it out with window_bar().
+   window.c owns the bar of its window and hands it out with window_bar(); the
+   instance keeps that window and asks it every media and DPI question.
 
    Buttons are BS_OWNERDRAW: Windows owns the control, while the frame and the
    glyph of the command it carries are painted here. The window text of a
@@ -89,6 +96,7 @@ typedef struct UIBarControl {
 typedef struct UIBar {
     UIBarControl _controls[SLOT_COUNT];  /* [const SLOT_COUNT] one entry per band slot */
     HANDLE    _theme;                  /* [0..1] [owned] the "Button" theme class of the window */
+    Window*   _owner_window;           /* [1..1] [const] the window the band sits in */
     WNDPROC   _stock_button_proc;      /* [0..1] the window proc the bar's buttons subclass */
     WNDPROC   _stock_slider_proc;      /* [0..1] the window proc the bar's track bars subclass */
     bool      _master_visible;         /* the switch fullscreen flips; the config rule is separate */
@@ -98,9 +106,9 @@ typedef struct UIBar {
     bool      _seek_drag_playing;      /* [valid_if(_seek_dragging)] the play state the drag paused */
 } UIBar;
 
-/* Create this bar's controls as children of the window. Idempotent: a slot
+/* Create this bar's controls as children of `owner_window`. Idempotent: a slot
    whose control already exists is left alone. */
-void ui_bar_init(UIBar* bar);
+void ui_bar_init(UIBar* bar, Window* owner_window);
 
 /* Release everything the bar owns: its controls go with the window that holds
    them, so only handles, bitmaps and labels are freed here. */

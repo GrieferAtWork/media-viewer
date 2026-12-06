@@ -259,14 +259,14 @@ static void t9_2_the_shape_moves_exactly_with_the_zoom(void)
 
 /* --------------------------------------------------- T9.3 one raster buffer */
 
-static void t9_3_fifty_zoom_changes_allocate_one_buffer(void)
+static void t9_3_fifty_zoom_changes_allocate_one_buffer_body(Window* win)
 {
     const Loader* l = svg_handler();
     if (!l) return;
 
     long long before = test_svg_raster_alloc_count();
 
-    Frame* f = test_scene("shapes100.svg", 400, 300);
+    Frame* f = test_scene(win, "shapes100.svg", 400, 300);
     if (!f) return;
 
     int rw = 0, rh = 0;
@@ -275,26 +275,26 @@ static void t9_3_fifty_zoom_changes_allocate_one_buffer(void)
     expect(rh > 0 && rh <= f->h, "the raster is %d rows tall in a %d row window", rh, f->h);
 
     for (int i = 0; i < 50; ++i)
-        test_press((i & 1) ? CMD_ZOOM_IN : CMD_ZOOM_OUT, 1);
+        test_press(win, (i & 1) ? CMD_ZOOM_IN : CMD_ZOOM_OUT, 1);
 
     long long allocated = test_svg_raster_alloc_count() - before;
     expect(allocated == 1, "51 zoom repaints allocated %lld raster buffer(s)", allocated);
     expect(test_image_live_buffers() == 1,
            "an svg on screen holds %lld pixel buffer(s)", test_image_live_buffers());
-    expect(!media_has_pixels(render_media(window_render())), "the svg item keeps a decoded bitmap");
+    expect(!media_has_pixels(render_media(window_render(win))), "the svg item keeps a decoded bitmap");
 
     /* 25 zoom-ins and 25 zoom-outs land exactly back at 100%, so the screen
        still shows the drawing where the transform says it is. */
     config_set("media-background-mode", "solid");
     test_config_set_colour("media-background", 250, 100, 20);
-    ui_invalidate(window_render());
-    test_input_pump();
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
 
-    MediaRect r = test_display_rect();
+    MediaRect r = test_display_rect(win);
     expect(r.dw == 100 && r.dh == 100,
            "after the zoom presses the drawing occupies %d x %d", r.dw, r.dh);
 
-    Frame* after = test_frame_capture(window_render());
+    Frame* after = test_frame_capture(win, window_render(win));
     if (after) {
         expect_region_is(after, r.x0 + 40, r.y0 + 20, r.x0 + 40, r.y0 + 20,
                          255, 0, 0, 255, "the rect after 50 zoom presses");
@@ -305,23 +305,34 @@ static void t9_3_fifty_zoom_changes_allocate_one_buffer(void)
         test_frame_free(after);
     }
 
-    test_close_scene(f);
+    test_close_scene(win, f);
+}
+
+static void t9_3_fifty_zoom_changes_allocate_one_buffer(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t9_3_fifty_zoom_changes_allocate_one_buffer_body(win);
+    window_destroy(win);
 }
 
 /* -------------------------------------------------- T9.4 a viewBox-only file */
 
-static void t9_4_a_viewbox_only_svg_fits_the_window(void)
+static void t9_4_a_viewbox_only_svg_fits_the_window_body(Window* win)
 {
     config_set("default-zoom", "fit");
 
-    Frame* f = test_scene("viewbox64x32.svg", 300, 200);
+    Frame* f = test_scene(win, "viewbox64x32.svg", 300, 200);
     if (!f) return;
 
     int w = 0, h = 0;
-    test_media_image_size(render_media(window_render()), &w, &h);
+    test_media_image_size(render_media(window_render(win)), &w, &h);
     expect(w == 64 && h == 32, "the viewBox-only svg reports %dx%d", w, h);
 
-    MediaRect r = test_display_rect();
+    MediaRect r = test_display_rect(win);
     expect(r.x0 <= 0 && r.x1 >= f->w,
            "fit zoom leaves the media at columns %d..%d of a %d wide window",
            r.x0, r.x1, f->w);
@@ -334,77 +345,110 @@ static void t9_4_a_viewbox_only_svg_fits_the_window(void)
     int y1 = (r.y1 < f->h ? r.y1 : f->h) - 1;
     expect_region_is(f, x0, y0, x1, y1, 0, 170, 0, 255, "the viewBox drawing");
 
-    test_close_scene(f);
+    test_close_scene(win, f);
+}
+
+static void t9_4_a_viewbox_only_svg_fits_the_window(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t9_4_a_viewbox_only_svg_fits_the_window_body(win);
+    window_destroy(win);
 }
 
 /* ---------------------------------------------------- T9.5 a malformed file */
 
-static void t9_5_an_unterminated_tag_reports_the_parse_error(void)
+static void t9_5_an_unterminated_tag_reports_the_parse_error_body(Window* win)
 {
     char* path = fixture_path("broken.svg");
-    expect(!render_load(window_render(), path), "an svg whose tag never closes loaded anyway");
-    expect(strstr(media_error_text(render_media(window_render())), "unterminated tag") != NULL,
-           "the error text is \"%s\"", media_error_text(render_media(window_render())));
-    expect(!media_is_vector(render_media(window_render())), "a failed svg still holds a vector context");
-    expect(!media_has_pixels(render_media(window_render())), "a failed svg produced pixels");
+    expect(!render_load(window_render(win), path), "an svg whose tag never closes loaded anyway");
+    expect(strstr(media_error_text(render_media(window_render(win))), "unterminated tag") != NULL,
+           "the error text is \"%s\"", media_error_text(render_media(window_render(win))));
+    expect(!media_is_vector(render_media(window_render(win))), "a failed svg still holds a vector context");
+    expect(!media_has_pixels(render_media(window_render(win))), "a failed svg produced pixels");
     free(path);
+}
+
+static void t9_5_an_unterminated_tag_reports_the_parse_error(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t9_5_an_unterminated_tag_reports_the_parse_error_body(win);
+    window_destroy(win);
 }
 
 /* ------------------------------------------------- T9.6 no resident bitmap */
 
-static void t9_6_an_svg_keeps_no_full_resolution_pixels(void)
+static void t9_6_an_svg_keeps_no_full_resolution_pixels_body(Window* win)
 {
     char* path = fixture_path("shapes100.svg");
-    expect(render_load(window_render(), path), "shapes100.svg did not load: %s", media_error_text(render_media(window_render())));
+    expect(render_load(window_render(win), path), "shapes100.svg did not load: %s", media_error_text(render_media(window_render(win))));
     free(path);
 
-    Frame* f = test_open_scene(400, 300);
+    Frame* f = test_open_scene(win, 400, 300);
     if (!f) return;
 
-    transform_zoom_ratio(media_view(render_media(window_render())), 20, 1);          /* the drawing is 2000 x 2000 on screen */
-    ui_invalidate(window_render());
-    test_input_pump();
+    transform_zoom_ratio(media_view(render_media(window_render(win))), 20, 1);          /* the drawing is 2000 x 2000 on screen */
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
 
-    MediaRect r = test_display_rect();
+    MediaRect r = test_display_rect(win);
     size_t shown = (size_t)r.dw * (size_t)r.dh * 4;
     size_t resident = test_image_live_bytes();
 
-    expect(!media_has_pixels(render_media(window_render())), "the svg item holds a decoded bitmap");
+    expect(!media_has_pixels(render_media(window_render(win))), "the svg item holds a decoded bitmap");
     expect(resident <= (size_t)f->w * (size_t)f->h * 4,
            "%zu bytes of pixels are resident in a %d x %d window", resident, f->w, f->h);
     expect(shown > resident, "the media is displayed as %d x %d but only %zu bytes are held",
            r.dw, r.dh, resident);
 
-    test_close_scene(f);
+    test_close_scene(win, f);
+}
+
+static void t9_6_an_svg_keeps_no_full_resolution_pixels(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t9_6_an_svg_keeps_no_full_resolution_pixels_body(win);
+    window_destroy(win);
 }
 
 /* ------------------------------------------------- T9.7 the wheel zooms it */
 
-static void t9_7_the_wheel_zooms_an_svg(void)
+static void t9_7_the_wheel_zooms_an_svg_body(Window* win)
 {
     config_set("zoom-step", "1");            /* every notch doubles the zoom */
     config_set("media-background-mode", "solid");
     test_config_set_colour("media-background", 250, 100, 20);
 
-    Frame* f = test_scene("shapes100.svg", 400, 300);
+    Frame* f = test_scene(win, "shapes100.svg", 400, 300);
     if (!f) return;
 
-    MediaRect r = test_display_rect();
+    MediaRect r = test_display_rect(win);
     expect(r.dw == 100 && r.dh == 100, "the drawing starts at %d x %d", r.dw, r.dh);
 
     /* The cursor sits inside the red rect. */
     int cx = r.x0 + 40, cy = r.y0 + 20;
-    input_handle_mouse_wheel(cx, cy, WHEEL_DELTA);
+    input_handle_mouse_wheel(win, cx, cy, WHEEL_DELTA);
 
     long long zn = 0, zd = 0;
-    transform_zoom_rational(media_view(render_media(window_render())), &zn, &zd);
+    transform_zoom_rational(media_view(render_media(window_render(win))), &zn, &zd);
     expect(zn == 2 && zd == 1, "the wheel left the zoom at %lld/%lld", zn, zd);
 
-    ui_invalidate(window_render());
-    test_input_pump();
-    Frame* g = test_frame_capture(window_render());
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
+    Frame* g = test_frame_capture(win, window_render(win));
     if (g) {
-        MediaRect r2 = test_display_rect();
+        MediaRect r2 = test_display_rect(win);
         expect(r2.dw == 200 && r2.dh == 200,
                "after the wheel the drawing is %d x %d", r2.dw, r2.dh);
 
@@ -425,7 +469,18 @@ static void t9_7_the_wheel_zooms_an_svg(void)
         test_frame_free(g);
     }
 
-    test_close_scene(f);
+    test_close_scene(win, f);
+}
+
+static void t9_7_the_wheel_zooms_an_svg(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t9_7_the_wheel_zooms_an_svg_body(win);
+    window_destroy(win);
 }
 
 /* --------------------------------- T9.8 the band fills the window */
@@ -433,31 +488,42 @@ static void t9_7_the_wheel_zooms_an_svg(void)
 /* A window no taller than the band has no media area. Nothing is rasterized,
    the band still covers the client area, and no error is left behind: the zoom
    controls stay live. */
-static void t9_8_an_svg_with_no_media_area_paints_no_error(void)
+static void t9_8_an_svg_with_no_media_area_paints_no_error_body(Window* win)
 {
     config_set("control-bar-visibility", "always");
     test_config_set_colour("bar-background", 0xF0, 0xAB, 0x11);
 
-    int band_px = dpi_scale(config()->bar_height, window_dpi());
+    int band_px = dpi_scale(config()->bar_height, window_dpi(win));
     if (band_px < 1) return;
 
-    Frame* f = test_scene("shapes100.svg", 400, band_px);
+    Frame* f = test_scene(win, "shapes100.svg", 400, band_px);
     if (!f) return;
 
-    expect(ui_bar_band_top(window_bar(), f->h) == 0,
+    expect(ui_bar_band_top(window_bar(win), f->h) == 0,
            "the band starts at row %d of a %d row client area",
-           ui_bar_band_top(window_bar(), f->h), f->h);
-    expect(media_is_vector(render_media(window_render())), "the svg is not on screen: %s", media_error_text(render_media(window_render())));
-    expect(media_error_text(render_media(window_render()))[0] == 0,
-           "an svg with no media area reports \"%s\"", media_error_text(render_media(window_render())));
-    expect(media_can_display(render_media(window_render())), "an svg with no media area is treated as undisplayable");
-    expect(test_ui_bar_control_enabled(window_bar(), SLOT_ZOOMIN), "the zoom-in control is disabled");
+           ui_bar_band_top(window_bar(win), f->h), f->h);
+    expect(media_is_vector(render_media(window_render(win))), "the svg is not on screen: %s", media_error_text(render_media(window_render(win))));
+    expect(media_error_text(render_media(window_render(win)))[0] == 0,
+           "an svg with no media area reports \"%s\"", media_error_text(render_media(window_render(win))));
+    expect(media_can_display(render_media(window_render(win))), "an svg with no media area is treated as undisplayable");
+    expect(test_ui_bar_control_enabled(window_bar(win), SLOT_ZOOMIN), "the zoom-in control is disabled");
 
     expect_region_is(f, 0, 0, f->w - 1, f->h - 1,
                      config()->bar_bg[0], config()->bar_bg[1], config()->bar_bg[2], 255,
                      "the client area the band fills");
 
-    test_close_scene(f);
+    test_close_scene(win, f);
+}
+
+static void t9_8_an_svg_with_no_media_area_paints_no_error(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t9_8_an_svg_with_no_media_area_paints_no_error_body(win);
+    window_destroy(win);
 }
 
 /* -------------------------------- T9.9 the zoom stops at the rasterizer range */
@@ -465,26 +531,26 @@ static void t9_8_an_svg_with_no_media_area_paints_no_error(void)
 /* nanosvg addresses 2^20 device pixels. The zoom of a vector is capped by that
    range, so the raster always matches the media rect instead of being squeezed
    into a smaller scale. */
-static void t9_9_the_zoom_stops_where_the_rasterizer_does(void)
+static void t9_9_the_zoom_stops_where_the_rasterizer_does_body(Window* win)
 {
-    Frame* f = test_scene("viewbox64x32.svg", 400, 300);
+    Frame* f = test_scene(win, "viewbox64x32.svg", 400, 300);
     if (!f) return;
 
-    transform_zoom_ratio(media_view(render_media(window_render())), 1LL << 24, 1);          /* 16777216% of a 64 x 32 drawing */
+    transform_zoom_ratio(media_view(render_media(window_render(win))), 1LL << 24, 1);          /* 16777216% of a 64 x 32 drawing */
     long long n = 0, d = 0;
-    transform_zoom_rational(media_view(render_media(window_render())), &n, &d);
+    transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
     expect(n == 16384 && d == 1, "the zoom reached %lld/%lld of a 64 x 32 drawing", n, d);
 
-    MediaRect r = test_display_rect();
+    MediaRect r = test_display_rect(win);
     expect(r.dw == SVG_RASTERIZER_RANGE && r.dh == SVG_RASTERIZER_RANGE / 2,
            "the drawing is displayed as %d x %d", r.dw, r.dh);
     expect(r.x0 <= 0 && r.x1 >= f->w && r.y0 <= 0 && r.y1 >= f->h,
            "the media covers columns %d..%d rows %d..%d of a %d x %d window",
            r.x0, r.x1, r.y0, r.y1, f->w, f->h);
 
-    ui_invalidate(window_render());
-    test_input_pump();
-    Frame* g = test_frame_capture(window_render());
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
+    Frame* g = test_frame_capture(win, window_render(win));
     if (g) {
         /* Every pixel of the window lies inside the drawing: the raster reaches
            the edges of the media rect rather than falling short of them. */
@@ -493,7 +559,18 @@ static void t9_9_the_zoom_stops_where_the_rasterizer_does(void)
         test_frame_free(g);
     }
 
-    test_close_scene(f);
+    test_close_scene(win, f);
+}
+
+static void t9_9_the_zoom_stops_where_the_rasterizer_does(void)
+{
+    Window* win = window_create(NULL);
+    if (!win) {
+        expect(false, "the test window could not be created");
+        return;
+    }
+    t9_9_the_zoom_stops_where_the_rasterizer_does_body(win);
+    window_destroy(win);
 }
 
 const Test phase9_svg_tests[] = {

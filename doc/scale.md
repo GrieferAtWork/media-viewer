@@ -103,7 +103,7 @@ accumulates them (`doc/rendering.md`).
 media here":
 
 - `MEDIA_BG_SOLID`, or a tile size of 0: the configured media background.
-- `MEDIA_BG_CHECKERBOARD`: tiles of `dpi_scale(checker-tile, window_dpi())` device
+- `MEDIA_BG_CHECKERBOARD`: tiles of `dpi_scale(checker-tile, window_dpi(win))` device
   pixels, anchored at the **origin of the media area**, not at the media. The
   tile at `(x/tile + y/tile)` is odd → the partner colour, even → the configured
   colour. Zooming does not move or scale the tiles.

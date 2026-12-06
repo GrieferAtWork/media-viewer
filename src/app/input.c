@@ -36,16 +36,16 @@ static bool gesture_binding_matches(const Binding* b, int gesture, bool on_media
 }
 
 /* The control-bar band is UI, not media: a gesture inside it is not on the media. */
-static bool gesture_is_on_media(int y)
+static bool gesture_is_on_media(Window* win, int y)
 {
     int w = 0, h = 0;
-    window_get_client_size(&w, &h);
+    window_get_client_size(win, &w, &h);
     (void)w;
-    int band_top = ui_bar_band_top(window_bar(), h);
+    int band_top = ui_bar_band_top(window_bar(win), h);
     return band_top < 0 || y < band_top;
 }
 
-static int run_key_bindings(int vk, int mods)
+static int run_key_bindings(Window* win, int vk, int mods)
 {
     const Config* c = config();
     int ran = 0;
@@ -53,23 +53,23 @@ static int run_key_bindings(int vk, int mods)
     for (int cmd = 1; cmd < CMD_COUNT; ++cmd)
         for (int i = 0; i < c->binding_count[cmd]; ++i)
             if (key_binding_matches(&c->bindings[cmd][i], vk, mods)) {
-                input_execute_command((Command)cmd);
+                input_execute_command(win, (Command)cmd);
                 ++ran;
             }
 
     return ran;
 }
 
-static int run_gesture_bindings(int gesture, int y)
+static int run_gesture_bindings(Window* win, int gesture, int y)
 {
-    bool on_media = gesture_is_on_media(y);
+    bool on_media = gesture_is_on_media(win, y);
     const Config* c = config();
     int ran = 0;
 
     for (int cmd = 1; cmd < CMD_COUNT; ++cmd)
         for (int i = 0; i < c->binding_count[cmd]; ++i)
             if (gesture_binding_matches(&c->bindings[cmd][i], gesture, on_media)) {
-                input_execute_command((Command)cmd);
+                input_execute_command(win, (Command)cmd);
                 ++ran;
             }
 
@@ -104,14 +104,15 @@ static int held_modifiers(void)
 
 int test_input_modifier_state(void) { return held_modifiers(); }
 
-void input_handle_key(int vk)
+void input_handle_key(Window* win, int vk)
 {
     g_mod_state |= modifier_of(vk);
-    run_key_bindings(vk, held_modifiers());
+    run_key_bindings(win, vk, held_modifiers());
 }
 
-void input_handle_key_release(int vk)
+void input_handle_key_release(Window* win, int vk)
 {
+    (void)win;
     g_mod_state &= ~modifier_of(vk);
 }
 
@@ -154,7 +155,7 @@ int test_input_drag_end_y(void)     { return g_drag_y1; }
 
 /* ------------------------------------------------------------- dispatch */
 
-void input_execute_command(Command cmd)
+void input_execute_command(Window* win, Command cmd)
 {
     if (cmd == CMD_NONE) return;
 
@@ -162,27 +163,27 @@ void input_execute_command(Command cmd)
 
     /* Zoom and pan steer the media on screen; with no media there is nothing to
         move. */
-    Transform* view = media_view(render_media(window_render()));
+    Transform* view = media_view(render_media(window_render(win)));
 
     switch (cmd) {
-        case CMD_TOGGLE_FULLSCREEN: window_toggle_fullscreen(); break;
-        case CMD_EXIT_FULLSCREEN:   window_set_fullscreen(false); break;
-        case CMD_PREV:              render_go_prev(window_render()); break;
-        case CMD_NEXT:              render_go_next(window_render()); break;
+        case CMD_TOGGLE_FULLSCREEN: window_toggle_fullscreen(win); break;
+        case CMD_EXIT_FULLSCREEN:   window_set_fullscreen(win, false); break;
+        case CMD_PREV:              render_go_prev(window_render(win)); break;
+        case CMD_NEXT:              render_go_next(window_render(win)); break;
         case CMD_SHOW_IN_EXPLORER:
-            show_in_explorer(media_current_path(render_media(window_render())), vo_origin_window(window_view_order()));
+            show_in_explorer(media_current_path(render_media(window_render(win))), vo_origin_window(window_view_order(win)));
             break;
         case CMD_ZOOM_CYCLE:
             if (view) transform_cycle_mode(view);
-            ui_invalidate(window_render());
+            ui_invalidate(window_render(win));
             break;
         case CMD_ZOOM_IN:
             if (view) transform_zoom_in(view);
-            ui_invalidate(window_render());
+            ui_invalidate(window_render(win));
             break;
         case CMD_ZOOM_OUT:
             if (view) transform_zoom_out(view);
-            ui_invalidate(window_render());
+            ui_invalidate(window_render(win));
             break;
         case CMD_PAN_LEFT:
         case CMD_PAN_RIGHT:
@@ -200,16 +201,16 @@ void input_execute_command(Command cmd)
                     default:            transform_pan(view, 0, -step_y); break;   /* CMD_PAN_DOWN */
                 }
             }
-            ui_invalidate(window_render());
+            ui_invalidate(window_render(win));
             break;
         }
         case CMD_OPEN_EXTERNALLY: {
-            const char* path = media_current_path(render_media(window_render()));
+            const char* path = media_current_path(render_media(window_render(win)));
             if (path && path[0]) open_externally(path);
             break;
         }
         case CMD_COPY_FILENAME: {
-            const char* path = media_current_path(render_media(window_render()));
+            const char* path = media_current_path(render_media(window_render(win)));
             if (path && path[0]) {
                 char* abs = heap_absolute_path(path);
                 if (abs) { copy_to_clipboard(abs); free(abs); }
@@ -217,25 +218,25 @@ void input_execute_command(Command cmd)
             break;
         }
         case CMD_CLOSE_APP:
-            window_request_close();
+            window_request_close(win);
             break;
         case CMD_PLAY_PAUSE:
-            ui_bar_toggle_play_pause(window_bar());
+            ui_bar_toggle_play_pause(window_bar(win));
             break;
         case CMD_PREV_FRAME:
-            anim_step(media_anim(render_media(window_render())), -1);
+            anim_step(media_anim(render_media(window_render(win))), -1);
             break;
         case CMD_NEXT_FRAME:
-            anim_step(media_anim(render_media(window_render())), 1);
+            anim_step(media_anim(render_media(window_render(win))), 1);
             break;
         case CMD_VOLUME_UP:
-            ui_bar_volume_step(window_bar(), UI_BAR_VOLUME_STEP);
+            ui_bar_volume_step(window_bar(win), UI_BAR_VOLUME_STEP);
             break;
         case CMD_VOLUME_DOWN:
-            ui_bar_volume_step(window_bar(), -UI_BAR_VOLUME_STEP);
+            ui_bar_volume_step(window_bar(win), -UI_BAR_VOLUME_STEP);
             break;
         case CMD_VOLUME_MUTE:
-            ui_bar_toggle_mute(window_bar());
+            ui_bar_toggle_mute(window_bar(win));
             break;
         default:
             /* The settings dialog and the rename popup belong to later phases:
@@ -244,14 +245,14 @@ void input_execute_command(Command cmd)
     }
 }
 
-void input_handle_mouse_move(int x, int y)
+void input_handle_mouse_move(Window* win, int x, int y)
 {
     g_cursor_x = x;
     g_cursor_y = y;
 
     if (g_separator_down) {
-        split_separator_drag(render_split(window_render()), x, y);
-        ui_invalidate(window_render());
+        split_separator_drag(render_split(window_render(win)), x, y);
+        ui_invalidate(window_render(win));
         return;
     }
 
@@ -264,10 +265,10 @@ void input_handle_mouse_move(int x, int y)
         int dx = x - g_drag_x1;
         int dy = y - g_drag_y1;
         if (dx || dy) {
-            Transform* view = media_view(render_media(window_render()));
+            Transform* view = media_view(render_media(window_render(win)));
             if (view) {
                 transform_pan(view, dx, dy);
-                ui_invalidate(window_render());
+                ui_invalidate(window_render(win));
             }
         }
         g_drag_x1 = x;
@@ -275,11 +276,11 @@ void input_handle_mouse_move(int x, int y)
     }
 }
 
-void input_handle_mouse_wheel(int x, int y, int delta)
+void input_handle_mouse_wheel(Window* win, int x, int y, int delta)
 {
     /* While two fingers are on the pad, the pad owns the zoom: the wheel does
        nothing, not even accumulate. */
-    if (touchpad_motion_gesture_active(window_touchpad())) return;
+    if (touchpad_motion_gesture_active(window_touchpad(win))) return;
 
     g_cursor_x = x;
     g_cursor_y = y;
@@ -287,7 +288,7 @@ void input_handle_mouse_wheel(int x, int y, int delta)
 
     /* Zoom needs media the composite can draw: decoded pixels or vector
        geometry. */
-    if (!delta || (!media_has_pixels(render_media(window_render())) && !media_is_vector(render_media(window_render())))) return;
+    if (!delta || (!media_has_pixels(render_media(window_render(win))) && !media_is_vector(render_media(window_render(win))))) return;
 
     /* A notch is WHEEL_DELTA units. Windows can deliver several notches in one
        message, so each of them is applied as its own step: ten notches zoom by
@@ -300,29 +301,29 @@ void input_handle_mouse_wheel(int x, int y, int delta)
     /* The zoom is anchored where the pointer is, in the coordinates of the pane
        that holds the media. */
     int local_x, local_y;
-    split_media_pointer(render_split(window_render()), x, y, &local_x, &local_y);
+    split_media_pointer(render_split(window_render(win)), x, y, &local_x, &local_y);
 
     for (int i = 0; i < notches; ++i)
-        transform_zoom_about(media_view(render_media(window_render())), local_x, local_y, dir);
+        transform_zoom_about(media_view(render_media(window_render(win))), local_x, local_y, dir);
 
-    ui_invalidate(window_render());
+    ui_invalidate(window_render(win));
 }
 
 /* The pointer shape of a client-area point: the resize cursor of the split axis
    over the separator, the window's arrow everywhere else. */
-HCURSOR input_cursor_at(int x, int y)
+HCURSOR input_cursor_at(Window* win, int x, int y)
 {
-    if (split_separator_grab(render_split(window_render()), x, y)) return split_separator_cursor(render_split(window_render()));
+    if (split_separator_grab(render_split(window_render(win)), x, y)) return split_separator_cursor(render_split(window_render(win)));
     return LoadCursor(NULL, IDC_ARROW);
 }
 
-void input_handle_mouse_down(int x, int y)
+void input_handle_mouse_down(Window* win, int x, int y)
 {
     /* The press is on the window's own area, not on the text pane: the keys are
        the application's again. */
-    textview_clear_focus(render_textview(window_render()));
+    textview_clear_focus(render_textview(window_render(win)));
 
-    if (split_separator_grab(render_split(window_render()), x, y)) {
+    if (split_separator_grab(render_split(window_render(win)), x, y)) {
         g_separator_down = true;
         return;
     }
@@ -333,7 +334,7 @@ void input_handle_mouse_down(int x, int y)
     g_drag_y0 = g_drag_y1 = y;
 }
 
-void input_handle_mouse_up(int x, int y)
+void input_handle_mouse_up(Window* win, int x, int y)
 {
     if (g_separator_down) {
         g_separator_down = false;
@@ -353,7 +354,7 @@ void input_handle_mouse_up(int x, int y)
         g_last_click_x = x;
         g_last_click_y = y;
         /* A click of the left button is a gesture: whatever is bound to it runs. */
-        run_gesture_bindings(GEST_LEFT_CLICK, y);
+        run_gesture_bindings(win, GEST_LEFT_CLICK, y);
     }
 
     g_button_down  = false;
@@ -362,7 +363,7 @@ void input_handle_mouse_up(int x, int y)
 
 /* The window lost mouse capture before the button came up: whatever drag was in
    progress is over, so the media stops following the pointer. */
-void input_handle_capture_lost(void)
+void input_handle_capture_lost(Window* win)
 {
     g_separator_down = false;
 
@@ -376,41 +377,41 @@ void input_handle_capture_lost(void)
 /* Windows reports a double-click as press, double-click, release; the release is
    a left click of its own, so a double-click on the media both toggles fullscreen
    (the gesture binding) and runs whatever a single click runs. */
-void input_handle_double_click(int x, int y)
+void input_handle_double_click(Window* win, int x, int y)
 {
     (void)x;
-    run_gesture_bindings(GEST_DOUBLE_CLICK, y);
+    run_gesture_bindings(win, GEST_DOUBLE_CLICK, y);
 }
 
 /* Right-click: bound to a command it runs that command, otherwise it opens the
    context menu at the pointer. */
-void input_handle_right_click(int x, int y)
+void input_handle_right_click(Window* win, int x, int y)
 {
-    if (run_gesture_bindings(GEST_RIGHT_CLICK, y) == 0)
-        window_menu_show(x, y);
+    if (run_gesture_bindings(win, GEST_RIGHT_CLICK, y) == 0)
+        window_menu_show(win, x, y);
 }
 
-void input_handle_middle_click(int x, int y)
+void input_handle_middle_click(Window* win, int x, int y)
 {
     (void)x;
-    run_gesture_bindings(GEST_MIDDLE_CLICK, y);
+    run_gesture_bindings(win, GEST_MIDDLE_CLICK, y);
 }
 
 /* The mouse back and forward buttons (XBUTTON1 and XBUTTON2). */
-void input_handle_x_button(int x, int y, int button)
+void input_handle_x_button(Window* win, int x, int y, int button)
 {
     int gesture = (button == XBUTTON2) ? GEST_FORWARD_BUTTON : GEST_BACK_BUTTON;
-    run_gesture_bindings(gesture, y);
+    run_gesture_bindings(win, gesture, y);
 }
 
 /* Hands keyboard focus back to the window after a control is clicked. */
-static void input_return_focus_to_window(void)
+static void input_return_focus_to_window(Window* window)
 {
-    HWND win = window_handle();
-    if (win && GetFocus() != win) SetFocus(win);
+    HWND hwnd = window_handle(window);
+    if (hwnd && GetFocus() != hwnd) SetFocus(hwnd);
 }
 
-bool input_handle_command(int control_id, int notification)
+bool input_handle_command(Window* win, int control_id, int notification)
 {
     /* A menu item's id is MENU_COMMAND_BASE + the command: it has no HWND, the
        id alone decides what runs. A bar button reports its own id. Scroll bars
@@ -418,32 +419,32 @@ bool input_handle_command(int control_id, int notification)
     if (control_id >= MENU_COMMAND_BASE) {
         Command cmd = (Command)(control_id - MENU_COMMAND_BASE);
         if (cmd <= 0 || cmd >= CMD_COUNT) return false;
-        input_return_focus_to_window();
-        input_execute_command(cmd);
+        input_return_focus_to_window(win);
+        input_execute_command(win, cmd);
         return true;
     }
 
     if (notification != BN_CLICKED) return false;
-    Command cmd = ui_bar_command_for_id(window_bar(), control_id);
+    Command cmd = ui_bar_command_for_id(window_bar(win), control_id);
     if (cmd == CMD_NONE) return false;
 
     /* Whatever was clicked holds the keyboard focus, and the window needs it
        back for the shortcuts to keep working. */
-    input_return_focus_to_window();
-    input_execute_command(cmd);
+    input_return_focus_to_window(win);
+    input_execute_command(win, cmd);
     return true;
 }
 
 /* A band slider: the thumb position is the high word of wParam, the request
    code the low word. The seek bar picks a frame; the volume bar a level. */
-bool input_handle_scroll(int request, int position, HWND control)
+bool input_handle_scroll(Window* win, int request, int position, HWND control)
 {
-    if (control == ui_bar_control(window_bar(), SLOT_SEEK)) {
-        return ui_bar_seek_scroll(window_bar(), request, position);
+    if (control == ui_bar_control(window_bar(win), SLOT_SEEK)) {
+        return ui_bar_seek_scroll(window_bar(win), request, position);
     }
 
-    if (control == ui_bar_control(window_bar(), SLOT_VOLUME)) {
-        return ui_bar_volume_scroll(window_bar(), request, position);
+    if (control == ui_bar_control(window_bar(win), SLOT_VOLUME)) {
+        return ui_bar_volume_scroll(window_bar(win), request, position);
     }
 
     return false;
@@ -451,30 +452,30 @@ bool input_handle_scroll(int request, int position, HWND control)
 
 /* ------------------------------------------------------- input injection */
 
-void test_input_pump(void)
+void test_input_pump(Window* win)
 {
     MSG msg;
     while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE)) {
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
-        render_refine(window_render());   /* the UI loop always gets a chance to finish a picture */
+        render_refine(window_render(win));   /* the UI loop always gets a chance to finish a picture */
     }
 }
 
-void test_ui_send_key(int vk)
+void test_ui_send_key(Window* win, int vk)
 {
-    HWND hwnd = window_handle();
+    HWND hwnd = window_handle(win);
     if (!hwnd) return;
     PostMessageW(hwnd, WM_KEYDOWN, (WPARAM)vk, 0);
     PostMessageW(hwnd, WM_KEYUP,   (WPARAM)vk, 0);
-    test_input_pump();
+    test_input_pump(win);
 }
 
 /* A key press with modifiers held: the modifier key messages are posted first,
    the key itself in the middle, the releases last. */
-void test_ui_send_key_combo(int vk, int mods)
+void test_ui_send_key_combo(Window* win, int vk, int mods)
 {
-    HWND hwnd = window_handle();
+    HWND hwnd = window_handle(win);
     if (!hwnd) return;
 
     static const int held[3] = { VK_CONTROL, VK_SHIFT, VK_MENU };
@@ -489,7 +490,7 @@ void test_ui_send_key_combo(int vk, int mods)
     for (int i = 2; i >= 0; --i)
         if (mods & bit[i]) PostMessageW(hwnd, WM_KEYUP, (WPARAM)held[i], 0);
 
-    test_input_pump();
+    test_input_pump(win);
 }
 
 /* A control is "shown" when its WS_VISIBLE style bit is set. IsWindowVisible()
@@ -501,106 +502,106 @@ bool test_ui_control_is_shown(HWND hwnd)
     return (GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_VISIBLE) != 0;
 }
 
-bool test_ui_click_button(HWND hwnd)
+bool test_ui_click_button(Window* win, HWND hwnd)
 {
     if (!test_ui_control_is_shown(hwnd)) return false;
     if (!IsWindowEnabled(hwnd)) return false;
     SendMessageW(hwnd, BM_CLICK, 0, 0);
-    test_input_pump();
+    test_input_pump(win);
     return true;
 }
 
-void test_ui_mouse_move(int x, int y)
+void test_ui_mouse_move(Window* win, int x, int y)
 {
-    HWND hwnd = window_handle();
+    HWND hwnd = window_handle(win);
     if (!hwnd) return;
     PostMessageW(hwnd, WM_MOUSEMOVE, 0, MAKELONG(x, y));
-    test_input_pump();
+    test_input_pump(win);
 }
 
 /* x, y are client coordinates, as every caller thinks of the pointer. The
    wheel message the OS delivers carries them in screen coordinates, so the
    injection converts exactly like Windows does. */
-void test_ui_mouse_wheel(int x, int y, int delta)
+void test_ui_mouse_wheel(Window* win, int x, int y, int delta)
 {
-    HWND hwnd = window_handle();
+    HWND hwnd = window_handle(win);
     if (!hwnd) return;
     POINT p = { x, y };
     ClientToScreen(hwnd, &p);
     PostMessageW(hwnd, WM_MOUSEWHEEL, (WPARAM)(delta << 16), MAKELONG(p.x, p.y));
-    test_input_pump();
+    test_input_pump(win);
 }
 
 /* Press, move, release: counted as a drag, not a click. */
-void test_ui_mouse_drag(int x0, int y0, int x1, int y1)
+void test_ui_mouse_drag(Window* win, int x0, int y0, int x1, int y1)
 {
-    HWND hwnd = window_handle();
+    HWND hwnd = window_handle(win);
     if (!hwnd) return;
-    test_ui_mouse_down(x0, y0);
+    test_ui_mouse_down(win, x0, y0);
     PostMessageW(hwnd, WM_MOUSEMOVE, 0, MAKELONG((x0 + x1) / 2, (y0 + y1) / 2));
     PostMessageW(hwnd, WM_MOUSEMOVE, 0, MAKELONG(x1, y1));
-    test_ui_mouse_up(x1, y1);
+    test_ui_mouse_up(win, x1, y1);
 }
 
 /* A press the caller releases later: the pointer moves between the two calls. */
-void test_ui_mouse_down(int x, int y)
+void test_ui_mouse_down(Window* win, int x, int y)
 {
-    HWND hwnd = window_handle();
+    HWND hwnd = window_handle(win);
     if (!hwnd) return;
     PostMessageW(hwnd, WM_LBUTTONDOWN, 0, MAKELONG(x, y));
-    test_input_pump();
+    test_input_pump(win);
 }
 
-void test_ui_mouse_up(int x, int y)
+void test_ui_mouse_up(Window* win, int x, int y)
 {
-    HWND hwnd = window_handle();
+    HWND hwnd = window_handle(win);
     if (!hwnd) return;
     PostMessageW(hwnd, WM_LBUTTONUP, 0, MAKELONG(x, y));
-    test_input_pump();
+    test_input_pump(win);
 }
 
 /* Press and release without moving: counted as a click. */
-void test_ui_mouse_click(int x, int y)
+void test_ui_mouse_click(Window* win, int x, int y)
 {
-    HWND hwnd = window_handle();
+    HWND hwnd = window_handle(win);
     if (!hwnd) return;
     PostMessageW(hwnd, WM_LBUTTONDOWN, 0, MAKELONG(x, y));
     PostMessageW(hwnd, WM_LBUTTONUP,   0, MAKELONG(x, y));
-    test_input_pump();
+    test_input_pump(win);
 }
 
-void test_ui_mouse_double_click(int x, int y)
+void test_ui_mouse_double_click(Window* win, int x, int y)
 {
-    HWND hwnd = window_handle();
+    HWND hwnd = window_handle(win);
     if (!hwnd) return;
     /* The messages the system really sends for one double-click. */
     PostMessageW(hwnd, WM_LBUTTONDOWN,   0, MAKELONG(x, y));
     PostMessageW(hwnd, WM_LBUTTONDBLCLK, 0, MAKELONG(x, y));
     PostMessageW(hwnd, WM_LBUTTONUP,     0, MAKELONG(x, y));
-    test_input_pump();
+    test_input_pump(win);
 }
 
-void test_ui_mouse_right_click(int x, int y)
+void test_ui_mouse_right_click(Window* win, int x, int y)
 {
-    HWND hwnd = window_handle();
+    HWND hwnd = window_handle(win);
     if (!hwnd) return;
     PostMessageW(hwnd, WM_RBUTTONDOWN, 0, MAKELONG(x, y));
-    test_input_pump();
+    test_input_pump(win);
 }
 
-void test_ui_mouse_middle_click(int x, int y)
+void test_ui_mouse_middle_click(Window* win, int x, int y)
 {
-    HWND hwnd = window_handle();
+    HWND hwnd = window_handle(win);
     if (!hwnd) return;
     PostMessageW(hwnd, WM_MBUTTONDOWN, 0, MAKELONG(x, y));
     PostMessageW(hwnd, WM_MBUTTONUP,   0, MAKELONG(x, y));
-    test_input_pump();
+    test_input_pump(win);
 }
 
 /* One press-release of the mouse back (XBUTTON1) or forward (XBUTTON2) button. */
-static void test_ui_mouse_x_button(int x, int y, int button)
+static void test_ui_mouse_x_button(Window* win, int x, int y, int button)
 {
-    HWND hwnd = window_handle();
+    HWND hwnd = window_handle(win);
     if (!hwnd) return;
 
     int vk = (button == XBUTTON2) ? VK_XBUTTON2 : VK_XBUTTON1;
@@ -609,8 +610,8 @@ static void test_ui_mouse_x_button(int x, int y, int button)
     WPARAM wp = (WPARAM)(((unsigned)button << 16) | (unsigned)vk);
     PostMessageW(hwnd, WM_XBUTTONDOWN, wp, MAKELONG(x, y));
     PostMessageW(hwnd, WM_XBUTTONUP,   wp, MAKELONG(x, y));
-    test_input_pump();
+    test_input_pump(win);
 }
 
-void test_ui_mouse_back_click(int x, int y)    { test_ui_mouse_x_button(x, y, XBUTTON1); }
-void test_ui_mouse_forward_click(int x, int y) { test_ui_mouse_x_button(x, y, XBUTTON2); }
+void test_ui_mouse_back_click(Window* win, int x, int y)    { test_ui_mouse_x_button(win, x, y, XBUTTON1); }
+void test_ui_mouse_forward_click(Window* win, int x, int y) { test_ui_mouse_x_button(win, x, y, XBUTTON2); }
