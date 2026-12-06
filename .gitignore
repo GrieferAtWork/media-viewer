@@ -25,6 +25,7 @@
 
 # Copied by "src/external/libpng/build.bat"
 /src/external/libpng/include/*.h
+/src/external/scintilla/include/*.h
 
 # Generated tool output
 /tools/apng-unpacker/frames/
