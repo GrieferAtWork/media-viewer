@@ -256,12 +256,16 @@ static bool slot_wants(BarSlot slot)
 }
 
 /* Prev and Next are only useful where a neighbour exists; the loop config is
-   part of that answer (vieworder.c), and an unloaded view-order has none. */
+   part of that answer (vieworder.c), and an unloaded view-order has none. The
+   zoom buttons need media on screen that actually shows something. */
 static bool slot_enabled(BarSlot slot)
 {
     switch (slot) {
         case SLOT_PREV: return vo_has_prev();
         case SLOT_NEXT: return vo_has_next();
+        case SLOT_ZOOMFIT:
+        case SLOT_ZOOMIN:
+        case SLOT_ZOOMOUT: return media_can_display();
         default:        return true;
     }
 }

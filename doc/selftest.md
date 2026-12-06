@@ -67,6 +67,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T7.26 | a bar control click hands the keyboard focus back to the window, so the shortcuts still reach it |
 | T7.27 | the menu's Volume entries step the thumb by 10% and stop at 100; Mute sets 0, a second Mute restores 100; the scroll bar's own thumb follows |
 | T7.45 | Prev/Next are greyed where the view-order has no neighbour (loop config live), "Exit fullscreen" is greyed outside fullscreen and usable inside it, the zoom entries are greyed for a text file; invoking a greyed entry dispatches nothing |
+| T7.47 | the pan/zoom menu entries are greyed and the band's zoom buttons disabled when nothing is displayed or the file failed to decode; "Open in default program", "Show in Explorer" and "Rename file" are greyed only when there is no file |
 | T7.28 | every menu entry has a glyph for its command; `CMD_NONE`, the rename popup's Confirm/Cancel and Settings-close have none; a glyph covers between 5% and 95% of its box, its average coverage per cell is the same at 16 and 96 px, and no two commands share a glyph |
 | T7.29 | the glyph is the largest square fitting its box minus the DPI-scaled margin on each side, and 0 when nothing is left; masks exist at 1, 20 and 128 px, and size 0 yields nothing |
 | T7.30 | every glyph cell is blended as `(face*(255-a) + ink*a)/255` with exactly the coverage `icon_mask` reports; pixels outside the glyph box and commands without a glyph change nothing |

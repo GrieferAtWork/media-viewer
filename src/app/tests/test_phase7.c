@@ -857,6 +857,109 @@ static void t7_45_unusable_menu_entries_are_greyed(void)
     test_close_scene(f);
 }
 
+/* -------------------------------------------------------------- T7.47 */
+
+/* Pan and zoom need media that actually shows something: with nothing loaded, or
+   with a file whose decode failed and whose error text stands in place of the
+   media, those entries are greyed and the band's zoom buttons are disabled.
+   "Open in default program", "Show in Explorer" and "Rename file" need only the
+   file, so they are greyed only when there is no file at all. */
+static void t7_47_menu_entries_need_viewable_media(void)
+{
+    p7_bar_always();
+
+    char* a = fixture_path("seed8.png");
+    const char* order[1] = { a };
+
+    Frame* f = test_scene("seed8.png", 600, 400);
+    vo_seed(order, 1, a);
+    ui_invalidate();
+
+    static const Command cmds[] = { CMD_PAN_LEFT, CMD_PAN_RIGHT, CMD_PAN_UP,
+                                    CMD_PAN_DOWN, CMD_ZOOM_CYCLE, CMD_ZOOM_IN,
+                                    CMD_ZOOM_OUT, CMD_OPEN_EXTERNALLY,
+                                    CMD_SHOW_IN_EXPLORER, CMD_RENAME };
+    const size_t n = sizeof(cmds) / sizeof(cmds[0]);
+
+    for (size_t i = 0; i < n; ++i) {
+        int at = p7_menu_index_of(cmds[i]);
+        expect(at >= 0, "the menu has no entry for command %d", (int)cmds[i]);
+        expect(ui_menu_item_enabled(at),
+               "the entry \"%s\" is greyed although media is on screen",
+               ui_menu_item_text(at));
+        expect(ui_menu_invoke(at), "the entry \"%s\" could not be invoked",
+               ui_menu_item_text(at));
+    }
+    expect(ui_bar_control_enabled(SLOT_ZOOMFIT), "the zoom button is disabled with media loaded");
+
+    media_clear();
+    ui_invalidate();
+
+    for (size_t i = 0; i < n; ++i) {
+        int at = p7_menu_index_of(cmds[i]);
+        expect(at >= 0, "the menu lost the entry for command %d", (int)cmds[i]);
+        expect(!ui_menu_item_enabled(at),
+               "the entry \"%s\" is enabled with no media loaded", ui_menu_item_text(at));
+
+        int ran = input_command_exec_count(cmds[i]);
+        expect(!ui_menu_invoke(at), "the greyed entry \"%s\" was invoked", ui_menu_item_text(at));
+        expect(input_command_exec_count(cmds[i]) == ran,
+               "the greyed entry \"%s\" ran %d commands", ui_menu_item_text(at),
+               input_command_exec_count(cmds[i]) - ran);
+    }
+
+    expect(ui_bar_control_shown(SLOT_ZOOMFIT), "the zoom button vanished with no media loaded");
+    expect(!ui_bar_control_enabled(SLOT_ZOOMFIT), "the zoom button is enabled with no media loaded");
+    expect(ui_bar_command_for_id(UI_BAR_CONTROL_ID(SLOT_ZOOMIN)) == CMD_NONE,
+           "the disabled zoom-in control carries command %d",
+           ui_bar_command_for_id(UI_BAR_CONTROL_ID(SLOT_ZOOMIN)));
+
+    media_load(a);
+    expect(media_wait_loaded(2000), "the reload never finished");
+    ui_invalidate();
+
+    for (size_t i = 0; i < n; ++i) {
+        int at = p7_menu_index_of(cmds[i]);
+        expect(ui_menu_item_enabled(at), "the entry \"%s\" stayed greyed after the reload",
+               ui_menu_item_text(at));
+    }
+    expect(ui_bar_control_enabled(SLOT_ZOOMFIT), "the zoom button stayed disabled after the reload");
+
+    /* A file whose decode failed: its error text stands in place of the media. */
+    char* bad = fixture_path("truncated.png");
+    media_load(bad);
+    ui_invalidate();
+    expect(media_error_text()[0], "the broken file did not produce an error view");
+
+    for (size_t i = 0; i < n; ++i) {
+        Command cmd = cmds[i];
+        int at = p7_menu_index_of(cmd);
+        bool usable = (cmd == CMD_OPEN_EXTERNALLY ||
+                       cmd == CMD_SHOW_IN_EXPLORER ||
+                       cmd == CMD_RENAME);
+
+        expect(ui_menu_item_enabled(at) == usable,
+               "the entry \"%s\" is %s for a file displayed as an error",
+               ui_menu_item_text(at), usable ? "greyed" : "enabled");
+
+        int ran = input_command_exec_count(cmd);
+        bool invoked = ui_menu_invoke(at);
+        expect(invoked == usable, "invoking the entry \"%s\" returned %d",
+               ui_menu_item_text(at), invoked ? 1 : 0);
+        expect(input_command_exec_count(cmd) - ran == (usable ? 1 : 0),
+               "the entry \"%s\" ran %d commands", ui_menu_item_text(at),
+               input_command_exec_count(cmd) - ran);
+    }
+
+    expect(!ui_bar_control_enabled(SLOT_ZOOMFIT), "the zoom button is live for a failed load");
+    expect(media_open_button() && IsWindowEnabled(media_open_button()),
+           "the error view's Open Externally control is unusable");
+
+    free(bad);
+    free(a);
+    test_close_scene(f);
+}
+
 /* ------------------------------------------------------ registration */
 
 const Test phase7_tests[] = {
@@ -876,5 +979,6 @@ const Test phase7_tests[] = {
     { "T7.14", "controls the media cannot use are hidden", t7_14_media_specific_controls },
     { "T7.27", "the menu's volume entries step and mute the volume", t7_27_menu_volume_actions },
     { "T7.45", "menu entries the current state cannot use are greyed", t7_45_unusable_menu_entries_are_greyed },
+    { "T7.47", "pan/zoom need viewable media, Explorer/open-external/rename a file", t7_47_menu_entries_need_viewable_media },
     { NULL, NULL, NULL },   /* end of table */
 };

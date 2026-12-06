@@ -141,7 +141,9 @@ anything that is not pure text; Volume only for media with audio
 (`ui_bar_media_has_audio()`).
 
 Prev/Next are **enabled** only when a neighbour exists in the view-order
-(`vo_has_prev()`/`vo_has_next()`, which honour `loop-vieworder`). A disabled
+(`vo_has_prev()`/`vo_has_next()`, which honour `loop-vieworder`); the zoom
+controls only when the item on screen is viewable media (`media_can_display()`).
+A disabled
 button is `EnableWindow(hwnd, FALSE)`, and `ui_bar_command_for_id()` answers
 `CMD_NONE` for a hidden or disabled slot, so a `WM_COMMAND` carrying its id does
 nothing.
@@ -206,7 +208,10 @@ animated, Volume up/Volume down/Mute when it has an audio track, and always
 "Settings..." and "Open in default program". A command that belongs to a dialog
 that is not open (the rename popup's Confirm/Cancel) has no label and never
 appears. An entry whose action the current state cannot carry - no view-order
-neighbour, no fullscreen to leave, no zoomable media - is `MF_GRAYED`: the
+neighbour, no fullscreen to leave, nothing on screen to pan or zoom
+(`media_can_display()`, false for a load that failed as well), pure text where
+zooming means nothing - is `MF_GRAYED`; "Open in default program", "Show in
+Explorer" and "Rename file" are greyed only when there is no file. The
 system does not dispatch the click, the entry is painted with ink dimmed towards
 the menu background, and `ui_menu_item_enabled(index)` reports it. Menu item ids
 are `MENU_COMMAND_BASE + Command`, as is the id of the error view's "Open

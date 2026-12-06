@@ -25,7 +25,7 @@
    the command name. The item's id is the command (offset by MENU_COMMAND_BASE)
    and its lpNewItem is the command too, so the drawing code never needs the
    system's copy of the text. An entry the current state cannot use is MF_GRAYED:
-the system refuses the click and the entry is painted dimmed.
+    the system refuses the click and the entry is painted dimmed.
    -------------------------------------------------------------------------- */
 
 /* Logical sizes of an owner-drawn menu entry. */
@@ -75,16 +75,27 @@ static bool menu_action_shown(Command cmd)
 }
 
 /* An entry that is on the menu is clickable only when the current state can
-   carry it: no neighbour, no fullscreen to leave and no zoomable media. */
+   carry it: no neighbour, no fullscreen to leave, nothing on screen to pan or
+   zoom. Opening a file externally, revealing it in Explorer and renaming it
+   need only the file, not a decoded item. */
 static bool menu_action_clickable(Command cmd)
 {
+    bool viewable = media_can_display();
+
     switch (cmd) {
         case CMD_PREV:            return vo_has_prev();
         case CMD_NEXT:            return vo_has_next();
         case CMD_EXIT_FULLSCREEN: return window_is_fullscreen();
         case CMD_ZOOM_CYCLE:
         case CMD_ZOOM_IN:
-        case CMD_ZOOM_OUT:        return media_kind() != KIND_TEXT;
+        case CMD_ZOOM_OUT:        return viewable && media_kind() != KIND_TEXT;
+        case CMD_PAN_LEFT:
+        case CMD_PAN_RIGHT:
+        case CMD_PAN_UP:
+        case CMD_PAN_DOWN:        return viewable;
+        case CMD_OPEN_EXTERNALLY:
+        case CMD_SHOW_IN_EXPLORER:
+        case CMD_RENAME:          return media_current_path() != NULL;
         default:                  return true;
     }
 }

@@ -176,6 +176,10 @@ const char*  media_error_text(void)   { return error_get(g_error); }
 bool         media_has_pixels(void)   { return image_is_valid(&g_item); }
 MediaFormat  media_format(void)       { return g_format; }
 MediaKind    media_kind(void)         { return g_kind; }
+
+/* A file whose decode failed shows its error text, not media: there is nothing
+   to pan or zoom in that state. */
+bool         media_can_display(void)  { return g_path && error_get(g_error)[0] == 0; }
 HWND         media_open_button(void)  { return g_open_btn; }
 
 bool media_is_animated(void)     { return loader_is_animated(g_loader); }

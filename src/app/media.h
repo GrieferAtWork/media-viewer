@@ -73,6 +73,10 @@ const char*   media_error_text(void);
 MediaFormat   media_format(void);
 MediaKind     media_kind(void);
 
+/* true when the item on screen is media the user can look at: a file is loaded
+   and it did not come back as an error. */
+bool          media_can_display(void);
+
 /* What the handler reported about the file: whether it can produce successive
    frames, how many frames it has (1 for a still, 0 when the count is unknown),
    and how many times the sequence plays (0 = forever). */

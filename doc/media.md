@@ -23,7 +23,8 @@ HWND      g_open_btn;  /* "Open Externally", shown only for a failed load       
 ```
 
 `media_current_path()` (NULL when nothing is displayed), `media_image()`,
-`media_error_text()`, `media_has_pixels()`, `media_format()`, `media_kind()`,
+`media_error_text()`, `media_has_pixels()`, `media_can_display()` (a file is
+displayed and its error slot is empty), `media_format()`, `media_kind()`,
 `media_open_button()`, `media_image_size()`, `media_display_rect()`,
 `media_is_animated()` (from the handler's `next` pointer), `media_frame_count()`,
 `media_loops()`, `media_displayed_is_preview()`. The error slot is written with
