@@ -25,10 +25,6 @@ static int run_selftest(bool list, int phase, char* only, bool verbose);
 #include "tests/fixtures.h"
 #endif // !WITHOUT_TESTS
 
-/* Exit codes: 0 = passed, 1 = assertion failure, 2 = bad usage/no test
-   matched, 3 = unhandled exception, 4 = heap corruption,
-   5 = memory leaks (debug build only). See doc/leak-detection.md. */
-
 /* Release everything we own before the process exits. */
 static void shutdown_all(void)
 {

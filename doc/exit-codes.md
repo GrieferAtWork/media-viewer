@@ -1,0 +1,34 @@
+# Exit codes
+
+Codes `out\media-viewer-d.exe` / `out\media-viewer-r.exe` return. `test.bat` forwards
+the code of the self-test run unchanged (`exit /b %errorlevel%`).
+
+| Code | Meaning |
+|---|---|
+| 0 | Clean finish: every selected test passed, `--list` printed the test table, or a GUI session closed normally (config saved if anything changed). |
+| 1 | Self-test: at least one `expect()` failed. A test that runs past `TEST_BUDGET_MS` (1000 ms) is recorded as a failure. GUI: the viewer window could not be created. |
+| 2 | The command line was refused: unknown option, `--only` with no id, `--phase` with no number or a negative/non-numeric one, `--vo-seed=`/`--vo-seed-and-delete=` with no file name, or the wide command line could not be read. Also: the `--only`/`--phase` filter matched nothing (`no test matched the filter`). |
+| 3 | An unhandled exception unwound out of a `TRACE_THREAD_CRASHES_BEGIN` guard during a self-test run; the filter prints `self-test aborted at <ID>: exception 0x… (<name>)` and the process exits there. |
+| 4 | `_CrtCheckMemory()` reported heap corruption at the end of the self-test run. |
+| 5 | `_CrtDumpMemoryLeaks()` found blocks still allocated at the end of the self-test run. |
+| 6 | An `app_assert()` invariant failed: the expression, file, line, function and the running test are printed, the remaining tests are skipped, the process exits. |
+
+## Which code wins
+
+- `3` and `6` are reached through `exit()` inside the harness: nothing afterwards
+  runs, so the summary and the heap checks are never reached.
+- `4` and `5` are checked after the tests and replace the result of
+  `test_run_all()` (`src/app/main.c`, `run_selftest`); if both fail, the leak check
+  is the one reported.
+- `4` and `5` require a debug build: in a build without `_DEBUG`
+  `test_debug_heap_check()`/`test_debug_dump_leaks()` are macros returning `true`.
+- `3` and `6` are only returned when no debugger is attached
+  (`IsDebuggerPresent()`); under a debugger the message is printed and the process
+  breaks into the debugger instead.
+- `3`, `4`, `5` and `6` come only from a self-test run. A GUI run exits with `0`,
+  with `1` when its window fails to open, and with `2` on a bad command line; there
+  the main message loop is unguarded, so a crash terminates with the Windows
+  exception code (`0xC0000005`, …).
+
+Related: `doc/leak-detection.md` (how `4`/`5` are detected), `doc/harness.md`
+(commands and report format).

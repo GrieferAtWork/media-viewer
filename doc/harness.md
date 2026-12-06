@@ -14,10 +14,9 @@ media-viewer.exe --selftest [--list | --only <ID> | --phase N] [--verbose]
 media-viewer.exe [file] [--perf-log] [--vo-seed=<file> | --vo-seed-and-delete=<file>]
 ```
 
-Exit codes: `0` all pass, `1` assertion failure, `2` bad usage / no matching test,
-`3` unhandled exception, `4` heap corruption, `5` leaks (debug builds only),
-`6` an `app_assert()` invariant broke.
 All builds emit `.pdb` files.
+
+The codes a run returns are listed in `doc/exit-codes.md`.
 
 The binaries are **GUI-subsystem** processes (`/SUBSYSTEM:WINDOWS`), so starting
 them never opens a command window. Their standard handles come from whatever
@@ -47,7 +46,7 @@ The header line and the closing summary - `ALL TESTS PASSED (N)`, or
 `PASS` line for a test needs `--verbose`; `--only <ID>` and `--phase N` set it
 on their own, so a partial run always names the tests it executed. Without it,
 only `FAIL` lines are printed. A filter that matches nothing prints
-`no test matched the filter` and exits with 2.
+`no test matched the filter`.
 
 In self-test mode a window is never `ShowWindow`'d; `ui_invalidate()` still
 composites and blits, so captures and clicks behave exactly as in normal mode.
@@ -183,7 +182,7 @@ const Test phase0_tests[] = {
 `test_core.c` lists those tables in run order, so the suite size is known at
 build time; no test is ever removed (old tests stay as regression protection). A
 test that crashes is not caught by the harness: the exception unwinds to the
-`__try/__except` in `main.c`, which prints the code and exits with `3`.
+`__try/__except` in `main.c`, which prints the code and stops the run.
 
 Two kinds of entry. `UNIT_TEST(id, name, fn)` registers `void fn(void)`: the test
 touches no window. `INTEGRATION_TEST(id, name, fn)` registers `void fn(Window *win)`:
@@ -244,8 +243,7 @@ with the reason in the thread's last-error slot. A failing `app_assert` calls
 `_app_assert()` (`src/app/tests/test_core.c`), which prints the expression, the
 source file, line and function, and the id of the test that was running:
 
-- in self-test mode: `subsequent tests were skipped` follows and the process exits
-  with `6`;
+- in self-test mode: `subsequent tests were skipped` follows and the run stops;
 - in normal mode: the same text goes to a dialog and the process breaks into the
   debugger.
 

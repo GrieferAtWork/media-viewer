@@ -6,8 +6,6 @@ names the **file and line of the call site that asked for the memory**, not the
 `util.c` helper that did the `malloc`. Release builds track nothing (the helpers
 expand to no-op macros).
 
-Exit codes: `4` heap corruption, `5` leaks; see `doc/harness.md` for the rest.
-
 ## Machinery
 
 | File | Role |
@@ -73,15 +71,11 @@ stderr instead of a modal dialog (which would hang the headless harness). Debug 
 also set `_CrtSetDbgFlag(_CRTDBG_ALLOC_MEM_DF | _CRTDBG_CHECK_ALWAYS_DF)`: tracking
 requires the first flag; the second validates the heap on every allocation/free.
 
-At the end of `run_selftest()`, inside the master `__try`:
-
-```c
-if (!test_debug_heap_check()) rc = 4;   /* _CrtCheckMemory() failed */
-if (!test_debug_dump_leaks()) rc = 5;   /* live blocks remain */
-```
-
-`test_debug_dump_leaks()` returns `1` when clean. `_CrtDumpMemoryLeaks()` is called
-explicitly (not via the at-exit flag) so the result is reportable as an exit code. It
+At the end of `run_selftest()`, inside the master `__try`, `test_debug_heap_check()`
+(`_CrtCheckMemory()`) and `test_debug_dump_leaks()` are called; whichever reports a
+problem sets the run's code (see `doc/exit-codes.md`). Both return `1` when clean.
+`_CrtDumpMemoryLeaks()` is called explicitly (not via the at-exit flag) so its result
+is reportable. It
 reports every block still allocated, hence the `*_shutdown()` functions and the
 `shutdown_all()` call before the dump.
 
@@ -100,7 +94,7 @@ E:\...\src\app\tests\test_phase0.c(640) : {1703} normal block at 0x000001994AE61
 
 The dump shows where a block was allocated, not where it should have been freed. To
 isolate one, run tests individually (`test.bat --only T0.3`, `--phase N`):
-only the leaking test exits with `5`; blocks present in every run come from shared
+only the leaking test fails the leak check; blocks present in every run come from shared
 setup (settings, fixtures).
 
 ## Adding a heap helper

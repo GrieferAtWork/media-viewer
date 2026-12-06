@@ -549,8 +549,8 @@ void _test_report_context(void)
 }
 
 /* Invariant check (app_assert): prints the failing expression, the source
-   location and the test that was running. In self-test mode the run stops with
-   exit code 6; otherwise the message goes to a dialog and the process breaks
+   location and the test that was running. In self-test mode the run stops
+   there; otherwise the message goes to a dialog and the process breaks
    into the debugger. */
 __declspec(noreturn) void _app_assert(const char* expr, const char* file, int line, const char* func)
 {
