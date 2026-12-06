@@ -255,9 +255,9 @@ int  ui_bar_effective_volume(UIBar* bar)
 
 /* --------------------------------------------------------------------------
    The time label: the lettered control beside the seek bar. It reads
-   "mm:ss / mm:ss": the length of the run after the slash, before it either the
-   time already played or the time still left, whichever `time-label-mode`
-   selects. Nothing playable, no label.
+   "mm:ss / mm:ss" - the length of the run after the slash, before it either the
+   time already played or, marked with a leading '-', the time still left,
+   whichever `time-label-mode` selects. Nothing playable, no label.
    -------------------------------------------------------------------------- */
 
 /* The label's text for the media on screen. */
@@ -282,10 +282,12 @@ static void time_label_text(UIBar* bar, char* out, size_t out_size)
 
     if (total_ms < 0) total_ms = 0;
 
-    int first = (config()->time_label_mode == TIME_LABEL_REMAINING) ? total_ms - at_ms : at_ms;
+    bool remaining = (config()->time_label_mode == TIME_LABEL_REMAINING);
+    int first = remaining ? total_ms - at_ms : at_ms;
     if (first < 0) first = 0;
 
-    snprintf(out, out_size, "%02d:%02d / %02d:%02d",
+    snprintf(out, out_size, "%s%02d:%02d / %02d:%02d",
+             remaining ? "-" : "",
              first / 60000, (first / 1000) % 60,
              total_ms / 60000, (total_ms / 1000) % 60);
 }

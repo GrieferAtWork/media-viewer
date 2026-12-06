@@ -114,8 +114,8 @@ side-to-side pad sweep pans (`touchpad_motion.c` multiplies by `dpi / 96`).
 Behaviour details live in the consuming module: `control-bar-visibility` in
 `ui_bar.c` (`video+animation` shows the bar only for animated media, but always
 before any media is loaded — `doc/rendering.md`); `time-label-mode` decides what the
-label beside the seek bar shows before the slash — the time played (`current`) or the
-time left (`remaining`) — and clicking that label flips it; `default-zoom-image` /
+label beside the seek bar shows before the slash — the time played (`current`) or,
+marked with a leading `-`, the time left (`remaining`) — and clicking that label flips it; `default-zoom-image` /
 `default-zoom-animation` / `default-zoom-video` pick the zoom rule a media item's
 view starts with — `config_default_zoom(kind, animated)` maps a media to one of them
 (video, a media with more than one frame, everything else) and `transform_reset()`

@@ -704,7 +704,7 @@ static void t7_79_time_label_follows_playable_media(Window* win)
 
 /* -------------------------------------------------------------- T7.80 */
 
-/* The label reads "played / total" or "left / total"; a click on it switches
+/* The label reads "played / total" or "-left / total"; a click on it switches
    between the two, and the choice is the config's `time-label-mode`. */
 static void t7_80_time_label_mode(Window* win)
 {
@@ -734,7 +734,7 @@ static void t7_80_time_label_mode(Window* win)
     ui_invalidate(window_render(win));
 
     label = p7_control_text(win, SLOT_TIME);
-    expect(strcmp(label, "00:15 / 01:00") == 0, "after the click the label reads \"%s\"", label);
+    expect(strcmp(label, "-00:15 / 01:00") == 0, "after the click the label reads \"%s\"", label);
     expect(config()->time_label_mode == TIME_LABEL_REMAINING, "the click left time-label-mode at %d",
            (int)config()->time_label_mode);
     free(label);
@@ -785,7 +785,7 @@ static void t7_81_time_label_of_an_animation(Window* win)
     test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_TIME));
     ui_invalidate(window_render(win));
     label = p7_control_text(win, SLOT_TIME);
-    expect(strcmp(label, "00:45 / 01:15") == 0, "in remaining mode frame 30 reads \"%s\"", label);
+    expect(strcmp(label, "-00:45 / 01:15") == 0, "in remaining mode frame 30 reads \"%s\"", label);
     free(label);
 
     test_close_scene(win, f);

@@ -204,8 +204,8 @@ control follows the media rather than outliving it.
 
 The Time label reads `mm:ss / mm:ss` — whole seconds, truncated — with the length of the
 run after the slash (`video_duration_ms()` / `anim_total_ms()`) and, before it, either the
-time already played (`video_position_ms()` / `anim_frame_offset_ms()`) or the time left,
-as `time-label-mode` says. A click on it flips the mode and re-renders. It is lettered in
+time already played (`video_position_ms()` / `anim_frame_offset_ms()`) or, marked with a
+leading `-`, the time left, as `time-label-mode` says. A click on it flips the mode and re-renders. It is lettered in
 `ui-font`/`ui-font-size` at the window's DPI (`ui_bar_label_font()`), inked against the
 face like a glyph.
 
