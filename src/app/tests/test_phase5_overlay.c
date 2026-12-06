@@ -37,7 +37,7 @@ static const char* loader_state(LoaderThread* loader)
 }
 static Frame* empty_scene(Window* win, int w, int h)
 {
-    test_render_clear_display(window_render(win));
+    render_clear_display(window_render(win));
     return test_open_scene(win, w, h);
 }
 static const char* shown_path(Window* win)
@@ -484,7 +484,7 @@ static void t5_15_title_names_the_item(Window* win)
            "the title reads \"%s\" while the pipeline holds huge.ppm", title);
     free(title);
 
-    test_render_clear_display(window_render(win));
+    render_clear_display(window_render(win));
     title = test_window_title(win);
     expect(strcmp(title, "no media loaded") == 0,
            "the title reads \"%s\" with no pipeline at all", title);

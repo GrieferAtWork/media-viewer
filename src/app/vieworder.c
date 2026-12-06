@@ -484,6 +484,25 @@ const char* vo_move(ViewOrder* order, int delta)   // [lock]
     return path;
 }
 
+/* Take `path` out of the navigable list: the entry keeps its place, but it is no
+   longer a neighbour and the display shows nothing for it. false when the order
+   does not hold that path. */
+bool vo_mark_deleted(ViewOrder* order, const char* path)   // [lock]
+{
+    app_assert(order != NULL);
+    AcquireSRWLockExclusive(&order->_lock);
+
+    int index = find_locked(order, path);
+    if (index >= 0) {
+        order->_path_entries[index].resolved = false;
+        wake(order);
+    }
+    ReleaseSRWLockExclusive(&order->_lock);
+
+    if (index >= 0) nudge_ui(order);
+    return index >= 0;
+}
+
 /* ----------------------------------------------------------- the enumeration     */
 
 /* The work the enumeration thread does for one order. */

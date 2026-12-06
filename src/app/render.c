@@ -113,8 +113,17 @@ static const char* step_unit(Render* r, int delta)
     return path;
 }
 
-void render_go_prev(Render* r) { const char* path = step_unit(r, -1); if (path) render_show(r, path); }
-void render_go_next(Render* r) { const char* path = step_unit(r, +1); if (path) render_show(r, path); }
+/* Step `delta` entries along the view order and put the entry the cursor lands
+   on on the pipeline. NULL when there is nowhere to step. */
+const char* render_step(Render* r, int delta)
+{
+    const char* path = step_unit(r, delta);
+    if (path) render_show(r, path);
+    return path;
+}
+
+void render_go_prev(Render* r) { render_step(r, -1); }
+void render_go_next(Render* r) { render_step(r, +1); }
 
 static HBITMAP make_dib(HDC ref_dc, int w, int h, unsigned char** out_bits)
 {
@@ -447,6 +456,15 @@ void ui_invalidate(Render* r)
     ui_bar_repaint(window_bar(r->_owner_window));
 }
 
+/* Empty the pipeline: no unit, no backdrop, no pane. The media area shows the
+   placeholder message and so does the window title. */
+void render_clear_display(Render* r)
+{
+    split_clear(&r->_pipeline);
+    render_set_status_text(r, NO_MEDIA_MESSAGE);
+    note_window_title(r);
+}
+
 #ifndef WITHOUT_TESTS
 /* Every decode the pipeline holds is at rest. */
 bool test_render_wait_idle(Render* r, int timeout_ms)
@@ -465,13 +483,6 @@ bool test_render_load(Render* r, const char* path)
 
     Media* pane = render_media(r);
     return pane && (media_has_pixels(pane) || media_is_vector(pane) || media_kind(pane) == KIND_TEXT);
-}
-
-/* Empty the pipeline: no unit, no backdrop, no pane. */
-void test_render_clear_display(Render* r)
-{
-    split_clear(&r->_pipeline);
-    note_window_title(r);
 }
 
 int test_render_composite_count(Render* r) { return (int)r->_composite_count; }

@@ -19,6 +19,12 @@ static char*  g_last_restart   = NULL;
 static int    g_restart_count  = 0;
 static long   g_audio_samples = 0;
 static int    g_audio_peak = 0;
+static char** g_trash_paths   = NULL;   /* every path move_to_trash was asked for */
+static size_t g_trash_count   = 0;
+static size_t g_trash_space   = 0;
+static char*  g_last_confirm  = NULL;   /* title and text of the last popup */
+static int    g_confirm_count = 0;
+static bool   g_confirm_answer = false; /* what the test answers the popup with */
 #endif // !WITHOUT_TESTS
 
 /* ShellExecuteW takes UTF-16, so every open goes through here. */
@@ -119,6 +125,74 @@ void copy_to_clipboard(const char* text)
     CloseClipboard();
 }
 
+/* The modal yes/no popup. The answer is what the popup returns: IDYES is yes. */
+bool confirm_yes_no(HWND owner, const char* title, const char* text)
+{
+#ifndef WITHOUT_TESTS
+    if (g_selftest) {
+        free(g_last_confirm);
+        g_last_confirm = heap_format("%s: %s", title ? title : "", text ? text : "");
+        ++g_confirm_count;
+        return g_confirm_answer;
+    }
+#endif // !WITHOUT_TESTS
+
+    wchar_t* wtitle = wide_from_utf8(title ? title : "");
+    wchar_t* wtext  = wide_from_utf8(text ? text : "");
+    int answer = MessageBoxW(owner, wtext ? wtext : L"", wtitle ? wtitle : L"",
+                             MB_YESNO | MB_ICONQUESTION);
+    free(wtitle);
+    free(wtext);
+    return answer == IDYES;
+}
+
+/* The shell's Recycle Bin: FO_DELETE with FOF_ALLOWUNDO hands the file to it,
+   so it can be restored from there. pFrom wants a double-null terminated path. */
+bool move_to_trash(const char* path)
+{
+    if (!path || !path[0]) return false;
+
+#ifndef WITHOUT_TESTS
+    if (g_selftest) {
+        if (g_trash_count == g_trash_space) {
+            size_t space = g_trash_space ? g_trash_space * 2 : 8;
+            char** paths = (char**)realloc(g_trash_paths, space * sizeof(char*));
+            if (!paths) return false;
+            g_trash_paths = paths;
+            g_trash_space = space;
+        }
+        g_trash_paths[g_trash_count++] = heap_strdup(path);
+        return true;
+    }
+#endif // !WITHOUT_TESTS
+
+    wchar_t* wide = wide_from_utf8(path);
+    if (!wide) {
+        util_set_error("the file name \"%s\" is not valid UTF-8", path);
+        return false;
+    }
+
+    size_t chars = wcslen(wide) + 2;
+    wchar_t* from = (wchar_t*)heap_alloc_zero(chars * sizeof(wchar_t));
+    if (!from) { free(wide); return false; }
+    memcpy(from, wide, (wcslen(wide) + 1) * sizeof(wchar_t));
+
+    SHFILEOPSTRUCTW op;
+    memset(&op, 0, sizeof(op));
+    op.wFunc  = FO_DELETE;
+    op.pFrom  = from;
+    op.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI;
+
+    int code = SHFileOperationW(&op);
+    bool ok  = code == 0;
+    if (!ok) util_set_error("could not move \"%s\" to the Recycle Bin (error %d)",
+                            path, code);
+
+    free(from);
+    free(wide);
+    return ok;
+}
+
 /* Re-register the process so the OS starts it again when the session ends.
    The command line names the seed file the view-order is restored from; a
    crash or a hang does not trigger the restart. */
@@ -149,10 +223,19 @@ void stubs_shutdown(void)
     free(g_last_explorer);
     free(g_last_clipboard);
     free(g_last_restart);
+    for (size_t i = 0; i < g_trash_count; ++i) free(g_trash_paths[i]);
+    free(g_trash_paths);
+    free(g_last_confirm);
     g_last_open     = NULL;
     g_last_explorer = NULL;
     g_last_clipboard = NULL;
     g_last_restart  = NULL;
+    g_trash_paths   = NULL;
+    g_trash_count   = 0;
+    g_trash_space   = 0;
+    g_last_confirm  = NULL;
+    g_confirm_count = 0;
+    g_confirm_answer = false;
     g_restart_count = 0;
     g_audio_samples = 0;
     g_audio_peak    = 0;
@@ -178,6 +261,14 @@ const char* test_last_explorer(void) { return g_last_explorer; }
 const char* test_last_clipboard(void){ return g_last_clipboard; }
 const char* test_last_restart_command(void) { return g_last_restart; }
 int         test_restart_count(void)        { return g_restart_count; }
+
+/* The yes/no popup and the Recycle Bin: how often they were asked, what they
+   were asked about, and in which order paths were moved. */
+void test_stubs_set_confirm_answer(bool answer) { g_confirm_answer = answer; }
+int  test_confirm_count(void)                   { return g_confirm_count; }
+const char* test_last_confirm_text(void)        { return g_last_confirm; }
+size_t test_trash_count(void)                   { return g_trash_count; }
+const char* test_trash_path(size_t index)       { return index < g_trash_count ? g_trash_paths[index] : NULL; }
 
 long        test_audio_sample_count(void) { return g_audio_samples; }
 int         test_audio_peak(void)    { return g_audio_peak; }

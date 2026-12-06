@@ -41,7 +41,8 @@ static void t7_11_menu_items(Window* win)
         CMD_PREV, CMD_NEXT, CMD_TOGGLE_FULLSCREEN, CMD_EXIT_FULLSCREEN, CMD_RENAME,
         CMD_SHOW_IN_EXPLORER, CMD_ZOOM_CYCLE, CMD_ZOOM_IN, CMD_ZOOM_OUT,
         CMD_PAN_LEFT, CMD_PAN_RIGHT, CMD_PAN_UP, CMD_PAN_DOWN,
-        CMD_SETTINGS, CMD_OPEN_EXTERNALLY, CMD_COPY_FILENAME, CMD_COPY_REFERENCE, CMD_CLOSE_APP
+        CMD_SETTINGS, CMD_OPEN_EXTERNALLY, CMD_COPY_FILENAME, CMD_COPY_REFERENCE,
+        CMD_MOVE_TO_TRASH, CMD_CLOSE_APP
     };
     static const Command gated[] = {
         CMD_PLAY_PAUSE, CMD_PREV_FRAME, CMD_NEXT_FRAME,
@@ -305,7 +306,8 @@ static void t7_47_menu_entries_need_viewable_media(Window* win)
                                     CMD_PAN_DOWN, CMD_ZOOM_CYCLE, CMD_ZOOM_IN,
                                     CMD_ZOOM_OUT, CMD_OPEN_EXTERNALLY,
                                     CMD_SHOW_IN_EXPLORER, CMD_RENAME,
-                                    CMD_COPY_FILENAME, CMD_COPY_REFERENCE };
+                                    CMD_COPY_FILENAME, CMD_COPY_REFERENCE,
+                                    CMD_MOVE_TO_TRASH };
     const size_t n = countof(cmds);
 
     for (size_t i = 0; i < n; ++i) {
@@ -365,7 +367,8 @@ static void t7_47_menu_entries_need_viewable_media(Window* win)
                        cmd == CMD_SHOW_IN_EXPLORER ||
                        cmd == CMD_RENAME ||
                        cmd == CMD_COPY_FILENAME ||
-                       cmd == CMD_COPY_REFERENCE);
+                       cmd == CMD_COPY_REFERENCE ||
+                       cmd == CMD_MOVE_TO_TRASH);
 
         expect(test_ui_menu_item_enabled(window_menu(win), at) == usable,
                "the entry \"%s\" is %s for a file displayed as an error",

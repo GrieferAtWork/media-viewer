@@ -150,6 +150,11 @@ bool        vo_has_next(ViewOrder* order);                     // [lock]
    entry whose file is gone is stepped over. */
 const char* vo_move(ViewOrder* order, int delta);              // [lock]
 
+/* Take `path` out of the navigable list: its entry stays in the order but is
+   skipped by every navigation and never shown. false when the order has no
+   entry for that path. */
+bool vo_mark_deleted(ViewOrder* order, const char* path);     // [lock]
+
 
 #ifndef WITHOUT_TESTS
 bool test_vo_wait_resolved(ViewOrder* order, int index, int timeout_ms); // [lock]

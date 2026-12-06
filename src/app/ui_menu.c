@@ -67,6 +67,7 @@ static const wchar_t* menu_label(Command cmd)
         case CMD_OPEN_EXTERNALLY:   return L"Open in default program";
         case CMD_COPY_FILENAME:     return L"Copy filename";
         case CMD_COPY_REFERENCE:    return L"Copy reference";
+        case CMD_MOVE_TO_TRASH:     return L"Move to trash";
         case CMD_CLOSE_APP:         return L"Close";
         default:                    return NULL;
     }
@@ -114,7 +115,8 @@ static bool menu_action_clickable(const UIMenu* m, Command cmd)
         case CMD_SHOW_IN_EXPLORER:
         case CMD_RENAME:
         case CMD_COPY_FILENAME:
-        case CMD_COPY_REFERENCE:  return item && media_current_path(item) != NULL;
+        case CMD_COPY_REFERENCE:
+        case CMD_MOVE_TO_TRASH:   return item && media_current_path(item) != NULL;
         default:                  return true;
     }
 }

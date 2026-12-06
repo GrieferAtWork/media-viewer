@@ -42,7 +42,7 @@ static void t5_17_idle_worker_leaves_the_pool(Window* win)
 
     /* Releasing the item hands the worker back to the pool; the 1 ms idle timeout
        then takes it out again. */
-    test_render_clear_display(window_render(win));
+    render_clear_display(window_render(win));
     expect(test_loader_wait_pool_empty(2000), "the parked worker never left the pool");
     expect(test_loader_pool_count() == 0, "%d worker(s) are still parked",
            test_loader_pool_count());
@@ -75,7 +75,7 @@ static void t5_18_parked_worker_is_reused(Window* win)
     DWORD first_id = test_loader_thread_id(first);
     expect(first_id != 0, "the first loader has no worker thread");
 
-    test_render_clear_display(window_render(win));                  /* the worker is handed back to the pool */
+    render_clear_display(window_render(win));                  /* the worker is handed back to the pool */
     expect(test_loader_pool_count() == 1, "%d worker(s) are parked", test_loader_pool_count());
 
     render_show(window_render(win), b);

@@ -66,7 +66,7 @@ typedef struct Render {
     int            _text_font_size;          /* [valid_if(_text_font != NULL)] device px that font was built for */
     char*          _text_font_name;          /* [0..1] [owned] the face _text_font came from */
     char*          _status_text;             /* [0..1] [owned] UTF-8 text of the media-area message */
-    MediaSplit     _pipeline;                /* [owned] the unit under the cursor, emptied by test_render_clear_display() */
+    MediaSplit     _pipeline;                /* [owned] the unit under the cursor, emptied by render_clear_display() */
 } Render;
 
 /* Build this pipeline for the window it belongs to: its buffers come up at the
@@ -89,9 +89,16 @@ TextView*   render_textview(Render* render);        /* the description pane on s
    the description the other. */
 void render_show(Render* render, const char* path);
 
-/* Step along the view-order, stepping over a unit as a whole. */
+/* Step along the view-order, stepping over a unit as a whole. render_step
+   returns the entry the cursor landed on, or NULL when there is nowhere to
+   step in that direction. */
+const char* render_step(Render* render, int delta);
 void render_go_prev(Render* render);
 void render_go_next(Render* render);
+
+/* Empty the pipeline: no unit, no backdrop, no pane. The media area then shows
+   the placeholder message, and so does the window title. */
+void render_clear_display(Render* render);
 
 /* Harvest the decodes that finished since the last composite. True when one
    arrived. render_stage() does it itself; a message handler calls it to know
@@ -123,10 +130,6 @@ void render_refine(Render* render);              /* continue/finish the refineme
    for and their stages applied before the call returns. true when the item is
    displayable. */
 bool test_render_load(Render* render, const char* path);
-
-/* Empty the pipeline: no unit, no backdrop, no pane. The window title goes back
-   to the placeholder message. */
-void test_render_clear_display(Render* render);
 
 /* Every loader of every pane of this pipeline is at rest. */
 bool test_render_wait_idle(Render* render, int timeout_ms);

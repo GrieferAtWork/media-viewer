@@ -18,6 +18,7 @@
 #include "ui_bar.h"
 #include "anim.h"
 #include "reference.h"
+#include "trash.h"
 
 /* ---------------------------------------------------------------- bindings */
 
@@ -203,6 +204,9 @@ void input_execute_command(Window* win, Command cmd)
             if (ref) { copy_to_clipboard(ref); free(ref); }
             break;
         }
+        case CMD_MOVE_TO_TRASH:
+            trash_current_unit(win);
+            break;
         case CMD_CLOSE_APP:
             window_request_close(win);
             break;

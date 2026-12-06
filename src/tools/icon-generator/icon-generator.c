@@ -549,6 +549,20 @@ static void icon_copy_reference(Glyph* g)
     g_disc(g, 11.2, 10.6, 1.4);
 }
 
+/* A wastebasket: the lid and its handle above a tapered, ribbed body. */
+static void icon_move_to_trash(Glyph* g)
+{
+    g_seg(g, 3.4, 3.4, 12.6, 3.4, 1.6);        /* the lid          */
+    g_seg(g, 6.2, 1.6, 9.8, 1.6, 1.4);         /* the handle       */
+
+    g_seg(g, 4.4, 3.4, 5.4, 13.4, 1.5);        /* the sides        */
+    g_seg(g, 11.6, 3.4, 10.6, 13.4, 1.5);
+    g_seg(g, 5.4, 13.4, 10.6, 13.4, 1.5);      /* the base         */
+
+    g_seg(g, 7.2, 6.2, 7.6, 11.4, 1.2);        /* the ribs         */
+    g_seg(g, 9.4, 6.2, 9.0, 11.4, 1.2);
+}
+
 /* A window with an X across it. */
 static void icon_close(Glyph* g)
 {
@@ -629,6 +643,7 @@ static void build_settings(Glyph* g, int d)        { (void)d; icon_settings(g); 
 static void build_openext(Glyph* g, int d)         { (void)d; icon_open_externally(g); }
 static void build_copyfilename(Glyph* g, int d)   { (void)d; icon_copy_filename(g); }
 static void build_copyreference(Glyph* g, int d)  { (void)d; icon_copy_reference(g); }
+static void build_movetrash(Glyph* g, int d)      { (void)d; icon_move_to_trash(g); }
 static void build_close(Glyph* g, int d)          { (void)d; icon_close(g); }
 static void build_app(Glyph* g, int d)           { (void)d; icon_app(g); }
 
@@ -662,6 +677,7 @@ static const IconDef ICONS[] = {
     { "cmd-open-externally",  "Open in default program", 0, NULL,           build_openext  },
     { "cmd-copy-filename",    "Copy filename",           0, NULL,           build_copyfilename },
     { "cmd-copy-reference",   "Copy reference",          0, NULL,           build_copyreference  },
+    { "cmd-move-to-trash",    "Move to trash",           0, NULL,           build_movetrash      },
     { "cmd-close",            "Close",                   0, NULL,           build_close    },
 };
 

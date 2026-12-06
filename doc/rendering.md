@@ -30,7 +30,7 @@ takes the instance.
   covers the whole client area) cannot paint over the control-bar buttons.
 - The title bar names the media the pipeline is on by its basename: the file the
   media pane holds, whether or not its decode is finished. The pipeline writes it
-  - `render_show()` when a unit is put on it, `test_render_clear_display()` when the
+  - `render_show()` when a unit is put on it, `render_clear_display()` when the
   pipeline is gone; media objects never touch it, so a backdrop retired during a
   step cannot blank it. With no item it carries `NO_MEDIA_MESSAGE` ("no media
   loaded"), the same text an empty media area shows. `window_create(title)` takes
@@ -86,7 +86,7 @@ and media background happens in the same write.
 Each instance owns one `MediaSplit`: the pipeline it composes, stored inside the
 `Render` object and prepared by `render_init()` for the window that owns it and the
 window's `ViewOrder`. Putting a unit on it - `render_show(path)` - writes the title
-bar with the basename of the media pane's file; `test_render_clear_display()` empties it
+bar with the basename of the media pane's file; `render_clear_display()` empties it
 with `split_clear()` and returns the title to the placeholder. Each
 pane of the pipeline is painted by the unit's own side as soon as that side has
 something to show - pixels, vector geometry or a pane - and by the media object of
@@ -328,7 +328,8 @@ whether or not it has a trigger. Entries the current media cannot carry - no
 view-order neighbour, no fullscreen to leave, nothing on screen to pan or zoom
 (`media_can_display(render_media())`, false for a load that failed as well), pure text where
 zooming means nothing - are `MF_GRAYED`; "Open in default program", "Show in
-Explorer", "Rename file", "Copy filename" and "Copy reference" are greyed only when there is no
+Explorer", "Rename file", "Copy filename", "Copy reference" and "Move to trash"
+are greyed only when there is no
 file. A command that belongs to a dialog that is not open (the rename popup's
 Confirm/Cancel) has no label and never appears. A greyed entry gets no click from
 the system, is painted with ink dimmed towards the menu background, and
@@ -340,7 +341,16 @@ writes `heap_absolute_path(media_current_path(render_media()))` to the clipboard
 self-test records instead of performing. "Copy reference" (`src/app/reference.c`)
 writes the same path in double quotes plus the position inside the file - the
 frame time of an animation, the selection or the caret line of a text pane - and
-for a split-screen unit both sides, `"<media>, <text>"`. In self-test mode the
-popup is not drawn - nothing is on screen - but the menu is still built, and
+for a split-screen unit both sides, `"<media>, <text>"`. "Move to trash"
+(`src/app/trash.c`, `delete`) asks `confirm_yes_no()` and then hands every file of
+the unit on screen - side A and, when the unit has one, side B - to
+`move_to_trash()`, which puts them in the Recycle Bin (`FOF_ALLOWUNDO`). Both
+files leave the view order as unresolved entries and the display steps to the
+next live unit, backwards if nothing is live ahead; when the order holds nothing
+live, `render_clear_display()` leaves the media area empty with `NO_MEDIA_MESSAGE`.
+In self-test mode neither the popup nor the move happens: the question lands in
+`test_last_confirm_text()`, the paths in `test_trash_path(i)`, and
+`test_stubs_set_confirm_answer(bool)` decides the answer. Nothing is drawn - there
+is nothing on screen - but the menu is still built, and
 `test_ui_menu_invoke(menu, index)` posts exactly the `WM_COMMAND` a real click would send,
 for a greyed entry nothing at all.

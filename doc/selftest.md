@@ -22,7 +22,7 @@ tests the optimized build).
 | 9 | T9.1 – T9.9 | SVG: nanosvg parsing, the raster a paint asks for, zoom geometry of the raster, one scratch buffer per item, viewBox scaling, malformed files, wheel zoom, a window with no media area, the zoom cap the rasterizer imposes |
 | 10 | T10.1 – T10.20 | the Explorer view-order: pattern filtering, lazy growth and resolved flags, the closed order, deleted siblings, loop boundaries, "Show in Explorer", the enumeration thread's exit, neighbours while the order grows, a closed window stopping the enumeration, two orders being independent objects; and the seed files: reading, writing, the file name, the `--vo-seed` and `--verbose` arguments, the session-end restart and the config saved with it |
 | 11 | T11.1 – T11.35 | the text pane: it appears for a `.txt` media and covers the media area, line endings and encodings decode into one document, a focused pane keeps the keystrokes it consumes, the pane is unloaded when the media stops being text, navigation across a text item, a `.txt` that is not text, empty text and a resize, documents that contain NUL bytes, keys the pane does not consume reach the bindings, mouse buttons over the pane run the gestures; the split-screen unit: pairing, the five layouts plus `none`, the draggable separator, one navigation step per pair, wrapping, scrolling, the growing number margin, the caret line, invalid UTF-8, zoom inside the media pane, a media press that frees the pane's focus, the separator's resize cursor, the description decoded before the media, `split-text-pattern`, a `.md` read as text; pane objects: two panes coexist with their own windows, documents, positions and notifications, and Scintilla's window class exists exactly while a pane is alive; backdrops: a decoding side keeps the pane it replaced, its "Loading..." text survives a pan and ends with the decode, and a unit without side B has no text pane |
-| 12 | T12.1 – T12.6 | the clipboard reference: a still image as a quoted path, animated media with the frame's time (`:45s`, `:1m10s`), a text file's caret line only while its pane is focused, a selection as `:line:column-line:column`, a split pair as `"<media>, <text>"`, the menu entry with its own glyph and its `ctrl+shift+c` trigger |
+| 12 | T12.1 – T12.12 | the clipboard reference: a still image as a quoted path, animated media with the frame's time (`:45s`, `:1m10s`), a text file's caret line only while its pane is focused, a selection as `:line:column-line:column`, a split pair as `"<media>, <text>"`, the menu entry with its own glyph and its `ctrl+shift+c` trigger; "Move to trash": the yes/no popup, a refused answer changing nothing, a single file and a media pair handed to the Bin, entries marked deleted being skipped by navigation, the empty order showing the placeholder, the menu entry, its glyph and the `delete` trigger |
 
 ## Assertion notes
 
@@ -69,3 +69,16 @@ When writing one such report, I should NOT overanalyse the issue or get distrace
 Actually figuring out the issue will require a process as stated above, so an overly
 verbose analysis wouldn't even be that useful once the process of actually fixing
 the issue starts.
+
+### T11.35
+
+```
+  FAIL  T11.35   the decode never armed the overlay
+  FAIL  T11.35   budget exceeded: 2170 ms > 1000 ms
+```
+
+The test waits for the "Loading..." overlay of an 8000x2000 `huge.ppm` decode.
+The overlay arms once the decode is still in flight past `LOADER_OVERLAY_MS` (10
+ms); the decode is only checked for that at the decode loop's cancel callbacks,
+so a release build that walks the pixels fast enough can reach the end of the
+file before the first check after the 10 ms mark, and the wait times out.

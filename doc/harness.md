@@ -104,6 +104,8 @@ file, since application code writes them.
 | `src/app/tests/test_phase11.c` | Phase 11 (text media: the Scintilla pane, decoding, focus, panes living side by side) tests |
 | `src/app/tests/test_phase11_split.c` | Phase 11 (the split-screen unit: pairing, layouts, the separator, the description pane) tests |
 | `src/app/tests/test_phase11_backdrop.c` | Phase 11 (the panes of a unit and the media objects holding them while one side is still decoding) tests |
+| `src/app/tests/test_phase12_reference.c` | Phase 12 (the "Copy reference" clipboard text: path, frame time, selection, caret line, split pairs) tests |
+| `src/app/tests/test_phase12_trash.c` | Phase 12 ("Move to trash": the confirmation popup, files handed to the Bin, the entries navigation skips, the empty order) tests |
 | `src/app/tests/fixtures.c` | seed-derived media writers + decoder; the text fixtures in every encoding the pane reads |
 | `src/app/tests/fixtures_gif.c` | GIF fixture writers, with `src/external/gifcap`'s `jo_gif.c`/`kdtree.c` included as source |
 | `src/app/tests/fixtures_apng.c` | APNG fixture writers through libpng's APNG writer |
@@ -139,8 +141,10 @@ file, since application code writes them.
 | `src/app/ui_menu.c` | owner-draw right-click menu: one `UIMenu` object per menu, owned by the window that shows it (see `doc/rendering.md`) |
 | `src/app/icons.c` | command glyphs: resource lookup, masks, alpha blending (see `doc/icons.md`) |
 | `src/app/input.c` | command table + injected key/click dispatch |
+| `src/app/reference.c` | the clipboard text a "copy reference" writes: path plus position inside the file |
+| `src/app/trash.c` | "Move to trash": the unit on screen handed to the Recycle Bin, its view-order entries retired, the display stepped onward |
 | `src/app/clock.c` | media clock: a `Clock` object created by animation playback while it plays, advanced by `SetTimer` in the GUI and by `clock_advance(clock, ms)` in tests |
-| `src/app/stubs.c` | side-effect stubs (open-externally, explorer, clipboard, audio, restart registration) |
+| `src/app/stubs.c` | side-effect stubs (open-externally, explorer, clipboard, trash move, yes/no popup, audio, restart registration) |
 
 Artifacts: `build\selftest\` (fixtures in `build\selftest\media\`, see
 `doc/media-fixtures.md`, failure dumps as `fail-<ID>.png`).

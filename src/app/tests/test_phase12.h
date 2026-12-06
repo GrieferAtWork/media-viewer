@@ -4,10 +4,11 @@
 #include "test_core.h"
 
 /* --------------------------------------------------------------------------
-   Phase 12: the reference "Copy reference" puts on the clipboard - the quoted
-   path of the file plus the position the view is at inside it.
+   Phase 12: "Copy reference" - what the clipboard gets - and "Move to trash",
+   which hands the unit on screen to the Recycle Bin.
    -------------------------------------------------------------------------- */
 
 extern const Test phase12_reference_tests[];  /* T12.1 - T12.6 */
+extern const Test phase12_trash_tests[];      /* T12.7 - T12.12 */
 
 #endif

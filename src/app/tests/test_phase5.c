@@ -45,7 +45,7 @@ static const char* loader_state(LoaderThread* loader)
     can never reach an assertion of this one. */
 static Frame* empty_scene(Window* win, int w, int h)
 {
-    test_render_clear_display(window_render(win));
+    render_clear_display(window_render(win));
     return test_open_scene(win, w, h);
 }
 
@@ -595,7 +595,7 @@ static void t5_8_loader_is_reentrant(Window* win)
 
     expect(test_image_live_buffers() == baseline + 1,
            "%d pixel buffers are live; the displayed item is one", (int)test_image_live_buffers());
-    test_render_clear_display(window_render(win));
+    render_clear_display(window_render(win));
     ui_invalidate(window_render(win));
     expect(test_image_live_buffers() == baseline,
            "%d pixel buffers survived the abandoned decodes", (int)test_image_live_buffers());

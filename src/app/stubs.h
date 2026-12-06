@@ -21,6 +21,9 @@ void show_in_explorer(const char* file, HWND origin_window);
                                                  if it is still open, otherwise
                                                  open the folder and select `file` */
 void copy_to_clipboard(const char* text);     /* CF_UNICODETEXT onto the clipboard */
+bool confirm_yes_no(HWND owner, const char* title, const char* text);
+                                               /* the modal yes/no popup the user answers */
+bool move_to_trash(const char* path);         /* `path` into the shell's Recycle Bin */
 bool register_restart(const char* command_line);
                                                /* RegisterApplicationRestart for
                                                   the next session start */
@@ -42,5 +45,11 @@ long        test_audio_sample_count(void);
 int         test_audio_peak(void);
 const char* test_last_restart_command(void);  /* NULL when nothing was registered */
 int         test_restart_count(void);
+int         test_confirm_count(void);         /* yes/no popups the code asked about */
+const char* test_last_confirm_text(void);     /* "title: text" of the last one */
+size_t      test_trash_count(void);           /* paths move_to_trash was asked for */
+const char* test_trash_path(size_t index);    /* them, in the order they were asked */
+void        test_stubs_set_confirm_answer(bool answer);
+                                             /* what the recorded popup answers */
 #endif // !WITHOUT_TESTS
 #endif

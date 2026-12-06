@@ -98,7 +98,7 @@ the display background and the status text there (`doc/rendering.md`).
 
 `split_clear(split)` releases the unit's media objects, both backdrops, the item and
 the two paths; the pipeline keeps its window and its order and can take a new unit,
-and its storage belongs to the caller. `test_render_clear_display()` calls it.
+and its storage belongs to the caller. `render_clear_display()` calls it.
 `split_fini(split)` clears the unit and then fills the instance with `0xCC`: the
 pipeline is finished (see `doc/object.md`).
 
@@ -160,10 +160,11 @@ whole media area.
 
 ## Navigation
 
-`step_unit(delta)` in `render.c` moves the cursor by one entry; when that entry is
+`render_step(render, delta)` in `render.c` moves the cursor by one entry; when that entry is
 part of the unit on screen it moves again, so a pair is one navigation step. With
 nothing beyond the unit the cursor returns to where the step started and
-prev/next do nothing. `render_go_prev()`/`render_go_next()` are the entry points.
+prev/next do nothing. `render_go_prev()`/`render_go_next()` are the one-step entry
+points; the path the step landed on, or NULL, is what `render_step` returns.
 
 ## Self-test observables
 

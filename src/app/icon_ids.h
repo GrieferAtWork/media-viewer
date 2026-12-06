@@ -34,6 +34,7 @@
 #define CMD_ICON_OPEN_EXTERNALLY 22
 #define CMD_ICON_COPY_FILENAME   23
 #define CMD_ICON_COPY_REFERENCE  24
-#define CMD_ICON_CLOSE           25
+#define CMD_ICON_MOVE_TO_TRASH   25
+#define CMD_ICON_CLOSE           26
 
 #endif

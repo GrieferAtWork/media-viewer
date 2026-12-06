@@ -832,10 +832,10 @@ static void t2_17_title_names_the_item(void)
            "after test_media_clear(render_media()) the title reads \"%s\"", title);
     free(title);
 
-    test_render_clear_display(window_render(win));
+    render_clear_display(window_render(win));
     title = test_window_title(win);
     expect(strcmp(title, "no media loaded") == 0,
-           "after test_render_clear_display() the title reads \"%s\"", title);
+           "after render_clear_display() the title reads \"%s\"", title);
     free(title);
 
     free(path);

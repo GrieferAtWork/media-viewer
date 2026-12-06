@@ -30,6 +30,7 @@ instance is filled with `0xCC`: no call on it is valid any more (see
 | `test_vo_wait_resolved(order, i, ms)` / `test_vo_wait_complete(order, ms)` | block on the order's event until the condition holds; no polling. `test_vo_wait_complete` then waits for the enumeration thread with the same timeout |
 | `vo_has_prev(order)` / `vo_has_next(order)` | true when a *resolved* neighbour exists in that direction. A list of one file has no neighbour. The ends wrap onto the opposite end only when **loop view-order** is on **and** the order is complete |
 | `vo_move(order, delta)` | advances by `delta`, stepping over entries whose file is gone (they are marked unresolved); returns the new path, NULL when there is no step to take |
+| `vo_mark_deleted(order, path)` | clears the resolved flag of the entry holding `path` - the file is gone, so navigation skips it; false when the order has no such entry |
 | `test_vo_clear(order)` / `vo_shutdown(order)` | release the list, cursor becomes -1 |
 
 Wrapping is one step past either end onto the opposite end. Entries are heap
