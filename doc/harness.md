@@ -28,8 +28,9 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 | `src/app/definc.h` | CRT debug config + `LEAK_DBG_*` macros (first include everywhere) |
 | `src/app/tests/test_core.c` | registry, `expect()`, failure dumps, report |
 | `src/app/tests/test_phase0.c` | Phase 0 tests |
+| `src/app/tests/test_phase1.c` | Phase 1 (config) tests |
 | `src/app/tests/fixtures.c` | seed-derived media writers + decoder |
-| `src/app/settings.c` | all tunables (colours, geometry, fonts) |
+| `src/app/config.c` | every tunable: defaults, .ini parsing, validation |
 | `src/app/util.c` | dynamic buffers, heap strings, CRT debug setup |
 | `src/app/window.c` | window, DPI, client-size forcing, fullscreen |
 | `src/app/render.c` | off-screen BGRA buffer, composite, `frame_capture` |
@@ -96,12 +97,13 @@ input_command_exec_count(CMD_FULLSCREEN);
 A click vs. a drag is decided by whether the pointer moved between press and
 release (`input_click_count()` / `input_drag_count()`).
 
-## Settings
+## Configuration
 
-`settings.c` is the only source of tunables; `settings()` returns current values
-and every setter validates its input (too-small bar height is clamped, invalid
-colours ignored). `ui_bar.c` and `render.c` read from it, so setter + `ui_invalidate()`
-changes the next capture.
+`config.c` is the only source of tunables; `config()` returns the current values
+and every setter validates its input (see `doc/config.md`). `ui_bar.c`,
+`render.c` and `window.c` read from it, so a setter plus `ui_invalidate()`
+changes the next capture. In self-test mode the config file is
+`build\selftest\config.ini`, so the tests never touch a real `image-viewer.ini`.
 
 ## Media clock
 

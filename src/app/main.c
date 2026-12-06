@@ -10,13 +10,14 @@
 #include "render.h"
 #include "ui_bar.h"
 #include "input.h"
-#include "settings.h"
+#include "config.h"
 #include "clock.h"
 #include "stubs.h"
 #include "util.h"
 
 #include "tests/test_core.h"
 #include "tests/test_phase0.h"
+#include "tests/test_phase1.h"
 #include "tests/fixtures.h"
 
 /* Exit codes: 0 = passed, 1 = assertion failure, 2 = bad usage/no test
@@ -49,6 +50,7 @@ static void shutdown_all(void)
     input_shutdown();
     clock_shutdown();
     stubs_shutdown();
+    config_shutdown();
     test_shutdown();
     util_shutdown();
 }
@@ -61,8 +63,12 @@ static int run_selftest(int list, int phase, const char* only)
 
     __try {
         stubs_set_selftest(1);
-        settings_reset();
+        config_reset();
+        char* selftest_config = heap_join_path(selftest_dir(), "config.ini");
+        config_set_path(selftest_config);
+        free(selftest_config);
         register_phase0_tests();
+        register_phase1_tests();
 
         if (list) {
             test_list();
@@ -142,7 +148,8 @@ int main(int argc, char** argv)
 
     if (selftest) return run_selftest(list, phase, only);
 
-    settings_reset();
+    config_reset();
+    config_load();                 /* image-viewer.ini next to the exe, if present */
     if (!window_create()) {
         fprintf(stderr, "could not create the window: %s\n", util_last_error());
         return 1;
@@ -157,6 +164,8 @@ int main(int argc, char** argv)
         DispatchMessageW(&msg);
     }
 
+    /* Written only when something actually changed. */
+    config_save();
     shutdown_all();
     return 0;
 }

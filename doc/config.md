@@ -1,0 +1,103 @@
+# Configuration (`src/app/config.c`)
+
+One table of keys is the single source of truth: it holds the documented default,
+the value kind, where the value lives in `Config`, and its valid range. Defaults,
+`.ini` parsing, UI setters and serialisation all go through the same
+validate-and-store path, so a value cannot be valid in one place and invalid in
+another.
+
+No UI module hard-codes a colour, size or font — it reads `config()`. A setter
+takes effect on the next `ui_invalidate()`; the window is not recreated.
+
+## File
+
+- Path: `image-viewer.ini` next to the executable (`heap_module_dir()`), unless
+  `config_set_path()` overrides it. Self-tests point it at
+  `build\selftest\config.ini`.
+- Written only when the config is dirty: `config_save()` writes once and clears
+  the flag; calling it again with no change writes nothing. The GUI saves at exit.
+- `config_write_count()` counts real writes (used by the tests).
+
+## Syntax
+
+```
+key = value          # or ; comment; blank lines ignored
+```
+
+- Keys are case-insensitive; surrounding spaces are trimmed.
+- Unknown keys are ignored and recorded as warnings.
+- A line with no `=` (and not a comment) is warned about and ignored.
+- An invalid value keeps the previous value and records a warning. Warnings are
+  heap strings, queryable with `config_warning_count()` / `config_warning(i)`.
+
+Value formats:
+
+| Kind | Accepted | Written as |
+|---|---|---|
+| bool | `true/false`, `1/0`, `yes/no`, `on/off` | `true` / `false` |
+| int | decimal integer | decimal |
+| float | decimal float | `%g` |
+| colour | `#rrggbb`, `rrggbb`, `#rgb` (any hex case) | `#rrggbb` lowercase |
+| enum | one of the listed names, case-insensitive | the name |
+| key | name (`left`, `f11`, `plus`) or a single letter/digit, `none` | the name |
+| string | anything after `=` | as given |
+
+## Keys and defaults
+
+| Key | Default | Range | Out of range |
+|---|---|---|---|
+| `display-background` | `#000000` | colour | reject |
+| `bar-background` | `#333333` | colour | reject |
+| `text-color` | `#ffffff` | colour | reject |
+| `media-background-mode` | `checkerboard` | checkerboard, solid | reject |
+| `media-background` | `display-background` | colour or the alias | reject |
+| `checker-tile` | 16 | 1..10000 | clamp |
+| `window-width` / `window-height` | 800 / 600 | 1..100000 | reject |
+| `bar-height` | 40 | 1..100000 | reject |
+| `bar-pad` | 8 | 0..10000 | clamp |
+| `button-width` / `button-height` | 90 / 24 | 1..100000 | reject |
+| `font-size` / `ui-font-size` | 20 / 14 | 1..10000 | reject |
+| `font` / `ui-font` | `Consolas` / `Segoe UI` | string | — |
+| `fullscreen-hides-bar` | true | bool | reject |
+| `default-zoom` | `fit` | fit, fill, 100 | reject |
+| `zoom-step` | 0.1 | 0.01..10 | clamp |
+| `autoplay` | true | bool | reject |
+| `enable-images` / `enable-videos` / `enable-text` | true | bool | reject |
+| `split-layout` | `left-right` | left-right, right-left, top-bottom, bottom-top, disabled | reject |
+| `split-separator` | 0.5 | 0.0..1.0 | clamp |
+| `watch-changes` | true | bool | reject |
+| `remember-position` | true | bool | reject |
+| `window-x` / `window-y` | -1 (none) | int | — |
+| `upscale-image` / `upscale-video` | `nearest` | nearest, linear | reject |
+| `downscale-image` / `downscale-video` | `linear` | nearest, linear | reject |
+| `loop-vieworder` / `loop-videos` / `loop-animations` | true | bool | reject |
+| `pan-beyond-edges` | true | bool | reject |
+| `preload-prev` / `preload-next` | false / true | bool | reject |
+| `stream-animations` | true | bool | reject |
+| `key-prev`, `key-next`, `key-fullscreen`, `key-exit-fullscreen`, `key-rename`, `key-explorer`, `key-zoom-cycle`, `key-zoom-in`, `key-zoom-out`, `key-pan-up`, `key-pan-left`, `key-pan-down`, `key-pan-right` | left, right, f11, esc, f2, l, o, plus, minus, w, a, s, d | key names | reject |
+
+Sizes are logical (96 dpi) pixels; `dpi_scale()` converts them at use time.
+
+## Derived rules
+
+`normalize()` runs after every accepted value, so all paths end in the same state:
+
+- `media-background` set to the literal `display-background` records an alias:
+  the media colour then tracks the display background and is written back as the
+  alias, not as a colour.
+- `bar-height` is grown to at least `button-height + 2 * bar-pad`.
+- `remember-position = false` clears `window-x`/`window-y` to -1.
+
+## Window position
+
+`window.c` handles `WM_MOVE` and calls `config_note_window_position()`, which
+stores the outer window origin when remembering is enabled. `window_create()`
+uses the stored position, or `CW_USEDEFAULT` when there is none.
+
+## Serialisation and identity
+
+`config_serialize()` emits the canonical text (keys in table order, canonical
+value spelling); the returned pointer is rebuilt on the next call, so copy it if
+it must outlive that. `config_checksum()` is an FNV-1a hash over that text, so
+"config unchanged" can be tested by comparing checksums; it is invalidated by
+any accepted change.

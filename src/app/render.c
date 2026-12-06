@@ -6,7 +6,7 @@
 #include <string.h>
 #include "window.h"
 #include "ui_bar.h"
-#include "settings.h"
+#include "config.h"
 #include "util.h"
 
 /* --------------------------------------------------------------------------
@@ -22,6 +22,7 @@ static int            g_buf_h    = 0;
 
 static HFONT          g_font     = NULL;
 static int            g_font_size = 0;   /* device pixels the font was built for */
+static char*          g_font_name = NULL;/* name the current g_font was built from */
 
 static char*          g_status = NULL;   /* heap allocated, no fixed length */
 
@@ -70,17 +71,28 @@ static int create_buffer(int w, int h)
 }
 
 /* Font heights are logical pixels scaled by the window's DPI; the font is
-   rebuilt whenever the configured size or the DPI changes. */
+   rebuilt whenever the configured face, size or the DPI changes. */
 static HFONT ensure_font(void)
 {
-    int size = dpi_scale(settings()->font_size, window_dpi());
-    if (g_font && g_font_size == size) return g_font;
+    const Config* c = config();
+    int size = dpi_scale(c->font_size, window_dpi());
+    const char* name = c->font_name ? c->font_name : "Consolas";
+
+    if (g_font && g_font_size == size && g_font_name && strcmp(g_font_name, name) == 0)
+        return g_font;
 
     if (g_font) DeleteObject(g_font);
-    g_font = CreateFontW(-size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"Consolas");
+
+    wchar_t* wide = wide_from_utf8(name);
+    g_font = CreateFontW(-size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, wide ? wide : L"Consolas");
+    free(wide);
+
     if (!g_font)
         g_font = CreateFontW(-size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"Courier New");
+
     g_font_size = size;
+    free(g_font_name);
+    g_font_name = heap_strdup(name);
     return g_font;
 }
 
@@ -115,6 +127,8 @@ void render_shutdown(void)
 {
     destroy_buffer();
     if (g_font) { DeleteObject(g_font); g_font = NULL; g_font_size = 0; }
+    free(g_font_name);
+    g_font_name = NULL;
     free(g_status);
     g_status = NULL;
 }
@@ -140,14 +154,14 @@ void render_composite(void)
 {
     if (!g_bits) return;
 
-    const Settings* s = settings();
-    fill_band(0, g_buf_h, s->display_bg[0], s->display_bg[1], s->display_bg[2]);
+    const Config* c = config();
+    fill_band(0, g_buf_h, c->display_bg[0], c->display_bg[1], c->display_bg[2]);
 
     int bar_h = ui_bar_height();
     int bar_top = g_buf_h - bar_h;
     if (bar_h > 0) {
         ui_bar_layout(g_buf_w, bar_top);
-        fill_band(bar_top, g_buf_h, s->bar_bg[0], s->bar_bg[1], s->bar_bg[2]);
+        fill_band(bar_top, g_buf_h, c->bar_bg[0], c->bar_bg[1], c->bar_bg[2]);
     }
 
     if (g_status && g_status[0] && bar_h < g_buf_h) {
@@ -156,7 +170,7 @@ void render_composite(void)
 
         HDC dc = g_mem_dc;
         SelectObject(dc, ensure_font());
-        SetTextColor(dc, RGB(s->text_fg[0], s->text_fg[1], s->text_fg[2]));
+        SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
         SetBkMode(dc, TRANSPARENT);
 
         int len = (int)wcslen(wide);

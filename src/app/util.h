@@ -44,7 +44,7 @@ char* heap_format_dbg(LEAK_DBG_PARAMS_ const char* fmt, ...); /* file/line first
                                                                  anchors on fmt */
 #define heap_format(fmt, ...) heap_format_dbg(LEAK_DBG_HERE_ fmt, __VA_ARGS__)
 char* heap_format_v_dbg(LEAK_DBG_PARAMS_ const char* fmt, va_list ap); /* never truncates */
-#define heap_format_v(fmt, ap) heap_format_dbg(LEAK_DBG_HERE_ fmt, ap)
+#define heap_format_v(fmt, ap) heap_format_v_dbg(LEAK_DBG_HERE_ fmt, ap)
 
 char* heap_join_path_dbg(const char* a, const char* b_part LEAK_DBG__PARAMS);
 #define heap_join_path(a, b) heap_join_path_dbg(a, b LEAK_DBG__HERE)

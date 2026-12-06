@@ -5,7 +5,7 @@
 #include "render.h"
 #include "ui_bar.h"
 #include "input.h"
-#include "settings.h"
+#include "config.h"
 #include "util.h"
 #include "stubs.h"
 
@@ -15,7 +15,7 @@
     * DPI awareness is set before anything is measured, so no blurry
       up-scaling ever happens.
     * Sizes passed to window_set_client_size() are device pixels; the default
-      geometry in settings() is logical (96 dpi) and is scaled per window.
+      geometry in config() is logical (96 dpi) and is scaled per window.
     * The window is created but not shown in self-test mode: the harness
       drives it through the same message handlers a real user would.
    -------------------------------------------------------------------------- */
@@ -109,7 +109,7 @@ void window_set_fullscreen(int on)
            client area really is the whole monitor. */
         LONG popup = (g_saved_style & ~WS_OVERLAPPEDWINDOW) | WS_POPUP;
         SetWindowLongPtrW(g_hwnd, GWL_STYLE, popup);
-        if (settings()->fullscreen_hides_bar) ui_bar_set_visible(0);
+        if (config()->fullscreen_hides_bar) ui_bar_set_visible(0);
         SetWindowPos(g_hwnd, NULL, 0, 0, mw, mh,
                      SWP_NOZORDER | SWP_FRAMECHANGED);
     } else {
@@ -132,6 +132,14 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_SIZE:
             render_resize((int)LOWORD(lp), (int)HIWORD(lp));
             ui_invalidate();
+            return 0;
+
+        case WM_MOVE:
+            {
+                RECT outer;
+                GetWindowRect(hwnd, &outer);
+                config_note_window_position(outer.left, outer.top);
+            }
             return 0;
 
         case WM_ERASEBKGND:
@@ -197,22 +205,27 @@ int window_create(void)
     wc.hbrBackground = NULL;          /* painted by us, never by the system */
     wc.lpszClassName = WINDOW_CLASS;
 
-    if (!RegisterClassExW(&wc)) {
+    if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
         util_set_error("RegisterClassExW failed (%lu)", (unsigned long)GetLastError());
         return 0;
     }
 
     UINT dpi = 96;
-    int logical_w = settings()->logical_w;
-    int logical_h = settings()->logical_h;
+    int logical_w = config()->logical_w;
+    int logical_h = config()->logical_h;
 
     /* Rough outer size first, then the client area is corrected exactly. */
     RECT r = { 0, 0, (LONG)logical_w, (LONG)logical_h };
     AdjustWindowRectExForDpi(&r, WS_OVERLAPPEDWINDOW, FALSE, 0, dpi);
 
+    /* A remembered position is restored verbatim; -1 means "let Windows pick". */
+    int px = config()->window_x;
+    int py = config()->window_y;
+
     g_hwnd = CreateWindowExW(0, WINDOW_CLASS, L"Image Viewer",
                              WS_OVERLAPPEDWINDOW,
-                             CW_USEDEFAULT, CW_USEDEFAULT,
+                             px >= 0 ? px : CW_USEDEFAULT,
+                             py >= 0 ? py : CW_USEDEFAULT,
                              r.right - r.left, r.bottom - r.top,
                              NULL, NULL, GetModuleHandleW(NULL), NULL);
 

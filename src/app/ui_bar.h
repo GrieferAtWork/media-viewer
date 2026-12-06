@@ -9,7 +9,7 @@
 /* --------------------------------------------------------------------------
    ui_bar.c - the control bar: real GDI child windows (currently one button,
    "Fullscreen") laid out inside a band at the bottom of the client area.
-   Geometry and fonts come from settings(); heights are reported in device
+   Geometry and fonts come from config(); heights are reported in device
    pixels.
    -------------------------------------------------------------------------- */
 

@@ -5,7 +5,7 @@
 //
 
 #include <windows.h>
-#include "settings.h"
+#include "config.h"
 
 /* --------------------------------------------------------------------------
    render.c - flicker-free rendering pipeline.
@@ -30,7 +30,7 @@ void render_init(void);
 void render_resize(int w, int h);
 void render_shutdown(void);           /* release buffer, font, status text */
 
-void render_set_status_text(const char* utf8);   /* settings() owns the colours */
+void render_set_status_text(const char* utf8);   /* config() owns the colours */
 
 void render_composite(void);
 void render_paint(HDC dc);              /* blit the composite into `dc` */

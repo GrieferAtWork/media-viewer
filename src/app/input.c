@@ -2,7 +2,7 @@
 //
 
 #include "input.h"
-#include "settings.h"
+#include "config.h"
 #include "util.h"
 
 #include <string.h>
@@ -12,28 +12,14 @@
 
 /* ---------------------------------------------------------------- bindings */
 
-typedef struct KeyBinding { int vk; Command cmd; } KeyBinding;
-
-static const KeyBinding g_default_bindings[] = {
-    { VK_LEFT,         CMD_PREV },
-    { VK_RIGHT,        CMD_NEXT },
-    { VK_F11,          CMD_FULLSCREEN },
-    { VK_ESCAPE,       CMD_EXIT_FULLSCREEN },
-    { VK_F2,           CMD_RENAME },
-    { 'L',             CMD_SHOW_IN_EXPLORER },
-    { 'O',             CMD_ZOOM_CYCLE },
-    { VK_OEM_PLUS,     CMD_ZOOM_IN },
-    { VK_OEM_MINUS,    CMD_ZOOM_OUT },
-    { 'W',             CMD_PAN_UP },
-    { 'A',             CMD_PAN_LEFT },
-    { 'S',             CMD_PAN_DOWN },
-    { 'D',             CMD_PAN_RIGHT },
-};
-
+/* The bindings live in the config (config.c holds the documented defaults),
+   so rebinding is just another config key and takes effect immediately. */
 int input_binding_for_key(int vk)
 {
-    for (size_t i = 0; i < sizeof(g_default_bindings) / sizeof(g_default_bindings[0]); ++i)
-        if (g_default_bindings[i].vk == vk) return (int)g_default_bindings[i].cmd;
+    const Config* c = config();
+    if (!vk) return CMD_NONE;
+    for (int i = 0; i < CMD_COUNT; ++i)
+        if (c->bindings[i] == vk) return i;
     return CMD_NONE;
 }
 
@@ -176,10 +162,16 @@ static int ensure_controls(int wanted)
     return 1;
 }
 
-/* Reserves the numeric id handed to CreateWindowEx as the control's hMenu, so
-   it is known before the BUTTON exists. Returns 0 if the registry cannot grow. */
+/* Reserves the numeric id handed to CreateWindowEx as the control's hMenu. An
+   id that already exists for this name is reused, so rebuilding the bar (a
+   window close + recreate) does not leave stale entries behind. Returns 0 if
+   the registry cannot grow. */
 int ui_control_alloc_id(const char* id)
 {
+    for (int i = 0; i < g_control_count; ++i)
+        if (g_controls[i].id && id && strcmp(g_controls[i].id, id) == 0)
+            return g_controls[i].control_id;
+
     if (!ensure_controls(g_control_count + 1)) return 0;
 
     Control* c = &g_controls[g_control_count++];
