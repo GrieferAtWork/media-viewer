@@ -27,8 +27,8 @@
    -------------------------------------------------------------------------- */
 
 typedef struct ByteSource {
-    FILE*                 file;   /* the handle; NULL after source_close      */
-    bool                  seekable;/* the handle can be re-wound, decided at open */
+    FILE*                 file;   /* [0..1] [owned] the handle; NULL after source_close      */
+    bool                  seekable;  /* the handle can be re-wound, decided at open */
     unsigned char         head[MEDIATYPE_HEAD_BYTES]; /* bytes the probe read  */
     size_t                head_len;  /* bytes in `head`                       */
     size_t                head_pos;  /* bytes of `head` already handed out     */

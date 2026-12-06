@@ -36,17 +36,15 @@ struct VoEntry;
 
 typedef struct ViewOrder {
     SRWLOCK          _lock;               /* guards every field below          */
-    struct VoEntry*  _path_entries;       /* the list   [0..<_path_count>]     */
+    struct VoEntry*  _path_entries;       /* [0.._path_count] the list         */
     int              _path_count;         /* entries the order holds           */
     int              _path_capacity;      /* slots allocated for the list      */
     int              _current_index;      /* the item on screen, -1 for none   */
     bool             _closed;             /* the walk is over                  */
     HANDLE           _change_event;       /* set at every change to the order  */
-    HANDLE           _walk_thread;        /* the enumeration thread    [0..1]  */
-    HWND             _origin_view_window; /* the Explorer view the viewer came
-                                             from                     [0..1]    */
-    char*            _launched_path;      /* the file the viewer was opened
-                                             with                     [0..1]    */
+    HANDLE           _walk_thread;        /* [0..1] the enumeration thread     */
+    HWND             _origin_view_window; /* [0..1] the Explorer view the viewer came from */
+    char*            _launched_path;      /* [0..1] the file the viewer was opened with */
 
     /* Every field above _lock is [lock(_lock)]: it is read or written only
        while that lock is held. */

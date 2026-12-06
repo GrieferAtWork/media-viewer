@@ -142,6 +142,7 @@ static void set_number_margin(const TextView* tv)
     char* buf = heap_format("%d", lines);
     int width = buf ? (int)sci(tv, SCI_TEXTWIDTH, STYLE_LINENUMBER, (sptr_t)(intptr_t)buf) : 16;
     free(buf);
+    width += 10; /* Extra left-padding to match second margin */
     sci(tv, SCI_SETMARGINWIDTHN, 0, width);
 }
 

@@ -36,9 +36,9 @@ typedef struct TouchpadCtx TouchpadCtx;
 
 /* One pad. Its members belong to touchpad.c. */
 typedef struct Touchpad {
-    TouchpadCtx*      _ctx;        /* the hook and the devices it has parsed */
-    TouchpadFrameSink _sink;       /* where a completed frame goes           */
-    void*             _sink_ctx;   /* handed to that sink                    */
+    TouchpadCtx*      _ctx;        /* [0..1] [owned] the hook and the devices it has parsed */
+    TouchpadFrameSink _sink;       /* [1..1] where a completed frame goes           */
+    void*             _sink_ctx;   /* [0..1] handed to that sink                    */
 } Touchpad;
 
 /* Prepare a pad whose completed frames go to `sink`, with `sink_ctx`. */

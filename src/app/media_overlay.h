@@ -19,8 +19,8 @@
 
 /* One overlay. Its members belong to media_overlay.c. */
 typedef struct MediaOverlay {
-    HWND _open_externally_button;   /* the "Open Externally" control, created
-                                     * when an error view is drawn  [0..1]     */
+    HWND _open_externally_button;   /* [0..1] [owned] the "Open Externally" control,
+                                     * created when an error view is drawn */
 } MediaOverlay;
 
 /* An overlay with no button yet. */

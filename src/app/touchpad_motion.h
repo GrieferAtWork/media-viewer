@@ -34,7 +34,7 @@ typedef struct PadPoint {
 
 /* One gesture session. Its members belong to touchpad_motion.c. */
 typedef struct TouchpadMotion {
-    Touchpad  _pad;             /* the pad whose frames land here           */
+    Touchpad  _pad;             /* [owned] the pad whose frames land here     */
     PadPoint  _history[2];      /* the pressed contacts of the previous frame */
     int       _history_count;
     int       _pressed;         /* pressed contacts of the newest frame       */
