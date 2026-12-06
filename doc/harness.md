@@ -11,6 +11,7 @@ build.bat --debug         debug   -> out\image-viewer-d.exe  (/MTd, _DEBUG)
 test.bat                  build + run whole suite
 test.bat --debug          same, against the debug binary (heap/leak checks on)
 image-viewer.exe --selftest [--list | --only <ID> | --phase N]
+image-viewer.exe [file] [--perf-log]
 ```
 
 Exit codes: `0` all pass, `1` assertion failure, `2` bad usage / no matching test,
@@ -52,7 +53,7 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 | `src/app/dec_jpeg.c` | libjpeg decoder, always 8-bit RGBA |
 | `src/app/media.c` | the current media item: load, composite, error view (see `doc/media.md`) |
 | `src/app/config.c` | every tunable: defaults, .ini parsing, validation |
-| `src/app/util.c` | dynamic buffers, heap strings, CRT debug setup |
+| `src/app/util.c` | dynamic buffers, heap strings, CRT debug setup, perf tracing |
 | `src/app/window.c` | window, DPI, client-size forcing, fullscreen |
 | `src/app/render.c` | stage + visible off-screen DIBs, atomic commit, `frame_capture` |
 | `src/app/ui_bar.c` | control bar (real GDI `BUTTON`s), visibility rules |

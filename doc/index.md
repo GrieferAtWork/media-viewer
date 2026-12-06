@@ -16,11 +16,12 @@ and doc disagree, the doc is wrong.
 | `doc/media.md` | The media item on screen: queueing a request, harvesting stages, preview versus media, the "Loading..." overlay, error messages for every failure mode, frame/loop/animation state, centred/clipped composite, wrapped error text plus the "Open Externally" button. | `src/app/media.c` |
 | `doc/media-fixtures.md` | Self-test media: seed-derived pixel formulae, every fixture file (shape, writer, which test uses it), the lossy-JPEG tolerance, `fixture_decode_rgba()`. | `src/app/tests/fixtures.c` |
 | `doc/leak-detection.md` | Debug-build heap tracking: call-site attribution macros, `dbg_*` allocators, CRT setup, how to read a leak dump, how to add an attributed helper. | `src/app/definc.h`, `src/app/util.h`, `src/app/util.c`, `src/app/main.c`, `build.bat` |
+| `doc/perf-tracing.md` | The `perf_trace` macro: enabling it with `--perf-log`, the line format, the log next to the exe, thread safety. | `src/app/util.h`, `src/app/util.c`, `src/app/main.c` |
 
 Reading order for a newcomer: `harness.md` (how everything is wired and tested) →
 `rendering.md` → `config.md` → `mediatype.md` → `loader.md` → `loaderthread.md` →
-`vieworder.md` → `decoders.md` → `media.md` → `media-fixtures.md` →
-`leak-detection.md`.
+`vieworder.md` → `decoders.md` → `transform.md` → `scale.md` → `media.md` → `media-fixtures.md` →
+`leak-detection.md` → `perf-tracing.md`.
 
 Tool notes live with the tools, not here:
 `src/tools/explorer-items/doc/notes-enumerate-explorer.txt` (POC for capturing

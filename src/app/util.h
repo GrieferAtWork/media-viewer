@@ -108,6 +108,48 @@ void        show_messagebox(const char* fmt, ...);
 int         util_attach_console(void);
 
 /* --------------------------------------------------------------------------
+   Performance tracing.
+   perf_trace(...) does nothing unless --perf-log was given on the command line,
+   which is what sets perf_trace_enabled. Each enabled call appends one line to
+   image-viewer-perf.log, next to the executable (where the .ini lives):
+
+       <microseconds since the process started>	<microseconds since the
+       preceding trace>	<file>:<line>: <message>
+
+   perf_trace_start() anchors "since the app started" and is called at the top
+   of main(); perf_trace_close() releases the log handle. The file is opened
+   by the first trace, so a run with --perf-log that never traces leaves no file
+   behind. Any thread may trace: the handle and the preceding timestamp are
+   guarded by a lock, and each line is flushed as it is written.
+   -------------------------------------------------------------------------- */
+extern int perf_trace_enabled;
+
+void perf_trace_start(void);   /* anchor the clock at process start */
+void perf_trace_close(void);   /* flush and release the log file */
+
+void perf_trace_impl(const char* file, int line, const char* fmt, ...);
+#define perf_trace(...) (perf_trace_enabled ? perf_trace_impl(__FILE__, __LINE__, __VA_ARGS__) : (void)0)
+
+/* A measured span: one line per section instead of one per boundary, which keeps
+   a loop body cheap to trace. The clock is read twice - at the open and at the
+   close - and the duration is written into the message:
+
+     perf_span(s); work(); perf_span_end(s, "work on %dx%d", w, h);
+     ... file:line: work on 800x600: 1423 us
+
+   perf_span_begin_impl() reads no clock when tracing is off, so the span costs
+   nothing in a run without --perf-log. */
+typedef struct PerfSpan { LARGE_INTEGER begin; } PerfSpan;
+
+PerfSpan perf_span_begin_impl(void);
+void     perf_span_end_impl(PerfSpan span, const char* file, int line,
+                            const char* fmt, ...);
+
+#define perf_span(name) PerfSpan name = perf_span_begin_impl()
+#define perf_span_end(name, ...) \
+    (perf_trace_enabled ? perf_span_end_impl(name, __FILE__, __LINE__, __VA_ARGS__) : (void)0)
+
+/* --------------------------------------------------------------------------
    Debug instrumentation.
    debug_runtime_setup() is always installed: CRT errors print to stderr
    instead of raising a modal dialog, which would hang a headless harness.

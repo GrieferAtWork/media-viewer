@@ -34,11 +34,12 @@
 
 static void print_usage(void)
 {
-    printf("usage: image-viewer.exe [file] [--selftest] [--list] [--only <ID>] [--phase N]\n");
+    printf("usage: image-viewer.exe [file] [--selftest] [--list] [--only <ID>] [--phase N] [--perf-log]\n");
     printf("  --selftest       run the built-in test harness instead of the GUI\n");
     printf("  --list           print the registered tests and exit\n");
     printf("  --only <ID>      run a single test (e.g. --only T0.3)\n");
     printf("  --phase N        run only tests of phase N (e.g. --phase 0)\n");
+    printf("  --perf-log       write perf_trace() lines to image-viewer-perf.log next to the exe\n");
 }
 
 static int exception_filter(DWORD code)
@@ -64,6 +65,7 @@ static void shutdown_all(void)
     config_shutdown();
     test_shutdown();
     util_thread_shutdown();   /* this thread's last-error slot */
+    perf_trace_close();       /* flush and release the perf log */
 }
 
 static int run_selftest(int list, int phase, const char* only)
@@ -134,6 +136,10 @@ int main(int argc, char** argv)
     const char* only = NULL;
     const char* initial_file = NULL;
 
+    /* The perf clock is anchored before anything else runs, so a trace reports
+       the time since this process really started. */
+    perf_trace_start();
+
     /* The binary is a GUI-subsystem process, so no command window is ever
        created. Its standard handles come from whoever started it; when nothing
        was inherited but the spawning process has a console (the self-test run
@@ -159,6 +165,8 @@ int main(int argc, char** argv)
                 return 2;
             }
             phase = (int)p;
+        } else if (strcmp(a, "-perf-log") == 0 || strcmp(a, "--perf-log") == 0) {
+            perf_trace_enabled = 1;
         } else if (a[0] == '-') {
             printf("unknown option: %s\n", a);
             print_usage();

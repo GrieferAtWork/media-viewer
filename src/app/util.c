@@ -388,6 +388,169 @@ int dpi_scale(int logical_px, UINT dpi)
     return (int)((long long)logical_px * dpi / 96);
 }
 
+/* ------------------------------------------------------- performance tracing */
+
+/* Off until main() sees --perf-log. The log is opened by the first trace and
+   closed by perf_trace_close(), so a run without --perf-log never touches the
+   file. The lock makes traces from the UI thread and the loader thread land in
+   one consistent sequence. */
+int perf_trace_enabled = 0;
+
+static SRWLOCK       g_perf_lock  = SRWLOCK_INIT;
+static LARGE_INTEGER g_perf_start;
+static LARGE_INTEGER g_perf_freq;
+static long long     g_perf_last_us;   /* -1: no trace has been written yet */
+static int           g_perf_started;
+static HANDLE        g_perf_log;       /* opened with FILE_SHARE_READ */
+
+/* Microseconds since perf_trace_start(). The scaling is split into whole
+   seconds and the remainder so a counter delta can never overflow 64 bits:
+   (delta % freq) is smaller than the frequency, so it stays well inside range
+   even after the x1000000. */
+static long long perf_elapsed_us(void)
+{
+    long long freq = g_perf_freq.QuadPart;
+    if (freq <= 0) return 0;
+
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+    long long delta = now.QuadPart - g_perf_start.QuadPart;
+    if (delta < 0) delta = 0;
+
+    return (delta / freq) * 1000000LL + ((delta % freq) * 1000000LL) / freq;
+}
+
+void perf_trace_start(void)
+{
+    LARGE_INTEGER freq;
+    LARGE_INTEGER start;
+
+    /* No performance counter: fall back to a 1-tick frequency so the arithmetic
+       stays sane instead of dividing by zero. */
+    if (!QueryPerformanceFrequency(&freq) || freq.QuadPart <= 0) freq.QuadPart = 1;
+    QueryPerformanceCounter(&start);
+
+    g_perf_freq    = freq;
+    g_perf_start   = start;
+    g_perf_last_us = -1;
+    g_perf_started = 1;
+}
+
+/* Called with the lock held: the log sits next to the exe, like the .ini, and
+   every run starts it fresh. NULL when it cannot be opened - a trace that
+   cannot be written is simply dropped. It is opened with FILE_SHARE_READ so a
+   second process can read the log while the viewer is running. */
+static HANDLE perf_log_open(void)
+{
+    if (g_perf_log) return g_perf_log;
+
+    char* dir  = heap_module_dir();
+    if (!dir) return NULL;
+    char* path = heap_join_path(dir, "image-viewer-perf.log");
+    free(dir);
+    if (!path) return NULL;
+
+    wchar_t* wide = wide_from_utf8(path);   /* the path is UTF-8, not ANSI */
+    free(path);
+    if (!wide) return NULL;
+
+    g_perf_log = CreateFileW(wide, GENERIC_WRITE, FILE_SHARE_READ, NULL,
+                             CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    free(wide);
+    if (g_perf_log == INVALID_HANDLE_VALUE) { g_perf_log = NULL; return NULL; }
+
+    static const char header[] = "# us-since-start\tus-since-previous\tfile:line: message\n";
+    DWORD written = 0;
+    WriteFile(g_perf_log, header, (DWORD)sizeof(header) - 1, &written, NULL);
+    return g_perf_log;
+}
+
+void perf_trace_impl(const char* file, int line, const char* fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    char* msg = heap_format_v(fmt, ap);
+    va_end(ap);
+
+    AcquireSRWLockExclusive(&g_perf_lock);
+
+    /* main() anchors the clock before anything runs; the fallback keeps a trace
+       issued earlier from reporting a nonsensical elapsed time. */
+    if (!g_perf_started) perf_trace_start();
+
+    long long now        = perf_elapsed_us();
+    long long since_prev = g_perf_last_us < 0 ? 0 : now - g_perf_last_us;
+    g_perf_last_us = now;
+
+    HANDLE log = perf_log_open();
+    if (log) {
+        char* text = heap_format("%lld\t%lld\t%s:%d: %s\n",
+                                 now, since_prev, file ? file : "?", line,
+                                 msg ? msg : "");
+        if (text) {
+            DWORD written = 0;
+            WriteFile(log, text, (DWORD)strlen(text), &written, NULL);
+            free(text);
+        }
+    }
+
+    ReleaseSRWLockExclusive(&g_perf_lock);
+    free(msg);
+}
+
+/* Microseconds between two counter readings. The split into whole seconds plus
+   the remainder keeps the multiplication by 1,000,000 inside 64 bits. */
+static long long counter_delta_us(LARGE_INTEGER from, LARGE_INTEGER to)
+{
+    long long freq = g_perf_freq.QuadPart;
+    if (freq <= 0) return 0;
+
+    long long delta = to.QuadPart - from.QuadPart;
+    if (delta < 0) delta = 0;
+    return (delta / freq) * 1000000LL + ((delta % freq) * 1000000LL) / freq;
+}
+
+PerfSpan perf_span_begin_impl(void)
+{
+    PerfSpan span;
+    span.begin.QuadPart = 0;
+    if (!perf_trace_enabled) return span;
+
+    if (!g_perf_started) perf_trace_start();
+    QueryPerformanceCounter(&span.begin);
+    return span;
+}
+
+void perf_span_end_impl(PerfSpan span, const char* file, int line,
+                        const char* fmt, ...)
+{
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+    long long duration_us = counter_delta_us(span.begin, now);
+
+    va_list ap;
+    va_start(ap, fmt);
+    char* msg = heap_format_v(fmt, ap);
+    va_end(ap);
+
+    char* text = heap_format("%s: %lld us", msg ? msg : "", duration_us);
+    if (text) {
+        perf_trace_impl(file, line, "%s", text);
+        free(text);
+    }
+    free(msg);
+}
+
+void perf_trace_close(void)
+{
+    AcquireSRWLockExclusive(&g_perf_lock);
+    if (g_perf_log) {
+        CloseHandle(g_perf_log);
+        g_perf_log = NULL;
+    }
+    ReleaseSRWLockExclusive(&g_perf_lock);
+}
+
 /* ------------------------------------------------------------- message dialogs */
 
 /* A modal dialog for a failure the GUI has to show. The message is formatted
