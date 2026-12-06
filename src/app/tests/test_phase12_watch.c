@@ -336,14 +336,14 @@ static void t12_6_reload_keeps_zoom_and_pan(Window* win)
 /* A named pipe is no file in a directory: registering one arms nothing. */
 static void t12_7_named_pipe_arms_nothing(Window* win)
 {
-    HANDLE pipe = CreateNamedPipeW(L"\\\\.\\pipe\\iv-watch-pipe", PIPE_ACCESS_INBOUND,
+    HANDLE pipe = CreateNamedPipeW(L"\\\\.\\pipe\\mv-watch-pipe", PIPE_ACCESS_INBOUND,
                                    PIPE_TYPE_BYTE | PIPE_READMODE_BYTE, 1, 0, 0, 0, NULL);
     expect(pipe != INVALID_HANDLE_VALUE, "the named pipe could not be created (error %lu)",
            (unsigned long)GetLastError());
     if (pipe == INVALID_HANDLE_VALUE) return;
 
     ChangeWatchManager* mgr = window_change_manager(win);
-    char* path = heap_format("\\\\.\\pipe\\iv-watch-pipe");
+    char* path = heap_format("\\\\.\\pipe\\mv-watch-pipe");
     WatchHandle* handle = watch_manager_add(mgr, path, ignored_notice, NULL);
 
     expect(handle == NULL, "a watch was armed on the pipe \"%s\"", path);

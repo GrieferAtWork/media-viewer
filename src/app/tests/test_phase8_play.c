@@ -665,7 +665,7 @@ static void t8_9_non_seekable_fallback(Window* win)
 {
     PipeFeed feed;
     HANDLE feed_thread = NULL;
-    char* path = pipe_stream_of("anim4.gif", "iv-seekless", &feed, &feed_thread);
+    char* path = pipe_stream_of("anim4.gif", "mv-seekless", &feed, &feed_thread);
     expect(path, "the pipe stream could not be set up: %s", util_last_error());
     if (!path) return;
 
@@ -716,7 +716,7 @@ static void t8_13_streaming_disabled_if_not_seekable(void)
 {
     PipeFeed feed;
     HANDLE feed_thread = NULL;
-    char* path = pipe_stream_of("anim4.gif", "iv-streamcheck", &feed, &feed_thread);
+    char* path = pipe_stream_of("anim4.gif", "mv-streamcheck", &feed, &feed_thread);
     expect(path, "the pipe stream could not be set up: %s", util_last_error());
     if (!path) return;
 
@@ -844,7 +844,7 @@ static void t8_15_pipe_fed_stb_image(void)
     for (int i = 0; i < 3; ++i) {
         PipeFeed feed;
         HANDLE feed_thread = NULL;
-        char* pipe = pipe_stream_of(fixtures[i], "iv-stbpipe", &feed, &feed_thread);
+        char* pipe = pipe_stream_of(fixtures[i], "mv-stbpipe", &feed, &feed_thread);
         expect(pipe, "the pipe stream for %s could not be set up: %s",
                fixtures[i], util_last_error());
         if (!pipe) return;
