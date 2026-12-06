@@ -31,7 +31,10 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 | `src/app/tests/test_phase1.c` | Phase 1 (config) tests |
 | `src/app/tests/test_phase2.c` | Phase 2 (window/render pipeline) tests |
 | `src/app/tests/test_phase2_bar.c` | Phase 2 (control bar, fullscreen, status-text clipping) tests |
+| `src/app/tests/test_phase3.c` | Phase 3 (media-type detection, loader registry) tests |
 | `src/app/tests/fixtures.c` | seed-derived media writers + decoder |
+| `src/app/mediatype.c` | header sniff + extension table + config filtering (see `doc/mediatype.md`) |
+| `src/app/loader.c` | handler registry: routing and capabilities (see `doc/loader.md`) |
 | `src/app/config.c` | every tunable: defaults, .ini parsing, validation |
 | `src/app/util.c` | dynamic buffers, heap strings, CRT debug setup |
 | `src/app/window.c` | window, DPI, client-size forcing, fullscreen |

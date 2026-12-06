@@ -1,0 +1,478 @@
+#include "definc.h"
+//
+
+#include <windows.h>
+#include <stddef.h>
+#include <string.h>
+
+#include "mediatype.h"
+#include "config.h"
+#include "util.h"
+
+/* --------------------------------------------------------------------------
+   Rules are ordered from the most specific magic to the most general. The
+   sniff is pure: it never opens a file and never allocates, so it can be
+   unit-tested with a 64-byte array (see test_phase3.c).
+   -------------------------------------------------------------------------- */
+
+static int head_has(const unsigned char* h, size_t len, size_t at, const char* lit)
+{
+    if (!h) return 0;
+    size_t n = strlen(lit);
+    if (at + n > len) return 0;
+    for (size_t i = 0; i < n; ++i)
+        if (h[at + i] != (unsigned char)lit[i]) return 0;
+    return 1;
+}
+
+static int head_has_n(const unsigned char* h, size_t len, size_t at,
+                      const unsigned char* lit, size_t n)
+{
+    if (!h) return 0;
+    if (at + n > len) return 0;
+    for (size_t i = 0; i < n; ++i)
+        if (h[at + i] != lit[i]) return 0;
+    return 1;
+}
+
+static int head_contains(const unsigned char* h, size_t len, const char* lit)
+{
+    if (!h) return 0;
+    size_t n = strlen(lit);
+    if (n == 0 || n > len) return 0;
+    for (size_t i = 0; i + n <= len; ++i)
+        if (head_has(h, len, i, lit)) return 1;
+    return 0;
+}
+
+static int head_contains_ci(const unsigned char* h, size_t len, const char* lit)
+{
+    if (!h) return 0;
+    size_t n = strlen(lit);
+    if (n == 0 || n > len) return 0;
+    for (size_t i = 0; i + n <= len; ++i) {
+        int ok = 1;
+        for (size_t j = 0; j < n; ++j) {
+            unsigned char a = h[i + j], b = (unsigned char)lit[j];
+            if (a >= 'A' && a <= 'Z') a = (unsigned char)(a - 'A' + 'a');
+            if (b >= 'A' && b <= 'Z') b = (unsigned char)(b - 'A' + 'a');
+            if (a != b) { ok = 0; break; }
+        }
+        if (ok) return 1;
+    }
+    return 0;
+}
+
+static HeaderProbe probe_result(MediaFormat fmt, int animated, int complete,
+                                const char* rule)
+{
+    HeaderProbe r;
+    r.format    = fmt;
+    r.kind      = mediatype_kind_of_format(fmt);
+    r.animated  = animated;
+    r.complete  = complete;
+    r.conclusive = (fmt != FMT_UNKNOWN);
+    r.rule      = rule;
+    return r;
+}
+
+/* PNG: the acTL chunk anywhere in the sniffed head means "animated". Chunk
+   lengths are trusted only as far as they are plausible, so a corrupt length
+   stops the walk instead of spinning on it. */
+static int png_is_apng(const unsigned char* h, size_t len)
+{
+    size_t p = 8;
+    while (p + 8 <= len) {
+        unsigned long clen = ((unsigned long)h[p]     << 24) |
+                             ((unsigned long)h[p + 1] << 16) |
+                             ((unsigned long)h[p + 2] << 8)  |
+                             ((unsigned long)h[p + 3]);
+        if (clen > (unsigned long)len) return 0;         /* implausible: stop */
+        if (head_has(h, len, p + 4, "acTL")) return 1;
+        if (head_has(h, len, p + 4, "IEND")) return 0;
+        if (clen + 12 < 12) return 0;                   /* overflow guard */
+        if (p > len - (clen + 12)) break;               /* head ends mid-chunk */
+        p += clen + 12;
+    }
+    return 0;
+}
+
+/* TGA has no leading magic, so it is identified structurally, using the
+   18-byte TrueVision header that stb_image reads:
+      0 id_length, 1 colormap_flag, 2 image_type, 3-4 colormap_start,
+      5-6 colormap_size, 7 colormap_bits, 8-9 x_origin, 10-11 y_origin,
+      12-13 width, 14-15 height, 16 bits_per_pixel, 17 descriptor.
+   A self-consistent header of that shape is the signature. */
+static int looks_like_tga(const unsigned char* h, size_t len)
+{
+    if (len < 18) return 0;
+
+    int type = h[2];
+    if (type != 1 && type != 2 && type != 3 && type != 8 && type != 9 && type != 10)
+        return 0;
+
+    int bpp = h[16];
+    if (bpp != 8 && bpp != 16 && bpp != 24 && bpp != 32) return 0;
+
+    int w = h[12] | (h[13] << 8);
+    int ht = h[14] | (h[15] << 8);
+    if (w == 0 || ht == 0) return 0;
+
+    int cmap_flag  = h[1];
+    int cmap_start = h[3] | (h[4] << 8);
+    int cmap_size  = h[5] | (h[6] << 8);
+    if (!cmap_flag && (cmap_start != 0 || cmap_size != 0)) return 0;
+    if (cmap_flag && cmap_size == 0) return 0;
+
+    return 1;
+}
+
+/* Skip a byte-order mark / leading whitespace; return the offset of the first
+   meaningful byte. Returns len when the head is all whitespace. */
+static int skip_bom_and_ws(const unsigned char* h, size_t len)
+{
+    size_t i = 0;
+    if (head_has_n(h, len, 0, (const unsigned char*)"\xEF\xBB\xBF", 3)) i = 3;
+    else if (head_has_n(h, len, 0, (const unsigned char*)"\x00\x00\xFE\xFF", 4)) i = 4;
+    else if (head_has_n(h, len, 0, (const unsigned char*)"\xFF\xFE\x00\x00", 4)) i = 4;
+    else if (head_has_n(h, len, 0, (const unsigned char*)"\xFE\xFF", 2)) i = 2;
+    while (i < len && (h[i] == ' ' || h[i] == '\t' || h[i] == '\r' || h[i] == '\n')) ++i;
+    return (int)i;
+}
+
+/* Plain text, UTF-8/ANSI/UTF-16/UTF-32: no magic bytes, so this is the
+   fallback rule. It rejects anything with an unexplained control byte or a
+   NUL pattern that is not a valid 16/32-bit encoding. */
+static int looks_like_text(const unsigned char* h, size_t len)
+{
+    if (len == 0) return 0;
+
+    if (head_has_n(h, len, 0, (const unsigned char*)"\xEF\xBB\xBF", 3)) return 1;
+
+    size_t nul_count = 0, nul_even = 0, nul_odd = 0;
+    for (size_t i = 0; i < len; ++i) {
+        if (h[i] == 0) { ++nul_count; if (i & 1) ++nul_odd; else ++nul_even; }
+    }
+
+    if (nul_count) {
+        /* All NULs on one side of every code unit => UTF-16/UTF-32 text. */
+        int one_side = (nul_odd == 0 || nul_even == 0);
+        if (!one_side || len < 4) return 0;
+
+        size_t non_nul = 0, textish = 0;
+        for (size_t i = 0; i < len; ++i) {
+            unsigned char c = h[i];
+            if (c == 0) continue;
+            ++non_nul;
+            if (c == 9 || c == 10 || c == 12 || c == 13 || c >= 32) ++textish;
+        }
+        if (non_nul == 0) return 0;          /* nothing but NULs: not text */
+        if (textish * 2 < non_nul) return 0; /* mostly control bytes: binary */
+        return 1;
+    }
+
+    for (size_t i = 0; i < len; ++i) {
+        unsigned char c = h[i];
+        if (c == 9 || c == 10 || c == 13) continue;
+        if (c >= 32) continue;           /* printable ASCII or any >= 0x80 byte */
+        return 0;
+    }
+    return 1;
+}
+
+/* How many bytes a conclusive header needs before the format can be trusted.
+   A sniff that matches the magic but stops short of this is "truncated", and
+   the loader (Phase 4+) will produce a real decoder error for it. */
+static int min_header_bytes(MediaFormat fmt)
+{
+    switch (fmt) {
+        case FMT_BMP: return 26;
+        case FMT_PNG: return 8;
+        case FMT_JPG: return 3;
+        case FMT_GIF: return 13;
+        case FMT_PSD: return 26;
+        case FMT_MKV: return 4;
+        case FMT_MP4: return 12;
+        case FMT_AVI: return 12;
+        case FMT_FLV: return 3;
+        case FMT_TGA: return 18;
+        case FMT_PPM: return 2;
+        case FMT_PGM: return 2;
+        case FMT_SVG: return 4;
+        case FMT_TXT: return 1;
+        default:      return 0;
+    }
+}
+
+HeaderProbe mediatype_probe_header(const unsigned char* head, size_t head_len)
+{
+    if (head_len > MEDIATYPE_HEAD_BYTES) head_len = MEDIATYPE_HEAD_BYTES;
+
+    if (head_len == 0) return probe_result(FMT_UNKNOWN, 0, 0, "the file is empty");
+
+    if (head_has(head, head_len, 0, "BM"))
+        return probe_result(FMT_BMP, 0, head_len >= 26, "magic 'BM'");
+
+    if (head_has_n(head, head_len, 0, (const unsigned char*)"\x89PNG\r\n\x1a\n", 8))
+        return probe_result(FMT_PNG, png_is_apng(head, head_len),
+                            head_len >= 8, "PNG signature 89 50 4E 47 0D 0A 1A 0A");
+
+    if (head_has_n(head, head_len, 0, (const unsigned char*)"\xFF\xD8\xFF", 3))
+        return probe_result(FMT_JPG, 0, head_len >= 3, "JPEG signature FF D8 FF");
+
+    if (head_has(head, head_len, 0, "GIF89a") || head_has(head, head_len, 0, "GIF87a"))
+        return probe_result(FMT_GIF, head_contains(head, head_len, "NETSCAPE"),
+                            head_len >= 13, "magic 'GIF89a'/'GIF87a'");
+
+    if (head_has(head, head_len, 0, "8BPS"))
+        return probe_result(FMT_PSD, 0, head_len >= 26, "magic '8BPS'");
+
+    if (head_has_n(head, head_len, 0, (const unsigned char*)"\x1A\x45\xDF\xA4", 4))
+        return probe_result(FMT_MKV, 0, head_len >= 4, "Matroska signature 1A 45 DF A4");
+
+    if (head_has(head, head_len, 4, "ftyp"))
+        return probe_result(FMT_MP4, 0, head_len >= 12, "ISO box 'ftyp' at offset 4");
+
+    if (head_has(head, head_len, 0, "RIFF") && head_has(head, head_len, 8, "AVI "))
+        return probe_result(FMT_AVI, 0, head_len >= 12, "magic 'RIFF' + 'AVI ' at offset 8");
+
+    if (head_has(head, head_len, 0, "FLV"))
+        return probe_result(FMT_FLV, 0, head_len >= 3, "magic 'FLV'");
+
+    if (head_len >= 2 && head[0] == 'P' && head[1] >= '1' && head[1] <= '6') {
+        int pgm = (head[1] == '2' || head[1] == '5');
+        return probe_result(pgm ? FMT_PGM : FMT_PPM, 0, head_len >= 2,
+                            pgm ? "Netpbm magic 'P2'/'P5'" : "Netpbm magic 'P1'/'P4'/'P6'");
+    }
+
+    if (looks_like_tga(head, head_len))
+        return probe_result(FMT_TGA, 0, head_len >= 18, "structurally valid TGA header");
+
+    {
+        int at = skip_bom_and_ws(head, head_len);
+        if (head_has(head, head_len, (size_t)at, "<svg"))
+            return probe_result(FMT_SVG, 0, head_len >= (size_t)at + 4, "tag '<svg'");
+        if (head_has(head, head_len, (size_t)at, "<?xml")) {
+            if (head_contains_ci(head, head_len, "svg"))
+                return probe_result(FMT_SVG, 0, head_len >= (size_t)at + 5,
+                                    "XML declaration carrying an <svg> element");
+            return probe_result(FMT_UNKNOWN, 0, 0, "XML that is not an SVG document");
+        }
+    }
+
+    /* Plain text has no magic, so this is a weak rule: it only decides when
+       neither a signature nor the extension identifies the file. */
+    if (looks_like_text(head, head_len)) {
+        HeaderProbe r = probe_result(FMT_TXT, 0, head_len >= 1,
+                                     "content looks like plain text");
+        r.conclusive = 0;
+        return r;
+    }
+
+    return probe_result(FMT_UNKNOWN, 0, 0, "no known header signature");
+}
+
+/* ---------------------------------------------------------------- formats */
+
+static const char* g_format_names[] = {
+    "unknown", "bmp", "jpg", "png", "gif", "svg", "psd", "tga", "ppm", "pgm",
+    "txt", "mp4", "mkv", "avi", "flv"
+};
+
+static const MediaKind g_format_kinds[] = {
+    KIND_UNKNOWN, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE,
+    KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_TEXT,
+    KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO
+};
+
+/* Supported extensions. Header magic still wins over the extension, so a
+   file with the wrong extension is displayed as what its bytes really are. */
+static const struct { const char* ext; MediaFormat fmt; } g_ext_table[] = {
+    {"bmp",  FMT_BMP}, {"jpg",  FMT_JPG}, {"jpeg", FMT_JPG}, {"png", FMT_PNG},
+    {"apng", FMT_PNG}, {"gif",  FMT_GIF}, {"svg",  FMT_SVG}, {"psd", FMT_PSD},
+    {"tga",  FMT_TGA}, {"ppm",  FMT_PPM}, {"pgm",  FMT_PGM}, {"txt", FMT_TXT},
+    {"mp4",  FMT_MP4}, {"mov",  FMT_MP4}, {"mkv",  FMT_MKV}, {"avi", FMT_AVI},
+    {"flv",  FMT_FLV}
+};
+
+MediaFormat mediatype_format_from_extension(const char* path)
+{
+    if (!path) return FMT_UNKNOWN;
+    const char* dot = strrchr(path, '.');
+    if (!dot || dot[1] == '\0') return FMT_UNKNOWN;
+
+    for (size_t i = 0; i < sizeof(g_ext_table) / sizeof(g_ext_table[0]); ++i) {
+        if (_stricmp(dot + 1, g_ext_table[i].ext) == 0) return g_ext_table[i].fmt;
+    }
+    return FMT_UNKNOWN;
+}
+
+MediaKind mediatype_kind_of_format(MediaFormat fmt)
+{
+    if (fmt <= FMT_UNKNOWN || fmt >= FMT_COUNT) return KIND_UNKNOWN;
+    return g_format_kinds[fmt];
+}
+
+int mediatype_format_is_supported(MediaFormat fmt)
+{
+    return fmt != FMT_UNKNOWN && fmt < FMT_COUNT;
+}
+
+const char* mediatype_format_name(MediaFormat fmt)
+{
+    if (fmt <= FMT_UNKNOWN || fmt >= FMT_COUNT) return "unknown";
+    return g_format_names[fmt];
+}
+
+const char* mediatype_kind_name(MediaKind kind)
+{
+    switch (kind) {
+        case KIND_IMAGE: return "image";
+        case KIND_TEXT:  return "text";
+        case KIND_VIDEO: return "video";
+        default:         return "unknown";
+    }
+}
+
+/* -------------------------------------------------------------- full probe */
+
+int mediatype_detect(const char* path, const unsigned char* head, size_t head_len,
+                     MediaProbe* out)
+{
+    if (!out) return 0;
+    if (head_len > MEDIATYPE_HEAD_BYTES) head_len = MEDIATYPE_HEAD_BYTES;
+    memset(out, 0, sizeof(*out));
+
+    out->path      = heap_strdup(path ? path : "");
+    out->header    = mediatype_probe_header(head, head_len);
+    out->extension = heap_strdup("");
+
+    const char* dot = path ? strrchr(path, '.') : NULL;
+    if (dot && dot[1]) {
+        free(out->extension);
+        out->extension = heap_strdup(dot + 1);
+    }
+
+    MediaFormat ext = mediatype_format_from_extension(path);
+
+    if (out->header.conclusive) {
+        /* A real signature is decisive: a header always beats the extension. */
+        out->format      = out->header.format;
+        out->kind        = out->header.kind;
+        out->from_header = 1;
+    } else if (ext != FMT_UNKNOWN) {
+        out->format      = ext;
+        out->kind        = mediatype_kind_of_format(ext);
+        out->from_header = 0;
+    } else if (out->header.format != FMT_UNKNOWN) {
+        /* No signature, no known extension: the weak "looks like text" rule. */
+        out->format      = out->header.format;
+        out->kind        = out->header.kind;
+        out->from_header = 1;
+    } else {
+        out->format      = FMT_UNKNOWN;
+        out->kind        = KIND_UNKNOWN;
+        out->from_header = 0;
+    }
+
+    Buf b; buf_init(&b);
+
+    if (out->kind == KIND_UNKNOWN) {
+        buf_append_str(&b, "unrecognised file type: ");
+        buf_append_str(&b, out->header.rule);
+        if (out->extension[0]) {
+            buf_append_str(&b, " and the extension '.");
+            buf_append_str(&b, out->extension);
+            buf_append_str(&b, "' is not a supported media type");
+        } else {
+            buf_append_str(&b, " and there is no extension to fall back on");
+        }
+    } else {
+        buf_append_str(&b, mediatype_kind_name(out->kind));
+        buf_append_str(&b, " (");
+        buf_append_str(&b, mediatype_format_name(out->format));
+        buf_append_str(&b, ") identified by ");
+        buf_append_str(&b, out->from_header ? out->header.rule : "the file extension");
+
+        if (out->from_header && ext != FMT_UNKNOWN && ext != out->header.format) {
+            buf_append_str(&b, "; the extension '");
+            buf_append_str(&b, out->extension);
+            buf_append_str(&b, "' says ");
+            buf_append_str(&b, mediatype_format_name(ext));
+            buf_append_str(&b, ", but the header wins");
+        }
+
+        if (!out->from_header && out->header.format != FMT_UNKNOWN &&
+            out->header.format != out->format) {
+            buf_append_str(&b, "; the contents only look like ");
+            buf_append_str(&b, mediatype_format_name(out->header.format));
+            buf_append_str(&b, " (");
+            buf_append_str(&b, out->header.rule);
+            buf_append_str(&b, "), so the extension decides");
+        }
+
+        int need = min_header_bytes(out->format);
+        if (need > 0 && head_len > 0 && head_len < (size_t)need) {
+            char* n = heap_format("%u of %u", (unsigned)head_len, (unsigned)need);
+            buf_append_str(&b, "; the header is truncated (");
+            buf_append_str(&b, n);
+            buf_append_str(&b, " bytes readable)");
+            free(n);
+        }
+    }
+
+    /* An empty head is worth saying once: the unknown-kind branch already
+       carries "the file is empty" as its rule. */
+    if (head_len == 0 && out->kind != KIND_UNKNOWN)
+        buf_append_str(&b, "; the file is empty");
+
+    out->detail  = buf_take(&b);
+    out->allowed = mediatype_allowed(out, 0);
+    return out->kind != KIND_UNKNOWN;
+}
+
+int mediatype_probe_file(const char* path, MediaProbe* out)
+{
+    if (!path || !out) return 0;
+
+    size_t len = 0;
+    char* head = heap_read_file_head(path, MEDIATYPE_HEAD_BYTES, &len);
+    if (!head) return 0;   /* util_last_error() carries the read failure */
+
+    mediatype_detect(path, (const unsigned char*)head, len, out);
+    free(head);
+    return 1;
+}
+
+void mediatype_probe_free(MediaProbe* p)
+{
+    if (!p) return;
+    free(p->path);
+    free(p->detail);
+    free(p->extension);
+    memset(p, 0, sizeof(*p));
+}
+
+int mediatype_allowed(const MediaProbe* p, int is_initial_file)
+{
+    if (!p) return 0;
+    if (is_initial_file) return 1;   /* the launched file is never filtered */
+    if (p->kind == KIND_UNKNOWN) return 0;
+
+    int on;
+    config_lock();
+    const Config* c = config();
+    switch (p->kind) {
+        case KIND_IMAGE: on = c->enable_images; break;
+        case KIND_TEXT:  on = c->enable_text;   break;
+        case KIND_VIDEO: on = c->enable_videos; break;
+        default:         on = 0;                break;
+    }
+    config_unlock();
+    return on;
+}
+
+const char* mediatype_error_text(const MediaProbe* p)
+{
+    return p ? error_get(p->detail) : "";
+}

@@ -1,0 +1,103 @@
+# Media type detection (`src/app/mediatype.c`)
+
+Answers "what is this file?" before any decoder is touched. Two inputs: the
+first 64 bytes of the file and the path. No I/O inside the sniff itself.
+
+## Kinds and formats
+
+| Kind | Formats |
+|---|---|
+| `KIND_IMAGE` | bmp, jpg/jpeg, png/apng, gif, svg, psd, tga, ppm, pgm |
+| `KIND_TEXT`  | txt |
+| `KIND_VIDEO` | mp4, mov, mkv, avi, flv |
+| `KIND_UNKNOWN` | anything else |
+
+`MediaFormat` is the enum behind the table (`FMT_UNKNOWN` .. `FMT_COUNT-1`).
+Extension → format lives in `g_ext_table`; kind comes from `g_format_kinds`.
+
+## Precedence
+
+`mediatype_detect()` combines the two sources in this fixed order:
+
+1. **A conclusive header rule** (a real magic signature) — decides, whatever
+   the extension says. A PNG named `holiday.txt` is an image (PNG).
+2. **The extension** — used when no signature matched.
+3. **The weak "looks like plain text" rule** — used only when 1 and 2 both came
+   up empty, so `README` (no extension, printable bytes) is text, while a
+   truncated `one_byte.ppm` is still reported as PPM.
+4. Otherwise `KIND_UNKNOWN`, and the error text explains why.
+
+"Conclusive" means a signature matched (`header.conclusive`). The text heuristic
+sets `format = FMT_TXT` but `conclusive = 0` on purpose: text has no magic, so
+it must never override a real extension.
+
+## Header rules, in the order they are tested
+
+| Bytes | Format | Notes |
+|---|---|---|
+| `BM` | bmp | complete at 26 bytes |
+| `89 50 4E 47 0D 0A 1A 0A` | png | `animated` = an `acTL` chunk found in the sniffed head |
+| `FF D8 FF` | jpg | |
+| `GIF87a` / `GIF89a` | gif | `animated` = `NETSCAPE` present in the head |
+| `8BPS` | psd | |
+| `1A 45 DF A4` | mkv | |
+| `ftyp` at offset 4 | mp4 | also covers `.mov` |
+| `RIFF` + `AVI ` at offset 8 | avi | |
+| `FLV` | flv | |
+| `P1`..`P6` at offset 0 | ppm / pgm | `P2`/`P5` ⇒ pgm, the rest ⇒ ppm |
+| structural 18-byte TGA header | tga | id_length 0, type 1/2/3/8/9/10, bpp 8/16/24/32, non-zero w/h, consistent colour-map fields |
+| `<svg` after an optional BOM/whitespace | svg | |
+| `<?xml` + an `svg` element | svg | XML without `svg` ⇒ unknown ("XML that is not an SVG document") |
+| printable / valid UTF-16/32 bytes | txt | weak rule, see above |
+| nothing matched | unknown | "no known header signature" |
+
+The PNG animation walk stops at an implausible chunk length, at `IEND`, or at
+the end of the 64-byte window; an `acTL` past byte 64 is therefore invisible to
+the sniff. That flag is advisory — the PNG decoder re-checks the chunk stream
+when it loads the file.
+
+## Truncation
+
+`min_header_bytes()` gives the number of bytes each format needs before its
+header is trustworthy. When the readable head is shorter, `header.complete` is
+0 and the detail text says `the header is truncated (N of M bytes readable)`.
+An empty file is reported as `the file is empty`. Detection still reports the
+format, so the error view can show a precise message; the real decoder error
+comes from Phase 4.
+
+## The probe
+
+```c
+MediaProbe p;                       /* zero-initialised */
+mediatype_probe_file("holiday.png", &p);   /* reads up to 64 bytes */
+p.format;  p.kind;  p.from_header;  p.allowed;  p.detail;  p.extension;
+mediatype_probe_free(&p);
+```
+
+All strings in the probe are heap-allocated (`path`, `detail`, `extension`);
+there are no fixed-size buffers. `mediatype_detect()` zero-initialises `*out`,
+so a probe must be freed before it is reused. `mediatype_error_text()` is never
+NULL for a probe built by `mediatype_detect()` and is what the error view shows.
+
+Detail text is assembled from the decided format plus the reasons it was
+overridden, e.g.:
+
+```
+image (png) identified by PNG signature 89 50 4E 47 0D 0A 1A 0A; the extension 'txt' says txt, but the header wins
+text (txt) identified by the file extension; the contents only look like txt (content looks like plain text), so the extension decides
+unrecognised file type: no known header signature and the extension '.dat' is not a supported media type
+```
+
+## Config filtering
+
+`mediatype_allowed(probe, is_initial_file)` returns 1 for the file the app was
+launched with (never filtered), 0 for `KIND_UNKNOWN`, otherwise the matching
+config flag: `enable-images`, `enable-text`, `enable-videos`. The config is
+read under `config_lock()`/`config_unlock()`. `MediaProbe.allowed` is filled
+with the non-initial case, so the view-order filter can use it directly.
+
+## Tests
+
+T3.1 magic table · T3.2 APNG vs PNG · T3.3 header beats extension · T3.4 unknown
+· T3.5 truncated/empty headers · T3.6 disabled categories · T3.10 text
+encodings · T3.11 unreadable file (`src/app/tests/test_phase3.c`).

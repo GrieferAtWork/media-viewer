@@ -182,6 +182,35 @@ int fixture_write_tga(const char* name, int w, int h, unsigned int seed)
     return ok;
 }
 
+/* Exact bytes - the media-type tests need files whose contents are known
+   verbatim: truncated headers, a PNG under a .txt name, tiny text files. */
+int fixture_write_raw(const char* name, const void* data, size_t len)
+{
+    char* path = fixture_path(name);
+    int ok = heap_write_file(path, data, len) != 0;
+    if (!ok) util_set_error("fixture_write_raw failed for %s", path);
+    free(path);
+    return ok;
+}
+
+int fixture_write_txt(const char* name, const char* utf8_text)
+{
+    return fixture_write_raw(name, utf8_text, strlen(utf8_text));
+}
+
+int fixture_write_svg(const char* name, int w, int h)
+{
+    if (w <= 0 || h <= 0) return 0;
+    char* body = heap_format("<svg xmlns=\"http://www.w3.org/2000/svg\" "
+                             "width=\"%d\" height=\"%d\">"
+                             "<rect width=\"100%%\" height=\"100%%\" fill=\"#123456\"/>"
+                             "</svg>\n", w, h);
+    if (!body) return 0;
+    int ok = fixture_write_raw(name, body, strlen(body));
+    free(body);
+    return ok;
+}
+
 unsigned char* fixture_decode_rgba(const char* path, int* w, int* h)
 {
     size_t len = 0;
@@ -209,4 +238,64 @@ void fixtures_prepare(void)
     fixture_write_pgm("seed8.pgm",  8, 8, 1);
     fixture_write_tga("seed8.tga",  8, 8, 1);
     fixture_write_png("seed64.png", 64, 64, 7);
+
+    /* Phase 3 fixtures: contents known verbatim, so the media-type probe can
+       be asserted against them without any decoding. */
+    fixture_write_svg("square.svg", 12, 9);
+    fixture_write_txt("notes.txt",  "line one\nline two\r\nline three\n");
+
+    static const unsigned char png_head[16] = {
+        0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A,
+        0x00, 0x00, 0x00, 0x0D, 'I', 'H', 'D', 'R'
+    };
+    static const unsigned char gif_head[13] = {
+        'G', 'I', 'F', '8', '9', 'a', 0x04, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00
+    };
+    static const unsigned char avi_head[16] = {
+        'R', 'I', 'F', 'F', 0x20, 0x00, 0x00, 0x00, 'A', 'V', 'I', ' ',
+        0x00, 0x00, 0x00, 0x00
+    };
+    static const unsigned char mp4_head[16] = {
+        0x00, 0x00, 0x00, 0x10, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm',
+        0x00, 0x00, 0x00, 0x01
+    };
+    static const unsigned char mkv_head[16] = {
+        0x1A, 0x45, 0xDF, 0xA4, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    };
+    static const unsigned char flv_head[16] = {
+        'F', 'L', 'V', 0x01, 0x00, 0x00, 0x00, 0x40,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    };
+
+    fixture_write_raw("png_named_as_txt.txt", png_head, sizeof(png_head));
+    fixture_write_raw("clip.mp4",  mp4_head, sizeof(mp4_head));
+    fixture_write_raw("clip.mkv",  mkv_head, sizeof(mkv_head));
+    fixture_write_raw("clip.avi",  avi_head, sizeof(avi_head));
+    fixture_write_raw("clip.flv",  flv_head, sizeof(flv_head));
+
+    /* A stub with no recognizable container bytes: only the extension can
+       identify it, which exercises the fallback path on a real file. */
+    static const unsigned char mov_stub[4] = { 0x00, 0x00, 0x00, 0x01 };
+    fixture_write_raw("clip.mov", mov_stub, sizeof(mov_stub));
+
+    /* Deliberately broken or truncated files. */
+    fixture_write_raw("empty.png",  NULL, 0);
+    fixture_write_raw("truncated_bmp.bmp", "BMx", 3);
+    fixture_write_raw("truncated_gif.gif", gif_head, 6);
+    fixture_write_raw("one_byte.ppm", "P", 1);
+
+    /* Deterministic "random" bytes: a high-byte/low-byte pattern with NULs on
+       both parities, so no rule - not even the text heuristic - matches it. */
+    {
+        unsigned char rnd[64];
+        unsigned int s = 0x9E3779B9u;
+        for (int i = 0; i < 64; ++i) {
+            s = s * 1103515245u + 12345u;
+            rnd[i] = (unsigned char)((s >> 16) & 0xFFu);
+            if ((i % 7) == 0) rnd[i] = 0x00;
+            if (rnd[i] == 0x01 || rnd[i] == 0x07) rnd[i] = 0x01; /* control byte */
+        }
+        fixture_write_raw("mystery.dat", rnd, sizeof(rnd));
+    }
 }

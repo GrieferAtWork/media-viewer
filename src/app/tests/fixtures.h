@@ -1,6 +1,8 @@
 #ifndef APP_TESTS_FIXTURES_H
 #define APP_TESTS_FIXTURES_H
 
+#include <stddef.h>
+
 /* --------------------------------------------------------------------------
    fixtures.c - deterministic media fixtures for the self-test suite.
 
@@ -26,6 +28,12 @@ int fixture_write_jpg (const char* name, int w, int h, unsigned int seed, int qu
 int fixture_write_ppm (const char* name, int w, int h, unsigned int seed);
 int fixture_write_pgm (const char* name, int w, int h, unsigned int seed);
 int fixture_write_tga (const char* name, int w, int h, unsigned int seed);
+
+/* Exact bytes: used to build truncated headers, disguised extensions and
+   small text/SVG fixtures whose contents are asserted verbatim. */
+int fixture_write_raw (const char* name, const void* data, size_t len);
+int fixture_write_txt (const char* name, const char* utf8_text);
+int fixture_write_svg (const char* name, int w, int h);
 
 /* Decode any fixture back to RGBA (heap-allocated; caller frees). */
 unsigned char* fixture_decode_rgba(const char* path, int* w, int* h);
