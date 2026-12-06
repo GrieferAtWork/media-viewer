@@ -20,7 +20,9 @@
 
    In self-test mode the popup is not shown (nothing is on screen to show it);
    the menu is still built and inspected, and an item can be invoked with
-   ui_menu_invoke(), which posts the very WM_COMMAND a real click would.
+   ui_menu_invoke(), which posts the very WM_COMMAND a real click would. An entry
+    the current state cannot use is greyed: it stays on the menu, but
+    ui_menu_invoke() refuses it.
    -------------------------------------------------------------------------- */
 
 #define MENU_COMMAND_BASE 0x1000
@@ -35,6 +37,7 @@ void ui_menu_show(int x, int y);
 int         ui_menu_item_count(void);
 const char* ui_menu_item_text(int index);    /* the entry's label, owned here */
 Command     ui_menu_item_command(int index); /* the entry's command, or CMD_NONE */
+bool        ui_menu_item_enabled(int index); /* false for a greyed entry        */
 
 /* WM_MEASUREITEM / WM_DRAWITEM for the owner-drawn entries: each one shows the
    glyph of its command followed by the command name. */

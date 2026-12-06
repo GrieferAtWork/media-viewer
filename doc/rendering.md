@@ -205,8 +205,12 @@ plus the key-less actions the current media allows - Play/Pause when it is
 animated, Volume up/Volume down/Mute when it has an audio track, and always
 "Settings..." and "Open in default program". A command that belongs to a dialog
 that is not open (the rename popup's Confirm/Cancel) has no label and never
-appears. Menu item ids are `MENU_COMMAND_BASE + Command`, as is the id of the
-error view's "Open Externally" button; a bar control's id is its band slot + 1.
-In self-test mode the
+appears. An entry whose action the current state cannot carry - no view-order
+neighbour, no fullscreen to leave, no zoomable media - is `MF_GRAYED`: the
+system does not dispatch the click, the entry is painted with ink dimmed towards
+the menu background, and `ui_menu_item_enabled(index)` reports it. Menu item ids
+are `MENU_COMMAND_BASE + Command`, as is the id of the error view's "Open
+Externally" button; a bar control's id is its band slot + 1. In self-test mode the
 popup is not drawn - nothing is on screen - but the menu is still built, and
-`ui_menu_invoke(index)` posts exactly the `WM_COMMAND` a real click would send.
+`ui_menu_invoke(index)` posts exactly the `WM_COMMAND` a real click would send,
+for a greyed entry nothing at all.

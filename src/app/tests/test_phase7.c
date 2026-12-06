@@ -760,6 +760,103 @@ static void t7_27_menu_volume_actions(void)
     test_close_scene(f);
 }
 
+/* -------------------------------------------------------------- T7.45 */
+
+/* An entry the current state cannot carry stays on the menu greyed: no
+   view-order neighbour, no fullscreen to leave, no zoomable media. Invoking a
+   greyed entry dispatches nothing. */
+static void t7_45_unusable_menu_entries_are_greyed(void)
+{
+    p7_bar_always();
+
+    char* a = fixture_path("seed8.png");
+    char* b = fixture_path("seed16.png");
+    char* c = fixture_path("seed64.png");
+    const char* order[3] = { a, b, c };
+
+    Frame* f = test_scene("seed8.png", 600, 400);
+    vo_seed(order, 3, a);
+    config_set("loop-vieworder", "false");
+    ui_invalidate();
+
+    int prev_at  = p7_menu_index_of(CMD_PREV);
+    int next_at  = p7_menu_index_of(CMD_NEXT);
+    int toggle_at = p7_menu_index_of(CMD_TOGGLE_FULLSCREEN);
+    int exit_at  = p7_menu_index_of(CMD_EXIT_FULLSCREEN);
+    expect(prev_at >= 0 && next_at >= 0 && toggle_at >= 0 && exit_at >= 0,
+           "the menu is missing a navigation entry");
+
+    /* Outside fullscreen: "Exit fullscreen" is there, but cannot be used. */
+    expect(!window_is_fullscreen(), "the scene starts in fullscreen");
+    expect(!ui_menu_item_enabled(exit_at),
+           "Exit fullscreen is enabled although the window is not fullscreen");
+    int exit_before = input_command_exec_count(CMD_EXIT_FULLSCREEN);
+    expect(!ui_menu_invoke(exit_at), "the greyed Exit fullscreen entry was invoked");
+    expect(input_command_exec_count(CMD_EXIT_FULLSCREEN) == exit_before,
+           "the greyed entry ran %d commands",
+           input_command_exec_count(CMD_EXIT_FULLSCREEN) - exit_before);
+    expect(!window_is_fullscreen(), "the greyed entry changed the fullscreen state");
+
+    /* The toggle is always usable: it flips the state either way. */
+    expect(ui_menu_item_enabled(toggle_at), "the Fullscreen entry is greyed");
+    expect(ui_menu_invoke(toggle_at), "the Fullscreen entry could not be invoked");
+    expect(window_is_fullscreen(), "the Fullscreen entry did not enter fullscreen");
+
+    /* Inside fullscreen the entry is usable and leaves it. */
+    expect(ui_menu_item_enabled(exit_at), "Exit fullscreen is greyed inside fullscreen");
+    expect(ui_menu_invoke(exit_at), "the Exit fullscreen entry could not be invoked");
+    expect(input_command_exec_count(CMD_EXIT_FULLSCREEN) == exit_before + 1,
+           "the Exit fullscreen entry ran %d commands",
+           input_command_exec_count(CMD_EXIT_FULLSCREEN) - exit_before);
+    expect(!window_is_fullscreen(), "Exit fullscreen stayed fullscreen");
+    expect(!ui_menu_item_enabled(exit_at), "Exit fullscreen is enabled after leaving fullscreen");
+
+    /* Neighbours: the first item with looping off has no previous one. */
+    vo_set_index(0);
+    ui_invalidate();
+    expect(!ui_menu_item_enabled(prev_at), "Prev is enabled at the first item with looping off");
+    expect(!ui_menu_invoke(prev_at), "the greyed Prev entry was invoked");
+    expect(vo_index() == 0, "the greyed Prev moved the view-order to %d", vo_index());
+
+    expect(ui_menu_item_enabled(next_at), "Next is greyed although a second item exists");
+    expect(ui_menu_invoke(next_at), "the Next entry could not be invoked");
+    expect(vo_index() == 1, "Next moved the view-order to %d, expected 1", vo_index());
+    expect(media_wait_loaded(2000), "navigation to the second item never finished");
+
+    /* Turning looping on makes Prev usable again without a reload. */
+    config_set("loop-vieworder", "true");
+    ui_invalidate();
+    expect(ui_menu_item_enabled(prev_at), "loop-vieworder=true did not enable Prev");
+    expect(ui_menu_invoke(prev_at), "the enabled Prev entry could not be invoked");
+    expect(vo_index() == 0, "looping from the second item landed on %d", vo_index());
+
+    /* Pure text has no zoom: the zoom entries stay, greyed. */
+    char* txt = fixture_path("notes.txt");
+    media_load(txt);
+    free(txt);
+    ui_invalidate();
+
+    long long zn = 0, zd = 0;
+    transform_zoom_rational(&zn, &zd);
+    static const Command zoom_cmds[] = { CMD_ZOOM_CYCLE, CMD_ZOOM_IN, CMD_ZOOM_OUT };
+    for (size_t i = 0; i < sizeof(zoom_cmds) / sizeof(zoom_cmds[0]); ++i) {
+        int at = p7_menu_index_of(zoom_cmds[i]);
+        expect(at >= 0, "the menu has no entry for command %d", (int)zoom_cmds[i]);
+        expect(!ui_menu_item_enabled(at),
+              "the zoom entry \"%s\" is enabled for a text file",
+              ui_menu_item_text(at));
+        expect(!ui_menu_invoke(at), "the greyed zoom entry was invoked");
+    }
+    long long zn_after = 0, zd_after = 0;
+    transform_zoom_rational(&zn_after, &zd_after);
+    expect(zn_after == zn && zd_after == zd,
+           "the greyed zoom entries changed the zoom to %lld/%lld", zn_after, zd_after);
+
+    free(a); free(b); free(c);
+    window_set_fullscreen(false);
+    test_close_scene(f);
+}
+
 /* ------------------------------------------------------ registration */
 
 const Test phase7_tests[] = {
@@ -778,5 +875,6 @@ const Test phase7_tests[] = {
     { "T7.13", "zoom controls are absent for pure text", t7_13_zoom_not_shown_for_text },
     { "T7.14", "controls the media cannot use are hidden", t7_14_media_specific_controls },
     { "T7.27", "the menu's volume entries step and mute the volume", t7_27_menu_volume_actions },
+    { "T7.45", "menu entries the current state cannot use are greyed", t7_45_unusable_menu_entries_are_greyed },
     { NULL, NULL, NULL },   /* end of table */
 };

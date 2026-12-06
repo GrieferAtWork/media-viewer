@@ -11,6 +11,8 @@
 #include "window.h"
 #include "util.h"
 #include "stubs.h"   /* selftest_mode() */
+#include "media.h"
+#include "vieworder.h"
 
 /* --------------------------------------------------------------------------
    The right-click menu. Every command with a key binding gets an entry, so the
@@ -22,7 +24,8 @@
    Entries are MF_OWNERDRAW: each one shows the glyph of its command followed by
    the command name. The item's id is the command (offset by MENU_COMMAND_BASE)
    and its lpNewItem is the command too, so the drawing code never needs the
-   system's copy of the text.
+   system's copy of the text. An entry the current state cannot use is MF_GRAYED:
+the system refuses the click and the entry is painted dimmed.
    -------------------------------------------------------------------------- */
 
 /* Logical sizes of an owner-drawn menu entry. */
@@ -59,8 +62,8 @@ static const wchar_t* menu_label(Command cmd)
 }
 
 /* Bound commands are always listed; unbound ones appear only when the media
-   supports them. */
-static bool menu_action_possible(Command cmd)
+   supports them at all. */
+static bool menu_action_shown(Command cmd)
 {
     switch (cmd) {
         case CMD_PLAY_PAUSE:    return ui_bar_playable();
@@ -68,6 +71,21 @@ static bool menu_action_possible(Command cmd)
         case CMD_VOLUME_DOWN:
         case CMD_VOLUME_MUTE:   return ui_bar_has_audio();
         default:                return true;
+    }
+}
+
+/* An entry that is on the menu is clickable only when the current state can
+   carry it: no neighbour, no fullscreen to leave and no zoomable media. */
+static bool menu_action_clickable(Command cmd)
+{
+    switch (cmd) {
+        case CMD_PREV:            return vo_has_prev();
+        case CMD_NEXT:            return vo_has_next();
+        case CMD_EXIT_FULLSCREEN: return window_is_fullscreen();
+        case CMD_ZOOM_CYCLE:
+        case CMD_ZOOM_IN:
+        case CMD_ZOOM_OUT:        return media_kind() != KIND_TEXT;
+        default:                  return true;
     }
 }
 
@@ -139,10 +157,14 @@ HMENU ui_menu_build(void)
     for (Command cmd = 1; cmd < CMD_COUNT; ++cmd) {
         const wchar_t* text = menu_label(cmd);
         if (!text) continue;
-        if (c->bindings[cmd] == 0 && !menu_action_possible(cmd)) continue;
+        if (c->bindings[cmd] == 0 && !menu_action_shown(cmd)) continue;
 
-        /* MF_OWNERDRAW: lpNewItem is application data, here the command itself. */
-        if (!AppendMenuW(menu, MF_OWNERDRAW, (UINT_PTR)(MENU_COMMAND_BASE + cmd),
+        /* MF_OWNERDRAW: lpNewItem is application data, here the command itself.
+           MF_GRAYED marks an entry the current state cannot carry. */
+        UINT flags = MF_OWNERDRAW;
+        if (!menu_action_clickable(cmd)) flags |= MF_GRAYED;
+
+        if (!AppendMenuW(menu, flags, (UINT_PTR)(MENU_COMMAND_BASE + cmd),
                          (LPCWSTR)(UINT_PTR)cmd)) {
             char* utf8 = heap_dup_w(text);
             util_set_error("could not add the menu entry \"%s\" (error %lu)",
@@ -184,6 +206,14 @@ Command ui_menu_item_command(int index)
     if (id < (UINT_PTR)MENU_COMMAND_BASE) return CMD_NONE;
     Command cmd = (Command)((int)id - MENU_COMMAND_BASE);
     return (cmd > 0 && cmd < CMD_COUNT) ? cmd : CMD_NONE;
+}
+
+/* true when entry `index` is on the menu and its command can run right now. */
+bool ui_menu_item_enabled(int index)
+{
+    Command cmd = ui_menu_item_command(index);
+    if (cmd == CMD_NONE) return false;
+    return menu_action_shown(cmd) && menu_action_clickable(cmd);
 }
 
 static int colour_luminance(COLORREF c)
@@ -235,6 +265,8 @@ void ui_menu_draw_item(const DRAWITEMSTRUCT* dis)
     COLORREF ink = GetSysColor(COLOR_MENUTEXT);
     if (colour_luminance(bg) >= 128 && colour_luminance(ink) >= 192) ink = RGB(0, 0, 0);
     if (colour_luminance(bg) <  128 && colour_luminance(ink) <  128) ink = RGB(255, 255, 255);
+    /* A greyed entry is drawn dimmed towards the menu background. */
+    if (dis->itemState & ODS_DISABLED) ink = mix_colors(ink, bg, 60);
 
     int dpi = (int)window_dpi();
     int gs = dpi_scale(MENU_ICON_LOGICAL, dpi);
@@ -323,11 +355,12 @@ void ui_menu_show(int x, int y)
     DestroyMenu(menu);
 }
 
-/* Post exactly the WM_COMMAND the system would send when that item is clicked. */
+/* Post exactly the WM_COMMAND the system would send when that item is clicked.
+   A greyed entry is not clicked: nothing is posted and the call returns false. */
 bool ui_menu_invoke(int index)
 {
     Command cmd = ui_menu_item_command(index);
-    if (cmd == CMD_NONE) return false;
+    if (cmd == CMD_NONE || !menu_action_clickable(cmd)) return false;
 
     HWND hwnd = window_handle();
     if (!hwnd) return false;

@@ -66,6 +66,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T7.25 | a `WM_LBUTTONUP` with no press before it is not counted as a click and dispatches nothing |
 | T7.26 | a bar control click hands the keyboard focus back to the window, so the shortcuts still reach it |
 | T7.27 | the menu's Volume entries step the thumb by 10% and stop at 100; Mute sets 0, a second Mute restores 100; the scroll bar's own thumb follows |
+| T7.45 | Prev/Next are greyed where the view-order has no neighbour (loop config live), "Exit fullscreen" is greyed outside fullscreen and usable inside it, the zoom entries are greyed for a text file; invoking a greyed entry dispatches nothing |
 | T7.28 | every menu entry has a glyph for its command; `CMD_NONE`, the rename popup's Confirm/Cancel and Settings-close have none; a glyph covers between 5% and 95% of its box, its average coverage per cell is the same at 16 and 96 px, and no two commands share a glyph |
 | T7.29 | the glyph is the largest square fitting its box minus the DPI-scaled margin on each side, and 0 when nothing is left; masks exist at 1, 20 and 128 px, and size 0 yields nothing |
 | T7.30 | every glyph cell is blended as `(face*(255-a) + ink*a)/255` with exactly the coverage `icon_mask` reports; pixels outside the glyph box and commands without a glyph change nothing |
@@ -75,6 +76,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T7.34 | the 20 logical px glyph of an entry sits in the left margin, vertically centred in its measured size, and the label is painted to its right; the widest entry has the longest label |
 | T7.35 | `ui-font-size` 10 against 28 changes an entry's measured width; the glyph size stays the same |
 | T7.36 | painting every button and menu entry five times and reading every mask leaves the process's GDI object count unchanged |
+| T7.46 | a greyed menu entry is lettered and glyph'd in ink dimmed towards the menu face: less contrast than the same entry drawn enabled, and still visible |
 | T7.37 | two fingers pan by the average of their pad deltas, scaled by `touchpad-scale-*` and DPI |
 | T7.38 | sub-pixel pad motion accumulates and keeps moving the media |
 | T7.39 | a spread and the matching pinch zoom by the exact distance ratio, not by `zoom-step` |

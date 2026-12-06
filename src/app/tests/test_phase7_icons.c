@@ -136,8 +136,8 @@ static bool draw_bar_button(BarSlot slot, Surface* s)
 }
 
 /* Paint menu entry `index` into `s` over its `w` x `h` rectangle, the way
-   WM_DRAWITEM does. */
-static void draw_menu_item(int index, Surface* s, int w, int h)
+   WM_DRAWITEM does. `state` is the DRAWITEMSTRUCT item state. */
+static void draw_menu_item(int index, Surface* s, int w, int h, unsigned state)
 {
     DRAWITEMSTRUCT dis;
     memset(&dis, 0, sizeof(dis));
@@ -147,8 +147,29 @@ static void draw_menu_item(int index, Surface* s, int w, int h)
     dis.hDC           = s->dc;
     dis.rcItem.right  = w;
     dis.rcItem.bottom = h;
+    dis.itemState     = state;
 
     ui_menu_draw_item(&dis);
+}
+
+/* Total luminance distance of every pixel from the entry's face colour. */
+static long long ink_contrast(const Surface* s)
+{
+    int face_r, face_g, face_b;
+    surface_pixel(s, 0, 0, &face_r, &face_g, &face_b);
+    int face_lum = lum(face_r, face_g, face_b);
+
+    long long total = 0;
+    for (int y = 0; y < s->h; ++y) {
+        for (int x = 0; x < s->w; ++x) {
+            int r, g, b;
+            surface_pixel(s, x, y, &r, &g, &b);
+            int d = lum(r, g, b) - face_lum;
+            if (d < 0) d = -d;
+            total += d;
+        }
+    }
+    return total;
 }
 
 /* Ink inside a glyph box: cells whose luminance stands away from the face.
@@ -555,7 +576,7 @@ static void t7_34_menu_entries(void)
 
         Surface s;
         expect(surface_open(w, h, 0, 0, 0, &s), "no surface for menu entry %d", i);
-        draw_menu_item(i, &s, w, h);
+        draw_menu_item(i, &s, w, h, 0);
 
         int br, bg, bb;
         surface_pixel(&s, 0, 0, &br, &bg, &bb);
@@ -662,7 +683,7 @@ static void t7_36_glyph_drawing_leaks_nothing(void)
 
             Surface m;
             if (surface_open((int)mis.itemWidth, (int)mis.itemHeight, 0, 0, 0, &m)) {
-                draw_menu_item(i, &m, (int)mis.itemWidth, (int)mis.itemHeight);
+                draw_menu_item(i, &m, (int)mis.itemWidth, (int)mis.itemHeight, 0);
                 surface_close(&m);
             }
         }
@@ -676,6 +697,49 @@ static void t7_36_glyph_drawing_leaks_nothing(void)
     test_close_scene(f);
 }
 
+/* --------------------------------------------------------------- T7.46 */
+
+/* A greyed entry is painted dimmed: the same entry drawn with ODS_DISABLED
+   stands away from its face less than the enabled one, and is not blank. */
+static void t7_46_greyed_menu_entries_are_dimmed(void)
+{
+    window_set_fullscreen(false);
+    Frame* f = test_scene("seed8.png", 600, 400);
+
+    char* a = fixture_path("seed8.png");
+    const char* order[1] = { a };
+    vo_seed(order, 1, a);
+
+    int prev_at = p7_menu_index_of(CMD_PREV);
+    expect(prev_at >= 0, "the menu has no Prev entry");
+    expect(!ui_menu_item_enabled(prev_at), "Prev is not greyed for a file with no neighbours");
+
+    MEASUREITEMSTRUCT mis;
+    memset(&mis, 0, sizeof(mis));
+    mis.CtlType = ODT_MENU;
+    mis.itemID  = (UINT)(MENU_COMMAND_BASE + CMD_PREV);
+    ui_menu_measure_item(&mis);
+    int w = (int)mis.itemWidth, h = (int)mis.itemHeight;
+
+    Surface s;
+    expect(surface_open(w, h, 0, 0, 0, &s), "no surface for the menu entry");
+
+    draw_menu_item(prev_at, &s, w, h, 0);
+    long long usable = ink_contrast(&s);
+    surface_fill(&s, 0, 0, 0);
+
+    draw_menu_item(prev_at, &s, w, h, ODS_DISABLED);
+    long long greyed = ink_contrast(&s);
+    surface_close(&s);
+
+    expect(greyed < usable, "the greyed entry contrasts %lld, the usable one %lld",
+           greyed, usable);
+    expect(greyed > 0, "the greyed entry paints nothing at all");
+
+    free(a);
+    test_close_scene(f);
+}
+
 const Test phase7_icon_tests[] = {
     { "T7.28", "every command with a control carries an embedded glyph", t7_28_embedded_glyphs },
     { "T7.29", "the glyph size comes from box, margin and DPI", t7_29_glyph_size_rules },
@@ -686,5 +750,6 @@ const Test phase7_icon_tests[] = {
     { "T7.34", "menu entries are measured and drawn around the glyph", t7_34_menu_entries },
     { "T7.35", "a menu entry's width follows ui-font-size", t7_35_menu_font_size },
     { "T7.36", "drawing glyphs leaves no GDI objects behind", t7_36_glyph_drawing_leaks_nothing },
+    { "T7.46", "a greyed menu entry is painted dimmed", t7_46_greyed_menu_entries_are_dimmed },
     { NULL, NULL, NULL },   /* end of table */
 };
