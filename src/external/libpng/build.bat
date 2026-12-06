@@ -38,7 +38,7 @@ copy /y "%PSRC%\pngdebug.h" "%INC%\pngdebug.h" >nul
 copy /y "%ZSRC%\zlib.h"     "%INC%\zlib.h"     >nul
 copy /y "%ZSRC%\zconf.h"    "%INC%\zconf.h"    >nul
 
-call D:\vs2022\ide\VC\Auxiliary\Build\vcvars64.bat >nul
+call "%ROOT%\vcvars.bat"
 if errorlevel 1 (
     echo [error] vcvars64.bat failed
     exit /b 1

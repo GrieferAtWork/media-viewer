@@ -27,7 +27,7 @@
  *   the PIDLs are equal or when both resolve to the same filesystem path.
  *
  * Build:
- *   call D:\vs2022\ide\VC\Auxiliary\Build\vcvars64.bat
+ *   call ..\..\..\vcvars.bat
  *   cl /W3 /TC /DUNICODE /D_UNICODE explorer-items.c /link ole32.lib user32.lib shell32.lib
  */
 

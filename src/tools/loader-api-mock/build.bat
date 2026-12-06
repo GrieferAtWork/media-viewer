@@ -21,7 +21,7 @@ set SRC=%~dp0
 if not exist "%BIN%" mkdir "%BIN%"
 if not exist "%OBJ%" mkdir "%OBJ%"
 
-call D:\vs2022\ide\VC\Auxiliary\Build\vcvars64.bat
+call "%ROOT%\vcvars.bat"
 if errorlevel 1 (
     echo [error] vcvars64.bat failed
     exit /b 1

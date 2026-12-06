@@ -76,7 +76,7 @@ if "%1"=="--clean" (
     if not exist "%OBJROOT%" mkdir "%OBJROOT%"
 )
 
-call D:\vs2022\ide\VC\Auxiliary\Build\vcvars64.bat >nul
+call "%ROOT%\vcvars.bat"
 if errorlevel 1 (
     echo [error] vcvars64.bat failed
     exit /b 1

@@ -57,7 +57,7 @@ for %%F in (ScintillaTypes.h ScintillaMessages.h ScintillaStructures.h Scintilla
     if exist "%INC%\%%F" del "%INC%\%%F" >nul
 )
 
-call D:\vs2022\ide\VC\Auxiliary\Build\vcvars64.bat >nul
+call "%ROOT%\vcvars.bat"
 if errorlevel 1 (
     echo [error] vcvars64.bat failed
     exit /b 1
