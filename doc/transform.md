@@ -45,7 +45,8 @@ from the .ini as a double and recovered as an exact rational (`0.15` → `3/20`)
 Fit/Fill are recomputed from the area every time it is queried, so resizing the
 window changes them automatically. Auto-fit is Fit capped at `1/1`: the whole
 media is always visible, and one smaller than the area keeps its own pixels. It
-is reached only through the `default-zoom` config - `test_transform_set_mode()` does
+is reached only through the `default-zoom-image` / `default-zoom-animation` /
+`default-zoom-video` config keys - `test_transform_set_mode()` does
 not accept it and `transform_cycle_mode()` walks
 fit → fill → 100% → fit, stepping out of auto-fit into Fit on the first press.
 
@@ -127,9 +128,10 @@ formed.
   the media left. A drag instead moves the media with the pointer; the press takes mouse capture, so
 it keeps working while the pointer is outside the window.
 
-`transform_reset(t)` runs when a *different* file becomes the item: it restores the
-configured default zoom and clears the pan. A preview promoted to the full media
-keeps its view, as does a resize.
+`transform_reset(t, mode)` runs when a *different* file becomes the item: it
+restores the mode `media.c` took from the key of the media's class
+(`config_default_zoom(kind, animated)` — video, animation, image) and clears the pan.
+A preview promoted to the full media keeps its view, as does a resize.
 
 `transform_copy(dst, src)` transfers the zoom rule, the zoom, the pan and the media
 and area sizes they were computed from to another view, so a media object rebuilt
@@ -137,6 +139,6 @@ for a file already on screen displays it exactly as its predecessor did.
 
 ## Tests
 
-T6.1–T6.7, T6.13–T6.17, T6.19, T6.23, T6.28–T6.31, T6.34, T6.40, T6.42 — modes,
+T6.1–T6.7, T6.13–T6.17, T6.19, T6.23, T6.28–T6.31, T6.34, T6.40, T6.42, T6.44 — modes,
 rationals, rails, clamping, wheel anchoring, pan steps, independent views. See
 `doc/selftest.md`.

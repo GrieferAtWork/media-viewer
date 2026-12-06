@@ -6,6 +6,7 @@
 #include "../render.h"
 #include "../input.h"
 #include "../transform.h"
+#include "../media.h"     /* Media: test_reset_view_zoom */
 #include "test_frame.h"   /* Frame, test_frame_capture/free/px */
 
 /* --------------------------------------------------------------------------
@@ -86,6 +87,8 @@ const char* selftest_media_dir(void);
    test_close_scene(): free the frame, reset the config, restore the default
    window size.
    test_press(): execute a command `times` times.
+   test_reset_view_zoom(item): put the item's view back at the default zoom of
+   its media class.
    test_display_rect(): the transform's media rectangle.
    test_control_shown(): is a control's WS_VISIBLE bit set? In self-test mode
    the top-level window is never shown, so IsWindowVisible() is meaningless.
@@ -96,6 +99,8 @@ Frame*    test_open_scene(Window* win, int w, int h);
 Frame*    test_scene(Window* win, const char* fixture, int w, int h);
 Frame*    test_scene_logical(Window* win, const char* fixture, int logical_w, int logical_h);
 void      test_close_scene(Window* win, Frame* f);
+void      test_reset_view_zoom(Media* item);   /* view back to the configured
+                                                  default zoom for its media class */
 void      test_press(Window* win, Command cmd, int times);
 MediaRect test_display_rect(Window* win);
 bool      test_control_shown(HWND h);

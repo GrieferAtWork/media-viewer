@@ -383,8 +383,10 @@ static void publish_cached_preview(LoaderThread* loader, LoaderWorker* worker,
     memset(&info, 0, sizeof(info));
     info.width  = (natural && natural->width  > 0) ? natural->width  : thumb.w;
     info.height = (natural && natural->height > 0) ? natural->height : thumb.h;
-    info.frames = 1;
-    info.loops  = 1;
+    /* The picture is one frame, the media it stands for is not: the handler's
+       counts travel with the stage. */
+    info.frames = natural ? natural->frames : 1;
+    info.loops  = natural ? natural->loops  : 1;
 
     MediaStage s;
     memset(&s, 0, sizeof(s));

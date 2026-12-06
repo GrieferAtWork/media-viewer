@@ -91,14 +91,14 @@ static void t7_16_menu_equals_key(Window* win)
     expect(zoom_out_at >= 0, "the menu has no \"Zoom out\" entry");
 
     long long n, d;
-    transform_reset(media_view(render_media(window_render(win))));
+    test_reset_view_zoom(render_media(window_render(win)));
     test_ui_send_key(win, VK_OEM_MINUS);
     ui_invalidate(window_render(win));
     transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
     long long key_n = n, key_d = d;
 
     /* Same starting zoom, other route: the menu instead of the key. */
-    transform_reset(media_view(render_media(window_render(win))));
+    test_reset_view_zoom(render_media(window_render(win)));
     ui_invalidate(window_render(win));
     test_ui_menu_invoke(window_menu(win), zoom_out_at);
     ui_invalidate(window_render(win));
@@ -196,7 +196,7 @@ static void t7_18_narrow_window(Window* win)
     config_set("zoom-step", "1");
     test_window_set_size_logical(win, 130, 120);
     ui_invalidate(window_render(win));
-    transform_reset(media_view(render_media(window_render(win))));
+    test_reset_view_zoom(render_media(window_render(win)));
     long long n, d;
     test_ui_send_key(win, VK_OEM_PLUS);
     ui_invalidate(window_render(win));
@@ -574,7 +574,7 @@ static void t7_29_pan_invert(Window* win)
 
         for (size_t i = 0; i < countof(pans); ++i) {
             Transform* view = media_view(render_media(window_render(win)));
-            transform_reset(view);
+            test_reset_view_zoom(render_media(window_render(win)));
             test_transform_set_mode(view, ZOOM_HUNDRED);
             ui_invalidate(window_render(win));
 

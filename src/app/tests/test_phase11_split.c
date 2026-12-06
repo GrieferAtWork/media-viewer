@@ -64,7 +64,7 @@ static Frame* load_unit(Window* win, const char* media_name, const char* text_na
     char* media = fixture_path(media_name);
     char* text  = fixture_path(text_name);
     const char* order[2] = { media, text };
-    if (render_media(window_render(win))) transform_reset(media_view(render_media(window_render(win))));   /* the view starts at the pinned zoom */
+    if (render_media(window_render(win))) test_reset_view_zoom(render_media(window_render(win)));   /* the view starts at the pinned zoom */
     vo_seed(window_view_order(win), order, 2, media);
     render_show(window_render(win), media);
     test_render_wait_idle(window_render(win), 2000);

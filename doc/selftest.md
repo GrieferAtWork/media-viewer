@@ -16,7 +16,7 @@ tests the optimized build).
 | 4 | T4.1 – T4.30 | still-image decoders (bmp/jpeg/png/tga/ppm/pgm/psd), alpha and 16-bit, error reporting, lifecycle, cancellation, frame-0 ownership, overlays |
 | 4.5 | T4.16 – T4.28 | the loader interface: open/load/first/next/seek/raster lifecycle, the thumbnail sink |
 | 5 | T5.1 – T5.20 | async loading: previews, the "Loading..." overlay (centred on a preview of the item still decoding) and its shadow ink, a pane keeping the media it replaced, decodes abandoned by navigation, title naming the shown item, fifty navigations, two independent `LoaderThread` objects, a parked worker retiring after `loader-thread-worker-timeout-ms` and being claimed by the next load, a preview displayed at the resolution of the media it previews, the overlay's glyph and shadow ink sitting on that preview until the picture arrives |
-| 6 | T6.1 – T6.43 | zoom/pan rationals, resampling kernels, per-kind scale configs, checkerboard, refinement passes, capture/pan, one view object per caller |
+| 6 | T6.1 – T6.44 | zoom/pan rationals, resampling kernels, per-kind scale configs, checkerboard, refinement passes, capture/pan, one view object per caller, the default zoom of each media class |
 | 7 | T7.1 – T7.78 | control bar, keyboard/mouse dispatch, right-click menu, command glyphs, pad gestures, trigger bindings, the About window, `pan-invert` |
 | 8 | T8.1 – T8.79 | GIF, APNG and icons: geometry, frame/loop counts, order and delays, compositing, disposal, blending, transparency, interlacing, local palettes, GIF87a, malformed chunks, cancellation, streaming, frame boundaries, seek bar, residency, non-seekable handles, forever-delay icon frames, a frame composite painting nothing beside the media rect, a pan painting it again, a frame step of a paused animation reaching the screen and a frame step pausing a playing animation |
 | 9 | T9.1 – T9.9 | SVG: nanosvg parsing, the per-paint raster and its geometry, one scratch buffer per item, viewBox scaling, malformed files, wheel zoom, a window with no media area, the rasterizer zoom cap |
@@ -43,6 +43,11 @@ tests the optimized build).
   pane's key map reads the modifier state of a physical keyboard (`GetKeyState`),
   so caret navigation is driven with the pane's own commands
   (`test_textview_send_command`) instead of injected keystrokes.
+
+- **T6.44** reads the mode a freshly loaded item's view holds: it waits for the
+  decode to come to rest with `test_media_wait_loaded`, so the class the loader
+  settled (kind plus frame count) is already recorded when the mode is read. The
+  video case opens `video10.mkv` through FFmpeg.
 
 - **T12.1 – T12.9** wait for the watch with `watch_manager_wait_reload()`, an event
   wait with a timeout, never a delay; the negative case (T12.4) waits 300 ms for a

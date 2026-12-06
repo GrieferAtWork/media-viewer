@@ -86,7 +86,9 @@ static const struct { const char* key; const char* def; } g_documented[] = {
 
     {"fullscreen-hides-bar",  "true"},
     {"control-bar-visibility","video+animation"},
-    {"default-zoom",          "auto-fit"},
+    {"default-zoom-image",     "auto-fit"},
+    {"default-zoom-animation", "auto-fit"},
+    {"default-zoom-video",     "fit"},
     {"zoom-step",             "0.1"},
     {"autoplay",              "true"},
     {"view-order-pattern",    "*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.ico;*.txt;*.md;*.mp4;*.mov;*.m4v;*.3gp;*.3g2;*.mkv;*.mk3d;*.webm;*.avi;*.flv;*.asf;*.wmv;*.mpg;*.mpeg;*.m2v;*.vob;*.ts;*.mts;*.m2ts;*.ogv;*.webp"},
@@ -200,7 +202,9 @@ static void t1_2_load_real_ini(Window* win)
         "bar-height=60\n"
         "font-size=24\n"
         "font=Courier New\n"
-        "default-zoom=100\n"
+        "default-zoom-image=100\n"
+        "default-zoom-animation=fill\n"
+        "default-zoom-video=auto-fit\n"
         "zoom-step=0.25\n"
         "autoplay=false\n"
         "split-layout=top-bottom\n"
@@ -235,7 +239,12 @@ static void t1_2_load_real_ini(Window* win)
     expect(c->font_size == 24, "font-size is %d", c->font_size);
     expect(c->font_name && strcmp(c->font_name, "Courier New") == 0,
            "font is '%s'", c->font_name ? c->font_name : "");
-    expect(c->default_zoom == ZOOM_HUNDRED, "default-zoom is %d", c->default_zoom);
+    expect(c->default_zoom_image == ZOOM_HUNDRED, "default-zoom-image is %d",
+           (int)c->default_zoom_image);
+    expect(c->default_zoom_animation == ZOOM_FILL, "default-zoom-animation is %d",
+           (int)c->default_zoom_animation);
+    expect(c->default_zoom_video == ZOOM_AUTO_FIT, "default-zoom-video is %d",
+           (int)c->default_zoom_video);
     expect(c->zoom_step == 0.25, "zoom-step is %g", c->zoom_step);
     expect(!c->autoplay, "autoplay stayed on");
     expect(c->split_layout == SPLIT_TOP_BOTTOM, "split-layout is %d", c->split_layout);
@@ -705,14 +714,14 @@ static void t1_15_values_that_do_not_fit(void)
            "the rejected visibility mode changed bar_visibility to %d",
            config()->bar_visibility);
 
-    /* The zoom enum takes auto-fit; anything else is rejected. */
-    expect(config_set("default-zoom", "auto-fit"), "default-zoom=auto-fit was rejected");
-    expect(config()->default_zoom == ZOOM_AUTO_FIT, "default-zoom is %d",
-           (int)config()->default_zoom);
-    expect(!config_set("default-zoom", "autofit"), "an unknown zoom mode was accepted");
-    expect(config()->default_zoom == ZOOM_AUTO_FIT,
-           "the rejected zoom mode changed default-zoom to %d",
-           (int)config()->default_zoom);
+    /* The zoom enums take auto-fit; anything else is rejected. */
+    expect(config_set("default-zoom-video", "auto-fit"), "default-zoom-video=auto-fit was rejected");
+    expect(config()->default_zoom_video == ZOOM_AUTO_FIT, "default-zoom-video is %d",
+           (int)config()->default_zoom_video);
+    expect(!config_set("default-zoom-video", "autofit"), "an unknown zoom mode was accepted");
+    expect(config()->default_zoom_video == ZOOM_AUTO_FIT,
+           "the rejected zoom mode changed default-zoom-video to %d",
+           (int)config()->default_zoom_video);
 
     expect(test_config_warning_count() == 6, "6 rejected values produced %d warnings",
            test_config_warning_count());

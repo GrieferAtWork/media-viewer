@@ -33,7 +33,8 @@ typedef struct Transform {
     int _paint_limit;           /* largest displayed side the handler can draw */
 } Transform;
 
-/* A fresh view: the configured default zoom, no pan, nothing fitted yet. */
+/* A fresh view: the configured default zoom of a media that is not known yet
+   (the still-image key), no pan, nothing fitted yet. */
 void transform_init(Transform* t);
 
 /* Called by the media model whenever the media or the media area changes.
@@ -43,8 +44,9 @@ void transform_init(Transform* t);
 void transform_note_media(Transform* t, int w, int h, int paint_limit);
 void transform_note_area(Transform* t, int w, int h);
 
-/* Start from the configured default zoom, media centred. */
-void transform_reset(Transform* t);
+/* Start over at `mode` - the configured default zoom for the media's class -
+   with the media centred and the pan cleared. */
+void transform_reset(Transform* t, ZoomMode mode);
 
 /* Carry the zoom rule, the zoom, the pan and the sizes they were computed from
    onto another view: a media object read again displays as its predecessor did. */

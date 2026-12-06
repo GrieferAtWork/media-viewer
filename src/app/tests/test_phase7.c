@@ -348,7 +348,7 @@ static void t7_6_zoom_cycle(Window* win)
 
     /* The +/- buttons on the bar move the zoom the same way the keys do. */
     config_set("zoom-step", "0.5");
-    transform_reset(media_view(render_media(window_render(win))));
+    test_reset_view_zoom(render_media(window_render(win)));
     ui_invalidate(window_render(win));
     long long n, d;
     test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_ZOOMIN));
@@ -659,7 +659,7 @@ static void t7_14_media_specific_controls(Window* win)
 static void t7_49_zoom_button_reads_auto_fit(Window* win)
 {
     p7_bar_always();
-    config_set("default-zoom", "auto-fit");
+    config_set("default-zoom-image", "auto-fit");
     Frame* f = test_scene(win, "media100x50.ppm", 400, 400);
     ui_invalidate(window_render(win));
 

@@ -61,7 +61,11 @@ static const KeyDef g_keys[] = {
     {"fullscreen-hides-bar",  K_BOOL,   "true",    OFF(fullscreen_hides_bar), 0, 0, false, false, {NULL}, 0},
     {"control-bar-visibility",K_ENUM,   "video+animation", OFF(bar_visibility), 0, 2, true, false,
         {"never", "video+animation", "always"}, 3},
-    {"default-zoom",          K_ENUM,   "auto-fit", OFF(default_zoom),    0, 3, true, false,
+    {"default-zoom-image",     K_ENUM,   "auto-fit", OFF(default_zoom_image),    0, 3, true, false,
+        {"fit", "fill", "100", "auto-fit"}, 4},
+    {"default-zoom-animation", K_ENUM,   "auto-fit", OFF(default_zoom_animation),0, 3, true, false,
+        {"fit", "fill", "100", "auto-fit"}, 4},
+    {"default-zoom-video",     K_ENUM,   "fit",      OFF(default_zoom_video),    0, 3, true, false,
         {"fit", "fill", "100", "auto-fit"}, 4},
     {"zoom-step",             K_FLOAT,  "0.1",     OFF(zoom_step),        0.01, 10.0, true, true, {NULL}, 0},
     {"autoplay",              K_BOOL,   "true",    OFF(autoplay),         0, 0,     false, false, {NULL}, 0},
@@ -556,6 +560,16 @@ bool config_set_int(const char* key, long long v)   // [lock]
     bool ok = set_int_locked(key, v);
     config_unlock();
     return ok;
+}
+
+ZoomMode config_default_zoom(MediaKind kind, bool animated)   // [lock]
+{
+    config_lock();
+    ZoomMode mode = (kind == KIND_VIDEO) ? g_config.default_zoom_video
+                  : animated              ? g_config.default_zoom_animation
+                                          : g_config.default_zoom_image;
+    config_unlock();
+    return mode;
 }
 
 /* ---------------------------------------------------------- defaults / file */

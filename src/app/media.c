@@ -284,6 +284,15 @@ bool media_is_animated(Media* m)
 }
 bool media_is_vector(Media* m)   { app_assert(m != NULL); return m->_vec_ctx != NULL; }
 
+/* Does this item's stage carry a sequence? The frame count says so, or the
+   handler can walk frames while the count is still unknown (a sequential read).
+   Used before playback exists, unlike media_is_animated. */
+static bool media_frames_advance(const Media* m)
+{
+    app_assert(m != NULL);
+    return m->_frames > 1 || (m->_frames == 0 && loader_is_animated(m->_handler));
+}
+
 Transform*      media_view(Media* m)      { app_assert(m != NULL); return &m->_view; }
 
 /* The zoom, the pan and the zoom rule of the object this one replaces: a file
@@ -402,9 +411,11 @@ static void media_apply_stage(Media* m, MediaStage* s)
 
     if (first_stage) {
         /* A rebuilt object keeps the view of the one it replaces; an item that
-           has never been on screen starts at the configured default zoom. */
+           has never been on screen starts at the configured default zoom for the
+           class the stage identified. */
         if (m->_inherited) m->_inherited = false;
-        else               transform_reset(&m->_view);
+        else               transform_reset(&m->_view,
+                                          config_default_zoom(m->_kind, media_frames_advance(m)));
         ui_bar_restart_play_state(window_bar(m->_owner_window));
     }
 

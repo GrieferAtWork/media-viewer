@@ -140,7 +140,10 @@ Failure messages:
 
 On success `_frames` and `_loops` hold what `open` reported. The control-bar rule
 (`doc/rendering.md`) reads the item through `media_item_present()` and
-`media_is_animated()`. The first stage a `Media` applies resets its view and restarts
+`media_is_animated()`. The first stage a `Media` applies resets its view to the default
+zoom of its media class (`config_default_zoom(kind, animated)`: a video, a media whose
+frames advance — `_frames > 1`, or a frame-walking handler whose count is not known yet
+(`media_frames_advance()`) — or a still image) and restarts
 the bar's play state from `autoplay`; a preview promoted to the full media of the same
 file keeps both.
 
@@ -217,7 +220,8 @@ already averaged are carried over, so a pan samples only cells that came into vi
 
 Each `Media` owns its `Transform` (`media_view(m)`); `transform_note_media()` /
 `transform_note_area()` keep it aware of the media and area before the rect is computed,
-and `transform_reset()` runs when a *different* file becomes the item (a promoted preview
+and `transform_reset(view, config_default_zoom(kind, animated))` runs when a *different*
+file becomes the item (a promoted preview
 keeps its view, as does one that inherited a view with `media_inherit_view()`).
 
 **Error text:** `render_text_font()` is selected on the DC before anything is measured.

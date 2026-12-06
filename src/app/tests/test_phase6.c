@@ -887,14 +887,14 @@ static void t6_34_zoom_ratio(Window* win)
 
 static void t6_40_auto_fit(Window* win)
 {
-    config_set("default-zoom", "auto-fit");
+    config_set("default-zoom-image", "auto-fit");
     long long n, d, fn, fd;
 
     /* A media smaller than the media area: whole, at its own pixels. */
     Frame* f = test_scene(win, "media100x50.ppm", 800, 600);
     ui_invalidate(window_render(win));
 
-    expect(transform_mode(media_view(render_media(window_render(win)))) == ZOOM_AUTO_FIT, "default-zoom=auto-fit left the mode at %d",
+    expect(transform_mode(media_view(render_media(window_render(win)))) == ZOOM_AUTO_FIT, "default-zoom-image=auto-fit left the mode at %d",
            (int)transform_mode(media_view(render_media(window_render(win)))));
     transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
     expect(n == 1 && d == 1, "auto-fit of 100x50 in a larger area zooms to %lld/%lld, expected 1/1",
@@ -903,7 +903,7 @@ static void t6_40_auto_fit(Window* win)
     test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
     transform_zoom_rational(media_view(render_media(window_render(win))), &fn, &fd);
     expect(fn > fd, "Fit of 100x50 in this area is %lld/%lld: nothing to clamp", fn, fd);
-    transform_reset(media_view(render_media(window_render(win))));                      /* back to the configured auto-fit */
+    test_reset_view_zoom(render_media(window_render(win)));                                  /* back to the configured auto-fit */
 
     MediaRect r = test_display_rect(win);
     expect(r.dw == 100 && r.dh == 50, "auto-fit displays %dx%d, expected 100x50", r.dw, r.dh);
@@ -920,7 +920,7 @@ static void t6_40_auto_fit(Window* win)
     test_close_scene(win, f);
 
     /* A media larger than the area behaves exactly like Fit. */
-    config_set("default-zoom", "auto-fit");   /* test_close_scene restored the harness pin */
+    config_set("default-zoom-image", "auto-fit");   /* test_close_scene restored the harness pin */
     f = test_scene(win, "media1200x600.ppm", 400, 400);
     ui_invalidate(window_render(win));
     expect(transform_mode(media_view(render_media(window_render(win)))) == ZOOM_AUTO_FIT, "auto-fit was not the mode after the reset, got %d",
@@ -928,7 +928,7 @@ static void t6_40_auto_fit(Window* win)
     transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
     test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
     transform_zoom_rational(media_view(render_media(window_render(win))), &fn, &fd);
-    transform_reset(media_view(render_media(window_render(win))));
+    test_reset_view_zoom(render_media(window_render(win)));
     expect(n == fn && d == fd, "auto-fit of 1200x600 zooms to %lld/%lld instead of Fit's %lld/%lld",
            n, d, fn, fd);
     expect(n < d, "a media larger than the area zooms out, got %lld/%lld", n, d);
@@ -945,6 +945,55 @@ static void t6_40_auto_fit(Window* win)
     expect(n * bd == d * 2 * bn, "zooming in doubled %lld/%lld to %lld/%lld", bn, bd, n, d);
 
     test_close_scene(win, f);
+}
+
+/* ----------------------- T6.44 the default zoom is per media class */
+
+static void t6_44_default_zoom_per_class(Window* win)
+{
+    /* Three classes, three rules: the key belonging to the class the loader
+       identified is the one a fresh view starts from. */
+    config_set("default-zoom-image",     "fit");
+    config_set("default-zoom-animation", "fill");
+    config_set("default-zoom-video",     "100");
+
+    static const struct { const char* fixture; ZoomMode want; const char* what; } cases[] = {
+        { "media100x50.ppm", ZOOM_FIT,     "a still image" },
+        { "anim4.gif",       ZOOM_FILL,    "an animation"  },
+        { "video10.mkv",     ZOOM_HUNDRED, "a video"       },
+    };
+
+    for (size_t i = 0; i < countof(cases); ++i) {
+        Frame* f = test_scene(win, cases[i].fixture, 400, 300);
+        Media* item = render_media(window_render(win));
+        expect(test_media_wait_loaded(item, 900), "%s never finished loading",
+               cases[i].fixture);
+        ui_invalidate(window_render(win));
+
+        expect(transform_mode(media_view(item)) == cases[i].want,
+               "%s is %s and starts in mode %d, expected %d",
+               cases[i].fixture, cases[i].what,
+               (int)transform_mode(media_view(item)), (int)cases[i].want);
+        expect(config_default_zoom(media_kind(item), media_is_animated(item))
+               == cases[i].want,
+               "%s (%s: kind %d, animated %d) maps to zoom mode %d",
+               cases[i].fixture, cases[i].what, (int)media_kind(item),
+               media_is_animated(item) ? 1 : 0,
+               (int)config_default_zoom(media_kind(item), media_is_animated(item)));
+        test_frame_free(f);
+    }
+
+    /* The documented defaults: auto-fit for a still image and an animation,
+       Fit for a video. */
+    config_reset();
+    expect(config_default_zoom(KIND_IMAGE, 1) == ZOOM_AUTO_FIT,
+           "a still image defaults to %d", (int)config_default_zoom(KIND_IMAGE, 1));
+    expect(config_default_zoom(KIND_IMAGE, 4) == ZOOM_AUTO_FIT,
+           "an animation defaults to %d", (int)config_default_zoom(KIND_IMAGE, 4));
+    expect(config_default_zoom(KIND_VIDEO, 0) == ZOOM_FIT,
+           "a video defaults to %d", (int)config_default_zoom(KIND_VIDEO, 0));
+    expect(config_default_zoom(KIND_TEXT, 1) == ZOOM_AUTO_FIT,
+           "a text item defaults to %d", (int)config_default_zoom(KIND_TEXT, 1));
 }
 
 const Test phase6_tests[] = {
@@ -972,5 +1021,6 @@ const Test phase6_tests[] = {
     INTEGRATION_TEST("T6.31", "the zoom percentage is exact and bounded", t6_31_zoom_percent_bounded),
     INTEGRATION_TEST("T6.34", "a zoom factor is applied exactly, not as a step", t6_34_zoom_ratio),
     INTEGRATION_TEST("T6.40", "auto-fit shows the whole media without upscaling", t6_40_auto_fit),
+    INTEGRATION_TEST("T6.44", "the default zoom is the one of the media's class", t6_44_default_zoom_per_class),
     TEST_TABLE_END,
 };

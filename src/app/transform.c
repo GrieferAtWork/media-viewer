@@ -258,7 +258,9 @@ void transform_init(Transform* t)
     t->_media_w = t->_media_h = 0;
     t->_area_w  = t->_area_h  = 0;
     t->_paint_limit = DISPLAY_LIMIT;
-    transform_reset(t);
+    /* No media has been noted yet: the still-image default applies until the
+       item's first stage settles its class. */
+    transform_reset(t, config_default_zoom(KIND_UNKNOWN, false));
 }
 
 void transform_note_media(Transform* t, int w, int h, int paint_limit)
@@ -278,9 +280,9 @@ void transform_note_area(Transform* t, int w, int h)
     clamp_pan(t);
 }
 
-void transform_reset(Transform* t)
+void transform_reset(Transform* t, ZoomMode mode)
 {
-    t->_mode = config()->default_zoom;
+    t->_mode = mode;
     t->_zn = 1; t->_zd = 1;
     t->_pan_x = 0; t->_pan_y = 0;
 }

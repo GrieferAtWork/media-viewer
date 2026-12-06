@@ -7,6 +7,7 @@
 #include <stdbool.h>
 #include <windows.h>
 #include "input.h"     /* Command enum and Binding: the bindings live in the config */
+#include "mediatype.h" /* MediaKind: the default-zoom keys are chosen by media class */
 
 /* A command can be triggered by several keys and mouse gestures. The cap is a
    fixed size because the command list is compile-time fixed. */
@@ -24,7 +25,7 @@ typedef enum ZoomMode {
     ZOOM_FILL = 1,
     ZOOM_HUNDRED = 2,
     /* Fit capped at 1/1: media smaller than the area keeps its own pixels.
-       Only reachable through the default-zoom .ini key. */
+       Only reachable through the default-zoom-* .ini keys. */
     ZOOM_AUTO_FIT = 3,
     /* Zoom set by the wheel or +/-: a stored rational, not a .ini value. */
     ZOOM_CUSTOM = 4
@@ -93,7 +94,9 @@ typedef struct Config {
 
     bool fullscreen_hides_bar;
     BarVisibility bar_visibility;     /* never / video+animation / always   */
-    ZoomMode default_zoom;
+    ZoomMode default_zoom_image;      /* the rule a still image's view starts with    */
+    ZoomMode default_zoom_animation;  /* likewise for a media with several frames     */
+    ZoomMode default_zoom_video;      /* likewise for a video                         */
     double zoom_step;                 /* fraction of the zoom per +/-: 0.01..10 */
     bool autoplay;
     char* view_order_pattern;         /* [0..1] [owned] ';' separated wildcards */
@@ -172,6 +175,10 @@ bool config_save(void);                       // [lock]
    (previous value kept) and warned about. true on success. */
 bool config_set(const char* key, const char* value);   // [lock]
 bool config_set_int(const char* key, long long value); // [lock]
+
+/* The zoom rule a media item's view starts with: a video takes its own key, a
+   media whose frames advance the animation key, everything else the image one. */
+ZoomMode config_default_zoom(MediaKind kind, bool animated); // [lock]
 
 /* Canonical .ini text of the current config (heap string, caller frees). */
 char* config_serialize(void); // [lock]

@@ -312,7 +312,7 @@ static void t9_3_fifty_zoom_changes_allocate_one_buffer(Window* win)
 
 static void t9_4_a_viewbox_only_svg_fits_the_window(Window* win)
 {
-    config_set("default-zoom", "fit");
+    config_set("default-zoom-image", "fit");
 
     Frame* f = test_scene(win, "viewbox64x32.svg", 300, 200);
     if (!f) return;

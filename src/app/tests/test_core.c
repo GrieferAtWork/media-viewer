@@ -333,11 +333,27 @@ MediaRect test_display_rect(Window* win)
     return r;
 }
 
+/* The harness pins every default zoom to 100% so a fresh view's geometry is
+   predictable: doc/harness.md. */
+static void pin_zoom_defaults(void)
+{
+    config_set("default-zoom-image",     "100");
+    config_set("default-zoom-animation", "100");
+    config_set("default-zoom-video",     "100");
+}
+
+void test_reset_view_zoom(Media* item)
+{
+    if (!item) return;
+    transform_reset(media_view(item),
+                    config_default_zoom(media_kind(item), media_is_animated(item)));
+}
+
 void test_close_scene(Window* win, Frame* f)
 {
     test_frame_free(f);
     config_reset();
-    config_set("default-zoom", "100");   /* the harness zoom pin, see doc/harness.md */
+    pin_zoom_defaults();
     render_set_status_text(window_render(win), "no media loaded");
     test_window_set_size_logical(win, config()->logical_w, config()->logical_h);
     ui_invalidate(window_render(win));
@@ -385,7 +401,7 @@ static void test_reset_state(void)
 {
     loader_pool_clear();                  /* no worker thread is parked      */
     config_reset();                       /* the documented defaults         */
-    config_set("default-zoom", "100");
+    pin_zoom_defaults();
     config_set("video-hardware-decode", "none");   /* deterministic decoding */
 }
 

@@ -77,7 +77,9 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `font` / `ui-font` | `Consolas` / `Segoe UI` | string | — |
 | `fullscreen-hides-bar` | true | bool | reject |
 | `control-bar-visibility` | `video+animation` | never, video+animation, always | reject |
-| `default-zoom` | `auto-fit` | fit, fill, 100, auto-fit | reject |
+| `default-zoom-image` | `auto-fit` | fit, fill, 100, auto-fit | reject |
+| `default-zoom-animation` | `auto-fit` | fit, fill, 100, auto-fit | reject |
+| `default-zoom-video` | `fit` | fit, fill, 100, auto-fit | reject |
 | `zoom-step` | 0.1 | 0.01..10 | clamp |
 | `autoplay` | true | bool | reject |
 | `view-order-pattern` | `*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.ico;*.txt;*.md;*.mp4;*.mov;*.m4v;*.3gp;*.3g2;*.mkv;*.mk3d;*.webm;*.avi;*.flv;*.asf;*.wmv;*.mpg;*.mpeg;*.m2v;*.vob;*.ts;*.mts;*.m2ts;*.ogv;*.webp` | wildcard list | reject |
@@ -110,9 +112,12 @@ side-to-side pad sweep pans (`touchpad_motion.c` multiplies by `dpi / 96`).
 
 Behaviour details live in the consuming module: `control-bar-visibility` in
 `ui_bar.c` (`video+animation` shows the bar only for animated media, but always
-before any media is loaded — `doc/rendering.md`); `default-zoom` in
-`transform_reset()` (`auto-fit` = Fit capped at 1/1, unreachable by the zoom
-cycle — `doc/transform.md`); `pan-invert` in `input.c` (keys move the media
+before any media is loaded — `doc/rendering.md`); `default-zoom-image` /
+`default-zoom-animation` / `default-zoom-video` pick the zoom rule a media item's
+view starts with — `config_default_zoom(kind, animated)` maps a media to one of them
+(video, a media with more than one frame, everything else) and `transform_reset()`
+applies it (`auto-fit` = Fit capped at 1/1, unreachable by the zoom cycle —
+`doc/transform.md`); `pan-invert` in `input.c` (keys move the media
 instead of steering the view; drags and pad gestures unaffected);
 `reopen-after-restart` at session end (`WM_QUERYENDSESSION` writes the view-order
 to a seed file and registers the process with `RegisterApplicationRestart` —
