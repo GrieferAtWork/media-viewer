@@ -52,10 +52,10 @@ Media and background meet in that single write - nothing is painted first.
   source rows are folded once into a scratch row of 64-bit column sums
   (`cell[c][k]`), so each destination pixel weights its source columns only once.
   A growing axis under `KERNEL_LINEAR` walks its column pair and interpolation
-  fraction with an accumulator and keeps the step between neighbouring columns in
-  the same block (`delta[c][k]`); any averaging axis walks the overlap window
-  `[lo,hi)` of the destination span and advances its first/last contributing
-  column as the window slides. Neither needs a division.
+  fraction with an accumulator; the scratch row carries one extra slot that
+  repeats its last column, so the next column is always in reach. An averaging
+  axis walks the overlap window `[lo,hi)` of the destination span and advances its
+  first/last contributing column as the window slides. Neither needs a division.
 - Every destination pixel of a row divides by the same total weight - the two
   axis sums multiplied. `div_fixed(n, d, m)` gets that quotient from the fixed
   reciprocal `m = 2^54/d` as `(n * m) >> 54`, corrected by one step; `m == 0`
