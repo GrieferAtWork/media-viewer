@@ -261,7 +261,7 @@ static void t7_45_unusable_menu_entries_are_greyed(void)
     ui_invalidate();
 
     long long zn = 0, zd = 0;
-    transform_zoom_rational(&zn, &zd);
+    transform_zoom_rational(media_view(), &zn, &zd);
     static const Command zoom_cmds[] = { CMD_ZOOM_CYCLE, CMD_ZOOM_IN, CMD_ZOOM_OUT };
     for (size_t i = 0; i < sizeof(zoom_cmds) / sizeof(zoom_cmds[0]); ++i) {
         int at = p7_menu_index_of(zoom_cmds[i]);
@@ -272,7 +272,7 @@ static void t7_45_unusable_menu_entries_are_greyed(void)
         expect(!test_ui_menu_invoke(window_menu(), at), "the greyed zoom entry was invoked");
     }
     long long zn_after = 0, zd_after = 0;
-    transform_zoom_rational(&zn_after, &zd_after);
+    transform_zoom_rational(media_view(), &zn_after, &zd_after);
     expect(zn_after == zn && zd_after == zd,
            "the greyed zoom entries changed the zoom to %lld/%lld", zn_after, zd_after);
 

@@ -306,7 +306,8 @@ static void set_label(BarCtl* c, const char* text)
 static const char* zoom_button_label(void)
 {
     static char custom[32];
-    switch (transform_mode()) {
+    const Transform* view = media_view();
+    switch (transform_mode(view)) {
         case ZOOM_FIT:     return "Fit";
         case ZOOM_FILL:    return "Fill";
         case ZOOM_HUNDRED: return "100%";
@@ -314,7 +315,7 @@ static const char* zoom_button_label(void)
         default:
             /* Zooming with the wheel or +/- leaves a custom ratio; the button
                then says what it is, and clicking it cycles back to Fit. */
-            snprintf(custom, sizeof(custom), "%d%%", transform_zoom_percent());
+            snprintf(custom, sizeof(custom), "%d%%", transform_zoom_percent(view));
             return custom;
         }
 }

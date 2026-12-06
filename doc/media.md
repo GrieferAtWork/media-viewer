@@ -1,4 +1,4 @@
-# Media item (`src/app/media.c`, `src/app/media_paint.c`, `src/app/media_overlay.c`)
+# Media item (`src/app/media.c`, `src/app/media_paint.c`, `src/app/media_overlay.c`, `src/app/media_refine.c`)
 
 One media item at a time: its decoded pixels, its vector geometry, or the reason
 it has neither. The decode runs on the loader thread (`doc/loaderthread.md`); this
@@ -148,7 +148,7 @@ background come from `paint_band()`, `paint_area_background()`, `paint_span()` a
 The media area is first divided by `split_rects(client_w, media_bottom, &pane, &text)`
 (`doc/split.md`). For a unit the media works inside `pane` and the description pane
 is placed with `place_description_pane(&text)`; without a unit `pane` is the whole
-area. The transform is told the pane's size (`transform_note_area(pane.w, pane.h)`),
+area. The transform is told the pane's size (`transform_note_area(media_view(), pane.w, pane.h)`),
 so the rect it returns is pane-local and is translated by `pane.x`/`pane.y` before
 it is clipped to the client area. The cached scene compares pane position and size
 too (`scene_matches(..., &pane)`), so a separator move invalidates it.
@@ -190,14 +190,19 @@ to the client origin, so the media background would move with the media.
 
 When the config kernel is a **linear downsample**, the composite fills a cached
 grid of destination cells with nearest samples and leaves the exact averages to
-`media_refine_range()` / `media_refine_row()`, which `render.c` walks row by row
-(`doc/rendering.md`). The grid covers the visible rect - so its memory follows the
-window, not the media - and cells the previous view already averaged are carried
-over, so a pan samples only the cells that came into view and forgets the ones
-that scrolled off it (`doc/scale.md`).
+`media_refine.c`: `media_refine_cells()` builds the grid for the rect about to be
+painted, `media_refine_grid()`/`media_refine_cell()` expose it to the nearest pass
+and `media_refine_start()` queues the row-by-row pass, which `render.c` then walks
+through `media_refine_range()` / `media_refine_row()` (`doc/rendering.md`). The
+grid covers the visible rect - so its memory follows the window, not the media -
+and cells the previous view already averaged are carried over, so a pan samples
+only the cells that came into view and forgets the ones that scrolled off it
+(`doc/scale.md`).
 
-`transform_note_media()`/`transform_note_area()` keep the zoom model aware of the
-media and the area before the rect is computed; `transform_reset()` runs when a
+`media.c` owns the view object: `media_init()` initializes it once and
+`media_view()` is the `Transform` every zoom, pan and rect call works on.
+`transform_note_media()`/`transform_note_area()` keep it aware of the media and
+the area before the rect is computed; `transform_reset()` runs when a
 *different* file becomes the item (a preview promoted to the full media keeps its
 view).
 

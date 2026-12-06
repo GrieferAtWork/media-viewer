@@ -22,6 +22,7 @@
 #include "scale.h"
 #include "media_paint.h"
 #include "media_overlay.h"
+#include "media_refine.h"
 #include "anim.h"
 #include "textview.h"
 
@@ -78,6 +79,10 @@ static long long g_content_gen = 0;      /* bumped whenever g_item's pixels chan
    every event that reaches the pane is passed to it here. */
 static TextView* g_textview = NULL;
 
+/* The zoom/pan of the media area. This module owns the object: media_init
+   initializes it and every transform call is made on it. */
+static Transform g_view;
+
 /* A raster-per-paint item (SVG): the handler keeps the parsed geometry and each
    paint rasterizes the region it shows. `g_vec_raster` is the scratch it paints
    from - one buffer, the size of the media area. */
@@ -110,113 +115,6 @@ static long long         g_scene_anchor_x = 0, g_scene_anchor_y = 0;
 void media_scene_reset(void)
 {
     g_scene_valid = false;
-}
-
-/* --------------------------------------------------------------------------
-   Cache of the displayed cells.
-
-   A linear downsample averages many source pixels per destination cell. The grid
-   covers exactly the visible destination rect and holds a byte per cell marking
-   the cells whose value is the exact average. It is keyed on the item's pixels,
-   the zoom and that rect: a pan keeps the cells still on screen and drops the
-   ones scrolled away. Its size is bounded by the window, not by the media.
-   -------------------------------------------------------------------------- */
-
-static CellGrid             g_cells;
-static const unsigned char* g_cells_src;      /* the pixels the grid came from */
-static long long            g_cells_gen;      /* content generation of those pixels */
-static long long            g_cells_zn, g_cells_zd;
-
-static void cells_release(void)
-{
-    free(g_cells.cells);
-    free(g_cells.exact);
-    g_cells.cells = NULL;
-    g_cells.exact = NULL;
-    g_cells.x0 = g_cells.y0 = 0;
-    g_cells.grid_w = g_cells.grid_h = 0;
-    g_cells_src = NULL;
-    g_cells_gen = 0;
-    g_cells_zn = g_cells_zd = 0;
-}
-
-/* Copy every cell the two grids share, values and exact flags together. */
-static void cells_copy_overlap(const CellGrid* from, const CellGrid* to)
-{
-    int x0 = from->x0 > to->x0 ? from->x0 : to->x0;
-    int x1 = (from->x0 + from->grid_w) < (to->x0 + to->grid_w)
-             ? from->x0 + from->grid_w : to->x0 + to->grid_w;
-    int y0 = from->y0 > to->y0 ? from->y0 : to->y0;
-    int y1 = (from->y0 + from->grid_h) < (to->y0 + to->grid_h)
-             ? from->y0 + from->grid_h : to->y0 + to->grid_h;
-
-    if (x1 <= x0 || y1 <= y0) return;              /* the rects do not touch */
-
-    for (int y = y0; y < y1; ++y) {
-        const unsigned char* s = from->cells +
-            ((size_t)(y - from->y0) * from->grid_w + (size_t)(x0 - from->x0)) * 4;
-        unsigned char* d = to->cells +
-            ((size_t)(y - to->y0) * to->grid_w + (size_t)(x0 - to->x0)) * 4;
-        memcpy(d, s, (size_t)(x1 - x0) * 4);
-
-        const unsigned char* sf = from->exact +
-            (size_t)(y - from->y0) * from->grid_w + (size_t)(x0 - from->x0);
-        unsigned char* df = to->exact +
-            (size_t)(y - to->y0) * to->grid_w + (size_t)(x0 - to->x0);
-        memcpy(df, sf, (size_t)(x1 - x0));
-    }
-}
-
-/* The grid covering destination rect [dx0,dx1) x [dy0,dy1) for this item and
-   zoom: rebuilt when any of them changes, carrying over the cells the old rect
-   and the new one share. Returns false when the grid cannot be allocated, in which
-   case the refinement averages each row without a cache. */
-static bool cells_for(const Image* im, long long zn, long long zd,
-                      int dx0, int dy0, int dx1, int dy1)
-{
-    int w = dx1 - dx0, h = dy1 - dy0;
-    if (w <= 0 || h <= 0) { cells_release(); return false; }
-
-    if (g_cells.cells && g_cells_src == im->bgra && g_cells_gen == g_content_gen &&
-        g_cells_zn == zn && g_cells_zd == zd && g_cells.x0 == dx0 && g_cells.y0 == dy0 &&
-        g_cells.grid_w == w && g_cells.grid_h == h)
-        return true;
-
-    CellGrid old = g_cells;
-    bool carry = old.cells && g_cells_src == im->bgra &&
-                 g_cells_gen == g_content_gen && g_cells_zn == zn && g_cells_zd == zd;
-
-    size_t n = (size_t)w * (size_t)h;
-    CellGrid fresh;
-    fresh.cells  = (unsigned char*)heap_alloc(n * 4);
-    fresh.exact  = (unsigned char*)heap_alloc_zero(n);
-    fresh.x0     = dx0; fresh.y0 = dy0;
-    fresh.grid_w = w;   fresh.grid_h = h;
-
-    if (!fresh.cells || !fresh.exact) {
-        free(fresh.cells);
-        free(fresh.exact);
-        cells_release();
-        return false;
-    }
-
-    if (carry) cells_copy_overlap(&old, &fresh);
-    free(old.cells);
-    free(old.exact);
-
-    g_cells     = fresh;
-    g_cells_src = im->bgra;
-    g_cells_gen = g_content_gen;
-    g_cells_zn  = zn;
-    g_cells_zd  = zd;
-    return true;
-}
-
-/* The cached cell at destination (dx, dy) of the current grid. */
-static unsigned char* cell_at(int dx, int dy)
-{
-    return g_cells.cells + ((size_t)(dy - g_cells.y0) * (size_t)g_cells.grid_w +
-                            (size_t)(dx - g_cells.x0)) * 4;
 }
 
 const char*  media_current_path(void) { return g_path; }
@@ -257,16 +155,6 @@ void test_media_display_rect(int* x0, int* y0, int* x1, int* y1)
     if (y1) *y1 = g_rect_y1;
 }
 
-/* How many destination cells the refinement cache holds: the visible rect, never
-   the whole displayed image. 0 when nothing is cached. */
-int test_media_cell_cache_cells(void)
-{
-    return g_cells.cells ? g_cells.grid_w * g_cells.grid_h : 0;
-}
-
-/* Drops the outstanding refinement pass (defined with the refine state below). */
-static void refine_clear(void);
-
 /* The title bar names the item the viewer is on: the one on screen, or the one
    whose decode has just started. With neither it carries the message the empty
    media area shows. */
@@ -305,6 +193,14 @@ void media_textview_clear_focus(void)
     textview_clear_focus(g_textview);
 }
 
+/* The view model this module owns, set up before anything is composited. */
+void media_init(void)
+{
+    transform_init(&g_view);
+}
+
+Transform* media_view(void) { return &g_view; }
+
 void media_clear(void)
 {
     ++g_content_gen;
@@ -320,8 +216,7 @@ void media_clear(void)
     g_vec_w = g_vec_h = 0;
     error_clear(&g_error);
     error_clear(&g_path);
-    cells_release();
-    refine_clear();
+    media_refine_release();
     g_format = FMT_UNKNOWN;
     g_kind   = KIND_UNKNOWN;
     g_loader = NULL;
@@ -436,7 +331,7 @@ static void media_apply_stage(MediaStage* s)
         g_vec_h   = s->info.height;
     }
 
-    if (!same_file) transform_reset();
+    if (!same_file) transform_reset(&g_view);
 
     /* A promoted preview of the same file keeps the playing state. */
     if (!same_file) ui_bar_restart_play_state();
@@ -586,71 +481,6 @@ static bool overlay_wanted(void)
     return true;
 }
 
-/* ---------------------------------------------------------------- refinement
-    The composite paints the nearest source sample for every cell of a linear
-    downsample and schedules the exact averages as a row-by-row pass. The pass
-    works on the cells cached in g_cells and writes the blended result into
-    render.c's composite buffer. */
-static MediaRect g_refine_view;
-static MediaBg   g_refine_bg;
-static int       g_refine_x0, g_refine_y0, g_refine_x1, g_refine_y1;
-static int       g_refine_next;          /* first row of the job not yet drawn */
-static bool      g_refine_pending = false;
-
-/* The refinement job belongs to the composite just drawn; refine_clear()
-   drops it. */
-static void refine_clear(void)
-{
-    g_refine_pending = false;
-    g_refine_x0 = g_refine_y0 = g_refine_x1 = g_refine_y1 = 0;
-    g_refine_next = 0;
-}
-
-bool media_refine_range(int* x0, int* y0, int* x1, int* y1)
-{
-    if (!g_refine_pending) return false;
-    if (x0) *x0 = g_refine_x0;
-    if (y0) *y0 = g_refine_next;
-    if (x1) *x1 = g_refine_x1;
-    if (y1) *y1 = g_refine_y1;
-    return g_refine_next < g_refine_y1 && g_refine_x1 > g_refine_x0;
-}
-
-/* Draws row y of the job into `bits` (stride `stride`, the visible row is
-   row_w wide). Returns the number of cells sampled: a cell the previous view
-   already computed is copied, not recalculated. */
-int media_refine_row(int y, unsigned char* bits, int stride, int row_w)
-{
-    if (!g_refine_pending || !bits || row_w <= 0) return 0;
-    if (y < g_refine_next || y >= g_refine_y1) return 0;
-    g_refine_next = y + 1;
-
-    /* A resize may have made the buffer narrower than the queued row: the
-       extra columns are skipped. */
-    int x0 = g_refine_x0;
-    int x1 = g_refine_x1 > row_w ? row_w : g_refine_x1;
-    if (x1 <= x0) return 0;
-
-    int dy  = y - g_refine_view.y0;
-    int dx0 = x0 - g_refine_view.x0;
-    int dx1 = x1 - g_refine_view.x0;
-
-    if (!g_cells.cells) {                   /* no grid: averages straight to bits */
-        scale_composite_row(&g_item, g_refine_view.dw, g_refine_view.dh,
-                            KERNEL_LINEAR, bits, stride,
-                            g_refine_view.x0, g_refine_view.y0,
-                            y, x0, x1, &g_refine_bg);
-        return dx1 - dx0;
-    }
-
-    int sampled = scale_grid_exact(&g_item, g_refine_view.dw, g_refine_view.dh,
-                                  &g_cells, dy, dx0, dx1);
-    if (sampled)
-        scale_blend_cells(cell_at(dx0, dy), dx1 - dx0,
-                          bits, stride, x0, y, &g_refine_bg);
-    return sampled;
-}
-
 /* Everything but the media rect's position is unchanged between the composited
    scene and this view. An alpha-carrying item over a checkerboard is the
    exception: the tiles are anchored to the client origin, so a slid viewport
@@ -683,9 +513,9 @@ static bool composite_vector(HDC dc, unsigned char* dst, int world_w, int world_
                              const PaneRect* pane)
 {
     MediaRect view;
-    transform_note_media(g_vec_w, g_vec_h, SVG_RASTERIZER_RANGE);
-    transform_note_area(pane->w, pane->h);
-    transform_rect(&view);
+    transform_note_media(&g_view, g_vec_w, g_vec_h, SVG_RASTERIZER_RANGE);
+    transform_note_area(&g_view, pane->w, pane->h);
+    transform_rect(&g_view, &view);
 
     int vx = (world_w - client_w) / 2;
     int vy = (world_h - client_h) / 2;
@@ -719,7 +549,7 @@ static bool composite_vector(HDC dc, unsigned char* dst, int world_w, int world_
     bg.tile  = dpi_scale(c->checker_tile, window_dpi());
 
     long long zn, zd;
-    transform_zoom_rational(&zn, &zd);
+    transform_zoom_rational(&g_view, &zn, &zd);
     double zoom = zn > 0 && zd > 0 ? (double)zn / (double)zd : 1.0;
 
     RasterRequest req;
@@ -780,7 +610,7 @@ bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
        media area (a window no taller than the control band) paints nothing and
        must not leave the previous view's rows queued: they index a buffer that
        no longer has those rows. */
-    refine_clear();
+    media_refine_clear();
 
     if (!dc || !dst || client_w <= 0 || client_h <= 0 ||
         world_w < client_w || world_h < client_h) return false;
@@ -849,9 +679,9 @@ bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
     const Image* im = &g_item;
     MediaRect view;
 
-    transform_note_media(im->w, im->h, DISPLAY_LIMIT);
-    transform_note_area(pane.w, pane.h);
-    transform_rect(&view);
+    transform_note_media(&g_view, im->w, im->h, DISPLAY_LIMIT);
+    transform_note_area(&g_view, pane.w, pane.h);
+    transform_rect(&g_view, &view);
 
     /* view is pane-local: from here on it is in client coordinates. */
     int dw = view.dw, dh = view.dh;
@@ -942,17 +772,19 @@ bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
 
         if (x1 > x0 && y1 > y0) {
             long long zn, zd;
-            transform_zoom_rational(&zn, &zd);
+            transform_zoom_rational(&g_view, &zn, &zd);
 
             int dx0 = x0 - view.x0, dy0 = y0 - view.y0;
             int dx1 = x1 - view.x0, dy1 = y1 - view.y0;
 
-            bool have_grid = refine && cells_for(im, zn, zd, dx0, dy0, dx1, dy1);
+            bool have_grid = refine &&
+                media_refine_cells(im, zn, zd, dx0, dy0, dx1, dy1, g_content_gen);
             if (have_grid) {
+                CellGrid* grid = media_refine_grid();
                 for (int y = y0; y < y1; ++y) {
                     int dy = y - view.y0;
-                    scale_grid_nearest(im, view.dw, view.dh, &g_cells, dy, dx0, dx1);
-                    scale_blend_cells(cell_at(dx0, dy), dx1 - dx0,
+                    scale_grid_nearest(im, view.dw, view.dh, grid, dy, dx0, dx1);
+                    scale_blend_cells(media_refine_cell(dx0, dy), dx1 - dx0,
                                       vb, world_w, x0, y, &bg);
                 }
             } else {
@@ -960,14 +792,7 @@ bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
                                 vb, world_w, view.x0, view.y0, x0, y0, x1, y1, &bg);
             }
 
-            if (refine) {
-                g_refine_view    = view;
-                g_refine_bg      = bg;
-                g_refine_x0      = x0; g_refine_y0 = y0;
-                g_refine_x1      = x1; g_refine_y1 = y1;
-                g_refine_next    = y0;
-                g_refine_pending = true;
-            }
+            if (refine) media_refine_start(im, &view, &bg, x0, y0, x1, y1);
         }
     }
 

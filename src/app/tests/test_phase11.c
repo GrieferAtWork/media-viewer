@@ -382,7 +382,7 @@ static Frame* load_unit(const char* media_name, const char* text_name)
     char* text  = fixture_path(text_name);
     const char* order[2] = { media, text };
 
-    transform_reset();                    /* the view starts at the pinned zoom */
+    transform_reset(media_view());                    /* the view starts at the pinned zoom */
     vo_seed(order, 2, media);
     media_load_request(media);
     loader_wait_idle(2000);

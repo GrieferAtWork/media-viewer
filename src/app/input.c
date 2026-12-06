@@ -169,15 +169,15 @@ void input_execute_command(Command cmd)
             show_in_explorer(media_current_path(), vo_origin_window());
             break;
         case CMD_ZOOM_CYCLE:
-            transform_cycle_mode();
+            transform_cycle_mode(media_view());
             ui_invalidate();
             break;
         case CMD_ZOOM_IN:
-            transform_zoom_in();
+            transform_zoom_in(media_view());
             ui_invalidate();
             break;
         case CMD_ZOOM_OUT:
-            transform_zoom_out();
+            transform_zoom_out(media_view());
             ui_invalidate();
             break;
         case CMD_PAN_LEFT:
@@ -187,12 +187,12 @@ void input_execute_command(Command cmd)
             /* The keys steer the view: pressing A looks further left, which
                slides the media to the right. Each key moves one axis only. */
             int step_x, step_y;
-            transform_pan_delta(&step_x, &step_y);
+            transform_pan_delta(media_view(), &step_x, &step_y);
             switch (cmd) {
-                case CMD_PAN_LEFT:  transform_pan( step_x, 0); break;
-                case CMD_PAN_RIGHT: transform_pan(-step_x, 0); break;
-                case CMD_PAN_UP:    transform_pan(0,  step_y); break;
-                default:            transform_pan(0, -step_y); break;   /* CMD_PAN_DOWN */
+                case CMD_PAN_LEFT:  transform_pan(media_view(),  step_x, 0); break;
+                case CMD_PAN_RIGHT: transform_pan(media_view(), -step_x, 0); break;
+                case CMD_PAN_UP:    transform_pan(media_view(), 0,  step_y); break;
+                default:            transform_pan(media_view(), 0, -step_y); break;   /* CMD_PAN_DOWN */
             }
             ui_invalidate();
             break;
@@ -258,7 +258,7 @@ void input_handle_mouse_move(int x, int y)
         int dx = x - g_drag_x1;
         int dy = y - g_drag_y1;
         if (dx || dy) {
-            transform_pan(dx, dy);
+            transform_pan(media_view(), dx, dy);
             ui_invalidate();
         }
         g_drag_x1 = x;
@@ -294,7 +294,7 @@ void input_handle_mouse_wheel(int x, int y, int delta)
     split_media_pointer(x, y, &local_x, &local_y);
 
     for (int i = 0; i < notches; ++i)
-        transform_zoom_about(local_x, local_y, dir);
+        transform_zoom_about(media_view(), local_x, local_y, dir);
 
     ui_invalidate();
 }

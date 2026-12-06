@@ -84,6 +84,7 @@ static int run_selftest(bool list, int phase, char* only, bool verbose)
         char* selftest_config = heap_join_path(selftest_dir(), "config.ini");
         config_set_path(selftest_config);
         free(selftest_config);
+        media_init();             /* the view model the composites use */
 
         if (list) {
             test_list();
@@ -179,6 +180,7 @@ int main(void)
 
     config_reset();
     config_load();                 /* image-viewer.ini next to the exe, if present */
+    media_init();                  /* the view model the composites use            */
     /* The title bar names the file the viewer opened with; with no file it
        shows the message the empty media area carries. */
     if (!window_create(opt.initial_file ? path_basename(opt.initial_file)

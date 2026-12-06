@@ -361,7 +361,7 @@ static void t9_6_an_svg_keeps_no_full_resolution_pixels(void)
     Frame* f = test_open_scene(400, 300);
     if (!f) return;
 
-    transform_zoom_ratio(20, 1);          /* the drawing is 2000 x 2000 on screen */
+    transform_zoom_ratio(media_view(), 20, 1);          /* the drawing is 2000 x 2000 on screen */
     ui_invalidate();
     test_input_pump();
 
@@ -397,7 +397,7 @@ static void t9_7_the_wheel_zooms_an_svg(void)
     input_handle_mouse_wheel(cx, cy, WHEEL_DELTA);
 
     long long zn = 0, zd = 0;
-    transform_zoom_rational(&zn, &zd);
+    transform_zoom_rational(media_view(), &zn, &zd);
     expect(zn == 2 && zd == 1, "the wheel left the zoom at %lld/%lld", zn, zd);
 
     ui_invalidate();
@@ -470,9 +470,9 @@ static void t9_9_the_zoom_stops_where_the_rasterizer_does(void)
     Frame* f = test_scene("viewbox64x32.svg", 400, 300);
     if (!f) return;
 
-    transform_zoom_ratio(1LL << 24, 1);          /* 16777216% of a 64 x 32 drawing */
+    transform_zoom_ratio(media_view(), 1LL << 24, 1);          /* 16777216% of a 64 x 32 drawing */
     long long n = 0, d = 0;
-    transform_zoom_rational(&n, &d);
+    transform_zoom_rational(media_view(), &n, &d);
     expect(n == 16384 && d == 1, "the zoom reached %lld/%lld of a 64 x 32 drawing", n, d);
 
     MediaRect r = test_display_rect();

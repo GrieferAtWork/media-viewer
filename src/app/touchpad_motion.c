@@ -5,6 +5,7 @@
 
 #include "config.h"
 #include "render.h"
+#include "media.h"
 #include "transform.h"
 #include "window.h"
 
@@ -194,7 +195,7 @@ bool touchpad_motion_apply(size_t count, const TouchPointerValue points[],
             if (pan_y < INT_MIN) pan_y = INT_MIN;
 
             if (pan_x || pan_y) {
-                transform_pan((int)pan_x, (int)pan_y);
+                transform_pan(media_view(), (int)pan_x, (int)pan_y);
                 applied = true;
             }
 
@@ -211,9 +212,10 @@ bool touchpad_motion_apply(size_t count, const TouchPointerValue points[],
                     int anchor_x, anchor_y;
                     if (finger_midpoint_client(sum_x, sum_y, max_x, max_y,
                                              &anchor_x, &anchor_y))
-                        transform_zoom_ratio_about(anchor_x, anchor_y, factor, ZOOM_FACTOR_UNIT);
+                        transform_zoom_ratio_about(media_view(), anchor_x, anchor_y,
+                                                   factor, ZOOM_FACTOR_UNIT);
                     else
-                        transform_zoom_ratio(factor, ZOOM_FACTOR_UNIT);
+                        transform_zoom_ratio(media_view(), factor, ZOOM_FACTOR_UNIT);
                     applied = true;
                 }
             }

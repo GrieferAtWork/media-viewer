@@ -56,7 +56,7 @@ layouts and the area height for the vertical ones. `ratio` is
 `split-separator` from the config, clamped to 0.0..1.0.
 
 Everything the media side does - the transform, the rasterizer, the overlays -
-works in **pane-local** coordinates: `transform_note_area(pane.w, pane.h)` is
+works in **pane-local** coordinates: `transform_note_area(media_view(), pane.w, pane.h)` is
 called with the pane's size, and the resulting rect is translated by
 `pane.x`/`pane.y` before it is drawn into the composite.
 

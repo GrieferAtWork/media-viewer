@@ -9,6 +9,8 @@
 #include "mediatype.h"
 #include "loaderthread.h"
 #include "textview.h"
+#include "transform.h"
+#include "media_refine.h"
 
 /* --------------------------------------------------------------------------
    media.c - the media item currently on screen.
@@ -71,6 +73,12 @@ bool media_load(const char* path);
 /* Drop the current item (pixels, error text, button visibility). */
 void media_clear(void);
 
+/* Initialize the zoom/pan model of the media area, which this module owns.
+   Call once, before anything is composited. `media_view()` is the object every
+   transform call works on; its members are private to transform.c. */
+void       media_init(void);
+Transform* media_view(void);
+
 /* The Scintilla pane this module owns for the text side of the unit on screen,
    or NULL while no pane object exists. It is created when a document arrives
    and destroyed with the module; every event that reaches the pane goes through
@@ -130,15 +138,8 @@ bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
 /* Forgets the composited scene: a new composite buffer holds none. */
 void media_scene_reset(void);
 
-/* The exact linear downsample that the composite deliberately left undone.
-   media_refine_range() reports the visible rect still outstanding (true when there
-   is any); media_refine_row() computes one of its rows into `bits` (row `row_w`
-   pixels wide, `stride` pixels apart) and returns how many cells it sampled. The
-   cells of the visible rect are cached, so a pan only samples the cells that were
-   off-screen. */
-bool media_refine_range(int* x0, int* y0, int* x1, int* y1);
-int  media_refine_row(int y, unsigned char* bits, int stride, int row_w);
-int  test_media_cell_cache_cells(void);   /* cells the refinement cache holds       */
+/* The exact linear downsample the composite left undone lives in media_refine.c:
+   see media_refine.h. */
 
 void media_shutdown(void);
 

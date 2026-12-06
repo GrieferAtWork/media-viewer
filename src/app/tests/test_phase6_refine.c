@@ -29,7 +29,7 @@ static Frame* downsample_scene(void)
 {
     Frame* f = test_scene("media100x50.ppm", 640, 480);
     config_set("zoom-step", "1");
-    test_transform_set_mode(ZOOM_FIT);          /* 32/5 */
+    test_transform_set_mode(media_view(), ZOOM_FIT);          /* 32/5 */
     test_press(CMD_ZOOM_OUT, 3);                /* 32/5 -> 16/5 -> 8/5 -> 4/5 */
     ui_invalidate();
     return f;
@@ -46,7 +46,7 @@ static void t6_20_refine_after_nearest(void)
     Frame* f = downsample_scene();
 
     long long n, d;
-    transform_zoom_rational(&n, &d);
+    transform_zoom_rational(media_view(), &n, &d);
     expect(n == 4 && d == 5, "the view is at %lld/%lld, expected 4/5", n, d);
 
     int x0, y0, x1, y1;
@@ -195,7 +195,7 @@ static void t6_22_large_downsample_refines(void)
     /* Input is already queued when the 640x320 (Fit, 8/15) view is composited,
        so the pass stops after the nearest samples have been painted. */
     PostMessageW(window_handle(), WM_MOUSEMOVE, 0, MAKELONG(5, 5));
-    test_transform_set_mode(ZOOM_FIT);
+    test_transform_set_mode(media_view(), ZOOM_FIT);
     ui_invalidate();
 
     int x0, y0, x1, y1;
@@ -258,7 +258,7 @@ static void t6_24_pan_reuses_cells(void)
     int cells0 = test_render_refine_cells();
 
     Frame* f = test_scene("media1200x600.ppm", 640, 480);
-    test_transform_set_mode(ZOOM_FIT);                   /* 8/15 */
+    test_transform_set_mode(media_view(), ZOOM_FIT);                   /* 8/15 */
     test_press(CMD_ZOOM_IN, 1);                          /* 44/75 -> 704x352 */
 
     MediaRect view = test_display_rect();
@@ -275,7 +275,7 @@ static void t6_24_pan_reuses_cells(void)
 
     Frame* g0 = test_frame_capture();
 
-    transform_pan(100, 0);                          /* the media slides right */
+    transform_pan(media_view(), 100, 0);                          /* the media slides right */
     ui_invalidate();
 
     MediaRect after = test_display_rect();
@@ -346,7 +346,7 @@ static void t6_24_pan_reuses_cells(void)
 static void t6_25_cache_follows_visible_rect(void)
 {
     Frame* f = test_scene("media1200x600.ppm", 640, 480);
-    test_transform_set_mode(ZOOM_FIT);
+    test_transform_set_mode(media_view(), ZOOM_FIT);
     test_press(CMD_ZOOM_IN, 1);                          /* 44/75 -> 704x352 */
 
     MediaRect view = test_display_rect();
@@ -364,7 +364,7 @@ static void t6_25_cache_follows_visible_rect(void)
     expect(visible < view.dw * view.dh,
            "the 704x352 view is not clipped by the area, so this test proves nothing");
 
-    transform_pan(100, 0);                          /* part of the media leaves */
+    transform_pan(media_view(), 100, 0);                          /* part of the media leaves */
     ui_invalidate();
     test_media_display_rect(&x0, &y0, &x1, &y1);
     MediaRect after = test_display_rect();
@@ -380,7 +380,7 @@ static void t6_25_cache_follows_visible_rect(void)
     /* The cells that scrolled off screen are gone: coming back samples them again. */
     Frame* g = test_frame_capture();
     int before = test_render_refine_cells();
-    transform_pan(-100, 0);
+    transform_pan(media_view(), -100, 0);
     ui_invalidate();
     int again = test_render_refine_cells() - before;
     expect(again == forgotten * rows,
@@ -411,7 +411,7 @@ static void t6_32_empty_area_cancels_refinement(void)
     config_set("control-bar-visibility", "always");
 
     Frame* f = test_scene("media1200x600.ppm", 640, 480);
-    test_transform_set_mode(ZOOM_FIT);                      /* 640x320 in the area */
+    test_transform_set_mode(media_view(), ZOOM_FIT);                      /* 640x320 in the area */
     ui_invalidate();
 
     int x0, y0, x1, y1;
@@ -453,7 +453,7 @@ static void t6_33_refine_clipped_to_the_buffer(void)
 
     /* Queue input so the 640x320 pass stops with its rows still outstanding. */
     PostMessageW(window_handle(), WM_MOUSEMOVE, 0, MAKELONG(5, 5));
-    test_transform_set_mode(ZOOM_FIT);
+    test_transform_set_mode(media_view(), ZOOM_FIT);
     ui_invalidate();
 
     int x0, y0, x1, y1;

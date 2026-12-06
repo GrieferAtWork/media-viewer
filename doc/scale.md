@@ -74,7 +74,8 @@ Media and background meet in that single write - nothing is painted first.
 ## Destination cells
 
 For a linear downsample the cells of the part of the view that is on screen are
-cached, so every cell is averaged once. A `CellGrid` is `grid_w x grid_h` BGRA
+cached, so every cell is averaged once. The cache and the pass that fills it live
+in `src/app/media_refine.c`. A `CellGrid` is `grid_w x grid_h` BGRA
 values plus one "exact" byte per cell, covering the destination rect
 `[x0, x0+grid_w) x [y0, y0+grid_h)` - the visible rect, so the cache is bounded by
 the window, not by the media. A grid is built only when the kernel is

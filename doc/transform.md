@@ -1,16 +1,26 @@
 # Zoom and pan (`src/app/transform.c`)
 
-Where the media sits on screen. One state, entirely in whole numbers:
+Where the media sits on screen. Every view is one object, entirely in whole
+numbers:
 
 ```c
-ZoomMode  g_mode;              /* ZOOM_FIT / ZOOM_FILL / ZOOM_HUNDRED / ZOOM_AUTO_FIT / ZOOM_CUSTOM */
-long long g_zn, g_zd;          /* the custom zoom, reduced                 */
-long long g_pan_x, g_pan_y;    /* device pixels off the area centre        */
-int       g_media_w, g_media_h;/* the media, in its own pixels             */
-int       g_area_w, g_area_h;  /* the area the media is fitted to            */
+typedef struct Transform {
+    ZoomMode  _mode;            /* ZOOM_FIT / ZOOM_FILL / ZOOM_HUNDRED / ZOOM_AUTO_FIT / ZOOM_CUSTOM */
+    long long _zn, _zd;         /* the custom zoom, reduced                  */
+    long long _pan_x, _pan_y;   /* device pixels off the area centre         */
+    int _media_w, _media_h;     /* the media, in its own pixels              */
+    int _area_w, _area_h;       /* the area the media is fitted to           */
+    int _paint_limit;           /* largest displayed side the handler can draw */
+} Transform;
 ```
 
-`transform_note_area(w, h)` sets that area. For a split-screen unit it is the
+The caller allocates the object (static, stack or heap) and initializes it with
+`transform_init()`. `media.c` owns the view of the media area and passes it to
+every transform call through `media_view()`; the `_` members are touched only
+inside `transform.c`. A caller can create as many views as it wants, each with
+its own zoom and pan.
+
+`transform_note_area(t, w, h)` sets that area. For a split-screen unit it is the
 **media pane**, not the whole media area (`doc/split.md`): Fit/Fill, the rails and
 `transform_rect()` all work in pane-local coordinates, and the composite
 translates the resulting rect by the pane's origin before drawing. An area of
@@ -32,7 +42,7 @@ an exact rational (`0.15` becomes `3/20`, not `0.14999999999999999`).
 | `ZOOM_FILL` | `max(area_w/media_w, area_h/media_h)` |
 | `ZOOM_HUNDRED` | `1/1` |
 | `ZOOM_AUTO_FIT` | `max(min(area_w/media_w, area_h/media_h), 1/1)` |
-| `ZOOM_CUSTOM` | `g_zn / g_zd` (set by `+`, `-` or the wheel) |
+| `ZOOM_CUSTOM` | `_zn / _zd` (set by `+`, `-` or the wheel) |
 
 Fit/Fill are recomputed from the area every time it is queried, so resizing the
 window changes them automatically. Auto-fit is Fit capped at `1/1`: the whole
@@ -55,7 +65,7 @@ Two limits keep the arithmetic exact:
   255) would no longer sum inside 64 bits. `1<<27` is the largest side for which
   `255 * side * side` still fits.
 
-`transform_note_media(w, h, paint_limit)` sets the largest displayed side the
+`transform_note_media(t, w, h, paint_limit)` sets the largest displayed side the
 handler showing the media can produce: `DISPLAY_LIMIT` for a handler sampling
 resident pixels, its rasterizer's range for one that rasterizes on demand (svg:
 `SVG_RASTERIZER_RANGE`, 1<<20, because nanosvg's fixed point counts 1024ths of a
@@ -106,8 +116,8 @@ simply off screen.
   scroll) applies one step per notch, in one repaint. The wheel zooms only an item
   the composite can draw - decoded pixels or vector geometry - so a text item and
   an item still loading are unaffected.
-- **`transform_zoom_ratio(num, den)`** multiplies the zoom by `num/den`: no step,
-  no anchor, the media centre stays put. **`transform_zoom_ratio_about(x, y, num,
+- **`transform_zoom_ratio(t, num, den)`** multiplies the zoom by `num/den`: no step,
+  no anchor, the media centre stays put. **`transform_zoom_ratio_about(t, x, y, num,
   den)`** applies the same factor held about the client point `(x, y)`, using the
   same anchor arithmetic as the wheel. These are the continuous zoom of a touchpad
   pinch (`doc/touchpad.md`); a factor of 1 leaves the mode alone and the rails and
@@ -119,7 +129,7 @@ simply off screen.
   media right. A drag instead moves the media with the pointer; the press takes mouse capture, so
 it keeps working while the pointer is outside the window.
 
-`transform_reset()` runs when a *different* file becomes the item: it restores the
+`transform_reset(t)` runs when a *different* file becomes the item: it restores the
 configured default zoom and clears the pan. A preview promoted to the full media
 keeps its view, as does a resize.
 
@@ -137,4 +147,5 @@ that many zoom steps · T6.28 a clamped drag stops at the area edge · T6.29 an
 anchored zoom keeps the media inside the area · T6.30 the pan step stays a positive
 `int` at the largest zoom · T6.31 the zoom percentage is exact and capped at
 `INT_MAX` · T6.34 a zoom factor is multiplied in exactly, not as a step · T6.40
-auto-fit shows a media whole and never upscales it.
+auto-fit shows a media whole and never upscales it · T6.42 two views created by
+the caller keep separate zoom, pan and mode.

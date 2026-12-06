@@ -307,8 +307,8 @@ static void t7_6_zoom_cycle(void)
     window_get_client_size(&cw, &ch);
     int area_h = ui_bar_band_top(ch);
 
-    expect(transform_mode() == ZOOM_HUNDRED,
-           "the harness pins the zoom to 100%%, the model says %d", transform_mode());
+    expect(transform_mode(media_view()) == ZOOM_HUNDRED,
+           "the harness pins the zoom to 100%%, the model says %d", transform_mode(media_view()));
     expect(test_ui_bar_control_shown(SLOT_ZOOMFIT), "the zoom control is missing from the bar");
 
     char* label = p7_control_text(SLOT_ZOOMFIT);
@@ -316,7 +316,7 @@ static void t7_6_zoom_cycle(void)
     free(label);
 
     test_ui_click_button(ui_bar_control(SLOT_ZOOMFIT));
-    expect(transform_mode() == ZOOM_FIT, "the zoom button cycled to %d, expected Fit", transform_mode());
+    expect(transform_mode(media_view()) == ZOOM_FIT, "the zoom button cycled to %d, expected Fit", transform_mode(media_view()));
     int x0, y0, x1, y1;
     test_media_display_rect(&x0, &y0, &x1, &y1);
     expect(x1 - x0 == cw && y1 - y0 < area_h,
@@ -328,13 +328,13 @@ static void t7_6_zoom_cycle(void)
     free(label);
 
     test_ui_click_button(ui_bar_control(SLOT_ZOOMFIT));
-    expect(transform_mode() == ZOOM_FILL, "the second press gives %d, expected Fill", transform_mode());
+    expect(transform_mode(media_view()) == ZOOM_FILL, "the second press gives %d, expected Fill", transform_mode(media_view()));
     label = p7_control_text(SLOT_ZOOMFIT);
     expect(strcmp(label, "Fill") == 0, "the zoom button reads \"%s\" in Fill mode", label);
     free(label);
 
     test_ui_click_button(ui_bar_control(SLOT_ZOOMFIT));
-    expect(transform_mode() == ZOOM_HUNDRED, "the third press returns to 100%%, got %d", transform_mode());
+    expect(transform_mode(media_view()) == ZOOM_HUNDRED, "the third press returns to 100%%, got %d", transform_mode(media_view()));
     label = p7_control_text(SLOT_ZOOMFIT);
     expect(strcmp(label, "100%") == 0, "the zoom button reads \"%s\" back at 100%%", label);
     free(label);
@@ -344,18 +344,18 @@ static void t7_6_zoom_cycle(void)
     test_ui_send_key('O');
     expect(test_input_command_exec_count(CMD_ZOOM_CYCLE) == cycle_before + 1,
            "O did not dispatch the zoom-cycle command");
-    expect(transform_mode() == ZOOM_FIT, "O ends in mode %d, expected Fit", transform_mode());
+    expect(transform_mode(media_view()) == ZOOM_FIT, "O ends in mode %d, expected Fit", transform_mode(media_view()));
 
     /* The +/- buttons on the bar move the zoom the same way the keys do. */
     config_set("zoom-step", "0.5");
-    transform_reset();
+    transform_reset(media_view());
     ui_invalidate();
     long long n, d;
     test_ui_click_button(ui_bar_control(SLOT_ZOOMIN));
-    transform_zoom_rational(&n, &d);
+    transform_zoom_rational(media_view(), &n, &d);
     expect(n == 3 && d == 2, "the + button gives %lld/%lld, expected 3/2", n, d);
     test_ui_click_button(ui_bar_control(SLOT_ZOOMOUT));
-    transform_zoom_rational(&n, &d);
+    transform_zoom_rational(media_view(), &n, &d);
     expect(n == 1 && d == 1, "the - button returns to %lld/%lld, expected 1/1", n, d);
 
     test_close_scene(f);
@@ -373,7 +373,7 @@ static void t7_7_WASD_pan(void)
     expect(x0 == 50 && y0 == 75, "the 100x50 media starts at (%d,%d), expected (50,75)", x0, y0);
 
     int step_x, step_y;
-    transform_pan_delta(&step_x, &step_y);
+    transform_pan_delta(media_view(), &step_x, &step_y);
     expect(step_x == 10 && step_y == 5,
            "the pan step is (%d,%d), expected 10x5 (zoom-step 0.1 of 100x50)", step_x, step_y);
 
@@ -475,25 +475,25 @@ static void t7_9_wheel_zoom_direction(void)
     Frame* f = test_scene("media100x50.ppm", 400, 400);
 
     long long n, d;
-    transform_zoom_rational(&n, &d);
+    transform_zoom_rational(media_view(), &n, &d);
     expect(n == 1 && d == 1, "the wheel test starts at %lld/%lld, expected 1/1", n, d);
 
     /* Up = zoom in, about the cursor. The cursor sits on the media centre, so
        the picture stays centred while it grows. */
     test_ui_mouse_wheel(200, 200, +120);
     ui_invalidate();
-    transform_zoom_rational(&n, &d);
+    transform_zoom_rational(media_view(), &n, &d);
     expect(n == 3 && d == 2, "one notch up gives %lld/%lld, expected 3/2", n, d);
 
     test_ui_mouse_wheel(200, 200, -120);
     ui_invalidate();
-    transform_zoom_rational(&n, &d);
+    transform_zoom_rational(media_view(), &n, &d);
     expect(n == 1 && d == 1, "one notch down gives %lld/%lld, expected 1/1", n, d);
 
     /* Several notches in one message are several steps. */
     test_ui_mouse_wheel(200, 200, 2 * 120);
     ui_invalidate();
-    transform_zoom_rational(&n, &d);
+    transform_zoom_rational(media_view(), &n, &d);
     expect(n == 9 && d == 4, "two notches at once give %lld/%lld, expected 9/4", n, d);
 
     int x0, y0, x1, y1;
@@ -563,7 +563,7 @@ static void t7_12_bindings_config_live(void)
            "the unbound + key still zooms (%d commands)",
            test_input_command_exec_count(CMD_ZOOM_IN) - zoom_before);
     long long n, d;
-    transform_zoom_rational(&n, &d);
+    transform_zoom_rational(media_view(), &n, &d);
     expect(n == 1 && d == 1, "the unbound key changed the zoom to %lld/%lld", n, d);
 
     expect(config_set("bind-zoom-in", "j"), "binding bind-zoom-in to 'j' was rejected");
@@ -571,7 +571,7 @@ static void t7_12_bindings_config_live(void)
     test_ui_send_key('J');
     expect(test_input_command_exec_count(CMD_ZOOM_IN) == zoom_before + 1,
            "the newly bound 'j' did not zoom in");
-    transform_zoom_rational(&n, &d);
+    transform_zoom_rational(media_view(), &n, &d);
     expect(n == 11 && d == 10, "'j' zooms by %lld/%lld, expected 11/10 (zoom-step 0.1)", n, d);
 
     /* Rebinding the pan keys moves the media through the new key. */
@@ -661,8 +661,8 @@ static void t7_49_zoom_button_reads_auto_fit(void)
     Frame* f = test_scene("media100x50.ppm", 400, 400);
     ui_invalidate();
 
-    expect(transform_mode() == ZOOM_AUTO_FIT, "default-zoom=auto-fit left the mode at %d",
-           (int)transform_mode());
+    expect(transform_mode(media_view()) == ZOOM_AUTO_FIT, "default-zoom=auto-fit left the mode at %d",
+           (int)transform_mode(media_view()));
 
     char* label = p7_control_text(SLOT_ZOOMFIT);
     expect(strcmp(label, "Auto-fit") == 0, "the zoom button reads \"%s\" in auto-fit mode", label);
@@ -672,11 +672,11 @@ static void t7_49_zoom_button_reads_auto_fit(void)
        cycle never returns to auto-fit. */
     for (int i = 0; i < 4; ++i) {
         test_ui_click_button(ui_bar_control(SLOT_ZOOMFIT));
-        expect(transform_mode() != ZOOM_AUTO_FIT,
+        expect(transform_mode(media_view()) != ZOOM_AUTO_FIT,
              "the zoom cycle stepped back into auto-fit after %d press(es)", i + 1);
     }
-    expect(transform_mode() == ZOOM_FIT, "four presses end the cycle at %d, expected Fit",
-           transform_mode());
+    expect(transform_mode(media_view()) == ZOOM_FIT, "four presses end the cycle at %d, expected Fit",
+           transform_mode(media_view()));
 
     label = p7_control_text(SLOT_ZOOMFIT);
     expect(strcmp(label, "Fit") == 0, "after the cycle the zoom button reads \"%s\"", label);
