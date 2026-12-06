@@ -70,9 +70,11 @@ Artifacts: `build\selftest\` (fixtures in `build\selftest\media\`, failure dumps
 `fail-<ID>.png`).
 
 `build.bat` runs `src\tools\icon-generator\icon-generator.exe`, which regenerates
-the `.ico` files in `tools\icon-generator\icons` when stale; `src\app\res.rc`
-embeds them into the exe (`doc/icons.md`). Every module that owns process-lifetime
-memory has a `*_shutdown()`, called by `shutdown_all()` before exit.
+the `.ico` files in `tools\icon-generator\icons` when stale — each of them
+alongside a same-named `.png` showing one cell per embedded size; `src\app\res.rc`
+embeds the `.ico` files into the exe (`doc/icons.md`). Every module that owns
+process-lifetime memory has a `*_shutdown()`, called by `shutdown_all()` before
+exit.
 
 ## Tests
 

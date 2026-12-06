@@ -12,6 +12,9 @@
      ladder (16,24,32,48,64 plus the master); --preview writes preview.png.
      Without --sizes, command glyphs use the default ladder and the app icon its
      own up to 256 px. The command list mirrors the labels in src/app/ui_menu.c.
+
+     Every .ico is written together with a .png of the same stem: one cell per
+     embedded size, side by side on a checkerboard.
 */
 
 #include <stdio.h>
@@ -810,20 +813,79 @@ static bool write_ico(const char* path, const Glyph* g, const int* sizes, int ns
     return true;
 }
 
+/* ---------------------------------------------------------------------------
+    PNG previews: each .ico gets a sibling .png with one cell per embedded size
+    on a checkerboard, so the glyphs can be inspected as plain images.
+    --------------------------------------------------------------------------- */
+
+#define PREVIEW_PAD 12   /* clear margin around every rendered cell */
+
+static void fill_checker(unsigned char* buf, int W, int H)
+{
+    for (int y = 0; y < H; ++y)
+        for (int x = 0; x < W; ++x) {
+            size_t o = ((size_t)y * (size_t)W + (size_t)x) * 4;
+            unsigned char v = (((x >> 3) ^ (y >> 3)) & 1) ? 18 : 34;
+            buf[o] = buf[o+1] = buf[o+2] = v;
+            buf[o+3] = 255;
+        }
+}
+
+/* Alpha-composites a size x size RGBA image into an opaque RGBA buffer. */
+static void blit_rgba(unsigned char* dst, int W, int ox, int oy,
+                      const unsigned char* src, int size)
+{
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            size_t d = ((size_t)(oy + y) * (size_t)W + (size_t)(ox + x)) * 4;
+            size_t s = ((size_t)y * (size_t)size + (size_t)x) * 4;
+            double a = src[s + 3] / 255.0;
+            dst[d]   = (unsigned char)(dst[d]   * (1.0 - a) + src[s]   * a + 0.5);
+            dst[d+1] = (unsigned char)(dst[d+1] * (1.0 - a) + src[s+1] * a + 0.5);
+            dst[d+2] = (unsigned char)(dst[d+2] * (1.0 - a) + src[s+2] * a + 0.5);
+        }
+    }
+}
+
+static bool write_icon_png(const char* path, const Glyph* g, const int* sizes, int ns)
+{
+    int max = 0, W = 2 * PREVIEW_PAD, H = 2 * PREVIEW_PAD;
+    for (int k = 0; k < ns; ++k) {
+        if (sizes[k] > max) max = sizes[k];
+        W += sizes[k] + 2 * PREVIEW_PAD;
+        if (sizes[k] + 2 * PREVIEW_PAD > H) H = sizes[k] + 2 * PREVIEW_PAD;
+    }
+
+    unsigned char* sheet = (unsigned char*)malloc((size_t)W * H * 4);
+    unsigned char* rgba  = (unsigned char*)malloc((size_t)max * max * 4);
+    if (!sheet || !rgba) { free(sheet); free(rgba); return false; }
+
+    fill_checker(sheet, W, H);
+
+    int x = PREVIEW_PAD;
+    for (int k = 0; k < ns; ++k) {
+        int n = sizes[k];
+        render_glyph(g, n, rgba);
+        blit_rgba(sheet, W, x, (H - n) / 2, rgba, n);
+        x += n + 2 * PREVIEW_PAD;
+    }
+
+    bool ok = stbi_write_png(path, W, H, 4, sheet, W * 4);
+    free(sheet); free(rgba);
+    return ok;
+}
+
 static void write_sheet(const char* outdir, int size)
 {
     int cols = 5;
     int rows = (ICON_COUNT + cols - 1) / cols;
-    int cell = size + 24;
+    int cell = size + 2 * PREVIEW_PAD;
     int W = cols * cell, H = rows * cell;
 
     unsigned char* sheet = (unsigned char*)malloc((size_t)W * H * 4);
     if (!sheet) return;
 
-    for (int i = 0; i < W * H; ++i) {
-        sheet[i*4 + 0] = 18; sheet[i*4 + 1] = 20; sheet[i*4 + 2] = 24;
-        sheet[i*4 + 3] = 255;
-    }
+    fill_checker(sheet, W, H);
 
     for (int i = 0; i < ICON_COUNT; ++i) {
         Glyph g; memset(&g, 0, sizeof(g));
@@ -833,18 +895,9 @@ static void write_sheet(const char* outdir, int size)
         if (!rgba) break;
         render_glyph(&g, size, rgba);
 
-        int cx = (i % cols) * cell + 12;
-        int cy = (i / cols) * cell + 12;
-        for (int y = 0; y < size; ++y) {
-            for (int x = 0; x < size; ++x) {
-                size_t s = ((size_t)(cy + y) * (size_t)W + (size_t)(cx + x)) * 4;
-                size_t m = ((size_t)y * (size_t)size + (size_t)x) * 4;
-                double a = rgba[m + 3] / 255.0;
-                sheet[s + 0] = (unsigned char)(sheet[s + 0] * (1 - a) + rgba[m + 0] * a + 0.5);
-                sheet[s + 1] = (unsigned char)(sheet[s + 1] * (1 - a) + rgba[m + 1] * a + 0.5);
-                sheet[s + 2] = (unsigned char)(sheet[s + 2] * (1 - a) + rgba[m + 2] * a + 0.5);
-            }
-        }
+        int cx = (i % cols) * cell + PREVIEW_PAD;
+        int cy = (i / cols) * cell + PREVIEW_PAD;
+        blit_rgba(sheet, W, cx, cy, rgba, size);
         free(rgba);
     }
 
@@ -934,15 +987,17 @@ int main(int argc, char** argv)
         char* path = (char*)malloc(strlen(outdir) + strlen(ICONS[i].name) + 6);
         if (!path) { free(sizes); return 1; }
         sprintf(path, "%s\\%s.ico", outdir, ICONS[i].name);
-        if (!write_ico(path, &g, isz, in)) {
+        printf("  %-18s %s", ICONS[i].label, path);
+        for (int k = 0; k < in; ++k) printf(" %d", isz[k]);
+
+        sprintf(path, "%s\\%s.png", outdir, ICONS[i].name);
+        if (!write_icon_png(path, &g, isz, in)) {
             fprintf(stderr, "icon-generator: could not write %s\n", path);
             free(path);
             free(sizes);
             return 1;
         }
-        printf("  %-18s %s", ICONS[i].label, path);
-        for (int k = 0; k < in; ++k) printf(" %d", isz[k]);
-        printf("\n");
+        printf("  png: %s\n", path);
         free(path);
     }
 

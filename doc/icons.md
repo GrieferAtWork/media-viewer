@@ -13,6 +13,9 @@ have no glyph and no id. `src/app/icons.c` maps each `Command` to its id, and
 (`LookupIconIdFromDirectoryEx`) and keeps it per command — the resource data is part of
 the executable image and is used in place.
 
+The generator writes a `.png` next to every `.ico`: its embedded sizes side by side on
+a checkerboard (`tools\icon-generator\icons`, not embedded).
+
 ## Directional glyphs
 
 Glyphs whose command has a direction (`cmd-pan-*`, `cmd-seek-*`) come from one
