@@ -1,3 +1,6 @@
+#include "definc.h"
+//
+
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -78,6 +81,8 @@ static int run_selftest(int list, int phase, const char* only)
 
         shutdown_all();
 
+        malloc(42); // Dummy leak to show detection works (remove)
+
         /* Validate the heap *inside* the guard: CRT cleanup after main()
            returns would otherwise turn corruption into an unhandled
            STATUS_HEAP_CORRUPTION the harness cannot report. */
@@ -85,6 +90,11 @@ static int run_selftest(int list, int phase, const char* only)
             fprintf(stderr, "[heap] corruption detected at the end of the self-test\n");
             fflush(stderr);
             rc = 4;
+        }
+        if (!debug_dump_leaks()) {
+            fprintf(stderr, "[heap] memory leaks detected at the end of the self-test\n");
+            fflush(stderr);
+            rc = 5;
         }
     }
     __except (exception_filter(GetExceptionCode())) {

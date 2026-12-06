@@ -1,6 +1,9 @@
 #ifndef APP_CLOCK_H
 #define APP_CLOCK_H
 
+#include "definc.h"
+//
+
 /* --------------------------------------------------------------------------
    clock.c - the media clock.
 

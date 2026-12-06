@@ -1,6 +1,9 @@
 #ifndef APP_INPUT_H
 #define APP_INPUT_H
 
+#include "definc.h"
+//
+
 #include <windows.h>
 
 /* --------------------------------------------------------------------------

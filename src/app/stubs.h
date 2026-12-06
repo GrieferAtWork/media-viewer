@@ -1,6 +1,9 @@
 #ifndef APP_STUBS_H
 #define APP_STUBS_H
 
+#include "definc.h"
+//
+
 /* --------------------------------------------------------------------------
    stubs.c - external side effects, routed through a single indirection so
    the self-test binary can record them instead of performing them.

@@ -1,6 +1,9 @@
 #ifndef APP_UTIL_H
 #define APP_UTIL_H
 
+#include "definc.h"
+//
+
 #include <windows.h>
 #include <stddef.h>
 #include <stdarg.h>
@@ -8,6 +11,8 @@
 /* --------------------------------------------------------------------------
    util.c - dynamic buffers and heap-allocated strings.
    No fixed-size path/string buffers anywhere in the project.
+   Every allocation carries the file/line it came from, so a leak reported by
+   the debug CRT points at the call site rather than at this helper.
    -------------------------------------------------------------------------- */
 
 typedef struct Buf {
@@ -17,27 +22,43 @@ typedef struct Buf {
 } Buf;
 
 void  buf_init(Buf* b);
-int   buf_reserve(Buf* b, size_t needed);   /* 0 on allocation failure */
-void  buf_append(Buf* b, const void* src, size_t n);
-void  buf_append_str(Buf* b, const char* s);
-char* buf_take(Buf* b);   /* NUL-terminated heap string; caller owns it */
+int   buf_reserve_dbg(Buf* b, size_t needed LEAK_DBG__PARAMS); /* 0 on allocation failure */
+#define buf_reserve(b, needed) buf_reserve_dbg(b, needed LEAK_DBG__HERE)
+void  buf_append_dbg(Buf* b, const void* src, size_t n LEAK_DBG__PARAMS);
+#define buf_append(b, src, n) buf_append_dbg(b, src, n LEAK_DBG__HERE)
+void  buf_append_str_dbg(Buf* b, const char* s LEAK_DBG__PARAMS);
+#define buf_append_str(b, s) buf_append_str_dbg(b, s LEAK_DBG__HERE)
+char* buf_take_dbg(Buf* b LEAK_DBG__PARAMS); /* NUL-terminated heap string; caller owns it */
+#define buf_take(b) buf_take_dbg(b LEAK_DBG__HERE)
 void  buf_free(Buf* b);
 
-char* heap_strdup(const char* s);
-char* heap_dup_n(const char* s, size_t n);
-char* heap_dup_w(const wchar_t* s);        /* wide -> UTF-8, heap allocated */
-wchar_t* wide_from_utf8(const char* s);    /* UTF-8 -> wide, heap allocated */
-char* heap_format(const char* fmt, ...);
-char* heap_format_v(const char* fmt, va_list ap);   /* never truncates */
+char* heap_strdup_dbg(const char* s LEAK_DBG__PARAMS);
+#define heap_strdup(s) heap_strdup_dbg(s LEAK_DBG__HERE)
+char* heap_dup_n_dbg(const char* s, size_t n LEAK_DBG__PARAMS);
+#define heap_dup_n(s, n) heap_dup_n_dbg(s, n LEAK_DBG__HERE)
+char* heap_dup_w_dbg(const wchar_t* s LEAK_DBG__PARAMS); /* wide -> UTF-8, heap allocated */
+#define heap_dup_w(s) heap_dup_w_dbg(s LEAK_DBG__HERE)
+wchar_t* wide_from_utf8_dbg(const char* s LEAK_DBG__PARAMS); /* UTF-8 -> wide, heap allocated */
+#define wide_from_utf8(s) wide_from_utf8_dbg(s LEAK_DBG__HERE)
+char* heap_format_dbg(LEAK_DBG_PARAMS_ const char* fmt, ...); /* file/line first: va_start still
+                                                                 anchors on fmt */
+#define heap_format(fmt, ...) heap_format_dbg(LEAK_DBG_HERE_ fmt, __VA_ARGS__)
+char* heap_format_v_dbg(LEAK_DBG_PARAMS_ const char* fmt, va_list ap); /* never truncates */
+#define heap_format_v(fmt, ap) heap_format_dbg(LEAK_DBG_HERE_ fmt, ap)
 
-char* heap_join_path(const char* a, const char* b);
-char* heap_parent_dir(const char* path);          /* parent of a file/dir path */
-char* heap_module_dir(void);               /* directory of image-viewer.exe */
+char* heap_join_path_dbg(const char* a, const char* b_part LEAK_DBG__PARAMS);
+#define heap_join_path(a, b) heap_join_path_dbg(a, b LEAK_DBG__HERE)
+char* heap_parent_dir_dbg(const char* path LEAK_DBG__PARAMS); /* parent of a file/dir path */
+#define heap_parent_dir(p) heap_parent_dir_dbg(p LEAK_DBG__HERE)
+char* heap_module_dir_dbg(LEAK_DBG_PARAMS); /* directory of image-viewer.exe */
+#define heap_module_dir() heap_module_dir_dbg(LEAK_DBG_HERE)
 
-char* heap_read_file(const char* path, size_t* out_len);   /* NULL on failure;
-                                                            an empty file reads
-                                                            as "" (not an error) */
-char* heap_read_file_head(const char* path, size_t max_bytes, size_t* out_len);
+char* heap_read_file_dbg(const char* path, size_t* out_len LEAK_DBG__PARAMS); /* NULL on failure;
+                                                                                 an empty file reads
+                                                                                 as "" (not an error) */
+#define heap_read_file(p, out_len) heap_read_file_dbg(p, out_len LEAK_DBG__HERE)
+char* heap_read_file_head_dbg(const char* path, size_t max_bytes, size_t* out_len LEAK_DBG__PARAMS);
+#define heap_read_file_head(p, max, out_len) heap_read_file_head_dbg(p, max, out_len LEAK_DBG__HERE)
 int   heap_write_file(const char* path, const void* data, size_t len);
 
 /* PNG dump helper (stb_image_write). rgba is w*h*4 bytes. */
@@ -51,7 +72,8 @@ int write_jpg_rgb(const char* path, int w, int h, const unsigned char* rgb, int 
    shared global. util_set_error/util_last_error is the shared "last error"
    sink; util_shutdown releases it.
    -------------------------------------------------------------------------- */
-void        error_set(char** slot, const char* fmt, ...);
+void        error_set_dbg(LEAK_DBG_PARAMS_ char** slot, const char* fmt, ...);
+#define error_set(slot, ...) error_set_dbg(LEAK_DBG_HERE_ slot, __VA_ARGS__)
 void        error_clear(char** slot);
 const char* error_get(const char* slot);
 
@@ -71,8 +93,12 @@ void debug_runtime_setup(void);
 #ifdef _DEBUG
 /* Returns 1 if the CRT heap is consistent, 0 if it is damaged. */
 int  debug_heap_check(void);
+
+/* Returns 1 if there were leaks, 0 if everything was OK. */
+int  debug_dump_leaks(void);
 #else
 #define debug_heap_check()     1
+#define debug_dump_leaks()     1
 #endif
 
 /* DPI-aware pixel sizing helper: logical (96dpi) value -> device pixels. */

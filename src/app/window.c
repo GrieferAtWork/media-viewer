@@ -1,3 +1,6 @@
+#include "definc.h"
+//
+
 #include "window.h"
 #include "render.h"
 #include "ui_bar.h"

@@ -1,3 +1,6 @@
+#include "../definc.h"
+//
+
 #include "test_core.h"
 #include "../util.h"
 #include "../window.h"

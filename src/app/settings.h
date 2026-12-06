@@ -1,6 +1,9 @@
 #ifndef APP_SETTINGS_H
 #define APP_SETTINGS_H
 
+#include "definc.h"
+//
+
 /* --------------------------------------------------------------------------
    settings.c - every tunable the UI reads, in one place.
 

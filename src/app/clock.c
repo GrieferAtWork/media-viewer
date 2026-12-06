@@ -1,3 +1,6 @@
+#include "definc.h"
+//
+
 #include "clock.h"
 
 #include <windows.h>

@@ -1,6 +1,9 @@
 #ifndef APP_UI_BAR_H
 #define APP_UI_BAR_H
 
+#include "definc.h"
+//
+
 #include <windows.h>
 
 /* --------------------------------------------------------------------------

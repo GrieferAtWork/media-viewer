@@ -1,3 +1,6 @@
+#include "definc.h"
+//
+
 #include "input.h"
 #include "settings.h"
 #include "util.h"

@@ -1,3 +1,6 @@
+#include "definc.h"
+//
+
 #include "stubs.h"
 
 #include <windows.h>

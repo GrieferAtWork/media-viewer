@@ -1,3 +1,6 @@
+#include "../definc.h"
+//
+
 #include "fixtures.h"
 #include "test_core.h"
 

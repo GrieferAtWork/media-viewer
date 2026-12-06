@@ -1,3 +1,6 @@
+#include "definc.h"
+//
+
 #include "ui_bar.h"
 
 #include <string.h>

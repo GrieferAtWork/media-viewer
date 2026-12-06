@@ -1,3 +1,6 @@
+#include "definc.h"
+//
+
 #include "render.h"
 
 #include <string.h>

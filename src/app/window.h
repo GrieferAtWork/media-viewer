@@ -1,6 +1,9 @@
 #ifndef APP_WINDOW_H
 #define APP_WINDOW_H
 
+#include "definc.h"
+//
+
 #include <windows.h>
 
 /* --------------------------------------------------------------------------

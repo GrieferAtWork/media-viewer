@@ -1,6 +1,9 @@
 #ifndef APP_RENDER_H
 #define APP_RENDER_H
 
+#include "definc.h"
+//
+
 #include <windows.h>
 #include "settings.h"
 
