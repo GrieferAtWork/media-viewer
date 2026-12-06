@@ -257,7 +257,7 @@ bool render_init(Render* r)
 
 void render_fini(Render* r)
 {
-    render_clear_display(r);
+    split_fini(&r->_pipeline);
     destroy_buffer(r);
 
     if (r->_text_font) { DeleteObject(r->_text_font); r->_text_font = NULL; r->_text_font_size = 0; }

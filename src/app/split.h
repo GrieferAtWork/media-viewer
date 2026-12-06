@@ -50,6 +50,7 @@ typedef struct MediaSplit {
 /* Prepare the pipeline the caller supplies: empty, reading from `order` and
    painting into `window`. All three arguments are required. */
 void split_init(MediaSplit* split, HWND window, ViewOrder* order);
+void split_fini(MediaSplit* split);
 
 /* Release everything a pipeline owns: the unit's media objects, both backdrops,
    the item and the two paths. The pipeline keeps its window and its order and can
