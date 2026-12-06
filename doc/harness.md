@@ -81,7 +81,8 @@ soon as the app itself starts calling it.
 | `src/app/tests/test_phase6_render.c` | Phase 6 (the resampling kernels, the single-pass composite, the scene a pan reuses) tests |
 | `src/app/tests/test_phase6_refine.c` | Phase 6 (the nearest-first paint, the row-by-row refinement, the destination-cell cache) tests |
 | `src/app/tests/test_phase7.c` | Phase 7 (which controls the bar has, when they are enabled, how they are laid out) tests |
-| `src/app/tests/test_phase7_input.c` | Phase 7 (clicks, the double-click, the band, the seek/volume bars, the play state, the two-finger touchpad maths) tests |
+| `src/app/tests/test_phase7_input.c` | Phase 7 (clicks, the double-click, the band, the seek/volume bars, the play state) tests |
+| `src/app/tests/test_phase7_touchpad.c` | Phase 7 (the two-finger pad gestures and the sessions they run through) tests |
 | `src/app/tests/test_phase7_menu.c` | Phase 7 (the right-click menu: its entries, which are greyed, what invoking one does) tests |
 | `src/app/tests/test_phase7_icons.c` | Phase 7 (the embedded command glyphs: size, ink, blending) tests |
 | `src/app/tests/test_phase8_play.c` | Phase 8 (animation playback: frame count, clock ticks, pause, looping, streamed residency, first-frame event, seek bar, transparency, non-seekable handles, pipe-fed stb decoding, autoplay, animated-vs-still) tests |

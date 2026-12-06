@@ -16,7 +16,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | 4.5 | T4.16 – T4.28 | the loader interface: open/load/first/next/seek/raster lifecycle, the thumbnail sink |
 | 5 | T5.1 – T5.15 | asynchronous loading: previews, the "Loading..." overlay and its shadow ink, keeping the previous media, cancellation on navigation, the title following a queued request, reentrancy |
 | 6 | T6.1 – T6.42 | zoom/pan as exact rationals, the resampling kernels, per-kind scale configs, checkerboard, refinement passes, capture/pan behaviour, one view object per caller |
-| 7 | T7.1 – T7.65 | the control bar, keyboard/mouse dispatch, the right-click menu, its command glyphs and the configurable trigger bindings |
+| 7 | T7.1 – T7.66 | the control bar, keyboard/mouse dispatch, the right-click menu, its command glyphs, the pad gestures and the configurable trigger bindings |
 | 8 | T8.1 – T8.77 | GIF, APNG and icon parsing and playback: geometry, frame and loop counts, frame order and delays, compositing, disposal, blending, transparency, interlacing, local palettes, GIF87a, malformed chunks, cancellation, streaming, the clock, seek bar, residency, non-seekable handles, forever-delay icon frames |
 | 9 | T9.1 – T9.9 | SVG: nanosvg parsing, the raster a paint asks for, zoom geometry of the raster, one scratch buffer per item, viewBox scaling, malformed files, wheel zoom, a window with no media area, the zoom cap the rasterizer imposes |
 | 10 | T10.1 – T10.19 | the Explorer view-order: pattern filtering, lazy growth and resolved flags, the closed order, deleted siblings, loop boundaries, "Show in Explorer", the enumeration thread's exit, neighbours while the order grows, a closed window stopping the enumeration; and the seed files: reading, writing, the file name, the `--vo-seed` and `--verbose` arguments, the session-end restart and the config saved with it |
@@ -105,6 +105,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T7.42 | a pinch keeps the fingers' midpoint fixed on the media |
 | T7.43 | the same spread anchored at the pad's left edge pans differently than at its right edge |
 | T7.44 | a burst of packets moves the view several times and paints once |
+| T7.66 | two gesture sessions seeded with different frames keep their own history: the frame that is no motion for one is a jump for the other |
 | T7.48 | the touchpad hook is closed by `WM_MOUSELEAVE`, reopened by a pointer move on the window, and closed again by the next leave |
 | T7.49 | with `default-zoom=auto-fit` the zoom button reads "Auto-fit"; pressing it lands on Fit and the cycle never returns to auto-fit |
 | T7.50 | press/release/double-click/release on a bar button dispatches on each release and never on a press (Zoom-in: 1/1 → 121/100); a control dropped from a narrow band answers nothing, double-click included |

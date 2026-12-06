@@ -3,7 +3,7 @@
 
 #include "input.h"
 #include "config.h"
-#include "touchpad_motion.h"
+#include "touchpad.h"
 #include "util.h"
 
 #include <string.h>
@@ -270,7 +270,7 @@ void input_handle_mouse_wheel(int x, int y, int delta)
 {
     /* While two fingers are on the pad, the pad owns the zoom: the wheel does
        nothing, not even accumulate. */
-    if (touchpad_motion_gesture_active()) return;
+    if (touchpad_motion_gesture_active(touchpad_motion())) return;
 
     g_cursor_x = x;
     g_cursor_y = y;

@@ -66,6 +66,7 @@ typedef struct TouchpadCtx {
 static TouchpadCtx* g_touchpad_ctx;
 static int g_touchpad_count, g_touchpad_cap;
 static bool g_hook_open = false;         /* the raw-input filter is registered */
+static TouchpadMotion g_motion;          /* the gesture session this hook owns */
 
 static bool caps_cover(const HIDP_VALUE_CAPS* c, USAGE page, USAGE usage)
 {
@@ -329,16 +330,20 @@ static void handle_touchpad_packet(RAWINPUT* ri)
     }
 
     if ((ULONG)c->input_count >= c->inputs_expected)
-        touchpad_motion_apply((size_t)c->input_count, c->inputs, c->max_x, c->max_y);
+        touchpad_motion_apply(&g_motion, (size_t)c->input_count, c->inputs,
+                              c->max_x, c->max_y);
 }
 
 /* The hook is live while the pointer is inside the window. The self-test
    harness drives a hidden window, so there the state is tracked but no filter
    is registered: pad reports can never reach a test. */
+TouchpadMotion* touchpad_motion(void) { return &g_motion; }
+
 bool touchpad_hook_open(HWND hwnd)
 {
     if (g_hook_open) return true;
     g_hook_open = true;
+    touchpad_motion_init(&g_motion);   /* a fresh session for this hook */
 
     if (selftest_mode() || !config()->touchpad_enabled) return true;
 
@@ -373,7 +378,7 @@ void touchpad_hook_close(void)
         g_touchpad_ctx[i].input_count     = 0;
         g_touchpad_ctx[i].inputs_expected = 0;
     }
-    touchpad_motion_reset();
+    touchpad_motion_reset(&g_motion);
 }
 
 bool test_touchpad_hook_is_open(void) { return g_hook_open; }
