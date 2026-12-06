@@ -1022,7 +1022,7 @@ static void t5_15_title_names_the_item(void)
 
     /* The media object is emptied, the pipeline is not: the title keeps naming
        the item. Only an empty pipeline shows the message the media area carries. */
-    media_clear(render_media());
+    test_media_clear(render_media());
     title = test_window_title();
     expect(strcmp(title, "huge.ppm") == 0,
            "the title reads \"%s\" while the pipeline holds huge.ppm", title);

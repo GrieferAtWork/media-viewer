@@ -268,7 +268,7 @@ static void t8_5_streaming_residency(void)
 {
     long long baseline;
 
-    media_clear(render_media());
+    test_media_clear(render_media());
     baseline = test_image_live_buffers();
     Frame* f = test_scene("anim4.gif", 400, 300);
     expect(test_anim_streaming(media_anim(render_media())), "a seekable animation on a streamable file is not streamed");
@@ -287,7 +287,7 @@ static void t8_5_streaming_residency(void)
 
     /* Full mode: every frame is its own buffer, and the count is the file's. */
     test_config_set_bool("stream-animations", false);
-    media_clear(render_media());
+    test_media_clear(render_media());
     baseline = test_image_live_buffers();
     f = test_scene("anim4.gif", 400, 300);
     expect(!test_anim_streaming(media_anim(render_media())), "stream-animations=false still streamed the file");
@@ -675,7 +675,7 @@ static void t8_9_non_seekable_fallback(void)
     expect(path, "the pipe stream could not be set up: %s", util_last_error());
     if (!path) return;
 
-    media_clear(render_media());
+    test_media_clear(render_media());
     long long baseline = test_image_live_buffers();
 
     Frame* f = test_open_scene(400, 300);

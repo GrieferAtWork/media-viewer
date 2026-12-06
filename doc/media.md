@@ -78,7 +78,7 @@ is NULL whenever the item's kind is not `KIND_TEXT`.
 | `media_poll(media)` | harvest published stages and delivered animation frames during the composite pass; true when the item changed |
 | `test_media_wait_loaded(media, ms)` | block until this item's decode is loaded, failed or abandoned |
 | `test_media_loading(media)` | true while its decode is pending or in flight |
-| `media_clear(media)` | retire the item: pixels, error, playback object, vector context and pane |
+| `test_media_clear(media)` | retire the item: pixels, error, playback object, vector context and pane. The clearing itself is `media_clear`, static to `media.c`; `media_destroy` and the stage harvest call it. |
 
 An item decodes exactly one file: `loader_thread_init(&loader, media, window, path)`
 copies the path into the loader and its thread runs that decode to a terminal state
@@ -99,7 +99,7 @@ When a stage is applied, an animated item gets its seek range (`0..frames-1`) an
 `anim_create(media, stage, display, start_playing)` makes the playback object that
 takes the stage's context (`doc/anim.md`). A stage from a raster handler carries no
 pixels: its context moves to `_vec_ctx` and its `info` size to `_vec_w`/`_vec_h`.
-`media_clear(media)` retires the playback object first: it owns the item's buffers
+`media_clear` retires the playback object first: it owns the item's buffers
 until the decode thread's reference goes, and the vector context is closed. The
 title bar is the pipeline's business, not the media object's (`doc/rendering.md`).
 

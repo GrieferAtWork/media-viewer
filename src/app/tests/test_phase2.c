@@ -551,9 +551,9 @@ static void t2_8_bar_visibility_modes(void)
     expect(ui_bar_height() > 0, "an animation has no control bar");
     test_frame_free(anim);
 
-    media_clear(render_media());
+    test_media_clear(render_media());
     ui_invalidate();
-    expect(!media_item_present(render_media()), "media_clear left the item on screen");
+    expect(!media_item_present(render_media()), "clearing the item left it on screen");
     expect(ui_bar_height() > 0, "with no media the bar disappeared");
 
     test_close_scene(NULL);
@@ -814,10 +814,10 @@ static void t2_17_title_names_the_item(void)
     /* The media object is emptied while the pipeline still holds the item: the
        title keeps naming that item. Only a pipeline with no item gives way to the
        placeholder message. */
-    media_clear(render_media());
+    test_media_clear(render_media());
     title = test_window_title();
     expect(strcmp(title, "empty.png") == 0,
-           "after media_clear(render_media()) the title reads \"%s\"", title);
+           "after test_media_clear(render_media()) the title reads \"%s\"", title);
     free(title);
 
     render_clear_display();

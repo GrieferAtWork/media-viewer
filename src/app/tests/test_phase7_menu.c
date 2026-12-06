@@ -317,7 +317,7 @@ static void t7_47_menu_entries_need_viewable_media(void)
     }
     expect(test_ui_bar_control_enabled(SLOT_ZOOMFIT), "the zoom button is disabled with media loaded");
 
-    media_clear(render_media());
+    test_media_clear(render_media());
     ui_invalidate();
 
     for (size_t i = 0; i < n; ++i) {
@@ -472,7 +472,7 @@ static void t7_52_menu_copy_filename(void)
     free(want);
 
     /* No media on screen: the entry stays, but is greyed and does nothing. */
-    media_clear(render_media());
+    test_media_clear(render_media());
     ui_invalidate();
     at = p7_menu_index_of(CMD_COPY_FILENAME);
     expect(at >= 0, "the menu lost the \"Copy filename\" entry");

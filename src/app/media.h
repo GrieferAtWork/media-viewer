@@ -77,8 +77,9 @@ bool test_media_loading(Media* media);
 /* true when the on-screen pixels came from an embedded preview, not the media. */
 bool test_media_displayed_is_preview(Media* media);
 
-/* Drop the current item (pixels, error text, button visibility). */
-void media_clear(Media* media);             // [lock]
+/* Retire everything the item holds: pixels, error text, pane, playback, vector
+   context. The object itself stays usable. */
+void test_media_clear(Media* media);          // [lock]
 
 /* The handles to the parts this item owns: the zoom/pan of its pane, its
    overlay, its decode thread, its text pane and its playback object. The

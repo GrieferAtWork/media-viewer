@@ -567,7 +567,7 @@ static void t4_13_open_externally_control(void)
 
     /* A decoded image has nothing to open: the control is not shown, and a
        hidden control cannot be clicked. */
-    media_clear(render_media());
+    test_media_clear(render_media());
     Frame* good = test_scene("seed8.png", 640, 480);
     expect(!test_ui_control_is_shown(test_media_open_button(media_overlay(render_media()))),
            "the Open Externally control is shown for a media item that decoded");
@@ -594,7 +594,7 @@ static void t4_14_stills_decode_without_a_dll(void)
                media_error_text(render_media()));
         free(path);
     }
-    media_clear(render_media());
+    test_media_clear(render_media());
 
     expect(GetModuleHandleW(L"avcodec-63.dll") == NULL, "avcodec was loaded while decoding still images");
     expect(GetModuleHandleW(L"avformat-63.dll") == NULL, "avformat was loaded while decoding still images");

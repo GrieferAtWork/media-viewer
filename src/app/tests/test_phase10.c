@@ -652,7 +652,7 @@ static void t10_17_empty_order_seeds_nothing(void)
     fixture_write_png("end-empty.png", 8, 8, 103);
 
     test_vo_clear(window_view_order());
-    media_clear(render_media());
+    test_media_clear(render_media());
     render_show(a);
     expect(test_media_wait_loaded(render_media(), 2000), "the media never finished loading");
     expect(render_poll(), "the loaded media was not applied");

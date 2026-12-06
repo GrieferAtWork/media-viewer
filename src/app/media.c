@@ -118,6 +118,52 @@ static Media* media_new(HWND window)
     return m;
 }
 
+/* Retire everything the item currently holds, leaving the object usable. Private
+   to media.c: the self-test suite reaches it through test_media_clear. */
+static void media_clear(Media* m)   // [lock]
+{
+    if (!m) return;
+    ++m->_content_gen;
+
+    AcquireSRWLockExclusive(&m->_anim_lock);
+    Anim* retired = m->_anim;
+    m->_anim = NULL;
+    ReleaseSRWLockExclusive(&m->_anim_lock);
+
+    if (retired) {
+        /* Playback owns the frame buffers of the item: the object frees them
+           once the decode thread has let go of it too. */
+        anim_retire(retired);
+        anim_release(retired);
+    }
+
+    /* A pane belongs to the item that filled it. */
+    if (m->_kind == KIND_TEXT) textview_fini(&m->_textview);
+
+    image_free(&m->_pixels);
+    image_free(&m->_vec_raster);
+    if (m->_vec_ctx) {
+        if (m->_handler) m->_handler->close(m->_vec_ctx);
+        m->_vec_ctx = NULL;
+    }
+    m->_vec_w = m->_vec_h = 0;
+    error_clear(&m->_error);
+    error_clear(&m->_path);
+    media_refine_release(&m->_refine);
+    m->_format = FMT_UNKNOWN;
+    m->_kind   = KIND_UNKNOWN;
+    m->_handler = NULL;
+    m->_frames  = 0;
+    m->_loops   = 0;
+    m->_preview = false;
+    m->_rect_x0 = m->_rect_y0 = m->_rect_x1 = m->_rect_y1 = 0;
+
+    media_overlay_hide_open_button(&m->_overlay);
+}
+
+/* Drop the current item: pixels, error text, pane, playback. */
+void test_media_clear(Media* media) { media_clear(media); }
+
 Media* media_create(HWND window, const char* path)
 {
     if (!window || !path || !path[0]) {
@@ -236,47 +282,6 @@ Anim* media_anim_ref(Media* m)   // [lock]
 }
 
 void media_scene_reset(Media* m) { if (m) m->_scene_valid = false; }
-
-void media_clear(Media* m)   // [lock]
-{
-    if (!m) return;
-    ++m->_content_gen;
-
-    AcquireSRWLockExclusive(&m->_anim_lock);
-    Anim* retired = m->_anim;
-    m->_anim = NULL;
-    ReleaseSRWLockExclusive(&m->_anim_lock);
-
-    if (retired) {
-        /* Playback owns the frame buffers of the item: the object frees them
-           once the decode thread has let go of it too. */
-        anim_retire(retired);
-        anim_release(retired);
-    }
-
-    /* A pane belongs to the item that filled it. */
-    if (m->_kind == KIND_TEXT) textview_fini(&m->_textview);
-
-    image_free(&m->_pixels);
-    image_free(&m->_vec_raster);
-    if (m->_vec_ctx) {
-        if (m->_handler) m->_handler->close(m->_vec_ctx);
-        m->_vec_ctx = NULL;
-    }
-    m->_vec_w = m->_vec_h = 0;
-    error_clear(&m->_error);
-    error_clear(&m->_path);
-    media_refine_release(&m->_refine);
-    m->_format = FMT_UNKNOWN;
-    m->_kind   = KIND_UNKNOWN;
-    m->_handler = NULL;
-    m->_frames  = 0;
-    m->_loops   = 0;
-    m->_preview = false;
-    m->_rect_x0 = m->_rect_y0 = m->_rect_x1 = m->_rect_y1 = 0;
-
-    media_overlay_hide_open_button(&m->_overlay);
-}
 
 /* The frame on screen is new: everything keyed on those pixels is stale. The
    composite that follows uses the fresh pixels. */
