@@ -9,7 +9,7 @@
 typedef struct Image {
     int            w;
     int            h;
-    unsigned char* rgba;              /* w*h*4 bytes, or NULL */
+    unsigned char* rgba;              /* [0..w * h * 4] [owned] the pixels; NULL when empty */
 } Image;
 
 void   image_init(Image* im);

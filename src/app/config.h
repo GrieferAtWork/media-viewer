@@ -64,7 +64,7 @@ typedef struct Config {
     unsigned char media_bg[3];        /* solid "media background" colour    */
     MediaBgMode media_bg_mode;        /* checkerboard (default) or solid    */
     bool media_bg_alias;              /* true: media_bg tracks display_bg   */
-    int checker_tile;                 /* [1..10000] logical px per tile     */
+    int checker_tile;                 /* logical px per tile: 1..10000        */
 
     int logical_w;                    /* default client width               */
     int logical_h;                    /* default client height              */
@@ -80,18 +80,18 @@ typedef struct Config {
     bool fullscreen_hides_bar;
     BarVisibility bar_visibility;     /* never / video+animation / always   */
     ZoomMode default_zoom;
-    double zoom_step;                 /* [0.01..10] fraction of the zoom per +/- */
+    double zoom_step;                 /* fraction of the zoom per +/-: 0.01..10 */
     bool autoplay;
     char* view_order_pattern;         /* [0..1] [owned] ';' separated wildcards */
     SplitLayout split_layout;
     char* split_text_pattern;         /* [0..1] [owned] wildcards a neighbour must
                                          match to be the description side of a unit */
-    double split_separator;           /* [0.0..1.0]: 0.0 = left/top, 1.0 = right/bottom */
+    double split_separator;           /* 0.0 = left/top, 1.0 = right/bottom   */
     bool watch_changes;
     bool remember_position;           /* remembers position *and* size        */
     bool window_position_known;       /* false: window-x/window-y are placeholders */
     int window_x;                     /* [valid_if(window_position_known)] outer window origin */
-    int window_y;                     /* [valid_if(window_position_known)] ... */
+    int window_y;                     /* [valid_if(window_position_known)] likewise */
     ScaleMethod upscale_image;
     ScaleMethod downscale_image;
     ScaleMethod upscale_animation;
@@ -107,8 +107,9 @@ typedef struct Config {
     bool preload_next;
     bool stream_animations;
     bool reopen_after_restart;        /* re-launch after the OS ends the session */
-    int  loader_worker_timeout_ms;    /* [1..3600000] how long a parked loader worker
-                                         waits for the next claim before it ends */
+    int  loader_worker_timeout_ms;    /* how long a parked loader worker waits
+                                         for the next claim before it ends:
+                                         1..3600000 ms                         */
     bool touchpad_enabled;            /* two-finger pad gestures are handled    */
     double touchpad_scale_x;          /* screen px a full left-to-right pad sweep pans */
     double touchpad_scale_y;          /* screen px a full top-to-bottom pad sweep pans  */
@@ -116,7 +117,7 @@ typedef struct Config {
     /* Every command carries the triggers that run it: only the first
        binding_count[cmd] entries of bindings[cmd] are in use. */
     Binding bindings[CMD_COUNT][MAX_BINDINGS_PER_COMMAND];
-    int     binding_count[CMD_COUNT];                        /* [0..MAX_BINDINGS_PER_COMMAND] */
+    int     binding_count[CMD_COUNT];                        /* in use per command: 0..MAX_BINDINGS_PER_COMMAND */
 } Config;
 
 /* `[lock]` on an entry point means it takes the config lock itself and may be

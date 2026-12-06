@@ -19,9 +19,9 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 /* One overlay. Its members belong to media_overlay.c. */
 typedef struct MediaOverlay {
     HWND _open_externally_button;   /* [0..1] [owned] the "Open Externally" control,
-                                     * created when an error view is drawn */
+                                     created when an error view is drawn */
     HWND _retry_button;             /* [0..1] [owned] the "Retry" control beside it,
-                                     * created when an error view is drawn */
+                                     created when an error view is drawn */
 } MediaOverlay;
 
 /* An overlay with no buttons yet. */

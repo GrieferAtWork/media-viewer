@@ -45,12 +45,13 @@ struct Anim {
     Image         _screen_buffer;      /* [owned] [valid_if(_retired)] the display's pixels once retired */
     Image         _decode_slot;        /* [owned] the pump's own decode target             */
 
-    Image*        _cached_frames;      /* [0.._cache_capacity] [owned] one Image per frame, NULL while streaming */
-    int*          _cached_delays;      /* [valid_if(_cached_frames)] [owned] delay of each cached frame */
+    Image*        _cached_frames;      /* [owned] [0.._cache_capacity] [owned] frames,
+                                      NULL while streaming                       */
+    int*          _cached_delays;      /* [0.._cache_capacity] [owned] delay of each cached frame */
     int           _cache_capacity;     /* [lock(_lock)] slots allocated in the cache       */
     int           _cache_filled;       /* [lock(_lock)] frames resident in the cache       */
 
-    Clock         _clock;              /* [valid_if(_clock_is_armed)] the playback clock   */
+    Clock         _clock;              /* [valid_if(_clock_is_armed)] [owned] the playback clock */
     bool          _clock_is_armed;     /* [lock(_lock)] the clock has been prepared        */
     HANDLE        _quiet_event;        /* [0..1] [owned] manual-reset: set when the pump is idle */
 };

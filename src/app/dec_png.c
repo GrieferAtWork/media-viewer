@@ -27,10 +27,10 @@
 #define PNG_ROW_BLOCK 32
 
 typedef struct PngCtx {
-    ByteSource    src;           /* the handle the probe opened               */
+    ByteSource    src;           /* [owned] the handle the probe opened          */
     bool          sequential;    /* the handle cannot be re-wound            */
-    png_structp   png;
-    png_infop     info;
+    png_structp   png;           /* [0..1] [owned] the live read structure     */
+    png_infop     info;          /* [0..1] owned by png                        */
 
     int           w, h;
     int           frames;          /* 1 for a still, the acTL count for an APNG */
@@ -44,19 +44,20 @@ typedef struct PngCtx {
     bool          streaming;
     bool          stream_open;     /* the read structure sits in the frame data */
 
-    CancelCheckFn cancel;          /* the predicate of the call in progress      */
-    void*         cancel_cookie;
+    CancelCheckFn cancel;          /* [0..1] the predicate of the call in progress */
+    void*         cancel_cookie;   /* [0..1] handed to it                          */
     bool          cancelled;
 
     bool          header_pending;  /* true: the stream sits on IHDR, header not read */
 
-    char*         message;         /* libpng's own text, owned by the context    */
-    Image         frame0;          /* the first frame, kept for the loop         */
-    Image         canvas;          /* everything painted up to cursor            */
-    Image         scratch;         /* a frame smaller than the canvas            */
-    png_bytep*    rows;            /* row table of the frame being read          */
-    unsigned char* restore;        /* the canvas under a dispose-previous frame  */
-    size_t        restore_cap;
+    char*         message;         /* [0..1] [owned] libpng's own text           */
+    Image         frame0;          /* [owned] the first frame, kept for the loop */
+    Image         canvas;          /* [owned] everything painted up to cursor    */
+    Image         scratch;         /* [owned] a frame smaller than the canvas    */
+    png_bytep*    rows;            /* [0..h] [owned] row table of the frame read */
+    unsigned char* restore;        /* [0..restore_cap] [owned] the canvas copy a
+                                    dispose-previous frame restores from             */
+    size_t        restore_cap;     /* bytes in restore                           */
     bool          restore_valid;
 } PngCtx;
 

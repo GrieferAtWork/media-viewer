@@ -33,9 +33,9 @@
 #define INK_LUM_DISTANCE 40
 
 typedef struct Surface {
-    HDC             dc;
-    HBITMAP         dib;
-    unsigned char*  bits;   /* top-down B,G,R,A */
+    HDC             dc;         /* [0..1] [owned] the surface to draw on        */
+    HBITMAP         dib;        /* [0..1] [owned] the bitmap it selects         */
+    unsigned char*  bits;       /* [0..w * h * 4] top-down B,G,R,A              */
     int w, h;
 } Surface;
 

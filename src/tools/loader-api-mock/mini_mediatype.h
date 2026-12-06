@@ -28,7 +28,7 @@ typedef enum MediaFormat {
 typedef struct MediaProbe {
     MediaFormat format;
     MediaKind   kind;
-    const char* error;      /* NULL when the probe succeeded */
+    const char* error;      /* [0..1] NULL when the probe succeeded */
 } MediaProbe;
 
 static MediaKind mock_kind_of(MediaFormat f)

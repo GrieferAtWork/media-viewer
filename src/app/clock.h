@@ -23,8 +23,8 @@ typedef struct Clock {
     long long _elapsed_ms;              /* ms this clock has counted                */
     long long _last_real_ms;            /* [valid_if(_running)] wall time of its tick */
     bool      _running;                 /* its timer is armed                       */
-    UINT_PTR  _timer_id;                /* [0..1] [owned] its OS timer: set while _running */
-    int       _interval_ms;             /* [1..1] tick spacing, in ms               */
+    UINT_PTR  _timer_id;                /* [0..1] [owned] [valid_if(_running)] its OS timer id */
+    int       _interval_ms;             /* tick spacing in ms: never 0              */
     Window*   _owner_window;            /* [1..1] [const] the window its OS timer is armed on */
     void    (*_tick)(void* ctx, int delta_ms);   /* [1..1]                         */
     void*     _ctx;                     /* [0..1] handed to _tick                   */

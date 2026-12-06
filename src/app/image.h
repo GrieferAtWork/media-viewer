@@ -15,7 +15,8 @@
 typedef struct Image {
     int            w;
     int            h;
-    unsigned char* bgra;                  /* [0..1] [owned] w*h*4 bytes, or NULL */
+    unsigned char* bgra;                  /* [0..w * h * 4] [owned] the pixels; NULL when
+                                          the image is empty                        */
     bool           has_alpha;             /* some pixel has alpha below 255 */
 } Image;
 

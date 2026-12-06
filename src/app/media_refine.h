@@ -21,7 +21,7 @@ typedef struct MediaRefine {
                                                 grid was averaged from, not owned here */
     long long            _cache_content_gen;   /* [valid_if(_cell_cache.cells)] generation of those pixels */
     long long            _cache_zoom_num;      /* [valid_if(_cell_cache.cells)] the zoom the grid was built for */
-    long long            _cache_zoom_den;      /* [valid_if(_cell_cache.cells)] ... of that zoom */
+    long long            _cache_zoom_den;      /* [valid_if(_cell_cache.cells)] denominator of that zoom */
 
     /* The exact-average pass the last composite queued. */
     const Image*         _pass_pixels;         /* [0..1] the image whose rows the pass averages */

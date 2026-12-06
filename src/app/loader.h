@@ -72,8 +72,8 @@ typedef struct RasterRequest {
 /* A text media: its UTF-8 bytes and how many there are. Text can hold NUL
    bytes, so the count bounds it, never a terminator. */
 typedef struct TextDoc {
-    char*  data;
-    size_t len;
+    char*  data;          /* [0..len] [owned] the UTF-8 bytes             */
+    size_t len;           /* how many bytes data holds                  */
 } TextDoc;
 
 typedef LoadStatus (*LoaderOpenFn)(ByteSource* src, const LoaderOptions* opts,

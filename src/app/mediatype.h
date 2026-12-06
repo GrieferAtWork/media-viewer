@@ -49,19 +49,19 @@ typedef struct HeaderProbe {
     MediaKind   kind;
     bool        conclusive; /* the header settles the question: a signature matched,
                             or the family was identified as unsupported */
-    const char* rule;       /* which magic matched, for the error view */
+    const char* rule;       /* [1..1] which magic matched, for the error view */
 } HeaderProbe;
 
 /* The full answer: header + extension. */
 typedef struct MediaProbe {
-    char*       path;        /* heap copy of the file name (owned by the probe) */
+    char*       path;        /* [0..1] [owned] heap copy of the file name                */
     HeaderProbe header;
     MediaFormat format;
     MediaKind   kind;
     bool        from_header; /* true when the header, not the extension, decided */
-    char*       detail;      /* heap string; technical description for the error view */
-    char*       extension;   /* heap string; the extension without the dot (may be "") */
-    FILE*       stream;      /* the open read handle, handed to the decoder */
+    char*       detail;      /* [0..1] [owned] technical description for the error view */
+    char*       extension;   /* [0..1] [owned] the extension without the dot (may be "") */
+    FILE*       stream;      /* [0..1] [owned] the open read handle, handed to the decoder */
     unsigned char head[MEDIATYPE_HEAD_BYTES];  /* the bytes the header sniff saw */
     size_t      head_len;    /* how many of them there are */
 } MediaProbe;

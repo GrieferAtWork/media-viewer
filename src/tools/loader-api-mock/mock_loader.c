@@ -21,8 +21,8 @@
 #define MOCK_ROW_BLOCK 32     /* rows read per chunk: the cancellation probe point */
 
 typedef struct MockCtx {
-    char*       path;
-    FILE*       file;
+    char*       path;           /* [0..1] [owned] the file this context reads     */
+    FILE*       file;           /* [0..1] [owned] the handle the probe opened     */
     MediaFormat format;
 
     int w, h;
@@ -36,7 +36,7 @@ typedef struct MockCtx {
     long frames_offset;
 
     int next_index;           /* streaming cursor: the frame `next` will read */
-    Image first;              /* retained frame 0, in streaming mode */
+    Image first;              /* [owned] retained frame 0, in streaming mode    */
     bool  first_retained;
     bool  streaming;
     bool  seekable;
@@ -333,7 +333,7 @@ bool mock_first_retained(const LoaderCtx* ctx_)
    -------------------------------------------------------------------------- */
 
 typedef struct VecCtx {
-    char* path;
+    char* path;      /* [0..1] [owned] the file this context reads */
     int w, h;
 } VecCtx;
 

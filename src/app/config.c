@@ -130,11 +130,12 @@ static const KeyDef g_keys[] = {
 
 #define KEY_COUNT (int)countof(g_keys)
 
-static Config   g_config;
-static char*    g_path        = NULL;
-static bool     g_dirty       = false;
+static Config   g_config;               /* the settings of this run           */
+static char*    g_path        = NULL;   /* [0..1] [owned] the .ini read and written */
+static bool     g_dirty       = false;  /* a value changed since that file was read */
 
-static char**   g_warnings    = NULL;
+static char**   g_warnings    = NULL;   /* [1..1] [owned] [0..g_warning_count] [owned]
+                                        keys the .ini could not take          */
 static int      g_warning_count = 0;
 static int      g_warning_cap   = 0;
 

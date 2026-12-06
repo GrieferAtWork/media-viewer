@@ -77,8 +77,8 @@ void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
    -------------------------------------------------------------------------- */
 
 typedef struct CellGrid {
-    unsigned char* cells;   /* BGRA, grid_w x grid_h */
-    unsigned char* exact;   /* one byte per cell     */
+    unsigned char* cells;   /* [0..grid_w * grid_h * 4] BGRA destination cells           */
+    unsigned char* exact;   /* [0..grid_w * grid_h] 1 = exact average, 0 = nearest or empty */
     int x0, y0;             /* destination coords of cell (0,0) */
     int grid_w, grid_h;
 } CellGrid;

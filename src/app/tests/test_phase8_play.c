@@ -575,8 +575,8 @@ static void t8_12_play_pause_only_for_animation(Window* win)
    -------------------------------------------------------------------------- */
 
 typedef struct PipeFeed {
-    HANDLE          server;
-    unsigned char*  data;
+    HANDLE          server;     /* [0..1] [owned] closed by the feeder thread   */
+    unsigned char*  data;       /* [0..len] the fixture bytes to feed           */
     size_t          len;
     size_t          written;
 } PipeFeed;

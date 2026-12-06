@@ -45,7 +45,7 @@ typedef struct JpegSource {
 } JpegSource;
 
 typedef struct JpegCtx {
-    ByteSource      src;           /* the handle the probe opened              */
+    ByteSource      src;           /* [owned] the handle the probe opened       */
     bool            sequential;    /* the handle cannot be re-wound            */
     struct jpeg_decompress_struct jpeg;
     JpegErr       err;
@@ -56,19 +56,20 @@ typedef struct JpegCtx {
     bool          jpeg_open;       /* true: a decompressor structure is live    */
     bool          stream_started;  /* the handle has been read past byte 0      */
 
-    CancelCheckFn cancel;          /* the predicate of the call in progress     */
-    void*         cancel_cookie;
+    CancelCheckFn cancel;          /* [0..1] the predicate of the call in progress */
+    void*         cancel_cookie;   /* [0..1] handed to it                          */
     bool          cancelled;
 
     bool          frame0_released; /* true: frame 0's buffer moved to a caller  */
 
-    unsigned char* exif;           /* the APP1 TIFF block, if the file has one  */
+    unsigned char* exif;           /* [0..exif_len] [owned] the APP1 TIFF block,
+                                    NULL when the file has none              */
     size_t        exif_len;
 
-    unsigned char* scratch;        /* one block of scanline rows, per decode    */
+    unsigned char* scratch;        /* [owned] one block of scanline rows, per decode */
 
-    char*         message;         /* libjpeg's own text, owned by the context  */
-    Image         frame0;
+    char*         message;         /* [0..1] [owned] libjpeg's own text           */
+    Image         frame0;          /* [owned] frame 0 until it is handed over     */
 } JpegCtx;
 
 static void jpeg_fail(j_common_ptr cinfo)

@@ -11,17 +11,18 @@
 
 #ifndef WITHOUT_TESTS
 static bool   g_selftest = false;
-static char*  g_last_open = NULL;
-static char*  g_last_explorer = NULL;
-static char*  g_last_clipboard = NULL;
-static char*  g_last_restart   = NULL;
+static char*  g_last_open = NULL;        /* [0..1] [owned] the last external-open request   */
+static char*  g_last_explorer = NULL;    /* [0..1] [owned] the last "show in Explorer" call */
+static char*  g_last_clipboard = NULL;   /* [0..1] [owned] the last reference copied       */
+static char*  g_last_restart   = NULL;   /* [0..1] [owned] the last restart request        */
 static int    g_restart_count  = 0;
 static long   g_audio_samples = 0;
 static int    g_audio_peak = 0;
-static char** g_trash_paths   = NULL;   /* every path move_to_trash was asked for */
+static char** g_trash_paths   = NULL;    /* [1..1] [owned] [0..g_trash_count] [owned]
+                                         every path move_to_trash was asked for */
 static size_t g_trash_count   = 0;
-static size_t g_trash_space   = 0;
-static char*  g_last_confirm  = NULL;   /* title and text of the last popup */
+static size_t g_trash_space   = 0;      /* slots allocated for that array    */
+static char*  g_last_confirm  = NULL;    /* [0..1] [owned] title and text of the last popup */
 static int    g_confirm_count = 0;
 static bool   g_confirm_answer = false; /* what the test answers the popup with */
 #endif // !WITHOUT_TESTS

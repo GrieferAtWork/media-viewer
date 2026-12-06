@@ -304,7 +304,9 @@ void loader_pool_clear(void)
 
 /* The decoder's cancellation check. Its cookie is the loader: the flags it
    consults belong to the single decode that loader is running. */
-typedef struct DecodeCookie { LoaderThread* loader; } DecodeCookie;
+typedef struct DecodeCookie {
+    LoaderThread* loader;   /* [1..1] [const] the loader running this decode */
+} DecodeCookie;
 
 static bool decode_cancel(void* cookie)
 {
@@ -344,13 +346,13 @@ static void mark_first_frame_ready(LoaderThread* loader)
 /* A handler that hands its embedded preview to the loader as soon as it has
    one. The preview becomes a stage; the full media follows it. */
 typedef struct SinkCookie {
-    LoaderThread*     loader;
-    const char*       path;
+    LoaderThread*     loader;    /* [0..1] the loader a stage is handed to      */
+    const char*       path;      /* [1..1] [const] the file being decoded       */
     MediaFormat       format;
     MediaKind         kind;
-    const Loader*     handler;
-    const LoaderInfo* info;
-    bool              publish;    /* false: a synchronous caller keeps no stages */
+    const Loader*     handler;   /* [1..1] [const] the handler that opened it   */
+    const LoaderInfo* info;      /* [1..1] [const] what that handler reported   */
+    bool              publish;   /* false: a synchronous caller keeps no stages */
 } SinkCookie;
 
 static void preview_sink(void* cookie, Image* thumb)

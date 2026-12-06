@@ -54,17 +54,18 @@ typedef struct LoaderWorker LoaderWorker;
    frames from it. */
 typedef struct MediaStage {
     bool          is_thumbnail; /* true: an embedded preview, not the media    */
-    char*         path;         /* the file this stage came from             */
-    char*         error;        /* NULL when the stage carries pixels        */
+    char*         path;         /* [0..1] [owned] the file this stage came from */
+    char*         error;        /* [0..1] [owned] NULL when the stage carries pixels */
     TextDoc       text;         /* a text media: UTF-8, LF line endings;
                                    data NULL for every other kind            */
-    Image         pixels;       /* empty for an error stage                  */
+    Image         pixels;       /* [owned] empty for an error stage          */
     MediaFormat   format;
     MediaKind     kind;
     LoaderInfo    info;         /* geometry the handler reported at open     */
     int           first_delay;  /* how long frame 0 is held, in ms           */
-    const Loader* loader;       /* NULL when no handler covers the format    */
-    LoaderCtx*    ctx;          /* open for animated media, NULL otherwise   */
+    const Loader* loader;       /* [0..1] the handler; NULL when no format matches */
+    LoaderCtx*    ctx;          /* [0..1] [owned] open for animated media, closed
+                                   by loader_clear_stage                     */
     bool          keep_frames;  /* playback caches every frame it reads      */
 } MediaStage;
 
@@ -98,12 +99,12 @@ typedef struct LoaderThread {
                                                       shut down                              */
     bool             _abandoned;                       /* [lock(_lock)] the decode is no
                                                       longer wanted by the UI               */
-    MediaStage       _stage_queue[LOADER_STAGE_QUEUE]; /* [0..LOADER_STAGE_QUEUE] [owned] [lock(_lock)]
-                                                      ring of stages awaiting the UI thread  */
-    int              _stage_head;                      /* [lock(_lock)] [0..LOADER_STAGE_QUEUE-1] ring
-                                                      slot holding the oldest stage         */
-    int              _stage_count;                     /* [lock(_lock)] [0..LOADER_STAGE_QUEUE] stages
-                                                      waiting in the ring                   */
+    MediaStage       _stage_queue[LOADER_STAGE_QUEUE]; /* [owned] [lock(_lock)] ring of stages
+                                                      awaiting the UI thread                */
+    int              _stage_head;                      /* [lock(_lock)] ring slot of the oldest
+                                                      stage: 0..LOADER_STAGE_QUEUE-1       */
+    int              _stage_count;                     /* [lock(_lock)] stages waiting in the
+                                                      ring: at most LOADER_STAGE_QUEUE     */
     LARGE_INTEGER    _qpc_frequency;                   /* [1..1] [const] the tick size of this clock */
 } LoaderThread;
 

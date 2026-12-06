@@ -24,11 +24,11 @@ struct VoEntry;
 
 typedef struct ViewOrder {
     SRWLOCK          _lock;               /* guards every field below          */
-    struct VoEntry*  _path_entries;       /* [0.._path_count] [owned] the list */
-    int              _path_count;         /* [0.._path_capacity] entries the order holds */
-    int              _path_capacity;      /* [0..] slots allocated for the list */
+    struct VoEntry*  _path_entries;       /* [owned] [0.._path_count] [owned] the list */
+    int              _path_count;         /* entries the order holds: never more than _path_capacity */
+    int              _path_capacity;      /* slots allocated for the list      */
     int              _current_index;      /* the item on screen: -1 for none, else
-                                             [0.._path_count-1]                */
+                                             0.._path_count-1                  */
     bool             _closed;             /* the walk is over: nothing is appended later */
     HANDLE           _change_event;       /* [1..1] [owned] auto-reset: set at every
                                              change to the order               */

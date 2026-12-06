@@ -34,7 +34,7 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 typedef struct Render {
     Window*        _owner_window;            /* [1..1] [const] the window this pipeline paints into */
     HBITMAP        _scene_bitmap;            /* [0..1] [owned] the off-screen world DIB (BGRA) */
-    unsigned char* _scene_bits;              /* [0..<_world_width * _world_height * 4>] pixels of _scene_bitmap */
+    unsigned char* _scene_bits;              /* [0.._world_width * _world_height * 4] pixels of _scene_bitmap */
     HDC            _scene_dc;                /* [0..1] [owned] memory DC selecting _scene_bitmap */
     int            _viewport_width;          /* client width the buffer was built for, 0 without one */
     int            _viewport_height;         /* client height the buffer was built for, 0 without one */

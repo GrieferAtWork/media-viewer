@@ -41,25 +41,27 @@ typedef struct TouchPointerSlot {
 /* One pad seen by this hook: its HID parsing state and the frame under
    construction. */
 typedef struct TouchpadDevice {
-    HANDLE device;
-    BYTE* ppd_buf;                        /* owner of ppd */
-    PHIDP_PREPARSED_DATA ppd;
-    TouchPointerSlot* slots;
+    HANDLE device;                          /* [1..1] the raw-input device handle, not owned */
+    BYTE* ppd_buf;                          /* [0..1] [owned] the preparse data `ppd` points into */
+    PHIDP_PREPARSED_DATA ppd;               /* [0..1] inside ppd_buf                          */
+    TouchPointerSlot* slots;                /* [0..slot_count] [owned]                        */
     int slot_count, slot_cap;
     HIDP_VALUE_CAPS contact_count;
     bool has_contact_count;
-    TouchPointerValue* inputs;            /* the frame being assembled */
+    TouchPointerValue* inputs;              /* [0..input_count] [owned] the frame being
+                                            assembled                                        */
     int input_count, input_cap;
     ULONG inputs_expected;
     ULONG max_x, max_y;
-    USAGE* usage_button_buffer;
+    USAGE* usage_button_buffer;             /* [0..1] [owned]                               */
     int usage_button_cap;
 } TouchpadDevice;
 
 /* The state behind a Touchpad: the devices it has parsed and whether the
    filter is registered. */
 struct TouchpadCtx {
-    TouchpadDevice* devices;
+    TouchpadDevice* devices;                /* [owned] [0..device_count] [owned] the pads
+                                            this hook parsed                     */
     int device_count, device_cap;
     bool hook_open;
 };

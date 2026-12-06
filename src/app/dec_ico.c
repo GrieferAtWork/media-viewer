@@ -45,13 +45,13 @@ typedef struct IcoEntry {
 } IcoEntry;
 
 typedef struct IcoCtx {
-    ByteSource  src;
-    bool        streaming;    /* LoaderOptions.stream_frames              */
+    ByteSource  src;           /* [owned] the handle the probe opened         */
+    bool        streaming;     /* LoaderOptions.stream_frames              */
     int         frames;
-    IcoEntry*   entries;
-    long long   read_to;      /* how far a sequential handle has been read*/
-    Image       frame0;       /* frame 0, kept for the loop until handed over */
-    int         cursor;       /* the frame frame0 holds; -1 before the first */
+    IcoEntry*   entries;       /* [0..frames] [owned] the directory entries   */
+    long long   read_to;       /* how far a sequential handle has been read   */
+    Image       frame0;        /* [owned] frame 0, kept until handed over     */
+    int         cursor;        /* the frame frame0 holds; -1 before the first */
 } IcoCtx;
 
 /* BMP rows are padded to a whole 4 bytes. */

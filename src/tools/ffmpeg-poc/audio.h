@@ -22,26 +22,26 @@ typedef struct AudioCallback {
 } AudioCallback;
 
 struct Audio {
-    const Ffmpeg *ff;                    // [const]
-    HMODULE xaudio2;                     // [0..1]
-    bool com_ready;                      // [0..1] COM initialized for the device enumerator
+    const Ffmpeg *ff;                    // [const] the bound libraries this audio uses
+    HMODULE xaudio2;                     // [0..1] [owned]
+    bool com_ready;                      // the device enumerator has a COM context
 
-    IXAudio2 *engine;                    // [0..1]
-    IXAudio2MasteringVoice *master;      // [0..1]
-    IXAudio2SourceVoice *voice;          // [0..1]
+    IXAudio2 *engine;                    // [0..1] [owned]
+    IXAudio2MasteringVoice *master;      // [0..1] [owned]
+    IXAudio2SourceVoice *voice;          // [0..1] [owned]
     AudioCallback cb;                    // [const]
 
-    AVCodecContext *codec;               // [0..1] audio decoder
-    AVFrame *raw;                        // [0..1] frame as produced by the decoder
-    SwrContext *swr;                     // [0..1] decoder format -> s16 stereo
+    AVCodecContext *codec;               // [0..1] [owned] audio decoder
+    AVFrame *raw;                        // [0..1] [owned] frame as produced by the decoder
+    SwrContext *swr;                     // [0..1] [owned] decoder format -> s16 stereo
 
     int stream;                          // [const] stream index, -1 = no audio
     int channels;                        // [const] always 2: everything is downmixed to stereo
     int sample_rate;                     // [const] rate of the submitted PCM
     int64_t start_offset_ms;             // [const] time of the first audio sample
-    int64_t drop_before_pts;             // [AV_NOPTS_VALUE..] decoded frames with a pts below this are not played
-    uint64_t samples_base;               // [0..] SamplesPlayed value of the current playback pass
-    float volume;                        // [0..1]
+    int64_t drop_before_pts;            // decoded frames with a pts below this are not played
+    uint64_t samples_base;               // SamplesPlayed value of the current playback pass
+    float volume;                        // 0.0 silent .. 1.0 full
 };
 
 /* start_offset_ms: the audio stream's start time relative to the earliest

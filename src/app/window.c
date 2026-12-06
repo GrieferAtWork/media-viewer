@@ -27,7 +27,7 @@
 
 /* A window instance. Its members are private to window.c. */
 struct Window {
-    HWND            _hwnd;                 /* [1..1] the top-level window; NULL once it is destroyed */
+    HWND            _hwnd;                 /* [0..1] [owned] the top-level window: NULL once it is destroyed */
     UIMenu          _right_click_menu;     /* [owned] the shortcut menu this window displays */
     UIBar           _control_bar;          /* [owned] the band of controls along the bottom */
     Render          _pipeline;             /* [owned] the off-screen composite blitted to the client area */
@@ -40,9 +40,9 @@ struct Window {
     bool            _sizing;               /* a resize is still being corrected */
 
     int             _restore_x;            /* [valid_if(_fullscreen)] outer rect before fullscreen */
-    int             _restore_y;
-    int             _restore_w;
-    int             _restore_h;
+    int             _restore_y;            /* [valid_if(_fullscreen)] likewise */
+    int             _restore_w;            /* [valid_if(_fullscreen)] likewise */
+    int             _restore_h;            /* [valid_if(_fullscreen)] likewise */
     LONG            _restore_style;        /* [valid_if(_fullscreen)] the style fullscreen replaced */
     bool            _restore_bar_visible;  /* [valid_if(_fullscreen)] the bar master switch before fullscreen */
 };

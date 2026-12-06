@@ -36,11 +36,11 @@
 
 /* Refcounted packets of one stream, in file order. */
 typedef struct PacketQueue {
-    AVPacket *packets;   // [owned] [head..head+count) are valid, [head..capacity-1] allocated
-    int capacity;        // [PACKET_QUEUE_MIN..limit]
-    int limit;           // [PACKET_QUEUE_MIN..PACKET_QUEUE_SETTLE_MAX] packets buffered before reading stalls
-    int head;            // [0..capacity-1] index of the oldest packet
-    int count;           // [0..capacity]
+    AVPacket *packets;   // [owned] [0..capacity] [owned] the ring; [head..head+count) live
+    int capacity;        // slots allocated: PACKET_QUEUE_MIN..limit
+    int limit;           // packets buffered before reading stalls: PACKET_QUEUE_MIN..PACKET_QUEUE_SETTLE_MAX
+    int head;            // index of the oldest packet: 0..capacity-1
+    int count;           // live packets: 0..capacity
 } PacketQueue;
 
 typedef struct Player {
@@ -48,39 +48,39 @@ typedef struct Player {
     Ffmpeg    ff;               // [1..1] after load_ffmpeg()
     Audio     audio;            // [1..1] after audio_open(); inert when there is no audio stream
 
-    AVFormatContext *fmt;       // [0..1]
-    AVCodecContext  *codec;     // [0..1] video decoder
-    AVFrame         *frame;     // [0..1]
-    AVPacket        *pkt;       // [1..1] scratch packet used by av_read_frame()
+    AVFormatContext *fmt;       // [0..1] [owned] the container
+    AVCodecContext  *codec;     // [0..1] [owned] video decoder
+    AVFrame         *frame;     // [0..1] [owned]
+    AVPacket        *pkt;       // [1..1] [owned] scratch packet used by av_read_frame()
     PacketQueue      video_pk;  // [owned] video packets read from the container
     PacketQueue      audio_pk;  // [owned] audio packets read from the container
-    SwsContext      *sws;       // [0..1]
+    SwsContext      *sws;       // [0..1] [owned]
     int video_stream;           // [const] index of the decoded video stream
     int64_t base_time_ms;       // [const] earliest stream start time in the container
     int64_t duration_ms;        // [const] length of the file, 0 when the container reports none
 
-    uint8_t *frame_pool;        // [0..<FRAME_QUEUE_LEN*frame_stride>] ring of decoded frames
+    uint8_t *frame_pool;        // [0..FRAME_QUEUE_LEN * frame_stride] [owned] ring of decoded frames
     int64_t frame_when[FRAME_QUEUE_LEN];  // [valid_if(frame_pool)] display time of each slot
     uint8_t *shown;             // [valid_if(frame_pool)] frame currently on screen
     size_t  frame_stride;       // [const] view_w*view_h*4
-    int q_head;                 // [0..FRAME_QUEUE_LEN-1] oldest queued frame
-    int q_count;                // [0..FRAME_QUEUE_LEN]
+    int q_head;                 // slot of the oldest queued frame: 0..FRAME_QUEUE_LEN-1
+    int q_count;                // queued frames: 0..FRAME_QUEUE_LEN
 
     uint8_t *settle_buf;        // [owned] single slot holding the frame a seek lands on
-    int64_t settle_target_ms;   // [0..duration_ms] position the settle loop is aiming at
+    int64_t settle_target_ms;   // position the settle loop aims at, in ms
     int64_t settle_when;        // [valid_if(settling)] display time of the last frame at/below the target
     bool settling;              // frames are being decoded forward from a keyframe
     bool settle_ready;          // a frame past the target has been decoded
 
-    int frame_x, frame_y;       // [0..WINDOW_W-FRAME_W / 0..WINDOW_H-BAR_BAND-FRAME_H] frame rect origin
+    int frame_x, frame_y;       // top-left of the frame rect
     int view_w, view_h;         // [const] video size after the aspect-preserving fit
     int view_x, view_y;         // [const] video position inside the frame rect
 
-    int frames_done;            // [0..] frames painted
-    int frames_decoded;         // [0..] frames decoded
+    int frames_done;            // frames painted
+    int frames_decoded;         // frames decoded
     int frames_limit;           // [const] 0 = unlimited
     int frame_delay_ms;         // [const]
-    int64_t clock_ms;           // [0..] playback position the UI is aligned to
+    int64_t clock_ms;           // playback position the UI is aligned to, in ms
     LONGLONG clock_anchor;      // QPC value at which the wall-clock fallback was measured
     LONGLONG qpc_freq;          // [const]
     int64_t audio_base_ms;      // [valid_if(audio_clock_started)] wall clock at the voice's first sample
@@ -96,14 +96,14 @@ typedef struct Player {
 
     HWND    seek_bar;           // [0..1] track bar in the bottom band
     WNDPROC bar_proc;           // [valid_if(seek_bar)] the stock proc of the track bar
-    int64_t bar_pos_ms;         // [0..duration_ms] position last pushed into the bar
+    int64_t bar_pos_ms;         // position last pushed into the bar, in ms
     bool    scrubbing;          // the seek thumb is held down
     bool    scrub_playing;      // play state the scrub interrupted
     bool    synthetic_press;    // a press is being fed to the track bar at the thumb
 
-    HBITMAP  backbmp;           // [0..1] WINDOW_W x WINDOW_H off-screen buffer
-    HDC      backdc;            // [valid_if(backbmp)]
-    uint8_t *backbits;          // [valid_if(backbmp)] pixels of backbmp
+    HBITMAP  backbmp;           // [0..1] [owned] WINDOW_W x WINDOW_H off-screen buffer
+    HDC      backdc;            // [0..1] [owned] the DC selecting backbmp
+    uint8_t *backbits;          // [0..WINDOW_W * WINDOW_H * 4] pixels of backbmp
 
     wchar_t title[256];         // [const] file name shown in the caption
 } Player;

@@ -43,7 +43,8 @@ typedef struct ChangeWatch {
 /* The watches of one window, hashed by directory name. The table is touched by
    the thread that arms and disarms - the UI thread - never by a watch thread. */
 typedef struct ChangeWatchManager {
-    ChangeWatch**    _buckets;      /* [1..1] [owned] the hash table, chains through _next  */
+    ChangeWatch**    _buckets;      /* [0..1] [owned] [0.._bucket_count] [owned]
+                                    the hash table, chains through _next     */
     int              _bucket_count; /* number of buckets                                     */
     int              _watch_count;  /* watches in it                                         */
 } ChangeWatchManager;

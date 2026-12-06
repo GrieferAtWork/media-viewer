@@ -67,9 +67,9 @@ typedef struct IconImage {
 static IconImage g_icons[CMD_COUNT];
 
 /* Scratch surface big enough for the largest glyph drawn so far. */
-static HDC            g_scratch_dc    = NULL;
-static HBITMAP        g_scratch_dib   = NULL;
-static unsigned char* g_scratch_bits  = NULL;
+static HDC            g_scratch_dc    = NULL;   /* [0..1] [owned] the surface glyphs are blended on */
+static HBITMAP        g_scratch_dib   = NULL;   /* [0..1] [owned] the bitmap that DC selects        */
+static unsigned char* g_scratch_bits  = NULL;   /* [0..g_scratch_w * g_scratch_h * 4] the DIB pixels */
 static int            g_scratch_w     = 0;
 static int            g_scratch_h     = 0;
 

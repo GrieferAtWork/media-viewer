@@ -34,7 +34,7 @@ typedef struct Job {
     long          generation;
     volatile LONG cancelled;
     const Loader* loader;
-    LoaderCtx*    ctx;
+    LoaderCtx*    ctx;          /* [0..1] [owned] the decode this job drives   */
     char*         path;
     LoaderInfo    info;
     FrameInfo     frame;
@@ -47,7 +47,8 @@ typedef struct Job {
     /* Caller-side frame cache, used when "Stream animations" is off. The
        loader transfers ownership of each frame into it, so no frame is
        copied twice. */
-    Image*        cache;          /* cache_count frames, sized to info.frames */
+    Image*        cache;        /* [owned] [0..cache_count] [owned] frames the loader
+                                 handed over                                    */
     int           cache_count;
 } Job;
 

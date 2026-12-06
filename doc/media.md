@@ -19,11 +19,12 @@ own loader thread.
 
 ```c
 struct Media {                      /* members are private to media.c (_) */
-    HWND                _window;    /* [1..1] the window the item is shown in   */
-    LoaderThread        _loader;    /* the thread that decodes this item        */
-    Image               _pixels;    /* w, h, the BGRA buffer and its alpha flag */
-    char*               _error;     /* [0..1] why the item has no pixels        */
-    char*               _path;      /* [0..1] the file the pixels came from     */
+    Window*             _owner_window;  /* [1..1] [const] the window the item is shown in */
+    LoaderThread        _loader;    /* [1..1] [owned] the thread that decodes this item */
+    Image               _pixels;    /* [owned] the pixels currently displayed     */
+    char*               _error;     /* [0..1] [owned] why the item has no pixels  */
+    char*               _path;      /* [0..1] [owned] the file the pixels came from */
+    WatchHandle*        _watch;     /* [0..1] [owned] the item's file in the window's change watch */
     MediaFormat         _format;    MediaKind _kind;
     const Loader*       _handler;   /* [0..1] the handler that served it        */
     bool                _preview;   /* _pixels came from an embedded preview    */
@@ -32,16 +33,16 @@ struct Media {                      /* members are private to media.c (_) */
     int                 _rect_x0, _rect_y0, _rect_x1, _rect_y1;  /* on-screen rect */
     long long           _content_gen;  /* bumped whenever _pixels' pixels change */
 
-    TextView            _textview;  /* [valid_if(_kind == KIND_TEXT)] the pane
+    TextView            _textview;  /* [valid_if(_kind == KIND_TEXT)] [owned] the pane
                                       of a text item                       */
     Transform           _view;      /* the zoom/pan of the pane                 */
     bool                _inherited; /* _view came from the item this one replaces */
-    MediaOverlay        _overlay;   /* loading text, error view, its buttons     */
-    Anim*               _anim;      /* [0..1] [lock(_anim_lock)] the playback   */
+    MediaOverlay        _overlay;   /* [owned] loading text, error view, its buttons */
+    Anim*               _anim;      /* [0..1] [lock(_anim_lock)] [owned] the playback */
 
-    LoaderCtx*          _vec_ctx;   /* [0..1] the context of a raster-per-paint item */
-    int                 _vec_w, _vec_h;    /* the drawing's natural size          */
-    Image               _vec_raster;       /* the scratch one paint rasterizes into */
+    LoaderCtx*          _vec_ctx;   /* [0..1] [owned] the context of a raster-per-paint item */
+    int                 _vec_w, _vec_h;    /* [valid_if(_vec_ctx)] the drawing's natural size */
+    Image               _vec_raster;       /* [owned] the scratch one paint rasterizes into */
 };
 ```
 

@@ -49,7 +49,7 @@ unloads the pane.
 ## The document: `textview_set_text(tv, const TextDoc* doc)`
 
 ```c
-typedef struct TextDoc { char* data; size_t len; } TextDoc;
+typedef struct TextDoc { char* data; size_t len; } TextDoc;   /* data: [0..len] [owned] */
 ```
 
 The bytes are UTF-8 with LF line endings, produced by the text handler

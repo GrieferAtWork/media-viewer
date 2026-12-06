@@ -46,7 +46,7 @@ typedef struct GifFrame {
 } GifFrame;
 
 typedef struct GifCtx {
-    ByteSource      src;             /* the handle the probe opened          */
+    ByteSource      src;             /* [owned] the handle the probe opened    */
     bool            sequential;      /* the handle cannot be re-wound        */
     bool            pending_descriptor; /* the next frame's marker is read   */
     int             w, h;            /* the logical screen                   */
@@ -60,16 +60,17 @@ typedef struct GifCtx {
     int             global_entries;
     unsigned char   palette[GIF_PALETTE * 3];
 
-    Buf             index;           /* the frames, in file order            */
-    Image           canvas;          /* what is painted onto the screen      */
-    Image           frame0;          /* kept while the animation is replayed */
-    unsigned char*  scratch;         /* canvas snapshot for disposal 3       */
+    Buf             index;           /* [owned] the frames, in file order          */
+    Image           canvas;          /* [owned] what is painted onto the screen    */
+    Image           frame0;          /* [owned] kept while the animation is replayed */
+    unsigned char*  scratch;         /* [0..scratch_cap] [owned] canvas snapshot for
+                                     disposal 3                                   */
     size_t          scratch_cap;
     int             scratch_x0, scratch_y0, scratch_x1, scratch_y1;
     bool            scratch_valid;
 
-    CancelCheckFn   cancel;
-    void*           cancel_cookie;
+    CancelCheckFn   cancel;            /* [0..1] the predicate of the call in progress */
+    void*           cancel_cookie;     /* [0..1] handed to it                          */
     bool            cancelled;
 } GifCtx;
 

@@ -27,9 +27,9 @@
 #define STB_READ_BLOCK 4096
 
 typedef struct StbStream {
-    ByteSource*   src;
-    CancelCheckFn cancel;
-    void*         cookie;
+    ByteSource*   src;           /* [0..1] the context's handle, borrowed        */
+    CancelCheckFn cancel;        /* [0..1] the predicate of the read in progress  */
+    void*         cookie;        /* [0..1] handed to it                           */
     bool          cancelled;
 } StbStream;
 
@@ -75,11 +75,11 @@ static const stbi_io_callbacks g_stb_io = {
 };
 
 typedef struct StbCtx {
-    ByteSource    src;           /* the handle the probe opened               */
+    ByteSource    src;           /* [owned] the handle the probe opened        */
     bool          sequential;    /* the handle cannot be re-wound            */
     int           w, h;          /* geometry read from the header            */
     bool          streaming;     /* LoaderOptions.stream_frames: the caller streams frames */
-    Image         frame0;        /* decoded frame 0, owned by the context until handed over */
+    Image         frame0;        /* [owned] decoded frame 0 until it is handed over */
 
     /* PSD only: where Photoshop's flattened preview plane starts. preview_at is
        0 when the file has no readable preview. */

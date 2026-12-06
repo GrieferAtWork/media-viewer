@@ -30,7 +30,7 @@ static const char* preload_dlls[] = {
 };
 
 typedef struct PreloadedDlls {
-    HMODULE dlls[countof(preload_dlls)];
+    HMODULE dlls[countof(preload_dlls)];   /* [0..1] [owned] the dlls this walk needs */
 } PreloadedDlls;
 
 /* The system directory, asked of the OS, heap allocated. */
@@ -86,9 +86,9 @@ static bool walk_stopped(const Walk* w) { return w->cancelled(w->cancel_ctx); }
    Always created and released in the same scope, so only one context is
    ever live. */
 typedef struct WinCtx {
-    HWND          hwnd;
-    IShellBrowser* browser;
-    IShellView*    view;
+    HWND           hwnd;      /* [0..1] the Explorer window                        */
+    IShellBrowser* browser;   /* [0..1] [owned] released with the context          */
+    IShellView*    view;      /* [0..1] [owned] likewise                           */
 } WinCtx;
 
 /* ------------------------------------------------------- the window context    */

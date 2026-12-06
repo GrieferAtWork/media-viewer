@@ -23,9 +23,9 @@ Decoders report faults without the file name; the caller prefixes the basename:
 ```c
 typedef struct Image {
     int            w, h;
-    unsigned char* bgra;              /* w*h*4 bytes, or NULL */
+    unsigned char* bgra;              /* [0..w * h * 4] [owned] the pixels; NULL when empty */
     bool           has_alpha;         /* some pixel has alpha < 255 */
-}
+} Image;
 ```
 
 `image_set()` adopts a decoder's heap buffer (exactly `w*h*4 bytes`; formats with
