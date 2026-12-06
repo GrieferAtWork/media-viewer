@@ -5,6 +5,7 @@
 #include "fixtures_gif.h"
 #include "fixtures_apng.h"
 #include "fixtures_svg.h"
+#include "fixtures_ico.h"
 #include "test_core.h"
 
 #include <stdio.h>
@@ -968,4 +969,7 @@ void fixtures_prepare(void)
 
     /* SVG fixtures for the nanosvg handler (fixtures_svg.c). */
     fixtures_prepare_svg();
+
+    /* Icon fixtures for the .ico handler (fixtures_ico.c). */
+    fixtures_prepare_ico();
 }

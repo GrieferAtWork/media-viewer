@@ -70,6 +70,7 @@ soon as the app itself starts calling it.
 | `src/app/tests/test_phase8_play.c` | Phase 8 (animation playback: frame count, clock ticks, pause, looping, streamed residency, first-frame event, seek bar, transparency, non-seekable handles, pipe-fed stb decoding, autoplay, animated-vs-still) tests |
 | `src/app/tests/test_phase8_gif.c` | Phase 8 (GIF parsing: header geometry, frame index, delays, disposal, transparency, interlacing, streaming) tests |
 | `src/app/tests/test_phase8_apng.c` | Phase 8 (APNG parsing: header counts, frame order and delays, compositing, disposal, blending, interlacing, malformed fcTLs, streaming) tests |
+| `src/app/tests/test_phase8_ico.c` | Phase 8 (icon files: directory geometry, entry sizes, AND-mask and PNG entries, forever delays, the missing play state) tests |
 | `src/app/tests/test_phase9_svg.c` | Phase 9 (SVG: nanosvg parsing, the per-paint raster and its geometry, the single scratch buffer a vector item keeps) tests |
 | `src/app/tests/test_phase10.c` | Phase 10 (the Explorer view-order and its seed files) tests |
 | `src/app/tests/test_phase11.c` | Phase 11 (text media: the Scintilla pane, decoding, focus) tests |
@@ -77,6 +78,7 @@ soon as the app itself starts calling it.
 | `src/app/tests/fixtures_gif.c` | GIF fixture writers, with `src/external/gifcap`'s `jo_gif.c`/`kdtree.c` included as source |
 | `src/app/tests/fixtures_apng.c` | APNG fixture writers through libpng's APNG writer |
 | `src/app/tests/fixtures_svg.c` | SVG fixture writers: the shapes the raster tests read, a viewBox-only file, a truncated one |
+| `src/app/tests/fixtures_ico.c` | icon fixture writers: a hand-built directory plus one BMP or PNG entry per record |
 | `src/app/mediatype.c` | header sniff + extension table (see `doc/mediatype.md`) |
 | `src/app/vieworder.c` | the media view-order list, its cursor and its name filter (see `doc/vieworder.md`) |
 | `src/app/vieworder_explorer.c` | the Explorer enumeration that fills the view-order, and selecting a file in the originating view |
@@ -89,6 +91,7 @@ soon as the app itself starts calling it.
 | `src/app/dec_png.c` | libpng decoder for still PNGs and APNG, always 8-bit BGRA (see `doc/decoders.md`) |
 | `src/app/dec_jpeg.c` | libjpeg decoder, always 8-bit BGRA |
 | `src/app/dec_gif.c` | GIF decoder: header-only frame index, LZW, disposal, transparency, interlacing (see `doc/decoders.md`) |
+| `src/app/dec_ico.c` | icon decoder: the directory walk, BMP and PNG entries, AND masks, forever frame delays (see `doc/decoders.md`) |
 | `src/app/dec_txt.c` | the text handler: encoding detection and conversion to UTF-8 (see `doc/decoders.md`) |
 | `src/app/media.c` | the current media item: load, composite, error view (see `doc/media.md`) |
 | `src/app/media_paint.c` | the composite's background: bar band, display background beside the media rect, the runs a slid viewport exposes (see `doc/media.md`) |

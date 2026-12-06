@@ -88,7 +88,9 @@ directory-change-notification stream). Such a context reads the file in one pass
 `first` decodes the frame at the cursor, `next` continues it, and `seek` answers
 `LOAD_ERROR`. `open` decides it and every entry point respects it.
 
-`FrameInfo { index, delay_ms }` describes a delivered frame. `RasterRequest`
+`FrameInfo { index, delay_ms }` describes a delivered frame. A delay of
+`FRAME_DELAY_FOREVER` (`INT_MAX`) means the frame is never left by itself: playback
+of such media is permanently paused (`doc/anim.md`). `RasterRequest`
 carries the zoom, the size of the raster to produce (`dst_w, dst_h`) and the vector
 region it shows (`sub_x, sub_y`): raster pixel `(x, y)` samples the point
 `(sub_x + x/zoom, sub_y + y/zoom)`.
@@ -105,6 +107,7 @@ region it shows (`sub_x, sub_y`): raster pixel `(x, y)` samples the point
 | `stb pgm` | image | pgm | open, load, first, close |
 | `libpng` | image | png (incl. apng) | open, load, first, next, seek, close |
 | `gif` | image | gif | open, first, next, seek, close |
+| `icon` | image | ico | open, first, next, seek, close |
 | `nanosvg` | image | svg | open, raster, close |
 | `scintilla text` | text | txt | text |
 | `ffmpeg` | video | mp4/mov, mkv, avi, flv | none |
@@ -125,10 +128,10 @@ Read straight off that table:
 A handler with no decoder compiled in has all-NULL entry points; the media engine
 reports it as "no decoder yet" and the composite draws the technical message
 instead of pixels. The file-based decoders keep their handle open in the context,
-so a frame cursor can be rewound. GIF and APNG are the animated decoders: `next`
+so a frame cursor can be rewound. GIF, APNG and icon files are the animated decoders: `next`
 continues the frame cursor, `seek` rewinds and composites up to an index, and `open`
 already knows `frames` and `loops` - GIF from a header-only walk of the block chain,
-APNG from its `acTL` chunk. A handler with `raster` and no `first` (nanosvg)
+APNG from its `acTL` chunk, an icon from its directory. A handler with `raster` and no `first` (nanosvg)
 publishes geometry and no pixels, and the media item keeps its context open for the
 paints that follow.
 

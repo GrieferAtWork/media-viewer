@@ -89,7 +89,7 @@ with a warning.
 | `default-zoom` | `auto-fit` | fit, fill, 100, auto-fit | reject |
 | `zoom-step` | 0.1 | 0.01..10 | clamp |
 | `autoplay` | true | bool | reject |
-| `view-order-pattern` | `*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.txt;*.mp4;*.mov;*.mkv;*.avi;*.flv` | wildcard list, see below | reject |
+| `view-order-pattern` | `*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.ico;*.txt;*.mp4;*.mov;*.mkv;*.avi;*.flv` | wildcard list, see below | reject |
 | `split-layout` | `left-right` | left-right, right-left, top-bottom, bottom-top, disabled | reject |
 | `split-separator` | 0.5 | 0.0..1.0 | clamp |
 | `watch-changes` | true | bool | reject |

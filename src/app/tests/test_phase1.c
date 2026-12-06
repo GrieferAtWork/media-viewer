@@ -90,7 +90,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"default-zoom",          "auto-fit"},
     {"zoom-step",             "0.1"},
     {"autoplay",              "true"},
-    {"view-order-pattern",    "*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.txt;*.mp4;*.mov;*.mkv;*.avi;*.flv"},
+    {"view-order-pattern",    "*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.ico;*.txt;*.mp4;*.mov;*.mkv;*.avi;*.flv"},
     {"split-layout",          "left-right"},
     {"split-separator",       "0.5"},
     {"watch-changes",         "true"},

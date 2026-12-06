@@ -40,6 +40,7 @@ typedef enum MediaFormat {
     FMT_TGA,
     FMT_PPM,
     FMT_PGM,
+    FMT_ICO,  /* icon: one image per directory entry */
     FMT_TXT,
     FMT_MP4,  /* mp4 / mov                  */
     FMT_MKV,

@@ -4,6 +4,8 @@
 #include "definc.h"
 //
 
+#include <limits.h>
+
 #include "image.h"
 #include "mediatype.h"
 #include "stream.h"
@@ -79,6 +81,11 @@ typedef struct FrameInfo {
     int index;              /* 0-based position of the delivered frame        */
     int delay_ms;          /* how long this frame stays on screen            */
 } FrameInfo;
+
+/* A frame that never ends on its own: the viewer shows it until the user asks
+   for another one. Media whose frames all carry this delay has no play state -
+   nothing to start and nothing to stop. */
+#define FRAME_DELAY_FOREVER INT_MAX
 
 /* Destination geometry for a format rasterized on demand: the handler fills a
    dst_w x dst_h raster whose pixel (x, y) shows the vector point

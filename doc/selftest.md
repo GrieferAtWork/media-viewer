@@ -11,13 +11,13 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | 0 | T0.10 – T0.25 | the utility layer (`src/app/util.c`): buffers, raw heap blocks, string duplication and UTF-8/wide conversion, formatted allocation, path helpers, module directory, absolute paths, the temp path, file write/read, `file_open_read`, error slots, `dpi_scale`, the wide command line |
 | 1 | T1.1 – T1.18 | config defaults, `.ini` parsing, clamping, warnings, bindings, derived rules over a whole file, remembered geometry, window recreation without leaks, config locking |
 | 2 | T2.1 – T2.17 | window shell: client size, background, flicker-free commit, fullscreen, DPI scaling, bar visibility, status text, title bar, closed-window controls |
-| 3 | T3.1 – T3.12 | format detection from headers and extensions, view-order pattern filtering, loader routing, file names with non-ASCII characters |
+| 3 | T3.1 – T3.12 | format detection from headers and extensions (Netpbm, icons, cursors), view-order pattern filtering, loader routing, file names with non-ASCII characters |
 | 4 | T4.1 – T4.29 | still-image decoders (bmp/jpeg/png/tga/ppm/pgm/psd), alpha and 16-bit, error reporting, decode lifecycle, cancellation, frame-0 ownership |
 | 4.5 | T4.16 – T4.28 | the loader interface: open/load/first/next/seek/raster lifecycle, the thumbnail sink |
 | 5 | T5.1 – T5.15 | asynchronous loading: previews, the "Loading..." overlay and its shadow ink, keeping the previous media, cancellation on navigation, the title following a queued request, reentrancy |
 | 6 | T6.1 – T6.41 | zoom/pan as exact rationals, the resampling kernels, per-kind scale configs, checkerboard, refinement passes, capture/pan behaviour |
 | 7 | T7.1 – T7.62 | the control bar, keyboard/mouse dispatch, the right-click menu, its command glyphs and the configurable trigger bindings |
-| 8 | T8.1 – T8.58 | GIF and APNG parsing and playback: geometry, frame and loop counts, frame order and delays, compositing, disposal, blending, transparency, interlacing, local palettes, GIF87a, malformed chunks, cancellation, streaming, the clock, seek bar, residency, non-seekable handles |
+| 8 | T8.1 – T8.77 | GIF, APNG and icon parsing and playback: geometry, frame and loop counts, frame order and delays, compositing, disposal, blending, transparency, interlacing, local palettes, GIF87a, malformed chunks, cancellation, streaming, the clock, seek bar, residency, non-seekable handles, forever-delay icon frames |
 | 9 | T9.1 – T9.9 | SVG: nanosvg parsing, the raster a paint asks for, zoom geometry of the raster, one scratch buffer per item, viewBox scaling, malformed files, wheel zoom, a window with no media area, the zoom cap the rasterizer imposes |
 | 10 | T10.1 – T10.18 | the Explorer view-order: pattern filtering, lazy growth and resolved flags, the closed order, deleted siblings, loop boundaries, "Show in Explorer", the enumeration thread's exit, neighbours while the order grows, a closed window stopping the enumeration; and the seed files: reading, writing, the file name, the `--vo-seed` arguments, the session-end restart and the config saved with it |
 | 11 | T11.1 – T11.10 | the text pane: it appears for a `.txt` media and covers the media area, line endings and encodings decode into one document, a focused pane keeps the keystrokes, the pane hides when the media changes, navigation across a text item, a `.txt` that is not text, empty text and a resize, documents that contain NUL bytes |
@@ -170,6 +170,23 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T8.56 | streaming: after `first` the context holds the canvas, frame 0 and the caller's buffer, every `next` refills the caller's buffer in place, and `close` leaves exactly the caller's |
 | T8.57 | non-streaming: `first` moves frame 0 to the caller, frames keep reusing that buffer, `close` releases the canvas |
 | T8.58 | an `acTL` whose single frame carries a disposal op needs no canvas: it opens, delivers, ends on `next` and `seek(0)` reproduces it |
+| T8.60 | `open` reports the largest entry's size, the entry count, 1 loop and a seekable handle: 32x32/3, 24x24/1, 20x20/2, 256x256/1 |
+| T8.61 | `first`/`next` deliver entries 0..2 in directory order, each with delay `FRAME_DELAY_FOREVER`; the call after the last entry is `LOAD_END` and leaves the `FrameInfo` untouched |
+| T8.62 | entries decode at their own sizes (16x16, 8x8, 32x32) whether reached by `next` or by `seek` |
+| T8.63 | every pixel of a 32-bit entry matches the fixture, alpha taken from its fourth channel |
+| T8.64 | a 24-bit entry with an AND mask is transparent exactly where the mask bit is set; a 16-bit entry with no mask reports no alpha |
+| T8.65 | the two PNG entries of `iconpng.ico` decode as frames at 10x10 and 20x20 with the fixture's pixels |
+| T8.66 | a directory size of 0 is read as 256, and that entry decodes to 256x256 pixels |
+| T8.67 | `seek` lands on any entry in any order (2, 0, 1) with the right pixels, `next` continues from where it landed, and 3, -1 and 50 return `LOAD_ERROR` naming the file's 3 entries without breaking the context |
+| T8.68 | `first` after the end rewinds to entry 0; two replays deliver identical pixels |
+| T8.70 | a type-0 header, a directory with no entries and a directory cut short of its records fail to `open` with the reason and leave no context |
+| T8.71 | a run-length-compressed entry reports "compressed", an entry starting past the end reports "truncated", and a header declaring 18 rows for a 6-row entry reports both counts |
+| T8.72 | the cancel predicate stops `open`, `first`, `next` and `seek` with `LOAD_CANCELLED` and no error text; the context decodes normally again |
+| T8.73 | streaming: after `first` the context holds its copy of entry 0 and the caller one frame (2 buffers); each `next` refills the caller's buffer in place and `close` leaves only the caller's |
+| T8.74 | non-streaming: the last `first` hands entry 0 to the caller (1 buffer) and `close` leaves exactly that one |
+| T8.75 | a three-entry icon is animated and counted (3 frames) but has no play state: no clock, delay `FRAME_DELAY_FOREVER`, no Play/Pause in the band or the menu, "Previous frame"/"Next frame" present, `CMD_PLAY_PAUSE` three times does nothing, Next frame walks 1, 2, 0, 1 and Previous frame lands on 0 |
+| T8.76 | the seek bar spans 0..2, each thumb position lands on that entry's pixels, and a thumb drag cannot start playback |
+| T8.77 | a single-entry icon is a still: no playback, no clock, no Play/Pause, no seek bar, no frame entries on the menu |
 
 ## Phase 9 in detail
 

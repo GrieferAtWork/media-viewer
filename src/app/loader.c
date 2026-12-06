@@ -11,6 +11,7 @@
 #include "dec_png.h"
 #include "dec_jpeg.h"
 #include "dec_gif.h"
+#include "dec_ico.h"
 #include "dec_svg.h"
 #include "dec_txt.h"
 
@@ -49,6 +50,9 @@ static const Loader g_loaders[] = {
 
     { "gif",       KIND_IMAGE, { FMT_GIF,  FMT_UNKNOWN },
       dec_gif_open, NULL, dec_gif_first, dec_gif_next, dec_gif_seek, NULL, NULL, dec_gif_close },
+
+    { "icon reader", KIND_IMAGE, { FMT_ICO, FMT_UNKNOWN },
+      dec_ico_open, NULL, dec_ico_first, dec_ico_next, dec_ico_seek, NULL, NULL, dec_ico_close },
 
     { "nanosvg",   KIND_IMAGE, { FMT_SVG,  FMT_UNKNOWN },
       dec_svg_open, NULL, NULL, NULL, NULL, dec_svg_raster, NULL, dec_svg_close },

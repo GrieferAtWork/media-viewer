@@ -80,6 +80,30 @@ the tests expect.
 | `no_palette.gif` | an 8x8 screen with no global table and one descriptor carrying none | hand-built blocks | T8.38 |
 | `cut_frame.gif` | the gif87a frames with the file's last 30 bytes removed | hand-built, then raw cut | T8.32 |
 
+## Icon fixtures (`src/app/tests/fixtures_ico.c`)
+
+`fixture_write_ico(name, specs, count)` builds a directory and one body per record:
+`IcoFrameSpec { w, h, bpp, seed, mask, rows, comp, offset }`, where `bpp == 0` embeds
+a whole fixture PNG and every other depth writes a bare `BITMAPINFOHEADER` (bottom-up
+rows, 4-byte stride, an optional 1-bit AND mask); `rows` and `comp` override the header's
+height and compression, `offset` overrides where the record points. A size of 256 is
+written as 0. `fixture_ico_pixel(seed, x, y, bpp, mask, &r, &g, &b, &a)` is the pixel the
+tests compare against, so no assertion carries a hand-copied value.
+
+| name | shape | used by |
+|---|---|---|
+| `icon3.ico` | 16x16 32-bit with a mask (seed 1), 8x8 24-bit with a mask (seed 2), 32x32 16-bit without one (seed 3) | T8.60–T8.64, T8.67, T8.68, T8.72–T8.76 |
+| `icon1.ico` | one 24x24 32-bit entry | T8.60, T8.77 |
+| `iconpng.ico` | two PNG entries, 10x10 (seed 5) and 20x20 (seed 6) | T8.60, T8.65 |
+| `icon256.ico` | one record sized 0x0, 8-bit with a mask (seed 7) | T8.60, T8.66 |
+| `icon_type0.ico` | header type 0, one record | T8.70 |
+| `icon_empty.ico` | type 1, record count 0 | T8.70 |
+| `icon_dir_cut.ico` | three records promised, two written | T8.70 |
+| `icon_rle.ico` | one 8x8 entry with `BICompression = 1` | T8.71 |
+| `icon_far.ico` | one record pointing at offset 100000 of an 80-byte file | T8.71 |
+| `icon_rows.ico` | a 6x6 record whose header declares 18 rows | T8.71 |
+| `cursor.ico` | raw type-2 cursor header | T3.1 |
+
 ## SVG fixtures (`src/app/tests/fixtures_svg.c`)
 
 The raster tests read the fixture's geometry from `fixture_svg_shape()`: a

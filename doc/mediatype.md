@@ -7,7 +7,7 @@ first 64 bytes of the file and the path. No I/O inside the sniff itself.
 
 | Kind | Formats |
 |---|---|
-| `KIND_IMAGE` | bmp, jpg/jpeg, png/apng, gif, svg, psd, tga, ppm, pgm |
+| `KIND_IMAGE` | bmp, jpg/jpeg, png/apng, gif, svg, psd, tga, ppm, pgm, ico |
 | `KIND_TEXT`  | txt |
 | `KIND_VIDEO` | mp4, mov, mkv, avi, flv |
 | `KIND_UNKNOWN` | anything else |
@@ -51,6 +51,8 @@ no magic, so it must never override a real extension.
 | `ftyp` at offset 4 | mp4 | also covers `.mov` |
 | `RIFF` + `AVI ` at offset 8 | avi | |
 | `FLV` | flv | |
+| `00 00 01 00` | ico | icon directory header; 4 bytes are the minimum trustworthy header |
+| `00 00 02 00` with a non-zero entry count | — | cursors: a known family with no decoder; the count is required because a raw TGA header starts with the same four bytes |
 | `P2`/`P5` at offset 0 | pgm | ASCII and binary PGM |
 | `P3`/`P6` at offset 0 | ppm | ASCII and binary PPM |
 | `P1`/`P4` at offset 0 | — | PBM bitmaps: no decoder supports them, and the header is decisive, so a `.ppm` name does not rescue them |
@@ -131,7 +133,7 @@ The extension table is readable: `test_mediatype_supported_extension_count()` an
 
 ## Tests
 
-T3.1 magic table (incl. Netpbm variants and the TGA structural rule) · T3.2 header
+T3.1 magic table (incl. Netpbm variants, icon and cursor headers, and the TGA structural rule) · T3.2 header
 beats extension · T3.3 unknown · T3.4 truncated/empty headers · T3.5 the
 view-order pattern matches names (its default lists every supported extension) ·
 T3.6 loader registry routing · T3.7 handler capabilities · T3.8 real

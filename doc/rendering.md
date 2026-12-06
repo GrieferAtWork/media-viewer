@@ -163,9 +163,11 @@ Bar visibility = master switch **and** config rule **and** media kind:
 | `always` | always (unless fullscreen turns the master switch off) |
 
 Which of the controls the band *contains* is decided per composite by the media:
-Prev/Next/Fullscreen are always there when the bar is; Play/Pause and Seek only
-for animated media (`media_is_animated()`, i.e. an animation opened by `anim.c`);
-the three zoom controls for anything that is not pure text; Volume only for media
+Prev/Next/Fullscreen are always there when the bar is; Play/Pause only for media
+that can actually play (`ui_bar_playable()` = `media_is_animated()` and the frame
+on screen has a finite delay), Seek for any animated media
+(`media_is_animated()`, i.e. an animation opened by `anim.c`); the three zoom
+controls for anything that is not pure text; Volume only for media
 with audio (`test_ui_bar_media_has_audio()`).
 
 Prev/Next are **enabled** only when a neighbour exists in the view-order
@@ -196,8 +198,9 @@ window itself, never by the config.
 The bar also holds the play state: `ui_bar_restart_play_state()` - called by the
 media model when the file on screen changes - sets it from the `autoplay` config,
 `ui_bar_toggle_play_pause()` flips it (a single click on the media does the same)
-and the Play/Pause button's label follows it. Only animated media has a playing
-state - `ui_bar_playable()` is false for a still image or text, and the toggle then
+and the Play/Pause button's label follows it. Only media whose frames have a
+finite delay has a playing state - `ui_bar_playable()` is false for a still image,
+text, or media whose frames are held `FRAME_DELAY_FOREVER` (icons), and the toggle then
 changes nothing. A preview of the same file promoted to the full media is not a
 new file, so what the user chose for it survives that promotion - and the seek
 thumb returns to 0. Seek and volume

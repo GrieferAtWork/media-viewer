@@ -54,6 +54,17 @@ manually; in the GUI a `SetTimer` supplies the real elapsed time.
 `anim_tick(delta_ms)` adds the delta to the dwell accumulator and wakes the
 loader thread. Nothing is decoded on the UI thread.
 
+## Frames held forever
+
+A frame whose `delay_ms` is `FRAME_DELAY_FOREVER` (`INT_MAX`, `src/app/loader.h`)
+never advances. `anim_open` and `anim_harvest` clear `playing` when the frame
+they take carries it, so no clock is ever created for such media and the pump
+returns without decoding. `anim_playable()` is false whenever the frame on screen
+has a forever delay, and `anim_set_playing(true)` does nothing then; Play/Pause
+therefore exists neither in the band nor on the menu (`doc/rendering.md`). Frame
+stepping and seeking still work: `next` continues the frame cursor and the seek
+bar spans the frames.
+
 ## The pump
 
 `anim_pump` runs on the loader thread whenever `loader_wake()` sets the queue
@@ -92,3 +103,5 @@ playback starting before the file is read to the end, seek-bar thumb → frame
 index, transparent pixels over the media background, autoplay off,
 animated-vs-still detection, Play/Pause and seek only existing for animated
 media, and the non-seekable handle caching frames as the clock asks for them.
+`src/app/tests/test_phase8_ico.c` covers the forever-delay case: no clock, no
+Play/Pause control, and frame stepping/seeking across the entries.

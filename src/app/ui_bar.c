@@ -188,9 +188,9 @@ bool ui_bar_playing(void)
     }
 }
 
-/* Only animated media can be played or paused: a still image has no state to
-   change, so Play/Pause is a no-op there. */
-bool ui_bar_playable(void) { return media_is_animated(); }
+/* Only animated media whose frames end can be played or paused: a still image
+   has no state to change, and a frame that never ends cannot be started. */
+bool ui_bar_playable(void) { return media_is_animated() && anim_playable(); }
 
 bool ui_bar_toggle_play_pause(void)
 {
@@ -259,6 +259,7 @@ static bool slot_wants(BarSlot slot)
         case SLOT_FULLSCREEN:
             return true;
         case SLOT_PLAYPAUSE:
+            return ui_bar_playable();
         case SLOT_SEEK:
             return media_is_animated();
         case SLOT_ZOOMFIT:

@@ -96,6 +96,9 @@ static void t3_1_magic_table(void)
                                                'm','a','t','r','o','s','k','a' };
     static const unsigned char avi_head[]  = { 'R','I','F','F', 0x20,0,0,0, 'A','V','I',' ' };
     static const unsigned char flv_head[]  = { 'F','L','V', 1,0, 0,0,0x40 };
+    static const unsigned char ico_head[]  = { 0,0, 1,0, 3,0, 0x10,0x10, 0,0,
+                                               0x40,0,0,0, 0x16,0,0,0 };
+    static const unsigned char cursor_head[] = { 0,0, 2,0, 1,0, 0x10,0x10 };
     static const char         txt_head[]   = "The quick brown fox jumps\n";
 
     static const MagicCase cases[] = {
@@ -114,7 +117,8 @@ static void t3_1_magic_table(void)
         { "movie.mov",   mov_head,  sizeof(mov_head),  FMT_MP4, KIND_VIDEO },
         { "movie.mkv",   mkv_head,  sizeof(mkv_head),  FMT_MKV, KIND_VIDEO },
         { "movie.avi",   avi_head,  sizeof(avi_head),  FMT_AVI, KIND_VIDEO },
-        { "movie.flv",   flv_head,  sizeof(flv_head),  FMT_FLV, KIND_VIDEO }
+        { "movie.flv",   flv_head,  sizeof(flv_head),  FMT_FLV, KIND_VIDEO },
+        { "shell.ico",   ico_head,  sizeof(ico_head),  FMT_ICO, KIND_IMAGE }
     };
 
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
@@ -179,6 +183,23 @@ static void t3_1_magic_table(void)
         mediatype_detect("bitmap.ppm", head, len, &p);
         expect(p.kind == KIND_UNKNOWN && p.from_header,
                "a '.ppm' extension rescued a binary PBM bitmap");
+        mediatype_probe_free(&p);
+    }
+
+    /* An icon directory is a 4-byte signature: 00 00 then type 1. A cursor
+       (type 2) is a known family with no handler, and the rejection is decisive,
+       so an '.ico' name cannot rescue it. */
+    {
+        unsigned char head[MEDIATYPE_HEAD_BYTES];
+        size_t len = 0;
+        MediaProbe p;
+
+        head_copy(head, cursor_head, sizeof(cursor_head), &len);
+        mediatype_detect("pointer.ico", head, len, &p);
+        expect(p.kind == KIND_UNKNOWN && p.from_header,
+               "a '.ico' extension rescued a cursor header");
+        expect(detail_contains(&p, "cursor"),
+               "the cursor rejection does not name the header: %s", mediatype_error_text(&p));
         mediatype_probe_free(&p);
     }
 
@@ -439,6 +460,17 @@ static void t3_4_truncated_headers(void)
            "the GIF truncation is wrong: %s", mediatype_error_text(&p));
     mediatype_probe_free(&p);
 
+    /* 3 bytes of an icon directory: the fourth byte of the signature is missing,
+       so the extension decides and the header is reported as truncated. */
+    static const unsigned char short_ico[3] = { 0x00, 0x00, 0x01 };
+    head_copy(head, short_ico, sizeof(short_ico), &len);
+    mediatype_detect("cut.ico", head, len, &p);
+    expect(p.format == FMT_ICO && !p.from_header,
+           "a 3-byte icon head was read as a conclusive signature");
+    expect(detail_contains(&p, "3 of 4"),
+           "the icon truncation is wrong: %s", mediatype_error_text(&p));
+    mediatype_probe_free(&p);
+
     /* 1 byte: not even Netpbm's two-byte magic is present, so the extension
        decides - but the header is still reported as truncated. */
     head_text(head, "P", &len);
@@ -623,6 +655,13 @@ static void t3_7_handler_capabilities(void)
     expect(gif && gif->seek, "the gif handler cannot seek by frame index");
     expect(gif && gif->load == NULL, "the gif handler promises a preview it has none of");
 
+    /* an icon walks its directory entries and addresses them by index. */
+    const Loader* ico = loader_find_format(FMT_ICO);
+    expect(ico && loader_decoder_ready(ico), "the icon handler has no decoder");
+    expect(ico && ico->next, "the icon handler cannot walk its entries");
+    expect(ico && ico->seek, "the icon handler cannot seek by entry index");
+    expect(ico && ico->load == NULL, "the icon handler promises a preview it has none of");
+
     /* nanosvg rasterizes per paint: no frame path, no seeking. */
     const Loader* svg = loader_find_format(FMT_SVG);
     expect(svg && loader_decoder_ready(svg), "the nanosvg handler has no decoder");
@@ -668,6 +707,7 @@ static void t3_8_real_files_from_disk(void)
         { "seed8.ppm",   FMT_PPM, KIND_IMAGE },
         { "seed8.pgm",   FMT_PGM, KIND_IMAGE },
         { "seed8.tga",   FMT_TGA, KIND_IMAGE },
+        { "icon3.ico",   FMT_ICO, KIND_IMAGE },
         { "square.svg",  FMT_SVG, KIND_IMAGE },
         { "notes.txt",   FMT_TXT, KIND_TEXT },
         { "clip.mp4",    FMT_MP4, KIND_VIDEO },

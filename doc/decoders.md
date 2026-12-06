@@ -253,6 +253,38 @@ delivered.
   `frame N has no image descriptor`, `the frame data ends after P of Q pixels
   (LZW code size N)`, `the media stream is closed`.
 
+## `dec_ico.c` - icons
+
+An icon is a directory of images: a 6-byte header (`00 00`, type, count), 16 bytes
+per record (width, height, colour count, planes, byte length, file offset), then
+one image per record. Every record is a frame; a directory size of 0 is 256.
+
+- `open` reads the header and the records only. It accepts type 1 and rejects
+  anything else (`the icon header type is %d; only icons (type 1) are read`), a
+  count of 0, a record whose offset or length is not positive, and a directory
+  the file cannot supply in full. `frames` is the record count, `loops` is 1,
+  `can_seek` is the handle's seekability, and `width`/`height` are the largest
+  record's size.
+- Each entry is read whole into a scratch buffer: a seekable handle is positioned
+  at the record's offset, a sequential one skips forward from the point already
+  read and fails on a record behind it. The buffer starts with either a PNG
+  signature or a bare 40-byte `BITMAPINFOHEADER`; anything else is an error.
+- A PNG entry goes through libpng's simplified reader as `PNG_FORMAT_BGRA`.
+- A BMP entry is uncompressed only (`BICompression != 0` is an error) and 4, 8,
+  16, 24 or 32 bits per pixel. Its header height is the pixel rows, or twice them
+  when a 1-bit AND mask follows the pixels; any other height is an error. Rows are
+  bottom-up unless the height is negative. Indexed entries use the palette
+  (`biClrUsed`, clamped to `1 << bpp`). A 32-bit entry's alpha is its fourth
+  channel; every other entry takes alpha from the mask (a set mask bit is
+  transparent) or is opaque without one.
+- Every frame reports `FRAME_DELAY_FOREVER` as its delay, so playback never
+  advances on its own (`doc/anim.md`). `next` past the last record is `LOAD_END`;
+  an out-of-range `seek` index is `LOAD_ERROR`.
+- `first` re-decodes record 0 unless the context already holds it, then hands it
+  over with `loader_hand_over_frame`, so a streaming caller keeps the loop copy
+  and a caching caller takes the buffer.
+- Cancellation is checked before each 4096-byte read of an entry.
+
 ## `dec_svg.c` - SVG (nanosvg)
 
 `open` reads the file in 4096-byte chunks - the cancel predicate is consulted
@@ -363,7 +395,12 @@ alpha hole · T8.49 interlaced APNG frames · T8.50 a hidden first frame · T8.5
 T8.53 a malformed fcTL fails its frame · T8.54 a truncated file fails mid-walk ·
 T8.55 the predicate stops `open`, `first`, `next` and `seek`, and a fresh attempt
 succeeds · T8.56/T8.57 live buffers while streaming and while caching · T8.58 a
-single-frame `acTL` with a disposal op needs no canvas. SVG: T9.1 every raster
+single-frame `acTL` with a disposal op needs no canvas. Icons: T8.60–T8.62
+directory geometry, entry order and forever delays, per-entry sizes · T8.63/T8.64
+32-bit alpha channels and AND masks · T8.65 PNG entries · T8.66 a size of 0 as 256 ·
+T8.67/T8.68 `seek` by entry and `first` rewinding · T8.70/T8.71 malformed headers
+and broken entries · T8.72–T8.74 cancellation and pixel-buffer residency ·
+T8.75–T8.77 the absent play state. SVG: T9.1 every raster
 pixel at zoom 1 matches the fixture's shapes (interior exact, exterior alpha 0) ·
 T9.2 rect and circle boundaries land at exactly 4x their zoom-1 raster columns and
 rows, a `sub_x`-shifted raster starts at the right vector point, and re-rasterizing

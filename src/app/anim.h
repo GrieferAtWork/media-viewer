@@ -22,7 +22,9 @@
     | cached   | one buffer per frame, filled as the file is read   |
 
     A clock runs while the item plays and is deleted the moment it is paused or
-    the item stops being an animation, so a paused animation uses no CPU.
+    the item stops being an animation, so a paused animation uses no CPU. A
+    frame whose delay is FRAME_DELAY_FOREVER never ends: the item opens paused,
+    gets no clock, and cannot be played.
     -------------------------------------------------------------------------- */
 
 /* Takes over the stage's open context. Does nothing for a still image, a
@@ -50,6 +52,11 @@ bool anim_active(void);
 bool anim_playing(void);
 void anim_set_playing(bool playing);
 void anim_toggle(void);
+
+/* true when the animation on screen can be started and stopped. A media whose
+   frames never end - an icon's resolutions - has no play state at all: it is
+   shown paused and cannot be unpaused. */
+bool anim_playable(void);
 
 int  test_anim_frame_count(void);
 int  test_anim_frame_index(void);

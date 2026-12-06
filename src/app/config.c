@@ -73,7 +73,7 @@ static const KeyDef g_keys[] = {
         {"fit", "fill", "100", "auto-fit"}, 4},
     {"zoom-step",             K_FLOAT,  "0.1",     OFF(zoom_step),        0.01, 10.0, true, true, {NULL}, 0},
     {"autoplay",              K_BOOL,   "true",    OFF(autoplay),         0, 0,     false, false, {NULL}, 0},
-    {"view-order-pattern",    K_STRING, "*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.txt;*.mp4;*.mov;*.mkv;*.avi;*.flv",
+    {"view-order-pattern",    K_STRING, "*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.ico;*.txt;*.mp4;*.mov;*.mkv;*.avi;*.flv",
                                     OFF(view_order_pattern), 0, 0,     false, false, {NULL}, 0},
     {"split-layout",          K_ENUM,   "left-right", OFF(split_layout),  0, 4, true, false,
         {"left-right", "right-left", "top-bottom", "bottom-top", "disabled"}, 5},

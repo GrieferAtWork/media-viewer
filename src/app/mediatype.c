@@ -59,6 +59,7 @@ static int min_header_bytes(MediaFormat fmt)
         case FMT_TGA: return 18;
         case FMT_PPM: return 2;
         case FMT_PGM: return 2;
+        case FMT_ICO: return 4;
         case FMT_SVG: return 4;
         case FMT_TXT: return 1;
         default:      return 0;
@@ -240,6 +241,15 @@ static HeaderProbe mediatype_probe_header(const unsigned char* head, size_t head
         if (head_has(head, head_len, 0, "FLV"))
             return probe_result(FMT_FLV, "magic 'FLV'");
 
+        /* The icon directory header: reserved 00 00, type 1 (icon). Type 2 is a
+           cursor: a known family this viewer does not read. A raw TGA header
+           starts with the same four bytes, so a type-2 match needs a directory
+           with at least one entry. */
+        if (head_has_n(head, head_len, 0, (const unsigned char*)"\x00\x00\x01\x00", 4))
+            return probe_result(FMT_ICO, "icon header 00 00 01 00");
+        if (head_len >= 6 && head[2] == 2 && head[3] == 0 && (head[4] || head[5]))
+            return probe_unsupported("cursor header 00 00 02 00 is not supported");
+
         /* Netpbm: only P2/P3/P5/P6 are decodable; P1/P4 (PBM) are unsupported. */
         if (head_len >= 2 && head[0] == 'P' && head[1] >= '1' && head[1] <= '6') {
             switch (head[1]) {
@@ -284,12 +294,12 @@ static HeaderProbe mediatype_probe_header(const unsigned char* head, size_t head
 
 static const char* g_format_names[] = {
     "unknown", "bmp", "jpg", "png", "gif", "svg", "psd", "tga", "ppm", "pgm",
-    "txt", "mp4", "mkv", "avi", "flv"
+    "ico", "txt", "mp4", "mkv", "avi", "flv"
 };
 
 static const MediaKind g_format_kinds[] = {
     KIND_UNKNOWN, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE,
-    KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_TEXT,
+    KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_TEXT,
     KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO
 };
 
@@ -297,9 +307,9 @@ static const MediaKind g_format_kinds[] = {
 static const struct { const char* ext; MediaFormat fmt; } g_ext_table[] = {
     {"bmp",  FMT_BMP}, {"jpg",  FMT_JPG}, {"jpeg", FMT_JPG}, {"png", FMT_PNG},
     {"apng", FMT_PNG}, {"gif",  FMT_GIF}, {"svg",  FMT_SVG}, {"psd", FMT_PSD},
-    {"tga",  FMT_TGA}, {"ppm",  FMT_PPM}, {"pgm",  FMT_PGM}, {"txt", FMT_TXT},
-    {"mp4",  FMT_MP4}, {"mov",  FMT_MP4}, {"mkv",  FMT_MKV}, {"avi", FMT_AVI},
-    {"flv",  FMT_FLV}
+    {"tga",  FMT_TGA}, {"ppm",  FMT_PPM}, {"pgm",  FMT_PGM}, {"ico",  FMT_ICO},
+    {"txt",  FMT_TXT}, {"mp4",  FMT_MP4}, {"mov",  FMT_MP4}, {"mkv",  FMT_MKV},
+    {"avi",  FMT_AVI}, {"flv",  FMT_FLV}
 };
 
 MediaFormat mediatype_format_from_extension(const char* path)

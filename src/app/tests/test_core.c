@@ -28,6 +28,7 @@
 #include "test_phase8_play.h"
 #include "test_phase8_gif.h"
 #include "test_phase8_apng.h"
+#include "test_phase8_ico.h"
 #include "test_phase9_svg.h"
 #include "test_phase10.h"
 #include "test_phase11.h"
@@ -62,6 +63,7 @@ static const struct { int phase; const Test* tests; } g_tables[] = {
     { 8, phase8_play_tests },
     { 8, phase8_gif_tests },
     { 8, phase8_apng_tests },
+    { 8, phase8_ico_tests },
     { 9, phase9_svg_tests },
     { 10, phase10_tests },
     { 11, phase11_tests },

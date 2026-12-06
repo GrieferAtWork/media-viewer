@@ -354,6 +354,10 @@ bool anim_harvest(Image* display)
     }
     g_anim.ready    = -1;
     g_anim.delay_ms = delay;
+
+    /* A frame that never ends has no play state: the pump holds it there. */
+    if (delay >= FRAME_DELAY_FOREVER) g_anim.playing = false;
+
     LeaveCriticalSection(&g_anim_lock);
 
     if (count > 1) ui_bar_set_seek_range(0, count - 1);
@@ -465,6 +469,10 @@ void anim_open(MediaStage* stage, Image* display, bool start_playing)
     /* The seek bar knows the frame count from the moment the animation is
        open, not only once the pump has produced a frame. */
     if (g_anim.count > 1) ui_bar_set_seek_range(0, g_anim.count - 1);
+    /* A frame that never ends has no play state: it stays until the viewer
+       asks for a different one. */
+    if (g_anim.delay_ms >= FRAME_DELAY_FOREVER) g_anim.playing = false;
+
     if (g_anim.playing) start_clock();
     loader_wake();
 }
@@ -522,9 +530,15 @@ void anim_close_pending(void) { drain_closed_contexts(); }
 bool anim_active(void)  { return g_anim.open; }
 bool anim_playing(void) { return anim_active() && g_anim.playing; }
 
+bool anim_playable(void)
+{
+    return anim_active() && frame_delay(g_anim.index) < FRAME_DELAY_FOREVER;
+}
+
 void anim_set_playing(bool playing)
 {
     if (!anim_active() || playing == g_anim.playing) return;
+    if (playing && !anim_playable()) return;   /* forever frames never start */
 
     EnterCriticalSection(&g_anim_lock);
     g_anim.playing = playing;
