@@ -501,6 +501,33 @@ static void t7_86_seek_keys_step_an_animation(Window* win)
     test_close_scene(win, f);
 }
 
+/* -------------------------------------------------------------- T7.87 */
+
+/* "_on_split_divider" limits a gesture to the split separator and is written back
+   as it was read; an unknown suffix is not a trigger. */
+static void t7_87_separator_gesture_area(void)
+{
+    config_set("bind-auto-separator", "double_click_on_split_divider, f12");
+    expect(test_config_warning_count() == 0, "the separator trigger list produced %d warnings",
+           test_config_warning_count());
+    expect(bound_gesture(CMD_AUTO_SEPARATOR, GEST_DOUBLE_CLICK, AREA_SEPARATOR),
+           "the double click is not bound to the separator area");
+    expect(bound_key(CMD_AUTO_SEPARATOR, VK_F12, 0), "f12 was not read as a key trigger");
+
+    char* text = test_config_value_text("bind-auto-separator");
+    expect(text && strcmp(text, "double_click_on_split_divider, f12") == 0,
+           "the list reads back as \"%s\"", text ? text : "(none)");
+    free(text);
+
+    expect(!config_set("bind-auto-separator", "double_click_on_divider"),
+           "a gesture with an unknown suffix was accepted");
+    expect(test_config_warning_count() == 1, "the rejected trigger produced %d warnings",
+           test_config_warning_count());
+
+    config_set("bind-auto-separator", "double_click_on_split_divider");
+    config_clear_warnings();
+}
+
 const Test phase7_binding_tests[] = {
     INTEGRATION_TEST("T7.54", "the multimedia keys run their commands",                t7_54_multimedia_keys),
     INTEGRATION_TEST("T7.55", "the mouse back and forward buttons navigate",           t7_55_mouse_back_and_forward),
@@ -513,5 +540,6 @@ const Test phase7_binding_tests[] = {
     UNIT_TEST("T7.62", "trigger lists survive a write/read cycle",              t7_62_binding_round_trip),
     INTEGRATION_TEST("T7.85", "Explorer answers 'u' and the seek keys are bound", t7_85_explorer_and_seek_keys),
     INTEGRATION_TEST("T7.86", "the seek keys step an animation by the configured seconds", t7_86_seek_keys_step_an_animation),
+    UNIT_TEST("T7.87", "the split-divider gesture area",                          t7_87_separator_gesture_area),
     TEST_TABLE_END
 };

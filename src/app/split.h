@@ -94,9 +94,16 @@ bool split_rects(const MediaSplit* split, int client_w, int media_bottom,
                  PaneRect* media, PaneRect* text);
 
 /* The separator: a pointer on it starts a drag; a drag moves it and writes the
-   new ratio into the split-separator config key. */
+   new ratio into the split-separator config key. Both paths clamp the ratio to
+   the range `split-separator-limit` allows. */
 bool split_separator_grab(const MediaSplit* split, int x, int y);
 void split_separator_drag(MediaSplit* split, int x, int y);
+
+/* Move the separator so the media pane's shape matches the aspect ratio of the
+   media in it, clamped to `split-separator-auto-limit` (and to
+   `split-separator-limit`). Does nothing when there is no unit on screen or the
+   media has no size yet. */
+void split_separator_auto(MediaSplit* split);
 
 /* The pointer shape over the separator: the resize cursor of the split axis. */
 HCURSOR split_separator_cursor(const MediaSplit* split);

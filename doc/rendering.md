@@ -268,8 +268,10 @@ clears the modifier bits tracked from `VK_CONTROL`/`VK_SHIFT`/`VK_MENU` (the GUI
 `GetAsyncKeyState`). Neither reaches `input_handle_key*` while the text pane has focus,
 so the caret keeps the arrow keys (`doc/textview.md`). Mouse gestures go through the same
 table: a left release, a double-click, and the press or double-click of the right, middle
-or X button (`XBUTTON1` = back, `XBUTTON2` = forward). `gesture_is_on_media()` compares the
-pointer's y against `ui_bar_band_top` to decide "on the media" vs "anywhere". Bar buttons
+or X button (`XBUTTON1` = back, `XBUTTON2` = forward). `gesture_area()` classifies the
+pointer as `AREA_SEPARATOR` (within grab distance of a split separator), `AREA_MEDIA`
+(above `ui_bar_band_top` and not on the separator) or `AREA_ANY` (the band), and a
+binding's area suffix decides which of them it matches. Bar buttons
 and menu items arrive as `WM_COMMAND` and resolve by control id; every path ends in
 `input_execute_command()`. The seek commands (`CMD_SEEK_BACK`/`CMD_SEEK_FORWARD`) move
 along the run by `seek-step-seconds` - `video_seek` for a video, `anim_seek_ms` for an
@@ -295,7 +297,9 @@ and a click inside the band is not a click on the media. A press within 4 logica
 split separator starts a separator drag instead (`doc/split.md`): following moves call
 `split_separator_drag(render_split(), x, y)`, the release or a lost capture ends it, and no
 pan or click happens. `WM_LBUTTONDBLCLK` runs the double-click gesture (fullscreen by
-default); its release is a left click of its own, so a double-click on the media also runs
+default; on a split separator it runs the auto-positioning command instead, and never
+the media-only trigger - `doc/split.md`); its release is a left click of its own, so a
+double-click on the media also runs
 play/pause once. `WM_MOUSEWHEEL` zooms about the cursor, one `zoom-step` per notch — in a
 split unit about the position inside the media pane, with a pointer over the description
 clamped to the pane's edge — and is ignored while two fingers are on the touchpad.

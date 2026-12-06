@@ -773,6 +773,192 @@ static void t11_30_a_markdown_file_is_text(Window* win)
     test_close_scene(win, f);
 }
 
+/* -------------------------------------------------------------- T11.37 */
+
+static double dabs(double v) { return v < 0 ? -v : v; }
+
+/* A double-click on the separator puts it where the media pane's shape equals the
+   media's own. The same click is not a double-click on the media: fullscreen stays
+   as it was. */
+static void t11_37_a_double_click_on_the_separator_positions_it(Window* win)
+{
+    window_set_size(win, 800, 600);
+    config_set("split-layout", "left-right");
+    config_set("split-separator", "0.5");
+
+    Frame* f = load_unit(win, "tallpair.png", "tallpair.txt");
+
+    int w, bottom;
+    media_area(win, &w, &bottom);
+    int b = (int)(0.5 * w + 0.5);
+
+    int auto_before = test_input_command_exec_count(CMD_AUTO_SEPARATOR);
+    int full_before = test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
+
+    test_ui_mouse_double_click(win, b, bottom / 2);
+
+    expect(test_input_command_exec_count(CMD_AUTO_SEPARATOR) == auto_before + 1,
+           "the double click on the separator did not position it");
+    expect(test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == full_before,
+           "the double click on the separator toggled fullscreen");
+
+    /* The pane matching a 900x1200 media is three quarters of the area's height
+       wide. */
+    int want = (int)((double)bottom * 900 / 1200 + 0.5);
+    PaneRect pane, tp;
+    expect(split_rects(render_split(window_render(win)), w, bottom, &pane, &tp),
+           "the unit produced no panes");
+    expect(pane.w == want && pane.h == bottom, "the media pane is %dx%d, not %dx%d",
+           pane.w, pane.h, want, bottom);
+    expect(tp.x == want && tp.w == w - want, "the description pane is at (%d, %dx%d), not (%d, %dx%d)",
+           tp.x, tp.w, tp.h, want, w - want, bottom);
+
+    /* The ratio the panes come from is the one the command wrote. */
+    expect(dabs(config()->split_separator - (double)want / w) < 1e-4,
+           "the separator reads %g, not %g", config()->split_separator, (double)want / w);
+
+    /* A double-click away from the separator is an ordinary media click: it
+       toggles fullscreen and leaves the separator where the last one put it. */
+    test_ui_mouse_double_click(win, 20, bottom / 2);
+    expect(test_input_command_exec_count(CMD_AUTO_SEPARATOR) == auto_before + 1,
+           "a double click on the media positioned the separator");
+    expect(test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == full_before + 1,
+           "the double click on the media did not toggle fullscreen");
+    if (window_is_fullscreen(win)) window_set_fullscreen(win, false);
+
+    test_close_scene(win, f);
+}
+
+/* -------------------------------------------------------------- T11.38 */
+
+/* Every layout moves the separator to the side the media sits on: the media pane
+   ends up with the media's aspect ratio. */
+static void t11_38_auto_positioning_follows_the_layout(Window* win)
+{
+    window_set_size(win, 800, 600);
+
+    static const struct { const char* layout, *media, *text; double want; } cases[] = {
+        { "left-right",  "tallpair.png", "tallpair.txt", 0.5625  },
+        { "right-left",  "tallpair.png", "tallpair.txt", 0.4375  },
+        { "top-bottom",  "widepair.png", "widepair.txt", 1.0/3.0 },
+        { "bottom-top",  "widepair.png", "widepair.txt", 2.0/3.0 },
+    };
+
+    for (int i = 0; i < (int)countof(cases); ++i) {
+        config_set("split-layout", cases[i].layout);
+        config_set("split-separator", "0.5");
+        Frame* f = load_unit(win, cases[i].media, cases[i].text);
+
+        split_separator_auto(render_split(window_render(win)));
+        expect(dabs(config()->split_separator - cases[i].want) < 1e-4,
+               "%s put the separator at %g, not %g",
+               cases[i].layout, config()->split_separator, cases[i].want);
+
+        int w, bottom;
+        media_area(win, &w, &bottom);
+        PaneRect pane, tp;
+        expect(split_rects(render_split(window_render(win)), w, bottom, &pane, &tp),
+               "%s produced no panes", cases[i].layout);
+
+        int mw, mh;
+        test_media_image_size(render_media(window_render(win)), &mw, &mh);
+        expect(mw > 0 && mh > 0, "%s: the media has no size", cases[i].layout);
+        expect(dabs((double)pane.w / (double)pane.h - (double)mw / (double)mh) < 0.01,
+               "%s leaves the media pane %dx%d for a %dx%d media",
+               cases[i].layout, pane.w, pane.h, mw, mh);
+        expect(tp.w > 0 && tp.h > 0, "%s collapsed the description pane", cases[i].layout);
+
+        test_close_scene(win, f);
+    }
+}
+
+/* -------------------------------------------------------------- T11.39 */
+
+/* Both limits hold the separator back: auto-positioning keeps each pane at
+   `split-separator-auto-limit` of the area, and no positioning - auto or drag -
+   ever takes it past `split-separator-limit`. */
+static void t11_39_the_limits_hold_the_separator_back(Window* win)
+{
+    window_set_size(win, 800, 600);
+    config_set("split-layout", "left-right");
+
+    /* pair.png is 4:3 in an area that is 4:3: the ideal ratio is 1.0. */
+    Frame* f = load_unit(win, "pair.png", "pair.txt");
+    int w, bottom;
+    media_area(win, &w, &bottom);
+
+    config_set("split-separator", "0.5");
+    split_separator_auto(render_split(window_render(win)));
+    expect(dabs(config()->split_separator - 0.8) < 1e-4,
+           "the auto limit left the separator at %g, not 0.8", config()->split_separator);
+
+    config_set("split-separator-auto-limit", "0.4");
+    split_separator_auto(render_split(window_render(win)));
+    expect(dabs(config()->split_separator - 0.6) < 1e-4,
+           "an auto limit of 0.4 left the separator at %g, not 0.6", config()->split_separator);
+
+    /* The auto limit does not outgrow the global one. */
+    config_set("split-separator-auto-limit", "0.0");
+    split_separator_auto(render_split(window_render(win)));
+    expect(dabs(config()->split_separator - 0.9) < 1e-4,
+           "the global limit left the separator at %g, not 0.9", config()->split_separator);
+
+    config_set("split-separator-limit", "0.45");
+    split_separator_auto(render_split(window_render(win)));
+    expect(dabs(config()->split_separator - 0.55) < 1e-4,
+           "a limit of 0.45 left the separator at %g, not 0.55", config()->split_separator);
+
+    /* A drag obeys the limit as well. */
+    config_set("split-separator-limit", "0.1");
+    config_set("split-separator", "0.5");
+    input_handle_mouse_down(win, w / 2, bottom / 2);
+    expect(test_input_separator_drag(), "the press did not grab the separator");
+    input_handle_mouse_move(win, 10, bottom / 2);
+    input_handle_mouse_up(win, 10, bottom / 2);
+    expect(dabs(config()->split_separator - 0.1) < 1e-4,
+           "the drag to x=10 left the separator at %g, not 0.1", config()->split_separator);
+
+    /* With every limit off the boundary still sits at least one pixel inside the
+       area at each end of its range, so the separator stays grabbable. */
+    config_set("split-separator-limit", "0.0");
+    config_set("split-separator-auto-limit", "0.0");
+
+    PaneRect pane, tp;
+    config_set("split-separator", "1.0");
+    split_rects(render_split(window_render(win)), w, bottom, &pane, &tp);
+    expect(pane.w == w - 1 && tp.w == 1, "ratio 1.0 gives panes %d and %d px", pane.w, tp.w);
+    expect(split_separator_grab(render_split(window_render(win)), w - 1, bottom / 2),
+           "the separator cannot be grabbed at the right edge of the area");
+
+    config_set("split-separator", "0.0");
+    split_rects(render_split(window_render(win)), w, bottom, &pane, &tp);
+    expect(pane.w == 1 && tp.w == w - 1, "ratio 0.0 gives panes %d and %d px", pane.w, tp.w);
+    expect(split_separator_grab(render_split(window_render(win)), 0, bottom / 2),
+           "the separator cannot be grabbed at the left edge of the area");
+
+    /* Auto positioning reaches the same ends: pair.png is 4:3 in a 4:3 area, so
+       the ideal ratio is 1.0 and the guard leaves one pixel for the description. */
+    split_separator_auto(render_split(window_render(win)));
+    expect(dabs(config()->split_separator - (double)(w - 1) / w) < 1e-6,
+           "the auto position with no limit is %g, not %g",
+           config()->split_separator, (double)(w - 1) / w);
+
+    config_set("split-layout", "top-bottom");
+    config_set("split-separator", "1.0");
+    expect(split_separator_grab(render_split(window_render(win)), w / 2, bottom - 1),
+           "the separator cannot be grabbed at the bottom edge of the area");
+    config_set("split-separator", "0.0");
+    expect(split_separator_grab(render_split(window_render(win)), w / 2, 0),
+           "the separator cannot be grabbed at the top edge of the area");
+
+    config_set("split-layout", "left-right");
+    config_set("split-separator", "0.5");
+    config_set("split-separator-limit", "0.1");
+    config_set("split-separator-auto-limit", "0.2");
+
+    test_close_scene(win, f);
+}
+
 const Test phase11_split_tests[] = {
     INTEGRATION_TEST("T11.13", "a media and its .txt are one unit", t11_13_a_pair_is_one_unit),
     INTEGRATION_TEST("T11.14", "names that do not pair",            t11_14_names_that_do_not_pair),
@@ -791,5 +977,8 @@ const Test phase11_split_tests[] = {
     INTEGRATION_TEST("T11.28", "the description is read first",      t11_28_the_description_is_read_first),
     INTEGRATION_TEST("T11.29", "the pattern picks the description",  t11_29_the_pattern_decides_the_description),
     INTEGRATION_TEST("T11.30", "a .md is read as text",              t11_30_a_markdown_file_is_text),
+    INTEGRATION_TEST("T11.37", "a double click on the separator positions it", t11_37_a_double_click_on_the_separator_positions_it),
+    INTEGRATION_TEST("T11.38", "auto positioning follows the layout",  t11_38_auto_positioning_follows_the_layout),
+    INTEGRATION_TEST("T11.39", "the separator limits hold it back",    t11_39_the_limits_hold_the_separator_back),
     TEST_TABLE_END
 };

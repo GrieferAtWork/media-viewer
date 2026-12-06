@@ -100,7 +100,7 @@ static const char* vk_to_name(int vk)
 }
 
 /* Mouse gestures a binding can name. The area suffix is separate: "_anywhere"
-   (the default) and "_on_media". */
+   (the default), "_on_media" and "_on_split_divider". */
 static const struct { const char* name; int gesture; } g_gesture_names[] = {
     {"left_click",    GEST_LEFT_CLICK},
     {"right_click",   GEST_RIGHT_CLICK},
@@ -132,9 +132,12 @@ static bool parse_gesture(const char* text, Binding* out)
     size_t n = strlen(text);
     int area = AREA_ANY;
 
-    /* "mouse_back" and "mouse_back_anywhere" are the same trigger; the
-       "_on_media" suffix limits it to gestures on the media. */
-    if (n > 9) {
+    /* "mouse_back" and "mouse_back_anywhere" are the same trigger; the suffix
+       limits the gesture to the media or to the split separator. */
+    if (n > 17 && _stricmp(text + n - 17, "_on_split_divider") == 0) {
+        area = AREA_SEPARATOR;
+        n -= 17;
+    } else if (n > 9) {
         if (_stricmp(text + n - 9, "_on_media") == 0)      { area = AREA_MEDIA; n -= 9; }
         else if (_stricmp(text + n - 9, "_anywhere") == 0) { n -= 9; }
     }
@@ -238,8 +241,8 @@ bool binding_parse(const char* text, Binding* out, int* out_count)
 static char* trigger_text(const Binding* b)
 {
     if (b->kind == TRIG_MOUSE) {
-        if (b->area == AREA_MEDIA)
-            return heap_format("%s_on_media", gesture_name(b->code));
+        if (b->area == AREA_MEDIA)     return heap_format("%s_on_media", gesture_name(b->code));
+        if (b->area == AREA_SEPARATOR) return heap_format("%s_on_split_divider", gesture_name(b->code));
         return heap_strdup(gesture_name(b->code));
     }
 

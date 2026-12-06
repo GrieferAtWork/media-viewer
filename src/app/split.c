@@ -340,21 +340,58 @@ static void client_and_area(const MediaSplit* s, int* w, int* h, int* area_h)
     *area_h = (band_top >= 0) ? band_top : *h;
 }
 
-static double clamped_ratio(void)
+static bool layout_is_horizontal(void)
 {
-    double r = config()->split_separator;
-    if (r < 0.0) r = 0.0;
-    if (r > 1.0) r = 1.0;
-    return r;
+    return config()->split_layout == SPLIT_LEFT_RIGHT ||
+           config()->split_layout == SPLIT_RIGHT_LEFT;
+}
+
+static bool layout_is_vertical(void)
+{
+    return config()->split_layout == SPLIT_TOP_BOTTOM ||
+           config()->split_layout == SPLIT_BOTTOM_TOP;
+}
+
+/* The ratio range the separator may take: `limit` mirrored around 0.5, tightened
+   so the boundary sits at least one device pixel inside the media area. The grab
+   zone reaches a screen pixel at either end of the range, so a separator is never
+   out of reach. */
+static void ratio_bounds(int span, double limit, double* lo, double* hi)
+{
+    app_assert(lo != NULL);
+    app_assert(hi != NULL);
+
+    if (limit < 0.0) limit = 0.0;
+    if (limit > 0.5) limit = 0.5;
+
+    *lo = limit;
+    *hi = 1.0 - limit;
+
+    if (span > 1) {
+        double edge = 1.0 / (double)span;
+        if (*lo < edge) *lo = edge;
+        if (*hi > 1.0 - edge) *hi = 1.0 - edge;
+    } else {
+        *lo = 0.5;
+        *hi = 0.5;
+    }
+    if (*hi < *lo) *hi = *lo;
+}
+
+static double clamp_ratio(double ratio, int span)
+{
+    double lo, hi;
+    ratio_bounds(span, config()->split_separator_limit, &lo, &hi);
+    if (ratio < lo) ratio = lo;
+    if (ratio > hi) ratio = hi;
+    return ratio;
 }
 
 /* The pixel the separator sits on, measured along the axis the layout splits. */
 static int separator_boundary(int client_w, int media_bottom)
 {
-    double r = clamped_ratio();
-    int span = (config()->split_layout == SPLIT_TOP_BOTTOM ||
-                config()->split_layout == SPLIT_BOTTOM_TOP) ? media_bottom : client_w;
-    return (int)(r * (double)span + 0.5);
+    int span = layout_is_vertical() ? media_bottom : client_w;
+    return (int)(clamp_ratio(config()->split_separator, span) * (double)span + 0.5);
 }
 
 bool split_rects(const MediaSplit* s, int client_w, int media_bottom,
@@ -399,8 +436,7 @@ bool split_separator_grab(const MediaSplit* s, int x, int y)
     int b = separator_boundary(w, area_h);
     int grab = dpi_scale(SEPARATOR_GRAB_LOGICAL, window_dpi(s->_owner_window));
 
-    if (config()->split_layout == SPLIT_LEFT_RIGHT ||
-        config()->split_layout == SPLIT_RIGHT_LEFT)
+    if (layout_is_horizontal())
         return y >= 0 && y < area_h && x >= b - grab && x <= b + grab;
 
     return x >= 0 && x < w && y >= b - grab && y <= b + grab;
@@ -423,18 +459,61 @@ void split_separator_drag(MediaSplit* s, int x, int y)
     client_and_area(s, &w, &h, &area_h);
     if (!split_active(s) || w <= 0 || h <= 0 || area_h <= 0) return;
 
-    bool horizontal = config()->split_layout == SPLIT_LEFT_RIGHT ||
-                      config()->split_layout == SPLIT_RIGHT_LEFT;
-    int span = horizontal ? w : area_h;
+    int span = layout_is_horizontal() ? w : area_h;
 
-    int at = horizontal ? x : y;
+    int at = layout_is_horizontal() ? x : y;
     if (at < 0) at = 0;
     if (at > span) at = span;
 
-    char* b = heap_format("%g", (double)at / (double)span);
+    char* b = heap_format("%g", clamp_ratio((double)at / (double)span, span));
     if (b) {
         config_set("split-separator", b);
         free(b);
+    }
+}
+
+/* Place the separator where the media pane's shape equals the media's own aspect
+   ratio, so the bars around the media are as small as the range allows. The ratio
+   is clamped to the configured limits before it is stored. */
+void split_separator_auto(MediaSplit* s)
+{
+    app_assert(s != NULL);
+
+    int w, h, area_h;
+    client_and_area(s, &w, &h, &area_h);
+    if (!split_active(s) || w <= 0 || h <= 0 || area_h <= 0) return;
+
+    Media* media = split_shown_a(s);
+    if (!media) return;
+
+    int mw, mh;
+    media_natural_size(media, &mw, &mh);
+    if (mw <= 0 || mh <= 0) return;
+
+    int span = layout_is_horizontal() ? w : area_h;
+
+    /* The pane whose area matches the media: `span * ratio` is its distance from
+       the edge the span is measured from; the layouts with the media on the far
+       side take the complement. */
+    double pane = layout_is_horizontal() ? (double)area_h * mw / (double)mh
+                                         : (double)w * mh / (double)mw;
+    double ratio = pane / (double)span;
+    if (config()->split_layout == SPLIT_RIGHT_LEFT ||
+        config()->split_layout == SPLIT_BOTTOM_TOP) ratio = 1.0 - ratio;
+
+    double limit = config()->split_separator_limit;
+    if (config()->split_separator_auto_limit > limit)
+        limit = config()->split_separator_auto_limit;
+
+    double lo, hi;
+    ratio_bounds(span, limit, &lo, &hi);
+    if (ratio < lo) ratio = lo;
+    if (ratio > hi) ratio = hi;
+
+    char* text = heap_format("%g", ratio);
+    if (text) {
+        config_set("split-separator", text);
+        free(text);
     }
 }
 

@@ -113,7 +113,8 @@ the display background and the status text there (`doc/rendering.md`).
 
 `split_rects(split, client_w, media_bottom, &media, &text)` divides the media area.
 false when there is no unit or the area is empty - then `media` is the whole area.
-A pane can be empty: a separator ratio of 0.0 or 1.0 collapses one of them.
+Neither pane is ever empty: the ratio clamp below keeps the boundary at least one
+pixel inside the area.
 
 | layout | media pane | side B's pane | separator measured from |
 |---|---|---|---|
@@ -125,7 +126,9 @@ A pane can be empty: a separator ratio of 0.0 or 1.0 collapses one of them.
 
 `b = (int)(ratio * span + 0.5)`, with `span` the area width for the horizontal
 layouts and the area height for the vertical ones. `ratio` is
-`split-separator` from the config, clamped to 0.0..1.0.
+`split-separator` from the config, clamped to `[limit, 1-limit]` (`limit` =
+`split-separator-limit`) and, inside that, to `[1/span, (span-1)/span]` so a
+boundary always keeps at least one pixel of each pane and stays grabbable.
 
 Everything a media item does - its transform, its rasterizer, its overlays -
 works in **pane-local** coordinates: `split_composite()` hands each side its
@@ -145,9 +148,20 @@ edge.
 the media area. `input_handle_mouse_down` tries it before starting a pan drag;
 while it is held, `input_handle_mouse_move` calls
 `split_separator_drag(render_split(), x, y)`,
-which clamps the pointer to the span and writes `(double)at / span` into the
-`split-separator` config key. `input_handle_mouse_up` and
+which clamps the pointer to the span and writes the ratio `at / span` - clamped
+as above - into the `split-separator` config key. `input_handle_mouse_up` and
 `input_handle_capture_lost` end the drag.
+
+`split_separator_auto(render_split())` - the `CMD_AUTO_SEPARATOR` command,
+default-bound to `double_click_on_split_divider` - puts the separator where the
+media pane's shape equals the aspect ratio of the media painting it
+(`media_natural_size()`), so the bars around that media are as small as the range
+allows. The matching pane is `area_h * mw / mh` wide for the horizontal layouts
+and `client_w * mh / mw` high for the vertical ones; `right-left` and
+`bottom-top` store the complement of that ratio. It is clamped to
+`[limit, 1-limit]` with `limit` the larger of `split-separator-auto-limit` and
+`split-separator-limit`, and the one-pixel guard of `split_rects` still applies.
+Without a unit on screen or without a media size there is nothing to move.
 
 `split_separator_cursor(render_split())` returns `IDC_SIZEWE` for the horizontal layouts and
 `IDC_SIZENS` for the vertical ones; `input_cursor_at()` uses it for

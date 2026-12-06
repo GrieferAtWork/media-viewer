@@ -116,6 +116,8 @@ typedef struct Config {
     char* split_text_pattern;         /* [0..1] [owned] wildcards a neighbour must
                                          match to be the description side of a unit */
     double split_separator;           /* 0.0 = left/top, 1.0 = right/bottom   */
+    double split_separator_limit;     /* the separator never leaves [limit, 1-limit] */
+    double split_separator_auto_limit;/* the extra clamp auto-positioning adds      */
     bool watch_changes;
     bool remember_position;           /* remembers placement *and* size       */
     bool window_placement_known;      /* false: window-x/window-y/window-maximized are placeholders */

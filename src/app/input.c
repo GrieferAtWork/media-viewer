@@ -29,20 +29,24 @@ static bool key_binding_matches(const Binding* b, int vk, int mods)
     return b->kind == TRIG_KEY && b->code == vk && b->mods == mods;
 }
 
-static bool gesture_binding_matches(const Binding* b, int gesture, bool on_media)
+static bool gesture_binding_matches(const Binding* b, int gesture, int area)
 {
     if (b->kind != TRIG_MOUSE || b->code != gesture) return false;
-    return b->area == AREA_ANY || on_media;
+    return b->area == AREA_ANY || b->area == area;
 }
 
-/* The control-bar band is UI, not media: a gesture inside it is not on the media. */
-static bool gesture_is_on_media(Window* win, int y)
+/* Where a pointer's gesture lands: the split separator, the media area above the
+   control-bar band, or neither. The band is UI and the separator belongs to the
+   split, so neither counts as the media. */
+static int gesture_area(Window* win, int x, int y)
 {
+    if (split_separator_grab(render_split(window_render(win)), x, y)) return AREA_SEPARATOR;
+
     int w = 0, h = 0;
     window_get_client_size(win, &w, &h);
     (void)w;
     int band_top = ui_bar_band_top(window_bar(win), h);
-    return band_top < 0 || y < band_top;
+    return (band_top < 0 || y < band_top) ? AREA_MEDIA : AREA_ANY;
 }
 
 static int run_key_bindings(Window* win, int vk, int mods)
@@ -60,15 +64,15 @@ static int run_key_bindings(Window* win, int vk, int mods)
     return ran;
 }
 
-static int run_gesture_bindings(Window* win, int gesture, int y)
+static int run_gesture_bindings(Window* win, int gesture, int x, int y)
 {
-    bool on_media = gesture_is_on_media(win, y);
+    int area = gesture_area(win, x, y);
     const Config* c = config();
     int ran = 0;
 
     for (int cmd = 1; cmd < CMD_COUNT; ++cmd)
         for (int i = 0; i < c->binding_count[cmd]; ++i)
-            if (gesture_binding_matches(&c->bindings[cmd][i], gesture, on_media)) {
+            if (gesture_binding_matches(&c->bindings[cmd][i], gesture, area)) {
                 input_execute_command(win, (Command)cmd);
                 ++ran;
             }
@@ -208,6 +212,10 @@ void input_execute_command(Window* win, Command cmd)
             ui_invalidate(window_render(win));
             break;
         }
+        case CMD_AUTO_SEPARATOR:
+            split_separator_auto(render_split(window_render(win)));
+            ui_invalidate(window_render(win));
+            break;
         case CMD_OPEN_EXTERNALLY: {
             const char* path = item ? media_current_path(item) : NULL;
             if (path && path[0]) open_externally(path);
@@ -414,7 +422,7 @@ void input_handle_mouse_up(Window* win, int x, int y)
         g_last_click_x = x;
         g_last_click_y = y;
         /* A click of the left button is a gesture: whatever is bound to it runs. */
-        run_gesture_bindings(win, GEST_LEFT_CLICK, y);
+        run_gesture_bindings(win, GEST_LEFT_CLICK, x, y);
     }
 
     g_button_down  = false;
@@ -440,15 +448,14 @@ void input_handle_capture_lost(Window* win)
    (the gesture binding) and runs whatever a single click runs. */
 void input_handle_double_click(Window* win, int x, int y)
 {
-    (void)x;
-    run_gesture_bindings(win, GEST_DOUBLE_CLICK, y);
+    run_gesture_bindings(win, GEST_DOUBLE_CLICK, x, y);
 }
 
 /* Right-click: bound to a command it runs that command, otherwise it opens the
    context menu at the pointer. */
 void input_handle_right_click(Window* win, int x, int y)
 {
-    if (run_gesture_bindings(win, GEST_RIGHT_CLICK, y) == 0)
+    if (run_gesture_bindings(win, GEST_RIGHT_CLICK, x, y) == 0)
         window_menu_show(win, x, y);
 }
 
@@ -459,9 +466,9 @@ void input_handle_right_click(Window* win, int x, int y)
    captured, so the pointer shape is installed here. */
 void input_handle_middle_click(Window* win, int x, int y)
 {
-    run_gesture_bindings(win, GEST_MIDDLE_CLICK, y);
+    run_gesture_bindings(win, GEST_MIDDLE_CLICK, x, y);
 
-    if (!gesture_is_on_media(win, y)) return;
+    if (gesture_area(win, x, y) != AREA_MEDIA) return;
 
     g_middle_zoom     = true;
     g_middle_anchor_x = x;
@@ -490,7 +497,7 @@ void input_handle_middle_release(Window* win, int x, int y)
 void input_handle_x_button(Window* win, int x, int y, int button)
 {
     int gesture = (button == XBUTTON2) ? GEST_FORWARD_BUTTON : GEST_BACK_BUTTON;
-    run_gesture_bindings(win, gesture, y);
+    run_gesture_bindings(win, gesture, x, y);
 }
 
 /* Hands keyboard focus back to the window after a control is clicked. */

@@ -43,6 +43,10 @@ typedef enum Command {
     CMD_PAN_UP,
     CMD_PAN_DOWN,
 
+    /* Split screen */
+    CMD_AUTO_SEPARATOR,      /* double-click on the separator: place it so the
+                                media pane matches the media's aspect ratio */
+
     /* Playback */
     CMD_PLAY_PAUSE,
     CMD_PREV_FRAME,          /* step one frame back  */
@@ -101,11 +105,12 @@ typedef enum MouseGesture {
     GEST_COUNT
 } MouseGesture;
 
-/* Where a gesture counts: anywhere in the window, or only on the media (never
-   on the control-bar band). */
+/* Where a gesture counts: anywhere in the window, on the media (never on the
+   control-bar band, never on the split separator), or on the split separator. */
 typedef enum TriggerArea {
     AREA_ANY = 0,
-    AREA_MEDIA = 1
+    AREA_MEDIA = 1,
+    AREA_SEPARATOR = 2
 } TriggerArea;
 
 /* Modifier masks for a key binding. (winuser.h already uses MOD_* for menu

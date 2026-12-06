@@ -284,6 +284,24 @@ bool media_is_animated(Media* m)
 }
 bool media_is_vector(Media* m)   { app_assert(m != NULL); return m->_vec_ctx != NULL; }
 
+/* The size the media's own picture has: the decoded frame, the natural extent of a
+   vector drawing, or the resolution a preview stands for. 0/0 while nothing has
+   been decoded. */
+void media_natural_size(Media* m, int* w, int* h)
+{
+    app_assert(m != NULL);
+
+    int vw = 0, vh = 0;
+    if (m->_video_frame)  { vw = m->_video_frame->width;  vh = m->_video_frame->height; }
+    else if (m->_vec_ctx) { vw = m->_vec_w;               vh = m->_vec_h; }
+    else if (m->_preview && m->_preview_w > 0 && m->_preview_h > 0)
+                          { vw = m->_preview_w;           vh = m->_preview_h; }
+    else                  { vw = m->_pixels.w;           vh = m->_pixels.h; }
+
+    if (w) *w = vw;
+    if (h) *h = vh;
+}
+
 /* Does this item's stage carry a sequence? The frame count says so, or the
    handler can walk frames while the count is still unknown (a sequential read).
    Used before playback exists, unlike media_is_animated. */

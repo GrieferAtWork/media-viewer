@@ -55,6 +55,7 @@ Values below 16 are pushed up, so no fixture is near-black.
 | `pair.png` / `pair.txt`, `PairCaps.PNG` / `paircaps.txt`, `lonely.png` / `other.txt` | 120x90 seed 31, 60x40 seed 32, 24x20 seed 33 with the `.txt` descriptions beside them - the pairs, the case-insensitive pair and the mismatched names | `fixture_write_png`, `fixture_write_txt` | T11.13-T11.18, T11.20-T11.22, T11.24, T11.33, T11.34 |
 | `wrappair.png` / `wrappair.txt`, `scrollpair.png` / `scrollpair.txt` | 48x32 seed 34 with one 690-character line, and 60x40 seed 35 with 200 lines | `fixture_write_png`, `fixture_write_txt` | T11.19, T11.20, T11.21 |
 | `mdpair.png` / `mdpair.md` | 40x30 seed 36 beside a 15-byte `# heading\nbody\n` | `fixture_write_png`, `fixture_write_txt` | T11.29, T11.30 |
+| `tallpair.png` / `tallpair.txt`, `widepair.png` / `widepair.txt` | 900x1200 seed 37 and 1200x300 seed 38, each with its description: media whose shape pulls the separator away from the centre | `fixture_write_png`, `fixture_write_txt` | T11.37, T11.38 |
 | `huge.txt` | `the description arrives first\n` beside `huge.ppm` | `fixture_write_txt` | T11.28, T11.33, T11.34 |
 | `clip.mp4/mkv/avi/flv`, `png_named_as_txt.txt` | header-only containers | raw bytes | T3.x |
 | `extension_only.mov` | 4 bytes, no container magic: the extension alone identifies it | raw bytes | T3.8 |

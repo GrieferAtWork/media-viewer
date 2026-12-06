@@ -120,6 +120,11 @@ bool          media_is_animated(Media* media);
    bitmap is held, the handler keeps the parsed geometry. */
 bool          media_is_vector(Media* media);
 
+/* The size the media's own picture has: the decoded frame, the natural extent of
+   a vector drawing, or the resolution a preview stands for. 0/0 while nothing has
+   been decoded. */
+void          media_natural_size(Media* media, int* w, int* h);
+
 /* Compose this item into the world buffer `dst` (world_w x world_h, BGRA) inside
    `pane`, the part of the media area it fills. `view_x`/`view_y` are the viewport
    origin in that buffer: a pure pan keeps the scene and only the newly exposed

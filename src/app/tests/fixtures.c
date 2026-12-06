@@ -925,6 +925,13 @@ void fixtures_prepare(void)
     fixture_write_png("mdpair.png", 40, 30, 36);
     fixture_write_txt("mdpair.md", "# heading\nbody\n");
 
+    /* Shapes bigger than the media area, for the auto-positioned separator:
+       3:4 and 4:1. */
+    fixture_write_png("tallpair.png", 900, 1200, 37);
+    fixture_write_txt("tallpair.txt", "a tall media and its description\n");
+    fixture_write_png("widepair.png", 1200, 300, 38);
+    fixture_write_txt("widepair.txt", "a wide media and its description\n");
+
     /* A media that takes long to decode, with its description beside it. */
     fixture_write_txt("huge.txt", "the description arrives first\n");
 

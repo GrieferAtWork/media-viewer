@@ -91,6 +91,8 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `split-layout` | `left-right` | left-right, right-left, top-bottom, bottom-top, none | reject |
 | `split-text-pattern` | `*.txt;*.md` | wildcard list | reject |
 | `split-separator` | 0.5 | 0.0..1.0 | clamp |
+| `split-separator-limit` | 0.1 | 0.0..0.5 | clamp |
+| `split-separator-auto-limit` | 0.2 | 0.0..0.5 | clamp |
 | `watch-changes` | true | bool | reject |
 | `remember-position` | true | bool | reject |
 | `window-x` / `window-y` | -1 (none) | int | — |
@@ -110,7 +112,7 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `reopen-after-restart` | true | bool | reject |
 | `touchpad-enabled` | true | bool | reject |
 | `touchpad-scale-x` / `touchpad-scale-y` | 1500 / 1500 | 0.0..100000.0 | clamp |
-| `bind-*` (31 keys) | see "Bindings" | trigger lists | reject |
+| `bind-*` (32 keys) | see "Bindings" | trigger lists | reject |
 
 Sizes are logical (96 dpi) pixels; `dpi_scale()` converts them at use time.
 Touchpad scales are the exception: they are DPI-adjusted screen pixels that a full
@@ -161,7 +163,7 @@ and warns.
 | Trigger | Written as |
 |---|---|
 | key | modifiers `ctrl`/`control`, `shift`, `alt`/`menu` joined by `+`, then exactly one key: a name (`left`, `f11`, `plus`, `media_next`), a single letter/digit, or a character (`,`, `.`, `+`) |
-| mouse gesture | `left_click`, `right_click`, `middle_click`, `double_click`, `mouse_back`, `mouse_forward`, with optional suffix `_anywhere` (default) or `_on_media` |
+| mouse gesture | `left_click`, `right_click`, `middle_click`, `double_click`, `mouse_back`, `mouse_forward`, with optional suffix `_anywhere` (default), `_on_media` or `_on_split_divider` |
 | none | `none` or empty |
 
 Key names: arrows, `home`, `end`, `pageup`, `pagedown`, `esc`/`escape`, `space`,
@@ -174,7 +176,9 @@ the numpad operators, `media_play_pause`/`media_next`/`media_prev`/`media_stop`,
 
 A key trigger matches only with exactly its modifiers (`w` doesn't fire while Ctrl
 is held). `_on_media` limits a gesture to clicks above the control-bar band
-(`ui_bar_band_top`). Binding a gesture takes over its default behaviour — a bound
+(`ui_bar_band_top`) and not on the split separator; `_on_split_divider` limits it
+to the pointer being within grab distance of that separator (`doc/split.md`).
+Binding a gesture takes over its default behaviour — a bound
 `right_click` no longer opens the context menu. The mouse wheel is not a binding:
 it always zooms about the cursor.
 
@@ -188,6 +192,7 @@ it always zooms about the cursor.
 | `bind-exit-fullscreen` | `esc` | leave fullscreen |
 | `bind-zoom-cycle` / `bind-zoom-in` / `bind-zoom-out` | `o` / `plus` / `minus` | zoom |
 | `bind-pan-up` / `bind-pan-down` / `bind-pan-left` / `bind-pan-right` | `w` / `s` / `a` / `d` | pan |
+| `bind-auto-separator` | `double_click_on_split_divider` | place the split separator at the media's aspect ratio |
 | `bind-volume-up` / `bind-volume-down` / `bind-mute` | `volume_up` / `volume_down` / `m, volume_mute` | volume |
 | `bind-rename` / `bind-explorer` / `bind-copy-filename` / `bind-copy-reference` / `bind-move-to-trash` | `f2` / `u` / `ctrl+c` / `ctrl+shift+c` / `delete` | file actions |
 | `bind-open-externally` / `bind-reload` / `bind-settings` / `bind-close-app` / `bind-about` | `e` / `f5, ctrl+r` / `ctrl+p` / `ctrl+w` / `f1` | open / reload / settings / quit / About |
