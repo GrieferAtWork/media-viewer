@@ -219,11 +219,11 @@ whole config binding table (`bind-prev`, `bind-zoom-in`, ...) and runs every
 command whose trigger matches; `WM_KEYUP` clears the modifier bits tracked from
 `VK_CONTROL`/`VK_SHIFT`/`VK_MENU` (in the GUI `GetAsyncKeyState` supplies them
 instead). Mouse gestures go through the same table: a left release, a
-double-click, a middle or X-button press (`WM_XBUTTONDOWN`, `HIWORD(wParam)` =
-`XBUTTON1` for back, `XBUTTON2` for forward) and a right-click each map to a
-gesture; `gesture_is_on_media()` compares the pointer's y against
-`ui_bar_band_top` to decide whether the gesture counts as "on the media" or
-"anywhere". A bar button or a menu item arrives as `WM_COMMAND` and is resolved by
+double-click, and the press - or double-click - of the right, middle or X button
+(`WM_XBUTTONDOWN`, `HIWORD(wParam)` = `XBUTTON1` for back, `XBUTTON2` for
+forward) each map to a gesture; `gesture_is_on_media()` compares the pointer's y
+against `ui_bar_band_top` to decide whether the gesture counts as "on the media"
+or "anywhere". A bar button or a menu item arrives as `WM_COMMAND` and is resolved by
 its control id; all paths end in `input_execute_command()`, so a menu entry, a key
 and a gesture are the same action. A bar button dispatches on release: the second
 press of a double-click is handed to the
@@ -246,13 +246,14 @@ from a drag (movement → `transform_pan` by the distance the pointer travelled)
 release with no press is ignored, and a click inside the band is not a click on
 the media. `WM_LBUTTONDBLCLK` runs the double-click gesture (fullscreen by
 default); its release is a left click of its own, so a double-click on the media
-also runs play/pause once. `WM_MBUTTONUP` and `WM_XBUTTONDOWN` are gestures too -
+also runs play/pause once. A middle click (`WM_MBUTTONDOWN`, `WM_MBUTTONDBLCLK`)
+and an X-button press (`WM_XBUTTONDOWN`, `WM_XBUTTONDBLCLK`) are gestures too -
 the X buttons are the mouse back (`XBUTTON1`) and forward (`XBUTTON2`) buttons.
 `WM_MOUSEWHEEL` zooms about the cursor, one `zoom-step` per notch, and is ignored
-while two fingers are on the touchpad; `WM_RBUTTONDOWN` runs its bound command and
-opens the menu only when no command is bound to it. `WM_CLOSE` (the "Close app"
-command posts it) takes the window and its controls, and `WM_DESTROY` ends the
-message loop.
+while two fingers are on the touchpad; `WM_RBUTTONDOWN` and `WM_RBUTTONDBLCLK` run
+the right-click gesture, which opens the menu only when no command is bound to it.
+`WM_CLOSE` (the "Close app" command posts it) takes the window and its controls,
+and `WM_DESTROY` ends the message loop.
 `WM_MOUSEMOVE`/`WM_MOUSELEAVE` open and close the touchpad raw-input hook: it is
 registered while the pointer is on the window and removed when the pointer leaves
 (`doc/touchpad.md`). `WM_INPUT` passes the raw report to `touchpad.c`, which pans and zooms with two
