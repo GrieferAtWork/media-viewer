@@ -54,6 +54,8 @@ void transform_copy(Transform* dst, const Transform* src);
 
 ZoomMode transform_mode(const Transform* t);
 void transform_cycle_mode(Transform* t);       /* fit -> fill -> 100% -> fit */
+void transform_set_mode(Transform* t, ZoomMode mode);  /* one of the four rules,
+                                                          pan cleared */
 
 void transform_zoom_in(Transform* t);
 void transform_zoom_out(Transform* t);
@@ -77,8 +79,4 @@ void transform_rect(const Transform* t, MediaRect* out);
 void transform_zoom_rational(const Transform* t, long long* n, long long* d);
 int  transform_zoom_percent(const Transform* t);
 
-
-#ifndef WITHOUT_TESTS
-void test_transform_set_mode(Transform* t, ZoomMode mode); /* ZOOM_FIT / ZOOM_FILL / ZOOM_HUNDRED */
-#endif // !WITHOUT_TESTS
 #endif

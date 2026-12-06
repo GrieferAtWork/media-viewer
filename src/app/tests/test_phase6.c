@@ -41,7 +41,7 @@ static void t6_1_fit_vs_fill(Window* win)
     long long n, d;
     int x0, y0, x1, y1;
 
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
     ui_invalidate(window_render(win));
     transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
     expect(n == 2 && d == 1, "Fit of 100x50 in 200x200 is %lld/%lld, not 2/1", n, d);
@@ -49,7 +49,7 @@ static void t6_1_fit_vs_fill(Window* win)
     expect(x1 - x0 == 200 && y1 - y0 == 100,
            "Fit displays the 100x50 media as %dx%d, expected 200x100", x1 - x0, y1 - y0);
 
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FILL);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FILL);
     ui_invalidate(window_render(win));
     transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
     expect(n == 4 && d == 1, "Fill of 100x50 in 200x200 is %lld/%lld, not 4/1", n, d);
@@ -92,7 +92,7 @@ static void t6_3_plus_minus_step(Window* win)
     long long n, d;
 
     config_set("zoom-step", "0.15");
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
 
     test_press(win, CMD_ZOOM_IN, 2);
@@ -167,7 +167,7 @@ static void t6_5_resize_fit(Window* win)
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
     long long n, d;
 
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
     ui_invalidate(window_render(win));
 
     window_set_size(win, 300, 300);
@@ -177,7 +177,7 @@ static void t6_5_resize_fit(Window* win)
     MediaRect r = test_display_rect(win);
     expect(r.dw == 300 && r.dh == 150, "Fit displays %dx%d, expected 300x150", r.dw, r.dh);
 
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FILL);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FILL);
     ui_invalidate(window_render(win));
     transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
     expect(n == 6 && d == 1, "Fill in 300x300 is %lld/%lld, expected 6/1", n, d);
@@ -254,7 +254,7 @@ static void t6_7_pan_clamp(Window* win)
 
     /* Clamping off: the media can be panned completely out of view. */
     config_set("pan-beyond-edges", "true");
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);       /* resets the pan */
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);       /* resets the pan */
     test_press(win, CMD_PAN_LEFT, 20);
     r = test_display_rect(win);
     f = refreshed(win, f);
@@ -349,7 +349,7 @@ static void t6_13_fit_bars_visible(Window* win)
     config_set("pan-beyond-edges", "false");
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
 
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
     ui_invalidate(window_render(win));
 
     const Config* c = config();
@@ -373,7 +373,7 @@ static void t6_14_zoom_out_clamped_at_fit(Window* win)
     config_set("pan-beyond-edges", "false");
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
 
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
     ui_invalidate(window_render(win));
 
     test_press(win, CMD_ZOOM_OUT, 10);
@@ -475,7 +475,7 @@ static void t6_16_zoom_rails(Window* win)
     /* Repeated zooming through the UI must never overflow the rational. */
     Frame* f = test_scene(win, "seed8.png", 640, 480);
     config_set("zoom-step", "10");
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
 
     test_press(win, CMD_ZOOM_IN, 40);
@@ -524,7 +524,7 @@ static void t6_17_pan_step_follows_zoom(Window* win)
 {
     Frame* f = test_scene(win, "seed8.png", 640, 480);
     config_set("zoom-step", "0.5");
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
 
     MediaRect before = test_display_rect(win);
@@ -573,7 +573,7 @@ static void t6_19_pan_directions(Window* win)
 {
     Frame* f = test_scene(win, "seed8.png", 640, 480);
     config_set("zoom-step", "0.5");      /* one press = 4 px of an 8 px media */
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
 
     /* The keys steer the view, so the media slides the other way. */
@@ -605,7 +605,7 @@ static void t6_19_pan_directions(Window* win)
     }
 
     /* A single press of A shows the media's first column on the left edge. */
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
     test_press(win, CMD_PAN_LEFT, 1);
     ui_invalidate(window_render(win));
@@ -625,7 +625,7 @@ static void t6_23_wheel_notches(Window* win)
 {
     Frame* f = test_scene(win, "media100x50.ppm", 640, 480);
     config_set("zoom-step", "1");
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
 
     int composites0 = test_render_composite_count(window_render(win));
@@ -658,7 +658,7 @@ static void t6_26_drag_past_the_window_edge(Window* win)
 {
     config_set("pan-beyond-edges", "true");     /* unclamped: the pan is measurable */
     Frame* f = test_scene(win, "media100x50.ppm", 640, 480);
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
 
     RECT cl;
@@ -694,7 +694,7 @@ static void t6_27_capture_lost_ends_drag(Window* win)
 {
     config_set("pan-beyond-edges", "true");
     Frame* f = test_scene(win, "media100x50.ppm", 640, 480);
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
 
     int drags0 = test_input_drag_count();
@@ -728,7 +728,7 @@ static void t6_28_drag_is_clamped(Window* win)
 {
     config_set("pan-beyond-edges", "false");
     Frame* f = test_scene(win, "media1200x600.ppm", 640, 480);
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);               /* 640x320 in a 640x480 area */
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);               /* 640x320 in a 640x480 area */
     ui_invalidate(window_render(win));
 
     MediaRect r = test_display_rect(win);
@@ -757,7 +757,7 @@ static void t6_29_zoom_keeps_media_inside(Window* win)
     config_set("pan-beyond-edges", "false");
     config_set("zoom-step", "1");
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);          /* origin (50,75) */
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);          /* origin (50,75) */
     ui_invalidate(window_render(win));
 
     /* Anchored at the top-left corner: without clamping the media would end up
@@ -776,7 +776,7 @@ static void t6_30_pan_step_at_the_rails(Window* win)
 {
     Frame* f = test_scene(win, "seed8.png", 640, 480);
     config_set("zoom-step", "10");
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
     test_press(win, CMD_ZOOM_IN, 40);                 /* the displayed side saturates at 2^30 */
 
@@ -812,7 +812,7 @@ static void t6_31_zoom_percent_bounded(Window* win)
     /* A 1x1 media at the rail is a zoom of 1<<27, i.e. 13,421,772,800 percent -
        more than an int can hold, so the read-out saturates. */
     Frame* f = test_scene(win, "dot.png", 640, 480);
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     expect(transform_zoom_percent(media_view(render_media(window_render(win)))) == 100, "100%% zoom reads %d%%",
            transform_zoom_percent(media_view(render_media(window_render(win)))));
 
@@ -842,7 +842,7 @@ static void t6_34_zoom_ratio(Window* win)
     MediaRect r;
 
     config_set("zoom-step", "100");      /* a factor never consults the step */
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
 
     transform_zoom_ratio(media_view(render_media(window_render(win))), 1, 1);
@@ -866,7 +866,7 @@ static void t6_34_zoom_ratio(Window* win)
     expect(r.dw == 1 && r.dh == 1, "the floor zoom displays %dx%d", r.dw, r.dh);
 
     /* Spread all the way open from 100%: clamped at the zoom rail. */
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     transform_zoom_ratio(media_view(render_media(window_render(win))), 100000000, 1);
     transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
     r = test_display_rect(win);
@@ -900,7 +900,7 @@ static void t6_40_auto_fit(Window* win)
     expect(n == 1 && d == 1, "auto-fit of 100x50 in a larger area zooms to %lld/%lld, expected 1/1",
            n, d);
 
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
     transform_zoom_rational(media_view(render_media(window_render(win))), &fn, &fd);
     expect(fn > fd, "Fit of 100x50 in this area is %lld/%lld: nothing to clamp", fn, fd);
     test_reset_view_zoom(render_media(window_render(win)));                                  /* back to the configured auto-fit */
@@ -926,7 +926,7 @@ static void t6_40_auto_fit(Window* win)
     expect(transform_mode(media_view(render_media(window_render(win)))) == ZOOM_AUTO_FIT, "auto-fit was not the mode after the reset, got %d",
            (int)transform_mode(media_view(render_media(window_render(win)))));
     transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
     transform_zoom_rational(media_view(render_media(window_render(win))), &fn, &fd);
     test_reset_view_zoom(render_media(window_render(win)));
     expect(n == fn && d == fd, "auto-fit of 1200x600 zooms to %lld/%lld instead of Fit's %lld/%lld",

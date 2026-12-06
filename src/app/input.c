@@ -184,6 +184,17 @@ void input_execute_command(Window* win, Command cmd)
             if (view) transform_cycle_mode(view);
             ui_invalidate(window_render(win));
             break;
+        case CMD_ZOOM_AUTO:
+        case CMD_ZOOM_FIT:
+        case CMD_ZOOM_FILL:
+        case CMD_ZOOM_HUNDRED: {
+            /* One of the four zoom rules, chosen by the command. */
+            static const ZoomMode modes[] = { ZOOM_AUTO_FIT, ZOOM_FIT, ZOOM_FILL, ZOOM_HUNDRED };
+            app_assert(cmd >= CMD_ZOOM_AUTO && cmd <= CMD_ZOOM_HUNDRED);
+            if (view) transform_set_mode(view, modes[cmd - CMD_ZOOM_AUTO]);
+            ui_invalidate(window_render(win));
+            break;
+        }
         case CMD_ZOOM_IN:
             if (view) transform_zoom_in(view);
             ui_invalidate(window_render(win));

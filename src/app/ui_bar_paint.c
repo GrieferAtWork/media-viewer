@@ -9,15 +9,30 @@
 #include "config.h"
 #include "util.h"
 #include "icons.h"
+#include "media.h"
+#include "render.h"
+#include "transform.h"
 
 /* --------------------------------------------------------------------------
    ui_bar_paint.c - the face of every band button: the theme frame, the command
-   glyph, the lettering of the time label. Part of the control-bar module;
-   ui_bar.c owns the controls and their layout.
+   glyph, the lettering of the time label and the zoom-mode button's glyph with
+   its zoom number. Part of the control-bar module; ui_bar.c owns the controls
+   and their layout.
    -------------------------------------------------------------------------- */
 
 /* Logical pixels of clearance between a glyph and the button's frame. */
 #define BAR_ICON_MARGIN_LOGICAL 2
+
+/* Logical clearance between the zoom-mode glyph and its number. */
+#define ZOOM_TEXT_GAP_LOGICAL 2
+
+/* Smallest glyph left beside a number before the text is dropped. */
+#define ZOOM_GLYPH_MIN_LOGICAL 10
+
+/* A custom zoom level is lettered in half the UI font, never smaller
+   than this (logical px). */
+#define ZOOM_TEXT_FONT_DIV 2
+#define ZOOM_TEXT_FONT_MIN 8
 
 /* The theme class of the window's buttons, opened once per bar. */
 static HANDLE bar_theme(UIBar* bar)
@@ -97,15 +112,15 @@ static unsigned long long control_stamp(const UIBarControl* c)
 /* The ink that reads against the face already painted on `dc`: the display
    background ink on a light face, the bar text ink on a dark one, dimmed
    `dim` percent towards the face when the control is disabled. */
-static COLORREF face_ink(HDC dc, int w, int h, int dim)
+static COLORREF face_ink_rect(HDC dc, int x, int y, int w, int h, int dim)
 {
     const Config* cfg = config();
 
     long long sum = 0;
     int samples = 0;
-    for (int y = 0; y < h; y += 3)
-        for (int x = 0; x < w; x += 3) {
-            COLORREF f = GetPixel(dc, x, y);
+    for (int yy = y; yy < y + h; yy += 3)
+        for (int xx = x; xx < x + w; xx += 3) {
+            COLORREF f = GetPixel(dc, xx, yy);
             sum += (GetRValue(f) * 299 + GetGValue(f) * 587 + GetBValue(f) * 114) / 1000;
             ++samples;
         }
@@ -129,6 +144,11 @@ static COLORREF face_ink(HDC dc, int w, int h, int dim)
     }
 
     return RGB(ir, ig, ib);
+}
+
+static COLORREF face_ink(HDC dc, int w, int h, int dim)
+{
+    return face_ink_rect(dc, 0, 0, w, h, dim);
 }
 
 bool ui_bar_glyph_box(const UIBar* bar, int w, int h, int* gx, int* gy, int* gs)
@@ -181,6 +201,108 @@ int ui_bar_label_text_width(UIBar* bar, const char* text)
     return w;
 }
 
+HFONT ui_bar_zoom_font(UIBar* bar)
+{
+    const char* name = config()->ui_font_name ? config()->ui_font_name : "Segoe UI";
+    int logical = config()->ui_font_size / ZOOM_TEXT_FONT_DIV;
+    if (logical < ZOOM_TEXT_FONT_MIN) logical = ZOOM_TEXT_FONT_MIN;
+    int size = dpi_scale(logical, (UINT)window_dpi(bar->_owner_window));
+
+    if (bar->_zoom_font && bar->_zoom_font_size == size &&
+        bar->_zoom_font_name && strcmp(bar->_zoom_font_name, name) == 0)
+        return bar->_zoom_font;
+
+    if (bar->_zoom_font) DeleteObject(bar->_zoom_font);
+
+    wchar_t* wide = wide_from_utf8(name);
+    bar->_zoom_font = CreateFontW(-size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                                  wide ? wide : L"Segoe UI");
+    free(wide);
+    free(bar->_zoom_font_name);
+    bar->_zoom_font_name = heap_strdup(name);
+    bar->_zoom_font_size = size;
+    return bar->_zoom_font;
+}
+
+/* The glyph of the rule the media on screen is under; `text` gets the number of
+   a custom level, without the percent sign the glyph already carries. Without
+   media on screen there is no glyph. */
+static int zoom_mode_glyph(const UIBar* bar, char* text, size_t text_cap)
+{
+    if (text && text_cap) text[0] = '\0';
+
+    Media* item = render_media(window_render(bar->_owner_window));
+    if (!item) return CMD_NONE;
+
+    const Transform* view = media_view(item);
+    ZoomMode mode = transform_mode(view);
+    if (mode == ZOOM_CUSTOM && text && text_cap)
+        snprintf(text, text_cap, "%d", transform_zoom_percent(view));
+
+    return icon_id_for_zoom_mode(mode);
+}
+
+int ui_bar_zoom_mode_boxes(UIBar* bar, int w, int h,
+                           char* text, size_t text_cap,
+                           int* gx, int* gy, int* gs,
+                           int* tx, int* ty, int* tw, int* th)
+{
+    app_assert(bar != NULL);
+
+    char level[16];
+    int glyph = zoom_mode_glyph(bar, level, sizeof(level));
+    if (!glyph) return 0;
+
+    UINT dpi = (UINT)window_dpi(bar->_owner_window);
+    int margin = dpi_scale(BAR_ICON_MARGIN_LOGICAL, dpi);
+    int gap    = dpi_scale(ZOOM_TEXT_GAP_LOGICAL, dpi);
+    int size   = icon_square_size(w, h, BAR_ICON_MARGIN_LOGICAL, dpi);
+    if (size <= 0) return 0;
+
+    int t_w = 0, t_h = 0;
+    if (level[0]) {
+        HDC probe = CreateCompatibleDC(NULL);
+        if (probe) {
+            HFONT font = ui_bar_zoom_font(bar);
+            HFONT old = font ? SelectObject(probe, font) : NULL;
+            SIZE sz;
+            if (old && GetTextExtentPoint32A(probe, level, (int)strlen(level), &sz)) {
+                t_w = sz.cx;
+                t_h = sz.cy;
+            }
+            if (old) SelectObject(probe, old);
+            DeleteDC(probe);
+        }
+        if (t_h > h) { t_w = 0; t_h = 0; }   /* the number does not fit the height */
+    }
+
+    int left = (w - size) / 2;
+    if (t_w > 0) {
+        int room = w - 2 * margin - gap - t_w;
+        if (room >= size) {
+            left = margin;                                  /* both fit as they are */
+        } else if (room >= dpi_scale(ZOOM_GLYPH_MIN_LOGICAL, dpi)) {
+            size = room;                                    /* the glyph shrinks */
+            left = margin;
+        } else {
+            t_w = 0; t_h = 0;                               /* no room: glyph alone */
+        }
+    }
+
+    if (gx) *gx = left;
+    if (gy) *gy = (h - size) / 2;
+    if (gs) *gs = size;
+    if (tx) *tx = t_w ? left + size + gap : 0;
+    if (ty) *ty = t_w ? (h - t_h) / 2 : 0;
+    if (tw) *tw = t_w;
+    if (th) *th = t_h;
+
+    if (text && text_cap)
+        snprintf(text, text_cap, t_w ? "%s" : "", level);
+
+    return glyph;
+}
+
 /* The time label: its text centred on the face. */
 static void paint_label_text(UIBar* bar, HDC dc, int w, int h,
                              const UIBarControl* c, int state)
@@ -206,6 +328,31 @@ static void paint_label_text(UIBar* bar, HDC dc, int w, int h,
     free(wide);
 }
 
+/* The zoom-mode button: the glyph of the rule the media is under, with the
+   number of a custom level lettered to its right. */
+static void paint_zoom_mode(UIBar* bar, HDC dc, int w, int h, int state)
+{
+    char level[16];
+    int gx, gy, gs, tx, ty, tw, th;
+    int glyph = ui_bar_zoom_mode_boxes(bar, w, h, level, sizeof(level),
+                                       &gx, &gy, &gs, &tx, &ty, &tw, &th);
+    if (!glyph) return;
+
+    int dim = state == PBS_DISABLED ? DISABLED_INK_DIM : 0;
+    icon_draw_contrast_id(dc, glyph, gx, gy, gs, dim);
+
+    if (tw > 0) {
+        HFONT font = ui_bar_zoom_font(bar);
+        if (font) {
+            HFONT old = SelectObject(dc, font);
+            SetBkMode(dc, TRANSPARENT);
+            SetTextColor(dc, face_ink_rect(dc, tx, ty, tw, th, dim));
+            TextOutA(dc, tx, ty, level, (int)strlen(level));
+            if (old) SelectObject(dc, old);
+        }
+    }
+}
+
 static void paint_button(UIBar* bar, HDC dc, int w, int h,
                          UIBarControl* c, const DRAWITEMSTRUCT* dis)
 {
@@ -217,6 +364,11 @@ static void paint_button(UIBar* bar, HDC dc, int w, int h,
 
     if (c->_is_text) {
         paint_label_text(bar, dc, w, h, c, state);
+        return;
+    }
+
+    if (c->_command == CMD_ZOOM_CYCLE) {
+        paint_zoom_mode(bar, dc, w, h, state);
         return;
     }
 

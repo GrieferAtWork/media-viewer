@@ -36,6 +36,10 @@ typedef enum Command {
 
     /* View: zoom and pan */
     CMD_ZOOM_CYCLE,
+    CMD_ZOOM_AUTO,         /* auto-fit: fit, never below the media's own pixels */
+    CMD_ZOOM_FIT,          /* the whole media inside the media area            */
+    CMD_ZOOM_FILL,         /* the media covers the media area                  */
+    CMD_ZOOM_HUNDRED,      /* the media at its own pixel size                  */
     CMD_ZOOM_IN,
     CMD_ZOOM_OUT,
     CMD_PAN_LEFT,

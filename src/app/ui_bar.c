@@ -869,6 +869,8 @@ void ui_bar_fini(UIBar* bar)
 
     if (bar->_theme) CloseThemeData(bar->_theme);
     if (bar->_text_font) DeleteObject(bar->_text_font);
+    if (bar->_zoom_font) DeleteObject(bar->_zoom_font);
+    free(bar->_zoom_font_name);
     free(bar->_text_font_name);
 
     DBG_memset(bar, sizeof(UIBar));
@@ -897,7 +899,29 @@ bool test_ui_bar_control_glyph(UIBar* bar, BarSlot slot, int* gx, int* gy, int* 
     if (slot < 0 || slot >= SLOT_COUNT) return false;
     UIBarControl* c = &bar->_controls[slot];
     if (!control_is_shown(c->_hwnd) || c->_is_slider) return false;
+    if (c->_command == CMD_ZOOM_CYCLE) {
+        char text[16];
+        if (!ui_bar_zoom_mode_boxes(bar, c->_w, c->_h, text, sizeof(text),
+                                    gx, gy, gs, NULL, NULL, NULL, NULL))
+            return false;
+        return gs && *gs > 0;
+    }
     return ui_bar_glyph_box(bar, c->_w, c->_h, gx, gy, gs);
+}
+
+/* The zoom-mode button's face: its glyph (icon resource id) and, for a custom
+   zoom level, the number lettered beside it. Returns 0 when the button carries
+   no glyph. Boxes are device pixels inside the control's own box. */
+int test_ui_bar_zoom_boxes(UIBar* bar, int* gx, int* gy, int* gs,
+                           int* tx, int* ty, int* tw, int* th,
+                           char* text, size_t text_cap)
+{
+    if (text && text_cap) text[0] = '\0';
+
+    UIBarControl* c = &bar->_controls[SLOT_ZOOMFIT];
+    if (!control_is_shown(c->_hwnd) || c->_is_slider) return 0;
+    return ui_bar_zoom_mode_boxes(bar, c->_w, c->_h, text, text_cap,
+                                  gx, gy, gs, tx, ty, tw, th);
 }
 
 bool test_ui_bar_control_geometry(UIBar* bar, BarSlot slot, int* x, int* y, int* w, int* h)

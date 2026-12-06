@@ -310,6 +310,16 @@ void transform_copy(Transform* dst, const Transform* src)
 
 ZoomMode transform_mode(const Transform* t) { return t->_mode; }
 
+void transform_set_mode(Transform* t, ZoomMode mode)
+{
+    app_assert(t != NULL);
+    app_assert(mode <= ZOOM_AUTO_FIT);   /* a custom level is not a rule to set */
+
+    t->_mode = mode;
+    t->_zn = 1; t->_zd = 1;
+    t->_pan_x = 0; t->_pan_y = 0;
+}
+
 void transform_cycle_mode(Transform* t)
 {
     switch (t->_mode) {
@@ -503,13 +513,3 @@ void transform_rect(const Transform* t, MediaRect* out)
     out->clipped = (origin_x < 0 || origin_y < 0 ||
                     origin_x + dw > t->_area_w || origin_y + dh > t->_area_h) ? 1 : 0;
 }
-
-#ifndef WITHOUT_TESTS
-void test_transform_set_mode(Transform* t, ZoomMode mode)
-{
-    /* ZOOM_AUTO_FIT has no UI route: it is only ever set from the config. */
-    if (mode < ZOOM_FIT || mode > ZOOM_HUNDRED) return;
-    t->_mode = mode;
-    t->_pan_x = 0; t->_pan_y = 0;
-}
-#endif // !WITHOUT_TESTS

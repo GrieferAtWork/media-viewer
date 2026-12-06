@@ -4,7 +4,8 @@
 #include "definc.h"
 
 #include <windows.h>
-#include "input.h"
+#include "input.h"    /* Command */
+#include "config.h"   /* ZoomMode */
 
 /* --------------------------------------------------------------------------
    icons.c - command glyphs embedded in the exe as ICON resources (ids from
@@ -26,8 +27,17 @@ HICON app_icon_handle(int px);
    clearance on every side. 0 when the box is too small for any glyph. */
 int icon_square_size(int w, int h, int margin_logical, UINT dpi);
 
-/* Paint the glyph at (x,y) in the given ink, blended over what `dc` already
-   shows there. */
+/* The glyph of a zoom rule: one of the four special modes, or the mark of a
+   zoom level of its own. */
+int icon_id_for_zoom_mode(ZoomMode mode);
+
+/* Paint the glyph of an icon resource id (icon_ids.h) at (x,y) in the given
+    ink, blended over what `dc` already shows there. */
+bool icon_draw_id(HDC dc, int icon_id, int x, int y, int size,
+                  unsigned char ink_r, unsigned char ink_g, unsigned char ink_b);
+
+/* Paint a command's glyph at (x,y) in the given ink, blended over what `dc`
+   already shows there. */
 bool icon_draw(HDC dc, Command cmd, int x, int y, int size,
                unsigned char ink_r, unsigned char ink_g, unsigned char ink_b);
 
@@ -35,6 +45,7 @@ bool icon_draw(HDC dc, Command cmd, int x, int y, int size,
    rectangle: dark ink on a light face, light ink on a dark one. `dim` mixes
    that ink `dim` percent towards the face - 0 for full strength, 60 is the
    dimming a disabled control uses. */
+bool icon_draw_contrast_id(HDC dc, int icon_id, int x, int y, int size, int dim);
 bool icon_draw_contrast(HDC dc, Command cmd, int x, int y, int size, int dim);
 
 /* Release the scratch surface used for blending. */
@@ -45,5 +56,9 @@ void icons_shutdown(void);
 /* Coverage of the glyph at `size` device pixels: size*size bytes, 0 empty,
    255 fully covered. false when there is no glyph for the command. */
 bool test_icon_mask(Command cmd, int size, unsigned char* out);
+
+/* Same for an icon resource id (icon_ids.h), which need not belong to a
+   command. */
+bool test_icon_mask_id(int icon_id, int size, unsigned char* out);
 #endif // !WITHOUT_TESTS
 #endif

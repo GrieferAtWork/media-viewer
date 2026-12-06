@@ -190,11 +190,18 @@ with 1 so the control is never cleared before its face lands.
 | `SLOT_PLAYPAUSE` | button ("Play"/"Pause") | `CMD_PLAY_PAUSE` |
 | `SLOT_SEEK` | horizontal track bar | seek position |
 | `SLOT_TIME` | lettered button, no glyph: `mm:ss / mm:ss` | `CMD_TIME_LABEL_MODE` |
-| `SLOT_ZOOMFIT` | button, labelled "Auto-fit", "Fit", "Fill", "100%" or the current percentage | `CMD_ZOOM_CYCLE` |
+| `SLOT_ZOOMFIT` | button, labelled "Auto-fit", "Fit", "Fill", "100%" or the current percentage; its glyph is the zoom rule in effect (`cmd-zoom-auto`, `-fit`, `-fill`, `-hundred`), and a custom level adds that level's number lettered to the right of the custom glyph | `CMD_ZOOM_CYCLE` |
 | `SLOT_ZOOMIN` / `SLOT_ZOOMOUT` | buttons "+"/"-" | `CMD_ZOOM_IN` / `CMD_ZOOM_OUT` |
 | `SLOT_VOLUME` | horizontal track bar | volume; `CMD_VOLUME_UP`/`CMD_VOLUME_DOWN` step it, `CMD_VOLUME_MUTE` silences it without moving it |
 
 A control's `WM_COMMAND` id is `UI_BAR_CONTROL_ID(slot)` = `slot + 1`.
+
+The zoom button paints the glyph of the rule its media is under: `cmd-zoom-auto`,
+`cmd-zoom-fit`, `cmd-zoom-fill`, `cmd-zoom-hundred`, or `cmd-zoom-custom` for a level of
+its own, whose number is lettered to the right of the glyph in half `ui-font-size` (never
+below 8 logical px), inked against the face like a glyph. `ui_bar_zoom_mode_boxes()`
+returns the glyph and text boxes; when both cannot fit, the glyph shrinks to 10 logical
+px before the number is dropped.
 
 Visibility = master switch **and** config rule **and** media kind:
 

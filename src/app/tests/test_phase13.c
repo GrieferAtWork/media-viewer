@@ -514,7 +514,7 @@ static void t13_11_backdrop_tracks_view(Window* win)
     expect(off == 0, "the display-background change left %d area pixels on the old colour", off);
 
     /* A pan moves the rect: the area it vacated comes back to the background. */
-    test_transform_set_mode(media_view(item), ZOOM_HUNDRED);
+    transform_set_mode(media_view(item), ZOOM_HUNDRED);
     transform_pan(media_view(item), 30, 20);
     video_settle(win);
     test_media_display_rect(item, &x0, &y0, &x1, &y1);
@@ -566,7 +566,7 @@ static void t13_12_pan_above_top_edge(Window* win)
 
     /* At 100% the frame shows three flat stripes; the chroma of grey is neutral, so
        each stripe is the band's own value give or take the yuv round trip. */
-    test_transform_set_mode(view, ZOOM_HUNDRED);
+    transform_set_mode(view, ZOOM_HUNDRED);
     video_settle(win);
 
     int x0, y0, x1, y1;
@@ -629,7 +629,7 @@ static void t13_13_a_frame_leaves_the_backdrop(Window* win)
     Render* r = window_render(win);
     Media* item = render_media(r);
 
-    test_transform_set_mode(media_view(item), ZOOM_FIT);
+    transform_set_mode(media_view(item), ZOOM_FIT);
     test_config_set_colour("display-background", 0x11, 0x22, 0x33);
     video_settle(win);
 

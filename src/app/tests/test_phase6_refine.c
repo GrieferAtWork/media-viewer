@@ -31,7 +31,7 @@ static Frame* downsample_scene(Window* win)
 {
     Frame* f = test_scene(win, "media100x50.ppm", 640, 480);
     config_set("zoom-step", "1");
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);          /* 32/5 */
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);          /* 32/5 */
     test_press(win, CMD_ZOOM_OUT, 3);                /* 32/5 -> 16/5 -> 8/5 -> 4/5 */
     ui_invalidate(window_render(win));
     return f;
@@ -201,7 +201,7 @@ static void t6_22_large_downsample_refines(Window* win)
     /* Input is already queued when the 640x320 (Fit, 8/15) view is composited,
        so the pass stops after the nearest samples have been painted. */
     PostMessageW(window_handle(win), WM_MOUSEMOVE, 0, MAKELONG(5, 5));
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
     ui_invalidate(window_render(win));
 
     int x0, y0, x1, y1;
@@ -264,7 +264,7 @@ static void t6_24_pan_reuses_cells(Window* win)
     int cells0 = test_render_refine_cells(window_render(win));
 
     Frame* f = test_scene(win, "media1200x600.ppm", 640, 480);
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);                   /* 8/15 */
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);                   /* 8/15 */
     test_press(win, CMD_ZOOM_IN, 1);                          /* 44/75 -> 704x352 */
 
     MediaRect view = test_display_rect(win);
@@ -352,7 +352,7 @@ static void t6_24_pan_reuses_cells(Window* win)
 static void t6_25_cache_follows_visible_rect(Window* win)
 {
     Frame* f = test_scene(win, "media1200x600.ppm", 640, 480);
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
     test_press(win, CMD_ZOOM_IN, 1);                          /* 44/75 -> 704x352 */
 
     MediaRect view = test_display_rect(win);
@@ -418,7 +418,7 @@ static void t6_32_empty_area_cancels_refinement(Window* win)
     config_set("control-bar-visibility", "always");
 
     Frame* f = test_scene(win, "media1200x600.ppm", 640, 480);
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);                      /* 640x320 in the area */
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);                      /* 640x320 in the area */
     ui_invalidate(window_render(win));
 
     int x0, y0, x1, y1;
@@ -461,7 +461,7 @@ static void t6_33_refine_clipped_to_the_buffer(Window* win)
 
     /* Queue input so the 640x320 pass stops with its rows still outstanding. */
     PostMessageW(window_handle(win), WM_MOUSEMOVE, 0, MAKELONG(5, 5));
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
     ui_invalidate(window_render(win));
 
     int x0, y0, x1, y1;

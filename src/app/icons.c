@@ -26,6 +26,10 @@ static const int g_icon_ids[CMD_COUNT] = {
     CMD_ICON_RENAME,         /* CMD_RENAME            */
     CMD_ICON_SHOW_IN_EXPLORER,/* CMD_SHOW_IN_EXPLORER */
     CMD_ICON_ZOOM_CYCLE,     /* CMD_ZOOM_CYCLE        */
+    CMD_ICON_ZOOM_AUTO,      /* CMD_ZOOM_AUTO         */
+    CMD_ICON_ZOOM_FIT,       /* CMD_ZOOM_FIT          */
+    CMD_ICON_ZOOM_FILL,      /* CMD_ZOOM_FILL         */
+    CMD_ICON_ZOOM_HUNDRED,   /* CMD_ZOOM_HUNDRED      */
     CMD_ICON_ZOOM_IN,        /* CMD_ZOOM_IN           */
     CMD_ICON_ZOOM_OUT,       /* CMD_ZOOM_OUT          */
     CMD_ICON_PAN_LEFT,       /* CMD_PAN_LEFT          */
@@ -56,8 +60,8 @@ static const int g_icon_ids[CMD_COUNT] = {
 };
 
 /* LoadResource returns a pointer into the mapped file, valid for the whole
-   run. One entry per Command, holding the image for the glyph size it was
-   last fetched for. */
+   run. One entry per icon resource id, holding the image for the glyph size it
+   was last fetched for. */
 typedef struct IconImage {
     const unsigned char* data;        /* BITMAPINFOHEADER followed by the DIB */
     size_t               len;
@@ -69,7 +73,7 @@ typedef struct IconImage {
     size_t               mask_stride;
 } IconImage;
 
-static IconImage g_icons[CMD_COUNT];
+static IconImage g_icons[ICON_ID_MAX + 1];
 
 /* Scratch surface big enough for the largest glyph drawn so far. */
 static HDC            g_scratch_dc    = NULL;   /* [0..1] [owned] the surface glyphs are blended on */
@@ -144,17 +148,17 @@ static int cell_coverage(const IconImage* ic, int x, int y, int size)
 
 /* The image for a command at a glyph size: the system helper picks the group's
    image best fitting `size`; the data is part of the executable image. */
-static const IconImage* icon_image(Command cmd, int size)
+static const IconImage* icon_image(int icon_id, int size)
 {
-    if (cmd <= 0 || cmd >= CMD_COUNT || !g_icon_ids[cmd] || size <= 0) return NULL;
+    if (icon_id <= 0 || icon_id > ICON_ID_MAX || size <= 0) return NULL;
 
-    IconImage* ic = &g_icons[cmd];
+    IconImage* ic = &g_icons[icon_id];
     if (ic->data && ic->size == size) return ic;
 
     HMODULE mod = GetModuleHandle(NULL);
     if (!mod) return NULL;
 
-    HRSRC group = FindResource(mod, MAKEINTRESOURCE(g_icon_ids[cmd]), RT_GROUP_ICON);
+    HRSRC group = FindResource(mod, MAKEINTRESOURCE(icon_id), RT_GROUP_ICON);
     if (!group) return NULL;
 
     const unsigned char* dir = (const unsigned char*)LoadResource(mod, group);
@@ -260,12 +264,12 @@ static void blend_ink(unsigned char* surface, int stride, const IconImage* ic, i
     }
 }
 
-bool icon_draw(HDC dc, Command cmd, int x, int y, int size,
-               unsigned char ink_r, unsigned char ink_g, unsigned char ink_b)
+bool icon_draw_id(HDC dc, int icon_id, int x, int y, int size,
+                  unsigned char ink_r, unsigned char ink_g, unsigned char ink_b)
 {
     if (!dc || size <= 0) return false;
 
-    const IconImage* ic = icon_image(cmd, size);
+    const IconImage* ic = icon_image(icon_id, size);
     unsigned char* surface = scratch_surface(size, size);
     if (!ic || !surface) return false;
 
@@ -274,11 +278,18 @@ bool icon_draw(HDC dc, Command cmd, int x, int y, int size,
     return BitBlt(dc, x, y, size, size, g_scratch_dc, 0, 0, SRCCOPY) == TRUE;
 }
 
-bool icon_draw_contrast(HDC dc, Command cmd, int x, int y, int size, int dim)
+bool icon_draw(HDC dc, Command cmd, int x, int y, int size,
+               unsigned char ink_r, unsigned char ink_g, unsigned char ink_b)
+{
+    if (cmd <= 0 || cmd >= CMD_COUNT) return false;
+    return icon_draw_id(dc, g_icon_ids[cmd], x, y, size, ink_r, ink_g, ink_b);
+}
+
+bool icon_draw_contrast_id(HDC dc, int icon_id, int x, int y, int size, int dim)
 {
     if (!dc || size <= 0) return false;
 
-    const IconImage* ic = icon_image(cmd, size);
+    const IconImage* ic = icon_image(icon_id, size);
     unsigned char* surface = scratch_surface(size, size);
     if (!ic || !surface) return false;
     if (BitBlt(g_scratch_dc, 0, 0, size, size, dc, x, y, SRCCOPY) != TRUE) return false;
@@ -326,15 +337,40 @@ bool icon_draw_contrast(HDC dc, Command cmd, int x, int y, int size, int dim)
     return BitBlt(dc, x, y, size, size, g_scratch_dc, 0, 0, SRCCOPY) == TRUE;
 }
 
-#ifndef WITHOUT_TESTS
-bool test_icon_mask(Command cmd, int size, unsigned char* out)
+bool icon_draw_contrast(HDC dc, Command cmd, int x, int y, int size, int dim)
 {
-    const IconImage* ic = icon_image(cmd, size);
+    if (cmd <= 0 || cmd >= CMD_COUNT) return false;
+    return icon_draw_contrast_id(dc, g_icon_ids[cmd], x, y, size, dim);
+}
+
+/* The glyph of a zoom rule: the four special modes have one each, a level of
+   its own (ZOOM_CUSTOM) carries the custom mark. */
+int icon_id_for_zoom_mode(ZoomMode mode)
+{
+    switch (mode) {
+        case ZOOM_AUTO_FIT:  return CMD_ICON_ZOOM_AUTO;
+        case ZOOM_FIT:       return CMD_ICON_ZOOM_FIT;
+        case ZOOM_FILL:      return CMD_ICON_ZOOM_FILL;
+        case ZOOM_HUNDRED:   return CMD_ICON_ZOOM_HUNDRED;
+        default:             return CMD_ICON_ZOOM_CUSTOM;
+    }
+}
+
+#ifndef WITHOUT_TESTS
+bool test_icon_mask_id(int icon_id, int size, unsigned char* out)
+{
+    const IconImage* ic = icon_image(icon_id, size);
     if (!ic || !out) return false;
 
     for (int y = 0; y < size; ++y)
         for (int x = 0; x < size; ++x)
             out[(size_t)y * size + x] = (unsigned char)cell_coverage(ic, x, y, size);
     return true;
+}
+
+bool test_icon_mask(Command cmd, int size, unsigned char* out)
+{
+    if (cmd <= 0 || cmd >= CMD_COUNT) return false;
+    return test_icon_mask_id(g_icon_ids[cmd], size, out);
 }
 #endif // !WITHOUT_TESTS

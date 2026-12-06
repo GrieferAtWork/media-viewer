@@ -36,7 +36,7 @@ static void t7_37_two_finger_pan(Window* win)
     Frame* f = test_scene(win, "seed8.png", 800, 600);
     config_set("touchpad-scale-x", "900");
     config_set("touchpad-scale-y", "600");
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
     test_touchpad_motion_reset(window_touchpad(win));
 
@@ -78,7 +78,7 @@ static void t7_38_pan_accumulates_below_a_pixel(Window* win)
     Frame* f = test_scene(win, "seed8.png", 800, 600);
     config_set("touchpad-scale-x", "2");
     config_set("touchpad-scale-y", "2");
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
     test_touchpad_motion_reset(window_touchpad(win));
 
@@ -118,7 +118,7 @@ static void t7_39_spread_and_pinch_zoom(Window* win)
     config_set("zoom-step", "50");          /* a factor never consults the step */
     config_set("touchpad-scale-x", "1000");
     config_set("touchpad-scale-y", "1000");
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
     test_touchpad_motion_reset(window_touchpad(win));
 
@@ -152,7 +152,7 @@ static void t7_40_motion_needs_exactly_two_contacts(Window* win)
     Frame* f = test_scene(win, "seed8.png", 800, 600);
     config_set("touchpad-scale-x", "1000");
     config_set("touchpad-scale-y", "1000");
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
     test_touchpad_motion_reset(window_touchpad(win));
 
@@ -188,7 +188,7 @@ static void t7_41_wheel_is_ignored_during_a_gesture(Window* win)
     config_set("zoom-step", "10");
     config_set("touchpad-scale-x", "1000");
     config_set("touchpad-scale-y", "1000");
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
     test_touchpad_motion_reset(window_touchpad(win));
 
@@ -235,7 +235,7 @@ static void t7_42_pinch_zooms_about_the_finger_midpoint(Window* win)
     Frame* f = test_scene(win, "seed8.png", 800, 600);
     config_set("touchpad-scale-x", "1000");
     config_set("touchpad-scale-y", "1000");
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
     test_touchpad_motion_reset(window_touchpad(win));
 
@@ -280,13 +280,13 @@ static void t7_43_zoom_anchor_follows_the_fingers(Window* win)
     config_set("zoom-step", "50");
     config_set("touchpad-scale-x", "1000");
     config_set("touchpad-scale-y", "1000");
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
 
     const ULONG pad = 1000;
 
     test_touchpad_motion_reset(window_touchpad(win));
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     TouchPointerValue left[2] = { { 1, 50, 450, true }, { 2, 150, 450, true } };
     touchpad_motion_apply(window_touchpad(win), 2, left, pad, pad);
     left[0].x = 0; left[1].x = 200;             /* 200 apart: factor 2 */
@@ -294,7 +294,7 @@ static void t7_43_zoom_anchor_follows_the_fingers(Window* win)
     MediaRect a = test_display_rect(win);
 
     test_touchpad_motion_reset(window_touchpad(win));
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     TouchPointerValue right[2] = { { 1, 850, 450, true }, { 2, 950, 450, true } };
     touchpad_motion_apply(window_touchpad(win), 2, right, pad, pad);
     right[0].x = 800; right[1].x = 1000;        /* 200 apart: factor 2 again */
@@ -318,7 +318,7 @@ static void t7_44_repaint_waits_for_the_last_packet(Window* win)
     Frame* f = test_scene(win, "seed8.png", 800, 600);
     config_set("touchpad-scale-x", "900");
     config_set("touchpad-scale-y", "600");
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
     test_touchpad_motion_reset(window_touchpad(win));
 
@@ -372,7 +372,7 @@ static void t7_66_pad_sessions_are_independent(Window* win)
     Frame* f = test_scene(win, "seed8.png", 800, 600);
     config_set("touchpad-scale-x", "900");
     config_set("touchpad-scale-y", "600");
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
 
     const ULONG pad_w = 1000, pad_h = 800;

@@ -461,7 +461,13 @@ static void t7_32_bar_button_glyphs(Window* win)
                "the \"%s\" glyph is not centred in its %dx%d button", name, gx, gy, w, h);
 
         Command cmd = bar_slot_command(slot);
-        expect(test_icon_mask(cmd, gs, mask), "no glyph is available for the \"%s\" button at %d px", name, gs);
+        /* The zoom button shows the glyph of the zoom rule it is in, not the
+           command it carries. */
+        bool has_mask = slot == SLOT_ZOOMFIT
+                      ? test_icon_mask_id(icon_id_for_zoom_mode(
+                            transform_mode(media_view(render_media(window_render(win))))), gs, mask)
+                      : test_icon_mask(cmd, gs, mask);
+        expect(has_mask, "no glyph is available for the \"%s\" button at %d px", name, gs);
 
         int fr, fg, fb;
         surface_pixel(&s, gx, gy, &fr, &fg, &fb);

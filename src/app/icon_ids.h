@@ -38,4 +38,16 @@
 #define CMD_ICON_SEEK_BACK       28
 #define CMD_ICON_SEEK_FORWARD    29
 
+/* The zoom-rule glyphs: the four special modes and the mark of a custom
+   level. CMD_ICON_ZOOM_CUSTOM belongs to no command - the control bar draws
+   it when the zoom is a level of its own. */
+#define CMD_ICON_ZOOM_AUTO        30
+#define CMD_ICON_ZOOM_FIT         31
+#define CMD_ICON_ZOOM_FILL        32
+#define CMD_ICON_ZOOM_HUNDRED     33
+#define CMD_ICON_ZOOM_CUSTOM      34
+
+/* Highest icon resource id; the glyph cache in icons.c is sized by it. */
+#define ICON_ID_MAX               34
+
 #endif

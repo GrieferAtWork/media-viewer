@@ -77,6 +77,9 @@ typedef struct UIBar {
     HFONT     _text_font;              /* [0..1] [owned] the font the time label is lettered in */
     int       _text_font_size;         /* [valid_if(_text_font != NULL)] its device-pixel size */
     char*     _text_font_name;         /* [0..1] [owned] the config ui-font that font was built from */
+    HFONT     _zoom_font;              /* [0..1] [owned] the font the zoom level number is lettered in */
+    int       _zoom_font_size;         /* [valid_if(_zoom_font != NULL)] its device-pixel size */
+    char*     _zoom_font_name;         /* [0..1] [owned] the config ui-font that font was built from */
 } UIBar;
 
 /* --------------------------------------------------------------------------
@@ -90,9 +93,22 @@ HFONT ui_bar_label_font(UIBar* bar);
 /* Width in device pixels of text in that font. */
 int   ui_bar_label_text_width(UIBar* bar, const char* text);
 
+/* The font the zoom level number is lettered in: half the config ui-font. */
+HFONT ui_bar_zoom_font(UIBar* bar);
+
 /* The glyph box inside a w x h button box; false when it is too small for a
    glyph. */
 bool  ui_bar_glyph_box(const UIBar* bar, int w, int h, int* gx, int* gy, int* gs);
+
+/* The zoom-mode button's face: the glyph of the rule the media on screen is
+   under and, for a custom level, its number to the right of the glyph (no
+   percent sign: the glyph is one). Returns the glyph's icon resource id, or 0
+   when the button is too small for a glyph. `text` gets that number (empty
+   otherwise); (tx,ty,tw,th) is the text box, tw == 0 when no text is drawn. */
+int   ui_bar_zoom_mode_boxes(UIBar* bar, int w, int h,
+                             char* text, size_t text_cap,
+                             int* gx, int* gy, int* gs,
+                             int* tx, int* ty, int* tw, int* th);
 
 /* Create the bar's controls in `owner_window`. Idempotent. */
 void ui_bar_init(UIBar* bar, Window* owner_window);
@@ -175,5 +191,11 @@ bool  test_ui_bar_control_geometry(UIBar* bar, BarSlot slot, int* x, int* y, int
 
 /* The glyph box inside a shown control's box (device px); false without a glyph. */
 bool  test_ui_bar_control_glyph(UIBar* bar, BarSlot slot, int* gx, int* gy, int* gs);
+
+/* The zoom-mode button's face: its glyph (icon resource id), the number of a
+   custom level beside it, and that number as text. 0 without a glyph. */
+int   test_ui_bar_zoom_boxes(UIBar* bar, int* gx, int* gy, int* gs,
+                             int* tx, int* ty, int* tw, int* th,
+                             char* text, size_t text_cap);
 #endif // !WITHOUT_TESTS
 #endif

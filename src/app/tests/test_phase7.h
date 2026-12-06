@@ -9,13 +9,14 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Phase 7 (control bar, keyboard, mouse, right-click menu) is tested from six
+   Phase 7 (control bar, keyboard, mouse, right-click menu) is tested from seven
    files: test_phase7.c covers the bar itself - which controls exist, when they
    are enabled, how they are laid out - test_phase7_input.c the input that drives
    them, test_phase7_touchpad.c the two-finger pad gestures, test_phase7_menu.c
    the menu and its entries, test_phase7_icons.c the command glyphs painted on
-   them, and test_phase7_bindings.c the trigger lists that map keys and gestures
-   to commands.
+   them, test_phase7_bindings.c the trigger lists that map keys and gestures to
+   commands, and test_zoom_modes.c the zoom rules and the glyph the zoom button
+   shows for the rule in effect.
    -------------------------------------------------------------------------- */
 
 extern const Test phase7_tests[];          /* T7.1 - T7.10, T7.12 - T7.14, T7.49, T7.79 - T7.81, T7.83 - T7.84 */
@@ -25,6 +26,7 @@ extern const Test phase7_menu_tests[];     /* T7.11, T7.27, T7.45, T7.47, T7.51 
 extern const Test phase7_icon_tests[];     /* T7.28 - T7.36, T7.46, T7.63, T7.64, T7.82, T7.87 */
 extern const Test phase7_binding_tests[];  /* T7.54 - T7.62, T7.85 - T7.86 */
 extern const Test phase7_about_tests[];    /* T7.67 - T7.77 */
+extern const Test phase7_zoom_tests[];     /* T7.88 - T7.91 */
 
 /* Helpers shared by the Phase-7 test files: the only non-static symbols in
    them, hence the `p7_` prefix. Scene setup comes from test_core.c. Every test

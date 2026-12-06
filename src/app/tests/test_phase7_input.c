@@ -575,7 +575,7 @@ static void t7_29_pan_invert(Window* win)
         for (size_t i = 0; i < countof(pans); ++i) {
             Transform* view = media_view(render_media(window_render(win)));
             test_reset_view_zoom(render_media(window_render(win)));
-            test_transform_set_mode(view, ZOOM_HUNDRED);
+            transform_set_mode(view, ZOOM_HUNDRED);
             ui_invalidate(window_render(win));
 
             MediaRect before = test_display_rect(win);
@@ -606,7 +606,7 @@ static void t7_50_bar_button_double_click_runs_twice(Window* win)
     window_set_fullscreen(win, false);
     Frame* f = test_scene(win, "seed8.png", 800, 600);
     config_set("zoom-step", "0.1");
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
     test_input_pump(win);          /* the composite lays the band out */
 
@@ -663,7 +663,7 @@ static void t7_51_middle_button_zoom(Window* win)
     config_set("middle-zoom-step", "0.04");   /* 25 px of travel doubles the zoom */
 
     Transform* view = media_view(render_media(window_render(win)));
-    test_transform_set_mode(view, ZOOM_HUNDRED);   /* the 100x50 media at (50,75)-(150,125) */
+    transform_set_mode(view, ZOOM_HUNDRED);   /* the 100x50 media at (50,75)-(150,125) */
     ui_invalidate(window_render(win));
 
     /* The press fixes the zoom anchor: client (80,90) is media pixel (30,15). */

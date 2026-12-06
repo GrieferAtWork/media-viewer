@@ -172,7 +172,7 @@ static void t6_41_each_kind_uses_its_own_configs(Window* win)
     Frame* f = test_scene(win, "noisy.gif", 200, 200);
     test_anim_wait_quiet(media_anim(render_media(window_render(win))), 2000);
     anim_set_playing(media_anim(render_media(window_render(win))), false);
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     transform_zoom_ratio(media_view(render_media(window_render(win))), 1, 2);
     MediaRect r = test_display_rect(win);
     expect(r.dw < 100 && r.dw > 0, "the animation is displayed at %dx%d, "
@@ -199,7 +199,7 @@ static void t6_41_each_kind_uses_its_own_configs(Window* win)
 
     /* A still image: the other way round. */
     f = test_scene(win, "media100x50.ppm", 200, 200);
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     transform_zoom_ratio(media_view(render_media(window_render(win))), 1, 2);
     r = test_display_rect(win);
 
@@ -441,7 +441,7 @@ static void t6_36_pan_reuses_the_composited_scene(Window* win)
     config_set("control-bar-visibility", "always");
 
     Frame* f = test_scene(win, "media100x50.ppm", 640, 480);
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
 
     transform_pan(media_view(render_media(window_render(win))), 20, 12);                    /* inside the PAN_MARGIN world */
@@ -501,7 +501,7 @@ static void t6_36_pan_reuses_the_composited_scene(Window* win)
 static void t6_37_pan_past_the_world_margin(Window* win)
 {
     Frame* f = test_scene(win, "media100x50.ppm", 640, 480);
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
 
     /* Four steps of 100 px: the last viewport no longer fits inside the world,
@@ -530,7 +530,7 @@ static void t6_37_pan_past_the_world_margin(Window* win)
 static void t6_38_alpha_pan_keeps_the_tiles_anchored(Window* win)
 {
     Frame* f = test_scene(win, "alpha8.png", 640, 480);   /* per-pixel alpha, checkerboard bg */
-    test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
 
     transform_pan(media_view(render_media(window_render(win))), 13, 9);
@@ -699,8 +699,8 @@ static void t6_42_view_objects_are_independent(Window* win)
     transform_note_media(&b, 100, 50, DISPLAY_LIMIT);
     transform_note_area(&a, 200, 200);
     transform_note_area(&b, 200, 200);
-    test_transform_set_mode(&a, ZOOM_FIT);
-    test_transform_set_mode(&b, ZOOM_HUNDRED);
+    transform_set_mode(&a, ZOOM_FIT);
+    transform_set_mode(&b, ZOOM_HUNDRED);
 
     long long an, ad, bn, bd;
     transform_zoom_rational(&a, &an, &ad);
