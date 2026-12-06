@@ -387,8 +387,9 @@ bool test_media_displayed_is_preview(Media* m) { return m && m->_preview; }
 /* The overlay belongs to the decode in flight, not to the item on screen. It is
    off while the pixels already shown are that decode's own embedded preview:
    there is nothing to hide then, the rest of the file is simply still being read. */
-static bool overlay_wanted(Media* m)
+bool media_overlay_wanted(Media* m)
 {
+    if (!m) return false;
     if (!loader_overlay_armed(&m->_loader)) return false;
     if (m->_preview && loader_running(&m->_loader)) return false;
     return true;
@@ -499,7 +500,7 @@ static bool composite_vector(Media* m, HDC dc, unsigned char* dst, int world_w, 
         m->_rect_x0 = m->_rect_y0 = m->_rect_x1 = m->_rect_y1 = 0;
     }
 
-    if (loading) media_overlay_draw_loading(dc, pane->w, pane->h, vx + pane->x, vy + pane->y);
+    if (loading) media_draw_loading(m, dc, pane, vx, vy);
     media_overlay_hide_open_button(&m->_overlay);
     return true;
 }
@@ -512,6 +513,17 @@ void media_place_pane(Media* m, const PaneRect* pane)
     if (!tv) return;
     if (!textview_has_document(tv)) { textview_hide(tv); return; }
     textview_layout(tv, pane->x, pane->y, pane->w, pane->h);
+}
+
+/* The "Loading..." text of a decode that has not reached the screen yet, centred
+   in the pane it is about to fill. The item decides whether it is wanted: nothing
+   is drawn while the decode is under the 10 ms mark or while the item's own
+   embedded preview is already on screen. */
+void media_draw_loading(Media* m, HDC dc, const PaneRect* pane, int view_x, int view_y)
+{
+    if (!m || !dc || !pane || pane->w <= 0 || pane->h <= 0) return;
+    if (!media_overlay_wanted(m)) return;
+    media_overlay_draw_loading(dc, pane->w, pane->h, view_x + pane->x, view_y + pane->y);
 }
 
 bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int world_h,
@@ -531,7 +543,7 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
     if (media_bottom < 0) media_bottom = 0;
     if (!pane) return false;
     const Config* c = config();
-    bool loading = overlay_wanted(m);
+    bool loading = media_overlay_wanted(m);
     int area_h = media_bottom;
 
     if (m->_vec_ctx) {
@@ -552,7 +564,7 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
         paint_area_background(vb, world_w, client_w, area_h, 0, 0, 0, 0, c);
         media_place_pane(m, pane);
 
-        if (loading) media_overlay_draw_loading(dc, client_w, area_h, vx, vy);
+        if (loading) media_draw_loading(m, dc, pane, vx, vy);
 
         m->_rect_x0 = m->_rect_y0 = m->_rect_x1 = m->_rect_y1 = 0;
         media_overlay_hide_open_button(&m->_overlay);
@@ -570,7 +582,7 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
 
         if (loading) {
             /* No pixels yet: the overlay covers the pane. */
-            media_overlay_draw_loading(dc, pane->w, pane->h, vx + pane->x, vy + pane->y);
+            media_draw_loading(m, dc, pane, vx, vy);
             m->_rect_x0 = m->_rect_y0 = m->_rect_x1 = m->_rect_y1 = 0;
             media_overlay_hide_open_button(&m->_overlay);
             return true;
@@ -708,7 +720,7 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
         m->_rect_x0 = m->_rect_y0 = m->_rect_x1 = m->_rect_y1 = 0;
     }
 
-    if (loading) media_overlay_draw_loading(dc, pane->w, pane->h, vx + pane->x, vy + pane->y);
+    if (loading) media_draw_loading(m, dc, pane, vx, vy);
 
     media_overlay_hide_open_button(&m->_overlay);
     return true;

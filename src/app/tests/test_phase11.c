@@ -431,11 +431,11 @@ static void t11_13_a_pair_is_one_unit(void)
     Frame* f = test_frame_capture();
 
     expect(split_active(render_split()), "pair.png and pair.txt are not a unit: %s",
-           test_split_text_error(render_split()));
-    expect(strcmp(split_media_path(render_split()), media) == 0, "the media side is \"%s\"",
-           split_media_path(render_split()) ? split_media_path(render_split()) : "(none)");
-    expect(strcmp(split_text_path(render_split()), text) == 0, "the text side is \"%s\"",
-           split_text_path(render_split()) ? split_text_path(render_split()) : "(none)");
+           test_split_side_b_error(render_split()));
+    expect(strcmp(split_side_a_path(render_split()), media) == 0, "the media side is \"%s\"",
+           split_side_a_path(render_split()) ? split_side_a_path(render_split()) : "(none)");
+    expect(strcmp(split_side_b_path(render_split()), text) == 0, "the text side is \"%s\"",
+           split_side_b_path(render_split()) ? split_side_b_path(render_split()) : "(none)");
     expect(split_item_in_unit(render_split(), media) && split_item_in_unit(render_split(), other) == false,
            "the unit holds the wrong files");
 
@@ -473,7 +473,7 @@ static void t11_14_names_that_do_not_pair(void)
     /* The .txt is beside the media but has a different name. */
     Frame* f = load_unit("lonely.png", "other.txt");
     expect(!split_active(render_split()), "lonely.png and other.txt were paired");
-    expect(split_text_path(render_split()) == NULL, "a non-pair still has a description side");
+    expect(split_side_b_path(render_split()) == NULL, "a non-pair still has a description side");
     test_close_scene(f);
     /* Same name, one entry in between. */
     char* media = fixture_path("pair.png");
@@ -533,8 +533,8 @@ static void t11_15_split_waits_for_the_neighbour(void)
     for (int i = 0; i < 4; ++i) ui_invalidate();
 
     expect(split_active(render_split()), "the pair did not split once both entries were known");
-    expect(strcmp(split_text_path(render_split()), text) == 0, "the text side is \"%s\"",
-           split_text_path(render_split()) ? split_text_path(render_split()) : "(none)");
+    expect(strcmp(split_side_b_path(render_split()), text) == 0, "the text side is \"%s\"",
+           split_side_b_path(render_split()) ? split_side_b_path(render_split()) : "(none)");
     expect(textview_is_showing(render_textview()), "the late neighbour produced no pane");
 
     test_close_scene(test_frame_capture());
@@ -1002,8 +1002,8 @@ static void t11_28_the_description_is_read_first(void)
     vo_seed(window_view_order(), order, 2, media);
     render_show(media);
 
-    Media* media_item = split_media(render_split());
-    Media* text_item  = split_text_media(render_split());
+    Media* media_item = split_side_a(render_split());
+    Media* text_item  = split_side_b(render_split());
 
     expect(media_item != NULL, "the media item was not created: %s", util_last_error());
     expect(text_item  != NULL, "the unit produced no description item");
@@ -1040,9 +1040,9 @@ static void t11_29_the_pattern_decides_the_description(void)
     /* .md matches the default pattern. */
     Frame* f = load_unit("mdpair.png", "mdpair.md");
     expect(split_active(render_split()), "mdpair.png and mdpair.md are not a unit: %s",
-           test_split_text_error(render_split()));
-    expect(split_text_path(render_split()) && strcmp(path_basename(split_text_path(render_split())), "mdpair.md") == 0,
-           "the description side is \"%s\"", split_text_path(render_split()) ? split_text_path(render_split()) : "(none)");
+           test_split_side_b_error(render_split()));
+    expect(split_side_b_path(render_split()) && strcmp(path_basename(split_side_b_path(render_split())), "mdpair.md") == 0,
+           "the description side is \"%s\"", split_side_b_path(render_split()) ? split_side_b_path(render_split()) : "(none)");
     TextDoc doc = test_textview_text(render_textview());
     expect(doc.data && doc.len == 15 && memcmp(doc.data, "# heading\nbody\n", 15) == 0,
            "the pane holds \"%s\"", doc.data ? doc.data : "(empty)");

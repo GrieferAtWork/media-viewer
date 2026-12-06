@@ -8,40 +8,78 @@ the description fills the other. Which names count as descriptions is the
 `split-text-pattern` config key; with `split-layout` set to `none` there is no
 unit at all and every file stays a separate item.
 
-`split.c` builds one `MediaSplit` object per view-order item shown (`render.c`
-creates it with the window handle, a pointer to that window's `ViewOrder` and the
-item). It wraps two `Media` objects - the media side and the description side - each
-with its own loader thread, so both files decode at the same time. `MediaSplit` owns
-the unit, the separator and the pane rectangles; `input.c` moves the separator.
+`split.c` is the window's display pipeline: one `MediaSplit` per window, created by
+`render.c` and kept across navigations. It holds the two `Media` objects of the
+unit on screen - side A in the media pane, side B in the other - each with its own
+loader thread, so both files decode at the same time, plus the *backdrops*: the
+media objects of the unit this one replaced, which keep painting their panes until
+the sides that replace them have something to show. `MediaSplit` owns the unit, the
+separator and the pane rectangles; `input.c` moves the separator.
 
 ## The unit
 
 | state | means |
 |---|---|
-| `split_create(window, order, item)` / `split_destroy(split)` | build the pipeline for one entry, its media objects included / release both media objects, the item and the two paths |
-| `split_refresh(split)` | re-read the order around the entry; true when the unit changed |
-| `split_active(split)` | a unit exists and its description is not an error |
-| `split_has_media(split)` | the media pane is driven by this split |
-| `split_media(split)` / `split_text_media(split)` | the `Media` of each side, NULL when that side is absent |
-| `split_media_path(split)` / `split_text_path(split)` | the two files of the unit, NULL when there is none |
+| `split_create(window, order)` / `split_destroy(split)` | an empty pipeline / the unit's media objects, both backdrops, the item and the two paths released |
+| `split_show(split, item)` | put the entry `item` on the pipeline; an entry already in the unit on screen changes nothing |
+| `split_poll(split)` | re-read the order around the entry and harvest every decode the pipeline holds; true when something on screen changed |
+| `split_active(split)` | the unit is shown side by side: both sides exist and side B carries no error of its own |
+| `split_side_a(split)` / `split_side_b(split)` | the `Media` of each side, NULL when that side is absent |
+| `split_shown_a(split)` / `split_shown_b(split)` | the media painting each pane: the unit's own side once it has something to show, otherwise the backdrop, otherwise NULL |
+| `split_shown_pane(split)` | the media whose Scintilla pane is open: side B's in a unit, side A's for a text file on its own |
+| `split_side_a_path(split)` / `split_side_b_path(split)` | the two files of the unit, NULL when there is none |
 | `split_item_path(split)` | the entry the cursor is on |
 | `split_item_in_unit(split, path)` | `path` is one of the two files of the unit on screen |
 
 `partner_index()` looks at the resolved entry `+1` from the item, then the one at
 `-1`, and accepts it only when it is inside the list, resolved, exactly one of the
 two names matches `split-text-pattern`, and the stems (the name without its
-extension) match case-insensitively. The media side is whichever file does not
-match the pattern. With `split-layout` `none` no unit is ever found, and an item
-with no partner is the only side of its pipeline. The description has to be in the
-order to be a neighbour, so every item of the default `split-text-pattern` is also
-an item of the default `view-order-pattern`.
+extension) match case-insensitively. Side B is whichever file matches the pattern,
+side A the other. With `split-layout` `none` no unit is ever found, and an item
+with no partner is side A alone. The description has to be in the order to be a
+neighbour, so every item of the default `split-text-pattern` is also an item of the
+default `view-order-pattern`.
 
-The view order fills in lazily, so `render_poll()` calls `split_refresh(split)` on
+The view order fills in lazily, so `render_poll()` calls `split_poll(split)` on
 every composite pass. `sync_unit` re-creates a side only when its path differs: a
 side that stays the same keeps its `Media`, its pixels, its zoom and its playback.
+Re-showing the entry the pipeline already holds rebuilds both sides from the start,
+with the ones on screen as backdrops.
 
-`split_destroy(split)` releases the two media objects, the item and the two paths.
-`window_close()` does it through `render_shutdown()`.
+## Backdrops
+
+The whole rule, per pane: `A` is the media pane, `B` the pane of side B, `CURR.X`
+the side of the unit on screen, `PREV.X` the media object of the unit that side
+replaced - its *backdrop*.
+
+```
+unit under the cursor is (a, b), per pane X in {A, B}:
+    the side did not change                CURR.X stays as it is
+    new side and CURR.X has something to display
+        PREV.X = CURR.X                    its decode is abandoned
+    otherwise
+        CURR.X and PREV.X are destroyed    the pane has nothing behind it
+
+at every composite, per pane X in {A, B}:
+    CURR.X has something to display        paint CURR.X, release PREV.X
+    CURR.X is absent                       release PREV.X: no pane for X
+    otherwise                              paint PREV.X, draw CURR.X's "Loading..." over it
+    nothing painted, a side decoding       blank area plus that side's "Loading..."
+    nothing painted, no side decoding      the media area is empty
+```
+
+"has something to display" is `media_item_present(m)`: a path applied to the item
+or the error text in its place - true only after the decode's stage has been
+harvested.
+
+The first block is `set_pair()`, reached from `split_show()` and `split_poll()`
+(`sync_unit` re-reads the order and calls it only when a file differs). The second
+is `adopt_panes()` plus `painted_side()` at the top of `split_composite()`; an
+empty media area is `split_composite()` returning false, and `render.c` then paints
+the display background and the status text there (`doc/rendering.md`).
+
+`split_destroy(split)` releases the unit's media objects, both backdrops, the item
+and the two paths. `window_close()` does it through `render_shutdown()`.
 
 ## The panes
 
@@ -49,7 +87,7 @@ side that stays the same keeps its `Media`, its pixels, its zoom and its playbac
 false when there is no unit or the area is empty - then `media` is the whole area.
 A pane can be empty: a separator ratio of 0.0 or 1.0 collapses one of them.
 
-| layout | media pane | text pane | separator measured from |
+| layout | media pane | side B's pane | separator measured from |
 |---|---|---|---|
 | `left-right` | left, width `b` | right of `b` | left edge of the area |
 | `right-left` | right of `b` | left, width `b` | left edge of the area |
@@ -90,13 +128,14 @@ split axis and the arrow everywhere else.
 
 ## The description
 
-The description is a media item like any other: `split_text_media(split)` is the
-`Media` that decodes the `.txt` and owns the Scintilla pane it fills.
-`split_composite()` computes the two panes and calls `media_place_pane(text_media,
-&text)`; a pane of zero size is hidden. When the pane cannot hold the document the
-item carries an error text instead, `split_active(render_split())` goes false and the
-media takes the whole area. A pipeline whose only side is the description - a `.txt`
-with no media partner - composites that item across the whole media area.
+The description is a media item like any other: the `Media` that decodes the
+`.txt` and owns the Scintilla pane it fills. `split_composite()` computes the two
+panes and calls `media_place_pane(side_b, &text)`; a pane of zero size is hidden,
+and a side with no document of its own places no pane at all. When the pane cannot
+hold the document the item carries an error text instead, `split_active()` goes
+false and the media takes the whole area. A pipeline whose only side is the
+description - a `.txt` with no media partner - composites that item across the
+whole media area.
 
 ## Navigation
 
@@ -109,4 +148,7 @@ prev/next do nothing. `render_go_prev()`/`render_go_next()` are the entry points
 
 | function | proves |
 |---|---|
-| `test_split_text_error(render_split())` | the description's error text, empty when there is none |
+| `test_split_side_b_error(render_split())` | side B's error text, empty when there is none |
+| `test_split_has_no_backdrop(render_split())` | every pane is painted by the unit's own side |
+| `test_split_wait_idle(render_split(), ms)` | every decode the pipeline holds is at rest |
+| `test_split_wait_loaded(render_split())` | all decodes waited for and their stages applied |

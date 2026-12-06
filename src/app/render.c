@@ -27,11 +27,10 @@
    render_stage() composes it; render_commit() copies the viewport to the window
    with one BitBlt, which is the only place the window's pixels change.
 
-   This module owns the display pipelines of the window: one per view-order entry,
-   each holding the item and the description file beside it. The media pane is
-   painted by the pipeline that has something to show; a navigation builds a new
-   pipeline and abandons the decode of the one it replaced, which keeps painting
-   until the new one has pixels of its own.
+   This module owns the window's display pipeline: one MediaSplit, holding the unit
+   the cursor is on and, per pane, the media object of the unit that pane's side
+   replaced. A pane is painted by its own side as soon as that side has something
+   to show, and by the backdrop while it does not.
 
    Every dirty pixel is written once per stage: the control-bar band takes the
    bar colour, and the media pipeline paints everything above it - the display
@@ -73,145 +72,42 @@ static char*          g_font_name = NULL;     /* name the current g_font came fr
 
 static char*          g_status    = NULL;     /* heap allocated, no fixed length */
 
-/* The display pipelines this window owns. A pipeline is the media objects of
-   one view-order entry: the entry itself, plus the description file beside it
-   when the order has one. A navigation builds a new pipeline; the one it
-   replaced keeps painting until the new one has something to show. */
-static MediaSplit*  g_current;     /* [0..1] the pipeline the cursor is on  */
-static MediaSplit*  g_previous;    /* [0..1] the pipeline it replaced       */
+/* The display pipeline of this window: the unit the cursor is on and the backdrops
+   of the panes whose own files are still decoding. split.c owns that state. */
+static MediaSplit* g_current;      /* [0..1] the pipeline of the window */
 
-/* A pipeline has something in the media area: its media, or its description when
-   the item is a text file with no media of its own. */
-static bool pipeline_paints(MediaSplit* s)
-{
-    if (!s) return false;
-    Media* media = split_media(s);
-    if (media) return media_item_present(media);
-    return media_item_present(split_text_media(s));
-}
-
-/* The pipeline painting the media area: the newest one that has something to
-   show, so a decode in flight never blanks the window. */
-static MediaSplit* pane_pipeline(void)
-{
-    if (pipeline_paints(g_current))  return g_current;
-    if (pipeline_paints(g_previous)) return g_previous;
-    return g_current;
-}
-
-/* The Media that paints the media pane. */
-static Media* pane_media(void)
-{
-    MediaSplit* p = pane_pipeline();
-    if (!p) return NULL;
-
-    Media* media = split_media(p);
-    return media ? media : split_text_media(p);
-}
-
-/* The decode the media area is waiting for: the media side of the pipeline the
-   cursor is on, or its description side when the item is a text file. */
-static bool pane_is_decoding(void)
-{
-    LoaderThread* loader = media_loader(split_media(g_current));
-    if (!loader) loader = media_loader(split_text_media(g_current));
-    return loader && loader_overlay_armed(loader);
-}
-
-/* A pipeline that no longer paints holds nothing worth keeping: its media
-   objects, their decode threads, their playback and their panes go with it. */
-static void retire_previous_pipeline(void)
-{
-    if (g_previous && pipeline_paints(g_current)) {
-        split_destroy(g_previous);
-        g_previous = NULL;
-    }
-}
-
-Media* render_media(void) { return pane_media(); }
+Media* render_media(void) { return split_shown_a(g_current); }
 
 MediaSplit* render_split(void) { return g_current; }
 
-/* The description pane of the pipeline that paints the media area. */
-TextView* render_textview(void)
-{
-    MediaSplit* p = pane_pipeline();
-    return p ? media_textview(split_text_media(p)) : NULL;
-}
+/* The text pane currently on screen. */
+TextView* render_textview(void) { return media_textview(split_shown_pane(g_current)); }
 
 /* The unit under the cursor can appear at any pass: the view order fills in
-   lazily, so a pair only becomes a unit once both of its entries are in it.
-   Returns whether any pipeline took a finished decode. */
-bool render_poll(void)
-{
-    bool harvested = false;
-    MediaSplit* pipelines[2] = { g_current, g_previous };
+   lazily, so a pair only becomes a unit once both of its entries are in it. */
+bool render_poll(void) { return split_poll(g_current); }
 
-    for (int i = 0; i < 2; ++i) {
-        MediaSplit* p = pipelines[i];
-        if (!p) continue;
-        if (split_refresh(p)) harvested = true;
-        if (media_poll(split_media(p)))      harvested = true;
-        if (media_poll(split_text_media(p))) harvested = true;
-    }
-    return harvested;
-}
+/* Every decode the pipeline holds is at rest. */
+bool test_render_wait_idle(int timeout_ms) { return test_split_wait_idle(g_current, timeout_ms); }
 
-/* Every loader of every pipeline of the window is at rest. */
-bool test_render_wait_idle(int timeout_ms)
-{
-    MediaSplit* pipelines[2] = { g_current, g_previous };
-
-    for (int i = 0; i < 2; ++i) {
-        MediaSplit* p = pipelines[i];
-        if (!p) continue;
-
-        Media* sides[2] = { split_media(p), split_text_media(p) };
-        for (int side = 0; side < 2; ++side) {
-            LoaderThread* loader = media_loader(sides[side]);
-            if (loader && !loader_wait_idle(loader, timeout_ms)) return false;
-        }
-    }
-    return true;
-}
-
-/* A pipeline is no longer the item the cursor is on: nothing it decodes from
-   here on is wanted. */
-static void abandon_pipeline(MediaSplit* s)
-{
-    if (!s) return;
-    loader_abandon(media_loader(split_media(s)));
-    loader_abandon(media_loader(split_text_media(s)));
-}
-
-/* Put the view-order entry `path` on screen: a fresh pipeline for it, decoded on
-   its own loader threads. An entry that is already part of the pipeline on screen
-   keeps the one it has. */
+/* Put the view-order entry `path` on the pipeline: the media objects of its unit
+   decode on their own loader threads, and the sides of the unit it replaces keep
+   painting their panes until the new ones have something to show. */
 void render_show(const char* path)
 {
     if (!path || !path[0]) return;
-    if (g_current && split_item_in_unit(g_current, path)) return;
 
-    MediaSplit* next = split_create(window_handle(), window_view_order(), path);
-    if (!next) {
+    if (!g_current) g_current = split_create(window_handle(), window_view_order());
+    if (!g_current) {
         render_set_status_text(util_last_error());
         return;
     }
-
-    /* Of the pipelines in place, the one with something on screen stays as the
-       fallback; the others are gone. */
-    MediaSplit* keep = pipeline_paints(g_current) ? g_current : g_previous;
-    if (g_current  && g_current  != keep) split_destroy(g_current);
-    if (g_previous && g_previous != keep) split_destroy(g_previous);
-    abandon_pipeline(keep);
-
-    g_previous = keep;
-    g_current  = next;
+    split_show(g_current, path);
 }
 
-/* Step along the view-order. A navigation replaces the pipeline: the decode of
-   the item it left behind is abandoned at its next unit of work, and that item
-   stays on screen until the new one is ready.
+/* Step along the view-order. A navigation puts a different unit on the pipeline:
+   the sides it leaves behind have their decodes abandoned at their next unit of
+   work and keep painting their panes until the sides that replace them are ready.
 
    A unit is stepped over as a whole: landing on the .txt beside the media means
    the step continues to the entry beyond it. */
@@ -242,28 +138,16 @@ bool render_load(const char* path)
     if (!path || !path[0]) return false;
 
     render_show(path);
+    test_split_wait_loaded(g_current);
 
-    MediaSplit* pipelines[2] = { g_current, g_previous };
-    for (int i = 0; i < 2; ++i) {
-        MediaSplit* p = pipelines[i];
-        if (!p) continue;
-        for (int side = 0; side < 2; ++side) {
-            Media* media = side ? split_text_media(p) : split_media(p);
-            if (!media) continue;
-            test_media_wait_loaded(media, 4000);
-            while (test_loader_pending_stages(media_loader(media)) > 0) media_poll(media);
-        }
-    }
-
-    Media* pane = pane_media();
+    Media* pane = render_media();
     return media_has_pixels(pane) || media_is_vector(pane) || media_kind(pane) == KIND_TEXT;
 }
 
 /* Nothing is displayed: no pipeline, no item, no pane. */
 void render_clear_display(void)
 {
-    split_destroy(g_current);  g_current  = NULL;
-    split_destroy(g_previous); g_previous = NULL;
+    split_destroy(g_current); g_current = NULL;
 }
 
 static HBITMAP make_dib(HDC ref_dc, unsigned char** out_bits)
@@ -292,15 +176,7 @@ static void destroy_buffer(void)
 }
 
 /* A new buffer holds no composited scene. */
-static void reset_scenes(void)
-{
-    MediaSplit* pipelines[2] = { g_current, g_previous };
-
-    for (int i = 0; i < 2; ++i) {
-        media_scene_reset(split_media(pipelines[i]));
-        media_scene_reset(split_text_media(pipelines[i]));
-    }
-}
+static void reset_scenes(void) { split_reset_scenes(g_current); }
 
 static bool create_buffer(int w, int h)
 {
@@ -464,23 +340,9 @@ void render_stage(void)
        top. The pipeline painting it also paints the band. A unit divides the
        area into the media pane and the description pane. */
     int media_bottom = (bar_top >= 0) ? bar_top : h;
-    MediaSplit* pipeline = pane_pipeline();
-    retire_previous_pipeline();
-
-    /* A pipeline that is not a unit paints the media area whole: split_composite
-       divides it only when the unit is shown side by side. */
-    bool media_painted = pipeline &&
-        split_composite(pipeline, g_dc, g_bits, g_world_w, g_world_h,
+    bool media_painted = g_current &&
+        split_composite(g_current, g_dc, g_bits, g_world_w, g_world_h,
                         &g_view_x, &g_view_y, w, h, media_bottom);
-
-    /* The item the cursor is on is still being decoded while another pipeline's
-       media fills the area: its "Loading..." text sits on top of what is shown. */
-    if (pipeline && pipeline != g_current && media_bottom > 0 && pane_is_decoding()) {
-        PaneRect media_pane, text_pane;
-        split_rects(pipeline, w, media_bottom, &media_pane, &text_pane);
-        media_overlay_draw_loading(g_dc, media_pane.w, media_pane.h,
-                                   g_view_x + media_pane.x, g_view_y + media_pane.y);
-    }
 
     if (!media_painted) {
         /* No pipeline paints the area: it is the display background, with the

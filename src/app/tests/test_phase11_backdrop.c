@@ -1,0 +1,282 @@
+#include "../definc.h"
+//
+
+#include "test_core.h"
+#include "fixtures.h"
+#include "test_phase11_backdrop.h"
+
+#include "../window.h"
+#include "../render.h"
+#include "../media.h"
+#include "../config.h"
+#include "../vieworder.h"
+#include "../loaderthread.h"
+#include "../split.h"
+#include "../transform.h"
+#include "../textview.h"
+#include "../ui_bar.h"
+#include "../util.h"
+
+#include <string.h>
+
+/* --------------------------------------------------------------------------
+   Phase 11, part 3: the panes of a unit and the media objects that hold them
+   while a side of the new unit is still decoding.
+   -------------------------------------------------------------------------- */
+
+/* The media area: everything under the control bar. */
+static void media_area(int* w, int* bottom)
+{
+    int h;
+    window_get_client_size(w, &h);
+    *bottom = h - ui_bar_height();
+}
+
+/* Pixels in the rectangle (x0,y0)-(x1,y1) that are not the display background:
+   how many, and their bounding box. */
+static bool ink_box(const Frame* f, int x0, int y0, int x1, int y1,
+                    int* left, int* top, int* right, int* bottom, int* count)
+{
+    const Config* c = config();
+    int n = 0;
+
+    *left = x1; *top = y1; *right = x0 - 1; *bottom = y0 - 1;
+    if (!f || x0 < 0 || y0 < 0 || x1 > f->w || y1 > f->h || x0 >= x1 || y0 >= y1)
+        return false;
+
+    for (int y = y0; y < y1; ++y)
+        for (int x = x0; x < x1; ++x) {
+            const unsigned char* p = f->bgra + (size_t)y * (size_t)f->w * 4 + (size_t)x * 4;
+            if (p[0] == c->display_bg[0] && p[1] == c->display_bg[1] && p[2] == c->display_bg[2])
+                continue;
+            ++n;
+            if (x < *left)   *left = x;
+            if (x > *right)  *right = x;
+            if (y < *top)    *top = y;
+            if (y > *bottom) *bottom = y;
+        }
+    *count = n;
+    return true;
+}
+
+/* Pixels of the text colour inside a rectangle: the "Loading..." glyphs. */
+static int text_ink(const Frame* f, int x0, int y0, int x1, int y1)
+{
+    const Config* c = config();
+    int n = 0;
+
+    if (!f || x0 < 0 || y0 < 0 || x1 > f->w || y1 > f->h) return 0;
+    for (int y = y0; y < y1; ++y)
+        for (int x = x0; x < x1; ++x) {
+            const unsigned char* p = f->bgra + (size_t)y * (size_t)f->w * 4 + (size_t)x * 4;
+            if (p[0] == c->text_fg[0] && p[1] == c->text_fg[1] && p[2] == c->text_fg[2]) ++n;
+        }
+    return n;
+}
+
+/* The glyph box "Loading..." occupies when centred in a pane. */
+static bool loading_box(int pane_w, int pane_h, int* x, int* y, int* w, int* h)
+{
+    static const wchar_t text[] = L"Loading...";
+    SIZE ext;
+    HDC dc = CreateCompatibleDC(NULL);
+
+    *x = 0; *y = 0; *w = 0; *h = 0;
+    if (!dc) return false;
+    SelectObject(dc, render_text_font());
+    if (!GetTextExtentPoint32W(dc, text, (int)wcslen(text), &ext)) { DeleteDC(dc); return false; }
+    DeleteDC(dc);
+
+    *w = ext.cx;
+    *h = ext.cy;
+    *x = (pane_w - ext.cx) / 2;
+    *y = (pane_h - ext.cy) / 2;
+    return true;
+}
+
+/* -------------------------------------------------------------- T11.33 */
+
+/* Navigating to a unit whose media is still decoding: the description of the new
+   unit is already on screen, the media pane still holds the media of the unit
+   before it and carries the loading text of the decoding one. */
+static void t11_33_a_decoding_side_keeps_the_media_pane(void)
+{
+    char* fast_media = fixture_path("pair.png");
+    char* fast_text  = fixture_path("pair.txt");
+    char* slow_media = fixture_path("huge.ppm");
+    char* slow_text  = fixture_path("huge.txt");
+    const char* order[4] = { fast_media, fast_text, slow_media, slow_text };
+
+    window_set_size(800, 600);
+    vo_seed(window_view_order(), order, 4, fast_media);
+    render_show(fast_media);
+    expect(test_render_wait_idle(2000), "the first unit never came up");
+    ui_invalidate();
+    Frame* before = test_frame_capture();
+
+    render_show(slow_media);
+    LoaderThread* slow = media_loader(split_side_a(render_split()));
+    expect(slow != NULL, "the new media side has no loader: %s", util_last_error());
+    expect(test_loader_wait_overlay(slow, 2000), "the 8000x2000 decode never armed the overlay");
+    expect(test_media_wait_loaded(split_side_b(render_split()), 2000),
+           "the new description never came up");
+    ui_invalidate();
+
+    expect(split_active(render_split()), "the new unit is not a pair: %s",
+           test_split_side_b_error(render_split()));
+
+    /* The media pane belongs to the decoding side but is painted by the unit
+       the cursor left. */
+    Media* held = split_shown_a(render_split());
+    expect(held != NULL && held != split_side_a(render_split()),
+           "the media pane holds nothing while its own side is decoding");
+    expect(strcmp(media_current_path(held), fast_media) == 0,
+           "the media pane shows \"%s\", not the media it replaced", media_current_path(held));
+
+    /* The new description is on screen next to it. */
+    expect(split_shown_b(render_split()) == split_side_b(render_split()),
+           "the text pane did not take the new description");
+    expect(render_textview() == media_textview(split_side_b(render_split())),
+           "the pane on screen is not the new description");
+
+    int w, bottom;
+    media_area(&w, &bottom);
+    PaneRect pane, text;
+    expect(split_rects(render_split(), w, bottom, &pane, &text), "the unit produced no panes");
+
+    int tx, ty, tw, th;
+    expect(loading_box(pane.w, pane.h, &tx, &ty, &tw, &th), "the loading text cannot be measured");
+
+    ui_invalidate();
+    Frame* after = test_frame_capture();
+    int box_x = pane.x + tx, box_y = pane.y + ty;
+    expect(text_ink(after, box_x, box_y, box_x + tw, box_y + th) >
+           text_ink(before, box_x, box_y, box_x + tw, box_y + th),
+           "no loading text was drawn over the media the pane still holds");
+
+    int rx0, ry0, rx1, ry1;
+    test_media_display_rect(held, &rx0, &ry0, &rx1, &ry1);
+    expect(rx1 > rx0 && ry1 > ry0, "the media the pane holds covers nothing on screen");
+    expect(rx0 >= pane.x && rx1 <= pane.x + pane.w &&
+           ry0 >= pane.y && ry1 <= pane.y + pane.h,
+           "the picture in the media pane lies outside the pane");
+
+    test_frame_free(before);
+    test_frame_free(after);
+    free(fast_media); free(fast_text); free(slow_media); free(slow_text);
+}
+
+/* -------------------------------------------------------------- T11.34 */
+
+/* The loading text of a decoding side stays in the pane its media has not
+   reached, through a pan, and goes as soon as that media is on screen. */
+static void t11_34_the_loading_text_survives_a_pan(void)
+{
+    char* fast_media = fixture_path("pair.png");
+    char* fast_text  = fixture_path("pair.txt");
+    char* slow_media = fixture_path("huge.ppm");
+    char* slow_text  = fixture_path("huge.txt");
+    const char* order[4] = { fast_media, fast_text, slow_media, slow_text };
+
+    window_set_size(800, 600);
+    vo_seed(window_view_order(), order, 4, fast_media);
+    render_show(fast_media);
+    expect(test_render_wait_idle(2000), "the first unit never came up");
+
+    render_show(slow_media);
+    LoaderThread* slow = media_loader(split_side_a(render_split()));
+    expect(test_loader_wait_overlay(slow, 2000), "the decode never armed the overlay");
+
+    int w, bottom;
+    media_area(&w, &bottom);
+    PaneRect pane, text;
+    split_rects(render_split(), w, bottom, &pane, &text);
+
+    int tx, ty, tw, th;
+    expect(loading_box(pane.w, pane.h, &tx, &ty, &tw, &th), "the loading text cannot be measured");
+
+    /* Pan the picture the pane holds: the loading text stays. */
+    transform_pan(media_view(render_media()), pane.w / 3, pane.h / 3);
+    ui_invalidate();
+    Frame* f = test_frame_capture();
+
+    int box_x = pane.x + tx, box_y = pane.y + ty;
+    expect(text_ink(f, box_x, box_y, box_x + tw, box_y + th) > 0,
+           "the loading text vanished when the pane was panned");
+
+    /* The media arrives: its own pixels replace the backdrop and the text. */
+    expect(test_loader_wait_terminal(slow, 4000), "the 8000x2000 decode never finished");
+    while (test_loader_pending_stages(slow) > 0) media_poll(split_side_a(render_split()));
+    expect(!media_overlay_wanted(split_side_a(render_split())),
+           "the media still asks for the loading text once it is on screen");
+
+    ui_invalidate();
+    Frame* g = test_frame_capture();
+    int left, top, right, lower, count;
+    expect(ink_box(g, pane.x, pane.y, pane.x + pane.w, pane.y + pane.h,
+                   &left, &top, &right, &lower, &count), "the media pane is off screen");
+    expect(right - left + 1 >= pane.w, "the media spans columns %d..%d, less than its pane",
+           left, right);
+
+    test_frame_free(f);
+    test_frame_free(g);
+    free(fast_media); free(fast_text); free(slow_media); free(slow_text);
+}
+
+/* -------------------------------------------------------------- T11.35 */
+
+/* A unit with no side B has no text pane: the description of the unit before it
+   is released with its pane, while the media pane keeps the picture the cursor
+   left behind until the new one is ready. */
+static void t11_35_a_unit_without_side_b_has_no_text_pane(void)
+{
+    char* fast_media = fixture_path("pair.png");
+    char* fast_text  = fixture_path("pair.txt");
+    char* slow_media = fixture_path("huge.ppm");
+    const char* order[3] = { fast_media, fast_text, slow_media };
+
+    window_set_size(800, 600);
+    vo_seed(window_view_order(), order, 3, fast_media);
+    render_show(fast_media);
+    expect(test_render_wait_idle(2000), "the first unit never came up");
+    expect(split_active(render_split()), "the first unit is not a pair");
+
+    render_show(slow_media);
+    LoaderThread* slow = media_loader(split_side_a(render_split()));
+    expect(test_loader_wait_overlay(slow, 2000), "the decode never armed the overlay");
+
+    expect(split_side_b(render_split()) == NULL, "a unit with no partner has a side B");
+    expect(split_shown_b(render_split()) == NULL, "the text pane still holds the previous description");
+    expect(render_textview() == NULL, "the pane of the released side is still open");
+
+    Media* held = split_shown_a(render_split());
+    expect(held != NULL && held != split_side_a(render_split()),
+           "the media pane does not hold the picture the cursor left");
+    expect(strcmp(media_current_path(held), fast_media) == 0,
+           "the media pane shows \"%s\"", media_current_path(held));
+
+    int w, bottom;
+    media_area(&w, &bottom);
+    PaneRect pane, text;
+    split_rects(render_split(), w, bottom, &pane, &text);
+    expect(pane.w == w && pane.h == bottom, "the media pane is (%d,%d) %dx%d, not the whole area",
+           pane.x, pane.y, pane.w, pane.h);
+
+    /* The decode finishes: its backdrop goes with it. */
+    expect(test_loader_wait_terminal(slow, 4000), "the decode never finished");
+    while (test_loader_pending_stages(slow) > 0) media_poll(split_side_a(render_split()));
+    ui_invalidate();
+    expect(render_media() == split_side_a(render_split()),
+           "the pane still belongs to the unit before it");
+    expect(test_split_has_no_backdrop(render_split()),
+           "a backdrop outlived the pane it was holding");
+
+    free(fast_media); free(fast_text); free(slow_media);
+}
+
+const Test phase11_backdrop_tests[] = {
+    { "T11.33", "a decoding side keeps the media pane it replaced",        t11_33_a_decoding_side_keeps_the_media_pane },
+    { "T11.34", "the loading text survives a pan and ends with the media", t11_34_the_loading_text_survives_a_pan },
+    { "T11.35", "a unit without side B has no text pane",                  t11_35_a_unit_without_side_b_has_no_text_pane },
+    { NULL, NULL, NULL }
+};

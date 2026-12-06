@@ -11,10 +11,10 @@ A `Media` is an opaque object: `media_create(window, path)` makes one for one fi
 its decode thread comes up with it and starts on that path at once - and
 `media_destroy(media)` takes the thread, the pane and the buffers with it.
 `test_media_create(window, path)` is the same constructor for the self-test suite:
-it returns once the decode is terminal. `render.c` owns two pipelines - a single
-`Media` for one item and a `MediaSplit` for a pair (`doc/split.md`) - and passes the
-one that paints the media pane to every composite. Each side of a split pair is a
-`Media` of its own with a loader thread of its own.
+it returns once the decode is terminal. `render.c` holds the window's one
+`MediaSplit` (`doc/split.md`), which owns the `Media` objects of the unit on screen
+and the ones still painting its panes. Each side of a unit is a `Media` of its own
+with a loader thread of its own.
 
 ## State
 
@@ -83,9 +83,10 @@ copies the path into the loader and its thread runs that decode to a terminal st
 (`doc/loaderthread.md`). There is no second request - an item that must show a
 different file is a different `Media`.
 
-Which pipeline is built is `render.c`'s decision: `render_show(path)` creates a
-pipeline for the unit the entry belongs to (`doc/split.md`), and the pipeline that
-was on screen stays alive until the new one has something to paint.
+Which media objects a window holds is `render.c`'s decision: it keeps one
+`MediaSplit` - the window's pipeline - and `render_show(path)` puts that entry's
+unit on it. A side of the unit the cursor leaves keeps painting its pane until the
+side that replaces it has something to show (`doc/split.md`).
 
 A decode abandoned by navigation publishes nothing, so the item already on screen
 stays. An embedded preview arrives as its own stage with `is_thumbnail = true` and
@@ -114,11 +115,13 @@ in the item's error slot; in the GUI a start-up failure also raises a dialog
 
 ## The "Loading..." overlay
 
-`media_composite(m, ...)` draws `media_overlay_draw_loading(&m->_overlay)` centred
-in the media pane when the item's decode has passed `LOADER_OVERLAY_MS` (10 ms) and
-the pixels already on screen are not that same decode's own embedded preview. The
-timer is read inside the decode - no clock polling - and the overlay is a text run in
-`render_text_font()`; it never covers the control bar (`doc/rendering.md`).
+`media_overlay_wanted(m)` is true while the item's decode is in flight past
+`LOADER_OVERLAY_MS` (10 ms) and the item itself has nothing on screen yet.
+`media_composite(m, ...)` draws it centred in the pane it is given;
+`media_draw_loading(m, dc, pane, view_x, view_y)` draws it for a pane that is
+still held by the media of the unit this item replaced (`doc/split.md`). Both end
+in `media_overlay_draw_loading()`, a text run in `render_text_font()` centred in
+the pane; it never covers the control bar (`doc/rendering.md`).
 The run is painted twice: first one device pixel down and right in the shadow
 ink, then at its own position in `text-color`. The shadow ink is the extreme
 that stands farthest from `text-color` - `media_overlay_shadow_rgb()`: black
@@ -245,7 +248,8 @@ command a menu entry would; it is sized to the config button dimensions, placed
 under the text and re-created if its window is gone.
 
 `media_destroy(media)` stops the item's loader thread, clears the item, releases its overlay
-and its text pane; `MediaSplit` owns the same for its two items (`doc/split.md`).
+and its text pane; `MediaSplit` owns the same for the unit's sides and their backdrops
+(`doc/split.md`).
 
 ## Tests
 

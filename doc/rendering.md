@@ -52,11 +52,11 @@ the size of the client area sits inside it at `g_view_x`/`g_view_y`; that viewpo
 is the scene.
 
 ```
-render_stage()   harvest stages of both pipelines -> bar band -> the painting
-                 pipeline's panes (display background around the media rect, media
-                 composited over the media background inside it) -> the "Loading..."
-                 overlay over a fallback pipeline while the current item decodes ->
-                 display background where no pipeline painted
+render_stage()   harvest the pipeline's stages -> bar band -> the unit's panes
+                 (display background around the media rect, the media composited
+                 over the media background inside it, side B's pane placed over its
+                 area, the "Loading..." text of every side still decoding) ->
+                 display background where the pipeline painted nothing
 render_commit()  one BitBlt of the viewport to the window
 render_refine()  finish a linear downsample row by row, then commit
 ui_invalidate()  render_resize(if needed) + render_stage + render_commit + render_refine + ui_bar_repaint
@@ -68,17 +68,14 @@ Every viewport pixel is written once per stage: the band takes the bar colour,
 text overwrites the band. Nothing is painted under the media - the blend of media
 and media background happens in the same write.
 
-`render.c` owns the display pipelines of the window: at most two `MediaSplit`
-objects, the one built for the item the cursor is on and the one that was on screen
-before it. `render_show(path)` creates a pipeline with `split_create()`;
-`render_shutdown()` destroys both. The media pane is painted by the pipeline whose
-item actually has something to show: the current one as soon as its media - or its
-description - has pixels, vector geometry or a pane; the previous one while that is
-still true. A pipeline demoted to fallback keeps painting what it already holds and
-has its decode abandoned (`loader_abandon`, `doc/loaderthread.md`), so it publishes
-nothing more; it is destroyed as soon as the current pipeline paints.
-`render_media()`, `render_split()` and `render_textview()` hand out the painting
-pipeline's media, split and text pane.
+`render.c` owns one `MediaSplit`: the window's pipeline, created by
+`render_show(path)` with the window handle and the window's `ViewOrder`, and kept
+while the cursor moves through the order. `render_shutdown()` destroys it. Each
+pane of the pipeline is painted by the unit's own side as soon as that side has
+something to show - pixels, vector geometry or a pane - and by the media object of
+the unit it replaced while it does not. `render_media()`, `render_split()` and
+`render_textview()` hand out the media in the media pane, the pipeline and the
+pane's text view.
 
 A pan that only shifts the view slides the viewport inside the world instead of
 repainting the whole client area: the media rect keeps its world position and only

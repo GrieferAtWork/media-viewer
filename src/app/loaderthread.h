@@ -103,7 +103,6 @@ typedef struct LoaderThread {
                                                       work is done, the worker parked        */
     HANDLE           _first_frame_event;               /* [0..1] manual reset: frame 0 of the
                                                       media is decodable                     */
-    DWORD            _thread_id;                       /* that thread's id, 0 while it is down */
     LoaderStatus     _status;                          /* [lock(_lock)] the state of the decode */
     long long        _started_ms;                      /* [lock(_lock)] when the decode began */
     bool             _preview_published;               /* [lock(_lock)] an embedded preview was

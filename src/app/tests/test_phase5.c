@@ -383,7 +383,7 @@ static void t5_4_previous_stays(void)
     test_frame_free(f);
 
     render_show(coming);
-    LoaderThread* second = media_loader(split_media(render_split()));
+    LoaderThread* second = media_loader(split_side_a(render_split()));
     expect(second != NULL, "the navigation produced no pipeline for huge.ppm: %s", util_last_error());
     expect(test_loader_wait_running(second, 2000), "the loader thread never picked up huge.ppm");
     expect(test_loader_status(second) == LOADER_RUNNING,
@@ -431,7 +431,7 @@ static void t5_5_cancel_on_navigate(void)
            "the view order starts at %s", vo_current_path(window_view_order()));
 
     render_show(a);
-    LoaderThread* first = media_loader(split_media(render_split()));
+    LoaderThread* first = media_loader(split_side_a(render_split()));
     expect(first != NULL, "no pipeline for huge.ppm: %s", util_last_error());
     expect(test_loader_wait_running(first, 2000), "the loader thread never started huge.ppm");
     long long buffers = test_image_live_buffers();
@@ -440,8 +440,9 @@ static void t5_5_cancel_on_navigate(void)
 
     /* Navigation replaced the pipeline: the huge decode is gone with it, and the
        neighbour's pipeline is what the screen shows. */
-    LoaderThread* second = media_loader(split_media(render_split()));
-    expect(second != NULL && second != first, "navigation produced no pipeline for the neighbour");
+    LoaderThread* second = media_loader(split_side_a(render_split()));
+    expect(second != NULL && strcmp(split_side_a_path(render_split()), b) == 0,
+           "navigation produced no pipeline for the neighbour");
     expect(test_media_wait_loaded(render_media(), 2000), "the neighbour never finished loading");
     expect(test_loader_status(second) == LOADER_LOADED, "the neighbour is %s", loader_state(second));
 
@@ -528,7 +529,7 @@ static void t5_7_main_thread_never_blocks(void)
 
     c0 = test_render_composite_count();
     render_show(path);
-    LoaderThread* loader = media_loader(split_media(render_split()));
+    LoaderThread* loader = media_loader(split_side_a(render_split()));
     expect(loader != NULL, "no pipeline for huge.ppm: %s", util_last_error());
     expect(test_loader_thread_id(loader) != GetCurrentThreadId(),
            "the decode runs on the UI thread (%lu)", (unsigned long)test_loader_thread_id(loader));
@@ -593,7 +594,7 @@ static void t5_8_loader_is_reentrant(void)
     vo_seed(window_view_order(), order, 61, order[0]);
 
     render_show(order[0]);
-    LoaderThread* loader = media_loader(split_media(render_split()));
+    LoaderThread* loader = media_loader(split_side_a(render_split()));
     expect(loader != NULL, "no pipeline for huge.ppm: %s", util_last_error());
     expect(test_loader_wait_running(loader, 2000), "the loader thread never started huge.ppm");
 
@@ -606,11 +607,11 @@ static void t5_8_loader_is_reentrant(void)
 
     /* Every navigation replaced the pipeline before its decode finished: only
        the newest one is left, and only it can reach the screen. */
-    expect(strcmp(split_media_path(render_split()), order[50]) == 0,
+    expect(strcmp(split_side_a_path(render_split()), order[50]) == 0,
            "the pipeline on screen decodes %s, not %s",
-           split_media_path(render_split()), order[50]);
+           split_side_a_path(render_split()), order[50]);
 
-    LoaderThread* last = media_loader(split_media(render_split()));
+    LoaderThread* last = media_loader(split_side_a(render_split()));
     expect(test_loader_wait_terminal(last, 4000), "the newest decode never finished");
     expect(test_loader_status(last) == LOADER_LOADED, "the newest decode ended %s", loader_state(last));
 
@@ -817,7 +818,7 @@ static void t5_12_overlay_over_previous_media(void)
 
     /* Navigation brings up the slow item: its decode runs and the overlay arms. */
     test_ui_send_key(VK_RIGHT);
-    LoaderThread* second = media_loader(split_media(render_split()));
+    LoaderThread* second = media_loader(split_side_a(render_split()));
     expect(second != NULL, "navigation produced no pipeline for huge.ppm: %s", util_last_error());
     expect(test_loader_wait_overlay(second, 2000),
            "the 8000x2000 decode never passed the %d ms mark", LOADER_OVERLAY_MS);
@@ -844,7 +845,7 @@ static void t5_12_overlay_over_previous_media(void)
     /* Navigating on drops the pipeline mid-decode: nothing it decodes reaches
        the screen, and the overlay is gone without another input. */
     test_ui_send_key(VK_RIGHT);
-    Media* next = split_media(render_split());
+    Media* next = split_side_a(render_split());
     expect(next != NULL, "the second navigation produced no item: %s", util_last_error());
     expect(test_media_wait_loaded(next, 2000), "seed8.png never finished loading");
     expect(!loader_overlay_armed(media_loader(next)), "a decode is still in flight for the item on screen");
@@ -896,9 +897,9 @@ static void t5_13_abandoned_pipelines_are_freed(void)
     expect(test_media_wait_loaded(render_media(), 2000), "seed64.png never finished loading");
     ui_invalidate();
 
-    expect(split_media_path(render_split()) &&
-           strcmp(split_media_path(render_split()), b) == 0,
-           "the pipeline on screen decodes %s", split_media_path(render_split()));
+    expect(split_side_a_path(render_split()) &&
+           strcmp(split_side_a_path(render_split()), b) == 0,
+           "the pipeline on screen decodes %s", split_side_a_path(render_split()));
     expect(test_image_live_buffers() == 1, "%d pixel buffers are live; only the displayed item has one",
            (int)test_image_live_buffers());
     expect(test_loader_pending_stages(media_loader(render_media())) == 0,
@@ -993,7 +994,7 @@ static void t5_15_title_names_the_item(void)
     free(title);
 
     render_show(coming);
-    LoaderThread* loader = media_loader(split_media(render_split()));
+    LoaderThread* loader = media_loader(split_side_a(render_split()));
     expect(loader != NULL, "no pipeline for huge.ppm: %s", util_last_error());
     expect(test_loader_wait_running(loader, 2000), "the loader thread never picked up huge.ppm");
     expect(test_loader_status(loader) == LOADER_RUNNING,

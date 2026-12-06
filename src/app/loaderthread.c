@@ -561,7 +561,6 @@ bool loader_thread_init(LoaderThread* loader, struct Media* media, HWND window, 
 
     loader->_worker = worker_take(loader);
     if (!loader->_worker) { loader_thread_fini(loader); return false; }
-    loader->_thread_id = GetThreadId(loader->_worker->_thread);
 
     AcquireSRWLockExclusive(&loader->_lock);
     loader->_thread_is_up = true;
@@ -591,7 +590,6 @@ void loader_thread_fini(LoaderThread* loader)                                 //
     loader->_stage_head    = 0;
     loader->_stage_count   = 0;
     loader->_thread_is_up  = false;
-    loader->_thread_id     = 0;
     ReleaseSRWLockExclusive(&loader->_lock);
 
     if (loader->_queue_event)       CloseHandle(loader->_queue_event);
@@ -609,7 +607,8 @@ DWORD test_loader_thread_id(LoaderThread* loader)                             //
 {
     if (!loader) return 0;
     AcquireSRWLockExclusive(&loader->_lock);
-    DWORD id = loader->_thread_id;
+    LoaderWorker* worker = loader->_worker;
+    DWORD id = worker ? GetThreadId(worker->_thread) : 0;
     ReleaseSRWLockExclusive(&loader->_lock);
     return id;
 }

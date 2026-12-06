@@ -102,6 +102,16 @@ void media_frame_changed(Media* media);
    pane sits on; Scintilla draws the text itself. */
 void media_place_pane(Media* media, const PaneRect* pane);
 
+/* true when this item's decode is in flight past the 10 ms mark and has nothing of
+   its own on screen yet: the pane it is about to fill carries the loading text. */
+bool media_overlay_wanted(Media* media);
+
+/* The "Loading..." text of a decode that has produced nothing to show yet,
+   centred in `pane`, the region this item is about to fill. media_composite draws
+   it for an item that owns the pane; this is for a decode whose pane is still
+   held by the item the navigation replaced. */
+void media_draw_loading(Media* media, HDC dc, const PaneRect* pane, int view_x, int view_y);
+
 const char*   media_current_path(Media* media);
 const Image*  test_media_image(Media* media);
 bool          media_has_pixels(Media* media);

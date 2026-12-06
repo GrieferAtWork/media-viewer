@@ -10,60 +10,77 @@
 #include "vieworder.h"
 
 /* --------------------------------------------------------------------------
-   split.c - the display pipeline for one view-order entry.
+   split.c - the display pipeline of a window.
 
-   The pipeline is one media object for the item the cursor is on, plus a second
-   one for the description file of the same name directly beside it in the order:
-   the media in one pane of the media area, the description in the other. Which
-   names count as descriptions is the split-text-pattern config key; with the
-   layout set to "none" there is no unit at all.
+   The pipeline shows a unit: the entry the cursor is on, plus the file with the
+   same name and a different extension directly beside it in the order. Each side
+   of a unit is a Media of its own, decoding its own file on its own loader
+   thread, so both files decode at the same time. Side A is shown in the media pane,
+   side B in the other one; which names count as side B is the split-text-pattern
+   config key. With the layout set to "none" there is no unit and the entry alone is
+   side A.
 
-   Each side is a Media of its own, decoding its own file on its own loader
-   thread, so both files decode at the same time. The order fills in lazily, so
-   the unit is re-read on every composite pass and a side that appears or goes
-   away gets its own media object then.
+   Every pane is filled by its own side as soon as that side has something to show.
+   While it is still decoding, the pane keeps the media object of the unit this one
+   replaced - the backdrop - and carries its "Loading..." text. A pane the unit has
+   no side for has no backdrop.
 
-   | state                     | means                                        |
-   |---------------------------|----------------------------------------------|
-   | split_active()            | the unit on screen is shown side by side     |
-   | split_has_media()         | the media pane belongs to this split         |
-   | split_media_path()/text   | the two files of the unit, NULL when absent  |
-   | split_rects(...)          | the two panes the media area is divided into |
+   | side   | where it is shown                    |
+   |--------|--------------------------------------|
+   | A      | the media pane                       |
+   | B      | the other pane, NULL without a unit  |
    -------------------------------------------------------------------------- */
 
 /* One pipeline. Its members belong to split.c. */
 typedef struct MediaSplit MediaSplit;
 
-/* The pipeline for the view-order entry `item` in the window `window`, reading
-   the order `order`: its media objects come up with it. NULL when neither side
-   could be created. */
-MediaSplit* split_create(HWND window, ViewOrder* order, const char* item);
+/* An empty pipeline for the window `window` and the view order `order`. NULL when
+   it could not be allocated. */
+MediaSplit* split_create(HWND window, ViewOrder* order);
 void        split_destroy(MediaSplit* split);
 
-/* The media object of the media side and the one of the description side. */
-Media* split_media(MediaSplit* split);
-Media* split_text_media(MediaSplit* split);
+/* Put the view-order entry `item` on the pipeline. An entry that is already part of
+   the unit on screen changes nothing. */
+void split_show(MediaSplit* split, const char* item);
 
-/* Re-read the view order for the current item. true when the unit changed. */
-bool split_refresh(MediaSplit* split);
+/* The unit's two media objects: side A and side B. */
+Media* split_side_a(const MediaSplit* split);
+Media* split_side_b(const MediaSplit* split);
 
-/* true when the unit is shown side by side: both files are in the order, the
-   layout is not "none" and the description has no error of its own. */
+/* The media object filling the media pane and the one whose pane holds side B:
+   the unit's own side as soon as it has something to show, otherwise the object of
+   the unit this one replaced. NULL when the pane has nothing to hold at all. */
+Media* split_shown_a(const MediaSplit* split);
+Media* split_shown_b(const MediaSplit* split);
+
+/* The media object whose text pane is on screen: side B's when the unit is shown
+   side by side, side A's when the entry is a text file on its own. */
+Media* split_shown_pane(const MediaSplit* split);
+
+/* Re-read the unit and harvest every decode the pipeline holds. true when
+   something changed what is on screen. */
+bool split_poll(MediaSplit* split);
+
+/* true when every decode the pipeline holds is at rest. */
+bool test_split_wait_idle(const MediaSplit* split, int timeout_ms);
+
+/* Wait for every decode the pipeline holds and apply the stages they published. */
+void test_split_wait_loaded(MediaSplit* split);
+
+/* true when the unit is shown side by side: both sides exist and side B has no
+   error of its own. */
 bool split_active(const MediaSplit* split);
 
-/* true when the media pane of the window is this split's media object. */
-bool split_has_media(const MediaSplit* split);
-
-const char* split_media_path(const MediaSplit* split);   /* the non-text side */
-const char* split_text_path(const MediaSplit* split);    /* the description side */
-const char* split_item_path(const MediaSplit* split);    /* the entry the cursor is on */
+const char* split_side_a_path(const MediaSplit* split);   /* the media-pane file */
+const char* split_side_b_path(const MediaSplit* split);   /* the other file      */
+const char* split_item_path(const MediaSplit* split);     /* the entry the cursor is on */
 
 /* true when `path` is one of the two files of the unit on screen. */
 bool split_item_in_unit(const MediaSplit* split, const char* path);
 
 /* Divides the media area (client_w x media_bottom) into the media pane and the
-   text pane. false when the unit is not shown: then `media` is the whole area.
-   A pane can be empty (a separator ratio of 0.0 or 1.0). */
+   pane of side B. false when the unit is not shown side by side: then `media` is
+   the whole area. A pane can be empty (a separator ratio of 0.0 or 1.0). */
 bool split_rects(const MediaSplit* split, int client_w, int media_bottom,
                  PaneRect* media, PaneRect* text);
 
@@ -81,13 +98,23 @@ void split_media_pointer(const MediaSplit* split, int x, int y,
                          int* local_x, int* local_y);
 
 
-/* Composite the unit: the media side inside the media pane, the description pane
-   placed over its area. */
+/* Forget the composited scenes of every media object the pipeline holds: a new
+   composite buffer contains none of them. */
+void split_reset_scenes(MediaSplit* split);
+
+/* Composite the unit: the media pane, side B's pane placed over its area, and the
+   "Loading..." text of every side whose own file is still decoding. Returns true
+   when the media area holds something - pixels, a raster, an error view or the
+   loading text - and false when it is empty. */
 bool split_composite(MediaSplit* split, HDC dc, unsigned char* dst, int world_w, int world_h,
                      int* view_x, int* view_y, int client_w, int client_h, int media_bottom);
 
 
-/* The reason the description is not there, or an empty string. */
-const char* test_split_text_error(const MediaSplit* split);
+/* The reason side B is not there, or an empty string. */
+const char* test_split_side_b_error(const MediaSplit* split);
+
+/* true when the pipeline holds no backdrop: every pane is painted by the unit's
+   own side. */
+bool test_split_has_no_backdrop(const MediaSplit* split);
 
 #endif

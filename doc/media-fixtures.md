@@ -40,7 +40,7 @@ byte is 0xFF: rounding and truncating always differ (T4.9).
 | `media100x50.ppm` | 100x50, seed 13 | hand-written P6 | T6.1, T6.2, T6.5, T6.13, T6.14, T6.15, T6.20, T6.21 |
 | `media1200x600.ppm` | 1200x600, seed 9 | hand-written P6 | T6.22 |
 | `clear8.png` | 8x8 RGBA, seed-1 colour, alpha 0 everywhere | libpng | T6.12, T6.18 |
-| `huge.ppm` | 8000x2000, seed 9 | hand-written P6 | T4.12, T4.20, T5.2, T5.4, T5.5, T5.7, T5.8, T5.10, T5.11, T5.12, T5.14 |
+| `huge.ppm` | 8000x2000, seed 9 | hand-written P6 | T4.12, T4.20, T5.2, T5.4, T5.5, T5.7, T5.8, T5.10, T5.11, T5.12, T5.14, T11.28, T11.33, T11.34, T11.35 |
 | `header_only.ppm` | `P6\n8 8\n255\n` - a full header, no pixels | raw bytes | T4.16 |
 | `truncated.png` | first 40 bytes of `seed64.png` | raw copy | T4.11, T4.13 |
 | `truncated.jpg` | `blocks32.jpg` cut 20 bytes past its start-of-scan marker | raw copy | T4.11 |
@@ -49,10 +49,10 @@ byte is 0xFF: rounding and truncating always differ (T4.9).
 | `text_lf.txt`, `text_crlf.txt`, `text_cr.txt`, `text_utf8bom.txt`, `text_utf16le.txt`, `text_utf16be.txt`, `text_utf32le.txt`, `text_utf32be.txt`, `text_cp1252.txt`, `empty_text.txt` | `one\ntwo\nthree\n` in each encoding the pane reads; the CP1252 one carries é, curly quotes, the euro sign and a right single quote; the last is 0 bytes | `fixture_write_txt`, `fixture_write_txt_utf16`, `fixture_write_txt_utf32`, `fixture_write_txt_cp1252`, raw bytes | T11.3, T11.4, T11.7, T11.9 |
 | `text_utf8_nul.txt`, `text_utf16le_nul.txt` | `a` NUL `b` LF - the same document in UTF-8 and in BOM-less UTF-16 LE | raw bytes, `fixture_write_txt_utf16` | T11.10 |
 | `mixed_utf8.txt` | `caf` + `C3 A9` + space + `E9 FF` + LF: valid UTF-8 for "é" followed by two bytes that are not | raw bytes | T11.23 |
-| `pair.png` / `pair.txt`, `PairCaps.PNG` / `paircaps.txt`, `lonely.png` / `other.txt` | 120x90 seed 31, 60x40 seed 32, 24x20 seed 33 with the `.txt` descriptions beside them - the pairs, the case-insensitive pair and the mismatched names | `fixture_write_png`, `fixture_write_txt` | T11.13-T11.18, T11.20-T11.22, T11.24 |
+| `pair.png` / `pair.txt`, `PairCaps.PNG` / `paircaps.txt`, `lonely.png` / `other.txt` | 120x90 seed 31, 60x40 seed 32, 24x20 seed 33 with the `.txt` descriptions beside them - the pairs, the case-insensitive pair and the mismatched names | `fixture_write_png`, `fixture_write_txt` | T11.13-T11.18, T11.20-T11.22, T11.24, T11.33, T11.34 |
 | `wrappair.png` / `wrappair.txt`, `scrollpair.png` / `scrollpair.txt` | 48x32 seed 34 with one 690-character line, and 60x40 seed 35 with 200 lines | `fixture_write_png`, `fixture_write_txt` | T11.19, T11.20, T11.21 |
 | `mdpair.png` / `mdpair.md` | 40x30 seed 36 beside a 15-byte `# heading\nbody\n` | `fixture_write_png`, `fixture_write_txt` | T11.29, T11.30 |
-| `huge.txt` | `the description arrives first\n` beside `huge.ppm` | `fixture_write_txt` | T11.28 |
+| `huge.txt` | `the description arrives first\n` beside `huge.ppm` | `fixture_write_txt` | T11.28, T11.33, T11.34 |
 | `clip.mp4/mkv/avi/flv`, `png_named_as_txt.txt` | header-only containers | raw bytes | T3.x |
 | `extension_only.mov` | 4 bytes, no container magic: the extension alone identifies it | raw bytes | T3.8 |
 | `empty.png` (0 B), `truncated_bmp.bmp` ("BMx"), `truncated_gif.gif` (6 B), `one_byte.ppm`, `mystery.dat` | deliberately broken | raw bytes | T3.x, T4.11, T8.32 |

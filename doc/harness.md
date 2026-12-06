@@ -122,7 +122,7 @@ soon as the app itself starts calling it.
 | `src/app/config.c` | every tunable: defaults, .ini parsing, validation |
 | `src/app/util.c` | dynamic buffers, heap strings, CRT debug setup, perf tracing |
 | `src/app/window.c` | window, DPI, client-size forcing, fullscreen |
-| `src/app/render.c` | the window's display pipelines (one `Media`, one `MediaSplit`), the composite off-screen DIB, commit, downsample refinement, `test_frame_capture` |
+| `src/app/render.c` | the window's display pipeline (one `MediaSplit`), the composite off-screen DIB, commit, downsample refinement, `test_frame_capture` |
 | `src/app/ui_bar.c` | control bar (real GDI `BUTTON`s), visibility rules |
 | `src/app/ui_menu.c` | owner-draw right-click menu: one `UIMenu` object per menu, owned by the window that shows it (see `doc/rendering.md`) |
 | `src/app/icons.c` | command glyphs: resource lookup, masks, alpha blending (see `doc/icons.md`) |
@@ -169,9 +169,8 @@ test that crashes is not caught by the harness: the exception unwinds to the
 `__try/__except` in `main.c`, which prints the code and exits with `3`.
 
 Before every test `test_reset_state()` (`test_core.c`) puts the whole application
-back to its starting state: every pipeline's loader queue is
-cancelled, playback and its clock closed, the media item cleared, the
-composited scene invalidated, the split unit dropped, the text pane hidden, the
+back to its starting state: the pipeline and everything it holds is destroyed
+(unit, backdrops, their decodes, playback and its clock, the text pane), the
 view order emptied, the config reset to the documented defaults, `default-zoom`
 pinned to `100`, the transform reset to that zoom with no pan, the touchpad
 gesture cleared, fullscreen turned off, the window sized to the config's logical
