@@ -104,6 +104,7 @@ with a warning.
 | `downscale-animation` / `downscale-video` | `nearest` | nearest, linear | reject |
 | `loop-vieworder` / `loop-videos` / `loop-animations` | true | bool | reject |
 | `pan-beyond-edges` | true | bool | reject |
+| `pan-invert` | false | bool | reject |
 | `preload-prev` / `preload-next` | false / true | bool | reject |
 | `stream-animations` | true | bool | reject |
 | `loader-thread-worker-timeout-ms` | 30000 | 1..3600000 | clamp |
@@ -124,6 +125,10 @@ media — until any media is loaded at all, when the bar is the window shell. Se
 
 `default-zoom` is read by `transform_reset()`; `auto-fit` means Fit capped at
 `1/1` and has no UI route — the zoom cycle never reaches it. See `doc/transform.md`.
+
+`pan-invert` is applied by the pan commands in `input.c`: with it on, each of
+`W`/`A`/`S`/`D` (and the matching menu entries) moves the media the way the key
+names instead of steering the view. Drags and pad gestures are unaffected.
 
 `reopen-after-restart` is read when the session ends: with it on, `WM_QUERYENDSESSION`
 writes the view-order to a seed file and registers the process with
@@ -182,7 +187,7 @@ the context menu.
 | `bind-pan-up` / `bind-pan-down` / `bind-pan-left` / `bind-pan-right` | `w` / `s` / `a` / `d` | pan |
 | `bind-volume-up` / `bind-volume-down` / `bind-mute` | `volume_up` / `volume_down` / `m, volume_mute` | volume |
 | `bind-rename` / `bind-explorer` / `bind-copy-filename` / `bind-copy-reference` / `bind-move-to-trash` | `f2` / `l` / `ctrl+c` / `ctrl+shift+c` / `delete` | file actions |
-| `bind-open-externally` / `bind-reload` / `bind-settings` / `bind-close-app` | `e` / `f5` / `ctrl+p` / `ctrl+w` | open / reload / settings / quit |
+| `bind-open-externally` / `bind-reload` / `bind-settings` / `bind-close-app` | `e` / `f5, ctrl+r` / `ctrl+p` / `ctrl+w` | open / reload / settings / quit |
 | `bind-rename-confirm` / `bind-rename-cancel` / `bind-settings-close` | `none` | dialog buttons |
 
 The mouse wheel is not a binding: it always zooms about the cursor, which no

@@ -30,7 +30,7 @@ static int unit_files(const MediaSplit* unit, const char* paths[2])
     return (paths[0] ? 1 : 0) + (paths[1] ? 1 : 0);
 }
 
-bool trash_current_unit(Window* win)
+bool window_trash_current_unit(Window* win)
 {
     app_assert(win != NULL);
 

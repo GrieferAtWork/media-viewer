@@ -90,7 +90,7 @@ file, since application code writes them.
 | `src/app/tests/test_phase6_render.c` | Phase 6 (the resampling kernels, the single-pass composite, the scene a pan reuses) tests |
 | `src/app/tests/test_phase6_refine.c` | Phase 6 (the nearest-first paint, the row-by-row refinement, the destination-cell cache) tests |
 | `src/app/tests/test_phase7.c` | Phase 7 (which controls the bar has, when they are enabled, how they are laid out) tests |
-| `src/app/tests/test_phase7_input.c` | Phase 7 (clicks, the double-click, the band, the seek/volume bars, the play state) tests |
+| `src/app/tests/test_phase7_input.c` | Phase 7 (clicks, the double-click, the band, the seek/volume bars, the play state, the pan direction `pan-invert` flips) tests |
 | `src/app/tests/test_phase7_touchpad.c` | Phase 7 (the two-finger pad gestures and the sessions they run through) tests |
 | `src/app/tests/test_phase7_menu.c` | Phase 7 (the right-click menu: its entries, which are greyed, what invoking one does) tests |
 | `src/app/tests/test_phase7_icons.c` | Phase 7 (the embedded command glyphs: size, ink, blending) tests |
@@ -107,7 +107,7 @@ file, since application code writes them.
 | `src/app/tests/test_phase12_watch.c` | Phase 12 (the change watch: a rewritten file reloading the unit, one live watch per directory, a directory keeping its watch across a navigation, a new directory getting its own, a watch ending with its last registration, monitoring off, a deleted file, zoom and pan surviving a reload, a named pipe engaging nothing) tests |
 | `src/app/tests/test_phase12_reference.c` | Phase 12 (the "Copy reference" clipboard text: path, frame time, selection, caret line, split pairs) tests |
 | `src/app/tests/test_phase12_trash.c` | Phase 12 ("Move to trash": the confirmation popup, files handed to the Bin, the entries navigation skips, the empty order) tests |
-| `src/app/tests/test_phase12_reload.c` | Phase 12 ("Reload": the error view's "Retry" control, re-reading a failed file, the menu entry and its glyph, `f5`, reloading a split unit) tests |
+| `src/app/tests/test_phase12_reload.c` | Phase 12 ("Reload": the error view's "Retry" control, re-reading a failed file, the menu entry and its glyph, `f5` and `ctrl+r`, reloading a split unit) tests |
 | `src/app/tests/fixtures.c` | seed-derived media writers + decoder; the text fixtures in every encoding the pane reads |
 | `src/app/tests/fixtures_gif.c` | GIF fixture writers, with `src/external/gifcap`'s `jo_gif.c`/`kdtree.c` included as source |
 | `src/app/tests/fixtures_apng.c` | APNG fixture writers through libpng's APNG writer |

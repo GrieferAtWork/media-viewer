@@ -24,7 +24,7 @@
 
      - a file that failed to decode shows "Retry" beside "Open Externally";
      - the context menu carries "Reload" for every unit on screen;
-     - f5 runs the same command;
+     - f5 and ctrl+r run the same command;
      - the command also works on media that decoded, so a file that changed on
        disk is picked up by reading it again.
    -------------------------------------------------------------------------- */
@@ -36,6 +36,16 @@ static int reload_menu_index(Window* win)
     for (int i = 0; i < n; ++i)
         if (test_ui_menu_item_command(m, i) == CMD_RELOAD) return i;
     return -1;
+}
+
+static bool reload_key_bound(Command cmd, int vk, int mods)
+{
+    int n = test_config_binding_count(cmd);
+    for (int i = 0; i < n; ++i) {
+        const Binding* b = test_config_binding(cmd, i);
+        if (b && b->kind == TRIG_KEY && b->code == vk && b->mods == mods) return true;
+    }
+    return false;
 }
 
 /* Put `paths` in the view order and show `initial` on the pipeline. */
@@ -249,18 +259,29 @@ static void t12_26_reload_menu_entry_and_glyph(Window* win)
 
 /* -------------------------------------------------------------- T12.27 */
 
-/* f5 runs it. A Reload with no trigger stays on the menu and still works. */
+/* f5 and ctrl+r run it. A Reload with no trigger stays on the menu and still
+   works. */
 static void t12_27_reload_key(Window* win)
 {
     Frame* f = test_scene(win, "seed64.png", 600, 400);
 
-    expect(test_config_binding_count(CMD_RELOAD) == 1,
+    expect(test_config_binding_count(CMD_RELOAD) == 2,
            "Reload has %d default triggers", test_config_binding_count(CMD_RELOAD));
+    expect(reload_key_bound(CMD_RELOAD, VK_F5, 0),           "f5 is not bound to Reload");
+    expect(reload_key_bound(CMD_RELOAD, 'R', KEY_MOD_CTRL),  "ctrl+r is not bound to Reload");
 
     int ran = test_input_command_exec_count(CMD_RELOAD);
     test_ui_send_key(win, VK_F5);
     expect(test_input_command_exec_count(CMD_RELOAD) == ran + 1,
            "f5 ran %d reload commands", test_input_command_exec_count(CMD_RELOAD) - ran);
+
+    /* The same command from the other trigger; plain r answers nothing. */
+    test_ui_send_key_combo(win, 'R', KEY_MOD_CTRL);
+    expect(test_input_command_exec_count(CMD_RELOAD) == ran + 2,
+           "ctrl+r ran %d reload commands", test_input_command_exec_count(CMD_RELOAD) - ran - 1);
+    test_ui_send_key(win, 'R');
+    expect(test_input_command_exec_count(CMD_RELOAD) == ran + 2,
+           "plain r ran %d reload commands", test_input_command_exec_count(CMD_RELOAD) - ran - 2);
 
     test_render_wait_idle(window_render(win), 2000);
     int w = 0, h = 0;
@@ -324,7 +345,7 @@ const Test phase12_reload_tests[] = {
     INTEGRATION_TEST("T12.24", "Reload works on media that decoded",                 t12_24_reload_of_media_that_decoded),
     INTEGRATION_TEST("T12.25", "Reload picks up a file replaced on disk",            t12_25_reload_picks_up_a_replaced_file),
     INTEGRATION_TEST("T12.26", "the menu entry, its glyph and its greying",          t12_26_reload_menu_entry_and_glyph),
-    INTEGRATION_TEST("T12.27", "f5 reloads, an unbound Reload stays on the menu",    t12_27_reload_key),
+    INTEGRATION_TEST("T12.27", "f5 and ctrl+r reload, an unbound Reload stays on the menu", t12_27_reload_key),
     INTEGRATION_TEST("T12.28", "a split unit reloads as a whole",                    t12_28_reload_keeps_a_split_unit),
     TEST_TABLE_END
 };

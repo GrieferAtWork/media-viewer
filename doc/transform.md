@@ -126,7 +126,8 @@ simply off screen.
   and capped at `INT_MAX`, so a pan moves the same *fraction* of the media at
   every zoom. Each key moves
   one axis only. WASD steers the *view*: `A` looks further left, which slides the
-  media right. A drag instead moves the media with the pointer; the press takes mouse capture, so
+  media right. With `pan-invert` the sign of the delta is reversed, so `A` slides
+  the media left. A drag instead moves the media with the pointer; the press takes mouse capture, so
 it keeps working while the pointer is outside the window.
 
 `transform_reset(t)` runs when a *different* file becomes the item: it restores the

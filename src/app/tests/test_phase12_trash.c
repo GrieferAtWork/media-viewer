@@ -89,7 +89,7 @@ static void t12_16_refused_move(Window* win)
     int    at    = vo_index(window_view_order(win));
 
     test_stubs_set_confirm_answer(false);
-    expect(!trash_current_unit(win), "a refused move reported files moved");
+    expect(!window_trash_current_unit(win), "a refused move reported files moved");
 
     expect(test_confirm_count() == asked + 1, "the move asked %d times",
            test_confirm_count() - asked);
@@ -127,7 +127,7 @@ static void t12_17_single_file(Window* win)
     size_t moved = test_trash_count();
 
     test_stubs_set_confirm_answer(true);
-    expect(trash_current_unit(win), "the confirmed move moved nothing");
+    expect(window_trash_current_unit(win), "the confirmed move moved nothing");
     expect(test_trash_count() == moved + 1, "the Bin took %d files",
            (int)(test_trash_count() - moved));
     expect_trashed(moved, moved, a);
@@ -169,7 +169,7 @@ static void t12_18_media_pair(Window* win)
 
     size_t moved = test_trash_count();
     test_stubs_set_confirm_answer(true);
-    expect(trash_current_unit(win), "the confirmed move of the pair moved nothing");
+    expect(window_trash_current_unit(win), "the confirmed move of the pair moved nothing");
     expect(test_trash_count() == moved + 2, "the Bin took %d files of the pair",
            (int)(test_trash_count() - moved));
     expect(strcmp(test_last_confirm_text(), "Move to trash: Move 2 files to the Recycle Bin?") == 0,
@@ -211,7 +211,7 @@ static void t12_19_order_empty(Window* win)
 
     size_t moved = test_trash_count();
     test_stubs_set_confirm_answer(true);
-    expect(trash_current_unit(win), "the move of the last unit moved nothing");
+    expect(window_trash_current_unit(win), "the move of the last unit moved nothing");
     expect(test_trash_count() == moved + 2, "the Bin took %d files",
            (int)(test_trash_count() - moved));
 

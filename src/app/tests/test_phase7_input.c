@@ -552,6 +552,50 @@ static void t7_26_focus_returns_to_the_window_after_a_bar_click(Window* win)
     test_close_scene(win, f);
 }
 
+/* -------------------------------------------------------------- T7.29 */
+
+/* `pan-invert` flips the direction the pan commands move the media: with it on,
+   a pan command moves the media the way its name says instead of steering the
+   view in that direction. */
+static void t7_29_pan_invert(Window* win)
+{
+    p7_bar_always();
+    Frame* f = test_scene(win, "seed8.png", 640, 480);
+    config_set("zoom-step", "0.5");    /* one press = 4 px of an 8 px media */
+
+    static const struct { Command cmd; int dx, dy; const char* name; } pans[] = {
+        { CMD_PAN_LEFT,  4,  0, "pan-left" },
+        { CMD_PAN_RIGHT, -4,  0, "pan-right" },
+        { CMD_PAN_UP,    0,  4, "pan-up" },
+        { CMD_PAN_DOWN,  0, -4, "pan-down" },
+    };
+
+    for (int invert = 0; invert < 2; ++invert) {
+        config_set("pan-invert", invert ? "true" : "false");
+
+        for (size_t i = 0; i < countof(pans); ++i) {
+            Transform* view = media_view(render_media(window_render(win)));
+            transform_reset(view);
+            test_transform_set_mode(view, ZOOM_HUNDRED);
+            ui_invalidate(window_render(win));
+
+            MediaRect before = test_display_rect(win);
+            test_press(win, pans[i].cmd, 1);
+            MediaRect after = test_display_rect(win);
+
+            int want_x = invert ? -pans[i].dx : pans[i].dx;
+            int want_y = invert ? -pans[i].dy : pans[i].dy;
+            expect(after.x0 - before.x0 == want_x && after.y0 - before.y0 == want_y,
+                  "pan-invert=%s: %s moves the media by (%d,%d), got (%d,%d)",
+                  invert ? "true" : "false", pans[i].name, want_x, want_y,
+                  after.x0 - before.x0, after.y0 - before.y0);
+        }
+    }
+
+    config_set("pan-invert", "false");
+    test_close_scene(win, f);
+}
+
 /* -------------------------------------------------------------- T7.50 */
 
 /* A real double-click reaches a bar button as press, release, double-click,
@@ -622,6 +666,7 @@ const Test phase7_input_tests[] = {
     INTEGRATION_TEST("T7.24", "a click inside the band is not a click on the media", t7_24_band_click_is_not_a_media_click),
     INTEGRATION_TEST("T7.25", "a release without a press is not a click", t7_25_release_without_press),
     INTEGRATION_TEST("T7.26", "a bar click returns the focus to the window", t7_26_focus_returns_to_the_window_after_a_bar_click),
+    INTEGRATION_TEST("T7.29", "pan-invert reverses the direction the pan commands move the media", t7_29_pan_invert),
     INTEGRATION_TEST("T7.50", "a double-click on a bar button runs its command twice", t7_50_bar_button_double_click_runs_twice),
     TEST_TABLE_END,
 };

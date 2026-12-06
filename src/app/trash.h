@@ -26,6 +26,6 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 
 /* Move the unit currently on screen to the Recycle Bin, after the user
    confirms. true when at least one file was moved. */
-bool trash_current_unit(Window* win);
+bool window_trash_current_unit(Window* win);
 
 #endif

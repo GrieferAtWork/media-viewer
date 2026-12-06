@@ -172,10 +172,12 @@ void input_execute_command(Window* win, Command cmd)
         case CMD_PAN_UP:
         case CMD_PAN_DOWN: {
             /* The keys steer the view: pressing A looks further left, which
-               slides the media to the right. Each key moves one axis only. */
+               slides the media to the right. Each key moves one axis only. With
+               pan-invert the media moves the way the key names instead. */
             int step_x, step_y;
             if (view) {
                 transform_pan_delta(view, &step_x, &step_y);
+                if (config()->pan_invert) { step_x = -step_x; step_y = -step_y; }
                 switch (cmd) {
                     case CMD_PAN_LEFT:  transform_pan(view,  step_x, 0); break;
                     case CMD_PAN_RIGHT: transform_pan(view, -step_x, 0); break;
@@ -213,7 +215,7 @@ void input_execute_command(Window* win, Command cmd)
             break;
         }
         case CMD_MOVE_TO_TRASH:
-            trash_current_unit(win);
+            window_trash_current_unit(win);
             break;
         case CMD_CLOSE_APP:
             window_request_close(win);
