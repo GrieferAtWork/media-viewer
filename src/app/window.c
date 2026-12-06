@@ -339,7 +339,13 @@ static void react_to_change(Window* w, WatchAction action, const char* path)
 static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     Window* w = window_of(hwnd);
-    if (!w) return DefWindowProcW(hwnd, msg, wp, lp);
+    if (!w) {
+        if (msg == WM_CHANGE_WATCH) {
+            free((void*)lp);
+            return 0;
+        }
+        return DefWindowProcW(hwnd, msg, wp, lp);
+    }
 
     switch (msg) {
         case WM_SIZE:
@@ -714,6 +720,9 @@ Window* window_create(const char* title)
 void window_destroy(Window* w)
 {
     app_assert(w != NULL);
+    /* Prevent further window messages from talking to our `Window*` while its in a half-destroyed state */
+    if (w->_hwnd)
+        SetWindowLongPtrW(w->_hwnd, GWLP_USERDATA, (LONG_PTR)NULL);
 
     touchpad_motion_fini(window_touchpad(w));        /* the pad goes with the window */
     render_fini(window_render(w));                 /* the media items, their decode threads and their
