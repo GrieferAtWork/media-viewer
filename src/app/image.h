@@ -27,12 +27,6 @@ void   image_free(Image* im);
 bool   image_is_valid(const Image* im);
 size_t image_byte_count(const Image* im);
 
-/* How many pixel buffers the process holds right now, and how many bytes those
-   pixels occupy. Both counters move atomically, so a decoder thread and the UI
-   thread can each read a consistent number. */
-long long test_image_live_buffers(void);
-size_t    test_image_live_bytes(void);
-
 /* Adopt a decoder's buffer. Takes ownership of bgra; on failure bgra is freed
    and the image stays empty. There is no channel argument: a decoder that
    cannot deliver 4 bytes per pixel has to expand it before calling this. The
@@ -51,9 +45,15 @@ bool   image_reuse(Image* im, int w, int h);
 /* dst takes a copy of src's pixels (the old buffer is released). */
 bool   image_copy(Image* dst, const Image* src);
 
-bool   test_image_px(const Image* im, int x, int y, int* r, int* g, int* b, int* a);
-
 /* Turn a decoder's RGBA pixels into BGRA in place. */
 void   pixels_to_bgra(unsigned char* px, size_t count);
+
+bool   test_image_px(const Image* im, int x, int y, int* r, int* g, int* b, int* a);
+
+/* How many pixel buffers the process holds right now, and how many bytes those
+   pixels occupy. Both counters move atomically, so a decoder thread and the UI
+   thread can each read a consistent number. */
+long long test_image_live_buffers(void);
+size_t    test_image_live_bytes(void);
 
 #endif

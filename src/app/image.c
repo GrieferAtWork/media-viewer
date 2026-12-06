@@ -15,21 +15,21 @@
    channel shuffle. The counters track the pixel buffers an Image owns.
    -------------------------------------------------------------------------- */
 
-static volatile long long g_live_buffers = 0;
-static volatile size_t    g_live_bytes   = 0;
+static volatile long long g_test_live_buffers = 0;
+static volatile size_t    g_test_live_bytes   = 0;
 
-static void account_hold(int w, int h)
+static void test_account_hold(int w, int h)
 {
     if (w <= 0 || h <= 0) return;
-    InterlockedIncrement64(&g_live_buffers);
-    InterlockedAdd64((LONGLONG*)&g_live_bytes, (LONGLONG)((size_t)w * (size_t)h * 4));
+    InterlockedIncrement64(&g_test_live_buffers);
+    InterlockedAdd64((LONGLONG*)&g_test_live_bytes, (LONGLONG)((size_t)w * (size_t)h * 4));
 }
 
-static void account_release(int w, int h)
+static void test_account_release(int w, int h)
 {
     if (w <= 0 || h <= 0) return;
-    InterlockedDecrement64(&g_live_buffers);
-    InterlockedAdd64((LONGLONG*)&g_live_bytes, -(LONGLONG)((size_t)w * (size_t)h * 4));
+    InterlockedDecrement64(&g_test_live_buffers);
+    InterlockedAdd64((LONGLONG*)&g_test_live_bytes, -(LONGLONG)((size_t)w * (size_t)h * 4));
 }
 
 void image_init(Image* im)
@@ -44,16 +44,13 @@ void image_free(Image* im)
 {
     if (!im) return;
     if (im->bgra) {
-        account_release(im->w, im->h);
+        test_account_release(im->w, im->h);
         free(im->bgra);
     }
     im->bgra = NULL;
     im->w = im->h = 0;
     im->has_alpha = false;
 }
-
-long long test_image_live_buffers(void) { return g_live_buffers; }
-size_t    test_image_live_bytes(void)   { return g_live_bytes; }
 
 bool image_is_valid(const Image* im)
 {
@@ -112,7 +109,7 @@ bool image_set(Image* im, int w, int h, unsigned char* bgra)
     im->h = h;
     im->bgra = bgra;
     im->has_alpha = any_alpha(bgra, (size_t)w * (size_t)h);
-    account_hold(w, h);
+    test_account_hold(w, h);
     return true;
 }
 
@@ -159,3 +156,6 @@ bool test_image_px(const Image* im, int x, int y, int* r, int* g, int* b, int* a
     if (a) *a = im->bgra[i + 3];
     return true;
 }
+
+long long test_image_live_buffers(void) { return g_test_live_buffers; }
+size_t    test_image_live_bytes(void)   { return g_test_live_bytes; }

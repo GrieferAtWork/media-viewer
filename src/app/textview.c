@@ -31,12 +31,6 @@
 static SRWLOCK g_pane_lock = SRWLOCK_INIT;
 static int     g_pane_count = 0;
 
-static sptr_t sci(const TextView* tv, unsigned int msg, uptr_t w, sptr_t l)
-{
-    if (!tv || !tv->_fn) return 0;
-    return tv->_fn(tv->_ptr, msg, w, l);
-}
-
 /* ------------------------------------------------------- class registration -- */
 
 static bool pane_count_up(void)
@@ -72,6 +66,12 @@ int textview_instance_count(void)
 }
 
 /* ------------------------------------------------------- the document ------- */
+
+static sptr_t sci(const TextView* tv, unsigned int msg, uptr_t w, sptr_t l)
+{
+    if (!tv || !tv->_fn) return 0;
+    return tv->_fn(tv->_ptr, msg, w, l);
+}
 
 #define SC_RGB(r, g, b)     ((r) | ((g) << 8) | ((b) << 16))
 #define SC_RGBA(r, g, b, a) ((r) | ((g) << 8) | ((b) << 16) | ((a) << 24))

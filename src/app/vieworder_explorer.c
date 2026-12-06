@@ -35,8 +35,7 @@ static const char* preload_dlls[] = {
     "Windows.System.Launcher.dll",   /* GetDisplayName's path lookups */
 };
 
-typedef struct PreloadedDlls
-{
+typedef struct PreloadedDlls {
     HMODULE dlls[sizeof(preload_dlls) / sizeof(*preload_dlls)];
 } PreloadedDlls;
 

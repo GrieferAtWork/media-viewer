@@ -35,16 +35,16 @@ typedef struct SvgCtx {
     double extent;           /* longest side of the drawing, in vector units */
 } SvgCtx;
 
-static long long g_raster_allocs = 0;
-static int g_last_raster_w = 0;
-static int g_last_raster_h = 0;
+static long long g_test_raster_allocs = 0;
+static int g_test_last_raster_w = 0;
+static int g_test_last_raster_h = 0;
 
-long long test_svg_raster_alloc_count(void) { return g_raster_allocs; }
+long long test_svg_raster_alloc_count(void) { return g_test_raster_allocs; }
 
 void test_svg_last_raster_size(int* w, int* h)
 {
-    if (w) *w = g_last_raster_w;
-    if (h) *h = g_last_raster_h;
+    if (w) *w = g_test_last_raster_w;
+    if (h) *h = g_test_last_raster_h;
 }
 
 static void svg_release(SvgCtx* c)
@@ -147,7 +147,7 @@ LoadStatus dec_svg_raster(const LoaderCtx* ctx_, Image* out, const RasterRequest
 
     unsigned char* held = out->bgra;
     if (!image_reuse(out, req->dst_w, req->dst_h)) return LOAD_ERROR;
-    if (out->bgra != held) ++g_raster_allocs;
+    if (out->bgra != held) ++g_test_raster_allocs;
 
     /* Raster pixel (x, y) shows vector point
        (sub_x + x / scale, sub_y + y / scale): the region starts at the
@@ -164,8 +164,8 @@ LoadStatus dec_svg_raster(const LoaderCtx* ctx_, Image* out, const RasterRequest
 
     pixels_to_bgra(out->bgra, (size_t)req->dst_w * (size_t)req->dst_h);
 
-    g_last_raster_w = req->dst_w;
-    g_last_raster_h = req->dst_h;
+    g_test_last_raster_w = req->dst_w;
+    g_test_last_raster_h = req->dst_h;
     return LOAD_OK;
 }
 
