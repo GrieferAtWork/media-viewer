@@ -42,11 +42,21 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 
 If I see one of these fail, I must IMMEDIATELY edit this file to fill in the missing `MIA` with the exact failure message(s). If I notice additional flaky tests, I will add them to this list also.
 
+Every one of them reads a state an asynchronous step writes: the decode thread,
+the view order or Scintilla. The assertion itself is sound; the moment it is
+checked is the problem.
+
 ### T5.12
 
 ```
-MIA
+  FAIL  T5.12    the screen shows 
+  FAIL  T5.12    ink spans 323..475, 268..331; the media on screen occupies 0..-1, 0..-1
+  FAIL  T5.12    the nudged frame differs from a forced composite
 ```
+
+The capture runs while the navigation's pipeline is still being built: the shown
+path is empty and the media rect is empty (`0..-1`), so the "Loading..." ink is
+measured against nothing.
 
 ### T7.21
 
@@ -55,14 +65,25 @@ MIA
   FAIL  T7.21    showing the same item again reset the playing state to playing
 ```
 
+The playback object is created by the decode thread; the assertion asks for it
+before that stage has been harvested.
+
 ### T11.11
 
 ```
-MIA
+  FAIL  T11.11   a key the pane did not consume never reached the application
 ```
+
+The key is sent straight to the pane's window; the forwarding of a key Scintilla
+does not consume reaches the bindings later than the assertion reads the counter.
 
 ### T11.22
 
 ```
-MIA
+  FAIL  T11.22   the caret moved up to line 0
+  FAIL  T11.22   the caret is in column 4, not 1
+  FAIL  T11.22   End left the caret in column 0
 ```
+
+The caret keys are answered against the wrapped document, which Scintilla builds
+while painting; the keys arrive before the layout that the assertion expects.

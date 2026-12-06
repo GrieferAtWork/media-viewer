@@ -359,9 +359,10 @@ static void t6_25_cache_follows_visible_rect(void)
     int da0 = x0 - view.x0, da1 = x1 - view.x0;          /* cached dest columns  */
     int rows = y1 - y0;
     int visible = (x1 - x0) * rows;
-    expect(test_media_cell_cache_cells() == visible,
+    MediaRefine* refine = media_refine(render_media());
+    expect(test_media_cell_cache_cells(refine) == visible,
            "the cache holds %d cells, expected the %d of the visible rect",
-           test_media_cell_cache_cells(), visible);
+           test_media_cell_cache_cells(refine), visible);
     expect(visible < view.dw * view.dh,
            "the 704x352 view is not clipped by the area, so this test proves nothing");
 
@@ -374,9 +375,9 @@ static void t6_25_cache_follows_visible_rect(void)
     int forgotten = (da1 - da0) - carried;
     rows = y1 - y0;
 
-    expect(test_media_cell_cache_cells() == (db1 - db0) * rows,
+    expect(test_media_cell_cache_cells(refine) == (db1 - db0) * rows,
            "after the pan the cache holds %d cells, expected the %d now visible",
-           test_media_cell_cache_cells(), (db1 - db0) * rows);
+           test_media_cell_cache_cells(refine), (db1 - db0) * rows);
 
     /* The cells that scrolled off screen are gone: coming back samples them again. */
     Frame* g = test_frame_capture();
@@ -426,7 +427,8 @@ static void t6_32_empty_area_cancels_refinement(void)
     ui_invalidate();
 
     int rx0, ry0, rx1, ry1;
-    expect(media_refine_range(&rx0, &ry0, &rx1, &ry1),
+    MediaRefine* refine = media_refine(render_media());
+    expect(media_refine_range(refine, &rx0, &ry0, &rx1, &ry1),
            "the interrupted pass has no rows left outstanding");
     expect(ry0 == y0 && ry1 == y1, "the outstanding pass covers rows %d..%d, expected %d..%d",
            ry0, ry1, y0, y1);
@@ -438,7 +440,7 @@ static void t6_32_empty_area_cancels_refinement(void)
     ui_invalidate();
     test_input_pump();
 
-    expect(!media_refine_range(&rx0, &ry0, &rx1, &ry1),
+    expect(!media_refine_range(refine, &rx0, &ry0, &rx1, &ry1),
            "the composite left rows %d..%d queued for a %d-row client area",
            ry0, ry1, band);
 
@@ -458,7 +460,8 @@ static void t6_33_refine_clipped_to_the_buffer(void)
     ui_invalidate();
 
     int x0, y0, x1, y1;
-    expect(media_refine_range(&x0, &y0, &x1, &y1),
+    MediaRefine* refine = media_refine(render_media());
+    expect(media_refine_range(refine, &x0, &y0, &x1, &y1),
            "the interrupted pass has no rows left outstanding");
     expect(x1 - x0 == 640, "the outstanding rows span columns %d..%d", x0, x1);
 
@@ -470,7 +473,7 @@ static void t6_33_refine_clipped_to_the_buffer(void)
     if (!bits) { test_close_scene(f); return; }
     memset(bits, 0x5A, bytes);
 
-    int cells = media_refine_row(y0, bits, narrow, narrow);
+    int cells = media_refine_row(refine, y0, bits, narrow, narrow);
     expect(cells == narrow - x0, "row %d drew %d cells into a %d-wide buffer",
            y0, cells, narrow);
 

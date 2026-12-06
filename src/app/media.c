@@ -67,6 +67,8 @@ struct Media {
     TextView*           _textview;        /* [0..1] the pane of a text item          */
     Transform           _view;            /* the zoom/pan of the pane                */
     MediaOverlay        _overlay;         /* loading text, error view, its button    */
+    MediaRefine         _refine;          /* the cell cache and the exact averages
+                                          the last composite left outstanding      */
 
     Anim*               _anim;            /* [0..1] [lock(_anim_lock)] the playback  */
     SRWLOCK             _anim_lock;       /* the decode thread reads the pointer     */
@@ -122,6 +124,7 @@ static Media* media_new(HWND window)
     image_init(&m->_vec_raster);
     transform_init(&m->_view);
     media_overlay_init(&m->_overlay);
+    media_refine_init(&m->_refine);
     return m;
 }
 
@@ -162,7 +165,8 @@ void media_destroy(Media* media)
     loader_thread_fini(&media->_loader);   /* the decode stops before the item goes */
 
     media_clear(media);
-    media_overlay_fini(&media->_overlay);  /* the button goes with the item   */
+    media_refine_fini(&media->_refine);   /* the cached cells go with the item     */
+    media_overlay_fini(&media->_overlay); /* the button goes with the item         */
 
     free(media);
 }
@@ -218,6 +222,7 @@ Transform*      media_view(Media* m)      { return m ? &m->_view : NULL; }
 MediaOverlay*   media_overlay(Media* m)   { return m ? &m->_overlay : NULL; }
 LoaderThread*   media_loader(Media* m)    { return m ? &m->_loader : NULL; }
 TextView*       media_textview(Media* m)  { return m ? m->_textview : NULL; }
+MediaRefine*    media_refine(Media* m)    { return m ? &m->_refine : NULL; }
 
 /* The playback object of the item: only the UI thread writes `_anim`, so
    `media_anim` - the UI thread's handle - reads it plainly. The decode thread
@@ -272,7 +277,7 @@ void media_clear(Media* m)   // [lock]
     m->_vec_w = m->_vec_h = 0;
     error_clear(&m->_error);
     error_clear(&m->_path);
-    media_refine_release();
+    media_refine_release(&m->_refine);
     m->_format = FMT_UNKNOWN;
     m->_kind   = KIND_UNKNOWN;
     m->_handler = NULL;
@@ -536,7 +541,7 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
        media area (a window no taller than the control band) paints nothing and
        must not leave the previous view's rows queued: they index a buffer that
        no longer has those rows. */
-    media_refine_clear();
+    media_refine_clear(&m->_refine);
 
     if (!dc || !dst || client_w <= 0 || client_h <= 0 ||
         world_w < client_w || world_h < client_h) return false;
@@ -696,20 +701,20 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
             int dx0 = x0 - view.x0, dy0 = y0 - view.y0;
             int dx1 = x1 - view.x0, dy1 = y1 - view.y0;
             bool have_grid = refine &&
-                media_refine_cells(im, zn, zd, dx0, dy0, dx1, dy1, m->_content_gen);
+                media_refine_cells(&m->_refine, im, zn, zd, dx0, dy0, dx1, dy1, m->_content_gen);
             if (have_grid) {
-                CellGrid* grid = media_refine_grid();
+                CellGrid* grid = media_refine_grid(&m->_refine);
                 for (int y = y0; y < y1; ++y) {
                     int dy = y - view.y0;
                     scale_grid_nearest(im, view.dw, view.dh, grid, dy, dx0, dx1);
-                    scale_blend_cells(media_refine_cell(dx0, dy), dx1 - dx0,
+                    scale_blend_cells(media_refine_cell(&m->_refine, dx0, dy), dx1 - dx0,
                                      vb, world_w, x0, y, &bg);
                 }
             } else {
                 scale_composite(im, view.dw, view.dh, refine ? KERNEL_NEAREST : kernel,
                                 vb, world_w, view.x0, view.y0, x0, y0, x1, y1, &bg);
             }
-            if (refine) media_refine_start(im, &view, &bg, x0, y0, x1, y1);
+            if (refine) media_refine_start(&m->_refine, im, &view, &bg, x0, y0, x1, y1);
         }
     }
 

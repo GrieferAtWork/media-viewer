@@ -417,8 +417,9 @@ void render_paint(HDC dc)
    Progressive refinement of a linear downsample.
 
    media_composite() paints the nearest sample of a linear downsample and queues
-   the exact averages, produced one screen row at a time into the composite
-   buffer. A finished pass is published by a single render_commit(); an
+   the exact averages of the media item's MediaRefine, produced one screen row at
+   a time into the composite buffer. A finished pass is published by a single
+   render_commit(); an
    interrupted one is recomposited by the next repaint, reusing the cells the
    previous view already sampled.
 
@@ -439,8 +440,9 @@ bool render_input_pending(void)
 
 void render_refine(void)
 {
+    MediaRefine* refine = media_refine(render_media());
     int x0, y0, x1, y1;
-    if (!media_refine_range(&x0, &y0, &x1, &y1)) return;
+    if (!refine || !media_refine_range(refine, &x0, &y0, &x1, &y1)) return;
 
     /* The rows are addresses into the buffer the pass was composited into; a
        resize can only have made that buffer smaller, so the rows are clipped
@@ -455,7 +457,7 @@ void render_refine(void)
             return;
         }
 
-        int cells = media_refine_row(y, view_bits(), g_world_w, g_buf_w);
+        int cells = media_refine_row(refine, y, view_bits(), g_world_w, g_buf_w);
         if (cells) {
             g_refine_rows++;
             sampled += cells;

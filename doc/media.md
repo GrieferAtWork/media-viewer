@@ -210,14 +210,14 @@ to the client origin, so the media background would move with the media.
 
 When the config kernel is a **linear downsample**, the composite fills a cached
 grid of destination cells with nearest samples and leaves the exact averages to
-`media_refine.c`: `media_refine_cells()` builds the grid for the rect about to be
-painted, `media_refine_grid()`/`media_refine_cell()` expose it to the nearest pass
-and `media_refine_start()` queues the row-by-row pass, which `render.c` then walks
-through `media_refine_range()` / `media_refine_row()` (`doc/rendering.md`). The
-grid covers the visible rect - so its memory follows the window, not the media -
-and cells the previous view already averaged are carried over, so a pan samples
-only the cells that came into view and forgets the ones that scrolled off it
-(`doc/scale.md`).
+the item's `MediaRefine` object: `media_refine_cells()` builds the grid for the
+rect about to be painted, `media_refine_grid()`/`media_refine_cell()` expose it to
+the nearest pass and `media_refine_start()` queues the row-by-row pass, which
+`render.c` walks through `media_refine_range()` / `media_refine_row()`
+(`doc/rendering.md`). The grid covers the visible rect - so its memory follows the
+window, not the media - and cells the previous view already averaged are carried
+over, so a pan samples only the cells that came into view and forgets the ones that
+scrolled off it (`doc/scale.md`).
 
 Each `Media` owns its view object: `media_view(m)` is the `Transform` every zoom,
 pan and rect call works on. `transform_note_media()`/`transform_note_area()` keep

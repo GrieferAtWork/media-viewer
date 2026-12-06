@@ -12,6 +12,7 @@
 #include "textview.h"
 #include "transform.h"
 #include "media_overlay.h"
+#include "media_refine.h"
 
 /* --------------------------------------------------------------------------
    media.c - one media item and everything needed to show it.
@@ -86,6 +87,8 @@ Transform*      media_view(Media* media);
 MediaOverlay*   media_overlay(Media* media);
 LoaderThread*   media_loader(Media* media);
 TextView*       media_textview(Media* media);
+MediaRefine*    media_refine(Media* media);   /* the cell cache and the queued
+                                               exact-average pass of this item */
 
 /* The playback object for the animation in this item: one object per animated
    item. `media_anim` is the UI thread's handle: no reference attached, valid
@@ -158,7 +161,7 @@ bool media_composite(Media* media, HDC dc, unsigned char* dst, int world_w, int 
 /* Forgets the composited scene: a new composite buffer holds none. */
 void media_scene_reset(Media* media);
 
-/* The exact linear downsample the composite left undone lives in media_refine.c:
-   see media_refine.h. */
+/* The exact linear downsample the composite left undone is queued in the item's
+   MediaRefine, kept and walked by media_refine.c: see media_refine.h. */
 
 #endif

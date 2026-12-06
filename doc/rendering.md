@@ -111,7 +111,8 @@ A linear downsample averages many source pixels per screen pixel, which is far
 slower than the user is willing to wait for. When `scale_method_for` selects
 `KERNEL_LINEAR` for a shrinking media, `media_composite` paints the **nearest**
 sample instead, and the exact averages are produced afterwards by `render_refine()`
-(`render.c`) walking the visible media rows:
+(`render.c`) walking the visible media rows of the item's `MediaRefine` object
+(`src/app/media_refine.h`, one per `Media`):
 
 - each row is computed into the **composite** buffer and marked in the destination
   cell cache (`doc/scale.md`); once the whole rect is exact a single
