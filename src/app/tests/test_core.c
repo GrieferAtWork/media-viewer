@@ -370,6 +370,31 @@ static void test_reset_state(void)
     config_set("default-zoom", "100");
 }
 
+static void run_test(const Test *test)
+{
+    switch (test->kind) {
+        case TEST_KIND_UNIT:
+            test->fn();
+            break;
+
+        case TEST_KIND_INTEGRATION: {
+            Window* win = window_create(NULL);
+            if (!win) {
+                expect(false, "the test window could not be created");
+                return;
+            }
+            ((void(*)(Window*))test->fn)(win);
+            window_destroy(win);
+            break;
+        }
+
+        default:
+            expect(false, "Unknown test kind %d", (int)test->kind);
+            break;
+    }
+}
+
+
 /* The report: the header line and the closing summary are always printed, a
    `FAIL` line always accompanies an assertion failure, and a `PASS` line per
    test only when `verbose` is set. */
@@ -399,9 +424,7 @@ int test_run_all(int phase, const char* only_id, bool verbose)
             g_current_id = test->id;
             QueryPerformanceCounter(&g_test_start);
 
-            /* A crash is not caught: it unwinds to the guard in main.c, which ends
-               the process. Nothing afterwards can run on half-defined globals. */
-            test->fn();
+            run_test(test);
             long long elapsed = live_elapsed_ms();
 
             if (elapsed > TEST_BUDGET_MS) {

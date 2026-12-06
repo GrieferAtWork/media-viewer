@@ -20,8 +20,21 @@
    matched no test at all.
    -------------------------------------------------------------------------- */
 
-typedef void (*TestFn)(void);
-typedef struct Test { const char* id; const char* name; TestFn fn; } Test;
+typedef enum TestKind {
+    TEST_KIND_UNIT        = 0, /* void fn(void); */
+    TEST_KIND_INTEGRATION = 1, /* void fn(Window *win); */
+} TestKind;
+
+typedef struct Test {
+    const char* id;
+    const char* name;
+    void (*fn)(void); // Actual typing depends on kind
+    TestKind kind;
+} Test;
+
+#define UNIT_TEST(id, name, fn)        { id, name, &fn, TEST_KIND_UNIT }
+#define INTEGRATION_TEST(id, name, fn) { id, name, (void (*)(void))&fn, TEST_KIND_INTEGRATION }
+
 
 #define TEST_BUDGET_MS 1000
 
