@@ -5,6 +5,7 @@
 
 #include <string.h>
 #include <ctype.h>
+#include <assert.h>
 
 #include "window.h"
 #include "ui_bar.h"
@@ -168,17 +169,15 @@ static bool sync_unit(MediaSplit* s, bool restart)
     return true;
 }
 
-bool split_init(MediaSplit* split, HWND window, ViewOrder* order)
+void split_init(MediaSplit* split, HWND window, ViewOrder* order)
 {
-    if (!window || !order) {
-        util_set_error("a pipeline needs a window and an order");
-        return false;
-    }
+    assert(split);
+    assert(window);
+    assert(order);
 
     memset(split, 0, sizeof(*split));
     split->_window = window;
     split->_order  = order;
-    return true;
 }
 
 /* Put the view-order entry `item` on the pipeline. An entry that is already part of

@@ -234,13 +234,13 @@ HFONT render_text_font(Render* r)
 
 /* Build this pipeline for the window it belongs to: its split reads that window's
    view order, its buffers come up at the current client size, and the first scene
-   is composited and published before the call returns. false when either cannot be
-   created; the reason is then in util_last_error(). */
+   is composited and published before the call returns. false when the buffer cannot
+   be created; the reason is then in util_last_error(). */
 bool render_init(Render* r)
 {
     memset(r, 0, sizeof(*r));
 
-    if (!split_init(&r->_pipeline, window_handle(), window_view_order())) return false;
+    split_init(&r->_pipeline, window_handle(), window_view_order());
 
     int w, h;
     window_get_client_size(&w, &h);

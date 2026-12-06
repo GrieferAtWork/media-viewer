@@ -76,7 +76,7 @@ typedef struct Render {
 
 /* Build this pipeline for the window it belongs to: its buffers come up at the
    current client size and its pipeline is prepared for the window's view order.
-   false when either cannot be created; the reason is then in util_last_error(). */
+   false when the buffer cannot be created; the reason is then in util_last_error(). */
 bool render_init(Render* render);
 void render_resize(Render* render, int w, int h);   /* client size change; no-op if <=0 */
 void render_fini(Render* render);                   /* release buffer, font, status text, pipeline */
