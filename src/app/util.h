@@ -94,7 +94,7 @@ void debug_runtime_setup(void);
 /* Returns 1 if the CRT heap is consistent, 0 if it is damaged. */
 int  debug_heap_check(void);
 
-/* Returns 1 if there were leaks, 0 if everything was OK. */
+/* Returns 1 if there were no leaks, 0 if everything was OK. */
 int  debug_dump_leaks(void);
 #else
 #define debug_heap_check()     1
