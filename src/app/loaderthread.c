@@ -113,6 +113,7 @@ void loader_clear_stage(MediaStage* s)
     image_free(&s->pixels);
     free(s->path);
     free(s->error);
+    free(s->text.data);
     memset(s, 0, sizeof(*s));
     image_init(&s->pixels);
 }
@@ -148,11 +149,13 @@ static void publish_stage_locked(MediaStage* s)
     g_stages[slot] = *s;
     g_stage_count++;
 
-    /* Ownership of the pixels, path, error and context moves into the queue, so
-       the caller's stage is empty and can be cleared safely. */
+    /* Ownership of the pixels, path, error, text and context moves into the
+       queue, so the caller's stage is empty and can be cleared safely. */
     image_init(&s->pixels);
     s->path = NULL;
     s->error = NULL;
+    s->text.data = NULL;
+    s->text.len  = 0;
     s->ctx  = NULL;
 }
 
@@ -188,6 +191,8 @@ bool loader_take_stage(MediaStage* out)
     image_init(&g_stages[slot].pixels);
     g_stages[slot].path = NULL;
     g_stages[slot].error = NULL;
+    g_stages[slot].text.data = NULL;
+    g_stages[slot].text.len  = 0;
     g_stages[slot].ctx  = NULL;
     g_stage_head = (g_stage_head + 1) % LOADER_STAGE_QUEUE;
     g_stage_count--;
@@ -220,6 +225,8 @@ static void discard_stages_of_locked(int id)
         image_init(&g_stages[i].pixels);
         g_stages[i].path  = NULL;
         g_stages[i].error = NULL;
+        g_stages[i].text.data = NULL;
+        g_stages[i].text.len  = 0;
     }
     for (int i = 0; i < n; ++i) g_stages[i] = keep[i];
 
@@ -629,7 +636,26 @@ static int decode_media(const char* path, MediaStage* out,
 
     int result = 0;
 
-    if (!out->loader) {
+    /* A text media is read through the same stream every decoder uses. */
+    if (loader_is_text(out->loader)) {
+        ByteSource src;
+        if (!source_open(&probe, &src)) {
+            out->error = heap_format("could not read \"%s\": %s",
+                                     path_basename(path), util_last_error());
+        } else {
+            LoadStatus st = out->loader->text(&src, &out->text, cancel, cancel_cookie);
+            source_close(&src);
+
+            if (st == LOAD_CANCELLED) {
+                result = -1;
+            } else if (st != LOAD_OK) {
+                out->error = heap_format("failed to read \"%s\": %s",
+                                         path_basename(path), util_last_error());
+            } else {
+                result = 1;
+            }
+        }
+    } else if (!out->loader) {
         out->error = heap_format("no media handler covers %s (\"%s\")",
                                  mediatype_format_name(probe.format), path_basename(path));
     } else if (!loader_decoder_ready(out->loader)) {

@@ -16,6 +16,7 @@ a flag.
 | `next` | refill the caller's `Image` with the following frame |
 | `seek` | read a frame by index |
 | `raster` | produce one raster for a zoom/region (formats with no bitmap) |
+| `text` | read the whole stream as one UTF-8 document (no context) |
 | `close` | release everything the context owns, the handle included |
 
 ```c
@@ -105,15 +106,21 @@ region it shows (`sub_x, sub_y`): raster pixel `(x, y)` samples the point
 | `libpng` | image | png (incl. apng) | open, load, first, next, seek, close |
 | `gif` | image | gif | open, first, next, seek, close |
 | `nanosvg` | image | svg | open, raster, close |
+| `scintilla text` | text | txt | text |
 | `ffmpeg` | video | mp4/mov, mkv, avi, flv | none |
-| `gdi textbox` | text | txt | none |
+
+The text handler has no context: `dec_txt_read` (`src/app/dec_txt.c`) takes the
+`ByteSource` and returns a `TextDoc` - UTF-8 bytes and their count. Text can
+contain NUL bytes, so the count bounds the document, never a terminator. The
+pane itself is `doc/textview.md`.
 
 Read straight off that table:
 
 - animated = `next != NULL` (`loader_is_animated`)
 - addressable by index = `seek != NULL`
 - rasterized per paint = `raster != NULL`
-- decodable = `open && close && (first || raster)` (`loader_decoder_ready`)
+- a text media = `text != NULL` (`loader_is_text`)
+- decodable = `text` or (`open && close && (first || raster)`) (`loader_decoder_ready`)
 
 A handler with no decoder compiled in has all-NULL entry points; the media engine
 reports it as "no decoder yet" and the composite draws the technical message
@@ -134,7 +141,8 @@ the frames.
 ```c
 const Loader* loader_find_format(fmt);   /* NULL for FMT_UNKNOWN */
 bool          loader_is_animated(l);     /* next exists            */
-bool          loader_decoder_ready(l);   /* open && close && (first || raster) */
+bool          loader_is_text(l);         /* text exists            */
+bool          loader_decoder_ready(l);   /* decodable             */
 bool          loader_hand_over_frame(out, frame0, last_call, streaming);
 ```
 

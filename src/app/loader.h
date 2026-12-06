@@ -22,6 +22,7 @@
    | next        | refill the caller's Image with the following frame      |
    | seek        | read an arbitrary frame index                           |
    | raster      | produce one raster for a zoom/region (vector formats)   |
+   | text        | read the whole stream as one UTF-8 document (txt)       |
    | close       | release everything the context owns                     |
 
    Capability is which pointers exist, not a flag: `next != NULL` is animation,
@@ -88,6 +89,13 @@ typedef struct RasterRequest {
     double sub_x, sub_y;    /* vector coords of the raster's first pixel      */
 } RasterRequest;
 
+/* A text media: its UTF-8 bytes and how many there are. Text can hold NUL
+   bytes, so the count bounds it, never a terminator. */
+typedef struct TextDoc {
+    char*  data;
+    size_t len;
+} TextDoc;
+
 typedef LoadStatus (*LoaderOpenFn)(ByteSource* src, const LoaderOptions* opts,
                                    CancelCheckFn cancel, void* cancel_cookie,
                                    LoaderCtx** ctx, LoaderInfo* info);
@@ -120,6 +128,11 @@ typedef LoadStatus (*LoaderRasterFn)(const LoaderCtx* ctx, Image* out,
 
 typedef void (*LoaderCloseFn)(LoaderCtx* ctx);
 
+/* Text formats: the whole stream becomes one UTF-8 document. No context is
+   opened; the handler reads the stream and hands over the bytes and their count. */
+typedef LoadStatus (*LoaderTextFn)(ByteSource* src, TextDoc* out,
+                                   CancelCheckFn cancel, void* cancel_cookie);
+
 typedef struct Loader {
     const char*  name;      /* the library the handler wraps */
     MediaKind    kind;
@@ -131,13 +144,16 @@ typedef struct Loader {
     LoaderNextFn   next;    /* NULL => not animated                             */
     LoaderSeekFn   seek;    /* NULL => frames cannot be addressed by index      */
     LoaderRasterFn raster;  /* NULL => a bitmap format                          */
+    LoaderTextFn   text;    /* NULL => not a text format                        */
     LoaderCloseFn  close;
 } Loader;
 
 const Loader* loader_find_format(MediaFormat fmt);   /* the handler this item routes to */
 
 bool          loader_is_animated(const Loader* l);   /* next exists             */
-bool          loader_decoder_ready(const Loader* l); /* open && close && (first || raster) */
+bool          loader_is_text(const Loader* l);       /* text exists             */
+bool          loader_decoder_ready(const Loader* l); /* text, or open && close &&
+                                                        (first || raster)        */
 
 /* Frame-0 ownership, shared by every bitmap handler: with last_call, or when the
    caller caches frames itself, the context gives up its frame-0 buffer to `out`

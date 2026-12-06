@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <wchar.h>
 #include <setjmp.h>
 
 #include "../util.h"
@@ -702,6 +703,71 @@ bool fixture_write_txt(const char* name, const char* utf8_text)
     return fixture_write_raw(name, utf8_text, strlen(utf8_text));
 }
 
+/* Text written in a chosen encoding, so the pane's decoding is asserted
+   against bytes the test knows exactly. `count` is the number of code units,
+   which lets the text contain NULs. */
+bool fixture_write_txt_utf16(const char* name, const wchar_t* wide, size_t count,
+                             bool big_endian)
+{
+    unsigned char* out = (unsigned char*)heap_alloc(count * 2);
+    if (!out) return false;
+
+    size_t p = 0;
+    for (size_t i = 0; i < count; ++i) {
+        unsigned short u = (unsigned short)wide[i];
+        if (big_endian) { out[p++] = (unsigned char)(u >> 8); out[p++] = (unsigned char)u; }
+        else            { out[p++] = (unsigned char)u;        out[p++] = (unsigned char)(u >> 8); }
+    }
+
+    bool ok = fixture_write_raw(name, out, p);
+    free(out);
+    return ok;
+}
+
+bool fixture_write_txt_utf32(const char* name, const wchar_t* wide, size_t count,
+                             bool big_endian)
+{
+    unsigned char* out = (unsigned char*)heap_alloc(count * 4);
+    if (!out) return false;
+
+    size_t p = 0;
+    for (size_t i = 0; i < count; ++i) {
+        unsigned int cp = (unsigned int)wide[i];
+        if (cp >= 0xD800u && cp <= 0xDFFFu && i + 1 < count) {   /* a surrogate pair */
+            cp = 0x10000u + ((cp - 0xD800u) << 10) + (unsigned)(wide[i + 1] - 0xDC00u);
+            ++i;
+        }
+        if (big_endian) {
+            out[p++] = (unsigned char)(cp >> 24);
+            out[p++] = (unsigned char)(cp >> 16);
+            out[p++] = (unsigned char)(cp >> 8);
+            out[p++] = (unsigned char)cp;
+        } else {
+            out[p++] = (unsigned char)cp;
+            out[p++] = (unsigned char)(cp >> 8);
+            out[p++] = (unsigned char)(cp >> 16);
+            out[p++] = (unsigned char)(cp >> 24);
+        }
+    }
+
+    bool ok = fixture_write_raw(name, out, p);
+    free(out);
+    return ok;
+}
+
+bool fixture_write_txt_cp1252(const char* name, const wchar_t* wide, size_t count)
+{
+    int n = WideCharToMultiByte(1252, 0, wide, (int)count, NULL, 0, NULL, NULL);
+    if (n <= 0) return false;
+
+    char* out = heap_alloc((size_t)n);
+    if (!out) return false;
+    bool ok = WideCharToMultiByte(1252, 0, wide, (int)count, out, n, NULL, NULL) > 0;
+    if (ok) ok = fixture_write_raw(name, out, (size_t)n);
+    free(out);
+    return ok;
+}
+
 bool fixture_write_svg(const char* name, int w, int h)
 {
     if (w <= 0 || h <= 0) return false;
@@ -818,6 +884,24 @@ void fixtures_prepare(void)
        be asserted against them without any decoding. */
     fixture_write_svg("square.svg", 12, 9);
     fixture_write_txt("notes.txt",  "line one\nline two\r\nline three\n");
+
+    /* Text-pane fixtures: the same three lines in every encoding the pane
+       reads, and one CP1252 file whose é and curly quotes are not UTF-8. */
+    fixture_write_txt("text_lf.txt",    "one\ntwo\nthree\n");
+    fixture_write_txt("text_crlf.txt",  "one\r\ntwo\r\nthree\r\n");
+    fixture_write_txt("text_cr.txt",    "one\rtwo\rthree\r");
+    fixture_write_txt_utf16("text_utf16le.txt", L"one\ntwo\nthree\n", wcslen(L"one\ntwo\nthree\n"), false);
+    fixture_write_txt_utf16("text_utf16be.txt", L"one\ntwo\nthree\n", wcslen(L"one\ntwo\nthree\n"), true);
+    fixture_write_txt_utf32("text_utf32le.txt", L"one\ntwo\nthree\n", wcslen(L"one\ntwo\nthree\n"), false);
+    fixture_write_txt_utf32("text_utf32be.txt", L"one\ntwo\nthree\n", wcslen(L"one\ntwo\nthree\n"), true);
+    fixture_write_txt_cp1252("text_cp1252.txt", L"caf\u00e9 \u201ctwo\u201d \u20ac\u2019\n",
+                             wcslen(L"caf\u00e9 \u201ctwo\u201d \u20ac\u2019\n"));
+    fixture_write_raw("text_utf8bom.txt", "\xEF\xBB\xBFone\ntwo\nthree\n", 17);
+
+    /* NUL bytes belong to the text: the document is its length, not a
+       terminator. */
+    fixture_write_txt_utf16("text_utf16le_nul.txt", L"a\0b\n", 4, false);
+    fixture_write_raw("text_utf8_nul.txt", "a\0b\n", 4);
 
     static const unsigned char png_head[16] = {
         0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A,

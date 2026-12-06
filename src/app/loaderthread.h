@@ -60,13 +60,16 @@ typedef enum RequestStatus {
 typedef struct Request Request;
 
 /* What the loader thread hands to the UI thread. The stage owns its path, its
-   error string and its pixel buffer until somebody takes them over. An animated
-   item leaves its context open: playback reads the remaining frames from it. */
+   error string, its document and its pixel buffer until somebody takes them
+   over. An animated item leaves its context open: playback reads the remaining
+   frames from it. */
 typedef struct MediaStage {
     int           request_id;   /* the tag of the request this stage came from */
     bool          is_thumbnail; /* true: an embedded preview, not the media    */
     char*         path;         /* the file this stage came from             */
     char*         error;        /* NULL when the stage carries pixels        */
+    TextDoc       text;         /* a text media: UTF-8, LF line endings;
+                                   data NULL for every other kind            */
     Image         pixels;       /* empty for an error stage                  */
     MediaFormat   format;
     MediaKind     kind;

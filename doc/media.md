@@ -108,7 +108,7 @@ On success `g_frames` and `g_loops` hold what `open` reported.
 The control-bar rule (`doc/rendering.md`) reads the item directly through
 `media_item_present()` and `media_is_animated()`; the play state is restarted from
 `autoplay` only when the item is a different file. The return value is true when the
-item is displayable: pixels or vector geometry.
+item is displayable: pixels, vector geometry, or a text pane.
 
 ## Composite
 
@@ -130,6 +130,12 @@ Only the clipped media rect is blended out of that raster; outside it is the
 display background. The scratch is refilled with `image_reuse`, so repeated zoom
 changes keep one buffer. `g_rect_*` records the visible rect; a raster failure puts
 the decoder's message in the error slot and draws the error view.
+
+**Text:** a `KIND_TEXT` item has no pixels and no raster. The composite paints the
+band and the display background, then calls `textview_layout(0, 0, client_w, area_h)`
+so the Scintilla pane covers the media area; the pane's own pixels never enter the
+buffer (the window has `WS_CLIPCHILDREN`). The media rect is recorded as empty and
+the "Open Externally" button stays hidden. See `doc/textview.md`.
 
 **Pixels:** the view model (`doc/transform.md`) is asked for the media rect in the
 area, the rect is clipped to it, and the viewport is painted in one pass: the

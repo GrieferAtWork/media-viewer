@@ -64,11 +64,13 @@ that follows it are two stages of the same request, and the UI must see both,
 never the second stepping over the first. If the UI is slow to harvest, the
 oldest stage is dropped.
 
-Ownership: `publish_stage` moves the stage's `pixels`, `path`, `error`, `ctx` and
-`keep_frames` into the queue. `loader_take_stage` moves them out;
-`media_apply_stage` steals the pixels into the media item, and for an animation
-`anim_open` takes the context (`doc/anim.md`). A stage that is never taken is
-released by `loader_clear_stage` (dropped stages, shutdown).
+Ownership: `publish_stage` moves the stage's `pixels`, `path`, `error`, `text`
+(`TextDoc`: heap bytes plus their count),
+`ctx` and `keep_frames` into the queue. `loader_take_stage` moves them out;
+`media_apply_stage` steals the pixels into the media item and a text media's
+`text` into the pane (`doc/textview.md`), and for an animation `anim_open` takes
+the context (`doc/anim.md`). A stage that is never taken is released by
+`loader_clear_stage` (dropped stages, shutdown).
 
 `loader_decode_now(path, &stage)` runs the same lifecycle on the calling thread
 with no queue and no cancellation; `media_load()` uses it.

@@ -9,7 +9,7 @@ SCI_* messages sent to the editor's direct function.
 #include <stdio.h>
 #include <string.h>
 
-#include "Scintilla.h"
+#include "../../external/scintilla/include/Scintilla.h"
 
 #define BAR_HEIGHT 40
 #define BTN_EXIT   1001

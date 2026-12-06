@@ -1,0 +1,245 @@
+#include "definc.h"
+//
+
+#include "textview.h"
+
+#include <windows.h>
+#include <string.h>
+
+#include "../external/scintilla/include/Scintilla.h"
+
+#include "window.h"
+#include "config.h"
+#include "util.h"
+
+/* --------------------------------------------------------------------------
+    The pane is one child window. Everything the application needs from
+    Scintilla goes through its direct function, so no message has to travel
+    through the window's message queue.
+
+    | what is set                    | where it comes from                |
+    |--------------------------------|--------------------------------------|
+    | font, size, text/pane colours  | config                             |
+    | word wrap, LF endings, tab     | fixed: a viewer shows, not edits   |
+    | read-only, caret line, number  | fixed: the documented text view    |
+    | margin                         | margin width grows with the line   |
+    |                                | count                              |
+    -------------------------------------------------------------------------- */
+
+static HWND        g_edit      = NULL;
+static SciFnDirect g_fn        = NULL;
+static sptr_t      g_ptr       = 0;
+static bool        g_classes   = false;
+static bool        g_has_text  = false;
+static bool        g_visible   = false;
+
+static sptr_t sci(unsigned int msg, uptr_t w, sptr_t l)
+{
+    if (!g_fn) return 0;
+    return g_fn(g_ptr, msg, w, l);
+}
+
+/* ------------------------------------------------------- the document ------- */
+
+static int line_count_digits(int lines)
+{
+    int digits = 1;
+    while (lines >= 10) { lines /= 10; ++digits; }
+    return digits;
+}
+
+static unsigned char highlight_channel(unsigned char v)
+{
+    /* A caret-line colour that differs from the pane background whatever the
+       theme is: dark backgrounds get lighter, light ones darker. */
+    return v > 128 ? (unsigned char)(v - 24) : (unsigned char)(v + 24);
+}
+
+static void apply_style(void)
+{
+    const Config* c = config();
+    int font_px = dpi_scale(c->font_size, window_dpi());
+
+    COLORREF bg = RGB(c->display_bg[0], c->display_bg[1], c->display_bg[2]);
+    COLORREF fg = RGB(c->text_fg[0],    c->text_fg[1],    c->text_fg[2]);
+    COLORREF hl = RGB(highlight_channel(c->display_bg[0]),
+                      highlight_channel(c->display_bg[1]),
+                      highlight_channel(c->display_bg[2]));
+
+    sci(SCI_SETCODEPAGE, SC_CP_UTF8, 0);
+    sci(SCI_SETREADONLY, 1, 0);
+
+    sci(SCI_SETEOLMODE, SC_EOL_LF, 0);
+    sci(SCI_SETWRAPMODE, SC_WRAP_WORD, 0);
+    sci(SCI_SETTABWIDTH, 4, 0);
+
+    const char* font = (c->font_name && c->font_name[0]) ? c->font_name : "Consolas";
+    sci(SCI_STYLESETFONT, 0, (sptr_t)(intptr_t) font);
+    sci(SCI_STYLESETSIZE, 0, font_px);
+    sci(SCI_STYLESETFORE, 0, fg);
+    sci(SCI_STYLESETBACK, 0, bg);
+    sci(SCI_STYLESETBACK, STYLE_DEFAULT, bg);
+
+    sci(SCI_SETSELBACK, 1, hl);
+
+    sci(SCI_SETCARETLINEVISIBLE, 1, 0);
+    sci(SCI_SETCARETLINEVISIBLEALWAYS, 1, 0);
+    sci(SCI_SETCARETSTYLE, CARETSTYLE_LINE, 0);
+    sci(SCI_SETCARETWIDTH, 1, 0);
+    sci(SCI_SETCARETPERIOD, 0, 0);
+    sci(SCI_SETELEMENTCOLOUR, SC_ELEMENT_CARET_LINE_BACK, hl);
+
+    sci(SCI_SETMARGINLEFT, 0, 0);
+    sci(SCI_SETMARGINRIGHT, 0, 0);
+    sci(SCI_SETMARGINTYPEN, 0, SC_MARGIN_NUMBER);
+}
+
+static void set_number_margin(void)
+{
+    int font_px = dpi_scale(config()->font_size, window_dpi());
+    int width = line_count_digits((int)sci(SCI_GETLINECOUNT, 0, 0)) * (font_px * 3 / 5) + 6;
+    sci(SCI_SETMARGINWIDTHN, 0, width);
+}
+
+static bool pane_create(void)
+{
+    HWND parent = window_handle();
+    if (!parent) return false;
+    if (g_edit && IsWindow(g_edit)) return true;
+
+    if (!g_classes) {
+        if (!Scintilla_RegisterClasses(GetModuleHandle(NULL))) {
+            util_set_error("Scintilla could not register its window classes");
+            return false;
+        }
+        g_classes = true;
+    }
+
+    g_edit = CreateWindowExW(0, L"Scintilla", L"", WS_CHILD, 0, 0, 1, 1,
+                             parent, NULL, NULL, NULL);
+    if (!g_edit) {
+        util_set_error("could not create the text pane");
+        return false;
+    }
+
+    g_fn  = (SciFnDirect)(intptr_t)SendMessageW(g_edit, SCI_GETDIRECTFUNCTION, 0, 0);
+    g_ptr = (sptr_t)(intptr_t)SendMessageW(g_edit, SCI_GETDIRECTPOINTER, 0, 0);
+    if (!g_fn || !g_ptr) {
+        util_set_error("the text pane did not answer its direct function");
+        DestroyWindow(g_edit);
+        g_edit = NULL;
+        return false;
+    }
+
+    g_has_text = false;
+    return true;
+}
+
+bool textview_set_text(const TextDoc* doc)
+{
+    if (!pane_create()) return false;
+
+    apply_style();
+
+    /* ADDTEXT takes a byte count, so NUL bytes inside the document survive;
+       the document is locked while the user reads it, so unlock it for the
+       insert and lock it again afterwards. */
+    size_t len = doc ? doc->len : 0;
+
+    sci(SCI_SETREADONLY, 0, 0);
+    sci(SCI_CLEARALL, 0, 0);
+    if (len > 0) sci(SCI_ADDTEXT, (uptr_t)len, (sptr_t)(intptr_t) doc->data);
+    sci(SCI_SETREADONLY, 1, 0);
+
+    if ((size_t)sci(SCI_GETLENGTH, 0, 0) != len) {
+        util_set_error("the text pane could not hold the document");
+        return false;
+    }
+
+    sci(SCI_SETSAVEPOINT, 0, 0);
+    set_number_margin();
+
+    g_has_text = true;
+    return true;
+}
+
+bool textview_has_document(void)
+{
+    return g_edit && IsWindow(g_edit) && g_has_text;
+}
+
+void textview_layout(int x, int y, int w, int h)
+{
+    if (!g_edit || !IsWindow(g_edit) || !g_has_text) { textview_hide(); return; }
+    if (w < 1) w = 1;
+    if (h < 1) h = 1;
+
+    if (!g_visible) { ShowWindow(g_edit, SW_SHOW); g_visible = true; }
+    MoveWindow(g_edit, x, y, w, h, TRUE);
+}
+
+void textview_hide(void)
+{
+    if (!g_edit || !IsWindow(g_edit)) return;
+    if (GetFocus() == g_edit) SetFocus(window_handle());
+    if (g_visible) { ShowWindow(g_edit, SW_HIDE); g_visible = false; }
+}
+
+bool textview_is_showing(void)
+{
+    return g_edit && IsWindow(g_edit) && g_has_text && g_visible;
+}
+
+bool textview_is_focused(void)
+{
+    return g_edit && IsWindow(g_edit) && GetFocus() == g_edit;
+}
+
+void textview_shutdown(void)
+{
+    if (g_edit && IsWindow(g_edit)) DestroyWindow(g_edit);
+    g_edit = NULL;
+    g_fn   = NULL;
+    g_ptr  = 0;
+    g_has_text = false;
+    g_visible  = false;
+
+    if (g_classes) {
+        Scintilla_ReleaseResources();
+        g_classes = false;
+    }
+}
+
+/* -------------------------------------------------- self-test observables ---- */
+
+HWND test_textview_handle(void) { return g_edit; }
+
+int test_textview_line_count(void)        { return (int)sci(SCI_GETLINECOUNT, 0, 0); }
+int test_textview_number_margin(void)     { return (int)sci(SCI_GETMARGINWIDTHN, 0, 0); }
+
+void test_textview_focus(void)
+{
+    if (g_edit && IsWindow(g_edit)) SetFocus(g_edit);
+}
+
+void test_textview_clear_focus(void)
+{
+    HWND parent = window_handle();
+    if (parent) SetFocus(parent);
+}
+
+TextDoc test_textview_text(void)
+{
+    TextDoc doc;
+    doc.data = NULL;
+    doc.len  = 0;
+
+    size_t len = (size_t)sci(SCI_GETLENGTH, 0, 0);
+    doc.data = heap_alloc(len + 1);
+    if (!doc.data) return doc;
+
+    if (len > 0) sci(SCI_GETTEXT, (uptr_t)len, (sptr_t)(intptr_t) doc.data);
+    doc.data[len] = 0;
+    doc.len = len;
+    return doc;
+}

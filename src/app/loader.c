@@ -12,6 +12,7 @@
 #include "dec_jpeg.h"
 #include "dec_gif.h"
 #include "dec_svg.h"
+#include "dec_txt.h"
 
 /* --------------------------------------------------------------------------
    One struct per handler. This table is the whole loader: routing, the "which
@@ -24,39 +25,39 @@
    -------------------------------------------------------------------------- */
 
 static const Loader g_loaders[] = {
-    /* name        kind        formats              open          load          first         next  seek  raster close */
+    /* name        kind        formats              open          load          first         next  seek  raster text  close */
     { "stb bmp",   KIND_IMAGE, { FMT_BMP,  FMT_UNKNOWN },
-      dec_stb_open, dec_stb_load, dec_stb_first, NULL, NULL, NULL, dec_stb_close },
+      dec_stb_open, dec_stb_load, dec_stb_first, NULL, NULL, NULL, NULL, dec_stb_close },
 
     { "libjpeg jpg", KIND_IMAGE, { FMT_JPG,  FMT_UNKNOWN },
-      dec_jpeg_open, dec_jpeg_load, dec_jpeg_first, NULL, NULL, NULL, dec_jpeg_close },
+      dec_jpeg_open, dec_jpeg_load, dec_jpeg_first, NULL, NULL, NULL, NULL, dec_jpeg_close },
 
     { "stb tga",   KIND_IMAGE, { FMT_TGA,  FMT_UNKNOWN },
-      dec_stb_open, dec_stb_load, dec_stb_first, NULL, NULL, NULL, dec_stb_close },
+      dec_stb_open, dec_stb_load, dec_stb_first, NULL, NULL, NULL, NULL, dec_stb_close },
 
     { "stb psd",   KIND_IMAGE, { FMT_PSD,  FMT_UNKNOWN },
-      dec_stb_open, dec_stb_load, dec_stb_first, NULL, NULL, NULL, dec_stb_close },
+      dec_stb_open, dec_stb_load, dec_stb_first, NULL, NULL, NULL, NULL, dec_stb_close },
 
     { "stb ppm",   KIND_IMAGE, { FMT_PPM,  FMT_UNKNOWN },
-      dec_stb_open, dec_stb_load, dec_stb_first, NULL, NULL, NULL, dec_stb_close },
+      dec_stb_open, dec_stb_load, dec_stb_first, NULL, NULL, NULL, NULL, dec_stb_close },
 
     { "stb pgm",   KIND_IMAGE, { FMT_PGM,  FMT_UNKNOWN },
-      dec_stb_open, dec_stb_load, dec_stb_first, NULL, NULL, NULL, dec_stb_close },
+      dec_stb_open, dec_stb_load, dec_stb_first, NULL, NULL, NULL, NULL, dec_stb_close },
 
     { "libpng",    KIND_IMAGE, { FMT_PNG,  FMT_UNKNOWN },
-      dec_png_open, dec_png_load, dec_png_first, dec_png_next, dec_png_seek, NULL, dec_png_close },
+      dec_png_open, dec_png_load, dec_png_first, dec_png_next, dec_png_seek, NULL, NULL, dec_png_close },
 
     { "gif",       KIND_IMAGE, { FMT_GIF,  FMT_UNKNOWN },
-      dec_gif_open, NULL, dec_gif_first, dec_gif_next, dec_gif_seek, NULL, dec_gif_close },
+      dec_gif_open, NULL, dec_gif_first, dec_gif_next, dec_gif_seek, NULL, NULL, dec_gif_close },
 
     { "nanosvg",   KIND_IMAGE, { FMT_SVG,  FMT_UNKNOWN },
-      dec_svg_open, NULL, NULL, NULL, NULL, dec_svg_raster, dec_svg_close },
+      dec_svg_open, NULL, NULL, NULL, NULL, dec_svg_raster, NULL, dec_svg_close },
+
+    { "scintilla", KIND_TEXT,  { FMT_TXT,  FMT_UNKNOWN },
+      NULL, NULL, NULL, NULL, NULL, NULL, dec_txt_read, NULL },
 
     { "ffmpeg",    KIND_VIDEO, { FMT_MP4, FMT_MKV, FMT_AVI, FMT_FLV, FMT_UNKNOWN },
-      NULL, NULL, NULL, NULL, NULL, NULL, NULL },
-
-    { "gdi textbox", KIND_TEXT, { FMT_TXT, FMT_UNKNOWN },
-      NULL, NULL, NULL, NULL, NULL, NULL, NULL }
+      NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL }
 };
 
 static const int g_loader_count = (int)(sizeof(g_loaders) / sizeof(g_loaders[0]));
@@ -77,9 +78,11 @@ const Loader* loader_find_format(MediaFormat fmt)
 
 bool loader_is_animated(const Loader* l) { return l && l->next; }
 
+bool loader_is_text(const Loader* l) { return l && l->text; }
+
 bool loader_decoder_ready(const Loader* l)
 {
-    return l && l->open && l->close && (l->first || l->raster);
+    return l && (l->text || (l->open && l->close && (l->first || l->raster)));
 }
 
 bool loader_hand_over_frame(Image* out, Image* frame0, bool last_call, bool streaming)

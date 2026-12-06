@@ -549,6 +549,9 @@ static void t3_6_registry_routing(void)
         }
     }
 
+    expect(loader_is_text(loader_find_format(FMT_TXT)),
+           "txt is not routed to a text handler");
+
     expect(loader_find_format(FMT_UNKNOWN) == NULL,
            "unknown formats are routed to a handler");
 
@@ -627,9 +630,9 @@ static void t3_7_handler_capabilities(void)
            "the nanosvg handler declares a frame path");
     expect(svg && svg->raster != NULL, "the nanosvg handler has no raster entry");
 
-    /* Registered but not yet decoded: video and text. */
+    /* Registered but not yet decoded: video. */
     static const MediaFormat unwired[] = {
-        FMT_MP4, FMT_MKV, FMT_AVI, FMT_FLV, FMT_TXT
+        FMT_MP4, FMT_MKV, FMT_AVI, FMT_FLV
     };
     for (int i = 0; i < (int)(sizeof(unwired) / sizeof(unwired[0])); ++i) {
         const Loader* l = loader_find_format(unwired[i]);
@@ -644,8 +647,12 @@ static void t3_7_handler_capabilities(void)
         }
     }
 
+    /* Text has no stream context: its handler carries only the text entry point. */
     const Loader* txt = loader_find_format(FMT_TXT);
-    expect(txt && txt->kind == KIND_TEXT, "the text handler has the wrong kind");
+    expect(txt && txt->text, "the txt handler has no text entry point");
+    expect(txt && !txt->open && !txt->close && !txt->first && !txt->raster,
+           "the txt handler declares a decoder it does not have");
+    expect(loader_decoder_ready(txt), "txt is not reported as decodable");
 }
 
 /* --------------------------------------------------- T3.8 real fixture files */

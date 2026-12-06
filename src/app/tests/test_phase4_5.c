@@ -605,7 +605,7 @@ static void seq_close(LoaderCtx* ctx_)
 
 static const Loader g_seq_loader = {
     "sequence", KIND_IMAGE, { FMT_UNKNOWN },
-    seq_open, seq_load, seq_first, seq_next, seq_seek, seq_raster, seq_close
+    seq_open, seq_load, seq_first, seq_next, seq_seek, seq_raster, NULL, seq_close
 };
 
 static void t4_21_a_frame_sequence_ends_with_load_end(void)
@@ -763,19 +763,19 @@ static void t4_23_capabilities_are_the_declared_entry_points(void)
 {
     static const Loader still_loader = {
         "still", KIND_IMAGE, { FMT_UNKNOWN },
-        seq_open, seq_load, seq_first, NULL, NULL, NULL, seq_close
+        seq_open, seq_load, seq_first, NULL, NULL, NULL, NULL, seq_close
     };
     static const Loader vector_loader = {
         "vector", KIND_IMAGE, { FMT_UNKNOWN },
-        seq_open, NULL, NULL, NULL, NULL, seq_raster, seq_close
+        seq_open, NULL, NULL, NULL, NULL, seq_raster, NULL, seq_close
     };
     static const Loader walker_loader = {
         "walker", KIND_IMAGE, { FMT_UNKNOWN },
-        seq_open, NULL, NULL, seq_next, NULL, NULL, seq_close
+        seq_open, NULL, NULL, seq_next, NULL, NULL, NULL, seq_close
     };
     static const Loader empty_loader = {
         "unwired", KIND_VIDEO, { FMT_UNKNOWN },
-        NULL, NULL, NULL, NULL, NULL, NULL, NULL
+        NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL
     };
 
     expect(!loader_is_animated(&still_loader), "a handler without `next` is animated");

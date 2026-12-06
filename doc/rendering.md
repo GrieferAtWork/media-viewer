@@ -218,7 +218,8 @@ control of a closed window returns false.
 whole config binding table (`bind-prev`, `bind-zoom-in`, ...) and runs every
 command whose trigger matches; `WM_KEYUP` clears the modifier bits tracked from
 `VK_CONTROL`/`VK_SHIFT`/`VK_MENU` (in the GUI `GetAsyncKeyState` supplies them
-instead). Mouse gestures go through the same table: a left release, a
+instead). Neither reaches `input_handle_key*` while the text pane holds focus -
+`textview_is_focused()` (`doc/textview.md`) - so the caret keeps the arrow keys. Mouse gestures go through the same table: a left release, a
 double-click, and the press - or double-click - of the right, middle or X button
 (`WM_XBUTTONDOWN`, `HIWORD(wParam)` = `XBUTTON1` for back, `XBUTTON2` for
 forward) each map to a gesture; `gesture_is_on_media()` compares the pointer's y

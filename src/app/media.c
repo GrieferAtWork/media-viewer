@@ -22,6 +22,7 @@
 #include "scale.h"
 #include "media_paint.h"
 #include "anim.h"
+#include "textview.h"
 
 /* --------------------------------------------------------------------------
    One media item at a time: its decoded pixels or the reason it has none.
@@ -38,6 +39,7 @@
    | what is on screen          | how it got there                          |
    |----------------------------|-------------------------------------------|
    | the current item's pixels  | media_poll applied a stage                |
+   | the text pane              | a text stage handed over its document     |
    | an embedded preview        | a preview stage arrived before the media  |
    | "Loading..."               | a decode passed 10 ms and nothing else to |
    |                            | show was already on screen                |
@@ -264,6 +266,7 @@ void media_clear(void)
 {
     ++g_content_gen;
     anim_close();                 /* the playback state owns the frame buffers */
+    textview_hide();              /* a pane belongs to the item that filled it */
     image_free(&g_item);
     image_free(&g_vec_raster);
     if (g_vec_ctx) {
@@ -334,6 +337,16 @@ static void media_apply_stage(MediaStage* s)
     g_format  = s->format;
     g_kind    = s->kind;
     g_loader  = s->loader;
+    if (s->text.data) {
+        if (!textview_set_text(&s->text)) {
+            g_error = heap_format("could not display \"%s\": %s",
+                                  path_basename(g_path), util_last_error());
+        }
+        free(s->text.data);
+        s->text.data = NULL;
+        s->text.len  = 0;
+    }
+
     g_frames  = s->info.frames;
     g_loops   = s->info.loops;
     g_preview = s->is_thumbnail;
@@ -433,7 +446,7 @@ bool media_load(const char* path)
     media_apply_stage(&stage);
     loader_clear_stage(&stage);
 
-    return media_has_pixels() || media_is_vector();
+    return media_has_pixels() || media_is_vector() || media_kind() == KIND_TEXT;
 }
 
 /* -------------------------------------------------------------- the error view */
@@ -822,6 +835,25 @@ bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
         media_scene_reset();
         return composite_vector(dc, dst, world_w, world_h, view_x, view_y,
                                 client_w, client_h, media_bottom, c, loading);
+    }
+
+    /* A text media is the pane: the composite fills the area it sits on and
+       the pane's own pixels come from Scintilla. */
+    if (media_kind() == KIND_TEXT && textview_has_document()) {
+        int vx = (world_w - client_w) / 2;
+        int vy = (world_h - client_h) / 2;
+        *view_x = vx; *view_y = vy;
+        unsigned char* vb = dst + (size_t)vy * (size_t)world_w * 4 + (size_t)vx * 4;
+
+        paint_band(vb, world_w, client_w, media_bottom, client_h, c);
+        paint_area_background(vb, world_w, client_w, area_h, 0, 0, 0, 0, c);
+        textview_layout(0, 0, client_w, area_h);
+
+        if (loading) draw_loading_overlay(dc, client_w, area_h, vx, vy);
+
+        g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
+        hide_open_button();
+        return true;
     }
 
     if (!media_has_pixels()) {

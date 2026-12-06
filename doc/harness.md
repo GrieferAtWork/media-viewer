@@ -71,7 +71,9 @@ soon as the app itself starts calling it.
 | `src/app/tests/test_phase8_gif.c` | Phase 8 (GIF parsing: header geometry, frame index, delays, disposal, transparency, interlacing, streaming) tests |
 | `src/app/tests/test_phase8_apng.c` | Phase 8 (APNG parsing: header counts, frame order and delays, compositing, disposal, blending, interlacing, malformed fcTLs, streaming) tests |
 | `src/app/tests/test_phase9_svg.c` | Phase 9 (SVG: nanosvg parsing, the per-paint raster and its geometry, the single scratch buffer a vector item keeps) tests |
-| `src/app/tests/fixtures.c` | seed-derived media writers + decoder |
+| `src/app/tests/test_phase10.c` | Phase 10 (the Explorer view-order and its seed files) tests |
+| `src/app/tests/test_phase11.c` | Phase 11 (text media: the Scintilla pane, decoding, focus) tests |
+| `src/app/tests/fixtures.c` | seed-derived media writers + decoder; the text fixtures in every encoding the pane reads |
 | `src/app/tests/fixtures_gif.c` | GIF fixture writers, with `src/external/gifcap`'s `jo_gif.c`/`kdtree.c` included as source |
 | `src/app/tests/fixtures_apng.c` | APNG fixture writers through libpng's APNG writer |
 | `src/app/tests/fixtures_svg.c` | SVG fixture writers: the shapes the raster tests read, a viewBox-only file, a truncated one |
@@ -87,8 +89,10 @@ soon as the app itself starts calling it.
 | `src/app/dec_png.c` | libpng decoder for still PNGs and APNG, always 8-bit BGRA (see `doc/decoders.md`) |
 | `src/app/dec_jpeg.c` | libjpeg decoder, always 8-bit BGRA |
 | `src/app/dec_gif.c` | GIF decoder: header-only frame index, LZW, disposal, transparency, interlacing (see `doc/decoders.md`) |
+| `src/app/dec_txt.c` | the text handler: encoding detection and conversion to UTF-8 (see `doc/decoders.md`) |
 | `src/app/media.c` | the current media item: load, composite, error view (see `doc/media.md`) |
 | `src/app/media_paint.c` | the composite's background: bar band, display background beside the media rect, the runs a slid viewport exposes (see `doc/media.md`) |
+| `src/app/textview.c` | the text pane: Scintilla child window, style, layout, focus rule (see `doc/textview.md`) |
 | `src/app/transform.c` | zoom/pan state as exact rationals (see `doc/transform.md`) |
 | `src/app/scale.c` | resampling kernels + media background (see `doc/scale.md`) |
 | `src/app/config.c` | every tunable: defaults, .ini parsing, validation |

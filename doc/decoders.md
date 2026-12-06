@@ -1,4 +1,4 @@
-# Decoders (`src/app/image.c`, `dec_stb.c`, `dec_png.c`, `dec_jpeg.c`, `dec_gif.c`, `dec_svg.c`)
+# Decoders (`src/app/image.c`, `dec_stb.c`, `dec_png.c`, `dec_jpeg.c`, `dec_gif.c`, `dec_svg.c`, `dec_txt.c`)
 
 Every decoder ends in the same shape, so nothing downstream knows or cares which
 format the pixels came from.
@@ -281,6 +281,22 @@ resident grows with the zoom.
 
 `test_svg_raster_alloc_count()` counts the pixel buffers the rasters have allocated;
 `test_svg_last_raster_size()` reports the last request's destination size.
+
+## `dec_txt.c` - text
+
+The text handler has no context: its entry point is `text`, not `open`/`first`/`close`.
+`dec_txt_read(src, out, cancel, cookie)` reads the stream in 4096-byte chunks -
+checking the cancel predicate after each - and produces a `TextDoc`: UTF-8 bytes
+and their count. NUL bytes are part of the text, so the count bounds it.
+
+| step | what happens |
+|---|---|
+| encoding | a BOM decides: `00 00 FE FF` UTF-32 BE, `FF FE 00 00` UTF-32 LE, `EF BB BF` UTF-8, `FF FE` UTF-16 LE, `FE FF` UTF-16 BE |
+| no BOM | every byte of a phase being zero says UTF-32 (three of four) or UTF-16 (every second one); bytes that form valid UTF-8 stay UTF-8; everything else is CP1252 |
+| conversion | code points are decoded and re-encoded by hand: UTF-16 pairs surrogates, UTF-32 rejects values above `0x10FFFF` and lone surrogates, CP1252 maps `0x80-0x9F` through a table (`0xA0-0xFF` are Latin-1, the five undefined entries keep their own value). A sequence its encoding cannot express becomes U+FFFD |
+| line endings | CR and CRLF become LF; a leading U+FEFF is dropped |
+
+`test_textview_text()` reads the pane's document back as a `TextDoc`.
 
 ## Embedded previews
 

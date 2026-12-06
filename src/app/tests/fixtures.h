@@ -80,6 +80,12 @@ unsigned int fixture_png16_sample(unsigned int seed, int x, int y, int channel);
 bool fixture_write_raw (const char* name, const void* data, size_t len);
 bool fixture_replace_open(const char* name, const void* data, size_t len); /* shares read access: usable while a decoder holds the file */
 bool fixture_write_txt (const char* name, const char* utf8_text);
+
+/* The same text in one of the encodings the text pane reads: UTF-16 and
+   UTF-32 in either endianness, and CP1252. */
+bool fixture_write_txt_utf16 (const char* name, const wchar_t* wide, size_t count, bool big_endian);
+bool fixture_write_txt_utf32 (const char* name, const wchar_t* wide, size_t count, bool big_endian);
+bool fixture_write_txt_cp1252(const char* name, const wchar_t* wide, size_t count);
 bool fixture_write_svg (const char* name, int w, int h);
 
 /* Decode any fixture back to RGBA (heap-allocated; caller frees). */

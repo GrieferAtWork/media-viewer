@@ -41,6 +41,10 @@ set OUTDIR=%ROOT%\out
 set PNGLIB=%ROOT%\src\external\libpng\lib
 set JPEGLIB=%ROOT%\src\external\libjpeg-turbo\lib
 set FF=%ROOT%\src\external\FFmpeg
+set SCILIB=%ROOT%\src\external\scintilla\lib\scintilla.lib
+
+rem The text pane needs Scintilla: build the static library if it is not there.
+if not exist "%SCILIB%" call "%ROOT%\src\external\scintilla\build.bat"
 
 if not exist "%OBJROOT%" mkdir "%OBJROOT%"
 if not exist "%OUTDIR%" mkdir "%OUTDIR%"
@@ -73,8 +77,8 @@ if errorlevel 1 (
     exit /b 1
 )
 
-set CLFLAGS=/nologo /W3 /TC /c /O2 /Zi /D_CRT_SECURE_NO_WARNINGS
-if %DBG% equ 1 set CLFLAGS=/nologo /W3 /TC /c /Zi /D_CRT_SECURE_NO_WARNINGS /MTd /D_DEBUG
+set CLFLAGS=/nologo /W3 /TC /c /O2 /Zi /utf-8 /D_CRT_SECURE_NO_WARNINGS
+if %DBG% equ 1 set CLFLAGS=/nologo /W3 /TC /c /Zi /utf-8 /D_CRT_SECURE_NO_WARNINGS /MTd /D_DEBUG
 set SRCCOUNT=0
 set OBJLIST=
 set COMPILED=0
@@ -206,18 +210,21 @@ rem so the harness output lands in that prompt and nothing else is created.
 rem ---------------------------------------------------------------------------
 echo [link] !EXE! ^(from !SRCCOUNT! translation unit^(s^)^)
 rem The pre-built libpng/zlib/libjpeg-turbo .libs were built against the static
-rem release CRT (they carry "/DEFAULTLIB:LIBCMT"). The debug binary uses the
-rem static debug CRT (/MTd -> LIBCMTD), so ignoring the release defaultlib keeps
-rem one CRT and silences LNK4098.
+rem release CRT (they carry "/DEFAULTLIB:LIBCMT"), and scintilla.lib against the
+rem dynamic one ("/DEFAULTLIB:MSVCRT"). The debug binary uses the static debug CRT
+rem (/MTd -> LIBCMTD), so ignoring those defaultlibs keeps one CRT and silences
+rem LNK4098.
 set LINKNODEFAULT=
-if %DBG% equ 1 set LINKNODEFAULT=/NODEFAULTLIB:LIBCMT
+if %DBG% equ 1 set LINKNODEFAULT=/NODEFAULTLIB:LIBCMT /NODEFAULTLIB:MSVCRT
 set LINKCRT=
 if %DBG% equ 1 set LINKCRT=/MTd
 cl /nologo /W3 /Zi !LINKCRT! /Fe"!EXE!" !OBJLIST! "!RESFILE!" ^
    /link /DEBUG /INCREMENTAL:NO /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup !LINKNODEFAULT! ^
    user32.lib gdi32.lib kernel32.lib shell32.lib ole32.lib comdlg32.lib uxtheme.lib hid.lib ^
+   imm32.lib oleaut32.lib advapi32.lib ^
    "%PNGLIB%\libpng.lib" "%PNGLIB%\zlib.lib" ^
-   "%JPEGLIB%\jpeg-static.lib"
+   "%JPEGLIB%\jpeg-static.lib" ^
+   "%SCILIB%"
 if errorlevel 1 (
     echo [error] link failed
     exit /b 1

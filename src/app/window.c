@@ -4,6 +4,7 @@
 #include "window.h"
 #include "render.h"
 #include "media.h"
+#include "textview.h"
 #include "ui_bar.h"
 #include "ui_menu.h"
 #include "input.h"
@@ -314,11 +315,13 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
 
         case WM_KEYDOWN:
-            input_handle_key((int)wp);
+            /* A focused text pane takes the keystroke itself: the application
+               does not see it, so navigation never fights the caret. */
+            if (!textview_is_focused()) input_handle_key((int)wp);
             return 0;
 
         case WM_KEYUP:
-            input_handle_key_release((int)wp);
+            if (!textview_is_focused()) input_handle_key_release((int)wp);
             return 0;
 
         case WM_COMMAND:

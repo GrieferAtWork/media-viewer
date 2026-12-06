@@ -16,7 +16,6 @@ set ROOT=%~dp0..\..\..
 for %%i in ("%ROOT%") do set ROOT=%%~fi
 set BIN=%ROOT%\tools\scintilla-smoketest
 set OBJ=%ROOT%\build\tools\scintilla-smoketest
-set SCIINC=%ROOT%\src\external\scintilla\include
 set SCILIB=%ROOT%\src\external\scintilla\lib\scintilla.lib
 
 if not exist "%SCILIB%" (
@@ -38,7 +37,7 @@ if errorlevel 1 (
 )
 
 cl /nologo /W3 /TC /utf-8 /D_CRT_SECURE_NO_WARNINGS /Zi ^
-   /I"%SCIINC%" /Fo"%OBJ%\scintilla_smoketest.obj" /Fd"%OBJ%\scintilla_smoketest.pdb" ^
+   /Fo"%OBJ%\scintilla_smoketest.obj" /Fd"%OBJ%\scintilla_smoketest.pdb" ^
    "%~dp0scintilla_smoketest.c" /Fe"%BIN%\scintilla-smoketest.exe" ^
    /link /DEBUG /INCREMENTAL:NO /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup ^
    "%SCILIB%" kernel32.lib user32.lib gdi32.lib imm32.lib ole32.lib oleaut32.lib advapi32.lib
