@@ -55,6 +55,7 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 | `src/app/tests/test_phase6_refine.c` | Phase 6 (the nearest-first paint, the row-by-row refinement, the destination-cell cache) tests |
 | `src/app/tests/test_phase7.c` | Phase 7 (which controls the bar has, when they are enabled, how they are laid out) tests |
 | `src/app/tests/test_phase7_input.c` | Phase 7 (clicks, the double-click, the band, the seek/volume bars, the play state, the two-finger touchpad maths) tests |
+| `src/app/tests/test_phase7_menu.c` | Phase 7 (the right-click menu: its entries, which are greyed, what invoking one does) tests |
 | `src/app/tests/test_phase7_icons.c` | Phase 7 (the embedded command glyphs: size, ink, blending) tests |
 | `src/app/tests/test_phase8_play.c` | Phase 8 (animation playback: frame count, clock ticks, pause, looping, streamed residency, first-frame event, seek bar, transparency, non-seekable handles, pipe-fed stb decoding, autoplay, animated-vs-still) tests |
 | `src/app/tests/test_phase8_gif.c` | Phase 8 (GIF parsing: header geometry, frame index, delays, disposal, transparency, interlacing, streaming) tests |
@@ -84,7 +85,7 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 | `src/app/icons.c` | command glyphs: resource lookup, masks, alpha blending (see `doc/icons.md`) |
 | `src/app/input.c` | command table + injected key/click dispatch |
 | `src/app/clock.c` | media clock: created only while something plays, advanced by `SetTimer` in the GUI and by `clock_advance(ms)` in tests |
-| `src/app/stubs.c` | side-effect stubs (open-externally, explorer, audio) |
+| `src/app/stubs.c` | side-effect stubs (open-externally, explorer, clipboard, audio) |
 
 Artifacts: `build\selftest\` (fixtures in `build\selftest\media\`, see
 `doc/media-fixtures.md`, failure dumps as `fail-<ID>.png`).

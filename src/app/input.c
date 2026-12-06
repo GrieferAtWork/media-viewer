@@ -111,6 +111,14 @@ void input_execute_command(Command cmd)
             if (path && path[0]) open_externally(path);
             break;
         }
+        case CMD_COPY_FILENAME: {
+            const char* path = media_current_path();
+            if (path && path[0]) {
+                char* abs = heap_absolute_path(path);
+                if (abs) { copy_to_clipboard(abs); free(abs); }
+            }
+            break;
+        }
         case CMD_PLAY_PAUSE:
             ui_bar_toggle_play_pause();
             break;

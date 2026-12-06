@@ -250,6 +250,40 @@ char* heap_module_dir_dbg(LEAK_DBG_PARAMS)
     }
 }
 
+/* The path as the OS sees it: relative paths resolved against the current
+   directory, separators normalised. Heap-allocated UTF-8. */
+char* heap_absolute_path_dbg(const char* path LEAK_DBG__PARAMS)
+{
+    if (!path || !path[0]) return heap_strdup_dbg("" LEAK_DBG__ARGS);
+
+    wchar_t* wide = wide_from_utf8_dbg(path LEAK_DBG__ARGS);
+    if (!wide) return NULL;
+
+    size_t cap = wcslen(wide) + 1;
+    for (;;) {
+        wchar_t* out = (wchar_t*)dbg_malloc((cap + 1) * sizeof(wchar_t),
+                                           LEAK_DBG_GETFILE(), LEAK_DBG_GETLINE());
+        if (!out) { free(wide); return NULL; }
+
+        DWORD n = GetFullPathNameW(wide, (DWORD)cap, out, NULL);
+        if (n > 0 && n < cap) {
+            char* result = heap_dup_w_dbg(out LEAK_DBG__ARGS);
+            free(out);
+            free(wide);
+            return result;
+        }
+
+        free(out);
+        if (n == 0) {
+            free(wide);
+            util_set_error("could not resolve '%s' (error %lu)",
+                           path_basename(path), (unsigned long)GetLastError());
+            return NULL;
+        }
+        cap = n + 1;
+    }
+}
+
 /* Reads at most max_bytes from the start of a file. An empty file is a
    successful read that yields "". */
 static char* read_file_bounded_dbg(const char* path, size_t max_bytes,

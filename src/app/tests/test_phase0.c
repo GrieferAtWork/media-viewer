@@ -585,6 +585,12 @@ static void t0_8_clock_and_stubs(void)
            "show_in_explorer recorded '%s'",
            test_last_explorer() ? test_last_explorer() : "(null)");
 
+    copy_to_clipboard("C:\\selftest\\sample.jpg");
+    expect(test_last_clipboard() != NULL &&
+           strcmp(test_last_clipboard(), "C:\\selftest\\sample.jpg") == 0,
+           "copy_to_clipboard recorded '%s'",
+           test_last_clipboard() ? test_last_clipboard() : "(null)");
+
     short pcm[4] = { 100, -32768, 5, 7 };
     long before = test_audio_sample_count();
     audio_sink_write(pcm, 4);

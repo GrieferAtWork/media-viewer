@@ -6,11 +6,13 @@
 #include <windows.h>
 #include <shellapi.h>
 #include <stdlib.h>
+#include <string.h>
 #include "util.h"
 
 static bool   g_selftest = false;
 static char*  g_last_open = NULL;
 static char*  g_last_explorer = NULL;
+static char*  g_last_clipboard = NULL;
 static long   g_audio_samples = 0;
 static int    g_audio_peak = 0;
 
@@ -48,6 +50,58 @@ void show_in_explorer(const char* folder)
     if (folder) shell_open(folder);
 }
 
+/* The clipboard holds UTF-16: the text is widened, emptied into a movable
+   global block and handed to CF_UNICODETEXT. */
+void copy_to_clipboard(const char* text)
+{
+    if (!text) return;
+
+    if (g_selftest) {
+        free(g_last_clipboard);
+        g_last_clipboard = heap_strdup(text);
+        return;
+    }
+
+    wchar_t* wide = wide_from_utf8(text);
+    if (!wide) {
+        util_set_error("the clipboard text is not valid UTF-8");
+        return;
+    }
+
+    if (!OpenClipboard(NULL)) {
+        free(wide);
+        util_set_error("could not open the clipboard (error %lu)",
+                       (unsigned long)GetLastError());
+        return;
+    }
+
+    size_t  bytes = (wcslen(wide) + 1) * sizeof(wchar_t);
+    HGLOBAL hmem  = GlobalAlloc(GMEM_MOVEABLE, bytes);
+    if (!hmem) {
+        CloseClipboard();
+        free(wide);
+        util_set_error("out of memory for the clipboard text");
+        return;
+    }
+
+    void* block = GlobalLock(hmem);
+    if (block) memcpy(block, wide, bytes);
+    GlobalUnlock(hmem);
+    free(wide);
+
+    /* SetClipboardData takes ownership of the block; it is freed only when
+       the write failed. */
+    if (!block || !SetClipboardData(CF_UNICODETEXT, hmem)) {
+        GlobalFree(hmem);
+        CloseClipboard();
+        util_set_error("could not write to the clipboard (error %lu)",
+                       (unsigned long)GetLastError());
+        return;
+    }
+
+    CloseClipboard();
+}
+
 /* Null audio sink: the decode/resample path still runs, nothing is played. */
 void audio_sink_write(const short* pcm, int sample_count)
 {
@@ -61,6 +115,7 @@ void audio_sink_write(const short* pcm, int sample_count)
 
 const char* test_last_open(void)     { return g_last_open; }
 const char* test_last_explorer(void) { return g_last_explorer; }
+const char* test_last_clipboard(void){ return g_last_clipboard; }
 long        test_audio_sample_count(void) { return g_audio_samples; }
 int         test_audio_peak(void)    { return g_audio_peak; }
 
@@ -68,8 +123,10 @@ void stubs_shutdown(void)
 {
     free(g_last_open);
     free(g_last_explorer);
+    free(g_last_clipboard);
     g_last_open     = NULL;
     g_last_explorer = NULL;
+    g_last_clipboard = NULL;
     g_audio_samples = 0;
     g_audio_peak    = 0;
 }

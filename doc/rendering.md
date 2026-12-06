@@ -145,7 +145,7 @@ is never cleared before its face lands.
 | `SLOT_SEEK` | horizontal track bar | seek position |
 | `SLOT_ZOOMFIT` | button, labelled "Auto-fit", "Fit", "Fill", "100%" or the current percentage | `CMD_ZOOM_CYCLE` |
 | `SLOT_ZOOMIN` / `SLOT_ZOOMOUT` | buttons "+"/"-" | `CMD_ZOOM_IN` / `CMD_ZOOM_OUT` |
-| `SLOT_VOLUME` | horizontal track bar | volume percent; `CMD_VOLUME_UP` / `CMD_VOLUME_DOWN` / `CMD_VOLUME_MUTE` step it |
+| `SLOT_VOLUME` | horizontal track bar | the volume level; `CMD_VOLUME_UP` / `CMD_VOLUME_DOWN` step it, `CMD_VOLUME_MUTE` silences it without moving it |
 
 The `WM_COMMAND` id of a control is `UI_BAR_CONTROL_ID(slot)`, i.e. `slot + 1`.
 
@@ -201,8 +201,10 @@ clamped to their range; a reversed range is normalised to min..max. The seek ran
 is `0..frames-1`, set when an animated item is opened,
 and `ui_bar_set_seek()` mirrors a frame change made by clock or keys. Volume has
 discrete actions too: `ui_bar_volume_step(delta)` moves the thumb by
-`UI_BAR_VOLUME_STEP` (10) percent and `ui_bar_toggle_mute()` sets it to 0, or
-back to 100 when it is already 0.
+`UI_BAR_VOLUME_STEP` (10) percent and `ui_bar_toggle_mute()` flips the mute flag.
+Mute is an override, not a level: while it is on, `ui_bar_volume()` and the thumb
+still show the level and `ui_bar_effective_volume()` is 0; setting a level
+(`ui_bar_set_volume`, a thumb drag, a step) clears the override.
 
 Whether a control is shown is its `WS_VISIBLE` **style bit** - `IsWindowVisible()`
 reports false for every child of a window that has never been `ShowWindow`'d, so
@@ -248,17 +250,22 @@ further `WM_INPUT` is queued.
 `ui_menu.c` builds the popup in `Command` order: every command with a binding,
 plus the key-less actions the current media allows - Play/Pause, Previous frame
 and Next frame when it is animated, Volume up/Volume down/Mute when it has an
-audio track, and always "Settings..." and "Open in default program". A command
+audio track, and always "Settings...", "Open in default program" and
+"Copy filename". A command
 that belongs to a dialog that is not open (the rename popup's Confirm/Cancel) has
 no label and never appears. An entry whose action the current state cannot carry - no view-order
 neighbour, no fullscreen to leave, nothing on screen to pan or zoom
 (`media_can_display()`, false for a load that failed as well), pure text where
 zooming means nothing - is `MF_GRAYED`; "Open in default program", "Show in
-Explorer" and "Rename file" are greyed only when there is no file. The
+Explorer", "Rename file" and "Copy filename" are greyed only when there is no
+file. The
 system does not dispatch the click, the entry is painted with ink dimmed towards
 the menu background, and `ui_menu_item_enabled(index)` reports it. Menu item ids
 are `MENU_COMMAND_BASE + Command`, as is the id of the error view's "Open
-Externally" button; a bar control's id is its band slot + 1. In self-test mode the
+Externally" button; a bar control's id is its band slot + 1. "Copy filename"
+writes `heap_absolute_path(media_current_path())` to the clipboard as
+`CF_UNICODETEXT` through `copy_to_clipboard()` (`src/app/stubs.c`), which the
+self-test records instead of performing. In self-test mode the
 popup is not drawn - nothing is on screen - but the menu is still built, and
 `ui_menu_invoke(index)` posts exactly the `WM_COMMAND` a real click would send,
 for a greyed entry nothing at all.

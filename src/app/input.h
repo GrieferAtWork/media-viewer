@@ -60,6 +60,7 @@ typedef enum Command {
 
     /* System */
     CMD_OPEN_EXTERNALLY,       /* the error view's "Open Externally" button */
+    CMD_COPY_FILENAME,         /* the current file's path onto the clipboard */
 
     CMD_COUNT
 } Command;

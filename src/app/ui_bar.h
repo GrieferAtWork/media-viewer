@@ -102,14 +102,19 @@ int  ui_bar_seek_position(void);
    for the length of the drag; TB_ENDTRACK brings the play state back. */
 bool ui_bar_seek_scroll(int request, int position);
 bool ui_bar_volume_scroll(int request, int position);
-void ui_bar_set_volume(int percent);     /* 0..100 */
-int  ui_bar_volume(void);
+void ui_bar_set_volume(int percent);     /* 0..100: the level, mute aside */
+int  ui_bar_volume(void);                /* the level the slider shows     */
 
 /* One Volume up/down action moves the thumb by this many percent. */
 #define UI_BAR_VOLUME_STEP 10
 
 int  ui_bar_volume_step(int delta_percent);  /* +/- one step, clamped to 0..100 */
-int  ui_bar_toggle_mute(void);               /* 0, or back to 100 when already 0 */
+int  ui_bar_toggle_mute(void);               /* the effective volume afterwards */
+
+/* Mute is an override over the level, not a level of its own: the slider keeps
+   showing the unmuted level, and setting a level clears the override. */
+bool ui_bar_volume_muted(void);
+int  ui_bar_effective_volume(void);          /* 0 while muted, the level otherwise */
 
 HWND  ui_bar_control(BarSlot slot);      /* the control of a band slot, or NULL */
 bool  ui_bar_control_shown(BarSlot slot);/* WS_VISIBLE bit of that control      */

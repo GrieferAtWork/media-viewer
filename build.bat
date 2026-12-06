@@ -171,6 +171,8 @@ if %NEED_TOOL% equ 1 (
         echo [error] cmd-icons build failed
         exit /b 1
     )
+    rem A new generator writes new glyphs, so the .ico files are stale too.
+    set NEED_ICONS=1
 )
 if %NEED_ICONS% equ 1 (
     echo [icons] %ICONDIR%

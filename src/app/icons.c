@@ -50,7 +50,8 @@ static const char* g_icon_names[CMD_COUNT] = {
     NULL,                      /* CMD_RENAME_CANCEL     */
     "CMD_SETTINGS",            /* CMD_SETTINGS          */
     NULL,                      /* CMD_SETTINGS_CLOSE    */
-    "CMD_OPEN_EXTERNALLY"      /* CMD_OPEN_EXTERNALLY   */
+    "CMD_OPEN_EXTERNALLY",     /* CMD_OPEN_EXTERNALLY   */
+    "CMD_COPY_FILENAME"        /* CMD_COPY_FILENAME     */
 };
 
 /* LoadResource returns a pointer into the mapped file, valid for the whole

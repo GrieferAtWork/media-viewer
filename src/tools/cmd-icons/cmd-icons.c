@@ -495,6 +495,18 @@ static void icon_open_externally(Glyph* g)
     g_seg(g, 13.4, 3.2, 9.8, 3.2, 1.6);
 }
 
+/* The file and its copy: an outlined sheet behind a solid one whose top-right
+   corner is folded back. */
+static void icon_copy_filename(Glyph* g)
+{
+    g_rect_outline(g, 2.0, 2.2, 8.0, 10.2, 1.2, 1.5);
+
+    static const double copy[] = {
+        6.4, 4.6, 11.6, 4.6, 14.0, 7.0, 14.0, 13.8, 6.4, 13.8
+    };
+    g_poly(g, copy, 5);
+}
+
 typedef struct IconDef {
     const char* name;
     const char* label;
@@ -521,6 +533,7 @@ static void build_voldown(Glyph* g, int d)         { (void)d; icon_volume_down(g
 static void build_volmute(Glyph* g, int d)         { (void)d; icon_volume_mute(g); }
 static void build_settings(Glyph* g, int d)        { (void)d; icon_settings(g); }
 static void build_openext(Glyph* g, int d)         { (void)d; icon_open_externally(g); }
+static void build_copyfilename(Glyph* g, int d)   { (void)d; icon_copy_filename(g); }
 
 /* The file names double as the resource names embedded in image-viewer.exe by
    src/app/res.rc, so each one is "cmd-<command>". */
@@ -546,6 +559,7 @@ static const IconDef ICONS[] = {
     { "cmd-volume-mute",      "Mute / unmute",           0, build_volmute   },
     { "cmd-settings",         "Settings...",             0, build_settings  },
     { "cmd-open-externally",  "Open in default program", 0, build_openext   },
+    { "cmd-copy-filename",    "Copy filename",           0, build_copyfilename },
 };
 
 #define ICON_COUNT ((int)(sizeof(ICONS) / sizeof(ICONS[0])))

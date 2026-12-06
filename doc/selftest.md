@@ -8,7 +8,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | Phase | IDs | What they cover |
 |---|---|---|
 | 0 | T0.1 – T0.9 | the harness itself: negative probe, window/capture, config seam, fixtures, determinism, time budget, input injection, clock and stubs, dynamic buffers |
-| 0 | T0.10 – T0.23 | the utility layer (`src/app/util.c`): buffers, raw heap blocks, string duplication and UTF-8/wide conversion, formatted allocation, path helpers, module directory, file write/read, `file_open_read`, error slots, `dpi_scale`, the wide command line |
+| 0 | T0.10 – T0.24 | the utility layer (`src/app/util.c`): buffers, raw heap blocks, string duplication and UTF-8/wide conversion, formatted allocation, path helpers, module directory, absolute paths, file write/read, `file_open_read`, error slots, `dpi_scale`, the wide command line |
 | 1 | T1.1 – T1.17 | config defaults, `.ini` parsing, clamping, warnings, bindings, remembered geometry, window recreation without leaks, config locking |
 | 2 | T2.1 – T2.16 | window shell: client size, background, flicker-free commit, fullscreen, DPI scaling, bar visibility, status text, closed-window controls |
 | 3 | T3.1 – T3.12 | format detection from headers and extensions, category filtering, loader routing, file names with non-ASCII characters |
@@ -16,7 +16,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | 4.5 | T4.16 – T4.28 | the loader interface: open/load/first/next/seek/raster lifecycle, the thumbnail sink |
 | 5 | T5.1 – T5.13 | asynchronous loading: previews, the "Loading..." overlay, keeping the previous media, cancellation on navigation, reentrancy |
 | 6 | T6.1 – T6.41 | zoom/pan as exact rationals, the resampling kernels, per-kind scale configs, checkerboard, refinement passes, capture/pan behaviour |
-| 7 | T7.1 – T7.51 | the control bar, keyboard/mouse dispatch, the right-click menu and its command glyphs |
+| 7 | T7.1 – T7.53 | the control bar, keyboard/mouse dispatch, the right-click menu and its command glyphs |
 | 8 | T8.1 – T8.58 | GIF and APNG parsing and playback: geometry, frame and loop counts, frame order and delays, compositing, disposal, blending, transparency, interlacing, local palettes, GIF87a, malformed chunks, cancellation, streaming, the clock, seek bar, residency, non-seekable handles |
 
 ## Phase 0 utility tests in detail
@@ -37,6 +37,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T0.21 | `dpi_scale` scales by `logical * dpi / 96` (integer truncation), handles 0 dpi, a negative logical size and a 100000000 x 300 product that would overflow 32 bits |
 | T0.22 | `command_line_split` splits a wide command line into UTF-8 arguments: a quoted name made of non-ASCII code points survives intact and widens back to the same characters |
 | T0.23 | `path_basename` returns the tail after the last `\` or `/` (empty for a trailing separator, `""` for NULL), and that tail is a pointer into the string passed in, not a copy |
+| T0.24 | `heap_absolute_path` returns the path the OS resolves: separators normalised, `..` and `.` collapsed, a relative name anchored at the current directory, `""` for NULL/empty |
 
 ## Phase 7 in detail
 
@@ -52,7 +53,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T7.8 | `never` / `video+animation` / `always` decide the band, and fullscreen turns the master switch off |
 | T7.9 | wheel up zooms in, wheel down zooms out, several notches in one message are several steps |
 | T7.10 | a drag pans by exactly the distance the pointer moved, and dragging back restores the position |
-| T7.11 | one menu entry per bound command plus the key-less actions the media allows (Play/Pause, Previous/Next frame, Volume up/down/Mute, Settings, "Open in default program"); every entry has text, carries a real command, and no command appears twice |
+| T7.11 | one menu entry per bound command plus the key-less actions the media allows (Play/Pause, Previous/Next frame, Volume up/down/Mute, Settings, "Open in default program", "Copy filename"); every entry has text, carries a real command, and no command appears twice |
 | T7.12 | changing `key-…` in the config takes effect immediately: the old key stops, the new one works |
 | T7.13 | no zoom controls for a text file; an image in the same window has them |
 | T7.14 | Play/Pause and Seek appear only for animated media, Volume only for media with audio |
@@ -68,9 +69,9 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T7.24 | a click inside the control-bar band is not a click on the media; the same click above the band is |
 | T7.25 | a `WM_LBUTTONUP` with no press before it is not counted as a click and dispatches nothing |
 | T7.26 | a bar control click hands the keyboard focus back to the window, so the shortcuts still reach it |
-| T7.27 | the menu's Volume entries step the thumb by 10% and stop at 100; Mute sets 0, a second Mute restores 100; the track bar's own thumb follows |
+| T7.27 | the menu's Volume entries step the thumb by 10% and stop at 100; Mute silences the media while the thumb keeps its level, a level change unmutes, and unmuting restores that level; the track bar's own thumb follows |
 | T7.45 | Prev/Next are greyed where the view-order has no neighbour (loop config live), "Exit fullscreen" is greyed outside fullscreen and usable inside it, the zoom entries are greyed for a text file; invoking a greyed entry dispatches nothing |
-| T7.47 | the pan/zoom menu entries are greyed and the band's zoom buttons disabled when nothing is displayed or the file failed to decode; "Open in default program", "Show in Explorer" and "Rename file" are greyed only when there is no file |
+| T7.47 | the pan/zoom menu entries are greyed and the band's zoom buttons disabled when nothing is displayed or the file failed to decode; "Open in default program", "Show in Explorer", "Rename file" and "Copy filename" are greyed only when there is no file |
 | T7.28 | every menu entry has a glyph for its command; `CMD_NONE`, the rename popup's Confirm/Cancel and Settings-close have none; a glyph covers between 5% and 95% of its box, its average coverage per cell is the same at 16 and 96 px, and no two commands share a glyph |
 | T7.29 | the glyph is the largest square fitting its box minus the DPI-scaled margin on each side, and 0 when nothing is left; masks exist at 1, 20 and 128 px, and size 0 yields nothing |
 | T7.30 | every glyph cell is blended as `(face*(255-a) + ink*a)/255` with exactly the coverage `icon_mask` reports; pixels outside the glyph box and commands without a glyph change nothing |
@@ -93,6 +94,8 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T7.49 | with `default-zoom=auto-fit` the zoom button reads "Auto-fit"; pressing it lands on Fit and the cycle never returns to auto-fit |
 | T7.50 | press/release/double-click/release on a bar button dispatches on each release and never on a press (Zoom-in: 1/1 → 121/100); a control dropped from a narrow band answers nothing, double-click included |
 | T7.51 | "Previous frame"/"Next frame" are on the menu only for animated media, carry their own glyphs, are clickable, and dispatch `CMD_PREV_FRAME`/`CMD_NEXT_FRAME` |
+| T7.52 | "Copy filename" is on the menu with a glyph, is clickable while a file is on screen, and puts that file's absolute path on the clipboard; with no media it is greyed and dispatches nothing |
+| T7.53 | mute is a soft override: the slider keeps its level while the effective volume is 0, a level change clears the override, and unmuting restores the level |
 
 ## Phase 8 in detail
 

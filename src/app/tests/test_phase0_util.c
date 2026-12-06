@@ -632,6 +632,40 @@ static void t0_23_path_basename(void)
     }
 }
 
+/* -------------------------------------------------------------- T0.24 */
+
+/* heap_absolute_path: a path as the OS resolves it, heap-allocated. */
+static void t0_24_absolute_path(void)
+{
+    struct { const char* path; const char* want; } cases[] = {
+        { "C:\\dir\\file.txt",  "C:\\dir\\file.txt" },
+        { "C:/dir/file.txt",    "C:\\dir\\file.txt" },
+        { "C:\\a\\..\\b.txt",   "C:\\b.txt" },
+        { "C:\\a\\.\\b.txt",    "C:\\a\\b.txt" },
+        { "",                   "" },
+        { NULL,                 "" },
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        char* got = heap_absolute_path(cases[i].path);
+        expect(got != NULL && strcmp(got, cases[i].want) == 0,
+               "heap_absolute_path('%s') gave '%s', expected '%s'",
+               cases[i].path ? cases[i].path : "(null)",
+               got ? got : "(null)", cases[i].want);
+        free(got);
+    }
+
+    /* A relative path is resolved against the current directory. */
+    char* cwd = heap_absolute_path(".");
+    char* rel = heap_absolute_path("sample.png");
+    expect(cwd && cwd[0], "heap_absolute_path(\".\") returned nothing");
+    expect(rel && strncmp(rel, cwd, strlen(cwd)) == 0,
+           "'sample.png' resolved to '%s', outside the current directory", rel);
+    expect(strcmp(rel + strlen(cwd), "\\sample.png") == 0,
+           "'sample.png' resolved to '%s'", rel);
+    free(cwd);
+    free(rel);
+}
+
 const Test phase0_util_tests[] = {
     { "T0.10", "growable buffer",              t0_10_growable_buffer },
     { "T0.11", "raw heap blocks, 0-size cases", t0_11_heap_blocks },
@@ -647,5 +681,6 @@ const Test phase0_util_tests[] = {
     { "T0.21", "dpi_scale",                     t0_21_dpi_scale },
     { "T0.22", "wide command line split",       t0_22_command_line_split },
     { "T0.23", "path_basename is a tail, not a copy", t0_23_path_basename },
+    { "T0.24", "heap_absolute_path resolves a path",  t0_24_absolute_path },
     { NULL, NULL, NULL },   /* end of table */
 };

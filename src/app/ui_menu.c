@@ -59,6 +59,7 @@ static const wchar_t* menu_label(Command cmd)
         case CMD_VOLUME_MUTE:       return L"Mute / unmute";
         case CMD_SETTINGS:          return L"Settings...";
         case CMD_OPEN_EXTERNALLY:   return L"Open in default program";
+        case CMD_COPY_FILENAME:     return L"Copy filename";
         default:                    return NULL;
     }
 }
@@ -80,8 +81,8 @@ static bool menu_action_shown(Command cmd)
 
 /* An entry that is on the menu is clickable only when the current state can
    carry it: no neighbour, no fullscreen to leave, nothing on screen to pan or
-   zoom. Opening a file externally, revealing it in Explorer and renaming it
-   need only the file, not a decoded item. */
+   zoom. Opening a file externally, revealing it in Explorer, renaming it and
+   copying its name need only the file, not a decoded item. */
 static bool menu_action_clickable(Command cmd)
 {
     bool viewable = media_can_display();
@@ -99,7 +100,8 @@ static bool menu_action_clickable(Command cmd)
         case CMD_PAN_DOWN:        return viewable;
         case CMD_OPEN_EXTERNALLY:
         case CMD_SHOW_IN_EXPLORER:
-        case CMD_RENAME:          return media_current_path() != NULL;
+        case CMD_RENAME:
+        case CMD_COPY_FILENAME:   return media_current_path() != NULL;
         default:                  return true;
     }
 }
