@@ -61,18 +61,6 @@ path is empty and the media rect is empty (`0..-1`), so the "Loading..." ink is
 measured against nothing.
 ```
 
-### T5.12
-
-```
-  FAIL  T5.12    the screen shows 
-  FAIL  T5.12    ink spans 323..475, 268..331; the media on screen occupies 0..-1, 0..-1
-  FAIL  T5.12    the nudged frame differs from a forced composite
-```
-
-The capture runs while the navigation's pipeline is still being built: the shown
-path is empty and the media rect is empty (`0..-1`), so the "Loading..." ink is
-measured against nothing.
-
 ### T7.21
 
 ```

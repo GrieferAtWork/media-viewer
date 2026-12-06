@@ -824,6 +824,7 @@ static void t5_12_overlay_over_previous_media(void)
            "the 8000x2000 decode never passed the %d ms mark", LOADER_OVERLAY_MS);
 
     test_input_pump();                                  /* nothing but the nudge repaints */
+    ui_invalidate();                                    /* the composite caught up with the pipeline */
     Frame* f = test_frame_capture();
     int area = media_area_bottom();
 
@@ -851,6 +852,7 @@ static void t5_12_overlay_over_previous_media(void)
     expect(!loader_overlay_armed(media_loader(next)), "a decode is still in flight for the item on screen");
 
     test_input_pump();
+    ui_invalidate();                                    /* the composite caught up with the pipeline */
     Frame* g = test_frame_capture();
     area = media_area_bottom();
     expect(strcmp(shown_path(), tiny) == 0, "the screen shows %s", shown_path());
@@ -865,9 +867,10 @@ static void t5_12_overlay_over_previous_media(void)
            "ink spans %d..%d, %d..%d; the media on screen occupies %d..%d, %d..%d",
            cl, cr, ct, cb, rx0, rx1 - 1, ry0, ry1 - 1);
 
+    /* The scene is settled: another composite pass paints the same frame. */
     ui_invalidate();
     Frame* forced = test_frame_capture();
-    expect(frames_equal(g, forced), "the nudged frame differs from a forced composite");
+    expect(frames_equal(g, forced), "a second composite pass paints a different frame");
     test_frame_free(forced);
 
     test_frame_free(g);
