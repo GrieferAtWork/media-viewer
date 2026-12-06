@@ -5,6 +5,7 @@ and doc disagree, the doc is wrong.
 
 | Document | Covers | Source files |
 |---|---|---|
+| `doc/object.md` | Object conventions: `init`/`create`/`fini`/`destroy` naming, private `_` fields and the data-design annotations (`[1..1]`, `[0..1]`, `[owned]`, `[const]`, `[lock(...)]`), the never-NULL self argument, lifetime, the `DBG_memset` end-of-life fill. | every object module under `src/app` |
 | `doc/harness.md` | CLI self-test harness: commands, exit codes, report output, test tables, `expect()`/`expect_region_is`, `app_assert()` invariants and `countof()`, frame capture, input injection, media clock, heap discipline, per-thread last error, the `test_*` naming rule for suite-only functions. Module map of the whole app. | `build.bat`, `test.bat`, `src/app/main.c`, `src/app/cli.c`, `src/app/definc.h`, `src/app/tests/test_core.c`, `src/app/tests/test_phase*.c`, `src/app/input.c`, `src/app/clock.c`, `src/app/stubs.c` |
 | `doc/rendering.md` | Window shell and the render pipeline: DPI awareness, exact client-size forcing, fullscreen toggle, the composite DIB and its commit, render counters, control-bar layout and visibility rules, keyboard/mouse dispatch, the right-click menu. | `src/app/window.c` (the `Window` object), `src/app/render.c`, `src/app/ui_bar.c`, `src/app/input.c`, `src/app/ui_menu.c` |
 | `doc/icons.md` | Command glyphs: the `CMD_ICON_*` resource ids and their sizes, the application icon (`IDI_APP`) used for the exe and the window class, coverage masks, the alpha blend, the contrast-ink rule, glyph placement in the bar and in the menu. | `src/app/icons.c`, `src/app/icons.h`, `src/app/icon_ids.h`, `src/app/res.rc`, `src/app/window.c` (the `Window` object), `src/app/ui_bar.c`, `src/app/ui_menu.c` |
@@ -27,7 +28,8 @@ and doc disagree, the doc is wrong.
 | `doc/perf-tracing.md` | The `perf_trace` macro: enabling it with `--perf-log`, the line format, the log next to the exe, thread safety. | `src/app/util.h`, `src/app/util.c`, `src/app/main.c` |
 | `doc/tools.md` | Text-file conventions (UTF-8, no BOM, LF, one trailing newline), the pre-commit normalization hook, the double-encoding repair script. | `tools/git-normalize/git-normalize.py`, `tools/git-normalize/repair-encoding.py`, `.gitattributes` |
 
-Reading order for a newcomer: `harness.md` (how everything is wired and tested) →
+Reading order for a newcomer: `object.md` (the conventions every module follows) →
+`harness.md` (how everything is wired and tested) →
 `rendering.md` → `icons.md` → `config.md` → `mediatype.md` → `loader.md` → `loaderthread.md` →
 `vieworder.md` → `decoders.md` → `transform.md` → `touchpad.md` → `scale.md` → `media.md` → `textview.md` → `split.md` → `anim.md` → `media-fixtures.md` →
 `leak-detection.md` → `perf-tracing.md`.
