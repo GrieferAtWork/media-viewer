@@ -6,13 +6,15 @@
 #include <windows.h>
 #include "stubs.h"
 #include "util.h"
+#include "window.h"
 
 /* --------------------------------------------------------------------------
    clock.c - a media clock.
 
-   The OS timer of a running clock is registered under the clock's own address as
-   its timer id, so the callback finds the instance it belongs to: several clocks
-   can run at the same time, each with its own interval and tick function.
+   The OS timer of a running clock lives on the app window and is registered under
+   the clock's own address as its timer id, so the callback finds the instance it
+   belongs to: several clocks can run at the same time, each with its own interval
+   and tick function.
    -------------------------------------------------------------------------- */
 
 static long long real_ms(void)
@@ -59,7 +61,8 @@ void clock_resume(Clock* clock)
     clock->_running      = true;
     clock->_last_real_ms = real_ms();
     if (!selftest_mode() && clock->_timer_id == 0)
-        clock->_timer_id = (UINT_PTR)SetTimer(NULL, (UINT_PTR)clock,
+        /* A timer owned by a window keeps the id it is given. */
+        clock->_timer_id = (UINT_PTR)SetTimer(window_handle(), (UINT_PTR)clock,
                                             (UINT_PTR)clock->_interval_ms,
                                             timer_callback);
 }
@@ -69,7 +72,7 @@ void clock_pause(Clock* clock)
     if (!clock || !clock->_running) return;
     clock->_running = false;
     if (clock->_timer_id) {
-        KillTimer(NULL, clock->_timer_id);
+        KillTimer(window_handle(), clock->_timer_id);
         clock->_timer_id = 0;
     }
 }
@@ -87,7 +90,7 @@ void clock_set_interval(Clock* clock, int ms)
     if (!clock || ms <= 0 || ms == clock->_interval_ms) return;
     clock->_interval_ms = ms;
     if (clock->_timer_id)
-        SetTimer(NULL, clock->_timer_id, (UINT_PTR)ms, timer_callback);
+        SetTimer(window_handle(), clock->_timer_id, (UINT_PTR)ms, timer_callback);
 }
 
 int test_clock_interval_ms(const Clock* clock) { return clock ? clock->_interval_ms : 0; }

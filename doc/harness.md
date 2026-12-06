@@ -287,8 +287,9 @@ is NULL while nothing plays. The struct's members are private to `clock.c`;
 all is the owner's bookkeeping: `test_clock_exists(clock)` is true for any
 non-NULL pointer,
 `test_clock_interval_ms(clock)` reads its tick spacing and `test_clock_now_ms(clock)`
-the time it has counted. In a running GUI `clock_resume` arms a `SetTimer`
-registered under the clock's own address, whose callback feeds `clock_advance`
+the time it has counted. In a running GUI `clock_resume` arms a `SetTimer` on the
+app window with the clock's own address as its timer id (only a timer belonging to
+a window keeps the id it is given), whose callback feeds `clock_advance`
 with the real time since the previous tick; in the self-test (`selftest_mode()`)
 no timer is armed and tests advance and delete the clock by hand.
 
