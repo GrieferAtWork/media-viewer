@@ -16,9 +16,11 @@
 #include "loader.h"
 #include "loaderthread.h"
 #include "mediatype.h"
+#include "dec_svg.h"
 #include "vieworder.h"
 #include "transform.h"
 #include "scale.h"
+#include "media_paint.h"
 #include "anim.h"
 
 /* --------------------------------------------------------------------------
@@ -59,6 +61,14 @@ static int       g_rect_x0 = 0, g_rect_y0 = 0;
 static int       g_rect_x1 = 0, g_rect_y1 = 0;
 
 static long long g_content_gen = 0;      /* bumped whenever g_item's pixels change */
+
+/* A raster-per-paint item (SVG): the handler keeps the parsed geometry and each
+   paint rasterizes the region it shows. `g_vec_raster` is the scratch it paints
+   from - one buffer, the size of the media area. */
+static LoaderCtx* g_vec_ctx   = NULL;
+static int        g_vec_w     = 0;
+static int        g_vec_h     = 0;
+static Image      g_vec_raster;
 
 /* --------------------------------------------------------------------------
     The composited scene, so a slide of the view can reuse it.
@@ -222,13 +232,14 @@ bool media_item_present(void)
 /* A handler walks frames only if it can; the frame count of a file the loader
    cannot seek is discovered while it is read, so it starts at 0. */
 bool media_is_animated(void)  { return anim_active(); }
+bool media_is_vector(void)    { return g_vec_ctx != NULL; }
 int  media_frame_count(void)  { return g_frames; }
 int  media_loops(void)        { return g_loops; }
 
 void media_image_size(int* w, int* h)
 {
-    if (w) *w = g_item.w;
-    if (h) *h = g_item.h;
+    if (w) *w = media_is_vector() ? g_vec_w : g_item.w;
+    if (h) *h = media_is_vector() ? g_vec_h : g_item.h;
 }
 
 void media_display_rect(int* x0, int* y0, int* x1, int* y1)
@@ -254,6 +265,12 @@ void media_clear(void)
     ++g_content_gen;
     anim_close();                 /* the playback state owns the frame buffers */
     image_free(&g_item);
+    image_free(&g_vec_raster);
+    if (g_vec_ctx) {
+        if (g_loader) g_loader->close(g_vec_ctx);
+        g_vec_ctx = NULL;
+    }
+    g_vec_w = g_vec_h = 0;
     error_clear(&g_error);
     error_clear(&g_path);
     cells_release();
@@ -320,6 +337,12 @@ static void media_apply_stage(MediaStage* s)
     g_frames  = s->info.frames;
     g_loops   = s->info.loops;
     g_preview = s->is_thumbnail;
+
+    if (s->ctx && g_loader && g_loader->raster) {
+        g_vec_ctx = s->ctx;  s->ctx = NULL;
+        g_vec_w   = s->info.width;
+        g_vec_h   = s->info.height;
+    }
 
     if (!same_file) transform_reset();
 
@@ -410,7 +433,7 @@ bool media_load(const char* path)
     media_apply_stage(&stage);
     loader_clear_stage(&stage);
 
-    return media_has_pixels();
+    return media_has_pixels() || media_is_vector();
 }
 
 /* -------------------------------------------------------------- the error view */
@@ -681,104 +704,6 @@ int media_refine_row(int y, unsigned char* bits, int stride, int row_w)
     return sampled;
 }
 
-/* The display background everywhere in the media area except the media rect.
-   The rect itself is composited in one pass, so nothing is painted under it. */
-static void paint_area_background(unsigned char* dst, int stride, int area_w, int area_h,
-                                  int rect_x0, int rect_y0,
-                                  int rect_x1, int rect_y1, const Config* c)
-{
-    unsigned char r = c->display_bg[0], g = c->display_bg[1], b = c->display_bg[2];
-
-    /* An empty rect (the media slid off the area) means the whole area is
-       display background. */
-    if (rect_x1 <= rect_x0 || rect_y1 <= rect_y0) {
-        for (int y = 0; y < area_h; ++y)
-            fill_bgra(dst + (size_t)y * (size_t)stride * 4, area_w, r, g, b, 255);
-        return;
-    }
-
-    for (int y = 0; y < area_h; ++y) {
-        unsigned char* row = dst + (size_t)y * (size_t)stride * 4;
-        if (y < rect_y0 || y >= rect_y1) {
-            fill_bgra(row, area_w, r, g, b, 255);
-            continue;
-        }
-        if (rect_x0 > 0) fill_bgra(row, rect_x0, r, g, b, 255);
-        if (rect_x1 < area_w)
-            fill_bgra(row + (size_t)rect_x1 * 4, area_w - rect_x1, r, g, b, 255);
-    }
-}
-
-/* The control-bar band: rows [media_bottom, client_h) of the viewport. */
-static void paint_band(unsigned char* dst, int stride, int client_w,
-                       int media_bottom, int client_h, const Config* c)
-{
-    for (int y = media_bottom; y < client_h; ++y)
-        fill_bgra(dst + (size_t)y * (size_t)stride * 4, client_w,
-                  c->bar_bg[0], c->bar_bg[1], c->bar_bg[2], 255);
-}
-
-/* One horizontal run [x0,x1) of viewport row y: bar colour below the media
-   area, display background beside the media rect, media pixels inside it. */
-static void paint_span(unsigned char* dst, int stride, int y, int x0, int x1,
-                       int media_bottom, const Config* c, const Image* im,
-                       const MediaRect* view, ScaleKernel kernel,
-                       const MediaBg* bg, int rx0, int ry0, int rx1, int ry1)
-{
-    if (x1 <= x0) return;
-    unsigned char* row = dst + (size_t)y * (size_t)stride * 4;
-
-    if (y >= media_bottom) {
-        fill_bgra(row + (size_t)x0 * 4, x1 - x0,
-                  c->bar_bg[0], c->bar_bg[1], c->bar_bg[2], 255);
-        return;
-    }
-    if (y < ry0 || y >= ry1 || rx1 <= rx0) {
-        fill_bgra(row + (size_t)x0 * 4, x1 - x0,
-                  c->display_bg[0], c->display_bg[1], c->display_bg[2], 255);
-        return;
-    }
-
-    int a = x0 > rx0 ? x0 : rx0;
-    int b = x1 < rx1 ? x1 : rx1;
-    if (a > x0)
-        fill_bgra(row + (size_t)x0 * 4, a - x0,
-                  c->display_bg[0], c->display_bg[1], c->display_bg[2], 255);
-    if (b > a)
-        scale_composite_row(im, view->dw, view->dh, kernel, dst, stride,
-                            view->x0, view->y0, y, a, b, bg);
-    if (b < x1)
-        fill_bgra(row + (size_t)b * 4, x1 - b,
-                  c->display_bg[0], c->display_bg[1], c->display_bg[2], 255);
-}
-
-/* Paints the part of the new viewport the slid viewport does not already hold:
-   the rows outside the old viewport, the columns of the rows it shares, and the
-   rows the control band has moved out from under. */
-static void paint_exposed(unsigned char* dst, int stride, int client_w, int client_h,
-                          int media_bottom, int dx, int dy, const Config* c,
-                          const Image* im, const MediaRect* view, ScaleKernel kernel,
-                          const MediaBg* bg, int rx0, int ry0, int rx1, int ry1)
-{
-    int oy0 = dy > 0 ? dy : 0;
-    int oy1 = dy + client_h < client_h ? dy + client_h : client_h;
-
-    for (int y = 0; y < client_h; ++y) {
-        int x0 = 0, x1 = client_w;
-
-        /* World row ny+y was viewport row y - dy in the previous composite. */
-        bool band_moved = (y >= media_bottom) != (y - dy >= media_bottom);
-
-        if (!band_moved && y >= oy0 && y < oy1) {
-            if (dx > 0)      x1 = dx < client_w ? dx : client_w;
-            else if (dx < 0) { x0 = dx + client_w; if (x0 < 0) x0 = 0; }
-            else continue;                 /* nothing moved: nothing to paint */
-        }
-        paint_span(dst, stride, y, x0, x1, media_bottom, c, im, view, kernel,
-                   bg, rx0, ry0, rx1, ry1);
-    }
-}
-
 /* Everything but the media rect's position is unchanged between the composited
    scene and this view. An alpha-carrying item over a checkerboard is the
    exception: the tiles are anchored to the client origin, so a slid viewport
@@ -799,6 +724,82 @@ static bool scene_matches(const MediaRect* view, const Image* im, const MediaBg*
     return true;
 }
 
+/* A vector paints from a raster of the whole media area: the buffer is
+   window-sized and allocated once, the zoom decides only what the rasterizer
+   puts into it. Pixels outside the media rect stay the display background. */
+static bool composite_vector(HDC dc, unsigned char* dst, int world_w, int world_h,
+                             int* view_x, int* view_y, int client_w, int client_h,
+                             int media_bottom, const Config* c, bool loading)
+{
+    int area_h = media_bottom;
+
+    MediaRect view;
+    transform_note_media(g_vec_w, g_vec_h, SVG_RASTERIZER_RANGE);
+    transform_note_area(client_w, area_h);
+    transform_rect(&view);
+
+    int vx = (world_w - client_w) / 2;
+    int vy = (world_h - client_h) / 2;
+    *view_x = vx; *view_y = vy;
+    unsigned char* vb = dst + (size_t)vy * (size_t)world_w * 4 + (size_t)vx * 4;
+
+    int x0 = view.x0 > 0 ? view.x0 : 0;
+    int y0 = view.y0 > 0 ? view.y0 : 0;
+    int x1 = view.x1 < client_w ? view.x1 : client_w;
+    int y1 = view.y1 < area_h ? view.y1 : area_h;
+
+    paint_band(vb, world_w, client_w, media_bottom, client_h, c);
+    paint_area_background(vb, world_w, client_w, area_h, x0, y0, x1, y1, c);
+
+    /* The band fills the window: there is no media area to rasterize. */
+    if (area_h <= 0 || client_w <= 0) {
+        g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
+        hide_open_button();
+        return true;
+    }
+
+    MediaBg bg;
+    bg.mode  = c->media_bg_mode;
+    bg.rgb[0] = c->media_bg[0];
+    bg.rgb[1] = c->media_bg[1];
+    bg.rgb[2] = c->media_bg[2];
+    bg.tile  = dpi_scale(c->checker_tile, window_dpi());
+
+    long long zn, zd;
+    transform_zoom_rational(&zn, &zd);
+    double zoom = zn > 0 && zd > 0 ? (double)zn / (double)zd : 1.0;
+
+    RasterRequest req;
+    req.zoom  = zoom;
+    req.dst_w = client_w;
+    req.dst_h = area_h;
+    req.sub_x = -(double)view.x0 / zoom;
+    req.sub_y = -(double)view.y0 / zoom;
+
+    if (g_loader && g_loader->raster &&
+        g_loader->raster(g_vec_ctx, &g_vec_raster, &req, NULL, NULL) == LOAD_OK) {
+        if (x1 > x0 && y1 > y0)
+            scale_composite(&g_vec_raster, client_w, area_h, KERNEL_NEAREST,
+                            vb, world_w, 0, 0, x0, y0, x1, y1, &bg);
+    } else {
+        error_set(&g_error, "%s", util_last_error());
+        g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
+        draw_error_view(dc, client_w, area_h, vx, vy);
+        return true;
+    }
+
+    if (x1 > x0 && y1 > y0) {
+        g_rect_x0 = x0; g_rect_y0 = y0;
+        g_rect_x1 = x1; g_rect_y1 = y1;
+    } else {
+        g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
+    }
+
+    if (loading) draw_loading_overlay(dc, client_w, area_h, vx, vy);
+    hide_open_button();
+    return true;
+}
+
 bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
                      int* view_x, int* view_y, int client_w, int client_h,
                      int media_bottom)
@@ -816,6 +817,12 @@ bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
     const Config* c = config();
     bool loading = overlay_wanted();
     int area_h = media_bottom;
+
+    if (g_vec_ctx) {
+        media_scene_reset();
+        return composite_vector(dc, dst, world_w, world_h, view_x, view_y,
+                                client_w, client_h, media_bottom, c, loading);
+    }
 
     if (!media_has_pixels()) {
         int vx = (world_w - client_w) / 2;
@@ -847,7 +854,7 @@ bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
     const Image* im = &g_item;
     MediaRect view;
 
-    transform_note_media(im->w, im->h);
+    transform_note_media(im->w, im->h, DISPLAY_LIMIT);
     transform_note_area(client_w, media_bottom);
     transform_rect(&view);
 

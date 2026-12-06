@@ -92,6 +92,10 @@ bool          media_is_animated(void);
 int           media_frame_count(void);
 int           media_loops(void);
 
+/* true when the item is media rasterized for each paint (SVG): no decoded
+   bitmap is held, the handler keeps the parsed geometry. */
+bool          media_is_vector(void);
+
 /* Size of the decoded image, 0/0 when there is none. */
 void media_image_size(int* w, int* h);
 

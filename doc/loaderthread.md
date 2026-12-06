@@ -82,7 +82,9 @@ in the stage with `keep_frames = false`: the pump keeps reading frames with
 `Stream animations` off - the stage still carries the context and sets
 `keep_frames = true`; the pump then decodes one frame at a time into its own
 cache and closes the context once the whole file has been read. A stage
-therefore never carries a frame list.
+therefore never carries a frame list. A handler whose only pixel entry is
+`raster` publishes no pixels: the stage carries the context, which stays open
+for the paints that follow (`doc/media.md`).
 
 ## The playback pump
 

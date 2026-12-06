@@ -1,4 +1,4 @@
-# Decoders (`src/app/image.c`, `dec_stb.c`, `dec_png.c`, `dec_jpeg.c`, `dec_gif.c`)
+# Decoders (`src/app/image.c`, `dec_stb.c`, `dec_png.c`, `dec_jpeg.c`, `dec_gif.c`, `dec_svg.c`)
 
 Every decoder ends in the same shape, so nothing downstream knows or cares which
 format the pixels came from.
@@ -253,6 +253,35 @@ delivered.
   `frame N has no image descriptor`, `the frame data ends after P of Q pixels
   (LZW code size N)`, `the media stream is closed`.
 
+## `dec_svg.c` - SVG (nanosvg)
+
+`open` reads the file in 4096-byte chunks - the cancel predicate is consulted
+before each, and a file that will not fit in memory is an error - releases the
+handle (the parse consumes the whole file, so no later entry point reads it) and
+hands the text to `nsvgParse`. The parsed shape tree is the only thing the context
+keeps; an svg never has a bitmap. `width`/`height` are the `<svg>` element's own
+size, or the viewBox's when it carries no width or height; `frames = 1`,
+`loops = 1`, `can_seek` is the handle's. Parse failures are reported through
+`nsvgParseError()`, nanosvg's own message buffer: a file whose XML ends inside a
+tag gives `unterminated tag "<rect ..."`, one whose root has no width, height or
+viewBox gives `the svg element has no width, height or viewBox`; an empty file
+gives `the svg file is empty` and a file whose text will not fit in memory gives
+`the svg file is too large to hold in memory`.
+
+`raster` is the pixel path. The request is a destination size `dst_w, dst_h` plus
+the vector region it shows: raster pixel `(x, y)` carries vector point
+`(sub_x + x/zoom, sub_y + y/zoom)`, so the region is translated to the
+rasterizer's origin before it is drawn. nanosvg's fixed point counts 1024ths of a
+device pixel in an `int`, so the scale is bounded by `SVG_RASTERIZER_RANGE
+(1<<20) / extent` - the same bound the view model caps a vector's zoom at, which
+keeps the raster and the media rect in step. The destination `Image` is refilled
+with `image_reuse`, rasterized as RGBA (the rasterizer clears the buffer itself)
+and swapped to BGRA. A rasterizer is created and destroyed per call, so nothing
+resident grows with the zoom.
+
+`svg_raster_alloc_count()` counts the pixel buffers the rasters have allocated;
+`svg_last_raster_size()` reports the last request's destination size.
+
 ## Embedded previews
 
 `load` takes a `ThumbnailSinkFn` (`doc/loader.md`). A decoder that finds an
@@ -318,4 +347,9 @@ alpha hole · T8.49 interlaced APNG frames · T8.50 a hidden first frame · T8.5
 T8.53 a malformed fcTL fails its frame · T8.54 a truncated file fails mid-walk ·
 T8.55 the predicate stops `open`, `first`, `next` and `seek`, and a fresh attempt
 succeeds · T8.56/T8.57 live buffers while streaming and while caching · T8.58 a
-single-frame `acTL` with a disposal op needs no canvas.
+single-frame `acTL` with a disposal op needs no canvas. SVG: T9.1 every raster
+pixel at zoom 1 matches the fixture's shapes (interior exact, exterior alpha 0) ·
+T9.2 rect and circle boundaries land at exactly 4x their zoom-1 raster columns and
+rows, a `sub_x`-shifted raster starts at the right vector point, and re-rasterizing
+into the same buffer holds only the new region · T9.5 an unterminated tag fails
+`open` with nanosvg's message.

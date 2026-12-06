@@ -28,8 +28,14 @@ typedef struct MediaRect {
     bool clipped;             /* true when part of the media is off-screen   */
 } MediaRect;
 
-/* Called by the media model whenever the media or the media area changes. */
-void transform_note_media(int w, int h);
+/* The largest displayed side a handler working from resident pixels can sample. */
+#define DISPLAY_LIMIT (1 << 27)
+
+/* Called by the media model whenever the media or the media area changes.
+   `paint_limit` is the largest displayed side the handler can produce: a pixel
+   handler uses DISPLAY_LIMIT, a handler that rasterizes on demand the range its
+   rasterizer addresses. */
+void transform_note_media(int w, int h, int paint_limit);
 void transform_note_area(int w, int h);
 
 /* Start from the configured default zoom, media centred. */

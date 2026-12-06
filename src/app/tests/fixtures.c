@@ -4,6 +4,7 @@
 #include "fixtures.h"
 #include "fixtures_gif.h"
 #include "fixtures_apng.h"
+#include "fixtures_svg.h"
 #include "test_core.h"
 
 #include <stdio.h>
@@ -880,4 +881,7 @@ void fixtures_prepare(void)
 
     /* APNG fixtures for the animated PNG decoder (fixtures_apng.c). */
     fixtures_prepare_apng();
+
+    /* SVG fixtures for the nanosvg handler (fixtures_svg.c). */
+    fixtures_prepare_svg();
 }

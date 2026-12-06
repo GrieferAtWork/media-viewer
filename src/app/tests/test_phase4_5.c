@@ -672,8 +672,8 @@ static void t4_21_a_frame_sequence_ends_with_load_end(void)
 
     RasterRequest req;
     req.zoom  = 2.5;
-    req.dst_x = 10; req.dst_y = 5; req.dst_w = 6; req.dst_h = 4;
-    req.sub_x = 1;  req.sub_y = 2; req.sub_w = 2; req.sub_h = 2;
+    req.dst_w = 6; req.dst_h = 4;
+    req.sub_x = 1; req.sub_y = 2;
 
     Image raster; image_init(&raster);
     expect(g_seq_loader.raster(ctx, &raster, &req, NULL, NULL) == LOAD_OK, "raster() failed");
@@ -817,14 +817,15 @@ static void t4_24_the_media_item_carries_what_its_handler_reported(void)
            media_frame_count(), media_is_animated());
     free(path);
 
-    /* Handlers with no decoder: the item has no pixels and says why. */
+    /* The SVG handler keeps geometry, never pixels: it rasterizes per paint. */
     path = fixture_path("square.svg");
-    media_load(path);
-    expect(!media_has_pixels(), "the SVG handler produced pixels");
-    expect(!media_is_animated(), "an undecoded SVG is reported as animated");
-    expect(media_frame_count() == 0, "an undecoded item reports %d frames", media_frame_count());
-    expect(strstr(media_error_text(), "no decoder") != NULL,
-           "the SVG error text is \"%s\"", media_error_text());
+    expect(media_load(path), "square.svg did not load: %s", media_error_text());
+    expect(!media_has_pixels(), "the SVG handler produced a bitmap");
+    expect(media_is_vector(), "the SVG item has no vector context");
+    expect(!media_is_animated(), "an SVG is reported as animated");
+    expect(media_frame_count() == 1, "an SVG reports %d frames", media_frame_count());
+    media_image_size(&w, &h);
+    expect(w == 12 && h == 9, "the SVG geometry is %dx%d", w, h);
     free(path);
 
     path = fixture_path("clip.mp4");

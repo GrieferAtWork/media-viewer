@@ -636,9 +636,16 @@ static void t3_7_handler_capabilities(void)
     expect(gif && gif->seek, "the gif handler cannot seek by frame index");
     expect(gif && gif->load == NULL, "the gif handler promises a preview it has none of");
 
-    /* Registered but not yet decoded: svg, video and text. */
+    /* nanosvg rasterizes per paint: no frame path, no seeking. */
+    const Loader* svg = loader_find_format(FMT_SVG);
+    expect(svg && loader_decoder_ready(svg), "the nanosvg handler has no decoder");
+    expect(svg && svg->first == NULL && svg->next == NULL && svg->seek == NULL,
+           "the nanosvg handler declares a frame path");
+    expect(svg && svg->raster != NULL, "the nanosvg handler has no raster entry");
+
+    /* Registered but not yet decoded: video and text. */
     static const MediaFormat unwired[] = {
-        FMT_SVG, FMT_MP4, FMT_MKV, FMT_AVI, FMT_FLV, FMT_TXT
+        FMT_MP4, FMT_MKV, FMT_AVI, FMT_FLV, FMT_TXT
     };
     for (int i = 0; i < (int)(sizeof(unwired) / sizeof(unwired[0])); ++i) {
         const Loader* l = loader_find_format(unwired[i]);

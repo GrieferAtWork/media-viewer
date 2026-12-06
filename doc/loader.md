@@ -87,8 +87,10 @@ directory-change-notification stream). Such a context reads the file in one pass
 `first` decodes the frame at the cursor, `next` continues it, and `seek` answers
 `LOAD_ERROR`. `open` decides it and every entry point respects it.
 
-`FrameInfo { index, delay_ms }` describes a delivered frame; `RasterRequest`
-carries the destination rect, the zoom and the source sub-region for a raster.
+`FrameInfo { index, delay_ms }` describes a delivered frame. `RasterRequest`
+carries the zoom, the size of the raster to produce (`dst_w, dst_h`) and the vector
+region it shows (`sub_x, sub_y`): raster pixel `(x, y)` samples the point
+`(sub_x + x/zoom, sub_y + y/zoom)`.
 
 ## Handlers
 
@@ -102,7 +104,7 @@ carries the destination rect, the zoom and the source sub-region for a raster.
 | `stb pgm` | image | pgm | open, load, first, close |
 | `libpng` | image | png (incl. apng) | open, load, first, next, seek, close |
 | `gif` | image | gif | open, first, next, seek, close |
-| `nanosvg` | image | svg | none |
+| `nanosvg` | image | svg | open, raster, close |
 | `ffmpeg` | video | mp4/mov, mkv, avi, flv | none |
 | `gdi textbox` | text | txt | none |
 
@@ -119,7 +121,9 @@ instead of pixels. The file-based decoders keep their handle open in the context
 so a frame cursor can be rewound. GIF and APNG are the animated decoders: `next`
 continues the frame cursor, `seek` rewinds and composites up to an index, and `open`
 already knows `frames` and `loops` - GIF from a header-only walk of the block chain,
-APNG from its `acTL` chunk.
+APNG from its `acTL` chunk. A handler with `raster` and no `first` (nanosvg)
+publishes geometry and no pixels, and the media item keeps its context open for the
+paints that follow.
 
 There is no separate "streaming" flag: **Stream animations** in the config becomes
 `LoaderOptions.stream_frames`, which decides whether the loader or the caller holds
@@ -141,8 +145,8 @@ a handler's `formats[]` (or a new handler struct).
 
 T3.6 registry routing (every format maps to exactly one handler, none for unknown;
 handlers are split per decoder) · T3.7 capabilities are the declared entry points
-(wired handlers report ready, unwired ones report nothing, preloadable matches the
-table) · T4.16 `open` geometry without pixels · T4.17 `last_call` transfers frame 0 ·
+(wired handlers report ready, unwired ones report nothing, the nanosvg handler has
+`raster` and no frame path, preloadable matches the table) · T4.16 `open` geometry without pixels · T4.17 `last_call` transfers frame 0 ·
 T4.18 frame 0 stays with the loader while streaming · T4.19 the hand-over helper and
 `image_reuse`/`image_copy` · T4.20 the cancel predicate stops stb, libpng and
 libjpeg at each unit of work and sets no error · T4.21 a synthetic sequence: `LOAD_END`,

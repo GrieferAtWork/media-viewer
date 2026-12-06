@@ -11,6 +11,7 @@
 #include "dec_png.h"
 #include "dec_jpeg.h"
 #include "dec_gif.h"
+#include "dec_svg.h"
 
 /* --------------------------------------------------------------------------
    One struct per handler. This table is the whole loader: routing, the "which
@@ -49,7 +50,7 @@ static const Loader g_loaders[] = {
       dec_gif_open, NULL, dec_gif_first, dec_gif_next, dec_gif_seek, NULL, dec_gif_close },
 
     { "nanosvg",   KIND_IMAGE, { FMT_SVG,  FMT_UNKNOWN },
-      NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+      dec_svg_open, NULL, NULL, NULL, NULL, dec_svg_raster, dec_svg_close },
 
     { "ffmpeg",    KIND_VIDEO, { FMT_MP4, FMT_MKV, FMT_AVI, FMT_FLV, FMT_UNKNOWN },
       NULL, NULL, NULL, NULL, NULL, NULL, NULL },

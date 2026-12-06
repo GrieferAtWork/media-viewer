@@ -78,6 +78,23 @@ the tests expect.
 | `no_palette.gif` | an 8x8 screen with no global table and one descriptor carrying none | hand-built blocks | T8.38 |
 | `cut_frame.gif` | the gif87a frames with the file's last 30 bytes removed | hand-built, then raw cut | T8.32 |
 
+## SVG fixtures (`src/app/tests/fixtures_svg.c`)
+
+The raster tests read the fixture's geometry from `fixture_svg_shape()`: a
+100x100 drawing with a `#ff0000` rect at (10,10) 60x40 and a `#0000ff` circle at
+(80,80) radius 15; `pixel_coverage()` in `test_phase9_svg.c` derives from those
+constants which shape covers a raster pixel, so an assertion never carries a
+hand-copied pixel value. `fixture_write_svg_viewbox(name, vbw, vbh)` writes an
+`<svg>` with only a `viewBox` and a full-size green rect;
+`fixture_write_svg_open_tag(name)` writes a file whose `<rect>` element is never
+closed.
+
+| name | shape | used by |
+|---|---|---|
+| `shapes100.svg` | 100x100: red rect (10,10) 60x40, blue circle (80,80) r 15 | T9.1, T9.2, T9.3, T9.6, T9.8 |
+| `viewbox64x32.svg` | `viewBox="0 0 64 32"`, one green rect covering it | T9.4, T9.9 |
+| `broken.svg` | an `<svg>` whose `<rect ...` tag never closes | T9.5 |
+
 ## APNG fixtures (`src/app/tests/fixtures_apng.c`)
 
 APNG fixtures go through libpng's own writer: IHDR, `acTL` (frame count, plays),

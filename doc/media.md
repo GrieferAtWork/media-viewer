@@ -1,11 +1,11 @@
-# Media item (`src/app/media.c`)
+# Media item (`src/app/media.c`, `src/app/media_paint.c`)
 
-One media item at a time: its decoded pixels, or the reason it has none. The
-decode runs on the loader thread (`doc/loaderthread.md`); this module holds what
-the screen currently shows and applies whatever the loader hands back. What this
-module fixes is the shape of the result: full-resolution BGRA on the heap, or a
-technical error string that the composite renders where the media would have
-been.
+One media item at a time: its decoded pixels, its vector geometry, or the reason
+it has neither. The decode runs on the loader thread (`doc/loaderthread.md`); this
+module holds what the screen currently shows and applies whatever the loader hands
+back. What this module fixes is the shape of the result: full-resolution BGRA on
+the heap, a rasterized-per-paint vector, or a technical error string that the
+composite renders where the media would have been.
 
 ## State
 
@@ -20,10 +20,15 @@ int       g_frames;    /* frames the file has: 1 for a still, 0 when unknown  */
 int       g_loops;     /* 0 = forever, 1 = once, N = N passes then pause      */
 int       g_rect_x0, g_rect_y0, g_rect_x1, g_rect_y1;   /* on-screen image rect */
 HWND      g_open_btn;  /* "Open Externally", shown only for a failed load        */
+
+LoaderCtx* g_vec_ctx;  /* the handler context of a raster-per-paint item (svg) */
+int        g_vec_w, g_vec_h;    /* the drawing's natural size                   */
+Image      g_vec_raster;        /* the scratch one paint rasterizes into        */
 ```
 
 `media_current_path()` (NULL when nothing is displayed), `media_image()`,
-`media_error_text()`, `media_has_pixels()`, `media_can_display()` (a file is
+`media_error_text()`, `media_has_pixels()`, `media_is_vector()` (the item carries
+parsed vector geometry instead of pixels), `media_can_display()` (a file is
 displayed and its error slot is empty), `media_format()`, `media_kind()`,
 `media_open_button()`, `media_image_size()`, `media_display_rect()`,
 `media_is_animated()` (playback is open for the item),
@@ -56,8 +61,10 @@ screen stays. An embedded preview arrives as its own stage with
 same request is a second stage that replaces it. `g_preview` records which of
 the two is on screen. `media_item_present()` is true when a path is displayed or an
 error is shown. When a stage is applied, an animated item gets its seek range
-(`0..frames-1`) and `anim_open` takes the stage's context (`doc/anim.md`).
-`media_clear()` closes playback first: the animation state owns those buffers.
+(`0..frames-1`) and `anim_open` takes the stage's context (`doc/anim.md`). A stage
+from a raster handler carries no pixels: its context moves to `g_vec_ctx` and its
+`info` size to `g_vec_w`/`g_vec_h`. `media_clear()` closes playback first: the
+animation state owns those buffers, and it closes the vector context.
 
 `media_frame_changed()` - called by playback whenever the pixels on screen are a
 different frame - bumps the content generation (which invalidates the cached
@@ -94,21 +101,35 @@ is possible at all.
 | probe failed | the probe's own error text |
 | no handler for the format | `no media handler covers <format> ("<basename>")` |
 | handler has no decoder entry points | `<format> has no decoder yet (handler <name>)` |
-| `open`, `load` or `first` failed | the decoder's last-error message |
+| `open`, `load`, `first` or the decode itself failed | the decoder's last-error message |
 | the load was cancelled | no message: the item stays empty on purpose |
 
 On success `g_frames` and `g_loops` hold what `open` reported.
 The control-bar rule (`doc/rendering.md`) reads the item directly through
 `media_item_present()` and `media_is_animated()`; the play state is restarted from
-`autoplay` only when the item is a different file. The return value is true only
-when pixels exist.
+`autoplay` only when the item is a different file. The return value is true when the
+item is displayable: pixels or vector geometry.
 
 ## Composite
 
 `media_composite(dc, dst, world_w, world_h, &view_x, &view_y, client_w, client_h,
 media_bottom)` is called by `render_stage()`. `dst` is the world buffer
 (`doc/rendering.md`); the function chooses where the client-sized viewport sits in
-it and reports that origin through `view_x`/`view_y`.
+it and reports that origin through `view_x`/`view_y`. The band and the display
+background come from `paint_band()`, `paint_area_background()`, `paint_span()` and
+`paint_exposed()` in `src/app/media_paint.c`.
+
+**Vector (svg):** when the item carries a handler context with a `raster` entry,
+the composite takes that path instead. The cached scene is dropped
+(`media_scene_reset()`), the band and the area background are painted, and when
+the band fills the client area there is no media area left: nothing is rasterized
+and the rect is recorded as empty. Otherwise one `raster` call fills a scratch the
+size of the media area (`client_w x media_bottom`) with the vector region that area
+shows at the current zoom, whose zoom is capped by the handler's rasterizer range.
+Only the clipped media rect is blended out of that raster; outside it is the
+display background. The scratch is refilled with `image_reuse`, so repeated zoom
+changes keep one buffer. `g_rect_*` records the visible rect; a raster failure puts
+the decoder's message in the error slot and draws the error view.
 
 **Pixels:** the view model (`doc/transform.md`) is asked for the media rect in the
 area, the rect is clipped to it, and the viewport is painted in one pass: the
@@ -172,4 +193,12 @@ navigation never reaches the screen ·
 T5.8 the item on screen after fifty navigations is the last one requested ·
 T5.11 the overlay is painted by the loader's nudge, with no composite forced by
 the test · T5.12 the media that replaced a slow decode is not covered by the
-overlay.
+overlay. Vector media: T9.3 the composite holds one raster buffer through 50 zoom
+changes and the screen still shows the drawing where the transform puts it ·
+T9.4 a viewBox-only svg spans the window at Fit · T9.5 a malformed svg paints the
+parse error in the media area · T9.6 the resident pixel bytes stay inside the media
+area however far the drawing is zoomed · T9.7 a wheel notch doubles the zoom of a
+vector item and its raster spans the client area · T9.8 with the band filling the
+window an svg composite leaves no error and its zoom controls stay enabled ·
+T9.9 the zoom of a vector stops at the rasterizer's range and the raster still
+covers the whole clipped rect.

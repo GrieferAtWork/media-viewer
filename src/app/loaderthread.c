@@ -685,20 +685,30 @@ static int decode_media(const char* path, MediaStage* out,
                     bool animated  = loader_is_animated(out->loader) && info.frames != 1;
                     bool streamed  = animated && opts.stream_frames && info.can_seek;
 
-                    st = out->loader->first(ctx, &out->pixels, streamed ? 0 : 1,
-                                           &frame, cancel, cancel_cookie);
-                    out->first_delay = frame.delay_ms;
+                    if (out->loader->first) {
+                        st = out->loader->first(ctx, &out->pixels, streamed ? 0 : 1,
+                                               &frame, cancel, cancel_cookie);
+                        out->first_delay = frame.delay_ms;
 
-                    if (st == LOAD_OK) {
-                        /* Frame 0 is in hand: the waiters on the request's
-           first-frame event are released before the remaining frames are read. */
+                        if (st == LOAD_OK) {
+                            /* Frame 0 is in hand: the waiters on the request's
+                               first-frame event are released before the remaining
+                               frames are read. */
+                            const DecodeCookie* dc = (const DecodeCookie*)cancel_cookie;
+                            mark_first_frame_ready(dc ? dc->r : NULL);
+
+                            if (animated) {
+                                out->ctx         = ctx;
+                                out->keep_frames = !streamed;
+                            }
+                        }
+                    } else {
+                        /* A raster-per-paint handler delivers no frame: the geometry
+                           read in open is the whole media, and each paint rasterizes
+                           from the context, which stays open. */
+                        out->ctx = ctx;
                         const DecodeCookie* dc = (const DecodeCookie*)cancel_cookie;
                         mark_first_frame_ready(dc ? dc->r : NULL);
-
-                        if (animated) {
-                            out->ctx         = ctx;
-                            out->keep_frames = !streamed;
-                        }
                     }
                 }
 

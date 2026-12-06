@@ -186,6 +186,10 @@ NSVGpath* nsvgDuplicatePath(NSVGpath* p);
 // Deletes an image.
 void nsvgDelete(NSVGimage* image);
 
+// Message of the last nsvgParse failure, empty string when that parse had no
+// error.
+const char* nsvgParseError(void);
+
 #ifndef NANOSVG_CPLUSPLUS
 #ifdef __cplusplus
 }
@@ -197,6 +201,7 @@ void nsvgDelete(NSVGimage* image);
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <stdarg.h>
 #include <math.h>
 
 #define NSVG_PI (3.14159265358979323846264338327f)
@@ -243,6 +248,21 @@ static NSVG_INLINE float nsvg__maxf(float a, float b) { return a > b ? a : b; }
 
 #define NSVG_XML_TAG 1
 #define NSVG_XML_CONTENT 2
+
+static char nsvg__error[256] = "";
+
+const char* nsvgParseError(void)
+{
+	return nsvg__error;
+}
+
+static void nsvg__set_error(const char* fmt, ...)
+{
+	va_list ap;
+	va_start(ap, fmt);
+	vsnprintf(nsvg__error, sizeof(nsvg__error), fmt, ap);
+	va_end(ap);
+}
 #define NSVG_XML_MAX_ATTRIBS 256
 
 static void nsvg__parseContent(char* s,
@@ -358,6 +378,11 @@ int nsvg__parseXML(char* input,
 		} else {
 			s++;
 		}
+	}
+
+	if (state == NSVG_XML_TAG) {
+		nsvg__set_error("unterminated tag \"%s\"", mark);
+		return 0;
 	}
 
 	return 1;
@@ -3175,13 +3200,18 @@ NSVGimage* nsvgParse(char* input, const char* units, float dpi)
 	NSVGparser* p;
 	NSVGimage* ret = 0;
 
+	nsvg__error[0] = '\0';
+
 	p = nsvg__createParser();
 	if (p == NULL) {
 		return NULL;
 	}
 	p->dpi = dpi;
 
-	nsvg__parseXML(input, nsvg__startElement, nsvg__endElement, nsvg__content, p);
+	if (!nsvg__parseXML(input, nsvg__startElement, nsvg__endElement, nsvg__content, p)) {
+		nsvg__deleteParser(p);
+		return NULL;
+	}
 
 	// Create gradients after all definitions have been parsed
 	nsvg__createGradients(p);
@@ -3190,6 +3220,11 @@ NSVGimage* nsvgParse(char* input, const char* units, float dpi)
 	nsvg__scaleToViewbox(p, units);
 
 	ret = p->image;
+	if (ret->width <= 0 || ret->height <= 0) {
+		nsvg__set_error("the svg element has no width, height or viewBox");
+		nsvg__deleteParser(p);
+		return NULL;
+	}
 	p->image = NULL;
 
 	nsvg__deleteParser(p);

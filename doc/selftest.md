@@ -18,6 +18,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | 6 | T6.1 – T6.41 | zoom/pan as exact rationals, the resampling kernels, per-kind scale configs, checkerboard, refinement passes, capture/pan behaviour |
 | 7 | T7.1 – T7.62 | the control bar, keyboard/mouse dispatch, the right-click menu, its command glyphs and the configurable trigger bindings |
 | 8 | T8.1 – T8.58 | GIF and APNG parsing and playback: geometry, frame and loop counts, frame order and delays, compositing, disposal, blending, transparency, interlacing, local palettes, GIF87a, malformed chunks, cancellation, streaming, the clock, seek bar, residency, non-seekable handles |
+| 9 | T9.1 – T9.9 | SVG: nanosvg parsing, the raster a paint asks for, zoom geometry of the raster, one scratch buffer per item, viewBox scaling, malformed files, wheel zoom, a window with no media area, the zoom cap the rasterizer imposes |
 
 ## Phase 0 utility tests in detail
 
@@ -164,6 +165,20 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T8.56 | streaming: after `first` the context holds the canvas, frame 0 and the caller's buffer, every `next` refills the caller's buffer in place, and `close` leaves exactly the caller's |
 | T8.57 | non-streaming: `first` moves frame 0 to the caller, frames keep reusing that buffer, `close` releases the canvas |
 | T8.58 | an `acTL` whose single frame carries a disposal op needs no canvas: it opens, delivers, ends on `next` and `seek(0)` reproduces it |
+
+## Phase 9 in detail
+
+| ID | Proves |
+|---|---|
+| T9.1 | `open` reports the fixture's 100x100 size, one frame, no frame path; every one of the 10,000 zoom-1 raster pixels is the shape's exact colour where the shape fully covers it, alpha 0 where nothing does, and the shape's colour where coverage is partial |
+| T9.2 | at zoom 1 the rect ends at raster column 70 and row 50; at zoom 4 the raster is 400x400 and the same boundaries land at columns 280 and rows 200, the circle centre at (320,320); a raster with `sub_x = 30` starts at that vector point; rasterizing again into the same Image holds only the new region and allocates no buffer |
+| T9.3 | the raster size equals the media area; 25 zoom-ins and 25 zoom-outs (exact rationals, back to 100%) repaint 51 times and allocate exactly one raster buffer; `image_live_buffers()` is 1, `media_has_pixels()` is false, and the captured screen shows the rect, the circle and the solid media background between them |
+| T9.4 | an `<svg>` with only a `viewBox="0 0 64 32"` reports 64x32 and, at Fit, spans the whole 300 px window width in green |
+| T9.5 | an svg whose `<rect>` never closes fails to load with nanosvg's "unterminated tag" message, leaves no vector context and no pixels |
+| T9.6 | a loaded svg has no decoded bitmap; zoomed to 2000x2000 on screen, the resident pixel bytes stay within the window's media area and are far smaller than the displayed size |
+| T9.7 | a wheel notch doubles the zoom of an svg, the drawing's boundary lands at the scaled position, the media under the cursor stays under it, and the raster matches the client width |
+| T9.8 | with `control-bar-visibility=always` and a window as short as the band, an svg composite paints the band over the whole client area, leaves no error text and keeps the zoom controls enabled |
+| T9.9 | zooming a 64x32 svg by 16777216% stops at 16384x, the displayed size is 1048576x524288, and at that limit the raster covers every pixel of the clipped rect (the whole 400x300 window is the drawing) |
 
 ## Assertion notes
 

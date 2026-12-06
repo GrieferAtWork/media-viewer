@@ -34,9 +34,8 @@
    image (or to the media area, whichever is smaller), and the sum of the
    weighted channel values is that total times at most 255. DISPLAY_LIMIT is the
    largest side for which that product still fits in a signed 64-bit value, so
-   every weight and every sum in scale.c stays exact. */
-#define DISPLAY_LIMIT  (1 << 27)
-
+   every weight and every sum in scale.c stays exact. A handler that rasterizes
+   on demand passes a smaller limit: its rasterizer has a narrower range. */
 typedef char display_limit_inside_64_bits[
     (255LL * DISPLAY_LIMIT * DISPLAY_LIMIT <= LLONG_MAX) ? 1 : -1];
 
@@ -45,6 +44,8 @@ static long long g_zn = 1, g_zd = 1;           /* the custom zoom           */
 static long long g_pan_x = 0, g_pan_y = 0;     /* px off the area centre    */
 static int       g_media_w = 0, g_media_h = 0;
 static int       g_area_w = 0, g_area_h = 0;
+static int       g_paint_limit = DISPLAY_LIMIT;  /* largest displayed side the
+                                                    handler can produce        */
 
 /* ------------------------------------------------------------ rationals */
 
@@ -186,12 +187,12 @@ static void min_zoom(long long* n, long long* d)
     *n = 1; *d = 2LL * shorter;
 }
 
-/* Largest zoom: a displayed side stays a sane int. */
+/* Largest zoom: a displayed side stays inside what the handler can paint. */
 static void max_zoom(long long* n, long long* d)
 {
     int longer = g_media_w > g_media_h ? g_media_w : g_media_h;
     if (longer <= 0) { *n = 1; *d = 1; return; }
-    *n = DISPLAY_LIMIT;
+    *n = g_paint_limit;
     *d = longer;
     reduce(n, d);
 }
@@ -276,8 +277,9 @@ static void clamp_pan(void)
 
 /* ------------------------------------------------------------- public state */
 
-void transform_note_media(int w, int h)
+void transform_note_media(int w, int h, int paint_limit)
 {
+    g_paint_limit = paint_limit > 0 ? paint_limit : DISPLAY_LIMIT;
     if (w == g_media_w && h == g_media_h) return;
     if (g_media_w <= 0 || g_media_h <= 0) { g_pan_x = 0; g_pan_y = 0; }
     g_media_w = w;

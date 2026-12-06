@@ -263,7 +263,9 @@ void input_handle_mouse_wheel(int x, int y, int delta)
     g_cursor_y = y;
     g_wheel_accum += delta;
 
-    if (!delta || !media_has_pixels()) return;
+    /* Zoom needs media the composite can draw: decoded pixels or vector
+       geometry. */
+    if (!delta || (!media_has_pixels() && !media_is_vector())) return;
 
     /* A notch is WHEEL_DELTA units. Windows can deliver several notches in one
        message, so each of them is applied as its own step: ten notches zoom by

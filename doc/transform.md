@@ -49,6 +49,12 @@ Two limits keep the arithmetic exact:
   255) would no longer sum inside 64 bits. `1<<27` is the largest side for which
   `255 * side * side` still fits.
 
+`transform_note_media(w, h, paint_limit)` sets the largest displayed side the
+handler showing the media can produce: `DISPLAY_LIMIT` for a handler sampling
+resident pixels, its rasterizer's range for one that rasterizes on demand (svg:
+`SVG_RASTERIZER_RANGE`, 1<<20, because nanosvg's fixed point counts 1024ths of a
+device pixel in an `int`).
+
 `rational_less()` compares two ratios exactly without ever widening: equal
 integer parts are stripped and the proper remainders are compared inverted, which
 makes both denominators smaller at every step.
@@ -59,7 +65,7 @@ makes both denominators smaller at every step.
   With it on, the shortest side may shrink to exactly one pixel:
   `1 / (2 * min(media_w, media_h))` - at that ratio `round(shorter * 1/(2*shorter))`
   is 1, and one step further would round to 0.
-- **Maximum**: the longer displayed side is `DISPLAY_LIMIT`.
+- **Maximum**: the longer displayed side is the media's paint limit.
 
 A zoom step that clamps to the value it already had leaves the mode untouched:
 zooming out at Fit with clamping on stays `ZOOM_FIT`, not `ZOOM_CUSTOM`.
@@ -91,7 +97,9 @@ simply off screen.
   = round((anchor - x0) * D1 / D0)`, `D0`/`D1` being the size before and after)
   and the pan is set so that pixel stays under the cursor.
   A notch is `WHEEL_DELTA` units; a message carrying several notches (a fast
-  scroll) applies one step per notch, in one repaint.
+  scroll) applies one step per notch, in one repaint. The wheel zooms only an item
+  the composite can draw - decoded pixels or vector geometry - so a text item and
+  an item still loading are unaffected.
 - **`transform_zoom_ratio(num, den)`** multiplies the zoom by `num/den`: no step,
   no anchor, the media centre stays put. **`transform_zoom_ratio_about(x, y, num,
   den)`** applies the same factor held about the client point `(x, y)`, using the

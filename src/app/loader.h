@@ -79,13 +79,13 @@ typedef struct FrameInfo {
     int delay_ms;          /* how long this frame stays on screen            */
 } FrameInfo;
 
-/* Destination geometry for a format rasterized on demand. */
+/* Destination geometry for a format rasterized on demand: the handler fills a
+   dst_w x dst_h raster whose pixel (x, y) shows the vector point
+   (sub_x + x/zoom, sub_y + y/zoom). */
 typedef struct RasterRequest {
     double zoom;            /* 1.0 = natural vector size                      */
-    int dst_x, dst_y;       /* on-screen origin, device pixels                */
-    int dst_w, dst_h;       /* raster size to produce                         */
-    int sub_x, sub_y;       /* source sub-region in vector units (0 = whole)  */
-    int sub_w, sub_h;
+    int    dst_w, dst_h;    /* raster size to produce                         */
+    double sub_x, sub_y;    /* vector coords of the raster's first pixel      */
 } RasterRequest;
 
 typedef LoadStatus (*LoaderOpenFn)(ByteSource* src, const LoaderOptions* opts,
