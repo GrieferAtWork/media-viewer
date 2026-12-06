@@ -18,19 +18,20 @@
     lives here, so a split-screen layout can place it next to an image without
     touching either side's state.
 
-    | entry point            | what it does                                     |
-    |------------------------|--------------------------------------------------|
-    | textview_set_text      | put a document in the pane                       |
-    | textview_has_document  | whether the pane currently holds one             |
-    | textview_layout        | show the pane over a client-area rect            |
-    | textview_hide          | hide it, giving keyboard focus back to the window|
-    | textview_is_focused    | whether the pane is the focused window           |
+    | entry point              | what it does                                   |
+    |--------------------------|-----------------------------------------------|
+    | textview_set_text        | put a document in the pane                    |
+    | textview_has_document    | whether the pane currently holds one          |
+    | textview_layout          | show the pane over a client-area rect         |
+    | textview_hide            | destroy it, giving focus back to the window   |
+    | textview_is_focused      | whether the pane is the focused window        |
+    | textview_handle_notify   | a notification the pane sent to the window    |
+    | textview_forward_message | a window message sent on to the pane          |
 
-    The pane is created on the first text media and destroyed with the window.
-    It is never given focus by the application: focus arrives when the user
-    clicks it. Keystrokes the pane consumes itself (caret movement) never reach
-    the application; the ones it does not are reported by WM_NOTIFY/SCN_KEY and
-    run the usual bindings.
+    The pane is created for the first text media and destroyed when the media on
+    screen is no longer text, so nothing of it stays resident while it is unused.
+    Its window procedure is subclassed: the extra mouse buttons are the
+    application's gestures, not editor input.
     -------------------------------------------------------------------------- */
 
 /* Replace the pane's document. false when the pane could not be created. */
@@ -40,14 +41,17 @@ bool textview_set_text(const TextDoc* doc);
    like a WM_KEYDOWN of the main window. true when the notification was used. */
 bool textview_handle_notify(LPARAM lp);
 
+/* Send a message the main window received on to the pane, when one exists. */
+void textview_forward_message(UINT msg, WPARAM wp, LPARAM lp);
+
 /* True while the pane holds a document, shown or not. */
 bool textview_has_document(void);
 
-/* Show the pane over the client-area rect (x,y,w,h), or hide it when it holds
+/* Show the pane over the client-area rect (x,y,w,h), or unload it when it holds
    no document. */
 void textview_layout(int x, int y, int w, int h);
 
-/* Hide the pane and return focus to the main window. */
+/* Unload the pane and return focus to the main window. */
 void textview_hide(void);
 
 bool textview_is_showing(void);

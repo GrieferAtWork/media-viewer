@@ -95,7 +95,7 @@ soon as the app itself starts calling it.
 | `src/app/dec_txt.c` | the text handler: encoding detection and conversion to UTF-8 (see `doc/decoders.md`) |
 | `src/app/media.c` | the current media item: load, composite, error view (see `doc/media.md`) |
 | `src/app/media_paint.c` | the composite's background: bar band, display background beside the media rect, the runs a slid viewport exposes (see `doc/media.md`) |
-| `src/app/textview.c` | the text pane: Scintilla child window, style, layout, focus rule (see `doc/textview.md`) |
+| `src/app/textview.c` | the text pane: Scintilla child window, style, layout, focus rule, its subclassed window procedure, the messages forwarded to it, its creation and unloading (see `doc/textview.md`) |
 | `src/app/transform.c` | zoom/pan state as exact rationals (see `doc/transform.md`) |
 | `src/app/scale.c` | resampling kernels + media background (see `doc/scale.md`) |
 | `src/app/config.c` | every tunable: defaults, .ini parsing, validation |

@@ -20,7 +20,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | 8 | T8.1 – T8.77 | GIF, APNG and icon parsing and playback: geometry, frame and loop counts, frame order and delays, compositing, disposal, blending, transparency, interlacing, local palettes, GIF87a, malformed chunks, cancellation, streaming, the clock, seek bar, residency, non-seekable handles, forever-delay icon frames |
 | 9 | T9.1 – T9.9 | SVG: nanosvg parsing, the raster a paint asks for, zoom geometry of the raster, one scratch buffer per item, viewBox scaling, malformed files, wheel zoom, a window with no media area, the zoom cap the rasterizer imposes |
 | 10 | T10.1 – T10.18 | the Explorer view-order: pattern filtering, lazy growth and resolved flags, the closed order, deleted siblings, loop boundaries, "Show in Explorer", the enumeration thread's exit, neighbours while the order grows, a closed window stopping the enumeration; and the seed files: reading, writing, the file name, the `--vo-seed` arguments, the session-end restart and the config saved with it |
-| 11 | T11.1 – T11.11 | the text pane: it appears for a `.txt` media and covers the media area, line endings and encodings decode into one document, a focused pane keeps the keystrokes it consumes, the pane hides when the media changes, navigation across a text item, a `.txt` that is not text, empty text and a resize, documents that contain NUL bytes, keys the pane does not consume reach the bindings |
+| 11 | T11.1 – T11.12 | the text pane: it appears for a `.txt` media and covers the media area, line endings and encodings decode into one document, a focused pane keeps the keystrokes it consumes, the pane is unloaded when the media stops being text, navigation across a text item, a `.txt` that is not text, empty text and a resize, documents that contain NUL bytes, keys the pane does not consume reach the bindings, mouse buttons over the pane run the gestures |
 
 ## Phase 0 utility tests in detail
 
@@ -234,12 +234,13 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T11.3 | `text_lf.txt`, `text_crlf.txt` and `text_cr.txt` all read as `one\ntwo\nthree\n` |
 | T11.4 | the UTF-8, UTF-8-with-BOM, UTF-16 LE/BE and UTF-32 LE/BE fixtures decode to the same document; the CP1252 fixture (bytes `E9 93 94 80 92`) decodes to the UTF-8 bytes of "é", the curly quotes, the euro sign and the right single quote |
 | T11.5 | with focus in the pane `VK_RIGHT` runs no command (the `CMD_NEXT` exec count does not move); after focus returns to the window the same key advances the view |
-| T11.6 | the pane shows for a text media, is hidden once an image is loaded, and shows again when the text media is loaded a second time; the pane window is not destroyed between items |
+| T11.6 | the pane shows for a text media, its window is gone once an image is loaded (`test_textview_handle()` is NULL), and a new pane is created when a text media is loaded again |
 | T11.7 | with `seed8.png`, `text_lf.txt`, `seed8.bmp` seeded as the view order, `VK_RIGHT` executes Next, the cursor lands on the text entry, the loader comes to rest, the pane is showing with four lines and never took focus |
 | T11.8 | a PNG header under a `.txt` name is not displayed as text, no pane is showing, and the media carries an error text |
 | T11.9 | an empty `.txt` displays as a one-line document and the pane survives a resize to 300x240 and back to 640x400 |
 | T11.10 | `text_utf8_nul.txt` and `text_utf16le_nul.txt` both yield the 4-byte document `a` NUL `b` LF: the pane's length, not a terminator, bounds it |
 | T11.11 | with focus in the pane, `WM_KEYDOWN VK_RIGHT` sent to the pane window runs no command (Scintilla consumes it for the caret), while `WM_KEYDOWN 'D'` sent to it runs the pan binding through the pane's `SCN_KEY` notification |
+| T11.12 | `WM_XBUTTONDOWN` and `WM_XBUTTONDBLCLK` sent to the pane window run the back/forward gesture bindings - Prev and Next each execute once; the matching `WM_XBUTTONUP` runs nothing |
 
 ## Assertion notes
 
@@ -249,6 +250,6 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 - **T2.5 / T7.17** both rely on the layout rule in `doc/rendering.md`: buttons are
   shrunk to fit a narrow band, never below 24 logical px, and controls are dropped
   from the end of the band only when even the minimum width cannot hold them.
-- **T11.1 – T11.10** assert the pane through its window and through Scintilla
+- **T11.1 – T11.12** assert the pane through its window and through Scintilla
   messages. The main window carries `WS_CLIPCHILDREN`, so a frame captured by
   `test_frame_capture` never contains the pane's pixels.

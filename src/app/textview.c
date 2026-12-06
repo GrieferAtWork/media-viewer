@@ -27,6 +27,7 @@
     -------------------------------------------------------------------------- */
 
 static HWND        g_edit      = NULL;
+static WNDPROC     g_base_proc = NULL;
 static SciFnDirect g_fn        = NULL;
 static sptr_t      g_ptr       = 0;
 static bool        g_classes   = false;
@@ -109,6 +110,32 @@ static void set_number_margin(void)
     sci(SCI_SETMARGINWIDTHN, 0, width);
 }
 
+/* ------------------------ the pane's own window procedure ------------------ */
+
+/* The pointer sitting on the pane sends its mouse messages to the pane, and
+   Scintilla has no use for the extra buttons. They are the application's
+   gestures, so they are taken here and run with the position converted into
+   main-window client coordinates - the binding rules read the client area. */
+static LRESULT pane_window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+{
+    switch (msg) {
+        case WM_XBUTTONDOWN:
+        case WM_XBUTTONDBLCLK: {
+            POINT p = { (int)(short)LOWORD(lp), (int)(short)HIWORD(lp) };
+            HWND main = window_handle();
+            if (main) {
+                ClientToScreen(hwnd, &p);
+                ScreenToClient(main, &p);
+            }
+            input_handle_x_button(p.x, p.y, (int)HIWORD(wp));
+            return 0;
+        }
+        case WM_XBUTTONUP:
+            return 0;
+    }
+    return CallWindowProcW(g_base_proc, hwnd, msg, wp, lp);
+}
+
 static bool pane_create(void)
 {
     HWND parent = window_handle();
@@ -129,6 +156,9 @@ static bool pane_create(void)
         util_set_error("could not create the text pane");
         return false;
     }
+
+    g_base_proc = (WNDPROC)(intptr_t)GetWindowLongPtrW(g_edit, GWLP_WNDPROC);
+    SetWindowLongPtrW(g_edit, GWLP_WNDPROC, (LONG_PTR)(intptr_t)pane_window_proc);
 
     g_fn  = (SciFnDirect)(intptr_t)SendMessageW(g_edit, SCI_GETDIRECTFUNCTION, 0, 0);
     g_ptr = (sptr_t)(intptr_t)SendMessageW(g_edit, SCI_GETDIRECTPOINTER, 0, 0);
@@ -190,12 +220,30 @@ void textview_hide(void)
 {
     if (!g_edit || !IsWindow(g_edit)) return;
     if (GetFocus() == g_edit) SetFocus(window_handle());
-    if (g_visible) { ShowWindow(g_edit, SW_HIDE); g_visible = false; }
+
+    /* The pane belongs to the item that filled it. Destroying it releases the
+       editor object, its document and its render surface; the next text media
+       creates one again. */
+    DestroyWindow(g_edit);
+    g_edit      = NULL;
+    g_base_proc = NULL;
+    g_fn        = NULL;
+    g_ptr       = 0;
+    g_has_text  = false;
+    g_visible   = false;
 }
 
 bool textview_is_showing(void)
 {
     return g_edit && IsWindow(g_edit) && g_has_text && g_visible;
+}
+
+/* Scintilla keeps its own picture of the system (mouse settings, colour scheme,
+   monitor resolution) and the documentation asks the top-level window to
+   forward these messages to it. A pane that is not there is not forwarded to. */
+void textview_forward_message(UINT msg, WPARAM wp, LPARAM lp)
+{
+    if (g_edit && IsWindow(g_edit)) SendMessageW(g_edit, msg, wp, lp);
 }
 
 bool textview_is_focused(void)
@@ -228,12 +276,7 @@ bool textview_handle_notify(LPARAM lp)
 
 void textview_shutdown(void)
 {
-    if (g_edit && IsWindow(g_edit)) DestroyWindow(g_edit);
-    g_edit = NULL;
-    g_fn   = NULL;
-    g_ptr  = 0;
-    g_has_text = false;
-    g_visible  = false;
+    textview_hide();
 
     if (g_classes) {
         Scintilla_ReleaseResources();

@@ -159,7 +159,7 @@ static void t11_5_focus_owns_the_keys(void)
 
 /* --------------------------------------------------------------- T11.6 */
 
-/* Leaving the text media hides the pane; coming back shows it again. */
+/* Leaving the text media unloads the pane; coming back creates it again. */
 static void t11_6_leaving_and_returning(void)
 {
     char* png = fixture_path("seed8.png");
@@ -174,11 +174,11 @@ static void t11_6_leaving_and_returning(void)
     expect(media_load(png), "the image media did not display");
     ui_invalidate();
     expect(!textview_is_showing(), "the text pane is still showing for an image");
-    expect(test_textview_handle() != NULL, "the pane handle was lost with the item");
+    expect(test_textview_handle() == NULL, "the pane stayed resident for an image");
 
     expect(media_load(txt), "the text media did not display a second time");
     ui_invalidate();
-    expect(textview_is_showing(), "the pane did not come back");
+    expect(textview_is_showing(), "the pane was not created again for the text item");
 
     test_close_scene(f);
     free(png);
@@ -299,6 +299,39 @@ static void t11_11_keys_the_pane_does_not_consume(void)
     test_close_scene(f);
 }
 
+/* -------------------------------------------------------------- T11.12 */
+
+/* The pointer over the pane sends its mouse messages to the pane. Its window
+   procedure takes the extra buttons and runs them as the main window would:
+   back and forward navigate, and the press alone is the gesture - the release
+   runs nothing. */
+static void t11_12_x_buttons_on_the_pane(void)
+{
+    Frame* f = test_scene("notes.txt", 640, 400);
+
+    HWND pane = test_textview_handle();
+    if (!pane) { test_close_scene(f); return; }
+
+    int prev_before = test_input_command_exec_count(CMD_PREV);
+    int next_before = test_input_command_exec_count(CMD_NEXT);
+
+    WPARAM back  = (WPARAM)(((unsigned)XBUTTON1 << 16) | (unsigned)VK_XBUTTON1);
+    WPARAM fwd   = (WPARAM)(((unsigned)XBUTTON2 << 16) | (unsigned)VK_XBUTTON2);
+
+    SendMessageW(pane, WM_XBUTTONDOWN, back, MAKELONG(120, 120));
+    SendMessageW(pane, WM_XBUTTONUP,   back, MAKELONG(120, 120));
+    expect(test_input_command_exec_count(CMD_PREV) == prev_before + 1,
+           "the back button over the pane did not navigate");
+    expect(test_input_command_exec_count(CMD_NEXT) == next_before,
+           "the button release ran a gesture too");
+
+    SendMessageW(pane, WM_XBUTTONDOWN, fwd, MAKELONG(120, 120));
+    expect(test_input_command_exec_count(CMD_NEXT) == next_before + 1,
+           "the forward button over the pane did not navigate");
+
+    test_close_scene(f);
+}
+
 const Test phase11_tests[] = {
     { "T11.1", "pane shown for a text media",        t11_1_pane_shown },
     { "T11.2", "pane covers the media area",         t11_2_pane_covers_the_media_area },
@@ -311,5 +344,6 @@ const Test phase11_tests[] = {
     { "T11.9", "empty text and a resize",            t11_9_empty_text_and_resize },
     { "T11.10", "NUL bytes stay in the document",    t11_10_documents_with_nul_bytes },
     { "T11.11", "keys the pane does not consume",    t11_11_keys_the_pane_does_not_consume },
+    { "T11.12", "mouse buttons over the pane",       t11_12_x_buttons_on_the_pane },
     { NULL, NULL, NULL }
 };

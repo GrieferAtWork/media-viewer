@@ -14,8 +14,28 @@ place the pane beside an image without touching media or image state.
 creates the child window with `WS_CHILD` only - the pane is never visible until
 a text media fills it, and never given focus. Its document is reached through
 `SCI_GETDIRECTFUNCTION` / `SCI_GETDIRECTPOINTER`; every call goes through the
-static `sci(msg, w, l)` wrapper. `textview_shutdown()` destroys the window and
+static `sci(msg, w, l)` wrapper. Its window procedure is then subclassed: the
+original one is kept in `g_base_proc` and every message except the extra mouse
+buttons goes to it. `textview_shutdown()` destroys the window and
 calls `Scintilla_ReleaseResources()`.
+
+## Lifetime
+
+The pane exists only while a text media is on screen. `media_clear()` calls
+`textview_hide()`, which destroys the pane window - Scintilla's `WM_NCDESTROY`
+handling releases the editor object, its document and its render surface. The
+next text media creates a new pane; the registered window class stays.
+
+## Layout and visibility
+
+`textview_layout(x, y, w, h)` shows the pane over a client-area rectangle and
+clamps w/h to at least 1. `media_composite` gives it the whole media area
+(`0, 0, client_w, area_h`) - the control-bar band is painted into the composite
+beforehand. `textview_hide()` returns focus to the main window and unloads the
+pane; `media_clear()` calls it whenever the current item changes.
+
+`textview_has_document()` is true while the pane holds text; `textview_is_showing()`
+additionally requires it to be visible.
 
 ## The document: `textview_set_text(const TextDoc* doc)`
 
@@ -56,17 +76,6 @@ The pane's own behaviour: read-only document, `SC_EOL_LF`, word wrap, two margin
 (`0` = line numbers, `1` = pad column). `set_number_margin()` sizes margin 0 with
 `SCI_TEXTWIDTH` of the largest line number, so it grows with the line count.
 
-## Layout and visibility
-
-`textview_layout(x, y, w, h)` shows the pane over a client-area rectangle and
-clamps w/h to at least 1. `media_composite` gives it the whole media area
-(`0, 0, client_w, area_h`) - the control-bar band is painted into the composite
-beforehand. `textview_hide()` returns focus to the main window and hides the
-pane; `media_clear()` calls it whenever the current item changes.
-
-`textview_has_document()` is true while the pane holds text; `textview_is_showing()`
-additionally requires it to be visible.
-
 ## Keyboard
 
 `src/app/window.c` routes `WM_KEYDOWN`/`WM_KEYUP` to `input_handle_key()` only
@@ -89,6 +98,23 @@ uses none of them, so they are ignored.
 Stock Scintilla sends `SCN_KEY` on GTK only; `src/external/scintilla/src/win32/ScintillaWin.cxx`
 is patched so `ScintillaWin::KeyMessage` calls `NotifyKey(wParam, modifiers)`
 before passing an unconsumed key to `DefWindowProc`.
+
+## Mouse
+
+The pointer over the pane sends its mouse messages to the pane. `pane_window_proc`
+intercepts `WM_XBUTTONDOWN`, `WM_XBUTTONDBLCLK` and `WM_XBUTTONUP`: the press and
+the double-click run `input_handle_x_button()` with the position converted from
+pane client coordinates to main-window client coordinates (the binding rules read
+the client area), the release is swallowed, and nothing reaches Scintilla - the
+same treatment the main window gives them. Every other message goes to the
+original procedure.
+
+## System messages
+
+`window.c` forwards `WM_SETTINGCHANGE`, `WM_SYSCOLORCHANGE` and `WM_DPICHANGED`
+to the pane through `textview_forward_message(msg, wp, lp)`: Scintilla reads the
+mouse settings, the colour scheme and the monitor resolution from them. With no
+pane there is nothing to forward to.
 
 ## Build
 

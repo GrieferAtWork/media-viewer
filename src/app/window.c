@@ -260,6 +260,13 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             if (!g_sizing) ui_invalidate();
             return 0;
 
+        case WM_SETTINGCHANGE:
+        case WM_SYSCOLORCHANGE:
+            /* Scintilla keeps its own picture of the system: the pane is
+               forwarded these messages, as its documentation asks. */
+            textview_forward_message(msg, wp, lp);
+            return 0;
+
         case WM_DPICHANGED:
             /* The OS proposes a window rect that keeps the same logical size on
                the new monitor. Applying it delivers WM_SIZE, which resizes the
@@ -279,6 +286,10 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 SetWindowPos(hwnd, NULL, r->left, r->top,
                              r->right - r->left, r->bottom - r->top,
                              SWP_NOZORDER | SWP_NOACTIVATE);
+
+                /* The pane re-measures its fonts, caret and cursors at the new
+                   DPI. */
+                textview_forward_message(msg, wp, lp);
             }
             return 0;
 
