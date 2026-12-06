@@ -271,12 +271,47 @@ void fill_bgra(unsigned char* dst, int count,
     for (; i + 16 <= bytes; i += 16)
         _mm_storeu_si128((__m128i*)(dst + i), v);
 
-    for (; i < bytes; i += 4) {
-        dst[i]     = b;
-        dst[i + 1] = g;
-        dst[i + 2] = r;
-        dst[i + 3] = a;
+    for (; i < bytes; i += 4)
+        memcpy(dst + i, &px, 4);
+}
+
+/* RGBA pixels turned into BGRA, four at a time: bytes 0 and 2 of each pixel
+   trade places, green and alpha stay where they are. */
+static inline __m128i rgba_to_bgra(__m128i p)
+{
+    const __m128i swap = _mm_set1_epi32(0x00FF00FF);   /* the two bytes to trade */
+    const __m128i rest = _mm_set1_epi32(0xFF00FF00);   /* green and alpha         */
+    __m128i traded = _mm_or_si128(_mm_slli_epi32(_mm_and_si128(p, swap), 16),
+                                  _mm_srli_epi32(_mm_and_si128(p, swap), 16));
+    return _mm_or_si128(_mm_and_si128(p, rest), traded);
+}
+
+/* Copy `count` RGBA pixels into the buffer as BGRA, four pixels per vector.
+   Returns true when every pixel is opaque: then the background never shows
+   through and no blending is needed at all. */
+static bool copy_pixels_bgra(unsigned char* dst, const unsigned char* src, int count)
+{
+    const __m128i all_ff = _mm_set1_epi8((char)0xFF);
+    bool opaque = true;
+    int i = 0;
+
+    for (; i + 4 <= count; i += 4) {
+        const unsigned char* s = src + (size_t)i * 4;
+        __m128i p = _mm_loadu_si128((const __m128i*)s);
+        if ((_mm_movemask_epi8(_mm_cmpeq_epi8(p, all_ff)) & 0x8888) != 0x8888)
+            opaque = false;
+        _mm_storeu_si128((__m128i*)(dst + (size_t)i * 4), rgba_to_bgra(p));
     }
+
+    for (; i < count; ++i) {
+        const unsigned char* s = src + (size_t)i * 4;
+        if (s[3] < 255) opaque = false;
+        dst[i * 4]     = s[2];
+        dst[i * 4 + 1] = s[1];
+        dst[i * 4 + 2] = s[0];
+        dst[i * 4 + 3] = s[3];
+    }
+    return opaque;
 }
 
 /* n / 255, exactly, for the 0..65152 range a blend produces: 32897/2^23 is
@@ -400,50 +435,33 @@ static void blend_span(unsigned char* dst, const unsigned char* src, int count,
     }
 }
 
-/* One media pixel repeated over a screen span: the blend is computed once per
-   background tile and the span filled with the result. `src` is RGBA. */
-static void blend_run(unsigned char* dst, int count, int screen_x, int screen_y,
-                      const unsigned char* src, const MediaBg* bg)
+/* One media pixel (RGBA) repeated over `count` destination pixels as BGRA. */
+static inline void write_pixels_bgra(unsigned char* dst, int count,
+                                     const unsigned char* src)
 {
-    if (!dst || count <= 0 || !src) return;
+    unsigned int px = (unsigned int)_mm_cvtsi128_si32(
+        rgba_to_bgra(_mm_loadu_si128((const __m128i*)src)));
 
-    int a = src[3];
-    if (a >= 255) {
-        fill_bgra(dst, count, src[0], src[1], src[2], 255);
+    if (count == 1) {
+        memcpy(dst, &px, 4);
         return;
     }
 
-    int inv = 255 - a;
+    __m128i v = _mm_set1_epi32((int)px);
 
-    if (!bg || bg->mode == MEDIA_BG_SOLID || bg->tile <= 0) {
-        unsigned char back[3] = { 0, 0, 0 };
-        if (bg) { back[0] = bg->rgb[0]; back[1] = bg->rgb[1]; back[2] = bg->rgb[2]; }
-        fill_bgra(dst, count,
-                  (unsigned char)((src[0] * a + back[0] * inv + 127) / 255),
-                  (unsigned char)((src[1] * a + back[1] * inv + 127) / 255),
-                  (unsigned char)((src[2] * a + back[2] * inv + 127) / 255), 255);
+    if (count == 2) {
+        _mm_storel_epi64((__m128i*)dst, v);
         return;
     }
 
-    int tile = bg->tile;
-    int tx = screen_x / tile, ty = screen_y / tile;
-    int x = screen_x, i = 0;
+    size_t bytes = (size_t)count * 4;
+    size_t i = 0;
 
-    while (i < count) {
-        int len = (tx + 1) * tile - x;
-        if (len > count - i) len = count - i;
+    for (; i + 16 <= bytes; i += 16)
+        _mm_storeu_si128((__m128i*)(dst + i), v);
 
-        unsigned char back[3];
-        tile_colour(bg, tx, ty, back);
-        fill_bgra(dst + (size_t)i * 4, len,
-                  (unsigned char)((src[0] * a + back[0] * inv + 127) / 255),
-                  (unsigned char)((src[1] * a + back[1] * inv + 127) / 255),
-                  (unsigned char)((src[2] * a + back[2] * inv + 127) / 255), 255);
-
-        x += len;
-        i += len;
-        ++tx;
-    }
+    for (; i < bytes; i += 4)
+        memcpy(dst + i, &px, 4);
 }
 
 void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
@@ -461,28 +479,66 @@ void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
     axis_of(clamp_index(y - origin_y, dh), src->h, dh, kernel, &ay);
 
     if (kernel == KERNEL_NEAREST) {
-        /* Screen columns that map to the same source pixel form a run, so the
-           division is done once per run and one blended colour fills it. */
-        int x = x0;
-        int sx = clamp_index((int)((long long)(x - origin_x) * sw / dw), sw);
-        int next = origin_x + (int)(((long long)(sx + 1) * dw + sw - 1) / sw);
+        const unsigned char* srow = src->rgba + (size_t)ay.first * (size_t)sw * 4;
+        int count = x1 - x0;
 
-        while (x < x1) {
-            if (x >= next) {
-                sx = clamp_index((int)((long long)(x - origin_x) * sw / dw), sw);
-                next = origin_x + (int)(((long long)(sx + 1) * dw + sw - 1) / sw);
-                if (next <= x) next = x + 1;
-            }
-
-            int len = next - x;
-            if (len > x1 - x) len = x1 - x;
-
-            const unsigned char* p = src->rgba + ((size_t)ay.first * (size_t)sw + (size_t)sx) * 4;
-            blend_run(out + (size_t)(x - x0) * 4, len, x, y, p, bg);
-
-            x += len;
+        /* One-to-one: the row is the source row with its channels swapped. */
+        if (dw == sw) {
+            if (copy_pixels_bgra(out, srow + (size_t)(x0 - origin_x) * 4, count))
+                return;
+            blend_span(out, out, count, x0, y, bg);
+            return;
         }
 
+        /* Screen columns that map to the same source pixel form a run; the
+           source index advances with an accumulator, so no column needs a
+           division. Four columns in a row that map to four consecutive source
+           pixels are written as one vector. Only a row that carries alpha is
+           blended against the media background afterwards. */
+        long long first = (long long)(x0 - origin_x) * sw;
+        int sx  = (int)(first / dw);
+        long long rem = first % dw;
+        int i = 0;
+        bool opaque = true;
+        const __m128i all_ff = _mm_set1_epi8((char)0xFF);
+
+        while (i < count) {
+            if (i + 4 <= count) {
+                long long r = rem;
+                int s = sx;
+                for (int k = 0; k < 4; ++k) {
+                    r += sw;
+                    while (r >= dw) { r -= dw; ++s; }
+                }
+                if (s == sx + 4) {              /* four different source pixels */
+                    __m128i p = rgba_to_bgra(_mm_loadu_si128(
+                        (const __m128i*)(srow + (size_t)sx * 4)));
+                    _mm_storeu_si128((__m128i*)(out + (size_t)i * 4), p);
+                    if ((_mm_movemask_epi8(_mm_cmpeq_epi8(p, all_ff)) & 0x8888) != 0x8888)
+                        opaque = false;
+                    rem = r;
+                    sx = s;
+                    i += 4;
+                    continue;
+                }
+            }
+
+            int cur = sx;
+            int len = 0;
+
+            do {
+                ++len;
+                rem += sw;
+                while (rem >= dw) { rem -= dw; ++sx; }
+            } while (sx == cur && i + len < count);
+
+            const unsigned char* p = srow + (size_t)cur * 4;
+            write_pixels_bgra(out + (size_t)i * 4, len, p);
+            if (p[3] < 255) opaque = false;
+            i += len;
+        }
+
+        if (!opaque) blend_span(out, out, count, x0, y, bg);
         return;
     }
 
@@ -556,21 +612,20 @@ void scale_grid_nearest(const Image* src, int dw, int dh, CellGrid* g,
     unsigned char* out = grid_cell(g, dy, x0);
     unsigned char* done = grid_flag(g, dy, x0);
 
-    /* Columns sharing a source pixel are walked as runs; the source index only
-       moves when a run ends. */
-    int sx = clamp_index((int)((long long)x0 * src->w / dw), src->w);
-    int next = (int)(((long long)(sx + 1) * dw + src->w - 1) / src->w);
+    /* The source index runs forward with an accumulator, so no column needs a
+       division. */
+    long long first = (long long)x0 * src->w;
+    int sx  = (int)(first / dw);
+    long long rem = first % dw;
 
     for (int x = x0; x < x1; ++x, out += 4, ++done) {
-        if (x >= next) {
-            sx = clamp_index((int)((long long)x * src->w / dw), src->w);
-            next = (int)(((long long)(sx + 1) * dw + src->w - 1) / src->w);
-            if (next <= x) next = x + 1;
+        if (!*done) {
+            const unsigned char* p = srow + (size_t)sx * 4;
+            out[0] = p[2]; out[1] = p[1]; out[2] = p[0]; out[3] = p[3];   /* BGRA */
         }
-        if (*done) continue;
 
-        const unsigned char* p = srow + (size_t)sx * 4;
-        out[0] = p[2]; out[1] = p[1]; out[2] = p[0]; out[3] = p[3];   /* BGRA */
+        rem += src->w;
+        while (rem >= dw) { rem -= dw; ++sx; }
     }
 }
 

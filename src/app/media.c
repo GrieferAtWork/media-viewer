@@ -708,7 +708,8 @@ bool media_composite(HDC dc, unsigned char* dst, int client_w, int media_bottom)
             int dx0 = x0 - view.x0, dy0 = y0 - view.y0;
             int dx1 = x1 - view.x0, dy1 = y1 - view.y0;
 
-            if (refine && cells_for(im, zn, zd, dx0, dy0, dx1, dy1)) {
+            bool have_grid = refine && cells_for(im, zn, zd, dx0, dy0, dx1, dy1);
+            if (have_grid) {
                 for (int y = y0; y < y1; ++y) {
                     int dy = y - view.y0;
                     scale_grid_nearest(im, view.dw, view.dh, &g_cells, dy, dx0, dx1);

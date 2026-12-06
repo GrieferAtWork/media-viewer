@@ -42,12 +42,16 @@ the composite buffer. `scale_composite_row` does exactly one screen row of it.
 Media and background meet in that single write - nothing is painted first.
 
 - Nearest sampling walks **runs**: consecutive screen pixels that map to the same
-  source pixel. `blend_run()` blends the source pixel once per background tile it
-  crosses and fills the run with the result.
+  source pixel. The mapping is stepped with a remainder accumulator (`sx = d*S/D`
+  without a division per column), so a run is found by comparing adjacent source
+  indices. Four consecutive columns that take four different source pixels are
+  copied as one SSE2 vector; a run of one or two pixels is written with a
+  broadcast store (`write_pixels_bgra`).
 - Exact samples are staged into a row buffer, then `blend_span()` writes the whole
   row once.
 - Opaque media is a copy. Pixels with alpha are blended against the media
-  background: `(c * a + back * (255 - a) + 127) / 255`.
+  background: `(c * a + back * (255 - a) + 127) / 255`. A row whose vectors are all
+  opaque skips the blend entirely.
 - Blending goes eight pixels at a time with SSE2 (16-bit BGRA lanes, each pixel's
   alpha spread over its four channels, `/255` as `mulhi_epu16(n, 32897) >> 7`); a
   span is cut at checkerboard tile edges so every pixel of a piece shares one

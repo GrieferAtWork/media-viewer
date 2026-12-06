@@ -365,10 +365,6 @@ void ui_invalidate(void)
     render_stage();
     render_commit();
     render_refine();
-
-    /* The composite paints the whole client area, so child controls need an
-       explicit repaint to re-appear on top of it (they are clipped out of the
-       parent's painting, never overpainted by us). */
     ui_bar_repaint();
 }
 

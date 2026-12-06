@@ -688,6 +688,73 @@ static void t6_35_composite_blend_matches_the_formula(void)
                x, dst[x * 4 + 2], dst[x * 4 + 1], dst[x * 4 + 0],
                rgba[x * 4 + 0], rgba[x * 4 + 1], rgba[x * 4 + 2]);
 
+    /* Nearest 2x upscale: two screen columns share one source pixel, so runs of
+       two are written before the checkerboard blend runs over the whole row. */
+    int doubled = 2 * w;
+    unsigned char* twice = heap_alloc_zero((size_t)doubled * 4);
+    expect(twice != NULL, "could not allocate the doubled composite row");
+
+    scale_composite_row(&im, doubled, 1, KERNEL_NEAREST, twice, doubled,
+                        0, 0, 0, 0, doubled, &bg);
+
+    for (int x = 0; x < doubled; ++x) {
+        const unsigned char* p = rgba + (size_t)(x / 2) * 4;
+        unsigned char back[3];
+        ref_bg(&bg, x, 0, back);
+
+        int r = blend_ref(p[0], p[3], back[0]);
+        int g = blend_ref(p[1], p[3], back[1]);
+        int b = blend_ref(p[2], p[3], back[2]);
+
+        expect(twice[x * 4 + 2] == r && twice[x * 4 + 1] == g && twice[x * 4 + 0] == b,
+               "doubled column %d blends to (%d,%d,%d), the composite gives (%d,%d,%d)",
+               x, r, g, b, twice[x * 4 + 2], twice[x * 4 + 1], twice[x * 4 + 0]);
+    }
+    free(twice);
+
+    /* Just above one-to-one: some columns get their own source pixel, some
+       share one, and four consecutive columns can be copied as a vector. */
+    int over = w + 3;
+    unsigned char* near_dst = heap_alloc_zero((size_t)over * 4);
+    expect(near_dst != NULL, "could not allocate the near-one-to-one row");
+
+    scale_composite_row(&im, over, 1, KERNEL_NEAREST, near_dst, over, 0, 0, 0, 0, over, &bg);
+
+    for (int x = 0; x < over; ++x) {
+        const unsigned char* p = rgba + (size_t)((x * w) / over) * 4;
+        unsigned char back[3];
+        ref_bg(&bg, x, 0, back);
+
+        int r = blend_ref(p[0], p[3], back[0]);
+        int g = blend_ref(p[1], p[3], back[1]);
+        int b = blend_ref(p[2], p[3], back[2]);
+
+        expect(near_dst[x * 4 + 2] == r && near_dst[x * 4 + 1] == g && near_dst[x * 4 + 0] == b,
+               "near-one-to-one column %d blends to (%d,%d,%d), the composite gives "
+               "(%d,%d,%d)", x, r, g, b, near_dst[x * 4 + 2], near_dst[x * 4 + 1], near_dst[x * 4 + 0]);
+    }
+
+    /* Just below one-to-one: source pixels are dropped, never duplicated. */
+    int less = w - 3;
+    memset(near_dst, 0, (size_t)less * 4);
+    scale_composite_row(&im, less, 1, KERNEL_NEAREST, near_dst, less, 0, 0, 0, 0, less, &bg);
+
+    for (int x = 0; x < less; ++x) {
+        const unsigned char* p = rgba + (size_t)((x * w) / less) * 4;
+        unsigned char back[3];
+        ref_bg(&bg, x, 0, back);
+
+        int r = blend_ref(p[0], p[3], back[0]);
+        int g = blend_ref(p[1], p[3], back[1]);
+        int b = blend_ref(p[2], p[3], back[2]);
+
+        expect(near_dst[x * 4 + 2] == r && near_dst[x * 4 + 1] == g && near_dst[x * 4 + 0] == b,
+               "near-one-to-one column %d of the reduced row blends to (%d,%d,%d), "
+               "the composite gives (%d,%d,%d)",
+               x, r, g, b, near_dst[x * 4 + 2], near_dst[x * 4 + 1], near_dst[x * 4 + 0]);
+    }
+    free(near_dst);
+
     /* Linear upscale: the blend runs over interpolated pixels, so the runs are
        shorter than the eight-pixel chunks. */
     int up = 3 * w;
