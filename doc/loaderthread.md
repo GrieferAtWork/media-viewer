@@ -23,9 +23,11 @@ next unit of work because its id is no longer the active one.
 
 The pending queue is a linked list holding only requests the UI thread still
 wants, so it never carries abandoned work and `loader_idle()` is a pointer test.
-Popping a request and marking the loader busy are one locked step, and a finished
-decode publishes its stage before `g_running_id` returns to -1: when
-`loader_idle()` is true, no stage is waiting behind it.
+Popping a request and marking the loader busy are one locked step. The stage
+hand-over, `g_running_id` returning to -1 and the request's terminal status are
+written in one locked step: a waiter that reads a finished request never finds
+the loader still busy, and when `loader_idle()` is true no stage is waiting
+behind it.
 
 **A record is reference counted.** Two references exist when a request is posted:
 the loader's and the caller's. Popping transfers the loader's reference from the
@@ -141,6 +143,9 @@ still answers this before its terminal state.
 - `g_lock` protects the pending queue, the stage queue and the reference counts.
 - `g_active_id`, `g_running_id` and `g_overlay` are read in the cancel path with
   `Interlocked*`, so the predicate needs no lock.
+- The terminal hand-over of a decode - queueing its stage, clearing `g_overlay`,
+  returning `g_running_id` to -1, writing the status and releasing the loader's
+  reference - runs with `g_lock` held.
 - A request is popped and marked running in one locked step, so there is no
   moment in which the loader holds a decode the UI thread cannot reach. Popping
   hands the loader the record's reference; the terminal block releases it.

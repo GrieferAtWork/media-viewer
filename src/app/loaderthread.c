@@ -133,10 +133,9 @@ void loader_wake(void)
 
 void loader_nudge_frames(void) { nudge_ui(LOADER_NUDGE_FRAME); }
 
-static void publish_stage(MediaStage* s)
+/* Queues a stage. Caller holds g_lock. */
+static void publish_stage_locked(MediaStage* s)
 {
-    EnterCriticalSection(&g_lock);
-
     /* If the UI thread has not harvested fast enough the oldest stage is the one
        that gets dropped: the newest stage is always what the user asked for. */
     if (g_stage_count == LOADER_STAGE_QUEUE) {
@@ -155,6 +154,14 @@ static void publish_stage(MediaStage* s)
     s->path = NULL;
     s->error = NULL;
     s->ctx  = NULL;
+}
+
+/* The loader thread never draws: it queues a stage and nudges the UI thread,
+   which harvests it inside its own message handler. */
+static void publish_stage(MediaStage* s)
+{
+    EnterCriticalSection(&g_lock);
+    publish_stage_locked(s);
     LeaveCriticalSection(&g_lock);
 
     /* The nudge goes out before the event: a UI thread woken by the event must
@@ -198,11 +205,9 @@ int loader_pending_stages(void)
 }
 
 /* A stage of a request the UI thread abandoned never reaches the screen: the
-   item already on screen stays the current one. */
-static void discard_stages_of(int id)
+   item already on screen stays the current one. Caller holds g_lock. */
+static void discard_stages_of_locked(int id)
 {
-    EnterCriticalSection(&g_lock);
-
     MediaStage keep[LOADER_STAGE_QUEUE];
     int n = 0;
     for (int i = 0; i < g_stage_count; ++i) {
@@ -220,7 +225,6 @@ static void discard_stages_of(int id)
 
     g_stage_head  = 0;
     g_stage_count = n;
-    LeaveCriticalSection(&g_lock);
 }
 
 /* ------------------------------------------------------------ request records */
@@ -777,36 +781,41 @@ static DWORD WINAPI loader_thread(LPVOID arg)
             int rid = r->id;
             stage.request_id = rid;
 
-            /* A decode superseded while it was running is reported cancelled and
-               publishes no stage. */
+            /* The hand-over of the stage, the end of the "decode in flight"
+               state and the request's terminal status are one locked step: a
+               waiter that reads a finished request never finds the loader still
+               busy, and a waiter that finds the loader idle never finds a stage
+               unpublished behind it. A decode superseded while it was running is
+               reported cancelled and publishes no stage. */
             EnterCriticalSection(&g_lock);
-            bool active = loader_request_is_active(r->id);
-            r->status  = st == 1 ? (active ? REQUEST_LOADED : REQUEST_CANCELLED)
-                                 : st == 0 ? REQUEST_FAILED
-                                           : REQUEST_CANCELLED;
-            request_release(r);   /* the decode is over: the loader's reference goes */
-            LeaveCriticalSection(&g_lock);
 
-            /* The result is handed to the UI thread before the loader calls
-               itself idle: a waiter that sees "idle" has no undelivered stage
-               sitting behind it. */
+            bool active  = loader_request_is_active(rid);
+            bool handed  = st >= 0 && active;
+
             InterlockedExchange(&g_overlay, 0);
 
-            if (st >= 0 && active) {
-                publish_stage(&stage);
+            if (handed) {
+                publish_stage_locked(&stage);
             } else {
                 /* A decode abandoned halfway may already have handed over its
                    embedded preview. That stage is dropped: a superseded request
                    changes nothing on screen. */
-                discard_stages_of(rid);
+                discard_stages_of_locked(rid);
                 loader_clear_stage(&stage);
-
-                /* The overlay of an abandoned request went off: the UI thread
-                   needs a repaint to drop it. */
-                nudge_ui(LOADER_NUDGE_OVERLAY);
             }
 
+            r->status  = st == 1 ? (active ? REQUEST_LOADED : REQUEST_CANCELLED)
+                                 : st == 0 ? REQUEST_FAILED
+                                           : REQUEST_CANCELLED;
             InterlockedExchange(&g_running_id, -1);
+            request_release(r);   /* the decode is over: the loader's reference goes */
+            LeaveCriticalSection(&g_lock);
+
+            /* The nudge goes out before the event: a UI thread woken by the event
+               already has the message that schedules its repaint. An abandoned
+               request's "Loading..." overlay went off with it, so it needs a
+               repaint too. */
+            nudge_ui(handed ? LOADER_NUDGE_STAGE : LOADER_NUDGE_OVERLAY);
             SetEvent(g_state_event);
         }
 
