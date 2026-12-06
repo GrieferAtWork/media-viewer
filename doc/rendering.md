@@ -18,11 +18,14 @@
   this machine); the app never assumes the request was honoured, it re-measures.
 - The window is created with `WS_CLIPCHILDREN`, so the composite blit (which
   covers the whole client area) cannot paint over the control-bar buttons.
-- The title bar names the media the viewer is on by its basename: the file whose
-  decode is queued as well as the one displayed. With nothing loaded it carries
-  `NO_MEDIA_MESSAGE` ("no media loaded"), the same text an empty media area
-  shows. `window_create(title)` takes the startup title (the file the app was
-  opened with, or that message); `window_set_title()` updates it.
+- The title bar names the media the pipeline is on by its basename: the file the
+  media pane holds, whether or not its decode is finished. The pipeline writes it
+  - `render_show()` when a unit is put on it, `render_clear_display()` when the
+  pipeline is gone; media objects never touch it, so a backdrop retired during a
+  step cannot blank it. With no item it carries `NO_MEDIA_MESSAGE` ("no media
+  loaded"), the same text an empty media area shows. `window_create(title)` takes
+  the startup title (the file the app was opened with, or that message);
+  `window_set_title()` updates it.
 - Fullscreen is a **toggle** (`window_toggle_fullscreen()`, bound to F11 and the
   "fullscreen" bar button; a double-click on the window toggles it too, ESC always
   leaves). The style switches to `WS_POPUP` (no caption/borders) and the window
@@ -71,7 +74,9 @@ and media background happens in the same write.
 `render.c` owns one `MediaSplit`: the window's pipeline. Its storage is a static of
 `render.c`; `render_show(path)` prepares it with `split_init()` - the window handle
 and the window's `ViewOrder` - on first use and keeps it while the cursor moves
-through the order. `render_shutdown()` releases it with `split_fini()`, which frees
+through the order. Putting a unit on it writes the title bar with the basename of
+the media pane's file; `render_clear_display()` returns the title to the placeholder.
+`render_shutdown()` releases it with `split_fini()`, which frees
 everything the pipeline holds but not the pipeline itself. Each
 pane of the pipeline is painted by the unit's own side as soon as that side has
 something to show - pixels, vector geometry or a pane - and by the media object of

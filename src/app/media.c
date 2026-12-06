@@ -97,14 +97,6 @@ struct Media {
     long long           _scene_anchor_x, _scene_anchor_y;
 };
 
-/* The title bar names the item the viewer is on: the one on screen, or the one
-   whose decode has just started. With neither it carries the message the empty
-   media area shows. */
-static void note_window_title(const char* path)
-{
-    window_set_title(path && path[0] ? path_basename(path) : NO_MEDIA_MESSAGE);
-}
-
 /* The pane object for a text item, made the first time a document needs one.
    NULL when the pane could not be created. */
 static TextView* text_pane(Media* m)
@@ -143,7 +135,6 @@ Media* media_create(HWND window, const char* path)
         return NULL;
     }
 
-    note_window_title(path);
     return m;
 }
 
@@ -287,7 +278,6 @@ void media_clear(Media* m)   // [lock]
     m->_rect_x0 = m->_rect_y0 = m->_rect_x1 = m->_rect_y1 = 0;
 
     media_overlay_hide_open_button(&m->_overlay);
-    note_window_title(NULL);
 }
 
 /* The frame on screen is new: everything keyed on those pixels is stale. The
@@ -350,8 +340,6 @@ static void media_apply_stage(Media* m, MediaStage* s)   // [lock]
     AcquireSRWLockExclusive(&m->_anim_lock);
     m->_anim = anim_create(m, s, &m->_pixels, was_playing);
     ReleaseSRWLockExclusive(&m->_anim_lock);
-
-    note_window_title(m->_path);
 }
 
 bool media_poll(Media* m)

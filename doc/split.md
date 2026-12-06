@@ -45,7 +45,7 @@ typedef struct MediaSplit {            /* members are private to split.c (_) */
 | `split_side_a(split)` / `split_side_b(split)` | the `Media` of each side, NULL when that side is absent |
 | `split_shown_a(split)` / `split_shown_b(split)` | the media painting each pane: the unit's own side once it has something to show, otherwise the backdrop, otherwise NULL |
 | `split_shown_pane(split)` | the media whose Scintilla pane is open: side B's in a unit, side A's for a text file on its own |
-| `split_side_a_path(split)` / `split_side_b_path(split)` | the two files of the unit, NULL when there is none |
+| `split_side_a_path(split)` / `split_side_b_path(split)` | the two files of the unit, NULL when there is none; side A is the media, its basename is the title bar text (`doc/rendering.md`) |
 | `split_item_path(split)` | the entry the cursor is on |
 | `split_item_in_unit(split, path)` | `path` is one of the two files of the unit on screen |
 

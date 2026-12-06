@@ -1017,11 +1017,18 @@ static void t5_15_title_names_the_item(void)
            "the title reads \"%s\" once the decode is over", title);
     free(title);
 
-    /* Nothing displayed: the message the empty media area shows. */
+    /* The media object is emptied, the pipeline is not: the title keeps naming
+       the item. Only an empty pipeline shows the message the media area carries. */
     media_clear(render_media());
     title = test_window_title();
+    expect(strcmp(title, "huge.ppm") == 0,
+           "the title reads \"%s\" while the pipeline holds huge.ppm", title);
+    free(title);
+
+    render_clear_display();
+    title = test_window_title();
     expect(strcmp(title, "no media loaded") == 0,
-           "the title reads \"%s\" with no media at all", title);
+           "the title reads \"%s\" with no pipeline at all", title);
     free(title);
 
     test_close_scene(scene);

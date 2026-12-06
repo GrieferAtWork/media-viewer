@@ -99,9 +99,7 @@ takes the stage's context (`doc/anim.md`). A stage from a raster handler carries
 pixels: its context moves to `_vec_ctx` and its `info` size to `_vec_w`/`_vec_h`.
 `media_clear(media)` retires the playback object first: it owns the item's buffers
 until the decode thread's reference goes, and the vector context is closed. The
-title bar names the file the viewer is on: `media_create` writes the item's basename
-when the item is built, a stage keeps it, and `media_clear(media)` returns the title
-to `NO_MEDIA_MESSAGE` (`doc/rendering.md`).
+title bar is the pipeline's business, not the media object's (`doc/rendering.md`).
 
 `media_frame_changed(media)` - called by playback whenever the pixels on screen are
 a different frame - bumps the content generation (which invalidates the cached

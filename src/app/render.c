@@ -80,6 +80,17 @@ static bool       g_pipeline_up;           /* split_init ran on g_pipeline    */
 
 static MediaSplit* pipeline(void) { return g_pipeline_up ? &g_pipeline : NULL; }
 
+/* The title bar names the media the pipeline is on by its basename: the file of the
+   media pane - the item itself, or the media it is paired with. Media objects never
+   write it, so a backdrop retired by a navigation cannot blank it. An empty pipeline
+   carries the message the empty media area shows. */
+static void note_window_title(void)
+{
+    MediaSplit* p = pipeline();
+    const char* media = p ? split_side_a_path(p) : NULL;
+    window_set_title(media && media[0] ? path_basename(media) : NO_MEDIA_MESSAGE);
+}
+
 Media* render_media(void) { return split_shown_a(pipeline()); }
 
 MediaSplit* render_split(void) { return pipeline(); }
@@ -109,6 +120,7 @@ void render_show(const char* path)
         g_pipeline_up = true;
     }
     split_show(&g_pipeline, path);
+    note_window_title();
 }
 
 /* Step along the view-order. A navigation puts a different unit on the pipeline:
@@ -154,6 +166,7 @@ bool render_load(const char* path)
 void render_clear_display(void)
 {
     split_fini(&g_pipeline); g_pipeline_up = false;
+    note_window_title();
 }
 
 static HBITMAP make_dib(HDC ref_dc, unsigned char** out_bits)

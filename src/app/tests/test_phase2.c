@@ -15,6 +15,7 @@
 #include "../config.h"
 #include "../input.h"
 #include "../media.h"
+#include "../vieworder.h"
 #include "../util.h"
 
 /* Scene setup and the ink probes (test_open_scene, test_close_scene,
@@ -810,15 +811,69 @@ static void t2_17_title_names_the_item(void)
            "the title reads \"%s\" while the error view holds %s", title, broken);
     free(title);
 
-    /* With no item at all the placeholder message returns. */
+    /* The media object is emptied while the pipeline still holds the item: the
+       title keeps naming that item. Only a pipeline with no item gives way to the
+       placeholder message. */
     media_clear(render_media());
     title = test_window_title();
-    expect(strcmp(title, "no media loaded") == 0,
+    expect(strcmp(title, "empty.png") == 0,
            "after media_clear(render_media()) the title reads \"%s\"", title);
+    free(title);
+
+    render_clear_display();
+    title = test_window_title();
+    expect(strcmp(title, "no media loaded") == 0,
+           "after render_clear_display() the title reads \"%s\"", title);
     free(title);
 
     free(path);
     free(broken);
+    test_close_scene(f);
+}
+
+/* -------------------------------- T2.18 a view-order step keeps the title on the item */
+
+/* A step replaces the unit on the pipeline: the media the cursor left keeps painting
+   its pane until the one that replaces it is ready, and the object of a pane the new
+   unit does not have is destroyed with it. Through all of that the title names the
+   media the pipeline is on - the media of a split unit, never the .txt beside it. */
+static void t2_18_title_follows_a_view_order_step(void)
+{
+    char* first  = fixture_path("seed64.png");
+    char* second = fixture_path("media100x50.ppm");
+    char* pair   = fixture_path("pair.png");
+    char* pair_b = fixture_path("pair.txt");
+    char* last   = fixture_path("seed8.png");
+    const char* order[5] = { first, second, pair, pair_b, last };
+    static const char* shown[4] = { "seed64.png", "media100x50.ppm", "pair.png", "seed8.png" };
+    Frame* f = test_open_scene(800, 600);
+    char* title;
+
+    vo_seed(window_view_order(), order, 5, first);
+    expect(render_load(first), "seed64.png could not be loaded: %s", util_last_error());
+
+    /* One step at a time, including the composite that follows it. */
+    for (int i = 0; i < 4; ++i) {
+        if (i) { test_ui_send_key(VK_RIGHT); test_input_pump(); }
+        expect(test_render_wait_idle(2000), "the step to %s never came to rest", shown[i]);
+        ui_invalidate();
+        title = test_window_title();
+        expect(strcmp(title, shown[i]) == 0,
+               "the title reads \"%s\" while the pipeline is on %s", title, shown[i]);
+        free(title);
+    }
+
+    /* Back into a unit: the media pane holds pair.png, the title names it. */
+    test_ui_send_key(VK_LEFT);
+    test_input_pump();
+    expect(test_render_wait_idle(2000), "the step back never came to rest");
+    ui_invalidate();
+    title = test_window_title();
+    expect(strcmp(title, "pair.png") == 0,
+           "the title reads \"%s\" for the unit pair.png + pair.txt", title);
+    free(title);
+
+    free(first); free(second); free(pair); free(pair_b); free(last);
     test_close_scene(f);
 }
 
@@ -836,5 +891,6 @@ const Test phase2_tests[] = {
     { "T2.11", "closed-window controls are not clickable", t2_11_closed_window_controls },
     { "T2.16", "a DPI change re-fits the window and buffers", t2_16_dpi_change_refits },
     { "T2.17", "the title bar names the item on screen", t2_17_title_names_the_item },
+    { "T2.18", "a view-order step keeps the title on the item", t2_18_title_follows_a_view_order_step },
     { NULL, NULL, NULL },   /* end of table */
 };
