@@ -94,7 +94,7 @@ typedef struct UIBarControl {
 /* A control bar instance. Its controls exist as long as the window the bar was
    built into does; ui_bar_fini() forgets them and releases what the bar owns. */
 typedef struct UIBar {
-    UIBarControl _controls[SLOT_COUNT];  /* [const SLOT_COUNT] one entry per band slot */
+    UIBarControl _controls[SLOT_COUNT];  /* one entry per band slot */
     HANDLE    _theme;                  /* [0..1] [owned] the "Button" theme class of the window */
     Window*   _owner_window;           /* [1..1] [const] the window the band sits in */
     WNDPROC   _stock_button_proc;      /* [0..1] the window proc the bar's buttons subclass */

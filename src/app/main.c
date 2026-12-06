@@ -46,6 +46,8 @@ static int exception_filter(DWORD code)
     printf("self-test aborted at <%s>: exception 0x%08lx (%s)\n",
            (last_test && *last_test) ? last_test : "before first test / after last test",
            (unsigned long)code, exception_name(code));
+    if (last_test && *last_test)
+        printf("subsequent tests were skipped\n");
     fflush(stdout);
     return EXCEPTION_EXECUTE_HANDLER;
 }
