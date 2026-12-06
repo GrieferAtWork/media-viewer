@@ -51,8 +51,11 @@ void test_list(void);
 /* Assertion. The message arguments are evaluated only when the predicate fails,
    so they may safely inspect state the predicate itself establishes. The id of
    the running test is supplied by the harness. */
-void test_failure(const char* fmt, ...);
-#define expect(pred, ...) (void)((pred) || (test_failure(__VA_ARGS__), 0))
+void _test_start_failure(const char* pred, const char* file, int line);
+void _test_commit_failure(const char* fmt, ...);
+void _test_report_context(void);
+#define expect(pred, ...) (void)((pred) || (_test_start_failure(#pred, __FILE__, __LINE__), \
+                                            _test_commit_failure(__VA_ARGS__), 0))
 
 /* Region golden check: fails if the region is outside the frame or any pixel
    differs. Dumps build\selftest\fail-T<id>.png with the region marked red. */

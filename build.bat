@@ -113,7 +113,7 @@ for /f "usebackq delims=" %%F in ("%STALE_LIST%") do (
     )
     if not exist "!OBJDIR!" mkdir "!OBJDIR!"
 
-    echo [compile] !REL!
+    rem echo [compile] !REL!
     for %%N in ("!OBJ!") do set PDB=%%~dpN%%~nN.pdb
     cl %CLFLAGS% /Fd"!PDB!" "!SRC!" /Fo"!OBJ!"
     if errorlevel 1 (

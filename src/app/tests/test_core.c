@@ -35,6 +35,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <windows.h>
 
 /* --------------------------------------------------------------------------
    The suite is fixed at build time: every phase file exports its own table of
@@ -115,7 +116,21 @@ static void record_failure(const char* message)
     fflush(stdout);
 }
 
-void test_failure(const char* fmt, ...)
+
+static const char* g_current_failure_pred = NULL;
+static const char* g_current_failure_file = NULL;
+static int g_current_failure_line = 0;
+static DWORD g_current_failure_thread = 0;
+
+void _test_start_failure(const char* pred, const char* file, int line)
+{
+    g_current_failure_pred = pred;
+    g_current_failure_file = file;
+    g_current_failure_line = line;
+    g_current_failure_thread = GetCurrentThreadId();
+}
+
+void _test_commit_failure(const char* fmt, ...)
 {
     va_list ap;
     va_start(ap, fmt);
@@ -124,6 +139,9 @@ void test_failure(const char* fmt, ...)
 
     record_failure(msg ? msg : "(could not format the failure message)");
     free(msg);
+    g_current_failure_pred = NULL;
+    g_current_failure_file = NULL;
+    g_current_failure_line = 0;
 }
 
 static void mark_red(unsigned char* px, int w, int h, int x, int y)
@@ -463,6 +481,73 @@ void test_list(void)
     fflush(stdout);
 }
 
+
+
+
+/* ====================================================================================
+      Test/debug runtime helpers (written by a human -- NO UNSOLICITED EDITS)
+   ==================================================================================== */
+
+/* Windows exception codes named in the crash report. */
+static const char* exception_name(DWORD code)
+{
+    switch (code) {
+        case 0xC0000005: return "access violation";
+        case 0xC0000006: return "array bounds exceeded";
+        case 0xC0000007: return "unhandled floating-point exception";
+        case 0xC0000008: return "divide by zero";
+        case 0xC0000009: return "integer overflow";
+        case 0xC00000FD: return "stack overflow";
+        case 0xC0000409: return "stack buffer overrun / guard failure";
+        default:         return "unhandled exception";
+    }
+}
+
+int _test_exception_filter(const char* thread_name, /*DWORD*/unsigned long code)
+{
+    _test_report_context();
+    if (selftest_mode()) {
+        const char* last_test = test_current_id();
+        if (last_test && !*last_test) last_test = NULL;
+        if (!last_test) last_test = "before first test / after last test";
+        if (!thread_name) { /* Main thread... */
+            printf("self-test aborted at <%s>: exception 0x%08lx (%s)\n",
+                   last_test, (unsigned long)code, exception_name(code));
+        } else {
+            printf("self-test aborted at <%s>: exception 0x%08lx (%s)\n",
+                   last_test, (unsigned long)code, exception_name(code));
+        }
+        printf("subsequent tests are skipped.\n");
+        fflush(stdout);
+        if (!IsDebuggerPresent())
+            exit(3);
+    } else {
+        if (!thread_name) thread_name = "main thread";
+        printf("Unhandled exception in thread '%s': exception 0x%08lx (%s)\n",
+               thread_name, (unsigned long)code, exception_name(code));
+    }
+    fflush(stdout);
+    if (!IsDebuggerPresent())
+        MessageBoxW(NULL, L"Attach debugger", L"Image viewer (CRASH)", MB_OK | MB_ICONERROR);
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
+void _test_report_context(void)
+{
+    if (g_current_failure_pred && g_current_failure_thread == GetCurrentThreadId()) {
+        /* In case the assertion failure happened while trying to evaluate the message-
+           arguments of an `expect()` -- since evaluation of those arguments is a rarely
+           traveled code-path (after all: tests don't usually fail, and even if they do:
+           most expect()-expression have never failed), we explicitly include information
+           about the context of the failing expect()-call here. That way, even if failure
+           messages cannot be constructed, we still print as much information as we have,
+           to make debugging as straight-format as possible. */
+        record_failure("<unable to construct message>");
+        printf("%s(%d): while evaluating message arguments of `expect(%s, ...)`:\n",
+               g_current_failure_file, g_current_failure_line, g_current_failure_pred);
+    }
+}
+
 /* Invariant check (app_assert): prints the failing expression, the source
    location and the test that was running. In self-test mode the run stops with
    exit code 6; otherwise the message goes to a dialog and the process breaks
@@ -474,15 +559,17 @@ __declspec(noreturn) void _app_assert(const char* expr, const char* file, int li
     if (!last_test && selftest_mode()) last_test = "before first test / after last test";
 restart:
 #define MSG_FMT  "%s(%d): %s: assertion failure%s%s%s: %s\n"
-#define MSG_ARGS file, line, func, \
-           last_test ? " during test <" : "", \
-           last_test ? last_test : "", \
-           last_test ? ">" : "", expr
+#define MSG_ARGS file, line, func,                  \
+                 last_test ? " during test <" : "", \
+                 last_test ? last_test : "",        \
+                 last_test ? ">" : "", expr
+    _test_report_context();
     printf(MSG_FMT, MSG_ARGS);
     if (selftest_mode()) {
         printf("subsequent tests were skipped\n");
         fflush(stdout);
-        exit(6);
+        if (!IsDebuggerPresent())
+            exit(6);
     }
     show_messagebox(MSG_FMT, MSG_ARGS);
     __debugbreak(); /* Let a human attach a debugger */

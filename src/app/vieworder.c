@@ -559,6 +559,7 @@ static bool vo_walk_stopped(void* ctx)
 
 static DWORD WINAPI view_order_thread(void* arg)
 {
+    TRACE_THREAD_CRASHES_BEGIN();
     VoWalkJob* job = (VoWalkJob*)arg;
     ViewOrder* order = job->order;
     const char* launched = job->launched_path;
@@ -595,6 +596,7 @@ static DWORD WINAPI view_order_thread(void* arg)
 
     free_job(job);
     util_thread_shutdown();   /* this thread's last-error slot */
+    TRACE_THREAD_CRASHES_END("vo-loader thread");
     return 0;
 }
 

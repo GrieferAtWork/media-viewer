@@ -25,33 +25,6 @@
    matched, 3 = unhandled exception, 4 = heap corruption,
    5 = memory leaks (debug build only). See doc/leak-detection.md. */
 
-/* Windows exception codes named in the crash report. */
-static const char* exception_name(DWORD code)
-{
-    switch (code) {
-        case 0xC0000005: return "access violation";
-        case 0xC0000006: return "array bounds exceeded";
-        case 0xC0000007: return "unhandled floating-point exception";
-        case 0xC0000008: return "divide by zero";
-        case 0xC0000009: return "integer overflow";
-        case 0xC00000FD: return "stack overflow";
-        case 0xC0000409: return "stack buffer overrun / guard failure";
-        default:         return "unhandled exception";
-    }
-}
-
-static int exception_filter(DWORD code)
-{
-    const char* last_test = test_current_id();
-    printf("self-test aborted at <%s>: exception 0x%08lx (%s)\n",
-           (last_test && *last_test) ? last_test : "before first test / after last test",
-           (unsigned long)code, exception_name(code));
-    if (last_test && *last_test)
-        printf("subsequent tests were skipped\n");
-    fflush(stdout);
-    return EXCEPTION_EXECUTE_HANDLER;
-}
-
 /* Release everything we own before the process exits. */
 static void shutdown_all(Window* window)
 {
@@ -71,43 +44,40 @@ static int run_selftest(bool list, int phase, char* only, bool verbose)
 
     debug_runtime_setup();
 
-    __try {
-        stubs_set_selftest(true);
-        setvbuf(stdout, NULL, _IONBF, 0);
-        setvbuf(stderr, NULL, _IONBF, 0);
-        config_reset();
-        char* selftest_config = heap_join_path(selftest_dir(), "config.ini");
-        config_set_path(selftest_config);
-        free(selftest_config);
+    TRACE_THREAD_CRASHES_BEGIN();
+    stubs_set_selftest(true);
+    setvbuf(stdout, NULL, _IONBF, 0);
+    setvbuf(stderr, NULL, _IONBF, 0);
+    config_reset();
+    char* selftest_config = heap_join_path(selftest_dir(), "config.ini");
+    config_set_path(selftest_config);
+    free(selftest_config);
 
-        if (list) {
-            test_list();
-            free(only);
-            shutdown_all(NULL);
-            return 0;
-        }
-
-        fixtures_prepare();
-        rc = test_run_all(phase, only, verbose);
+    if (list) {
+        test_list();
         free(only);
         shutdown_all(NULL);
+        return 0;
+    }
 
-        /* The heap check runs inside the exception guard: corruption surfaces
-           as STATUS_HEAP_CORRUPTION. */
-        if (!debug_heap_check()) {
-            fprintf(stderr, "[heap] corruption detected at the end of the self-test\n");
-            fflush(stderr);
-            rc = 4;
-        }
-        if (!debug_dump_leaks()) {
-            fprintf(stderr, "[heap] memory leaks detected at the end of the self-test\n");
-            fflush(stderr);
-            rc = 5;
-        }
+    fixtures_prepare();
+    rc = test_run_all(phase, only, verbose);
+    free(only);
+    shutdown_all(NULL);
+
+    /* The heap check runs inside the exception guard: corruption surfaces
+       as STATUS_HEAP_CORRUPTION. */
+    if (!debug_heap_check()) {
+        fprintf(stderr, "[heap] corruption detected at the end of the self-test\n");
+        fflush(stderr);
+        rc = 4;
     }
-    __except (exception_filter(GetExceptionCode())) {
-        rc = 3;
+    if (!debug_dump_leaks()) {
+        fprintf(stderr, "[heap] memory leaks detected at the end of the self-test\n");
+        fflush(stderr);
+        rc = 5;
     }
+    TRACE_THREAD_CRASHES_END(NULL); /* NULL is a special case for the main thread. */
 
     fflush(stdout);
     return rc;

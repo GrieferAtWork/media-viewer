@@ -215,6 +215,7 @@ static bool worker_retire(LoaderWorker* w)
    parked worker that gets no claim within the idle timeout ends on its own. */
 static DWORD WINAPI worker_loop(LPVOID arg)
 {
+    TRACE_THREAD_CRASHES_BEGIN();
     LoaderWorker* w = (LoaderWorker*)arg;
 
     for (;;) {
@@ -230,6 +231,7 @@ static DWORD WINAPI worker_loop(LPVOID arg)
     }
 
     util_thread_shutdown();   /* this thread's last-error slot */
+    TRACE_THREAD_CRASHES_END("media loader thread");
     return 0;
 }
 
