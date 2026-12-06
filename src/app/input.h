@@ -72,6 +72,10 @@ void ui_register_control(const char* id, HWND hwnd, int control_id, int command)
    id registered. A control with no handle can no longer be clicked. */
 void ui_forget_control(const char* id);
 
+/* The command a click on this control would run: CMD_NONE for a control the
+   bar has hidden or disabled. */
+int ui_control_command(const char* id);
+
 /* --- observable state --- */
 int input_command_exec_count(int cmd);
 int input_last_command(void);

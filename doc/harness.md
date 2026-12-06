@@ -45,6 +45,8 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 | `src/app/tests/test_phase5.c` | Phase 5 (async loading: previews, the overlay, cancellation, re-entrancy) tests |
 | `src/app/tests/test_phase6.c` | Phase 6 (zoom/pan maths, resampling kernels, media background) tests |
 | `src/app/tests/test_phase6_render.c` | Phase 6 (the nearest-first paint, the row-by-row refinement, the destination-cell cache) tests |
+| `src/app/tests/test_phase7.c` | Phase 7 (which controls the bar has, when they are enabled, how they are laid out) tests |
+| `src/app/tests/test_phase7_input.c` | Phase 7 (clicks, the double-click, the band, the seek/volume bars, the play state) tests |
 | `src/app/tests/fixtures.c` | seed-derived media writers + decoder |
 | `src/app/mediatype.c` | header sniff + extension table + config filtering (see `doc/mediatype.md`) |
 | `src/app/loader.h` | the decode interface: `LoadStatus`, entry-point typedefs, `LoaderInfo`, `FrameInfo`, `RasterRequest` (see `doc/loader.md`) |
@@ -88,6 +90,12 @@ Before every test the config is reset to the documented defaults, then
 compare a screen pixel with a media pixel directly. Zoom/pan tests set their own
 mode (`doc/transform.md`). `test_close_scene()` resets the config and re-applies
 the pin, so a test that changed zoom or config cannot leak into the next one.
+
+Every test function is `static`: only the registry needs to see it. A helper that
+two test files share is the sole non-static symbol in a test file and carries the
+prefix of its phase (`p7_bar_always`, `p7_open_media_logical`, ...); the core and
+fixture helpers are the same idea with `test_`/`fixture_`. Nothing else from the
+tests reaches the linker namespace.
 
 ## Assertions
 
@@ -134,6 +142,7 @@ Control-bar buttons get a numeric `hMenu` id from `ui_control_alloc_id("fullscre
 ui_click_button("fullscreen");  /* SendMessageW(BM_CLICK) through the real handler */
 ui_send_key(VK_F11);            /* posts WM_KEYDOWN/WM_KEYUP */
 ui_mouse_click(x, y);           /* press + release */
+ui_mouse_double_click(x, y);    /* press, double-click, release */
 ui_mouse_drag(x0, y0, x1, y1);  /* press, move, release */
 ui_mouse_down(x, y);            /* press, held until ui_mouse_up(x, y) */
 ui_mouse_move(x, y);            /* pointer travels while the press is held */
@@ -152,8 +161,9 @@ state directly.
 
 A click vs. a drag is decided by whether the pointer moved between press and
 release (`input_click_count()` / `input_drag_count()`); a press that ends because
-the window loses mouse capture counts as a drag too. `GetCapture()` reports which
-window owns the pointer.
+the window loses mouse capture counts as a drag too, and a release with no press
+before it is not a click at all. `GetCapture()` reports which window owns the
+pointer.
 
 ## Configuration
 

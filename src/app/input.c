@@ -171,6 +171,17 @@ void input_handle_mouse_wheel(int x, int y, int delta)
     ui_invalidate();
 }
 
+/* The control-bar band is UI, not media: a pointer inside it is on the bar, and
+   the Play/Pause gesture belongs to the picture above it. */
+static int click_is_on_media(int y)
+{
+    int w = 0, h = 0;
+    window_get_client_size(&w, &h);
+    (void)w;
+    int band_top = ui_bar_band_top(h);
+    return band_top < 0 || y < band_top;
+}
+
 void input_handle_mouse_down(int x, int y)
 {
     g_button_down  = 1;
@@ -181,6 +192,10 @@ void input_handle_mouse_down(int x, int y)
 
 void input_handle_mouse_up(int x, int y)
 {
+    /* A release that no press started is the end of nothing: counting it as a
+       click would play/pause the media for a message this window never began. */
+    if (!g_button_down) return;
+
     if (g_drag_active) {
         g_drag_count++;
         g_drag_x1 = x;
@@ -192,7 +207,8 @@ void input_handle_mouse_up(int x, int y)
         /* A single click on the media plays or pauses it. For a still image or
            text the Play/Pause control is not on the bar at all, so the command
            has nothing to do. */
-        input_execute_command(CMD_PLAY_PAUSE);
+        if (click_is_on_media(y))
+            input_execute_command(CMD_PLAY_PAUSE);
     }
 
     g_button_down  = 0;
@@ -210,11 +226,16 @@ void input_handle_capture_lost(void)
     g_drag_active = 0;
 }
 
-/* Double-click toggles fullscreen, exactly like F11 and the bar button. */
+/* Double-click toggles fullscreen, exactly like F11 and the bar button.
+   Windows reports a double-click as press, double-click, release, and the
+   release is a click by itself: running play/pause here makes the two of them
+   cancel, so a double-click only ever changes fullscreen. */
 void input_handle_double_click(int x, int y)
 {
-    (void)x; (void)y;
+    (void)x;
     input_execute_command(CMD_TOGGLE_FULLSCREEN);
+    if (click_is_on_media(y))
+        input_execute_command(CMD_PLAY_PAUSE);
 }
 
 /* Right-click opens the context menu at the pointer. */
@@ -306,8 +327,34 @@ void ui_forget_control(const char* id)
             g_controls[i].hwnd = NULL;
 }
 
+/* What a click on this control would run: CMD_NONE once the bar has hidden or
+   disabled it, so a WM_COMMAND carrying its id dispatches nothing. */
+int ui_control_command(const char* id)
+{
+    if (!id) return CMD_NONE;
+    for (int i = 0; i < g_control_count; ++i)
+        if (g_controls[i].id && strcmp(g_controls[i].id, id) == 0)
+            return g_controls[i].command;
+    return CMD_NONE;
+}
+
+/* A clicked control holds the keyboard focus, and a key press only reaches the
+   window that has it - so the bar's own shortcuts would stop working after any
+   bar interaction. Hand the focus back to the window. */
+static void input_return_focus_to_window(void)
+{
+    HWND win = window_handle();
+    if (win && GetFocus() != win) SetFocus(win);
+}
+
 int input_handle_command(int control_id, int notification)
 {
+    /* Every id below MENU_COMMAND_BASE belongs to a control of this window.
+       Whatever was clicked holds the keyboard focus, and the window needs it
+       back for the shortcuts to keep working. */
+    if (control_id > 0 && control_id < MENU_COMMAND_BASE)
+        input_return_focus_to_window();
+
     if (notification != BN_CLICKED) return 0;
 
     /* A menu item's id is MENU_COMMAND_BASE + the command. It has no HWND in
@@ -323,6 +370,7 @@ int input_handle_command(int control_id, int notification)
 
     for (int i = 0; i < g_control_count; ++i) {
         if (g_controls[i].control_id == control_id) {
+            input_return_focus_to_window();
             input_execute_command((Command)g_controls[i].command);
             return 1;
         }
@@ -455,7 +503,10 @@ void ui_mouse_double_click(int x, int y)
 {
     HWND hwnd = window_handle();
     if (!hwnd) return;
+    /* The messages the system really sends for one double-click. */
+    PostMessageW(hwnd, WM_LBUTTONDOWN,   0, MAKELONG(x, y));
     PostMessageW(hwnd, WM_LBUTTONDBLCLK, 0, MAKELONG(x, y));
+    PostMessageW(hwnd, WM_LBUTTONUP,     0, MAKELONG(x, y));
     input_pump();
 }
 

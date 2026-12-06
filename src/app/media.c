@@ -276,6 +276,9 @@ static void media_apply_stage(MediaStage* s)
 
     ui_bar_media_loaded(1);
     ui_bar_media_animated(loader_is_animated(g_loader));
+    /* Only a different file restarts the playing state: a preview of this one
+       promoted to the full media keeps what the user chose. */
+    if (!same_file) ui_bar_restart_play_state();
 }
 
 /* 1 when the loader thread had published a stage and it is now the item. A stage

@@ -284,8 +284,9 @@ static void t2_5_dpi_scaling(void)
     expect(dpi_scale(100, 240) == 250, "100 logical px at 240 dpi scaled to %d",
            dpi_scale(100, 240));
 
-    /* Wide enough that every control fits at its configured width. */
-    window_set_size(1200, 600);
+    /* Logical size: the band and its controls scale with the DPI together, so
+       every control keeps its configured width at any display scale. */
+    window_set_size_logical(1200, 600);
     ui_invalidate();
     input_pump();
 

@@ -29,7 +29,8 @@
 
    A control is *enabled* only when the action it triggers is possible: Prev
    and Next follow the view-order's neighbour rules and the loop config. A
-   disabled control is not clickable and dispatches no command.
+   disabled control dispatches no command: the composite re-registers it with
+   CMD_NONE, so a `WM_COMMAND` carrying its id does nothing.
 
    Geometry and fonts come from config(); heights are device pixels and are
    always the config value scaled by the window's DPI.
@@ -59,6 +60,10 @@ void ui_bar_media_loaded(int loaded);
 void ui_bar_media_animated(int animated);
 void ui_bar_media_has_audio(int has_audio);
 
+/* A new media item: the playing state restarts from the autoplay config. A
+   preview of the same file promoted to the full media is not a new item. */
+void ui_bar_restart_play_state(void);
+
 /* Play/pause state of the media currently on screen. Only animated media has a
    playing state: ui_bar_playable() is 0 for a still image or text, and the
    toggle then changes nothing. */
@@ -67,7 +72,8 @@ int  ui_bar_playing(void);
 void ui_bar_set_playing(int playing);
 int  ui_bar_toggle_play_pause(void);
 
-/* Seek and volume, tracked by the bar so the controls and the tests agree. */
+/* Seek and volume, tracked by the bar so the controls and the tests agree. A
+   reversed seek range is normalised to min..max. */
 void ui_bar_set_seek_range(int min_pos, int max_pos);
 void ui_bar_set_seek(int pos);
 int  ui_bar_seek_position(void);

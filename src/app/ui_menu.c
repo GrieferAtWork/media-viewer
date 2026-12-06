@@ -73,16 +73,19 @@ HMENU ui_menu_build(void)
 
 static char* menu_item_text(HMENU menu, int index)
 {
+    /* GetMenuStringW copies at most one character fewer than the buffer it is
+       handed, so a result of cap-1 means the text may have been cut off: only a
+       shorter one is the complete string. */
     size_t cap = 32;
     for (;;) {
         wchar_t* buf = (wchar_t*)heap_alloc_zero((cap + 1) * sizeof(wchar_t));
         if (!buf) return NULL;
 
         int n = GetMenuStringW(menu, (UINT)index, buf, (int)cap, MF_BYPOSITION);
-        if ((size_t)n < cap) {
+        if (n < 0 || (size_t)n < cap - 1) {
             char* utf8 = heap_dup_w(buf);
             free(buf);
-            return utf8;
+            return utf8 ? utf8 : heap_strdup("");
         }
         free(buf);
         cap *= 2;

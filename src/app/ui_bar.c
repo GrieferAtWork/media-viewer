@@ -132,9 +132,16 @@ static void reset_play_state(void)
 void ui_bar_media_loaded(int loaded)
 {
     g_media_loaded = loaded ? 1 : 0;
-    /* A freshly loaded item starts in the state the autoplay config asks for. */
-    if (loaded) reset_play_state();
 }
+
+/* A new media item starts in the state the autoplay config asks for. The media
+   model calls this only when the file on screen really changed: a preview of
+   the same file promoted to the full media keeps what the user chose. */
+void ui_bar_restart_play_state(void)
+{
+    reset_play_state();
+}
+
 void ui_bar_media_animated(int animated) { g_media_animated = animated ? 1 : 0; }
 void ui_bar_media_has_audio(int audio)   { g_media_audio    = audio ? 1 : 0; }
 
@@ -193,11 +200,16 @@ int ui_bar_toggle_play_pause(void)
 
 void ui_bar_set_seek_range(int min_pos, int max_pos)
 {
-    g_bar[SLOT_SEEK].min = min_pos;
-    g_bar[SLOT_SEEK].max = max_pos;
-    if (g_bar[SLOT_SEEK].pos < min_pos) g_bar[SLOT_SEEK].pos = min_pos;
-    if (g_bar[SLOT_SEEK].pos > max_pos) g_bar[SLOT_SEEK].pos = max_pos;
-    scrollbar_set(g_bar[SLOT_SEEK].hwnd, min_pos, max_pos, g_bar[SLOT_SEEK].pos);
+    /* A reversed range is normalised, so the bar's own position and the thumb
+       on the scrollbar can never end up describing different values. */
+    if (max_pos < min_pos) { int t = min_pos; min_pos = max_pos; max_pos = t; }
+
+    BarCtl* s = &g_bar[SLOT_SEEK];
+    s->min = min_pos;
+    s->max = max_pos;
+    if (s->pos < min_pos) s->pos = min_pos;
+    if (s->pos > max_pos) s->pos = max_pos;
+    scrollbar_set(s->hwnd, min_pos, max_pos, s->pos);
 }
 
 void ui_bar_set_seek(int pos)
@@ -319,6 +331,7 @@ void ui_bar_create(void)
         c->min = c->max = c->pos = 0;
 
         int cid = ui_control_alloc_id(id);
+        c->control_id = cid;   /* later re-registrations need the numeric id */
 
         if (c->is_scrollbar) {
             c->hwnd = CreateWindowExW(0, L"SCROLLBAR", NULL,

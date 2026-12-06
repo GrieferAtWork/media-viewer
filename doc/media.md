@@ -90,7 +90,8 @@ the probe through the registry (`doc/loader.md`) and runs the handler's lifecycl
 On success `g_frames` and `g_loops` hold what `open` reported.
 `ui_bar_media_loaded(1)` and `ui_bar_media_animated(media_is_animated())` are set
 for every loaded item, so the control-bar rule (`doc/rendering.md`) sees the right
-kind of media. The return value is 1 only when pixels exist.
+kind of media; the play state is restarted from `autoplay` only when the item is a
+different file. The return value is 1 only when pixels exist.
 
 ## Composite
 

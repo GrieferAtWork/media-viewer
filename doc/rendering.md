@@ -157,19 +157,22 @@ same pad, vertically centred in the band (`y = band_top + (band_h - button_h) / 
 A control taller than the band is not drawn at all. A window too narrow for the
 band **shrinks the buttons** (down to `BUTTON_MIN_LOGICAL` = 24 logical px) and,
 when even that does not fit, drops the controls at the end of the band - Volume,
-then Zoom-, Zoom+, Zoom, then Fullscreen, Play/Pause, Seek, Next, Prev - keeping
+then Zoom-, Zoom+, Zoom, then Seek, Play/Pause, Fullscreen, Next, Prev - keeping
 navigation. `ui_bar_control_geometry(id, ...)` reports the box the last layout
 gave a control, 0 when the control is not in the band. Scrollbars share whatever
 width is left after the buttons. `normalize()` guarantees
 `bar-height >= button-height + 2*bar-pad`, so a band can only be clamped by the
 window itself, never by the config.
 
-The bar also holds the play state: `ui_bar_media_loaded(1)` sets it from the
-`autoplay` config, `ui_bar_toggle_play_pause()` flips it (a single click on the
-media does the same) and the Play/Pause button's label follows it. Only animated
-media has a playing state - `ui_bar_playable()` is 0 for a still image or text,
-and the toggle then changes nothing. Seek and volume are kept both in the bar and
-on the scrollbar (`SBM_SETRANGE`/`SBM_SETPOS`), clamped to their range.
+The bar also holds the play state: `ui_bar_restart_play_state()` - called by the
+media model when the file on screen changes - sets it from the `autoplay` config,
+`ui_bar_toggle_play_pause()` flips it (a single click on the media does the same)
+and the Play/Pause button's label follows it. Only animated media has a playing
+state - `ui_bar_playable()` is 0 for a still image or text, and the toggle then
+changes nothing. A preview of the same file promoted to the full media is not a
+new file, so what the user chose for it survives that promotion. Seek and volume
+are kept both in the bar and on the scrollbar (`SBM_SETRANGE`/`SBM_SETPOS`),
+clamped to their range; a reversed range is normalised to min..max.
 
 Whether a control is shown is its `WS_VISIBLE` **style bit** - `IsWindowVisible()`
 reports false for every child of a window that has never been `ShowWindow`'d, so
@@ -183,11 +186,17 @@ the style bit is what both the app and the tests check. `ui_bar_shutdown()` (on
 `input.c` is the single place input becomes a `Command`. A key is looked up in
 the config binding table (`key-prev`, `key-zoom-in`, ...), a bar button or a menu
 item arrives as `WM_COMMAND` and is resolved by its control id; both paths end in
-`input_execute_command()`, so a menu entry and its key are the same action.
+`input_execute_command()`, so a menu entry and its key are the same action. A
+control click gives that control the keyboard focus, so `WM_COMMAND` handling hands
+the focus back to the window: the shortcuts keep working after any bar interaction.
 `WM_LBUTTONDOWN`/`WM_LBUTTONUP` distinguish a click (no movement → play/pause)
-from a drag (movement → `transform_pan` by the distance the pointer travelled);
-`WM_LBUTTONDBLCLK` toggles fullscreen; `WM_MOUSEWHEEL` zooms about the cursor,
-one `zoom-step` per notch; `WM_RBUTTONDOWN` opens the menu.
+from a drag (movement → `transform_pan` by the distance the pointer travelled); a
+release with no press is ignored, and a click inside the band is not a click on
+the media. `WM_LBUTTONDBLCLK` toggles fullscreen: the system reports a double-click
+as press, double-click, release, and both the double-click and its release count
+as clicks, so the play/pause they trigger cancels out and only fullscreen changes.
+`WM_MOUSEWHEEL` zooms about the cursor, one `zoom-step` per notch;
+`WM_RBUTTONDOWN` opens the menu.
 
 `ui_menu.c` builds the popup from that same table: every command with a binding
 gets an entry, plus "Open in default program", which has no key. Menu item ids
