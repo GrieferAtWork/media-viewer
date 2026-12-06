@@ -29,7 +29,7 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
    | Volume      | SCROLLBAR  | VOLUME      | the media has an audio track  |
 
    A bar is an object: the caller owns its storage, ui_bar_init() fills it and
-   ui_bar_fini() empties it, and every call below works on the instance handed
+   ui_bar_fini() ends it, and every call below works on the instance handed
    to it - so any number of bars can live in one process at the same time.
    window.c owns the bar of its window and hands it out with window_bar(); the
    instance keeps that window and asks it every media and DPI question.
@@ -92,7 +92,8 @@ typedef struct UIBarControl {
 } UIBarControl;
 
 /* A control bar instance. Its controls exist as long as the window the bar was
-   built into does; ui_bar_fini() forgets them and releases what the bar owns. */
+   built into does; ui_bar_fini() releases what the bar owns and ends the
+   instance. */
 typedef struct UIBar {
     UIBarControl _controls[SLOT_COUNT];  /* one entry per band slot */
     HANDLE    _theme;                  /* [0..1] [owned] the "Button" theme class of the window */
@@ -110,8 +111,8 @@ typedef struct UIBar {
    whose control already exists is left alone. */
 void ui_bar_init(UIBar* bar, Window* owner_window);
 
-/* Release everything the bar owns: its controls go with the window that holds
-   them, so only handles, bitmaps and labels are freed here. */
+/* Release everything the bar owns and end the instance: its controls go with the
+   window that holds them, so only handles, bitmaps and labels are freed here. */
 void ui_bar_fini(UIBar* bar);
 
 /* Master switch. Fullscreen sets it to false when the config asks for it. */

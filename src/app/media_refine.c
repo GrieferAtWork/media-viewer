@@ -216,4 +216,5 @@ void media_refine_fini(MediaRefine* r)
 {
     app_assert(r != NULL);
     media_refine_release(r);
+    DBG_memset(r, sizeof(MediaRefine));
 }

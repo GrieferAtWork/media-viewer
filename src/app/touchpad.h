@@ -12,7 +12,8 @@
    touchpad.c - a precision touchpad.
 
    A pad is an object: touchpad_init prepares one, touchpad_open registers it
-   with the raw-input system and touchpad_close removes that registration. Each
+   with the raw-input system, touchpad_close removes that registration and
+   touchpad_fini ends the instance. Each
    WM_INPUT carries one HID packet; the packets of a report are reassembled into
    a frame of contacts, which is handed to the sink the pad was initialised with.
    A pad is owned by the gesture session that reads it (touchpad_motion.c).
@@ -44,8 +45,8 @@ typedef struct Touchpad {
 /* Prepare a pad whose completed frames go to `sink`, with `sink_ctx`. */
 void touchpad_init(Touchpad* t, TouchpadFrameSink sink, void* sink_ctx);
 
-/* Free the parsing state this pad built. Safe on a pad that never saw a report. */
-void touchpad_release(Touchpad* t);
+/* Close this pad's hook, free the parsing state it built and end the instance. */
+void touchpad_fini(Touchpad* t);
 
 /* Register this pad with `hwnd`: reports arrive whatever window has the focus.
    Returns false when the filter could not be registered. Opening a pad that is

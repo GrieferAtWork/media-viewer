@@ -12,7 +12,7 @@ owns the session and reaches it with `window_touchpad(win)`.
 ## The hook
 
 The hook follows the mouse pointer: a `WM_MOUSEMOVE` on the window opens it, a
-`WM_MOUSELEAVE` closes it, and `window_destroy()` releases the session with the
+`WM_MOUSELEAVE` closes it, and `window_destroy()` ends the session with the
 window. `TrackMouseEvent` with `TME_LEAVE` is armed on every move, so a pointer
 that walks out and stops still reports its exit.
 
@@ -20,8 +20,8 @@ that walks out and stops still reports its exit.
 `HID_USAGE_DIGITIZER_TOUCH_PAD` with `dwFlags = RIDEV_INPUTSINK` and
 `hwndTarget = hwnd`, so reports arrive whatever window has the focus;
 `touchpad_motion_close(session)` removes the registration with `RIDEV_REMOVE` and
-clears frames that were only partly collected. `touchpad_motion_release(session)`
-closes the hook and frees the pad's parsing state. In self-test mode the
+clears frames that were only partly collected. `touchpad_motion_fini(session)`
+closes the hook, frees the pad's parsing state and ends the instance. In self-test mode the
 open/closed state is tracked but nothing is registered, so the harness never sees
 pad reports. Every pad report arrives as `WM_INPUT` and goes to
 `touchpad_motion_handle_input(session, raw_input)`; `test_touchpad_hook_is_open(session)`

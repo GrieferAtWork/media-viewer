@@ -220,10 +220,11 @@ bool textview_init(TextView* tv, Window* owner_window)
 void textview_fini(TextView* tv)
 {
     app_assert(tv != NULL);
-    if (!tv->_hwnd) return;   /* the pane never opened */
-    textview_hide(tv);
-    memset(tv, 0, sizeof *tv);
-    pane_count_down();
+    if (tv->_hwnd) {            /* storage whose pane never opened is not a pane */
+        textview_hide(tv);
+        pane_count_down();
+    }
+    DBG_memset(tv, sizeof(TextView));
 }
 
 bool textview_set_text(TextView* tv, const TextDoc* doc)

@@ -253,7 +253,7 @@ still show the level and `ui_bar_effective_volume()` is 0; setting a level
 Whether a control is shown is its `WS_VISIBLE` **style bit** - `IsWindowVisible()`
 reports false for every child of a window that has never been `ShowWindow`'d, so
 the style bit is what both the app and the tests check. `ui_bar_fini()` (on
-`window_destroy()`) clears every control's `HWND`, so `test_ui_click_button()` on a
+`window_destroy()`) ends the instance, so `test_ui_click_button()` on a
 control of a closed window returns false.
 
 ## Right-click menu and input dispatch

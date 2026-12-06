@@ -19,10 +19,11 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 /* --------------------------------------------------------------------------
    touchpad_motion.c - the two-finger gesture math.
 
-   A gesture session is an object: touchpad_motion_init prepares one, and every
-   call works on that instance, so several sessions can live in one process at
-   the same time. A session owns the pad it reads (`Touchpad`); the window whose
-   message loop receives the pad's reports owns the session.
+   A gesture session is an object: touchpad_motion_init prepares one,
+   touchpad_motion_fini ends it, and every call works on that instance, so
+   several sessions can live in one process at the same time. A session owns the
+   pad it reads (`Touchpad`); the window whose message loop receives the pad's
+   reports owns the session.
 
    A completed frame is the set of contacts the pad reported for one report. Pad
    coordinates are mapped to screen pixels through the pad dimension and the
@@ -54,8 +55,8 @@ typedef struct TouchpadMotion {
    straight into this session. */
 void touchpad_motion_init(TouchpadMotion* m, Window* owner_window);
 
-/* Close the pad's hook and free the parsing state it built. */
-void touchpad_motion_release(TouchpadMotion* m);
+/* End the session and the pad it owns. */
+void touchpad_motion_fini(TouchpadMotion* m);
 
 /* Open/close the pad this session owns for `hwnd`. */
 bool touchpad_motion_open(TouchpadMotion* m);

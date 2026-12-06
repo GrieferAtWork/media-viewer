@@ -139,7 +139,8 @@ typedef struct LoaderThread {
    when the UI thread has something to harvest. false when its events or its
    thread could not be created; the reason lands in the calling thread's
    last-error slot. loader_thread_fini stops the worker, releases what the
-   object holds, and hands the worker back to the pool - never the object. */
+   object holds, hands the worker back to the pool and ends the instance - it
+   never frees the object. */
 bool loader_thread_init(LoaderThread* loader, struct Media* media,
                         Window* owner_window, const char* path);
 void loader_thread_fini(LoaderThread* loader);

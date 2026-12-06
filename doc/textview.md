@@ -22,7 +22,7 @@ window class; with the last one `Scintilla_ReleaseResources()` releases it.
 |---|---|
 | `textview_init(tv, owner_window)` | asserts both arguments, zeroes `tv`, registers the class if this is the first pane, then makes the `WS_CHILD` pane window under the owning window's `HWND` and takes its `SCI_GETDIRECTFUNCTION` / `SCI_GETDIRECTPOINTER`. false when either step fails, leaving `tv` all zero. |
 | `textview_hide(tv)` | destroys the pane window and clears the document. The object stays: the next document reopens the window. |
-| `textview_fini(tv)` | hides the pane and zeroes the object; releases Scintilla's resources when it was the last live pane. Storage whose `_owner_window` is NULL (never initialized) is a no-op. |
+| `textview_fini(tv)` | hides the pane and ends the instance; releases Scintilla's resources when it was the last live pane. Storage whose pane never opened has no window to destroy. |
 
 The pane window procedure is subclassed: `tv->_base_proc` keeps Scintilla's own
 procedure and every message except the extra mouse buttons goes to it. The

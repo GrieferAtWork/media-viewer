@@ -894,6 +894,7 @@ bool test_ui_bar_control_geometry(UIBar* bar, BarSlot slot, int* x, int* y, int*
 
 void ui_bar_fini(UIBar* bar)
 {
+    app_assert(bar != NULL);
     /* Destroying the parent window destroys its child controls, so only the
        objects this bar created itself need releasing. */
     for (int i = 0; i < SLOT_COUNT; ++i) {
@@ -901,24 +902,9 @@ void ui_bar_fini(UIBar* bar)
         free(c->_label);
         if (c->_face_bmp) DeleteObject(c->_face_bmp);
         if (c->_face_dc)  DeleteDC(c->_face_dc);
-        c->_hwnd       = NULL;
-        c->_label      = NULL;
-        c->_face_bmp   = NULL;
-        c->_face_dc    = NULL;
-        c->_face_w = c->_face_h = 0;
-        c->_face_stamp = 0;
-        c->_hot = false;
-        c->_min = c->_max = c->_pos = 0;
-        c->_configured = false;
     }
 
-    if (bar->_theme) { CloseThemeData(bar->_theme); bar->_theme = NULL; }
-    bar->_stock_button_proc = NULL;
-    bar->_stock_slider_proc = NULL;
+    if (bar->_theme) CloseThemeData(bar->_theme);
 
-    bar->_master_visible    = true;
-    bar->_media_has_audio   = false;
-    bar->_volume_muted      = false;
-    bar->_seek_dragging     = false;
-    bar->_seek_drag_playing = false;
+    DBG_memset(bar, sizeof(UIBar));
 }

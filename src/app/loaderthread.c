@@ -648,12 +648,11 @@ bool loader_thread_init(LoaderThread* loader, struct Media* media,
         !loader->_finished_event || !loader->_first_frame_event) {
         util_set_error("loader_thread_init: the loader events could not be created (error %lu)",
                        GetLastError());
-        loader_thread_fini(loader);
-        return false;
+        return false;          /* the owner's loader_thread_fini closes what exists */
     }
 
     loader->_worker = worker_take(loader);
-    if (!loader->_worker) { loader_thread_fini(loader); return false; }
+    if (!loader->_worker) return false;
 
     AcquireSRWLockExclusive(&loader->_lock);
     loader->_thread_is_up = true;
@@ -674,7 +673,6 @@ void loader_thread_fini(LoaderThread* loader)                                 //
         SetEvent(loader->_queue_event);                 /* wake the pump so it sees the stop */
         WaitForSingleObject(loader->_finished_event, INFINITE);   /* the loader's work is done */
         worker_park_or_exit(w);
-        loader->_worker = NULL;
     }
 
     AcquireSRWLockExclusive(&loader->_lock);
@@ -689,11 +687,9 @@ void loader_thread_fini(LoaderThread* loader)                                 //
     if (loader->_state_event)       CloseHandle(loader->_state_event);
     if (loader->_finished_event)    CloseHandle(loader->_finished_event);
     if (loader->_first_frame_event) CloseHandle(loader->_first_frame_event);
-    loader->_queue_event = loader->_state_event = loader->_finished_event =
-        loader->_first_frame_event = NULL;
 
     free(loader->_path);
-    loader->_path = NULL;
+    DBG_memset(loader, sizeof(LoaderThread));
 }
 
 DWORD test_loader_thread_id(LoaderThread* loader)                             // [lock]

@@ -629,6 +629,7 @@ Window* window_create(const char* title)
     ui_bar_init(window_bar(w), w);
     ui_menu_init(window_menu(w), w);
     if (!vieworder_init(window_view_order(w), w)) {
+        vieworder_fini(window_view_order(w));
         ui_menu_fini(window_menu(w));
         ui_bar_fini(window_bar(w));
         DestroyWindow(w->_hwnd);
@@ -638,6 +639,7 @@ Window* window_create(const char* title)
         return NULL;
     }
     if (!render_init(window_render(w), w)) {
+        render_fini(window_render(w));
         vieworder_fini(window_view_order(w));
         ui_menu_fini(window_menu(w));
         ui_bar_fini(window_bar(w));
@@ -666,7 +668,7 @@ void window_destroy(Window* w)
 {
     app_assert(w != NULL);
 
-    touchpad_motion_release(window_touchpad(w));   /* the pad goes with the window */
+    touchpad_motion_fini(window_touchpad(w));        /* the pad goes with the window */
     render_fini(window_render(w));                 /* the media items, their decode threads and their
                                                    panes go with the window */
     vieworder_fini(window_view_order(w));          /* the walk stops with the window */
@@ -674,8 +676,6 @@ void window_destroy(Window* w)
         DestroyWindow(w->_hwnd);      /* destroys the child controls with it */
         w->_hwnd = NULL;
     }
-    w->_fullscreen = false;
-    w->_leave_tracking_armed = false;
     /* The menu was drawn by this window: it goes with it. */
     ui_menu_fini(window_menu(w));
     /* The bar's controls are gone with the window: forget their handles so

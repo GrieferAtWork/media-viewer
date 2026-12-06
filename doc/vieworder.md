@@ -5,19 +5,22 @@ The ordered list of files the viewer walks through, plus one current position.
 The list is filled entry by entry and closed once the enumeration is done.
 
 An order is a `ViewOrder` object the caller keeps storage for:
-`vieworder_init(order, window)` prepares it, `vieworder_fini()` empties it, and every other
+`vieworder_init(order, window)` prepares it, `vieworder_fini(order)` stops the walk,
+closes its change event and ends the instance, and every other
 call works on the instance given - any number of orders can live in one process.
 `window.c` owns the order belonging to a window and hands it out with
 `window_view_order(win)`. Its fields are private to `vieworder.c` (prefixed `_`) and
 are read and written only while the object's own `_lock` (an `SRWLOCK`) is held;
 the functions marked `[lock]` acquire that lock, so the UI thread and the
-enumeration thread cannot overlap inside an order.
+enumeration thread cannot overlap inside an order. After `vieworder_fini` the
+instance is filled with `0xCC`: no call on it is valid any more (see
+`doc/object.md`).
 
 ## State and API
 
 | entry point | behaviour |
 |---|---|
-| `vieworder_init(order, window)` / `vieworder_fini(order)` | prepare the order the caller supplies / stop the walk and release every entry |
+| `vieworder_init(order, window)` / `vieworder_fini(order)` | prepare the order the caller supplies / stop the walk, close the change event and end the instance |
 | `vo_seed(order, paths, count, initial)` | replaces the list with heap copies of `paths` and marks it complete; the cursor lands on `initial` (or index 0 when it is not in the list); returns that index, -1 on failure |
 | `vo_rebuild_start(order)` | empties the list for a fresh enumeration |
 | `vo_append(order, path)` | adds one entry at the end, marked resolved; -1 when the order is closed or the allocation failed |

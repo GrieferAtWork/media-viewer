@@ -44,15 +44,14 @@ bool vieworder_init(ViewOrder* order, Window* owner_window)
     return true;
 }
 
-/* Stop the walk and release every entry. The caller owns the storage. */
+/* Stop the walk, close the change event and end the instance. The caller owns the
+   storage. */
 void vieworder_fini(ViewOrder* order)
 {
     app_assert(order != NULL);
     vo_shutdown(order);
-    if (order->_change_event) {
-        CloseHandle(order->_change_event);
-        order->_change_event = NULL;
-    }
+    if (order->_change_event) CloseHandle(order->_change_event);
+    DBG_memset(order, sizeof(ViewOrder));
 }
 
 /* ------------------------------------------------------------ name filtering */

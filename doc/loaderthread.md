@@ -37,7 +37,7 @@ the pool.
 
 | entry point | returns |
 |---|---|
-| `loader_thread_init(loader, media, window, path)` / `loader_thread_fini(loader)` | prepare the object, its events and its worker, and start the decode of `path` (false plus a last-error message when the events or the thread cannot be created) / stop the worker, release what the object holds, never the object |
+| `loader_thread_init(loader, media, window, path)` / `loader_thread_fini(loader)` | prepare the object, its events and its worker, and start the decode of `path` (false plus a last-error message when the events or the thread cannot be created) / stop the worker, release what the object holds and end the instance; the storage belongs to the caller |
 | `loader_pool_clear()` | empty the pool |
 | `test_loader_thread_id(loader)` | that loader's thread id, 0 while it is down |
 | `test_loader_pool_count()` / `test_loader_wait_pool_empty(timeout_ms)` | how many workers are parked / wait until none is |
@@ -157,8 +157,9 @@ answers `test_loader_first_frame` before its terminal state.
 - Config reads from the loader thread go through `config_lock()`/`config_unlock()`.
 - `loader_thread_fini(loader)` sets `_stop_requested`, wakes the pump so the worker
   sees the stop, waits for `_finished_event`, then parks or joins the worker, clears
-  the stages and closes the events. The thread's per-thread error slot is released by
-  `util_thread_shutdown()`.
+  the stages, closes the events and fills the instance with `0xCC`. An `init` that
+  fails leaves the events it did create for the owner's `fini` to close. The
+  thread's per-thread error slot is released by `util_thread_shutdown()`.
 
 ## Tests
 

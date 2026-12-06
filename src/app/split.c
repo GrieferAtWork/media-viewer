@@ -200,6 +200,7 @@ void split_fini(MediaSplit* split)
 {
     app_assert(split != NULL);
     split_clear(split);
+    DBG_memset(split, sizeof(MediaSplit));
 }
 
 void split_clear(MediaSplit* split)

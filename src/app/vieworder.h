@@ -64,7 +64,8 @@ typedef struct ViewOrder {
 /* Prepare an order whose changes nudge `owner_window`. */
 bool vieworder_init(ViewOrder* order, Window* owner_window);
 
-/* Stop the walk and release every entry; the storage belongs to the caller. */
+/* Stop the walk, close the change event and end the instance; the storage belongs
+   to the caller. */
 void vieworder_fini(ViewOrder* order);
 
 /* Replace the order with `paths[0..count-1]` and point at `initial` (the first

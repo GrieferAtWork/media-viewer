@@ -17,7 +17,7 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
    ui_menu.c - the right-click menu.
 
    A menu is an object: the caller owns its storage, ui_menu_init() fills it and
-   ui_menu_fini() empties it, and every call works on that instance, so several
+   ui_menu_fini() ends it, and every call works on that instance, so several
    menus can live in one process at the same time. The window that displays it
    owns the instance.
 
@@ -60,7 +60,8 @@ typedef struct UIMenu {
    up with the shortcut menu for the state right now. */
 void ui_menu_init(UIMenu* menu, Window* owner_window);
 
-/* Release the popup and the font; the storage belongs to the caller. */
+/* Destroy the popup and the font and end the instance; the storage belongs to the
+   caller. */
 void ui_menu_fini(UIMenu* menu);
 
 /* The shortcut menu the instance holds, rebuilt to match the current state. */

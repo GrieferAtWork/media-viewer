@@ -20,12 +20,18 @@ named after it, one owner of its storage.
   (`split_clear`, `media_clear`): the object goes on living.
 - A `<name>_fini`/`<name>_destroy` is the last call on that instance. Reuse
   requires a fresh `<name>_init`/`<name>_create`.
+- An instance is finished exactly once. A prepare call that fails does not
+  `fini` itself; it leaves the storage in a state the owner's single `fini` can
+  release.
+- Releasing what an object owns while it goes on living is `<name>_clear`
+  (`split_clear`, `media_refine_release`, `image_free`), never `<name>_fini`.
 
 ## Fields
 
-Every private field of an object starts with `_`. Nobody outside the relevant
-source file (singular) may read or write is (the self-test suite is the
-exception). Field must carry a data-design comments when applicable.
+Every private field of an object starts with `_`. Nobody outside the source file
+that defines the object may read or write one (the self-test suite is the
+exception). Where applicable, a field carries a data-design comment stating what
+holds for its whole lifetime.
 
 A comment that is not true for the whole lifetime is not a design comment:
 states before `init`, during `fini` and after it do not count.

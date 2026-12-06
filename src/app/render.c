@@ -266,21 +266,15 @@ bool render_init(Render* r, Window* owner_window)
 
 void render_fini(Render* r)
 {
+    app_assert(r != NULL);
     split_fini(&r->_pipeline);
     destroy_buffer(r);
 
-    if (r->_text_font) { DeleteObject(r->_text_font); r->_text_font = NULL; r->_text_font_size = 0; }
+    if (r->_text_font) DeleteObject(r->_text_font);
     free(r->_text_font_name);
-    r->_text_font_name = NULL;
     free(r->_status_text);
-    r->_status_text = NULL;
 
-    r->_composite_count      = 0;
-    r->_commit_count         = 0;
-    r->_blit_count           = 0;
-    r->_refine_rows_sampled  = 0;
-    r->_refine_cells_sampled = 0;
-    r->_refine_abort_count   = 0;
+    DBG_memset(r, sizeof(Render));
 }
 
 void render_resize(Render* r, int w, int h)

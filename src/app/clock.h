@@ -46,8 +46,8 @@ typedef struct Clock {
 void clock_init(Clock* clock, Window* owner_window,
               void (*tick)(void* ctx, int delta_ms), void* ctx);
 
-/* Kill the timer and clear the counters. Whether the clock is in use at all is
-   the owner's business: anim.c holds a NULL pointer while nothing plays. */
+/* Kill the timer and end the instance. Whether a clock is in use at all is the
+   owner's business: anim.c holds a NULL pointer while nothing plays. */
 void clock_fini(Clock* clock);
 
 /* Arm the timer (no OS timer in self-test mode) / kill it. */

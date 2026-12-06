@@ -17,10 +17,10 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
    its "Open Externally" button. Both are drawn inside the area at (ox, oy).
 
    An overlay is an object the caller keeps storage for: media_overlay_init
-   prepares it, media_overlay_fini releases its button, and every other call
-   works on the instance it is given, so any number of overlays can live in one
-   process. The media item (media.c) owns the overlay of the media area on
-   screen.
+   prepares it, media_overlay_fini destroys its button and ends the instance, and
+   every other call works on the instance it is given, so any number of overlays
+   can live in one process. The media item (media.c) owns the overlay of the media
+   area on screen.
    -------------------------------------------------------------------------- */
 
 /* One overlay. Its members belong to media_overlay.c. */

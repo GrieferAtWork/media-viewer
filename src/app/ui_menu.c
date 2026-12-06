@@ -230,10 +230,7 @@ void ui_menu_fini(UIMenu* menu)
     app_assert(menu != NULL);
     if (menu->_shortcut_menu) DestroyMenu(menu->_shortcut_menu);
     if (menu->_entry_font)    DeleteObject(menu->_entry_font);
-    menu->_shortcut_menu   = NULL;
-    menu->_entry_font      = NULL;
-    menu->_entry_font_size = 0;
-    menu->_show_count      = 0;
+    DBG_memset(menu, sizeof(UIMenu));
 }
 
 HMENU ui_menu_handle(UIMenu* m) { return menu_current(m); }

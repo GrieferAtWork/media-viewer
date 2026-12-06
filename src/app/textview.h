@@ -35,7 +35,7 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
     | entry point                 | what it does                             |
     |-----------------------------|----------------------------------------|
     | textview_init             | fill caller-provided storage for a pane |
-    | textview_fini             | close the pane window, zero the object |
+    | textview_fini             | close the pane window, end the instance |
     | textview_set_text         | put a document in the pane             |
     | textview_has_document     | whether the pane currently holds one   |
     | textview_layout           | show the pane over a client-area rect  |
@@ -72,8 +72,9 @@ typedef struct TextView {
    false when either step fails; `tv` is left zeroed then. */
 bool textview_init(TextView* tv, Window* owner_window);
 
-/* Close the pane window and zero the object, releasing Scintilla's classes when
-   this was the last live pane. A no-op on storage that was never initialized. */
+/* Close the pane window and end the instance, releasing Scintilla's classes when
+   this was the last live pane. Storage whose pane never opened holds no window to
+   close. */
 void textview_fini(TextView* tv);
 
 /* How many panes are alive. */

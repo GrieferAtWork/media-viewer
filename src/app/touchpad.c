@@ -421,20 +421,22 @@ bool touchpad_is_open(const Touchpad* t)
     return t->_ctx && t->_ctx->hook_open;
 }
 
-void touchpad_release(Touchpad* t)
+void touchpad_fini(Touchpad* t)
 {
+    app_assert(t != NULL);
     touchpad_close(t);
 
     TouchpadCtx* ctx = t->_ctx;
-    if (!ctx) return;
-
-    for (int i = 0; i < ctx->device_count; ++i) {
-        free(ctx->devices[i].slots);
-        free(ctx->devices[i].inputs);
-        free(ctx->devices[i].usage_button_buffer);
-        free(ctx->devices[i].ppd_buf);
+    if (ctx) {
+        for (int i = 0; i < ctx->device_count; ++i) {
+            free(ctx->devices[i].slots);
+            free(ctx->devices[i].inputs);
+            free(ctx->devices[i].usage_button_buffer);
+            free(ctx->devices[i].ppd_buf);
+        }
+        free(ctx->devices);
+        free(ctx);
     }
-    free(ctx->devices);
-    free(ctx);
-    t->_ctx = NULL;
+
+    DBG_memset(t, sizeof(Touchpad));
 }

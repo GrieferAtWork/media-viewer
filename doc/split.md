@@ -38,7 +38,7 @@ typedef struct MediaSplit {            /* members are private to split.c (_) */
 
 | state | means |
 |---|---|
-| `split_init(split, window)` / `split_clear(split)` | prepare the caller's storage / release the unit's media objects, both backdrops, the item and the two paths, leaving the pipeline usable |
+| `split_init(split, window)` / `split_clear(split)` / `split_fini(split)` | prepare the caller's storage / release the unit's media objects, both backdrops, the item and the two paths, leaving the pipeline usable / clear the unit and end the instance |
 | `split_show(split, item)` | put the entry `item` on the pipeline; an entry already in the unit on screen changes nothing |
 | `split_poll(split)` | re-read the order around the entry and harvest every decode the pipeline holds; true when something on screen changed |
 | `split_active(split)` | the unit is shown side by side: both sides exist and side B carries no error of its own |
@@ -98,8 +98,9 @@ the display background and the status text there (`doc/rendering.md`).
 
 `split_clear(split)` releases the unit's media objects, both backdrops, the item and
 the two paths; the pipeline keeps its window and its order and can take a new unit,
-and its storage belongs to the caller. `render_clear_display()` and `render_fini()`
-call it.
+and its storage belongs to the caller. `render_clear_display()` calls it.
+`split_fini(split)` clears the unit and then fills the instance with `0xCC`: the
+pipeline is finished (see `doc/object.md`).
 
 ## The panes
 

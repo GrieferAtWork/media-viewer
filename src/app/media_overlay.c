@@ -29,7 +29,7 @@ void media_overlay_fini(MediaOverlay* overlay)
     app_assert(overlay != NULL);
     if (overlay->_open_externally_button && IsWindow(overlay->_open_externally_button))
         DestroyWindow(overlay->_open_externally_button);
-    overlay->_open_externally_button = NULL;
+    DBG_memset(overlay, sizeof(MediaOverlay));
 }
 
 void media_overlay_hide_open_button(MediaOverlay* overlay)

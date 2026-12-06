@@ -27,7 +27,7 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
        refinement pass that finishes a linear downsample row by row (see below).
 
    A pipeline is an object: the caller owns its storage, render_init() fills it
-   and render_fini() empties it, and every call works on that instance - so any
+   and render_fini() ends it, and every call works on that instance - so any
    number of pipelines can live in one process. window.c owns the pipeline of its window, hands it out with window_render(),
    and the instance keeps that window: the bar, the view order and the client area
    it composites are read through it.
@@ -75,7 +75,7 @@ typedef struct Render {
    false when the buffer cannot be created; the reason is then in util_last_error(). */
 bool render_init(Render* render, Window* owner_window);
 void render_resize(Render* render, int w, int h);   /* client size change; no-op if <=0 */
-void render_fini(Render* render);                   /* release buffer, font, status text, pipeline */
+void render_fini(Render* render);                   /* release buffer, font, status text, pipeline, end the instance */
 
 /* The Media object painting the media pane: the media side of the unit on
    screen, or the item itself when there is no unit. Its zoom, its playback, its

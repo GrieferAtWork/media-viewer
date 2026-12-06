@@ -50,13 +50,13 @@ void clock_init(Clock* clock, Window* owner_window,
     clock->_ctx           = ctx;
 }
 
-/* Kill the timer and reset the counters; whether the clock is in use at all is
-   the owner's business. */
+/* Kill the timer and end the instance; whether a clock is in use at all is the
+   owner's business. */
 void clock_fini(Clock* clock)
 {
     app_assert(clock != NULL);
     clock_pause(clock);
-    memset(clock, 0, sizeof(Clock));
+    DBG_memset(clock, sizeof(Clock));
 }
 
 void clock_resume(Clock* clock)

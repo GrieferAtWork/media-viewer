@@ -126,7 +126,12 @@ void touchpad_motion_init(TouchpadMotion* m, Window* owner_window)
     touchpad_init(&m->_pad, pad_frame_arrived, m);
 }
 
-void touchpad_motion_release(TouchpadMotion* m) { touchpad_release(&m->_pad); }
+void touchpad_motion_fini(TouchpadMotion* m)
+{
+    app_assert(m != NULL);
+    touchpad_fini(&m->_pad);
+    DBG_memset(m, sizeof(TouchpadMotion));
+}
 
 bool touchpad_motion_open(TouchpadMotion* m)
 {

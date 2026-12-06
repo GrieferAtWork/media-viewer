@@ -56,7 +56,8 @@ typedef struct MediaSplit {
 } MediaSplit;
 
 /* Prepare the pipeline the caller supplies: empty, painting into `owner_window`
-   and reading that window's view order. */
+   and reading that window's view order. `split_fini` releases the unit and ends
+   the instance; its storage belongs to the caller. */
 void split_init(MediaSplit* split, Window* owner_window);
 void split_fini(MediaSplit* split);
 

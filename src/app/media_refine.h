@@ -44,8 +44,8 @@ typedef struct MediaRefine {
 /* Prepare the storage the caller supplies: no cached cells, no queued pass. */
 void media_refine_init(MediaRefine* refine);
 
-/* Free the cached grid and drop the queued pass; the object's own storage belongs
-   to the caller. */
+/* Free the cached grid, drop the queued pass and end the instance; the object's
+   own storage belongs to the caller. */
 void media_refine_fini(MediaRefine* refine);
 
 /* The grid covering destination rect [dx0,dx1) x [dy0,dy1) for these pixels,

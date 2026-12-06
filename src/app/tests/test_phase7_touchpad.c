@@ -401,8 +401,8 @@ static void t7_66_pad_sessions_are_independent(Window* win)
     expect(touchpad_motion_gesture_active(&a) && touchpad_motion_gesture_active(&b),
            "a session lost count of its two fingers");
 
-    touchpad_motion_release(&a);   /* each session frees its own pad */
-    touchpad_motion_release(&b);
+    touchpad_motion_fini(&a);   /* each session frees its own pad */
+    touchpad_motion_fini(&b);
 
     test_close_scene(win, f);
 }
