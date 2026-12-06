@@ -11,7 +11,7 @@ rem Scintilla_RegisterClasses / Scintilla_ReleaseResources), so the viewer
 rem drives it through a GDI window of class "Scintilla".
 rem
 rem Layout produced (per the project structure):
-rem   src\external\scintilla\include\   Scintilla.h, ScintillaTypes.h, ...
+rem   src\external\scintilla\include\   Scintilla.h, Sci_Position.h (C-usable)
 rem   src\external\scintilla\lib\       scintilla.lib   (static, x64)
 rem   build\external\scintilla\         object files + scintilla.pdb
 rem
@@ -46,16 +46,16 @@ if "%1"=="--clean" (
     if not exist "%OBJ%" mkdir "%OBJ%"
 )
 
-rem Public headers the viewer includes.
-copy /y "%SRC%\include\Scintilla.h"           "%INC%\Scintilla.h"           >nul
-copy /y "%SRC%\include\Sci_Position.h"        "%INC%\Sci_Position.h"        >nul
-copy /y "%SRC%\include\ScintillaTypes.h"      "%INC%\ScintillaTypes.h"      >nul
-copy /y "%SRC%\include\ScintillaMessages.h"   "%INC%\ScintillaMessages.h"   >nul
-copy /y "%SRC%\include\ScintillaStructures.h" "%INC%\ScintillaStructures.h" >nul
-copy /y "%SRC%\include\ScintillaCall.h"       "%INC%\ScintillaCall.h"       >nul
-copy /y "%SRC%\include\ILexer.h"              "%INC%\ILexer.h"              >nul
-copy /y "%SRC%\include\ILoader.h"             "%INC%\ILoader.h"             >nul
-copy /y "%SRC%\include\ScintillaWidget.h"     "%INC%\ScintillaWidget.h"     >nul
+rem Public headers for the C side. Scintilla.h is self-contained C (SCI_* ids,
+rem Sci_* structures, SciFnDirect, register/release); Sci_Position.h holds its
+rem integer types. Everything else in src\include is C++ (namespaces, classes)
+rem and is useless - and confusing - for a C program, so it is not copied and
+rem any leftover copy from an earlier run is removed.
+copy /y "%SRC%\include\Scintilla.h"    "%INC%\Scintilla.h"    >nul
+copy /y "%SRC%\include\Sci_Position.h" "%INC%\Sci_Position.h" >nul
+for %%F in (ScintillaTypes.h ScintillaMessages.h ScintillaStructures.h ScintillaCall.h ILexer.h ILoader.h ScintillaWidget.h) do (
+    if exist "%INC%\%%F" del "%INC%\%%F" >nul
+)
 
 call D:\vs2022\ide\VC\Auxiliary\Build\vcvars64.bat >nul
 if errorlevel 1 (
@@ -124,7 +124,7 @@ for /f "usebackq delims=" %%A in ("%SRCLIST%") do set /a SRCCOUNT+=1
 set STALECOUNT=0
 for /f "usebackq delims=" %%A in ("%STALELIST%") do set /a STALECOUNT+=1
 
-set CXXFLAGS=/nologo /W3 /TP /MP /EHsc /std:c++17 /utf-8 /O2 /Zi /c /D_CRT_SECURE_NO_WARNINGS /I"%INC%" /I"%CORE%" /I"%WIN32%"
+set CXXFLAGS=/nologo /W3 /TP /MP /EHsc /std:c++17 /utf-8 /O2 /Zi /c /D_CRT_SECURE_NO_WARNINGS /I"%SRC%\include" /I"%CORE%" /I"%WIN32%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% scintilla translation units up to date
