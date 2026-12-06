@@ -73,9 +73,8 @@ static const KeyDef g_keys[] = {
         {"fit", "fill", "100", "auto-fit"}, 4},
     {"zoom-step",             K_FLOAT,  "0.1",     OFF(zoom_step),        0.01, 10.0, true, true, {NULL}, 0},
     {"autoplay",              K_BOOL,   "true",    OFF(autoplay),         0, 0,     false, false, {NULL}, 0},
-    {"enable-images",         K_BOOL,   "true",    OFF(enable_images),    0, 0,     false, false, {NULL}, 0},
-    {"enable-videos",         K_BOOL,   "true",    OFF(enable_videos),    0, 0,     false, false, {NULL}, 0},
-    {"enable-text",           K_BOOL,   "true",    OFF(enable_text),      0, 0,     false, false, {NULL}, 0},
+    {"view-order-pattern",    K_STRING, "*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.txt;*.mp4;*.mov;*.mkv;*.avi;*.flv",
+                                    OFF(view_order_pattern), 0, 0,     false, false, {NULL}, 0},
     {"split-layout",          K_ENUM,   "left-right", OFF(split_layout),  0, 4, true, false,
         {"left-right", "right-left", "top-bottom", "bottom-top", "disabled"}, 5},
     {"split-separator",       K_FLOAT,  "0.5",     OFF(split_separator),  0.0, 1.0, true, true, {NULL}, 0},
@@ -731,11 +730,13 @@ bool config_load_file(const char* path)
                     trim(key);
                     trim(value);
 
-                    /* A comment starts at ';' anywhere in the value, or at a '#'
-                       that follows whitespace - a colour value starts with '#'. */
+                    /* A comment starts at ';' or '#' when whitespace precedes it.
+                       A ';' glued to the value is data: it separates the items of
+                       a list such as the view-order pattern. A '#' right after a
+                       value is part of it too (a colour starts with '#'). */
                     for (char* c = value; *c; ++c) {
-                        if (*c == ';') { *c = '\0'; break; }
-                        if (*c == '#' && c != value && (c[-1] == ' ' || c[-1] == '\t')) {
+                        if ((*c == ';' || *c == '#') && c != value &&
+                            (c[-1] == ' ' || c[-1] == '\t')) {
                             *c = '\0';
                             break;
                         }
@@ -819,6 +820,8 @@ void config_shutdown(void)
     g_config.font_name = NULL;
     free(g_config.ui_font_name);
     g_config.ui_font_name = NULL;
+    free(g_config.view_order_pattern);
+    g_config.view_order_pattern = NULL;
 
     if (g_config_lock_ready) {
         DeleteCriticalSection(&g_config_lock);

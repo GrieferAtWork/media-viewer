@@ -65,7 +65,8 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 | `src/app/tests/fixtures_gif.c` | GIF fixture writers, with `src/external/gifcap`'s `jo_gif.c`/`kdtree.c` included as source |
 | `src/app/tests/fixtures_apng.c` | APNG fixture writers through libpng's APNG writer |
 | `src/app/tests/fixtures_svg.c` | SVG fixture writers: the shapes the raster tests read, a viewBox-only file, a truncated one |
-| `src/app/mediatype.c` | header sniff + extension table + config filtering (see `doc/mediatype.md`) |
+| `src/app/mediatype.c` | header sniff + extension table (see `doc/mediatype.md`) |
+| `src/app/vieworder.c` | the media view-order list, its cursor and its name filter (see `doc/vieworder.md`) |
 | `src/app/stream.c` | the `ByteSource` a decoder reads through: one handle per file, head-prefix replay, `source_seek`/`source_pos` (see `doc/decoders.md`) |
 | `src/app/anim.c` | animation playback: frame cursor, clock, looping, residency (see `doc/anim.md`) |
 | `src/app/loader.h` | the decode interface: `LoadStatus`, entry-point typedefs, `LoaderInfo`, `FrameInfo`, `RasterRequest` (see `doc/loader.md`) |

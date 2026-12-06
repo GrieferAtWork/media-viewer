@@ -90,9 +90,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"default-zoom",          "auto-fit"},
     {"zoom-step",             "0.1"},
     {"autoplay",              "true"},
-    {"enable-images",         "true"},
-    {"enable-videos",         "true"},
-    {"enable-text",           "true"},
+    {"view-order-pattern",    "*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.txt;*.mp4;*.mov;*.mkv;*.avi;*.flv"},
     {"split-layout",          "left-right"},
     {"split-separator",       "0.5"},
     {"watch-changes",         "true"},
@@ -397,6 +395,7 @@ static void t1_6_round_trip(void)
     config_set("ui-font", "Arial");
     config_set("bind-pan-up", "w, up, mouse_forward_on_media");
     config_set_bool("preload-prev", true);
+    config_set("view-order-pattern", "*.jpg;*.png;holiday*.txt");   /* ';' inside a value */
     config_set_int("window-x", 25);
     config_set_int("window-y", 30);
 
@@ -426,6 +425,7 @@ static void t1_6_round_trip(void)
            config()->media_bg[2] == 0x22,
            "the media-background alias did not survive the round trip");
     expect_value_text("media-background", "display-background");
+    expect_value_text("view-order-pattern", "*.jpg;*.png;holiday*.txt");
     expect(config()->font_name && strcmp(config()->font_name, "Cascadia Mono") == 0,
            "the font name came back as '%s'", config()->font_name ? config()->font_name : "");
     expect(key_is_bound_to(CMD_PAN_UP, VK_UP, 0), "bind-pan-up's 'up' did not survive the round trip");
@@ -845,6 +845,7 @@ static void t1_14_comments_and_bom(void)
         "# window-x = 12 was commented out by hand\n"    /* '=' inside a comment*/
         "  ; checker-tile = 99, keep it off\n"
         "zoom-step = 0.2    ; inline comment\n"
+        "view-order-pattern = *.bmp;*.png ; glued ';' is data, spaced ';' is a comment\n"
         "bar-background = #223344 # trailing hash\n"
         "font-size=22\n";
 
@@ -861,6 +862,7 @@ static void t1_14_comments_and_bom(void)
            "bar-background parsed as %02x%02x%02x",
            config()->bar_bg[0], config()->bar_bg[1], config()->bar_bg[2]);
     expect(config()->font_size == 22, "font-size is %d", config()->font_size);
+    expect_value_text("view-order-pattern", "*.bmp;*.png");
     expect(!config_window_position_known(),
            "a comment mentioning window-x recorded a position");
 

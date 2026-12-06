@@ -86,7 +86,7 @@ loader.
 ```c
 MediaProbe p;                       /* zero-initialised */
 mediatype_probe_file("holiday.png", &p);   /* one open, up to 64 bytes read */
-p.format;  p.kind;  p.from_header;  p.allowed;  p.detail;  p.extension;
+p.format;  p.kind;  p.from_header;  p.detail;  p.extension;
 p.stream;  p.head;  p.head_len;     /* the handle the decoder adopts        */
 mediatype_probe_free(&p);
 ```
@@ -109,9 +109,7 @@ by the directory it lives in), so the name is named once. (Opening a
 directory is one of those failures: the head read uses `CreateFileW` without
 `FILE_FLAG_BACKUP_SEMANTICS`.)
 
-A probe is short-lived - built for one item and one filtering decision, then
-freed. `allowed` is therefore a snapshot of the config at probe time; anything
-that decides later (after a settings change) calls `mediatype_allowed()` again.
+A probe is short-lived - built for one item, then freed.
 
 Detail text is assembled from the decided format plus the reasons it was
 overridden, e.g.:
@@ -124,18 +122,18 @@ unrecognised file type: no known header signature and the extension '.dat' is no
 unrecognised file type: Netpbm bitmap magic 'P1'/'P4' (PBM) is not supported; the extension '.ppm' (ppm) is supported, but the header rules it out
 ```
 
-## Config filtering
+Nothing here filters: a probe only answers "what is this file?". A file that is
+opened is displayed, whatever its extension; only the media view-order applies a
+name filter (`doc/vieworder.md`).
 
-`mediatype_allowed(probe, is_initial_file)` returns true for the file the app was
-launched with (never filtered), false for `KIND_UNKNOWN`, otherwise the matching
-config flag: `enable-images`, `enable-text`, `enable-videos`. The config is
-read under `config_lock()`/`config_unlock()`. `MediaProbe.allowed` is filled
-with the non-initial case, so the view-order filter can use it directly.
+The extension table is readable: `mediatype_supported_extension_count()` and
+`mediatype_supported_extension(i)` list the supported extensions in table order.
 
 ## Tests
 
 T3.1 magic table (incl. Netpbm variants and the TGA structural rule) · T3.2 header
-beats extension · T3.3 unknown · T3.4 truncated/empty headers · T3.5 disabled
-categories · T3.6 loader registry routing · T3.7 handler capabilities · T3.8 real
+beats extension · T3.3 unknown · T3.4 truncated/empty headers · T3.5 the
+view-order pattern matches names (its default lists every supported extension) ·
+T3.6 loader registry routing · T3.7 handler capabilities · T3.8 real
 fixture files · T3.9 text encodings (UTF-8/16/32, form feed) · T3.10 unreadable
 file · T3.11 the binary-head gate (`src/app/tests/test_phase3.c`).

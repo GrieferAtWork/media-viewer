@@ -4,6 +4,7 @@
 #include "vieworder.h"
 
 #include <string.h>
+#include <ctype.h>
 
 #include "config.h"
 #include "util.h"
@@ -12,6 +13,53 @@
    One list of paths and one current position. Entries are heap strings owned by
    this module; the array is exactly as long as the list handed in.
    -------------------------------------------------------------------------- */
+
+/* ------------------------------------------------------------ name filtering */
+
+/* One wildcard of the pattern: '*' stands for any run of characters, '?' for
+   exactly one. Comparison is case-insensitive; the recursion is bounded by the
+   length of the pattern. */
+static bool wildcard_match(const char* pat, const char* pat_end, const char* text)
+{
+    while (pat < pat_end) {
+        char p = *pat++;
+        if (p == '*') {
+            /* '*' consumes the rest of the name: the remainder of the pattern
+               has to match somewhere in what is left. */
+            while (*text) {
+                if (wildcard_match(pat, pat_end, text)) return true;
+                ++text;
+            }
+            return pat >= pat_end;
+        }
+        if (!*text) return false;
+        if (p == '?') { ++text; continue; }
+        if (tolower((unsigned char)p) != tolower((unsigned char)*text)) return false;
+        ++text;
+    }
+    return *text == '\0';
+}
+
+bool vo_name_matches(const char* name)
+{
+    if (!name) return false;
+
+    config_lock();
+    const char* p = config()->view_order_pattern;
+    bool matched = false;
+
+    while (p && !matched) {
+        const char* end = strchr(p, ';');
+        const char* seg_end = end ? end : p + strlen(p);
+        while (p < seg_end && (*p == ' ' || *p == '\t')) ++p;
+        while (seg_end > p && (seg_end[-1] == ' ' || seg_end[-1] == '\t')) --seg_end;
+        matched = wildcard_match(p, seg_end, name);
+        p = end ? end + 1 : NULL;
+    }
+
+    config_unlock();
+    return matched;
+}
 
 static char** g_paths;
 static int    g_count;

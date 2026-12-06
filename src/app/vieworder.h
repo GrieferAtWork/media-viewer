@@ -25,6 +25,12 @@
    empty list or an allocation failure. */
 int vo_seed(const char** paths, int count, const char* initial);
 
+/* true when a file name passes the view-order filter: the ';' separated
+   wildcard list of the view-order-pattern config ('*' any run of characters,
+   '?' exactly one, case-insensitive). Used only while building the order; a
+   file that is opened is never filtered. */
+bool vo_name_matches(const char* name);
+
 void vo_clear(void);
 
 int         vo_index(void);

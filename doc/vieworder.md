@@ -19,7 +19,18 @@ The module holds a list and a cursor; whoever supplies the files seeds it.
 Wrapping is one step past either end onto the opposite end. Entries are heap
 strings owned by the module; callers keep their own copies.
 
+## Filtering
+
+`vo_name_matches(name)` is the only filter in the app: a candidate name has to
+match the `;`-separated wildcard list of the `view-order-pattern` config
+(`*` any run of characters, `?` exactly one, case-insensitive, whitespace
+between items ignored). It is applied only while the order is being built - a
+file that is opened is displayed whatever its name. The config is read under
+`config_lock()`/`config_unlock()`.
+
 ## Tests
 
+T3.5 exercises the wildcards and asserts that the default pattern lists every
+extension the format table supports (`src/app/tests/test_phase3.c`).
 T5.5 and T5.8 navigate with `vo_move` through a seeded list; `vo_has_prev` and
 `vo_has_next` answer whether a neighbour exists at all.

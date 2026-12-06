@@ -6,7 +6,6 @@
 #include <string.h>
 
 #include "mediatype.h"
-#include "config.h"
 #include "util.h"
 
 /* --------------------------------------------------------------------------
@@ -315,6 +314,17 @@ MediaFormat mediatype_format_from_extension(const char* path)
     return FMT_UNKNOWN;
 }
 
+int mediatype_supported_extension_count(void)
+{
+    return (int)(sizeof(g_ext_table) / sizeof(g_ext_table[0]));
+}
+
+const char* mediatype_supported_extension(int index)
+{
+    if (index < 0 || index >= mediatype_supported_extension_count()) return NULL;
+    return g_ext_table[index].ext;
+}
+
 MediaKind mediatype_kind_of_format(MediaFormat fmt)
 {
     if (fmt <= FMT_UNKNOWN || fmt >= FMT_COUNT) return KIND_UNKNOWN;
@@ -437,7 +447,6 @@ bool mediatype_detect(const char* path, const unsigned char* head, size_t head_l
         buf_append_str(&b, "; the file is empty");
 
     out->detail  = buf_take(&b);
-    out->allowed = mediatype_allowed(out, false);
     return out->kind != KIND_UNKNOWN;
 }
 
@@ -458,7 +467,6 @@ bool mediatype_probe_file(const char* path, MediaProbe* out)
         out->header.rule = "the file could not be read";
         /* The reader's message already names the file. */
         out->detail      = heap_strdup(util_last_error());
-        out->allowed     = false;
         return false;
     }
 
@@ -482,25 +490,6 @@ void mediatype_probe_free(MediaProbe* p)
     free(p->detail);
     free(p->extension);
     memset(p, 0, sizeof(*p));
-}
-
-bool mediatype_allowed(const MediaProbe* p, bool is_initial_file)
-{
-    if (!p) return false;
-    if (is_initial_file) return true;   /* the launched file is never filtered */
-    if (p->kind == KIND_UNKNOWN) return false;
-
-    bool on;
-    config_lock();
-    const Config* c = config();
-    switch (p->kind) {
-        case KIND_IMAGE: on = c->enable_images; break;
-        case KIND_TEXT:  on = c->enable_text;   break;
-        case KIND_VIDEO: on = c->enable_videos; break;
-        default:         on = false;            break;
-    }
-    config_unlock();
-    return on;
 }
 
 const char* mediatype_error_text(const MediaProbe* p)

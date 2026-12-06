@@ -92,9 +92,7 @@ typedef struct Config {
     ZoomMode default_zoom;
     double zoom_step;
     bool autoplay;
-    bool enable_images;
-    bool enable_videos;
-    bool enable_text;
+    char* view_order_pattern;         /* heap string; ';' separated wildcards  */
     SplitLayout split_layout;
     double split_separator;           /* 0.0 = left/top, 1.0 = right/bottom */
     bool watch_changes;

@@ -11,6 +11,7 @@
 #include "../mediatype.h"
 #include "../loader.h"
 #include "../config.h"
+#include "../vieworder.h"
 #include "../util.h"
 
 /* Phase 3 tests are almost entirely pure unit tests: a 64-byte header plus a
@@ -136,8 +137,6 @@ static void t3_1_magic_table(void)
                "%s: the sniff recorded no rule", cases[i].path);
         expect(p.detail != NULL && p.detail[0] != '\0',
                "%s: the probe has no description for the error view", cases[i].path);
-        expect(p.allowed, "%s: the default config filters this kind out",
-               cases[i].path);
         mediatype_probe_free(&p);
     }
 
@@ -375,9 +374,6 @@ static void t3_3_unknown_format(void)
            "the error text is not explicit about an unknown type: %s", mediatype_error_text(&p));
     expect(detail_contains(&p, "dat"),
            "the error text does not name the offending extension: %s", mediatype_error_text(&p));
-    expect(!p.allowed, "an unknown file is not filtered out");
-    expect(mediatype_allowed,
-           "the initial file is filtered out even though it is unknown");
     mediatype_probe_free(&p);
 
     /* No extension to fall back on: the error says so. */
@@ -480,69 +476,57 @@ static void t3_4_truncated_headers(void)
     mediatype_probe_free(&p);
 }
 
-/* ------------------------------------------------- T3.5 disabled categories */
+/* ----------------------------------------- T3.5 the view-order pattern */
 
-static void t3_5_disabled_categories(void)
+static void t3_5_view_order_pattern(void)
 {
     config_reset();
 
-    static const unsigned char png_sig[8] = { 0x89,'P','N','G',0x0D,0x0A,0x1A,0x0A };
-    static const unsigned char mp4_sig[12] = { 0,0,0,0x10,'f','t','y','p','i','s','o','m' };
-    static const unsigned char txt_body[21] = {
-        'n','o','t','e','s',' ','a','b','o','u','t',' ','t','h','e',' ','p','h','o','t','o'
-    };
+    /* The default pattern lists every extension the format table supports. */
+    for (int i = 0; i < mediatype_supported_extension_count(); ++i) {
+        const char* ext = mediatype_supported_extension(i);
+        char* name = heap_format("file.%s", ext);
+        expect(vo_name_matches(name),
+               "the default pattern does not match 'file.%s'", ext);
+        free(name);
+    }
 
-    MediaProbe img = {0}, vid = {0}, txt = {0};
-    unsigned char head[MEDIATYPE_HEAD_BYTES];
-    size_t len = 0;
+    expect(!vo_name_matches("notes.md"),
+           "the default pattern matches 'notes.md', an unsupported extension");
+    expect(vo_name_matches("HOLIDAY.PNG"),
+           "the pattern is case-sensitive: 'HOLIDAY.PNG' did not match");
 
-    head_copy(head, png_sig, sizeof(png_sig), &len);
-    reprobe(&img, "holiday.png", head, len);
-    head_copy(head, mp4_sig, sizeof(mp4_sig), &len);
-    reprobe(&vid, "movie.mp4", head, len);
-    head_copy(head, txt_body, sizeof(txt_body), &len);
-    reprobe(&txt, "holiday.txt", head, len);
+    /* Wildcards: '*' is any run of characters, '?' exactly one. */
+    expect(config_set("view-order-pattern", "holiday*"), "the wildcard pattern was rejected");
+    expect(vo_name_matches("Holiday.jpg"), "'holiday*' does not match 'Holiday.jpg'");
+    expect(!vo_name_matches("other.jpg"), "'holiday*' matches 'other.jpg'");
 
-    expect(img.kind == KIND_IMAGE && img.allowed, "images are not enabled by default");
-    expect(vid.kind == KIND_VIDEO && vid.allowed, "videos are not enabled by default");
-    expect(txt.kind == KIND_TEXT  && txt.allowed, "text is not enabled by default");
+    expect(config_set("view-order-pattern", "?.png"), "'?.png' was rejected");
+    expect(vo_name_matches("a.png"), "'?.png' does not match 'a.png'");
+    expect(!vo_name_matches("ab.png"), "'?.png' matches 'ab.png'");
 
-    expect(config_set_bool("enable-videos", false), "enable-videos could not be turned off");
-    head_copy(head, mp4_sig, sizeof(mp4_sig), &len);
-    reprobe(&vid, "movie.mp4", head, len);
-    expect(!vid.allowed, "a video survived the disabled video category");
-    expect(mediatype_allowed,
-           "the initial file was filtered out although videos are disabled");
-    head_copy(head, png_sig, sizeof(png_sig), &len);
-    reprobe(&img, "holiday.png", head, len);
-    expect(img.allowed, "disabling videos also disabled images");
-    head_copy(head, txt_body, sizeof(txt_body), &len);
-    reprobe(&txt, "holiday.txt", head, len);
-    expect(txt.allowed, "disabling videos also disabled text");
+    /* Several items, whitespace between them ignored. */
+    expect(config_set("view-order-pattern", "*.jpg; *.txt"),
+           "the pattern '*.jpg; *.txt' was rejected");
+    expect(vo_name_matches("holiday.jpg"), "'holiday.jpg' is out of the view-order");
+    expect(vo_name_matches("holiday.TXT"), "'holiday.TXT' is out of the view-order");
+    expect(!vo_name_matches("movie.mp4"), "movie.mp4 passed a pattern that does not name it");
 
-    expect(config_set_bool("enable-images", false), "enable-images could not be turned off");
-    head_copy(head, png_sig, sizeof(png_sig), &len);
-    reprobe(&img, "holiday.png", head, len);
-    expect(!img.allowed, "an image survived the disabled image category");
-    expect(mediatype_allowed, "the initial image was filtered out");
+    /* A wildcard matches the whole name, not a stretch of it. */
+    expect(config_set("view-order-pattern", "*.jpg"), "'*.jpg' was rejected");
+    expect(!vo_name_matches("holiday.jpg.txt"), "'*.jpg' matches the name 'holiday.jpg.txt'");
 
-    expect(config_set_bool("enable-text", false), "enable-text could not be turned off");
-    head_copy(head, txt_body, sizeof(txt_body), &len);
-    reprobe(&txt, "holiday.txt", head, len);
-    expect(!txt.allowed, "text survived the disabled text category");
-    expect(mediatype_allowed, "the initial text file was filtered out");
+    /* The filter looks at the name only: what the file holds is decided when it
+       is opened, not here. */
+    expect(config_set("view-order-pattern", "*.dat"), "'*.dat' was rejected");
+    expect(vo_name_matches("notes.dat"), "'*.dat' does not match 'notes.dat'");
 
-    expect(config_set_bool("enable-images", true) &&
-           config_set_bool("enable-videos", true) &&
-           config_set_bool("enable-text", true),
-           "the categories could not be re-enabled");
-    head_copy(head, png_sig, sizeof(png_sig), &len);
-    reprobe(&img, "holiday.png", head, len);
-    expect(img.allowed, "re-enabling images did not restore them");
+    /* An empty pattern is not a value: the previous one stays in effect. */
+    expect(!config_set("view-order-pattern", ""), "an empty pattern was accepted");
+    expect(config()->view_order_pattern && strcmp(config()->view_order_pattern, "*.dat") == 0,
+           "the rejected pattern changed the value to '%s'",
+           config()->view_order_pattern ? config()->view_order_pattern : "");
 
-    mediatype_probe_free(&img);
-    mediatype_probe_free(&vid);
-    mediatype_probe_free(&txt);
     config_reset();
 }
 
@@ -831,7 +815,6 @@ static void t3_10_unreadable_file(void)
     expect(ok, "an existing empty file could not be probed: %s", util_last_error());
     expect(p.format == FMT_PNG && p.kind == KIND_IMAGE,
            "'empty.png' probed as %s", mediatype_format_name(p.format));
-    expect(p.allowed, "the empty PNG is filtered out of the view-order");
     mediatype_probe_free(&p);
     free(empty);
 }
@@ -954,7 +937,7 @@ const Test phase3_tests[] = {
     { "T3.2", "the header beats the extension", t3_2_header_beats_extension },
     { "T3.3", "unknown formats report an error, never crash", t3_3_unknown_format },
     { "T3.4", "empty and truncated headers are described", t3_4_truncated_headers },
-    { "T3.5", "disabled media categories filter files", t3_5_disabled_categories },
+    { "T3.5", "the view-order pattern filters file names", t3_5_view_order_pattern },
     { "T3.6", "the loader registry routes every format once", t3_6_registry_routing },
     { "T3.7", "handler capabilities are its entry points", t3_7_handler_capabilities },
     { "T3.8", "real fixture files probe from disk", t3_8_real_files_from_disk },

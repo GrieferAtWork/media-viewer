@@ -57,14 +57,13 @@ typedef struct HeaderProbe {
     const char* rule;       /* which magic matched, for the error view */
 } HeaderProbe;
 
-/* The full answer: header + extension + config filtering. */
+/* The full answer: header + extension. */
 typedef struct MediaProbe {
     char*       path;        /* heap copy of the file name (owned by the probe) */
     HeaderProbe header;
     MediaFormat format;
     MediaKind   kind;
     bool        from_header; /* true when the header, not the extension, decided */
-    bool        allowed;     /* the config enables this media category */
     char*       detail;      /* heap string; technical description for the error view */
     char*       extension;   /* heap string; the extension without the dot (may be "") */
     FILE*       stream;      /* the open read handle, handed to the decoder */
@@ -77,6 +76,10 @@ MediaKind   mediatype_kind_of_format(MediaFormat fmt);
 const char* mediatype_format_name(MediaFormat fmt);
 const char* mediatype_kind_name(MediaKind kind);
 
+/* The supported extensions, in table order: index 0..count-1, NULL beyond. */
+int         mediatype_supported_extension_count(void);
+const char* mediatype_supported_extension(int index);
+
 /* Combine a sniffed header with a path. Writes *out (the caller frees it with
    mediatype_probe_free); *out is zero-initialised, so a probe must be freed
    with mediatype_probe_free before mediatype_detect is called on it again.
@@ -87,10 +90,6 @@ bool  mediatype_detect(const char* path, const unsigned char* head, size_t head_
 /* Read the head from disk and detect. false on a read error (util_last_error()). */
 bool  mediatype_probe_file(const char* path, MediaProbe* out);
 void  mediatype_probe_free(MediaProbe* p);
-
-/* Config category filtering. The initial file is never filtered, so pass
-   is_initial_file = true for the file the app was launched with. */
-bool mediatype_allowed(const MediaProbe* p, bool is_initial_file);
 
 /* Text for the error view; never NULL for a probe built by mediatype_detect. */
 const char* mediatype_error_text(const MediaProbe* p);

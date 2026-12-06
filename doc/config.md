@@ -41,8 +41,9 @@ key = value          # or ; comment; blank lines ignored
 - Keys are case-insensitive; surrounding spaces are trimmed.
 - Unknown keys are ignored and recorded as warnings.
 - A line starting with `#` or `;` is a comment, even if it contains `=`. Inside
-  a value, `;` ends the value and a `#` preceded by whitespace does too (so a
-  colour value may still start with `#`).
+  a value, a `#` or `;` that follows whitespace starts a comment; one glued to
+  the value is part of it (a colour value starts with `#`, and `;` separates the
+  items of `view-order-pattern`).
 - A line with no `=` (and not a comment) is warned about and ignored.
 - A leading UTF-8 BOM is skipped.
 - An invalid value keeps the previous value and records a warning. Warnings are
@@ -85,7 +86,7 @@ with a warning.
 | `default-zoom` | `auto-fit` | fit, fill, 100, auto-fit | reject |
 | `zoom-step` | 0.1 | 0.01..10 | clamp |
 | `autoplay` | true | bool | reject |
-| `enable-images` / `enable-videos` / `enable-text` | true | bool | reject |
+| `view-order-pattern` | `*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.txt;*.mp4;*.mov;*.mkv;*.avi;*.flv` | wildcard list, see below | reject |
 | `split-layout` | `left-right` | left-right, right-left, top-bottom, bottom-top, disabled | reject |
 | `split-separator` | 0.5 | 0.0..1.0 | clamp |
 | `watch-changes` | true | bool | reject |
@@ -114,6 +115,15 @@ media — until any media is loaded at all, when the bar is the window shell. Se
 
 `default-zoom` is read by `transform_reset()`; `auto-fit` means Fit capped at
 `1/1` and has no UI route — the zoom cycle never reaches it. See `doc/transform.md`.
+
+## View-order pattern
+
+`view-order-pattern` is a `;`-separated list of wildcards matched against the
+file name (the basename, not the path): `*` stands for any run of characters,
+`?` for exactly one, and the comparison is case-insensitive. Whitespace around
+an item is ignored. It is applied by the media view-order only (`doc/vieworder.md`);
+nothing else filters a file, and a file that is opened is displayed whatever its
+name. An empty value is rejected like any other empty string.
 
 ## Bindings
 
