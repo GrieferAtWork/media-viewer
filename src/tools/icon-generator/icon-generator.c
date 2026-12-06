@@ -537,30 +537,33 @@ static void icon_copy_filename(Glyph* g)
     g_poly(g, copy, 5);
 }
 
-/* Quote marks and the colon that introduces a position. */
+/* Quote marks and the colon that introduces a position. Each quote is one
+   stroked path of even width, so the tail flows out of the bar instead of
+   meeting it as a thinner separate stroke. */
 static void icon_copy_reference(Glyph* g)
 {
-    g_seg(g, 3.4, 2.4, 3.4, 5.6, 2.0);
-    g_seg(g, 6.4, 2.4, 6.4, 5.6, 2.0);
-    g_seg(g, 3.4, 5.6, 2.0, 6.8, 1.5);
-    g_seg(g, 6.4, 5.6, 5.0, 6.8, 1.5);
+    static const double q1[] = { 4.6, 3.4, 4.6, 5.8, 3.4, 7.0 };
+    static const double q2[] = { 7.8, 3.4, 7.8, 5.8, 6.6, 7.0 };
+    g_path(g, q1, 3, 2.0);
+    g_path(g, q2, 3, 2.0);
 
-    g_disc(g, 11.2, 6.0, 1.4);
-    g_disc(g, 11.2, 10.6, 1.4);
+    g_disc(g, 12.4, 7.2, 1.4);
+    g_disc(g, 12.4, 11.8, 1.4);
 }
 
 /* A wastebasket: the lid and its handle above a tapered, ribbed body. */
 static void icon_move_to_trash(Glyph* g)
 {
-    g_seg(g, 3.4, 3.4, 12.6, 3.4, 1.6);        /* the lid          */
-    g_seg(g, 6.2, 1.6, 9.8, 1.6, 1.4);         /* the handle       */
+    static const double handle[] = { 6.4, 3.6, 6.4, 1.7, 9.6, 1.7, 9.6, 3.6 };
+    g_path(g, handle, 4, 1.3);                  /* the handle       */
+    g_seg(g, 3.6, 3.6, 12.4, 3.6, 1.6);         /* the lid          */
 
-    g_seg(g, 4.4, 3.4, 5.4, 13.4, 1.5);        /* the sides        */
-    g_seg(g, 11.6, 3.4, 10.6, 13.4, 1.5);
-    g_seg(g, 5.4, 13.4, 10.6, 13.4, 1.5);      /* the base         */
+    g_seg(g, 4.4, 3.8, 5.4, 13.4, 1.5);         /* the sides        */
+    g_seg(g, 11.6, 3.8, 10.6, 13.4, 1.5);
+    g_seg(g, 5.4, 13.4, 10.6, 13.4, 1.5);       /* the base         */
 
-    g_seg(g, 7.2, 6.2, 7.6, 11.4, 1.2);        /* the ribs         */
-    g_seg(g, 9.4, 6.2, 9.0, 11.4, 1.2);
+    g_seg(g, 6.8, 5.8, 7.0, 11.0, 1.1);         /* the ribs         */
+    g_seg(g, 9.2, 5.8, 9.0, 11.0, 1.1);
 }
 
 /* A window with an X across it. */
