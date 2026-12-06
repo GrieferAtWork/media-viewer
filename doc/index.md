@@ -39,6 +39,8 @@ Reading order for a newcomer: `object.md` (the conventions every module follows)
 Tool notes live with the tools, not here:
 `src/tools/explorer-items/doc/notes-enumerate-explorer.txt` (POC for capturing
 Explorer sibling order) and `src/tools/explorer-items/doc/notes-find-explorer-parent.txt`.
+`src/tools/ffmpeg-poc/doc/ffmpeg-poc.md` covers the FFmpeg playback POC and the
+generated function-pointer headers under `src/external/FFmpeg/include-dyn`.
 `src/tools/loader-api-mock/doc/design.md` is the design note behind the decode
 interface: entry points, ownership, cancellation and the UI-thread/loader-thread
 split, exercised by a standalone mock consumer (`src/tools/loader-api-mock`).

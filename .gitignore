@@ -30,6 +30,7 @@
 # Generated tool output
 /tools/apng-unpacker/frames/
 /tools/icon-generator/icons/
+/tools/ffmpeg-poc/*.mp4
 
 # Fixtures the loader-API mock writes when it runs
 *.mock*
