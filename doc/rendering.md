@@ -213,8 +213,11 @@ the media. `WM_LBUTTONDBLCLK` toggles fullscreen: the system reports a double-cl
 as press, double-click, release, and both the double-click and its release count
 as clicks, so the play/pause they trigger cancels out and only fullscreen changes.
 `WM_MOUSEWHEEL` zooms about the cursor, one `zoom-step` per notch, and is ignored
-while two fingers are on the touchpad; `WM_RBUTTONDOWN` opens the menu. `WM_INPUT` passes the raw report to `touchpad.c`, which pans and zooms with two
-fingers on a precision touchpad (`doc/touchpad.md`); its repaint waits until no
+while two fingers are on the touchpad; `WM_RBUTTONDOWN` opens the menu.
+`WM_MOUSEMOVE`/`WM_MOUSELEAVE` open and close the touchpad raw-input hook: it is
+registered while the pointer is on the window and removed when the pointer leaves
+(`doc/touchpad.md`). `WM_INPUT` passes the raw report to `touchpad.c`, which pans and zooms with two
+fingers on a precision touchpad; its repaint waits until no
 further `WM_INPUT` is queued.
 
 `ui_menu.c` builds the popup in `Command` order: every command with a binding,

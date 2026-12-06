@@ -15,6 +15,7 @@
 #include "../config.h"
 #include "../vieworder.h"
 #include "../transform.h"
+#include "../touchpad.h"
 #include "../touchpad_motion.h"
 #include "../util.h"
 #include "../stubs.h"
@@ -861,6 +862,32 @@ static void t7_44_repaint_waits_for_the_last_packet(void)
     test_close_scene(f);
 }
 
+/* -------------------------------------------------------------- T7.48 */
+
+/* The touchpad hook follows the pointer: a leave closes it, a move back over
+   the window opens it again. */
+static void t7_48_touchpad_hook_follows_the_pointer(void)
+{
+    Frame* f = test_scene("seed8.png", 800, 600);
+    HWND hwnd = window_handle();
+
+    PostMessageW(hwnd, WM_MOUSELEAVE, 0, 0);
+    input_pump();
+    expect(!touchpad_hook_is_open(), "the hook stayed open after the pointer left");
+
+    ui_mouse_move(400, 300);
+    expect(touchpad_hook_is_open(), "the pointer on the window did not open the hook");
+
+    ui_mouse_move(410, 310);
+    expect(touchpad_hook_is_open(), "a second move closed the hook");
+
+    PostMessageW(hwnd, WM_MOUSELEAVE, 0, 0);
+    input_pump();
+    expect(!touchpad_hook_is_open(), "the hook is open at the end of the test");
+
+    test_close_scene(f);
+}
+
 /* ------------------------------------------------------ registration */
 
 const Test phase7_input_tests[] = {
@@ -884,5 +911,6 @@ const Test phase7_input_tests[] = {
     { "T7.42", "a pinch zooms about the fingers' midpoint", t7_42_pinch_zooms_about_the_finger_midpoint },
     { "T7.43", "the zoom anchor follows the fingers", t7_43_zoom_anchor_follows_the_fingers },
     { "T7.44", "a burst of packets repaints once", t7_44_repaint_waits_for_the_last_packet },
+    { "T7.48", "the touchpad hook follows the pointer", t7_48_touchpad_hook_follows_the_pointer },
     { NULL, NULL, NULL },   /* end of table */
 };

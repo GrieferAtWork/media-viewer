@@ -4,6 +4,8 @@
 #include "touchpad.h"
 #include "touchpad_motion.h"
 
+#include "config.h"
+#include "stubs.h"
 #include "util.h"
 
 #include <hidsdi.h>
@@ -63,6 +65,7 @@ typedef struct TouchpadCtx {
 
 static TouchpadCtx* g_touchpad_ctx;
 static int g_touchpad_count, g_touchpad_cap;
+static bool g_hook_open = false;         /* the raw-input filter is registered */
 
 static bool caps_cover(const HIDP_VALUE_CAPS* c, USAGE page, USAGE usage)
 {
@@ -329,15 +332,51 @@ static void handle_touchpad_packet(RAWINPUT* ri)
         touchpad_motion_apply((size_t)c->input_count, c->inputs, c->max_x, c->max_y);
 }
 
-bool touchpad_register(HWND hwnd)
+/* The hook is live while the pointer is inside the window. The self-test
+   harness drives a hidden window, so there the state is tracked but no filter
+   is registered: pad reports can never reach a test. */
+bool touchpad_hook_open(HWND hwnd)
 {
+    if (g_hook_open) return true;
+    g_hook_open = true;
+
+    if (selftest_mode() || !config()->touchpad_enabled) return true;
+
     RAWINPUTDEVICE rid;
     rid.usUsagePage = HID_USAGE_PAGE_DIGITIZER;
     rid.usUsage     = HID_USAGE_DIGITIZER_TOUCH_PAD;
     rid.dwFlags     = RIDEV_INPUTSINK;   /* reports arrive even when unfocused */
     rid.hwndTarget  = hwnd;
-    return RegisterRawInputDevices(&rid, 1, sizeof(rid)) ? true : false;
+    if (!RegisterRawInputDevices(&rid, 1, sizeof(rid))) {
+        g_hook_open = false;
+        return false;
+    }
+    return true;
 }
+
+void touchpad_hook_close(void)
+{
+    if (!g_hook_open) return;
+    g_hook_open = false;
+
+    if (!selftest_mode() && config()->touchpad_enabled) {
+        RAWINPUTDEVICE rid;
+        rid.usUsagePage = HID_USAGE_PAGE_DIGITIZER;
+        rid.usUsage     = HID_USAGE_DIGITIZER_TOUCH_PAD;
+        rid.dwFlags     = RIDEV_REMOVE;  /* RIDEV_REMOVE needs a null target */
+        rid.hwndTarget  = NULL;
+        RegisterRawInputDevices(&rid, 1, sizeof(rid));
+    }
+
+    /* A frame half-collected when the filter went away is never completed. */
+    for (int i = 0; i < g_touchpad_count; ++i) {
+        g_touchpad_ctx[i].input_count     = 0;
+        g_touchpad_ctx[i].inputs_expected = 0;
+    }
+    touchpad_motion_reset();
+}
+
+bool touchpad_hook_is_open(void) { return g_hook_open; }
 
 void touchpad_handle_input(HRAWINPUT raw_input)
 {

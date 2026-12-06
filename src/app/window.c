@@ -25,6 +25,7 @@
 
 static HWND  g_hwnd = NULL;
 static bool  g_fullscreen = false;
+static bool  g_leave_tracked = false;   /* WM_MOUSELEAVE has been requested */
 
 static int  g_saved_x = 0, g_saved_y = 0, g_saved_w = 0, g_saved_h = 0;
 static LONG g_saved_style = 0;
@@ -36,6 +37,22 @@ static const wchar_t WINDOW_CLASS[] = L"ImageViewerWindowClass";
 /* Mouse coordinates arrive packed as two signed 16-bit values. */
 static int coord_x(LPARAM lp) { return (int)(short)LOWORD(lp); }
 static int coord_y(LPARAM lp) { return (int)(short)HIWORD(lp); }
+
+/* WM_MOUSELEAVE is posted once per request: arm it whenever the pointer is
+   seen inside the window so the exit is reported even if the pointer stops
+   moving after leaving. The self-test harness has no pointer on screen, so
+   there it never arms one; tests post the leave message themselves. */
+static void request_leave_tracking(HWND hwnd)
+{
+    if (selftest_mode() || g_leave_tracked) return;
+
+    TRACKMOUSEEVENT tme;
+    tme.cbSize      = sizeof(tme);
+    tme.dwFlags     = TME_LEAVE;
+    tme.hwndTrack   = hwnd;
+    tme.dwHoverTime = HOVER_DEFAULT;
+    if (TrackMouseEvent(&tme)) g_leave_tracked = true;
+}
 
 /* Device pixels back to logical (96 dpi) pixels, rounded to nearest, so a
    recorded size round-trips through dpi_scale() without drifting. */
@@ -289,7 +306,17 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
 
         case WM_MOUSEMOVE:
+            /* A pointer on the window keeps the touchpad hook open. */
+            request_leave_tracking(hwnd);
+            touchpad_hook_open(hwnd);
             input_handle_mouse_move(coord_x(lp), coord_y(lp));
+            return 0;
+
+        case WM_MOUSELEAVE:
+            /* The pointer is gone: tracking is cancelled with the message, so
+               it is re-armed the next time the pointer comes back. */
+            g_leave_tracked = false;
+            touchpad_hook_close();
             return 0;
 
         case WM_MOUSEWHEEL:
@@ -384,12 +411,15 @@ bool window_create(void)
     }
 
     dpi = GetDpiForWindow(g_hwnd);
-    if (!selftest_mode() && config()->touchpad_enabled) touchpad_register(g_hwnd);
     ui_bar_create();
     window_set_size(dpi_scale(logical_w, dpi), dpi_scale(logical_h, dpi));
     render_init();
 
     if (!selftest_mode()) ShowWindow(g_hwnd, SW_SHOW);
+
+    /* The pointer may already be resting on the freshly placed window. */
+    if (window_pointer_is_over()) touchpad_hook_open(g_hwnd);
+
     ui_invalidate();
     return 1;
 }
@@ -397,6 +427,8 @@ bool window_create(void)
 void window_close(void)
 {
     if (!g_hwnd) return;
+    touchpad_hook_close();        /* the hook goes with the window */
+    g_leave_tracked = false;
     DestroyWindow(g_hwnd);      /* destroys the child controls with it */
     g_hwnd = NULL;
     g_fullscreen = false;

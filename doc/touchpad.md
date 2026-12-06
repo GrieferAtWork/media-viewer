@@ -4,18 +4,28 @@ A precision touchpad drives pan and zoom continuously, without steps. The raw HI
 reading lives in `src/app/touchpad.c`, the gesture maths in
 `src/app/touchpad_motion.c`.
 
-## Registration
+## The hook
 
-`window_create()` calls `touchpad_register(hwnd)` when `touchpad-enabled` is
-true; it never does so in self-test mode, so the harness never sees pad reports. Registration covers
-`HID_USAGE_PAGE_DIGITIZER` / `HID_USAGE_DIGITIZER_TOUCH_PAD` with
-`dwFlags = RIDEV_INPUTSINK` and `hwndTarget = hwnd`, so reports arrive whatever
-window has the focus. Every pad report arrives as `WM_INPUT` and goes to
-`touchpad_handle_input()`; `touchpad_shutdown()` frees the per-device state at
-exit.
+The hook follows the mouse pointer: a `WM_MOUSEMOVE` on the window opens it, a
+`WM_MOUSELEAVE` closes it, and `window_close()` closes it with the window.
+`TrackMouseEvent` with `TME_LEAVE` is armed on every move, so a pointer that
+walks out and stops still reports its exit.
+
+`touchpad_hook_open()` registers `HID_USAGE_PAGE_DIGITIZER` /
+`HID_USAGE_DIGITIZER_TOUCH_PAD` with `dwFlags = RIDEV_INPUTSINK` and
+`hwndTarget = hwnd`, so reports arrive whatever window has the focus;
+`touchpad_hook_close()` removes the registration with `RIDEV_REMOVE` and clears
+frames that were only partly collected. In self-test mode the open/closed state
+is tracked but nothing is registered, so the harness never sees pad reports.
+Every pad report arrives as `WM_INPUT` and goes to `touchpad_handle_input()`;
+`touchpad_shutdown()` frees the per-device state at exit.
+
+A frame still only moves the view while the pointer is on the window with
+nothing stacked above it (`window_pointer_is_over()`).
 
 Pad input cannot be injected by the self-tests. `touchpad_motion.c` is exercised
-directly with hand-built frames (T7.37–T7.44).
+directly with hand-built frames (T7.37–T7.44) and the hook state is driven with
+posted mouse messages (T7.48).
 
 ## Packets and frames (`touchpad.c`)
 

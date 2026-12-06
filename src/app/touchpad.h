@@ -10,16 +10,24 @@
 /* --------------------------------------------------------------------------
    touchpad.c - precision-touchpad input.
 
-   The window registers the digitizer touch-pad usage with the raw-input
-   system. Each WM_INPUT packet is parsed through the device's pre-parsed HID
-   data; packets are reassembled into frames, one touch point per contact:
-   contact id, position in pad units, tip down or not. A complete frame goes to
-   touchpad_motion.c (see touchpad_motion.h).
+   The hook follows the mouse pointer: the digitizer touch-pad usage is
+   registered with the raw-input system while the pointer is inside the window
+   and removed when it leaves. Each WM_INPUT packet is parsed through the
+   device's pre-parsed HID data; packets are reassembled into frames, one touch
+   point per contact: contact id, position in pad units, tip down or not. A
+   complete frame goes to touchpad_motion.c (see touchpad_motion.h).
    -------------------------------------------------------------------------- */
 
-/* Register the touch-pad raw-input filter for the app window. A machine
-   without a precision touchpad simply has nothing registered. */
-bool touchpad_register(HWND hwnd);
+/* Open the touch-pad hook: the raw-input filter is registered for the app
+   window. A machine without a precision touchpad simply has nothing to
+   register. Returns false when the filter could not be registered. */
+bool touchpad_hook_open(HWND hwnd);
+
+/* Close it: the filter is removed and half-assembled frames are dropped. */
+void touchpad_hook_close(void);
+
+/* Is the hook open, i.e. is the pointer inside the window? */
+bool touchpad_hook_is_open(void);
 
 /* One WM_INPUT message. */
 void touchpad_handle_input(HRAWINPUT raw_input);
