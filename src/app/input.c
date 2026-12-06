@@ -13,6 +13,7 @@
 #include "transform.h"
 #include "render.h"
 #include "stubs.h"
+#include "vieworder.h"
 #include "ui_bar.h"
 #include "ui_menu.h"
 #include "anim.h"
@@ -160,7 +161,9 @@ void input_execute_command(Command cmd)
         case CMD_EXIT_FULLSCREEN:   window_set_fullscreen(false); break;
         case CMD_PREV:              media_go_prev(); break;
         case CMD_NEXT:              media_go_next(); break;
-        case CMD_SHOW_IN_EXPLORER:  show_in_explorer(NULL);   break;
+        case CMD_SHOW_IN_EXPLORER:
+            show_in_explorer(media_current_path(), vo_origin_window());
+            break;
         case CMD_ZOOM_CYCLE:
             transform_cycle_mode();
             ui_invalidate();

@@ -67,6 +67,7 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 | `src/app/tests/fixtures_svg.c` | SVG fixture writers: the shapes the raster tests read, a viewBox-only file, a truncated one |
 | `src/app/mediatype.c` | header sniff + extension table (see `doc/mediatype.md`) |
 | `src/app/vieworder.c` | the media view-order list, its cursor and its name filter (see `doc/vieworder.md`) |
+| `src/app/vieworder_explorer.c` | the Explorer enumeration that fills the view-order, and selecting a file in the originating view |
 | `src/app/stream.c` | the `ByteSource` a decoder reads through: one handle per file, head-prefix replay, `source_seek`/`source_pos` (see `doc/decoders.md`) |
 | `src/app/anim.c` | animation playback: frame cursor, clock, looping, residency (see `doc/anim.md`) |
 | `src/app/loader.h` | the decode interface: `LoadStatus`, entry-point typedefs, `LoaderInfo`, `FrameInfo`, `RasterRequest` (see `doc/loader.md`) |
@@ -237,9 +238,9 @@ hand.
 ## Threads
 
 Two threads run: the UI/main thread, which never waits for a decode, and the
-image loader thread (`doc/loaderthread.md`). The view-order list
-(`doc/vieworder.md`) is data on the UI thread and has no thread of its own.
-Nothing polls: every wait is a blocked `WaitForSingleObject` on an event the
+image loader thread (`doc/loaderthread.md`). The view-order enumeration
+(`doc/vieworder.md`) runs on its own STA thread, which exits once the order is
+complete. Nothing polls: every wait is a blocked `WaitForSingleObject` on an event the
 producer sets at each state change, so an idle app uses no CPU. Tests express an
 async expectation as a wait (`media_wait_loaded`, `loader_wait_idle`,
 `loader_wait_terminal`, `loader_wait_thumbnail`, `loader_wait_overlay`) whose

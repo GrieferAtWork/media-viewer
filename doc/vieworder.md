@@ -1,23 +1,29 @@
-# Media view-order (`src/app/vieworder.c`, `src/app/vieworder.h`)
+# Media view-order (`src/app/vieworder.c`, `src/app/vieworder.h`,
+`src/app/vieworder_explorer.c`)
 
 The ordered list of files the viewer walks through, plus one current position.
-The module holds a list and a cursor; whoever supplies the files seeds it.
+The list is filled entry by entry and frozen once the enumeration is done.
 
 ## State and API
 
 | entry point | behaviour |
 |---|---|
 | `vo_seed(paths, count, initial)` | replaces the list with heap copies of `paths`; the cursor lands on `initial` (or index 0 when it is not in the list); returns that index, -1 on failure |
-| `vo_index` | current position (-1 when the list is empty) |
-| `vo_current_path()` | path under the cursor |
-| `vo_find(path)` | index of a path, -1 when absent |
-| `vo_set_index(i)` | move the cursor; false when `i` is out of range |
-| `vo_has_prev` / `vo_has_next` | true when a neighbour exists. With **loop view-order** on, the ends wrap onto the opposite end. A list of one file has no neighbour: both are false whatever the config says |
-| `vo_move(delta)` | advances by `delta`; returns the new path, NULL when there is no step to take |
+| `vo_rebuild_start()` | empties the list for a fresh enumeration |
+| `vo_append(path)` | adds one entry at the end, marked resolved; -1 when the snapshot is frozen or the allocation failed |
+| `vo_freeze()` | closes the snapshot: no entry is added afterwards, the order is complete |
+| `vo_count` / `vo_index` / `vo_current_path()` / `vo_find(path)` / `vo_set_index(i)` | list and cursor |
+| `vo_is_resolved(i)` | entry `i` exists, was handed over by the enumeration and its file is still present |
+| `vo_wait_resolved(i, ms)` / `vo_wait_complete(ms)` | block on the order's event until the condition holds; no polling |
+| `vo_has_prev` / `vo_has_next` | true when a *resolved* neighbour exists. With **loop view-order** on, the ends wrap onto the opposite end. A list of one file has no neighbour: both are false whatever the config says |
+| `vo_move(delta)` | advances by `delta`, stepping over entries whose file is gone (they are marked unresolved); returns the new path, NULL when there is no step to take |
 | `vo_clear` / `vo_shutdown` | release the list, cursor becomes -1 |
 
 Wrapping is one step past either end onto the opposite end. Entries are heap
 strings owned by the module; callers keep their own copies.
+
+The cursor follows the launched file as soon as it enters the list, so
+navigation is possible while the enumeration is still running.
 
 ## Filtering
 
@@ -28,9 +34,45 @@ between items ignored). It is applied only while the order is being built - a
 file that is opened is displayed whatever its name. The config is read under
 `config_lock()`/`config_unlock()`.
 
+## The Explorer enumeration (`vieworder_explorer.c`)
+
+Runs on its own STA thread, started by `vo_start(initial_path, foreground)`,
+where `foreground` is `GetForegroundWindow()` captured as the first thing `main`
+does. It walks `IShellWindows` and finds the view holding the launched file with
+a ladder: the selection of the foreground window, then the selection of any
+Explorer window, then the contents of any Explorer window. At most one window
+context (browser + view) is alive at a time.
+
+The order is the view's own item list, read with `SVGIO_FLAG_VIEWORDER` through
+`IDataObject::GetData` on `CFSTR_SHELLIDLIST`:
+
+- element 0 of the CIDA is the folder the view shows; elements 1..`cidl` are
+  **relative** PIDLs, combined with `ILCombine` before their paths are taken
+  (`SHCreateItemFromIDList` + `GetDisplayName(SIGDN_FILESYSPATH)`, which returns
+  nothing for namespace items such as a search-results folder);
+- an item is the launched file when its PIDL is `ILIsEqual` to the parsed path
+  **or** both resolve to the same filesystem path - search-result items are not
+  equal to the PIDL `SHParseDisplayName` produces for the same file;
+- every CIDA is bounds-checked (`cidl`, `aoffset[i] + 4`) before use.
+
+Each entry passes `vo_name_matches(path_basename(path))`; the launched file is
+appended whatever its name. With no Explorer context the file stands alone.
+
+`vo_set_origin(view_window)` remembers only the window: a view may be a virtual
+folder with no path. `vo_explorer_select(window, file)` re-resolves that window
+through `IShellWindows`, selects the file in its view with
+`IShellView::SelectItem(item, SVSI_SELECT | SVSI_FOCUSED)` and brings the window
+to the front. `show_in_explorer(file, origin_window)` (in `stubs.c`) uses that
+when the window is still open, and otherwise opens Explorer with
+`/select "<file>"`. In the self-test both are recorded instead of performed.
+
 ## Tests
 
 T3.5 exercises the wildcards and asserts that the default pattern lists every
 extension the format table supports (`src/app/tests/test_phase3.c`).
-T5.5 and T5.8 navigate with `vo_move` through a seeded list; `vo_has_prev` and
-`vo_has_next` answer whether a neighbour exists at all.
+T5.5 and T5.8 navigate with `vo_move` through a seeded list.
+T10.1-T10.8 cover the pattern filter, lazy growth, the frozen snapshot, the
+always-included launched file, deleted siblings, loop boundaries, "Show in
+Explorer" and the thread's exit (`src/app/tests/test_phase10.c`). In the
+self-test the enumeration walks a list injected with `vo_set_test_source`
+instead of a live Explorer view.

@@ -19,6 +19,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | 7 | T7.1 – T7.62 | the control bar, keyboard/mouse dispatch, the right-click menu, its command glyphs and the configurable trigger bindings |
 | 8 | T8.1 – T8.58 | GIF and APNG parsing and playback: geometry, frame and loop counts, frame order and delays, compositing, disposal, blending, transparency, interlacing, local palettes, GIF87a, malformed chunks, cancellation, streaming, the clock, seek bar, residency, non-seekable handles |
 | 9 | T9.1 – T9.9 | SVG: nanosvg parsing, the raster a paint asks for, zoom geometry of the raster, one scratch buffer per item, viewBox scaling, malformed files, wheel zoom, a window with no media area, the zoom cap the rasterizer imposes |
+| 10 | T10.1 – T10.8 | the Explorer view-order: pattern filtering, lazy growth and resolved flags, the frozen snapshot, deleted siblings, loop boundaries, "Show in Explorer", the enumeration thread's exit |
 
 ## Phase 0 utility tests in detail
 
@@ -179,6 +180,19 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T9.7 | a wheel notch doubles the zoom of an svg, the drawing's boundary lands at the scaled position, the media under the cursor stays under it, and the raster matches the client width |
 | T9.8 | with `control-bar-visibility=always` and a window as short as the band, an svg composite paints the band over the whole client area, leaves no error text and keeps the zoom controls enabled |
 | T9.9 | zooming a 64x32 svg by 16777216% stops at 16384x, the displayed size is 1048576x524288, and at that limit the raster covers every pixel of the clipped rect (the whole 400x300 window is the drawing) |
+
+## Phase 10 in detail
+
+| ID | Proves |
+|---|---|
+| T10.1 | `vo_name_matches` accepts `Order.PNG` and `order.txt` under `*.png;*.txt`, rejects `order.exe` and `order.mp4`, and `Seed?.png` matches `seed8.png` but not `seed88.png` |
+| T10.2 | after `vo_rebuild_start` the order is empty and has no neighbours; appending one entry gives no neighbour (one file has neither prev nor next) and leaves the bar's Next disabled; appending a second makes both neighbours available, marks entry 1 resolved and leaves index 2 unresolved (`vo_wait_resolved(2, 0)` is false), and the bar's Prev/Next are enabled |
+| T10.3 | the enumeration thread finishes within the budget, the order holds exactly the two admitted files with the launched file first, the filtered `.exe` is absent, and `vo_append` on the frozen snapshot returns -1 while the count stays the same |
+| T10.4 | a fixture deleted from the list is not a neighbour: `vo_move(+1)` lands on the next file that exists, the deleted entry's resolved flag is cleared, and the cursor ends on the live entry |
+| T10.5 | with `loop-vieworder=false` the last entry has a previous one and no next one (the bar's Next is disabled) and `vo_move(+1)` returns NULL; the first entry behaves the mirror way; with the loop on, stepping past the last entry lands on the first |
+| T10.6 | pressing `L` records the current file's path as the item to select in Explorer, and no view window is remembered in the self-test |
+| T10.7 | the thread has not exited before the order is built, `vo_wait_complete` returns once the snapshot is frozen, the thread handle is then signalled, and with no Explorer context the file stands alone in the order |
+| T10.8 | under the pattern `*.png` the launched `order.txt` is still in the order and is the cursor's entry, `order.png` joins it, `order.mp4` does not |
 
 ## Assertion notes
 

@@ -1,0 +1,424 @@
+#include "definc.h"
+//
+
+#include "vieworder_explorer.h"
+
+#include <windows.h>
+#include <shobjidl.h>   /* IShellBrowser, IShellView, IServiceProvider, IDataObject */
+#include <exdisp.h>     /* IShellWindows, IWebBrowser2, CLSID_ShellWindows           */
+#include <shlguid.h>    /* SID_STopLevelBrowser                                      */
+#include <shlobj.h>     /* CIDA, CFSTR_SHELLIDLIST, ILCombine, SHGetPathFromIDListEx */
+#include <string.h>
+
+#include "vieworder.h"
+#include "util.h"
+
+/* --------------------------------------------------------------------------
+   The order Explorer shows is the view's own item list, read with
+   SVGIO_FLAG_VIEWORDER. The view that owns the launched file is found with a
+   ladder: the selection of the foreground window, then the selection of any
+   Explorer window, then the contents of any Explorer window.
+
+   Element 0 of an IDList array is the folder the view is showing; every item
+   PIDL is *relative* to it. A search-results view is a virtual folder: its
+   items resolve to real files once combined with that folder, but they are not
+   equal to the PIDL SHParseDisplayName gives for the same file. So two items
+   match when their PIDLs are equal or when both resolve to the same path, and
+   the folder itself need not be a directory anyone can open.
+   -------------------------------------------------------------------------- */
+
+/* Every IDList array is read in view order. */
+#define VIEW_FLAGS(f) ((UINT)(f) | (SVGIO_FLAG_VIEWORDER))
+
+/* One Explorer window: its shell browser, its active view and its window.
+   Always created and released in the same scope, so only one context is
+   ever live. */
+typedef struct WinCtx {
+    HWND          hwnd;
+    IShellBrowser* browser;
+    IShellView*    view;
+} WinCtx;
+
+/* ------------------------------------------------------- the window context    */
+
+static bool make_context(IShellWindows* windows, long index, WinCtx* ctx)
+{
+    memset(ctx, 0, sizeof(*ctx));
+
+    VARIANT i;
+    memset(&i, 0, sizeof(i));    /* VT_EMPTY, then set the index */
+    i.vt   = VT_I4;
+    i.lVal = index;
+
+    IDispatch* disp = NULL;
+    if (FAILED(windows->lpVtbl->Item(windows, i, &disp)) || !disp) return false;
+
+    IServiceProvider* provider = NULL;
+    IShellBrowser* browser     = NULL;
+    if (FAILED(disp->lpVtbl->QueryInterface(disp, &IID_IServiceProvider,
+                                           (void**)&provider)) || !provider) {
+        disp->lpVtbl->Release(disp);
+        return false;
+    }
+    HRESULT hr = provider->lpVtbl->QueryService(provider, &SID_STopLevelBrowser,
+                                               &IID_IShellBrowser, (void**)&browser);
+    provider->lpVtbl->Release(provider);
+    if (FAILED(hr) || !browser) {
+        disp->lpVtbl->Release(disp);
+        return false;
+    }
+
+    IShellView* view = NULL;
+    if (FAILED(browser->lpVtbl->QueryActiveShellView(browser, &view)) || !view) {
+        browser->lpVtbl->Release(browser);
+        disp->lpVtbl->Release(disp);
+        return false;
+    }
+
+    /* The HWND comes from the IWebBrowser2 side; the view's own window is the
+       fallback. */
+    HWND hwnd = NULL;
+    IWebBrowser2* browser2 = NULL;
+    if (SUCCEEDED(disp->lpVtbl->QueryInterface(disp, &IID_IWebBrowser2,
+                                               (void**)&browser2)) && browser2) {
+        SHANDLE_PTR raw = 0;
+        if (SUCCEEDED(browser2->lpVtbl->get_HWND(browser2, &raw)) && raw)
+            hwnd = (HWND)(UINT_PTR)raw;
+        browser2->lpVtbl->Release(browser2);
+    }
+    if (!hwnd) view->lpVtbl->GetWindow(view, &hwnd);
+
+    ctx->hwnd    = hwnd;
+    ctx->browser = browser;
+    ctx->view    = view;
+
+    disp->lpVtbl->Release(disp);
+    return true;
+}
+
+static void release_context(WinCtx* ctx)
+{
+    if (ctx->view)   ctx->view->lpVtbl->Release(ctx->view);
+    if (ctx->browser) ctx->browser->lpVtbl->Release(ctx->browser);
+    memset(ctx, 0, sizeof(*ctx));
+}
+
+/* ---------------------------------------------------------- PIDL / CIDA help   */
+
+/* Element `i` of a Shell IDList Array: aoffset[0] is the folder itself, the
+   items are relative to it. */
+static PCIDLIST_ABSOLUTE cida_pidl(LPIDA cida, UINT i)
+{
+    return (PCIDLIST_ABSOLUTE)((const BYTE*)cida + cida->aoffset[i]);
+}
+
+/* The filesystem path of a PIDL as heap-allocated UTF-8, NULL for a namespace
+   item such as the search folder of a search-results view. */
+static char* pidl_path(PCIDLIST_ABSOLUTE pidl)
+{
+    if (!pidl) return NULL;
+
+    IShellItem* item = NULL;
+    if (FAILED(SHCreateItemFromIDList(pidl, &IID_IShellItem, (void**)&item)) || !item)
+        return NULL;
+
+    char* utf8 = NULL;
+    PWSTR path = NULL;
+    if (SUCCEEDED(item->lpVtbl->GetDisplayName(item, SIGDN_FILESYSPATH, &path)) && path) {
+        utf8 = heap_dup_w(path);
+        CoTaskMemFree(path);
+    }
+    item->lpVtbl->Release(item);
+    return utf8;
+}
+
+/* Do these two shell items point at the same file? ILIsEqual alone is not
+   enough: in a search-results view the items are relative to a virtual folder,
+   and the combined PIDL is not equal to the one SHParseDisplayName produces for
+   the same file. */
+static bool pidls_match(PCIDLIST_ABSOLUTE a, PCIDLIST_ABSOLUTE b)
+{
+    if (!a || !b) return false;
+    if (ILIsEqual(a, b)) return true;
+
+    char* pa = pidl_path(a);
+    char* pb = pidl_path(b);
+    bool same = pa && pb && _stricmp(pa, pb) == 0;
+    free(pa);
+    free(pb);
+    return same;
+}
+
+/* Is this view item the file we are looking for? */
+static bool item_is_target(PCIDLIST_ABSOLUTE folder, PCIDLIST_ABSOLUTE pidl,
+                           PCIDLIST_ABSOLUTE target)
+{
+    PIDLIST_ABSOLUTE combined = ILCombine((PIDLIST_ABSOLUTE)folder,
+                                         (PIDLIST_RELATIVE)pidl);
+    bool eq = pidls_match(combined, target);
+    if (combined) ILFree(combined);
+    return eq;
+}
+
+static void free_cida(STGMEDIUM* medium, LPIDA cida)
+{
+    if (cida) GlobalUnlock(medium->hGlobal);
+    ReleaseStgMedium(medium);
+}
+
+/* Read one Shell IDList Array from a view (SVGIO_SELECTION, SVGIO_ALLVIEW, ...).
+   On success *cida points into the locked HGLOBAL; the caller frees it. */
+static bool load_cida(IShellView* view, UINT flags, STGMEDIUM* medium, LPIDA* cida)
+{
+    ZeroMemory(medium, sizeof(*medium));   /* safe to release even on failure */
+    *cida = NULL;
+
+    IDataObject* data = NULL;
+    if (FAILED(view->lpVtbl->GetItemObject(view, flags, &IID_IDataObject,
+                                          (void**)&data)) || !data)
+        return false;
+
+    FORMATETC fmt;
+    fmt.cfFormat = (CLIPFORMAT)RegisterClipboardFormatA(CFSTR_SHELLIDLIST); /* CF_IDLIST */
+    fmt.ptd      = NULL;
+    fmt.dwAspect = DVASPECT_CONTENT;
+    fmt.lindex   = -1;
+    fmt.tymed    = TYMED_HGLOBAL;
+
+    HRESULT hr = data->lpVtbl->GetData(data, &fmt, medium);
+    data->lpVtbl->Release(data);
+    if (FAILED(hr)) return false;
+
+    LPIDA c = (medium->tymed == TYMED_HGLOBAL && medium->hGlobal)
+              ? (LPIDA)GlobalLock(medium->hGlobal) : NULL;
+    SIZE_T bytes = GlobalSize(medium->hGlobal);
+    if (!c || bytes < sizeof(CIDA) || c->cidl < 1 ||
+        c->cidl > (UINT)(bytes / 4)) {
+        free_cida(medium, c);
+        return false;
+    }
+
+    *cida = c;
+    return true;
+}
+
+/* Does this IDList array contain the file we are looking for? */
+static bool cida_contains(LPIDA cida, SIZE_T bytes, PCIDLIST_ABSOLUTE target)
+{
+    PCIDLIST_ABSOLUTE folder = cida_pidl(cida, 0);
+
+    for (UINT i = 1; i <= cida->cidl; ++i) {
+        if (cida->aoffset[i] + 4 > bytes) break;         /* truncated array */
+        if (item_is_target(folder, cida_pidl(cida, i), target)) return true;
+    }
+    return false;
+}
+
+/* Does the view contain the file, looked up under `flags` (selection or all)? */
+static bool view_contains(IShellView* view, UINT flags, PCIDLIST_ABSOLUTE target)
+{
+    STGMEDIUM medium;
+    LPIDA cida;
+    if (!load_cida(view, flags, &medium, &cida)) return false;
+    bool hit = cida_contains(cida, GlobalSize(medium.hGlobal), target);
+    free_cida(&medium, cida);
+    return hit;
+}
+
+/* Walk every Explorer window and test it with view_contains. If `only_hwnd` is
+   set, only that window is considered. The FIRST match is left loaded in *out
+   so the caller can read its view afterwards; every other window's context is
+   released right away, so only one context is ever alive. */
+static bool find_window(IShellWindows* windows, HWND only_hwnd,
+                        PCIDLIST_ABSOLUTE target, UINT flags, WinCtx* out)
+{
+    long total = 0;
+    windows->lpVtbl->get_Count(windows, &total);
+
+    for (long i = 0; i < total; ++i) {
+        WinCtx ctx;
+        if (!make_context(windows, i, &ctx)) continue;
+
+        if ((!only_hwnd || ctx.hwnd == only_hwnd) &&
+            view_contains(ctx.view, flags, target)) {
+            *out = ctx;
+            return true;
+        }
+        release_context(&ctx);
+    }
+    return false;
+}
+
+/* Turn a path into an absolute PIDL. Fallback: make it absolute against the
+   current directory and parse it again. */
+static PIDLIST_ABSOLUTE parse_path(const char* path)
+{
+    if (!path) return NULL;
+
+    wchar_t* wide = wide_from_utf8(path);
+    if (!wide) return NULL;
+
+    PIDLIST_ABSOLUTE pidl = NULL;
+    if (FAILED(SHParseDisplayName(wide, NULL, &pidl, 0, NULL)) || !pidl) {
+        char* absolute = heap_absolute_path(path);
+        wchar_t* wide2 = absolute ? wide_from_utf8(absolute) : NULL;
+        free(absolute);
+        if (wide2) {
+            if (FAILED(SHParseDisplayName(wide2, NULL, &pidl, 0, NULL)) || !pidl) pidl = NULL;
+            free(wide2);
+        }
+    }
+    free(wide);
+    return pidl;
+}
+
+/* The context of the Explorer window `wanted`, or false when it is gone. */
+static bool context_of_window(IShellWindows* windows, HWND wanted, WinCtx* out)
+{
+    long total = 0;
+    windows->lpVtbl->get_Count(windows, &total);
+
+    for (long i = 0; i < total; ++i) {
+        WinCtx ctx;
+        if (!make_context(windows, i, &ctx)) continue;
+        if (ctx.hwnd == wanted) { *out = ctx; return true; }
+        release_context(&ctx);
+    }
+    return false;
+}
+
+/* Select `file` inside the view `view_window` and bring that window to the
+   front. The child PIDL of the item is the one the view's own IDList array
+   carries, so the view - virtual folder or not - is the one being asked. */
+bool vo_explorer_select(HWND view_window, const char* file)
+{
+    if (!view_window || !file || !IsWindow(view_window)) return false;
+
+    if (FAILED(CoInitializeEx(NULL, COINIT_APARTMENTTHREADED))) return false;
+
+    PIDLIST_ABSOLUTE target = parse_path(file);
+    if (!target) { CoUninitialize(); return false; }
+
+    IShellWindows* windows = NULL;
+    if (FAILED(CoCreateInstance(&CLSID_ShellWindows, NULL, CLSCTX_ALL,
+                               &IID_IShellWindows, (void**)&windows)) || !windows) {
+        ILFree(target);
+        CoUninitialize();
+        return false;
+    }
+
+    WinCtx ctx;
+    memset(&ctx, 0, sizeof(ctx));
+    bool selected = false;
+
+    if (context_of_window(windows, view_window, &ctx)) {
+        STGMEDIUM medium;
+        LPIDA cida;
+        if (load_cida(ctx.view, VIEW_FLAGS(SVGIO_ALLVIEW), &medium, &cida)) {
+            SIZE_T bytes = GlobalSize(medium.hGlobal);
+            PCIDLIST_ABSOLUTE folder = cida_pidl(cida, 0);
+
+            for (UINT i = 1; i <= cida->cidl && !selected; ++i) {
+                if (cida->aoffset[i] + 4 > bytes) break;
+                PCUITEMID_CHILD child = (PCUITEMID_CHILD)cida_pidl(cida, i);
+                if (item_is_target(folder, (PCIDLIST_ABSOLUTE)child, target))
+                    selected = SUCCEEDED(ctx.view->lpVtbl->SelectItem(ctx.view, child,
+                                                                      (SVSIF)(SVSI_SELECT | SVSI_FOCUSED)));
+            }
+            free_cida(&medium, cida);
+        }
+        if (selected) SetForegroundWindow(ctx.hwnd);
+        release_context(&ctx);
+    }
+
+    windows->lpVtbl->Release(windows);
+    ILFree(target);
+    CoUninitialize();
+    return selected;
+}
+
+/* Append every entry of the view that passes the name filter, in view order.
+   The launched file is kept whatever its name. */
+static bool publish_view_order(const WinCtx* ctx, PCIDLIST_ABSOLUTE target)
+{
+    STGMEDIUM medium;
+    LPIDA cida;
+    if (!load_cida(ctx->view, VIEW_FLAGS(SVGIO_ALLVIEW), &medium, &cida))
+        return false;
+
+    SIZE_T bytes = GlobalSize(medium.hGlobal);
+    PCIDLIST_ABSOLUTE folder = cida_pidl(cida, 0);
+
+    bool appended = false;
+
+    for (UINT i = 1; i <= cida->cidl; ++i) {
+        SIZE_T off = cida->aoffset[i];
+        if (off + 4 > bytes) break;                     /* truncated array */
+
+        PCIDLIST_ABSOLUTE pidl = cida_pidl(cida, i);
+        PIDLIST_ABSOLUTE absolute = ILIsEqual(folder, pidl)
+                                    ? (PIDLIST_ABSOLUTE)pidl
+                                    : ILCombine((PIDLIST_ABSOLUTE)folder,
+                                               (PIDLIST_RELATIVE)pidl);
+
+        char* path = pidl_path(absolute);   /* NULL for namespace items */
+        if (path) {
+            if (vo_name_matches(path_basename(path)) ||
+                item_is_target(folder, pidl, target)) {
+                vo_append(path);
+                appended = true;
+            }
+            free(path);
+        }
+        if (absolute && absolute != pidl) ILFree(absolute);
+    }
+
+    free_cida(&medium, cida);
+    return appended;
+}
+
+bool vo_explorer_order(const char* initial_path, HWND foreground_window)
+{
+    PIDLIST_ABSOLUTE target = parse_path(initial_path);
+    if (!target) return false;
+
+    IShellWindows* windows = NULL;
+    if (FAILED(CoCreateInstance(&CLSID_ShellWindows, NULL, CLSCTX_ALL,
+                               &IID_IShellWindows, (void**)&windows)) || !windows) {
+        ILFree(target);
+        return false;
+    }
+
+    /* The search ladder: foreground selection, then any selection, then any
+       view's contents. The context found here is the one the listing reuses. */
+    const struct {
+        UINT  flags;
+        HWND  only_hwnd;    /* NULL = any Explorer window */
+    } ladder[] = {
+        { VIEW_FLAGS(SVGIO_SELECTION), foreground_window },
+        { VIEW_FLAGS(SVGIO_SELECTION), NULL },
+        { VIEW_FLAGS(SVGIO_ALLVIEW),   NULL },
+    };
+
+    WinCtx ctx;
+    memset(&ctx, 0, sizeof(ctx));
+
+    for (size_t s = 0; s < sizeof(ladder) / sizeof(ladder[0]); ++s) {
+        if (find_window(windows, ladder[s].only_hwnd, target, ladder[s].flags, &ctx))
+            break;
+        memset(&ctx, 0, sizeof(ctx));
+    }
+
+    bool found = false;
+    if (ctx.view) {
+        /* The view - not a folder: a view may be a virtual search folder with
+           no directory anyone can open. */
+        vo_set_origin(ctx.hwnd);
+        found = publish_view_order(&ctx, target);
+        release_context(&ctx);
+    }
+
+    windows->lpVtbl->Release(windows);
+    ILFree(target);
+    return found;
+}

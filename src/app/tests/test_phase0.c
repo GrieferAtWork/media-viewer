@@ -579,9 +579,9 @@ static void t0_8_clock_and_stubs(void)
            strcmp(test_last_open(), "C:\\selftest\\sample.jpg") == 0,
            "open_externally recorded '%s'", test_last_open() ? test_last_open() : "(null)");
 
-    show_in_explorer("C:\\selftest\\folder");
+    show_in_explorer("C:\\selftest\\sample.jpg", NULL);
     expect(test_last_explorer() != NULL &&
-           strcmp(test_last_explorer(), "C:\\selftest\\folder") == 0,
+           strcmp(test_last_explorer(), "C:\\selftest\\sample.jpg") == 0,
            "show_in_explorer recorded '%s'",
            test_last_explorer() ? test_last_explorer() : "(null)");
 

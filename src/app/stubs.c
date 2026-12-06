@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "util.h"
+#include "vieworder_explorer.h"
 
 static bool   g_selftest = false;
 static char*  g_last_open = NULL;
@@ -40,14 +41,24 @@ void open_externally(const char* path)
     shell_open(path);
 }
 
-void show_in_explorer(const char* folder)
+/* "Show in Explorer": the view the file came from is still open, select the
+   file in it and bring it to the front; otherwise open the containing folder
+   with the file selected. */
+void show_in_explorer(const char* file, HWND origin_window)
 {
     if (g_selftest) {
         free(g_last_explorer);
-        g_last_explorer = heap_strdup(folder ? folder : "");
+        g_last_explorer = heap_strdup(file ? file : "");
         return;
     }
-    if (folder) shell_open(folder);
+    if (origin_window && vo_explorer_select(origin_window, file)) return;
+    if (file) {
+        wchar_t* args = wide_from_utf8(heap_format("/select \"%s\"", file));
+        if (args) {
+            ShellExecuteW(NULL, L"open", L"explorer.exe", args, NULL, 0);
+            free(args);
+        }
+    }
 }
 
 /* The clipboard holds UTF-16: the text is widened, emptied into a movable

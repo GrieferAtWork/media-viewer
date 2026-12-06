@@ -5,6 +5,7 @@
 //
 
 #include <stdbool.h>
+#include <windows.h>
 
 /* --------------------------------------------------------------------------
    stubs.c - external side effects, routed through a single indirection so
@@ -15,7 +16,10 @@
    -------------------------------------------------------------------------- */
 
 void open_externally(const char* path);       /* default program for `path` */
-void show_in_explorer(const char* folder);    /* reveal/focus the folder      */
+void show_in_explorer(const char* file, HWND origin_window);
+                                              /* focus the view that launched us
+                                                 if it is still open, otherwise
+                                                 open the folder and select `file` */
 void copy_to_clipboard(const char* text);     /* CF_UNICODETEXT onto the clipboard */
 void audio_sink_write(const short* pcm, int sample_count);
 

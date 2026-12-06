@@ -148,6 +148,10 @@ static int run_selftest(bool list, int phase, char* only)
 
 int main(void)
 {
+    /* First thing this process does: the window in front is probably the
+       Explorer view that launched it. */
+    HWND startup_foreground = GetForegroundWindow();
+
     bool selftest = false;
     bool list     = false;
     int  phase    = -1;
@@ -237,6 +241,9 @@ int main(void)
         vo_seed(alone, 1, initial_file);
         render_set_status_text(initial_file);
         media_load_request(initial_file);  /* decoded on the loader thread       */
+        /* The order Explorer displays fills in on its own thread while the
+           first media is already on screen. */
+        vo_start(initial_file, startup_foreground);
         free(initial_file);
     }
 

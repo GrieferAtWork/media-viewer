@@ -2,17 +2,43 @@
 //
 
 #include "vieworder.h"
+#include "vieworder_explorer.h"
 
 #include <string.h>
 #include <ctype.h>
 
 #include "config.h"
 #include "util.h"
+#include "stubs.h"
 
 /* --------------------------------------------------------------------------
-   One list of paths and one current position. Entries are heap strings owned by
-   this module; the array is exactly as long as the list handed in.
+   One list of paths and one current position. Entries are heap strings owned
+   by this module; the array grows as the enumeration appends entries and is
+   frozen once the enumeration is done.
+
+   The UI thread reads the list, the view-order thread writes it. Every public
+   entry point takes g_lock.
    -------------------------------------------------------------------------- */
+
+typedef struct VoEntry {
+    char* path;      /* heap string owned by the list               */
+    bool  resolved;  /* the entry was handed over by the enumeration and
+                        its file has not since disappeared          */
+} VoEntry;
+
+static SRWLOCK  g_lock = SRWLOCK_INIT;
+static VoEntry* g_entries;
+static int      g_count;
+static int      g_cap;
+static int      g_index;
+static bool     g_frozen;      /* the snapshot is closed: no entry is added */
+static bool     g_complete;    /* the enumeration finished                  */
+static HANDLE   g_state_event; /* set whenever the list changes             */
+static HWND     g_origin_window;
+static HANDLE   g_thread;
+
+static char**   g_source;        /* injected enumeration source (self-test) */
+static int      g_source_count;
 
 /* ------------------------------------------------------------ name filtering */
 
@@ -61,93 +87,458 @@ bool vo_name_matches(const char* name)
     return matched;
 }
 
-static char** g_paths;
-static int    g_count;
-static int    g_index;
+/* ------------------------------------------------------- the list and its cursor */
 
-void vo_clear(void)
+static void wake(void) { if (g_state_event) SetEvent(g_state_event); }
+
+static HANDLE state_event(void)
 {
-    for (int i = 0; i < g_count; ++i) free(g_paths ? g_paths[i] : NULL);
-    free(g_paths);
-    g_paths = NULL;
+    if (!g_state_event) g_state_event = CreateEventW(NULL, FALSE, FALSE, NULL);
+    return g_state_event;
+}
+
+static bool file_is_there(const char* path)
+{
+    if (!path) return false;
+    wchar_t* w = wide_from_utf8(path);
+    if (!w) return false;
+    bool ok = GetFileAttributesW(w) != INVALID_FILE_ATTRIBUTES;
+    free(w);
+    return ok;
+}
+
+static int find_locked(const char* path)
+{
+    if (!path) return -1;
+    for (int i = 0; i < g_count; ++i)
+        if (g_entries[i].path && strcmp(g_entries[i].path, path) == 0) return i;
+    return -1;
+}
+
+static void clear_locked(void)
+{
+    for (int i = 0; i < g_count; ++i) free(g_entries[i].path);
+    free(g_entries);
+    g_entries = NULL;
     g_count = 0;
+    g_cap   = 0;
     g_index = -1;
+    g_frozen = false;
+    g_complete = false;
+}
+
+static int append_locked(const char* path)
+{
+    if (g_frozen || !path) return -1;
+
+    if (g_count == g_cap) {
+        int new_cap = g_cap ? g_cap * 2 : 32;
+        VoEntry* grown = (VoEntry*)heap_alloc_zero((size_t)new_cap * sizeof(VoEntry));
+        if (!grown) return -1;
+        if (g_count) memcpy(grown, g_entries, (size_t)g_count * sizeof(VoEntry));
+        free(g_entries);
+        g_entries = grown;
+        g_cap = new_cap;
+    }
+
+    g_entries[g_count].path = heap_strdup(path);
+    if (!g_entries[g_count].path) return -1;
+    /* The source of the order vouched for the entry when it handed it over. */
+    g_entries[g_count].resolved = true;
+    ++g_count;
+    wake();
+    return g_count - 1;
+}
+
+int vo_append(const char* path)
+{
+    AcquireSRWLockExclusive(&g_lock);
+    int at = append_locked(path);
+    ReleaseSRWLockExclusive(&g_lock);
+    return at;
+}
+
+void vo_rebuild_start(void)
+{
+    AcquireSRWLockExclusive(&g_lock);
+    clear_locked();
+    ReleaseSRWLockExclusive(&g_lock);
 }
 
 int vo_seed(const char** paths, int count, const char* initial)
 {
-    vo_clear();
+    AcquireSRWLockExclusive(&g_lock);
+    clear_locked();
 
-    if (count <= 0 || !paths) return -1;
+    if (count <= 0 || !paths) { ReleaseSRWLockExclusive(&g_lock); return -1; }
 
-    g_paths = (char**)heap_alloc_zero((size_t)count * sizeof(char*));
-    if (!g_paths) return -1;
-    g_count = count;
-
-    for (int i = 0; i < count; ++i) {
-        g_paths[i] = heap_strdup(paths[i] ? paths[i] : "");
-        if (!g_paths[i]) { vo_clear(); return -1; }
-    }
+    for (int i = 0; i < count; ++i) append_locked(paths[i]);
+    if (g_count == 0) { ReleaseSRWLockExclusive(&g_lock); return -1; }
 
     g_index = 0;
     if (initial) {
-        int at = vo_find(initial);
+        int at = find_locked(initial);
         if (at >= 0) g_index = at;
     }
+    wake();
+    ReleaseSRWLockExclusive(&g_lock);
     return g_index;
 }
 
-int vo_index(void)  { return g_index; }
+void vo_clear(void)
+{
+    AcquireSRWLockExclusive(&g_lock);
+    clear_locked();
+    ReleaseSRWLockExclusive(&g_lock);
+}
+
+void vo_freeze(void)
+{
+    AcquireSRWLockExclusive(&g_lock);
+    g_frozen = true;
+    g_complete = true;
+    wake();
+    ReleaseSRWLockExclusive(&g_lock);
+}
+
+int  vo_count(void)
+{
+    AcquireSRWLockExclusive(&g_lock);
+    int n = g_count;
+    ReleaseSRWLockExclusive(&g_lock);
+    return n;
+}
+
+int  vo_index(void)
+{
+    AcquireSRWLockExclusive(&g_lock);
+    int i = g_index;
+    ReleaseSRWLockExclusive(&g_lock);
+    return i;
+}
+
+bool vo_is_complete(void)
+{
+    AcquireSRWLockExclusive(&g_lock);
+    bool v = g_complete;
+    ReleaseSRWLockExclusive(&g_lock);
+    return v;
+}
 
 const char* vo_current_path(void)
 {
-    return (g_index >= 0 && g_index < g_count) ? g_paths[g_index] : NULL;
+    AcquireSRWLockExclusive(&g_lock);
+    const char* path = (g_index >= 0 && g_index < g_count) ? g_entries[g_index].path : NULL;
+    ReleaseSRWLockExclusive(&g_lock);
+    return path;
 }
 
 int vo_find(const char* path)
 {
-    if (!path) return -1;
-    for (int i = 0; i < g_count; ++i)
-        if (g_paths[i] && strcmp(g_paths[i], path) == 0) return i;
-    return -1;
+    AcquireSRWLockExclusive(&g_lock);
+    int at = find_locked(path);
+    ReleaseSRWLockExclusive(&g_lock);
+    return at;
 }
 
 bool vo_set_index(int i)
 {
-    if (i < 0 || i >= g_count) return false;
-    g_index = i;
-    return true;
+    AcquireSRWLockExclusive(&g_lock);
+    bool ok = (i >= 0 && i < g_count);
+    if (ok) g_index = i;
+    ReleaseSRWLockExclusive(&g_lock);
+    return ok;
+}
+
+bool vo_is_resolved(int index)
+{
+    AcquireSRWLockExclusive(&g_lock);
+    bool ok = (index >= 0 && index < g_count) && g_entries[index].resolved;
+    ReleaseSRWLockExclusive(&g_lock);
+    return ok;
+}
+
+/* ---------------------------------------------------------- waits on the order */
+
+static bool pred_resolved(const void* cookie)
+{
+    int index = (int)(intptr_t)cookie;
+    AcquireSRWLockExclusive(&g_lock);
+    bool ok = (index >= 0 && index < g_count) && g_entries[index].resolved;
+    ReleaseSRWLockExclusive(&g_lock);
+    return ok;
+}
+
+static bool pred_complete(const void* cookie)
+{
+    (void)cookie;
+    AcquireSRWLockExclusive(&g_lock);
+    bool ok = g_complete;
+    ReleaseSRWLockExclusive(&g_lock);
+    return ok;
+}
+
+/* Blocks on the order's event until the predicate holds. No polling: the
+   enumeration sets the event at every change it makes. */
+static bool wait_on(bool (*pred)(const void*), const void* cookie, int timeout_ms)
+{
+    if (pred(cookie)) return true;
+    HANDLE event = state_event();
+    if (!event) return false;
+    if (timeout_ms == 0) return false;
+    if (timeout_ms < 0) {
+        WaitForSingleObject(event, INFINITE);
+        return pred(cookie);
+    }
+
+    unsigned long long deadline = GetTickCount64() + (unsigned long long)timeout_ms;
+    for (;;) {
+        unsigned long long now = GetTickCount64();
+        if (now >= deadline) return false;
+        unsigned long long rem = deadline - now;
+        DWORD wait = (rem > 0x7fffffffULL) ? 0x7fffffffUL : (DWORD)rem;
+        if (WaitForSingleObject(event, wait) == WAIT_TIMEOUT) return false;
+        if (pred(cookie)) return true;
+    }
+}
+
+bool vo_wait_resolved(int index, int timeout_ms)
+{
+    return wait_on(pred_resolved, (const void*)(intptr_t)index, timeout_ms);
+}
+
+bool vo_wait_complete(int timeout_ms)
+{
+    if (!wait_on(pred_complete, NULL, timeout_ms)) return false;
+
+    /* The snapshot is frozen; wait for the enumeration thread to return, so
+       "complete" means it is over rather than merely finished appending. */
+    AcquireSRWLockExclusive(&g_lock);
+    HANDLE thread = g_thread;
+    ReleaseSRWLockExclusive(&g_lock);
+    if (thread) WaitForSingleObject(thread, (DWORD)(timeout_ms > 0 ? timeout_ms : 1000));
+    return vo_thread_exited();
+}
+
+/* --------------------------------------------------------------- the origin view */
+
+/* Only the view's window is saved: element 0 of an IDList array is the folder
+   the view is showing, and a search-results view is a virtual folder with no
+   path. "Show in Explorer" therefore works from the window, and from the file
+   it is showing. */
+void vo_set_origin(HWND view_window)
+{
+    AcquireSRWLockExclusive(&g_lock);
+    if (view_window) g_origin_window = view_window;
+    ReleaseSRWLockExclusive(&g_lock);
+}
+
+HWND vo_origin_window(void) { return g_origin_window; }
+
+/* ---------------------------------------------------------------- navigation */
+
+static bool loop_enabled(void)
+{
+    bool loop;
+    config_lock();
+    loop = config()->loop_vieworder;
+    config_unlock();
+    return loop;
+}
+
+/* The index of the next entry `delta` steps away that is still there, or -1
+   when there is none. Entries the enumeration has not reached yet are skipped. */
+static int neighbour_locked(int delta)
+{
+    if (g_count <= 1 || g_index < 0) return -1;
+
+    bool loop = loop_enabled();
+    int i = g_index;
+
+    for (int step = 0; step < g_count; ++step) {
+        int t = i + delta;
+        if (t < 0 || t >= g_count) {
+            if (!loop) return -1;
+            /* One step past either end lands on the opposite end. */
+            t = ((t % g_count) + g_count) % g_count;
+        }
+        if (t == g_index) return -1;    /* nothing but the current file is left */
+        if (g_entries[t].resolved) return t;
+        i = t;
+    }
+    return -1;
 }
 
 bool vo_has_prev(void)
 {
-    /* A list of one file has no neighbour: wrapping onto itself is not a step. */
-    if (g_count <= 1) return false;
-    return g_index > 0 || config()->loop_vieworder;
+    AcquireSRWLockExclusive(&g_lock);
+    bool ok = neighbour_locked(-1) >= 0;
+    ReleaseSRWLockExclusive(&g_lock);
+    return ok;
 }
 
 bool vo_has_next(void)
 {
-    if (g_count <= 1) return false;
-    return g_index < g_count - 1 || config()->loop_vieworder;
+    AcquireSRWLockExclusive(&g_lock);
+    bool ok = neighbour_locked(+1) >= 0;
+    ReleaseSRWLockExclusive(&g_lock);
+    return ok;
 }
 
 const char* vo_move(int delta)
 {
-    if (g_count <= 1) return NULL;
-    if (g_index < 0) g_index = 0;
-    if (delta == 0) return g_paths[g_index];
+    AcquireSRWLockExclusive(&g_lock);
 
-    int target = g_index + delta;
-
-    if (target < 0 || target >= g_count) {
-        if (!config()->loop_vieworder) return NULL;
-        /* One step past either end lands on the opposite end. */
-        target = ((target % g_count) + g_count) % g_count;
+    int target = neighbour_locked(delta);
+    while (target >= 0 && !file_is_there(g_entries[target].path)) {
+        /* The file is gone: the entry stays in the list but is no longer a
+           neighbour anyone can navigate to. */
+        g_entries[target].resolved = false;
+        target = neighbour_locked(delta);
     }
 
-    g_index = target;
-    return g_paths[g_index];
+    if (target >= 0) g_index = target;
+    const char* path = (target >= 0) ? g_entries[target].path : NULL;
+    ReleaseSRWLockExclusive(&g_lock);
+    return path;
 }
 
-void vo_shutdown(void) { vo_clear(); }
+/* ----------------------------------------------------------- the enumeration     */
+
+static void source_from_injection(const char* initial_path)
+{
+    /* g_source is handed in before the thread starts and never changed after. */
+    for (int i = 0; i < g_source_count; ++i) {
+        const char* path = g_source[i];
+        if (!path) continue;
+        if (_stricmp(path, initial_path) == 0 || vo_name_matches(path_basename(path))) {
+            vo_append(path);
+            /* The cursor follows the launched file as soon as it is in the list. */
+            if (_stricmp(path, initial_path) == 0) vo_set_index(vo_count() - 1);
+        }
+    }
+    if (vo_find(initial_path) < 0) {
+        vo_append(initial_path);
+        vo_set_index(vo_count() - 1);
+    }
+}
+
+typedef struct VoJob {
+    char* path;          /* the file the viewer was launched with */
+    HWND  foreground;    /* GetForegroundWindow() at startup      */
+} VoJob;
+
+static DWORD WINAPI view_order_thread(void* arg)
+{
+    VoJob* job = (VoJob*)arg;
+    char* initial_path = job->path;
+
+    /* The list is emptied so the entries arrive one by one: navigation sees a
+       growing order instead of a finished one. */
+    vo_rebuild_start();
+
+    if (selftest_mode()) {
+        /* No live shell in the self-test: the order is the injected source, and
+           with no source injected the file lives alone. */
+        if (g_source_count > 0) source_from_injection(initial_path);
+    } else if (CoInitializeEx(NULL, COINIT_APARTMENTTHREADED) == S_OK) {
+        vo_explorer_order(initial_path, job->foreground);
+        CoUninitialize();
+    }
+
+    /* No Explorer context at all: the file lives alone. */
+    if (vo_count() == 0) vo_append(initial_path);
+
+    int at = vo_find(initial_path);
+    vo_set_index(at >= 0 ? at : 0);
+    vo_freeze();
+
+    free(initial_path);
+    free(job);
+    util_thread_shutdown();   /* this thread's last-error slot */
+    return 0;
+}
+
+bool vo_start(const char* initial_path, HWND foreground_window)
+{
+    if (!initial_path) return false;
+
+    AcquireSRWLockExclusive(&g_lock);
+    bool busy = (g_thread != NULL);
+    ReleaseSRWLockExclusive(&g_lock);
+    if (busy) return false;
+
+    state_event();
+    VoJob* job = (VoJob*)heap_alloc_zero(sizeof(VoJob));
+    if (!job) return false;
+    job->path      = heap_strdup(initial_path);
+    job->foreground = foreground_window;
+    if (!job->path) { free(job); return false; }
+
+    HANDLE thread = CreateThread(NULL, 0, view_order_thread, job, 0, NULL);
+    if (!thread) {
+        free(job->path);
+        free(job);
+        util_set_error("the view-order thread could not be started (error %lu)",
+                       (unsigned long)GetLastError());
+        return false;
+    }
+
+    AcquireSRWLockExclusive(&g_lock);
+    g_thread = thread;
+    ReleaseSRWLockExclusive(&g_lock);
+    return true;
+}
+
+bool vo_thread_exited(void)
+{
+    AcquireSRWLockExclusive(&g_lock);
+    HANDLE thread = g_thread;
+    ReleaseSRWLockExclusive(&g_lock);
+    if (!thread) return true;
+    return WaitForSingleObject(thread, 0) == WAIT_OBJECT_0;
+}
+
+void vo_set_test_source(const char** paths, int count)
+{
+    AcquireSRWLockExclusive(&g_lock);
+    for (int i = 0; i < g_source_count; ++i) free(g_source[i]);
+    free(g_source);
+    g_source = NULL;
+    g_source_count = 0;
+
+    if (count > 0 && paths) {
+        g_source = (char**)heap_alloc_zero((size_t)count * sizeof(char*));
+        if (g_source) {
+            for (int i = 0; i < count; ++i) {
+                g_source[i] = heap_strdup(paths[i] ? paths[i] : "");
+                if (g_source[i]) g_source_count = i + 1;
+            }
+        }
+    }
+    ReleaseSRWLockExclusive(&g_lock);
+}
+
+void vo_shutdown(void)
+{
+    AcquireSRWLockExclusive(&g_lock);
+    HANDLE thread = g_thread;
+    g_thread = NULL;
+    ReleaseSRWLockExclusive(&g_lock);
+
+    if (thread) {
+        WaitForSingleObject(thread, 2000);
+        CloseHandle(thread);
+    }
+
+    AcquireSRWLockExclusive(&g_lock);
+    clear_locked();
+    g_origin_window = NULL;
+    for (int i = 0; i < g_source_count; ++i) free(g_source[i]);
+    free(g_source);
+    g_source = NULL;
+    g_source_count = 0;
+    ReleaseSRWLockExclusive(&g_lock);
+
+    if (g_state_event) { CloseHandle(g_state_event); g_state_event = NULL; }
+}

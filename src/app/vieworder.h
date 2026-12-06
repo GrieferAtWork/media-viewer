@@ -5,19 +5,25 @@
 //
 
 #include <stdbool.h>
+#include <windows.h>
 
 /* --------------------------------------------------------------------------
    vieworder.c - the order in which media is navigated.
 
-   The list is a heap-allocated array of paths handed in by the caller; the
-   position (the "current index") is what Prev/Next move along. Navigation asks
-   for the neighbour and the media module queues the decode.
+   The list is a heap-allocated array of paths; the position (the "current
+   index") is what Prev/Next move along. Navigation asks for the neighbour and
+   the media module queues the decode.
+
+   The order is built lazily: the enumeration thread appends entries as it
+   discovers them and freezes the list when it is done. A frozen list never
+   changes again.
 
    | state          | meaning                                             |
    |----------------|-------------------------------------------------|
    | vo_index() >= 0| the order is populated                          |
-   | vo_has_prev()  | there is an item before the current one         |
-   | vo_has_next()  | there is an item after the current one          |
+   | vo_has_prev()  | there is a live item before the current one     |
+   | vo_has_next()  | there is a live item after the current one      |
+   | vo_is_complete | the enumeration finished; the list is frozen    |
    -------------------------------------------------------------------------- */
 
 /* Replace the order with `paths[0..count-1]` and point at `initial` (the first
@@ -30,6 +36,36 @@ int vo_seed(const char** paths, int count, const char* initial);
    '?' exactly one, case-insensitive). Used only while building the order; a
    file that is opened is never filtered. */
 bool vo_name_matches(const char* name);
+
+/* Append one path to the end of the order. Returns its index, or -1 when the
+   snapshot is frozen or the allocation failed. */
+int vo_append(const char* path);
+
+int  vo_count(void);
+bool vo_is_resolved(int index);        /* the entry exists and its file was seen */
+bool vo_wait_resolved(int index, int timeout_ms);
+bool vo_is_complete(void);
+bool vo_wait_complete(int timeout_ms);
+void vo_freeze(void);                  /* close the snapshot: no more appends   */
+
+/* Empty the list so an enumeration can fill it in. */
+void vo_rebuild_start(void);
+
+/* The Explorer view that launched the viewer. Element 0 of a view's IDList
+   array is the folder it is showing, but a search-results view is a virtual
+   folder with no path - so only the view's window is remembered. */
+void vo_set_origin(HWND view_window);
+HWND vo_origin_window(void);
+
+/* Enumerate the view order of the Explorer window that launched this process,
+   on a dedicated STA thread. `foreground_window` is GetForegroundWindow() as
+   captured at startup: the search ladder starts with that window's selection.
+   false when the thread could not start. */
+bool vo_start(const char* initial_path, HWND foreground_window);
+bool vo_thread_exited(void);
+
+/* Self-test only: the enumeration walks this list instead of a live Explorer. */
+void vo_set_test_source(const char** paths, int count);
 
 void vo_clear(void);
 
@@ -44,7 +80,8 @@ bool        vo_has_next(void);
 
 /* Move by `delta` honouring the "loop view order" config. Returns the path the
    current item became, or NULL when the move is not possible - a list of one
-   file has no neighbour, so wrapping onto itself is not a move. */
+   file has no neighbour, so wrapping onto itself is not a move. An entry whose
+   file is gone is stepped over. */
 const char* vo_move(int delta);
 
 void vo_shutdown(void);
