@@ -348,6 +348,23 @@ static bool context_of_window(IShellWindows* windows, HWND wanted, WinCtx* out)
     return false;
 }
 
+/* Select one item of a view. The PIDL is cloned first: both routes hand over a
+   pointer that lives in a buffer this module releases right after the call.
+   SVSI_DESELECTOTHERS drops whatever the view had selected before, so only this
+   file ends up selected. */
+static bool select_item(IShellView* view, PCUITEMID_CHILD item)
+{
+    if (!item) return false;
+    PIDLIST_RELATIVE rel = ILClone((PIDLIST_RELATIVE)item);
+    if (!rel) return false;
+
+    bool selected = SUCCEEDED(view->lpVtbl->SelectItem(
+        view, rel, (SVSIF)(SVSI_SELECT | SVSI_FOCUSED | SVSI_DESELECTOTHERS)));
+
+    ILFree(rel);
+    return selected;
+}
+
 /* Fast path: works when the target's parsed PIDL is a direct child of
    the folder the view is showing (normal filesystem folders). */
 static bool select_via_folder(IShellView* view, PCIDLIST_ABSOLUTE target)
@@ -377,19 +394,7 @@ static bool select_via_folder(IShellView* view, PCIDLIST_ABSOLUTE target)
 
     bool selected = false;
     PCUIDLIST_RELATIVE child = ILFindChild(folder, target);
-    if (child) {
-        /* ILFindChild returns a pointer *into* target, so clone
-           the relative part before handing it to the view. */
-        PIDLIST_RELATIVE rel = ILClone((PIDLIST_RELATIVE)child);
-        if (rel) {
-            /* SVSI_DESELECTOTHERS drops whatever the view had selected
-               before, so only this file ends up selected. */
-            selected = SUCCEEDED(view->lpVtbl->SelectItem(
-                view, rel,
-                (SVSIF)(SVSI_SELECT | SVSI_FOCUSED | SVSI_DESELECTOTHERS)));
-            ILFree(rel);
-        }
-    }
+    if (child) selected = select_item(view, (PCUITEMID_CHILD)child);
     ILFree(folder);
     return selected;
 }
@@ -410,9 +415,7 @@ static bool select_via_cida(IShellView* view, PCIDLIST_ABSOLUTE target,
         if (cida->aoffset[i] + 4 > bytes) break;
         PCUITEMID_CHILD child = (PCUITEMID_CHILD)cida_pidl(cida, i);
         if (item_is_target(folder, (PCIDLIST_ABSOLUTE)child, target, target_path))
-            selected = SUCCEEDED(view->lpVtbl->SelectItem(
-                view, child,
-                (SVSIF)(SVSI_SELECT | SVSI_FOCUSED | SVSI_DESELECTOTHERS)));
+            selected = select_item(view, child);
     }
     free_cida(&medium, cida);
     return selected;

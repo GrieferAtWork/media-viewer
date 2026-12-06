@@ -78,7 +78,9 @@ folder with no path. `vo_explorer_select(window, file)` re-resolves that window
 through `IShellWindows` and selects the file with
 `IShellView::SelectItem(item, SVSI_SELECT | SVSI_FOCUSED | SVSI_DESELECTOTHERS)`
 - the last flag drops whatever the view had selected before - then brings the
-window to the front. The child PIDL comes from one of two routes:
+window to the front. Both routes hand the item to `select_item`, which clones the
+PIDL first: it points into the target PIDL or into the locked CIDA, both of which
+are released immediately after. The child PIDL comes from one of two routes:
 
 - **fast path:** the view's folder - `IFolderView::GetFolder`, else
   `SHGetIDListFromObject` on the view itself - and `ILFindChild(folder, target)`
