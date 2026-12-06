@@ -337,11 +337,11 @@ static void t7_21_pause_survives_preview_promotion(void)
     p7_bar_always();
     test_window_set_size_logical(800, 600);
     char* path = fixture_path("anim4.gif");
-    Request* id = media_load_request(path);
+    LoaderThreadRequest* id = media_load_request(path);
     free(path);
 
     expect(id != NULL, "the request was not queued");
-    expect(test_loader_wait_first_frame(id, 2000), "the animation handed over no frame");
+    expect(test_loader_wait_first_frame(media_loader(), id, 2000), "the animation handed over no frame");
     ui_invalidate();
     expect(anim_active(), "the animation did not open");
 
@@ -350,10 +350,10 @@ static void t7_21_pause_survives_preview_promotion(void)
 
     /* The same file is decoded again: the paused state survives. */
     path = fixture_path("anim4.gif");
-    Request* again = media_load_request(path);
+    LoaderThreadRequest* again = media_load_request(path);
     free(path);
     expect(again != NULL, "the second request was not queued");
-    expect(test_loader_wait_first_frame(again, 2000), "the second decode produced no frame");
+    expect(test_loader_wait_first_frame(media_loader(), again, 2000), "the second decode produced no frame");
     ui_invalidate();
     expect(!ui_bar_playing(),
            "decoding the same file again reset the playing state to %s",

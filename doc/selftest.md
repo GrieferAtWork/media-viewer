@@ -14,7 +14,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | 3 | T3.1 – T3.12 | format detection from headers and extensions (Netpbm, icons, cursors), view-order pattern filtering, loader routing, file names with non-ASCII characters |
 | 4 | T4.1 – T4.30 | still-image decoders (bmp/jpeg/png/tga/ppm/pgm/psd), alpha and 16-bit, error reporting, decode lifecycle, cancellation, frame-0 ownership, overlays |
 | 4.5 | T4.16 – T4.28 | the loader interface: open/load/first/next/seek/raster lifecycle, the thumbnail sink |
-| 5 | T5.1 – T5.15 | asynchronous loading: previews, the "Loading..." overlay and its shadow ink, keeping the previous media, cancellation on navigation, the title following a queued request, reentrancy |
+| 5 | T5.1 – T5.16 | asynchronous loading: previews, the "Loading..." overlay and its shadow ink, keeping the previous media, cancellation on navigation, the title following a queued request, reentrancy, two `LoaderThread` objects decoding independently |
 | 6 | T6.1 – T6.42 | zoom/pan as exact rationals, the resampling kernels, per-kind scale configs, checkerboard, refinement passes, capture/pan behaviour, one view object per caller |
 | 7 | T7.1 – T7.66 | the control bar, keyboard/mouse dispatch, the right-click menu, its command glyphs, the pad gestures and the configurable trigger bindings |
 | 8 | T8.1 – T8.77 | GIF, APNG and icon parsing and playback: geometry, frame and loop counts, frame order and delays, compositing, disposal, blending, transparency, interlacing, local palettes, GIF87a, malformed chunks, cancellation, streaming, the clock, seek bar, residency, non-seekable handles, forever-delay icon frames |

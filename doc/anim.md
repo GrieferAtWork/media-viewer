@@ -69,9 +69,9 @@ bar spans the frames.
 
 ## The pump
 
-`anim_pump` runs on the loader thread whenever `loader_wake()` sets the queue
-event. Under `g_anim_lock` it takes a `wanted` frame (a seek), or spends the
-dwell: while `dwell_ms >= frame_delay(index)` it subtracts the delay, resolves
+`anim_pump` runs on the loader thread whenever `loader_wake(media_loader())` sets
+the queue event. Under `g_anim_lock` it takes a `wanted` frame (a seek), or spends
+the dwell: while `dwell_ms >= frame_delay(index)` it subtracts the delay, resolves
 the target with `next_index()` and decodes it into `staging`. On `LOAD_END` it
 sets `count` to what was read, closes a full-load context and wraps. On
 `LOAD_ERROR` the run stops: `playing` and `finished` are set and the window is

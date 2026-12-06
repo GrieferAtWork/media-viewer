@@ -52,9 +52,8 @@ static int exception_filter(DWORD code)
 /* Release everything we own before the process exits. */
 static void shutdown_all(void)
 {
-    loader_thread_shutdown();   /* stop the decode before the item is freed */
     window_close();             /* the view-order walk stops with the window */
-    media_shutdown();           /* the view order is destroyed there         */
+    media_shutdown();           /* the decode thread and the view order go there */
     ui_bar_shutdown();
     icons_shutdown();
     render_shutdown();
@@ -79,21 +78,19 @@ static int run_selftest(bool list, int phase, char* only, bool verbose)
         char* selftest_config = heap_join_path(selftest_dir(), "config.ini");
         config_set_path(selftest_config);
         free(selftest_config);
-        media_init();             /* the view model the composites use */
+        if (!media_init()) {            /* the view model and the loader thread */
+            printf("could not start the loader thread: %s\n", util_last_error());
+            fflush(stdout);
+            free(only);
+            shutdown_all();
+            return 1;
+        }
 
         if (list) {
             test_list();
             free(only);
             shutdown_all();
             return 0;
-        }
-
-        if (!loader_thread_start()) {
-            printf("could not start the loader thread: %s\n", util_last_error());
-            fflush(stdout);
-            free(only);
-            shutdown_all();
-            return 1;
         }
 
         if (!window_create(NULL)) {
@@ -175,21 +172,18 @@ int main(void)
 
     config_reset();
     config_load();                 /* image-viewer.ini next to the exe, if present */
-    media_init();                  /* the view model the composites use            */
+    if (!media_init()) {
+        show_messagebox("Image viewer cannot load media: the media loader thread "
+                        "could not be started.\n\n%s", util_last_error());
+        cli_free(&opt);
+        return 1;
+    }
     /* The title bar names the file the viewer opened with; with no file it
        shows the message the empty media area carries. */
     if (!window_create(opt.initial_file ? path_basename(opt.initial_file)
                                         : NO_MEDIA_MESSAGE)) {
         show_messagebox("Image viewer could not open its window.\n\n%s",
                         util_last_error());
-        cli_free(&opt);
-        return 1;
-    }
-
-    if (!loader_thread_start()) {
-        show_messagebox("Image viewer cannot load media: the media loader thread "
-                        "could not be started.\n\n%s", util_last_error());
-        shutdown_all();
         cli_free(&opt);
         return 1;
     }

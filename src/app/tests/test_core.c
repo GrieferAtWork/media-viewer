@@ -358,7 +358,7 @@ int test_ink_extent(const Frame* f, int y0, int y1, int* left, int* right)
    starts from here, so nothing a test leaves behind can reach the next one. */
 static void test_reset_state(void)
 {
-    loader_cancel_pending();          /* nothing queued, no description companion */
+    loader_cancel_pending(media_loader());          /* nothing queued, no description companion */
     anim_close();                     /* no playback buffers, no clock            */
     media_clear();                    /* no item, no pane, no caches                */
     media_scene_reset();              /* nothing composited to reuse                */

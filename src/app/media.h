@@ -37,7 +37,7 @@
    an empty path. This module holds the handle's reference and releases it when
    a newer request is posted or the media item is shut down. Returns immediately:
    the UI thread never waits here. */
-Request* media_load_request(const char* path);
+LoaderThreadRequest* media_load_request(const char* path);
 
 /* Apply a stage the loader thread published, and take the frame playback just
    produced. Returns true when either changed what is on screen. Called from the
@@ -57,16 +57,16 @@ bool test_media_displayed_is_preview(void);
 
 /* The request this module last queued, or NULL. Not owned by the caller: take a
    reference with test_loader_request_retain before keeping the handle. */
-Request* test_media_current_request(void);
+LoaderThreadRequest* test_media_current_request(void);
 
 /* The request queued for the current unit's description side, or NULL. */
-Request* test_media_text_request(void);
+LoaderThreadRequest* test_media_text_request(void);
 
 /* Step along the view-order. Navigation supersedes a decode in flight; the item
    on screen stays until the new one is ready. Returns the request handle, or
    NULL when there is nothing to show. */
-Request* media_go_prev(void);
-Request* media_go_next(void);
+LoaderThreadRequest* media_go_prev(void);
+LoaderThreadRequest* media_go_next(void);
 
 /* Decode `path` on the calling thread. Returns true when pixels are available,
    false when the item carries an error instead. The previous item is replaced. */
@@ -77,8 +77,9 @@ void media_clear(void);
 
 /* Initialize the zoom/pan model of the media area, which this module owns.
    Call once, before anything is composited. `media_view()` is the object every
-   transform call works on; its members are private to transform.c. */
-void          media_init(void);
+   transform call works on; its members are private to transform.c. false when
+   the decode thread this module owns could not come up. */
+bool          media_init(void);
 Transform*    media_view(void);
 
 /* The overlay object this module owns for the media area: its "Loading..." text
@@ -89,6 +90,10 @@ MediaOverlay* media_overlay(void);
 /* The view order this module owns: the list Prev/Next walk, filled by the
    enumeration thread. Its members are private to vieworder.c. */
 ViewOrder*    media_view_order(void);
+
+/* The decode thread this module owns. Its members are private to
+   loaderthread.c; every request, stage and wait works on this object. */
+LoaderThread* media_loader(void);
 
 /* The Scintilla pane this module owns for the text side of the unit on screen,
    or NULL while no pane object exists. It is created when a document arrives

@@ -420,7 +420,7 @@ void anim_tick(int delta_ms)
     g_anim.dwell_ms += delta_ms;
     LeaveCriticalSection(&g_anim_lock);
 
-    loader_wake();
+    loader_wake(media_loader());
 }
 
 void anim_open(MediaStage* stage, Image* display, bool start_playing)
@@ -487,7 +487,7 @@ void anim_open(MediaStage* stage, Image* display, bool start_playing)
     if (g_anim.delay_ms >= FRAME_DELAY_FOREVER) g_anim.playing = false;
 
     if (g_anim.playing) start_clock();
-    loader_wake();
+    loader_wake(media_loader());
 }
 
 void anim_close(void)
@@ -573,7 +573,7 @@ void anim_set_playing(bool playing)
 
     if (playing) start_clock();
     else         stop_clock();
-    loader_wake();
+    loader_wake(media_loader());
 }
 
 void anim_toggle(void) { anim_set_playing(!g_anim.playing); }
@@ -602,7 +602,7 @@ void anim_seek(int index)
     g_anim.wanted    = index;
     LeaveCriticalSection(&g_anim_lock);
 
-    loader_wake();
+    loader_wake(media_loader());
 }
 
 void anim_step(int direction)

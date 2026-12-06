@@ -64,8 +64,8 @@ static const Loader* g_loader  = NULL;  /* the handler that served this item    
 static int         g_frames    = 0;     /* frames the file has: 1 for a still   */
 static int         g_loops     = 0;     /* 0 = forever, 1 = once, N = N passes  */
 
-static Request*    g_request  = NULL;   /* the newest load the UI asked for     */
-static Request*    g_text_request = NULL; /* the .txt beside it, for a split unit */
+static LoaderThreadRequest*    g_request  = NULL;   /* the newest load the UI asked for     */
+static LoaderThreadRequest*    g_text_request = NULL; /* the .txt beside it, for a split unit */
 static char*       g_queued_media = NULL; /* the file the media pane is asking for */
 static bool      g_preview  = false;    /* on-screen pixels came from a preview */
 
@@ -91,6 +91,16 @@ static MediaOverlay g_overlay;
 /* The order Prev/Next walk. This module owns the object: media_init prepares
    it, media_shutdown finishes it, and every call on it goes through here. */
 static ViewOrder g_view_order;
+
+/* The decode thread this module drives. media_init prepares it - its thread
+   comes up with it - and media_shutdown stops it. `media_loader()` is the handle
+   every request, stage and wait works on; its members are private to
+   loaderthread.c. */
+/* The decode thread this module drives. media_init prepares it - its thread
+   comes up with it - and media_shutdown stops it. `media_loader()` is the handle
+   every request, stage and wait works on; its members are private to
+   loaderthread.c. */
+static LoaderThread g_loader_thread;
 
 /* A raster-per-paint item (SVG): the handler keeps the parsed geometry and each
    paint rasterizes the region it shows. `g_vec_raster` is the scratch it paints
@@ -202,17 +212,20 @@ void media_textview_clear_focus(void)
     textview_clear_focus(g_textview);
 }
 
-/* The view model this module owns, set up before anything is composited. */
-void media_init(void)
+/* The view model this module owns, set up before anything is composited. false
+   when the decode thread could not come up. */
+bool media_init(void)
 {
     transform_init(&g_view);
     media_overlay_init(&g_overlay);
     vieworder_init(&g_view_order);
+    return loader_thread_init(&g_loader_thread);
 }
 
 Transform* media_view(void)      { return &g_view; }
 MediaOverlay* media_overlay(void) { return &g_overlay; }
 ViewOrder* media_view_order(void) { return &g_view_order; }
+LoaderThread* media_loader(void)  { return &g_loader_thread; }
 
 void media_clear(void)
 {
@@ -252,7 +265,7 @@ void media_frame_changed(void)
 /* ------------------------------------------------------- request and harvest */
 
 /* Queue a decode on the loader thread. Returns the request handle, or NULL. */
-Request* media_load_request(const char* path)
+LoaderThreadRequest* media_load_request(const char* path)
 {
     /* The entry decides the unit it belongs to: with a description file of the
        same name directly beside it in the view order, the media side fills the
@@ -262,11 +275,11 @@ Request* media_load_request(const char* path)
 
     /* The description is queued first: it decodes before the media, so the pane
        holds its text while a large media is still reading. */
-    loader_request_close(g_text_request);
-    g_text_request = split_text_path() ? loader_request_companion(split_text_path()) : NULL;
-    if (!g_text_request) loader_clear_companion();
+    loader_request_close(media_loader(), g_text_request);
+    g_text_request = split_text_path() ? loader_request_companion(media_loader(), split_text_path()) : NULL;
+    if (!g_text_request) loader_clear_companion(media_loader());
 
-    Request* r = loader_request(media ? media : path);
+    LoaderThreadRequest* r = loader_request(media_loader(), media ? media : path);
     if (!r) {
         /* Nothing was queued: the attempt and the reason are shown in place of
            the media, as any other failed load is. */
@@ -282,7 +295,7 @@ Request* media_load_request(const char* path)
     if (!r) return NULL;
 
     /* The previous request is closed; only the newest one is asked about. */
-    loader_request_close(g_request);
+    loader_request_close(media_loader(), g_request);
     g_request = r;
 
     free(g_queued_media);
@@ -369,13 +382,13 @@ bool media_poll(void)
             media_load_request(split_item_path());
             changed = true;
         } else if (split_text_path()) {
-            loader_request_close(g_text_request);
-            g_text_request = loader_request_companion(split_text_path());
+            loader_request_close(media_loader(), g_text_request);
+            g_text_request = loader_request_companion(media_loader(), split_text_path());
         }
     }
 
-    while (loader_take_stage(&stage)) {
-        if (loader_request_is_active(stage.request_id)) {
+    while (loader_take_stage(media_loader(), &stage)) {
+        if (loader_request_is_active(media_loader(), stage.request_id)) {
             if (g_text_request && stage.request_id == loader_request_id(g_text_request))
                 apply_text_stage(&stage);
             else
@@ -397,23 +410,23 @@ bool media_poll(void)
 bool test_media_wait_loaded(int timeout_ms)
 {
     if (!g_request) return true;
-    return test_loader_wait_terminal(g_request, timeout_ms);
+    return test_loader_wait_terminal(media_loader(), g_request, timeout_ms);
 }
 
 bool test_media_loading(void)
 {
-    if (test_loader_is_running()) return true;
-    return g_request && test_loader_status(g_request) == REQUEST_PENDING;
+    if (test_loader_is_running(media_loader())) return true;
+    return g_request && test_loader_status(media_loader(), g_request) == REQUEST_PENDING;
 }
 
 bool test_media_displayed_is_preview(void) { return g_preview; }
 
 /* The request this module last queued, or NULL. The handle belongs to media.c:
    a caller that wants to keep using it takes its own reference. */
-Request* test_media_current_request(void) { return g_request; }
+LoaderThreadRequest* test_media_current_request(void) { return g_request; }
 
 /* The request queued for the unit's description, or NULL when there is none. */
-Request* test_media_text_request(void) { return g_text_request; }
+LoaderThreadRequest* test_media_text_request(void) { return g_text_request; }
 
 /* ----------------------------------------------------------- navigation */
 
@@ -439,13 +452,13 @@ static const char* step_unit(int delta)
     return path;
 }
 
-Request* media_go_prev(void)
+LoaderThreadRequest* media_go_prev(void)
 {
     const char* path = step_unit(-1);
     return path ? media_load_request(path) : NULL;
 }
 
-Request* media_go_next(void)
+LoaderThreadRequest* media_go_next(void)
 {
     const char* path = step_unit(+1);
     return path ? media_load_request(path) : NULL;
@@ -455,8 +468,8 @@ bool media_load(const char* path)
 {
     /* A synchronous load owns the screen: nothing in the queue may publish a
        stage over it afterwards. */
-    loader_cancel_pending();
-    loader_wait_idle(2000);
+    loader_cancel_pending(media_loader());
+    loader_wait_idle(media_loader(), 2000);
 
     split_set_item(path);
     media_clear();
@@ -468,7 +481,7 @@ bool media_load(const char* path)
 
     /* A stage left over from an earlier request must not be applied. */
     MediaStage stale;
-    if (loader_take_stage(&stale)) loader_clear_stage(&stale);
+    if (loader_take_stage(media_loader(), &stale)) loader_clear_stage(&stale);
 
     MediaStage stage;
     loader_decode_now(path, &stage);
@@ -486,9 +499,9 @@ bool media_load(const char* path)
    then there is nothing to hide while the rest of the file is read. */
 static bool overlay_wanted(void)
 {
-    if (!loader_overlay_armed()) return false;
+    if (!loader_overlay_armed(media_loader())) return false;
 
-    int running = loader_running_request_id();
+    int running = loader_running_request_id(media_loader());
     if (running <= 0) return false;
     if (g_preview && g_request && loader_request_id(g_request) == running) return false;
     return true;
@@ -828,9 +841,11 @@ bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
 
 void media_shutdown(void)
 {
-    loader_request_close(g_request);
+    loader_thread_fini(&g_loader_thread);   /* the decode stops before the item goes */
+
+    loader_request_close(media_loader(), g_request);
     g_request = NULL;
-    loader_request_close(g_text_request);
+    loader_request_close(media_loader(), g_text_request);
     g_text_request = NULL;
     free(g_queued_media);
     g_queued_media = NULL;

@@ -17,8 +17,8 @@ char*     g_error;     /* why the item has no pixels: an error_set() slot */
 char*     g_path;      MediaFormat g_format;   MediaKind g_kind;
 const Loader* g_loader;/* the handler that served this item - NULL if none    */
 bool      g_preview;   /* true when g_item is an embedded preview, not the media */
-Request*  g_request;   /* the request this UI thread last queued - it owns it  */
-Request*  g_text_request; /* the unit's .txt, queued beside the media           */
+LoaderThreadRequest* g_request;   /* the request this UI thread last queued - it owns it */
+LoaderThreadRequest* g_text_request; /* the unit's .txt, queued beside the media        */
 char*     g_queued_media; /* the file the media pane is asking for              */
 int       g_frames;    /* frames the file has: 1 for a still, 0 when unknown  */
 int       g_loops;     /* 0 = forever, 1 = once, N = N passes then pause      */
@@ -212,6 +212,12 @@ view).
 `media_go_prev`/`media_go_next` step through and `media_shutdown()` destroys it;
 every other module reaches it through `media_view_order()` (`doc/vieworder.md`).
 
+The decode thread is a `LoaderThread` object the module owns: `media_init()`
+prepares it (its thread comes up with it) and `media_shutdown()` stops it.
+`media_loader()` is the handle every request, stage and wait works on; its members
+are private to `loaderthread.c` (`doc/loaderthread.md`). `media_init()` returns
+false when that thread cannot come up.
+
 **Error text:** `render_text_font()` is selected on the DC before anything is
 measured. Greedy word wrap at `pane.w - 2*bar_pad`: a whole word is kept on the
 line while it fits, otherwise the line ends there and the word starts the next one;
@@ -224,7 +230,8 @@ vertically centred in the pane, each line horizontally centred, drawn in
 command a menu entry would; it is sized to the config button dimensions, placed
 under the text and re-created if its window is gone.
 
-`media_shutdown()` clears the item, releases the overlays and `split_shutdown()`.
+`media_shutdown()` stops the loader thread, clears the item, releases the overlays
+and `split_shutdown()`.
 
 ## Tests
 

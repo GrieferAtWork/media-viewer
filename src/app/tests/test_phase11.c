@@ -215,7 +215,7 @@ static void t11_7_navigation_over_text(void)
            "the right arrow did not run Next");
     expect(test_vo_index(media_view_order()) == 1, "the view-order cursor is not on the text item");
 
-    expect(loader_wait_idle(2000), "the loader never came to rest");
+    expect(loader_wait_idle(media_loader(), 2000), "the loader never came to rest");
     ui_invalidate();
 
     expect(textview_is_showing(media_pane()), "the text item produced no pane");
@@ -385,7 +385,7 @@ static Frame* load_unit(const char* media_name, const char* text_name)
     transform_reset(media_view());                    /* the view starts at the pinned zoom */
     vo_seed(media_view_order(), order, 2, media);
     media_load_request(media);
-    loader_wait_idle(2000);
+    loader_wait_idle(media_loader(), 2000);
     for (int i = 0; i < 4; ++i) ui_invalidate();
 
     free(media);
@@ -430,7 +430,7 @@ static void t11_13_a_pair_is_one_unit(void)
     window_set_size(800, 600);
     vo_seed(media_view_order(), order, 3, media);
     media_load_request(media);
-    loader_wait_idle(2000);
+    loader_wait_idle(media_loader(), 2000);
     for (int i = 0; i < 4; ++i) ui_invalidate();
     Frame* f = test_frame_capture();
 
@@ -489,7 +489,7 @@ static void t11_14_names_that_do_not_pair(void)
     window_set_size(800, 600);
     vo_seed(media_view_order(), order, 3, media);
     media_load_request(media);
-    loader_wait_idle(2000);
+    loader_wait_idle(media_loader(), 2000);
     for (int i = 0; i < 4; ++i) ui_invalidate();
     f = test_frame_capture();
 
@@ -526,7 +526,7 @@ static void t11_15_split_waits_for_the_neighbour(void)
     expect(vo_set_index(media_view_order(), 0), "the cursor could not be placed on the media");
 
     media_load_request(media);
-    loader_wait_idle(2000);
+    loader_wait_idle(media_loader(), 2000);
     for (int i = 0; i < 3; ++i) ui_invalidate();
 
     expect(!split_active(), "the pair split before the .txt was in the order");
@@ -535,7 +535,7 @@ static void t11_15_split_waits_for_the_neighbour(void)
     expect(vo_append(media_view_order(), text) == 1, "the .txt was not appended");
     test_input_pump();
     ui_invalidate();
-    loader_wait_idle(2000);
+    loader_wait_idle(media_loader(), 2000);
     for (int i = 0; i < 4; ++i) ui_invalidate();
 
     expect(split_active(), "the pair did not split once both entries were known");
@@ -664,13 +664,13 @@ static void t11_18_the_pair_is_one_step(void)
     window_set_size(800, 600);
     vo_seed(media_view_order(), order, 4, first);
     media_load_request(first);
-    loader_wait_idle(2000);
+    loader_wait_idle(media_loader(), 2000);
     for (int i = 0; i < 3; ++i) ui_invalidate();
 
     expect(test_vo_index(media_view_order()) == 0, "the cursor starts at entry %d", test_vo_index(media_view_order()));
 
     expect(media_go_next() != NULL, "next queued nothing");
-    loader_wait_idle(2000);
+    loader_wait_idle(media_loader(), 2000);
     for (int i = 0; i < 4; ++i) ui_invalidate();
     expect(test_vo_index(media_view_order()) == 1, "next landed on entry %d, not the media", test_vo_index(media_view_order()));
     expect(strcmp(media_current_path(), media) == 0, "the media on screen is \"%s\"",
@@ -678,7 +678,7 @@ static void t11_18_the_pair_is_one_step(void)
     expect(split_active(), "the pair did not split");
 
     expect(media_go_next() != NULL, "next queued nothing");
-    loader_wait_idle(2000);
+    loader_wait_idle(media_loader(), 2000);
     for (int i = 0; i < 4; ++i) ui_invalidate();
     expect(test_vo_index(media_view_order()) == 3, "next landed on entry %d instead of stepping over the pair",
            test_vo_index(media_view_order()));
@@ -686,7 +686,7 @@ static void t11_18_the_pair_is_one_step(void)
            media_current_path());
 
     expect(media_go_prev() != NULL, "prev queued nothing");
-    loader_wait_idle(2000);
+    loader_wait_idle(media_loader(), 2000);
     for (int i = 0; i < 4; ++i) ui_invalidate();
     expect(test_vo_index(media_view_order()) == 1 || test_vo_index(media_view_order()) == 2,
            "prev landed on entry %d, outside the pair", test_vo_index(media_view_order()));
@@ -959,7 +959,7 @@ static void t11_27_none_layout_keeps_the_files_apart(void)
 
     vo_seed(media_view_order(), order, 2, media);
     media_load_request(media);
-    loader_wait_idle(2000);
+    loader_wait_idle(media_loader(), 2000);
     for (int i = 0; i < 4; ++i) ui_invalidate();
     Frame* f = test_frame_capture();
 
@@ -977,7 +977,7 @@ static void t11_27_none_layout_keeps_the_files_apart(void)
     expect_media_corners(f, 31);
 
     expect(media_go_next() != NULL, "next did not step to the .txt");
-    loader_wait_idle(2000);
+    loader_wait_idle(media_loader(), 2000);
     ui_invalidate();
     expect(strcmp(media_current_path(), text) == 0, "the next item is \"%s\"",
            media_current_path() ? media_current_path() : "(none)");
@@ -1006,20 +1006,20 @@ static void t11_28_the_description_is_read_first(void)
     const char* order[2] = { media, text };
 
     vo_seed(media_view_order(), order, 2, media);
-    Request* m = media_load_request(media);
-    Request* t = test_media_text_request();
+    LoaderThreadRequest* m = media_load_request(media);
+    LoaderThreadRequest* t = test_media_text_request();
 
     expect(m != NULL, "the media request was not queued");
     expect(t != NULL, "the unit produced no description request");
 
-    expect(test_loader_wait_terminal(t, 4000), "the description never finished");
-    expect(test_loader_status(t) == REQUEST_LOADED, "the description ended with status %d",
-           (int)test_loader_status(t));
+    expect(test_loader_wait_terminal(media_loader(), t, 4000), "the description never finished");
+    expect(test_loader_status(media_loader(), t) == REQUEST_LOADED, "the description ended with status %d",
+           (int)test_loader_status(media_loader(), t));
     expect(test_media_loading(), "the media finished before its description was read");
 
-    expect(test_loader_wait_terminal(m, 6000), "the media never finished");
-    expect(test_loader_status(m) == REQUEST_LOADED, "the media ended with status %d",
-           (int)test_loader_status(m));
+    expect(test_loader_wait_terminal(media_loader(), m, 6000), "the media never finished");
+    expect(test_loader_status(media_loader(), m) == REQUEST_LOADED, "the media ended with status %d",
+           (int)test_loader_status(media_loader(), m));
 
     for (int i = 0; i < 4; ++i) ui_invalidate();
     Frame* f = test_frame_capture();

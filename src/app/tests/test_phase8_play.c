@@ -328,17 +328,17 @@ static void t8_6_first_frame_early(void)
 
     Frame* f = test_open_scene(400, 300);
     char* path = fixture_path("late_break.gif");
-    Request* r = media_load_request(path);
+    LoaderThreadRequest* r = media_load_request(path);
     free(path);
     expect(r, "the request was not queued: %s", util_last_error());
     if (!r) return;
 
-    expect(test_loader_wait_first_frame(r, 1000), "frame 0 of late_break.gif was never ready");
-    expect(test_loader_request_first_frame(r), "the request does not report its first frame");
+    expect(test_loader_wait_first_frame(media_loader(), r, 1000), "frame 0 of late_break.gif was never ready");
+    expect(test_loader_request_first_frame(media_loader(), r), "the request does not report its first frame");
 
-    expect(test_loader_wait_terminal(r, 1000), "the decode never reached a terminal state");
-    expect(test_loader_status(r) == REQUEST_LOADED,
-           "a file whose second frame is broken ended as %d", (int)test_loader_status(r));
+    expect(test_loader_wait_terminal(media_loader(), r, 1000), "the decode never reached a terminal state");
+    expect(test_loader_status(media_loader(), r) == REQUEST_LOADED,
+           "a file whose second frame is broken ended as %d", (int)test_loader_status(media_loader(), r));
     expect(media_poll(), "the decode published no stage");
 
     expect(media_has_pixels(), "frame 0 of the broken file is not on screen");
