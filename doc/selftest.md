@@ -59,6 +59,12 @@ tests the optimized build).
   `WM_CHANGE_WATCH`, so it takes effect when the test pumps messages
   (`test_input_pump`).
 
+- **T12.30** opens `broken.mkv`, whose cut-off MKV header makes FFmpeg report
+  damage. `test_ffmpeg_capture_logs` holds those messages so the test compares them
+  line by line instead of letting them reach the console:
+  `Truncating packet of size 13 to 7`, `Duplicate element`,
+  `Truncating packet of size 74 to 38`, in that order, and nothing else.
+
 - **T13.1 – T13.12, T13.14, T13.15, T13.19, T13.20** drive the decoder with event waits only: `test_video_wait_terminal`
   waits for the item's loader thread to come to rest (`loader_wait_idle`),
   `test_video_wait_seek` on `_frames_ready` until the frame a seek queued is either in

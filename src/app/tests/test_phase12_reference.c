@@ -18,6 +18,7 @@
 #include "../ui_menu.h"
 #include "../reference.h"
 #include "../video.h"
+#include "../ffmpeg.h"
 #include "../util.h"
 #include "../stubs.h"
 
@@ -357,14 +358,30 @@ static void t12_29_video_position(Window* win)
 /* --------------------------------------------------------------- T12.30 */
 
 /* A video whose decoder gave up carries no position: the quoted path is the
-   whole reference. */
+   whole reference. Opening the cut-off MKV makes FFmpeg report the damage, so
+   its messages are captured and compared instead of reaching the console. */
 static void t12_30_video_without_picture(Window* win)
 {
+    /* FFmpeg reads the 256-byte header in packets: two packets run past the end
+       of the file and one header element is seen twice. */
+    static const char* ffmpeg_says =
+        "Truncating packet of size 13 to 7\n"
+        "Duplicate element\n"
+        "Truncating packet of size 74 to 38\n";
+
+    test_ffmpeg_capture_logs(true);
+
     Frame* f = test_scene(win, "broken.mkv", 400, 300);
     Media* item  = render_media(window_render(win));
     Video* video = media_video(item);
     expect(video != NULL, "broken.mkv is not a video item");
     if (video) expect(video_failed(video), "broken.mkv decoded after all");
+
+    char* log = test_ffmpeg_log_text();
+    expect(strcmp(log, ffmpeg_says) == 0, "FFmpeg said \"%s\", not the truncation report", log);
+    free(log);
+
+    test_ffmpeg_capture_logs(false);
 
     copy_reference(win);
     char* want = reference_of("broken.mkv", NULL);
