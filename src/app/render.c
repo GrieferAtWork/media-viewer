@@ -72,23 +72,27 @@ static char*          g_font_name = NULL;     /* name the current g_font came fr
 
 static char*          g_status    = NULL;     /* heap allocated, no fixed length */
 
-/* The display pipeline of this window: the unit the cursor is on and the backdrops
-   of the panes whose own files are still decoding. split.c owns that state. */
-static MediaSplit* g_current;      /* [0..1] the pipeline of the window */
+/* The display pipeline of this window: its storage lives here, split.c owns its
+   state. It holds the unit the cursor is on and, per pane, the media object of the
+   unit that pane's side replaced. */
+static MediaSplit g_pipeline;              /* the window's pipeline           */
+static bool       g_pipeline_up;           /* split_init ran on g_pipeline    */
 
-Media* render_media(void) { return split_shown_a(g_current); }
+static MediaSplit* pipeline(void) { return g_pipeline_up ? &g_pipeline : NULL; }
 
-MediaSplit* render_split(void) { return g_current; }
+Media* render_media(void) { return split_shown_a(pipeline()); }
+
+MediaSplit* render_split(void) { return pipeline(); }
 
 /* The text pane currently on screen. */
-TextView* render_textview(void) { return media_textview(split_shown_pane(g_current)); }
+TextView* render_textview(void) { return media_textview(split_shown_pane(pipeline())); }
 
 /* The unit under the cursor can appear at any pass: the view order fills in
    lazily, so a pair only becomes a unit once both of its entries are in it. */
-bool render_poll(void) { return split_poll(g_current); }
+bool render_poll(void) { return split_poll(pipeline()); }
 
 /* Every decode the pipeline holds is at rest. */
-bool test_render_wait_idle(int timeout_ms) { return test_split_wait_idle(g_current, timeout_ms); }
+bool test_render_wait_idle(int timeout_ms) { return test_split_wait_idle(pipeline(), timeout_ms); }
 
 /* Put the view-order entry `path` on the pipeline: the media objects of its unit
    decode on their own loader threads, and the sides of the unit it replaces keep
@@ -97,12 +101,14 @@ void render_show(const char* path)
 {
     if (!path || !path[0]) return;
 
-    if (!g_current) g_current = split_create(window_handle(), window_view_order());
-    if (!g_current) {
-        render_set_status_text(util_last_error());
-        return;
+    if (!g_pipeline_up) {
+        if (!split_init(&g_pipeline, window_handle(), window_view_order())) {
+            render_set_status_text(util_last_error());
+            return;
+        }
+        g_pipeline_up = true;
     }
-    split_show(g_current, path);
+    split_show(&g_pipeline, path);
 }
 
 /* Step along the view-order. A navigation puts a different unit on the pipeline:
@@ -117,9 +123,9 @@ static const char* step_unit(int delta)
     int start = test_vo_index(order);
     const char* path = vo_move(order, delta);
 
-    if (path && split_item_in_unit(g_current, path)) {
+    if (path && split_item_in_unit(pipeline(), path)) {
         const char* beyond = vo_move(order, delta);
-        if (beyond && !split_item_in_unit(g_current, beyond)) return beyond;
+        if (beyond && !split_item_in_unit(pipeline(), beyond)) return beyond;
 
         /* Nothing beyond this unit: the cursor goes back where it started. */
         vo_set_index(order, start);
@@ -138,7 +144,7 @@ bool render_load(const char* path)
     if (!path || !path[0]) return false;
 
     render_show(path);
-    test_split_wait_loaded(g_current);
+    test_split_wait_loaded(pipeline());
 
     Media* pane = render_media();
     return media_has_pixels(pane) || media_is_vector(pane) || media_kind(pane) == KIND_TEXT;
@@ -147,7 +153,7 @@ bool render_load(const char* path)
 /* Nothing is displayed: no pipeline, no item, no pane. */
 void render_clear_display(void)
 {
-    split_destroy(g_current); g_current = NULL;
+    split_fini(&g_pipeline); g_pipeline_up = false;
 }
 
 static HBITMAP make_dib(HDC ref_dc, unsigned char** out_bits)
@@ -176,7 +182,7 @@ static void destroy_buffer(void)
 }
 
 /* A new buffer holds no composited scene. */
-static void reset_scenes(void) { split_reset_scenes(g_current); }
+static void reset_scenes(void) { split_reset_scenes(pipeline()); }
 
 static bool create_buffer(int w, int h)
 {
@@ -340,8 +346,9 @@ void render_stage(void)
        top. The pipeline painting it also paints the band. A unit divides the
        area into the media pane and the description pane. */
     int media_bottom = (bar_top >= 0) ? bar_top : h;
-    bool media_painted = g_current &&
-        split_composite(g_current, g_dc, g_bits, g_world_w, g_world_h,
+    MediaSplit* split = pipeline();
+    bool media_painted = split &&
+        split_composite(split, g_dc, g_bits, g_world_w, g_world_h,
                         &g_view_x, &g_view_y, w, h, media_bottom);
 
     if (!media_painted) {

@@ -32,12 +32,28 @@
    -------------------------------------------------------------------------- */
 
 /* One pipeline. Its members belong to split.c. */
-typedef struct MediaSplit MediaSplit;
+typedef struct MediaSplit {
+    ViewOrder* _order;        /* [1..1] [const] the order the unit is read from        */
+    HWND       _window;       /* [1..1] [const] the window the panes are painted into  */
+    Media*     _a;            /* [0..1] [owned] the media object of side A             */
+    Media*     _b;            /* [0..1] [owned] the media object of side B             */
+    Media*     _prev_a;       /* [0..1] [owned] side A of the unit this one replaced,
+                              still painting the media pane until _a has something
+                              to show                                                  */
+    Media*     _prev_b;       /* [0..1] [owned] likewise for the pane of side B        */
+    char*      _item;         /* [0..1] [owned] the view-order entry the pipeline shows,
+                              NULL until split_show puts one on it                   */
+    char*      _a_path;       /* [0..1] [owned] the file _a decodes                    */
+    char*      _b_path;       /* [0..1] [owned] the file _b decodes                    */
+} MediaSplit;
 
-/* An empty pipeline for the window `window` and the view order `order`. NULL when
-   it could not be allocated. */
-MediaSplit* split_create(HWND window, ViewOrder* order);
-void        split_destroy(MediaSplit* split);
+/* Prepare the pipeline the caller supplies: empty, reading from `order` and
+   painting into `window`. false when either is missing. */
+bool split_init(MediaSplit* split, HWND window, ViewOrder* order);
+
+/* Release the unit, both backdrops, the item and the two paths; the pipeline's
+   own storage belongs to the caller. */
+void split_fini(MediaSplit* split);
 
 /* Put the view-order entry `item` on the pipeline. An entry that is already part of
    the unit on screen changes nothing. */

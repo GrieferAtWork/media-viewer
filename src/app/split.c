@@ -38,19 +38,6 @@
    separator to be grabbed. */
 #define SEPARATOR_GRAB_LOGICAL 4
 
-struct MediaSplit {
-    ViewOrder* _order;        /* [1..1] the order the unit is read from           */
-    Media*     _a;            /* [0..1] the media object of side A                */
-    Media*     _b;            /* [0..1] the media object of side B                */
-    Media*     _prev_a;       /* [0..1] side A of the unit this one replaced, still
-                              painting the media pane until _a has something to show */
-    Media*     _prev_b;       /* [0..1] likewise for the pane of side B           */
-    char*      _item;         /* [0..1] the view-order entry on the pipeline, NULL
-                               until split_show puts one on it            */
-    char*      _a_path;       /* [0..1] the file _a decodes                       */
-    char*      _b_path;       /* [0..1] the file _b decodes                       */
-};
-
 /* ------------------------------------------------------------ name matching */
 
 /* The side B of a unit: a name the split-text-pattern matches. */
@@ -126,7 +113,7 @@ static void release(Media* m) { if (m) media_destroy(m); }
    keeps its media object - unless the unit is being read from the start again. A
    changed side gets a new one: the object it had keeps painting its pane when it
    has something to show, otherwise it and the backdrop behind that pane are gone. */
-static void set_pair(MediaSplit* s, HWND window, const char* a, const char* b, bool restart)
+static void set_pair(MediaSplit* s, const char* a, const char* b, bool restart)
 {
     const char* paths[2]     = { a, b };
     const char* was_paths[2] = { s->_a_path, s->_b_path };
@@ -154,14 +141,14 @@ static void set_pair(MediaSplit* s, HWND window, const char* a, const char* b, b
             }
         }
 
-        Media* made = paths[i] ? media_create(window, paths[i]) : NULL;
+        Media* made = paths[i] ? media_create(s->_window, paths[i]) : NULL;
         if (i) s->_b = made; else s->_a = made;
     }
 }
 
 /* Re-read the order around the item. `restart` rebuilds the sides of a unit whose
    files did not change. true when the unit changed. */
-static bool sync_unit(MediaSplit* s, HWND window, bool restart)
+static bool sync_unit(MediaSplit* s, bool restart)
 {
     if (!s->_item) return false;
 
@@ -175,25 +162,23 @@ static bool sync_unit(MediaSplit* s, HWND window, bool restart)
         return false;
     }
 
-    set_pair(s, window, a, b, restart);
+    set_pair(s, a, b, restart);
     free(s->_a_path); s->_a_path = a;
     free(s->_b_path); s->_b_path = b;
     return true;
 }
 
-MediaSplit* split_create(HWND window, ViewOrder* order)
+bool split_init(MediaSplit* split, HWND window, ViewOrder* order)
 {
     if (!window || !order) {
         util_set_error("a pipeline needs a window and an order");
-        return NULL;
+        return false;
     }
 
-    MediaSplit* s = (MediaSplit*)heap_alloc(sizeof(MediaSplit));
-    if (!s) { util_set_error("split_create: out of memory"); return NULL; }
-
-    memset(s, 0, sizeof(*s));
-    s->_order = order;
-    return s;
+    memset(split, 0, sizeof(*split));
+    split->_window = window;
+    split->_order  = order;
+    return true;
 }
 
 /* Put the view-order entry `item` on the pipeline. An entry that is already part of
@@ -209,10 +194,10 @@ void split_show(MediaSplit* split, const char* item)
 
     free(split->_item);
     split->_item = heap_strdup(item);
-    sync_unit(split, window_handle(), restart);
+    sync_unit(split, restart);
 }
 
-void split_destroy(MediaSplit* split)
+void split_fini(MediaSplit* split)
 {
     if (!split) return;
 
@@ -223,7 +208,6 @@ void split_destroy(MediaSplit* split)
     media_destroy(split->_b);      split->_b      = NULL;
     media_destroy(split->_prev_a); split->_prev_a = NULL;
     media_destroy(split->_prev_b); split->_prev_b = NULL;
-    free(split);
 }
 
 Media* split_side_a(const MediaSplit* split) { return split ? split->_a : NULL; }
@@ -279,7 +263,7 @@ bool split_poll(MediaSplit* split)
 {
     if (!split) return false;
 
-    bool harvested = sync_unit(split, window_handle(), false);
+    bool harvested = sync_unit(split, false);
 
     Media* sides[4] = { split->_a, split->_b, split->_prev_a, split->_prev_b };
     for (int i = 0; i < 4; ++i)
@@ -305,7 +289,7 @@ bool test_split_wait_idle(const MediaSplit* split, int timeout_ms)
 void test_split_wait_loaded(MediaSplit* split)
 {
     if (!split) return;
-    sync_unit(split, window_handle(), false);
+    sync_unit(split, false);
 
     Media* sides[4] = { split->_a, split->_b, split->_prev_a, split->_prev_b };
     for (int i = 0; i < 4; ++i) {

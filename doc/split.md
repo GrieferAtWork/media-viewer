@@ -8,19 +8,37 @@ the description fills the other. Which names count as descriptions is the
 `split-text-pattern` config key; with `split-layout` set to `none` there is no
 unit at all and every file stays a separate item.
 
-`split.c` is the window's display pipeline: one `MediaSplit` per window, created by
-`render.c` and kept across navigations. It holds the two `Media` objects of the
+`split.c` is the window's display pipeline: one `MediaSplit` per window. `render.c`
+supplies its storage, `split_init()` prepares it and it is kept across navigations.
+It holds the two `Media` objects of the
 unit on screen - side A in the media pane, side B in the other - each with its own
 loader thread, so both files decode at the same time, plus the *backdrops*: the
 media objects of the unit this one replaced, which keep painting their panes until
 the sides that replace them have something to show. `MediaSplit` owns the unit, the
 separator and the pane rectangles; `input.c` moves the separator.
 
+## State
+
+```c
+typedef struct MediaSplit {            /* members are private to split.c (_) */
+    ViewOrder* _order;     /* [1..1] [const] the order the unit is read from        */
+    HWND       _window;    /* [1..1] [const] the window the panes are painted into  */
+    Media*     _a;         /* [0..1] [owned] the media object of side A             */
+    Media*     _b;         /* [0..1] [owned] the media object of side B             */
+    Media*     _prev_a;    /* [0..1] [owned] side A of the unit this one replaced   */
+    Media*     _prev_b;    /* [0..1] [owned] likewise for side B                    */
+    char*      _item;      /* [0..1] [owned] the entry on the pipeline, NULL before
+                            the first split_show                                    */
+    char*      _a_path;    /* [0..1] [owned] the file _a decodes                    */
+    char*      _b_path;    /* [0..1] [owned] the file _b decodes                    */
+} MediaSplit;
+```
+
 ## The unit
 
 | state | means |
 |---|---|
-| `split_create(window, order)` / `split_destroy(split)` | an empty pipeline / the unit's media objects, both backdrops, the item and the two paths released |
+| `split_init(split, window, order)` / `split_fini(split)` | prepare the caller's storage / release the unit's media objects, both backdrops, the item and the two paths |
 | `split_show(split, item)` | put the entry `item` on the pipeline; an entry already in the unit on screen changes nothing |
 | `split_poll(split)` | re-read the order around the entry and harvest every decode the pipeline holds; true when something on screen changed |
 | `split_active(split)` | the unit is shown side by side: both sides exist and side B carries no error of its own |
@@ -78,8 +96,9 @@ is `adopt_panes()` plus `painted_side()` at the top of `split_composite()`; an
 empty media area is `split_composite()` returning false, and `render.c` then paints
 the display background and the status text there (`doc/rendering.md`).
 
-`split_destroy(split)` releases the unit's media objects, both backdrops, the item
-and the two paths. `window_close()` does it through `render_shutdown()`.
+`split_fini(split)` releases the unit's media objects, both backdrops, the item and
+the two paths; the storage of the pipeline itself belongs to the caller.
+`window_close()` does it through `render_shutdown()`.
 
 ## The panes
 
