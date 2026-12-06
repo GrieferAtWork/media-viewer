@@ -330,9 +330,9 @@ static void t7_20_play_pause_button(void)
 
 /* -------------------------------------------------------------- T7.21 */
 
-/* Pausing an animation is not undone when the item is shown again: only a
-   different item restarts the playing state. */
-static void t7_21_pause_survives_preview_promotion(void)
+/* Showing the entry the pipeline already holds reloads it: both sides are built
+   from the start, and the play state comes from the autoplay config again. */
+static void t7_21_reload_of_the_same_entry_restarts_playback(void)
 {
     p7_bar_always();
     test_window_set_size_logical(800, 600);
@@ -341,25 +341,29 @@ static void t7_21_pause_survives_preview_promotion(void)
     free(path);
 
     expect(render_media() != NULL, "the pipeline was not created: %s", util_last_error());
-    expect(test_loader_wait_first_frame(media_loader(render_media()), 2000), "the animation handed over no frame");
-    ui_invalidate();
+    expect(test_render_wait_idle(2000), "the animation never came to rest");
+    ui_invalidate();   /* the composite pass is what hands the decode over */
     expect(anim_active(media_anim(render_media())), "the animation did not open");
+    expect(ui_bar_playing() == config()->autoplay,
+           "a fresh animation is %s, autoplay is %s",
+           ui_bar_playing() ? "playing" : "paused", config()->autoplay ? "on" : "off");
 
     test_ui_click_button(ui_bar_control(SLOT_PLAYPAUSE));
     expect(!ui_bar_playing(), "the pause was not recorded");
 
-    /* The same item is shown again: its pipeline, and the paused state, stay. */
+    /* The same entry shown again: the pipeline is rebuilt and the state starts over. */
     path = fixture_path("anim4.gif");
     render_show(path);
     free(path);
     expect(render_media() != NULL, "the item lost its pipeline");
-    expect(test_loader_wait_first_frame(media_loader(render_media()), 2000), "the item produced no frame");
+    expect(test_render_wait_idle(2000), "the reload never came to rest");
     ui_invalidate();
-    expect(!ui_bar_playing(),
-           "showing the same item again reset the playing state to %s",
-           ui_bar_playing() ? "playing" : "paused");
+    expect(anim_active(media_anim(render_media())), "the reloaded animation did not open");
+    expect(ui_bar_playing() == config()->autoplay,
+           "reloading the entry left it %s; the state comes from autoplay (%s)",
+           ui_bar_playing() ? "playing" : "paused", config()->autoplay ? "on" : "off");
 
-    /* A different file does restart it. */
+    /* A different file restarts it the same way. */
     char* other = fixture_path("apng4.png");
     render_load(other);
     free(other);
@@ -613,7 +617,7 @@ const Test phase7_input_tests[] = {
     { "T7.18", "a narrow window drops what does not fit", t7_18_narrow_window },
     { "T7.19", "seek and volume are real track bars", t7_19_seek_and_volume },
     { "T7.20", "the play/pause button mirrors the playing state", t7_20_play_pause_button },
-    { "T7.21", "a pause survives the preview-to-media promotion", t7_21_pause_survives_preview_promotion },
+    { "T7.21", "a reload of the entry on screen restarts playback", t7_21_reload_of_the_same_entry_restarts_playback },
     { "T7.22", "a disabled or dropped control dispatches nothing", t7_22_unusable_controls_dispatch_nothing },
     { "T7.23", "the press/double-click/release pair only toggles fullscreen", t7_23_double_click_is_fullscreen_only },
     { "T7.24", "a click inside the band is not a click on the media", t7_24_band_click_is_not_a_media_click },

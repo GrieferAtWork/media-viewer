@@ -48,28 +48,14 @@ the moment it is checked is the problem.
 Every documented failure should look like this:
 
 ```md
-### T5.12
+### T<id>
 
 \```
-  FAIL  T5.12    the screen shows 
-  FAIL  T5.12    ink spans 323..475, 268..331; the media on screen occupies 0..-1, 0..-1
-  FAIL  T5.12    the nudged frame differs from a forced composite
+  FAIL  T<id>    <the assertion, as the test states it>
 \```
 
-The capture runs while the navigation's pipeline is still being built: the shown
-path is empty and the media rect is empty (`0..-1`), so the "Loading..." ink is
-measured against nothing.
+<which asynchronous step has not landed at the moment the test looks>
 ```
-
-### T7.21
-
-```
-  FAIL  T7.21    the animation did not open
-  FAIL  T7.21    showing the same item again reset the playing state to playing
-```
-
-The playback object is created by the decode thread; the assertion asks for it
-before that stage has been harvested.
 
 ### T11.11
 
