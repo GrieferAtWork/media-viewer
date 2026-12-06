@@ -224,9 +224,13 @@ static int wrap_lines(const wchar_t* wide, int len, HDC dc, int max_width, TextL
             while (i < len && wide[i] == L' ') ++i;
             if (i >= len || wide[i] == L'\n') break;
 
+            /* A word is never empty: the body runs before the separator test, so
+               the first pass already leaves word_end past i, and each further
+               pass advances it by one. At most len - i passes are possible. */
             int word_end = i;
-            while (word_end < len && wide[word_end] != L' ' && wide[word_end] != L'\n') ++word_end;
-            /* word_end > i: the word has at least one character. */
+            do {
+                ++word_end;
+            } while (word_end < len && wide[word_end] != L' ' && wide[word_end] != L'\n');
 
             if (text_width(dc, wide, line_start, word_end) <= max_width) {
                 line_end = word_end;
