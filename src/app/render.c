@@ -272,7 +272,7 @@ void render_stage(Render* r)
     /* Decodes that finished since the last composite become the items on screen
        here. Only this thread composites, so the stages are taken on the thread
        that owns the window. */
-    render_poll(r);
+    render_poll(r); /* FIXME! WRONG! Loading the next frame is the CLOCK'S job -- NOT the renderer's! */
 
     const Config* c = config();
     int w = r->_viewport_width, h = r->_viewport_height;

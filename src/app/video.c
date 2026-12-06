@@ -38,7 +38,7 @@ static void wake_decoder(Video* v)
 {
     app_assert(v != NULL);
     loader_wake(v->_loader);
-    loader_nudge_frames(v->_loader);
+    loader_nudge_frames(v->_loader); /* FIXME: this function needs to go */
 }
 
 /* ---------------------------------------------------------- the clock */
