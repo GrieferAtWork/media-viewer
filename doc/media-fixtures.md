@@ -182,9 +182,15 @@ channel values are `mod(N*53+41,256)`, `mod(N*89+71,256)` and `mod(N*37+103,256)
 half second of sample index `n`, encoded as `pcm_s16le`; `fixture_audio_sample(index,
 sample_rate)` is the resulting 8192 / 24576.
 
+`fixture_write_video_bands(name, w, h, frames, fps, split)` writes `yuv420p` FFV1
+instead: horizontal bands of `split` rows, band `b` grey at `mod(N*53+41+b*60,256)`,
+the value `fixture_band_colour(frame, band, &r, &g, &b)` returns. Grey keeps the
+subsampled chroma neutral, so a band decodes to exactly that value.
+
 | name | shape | used by |
 |---|---|---|
 | `video10.mkv`, `video_av.mkv` | 32x24, ten frames at 10 fps, 1 s of 48000 Hz stereo audio | T13.1-T13.4, T13.10 |
 | `video_noaudio.mkv` | the same picture, no audio stream | T13.5, T13.8, T13.9, T13.10 |
 | `video_long.mkv` | 64x48, 600 frames at 10 fps with audio | T13.6 |
+| `video_bands.mkv` | 32x24, ten frames at 10 fps, three eight-row bands of flat grey, `yuv420p` | T13.12 |
 | `broken.mkv` | the first 256 bytes of a real MKV | T13.7 |

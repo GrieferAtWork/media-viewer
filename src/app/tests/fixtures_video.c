@@ -77,8 +77,8 @@ static bool run_ffmpeg(const char* args)
     free(final_args);
 
     PROCESS_INFORMATION pi;
-    bool started = CreateProcessW(exe_w, args_w, NULL, NULL, TRUE, 0,
-                                  NULL, dir_w, &si, &pi);
+    bool started = CreateProcessW(exe_w, args_w, NULL, NULL, TRUE,
+                                  CREATE_NO_WINDOW, NULL, dir_w, &si, &pi);
     free(dir_w);
     free(exe_w);
     free(args_w);
@@ -159,6 +159,41 @@ bool fixture_write_video(const char* name, int w, int h, int frames, int fps, in
     return ok;
 }
 
+/* Band `band` of frame `frame` in a fixture from fixture_write_video_bands: grey,
+   so the subsampled chroma is neutral and the decoded band colour is exact. */
+void fixture_band_colour(int frame, int band, int* r, int* g, int* b)
+{
+    app_assert(r != NULL);
+    app_assert(g != NULL);
+    app_assert(b != NULL);
+
+    *r = *g = *b = (frame * 53 + 41 + band * 60) & 0xFF;
+}
+
+/* A lossless FFV1 yuv420p video whose frames are split into horizontal bands of
+   `split` rows, each band a flat grey of its own. */
+bool fixture_write_video_bands(const char* name, int w, int h, int frames, int fps, int split)
+{
+    app_assert(name != NULL);
+    app_assert(w > 0 && h > 0 && frames > 0 && fps > 0);
+    app_assert(split > 0 && split < h);
+
+    char* out  = fixture_path(name);
+    char* src  = heap_format("-f lavfi -i \"nullsrc=s=%dx%d:r=%d,format=rgb24,"
+                             "geq=r='mod(N*53+41+floor(Y/%d)*60\\,256)':"
+                             "g='mod(N*53+41+floor(Y/%d)*60\\,256)':"
+                             "b='mod(N*53+41+floor(Y/%d)*60\\,256)'\"",
+                             w, h, fps, split, split, split);
+    char* args = heap_format("%s -frames:v %d -c:v ffv1 -pix_fmt yuv420p \"%s\"",
+                             src, frames, out);
+
+    bool ok = run_ffmpeg(args);
+    free(args);
+    free(src);
+    free(out);
+    return ok;
+}
+
 bool fixture_write_video_broken(const char* name, int w, int h, int frames, int fps,
                                 size_t keep_bytes)
 {
@@ -193,6 +228,10 @@ void fixtures_prepare_video(void)
        proves the pipeline streams instead of buffering the file. */
     if (!fixture_write_video("video_long.mkv", 64, 48, 600, 10, 48000))
         printf("[fixtures] video_long.mkv: %s\n", util_last_error());
+    /* Subsampled chroma: three eight-row bands, so a view clipped at the top can
+       be checked for the rows it actually read. */
+    if (!fixture_write_video_bands("video_bands.mkv", 32, 24, 10, 10, 8))
+        printf("[fixtures] video_bands.mkv: %s\n", util_last_error());
     /* A real MKV whose container is cut off: FFmpeg reports the failure itself. */
     if (!fixture_write_video_broken("broken.mkv", 32, 24, 10, 10, 256))
         printf("[fixtures] broken.mkv: %s\n", util_last_error());

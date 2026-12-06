@@ -64,7 +64,7 @@ struct Video {
     char*         _error;          /* [0..1] [owned] [lock(_lock)] why there is no playback */
     int           _width, _height; /* [lock(_lock)] [valid_if(_ready)] source frame size  */
     int           _duration_ms;    /* [lock(_lock)] length of the file, 0 when unknown    */
-    int           _frame_delay_ms; /* [lock(_lock)] ms one frame is held for              */
+    int           _frame_delay_ms; /* [lock(_lock)] clock tick spacing: frame interval, rounded down */
     bool          _has_audio;      /* [lock(_lock)] an audio stream is decoded            */
     int           _audio_rate;     /* [lock(_lock)] [valid_if(_has_audio)] its sample rate */
     bool          _playing;        /* [lock(_lock)] the clock is running                  */

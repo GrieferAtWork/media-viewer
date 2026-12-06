@@ -52,8 +52,8 @@ frame, which the decoder then owns.
 
 Every received picture becomes one `AVFrame` the decoder allocated with
 `av_frame_alloc`: no pixel copy, no conversion. Stamps are relative to the earliest
-stream start (`_base_ms`); a frame without a pts is timed as `frames_decoded *
-_frame_delay_ms`. Frames sit oldest-first in `_frames` as `VideoFrame { frame, pts_ms }`;
+stream start (`_base_ms`); a frame without a pts is timed as its index times the exact
+frame interval. Frames sit oldest-first in `_frames` as `VideoFrame { frame, pts_ms }`;
 `video_harvest` moves every frame whose stamp is at or before `_play_ms` into `_shown`
 and compacts the ring. `media.c` holds a view of `_shown` and scales it for the screen
 itself with `sws_scale` (doc/media.md).
@@ -79,15 +79,20 @@ the first harvest that needs it; without an audio device the video plays silentl
 
 `_clock` exists only while playing - a paused or static video has no clock at all, hence
 no CPU use. Its tick adds `delta_ms` to `_play_ms`, clamped to `_duration_ms`, wakes the
-decoder and invalidates the render.
+decoder and invalidates the render. The tick spacing is `_frame_delay_ms`, the frame
+interval rounded **down** (`av_guess_frame_rate`, else `r_frame_rate`, else 40 ms): a
+spacing rounded up falls after the next frame's stamp and that frame is overtaken, so
+60 fps ticks every 16 ms. Autoplay arms the clock before the container is read, so
+`video_harvest` re-arms it with the interval the decoder published.
 
 `video_seek` clamps to the duration, clears both buffers, flushes the sink and wakes the
 decoder with the target. The decoder seeks the container backwards, which rewinds to the
 keyframe before the target: the frames in between are decoded as references and
 discarded, the frame that reaches the target is queued with the target as its stamp. A
-target past the end is addressed at the last frame (`_duration_ms - _frame_delay_ms`). A
-failed seek marks the container exhausted; so does a stream that yields no picture at
-all. `video_step_frame` seeks by one frame delay.
+target past the end is addressed at the end; when no picture reaches it, the last one
+decoded is queued with the target as its stamp. A failed seek marks the container
+exhausted; so does a stream that yields no picture at all. `video_step_frame` seeks by
+one frame delay.
 
 `video_harvest` calls the run drained when the container is exhausted, no frames are
 queued, no PCM waits, the sink has no buffers left and `_play_ms` has reached

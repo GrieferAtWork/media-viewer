@@ -56,13 +56,32 @@ static int64_t earliest_start_ms(const AVFormatContext* fmt)
     return best == INT64_MAX ? 0 : best;
 }
 
-static int frame_delay_ms(const Decoder* d)
+/* The stream's frame rate; 0/0 when the container says nothing. */
+static AVRational stream_fps(const Decoder* d)
 {
+    app_assert(d != NULL);
     AVRational fps = d->_ff->av_guess_frame_rate(d->_fmt, d->_fmt->streams[d->_vstream], NULL);
     if (fps.num <= 0 || fps.den <= 0) fps = d->_fmt->streams[d->_vstream]->r_frame_rate;
+    return fps;
+}
+
+/* The clock's tick spacing: the frame interval rounded down. A tick that lands
+   later than the next frame's display time overtakes that frame, so the spacing
+   never rounds up: 60 fps is 16 ms, not 17. */
+static int frame_delay_ms(const Decoder* d)
+{
+    AVRational fps = stream_fps(d);
     if (fps.num <= 0 || fps.den <= 0) return 40;      /* 25 fps */
-    int ms = (int)(1000.0 * fps.den / fps.num + 0.5);
+    int ms = (int)(1000.0 * fps.den / fps.num);
     return ms < 1 ? 1 : ms;
+}
+
+/* Display time of frame `index` of a stream that carries no timestamps. */
+static int64_t frame_time_ms(const Decoder* d, int64_t index)
+{
+    AVRational fps = stream_fps(d);
+    if (fps.num <= 0 || fps.den <= 0) return index * 40;
+    return (int64_t)((double)index * fps.den * 1000.0 / fps.num);
 }
 
 /* ----------------------------------------------------------- frame buffer */
@@ -143,7 +162,7 @@ static void push_frame(Decoder* d, AVFrame* frame, int64_t stamp_ms)
         if (frame->pts != AV_NOPTS_VALUE)
             when = pts_to_ms(frame->pts, d->_fmt->streams[d->_vstream]->time_base) - d->_base_ms;
         else
-            when = (int64_t)d->_frames_decoded * v->_frame_delay_ms;
+            when = frame_time_ms(d, d->_frames_decoded);
     }
 
     if (frames_reserve(v, v->_frame_count + 1)) {
@@ -545,12 +564,13 @@ void decoder_seek(Decoder* decoder, int target_ms)
     const LibFFmpeg* ff = d->_ff;
     app_assert(d != NULL);
 
-    /* A target past the last frame lands on that frame: the container has no
-       timestamp for times beyond the end of the stream. */
+    /* The container has no timestamp past its last picture, so a target beyond
+       the end is addressed at the end and lands on the last frame. */
     int land_ms = target_ms;
     int64_t total = container_duration_ms(d->_fmt);
-    int delay = frame_delay_ms(d);
-    if (land_ms >= total) land_ms = (int)(total - delay) >= 0 ? (int)(total - delay) : 0;
+    if (total > 0 && land_ms > total) land_ms = (int)total;
+
+    AVFrame* short_of_target = NULL;   /* newest picture decoded before the target */
 
     int64_t ts = (int64_t)(land_ms + d->_base_ms) * AV_TIME_BASE / 1000;
     if (ff->avformat_seek_file(d->_fmt, -1, INT64_MIN, ts, INT64_MAX, AVSEEK_FLAG_BACKWARD) < 0) {
@@ -591,8 +611,16 @@ void decoder_seek(Decoder* decoder, int target_ms)
                     push_frame(d, frame, target_ms);
                     queued = true;
                 } else {
-                    ff->av_frame_free(&frame);
+                    if (short_of_target) ff->av_frame_free(&short_of_target);
+                    short_of_target = frame;
                 }
+            }
+            /* The walk ran off the end of the file without reaching the target:
+               the last picture decoded is the one to show. */
+            if (!queued && short_of_target) {
+                push_frame(d, short_of_target, target_ms);
+                short_of_target = NULL;
+                queued = true;
             }
             AcquireSRWLockExclusive(&v->_lock);
             mark_eof(v);
@@ -609,7 +637,8 @@ void decoder_seek(Decoder* decoder, int target_ms)
                         push_frame(d, frame, target_ms);
                         queued = true;
                     } else {
-                        ff->av_frame_free(&frame);
+                        if (short_of_target) ff->av_frame_free(&short_of_target);
+                        short_of_target = frame;
                     }
                 }
             }
@@ -618,4 +647,5 @@ void decoder_seek(Decoder* decoder, int target_ms)
         }
         ff->av_packet_unref(d->_pkt);
     }
+    if (short_of_target) ff->av_frame_free(&short_of_target);
 }

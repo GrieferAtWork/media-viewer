@@ -45,8 +45,12 @@ static void wake_decoder(Video* v)
 
 static void video_clock_tick(void* ctx, int delta_ms);
 
+/* The clock runs only while the media is playable: it is armed by the first harvest
+   after the decoder published the file, which is where the position starts counting
+   and where the audio sink opens. */
 static void clock_start(Video* v)   /* caller holds _lock */
 {
+    if (!v->_ready) return;
     if (!v->_clock_armed) {
         clock_init(&v->_clock, v->_owner_window, video_clock_tick, v);
         v->_clock_armed = true;
@@ -197,6 +201,8 @@ bool video_harvest(Video* video)   // [lock]
     AcquireSRWLockExclusive(&v->_lock);
 
     if (!v->_ready) { ReleaseSRWLockExclusive(&v->_lock); return false; }
+
+    if (v->_playing) clock_start(v);
 
     if (v->_has_audio && !v->_audio_up) {
         if (audio_sink_open(&v->_audio, v->_audio_rate)) {

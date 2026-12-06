@@ -23,6 +23,12 @@ int fixture_audio_sample(int index, int sample_rate);
    carries a PCM audio stream of the same length; with 0 it has no audio. */
 bool fixture_write_video(const char* name, int w, int h, int frames, int fps, int sample_rate);
 
+/* A lossless FFV1 yuv420p video whose frames are split into horizontal bands of
+   `split` rows, each band a flat grey. fixture_band_colour is the value band
+   `band` of frame `frame` decodes to. */
+bool fixture_write_video_bands(const char* name, int w, int h, int frames, int fps, int split);
+void fixture_band_colour(int frame, int band, int* r, int* g, int* b);
+
 /* The same video with a cut-off container: FFmpeg cannot open it. */
 bool fixture_write_video_broken(const char* name, int w, int h, int frames, int fps,
                                 size_t keep_bytes);

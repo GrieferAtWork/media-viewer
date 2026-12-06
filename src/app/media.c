@@ -612,19 +612,22 @@ static int sws_flags_for(ScaleKernel kernel, int sw, int sh, int dw, int dh)
     return (dw > sw || dh > sh) ? SWS_BILINEAR : SWS_AREA;
 }
 
-/* The planes of `fr` moved to source pixel (x0, y0). A chroma plane is subsampled,
-   so its column offset is halved. */
+/* The planes of `fr` moved to source pixel (x0, y0). A subsampled chroma plane is
+   half the width and half the height of the luma plane, so both its column and row
+   offsets are shifted. */
 static void frame_planes(const LibFFmpeg* ff, const AVFrame* fr, int x0, int y0,
                          uint8_t* src[4], int stride[4])
 {
     const AVPixFmtDescriptor* desc = ff->av_pix_fmt_desc_get((enum AVPixelFormat)fr->format);
-    int chroma = desc ? desc->log2_chroma_w : 0;
+    int chroma_w = desc ? desc->log2_chroma_w : 0;
+    int chroma_h = desc ? desc->log2_chroma_h : 0;
 
     for (int p = 0; p < 4; ++p) {
         if (!fr->data[p]) { src[p] = NULL; stride[p] = 0; continue; }
         int step = desc ? desc->comp[p].step : 1;
-        int col  = p == 0 ? x0 : (x0 >> chroma);
-        src[p]    = fr->data[p] + (size_t)y0 * (size_t)fr->linesize[p] + (size_t)col * (size_t)step;
+        int col  = p == 0 ? x0 : (x0 >> chroma_w);
+        int row  = p == 0 ? y0 : (y0 >> chroma_h);
+        src[p]    = fr->data[p] + (size_t)row * (size_t)fr->linesize[p] + (size_t)col * (size_t)step;
         stride[p] = fr->linesize[p];
     }
 }

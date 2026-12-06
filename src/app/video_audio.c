@@ -195,6 +195,7 @@ bool audio_sink_submit(AudioSink* sink, const short* pcm, int sample_count)
     app_assert(sample_count > 0);
     if (!sink->_open) return false;
 
+#ifndef WITHOUT_TESTS
     if (sink->_null_sink) {
         /* The stub sink records what the voice would have played: the samples at
            the sink's volume. */
@@ -210,6 +211,7 @@ bool audio_sink_submit(AudioSink* sink, const short* pcm, int sample_count)
         }
         return true;
     }
+#endif // !WITHOUT_TESTS
 
     short* copy = (short*)heap_alloc((size_t)sample_count * sizeof(short));
     if (!copy) { util_set_error("out of memory for the audio block"); return false; }

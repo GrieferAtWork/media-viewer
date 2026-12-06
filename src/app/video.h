@@ -61,7 +61,7 @@ const char*  video_error(const Video* video);      // [lock] why playback is not
 int          video_width(const Video* video);      // [lock] source frame size
 int          video_height(const Video* video);     // [lock] source frame size
 int          video_duration_ms(const Video* video);  // [lock] length of the file, 0 when the container reports none
-int          video_frame_delay_ms(const Video* video); // [lock] ms one frame is held for
+int          video_frame_delay_ms(const Video* video); // [lock] clock tick spacing: the frame interval rounded down
 bool         video_has_audio(const Video* video);  // [lock] an audio stream is being played
 bool         video_playing(const Video* video);    // [lock] the clock is running
 int          video_position_ms(const Video* video); // [lock] playback time inside the file

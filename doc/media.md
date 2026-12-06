@@ -167,7 +167,9 @@ invalidates it.
   colour changed; `sws_scale` writes the frame straight into the clipped media rect:
   the cached `_sws` context is built for the source crop lying
   behind that rect and the rect's size, output `AV_PIX_FMT_RGB32`, `SWS_POINT` for a
-  nearest kernel, `SWS_BILINEAR` when the media grows and `SWS_AREA` when it shrinks. The
+  nearest kernel, `SWS_BILINEAR` when the media grows and `SWS_AREA` when it shrinks.
+The crop's plane pointers are moved to its first pixel, a subsampled chroma plane by
+half the row and column offset. The
   media size the transform uses is the frame's `width`/`height`. No scene is cached and no
   refinement runs, so every paint of a video frame scales the visible rect.
 - **Sliding the viewport:** the media rect keeps its world position, so a pure pan moves

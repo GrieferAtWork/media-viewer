@@ -521,6 +521,87 @@ static void t13_11_area_background_tracks_view(Window* win)
     config_reset();
 }
 
+/* ------------- T13.12 a video panned above the top edge scales its visible rows */
+
+enum { kBandRows = 8 };   /* video_bands.mkv: three eight-row bands of flat grey */
+
+/* Index of the first pixel of the region that is not within `tol` of (r,g,b), -1 if
+   the whole region matches. */
+static int region_off_colour(const Frame* f, int x0, int y0, int x1, int y1,
+                             int r, int g, int b, int tol)
+{
+    for (int y = y0; y <= y1; ++y) {
+        for (int x = x0; x <= x1; ++x) {
+            int pr, pg, pb, pa;
+            if (!test_frame_px(f, x, y, &pr, &pg, &pb, &pa)) return -2;
+            if (abs(pr - r) > tol || abs(pg - g) > tol || abs(pb - b) > tol)
+                return y * (x1 - x0 + 1) + x;
+        }
+    }
+    return -1;
+}
+
+static void t13_12_pan_above_top_edge(Window* win)
+{
+    Video* video = video_scene_dry(win, "video_bands.mkv");
+    if (!video) return;
+    video_set_playing(video, false);
+
+    Media* item = render_media(window_render(win));
+    Transform* view = media_view(item);
+
+    /* At 100% the frame shows three flat stripes; the chroma of grey is neutral, so
+       each stripe is the band's own value give or take the yuv round trip. */
+    test_transform_set_mode(view, ZOOM_HUNDRED);
+    video_settle(win);
+
+    int x0, y0, x1, y1;
+    test_media_display_rect(item, &x0, &y0, &x1, &y1);
+
+    int bottom_band = kVideoH / kBandRows - 1;
+    int br, bg, bb;
+    fixture_band_colour(0, bottom_band, &br, &bg, &bb);
+
+    Frame* f = test_frame_capture(win, window_render(win));
+    int off = region_off_colour(f, x0, y0 + bottom_band * kBandRows, x1 - 1, y1 - 1, br, bg, bb, 2);
+    expect(off < 0, "the bottom band of the video is not its flat colour (pixel %d)", off);
+
+    /* The colour the app renders for that band, taken as the reference for the pans. */
+    int ar, ag, ab, aa;
+    if (test_frame_px(f, x0 + 1, y1 - 1, &ar, &ag, &ab, &aa)) { br = ar; bg = ag; bb = ab; }
+    test_frame_free(f);
+
+    /* 100x: the frame is far taller than the media area, so panning up moves its
+       top edge out of the area while only the bottom band stays visible. */
+    transform_zoom_ratio(view, 100, 1);
+
+    int views = 0;
+    for (int pan = 0; pan >= -120; --pan) {
+        transform_pan(view, 0, pan);
+        video_settle(win);
+
+        MediaRect rect;
+        transform_rect(view, &rect);
+        if (rect.y0 >= 0) continue;
+
+        /* Rows of the frame the composite reads: the bottom band only. */
+        int sy0 = (int)((long long)(0 - rect.y0) * kVideoH / rect.dh);
+        if (sy0 < bottom_band * kBandRows || sy0 >= kVideoH) continue;
+
+        test_media_display_rect(item, &x0, &y0, &x1, &y1);
+        if (x1 - x0 < 8 || y1 - y0 < 8) continue;
+
+        f = test_frame_capture(win, window_render(win));
+        off = region_off_colour(f, x0, y0, x1 - 1, y1 - 1, br, bg, bb, 2);
+        expect(off < 0, "the frame panned up past the top edge (first source row %d) "
+                        "shows the wrong colour at pixel %d", sy0, off);
+        test_frame_free(f);
+        ++views;
+    }
+
+    expect(views >= 3, "the sweep clipped the top edge in only %d views", views);
+}
+
 const Test phase13_video_tests[] = {
     INTEGRATION_TEST("T13.1",  "FFmpeg is bound on the first video only",     t13_1_lazy_dll),
     INTEGRATION_TEST("T13.2",  "decoded frames carry the fixture's colours",  t13_2_frame_pixels),
@@ -533,5 +614,6 @@ const Test phase13_video_tests[] = {
     INTEGRATION_TEST("T13.9",  "pausing deletes the clock",                   t13_9_clock_deleted_on_pause),
     INTEGRATION_TEST("T13.10", "volume exists only with audio",               t13_10_volume_only_with_audio),
     INTEGRATION_TEST("T13.11", "the area background follows the view, not the frames", t13_11_area_background_tracks_view),
+    INTEGRATION_TEST("T13.12", "a video panned above the top edge scales only its visible rows", t13_12_pan_above_top_edge),
     TEST_TABLE_END
 };
