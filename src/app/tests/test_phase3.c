@@ -81,7 +81,8 @@ static void t3_1_magic_table(void)
     static const unsigned char pgm_head[]  = { 'P','5','\n','8',' ','8','\n','2','5','5','\n' };
     static const unsigned char mp4_head[]  = { 0,0,0,0x10,'f','t','y','p','i','s','o','m' };
     static const unsigned char mov_head[]  = { 0,0,0,0x18,'f','t','y','p','m','o','v',' ' };
-    static const unsigned char mkv_head[]  = { 0x1A,0x45,0xDF,0xA4, 0,0,0,0 };
+    static const unsigned char mkv_head[]  = { 0x1A,0x45,0xDF,0xA3, 0x84,0x42,0x82,0x84,
+                                               'm','a','t','r','o','s','k','a' };
     static const unsigned char avi_head[]  = { 'R','I','F','F', 0x20,0,0,0, 'A','V','I',' ' };
     static const unsigned char flv_head[]  = { 'F','L','V', 1,0, 0,0,0x40 };
     static const char         txt_head[]   = "The quick brown fox jumps\n";

@@ -47,7 +47,7 @@ no magic, so it must never override a real extension.
 | `FF D8 FF` | jpg | |
 | `GIF87a` / `GIF89a` | gif | |
 | `8BPS` | psd | |
-| `1A 45 DF A4` | mkv | |
+| `1A 45 DF A3` | mkv | EBML top-level tag; complete when the header carries its size and `DocType` (16 bytes) |
 | `ftyp` at offset 4 | mp4 | also covers `.mov` |
 | `RIFF` + `AVI ` at offset 8 | avi | |
 | `FLV` | flv | |

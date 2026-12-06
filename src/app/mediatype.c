@@ -257,8 +257,10 @@ HeaderProbe mediatype_probe_header(const unsigned char* head, size_t head_len)
         if (head_has(head, head_len, 0, "8BPS"))
             return probe_result(FMT_PSD, head_len >= 26, "magic '8BPS'");
 
-        if (head_has_n(head, head_len, 0, (const unsigned char*)"\x1A\x45\xDF\xA4", 4))
-            return probe_result(FMT_MKV, head_len >= 4, "Matroska signature 1A 45 DF A4");
+        /* EBML top-level tag. The DocType follows immediately in every real
+           Matroska/WebM file, but four bytes are enough to name the family. */
+        if (head_has_n(head, head_len, 0, (const unsigned char*)"\x1A\x45\xDF\xA3", 4))
+            return probe_result(FMT_MKV, head_len >= 16, "EBML tag 1A 45 DF A3");
 
         if (head_has(head, head_len, 4, "ftyp"))
             return probe_result(FMT_MP4, head_len >= 12, "ISO box 'ftyp' at offset 4");
