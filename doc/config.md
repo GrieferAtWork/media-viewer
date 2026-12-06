@@ -17,7 +17,10 @@ window is not recreated.
 One critical section guards the config. Every write path (`config_set*()`,
 `config_note_*()`, `config_reset()`, `config_load*()`, `config_save()`) takes it,
 directly or through `config_set_int()`, so a write is atomic and the derived rules
-in `normalize()` can never be observed half-applied.
+in `normalize()` can never be observed half-applied. Entry points that take the
+lock themselves are marked `[lock]` in `src/app/config.h` and `src/app/config.c`;
+the ones without the mark either read only the static key table or expect the
+caller to hold the lock.
 
 `config()` returns a pointer to the shared struct. Only the UI/main thread ever
 calls a setter, so UI code reads `config()` directly, without the lock. The image

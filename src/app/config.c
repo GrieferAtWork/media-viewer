@@ -182,6 +182,7 @@ static bool is_position_key(const KeyDef* k)
 
 static void trim(char* s);   /* defined with the file parser */
 
+/* Appends one warning. The caller holds the config lock. */
 static void add_warning(const char* fmt, ...)
 {
     va_list ap;
@@ -200,7 +201,7 @@ static void add_warning(const char* fmt, ...)
     g_warnings[g_warning_count++] = msg;
 }
 
-int test_config_warning_count(void)
+int test_config_warning_count(void)   // [lock]
 {
     config_lock();
     int n = g_warning_count;
@@ -208,7 +209,7 @@ int test_config_warning_count(void)
     return n;
 }
 
-const char* test_config_warning(int i)
+const char* test_config_warning(int i)   // [lock]
 {
     config_lock();
     const char* msg = (i < 0 || i >= g_warning_count) ? "" : g_warnings[i];
@@ -216,14 +217,15 @@ const char* test_config_warning(int i)
     return msg;
 }
 
-void config_clear_warnings(void)
+void config_clear_warnings(void)   // [lock]
 {
     config_lock();
     for (int i = 0; i < g_warning_count; ++i) free(g_warnings[i]);
     g_warning_count = 0;
     config_unlock();
 }
-/* Canonical .ini text of a key's current value. Heap allocated; the caller frees. */
+/* Canonical .ini text of a key's current value. Heap allocated; the caller frees.
+   The caller holds the config lock. */
 static char* key_text(const KeyDef* k)
 {
     const void* p = (const char*)&g_config + k->offset;
@@ -326,7 +328,8 @@ static bool parse_colour(const char* s, unsigned char rgb[3])
    every path (file load, UI setter) ends up in the same state. It runs once
    over the whole config, never per key: a rule like "bar-height is at least
    button-height + 2 * bar-pad" cannot be judged while the file is still being
-   read, or the order of the lines decides the result. */
+   read, or the order of the lines decides the result. The caller holds the
+   config lock. */
 static void normalize(void)
 {
     if (g_config.media_bg_alias) {
@@ -351,7 +354,8 @@ static void normalize(void)
     }
 }
 
-/* Records a warning about rejected text, naming the value that stays in effect. */
+/* Records a warning about rejected text, naming the value that stays in effect.
+   The caller holds the config lock. */
 static void warn_keep(const KeyDef* k, int line, const char* fmt, ...)
 {
     va_list ap;
@@ -368,7 +372,8 @@ static void warn_keep(const KeyDef* k, int line, const char* fmt, ...)
 
 /* Validate and store one key. Returns false when the text is unusable (the
    old value is kept) after recording a warning. `derive` runs normalize()
-   afterwards; the .ini parser defers it until the whole file has been read. */
+   afterwards; the .ini parser defers it until the whole file has been read. The
+   caller holds the config lock. */
 static bool apply_value(const KeyDef* k, const char* text, int line, bool derive)
 {
     const void* p = (char*)&g_config + k->offset;
@@ -511,7 +516,7 @@ static bool apply_value(const KeyDef* k, const char* text, int line, bool derive
 
 /* ----------------------------------------------------------- public setters */
 
-bool config_set(const char* key, const char* value)
+bool config_set(const char* key, const char* value)   // [lock]
 {
     config_lock();
     const KeyDef* k = find_key(key);
@@ -527,18 +532,18 @@ bool config_set(const char* key, const char* value)
 
 /* Text is the only input path: a typed setter formats to canonical text and
    goes through the same validation as the .ini parser. */
-static bool set_from_formatted(const char* key, char* text)
+static bool set_from_formatted(const char* key, char* text)   // [lock]
 {
     bool ok = config_set(key, text);
     free(text);
     return ok;
 }
 
-bool config_set_int(const char* key, long long v)     { return set_from_formatted(key, heap_format("%lld", v)); }
-bool test_config_set_bool(const char* key, bool v)         { return set_from_formatted(key, heap_format("%s", v ? "true" : "false")); }
-bool test_config_set_double(const char* key, double v)     { return set_from_formatted(key, heap_format("%g", v)); }
+bool config_set_int(const char* key, long long v)     { return set_from_formatted(key, heap_format("%lld", v)); }        // [lock]
+bool test_config_set_bool(const char* key, bool v)         { return set_from_formatted(key, heap_format("%s", v ? "true" : "false")); }   // [lock]
+bool test_config_set_double(const char* key, double v)     { return set_from_formatted(key, heap_format("%g", v)); }    // [lock]
 
-bool test_config_set_colour(const char* key, int r, int g, int b)
+bool test_config_set_colour(const char* key, int r, int g, int b)   // [lock]
 {
     if (r < 0 || r > 255 || g < 0 || g > 255 || b < 0 || b > 255) {
         config_lock();
@@ -550,7 +555,7 @@ bool test_config_set_colour(const char* key, int r, int g, int b)
 }
 
 /* Canonical .ini text of a key's current value. Caller frees. */
-char* test_config_value_text(const char* key)
+char* test_config_value_text(const char* key)   // [lock]
 {
     config_lock();
     const KeyDef* k = find_key(key);
@@ -559,13 +564,14 @@ char* test_config_value_text(const char* key)
     return text;
 }
 
+/* The key table is static: no lock needed. */
 const char* test_config_default_text(const char* key)
 {
     const KeyDef* k = find_key(key);
     return k ? k->def : "";
 }
 
-int test_config_binding_count(Command cmd)
+int test_config_binding_count(Command cmd)   // [lock]
 {
     if (cmd <= 0 || cmd >= CMD_COUNT) return 0;
     config_lock();
@@ -575,7 +581,7 @@ int test_config_binding_count(Command cmd)
 }
 
 /* The index-th trigger of a command, or NULL when there is none. */
-const Binding* test_config_binding(Command cmd, int index)
+const Binding* test_config_binding(Command cmd, int index)   // [lock]
 {
     if (cmd <= 0 || cmd >= CMD_COUNT || index < 0) return NULL;
     config_lock();
@@ -585,15 +591,15 @@ const Binding* test_config_binding(Command cmd, int index)
     return b;
 }
 
-int test_config_key_count(void) { return KEY_COUNT; }
+int test_config_key_count(void) { return KEY_COUNT; }   /* static key table: no lock */
 
-bool test_config_key_exists(const char* key) { return find_key(key) != NULL; }
+bool test_config_key_exists(const char* key) { return find_key(key) != NULL; }   /* static key table: no lock */
 
 /* ---------------------------------------------------------- defaults / file */
 
 const Config* config(void) { return &g_config; }
 
-void config_reset(void)
+void config_reset(void)   // [lock]
 {
     config_lock();
     config_clear_warnings();
@@ -606,6 +612,7 @@ void config_reset(void)
     config_unlock();
 }
 
+/* The .ini path is a plain global, not part of the config model: no lock. */
 void config_set_path(const char* path)
 {
     if (!path) return;
@@ -623,7 +630,7 @@ const char* config_path(void)
     return g_path;
 }
 
-bool config_save(void)
+bool config_save(void)   // [lock]
 {
     config_lock();
     if (!g_dirty) { config_unlock(); return false; }
@@ -643,7 +650,7 @@ bool config_save(void)
     return true;
 }
 
-bool test_config_dirty(void)
+bool test_config_dirty(void)   // [lock]
 {
     config_lock();
     bool dirty = g_dirty;
@@ -651,7 +658,7 @@ bool test_config_dirty(void)
     return dirty;
 }
 
-char* config_serialize(void)
+char* config_serialize(void)   // [lock]
 {
     config_lock();
     Buf b;
@@ -690,7 +697,7 @@ static void trim(char* s)
     s[len] = '\0';
 }
 
-bool config_load_file(const char* path)
+bool config_load_file(const char* path)   // [lock]
 {
     config_lock();
     config_reset();
@@ -775,33 +782,36 @@ bool config_load_file(const char* path)
     return true;
 }
 
-bool config_load(void)
+bool config_load(void)   // [lock]
 {
     return config_load_file(config_path());
 }
 
-void config_note_window_position(int x, int y)
+void config_note_window_position(int x, int y)   // [lock]
 {
-    if (!g_config.remember_position) return;
-
     config_lock();
-    /* Set the flag before the values: a real position may be exactly the
-       placeholder coordinates (-1,-1), which apply_value() alone cannot tell
-       apart from "no position". */
-    g_config.window_position_known = true;
-    config_set_int("window-x", x);
-    config_set_int("window-y", y);
+    if (g_config.remember_position) {
+        /* Set the flag before the values: a real position may be exactly the
+           placeholder coordinates (-1,-1), which apply_value() alone cannot tell
+           apart from "no position". */
+        g_config.window_position_known = true;
+        config_set_int("window-x", x);
+        config_set_int("window-y", y);
+    }
     config_unlock();
 }
 
-void config_note_window_size(int logical_w, int logical_h)
+void config_note_window_size(int logical_w, int logical_h)   // [lock]
 {
-    if (!g_config.remember_position) return;
-    config_set_int("window-width", logical_w);
-    config_set_int("window-height", logical_h);
+    config_lock();
+    if (g_config.remember_position) {
+        config_set_int("window-width", logical_w);
+        config_set_int("window-height", logical_h);
+    }
+    config_unlock();
 }
 
-bool config_window_position_known(void)
+bool config_window_position_known(void)   // [lock]
 {
     config_lock();
     bool known = g_config.window_position_known;
@@ -809,6 +819,7 @@ bool config_window_position_known(void)
     return known;
 }
 
+/* Teardown: nothing uses the model afterwards, so no lock is taken. */
 void config_shutdown(void)
 {
     config_clear_warnings();
