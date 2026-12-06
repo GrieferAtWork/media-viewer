@@ -171,7 +171,7 @@ test that crashes is not caught by the harness: the exception unwinds to the
 Before every test `test_reset_state()` (`test_core.c`) puts the whole application
 back to its starting state: the pipeline and everything it holds is destroyed
 (unit, backdrops, their decodes, playback and its clock, the text pane), the
-view order emptied, the config reset to the documented defaults, `default-zoom`
+worker pool is emptied (`loader_pool_clear()`), the view order emptied, the config reset to the documented defaults, `default-zoom`
 pinned to `100`, the transform reset to that zoom with no pan, the touchpad
 gesture cleared, fullscreen turned off, the window sized to the config's logical
 size and the status text set to the placeholder. A test therefore starts from a

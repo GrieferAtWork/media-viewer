@@ -23,8 +23,10 @@
    when the pool is empty - and keeps it for its whole lifetime. When the
    LoaderThread is finalised the worker is handed back to the pool; if the pool
    is already full it is told to exit, joined, and its handle closed. The pool
-   holds only workers that are not in use; loader_pool_clear() empties it at
-   process exit.
+   holds only workers that are not in use. A parked worker waits for the next
+   claim for loader-thread-worker-timeout-ms, then leaves the pool and ends; a
+   claim that arrives while it is leaving is still served. loader_pool_clear()
+   empties the pool at process exit and between self-tests.
 
    The worker decodes the file, publishes a stage - an embedded preview, the
    finished media, or the reason it failed - and nudges the UI thread to harvest
@@ -135,6 +137,8 @@ void loader_thread_fini(LoaderThread* loader);
 void loader_pool_clear(void);
 
 DWORD test_loader_thread_id(LoaderThread* loader);             // [lock]  its worker thread id, 0 while down
+int  test_loader_pool_count(void);                             // [lock]  how many workers are parked
+bool test_loader_wait_pool_empty(int timeout_ms);              // [lock]  false: one is still parked
 
 /* Wake the worker so it runs its playback pump. Nothing else decodes a frame. */
 void loader_wake(LoaderThread* loader);                         // [lock]

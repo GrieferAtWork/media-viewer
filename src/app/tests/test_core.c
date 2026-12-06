@@ -9,6 +9,7 @@
 #include "../config.h"
 #include "../input.h"
 #include "../media.h"
+#include "../loaderthread.h"
 #include "../media_overlay.h"
 #include "../split.h"
 #include "../transform.h"
@@ -25,6 +26,7 @@
 #include "test_phase4.h"
 #include "test_phase4_5.h"
 #include "test_phase5.h"
+#include "test_phase5_pool.h"
 #include "test_phase6.h"
 #include "test_phase6_render.h"
 #include "test_phase6_refine.h"
@@ -58,6 +60,7 @@ static const struct { int phase; const Test* tests; } g_tables[] = {
     { 4, phase4_tests },
     { 4, phase4_5_tests },
     { 5, phase5_tests },
+    { 5, phase5_pool_tests },
     { 6, phase6_tests },
     { 6, phase6_render_tests },
     { 6, phase6_refine_tests },
@@ -363,6 +366,7 @@ int test_ink_extent(const Frame* f, int y0, int y1, int* left, int* right)
 static void test_reset_state(void)
 {
     render_clear_display();               /* no item, no unit, no playback, no pane, no caches */
+    loader_pool_clear();                  /* no worker thread is parked                      */
     test_vo_clear(window_view_order());                  /* no view order, no cursor                   */
     config_reset();                   /* the documented defaults                    */
     config_set("default-zoom", "100");

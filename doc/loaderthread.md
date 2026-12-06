@@ -23,18 +23,24 @@ holds only workers that are **not in use**:
 |---|---|
 | `loader_thread_init` | a parked worker is popped from the pool and claimed; when the pool is empty a new thread is created. The worker belongs to that `LoaderThread` for its whole lifetime |
 | `loader_thread_fini` | the worker is handed back: it parks in the pool when there is room, otherwise it is told to exit, joined and its handles closed |
-| `loader_pool_clear()` | every parked worker exits, is joined and freed; called at process exit (`main.c`'s `shutdown_all`) |
+| idle | a parked worker waits for the next claim for `loader-thread-worker-timeout-ms` (30000). When that passes it removes itself from the pool - a claim that arrived while it was leaving is served instead - closes its own handles and ends |
+| `loader_pool_clear()` | every parked worker exits, is joined and freed; called at process exit (`main.c`'s `shutdown_all`) and by the self-test harness before each test |
 
 A worker is a `LoaderWorker` (`_thread`, `_claim` - an auto-reset event -, the
 `LoaderThread` it was claimed for, and an exit flag). `worker_loop` waits on
 `_claim`, runs `loader_thread_body` for the claimed loader, and then waits again -
-parked until the next claim or the exit flag.
+parked until the next claim, the exit flag or the idle timeout.
+
+Claiming, parking and retiring all happen under `g_pool_lock`, so "in the pool"
+is the whole story of who is idle: a worker is claimed exactly when it is out of
+the pool.
 
 | entry point | returns |
 |---|---|
 | `loader_thread_init(loader, media, window, path)` / `loader_thread_fini(loader)` | prepare the object, its events and its worker, and start the decode of `path` (false plus a last-error message when the events or the thread cannot be created) / stop the worker, release what the object holds, never the object |
 | `loader_pool_clear()` | empty the pool |
 | `test_loader_thread_id(loader)` | that loader's thread id, 0 while it is down |
+| `test_loader_pool_count()` / `test_loader_wait_pool_empty(timeout_ms)` | how many workers are parked / wait until none is |
 | `loader_abandon(loader)` | the item this loader decodes is no longer the one on screen: the decode stops at its next unit of work and publishes nothing; the worker stays up for playback |
 | `loader_wake(loader)` | wake the worker so it runs its pump |
 | `loader_nudge_frames(loader)` | post the frame nudge to the window |

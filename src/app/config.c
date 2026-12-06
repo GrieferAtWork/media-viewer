@@ -96,6 +96,7 @@ static const KeyDef g_keys[] = {
     {"preload-prev",          K_BOOL,   "false",   OFF(preload_prev),     0, 0,     false, false, {NULL}, 0},
     {"preload-next",          K_BOOL,   "true",    OFF(preload_next),     0, 0,     false, false, {NULL}, 0},
     {"stream-animations",     K_BOOL,   "true",    OFF(stream_animations),0, 0,     false, false, {NULL}, 0},
+    {"loader-thread-worker-timeout-ms", K_INT, "30000", OFF(loader_worker_timeout_ms), 1, 3600000, true, true, {NULL}, 0},
     {"reopen-after-restart",  K_BOOL,   "true",    OFF(reopen_after_restart), 0, 0, false, false, {NULL}, 0},
     {"touchpad-enabled",      K_BOOL,   "true",    OFF(touchpad_enabled),   0, 0,     false, false, {NULL}, 0},
     {"touchpad-scale-x",      K_FLOAT,  "1500",    OFF(touchpad_scale_x),  0.0, 100000.0, true, true, {NULL}, 0},

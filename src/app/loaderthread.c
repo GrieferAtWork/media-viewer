@@ -14,17 +14,20 @@
 /* ---------------------------------------------------------------- the pool
    A worker is a thread plus the events that drive it. It sits in the pool while
    no LoaderThread runs on it; claiming it attaches a loader and wakes it. The
-   pool never holds a worker that is in use. */
+   pool never holds a worker that is in use, and a parked worker that gets no
+   claim within loader-thread-worker-timeout-ms takes itself out of the pool and
+   ends. */
 struct LoaderWorker {
-    HANDLE            _thread;   /* [1..1] the OS thread                              */
-    HANDLE            _claim;    /* [1..1] auto-reset: a loader is attached           */
-    LoaderThread*     _loader;   /* [1..1] the loader this thread runs                */
-    bool              _quit;     /* leave the loop instead of parking back in the pool */
+    HANDLE            _thread;   /* [1..1] [owned] the OS thread                             */
+    HANDLE            _claim;    /* [1..1] [owned] auto-reset: a loader is attached          */
+    LoaderThread*     _loader;   /* [1..1] the loader this thread runs                       */
+    bool              _quit;     /* the joining thread wants this one to end, not to park   */
 };
 
-static LoaderWorker* g_pool[LOADER_WORKER_POOL];  /* parked workers        */
-static int           g_pool_count = 0;            /* how many are parked   */
+static LoaderWorker* g_pool[LOADER_WORKER_POOL];  /* [0..LOADER_WORKER_POOL] [lock(g_pool_lock)] parked workers */
+static int           g_pool_count = 0;            /* [lock(g_pool_lock)] how many are parked */
 static SRWLOCK       g_pool_lock  = SRWLOCK_INIT;
+static HANDLE        g_pool_empty;                /* [0..1] [owned] manual reset: no worker parked */
 
 static void loader_thread_body(LoaderThread* loader);
 
@@ -132,6 +135,38 @@ bool loader_take_stage(LoaderThread* loader, MediaStage* out)   // [lock]
 
 /* ----------------------------------------------------------- the worker pool */
 
+/* The "no worker is parked" handle, created on first use (under the pool lock). */
+static HANDLE pool_empty_event(void)
+{
+    if (!g_pool_empty) g_pool_empty = CreateEvent(NULL, TRUE, TRUE, NULL);
+    return g_pool_empty;
+}
+
+/* Keep that handle in step with the pool; call with g_pool_lock held. */
+static void pool_note(void)
+{
+    HANDLE e = pool_empty_event();
+    if (e) (g_pool_count == 0) ? SetEvent(e) : ResetEvent(e);
+}
+
+/* Take a parked worker out of the pool and attach a loader to it. The claim
+   happens under the pool lock: a worker that is not in the pool is claimed. */
+static void worker_claim_locked(LoaderWorker* w, LoaderThread* loader)
+{
+    w->_loader = loader;
+    SetEvent(w->_claim);
+}
+
+/* How long a parked worker waits for the next claim. */
+static DWORD worker_idle_ms(void)
+{
+    long long ms;
+    config_lock();
+    ms = config()->loader_worker_timeout_ms;
+    config_unlock();
+    return (DWORD)ms;
+}
+
 static void worker_park_or_exit(LoaderWorker* w)
 {
     bool parked;
@@ -143,6 +178,7 @@ static void worker_park_or_exit(LoaderWorker* w)
     } else {
         parked = false;
     }
+    pool_note();
     ReleaseSRWLockExclusive(&g_pool_lock);
 
     if (parked) return;   /* the thread waits on _claim for the next loader */
@@ -155,22 +191,38 @@ static void worker_park_or_exit(LoaderWorker* w)
     free(w);
 }
 
-/* Attach a loader to a parked worker and wake it. */
-static void worker_claim(LoaderWorker* w, LoaderThread* loader)
+/* An idle parked worker takes itself out of the pool. false: the pool is being
+   cleared (its owner joins it) or a loader claimed it while it was timing out. */
+static bool worker_retire(LoaderWorker* w)
 {
-    w->_loader = loader;
-    SetEvent(w->_claim);
+    int at = -1;
+
+    AcquireSRWLockExclusive(&g_pool_lock);
+    if (!w->_quit) {
+        for (int i = 0; i < g_pool_count; ++i) if (g_pool[i] == w) { at = i; break; }
+        if (at >= 0) g_pool[at] = g_pool[--g_pool_count];
+        pool_note();
+    }
+    ReleaseSRWLockExclusive(&g_pool_lock);
+    return at >= 0;
 }
 
-/* A worker thread: wait to be claimed, run that loader, then park or exit. */
+/* A worker thread: wait to be claimed, run that loader, then park or exit. A
+   parked worker that gets no claim within the idle timeout ends on its own. */
 static DWORD WINAPI worker_loop(LPVOID arg)
 {
     LoaderWorker* w = (LoaderWorker*)arg;
 
     for (;;) {
-        WaitForSingleObject(w->_claim, INFINITE);
-        if (w->_quit) break;
-        loader_thread_body(w->_loader);
+        if (WaitForSingleObject(w->_claim, worker_idle_ms()) == WAIT_OBJECT_0) {
+            if (w->_quit) break;              /* the pool owner joins and frees it */
+            loader_thread_body(w->_loader);
+        } else if (worker_retire(w)) {
+            CloseHandle(w->_claim);
+            CloseHandle(w->_thread);
+            free(w);
+            break;
+        }
     }
 
     util_thread_shutdown();   /* this thread's last-error slot */
@@ -184,10 +236,14 @@ static LoaderWorker* worker_take(LoaderThread* loader)
     LoaderWorker* w = NULL;
 
     AcquireSRWLockExclusive(&g_pool_lock);
-    if (g_pool_count > 0) w = g_pool[--g_pool_count];
+    if (g_pool_count > 0) {
+        w = g_pool[--g_pool_count];
+        worker_claim_locked(w, loader);
+        pool_note();
+    }
     ReleaseSRWLockExclusive(&g_pool_lock);
 
-    if (w) { worker_claim(w, loader); return w; }
+    if (w) return w;
 
     w = (LoaderWorker*)heap_alloc_zero(sizeof(LoaderWorker));
     if (!w) { util_set_error("worker_take: out of memory"); return NULL; }
@@ -222,8 +278,9 @@ void loader_pool_clear(void)
 
     AcquireSRWLockExclusive(&g_pool_lock);
     n = g_pool_count;
-    for (int i = 0; i < n; ++i) idle[i] = g_pool[i];
+    memcpy(idle, g_pool, (size_t)n * sizeof(LoaderWorker*));
     g_pool_count = 0;
+    pool_note();
     ReleaseSRWLockExclusive(&g_pool_lock);
 
     for (int i = 0; i < n; ++i) {
@@ -235,6 +292,32 @@ void loader_pool_clear(void)
         CloseHandle(w->_claim);
         free(w);
     }
+}
+
+int test_loader_pool_count(void)                                      // [lock]
+{
+    int n;
+    AcquireSRWLockExclusive(&g_pool_lock);
+    n = g_pool_count;
+    ReleaseSRWLockExclusive(&g_pool_lock);
+    return n;
+}
+
+/* Wait until no parked worker is left: an idle one leaves the pool when its
+   claim does not arrive within loader-thread-worker-timeout-ms. */
+bool test_loader_wait_pool_empty(int timeout_ms)                     // [lock]
+{
+    HANDLE event;
+
+    AcquireSRWLockExclusive(&g_pool_lock);
+    if (g_pool_count == 0) {
+        ReleaseSRWLockExclusive(&g_pool_lock);
+        return true;
+    }
+    event = pool_empty_event();
+    ReleaseSRWLockExclusive(&g_pool_lock);
+
+    return event && WaitForSingleObject(event, (DWORD)timeout_ms) == WAIT_OBJECT_0;
 }
 
 /* ----------------------------------------------------------- decode state */

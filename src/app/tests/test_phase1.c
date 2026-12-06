@@ -110,6 +110,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"preload-prev",          "false"},
     {"preload-next",          "true"},
     {"stream-animations",     "true"},
+    {"loader-thread-worker-timeout-ms", "30000"},
     {"reopen-after-restart",  "true"},
     {"touchpad-enabled",      "true"},
     {"touchpad-scale-x",      "1500"},

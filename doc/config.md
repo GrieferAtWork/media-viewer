@@ -103,6 +103,7 @@ with a warning.
 | `pan-beyond-edges` | true | bool | reject |
 | `preload-prev` / `preload-next` | false / true | bool | reject |
 | `stream-animations` | true | bool | reject |
+| `loader-thread-worker-timeout-ms` | 30000 | 1..3600000 | clamp |
 | `reopen-after-restart` | true | bool | reject |
 | `touchpad-enabled` | true | bool | reject |
 | `touchpad-scale-x` / `touchpad-scale-y` | 1500 / 1500 | 0.0..100000.0 | clamp |
