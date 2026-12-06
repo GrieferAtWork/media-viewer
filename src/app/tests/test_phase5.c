@@ -295,10 +295,12 @@ static void t5_2_loading_overlay(void)
     int left, top, right, bottom, bright;
     int ink = ink_box(f, area, &left, &top, &right, &bottom, &bright);
     expect(ink > 0, "no overlay was drawn: the media area is empty");
-    expect(left >= tx - 1 && right <= tx + tw,
+    /* The shadow sits one pixel down and right of the glyphs, so the ink may
+       reach one column and one row past the text box. */
+    expect(left >= tx - 1 && right <= tx + tw + 1,
            "the overlay ink spans columns %d..%d; the text box is %d..%d",
            left, right, tx, tx + tw - 1);
-    expect(top >= ty - 1 && bottom < ty + th,
+    expect(top >= ty - 1 && bottom <= ty + th + 1,
            "the overlay ink spans rows %d..%d; the text box is %d..%d",
            top, bottom, ty, ty + th - 1);
     expect(right - left + 1 >= tw / 2, "the ink is %d px wide, too narrow for \"%s\"",
@@ -770,7 +772,8 @@ static void t5_11_overlay_comes_and_goes_by_nudge(void)
     int tx, ty, tw, th;
     expect(overlay_text_box(f->w, area, &tx, &ty, &tw, &th),
            "the overlay text cannot be measured");
-    expect(left >= tx - 1 && right <= tx + tw && top >= ty - 1 && bottom < ty + th,
+    expect(left >= tx - 1 && right <= tx + tw + 1 &&
+           top >= ty - 1 && bottom <= ty + th + 1,
            "the ink spans columns %d..%d rows %d..%d; the centred \"Loading...\" cell "
            "is %d..%d, %d..%d", left, right, top, bottom, tx, tx + tw - 1, ty, ty + th - 1);
 
@@ -848,7 +851,8 @@ static void t5_12_overlay_over_previous_media(void)
     int tx, ty, tw, th;
     expect(overlay_text_box(f->w, area, &tx, &ty, &tw, &th),
            "the overlay text cannot be measured");
-    expect(left >= tx - 1 && right <= tx + tw && top >= ty - 1 && bottom < ty + th,
+    expect(left >= tx - 1 && right <= tx + tw + 1 &&
+           top >= ty - 1 && bottom <= ty + th + 1,
            "the ink spans columns %d..%d rows %d..%d; the centred \"Loading...\" cell "
            "is %d..%d, %d..%d", left, right, top, bottom, tx, tx + tw - 1, ty, ty + th - 1);
 
@@ -919,6 +923,73 @@ static void t5_13_request_records_are_freed(void)
     free(path);
 }
 
+/* T5.14 overlay_shadow: the overlay's glyphs carry a shadow whose ink stands
+   away from the text colour. Setting the display background to the text colour
+   makes the glyphs themselves invisible, so the only ink in the area is the
+   shadow - one pixel down and right of the text box. */
+static void t5_14_overlay_shadow(void)
+{
+    config_reset();
+    test_config_set_colour("text-color", 120, 120, 120);
+    test_config_set_colour("display-background", 120, 120, 120);
+
+    const Config* c = config();
+    int sr, sg, sb;
+    media_overlay_shadow_rgb(&sr, &sg, &sb);
+    int text_lum   = (c->text_fg[0] * 299 + c->text_fg[1] * 587 + c->text_fg[2] * 114) / 1000;
+    int shadow_lum = (sr * 299 + sg * 587 + sb * 114) / 1000;
+    expect(abs(text_lum - shadow_lum) >= 128,
+           "the shadow ink %d,%d,%d does not contrast the text colour %d,%d,%d",
+           sr, sg, sb, c->text_fg[0], c->text_fg[1], c->text_fg[2]);
+
+    char* path = fixture_path("huge.ppm");        /* 8000x2000: far past 10 ms */
+    Frame* scene = empty_scene(800, 600);
+    Request* id = media_load_request(path);
+
+    expect(id != NULL, "the request for huge.ppm was not queued");
+    expect(test_loader_wait_overlay(id, 2000),
+           "the 8000x2000 decode never passed the %d ms mark", LOADER_OVERLAY_MS);
+
+    ui_invalidate();
+    Frame* f = test_frame_capture();
+    int area = media_area_bottom();
+
+    int tx, ty, tw, th;
+    expect(overlay_text_box(f->w, area, &tx, &ty, &tw, &th),
+           "the overlay text cannot be measured");
+
+    int left, top, right, bottom, bright;
+    int ink = ink_box(f, area, &left, &top, &right, &bottom, &bright);
+    expect(ink > 0, "no shadow ink: the area holds only the background");
+    expect(left >= tx + 1 && top >= ty + 1,
+          "the ink starts at %d,%d; a shadow offset by one pixel cannot start "
+          "before %d,%d", left, top, tx + 1, ty + 1);
+    expect(right <= tx + tw && bottom <= ty + th,
+           "the ink spans %d..%d, %d..%d; the shadow box is %d..%d, %d..%d",
+           left, right, top, bottom, tx, tx + tw, ty, ty + th);
+    expect(right - left + 1 >= tw / 2, "the ink is %d px wide, too narrow for \"%s\"",
+           right - left + 1, "Loading...");
+    expect(bright >= (sr + sg + sb) * 3 / 4,
+           "the shadow ink peaks at %d, not near %d,%d,%d", bright, sr, sg, sb);
+
+    test_frame_free(f);
+    expect(test_loader_wait_terminal(id, 4000), "the 8000x2000 decode never finished");
+    expect(!loader_overlay_armed(), "the overlay is still armed once the media is loaded");
+    ui_invalidate();
+    f = test_frame_capture();
+    int cl, ct, cr, cb, lum;
+    ink = ink_box(f, area, &cl, &ct, &cr, &cb, &lum);
+    expect(ink > 0 && cl <= left - 1 && ct <= top - 1,
+           "the media did not replace the overlay: ink still spans %d..%d, %d..%d",
+           left, right, top, bottom);
+    test_frame_free(f);
+
+    media_clear();
+    test_close_scene(scene);
+    free(path);
+    config_reset();
+}
+
 const Test phase5_tests[] = {
     { "T5.1", "thumbnail_first", t5_1_thumbnail_first },
     { "T5.2", "loading_overlay", t5_2_loading_overlay },
@@ -933,5 +1004,6 @@ const Test phase5_tests[] = {
     { "T5.11", "overlay_by_nudge", t5_11_overlay_comes_and_goes_by_nudge },
     { "T5.12", "overlay_over_previous_media", t5_12_overlay_over_previous_media },
     { "T5.13", "request_records_are_freed", t5_13_request_records_are_freed },
+    { "T5.14", "overlay_shadow", t5_14_overlay_shadow },
     { NULL, NULL, NULL },   /* end of table */
 };

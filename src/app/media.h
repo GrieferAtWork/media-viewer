@@ -116,6 +116,10 @@ bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
 /* Forgets the composited scene: a new composite buffer holds none. */
 void media_scene_reset(void);
 
+/* The RGB of the ink the "Loading..." overlay's shadow is drawn in: black when
+   the configured text colour is light, white when it is dark. */
+void media_overlay_shadow_rgb(int* r, int* g, int* b);
+
 /* The exact linear downsample that the composite deliberately left undone.
    media_refine_range() reports the visible rect still outstanding (true when there
    is any); media_refine_row() computes one of its rows into `bits` (row `row_w`

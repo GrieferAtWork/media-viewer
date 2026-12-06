@@ -40,7 +40,7 @@ byte is 0xFF: rounding and truncating always differ (T4.9).
 | `media100x50.ppm` | 100x50, seed 13 | hand-written P6 | T6.1, T6.2, T6.5, T6.13, T6.14, T6.15, T6.20, T6.21 |
 | `media1200x600.ppm` | 1200x600, seed 9 | hand-written P6 | T6.22 |
 | `clear8.png` | 8x8 RGBA, seed-1 colour, alpha 0 everywhere | libpng | T6.12, T6.18 |
-| `huge.ppm` | 8000x2000, seed 9 | hand-written P6 | T4.12, T4.20, T5.2, T5.4, T5.5, T5.7, T5.8, T5.10 |
+| `huge.ppm` | 8000x2000, seed 9 | hand-written P6 | T4.12, T4.20, T5.2, T5.4, T5.5, T5.7, T5.8, T5.10, T5.11, T5.12, T5.14 |
 | `header_only.ppm` | `P6\n8 8\n255\n` - a full header, no pixels | raw bytes | T4.16 |
 | `truncated.png` | first 40 bytes of `seed64.png` | raw copy | T4.11, T4.13 |
 | `truncated.jpg` | `blocks32.jpg` cut 20 bytes past its start-of-scan marker | raw copy | T4.11 |

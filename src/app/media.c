@@ -633,6 +633,19 @@ static bool overlay_wanted(void)
     return true;
 }
 
+/* The ink of the overlay's shadow: the extreme that stands farthest from the
+   configured text colour, so the glyphs stay readable on a background that
+   matches that colour (a previous media whose pixels are the text colour). */
+void media_overlay_shadow_rgb(int* r, int* g, int* b)
+{
+    const Config* c = config();
+    int lum = (c->text_fg[0] * 299 + c->text_fg[1] * 587 + c->text_fg[2] * 114) / 1000;
+    *r = lum >= 128 ? 0 : 255;
+    *g = lum >= 128 ? 0 : 255;
+    *b = lum >= 128 ? 0 : 255;
+}
+
+/* The shadow sits one device pixel down and to the right of the glyphs. */
 static void draw_loading_overlay(HDC dc, int area_w, int area_h, int ox, int oy)
 {
     const Config* c = config();
@@ -640,15 +653,24 @@ static void draw_loading_overlay(HDC dc, int area_w, int area_h, int ox, int oy)
     int len = (int)wcslen(text);
 
     SelectObject(dc, render_text_font());
-    SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
     SetBkMode(dc, TRANSPARENT);
 
     SIZE ext;
     GetTextExtentPoint32W(dc, text, len, &ext);
 
+    int x = ox + (area_w - ext.cx) / 2;
+    int y = oy + (area_h - ext.cy) / 2;
+
     SelectClipRgn(dc, NULL);
     IntersectClipRect(dc, ox, oy, ox + area_w, oy + area_h);
-    TextOutW(dc, ox + (area_w - ext.cx) / 2, oy + (area_h - ext.cy) / 2, text, len);
+
+    int sr, sg, sb;
+    media_overlay_shadow_rgb(&sr, &sg, &sb);
+    SetTextColor(dc, RGB(sr, sg, sb));
+    TextOutW(dc, x + 1, y + 1, text, len);
+
+    SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
+    TextOutW(dc, x, y, text, len);
     SelectClipRgn(dc, NULL);
 }
 

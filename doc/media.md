@@ -81,8 +81,12 @@ media error; in the GUI a start-up failure also raises a dialog
 `media_composite` draws `draw_loading_overlay()` centred in the media area when
 the loader's decode has passed `LOADER_OVERLAY_MS` (10 ms) and the item on
 screen is not already that request's own preview. The timer is read inside the
-decode - no clock polling - and the overlay is a plain text run in
+decode - no clock polling - and the overlay is a text run in
 `render_text_font()`; it never covers the control bar (`doc/rendering.md`).
+The run is painted twice: first one device pixel down and right in the shadow
+ink, then at its own position in `text-color`. The shadow ink is the extreme
+that stands farthest from `text-color` - `media_overlay_shadow_rgb()`: black
+when the text colour's luminance is 128 or more, white below it.
 Arming it and clearing it both post a `WM_APP` nudge (`doc/loaderthread.md`), so
 the text appears and disappears without any user input.
 
@@ -199,7 +203,8 @@ navigation never reaches the screen ·
 T5.8 the item on screen after fifty navigations is the last one requested ·
 T5.11 the overlay is painted by the loader's nudge, with no composite forced by
 the test · T5.12 the media that replaced a slow decode is not covered by the
-overlay. Vector media: T9.3 the composite holds one raster buffer through 50 zoom
+overlay · T5.14 the overlay's glyphs carry a shadow one pixel down and right,
+in an ink that stands away from `text-color`. Vector media: T9.3 the composite holds one raster buffer through 50 zoom
 changes and the screen still shows the drawing where the transform puts it ·
 T9.4 a viewBox-only svg spans the window at Fit · T9.5 a malformed svg paints the
 parse error in the media area · T9.6 the resident pixel bytes stay inside the media
