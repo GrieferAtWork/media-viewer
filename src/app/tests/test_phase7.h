@@ -15,8 +15,8 @@
    them, test_phase7_touchpad.c the two-finger pad gestures, test_phase7_menu.c
    the menu and its entries, test_phase7_icons.c the command glyphs painted on
    them, test_phase7_bindings.c the trigger lists that map keys and gestures to
-   commands, and test_zoom_modes.c the zoom rules and the glyph the zoom button
-   shows for the rule in effect.
+   commands, and test_phase7_zoom_modes.c the zoom rules and the glyph the zoom
+   button shows for the rule in effect.
    -------------------------------------------------------------------------- */
 
 extern const Test phase7_tests[];          /* T7.1 - T7.10, T7.12 - T7.14, T7.49, T7.79 - T7.81, T7.83 - T7.84 */

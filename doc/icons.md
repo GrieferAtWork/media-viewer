@@ -19,6 +19,12 @@ glyphs of the zoom rules, drawn by the zoom button through
 `icon_id_for_zoom_mode(ZoomMode)` (the four special modes) and the custom mark for a
 level of its own.
 
+## The zoom-rule glyphs
+
+All five draw the outlined square of `g_pane` - the media area - and put the rule
+inside it: the letter `A` (auto-fit), a rect the size of the media (fit), a rect
+covering the area (fill), the digits `100`, or a percent sign (a level of its own).
+
 The generator writes a `.png` next to every `.ico`: its largest embedded size,
 centred on a checkerboard (`tools\icon-generator\icons`, not embedded). Its glyph
 geometry lives in `src/tools/icon-generator/glyphs.c`; `icon-generator.c` rasterises

@@ -261,19 +261,21 @@ static void icon_zoom_fill(Glyph* g)
 
 static void icon_zoom_hundred(Glyph* g)
 {
-    /* "100": a serifed one and two rings. */
-    g_seg(g, 2.6, 4.0, 2.6, 12.0, 1.7);
-    g_seg(g, 1.4, 5.2, 2.6, 4.0, 1.3);
-    g_ring(g, 6.4, 8.0, 2.1, 1.4);
-    g_ring(g, 11.2, 8.0, 2.1, 1.4);
+    /* "100" inside the area: the media at its own pixels. */
+    g_pane(g);
+    g_rect(g, 3.6, 6.4, 1.2, 3.3, 0.2);     /* the one, with its flag    */
+    g_seg(g, 3.6, 7.2, 4.35, 6.3, 0.7);
+    g_ring(g, 7.0, 8.05, 1.25, 0.8);        /* the two zeros             */
+    g_ring(g, 10.95, 8.05, 1.25, 0.8);
 }
 
 static void icon_zoom_custom(Glyph* g)
 {
-    /* A percent sign: the level the wheel or +/- set. */
-    g_disc(g, 4.4, 4.4, 1.7);
-    g_disc(g, 11.6, 11.6, 1.7);
-    g_seg(g, 12.2, 3.8, 3.8, 12.2, 1.6);
+    /* A percent sign inside the area: a level the wheel or +/- set. */
+    g_pane(g);
+    g_disc(g, 5.0, 5.2, 1.1);
+    g_disc(g, 11.0, 10.8, 1.1);
+    g_seg(g, 11.6, 4.4, 4.4, 11.6, 1.0);
 }
 
 static void icon_pan(Glyph* g, int dir)   /* 0=left 1=right 2=up 3=down */
