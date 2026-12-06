@@ -27,7 +27,7 @@ static int count_pixels_equal(const Frame* f, int x0, int y0, int x1, int y1,
     for (int y = y0; y <= y1; ++y)
         for (int x = x0; x <= x1; ++x) {
             int pr, pg, pb, pa;
-            if (frame_px(f, x, y, &pr, &pg, &pb, &pa) &&
+            if (test_frame_px(f, x, y, &pr, &pg, &pb, &pa) &&
                 pr == r && pg == g && pb == b) n++;
         }
     return n;
@@ -86,8 +86,8 @@ static void expect_png_structure(const char* raw, size_t len, int want_w, int wa
 
 static void t0_1_negative_probe(void)
 {
-    Frame* f = frame_capture();
-    expect(f != NULL, "frame_capture() returned NULL: %s",
+    Frame* f = test_frame_capture();
+    expect(f != NULL, "test_frame_capture() returned NULL: %s",
            util_last_error() ? util_last_error() : "no window yet");
     if (!f) return;
 
@@ -125,7 +125,7 @@ static void t0_1_negative_probe(void)
         int r, g, b, a;
         bool red_found = false;
         for (int x = 0; x <= 3 && !red_found; ++x)
-            if (frame_px(&dumped_frame, x, 0, &r, &g, &b, &a) &&
+            if (test_frame_px(&dumped_frame, x, 0, &r, &g, &b, &a) &&
                 r == 255 && g == 0 && b == 0) red_found = true;
         expect(red_found, "the failure dump does not mark the region in red");
         free(dumped);
@@ -139,7 +139,7 @@ static void t0_1_negative_probe(void)
     expect(test_probe_end() == 1,
            "an out-of-frame region was not rejected as a bad assertion");
 
-    frame_free(f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------------------- T0.2 */
@@ -162,8 +162,8 @@ static void t0_2_window_and_capture(void)
           config()->logical_w, config()->logical_h, dpi);
 
     ui_invalidate();
-    Frame* f = frame_capture();
-    expect(f != NULL, "frame_capture() failed: %s", util_last_error());
+    Frame* f = test_frame_capture();
+    expect(f != NULL, "test_frame_capture() failed: %s", util_last_error());
     if (!f) return;
 
     expect(f->w == w && f->h == h,
@@ -202,7 +202,7 @@ static void t0_2_window_and_capture(void)
     for (int y = 0; y < bar_top; ++y)
         for (int x = 0; x < w; ++x) {
             int pr, pg, pb, pa;
-            if (frame_px(f, x, y, &pr, &pg, &pb, &pa) &&
+            if (test_frame_px(f, x, y, &pr, &pg, &pb, &pa) &&
                 (pr != c->display_bg[0] || pg != c->display_bg[1] ||
                  pb != c->display_bg[2])) text_pixels++;
         }
@@ -210,7 +210,7 @@ static void t0_2_window_and_capture(void)
            "no status text rendered above the control bar (%d non-background pixels)",
            text_pixels);
 
-    frame_free(f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------------------- T0.3 */
@@ -221,26 +221,26 @@ static void t0_3_config_seam(void)
     window_get_client_size(&w, &h);
     UINT dpi = window_dpi();
 
-    config_set_colour("display-background", 0x12, 0x34, 0x56);
-    config_set_colour("bar-background",     0xFE, 0xDC, 0xBA);
-    config_set_colour("text-color",         0x01, 0x02, 0x03);
+    test_config_set_colour("display-background", 0x12, 0x34, 0x56);
+    test_config_set_colour("bar-background",     0xFE, 0xDC, 0xBA);
+    test_config_set_colour("text-color",         0x01, 0x02, 0x03);
     ui_invalidate();
 
-    Frame* f = frame_capture();
-    expect(f != NULL, "frame_capture() failed: %s", util_last_error());
+    Frame* f = test_frame_capture();
+    expect(f != NULL, "test_frame_capture() failed: %s", util_last_error());
     if (f) {
         expect_region_is(f, 0, 0, 0, 0, 0x12, 0x34, 0x56, 255,
                          "display background after a config change");
         int bar_top = h - ui_bar_height();
         expect_region_is(f, w - 40, bar_top + 2, w - 10, h - 1,
                          0xFE, 0xDC, 0xBA, 255, "bar colour after a config change");
-        frame_free(f);
+        test_frame_free(f);
     }
 
     /* A taller band moves the boundary; the window is not recreated. */
     config_set_int("bar-height", 80);
     ui_invalidate();
-    f = frame_capture();
+    f = test_frame_capture();
     if (f) {
         int bar_h = ui_bar_height();
         expect(bar_h == dpi_scale(80, dpi),
@@ -251,7 +251,7 @@ static void t0_3_config_seam(void)
                          0xFE, 0xDC, 0xBA, 255, "the taller bar band");
         expect_region_is(f, 0, bar_top - 1, f->w - 1, bar_top - 1,
                          0x12, 0x34, 0x56, 255, "background above the taller bar");
-        frame_free(f);
+        test_frame_free(f);
     }
 
     /* The band can never be smaller than a padded row of buttons. */
@@ -277,7 +277,7 @@ static void t0_3_config_seam(void)
            config()->fullscreen_hides_bar,
            "config_reset() did not restore the defaults");
 
-    config_set_bool("fullscreen-hides-bar", false);
+    test_config_set_bool("fullscreen-hides-bar", false);
     window_set_fullscreen(true);
     expect(ui_bar_is_visible(),
            "the bar stayed hidden in fullscreen although hiding is disabled");
@@ -392,10 +392,10 @@ static void t0_5_capture_is_deterministic(void)
 {
     ui_invalidate();
 
-    Frame* a = frame_capture();
-    Frame* b = frame_capture();
-    expect(a && b, "frame_capture() failed");
-    if (!a || !b) { frame_free(a); frame_free(b); return; }
+    Frame* a = test_frame_capture();
+    Frame* b = test_frame_capture();
+    expect(a && b, "test_frame_capture() failed");
+    if (!a || !b) { test_frame_free(a); test_frame_free(b); return; }
 
     expect(a->w == b->w && a->h == b->h,
            "consecutive captures have different sizes: %dx%d vs %dx%d",
@@ -411,7 +411,7 @@ static void t0_5_capture_is_deterministic(void)
 
     /* A forced redraw must produce byte-identical output (no flicker). */
     ui_invalidate();
-    Frame* c = frame_capture();
+    Frame* c = test_frame_capture();
     expect(c != NULL, "third capture failed");
     if (c) {
         int diff2 = 0;
@@ -419,11 +419,11 @@ static void t0_5_capture_is_deterministic(void)
             for (size_t i = 0; i < bytes; ++i)
                 if (a->bgra[i] != c->bgra[i]) diff2++;
         expect(diff2 == 0, "an explicit ui_invalidate() changed %d bytes", diff2);
-        frame_free(c);
+        test_frame_free(c);
     }
 
-    frame_free(a);
-    frame_free(b);
+    test_frame_free(a);
+    test_frame_free(b);
 }
 
 /* --------------------------------------------------------------- T0.6 */
@@ -448,38 +448,38 @@ static void t0_7_input_injection(void)
 {
     expect(ui_bar_control(SLOT_FULLSCREEN) != NULL,
            "the 'fullscreen' control is not registered with the input layer");
-    expect(!ui_click_button(NULL),
+    expect(!test_ui_click_button(NULL),
            "clicking a control that does not exist did not fail cleanly");
 
     /* A press/release without movement is a click, not a drag. */
-    int clicks0 = input_click_count();
-    int drags0  = input_drag_count();
-    ui_mouse_click(30, 40);
-    expect(input_click_count() == clicks0 + 1,
-           "ui_mouse_click recorded %d clicks", input_click_count() - clicks0);
-    expect(input_drag_count() == drags0,
+    int clicks0 = test_input_click_count();
+    int drags0  = test_input_drag_count();
+    test_ui_mouse_click(30, 40);
+    expect(test_input_click_count() == clicks0 + 1,
+           "test_ui_mouse_click recorded %d clicks", test_input_click_count() - clicks0);
+    expect(test_input_drag_count() == drags0,
            "a stationary press/release was counted as a drag");
-    expect(input_last_click_x() == 30 && input_last_click_y() == 40,
+    expect(test_input_last_click_x() == 30 && test_input_last_click_y() == 40,
            "the click position was recorded as (%d,%d)",
-           input_last_click_x(), input_last_click_y());
+           test_input_last_click_x(), test_input_last_click_y());
 
     /* Moving while held down is a drag, and is not a click. */
-    ui_mouse_drag(10, 20, 70, 80);
-    expect(input_drag_count() == drags0 + 1,
-           "ui_mouse_drag recorded %d drags", input_drag_count() - drags0);
-    expect(input_click_count() == clicks0 + 1,
+    test_ui_mouse_drag(10, 20, 70, 80);
+    expect(test_input_drag_count() == drags0 + 1,
+           "test_ui_mouse_drag recorded %d drags", test_input_drag_count() - drags0);
+    expect(test_input_click_count() == clicks0 + 1,
            "the drag was also counted as a click");
-    expect(!input_drag_active(), "the drag is still active after mouse-up");
-    expect(input_drag_start_x() == 10 && input_drag_start_y() == 20 &&
-           input_drag_end_x() == 70 && input_drag_end_y() == 80,
+    expect(!test_input_drag_active(), "the drag is still active after mouse-up");
+    expect(test_input_drag_start_x() == 10 && test_input_drag_start_y() == 20 &&
+           test_input_drag_end_x() == 70 && test_input_drag_end_y() == 80,
            "drag recorded as (%d,%d)->(%d,%d)",
-           input_drag_start_x(), input_drag_start_y(),
-           input_drag_end_x(), input_drag_end_y());
+           test_input_drag_start_x(), test_input_drag_start_y(),
+           test_input_drag_end_x(), test_input_drag_end_y());
 
     /* Clicking the button dispatches its command. */
-    int fullscreen_before = input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
-    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)), "BM_CLICK on 'fullscreen' failed");
-    expect(input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == fullscreen_before + 1,
+    int fullscreen_before = test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
+    expect(test_ui_click_button(ui_bar_control(SLOT_FULLSCREEN)), "BM_CLICK on 'fullscreen' failed");
+    expect(test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == fullscreen_before + 1,
            "clicking the button did not dispatch CMD_TOGGLE_FULLSCREEN");
     expect(window_is_fullscreen(), "the window did not enter fullscreen");
 
@@ -491,17 +491,17 @@ static void t0_7_input_injection(void)
            w, h, mw, mh);
     expect(!ui_bar_is_visible(), "the control bar is still visible in fullscreen");
 
-    Frame* f = frame_capture();
+    Frame* f = test_frame_capture();
     if (f) {
         const Config* c = config();
         expect_region_is(f, 0, h - 1, w - 1, h - 1,
                          c->display_bg[0], c->display_bg[1], c->display_bg[2], 255,
                          "control bar removed in fullscreen");
-        frame_free(f);
+        test_frame_free(f);
     }
 
     /* Leaving fullscreen restores the bar the user had before entering it. */
-    ui_send_key(VK_ESCAPE);
+    test_ui_send_key(VK_ESCAPE);
     expect(!window_is_fullscreen(), "ESC did not leave fullscreen");
     expect(ui_bar_is_visible(), "the bar did not reappear after fullscreen");
     window_get_client_size(&w, &h);
@@ -510,32 +510,32 @@ static void t0_7_input_injection(void)
            "after leaving fullscreen the client is %dx%d", w, h);
 
     /* Double-click toggles fullscreen through the same dispatch path as F11. */
-    int dbl_before = input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
-    ui_mouse_double_click(50, 50);
+    int dbl_before = test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
+    test_ui_mouse_double_click(50, 50);
     expect(window_is_fullscreen(), "a double-click did not enter fullscreen");
-    expect(input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == dbl_before + 1,
+    expect(test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == dbl_before + 1,
            "the double-click did not dispatch a fullscreen toggle");
 
-    ui_mouse_double_click(50, 50);
+    test_ui_mouse_double_click(50, 50);
     expect(!window_is_fullscreen(), "a second double-click did not leave fullscreen");
-    expect(input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == dbl_before + 2,
+    expect(test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == dbl_before + 2,
            "the second double-click did not dispatch a fullscreen toggle");
 
-    ui_mouse_move(120, 240);
-    expect(input_cursor_x() == 120 && input_cursor_y() == 240,
+    test_ui_mouse_move(120, 240);
+    expect(test_input_cursor_x() == 120 && test_input_cursor_y() == 240,
            "WM_MOUSEMOVE was not handled (got %d,%d)",
-           input_cursor_x(), input_cursor_y());
+           test_input_cursor_x(), test_input_cursor_y());
 
-    int wheel0 = input_wheel_accum();
-    ui_mouse_wheel(100, 100, 120);
-    expect(input_wheel_accum() - wheel0 == 120,
+    int wheel0 = test_input_wheel_accum();
+    test_ui_mouse_wheel(100, 100, 120);
+    expect(test_input_wheel_accum() - wheel0 == 120,
            "WM_MOUSEWHEEL delta lost (got %d, expected 120)",
-           input_wheel_accum() - wheel0);
+           test_input_wheel_accum() - wheel0);
     /* WM_MOUSEWHEEL carries screen coordinates; the handler must turn them
        back into client coordinates before using them. */
-    expect(input_cursor_x() == 100 && input_cursor_y() == 100,
+    expect(test_input_cursor_x() == 100 && test_input_cursor_y() == 100,
            "the wheel position is not in client coordinates (got %d,%d)",
-           input_cursor_x(), input_cursor_y());
+           test_input_cursor_x(), test_input_cursor_y());
 }
 
 /* --------------------------------------------------------------- T0.8 */
@@ -550,11 +550,11 @@ static void clock_tick(void* ctx, int delta_ms)
 
 static void t0_8_clock_and_stubs(void)
 {
-    expect(!clock_exists(),
+    expect(!test_clock_exists(),
            "a clock exists before anything plays (idle CPU would not be 0)");
 
     clock_create(clock_tick, NULL);
-    expect(clock_exists(), "the created clock does not exist");
+    expect(test_clock_exists(), "the created clock does not exist");
 
     clock_resume();
 
@@ -562,15 +562,15 @@ static void t0_8_clock_and_stubs(void)
     clock_advance(40);
     clock_advance(40);
     expect(g_clock_ticks == 2, "the clock fired %d tick(s), expected 2", g_clock_ticks);
-    expect(clock_now_ms() == 80, "clock_now_ms() is %lld, expected 80", clock_now_ms());
+    expect(test_clock_now_ms() == 80, "test_clock_now_ms() is %lld, expected 80", test_clock_now_ms());
 
     clock_pause();
     clock_advance(40);
-    expect(clock_now_ms() == 80, "a paused clock still advanced (to %lld ms)",
-           clock_now_ms());
+    expect(test_clock_now_ms() == 80, "a paused clock still advanced (to %lld ms)",
+           test_clock_now_ms());
 
     clock_delete();
-    expect(!clock_exists(), "the clock still exists after delete");
+    expect(!test_clock_exists(), "the clock still exists after delete");
 
     expect(selftest_mode(), "the binary is not in self-test mode");
 
@@ -593,7 +593,7 @@ static void t0_8_clock_and_stubs(void)
 
     short pcm[4] = { 100, -32768, 5, 7 };
     long before = test_audio_sample_count();
-    audio_sink_write(pcm, 4);
+    test_audio_sink_write(pcm, 4);
     expect(test_audio_sample_count() - before == 4,
            "the null audio sink counted %ld samples", test_audio_sample_count() - before);
     expect(test_audio_peak() >= 32768, "audio peak is %d", test_audio_peak());

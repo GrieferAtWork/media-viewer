@@ -41,18 +41,18 @@ bool media_poll(void);
 
 /* Wait for the newest request this module queued to reach a final state. The
    wait blocks on the loader's state event; timeout_ms is a safety net. */
-bool media_wait_loaded(int timeout_ms);
+bool test_media_wait_loaded(int timeout_ms);
 
 /* true while a decode of a queued request is pending or in flight. */
-bool media_loading(void);
+bool test_media_loading(void);
 
 /* true when the on-screen pixels came from an embedded preview, not the
    media file. */
-bool media_displayed_is_preview(void);
+bool test_media_displayed_is_preview(void);
 
 /* The request this module last queued, or NULL. Not owned by the caller: take a
-   reference with loader_request_retain before keeping the handle. */
-Request* media_current_request(void);
+   reference with test_loader_request_retain before keeping the handle. */
+Request* test_media_current_request(void);
 
 /* Step along the view-order. Navigation supersedes a decode in flight; the item
    on screen stays until the new one is ready. Returns the request handle, or
@@ -72,10 +72,10 @@ void media_clear(void);
 void media_frame_changed(void);
 
 const char*   media_current_path(void);
-const Image*  media_image(void);
+const Image*  test_media_image(void);
 bool          media_has_pixels(void);
 const char*   media_error_text(void);
-MediaFormat   media_format(void);
+MediaFormat   test_media_format(void);
 MediaKind     media_kind(void);
 
 /* true when the item on screen is media the user can look at: a file is loaded
@@ -89,18 +89,18 @@ bool          media_item_present(void);
    frames, how many frames it has (1 for a still, 0 when the count is unknown),
    and how many times the sequence plays (0 = forever). */
 bool          media_is_animated(void);
-int           media_frame_count(void);
-int           media_loops(void);
+int           test_media_frame_count(void);
+int           test_media_loops(void);
 
 /* true when the item is media rasterized for each paint (SVG): no decoded
    bitmap is held, the handler keeps the parsed geometry. */
 bool          media_is_vector(void);
 
 /* Size of the decoded image, 0/0 when there is none. */
-void media_image_size(int* w, int* h);
+void test_media_image_size(int* w, int* h);
 
 /* Rectangle of the image inside the client area, clipped to the media area. */
-void media_display_rect(int* x0, int* y0, int* x1, int* y1);
+void test_media_display_rect(int* x0, int* y0, int* x1, int* y1);
 
 /* Compose the current item into the world buffer `dst` (world_w x world_h, BGRA,
     rows `world_w` pixels apart). `view_x`/`view_y` are the viewport origin inside
@@ -124,11 +124,11 @@ void media_scene_reset(void);
    off-screen. */
 bool media_refine_range(int* x0, int* y0, int* x1, int* y1);
 int  media_refine_row(int y, unsigned char* bits, int stride, int row_w);
-int  media_cell_cache_cells(void);   /* cells the refinement cache holds       */
+int  test_media_cell_cache_cells(void);   /* cells the refinement cache holds       */
 
 /* The "Open Externally" control: a real GDI button, shown only when the
    current item failed to decode. */
-HWND media_open_button(void);
+HWND test_media_open_button(void);
 
 void media_shutdown(void);
 

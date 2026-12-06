@@ -77,7 +77,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T7.47 | the pan/zoom menu entries are greyed and the band's zoom buttons disabled when nothing is displayed or the file failed to decode; "Open in default program", "Show in Explorer", "Rename file" and "Copy filename" are greyed only when there is no file |
 | T7.28 | every menu entry has a glyph for its command; `CMD_NONE`, the rename popup's Confirm/Cancel and Settings-close have none; a glyph covers between 5% and 95% of its box, its average coverage per cell is the same at 16 and 96 px, and no two commands share a glyph |
 | T7.29 | the glyph is the largest square fitting its box minus the DPI-scaled margin on each side, and 0 when nothing is left; masks exist at 1, 20 and 128 px, and size 0 yields nothing |
-| T7.30 | every glyph cell is blended as `(face*(255-a) + ink*a)/255` with exactly the coverage `icon_mask` reports; pixels outside the glyph box and commands without a glyph change nothing |
+| T7.30 | every glyph cell is blended as `(face*(255-a) + ink*a)/255` with exactly the coverage `test_icon_mask` reports; pixels outside the glyph box and commands without a glyph change nothing |
 | T7.31 | the ink is dark on a light face and light on a dark one; when the configured colour is within 64 luminance of the face, black or white is used; the dimmed ink of a disabled control is that ink mixed 60% towards the face |
 | T7.32 | each bar button paints its command's glyph centred in the box its size allows (2 logical px clear of the frame): ink exactly where the mask has coverage, face untouched where it does not |
 | T7.33 | a disabled button is painted with the disabled face, shows its glyph, and that ink stands closer to its face than the enabled button's does |
@@ -90,7 +90,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T7.56 | a gesture written `_on_media` ignores a click inside the band and fires above it; without the suffix it fires everywhere |
 | T7.57 | an unbound right click opens the menu; binding `right_click` to a command runs that command and suppresses the menu, and unbinding restores it |
 | T7.58 | `ctrl+p` runs settings while a bare `p` runs nothing; `shift+plus` does not run the plain `plus` binding; two triggers on one command both run it; the injected modifier state is cleared after the combo |
-| T7.59 | `,` and `.` step frames (with `anim_wait_quiet` settling each step), and `bind-next-frame = none` removes the trigger |
+| T7.59 | `,` and `.` step frames (with `test_anim_wait_quiet` settling each step), and `bind-next-frame = none` removes the trigger |
 | T7.60 | a middle click bound `_on_media` fires only above the band, and the letter key bound to the same command keeps working |
 | T7.61 | `ctrl+w` runs the close command and the window is gone (`window_handle() == NULL`); the harness reopens one for the tests that follow |
 | T7.62 | a mixed key/gesture list serialises in canonical form, survives save + reload, and a list longer than 8 triggers is rejected with a warning |
@@ -113,12 +113,12 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 
 | ID | Proves |
 |---|---|
-| T8.1 | playback takes the frame count from the handler: a six-frame APNG reports 6 to `anim_frame_count()` and `media_frame_count()`, starts at frame 0 with the seek thumb at 0; a streamed GIF's count comes from the header walk |
-| T8.2 | each frame's delay is what the clock ticks at (`clock_interval_ms()`), `clock_advance(delay)` moves to the next frame, the captured media rect is that frame's colour, and ticks shorter than the hold time accumulate before moving |
-| T8.3 | clicking Play/Pause deletes the clock (`clock_exists()` false, interval 0), the frame index and the capture stop changing, and clicking it again recreates the clock from the current frame |
+| T8.1 | playback takes the frame count from the handler: a six-frame APNG reports 6 to `test_anim_frame_count()` and `test_media_frame_count()`, starts at frame 0 with the seek thumb at 0; a streamed GIF's count comes from the header walk |
+| T8.2 | each frame's delay is what the clock ticks at (`test_clock_interval_ms()`), `clock_advance(delay)` moves to the next frame, the captured media rect is that frame's colour, and ticks shorter than the hold time accumulate before moving |
+| T8.3 | clicking Play/Pause deletes the clock (`test_clock_exists()` false, interval 0), the frame index and the capture stop changing, and clicking it again recreates the clock from the current frame |
 | T8.4 | with `loop-animations=false` a two-frame file ends on its last frame, stops playing and deletes the clock; pressing Play restarts at frame 0; a file declaring 3 loops plays exactly 3 passes and stops; a 0-loop file runs forever |
-| T8.5 | 100 clock advances of a streamed GIF leave 3 live pixel buffers (frame 0, canvas, display) and `anim_playback_buffers()` = 2; with `stream-animations=false` a four-frame file holds exactly 4 buffers and 100 more advances change nothing |
-| T8.6 | `loader_wait_first_frame` succeeds for a file whose second frame is unreadable, and the decode afterwards fails with the frame-data error |
+| T8.5 | 100 clock advances of a streamed GIF leave 3 live pixel buffers (frame 0, canvas, display) and `test_anim_playback_buffers()` = 2; with `stream-animations=false` a four-frame file holds exactly 4 buffers and 100 more advances change nothing |
+| T8.6 | `test_loader_wait_first_frame` succeeds for a file whose second frame is unreadable, and the decode afterwards fails with the frame-data error |
 | T8.7 | the seek control spans 0..3; setting its thumb and posting `WM_HSCROLL` selects exactly that frame index and its pixels; the arrow requests step one frame and stop at the ends |
 | T8.8 | transparent GIF rows show the solid media background, and with `checker-tile=4` each transparent pixel shows the checkerboard tile its screen position falls in |
 | T8.9 | an `anim4.gif` fed through a named pipe decodes, is animated, is not streamed, preloads all 4 frames and plays them |
@@ -174,7 +174,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 |---|---|
 | T9.1 | `open` reports the fixture's 100x100 size, one frame, no frame path; every one of the 10,000 zoom-1 raster pixels is the shape's exact colour where the shape fully covers it, alpha 0 where nothing does, and the shape's colour where coverage is partial |
 | T9.2 | at zoom 1 the rect ends at raster column 70 and row 50; at zoom 4 the raster is 400x400 and the same boundaries land at columns 280 and rows 200, the circle centre at (320,320); a raster with `sub_x = 30` starts at that vector point; rasterizing again into the same Image holds only the new region and allocates no buffer |
-| T9.3 | the raster size equals the media area; 25 zoom-ins and 25 zoom-outs (exact rationals, back to 100%) repaint 51 times and allocate exactly one raster buffer; `image_live_buffers()` is 1, `media_has_pixels()` is false, and the captured screen shows the rect, the circle and the solid media background between them |
+| T9.3 | the raster size equals the media area; 25 zoom-ins and 25 zoom-outs (exact rationals, back to 100%) repaint 51 times and allocate exactly one raster buffer; `test_image_live_buffers()` is 1, `media_has_pixels()` is false, and the captured screen shows the rect, the circle and the solid media background between them |
 | T9.4 | an `<svg>` with only a `viewBox="0 0 64 32"` reports 64x32 and, at Fit, spans the whole 300 px window width in green |
 | T9.5 | an svg whose `<rect>` never closes fails to load with nanosvg's "unterminated tag" message, leaves no vector context and no pixels |
 | T9.6 | a loaded svg has no decoded bitmap; zoomed to 2000x2000 on screen, the resident pixel bytes stay within the window's media area and are far smaller than the displayed size |
@@ -187,12 +187,12 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | ID | Proves |
 |---|---|
 | T10.1 | `vo_name_matches` accepts `Order.PNG` and `order.txt` under `*.png;*.txt`, rejects `order.exe` and `order.mp4`, and `Seed?.png` matches `seed8.png` but not `seed88.png` |
-| T10.2 | after `vo_rebuild_start` the order is empty and has no neighbours; appending one entry gives neither prev nor next and leaves the bar's Next disabled; appending a second makes Next available while Prev stays disabled (the order is not complete, so the ends do not wrap yet), marks entry 1 resolved and leaves index 2 unresolved (`vo_wait_resolved(2, 0)` is false), and `vo_freeze()` then gives the first entry its wrapped neighbour |
+| T10.2 | after `vo_rebuild_start` the order is empty and has no neighbours; appending one entry gives neither prev nor next and leaves the bar's Next disabled; appending a second makes Next available while Prev stays disabled (the order is not complete, so the ends do not wrap yet), marks entry 1 resolved and leaves index 2 unresolved (`test_vo_wait_resolved(2, 0)` is false), and `vo_freeze()` then gives the first entry its wrapped neighbour |
 | T10.3 | the enumeration is started with a `<dir>\.\order.png` spelling, the thread finishes within the budget, the order holds exactly the two admitted files with the launched file first, the filtered `.exe` is absent, and `vo_append` on the closed order returns -1 while the count stays the same |
 | T10.4 | a fixture deleted from the list is not a neighbour: `vo_move(+1)` lands on the next file that exists, the deleted entry's resolved flag is cleared, and the cursor ends on the live entry |
 | T10.5 | with `loop-vieworder=false` the last entry has a previous one and no next one (the bar's Next is disabled) and `vo_move(+1)` returns NULL; the first entry behaves the mirror way; with the loop on, stepping past the last entry lands on the first |
 | T10.6 | pressing `L` records the current file's path as the item to select in Explorer, and no view window is remembered in the self-test |
-| T10.7 | the thread has not exited before the order is built, `vo_wait_complete` returns once the order is closed, the thread handle is then signalled, and with no Explorer context the file stands alone in the order |
+| T10.7 | the thread has not exited before the order is built, `test_vo_wait_complete` returns once the order is closed, the thread handle is then signalled, and with no Explorer context the file stands alone in the order |
 | T10.8 | under the pattern `*.png` the launched `order.txt` is still in the order and is the cursor's entry, `order.png` joins it, `order.mp4` does not |
 | T10.9 | with the cursor on the launched file (second entry of a still-growing order) Prev is enabled and Next is not; appending the third entry enables Next; the first entry gets its wrapped neighbour only after `vo_freeze()`, and with looping off neither end wraps |
 | T10.10 | with the window destroyed, a 64-entry injected source fills nothing: the order stays empty, the thread exits, and the window is opened again for the rest of the suite |

@@ -301,7 +301,7 @@ void transform_reset(void)
     g_pan_x = 0; g_pan_y = 0;
 }
 
-void transform_set_mode(ZoomMode mode)
+void test_transform_set_mode(ZoomMode mode)
 {
     /* ZOOM_AUTO_FIT has no UI route: it is only ever set from the config. */
     if (mode < ZOOM_FIT || mode > ZOOM_HUNDRED) return;

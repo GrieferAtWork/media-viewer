@@ -52,8 +52,8 @@ void image_free(Image* im)
     im->has_alpha = false;
 }
 
-long long image_live_buffers(void) { return g_live_buffers; }
-size_t    image_live_bytes(void)   { return g_live_bytes; }
+long long test_image_live_buffers(void) { return g_live_buffers; }
+size_t    test_image_live_bytes(void)   { return g_live_bytes; }
 
 bool image_is_valid(const Image* im)
 {
@@ -148,7 +148,7 @@ bool image_copy(Image* dst, const Image* src)
     return true;
 }
 
-bool image_px(const Image* im, int x, int y, int* r, int* g, int* b, int* a)
+bool test_image_px(const Image* im, int x, int y, int* r, int* g, int* b, int* a)
 {
     if (!image_is_valid(im) || x < 0 || y < 0 || x >= im->w || y >= im->h) return false;
 

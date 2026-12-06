@@ -11,7 +11,7 @@
   `dpi_scale(logical, dpi) = logical * dpi / 96`.
 - `window_set_size(w, h)` makes the **client** area exactly `w x h` device px: it
   measures the non-client border and adds it, retrying up to 3 times. Values
-  below 1 are clamped to 1. `window_set_size_logical()` scales first. The
+  below 1 are clamped to 1. `test_window_set_size_logical()` scales first. The
   correction attempts are shielded from rendering, and a render pass is issued
   only when the client area actually changed. Windows clamps the geometry of a
   captioned window (a request for 1x1 ends up at the OS minimum, e.g. 176x1 on
@@ -72,15 +72,15 @@ interrupted pass is never left unfinished.
 The window's pixels change only inside `render_commit()`, so a half-composed
 frame is never observable. The world is heap-allocated per client size
 (`render_resize()` destroys and recreates it); there is no maximum size, and a
-client area of 0 (minimised) leaves the last usable buffer in place. `render_buffer_size()`
+client area of 0 (minimised) leaves the last usable buffer in place. `test_render_buffer_size()`
 reports the viewport, i.e. the client area. If the allocation fails, `g_pending` is cleared so nothing can be committed. A status
 text that cannot be converted to wide characters is dropped and reported through
 `util_set_error()`; the rest of the scene is still composited and published, so
 the window never freezes on the previous frame.
 
 Counters exist so "exactly one render pass" is an assertion, not an inference:
-`render_composite_count()`, `render_commit_count()`, `render_blit_count()`
-(whole-window BitBlts only), `render_pending()`, `render_buffer_size()`. A resize
+`test_render_composite_count()`, `test_render_commit_count()`, `test_render_blit_count()`
+(whole-window BitBlts only), `test_render_pending()`, `test_render_buffer_size()`. A resize
 that actually changes the client area reallocates and produces exactly one
 composite and one commit; a request for the size already in place produces none.
 `WM_PAINT` blits add to the blit count without committing, so `blits >= commits`.
@@ -113,11 +113,11 @@ sample instead, and the exact averages are produced afterwards by `render_refine
 So a pan or zoom in progress always sees an immediate, slightly blockier picture,
 and the exact one appears as soon as the user stops moving. The refinement does
 not run for a nearest downsample, an upscale, or a media that is not resized.
-`render_refine_rows()` counts the rows that sampled cells, `render_refine_cells()`
-the cells sampled, `render_refine_aborts()` the passes stopped by pending input;
-none of them is part of `render_blit_count()`.
+`test_render_refine_rows()` counts the rows that sampled cells, `test_render_refine_cells()`
+the cells sampled, `test_render_refine_aborts()` the passes stopped by pending input;
+none of them is part of `test_render_blit_count()`.
 
-`frame_capture()` copies the **visible** buffer as BGRA (DIBs are opaque, so alpha
+`test_frame_capture()` copies the **visible** buffer as BGRA (DIBs are opaque, so alpha
 is 255). It reflects exactly what the BitBlt delivers, and works even though the
 self-test never shows the window. GDI child controls are drawn by Windows, not by
 the composite, so they are asserted through their `HWND`s.
@@ -161,7 +161,7 @@ Which of the controls the band *contains* is decided per composite by the media:
 Prev/Next/Fullscreen are always there when the bar is; Play/Pause and Seek only
 for animated media (`media_is_animated()`, i.e. an animation opened by `anim.c`);
 the three zoom controls for anything that is not pure text; Volume only for media
-with audio (`ui_bar_media_has_audio()`).
+with audio (`test_ui_bar_media_has_audio()`).
 
 Prev/Next are **enabled** only when a neighbour exists in the view-order
 (`vo_has_prev()`/`vo_has_next()`, which honour `loop-vieworder`); the zoom
@@ -181,7 +181,7 @@ A control taller than the band is not drawn at all. A window too narrow for the
 band **shrinks the buttons** (down to `BUTTON_MIN_LOGICAL` = 24 logical px) and,
 when even that does not fit, drops the controls at the end of the band - Volume,
 then Zoom-, Zoom+, Zoom, then Seek, Play/Pause, Fullscreen, Next, Prev - keeping
-navigation. `ui_bar_control_geometry(id, ...)` reports the box the last layout
+navigation. `test_ui_bar_control_geometry(id, ...)` reports the box the last layout
 gave a control, false when the control is not in the band. Track bars share whatever
 width is left after the buttons.
 `normalize()` guarantees
@@ -209,7 +209,7 @@ still show the level and `ui_bar_effective_volume()` is 0; setting a level
 Whether a control is shown is its `WS_VISIBLE` **style bit** - `IsWindowVisible()`
 reports false for every child of a window that has never been `ShowWindow`'d, so
 the style bit is what both the app and the tests check. `ui_bar_shutdown()` (on
-`window_close()`) clears every control's `HWND`, so `ui_click_button()` on a
+`window_close()`) clears every control's `HWND`, so `test_ui_click_button()` on a
 control of a closed window returns false.
 
 ## Right-click menu and input dispatch
@@ -272,12 +272,12 @@ Explorer", "Rename file" and "Copy filename" are greyed only when there is no
 file. A command that belongs to a dialog that is not open (the rename popup's
 Confirm/Cancel) has no label and never appears. A greyed entry gets no click from
 the system, is painted with ink dimmed towards the menu background, and
-`ui_menu_item_enabled(index)` reports it. Menu item ids
+`test_ui_menu_item_enabled(index)` reports it. Menu item ids
 are `MENU_COMMAND_BASE + Command`, as is the id of the error view's "Open
 Externally" button; a bar control's id is its band slot + 1. "Copy filename"
 writes `heap_absolute_path(media_current_path())` to the clipboard as
 `CF_UNICODETEXT` through `copy_to_clipboard()` (`src/app/stubs.c`), which the
 self-test records instead of performing. In self-test mode the
 popup is not drawn - nothing is on screen - but the menu is still built, and
-`ui_menu_invoke(index)` posts exactly the `WM_COMMAND` a real click would send,
+`test_ui_menu_invoke(index)` posts exactly the `WM_COMMAND` a real click would send,
 for a greyed entry nothing at all.

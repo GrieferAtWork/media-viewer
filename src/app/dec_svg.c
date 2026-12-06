@@ -39,9 +39,9 @@ static long long g_raster_allocs = 0;
 static int g_last_raster_w = 0;
 static int g_last_raster_h = 0;
 
-long long svg_raster_alloc_count(void) { return g_raster_allocs; }
+long long test_svg_raster_alloc_count(void) { return g_raster_allocs; }
 
-void svg_last_raster_size(int* w, int* h)
+void test_svg_last_raster_size(int* w, int* h)
 {
     if (w) *w = g_last_raster_w;
     if (h) *h = g_last_raster_h;

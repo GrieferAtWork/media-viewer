@@ -32,3 +32,7 @@
 
 # Fixtures the loader-API mock writes when it runs
 *.mock*
+
+# Bytecode emitted by the Python scripts under tools/git-normalize
+__pycache__/
+*.pyc

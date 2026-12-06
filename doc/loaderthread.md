@@ -43,19 +43,19 @@ with the active request. Nothing looks a record up by id.
 | entry point | returns |
 |---|---|
 | `loader_thread_start` / `loader_thread_shutdown` | start (idempotent; 0 and a last-error message if the thread or its events cannot be created) / stop and drain |
-| `loader_thread_id()` | the loader thread's id |
+| `test_loader_thread_id()` | the loader thread's id |
 | `loader_request(path)` | the request handle, NULL for an empty path |
 | `loader_request_close(r)` | release the caller's reference |
-| `loader_request_retain(r)` | an extra reference, for a caller that keeps the handle |
+| `test_loader_request_retain(r)` | an extra reference, for a caller that keeps the handle |
 | `loader_cancel_pending()` | abandon every queued request (used by a synchronous load) |
-| `loader_status(r)` | one request's state |
-| `loader_request_preview(r)` / `loader_request_overlay(r)` | did this request hand over a preview, or pass 10 ms |
+| `test_loader_status(r)` | one request's state |
+| `test_loader_request_preview(r)` / `test_loader_request_overlay(r)` | did this request hand over a preview, or pass 10 ms |
 | `loader_request_id(r)` | the request's tag |
-| `loader_is_running` / `loader_running_request_id` | the decode in flight, and its tag |
+| `test_loader_is_running` / `loader_running_request_id` | the decode in flight, and its tag |
 | `loader_request_is_active(id)` | is `id` what the UI asked for |
 | `loader_overlay_armed()` | the in-flight decode passed `LOADER_OVERLAY_MS` (10) |
 | `loader_idle()` | nothing queued and nothing running |
-| `loader_pending_stages()` | published stages not yet harvested |
+| `test_loader_pending_stages()` | published stages not yet harvested |
 
 ## Stages
 
@@ -127,15 +127,15 @@ Every wait evaluates its predicate first and then blocks on an auto-reset event
 that the loader sets on every state change:
 
 ```c
-loader_wait_idle(ms);          loader_wait_running(ms);
-loader_wait_terminal(r,ms);    loader_wait_loaded(r,ms);
-loader_wait_thumbnail(r,ms);   loader_wait_overlay(r,ms);
-loader_wait_first_frame(r,ms);
+loader_wait_idle(ms);          test_loader_wait_running(ms);
+test_loader_wait_terminal(r,ms);    test_loader_wait_loaded(r,ms);
+test_loader_wait_thumbnail(r,ms);   test_loader_wait_overlay(r,ms);
+test_loader_wait_first_frame(r,ms);
 ```
 
 They return true when the state is reached. The timeout is a safety net, not a
 sleep: in a correct run the predicate is true long before it.
-`loader_request_first_frame(r)` / `loader_wait_first_frame(r,ms)` report whether
+`test_loader_request_first_frame(r)` / `test_loader_wait_first_frame(r,ms)` report whether
 frame 0 of the media is decodable: the decode marks the request's own manual-reset
 event as soon as its `first` call succeeds, so a file whose later frames are broken
 still answers this before its terminal state.

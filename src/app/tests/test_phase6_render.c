@@ -31,7 +31,7 @@ static void t6_8_upscale_nearest(void)
     unsigned char src[8] = { 30, 20, 10, 255,  60, 40, 20, 128 };   /* 2x1, BGRA */
     unsigned char dst[16];
 
-    expect(scale_nearest(src, 2, 1, dst, 4, 1), "scale_nearest could not run");
+    expect(test_scale_nearest(src, 2, 1, dst, 4, 1), "test_scale_nearest could not run");
 
     const int want[4] = { 10, 10, 20, 20 };
     for (int x = 0; x < 4; ++x)
@@ -49,7 +49,7 @@ static void t6_9_upscale_linear(void)
     unsigned char src[8] = { 30, 20, 10, 255,  60, 40, 20, 255 };   /* 2x1, BGRA */
     unsigned char dst[16];
 
-    expect(scale_linear(src, 2, 1, dst, 4, 1), "scale_linear could not run");
+    expect(test_scale_linear(src, 2, 1, dst, 4, 1), "test_scale_linear could not run");
 
     const int want[4] = { 10, 15, 20, 20 };
     for (int x = 0; x < 4; ++x)
@@ -61,7 +61,7 @@ static void t6_9_upscale_linear(void)
     unsigned char sq[16] = { 0,0,0,255,   0,0,100,255,
                              0,100,0,255, 0,100,100,255 };
     unsigned char out[64];
-    expect(scale_linear(sq, 2, 2, out, 4, 4), "scale_linear could not run on a 2x2");
+    expect(test_scale_linear(sq, 2, 2, out, 4, 4), "test_scale_linear could not run on a 2x2");
 
     /* Dest (1,1) overlaps the source span [0.5,1) on both axes, so it is the
        average of the four corners with equal weight. */
@@ -78,7 +78,7 @@ static void t6_10_downsample_area(void)
     unsigned char dst[8];
 
     /* "linear" is the config's name for the area kernel on a shrinking axis. */
-    expect(scale_linear(src, 4, 1, dst, 2, 1), "area downsample could not run");
+    expect(test_scale_linear(src, 4, 1, dst, 2, 1), "area downsample could not run");
     expect(dst[2] == 15 && dst[6] == 35,
            "area average of [10,20,30,40] to 2 pixels is %d,%d, expected 15,35",
            dst[2], dst[6]);
@@ -86,13 +86,13 @@ static void t6_10_downsample_area(void)
     unsigned char sq[16] = { 0,0,1,255,  0,0,2,255,
                              0,0,3,255,  0,0,4,255 };
     unsigned char one[4];
-    expect(scale_area(sq, 2, 2, one, 1, 1), "scale_area could not run");
+    expect(test_scale_area(sq, 2, 2, one, 1, 1), "test_scale_area could not run");
     expect(one[2] == 3, "the area average of 1,2,3,4 is %d, expected 3 (2.5 rounded)", one[2]);
     expect(one[3] == 255, "the alpha is averaged too, not dropped");
 
     /* Nearest on a shrinking axis picks the source pixel containing the span. */
     unsigned char nearest_dst[8];
-    expect(scale_nearest(src, 4, 1, nearest_dst, 2, 1), "nearest downsample could not run");
+    expect(test_scale_nearest(src, 4, 1, nearest_dst, 2, 1), "nearest downsample could not run");
     expect(nearest_dst[2] == 10 && nearest_dst[6] == 30,
            "nearest downsample of [10,20,30,40] is %d,%d, expected 10,30",
            nearest_dst[2], nearest_dst[6]);
@@ -149,8 +149,8 @@ static int rect_pixel_differences(const Frame* a, const Frame* b, const MediaRec
     for (int y = r->y0; y < r->y1; ++y) {
         for (int x = r->x0; x < r->x1; ++x) {
             int ar, ag, ab, aa, br, bg2, bb, ba;
-            if (!frame_px(a, x, y, &ar, &ag, &ab, &aa)) continue;
-            if (!frame_px(b, x, y, &br, &bg2, &bb, &ba)) continue;
+            if (!test_frame_px(a, x, y, &ar, &ag, &ab, &aa)) continue;
+            if (!test_frame_px(b, x, y, &br, &bg2, &bb, &ba)) continue;
             if (ar != br || ag != bg2 || ab != bb) ++n;
         }
     }
@@ -160,7 +160,7 @@ static int rect_pixel_differences(const Frame* a, const Frame* b, const MediaRec
 static Frame* recapture(void)
 {
     ui_invalidate();
-    return frame_capture();
+    return test_frame_capture();
 }
 
 static void t6_41_each_kind_uses_its_own_configs(void)
@@ -168,9 +168,9 @@ static void t6_41_each_kind_uses_its_own_configs(void)
     /* A half-size view of a 100x100 media: every screen cell covers more than
        one source pixel, so nearest and area-average disagree. */
     Frame* f = test_scene("noisy.gif", 200, 200);
-    anim_wait_quiet(2000);
+    test_anim_wait_quiet(2000);
     anim_set_playing(false);
-    transform_set_mode(ZOOM_HUNDRED);
+    test_transform_set_mode(ZOOM_HUNDRED);
     transform_zoom_ratio(1, 2);
     MediaRect r = test_display_rect();
     expect(r.dw < 100 && r.dw > 0, "the animation is displayed at %dx%d, "
@@ -190,14 +190,14 @@ static void t6_41_each_kind_uses_its_own_configs(void)
     Frame* same = recapture();
     expect(rect_pixel_differences(averaged, same, &r) == 0,
            "downscale-image changed the pixels of an animation");
-    frame_free(nearest);
-    frame_free(averaged);
-    frame_free(same);
+    test_frame_free(nearest);
+    test_frame_free(averaged);
+    test_frame_free(same);
     test_close_scene(f);
 
     /* A still image: the other way round. */
     f = test_scene("media100x50.ppm", 200, 200);
-    transform_set_mode(ZOOM_HUNDRED);
+    test_transform_set_mode(ZOOM_HUNDRED);
     transform_zoom_ratio(1, 2);
     r = test_display_rect();
 
@@ -209,14 +209,14 @@ static void t6_41_each_kind_uses_its_own_configs(void)
     Frame* still_averaged = recapture();
     expect(rect_pixel_differences(still_nearest, still_averaged, &r) > 0,
            "downscale-image has no effect on a still image's pixels");
-    frame_free(still_nearest);
+    test_frame_free(still_nearest);
 
     config_set("downscale-animation", "nearest");
     Frame* still_same = recapture();
     expect(rect_pixel_differences(still_averaged, still_same, &r) == 0,
            "downscale-animation changed the pixels of a still image");
-    frame_free(still_averaged);
-    frame_free(still_same);
+    test_frame_free(still_averaged);
+    test_frame_free(still_same);
     test_close_scene(f);
 }
 
@@ -385,7 +385,7 @@ static void t6_35_composite_blend_matches_the_formula(void)
     int up = 3 * w;
     unsigned char* upsrc = heap_alloc((size_t)up * 4);
     expect(upsrc != NULL, "could not allocate the upscaled row");
-    expect(scale_linear(src, w, 1, upsrc, up, 1), "the linear upscale could not run");
+    expect(test_scale_linear(src, w, 1, upsrc, up, 1), "the linear upscale could not run");
 
     Image up_im;
     image_init(&up_im);
@@ -439,17 +439,17 @@ static void t6_36_pan_reuses_the_composited_scene(void)
     config_set("control-bar-visibility", "always");
 
     Frame* f = test_scene("media100x50.ppm", 640, 480);
-    transform_set_mode(ZOOM_HUNDRED);
+    test_transform_set_mode(ZOOM_HUNDRED);
     ui_invalidate();
 
     transform_pan(20, 12);                    /* inside the PAN_MARGIN world */
     ui_invalidate();
-    Frame* slid = frame_capture();
+    Frame* slid = test_frame_capture();
 
     /* The same view built from scratch: identical picture, strip by strip. */
     media_scene_reset();
     ui_invalidate();
-    Frame* fresh = frame_capture();
+    Frame* fresh = test_frame_capture();
 
     int diff = frame_diff(slid, fresh);
     expect(diff == 0, "the slid view differs from a full recomposite in %d pixels",
@@ -464,32 +464,32 @@ static void t6_36_pan_reuses_the_composited_scene(void)
                          "the strip the media left shows the display background");
 
     int r, g, b, a;
-    expect(frame_px(slid, view.x0 + 1, view.y0 + 1, &r, &g, &b, &a),
+    expect(test_frame_px(slid, view.x0 + 1, view.y0 + 1, &r, &g, &b, &a),
            "the media is not on screen after the pan");
     int er, eg, eb, ea;
     fixture_expected_pixel(13, 1, 1, &er, &eg, &eb, &ea);
     expect(r == er && g == eg && b == eb, "the media corner is (%d,%d,%d), the source is (%d,%d,%d)",
           r, g, b, er, eg, eb);
 
-    frame_free(slid);
-    frame_free(fresh);
+    test_frame_free(slid);
+    test_frame_free(fresh);
 
     /* Sliding back the other way moves the control band over rows the world
        buffer still holds as media. */
     transform_pan(-40, -30);
     ui_invalidate();
-    Frame* back = frame_capture();
+    Frame* back = test_frame_capture();
 
     media_scene_reset();
     ui_invalidate();
-    Frame* fresh2 = frame_capture();
+    Frame* fresh2 = test_frame_capture();
 
     int diff2 = frame_diff(back, fresh2);
     expect(diff2 == 0, "the slid-back view differs from a full recomposite in %d pixels",
            diff2);
 
-    frame_free(back);
-    frame_free(fresh2);
+    test_frame_free(back);
+    test_frame_free(fresh2);
     config_set("control-bar-visibility", "video+animation");
     test_close_scene(f);
 }
@@ -499,7 +499,7 @@ static void t6_36_pan_reuses_the_composited_scene(void)
 static void t6_37_pan_past_the_world_margin(void)
 {
     Frame* f = test_scene("media100x50.ppm", 640, 480);
-    transform_set_mode(ZOOM_HUNDRED);
+    test_transform_set_mode(ZOOM_HUNDRED);
     ui_invalidate();
 
     /* Four steps of 100 px: the last viewport no longer fits inside the world,
@@ -508,18 +508,18 @@ static void t6_37_pan_past_the_world_margin(void)
         transform_pan(100, 0);
         ui_invalidate();
     }
-    Frame* stepped = frame_capture();
+    Frame* stepped = test_frame_capture();
 
     media_scene_reset();
     ui_invalidate();
-    Frame* fresh = frame_capture();
+    Frame* fresh = test_frame_capture();
 
     int diff = frame_diff(stepped, fresh);
     expect(diff == 0, "after panning past the margin the picture differs in %d pixels",
            diff);
 
-    frame_free(stepped);
-    frame_free(fresh);
+    test_frame_free(stepped);
+    test_frame_free(fresh);
     test_close_scene(f);
 }
 
@@ -528,16 +528,16 @@ static void t6_37_pan_past_the_world_margin(void)
 static void t6_38_alpha_pan_keeps_the_tiles_anchored(void)
 {
     Frame* f = test_scene("alpha8.png", 640, 480);   /* per-pixel alpha, checkerboard bg */
-    transform_set_mode(ZOOM_HUNDRED);
+    test_transform_set_mode(ZOOM_HUNDRED);
     ui_invalidate();
 
     transform_pan(13, 9);
     ui_invalidate();
-    Frame* slid = frame_capture();
+    Frame* slid = test_frame_capture();
 
     media_scene_reset();
     ui_invalidate();
-    Frame* fresh = frame_capture();
+    Frame* fresh = test_frame_capture();
 
     int diff = frame_diff(slid, fresh);
     expect(diff == 0, "the panned alpha view differs from a full recomposite in %d pixels",
@@ -558,7 +558,7 @@ static void t6_38_alpha_pan_keeps_the_tiles_anchored(void)
     ref_bg(&bg, x, y, back);
 
     int r, g, b, a;
-    expect(frame_px(slid, x, y, &r, &g, &b, &a), "the checked pixel is outside the frame");
+    expect(test_frame_px(slid, x, y, &r, &g, &b, &a), "the checked pixel is outside the frame");
     int er, eg, eb;
     {
         int sr, sg, sb, sa;
@@ -572,8 +572,8 @@ static void t6_38_alpha_pan_keeps_the_tiles_anchored(void)
            "the tile at (%d,%d) blends to (%d,%d,%d), the composite gives (%d,%d,%d)",
            x, y, er, eg, eb, r, g, b);
 
-    frame_free(slid);
-    frame_free(fresh);
+    test_frame_free(slid);
+    test_frame_free(fresh);
     test_close_scene(f);
 }
 
@@ -605,8 +605,8 @@ static void t6_39_row_composite_matches_the_kernel(void)
         for (int j = 0; j < 2; ++j) {
             ScaleKernel kernel = kernels[j];
             scale_composite(&im, dw, dh, kernel, a, dw, 0, 0, 0, 0, dw, dh, &bg);
-            if (kernel == KERNEL_LINEAR) scale_linear(px, sw, sh, b, dw, dh);
-            else                         scale_area  (px, sw, sh, b, dw, dh);
+            if (kernel == KERNEL_LINEAR) test_scale_linear(px, sw, sh, b, dw, dh);
+            else                         test_scale_area  (px, sw, sh, b, dw, dh);
 
             int bad = 0;
             for (size_t i = 0; i < n; ++i) if (a[i] != b[i]) ++bad;

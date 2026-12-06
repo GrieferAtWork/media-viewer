@@ -41,7 +41,7 @@ bool anim_harvest(Image* display);
 
 /* true once the pump has produced every frame the clock asked for and the
    delivered frame is on screen. Blocks on an event; timeout_ms bounds the wait. */
-bool anim_wait_quiet(int timeout_ms);
+bool test_anim_wait_quiet(int timeout_ms);
 
 /* Releases contexts the pump never got to. Runs when the loader thread is gone. */
 void anim_close_pending(void);
@@ -51,14 +51,14 @@ bool anim_playing(void);
 void anim_set_playing(bool playing);
 void anim_toggle(void);
 
-int  anim_frame_count(void);
-int  anim_frame_index(void);
-int  anim_frame_delay(void);     /* ms the frame on screen is held    */
-bool anim_streaming(void);
+int  test_anim_frame_count(void);
+int  test_anim_frame_index(void);
+int  test_anim_frame_delay(void);     /* ms the frame on screen is held    */
+bool test_anim_streaming(void);
 /* Pixel buffers playback itself holds: the frame on screen plus the pump's
    delivery slot when streamed, one Image per cached frame when a full load.
    The decoder context's canvas and its retained frame 0 are not counted. */
-int  anim_playback_buffers(void);
+int  test_anim_playback_buffers(void);
 
 /* Frame moves. anim_step wraps around the ends; anim_seek clamps to the range.
    Both work while paused and leave the playing state untouched. */

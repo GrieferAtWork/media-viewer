@@ -172,7 +172,7 @@ static void t0_12_string_duplication(void)
            "heap_dup_w(L\"plain\") gave '%s'", ascii ? ascii : "(null)");
     free(ascii);
 
-    char* uni = heap_dup_w(L"\u00e9\u4e00");   /* Ã© and ä¸€: 2 + 3 UTF-8 bytes */
+    char* uni = heap_dup_w(L"\u00e9\u4e00");   /* é and 一: 2 + 3 UTF-8 bytes */
     expect(uni != NULL && strlen(uni) == 5,
            "heap_dup_w of two non-ASCII code points gave %lu bytes, expected 5",
            uni ? (unsigned long)strlen(uni) : 0);
@@ -209,7 +209,7 @@ static void t0_13_utf8_to_wide(void)
 
     /* UTF-8 in, wide out, UTF-8 out: the bytes come back identical. Written as
        escapes so the source stays readable in any code page. */
-    static const char utf8[] = "\xC3\xA9\xE4\xB8\x80";   /* Ã© + ä¸€ */
+    static const char utf8[] = "\xC3\xA9\xE4\xB8\x80";   /* é + 一 */
     wchar_t* uni = wide_from_utf8(utf8);
     expect(uni != NULL && wcslen(uni) == 2,
            "wide_from_utf8 of a 5-byte UTF-8 name decoded %d wide char(s)",

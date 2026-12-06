@@ -289,7 +289,7 @@ bool vo_seed_from_file(const char* path, const char* initial, bool delete_after)
     return ok;
 }
 
-void vo_clear(void)
+void test_vo_clear(void)
 {
     AcquireSRWLockExclusive(&g_lock);
     clear_locked();
@@ -313,7 +313,7 @@ int  vo_count(void)
     return n;
 }
 
-int  vo_index(void)
+int  test_vo_index(void)
 {
     AcquireSRWLockExclusive(&g_lock);
     int i = g_index;
@@ -321,7 +321,7 @@ int  vo_index(void)
     return i;
 }
 
-bool vo_is_complete(void)
+bool test_vo_is_complete(void)
 {
     AcquireSRWLockExclusive(&g_lock);
     bool v = g_complete;
@@ -354,7 +354,7 @@ bool vo_set_index(int i)
     return ok;
 }
 
-bool vo_is_resolved(int index)
+bool test_vo_is_resolved(int index)
 {
     AcquireSRWLockExclusive(&g_lock);
     bool ok = (index >= 0 && index < g_count) && g_entries[index].resolved;
@@ -364,7 +364,7 @@ bool vo_is_resolved(int index)
 
 /* ---------------------------------------------------------- waits on the order */
 
-static bool pred_resolved(const void* cookie)
+static bool test_pred_resolved(const void* cookie)
 {
     int index = (int)(intptr_t)cookie;
     AcquireSRWLockExclusive(&g_lock);
@@ -373,7 +373,7 @@ static bool pred_resolved(const void* cookie)
     return ok;
 }
 
-static bool pred_complete(const void* cookie)
+static bool test_pred_complete(const void* cookie)
 {
     (void)cookie;
     AcquireSRWLockExclusive(&g_lock);
@@ -406,14 +406,14 @@ static bool wait_on(bool (*pred)(const void*), const void* cookie, int timeout_m
     }
 }
 
-bool vo_wait_resolved(int index, int timeout_ms)
+bool test_vo_wait_resolved(int index, int timeout_ms)
 {
-    return wait_on(pred_resolved, (const void*)(intptr_t)index, timeout_ms);
+    return wait_on(test_pred_resolved, (const void*)(intptr_t)index, timeout_ms);
 }
 
-bool vo_wait_complete(int timeout_ms)
+bool test_vo_wait_complete(int timeout_ms)
 {
-    if (!wait_on(pred_complete, NULL, timeout_ms)) return false;
+    if (!wait_on(test_pred_complete, NULL, timeout_ms)) return false;
 
     /* The order is closed; the thread returns immediately after closing it, so
        "complete" includes the thread being back - waited with the same timeout. */
@@ -422,7 +422,7 @@ bool vo_wait_complete(int timeout_ms)
     ReleaseSRWLockExclusive(&g_lock);
     if (thread)
         WaitForSingleObject(thread, timeout_ms < 0 ? INFINITE : (DWORD)timeout_ms);
-    return vo_thread_exited();
+    return test_vo_thread_exited();
 }
 
 /* --------------------------------------------------------------- the origin view */
@@ -611,7 +611,7 @@ bool vo_start(const char* initial_path, HWND foreground_window)
     return true;
 }
 
-bool vo_thread_exited(void)
+bool test_vo_thread_exited(void)
 {
     AcquireSRWLockExclusive(&g_lock);
     HANDLE thread = g_thread;

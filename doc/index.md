@@ -5,7 +5,7 @@ and doc disagree, the doc is wrong.
 
 | Document | Covers | Source files |
 |---|---|---|
-| `doc/harness.md` | CLI self-test harness: commands, exit codes, test tables, `expect()`/`expect_region_is`, frame capture, input injection, media clock, heap discipline, per-thread last error. Module map of the whole app. | `build.bat`, `test.bat`, `src/app/main.c`, `src/app/cli.c`, `src/app/definc.h`, `src/app/tests/test_core.c`, `src/app/tests/test_phase{0,1,2,2_bar,3,4,4_5,5,6,6_render,7,7_input,7_icons,7_bindings,8_play,8_gif,8_apng,9_svg}.c`, `src/app/input.c`, `src/app/clock.c`, `src/app/stubs.c` |
+| `doc/harness.md` | CLI self-test harness: commands, exit codes, test tables, `expect()`/`expect_region_is`, frame capture, input injection, media clock, heap discipline, per-thread last error, the `test_*` naming rule for suite-only functions. Module map of the whole app. | `build.bat`, `test.bat`, `src/app/main.c`, `src/app/cli.c`, `src/app/definc.h`, `src/app/tests/test_core.c`, `src/app/tests/test_phase{0,1,2,2_bar,3,4,4_5,5,6,6_render,7,7_input,7_icons,7_bindings,8_play,8_gif,8_apng,9_svg}.c`, `src/app/input.c`, `src/app/clock.c`, `src/app/stubs.c` |
 | `doc/rendering.md` | Window shell and the render pipeline: DPI awareness, exact client-size forcing, fullscreen toggle, the composite DIB and its commit, render counters, control-bar layout and visibility rules, keyboard/mouse dispatch, the right-click menu. | `src/app/window.c`, `src/app/render.c`, `src/app/ui_bar.c`, `src/app/input.c`, `src/app/ui_menu.c` |
 | `doc/icons.md` | Command glyphs: `CMD_<COMMAND>` resources and their sizes, coverage masks, the alpha blend, the contrast-ink rule, glyph placement in the bar and in the menu. | `src/app/icons.c`, `src/app/icons.h`, `src/app/res.rc`, `src/app/ui_bar.c`, `src/app/ui_menu.c` |
 | `doc/config.md` | The single key table (defaults, kinds, ranges), `.ini` syntax and warnings, the trigger-list bindings, locking rules, derived rules in `normalize()`, remembered window geometry, serialisation. | `src/app/config.c`, `src/app/config_bindings.c` |
@@ -23,6 +23,7 @@ and doc disagree, the doc is wrong.
 | `doc/selftest.md` | The test-ID catalogue: what every test proves, grouped by phase. | `src/app/tests/*.c` |
 | `doc/leak-detection.md` | Debug-build heap tracking: call-site attribution macros, `dbg_*` allocators, CRT setup, how to read a leak dump, how to add an attributed helper. | `src/app/definc.h`, `src/app/util.h`, `src/app/util.c`, `src/app/main.c`, `build.bat` |
 | `doc/perf-tracing.md` | The `perf_trace` macro: enabling it with `--perf-log`, the line format, the log next to the exe, thread safety. | `src/app/util.h`, `src/app/util.c`, `src/app/main.c` |
+| `doc/tools.md` | Text-file conventions (UTF-8, no BOM, LF, one trailing newline), the pre-commit normalization hook, the double-encoding repair script. | `tools/git-normalize/git-normalize.py`, `tools/git-normalize/repair-encoding.py`, `.gitattributes` |
 
 Reading order for a newcomer: `harness.md` (how everything is wired and tested) →
 `rendering.md` → `icons.md` → `config.md` → `mediatype.md` → `loader.md` → `loaderthread.md` →

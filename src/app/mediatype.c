@@ -314,14 +314,14 @@ MediaFormat mediatype_format_from_extension(const char* path)
     return FMT_UNKNOWN;
 }
 
-int mediatype_supported_extension_count(void)
+int test_mediatype_supported_extension_count(void)
 {
     return (int)(sizeof(g_ext_table) / sizeof(g_ext_table[0]));
 }
 
-const char* mediatype_supported_extension(int index)
+const char* test_mediatype_supported_extension(int index)
 {
-    if (index < 0 || index >= mediatype_supported_extension_count()) return NULL;
+    if (index < 0 || index >= test_mediatype_supported_extension_count()) return NULL;
     return g_ext_table[index].ext;
 }
 

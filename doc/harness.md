@@ -34,6 +34,15 @@ file name with non-ASCII characters would otherwise arrive as `?`.
 In self-test mode the window is never `ShowWindow`'d; `ui_invalidate()` still
 composites and blits, so captures and clicks behave exactly as in normal mode.
 
+## Test-only functions
+
+Every function in `src/app` (outside `src/app/tests`) that exists solely to drive
+the suite - input injection, frame capture, counters, state getters - is named
+`test_...`: `test_ui_send_key()`, `test_render_composite_count()`,
+`test_media_display_rect()`, `test_scale_nearest()`. Nothing in the application
+calls them; they are dead code in a normal run. A function loses the prefix as
+soon as the app itself starts calling it.
+
 ## Modules
 
 | File | Role |
@@ -85,7 +94,7 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 | `src/app/config.c` | every tunable: defaults, .ini parsing, validation |
 | `src/app/util.c` | dynamic buffers, heap strings, CRT debug setup, perf tracing |
 | `src/app/window.c` | window, DPI, client-size forcing, fullscreen |
-| `src/app/render.c` | the composite off-screen DIB, commit, downsample refinement, `frame_capture` |
+| `src/app/render.c` | the composite off-screen DIB, commit, downsample refinement, `test_frame_capture` |
 | `src/app/ui_bar.c` | control bar (real GDI `BUTTON`s), visibility rules |
 | `src/app/ui_menu.c` | owner-draw right-click menu |
 | `src/app/icons.c` | command glyphs: resource lookup, masks, alpha blending (see `doc/icons.md`) |
@@ -152,7 +161,7 @@ region outlined in red, and records the failure. `expect_region_is` also fails i
 the region lies outside the frame.
 
 **Use `expect_region_is` for every pixel/region check**: it also fails when the
-region lies outside the frame. Single-pixel probes (`frame_px`) are fine when the
+region lies outside the frame. Single-pixel probes (`test_frame_px`) are fine when the
 point itself is the assertion.
 
 `test_probe_begin()` / `test_probe_end()` temporarily allow failures — used by
@@ -167,11 +176,11 @@ status text); `render_commit()` copies it to the window with one `BitBlt`.
 `ui_invalidate()` is the only redraw entry point (stage + commit + control
 repaint). See `doc/rendering.md`.
 
-`frame_capture()` returns that DIB as BGRA — the exact content the `BitBlt`
+`test_frame_capture()` returns that DIB as BGRA — the exact content the `BitBlt`
 delivers, since an unshown window is never painted by the system. GDI
 child controls are asserted through their `HWND`s, not pixels.
-`render_composite_count()`, `render_commit_count()`, `render_blit_count()` and
-`render_pending()` make "exactly one render pass" an assertion.
+`test_render_composite_count()`, `test_render_commit_count()`, `test_render_blit_count()` and
+`test_render_pending()` make "exactly one render pass" an assertion.
 
 ## Input injection
 
@@ -183,20 +192,20 @@ is passed to the control as a plain press, so its release dispatches as well.
 Menu entries and the error view's "Open Externally" button carry `MENU_COMMAND_BASE + command`.
 
 ```c
-ui_click_button(ui_bar_control(SLOT_FULLSCREEN));  /* SendMessageW(BM_CLICK) through the real handler */
-ui_send_key(VK_F11);            /* posts WM_KEYDOWN/WM_KEYUP */
-ui_send_key_combo('W', KEY_MOD_CTRL);   /* modifier keydowns, the key, the releases */
-ui_mouse_click(x, y);           /* press + release */
-ui_mouse_double_click(x, y);    /* press, double-click, release */
-ui_mouse_middle_click(x, y);    /* WM_MBUTTONDOWN/WM_MBUTTONUP */
-ui_mouse_back_click(x, y);      /* WM_XBUTTON*, XBUTTON1: mouse back */
-ui_mouse_forward_click(x, y);   /* WM_XBUTTON*, XBUTTON2: mouse forward */
-ui_mouse_drag(x0, y0, x1, y1);  /* press, move, release */
-ui_mouse_down(x, y);            /* press, held until ui_mouse_up(x, y) */
-ui_mouse_move(x, y);            /* pointer travels while the press is held */
-ui_mouse_wheel(x, y, delta);    /* delta in wheel units */
-input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
-input_modifier_state();         /* KEY_MOD_CTRL / KEY_MOD_SHIFT / KEY_MOD_ALT */
+test_ui_click_button(ui_bar_control(SLOT_FULLSCREEN));  /* SendMessageW(BM_CLICK) through the real handler */
+test_ui_send_key(VK_F11);            /* posts WM_KEYDOWN/WM_KEYUP */
+test_ui_send_key_combo('W', KEY_MOD_CTRL);   /* modifier keydowns, the key, the releases */
+test_ui_mouse_click(x, y);           /* press + release */
+test_ui_mouse_double_click(x, y);    /* press, double-click, release */
+test_ui_mouse_middle_click(x, y);    /* WM_MBUTTONDOWN/WM_MBUTTONUP */
+test_ui_mouse_back_click(x, y);      /* WM_XBUTTON*, XBUTTON1: mouse back */
+test_ui_mouse_forward_click(x, y);   /* WM_XBUTTON*, XBUTTON2: mouse forward */
+test_ui_mouse_drag(x0, y0, x1, y1);  /* press, move, release */
+test_ui_mouse_down(x, y);            /* press, held until test_ui_mouse_up(x, y) */
+test_ui_mouse_move(x, y);            /* pointer travels while the press is held */
+test_ui_mouse_wheel(x, y, delta);    /* delta in wheel units */
+test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
+test_input_modifier_state();         /* KEY_MOD_CTRL / KEY_MOD_SHIFT / KEY_MOD_ALT */
 ```
 
 Injected input never really presses a key, so `input.c` tracks the modifier state
@@ -205,14 +214,14 @@ from the injected `WM_KEYDOWN`/`WM_KEYUP` messages in self-test mode and reads
 
 Injected mouse coordinates are **client** coordinates; the window handler converts
 the wheel message (which arrives in screen coordinates) back with `ScreenToClient`,
-so `input_cursor_x()`/`input_cursor_y()` are always client-space. A control is
+so `test_input_cursor_x()`/`test_input_cursor_y()` are always client-space. A control is
 clickable only while its `HWND` exists, holds the `WS_VISIBLE` bit and is enabled:
-`ui_click_button()` returns false otherwise — window closed, hidden by the visibility
+`test_ui_click_button()` returns false otherwise — window closed, hidden by the visibility
 rule, dropped from a too narrow band, or disabled — without firing its command.
-`ui_bar_control_shown()`/`ui_bar_control_enabled()` report those states.
+`test_ui_bar_control_shown()`/`test_ui_bar_control_enabled()` report those states.
 
 A click vs. a drag is decided by whether the pointer moved between press and
-release (`input_click_count()` / `input_drag_count()`); a press that ends because
+release (`test_input_click_count()` / `test_input_drag_count()`); a press that ends because
 the window loses mouse capture counts as a drag too, and a release with no press
 before it is not a click at all. `GetCapture()` reports which window owns the
 pointer.
@@ -229,8 +238,8 @@ changes the next capture. In self-test mode the config file is
 
 `clock_create(tick, ctx)` / `clock_set_interval(ms)` / `clock_resume()` /
 `clock_advance(ms)` / `clock_pause()` / `clock_delete()`: exactly one clock exists,
-its state is private to `clock.c`; `clock_exists()` says whether anything plays,
-`clock_interval_ms()` reads the tick spacing and `clock_now_ms()` the elapsed time.
+its state is private to `clock.c`; `test_clock_exists()` says whether anything plays,
+`test_clock_interval_ms()` reads the tick spacing and `test_clock_now_ms()` the elapsed time.
 In a running GUI `clock_resume` arms a `SetTimer` whose callback feeds
 `clock_advance` with the real time since the previous tick; in the self-test
 (`selftest_mode()`) no timer is armed and tests advance and delete the clock by
@@ -243,8 +252,8 @@ image loader thread (`doc/loaderthread.md`). The view-order enumeration
 (`doc/vieworder.md`) runs on its own STA thread, which exits once the order is
 complete. Nothing polls: every wait is a blocked `WaitForSingleObject` on an event the
 producer sets at each state change, so an idle app uses no CPU. Tests express an
-async expectation as a wait (`media_wait_loaded`, `loader_wait_idle`,
-`loader_wait_terminal`, `loader_wait_thumbnail`, `loader_wait_overlay`) whose
+async expectation as a wait (`test_media_wait_loaded`, `loader_wait_idle`,
+`test_loader_wait_terminal`, `test_loader_wait_thumbnail`, `test_loader_wait_overlay`) whose
 timeout is a safety net rather than a delay. `test_budget_tripped()` and
 `test_budget_would_trip(ms)` report a test that runs past `TEST_BUDGET_MS`
 (1000 ms).

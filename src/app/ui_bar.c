@@ -132,7 +132,7 @@ bool ui_bar_is_visible(void)
     return g_master_visible && config_allows_bar();
 }
 
-void ui_bar_media_has_audio(bool audio) { g_media_audio = audio; }
+void test_ui_bar_media_has_audio(bool audio) { g_media_audio = audio; }
 
 bool ui_bar_has_audio(void) { return g_media_audio; }
 
@@ -214,7 +214,7 @@ void ui_bar_set_seek(int pos)
     slider_set(s, s->min, s->max, pos);
 }
 
-int ui_bar_seek_position(void) { return g_bar[SLOT_SEEK].pos; }
+int test_ui_bar_seek_position(void) { return g_bar[SLOT_SEEK].pos; }
 
 static bool     g_volume_muted      = false; /* soft override over the level  */
 
@@ -242,7 +242,7 @@ int ui_bar_toggle_mute(void)
 }
 
 int  ui_bar_volume(void)        { return g_bar[SLOT_VOLUME].pos; }
-bool ui_bar_volume_muted(void)  { return g_volume_muted; }
+bool test_ui_bar_volume_muted(void)  { return g_volume_muted; }
 int  ui_bar_effective_volume(void)
 {
     return g_volume_muted ? 0 : g_bar[SLOT_VOLUME].pos;
@@ -414,13 +414,13 @@ void ui_bar_create(void)
     ui_bar_set_volume(100);
 }
 
-bool ui_bar_control_shown(BarSlot slot)
+bool test_ui_bar_control_shown(BarSlot slot)
 {
     if (slot < 0 || slot >= SLOT_COUNT) return false;
     return control_is_shown(g_bar[slot].hwnd);
 }
 
-bool ui_bar_control_enabled(BarSlot slot)
+bool test_ui_bar_control_enabled(BarSlot slot)
 {
     HWND h = ui_bar_control(slot);
     return h && IsWindow(h) && IsWindowEnabled(h);
@@ -569,7 +569,7 @@ void ui_bar_draw_item(const DRAWITEMSTRUCT* dis)
 }
 
 /* Where a control's glyph sits inside its own box, in device pixels. */
-bool ui_bar_control_glyph(BarSlot slot, int* gx, int* gy, int* gs)
+bool test_ui_bar_control_glyph(BarSlot slot, int* gx, int* gy, int* gs)
 {
     if (slot < 0 || slot >= SLOT_COUNT) return false;
     BarCtl* c = &g_bar[slot];
@@ -848,7 +848,7 @@ HWND ui_bar_control(BarSlot slot)
     return g_bar[slot].hwnd;
 }
 
-bool ui_bar_control_geometry(BarSlot slot, int* x, int* y, int* w, int* h)
+bool test_ui_bar_control_geometry(BarSlot slot, int* x, int* y, int* w, int* h)
 {
     if (slot < 0 || slot >= SLOT_COUNT) return false;
     BarCtl* c = &g_bar[slot];

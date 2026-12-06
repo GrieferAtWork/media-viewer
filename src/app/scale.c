@@ -140,7 +140,7 @@ static void sample_column(const unsigned char* src, int sw, int sh, int dw,
     *a = (int)((num[3] + tot / 2) / tot);
 }
 
-static void sample_px(const unsigned char* src, int sw, int sh, int dw, int dh,
+static void test_sample_px(const unsigned char* src, int sw, int sh, int dw, int dh,
                       int dx, int dy, ScaleKernel kernel,
                       int* r, int* g, int* b, int* a)
 {
@@ -149,7 +149,7 @@ static void sample_px(const unsigned char* src, int sw, int sh, int dw, int dh,
     sample_column(src, sw, sh, dw, dx, kernel, &ay, r, g, b, a);
 }
 
-static bool run_kernel(const unsigned char* src, int sw, int sh,
+static bool test_run_kernel(const unsigned char* src, int sw, int sh,
                        unsigned char* dst, int dw, int dh, ScaleKernel kernel)
 {
     if (!src || !dst || sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0) return false;
@@ -157,7 +157,7 @@ static bool run_kernel(const unsigned char* src, int sw, int sh,
     for (int y = 0; y < dh; ++y) {
         for (int x = 0; x < dw; ++x) {
             int r, g, b, a;
-            sample_px(src, sw, sh, dw, dh, x, y, kernel, &r, &g, &b, &a);
+            test_sample_px(src, sw, sh, dw, dh, x, y, kernel, &r, &g, &b, &a);
             size_t i = ((size_t)y * (size_t)dw + (size_t)x) * 4;
             dst[i]     = (unsigned char)b;
             dst[i + 1] = (unsigned char)g;
@@ -168,22 +168,22 @@ static bool run_kernel(const unsigned char* src, int sw, int sh,
     return true;
 }
 
-bool scale_nearest(const unsigned char* src, int sw, int sh,
+bool test_scale_nearest(const unsigned char* src, int sw, int sh,
                    unsigned char* dst, int dw, int dh)
 {
-    return run_kernel(src, sw, sh, dst, dw, dh, KERNEL_NEAREST);
+    return test_run_kernel(src, sw, sh, dst, dw, dh, KERNEL_NEAREST);
 }
 
-bool scale_linear(const unsigned char* src, int sw, int sh,
+bool test_scale_linear(const unsigned char* src, int sw, int sh,
                   unsigned char* dst, int dw, int dh)
 {
-    return run_kernel(src, sw, sh, dst, dw, dh, KERNEL_LINEAR);
+    return test_run_kernel(src, sw, sh, dst, dw, dh, KERNEL_LINEAR);
 }
 
-bool scale_area(const unsigned char* src, int sw, int sh,
+bool test_scale_area(const unsigned char* src, int sw, int sh,
                 unsigned char* dst, int dw, int dh)
 {
-    return run_kernel(src, sw, sh, dst, dw, dh, KERNEL_AREA);
+    return test_run_kernel(src, sw, sh, dst, dw, dh, KERNEL_AREA);
 }
 
 static ScaleKernel kernel_of(ScaleMethod method)

@@ -31,7 +31,7 @@ an exact rational (`0.15` becomes `3/20`, not `0.14999999999999999`).
 Fit/Fill are recomputed from the area every time it is queried, so resizing the
 window changes them automatically. Auto-fit is Fit capped at `1/1`: the whole
 media is always visible, and one smaller than the area keeps its own pixels. It
-is reached only through the `default-zoom` config - `transform_set_mode()` does
+is reached only through the `default-zoom` config - `test_transform_set_mode()` does
 not accept it and `transform_cycle_mode()` walks
 fit → fill → 100% → fit, stepping out of auto-fit into Fit on the first press.
 

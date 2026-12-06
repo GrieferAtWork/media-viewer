@@ -408,19 +408,19 @@ bool heap_write_file(const char* path, const void* data, size_t len)
     return true;
 }
 
-bool write_png_rgba(const char* path, int w, int h, const unsigned char* rgba)
+bool test_write_png_rgba(const char* path, int w, int h, const unsigned char* rgba)
 {
     if (!path || w <= 0 || h <= 0 || !rgba) return false;
     return stbi_write_png(path, w, h, 4, rgba, w * 4) != 0;
 }
 
-bool write_bmp_rgb(const char* path, int w, int h, const unsigned char* rgb)
+bool test_write_bmp_rgb(const char* path, int w, int h, const unsigned char* rgb)
 {
     if (!path || w <= 0 || h <= 0 || !rgb) return false;
     return stbi_write_bmp(path, w, h, 3, rgb) != 0;
 }
 
-bool write_jpg_rgb(const char* path, int w, int h, const unsigned char* rgb, int quality)
+bool test_write_jpg_rgb(const char* path, int w, int h, const unsigned char* rgb, int quality)
 {
     if (!path || w <= 0 || h <= 0 || !rgb) return false;
     return stbi_write_jpg(path, w, h, 3, rgb, quality) != 0;

@@ -29,8 +29,8 @@
 static Frame* refreshed(Frame* f)
 {
     ui_invalidate();
-    frame_free(f);
-    return frame_capture();
+    test_frame_free(f);
+    return test_frame_capture();
 }
 
 /* ---------------------------------------------------------- T6.1 fit vs fill */
@@ -41,22 +41,22 @@ static void t6_1_fit_vs_fill(void)
     long long n, d;
     int x0, y0, x1, y1;
 
-    transform_set_mode(ZOOM_FIT);
+    test_transform_set_mode(ZOOM_FIT);
     ui_invalidate();
     transform_zoom_rational(&n, &d);
     expect(n == 2 && d == 1, "Fit of 100x50 in 200x200 is %lld/%lld, not 2/1", n, d);
-    media_display_rect(&x0, &y0, &x1, &y1);
+    test_media_display_rect(&x0, &y0, &x1, &y1);
     expect(x1 - x0 == 200 && y1 - y0 == 100,
            "Fit displays the 100x50 media as %dx%d, expected 200x100", x1 - x0, y1 - y0);
 
-    transform_set_mode(ZOOM_FILL);
+    test_transform_set_mode(ZOOM_FILL);
     ui_invalidate();
     transform_zoom_rational(&n, &d);
     expect(n == 4 && d == 1, "Fill of 100x50 in 200x200 is %lld/%lld, not 4/1", n, d);
     MediaRect r = test_display_rect();
     expect(r.dw == 400 && r.dh == 200, "Fill displays %dx%d, expected 400x200", r.dw, r.dh);
     expect(r.clipped, "Fill at 4x in a 200x200 area has to be clipped");
-    media_display_rect(&x0, &y0, &x1, &y1);
+    test_media_display_rect(&x0, &y0, &x1, &y1);
     expect(x1 - x0 == 200 && y1 - y0 == 200, "the clipped Fill rect is %dx%d", x1 - x0, y1 - y0);
 
     test_close_scene(f);
@@ -72,7 +72,7 @@ static void t6_2_zoom_100(void)
     expect(n == 1 && d == 1, "the default view is Fit, not 100%%: zoom is %lld/%lld", n, d);
 
     int x0, y0, x1, y1;
-    media_display_rect(&x0, &y0, &x1, &y1);
+    test_media_display_rect(&x0, &y0, &x1, &y1);
     expect(x1 - x0 == 100 && y1 - y0 == 50,
            "100%% zoom displays %dx%d of a 100x50 media", x1 - x0, y1 - y0);
     expect(x0 == 50 && y0 == 75, "the 100x50 media sits at (%d,%d), expected (50,75)", x0, y0);
@@ -92,7 +92,7 @@ static void t6_3_plus_minus_step(void)
     long long n, d;
 
     config_set("zoom-step", "0.15");
-    transform_set_mode(ZOOM_HUNDRED);
+    test_transform_set_mode(ZOOM_HUNDRED);
     ui_invalidate();
 
     test_press(CMD_ZOOM_IN, 2);
@@ -167,7 +167,7 @@ static void t6_5_resize_fit(void)
     Frame* f = test_scene("media100x50.ppm", 200, 200);
     long long n, d;
 
-    transform_set_mode(ZOOM_FIT);
+    test_transform_set_mode(ZOOM_FIT);
     ui_invalidate();
 
     window_set_size(300, 300);
@@ -177,7 +177,7 @@ static void t6_5_resize_fit(void)
     MediaRect r = test_display_rect();
     expect(r.dw == 300 && r.dh == 150, "Fit displays %dx%d, expected 300x150", r.dw, r.dh);
 
-    transform_set_mode(ZOOM_FILL);
+    test_transform_set_mode(ZOOM_FILL);
     ui_invalidate();
     transform_zoom_rational(&n, &d);
     expect(n == 6 && d == 1, "Fill in 300x300 is %lld/%lld, expected 6/1", n, d);
@@ -234,7 +234,7 @@ static void t6_7_pan_clamp(void)
            "a 1760px pan is clamped to the area's right edge; got (%d,%d)", r.x0, r.x1);
 
     int x0, y0, x1, y1;
-    media_display_rect(&x0, &y0, &x1, &y1);
+    test_media_display_rect(&x0, &y0, &x1, &y1);
     expect(x0 == 632 && x1 == 640 && y0 == 236 && y1 == 244,
            "the whole 8x8 media is visible at (%d,%d)-(%d,%d)", x0, y0, x1, y1);
 
@@ -254,12 +254,12 @@ static void t6_7_pan_clamp(void)
 
     /* Clamping off: the media can be panned completely out of view. */
     config_set("pan-beyond-edges", "true");
-    transform_set_mode(ZOOM_HUNDRED);       /* resets the pan */
+    test_transform_set_mode(ZOOM_HUNDRED);       /* resets the pan */
     test_press(CMD_PAN_LEFT, 20);
     r = test_display_rect();
     f = refreshed(f);
     expect(r.x0 >= 640, "with pan-beyond-edges the media may leave the area entirely; x0 = %d", r.x0);
-    media_display_rect(&x0, &y0, &x1, &y1);
+    test_media_display_rect(&x0, &y0, &x1, &y1);
     expect(x1 <= x0 || y1 <= y0, "nothing of the media is visible, yet the rect is %dx%d",
            x1 - x0, y1 - y0);
     expect_region_is(f, 0, 0, 639, 479,
@@ -275,7 +275,7 @@ static void expect_checker_pixel(const Frame* f, int x, int y, int tile, const c
 {
     const Config* c = config();
     int r, g, b, a;
-    if (!frame_px(f, x, y, &r, &g, &b, &a)) {
+    if (!test_frame_px(f, x, y, &r, &g, &b, &a)) {
         expect(false, "screen pixel (%d,%d) is outside the capture", x, y);
         return;
     }
@@ -299,7 +299,7 @@ static void t6_12_checkerboard_invariant(void)
 {
     config_set("checker-tile", "8");
     config_set("media-background-mode", "checkerboard");
-    config_set_colour("media-background", 64, 64, 64);
+    test_config_set_colour("media-background", 64, 64, 64);
 
     Frame* f = test_scene("clear8.png", 640, 480);
     int tile = dpi_scale(config()->checker_tile, window_dpi());
@@ -318,7 +318,7 @@ static void t6_12_checkerboard_invariant(void)
     config_set("zoom-step", "1");
     test_press(CMD_ZOOM_IN, 2);
     ui_invalidate();
-    Frame* g = frame_capture();
+    Frame* g = test_frame_capture();
 
     MediaRect r = test_display_rect();
     expect(r.dw == 32 && r.dh == 32, "two doublings give %dx%d, expected 32x32", r.dw, r.dh);
@@ -328,8 +328,8 @@ static void t6_12_checkerboard_invariant(void)
     for (int y = 236; y < 244; ++y)
         for (int x = 316; x < 324; ++x) {
             int r1, g1, b1, a1, r2, g2, b2, a2;
-            frame_px(f, x, y, &r1, &g1, &b1, &a1);
-            frame_px(g, x, y, &r2, &g2, &b2, &a2);
+            test_frame_px(f, x, y, &r1, &g1, &b1, &a1);
+            test_frame_px(g, x, y, &r2, &g2, &b2, &a2);
             expect(r1 == r2 && g1 == g2 && b1 == b2,
                    "the checkerboard moved with the zoom: screen pixel (%d,%d) is %d,%d,%d at 4x "
                    "but was %d,%d,%d at 1x", x, y, r2, g2, b2, r1, g1, b1);
@@ -338,7 +338,7 @@ static void t6_12_checkerboard_invariant(void)
     for (int x = 316; x < 324; ++x)
         expect_checker_pixel(g, x, 236, tile, "the same screen pixel at 4x zoom");
 
-    frame_free(g);
+    test_frame_free(g);
     test_close_scene(f);
 }
 
@@ -349,7 +349,7 @@ static void t6_13_fit_bars_visible(void)
     config_set("pan-beyond-edges", "false");
     Frame* f = test_scene("media100x50.ppm", 200, 200);
 
-    transform_set_mode(ZOOM_FIT);
+    test_transform_set_mode(ZOOM_FIT);
     ui_invalidate();
 
     const Config* c = config();
@@ -373,7 +373,7 @@ static void t6_14_zoom_out_clamped_at_fit(void)
     config_set("pan-beyond-edges", "false");
     Frame* f = test_scene("media100x50.ppm", 200, 200);
 
-    transform_set_mode(ZOOM_FIT);
+    test_transform_set_mode(ZOOM_FIT);
     ui_invalidate();
 
     test_press(CMD_ZOOM_OUT, 10);
@@ -405,11 +405,11 @@ static void t6_15_zoom_floor_one_pixel(void)
            "the zoom floor for a 100x50 media is 1/100, got %lld/%lld", n, d);
 
     ui_invalidate();
-    frame_free(f);
-    f = frame_capture();
+    test_frame_free(f);
+    f = test_frame_capture();
 
     int x0, y0, x1, y1;
-    media_display_rect(&x0, &y0, &x1, &y1);
+    test_media_display_rect(&x0, &y0, &x1, &y1);
     expect(x1 - x0 == 1 && y1 - y0 == 1, "one pixel of media is visible: %dx%d", x1 - x0, y1 - y0);
 
     /* Downscaling averages the whole media: the one rendered pixel is the area
@@ -475,7 +475,7 @@ static void t6_16_zoom_rails(void)
     /* Repeated zooming through the UI must never overflow the rational. */
     Frame* f = test_scene("seed8.png", 640, 480);
     config_set("zoom-step", "10");
-    transform_set_mode(ZOOM_HUNDRED);
+    test_transform_set_mode(ZOOM_HUNDRED);
     ui_invalidate();
 
     test_press(CMD_ZOOM_IN, 40);
@@ -506,7 +506,7 @@ static void t6_16_zoom_rails(void)
 
             int want[3], got_r, got_g, got_b, got_a;
             rail_expected(dx, dy, r.dw, want);
-            if (!frame_px(f, x, y, &got_r, &got_g, &got_b, &got_a)) continue;
+            if (!test_frame_px(f, x, y, &got_r, &got_g, &got_b, &got_a)) continue;
             expect(got_r == want[0] && got_g == want[1] && got_b == want[2],
                    "a cell at the rail samples %d,%d,%d; its exact weights give "
                    "%d,%d,%d", got_r, got_g, got_b, want[0], want[1], want[2]);
@@ -524,7 +524,7 @@ static void t6_17_pan_step_follows_zoom(void)
 {
     Frame* f = test_scene("seed8.png", 640, 480);
     config_set("zoom-step", "0.5");
-    transform_set_mode(ZOOM_HUNDRED);
+    test_transform_set_mode(ZOOM_HUNDRED);
     ui_invalidate();
 
     MediaRect before = test_display_rect();
@@ -555,7 +555,7 @@ static void t6_17_pan_step_follows_zoom(void)
 static void t6_18_solid_media_background(void)
 {
     config_set("media-background-mode", "solid");
-    config_set_colour("media-background", 250, 100, 20);
+    test_config_set_colour("media-background", 250, 100, 20);
 
     Frame* f = test_scene("clear8.png", 640, 480);
     expect_region_is(f, 316, 236, 323, 243, 250, 100, 20, 255,
@@ -573,7 +573,7 @@ static void t6_19_pan_directions(void)
 {
     Frame* f = test_scene("seed8.png", 640, 480);
     config_set("zoom-step", "0.5");      /* one press = 4 px of an 8 px media */
-    transform_set_mode(ZOOM_HUNDRED);
+    test_transform_set_mode(ZOOM_HUNDRED);
     ui_invalidate();
 
     /* The keys steer the view, so the media slides the other way. */
@@ -585,17 +585,17 @@ static void t6_19_pan_directions(void)
     };
 
     for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); ++i) {
-        int before_count = input_command_exec_count(CMD_PAN_LEFT) +
-                           input_command_exec_count(CMD_PAN_RIGHT) +
-                           input_command_exec_count(CMD_PAN_UP) +
-                           input_command_exec_count(CMD_PAN_DOWN);
+        int before_count = test_input_command_exec_count(CMD_PAN_LEFT) +
+                           test_input_command_exec_count(CMD_PAN_RIGHT) +
+                           test_input_command_exec_count(CMD_PAN_UP) +
+                           test_input_command_exec_count(CMD_PAN_DOWN);
         MediaRect before = test_display_rect();
-        ui_send_key(keys[i].vk);
+        test_ui_send_key(keys[i].vk);
         MediaRect after = test_display_rect();
-        int after_count = input_command_exec_count(CMD_PAN_LEFT) +
-                          input_command_exec_count(CMD_PAN_RIGHT) +
-                          input_command_exec_count(CMD_PAN_UP) +
-                          input_command_exec_count(CMD_PAN_DOWN);
+        int after_count = test_input_command_exec_count(CMD_PAN_LEFT) +
+                          test_input_command_exec_count(CMD_PAN_RIGHT) +
+                          test_input_command_exec_count(CMD_PAN_UP) +
+                          test_input_command_exec_count(CMD_PAN_DOWN);
         expect(after_count == before_count + 1,
                "%s did not reach a pan command", keys[i].name);
         expect(after.x0 - before.x0 == keys[i].dx && after.y0 - before.y0 == keys[i].dy,
@@ -605,7 +605,7 @@ static void t6_19_pan_directions(void)
     }
 
     /* A single press of A shows the media's first column on the left edge. */
-    transform_set_mode(ZOOM_HUNDRED);
+    test_transform_set_mode(ZOOM_HUNDRED);
     ui_invalidate();
     test_press(CMD_PAN_LEFT, 1);
     ui_invalidate();
@@ -626,16 +626,16 @@ static void t6_23_wheel_notches(void)
 {
     Frame* f = test_scene("media100x50.ppm", 640, 480);
     config_set("zoom-step", "1");
-    transform_set_mode(ZOOM_HUNDRED);
+    test_transform_set_mode(ZOOM_HUNDRED);
     ui_invalidate();
 
-    int composites0 = render_composite_count();
-    int accum0 = input_wheel_accum();
+    int composites0 = test_render_composite_count();
+    int accum0 = test_input_wheel_accum();
 
     /* A notch is WHEEL_DELTA units; a fast scroll delivers several notches in
        one message and every one of them is a step, exactly like ten separate
        clicks. */
-    ui_mouse_wheel(320, 240, 10 * WHEEL_DELTA);
+    test_ui_mouse_wheel(320, 240, 10 * WHEEL_DELTA);
 
     long long n, d;
     transform_zoom_rational(&n, &d);
@@ -645,10 +645,10 @@ static void t6_23_wheel_notches(void)
     expect(r.dw == 102400 && r.dh == 51200, "the 100x50 media at 1024/1 displays as %dx%d",
            r.dw, r.dh);
 
-    expect(input_wheel_accum() - accum0 == 10 * WHEEL_DELTA,
-           "the wheel accumulated %d units", input_wheel_accum() - accum0);
-    expect(render_composite_count() == composites0 + 1,
-           "one wheel message repainted %d scenes", render_composite_count() - composites0);
+    expect(test_input_wheel_accum() - accum0 == 10 * WHEEL_DELTA,
+           "the wheel accumulated %d units", test_input_wheel_accum() - accum0);
+    expect(test_render_composite_count() == composites0 + 1,
+           "one wheel message repainted %d scenes", test_render_composite_count() - composites0);
 
     test_close_scene(f);
 }
@@ -659,7 +659,7 @@ static void t6_26_drag_past_the_window_edge(void)
 {
     config_set("pan-beyond-edges", "true");     /* unclamped: the pan is measurable */
     Frame* f = test_scene("media100x50.ppm", 640, 480);
-    transform_set_mode(ZOOM_HUNDRED);
+    test_transform_set_mode(ZOOM_HUNDRED);
     ui_invalidate();
 
     RECT cl;
@@ -667,23 +667,23 @@ static void t6_26_drag_past_the_window_edge(void)
     int start_x = cl.right / 2, start_y = cl.bottom / 2;
     int far_x = cl.right + 200;                 /* outside the client area */
 
-    ui_mouse_down(start_x, start_y);
+    test_ui_mouse_down(start_x, start_y);
     expect(GetCapture() == window_handle(), "the press did not take mouse capture");
 
     MediaRect before = test_display_rect();
-    ui_mouse_move(cl.right - 1, start_y);
-    ui_mouse_move(far_x, start_y);              /* the pointer has left the window */
+    test_ui_mouse_move(cl.right - 1, start_y);
+    test_ui_mouse_move(far_x, start_y);              /* the pointer has left the window */
     MediaRect after = test_display_rect();
     expect(after.x0 - before.x0 == far_x - start_x,
            "the media followed the pointer by %d px, expected %d",
            after.x0 - before.x0, far_x - start_x);
 
-    ui_mouse_up(far_x, start_y);                /* released outside the window */
+    test_ui_mouse_up(far_x, start_y);                /* released outside the window */
     expect(GetCapture() == NULL, "the release left mouse capture in place");
-    expect(!input_drag_active(), "the drag was still active after the release");
+    expect(!test_input_drag_active(), "the drag was still active after the release");
 
     MediaRect now = test_display_rect();
-    ui_mouse_move(start_x, start_y);            /* pointer back inside, no button held */
+    test_ui_mouse_move(start_x, start_y);            /* pointer back inside, no button held */
     expect(test_display_rect().x0 == now.x0, "a move without a held button panned the media");
 
     test_close_scene(f);
@@ -695,29 +695,29 @@ static void t6_27_capture_lost_ends_drag(void)
 {
     config_set("pan-beyond-edges", "true");
     Frame* f = test_scene("media100x50.ppm", 640, 480);
-    transform_set_mode(ZOOM_HUNDRED);
+    test_transform_set_mode(ZOOM_HUNDRED);
     ui_invalidate();
 
-    int drags0 = input_drag_count();
+    int drags0 = test_input_drag_count();
 
-    ui_mouse_down(100, 100);
-    ui_mouse_move(160, 100);
-    expect(input_drag_active(), "pressing and moving did not start a drag");
+    test_ui_mouse_down(100, 100);
+    test_ui_mouse_move(160, 100);
+    expect(test_input_drag_active(), "pressing and moving did not start a drag");
 
     /* Capturing the mouse again for the same window is not a lost capture. */
     SetCapture(window_handle());
-    input_pump();
-    expect(input_drag_active(), "a repeated capture ended the drag");
+    test_input_pump();
+    expect(test_input_drag_active(), "a repeated capture ended the drag");
 
     ReleaseCapture();                    /* the system takes the capture away */
-    input_pump();
+    test_input_pump();
 
-    expect(!input_drag_active(), "the drag survived the lost capture");
-    expect(input_drag_count() == drags0 + 1, "the interrupted drag counted as %d drags",
-           input_drag_count() - drags0);
+    expect(!test_input_drag_active(), "the drag survived the lost capture");
+    expect(test_input_drag_count() == drags0 + 1, "the interrupted drag counted as %d drags",
+           test_input_drag_count() - drags0);
 
     MediaRect before = test_display_rect();
-    ui_mouse_move(400, 100);                    /* the pointer still travels */
+    test_ui_mouse_move(400, 100);                    /* the pointer still travels */
     expect(test_display_rect().x0 == before.x0, "the media kept following the pointer without capture");
 
     test_close_scene(f);
@@ -729,22 +729,22 @@ static void t6_28_drag_is_clamped(void)
 {
     config_set("pan-beyond-edges", "false");
     Frame* f = test_scene("media1200x600.ppm", 640, 480);
-    transform_set_mode(ZOOM_FIT);               /* 640x320 in a 640x480 area */
+    test_transform_set_mode(ZOOM_FIT);               /* 640x320 in a 640x480 area */
     ui_invalidate();
 
     MediaRect r = test_display_rect();
     expect(r.x0 == 0 && r.x1 == 640 && r.y0 == 80 && r.y1 == 400,
            "Fit puts the media at (%d,%d)-(%d,%d)", r.x0, r.y0, r.x1, r.y1);
 
-    ui_mouse_down(100, 200);
-    ui_mouse_move(100, 400);
-    ui_mouse_move(100, 600);                   /* the pointer leaves the window */
-    ui_mouse_up(100, 600);
+    test_ui_mouse_down(100, 200);
+    test_ui_mouse_move(100, 400);
+    test_ui_mouse_move(100, 600);                   /* the pointer leaves the window */
+    test_ui_mouse_up(100, 600);
     r = test_display_rect();
     expect(r.y0 == 160 && r.y1 == 480 && r.x0 == 0 && r.x1 == 640,
            "the drag stopped at the bottom edge: (%d,%d)-(%d,%d)", r.x0, r.y0, r.x1, r.y1);
 
-    ui_mouse_drag(100, 200, 100, -100);        /* 300 px up, past the top edge */
+    test_ui_mouse_drag(100, 200, 100, -100);        /* 300 px up, past the top edge */
     r = test_display_rect();
     expect(r.y0 == 0 && r.y1 == 320, "dragging up stopped at the top edge: (%d,%d)", r.y0, r.y1);
 
@@ -758,12 +758,12 @@ static void t6_29_zoom_keeps_media_inside(void)
     config_set("pan-beyond-edges", "false");
     config_set("zoom-step", "1");
     Frame* f = test_scene("media100x50.ppm", 200, 200);
-    transform_set_mode(ZOOM_HUNDRED);          /* origin (50,75) */
+    test_transform_set_mode(ZOOM_HUNDRED);          /* origin (50,75) */
     ui_invalidate();
 
     /* Anchored at the top-left corner: without clamping the media would end up
        at (100,150)-(300,250), outside the area. */
-    ui_mouse_wheel(0, 0, WHEEL_DELTA);
+    test_ui_mouse_wheel(0, 0, WHEEL_DELTA);
     MediaRect r = test_display_rect();
     expect(r.x0 >= 0 && r.y0 >= 0 && r.x1 <= 200 && r.y1 <= 200,
            "the anchored zoom put the media at (%d,%d)-(%d,%d)", r.x0, r.y0, r.x1, r.y1);
@@ -777,7 +777,7 @@ static void t6_30_pan_step_at_the_rails(void)
 {
     Frame* f = test_scene("seed8.png", 640, 480);
     config_set("zoom-step", "10");
-    transform_set_mode(ZOOM_HUNDRED);
+    test_transform_set_mode(ZOOM_HUNDRED);
     ui_invalidate();
     test_press(CMD_ZOOM_IN, 40);                 /* the displayed side saturates at 2^30 */
 
@@ -813,7 +813,7 @@ static void t6_31_zoom_percent_bounded(void)
     /* A 1x1 media at the rail is a zoom of 1<<27, i.e. 13,421,772,800 percent -
        more than an int can hold, so the read-out saturates. */
     Frame* f = test_scene("dot.png", 640, 480);
-    transform_set_mode(ZOOM_HUNDRED);
+    test_transform_set_mode(ZOOM_HUNDRED);
     expect(transform_zoom_percent() == 100, "100%% zoom reads %d%%",
            transform_zoom_percent());
 
@@ -843,7 +843,7 @@ static void t6_34_zoom_ratio(void)
     MediaRect r;
 
     config_set("zoom-step", "100");      /* a factor never consults the step */
-    transform_set_mode(ZOOM_HUNDRED);
+    test_transform_set_mode(ZOOM_HUNDRED);
     ui_invalidate();
 
     transform_zoom_ratio(1, 1);
@@ -867,7 +867,7 @@ static void t6_34_zoom_ratio(void)
     expect(r.dw == 1 && r.dh == 1, "the floor zoom displays %dx%d", r.dw, r.dh);
 
     /* Spread all the way open from 100%: clamped at the zoom rail. */
-    transform_set_mode(ZOOM_HUNDRED);
+    test_transform_set_mode(ZOOM_HUNDRED);
     transform_zoom_ratio(100000000, 1);
     transform_zoom_rational(&n, &d);
     r = test_display_rect();
@@ -901,7 +901,7 @@ static void t6_40_auto_fit(void)
     expect(n == 1 && d == 1, "auto-fit of 100x50 in a larger area zooms to %lld/%lld, expected 1/1",
            n, d);
 
-    transform_set_mode(ZOOM_FIT);
+    test_transform_set_mode(ZOOM_FIT);
     transform_zoom_rational(&fn, &fd);
     expect(fn > fd, "Fit of 100x50 in this area is %lld/%lld: nothing to clamp", fn, fd);
     transform_reset();                      /* back to the configured auto-fit */
@@ -927,7 +927,7 @@ static void t6_40_auto_fit(void)
     expect(transform_mode() == ZOOM_AUTO_FIT, "auto-fit was not the mode after the reset, got %d",
            (int)transform_mode());
     transform_zoom_rational(&n, &d);
-    transform_set_mode(ZOOM_FIT);
+    test_transform_set_mode(ZOOM_FIT);
     transform_zoom_rational(&fn, &fd);
     transform_reset();
     expect(n == fn && d == fd, "auto-fit of 1200x600 zooms to %lld/%lld instead of Fit's %lld/%lld",

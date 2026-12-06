@@ -86,7 +86,7 @@ bool fixture_write_png(const char* name, int w, int h, unsigned int seed)
     fill_pixels(w, h, 4, 1, rgba, seed);
 
     char* path = fixture_path(name);
-    bool ok = write_png_rgba(path, w, h, rgba);
+    bool ok = test_write_png_rgba(path, w, h, rgba);
     free(path);
     free(rgba);
     return ok;
@@ -99,7 +99,7 @@ bool fixture_write_bmp(const char* name, int w, int h, unsigned int seed)
     fill_pixels(w, h, 3, 1, rgb, seed);
 
     char* path = fixture_path(name);
-    bool ok = write_bmp_rgb(path, w, h, rgb) != 0;
+    bool ok = test_write_bmp_rgb(path, w, h, rgb) != 0;
     free(path);
     free(rgb);
     return ok;
@@ -112,7 +112,7 @@ bool fixture_write_jpg(const char* name, int w, int h, unsigned int seed, int qu
     fill_pixels(w, h, 3, 1, rgb, seed);
 
     char* path = fixture_path(name);
-    bool ok = write_jpg_rgb(path, w, h, rgb, quality) != 0;
+    bool ok = test_write_jpg_rgb(path, w, h, rgb, quality) != 0;
     free(path);
     free(rgb);
     return ok;
@@ -269,7 +269,7 @@ bool fixture_write_png_alpha(const char* name, int w, int h, unsigned int seed)
             px[((size_t)y * w + x) * 4 + 3] = (unsigned char)fixture_alpha_at(seed, x, y);
 
     char* path = fixture_path(name);
-    bool ok = write_png_rgba(path, w, h, px);
+    bool ok = test_write_png_rgba(path, w, h, px);
     free(path);
     free(px);
     return ok;
@@ -288,7 +288,7 @@ bool fixture_write_png_clear(const char* name, int w, int h)
     for (size_t i = 3; i < (size_t)w * h * 4; i += 4) px[i] = 0;
 
     char* path = fixture_path(name);
-    bool ok = write_png_rgba(path, w, h, px);
+    bool ok = test_write_png_rgba(path, w, h, px);
     free(path);
     free(px);
     return ok;
@@ -401,7 +401,7 @@ bool fixture_write_jpg_blocks(const char* name, int w, int h, unsigned int seed,
     fill_pixels(w, h, 3, 8, rgb, seed);
 
     char* path = fixture_path(name);
-    bool ok = write_jpg_rgb(path, w, h, rgb, quality) != 0;
+    bool ok = test_write_jpg_rgb(path, w, h, rgb, quality) != 0;
     free(path);
     free(rgb);
     return ok;

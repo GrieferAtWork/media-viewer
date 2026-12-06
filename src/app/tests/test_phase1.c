@@ -35,7 +35,7 @@ static void start_config(const char* name)
 /* Canonical text of a key, checked against the expected value. */
 static void expect_value_text(const char* key, const char* want)
 {
-    char* text = config_value_text(key);
+    char* text = test_config_value_text(key);
     expect(text && strcmp(text, want) == 0, "%s reads back as '%s', expected '%s'",
            key, text ? text : "", want);
     free(text);
@@ -44,8 +44,8 @@ static void expect_value_text(const char* key, const char* want)
 /* Is `cmd` bound to the key `vk` held with exactly the modifiers `mods`? */
 static bool key_is_bound_to(Command cmd, int vk, int mods)
 {
-    for (int i = 0; i < config_binding_count(cmd); ++i) {
-        const Binding* b = config_binding(cmd, i);
+    for (int i = 0; i < test_config_binding_count(cmd); ++i) {
+        const Binding* b = test_config_binding(cmd, i);
         if (b && b->kind == TRIG_KEY && b->code == vk && b->mods == mods) return true;
     }
     return false;
@@ -54,8 +54,8 @@ static bool key_is_bound_to(Command cmd, int vk, int mods)
 /* Is `cmd` bound to the mouse gesture `gesture` in the area `area`? */
 static bool gesture_is_bound_to(Command cmd, int gesture, int area)
 {
-    for (int i = 0; i < config_binding_count(cmd); ++i) {
-        const Binding* b = config_binding(cmd, i);
+    for (int i = 0; i < test_config_binding_count(cmd); ++i) {
+        const Binding* b = test_config_binding(cmd, i);
         if (b && b->kind == TRIG_MOUSE && b->code == gesture && b->area == area) return true;
     }
     return false;
@@ -148,16 +148,16 @@ static void t1_1_defaults(void)
     config_reset();
 
     int documented = (int)(sizeof(g_documented) / sizeof(g_documented[0]));
-    expect(config_key_count() == documented,
+    expect(test_config_key_count() == documented,
            "the config has %d keys but only %d are documented; every key must "
-           "have a documented default", config_key_count(), documented);
+           "have a documented default", test_config_key_count(), documented);
 
     for (int i = 0; i < documented; ++i) {
         const char* key = g_documented[i].key;
-        expect(config_key_exists(key), "documented key '%s' is missing", key);
-        expect(strcmp(config_default_text(key), g_documented[i].def) == 0,
+        expect(test_config_key_exists(key), "documented key '%s' is missing", key);
+        expect(strcmp(test_config_default_text(key), g_documented[i].def) == 0,
                "the default for '%s' is '%s', the specification says '%s'",
-               key, config_default_text(key), g_documented[i].def);
+               key, test_config_default_text(key), g_documented[i].def);
         expect_value_text(key, g_documented[i].def);
     }
 
@@ -167,7 +167,7 @@ static void t1_1_defaults(void)
            config()->bar_height, config()->button_h, config()->bar_pad);
 
     /* Nothing was changed, so nothing needs writing. */
-    expect(!config_dirty(), "config_reset() left the config dirty");
+    expect(!test_config_dirty(), "config_reset() left the config dirty");
     expect(!config_save(), "config_save() wrote a file although nothing changed");
 }
 
@@ -204,8 +204,8 @@ static void t1_2_load_real_ini(void)
 
     expect(config_load_file(config_path()), "config_load_file() failed: %s",
            util_last_error());
-    expect(config_warning_count() == 0, "a valid .ini produced %d warnings",
-           config_warning_count());
+    expect(test_config_warning_count() == 0, "a valid .ini produced %d warnings",
+           test_config_warning_count());
 
     const Config* c = config();
     expect(c->display_bg[0] == 0xFF && c->display_bg[1] == 0x00 && c->display_bg[2] == 0x00,
@@ -234,20 +234,20 @@ static void t1_2_load_real_ini(void)
     expect(!c->loop_videos, "loop-videos stayed on");
     expect(c->upscale_image == SCALE_LINEAR, "upscale-image is %d", c->upscale_image);
     expect(key_is_bound_to(CMD_PREV, VK_HOME, 0), "bind-prev did not parse 'home'");
-    expect(config_binding_count(CMD_PREV) == 1,
+    expect(test_config_binding_count(CMD_PREV) == 1,
            "bind-prev=home produced %d triggers, expected 1",
-           config_binding_count(CMD_PREV));
+           test_config_binding_count(CMD_PREV));
 
     /* A loaded file is not dirty: reloading it changes nothing. */
-    expect(!config_dirty(), "loading a file left the config dirty");
+    expect(!test_config_dirty(), "loading a file left the config dirty");
 
     /* The UI follows the loaded config on the next repaint. */
     ui_invalidate();
-    Frame* f = frame_capture();
+    Frame* f = test_frame_capture();
     if (f) {
         expect_region_is(f, 0, 0, 0, 0, 0xFF, 0x00, 0x00, 255,
                          "display background after loading an .ini");
-        frame_free(f);
+        test_frame_free(f);
     }
 
     config_reset();
@@ -272,8 +272,8 @@ static void t1_3_garbage_values(void)
     write_ini(config_path(), text);
     expect(config_load_file(config_path()), "the garbage file did not load");
 
-    expect(config_warning_count() == 8, "8 bad lines produced %d warnings",
-           config_warning_count());
+    expect(test_config_warning_count() == 8, "8 bad lines produced %d warnings",
+           test_config_warning_count());
 
     /* Every rejected value keeps the default. */
     expect(config()->display_bg[0] == 0x00 && config()->display_bg[1] == 0x00 &&
@@ -286,17 +286,17 @@ static void t1_3_garbage_values(void)
            config()->split_layout);
     expect(config()->bar_height == 40, "bar-height became %d", config()->bar_height);
     expect(key_is_bound_to(CMD_PREV, VK_LEFT, 0), "the rejected bind-prev changed the default");
-    expect(config_binding_count(CMD_PREV) == 3,
+    expect(test_config_binding_count(CMD_PREV) == 3,
            "the rejected bind-prev left %d triggers, expected the 3 defaults",
-           config_binding_count(CMD_PREV));
+           test_config_binding_count(CMD_PREV));
     expect(config()->checker_tile == 16, "checker-tile became %d", config()->checker_tile);
 
-    expect(!config_dirty(), "a file of rejected values marked the config dirty");
+    expect(!test_config_dirty(), "a file of rejected values marked the config dirty");
 
     /* Warnings are readable and identify the offending line. */
     int with_line = 0;
-    for (int i = 0; i < config_warning_count(); ++i)
-        if (strstr(config_warning(i), "line ")) with_line++;
+    for (int i = 0; i < test_config_warning_count(); ++i)
+        if (strstr(test_config_warning(i), "line ")) with_line++;
     expect(with_line == 8, "%d of 8 warnings name the offending line", with_line);
 
     config_reset();
@@ -319,19 +319,19 @@ static void t1_4_unknown_keys(void)
     write_ini(config_path(), text);
     expect(config_load_file(config_path()), "the file did not load");
 
-    expect(config_warning_count() == 2, "two unknown keys produced %d warnings",
-           config_warning_count());
-    expect(strstr(config_warning(0), "turbo-mode") != NULL,
-           "the first warning does not mention turbo-mode: '%s'", config_warning(0));
-    expect(strstr(config_warning(1), "display-backgroundX") != NULL,
+    expect(test_config_warning_count() == 2, "two unknown keys produced %d warnings",
+           test_config_warning_count());
+    expect(strstr(test_config_warning(0), "turbo-mode") != NULL,
+           "the first warning does not mention turbo-mode: '%s'", test_config_warning(0));
+    expect(strstr(test_config_warning(1), "display-backgroundX") != NULL,
            "the second warning does not mention display-backgroundX: '%s'",
-           config_warning(1));
+           test_config_warning(1));
 
     /* Comments and blank lines are not keys, so only the one real key applied. */
     expect(config()->display_bg[0] == 0xFF && config()->display_bg[1] == 0xFF &&
            config()->display_bg[2] == 0xFF, "the valid key was not applied");
     expect(config()->bar_bg[0] == 0x33, "an unknown key changed bar-background");
-    expect(!config_key_exists("display-backgroundX"),
+    expect(!test_config_key_exists("display-backgroundX"),
            "'display-backgroundX' was accepted as a key");
 
     config_reset();
@@ -343,11 +343,11 @@ static void t1_5_dirty_only_writes(void)
 {
     start_config("t1-5.ini");
 
-    expect(!config_dirty(), "a fresh config is dirty before anything changes");
+    expect(!test_config_dirty(), "a fresh config is dirty before anything changes");
     expect(!config_save(), "config_save() wrote a file although nothing changed");
 
     config_set_int("bar-height", 64);
-    expect(config_dirty(), "changing bar-height did not mark the config dirty");
+    expect(test_config_dirty(), "changing bar-height did not mark the config dirty");
 
     expect(config_save(), "the first real change was not written");
 
@@ -356,7 +356,7 @@ static void t1_5_dirty_only_writes(void)
 
     /* Setting a key to the value it already has is not a change. */
     config_set_int("bar-height", 64);
-    expect(!config_dirty(), "setting a key to its current value marked it dirty");
+    expect(!test_config_dirty(), "setting a key to its current value marked it dirty");
     expect(!config_save(), "a no-op change still wrote the file");
 
     config_set_int("bar-height", 72);
@@ -385,17 +385,17 @@ static void t1_6_round_trip(void)
     start_config("t1-6.ini");
 
     /* A config that exercises every value kind, including the alias. */
-    config_set_colour("display-background", 0x20, 0x21, 0x22);
-    config_set_colour("bar-background",     0x33, 0x44, 0x55);
+    test_config_set_colour("display-background", 0x20, 0x21, 0x22);
+    test_config_set_colour("bar-background",     0x33, 0x44, 0x55);
     config_set("media-background", "display-background");
     config_set("media-background-mode", "solid");
     config_set_int("checker-tile", 40);
-    config_set_double("split-separator", 0.125);
-    config_set_double("zoom-step", 0.05);
+    test_config_set_double("split-separator", 0.125);
+    test_config_set_double("zoom-step", 0.05);
     config_set("font", "Cascadia Mono");
     config_set("ui-font", "Arial");
     config_set("bind-pan-up", "w, up, mouse_forward_on_media");
-    config_set_bool("preload-prev", true);
+    test_config_set_bool("preload-prev", true);
     config_set("view-order-pattern", "*.jpg;*.png;holiday*.txt");   /* ';' inside a value */
     config_set_int("window-x", 25);
     config_set_int("window-y", 30);
@@ -418,7 +418,7 @@ static void t1_6_round_trip(void)
     free(disk);
 
     /* Idempotent: re-saving a freshly loaded config writes nothing. */
-    expect(!config_dirty(), "loading a file left the config dirty");
+    expect(!test_config_dirty(), "loading a file left the config dirty");
     expect(!config_save(), "re-saving an unchanged config wrote a second time");
 
     /* Spot-check that derived values survived too. */
@@ -432,8 +432,8 @@ static void t1_6_round_trip(void)
     expect(key_is_bound_to(CMD_PAN_UP, VK_UP, 0), "bind-pan-up's 'up' did not survive the round trip");
     expect(gesture_is_bound_to(CMD_PAN_UP, GEST_FORWARD_BUTTON, AREA_MEDIA),
            "bind-pan-up's mouse trigger did not survive the round trip");
-    expect(config_binding_count(CMD_PAN_UP) == 3,
-           "bind-pan-up came back with %d triggers", config_binding_count(CMD_PAN_UP));
+    expect(test_config_binding_count(CMD_PAN_UP) == 3,
+           "bind-pan-up came back with %d triggers", test_config_binding_count(CMD_PAN_UP));
     expect(config()->window_x == 25 && config()->window_y == 30,
            "the window position came back as %d,%d",
            config()->window_x, config()->window_y);
@@ -447,22 +447,22 @@ static void t1_7_clamps(void)
 {
     start_config("t1-7.ini");
 
-    config_set_double("split-separator", -3.0);
+    test_config_set_double("split-separator", -3.0);
     expect(config()->split_separator == 0.0,
            "split-separator -3 became %g, expected 0.0", config()->split_separator);
 
-    config_set_double("split-separator", 1.7);
+    test_config_set_double("split-separator", 1.7);
     expect(config()->split_separator == 1.0,
            "split-separator 1.7 became %g, expected 1.0", config()->split_separator);
 
-    config_set_double("zoom-step", 0.0);
+    test_config_set_double("zoom-step", 0.0);
     expect(config()->zoom_step == 0.01, "zoom-step 0 became %g, expected 0.01",
            config()->zoom_step);
 
-    config_set_double("zoom-step", -1.0);
+    test_config_set_double("zoom-step", -1.0);
     expect(config()->zoom_step == 0.01, "zoom-step -1 became %g", config()->zoom_step);
 
-    config_set_double("zoom-step", 99.0);
+    test_config_set_double("zoom-step", 99.0);
     expect(config()->zoom_step == 10.0, "zoom-step 99 became %g, expected 10",
            config()->zoom_step);
 
@@ -472,8 +472,8 @@ static void t1_7_clamps(void)
     config_set_int("bar-pad", -5);
     expect(config()->bar_pad == 0, "bar-pad -5 became %d", config()->bar_pad);
 
-    expect(config_warning_count() == 7, "7 clamps produced %d warnings",
-           config_warning_count());
+    expect(test_config_warning_count() == 7, "7 clamps produced %d warnings",
+           test_config_warning_count());
 
     /* A band too short for its own padding is grown, never rejected. */
     config_set_int("bar-height", 1);
@@ -496,7 +496,7 @@ static void t1_8_colour_aliases(void)
 
     /* By default the media background is an alias of the display background. */
     expect(config()->media_bg_alias, "media-background is not an alias by default");
-    config_set_colour("display-background", 0x10, 0x20, 0x30);
+    test_config_set_colour("display-background", 0x10, 0x20, 0x30);
     expect(config()->media_bg[0] == 0x10 && config()->media_bg[1] == 0x20 &&
            config()->media_bg[2] == 0x30,
            "the aliased media background did not follow the display background "
@@ -504,9 +504,9 @@ static void t1_8_colour_aliases(void)
            config()->media_bg[0], config()->media_bg[1], config()->media_bg[2]);
 
     /* A literal colour breaks the alias. */
-    config_set_colour("media-background", 0xAA, 0xBB, 0xCC);
+    test_config_set_colour("media-background", 0xAA, 0xBB, 0xCC);
     expect(!config()->media_bg_alias, "a literal colour kept the alias");
-    config_set_colour("display-background", 0x01, 0x02, 0x03);
+    test_config_set_colour("display-background", 0x01, 0x02, 0x03);
     expect(config()->media_bg[0] == 0xAA && config()->media_bg[1] == 0xBB &&
            config()->media_bg[2] == 0xCC,
            "the media background no longer holds its literal colour");
@@ -520,10 +520,10 @@ static void t1_8_colour_aliases(void)
     /* Malformed colours fall back to the previous value. */
     config_set("media-background", "#12g456");
     expect(config()->media_bg[0] == 0x01, "a malformed colour changed the media background");
-    config_set_colour("bar-background", 300, -1, 0);
+    test_config_set_colour("bar-background", 300, -1, 0);
     expect(config()->bar_bg[0] == 0x33, "an out-of-range colour changed bar-background");
-    expect(config_warning_count() == 2, "2 invalid colours produced %d warnings",
-           config_warning_count());
+    expect(test_config_warning_count() == 2, "2 invalid colours produced %d warnings",
+           test_config_warning_count());
 
     /* Three-digit shorthand expands (#f0f = #ff00ff) and serialises in full. */
     config_set("text-color", "#f0f");
@@ -542,49 +542,49 @@ static void t1_9_bindings_remap(void)
 {
     start_config("t1-9.ini");
 
-    int prev_before = input_command_exec_count(CMD_PREV);
+    int prev_before = test_input_command_exec_count(CMD_PREV);
 
     /* The documented default is a list: a key and a mouse gesture both run it. */
-    expect(config_binding_count(CMD_PREV) == 3,
-           "bind-prev carries %d triggers, expected 3", config_binding_count(CMD_PREV));
-    ui_send_key(VK_LEFT);
-    expect(input_command_exec_count(CMD_PREV) == prev_before + 1,
+    expect(test_config_binding_count(CMD_PREV) == 3,
+           "bind-prev carries %d triggers, expected 3", test_config_binding_count(CMD_PREV));
+    test_ui_send_key(VK_LEFT);
+    expect(test_input_command_exec_count(CMD_PREV) == prev_before + 1,
            "the default left-arrow trigger did not run prev");
 
     /* Replacing the list drops the old triggers and installs the new ones. */
     expect(config_set("bind-prev", "j, k"), "rebinding bind-prev was rejected");
     expect_value_text("bind-prev", "j, k");
 
-    ui_send_key(VK_LEFT);
-    expect(input_command_exec_count(CMD_PREV) == prev_before + 1,
+    test_ui_send_key(VK_LEFT);
+    expect(test_input_command_exec_count(CMD_PREV) == prev_before + 1,
            "left still triggered prev after the rebinding");
 
-    ui_send_key('J');
-    ui_send_key('K');
-    expect(input_command_exec_count(CMD_PREV) == prev_before + 3,
+    test_ui_send_key('J');
+    test_ui_send_key('K');
+    expect(test_input_command_exec_count(CMD_PREV) == prev_before + 3,
            "the two new keys ran prev %d times, expected twice",
-           input_command_exec_count(CMD_PREV) - (prev_before + 1));
+           test_input_command_exec_count(CMD_PREV) - (prev_before + 1));
 
     /* Other commands are untouched: the right arrow still runs next. */
-    int next_before = input_command_exec_count(CMD_NEXT);
-    ui_send_key(VK_RIGHT);
-    expect(input_command_exec_count(CMD_NEXT) == next_before + 1,
+    int next_before = test_input_command_exec_count(CMD_NEXT);
+    test_ui_send_key(VK_RIGHT);
+    expect(test_input_command_exec_count(CMD_NEXT) == next_before + 1,
            "remapping prev broke arrow-key dispatch for next");
 
     /* An unbound command runs nothing. */
     expect(config_set("bind-prev", "none"), "unbinding bind-prev was rejected");
-    int unbound_before = input_command_exec_count(CMD_PREV);
-    ui_send_key('J');
-    ui_send_key(VK_LEFT);
-    expect(input_command_exec_count(CMD_PREV) == unbound_before,
+    int unbound_before = test_input_command_exec_count(CMD_PREV);
+    test_ui_send_key('J');
+    test_ui_send_key(VK_LEFT);
+    expect(test_input_command_exec_count(CMD_PREV) == unbound_before,
            "an unbound key still ran prev (%d extra commands)",
-           input_command_exec_count(CMD_PREV) - unbound_before);
+           test_input_command_exec_count(CMD_PREV) - unbound_before);
 
     /* A nonsense trigger is refused; the list stays as it was. */
     expect(!config_set("bind-prev", "j, qwertyuiop"), "an invalid trigger was accepted");
-    expect(config_binding_count(CMD_PREV) == 0,
-           "the rejected list left %d triggers on prev", config_binding_count(CMD_PREV));
-    expect(config_warning_count() >= 1, "the invalid trigger produced no warning");
+    expect(test_config_binding_count(CMD_PREV) == 0,
+           "the rejected list left %d triggers on prev", test_config_binding_count(CMD_PREV));
+    expect(test_config_warning_count() >= 1, "the invalid trigger produced no warning");
 
     /* Modifiers, mouse gestures and duplicates survive a write/read cycle. */
     config_set("bind-prev", "left, shift+right, mouse_back_on_media, mouse_back_on_media");
@@ -592,9 +592,9 @@ static void t1_9_bindings_remap(void)
     config_reset();
     config_load_file(config_path());
 
-    expect(config_binding_count(CMD_PREV) == 3,
+    expect(test_config_binding_count(CMD_PREV) == 3,
            "the reloaded bind-prev carries %d triggers (duplicates are merged)",
-           config_binding_count(CMD_PREV));
+           test_config_binding_count(CMD_PREV));
     expect(key_is_bound_to(CMD_PREV, VK_LEFT, 0), "the reloaded list lost 'left'");
     expect(key_is_bound_to(CMD_PREV, VK_RIGHT, KEY_MOD_SHIFT), "the reloaded list lost 'shift+right'");
     expect(gesture_is_bound_to(CMD_PREV, GEST_BACK_BUTTON, AREA_MEDIA),
@@ -616,7 +616,7 @@ static void t1_11_invalid_input_changes_nothing(void)
     expect(!config_set_int("button-height", 0), "button-height 0 was accepted");
     expect(!config_set_int("bar-height", -5), "bar-height -5 was accepted");
     expect(!config_set_int("font-size", -3), "font-size -3 was accepted");
-    expect(!config_set_colour("text-color", 256, -1, 0),
+    expect(!test_config_set_colour("text-color", 256, -1, 0),
            "the colour 256,-1,0 was accepted");
     expect(!config_set("display-background", "zzzzzz"),
            "an invalid colour string was accepted");
@@ -640,9 +640,9 @@ static void t1_11_invalid_input_changes_nothing(void)
     expect(strcmp(now, before) == 0, "invalid input changed the config");
     free(now);
     free(before);
-    expect(!config_dirty(), "invalid input marked the config dirty");
-    expect(config_warning_count() == 10, "%d invalid inputs produced %d warnings",
-           10, config_warning_count());
+    expect(!test_config_dirty(), "invalid input marked the config dirty");
+    expect(test_config_warning_count() == 10, "%d invalid inputs produced %d warnings",
+           10, test_config_warning_count());
 
     config_reset();
 }
@@ -672,14 +672,14 @@ static void t1_10_window_position(void)
 
     const int nx = 137, ny = 211;
     SetWindowPos(hwnd, NULL, nx, ny, w, h, 0);
-    input_pump();                        /* WM_MOVE is delivered, not waited on */
+    test_input_pump();                        /* WM_MOVE is delivered, not waited on */
 
     expect(config()->remember_position, "remember-position is not true by default");
     expect(config_window_position_known(), "moving the window did not record a position");
     expect(config()->window_x == nx && config()->window_y == ny,
            "moving the window to %d,%d stored %d,%d",
            nx, ny, config()->window_x, config()->window_y);
-    expect(config_dirty(), "a moved window did not mark the config dirty");
+    expect(test_config_dirty(), "a moved window did not mark the config dirty");
     expect(config_save(), "the remembered position was not written");
 
     /* Reload: the stored position is back. */
@@ -701,7 +701,7 @@ static void t1_10_window_position(void)
            outer.left, outer.top, nx, ny);
 
     /* Turning remembering off drops the stored position at once. */
-    config_set_bool("remember-position", false);
+    test_config_set_bool("remember-position", false);
     expect(config()->window_x == -1 && config()->window_y == -1,
            "remember-position=false kept the position at %d,%d",
            config()->window_x, config()->window_y);
@@ -715,8 +715,8 @@ static void t1_10_window_position(void)
 
     /* Moving the window now leaves the config untouched. */
     SetWindowPos(window_handle(), NULL, 400, 400, w, h, 0);
-    input_pump();
-    expect(!config_dirty(), "moving the window changed the config while "
+    test_input_pump();
+    expect(!test_config_dirty(), "moving the window changed the config while "
                                 "remembering is off");
     expect(config()->window_x == -1 && config()->window_y == -1,
            "a moved window stored %d,%d while remembering is off",
@@ -743,12 +743,12 @@ static void t1_12_window_size(void)
     const int lw = 1024, lh = 720;
 
     window_set_size(dpi_scale(lw, dpi), dpi_scale(lh, dpi));
-    input_pump();
+    test_input_pump();
 
     expect(config()->logical_w == lw && config()->logical_h == lh,
            "resizing the window to %dx%d logical recorded %dx%d",
            lw, lh, config()->logical_w, config()->logical_h);
-    expect(config_dirty(), "resizing the window did not mark the config dirty");
+    expect(test_config_dirty(), "resizing the window did not mark the config dirty");
     expect(config_save(), "the new window size was not written");
 
     /* Fullscreen is the monitor's geometry, not the window's: entering it must
@@ -757,7 +757,7 @@ static void t1_12_window_size(void)
     int saved_x = config()->window_x, saved_y = config()->window_y;
 
     window_set_fullscreen(true);
-    input_pump();
+    test_input_pump();
     expect(window_is_fullscreen(), "the fullscreen test could not enter fullscreen");
     expect(config()->logical_w == saved_w && config()->logical_h == saved_h,
            "fullscreen recorded the monitor size as %dx%d",
@@ -767,7 +767,7 @@ static void t1_12_window_size(void)
            config()->window_x, config()->window_y);
 
     window_set_fullscreen(false);
-    input_pump();
+    test_input_pump();
 
     /* Reload and rebuild: the window opens at the remembered size. */
     config_reset();
@@ -786,14 +786,14 @@ static void t1_12_window_size(void)
           cw, ch, dpi_scale(saved_w, window_dpi()), dpi_scale(saved_h, window_dpi()));
 
     /* Leaving remembering off stops recording, but keeps the last size. */
-    config_set_bool("remember-position", false);
+    test_config_set_bool("remember-position", false);
     config_save();                                  /* the switch itself is a change */
     window_set_size(dpi_scale(500, window_dpi()), dpi_scale(400, window_dpi()));
-    input_pump();
+    test_input_pump();
     expect(config()->logical_w == saved_w && config()->logical_h == saved_h,
            "a resize was recorded while remember-position was off (%dx%d)",
            config()->logical_w, config()->logical_h);
-    expect(!config_dirty(), "resizing while remembering is off marked the config dirty");
+    expect(!test_config_dirty(), "resizing while remembering is off marked the config dirty");
 
     config_reset();
     window_close();
@@ -814,7 +814,7 @@ static void t1_13_negative_position(void)
     expect(config_window_position_known(), "note_window_position did not record the origin");
     expect(config()->window_x == -300 && config()->window_y == -150,
            "the origin was stored as %d,%d", config()->window_x, config()->window_y);
-    expect(config_dirty(), "a new position did not mark the config dirty");
+    expect(test_config_dirty(), "a new position did not mark the config dirty");
 
     char* text = config_serialize();
     expect(strstr(text, "window-x=-300") != NULL, "the position serialised as '%s'", text);
@@ -830,7 +830,7 @@ static void t1_13_negative_position(void)
 
     /* Re-noting the same origin is not a change. */
     config_note_window_position(-300, -150);
-    expect(!config_dirty(), "re-noting the same position marked the config dirty");
+    expect(!test_config_dirty(), "re-noting the same position marked the config dirty");
 
     config_reset();
 }
@@ -852,8 +852,8 @@ static void t1_14_comments_and_bom(void)
 
     write_ini(config_path(), text);
     expect(config_load_file(config_path()), "the file did not load");
-    expect(config_warning_count() == 0, "a clean file produced %d warnings",
-           config_warning_count());
+    expect(test_config_warning_count() == 0, "a clean file produced %d warnings",
+           test_config_warning_count());
 
     expect(config()->zoom_step == 0.2, "zoom-step is %g", config()->zoom_step);
     expect(config()->checker_tile == 16, "the commented-out key changed checker-tile to %d",
@@ -911,9 +911,9 @@ static void t1_15_values_that_do_not_fit(void)
            "the rejected zoom mode changed default-zoom to %d",
            (int)config()->default_zoom);
 
-    expect(config_warning_count() == 6, "6 rejected values produced %d warnings",
-           config_warning_count());
-    expect(config_dirty(), "the accepted change did not mark the config dirty");
+    expect(test_config_warning_count() == 6, "6 rejected values produced %d warnings",
+           test_config_warning_count());
+    expect(test_config_dirty(), "the accepted change did not mark the config dirty");
 
     config_reset();
 }
@@ -995,7 +995,7 @@ static void t1_17_lock_serializes_reads_and_writes(void)
         config_set_int("bar-pad", (i % 2) ? 40 : 1);
         config_set_int("button-height", (i % 2) ? 2 : 60);
         if (i % 2) config_set("media-background", "display-background");
-        else       config_set_colour("media-background", 0x11, 0x22, 0x33);
+        else       test_config_set_colour("media-background", 0x11, 0x22, 0x33);
         config_set("font", (i % 2) ? "Consolas" : "Segoe UI");
     }
 
@@ -1035,8 +1035,8 @@ static void t1_18_derived_rules_after_the_whole_file(void)
 
     expect(config_load_file(config_path()), "the file did not load: %s",
            util_last_error());
-    expect(config_warning_count() == 0, "a valid file produced %d warnings",
-           config_warning_count());
+    expect(test_config_warning_count() == 0, "a valid file produced %d warnings",
+           test_config_warning_count());
 
     expect(config()->bar_pad == 0, "bar-pad is %d", config()->bar_pad);
     expect(config()->button_h == 24, "button-height is %d", config()->button_h);

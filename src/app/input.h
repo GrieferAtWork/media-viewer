@@ -10,7 +10,7 @@
    input.c - keyboard/mouse dispatch.
 
    Real input and self-test injected input go through exactly the same
-   handlers: tests call ui_send_key()/ui_click_button()/ui_mouse_*(), which
+   handlers: tests call test_ui_send_key()/test_ui_click_button()/ui_mouse_*(), which
    post genuine window messages and pump them.
    -------------------------------------------------------------------------- */
 
@@ -126,37 +126,37 @@ void input_handle_capture_lost(void);   /* WM_CAPTURECHANGED: end the drag      
 void input_execute_command(Command cmd);
 
 /* --- programmatic input injection (used by the self-test harness) --- */
-void input_pump(void);
-void ui_send_key(int vk);
-void ui_send_key_combo(int vk, int mods);  /* KEY_MOD_CTRL | KEY_MOD_SHIFT | KEY_MOD_ALT */
-bool ui_click_button(HWND hwnd);          /* false when the control is gone, hidden or disabled */
-bool ui_control_is_shown(HWND hwnd);      /* WS_VISIBLE bit of a control */
-void ui_mouse_move(int x, int y);
-void ui_mouse_wheel(int x, int y, int delta);
-void ui_mouse_click(int x, int y);          /* press+release, no movement */
-void ui_mouse_down(int x, int y);           /* held until ui_mouse_up()   */
-void ui_mouse_up(int x, int y);
-void ui_mouse_drag(int x0, int y0, int x1, int y1);
-void ui_mouse_double_click(int x, int y);
-void ui_mouse_right_click(int x, int y);      /* the context menu, unless bound */
-void ui_mouse_middle_click(int x, int y);
-void ui_mouse_back_click(int x, int y);       /* the mouse "back" button        */
-void ui_mouse_forward_click(int x, int y);    /* the mouse "forward" button     */
+void test_input_pump(void);
+void test_ui_send_key(int vk);
+void test_ui_send_key_combo(int vk, int mods);  /* KEY_MOD_CTRL | KEY_MOD_SHIFT | KEY_MOD_ALT */
+bool test_ui_click_button(HWND hwnd);          /* false when the control is gone, hidden or disabled */
+bool test_ui_control_is_shown(HWND hwnd);      /* WS_VISIBLE bit of a control */
+void test_ui_mouse_move(int x, int y);
+void test_ui_mouse_wheel(int x, int y, int delta);
+void test_ui_mouse_click(int x, int y);          /* press+release, no movement */
+void test_ui_mouse_down(int x, int y);           /* held until test_ui_mouse_up()   */
+void test_ui_mouse_up(int x, int y);
+void test_ui_mouse_drag(int x0, int y0, int x1, int y1);
+void test_ui_mouse_double_click(int x, int y);
+void test_ui_mouse_right_click(int x, int y);      /* the context menu, unless bound */
+void test_ui_mouse_middle_click(int x, int y);
+void test_ui_mouse_back_click(int x, int y);       /* the mouse "back" button        */
+void test_ui_mouse_forward_click(int x, int y);    /* the mouse "forward" button     */
 
 /* --- observable state --- */
-int input_command_exec_count(Command cmd);
-int input_cursor_x(void);
-int input_cursor_y(void);
-int input_wheel_accum(void);
-int input_click_count(void);        /* press/release with no movement */
-int input_drag_count(void);         /* press/release with movement */
-int input_last_click_x(void);
-int input_last_click_y(void);
-bool input_drag_active(void);
-int input_drag_start_x(void);
-int input_drag_start_y(void);
-int input_drag_end_x(void);
-int input_drag_end_y(void);
-int input_modifier_state(void);     /* MOD_* mask of the keys held down */
+int test_input_command_exec_count(Command cmd);
+int test_input_cursor_x(void);
+int test_input_cursor_y(void);
+int test_input_wheel_accum(void);
+int test_input_click_count(void);        /* press/release with no movement */
+int test_input_drag_count(void);         /* press/release with movement */
+int test_input_last_click_x(void);
+int test_input_last_click_y(void);
+bool test_input_drag_active(void);
+int test_input_drag_start_x(void);
+int test_input_drag_start_y(void);
+int test_input_drag_end_x(void);
+int test_input_drag_end_y(void);
+int test_input_modifier_state(void);     /* MOD_* mask of the keys held down */
 
 #endif

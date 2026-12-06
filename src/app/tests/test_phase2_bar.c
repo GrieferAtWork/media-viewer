@@ -30,25 +30,25 @@ static void t2_12_fullscreen_toggles(void)
     config_reset();
     window_set_size(640, 480);
     ui_invalidate();
-    input_pump();
+    test_input_pump();
 
-    int toggles = input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
-    int passes_before = render_composite_count();
+    int toggles = test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
+    int passes_before = test_render_composite_count();
 
-    ui_send_key(VK_F11);
+    test_ui_send_key(VK_F11);
     expect(window_is_fullscreen(), "F11 did not enter fullscreen");
-    expect(render_composite_count() == passes_before + 1,
+    expect(test_render_composite_count() == passes_before + 1,
            "entering fullscreen composited %d scenes, expected one",
-           render_composite_count() - passes_before);
-    passes_before = render_composite_count();
-    ui_send_key(VK_F11);
+           test_render_composite_count() - passes_before);
+    passes_before = test_render_composite_count();
+    test_ui_send_key(VK_F11);
     expect(!window_is_fullscreen(), "F11 a second time did not leave fullscreen");
-    expect(render_composite_count() == passes_before + 1,
+    expect(test_render_composite_count() == passes_before + 1,
            "leaving fullscreen composited %d scenes, expected one",
-           render_composite_count() - passes_before);
-    expect(input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == toggles + 2,
+           test_render_composite_count() - passes_before);
+    expect(test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == toggles + 2,
            "two F11 presses dispatched %d toggles",
-           input_command_exec_count(CMD_TOGGLE_FULLSCREEN) - toggles);
+           test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN) - toggles);
 
     int cw = 0, ch = 0;
     window_get_client_size(&cw, &ch);
@@ -59,15 +59,15 @@ static void t2_12_fullscreen_toggles(void)
     /* The button keeps working inside fullscreen when the bar may stay. */
     config_set("fullscreen-hides-bar", "false");
     ui_invalidate();
-    input_pump();
-    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)), "the fullscreen button could not be clicked");
+    test_input_pump();
+    expect(test_ui_click_button(ui_bar_control(SLOT_FULLSCREEN)), "the fullscreen button could not be clicked");
     expect(window_is_fullscreen(), "the button did not enter fullscreen");
     expect(ui_bar_is_visible(), "fullscreen-hides-bar=false still hid the bar");
-    expect(ui_bar_control_shown(SLOT_FULLSCREEN), "the button disappeared inside fullscreen");
-    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)), "the button could not be clicked in fullscreen");
+    expect(test_ui_bar_control_shown(SLOT_FULLSCREEN), "the button disappeared inside fullscreen");
+    expect(test_ui_click_button(ui_bar_control(SLOT_FULLSCREEN)), "the button could not be clicked in fullscreen");
     expect(!window_is_fullscreen(), "the button did not leave fullscreen");
 
-    ui_send_key(VK_ESCAPE);
+    test_ui_send_key(VK_ESCAPE);
     expect(!window_is_fullscreen(), "ESC did not leave fullscreen");
 
     test_close_scene(NULL);
@@ -83,19 +83,19 @@ static void t2_13_hidden_controls_are_not_clickable(void)
     config_reset();
     window_set_size(600, 400);
     ui_invalidate();
-    input_pump();
+    test_input_pump();
 
     expect((GetWindowLongPtrW(window_handle(), GWL_STYLE) & WS_CLIPCHILDREN) != 0,
            "the window does not clip its child controls");
 
-    int before = input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
+    int before = test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
 
     config_set("control-bar-visibility", "never");
     ui_invalidate();
-    input_pump();
-    expect(!ui_bar_control_shown(SLOT_FULLSCREEN), "'never' leaves the control shown");
-    expect(!ui_click_button(ui_bar_control(SLOT_FULLSCREEN)), "clicking a hidden control reported success");
-    expect(input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == before,
+    test_input_pump();
+    expect(!test_ui_bar_control_shown(SLOT_FULLSCREEN), "'never' leaves the control shown");
+    expect(!test_ui_click_button(ui_bar_control(SLOT_FULLSCREEN)), "clicking a hidden control reported success");
+    expect(test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == before,
            "clicking a hidden control still ran its command");
     expect(!window_is_fullscreen(), "a hidden control entered fullscreen");
 
@@ -103,21 +103,21 @@ static void t2_13_hidden_controls_are_not_clickable(void)
     config_reset();
     window_set_size(600, 20);
     ui_invalidate();
-    input_pump();
-    expect(!ui_bar_control_shown(SLOT_FULLSCREEN),
+    test_input_pump();
+    expect(!test_ui_bar_control_shown(SLOT_FULLSCREEN),
            "a %d-row band still shows a control", ui_bar_band_height(20));
-    expect(!ui_click_button(ui_bar_control(SLOT_FULLSCREEN)),
+    expect(!test_ui_click_button(ui_bar_control(SLOT_FULLSCREEN)),
            "the control that does not fit is still clickable");
 
     window_set_size(600, 400);
     ui_invalidate();
-    input_pump();
-    expect(ui_bar_control_shown(SLOT_FULLSCREEN),
+    test_input_pump();
+    expect(test_ui_bar_control_shown(SLOT_FULLSCREEN),
            "the control did not reappear when the band grew back");
-    expect(ui_click_button(ui_bar_control(SLOT_FULLSCREEN)), "a visible control could not be clicked");
+    expect(test_ui_click_button(ui_bar_control(SLOT_FULLSCREEN)), "a visible control could not be clicked");
     expect(window_is_fullscreen(), "clicking the visible control did not enter fullscreen");
     window_set_fullscreen(false);
-    input_pump();
+    test_input_pump();
 
     test_close_scene(NULL);
 }
@@ -130,9 +130,9 @@ static void t2_13_hidden_controls_are_not_clickable(void)
 static void t2_14_status_text_clipped_at_the_band(void)
 {
     config_reset();
-    config_set_colour("display-background", 0x10, 0x20, 0x30);
-    config_set_colour("bar-background", 0xF0, 0xAB, 0x11);
-    config_set_colour("text-color", 0xFF, 0xFF, 0xFF);
+    test_config_set_colour("display-background", 0x10, 0x20, 0x30);
+    test_config_set_colour("bar-background", 0xF0, 0xAB, 0x11);
+    test_config_set_colour("text-color", 0xFF, 0xFF, 0xFF);
     config_set_int("font-size", 28);
 
     UINT dpi = window_dpi();
@@ -143,9 +143,9 @@ static void t2_14_status_text_clipped_at_the_band(void)
     window_set_size(400, band_px + media_px);
     render_set_status_text("no media loaded");
     ui_invalidate();
-    input_pump();
+    test_input_pump();
 
-    Frame* f = frame_capture();
+    Frame* f = test_frame_capture();
     if (!f) { test_close_scene(NULL); return; }
 
     int band_top = ui_bar_band_top(f->h);
@@ -162,7 +162,7 @@ static void t2_14_status_text_clipped_at_the_band(void)
     int ink = test_ink_extent(f, 0, band_top, &left, &right);
     expect(ink > 0, "the status text vanished from the %d-row media area", band_top);
 
-    frame_free(f);
+    test_frame_free(f);
     test_close_scene(NULL);
 }
 
@@ -174,8 +174,8 @@ static void t2_14_status_text_clipped_at_the_band(void)
 static void t2_15_band_covers_the_whole_window(void)
 {
     config_reset();
-    config_set_colour("display-background", 0x10, 0x20, 0x30);
-    config_set_colour("bar-background", 0xF0, 0xAB, 0x11);
+    test_config_set_colour("display-background", 0x10, 0x20, 0x30);
+    test_config_set_colour("bar-background", 0xF0, 0xAB, 0x11);
 
     UINT dpi = window_dpi();
     int band_px = dpi_scale(config()->bar_height, dpi);
@@ -184,14 +184,14 @@ static void t2_15_band_covers_the_whole_window(void)
     window_set_size(400, band_px);
     render_set_status_text("no media loaded");
     ui_invalidate();
-    input_pump();
+    test_input_pump();
 
-    int passes_before  = render_composite_count();
-    int commits_before = render_commit_count();
+    int passes_before  = test_render_composite_count();
+    int commits_before = test_render_commit_count();
     ui_invalidate();
-    input_pump();
+    test_input_pump();
 
-    Frame* f = frame_capture();
+    Frame* f = test_frame_capture();
     if (!f) { test_close_scene(NULL); return; }
 
     expect(ui_bar_band_top(f->h) == 0,
@@ -199,14 +199,14 @@ static void t2_15_band_covers_the_whole_window(void)
     expect_region_is(f, 0, 0, f->w - 1, f->h - 1,
                      config()->bar_bg[0], config()->bar_bg[1], config()->bar_bg[2], 255,
                      "the client area is not fully painted when the band fills it");
-    expect(render_composite_count() == passes_before + 1,
+    expect(test_render_composite_count() == passes_before + 1,
            "the scene was composited %d times, expected once",
-           render_composite_count() - passes_before);
-    expect(render_commit_count() == commits_before + 1,
+           test_render_composite_count() - passes_before);
+    expect(test_render_commit_count() == commits_before + 1,
            "the scene was published %d times, expected once",
-           render_commit_count() - commits_before);
+           test_render_commit_count() - commits_before);
 
-    frame_free(f);
+    test_frame_free(f);
     test_close_scene(NULL);
 }
 

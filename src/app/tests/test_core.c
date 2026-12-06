@@ -154,7 +154,7 @@ static void dump_failure_frame(const Frame* f, int x0, int y0, int x1, int y1)
 
     char* name = heap_format("fail-%s.png", test_current_id());
     char* path = name ? heap_join_path(selftest_dir(), name) : NULL;
-    if (path) write_png_rgba(path, f->w, f->h, copy);
+    if (path) test_write_png_rgba(path, f->w, f->h, copy);
     free(name);
     free(path);
     free(copy);
@@ -180,7 +180,7 @@ void expect_region_is(const Frame* f, int x0, int y0, int x1, int y1,
     int bad_x = -1, bad_y = -1, pr = 0, pg = 0, pb = 0, pa = 0;
     for (int y = y0; y <= y1 && bad_x < 0; ++y) {
         for (int x = x0; x <= x1; ++x) {
-            if (!frame_px(f, x, y, &pr, &pg, &pb, &pa) ||
+            if (!test_frame_px(f, x, y, &pr, &pg, &pb, &pa) ||
                 pr != r || pg != g || pb != b || pa != a) {
                 bad_x = x; bad_y = y;
                 break;
@@ -258,12 +258,12 @@ const char* selftest_media_dir(void) { init_paths(); return g_media_dir; }
 */
 static Frame* scene_capture(int w, int h, int logical)
 {
-    if (logical) window_set_size_logical(w, h);
+    if (logical) test_window_set_size_logical(w, h);
     else         window_set_size(w, h);
     render_set_status_text(NULL);
     ui_invalidate();
-    input_pump();
-    return frame_capture();
+    test_input_pump();
+    return test_frame_capture();
 }
 
 Frame* test_open_scene(int w, int h) { return scene_capture(w, h, 0); }
@@ -300,11 +300,11 @@ MediaRect test_display_rect(void)
 
 void test_close_scene(Frame* f)
 {
-    frame_free(f);
+    test_frame_free(f);
     config_reset();
     config_set("default-zoom", "100");   /* the harness zoom pin, see doc/harness.md */
     render_set_status_text("no media loaded");
-    window_set_size_logical(config()->logical_w, config()->logical_h);
+    test_window_set_size_logical(config()->logical_w, config()->logical_h);
     ui_invalidate();
 }
 
@@ -324,7 +324,7 @@ int test_ink_extent(const Frame* f, int y0, int y1, int* left, int* right)
     for (int y = y0; y < y1; ++y)
         for (int x = 0; x < f->w; ++x) {
             int r, g, b, a;
-            if (!frame_px(f, x, y, &r, &g, &b, &a)) return -1;
+            if (!test_frame_px(f, x, y, &r, &g, &b, &a)) return -1;
             if (r == c->display_bg[0] && g == c->display_bg[1] && b == c->display_bg[2])
                 continue;
             ++n;

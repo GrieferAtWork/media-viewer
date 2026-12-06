@@ -483,8 +483,8 @@ static void t3_5_view_order_pattern(void)
     config_reset();
 
     /* The default pattern lists every extension the format table supports. */
-    for (int i = 0; i < mediatype_supported_extension_count(); ++i) {
-        const char* ext = mediatype_supported_extension(i);
+    for (int i = 0; i < test_mediatype_supported_extension_count(); ++i) {
+        const char* ext = test_mediatype_supported_extension(i);
         char* name = heap_format("file.%s", ext);
         expect(vo_name_matches(name),
                "the default pattern does not match 'file.%s'", ext);

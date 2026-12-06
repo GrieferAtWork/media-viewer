@@ -17,9 +17,9 @@ thread only takes the delivered frame.
 handler whose handle cannot be re-wound caches frames one by one as the clock
 asks for them.
 
-`anim_playback_buffers()` reports 2 for a streamed animation (the frame on screen
+`test_anim_playback_buffers()` reports 2 for a streamed animation (the frame on screen
 plus the delivery slot) and the number of cached frames for a full load; it
-counts playback's own buffers only. `image_live_buffers()` is the exact count: 4
+counts playback's own buffers only. `test_image_live_buffers()` is the exact count: 4
 for a streamed GIF (display, pump slot, decoder canvas, the context's retained
 frame 0). A full load keeps one buffer per frame and closes the decoder once
 every frame is cached.
@@ -70,7 +70,7 @@ so no pixels are copied. It sets the seek thumb, the clock interval, bumps the
 content generation and returns true when the screen changed. `media_poll` calls
 it after applying a stage.
 
-`anim_wait_quiet(timeout_ms)` blocks on the manual-reset `g_quiet_event` until
+`test_anim_wait_quiet(timeout_ms)` blocks on the manual-reset `g_quiet_event` until
 the pump is idle, nothing is queued and the dwell no longer covers a frame; the
 delivered frame is harvested inside the wait. Tests use it instead of sleeping.
 

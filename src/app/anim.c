@@ -366,7 +366,7 @@ bool anim_harvest(Image* display)
 
 /* true once the pump has produced every frame the clock asked for and the
    delivered frame is on screen. */
-bool anim_wait_quiet(int timeout_ms)
+bool test_anim_wait_quiet(int timeout_ms)
 {
     if (!anim_active()) return true;
     anim_lock_prepare();
@@ -549,15 +549,15 @@ void anim_set_playing(bool playing)
 
 void anim_toggle(void) { anim_set_playing(!g_anim.playing); }
 
-int  anim_frame_count(void)  { return g_anim.count; }
-int  anim_frame_index(void)  { return g_anim.index; }
-int  anim_frame_delay(void)  { return anim_active() ? frame_delay(g_anim.index) : 0; }
-bool anim_streaming(void)    { return anim_active() && g_anim.frames == NULL; }
+int  test_anim_frame_count(void)  { return g_anim.count; }
+int  test_anim_frame_index(void)  { return g_anim.index; }
+int  test_anim_frame_delay(void)  { return anim_active() ? frame_delay(g_anim.index) : 0; }
+bool test_anim_streaming(void)    { return anim_active() && g_anim.frames == NULL; }
 
-int anim_playback_buffers(void)
+int test_anim_playback_buffers(void)
 {
     if (!anim_active()) return 0;
-    return anim_streaming() ? 2 : g_anim.filled;
+    return test_anim_streaming() ? 2 : g_anim.filled;
 }
 
 void anim_seek(int index)

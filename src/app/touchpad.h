@@ -27,7 +27,7 @@ bool touchpad_hook_open(HWND hwnd);
 void touchpad_hook_close(void);
 
 /* Is the hook open, i.e. is the pointer inside the window? */
-bool touchpad_hook_is_open(void);
+bool test_touchpad_hook_is_open(void);
 
 /* One WM_INPUT message. */
 void touchpad_handle_input(HRAWINPUT raw_input);

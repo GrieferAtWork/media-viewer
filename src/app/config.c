@@ -198,7 +198,7 @@ static void add_warning(const char* fmt, ...)
     g_warnings[g_warning_count++] = msg;
 }
 
-int config_warning_count(void)
+int test_config_warning_count(void)
 {
     config_lock();
     int n = g_warning_count;
@@ -206,7 +206,7 @@ int config_warning_count(void)
     return n;
 }
 
-const char* config_warning(int i)
+const char* test_config_warning(int i)
 {
     config_lock();
     const char* msg = (i < 0 || i >= g_warning_count) ? "" : g_warnings[i];
@@ -533,10 +533,10 @@ static bool set_from_formatted(const char* key, char* text)
 }
 
 bool config_set_int(const char* key, long long v)     { return set_from_formatted(key, heap_format("%lld", v)); }
-bool config_set_bool(const char* key, bool v)         { return set_from_formatted(key, heap_format("%s", v ? "true" : "false")); }
-bool config_set_double(const char* key, double v)     { return set_from_formatted(key, heap_format("%g", v)); }
+bool test_config_set_bool(const char* key, bool v)         { return set_from_formatted(key, heap_format("%s", v ? "true" : "false")); }
+bool test_config_set_double(const char* key, double v)     { return set_from_formatted(key, heap_format("%g", v)); }
 
-bool config_set_colour(const char* key, int r, int g, int b)
+bool test_config_set_colour(const char* key, int r, int g, int b)
 {
     if (r < 0 || r > 255 || g < 0 || g > 255 || b < 0 || b > 255) {
         config_lock();
@@ -548,7 +548,7 @@ bool config_set_colour(const char* key, int r, int g, int b)
 }
 
 /* Canonical .ini text of a key's current value. Caller frees. */
-char* config_value_text(const char* key)
+char* test_config_value_text(const char* key)
 {
     config_lock();
     const KeyDef* k = find_key(key);
@@ -557,13 +557,13 @@ char* config_value_text(const char* key)
     return text;
 }
 
-const char* config_default_text(const char* key)
+const char* test_config_default_text(const char* key)
 {
     const KeyDef* k = find_key(key);
     return k ? k->def : "";
 }
 
-int config_binding_count(Command cmd)
+int test_config_binding_count(Command cmd)
 {
     if (cmd <= 0 || cmd >= CMD_COUNT) return 0;
     config_lock();
@@ -573,7 +573,7 @@ int config_binding_count(Command cmd)
 }
 
 /* The index-th trigger of a command, or NULL when there is none. */
-const Binding* config_binding(Command cmd, int index)
+const Binding* test_config_binding(Command cmd, int index)
 {
     if (cmd <= 0 || cmd >= CMD_COUNT || index < 0) return NULL;
     config_lock();
@@ -583,9 +583,9 @@ const Binding* config_binding(Command cmd, int index)
     return b;
 }
 
-int config_key_count(void) { return KEY_COUNT; }
+int test_config_key_count(void) { return KEY_COUNT; }
 
-bool config_key_exists(const char* key) { return find_key(key) != NULL; }
+bool test_config_key_exists(const char* key) { return find_key(key) != NULL; }
 
 /* ---------------------------------------------------------- defaults / file */
 
@@ -641,7 +641,7 @@ bool config_save(void)
     return true;
 }
 
-bool config_dirty(void)
+bool test_config_dirty(void)
 {
     config_lock();
     bool dirty = g_dirty;

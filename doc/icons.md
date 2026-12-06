@@ -23,7 +23,7 @@ source pixels into the cell grid of the requested size, so a glyph is always
 
 | Function | Behaviour |
 |---|---|
-| `icon_mask(cmd, size, out)` | writes `size*size` coverage bytes; returns false when the command has no glyph |
+| `test_icon_mask(cmd, size, out)` | writes `size*size` coverage bytes; returns false when the command has no glyph |
 | `icon_square_size(w, h, margin, dpi)` | largest square fitting a `w x h` box with `margin` logical px clear on each side; 0 when nothing is left |
 | `icon_draw(dc, cmd, x, y, size, r, g, b)` | blends the glyph in the given ink over the pixels already there |
 | `icon_draw_contrast(dc, cmd, x, y, size, dim)` | same, with the ink chosen against that face; `dim` percent of that ink is mixed towards the face |
@@ -49,9 +49,9 @@ entries both use that amount.
   `BAR_ICON_MARGIN_LOGICAL` = 2 logical px clearance from the frame.
   `ui_bar_draw_item` paints the themed face first (normal/hot/pressed/disabled),
   then the glyph, so a disabled button shows its glyph on the disabled face.
-  `ui_bar_control_glyph` reports the glyph box.
+  `test_ui_bar_control_glyph` reports the glyph box.
 - **Menu entries** (`src/app/ui_menu.c`): the glyph is `MENU_ICON_LOGICAL` = 20
   logical px, placed `MENU_LEFT_LOGICAL` = 8 px from the left edge and
   vertically centred. Entry width = left margin + glyph + `MENU_GAP_LOGICAL` 8 +
   label + `MENU_RIGHT_LOGICAL` 8; height = glyph + 2 × `MENU_ITEM_PAD_LOGICAL` 4.
-  `ui_menu_item_glyph` reports the box.
+  `test_ui_menu_item_glyph` reports the box.

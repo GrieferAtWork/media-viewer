@@ -43,14 +43,14 @@ static const int kAnim4Next[4]  = { 1, 2, 3, 0 };
 static Frame* play_capture(void)
 {
     ui_invalidate();
-    return frame_capture();
+    return test_frame_capture();
 }
 
 /* The pump runs on the loader thread: a frame is on screen once it has settled.
    The wait blocks on the pump's quiet event, never on a delay. */
 static void play_settle(void)
 {
-    expect(anim_wait_quiet(2000), "the playback pump did not settle");
+    expect(test_anim_wait_quiet(2000), "the playback pump did not settle");
 }
 
 /* The media rectangle is one flat colour: the palette index `index`. */
@@ -70,8 +70,8 @@ static int capture_difference(const Frame* a, const Frame* b)
     for (int y = r.y0; y < r.y1; ++y) {
         for (int x = r.x0; x < r.x1; ++x) {
             int ar, ag, ab, aa, br, bg, bb, ba;
-            if (!frame_px(a, x, y, &ar, &ag, &ab, &aa)) return -1;
-            if (!frame_px(b, x, y, &br, &bg, &bb, &ba)) return -1;
+            if (!test_frame_px(a, x, y, &ar, &ag, &ab, &aa)) return -1;
+            if (!test_frame_px(b, x, y, &br, &bg, &bb, &ba)) return -1;
             if (ar != br || ag != bg || ab != bb) ++diff;
         }
     }
@@ -118,17 +118,17 @@ static void t8_1_frame_count(void)
     Frame* f = test_scene("play6.png", 400, 300);
     expect(media_is_animated(), "a six-frame APNG is not animated");
     expect(anim_active(), "playback did not take over the animation");
-    expect(anim_frame_count() == 6, "playback counts %d frames; the file has 6",
-           anim_frame_count());
-    expect(media_frame_count() == 6, "the media model counts %d frames", media_frame_count());
-    expect(anim_frame_index() == 0, "frame %d is on screen at the start", anim_frame_index());
-    expect(ui_bar_seek_position() == 0, "the seek bar starts at %d", ui_bar_seek_position());
+    expect(test_anim_frame_count() == 6, "playback counts %d frames; the file has 6",
+           test_anim_frame_count());
+    expect(test_media_frame_count() == 6, "the media model counts %d frames", test_media_frame_count());
+    expect(test_anim_frame_index() == 0, "frame %d is on screen at the start", test_anim_frame_index());
+    expect(test_ui_bar_seek_position() == 0, "the seek bar starts at %d", test_ui_bar_seek_position());
     test_close_scene(f);
 
     /* A streamed GIF: the count comes from walking the file at open. */
     f = test_scene("anim4.gif", 400, 300);
-    expect(anim_frame_count() == 4, "the streamed GIF counts %d frames", anim_frame_count());
-    expect(anim_streaming(), "a seekable GIF is not streamed");
+    expect(test_anim_frame_count() == 4, "the streamed GIF counts %d frames", test_anim_frame_count());
+    expect(test_anim_streaming(), "a seekable GIF is not streamed");
     test_close_scene(f);
 }
 
@@ -137,37 +137,37 @@ static void t8_1_frame_count(void)
 static void t8_2_manual_clock_frames(void)
 {
     Frame* f = test_scene("anim4.gif", 400, 300);
-    expect(clock_exists(), "autoplay created no clock");
+    expect(test_clock_exists(), "autoplay created no clock");
     expect(anim_playing(), "the animation is not playing");
-    expect(anim_frame_index() == 0, "frame %d is on screen instead of frame 0",
-           anim_frame_index());
+    expect(test_anim_frame_index() == 0, "frame %d is on screen instead of frame 0",
+           test_anim_frame_index());
 
     for (int i = 0; i < 4; ++i) {
-        expect(anim_frame_delay() == kAnim4Delay[i], "frame %d is held %d ms",
-               i, anim_frame_delay());
-        expect(clock_interval_ms() == kAnim4Delay[i], "the clock ticks every %d ms at frame %d",
-               clock_interval_ms(), i);
+        expect(test_anim_frame_delay() == kAnim4Delay[i], "frame %d is held %d ms",
+               i, test_anim_frame_delay());
+        expect(test_clock_interval_ms() == kAnim4Delay[i], "the clock ticks every %d ms at frame %d",
+               test_clock_interval_ms(), i);
 
         clock_advance(kAnim4Delay[i]);
         play_settle();
-        expect(anim_frame_index() == kAnim4Next[i],
+        expect(test_anim_frame_index() == kAnim4Next[i],
                "a %d ms tick at frame %d landed on frame %d", kAnim4Delay[i], i,
-               anim_frame_index());
+               test_anim_frame_index());
 
         Frame* g = play_capture();
         expect_flat_on_screen(g, kAnim4Color[kAnim4Next[i]], "the frame the manual clock reached");
-        frame_free(g);
+        test_frame_free(g);
     }
-    expect(clock_now_ms() == 1000, "the clock advanced %lld ms, not 1000", clock_now_ms());
+    expect(test_clock_now_ms() == 1000, "the clock advanced %lld ms, not 1000", test_clock_now_ms());
 
     /* Ticks shorter than the hold time accumulate before they move a frame. */
     clock_advance(50);
     play_settle();
-    expect(anim_frame_index() == 0, "a 50 ms tick moved the frame to %d", anim_frame_index());
+    expect(test_anim_frame_index() == 0, "a 50 ms tick moved the frame to %d", test_anim_frame_index());
     clock_advance(50);
     play_settle();
-    expect(anim_frame_index() == 1, "the two accumulated ticks landed on frame %d",
-           anim_frame_index());
+    expect(test_anim_frame_index() == 1, "the two accumulated ticks landed on frame %d",
+           test_anim_frame_index());
 
     test_close_scene(f);
 }
@@ -177,35 +177,35 @@ static void t8_2_manual_clock_frames(void)
 static void t8_3_pause_stops_the_clock(void)
 {
     Frame* f = test_scene("anim4.gif", 400, 300);
-    expect(clock_exists() && anim_playing(), "the animation is not running to pause");
+    expect(test_clock_exists() && anim_playing(), "the animation is not running to pause");
 
-    expect(ui_click_button(ui_bar_control(SLOT_PLAYPAUSE)),
+    expect(test_ui_click_button(ui_bar_control(SLOT_PLAYPAUSE)),
            "the Play/Pause control could not be clicked");
     play_settle();
     expect(!anim_playing(), "the animation still reports itself as playing");
-    expect(!clock_exists(), "pause left the clock alive");
-    expect(clock_interval_ms() == 0, "the deleted clock reports a %d ms interval",
-           clock_interval_ms());
+    expect(!test_clock_exists(), "pause left the clock alive");
+    expect(test_clock_interval_ms() == 0, "the deleted clock reports a %d ms interval",
+           test_clock_interval_ms());
     expect(ui_bar_playing() == false, "the band still says the media is playing");
 
-    int before = anim_frame_index();
+    int before = test_anim_frame_index();
     Frame* a = play_capture();
     clock_advance(10000);
     Frame* b = play_capture();
-    expect(anim_frame_index() == before, "the paused animation moved to frame %d",
-           anim_frame_index());
+    expect(test_anim_frame_index() == before, "the paused animation moved to frame %d",
+           test_anim_frame_index());
     int diff = capture_difference(a, b);
     expect(diff == 0, "the paused capture changed in %d pixels", diff);
-    frame_free(a);
-    frame_free(b);
+    test_frame_free(a);
+    test_frame_free(b);
 
     /* Play puts the clock back. */
-    expect(ui_click_button(ui_bar_control(SLOT_PLAYPAUSE)),
+    expect(test_ui_click_button(ui_bar_control(SLOT_PLAYPAUSE)),
            "the Play control could not be clicked");
-    expect(clock_exists() && anim_playing(), "Play did not restart the clock");
+    expect(test_clock_exists() && anim_playing(), "Play did not restart the clock");
     clock_advance(100);
     play_settle();
-    expect(anim_frame_index() == 1, "the restarted clock is at frame %d", anim_frame_index());
+    expect(test_anim_frame_index() == 1, "the restarted clock is at frame %d", test_anim_frame_index());
 
     test_close_scene(f);
 }
@@ -215,50 +215,50 @@ static void t8_3_pause_stops_the_clock(void)
 static void t8_4_loop_and_no_loop(void)
 {
     /* anim_once.gif: two frames, 250 ms each, no Netscape extension. */
-    config_set_bool("loop_animations", false);
+    test_config_set_bool("loop_animations", false);
     Frame* f = test_scene("anim_once.gif", 400, 300);
-    expect(anim_frame_count() == 2, "anim_once.gif has %d frames", anim_frame_count());
+    expect(test_anim_frame_count() == 2, "anim_once.gif has %d frames", test_anim_frame_count());
 
     clock_advance(250);
     play_settle();
-    expect(anim_frame_index() == 1, "the first tick landed on frame %d", anim_frame_index());
+    expect(test_anim_frame_index() == 1, "the first tick landed on frame %d", test_anim_frame_index());
     clock_advance(250);
     play_settle();
-    expect(anim_frame_index() == 1, "with looping off the run wrapped to frame %d",
-           anim_frame_index());
+    expect(test_anim_frame_index() == 1, "with looping off the run wrapped to frame %d",
+           test_anim_frame_index());
     expect(!anim_playing(), "a finished run still reports itself as playing");
-    expect(!clock_exists(), "a finished run left a clock running");
+    expect(!test_clock_exists(), "a finished run left a clock running");
     clock_advance(5000);
-    expect(anim_frame_index() == 1, "the finished animation moved to frame %d", anim_frame_index());
+    expect(test_anim_frame_index() == 1, "the finished animation moved to frame %d", test_anim_frame_index());
 
     Frame* g = play_capture();
     expect_flat_on_screen(g, 33, "the last frame of a finished run");
-    frame_free(g);
+    test_frame_free(g);
 
     /* Pressing Play starts the run over from frame 0. */
-    expect(ui_click_button(ui_bar_control(SLOT_PLAYPAUSE)),
+    expect(test_ui_click_button(ui_bar_control(SLOT_PLAYPAUSE)),
            "Play could not be clicked after the run ended");
-    expect(anim_playing() && clock_exists(), "Play did not restart playback");
-    expect(anim_frame_index() == 0, "Play restarted at frame %d", anim_frame_index());
+    expect(anim_playing() && test_clock_exists(), "Play did not restart playback");
+    expect(test_anim_frame_index() == 0, "Play restarted at frame %d", test_anim_frame_index());
     test_close_scene(f);
 
     /* A declared number of passes plays exactly that many and stops. */
-    config_set_bool("loop_animations", true);
+    test_config_set_bool("loop_animations", true);
     f = test_scene("anim_loop3.gif", 400, 300);     /* 3 frames, 100 ms, loops 3 */
-    expect(media_loops() == 3, "anim_loop3.gif declares %d loops", media_loops());
+    expect(test_media_loops() == 3, "anim_loop3.gif declares %d loops", test_media_loops());
     for (int i = 0; i < 9; ++i) clock_advance(100);
     play_settle();
-    expect(anim_frame_index() == 2, "three passes of three frames end on frame %d",
-           anim_frame_index());
-    expect(!anim_playing() && !clock_exists(), "the third pass did not stop the clock");
+    expect(test_anim_frame_index() == 2, "three passes of three frames end on frame %d",
+           test_anim_frame_index());
+    expect(!anim_playing() && !test_clock_exists(), "the third pass did not stop the clock");
     test_close_scene(f);
 
     /* A file with no loop limit never finishes. */
     f = test_scene("anim4.gif", 400, 300);
     for (int i = 0; i < 40; ++i) clock_advance(100);
     play_settle();
-    expect(anim_playing() && clock_exists(), "a forever loop stopped after 4 seconds");
-    expect(anim_frame_index() == 0, "4000 ms of anim4.gif is frame %d", anim_frame_index());
+    expect(anim_playing() && test_clock_exists(), "a forever loop stopped after 4 seconds");
+    expect(test_anim_frame_index() == 0, "4000 ms of anim4.gif is frame %d", test_anim_frame_index());
     test_close_scene(f);
 }
 
@@ -269,44 +269,44 @@ static void t8_5_streaming_residency(void)
     long long baseline;
 
     media_clear();
-    baseline = image_live_buffers();
+    baseline = test_image_live_buffers();
     Frame* f = test_scene("anim4.gif", 400, 300);
-    expect(anim_streaming(), "a seekable animation on a streamable file is not streamed");
+    expect(test_anim_streaming(), "a seekable animation on a streamable file is not streamed");
 
     for (int i = 0; i < 100; ++i) clock_advance(10);   /* one pass over four frames */
     play_settle();
 
-    long long held = image_live_buffers() - baseline;
+    long long held = test_image_live_buffers() - baseline;
     expect(held <= 4, "100 advances of a streamed animation hold %d pixel buffers",
            (int)held);
     expect(held == 4, "a streamed GIF holds %d buffers: the context's frame 0, its canvas, "
                       "the frame on screen and the pump's slot", (int)held);
-    expect(anim_playback_buffers() == 2, "playback accounts for %d resident frames",
-           anim_playback_buffers());
+    expect(test_anim_playback_buffers() == 2, "playback accounts for %d resident frames",
+           test_anim_playback_buffers());
     test_close_scene(f);
 
     /* Full mode: every frame is its own buffer, and the count is the file's. */
-    config_set_bool("stream-animations", false);
+    test_config_set_bool("stream-animations", false);
     media_clear();
-    baseline = image_live_buffers();
+    baseline = test_image_live_buffers();
     f = test_scene("anim4.gif", 400, 300);
-    expect(!anim_streaming(), "stream-animations=false still streamed the file");
-    expect(anim_playback_buffers() == 1, "a full load cached %d frames before the clock ticked",
-           anim_playback_buffers());
+    expect(!test_anim_streaming(), "stream-animations=false still streamed the file");
+    expect(test_anim_playback_buffers() == 1, "a full load cached %d frames before the clock ticked",
+           test_anim_playback_buffers());
 
     for (int i = 0; i < 100; ++i) clock_advance(10);   /* the pump fills the cache */
     play_settle();
 
-    expect(anim_playback_buffers() == 4, "a full load accounts for %d resident frames",
-           anim_playback_buffers());
-    long long full = image_live_buffers() - baseline;
+    expect(test_anim_playback_buffers() == 4, "a full load accounts for %d resident frames",
+           test_anim_playback_buffers());
+    long long full = test_image_live_buffers() - baseline;
     expect(full == 4, "a full load of four frames holds %d pixel buffers", (int)full);
 
     for (int i = 0; i < 100; ++i) clock_advance(10);
     play_settle();
-    expect(image_live_buffers() - baseline == 4,
+    expect(test_image_live_buffers() - baseline == 4,
            "100 advances of a full load hold %d pixel buffers",
-           (int)(image_live_buffers() - baseline));
+           (int)(test_image_live_buffers() - baseline));
     test_close_scene(f);
 }
 
@@ -324,7 +324,7 @@ static void t8_6_first_frame_early(void)
     expect(fixture_write_gif_frames("late_break.gif", 8, 8, 0, frames, 2, false),
            "late_break.gif could not be written");
 
-    config_set_bool("stream-animations", false);   /* frames are cached one by one */
+    test_config_set_bool("stream-animations", false);   /* frames are cached one by one */
 
     Frame* f = test_open_scene(400, 300);
     char* path = fixture_path("late_break.gif");
@@ -333,29 +333,29 @@ static void t8_6_first_frame_early(void)
     expect(r, "the request was not queued: %s", util_last_error());
     if (!r) return;
 
-    expect(loader_wait_first_frame(r, 1000), "frame 0 of late_break.gif was never ready");
-    expect(loader_request_first_frame(r), "the request does not report its first frame");
+    expect(test_loader_wait_first_frame(r, 1000), "frame 0 of late_break.gif was never ready");
+    expect(test_loader_request_first_frame(r), "the request does not report its first frame");
 
-    expect(loader_wait_terminal(r, 1000), "the decode never reached a terminal state");
-    expect(loader_status(r) == REQUEST_LOADED,
-           "a file whose second frame is broken ended as %d", (int)loader_status(r));
+    expect(test_loader_wait_terminal(r, 1000), "the decode never reached a terminal state");
+    expect(test_loader_status(r) == REQUEST_LOADED,
+           "a file whose second frame is broken ended as %d", (int)test_loader_status(r));
     expect(media_poll(), "the decode published no stage");
 
     expect(media_has_pixels(), "frame 0 of the broken file is not on screen");
     expect(anim_active() && anim_playing(), "playback did not start on frame 0");
-    expect(anim_playback_buffers() == 1, "playback holds %d frames before the clock ticks",
-           anim_playback_buffers());
+    expect(test_anim_playback_buffers() == 1, "playback holds %d frames before the clock ticks",
+           test_anim_playback_buffers());
 
     /* The pump runs into the broken frame: the run stops, the frame stays. */
     clock_advance(100);
     play_settle();
     expect(!anim_playing(), "playback kept running past the unreadable frame");
-    expect(anim_frame_index() == 0, "the broken frame moved the screen to frame %d",
-           anim_frame_index());
+    expect(test_anim_frame_index() == 0, "the broken frame moved the screen to frame %d",
+           test_anim_frame_index());
 
     Frame* g = play_capture();
     expect_flat_on_screen(g, 17, "the frame left on screen when the run stopped");
-    frame_free(g);
+    test_frame_free(g);
 
     test_close_scene(f);
 }
@@ -368,7 +368,7 @@ static void t8_7_seek_bar_selects_the_frame(void)
     HWND bar = ui_bar_control(SLOT_SEEK);
     expect(bar, "there is no seek control for an animation");
     if (!bar) { test_close_scene(f); return; }
-    expect(ui_bar_control_shown(SLOT_SEEK), "the seek control is hidden for an animation");
+    expect(test_ui_bar_control_shown(SLOT_SEEK), "the seek control is hidden for an animation");
 
     int lo = (int)SendMessageW(bar, TBM_GETRANGEMIN, 0, 0);
     int hi = (int)SendMessageW(bar, TBM_GETRANGEMAX, 0, 0);
@@ -382,17 +382,17 @@ static void t8_7_seek_bar_selects_the_frame(void)
         SendMessageW(bar, TBM_SETPOS, TRUE, (LPARAM)pick[i]);
         PostMessageW(window_handle(), WM_HSCROLL,
                      MAKEWPARAM(TB_THUMBPOSITION, pick[i]), (LPARAM)bar);
-        input_pump();
+        test_input_pump();
         play_settle();
 
-        expect(anim_frame_index() == pick[i], "the thumb at %d selected frame %d",
-               pick[i], anim_frame_index());
-        expect(ui_bar_seek_position() == pick[i], "the bar reports position %d",
-               ui_bar_seek_position());
+        expect(test_anim_frame_index() == pick[i], "the thumb at %d selected frame %d",
+               pick[i], test_anim_frame_index());
+        expect(test_ui_bar_seek_position() == pick[i], "the bar reports position %d",
+               test_ui_bar_seek_position());
 
         Frame* g = play_capture();
         expect_flat_on_screen(g, kAnim4Color[pick[i]], "the frame the seek bar selected");
-        frame_free(g);
+        test_frame_free(g);
     }
 
     /* The arrow keys reach the track bar: it moves its own thumb and reports the
@@ -400,23 +400,23 @@ static void t8_7_seek_bar_selects_the_frame(void)
     for (int i = 0; i < 3; ++i) {
         PostMessageW(bar, WM_KEYDOWN, VK_RIGHT, 0);
         PostMessageW(bar, WM_KEYUP,   VK_RIGHT, 0);
-        input_pump();
+        test_input_pump();
         play_settle();
     }
-    expect(anim_frame_index() == 3, "three right steps from frame 1 landed on frame %d",
-           anim_frame_index());
+    expect(test_anim_frame_index() == 3, "three right steps from frame 1 landed on frame %d",
+           test_anim_frame_index());
     PostMessageW(bar, WM_KEYDOWN, VK_RIGHT, 0);
     PostMessageW(bar, WM_KEYUP,   VK_RIGHT, 0);
-    input_pump();
+    test_input_pump();
     play_settle();
-    expect(anim_frame_index() == 3, "a right step past the end moved to frame %d",
-           anim_frame_index());
+    expect(test_anim_frame_index() == 3, "a right step past the end moved to frame %d",
+           test_anim_frame_index());
     PostMessageW(bar, WM_KEYDOWN, VK_LEFT, 0);
     PostMessageW(bar, WM_KEYUP,   VK_LEFT, 0);
-    input_pump();
+    test_input_pump();
     play_settle();
-    expect(anim_frame_index() == 2, "a left step from the last frame went to frame %d",
-           anim_frame_index());
+    expect(test_anim_frame_index() == 2, "a left step from the last frame went to frame %d",
+           test_anim_frame_index());
 
     test_close_scene(f);
 }
@@ -427,7 +427,7 @@ static void t8_8_gif_transparency(void)
 {
     /* transparent.gif: rows 0 and 4 carry the frame's transparent index. */
     config_set("media-background-mode", "solid");
-    config_set_colour("media-background", 12, 34, 56);
+    test_config_set_colour("media-background", 12, 34, 56);
 
     Frame* f = test_scene("transparent.gif", 400, 300);
     MediaRect r = test_display_rect();
@@ -453,7 +453,7 @@ static void t8_8_gif_transparency(void)
     for (int y = 0; y < 6; ++y) {
         for (int x = 0; x < 6; ++x) {
             int sr, sg, sb, sa;
-            if (!frame_px(g, r.x0 + x, r.y0 + y, &sr, &sg, &sb, &sa)) {
+            if (!test_frame_px(g, r.x0 + x, r.y0 + y, &sr, &sg, &sb, &sa)) {
                 expect(false, "the pixel (%d,%d) is outside the capture", r.x0 + x, r.y0 + y);
                 break;
             }
@@ -472,33 +472,33 @@ static void t8_8_gif_transparency(void)
 
 static void t8_10_autoplay_config(void)
 {
-    config_set_bool("autoplay", false);
+    test_config_set_bool("autoplay", false);
     Frame* f = test_scene("anim4.gif", 400, 300);
 
     expect(!anim_playing(), "autoplay=false started playing anyway");
-    expect(!clock_exists(), "autoplay=false left a clock running");
+    expect(!test_clock_exists(), "autoplay=false left a clock running");
     expect(ui_bar_playing() == false, "the band says the media is playing");
-    expect(anim_frame_index() == 0, "frame %d is on screen instead of frame 0",
-           anim_frame_index());
+    expect(test_anim_frame_index() == 0, "frame %d is on screen instead of frame 0",
+           test_anim_frame_index());
     expect_flat_on_screen(f, 17, "frame 0 of an animation paused at open");
-    expect(ui_bar_seek_position() == 0, "the seek bar starts at %d", ui_bar_seek_position());
+    expect(test_ui_bar_seek_position() == 0, "the seek bar starts at %d", test_ui_bar_seek_position());
 
     clock_advance(5000);
     play_settle();
-    expect(anim_frame_index() == 0, "a paused animation advanced to frame %d",
-           anim_frame_index());
+    expect(test_anim_frame_index() == 0, "a paused animation advanced to frame %d",
+           test_anim_frame_index());
 
-    expect(ui_click_button(ui_bar_control(SLOT_PLAYPAUSE)), "Play could not be clicked");
-    expect(anim_playing() && clock_exists(), "Play started neither playback nor the clock");
+    expect(test_ui_click_button(ui_bar_control(SLOT_PLAYPAUSE)), "Play could not be clicked");
+    expect(anim_playing() && test_clock_exists(), "Play started neither playback nor the clock");
     clock_advance(100);
     play_settle();
-    expect(anim_frame_index() == 1, "the clock started from frame %d", anim_frame_index());
+    expect(test_anim_frame_index() == 1, "the clock started from frame %d", test_anim_frame_index());
     test_close_scene(f);
 
     /* The default: autoplay on. */
     expect(config()->autoplay, "autoplay defaults to false");
     Frame* g = test_scene("anim4.gif", 400, 300);
-    expect(anim_playing() && clock_exists(), "autoplay=true did not start playback");
+    expect(anim_playing() && test_clock_exists(), "autoplay=true did not start playback");
     expect(ui_bar_playing(), "the band does not say Pause for a playing animation");
     test_close_scene(g);
 }
@@ -509,18 +509,18 @@ static void t8_11a_apng_vs_still_png(void)
 {
     Frame* f = test_scene("apng4.png", 400, 300);
     expect(media_is_animated(), "apng4.png is not recognised as animated");
-    expect(anim_active() && anim_frame_count() == 4, "playback sees %d frames",
-           anim_frame_count());
-    expect(clock_exists(), "a playing APNG has no clock");
+    expect(anim_active() && test_anim_frame_count() == 4, "playback sees %d frames",
+           test_anim_frame_count());
+    expect(test_clock_exists(), "a playing APNG has no clock");
     test_close_scene(f);
 
     /* The same container without acTL: no playback, no clock, no play controls. */
     Frame* g = test_scene("png_interlaced.png", 400, 300);
     expect(!media_is_animated(), "a PNG with no acTL is treated as animated");
     expect(!anim_active(), "playback opened for a still PNG");
-    expect(!clock_exists(), "a still PNG has a running clock");
-    expect(!ui_bar_control_shown(SLOT_PLAYPAUSE), "Play/Pause is shown for a still PNG");
-    expect(!ui_bar_control_shown(SLOT_SEEK), "the seek bar is shown for a still PNG");
+    expect(!test_clock_exists(), "a still PNG has a running clock");
+    expect(!test_ui_bar_control_shown(SLOT_PLAYPAUSE), "Play/Pause is shown for a still PNG");
+    expect(!test_ui_bar_control_shown(SLOT_SEEK), "the seek bar is shown for a still PNG");
     test_close_scene(g);
 }
 
@@ -530,18 +530,18 @@ static void t8_11b_animated_gif_vs_still_gif(void)
 {
     Frame* f = test_scene("anim4.gif", 400, 300);
     expect(media_is_animated(), "anim4.gif is not recognised as animated");
-    expect(anim_active() && anim_frame_count() == 4, "playback sees %d frames",
-           anim_frame_count());
-    expect(clock_exists(), "a playing GIF has no clock");
+    expect(anim_active() && test_anim_frame_count() == 4, "playback sees %d frames",
+           test_anim_frame_count());
+    expect(test_clock_exists(), "a playing GIF has no clock");
     test_close_scene(f);
 
     /* interlaced.gif has one frame: it is a still image. */
     Frame* g = test_scene("interlaced.gif", 400, 300);
     expect(!media_is_animated(), "a one-frame GIF is treated as animated");
     expect(!anim_active(), "playback opened for a one-frame GIF");
-    expect(!clock_exists(), "a one-frame GIF has a running clock");
-    expect(!ui_bar_control_shown(SLOT_PLAYPAUSE), "Play/Pause is shown for a one-frame GIF");
-    expect(!ui_bar_control_shown(SLOT_SEEK), "the seek bar is shown for a one-frame GIF");
+    expect(!test_clock_exists(), "a one-frame GIF has a running clock");
+    expect(!test_ui_bar_control_shown(SLOT_PLAYPAUSE), "Play/Pause is shown for a one-frame GIF");
+    expect(!test_ui_bar_control_shown(SLOT_SEEK), "the seek bar is shown for a one-frame GIF");
     test_close_scene(g);
 }
 
@@ -555,22 +555,22 @@ static void t8_12_play_pause_only_for_animation(void)
 
     Frame* f = test_scene("seed8.png", 400, 300);
     expect(ui_bar_is_visible(), "the band is hidden with visibility=always");
-    expect(ui_bar_control_shown(SLOT_FULLSCREEN), "the band lost its Fullscreen button");
-    expect(!ui_bar_control_shown(SLOT_PLAYPAUSE), "Play/Pause exists for a still image");
-    expect(!ui_bar_control_shown(SLOT_SEEK), "the seek bar exists for a still image");
-    expect(!ui_click_button(ui_bar_control(SLOT_PLAYPAUSE)),
+    expect(test_ui_bar_control_shown(SLOT_FULLSCREEN), "the band lost its Fullscreen button");
+    expect(!test_ui_bar_control_shown(SLOT_PLAYPAUSE), "Play/Pause exists for a still image");
+    expect(!test_ui_bar_control_shown(SLOT_SEEK), "the seek bar exists for a still image");
+    expect(!test_ui_click_button(ui_bar_control(SLOT_PLAYPAUSE)),
            "a hidden Play/Pause control answered a click");
     test_close_scene(f);
 
     Frame* g = test_scene("notes.txt", 400, 300);
     expect(media_kind() == KIND_TEXT, "notes.txt is kind %d, not text", (int)media_kind());
-    expect(!ui_bar_control_shown(SLOT_PLAYPAUSE), "Play/Pause exists for a text file");
-    expect(!ui_bar_control_shown(SLOT_SEEK), "the seek bar exists for a text file");
+    expect(!test_ui_bar_control_shown(SLOT_PLAYPAUSE), "Play/Pause exists for a text file");
+    expect(!test_ui_bar_control_shown(SLOT_SEEK), "the seek bar exists for a text file");
     test_close_scene(g);
 
     Frame* h = test_scene("apng4.png", 400, 300);
-    expect(ui_bar_control_shown(SLOT_PLAYPAUSE), "an APNG has no Play/Pause button");
-    expect(ui_bar_control_shown(SLOT_SEEK), "an APNG has no seek bar");
+    expect(test_ui_bar_control_shown(SLOT_PLAYPAUSE), "an APNG has no Play/Pause button");
+    expect(test_ui_bar_control_shown(SLOT_SEEK), "an APNG has no seek bar");
     test_close_scene(h);
 }
 
@@ -675,7 +675,7 @@ static void t8_9_non_seekable_fallback(void)
     if (!path) return;
 
     media_clear();
-    long long baseline = image_live_buffers();
+    long long baseline = test_image_live_buffers();
 
     Frame* f = test_open_scene(400, 300);
     bool loaded = media_load(path);
@@ -688,29 +688,29 @@ static void t8_9_non_seekable_fallback(void)
 
     expect(media_is_animated(), "the pipe GIF is not recognised as animated");
     expect(anim_active(), "the pipe animation did not open");
-    expect(!anim_streaming(), "a handle that cannot be re-wound is streamed anyway");
+    expect(!test_anim_streaming(), "a handle that cannot be re-wound is streamed anyway");
 
     /* Frames are read as the clock asks for them: one pass fills the cache. */
     for (int i = 0; i < 100; ++i) clock_advance(10);
     play_settle();
 
-    expect(anim_frame_count() == 4, "the pump found %d frames", anim_frame_count());
-    expect(anim_playback_buffers() == 4, "the fallback cache holds %d frames",
-           anim_playback_buffers());
-    expect(clock_exists() && anim_playing(), "the animation does not play");
+    expect(test_anim_frame_count() == 4, "the pump found %d frames", test_anim_frame_count());
+    expect(test_anim_playback_buffers() == 4, "the fallback cache holds %d frames",
+           test_anim_playback_buffers());
+    expect(test_clock_exists() && anim_playing(), "the animation does not play");
 
-    long long held = image_live_buffers() - baseline;
+    long long held = test_image_live_buffers() - baseline;
     expect(held == 4, "a non-seekable animation holds %d pixel buffers", (int)held);
 
     clock_advance(100);
     play_settle();
-    expect(anim_frame_index() == 1, "the clock is at frame %d", anim_frame_index());
+    expect(test_anim_frame_index() == 1, "the clock is at frame %d", test_anim_frame_index());
     Frame* g = play_capture();
     expect_flat_on_screen(g, 33, "the second frame of the cached GIF");
     clock_advance(200);
     play_settle();
-    expect(anim_frame_index() == 2, "the clock is at frame %d", anim_frame_index());
-    frame_free(g);
+    expect(test_anim_frame_index() == 2, "the clock is at frame %d", test_anim_frame_index());
+    test_frame_free(g);
 
     test_close_scene(f);
 }
@@ -773,51 +773,51 @@ static void t8_14_drag_holds_and_restores(void)
 
     /* The thumb is grabbed: the clock goes quiet while it is held. */
     PostMessageW(window_handle(), WM_HSCROLL, MAKEWPARAM(TB_THUMBTRACK, 2), (LPARAM)bar);
-    input_pump();
+    test_input_pump();
     play_settle();
     expect(!anim_playing(), "holding the thumb did not pause the animation");
-    expect(anim_frame_index() == 2, "the held thumb shows frame %d", anim_frame_index());
+    expect(test_anim_frame_index() == 2, "the held thumb shows frame %d", test_anim_frame_index());
 
     /* Still held: the thumb moves on, the animation stays paused. */
     PostMessageW(window_handle(), WM_HSCROLL, MAKEWPARAM(TB_THUMBTRACK, 0), (LPARAM)bar);
-    input_pump();
+    test_input_pump();
     play_settle();
     expect(!anim_playing(), "the animation ran while the thumb was held");
-    expect(anim_frame_index() == 0, "the dragged thumb moved to frame %d", anim_frame_index());
+    expect(test_anim_frame_index() == 0, "the dragged thumb moved to frame %d", test_anim_frame_index());
 
     /* Released: the play state from before the grab is back. */
     PostMessageW(window_handle(), WM_HSCROLL, MAKEWPARAM(TB_ENDTRACK, 0), (LPARAM)bar);
-    input_pump();
+    test_input_pump();
     expect(anim_playing(), "the release did not resume playback");
     expect(window_handle() == GetFocus(), "the window did not take the focus back");
 
     /* A drag of an already paused animation leaves it paused. */
     anim_set_playing(false);
-    input_pump();
+    test_input_pump();
     PostMessageW(window_handle(), WM_HSCROLL, MAKEWPARAM(TB_THUMBTRACK, 3), (LPARAM)bar);
-    input_pump();
+    test_input_pump();
     play_settle();
     PostMessageW(window_handle(), WM_HSCROLL, MAKEWPARAM(TB_ENDTRACK, 3), (LPARAM)bar);
-    input_pump();
+    test_input_pump();
     expect(!anim_playing(), "a drag of a paused animation started it");
-    expect(anim_frame_index() == 3, "the drag left frame %d on screen", anim_frame_index());
+    expect(test_anim_frame_index() == 3, "the drag left frame %d on screen", test_anim_frame_index());
 
     /* Home and End are applied by the control; the frame follows it. */
     PostMessageW(bar, WM_KEYDOWN, VK_HOME, 0);
     PostMessageW(bar, WM_KEYUP,   VK_HOME, 0);
-    input_pump();
+    test_input_pump();
     play_settle();
-    expect(anim_frame_index() == 0, "Home moved the frame to %d", anim_frame_index());
+    expect(test_anim_frame_index() == 0, "Home moved the frame to %d", test_anim_frame_index());
 
     PostMessageW(bar, WM_KEYDOWN, VK_END, 0);
     PostMessageW(bar, WM_KEYUP,   VK_END, 0);
-    input_pump();
+    test_input_pump();
     play_settle();
-    expect(anim_frame_index() == 3, "End moved the frame to %d", anim_frame_index());
+    expect(test_anim_frame_index() == 3, "End moved the frame to %d", test_anim_frame_index());
 
     /* A press anywhere on the track pulls the thumb to that spot. */
     int gx, gy, gw, gh;
-    expect(ui_bar_control_geometry(SLOT_SEEK, &gx, &gy, &gw, &gh), "the seek bar has no geometry");
+    expect(test_ui_bar_control_geometry(SLOT_SEEK, &gx, &gy, &gw, &gh), "the seek bar has no geometry");
     RECT chan;
     SendMessageW(bar, TBM_GETCHANNELRECT, 0, (LPARAM)&chan);
     const int xs[3] = { chan.left + 1, chan.left + (chan.right - chan.left) / 2, gw - 2 };
@@ -825,12 +825,12 @@ static void t8_14_drag_holds_and_restores(void)
     int landed[3];
     for (int i = 0; i < 3; ++i) {
         anim_set_playing(true);
-        input_pump();
+        test_input_pump();
         PostMessageW(bar, WM_LBUTTONDOWN, MK_LBUTTON, MAKELONG(xs[i], gh / 2));
         PostMessageW(bar, WM_LBUTTONUP,   0,          MAKELONG(xs[i], gh / 2));
-        input_pump();
+        test_input_pump();
         play_settle();
-        landed[i] = anim_frame_index();
+        landed[i] = test_anim_frame_index();
     }
     expect(landed[0] == 0 && landed[1] > 0 && landed[1] < hi && landed[2] == hi,
            "presses at %d, %d and %d on the track landed on frames %d, %d and %d",

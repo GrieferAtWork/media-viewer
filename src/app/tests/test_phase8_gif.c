@@ -71,7 +71,7 @@ static void expect_flat(const Image* im, int index, const char* what)
     for (int y = 0; y < im->h && test_failure_count() <= 8; ++y) {
         for (int x = 0; x < im->w; ++x) {
             int r, g, b, a;
-            if (!image_px(im, x, y, &r, &g, &b, &a)) {
+            if (!test_image_px(im, x, y, &r, &g, &b, &a)) {
                 expect(false, "%s has no pixel (%d,%d)", what, x, y);
                 return;
             }
@@ -85,7 +85,7 @@ static void expect_flat(const Image* im, int index, const char* what)
 static void expect_color_at(const Image* im, int x, int y, int index, const char* what)
 {
     int er, eg, eb, r, g, b, a;
-    if (!image_px(im, x, y, &r, &g, &b, &a)) {
+    if (!test_image_px(im, x, y, &r, &g, &b, &a)) {
         expect(false, "%s has no pixel (%d,%d)", what, x, y);
         return;
     }
@@ -98,7 +98,7 @@ static void expect_color_at(const Image* im, int x, int y, int index, const char
 static void expect_blank_at(const Image* im, int x, int y, const char* what)
 {
     int r, g, b, a;
-    if (!image_px(im, x, y, &r, &g, &b, &a)) {
+    if (!test_image_px(im, x, y, &r, &g, &b, &a)) {
         expect(false, "%s has no pixel (%d,%d)", what, x, y);
         return;
     }
@@ -638,7 +638,7 @@ static void t8_35_cancellation_stops_the_decode(void)
 static void t8_36_streaming_reuses_one_buffer(void)
 {
     const Loader* l = gif_handler();
-    long long baseline = image_live_buffers();
+    long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -653,9 +653,9 @@ static void t8_36_streaming_reuses_one_buffer(void)
     LoadStatus st = l->first(ctx, &out, false, &fi, NULL, NULL);
     expect(st == LOAD_OK, "first() failed: %s", util_last_error());
     unsigned char* buffer = out.bgra;
-    expect(image_live_buffers() == baseline + 3,
+    expect(test_image_live_buffers() == baseline + 3,
            "a streaming gif holds %d pixel buffers after the first frame",
-           (int)(image_live_buffers() - baseline));
+           (int)(test_image_live_buffers() - baseline));
 
     for (int i = 1; i < info.frames; ++i) {
         st = l->next(ctx, &out, &fi, NULL, NULL);
@@ -664,20 +664,20 @@ static void t8_36_streaming_reuses_one_buffer(void)
     }
 
     l->close(ctx);
-    expect(image_live_buffers() == baseline + 1,
+    expect(test_image_live_buffers() == baseline + 1,
            "close() left %d pixel buffers alive; only the caller's remains",
-           (int)(image_live_buffers() - baseline));
-    expect(image_live_bytes() >= (size_t)info.width * (size_t)info.height * 4,
+           (int)(test_image_live_buffers() - baseline));
+    expect(test_image_live_bytes() >= (size_t)info.width * (size_t)info.height * 4,
            "the caller's frame is not held");
 
     image_free(&out);
-    expect(image_live_buffers() == baseline, "the test leaked a pixel buffer");
+    expect(test_image_live_buffers() == baseline, "the test leaked a pixel buffer");
 }
 
 static void t8_37_non_streaming_hands_over_frame_zero(void)
 {
     const Loader* l = gif_handler();
-    long long baseline = image_live_buffers();
+    long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -689,9 +689,9 @@ static void t8_37_non_streaming_hands_over_frame_zero(void)
 
     LoadStatus st = l->first(ctx, &out, false, &fi, NULL, NULL);
     expect(st == LOAD_OK, "first() failed: %s", util_last_error());
-    expect(image_live_buffers() == baseline + 2,
+    expect(test_image_live_buffers() == baseline + 2,
            "a non-streaming gif holds %d pixel buffers after the first frame",
-           (int)(image_live_buffers() - baseline));
+           (int)(test_image_live_buffers() - baseline));
 
     unsigned char* buffer = out.bgra;
     for (int i = 1; i < info.frames; ++i) {
@@ -701,10 +701,10 @@ static void t8_37_non_streaming_hands_over_frame_zero(void)
     }
 
     l->close(ctx);
-    expect(image_live_buffers() == baseline + 1, "close() left %d extra buffers",
-           (int)(image_live_buffers() - baseline));
+    expect(test_image_live_buffers() == baseline + 1, "close() left %d extra buffers",
+           (int)(test_image_live_buffers() - baseline));
     image_free(&out);
-    expect(image_live_buffers() == baseline, "the test leaked a pixel buffer");
+    expect(test_image_live_buffers() == baseline, "the test leaked a pixel buffer");
 }
 
 const Test phase8_gif_tests[] = {

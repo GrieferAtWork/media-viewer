@@ -20,10 +20,10 @@
 
    | state          | meaning                                             |
    |----------------|-------------------------------------------------|
-   | vo_index() >= 0| the order is populated                          |
+   | test_vo_index() >= 0| the order is populated                          |
    | vo_has_prev()  | a live entry sits before the current one        |
    | vo_has_next()  | a live entry sits after the current one         |
-   | vo_is_complete | the enumeration finished; nothing is appended   |
+   | test_vo_is_complete | the enumeration finished; nothing is appended   |
    -------------------------------------------------------------------------- */
 
 /* Replace the order with `paths[0..count-1]` and point at `initial` (the first
@@ -69,10 +69,10 @@ bool vo_name_matches(const char* name);
 int vo_append(const char* path);
 
 int  vo_count(void);
-bool vo_is_resolved(int index);        /* the entry exists and its file was seen */
-bool vo_wait_resolved(int index, int timeout_ms);
-bool vo_is_complete(void);
-bool vo_wait_complete(int timeout_ms);
+bool test_vo_is_resolved(int index);        /* the entry exists and its file was seen */
+bool test_vo_wait_resolved(int index, int timeout_ms);
+bool test_vo_is_complete(void);
+bool test_vo_wait_complete(int timeout_ms);
 void vo_freeze(void);                  /* close the order: no more appends       */
 
 /* Empty the list so an enumeration can fill it in. */
@@ -90,14 +90,14 @@ HWND vo_origin_window(void);
    The launched path is remembered in its absolute form. false when the thread
    could not start. */
 bool vo_start(const char* initial_path, HWND foreground_window);
-bool vo_thread_exited(void);
+bool test_vo_thread_exited(void);
 
 /* Self-test only: the enumeration walks this list instead of a live Explorer. */
 void vo_set_test_source(const char** paths, int count);
 
-void vo_clear(void);
+void test_vo_clear(void);
 
-int         vo_index(void);
+int         test_vo_index(void);
 const char* vo_current_path(void);
 
 int         vo_find(const char* path);      /* -1 when the path is not in the list */

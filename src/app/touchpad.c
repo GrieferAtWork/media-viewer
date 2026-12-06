@@ -376,7 +376,7 @@ void touchpad_hook_close(void)
     touchpad_motion_reset();
 }
 
-bool touchpad_hook_is_open(void) { return g_hook_open; }
+bool test_touchpad_hook_is_open(void) { return g_hook_open; }
 
 void touchpad_handle_input(HRAWINPUT raw_input)
 {

@@ -40,11 +40,11 @@ refills an image it already owns - a raster paint, a streaming loop - uses
 `image_reuse()`, which sizes the image and keeps the buffer when the dimensions
 are unchanged. `image_copy()` duplicates pixels into the caller's buffer,
 releasing whatever it held,
-`image_px()` reads one pixel, `image_is_valid()` is true only for a non-empty
+`test_image_px()` reads one pixel, `image_is_valid()` is true only for a non-empty
 buffer, `image_byte_count()` is `w*h*4`. There is no maximum size: everything is
 sized from the decoded dimensions. The struct carries pixels only - no channel
 count, no error string. The reason a decode failed belongs to whoever owns the
-media item. `image_live_buffers()` and `image_live_bytes()` count the BGRA
+media item. `test_image_live_buffers()` and `test_image_live_bytes()` count the BGRA
 buffers currently allocated - every `image_alloc`/`image_set` increments, every
 `image_free` decrements - which is how a test measures what a decode is holding.
 
@@ -279,8 +279,8 @@ with `image_reuse`, rasterized as RGBA (the rasterizer clears the buffer itself)
 and swapped to BGRA. A rasterizer is created and destroyed per call, so nothing
 resident grows with the zoom.
 
-`svg_raster_alloc_count()` counts the pixel buffers the rasters have allocated;
-`svg_last_raster_size()` reports the last request's destination size.
+`test_svg_raster_alloc_count()` counts the pixel buffers the rasters have allocated;
+`test_svg_last_raster_size()` reports the last request's destination size.
 
 ## Embedded previews
 

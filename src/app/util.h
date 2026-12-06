@@ -88,9 +88,9 @@ void   command_line_split_free(char** args, int argc);
 FILE* file_open_read(const char* path);
 
 /* PNG dump helper (stb_image_write). rgba is w*h*4 bytes. */
-bool write_png_rgba(const char* path, int w, int h, const unsigned char* rgba);
-bool write_bmp_rgb(const char* path, int w, int h, const unsigned char* rgb);
-bool write_jpg_rgb(const char* path, int w, int h, const unsigned char* rgb, int quality);
+bool test_write_png_rgba(const char* path, int w, int h, const unsigned char* rgba);
+bool test_write_bmp_rgb(const char* path, int w, int h, const unsigned char* rgb);
+bool test_write_jpg_rgb(const char* path, int w, int h, const unsigned char* rgb, int quality);
 
 /* --------------------------------------------------------------------------
    Errors. Each error is a heap string in a slot the caller owns.

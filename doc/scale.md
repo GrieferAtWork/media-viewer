@@ -88,7 +88,7 @@ rect moves, the cells both rects share are carried over, the rest are dropped.
 | `scale_grid_exact(src, dw, dh, grid, dy, x0, x1)` | exact area averages for the same cells; returns how many were sampled |
 | `scale_blend_cells(cells, count, dst, dst_w, screen_x, screen_y, bg)` | blends a run of cells into the composite buffer |
 
-`media_refine_row()` reports the cells it sampled and `render_refine_cells()`
+`media_refine_row()` reports the cells it sampled and `test_render_refine_cells()`
 accumulates them (`doc/rendering.md`).
 
 ## Media background

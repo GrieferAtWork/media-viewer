@@ -102,7 +102,7 @@ static int held_modifiers(void)
     return m;
 }
 
-int input_modifier_state(void) { return held_modifiers(); }
+int test_input_modifier_state(void) { return held_modifiers(); }
 
 void input_handle_key(int vk)
 {
@@ -129,24 +129,24 @@ static bool g_button_down = false;
 static bool g_drag_active = false;
 static int g_drag_x0 = 0, g_drag_y0 = 0, g_drag_x1 = 0, g_drag_y1 = 0;
 
-int input_command_exec_count(Command cmd)
+int test_input_command_exec_count(Command cmd)
 {
     if (cmd < 0 || cmd >= CMD_COUNT) return 0;
     return g_command_counts[cmd];
 }
 
-int input_cursor_x(void)       { return g_cursor_x; }
-int input_cursor_y(void)       { return g_cursor_y; }
-int input_wheel_accum(void)    { return g_wheel_accum; }
-int input_click_count(void)    { return g_click_count; }
-int input_drag_count(void)     { return g_drag_count; }
-int input_last_click_x(void)   { return g_last_click_x; }
-int input_last_click_y(void)   { return g_last_click_y; }
-bool input_drag_active(void)    { return g_drag_active; }
-int input_drag_start_x(void)   { return g_drag_x0; }
-int input_drag_start_y(void)   { return g_drag_y0; }
-int input_drag_end_x(void)     { return g_drag_x1; }
-int input_drag_end_y(void)     { return g_drag_y1; }
+int test_input_cursor_x(void)       { return g_cursor_x; }
+int test_input_cursor_y(void)       { return g_cursor_y; }
+int test_input_wheel_accum(void)    { return g_wheel_accum; }
+int test_input_click_count(void)    { return g_click_count; }
+int test_input_drag_count(void)     { return g_drag_count; }
+int test_input_last_click_x(void)   { return g_last_click_x; }
+int test_input_last_click_y(void)   { return g_last_click_y; }
+bool test_input_drag_active(void)    { return g_drag_active; }
+int test_input_drag_start_x(void)   { return g_drag_x0; }
+int test_input_drag_start_y(void)   { return g_drag_y0; }
+int test_input_drag_end_x(void)     { return g_drag_x1; }
+int test_input_drag_end_y(void)     { return g_drag_y1; }
 
 /* ------------------------------------------------------------- dispatch */
 
@@ -402,7 +402,7 @@ bool input_handle_scroll(int request, int position, HWND control)
 
 /* ------------------------------------------------------- input injection */
 
-void input_pump(void)
+void test_input_pump(void)
 {
     MSG msg;
     while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE)) {
@@ -412,18 +412,18 @@ void input_pump(void)
     }
 }
 
-void ui_send_key(int vk)
+void test_ui_send_key(int vk)
 {
     HWND hwnd = window_handle();
     if (!hwnd) return;
     PostMessageW(hwnd, WM_KEYDOWN, (WPARAM)vk, 0);
     PostMessageW(hwnd, WM_KEYUP,   (WPARAM)vk, 0);
-    input_pump();
+    test_input_pump();
 }
 
 /* A key press with modifiers held: the modifier key messages are posted first,
    the key itself in the middle, the releases last. */
-void ui_send_key_combo(int vk, int mods)
+void test_ui_send_key_combo(int vk, int mods)
 {
     HWND hwnd = window_handle();
     if (!hwnd) return;
@@ -440,87 +440,87 @@ void ui_send_key_combo(int vk, int mods)
     for (int i = 2; i >= 0; --i)
         if (mods & bit[i]) PostMessageW(hwnd, WM_KEYUP, (WPARAM)held[i], 0);
 
-    input_pump();
+    test_input_pump();
 }
 
 /* A control is "shown" when its WS_VISIBLE style bit is set. IsWindowVisible()
    cannot be used: the harness never shows the top-level window, so every child
    reports invisible no matter what the app did. */
-bool ui_control_is_shown(HWND hwnd)
+bool test_ui_control_is_shown(HWND hwnd)
 {
     if (!hwnd || !IsWindow(hwnd)) return false;
     return (GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_VISIBLE) != 0;
 }
 
-bool ui_click_button(HWND hwnd)
+bool test_ui_click_button(HWND hwnd)
 {
-    if (!ui_control_is_shown(hwnd)) return false;
+    if (!test_ui_control_is_shown(hwnd)) return false;
     if (!IsWindowEnabled(hwnd)) return false;
     SendMessageW(hwnd, BM_CLICK, 0, 0);
-    input_pump();
+    test_input_pump();
     return true;
 }
 
-void ui_mouse_move(int x, int y)
+void test_ui_mouse_move(int x, int y)
 {
     HWND hwnd = window_handle();
     if (!hwnd) return;
     PostMessageW(hwnd, WM_MOUSEMOVE, 0, MAKELONG(x, y));
-    input_pump();
+    test_input_pump();
 }
 
 /* x, y are client coordinates, as every caller thinks of the pointer. The
    wheel message the OS delivers carries them in screen coordinates, so the
    injection converts exactly like Windows does. */
-void ui_mouse_wheel(int x, int y, int delta)
+void test_ui_mouse_wheel(int x, int y, int delta)
 {
     HWND hwnd = window_handle();
     if (!hwnd) return;
     POINT p = { x, y };
     ClientToScreen(hwnd, &p);
     PostMessageW(hwnd, WM_MOUSEWHEEL, (WPARAM)(delta << 16), MAKELONG(p.x, p.y));
-    input_pump();
+    test_input_pump();
 }
 
 /* Press, move, release: counted as a drag, not a click. */
-void ui_mouse_drag(int x0, int y0, int x1, int y1)
+void test_ui_mouse_drag(int x0, int y0, int x1, int y1)
 {
     HWND hwnd = window_handle();
     if (!hwnd) return;
-    ui_mouse_down(x0, y0);
+    test_ui_mouse_down(x0, y0);
     PostMessageW(hwnd, WM_MOUSEMOVE, 0, MAKELONG((x0 + x1) / 2, (y0 + y1) / 2));
     PostMessageW(hwnd, WM_MOUSEMOVE, 0, MAKELONG(x1, y1));
-    ui_mouse_up(x1, y1);
+    test_ui_mouse_up(x1, y1);
 }
 
 /* A press the caller releases later: the pointer moves between the two calls. */
-void ui_mouse_down(int x, int y)
+void test_ui_mouse_down(int x, int y)
 {
     HWND hwnd = window_handle();
     if (!hwnd) return;
     PostMessageW(hwnd, WM_LBUTTONDOWN, 0, MAKELONG(x, y));
-    input_pump();
+    test_input_pump();
 }
 
-void ui_mouse_up(int x, int y)
+void test_ui_mouse_up(int x, int y)
 {
     HWND hwnd = window_handle();
     if (!hwnd) return;
     PostMessageW(hwnd, WM_LBUTTONUP, 0, MAKELONG(x, y));
-    input_pump();
+    test_input_pump();
 }
 
 /* Press and release without moving: counted as a click. */
-void ui_mouse_click(int x, int y)
+void test_ui_mouse_click(int x, int y)
 {
     HWND hwnd = window_handle();
     if (!hwnd) return;
     PostMessageW(hwnd, WM_LBUTTONDOWN, 0, MAKELONG(x, y));
     PostMessageW(hwnd, WM_LBUTTONUP,   0, MAKELONG(x, y));
-    input_pump();
+    test_input_pump();
 }
 
-void ui_mouse_double_click(int x, int y)
+void test_ui_mouse_double_click(int x, int y)
 {
     HWND hwnd = window_handle();
     if (!hwnd) return;
@@ -528,28 +528,28 @@ void ui_mouse_double_click(int x, int y)
     PostMessageW(hwnd, WM_LBUTTONDOWN,   0, MAKELONG(x, y));
     PostMessageW(hwnd, WM_LBUTTONDBLCLK, 0, MAKELONG(x, y));
     PostMessageW(hwnd, WM_LBUTTONUP,     0, MAKELONG(x, y));
-    input_pump();
+    test_input_pump();
 }
 
-void ui_mouse_right_click(int x, int y)
+void test_ui_mouse_right_click(int x, int y)
 {
     HWND hwnd = window_handle();
     if (!hwnd) return;
     PostMessageW(hwnd, WM_RBUTTONDOWN, 0, MAKELONG(x, y));
-    input_pump();
+    test_input_pump();
 }
 
-void ui_mouse_middle_click(int x, int y)
+void test_ui_mouse_middle_click(int x, int y)
 {
     HWND hwnd = window_handle();
     if (!hwnd) return;
     PostMessageW(hwnd, WM_MBUTTONDOWN, 0, MAKELONG(x, y));
     PostMessageW(hwnd, WM_MBUTTONUP,   0, MAKELONG(x, y));
-    input_pump();
+    test_input_pump();
 }
 
 /* One press-release of the mouse back (XBUTTON1) or forward (XBUTTON2) button. */
-static void ui_mouse_x_button(int x, int y, int button)
+static void test_ui_mouse_x_button(int x, int y, int button)
 {
     HWND hwnd = window_handle();
     if (!hwnd) return;
@@ -560,8 +560,8 @@ static void ui_mouse_x_button(int x, int y, int button)
     WPARAM wp = (WPARAM)(((unsigned)button << 16) | (unsigned)vk);
     PostMessageW(hwnd, WM_XBUTTONDOWN, wp, MAKELONG(x, y));
     PostMessageW(hwnd, WM_XBUTTONUP,   wp, MAKELONG(x, y));
-    input_pump();
+    test_input_pump();
 }
 
-void ui_mouse_back_click(int x, int y)    { ui_mouse_x_button(x, y, XBUTTON1); }
-void ui_mouse_forward_click(int x, int y) { ui_mouse_x_button(x, y, XBUTTON2); }
+void test_ui_mouse_back_click(int x, int y)    { test_ui_mouse_x_button(x, y, XBUTTON1); }
+void test_ui_mouse_forward_click(int x, int y) { test_ui_mouse_x_button(x, y, XBUTTON2); }

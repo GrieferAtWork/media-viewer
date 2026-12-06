@@ -17,7 +17,7 @@
     * ui_invalidate() is the only redraw entry point: stage + commit, then the
       refinement pass that finishes a linear downsample row by row (see below).
 
-    `frame_capture()` copies the composited buffer (BGRA, the DIB layout). It is
+    `test_frame_capture()` copies the composited buffer (BGRA, the DIB layout). It is
     the exact content that lands on the window, and it works even when the
     window has never been shown. Child GDI controls (buttons) are drawn by
     Windows, not by the composite, so they are asserted through their HWNDs, not
@@ -54,18 +54,18 @@ bool render_input_pending(void);
 void render_refine(void);              /* continue/finish the refinement pass   */
 
 /* Pipeline observability for the self-test suite. */
-int  render_composite_count(void);       /* how many scenes have been composed */
-int  render_commit_count(void);          /* how many have been published       */
-int  render_blit_count(void);            /* whole-window BitBlts               */
-int  render_refine_rows(void);           /* rows the refinement sampled        */
-int  render_refine_cells(void);          /* destination cells the refinement sampled */
-int  render_refine_aborts(void);         /* refinements stopped by input       */
-bool render_pending(void);               /* true while a staged scene awaits commit */
-void render_buffer_size(int* w, int* h); /* size of the composite buffer       */
+int  test_render_composite_count(void);       /* how many scenes have been composed */
+int  test_render_commit_count(void);          /* how many have been published       */
+int  test_render_blit_count(void);            /* whole-window BitBlts               */
+int  test_render_refine_rows(void);           /* rows the refinement sampled        */
+int  test_render_refine_cells(void);          /* destination cells the refinement sampled */
+int  test_render_refine_aborts(void);         /* refinements stopped by input       */
+bool test_render_pending(void);               /* true while a staged scene awaits commit */
+void test_render_buffer_size(int* w, int* h); /* size of the composite buffer       */
 
-Frame* frame_capture(void);              /* caller must frame_free()           */
-void   frame_free(Frame* f);
+Frame* test_frame_capture(void);              /* caller must test_frame_free()           */
+void   test_frame_free(Frame* f);
 
-bool frame_px(const Frame* f, int x, int y, int* r, int* g, int* b, int* a);
+bool test_frame_px(const Frame* f, int x, int y, int* r, int* g, int* b, int* a);
 
 #endif

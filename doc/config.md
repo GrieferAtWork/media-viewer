@@ -47,7 +47,7 @@ key = value          # or ; comment; blank lines ignored
 - A line with no `=` (and not a comment) is warned about and ignored.
 - A leading UTF-8 BOM is skipped.
 - An invalid value keeps the previous value and records a warning. Warnings are
-  heap strings, queryable with `config_warning_count()` / `config_warning(i)`.
+  heap strings, queryable with `test_config_warning_count()` / `test_config_warning(i)`.
   Nothing in the GUI surfaces them: only the self-tests read them.
 
 Value formats:
@@ -205,5 +205,5 @@ window.
 ## Serialisation
 
 `config_serialize()` emits the canonical text (keys in table order, canonical
-value spelling) as a heap string the caller frees. `config_value_text()` returns
+value spelling) as a heap string the caller frees. `test_config_value_text()` returns
 the canonical text of one key as a heap string the caller frees.

@@ -126,8 +126,8 @@ Nothing here filters: a probe only answers "what is this file?". A file that is
 opened is displayed, whatever its extension; only the media view-order applies a
 name filter (`doc/vieworder.md`).
 
-The extension table is readable: `mediatype_supported_extension_count()` and
-`mediatype_supported_extension(i)` list the supported extensions in table order.
+The extension table is readable: `test_mediatype_supported_extension_count()` and
+`test_mediatype_supported_extension(i)` list the supported extensions in table order.
 
 ## Tests
 

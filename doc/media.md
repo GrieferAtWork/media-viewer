@@ -26,14 +26,14 @@ int        g_vec_w, g_vec_h;    /* the drawing's natural size                   
 Image      g_vec_raster;        /* the scratch one paint rasterizes into        */
 ```
 
-`media_current_path()` (NULL when nothing is displayed), `media_image()`,
+`media_current_path()` (NULL when nothing is displayed), `test_media_image()`,
 `media_error_text()`, `media_has_pixels()`, `media_is_vector()` (the item carries
 parsed vector geometry instead of pixels), `media_can_display()` (a file is
-displayed and its error slot is empty), `media_format()`, `media_kind()`,
-`media_open_button()`, `media_image_size()`, `media_display_rect()`,
+displayed and its error slot is empty), `test_media_format()`, `media_kind()`,
+`test_media_open_button()`, `test_media_image_size()`, `test_media_display_rect()`,
 `media_is_animated()` (playback is open for the item),
-`media_frame_count()`,
-`media_loops()`, `media_displayed_is_preview()`. The error slot is written with
+`test_media_frame_count()`,
+`test_media_loops()`, `test_media_displayed_is_preview()`. The error slot is written with
 `error_set()`, read with `error_get()` - an empty slot reads as `""`, so a test
 for "no error" checks the first character, not the pointer - and released by
 `media_clear()` together with the pixels.
@@ -44,15 +44,15 @@ for "no error" checks the first character, not the pointer - and released by
 |---|---|
 | `media_load_request(path)` | queue a decode on the loader thread and return its request handle; returns at once |
 | `media_go_prev()` / `media_go_next()` | step the view-order (`doc/vieworder.md`) and queue that file |
-| `media_current_request()` | the handle of the last request queued, owned by `media.c` |
+| `test_media_current_request()` | the handle of the last request queued, owned by `media.c` |
 | `media_poll()` | harvest published stages and delivered animation frames during the composite pass; true when the item changed |
-| `media_wait_loaded(ms)` | block until the newest request is loaded, failed or abandoned |
-| `media_loading()` | true while a queued request is pending or in flight |
+| `test_media_wait_loaded(ms)` | block until the newest request is loaded, failed or abandoned |
+| `test_media_loading()` | true while a queued request is pending or in flight |
 | `media_load(path)` | decode on the calling thread (see below) |
 
 `media.c` owns the request it queued: posting a new one releases its reference to
 the previous one, and `media_shutdown()` releases the last. Code that must keep
-asking about a request takes its own reference with `loader_request_retain` and
+asking about a request takes its own reference with `test_loader_request_retain` and
 releases it with `loader_request_close` (see `doc/loaderthread.md`).
 
 A request that navigation superseded publishes nothing, so the item already on

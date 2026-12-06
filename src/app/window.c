@@ -176,7 +176,7 @@ void window_set_size(int w, int h)
         ui_invalidate();
 }
 
-void window_set_size_logical(int logical_w, int logical_h)
+void test_window_set_size_logical(int logical_w, int logical_h)
 {
     UINT dpi = window_dpi();
     window_set_size(dpi_scale(logical_w, dpi), dpi_scale(logical_h, dpi));

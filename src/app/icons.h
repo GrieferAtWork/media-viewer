@@ -24,7 +24,7 @@
 
 /* Coverage of the glyph at `size` device pixels: size*size bytes, 0 empty,
    255 fully covered. false when there is no glyph for the command. */
-bool icon_mask(Command cmd, int size, unsigned char* out);
+bool test_icon_mask(Command cmd, int size, unsigned char* out);
 
 /* How far a disabled control's ink is dimmed towards its own surface: 60
    percent of the surface, 40 percent of the ink. Greyed menu entries and

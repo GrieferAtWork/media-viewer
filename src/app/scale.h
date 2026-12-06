@@ -49,11 +49,11 @@ typedef enum ScaleKernel {
 } ScaleKernel;
 
 /* Pure whole-image resampling; dst is dw*dh*4 bytes. */
-bool scale_nearest(const unsigned char* src, int sw, int sh,
+bool test_scale_nearest(const unsigned char* src, int sw, int sh,
                    unsigned char* dst, int dw, int dh);
-bool scale_linear (const unsigned char* src, int sw, int sh,
+bool test_scale_linear (const unsigned char* src, int sw, int sh,
                    unsigned char* dst, int dw, int dh);
-bool scale_area   (const unsigned char* src, int sw, int sh,
+bool test_scale_area   (const unsigned char* src, int sw, int sh,
                    unsigned char* dst, int dw, int dh);
 
 /* The media kind whose config pair decides the kernel. */

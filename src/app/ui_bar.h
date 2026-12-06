@@ -79,7 +79,7 @@ int ui_bar_composite_band(int client_w, int client_h);
 void ui_bar_repaint(void);               /* force controls to redraw           */
 
 /* Media state the bar cannot derive from the media model on its own. */
-void  ui_bar_media_has_audio(bool has_audio);
+void  test_ui_bar_media_has_audio(bool has_audio);
 bool  ui_bar_has_audio(void);          /* true when the media carries an audio track */
 
 /* A new media item: the seek thumb starts at the first frame. */
@@ -96,7 +96,7 @@ bool  ui_bar_toggle_play_pause(void);
    reversed seek range is normalised to min..max. */
 void ui_bar_set_seek_range(int min_pos, int max_pos);
 void ui_bar_set_seek(int pos);
-int  ui_bar_seek_position(void);
+int  test_ui_bar_seek_position(void);
 
 /* A notification from the seek track bar. Holding the thumb pauses playback
    for the length of the drag; TB_ENDTRACK brings the play state back. */
@@ -113,24 +113,24 @@ int  ui_bar_toggle_mute(void);               /* the effective volume afterwards 
 
 /* Mute is an override over the level, not a level of its own: the slider keeps
    showing the unmuted level, and setting a level clears the override. */
-bool ui_bar_volume_muted(void);
+bool test_ui_bar_volume_muted(void);
 int  ui_bar_effective_volume(void);          /* 0 while muted, the level otherwise */
 
 HWND  ui_bar_control(BarSlot slot);      /* the control of a band slot, or NULL */
-bool  ui_bar_control_shown(BarSlot slot);/* WS_VISIBLE bit of that control      */
+bool  test_ui_bar_control_shown(BarSlot slot);/* WS_VISIBLE bit of that control      */
 Command ui_bar_command_for_id(int control_id); /* command of a bar control id    */
-bool  ui_bar_control_enabled(BarSlot slot);    /* true when clicking it does something */
+bool  test_ui_bar_control_enabled(BarSlot slot);    /* true when clicking it does something */
 
 /* Where the last layout put the control, in client coordinates: false when the
    control is not part of the band right now. */
-bool  ui_bar_control_geometry(BarSlot slot, int* x, int* y, int* w, int* h);
+bool  test_ui_bar_control_geometry(BarSlot slot, int* x, int* y, int* w, int* h);
 
 /* WM_DRAWITEM for one of the bar's buttons. */
 void  ui_bar_draw_item(const DRAWITEMSTRUCT* dis);
 
 /* Where the glyph of a shown control sits inside its own box (device px,
    relative to the control's top-left): false when it has no glyph. */
-bool  ui_bar_control_glyph(BarSlot slot, int* gx, int* gy, int* gs);
+bool  test_ui_bar_control_glyph(BarSlot slot, int* gx, int* gy, int* gs);
 
 void ui_bar_shutdown(void);                 /* release GDI objects              */
 

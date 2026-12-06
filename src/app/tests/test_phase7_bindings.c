@@ -31,8 +31,8 @@ static void bar_always(void)
 
 static bool bound_key(Command cmd, int vk, int mods)
 {
-    for (int i = 0; i < config_binding_count(cmd); ++i) {
-        const Binding* b = config_binding(cmd, i);
+    for (int i = 0; i < test_config_binding_count(cmd); ++i) {
+        const Binding* b = test_config_binding(cmd, i);
         if (b && b->kind == TRIG_KEY && b->code == vk && b->mods == mods) return true;
     }
     return false;
@@ -40,8 +40,8 @@ static bool bound_key(Command cmd, int vk, int mods)
 
 static bool bound_gesture(Command cmd, int gesture, int area)
 {
-    for (int i = 0; i < config_binding_count(cmd); ++i) {
-        const Binding* b = config_binding(cmd, i);
+    for (int i = 0; i < test_config_binding_count(cmd); ++i) {
+        const Binding* b = test_config_binding(cmd, i);
         if (b && b->kind == TRIG_MOUSE && b->code == gesture && b->area == area) return true;
     }
     return false;
@@ -70,19 +70,19 @@ static void t7_54_multimedia_keys(void)
         expect(bound_key(keys[i].cmd, keys[i].vk, 0),
                "no command is bound to key code %d", keys[i].vk);
 
-        int before = input_command_exec_count(keys[i].cmd);
-        ui_send_key(keys[i].vk);
-        expect(input_command_exec_count(keys[i].cmd) == before + 1,
+        int before = test_input_command_exec_count(keys[i].cmd);
+        test_ui_send_key(keys[i].vk);
+        expect(test_input_command_exec_count(keys[i].cmd) == before + 1,
                "key code %d ran command %d %d times",
                keys[i].vk, (int)keys[i].cmd,
-               input_command_exec_count(keys[i].cmd) - before);
+               test_input_command_exec_count(keys[i].cmd) - before);
     }
 
     /* A multimedia key with no trigger on it runs nothing. */
     config_set("bind-play-pause", "space");
-    int before = input_command_exec_count(CMD_PLAY_PAUSE);
-    ui_send_key(VK_MEDIA_PLAY_PAUSE);
-    expect(input_command_exec_count(CMD_PLAY_PAUSE) == before,
+    int before = test_input_command_exec_count(CMD_PLAY_PAUSE);
+    test_ui_send_key(VK_MEDIA_PLAY_PAUSE);
+    expect(test_input_command_exec_count(CMD_PLAY_PAUSE) == before,
            "media_play_pause still ran play/pause after being unbound");
     config_set("bind-play-pause", "space, left_click_on_media, media_play_pause");
 
@@ -105,22 +105,22 @@ static void t7_55_mouse_back_and_forward(void)
     int band_top = ui_bar_band_top(ch);
     expect(band_top > 0, "the bar is visible but has no band");
 
-    int prev_before = input_command_exec_count(CMD_PREV);
-    int next_before = input_command_exec_count(CMD_NEXT);
+    int prev_before = test_input_command_exec_count(CMD_PREV);
+    int next_before = test_input_command_exec_count(CMD_NEXT);
 
-    ui_mouse_back_click(8, band_top + 2);        /* inside the band */
-    ui_mouse_forward_click(cw / 2, band_top / 2); /* on the media    */
+    test_ui_mouse_back_click(8, band_top + 2);        /* inside the band */
+    test_ui_mouse_forward_click(cw / 2, band_top / 2); /* on the media    */
 
-    expect(input_command_exec_count(CMD_PREV) == prev_before + 1,
+    expect(test_input_command_exec_count(CMD_PREV) == prev_before + 1,
            "the mouse back button did not run prev");
-    expect(input_command_exec_count(CMD_NEXT) == next_before + 1,
+    expect(test_input_command_exec_count(CMD_NEXT) == next_before + 1,
            "the mouse forward button did not run next");
 
     /* The arrow keys keep working beside them. */
-    ui_send_key(VK_LEFT);
-    ui_send_key(VK_RIGHT);
-    expect(input_command_exec_count(CMD_PREV) == prev_before + 2 &&
-           input_command_exec_count(CMD_NEXT) == next_before + 2,
+    test_ui_send_key(VK_LEFT);
+    test_ui_send_key(VK_RIGHT);
+    expect(test_input_command_exec_count(CMD_PREV) == prev_before + 2 &&
+           test_input_command_exec_count(CMD_NEXT) == next_before + 2,
            "the arrows stopped running prev/next");
 
     media_clear();
@@ -145,19 +145,19 @@ static void t7_56_gesture_area(void)
     expect(bound_gesture(CMD_SHOW_IN_EXPLORER, GEST_FORWARD_BUTTON, AREA_MEDIA),
            "bind-explorer lost its media-restricted trigger");
 
-    int before = input_command_exec_count(CMD_SHOW_IN_EXPLORER);
-    ui_mouse_forward_click(8, band_top + 2);
-    expect(input_command_exec_count(CMD_SHOW_IN_EXPLORER) == before,
+    int before = test_input_command_exec_count(CMD_SHOW_IN_EXPLORER);
+    test_ui_mouse_forward_click(8, band_top + 2);
+    expect(test_input_command_exec_count(CMD_SHOW_IN_EXPLORER) == before,
            "a forward click inside the band ran the media-only trigger");
 
-    ui_mouse_forward_click(cw / 2, band_top / 2);
-    expect(input_command_exec_count(CMD_SHOW_IN_EXPLORER) == before + 1,
+    test_ui_mouse_forward_click(cw / 2, band_top / 2);
+    expect(test_input_command_exec_count(CMD_SHOW_IN_EXPLORER) == before + 1,
            "a forward click on the media did not run the trigger");
 
     /* The same trigger without the suffix covers the band too. */
     config_set("bind-explorer", "mouse_forward");
-    ui_mouse_forward_click(8, band_top + 2);
-    expect(input_command_exec_count(CMD_SHOW_IN_EXPLORER) == before + 2,
+    test_ui_mouse_forward_click(8, band_top + 2);
+    expect(test_input_command_exec_count(CMD_SHOW_IN_EXPLORER) == before + 2,
            "the unrestricted forward click ignored the band");
 
     config_set("bind-explorer", "l");
@@ -174,25 +174,25 @@ static void t7_57_bound_gesture_replaces_the_menu(void)
     Frame* f = test_scene("seed8.png", 600, 400);
     ui_invalidate();
 
-    int menus_before = ui_menu_show_count();
-    int zoom_before  = input_command_exec_count(CMD_ZOOM_OUT);
-    ui_mouse_right_click(300, 100);
-    expect(ui_menu_show_count() == menus_before + 1, "the right click did not open the menu");
-    expect(input_command_exec_count(CMD_ZOOM_OUT) == zoom_before,
+    int menus_before = test_ui_menu_show_count();
+    int zoom_before  = test_input_command_exec_count(CMD_ZOOM_OUT);
+    test_ui_mouse_right_click(300, 100);
+    expect(test_ui_menu_show_count() == menus_before + 1, "the right click did not open the menu");
+    expect(test_input_command_exec_count(CMD_ZOOM_OUT) == zoom_before,
            "an unbound right click ran a command");
 
     config_set("bind-zoom-out", "minus, right_click");
-    menus_before = ui_menu_show_count();
-    zoom_before  = input_command_exec_count(CMD_ZOOM_OUT);
-    ui_mouse_right_click(300, 100);
-    expect(ui_menu_show_count() == menus_before,
+    menus_before = test_ui_menu_show_count();
+    zoom_before  = test_input_command_exec_count(CMD_ZOOM_OUT);
+    test_ui_mouse_right_click(300, 100);
+    expect(test_ui_menu_show_count() == menus_before,
            "a bound right click still opened the menu");
-    expect(input_command_exec_count(CMD_ZOOM_OUT) == zoom_before + 1,
+    expect(test_input_command_exec_count(CMD_ZOOM_OUT) == zoom_before + 1,
            "the bound right click did not run zoom-out");
 
     config_set("bind-zoom-out", "minus");
-    ui_mouse_right_click(300, 100);
-    expect(ui_menu_show_count() == menus_before + 1,
+    test_ui_mouse_right_click(300, 100);
+    expect(test_ui_menu_show_count() == menus_before + 1,
            "the menu did not come back after the gesture was unbound");
 
     media_clear();
@@ -213,34 +213,34 @@ static void t7_58_modifier_bindings(void)
     expect(!bound_key(CMD_ZOOM_IN, VK_OEM_PLUS, KEY_MOD_SHIFT),
            "zoom-in is also bound to shift+plus");
 
-    int zoom_before = input_command_exec_count(CMD_ZOOM_IN);
-    ui_send_key_combo(VK_OEM_PLUS, KEY_MOD_SHIFT);
-    expect(input_command_exec_count(CMD_ZOOM_IN) == zoom_before,
+    int zoom_before = test_input_command_exec_count(CMD_ZOOM_IN);
+    test_ui_send_key_combo(VK_OEM_PLUS, KEY_MOD_SHIFT);
+    expect(test_input_command_exec_count(CMD_ZOOM_IN) == zoom_before,
            "shift+plus ran the plain 'plus' binding");
-    expect(input_modifier_state() == 0, "the injected shift key is still held");
+    expect(test_input_modifier_state() == 0, "the injected shift key is still held");
 
-    ui_send_key_combo(VK_OEM_PLUS, 0);
-    expect(input_command_exec_count(CMD_ZOOM_IN) == zoom_before + 1,
+    test_ui_send_key_combo(VK_OEM_PLUS, 0);
+    expect(test_input_command_exec_count(CMD_ZOOM_IN) == zoom_before + 1,
            "plus without modifiers did not zoom in");
 
     /* A command bound to a modifier combination does not answer the bare key. */
     expect(bound_key(CMD_SETTINGS, 'P', KEY_MOD_CTRL), "settings is not bound to ctrl+p");
-    int settings_before = input_command_exec_count(CMD_SETTINGS);
-    ui_send_key('P');
-    expect(input_command_exec_count(CMD_SETTINGS) == settings_before,
+    int settings_before = test_input_command_exec_count(CMD_SETTINGS);
+    test_ui_send_key('P');
+    expect(test_input_command_exec_count(CMD_SETTINGS) == settings_before,
            "the bare 'p' ran the ctrl+p binding");
-    ui_send_key_combo('P', KEY_MOD_CTRL);
-    expect(input_command_exec_count(CMD_SETTINGS) == settings_before + 1,
+    test_ui_send_key_combo('P', KEY_MOD_CTRL);
+    expect(test_input_command_exec_count(CMD_SETTINGS) == settings_before + 1,
            "ctrl+p did not open settings");
 
     /* Two triggers on one command: both run it. */
     config_set("bind-mute", "m, volume_mute");
-    int mute_before = input_command_exec_count(CMD_VOLUME_MUTE);
-    ui_send_key('M');
-    ui_send_key(VK_VOLUME_MUTE);
-    expect(input_command_exec_count(CMD_VOLUME_MUTE) == mute_before + 2,
+    int mute_before = test_input_command_exec_count(CMD_VOLUME_MUTE);
+    test_ui_send_key('M');
+    test_ui_send_key(VK_VOLUME_MUTE);
+    expect(test_input_command_exec_count(CMD_VOLUME_MUTE) == mute_before + 2,
            "the two mute triggers ran %d commands",
-           input_command_exec_count(CMD_VOLUME_MUTE) - mute_before);
+           test_input_command_exec_count(CMD_VOLUME_MUTE) - mute_before);
 
     media_clear();
     test_close_scene(f);
@@ -262,38 +262,38 @@ static void t7_59_frame_step_keys(void)
     anim_set_playing(false);
     ui_invalidate();
 
-    int prev_before = input_command_exec_count(CMD_PREV_FRAME);
-    int next_before = input_command_exec_count(CMD_NEXT_FRAME);
+    int prev_before = test_input_command_exec_count(CMD_PREV_FRAME);
+    int next_before = test_input_command_exec_count(CMD_NEXT_FRAME);
 
     /* Each step is settled before the next one, so the steps accumulate. */
-    ui_send_key(VK_OEM_COMMA);
-    expect(anim_wait_quiet(2000), "the step back did not settle");
-    expect(anim_frame_index() == 3, "the comma key moved the frame to %d", anim_frame_index());
+    test_ui_send_key(VK_OEM_COMMA);
+    expect(test_anim_wait_quiet(2000), "the step back did not settle");
+    expect(test_anim_frame_index() == 3, "the comma key moved the frame to %d", test_anim_frame_index());
 
-    ui_send_key(VK_OEM_PERIOD);
-    expect(anim_wait_quiet(2000), "the first step forward did not settle");
-    expect(anim_frame_index() == 0, "the period key wrapped to frame %d", anim_frame_index());
+    test_ui_send_key(VK_OEM_PERIOD);
+    expect(test_anim_wait_quiet(2000), "the first step forward did not settle");
+    expect(test_anim_frame_index() == 0, "the period key wrapped to frame %d", test_anim_frame_index());
 
-    ui_send_key(VK_OEM_PERIOD);
-    expect(anim_wait_quiet(2000), "the second step forward did not settle");
-    expect(anim_frame_index() == 1, "the period key moved to frame %d", anim_frame_index());
+    test_ui_send_key(VK_OEM_PERIOD);
+    expect(test_anim_wait_quiet(2000), "the second step forward did not settle");
+    expect(test_anim_frame_index() == 1, "the period key moved to frame %d", test_anim_frame_index());
 
-    ui_send_key(VK_OEM_COMMA);
-    expect(anim_wait_quiet(2000), "the last step did not settle");
-    expect(anim_frame_index() == 0, "wrapping back landed on frame %d", anim_frame_index());
+    test_ui_send_key(VK_OEM_COMMA);
+    expect(test_anim_wait_quiet(2000), "the last step did not settle");
+    expect(test_anim_frame_index() == 0, "wrapping back landed on frame %d", test_anim_frame_index());
 
-    expect(input_command_exec_count(CMD_PREV_FRAME) == prev_before + 2,
+    expect(test_input_command_exec_count(CMD_PREV_FRAME) == prev_before + 2,
            "the comma key stepped %d frames back",
-           input_command_exec_count(CMD_PREV_FRAME) - prev_before);
-    expect(input_command_exec_count(CMD_NEXT_FRAME) == next_before + 2,
+           test_input_command_exec_count(CMD_PREV_FRAME) - prev_before);
+    expect(test_input_command_exec_count(CMD_NEXT_FRAME) == next_before + 2,
            "the period key stepped %d frames forward",
-           input_command_exec_count(CMD_NEXT_FRAME) - next_before);
+           test_input_command_exec_count(CMD_NEXT_FRAME) - next_before);
 
     /* 'none' removes the triggers entirely: the keys then do nothing. */
     config_set("bind-next-frame", "none");
-    next_before = input_command_exec_count(CMD_NEXT_FRAME);
-    ui_send_key(VK_OEM_PERIOD);
-    expect(input_command_exec_count(CMD_NEXT_FRAME) == next_before,
+    next_before = test_input_command_exec_count(CMD_NEXT_FRAME);
+    test_ui_send_key(VK_OEM_PERIOD);
+    expect(test_input_command_exec_count(CMD_NEXT_FRAME) == next_before,
            "period still stepped after the binding was removed");
 
     media_clear();
@@ -314,18 +314,18 @@ static void t7_60_middle_click(void)
     window_get_client_size(&cw, &ch);
     int band_top = ui_bar_band_top(ch);
 
-    int before = input_command_exec_count(CMD_ZOOM_CYCLE);
-    ui_mouse_middle_click(8, band_top + 2);
-    expect(input_command_exec_count(CMD_ZOOM_CYCLE) == before,
+    int before = test_input_command_exec_count(CMD_ZOOM_CYCLE);
+    test_ui_mouse_middle_click(8, band_top + 2);
+    expect(test_input_command_exec_count(CMD_ZOOM_CYCLE) == before,
            "a middle click inside the band ran the media-only trigger");
 
-    ui_mouse_middle_click(cw / 2, band_top / 2);
-    expect(input_command_exec_count(CMD_ZOOM_CYCLE) == before + 1,
+    test_ui_mouse_middle_click(cw / 2, band_top / 2);
+    expect(test_input_command_exec_count(CMD_ZOOM_CYCLE) == before + 1,
            "a middle click on the media did not cycle the zoom");
 
     /* 'o' still works beside it. */
-    ui_send_key('O');
-    expect(input_command_exec_count(CMD_ZOOM_CYCLE) == before + 2,
+    test_ui_send_key('O');
+    expect(test_input_command_exec_count(CMD_ZOOM_CYCLE) == before + 2,
            "the middle-click binding displaced the 'o' key");
 
     config_set("bind-zoom-cycle", "o");
@@ -346,17 +346,17 @@ static void t7_61_close_app(void)
     expect(window_handle() != NULL, "the close test has no window");
     expect(bound_key(CMD_CLOSE_APP, 'W', KEY_MOD_CTRL), "close-app is not bound to ctrl+w");
 
-    int pan_before   = input_command_exec_count(CMD_PAN_UP);
-    int close_before = input_command_exec_count(CMD_CLOSE_APP);
+    int pan_before   = test_input_command_exec_count(CMD_PAN_UP);
+    int close_before = test_input_command_exec_count(CMD_CLOSE_APP);
 
-    ui_send_key('W');
-    expect(input_command_exec_count(CMD_PAN_UP) == pan_before + 1,
+    test_ui_send_key('W');
+    expect(test_input_command_exec_count(CMD_PAN_UP) == pan_before + 1,
            "the plain 'w' stopped panning");
-    expect(input_command_exec_count(CMD_CLOSE_APP) == close_before,
+    expect(test_input_command_exec_count(CMD_CLOSE_APP) == close_before,
            "the bare 'w' ran the ctrl+w binding");
 
-    ui_send_key_combo('W', KEY_MOD_CTRL);
-    expect(input_command_exec_count(CMD_CLOSE_APP) == close_before + 1,
+    test_ui_send_key_combo('W', KEY_MOD_CTRL);
+    expect(test_input_command_exec_count(CMD_CLOSE_APP) == close_before + 1,
            "ctrl+w did not run the close command");
     expect(window_handle() == NULL, "the close request left the window open");
 
@@ -375,10 +375,10 @@ static void t7_61_close_app(void)
 static void t7_62_binding_round_trip(void)
 {
     config_set("bind-next", "right, mouse_forward_on_media, shift+n, media_next");
-    expect(config_binding_count(CMD_NEXT) == 4,
-           "bind-next carries %d triggers", config_binding_count(CMD_NEXT));
+    expect(test_config_binding_count(CMD_NEXT) == 4,
+           "bind-next carries %d triggers", test_config_binding_count(CMD_NEXT));
 
-    char* text = config_value_text("bind-next");
+    char* text = test_config_value_text("bind-next");
     expect(text && strcmp(text, "right, mouse_forward_on_media, shift+n, media_next") == 0,
            "bind-next serialises as '%s'", text ? text : "");
     free(text);
@@ -387,8 +387,8 @@ static void t7_62_binding_round_trip(void)
     config_reset();
     expect(config_load_file(config_path()), "the written config did not reload");
 
-    expect(config_binding_count(CMD_NEXT) == 4,
-           "the reloaded bind-next carries %d triggers", config_binding_count(CMD_NEXT));
+    expect(test_config_binding_count(CMD_NEXT) == 4,
+           "the reloaded bind-next carries %d triggers", test_config_binding_count(CMD_NEXT));
     expect(bound_gesture(CMD_NEXT, GEST_FORWARD_BUTTON, AREA_MEDIA),
            "the reloaded list lost the media-restricted gesture");
     expect(bound_key(CMD_NEXT, 'N', KEY_MOD_SHIFT), "the reloaded list lost shift+n");
@@ -396,10 +396,10 @@ static void t7_62_binding_round_trip(void)
     /* More triggers than the table holds are refused. */
     expect(!config_set("bind-next", "a, b, c, d, e, f, g, h, i"),
            "a list of 9 triggers was accepted");
-    expect(config_binding_count(CMD_NEXT) == 4,
+    expect(test_config_binding_count(CMD_NEXT) == 4,
            "the rejected list changed bind-next to %d triggers",
-           config_binding_count(CMD_NEXT));
-    expect(config_warning_count() >= 1, "the oversized list produced no warning");
+           test_config_binding_count(CMD_NEXT));
+    expect(test_config_warning_count() >= 1, "the oversized list produced no warning");
 }
 
 const Test phase7_binding_tests[] = {

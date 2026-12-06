@@ -65,7 +65,7 @@ void clock_set_interval(int ms)
         SetTimer(NULL, (UINT_PTR)g_clock.timer_id, (UINT_PTR)ms, timer_callback);
 }
 
-int clock_interval_ms(void) { return g_clock_exists ? g_clock.interval_ms : 0; }
+int test_clock_interval_ms(void) { return g_clock_exists ? g_clock.interval_ms : 0; }
 
 void clock_resume(void)
 {
@@ -90,6 +90,6 @@ void clock_delete(void)
     g_clock_exists = false;
 }
 
-bool clock_exists(void) { return g_clock_exists; }
+bool test_clock_exists(void) { return g_clock_exists; }
 
-long long clock_now_ms(void) { return g_clock_exists ? g_clock.elapsed_ms : 0; }
+long long test_clock_now_ms(void) { return g_clock_exists ? g_clock.elapsed_ms : 0; }

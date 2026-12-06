@@ -29,7 +29,7 @@ static Frame* downsample_scene(void)
 {
     Frame* f = test_scene("media100x50.ppm", 640, 480);
     config_set("zoom-step", "1");
-    transform_set_mode(ZOOM_FIT);          /* 32/5 */
+    test_transform_set_mode(ZOOM_FIT);          /* 32/5 */
     test_press(CMD_ZOOM_OUT, 3);                /* 32/5 -> 16/5 -> 8/5 -> 4/5 */
     ui_invalidate();
     return f;
@@ -40,8 +40,8 @@ static Frame* downsample_scene(void)
 static void t6_20_refine_after_nearest(void)
 {
     /* The counters are cumulative over the run, so every check is a delta. */
-    int rows0 = render_refine_rows(), cells0 = render_refine_cells();
-    int aborts0 = render_refine_aborts();
+    int rows0 = test_render_refine_rows(), cells0 = test_render_refine_cells();
+    int aborts0 = test_render_refine_aborts();
 
     Frame* f = downsample_scene();
 
@@ -50,64 +50,64 @@ static void t6_20_refine_after_nearest(void)
     expect(n == 4 && d == 5, "the view is at %lld/%lld, expected 4/5", n, d);
 
     int x0, y0, x1, y1;
-    media_display_rect(&x0, &y0, &x1, &y1);
+    test_media_display_rect(&x0, &y0, &x1, &y1);
     expect(x1 - x0 == 80 && y1 - y0 == 40, "the media is displayed as %dx%d",
            x1 - x0, y1 - y0);
 
-    expect(render_refine_rows() == rows0 + 40,
+    expect(test_render_refine_rows() == rows0 + 40,
            "the refinement sampled %d of the 40 visible rows",
-           render_refine_rows() - rows0);
-    expect(render_refine_cells() == cells0 + 80 * 40,
+           test_render_refine_rows() - rows0);
+    expect(test_render_refine_cells() == cells0 + 80 * 40,
            "the refinement sampled %d cells, expected %d",
-           render_refine_cells() - cells0, 80 * 40);
+           test_render_refine_cells() - cells0, 80 * 40);
 
-    rows0 = render_refine_rows();
-    cells0 = render_refine_cells();
-    aborts0 = render_refine_aborts();
+    rows0 = test_render_refine_rows();
+    cells0 = test_render_refine_cells();
+    aborts0 = test_render_refine_aborts();
 
     /* Input is waiting, so the pass stops at its first row. */
     PostMessageW(window_handle(), WM_MOUSEMOVE, 0, MAKELONG(10, 10));
     ui_invalidate();
 
-    expect(render_refine_aborts() == aborts0 + 1,
+    expect(test_render_refine_aborts() == aborts0 + 1,
            "pending input stopped the refinement %d times instead of once",
-           render_refine_aborts() - aborts0);
-    expect(render_refine_rows() == rows0,
+           test_render_refine_aborts() - aborts0);
+    expect(test_render_refine_rows() == rows0,
            "the refinement published %d rows while input was waiting",
-           render_refine_rows() - rows0);
+           test_render_refine_rows() - rows0);
 
     /* Every cell of this view is sampled already, so the repaint is exact. */
-    Frame* g = frame_capture();
+    Frame* g = test_frame_capture();
     expect_region_is(g, x0, y0, x0, y0, 49, 43, 69, 255,
                      "a view whose cells are all sampled shows the exact averages");
-    frame_free(g);
+    test_frame_free(g);
 
-    input_pump();
-    expect(render_refine_cells() == cells0,
-           "the empty pass resampled %d cells", render_refine_cells() - cells0);
+    test_input_pump();
+    expect(test_render_refine_cells() == cells0,
+           "the empty pass resampled %d cells", test_render_refine_cells() - cells0);
 
     /* A new zoom builds a new cell grid: the picture starts with the nearest
        source pixels and the exact averages follow row by row. */
     PostMessageW(window_handle(), WM_MOUSEMOVE, 0, MAKELONG(12, 12));
     test_press(CMD_ZOOM_OUT, 1);                    /* 4/5 -> 2/5: 40x20, pass stops */
 
-    media_display_rect(&x0, &y0, &x1, &y1);
+    test_media_display_rect(&x0, &y0, &x1, &y1);
     expect(x1 - x0 == 40 && y1 - y0 == 20, "the zoomed-out view is %dx%d",
            x1 - x0, y1 - y0);
 
     /* Destination (0,0) samples source (0,0); destination (1,1) samples (2,2). */
-    g = frame_capture();
+    g = test_frame_capture();
     expect_region_is(g, x0, y0, x0, y0, 55, 39, 65, 255,
                      "the fast pass shows the nearest source pixel");
     expect_region_is(g, x0 + 1, y0 + 1, x0 + 1, y0 + 1, 109, 75, 101, 255,
                      "the fast pass shows the nearest source pixel");
-    frame_free(g);
+    test_frame_free(g);
 
-    input_pump();                              /* nothing queued: the pass finishes */
-    g = frame_capture();
-    expect(render_refine_rows() >= rows0 + 20,
+    test_input_pump();                              /* nothing queued: the pass finishes */
+    g = test_frame_capture();
+    expect(test_render_refine_rows() >= rows0 + 20,
            "the refinement of the 40x20 view sampled only %d rows",
-           render_refine_rows() - rows0);
+           test_render_refine_rows() - rows0);
 
     /* Destination (0,0) covers source columns 0,1,2 with weights 40,40,20 and
        rows 0,1,2 with weights 20,20,10. */
@@ -126,15 +126,15 @@ static void t6_20_refine_after_nearest(void)
                      (int)((num[1] + tot / 2) / tot),
                      (int)((num[2] + tot / 2) / tot), 255,
                      "the refined pixel is the exact area average");
-    frame_free(g);
+    test_frame_free(g);
 
     /* A nearest downsample is already exact: nothing is left to refine. */
-    rows0 = render_refine_rows();
+    rows0 = test_render_refine_rows();
     config_set("downscale-image", "nearest");
     ui_invalidate();
-    expect(render_refine_rows() == rows0,
+    expect(test_render_refine_rows() == rows0,
            "a nearest downsample scheduled %d refinement rows",
-           render_refine_rows() - rows0);
+           test_render_refine_rows() - rows0);
 
     test_close_scene(f);
 }
@@ -146,21 +146,21 @@ static void t6_21_refine_restart_on_pan(void)
     Frame* f = downsample_scene();
 
     HWND hwnd = window_handle();
-    int rows0 = render_refine_rows(), aborts0 = render_refine_aborts();
-    int cells0 = render_refine_cells();
+    int rows0 = test_render_refine_rows(), aborts0 = test_render_refine_aborts();
+    int cells0 = test_render_refine_cells();
 
     PostMessageW(hwnd, WM_LBUTTONDOWN, 0, MAKELONG(300, 230));
-    input_pump();                                        /* the drag is underway */
+    test_input_pump();                                        /* the drag is underway */
     PostMessageW(hwnd, WM_MOUSEMOVE, 0, MAKELONG(310, 230));   /* waiting, unhandled */
 
     MediaRect before = test_display_rect();
     ui_invalidate();                                    /* repaint, refinement stops */
-    expect(render_refine_aborts() == aborts0 + 1,
+    expect(test_render_refine_aborts() == aborts0 + 1,
            "the drag did not interrupt the refinement");
-    expect(render_refine_rows() == rows0, "rows %d..%d were refined during the drag",
-           rows0, render_refine_rows());
+    expect(test_render_refine_rows() == rows0, "rows %d..%d were refined during the drag",
+           rows0, test_render_refine_rows());
 
-    input_pump();                                        /* the pointer move pans */
+    test_input_pump();                                        /* the pointer move pans */
     MediaRect after = test_display_rect();
     expect(after.x0 - before.x0 == 10 && after.y0 == before.y0,
            "the pending drag moved the view by (10,0), got (%d,%d)",
@@ -168,18 +168,18 @@ static void t6_21_refine_restart_on_pan(void)
 
     /* The media is fully on screen before and after the pan, so every cell of
        the view was sampled already: the restarted pass has nothing to do. */
-    expect(render_refine_cells() == cells0,
-           "the pan resampled %d cells", render_refine_cells() - cells0);
+    expect(test_render_refine_cells() == cells0,
+           "the pan resampled %d cells", test_render_refine_cells() - cells0);
 
     int x0, y0, x1, y1;
-    media_display_rect(&x0, &y0, &x1, &y1);
-    Frame* g = frame_capture();
+    test_media_display_rect(&x0, &y0, &x1, &y1);
+    Frame* g = test_frame_capture();
     expect_region_is(g, x0, y0, x0, y0, 49, 43, 69, 255,
                      "the panned view is the exact picture");
 
     PostMessageW(hwnd, WM_LBUTTONUP, 0, MAKELONG(310, 230));
-    input_pump();
-    frame_free(g);
+    test_input_pump();
+    test_frame_free(g);
     test_close_scene(f);
 }
 
@@ -187,27 +187,27 @@ static void t6_21_refine_restart_on_pan(void)
 
 static void t6_22_large_downsample_refines(void)
 {
-    int rows0 = render_refine_rows(), cells0 = render_refine_cells();
-    int aborts0 = render_refine_aborts();
+    int rows0 = test_render_refine_rows(), cells0 = test_render_refine_cells();
+    int aborts0 = test_render_refine_aborts();
 
     Frame* f = test_scene("media1200x600.ppm", 640, 480);
 
     /* Input is already queued when the 640x320 (Fit, 8/15) view is composited,
        so the pass stops after the nearest samples have been painted. */
     PostMessageW(window_handle(), WM_MOUSEMOVE, 0, MAKELONG(5, 5));
-    transform_set_mode(ZOOM_FIT);
+    test_transform_set_mode(ZOOM_FIT);
     ui_invalidate();
 
     int x0, y0, x1, y1;
-    media_display_rect(&x0, &y0, &x1, &y1);
+    test_media_display_rect(&x0, &y0, &x1, &y1);
     expect(x1 - x0 == 640 && y1 - y0 == 320, "the 1200x600 media fits as %dx%d",
            x1 - x0, y1 - y0);
 
-    expect(render_refine_aborts() == aborts0 + 1,
+    expect(test_render_refine_aborts() == aborts0 + 1,
            "the pending pointer move did not stop the pass");
-    expect(render_refine_rows() == rows0,
+    expect(test_render_refine_rows() == rows0,
            "the pass published %d rows while input waited",
-           render_refine_rows() - rows0);
+           test_render_refine_rows() - rows0);
 
     /* Destination (0,0) covers source columns 0,1 with weights 640,560 and
        rows 0,1 with weights 320,280: the exact average of the four pixels. */
@@ -225,29 +225,29 @@ static void t6_22_large_downsample_refines(void)
     int eg = (int)((num[1] + tot / 2) / tot);
     int eb = (int)((num[2] + tot / 2) / tot);
 
-    Frame* g = frame_capture();
+    Frame* g = test_frame_capture();
     expect_region_is(g, x0, y0, x0, y0, 43, 27, 45, 255,
                      "the fast pass shows the nearest source pixel");
 
     /* The finished picture arrives as one frame, never row by row. */
-    int commits0 = render_commit_count(), blits0 = render_blit_count();
-    input_pump();                                   /* no repaint: the pass resumes */
-    expect(render_commit_count() == commits0 + 1,
+    int commits0 = test_render_commit_count(), blits0 = test_render_blit_count();
+    test_input_pump();                                   /* no repaint: the pass resumes */
+    expect(test_render_commit_count() == commits0 + 1,
            "the finished refinement published %d frames",
-           render_commit_count() - commits0);
-    expect(render_blit_count() == blits0 + 1,
+           test_render_commit_count() - commits0);
+    expect(test_render_blit_count() == blits0 + 1,
            "the finished refinement reached the window %d times",
-           render_blit_count() - blits0);
+           test_render_blit_count() - blits0);
 
-    frame_free(g);
-    g = frame_capture();
-    expect(render_refine_rows() >= rows0 + 320,
+    test_frame_free(g);
+    g = test_frame_capture();
+    expect(test_render_refine_rows() >= rows0 + 320,
            "the resumed refinement sampled only %d rows",
-           render_refine_rows() - rows0);
+           test_render_refine_rows() - rows0);
     expect_region_is(g, x0, y0, x0, y0, er, eg, eb, 255,
                      "the refined pixel is the exact area average");
 
-    frame_free(g);
+    test_frame_free(g);
     test_close_scene(f);
 }
 
@@ -255,10 +255,10 @@ static void t6_22_large_downsample_refines(void)
 
 static void t6_24_pan_reuses_cells(void)
 {
-    int cells0 = render_refine_cells();
+    int cells0 = test_render_refine_cells();
 
     Frame* f = test_scene("media1200x600.ppm", 640, 480);
-    transform_set_mode(ZOOM_FIT);                   /* 8/15 */
+    test_transform_set_mode(ZOOM_FIT);                   /* 8/15 */
     test_press(CMD_ZOOM_IN, 1);                          /* 44/75 -> 704x352 */
 
     MediaRect view = test_display_rect();
@@ -266,14 +266,14 @@ static void t6_24_pan_reuses_cells(void)
            view.dw, view.dh);
 
     int x0, y0, x1, y1;
-    media_display_rect(&x0, &y0, &x1, &y1);
+    test_media_display_rect(&x0, &y0, &x1, &y1);
     int rows = y1 - y0;
-    expect(render_refine_cells() == cells0 + (x1 - x0) * rows,
+    expect(test_render_refine_cells() == cells0 + (x1 - x0) * rows,
            "the first view sampled %d cells, expected %d",
-           render_refine_cells() - cells0, (x1 - x0) * rows);
-    cells0 = render_refine_cells();
+           test_render_refine_cells() - cells0, (x1 - x0) * rows);
+    cells0 = test_render_refine_cells();
 
-    Frame* g0 = frame_capture();
+    Frame* g0 = test_frame_capture();
 
     transform_pan(100, 0);                          /* the media slides right */
     ui_invalidate();
@@ -282,8 +282,8 @@ static void t6_24_pan_reuses_cells(void)
     expect(after.x0 - view.x0 == 100, "the pan moved the media by %d px",
            after.x0 - view.x0);
 
-    media_display_rect(&x0, &y0, &x1, &y1);
-    int revealed = render_refine_cells() - cells0;
+    test_media_display_rect(&x0, &y0, &x1, &y1);
+    int revealed = test_render_refine_cells() - cells0;
 
     /* Destination columns that were off-screen and are now on it. */
     int before_first = view.x0 < 0 ? -view.x0 : 0;
@@ -294,14 +294,14 @@ static void t6_24_pan_reuses_cells(void)
            "the pan sampled %d cells, expected the %d newly visible columns x %d rows",
            revealed, new_columns, rows);
 
-    Frame* g1 = frame_capture();
+    Frame* g1 = test_frame_capture();
 
     /* A cell the pan carried over is the same picture one hundred px further
        right: nothing about it was recalculated. */
     int r0, g0c, b0c, a0, r1, g1c, b1c, a1;
-    expect(frame_px(g0, view.x0 + 300, view.y0 + 100, &r0, &g0c, &b0c, &a0),
+    expect(test_frame_px(g0, view.x0 + 300, view.y0 + 100, &r0, &g0c, &b0c, &a0),
            "the carried-over cell is outside the frame");
-    expect(frame_px(g1, after.x0 + 300, after.y0 + 100, &r1, &g1c, &b1c, &a1),
+    expect(test_frame_px(g1, after.x0 + 300, after.y0 + 100, &r1, &g1c, &b1c, &a1),
            "the panned cell is outside the frame");
     expect(r0 == r1 && g0c == g1c && b0c == b1c && a0 == a1,
            "the carried-over cell changed from (%d,%d,%d) to (%d,%d,%d)",
@@ -317,12 +317,12 @@ static void t6_24_pan_reuses_cells(void)
 
     unsigned char* row = heap_alloc_zero((size_t)view.dw * 4);
     expect(row != NULL, "could not allocate the reference row");
-    scale_composite_row(media_image(), view.dw, view.dh, KERNEL_LINEAR,
+    scale_composite_row(test_media_image(), view.dw, view.dh, KERNEL_LINEAR,
                         row, view.dw, 0, 0, 0, 0, view.dw, &bg);
 
     for (int i = 0; i < new_columns; ++i) {
         int r, g, b, a;
-        expect(frame_px(g1, after.x0 + i, after.y0, &r, &g, &b, &a),
+        expect(test_frame_px(g1, after.x0 + i, after.y0, &r, &g, &b, &a),
                "the revealed cell at column %d is outside the frame", i);
         expect(r == row[i * 4 + 2] && g == row[i * 4 + 1] && b == row[i * 4 + 0],
                "the revealed cell at column %d is (%d,%d,%d), the kernel gives (%d,%d,%d)",
@@ -336,8 +336,8 @@ static void t6_24_pan_reuses_cells(void)
                      c->display_bg[0], c->display_bg[1], c->display_bg[2], 255,
                      "the area the media left shows the display background");
 
-    frame_free(g0);
-    frame_free(g1);
+    test_frame_free(g0);
+    test_frame_free(g1);
     test_close_scene(f);
 }
 
@@ -346,7 +346,7 @@ static void t6_24_pan_reuses_cells(void)
 static void t6_25_cache_follows_visible_rect(void)
 {
     Frame* f = test_scene("media1200x600.ppm", 640, 480);
-    transform_set_mode(ZOOM_FIT);
+    test_transform_set_mode(ZOOM_FIT);
     test_press(CMD_ZOOM_IN, 1);                          /* 44/75 -> 704x352 */
 
     MediaRect view = test_display_rect();
@@ -354,53 +354,53 @@ static void t6_25_cache_follows_visible_rect(void)
            view.dw, view.dh);
 
     int x0, y0, x1, y1;
-    media_display_rect(&x0, &y0, &x1, &y1);
+    test_media_display_rect(&x0, &y0, &x1, &y1);
     int da0 = x0 - view.x0, da1 = x1 - view.x0;          /* cached dest columns  */
     int rows = y1 - y0;
     int visible = (x1 - x0) * rows;
-    expect(media_cell_cache_cells() == visible,
+    expect(test_media_cell_cache_cells() == visible,
            "the cache holds %d cells, expected the %d of the visible rect",
-           media_cell_cache_cells(), visible);
+           test_media_cell_cache_cells(), visible);
     expect(visible < view.dw * view.dh,
            "the 704x352 view is not clipped by the area, so this test proves nothing");
 
     transform_pan(100, 0);                          /* part of the media leaves */
     ui_invalidate();
-    media_display_rect(&x0, &y0, &x1, &y1);
+    test_media_display_rect(&x0, &y0, &x1, &y1);
     MediaRect after = test_display_rect();
     int db0 = x0 - after.x0, db1 = x1 - after.x0;
     int carried = (da1 < db1 ? da1 : db1) - (da0 > db0 ? da0 : db0);
     int forgotten = (da1 - da0) - carried;
     rows = y1 - y0;
 
-    expect(media_cell_cache_cells() == (db1 - db0) * rows,
+    expect(test_media_cell_cache_cells() == (db1 - db0) * rows,
            "after the pan the cache holds %d cells, expected the %d now visible",
-           media_cell_cache_cells(), (db1 - db0) * rows);
+           test_media_cell_cache_cells(), (db1 - db0) * rows);
 
     /* The cells that scrolled off screen are gone: coming back samples them again. */
-    Frame* g = frame_capture();
-    int before = render_refine_cells();
+    Frame* g = test_frame_capture();
+    int before = test_render_refine_cells();
     transform_pan(-100, 0);
     ui_invalidate();
-    int again = render_refine_cells() - before;
+    int again = test_render_refine_cells() - before;
     expect(again == forgotten * rows,
            "panning back resampled %d cells, expected the %d forgotten ones",
            again, forgotten * rows);
 
     /* Same destination cell before and after the round trip: the recomputed
        cells agree with the ones that were carried over. */
-    Frame* g2 = frame_capture();
+    Frame* g2 = test_frame_capture();
     MediaRect back = test_display_rect();
     int r0, g0, b0, a0, r1, g1, b1, a1;
-    expect(frame_px(g, after.x0 + 300, after.y0 + 100, &r0, &g0, &b0, &a0) &&
-           frame_px(g2, back.x0 + 300, back.y0 + 100, &r1, &g1, &b1, &a1),
+    expect(test_frame_px(g, after.x0 + 300, after.y0 + 100, &r0, &g0, &b0, &a0) &&
+           test_frame_px(g2, back.x0 + 300, back.y0 + 100, &r1, &g1, &b1, &a1),
            "the checked cell is outside the frame");
     expect(r0 == r1 && g0 == g1 && b0 == b1,
            "the round trip changed the picture from (%d,%d,%d) to (%d,%d,%d)",
            r0, g0, b0, r1, g1, b1);
 
-    frame_free(g);
-    frame_free(g2);
+    test_frame_free(g);
+    test_frame_free(g2);
     test_close_scene(f);
 }
 
@@ -411,11 +411,11 @@ static void t6_32_empty_area_cancels_refinement(void)
     config_set("control-bar-visibility", "always");
 
     Frame* f = test_scene("media1200x600.ppm", 640, 480);
-    transform_set_mode(ZOOM_FIT);                      /* 640x320 in the area */
+    test_transform_set_mode(ZOOM_FIT);                      /* 640x320 in the area */
     ui_invalidate();
 
     int x0, y0, x1, y1;
-    media_display_rect(&x0, &y0, &x1, &y1);
+    test_media_display_rect(&x0, &y0, &x1, &y1);
     expect(x1 - x0 == 640 && y1 - y0 == 320, "the 1200x600 media fits as %dx%d",
            x1 - x0, y1 - y0);
 
@@ -435,7 +435,7 @@ static void t6_32_empty_area_cancels_refinement(void)
     int band = ui_bar_band_height(400);
     window_set_size(400, band);
     ui_invalidate();
-    input_pump();
+    test_input_pump();
 
     expect(!media_refine_range(&rx0, &ry0, &rx1, &ry1),
            "the composite left rows %d..%d queued for a %d-row client area",
@@ -453,7 +453,7 @@ static void t6_33_refine_clipped_to_the_buffer(void)
 
     /* Queue input so the 640x320 pass stops with its rows still outstanding. */
     PostMessageW(window_handle(), WM_MOUSEMOVE, 0, MAKELONG(5, 5));
-    transform_set_mode(ZOOM_FIT);
+    test_transform_set_mode(ZOOM_FIT);
     ui_invalidate();
 
     int x0, y0, x1, y1;

@@ -150,23 +150,23 @@ bool  config_load_file(const char* path);
 
 /* Write the .ini. true when a file was written, false when nothing changed. */
 bool  config_save(void);
-bool  config_dirty(void);
+bool  test_config_dirty(void);
 
 /* Set a key from text, exactly as the .ini parser would. Invalid text is
    rejected (previous value kept) and a warning is recorded. true on success.
    Unknown keys are ignored (also warned about). */
 bool  config_set(const char* key, const char* value);
 bool  config_set_int(const char* key, long long value);
-bool  config_set_bool(const char* key, bool value);
-bool  config_set_double(const char* key, double value);
-bool  config_set_colour(const char* key, int r, int g, int b);
+bool  test_config_set_bool(const char* key, bool value);
+bool  test_config_set_double(const char* key, double value);
+bool  test_config_set_colour(const char* key, int r, int g, int b);
 
 /* Lookups: canonical text of the current value (heap string, caller frees)
    and of the documented default. */
-char*         config_value_text(const char* key);
-const char* config_default_text(const char* key);
-int         config_key_count(void);
-bool        config_key_exists(const char* key);
+char*         test_config_value_text(const char* key);
+const char* test_config_default_text(const char* key);
+int         test_config_key_count(void);
+bool        test_config_key_exists(const char* key);
 
 /* Canonical .ini text of the current config (heap string, caller frees). */
 char* config_serialize(void);
@@ -174,12 +174,12 @@ char* config_serialize(void);
 /* How many triggers a command has, and the index-th one of them. Reading these
    through the accessors is safe on any thread; indexing c->bindings directly
    needs the lock. */
-int config_binding_count(Command cmd);
-const Binding* config_binding(Command cmd, int index);
+int test_config_binding_count(Command cmd);
+const Binding* test_config_binding(Command cmd, int index);
 
 /* Invalid values, one heap string each: "line 4: zoom-step 'banana' ...". */
-int         config_warning_count(void);
-const char* config_warning(int index);
+int         test_config_warning_count(void);
+const char* test_config_warning(int index);
 void        config_clear_warnings(void);
 
 /* Called by window.c when the window moves or is resized, so the geometry can

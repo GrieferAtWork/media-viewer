@@ -78,7 +78,7 @@ static void expect_pixels_match(const Image* im, unsigned int seed, const char* 
         for (int x = 0; x < im->w; ++x) {
             int er, eg, eb, ea, r, g, b, a;
             fixture_expected_pixel(seed, x, y, &er, &eg, &eb, &ea);
-            image_px(im, x, y, &r, &g, &b, &a);
+            test_image_px(im, x, y, &r, &g, &b, &a);
             expect(r == er && g == eg && b == eb && a == ea,
                    "%s pixel (%d,%d) is %d,%d,%d,%d; the fixture has %d,%d,%d,%d",
                    what, x, y, r, g, b, a, er, eg, eb, ea);
@@ -681,9 +681,9 @@ static void t4_21_a_frame_sequence_ends_with_load_end(void)
            "the raster is %dx%d, the request asked for %dx%d",
            raster.w, raster.h, req.dst_w, req.dst_h);
     int r, g, b, a;
-    image_px(&raster, 0, 0, &r, &g, &b, &a);
+    test_image_px(&raster, 0, 0, &r, &g, &b, &a);
     expect(r == 125 && a == 255, "the raster at zoom 2.5 starts with %d,%d,%d,%d", r, g, b, a);
-    image_px(&raster, 5, 3, &r, &g, &b, &a);
+    test_image_px(&raster, 5, 3, &r, &g, &b, &a);
     expect(r == 125 && g == 4 + 1 + 5 && b == 3 + 2 + 3,
            "the raster corner is %d,%d,%d", r, g, b);
     image_free(&raster);
@@ -742,7 +742,7 @@ static void t4_22_the_sink_owns_what_it_is_handed(void)
            "the thumbnail is %dx%d, the handler built 2x2",
            g_adopted_thumb.w, g_adopted_thumb.h);
     int r, g, b, a;
-    image_px(&g_adopted_thumb, 1, 1, &r, &g, &b, &a);
+    test_image_px(&g_adopted_thumb, 1, 1, &r, &g, &b, &a);
     expect(r == 90 && g == 40 && b == 50 && a == 255, "the thumbnail pixel is %d,%d,%d,%d",
            r, g, b, a);
     image_free(&g_adopted_thumb);
@@ -802,19 +802,19 @@ static void t4_24_the_media_item_carries_what_its_handler_reported(void)
 
     char* path = fixture_path("seed8.png");
     expect(media_load(path), "seed8.png did not load: %s", media_error_text());
-    expect(media_frame_count() == 1, "a still PNG reports %d frames", media_frame_count());
-    expect(media_loops() == 1, "a still PNG loops %d times", media_loops());
+    expect(test_media_frame_count() == 1, "a still PNG reports %d frames", test_media_frame_count());
+    expect(test_media_loops() == 1, "a still PNG loops %d times", test_media_loops());
     expect(!media_is_animated(), "a still PNG is reported as animated");
     int w = 0, h = 0;
-    media_image_size(&w, &h);
+    test_media_image_size(&w, &h);
     expect(w == 8 && h == 8, "the loaded item is %dx%d", w, h);
     free(path);
 
     path = fixture_path("sample.psd");
     expect(media_load(path), "sample.psd did not load: %s", media_error_text());
-    expect(media_frame_count() == 1 && !media_is_animated(),
+    expect(test_media_frame_count() == 1 && !media_is_animated(),
            "the PSD item reports %d frames and animation %d",
-           media_frame_count(), media_is_animated());
+           test_media_frame_count(), media_is_animated());
     free(path);
 
     /* The SVG handler keeps geometry, never pixels: it rasterizes per paint. */
@@ -823,8 +823,8 @@ static void t4_24_the_media_item_carries_what_its_handler_reported(void)
     expect(!media_has_pixels(), "the SVG handler produced a bitmap");
     expect(media_is_vector(), "the SVG item has no vector context");
     expect(!media_is_animated(), "an SVG is reported as animated");
-    expect(media_frame_count() == 1, "an SVG reports %d frames", media_frame_count());
-    media_image_size(&w, &h);
+    expect(test_media_frame_count() == 1, "an SVG reports %d frames", test_media_frame_count());
+    test_media_image_size(&w, &h);
     expect(w == 12 && h == 9, "the SVG geometry is %dx%d", w, h);
     free(path);
 
@@ -836,7 +836,7 @@ static void t4_24_the_media_item_carries_what_its_handler_reported(void)
     free(path);
 
     media_clear();
-    expect(media_frame_count() == 0 && media_loops() == 0 && !media_is_animated(),
+    expect(test_media_frame_count() == 0 && test_media_loops() == 0 && !media_is_animated(),
            "media_clear did not reset the handler state");
 }
 

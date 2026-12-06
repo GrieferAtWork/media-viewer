@@ -174,7 +174,7 @@ static const IconImage* icon_image(Command cmd, int size)
     return ic;
 }
 
-bool icon_mask(Command cmd, int size, unsigned char* out)
+bool test_icon_mask(Command cmd, int size, unsigned char* out)
 {
     const IconImage* ic = icon_image(cmd, size);
     if (!ic || !out) return false;

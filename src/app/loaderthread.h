@@ -81,7 +81,7 @@ typedef struct MediaStage {
    failure leaves the reason in the calling thread's last-error slot. Idempotent. */
 bool loader_thread_start(void);
 void loader_thread_shutdown(void);   /* stops the thread and frees the queue    */
-DWORD loader_thread_id(void);        /* its thread id, 0 before it is started   */
+DWORD test_loader_thread_id(void);        /* its thread id, 0 before it is started   */
 
 /* Wake the loader thread so it runs its playback pump. Nothing else on the UI
    thread decodes a frame. */
@@ -97,41 +97,41 @@ void     loader_request_close(Request* r);
 /* Adds a reference to a request so the caller can keep querying it after the
    UI thread has moved on. The added reference must be released with
    loader_request_close. */
-Request* loader_request_retain(Request* r);
+Request* test_loader_request_retain(Request* r);
 
 /* Abandon everything queued: a synchronous decode on the calling thread takes
    over the screen, and no queued request may publish a stage afterwards. */
 void loader_cancel_pending(void);
 
 int  loader_request_id(const Request* r); /* the request's own tag               */
-RequestStatus loader_status(const Request* r); /* RequestStatus, PENDING for NULL     */
-bool loader_is_running(void);             /* a decode is in flight               */
+RequestStatus test_loader_status(const Request* r); /* RequestStatus, PENDING for NULL     */
+bool test_loader_is_running(void);             /* a decode is in flight               */
 int  loader_running_request_id(void);     /* its tag, -1 when nothing is running */
 bool loader_request_is_active(int id);    /* true when `id` is the request the UI wants */
 bool loader_overlay_armed(void);          /* the in-flight decode passed 10 ms   */
 bool loader_idle(void);                   /* nothing queued and nothing running  */
-int  loader_pending_stages(void);         /* stages published but not yet harvested */
+int  test_loader_pending_stages(void);         /* stages published but not yet harvested */
 
 /* Per-request history, independent of what the loader is doing right now:
    did this request ever hand over a preview, or ever pass the 10 ms mark? */
-bool loader_request_preview(const Request* r);
-bool loader_request_overlay(const Request* r);
+bool test_loader_request_preview(const Request* r);
+bool test_loader_request_overlay(const Request* r);
 
 /* Frame 0 of the media is decoded: its pixels exist, the rest of the file need
    not have been read. */
-bool loader_request_first_frame(const Request* r);
+bool test_loader_request_first_frame(const Request* r);
 
 /* Explicit waits on loader state. false means "not reached within timeout_ms".
    The waits that name a request look at that request's own history: a preview
    wait succeeds when the request handed one over, an overlay wait when its
    decode passed the 10 ms mark, a first-frame wait when frame 0 is ready. */
 bool loader_wait_idle(int timeout_ms);
-bool loader_wait_running(int timeout_ms);
-bool loader_wait_terminal(const Request* r, int timeout_ms);
-bool loader_wait_loaded(const Request* r, int timeout_ms);
-bool loader_wait_thumbnail(const Request* r, int timeout_ms);
-bool loader_wait_overlay(const Request* r, int timeout_ms);
-bool loader_wait_first_frame(const Request* r, int timeout_ms);
+bool test_loader_wait_running(int timeout_ms);
+bool test_loader_wait_terminal(const Request* r, int timeout_ms);
+bool test_loader_wait_loaded(const Request* r, int timeout_ms);
+bool test_loader_wait_thumbnail(const Request* r, int timeout_ms);
+bool test_loader_wait_overlay(const Request* r, int timeout_ms);
+bool test_loader_wait_first_frame(const Request* r, int timeout_ms);
 
 /* Harvest: true when a stage was waiting, and *out takes ownership of it. */
 bool loader_take_stage(MediaStage* out);

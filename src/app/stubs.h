@@ -21,7 +21,7 @@ void show_in_explorer(const char* file, HWND origin_window);
                                                  if it is still open, otherwise
                                                  open the folder and select `file` */
 void copy_to_clipboard(const char* text);     /* CF_UNICODETEXT onto the clipboard */
-void audio_sink_write(const short* pcm, int sample_count);
+void test_audio_sink_write(const short* pcm, int sample_count);
 bool  register_restart(const char* command_line);
                                                /* RegisterApplicationRestart for
                                                   the next session start */

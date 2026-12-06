@@ -77,8 +77,8 @@ const char* mediatype_format_name(MediaFormat fmt);
 const char* mediatype_kind_name(MediaKind kind);
 
 /* The supported extensions, in table order: index 0..count-1, NULL beyond. */
-int         mediatype_supported_extension_count(void);
-const char* mediatype_supported_extension(int index);
+int         test_mediatype_supported_extension_count(void);
+const char* test_mediatype_supported_extension(int index);
 
 /* Combine a sniffed header with a path. Writes *out (the caller frees it with
    mediatype_probe_free); *out is zero-initialised, so a probe must be freed

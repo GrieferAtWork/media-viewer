@@ -191,7 +191,7 @@ HMENU ui_menu_build(void)
     return menu;
 }
 
-int ui_menu_item_count(void)
+int test_ui_menu_item_count(void)
 {
     HMENU menu = ui_menu_build();
     if (!menu) return 0;
@@ -201,16 +201,16 @@ int ui_menu_item_count(void)
 }
 
 /* Labels are short compile-time strings, so a fixed buffer is enough. */
-const char* ui_menu_item_text(int index)
+const char* test_ui_menu_item_text(int index)
 {
     static char text[64];
-    const wchar_t* label = menu_label(ui_menu_item_command(index));
+    const wchar_t* label = menu_label(test_ui_menu_item_command(index));
     if (!label) return "";
     WideCharToMultiByte(CP_UTF8, 0, label, -1, text, (int)sizeof(text), NULL, NULL);
     return text;
 }
 
-Command ui_menu_item_command(int index)
+Command test_ui_menu_item_command(int index)
 {
     HMENU menu = ui_menu_build();
     if (!menu) return CMD_NONE;
@@ -224,9 +224,9 @@ Command ui_menu_item_command(int index)
 }
 
 /* true when entry `index` is on the menu and its command can run right now. */
-bool ui_menu_item_enabled(int index)
+bool test_ui_menu_item_enabled(int index)
 {
-    Command cmd = ui_menu_item_command(index);
+    Command cmd = test_ui_menu_item_command(index);
     if (cmd == CMD_NONE) return false;
     return menu_action_shown(cmd) && menu_action_clickable(cmd);
 }
@@ -317,9 +317,9 @@ void ui_menu_draw_item(const DRAWITEMSTRUCT* dis)
 
 /* Where an entry's glyph sits inside that entry (device px, relative to the
    entry's rectangle). false when the entry has no room for one. */
-bool ui_menu_item_glyph(int index, int* x, int* y, int* size)
+bool test_ui_menu_item_glyph(int index, int* x, int* y, int* size)
 {
-    Command cmd = ui_menu_item_command(index);
+    Command cmd = test_ui_menu_item_command(index);
     if (cmd == CMD_NONE) return false;
 
     int w = 0, h = 0;
@@ -335,7 +335,7 @@ bool ui_menu_item_glyph(int index, int* x, int* y, int* size)
 
 static int g_show_count = 0;
 
-int ui_menu_show_count(void) { return g_show_count; }
+int test_ui_menu_show_count(void) { return g_show_count; }
 
 void ui_menu_show(int x, int y)
 {
@@ -372,9 +372,9 @@ void ui_menu_show(int x, int y)
 
 /* Post exactly the WM_COMMAND the system would send when that item is clicked.
    A greyed entry is not clicked: nothing is posted and the call returns false. */
-bool ui_menu_invoke(int index)
+bool test_ui_menu_invoke(int index)
 {
-    Command cmd = ui_menu_item_command(index);
+    Command cmd = test_ui_menu_item_command(index);
     if (cmd == CMD_NONE || !menu_action_clickable(cmd)) return false;
 
     HWND hwnd = window_handle();
@@ -383,7 +383,7 @@ bool ui_menu_invoke(int index)
     PostMessageW(hwnd, WM_COMMAND,
                  (WPARAM)(MENU_COMMAND_BASE + cmd),
                  (LPARAM)0);
-    input_pump();
+    test_input_pump();
     return true;
 }
 

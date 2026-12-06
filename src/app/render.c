@@ -379,15 +379,15 @@ void ui_invalidate(void)
     ui_bar_repaint();
 }
 
-int render_composite_count(void) { return (int)g_composite_count; }
-int render_commit_count(void)    { return (int)g_commit_count; }
-int render_blit_count(void)      { return (int)g_blit_count; }
-bool render_pending(void)         { return g_pending; }
-int render_refine_rows(void)     { return (int)g_refine_rows; }
-int render_refine_cells(void)    { return (int)g_refine_cells; }
-int render_refine_aborts(void)   { return (int)g_refine_aborts; }
+int test_render_composite_count(void) { return (int)g_composite_count; }
+int test_render_commit_count(void)    { return (int)g_commit_count; }
+int test_render_blit_count(void)      { return (int)g_blit_count; }
+bool test_render_pending(void)         { return g_pending; }
+int test_render_refine_rows(void)     { return (int)g_refine_rows; }
+int test_render_refine_cells(void)    { return (int)g_refine_cells; }
+int test_render_refine_aborts(void)   { return (int)g_refine_aborts; }
 
-void render_buffer_size(int* w, int* h)
+void test_render_buffer_size(int* w, int* h)
 {
     if (w) *w = g_buf_w;
     if (h) *h = g_buf_h;
@@ -396,11 +396,11 @@ void render_buffer_size(int* w, int* h)
 /* The composited *visible* buffer *is* the client-area content: ui_invalidate
    copies it to the window with a single BitBlt. Reading it back is both
    flicker-free and works for a window the harness never shows. */
-Frame* frame_capture(void)
+Frame* test_frame_capture(void)
 {
     HWND hwnd = window_handle();
     if (!hwnd) {
-        util_set_error("frame_capture: no window");
+        util_set_error("test_frame_capture: no window");
         return NULL;
     }
 
@@ -409,13 +409,13 @@ Frame* frame_capture(void)
     int w = rc.right - rc.left;
     int h = rc.bottom - rc.top;
     if (w <= 0 || h <= 0) {
-        util_set_error("frame_capture: client area is %dx%d", w, h);
+        util_set_error("test_frame_capture: client area is %dx%d", w, h);
         return NULL;
     }
 
     if (w != g_buf_w || h != g_buf_h) render_resize(w, h);
     if (!g_bits) {
-        util_set_error("frame_capture: no composite buffer for %dx%d", w, h);
+        util_set_error("test_frame_capture: no composite buffer for %dx%d", w, h);
         return NULL;
     }
 
@@ -426,7 +426,7 @@ Frame* frame_capture(void)
     f->bgra = (unsigned char*)heap_alloc((size_t)w * h * 4);
     if (!f->bgra) {
         free(f);
-        util_set_error("frame_capture: out of memory for a %dx%d frame", w, h);
+        util_set_error("test_frame_capture: out of memory for a %dx%d frame", w, h);
         return NULL;
     }
 
@@ -438,14 +438,14 @@ Frame* frame_capture(void)
     return f;
 }
 
-void frame_free(Frame* f)
+void test_frame_free(Frame* f)
 {
     if (!f) return;
     free(f->bgra);
     free(f);
 }
 
-bool frame_px(const Frame* f, int x, int y, int* r, int* g, int* b, int* a)
+bool test_frame_px(const Frame* f, int x, int y, int* r, int* g, int* b, int* a)
 {
     if (!f || x < 0 || y < 0 || x >= f->w || y >= f->h) return false;
     size_t i = ((size_t)y * (size_t)f->w + (size_t)x) * 4;

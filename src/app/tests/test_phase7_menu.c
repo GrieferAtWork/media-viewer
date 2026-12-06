@@ -50,13 +50,13 @@ static void t7_11_menu_items(void)
     const int gated_n  = (int)(sizeof(gated) / sizeof(gated[0]));
 
     for (size_t i = 0; i != always_n; ++i)
-        expect(config_binding_count(always[i]) > 0,
+        expect(test_config_binding_count(always[i]) > 0,
                "command %d has no default binding", (int)always[i]);
 
     Frame* still = test_scene("seed8.png", 400, 300);
-    frame_free(still);
-    ui_bar_media_has_audio(false);
-    int items = ui_menu_item_count();
+    test_frame_free(still);
+    test_ui_bar_media_has_audio(false);
+    int items = test_ui_menu_item_count();
     expect(items == always_n,
            "a still image without audio has %d menu entries, expected %d",
            items, always_n);
@@ -76,9 +76,9 @@ static void t7_11_menu_items(void)
     /* Animated media with an audio track: play/pause, the frame steps and the
        three volume entries. */
     Frame* animated = test_scene("anim4.gif", 400, 300);
-    frame_free(animated);
-    ui_bar_media_has_audio(true);
-    items = ui_menu_item_count();
+    test_frame_free(animated);
+    test_ui_bar_media_has_audio(true);
+    items = test_ui_menu_item_count();
     expect(items == always_n + gated_n,
            "with animation and audio the menu has %d entries, expected %d",
            items, always_n + gated_n);
@@ -92,32 +92,32 @@ static void t7_11_menu_items(void)
 
     /* Every command with a label and a trigger is reachable through the menu. */
     for (Command cmd = 1; cmd < CMD_COUNT; ++cmd) {
-        if (config_binding_count(cmd) == 0) continue;
+        if (test_config_binding_count(cmd) == 0) continue;
         expect(p7_menu_index_of(cmd) >= 0,
                "the menu has no entry for command %d", cmd);
     }
 
     /* Dropping all triggers of an action does not remove it from the menu. */
     config_set("bind-settings", "none");
-    expect(config_binding_count(CMD_SETTINGS) == 0,
-           "bind-settings still reports %d triggers", config_binding_count(CMD_SETTINGS));
+    expect(test_config_binding_count(CMD_SETTINGS) == 0,
+           "bind-settings still reports %d triggers", test_config_binding_count(CMD_SETTINGS));
     expect(p7_menu_index_of(CMD_SETTINGS) >= 0, "an unbound action left the menu");
     config_set("bind-settings", "ctrl+p");
 
     int open_at = p7_menu_index_of(CMD_OPEN_EXTERNALLY);
     expect(open_at >= 0, "the menu offers no \"Open in default program\" entry");
-    expect(strcmp(ui_menu_item_text(open_at), "Open in default program") == 0,
-           "that entry reads \"%s\"", ui_menu_item_text(open_at));
+    expect(strcmp(test_ui_menu_item_text(open_at), "Open in default program") == 0,
+           "that entry reads \"%s\"", test_ui_menu_item_text(open_at));
 
     /* Every entry has text, maps to a real command, and appears exactly once. */
     for (int i = 0; i < items; ++i) {
-        expect(ui_menu_item_text(i)[0] != 0, "menu item %d has no text", i);
-        Command cmd = ui_menu_item_command(i);
+        expect(test_ui_menu_item_text(i)[0] != 0, "menu item %d has no text", i);
+        Command cmd = test_ui_menu_item_command(i);
         expect(cmd != CMD_NONE, "menu item %d carries no command", i);
         expect(p7_menu_index_of(cmd) == i, "command %d is on the menu twice", cmd);
     }
 
-    ui_bar_media_has_audio(false);
+    test_ui_bar_media_has_audio(false);
     media_clear();
     test_close_scene(NULL);
 }
@@ -131,7 +131,7 @@ static void t7_27_menu_volume_actions(void)
     p7_bar_always();
     Frame* f = test_scene("seed8.png", 800, 300);
 
-    ui_bar_media_has_audio(true);
+    test_ui_bar_media_has_audio(true);
     ui_invalidate();
 
     int up   = p7_menu_index_of(CMD_VOLUME_UP);
@@ -139,40 +139,40 @@ static void t7_27_menu_volume_actions(void)
     int mute = p7_menu_index_of(CMD_VOLUME_MUTE);
     expect(up >= 0 && down >= 0 && mute >= 0, "the menu is missing a volume entry");
 
-    int before = input_command_exec_count(CMD_VOLUME_UP);
+    int before = test_input_command_exec_count(CMD_VOLUME_UP);
     ui_bar_set_volume(40);
 
-    ui_menu_invoke(up);                     /* 40 -> 50 */
+    test_ui_menu_invoke(up);                     /* 40 -> 50 */
     expect(ui_bar_volume() == 50, "Volume up from 40 gave %d", ui_bar_volume());
-    expect(input_command_exec_count(CMD_VOLUME_UP) == before + 1,
+    expect(test_input_command_exec_count(CMD_VOLUME_UP) == before + 1,
            "the Volume up entry did not dispatch its command");
 
-    ui_menu_invoke(down);                   /* 50 -> 40 */
-    ui_menu_invoke(down);                   /* 40 -> 30 */
+    test_ui_menu_invoke(down);                   /* 50 -> 40 */
+    test_ui_menu_invoke(down);                   /* 40 -> 30 */
     expect(ui_bar_volume() == 30, "two Volume down steps from 50 gave %d",
            ui_bar_volume());
 
     /* Steps stop at the top of the range instead of overshooting it. */
-    for (int i = 0; i < 12; ++i) ui_menu_invoke(up);
+    for (int i = 0; i < 12; ++i) test_ui_menu_invoke(up);
     expect(ui_bar_volume() == 100, "Volume up ended at %d, not 100", ui_bar_volume());
 
-    ui_menu_invoke(mute);
-    expect(ui_bar_volume_muted(), "the mute entry did not mute");
+    test_ui_menu_invoke(mute);
+    expect(test_ui_bar_volume_muted(), "the mute entry did not mute");
     expect(ui_bar_effective_volume() == 0, "mute left the effective volume at %d",
            ui_bar_effective_volume());
     expect(ui_bar_volume() == 100, "mute moved the slider to %d", ui_bar_volume());
 
     /* Adjusting the level while muted lifts the override. */
     ui_bar_set_volume(40);
-    expect(!ui_bar_volume_muted(), "a level change left the media muted");
+    expect(!test_ui_bar_volume_muted(), "a level change left the media muted");
     expect(ui_bar_effective_volume() == 40, "the new level reads %d",
            ui_bar_effective_volume());
 
-    ui_menu_invoke(mute);                       /* muted again, level 40 kept */
+    test_ui_menu_invoke(mute);                       /* muted again, level 40 kept */
     expect(ui_bar_effective_volume() == 0, "the second mute gave %d",
            ui_bar_effective_volume());
-    ui_menu_invoke(mute);                       /* the level comes back */
-    expect(!ui_bar_volume_muted(), "the second mute did not unmute");
+    test_ui_menu_invoke(mute);                       /* the level comes back */
+    expect(!test_ui_bar_volume_muted(), "the second mute did not unmute");
     expect(ui_bar_effective_volume() == 40, "unmute gave %d", ui_bar_effective_volume());
 
     /* The track bar's own thumb follows the bar's model. */
@@ -212,47 +212,47 @@ static void t7_45_unusable_menu_entries_are_greyed(void)
 
     /* Outside fullscreen: "Exit fullscreen" is there, but cannot be used. */
     expect(!window_is_fullscreen(), "the scene starts in fullscreen");
-    expect(!ui_menu_item_enabled(exit_at),
+    expect(!test_ui_menu_item_enabled(exit_at),
            "Exit fullscreen is enabled although the window is not fullscreen");
-    int exit_before = input_command_exec_count(CMD_EXIT_FULLSCREEN);
-    expect(!ui_menu_invoke(exit_at), "the greyed Exit fullscreen entry was invoked");
-    expect(input_command_exec_count(CMD_EXIT_FULLSCREEN) == exit_before,
+    int exit_before = test_input_command_exec_count(CMD_EXIT_FULLSCREEN);
+    expect(!test_ui_menu_invoke(exit_at), "the greyed Exit fullscreen entry was invoked");
+    expect(test_input_command_exec_count(CMD_EXIT_FULLSCREEN) == exit_before,
            "the greyed entry ran %d commands",
-           input_command_exec_count(CMD_EXIT_FULLSCREEN) - exit_before);
+           test_input_command_exec_count(CMD_EXIT_FULLSCREEN) - exit_before);
     expect(!window_is_fullscreen(), "the greyed entry changed the fullscreen state");
 
     /* The toggle is always usable: it flips the state either way. */
-    expect(ui_menu_item_enabled(toggle_at), "the Fullscreen entry is greyed");
-    expect(ui_menu_invoke(toggle_at), "the Fullscreen entry could not be invoked");
+    expect(test_ui_menu_item_enabled(toggle_at), "the Fullscreen entry is greyed");
+    expect(test_ui_menu_invoke(toggle_at), "the Fullscreen entry could not be invoked");
     expect(window_is_fullscreen(), "the Fullscreen entry did not enter fullscreen");
 
     /* Inside fullscreen the entry is usable and leaves it. */
-    expect(ui_menu_item_enabled(exit_at), "Exit fullscreen is greyed inside fullscreen");
-    expect(ui_menu_invoke(exit_at), "the Exit fullscreen entry could not be invoked");
-    expect(input_command_exec_count(CMD_EXIT_FULLSCREEN) == exit_before + 1,
+    expect(test_ui_menu_item_enabled(exit_at), "Exit fullscreen is greyed inside fullscreen");
+    expect(test_ui_menu_invoke(exit_at), "the Exit fullscreen entry could not be invoked");
+    expect(test_input_command_exec_count(CMD_EXIT_FULLSCREEN) == exit_before + 1,
            "the Exit fullscreen entry ran %d commands",
-           input_command_exec_count(CMD_EXIT_FULLSCREEN) - exit_before);
+           test_input_command_exec_count(CMD_EXIT_FULLSCREEN) - exit_before);
     expect(!window_is_fullscreen(), "Exit fullscreen stayed fullscreen");
-    expect(!ui_menu_item_enabled(exit_at), "Exit fullscreen is enabled after leaving fullscreen");
+    expect(!test_ui_menu_item_enabled(exit_at), "Exit fullscreen is enabled after leaving fullscreen");
 
     /* Neighbours: the first item with looping off has no previous one. */
     vo_set_index(0);
     ui_invalidate();
-    expect(!ui_menu_item_enabled(prev_at), "Prev is enabled at the first item with looping off");
-    expect(!ui_menu_invoke(prev_at), "the greyed Prev entry was invoked");
-    expect(vo_index() == 0, "the greyed Prev moved the view-order to %d", vo_index());
+    expect(!test_ui_menu_item_enabled(prev_at), "Prev is enabled at the first item with looping off");
+    expect(!test_ui_menu_invoke(prev_at), "the greyed Prev entry was invoked");
+    expect(test_vo_index() == 0, "the greyed Prev moved the view-order to %d", test_vo_index());
 
-    expect(ui_menu_item_enabled(next_at), "Next is greyed although a second item exists");
-    expect(ui_menu_invoke(next_at), "the Next entry could not be invoked");
-    expect(vo_index() == 1, "Next moved the view-order to %d, expected 1", vo_index());
-    expect(media_wait_loaded(2000), "navigation to the second item never finished");
+    expect(test_ui_menu_item_enabled(next_at), "Next is greyed although a second item exists");
+    expect(test_ui_menu_invoke(next_at), "the Next entry could not be invoked");
+    expect(test_vo_index() == 1, "Next moved the view-order to %d, expected 1", test_vo_index());
+    expect(test_media_wait_loaded(2000), "navigation to the second item never finished");
 
     /* Turning looping on makes Prev usable again without a reload. */
     config_set("loop-vieworder", "true");
     ui_invalidate();
-    expect(ui_menu_item_enabled(prev_at), "loop-vieworder=true did not enable Prev");
-    expect(ui_menu_invoke(prev_at), "the enabled Prev entry could not be invoked");
-    expect(vo_index() == 0, "looping from the second item landed on %d", vo_index());
+    expect(test_ui_menu_item_enabled(prev_at), "loop-vieworder=true did not enable Prev");
+    expect(test_ui_menu_invoke(prev_at), "the enabled Prev entry could not be invoked");
+    expect(test_vo_index() == 0, "looping from the second item landed on %d", test_vo_index());
 
     /* Pure text has no zoom: the zoom entries stay, greyed. */
     char* txt = fixture_path("notes.txt");
@@ -266,10 +266,10 @@ static void t7_45_unusable_menu_entries_are_greyed(void)
     for (size_t i = 0; i < sizeof(zoom_cmds) / sizeof(zoom_cmds[0]); ++i) {
         int at = p7_menu_index_of(zoom_cmds[i]);
         expect(at >= 0, "the menu has no entry for command %d", (int)zoom_cmds[i]);
-        expect(!ui_menu_item_enabled(at),
+        expect(!test_ui_menu_item_enabled(at),
               "the zoom entry \"%s\" is enabled for a text file",
-              ui_menu_item_text(at));
-        expect(!ui_menu_invoke(at), "the greyed zoom entry was invoked");
+              test_ui_menu_item_text(at));
+        expect(!test_ui_menu_invoke(at), "the greyed zoom entry was invoked");
     }
     long long zn_after = 0, zd_after = 0;
     transform_zoom_rational(&zn_after, &zd_after);
@@ -309,13 +309,13 @@ static void t7_47_menu_entries_need_viewable_media(void)
     for (size_t i = 0; i < n; ++i) {
         int at = p7_menu_index_of(cmds[i]);
         expect(at >= 0, "the menu has no entry for command %d", (int)cmds[i]);
-        expect(ui_menu_item_enabled(at),
+        expect(test_ui_menu_item_enabled(at),
                "the entry \"%s\" is greyed although media is on screen",
-               ui_menu_item_text(at));
-        expect(ui_menu_invoke(at), "the entry \"%s\" could not be invoked",
-               ui_menu_item_text(at));
+               test_ui_menu_item_text(at));
+        expect(test_ui_menu_invoke(at), "the entry \"%s\" could not be invoked",
+               test_ui_menu_item_text(at));
     }
-    expect(ui_bar_control_enabled(SLOT_ZOOMFIT), "the zoom button is disabled with media loaded");
+    expect(test_ui_bar_control_enabled(SLOT_ZOOMFIT), "the zoom button is disabled with media loaded");
 
     media_clear();
     ui_invalidate();
@@ -323,32 +323,32 @@ static void t7_47_menu_entries_need_viewable_media(void)
     for (size_t i = 0; i < n; ++i) {
         int at = p7_menu_index_of(cmds[i]);
         expect(at >= 0, "the menu lost the entry for command %d", (int)cmds[i]);
-        expect(!ui_menu_item_enabled(at),
-               "the entry \"%s\" is enabled with no media loaded", ui_menu_item_text(at));
+        expect(!test_ui_menu_item_enabled(at),
+               "the entry \"%s\" is enabled with no media loaded", test_ui_menu_item_text(at));
 
-        int ran = input_command_exec_count(cmds[i]);
-        expect(!ui_menu_invoke(at), "the greyed entry \"%s\" was invoked", ui_menu_item_text(at));
-        expect(input_command_exec_count(cmds[i]) == ran,
-               "the greyed entry \"%s\" ran %d commands", ui_menu_item_text(at),
-               input_command_exec_count(cmds[i]) - ran);
+        int ran = test_input_command_exec_count(cmds[i]);
+        expect(!test_ui_menu_invoke(at), "the greyed entry \"%s\" was invoked", test_ui_menu_item_text(at));
+        expect(test_input_command_exec_count(cmds[i]) == ran,
+               "the greyed entry \"%s\" ran %d commands", test_ui_menu_item_text(at),
+               test_input_command_exec_count(cmds[i]) - ran);
     }
 
-    expect(ui_bar_control_shown(SLOT_ZOOMFIT), "the zoom button vanished with no media loaded");
-    expect(!ui_bar_control_enabled(SLOT_ZOOMFIT), "the zoom button is enabled with no media loaded");
+    expect(test_ui_bar_control_shown(SLOT_ZOOMFIT), "the zoom button vanished with no media loaded");
+    expect(!test_ui_bar_control_enabled(SLOT_ZOOMFIT), "the zoom button is enabled with no media loaded");
     expect(ui_bar_command_for_id(UI_BAR_CONTROL_ID(SLOT_ZOOMIN)) == CMD_NONE,
            "the disabled zoom-in control carries command %d",
            ui_bar_command_for_id(UI_BAR_CONTROL_ID(SLOT_ZOOMIN)));
 
     media_load(a);
-    expect(media_wait_loaded(2000), "the reload never finished");
+    expect(test_media_wait_loaded(2000), "the reload never finished");
     ui_invalidate();
 
     for (size_t i = 0; i < n; ++i) {
         int at = p7_menu_index_of(cmds[i]);
-        expect(ui_menu_item_enabled(at), "the entry \"%s\" stayed greyed after the reload",
-               ui_menu_item_text(at));
+        expect(test_ui_menu_item_enabled(at), "the entry \"%s\" stayed greyed after the reload",
+               test_ui_menu_item_text(at));
     }
-    expect(ui_bar_control_enabled(SLOT_ZOOMFIT), "the zoom button stayed disabled after the reload");
+    expect(test_ui_bar_control_enabled(SLOT_ZOOMFIT), "the zoom button stayed disabled after the reload");
 
     /* A file whose decode failed: its error text stands in place of the media. */
     char* bad = fixture_path("truncated.png");
@@ -364,21 +364,21 @@ static void t7_47_menu_entries_need_viewable_media(void)
                        cmd == CMD_RENAME ||
                        cmd == CMD_COPY_FILENAME);
 
-        expect(ui_menu_item_enabled(at) == usable,
+        expect(test_ui_menu_item_enabled(at) == usable,
                "the entry \"%s\" is %s for a file displayed as an error",
-               ui_menu_item_text(at), usable ? "greyed" : "enabled");
+               test_ui_menu_item_text(at), usable ? "greyed" : "enabled");
 
-        int ran = input_command_exec_count(cmd);
-        bool invoked = ui_menu_invoke(at);
+        int ran = test_input_command_exec_count(cmd);
+        bool invoked = test_ui_menu_invoke(at);
         expect(invoked == usable, "invoking the entry \"%s\" returned %d",
-               ui_menu_item_text(at), invoked ? 1 : 0);
-        expect(input_command_exec_count(cmd) - ran == (usable ? 1 : 0),
-               "the entry \"%s\" ran %d commands", ui_menu_item_text(at),
-               input_command_exec_count(cmd) - ran);
+               test_ui_menu_item_text(at), invoked ? 1 : 0);
+        expect(test_input_command_exec_count(cmd) - ran == (usable ? 1 : 0),
+               "the entry \"%s\" ran %d commands", test_ui_menu_item_text(at),
+               test_input_command_exec_count(cmd) - ran);
     }
 
-    expect(!ui_bar_control_enabled(SLOT_ZOOMFIT), "the zoom button is live for a failed load");
-    expect(media_open_button() && IsWindowEnabled(media_open_button()),
+    expect(!test_ui_bar_control_enabled(SLOT_ZOOMFIT), "the zoom button is live for a failed load");
+    expect(test_media_open_button() && IsWindowEnabled(test_media_open_button()),
            "the error view's Open Externally control is unusable");
 
     free(bad);
@@ -399,34 +399,34 @@ static void t7_51_menu_frame_entries(void)
     expect(p7_menu_index_of(CMD_NEXT_FRAME) < 0, "a still image has a Next frame entry");
 
     Frame* g = test_scene("anim4.gif", 600, 400);
-    frame_free(g);
+    test_frame_free(g);
     ui_invalidate();
     int prev_at = p7_menu_index_of(CMD_PREV_FRAME);
     int next_at = p7_menu_index_of(CMD_NEXT_FRAME);
     expect(prev_at >= 0 && next_at >= 0, "animated media has no frame entry");
 
-    expect(strcmp(ui_menu_item_text(prev_at), "Previous frame") == 0,
-           "the frame entry reads \"%s\"", ui_menu_item_text(prev_at));
-    expect(strcmp(ui_menu_item_text(next_at), "Next frame") == 0,
-           "the frame entry reads \"%s\"", ui_menu_item_text(next_at));
+    expect(strcmp(test_ui_menu_item_text(prev_at), "Previous frame") == 0,
+           "the frame entry reads \"%s\"", test_ui_menu_item_text(prev_at));
+    expect(strcmp(test_ui_menu_item_text(next_at), "Next frame") == 0,
+           "the frame entry reads \"%s\"", test_ui_menu_item_text(next_at));
 
     unsigned char mask[64 * 64];
-    expect(icon_mask(CMD_PREV_FRAME, 32, mask), "the Previous frame entry has no glyph");
-    expect(icon_mask(CMD_NEXT_FRAME, 32, mask), "the Next frame entry has no glyph");
+    expect(test_icon_mask(CMD_PREV_FRAME, 32, mask), "the Previous frame entry has no glyph");
+    expect(test_icon_mask(CMD_NEXT_FRAME, 32, mask), "the Next frame entry has no glyph");
 
-    expect(ui_menu_item_enabled(prev_at) && ui_menu_item_enabled(next_at),
+    expect(test_ui_menu_item_enabled(prev_at) && test_ui_menu_item_enabled(next_at),
            "a frame entry is greyed for animated media");
 
-    int prev_before = input_command_exec_count(CMD_PREV_FRAME);
-    int next_before = input_command_exec_count(CMD_NEXT_FRAME);
-    expect(ui_menu_invoke(prev_at), "the Previous frame entry could not be invoked");
-    expect(ui_menu_invoke(next_at), "the Next frame entry could not be invoked");
-    expect(input_command_exec_count(CMD_PREV_FRAME) == prev_before + 1,
+    int prev_before = test_input_command_exec_count(CMD_PREV_FRAME);
+    int next_before = test_input_command_exec_count(CMD_NEXT_FRAME);
+    expect(test_ui_menu_invoke(prev_at), "the Previous frame entry could not be invoked");
+    expect(test_ui_menu_invoke(next_at), "the Next frame entry could not be invoked");
+    expect(test_input_command_exec_count(CMD_PREV_FRAME) == prev_before + 1,
            "the Previous frame entry ran %d commands",
-           input_command_exec_count(CMD_PREV_FRAME) - prev_before);
-    expect(input_command_exec_count(CMD_NEXT_FRAME) == next_before + 1,
+           test_input_command_exec_count(CMD_PREV_FRAME) - prev_before);
+    expect(test_input_command_exec_count(CMD_NEXT_FRAME) == next_before + 1,
            "the Next frame entry ran %d commands",
-           input_command_exec_count(CMD_NEXT_FRAME) - next_before);
+           test_input_command_exec_count(CMD_NEXT_FRAME) - next_before);
 
     media_clear();
     test_close_scene(f);
@@ -449,20 +449,20 @@ static void t7_52_menu_copy_filename(void)
 
     int at = p7_menu_index_of(CMD_COPY_FILENAME);
     expect(at >= 0, "the menu has no \"Copy filename\" entry");
-    expect(strcmp(ui_menu_item_text(at), "Copy filename") == 0,
-           "the entry reads \"%s\"", ui_menu_item_text(at));
+    expect(strcmp(test_ui_menu_item_text(at), "Copy filename") == 0,
+           "the entry reads \"%s\"", test_ui_menu_item_text(at));
 
     unsigned char mask[64 * 64];
-    expect(icon_mask(CMD_COPY_FILENAME, 32, mask),
+    expect(test_icon_mask(CMD_COPY_FILENAME, 32, mask),
            "the \"Copy filename\" entry has no glyph");
 
-    expect(ui_menu_item_enabled(at), "the entry is greyed with a file on screen");
+    expect(test_ui_menu_item_enabled(at), "the entry is greyed with a file on screen");
 
-    int before = input_command_exec_count(CMD_COPY_FILENAME);
-    expect(ui_menu_invoke(at), "the entry could not be invoked");
-    expect(input_command_exec_count(CMD_COPY_FILENAME) == before + 1,
+    int before = test_input_command_exec_count(CMD_COPY_FILENAME);
+    expect(test_ui_menu_invoke(at), "the entry could not be invoked");
+    expect(test_input_command_exec_count(CMD_COPY_FILENAME) == before + 1,
            "the entry ran %d commands",
-           input_command_exec_count(CMD_COPY_FILENAME) - before);
+           test_input_command_exec_count(CMD_COPY_FILENAME) - before);
 
     const char* copied = test_last_clipboard();
     char* want = heap_absolute_path(media_current_path());
@@ -477,8 +477,8 @@ static void t7_52_menu_copy_filename(void)
     ui_invalidate();
     at = p7_menu_index_of(CMD_COPY_FILENAME);
     expect(at >= 0, "the menu lost the \"Copy filename\" entry");
-    expect(!ui_menu_item_enabled(at), "the entry is enabled with no file loaded");
-    expect(!ui_menu_invoke(at), "the greyed entry was invoked");
+    expect(!test_ui_menu_item_enabled(at), "the entry is enabled with no file loaded");
+    expect(!test_ui_menu_invoke(at), "the greyed entry was invoked");
 
     free(a);
     test_close_scene(f);
@@ -492,16 +492,16 @@ static void t7_53_mute_is_a_soft_override(void)
 {
     p7_bar_always();
     Frame* f = test_scene("seed8.png", 800, 300);
-    ui_bar_media_has_audio(true);
+    test_ui_bar_media_has_audio(true);
     ui_invalidate();
 
     ui_bar_set_volume(60);
-    expect(!ui_bar_volume_muted(), "the media starts muted");
+    expect(!test_ui_bar_volume_muted(), "the media starts muted");
     expect(ui_bar_effective_volume() == 60, "unmuted, the volume is %d",
            ui_bar_effective_volume());
 
     ui_bar_toggle_mute();
-    expect(ui_bar_volume_muted(), "the first mute did not mute");
+    expect(test_ui_bar_volume_muted(), "the first mute did not mute");
     expect(ui_bar_effective_volume() == 0, "muted, the volume is %d",
            ui_bar_effective_volume());
     expect(ui_bar_volume() == 60, "the slider shows %d while muted", ui_bar_volume());
@@ -514,7 +514,7 @@ static void t7_53_mute_is_a_soft_override(void)
 
     /* Stepping the volume while muted lifts the override. */
     ui_bar_volume_step(UI_BAR_VOLUME_STEP);
-    expect(!ui_bar_volume_muted(), "a volume step left the media muted");
+    expect(!test_ui_bar_volume_muted(), "a volume step left the media muted");
     expect(ui_bar_volume() == 70, "a step from 60 gave %d", ui_bar_volume());
     expect(ui_bar_effective_volume() == 70, "the stepped volume is %d",
            ui_bar_effective_volume());
@@ -524,7 +524,7 @@ static void t7_53_mute_is_a_soft_override(void)
     expect(ui_bar_effective_volume() == 0, "the second mute gave %d",
            ui_bar_effective_volume());
     ui_bar_toggle_mute();
-    expect(!ui_bar_volume_muted(), "the second mute did not unmute");
+    expect(!test_ui_bar_volume_muted(), "the second mute did not unmute");
     expect(ui_bar_effective_volume() == 70, "unmuting gave %d",
            ui_bar_effective_volume());
 

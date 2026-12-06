@@ -155,7 +155,7 @@ static void t9_1_the_raster_matches_the_shapes(void)
             for (int x = 0; x < w; ++x) {
                 int er, eg, eb, r, g, b, a;
                 int want = pixel_coverage(1, 1, x, y, 0.0, 0.0, &er, &eg, &eb);
-                if (!image_px(&raster, x, y, &r, &g, &b, &a)) {
+                if (!test_image_px(&raster, x, y, &r, &g, &b, &a)) {
                     expect(false, "the raster has no pixel (%d,%d)", x, y);
                     continue;
                 }
@@ -199,9 +199,9 @@ static void t9_2_the_shape_moves_exactly_with_the_zoom(void)
     /* Zoom 1: the rect ends at raster column 70, row 50. */
     if (raster_region(l, ctx, &raster, 1.0, w, h, 0.0, 0.0)) {
         int r, g, b, a;
-        expect(image_px(&raster, rect_right - 1, 30, &r, &g, &b, &a) && a == 255,
+        expect(test_image_px(&raster, rect_right - 1, 30, &r, &g, &b, &a) && a == 255,
                "at zoom 1 the rect does not reach column %d", rect_right - 1);
-        expect(image_px(&raster, rect_right, 30, &r, &g, &b, &a) && a == 0,
+        expect(test_image_px(&raster, rect_right, 30, &r, &g, &b, &a) && a == 0,
                "at zoom 1 the rect reaches column %d", rect_right);
     }
 
@@ -213,19 +213,19 @@ static void t9_2_the_shape_moves_exactly_with_the_zoom(void)
                "the zoom-4 raster is %dx%d, the rect needs %dx%d",
                raster.w, raster.h, 4 * w, 4 * h);
 
-        expect(image_px(&raster, 4 * rect_right - 1, 4 * 30, &r, &g, &b, &a) && a == 255,
+        expect(test_image_px(&raster, 4 * rect_right - 1, 4 * 30, &r, &g, &b, &a) && a == 255,
                "at zoom 4 the rect stops before column %d", 4 * rect_right - 1);
-        expect(image_px(&raster, 4 * rect_right, 4 * 30, &r, &g, &b, &a) && a == 0,
+        expect(test_image_px(&raster, 4 * rect_right, 4 * 30, &r, &g, &b, &a) && a == 0,
                "at zoom 4 the rect boundary is at column %d, not %d",
                4 * rect_right, 4 * rect_right);
 
-        expect(image_px(&raster, 4 * 30, 4 * rect_bottom - 1, &r, &g, &b, &a) && a == 255,
+        expect(test_image_px(&raster, 4 * 30, 4 * rect_bottom - 1, &r, &g, &b, &a) && a == 255,
                "at zoom 4 the rect stops before row %d", 4 * rect_bottom - 1);
-        expect(image_px(&raster, 4 * 30, 4 * rect_bottom, &r, &g, &b, &a) && a == 0,
+        expect(test_image_px(&raster, 4 * 30, 4 * rect_bottom, &r, &g, &b, &a) && a == 0,
                "at zoom 4 the rect boundary is at row %d, not %d",
                4 * rect_bottom, 4 * rect_bottom);
 
-        expect(image_px(&raster, 4 * 80, 4 * 80, &r, &g, &b, &a) && a == 255 && b == 255,
+        expect(test_image_px(&raster, 4 * 80, 4 * 80, &r, &g, &b, &a) && a == 255 && b == 255,
                "at zoom 4 the circle centre is not at (320,320)");
     }
 
@@ -234,22 +234,22 @@ static void t9_2_the_shape_moves_exactly_with_the_zoom(void)
     image_free(&raster);
     if (raster_region(l, ctx, &raster, 2.0, 100, 100, 30.0, 30.0)) {
         int r, g, b, a;
-        expect(image_px(&raster, 79, 10, &r, &g, &b, &a) && a == 255,
+        expect(test_image_px(&raster, 79, 10, &r, &g, &b, &a) && a == 255,
                "the sub-region raster does not reach column 79");
-        expect(image_px(&raster, 80, 10, &r, &g, &b, &a) && a == 0,
+        expect(test_image_px(&raster, 80, 10, &r, &g, &b, &a) && a == 0,
                "the sub-region raster covers past its region at column 80");
     }
 
     /* The same buffer rasterized again holds only the new region. */
-    long long reused_before = svg_raster_alloc_count();
+    long long reused_before = test_svg_raster_alloc_count();
     if (raster_region(l, ctx, &raster, 1.0, w, h, 20.0, 20.0)) {
         int r, g, b, a;
-        expect(image_px(&raster, rect_right - 21, 10, &r, &g, &b, &a) && a == 255,
+        expect(test_image_px(&raster, rect_right - 21, 10, &r, &g, &b, &a) && a == 255,
                "the shifted raster does not reach column %d", rect_right - 21);
-        expect(image_px(&raster, rect_right - 20, 10, &r, &g, &b, &a) && a == 0,
+        expect(test_image_px(&raster, rect_right - 20, 10, &r, &g, &b, &a) && a == 0,
                "the shifted raster still carries the previous one at column %d",
                rect_right - 20);
-        expect(svg_raster_alloc_count() == reused_before,
+        expect(test_svg_raster_alloc_count() == reused_before,
                "re-rasterizing the same region size allocated a new buffer");
     }
 
@@ -264,37 +264,37 @@ static void t9_3_fifty_zoom_changes_allocate_one_buffer(void)
     const Loader* l = svg_handler();
     if (!l) return;
 
-    long long before = svg_raster_alloc_count();
+    long long before = test_svg_raster_alloc_count();
 
     Frame* f = test_scene("shapes100.svg", 400, 300);
     if (!f) return;
 
     int rw = 0, rh = 0;
-    svg_last_raster_size(&rw, &rh);
+    test_svg_last_raster_size(&rw, &rh);
     expect(rw == f->w, "the raster is %d wide, the client area is %d", rw, f->w);
     expect(rh > 0 && rh <= f->h, "the raster is %d rows tall in a %d row window", rh, f->h);
 
     for (int i = 0; i < 50; ++i)
         test_press((i & 1) ? CMD_ZOOM_IN : CMD_ZOOM_OUT, 1);
 
-    long long allocated = svg_raster_alloc_count() - before;
+    long long allocated = test_svg_raster_alloc_count() - before;
     expect(allocated == 1, "51 zoom repaints allocated %lld raster buffer(s)", allocated);
-    expect(image_live_buffers() == 1,
-           "an svg on screen holds %lld pixel buffer(s)", image_live_buffers());
+    expect(test_image_live_buffers() == 1,
+           "an svg on screen holds %lld pixel buffer(s)", test_image_live_buffers());
     expect(!media_has_pixels(), "the svg item keeps a decoded bitmap");
 
     /* 25 zoom-ins and 25 zoom-outs land exactly back at 100%, so the screen
        still shows the drawing where the transform says it is. */
     config_set("media-background-mode", "solid");
-    config_set_colour("media-background", 250, 100, 20);
+    test_config_set_colour("media-background", 250, 100, 20);
     ui_invalidate();
-    input_pump();
+    test_input_pump();
 
     MediaRect r = test_display_rect();
     expect(r.dw == 100 && r.dh == 100,
            "after the zoom presses the drawing occupies %d x %d", r.dw, r.dh);
 
-    Frame* after = frame_capture();
+    Frame* after = test_frame_capture();
     if (after) {
         expect_region_is(after, r.x0 + 40, r.y0 + 20, r.x0 + 40, r.y0 + 20,
                          255, 0, 0, 255, "the rect after 50 zoom presses");
@@ -302,7 +302,7 @@ static void t9_3_fifty_zoom_changes_allocate_one_buffer(void)
                          0, 0, 255, 255, "the circle after 50 zoom presses");
         expect_region_is(after, r.x0 + 75, r.y0 + 20, r.x0 + 75, r.y0 + 20,
                          250, 100, 20, 255, "the gap between the shapes after 50 zoom presses");
-        frame_free(after);
+        test_frame_free(after);
     }
 
     test_close_scene(f);
@@ -318,7 +318,7 @@ static void t9_4_a_viewbox_only_svg_fits_the_window(void)
     if (!f) return;
 
     int w = 0, h = 0;
-    media_image_size(&w, &h);
+    test_media_image_size(&w, &h);
     expect(w == 64 && h == 32, "the viewBox-only svg reports %dx%d", w, h);
 
     MediaRect r = test_display_rect();
@@ -363,11 +363,11 @@ static void t9_6_an_svg_keeps_no_full_resolution_pixels(void)
 
     transform_zoom_ratio(20, 1);          /* the drawing is 2000 x 2000 on screen */
     ui_invalidate();
-    input_pump();
+    test_input_pump();
 
     MediaRect r = test_display_rect();
     size_t shown = (size_t)r.dw * (size_t)r.dh * 4;
-    size_t resident = image_live_bytes();
+    size_t resident = test_image_live_bytes();
 
     expect(!media_has_pixels(), "the svg item holds a decoded bitmap");
     expect(resident <= (size_t)f->w * (size_t)f->h * 4,
@@ -384,7 +384,7 @@ static void t9_7_the_wheel_zooms_an_svg(void)
 {
     config_set("zoom-step", "1");            /* every notch doubles the zoom */
     config_set("media-background-mode", "solid");
-    config_set_colour("media-background", 250, 100, 20);
+    test_config_set_colour("media-background", 250, 100, 20);
 
     Frame* f = test_scene("shapes100.svg", 400, 300);
     if (!f) return;
@@ -401,8 +401,8 @@ static void t9_7_the_wheel_zooms_an_svg(void)
     expect(zn == 2 && zd == 1, "the wheel left the zoom at %lld/%lld", zn, zd);
 
     ui_invalidate();
-    input_pump();
-    Frame* g = frame_capture();
+    test_input_pump();
+    Frame* g = test_frame_capture();
     if (g) {
         MediaRect r2 = test_display_rect();
         expect(r2.dw == 200 && r2.dh == 200,
@@ -420,9 +420,9 @@ static void t9_7_the_wheel_zooms_an_svg(void)
                          "the drawing under the cursor stays under it");
 
         int rw = 0, rh = 0;
-        svg_last_raster_size(&rw, &rh);
+        test_svg_last_raster_size(&rw, &rh);
         expect(rw == g->w, "the raster is %d wide for a %d wide client area", rw, g->w);
-        frame_free(g);
+        test_frame_free(g);
     }
 
     test_close_scene(f);
@@ -437,7 +437,7 @@ static void t9_8_an_svg_with_no_media_area_paints_no_error(void)
 {
     config_reset();
     config_set("control-bar-visibility", "always");
-    config_set_colour("bar-background", 0xF0, 0xAB, 0x11);
+    test_config_set_colour("bar-background", 0xF0, 0xAB, 0x11);
 
     int band_px = dpi_scale(config()->bar_height, window_dpi());
     if (band_px < 1) return;
@@ -452,7 +452,7 @@ static void t9_8_an_svg_with_no_media_area_paints_no_error(void)
     expect(media_error_text()[0] == 0,
            "an svg with no media area reports \"%s\"", media_error_text());
     expect(media_can_display(), "an svg with no media area is treated as undisplayable");
-    expect(ui_bar_control_enabled(SLOT_ZOOMIN), "the zoom-in control is disabled");
+    expect(test_ui_bar_control_enabled(SLOT_ZOOMIN), "the zoom-in control is disabled");
 
     expect_region_is(f, 0, 0, f->w - 1, f->h - 1,
                      config()->bar_bg[0], config()->bar_bg[1], config()->bar_bg[2], 255,
@@ -484,14 +484,14 @@ static void t9_9_the_zoom_stops_where_the_rasterizer_does(void)
            r.x0, r.x1, r.y0, r.y1, f->w, f->h);
 
     ui_invalidate();
-    input_pump();
-    Frame* g = frame_capture();
+    test_input_pump();
+    Frame* g = test_frame_capture();
     if (g) {
         /* Every pixel of the window lies inside the drawing: the raster reaches
            the edges of the media rect rather than falling short of them. */
         expect_region_is(g, 0, 0, g->w - 1, g->h - 1, 0, 170, 0, 255,
                          "the drawing at the rasterizer's limit");
-        frame_free(g);
+        test_frame_free(g);
     }
 
     test_close_scene(f);

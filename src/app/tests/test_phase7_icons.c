@@ -25,7 +25,7 @@
    how big a glyph a box allows, how the glyph is blended into the pixels
    underneath it, and how buttons and menu entries show it.
 
-   Glyph pixels are checked against `icon_mask()` - the coverage the drawing
+   Glyph pixels are checked against `test_icon_mask()` - the coverage the drawing
    code reads - so the assertions follow the resource itself.
    -------------------------------------------------------------------------- */
 
@@ -118,7 +118,7 @@ static Command bar_slot_command(BarSlot slot)
 static bool draw_bar_button(BarSlot slot, Surface* s)
 {
     int w = 0, h = 0;
-    if (!ui_bar_control_geometry(slot, NULL, NULL, &w, &h)) return false;
+    if (!test_ui_bar_control_geometry(slot, NULL, NULL, &w, &h)) return false;
 
     DRAWITEMSTRUCT dis;
     memset(&dis, 0, sizeof(dis));
@@ -129,7 +129,7 @@ static bool draw_bar_button(BarSlot slot, Surface* s)
     dis.hDC           = s->dc;
     dis.rcItem.right  = w;
     dis.rcItem.bottom = h;
-    dis.itemState     = ui_bar_control_enabled(slot) ? 0 : ODS_DISABLED;
+    dis.itemState     = test_ui_bar_control_enabled(slot) ? 0 : ODS_DISABLED;
 
     ui_bar_draw_item(&dis);
     return true;
@@ -142,7 +142,7 @@ static void draw_menu_item(int index, Surface* s, int w, int h, unsigned state)
     DRAWITEMSTRUCT dis;
     memset(&dis, 0, sizeof(dis));
     dis.CtlType       = ODT_MENU;
-    dis.itemID        = (UINT)(MENU_COMMAND_BASE + ui_menu_item_command(index));
+    dis.itemID        = (UINT)(MENU_COMMAND_BASE + test_ui_menu_item_command(index));
     dis.itemAction    = ODA_DRAWENTIRE;
     dis.hDC           = s->dc;
     dis.rcItem.right  = w;
@@ -218,23 +218,23 @@ static void t7_28_embedded_glyphs(void)
 {
     static unsigned char a[96 * 96], b[96 * 96];
 
-    int items = ui_menu_item_count();
+    int items = test_ui_menu_item_count();
     expect(items > 0, "the context menu has no entries");
     for (int i = 0; i < items; ++i) {
-        Command cmd = ui_menu_item_command(i);
-        expect(icon_mask(cmd, 32, a),
-               "the menu entry \"%s\" has no glyph", ui_menu_item_text(i));
+        Command cmd = test_ui_menu_item_command(i);
+        expect(test_icon_mask(cmd, 32, a),
+               "the menu entry \"%s\" has no glyph", test_ui_menu_item_text(i));
     }
 
     static const Command no_glyph[] = { CMD_NONE, CMD_RENAME_CONFIRM,
                                         CMD_RENAME_CANCEL, CMD_SETTINGS_CLOSE };
     for (size_t i = 0; i < sizeof(no_glyph) / sizeof(no_glyph[0]); ++i)
-        expect(!icon_mask(no_glyph[i], 32, a),
+        expect(!test_icon_mask(no_glyph[i], 32, a),
                "command %d has a glyph without having a control", (int)no_glyph[i]);
 
     int with_glyph[CMD_COUNT], n = 0;
     for (Command cmd = 1; cmd < CMD_COUNT; ++cmd) {
-        if (!icon_mask(cmd, 32, a)) continue;
+        if (!test_icon_mask(cmd, 32, a)) continue;
         with_glyph[n++] = cmd;
 
         int covered = 0;
@@ -245,9 +245,9 @@ static void t7_28_embedded_glyphs(void)
                "the glyph of command %d fills %d of 1024 cells at 32 px", cmd, covered);
 
         long long f16 = 0, f96 = 0;
-        icon_mask(cmd, 16, a);
+        test_icon_mask(cmd, 16, a);
         for (int i = 0; i < 16 * 16; ++i) f16 += a[i];
-        icon_mask(cmd, 96, b);
+        test_icon_mask(cmd, 96, b);
         for (int i = 0; i < 96 * 96; ++i) f96 += b[i];
         /* Average coverage per cell: f16/256 against f96/9216. */
         long long diff = f16 * 36 - f96;
@@ -261,9 +261,9 @@ static void t7_28_embedded_glyphs(void)
 
     /* No two commands share a glyph. */
     for (int i = 0; i < n; ++i) {
-        icon_mask(with_glyph[i], 24, a);
+        test_icon_mask(with_glyph[i], 24, a);
         for (int j = i + 1; j < n; ++j) {
-            icon_mask(with_glyph[j], 24, b);
+            test_icon_mask(with_glyph[j], 24, b);
             bool same = true;
             for (int k = 0; k < 24 * 24; ++k) if (a[k] != b[k]) { same = false; break; }
             expect(!same, "commands %d and %d are drawn with the same glyph",
@@ -293,10 +293,10 @@ static void t7_29_glyph_size_rules(void)
            icon_square_size(7, 7, 2, 150));
 
     static unsigned char mask[128 * 128];
-    expect(icon_mask(CMD_PREV, 1, mask),   "a glyph is unavailable at 1 px");
-    expect(icon_mask(CMD_PREV, 20, mask),  "a glyph is unavailable at 20 px");
-    expect(icon_mask(CMD_PREV, 128, mask), "a request bigger than the images draws a glyph");
-    expect(!icon_mask(CMD_PREV, 0, mask),  "size 0 returns a glyph");
+    expect(test_icon_mask(CMD_PREV, 1, mask),   "a glyph is unavailable at 1 px");
+    expect(test_icon_mask(CMD_PREV, 20, mask),  "a glyph is unavailable at 20 px");
+    expect(test_icon_mask(CMD_PREV, 128, mask), "a request bigger than the images draws a glyph");
+    expect(!test_icon_mask(CMD_PREV, 0, mask),  "size 0 returns a glyph");
 }
 
 /* --------------------------------------------------------------- T7.30 */
@@ -313,7 +313,7 @@ static void t7_30_blending_is_exact(void)
     }
 
     unsigned char mask[32 * 32];
-    expect(icon_mask(CMD_ZOOM_IN, S, mask), "no glyph for the zoom-in command at 32 px");
+    expect(test_icon_mask(CMD_ZOOM_IN, S, mask), "no glyph for the zoom-in command at 32 px");
     expect(icon_draw(s.dc, CMD_ZOOM_IN, X, Y, S, 255, 0, 0), "icon_draw failed");
 
     int full = 0, partial = 0;
@@ -375,7 +375,7 @@ static void t7_31_contrast_ink(void)
     }
 
     unsigned char mask[32 * 32];
-    expect(icon_mask(CMD_ZOOM_IN, S, mask), "no glyph for the zoom-in command at 32 px");
+    expect(test_icon_mask(CMD_ZOOM_IN, S, mask), "no glyph for the zoom-in command at 32 px");
     int cell = mask_max_cell(mask, S);
     int cov  = mask[cell];
     int fx = cell % S, fy = cell / S;
@@ -393,8 +393,8 @@ static void t7_31_contrast_ink(void)
     };
 
     for (int i = 0; i < 4; ++i) {
-        config_set_colour("display-background", cases[i].ir, cases[i].ig, cases[i].ib);
-        config_set_colour("text-color",         cases[i].ir, cases[i].ig, cases[i].ib);
+        test_config_set_colour("display-background", cases[i].ir, cases[i].ig, cases[i].ib);
+        test_config_set_colour("text-color",         cases[i].ir, cases[i].ig, cases[i].ib);
         surface_fill(&s, cases[i].fr, cases[i].fg, cases[i].fb);
 
         for (int dim = 0; dim <= DISABLED_INK_DIM; dim += DISABLED_INK_DIM) {
@@ -444,7 +444,7 @@ static void t7_32_bar_button_glyphs(void)
         BarSlot slot = slots[i];
         const char* name = names[i];
         int w = 0, h = 0;
-        expect(ui_bar_control_geometry(slot, NULL, NULL, &w, &h),
+        expect(test_ui_bar_control_geometry(slot, NULL, NULL, &w, &h),
                "the \"%s\" button is not on the band", name);
 
         Surface s;
@@ -452,7 +452,7 @@ static void t7_32_bar_button_glyphs(void)
         draw_bar_button(slot, &s);
 
         int gx, gy, gs;
-        expect(ui_bar_control_glyph(slot, &gx, &gy, &gs), "the \"%s\" button has no glyph box", name);
+        expect(test_ui_bar_control_glyph(slot, &gx, &gy, &gs), "the \"%s\" button has no glyph box", name);
         if (gs <= 0) { surface_close(&s); continue; }
 
         expect(gs == icon_square_size(w, h, 2, window_dpi()),
@@ -461,7 +461,7 @@ static void t7_32_bar_button_glyphs(void)
                "the \"%s\" glyph is not centred in its %dx%d button", name, gx, gy, w, h);
 
         Command cmd = bar_slot_command(slot);
-        expect(icon_mask(cmd, gs, mask), "no glyph is available for the \"%s\" button at %d px", name, gs);
+        expect(test_icon_mask(cmd, gs, mask), "no glyph is available for the \"%s\" button at %d px", name, gs);
 
         int fr, fg, fb;
         surface_pixel(&s, gx, gy, &fr, &fg, &fb);
@@ -512,12 +512,12 @@ static void t7_33_disabled_button_keeps_its_glyph(void)
     ui_invalidate();
 
     int w = 0, h = 0;
-    expect(ui_bar_control_geometry(SLOT_PREV, NULL, NULL, &w, &h), "Prev is not on the band");
+    expect(test_ui_bar_control_geometry(SLOT_PREV, NULL, NULL, &w, &h), "Prev is not on the band");
 
     Surface on, off;
     expect(surface_open(w, h, 0, 0, 0, &on), "no surface for the enabled Prev button");
     draw_bar_button(SLOT_PREV, &on);
-    expect(ui_bar_control_enabled(SLOT_PREV), "Prev is disabled although looping is on");
+    expect(test_ui_bar_control_enabled(SLOT_PREV), "Prev is disabled although looping is on");
 
     config_set("loop-vieworder", "false");
     vo_set_index(0);
@@ -525,13 +525,13 @@ static void t7_33_disabled_button_keeps_its_glyph(void)
 
     expect(surface_open(w, h, 0, 0, 0, &off), "no surface for the disabled Prev button");
     draw_bar_button(SLOT_PREV, &off);
-    expect(!ui_bar_control_enabled(SLOT_PREV), "Prev is enabled at the first item with looping off");
+    expect(!test_ui_bar_control_enabled(SLOT_PREV), "Prev is enabled at the first item with looping off");
 
     int gx, gy, gs;
-    expect(ui_bar_control_glyph(SLOT_PREV, &gx, &gy, &gs), "the disabled Prev button has no glyph box");
+    expect(test_ui_bar_control_glyph(SLOT_PREV, &gx, &gy, &gs), "the disabled Prev button has no glyph box");
 
     unsigned char mask[64 * 64];
-    expect(icon_mask(CMD_PREV, gs, mask), "no glyph for the Prev button at %d px", gs);
+    expect(test_icon_mask(CMD_PREV, gs, mask), "no glyph for the Prev button at %d px", gs);
 
     int r, g, b;
     surface_pixel(&on,  gx, gy, &r, &g, &b);
@@ -581,17 +581,17 @@ static void t7_33_disabled_button_keeps_its_glyph(void)
 static void t7_34_menu_entries(void)
 {
     int dpi   = (int)window_dpi();
-    int items = ui_menu_item_count();
+    int items = test_ui_menu_item_count();
     expect(items > 0, "the context menu is empty");
 
     Command widest_cmd = CMD_NONE, narrowest_cmd = CMD_NONE;
     int widest = 0, narrowest = 0;
 
     for (int i = 0; i < items; ++i) {
-        Command cmd = ui_menu_item_command(i);
+        Command cmd = test_ui_menu_item_command(i);
 
         int gx, gy, gs;
-        expect(ui_menu_item_glyph(i, &gx, &gy, &gs), "menu entry %d has no glyph", i);
+        expect(test_ui_menu_item_glyph(i, &gx, &gy, &gs), "menu entry %d has no glyph", i);
         expect(gs == dpi_scale(20, dpi), "entry %d's glyph is %d px, expected %d",
                i, gs, dpi_scale(20, dpi));
         expect(gx == dpi_scale(8, dpi), "the glyph of entry %d is not in the left margin", i);
@@ -608,7 +608,7 @@ static void t7_34_menu_entries(void)
         expect(w >= gx + gs + dpi_scale(8, dpi), "entry %d (%d px) leaves no room for its label", i, w);
 
         unsigned char mask[64 * 64];
-        expect(icon_mask(cmd, gs, mask), "no glyph is available for menu entry %d at %d px", i, gs);
+        expect(test_icon_mask(cmd, gs, mask), "no glyph is available for menu entry %d at %d px", i, gs);
 
         Surface s;
         expect(surface_open(w, h, 0, 0, 0, &s), "no surface for menu entry %d", i);
@@ -639,7 +639,7 @@ static void t7_34_menu_entries(void)
                 surface_pixel(&s, x, y, &r, &g, &b);
                 if (r != br || g != bg || b != bb) { label = true; break; }
             }
-        expect(label, "menu entry %d (\"%s\") paints no label", i, ui_menu_item_text(i));
+        expect(label, "menu entry %d (\"%s\") paints no label", i, test_ui_menu_item_text(i));
 
         if (widest == 0 || w > widest)      { widest = w; widest_cmd = cmd; }
         if (narrowest == 0 || w < narrowest){ narrowest = w; narrowest_cmd = cmd; }
@@ -647,8 +647,8 @@ static void t7_34_menu_entries(void)
     }
 
     expect(widest > narrowest, "every menu entry is %d px wide", widest);
-    expect(strlen(ui_menu_item_text(p7_menu_index_of(widest_cmd))) >
-           strlen(ui_menu_item_text(p7_menu_index_of(narrowest_cmd))),
+    expect(strlen(test_ui_menu_item_text(p7_menu_index_of(widest_cmd))) >
+           strlen(test_ui_menu_item_text(p7_menu_index_of(narrowest_cmd))),
            "the widest entry (%d px) has a shorter label than the narrowest one (%d px)",
            widest, narrowest);
 }
@@ -671,7 +671,7 @@ static void t7_35_menu_font_size(void)
     mis.itemID  = (UINT)(MENU_COMMAND_BASE + CMD_SHOW_IN_EXPLORER);
     ui_menu_measure_item(&mis);
     narrow_px = (int)mis.itemWidth;
-    expect(ui_menu_item_glyph(index, NULL, NULL, &gs_narrow), "the entry has no glyph");
+    expect(test_ui_menu_item_glyph(index, NULL, NULL, &gs_narrow), "the entry has no glyph");
 
     config_set("ui-font-size", "28");
     memset(&mis, 0, sizeof(mis));
@@ -679,7 +679,7 @@ static void t7_35_menu_font_size(void)
     mis.itemID  = (UINT)(MENU_COMMAND_BASE + CMD_SHOW_IN_EXPLORER);
     ui_menu_measure_item(&mis);
     wide_px = (int)mis.itemWidth;
-    ui_menu_item_glyph(index, NULL, NULL, &gs_wide);
+    test_ui_menu_item_glyph(index, NULL, NULL, &gs_wide);
 
     expect(wide_px > narrow_px, "ui-font-size 28 gives a %d px entry, ui-font-size 10 gives %d px",
            wide_px, narrow_px);
@@ -700,10 +700,10 @@ static void t7_36_glyph_drawing_leaks_nothing(void)
     window_set_fullscreen(false);
     p7_bar_always();
     Frame* f = test_scene("media100x50.ppm", 1200, 600);
-    int items = ui_menu_item_count();
+    int items = test_ui_menu_item_count();
 
     int bw = 0, bh = 0;
-    expect(ui_bar_control_geometry(SLOT_PREV, NULL, NULL, &bw, &bh), "the band has no buttons");
+    expect(test_ui_bar_control_geometry(SLOT_PREV, NULL, NULL, &bw, &bh), "the band has no buttons");
     Surface s;
     expect(surface_open(bw, bh, 0, 0, 0, &s), "no surface for the band buttons");
 
@@ -714,7 +714,7 @@ static void t7_36_glyph_drawing_leaks_nothing(void)
             MEASUREITEMSTRUCT mis;
             memset(&mis, 0, sizeof(mis));
             mis.CtlType = ODT_MENU;
-            mis.itemID  = (UINT)(MENU_COMMAND_BASE + ui_menu_item_command(i));
+            mis.itemID  = (UINT)(MENU_COMMAND_BASE + test_ui_menu_item_command(i));
             ui_menu_measure_item(&mis);
 
             Surface m;
@@ -724,7 +724,7 @@ static void t7_36_glyph_drawing_leaks_nothing(void)
             }
         }
         unsigned char mask[96 * 96];
-        for (Command cmd = 1; cmd < CMD_COUNT; ++cmd) icon_mask(cmd, 96, mask);
+        for (Command cmd = 1; cmd < CMD_COUNT; ++cmd) test_icon_mask(cmd, 96, mask);
     }
     surface_close(&s);
     size_t after = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
@@ -748,7 +748,7 @@ static void t7_46_greyed_menu_entries_are_dimmed(void)
 
     int prev_at = p7_menu_index_of(CMD_PREV);
     expect(prev_at >= 0, "the menu has no Prev entry");
-    expect(!ui_menu_item_enabled(prev_at), "Prev is not greyed for a file with no neighbours");
+    expect(!test_ui_menu_item_enabled(prev_at), "Prev is not greyed for a file with no neighbours");
 
     MEASUREITEMSTRUCT mis;
     memset(&mis, 0, sizeof(mis));

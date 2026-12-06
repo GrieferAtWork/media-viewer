@@ -116,7 +116,7 @@ void copy_to_clipboard(const char* text)
 }
 
 /* Null audio sink: the decode/resample path still runs, nothing is played. */
-void audio_sink_write(const short* pcm, int sample_count)
+void test_audio_sink_write(const short* pcm, int sample_count)
 {
     if (!pcm || sample_count <= 0) return;
     for (int i = 0; i < sample_count; ++i) {

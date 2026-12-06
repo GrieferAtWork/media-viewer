@@ -212,16 +212,16 @@ static void hide_open_button(void)
 }
 
 const char*  media_current_path(void) { return g_path; }
-const Image* media_image(void)        { return &g_item; }
+const Image* test_media_image(void)        { return &g_item; }
 const char*  media_error_text(void)   { return error_get(g_error); }
 bool         media_has_pixels(void)   { return image_is_valid(&g_item); }
-MediaFormat  media_format(void)       { return g_format; }
+MediaFormat  test_media_format(void)       { return g_format; }
 MediaKind    media_kind(void)         { return g_kind; }
 
 /* A file whose decode failed shows its error text, not media: there is nothing
    to pan or zoom in that state. */
 bool         media_can_display(void)  { return g_path && error_get(g_error)[0] == 0; }
-HWND         media_open_button(void)  { return g_open_btn; }
+HWND         test_media_open_button(void)  { return g_open_btn; }
 
 /* Something is on screen: pixels, or the error text that replaced them. */
 bool media_item_present(void)
@@ -233,16 +233,16 @@ bool media_item_present(void)
    cannot seek is discovered while it is read, so it starts at 0. */
 bool media_is_animated(void)  { return anim_active(); }
 bool media_is_vector(void)    { return g_vec_ctx != NULL; }
-int  media_frame_count(void)  { return g_frames; }
-int  media_loops(void)        { return g_loops; }
+int  test_media_frame_count(void)  { return g_frames; }
+int  test_media_loops(void)        { return g_loops; }
 
-void media_image_size(int* w, int* h)
+void test_media_image_size(int* w, int* h)
 {
     if (w) *w = media_is_vector() ? g_vec_w : g_item.w;
     if (h) *h = media_is_vector() ? g_vec_h : g_item.h;
 }
 
-void media_display_rect(int* x0, int* y0, int* x1, int* y1)
+void test_media_display_rect(int* x0, int* y0, int* x1, int* y1)
 {
     if (x0) *x0 = g_rect_x0;
     if (y0) *y0 = g_rect_y0;
@@ -252,7 +252,7 @@ void media_display_rect(int* x0, int* y0, int* x1, int* y1)
 
 /* How many destination cells the refinement cache holds: the visible rect, never
    the whole displayed image. 0 when nothing is cached. */
-int media_cell_cache_cells(void)
+int test_media_cell_cache_cells(void)
 {
     return g_cells.cells ? g_cells.grid_w * g_cells.grid_h : 0;
 }
@@ -375,23 +375,23 @@ bool media_poll(void)
 
 /* Waits for the newest request to reach a final state: loaded, failed or
    abandoned. Blocks on the loader's state event; timeout_ms bounds the wait. */
-bool media_wait_loaded(int timeout_ms)
+bool test_media_wait_loaded(int timeout_ms)
 {
     if (!g_request) return true;
-    return loader_wait_terminal(g_request, timeout_ms);
+    return test_loader_wait_terminal(g_request, timeout_ms);
 }
 
-bool media_loading(void)
+bool test_media_loading(void)
 {
-    if (loader_is_running()) return true;
-    return g_request && loader_status(g_request) == REQUEST_PENDING;
+    if (test_loader_is_running()) return true;
+    return g_request && test_loader_status(g_request) == REQUEST_PENDING;
 }
 
-bool media_displayed_is_preview(void) { return g_preview; }
+bool test_media_displayed_is_preview(void) { return g_preview; }
 
 /* The request this module last queued, or NULL. The handle belongs to media.c:
    a caller that wants to keep using it takes its own reference. */
-Request* media_current_request(void) { return g_request; }
+Request* test_media_current_request(void) { return g_request; }
 
 /* ----------------------------------------------------------- navigation */
 

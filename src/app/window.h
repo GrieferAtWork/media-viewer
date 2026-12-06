@@ -23,7 +23,7 @@ void  window_get_client_size(int* w, int* h);
 void  window_set_size(int w, int h);
 
 /* Convenience: set the client size from logical (96 dpi) pixels. */
-void  window_set_size_logical(int logical_w, int logical_h);
+void  test_window_set_size_logical(int logical_w, int logical_h);
 
 void  window_set_fullscreen(bool on);
 void  window_toggle_fullscreen(void);

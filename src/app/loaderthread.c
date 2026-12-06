@@ -195,7 +195,7 @@ bool loader_take_stage(MediaStage* out)
     return true;
 }
 
-int loader_pending_stages(void)
+int test_loader_pending_stages(void)
 {
     if (!g_started) return 0;
     EnterCriticalSection(&g_lock);
@@ -335,7 +335,7 @@ Request* loader_request(const char* path)
 
 /* Takes an extra reference to a request, for a caller that wants to keep asking
    about one the UI thread already owns. Returns the same handle. */
-Request* loader_request_retain(Request* r)
+Request* test_loader_request_retain(Request* r)
 {
     if (r) InterlockedIncrement(&r->refs);   /* the caller already holds a reference */
     return r;
@@ -375,7 +375,7 @@ void loader_cancel_pending(void)
 
 /* ------------------------------------------------------------------- querying */
 
-static bool request_flag(const Request* r, bool overlay_flag)
+static bool test_request_flag(const Request* r, bool overlay_flag)
 {
     if (!r || !g_started) return false;
     EnterCriticalSection(&g_lock);
@@ -424,10 +424,10 @@ static void mark_first_frame_ready(Request* r)
     SetEvent(g_state_event);
 }
 
-bool loader_request_preview(const Request* r) { return request_flag(r, false); }
-bool loader_request_overlay(const Request* r) { return request_flag(r, true); }
+bool test_loader_request_preview(const Request* r) { return test_request_flag(r, false); }
+bool test_loader_request_overlay(const Request* r) { return test_request_flag(r, true); }
 
-RequestStatus loader_status(const Request* r)
+RequestStatus test_loader_status(const Request* r)
 {
     if (!r || !g_started) return REQUEST_PENDING;
     EnterCriticalSection(&g_lock);
@@ -438,7 +438,7 @@ RequestStatus loader_status(const Request* r)
 
 int loader_request_id(const Request* r) { return r ? r->id : 0; }
 
-bool loader_is_running(void)       { return InterlockedCompareExchange(&g_running_id, 0, 0) != -1; }
+bool test_loader_is_running(void)       { return InterlockedCompareExchange(&g_running_id, 0, 0) != -1; }
 int loader_running_request_id(void) { return InterlockedCompareExchange(&g_running_id, 0, 0); }
 
 bool loader_request_is_active(int id)
@@ -470,16 +470,16 @@ bool loader_idle(void)
 /* -------------------------------------------------------------------- the wait */
 
 static bool pred_idle(const Request* r)      { (void)r; return loader_idle(); }
-static bool pred_running(const Request* r)  { (void)r; return loader_is_running(); }
-static bool pred_loaded(const Request* r)   { return loader_status(r) == REQUEST_LOADED; }
-static bool pred_terminal(const Request* r)
+static bool test_pred_running(const Request* r)  { (void)r; return test_loader_is_running(); }
+static bool test_pred_loaded(const Request* r)   { return test_loader_status(r) == REQUEST_LOADED; }
+static bool test_pred_terminal(const Request* r)
 {
-    RequestStatus st = loader_status(r);
+    RequestStatus st = test_loader_status(r);
     return st != REQUEST_PENDING && st != REQUEST_RUNNING;
 }
-static bool pred_thumbnail(const Request* r) { return request_flag(r, false); }
-static bool pred_overlay(const Request* r)   { return request_flag(r, true); }
-static bool pred_first_frame(const Request* r)
+static bool test_pred_thumbnail(const Request* r) { return test_request_flag(r, false); }
+static bool test_pred_overlay(const Request* r)   { return test_request_flag(r, true); }
+static bool test_pred_first_frame(const Request* r)
 {
     if (!r || !g_started) return false;
     EnterCriticalSection(&g_lock);
@@ -520,20 +520,20 @@ static bool wait_for(bool (*pred)(const Request*), const Request* r, int timeout
 }
 
 bool loader_wait_idle(int timeout_ms)             { return wait_for(pred_idle, NULL, timeout_ms); }
-bool loader_wait_running(int timeout_ms)          { return wait_for(pred_running, NULL, timeout_ms); }
-bool loader_wait_terminal(const Request* r, int ms) { return wait_for(pred_terminal, r, ms); }
-bool loader_wait_loaded(const Request* r, int ms)   { return wait_for(pred_loaded, r, ms); }
-bool loader_wait_thumbnail(const Request* r, int ms) { return wait_for(pred_thumbnail, r, ms); }
-bool loader_wait_overlay(const Request* r, int ms)   { return wait_for(pred_overlay, r, ms); }
+bool test_loader_wait_running(int timeout_ms)          { return wait_for(test_pred_running, NULL, timeout_ms); }
+bool test_loader_wait_terminal(const Request* r, int ms) { return wait_for(test_pred_terminal, r, ms); }
+bool test_loader_wait_loaded(const Request* r, int ms)   { return wait_for(test_pred_loaded, r, ms); }
+bool test_loader_wait_thumbnail(const Request* r, int ms) { return wait_for(test_pred_thumbnail, r, ms); }
+bool test_loader_wait_overlay(const Request* r, int ms)   { return wait_for(test_pred_overlay, r, ms); }
 
 /* Frame 0 of the media is decodable. The wait uses the request's own event, which
    is set the moment the decoder hands over frame 0 - a streamed animation is
    already playable while the rest of the file is still being read. */
-bool loader_request_first_frame(const Request* r) { return pred_first_frame(r); }
-bool loader_wait_first_frame(const Request* r, int ms)
+bool test_loader_request_first_frame(const Request* r) { return test_pred_first_frame(r); }
+bool test_loader_wait_first_frame(const Request* r, int ms)
 {
     HANDLE event = (r && r->first_event) ? r->first_event : g_state_event;
-    return wait_on(event, pred_first_frame, r, ms);
+    return wait_on(event, test_pred_first_frame, r, ms);
 }
 
 /* ----------------------------------------------------------- the cancel check */
@@ -883,7 +883,7 @@ bool loader_thread_start(void)
     return true;
 }
 
-DWORD loader_thread_id(void) { return g_thread_id; }
+DWORD test_loader_thread_id(void) { return g_thread_id; }
 
 void loader_thread_shutdown(void)
 {

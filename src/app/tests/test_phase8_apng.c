@@ -71,7 +71,7 @@ static void expect_flat(const Image* im, int index, int alpha, const char* what)
     for (int y = 0; y < im->h && test_failure_count() <= 8; ++y) {
         for (int x = 0; x < im->w; ++x) {
             int r, g, b, a;
-            if (!image_px(im, x, y, &r, &g, &b, &a)) {
+            if (!test_image_px(im, x, y, &r, &g, &b, &a)) {
                 expect(false, "%s has no pixel (%d,%d)", what, x, y);
                 return;
             }
@@ -86,7 +86,7 @@ static void expect_color_at(const Image* im, int x, int y, int index, int alpha,
                             const char* what)
 {
     int er, eg, eb, r, g, b, a;
-    if (!image_px(im, x, y, &r, &g, &b, &a)) {
+    if (!test_image_px(im, x, y, &r, &g, &b, &a)) {
         expect(false, "%s has no pixel (%d,%d)", what, x, y);
         return;
     }
@@ -99,7 +99,7 @@ static void expect_color_at(const Image* im, int x, int y, int index, int alpha,
 static void expect_blank_at(const Image* im, int x, int y, const char* what)
 {
     int r, g, b, a;
-    if (!image_px(im, x, y, &r, &g, &b, &a)) {
+    if (!test_image_px(im, x, y, &r, &g, &b, &a)) {
         expect(false, "%s has no pixel (%d,%d)", what, x, y);
         return;
     }
@@ -115,7 +115,7 @@ static void expect_composite_at(const Image* im, int x, int y,
 {
     int dr, dg, db, sr, sg, sb, er, eg, eb, ea;
     int r, g, b, a;
-    if (!image_px(im, x, y, &r, &g, &b, &a)) {
+    if (!test_image_px(im, x, y, &r, &g, &b, &a)) {
         expect(false, "%s has no pixel (%d,%d)", what, x, y);
         return;
     }
@@ -753,7 +753,7 @@ static void t8_55_cancellation_stops_the_decode(void)
 static void t8_56_streaming_reuses_one_buffer(void)
 {
     const Loader* l = png_handler();
-    long long baseline = image_live_buffers();
+    long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -771,34 +771,34 @@ static void t8_56_streaming_reuses_one_buffer(void)
 
     /* canvas + the retained frame 0 + the caller's buffer; a partial frame
        needs a scratch buffer of its own once it is painted. */
-    expect(image_live_buffers() == baseline + 3,
+    expect(test_image_live_buffers() == baseline + 3,
            "a streaming APNG holds %d pixel buffers after the first frame",
-           (int)(image_live_buffers() - baseline));
+           (int)(test_image_live_buffers() - baseline));
 
     for (int i = 1; i < info.frames; ++i) {
         st = l->next(ctx, &out, &fi, NULL, NULL);
         expect(st == LOAD_OK, "frame %d failed: %s", i, util_last_error());
         expect(out.bgra == buffer, "frame %d allocated a new buffer instead of reusing it", i);
     }
-    expect(image_live_buffers() == baseline + 4,
+    expect(test_image_live_buffers() == baseline + 4,
            "a partial APNG frame keeps a scratch buffer (%d held)",
-           (int)(image_live_buffers() - baseline));
+           (int)(test_image_live_buffers() - baseline));
 
     l->close(ctx);
-    expect(image_live_buffers() == baseline + 1,
+    expect(test_image_live_buffers() == baseline + 1,
            "close() left %d pixel buffers alive; only the caller's remains",
-           (int)(image_live_buffers() - baseline));
-    expect(image_live_bytes() >= (size_t)info.width * (size_t)info.height * 4,
+           (int)(test_image_live_buffers() - baseline));
+    expect(test_image_live_bytes() >= (size_t)info.width * (size_t)info.height * 4,
            "the caller's frame is not held");
 
     image_free(&out);
-    expect(image_live_buffers() == baseline, "the test leaked a pixel buffer");
+    expect(test_image_live_buffers() == baseline, "the test leaked a pixel buffer");
 }
 
 static void t8_57_non_streaming_hands_over_frame_zero(void)
 {
     const Loader* l = png_handler();
-    long long baseline = image_live_buffers();
+    long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -810,9 +810,9 @@ static void t8_57_non_streaming_hands_over_frame_zero(void)
 
     LoadStatus st = l->first(ctx, &out, false, &fi, NULL, NULL);
     expect(st == LOAD_OK, "first() failed: %s", util_last_error());
-    expect(image_live_buffers() == baseline + 2,
+    expect(test_image_live_buffers() == baseline + 2,
            "a non-streaming APNG holds %d pixel buffers after the first frame",
-           (int)(image_live_buffers() - baseline));
+           (int)(test_image_live_buffers() - baseline));
 
     unsigned char* buffer = out.bgra;
     for (int i = 1; i < info.frames; ++i) {
@@ -822,10 +822,10 @@ static void t8_57_non_streaming_hands_over_frame_zero(void)
     }
 
     l->close(ctx);
-    expect(image_live_buffers() == baseline + 1, "close() left %d extra buffers",
-           (int)(image_live_buffers() - baseline));
+    expect(test_image_live_buffers() == baseline + 1, "close() left %d extra buffers",
+           (int)(test_image_live_buffers() - baseline));
     image_free(&out);
-    expect(image_live_buffers() == baseline, "the test leaked a pixel buffer");
+    expect(test_image_live_buffers() == baseline, "the test leaked a pixel buffer");
 }
 
 /* ------------------------- T8.58 a single-frame APNG has no canvas */

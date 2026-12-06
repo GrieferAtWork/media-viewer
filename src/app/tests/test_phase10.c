@@ -74,22 +74,22 @@ static void t10_2_lazy_growth(void)
     vo_rebuild_start();
     expect(vo_count() == 0, "the rebuild did not empty the order");
     expect(!vo_has_prev() && !vo_has_next(), "an empty order has neighbours");
-    expect(!vo_is_resolved(0), "an empty order has a resolved entry");
+    expect(!test_vo_is_resolved(0), "an empty order has a resolved entry");
 
     expect(vo_append(png) == 0, "the first entry was not appended");
     vo_set_index(0);
     expect(!vo_has_next() && !vo_has_prev(), "a single entry has a neighbour");
     ui_invalidate();
-    expect(!ui_bar_control_enabled(SLOT_NEXT), "Next is enabled with only one entry");
+    expect(!test_ui_bar_control_enabled(SLOT_NEXT), "Next is enabled with only one entry");
 
     expect(vo_append(txt) == 1, "the second entry was not appended");
     expect(vo_has_next(), "the entry after the cursor is not a neighbour");
     expect(!vo_has_prev(), "an incomplete order wraps onto its end");
-    expect(vo_is_resolved(1), "an appended entry is not resolved");
-    expect(!vo_is_resolved(2), "an index past the end reports as resolved");
-    expect(!vo_wait_resolved(2, 0), "an index past the end became resolved");
+    expect(test_vo_is_resolved(1), "an appended entry is not resolved");
+    expect(!test_vo_is_resolved(2), "an index past the end reports as resolved");
+    expect(!test_vo_wait_resolved(2, 0), "an index past the end became resolved");
     ui_invalidate();
-    expect(ui_bar_control_enabled(SLOT_NEXT) && !ui_bar_control_enabled(SLOT_PREV),
+    expect(test_ui_bar_control_enabled(SLOT_NEXT) && !test_ui_bar_control_enabled(SLOT_PREV),
            "the bar's controls do not match the neighbours");
 
     vo_freeze();
@@ -123,11 +123,11 @@ static void t10_3_closed_order(void)
        the entries the enumeration appends are resolved paths. */
     char* spelled = heap_join_path(selftest_media_dir(), ".\\order.png");
     expect(vo_start(spelled, NULL), "the view-order thread did not start");
-    expect(vo_wait_complete(1000), "the enumeration did not finish");
+    expect(test_vo_wait_complete(1000), "the enumeration did not finish");
 
     int count = vo_count();
     expect(count == 2, "the order holds %d entries, expected 2", count);
-    expect(vo_index() == 0, "the cursor is not on the launched file");
+    expect(test_vo_index() == 0, "the cursor is not on the launched file");
     expect(vo_find(png) == 0, "the launched file is not the first entry");
     expect(vo_find(txt) == 1, "the second admitted file is missing");
     expect(vo_find(exe) < 0, "a filtered file joined the order");
@@ -159,11 +159,11 @@ static void t10_8_filtered_initial_file(void)
     const char* alone[1] = { txt };
     vo_seed(alone, 1, txt);
     expect(vo_start(txt, NULL), "the view-order thread did not start");
-    expect(vo_wait_complete(1000), "the enumeration did not finish");
+    expect(test_vo_wait_complete(1000), "the enumeration did not finish");
 
     expect(vo_count() == 2, "the order holds %d entries, expected 2", vo_count());
     expect(vo_find(txt) >= 0, "the filtered launched file is missing from the order");
-    expect(vo_index() == vo_find(txt), "the cursor is not on the launched file");
+    expect(test_vo_index() == vo_find(txt), "the cursor is not on the launched file");
     expect(vo_find(png) >= 0, "the admitted file is missing from the order");
     expect(vo_find(mp4) < 0, "a filtered file joined the order");
 
@@ -192,13 +192,13 @@ static void t10_4_gone_sibling(void)
     expect(wb && DeleteFileW(wb), "the test could not delete the sibling");
     free(wb);
 
-    expect(vo_index() == 0, "the cursor is not at the start of the order");
+    expect(test_vo_index() == 0, "the cursor is not at the start of the order");
     const char* landed = vo_move(+1);
     expect(landed && strcmp(landed, c) == 0,
            "navigation landed on '%s' instead of the file that is still there",
            landed ? landed : "(null)");
-    expect(!vo_is_resolved(1), "the deleted entry still counts as resolved");
-    expect(vo_index() == 2, "the cursor did not move to the live entry");
+    expect(!test_vo_is_resolved(1), "the deleted entry still counts as resolved");
+    expect(test_vo_index() == 2, "the cursor did not move to the live entry");
 
     vo_shutdown();
     free(a); free(b); free(c);
@@ -222,9 +222,9 @@ static void t10_5_loop_config(void)
     config_set("control-bar-visibility", "always");
     vo_seed(order, 3, c);
     ui_invalidate();
-    expect(vo_index() == 2, "the cursor is not on the last entry");
+    expect(test_vo_index() == 2, "the cursor is not on the last entry");
     expect(vo_has_prev() && !vo_has_next(), "the last entry reports a next neighbour");
-    expect(ui_bar_control_enabled(SLOT_PREV) && !ui_bar_control_enabled(SLOT_NEXT),
+    expect(test_ui_bar_control_enabled(SLOT_PREV) && !test_ui_bar_control_enabled(SLOT_NEXT),
            "the bar's Next is enabled where there is none");
     expect(vo_move(+1) == NULL, "stepping past the end moved anyway");
 
@@ -258,7 +258,7 @@ static void t10_6_show_in_explorer(void)
     vo_set_origin(NULL);
 
     media_load_request(a);
-    expect(media_wait_loaded(1000), "the media never finished loading");
+    expect(test_media_wait_loaded(1000), "the media never finished loading");
     ui_invalidate();
 
     expect(vo_origin_window() == NULL, "the self-test remembers an Explorer window");
@@ -289,8 +289,8 @@ static void t10_7_thread_exits(void)
     vo_seed(seeded, 1, other);
 
     expect(vo_start(a, NULL), "the view-order thread did not start");
-    expect(vo_wait_complete(1000), "the enumeration did not finish");
-    expect(vo_thread_exited(), "the enumeration thread is still running");
+    expect(test_vo_wait_complete(1000), "the enumeration did not finish");
+    expect(test_vo_thread_exited(), "the enumeration thread is still running");
 
     int count = vo_count();
     expect(count == 1, "a file with no context is not alone in the order (%d)", count);
@@ -325,7 +325,7 @@ static void t10_9_neighbours_while_growing(void)
     expect(vo_has_prev(), "the file before the launched one is not a neighbour");
     expect(!vo_has_next(), "the newest entry reports a next neighbour");
     ui_invalidate();
-    expect(ui_bar_control_enabled(SLOT_PREV) && !ui_bar_control_enabled(SLOT_NEXT),
+    expect(test_ui_bar_control_enabled(SLOT_PREV) && !test_ui_bar_control_enabled(SLOT_NEXT),
            "the bar does not match the growing order");
 
     vo_append(c);
@@ -370,9 +370,9 @@ static void t10_10_close_stops_enumeration(void)
     expect(window_handle() == NULL, "the window did not close");
 
     expect(vo_start(a, NULL), "the view-order thread did not start");
-    expect(vo_wait_complete(1000), "the enumeration did not finish");
+    expect(test_vo_wait_complete(1000), "the enumeration did not finish");
     expect(vo_count() == 0, "the order was filled after the window was gone");
-    expect(vo_thread_exited(), "the enumeration thread is still running");
+    expect(test_vo_thread_exited(), "the enumeration thread is still running");
 
     expect(window_create(), "the harness could not open a new window: %s",
            util_last_error());
@@ -408,14 +408,14 @@ static void t10_11_seed_file_verbatim(void)
     expect(vo_find(b) == 1, "the second seed line is missing from the order");
     expect(vo_find("C:\\a\\..\\b.png") == 2, "a seed line was normalised or dropped");
     expect(strcmp(vo_current_path(), b) == 0, "the cursor is not on the launched file");
-    expect(vo_is_complete(), "a seeded order is not closed");
+    expect(test_vo_is_complete(), "a seeded order is not closed");
     expect(vo_append("extra.png") < 0, "the seeded order accepted an entry");
 
     /* With an initial file that is not in the file, the cursor starts at the
        first entry. */
     expect(vo_seed_from_file(seed, "C:\\nowhere.png", false), "the seed file was not read again");
-    expect(vo_index() == 0, "the cursor is not at the start of the order");
-    expect(vo_seed_from_file(seed, a, false) && vo_index() == 0, "the cursor did not land on the launched file");
+    expect(test_vo_index() == 0, "the cursor is not at the start of the order");
+    expect(vo_seed_from_file(seed, a, false) && test_vo_index() == 0, "the cursor did not land on the launched file");
 
     /* A file that is not there is not read. */
     char* missing = fixture_path("no-such-seed.txt");
@@ -477,7 +477,7 @@ static void t10_13_seed_file_written_now(void)
     vo_append(b);
 
     expect(vo_write_seed_file(seed), "the seed file was not written: %s", util_last_error());
-    expect(!vo_is_complete(), "writing a seed file closed the order");
+    expect(!test_vo_is_complete(), "writing a seed file closed the order");
 
     char* text = heap_read_file(seed, NULL);
     char* want = heap_format("%s\n%s\n", a, b);
@@ -609,7 +609,7 @@ static void t10_16_query_end_session(void)
     expect(vo_count() == 2 && vo_find(a) == 0 && vo_find(b) == 1,
           "the restored order is not the one that was written");
     expect(strcmp(vo_current_path(), b) == 0, "the restored cursor is not on the file");
-    expect(vo_is_complete(), "the restored order is not closed");
+    expect(test_vo_is_complete(), "the restored order is not closed");
 
     wchar_t* w = wide_from_utf8(seed);
     expect(w && GetFileAttributesW(w) == INVALID_FILE_ATTRIBUTES,
@@ -636,10 +636,10 @@ static void t10_17_empty_order_seeds_nothing(void)
     char* a = fixture_path("end-empty.png");
     fixture_write_png("end-empty.png", 8, 8, 103);
 
-    vo_clear();
+    test_vo_clear();
     media_clear();
     media_load_request(a);
-    expect(media_wait_loaded(1000), "the media never finished loading");
+    expect(test_media_wait_loaded(1000), "the media never finished loading");
     expect(media_poll(), "the loaded media was not applied");
 
     char* seed = heap_vo_seed_filename();
@@ -670,10 +670,10 @@ static void t10_17_empty_order_seeds_nothing(void)
 static void t10_18_config_saved_at_session_end(void)
 {
     config_set("autoplay", "false");
-    expect(config_dirty(), "config_set did not mark the config dirty");
+    expect(test_config_dirty(), "config_set did not mark the config dirty");
 
     SendMessageW(window_handle(), WM_QUERYENDSESSION, 0, 0);
-    expect(!config_dirty(), "the session end left the config unsaved");
+    expect(!test_config_dirty(), "the session end left the config unsaved");
 
     char* text = heap_read_file(config_path(), NULL);
     expect(text && strstr(text, "autoplay=false") != NULL,
