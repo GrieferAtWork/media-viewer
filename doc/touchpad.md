@@ -1,0 +1,97 @@
+# Two-finger touchpad motion
+
+A precision touchpad drives pan and zoom continuously, without steps. The raw HID
+reading lives in `src/app/touchpad.c`, the gesture maths in
+`src/app/touchpad_motion.c`.
+
+## Registration
+
+`window_create()` calls `touchpad_register(hwnd)` when `touchpad-enabled` is
+true; it never does so in self-test mode, so the harness never sees pad reports. Registration covers
+`HID_USAGE_PAGE_DIGITIZER` / `HID_USAGE_DIGITIZER_TOUCH_PAD` with
+`dwFlags = RIDEV_INPUTSINK` and `hwndTarget = hwnd`, so reports arrive whatever
+window has the focus. Every pad report arrives as `WM_INPUT` and goes to
+`touchpad_handle_input()`; `touchpad_shutdown()` frees the per-device state at
+exit.
+
+Pad input cannot be injected by the self-tests. `touchpad_motion.c` is exercised
+directly with hand-built frames (T7.37–T7.44).
+
+## Packets and frames (`touchpad.c`)
+
+One `WM_INPUT` is one HID packet, not one frame: a frame can span several packets.
+Per device (built on the first packet from that handle) `touchpad.c` keeps:
+
+- the preparse data, its value caps and button caps;
+- one contact slot per link collection. A cap for generic X, generic Y or the
+  contact identifier (`0x51`) creates the slot and records that cap; a cap for the
+  contact count (`0x54`) is stored separately; a button cap for confidence (`0x47`)
+  marks an existing slot. Slots without both X and Y are dropped. `max_x`/`max_y`
+  are the largest `LogicalMax` of the surviving X and Y caps.
+- `inputs`: the frame being assembled, one entry per contact id, kept sorted by id.
+  A slot with no contact identifier gets id `0x10000 + slot_index`.
+
+For each packet:
+
+1. If the device has a contact-count cap, read it (seeded with that cap's
+   `LogicalMax`). A non-zero count starts a frame: `inputs` is cleared and
+   `inputs_expected` is set to it. Without a contact-count cap every packet is its
+   own frame with expected count 1.
+2. For every slot: read X and Y with `HidP_GetUsageValue` (a slot whose X or Y is
+   missing is skipped), then the id, then its digitizer button usages with
+   `HidP_GetUsages` — one retry after `HIDP_STATUS_BUFFER_TOO_SMALL` with a bigger
+   buffer. The tip switch (`0x42`) and confidence give `pressed`; a slot with no
+   confidence cap counts as confident.
+3. When `input_count >= inputs_expected`, the complete frame goes to
+   `touchpad_motion_apply(count, inputs, max_x, max_y)`.
+
+## Positions (`touchpad_motion.c`)
+
+`touchpad_coord_millipixels(coord, dimension, scale, dpi)` turns pad units into
+thousandths of a screen pixel:
+
+```
+pixel = coord / dimension * touchpad_scale * dpi / 96
+```
+
+`touchpad-scale-x` / `touchpad-scale-y` (default 1500) are the DPI-adjusted screen
+pixels a full side-to-side sweep of the pad carries.
+
+## Motion
+
+Each frame is compared with the previous one, per contact id. The history is the
+pressed contacts of the previous frame - at most two, since a gesture needs
+exactly two fingers. With exactly two pressed contacts, both of them known from
+the previous frame:
+
+- **Pan**: the average of the two finger deltas. Their sum accumulates in
+  half-thousandths of a pixel; whole pixels go to `transform_pan(dx, dy)` and the
+  remainder carries over. Finger right pans left, finger down pans up.
+- **Zoom**: `new_distance / old_distance` between the two fingers, rounded to
+  millionths and applied with `transform_zoom_ratio_about(x, y, factor, 1000000)`.
+  Spreading zooms in, pinching zooms out. The anchor is the fingers' midpoint: the
+  pad spans the monitor the window is on, so pad units `(mid_x, mid_y)` become
+  screen pixels `monitor.left + mid_x / max_x * monitor_width` (likewise for y),
+  which `ScreenToClient` turns into client coordinates.
+
+Any other finger count clears the pan accumulator and does nothing.
+
+**Pointer**: a frame is folded into the view only while the mouse pointer is on
+the window and nothing is stacked above it (`GetCursorPos` + `WindowFromPoint`,
+`window_pointer_is_over()`). Since the device is registered as an input sink,
+this check is what makes the pad behave like a mouse: the reports reach the app,
+but only the window under the pointer reacts. A frame arriving with the pointer
+elsewhere moves nothing, `touchpad_motion_gesture_active()` reports false, and
+the fingers stay in the history so the gesture continues from the next frame
+rather than jumping.
+
+**Repaint**: a frame that changes the view marks it dirty and `ui_invalidate()` is
+called only when the message queue holds no further `WM_INPUT`
+(`PeekMessageW(&msg, NULL, WM_INPUT, WM_INPUT, PM_NOREMOVE)`). A burst of packets
+therefore moves the view many times and paints once; a frame that changes nothing
+paints nothing.
+
+`touchpad_motion_gesture_active()` is true while the newest frame has exactly two
+pressed contacts and the pointer is on the window. `input_handle_mouse_wheel`
+returns immediately then, so the wheel neither zooms nor accumulates; it resumes
+as soon as a finger lifts or the pointer leaves the window.

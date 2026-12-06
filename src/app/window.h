@@ -30,6 +30,10 @@ void  window_toggle_fullscreen(void);
 bool  window_is_fullscreen(void);
 
 void  window_monitor_size(int* w, int* h);
+/* The monitor the window lives on, in screen coordinates. */
+void  window_monitor_rect(RECT* out);
+/* Is the mouse pointer on this window with nothing above it? */
+bool  window_pointer_is_over(void);
 UINT  window_dpi(void);
 
 #endif

@@ -88,6 +88,12 @@ simply off screen.
   and the pan is set so that pixel stays under the cursor.
   A notch is `WHEEL_DELTA` units; a message carrying several notches (a fast
   scroll) applies one step per notch, in one repaint.
+- **`transform_zoom_ratio(num, den)`** multiplies the zoom by `num/den`: no step,
+  no anchor, the media centre stays put. **`transform_zoom_ratio_about(x, y, num,
+  den)`** applies the same factor held about the client point `(x, y)`, using the
+  same anchor arithmetic as the wheel. These are the continuous zoom of a touchpad
+  pinch (`doc/touchpad.md`); a factor of 1 leaves the mode alone and the rails and
+  the zoom floor still apply.
 - **Pan delta** is `round(displayed_size * zoom-step)` per axis, minimum 1 pixel
   and capped at `INT_MAX`, so a pan moves the same *fraction* of the media at
   every zoom. Each key moves
@@ -112,4 +118,4 @@ view in the direction of the key · T6.23 several wheel notches in one message a
 that many zoom steps · T6.28 a clamped drag stops at the area edge · T6.29 an
 anchored zoom keeps the media inside the area · T6.30 the pan step stays a positive
 `int` at the largest zoom · T6.31 the zoom percentage is exact and capped at
-`INT_MAX`.
+`INT_MAX` · T6.34 a zoom factor is multiplied in exactly, not as a step.

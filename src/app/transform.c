@@ -359,16 +359,18 @@ void transform_pan(int dx, int dy)
     clamp_pan();
 }
 
-/* Apply one zoom step. anchor is the screen point that must stay on the same
-   media point; anchored = 0 keeps the media centre fixed instead. */
-static void apply_zoom_step(int direction, int anchor_x, int anchor_y, int anchored)
+/* Multiply the zoom by num/den. anchor is the screen point that must stay on
+   the same media point; anchored = 0 keeps the media centre fixed instead. */
+static void apply_zoom(long long num, long long den, int anchor_x, int anchor_y, int anchored)
 {
-    long long n0, d0, sn, sd, n1, d1;
-    effective_zoom(&n0, &d0);
-    zoom_step_rational(&sn, &sd);
+    if (num <= 0 || den <= 0) return;
 
-    if (direction > 0) { n1 = n0 * (sn + sd); d1 = d0 * sd; }
-    else               { n1 = n0 * sd;       d1 = d0 * (sn + sd); }
+    long long n0, d0, n1, d1;
+    effective_zoom(&n0, &d0);
+
+    quantise_zoom(&num, &den);
+    n1 = n0 * num;
+    d1 = d0 * den;
     clamp_zoom(&n1, &d1);
 
     /* A zoom clamped at Fit leaves the Fit/Fill/100% mode in place. */
@@ -397,6 +399,15 @@ static void apply_zoom_step(int direction, int anchor_x, int anchor_y, int ancho
     clamp_pan();
 }
 
+static void apply_zoom_step(int direction, int anchor_x, int anchor_y, int anchored)
+{
+    long long sn, sd;
+    zoom_step_rational(&sn, &sd);
+
+    if (direction > 0) apply_zoom(sn + sd, sd, anchor_x, anchor_y, anchored);
+    else               apply_zoom(sd, sn + sd, anchor_x, anchor_y, anchored);
+}
+
 void transform_zoom_about(int anchor_x, int anchor_y, int direction)
 {
     apply_zoom_step(direction, anchor_x, anchor_y, 1);
@@ -404,6 +415,20 @@ void transform_zoom_about(int anchor_x, int anchor_y, int direction)
 
 void transform_zoom_in(void)  { apply_zoom_step(+1, 0, 0, 0); }
 void transform_zoom_out(void) { apply_zoom_step(-1, 0, 0, 0); }
+
+/* Multiply the zoom by num/den: a factor of any size, not a step. The media
+   centre stays put. Both factors are railed before multiplying, so the
+   products stay inside 64 bits. */
+void transform_zoom_ratio(long long num, long long den)
+{
+    apply_zoom(num, den, 0, 0, 0);
+}
+
+/* The same factor, held about a screen point instead of the media centre. */
+void transform_zoom_ratio_about(int anchor_x, int anchor_y, long long num, long long den)
+{
+    apply_zoom(num, den, anchor_x, anchor_y, 1);
+}
 
 void transform_rect(MediaRect* out)
 {

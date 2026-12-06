@@ -90,6 +90,9 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"preload-prev",          "false"},
     {"preload-next",          "true"},
     {"stream-animations",     "true"},
+    {"touchpad-enabled",      "true"},
+    {"touchpad-scale-x",      "1500"},
+    {"touchpad-scale-y",      "1500"},
 
     {"key-prev",              "left"},
     {"key-next",              "right"},

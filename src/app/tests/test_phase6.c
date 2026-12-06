@@ -9,7 +9,6 @@
 #include "../config.h"
 #include "../input.h"
 #include "../transform.h"
-#include "../scale.h"
 #include "../window.h"
 #include "../render.h"
 #include "../image.h"
@@ -18,7 +17,7 @@
 #include <stdlib.h>
 
 /* --------------------------------------------------------------------------
-   Phase 6: the zoom/pan model and the resampling kernels.
+   Phase 6: the zoom/pan model.
 
    Zoom is a rational zn/zd, so every expectation here is exact: Fit of a
    100x50 media in a 200x200 area is 2/1, two steps of 15% is 529/400, and a
@@ -268,116 +267,6 @@ static void t6_7_pan_clamp(void)
                      "everything beyond the panned-out media is display background");
 
     test_close_scene(f);
-}
-
-/* --------------------------------------------------------- T6.8 nearest upscale */
-
-static void t6_8_upscale_nearest(void)
-{
-    unsigned char src[8] = { 10, 20, 30, 255,  20, 40, 60, 128 };   /* 2x1 */
-    unsigned char dst[16];
-
-    expect(scale_nearest(src, 2, 1, dst, 4, 1), "scale_nearest could not run");
-
-    const int want[4] = { 10, 10, 20, 20 };
-    for (int x = 0; x < 4; ++x)
-        expect(dst[x * 4] == want[x],
-               "nearest upscale of [10,20] gives %d at x=%d, expected %d",
-               dst[x * 4], x, want[x]);
-    expect(dst[3] == 255 && dst[11] == 128, "nearest carries the alpha of the source pixel");
-    expect(dst[8] == 20 && dst[9] == 40 && dst[10] == 60, "nearest copies all three channels");
-}
-
-/* --------------------------------------------------------- T6.9 linear upscale */
-
-static void t6_9_upscale_linear(void)
-{
-    unsigned char src[8] = { 10, 20, 30, 255,  20, 40, 60, 255 };   /* 2x1 */
-    unsigned char dst[16];
-
-    expect(scale_linear(src, 2, 1, dst, 4, 1), "scale_linear could not run");
-
-    const int want[4] = { 10, 15, 20, 20 };
-    for (int x = 0; x < 4; ++x)
-        expect(dst[x * 4] == want[x],
-               "linear upscale of [10,20] gives %d at x=%d, expected %d",
-               dst[x * 4], x, want[x]);
-
-    /* A 2x2 to 4x4 upsample is the same rule on both axes. */
-    unsigned char sq[16] = { 0,0,0,255,   100,0,0,255,
-                             0,100,0,255, 100,100,0,255 };
-    unsigned char out[64];
-    expect(scale_linear(sq, 2, 2, out, 4, 4), "scale_linear could not run on a 2x2");
-
-    /* Dest (1,1) overlaps the source span [0.5,1) on both axes, so it is the
-       average of the four corners with equal weight. */
-    int r = out[((size_t)1 * 4 + 1) * 4];
-    int g = out[((size_t)1 * 4 + 1) * 4 + 1];
-    expect(r == 50 && g == 50, "linear (1,1) is %d,%d; the weighted corners give 50,50", r, g);
-}
-
-/* -------------------------------------------------------- T6.10 area downsample */
-
-static void t6_10_downsample_area(void)
-{
-    unsigned char src[16] = { 10,0,0,255,  20,0,0,255,  30,0,0,255,  40,0,0,255 };  /* 4x1 */
-    unsigned char dst[8];
-
-    /* "linear" is the config's name for the area kernel on a shrinking axis. */
-    expect(scale_linear(src, 4, 1, dst, 2, 1), "area downsample could not run");
-    expect(dst[0] == 15 && dst[4] == 35,
-           "area average of [10,20,30,40] to 2 pixels is %d,%d, expected 15,35",
-           dst[0], dst[4]);
-
-    unsigned char sq[16] = { 1,0,0,255,  2,0,0,255,
-                             3,0,0,255,  4,0,0,255 };
-    unsigned char one[4];
-    expect(scale_area(sq, 2, 2, one, 1, 1), "scale_area could not run");
-    expect(one[0] == 3, "the area average of 1,2,3,4 is %d, expected 3 (2.5 rounded)", one[0]);
-    expect(one[3] == 255, "the alpha is averaged too, not dropped");
-
-    /* Nearest on a shrinking axis picks the source pixel containing the span. */
-    unsigned char nearest_dst[8];
-    expect(scale_nearest(src, 4, 1, nearest_dst, 2, 1), "nearest downsample could not run");
-    expect(nearest_dst[0] == 10 && nearest_dst[4] == 30,
-           "nearest downsample of [10,20,30,40] is %d,%d, expected 10,30",
-           nearest_dst[0], nearest_dst[4]);
-}
-
-/* ------------------------------------------------------ T6.11 the four kernels */
-
-static void t6_11_four_mode_configs(void)
-{
-    const Config* c = config();
-
-    config_set("upscale-image",    "linear");
-    config_set("downscale-image",  "nearest");
-    config_set("upscale-video",    "nearest");
-    config_set("downscale-video",  "linear");
-
-    expect(scale_method_for(c, false, 10, 10, 20, 20) == KERNEL_LINEAR,
-           "an image that grows must use upscale-image (linear)");
-    expect(scale_method_for(c, false, 20, 20, 10, 10) == KERNEL_NEAREST,
-           "an image that shrinks must use downscale-image (nearest)");
-    expect(scale_method_for(c, true, 10, 10, 20, 20) == KERNEL_NEAREST,
-           "a video that grows must use upscale-video (nearest)");
-    expect(scale_method_for(c, true, 20, 20, 10, 10) == KERNEL_LINEAR,
-           "a video that shrinks must use downscale-video (linear)");
-
-    /* One axis grows while the other shrinks: the kernel of the axis that
-       moves is the one that matters. */
-    expect(scale_method_for(c, false, 10, 20, 20, 10) == KERNEL_LINEAR,
-           "a mixed image pair follows the growing axis (upscale-image)");
-    expect(scale_method_for(c, false, 10, 10, 10, 10) == KERNEL_NEAREST,
-           "an unchanged size is copied pixel for pixel");
-    expect(scale_method_for(c, false, 10, 10, 10, 11) == KERNEL_LINEAR,
-           "one axis unchanged and one growing is an upscale (upscale-image), "
-           "not a downsample");
-
-    config_set("upscale-image",    "nearest");
-    config_set("downscale-image",  "linear");
-    expect(scale_method_for(c, false, 10, 10, 20, 20) == KERNEL_NEAREST,
-           "the config is read live, not at load time");
 }
 
 /* ------------------------------------------------------ T6.12 the checkerboard */
@@ -946,6 +835,56 @@ static void t6_31_zoom_percent_bounded(void)
     test_close_scene(f);
 }
 
+/* --------------------- T6.34 a zoom factor that is not a step */
+
+static void t6_34_zoom_ratio(void)
+{
+    Frame* f = test_scene("seed8.png", 640, 480);   /* an 8x8 media */
+    long long n, d;
+    MediaRect r;
+
+    config_set("zoom-step", "100");      /* a factor never consults the step */
+    transform_set_mode(ZOOM_HUNDRED);
+    ui_invalidate();
+
+    transform_zoom_ratio(1, 1);
+    expect(transform_mode() == ZOOM_HUNDRED, "a 1/1 factor left the zoom mode at %d",
+           (int)transform_mode());
+
+    transform_zoom_ratio(1001, 1000);    /* a tenth of a percent, not a step */
+    transform_zoom_rational(&n, &d);
+    expect(n == 1001 && d == 1000, "a 1001/1000 factor gives %lld/%lld", n, d);
+
+    transform_zoom_ratio(1001, 1000);
+    transform_zoom_rational(&n, &d);
+    expect(n == 1002001 && d == 1000000, "two of them give %lld/%lld", n, d);
+
+    /* Pinched all the way shut: clamped at the zoom floor, where the shorter
+       side of the media rounds to a single displayed pixel. */
+    transform_zoom_ratio(1, 1000000);
+    transform_zoom_rational(&n, &d);
+    r = test_display_rect();
+    expect(n == 1 && d == 16, "the pinch is clamped to the minimum zoom %lld/%lld", n, d);
+    expect(r.dw == 1 && r.dh == 1, "the floor zoom displays %dx%d", r.dw, r.dh);
+
+    /* Spread all the way open from 100%: clamped at the zoom rail. */
+    transform_set_mode(ZOOM_HUNDRED);
+    transform_zoom_ratio(100000000, 1);
+    transform_zoom_rational(&n, &d);
+    r = test_display_rect();
+    expect(n == 16777216 && d == 1 && r.dw == (1 << 27) && r.dh == (1 << 27),
+           "the spread is clamped to %lld/%lld displaying %dx%d", n, d, r.dw, r.dh);
+
+    /* Degenerate factors do nothing at all. */
+    transform_zoom_ratio(0, 1000);
+    transform_zoom_ratio(1000, 0);
+    transform_zoom_rational(&n, &d);
+    expect(n == 16777216 && d == 1, "a factor of 0/1000 or 1000/0 changed the zoom to %lld/%lld",
+           n, d);
+
+    test_close_scene(f);
+}
+
 const Test phase6_tests[] = {
     { "T6.1", "fit vs fill zoom are exact rationals", t6_1_fit_vs_fill },
     { "T6.2", "100% zoom displays the media pixel for pixel", t6_2_zoom_100 },
@@ -954,10 +893,6 @@ const Test phase6_tests[] = {
     { "T6.5", "resizing recomputes Fit and Fill", t6_5_resize_fit },
     { "T6.6", "resizing at 100% keeps the relative centre", t6_6_resize_100pct },
     { "T6.7", "pan clamping with and without pan-beyond-edges", t6_7_pan_clamp },
-    { "T6.8", "nearest upscale duplicates the source pixels", t6_8_upscale_nearest },
-    { "T6.9", "linear upscale interpolates exactly", t6_9_upscale_linear },
-    { "T6.10", "downsampling averages the overlapped area", t6_10_downsample_area },
-    { "T6.11", "the four scale configs select the right kernel", t6_11_four_mode_configs },
     { "T6.12", "the checkerboard is anchored to the client origin", t6_12_checkerboard_invariant },
     { "T6.13", "Fit leaves display-background bars", t6_13_fit_bars_visible },
     { "T6.14", "zooming out stops at Fit when clamped", t6_14_zoom_out_clamped_at_fit },
@@ -973,5 +908,6 @@ const Test phase6_tests[] = {
     { "T6.29", "an anchored zoom keeps the media inside the area", t6_29_zoom_keeps_media_inside },
     { "T6.30", "the pan step stays a positive int at the largest zoom", t6_30_pan_step_at_the_rails },
     { "T6.31", "the zoom percentage is exact and bounded", t6_31_zoom_percent_bounded },
+    { "T6.34", "a zoom factor is applied exactly, not as a step", t6_34_zoom_ratio },
     { NULL, NULL, NULL },   /* end of table */
 };

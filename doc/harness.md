@@ -47,7 +47,8 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 | `src/app/tests/test_phase6.c` | Phase 6 (zoom/pan maths, resampling kernels, media background) tests |
 | `src/app/tests/test_phase6_render.c` | Phase 6 (the nearest-first paint, the row-by-row refinement, the destination-cell cache) tests |
 | `src/app/tests/test_phase7.c` | Phase 7 (which controls the bar has, when they are enabled, how they are laid out) tests |
-| `src/app/tests/test_phase7_input.c` | Phase 7 (clicks, the double-click, the band, the seek/volume bars, the play state) tests |
+| `src/app/tests/test_phase7_input.c` | Phase 7 (clicks, the double-click, the band, the seek/volume bars, the play state, the two-finger touchpad maths) tests |
+| `src/app/tests/test_phase7_icons.c` | Phase 7 (the embedded command glyphs: size, ink, blending) tests |
 | `src/app/tests/fixtures.c` | seed-derived media writers + decoder |
 | `src/app/mediatype.c` | header sniff + extension table + config filtering (see `doc/mediatype.md`) |
 | `src/app/loader.h` | the decode interface: `LoadStatus`, entry-point typedefs, `LoaderInfo`, `FrameInfo`, `RasterRequest` (see `doc/loader.md`) |

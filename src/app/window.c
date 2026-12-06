@@ -7,6 +7,7 @@
 #include "ui_bar.h"
 #include "ui_menu.h"
 #include "input.h"
+#include "touchpad.h"
 #include "config.h"
 #include "util.h"
 #include "stubs.h"
@@ -63,6 +64,19 @@ static void note_window_geometry(HWND hwnd)
 
 HWND window_handle(void) { return g_hwnd; }
 
+/* Is the mouse pointer on this window, with nothing stacked on top of it?
+   Self-test mode has no pointer on screen, so it reports true. */
+bool window_pointer_is_over(void)
+{
+    if (!g_hwnd) return false;
+    if (selftest_mode()) return true;
+
+    POINT pt;
+    if (!GetCursorPos(&pt)) return false;
+    HWND top = WindowFromPoint(pt);           /* topmost window at the pointer */
+    return top == g_hwnd || IsChild(g_hwnd, top);
+}
+
 UINT window_dpi(void)
 {
     if (!g_hwnd) return 96;
@@ -78,19 +92,24 @@ void window_get_client_size(int* w, int* h)
     if (h) *h = rc.bottom - rc.top;
 }
 
-void window_monitor_size(int* w, int* h)
+void window_monitor_rect(RECT* out)
 {
+    if (!out) return;
+    *out = (RECT){ 0, 0, 0, 0 };
+
     HMONITOR mon = g_hwnd ? MonitorFromWindow(g_hwnd, MONITOR_DEFAULTTONEAREST)
-                         : MonitorFromPoint((POINT){0, 0}, MONITOR_DEFAULTTONEAREST);
+                          : MonitorFromPoint((POINT){ 0, 0 }, MONITOR_DEFAULTTONEAREST);
     MONITORINFO mi;
     mi.cbSize = sizeof(mi);
-    if (mon && GetMonitorInfoW(mon, &mi)) {
-        if (w) *w = mi.rcMonitor.right - mi.rcMonitor.left;
-        if (h) *h = mi.rcMonitor.bottom - mi.rcMonitor.top;
-    } else {
-        if (w) *w = 0;
-        if (h) *h = 0;
-    }
+    if (mon && GetMonitorInfoW(mon, &mi)) *out = mi.rcMonitor;
+}
+
+void window_monitor_size(int* w, int* h)
+{
+    RECT rc;
+    window_monitor_rect(&rc);
+    if (w) *w = rc.right - rc.left;
+    if (h) *h = rc.bottom - rc.top;
 }
 
 /* Make the *client* area exactly w x h device pixels. The non-client
@@ -255,6 +274,11 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             if (media_poll() || wp != 0) ui_invalidate();
             return 0;
 
+        case WM_INPUT:
+            /* Raw input reports from a precision touchpad. */
+            touchpad_handle_input((HRAWINPUT)lp);
+            return 0;
+
         case WM_KEYDOWN:
             input_handle_key((int)wp);
             return 0;
@@ -360,6 +384,7 @@ bool window_create(void)
     }
 
     dpi = GetDpiForWindow(g_hwnd);
+    if (!selftest_mode() && config()->touchpad_enabled) touchpad_register(g_hwnd);
     ui_bar_create();
     window_set_size(dpi_scale(logical_w, dpi), dpi_scale(logical_h, dpi));
     render_init();

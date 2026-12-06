@@ -18,9 +18,10 @@
 #include <stdlib.h>
 
 /* --------------------------------------------------------------------------
-   Phase 6, compositing: a linear downsample is painted with nearest samples
-   and finished by a row-by-row pass that samples each destination cell once.
-   The cells of a view are cached, so panning costs only the cells that were
+   Phase 6, the resampling kernels and compositing: the kernels are checked
+   pixel by pixel, and a linear downsample is painted with nearest samples and
+   finished by a row-by-row pass that samples each destination cell once. The
+   cells of a view are cached, so panning costs only the cells that were
    off-screen, and a finished picture is published in a single frame.
    -------------------------------------------------------------------------- */
 
@@ -33,6 +34,116 @@ static Frame* downsample_scene(void)
     test_press(CMD_ZOOM_OUT, 3);                /* 32/5 -> 16/5 -> 8/5 -> 4/5 */
     ui_invalidate();
     return f;
+}
+
+/* --------------------------------------------------------- T6.8 nearest upscale */
+
+static void t6_8_upscale_nearest(void)
+{
+    unsigned char src[8] = { 10, 20, 30, 255,  20, 40, 60, 128 };   /* 2x1 */
+    unsigned char dst[16];
+
+    expect(scale_nearest(src, 2, 1, dst, 4, 1), "scale_nearest could not run");
+
+    const int want[4] = { 10, 10, 20, 20 };
+    for (int x = 0; x < 4; ++x)
+        expect(dst[x * 4] == want[x],
+               "nearest upscale of [10,20] gives %d at x=%d, expected %d",
+               dst[x * 4], x, want[x]);
+    expect(dst[3] == 255 && dst[11] == 128, "nearest carries the alpha of the source pixel");
+    expect(dst[8] == 20 && dst[9] == 40 && dst[10] == 60, "nearest copies all three channels");
+}
+
+/* --------------------------------------------------------- T6.9 linear upscale */
+
+static void t6_9_upscale_linear(void)
+{
+    unsigned char src[8] = { 10, 20, 30, 255,  20, 40, 60, 255 };   /* 2x1 */
+    unsigned char dst[16];
+
+    expect(scale_linear(src, 2, 1, dst, 4, 1), "scale_linear could not run");
+
+    const int want[4] = { 10, 15, 20, 20 };
+    for (int x = 0; x < 4; ++x)
+        expect(dst[x * 4] == want[x],
+               "linear upscale of [10,20] gives %d at x=%d, expected %d",
+               dst[x * 4], x, want[x]);
+
+    /* A 2x2 to 4x4 upsample is the same rule on both axes. */
+    unsigned char sq[16] = { 0,0,0,255,   100,0,0,255,
+                             0,100,0,255, 100,100,0,255 };
+    unsigned char out[64];
+    expect(scale_linear(sq, 2, 2, out, 4, 4), "scale_linear could not run on a 2x2");
+
+    /* Dest (1,1) overlaps the source span [0.5,1) on both axes, so it is the
+       average of the four corners with equal weight. */
+    int r = out[((size_t)1 * 4 + 1) * 4];
+    int g = out[((size_t)1 * 4 + 1) * 4 + 1];
+    expect(r == 50 && g == 50, "linear (1,1) is %d,%d; the weighted corners give 50,50", r, g);
+}
+
+/* -------------------------------------------------------- T6.10 area downsample */
+
+static void t6_10_downsample_area(void)
+{
+    unsigned char src[16] = { 10,0,0,255,  20,0,0,255,  30,0,0,255,  40,0,0,255 };  /* 4x1 */
+    unsigned char dst[8];
+
+    /* "linear" is the config's name for the area kernel on a shrinking axis. */
+    expect(scale_linear(src, 4, 1, dst, 2, 1), "area downsample could not run");
+    expect(dst[0] == 15 && dst[4] == 35,
+           "area average of [10,20,30,40] to 2 pixels is %d,%d, expected 15,35",
+           dst[0], dst[4]);
+
+    unsigned char sq[16] = { 1,0,0,255,  2,0,0,255,
+                             3,0,0,255,  4,0,0,255 };
+    unsigned char one[4];
+    expect(scale_area(sq, 2, 2, one, 1, 1), "scale_area could not run");
+    expect(one[0] == 3, "the area average of 1,2,3,4 is %d, expected 3 (2.5 rounded)", one[0]);
+    expect(one[3] == 255, "the alpha is averaged too, not dropped");
+
+    /* Nearest on a shrinking axis picks the source pixel containing the span. */
+    unsigned char nearest_dst[8];
+    expect(scale_nearest(src, 4, 1, nearest_dst, 2, 1), "nearest downsample could not run");
+    expect(nearest_dst[0] == 10 && nearest_dst[4] == 30,
+           "nearest downsample of [10,20,30,40] is %d,%d, expected 10,30",
+           nearest_dst[0], nearest_dst[4]);
+}
+
+/* ------------------------------------------------------ T6.11 the four kernels */
+
+static void t6_11_four_mode_configs(void)
+{
+    const Config* c = config();
+
+    config_set("upscale-image",    "linear");
+    config_set("downscale-image",  "nearest");
+    config_set("upscale-video",    "nearest");
+    config_set("downscale-video",  "linear");
+
+    expect(scale_method_for(c, false, 10, 10, 20, 20) == KERNEL_LINEAR,
+           "an image that grows must use upscale-image (linear)");
+    expect(scale_method_for(c, false, 20, 20, 10, 10) == KERNEL_NEAREST,
+           "an image that shrinks must use downscale-image (nearest)");
+    expect(scale_method_for(c, true, 10, 10, 20, 20) == KERNEL_NEAREST,
+           "a video that grows must use upscale-video (nearest)");
+    expect(scale_method_for(c, true, 20, 20, 10, 10) == KERNEL_LINEAR,
+           "a video that shrinks must use downscale-video (linear)");
+
+    /* One axis grows while the other shrinks: the kernel of the axis that
+       moves is the one that matters. */
+    expect(scale_method_for(c, false, 10, 20, 20, 10) == KERNEL_LINEAR,
+           "a mixed image pair follows the growing axis (upscale-image)");
+    expect(scale_method_for(c, false, 10, 10, 10, 10) == KERNEL_NEAREST,
+           "an unchanged size is copied pixel for pixel");
+    expect(scale_method_for(c, false, 10, 10, 10, 11) == KERNEL_LINEAR,
+           "one axis unchanged and one growing is an upscale (upscale-image), "
+           "not a downsample");
+
+    config_set("upscale-image",    "nearest");
+    config_set("downscale-image",  "linear");
+    expect(scale_method_for(c, false, 10, 10, 20, 20) == KERNEL_NEAREST,
+           "the config is read live, not at load time");
 }
 
 /* --------------------------------- T6.20 nearest first, then the exact average */
@@ -485,6 +596,10 @@ static void t6_33_refine_clipped_to_the_buffer(void)
 }
 
 const Test phase6_render_tests[] = {
+    { "T6.8", "nearest upscale duplicates the source pixels", t6_8_upscale_nearest },
+    { "T6.9", "linear upscale interpolates exactly", t6_9_upscale_linear },
+    { "T6.10", "downsampling averages the overlapped area", t6_10_downsample_area },
+    { "T6.11", "the four scale configs select the right kernel", t6_11_four_mode_configs },
     { "T6.20", "a linear downsample paints nearest first, then refines", t6_20_refine_after_nearest },
     { "T6.21", "input during the refinement restarts it with the new view", t6_21_refine_restart_on_pan },
     { "T6.22", "a large downsample finishes its refinement after the input", t6_22_large_downsample_refines },

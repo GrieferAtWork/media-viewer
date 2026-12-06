@@ -16,7 +16,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | 4.5 | T4.16 – T4.28 | the loader interface: open/load/first/next/seek/raster lifecycle, the thumbnail sink |
 | 5 | T5.1 – T5.13 | asynchronous loading: previews, the "Loading..." overlay, keeping the previous media, cancellation on navigation, reentrancy |
 | 6 | T6.1 – T6.33 | zoom/pan as exact rationals, the resampling kernels, checkerboard, refinement passes, capture/pan behaviour |
-| 7 | T7.1 – T7.36 | the control bar, keyboard/mouse dispatch, the right-click menu and its command glyphs |
+| 7 | T7.1 – T7.44 | the control bar, keyboard/mouse dispatch, the right-click menu and its command glyphs |
 
 ## Phase 0 utility tests in detail
 
@@ -75,6 +75,14 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T7.34 | the 20 logical px glyph of an entry sits in the left margin, vertically centred in its measured size, and the label is painted to its right; the widest entry has the longest label |
 | T7.35 | `ui-font-size` 10 against 28 changes an entry's measured width; the glyph size stays the same |
 | T7.36 | painting every button and menu entry five times and reading every mask leaves the process's GDI object count unchanged |
+| T7.37 | two fingers pan by the average of their pad deltas, scaled by `touchpad-scale-*` and DPI |
+| T7.38 | sub-pixel pad motion accumulates and keeps moving the media |
+| T7.39 | a spread and the matching pinch zoom by the exact distance ratio, not by `zoom-step` |
+| T7.40 | one or three pressed contacts produce no motion |
+| T7.41 | the wheel is ignored while exactly two contacts are pressed |
+| T7.42 | a pinch keeps the fingers' midpoint fixed on the media |
+| T7.43 | the same spread anchored at the pad's left edge pans differently than at its right edge |
+| T7.44 | a burst of packets moves the view several times and paints once |
 
 ## Assertion notes
 

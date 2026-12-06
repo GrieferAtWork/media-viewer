@@ -93,6 +93,9 @@ static const KeyDef g_keys[] = {
     {"preload-prev",          K_BOOL,   "false",   OFF(preload_prev),     0, 0,     false, false, {NULL}, 0},
     {"preload-next",          K_BOOL,   "true",    OFF(preload_next),     0, 0,     false, false, {NULL}, 0},
     {"stream-animations",     K_BOOL,   "true",    OFF(stream_animations),0, 0,     false, false, {NULL}, 0},
+    {"touchpad-enabled",      K_BOOL,   "true",    OFF(touchpad_enabled),   0, 0,     false, false, {NULL}, 0},
+    {"touchpad-scale-x",      K_FLOAT,  "1500",    OFF(touchpad_scale_x),  0.0, 100000.0, true, true, {NULL}, 0},
+    {"touchpad-scale-y",      K_FLOAT,  "1500",    OFF(touchpad_scale_y),  0.0, 100000.0, true, true, {NULL}, 0},
 
     {"key-prev",              K_KEY,    "left",    BIND(CMD_PREV),               0, 0,     false, false, {NULL}, 0},
     {"key-next",              K_KEY,    "right",   BIND(CMD_NEXT),               0, 0,     false, false, {NULL}, 0},

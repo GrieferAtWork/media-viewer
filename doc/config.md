@@ -98,9 +98,14 @@ with a warning.
 | `pan-beyond-edges` | true | bool | reject |
 | `preload-prev` / `preload-next` | false / true | bool | reject |
 | `stream-animations` | true | bool | reject |
+| `touchpad-enabled` | true | bool | reject |
+| `touchpad-scale-x` / `touchpad-scale-y` | 1500 / 1500 | 0.0..100000.0 | clamp |
 | `key-prev`, `key-next`, `key-fullscreen`, `key-exit-fullscreen`, `key-rename`, `key-explorer`, `key-zoom-cycle`, `key-zoom-in`, `key-zoom-out`, `key-pan-up`, `key-pan-left`, `key-pan-down`, `key-pan-right` | left, right, f11, esc, f2, l, o, plus, minus, w, a, s, d | key names | reject |
 
 Sizes are logical (96 dpi) pixels; `dpi_scale()` converts them at use time.
+`touchpad-scale-x`/`touchpad-scale-y` are the exception: they are DPI-adjusted
+screen pixels a full side-to-side sweep of the touchpad pans
+(`touchpad_motion.c` multiplies by `dpi / 96` directly).
 
 `control-bar-visibility` is applied by `ui_bar.c`: `never` hides the bar,
 `always` shows it, and the default `video+animation` shows it only for animated

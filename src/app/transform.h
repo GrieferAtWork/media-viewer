@@ -42,6 +42,9 @@ void transform_cycle_mode(void);       /* fit -> fill -> 100% -> fit */
 void transform_zoom_in(void);
 void transform_zoom_out(void);
 void transform_zoom_about(int anchor_x, int anchor_y, int direction);
+void transform_zoom_ratio(long long num, long long den); /* zoom *= num/den, centre-held */
+void transform_zoom_ratio_about(int anchor_x, int anchor_y, long long num, long long den);
+                                          /* same factor, held about a client-area point */
 void transform_pan(int dx, int dy);    /* screen pixels */
 
 /* How far one pan key press moves the media at the current zoom. */
