@@ -34,7 +34,7 @@ static const int kProbe[20][2] = {
 
 static void expect_decoded(const char* fixture)
 {
-    expect(media_has_pixels(render_media()), "%s did not decode: %s", fixture, media_error_text(render_media()));
+    expect(media_has_pixels(render_media(window_render())), "%s did not decode: %s", fixture, media_error_text(render_media(window_render())));
 }
 
 /* Golden check: size, RGBA shape and 20 exact probe pixels. `block` > 0 means
@@ -44,9 +44,9 @@ static void expect_decoded(const char* fixture)
 static void expect_golden_pixels(const char* fixture, unsigned int seed,
                                  int w, int h, int block, int tolerance)
 {
-    const Image* im = test_media_image(render_media());
+    const Image* im = test_media_image(render_media(window_render()));
     expect_decoded(fixture);
-    if (!media_has_pixels(render_media())) return;
+    if (!media_has_pixels(render_media(window_render()))) return;
 
     expect(im->w == w && im->h == h, "decoded %dx%d, the fixture is %dx%d",
            im->w, im->h, w, h);
@@ -103,7 +103,7 @@ static void expect_flat_blocks(const Image* im, int block)
 static void expect_screen_matches_image(const Frame* f, const Image* im)
 {
     int x0, y0, x1, y1;
-    test_media_display_rect(render_media(), &x0, &y0, &x1, &y1);
+    test_media_display_rect(render_media(window_render()), &x0, &y0, &x1, &y1);
     expect(x1 > x0 && y1 > y0, "no part of the %dx%d image is visible", im->w, im->h);
     if (x1 <= x0 || y1 <= y0) return;
 
@@ -140,10 +140,10 @@ static void expect_display_background(const Frame* f, int x0, int y0, int x1, in
 static void t4_1_bmp_decodes_pixel_exact(void)
 {
     Frame* f = test_scene("seed8.bmp", 640, 480);
-    const Image* im = test_media_image(render_media());
+    const Image* im = test_media_image(render_media(window_render()));
 
-    expect(test_media_format(render_media()) == FMT_BMP, "the bmp fixture was identified as %s",
-           mediatype_format_name(test_media_format(render_media())));
+    expect(test_media_format(render_media(window_render())) == FMT_BMP, "the bmp fixture was identified as %s",
+           mediatype_format_name(test_media_format(render_media(window_render()))));
     expect_golden_pixels("seed8.bmp", 1, 8, 8, 0, 0);
     expect_screen_matches_image(f, im);
 
@@ -158,10 +158,10 @@ static void t4_1_bmp_decodes_pixel_exact(void)
 static void t4_2_jpeg_macroblocks_survive(void)
 {
     Frame* f = test_scene("blocks32.jpg", 640, 480);
-    const Image* im = test_media_image(render_media());
+    const Image* im = test_media_image(render_media(window_render()));
 
-    expect(test_media_format(render_media()) == FMT_JPG, "the jpg fixture was identified as %s",
-           mediatype_format_name(test_media_format(render_media())));
+    expect(test_media_format(render_media(window_render())) == FMT_JPG, "the jpg fixture was identified as %s",
+           mediatype_format_name(test_media_format(render_media(window_render()))));
     /* Quality 100 leaves a flat block at most one LSB off its source colour;
        the macroblock structure is still exact. */
     expect_golden_pixels("blocks32.jpg", 2, 32, 32, 8, 1);
@@ -174,10 +174,10 @@ static void t4_2_jpeg_macroblocks_survive(void)
 static void t4_3_png_decodes_pixel_exact(void)
 {
     Frame* f = test_scene("seed64.png", 640, 480);
-    const Image* im = test_media_image(render_media());
+    const Image* im = test_media_image(render_media(window_render()));
 
-    expect(test_media_format(render_media()) == FMT_PNG, "the png fixture was identified as %s",
-           mediatype_format_name(test_media_format(render_media())));
+    expect(test_media_format(render_media(window_render())) == FMT_PNG, "the png fixture was identified as %s",
+           mediatype_format_name(test_media_format(render_media(window_render()))));
     expect_golden_pixels("seed64.png", 7, 64, 64, 0, 0);
     expect_screen_matches_image(f, im);
 
@@ -187,10 +187,10 @@ static void t4_3_png_decodes_pixel_exact(void)
 static void t4_4_tga_decodes_pixel_exact(void)
 {
     Frame* f = test_scene("seed8.tga", 640, 480);
-    const Image* im = test_media_image(render_media());
+    const Image* im = test_media_image(render_media(window_render()));
 
-    expect(test_media_format(render_media()) == FMT_TGA, "the tga fixture was identified as %s",
-           mediatype_format_name(test_media_format(render_media())));
+    expect(test_media_format(render_media(window_render())) == FMT_TGA, "the tga fixture was identified as %s",
+           mediatype_format_name(test_media_format(render_media(window_render()))));
     expect_golden_pixels("seed8.tga", 1, 8, 8, 0, 0);
     expect_screen_matches_image(f, im);
 
@@ -200,10 +200,10 @@ static void t4_4_tga_decodes_pixel_exact(void)
 static void t4_5_ppm_decodes_pixel_exact(void)
 {
     Frame* f = test_scene("seed8.ppm", 640, 480);
-    const Image* im = test_media_image(render_media());
+    const Image* im = test_media_image(render_media(window_render()));
 
-    expect(test_media_format(render_media()) == FMT_PPM, "the ppm fixture was identified as %s",
-           mediatype_format_name(test_media_format(render_media())));
+    expect(test_media_format(render_media(window_render())) == FMT_PPM, "the ppm fixture was identified as %s",
+           mediatype_format_name(test_media_format(render_media(window_render()))));
     expect_golden_pixels("seed8.ppm", 1, 8, 8, 0, 0);
     expect_screen_matches_image(f, im);
 
@@ -214,12 +214,12 @@ static void t4_5_ppm_decodes_pixel_exact(void)
 static void t4_6_pgm_decodes_as_gray(void)
 {
     Frame* f = test_scene("seed8.pgm", 640, 480);
-    const Image* im = test_media_image(render_media());
+    const Image* im = test_media_image(render_media(window_render()));
 
-    expect(test_media_format(render_media()) == FMT_PGM, "the pgm fixture was identified as %s",
-           mediatype_format_name(test_media_format(render_media())));
+    expect(test_media_format(render_media(window_render())) == FMT_PGM, "the pgm fixture was identified as %s",
+           mediatype_format_name(test_media_format(render_media(window_render()))));
     expect_decoded("seed8.pgm");
-    if (!media_has_pixels(render_media())) { test_close_scene(f); return; }
+    if (!media_has_pixels(render_media(window_render()))) { test_close_scene(f); return; }
 
     expect(im->w == 8 && im->h == 8, "decoded %dx%d, the fixture is 8x8", im->w, im->h);
     expect(image_byte_count(im) == 8 * 8 * 4,
@@ -251,10 +251,10 @@ static void t4_7_grayscale_png_expands(void)
     /* libpng's grayscale PNG: the expand + gray-to-rgb transforms must produce
        three identical channels with a full alpha. */
     Frame* f = test_scene("gray8.png", 640, 480);
-    const Image* im = test_media_image(render_media());
+    const Image* im = test_media_image(render_media(window_render()));
     expect_decoded("gray8.png");
 
-    if (media_has_pixels(render_media())) {
+    if (media_has_pixels(render_media(window_render()))) {
         expect(image_byte_count(im) == 8 * 8 * 4,
                "the grayscale png came back with %zu bytes, not an 8x8 RGBA buffer",
                image_byte_count(im));
@@ -281,10 +281,10 @@ static void t4_7_grayscale_png_expands(void)
 static void t4_8_alpha_survives_decode(void)
 {
     Frame* f = test_scene("alpha8.png", 640, 480);
-    const Image* im = test_media_image(render_media());
+    const Image* im = test_media_image(render_media(window_render()));
     expect_decoded("alpha8.png");
 
-    if (media_has_pixels(render_media())) {
+    if (media_has_pixels(render_media(window_render()))) {
         int opaque = 0;
         for (int i = 0; i < 20; ++i) {
             int x = kProbe[i][0] * 7 / 7;
@@ -308,9 +308,9 @@ static void t4_8_alpha_survives_decode(void)
            alpha a shows (rgb*a + bg*(255-a) + 127)/255. */
         config_set("media-background-mode", "solid");
         test_config_set_colour("media-background", 200, 100, 50);
-        ui_invalidate();
+        ui_invalidate(window_render());
         test_frame_free(f);
-        f = test_frame_capture();
+        f = test_frame_capture(window_render());
 
         for (int i = 0; i < 8; ++i) {
             int x = kProbe[i][0];
@@ -327,7 +327,7 @@ static void t4_8_alpha_survives_decode(void)
             int sb = (eb * ea + bb * inv + 127) / 255;
 
             int origin_x, origin_y, unused;
-            test_media_display_rect(render_media(), &origin_x, &origin_y, &unused, &unused);
+            test_media_display_rect(render_media(window_render()), &origin_x, &origin_y, &unused, &unused);
 
             int r, g, b, a;
             expect(test_frame_px(f, origin_x + x, origin_y + y, &r, &g, &b, &a),
@@ -348,10 +348,10 @@ static void t4_8_alpha_survives_decode(void)
 static void t4_9_16bit_samples_round(void)
 {
     Frame* f = test_scene("sample16.png", 640, 480);
-    const Image* im = test_media_image(render_media());
+    const Image* im = test_media_image(render_media(window_render()));
     expect_decoded("sample16.png");
 
-    if (media_has_pixels(render_media())) {
+    if (media_has_pixels(render_media(window_render()))) {
         expect(im->w == 8 && im->h == 8, "decoded %dx%d, the fixture is 8x8", im->w, im->h);
 
         int truncation_matches = 0;
@@ -391,12 +391,12 @@ static void t4_10_psd_three_planes(void)
     /* doc/media-fixtures.md describes this fixture: 12x9, three uncompressed
        8-bit planes (R, G, B), no alpha channel. */
     Frame* f = test_scene("sample.psd", 640, 480);
-    const Image* im = test_media_image(render_media());
+    const Image* im = test_media_image(render_media(window_render()));
     expect_decoded("sample.psd");
 
-    if (media_has_pixels(render_media())) {
-        expect(test_media_format(render_media()) == FMT_PSD, "the psd fixture was identified as %s",
-               mediatype_format_name(test_media_format(render_media())));
+    if (media_has_pixels(render_media(window_render()))) {
+        expect(test_media_format(render_media(window_render())) == FMT_PSD, "the psd fixture was identified as %s",
+               mediatype_format_name(test_media_format(render_media(window_render()))));
         expect_golden_pixels("sample.psd", 6, 12, 9, 0, 0);
 
         for (int i = 0; i < 20; ++i) {
@@ -417,12 +417,12 @@ static void t4_10_psd_three_planes(void)
 static void t4_11_corrupt_file_reports_library_message(void)
 {
     Frame* f = test_scene("truncated.png", 640, 480);
-    const char* err = media_error_text(render_media());
+    const char* err = media_error_text(render_media(window_render()));
 
-    expect(!media_has_pixels(render_media()), "a truncated png decoded into pixels");
+    expect(!media_has_pixels(render_media(window_render())), "a truncated png decoded into pixels");
     expect(err && err[0], "the error view has no technical message");
-    expect(test_media_format(render_media()) == FMT_PNG, "a truncated png is reported as %s",
-           mediatype_format_name(test_media_format(render_media())));
+    expect(test_media_format(render_media(window_render())) == FMT_PNG, "a truncated png is reported as %s",
+           mediatype_format_name(test_media_format(render_media(window_render()))));
 
     /* The message is the library's own: libpng reads the header, then fails in
        the image data with "Read Error". */
@@ -438,18 +438,18 @@ static void t4_11_corrupt_file_reports_library_message(void)
     int rows = test_ink_extent(f, 0, f->h, &left, &right);
     expect(rows >= 0 && right > left, "the error text is not drawn (ink columns %d..%d)", left, right);
 
-    expect(test_media_open_button(media_overlay(render_media())) != NULL, "the error view has no Open Externally control");
-    expect(test_ui_control_is_shown(test_media_open_button(media_overlay(render_media()))), "the Open Externally control is hidden for a failed load");
+    expect(test_media_open_button(media_overlay(render_media(window_render()))) != NULL, "the error view has no Open Externally control");
+    expect(test_ui_control_is_shown(test_media_open_button(media_overlay(render_media(window_render())))), "the Open Externally control is hidden for a failed load");
 
     test_close_scene(f);
 
     /* The same path carries stb's reason for a file it cannot parse. */
     {
         char* p = fixture_path("truncated_bmp.bmp");
-        render_load(p);
+        render_load(window_render(), p);
         free(p);
-        err = media_error_text(render_media());
-        expect(!media_has_pixels(render_media()), "a 3-byte bmp decoded into pixels");
+        err = media_error_text(render_media(window_render()));
+        expect(!media_has_pixels(render_media(window_render())), "a 3-byte bmp decoded into pixels");
         expect(err && strstr(err, "stb") != NULL,
                "the bmp error does not name the library: \"%s\"", err ? err : "(empty)");
         expect(err && strstr(err, "unknown image type") != NULL,
@@ -458,12 +458,12 @@ static void t4_11_corrupt_file_reports_library_message(void)
 
     {
         char* p = fixture_path("truncated.jpg");
-        render_load(p);
+        render_load(window_render(), p);
         free(p);
-        err = media_error_text(render_media());
-        expect(!media_has_pixels(render_media()), "a truncated jpeg decoded into pixels");
-        expect(test_media_format(render_media()) == FMT_JPG, "a truncated jpeg is reported as %s",
-               mediatype_format_name(test_media_format(render_media())));
+        err = media_error_text(render_media(window_render()));
+        expect(!media_has_pixels(render_media(window_render())), "a truncated jpeg decoded into pixels");
+        expect(test_media_format(render_media(window_render())) == FMT_JPG, "a truncated jpeg is reported as %s",
+               mediatype_format_name(test_media_format(render_media(window_render()))));
         /* libjpeg reads the header, runs out of scan data, and names itself. */
         expect(err && strstr(err, "libjpeg") != NULL,
                "the jpeg error does not name the library: \"%s\"", err ? err : "(empty)");
@@ -473,10 +473,10 @@ static void t4_11_corrupt_file_reports_library_message(void)
 
     {
         char* p = fixture_path("header_only.jpg");
-        render_load(p);
+        render_load(window_render(), p);
         free(p);
-        err = media_error_text(render_media());
-        expect(!media_has_pixels(render_media()), "a header-only jpeg decoded into pixels");
+        err = media_error_text(render_media(window_render()));
+        expect(!media_has_pixels(render_media(window_render())), "a header-only jpeg decoded into pixels");
         expect(err && strstr(err, "libjpeg could not read the header") != NULL,
                "the header-only jpeg is not reported as a header failure: \"%s\"",
                err ? err : "(empty)");
@@ -484,10 +484,10 @@ static void t4_11_corrupt_file_reports_library_message(void)
 
     {
         char* p = fixture_path("empty.png");
-        render_load(p);
+        render_load(window_render(), p);
         free(p);
-        err = media_error_text(render_media());
-        expect(!media_has_pixels(render_media()), "a 0-byte png decoded into pixels");
+        err = media_error_text(render_media(window_render()));
+        expect(!media_has_pixels(render_media(window_render())), "a 0-byte png decoded into pixels");
         expect(err && err[0], "an empty file produces no error text");
     }
 }
@@ -497,10 +497,10 @@ static void t4_11_corrupt_file_reports_library_message(void)
 static void t4_12_extreme_sizes_decode(void)
 {
     Frame* f = test_scene("dot.png", 640, 480);
-    const Image* im = test_media_image(render_media());
+    const Image* im = test_media_image(render_media(window_render()));
     expect_decoded("dot.png");
 
-    if (media_has_pixels(render_media())) {
+    if (media_has_pixels(render_media(window_render()))) {
         expect(im->w == 1 && im->h == 1, "the 1x1 fixture decoded as %dx%d", im->w, im->h);
         expect(image_byte_count(im) == 4, "a 1x1 image holds %zu bytes, not 4",
                image_byte_count(im));
@@ -519,10 +519,10 @@ static void t4_12_extreme_sizes_decode(void)
     /* 8000x2000 is not a limit anywhere: the buffer is w*h*4 bytes on the heap,
        and only the part that fits on screen is composited. */
     f = test_scene("huge.ppm", 640, 480);
-    const Image* big = test_media_image(render_media());
+    const Image* big = test_media_image(render_media(window_render()));
     expect_decoded("huge.ppm");
 
-    if (media_has_pixels(render_media())) {
+    if (media_has_pixels(render_media(window_render()))) {
         expect(big->w == 8000 && big->h == 2000, "the 8000x2000 fixture decoded as %dx%d",
                big->w, big->h);
         expect(image_byte_count(big) == (size_t)8000 * 2000 * 4,
@@ -530,7 +530,7 @@ static void t4_12_extreme_sizes_decode(void)
                image_byte_count(big), (size_t)8000 * 2000 * 4);
 
         int x0, y0, x1, y1;
-        test_media_display_rect(render_media(), &x0, &y0, &x1, &y1);
+        test_media_display_rect(render_media(window_render()), &x0, &y0, &x1, &y1);
         expect(x1 - x0 == f->w && y1 - y0 == f->h,
                "only %dx%d of the client area shows the oversized image", x1 - x0, y1 - y0);
 
@@ -557,7 +557,7 @@ static void t4_13_open_externally_control(void)
     Frame* f = test_scene("truncated.png", 640, 480);
     char* path = fixture_path("truncated.png");
 
-    expect(test_ui_click_button(test_media_open_button(media_overlay(render_media()))), "the Open Externally control could not be clicked");
+    expect(test_ui_click_button(test_media_open_button(media_overlay(render_media(window_render())))), "the Open Externally control could not be clicked");
 
     const char* opened = test_last_open();
     expect(opened && strcmp(opened, path) == 0,
@@ -567,11 +567,11 @@ static void t4_13_open_externally_control(void)
 
     /* A decoded image has nothing to open: the control is not shown, and a
        hidden control cannot be clicked. */
-    test_media_clear(render_media());
+    test_media_clear(render_media(window_render()));
     Frame* good = test_scene("seed8.png", 640, 480);
-    expect(!test_ui_control_is_shown(test_media_open_button(media_overlay(render_media()))),
+    expect(!test_ui_control_is_shown(test_media_open_button(media_overlay(render_media(window_render())))),
            "the Open Externally control is shown for a media item that decoded");
-    expect(!test_ui_click_button(test_media_open_button(media_overlay(render_media()))), "a hidden control can still be clicked");
+    expect(!test_ui_click_button(test_media_open_button(media_overlay(render_media(window_render())))), "a hidden control can still be clicked");
     expect(strcmp(test_last_open(), path) == 0, "clicking a hidden control opened something");
 
     free(path);
@@ -590,11 +590,11 @@ static void t4_14_stills_decode_without_a_dll(void)
 
     for (int i = 0; i < (int)(sizeof(stills) / sizeof(stills[0])); ++i) {
         char* path = fixture_path(stills[i]);
-        expect(render_load(path), "%s failed to decode: %s", stills[i],
-               media_error_text(render_media()));
+        expect(render_load(window_render(), path), "%s failed to decode: %s", stills[i],
+               media_error_text(render_media(window_render())));
         free(path);
     }
-    test_media_clear(render_media());
+    test_media_clear(render_media(window_render()));
 
     expect(GetModuleHandleW(L"avcodec-63.dll") == NULL, "avcodec was loaded while decoding still images");
     expect(GetModuleHandleW(L"avformat-63.dll") == NULL, "avformat was loaded while decoding still images");
@@ -636,13 +636,13 @@ static void t4_15_error_text_stays_inside_the_media_area(void)
 static void t4_25_grayscale_jpeg_expands_to_gray(void)
 {
     char* path = fixture_path("gray_blocks32.jpg");
-    render_load(path);
+    render_load(window_render(), path);
     free(path);
 
     expect_decoded("gray_blocks32.jpg");
-    if (!media_has_pixels(render_media())) return;
+    if (!media_has_pixels(render_media(window_render()))) return;
 
-    const Image* im = test_media_image(render_media());
+    const Image* im = test_media_image(render_media(window_render()));
     expect(im->w == 32 && im->h == 32, "the grayscale JPEG decoded as %dx%d",
            im->w, im->h);
 
@@ -669,13 +669,13 @@ static void t4_25_grayscale_jpeg_expands_to_gray(void)
 static void t4_26_cmyk_jpeg_applies_its_key(void)
 {
     char* path = fixture_path("cmyk_blocks32.jpg");
-    render_load(path);
+    render_load(window_render(), path);
     free(path);
 
     expect_decoded("cmyk_blocks32.jpg");
-    if (!media_has_pixels(render_media())) return;
+    if (!media_has_pixels(render_media(window_render()))) return;
 
-    const Image* im = test_media_image(render_media());
+    const Image* im = test_media_image(render_media(window_render()));
     expect(im->w == 32 && im->h == 32, "the CMYK JPEG decoded as %dx%d", im->w, im->h);
 
     for (int i = 0; i < 20; ++i) {
@@ -716,9 +716,9 @@ static void t4_29_non_ascii_name_decodes(void)
            "could not write the unicode-named fixture: %s", util_last_error());
     free(bytes); free(seed);
 
-    expect(render_load(path), "the unicode-named PNG did not decode: %s",
-           media_error_text(render_media()));
-    const Image* im = test_media_image(render_media());
+    expect(render_load(window_render(), path), "the unicode-named PNG did not decode: %s",
+           media_error_text(render_media(window_render())));
+    const Image* im = test_media_image(render_media(window_render()));
     expect(im != NULL && im->w == 8 && im->h == 8, "the unicode-named PNG decoded as %dx%d",
            im ? im->w : 0, im ? im->h : 0);
     if (im) {

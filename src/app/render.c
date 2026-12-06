@@ -27,10 +27,12 @@
    render_stage() composes it; render_commit() copies the viewport to the window
    with one BitBlt, which is the only place the window's pixels change.
 
-   This module owns the window's display pipeline: one MediaSplit, holding the unit
-   the cursor is on and, per pane, the media object of the unit that pane's side
-   replaced. A pane is painted by its own side as soon as that side has something
-   to show, and by the backdrop while it does not.
+   A pipeline is an instance: render_init() builds its buffers for the window it
+   belongs to and render_fini() releases them. Each instance owns its display
+   pipeline: one MediaSplit, holding the unit the cursor is on and, per pane, the
+   media object of the unit that pane's side replaced. A pane is painted by its
+   own side as soon as that side has something to show, and by the backdrop while
+   it does not.
 
    Every dirty pixel is written once per stage: the control-bar band takes the
    bar colour, and the media pipeline paints everything above it - the display
@@ -44,83 +46,60 @@
    media and its background meet in one pass without a channel shuffle.
    -------------------------------------------------------------------------- */
 
-/* Device px of scene the world DIB keeps around the viewport. */
-#define PAN_MARGIN 256
+/* The split this pipeline composes: NULL until the first item is shown. */
+static MediaSplit* pipeline_of(Render* r) { return r->_pipeline_up ? &r->_pipeline : NULL; }
 
-static HBITMAP        g_dib   = NULL;
-static unsigned char* g_bits  = NULL;         /* the world scene, BGRA       */
-static HDC            g_dc    = NULL;
-
-static int            g_buf_w       = 0;      /* the viewport: the client area */
-static int            g_buf_h       = 0;
-static int            g_world_w     = 0;
-static int            g_world_h     = 0;
-static int            g_view_x      = 0;      /* viewport origin inside the world */
-static int            g_view_y      = 0;
-static bool           g_pending     = false;  /* a staged scene awaits commit    */
-
-static long long      g_composite_count = 0;
-static long long      g_commit_count    = 0;
-static long long      g_blit_count      = 0;
-static long long      g_refine_rows     = 0;
-static long long      g_refine_cells    = 0;
-static long long      g_refine_aborts   = 0;
-
-static HFONT          g_font      = NULL;
-static int            g_font_size = 0;        /* device px the font was built for */
-static char*          g_font_name = NULL;     /* name the current g_font came from */
-
-static char*          g_status    = NULL;     /* heap allocated, no fixed length */
-
-/* The display pipeline of this window: its storage lives here, split.c owns its
-   state. It holds the unit the cursor is on and, per pane, the media object of the
-   unit that pane's side replaced. */
-static MediaSplit g_pipeline;              /* the window's pipeline           */
-static bool       g_pipeline_up;           /* split_init ran on g_pipeline    */
-
-static MediaSplit* pipeline(void) { return g_pipeline_up ? &g_pipeline : NULL; }
-
-/* The title bar names the media the pipeline is on by its basename: the file of the
-   media pane - the item itself, or the media it is paired with. Media objects never
-   write it, so a backdrop retired by a navigation cannot blank it. An empty pipeline
-   carries the message the empty media area shows. */
-static void note_window_title(void)
+/* The viewport's first pixel inside the world buffer. */
+static unsigned char* view_bits(const Render* r)
 {
-    MediaSplit* p = pipeline();
+    return r->_scene_bits + (size_t)r->_viewport_y * (size_t)r->_world_width * 4
+                         + (size_t)r->_viewport_x * 4;
+}
+
+/* The title bar names the media the pipeline is on by its basename: the file of
+   the media pane - the item itself, or the media it is paired with. Media objects
+   never write it, so a backdrop retired by a navigation cannot blank it. An empty
+   pipeline carries the message the empty media area shows. */
+static void note_window_title(Render* r)
+{
+    MediaSplit* p = pipeline_of(r);
     const char* media = p ? split_side_a_path(p) : NULL;
     window_set_title(media && media[0] ? path_basename(media) : NO_MEDIA_MESSAGE);
 }
 
-Media* render_media(void) { return split_shown_a(pipeline()); }
+Media* render_media(Render* r) { return split_shown_a(pipeline_of(r)); }
 
-MediaSplit* render_split(void) { return pipeline(); }
+MediaSplit* render_split(Render* r) { return pipeline_of(r); }
 
 /* The text pane currently on screen. */
-TextView* render_textview(void) { return media_textview(split_shown_pane(pipeline())); }
+TextView* render_textview(Render* r) { return media_textview(split_shown_pane(pipeline_of(r))); }
 
 /* The unit under the cursor can appear at any pass: the view order fills in
    lazily, so a pair only becomes a unit once both of its entries are in it. */
-bool render_poll(void) { return split_poll(pipeline()); }
+bool render_poll(Render* r) { return split_poll(pipeline_of(r)); }
 
 /* Every decode the pipeline holds is at rest. */
-bool test_render_wait_idle(int timeout_ms) { return test_split_wait_idle(pipeline(), timeout_ms); }
+bool test_render_wait_idle(Render* r, int timeout_ms)
+{
+    return test_split_wait_idle(pipeline_of(r), timeout_ms);
+}
 
 /* Put the view-order entry `path` on the pipeline: the media objects of its unit
    decode on their own loader threads, and the sides of the unit it replaces keep
    painting their panes until the new ones have something to show. */
-void render_show(const char* path)
+void render_show(Render* r, const char* path)
 {
     if (!path || !path[0]) return;
 
-    if (!g_pipeline_up) {
-        if (!split_init(&g_pipeline, window_handle(), window_view_order())) {
-            render_set_status_text(util_last_error());
+    if (!r->_pipeline_up) {
+        if (!split_init(&r->_pipeline, window_handle(), window_view_order())) {
+            render_set_status_text(r, util_last_error());
             return;
         }
-        g_pipeline_up = true;
+        r->_pipeline_up = true;
     }
-    split_show(&g_pipeline, path);
-    note_window_title();
+    split_show(&r->_pipeline, path);
+    note_window_title(r);
 }
 
 /* Step along the view-order. A navigation puts a different unit on the pipeline:
@@ -129,15 +108,15 @@ void render_show(const char* path)
 
    A unit is stepped over as a whole: landing on the .txt beside the media means
    the step continues to the entry beyond it. */
-static const char* step_unit(int delta)
+static const char* step_unit(Render* r, int delta)
 {
     ViewOrder* order = window_view_order();
     int start = test_vo_index(order);
     const char* path = vo_move(order, delta);
 
-    if (path && split_item_in_unit(pipeline(), path)) {
+    if (path && split_item_in_unit(pipeline_of(r), path)) {
         const char* beyond = vo_move(order, delta);
-        if (beyond && !split_item_in_unit(pipeline(), beyond)) return beyond;
+        if (beyond && !split_item_in_unit(pipeline_of(r), beyond)) return beyond;
 
         /* Nothing beyond this unit: the cursor goes back where it started. */
         vo_set_index(order, start);
@@ -146,36 +125,37 @@ static const char* step_unit(int delta)
     return path;
 }
 
-void render_go_prev(void) { const char* path = step_unit(-1); if (path) render_show(path); }
-void render_go_next(void) { const char* path = step_unit(+1); if (path) render_show(path); }
+void render_go_prev(Render* r) { const char* path = step_unit(r, -1); if (path) render_show(r, path); }
+void render_go_next(Render* r) { const char* path = step_unit(r, +1); if (path) render_show(r, path); }
 
 /* A synchronous display for the self-test suite: the pipeline comes up, its
    decodes are waited for, and their stages are applied before the call returns. */
-bool render_load(const char* path)
+bool render_load(Render* r, const char* path)
 {
     if (!path || !path[0]) return false;
 
-    render_show(path);
-    test_split_wait_loaded(pipeline());
+    render_show(r, path);
+    test_split_wait_loaded(pipeline_of(r));
 
-    Media* pane = render_media();
+    Media* pane = render_media(r);
     return media_has_pixels(pane) || media_is_vector(pane) || media_kind(pane) == KIND_TEXT;
 }
 
 /* Nothing is displayed: no pipeline, no item, no pane. */
-void render_clear_display(void)
+void render_clear_display(Render* r)
 {
-    split_fini(&g_pipeline); g_pipeline_up = false;
-    note_window_title();
+    split_fini(&r->_pipeline);
+    r->_pipeline_up = false;
+    note_window_title(r);
 }
 
-static HBITMAP make_dib(HDC ref_dc, unsigned char** out_bits)
+static HBITMAP make_dib(HDC ref_dc, int w, int h, unsigned char** out_bits)
 {
     BITMAPINFO bmi;
     memset(&bmi, 0, sizeof(bmi));
     bmi.bmiHeader.biSize        = sizeof(BITMAPINFOHEADER);
-    bmi.bmiHeader.biWidth       = g_world_w;
-    bmi.bmiHeader.biHeight      = -g_world_h;   /* top-down */
+    bmi.bmiHeader.biWidth       = w;
+    bmi.bmiHeader.biHeight      = -h;           /* top-down */
     bmi.bmiHeader.biPlanes      = 1;
     bmi.bmiHeader.biBitCount    = 32;
     bmi.bmiHeader.biCompression = BI_RGB;
@@ -183,49 +163,48 @@ static HBITMAP make_dib(HDC ref_dc, unsigned char** out_bits)
     return CreateDIBSection(ref_dc, &bmi, DIB_RGB_COLORS, (void**)out_bits, NULL, 0);
 }
 
-static void destroy_buffer(void)
+static void destroy_buffer(Render* r)
 {
-    if (g_dc)  { DeleteDC(g_dc);       g_dc  = NULL; }
-    if (g_dib) { DeleteObject(g_dib);  g_dib = NULL; }
-    g_bits    = NULL;
-    g_buf_w   = g_buf_h = 0;
-    g_world_w = g_world_h = 0;
-    g_view_x  = g_view_y = 0;
-    g_pending = false;
+    if (r->_scene_dc)     { DeleteDC(r->_scene_dc);         r->_scene_dc     = NULL; }
+    if (r->_scene_bitmap) { DeleteObject(r->_scene_bitmap); r->_scene_bitmap = NULL; }
+    r->_scene_bits        = NULL;
+    r->_viewport_width = r->_viewport_height = 0;
+    r->_world_width    = r->_world_height    = 0;
+    r->_viewport_x     = r->_viewport_y      = 0;
+    r->_scene_pending  = false;
 }
 
 /* A new buffer holds no composited scene. */
-static void reset_scenes(void) { split_reset_scenes(pipeline()); }
+static void reset_scenes(Render* r) { split_reset_scenes(pipeline_of(r)); }
 
-static bool create_buffer(int w, int h)
+static bool create_buffer(Render* r, int w, int h)
 {
     if (w <= 0 || h <= 0) return false;
 
     HWND hwnd = window_handle();
     HDC  ref  = GetDC(hwnd);
 
-    g_buf_w   = w;
-    g_buf_h   = h;
-    g_world_w = w + 2 * PAN_MARGIN;
-    g_world_h = h + 2 * PAN_MARGIN;
-    g_view_x  = g_view_y = PAN_MARGIN;
+    r->_viewport_width  = w;
+    r->_viewport_height = h;
+    r->_world_width     = w + 2 * PAN_MARGIN;
+    r->_world_height    = h + 2 * PAN_MARGIN;
+    r->_viewport_x      = r->_viewport_y = PAN_MARGIN;
 
-    /* A new buffer holds no composited scene. */
-    reset_scenes();
+    reset_scenes(r);
 
-    g_dib = make_dib(ref, &g_bits);
+    r->_scene_bitmap = make_dib(ref, r->_world_width, r->_world_height, &r->_scene_bits);
 
     /* The compatible DC must be created before the reference DC is released:
        a DC built from a released handle is invalid and silently breaks GDI
        text calls (GetTextExtentPoint32W returns 0). */
-    g_dc = CreateCompatibleDC(ref);
-    if (g_dib && g_dc) SelectObject(g_dc, g_dib);
+    r->_scene_dc = CreateCompatibleDC(ref);
+    if (r->_scene_bitmap && r->_scene_dc) SelectObject(r->_scene_dc, r->_scene_bitmap);
 
     ReleaseDC(hwnd, ref);
 
-    if (!g_bits || !g_dc) {
+    if (!r->_scene_bits || !r->_scene_dc) {
         util_set_error("could not allocate the %dx%d render buffer", w, h);
-        destroy_buffer();
+        destroy_buffer(r);
         return false;
     }
     return true;
@@ -233,120 +212,120 @@ static bool create_buffer(int w, int h)
 
 /* Font heights are logical pixels scaled by the window's DPI; the font is
    rebuilt whenever the configured face, size or the DPI changes. */
-static HFONT ensure_font(void)
+static HFONT ensure_font(Render* r)
 {
     const Config* c = config();
     int size = dpi_scale(c->font_size, window_dpi());
     const char* name = c->font_name ? c->font_name : "Consolas";
 
-    if (g_font && g_font_size == size && g_font_name && strcmp(g_font_name, name) == 0)
-        return g_font;
+    if (r->_text_font && r->_text_font_size == size && r->_text_font_name &&
+        strcmp(r->_text_font_name, name) == 0)
+        return r->_text_font;
 
-    if (g_font) DeleteObject(g_font);
+    if (r->_text_font) DeleteObject(r->_text_font);
 
     wchar_t* wide = wide_from_utf8(name);
-    g_font = CreateFontW(-size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                         wide ? wide : L"Consolas");
+    r->_text_font = CreateFontW(-size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                                wide ? wide : L"Consolas");
     free(wide);
 
-    if (!g_font)
-        g_font = CreateFontW(-size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"Courier New");
+    if (!r->_text_font)
+        r->_text_font = CreateFontW(-size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"Courier New");
 
-    g_font_size = size;
-    free(g_font_name);
-    g_font_name = heap_strdup(name);
-    return g_font;
+    r->_text_font_size = size;
+    free(r->_text_font_name);
+    r->_text_font_name = heap_strdup(name);
+    return r->_text_font;
 }
 
 /* The text font every module that draws into the stage uses: config font, DPI
    scaled. render_set_status_text and the media error view share it. */
-HFONT render_text_font(void)
+HFONT render_text_font(Render* r)
 {
-    return ensure_font();
+    return ensure_font(r);
 }
 
-/* The viewport's first pixel inside the world buffer. */
-static unsigned char* view_bits(void)
+/* Build this pipeline for the window it belongs to: its buffers come up at the
+   current client size and the first scene is composited and published before the
+   call returns. false when the buffer cannot be allocated; the reason is then in
+   util_last_error(). */
+bool render_init(Render* r)
 {
-    return g_bits + (size_t)g_view_y * (size_t)g_world_w * 4 + (size_t)g_view_x * 4;
-}
+    memset(r, 0, sizeof(*r));
 
-/* Called for every window: a window can be closed and recreated inside one
-   process, so the previous buffers (if any) have to go first or their DIBs
-   and DCs leak. */
-bool render_init(void)
-{
     int w, h;
     window_get_client_size(&w, &h);
-    destroy_buffer();
-    if (!create_buffer(w, h)) return false;
-    ensure_font();
-    if (!g_status) g_status = heap_strdup(NO_MEDIA_MESSAGE);
-    render_stage();
-    render_commit();
-    render_refine();
+    if (!create_buffer(r, w, h)) return false;
+
+    ensure_font(r);
+    r->_status_text = heap_strdup(NO_MEDIA_MESSAGE);
+
+    render_stage(r);
+    render_commit(r);
+    render_refine(r);
     return true;
 }
 
-void render_shutdown(void)
+void render_fini(Render* r)
 {
-    render_clear_display();
-    destroy_buffer();
-    if (g_font) { DeleteObject(g_font); g_font = NULL; g_font_size = 0; }
-    free(g_font_name);
-    g_font_name = NULL;
-    free(g_status);
-    g_status = NULL;
+    render_clear_display(r);
+    destroy_buffer(r);
 
-    g_composite_count = 0;
-    g_commit_count    = 0;
-    g_blit_count      = 0;
-    g_refine_rows     = 0;
-    g_refine_cells    = 0;
-    g_refine_aborts   = 0;
+    if (r->_text_font) { DeleteObject(r->_text_font); r->_text_font = NULL; r->_text_font_size = 0; }
+    free(r->_text_font_name);
+    r->_text_font_name = NULL;
+    free(r->_status_text);
+    r->_status_text = NULL;
+
+    r->_composite_count      = 0;
+    r->_commit_count         = 0;
+    r->_blit_count           = 0;
+    r->_refine_rows_sampled  = 0;
+    r->_refine_cells_sampled = 0;
+    r->_refine_abort_count   = 0;
 }
 
-void render_resize(int w, int h)
+void render_resize(Render* r, int w, int h)
 {
     /* A zero-size client area (window minimised) keeps the last usable
        buffer; there is nothing to composite into. */
     if (w <= 0 || h <= 0) return;
-    if (w == g_buf_w && h == g_buf_h) return;
+    if (w == r->_viewport_width && h == r->_viewport_height) return;
 
-    destroy_buffer();
+    destroy_buffer(r);
     /* The new buffers are zero-filled; render_stage() paints them completely
        on the next redraw. Resizing never composites by itself, so "one resize
        = exactly one render pass" stays true for the caller. */
-    create_buffer(w, h);
+    create_buffer(r, w, h);
 }
 
-void render_set_status_text(const char* utf8)
+void render_set_status_text(Render* r, const char* utf8)
 {
-    free(g_status);
-    g_status = utf8 ? heap_strdup(utf8) : NULL;
+    free(r->_status_text);
+    r->_status_text = utf8 ? heap_strdup(utf8) : NULL;
 }
 
-void render_stage(void)
+void render_stage(Render* r)
 {
-    if (!g_bits) return;
+    if (!r->_scene_bits) return;
 
     /* Decodes that finished since the last composite become the items on screen
        here. Only this thread composites, so the stages are taken on the thread
        that owns the window. */
-    render_poll();
+    render_poll(r);
 
     const Config* c = config();
-    int w = g_buf_w, h = g_buf_h;
+    int w = r->_viewport_width, h = r->_viewport_height;
 
     /* The text is converted before anything is drawn, so a status string that
        cannot be converted can never produce a half-composed frame. It is still
        a complete scene without the text: blanking the stage would freeze the
        window on whatever was visible before. */
     wchar_t* wide = NULL;
-    if (g_status && g_status[0]) {
-        wide = wide_from_utf8(g_status);
+    if (r->_status_text && r->_status_text[0]) {
+        wide = wide_from_utf8(r->_status_text);
         if (!wide)
-            util_set_error("could not decode the status text \"%s\"", g_status);
+            util_set_error("could not decode the status text \"%s\"", r->_status_text);
     }
 
     /* Control-bar band: clamped to the client area, so a degenerate window
@@ -359,22 +338,22 @@ void render_stage(void)
        top. The pipeline painting it also paints the band. A unit divides the
        area into the media pane and the description pane. */
     int media_bottom = (bar_top >= 0) ? bar_top : h;
-    MediaSplit* split = pipeline();
+    MediaSplit* split = pipeline_of(r);
     bool media_painted = split &&
-        split_composite(split, g_dc, g_bits, g_world_w, g_world_h,
-                        &g_view_x, &g_view_y, w, h, media_bottom);
+        split_composite(split, r->_scene_dc, r->_scene_bits, r->_world_width, r->_world_height,
+                        &r->_viewport_x, &r->_viewport_y, w, h, media_bottom);
 
     if (!media_painted) {
         /* No pipeline paints the area: it is the display background, with the
            control-bar band below it. */
-        unsigned char* vb = view_bits();
-        paint_band(vb, g_world_w, w, media_bottom, h, c);
-        paint_area_background(vb, g_world_w, w, media_bottom, 0, 0, 0, 0, c);
+        unsigned char* vb = view_bits(r);
+        paint_band(vb, r->_world_width, w, media_bottom, h, c);
+        paint_area_background(vb, r->_world_width, w, media_bottom, 0, 0, 0, 0, c);
     }
 
     if (!media_painted && wide && media_bottom > 0) {
-        HDC dc = g_dc;
-        SelectObject(dc, ensure_font());
+        HDC dc = r->_scene_dc;
+        SelectObject(dc, ensure_font(r));
         SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
         SetBkMode(dc, TRANSPARENT);
 
@@ -382,48 +361,51 @@ void render_stage(void)
            the font the text is clipped at the band instead of painting over it.
            The buffer is the world DIB, so the area is offset by the viewport. */
         SelectClipRgn(dc, NULL);
-        IntersectClipRect(dc, g_view_x, g_view_y, g_view_x + w, g_view_y + media_bottom);
+        IntersectClipRect(dc, r->_viewport_x, r->_viewport_y,
+                          r->_viewport_x + w, r->_viewport_y + media_bottom);
 
         int len = (int)wcslen(wide);
         SIZE sz;
         GetTextExtentPoint32W(dc, wide, len, &sz);
-        int cx = g_view_x + (w - sz.cx) / 2;
-        int cy = g_view_y + (media_bottom - sz.cy) / 2;
-        if (cx < g_view_x) cx = g_view_x;
-        if (cy < g_view_y) cy = g_view_y;
+        int cx = r->_viewport_x + (w - sz.cx) / 2;
+        int cy = r->_viewport_y + (media_bottom - sz.cy) / 2;
+        if (cx < r->_viewport_x) cx = r->_viewport_x;
+        if (cy < r->_viewport_y) cy = r->_viewport_y;
         TextOutW(dc, cx, cy, wide, len);
 
         SelectClipRgn(dc, NULL);
     }
     free(wide);
 
-    g_composite_count++;
-    g_pending = true;
+    r->_composite_count++;
+    r->_scene_pending = true;
 }
 
 /* The composed scene reaches the window with a single BitBlt. */
-void render_commit(void)
+void render_commit(Render* r)
 {
-    if (!g_pending || !g_bits) return;
+    if (!r->_scene_pending || !r->_scene_bits) return;
 
     HWND hwnd = window_handle();
     if (!hwnd) return;
 
     HDC dc = GetDC(hwnd);
     if (dc) {
-        BitBlt(dc, 0, 0, g_buf_w, g_buf_h, g_dc, g_view_x, g_view_y, SRCCOPY);
+        BitBlt(dc, 0, 0, r->_viewport_width, r->_viewport_height,
+               r->_scene_dc, r->_viewport_x, r->_viewport_y, SRCCOPY);
         ReleaseDC(hwnd, dc);
-        g_blit_count++;
+        r->_blit_count++;
     }
-    g_pending = false;
-    g_commit_count++;
+    r->_scene_pending = false;
+    r->_commit_count++;
 }
 
-void render_paint(HDC dc)
+void render_paint(Render* r, HDC dc)
 {
-    if (!g_bits || !dc) return;
-    BitBlt(dc, 0, 0, g_buf_w, g_buf_h, g_dc, g_view_x, g_view_y, SRCCOPY);
-    g_blit_count++;
+    if (!r->_scene_bits || !dc) return;
+    BitBlt(dc, 0, 0, r->_viewport_width, r->_viewport_height,
+           r->_scene_dc, r->_viewport_x, r->_viewport_y, SRCCOPY);
+    r->_blit_count++;
 }
 
 /* --------------------------------------------------------------------------
@@ -432,9 +414,8 @@ void render_paint(HDC dc)
    media_composite() paints the nearest sample of a linear downsample and queues
    the exact averages of the media item's MediaRefine, produced one screen row at
    a time into the composite buffer. A finished pass is published by a single
-   render_commit(); an
-   interrupted one is recomposited by the next repaint, reusing the cells the
-   previous view already sampled.
+   render_commit(); an interrupted one is recomposited by the next repaint,
+   reusing the cells the previous view already sampled.
 
    Each row checks whether UI input is waiting: if it is, the pass stops, the
    message loop handles the input, and the next repaint resumes it with the camera
@@ -451,73 +432,73 @@ bool render_input_pending(void)
     return false;
 }
 
-void render_refine(void)
+void render_refine(Render* r)
 {
-    MediaRefine* refine = media_refine(render_media());
+    MediaRefine* refine = media_refine(render_media(r));
     int x0, y0, x1, y1;
     if (!refine || !media_refine_range(refine, &x0, &y0, &x1, &y1)) return;
 
     /* The rows are addresses into the buffer the pass was composited into; a
        resize can only have made that buffer smaller, so the rows are clipped
        here and the columns inside media_refine_row. */
-    if (y1 > g_buf_h) y1 = g_buf_h;
+    if (y1 > r->_viewport_height) y1 = r->_viewport_height;
 
     long long sampled = 0;
 
     for (int y = y0; y < y1; ++y) {
         if (render_input_pending()) {
-            g_refine_aborts++;
+            r->_refine_abort_count++;
             return;
         }
 
-        int cells = media_refine_row(refine, y, view_bits(), g_world_w, g_buf_w);
+        int cells = media_refine_row(refine, y, view_bits(r), r->_world_width, r->_viewport_width);
         if (cells) {
-            g_refine_rows++;
+            r->_refine_rows_sampled++;
             sampled += cells;
         }
     }
 
-    g_refine_cells += sampled;
+    r->_refine_cells_sampled += sampled;
 
     /* Every cell of the picture is exact: publish it in one go. */
     if (sampled) {
-        g_pending = true;
-        render_commit();
+        r->_scene_pending = true;
+        render_commit(r);
     }
 }
 
-void ui_invalidate(void)
+void ui_invalidate(Render* r)
 {
     HWND hwnd = window_handle();
     if (!hwnd) return;
 
     int w, h;
     window_get_client_size(&w, &h);
-    if (w != g_buf_w || h != g_buf_h) render_resize(w, h);
-    render_stage();
-    render_commit();
-    render_refine();
+    if (w != r->_viewport_width || h != r->_viewport_height) render_resize(r, w, h);
+    render_stage(r);
+    render_commit(r);
+    render_refine(r);
     ui_bar_repaint(window_bar());
 }
 
-int test_render_composite_count(void) { return (int)g_composite_count; }
-int test_render_commit_count(void)    { return (int)g_commit_count; }
-int test_render_blit_count(void)      { return (int)g_blit_count; }
-bool test_render_pending(void)         { return g_pending; }
-int test_render_refine_rows(void)     { return (int)g_refine_rows; }
-int test_render_refine_cells(void)    { return (int)g_refine_cells; }
-int test_render_refine_aborts(void)   { return (int)g_refine_aborts; }
+int test_render_composite_count(Render* r) { return (int)r->_composite_count; }
+int test_render_commit_count(Render* r)    { return (int)r->_commit_count; }
+int test_render_blit_count(Render* r)      { return (int)r->_blit_count; }
+bool test_render_pending(Render* r)        { return r->_scene_pending; }
+int test_render_refine_rows(Render* r)     { return (int)r->_refine_rows_sampled; }
+int test_render_refine_cells(Render* r)    { return (int)r->_refine_cells_sampled; }
+int test_render_refine_aborts(Render* r)   { return (int)r->_refine_abort_count; }
 
-void test_render_buffer_size(int* w, int* h)
+void test_render_buffer_size(Render* r, int* w, int* h)
 {
-    if (w) *w = g_buf_w;
-    if (h) *h = g_buf_h;
+    if (w) *w = r->_viewport_width;
+    if (h) *h = r->_viewport_height;
 }
 
 /* The composited *visible* buffer *is* the client-area content: ui_invalidate
    copies it to the window with a single BitBlt. Reading it back is both
    flicker-free and works for a window the harness never shows. */
-Frame* test_frame_capture(void)
+Frame* test_frame_capture(Render* r)
 {
     HWND hwnd = window_handle();
     if (!hwnd) {
@@ -534,8 +515,8 @@ Frame* test_frame_capture(void)
         return NULL;
     }
 
-    if (w != g_buf_w || h != g_buf_h) render_resize(w, h);
-    if (!g_bits) {
+    if (w != r->_viewport_width || h != r->_viewport_height) render_resize(r, w, h);
+    if (!r->_scene_bits) {
         util_set_error("test_frame_capture: no composite buffer for %dx%d", w, h);
         return NULL;
     }
@@ -551,10 +532,10 @@ Frame* test_frame_capture(void)
         return NULL;
     }
 
-    const unsigned char* src = view_bits();
+    const unsigned char* src = view_bits(r);
     for (int y = 0; y < h; ++y)
         memcpy(f->bgra + (size_t)y * (size_t)w * 4,
-               src + (size_t)y * (size_t)g_world_w * 4, (size_t)w * 4);
+               src + (size_t)y * (size_t)r->_world_width * 4, (size_t)w * 4);
 
     return f;
 }

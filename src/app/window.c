@@ -30,6 +30,7 @@
 static HWND  g_hwnd = NULL;
 static UIMenu  g_menu;                 /* the right-click menu of this window  */
 static UIBar   g_bar;                  /* the control bar of this window      */
+static Render  g_render;                /* the display pipeline of this window  */
 static TouchpadMotion g_pad;           /* the pad session this window owns    */
 static ViewOrder g_view_order;         /* the order Prev/Next walks           */
 static bool  g_fullscreen = false;
@@ -94,6 +95,9 @@ UIMenu* window_menu(void) { return &g_menu; }
 
 /* The control bar this window owns: built with the window, emptied with it. */
 UIBar* window_bar(void) { return &g_bar; }
+
+/* The display pipeline this window owns: built with the window, emptied with it. */
+Render* window_render(void) { return &g_render; }
 
 TouchpadMotion* window_touchpad(void) { return &g_pad; }
 
@@ -204,7 +208,7 @@ void window_set_size(int w, int h)
     int after_w = 0, after_h = 0;
     window_get_client_size(&after_w, &after_h);
     if (after_w != before_w || after_h != before_h)
-        ui_invalidate();
+        ui_invalidate(window_render());
 }
 
 void test_window_set_size_logical(int logical_w, int logical_h)
@@ -259,7 +263,7 @@ void window_set_fullscreen(bool on)
         g_fullscreen = false;   /* the restored geometry is the window's again */
     }
 
-    ui_invalidate();
+    ui_invalidate(window_render());
 }
 
 bool window_is_fullscreen(void) { return g_fullscreen; }
@@ -269,19 +273,19 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     switch (msg) {
         case WM_SIZE:
-            render_resize((int)LOWORD(lp), (int)HIWORD(lp));
+            render_resize(window_render(), (int)LOWORD(lp), (int)HIWORD(lp));
             note_window_geometry(hwnd);
             /* While a resize is still being corrected, the intermediate
                geometry is not worth a render pass: window_set_size() composites
                once the final size is reached. */
-            if (!g_sizing) ui_invalidate();
+            if (!g_sizing) ui_invalidate(window_render());
             return 0;
 
         case WM_SETTINGCHANGE:
         case WM_SYSCOLORCHANGE:
             /* Scintilla keeps its own picture of the system: the pane is
                forwarded these messages, as its documentation asks. */
-            textview_forward_message(render_textview(), msg, wp, lp);
+            textview_forward_message(render_textview(window_render()), msg, wp, lp);
             return 0;
 
         case WM_DPICHANGED:
@@ -306,7 +310,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
                 /* The pane re-measures its fonts, caret and cursors at the new
                    DPI. */
-                textview_forward_message(render_textview(), msg, wp, lp);
+                textview_forward_message(render_textview(window_render()), msg, wp, lp);
             }
             return 0;
 
@@ -336,7 +340,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             {
                 PAINTSTRUCT ps;
                 BeginPaint(hwnd, &ps);
-                render_paint(ps.hdc);
+                render_paint(window_render(), ps.hdc);
                 EndPaint(hwnd, &ps);
                 ui_bar_repaint(window_bar());
             }
@@ -346,7 +350,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             /* The loader thread posts this when a stage is ready, or when the
                "Loading..." overlay appeared or went away. The UI thread harvests
                and repaints; nothing is polled or waited on. */
-            if (render_poll() || wp != 0) ui_invalidate();
+            if (render_poll(window_render()) || wp != 0) ui_invalidate(window_render());
             return 0;
 
         case WM_INPUT:
@@ -357,17 +361,17 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_NOTIFY:
             /* The text pane reports the input it did not consume itself; keys
                it handled (caret movement, scrolling) never arrive here. */
-            textview_handle_notify(render_textview(), lp);
+            textview_handle_notify(render_textview(window_render()), lp);
             return 0;
 
         case WM_KEYDOWN:
             /* A focused text pane takes the keystroke itself: the application
                does not see it, so navigation never fights the caret. */
-            if (!textview_is_focused(render_textview())) input_handle_key((int)wp);
+            if (!textview_is_focused(render_textview(window_render()))) input_handle_key((int)wp);
             return 0;
 
         case WM_KEYUP:
-            if (!textview_is_focused(render_textview())) input_handle_key_release((int)wp);
+            if (!textview_is_focused(render_textview(window_render()))) input_handle_key_release((int)wp);
             return 0;
 
         case WM_COMMAND:
@@ -470,7 +474,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
             if (config()->reopen_after_restart) {
                 const char* shown = vo_current_path(window_view_order());
-                if (!shown) shown = media_current_path(render_media());
+                if (!shown) shown = media_current_path(render_media(window_render()));
 
                 char* restore_cli = NULL;
                 if (vo_count(window_view_order()) > 0) {
@@ -565,21 +569,21 @@ bool window_create(const char* title)
     dpi = GetDpiForWindow(g_hwnd);
     ui_bar_init(&g_bar);
     ui_menu_init(&g_menu, g_hwnd);
-    window_set_size(dpi_scale(logical_w, dpi), dpi_scale(logical_h, dpi));
-
-    /* The display pipelines belong to this window: they read the view order and
-       paint into the composite buffers render.c owns. A reopened window starts
-       with an empty order. */
+    /* The display pipeline belongs to this window: it composites into buffers of
+       the client area, so it comes up before the size is set and every resize
+       reaches it. A reopened window starts with an empty view order. */
     vieworder_fini(&g_view_order);
     vieworder_init(&g_view_order);
-    if (!render_init()) {
+    if (!render_init(&g_render)) {
         vieworder_fini(&g_view_order);
         DestroyWindow(g_hwnd);
         g_hwnd = NULL;
-        util_set_error("the display pipelines could not be created: %s",
+        util_set_error("the display pipeline could not be created: %s",
                        util_last_error());
         return false;
     }
+
+    window_set_size(dpi_scale(logical_w, dpi), dpi_scale(logical_h, dpi));
 
     if (!selftest_mode()) ShowWindow(g_hwnd, SW_SHOW);
 
@@ -588,7 +592,7 @@ bool window_create(const char* title)
     touchpad_motion_init(&g_pad);
     if (window_pointer_is_over()) touchpad_motion_open(&g_pad, g_hwnd);
 
-    ui_invalidate();
+    ui_invalidate(window_render());
     return 1;
 }
 
@@ -596,8 +600,8 @@ void window_close(void)
 {
     if (!g_hwnd) return;
     touchpad_motion_release(&g_pad);   /* the pad goes with the window */
-    render_shutdown();                 /* the media items, their decode threads and their
-                                          panes go with the window */
+    render_fini(&g_render);            /* the media items, their decode threads and their
+                                       panes go with the window */
     vieworder_fini(&g_view_order);     /* the walk stops with the window */
     g_leave_tracked = false;
     DestroyWindow(g_hwnd);      /* destroys the child controls with it */

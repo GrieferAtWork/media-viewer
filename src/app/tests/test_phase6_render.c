@@ -160,8 +160,8 @@ static int rect_pixel_differences(const Frame* a, const Frame* b, const MediaRec
 
 static Frame* recapture(void)
 {
-    ui_invalidate();
-    return test_frame_capture();
+    ui_invalidate(window_render());
+    return test_frame_capture(window_render());
 }
 
 static void t6_41_each_kind_uses_its_own_configs(void)
@@ -169,10 +169,10 @@ static void t6_41_each_kind_uses_its_own_configs(void)
     /* A half-size view of a 100x100 media: every screen cell covers more than
        one source pixel, so nearest and area-average disagree. */
     Frame* f = test_scene("noisy.gif", 200, 200);
-    test_anim_wait_quiet(media_anim(render_media()), 2000);
-    anim_set_playing(media_anim(render_media()), false);
-    test_transform_set_mode(media_view(render_media()), ZOOM_HUNDRED);
-    transform_zoom_ratio(media_view(render_media()), 1, 2);
+    test_anim_wait_quiet(media_anim(render_media(window_render())), 2000);
+    anim_set_playing(media_anim(render_media(window_render())), false);
+    test_transform_set_mode(media_view(render_media(window_render())), ZOOM_HUNDRED);
+    transform_zoom_ratio(media_view(render_media(window_render())), 1, 2);
     MediaRect r = test_display_rect();
     expect(r.dw < 100 && r.dw > 0, "the animation is displayed at %dx%d, "
                                    "which is not a downsample", r.dw, r.dh);
@@ -198,8 +198,8 @@ static void t6_41_each_kind_uses_its_own_configs(void)
 
     /* A still image: the other way round. */
     f = test_scene("media100x50.ppm", 200, 200);
-    test_transform_set_mode(media_view(render_media()), ZOOM_HUNDRED);
-    transform_zoom_ratio(media_view(render_media()), 1, 2);
+    test_transform_set_mode(media_view(render_media(window_render())), ZOOM_HUNDRED);
+    transform_zoom_ratio(media_view(render_media(window_render())), 1, 2);
     r = test_display_rect();
 
     config_set("downscale-image",     "nearest");
@@ -440,17 +440,17 @@ static void t6_36_pan_reuses_the_composited_scene(void)
     config_set("control-bar-visibility", "always");
 
     Frame* f = test_scene("media100x50.ppm", 640, 480);
-    test_transform_set_mode(media_view(render_media()), ZOOM_HUNDRED);
-    ui_invalidate();
+    test_transform_set_mode(media_view(render_media(window_render())), ZOOM_HUNDRED);
+    ui_invalidate(window_render());
 
-    transform_pan(media_view(render_media()), 20, 12);                    /* inside the PAN_MARGIN world */
-    ui_invalidate();
-    Frame* slid = test_frame_capture();
+    transform_pan(media_view(render_media(window_render())), 20, 12);                    /* inside the PAN_MARGIN world */
+    ui_invalidate(window_render());
+    Frame* slid = test_frame_capture(window_render());
 
     /* The same view built from scratch: identical picture, strip by strip. */
-    media_scene_reset(render_media());
-    ui_invalidate();
-    Frame* fresh = test_frame_capture();
+    media_scene_reset(render_media(window_render()));
+    ui_invalidate(window_render());
+    Frame* fresh = test_frame_capture(window_render());
 
     int diff = frame_diff(slid, fresh);
     expect(diff == 0, "the slid view differs from a full recomposite in %d pixels",
@@ -477,13 +477,13 @@ static void t6_36_pan_reuses_the_composited_scene(void)
 
     /* Sliding back the other way moves the control band over rows the world
        buffer still holds as media. */
-    transform_pan(media_view(render_media()), -40, -30);
-    ui_invalidate();
-    Frame* back = test_frame_capture();
+    transform_pan(media_view(render_media(window_render())), -40, -30);
+    ui_invalidate(window_render());
+    Frame* back = test_frame_capture(window_render());
 
-    media_scene_reset(render_media());
-    ui_invalidate();
-    Frame* fresh2 = test_frame_capture();
+    media_scene_reset(render_media(window_render()));
+    ui_invalidate(window_render());
+    Frame* fresh2 = test_frame_capture(window_render());
 
     int diff2 = frame_diff(back, fresh2);
     expect(diff2 == 0, "the slid-back view differs from a full recomposite in %d pixels",
@@ -500,20 +500,20 @@ static void t6_36_pan_reuses_the_composited_scene(void)
 static void t6_37_pan_past_the_world_margin(void)
 {
     Frame* f = test_scene("media100x50.ppm", 640, 480);
-    test_transform_set_mode(media_view(render_media()), ZOOM_HUNDRED);
-    ui_invalidate();
+    test_transform_set_mode(media_view(render_media(window_render())), ZOOM_HUNDRED);
+    ui_invalidate(window_render());
 
     /* Four steps of 100 px: the last viewport no longer fits inside the world,
        so that composite starts from scratch. */
     for (int i = 0; i < 4; ++i) {
-        transform_pan(media_view(render_media()), 100, 0);
-        ui_invalidate();
+        transform_pan(media_view(render_media(window_render())), 100, 0);
+        ui_invalidate(window_render());
     }
-    Frame* stepped = test_frame_capture();
+    Frame* stepped = test_frame_capture(window_render());
 
-    media_scene_reset(render_media());
-    ui_invalidate();
-    Frame* fresh = test_frame_capture();
+    media_scene_reset(render_media(window_render()));
+    ui_invalidate(window_render());
+    Frame* fresh = test_frame_capture(window_render());
 
     int diff = frame_diff(stepped, fresh);
     expect(diff == 0, "after panning past the margin the picture differs in %d pixels",
@@ -529,16 +529,16 @@ static void t6_37_pan_past_the_world_margin(void)
 static void t6_38_alpha_pan_keeps_the_tiles_anchored(void)
 {
     Frame* f = test_scene("alpha8.png", 640, 480);   /* per-pixel alpha, checkerboard bg */
-    test_transform_set_mode(media_view(render_media()), ZOOM_HUNDRED);
-    ui_invalidate();
+    test_transform_set_mode(media_view(render_media(window_render())), ZOOM_HUNDRED);
+    ui_invalidate(window_render());
 
-    transform_pan(media_view(render_media()), 13, 9);
-    ui_invalidate();
-    Frame* slid = test_frame_capture();
+    transform_pan(media_view(render_media(window_render())), 13, 9);
+    ui_invalidate(window_render());
+    Frame* slid = test_frame_capture(window_render());
 
-    media_scene_reset(render_media());
-    ui_invalidate();
-    Frame* fresh = test_frame_capture();
+    media_scene_reset(render_media(window_render()));
+    ui_invalidate(window_render());
+    Frame* fresh = test_frame_capture(window_render());
 
     int diff = frame_diff(slid, fresh);
     expect(diff == 0, "the panned alpha view differs from a full recomposite in %d pixels",

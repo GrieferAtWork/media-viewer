@@ -243,8 +243,8 @@ static void t1_2_load_real_ini(void)
     expect(!test_config_dirty(), "loading a file left the config dirty");
 
     /* The UI follows the loaded config on the next repaint. */
-    ui_invalidate();
-    Frame* f = test_frame_capture();
+    ui_invalidate(window_render());
+    Frame* f = test_frame_capture(window_render());
     if (f) {
         expect_region_is(f, 0, 0, 0, 0, 0xFF, 0x00, 0x00, 255,
                          "display background after loading an .ini");

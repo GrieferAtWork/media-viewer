@@ -15,6 +15,7 @@
 #include "../media.h"
 #include "../config.h"
 #include "../util.h"
+#include "../window.h"
 
 /* Phase 4.5 asserts the decode interface itself: the status codes, the cancel
    predicate, who owns frame 0, and the geometry a handler reports from the
@@ -794,41 +795,41 @@ static void t4_24_the_media_item_carries_what_its_handler_reported(void)
 {
 
     char* path = fixture_path("seed8.png");
-    expect(render_load(path), "seed8.png did not load: %s", media_error_text(render_media()));
-    expect(test_media_frame_count(render_media()) == 1, "a still PNG reports %d frames", test_media_frame_count(render_media()));
-    expect(test_media_loops(render_media()) == 1, "a still PNG loops %d times", test_media_loops(render_media()));
-    expect(!media_is_animated(render_media()), "a still PNG is reported as animated");
+    expect(render_load(window_render(), path), "seed8.png did not load: %s", media_error_text(render_media(window_render())));
+    expect(test_media_frame_count(render_media(window_render())) == 1, "a still PNG reports %d frames", test_media_frame_count(render_media(window_render())));
+    expect(test_media_loops(render_media(window_render())) == 1, "a still PNG loops %d times", test_media_loops(render_media(window_render())));
+    expect(!media_is_animated(render_media(window_render())), "a still PNG is reported as animated");
     int w = 0, h = 0;
-    test_media_image_size(render_media(), &w, &h);
+    test_media_image_size(render_media(window_render()), &w, &h);
     expect(w == 8 && h == 8, "the loaded item is %dx%d", w, h);
     free(path);
 
     path = fixture_path("sample.psd");
-    expect(render_load(path), "sample.psd did not load: %s", media_error_text(render_media()));
-    expect(test_media_frame_count(render_media()) == 1 && !media_is_animated(render_media()),
+    expect(render_load(window_render(), path), "sample.psd did not load: %s", media_error_text(render_media(window_render())));
+    expect(test_media_frame_count(render_media(window_render())) == 1 && !media_is_animated(render_media(window_render())),
            "the PSD item reports %d frames and animation %d",
-           test_media_frame_count(render_media()), media_is_animated(render_media()));
+           test_media_frame_count(render_media(window_render())), media_is_animated(render_media(window_render())));
     free(path);
 
     /* The SVG handler keeps geometry, never pixels: it rasterizes per paint. */
     path = fixture_path("square.svg");
-    expect(render_load(path), "square.svg did not load: %s", media_error_text(render_media()));
-    expect(!media_has_pixels(render_media()), "the SVG handler produced a bitmap");
-    expect(media_is_vector(render_media()), "the SVG item has no vector context");
-    expect(!media_is_animated(render_media()), "an SVG is reported as animated");
-    expect(test_media_frame_count(render_media()) == 1, "an SVG reports %d frames", test_media_frame_count(render_media()));
-    test_media_image_size(render_media(), &w, &h);
+    expect(render_load(window_render(), path), "square.svg did not load: %s", media_error_text(render_media(window_render())));
+    expect(!media_has_pixels(render_media(window_render())), "the SVG handler produced a bitmap");
+    expect(media_is_vector(render_media(window_render())), "the SVG item has no vector context");
+    expect(!media_is_animated(render_media(window_render())), "an SVG is reported as animated");
+    expect(test_media_frame_count(render_media(window_render())) == 1, "an SVG reports %d frames", test_media_frame_count(render_media(window_render())));
+    test_media_image_size(render_media(window_render()), &w, &h);
     expect(w == 12 && h == 9, "the SVG geometry is %dx%d", w, h);
     free(path);
 
     path = fixture_path("clip.mp4");
-    render_load(path);
-    expect(!media_has_pixels(render_media()), "the video handler produced pixels");
-    expect(strstr(media_error_text(render_media()), "ffmpeg") != NULL,
-           "the video error text is \"%s\"", media_error_text(render_media()));
+    render_load(window_render(), path);
+    expect(!media_has_pixels(render_media(window_render())), "the video handler produced pixels");
+    expect(strstr(media_error_text(render_media(window_render())), "ffmpeg") != NULL,
+           "the video error text is \"%s\"", media_error_text(render_media(window_render())));
     free(path);
 
-    Media* on_screen = render_media();
+    Media* on_screen = render_media(window_render());
     test_media_clear(on_screen);
     expect(test_media_frame_count(on_screen) == 0 && test_media_loops(on_screen) == 0 && !media_is_animated(on_screen),
            "clearing the item did not reset the handler state (frames=%d loops=%d animated=%d)",

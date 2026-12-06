@@ -83,7 +83,7 @@ static bool loading_box(int pane_w, int pane_h, int* x, int* y, int* w, int* h)
 
     *x = 0; *y = 0; *w = 0; *h = 0;
     if (!dc) return false;
-    SelectObject(dc, render_text_font());
+    SelectObject(dc, render_text_font(window_render()));
     if (!GetTextExtentPoint32W(dc, text, (int)wcslen(text), &ext)) { DeleteDC(dc); return false; }
     DeleteDC(dc);
 
@@ -109,46 +109,46 @@ static void t11_33_a_decoding_side_keeps_the_media_pane(void)
 
     window_set_size(800, 600);
     vo_seed(window_view_order(), order, 4, fast_media);
-    render_show(fast_media);
-    expect(test_render_wait_idle(2000), "the first unit never came up");
-    ui_invalidate();
-    Frame* before = test_frame_capture();
+    render_show(window_render(), fast_media);
+    expect(test_render_wait_idle(window_render(), 2000), "the first unit never came up");
+    ui_invalidate(window_render());
+    Frame* before = test_frame_capture(window_render());
 
-    render_show(slow_media);
-    LoaderThread* slow = media_loader(split_side_a(render_split()));
+    render_show(window_render(), slow_media);
+    LoaderThread* slow = media_loader(split_side_a(render_split(window_render())));
     expect(slow != NULL, "the new media side has no loader: %s", util_last_error());
     expect(test_loader_wait_overlay(slow, 2000), "the 8000x2000 decode never armed the overlay");
-    expect(test_media_wait_loaded(split_side_b(render_split()), 2000),
+    expect(test_media_wait_loaded(split_side_b(render_split(window_render())), 2000),
            "the new description never came up");
-    ui_invalidate();
+    ui_invalidate(window_render());
 
-    expect(split_active(render_split()), "the new unit is not a pair: %s",
-           test_split_side_b_error(render_split()));
+    expect(split_active(render_split(window_render())), "the new unit is not a pair: %s",
+           test_split_side_b_error(render_split(window_render())));
 
     /* The media pane belongs to the decoding side but is painted by the unit
        the cursor left. */
-    Media* held = split_shown_a(render_split());
-    expect(held != NULL && held != split_side_a(render_split()),
+    Media* held = split_shown_a(render_split(window_render()));
+    expect(held != NULL && held != split_side_a(render_split(window_render())),
            "the media pane holds nothing while its own side is decoding");
     expect(strcmp(media_current_path(held), fast_media) == 0,
            "the media pane shows \"%s\", not the media it replaced", media_current_path(held));
 
     /* The new description is on screen next to it. */
-    expect(split_shown_b(render_split()) == split_side_b(render_split()),
+    expect(split_shown_b(render_split(window_render())) == split_side_b(render_split(window_render())),
            "the text pane did not take the new description");
-    expect(render_textview() == media_textview(split_side_b(render_split())),
+    expect(render_textview(window_render()) == media_textview(split_side_b(render_split(window_render()))),
            "the pane on screen is not the new description");
 
     int w, bottom;
     media_area(&w, &bottom);
     PaneRect pane, text;
-    expect(split_rects(render_split(), w, bottom, &pane, &text), "the unit produced no panes");
+    expect(split_rects(render_split(window_render()), w, bottom, &pane, &text), "the unit produced no panes");
 
     int tx, ty, tw, th;
     expect(loading_box(pane.w, pane.h, &tx, &ty, &tw, &th), "the loading text cannot be measured");
 
-    ui_invalidate();
-    Frame* after = test_frame_capture();
+    ui_invalidate(window_render());
+    Frame* after = test_frame_capture(window_render());
     int box_x = pane.x + tx, box_y = pane.y + ty;
     expect(text_ink(after, box_x, box_y, box_x + tw, box_y + th) >
            text_ink(before, box_x, box_y, box_x + tw, box_y + th),
@@ -180,25 +180,25 @@ static void t11_34_the_loading_text_survives_a_pan(void)
 
     window_set_size(800, 600);
     vo_seed(window_view_order(), order, 4, fast_media);
-    render_show(fast_media);
-    expect(test_render_wait_idle(2000), "the first unit never came up");
+    render_show(window_render(), fast_media);
+    expect(test_render_wait_idle(window_render(), 2000), "the first unit never came up");
 
-    render_show(slow_media);
-    LoaderThread* slow = media_loader(split_side_a(render_split()));
+    render_show(window_render(), slow_media);
+    LoaderThread* slow = media_loader(split_side_a(render_split(window_render())));
     expect(test_loader_wait_overlay(slow, 2000), "the decode never armed the overlay");
 
     int w, bottom;
     media_area(&w, &bottom);
     PaneRect pane, text;
-    split_rects(render_split(), w, bottom, &pane, &text);
+    split_rects(render_split(window_render()), w, bottom, &pane, &text);
 
     int tx, ty, tw, th;
     expect(loading_box(pane.w, pane.h, &tx, &ty, &tw, &th), "the loading text cannot be measured");
 
     /* Pan the picture the pane holds: the loading text stays. */
-    transform_pan(media_view(render_media()), pane.w / 3, pane.h / 3);
-    ui_invalidate();
-    Frame* f = test_frame_capture();
+    transform_pan(media_view(render_media(window_render())), pane.w / 3, pane.h / 3);
+    ui_invalidate(window_render());
+    Frame* f = test_frame_capture(window_render());
 
     int box_x = pane.x + tx, box_y = pane.y + ty;
     expect(text_ink(f, box_x, box_y, box_x + tw, box_y + th) > 0,
@@ -206,12 +206,12 @@ static void t11_34_the_loading_text_survives_a_pan(void)
 
     /* The media arrives: its own pixels replace the backdrop and the text. */
     expect(test_loader_wait_terminal(slow, 4000), "the 8000x2000 decode never finished");
-    while (test_loader_pending_stages(slow) > 0) media_poll(split_side_a(render_split()));
-    expect(!media_overlay_wanted(split_side_a(render_split())),
+    while (test_loader_pending_stages(slow) > 0) media_poll(split_side_a(render_split(window_render())));
+    expect(!media_overlay_wanted(split_side_a(render_split(window_render()))),
            "the media still asks for the loading text once it is on screen");
 
-    ui_invalidate();
-    Frame* g = test_frame_capture();
+    ui_invalidate(window_render());
+    Frame* g = test_frame_capture(window_render());
     int left, top, right, lower, count;
     expect(ink_box(g, pane.x, pane.y, pane.x + pane.w, pane.y + pane.h,
                    &left, &top, &right, &lower, &count), "the media pane is off screen");
@@ -237,20 +237,20 @@ static void t11_35_a_unit_without_side_b_has_no_text_pane(void)
 
     window_set_size(800, 600);
     vo_seed(window_view_order(), order, 3, fast_media);
-    render_show(fast_media);
-    expect(test_render_wait_idle(2000), "the first unit never came up");
-    expect(split_active(render_split()), "the first unit is not a pair");
+    render_show(window_render(), fast_media);
+    expect(test_render_wait_idle(window_render(), 2000), "the first unit never came up");
+    expect(split_active(render_split(window_render())), "the first unit is not a pair");
 
-    render_show(slow_media);
-    LoaderThread* slow = media_loader(split_side_a(render_split()));
+    render_show(window_render(), slow_media);
+    LoaderThread* slow = media_loader(split_side_a(render_split(window_render())));
     expect(test_loader_wait_overlay(slow, 2000), "the decode never armed the overlay");
 
-    expect(split_side_b(render_split()) == NULL, "a unit with no partner has a side B");
-    expect(split_shown_b(render_split()) == NULL, "the text pane still holds the previous description");
-    expect(render_textview() == NULL, "the pane of the released side is still open");
+    expect(split_side_b(render_split(window_render())) == NULL, "a unit with no partner has a side B");
+    expect(split_shown_b(render_split(window_render())) == NULL, "the text pane still holds the previous description");
+    expect(render_textview(window_render()) == NULL, "the pane of the released side is still open");
 
-    Media* held = split_shown_a(render_split());
-    expect(held != NULL && held != split_side_a(render_split()),
+    Media* held = split_shown_a(render_split(window_render()));
+    expect(held != NULL && held != split_side_a(render_split(window_render())),
            "the media pane does not hold the picture the cursor left");
     expect(strcmp(media_current_path(held), fast_media) == 0,
            "the media pane shows \"%s\"", media_current_path(held));
@@ -258,17 +258,17 @@ static void t11_35_a_unit_without_side_b_has_no_text_pane(void)
     int w, bottom;
     media_area(&w, &bottom);
     PaneRect pane, text;
-    split_rects(render_split(), w, bottom, &pane, &text);
+    split_rects(render_split(window_render()), w, bottom, &pane, &text);
     expect(pane.w == w && pane.h == bottom, "the media pane is (%d,%d) %dx%d, not the whole area",
            pane.x, pane.y, pane.w, pane.h);
 
     /* The decode finishes: its backdrop goes with it. */
     expect(test_loader_wait_terminal(slow, 4000), "the decode never finished");
-    while (test_loader_pending_stages(slow) > 0) media_poll(split_side_a(render_split()));
-    ui_invalidate();
-    expect(render_media() == split_side_a(render_split()),
+    while (test_loader_pending_stages(slow) > 0) media_poll(split_side_a(render_split(window_render())));
+    ui_invalidate(window_render());
+    expect(render_media(window_render()) == split_side_a(render_split(window_render())),
            "the pane still belongs to the unit before it");
-    expect(test_split_has_no_backdrop(render_split()),
+    expect(test_split_has_no_backdrop(render_split(window_render())),
            "a backdrop outlived the pane it was holding");
 
     free(fast_media); free(fast_text); free(slow_media);

@@ -88,7 +88,7 @@ static void expect_png_structure(const char* raw, size_t len, int want_w, int wa
 
 static void t0_1_negative_probe(void)
 {
-    Frame* f = test_frame_capture();
+    Frame* f = test_frame_capture(window_render());
     expect(f != NULL, "test_frame_capture() returned NULL: %s",
            util_last_error() ? util_last_error() : "no window yet");
     if (!f) return;
@@ -163,8 +163,8 @@ static void t0_2_window_and_capture(void)
           "(logical %dx%d at %d dpi)", w, h, want_w, want_h,
           config()->logical_w, config()->logical_h, dpi);
 
-    ui_invalidate();
-    Frame* f = test_frame_capture();
+    ui_invalidate(window_render());
+    Frame* f = test_frame_capture(window_render());
     expect(f != NULL, "test_frame_capture() failed: %s", util_last_error());
     if (!f) return;
 
@@ -226,9 +226,9 @@ static void t0_3_config_seam(void)
     test_config_set_colour("display-background", 0x12, 0x34, 0x56);
     test_config_set_colour("bar-background",     0xFE, 0xDC, 0xBA);
     test_config_set_colour("text-color",         0x01, 0x02, 0x03);
-    ui_invalidate();
+    ui_invalidate(window_render());
 
-    Frame* f = test_frame_capture();
+    Frame* f = test_frame_capture(window_render());
     expect(f != NULL, "test_frame_capture() failed: %s", util_last_error());
     if (f) {
         expect_region_is(f, 0, 0, 0, 0, 0x12, 0x34, 0x56, 255,
@@ -241,8 +241,8 @@ static void t0_3_config_seam(void)
 
     /* A taller band moves the boundary; the window is not recreated. */
     config_set_int("bar-height", 80);
-    ui_invalidate();
-    f = test_frame_capture();
+    ui_invalidate(window_render());
+    f = test_frame_capture(window_render());
     if (f) {
         int bar_h = ui_bar_height(window_bar());
         expect(bar_h == dpi_scale(80, dpi),
@@ -391,10 +391,10 @@ static void t0_4_fixture_roundtrip(void)
 
 static void t0_5_capture_is_deterministic(void)
 {
-    ui_invalidate();
+    ui_invalidate(window_render());
 
-    Frame* a = test_frame_capture();
-    Frame* b = test_frame_capture();
+    Frame* a = test_frame_capture(window_render());
+    Frame* b = test_frame_capture(window_render());
     expect(a && b, "test_frame_capture() failed");
     if (!a || !b) { test_frame_free(a); test_frame_free(b); return; }
 
@@ -411,8 +411,8 @@ static void t0_5_capture_is_deterministic(void)
     expect(diff == 0, "%d of %zu bytes differ between two captures", diff, bytes);
 
     /* A forced redraw must produce byte-identical output (no flicker). */
-    ui_invalidate();
-    Frame* c = test_frame_capture();
+    ui_invalidate(window_render());
+    Frame* c = test_frame_capture(window_render());
     expect(c != NULL, "third capture failed");
     if (c) {
         int diff2 = 0;
@@ -492,7 +492,7 @@ static void t0_7_input_injection(void)
            w, h, mw, mh);
     expect(!ui_bar_is_visible(window_bar()), "the control bar is still visible in fullscreen");
 
-    Frame* f = test_frame_capture();
+    Frame* f = test_frame_capture(window_render());
     if (f) {
         const Config* c = config();
         expect_region_is(f, 0, h - 1, w - 1, h - 1,
@@ -551,7 +551,7 @@ static void clock_tick(void* ctx, int delta_ms)
 
 static void t0_8_clock_and_stubs(void)
 {
-    expect(!test_clock_exists(anim_clock(media_anim(render_media()))),
+    expect(!test_clock_exists(anim_clock(media_anim(render_media(window_render())))),
            "a playback clock exists before anything plays (idle CPU would not be 0)");
 
     Clock clock;

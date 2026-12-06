@@ -72,7 +72,7 @@ static void flush_repaint(TouchpadMotion* m)
 {
     if (!m->_repaint_pending) return;
     m->_repaint_pending = false;
-    ui_invalidate();
+    ui_invalidate(window_render());
 }
 
 /* The midpoint of the two fingers, in client-area coordinates. The pad spans
@@ -209,7 +209,7 @@ bool touchpad_motion_apply(TouchpadMotion* m, size_t count,
             if (pan_y > INT_MAX) pan_y = INT_MAX;
             if (pan_y < INT_MIN) pan_y = INT_MIN;
 
-            Transform* view = media_view(render_media());
+            Transform* view = media_view(render_media(window_render()));
 
             if (view && (pan_x || pan_y)) {
                 transform_pan(view, (int)pan_x, (int)pan_y);

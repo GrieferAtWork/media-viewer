@@ -26,7 +26,7 @@
 static void bar_always(void)
 {
     config_set("control-bar-visibility", "always");
-    ui_invalidate();
+    ui_invalidate(window_render());
 }
 
 static bool bound_key(Command cmd, int vk, int mods)
@@ -55,7 +55,7 @@ static void t7_54_multimedia_keys(void)
 {
     bar_always();
     Frame* f = test_scene("anim4.gif", 600, 400);
-    ui_invalidate();
+    ui_invalidate(window_render());
 
     static const struct { int vk; Command cmd; } keys[] = {
         { VK_MEDIA_PLAY_PAUSE, CMD_PLAY_PAUSE },
@@ -97,7 +97,7 @@ static void t7_55_mouse_back_and_forward(void)
 {
     bar_always();
     Frame* f = test_scene("seed8.png", 600, 400);
-    ui_invalidate();
+    ui_invalidate(window_render());
 
     int cw = 0, ch = 0;
     window_get_client_size(&cw, &ch);
@@ -133,7 +133,7 @@ static void t7_56_gesture_area(void)
 {
     bar_always();
     Frame* f = test_scene("seed8.png", 600, 400);
-    ui_invalidate();
+    ui_invalidate(window_render());
 
     int cw = 0, ch = 0;
     window_get_client_size(&cw, &ch);
@@ -169,7 +169,7 @@ static void t7_56_gesture_area(void)
 static void t7_57_bound_gesture_replaces_the_menu(void)
 {
     Frame* f = test_scene("seed8.png", 600, 400);
-    ui_invalidate();
+    ui_invalidate(window_render());
 
     int menus_before = test_ui_menu_show_count(window_menu());
     int zoom_before  = test_input_command_exec_count(CMD_ZOOM_OUT);
@@ -203,7 +203,7 @@ static void t7_58_modifier_bindings(void)
 {
     bar_always();
     Frame* f = test_scene("anim4.gif", 600, 400);
-    ui_invalidate();
+    ui_invalidate(window_render());
 
     expect(bound_key(CMD_ZOOM_IN, VK_OEM_PLUS, 0), "zoom-in is not bound to plus");
     expect(!bound_key(CMD_ZOOM_IN, VK_OEM_PLUS, KEY_MOD_SHIFT),
@@ -249,33 +249,33 @@ static void t7_59_frame_step_keys(void)
 {
     bar_always();
     Frame* f = test_scene("anim4.gif", 600, 400);
-    ui_invalidate();
+    ui_invalidate(window_render());
 
     expect(bound_key(CMD_PREV_FRAME, VK_OEM_COMMA, 0), "prev-frame is not bound to comma");
     expect(bound_key(CMD_NEXT_FRAME, VK_OEM_PERIOD, 0), "next-frame is not bound to period");
 
-    anim_set_playing(media_anim(render_media()), false);
-    ui_invalidate();
+    anim_set_playing(media_anim(render_media(window_render())), false);
+    ui_invalidate(window_render());
 
     int prev_before = test_input_command_exec_count(CMD_PREV_FRAME);
     int next_before = test_input_command_exec_count(CMD_NEXT_FRAME);
 
     /* Each step is settled before the next one, so the steps accumulate. */
     test_ui_send_key(VK_OEM_COMMA);
-    expect(test_anim_wait_quiet(media_anim(render_media()), 2000), "the step back did not settle");
-    expect(test_anim_frame_index(media_anim(render_media())) == 3, "the comma key moved the frame to %d", test_anim_frame_index(media_anim(render_media())));
+    expect(test_anim_wait_quiet(media_anim(render_media(window_render())), 2000), "the step back did not settle");
+    expect(test_anim_frame_index(media_anim(render_media(window_render()))) == 3, "the comma key moved the frame to %d", test_anim_frame_index(media_anim(render_media(window_render()))));
 
     test_ui_send_key(VK_OEM_PERIOD);
-    expect(test_anim_wait_quiet(media_anim(render_media()), 2000), "the first step forward did not settle");
-    expect(test_anim_frame_index(media_anim(render_media())) == 0, "the period key wrapped to frame %d", test_anim_frame_index(media_anim(render_media())));
+    expect(test_anim_wait_quiet(media_anim(render_media(window_render())), 2000), "the first step forward did not settle");
+    expect(test_anim_frame_index(media_anim(render_media(window_render()))) == 0, "the period key wrapped to frame %d", test_anim_frame_index(media_anim(render_media(window_render()))));
 
     test_ui_send_key(VK_OEM_PERIOD);
-    expect(test_anim_wait_quiet(media_anim(render_media()), 2000), "the second step forward did not settle");
-    expect(test_anim_frame_index(media_anim(render_media())) == 1, "the period key moved to frame %d", test_anim_frame_index(media_anim(render_media())));
+    expect(test_anim_wait_quiet(media_anim(render_media(window_render())), 2000), "the second step forward did not settle");
+    expect(test_anim_frame_index(media_anim(render_media(window_render()))) == 1, "the period key moved to frame %d", test_anim_frame_index(media_anim(render_media(window_render()))));
 
     test_ui_send_key(VK_OEM_COMMA);
-    expect(test_anim_wait_quiet(media_anim(render_media()), 2000), "the last step did not settle");
-    expect(test_anim_frame_index(media_anim(render_media())) == 0, "wrapping back landed on frame %d", test_anim_frame_index(media_anim(render_media())));
+    expect(test_anim_wait_quiet(media_anim(render_media(window_render())), 2000), "the last step did not settle");
+    expect(test_anim_frame_index(media_anim(render_media(window_render()))) == 0, "wrapping back landed on frame %d", test_anim_frame_index(media_anim(render_media(window_render()))));
 
     expect(test_input_command_exec_count(CMD_PREV_FRAME) == prev_before + 2,
            "the comma key stepped %d frames back",
@@ -301,7 +301,7 @@ static void t7_60_middle_click(void)
 {
     bar_always();
     Frame* f = test_scene("seed8.png", 600, 400);
-    ui_invalidate();
+    ui_invalidate(window_render());
 
     config_set("bind-zoom-cycle", "o, middle_click_on_media");
     int cw = 0, ch = 0;
@@ -334,7 +334,7 @@ static void t7_61_close_app(void)
 {
     bar_always();
     Frame* f = test_scene("seed8.png", 600, 400);
-    ui_invalidate();
+    ui_invalidate(window_render());
 
     expect(window_handle() != NULL, "the close test has no window");
     expect(bound_key(CMD_CLOSE_APP, 'W', KEY_MOD_CTRL), "close-app is not bound to ctrl+w");

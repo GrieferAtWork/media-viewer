@@ -162,27 +162,27 @@ void input_execute_command(Command cmd)
 
     /* Zoom and pan steer the media on screen; with no media there is nothing to
         move. */
-    Transform* view = media_view(render_media());
+    Transform* view = media_view(render_media(window_render()));
 
     switch (cmd) {
         case CMD_TOGGLE_FULLSCREEN: window_toggle_fullscreen(); break;
         case CMD_EXIT_FULLSCREEN:   window_set_fullscreen(false); break;
-        case CMD_PREV:              render_go_prev(); break;
-        case CMD_NEXT:              render_go_next(); break;
+        case CMD_PREV:              render_go_prev(window_render()); break;
+        case CMD_NEXT:              render_go_next(window_render()); break;
         case CMD_SHOW_IN_EXPLORER:
-            show_in_explorer(media_current_path(render_media()), vo_origin_window(window_view_order()));
+            show_in_explorer(media_current_path(render_media(window_render())), vo_origin_window(window_view_order()));
             break;
         case CMD_ZOOM_CYCLE:
             if (view) transform_cycle_mode(view);
-            ui_invalidate();
+            ui_invalidate(window_render());
             break;
         case CMD_ZOOM_IN:
             if (view) transform_zoom_in(view);
-            ui_invalidate();
+            ui_invalidate(window_render());
             break;
         case CMD_ZOOM_OUT:
             if (view) transform_zoom_out(view);
-            ui_invalidate();
+            ui_invalidate(window_render());
             break;
         case CMD_PAN_LEFT:
         case CMD_PAN_RIGHT:
@@ -200,16 +200,16 @@ void input_execute_command(Command cmd)
                     default:            transform_pan(view, 0, -step_y); break;   /* CMD_PAN_DOWN */
                 }
             }
-            ui_invalidate();
+            ui_invalidate(window_render());
             break;
         }
         case CMD_OPEN_EXTERNALLY: {
-            const char* path = media_current_path(render_media());
+            const char* path = media_current_path(render_media(window_render()));
             if (path && path[0]) open_externally(path);
             break;
         }
         case CMD_COPY_FILENAME: {
-            const char* path = media_current_path(render_media());
+            const char* path = media_current_path(render_media(window_render()));
             if (path && path[0]) {
                 char* abs = heap_absolute_path(path);
                 if (abs) { copy_to_clipboard(abs); free(abs); }
@@ -223,10 +223,10 @@ void input_execute_command(Command cmd)
             ui_bar_toggle_play_pause(window_bar());
             break;
         case CMD_PREV_FRAME:
-            anim_step(media_anim(render_media()), -1);
+            anim_step(media_anim(render_media(window_render())), -1);
             break;
         case CMD_NEXT_FRAME:
-            anim_step(media_anim(render_media()), 1);
+            anim_step(media_anim(render_media(window_render())), 1);
             break;
         case CMD_VOLUME_UP:
             ui_bar_volume_step(window_bar(), UI_BAR_VOLUME_STEP);
@@ -250,8 +250,8 @@ void input_handle_mouse_move(int x, int y)
     g_cursor_y = y;
 
     if (g_separator_down) {
-        split_separator_drag(render_split(), x, y);
-        ui_invalidate();
+        split_separator_drag(render_split(window_render()), x, y);
+        ui_invalidate(window_render());
         return;
     }
 
@@ -264,10 +264,10 @@ void input_handle_mouse_move(int x, int y)
         int dx = x - g_drag_x1;
         int dy = y - g_drag_y1;
         if (dx || dy) {
-            Transform* view = media_view(render_media());
+            Transform* view = media_view(render_media(window_render()));
             if (view) {
                 transform_pan(view, dx, dy);
-                ui_invalidate();
+                ui_invalidate(window_render());
             }
         }
         g_drag_x1 = x;
@@ -287,7 +287,7 @@ void input_handle_mouse_wheel(int x, int y, int delta)
 
     /* Zoom needs media the composite can draw: decoded pixels or vector
        geometry. */
-    if (!delta || (!media_has_pixels(render_media()) && !media_is_vector(render_media()))) return;
+    if (!delta || (!media_has_pixels(render_media(window_render())) && !media_is_vector(render_media(window_render())))) return;
 
     /* A notch is WHEEL_DELTA units. Windows can deliver several notches in one
        message, so each of them is applied as its own step: ten notches zoom by
@@ -300,19 +300,19 @@ void input_handle_mouse_wheel(int x, int y, int delta)
     /* The zoom is anchored where the pointer is, in the coordinates of the pane
        that holds the media. */
     int local_x, local_y;
-    split_media_pointer(render_split(), x, y, &local_x, &local_y);
+    split_media_pointer(render_split(window_render()), x, y, &local_x, &local_y);
 
     for (int i = 0; i < notches; ++i)
-        transform_zoom_about(media_view(render_media()), local_x, local_y, dir);
+        transform_zoom_about(media_view(render_media(window_render())), local_x, local_y, dir);
 
-    ui_invalidate();
+    ui_invalidate(window_render());
 }
 
 /* The pointer shape of a client-area point: the resize cursor of the split axis
    over the separator, the window's arrow everywhere else. */
 HCURSOR input_cursor_at(int x, int y)
 {
-    if (split_separator_grab(render_split(), x, y)) return split_separator_cursor(render_split());
+    if (split_separator_grab(render_split(window_render()), x, y)) return split_separator_cursor(render_split(window_render()));
     return LoadCursor(NULL, IDC_ARROW);
 }
 
@@ -320,9 +320,9 @@ void input_handle_mouse_down(int x, int y)
 {
     /* The press is on the window's own area, not on the text pane: the keys are
        the application's again. */
-    textview_clear_focus(render_textview());
+    textview_clear_focus(render_textview(window_render()));
 
-    if (split_separator_grab(render_split(), x, y)) {
+    if (split_separator_grab(render_split(window_render()), x, y)) {
         g_separator_down = true;
         return;
     }
@@ -457,7 +457,7 @@ void test_input_pump(void)
     while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE)) {
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
-        render_refine();   /* the UI loop always gets a chance to finish a picture */
+        render_refine(window_render());   /* the UI loop always gets a chance to finish a picture */
     }
 }
 

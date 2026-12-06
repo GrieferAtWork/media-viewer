@@ -49,10 +49,12 @@
 
 ## The composite buffer
 
-`render.c` keeps one top-down 32-bit BGRA DIB, the **world**: the client area plus
-`PAN_MARGIN` (256) device pixels of slack on every side. A **viewport** exactly
-the size of the client area sits inside it at `g_view_x`/`g_view_y`; that viewport
-is the scene.
+The pipeline is an instance (`Render`, `src/app/render.h`): `render_init()` builds
+its buffers in the window that owns it, `window_render()` hands that instance out
+and every `render_*` call works on it. Each instance keeps a top-down 32-bit BGRA
+DIB, the **world**: the client area plus `PAN_MARGIN` (256) device pixels of slack
+on every side. A **viewport** exactly the size of the client area sits inside it at
+`_viewport_x`/`_viewport_y`; that viewport is the scene.
 
 ```
 render_stage()   harvest the pipeline's stages -> bar band -> the unit's panes
@@ -71,12 +73,12 @@ Every viewport pixel is written once per stage: the band takes the bar colour,
 text overwrites the band. Nothing is painted under the media - the blend of media
 and media background happens in the same write.
 
-`render.c` owns one `MediaSplit`: the window's pipeline. Its storage is a static of
-`render.c`; `render_show(path)` prepares it with `split_init()` - the window handle
-and the window's `ViewOrder` - on first use and keeps it while the cursor moves
-through the order. Putting a unit on it writes the title bar with the basename of
-the media pane's file; `render_clear_display()` returns the title to the placeholder.
-`render_shutdown()` releases it with `split_fini()`, which frees
+Each instance owns one `MediaSplit`: the pipeline it composes, held inside the
+`Render` object; `render_show(path)` prepares it with `split_init()` - the window
+handle and the window's `ViewOrder` - on first use and keeps it while the cursor
+moves through the order. Putting a unit on it writes the title bar with the basename
+of the media pane's file; `render_clear_display()` returns the title to the
+placeholder. `render_fini()` releases the instance with `split_fini()`, which frees
 everything the pipeline holds but not the pipeline itself. Each
 pane of the pipeline is painted by the unit's own side as soon as that side has
 something to show - pixels, vector geometry or a pane - and by the media object of
@@ -98,7 +100,8 @@ The window's pixels change only inside `render_commit()`, so a half-composed
 frame is never observable. The world is heap-allocated per client size
 (`render_resize()` destroys and recreates it); there is no maximum size, and a
 client area of 0 (minimised) leaves the last usable buffer in place. `test_render_buffer_size()`
-reports the viewport, i.e. the client area. If the allocation fails, `g_pending` is cleared so nothing can be committed. A status
+reports the viewport, i.e. the client area. If the allocation fails, `_scene_pending`
+is cleared so nothing can be committed. A status
 text that cannot be converted to wide characters is dropped and reported through
 `util_set_error()`; the rest of the scene is still composited and published, so
 the window never freezes on the previous frame.

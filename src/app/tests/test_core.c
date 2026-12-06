@@ -275,10 +275,10 @@ static Frame* scene_capture(int w, int h, int logical)
 {
     if (logical) test_window_set_size_logical(w, h);
     else         window_set_size(w, h);
-    render_set_status_text(NULL);
-    ui_invalidate();
+    render_set_status_text(window_render(), NULL);
+    ui_invalidate(window_render());
     test_input_pump();
-    return test_frame_capture();
+    return test_frame_capture(window_render());
 }
 
 Frame* test_open_scene(int w, int h) { return scene_capture(w, h, 0); }
@@ -286,7 +286,7 @@ Frame* test_open_scene(int w, int h) { return scene_capture(w, h, 0); }
 Frame* test_scene(const char* fixture, int w, int h)
 {
     char* path = fixture_path(fixture);
-    render_load(path);
+    render_load(window_render(), path);
     free(path);
     return scene_capture(w, h, 0);
 }
@@ -296,7 +296,7 @@ Frame* test_scene(const char* fixture, int w, int h)
 Frame* test_scene_logical(const char* fixture, int logical_w, int logical_h)
 {
     char* path = fixture_path(fixture);
-    render_load(path);
+    render_load(window_render(), path);
     free(path);
     return scene_capture(logical_w, logical_h, 1);
 }
@@ -310,7 +310,7 @@ MediaRect test_display_rect(void)
 {
     MediaRect r;
     memset(&r, 0, sizeof(r));
-    Transform* view = media_view(render_media());
+    Transform* view = media_view(render_media(window_render()));
     if (view) transform_rect(view, &r);
     return r;
 }
@@ -320,9 +320,9 @@ void test_close_scene(Frame* f)
     test_frame_free(f);
     config_reset();
     config_set("default-zoom", "100");   /* the harness zoom pin, see doc/harness.md */
-    render_set_status_text("no media loaded");
+    render_set_status_text(window_render(), "no media loaded");
     test_window_set_size_logical(config()->logical_w, config()->logical_h);
-    ui_invalidate();
+    ui_invalidate(window_render());
 }
 
 bool test_control_shown(HWND h)
@@ -365,16 +365,16 @@ int test_ink_extent(const Frame* f, int y0, int y1, int* left, int* right)
    starts from here, so nothing a test leaves behind can reach the next one. */
 static void test_reset_state(void)
 {
-    render_clear_display();               /* no item, no unit, no playback, no pane, no caches */
+    render_clear_display(window_render());               /* no item, no unit, no playback, no pane, no caches */
     loader_pool_clear();                  /* no worker thread is parked                      */
     test_vo_clear(window_view_order());                  /* no view order, no cursor                   */
     config_reset();                   /* the documented defaults                    */
     config_set("default-zoom", "100");
-    if (render_media()) transform_reset(media_view(render_media()));   /* the pinned zoom, no pan */
+    if (render_media(window_render())) transform_reset(media_view(render_media(window_render())));   /* the pinned zoom, no pan */
     touchpad_motion_reset(window_touchpad());          /* no gesture in progress                     */
     window_set_fullscreen(false);     /* the window in its own frame                */
     test_window_set_size_logical(config()->logical_w, config()->logical_h);
-    render_set_status_text(NO_MEDIA_MESSAGE);  /* the placeholder status line         */
+    render_set_status_text(window_render(), NO_MEDIA_MESSAGE);  /* the placeholder status line         */
 }
 
 /* The report: the header line and the closing summary are always printed, a

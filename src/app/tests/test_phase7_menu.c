@@ -132,7 +132,7 @@ static void t7_27_menu_volume_actions(void)
     Frame* f = test_scene("seed8.png", 800, 300);
 
     test_ui_bar_media_has_audio(window_bar(), true);
-    ui_invalidate();
+    ui_invalidate(window_render());
 
     int up   = p7_menu_index_of(CMD_VOLUME_UP);
     int down = p7_menu_index_of(CMD_VOLUME_DOWN);
@@ -201,7 +201,7 @@ static void t7_45_unusable_menu_entries_are_greyed(void)
     Frame* f = test_scene("seed8.png", 600, 400);
     vo_seed(window_view_order(), order, 3, a);
     config_set("loop-vieworder", "false");
-    ui_invalidate();
+    ui_invalidate(window_render());
 
     int prev_at  = p7_menu_index_of(CMD_PREV);
     int next_at  = p7_menu_index_of(CMD_NEXT);
@@ -237,7 +237,7 @@ static void t7_45_unusable_menu_entries_are_greyed(void)
 
     /* Neighbours: the first item with looping off has no previous one. */
     vo_set_index(window_view_order(), 0);
-    ui_invalidate();
+    ui_invalidate(window_render());
     expect(!test_ui_menu_item_enabled(window_menu(), prev_at), "Prev is enabled at the first item with looping off");
     expect(!test_ui_menu_invoke(window_menu(), prev_at), "the greyed Prev entry was invoked");
     expect(test_vo_index(window_view_order()) == 0, "the greyed Prev moved the view-order to %d", test_vo_index(window_view_order()));
@@ -245,23 +245,23 @@ static void t7_45_unusable_menu_entries_are_greyed(void)
     expect(test_ui_menu_item_enabled(window_menu(), next_at), "Next is greyed although a second item exists");
     expect(test_ui_menu_invoke(window_menu(), next_at), "the Next entry could not be invoked");
     expect(test_vo_index(window_view_order()) == 1, "Next moved the view-order to %d, expected 1", test_vo_index(window_view_order()));
-    expect(test_media_wait_loaded(render_media(), 2000), "navigation to the second item never finished");
+    expect(test_media_wait_loaded(render_media(window_render()), 2000), "navigation to the second item never finished");
 
     /* Turning looping on makes Prev usable again without a reload. */
     config_set("loop-vieworder", "true");
-    ui_invalidate();
+    ui_invalidate(window_render());
     expect(test_ui_menu_item_enabled(window_menu(), prev_at), "loop-vieworder=true did not enable Prev");
     expect(test_ui_menu_invoke(window_menu(), prev_at), "the enabled Prev entry could not be invoked");
     expect(test_vo_index(window_view_order()) == 0, "looping from the second item landed on %d", test_vo_index(window_view_order()));
 
     /* Pure text has no zoom: the zoom entries stay, greyed. */
     char* txt = fixture_path("notes.txt");
-    render_load(txt);
+    render_load(window_render(), txt);
     free(txt);
-    ui_invalidate();
+    ui_invalidate(window_render());
 
     long long zn = 0, zd = 0;
-    transform_zoom_rational(media_view(render_media()), &zn, &zd);
+    transform_zoom_rational(media_view(render_media(window_render())), &zn, &zd);
     static const Command zoom_cmds[] = { CMD_ZOOM_CYCLE, CMD_ZOOM_IN, CMD_ZOOM_OUT };
     for (size_t i = 0; i < sizeof(zoom_cmds) / sizeof(zoom_cmds[0]); ++i) {
         int at = p7_menu_index_of(zoom_cmds[i]);
@@ -272,7 +272,7 @@ static void t7_45_unusable_menu_entries_are_greyed(void)
         expect(!test_ui_menu_invoke(window_menu(), at), "the greyed zoom entry was invoked");
     }
     long long zn_after = 0, zd_after = 0;
-    transform_zoom_rational(media_view(render_media()), &zn_after, &zd_after);
+    transform_zoom_rational(media_view(render_media(window_render())), &zn_after, &zd_after);
     expect(zn_after == zn && zd_after == zd,
            "the greyed zoom entries changed the zoom to %lld/%lld", zn_after, zd_after);
 
@@ -297,7 +297,7 @@ static void t7_47_menu_entries_need_viewable_media(void)
 
     Frame* f = test_scene("seed8.png", 600, 400);
     vo_seed(window_view_order(), order, 1, a);
-    ui_invalidate();
+    ui_invalidate(window_render());
 
     static const Command cmds[] = { CMD_PAN_LEFT, CMD_PAN_RIGHT, CMD_PAN_UP,
                                     CMD_PAN_DOWN, CMD_ZOOM_CYCLE, CMD_ZOOM_IN,
@@ -317,8 +317,8 @@ static void t7_47_menu_entries_need_viewable_media(void)
     }
     expect(test_ui_bar_control_enabled(window_bar(), SLOT_ZOOMFIT), "the zoom button is disabled with media loaded");
 
-    test_media_clear(render_media());
-    ui_invalidate();
+    test_media_clear(render_media(window_render()));
+    ui_invalidate(window_render());
 
     for (size_t i = 0; i < n; ++i) {
         int at = p7_menu_index_of(cmds[i]);
@@ -339,9 +339,9 @@ static void t7_47_menu_entries_need_viewable_media(void)
            "the disabled zoom-in control carries command %d",
            ui_bar_command_for_id(window_bar(), UI_BAR_CONTROL_ID(SLOT_ZOOMIN)));
 
-    render_load(a);
-    expect(test_media_wait_loaded(render_media(), 2000), "the reload never finished");
-    ui_invalidate();
+    render_load(window_render(), a);
+    expect(test_media_wait_loaded(render_media(window_render()), 2000), "the reload never finished");
+    ui_invalidate(window_render());
 
     for (size_t i = 0; i < n; ++i) {
         int at = p7_menu_index_of(cmds[i]);
@@ -352,9 +352,9 @@ static void t7_47_menu_entries_need_viewable_media(void)
 
     /* A file whose decode failed: its error text stands in place of the media. */
     char* bad = fixture_path("truncated.png");
-    render_load(bad);
-    ui_invalidate();
-    expect(media_error_text(render_media())[0], "the broken file did not produce an error view");
+    render_load(window_render(), bad);
+    ui_invalidate(window_render());
+    expect(media_error_text(render_media(window_render()))[0], "the broken file did not produce an error view");
 
     for (size_t i = 0; i < n; ++i) {
         Command cmd = cmds[i];
@@ -378,7 +378,7 @@ static void t7_47_menu_entries_need_viewable_media(void)
     }
 
     expect(!test_ui_bar_control_enabled(window_bar(), SLOT_ZOOMFIT), "the zoom button is live for a failed load");
-    expect(test_media_open_button(media_overlay(render_media())) && IsWindowEnabled(test_media_open_button(media_overlay(render_media()))),
+    expect(test_media_open_button(media_overlay(render_media(window_render()))) && IsWindowEnabled(test_media_open_button(media_overlay(render_media(window_render())))),
            "the error view's Open Externally control is unusable");
 
     free(bad);
@@ -394,13 +394,13 @@ static void t7_51_menu_frame_entries(void)
 {
     p7_bar_always();
     Frame* f = test_scene("media100x50.ppm", 600, 400);
-    ui_invalidate();
+    ui_invalidate(window_render());
     expect(p7_menu_index_of(CMD_PREV_FRAME) < 0, "a still image has a Previous frame entry");
     expect(p7_menu_index_of(CMD_NEXT_FRAME) < 0, "a still image has a Next frame entry");
 
     Frame* g = test_scene("anim4.gif", 600, 400);
     test_frame_free(g);
-    ui_invalidate();
+    ui_invalidate(window_render());
     int prev_at = p7_menu_index_of(CMD_PREV_FRAME);
     int next_at = p7_menu_index_of(CMD_NEXT_FRAME);
     expect(prev_at >= 0 && next_at >= 0, "animated media has no frame entry");
@@ -444,7 +444,7 @@ static void t7_52_menu_copy_filename(void)
 
     Frame* f = test_scene("seed8.png", 600, 400);
     vo_seed(window_view_order(), order, 1, a);
-    ui_invalidate();
+    ui_invalidate(window_render());
 
     int at = p7_menu_index_of(CMD_COPY_FILENAME);
     expect(at >= 0, "the menu has no \"Copy filename\" entry");
@@ -464,7 +464,7 @@ static void t7_52_menu_copy_filename(void)
            test_input_command_exec_count(CMD_COPY_FILENAME) - before);
 
     const char* copied = test_last_clipboard();
-    char* want = heap_absolute_path(media_current_path(render_media()));
+    char* want = heap_absolute_path(media_current_path(render_media(window_render())));
     expect(copied && copied[0], "nothing reached the clipboard");
     expect(want && strcmp(copied, want) == 0,
            "the clipboard holds \"%s\", expected the absolute path \"%s\"",
@@ -472,8 +472,8 @@ static void t7_52_menu_copy_filename(void)
     free(want);
 
     /* No media on screen: the entry stays, but is greyed and does nothing. */
-    test_media_clear(render_media());
-    ui_invalidate();
+    test_media_clear(render_media(window_render()));
+    ui_invalidate(window_render());
     at = p7_menu_index_of(CMD_COPY_FILENAME);
     expect(at >= 0, "the menu lost the \"Copy filename\" entry");
     expect(!test_ui_menu_item_enabled(window_menu(), at), "the entry is enabled with no file loaded");
@@ -492,7 +492,7 @@ static void t7_53_mute_is_a_soft_override(void)
     p7_bar_always();
     Frame* f = test_scene("seed8.png", 800, 300);
     test_ui_bar_media_has_audio(window_bar(), true);
-    ui_invalidate();
+    ui_invalidate(window_render());
 
     ui_bar_set_volume(window_bar(), 60);
     expect(!test_ui_bar_volume_muted(window_bar()), "the media starts muted");

@@ -32,9 +32,9 @@ static void t5_17_idle_worker_leaves_the_pool(void)
     config_set_int("loader-thread-worker-timeout-ms", 1);
 
     vo_seed(window_view_order(), order, 1, path);
-    render_show(path);
+    render_show(window_render(), path);
 
-    LoaderThread* loader = media_loader(render_media());
+    LoaderThread* loader = media_loader(render_media(window_render()));
     expect(loader != NULL, "no loader for seed64.png: %s", util_last_error());
     expect(test_loader_thread_id(loader) != 0, "the loader has no worker thread");
     expect(test_loader_wait_loaded(loader, 2000), "seed64.png never finished loading");
@@ -42,14 +42,14 @@ static void t5_17_idle_worker_leaves_the_pool(void)
 
     /* Releasing the item hands the worker back to the pool; the 1 ms idle timeout
        then takes it out again. */
-    render_clear_display();
+    render_clear_display(window_render());
     expect(test_loader_wait_pool_empty(2000), "the parked worker never left the pool");
     expect(test_loader_pool_count() == 0, "%d worker(s) are still parked",
            test_loader_pool_count());
 
     /* The pool is not spent: a new load takes a worker, freshly created. */
-    render_show(path);
-    loader = media_loader(render_media());
+    render_show(window_render(), path);
+    loader = media_loader(render_media(window_render()));
     expect(loader != NULL, "no loader for seed64.png after the pool emptied: %s",
            util_last_error());
     expect(test_loader_thread_id(loader) != 0, "the second loader has no worker thread");
@@ -68,18 +68,18 @@ static void t5_18_parked_worker_is_reused(void)
 
     vo_seed(window_view_order(), order, 2, a);
 
-    render_show(a);
-    LoaderThread* first = media_loader(render_media());
+    render_show(window_render(), a);
+    LoaderThread* first = media_loader(render_media(window_render()));
     expect(first != NULL, "no loader for seed64.png: %s", util_last_error());
     expect(test_loader_wait_loaded(first, 2000), "seed64.png never finished loading");
     DWORD first_id = test_loader_thread_id(first);
     expect(first_id != 0, "the first loader has no worker thread");
 
-    render_clear_display();                  /* the worker is handed back to the pool */
+    render_clear_display(window_render());                  /* the worker is handed back to the pool */
     expect(test_loader_pool_count() == 1, "%d worker(s) are parked", test_loader_pool_count());
 
-    render_show(b);
-    LoaderThread* second = media_loader(render_media());
+    render_show(window_render(), b);
+    LoaderThread* second = media_loader(render_media(window_render()));
     expect(second != NULL, "no loader for seed8.png: %s", util_last_error());
     expect(test_loader_wait_loaded(second, 2000), "seed8.png never finished loading");
     expect(test_loader_thread_id(second) == first_id,

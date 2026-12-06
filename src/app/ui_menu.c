@@ -77,7 +77,7 @@ static bool menu_action_shown(Command cmd)
     switch (cmd) {
         case CMD_PLAY_PAUSE:        return ui_bar_playable(window_bar());
         case CMD_PREV_FRAME:
-        case CMD_NEXT_FRAME:        return media_is_animated(render_media());
+        case CMD_NEXT_FRAME:        return media_is_animated(render_media(window_render()));
         case CMD_VOLUME_UP:
         case CMD_VOLUME_DOWN:
         case CMD_VOLUME_MUTE:  return ui_bar_has_audio(window_bar());
@@ -91,7 +91,7 @@ static bool menu_action_shown(Command cmd)
    copying its name need only the file, not a decoded item. */
 static bool menu_action_clickable(Command cmd)
 {
-    bool viewable = media_can_display(render_media());
+    bool viewable = media_can_display(render_media(window_render()));
 
     switch (cmd) {
         case CMD_PREV:            return vo_has_prev(window_view_order());
@@ -99,7 +99,7 @@ static bool menu_action_clickable(Command cmd)
         case CMD_EXIT_FULLSCREEN: return window_is_fullscreen();
         case CMD_ZOOM_CYCLE:
         case CMD_ZOOM_IN:
-        case CMD_ZOOM_OUT:        return viewable && media_kind(render_media()) != KIND_TEXT;
+        case CMD_ZOOM_OUT:        return viewable && media_kind(render_media(window_render())) != KIND_TEXT;
         case CMD_PAN_LEFT:
         case CMD_PAN_RIGHT:
         case CMD_PAN_UP:
@@ -107,7 +107,7 @@ static bool menu_action_clickable(Command cmd)
         case CMD_OPEN_EXTERNALLY:
         case CMD_SHOW_IN_EXPLORER:
         case CMD_RENAME:
-        case CMD_COPY_FILENAME:   return media_current_path(render_media()) != NULL;
+        case CMD_COPY_FILENAME:   return media_current_path(render_media(window_render())) != NULL;
         default:                  return true;
     }
 }

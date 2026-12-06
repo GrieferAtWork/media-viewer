@@ -281,20 +281,20 @@ static void t9_3_fifty_zoom_changes_allocate_one_buffer(void)
     expect(allocated == 1, "51 zoom repaints allocated %lld raster buffer(s)", allocated);
     expect(test_image_live_buffers() == 1,
            "an svg on screen holds %lld pixel buffer(s)", test_image_live_buffers());
-    expect(!media_has_pixels(render_media()), "the svg item keeps a decoded bitmap");
+    expect(!media_has_pixels(render_media(window_render())), "the svg item keeps a decoded bitmap");
 
     /* 25 zoom-ins and 25 zoom-outs land exactly back at 100%, so the screen
        still shows the drawing where the transform says it is. */
     config_set("media-background-mode", "solid");
     test_config_set_colour("media-background", 250, 100, 20);
-    ui_invalidate();
+    ui_invalidate(window_render());
     test_input_pump();
 
     MediaRect r = test_display_rect();
     expect(r.dw == 100 && r.dh == 100,
            "after the zoom presses the drawing occupies %d x %d", r.dw, r.dh);
 
-    Frame* after = test_frame_capture();
+    Frame* after = test_frame_capture(window_render());
     if (after) {
         expect_region_is(after, r.x0 + 40, r.y0 + 20, r.x0 + 40, r.y0 + 20,
                          255, 0, 0, 255, "the rect after 50 zoom presses");
@@ -318,7 +318,7 @@ static void t9_4_a_viewbox_only_svg_fits_the_window(void)
     if (!f) return;
 
     int w = 0, h = 0;
-    test_media_image_size(render_media(), &w, &h);
+    test_media_image_size(render_media(window_render()), &w, &h);
     expect(w == 64 && h == 32, "the viewBox-only svg reports %dx%d", w, h);
 
     MediaRect r = test_display_rect();
@@ -342,11 +342,11 @@ static void t9_4_a_viewbox_only_svg_fits_the_window(void)
 static void t9_5_an_unterminated_tag_reports_the_parse_error(void)
 {
     char* path = fixture_path("broken.svg");
-    expect(!render_load(path), "an svg whose tag never closes loaded anyway");
-    expect(strstr(media_error_text(render_media()), "unterminated tag") != NULL,
-           "the error text is \"%s\"", media_error_text(render_media()));
-    expect(!media_is_vector(render_media()), "a failed svg still holds a vector context");
-    expect(!media_has_pixels(render_media()), "a failed svg produced pixels");
+    expect(!render_load(window_render(), path), "an svg whose tag never closes loaded anyway");
+    expect(strstr(media_error_text(render_media(window_render())), "unterminated tag") != NULL,
+           "the error text is \"%s\"", media_error_text(render_media(window_render())));
+    expect(!media_is_vector(render_media(window_render())), "a failed svg still holds a vector context");
+    expect(!media_has_pixels(render_media(window_render())), "a failed svg produced pixels");
     free(path);
 }
 
@@ -355,21 +355,21 @@ static void t9_5_an_unterminated_tag_reports_the_parse_error(void)
 static void t9_6_an_svg_keeps_no_full_resolution_pixels(void)
 {
     char* path = fixture_path("shapes100.svg");
-    expect(render_load(path), "shapes100.svg did not load: %s", media_error_text(render_media()));
+    expect(render_load(window_render(), path), "shapes100.svg did not load: %s", media_error_text(render_media(window_render())));
     free(path);
 
     Frame* f = test_open_scene(400, 300);
     if (!f) return;
 
-    transform_zoom_ratio(media_view(render_media()), 20, 1);          /* the drawing is 2000 x 2000 on screen */
-    ui_invalidate();
+    transform_zoom_ratio(media_view(render_media(window_render())), 20, 1);          /* the drawing is 2000 x 2000 on screen */
+    ui_invalidate(window_render());
     test_input_pump();
 
     MediaRect r = test_display_rect();
     size_t shown = (size_t)r.dw * (size_t)r.dh * 4;
     size_t resident = test_image_live_bytes();
 
-    expect(!media_has_pixels(render_media()), "the svg item holds a decoded bitmap");
+    expect(!media_has_pixels(render_media(window_render())), "the svg item holds a decoded bitmap");
     expect(resident <= (size_t)f->w * (size_t)f->h * 4,
            "%zu bytes of pixels are resident in a %d x %d window", resident, f->w, f->h);
     expect(shown > resident, "the media is displayed as %d x %d but only %zu bytes are held",
@@ -397,12 +397,12 @@ static void t9_7_the_wheel_zooms_an_svg(void)
     input_handle_mouse_wheel(cx, cy, WHEEL_DELTA);
 
     long long zn = 0, zd = 0;
-    transform_zoom_rational(media_view(render_media()), &zn, &zd);
+    transform_zoom_rational(media_view(render_media(window_render())), &zn, &zd);
     expect(zn == 2 && zd == 1, "the wheel left the zoom at %lld/%lld", zn, zd);
 
-    ui_invalidate();
+    ui_invalidate(window_render());
     test_input_pump();
-    Frame* g = test_frame_capture();
+    Frame* g = test_frame_capture(window_render());
     if (g) {
         MediaRect r2 = test_display_rect();
         expect(r2.dw == 200 && r2.dh == 200,
@@ -447,10 +447,10 @@ static void t9_8_an_svg_with_no_media_area_paints_no_error(void)
     expect(ui_bar_band_top(window_bar(), f->h) == 0,
            "the band starts at row %d of a %d row client area",
            ui_bar_band_top(window_bar(), f->h), f->h);
-    expect(media_is_vector(render_media()), "the svg is not on screen: %s", media_error_text(render_media()));
-    expect(media_error_text(render_media())[0] == 0,
-           "an svg with no media area reports \"%s\"", media_error_text(render_media()));
-    expect(media_can_display(render_media()), "an svg with no media area is treated as undisplayable");
+    expect(media_is_vector(render_media(window_render())), "the svg is not on screen: %s", media_error_text(render_media(window_render())));
+    expect(media_error_text(render_media(window_render()))[0] == 0,
+           "an svg with no media area reports \"%s\"", media_error_text(render_media(window_render())));
+    expect(media_can_display(render_media(window_render())), "an svg with no media area is treated as undisplayable");
     expect(test_ui_bar_control_enabled(window_bar(), SLOT_ZOOMIN), "the zoom-in control is disabled");
 
     expect_region_is(f, 0, 0, f->w - 1, f->h - 1,
@@ -470,9 +470,9 @@ static void t9_9_the_zoom_stops_where_the_rasterizer_does(void)
     Frame* f = test_scene("viewbox64x32.svg", 400, 300);
     if (!f) return;
 
-    transform_zoom_ratio(media_view(render_media()), 1LL << 24, 1);          /* 16777216% of a 64 x 32 drawing */
+    transform_zoom_ratio(media_view(render_media(window_render())), 1LL << 24, 1);          /* 16777216% of a 64 x 32 drawing */
     long long n = 0, d = 0;
-    transform_zoom_rational(media_view(render_media()), &n, &d);
+    transform_zoom_rational(media_view(render_media(window_render())), &n, &d);
     expect(n == 16384 && d == 1, "the zoom reached %lld/%lld of a 64 x 32 drawing", n, d);
 
     MediaRect r = test_display_rect();
@@ -482,9 +482,9 @@ static void t9_9_the_zoom_stops_where_the_rasterizer_does(void)
            "the media covers columns %d..%d rows %d..%d of a %d x %d window",
            r.x0, r.x1, r.y0, r.y1, f->w, f->h);
 
-    ui_invalidate();
+    ui_invalidate(window_render());
     test_input_pump();
-    Frame* g = test_frame_capture();
+    Frame* g = test_frame_capture(window_render());
     if (g) {
         /* Every pixel of the window lies inside the drawing: the raster reaches
            the edges of the media rect rather than falling short of them. */

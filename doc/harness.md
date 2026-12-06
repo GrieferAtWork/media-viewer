@@ -122,7 +122,7 @@ soon as the app itself starts calling it.
 | `src/app/config.c` | every tunable: defaults, .ini parsing, validation |
 | `src/app/util.c` | dynamic buffers, heap strings, CRT debug setup, perf tracing |
 | `src/app/window.c` | window, DPI, client-size forcing, fullscreen |
-| `src/app/render.c` | the window's display pipeline (one `MediaSplit`), the composite off-screen DIB, commit, downsample refinement, `test_frame_capture` |
+| `src/app/render.c` | a `Render` instance: its `MediaSplit` pipeline, the composite off-screen DIB, commit, downsample refinement, `test_frame_capture` |
 | `src/app/ui_bar.c` | control bar (real GDI `BUTTON`s), visibility rules |
 | `src/app/ui_menu.c` | owner-draw right-click menu: one `UIMenu` object per menu, owned by the window that shows it (see `doc/rendering.md`) |
 | `src/app/icons.c` | command glyphs: resource lookup, masks, alpha blending (see `doc/icons.md`) |
@@ -208,7 +208,7 @@ point itself is the assertion.
 
 ## Frame capture
 
-`render.c` keeps one off-screen top-down 32-bit BGRA DIB — the world: the client
+Every `Render` instance keeps an off-screen top-down 32-bit BGRA DIB — the world: the client
 area plus 256 device px of slack on each side — with a client-sized viewport inside
 it: the scene. `render_stage()` fills the viewport (control-bar band, media area,
 status text); `render_commit()` copies it to the window with one `BitBlt`.

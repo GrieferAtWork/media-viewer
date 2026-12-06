@@ -148,7 +148,7 @@ void media_overlay_draw_error(MediaOverlay* overlay, HDC dc, int area_w, int are
 
     /* The font is selected before anything is measured: the wrap, the line
        height and the drawn glyphs have to use the same font. */
-    SelectObject(dc, render_text_font());
+    SelectObject(dc, render_text_font(window_render()));
     SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
     SetBkMode(dc, TRANSPARENT);
 
@@ -200,7 +200,7 @@ void media_overlay_draw_error(MediaOverlay* overlay, HDC dc, int area_w, int are
     ensure_open_button(overlay, parent);
     if (overlay->_open_externally_button && IsWindow(overlay->_open_externally_button)) {
         HWND btn = overlay->_open_externally_button;
-        SendMessageW(btn, WM_SETFONT, (WPARAM)render_text_font(), TRUE);
+        SendMessageW(btn, WM_SETFONT, (WPARAM)render_text_font(window_render()), TRUE);
         ShowWindow(btn, SW_SHOW);
         SetWindowPos(btn, NULL, (area_w - bw) / 2, button_top, bw, bh, SWP_NOZORDER);
     }
@@ -230,7 +230,7 @@ void media_overlay_draw_loading(HDC dc, int area_w, int area_h, int ox, int oy)
     static const wchar_t text[] = L"Loading...";
     int len = (int)wcslen(text);
 
-    SelectObject(dc, render_text_font());
+    SelectObject(dc, render_text_font(window_render()));
     SetBkMode(dc, TRANSPARENT);
 
     SIZE ext;

@@ -77,7 +77,7 @@ static void t10_2_lazy_growth(void)
     expect(vo_append(window_view_order(), png) == 0, "the first entry was not appended");
     vo_set_index(window_view_order(), 0);
     expect(!vo_has_next(window_view_order()) && !vo_has_prev(window_view_order()), "a single entry has a neighbour");
-    ui_invalidate();
+    ui_invalidate(window_render());
     expect(!test_ui_bar_control_enabled(window_bar(), SLOT_NEXT), "Next is enabled with only one entry");
 
     expect(vo_append(window_view_order(), txt) == 1, "the second entry was not appended");
@@ -86,7 +86,7 @@ static void t10_2_lazy_growth(void)
     expect(test_vo_is_resolved(window_view_order(), 1), "an appended entry is not resolved");
     expect(!test_vo_is_resolved(window_view_order(), 2), "an index past the end reports as resolved");
     expect(!test_vo_wait_resolved(window_view_order(), 2, 0), "an index past the end became resolved");
-    ui_invalidate();
+    ui_invalidate(window_render());
     expect(test_ui_bar_control_enabled(window_bar(), SLOT_NEXT) && !test_ui_bar_control_enabled(window_bar(), SLOT_PREV),
            "the bar's controls do not match the neighbours");
 
@@ -214,7 +214,7 @@ static void t10_5_loop_config(void)
     config_set("loop-vieworder", "false");
     config_set("control-bar-visibility", "always");
     vo_seed(window_view_order(), order, 3, c);
-    ui_invalidate();
+    ui_invalidate(window_render());
     expect(test_vo_index(window_view_order()) == 2, "the cursor is not on the last entry");
     expect(vo_has_prev(window_view_order()) && !vo_has_next(window_view_order()), "the last entry reports a next neighbour");
     expect(test_ui_bar_control_enabled(window_bar(), SLOT_PREV) && !test_ui_bar_control_enabled(window_bar(), SLOT_NEXT),
@@ -249,9 +249,9 @@ static void t10_6_show_in_explorer(void)
     vo_seed(window_view_order(), order, 2, a);
     vo_set_origin(window_view_order(), NULL);
 
-    render_show(a);
-    expect(test_media_wait_loaded(render_media(), 2000), "the media never finished loading");
-    ui_invalidate();
+    render_show(window_render(), a);
+    expect(test_media_wait_loaded(render_media(window_render()), 2000), "the media never finished loading");
+    ui_invalidate(window_render());
 
     expect(vo_origin_window(window_view_order()) == NULL, "the self-test remembers an Explorer window");
 
@@ -316,7 +316,7 @@ static void t10_9_neighbours_while_growing(void)
 
     expect(vo_has_prev(window_view_order()), "the file before the launched one is not a neighbour");
     expect(!vo_has_next(window_view_order()), "the newest entry reports a next neighbour");
-    ui_invalidate();
+    ui_invalidate(window_render());
     expect(test_ui_bar_control_enabled(window_bar(), SLOT_PREV) && !test_ui_bar_control_enabled(window_bar(), SLOT_NEXT),
            "the bar does not match the growing order");
 
@@ -652,10 +652,10 @@ static void t10_17_empty_order_seeds_nothing(void)
     fixture_write_png("end-empty.png", 8, 8, 103);
 
     test_vo_clear(window_view_order());
-    test_media_clear(render_media());
-    render_show(a);
-    expect(test_media_wait_loaded(render_media(), 2000), "the media never finished loading");
-    expect(render_poll(), "the loaded media was not applied");
+    test_media_clear(render_media(window_render()));
+    render_show(window_render(), a);
+    expect(test_media_wait_loaded(render_media(window_render()), 2000), "the media never finished loading");
+    expect(render_poll(window_render()), "the loaded media was not applied");
 
     char* seed = heap_vo_seed_filename();
     wchar_t* w = wide_from_utf8(seed);

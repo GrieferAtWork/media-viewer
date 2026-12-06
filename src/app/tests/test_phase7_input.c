@@ -48,7 +48,7 @@ static void t7_15_click_and_right_click(void)
     bool playing_before = ui_bar_playing(window_bar());
 
     test_ui_mouse_click(400, 100);
-    ui_invalidate();
+    ui_invalidate(window_render());
     expect(test_input_click_count() == clicks_before + 1, "the click was not counted");
     expect(test_input_drag_count() == drags_before, "a click without movement counted as a drag");
     expect(test_input_command_exec_count(CMD_PLAY_PAUSE) == play_before + 1,
@@ -60,13 +60,13 @@ static void t7_15_click_and_right_click(void)
     /* Animated media: the same click pauses and then resumes. */
     Frame* g = test_scene("anim4.gif", 800, 300);
     test_frame_free(g);
-    ui_invalidate();
+    ui_invalidate(window_render());
     expect(ui_bar_playable(window_bar()), "animated media is not playable");
     test_ui_mouse_click(400, 100);
-    ui_invalidate();
+    ui_invalidate(window_render());
     expect(!ui_bar_playing(window_bar()), "clicking a playing animation did not pause it");
     test_ui_mouse_click(400, 100);
-    ui_invalidate();
+    ui_invalidate(window_render());
     expect(ui_bar_playing(window_bar()), "the second click did not resume playback");
 
     int menus_before = test_ui_menu_show_count(window_menu());
@@ -91,18 +91,18 @@ static void t7_16_menu_equals_key(void)
     expect(zoom_out_at >= 0, "the menu has no \"Zoom out\" entry");
 
     long long n, d;
-    transform_reset(media_view(render_media()));
+    transform_reset(media_view(render_media(window_render())));
     test_ui_send_key(VK_OEM_MINUS);
-    ui_invalidate();
-    transform_zoom_rational(media_view(render_media()), &n, &d);
+    ui_invalidate(window_render());
+    transform_zoom_rational(media_view(render_media(window_render())), &n, &d);
     long long key_n = n, key_d = d;
 
     /* Same starting zoom, other route: the menu instead of the key. */
-    transform_reset(media_view(render_media()));
-    ui_invalidate();
+    transform_reset(media_view(render_media(window_render())));
+    ui_invalidate(window_render());
     test_ui_menu_invoke(window_menu(), zoom_out_at);
-    ui_invalidate();
-    transform_zoom_rational(media_view(render_media()), &n, &d);
+    ui_invalidate(window_render());
+    transform_zoom_rational(media_view(render_media(window_render())), &n, &d);
     expect(n == key_n && d == key_d,
            "the menu zooms to %lld/%lld where the key zoomed to %lld/%lld",
            n, d, key_n, key_d);
@@ -112,10 +112,10 @@ static void t7_16_menu_equals_key(void)
     for (int i = 0; i < items; ++i)
         if (test_ui_menu_item_command(window_menu(), i) == CMD_OPEN_EXTERNALLY) { open_at = i; break; }
     test_ui_menu_invoke(window_menu(), open_at);
-    expect(test_last_open() && strcmp(test_last_open(), media_current_path(render_media())) == 0,
+    expect(test_last_open() && strcmp(test_last_open(), media_current_path(render_media(window_render()))) == 0,
            "\"Open in default program\" opened \"%s\" instead of \"%s\"",
            test_last_open() ? test_last_open() : "",
-           media_current_path(render_media()) ? media_current_path(render_media()) : "");
+           media_current_path(render_media(window_render())) ? media_current_path(render_media(window_render())) : "");
 
     test_close_scene(f);
 }
@@ -188,19 +188,19 @@ static void t7_18_narrow_window(void)
 
     /* A wider window brings the dropped controls back. */
     test_window_set_size_logical(600, 120);
-    ui_invalidate();
+    ui_invalidate(window_render());
     expect(test_ui_bar_control_shown(window_bar(), SLOT_ZOOMFIT), "the zoom control did not return when the bar grew wider");
     expect(test_ui_bar_control_shown(window_bar(), SLOT_ZOOMOUT), "Zoom-out did not return with the wider band");
 
     /* The commands behind the dropped controls still work from the keyboard. */
     config_set("zoom-step", "1");
     test_window_set_size_logical(130, 120);
-    ui_invalidate();
-    transform_reset(media_view(render_media()));
+    ui_invalidate(window_render());
+    transform_reset(media_view(render_media(window_render())));
     long long n, d;
     test_ui_send_key(VK_OEM_PLUS);
-    ui_invalidate();
-    transform_zoom_rational(media_view(render_media()), &n, &d);
+    ui_invalidate(window_render());
+    transform_zoom_rational(media_view(render_media(window_render())), &n, &d);
     expect(n == 2 && d == 1, "zoom-in still works without its button: %lld/%lld", n, d);
 
     test_ui_send_key(VK_F11);
@@ -223,7 +223,7 @@ static void t7_19_seek_and_volume(void)
     ui_bar_set_seek_range(window_bar(), 0, 100);
     ui_bar_set_seek(window_bar(), 40);
     ui_bar_set_volume(window_bar(), 75);
-    ui_invalidate();
+    ui_invalidate(window_render());
 
     HWND seek = ui_bar_control(window_bar(), SLOT_SEEK);
     HWND vol  = ui_bar_control(window_bar(), SLOT_VOLUME);
@@ -301,7 +301,7 @@ static void t7_20_play_pause_button(void)
 {
     p7_bar_always();
     Frame* f = test_scene("anim4.gif", 800, 300);
-    ui_invalidate();
+    ui_invalidate(window_render());
 
     expect(ui_bar_playing(window_bar()) == config()->autoplay,
            "a freshly loaded animation is %s, autoplay says %s",
@@ -315,14 +315,14 @@ static void t7_20_play_pause_button(void)
     free(label);
 
     test_ui_click_button(ui_bar_control(window_bar(), SLOT_PLAYPAUSE));
-    ui_invalidate();
+    ui_invalidate(window_render());
     expect(!ui_bar_playing(window_bar()), "clicking Pause did not pause");
     label = p7_control_text(SLOT_PLAYPAUSE);
     expect(strcmp(label, "Play") == 0, "after pausing the button reads \"%s\"", label);
     free(label);
 
     test_ui_click_button(ui_bar_control(window_bar(), SLOT_PLAYPAUSE));
-    ui_invalidate();
+    ui_invalidate(window_render());
     expect(ui_bar_playing(window_bar()), "clicking Play did not resume");
 
     test_close_scene(f);
@@ -337,13 +337,13 @@ static void t7_21_reload_of_the_same_entry_restarts_playback(void)
     p7_bar_always();
     test_window_set_size_logical(800, 600);
     char* path = fixture_path("anim4.gif");
-    render_show(path);
+    render_show(window_render(), path);
     free(path);
 
-    expect(render_media() != NULL, "the pipeline was not created: %s", util_last_error());
-    expect(test_render_wait_idle(2000), "the animation never came to rest");
-    ui_invalidate();   /* the composite pass is what hands the decode over */
-    expect(anim_active(media_anim(render_media())), "the animation did not open");
+    expect(render_media(window_render()) != NULL, "the pipeline was not created: %s", util_last_error());
+    expect(test_render_wait_idle(window_render(), 2000), "the animation never came to rest");
+    ui_invalidate(window_render());   /* the composite pass is what hands the decode over */
+    expect(anim_active(media_anim(render_media(window_render()))), "the animation did not open");
     expect(ui_bar_playing(window_bar()) == config()->autoplay,
            "a fresh animation is %s, autoplay is %s",
            ui_bar_playing(window_bar()) ? "playing" : "paused", config()->autoplay ? "on" : "off");
@@ -353,25 +353,25 @@ static void t7_21_reload_of_the_same_entry_restarts_playback(void)
 
     /* The same entry shown again: the pipeline is rebuilt and the state starts over. */
     path = fixture_path("anim4.gif");
-    render_show(path);
+    render_show(window_render(), path);
     free(path);
-    expect(render_media() != NULL, "the item lost its pipeline");
-    expect(test_render_wait_idle(2000), "the reload never came to rest");
-    ui_invalidate();
-    expect(anim_active(media_anim(render_media())), "the reloaded animation did not open");
+    expect(render_media(window_render()) != NULL, "the item lost its pipeline");
+    expect(test_render_wait_idle(window_render(), 2000), "the reload never came to rest");
+    ui_invalidate(window_render());
+    expect(anim_active(media_anim(render_media(window_render()))), "the reloaded animation did not open");
     expect(ui_bar_playing(window_bar()) == config()->autoplay,
            "reloading the entry left it %s; the state comes from autoplay (%s)",
            ui_bar_playing(window_bar()) ? "playing" : "paused", config()->autoplay ? "on" : "off");
 
     /* A different file restarts it the same way. */
     char* other = fixture_path("apng4.png");
-    render_load(other);
+    render_load(window_render(), other);
     free(other);
-    ui_invalidate();
+    ui_invalidate(window_render());
     expect(ui_bar_playing(window_bar()) == config()->autoplay,
            "a new file did not restart play/pause from the autoplay config");
 
-    test_close_scene(test_frame_capture());
+    test_close_scene(test_frame_capture(window_render()));
 }
 
 /* -------------------------------------------------------------- T7.22 */
@@ -392,7 +392,7 @@ static void t7_22_unusable_controls_dispatch_nothing(void)
     int prev_id = UI_BAR_CONTROL_ID(SLOT_PREV);
 
     config_set("loop-vieworder", "false");
-    ui_invalidate();
+    ui_invalidate(window_render());
     expect(test_ui_bar_control_shown(window_bar(), SLOT_PREV), "Prev is not on the band");
     expect(!test_ui_bar_control_enabled(window_bar(), SLOT_PREV), "Prev is enabled with no neighbour");
     expect(ui_bar_command_for_id(window_bar(), prev_id) == CMD_NONE,
@@ -408,14 +408,14 @@ static void t7_22_unusable_controls_dispatch_nothing(void)
 
     /* Re-enabled: it carries its command again. */
     config_set("loop-vieworder", "true");
-    ui_invalidate();
+    ui_invalidate(window_render());
     expect(test_ui_bar_control_enabled(window_bar(), SLOT_PREV), "Prev stayed disabled with looping on");
     expect(ui_bar_command_for_id(window_bar(), prev_id) == CMD_PREV,
            "an enabled Prev carries command %d", ui_bar_command_for_id(window_bar(), prev_id));
 
     /* A control dropped from a narrow band carries none either. */
     test_window_set_size_logical(130, 120);
-    ui_invalidate();
+    ui_invalidate(window_render());
     expect(!test_ui_bar_control_shown(window_bar(), SLOT_ZOOMOUT), "the narrow band kept Zoom-out");
     expect(ui_bar_command_for_id(window_bar(), UI_BAR_CONTROL_ID(SLOT_ZOOMOUT)) == CMD_NONE,
            "a dropped Zoom-out still carries command %d",
@@ -433,7 +433,7 @@ static void t7_23_double_click_is_fullscreen_only(void)
 {
     p7_bar_always();
     Frame* f = test_scene("anim4.gif", 600, 400);
-    ui_invalidate();
+    ui_invalidate(window_render());
 
     bool fullscreen_before = window_is_fullscreen();
     bool playing_before    = ui_bar_playing(window_bar());
@@ -469,7 +469,7 @@ static void t7_24_band_click_is_not_a_media_click(void)
 {
     p7_bar_always();
     Frame* f = test_scene("anim4.gif", 600, 400);
-    ui_invalidate();
+    ui_invalidate(window_render());
 
     int cw = 0, ch = 0;
     window_get_client_size(&cw, &ch);
@@ -497,7 +497,7 @@ static void t7_25_release_without_press(void)
 {
     p7_bar_always();
     Frame* f = test_scene("anim4.gif", 600, 400);
-    ui_invalidate();
+    ui_invalidate(window_render());
 
     int clicks_before  = test_input_click_count();
     int play_pause     = test_input_command_exec_count(CMD_PLAY_PAUSE);
@@ -539,7 +539,7 @@ static void t7_26_focus_returns_to_the_window_after_a_bar_click(void)
     expect(GetFocus() == fullscreen, "the control did not take the focus");
 
     test_ui_click_button(ui_bar_control(window_bar(), SLOT_FULLSCREEN));
-    ui_invalidate();
+    ui_invalidate(window_render());
     expect(GetFocus() == window_handle(),
            "the focus stayed on the bar control: keys would never reach the window");
 
@@ -563,8 +563,8 @@ static void t7_50_bar_button_double_click_runs_twice(void)
     window_set_fullscreen(false);
     Frame* f = test_scene("seed8.png", 800, 600);
     config_set("zoom-step", "0.1");
-    test_transform_set_mode(media_view(render_media()), ZOOM_HUNDRED);
-    ui_invalidate();
+    test_transform_set_mode(media_view(render_media(window_render())), ZOOM_HUNDRED);
+    ui_invalidate(window_render());
     test_input_pump();          /* the composite lays the band out */
 
     HWND btn = ui_bar_control(window_bar(), SLOT_ZOOMIN);
@@ -590,13 +590,13 @@ static void t7_50_bar_button_double_click_runs_twice(void)
            "the second release did not run the command");
 
     long long zn = 0, zd = 0;
-    transform_zoom_rational(media_view(render_media()), &zn, &zd);
+    transform_zoom_rational(media_view(render_media(window_render())), &zn, &zd);
     expect(zn == 121 && zd == 100, "the double-click zoomed to %lld/%lld, expected 121/100",
            zn, zd);
 
     /* A control dropped from a narrow band answers nothing, double-click included. */
     test_window_set_size_logical(130, 120);
-    ui_invalidate();
+    ui_invalidate(window_render());
     test_input_pump();
     int zoom_out_before = test_input_command_exec_count(CMD_ZOOM_OUT);
     PostMessageW(ui_bar_control(window_bar(), SLOT_ZOOMOUT), WM_LBUTTONDBLCLK, 0, 0);

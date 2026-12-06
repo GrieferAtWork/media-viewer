@@ -508,7 +508,7 @@ static void t7_33_disabled_button_keeps_its_glyph(void)
     char* path2 = fixture_path("seed16.png");
     const char* order[2] = { path1, path2 };
     vo_seed(window_view_order(), order, 2, path1);
-    ui_invalidate();
+    ui_invalidate(window_render());
 
     int w = 0, h = 0;
     expect(test_ui_bar_control_geometry(window_bar(), SLOT_PREV, NULL, NULL, &w, &h), "Prev is not on the band");
@@ -520,7 +520,7 @@ static void t7_33_disabled_button_keeps_its_glyph(void)
 
     config_set("loop-vieworder", "false");
     vo_set_index(window_view_order(), 0);
-    ui_invalidate();
+    ui_invalidate(window_render());
 
     expect(surface_open(w, h, 0, 0, 0, &off), "no surface for the disabled Prev button");
     draw_bar_button(SLOT_PREV, &off);

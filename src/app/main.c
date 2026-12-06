@@ -55,7 +55,6 @@ static void shutdown_all(void)
 {
     window_close();             /* its pipelines, panes, bar and view-order walk go with it */
     icons_shutdown();
-    render_shutdown();
     loader_pool_clear();        /* the loader threads parked in the worker pool */
     stubs_shutdown();
     config_shutdown();
@@ -188,15 +187,15 @@ int main(void)
             vo_seed(window_view_order(), alone, 1, file);
         }
 
-        render_set_status_text(file);
-        render_show(file);                  /* decoded on the item's loader thread */
+        render_set_status_text(window_render(), file);
+        render_show(window_render(), file);                  /* decoded on the item's loader thread */
 
         /* Without a seed the order Explorer displays fills in on its own
            thread while the first media is already on screen. */
         if (!seeded) vo_start(window_view_order(), file, startup_foreground, NULL, 0);
     }
 
-    ui_invalidate();
+    ui_invalidate(window_render());
 
     MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0)) {
@@ -204,7 +203,7 @@ int main(void)
         DispatchMessageW(&msg);
         /* A downsample interrupted by that input carries on from where it
            stopped: the exact picture arrives as soon as the queue is empty. */
-        render_refine();
+        render_refine(window_render());
     }
 
     /* Written only when something actually changed. */

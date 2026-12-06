@@ -28,23 +28,23 @@
 static void t2_12_fullscreen_toggles(void)
 {
     window_set_size(640, 480);
-    ui_invalidate();
+    ui_invalidate(window_render());
     test_input_pump();
 
     int toggles = test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
-    int passes_before = test_render_composite_count();
+    int passes_before = test_render_composite_count(window_render());
 
     test_ui_send_key(VK_F11);
     expect(window_is_fullscreen(), "F11 did not enter fullscreen");
-    expect(test_render_composite_count() == passes_before + 1,
+    expect(test_render_composite_count(window_render()) == passes_before + 1,
            "entering fullscreen composited %d scenes, expected one",
-           test_render_composite_count() - passes_before);
-    passes_before = test_render_composite_count();
+           test_render_composite_count(window_render()) - passes_before);
+    passes_before = test_render_composite_count(window_render());
     test_ui_send_key(VK_F11);
     expect(!window_is_fullscreen(), "F11 a second time did not leave fullscreen");
-    expect(test_render_composite_count() == passes_before + 1,
+    expect(test_render_composite_count(window_render()) == passes_before + 1,
            "leaving fullscreen composited %d scenes, expected one",
-           test_render_composite_count() - passes_before);
+           test_render_composite_count(window_render()) - passes_before);
     expect(test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == toggles + 2,
            "two F11 presses dispatched %d toggles",
            test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN) - toggles);
@@ -57,7 +57,7 @@ static void t2_12_fullscreen_toggles(void)
 
     /* The button keeps working inside fullscreen when the bar may stay. */
     config_set("fullscreen-hides-bar", "false");
-    ui_invalidate();
+    ui_invalidate(window_render());
     test_input_pump();
     expect(test_ui_click_button(ui_bar_control(window_bar(), SLOT_FULLSCREEN)), "the fullscreen button could not be clicked");
     expect(window_is_fullscreen(), "the button did not enter fullscreen");
@@ -80,7 +80,7 @@ static void t2_12_fullscreen_toggles(void)
 static void t2_13_hidden_controls_are_not_clickable(void)
 {
     window_set_size(600, 400);
-    ui_invalidate();
+    ui_invalidate(window_render());
     test_input_pump();
 
     expect((GetWindowLongPtrW(window_handle(), GWL_STYLE) & WS_CLIPCHILDREN) != 0,
@@ -89,7 +89,7 @@ static void t2_13_hidden_controls_are_not_clickable(void)
     int before = test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
 
     config_set("control-bar-visibility", "never");
-    ui_invalidate();
+    ui_invalidate(window_render());
     test_input_pump();
     expect(!test_ui_bar_control_shown(window_bar(), SLOT_FULLSCREEN), "'never' leaves the control shown");
     expect(!test_ui_click_button(ui_bar_control(window_bar(), SLOT_FULLSCREEN)), "clicking a hidden control reported success");
@@ -100,7 +100,7 @@ static void t2_13_hidden_controls_are_not_clickable(void)
     /* The same when the band cannot hold the button. */
     config_reset();
     window_set_size(600, 20);
-    ui_invalidate();
+    ui_invalidate(window_render());
     test_input_pump();
     expect(!test_ui_bar_control_shown(window_bar(), SLOT_FULLSCREEN),
            "a %d-row band still shows a control", ui_bar_band_height(window_bar(), 20));
@@ -108,7 +108,7 @@ static void t2_13_hidden_controls_are_not_clickable(void)
            "the control that does not fit is still clickable");
 
     window_set_size(600, 400);
-    ui_invalidate();
+    ui_invalidate(window_render());
     test_input_pump();
     expect(test_ui_bar_control_shown(window_bar(), SLOT_FULLSCREEN),
            "the control did not reappear when the band grew back");
@@ -138,11 +138,11 @@ static void t2_14_status_text_clipped_at_the_band(void)
     if (band_px < 1 || media_px < 1) { test_close_scene(NULL); return; }
 
     window_set_size(400, band_px + media_px);
-    render_set_status_text("no media loaded");
-    ui_invalidate();
+    render_set_status_text(window_render(), "no media loaded");
+    ui_invalidate(window_render());
     test_input_pump();
 
-    Frame* f = test_frame_capture();
+    Frame* f = test_frame_capture(window_render());
     if (!f) { test_close_scene(NULL); return; }
 
     int band_top = ui_bar_band_top(window_bar(), f->h);
@@ -178,16 +178,16 @@ static void t2_15_band_covers_the_whole_window(void)
     if (band_px < 1) { test_close_scene(NULL); return; }
 
     window_set_size(400, band_px);
-    render_set_status_text("no media loaded");
-    ui_invalidate();
+    render_set_status_text(window_render(), "no media loaded");
+    ui_invalidate(window_render());
     test_input_pump();
 
-    int passes_before  = test_render_composite_count();
-    int commits_before = test_render_commit_count();
-    ui_invalidate();
+    int passes_before  = test_render_composite_count(window_render());
+    int commits_before = test_render_commit_count(window_render());
+    ui_invalidate(window_render());
     test_input_pump();
 
-    Frame* f = test_frame_capture();
+    Frame* f = test_frame_capture(window_render());
     if (!f) { test_close_scene(NULL); return; }
 
     expect(ui_bar_band_top(window_bar(), f->h) == 0,
@@ -195,12 +195,12 @@ static void t2_15_band_covers_the_whole_window(void)
     expect_region_is(f, 0, 0, f->w - 1, f->h - 1,
                      config()->bar_bg[0], config()->bar_bg[1], config()->bar_bg[2], 255,
                      "the client area is not fully painted when the band fills it");
-    expect(test_render_composite_count() == passes_before + 1,
+    expect(test_render_composite_count(window_render()) == passes_before + 1,
            "the scene was composited %d times, expected once",
-           test_render_composite_count() - passes_before);
-    expect(test_render_commit_count() == commits_before + 1,
+           test_render_composite_count(window_render()) - passes_before);
+    expect(test_render_commit_count(window_render()) == commits_before + 1,
            "the scene was published %d times, expected once",
-           test_render_commit_count() - commits_before);
+           test_render_commit_count(window_render()) - commits_before);
 
     test_frame_free(f);
     test_close_scene(NULL);

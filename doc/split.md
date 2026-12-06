@@ -98,7 +98,7 @@ the display background and the status text there (`doc/rendering.md`).
 
 `split_fini(split)` releases the unit's media objects, both backdrops, the item and
 the two paths; the storage of the pipeline itself belongs to the caller.
-`window_close()` does it through `render_shutdown()`.
+`window_close()` does it through `render_fini()`.
 
 ## The panes
 
