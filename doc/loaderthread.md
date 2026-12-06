@@ -1,48 +1,53 @@
 # Loader thread (`src/app/loaderthread.c`, `src/app/loaderthread.h`)
 
-The UI thread never decodes and never waits. It puts a request in a queue and
-returns; one loader thread drains the queue and hands back a **stage** - an
+The UI thread never decodes and never waits. It **posts** a request and returns;
+one loader thread drains the pending queue and hands back a **stage** - an
 embedded preview, the finished media, or the reason it failed. The UI thread
-harvests stages during its composite pass.
+harvests stages in its `WM_APP` handler and applies them during its composite
+pass.
 
 ## Requests
 
-`loader_request(path)` appends a record (heap path, id = position + 1) and
-makes it the **active** request. The active request is the one the screen wants;
-every other queued request is abandoned at the decode's next unit of work.
+`loader_request(path)` appends a record (heap path, id = position + 1) and makes
+it the **active** request. Every request queued before it at that moment leaves
+the queue and is marked cancelled, and the decode in flight has its record's
+`wanted` flag cleared - that flag is the cancel predicate every decoder already
+consults.
 
 | status | meaning |
 |---|---|
 | `REQUEST_PENDING` | queued, not started |
 | `REQUEST_RUNNING` | the decode is in flight |
-| `REQUEST_LOADED` | the media's pixels were handed over |
+| `REQUEST_LOADED` | the media's pixels reached the UI thread |
 | `REQUEST_FAILED` | an error text was handed over |
 | `REQUEST_CANCELLED` | superseded, or abandoned halfway - nothing reached the screen |
 
-A request that finished decoding but was superseded before its stage could be
-applied is reported as `REQUEST_CANCELLED`: its stage is dropped, so the item
-already on screen stays the current one. Records are kept for the whole run, so
-a test can ask about any request that was ever queued (`loader_status`,
-`loader_request_preview`, `loader_request_overlay`).
-
-A request is a record in the queue with its own status and its own stages; nothing
-in the mechanism assumes a single foreground item, so a preload request - one
-queued without becoming the active request - is an extra field on the record and
-an extra branch in the scan loop rather than a change to the design.
+The pending queue is a linked list holding only requests the UI thread still
+wants, so it never carries abandoned work and `loader_idle()` is a pointer test.
+Records live until the loader shuts down, which is what lets a running decode
+hold a pointer to its own record; a test can ask about any request ever posted
+(`loader_status`, `loader_request_preview`, `loader_request_overlay`).
 
 | entry point | returns |
 |---|---|
 | `loader_thread_start` / `loader_thread_shutdown` | start (idempotent) / stop and free |
 | `loader_thread_alive` / `loader_thread_id` | is the thread up, and which id |
 | `loader_request(path)` | the new request id, -1 for an empty path |
-| `loader_cancel_pending()` | abandon everything queued (used by a synchronous load) |
-| `loader_request_count` / `loader_last_request` | how many were queued, and the newest id |
+| `loader_cancel_pending()` | abandon every queued request (used by a synchronous load) |
+| `loader_request_count` / `loader_last_request` | how many were posted, and the newest id |
 | `loader_status(id)` / `loader_status_name(id)` | one request's state |
 | `loader_is_running` / `loader_running_request` | the decode in flight |
 | `loader_request_is_active(id)` | is `id` what the UI asked for |
 | `loader_overlay_armed()` | the in-flight decode passed `LOADER_OVERLAY_MS` (10) |
 | `loader_idle()` | nothing queued and nothing running |
 | `loader_pending_stages()` | published stages not yet harvested |
+
+**Preloading (phase 16)** needs one field on the record: whether the request is
+foreground or background. A preload request is appended without superseding the
+active one, and `drop_queued_locked`, `decode_cancel` and `publish_stage` branch
+on that flag - a preload decode is never cancelled by navigation, and its stage
+never reaches the media item (`media_poll` applies only stages of the active
+request).
 
 ## Stages
 
@@ -59,19 +64,32 @@ into the media item. A stage that is never taken is released by
 `loader_decode_now(path, &stage)` runs the same lifecycle on the calling thread
 with no queue and no cancellation; `media_load()` uses it.
 
+## Nudging the UI thread
+
+The loader thread never draws. It posts `WM_APP` with a reason in `wParam`:
+
+| reason | meaning |
+|---|---|
+| `LOADER_NUDGE_STAGE` (0) | a stage is waiting to be harvested |
+| `LOADER_NUDGE_OVERLAY` (1) | the "Loading..." overlay appeared or went away |
+
+A stage or an overlay change is invisible until the UI composites, and nothing
+else schedules a composite - so both events post a message. The handler harvests
+a stage and repaints.
+
 ## The 10 ms overlay
 
 `decode_cancel` is the predicate every decoder consults at each unit of work
-(JPEG refills and 32-row blocks, stb 4096-byte refills, PNG refills). It does
-two things: it returns 1 when the request is no longer active, and it arms the
-overlay once the request's elapsed time passes `LOADER_OVERLAY_MS`. The timer is
-therefore read *inside* the decode - no timer thread, no polling, and a decode
-that finishes in under 10 ms never arms anything. `g_overlay` is a hot flag set
-with `InterlockedExchange`; it is cleared when a request starts running and when
-the request reaches a terminal state.
+(JPEG refills and 32-row blocks, stb 4096-byte refills, PNG refills). It returns
+1 when the request's `wanted` flag is clear, and arms the overlay once the
+request's elapsed time passes `LOADER_OVERLAY_MS`. The timer is therefore read
+*inside* the decode - no timer thread, no polling, and a decode that finishes in
+under 10 ms never arms anything. `g_overlay` is a hot flag set with
+`InterlockedExchange`; it is cleared when a request starts running and before
+that request's terminal state is published.
 
 Elapsed time comes from `QueryPerformanceCounter` converted to milliseconds
-(`now_ms()`).
+(`now_ms()`), measured from the moment the request was posted.
 
 ## Waits
 
@@ -89,17 +107,17 @@ sleep: in a correct run the predicate is true long before it.
 
 ## Locking
 
-- `g_lock` protects the request table and the stage queue.
-- `g_active_id`, `g_running_id`, `g_overlay`, `g_stop` are read in the cancel
-  path with `Interlocked*`, so the predicate needs no lock. Running is recorded
-  in the same locked step in which the request leaves the queue, so there is no
-  moment where the loader looks idle while a decode is about to start.
+- `g_lock` protects the request table, the pending queue and the stage queue.
+- `g_active_id`, `g_running_id`, `g_overlay` and each record's `wanted` flag are
+  read in the cancel path with `Interlocked*`, so the predicate needs no lock.
+- A request is popped and marked running in one locked step, so there is no
+  moment in which the loader holds a decode the UI thread cannot reach.
 - Config reads from the loader thread go through `config_lock()`/`config_unlock()`.
-- The loader thread never touches the window: it posts `WM_APP` so the UI thread
-  harvests stages in its own message loop.
-- `loader_thread_shutdown()` sets `g_stop`, makes every request non-active,
-  waits (2000 ms) for the thread, clears the stages and frees the request table.
-  The thread's per-thread error slot is released by `util_thread_shutdown()`.
+- `loader_thread_shutdown()` sets `g_stop`, empties the queue, clears the running
+  decode's `wanted` flag and waits for the thread to return - cancellation is
+  cooperative, so the decode comes back at its next unit of work. It then clears
+  the stages and frees the records. The thread's per-thread error slot is
+  released by `util_thread_shutdown()`.
 
 ## Tests
 
@@ -110,4 +128,6 @@ decode and the next one is what is on screen · T5.6 a promoted preview keeps th
 on-screen centre and its span stays inside the media's · T5.7 queueing and
 repainting return while a decode is in flight · T5.8 fifty navigations end with
 one loaded item and no live pixel buffers · T5.9 a PSD's flattened preview
-arrives before its planes · T5.10 an abandoned request publishes no stage.
+arrives before its planes · T5.10 an abandoned request publishes no stage ·
+T5.11 the overlay appears from the loader's nudge alone · T5.12 a loaded media
+is not left wearing the overlay.

@@ -170,6 +170,38 @@ static int overlay_text_box(int area_w, int area_h, int* x, int* y, int* w, int*
     return 1;
 }
 
+/* Pixels in rows 0..y1-1 that differ between two captures of the same frame:
+   how many, and their bounding box. Returns 0 when the frames cannot be
+   compared. */
+static int changed_box(const Frame* a, const Frame* b, int y1, int* left, int* top,
+                       int* right, int* bottom, int* count)
+{
+    if (!a || !b || a->w != b->w || a->h != b->h) return 0;
+    if (y1 > a->h) y1 = a->h;
+
+    *left = a->w; *top = a->h; *right = -1; *bottom = -1; *count = 0;
+    for (int y = 0; y < y1; ++y) {
+        for (int x = 0; x < a->w; ++x) {
+            int r1, g1, b1, a1, r2, g2, b2, a2;
+            if (!frame_px(a, x, y, &r1, &g1, &b1, &a1)) return 0;
+            if (!frame_px(b, x, y, &r2, &g2, &b2, &a2)) return 0;
+            if (r1 == r2 && g1 == g2 && b1 == b2 && a1 == a2) continue;
+            ++*count;
+            if (x < *left)  *left  = x;
+            if (y < *top)   *top   = y;
+            if (x > *right) *right = x;
+            if (y > *bottom) *bottom = y;
+        }
+    }
+    return 1;
+}
+
+static int frames_equal(const Frame* a, const Frame* b)
+{
+    if (!a || !b || a->w != b->w || a->h != b->h) return 0;
+    return memcmp(a->rgba, b->rgba, (size_t)a->w * (size_t)a->h * 4) == 0;
+}
+
 /* ------------------------------------------------------------------ tests */
 
 /* T5.1 thumbnail_first: a JPEG that carries an EXIF thumbnail shows that
@@ -683,6 +715,162 @@ static void t5_10_no_stage_from_cancelled_request(void)
     free(b);
 }
 
+/* T5.11 overlay_by_nudge: nothing but the loader's message makes the UI
+   composite. After the request is posted the test never repaints, so the
+   "Loading..." text can only appear - and can only disappear - because the
+   loader nudged the window. */
+static void t5_11_overlay_comes_and_goes_by_nudge(void)
+{
+    char* path = fixture_path("huge.ppm");        /* 8000x2000: far past 10 ms */
+    Frame* scene = empty_scene(800, 600);
+
+    int id = media_load_request(path);
+    expect(id > 0, "the request for huge.ppm was not queued");
+
+    Frame* before = frame_capture();               /* nothing but the background */
+    expect(loader_wait_overlay(id, 2000),
+           "the 8000x2000 decode never passed the %d ms mark", LOADER_OVERLAY_MS);
+    expect(loader_status(id) == REQUEST_RUNNING,
+           "the decode is %s, so nothing is in flight to overlay",
+           loader_status_name(id));
+
+    input_pump();                                  /* no ui_invalidate() at all */
+
+    /* The media area is measured at the moment of the composite: while nothing
+       is loaded the control bar is the window's shell. */
+    int area = media_area_bottom();
+    Frame* f = frame_capture();
+
+    int left, top, right, bottom, ink, bright;
+    expect(changed_box(before, f, area, &left, &top, &right, &bottom, &ink),
+           "the two captures cannot be compared");
+    expect(ink > 0, "the nudge repainted nothing: the media area is still empty");
+
+    int tx, ty, tw, th;
+    expect(overlay_text_box(f->w, area, &tx, &ty, &tw, &th),
+           "the overlay text cannot be measured");
+    expect(left >= tx - 1 && right <= tx + tw && top >= ty - 1 && bottom < ty + th,
+           "the ink spans columns %d..%d rows %d..%d; the centred \"Loading...\" cell "
+           "is %d..%d, %d..%d", left, right, top, bottom, tx, tx + tw - 1, ty, ty + th - 1);
+
+    ink_box(f, area, &left, &top, &right, &bottom, &bright);
+    const Config* c = config();
+    expect(bright * 5 >= 3 * (c->text_fg[0] + c->text_fg[1] + c->text_fg[2]),
+           "the overlay ink peaks at %d, not near the text colour %d,%d,%d",
+           bright, c->text_fg[0], c->text_fg[1], c->text_fg[2]);
+
+    /* The frame the nudge painted is the frame the app composites. */
+    ui_invalidate();
+    Frame* forced = frame_capture();
+    expect(frames_equal(f, forced), "the nudged frame differs from a forced composite");
+    frame_free(forced);
+    frame_free(f);
+
+    /* The media arrives: the same nudge takes the overlay off. */
+    expect(loader_wait_terminal(id, 4000), "the 8000x2000 decode never finished");
+    expect(loader_wait_idle(2000), "the loader never came to rest");
+    expect(loader_overlay_armed() == 0, "the overlay is still armed once the media is loaded");
+
+    input_pump();
+    f = frame_capture();
+    expect(media_has_pixels(), "the loaded media never reached the screen");
+    /* The media covers the whole area, so the pixels where the text sat are
+       the media's own - the overlay is gone. */
+    expect_screen_matches(f, 9, 0, 0, 1);
+    frame_free(f);
+
+    frame_free(before);
+    media_clear();
+    test_close_scene(scene);
+    free(path);
+}
+
+/* T5.12 overlay_over_previous_media: the real GUI case - an item is already on
+   screen, a slow decode is posted, and only the loader's nudge can paint the
+   overlay over it. Navigating on abandons that decode, and the overlay has to
+   go away again without any further input. */
+static void t5_12_overlay_over_previous_media(void)
+{
+    char* shown  = fixture_path("seed64.png");
+    char* slow   = fixture_path("huge.ppm");
+    char* tiny   = fixture_path("seed8.png");
+    const char* order[3] = { shown, slow, tiny };
+    Frame* scene = empty_scene(800, 600);
+
+    vo_seed(order, 3, shown);
+
+    int first = media_load_request(shown);
+    expect(first > 0, "the request for seed64.png was not queued");
+    expect(loader_wait_loaded(first, 2000), "seed64.png never finished loading");
+    ui_invalidate();
+    Frame* before = frame_capture();
+    expect_screen_matches(before, 7, 0, 0, 0);
+
+    /* Navigation posts the slow request; the decode runs and the overlay arms. */
+    ui_send_key(VK_RIGHT);
+    int second = loader_last_request();
+    expect(second > 0, "navigation queued no request");
+    expect(loader_wait_overlay(second, 2000),
+           "the 8000x2000 decode never passed the %d ms mark", LOADER_OVERLAY_MS);
+
+    input_pump();                                  /* nothing but the nudge repaints */
+    Frame* f = frame_capture();
+    int area = media_area_bottom();
+
+    expect_screen_matches(f, 7, 0, 0, 0);         /* the previous item is still shown */
+
+    int left, top, right, bottom, ink;
+    expect(changed_box(before, f, area, &left, &top, &right, &bottom, &ink),
+           "the two captures cannot be compared");
+    expect(ink > 0, "the overlay never appeared over the previous media");
+
+    int tx, ty, tw, th;
+    expect(overlay_text_box(f->w, area, &tx, &ty, &tw, &th),
+           "the overlay text cannot be measured");
+    expect(left >= tx - 1 && right <= tx + tw && top >= ty - 1 && bottom < ty + th,
+           "the ink spans columns %d..%d rows %d..%d; the centred \"Loading...\" cell "
+           "is %d..%d, %d..%d", left, right, top, bottom, tx, tx + tw - 1, ty, ty + th - 1);
+
+    /* Navigating on abandons the decode in flight; its overlay goes with it. */
+    ui_send_key(VK_RIGHT);
+    int third = loader_last_request();
+    expect(third > 0 && third != second, "the second navigation queued no request");
+    expect(loader_wait_idle(2000), "the loader never came to rest");
+    expect(loader_status(second) == REQUEST_CANCELLED,
+           "the abandoned decode is %s", loader_status_name(second));
+    expect(loader_overlay_armed() == 0,
+           "the overlay is still armed after the decode was abandoned");
+
+    input_pump();
+    Frame* g = frame_capture();
+    area = media_area_bottom();
+    expect(strcmp(shown_path(), tiny) == 0, "the screen shows %s", shown_path());
+
+    /* Only the neighbour's own pixels are inked now: nothing reaches beyond the
+       media's rect, where the 160 px wide text would have been. */
+    int cl, ct, cr, cb, bright;
+    int painted = ink_box(g, area, &cl, &ct, &cr, &cb, &bright);
+    int rx0, ry0, rx1, ry1;
+    media_display_rect(&rx0, &ry0, &rx1, &ry1);
+    expect(painted == 0 || (cl >= rx0 && cr < rx1 && ct >= ry0 && cb < ry1),
+           "ink spans %d..%d, %d..%d; the media on screen occupies %d..%d, %d..%d",
+           cl, cr, ct, cb, rx0, rx1 - 1, ry0, ry1 - 1);
+
+    ui_invalidate();
+    Frame* forced = frame_capture();
+    expect(frames_equal(g, forced), "the nudged frame differs from a forced composite");
+    frame_free(forced);
+
+    frame_free(g);
+    frame_free(f);
+    frame_free(before);
+    vo_clear();
+    media_clear();
+    test_close_scene(scene);
+    free(shown);
+    free(slow);
+    free(tiny);
+}
 void register_phase5_tests(void)
 {
     test_register("T5.1", "thumbnail_first",              t5_1_thumbnail_first);
@@ -695,4 +883,6 @@ void register_phase5_tests(void)
     test_register("T5.8", "loader_is_reentrant",          t5_8_loader_is_reentrant);
     test_register("T5.9", "psd_preview_first",            t5_9_psd_preview_first);
     test_register("T5.10", "no_stage_from_cancelled",      t5_10_no_stage_from_cancelled_request);
+    test_register("T5.11", "overlay_by_nudge",            t5_11_overlay_comes_and_goes_by_nudge);
+    test_register("T5.12", "overlay_over_previous_media", t5_12_overlay_over_previous_media);
 }

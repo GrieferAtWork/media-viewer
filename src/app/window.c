@@ -238,9 +238,10 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
 
         case WM_APP:
-            /* The loader thread posts this when a stage is ready. The UI thread
-               harvests it and repaints; nothing is polled or waited on. */
-            if (media_poll()) ui_invalidate();
+            /* The loader thread posts this when a stage is ready, or when the
+               "Loading..." overlay appeared or went away. The UI thread harvests
+               and repaints; nothing is polled or waited on. */
+            if (media_poll() || wp != 0) ui_invalidate();
             return 0;
 
         case WM_KEYDOWN:

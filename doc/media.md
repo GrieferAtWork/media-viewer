@@ -56,6 +56,8 @@ the loader's decode has passed `LOADER_OVERLAY_MS` (10 ms) and the item on
 screen is not already that request's own preview. The timer is read inside the
 decode - no clock polling - and the overlay is a plain text run in
 `render_text_font()`; it never covers the control bar (`doc/rendering.md`).
+Arming it and clearing it both post a `WM_APP` nudge (`doc/loaderthread.md`), so
+the text appears and disappears without any user input.
 
 ## Load
 
@@ -120,4 +122,7 @@ is drawn while a large decode is in flight and gone once the media is · T5.3 a
 decode that finishes inside 10 ms never arms the overlay · T5.4 a request that
 fails while another item is on screen replaces nothing until its own stage
 arrives · T5.5 the item superseded by navigation never reaches the screen ·
-T5.8 the item on screen after fifty navigations is the last one requested.
+T5.8 the item on screen after fifty navigations is the last one requested ·
+T5.11 the overlay is painted by the loader's nudge, with no composite forced by
+the test · T5.12 the media that replaced a slow decode is not covered by the
+overlay.

@@ -80,33 +80,34 @@ int vo_set_index(int i)
 
 int vo_has_prev(void)
 {
-    if (g_count <= 0) return 0;
+    /* A list of one file has no neighbour: wrapping onto itself is not a step. */
+    if (g_count <= 1) return 0;
     return g_index > 0 || config()->loop_vieworder;
 }
 
 int vo_has_next(void)
 {
-    if (g_count <= 0) return 0;
+    if (g_count <= 1) return 0;
     return g_index < g_count - 1 || config()->loop_vieworder;
 }
 
 const char* vo_prev_path(void)
 {
-    if (g_count <= 0 || g_index < 0) return NULL;
+    if (g_count <= 1 || g_index < 0) return NULL;
     if (g_index > 0) return g_paths[g_index - 1];
     return config()->loop_vieworder ? g_paths[g_count - 1] : NULL;
 }
 
 const char* vo_next_path(void)
 {
-    if (g_count <= 0 || g_index < 0) return NULL;
+    if (g_count <= 1 || g_index < 0) return NULL;
     if (g_index < g_count - 1) return g_paths[g_index + 1];
     return config()->loop_vieworder ? g_paths[0] : NULL;
 }
 
 const char* vo_move(int delta)
 {
-    if (g_count <= 0) return NULL;
+    if (g_count <= 1) return NULL;
     if (g_index < 0) g_index = 0;
     if (delta == 0) return g_paths[g_index];
 

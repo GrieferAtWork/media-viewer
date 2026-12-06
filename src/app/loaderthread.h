@@ -11,12 +11,17 @@
 #include "mediatype.h"
 
 /* --------------------------------------------------------------------------
-   loaderthread.c - the request queue and the thread that drains it.
+   loaderthread.c - posting requests and consuming them.
 
-   The UI thread never waits for a decode. It puts a request in the queue and
-   returns; the loader thread decodes it and hands back a *stage* - an embedded
-   preview, the finished media, or the reason it failed. The UI thread picks up
-   the newest stage on its next composite pass.
+   The UI thread posts a request and returns; one loader thread drains the
+   pending queue and hands back a *stage* - an embedded preview, the finished
+   media, or the reason it failed. The UI thread harvests the stage in its
+   message handler and applies it on its next composite pass.
+
+   The pending queue contains only requests the UI thread still wants: posting a
+   foreground request supersedes everything queued before it, and a decode in
+   flight is stopped cooperatively through the `wanted` flag of its own record,
+   which is the cancel predicate every decoder already consults.
 
    | request state      | meaning                                          |
    |--------------------|-------------------------------------------------|
@@ -31,6 +36,10 @@
    -------------------------------------------------------------------------- */
 
 #define LOADER_OVERLAY_MS 10   /* a decode still in flight past this arms the overlay */
+
+/* Why the loader thread nudged the window: the wParam of the WM_APP message. */
+#define LOADER_NUDGE_STAGE   0  /* a stage is waiting to be harvested  */
+#define LOADER_NUDGE_OVERLAY 1  /* the overlay appeared or went away   */
 
 typedef enum RequestStatus {
     REQUEST_PENDING   = 0,

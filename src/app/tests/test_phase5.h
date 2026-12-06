@@ -12,6 +12,9 @@
    T5.8        50 rapid navigation requests: one loaded item, no leaked buffers
    T5.9        the PSD preview plane arrives before the full planes
    T5.10       a cancelled request publishes no stage
+   T5.11       the overlay appears and disappears on the loader's nudge alone
+   T5.12       the overlay is painted over the previous media and removed when
+               the decode behind it is abandoned
    -------------------------------------------------------------------------- */
 
 void register_phase5_tests(void);

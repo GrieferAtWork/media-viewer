@@ -41,7 +41,8 @@ const char* vo_prev_path(void);             /* NULL when there is none          
 const char* vo_next_path(void);
 
 /* Move by `delta` honouring the "loop view order" config. Returns the path the
-   current item became, or NULL when the move is not possible. */
+   current item became, or NULL when the move is not possible - a list of one
+   file has no neighbour, so wrapping onto itself is not a move. */
 const char* vo_move(int delta);
 
 void vo_shutdown(void);

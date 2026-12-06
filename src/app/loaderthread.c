@@ -12,42 +12,61 @@
 #include "window.h"
 
 /* --------------------------------------------------------------------------
-   One decode at a time, on its own thread.
+   Posting and consuming requests.
 
-   The queue is a list of requests in the order they were issued. The newest
-   foreground request is the "active" one: a request that is not the active one
-   is abandoned at its next unit of work, which is exactly the cancel predicate
-   every decoder already consults. A request never started is simply marked
-   cancelled, so nothing half-decoded can ever reach the screen.
+   The UI thread *posts* a request and returns. The loader thread *consumes*
+   it: pop one request from the pending queue, decode it, publish a stage and
+   nudge the UI thread with a message. Nothing is polled and nothing is slept
+   on.
 
-   The loader thread never draws: it decodes and publishes a stage into one
-   pending slot, then posts a message so the UI thread takes it. The UI thread
-   takes that slot under the lock, never while the loader is doing I/O.
+   The pending queue is a linked list of the requests the UI thread still
+   wants. Posting a foreground request supersedes everything queued before it
+   at that moment: those records leave the queue and are marked cancelled, so
+   the queue never holds work the user has abandoned and the loader thread
+   never scans a history to find out what is wanted.
+
+   A decode in flight is stopped cooperatively. Its record carries a `wanted`
+   flag, and that flag is the cancel predicate every decoder already consults
+   at each unit of work. Records live until the loader shuts down, so a decode
+   may hold a pointer to its own record.
+
+   | request state      | meaning                                          |
+   |--------------------|-------------------------------------------------|
+   | REQUEST_PENDING    | queued, the loader thread has not started it     |
+   | REQUEST_RUNNING    | the decode is in flight on the loader thread     |
+   | REQUEST_LOADED     | the media's pixels reached the UI thread         |
+   | REQUEST_FAILED     | an error text was handed over                    |
+   | REQUEST_CANCELLED  | superseded or abandoned - nothing reached it     |
    -------------------------------------------------------------------------- */
 
 typedef struct Request {
-    int           id;
-    char*         path;
-    int           status;        /* RequestStatus                                       */
-    int           queued;        /* 1: the loader thread still has to look at it        */
-    int           preview;       /* 1: an embedded preview stage was handed over        */
-    int           overlay;       /* 1: this decode passed the 10 ms mark                */
-    long long       issued_ms;   /* when the UI thread put it in the queue              */
+    int             id;
+    char*           path;
+    int             status;     /* RequestStatus                                    */
+    int             wanted;     /* 1 while the UI thread still wants this request   */
+    int             preview;    /* 1: an embedded preview stage was handed over     */
+    int             overlay;    /* 1: this decode passed the LOADER_OVERLAY_MS mark */
+    long long       issued_ms;  /* when the UI thread posted it                     */
+    struct Request* next;       /* link in the pending queue                        */
 } Request;
 
 static CRITICAL_SECTION g_lock;
-static HANDLE           g_queue_event;   /* set when a request enters the queue */
-static HANDLE           g_state_event;   /* set on every loader state change    */
+static HANDLE           g_queue_event;   /* set when a request is posted     */
+static HANDLE           g_state_event;   /* set on every loader state change */
 static HANDLE           g_thread;
-static DWORD            g_thread_id;     /* the loader thread's own id           */
+static DWORD            g_thread_id;     /* the loader thread's own id       */
 
-static Request*         g_requests;
+static Request**        g_requests;      /* records, addressed by id - 1     */
 static int              g_request_count;
 static int              g_request_cap;
 
-static int              g_active_id   = 0;   /* newest foreground request        */
-static int              g_running_id  = -1;  /* the decode in flight, -1 if none */
-static int              g_overlay     = 0;   /* that decode passed 10 ms         */
+static Request*         g_head;          /* pending queue, in posting order  */
+static Request*         g_tail;
+static Request*         g_running;       /* the decode in flight, NULL if none */
+
+static int              g_active_id   = 0;   /* hot copies for the fast path   */
+static int              g_running_id  = -1;
+static int              g_overlay     = 0;   /* that decode passed 10 ms       */
 static int              g_stop        = 0;
 static int              g_started     = 0;
 
@@ -73,8 +92,8 @@ static long long now_ms(void)
 }
 
 /* Stages travel through a small FIFO: an embedded preview and the media that
-   follows it are two stages of the same request, and the UI thread must see both
-   - never the second one stepping over the first. */
+   follows it are two stages of the same request, and the UI thread must see
+   both - never the second one stepping over the first. */
 #define LOADER_STAGE_QUEUE 4
 
 static MediaStage       g_stages[LOADER_STAGE_QUEUE];  /* awaiting the UI thread */
@@ -91,6 +110,14 @@ void loader_clear_stage(MediaStage* s)
     free(s->error);
     memset(s, 0, sizeof(*s));
     image_init(&s->pixels);
+}
+
+/* The loader thread never draws: it queues a stage and nudges the UI thread,
+   which harvests it inside its own message handler. */
+static void nudge_ui(int reason)
+{
+    HWND hwnd = window_handle();
+    if (hwnd) PostMessageW(hwnd, WM_APP, (UINT_PTR)reason, 0);
 }
 
 static void publish_stage(MediaStage* s)
@@ -116,12 +143,11 @@ static void publish_stage(MediaStage* s)
     s->error = NULL;
     LeaveCriticalSection(&g_lock);
 
+    /* The nudge goes out before the event: a UI thread woken by the event must
+       already have the message in its queue, otherwise a wait-then-pump test
+       could miss the repaint the state change caused. */
+    nudge_ui(LOADER_NUDGE_STAGE);
     SetEvent(g_state_event);
-
-    /* The UI thread owns the window, so the loader thread only nudges it: the
-       stage is taken inside the message handler, never drawn from here. */
-    HWND hwnd = window_handle();
-    if (hwnd) PostMessageW(hwnd, WM_APP, 0, 0);
 }
 
 int loader_take_stage(MediaStage* out)
@@ -156,7 +182,7 @@ int loader_pending_stages(void)
     return n;
 }
 
-/* A stage of a request that navigation abandoned never reaches the screen: the
+/* A stage of a request the UI thread abandoned never reaches the screen: the
    item already on screen stays the current one. */
 static void discard_stages_of(int id)
 {
@@ -182,30 +208,80 @@ static void discard_stages_of(int id)
     LeaveCriticalSection(&g_lock);
 }
 
-/* ------------------------------------------------------------- request records */
+/* ------------------------------------------------------------ request records */
 
-static int append_request(const char* path)
+static Request* request_by_id(int id)
+{
+    if (!g_started || id <= 0 || id > g_request_count) return NULL;
+    return g_requests[id - 1];
+}
+
+/* Appends a record to the table. The table holds pointers, so records stay put
+   while it grows and a running decode can keep a pointer to its own. */
+static Request* append_record(const char* path)
 {
     if (g_request_count == g_request_cap) {
         int cap = g_request_cap ? g_request_cap * 2 : 32;
-        Request* grown = (Request*)heap_alloc_zero((size_t)cap * sizeof(Request));
-        if (!grown) return -1;
-        if (g_requests) memcpy(grown, g_requests, (size_t)g_request_count * sizeof(Request));
+        Request** grown = (Request**)heap_alloc_zero((size_t)cap * sizeof(Request*));
+        if (!grown) return NULL;
+        if (g_requests) memcpy(grown, g_requests, (size_t)g_request_count * sizeof(Request*));
         free(g_requests);
         g_requests = grown;
         g_request_cap = cap;
     }
 
-    Request* r = &g_requests[g_request_count++];
-    r->id     = g_request_count;              /* 1-based: ids are never 0        */
-    r->path   = heap_strdup(path);
-    r->status = REQUEST_PENDING;
-    r->queued = 1;
-    r->preview = 0;
-    r->overlay = 0;
+    Request* r = (Request*)heap_alloc_zero(sizeof(Request));
+    if (!r) return NULL;
+
+    r->path = heap_strdup(path);
+    if (!r->path) { free(r); return NULL; }
+
+    r->id        = g_request_count + 1;   /* 1-based: ids are never 0 */
+    r->status    = REQUEST_PENDING;
+    r->wanted    = 1;
     r->issued_ms = now_ms();
-    return r->id;
+
+    g_requests[g_request_count++] = r;
+    return r;
 }
+
+/* Drops every queued request: a posted foreground request supersedes them all,
+   and a dropped request never reaches the screen. Caller holds g_lock. */
+static void drop_queued_locked(void)
+{
+    Request* q = g_head;
+    g_head = g_tail = NULL;
+    while (q) {
+        Request* next = q->next;
+        q->next  = NULL;
+        InterlockedExchange(&q->wanted, 0);
+        q->status = REQUEST_CANCELLED;
+        q = next;
+    }
+}
+
+/* Caller holds g_lock. */
+static void push_record(Request* r)
+{
+    r->next = NULL;
+    if (g_tail) g_tail->next = r;
+    else        g_head = r;
+    g_tail = r;
+}
+
+/* Pops the next request the UI thread still wants. Caller holds g_lock. */
+static Request* pop_record(void)
+{
+    Request* r = g_head;
+    if (r) {
+        g_head = r->next;
+        if (!g_head) g_tail = NULL;
+        r->next = NULL;
+    }
+    return r;
+}
+
+/* -------------------------------------------------------------- posting a request */
 
 int loader_request(const char* path)
 {
@@ -215,12 +291,29 @@ int loader_request(const char* path)
     if (!g_started) return -1;
 
     EnterCriticalSection(&g_lock);
-    int id = append_request(path);
-    if (id > 0) InterlockedExchange(&g_active_id, id);   /* this one is the active request */
+
+    Request* r = append_record(path);
+    if (r) {
+        /* Everything queued before this request is superseded the moment it is
+           posted, and the decode in flight is told to stop at its next unit of
+           work. The queue then holds exactly one foreground request. */
+        drop_queued_locked();
+        if (g_running) InterlockedExchange(&g_running->wanted, 0);
+
+        push_record(r);
+        InterlockedExchange(&g_active_id, r->id);
+    }
+
     LeaveCriticalSection(&g_lock);
 
-    if (id > 0) SetEvent(g_queue_event);
-    return id;
+    if (r) {
+        SetEvent(g_queue_event);
+        SetEvent(g_state_event);
+        return r->id;
+    }
+
+    util_set_error("could not queue the request for \"%s\"", path);
+    return -1;
 }
 
 /* Abandon every queued request. A synchronous load takes over the screen, so no
@@ -228,26 +321,23 @@ int loader_request(const char* path)
 void loader_cancel_pending(void)
 {
     if (!g_started) return;
+
     EnterCriticalSection(&g_lock);
-    for (int i = 0; i < g_request_count; ++i) {
-        Request* r = &g_requests[i];
-        if (!r->queued) continue;
-        r->queued = 0;
-        r->status = REQUEST_CANCELLED;
-    }
+    drop_queued_locked();
+    if (g_running) InterlockedExchange(&g_running->wanted, 0);
+
     for (int i = 0; i < LOADER_STAGE_QUEUE; ++i) loader_clear_stage(&g_stages[i]);
     g_stage_head  = 0;
     g_stage_count = 0;
+
     InterlockedExchange(&g_active_id, -1);   /* the running decode stops at its next check */
     LeaveCriticalSection(&g_lock);
+
+    nudge_ui(LOADER_NUDGE_OVERLAY);
     SetEvent(g_state_event);
 }
 
-static Request* request_by_id(int id)
-{
-    if (!g_started || id <= 0 || id > g_request_count) return NULL;
-    return &g_requests[id - 1];
-}
+/* ------------------------------------------------------------------- querying */
 
 static void set_request_status(int id, int status)
 {
@@ -260,6 +350,7 @@ static void set_request_status(int id, int status)
 
 static int request_flag(int id, int which)
 {
+    if (!g_started) return 0;
     EnterCriticalSection(&g_lock);
     Request* r = request_by_id(id);
     int v = 0;
@@ -277,15 +368,18 @@ static void mark_preview_delivered(int id)
     SetEvent(g_state_event);
 }
 
-/* Once per request: the decode crossed the overlay threshold. The hot flag is
-   set with Interlocked so the cancel predicate never needs the lock. */
+/* Once per request: the decode crossed the overlay threshold. The UI thread is
+   nudged because nothing else would make it composite the overlay. */
 static void mark_overlay_armed(int id)
 {
     InterlockedExchange(&g_overlay, 1);
+
     EnterCriticalSection(&g_lock);
     Request* r = request_by_id(id);
     if (r) r->overlay = 1;
     LeaveCriticalSection(&g_lock);
+
+    nudge_ui(LOADER_NUDGE_OVERLAY);
     SetEvent(g_state_event);
 }
 
@@ -315,6 +409,7 @@ const char* loader_status_name(int id)
 
 int loader_request_count(void)
 {
+    if (!g_started) return 0;
     EnterCriticalSection(&g_lock);
     int n = g_request_count;
     LeaveCriticalSection(&g_lock);
@@ -323,8 +418,9 @@ int loader_request_count(void)
 
 int loader_last_request(void)
 {
+    if (!g_started) return 0;
     EnterCriticalSection(&g_lock);
-    int id = g_request_count ? g_request_count : 0;
+    int id = g_request_count;
     LeaveCriticalSection(&g_lock);
     return id;
 }
@@ -349,15 +445,16 @@ int loader_idle(void)
 {
     if (!g_started) return 1;
     if (InterlockedCompareExchange(&g_running_id, 0, 0) != -1) return 0;
+
+    /* The queue holds only requests that are still wanted, so being idle is a
+       pointer test - no history is scanned. */
     EnterCriticalSection(&g_lock);
-    int queued = 0;
-    for (int i = 0; i < g_request_count; ++i)
-        if (g_requests[i].queued) { queued = 1; break; }
+    int queued = g_head != NULL;
     LeaveCriticalSection(&g_lock);
     return queued ? 0 : 1;
 }
 
-/* ------------------------------------------------------------------ the wait */
+/* -------------------------------------------------------------------- the wait */
 
 static int pred_idle(int id)      { (void)id; return loader_idle(); }
 static int pred_running(int id)   { (void)id; return loader_is_running(); }
@@ -374,9 +471,9 @@ static int pred_overlay(int id)   { return request_flag(id, 1); }
    loader thread sets the event at every state change it makes. */
 static int wait_for(int (*pred)(int), int id, int timeout_ms)
 {
-    /* Checked before the "not started yet" guard: with no request in the queue
-       the loader is idle, and that is a predicate the caller may legitimately
-       be waiting for. */
+    /* Checked before the "not started yet" guard: with nothing queued the loader
+       is idle, and that is a predicate the caller may legitimately be waiting
+       for. */
     if (pred(id)) return 1;
     if (!g_started) return 0;
     if (timeout_ms < 0) {
@@ -406,8 +503,8 @@ int loader_wait_overlay(int id, int ms)   { return wait_for(pred_overlay, id, ms
 /* ----------------------------------------------------------- the cancel check */
 
 typedef struct DecodeCookie {
-    int           id;
-    long long     start_ms;      /* when the request entered the queue                  */
+    Request*   r;           /* the record of the decode in flight        */
+    long long  start_ms;    /* when the request was posted               */
 } DecodeCookie;
 
 /* Consulted at every unit of work of a decode, so the elapsed time is read as
@@ -417,10 +514,10 @@ static int decode_cancel(void* cookie)
 {
     DecodeCookie* c = (DecodeCookie*)cookie;
 
-    if (InterlockedCompareExchange(&g_active_id, 0, 0) != c->id) return 1;
+    if (!InterlockedCompareExchange(&c->r->wanted, 0, 0)) return 1;
 
     if (!InterlockedCompareExchange(&g_overlay, 0, 0)) {
-        if (now_ms() - c->start_ms >= LOADER_OVERLAY_MS) mark_overlay_armed(c->id);
+        if (now_ms() - c->start_ms >= LOADER_OVERLAY_MS) mark_overlay_armed(c->r->id);
     }
     return 0;
 }
@@ -513,7 +610,7 @@ static int decode_media(const char* path, MediaStage* out,
                                          &ctx, &info);
         if (st == LOAD_OK) {
             SinkCookie sink;
-            sink.request_id = cancel_cookie ? ((const DecodeCookie*)cancel_cookie)->id : 0;
+            sink.request_id = cancel_cookie ? ((const DecodeCookie*)cancel_cookie)->r->id : 0;
             sink.path       = path;
             sink.format     = out->format;
             sink.kind       = out->kind;
@@ -561,7 +658,7 @@ int loader_decode_now(const char* path, MediaStage* out)
     return decode_media(path, out, NULL, NULL, 0) == 1;
 }
 
-/* ------------------------------------------------------------ the loader thread */
+/* ----------------------------------------------------------- the loader thread */
 
 static DWORD WINAPI loader_thread(LPVOID arg)
 {
@@ -573,73 +670,70 @@ static DWORD WINAPI loader_thread(LPVOID arg)
         if (g_stop) break;
 
         for (;;) {
-            int           id     = -1;
-            char*         path   = NULL;
-            long long     issued;
+            Request* r;
 
+            /* Popping and claiming are one locked step. Taken separately, a
+               request posted in between would find no decode in flight and
+               could not mark the one it supersedes as unwanted. */
             EnterCriticalSection(&g_lock);
-            for (int i = 0; i < g_request_count; ++i) {
-                Request* r = &g_requests[i];
-                if (!r->queued) continue;
-
-                if (r->id == InterlockedCompareExchange(&g_active_id, 0, 0)) {
-                    r->queued = 0;
-                    r->status = REQUEST_RUNNING;
-                    /* Running is recorded in the same step: between "queued" and
-                       "running" there is no moment in which the loader looks idle
-                       while a decode is about to start. */
-                    InterlockedExchange(&g_running_id, r->id);
-                    InterlockedExchange(&g_overlay, 0);
-                    id        = r->id;
-                    issued    = r->issued_ms;
-                    path      = heap_strdup(r->path);
-                    break;
-                }
-
-                /* Superseded before it ever started: it never produced a stage. */
-                r->queued = 0;
+            r = pop_record();
+            while (r && !r->wanted) {
                 r->status = REQUEST_CANCELLED;
+                SetEvent(g_state_event);
+                r = pop_record();
+            }
+            if (r) {
+                r->status  = REQUEST_RUNNING;
+                g_running  = r;
             }
             LeaveCriticalSection(&g_lock);
 
-            if (id < 0) break;
-            SetEvent(g_state_event);   /* the request is running: waiters wake up */
+            if (!r) break;
 
-            if (!path) {
-                set_request_status(id, REQUEST_FAILED);
-                InterlockedExchange(&g_running_id, -1);
-                continue;
-            }
+            InterlockedExchange(&g_running_id, r->id);
+            InterlockedExchange(&g_overlay, 0);
+            SetEvent(g_state_event);
 
-            /* The overlay timer starts when the request was issued, not when the
-               decode started: the cookie carries the issue timestamp. */
+            /* The overlay timer starts when the request was posted, not when the
+               decode started: the cookie carries the posting timestamp. */
             DecodeCookie cookie;
-            cookie.id      = id;
-            cookie.start_ms = issued;
+            cookie.r        = r;
+            cookie.start_ms = r->issued_ms;
 
             MediaStage stage;
-            int st = decode_media(path, &stage, decode_cancel, &cookie, 1);
-            free(path);
+            int st = decode_media(r->path, &stage, decode_cancel, &cookie, 1);
+            stage.request_id = r->id;
 
-            /* The stage belongs to this request, whichever way the decode ended. */
-            stage.request_id = id;
+            /* The record says whether navigation still wants this request. */
+            int wanted = InterlockedCompareExchange(&r->wanted, 0, 0);
 
-            /* A request that navigation superseded changes nothing on screen:
-               its stage - or an embedded preview handed over halfway - is dropped,
-               and it is reported as abandoned rather than loaded. */
-            if (st >= 0 && loader_request_is_active(id)) {
-                publish_stage(&stage);
-            } else {
-                discard_stages_of(id);
-                loader_clear_stage(&stage);
-            }
-
-            set_request_status(id, st == 1 ? (loader_request_is_active(id) ? REQUEST_LOADED
-                                                : REQUEST_CANCELLED)
-                                : st == 0 ? REQUEST_FAILED
-                                          : REQUEST_CANCELLED);
+            /* The terminal state, the running id and the overlay flag are settled
+               *before* the stage is published, so the UI thread can never compose
+               a finished request with the overlay still on. */
+            EnterCriticalSection(&g_lock);
+            r->status  = st == 1 ? (wanted ? REQUEST_LOADED : REQUEST_CANCELLED)
+                                 : st == 0 ? REQUEST_FAILED
+                                           : REQUEST_CANCELLED;
+            g_running = NULL;
+            LeaveCriticalSection(&g_lock);
 
             InterlockedExchange(&g_running_id, -1);
+            InterlockedExchange(&g_overlay, 0);
+
+            if (st >= 0 && wanted) {
+                publish_stage(&stage);
+            } else {
+                /* A decode abandoned halfway may already have handed over its
+                   embedded preview. That stage is dropped: a superseded request
+                   changes nothing on screen. */
+                discard_stages_of(r->id);
+                loader_clear_stage(&stage);
+
+                /* The overlay of an abandoned request went off: the UI thread
+                   needs a repaint to drop it. */
+                nudge_ui(LOADER_NUDGE_OVERLAY);
+            }
+
             SetEvent(g_state_event);
         }
     }
@@ -658,6 +752,11 @@ void loader_thread_start(void)
     QueryPerformanceFrequency(&g_qpc_freq);   /* the overlay timer's tick size */
     for (int i = 0; i < LOADER_STAGE_QUEUE; ++i) image_init(&g_stages[i].pixels);
 
+    g_active_id  = 0;
+    g_running_id = -1;
+    g_overlay    = 0;
+    g_stop       = 0;
+
     g_thread = CreateThread(NULL, 0, loader_thread, NULL, 0, NULL);
     g_started = 1;
 }
@@ -673,14 +772,18 @@ void loader_thread_shutdown(void)
 {
     if (!g_started) return;
 
-    /* Nothing in flight survives the shutdown: the active id goes away, so the
-       running decode stops at its next unit of work. */
+    /* Nothing in flight survives the shutdown: the queue is emptied, the active
+       id goes away and the running decode's `wanted` flag is cleared, so it
+       returns at its next unit of work. */
     g_stop = 1;
-    InterlockedExchange(&g_active_id, -1);
-    SetEvent(g_queue_event);
+    loader_cancel_pending();
+    SetEvent(g_queue_event);   /* wake the thread so it can see the stop flag */
 
     if (g_thread) {
-        WaitForSingleObject(g_thread, 2000);
+        /* Waiting forever is safe here: cancellation is cooperative and every
+           decoder consults the flag at each block it reads, so the decode comes
+           back in one unit of work. This runs only at process exit. */
+        WaitForSingleObject(g_thread, INFINITE);
         CloseHandle(g_thread);
         g_thread = NULL;
     }
@@ -689,7 +792,14 @@ void loader_thread_shutdown(void)
     for (int i = 0; i < LOADER_STAGE_QUEUE; ++i) loader_clear_stage(&g_stages[i]);
     g_stage_head  = 0;
     g_stage_count = 0;
-    for (int i = 0; i < g_request_count; ++i) free(g_requests[i].path);
+    g_head = g_tail = g_running = NULL;
+
+    for (int i = 0; i < g_request_count; ++i) {
+        Request* r = g_requests[i];
+        if (!r) continue;
+        free(r->path);
+        free(r);
+    }
     free(g_requests);
     g_requests = NULL;
     g_request_count = g_request_cap = 0;

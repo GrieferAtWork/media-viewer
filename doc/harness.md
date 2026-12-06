@@ -147,16 +147,16 @@ delete clocks rather than waiting on time.
 
 ## Threads
 
-Three threads, as `AGENTS.md` prescribes: the UI/main thread, which never waits
-for a decode; the image loader thread (`doc/loaderthread.md`); and the
-view-order loader thread (`doc/vieworder.md`), an STA thread that exits once the
-order is complete. Nothing polls: every wait is a blocked
-`WaitForSingleObject` on an event the producer sets at each state change, so an
-idle app uses no CPU. Tests express an async expectation as a wait
-(`media_wait_loaded`, `loader_wait_idle`, `loader_wait_terminal`,
-`loader_wait_thumbnail`, `loader_wait_overlay`) whose timeout is a safety net
-rather than a delay. `test_budget_tripped()` and `test_budget_would_trip(ms)`
-report a test that runs past `TEST_BUDGET_MS` (1000 ms).
+Two threads run: the UI/main thread, which never waits for a decode, and the
+image loader thread (`doc/loaderthread.md`). The view-order list
+(`doc/vieworder.md`) is data on the UI thread and has no thread of its own.
+Nothing polls: every wait is a blocked `WaitForSingleObject` on an event the
+producer sets at each state change, so an idle app uses no CPU. Tests express an
+async expectation as a wait (`media_wait_loaded`, `loader_wait_idle`,
+`loader_wait_terminal`, `loader_wait_thumbnail`, `loader_wait_overlay`) whose
+timeout is a safety net rather than a delay. `test_budget_tripped()` and
+`test_budget_would_trip(ms)` report a test that runs past `TEST_BUDGET_MS`
+(1000 ms).
 
 ## Heap discipline
 
