@@ -585,7 +585,7 @@ void decoder_seek(Decoder* decoder, int target_ms)
     if (d->_acodec) ff->avcodec_flush_buffers(d->_acodec);
     /* Audio packets that start before the target are dropped; a target at or
        before the beginning keeps every packet. */
-    d->_drop_before_pts = target_ms > 0
+    d->_drop_before_pts = (target_ms > 0 && d->_astream >= 0)
                         ? ms_to_pts(target_ms + d->_base_ms, d->_fmt->streams[d->_astream]->time_base)
                         : AV_NOPTS_VALUE;
 

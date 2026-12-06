@@ -9,6 +9,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <commctrl.h>
+
 #include "../render.h"
 #include "../window.h"
 #include "../media.h"
@@ -657,6 +659,68 @@ static void t13_13_a_frame_leaves_the_backdrop(Window* win)
     config_reset();
 }
 
+/* ---------------- T13.14 a click past the 16-bit thumb field seeks there ---- */
+
+/* WM_HSCROLL carries the thumb position in the high word of wParam: 16 bits.
+   A thumb beyond 65535 comes back truncated, so the seek has to read the
+   position the track bar itself holds. */
+enum { kWideFrames = 1000, kWideFrameMs = 100, kWideMs = 1000 * 100 };
+
+static void seek_bar_click(Window* win, int percent)
+{
+    HWND seek = ui_bar_control(window_bar(win), SLOT_SEEK);
+    int bx, by, bw, bh;
+    expect(test_ui_bar_control_geometry(window_bar(win), SLOT_SEEK, &bx, &by, &bw, &bh),
+           "the seek bar has no geometry");
+    SendMessageW(seek, TBM_SETPOS, TRUE, (LPARAM)0);
+    SendMessageW(seek, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(bw * percent / 100, bh / 2));
+    test_input_pump(win);
+}
+
+static void t13_14_seek_bar_beyond_16_bits(Window* win)
+{
+    Video* video = video_scene_dry(win, "video_100s.mkv");
+    if (!video) return;
+
+    window_set_size(win, 900, 300);
+    video_set_playing(video, false);
+    video_settle(win);
+
+    expect(video_duration_ms(video) == kWideMs, "the 100 second fixture reports %d ms",
+           video_duration_ms(video));
+
+    HWND seek = ui_bar_control(window_bar(win), SLOT_SEEK);
+    expect(seek != NULL, "the video has no seek control");
+    if (!seek) return;
+    expect((int)SendMessageW(seek, TBM_GETRANGEMAX, 0, 0) == kWideMs,
+           "the seek bar spans 0..%d, not 0..%d", (int)SendMessageW(seek, TBM_GETRANGEMAX, 0, 0), kWideMs);
+
+    static const int percent[] = { 20, 90, 50, 100 };
+    for (int i = 0; i < (int)countof(percent); ++i) {
+        seek_bar_click(win, percent[i]);
+
+        int thumb = (int)SendMessageW(seek, TBM_GETPOS, 0, 0);
+        expect(thumb > 0, "the click at %d%% left the thumb at %d", percent[i], thumb);
+        /* The clicks at 90% and 100% put the thumb beyond the 16-bit thumb field. */
+        if (percent[i] >= 90)
+            expect(thumb > 65535, "clicking at %d%% of the bar left the thumb at %d ms",
+                   percent[i], thumb);
+        expect(video_position_ms(video) == thumb, "the thumb at %d ms seeked to %d ms",
+               thumb, video_position_ms(video));
+
+        /* The seek lands on the first frame at or after the thumb position. */
+        expect(test_video_wait_seek(video, thumb, 900), "the seek to %d ms never landed", thumb);
+        video_settle(win);
+        expect(test_ui_bar_seek_position(window_bar(win)) == thumb,
+               "the bar's own position is %d, the thumb is at %d",
+               test_ui_bar_seek_position(window_bar(win)), thumb);
+
+        int frame = (thumb + kWideFrameMs - 1) / kWideFrameMs;
+        if (frame >= kWideFrames) frame = kWideFrames - 1;
+        expect_flat_frame(win, frame, "the frame the seek bar selected");
+    }
+}
+
 const Test phase13_video_tests[] = {
     INTEGRATION_TEST("T13.1",  "FFmpeg is bound on the first video only",     t13_1_lazy_dll),
     INTEGRATION_TEST("T13.2",  "decoded frames carry the fixture's colours",  t13_2_frame_pixels),
@@ -671,5 +735,6 @@ const Test phase13_video_tests[] = {
     INTEGRATION_TEST("T13.11", "the backdrop follows the view, not the frames", t13_11_backdrop_tracks_view),
     INTEGRATION_TEST("T13.12", "a video panned above the top edge scales only its visible rows", t13_12_pan_above_top_edge),
     INTEGRATION_TEST("T13.13", "a frame composite paints nothing beside the media rect", t13_13_a_frame_leaves_the_backdrop),
+    INTEGRATION_TEST("T13.14", "a seek bar past the 16-bit thumb field keeps its position", t13_14_seek_bar_beyond_16_bits),
     TEST_TABLE_END
 };

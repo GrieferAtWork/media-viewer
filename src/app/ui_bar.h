@@ -106,8 +106,9 @@ bool  ui_bar_toggle_play_pause(UIBar* bar);
 void ui_bar_set_seek_range(UIBar* bar, int min_pos, int max_pos);
 void ui_bar_set_seek(UIBar* bar, int pos);
 
-/* Notifications from the seek and volume track bars. */
-bool ui_bar_seek_scroll(UIBar* bar, int request, int position);
+/* Notifications from the seek and volume track bars. The seek bar takes its
+   position from the control: WM_HSCROLL carries the thumb position in 16 bits. */
+bool ui_bar_seek_scroll(UIBar* bar, int request);
 bool ui_bar_volume_scroll(UIBar* bar, int request, int position);
 void ui_bar_set_volume(UIBar* bar, int percent);     /* 0..100: the level, mute aside */
 int  ui_bar_volume(UIBar* bar);                      /* the level the slider shows     */

@@ -766,7 +766,9 @@ static void t8_14_drag_holds_and_restores(Window* win)
 
     expect(anim_playing(media_anim(render_media(window_render(win)))), "autoplay did not start the animation");
 
-    /* The thumb is grabbed: playback goes quiet while it is held. */
+    /* The thumb is grabbed: playback goes quiet while it is held. The control
+       carries the thumb the drag is at; the request only names the gesture. */
+    SendMessageW(bar, TBM_SETPOS, TRUE, (LPARAM)2);
     PostMessageW(window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_THUMBTRACK, 2), (LPARAM)bar);
     test_input_pump(win);
     play_settle(win);
@@ -774,6 +776,7 @@ static void t8_14_drag_holds_and_restores(Window* win)
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 2, "the held thumb shows frame %d", test_anim_frame_index(media_anim(render_media(window_render(win)))));
 
     /* Still held: the thumb moves on, the animation stays paused. */
+    SendMessageW(bar, TBM_SETPOS, TRUE, (LPARAM)0);
     PostMessageW(window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_THUMBTRACK, 0), (LPARAM)bar);
     test_input_pump(win);
     play_settle(win);
@@ -789,6 +792,7 @@ static void t8_14_drag_holds_and_restores(Window* win)
     /* A drag of an already paused animation leaves it paused. */
     anim_set_playing(media_anim(render_media(window_render(win))), false);
     test_input_pump(win);
+    SendMessageW(bar, TBM_SETPOS, TRUE, (LPARAM)3);
     PostMessageW(window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_THUMBTRACK, 3), (LPARAM)bar);
     test_input_pump(win);
     play_settle(win);

@@ -216,8 +216,8 @@ text, or frames held at `FRAME_DELAY_FOREVER` (icons), and the toggle then does 
 A preview of the same file promoted to full media is not a new file, so the user's choice
 survives the promotion; the seek thumb returns to 0. Seek and volume are kept in the bar
 and on the track bar (`TBM_SETRANGE`/`TBM_SETPOS`), clamped to range; a reversed range is
-normalised. The seek range is `0..frames-1`, set when an animated item opens, and
-`ui_bar_set_seek()` mirrors a frame change made by the seek bar or the keys.
+normalised. The seek range is `0..frames-1` for an animation and `0..duration_ms` for a
+video, and `ui_bar_set_seek()` mirrors a frame change made by the seek bar or the keys.
 `ui_bar_volume_step(delta)` moves the thumb by `UI_BAR_VOLUME_STEP` (10) percent and
 `ui_bar_toggle_mute()` flips the mute flag. Mute is an override, not a level: while on,
 `ui_bar_volume()` and the thumb still show the level and `ui_bar_effective_volume()` is 0;
@@ -246,7 +246,10 @@ control as a plain press, so each release is a `BN_CLICKED`. A track bar reports
 `WM_HSCROLL` instead: `LOWORD(wParam)` is the request (`TB_THUMBPOSITION`, `TB_THUMBTRACK`,
 `TB_LINEUP`, ...), `HIWORD(wParam)` the thumb position, `lParam` the control's `HWND`;
 `input_handle_scroll()` matches that `HWND` against the seek and volume controls and routes
-the move to `anim_seek` or the volume state. A press on the bare track becomes a thumb drag
+the move to `anim_seek` or the volume state. The thumb position in `HIWORD` is 16 bits: a
+video longer than 65535 ms puts the thumb past what the request can carry, so
+`ui_bar_seek_scroll()` reads it from the control with `TBM_GETPOS` instead of the request.
+A press on the bare track becomes a thumb drag
 (`slider_start_drag`), so a click anywhere on the bar jumps the thumb there. While a thumb
 drag is in progress the animation is paused and every `TB_THUMBTRACK` seeks;
 `TB_ENDTRACK` restores the play state that was in effect before the grab and hands focus

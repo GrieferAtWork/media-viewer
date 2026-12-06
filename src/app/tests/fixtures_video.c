@@ -228,6 +228,10 @@ void fixtures_prepare_video(void)
        proves the pipeline streams instead of buffering the file. */
     if (!fixture_write_video("video_long.mkv", 64, 48, 600, 10, 48000))
         printf("[fixtures] video_long.mkv: %s\n", util_last_error());
+    /* 1000 frames at 10 fps: 100 seconds. Its seek bar spans more than 65535,
+       the largest thumb position WM_HSCROLL can carry. */
+    if (!fixture_write_video("video_100s.mkv", 32, 24, 1000, 10, 0))
+        printf("[fixtures] video_100s.mkv: %s\n", util_last_error());
     /* Subsampled chroma: three eight-row bands, so a view clipped at the top can
        be checked for the rows it actually read. */
     if (!fixture_write_video_bands("video_bands.mkv", 32, 24, 10, 10, 8))

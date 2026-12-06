@@ -444,7 +444,7 @@ bool input_handle_command(Window* win, int control_id, int notification)
 bool input_handle_scroll(Window* win, int request, int position, HWND control)
 {
     if (control == ui_bar_control(window_bar(win), SLOT_SEEK)) {
-        return ui_bar_seek_scroll(window_bar(win), request, position);
+        return ui_bar_seek_scroll(window_bar(win), request);
     }
 
     if (control == ui_bar_control(window_bar(win), SLOT_VOLUME)) {

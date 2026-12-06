@@ -686,7 +686,10 @@ static void seek_media(Video* video, Anim* anim, int position)
     else       anim_seek(anim, position);
 }
 
-bool ui_bar_seek_scroll(UIBar* bar, int request, int position)
+/* The thumb position a WM_HSCROLL carries is the high word of wParam: 16 bits.
+   A thumb past 65535 - a video longer than 65.5 seconds - arrives truncated, so
+   the position is always read from the control itself. */
+bool ui_bar_seek_scroll(UIBar* bar, int request)
 {
     UIBarControl* s = &bar->_controls[SLOT_SEEK];
     Media* item = render_media(window_render(bar->_owner_window));
@@ -694,8 +697,10 @@ bool ui_bar_seek_scroll(UIBar* bar, int request, int position)
     Anim* anim = video ? NULL : media_anim(item);
     if (!video && !anim) return false;
 
+    int position = s->_hwnd ? (int)SendMessageW(s->_hwnd, TBM_GETPOS, 0, 0) : 0;
+
     switch (request) {
-        /* The pointer dragged the thumb: the code carries the thumb position. */
+        /* The pointer dragged the thumb: the control already holds its position. */
         case TB_THUMBTRACK:
             if (!bar->_seek_dragging) {
                 bar->_seek_dragging     = true;
@@ -710,15 +715,14 @@ bool ui_bar_seek_scroll(UIBar* bar, int request, int position)
             seek_media(video, anim, position);
             return true;
 
-        /* Line, page, Home and End are applied by the control itself: the
-           position it settled on is read back. */
+        /* Line, page, Home and End are applied by the control itself. */
         case TB_LINEUP:
         case TB_LINEDOWN:
         case TB_PAGEUP:
         case TB_PAGEDOWN:
         case TB_TOP:
         case TB_BOTTOM:
-            seek_media(video, anim, (int)SendMessageW(s->_hwnd, TBM_GETPOS, 0, 0));
+            seek_media(video, anim, position);
             return true;
 
         case TB_ENDTRACK:
