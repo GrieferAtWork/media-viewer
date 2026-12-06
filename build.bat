@@ -82,6 +82,7 @@ if %DBG% equ 1 set CLFLAGS=/nologo /W3 /TC /c /Zi /D_CRT_SECURE_NO_WARNINGS /I"%
 set SRCCOUNT=0
 set OBJLIST=
 set COMPILED=0
+set COMPILE_ERRORS=0
 
 rem First pass: make sure every obj directory exists and collect the obj list.
 for /r "%APPSRC%" %%F in (*.c) do (
@@ -117,11 +118,15 @@ for /f "usebackq delims=" %%F in ("%STALE_LIST%") do (
     cl %CLFLAGS% /Fd"!PDB!" "!SRC!" /Fo"!OBJ!"
     if errorlevel 1 (
         echo [error] compiling !REL!
-        exit /b 1
+        set /a COMPILE_ERRORS+=1
+    ) else (
+        set /a COMPILED+=1
     )
-    set /a COMPILED+=1
 )
-if errorlevel 1 (
+rem Exit code is recorded outside the loop: `exit /b` from inside a FOR body
+rem does not reliably propagate to the caller.
+if !COMPILE_ERRORS! neq 0 (
+    echo [error] build aborted: !COMPILE_ERRORS! translation unit^(s^) failed to compile
     exit /b 1
 )
 
