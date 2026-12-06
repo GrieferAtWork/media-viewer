@@ -31,6 +31,56 @@
 /* Every IDList array is read in view order. */
 #define VIEW_FLAGS(f) ((UINT)(f) | (SVGIO_FLAG_VIEWORDER))
 
+/* DLLs the shell calls here pull in: loaded before the work, released after it. */
+static const char* preload_dlls[] = {
+    "Windows.System.Launcher.dll",   /* GetDisplayName's path lookups */
+};
+
+typedef struct PreloadedDlls
+{
+    HMODULE dlls[sizeof(preload_dlls) / sizeof(*preload_dlls)];
+} PreloadedDlls;
+
+/* The system directory, asked of the OS, heap allocated. */
+static wchar_t* heap_system_directory(void)
+{
+    size_t cap = 64;
+    while (true) {
+        wchar_t* dir = (wchar_t*)heap_alloc(cap * sizeof(wchar_t));
+        if (!dir) return NULL;
+        DWORD len = GetSystemDirectoryW(dir, (UINT)cap);
+        if (len > 0 && len < cap) return dir;   /* the path fit */
+        free(dir);
+        cap *= 2;
+    }
+}
+
+static void preloaded_dlls_init(PreloadedDlls* out)
+{
+    wchar_t* sysdir = heap_system_directory();
+
+    for (size_t i = 0; i < sizeof(preload_dlls) / sizeof(preload_dlls[0]); ++i) {
+        out->dlls[i] = NULL;
+        if (!sysdir) continue;
+
+        char* sysdir_utf8 = heap_dup_w(sysdir);
+        char* joined      = heap_join_path(sysdir_utf8, preload_dlls[i]);
+        wchar_t* path     = wide_from_utf8(joined);
+        out->dlls[i]      = LoadLibraryW(path);
+        free(path);
+        free(joined);
+        free(sysdir_utf8);
+    }
+
+    free(sysdir);
+}
+
+static void preloaded_dlls_release(PreloadedDlls* in)
+{
+    for (size_t i = 0; i < sizeof(in->dlls) / sizeof(in->dlls[0]); ++i)
+        if (in->dlls[i]) FreeLibrary(in->dlls[i]);
+}
+
 /* The enumeration stops as soon as the viewer's window is gone: closing the
    app ends the walk through Explorer's windows and item lists. */
 static bool viewer_window_gone(void)
@@ -298,22 +348,100 @@ static bool context_of_window(IShellWindows* windows, HWND wanted, WinCtx* out)
     return false;
 }
 
+/* Fast path: works when the target's parsed PIDL is a direct child of
+   the folder the view is showing (normal filesystem folders). */
+static bool select_via_folder(IShellView* view, PCIDLIST_ABSOLUTE target)
+{
+    PIDLIST_ABSOLUTE folder = NULL;
+    bool got_folder = false;
+
+    /* Preferred: ask the view for its IFolderView, then its folder. */
+    IFolderView* fv = NULL;
+    if (SUCCEEDED(view->lpVtbl->QueryInterface(
+            view, &IID_IFolderView, (void**)&fv)) && fv) {
+        IShellFolder* sf = NULL;
+        if (SUCCEEDED(fv->lpVtbl->GetFolder(fv, &IID_IShellFolder, (void**)&sf)) && sf) {
+            got_folder = SUCCEEDED(SHGetIDListFromObject((IUnknown*)sf, &folder));
+            sf->lpVtbl->Release(sf);
+        }
+        fv->lpVtbl->Release(fv);
+    }
+
+    /* Fallback: the shell's own view objects can hand us their folder
+       PIDL directly. */
+    if (!got_folder && SUCCEEDED(SHGetIDListFromObject((IUnknown*)view, &folder)))
+        got_folder = true;
+
+    if (!got_folder || !folder)
+        return false;
+
+    bool selected = false;
+    PCUIDLIST_RELATIVE child = ILFindChild(folder, target);
+    if (child) {
+        /* ILFindChild returns a pointer *into* target, so clone
+           the relative part before handing it to the view. */
+        PIDLIST_RELATIVE rel = ILClone((PIDLIST_RELATIVE)child);
+        if (rel) {
+            /* SVSI_DESELECTOTHERS drops whatever the view had selected
+               before, so only this file ends up selected. */
+            selected = SUCCEEDED(view->lpVtbl->SelectItem(
+                view, rel,
+                (SVSIF)(SVSI_SELECT | SVSI_FOCUSED | SVSI_DESELECTOTHERS)));
+            ILFree(rel);
+        }
+    }
+    ILFree(folder);
+    return selected;
+}
+
+static bool select_via_cida(IShellView* view, PCIDLIST_ABSOLUTE target)
+{
+    STGMEDIUM medium;
+    LPIDA cida;
+    if (!load_cida(view, VIEW_FLAGS(SVGIO_ALLVIEW), &medium, &cida))
+        return false;
+
+    SIZE_T bytes = GlobalSize(medium.hGlobal);
+    PCIDLIST_ABSOLUTE folder = cida_pidl(cida, 0);
+
+    bool selected = false;
+    for (UINT i = 1; i <= cida->cidl && !selected; ++i) {
+        if (cida->aoffset[i] + 4 > bytes) break;
+        PCUITEMID_CHILD child = (PCUITEMID_CHILD)cida_pidl(cida, i);
+        if (item_is_target(folder, (PCIDLIST_ABSOLUTE)child, target))
+            selected = SUCCEEDED(view->lpVtbl->SelectItem(
+                view, child,
+                (SVSIF)(SVSI_SELECT | SVSI_FOCUSED | SVSI_DESELECTOTHERS)));
+    }
+    free_cida(&medium, cida);
+    return selected;
+}
+
 /* Select `file` inside the view `view_window` and bring that window to the
-   front. The child PIDL of the item is the one the view's own IDList array
-   carries, so the view - virtual folder or not - is the one being asked. */
+   front. The item's child PIDL comes from the view's folder when the file is a
+   direct child of it, otherwise from the view's own IDList array - so the view
+   is the one being asked, virtual folder or not. */
 bool vo_explorer_select(HWND view_window, const char* file)
 {
     if (!view_window || !file || !IsWindow(view_window)) return false;
 
     if (FAILED(CoInitializeEx(NULL, COINIT_APARTMENTTHREADED))) return false;
 
+    PreloadedDlls dlls;
+    preloaded_dlls_init(&dlls);
+
     PIDLIST_ABSOLUTE target = parse_path(file);
-    if (!target) { CoUninitialize(); return false; }
+    if (!target) {
+        preloaded_dlls_release(&dlls);
+        CoUninitialize();
+        return false;
+    }
 
     IShellWindows* windows = NULL;
     if (FAILED(CoCreateInstance(&CLSID_ShellWindows, NULL, CLSCTX_ALL,
                                &IID_IShellWindows, (void**)&windows)) || !windows) {
         ILFree(target);
+        preloaded_dlls_release(&dlls);
         CoUninitialize();
         return false;
     }
@@ -323,30 +451,17 @@ bool vo_explorer_select(HWND view_window, const char* file)
     bool selected = false;
 
     if (context_of_window(windows, view_window, &ctx)) {
-        STGMEDIUM medium;
-        LPIDA cida;
-        if (load_cida(ctx.view, VIEW_FLAGS(SVGIO_ALLVIEW), &medium, &cida)) {
-            SIZE_T bytes = GlobalSize(medium.hGlobal);
-            PCIDLIST_ABSOLUTE folder = cida_pidl(cida, 0);
-
-            for (UINT i = 1; i <= cida->cidl && !selected; ++i) {
-                if (cida->aoffset[i] + 4 > bytes) break;
-                PCUITEMID_CHILD child = (PCUITEMID_CHILD)cida_pidl(cida, i);
-                if (item_is_target(folder, (PCIDLIST_ABSOLUTE)child, target))
-                    /* SVSI_DESELECTOTHERS drops whatever the view had selected
-                       before, so only this file ends up selected. */
-                    selected = SUCCEEDED(ctx.view->lpVtbl->SelectItem(
-                        ctx.view, child,
-                        (SVSIF)(SVSI_SELECT | SVSI_FOCUSED | SVSI_DESELECTOTHERS)));
-            }
-            free_cida(&medium, cida);
-        }
+        /* Try the cheap route first; it bails out in O(1) when the view's
+           folder isn't the target's parent (e.g. search results). */
+        selected = select_via_folder(ctx.view, target);
+        if (!selected) selected = select_via_cida(ctx.view, target);
         if (selected) SetForegroundWindow(ctx.hwnd);
         release_context(&ctx);
     }
 
     windows->lpVtbl->Release(windows);
     ILFree(target);
+    preloaded_dlls_release(&dlls);
     CoUninitialize();
     return selected;
 }
@@ -395,46 +510,50 @@ static bool publish_view_order(const WinCtx* ctx, PCIDLIST_ABSOLUTE target)
 
 bool vo_explorer_order(const char* initial_path, HWND foreground_window)
 {
+    PreloadedDlls dlls;
+    preloaded_dlls_init(&dlls);
+
     PIDLIST_ABSOLUTE target = parse_path(initial_path);
-    if (!target) return false;
-
-    IShellWindows* windows = NULL;
-    if (FAILED(CoCreateInstance(&CLSID_ShellWindows, NULL, CLSCTX_ALL,
-                               &IID_IShellWindows, (void**)&windows)) || !windows) {
-        ILFree(target);
-        return false;
-    }
-
-    /* The search ladder: foreground selection, then any selection, then any
-       view's contents. The context found here is the one the listing reuses. */
-    const struct {
-        UINT  flags;
-        HWND  only_hwnd;    /* NULL = any Explorer window */
-    } ladder[] = {
-        { VIEW_FLAGS(SVGIO_SELECTION), foreground_window },
-        { VIEW_FLAGS(SVGIO_SELECTION), NULL },
-        { VIEW_FLAGS(SVGIO_ALLVIEW),   NULL },
-    };
-
-    WinCtx ctx;
-    memset(&ctx, 0, sizeof(ctx));
-
-    for (size_t s = 0; s < sizeof(ladder) / sizeof(ladder[0]); ++s) {
-        if (find_window(windows, ladder[s].only_hwnd, target, ladder[s].flags, &ctx))
-            break;
-        memset(&ctx, 0, sizeof(ctx));
-    }
-
     bool found = false;
-    if (ctx.view) {
-        /* The view - not a folder: a view may be a virtual search folder with
-           no directory anyone can open. */
-        vo_set_origin(ctx.hwnd);
-        found = publish_view_order(&ctx, target);
-        release_context(&ctx);
+
+    if (target) {
+        IShellWindows* windows = NULL;
+        if (SUCCEEDED(CoCreateInstance(&CLSID_ShellWindows, NULL, CLSCTX_ALL,
+                                       &IID_IShellWindows, (void**)&windows)) && windows) {
+            /* The search ladder: foreground selection, then any selection, then
+               any view's contents. The context found here is the one the listing
+               reuses. */
+            const struct {
+                UINT  flags;
+                HWND  only_hwnd;    /* NULL = any Explorer window */
+            } ladder[] = {
+                { VIEW_FLAGS(SVGIO_SELECTION), foreground_window },
+                { VIEW_FLAGS(SVGIO_SELECTION), NULL },
+                { VIEW_FLAGS(SVGIO_ALLVIEW),   NULL },
+            };
+
+            WinCtx ctx;
+            memset(&ctx, 0, sizeof(ctx));
+
+            for (size_t s = 0; s < sizeof(ladder) / sizeof(ladder[0]); ++s) {
+                if (find_window(windows, ladder[s].only_hwnd, target, ladder[s].flags, &ctx))
+                    break;
+                memset(&ctx, 0, sizeof(ctx));
+            }
+
+            if (ctx.view) {
+                /* The view - not a folder: a view may be a virtual search folder
+                   with no directory anyone can open. */
+                vo_set_origin(ctx.hwnd);
+                found = publish_view_order(&ctx, target);
+                release_context(&ctx);
+            }
+
+            windows->lpVtbl->Release(windows);
+        }
+        ILFree(target);
     }
 
-    windows->lpVtbl->Release(windows);
-    ILFree(target);
+    preloaded_dlls_release(&dlls);
     return found;
 }

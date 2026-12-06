@@ -57,7 +57,13 @@ The order is the view's own item list, read with `SVGIO_FLAG_VIEWORDER` through
 - an item is the launched file when its PIDL is `ILIsEqual` to the parsed path
   **or** both resolve to the same filesystem path - search-result items are not
   equal to the PIDL `SHParseDisplayName` produces for the same file;
-- every CIDA is bounds-checked (`cidl`, `aoffset[i] + 4`) before use.
+- every CIDA is bounds-checked (`cidl`, `aoffset[i] + 4`) before use;
+- a PIDL's path comes from `SHCreateItemFromIDList` +
+  `GetDisplayName(SIGDN_FILESYSPATH)`, which needs the DLLs in `preload_dlls`
+  (`Windows.System.Launcher.dll`): `preloaded_dlls_init` loads each one from the
+  system directory (`GetSystemDirectoryW`) at the start of
+  `vo_explorer_order`/`vo_explorer_select`, `preloaded_dlls_release` frees them
+  at the end.
 
 Each entry passes `vo_name_matches(path_basename(path))`; the launched file is
 appended whatever its name. With no Explorer context the file stands alone.
@@ -66,20 +72,30 @@ Every loop over Explorer windows and over an IDList array stops when
 
 `vo_set_origin(view_window)` remembers only the window: a view may be a virtual
 folder with no path. `vo_explorer_select(window, file)` re-resolves that window
-through `IShellWindows`, selects the file in its view with
+through `IShellWindows` and selects the file with
 `IShellView::SelectItem(item, SVSI_SELECT | SVSI_FOCUSED | SVSI_DESELECTOTHERS)`
-and brings the window to the front: the last flag drops whatever the view had
-selected before. `show_in_explorer(file, origin_window)` (in `stubs.c`) uses
-that when the window is still open, and otherwise opens Explorer with
-`/select "<file>"`. In the self-test both are recorded instead of performed.
+- the last flag drops whatever the view had selected before - then brings the
+window to the front. The child PIDL comes from one of two routes:
+
+- **fast path:** the view's folder - `IFolderView::GetFolder`, else
+  `SHGetIDListFromObject` on the view itself - and `ILFindChild(folder, target)`
+  for the item. One call, no item list read; it fails when the target is not a
+  direct child of that folder.
+- **fallback:** the view's own IDList array, walked as above. Needed for views
+  whose items are not children of a plain folder, such as search results.
+
+`show_in_explorer(file, origin_window)` (in `stubs.c`) uses that when the window
+is still open, and otherwise opens Explorer with `/select "<file>"`. In the
+self-test both are recorded instead of performed.
 
 ## Tests
 
 T3.5 exercises the wildcards and asserts that the default pattern lists every
 extension the format table supports (`src/app/tests/test_phase3.c`).
 T5.5 and T5.8 navigate with `vo_move` through a seeded list.
-T10.1-T10.8 cover the pattern filter, lazy growth, the frozen snapshot, the
+T10.1-T10.10 cover the pattern filter, lazy growth, the closed order, the
 always-included launched file, deleted siblings, loop boundaries, "Show in
-Explorer" and the thread's exit (`src/app/tests/test_phase10.c`). In the
+Explorer", the thread's exit, neighbours while the order grows and a closed
+window ending the enumeration (`src/app/tests/test_phase10.c`). In the
 self-test the enumeration walks a list injected with `vo_set_test_source`
 instead of a live Explorer view.
