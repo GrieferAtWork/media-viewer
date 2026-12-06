@@ -940,6 +940,48 @@ static void t7_64_window_icons_follow_the_monitor_dpi(Window* win)
            icon_image_size(hbig), want_big);
 }
 
+/* --------------------------------------------------------------- T7.87 */
+
+/* Ink of one column of a coverage mask. */
+static int mask_column_ink(const unsigned char* mask, int size, int x)
+{
+    int sum = 0;
+    for (int y = 0; y < size; ++y) sum += mask[(size_t)y * size + x];
+    return sum;
+}
+
+/* The seek pair is one double arrow mirrored in the middle of the grid: the
+   side the arrow points at ends in a point, the other in the base of a
+   triangle. */
+static void t7_87_seek_glyphs_point_the_right_way(void)
+{
+    static unsigned char back[32 * 32], fwd[32 * 32];
+    const int S = 32;
+
+    expect(test_icon_mask(CMD_SEEK_BACK,    S, back), "seek back has no glyph");
+    expect(test_icon_mask(CMD_SEEK_FORWARD, S, fwd),  "seek forward has no glyph");
+
+    int x0, y0, x1, y1;
+    mask_bbox(back, S, &x0, &y0, &x1, &y1);
+    expect(x0 >= 0 && x1 < S, "the seek-back glyph touches the edge of its box");
+    int back_left  = mask_column_ink(back, S, x0);
+    int back_right = mask_column_ink(back, S, x1);
+
+    mask_bbox(fwd, S, &x0, &y0, &x1, &y1);
+    int fwd_left  = mask_column_ink(fwd, S, x0);
+    int fwd_right = mask_column_ink(fwd, S, x1);
+
+    expect(back_left < back_right,
+           "the seek-back glyph ends in a base on the left (%d) and a point on the right (%d)",
+           back_left, back_right);
+    expect(fwd_left > fwd_right,
+           "the seek-forward glyph ends in a point on the left (%d) and a base on the right (%d)",
+           fwd_left, fwd_right);
+    expect(back_left < fwd_left && back_right > fwd_right,
+           "the seek glyphs are not mirror images (left %d against %d, right %d against %d)",
+           back_left, fwd_left, back_right, fwd_right);
+}
+
 const Test phase7_icon_tests[] = {
     INTEGRATION_TEST("T7.28", "every command with a control carries an embedded glyph", t7_28_embedded_glyphs),
     UNIT_TEST("T7.29", "the glyph size comes from box, margin and DPI", t7_29_glyph_size_rules),
@@ -954,5 +996,6 @@ const Test phase7_icon_tests[] = {
     INTEGRATION_TEST("T7.46", "a greyed menu entry is painted dimmed", t7_46_greyed_menu_entries_are_dimmed),
     INTEGRATION_TEST("T7.63", "the exe carries an application icon and the window class uses it", t7_63_application_icon_is_registered),
     INTEGRATION_TEST("T7.64", "the window icons match the icon sizes of the monitor DPI", t7_64_window_icons_follow_the_monitor_dpi),
+    UNIT_TEST("T7.87", "the seek glyphs point the way the run jumps", t7_87_seek_glyphs_point_the_right_way),
     TEST_TABLE_END,
 };

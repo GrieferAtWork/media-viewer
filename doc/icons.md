@@ -13,6 +13,13 @@ have no glyph and no id. `src/app/icons.c` maps each `Command` to its id, and
 (`LookupIconIdFromDirectoryEx`) and keeps it per command — the resource data is part of
 the executable image and is used in place.
 
+## Directional glyphs
+
+Glyphs whose command has a direction (`cmd-pan-*`, `cmd-seek-*`) come from one
+geometry: the generator mirrors its coordinates about the centre of the 16-unit
+grid when the `dir` column of the icon table is 0, and leaves them as they are
+when it is 1.
+
 ## The application icon
 
 The group under `IDI_APP` = **1** is `app-icon.ico`, 16/24/32/48/64/128/256 px.

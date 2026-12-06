@@ -450,21 +450,18 @@ static void icon_next_frame(Glyph* g)
     g_rect(g, 12.0, 3.6, 1.8, 8.8, 0.5);
 }
 
-/* Two triangles pointing the way the run jumps: rewind and fast-forward. */
-static void icon_seek_back(Glyph* g)
+/* Two triangles pointing the way the run jumps: rewind and fast-forward. The
+   back glyph is the forward one mirrored in the middle of the grid. */
+static void icon_seek(Glyph* g, int dir)   /* 0 = back, 1 = forward */
 {
-    static const double a[] = { 2.6, 3.6, 2.6, 12.4, 8.2, 8.0 };
-    static const double b[] = { 8.2, 3.6, 8.2, 12.4, 13.8, 8.0 };
-    g_poly(g, a, 3);
-    g_poly(g, b, 3);
-}
-
-static void icon_seek_forward(Glyph* g)
-{
-    static const double a[] = { 2.2, 3.6, 2.2, 12.4, 7.8, 8.0 };
-    static const double b[] = { 7.8, 3.6, 7.8, 12.4, 13.4, 8.0 };
-    g_poly(g, a, 3);
-    g_poly(g, b, 3);
+    static const double fwd[] = {
+        2.2, 3.6, 2.2, 12.4, 7.8, 8.0,
+        7.8, 3.6, 7.8, 12.4, 13.4, 8.0
+    };
+    double pts[12];
+    for (int i = 0; i < 12; ++i) pts[i] = dir ? fwd[i] : 16.0 - fwd[i];
+    g_poly(g, pts, 3);
+    g_poly(g, pts + 6, 3);
 }
 
 static void g_speaker(Glyph* g)
@@ -638,7 +635,7 @@ static void icon_app(Glyph* g)
 typedef struct IconDef {
     const char*  name;
     const char*  label;
-    int          dir;          /* used by the pan glyphs */
+    int          dir;          /* used by the directional glyphs */
     const int*   sizes;        /* NULL: the default ladder */
     void         (*build)(Glyph*, int);
 } IconDef;
@@ -657,8 +654,8 @@ static void build_pan(Glyph* g, int d)             { icon_pan(g, d); }
 static void build_playpause(Glyph* g, int d)       { (void)d; icon_play_pause(g); }
 static void build_prevframe(Glyph* g, int d)       { (void)d; icon_prev_frame(g); }
 static void build_nextframe(Glyph* g, int d)       { (void)d; icon_next_frame(g); }
-static void build_seekback(Glyph* g, int d)        { (void)d; icon_seek_back(g); }
-static void build_seekforward(Glyph* g, int d)     { (void)d; icon_seek_forward(g); }
+static void build_seekback(Glyph* g, int d)        { icon_seek(g, d); }
+static void build_seekforward(Glyph* g, int d)     { icon_seek(g, d); }
 static void build_volup(Glyph* g, int d)           { (void)d; icon_volume_up(g); }
 static void build_voldown(Glyph* g, int d)         { (void)d; icon_volume_down(g); }
 static void build_volmute(Glyph* g, int d)         { (void)d; icon_volume_mute(g); }
@@ -694,8 +691,8 @@ static const IconDef ICONS[] = {
     { "cmd-play-pause",       "Play / pause",            0, NULL,           build_playpause},
     { "cmd-prev-frame",       "Previous frame",          0, NULL,           build_prevframe},
     { "cmd-next-frame",       "Next frame",              0, NULL,           build_nextframe},
-    { "cmd-seek-back",        "Seek back",               0, NULL,           build_seekback   },
-    { "cmd-seek-forward",     "Seek forward",            0, NULL,           build_seekforward},
+    { "cmd-seek-back",        "Seek back",               0, NULL,           build_seekback },
+    { "cmd-seek-forward",     "Seek forward",            1, NULL,           build_seekforward},
     { "cmd-volume-up",        "Volume up",               0, NULL,           build_volup    },
     { "cmd-volume-down",      "Volume down",             0, NULL,           build_voldown  },
     { "cmd-volume-mute",      "Mute / unmute",           0, NULL,           build_volmute  },
