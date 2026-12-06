@@ -23,8 +23,9 @@
    Confirm/Cancel - have no label and never appear here.
 
    Each menu is a UIMenu object: the shortcut menu, the font its entries are
-   lettered in and the number of times it was opened belong to it. The window
-   that shows it creates and owns it.
+   lettered in and the number of times it was opened belong to it. The caller
+   supplies the storage: ui_menu_init() fills it, ui_menu_fini() releases what
+   the instance holds.
 
    Entries are MF_OWNERDRAW: each one shows the glyph of its command followed by
    the command name. The item's id is the command (offset by MENU_COMMAND_BASE)
@@ -39,16 +40,6 @@
 #define MENU_LEFT_LOGICAL      8
 #define MENU_GAP_LOGICAL       8
 #define MENU_RIGHT_LOGICAL     8
-
-struct UIMenu {
-    HWND  owner;       /* [1..1] [const] the window the popup is tracked on       */
-    HMENU menu;        /* [0..1] [owned] the shortcut menu, rebuilt as the state changes */
-    HFONT font;        /* [0..1] [owned] the entry font, made at the owner's DPI   */
-    int   font_size;   /* [valid_if(font)] the size `font` was made for            */
-    int   shows;       /* how many times this menu has been opened                 */
-    char  label[64];   /* [1..1] scratch: UTF-8 text of the last label asked for;
-                          every menu label fits in it                              */
-};
 
 static const wchar_t* menu_label(Command cmd)
 {
@@ -123,7 +114,7 @@ static bool menu_action_clickable(Command cmd)
 
 static int menu_dpi(const UIMenu* m)
 {
-    UINT dpi = m->owner ? GetDpiForWindow(m->owner) : 96;
+    UINT dpi = m->_owner_window ? GetDpiForWindow(m->_owner_window) : 96;
     return (int)dpi;
 }
 
@@ -131,18 +122,18 @@ static int menu_dpi(const UIMenu* m)
 static HFONT menu_font(UIMenu* m)
 {
     int size = dpi_scale(config()->ui_font_size, (UINT)menu_dpi(m));
-    if (m->font && m->font_size == size) return m->font;
+    if (m->_entry_font && m->_entry_font_size == size) return m->_entry_font;
 
-    if (m->font) DeleteObject(m->font);
+    if (m->_entry_font) DeleteObject(m->_entry_font);
 
     const char* name = config()->ui_font_name ? config()->ui_font_name : "Segoe UI";
     wchar_t* wide = wide_from_utf8(name);
-    m->font = CreateFontW(-size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    m->_entry_font = CreateFontW(-size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                           wide ? wide : L"Segoe UI");
     free(wide);
 
-    m->font_size = size;
-    return m->font;
+    m->_entry_font_size = size;
+    return m->_entry_font;
 }
 
 /* The size an entry needs: the glyph plus padding, wide enough for the label. */
@@ -215,32 +206,27 @@ static HMENU menu_build(UIMenu* m)
 static HMENU menu_current(UIMenu* m)
 {
     if (!m) return NULL;
-    if (m->menu) DestroyMenu(m->menu);
-    m->menu = menu_build(m);
-    return m->menu;
+    if (m->_shortcut_menu) DestroyMenu(m->_shortcut_menu);
+    m->_shortcut_menu = menu_build(m);
+    return m->_shortcut_menu;
 }
 
-UIMenu* ui_menu_create(HWND owner_window)
+void ui_menu_init(UIMenu* menu, HWND owner_window)
 {
-    if (!owner_window) return NULL;
-
-    UIMenu* m = (UIMenu*)heap_alloc_zero(sizeof(UIMenu));
-    if (!m) {
-        util_set_error("could not allocate the context menu");
-        return NULL;
-    }
-
-    m->owner = owner_window;
-    m->menu  = menu_build(m);
-    return m;
+    memset(menu, 0, sizeof(*menu));
+    menu->_owner_window = owner_window;
+    menu->_shortcut_menu = menu_build(menu);
 }
 
-void ui_menu_destroy(UIMenu* m)
+void ui_menu_fini(UIMenu* menu)
 {
-    if (!m) return;
-    if (m->menu) DestroyMenu(m->menu);
-    if (m->font) DeleteObject(m->font);
-    free(m);
+    if (!menu) return;
+    if (menu->_shortcut_menu) DestroyMenu(menu->_shortcut_menu);
+    if (menu->_entry_font)    DeleteObject(menu->_entry_font);
+    menu->_shortcut_menu   = NULL;
+    menu->_entry_font      = NULL;
+    menu->_entry_font_size = 0;
+    menu->_show_count      = 0;
 }
 
 HMENU ui_menu_handle(UIMenu* m) { return menu_current(m); }
@@ -332,9 +318,9 @@ void ui_menu_draw_item(UIMenu* m, const DRAWITEMSTRUCT* dis)
 
 void ui_menu_show(UIMenu* m, int x, int y)
 {
-    if (!m || !m->owner) return;
+    if (!m || !m->_owner_window) return;
 
-    m->shows++;
+    m->_show_count++;
 
     HMENU menu = menu_current(m);
     if (!menu) return;
@@ -349,12 +335,12 @@ void ui_menu_show(UIMenu* m, int x, int y)
     POINT pt;
     pt.x = x;
     pt.y = y;
-    ClientToScreen(m->owner, &pt);
+    ClientToScreen(m->_owner_window, &pt);
 
     /* TPM_RIGHTBUTTON: the menu was opened with the right button, so the right
        button is what picks an item. */
     if (!TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RIGHTBUTTON,
-                        pt.x, pt.y, 0, m->owner, NULL)) {
+                        pt.x, pt.y, 0, m->_owner_window, NULL)) {
         util_set_error("could not display the context menu (error %lu)",
                        (unsigned long)GetLastError());
     }
@@ -385,11 +371,11 @@ const char* test_ui_menu_item_text(UIMenu* m, int index)
     if (!m) return "";
 
     const wchar_t* label = menu_label(test_ui_menu_item_command(m, index));
-    m->label[0] = '\0';
+    m->_label_scratch[0] = '\0';
     if (label)
-        WideCharToMultiByte(CP_UTF8, 0, label, -1, m->label,
-                            (int)sizeof(m->label), NULL, NULL);
-    return m->label;
+        WideCharToMultiByte(CP_UTF8, 0, label, -1, m->_label_scratch,
+                            (int)sizeof(m->_label_scratch), NULL, NULL);
+    return m->_label_scratch;
 }
 
 /* true when entry `index` is on the menu and its command can run right now. */
@@ -427,13 +413,13 @@ bool test_ui_menu_invoke(UIMenu* m, int index)
 {
     Command cmd = test_ui_menu_item_command(m, index);
     if (cmd == CMD_NONE || !menu_action_clickable(cmd)) return false;
-    if (!m || !m->owner) return false;
+    if (!m || !m->_owner_window) return false;
 
-    PostMessageW(m->owner, WM_COMMAND,
+    PostMessageW(m->_owner_window, WM_COMMAND,
                  (WPARAM)(MENU_COMMAND_BASE + cmd),
                  (LPARAM)0);
     test_input_pump();
     return true;
 }
 
-int test_ui_menu_show_count(UIMenu* m) { return m ? m->shows : 0; }
+int test_ui_menu_show_count(UIMenu* m) { return m ? m->_show_count : 0; }

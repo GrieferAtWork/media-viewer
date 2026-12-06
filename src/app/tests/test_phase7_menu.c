@@ -532,8 +532,8 @@ static void t7_53_mute_is_a_soft_override(void)
 
 /* -------------------------------------------------------------- T7.65 */
 
-/* A menu is an object: two created at once hold their own shortcut menu, their
-   own show count and their own entries, and destroying one leaves the other
+/* A menu is an object: two instances at once hold their own shortcut menu, their
+   own show count and their own entries, and emptying one leaves the other
    intact. */
 static void t7_65_menu_instances_are_independent(void)
 {
@@ -542,34 +542,34 @@ static void t7_65_menu_instances_are_independent(void)
 
     int owned = test_ui_menu_item_count(window_menu());
 
-    UIMenu* a = ui_menu_create(hwnd);
-    UIMenu* b = ui_menu_create(hwnd);
-    expect(a != NULL && b != NULL, "a menu instance could not be created");
-    expect(a != b, "two created menus are the same object");
-    expect(ui_menu_handle(a) != ui_menu_handle(b), "both menus hold the same HMENU");
+    UIMenu a;
+    UIMenu b;
+    ui_menu_init(&a, hwnd);
+    ui_menu_init(&b, hwnd);
+    expect(ui_menu_handle(&a) != ui_menu_handle(&b), "both menus hold the same HMENU");
 
-    ui_menu_show(a, 10, 10);
-    expect(test_ui_menu_show_count(a) == 1, "menu A counted %d openings",
-           test_ui_menu_show_count(a));
-    expect(test_ui_menu_show_count(b) == 0, "menu B counted %d openings",
-           test_ui_menu_show_count(b));
+    ui_menu_show(&a, 10, 10);
+    expect(test_ui_menu_show_count(&a) == 1, "menu A counted %d openings",
+           test_ui_menu_show_count(&a));
+    expect(test_ui_menu_show_count(&b) == 0, "menu B counted %d openings",
+           test_ui_menu_show_count(&b));
 
     /* Both follow the state of the media on screen. */
     Frame* f = test_scene("seed8.png", 400, 300);
-    int with_media = test_ui_menu_item_count(a);
-    expect(with_media == test_ui_menu_item_count(b),
+    int with_media = test_ui_menu_item_count(&a);
+    expect(with_media == test_ui_menu_item_count(&b),
           "the two menus hold %d and %d entries", with_media,
-          test_ui_menu_item_count(b));
+          test_ui_menu_item_count(&b));
     test_close_scene(f);
 
-    ui_menu_destroy(a);
+    ui_menu_fini(&a);
     expect(test_ui_menu_item_count(window_menu()) == owned,
-          "the window's menu changed when another one was destroyed");
+          "the window's menu changed when another one was emptied");
 
-    ui_menu_show(b, 10, 10);
-    expect(test_ui_menu_show_count(b) == 1, "menu B counted %d openings",
-           test_ui_menu_show_count(b));
-    ui_menu_destroy(b);
+    ui_menu_show(&b, 10, 10);
+    expect(test_ui_menu_show_count(&b) == 1, "menu B counted %d openings",
+           test_ui_menu_show_count(&b));
+    ui_menu_fini(&b);
     expect(test_ui_menu_item_count(window_menu()) == owned,
            "the window's menu lost entries with the other menus gone");
 }

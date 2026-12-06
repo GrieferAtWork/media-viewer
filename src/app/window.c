@@ -28,7 +28,7 @@
    -------------------------------------------------------------------------- */
 
 static HWND  g_hwnd = NULL;
-static UIMenu* g_menu = NULL;          /* the right-click menu of this window */
+static UIMenu  g_menu;                 /* the right-click menu of this window  */
 static UIBar   g_bar;                  /* the control bar of this window      */
 static TouchpadMotion g_pad;           /* the pad session this window owns    */
 static ViewOrder g_view_order;         /* the order Prev/Next walks           */
@@ -90,7 +90,7 @@ static void note_window_geometry(HWND hwnd)
 HWND window_handle(void) { return g_hwnd; }
 
 /* The window owns its right-click menu. */
-UIMenu* window_menu(void) { return g_menu; }
+UIMenu* window_menu(void) { return &g_menu; }
 
 /* The control bar this window owns: built with the window, emptied with it. */
 UIBar* window_bar(void) { return &g_bar; }
@@ -100,7 +100,7 @@ TouchpadMotion* window_touchpad(void) { return &g_pad; }
 /* The view order this window walks: created with the window, finished with it. */
 ViewOrder* window_view_order(void) { return &g_view_order; }
 
-void window_menu_show(int x, int y) { ui_menu_show(g_menu, x, y); }
+void window_menu_show(int x, int y) { ui_menu_show(&g_menu, x, y); }
 
 /* The title-bar text: the media item on screen by its basename, or the message
    the media area shows when there is no item. */
@@ -320,7 +320,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_DRAWITEM:
             {
                 const DRAWITEMSTRUCT* dis = (const DRAWITEMSTRUCT*)lp;
-                if (dis->CtlType == ODT_MENU) ui_menu_draw_item(g_menu, dis);
+                if (dis->CtlType == ODT_MENU) ui_menu_draw_item(&g_menu, dis);
                 else                          ui_bar_draw_item(window_bar(), dis);
             }
             return 0;
@@ -328,7 +328,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_MEASUREITEM:
             {
                 MEASUREITEMSTRUCT* mis = (MEASUREITEMSTRUCT*)lp;
-                if (mis->CtlType == ODT_MENU) ui_menu_measure_item(g_menu, mis);
+                if (mis->CtlType == ODT_MENU) ui_menu_measure_item(&g_menu, mis);
             }
             return 0;
 
@@ -564,7 +564,7 @@ bool window_create(const char* title)
 
     dpi = GetDpiForWindow(g_hwnd);
     ui_bar_init(&g_bar);
-    g_menu = ui_menu_create(g_hwnd);
+    ui_menu_init(&g_menu, g_hwnd);
     window_set_size(dpi_scale(logical_w, dpi), dpi_scale(logical_h, dpi));
 
     /* The display pipelines belong to this window: they read the view order and
@@ -604,8 +604,7 @@ void window_close(void)
     g_hwnd = NULL;
     g_fullscreen = false;
     /* The menu was drawn by this window: it goes with it. */
-    ui_menu_destroy(g_menu);
-    g_menu = NULL;
+    ui_menu_fini(&g_menu);
     /* The bar's controls are gone with the window: forget their handles so
        nothing can touch a destroyed HWND before the next window is created. */
     ui_bar_fini(&g_bar);

@@ -301,12 +301,13 @@ registered while the pointer is on the window and removed when the pointer leave
 fingers on a precision touchpad; its repaint waits until no
 further `WM_INPUT` is queued.
 
-A menu is an object: `ui_menu_create(owner_window)` makes one and
-`ui_menu_destroy` frees it, and every call - `ui_menu_show`, `ui_menu_measure_item`,
-`ui_menu_draw_item`, the observables - works on that instance, so several menus
-can live in one process. `window.c` creates it with the window and destroys it
-with the window, and `window_menu()` is the instance; `window_menu_show(x, y)` is
-how the right-click gesture opens it. The shortcut menu the instance holds is
+A menu is an object: the caller owns its storage, `ui_menu_init(menu, owner_window)`
+fills it and `ui_menu_fini(menu)` releases the popup and the font, and every call -
+`ui_menu_show`, `ui_menu_measure_item`, `ui_menu_draw_item`, the observables - works
+on that instance, so several menus can live in one process. `window.c` keeps the
+instance of its window as a static object and builds it with the window;
+`window_menu()` is that instance and `window_menu_show(x, y)` is how the right-click
+gesture opens it. The shortcut menu the instance holds is
 rebuilt whenever it is shown or inspected, so its entries match the media on
 screen; the instance also holds the font its entries are lettered in and the
 count of times it has been opened.
