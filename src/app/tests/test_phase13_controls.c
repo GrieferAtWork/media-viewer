@@ -52,12 +52,12 @@ static void seek_bar_click(Window* win, int percent)
 
 static void t13_14_seek_bar_beyond_16_bits(Window* win)
 {
-    Video* video = video_scene_dry(win, "video_100s.mkv");
+    Video* video = test_video_scene_dry(win, "video_100s.mkv");
     if (!video) return;
 
     window_set_size(win, 900, 300);
     video_set_playing(video, false);
-    video_settle(win);
+    test_video_settle(win);
 
     expect(video_duration_ms(video) == kWideMs, "the 100 second fixture reports %d ms",
            video_duration_ms(video));
@@ -83,14 +83,14 @@ static void t13_14_seek_bar_beyond_16_bits(Window* win)
 
         /* The seek lands on the first frame at or after the thumb position. */
         expect(test_video_wait_seek(video, thumb, 900), "the seek to %d ms never landed", thumb);
-        video_settle(win);
+        test_video_settle(win);
         expect(test_ui_bar_seek_position(window_bar(win)) == thumb,
                "the bar's own position is %d, the thumb is at %d",
                test_ui_bar_seek_position(window_bar(win)), thumb);
 
         int frame = (thumb + kWideFrameMs - 1) / kWideFrameMs;
         if (frame >= kWideFrames) frame = kWideFrames - 1;
-        expect_flat_frame(win, frame, "the frame the seek bar selected");
+        test_expect_flat_frame(win, frame, "the frame the seek bar selected");
     }
 }
 
@@ -109,7 +109,7 @@ static void step_key(Window* win, Video* video, int vk)
 
 static void t13_15_frame_step(Window* win)
 {
-    Video* video = video_scene_dry(win, "video10.mkv");
+    Video* video = test_video_scene_dry(win, "video10.mkv");
     if (!video) return;
 
     window_set_size(win, 500, 300);
@@ -117,13 +117,13 @@ static void t13_15_frame_step(Window* win)
     video_seek(video, 5 * kFrameMs);
     expect(test_video_wait_seek(video, 5 * kFrameMs, 900), "the start position never landed");
     test_input_pump(win);
-    expect_flat_frame(win, 5, "the frame the video was parked on");
+    test_expect_flat_frame(win, 5, "the frame the video was parked on");
 
     for (int frame = 6; frame <= kVideoFrames - 1; ++frame) {
         step_key(win, video, VK_OEM_PERIOD);
         expect(video_position_ms(video) == frame * kFrameMs,
                "next frame moved the position to %d ms", video_position_ms(video));
-        expect_flat_frame(win, frame, "the frame next frame showed");
+        test_expect_flat_frame(win, frame, "the frame next frame showed");
     }
 
     /* Past the last frame the position stops at the end of the file. */
@@ -135,13 +135,13 @@ static void t13_15_frame_step(Window* win)
         step_key(win, video, VK_OEM_COMMA);
         expect(video_position_ms(video) == frame * kFrameMs,
                "previous frame moved the position to %d ms", video_position_ms(video));
-        expect_flat_frame(win, frame, "the frame previous frame showed");
+        test_expect_flat_frame(win, frame, "the frame previous frame showed");
     }
 
     step_key(win, video, VK_OEM_COMMA);
     expect(video_position_ms(video) == 0, "stepping before the start moved to %d ms",
            video_position_ms(video));
-    expect_flat_frame(win, 0, "the first frame");
+    test_expect_flat_frame(win, 0, "the first frame");
 }
 
 /* ------------- T13.16 the volume control belongs to the media on screen ------ */
@@ -206,7 +206,7 @@ static void t13_17_containers_route_to_ffmpeg(Window* win)
     };
 
     for (size_t i = 0; i < countof(containers); ++i) {
-        Video* video = video_scene_dry(win, containers[i].name);
+        Video* video = test_video_scene_dry(win, containers[i].name);
         if (!video) continue;
 
         expect(video_width(video) == kVideoW && video_height(video) == kVideoH,
@@ -223,7 +223,7 @@ static void t13_17_containers_route_to_ffmpeg(Window* win)
    is the one the nudge paints and no frame boundary follows. */
 static void t13_18_step_pauses_playing(Window* win)
 {
-    Video* video = video_scene_dry(win, "video10.mkv");
+    Video* video = test_video_scene_dry(win, "video10.mkv");
     if (!video) return;
 
     window_set_size(win, 500, 300);
@@ -236,7 +236,7 @@ static void t13_18_step_pauses_playing(Window* win)
            video_position_ms(video));
     expect(test_video_wait_seek(video, kFrameMs, 900), "the stepped frame never landed");
     test_input_pump(win);
-    expect_flat_frame(win, 1, "the frame the step of a playing video showed");
+    test_expect_flat_frame(win, 1, "the frame the step of a playing video showed");
 
     /* A step of an already paused video changes nothing but the position. */
     test_ui_send_key(win, VK_OEM_COMMA);           /* previous frame */
@@ -245,7 +245,7 @@ static void t13_18_step_pauses_playing(Window* win)
            video_position_ms(video));
     expect(test_video_wait_seek(video, 0, 900), "the stepped frame never landed");
     test_input_pump(win);
-    expect_flat_frame(win, 0, "the frame the step back showed");
+    test_expect_flat_frame(win, 0, "the frame the step back showed");
 }
 
 /* ------------- T13.19 a decoding video keeps the picture it replaced --------- */
@@ -343,7 +343,7 @@ static void t13_19_a_decoding_video_keeps_the_picture(Window* win)
     expect(media_item_present(item), "the video with a frame on screen is not counted as shown");
     expect(render_media(r) == item, "the pane still shows the picture the video replaced");
     expect(!media_overlay_wanted(item), "the loading text stayed once the video is on screen");
-    expect_flat_frame(win, 0, "the first frame of the video");
+    test_expect_flat_frame(win, 0, "the first frame of the video");
 
     test_frame_free(before);
     test_frame_free(during);
@@ -358,12 +358,12 @@ static void t13_19_a_decoding_video_keeps_the_picture(Window* win)
    run stops at that end. The step is a config value, not a constant. */
 static void t13_20_seek_keys_jump(Window* win)
 {
-    Video* video = video_scene(win, "video_100s.mkv");
+    Video* video = test_video_scene(win, "video_100s.mkv");
     if (!video) return;
 
     /* Playback is stopped, so every position read below is exact. */
     video_set_playing(video, false);
-    video_settle(win);
+    test_video_settle(win);
 
     const int total = video_duration_ms(video);
     int back_before    = test_input_command_exec_count(CMD_SEEK_BACK);
@@ -374,19 +374,19 @@ static void t13_20_seek_keys_jump(Window* win)
            video_error(video));
     expect(video_position_ms(video) == 10000, "the ten-second forward seek landed at %d ms",
            video_position_ms(video));
-    video_settle(win);
+    test_video_settle(win);
     expect(test_ui_bar_seek_position(window_bar(win)) == 10000,
            "the seek bar reads %d after the forward jump",
            test_ui_bar_seek_position(window_bar(win)));
-    expect_flat_frame(win, 100, "the frame the forward seek selected");
+    test_expect_flat_frame(win, 100, "the frame the forward seek selected");
 
     test_ui_send_key(win, 'J');
     expect(test_video_wait_frames(video, 1, 900), "the seek back decoded nothing: %s",
            video_error(video));
     expect(video_position_ms(video) == 0, "the seek back landed at %d ms",
            video_position_ms(video));
-    video_settle(win);
-    expect_flat_frame(win, 0, "the frame the seek back selected");
+    test_video_settle(win);
+    test_expect_flat_frame(win, 0, "the frame the seek back selected");
 
     /* A smaller step: the position moves by exactly what the config says. */
     config_set("seek-step-seconds", "2.5");

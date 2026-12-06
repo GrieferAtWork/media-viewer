@@ -41,7 +41,7 @@
    -------------------------------------------------------------------------- */
 
 /* A UI pass: poll, composite and repaint, so the screen is current. */
-void video_settle(Window* win)
+void test_video_settle(Window* win)
 {
     Render* r = window_render(win);
     render_poll(r);              /* the frame boundary: take what is due */
@@ -51,7 +51,7 @@ void video_settle(Window* win)
 
 /* Load a fixture and wait for the decoder to come to rest. The screen is not
    painted yet. NULL when it failed. */
-Video* video_scene_dry(Window* win, const char* fixture)
+Video* test_video_scene_dry(Window* win, const char* fixture)
 {
     char* path = fixture_path(fixture);
     bool ok = test_render_load(window_render(win), path);
@@ -71,16 +71,16 @@ Video* video_scene_dry(Window* win, const char* fixture)
 }
 
 /* The same, with the first frame on screen. */
-Video* video_scene(Window* win, const char* fixture)
+Video* test_video_scene(Window* win, const char* fixture)
 {
-    Video* video = video_scene_dry(win, fixture);
-    if (video) video_settle(win);
+    Video* video = test_video_scene_dry(win, fixture);
+    if (video) test_video_settle(win);
     return video;
 }
 
 /* The picture on screen is the flat colour of frame `frame`: the composite scaled
    the FFmpeg frame straight into the media rectangle. */
-void expect_flat_frame(Window* win, int frame, const char* what)
+void test_expect_flat_frame(Window* win, int frame, const char* what)
 {
     Media* item = render_media(window_render(win));
     int r, g, b;
@@ -104,14 +104,14 @@ static void advance_one_frame(Video* video, Window* win)
     video_tick(video, kFrameMs);
     expect(test_video_wait_lookahead(video, 900), "the decoder fell behind at position %d ms",
            video_position_ms(video));
-    video_settle(win);
+    test_video_settle(win);
 }
 
 /* Advance playback frame by frame until the run ends. */
 static void play_to_end(Video* video, Window* win)
 {
     for (int step = 0; step < 40 && video_playing(video); ++step) advance_one_frame(video, win);
-    video_settle(win);
+    test_video_settle(win);
 }
 
 /* --------------------------------------------- T13.1 the DLLs come in lazily */
@@ -148,7 +148,7 @@ static void t13_1_lazy_dll(Window* win)
 
 static void t13_2_frame_pixels(Window* win)
 {
-    Video* video = video_scene(win, "video_av.mkv");
+    Video* video = test_video_scene(win, "video_av.mkv");
     if (!video) return;
 
     expect(video_width(video) == kVideoW, "the fixture is %d wide", video_width(video));
@@ -158,12 +158,12 @@ static void t13_2_frame_pixels(Window* win)
     expect(video_playing(video), "autoplay did not start the video");
 
     expect(test_video_wait_frames(video, 1, 500), "not one frame was decoded");
-    video_settle(win);
-    expect_flat_frame(win, 0, "the first frame");
+    test_video_settle(win);
+    test_expect_flat_frame(win, 0, "the first frame");
 
     for (int frame = 1; frame < kVideoFrames; ++frame) {
         advance_one_frame(video, win);
-        expect_flat_frame(win, frame, "the frame the position reached");
+        test_expect_flat_frame(win, frame, "the frame the position reached");
     }
 }
 
@@ -171,32 +171,32 @@ static void t13_2_frame_pixels(Window* win)
 
 static void t13_3_seek_accuracy(Window* win)
 {
-    Video* video = video_scene(win, "video_av.mkv");
+    Video* video = test_video_scene(win, "video_av.mkv");
     if (!video) return;
 
     video_set_playing(video, false);
-    video_settle(win);
+    test_video_settle(win);
 
     static const int targets[4] = { 700, 300, 900, 0 };
     for (int i = 0; i < 4; ++i) {
         video_seek(video, targets[i]);
         expect(test_video_wait_seek(video, targets[i], 500),
                "seeking to %d ms decoded nothing: %s", targets[i], video_error(video));
-        video_settle(win);
+        test_video_settle(win);
 
         expect(video_position_ms(video) == targets[i], "the position after a seek to %d ms is %d ms",
                targets[i], video_position_ms(video));
-        expect_flat_frame(win, targets[i] / kFrameMs, "the frame the seek selected");
+        test_expect_flat_frame(win, targets[i] / kFrameMs, "the frame the seek selected");
     }
 
     /* A seek past the end clamps to the last frame. */
     video_seek(video, 99999);
     expect(test_video_wait_seek(video, kVideoMs, 500), "the seek past the end decoded nothing: %s",
            video_error(video));
-    video_settle(win);
+    test_video_settle(win);
     expect(video_position_ms(video) == kVideoMs, "the seek past the end landed at %d ms",
            video_position_ms(video));
-    expect_flat_frame(win, kVideoFrames - 1, "the frame after the seek past the end");
+    test_expect_flat_frame(win, kVideoFrames - 1, "the frame after the seek past the end");
 }
 
 /* ------------------------------------------------ T13.4 the PCM is what the fixture has */
@@ -207,7 +207,7 @@ static void t13_4_audio_samples(Window* win)
     test_config_set_bool("loop-videos", false);
 
     long before = test_audio_sample_count();
-    Video* video = video_scene(win, "video_av.mkv");
+    Video* video = test_video_scene(win, "video_av.mkv");
     if (!video) return;
     expect(video_has_audio(video), "the fixture has no audio stream");
 
@@ -233,7 +233,7 @@ static void t13_4_audio_samples(Window* win)
 
     /* Half the volume: the seek flushes the sink, so every sample submitted after
        it was set comes out at 50%. */
-    video = video_scene_dry(win, "video_av.mkv");
+    video = test_video_scene_dry(win, "video_av.mkv");
     if (!video) return;
     video_set_volume(video, 50);
     expect(video_volume(video) == 50, "the volume is %d", video_volume(video));
@@ -241,7 +241,7 @@ static void t13_4_audio_samples(Window* win)
     expect(test_video_wait_seek(video, 0, 500), "the restart after the seek decoded nothing");
 
     before = test_audio_sample_count();
-    video_settle(win);
+    test_video_settle(win);
     play_to_end(video, win);
     count = test_audio_sample_count() - before;
     expect(count == (long)kAudioRate * 2, "the restarted run recorded %ld samples, expected %d",
@@ -268,7 +268,7 @@ static void t13_5_loop_video(Window* win)
 {
     expect(config()->loop_videos, "loop-videos is off by default");
 
-    Video* video = video_scene(win, "video_noaudio.mkv");
+    Video* video = test_video_scene(win, "video_noaudio.mkv");
     if (!video) return;
 
     for (int frame = 0; frame < kVideoFrames; ++frame) advance_one_frame(video, win);
@@ -277,12 +277,12 @@ static void t13_5_loop_video(Window* win)
     expect(video_position_ms(video) == 0, "after the loop the position is %d ms",
            video_position_ms(video));
     expect(test_video_wait_seek(video, 0, 500), "the loop decoded nothing");
-    video_settle(win);
-    expect_flat_frame(win, 0, "the frame the loop returned to");
+    test_video_settle(win);
+    test_expect_flat_frame(win, 0, "the frame the loop returned to");
 
     /* Looping off: the last frame stays and playback stops. */
     test_config_set_bool("loop-videos", false);
-    video = video_scene(win, "video_noaudio.mkv");
+    video = test_video_scene(win, "video_noaudio.mkv");
     if (!video) return;
 
     for (int frame = 0; frame < kVideoFrames; ++frame) advance_one_frame(video, win);
@@ -290,14 +290,14 @@ static void t13_5_loop_video(Window* win)
     expect(!video_playing(video), "the video keeps playing past the end without looping");
     expect(video_position_ms(video) == kVideoMs, "the position at the end is %d ms",
            video_position_ms(video));
-    expect_flat_frame(win, kVideoFrames - 1, "the last frame of the file");
+    test_expect_flat_frame(win, kVideoFrames - 1, "the last frame of the file");
 }
 
 /* ------------------------------------------------ T13.6 the buffers stay short */
 
 static void t13_6_streaming_bound(Window* win)
 {
-    Video* video = video_scene(win, "video_long.mkv");
+    Video* video = test_video_scene(win, "video_long.mkv");
     if (!video) return;
 
     int ahead  = test_video_decode_ahead_ms(video);
@@ -371,7 +371,7 @@ static void t13_8_video_without_audio(Window* win)
     long before = test_audio_sample_count();
     test_config_set_bool("loop-videos", false);   /* so the run has an end */
 
-    Video* video = video_scene(win, "video_noaudio.mkv");
+    Video* video = test_video_scene(win, "video_noaudio.mkv");
     if (!video) return;
 
     expect(!video_has_audio(video), "a silent fixture reports an audio stream");
@@ -391,7 +391,7 @@ static void t13_8_video_without_audio(Window* win)
 
 static void t13_9_pause_stops_playback(Window* win)
 {
-    Video* video = video_scene(win, "video_noaudio.mkv");
+    Video* video = test_video_scene(win, "video_noaudio.mkv");
     if (!video) return;
 
     expect(video_playing(video), "autoplay did not start playback");
@@ -419,18 +419,18 @@ static void t13_9_pause_stops_playback(Window* win)
 static void t13_10_volume_only_with_audio(Window* win)
 {
     /* Wide enough that the whole control band fits. */
-    Video* video = video_scene_dry(win, "video_av.mkv");
+    Video* video = test_video_scene_dry(win, "video_av.mkv");
     if (!video) return;
     window_set_size(win, 900, 400);
-    video_settle(win);
+    test_video_settle(win);
 
     expect(ui_bar_is_visible(window_bar(win)), "a playing video has no control bar");
     expect(test_ui_bar_control_shown(window_bar(win), SLOT_VOLUME),
            "a video with audio has no volume control");
 
-    video = video_scene_dry(win, "video_noaudio.mkv");
+    video = test_video_scene_dry(win, "video_noaudio.mkv");
     if (!video) return;
-    video_settle(win);
+    test_video_settle(win);
     expect(ui_bar_is_visible(window_bar(win)), "a silent video has no control bar");
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_VOLUME),
            "a video without audio shows a volume control");
@@ -438,7 +438,7 @@ static void t13_10_volume_only_with_audio(Window* win)
     char* path = fixture_path("seed8.png");
     test_render_load(window_render(win), path);
     free(path);
-    video_settle(win);
+    test_video_settle(win);
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_VOLUME),
            "a still image shows a volume control");
 }
@@ -473,10 +473,10 @@ static int area_pixels_off_colour(const Frame* f, int band_top, int x0, int y0, 
 
 static void t13_11_backdrop_tracks_view(Window* win)
 {
-    Video* video = video_scene(win, "video_noaudio.mkv");
+    Video* video = test_video_scene(win, "video_noaudio.mkv");
     if (!video) return;
     video_set_playing(video, false);
-    video_settle(win);
+    test_video_settle(win);
 
     Media* item = render_media(window_render(win));
     int x0, y0, x1, y1;
@@ -484,7 +484,7 @@ static void t13_11_backdrop_tracks_view(Window* win)
     expect(x1 > x0 && y1 > y0, "no part of the video is on screen");
 
     test_config_set_colour("display-background", 0x11, 0x22, 0x33);
-    video_settle(win);
+    test_video_settle(win);
     Frame* a = test_frame_capture(win, window_render(win));
     int band_top = ui_bar_composite_band(window_bar(win), a->w, a->h);
     if (band_top < 0) band_top = a->h;
@@ -493,7 +493,7 @@ static void t13_11_backdrop_tracks_view(Window* win)
     expect(off == 0, "%d area pixels are not the display background", off);
 
     /* Nothing changed: the area keeps the backdrop it already has. */
-    video_settle(win);
+    test_video_settle(win);
     Frame* b = test_frame_capture(win, window_render(win));
     int changed = frame_differences(a, b);
     expect(changed == 0, "compositing the same view again changed %d pixels", changed);
@@ -502,7 +502,7 @@ static void t13_11_backdrop_tracks_view(Window* win)
 
     /* A bar-colour change repaints the band with the view unchanged. */
     test_config_set_colour("bar-background", 0x77, 0x88, 0x99);
-    video_settle(win);
+    test_video_settle(win);
     Frame* band = test_frame_capture(win, window_render(win));
     expect_region_is(band, 0, band_top, band->w - 1, band->h - 1, 0x77, 0x88, 0x99, 255,
                      "the band did not take the changed bar colour");
@@ -510,7 +510,7 @@ static void t13_11_backdrop_tracks_view(Window* win)
 
     /* A display-background change repaints the area with the view unchanged. */
     test_config_set_colour("display-background", 0x44, 0x55, 0x66);
-    video_settle(win);
+    test_video_settle(win);
     Frame* c = test_frame_capture(win, window_render(win));
     off = area_pixels_off_colour(c, band_top, x0, y0, x1, y1, 0x44, 0x55, 0x66);
     expect(off == 0, "the display-background change left %d area pixels on the old colour", off);
@@ -518,7 +518,7 @@ static void t13_11_backdrop_tracks_view(Window* win)
     /* A pan moves the rect: the area it vacated comes back to the background. */
     transform_set_mode(media_view(item), ZOOM_HUNDRED);
     transform_pan(media_view(item), 30, 20);
-    video_settle(win);
+    test_video_settle(win);
     test_media_display_rect(item, &x0, &y0, &x1, &y1);
     Frame* d = test_frame_capture(win, window_render(win));
     off = area_pixels_off_colour(d, band_top, x0, y0, x1, y1, 0x44, 0x55, 0x66);
@@ -527,7 +527,7 @@ static void t13_11_backdrop_tracks_view(Window* win)
 
     /* Panning back reproduces the earlier picture exactly. */
     transform_pan(media_view(item), -30, -20);
-    video_settle(win);
+    test_video_settle(win);
     Frame* e = test_frame_capture(win, window_render(win));
     changed = frame_differences(c, e);
     expect(changed == 0, "panning back changed %d pixels", changed);
@@ -559,7 +559,7 @@ static int region_off_colour(const Frame* f, int x0, int y0, int x1, int y1,
 
 static void t13_12_pan_above_top_edge(Window* win)
 {
-    Video* video = video_scene_dry(win, "video_bands.mkv");
+    Video* video = test_video_scene_dry(win, "video_bands.mkv");
     if (!video) return;
     video_set_playing(video, false);
 
@@ -569,7 +569,7 @@ static void t13_12_pan_above_top_edge(Window* win)
     /* At 100% the frame shows three flat stripes; the chroma of grey is neutral, so
        each stripe is the band's own value give or take the yuv round trip. */
     transform_set_mode(view, ZOOM_HUNDRED);
-    video_settle(win);
+    test_video_settle(win);
 
     int x0, y0, x1, y1;
     test_media_display_rect(item, &x0, &y0, &x1, &y1);
@@ -594,7 +594,7 @@ static void t13_12_pan_above_top_edge(Window* win)
     int views = 0;
     for (int pan = 0; pan >= -120; --pan) {
         transform_pan(view, 0, pan);
-        video_settle(win);
+        test_video_settle(win);
 
         MediaRect rect;
         transform_rect(view, &rect);
@@ -625,7 +625,7 @@ enum { kTintR = 0xFF, kTintG = 0x00, kTintB = 0xFF };
 
 static void t13_13_a_frame_leaves_the_backdrop(Window* win)
 {
-    Video* video = video_scene_dry(win, "video_noaudio.mkv");
+    Video* video = test_video_scene_dry(win, "video_noaudio.mkv");
     if (!video) return;
 
     Render* r = window_render(win);
@@ -633,7 +633,7 @@ static void t13_13_a_frame_leaves_the_backdrop(Window* win)
 
     transform_set_mode(media_view(item), ZOOM_FIT);
     test_config_set_colour("display-background", 0x11, 0x22, 0x33);
-    video_settle(win);
+    test_video_settle(win);
 
     int x0, y0, x1, y1;
     test_media_display_rect(item, &x0, &y0, &x1, &y1);
@@ -654,7 +654,7 @@ static void t13_13_a_frame_leaves_the_backdrop(Window* win)
 
     /* A pan moves the rect: the backdrop is painted again and the mark is gone. */
     transform_pan(media_view(item), 40, 0);
-    video_settle(win);
+    test_video_settle(win);
     f = test_frame_capture(win, r);
     expect_region_is(f, 0, 0, kTintW - 1, kTintH - 1, 0x11, 0x22, 0x33, 255,
                      "the pan did not repaint the backdrop beside the media rect");
@@ -670,7 +670,7 @@ static void t13_22_audio_sync(Window* win)
 {
     test_config_set_bool("loop-videos", false);
 
-    Video* video = video_scene(win, "video_av.mkv");
+    Video* video = test_video_scene(win, "video_av.mkv");
     if (!video) return;
 
     /* The sink's clock keeps step with the ticks: nothing needs correcting. */
@@ -681,28 +681,28 @@ static void t13_22_audio_sync(Window* win)
 
     /* The sound is ahead of the picture: the position is pulled to it. */
     test_video_audio_clock_ms(video, 250);
-    video_settle(win);
+    test_video_settle(win);
     expect(video_position_ms(video) == 250, "the position did not follow the clock to 250 ms",
            video_position_ms(video));
     expect(test_video_wait_seek(video, 250, 500), "the sync queued no frame at 250 ms: %s",
            video_error(video));
-    video_settle(win);
-    expect_flat_frame(win, 2, "the frame the audio clock reached");
+    test_video_settle(win);
+    test_expect_flat_frame(win, 2, "the frame the audio clock reached");
 
     /* Within half a frame of the sound the picture is left alone. */
     test_video_audio_clock_ms(video, 260);
-    video_settle(win);
+    test_video_settle(win);
     expect(video_position_ms(video) == 250, "a 10 ms drift moved the position to %d ms",
            video_position_ms(video));
 
     /* Beyond it the frames wait for the sound. */
     test_video_audio_clock_ms(video, 190);
-    video_settle(win);
+    test_video_settle(win);
     expect(video_position_ms(video) == 190, "the position ran to %d ms while the clock sat at 190",
            video_position_ms(video));
 
     /* A video with no sound has no sink, and so no clock to follow. */
-    video = video_scene(win, "video_noaudio.mkv");
+    video = test_video_scene(win, "video_noaudio.mkv");
     if (!video) return;
     expect(test_video_audio_position_ms(video) == -1, "a silent video reports a clock at %d ms",
            test_video_audio_position_ms(video));
@@ -717,11 +717,11 @@ static void t13_23_sync_after_seek(Window* win)
 {
     test_config_set_bool("loop-videos", false);
 
-    Video* video = video_scene(win, "video_av.mkv");
+    Video* video = test_video_scene(win, "video_av.mkv");
     if (!video) return;
 
     test_video_audio_clock_ms(video, 300);
-    video_settle(win);
+    test_video_settle(win);
     expect(video_position_ms(video) == 300, "the position did not follow the clock to 300 ms",
            video_position_ms(video));
 
@@ -729,13 +729,13 @@ static void t13_23_sync_after_seek(Window* win)
        the target and not the 300 ms the clock was sitting at. */
     video_seek(video, 700);
     expect(test_video_wait_seek(video, 700, 500), "the seek queued no frame: %s", video_error(video));
-    video_settle(win);
+    test_video_settle(win);
     int clock = test_video_audio_position_ms(video);
     expect(clock >= 700 && clock < 700 + kAudioBlockMs, "the clock restarted at %d ms after a seek to 700",
            clock);
     expect(video_position_ms(video) == 700, "the seek to 700 ms ended up at %d ms",
            video_position_ms(video));
-    expect_flat_frame(win, 7, "the frame the seek landed on");
+    test_expect_flat_frame(win, 7, "the frame the seek landed on");
 }
 
 /* ---------------- T13.24 a video in a split unit plays with its sound and loops */
@@ -765,7 +765,7 @@ static Video* split_video_scene(Window* win, const char* video_name, const char*
     expect(test_video_wait_terminal(video_item, 900), "the decoder for %s published nothing: %s",
            video_name, video_error(video_item));
     window_set_size(win, 900, 400);
-    video_settle(win);
+    test_video_settle(win);
     return video_item;
 }
 
@@ -790,8 +790,8 @@ static void t13_24_split_video_keeps_its_audio(Window* win)
     expect(video_position_ms(video) == 0, "the split video ended at %d ms instead of looping",
            video_position_ms(video));
     expect(test_video_wait_seek(video, 0, 500), "the loop decoded nothing");
-    video_settle(win);
-    expect_flat_frame(win, 0, "the frame the loop returned to");
+    test_video_settle(win);
+    test_expect_flat_frame(win, 0, "the frame the loop returned to");
 }
 
 /* ---------------- T13.25 the sink accepts an apartment it did not open */

@@ -13,10 +13,8 @@
    migrations. doc/posstore.md.
    -------------------------------------------------------------------------- */
 
-#ifndef APP_POSSTORE_FWD
-#define APP_POSSTORE_FWD
+/* The store for one database. */
 typedef struct PosStore PosStore;
-#endif /* APP_POSSTORE_FWD */
 
 /* Where playback stopped inside a file. `position_ms` is the offset from the
    start; `duration_ms` is what the file reported at that moment (0 when the

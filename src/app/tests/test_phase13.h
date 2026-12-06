@@ -20,9 +20,9 @@ enum { kVideoW = 32, kVideoH = 24, kVideoFrames = 10, kFrameMs = 100, kVideoMs =
        kAudioRate = 48000, kAudioBlockMs = 50 };
 
 /* Shared by both tables. */
-void   video_settle(Window* win);                        /* poll, composite, repaint */
-Video* video_scene_dry(Window* win, const char* fixture); /* loaded, decoder at rest */
-Video* video_scene(Window* win, const char* fixture);     /* ... and frame 0 on screen */
-void   expect_flat_frame(Window* win, int frame, const char* what);
+void   test_video_settle(Window* win);                        /* poll, composite, repaint */
+Video* test_video_scene_dry(Window* win, const char* fixture); /* loaded, decoder at rest */
+Video* test_video_scene(Window* win, const char* fixture);     /* ... and frame 0 on screen */
+void   test_expect_flat_frame(Window* win, int frame, const char* what);
 
 #endif
