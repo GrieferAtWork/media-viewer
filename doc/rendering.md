@@ -219,7 +219,7 @@ whole config binding table (`bind-prev`, `bind-zoom-in`, ...) and runs every
 command whose trigger matches; `WM_KEYUP` clears the modifier bits tracked from
 `VK_CONTROL`/`VK_SHIFT`/`VK_MENU` (in the GUI `GetAsyncKeyState` supplies them
 instead). Mouse gestures go through the same table: a left release, a
-double-click, a middle or X-button release (`WM_XBUTTONUP`, `HIWORD(wParam)` =
+double-click, a middle or X-button press (`WM_XBUTTONDOWN`, `HIWORD(wParam)` =
 `XBUTTON1` for back, `XBUTTON2` for forward) and a right-click each map to a
 gesture; `gesture_is_on_media()` compares the pointer's y against
 `ui_bar_band_top` to decide whether the gesture counts as "on the media" or
@@ -246,7 +246,7 @@ from a drag (movement → `transform_pan` by the distance the pointer travelled)
 release with no press is ignored, and a click inside the band is not a click on
 the media. `WM_LBUTTONDBLCLK` runs the double-click gesture (fullscreen by
 default); its release is a left click of its own, so a double-click on the media
-also runs play/pause once. `WM_MBUTTONUP` and `WM_XBUTTONUP` are gestures too -
+also runs play/pause once. `WM_MBUTTONUP` and `WM_XBUTTONDOWN` are gestures too -
 the X buttons are the mouse back (`XBUTTON1`) and forward (`XBUTTON2`) buttons.
 `WM_MOUSEWHEEL` zooms about the cursor, one `zoom-step` per notch, and is ignored
 while two fingers are on the touchpad; `WM_RBUTTONDOWN` runs its bound command and

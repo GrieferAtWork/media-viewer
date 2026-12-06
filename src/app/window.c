@@ -370,7 +370,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             input_handle_middle_click(coord_x(lp), coord_y(lp));
             return 0;
 
-        case WM_XBUTTONUP:
+        case WM_XBUTTONDOWN:
             /* HIWORD(wp) names the button: XBUTTON1 is "back", XBUTTON2 "forward". */
             input_handle_x_button(coord_x(lp), coord_y(lp), (int)HIWORD(wp));
             return 0;
