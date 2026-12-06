@@ -67,7 +67,8 @@ struct Media {
 
     long long           _content_gen;     /* bumped whenever _pixels' pixels change       */
 
-    TextView*           _textview;        /* [0..1] [owned] the pane of a text item        */
+    TextView            _textview;        /* [valid_if(_kind == KIND_TEXT)] [owned] the
+                                           pane of a text item                          */
     Transform           _view;            /* the zoom/pan of the pane                      */
     MediaOverlay        _overlay;         /* [owned] loading text, error view, its button  */
     MediaRefine         _refine;          /* [owned] the cell cache and the exact averages
@@ -101,14 +102,6 @@ struct Media {
     unsigned char       _scene_bg[3], _scene_bar[3];         /* [valid_if(_scene_valid)] colours used */
     long long           _scene_anchor_x, _scene_anchor_y;    /* [valid_if(_scene_valid)] world origin of the scene */
 };
-
-/* The pane object for a text item, made the first time a document needs one.
-   NULL when the pane could not be created. */
-static TextView* text_pane(Media* m)
-{
-    if (!m->_textview) m->_textview = textview_create(m->_window);
-    return m->_textview;
-}
 
 static Media* media_new(HWND window)
 {
@@ -217,7 +210,7 @@ void test_media_display_rect(Media* m, int* x0, int* y0, int* x1, int* y1)
 Transform*      media_view(Media* m)      { return m ? &m->_view : NULL; }
 MediaOverlay*   media_overlay(Media* m)   { return m ? &m->_overlay : NULL; }
 LoaderThread*   media_loader(Media* m)    { return m ? &m->_loader : NULL; }
-TextView*       media_textview(Media* m)  { return m ? m->_textview : NULL; }
+TextView*       media_textview(Media* m)  { return (m && m->_kind == KIND_TEXT) ? &m->_textview : NULL; }
 MediaRefine*    media_refine(Media* m)    { return m ? &m->_refine : NULL; }
 
 /* The playback object of the item: only the UI thread writes `_anim`, so
@@ -261,8 +254,8 @@ void media_clear(Media* m)   // [lock]
         anim_release(retired);
     }
 
-    textview_destroy(m->_textview); /* a pane belongs to the item that filled it */
-    m->_textview = NULL;
+    /* A pane belongs to the item that filled it. */
+    if (m->_kind == KIND_TEXT) textview_fini(&m->_textview);
 
     image_free(&m->_pixels);
     image_free(&m->_vec_raster);
@@ -315,9 +308,9 @@ static void media_apply_stage(Media* m, MediaStage* s)   // [lock]
     m->_format   = s->format;
     m->_kind     = s->kind;
     m->_handler  = s->loader;
-    if (s->text.data) {
-        TextView* tv = text_pane(m);
-        if (!tv || !textview_set_text(tv, &s->text)) {
+    if (m->_kind == KIND_TEXT && s->text.data) {
+        TextView* tv = &m->_textview;
+        if (!textview_init(tv, m->_window) || !textview_set_text(tv, &s->text)) {
             m->_error = heap_format("could not display \"%s\": %s",
                                     path_basename(m->_path), util_last_error());
         }
@@ -506,9 +499,8 @@ static bool composite_vector(Media* m, HDC dc, unsigned char* dst, int world_w, 
 /* The Scintilla pane of a text item: hidden when it holds no document. */
 void media_place_pane(Media* m, const PaneRect* pane)
 {
-    if (!m) return;
-    TextView* tv = m->_textview;
-    if (!tv) return;
+    if (!m || m->_kind != KIND_TEXT) return;
+    TextView* tv = &m->_textview;
     if (!textview_has_document(tv)) { textview_hide(tv); return; }
     textview_layout(tv, pane->x, pane->y, pane->w, pane->h);
 }
@@ -552,7 +544,7 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
 
     /* A text media is the pane: the composite fills the area it sits on and the
        pane's own pixels come from Scintilla. */
-    if (media_kind(m) == KIND_TEXT && textview_has_document(m->_textview)) {
+    if (media_kind(m) == KIND_TEXT && textview_has_document(&m->_textview)) {
         int vx = (world_w - client_w) / 2;
         int vy = (world_h - client_h) / 2;
         *view_x = vx; *view_y = vy;

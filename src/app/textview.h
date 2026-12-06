@@ -7,26 +7,29 @@
 #include <windows.h>
 #include <stdbool.h>
 
+#include "../external/scintilla/include/Scintilla.h"
+
 #include "loader.h"   /* TextDoc */
 
 /* --------------------------------------------------------------------------
     textview.c - one Scintilla text pane.
 
-    A pane is a heap object: `TextView*`. Every piece of its state - the child
-    window handle, Scintilla's direct-call function, whether it holds a
-    document, whether it is shown - is inside that object, so any number of
-    panes can exist in the same process at the same time. The module has no
-    state of its own beyond a lock and a counter of live panes: with the first
-    pane Scintilla's window classes are registered, with the last one they are
-    released.
+    A pane is a `TextView`: the caller owns the storage - embedded in its own
+    struct or on the stack - and this module fills it. Every piece of the pane's
+    state - the child window handle, Scintilla's direct-call function, whether
+    it holds a document, whether it is shown - is inside that object, so any
+    number of panes can exist in the same process at the same time. The module
+    has no state of its own beyond a lock and a counter of live panes: with the
+    first pane Scintilla's window classes are registered, with the last one they
+    are released.
 
-    The component that shows a document owns its pane: it creates the object,
-    keeps the pointer, and hands the window's messages to it.
+    The component that shows a document owns its pane: it declares the object,
+    initializes it, and hands the window's messages to it.
 
     | entry point                 | what it does                             |
     |-----------------------------|----------------------------------------|
-    | textview_create             | make a pane for a parent window        |
-    | textview_destroy            | destroy the pane window and the object |
+    | textview_init             | fill caller-provided storage for a pane |
+    | textview_fini             | close the pane window, zero the object |
     | textview_set_text         | put a document in the pane             |
     | textview_has_document     | whether the pane currently holds one   |
     | textview_layout           | show the pane over a client-area rect  |
@@ -42,16 +45,30 @@
     mouse buttons are the application's gestures, not editor input.
     -------------------------------------------------------------------------- */
 
-typedef struct TextView TextView;
+/* One pane. Its storage belongs to the owner; every member is private to
+   textview.c, hence the leading underscore. All-zero storage is a pane that
+   has not been initialized; `_parent` is NULL until textview_init succeeds.
+   The members belong to the thread that owns the parent window: the pane
+   window and everything hanging off it lives and dies there. */
+typedef struct TextView {
+    HWND        _hwnd;      /* [0..1] [owned] the pane window; NULL while the pane is hidden */
+    HWND        _parent;    /* [0..1] [const] the window the pane is a child of */
+    WNDPROC     _base_proc; /* [0..1] [valid_if(_hwnd)] Scintilla's own window procedure,
+                               saved when the pane window is created          */
+    SciFnDirect _fn;        /* [0..1] [valid_if(_hwnd)] Scintilla's direct call for this pane */
+    sptr_t      _ptr;       /* [0..1] [valid_if(_fn)] the pointer that direct call needs */
+    bool        _has_text;  /* [valid_if(_hwnd)] the pane holds a document     */
+    bool        _visible;   /* [valid_if(_hwnd)] the pane window is shown      */
+} TextView;
 
-/* Make a pane whose parent window is `parent`. Registers Scintilla's window
-   classes when it is the first pane of the process. NULL on failure, with the
-   reason in util_last_error(). */
-TextView* textview_create(HWND parent);
+/* Initialize `tv` as a pane whose parent window is `parent`, opening its window
+   and registering Scintilla's classes when it is the first pane of the process.
+   false when either step fails; `tv` is left zeroed then. */
+bool textview_init(TextView* tv, HWND parent);
 
-/* Destroy the pane window and the object. Releases Scintilla's classes when
-   this was the last live pane. NULL is a no-op. */
-void textview_destroy(TextView* tv);
+/* Close the pane window and zero the object, releasing Scintilla's classes when
+   this was the last live pane. A no-op on storage that was never initialized. */
+void textview_fini(TextView* tv);
 
 /* How many panes are alive. */
 int textview_instance_count(void);

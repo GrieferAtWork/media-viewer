@@ -33,7 +33,8 @@ struct Media {                      /* members are private to media.c (_) */
     int                 _rect_x0, _rect_y0, _rect_x1, _rect_y1;  /* on-screen rect */
     long long           _content_gen;  /* bumped whenever _pixels' pixels change */
 
-    TextView*           _textview;  /* [0..1] the pane of a text item           */
+    TextView            _textview;  /* [valid_if(_kind == KIND_TEXT)] the pane
+                                     of a text item                       */
     Transform           _view;      /* the zoom/pan of the pane                 */
     MediaOverlay        _overlay;   /* loading text, error view, its button     */
     Anim*               _anim;      /* [0..1] [lock(_anim_lock)] the playback   */
@@ -65,7 +66,8 @@ checks the first character, not the pointer - and released by `media_clear(m)`
 together with the pixels.
 
 `media_view(m)`, `media_overlay(m)`, `media_loader(m)` and `media_textview(m)`
-hand out the item's own transform, overlay, loader thread and text pane.
+hand out the item's own transform, overlay, loader thread and text pane; the pane
+is NULL whenever the item's kind is not `KIND_TEXT`.
 
 ## Decode and poll
 

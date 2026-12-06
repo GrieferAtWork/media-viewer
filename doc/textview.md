@@ -4,36 +4,38 @@
 
 A text media is not painted into the composite buffer. It is a Scintilla child
 window (window class `"Scintilla"`, its own GDI surface) of the main window.
-A pane is an object - `TextView*` - and every piece of its state (handle,
-direct-call function, whether it holds a document, whether it is shown) lives
-inside that object, so several panes can exist in one process at the same time.
-A component that shows a document owns its pane object: it allocates the pane,
-keeps the pointer, and hands the window's events to it. `media.c` owns the pane
-of the unit on screen.
+A pane is a `TextView`, and every piece of its state (handle, direct-call
+function, whether it holds a document, whether it is shown) lives inside that
+object, so several panes can exist in one process at the same time. The owner
+supplies the storage - a field of its own struct or a stack variable - and
+`textview_init` fills it. `media.c` embeds the pane of the unit on screen in
+`Media._textview`.
 
 `textview.c` has no state beyond a lock and a counter of live panes. With the
 first pane `Scintilla_RegisterClasses(GetModuleHandleW(NULL))` registers the
 window class; with the last one `Scintilla_ReleaseResources()` releases it.
 `textview_instance_count()` reports the counter.
 
-## Creating and destroying a pane
+## Initializing and finishing a pane
 
 | call | effect |
 |---|---|
-| `textview_create(parent)` | registers the class if this is the first pane, then makes the `WS_CHILD` pane window under `parent` and takes its `SCI_GETDIRECTFUNCTION` / `SCI_GETDIRECTPOINTER`. Returns NULL when either step fails. |
+| `textview_init(tv, parent)` | zeroes `tv`, registers the class if this is the first pane, then makes the `WS_CHILD` pane window under `parent` and takes its `SCI_GETDIRECTFUNCTION` / `SCI_GETDIRECTPOINTER`. false when either step fails, leaving `tv` all zero. |
 | `textview_hide(tv)` | destroys the pane window and clears the document. The object stays: the next document reopens the window. |
-| `textview_destroy(tv)` | hides the pane and frees the object; releases Scintilla's resources when it was the last live pane. |
+| `textview_fini(tv)` | hides the pane and zeroes the object; releases Scintilla's resources when it was the last live pane. Storage whose `_parent` is NULL (never initialized) is a no-op. |
 
-The pane window procedure is subclassed: `tv->base_proc` keeps Scintilla's own
+The pane window procedure is subclassed: `tv->_base_proc` keeps Scintilla's own
 procedure and every message except the extra mouse buttons goes to it. The
-pane object is found inside that procedure through `GWLP_USERDATA`.
+pane object is found inside that procedure through `GWLP_USERDATA`. Every
+`TextView` member is private to `textview.c` (leading underscore).
 
 ## Lifetime in the viewer
 
-Each `Media` holds its own pane (`media_textview(media)`, NULL until a document
-arrives). The item creates it the first time a document needs one and destroys it
-with `media_clear(media)`, so a pane exists only while the item that filled it is
-on screen. Scintilla's `WM_NCDESTROY` handling releases the editor object, its
+Each `Media` embeds its pane in `_textview`: that field is live only while the
+item's kind is `KIND_TEXT`, and `media_textview(media)` returns NULL for every
+other kind. The item initializes it when a document arrives and retires it with
+`media_clear(media)`, so a pane exists only while the item that filled it is on
+screen. Scintilla's `WM_NCDESTROY` handling releases the editor object, its
 document and its render surface. `window.c` and `input.c` never touch a pane
 directly - they call `textview_handle_notify`, `textview_forward_message`,
 `textview_is_focused` and `textview_clear_focus` on `render_textview()`, the pane

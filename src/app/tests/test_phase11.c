@@ -1095,31 +1095,30 @@ static void t11_31_two_panes_coexist(void)
 {
     HWND main = window_handle();
 
-    TextView* a = textview_create(main);
-    TextView* b = textview_create(main);
-    expect(a != NULL && b != NULL, "a second pane could not be made: %s",
-           util_last_error());
-    if (!a || !b) { textview_destroy(a); textview_destroy(b); return; }
+    TextView a, b;
+    bool a_ok = textview_init(&a, main);
+    bool b_ok = textview_init(&b, main);
+    expect(a_ok && b_ok, "a second pane could not be made: %s", util_last_error());
+    if (!a_ok || !b_ok) { textview_fini(&a); textview_fini(&b); return; }
 
-    expect(a != b, "the two panes are the same object");
-    HWND ha = textview_handle(a), hb = textview_handle(b);
+    HWND ha = textview_handle(&a), hb = textview_handle(&b);
     expect(ha != NULL && hb != NULL && ha != hb, "the two panes share one window");
-    expect(textview_instance_count() == 2, "%d panes are alive with two created",
+    expect(textview_instance_count() == 2, "%d panes are alive with two initialized",
            textview_instance_count());
 
     TextDoc d1; d1.data = (char*)"one\ntwo\nthree\n"; d1.len = strlen(d1.data);
     TextDoc d2; d2.data = (char*)"alpha\n";           d2.len = strlen(d2.data);
-    expect(textview_set_text(a, &d1), "pane A could not hold its document: %s",
+    expect(textview_set_text(&a, &d1), "pane A could not hold its document: %s",
            util_last_error());
-    expect(textview_set_text(b, &d2), "pane B could not hold its document: %s",
+    expect(textview_set_text(&b, &d2), "pane B could not hold its document: %s",
            util_last_error());
-    expect(test_textview_line_count(a) == 4, "pane A counts %d lines",
-           test_textview_line_count(a));
-    expect(test_textview_line_count(b) == 2, "pane B counts %d lines",
-           test_textview_line_count(b));
+    expect(test_textview_line_count(&a) == 4, "pane A counts %d lines",
+           test_textview_line_count(&a));
+    expect(test_textview_line_count(&b) == 2, "pane B counts %d lines",
+           test_textview_line_count(&b));
 
-    textview_layout(a, 0, 0, 200, 100);
-    textview_layout(b, 240, 0, 300, 150);
+    textview_layout(&a, 0, 0, 200, 100);
+    textview_layout(&b, 240, 0, 300, 150);
 
     POINT origin = { 0, 0 };
     ClientToScreen(main, &origin);
@@ -1133,9 +1132,9 @@ static void t11_31_two_panes_coexist(void)
            rb.right - rb.left == 300 && rb.bottom - rb.top == 150,
            "pane B is not at (240,0) 300x150");
 
-    test_textview_focus(b);
-    expect(textview_is_focused(b), "pane B was not given focus");
-    expect(!textview_is_focused(a), "pane A claims a focus it does not have");
+    test_textview_focus(&b);
+    expect(textview_is_focused(&b), "pane B was not given focus");
+    expect(!textview_is_focused(&a), "pane A claims a focus it does not have");
 
     /* A notification from one pane reaches only that pane. */
     SCNotification n;
@@ -1145,20 +1144,20 @@ static void t11_31_two_panes_coexist(void)
     n.ch             = 'D';
 
     int pan_before = test_input_command_exec_count(CMD_PAN_RIGHT);
-    expect(!textview_handle_notify(a, (LPARAM)&n), "pane A answered pane B's key");
+    expect(!textview_handle_notify(&a, (LPARAM)&n), "pane A answered pane B's key");
     expect(test_input_command_exec_count(CMD_PAN_RIGHT) == pan_before,
            "pane A ran a key its own window never sent");
-    expect(textview_handle_notify(b, (LPARAM)&n), "pane B did not answer its own key");
+    expect(textview_handle_notify(&b, (LPARAM)&n), "pane B did not answer its own key");
     expect(test_input_command_exec_count(CMD_PAN_RIGHT) == pan_before + 1,
            "pane B's key never reached the application");
 
-    textview_destroy(a);
-    expect(textview_is_showing(b), "destroying one pane took the other off screen");
-    expect(test_textview_line_count(b) == 2, "the surviving pane lost its document");
-    expect(textview_instance_count() == 1, "%d panes are alive after one was destroyed",
+    textview_fini(&a);
+    expect(textview_is_showing(&b), "finishing one pane took the other off screen");
+    expect(test_textview_line_count(&b) == 2, "the surviving pane lost its document");
+    expect(textview_instance_count() == 1, "%d panes are alive after one was finished",
            textview_instance_count());
 
-    textview_destroy(b);
+    textview_fini(&b);
     expect(textview_instance_count() == 0, "%d panes are still alive",
            textview_instance_count());
 }
@@ -1185,39 +1184,41 @@ static void t11_32_the_class_follows_the_panes(void)
            textview_instance_count());
     expect(!scintilla_class_registered(main), "the class is registered with no pane alive");
 
-    TextView* tv = textview_create(main);
-    expect(tv != NULL, "the first pane could not be made: %s", util_last_error());
-    if (!tv) return;
+    TextView tv;
+    bool opened = textview_init(&tv, main);
+    expect(opened, "the first pane could not be made: %s", util_last_error());
+    if (!opened) return;
     expect(textview_instance_count() == 1, "%d panes are alive after one is made",
            textview_instance_count());
-    expect(textview_set_text(tv, &doc), "the pane could not hold its document: %s",
+    expect(textview_set_text(&tv, &doc), "the pane could not hold its document: %s",
            util_last_error());
-    expect(test_textview_line_count(tv) == 3, "the pane counts %d lines",
-           test_textview_line_count(tv));
+    expect(test_textview_line_count(&tv) == 3, "the pane counts %d lines",
+           test_textview_line_count(&tv));
 
-    TextView* other = textview_create(main);
-    expect(other != NULL, "a second pane could not be made: %s", util_last_error());
+    TextView other;
+    expect(textview_init(&other, main), "a second pane could not be made: %s",
+           util_last_error());
     expect(textview_instance_count() == 2, "%d panes are alive with two made",
            textview_instance_count());
-    textview_destroy(other);
+    textview_fini(&other);
     expect(textview_instance_count() == 1, "%d panes are alive with one left",
            textview_instance_count());
     expect(scintilla_class_registered(main), "the class went away while a pane was alive");
 
-    textview_destroy(tv);
+    textview_fini(&tv);
     expect(textview_instance_count() == 0, "%d panes are alive after the last one died",
            textview_instance_count());
     expect(!scintilla_class_registered(main), "the class stayed registered with no pane");
 
     /* Making a pane registers the class again, and the pane works. */
-    TextView* again = textview_create(main);
-    expect(again != NULL, "a pane could not be made after the release: %s",
+    TextView again;
+    expect(textview_init(&again, main), "a pane could not be made after the release: %s",
            util_last_error());
-    expect(textview_set_text(again, &doc) &&
-           test_textview_line_count(again) == 3,
+    expect(textview_set_text(&again, &doc) &&
+           test_textview_line_count(&again) == 3,
            "the pane made after the release does not hold its document: %s",
            util_last_error());
-    textview_destroy(again);
+    textview_fini(&again);
 }
 
 const Test phase11_tests[] = {

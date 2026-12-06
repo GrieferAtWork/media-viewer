@@ -116,7 +116,7 @@ soon as the app itself starts calling it.
 | `src/app/media_paint.c` | the composite's background: bar band, display background beside the media rect, the runs a slid viewport exposes (see `doc/media.md`) |
 | `src/app/media_refine.c` | the exact linear downsample: a `MediaRefine` object - the destination-cell cache and the row-by-row pass `render.c` walks - embedded in every `Media`; declared in `src/app/media_refine.h` (see `doc/media.md`) |
 | `src/app/split.c` | the split-screen unit: pairing, pane rects, the separator, pane-local coordinates (see `doc/split.md`) |
-| `src/app/textview.c` | the text pane: one `TextView` object per pane (handle, direct-call function, document, visibility), its style, layout, focus rule, subclassed window procedure and the messages forwarded to it; the only module state is a lock and the count of live panes, which drives `Scintilla_RegisterClasses` / `Scintilla_ReleaseResources` (see `doc/textview.md`) |
+| `src/app/textview.c` | the text pane: a `TextView` whose storage the owner supplies (`textview_init`/`textview_fini` fill and retire it - handle, direct-call function, document, visibility), its style, layout, focus rule, subclassed window procedure and the messages forwarded to it; the only module state is a lock and the count of live panes, which drives `Scintilla_RegisterClasses` / `Scintilla_ReleaseResources` (see `doc/textview.md`) |
 | `src/app/transform.c` | the zoom/pan model: one `Transform` object per view, created and initialized by the caller, its members private to the module (see `doc/transform.md`) |
 | `src/app/scale.c` | resampling kernels + media background (see `doc/scale.md`) |
 | `src/app/config.c` | every tunable: defaults, .ini parsing, validation |
