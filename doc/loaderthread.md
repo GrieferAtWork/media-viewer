@@ -8,11 +8,11 @@ pass.
 
 ## Requests
 
-`loader_request(path)` appends a record (heap path, id = position + 1) and makes
-it the **active** request. Every request queued before it at that moment leaves
-the queue and is marked cancelled, and the decode in flight has its record's
-`wanted` flag cleared - that flag is the cancel predicate every decoder already
-consults.
+`loader_request(path)` creates a record, links it at the tail of the pending
+queue and makes it the **active** request. Every request queued before it at that
+moment leaves the queue and is marked cancelled, and the decode in flight has its
+record's `wanted` flag cleared - that flag is the cancel predicate every decoder
+already consults.
 
 | status | meaning |
 |---|---|
@@ -24,19 +24,31 @@ consults.
 
 The pending queue is a linked list holding only requests the UI thread still
 wants, so it never carries abandoned work and `loader_idle()` is a pointer test.
-Records live until the loader shuts down, which is what lets a running decode
-hold a pointer to its own record; a test can ask about any request ever posted
-(`loader_status`, `loader_request_preview`, `loader_request_overlay`).
+
+**A record is reference counted.** Two references exist when a request is posted:
+the loader's and the caller's. Popping transfers the loader's reference from the
+queue to the decode, and the loader releases it when the request reaches a
+terminal state; the caller releases its own with `loader_request_close`. A record
+therefore lives exactly as long as somebody can still ask about it - nothing
+accumulates. `loader_live_requests()` reports how many records are allocated.
+
+The `id` a record carries is only a tag: stages name the request they came from by
+id (`MediaStage.request_id`), and `loader_request_is_active(id)` compares that tag
+with the active request. Nothing looks a record up by id.
 
 | entry point | returns |
 |---|---|
-| `loader_thread_start` / `loader_thread_shutdown` | start (idempotent) / stop and free |
+| `loader_thread_start` / `loader_thread_shutdown` | start (idempotent) / stop and drain |
 | `loader_thread_alive` / `loader_thread_id` | is the thread up, and which id |
-| `loader_request(path)` | the new request id, -1 for an empty path |
+| `loader_request(path)` | the request handle, NULL for an empty path |
+| `loader_request_close(r)` | release the caller's reference |
+| `loader_request_retain(r)` | an extra reference, for a caller that keeps the handle |
 | `loader_cancel_pending()` | abandon every queued request (used by a synchronous load) |
-| `loader_request_count` / `loader_last_request` | how many were posted, and the newest id |
-| `loader_status(id)` / `loader_status_name(id)` | one request's state |
-| `loader_is_running` / `loader_running_request` | the decode in flight |
+| `loader_request_count` / `loader_live_requests` | requests ever posted, records still allocated |
+| `loader_status(r)` / `loader_status_name(r)` | one request's state |
+| `loader_request_preview(r)` / `loader_request_overlay(r)` | did this request hand over a preview, or pass 10 ms |
+| `loader_request_id(r)` | the request's tag |
+| `loader_is_running` / `loader_running_request_id` | the decode in flight, and its tag |
 | `loader_request_is_active(id)` | is `id` what the UI asked for |
 | `loader_overlay_armed()` | the in-flight decode passed `LOADER_OVERLAY_MS` (10) |
 | `loader_idle()` | nothing queued and nothing running |
@@ -47,7 +59,8 @@ foreground or background. A preload request is appended without superseding the
 active one, and `drop_queued_locked`, `decode_cancel` and `publish_stage` branch
 on that flag - a preload decode is never cancelled by navigation, and its stage
 never reaches the media item (`media_poll` applies only stages of the active
-request).
+request). The posting code owns each preload handle and closes it when the preload
+is dropped.
 
 ## Stages
 
@@ -97,9 +110,9 @@ Every wait evaluates its predicate first and then blocks on an auto-reset event
 that the loader sets on every state change:
 
 ```c
-loader_wait_idle(ms);      loader_wait_running(ms);
-loader_wait_terminal(id,ms); loader_wait_loaded(id,ms);
-loader_wait_thumbnail(id,ms); loader_wait_overlay(id,ms);
+loader_wait_idle(ms);          loader_wait_running(ms);
+loader_wait_terminal(r,ms);    loader_wait_loaded(r,ms);
+loader_wait_thumbnail(r,ms);   loader_wait_overlay(r,ms);
 ```
 
 They return 1 when the state is reached. The timeout is a safety net, not a
@@ -107,17 +120,18 @@ sleep: in a correct run the predicate is true long before it.
 
 ## Locking
 
-- `g_lock` protects the request table, the pending queue and the stage queue.
+- `g_lock` protects the pending queue, the stage queue and the reference counts.
 - `g_active_id`, `g_running_id`, `g_overlay` and each record's `wanted` flag are
   read in the cancel path with `Interlocked*`, so the predicate needs no lock.
 - A request is popped and marked running in one locked step, so there is no
-  moment in which the loader holds a decode the UI thread cannot reach.
+  moment in which the loader holds a decode the UI thread cannot reach. Popping
+  hands the loader the record's reference; the terminal block releases it.
 - Config reads from the loader thread go through `config_lock()`/`config_unlock()`.
 - `loader_thread_shutdown()` sets `g_stop`, empties the queue, clears the running
   decode's `wanted` flag and waits for the thread to return - cancellation is
   cooperative, so the decode comes back at its next unit of work. It then clears
-  the stages and frees the records. The thread's per-thread error slot is
-  released by `util_thread_shutdown()`.
+  the stages. Records a caller still holds are released by that caller. The
+  thread's per-thread error slot is released by `util_thread_shutdown()`.
 
 ## Tests
 
@@ -130,4 +144,5 @@ repainting return while a decode is in flight · T5.8 fifty navigations end with
 one loaded item and no live pixel buffers · T5.9 a PSD's flattened preview
 arrives before its planes · T5.10 an abandoned request publishes no stage ·
 T5.11 the overlay appears from the loader's nudge alone · T5.12 a loaded media
-is not left wearing the overlay.
+is not left wearing the overlay · T5.13 a record is freed when the loader and
+its handles are both done with it.

@@ -15,6 +15,8 @@
    T5.11       the overlay appears and disappears on the loader's nudge alone
    T5.12       the overlay is painted over the previous media and removed when
                the decode behind it is abandoned
+   T5.13       a request record is freed as soon as the loader and its handles
+               are both done with it
    -------------------------------------------------------------------------- */
 
 void register_phase5_tests(void);

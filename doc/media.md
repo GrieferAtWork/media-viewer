@@ -15,7 +15,7 @@ char*     g_error;     /* why the item has no pixels: an error_set() slot */
 char*     g_path;      MediaFormat g_format;   MediaKind g_kind;
 const Loader* g_loader;/* the handler that served this item - NULL if none    */
 int       g_preview;   /* 1 when g_item is an embedded preview, not the media */
-int       g_request_id;/* the request this UI thread last queued              */
+Request*  g_request;   /* the request this UI thread last queued - it owns it  */
 int       g_frames;    /* frames the file has: 1 for a still, 0 when unknown  */
 int       g_loops;     /* 0 = forever, 1 = once, N = N passes then pause      */
 int       g_rect_x0, g_rect_y0, g_rect_x1, g_rect_y1;   /* on-screen image rect */
@@ -35,12 +35,18 @@ for "no error" checks the first character, not the pointer - and released by
 
 | entry point | what it does |
 |---|---|
-| `media_load_request(path)` / `media_show(path)` | queue a decode on the loader thread and return the request id; returns at once |
+| `media_load_request(path)` / `media_show(path)` | queue a decode on the loader thread and return its request handle; returns at once |
 | `media_go_prev()` / `media_go_next()` | step the view-order (`doc/vieworder.md`) and queue that file |
+| `media_current_request()` | the handle of the last request queued, owned by `media.c` |
 | `media_poll()` | harvest published stages during the composite pass; 1 when one became the item |
 | `media_wait_loaded(ms)` | block until the newest request is loaded, failed or abandoned |
 | `media_loading()` | 1 while a queued request is pending or in flight |
 | `media_load(path)` | decode on the calling thread (see below) |
+
+`media.c` owns the request it queued: posting a new one releases its reference to
+the previous one, and `media_shutdown()` releases the last. Code that must keep
+asking about a request takes its own reference with `loader_request_retain` and
+releases it with `loader_request_close` (see `doc/loaderthread.md`).
 
 A request that navigation superseded publishes nothing, so the item already on
 screen stays. An embedded preview arrives as its own stage with

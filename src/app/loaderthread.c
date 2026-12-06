@@ -25,10 +25,17 @@
    the queue never holds work the user has abandoned and the loader thread
    never scans a history to find out what is wanted.
 
+   A record is reference counted. Two references exist when a request is
+   posted: one for the loader (the queue while it is pending, the decode in
+   flight while it is running) and one for the caller of loader_request. The
+   loader's reference travels with the record when it is popped, and is
+   released as soon as the request reaches a terminal state. The caller's is
+   released by loader_request_close. A record therefore lives exactly as long
+   as somebody can still ask about it, and nothing accumulates.
+
    A decode in flight is stopped cooperatively. Its record carries a `wanted`
    flag, and that flag is the cancel predicate every decoder already consults
-   at each unit of work. Records live until the loader shuts down, so a decode
-   may hold a pointer to its own record.
+   at each unit of work.
 
    | request state      | meaning                                          |
    |--------------------|-------------------------------------------------|
@@ -40,14 +47,15 @@
    -------------------------------------------------------------------------- */
 
 typedef struct Request {
-    int             id;
+    int             id;        /* a tag, unique within one run of the loader  */
+    int             refs;      /* references held: loader + callers           */
     char*           path;
-    int             status;     /* RequestStatus                                    */
-    int             wanted;     /* 1 while the UI thread still wants this request   */
-    int             preview;    /* 1: an embedded preview stage was handed over     */
-    int             overlay;    /* 1: this decode passed the LOADER_OVERLAY_MS mark */
-    long long       issued_ms;  /* when the UI thread posted it                     */
-    struct Request* next;       /* link in the pending queue                        */
+    int             status;    /* RequestStatus                                */
+    int             wanted;    /* 1 while the UI thread still wants this request */
+    int             preview;   /* 1: an embedded preview stage was handed over   */
+    int             overlay;   /* 1: this decode passed the LOADER_OVERLAY_MS mark */
+    long long       issued_ms; /* when the UI thread posted it                    */
+    struct Request* next;      /* link in the pending queue                      */
 } Request;
 
 static CRITICAL_SECTION g_lock;
@@ -56,13 +64,12 @@ static HANDLE           g_state_event;   /* set on every loader state change */
 static HANDLE           g_thread;
 static DWORD            g_thread_id;     /* the loader thread's own id       */
 
-static Request**        g_requests;      /* records, addressed by id - 1     */
-static int              g_request_count;
-static int              g_request_cap;
-
 static Request*         g_head;          /* pending queue, in posting order  */
 static Request*         g_tail;
 static Request*         g_running;       /* the decode in flight, NULL if none */
+
+static int              g_request_count  = 0;   /* requests ever posted       */
+static int              g_live_records   = 0;   /* records currently allocated*/
 
 static int              g_active_id   = 0;   /* hot copies for the fast path   */
 static int              g_running_id  = -1;
@@ -210,38 +217,42 @@ static void discard_stages_of(int id)
 
 /* ------------------------------------------------------------ request records */
 
-static Request* request_by_id(int id)
+/* A record is freed when its last reference goes. The loader holds one while
+   the request is queued or running; every caller of loader_request holds one
+   until it calls loader_request_close. Caller holds g_lock. */
+static void request_release(Request* r)
 {
-    if (!g_started || id <= 0 || id > g_request_count) return NULL;
-    return g_requests[id - 1];
+    if (!r) return;
+
+    int id  = r->id;
+    int left = InterlockedDecrement(&r->refs);
+
+    if (left == 0) {
+        free(r->path);
+        free(r);
+        InterlockedDecrement(&g_live_records);
+    } else if (left < 0) {
+        /* Released more times than retained: a bug in the caller. Keeping the
+           record makes the mistake visible instead of corrupting the heap. */
+        fprintf(stderr, "loader: request %d released %d times too often\n", id, -left);
+    }
 }
 
-/* Appends a record to the table. The table holds pointers, so records stay put
-   while it grows and a running decode can keep a pointer to its own. */
-static Request* append_record(const char* path)
+/* Creates a record and gives it the loader's reference. */
+static Request* record_new(const char* path)
 {
-    if (g_request_count == g_request_cap) {
-        int cap = g_request_cap ? g_request_cap * 2 : 32;
-        Request** grown = (Request**)heap_alloc_zero((size_t)cap * sizeof(Request*));
-        if (!grown) return NULL;
-        if (g_requests) memcpy(grown, g_requests, (size_t)g_request_count * sizeof(Request*));
-        free(g_requests);
-        g_requests = grown;
-        g_request_cap = cap;
-    }
-
     Request* r = (Request*)heap_alloc_zero(sizeof(Request));
     if (!r) return NULL;
 
     r->path = heap_strdup(path);
     if (!r->path) { free(r); return NULL; }
 
-    r->id        = g_request_count + 1;   /* 1-based: ids are never 0 */
+    r->id        = ++g_request_count;   /* a tag, never looked up again */
+    r->refs      = 1;                   /* the queue holds it           */
     r->status    = REQUEST_PENDING;
     r->wanted    = 1;
     r->issued_ms = now_ms();
-
-    g_requests[g_request_count++] = r;
+    InterlockedIncrement(&g_live_records);
     return r;
 }
 
@@ -256,6 +267,7 @@ static void drop_queued_locked(void)
         q->next  = NULL;
         InterlockedExchange(&q->wanted, 0);
         q->status = REQUEST_CANCELLED;
+        request_release(q);           /* the queue's reference is gone */
         q = next;
     }
 }
@@ -283,16 +295,16 @@ static Request* pop_record(void)
 
 /* -------------------------------------------------------------- posting a request */
 
-int loader_request(const char* path)
+Request* loader_request(const char* path)
 {
-    if (!path || !path[0]) return -1;
+    if (!path || !path[0]) return NULL;
 
     loader_thread_start();
-    if (!g_started) return -1;
+    if (!g_started) return NULL;
 
     EnterCriticalSection(&g_lock);
 
-    Request* r = append_record(path);
+    Request* r = record_new(path);
     if (r) {
         /* Everything queued before this request is superseded the moment it is
            posted, and the decode in flight is told to stop at its next unit of
@@ -302,6 +314,7 @@ int loader_request(const char* path)
 
         push_record(r);
         InterlockedExchange(&g_active_id, r->id);
+        InterlockedIncrement(&r->refs);   /* the caller holds one reference */
     }
 
     LeaveCriticalSection(&g_lock);
@@ -309,11 +322,39 @@ int loader_request(const char* path)
     if (r) {
         SetEvent(g_queue_event);
         SetEvent(g_state_event);
-        return r->id;
+        return r;
     }
 
     util_set_error("could not queue the request for \"%s\"", path);
-    return -1;
+    return NULL;
+}
+
+/* Takes an extra reference to a request, for a caller that wants to keep asking
+   about one the UI thread already owns. Returns the same handle. */
+Request* loader_request_retain(Request* r)
+{
+    if (!r) return NULL;
+
+    /* Without a loader thread nobody else can touch the record, so the lock is
+       not in play - and may not even exist yet. */
+    if (!g_started) { InterlockedIncrement(&r->refs); return r; }
+
+    EnterCriticalSection(&g_lock);
+    InterlockedIncrement(&r->refs);
+    LeaveCriticalSection(&g_lock);
+    return r;
+}
+
+/* Releases the caller's reference to a request. The record is freed once the
+   loader has also finished with it. */
+void loader_request_close(Request* r)
+{
+    if (!r) return;
+    if (!g_started) { request_release(r); return; }
+
+    EnterCriticalSection(&g_lock);
+    request_release(r);
+    LeaveCriticalSection(&g_lock);
 }
 
 /* Abandon every queued request. A synchronous load takes over the screen, so no
@@ -339,66 +380,56 @@ void loader_cancel_pending(void)
 
 /* ------------------------------------------------------------------- querying */
 
-static void set_request_status(int id, int status)
+static int request_flag(const Request* r, int which)
 {
+    if (!r || !g_started) return 0;
     EnterCriticalSection(&g_lock);
-    Request* r = request_by_id(id);
-    if (r) r->status = status;
-    LeaveCriticalSection(&g_lock);
-    SetEvent(g_state_event);
-}
-
-static int request_flag(int id, int which)
-{
-    if (!g_started) return 0;
-    EnterCriticalSection(&g_lock);
-    Request* r = request_by_id(id);
-    int v = 0;
-    if (r) v = which ? r->overlay : r->preview;
+    int v = which ? r->overlay : r->preview;
     LeaveCriticalSection(&g_lock);
     return v;
 }
 
-static void mark_preview_delivered(int id)
+/* The loader thread owns these fields; it changes them with g_lock held, so a
+   reader holding the same lock cannot see a half-written record. */
+static void mark_preview_delivered(Request* r)
 {
+    if (!r) return;
     EnterCriticalSection(&g_lock);
-    Request* r = request_by_id(id);
-    if (r) r->preview = 1;
+    r->preview = 1;
     LeaveCriticalSection(&g_lock);
     SetEvent(g_state_event);
 }
 
 /* Once per request: the decode crossed the overlay threshold. The UI thread is
    nudged because nothing else would make it composite the overlay. */
-static void mark_overlay_armed(int id)
+static void mark_overlay_armed(Request* r)
 {
+    if (!r) return;
     InterlockedExchange(&g_overlay, 1);
 
     EnterCriticalSection(&g_lock);
-    Request* r = request_by_id(id);
-    if (r) r->overlay = 1;
+    r->overlay = 1;
     LeaveCriticalSection(&g_lock);
 
     nudge_ui(LOADER_NUDGE_OVERLAY);
     SetEvent(g_state_event);
 }
 
-int loader_request_preview(int id) { return request_flag(id, 0); }
-int loader_request_overlay(int id) { return request_flag(id, 1); }
+int loader_request_preview(const Request* r) { return request_flag(r, 0); }
+int loader_request_overlay(const Request* r) { return request_flag(r, 1); }
 
-int loader_status(int id)
+int loader_status(const Request* r)
 {
-    if (!g_started) return REQUEST_PENDING;
+    if (!r || !g_started) return REQUEST_PENDING;
     EnterCriticalSection(&g_lock);
-    Request* r = request_by_id(id);
-    int st = r ? r->status : REQUEST_PENDING;
+    int st = r->status;
     LeaveCriticalSection(&g_lock);
     return st;
 }
 
-const char* loader_status_name(int id)
+const char* loader_status_name(const Request* r)
 {
-    switch (loader_status(id)) {
+    switch (loader_status(r)) {
         case REQUEST_RUNNING:   return "running";
         case REQUEST_LOADED:    return "loaded";
         case REQUEST_FAILED:    return "failed";
@@ -406,6 +437,8 @@ const char* loader_status_name(int id)
         default:                return "pending";
     }
 }
+
+int loader_request_id(const Request* r) { return r ? r->id : 0; }
 
 int loader_request_count(void)
 {
@@ -416,17 +449,15 @@ int loader_request_count(void)
     return n;
 }
 
-int loader_last_request(void)
+/* Records that are still allocated. A request outlives its own history only as
+   long as somebody holds a handle to it. */
+int loader_live_requests(void)
 {
-    if (!g_started) return 0;
-    EnterCriticalSection(&g_lock);
-    int id = g_request_count;
-    LeaveCriticalSection(&g_lock);
-    return id;
+    return InterlockedCompareExchange(&g_live_records, 0, 0);
 }
 
 int loader_is_running(void)       { return InterlockedCompareExchange(&g_running_id, 0, 0) != -1; }
-int loader_running_request(void)  { return InterlockedCompareExchange(&g_running_id, 0, 0); }
+int loader_running_request_id(void) { return InterlockedCompareExchange(&g_running_id, 0, 0); }
 
 int loader_request_is_active(int id)
 {
@@ -456,29 +487,29 @@ int loader_idle(void)
 
 /* -------------------------------------------------------------------- the wait */
 
-static int pred_idle(int id)      { (void)id; return loader_idle(); }
-static int pred_running(int id)   { (void)id; return loader_is_running(); }
-static int pred_loaded(int id)    { return loader_status(id) == REQUEST_LOADED; }
-static int pred_terminal(int id)
+static int pred_idle(const Request* r)      { (void)r; return loader_idle(); }
+static int pred_running(const Request* r)  { (void)r; return loader_is_running(); }
+static int pred_loaded(const Request* r)   { return loader_status(r) == REQUEST_LOADED; }
+static int pred_terminal(const Request* r)
 {
-    int st = loader_status(id);
+    int st = loader_status(r);
     return st != REQUEST_PENDING && st != REQUEST_RUNNING;
 }
-static int pred_thumbnail(int id) { return request_flag(id, 0); }
-static int pred_overlay(int id)   { return request_flag(id, 1); }
+static int pred_thumbnail(const Request* r) { return request_flag(r, 0); }
+static int pred_overlay(const Request* r)   { return request_flag(r, 1); }
 
 /* Blocks on the loader's state event until the predicate holds. No polling: the
    loader thread sets the event at every state change it makes. */
-static int wait_for(int (*pred)(int), int id, int timeout_ms)
+static int wait_for(int (*pred)(const Request*), const Request* r, int timeout_ms)
 {
     /* Checked before the "not started yet" guard: with nothing queued the loader
        is idle, and that is a predicate the caller may legitimately be waiting
        for. */
-    if (pred(id)) return 1;
+    if (pred(r)) return 1;
     if (!g_started) return 0;
     if (timeout_ms < 0) {
         WaitForSingleObject(g_state_event, INFINITE);
-        return pred(id);
+        return pred(r);
     }
     if (timeout_ms == 0) return 0;
 
@@ -489,16 +520,16 @@ static int wait_for(int (*pred)(int), int id, int timeout_ms)
         if (rem <= 0) return 0;
         DWORD wait = (rem > 0x7fffffffL) ? 0x7fffffffL : (DWORD)rem;
         if (WaitForSingleObject(g_state_event, wait) == WAIT_TIMEOUT) return 0;
-        if (pred(id)) return 1;
+        if (pred(r)) return 1;
     }
 }
 
-int loader_wait_idle(int timeout_ms)      { return wait_for(pred_idle, 0, timeout_ms); }
-int loader_wait_running(int timeout_ms)   { return wait_for(pred_running, 0, timeout_ms); }
-int loader_wait_terminal(int id, int ms)  { return wait_for(pred_terminal, id, ms); }
-int loader_wait_loaded(int id, int ms)    { return wait_for(pred_loaded, id, ms); }
-int loader_wait_thumbnail(int id, int ms) { return wait_for(pred_thumbnail, id, ms); }
-int loader_wait_overlay(int id, int ms)   { return wait_for(pred_overlay, id, ms); }
+int loader_wait_idle(int timeout_ms)             { return wait_for(pred_idle, NULL, timeout_ms); }
+int loader_wait_running(int timeout_ms)          { return wait_for(pred_running, NULL, timeout_ms); }
+int loader_wait_terminal(const Request* r, int ms) { return wait_for(pred_terminal, r, ms); }
+int loader_wait_loaded(const Request* r, int ms)   { return wait_for(pred_loaded, r, ms); }
+int loader_wait_thumbnail(const Request* r, int ms) { return wait_for(pred_thumbnail, r, ms); }
+int loader_wait_overlay(const Request* r, int ms)   { return wait_for(pred_overlay, r, ms); }
 
 /* ----------------------------------------------------------- the cancel check */
 
@@ -517,12 +548,13 @@ static int decode_cancel(void* cookie)
     if (!InterlockedCompareExchange(&c->r->wanted, 0, 0)) return 1;
 
     if (!InterlockedCompareExchange(&g_overlay, 0, 0)) {
-        if (now_ms() - c->start_ms >= LOADER_OVERLAY_MS) mark_overlay_armed(c->r->id);
+        if (now_ms() - c->start_ms >= LOADER_OVERLAY_MS) mark_overlay_armed(c->r);
     }
     return 0;
 }
 
 typedef struct SinkCookie {
+    Request*      request;      /* the record the preview belongs to, or NULL */
     int           request_id;
     const char*   path;
     MediaFormat   format;
@@ -559,7 +591,7 @@ static void preview_sink(void* cookie, Image* thumb)
     /* The stage is in the queue before the request is marked as having a
        preview: a waiter that sees the preview therefore also finds the pixels. */
     publish_stage(&s);
-    mark_preview_delivered(c->request_id);
+    mark_preview_delivered(c->request);
 }
 
 /* 1: pixels in *out. 0: an error text in *out. -1: cancelled, nothing produced. */
@@ -609,8 +641,10 @@ static int decode_media(const char* path, MediaStage* out,
         LoadStatus st = out->loader->open(path, &probe, &opts, cancel, cancel_cookie,
                                          &ctx, &info);
         if (st == LOAD_OK) {
+            const DecodeCookie* dc = (const DecodeCookie*)cancel_cookie;
             SinkCookie sink;
-            sink.request_id = cancel_cookie ? ((const DecodeCookie*)cancel_cookie)->r->id : 0;
+            sink.request    = dc ? dc->r : NULL;
+            sink.request_id = dc ? dc->r->id : 0;
             sink.path       = path;
             sink.format     = out->format;
             sink.kind       = out->kind;
@@ -679,10 +713,13 @@ static DWORD WINAPI loader_thread(LPVOID arg)
             r = pop_record();
             while (r && !r->wanted) {
                 r->status = REQUEST_CANCELLED;
+                request_release(r);       /* the queue no longer holds it */
                 SetEvent(g_state_event);
                 r = pop_record();
             }
             if (r) {
+                /* Popping transfers the queue's reference to this thread: the
+                   record stays alive until the decode reaches a terminal state. */
                 r->status  = REQUEST_RUNNING;
                 g_running  = r;
             }
@@ -733,6 +770,12 @@ static DWORD WINAPI loader_thread(LPVOID arg)
                    needs a repaint to drop it. */
                 nudge_ui(LOADER_NUDGE_OVERLAY);
             }
+
+            /* The decode is over, so this thread's reference goes. A record
+               survives only while the queue, the decode or a caller holds it. */
+            EnterCriticalSection(&g_lock);
+            request_release(r);
+            LeaveCriticalSection(&g_lock);
 
             SetEvent(g_state_event);
         }
@@ -793,16 +836,6 @@ void loader_thread_shutdown(void)
     g_stage_head  = 0;
     g_stage_count = 0;
     g_head = g_tail = g_running = NULL;
-
-    for (int i = 0; i < g_request_count; ++i) {
-        Request* r = g_requests[i];
-        if (!r) continue;
-        free(r->path);
-        free(r);
-    }
-    free(g_requests);
-    g_requests = NULL;
-    g_request_count = g_request_cap = 0;
     LeaveCriticalSection(&g_lock);
 
     CloseHandle(g_queue_event);

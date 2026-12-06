@@ -48,7 +48,7 @@ static const Loader* g_loader  = NULL;  /* the handler that served this item    
 static int         g_frames    = 0;     /* frames the file has: 1 for a still   */
 static int         g_loops     = 0;     /* 0 = forever, 1 = once, N = N passes  */
 
-static int       g_request_id = -1;     /* the newest load the UI asked for     */
+static Request*    g_request  = NULL;   /* the newest load the UI asked for     */
 static int       g_preview    = 0;      /* on-screen pixels came from a preview */
 
 static int       g_rect_x0 = 0, g_rect_y0 = 0;
@@ -110,12 +110,17 @@ void media_clear(void)
 
 /* ------------------------------------------------------- request and harvest */
 
-/* Queue a decode on the loader thread. Returns the request id, or -1. */
-int media_load_request(const char* path)
+/* Queue a decode on the loader thread. Returns the request handle, or NULL. */
+Request* media_load_request(const char* path)
 {
-    int id = loader_request(path);
-    if (id > 0) g_request_id = id;
-    return id;
+    Request* r = loader_request(path);
+    if (r) {
+        /* Only the newest request is ever asked about, so this module's
+           reference to the previous one is no longer needed. */
+        loader_request_close(g_request);
+        g_request = r;
+    }
+    return r;
 }
 
 /* The stage's path, error text and pixel buffer become the media item's: the
@@ -161,36 +166,40 @@ int media_poll(void)
    polling; the timeout is a safety net. */
 int media_wait_loaded(int timeout_ms)
 {
-    if (g_request_id <= 0) return 1;
-    return loader_wait_terminal(g_request_id, timeout_ms);
+    if (!g_request) return 1;
+    return loader_wait_terminal(g_request, timeout_ms);
 }
 
 int media_loading(void)
 {
     if (loader_is_running()) return 1;
-    return g_request_id > 0 && loader_status(g_request_id) == REQUEST_PENDING;
+    return g_request && loader_status(g_request) == REQUEST_PENDING;
 }
 
 int media_displayed_is_preview(void) { return g_preview; }
 
+/* The request this module last queued, or NULL. The handle belongs to media.c:
+   a caller that wants to keep using it takes its own reference. */
+Request* media_current_request(void) { return g_request; }
+
 /* ----------------------------------------------------------- navigation */
 
 /* Queue a decode for one file. */
-int media_show(const char* path) { return media_load_request(path); }
+Request* media_show(const char* path) { return media_load_request(path); }
 
 /* Step along the view-order. A navigation request supersedes the decode in
    flight: the loader thread abandons it at its next unit of work, and the item
    already on screen stays there until the new one is ready. */
-int media_go_prev(void)
+Request* media_go_prev(void)
 {
     const char* path = vo_move(-1);
-    return path ? media_load_request(path) : -1;
+    return path ? media_load_request(path) : NULL;
 }
 
-int media_go_next(void)
+Request* media_go_next(void)
 {
     const char* path = vo_move(+1);
-    return path ? media_load_request(path) : -1;
+    return path ? media_load_request(path) : NULL;
 }
 
 int media_load(const char* path)
@@ -432,9 +441,9 @@ static int overlay_wanted(void)
 {
     if (!loader_overlay_armed()) return 0;
 
-    int running = loader_running_request();
+    int running = loader_running_request_id();
     if (running <= 0) return 0;
-    if (g_preview && g_request_id == running) return 0;
+    if (g_preview && g_request && loader_request_id(g_request) == running) return 0;
     return 1;
 }
 
@@ -509,6 +518,9 @@ int media_composite(HDC dc, unsigned char* stage, int client_w, int media_bottom
 
 void media_shutdown(void)
 {
+    loader_request_close(g_request);
+    g_request = NULL;
+
     media_clear();
     if (g_open_btn) {
         ui_forget_control("open-externally");

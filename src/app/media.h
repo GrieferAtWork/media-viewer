@@ -7,6 +7,7 @@
 #include <windows.h>
 #include "image.h"
 #include "mediatype.h"
+#include "loaderthread.h"
 
 /* --------------------------------------------------------------------------
    media.c - the media item currently on screen.
@@ -27,9 +28,11 @@
    landed, so pixel assertions and later zoom/pan phases use the same geometry.
    -------------------------------------------------------------------------- */
 
-/* Queue a decode on the loader thread and return its request id, or -1 for an
-   empty path. Returns immediately: the UI thread never waits here. */
-int media_load_request(const char* path);
+/* Queue a decode on the loader thread and return its request handle, or NULL for
+   an empty path. This module holds the handle's reference and releases it when
+   a newer request is posted or the media item is shut down. Returns immediately:
+   the UI thread never waits here. */
+Request* media_load_request(const char* path);
 
 /* Apply a stage the loader thread published. Returns 1 when one was waiting.
    Called from the UI thread's composite pass. */
@@ -46,12 +49,16 @@ int media_loading(void);
    media file itself. */
 int media_displayed_is_preview(void);
 
+/* The request this module last queued, or NULL. Not owned by the caller: take a
+   reference with loader_request_retain before keeping the handle. */
+Request* media_current_request(void);
+
 /* Queue a decode for one file, and step along the view-order. Navigation
    supersedes a decode in flight; the item on screen stays until the new one
-   is ready. Returns the request id, or -1 when there is nothing to show. */
-int media_show(const char* path);
-int media_go_prev(void);
-int media_go_next(void);
+   is ready. Returns the request handle, or NULL when there is nothing to show. */
+Request* media_show(const char* path);
+Request* media_go_prev(void);
+Request* media_go_next(void);
 
 /* Decode `path` on the calling thread. Returns 1 when pixels are available, 0
    when the item carries an error instead. The previous item is replaced. */

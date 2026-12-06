@@ -210,10 +210,10 @@ static void t5_1_thumbnail_first(void)
 {
     char* path = fixture_path("exif_thumb.jpg");
     Frame* scene = empty_scene(800, 600);
-    int id = media_load_request(path);
+    Request* id = media_load_request(path);
     int w = 0, h = 0;
 
-    expect(id > 0, "the request for exif_thumb.jpg was not queued");
+    expect(id != NULL, "the request for exif_thumb.jpg was not queued");
     expect(loader_wait_thumbnail(id, 2000), "exif_thumb.jpg handed over no embedded preview");
     expect(loader_status(id) == REQUEST_RUNNING,
            "the preview arrived when the decode was already %s", loader_status_name(id));
@@ -264,10 +264,10 @@ static void t5_2_loading_overlay(void)
 {
     char* path = fixture_path("huge.ppm");        /* 8000x2000: far past 10 ms */
     Frame* scene = empty_scene(800, 600);
-    int id = media_load_request(path);
+    Request* id = media_load_request(path);
     int area = media_area_bottom();
 
-    expect(id > 0, "the request for huge.ppm was not queued");
+    expect(id != NULL, "the request for huge.ppm was not queued");
     expect(loader_wait_overlay(id, 2000),
            "the 8000x2000 decode never passed the %d ms mark", LOADER_OVERLAY_MS);
     expect(loader_status(id) == REQUEST_RUNNING,
@@ -327,10 +327,10 @@ static void t5_3_no_overlay_for_fast(void)
 {
     char* path = fixture_path("seed16.png");
     Frame* scene = empty_scene(800, 600);
-    int id = media_load_request(path);
+    Request* id = media_load_request(path);
     int area = media_area_bottom();
 
-    expect(id > 0, "the request for seed16.png was not queued");
+    expect(id != NULL, "the request for seed16.png was not queued");
     expect(loader_wait_terminal(id, 2000), "the 16x16 decode never finished");
     expect(loader_status(id) == REQUEST_LOADED, "the 16x16 decode ended %s",
            loader_status_name(id));
@@ -357,20 +357,20 @@ static void t5_3_no_overlay_for_fast(void)
    untouched. */
 static void t5_4_previous_stays(void)
 {
-    char* shown = fixture_path("seed64.png");
+    char* shown  = fixture_path("seed64.png");
     char* coming = fixture_path("huge.ppm");
     Frame* scene = empty_scene(800, 600);
 
-    int first = media_load_request(shown);
-    expect(first > 0, "the request for seed64.png was not queued");
+    Request* first = media_load_request(shown);
+    expect(first != NULL, "the request for seed64.png was not queued");
     expect(loader_wait_loaded(first, 2000), "seed64.png never finished loading");
     ui_invalidate();
     Frame* f = frame_capture();
     expect_screen_matches(f, 7, 0, 0, 0);
     frame_free(f);
 
-    int second = media_load_request(coming);
-    expect(second > 0, "the request for huge.ppm was not queued");
+    Request* second = media_load_request(coming);
+    expect(second != NULL, "the request for huge.ppm was not queued");
     expect(loader_wait_running(2000), "the loader thread never picked up huge.ppm");
     expect(loader_status(second) == REQUEST_RUNNING,
            "huge.ppm is %s before the screen is composited", loader_status_name(second));
@@ -417,8 +417,8 @@ static void t5_5_cancel_on_navigate(void)
     expect(vo_current_path() && strcmp(vo_current_path(), a) == 0,
            "the view order starts at %s", vo_current_path());
 
-    int first = media_load_request(a);
-    expect(first > 0, "the request for huge.ppm was not queued");
+    Request* first = loader_request_retain(media_load_request(a));
+    expect(first != NULL, "the request for huge.ppm was not queued");
     expect(loader_wait_running(2000), "the loader thread never started huge.ppm");
 
     ui_send_key(VK_RIGHT);
@@ -427,9 +427,12 @@ static void t5_5_cancel_on_navigate(void)
     expect(loader_status(first) == REQUEST_CANCELLED,
            "the decode of huge.ppm is %s, not cancelled", loader_status_name(first));
 
-    int second = loader_last_request();
-    expect(second > 0 && second != first, "navigation queued no request");
-    expect(loader_status(second) == REQUEST_LOADED, "the neighbour is %s", loader_status_name(second));
+    /* The keyboard posted the neighbour's request; this test keeps its own
+       reference to it so it can still ask about it afterwards. */
+    Request* second = loader_request_retain(media_current_request());
+    expect(second != NULL && second != first, "navigation queued no request");
+    expect(loader_status(second) == REQUEST_LOADED, "the neighbour is %s",
+           loader_status_name(second));
 
     /* The repaint harvests the neighbour's stage. Only the abandoned request
        could have left a stage in the queue, and it produced none. */
@@ -446,6 +449,8 @@ static void t5_5_cancel_on_navigate(void)
     expect_screen_matches(f, 7, 0, 0, 1);
 
     frame_free(f);
+    loader_request_close(first);
+    loader_request_close(second);
     vo_clear();
     media_clear();
     test_close_scene(scene);
@@ -460,10 +465,10 @@ static void t5_6_zoom_survives_promotion(void)
 {
     char* path = fixture_path("exif_thumb.jpg");
     Frame* scene = empty_scene(800, 600);
-    int id = media_load_request(path);
+    Request* id = media_load_request(path);
     int ax0, ay0, ax1, ay1, bx0, by0, bx1, by1;
 
-    expect(id > 0, "the request for exif_thumb.jpg was not queued");
+    expect(id != NULL, "the request for exif_thumb.jpg was not queued");
     expect(loader_wait_thumbnail(id, 2000), "exif_thumb.jpg handed over no embedded preview");
     ui_invalidate();
 
@@ -508,12 +513,12 @@ static void t5_7_main_thread_never_blocks(void)
 {
     char* path = fixture_path("huge.ppm");
     Frame* scene = empty_scene(800, 600);
-    int id;
+    Request* id;
     int c0, m0, b0;
 
     c0 = render_composite_count();
     id = media_load_request(path);
-    expect(id > 0, "the request for huge.ppm was not queued");
+    expect(id != NULL, "the request for huge.ppm was not queued");
     expect(loader_thread_alive(), "queueing a request did not start the loader thread");
     expect(loader_thread_id() != GetCurrentThreadId(),
            "the decode runs on the UI thread (%lu)", (unsigned long)loader_thread_id());
@@ -566,7 +571,7 @@ static void t5_8_loader_is_reentrant(void)
     static const char* names[3] = { "exif_thumb.jpg", "huge.ppm", "preview.psd" };
     char* paths[61];
     const char* order[61];
-    int ids[50];
+    Request* posted[50];
     int loaded = 0, cancelled = 0, nonterminal = 0;
     long long baseline;
 
@@ -580,15 +585,16 @@ static void t5_8_loader_is_reentrant(void)
     Frame* scene = empty_scene(800, 600);
     vo_seed(order, 61, order[0]);
 
-    int first = media_load_request(order[0]);
-    expect(first > 0, "the request for huge.ppm was not queued");
+    Request* first = loader_request_retain(media_load_request(order[0]));
+    expect(first != NULL, "the request for huge.ppm was not queued");
     expect(loader_wait_running(2000), "the loader thread never started huge.ppm");
 
     baseline = image_live_buffers();
 
     for (int i = 0; i < 50; ++i) {
         ui_send_key(VK_RIGHT);
-        ids[i] = loader_last_request();
+        posted[i] = loader_request_retain(media_current_request());
+        expect(posted[i] != NULL, "navigation %d queued no request", i);
     }
 
     expect(loader_wait_idle(2000), "the loader thread is still busy after 50 navigations");
@@ -597,7 +603,7 @@ static void t5_8_loader_is_reentrant(void)
            "the 48 MB decode overtaken by navigation is %s", loader_status_name(first));
 
     for (int i = 0; i < 50; ++i) {
-        int st = loader_status(ids[i]);
+        int st = loader_status(posted[i]);
         if (st == REQUEST_LOADED)    ++loaded;
         if (st == REQUEST_CANCELLED) ++cancelled;
         if (st == REQUEST_PENDING || st == REQUEST_RUNNING) ++nonterminal;
@@ -606,6 +612,14 @@ static void t5_8_loader_is_reentrant(void)
     expect(cancelled == 49, "%d navigations are neither loaded nor cancelled",
            49 - cancelled);
     expect(nonterminal == 0, "%d navigations are still queued or in flight", nonterminal);
+
+    /* A record lives only while the loader or a handle still refers to it: the
+       51 navigations of this test leave exactly the newest request in memory. */
+    loader_request_close(first);
+    for (int i = 0; i < 50; ++i) loader_request_close(posted[i]);
+    expect(loader_live_requests() == 1,
+           "%d request records are alive after 51 navigations; only the newest is wanted",
+           loader_live_requests());
 
     /* The newest request publishes its stages in order: the embedded preview
        first, then the media. Each composite harvests one of them. */
@@ -639,10 +653,10 @@ static void t5_9_psd_preview_first(void)
 {
     char* path = fixture_path("preview.psd");
     Frame* scene = empty_scene(800, 600);
-    int id = media_load_request(path);
+    Request* id = media_load_request(path);
     int w = 0, h = 0;
 
-    expect(id > 0, "the request for preview.psd was not queued");
+    expect(id != NULL, "the request for preview.psd was not queued");
     expect(loader_wait_thumbnail(id, 2000), "preview.psd handed over no embedded preview");
     expect(loader_status(id) == REQUEST_RUNNING,
            "the preview arrived when the decode was already %s", loader_status_name(id));
@@ -683,9 +697,9 @@ static void t5_10_no_stage_from_cancelled_request(void)
     char* a = fixture_path("huge.ppm");
     char* b = fixture_path("seed8.png");
     Frame* scene = empty_scene(800, 600);
-    int id = media_load_request(a);
+    Request* id = media_load_request(a);
 
-    expect(id > 0, "the request for huge.ppm was not queued");
+    expect(id != NULL, "the request for huge.ppm was not queued");
     expect(loader_wait_running(2000), "the loader thread never started huge.ppm");
     expect(loader_request_preview(id) == 0, "a PPM has no embedded preview");
 
@@ -695,8 +709,8 @@ static void t5_10_no_stage_from_cancelled_request(void)
            loader_status_name(id));
     expect(loader_pending_stages() == 0, "%d stages were left in the queue", loader_pending_stages());
 
-    int second = media_load_request(b);
-    expect(second > 0, "the request for seed8.png was not queued");
+    Request* second = media_load_request(b);
+    expect(second != NULL, "the request for seed8.png was not queued");
     expect(loader_wait_loaded(second, 2000), "seed8.png never finished loading");
     expect(loader_pending_stages() == 1, "the loaded request queued %d stages", loader_pending_stages());
 
@@ -724,8 +738,8 @@ static void t5_11_overlay_comes_and_goes_by_nudge(void)
     char* path = fixture_path("huge.ppm");        /* 8000x2000: far past 10 ms */
     Frame* scene = empty_scene(800, 600);
 
-    int id = media_load_request(path);
-    expect(id > 0, "the request for huge.ppm was not queued");
+    Request* id = media_load_request(path);
+    expect(id != NULL, "the request for huge.ppm was not queued");
 
     Frame* before = frame_capture();               /* nothing but the background */
     expect(loader_wait_overlay(id, 2000),
@@ -799,8 +813,8 @@ static void t5_12_overlay_over_previous_media(void)
 
     vo_seed(order, 3, shown);
 
-    int first = media_load_request(shown);
-    expect(first > 0, "the request for seed64.png was not queued");
+    Request* first = media_load_request(shown);
+    expect(first != NULL, "the request for seed64.png was not queued");
     expect(loader_wait_loaded(first, 2000), "seed64.png never finished loading");
     ui_invalidate();
     Frame* before = frame_capture();
@@ -808,8 +822,8 @@ static void t5_12_overlay_over_previous_media(void)
 
     /* Navigation posts the slow request; the decode runs and the overlay arms. */
     ui_send_key(VK_RIGHT);
-    int second = loader_last_request();
-    expect(second > 0, "navigation queued no request");
+    Request* second = loader_request_retain(media_current_request());
+    expect(second != NULL, "navigation queued no request");
     expect(loader_wait_overlay(second, 2000),
            "the 8000x2000 decode never passed the %d ms mark", LOADER_OVERLAY_MS);
 
@@ -833,8 +847,8 @@ static void t5_12_overlay_over_previous_media(void)
 
     /* Navigating on abandons the decode in flight; its overlay goes with it. */
     ui_send_key(VK_RIGHT);
-    int third = loader_last_request();
-    expect(third > 0 && third != second, "the second navigation queued no request");
+    Request* third = media_current_request();
+    expect(third != NULL && third != second, "the second navigation queued no request");
     expect(loader_wait_idle(2000), "the loader never came to rest");
     expect(loader_status(second) == REQUEST_CANCELLED,
            "the abandoned decode is %s", loader_status_name(second));
@@ -864,6 +878,7 @@ static void t5_12_overlay_over_previous_media(void)
     frame_free(g);
     frame_free(f);
     frame_free(before);
+    loader_request_close(second);
     vo_clear();
     media_clear();
     test_close_scene(scene);
@@ -871,6 +886,43 @@ static void t5_12_overlay_over_previous_media(void)
     free(slow);
     free(tiny);
 }
+
+/* T5.13 request_records_do_not_accumulate: a record lives exactly as long as the
+   loader or a handle still refers to it. The loader's reference goes when the
+   request reaches a terminal state; the caller's goes with loader_request_close. */
+static void t5_13_request_records_are_freed(void)
+{
+    Frame* scene = empty_scene(800, 600);
+    char* path = fixture_path("huge.ppm");
+
+    int baseline = loader_live_requests();   /* whatever the UI module still holds */
+
+    Request* r = loader_request(path);       /* references: the queue and this test */
+    expect(r != NULL, "the request for huge.ppm was not queued");
+    expect(loader_live_requests() == baseline + 1,
+           "posting one request left %d records allocated",
+           loader_live_requests() - baseline);
+
+    /* The loader is done with the record, yet the caller's reference keeps it
+       readable: an abandoned request can still be asked about. */
+    loader_cancel_pending();
+    expect(loader_wait_idle(2000), "the abandoned request is still in flight");
+    expect(loader_status(r) == REQUEST_CANCELLED, "the abandoned request is %s",
+           loader_status_name(r));
+    expect(loader_live_requests() == baseline + 1,
+           "the record vanished while a handle still referred to it (%d live)",
+           loader_live_requests());
+
+    loader_request_close(r);
+    expect(loader_live_requests() == baseline,
+           "%d request records survived their last reference",
+           loader_live_requests() - baseline);
+
+    media_clear();
+    test_close_scene(scene);
+    free(path);
+}
+
 void register_phase5_tests(void)
 {
     test_register("T5.1", "thumbnail_first",              t5_1_thumbnail_first);
@@ -885,4 +937,5 @@ void register_phase5_tests(void)
     test_register("T5.10", "no_stage_from_cancelled",      t5_10_no_stage_from_cancelled_request);
     test_register("T5.11", "overlay_by_nudge",            t5_11_overlay_comes_and_goes_by_nudge);
     test_register("T5.12", "overlay_over_previous_media", t5_12_overlay_over_previous_media);
+    test_register("T5.13", "request_records_are_freed",   t5_13_request_records_are_freed);
 }
