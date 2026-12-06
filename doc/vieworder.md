@@ -67,9 +67,10 @@ Every loop over Explorer windows and over an IDList array stops when
 `vo_set_origin(view_window)` remembers only the window: a view may be a virtual
 folder with no path. `vo_explorer_select(window, file)` re-resolves that window
 through `IShellWindows`, selects the file in its view with
-`IShellView::SelectItem(item, SVSI_SELECT | SVSI_FOCUSED)` and brings the window
-to the front. `show_in_explorer(file, origin_window)` (in `stubs.c`) uses that
-when the window is still open, and otherwise opens Explorer with
+`IShellView::SelectItem(item, SVSI_SELECT | SVSI_FOCUSED | SVSI_DESELECTOTHERS)`
+and brings the window to the front: the last flag drops whatever the view had
+selected before. `show_in_explorer(file, origin_window)` (in `stubs.c`) uses
+that when the window is still open, and otherwise opens Explorer with
 `/select "<file>"`. In the self-test both are recorded instead of performed.
 
 ## Tests

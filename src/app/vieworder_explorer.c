@@ -333,8 +333,11 @@ bool vo_explorer_select(HWND view_window, const char* file)
                 if (cida->aoffset[i] + 4 > bytes) break;
                 PCUITEMID_CHILD child = (PCUITEMID_CHILD)cida_pidl(cida, i);
                 if (item_is_target(folder, (PCIDLIST_ABSOLUTE)child, target))
-                    selected = SUCCEEDED(ctx.view->lpVtbl->SelectItem(ctx.view, child,
-                                                                      (SVSIF)(SVSI_SELECT | SVSI_FOCUSED)));
+                    /* SVSI_DESELECTOTHERS drops whatever the view had selected
+                       before, so only this file ends up selected. */
+                    selected = SUCCEEDED(ctx.view->lpVtbl->SelectItem(
+                        ctx.view, child,
+                        (SVSIF)(SVSI_SELECT | SVSI_FOCUSED | SVSI_DESELECTOTHERS)));
             }
             free_cida(&medium, cida);
         }
