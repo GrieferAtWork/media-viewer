@@ -70,12 +70,14 @@ render_stage()   apply pipeline stages -> bar band -> the unit's panes
 render_commit()  one BitBlt of the viewport to the window
 render_refine()  finish a linear downsample row by row, then commit
 ui_invalidate()  render_resize(if needed) + stage + commit + refine + ui_bar_repaint
-render_poll()    apply stages + harvest the frames the playing items produced
+render_poll()    apply stages + harvest the frames the items produced
 ```
 
-`window_loop` (`src/app/window.c`) is the only caller of `render_poll`: it is the frame
-boundary, reached when the frame on screen has run out of its hold. A repaint for any
-other reason applies stages only (`render_apply_stages`) and never takes a frame.
+`window_loop` (`src/app/window.c`) calls `render_poll` at the frame boundary, reached
+when the frame on screen has run out of its hold, and on a `WM_APP` frame nudge from a
+loader thread (`doc/loaderthread.md`): a paused item has no boundary, so the frame its
+seek queued is taken by that nudge. A repaint for any other reason applies stages only
+(`render_apply_stages`) and never takes a frame.
 
 A stage writes the viewport pixels it needs: band and area around the media rect keep
 what the item last painted unless the rect, the area, the viewport, the display colour

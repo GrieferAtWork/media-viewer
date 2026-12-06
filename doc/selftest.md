@@ -18,12 +18,12 @@ tests the optimized build).
 | 5 | T5.1 – T5.18 | async loading: previews, the "Loading..." overlay and its shadow ink, a pane keeping the media it replaced, decodes abandoned by navigation, title naming the shown item, fifty navigations, two independent `LoaderThread` objects, a parked worker retiring after `loader-thread-worker-timeout-ms` and being claimed by the next load |
 | 6 | T6.1 – T6.43 | zoom/pan rationals, resampling kernels, per-kind scale configs, checkerboard, refinement passes, capture/pan, one view object per caller |
 | 7 | T7.1 – T7.78 | control bar, keyboard/mouse dispatch, right-click menu, command glyphs, pad gestures, trigger bindings, the About window, `pan-invert` |
-| 8 | T8.1 – T8.79 | GIF, APNG and icons: geometry, frame/loop counts, order and delays, compositing, disposal, blending, transparency, interlacing, local palettes, GIF87a, malformed chunks, cancellation, streaming, frame boundaries, seek bar, residency, non-seekable handles, forever-delay icon frames, a frame composite painting nothing beside the media rect and a pan painting it again |
+| 8 | T8.1 – T8.79 | GIF, APNG and icons: geometry, frame/loop counts, order and delays, compositing, disposal, blending, transparency, interlacing, local palettes, GIF87a, malformed chunks, cancellation, streaming, frame boundaries, seek bar, residency, non-seekable handles, forever-delay icon frames, a frame composite painting nothing beside the media rect, a pan painting it again and a frame step of a paused animation reaching the screen |
 | 9 | T9.1 – T9.9 | SVG: nanosvg parsing, the per-paint raster and its geometry, one scratch buffer per item, viewBox scaling, malformed files, wheel zoom, a window with no media area, the rasterizer zoom cap |
 | 10 | T10.1 – T10.20 | Explorer view-order: pattern filtering, lazy growth and resolved flags, the closed order, deleted siblings, loop boundaries, "Show in Explorer", the enumeration thread's exit, neighbours while the order grows, a closed window stopping enumeration, two independent orders; seed files: reading, writing, naming, `--vo-seed`/`--verbose`, the session-end restart and the config saved with it |
 | 11 | T11.1 – T11.35 | text pane: appears for `.txt` and covers the media area, line endings/encodings decode to one document, a focused pane keeps the keystrokes it consumes, unloading when media stops being text, navigation across a text item, a `.txt` that isn't text, empty text and resize, NUL bytes, unconsumed keys reaching bindings, mouse buttons over the pane; split unit: pairing, five layouts plus `none`, separator, one navigation step per pair, wrapping, scrolling, growing number margin, caret line, invalid UTF-8, zoom inside the media pane, a media press freeing pane focus, separator resize cursor, description decoded before media, `split-text-pattern`, `.md` as text; pane objects: two panes coexist with own windows/documents/positions/notifications, Scintilla's window class exists exactly while a pane is alive; backdrops: a decoding side keeps the pane it replaced, its "Loading..." text survives a pan and ends with the decode, a unit without side B has no text pane |
 | 12 | T12.1 – T12.28 | change watch: a rewritten file reloading the unit, one live watch per directory holding the media file and the directory, navigation arming the new file's watch, a directory keeping its watch/thread when only the file changes, a watch ending with its last registration, `watch-changes` off, a deleted file moving the cursor to the next live entry, zoom and pan surviving a reload, a named pipe engaging nothing; clipboard reference: still image as quoted path, animated media with frame time (`:45s`, `:1m10s`), a text file's caret line only while focused, selection as `:line:column-line:column`, a split pair as `"<media>, <text>"`, the menu entry with its glyph and `ctrl+shift+c`; trash: the yes/no popup, a refused answer changing nothing, a single file and a pair handed to the Bin, deleted entries skipped by navigation, the empty order's placeholder, the menu entry, its glyph and the `delete` trigger; reload: the "Retry" control beside "Open Externally", a click re-reading a failed file, decoded media reloading to the same pixels, a file replaced on disk being picked up, the menu entry greyed when nothing is on screen, `f5` and `ctrl+r`, a split unit reloading as a whole |
-| 13 | T13.1 – T13.14 | video through FFmpeg: the dlls are bound only when a video is opened, decoded frames carry the fixture's colours, seeking lands on the expected frame, the PCM matches the fixture and the volume scales it exactly, looping returns to frame 0 (and without it playback stops), the frame and PCM buffers stay inside the lookahead, an undecodable container reports FFmpeg's own error, a video without audio takes no audio path and has no volume control, pausing stops the frames, the band and the area around a video rect keep their paint until the view, the area or one of the two colours changes, a frame panned above the top edge scales only the rows still behind the area, a hand-marked backdrop survives a frame and is painted away by a pan, a seek bar clicked past the 16-bit thumb field of its notification seeks to the position the control holds |
+| 13 | T13.1 – T13.15 | video through FFmpeg: the dlls are bound only when a video is opened, decoded frames carry the fixture's colours, seeking lands on the expected frame, the PCM matches the fixture and the volume scales it exactly, looping returns to frame 0 (and without it playback stops), the frame and PCM buffers stay inside the lookahead, an undecodable container reports FFmpeg's own error, a video without audio takes no audio path and has no volume control, pausing stops the frames, the band and the area around a video rect keep their paint until the view, the area or one of the two colours changes, a frame panned above the top edge scales only the rows still behind the area, a hand-marked backdrop survives a frame and is painted away by a pan, a seek bar clicked past the 16-bit thumb field of its notification seeks to the position the control holds, the comma and period keys step a paused video one frame at a time and each stepped picture lands on the screen |
 
 ## Assertion notes
 
@@ -50,7 +50,7 @@ tests the optimized build).
   `WM_CHANGE_WATCH`, so it takes effect when the test pumps messages
   (`test_input_pump`).
 
-- **T13.1 – T13.12 and T13.14** drive the decoder with event waits only: `test_video_wait_terminal`
+- **T13.1 – T13.12, T13.14 and T13.15** drive the decoder with event waits only: `test_video_wait_terminal`
   waits for the item's loader thread to come to rest (`loader_wait_idle`),
   `test_video_wait_seek` on `_frames_ready` until the frame a seek queued is in the ring.
   Playback advances frame by frame through `video_tick`, so no test depends on wall-clock
@@ -102,3 +102,15 @@ The overlay arms once the decode is still in flight past `LOADER_OVERLAY_MS` (10
 ms); the decode is only checked for that at the decode loop's cancel callbacks,
 so a release build that walks the pixels fast enough can reach the end of the
 file before the first check after the 10 ms mark, and the wait times out.
+
+### T13.14
+
+```
+  FAIL  T13.14   the seek to 100000 ms never landed
+```
+
+The last click puts the thumb at the duration of `video_100s.mkv` (1000 frames) and
+waits 900 ms on `_frames_ready` for the frame the seek queues. In a full run the
+worker may not have been woken by `video_seek` before the first wait slice expires,
+and the walk from the keyframe has to finish before that frame is stamped; run
+alone, the test takes 70-130 ms.

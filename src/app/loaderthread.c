@@ -54,7 +54,7 @@ static long long loader_now_ms(LoaderThread* loader)
 
 /* The loader thread never draws: it queues a stage and nudges the UI thread,
    which harvests it inside its own message handler. */
-static void nudge_ui(LoaderThread* loader, int reason)
+void loader_nudge(LoaderThread* loader, int reason)
 {
     HWND hwnd = window_handle(loader->_owner_window);
     if (hwnd) PostMessageW(hwnd, WM_APP, (UINT_PTR)reason, 0);
@@ -108,7 +108,7 @@ static void publish_stage(LoaderThread* loader, MediaStage* s)
        can see the queued stage has therefore also had the message posted. */
     AcquireSRWLockExclusive(&loader->_lock);
     publish_stage_locked(loader, s);
-    nudge_ui(loader, LOADER_NUDGE_STAGE);
+    loader_nudge(loader, LOADER_NUDGE_STAGE);
     ReleaseSRWLockExclusive(&loader->_lock);
 
     SetEvent(loader->_state_event);
@@ -327,7 +327,7 @@ static bool decode_cancel(void* cookie)
     if (!armed && loader_now_ms(l) - started >= LOADER_OVERLAY_MS) {
         AcquireSRWLockExclusive(&l->_lock);
         l->_overlay_armed = true;
-        nudge_ui(l, LOADER_NUDGE_OVERLAY);
+        loader_nudge(l, LOADER_NUDGE_OVERLAY);
         ReleaseSRWLockExclusive(&l->_lock);
         SetEvent(l->_state_event);
     }
@@ -581,7 +581,7 @@ static void video_loader_body(LoaderThread* loader, MediaProbe* probe)
     loader->_overlay_armed = false;
     ReleaseSRWLockExclusive(&loader->_lock);
     SetEvent(loader->_state_event);
-    nudge_ui(loader, opened ? LOADER_NUDGE_STAGE : LOADER_NUDGE_OVERLAY);
+    loader_nudge(loader, opened ? LOADER_NUDGE_STAGE : LOADER_NUDGE_OVERLAY);
 
     while (!loader->_stop_requested) {
         WaitForSingleObject(loader->_queue_event, INFINITE);   /* a command, or a frame tick */
@@ -627,7 +627,7 @@ static void loader_thread_body(LoaderThread* loader)
         publish_stage_locked(loader, &stage);
         /* Posted before the status can be seen: whoever waits for the loader to
            come to rest also gets the message that carries the stage. */
-        nudge_ui(loader, (st == 1) ? LOADER_NUDGE_STAGE : LOADER_NUDGE_OVERLAY);
+        loader_nudge(loader, (st == 1) ? LOADER_NUDGE_STAGE : LOADER_NUDGE_OVERLAY);
     }
     loader->_overlay_armed = false;
     ReleaseSRWLockExclusive(&loader->_lock);

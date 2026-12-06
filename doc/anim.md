@@ -79,8 +79,9 @@ on a retired item decodes nothing.
 `anim_harvest(anim)` is the UI side: full load points the display at the cached
 `Image`; streamed swaps display buffer with decode slot (no copy). Sets the seek
 thumb, bumps the content generation, returns true if the screen
-changed. `media_harvest_frame` calls it at the frame boundary; a repaint applies
-stages only.
+changed. `media_harvest_frame` calls it at the frame boundary and on the `WM_APP` frame nudge, which the pump posts
+whenever it fills the delivery slot of an item that is not playing
+(`doc/loaderthread.md`); a repaint for any other reason applies stages only.
 
 `test_anim_wait_quiet(anim, timeout_ms)` blocks on the quiet event until no decode
 is running, nothing is queued and the dwell no longer covers a frame, harvesting

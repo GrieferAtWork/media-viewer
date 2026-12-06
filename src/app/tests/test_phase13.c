@@ -28,6 +28,9 @@
    video_av.mkv / video_noaudio.mkv: ten flat 32x24 frames, 100 ms apart; the
    first also carries one second of pcm_s16le audio at 48000 Hz.
    video_long.mkv: 600 frames of 64x48 - far more than the lookahead can hold.
+    video10.mkv: the same ten frames, used by the frame step keys.
+    video_100s.mkv: 1000 frames of 32x24 - a seek range wider than the 16-bit
+    thumb field of WM_HSCROLL.
    broken.mkv: a real MKV whose container is cut off after 256 bytes.
    -------------------------------------------------------------------------- */
 
@@ -721,8 +724,57 @@ static void t13_14_seek_bar_beyond_16_bits(Window* win)
     }
 }
 
-const Test phase13_video_tests[] = {
-    INTEGRATION_TEST("T13.1",  "FFmpeg is bound on the first video only",     t13_1_lazy_dll),
+/* ---------------- T13.15 comma and period step a video one frame at a time -- */
+
+/* A key press, the frame it asked for decoded, and the UI thread taking it: no
+   render_poll here - a paused video has no frame boundary, so the picture can
+   only change through the nudge the decoder posts. */
+static void step_key(Window* win, Video* video, int vk)
+{
+    test_ui_send_key(win, vk);
+    expect(test_video_wait_seek(video, video_position_ms(video), 900),
+           "the stepped position never landed a frame");
+    test_input_pump(win);
+}
+
+static void t13_15_frame_step(Window* win)
+{
+    Video* video = video_scene_dry(win, "video10.mkv");
+    if (!video) return;
+
+    window_set_size(win, 500, 300);
+    video_set_playing(video, false);
+    video_seek(video, 5 * kFrameMs);
+    expect(test_video_wait_seek(video, 5 * kFrameMs, 900), "the start position never landed");
+    test_input_pump(win);
+    expect_flat_frame(win, 5, "the frame the video was parked on");
+
+    for (int frame = 6; frame <= kVideoFrames - 1; ++frame) {
+        step_key(win, video, VK_OEM_PERIOD);
+        expect(video_position_ms(video) == frame * kFrameMs,
+               "next frame moved the position to %d ms", video_position_ms(video));
+        expect_flat_frame(win, frame, "the frame next frame showed");
+    }
+
+    /* Past the last frame the position stops at the end of the file. */
+    step_key(win, video, VK_OEM_PERIOD);
+    expect(video_position_ms(video) == kVideoMs, "stepping past the end moved to %d ms",
+           video_position_ms(video));
+
+    for (int frame = kVideoFrames - 1; frame >= 0; --frame) {
+        step_key(win, video, VK_OEM_COMMA);
+        expect(video_position_ms(video) == frame * kFrameMs,
+               "previous frame moved the position to %d ms", video_position_ms(video));
+        expect_flat_frame(win, frame, "the frame previous frame showed");
+    }
+
+    step_key(win, video, VK_OEM_COMMA);
+    expect(video_position_ms(video) == 0, "stepping before the start moved to %d ms",
+           video_position_ms(video));
+    expect_flat_frame(win, 0, "the first frame");
+}
+
+const Test phase13_video_tests[] = {    INTEGRATION_TEST("T13.1",  "FFmpeg is bound on the first video only",     t13_1_lazy_dll),
     INTEGRATION_TEST("T13.2",  "decoded frames carry the fixture's colours",  t13_2_frame_pixels),
     INTEGRATION_TEST("T13.3",  "seeking selects the expected frame",          t13_3_seek_accuracy),
     INTEGRATION_TEST("T13.4",  "the PCM matches the fixture, volume scales it", t13_4_audio_samples),
@@ -736,5 +788,6 @@ const Test phase13_video_tests[] = {
     INTEGRATION_TEST("T13.12", "a video panned above the top edge scales only its visible rows", t13_12_pan_above_top_edge),
     INTEGRATION_TEST("T13.13", "a frame composite paints nothing beside the media rect", t13_13_a_frame_leaves_the_backdrop),
     INTEGRATION_TEST("T13.14", "a seek bar past the 16-bit thumb field keeps its position", t13_14_seek_bar_beyond_16_bits),
+    INTEGRATION_TEST("T13.15", "the frame step keys move a video one frame at a time", t13_15_frame_step),
     TEST_TABLE_END
 };

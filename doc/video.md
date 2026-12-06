@@ -33,7 +33,8 @@ frame and the last audio frame the decoder read; it keeps reading packets until 
 reach `_play_ms + _ahead_ms` (or a seek is pending, or the container is exhausted). The
 buffers themselves grow as needed - the horizon is the only limit. A command or a frame
 tick wakes the worker through `loader_wake()`. A published stage posts a `WM_APP`
-nudge (`doc/loaderthread.md`); a frame boundary does not. With nothing to do the worker
+nudge (`doc/loaderthread.md`), and so does a frame whose stamp is at or before `_play_ms`
+while the item is paused; a frame boundary posts nothing. With nothing to do the worker
 blocks on `_queue_event`: an idle video costs no CPU.
 
 ## Decoders
@@ -95,7 +96,8 @@ discarded, the frame that reaches the target is queued with the target as its st
 target past the end is addressed at the end; when no picture reaches it, the last one
 decoded is queued with the target as its stamp. A failed seek marks the container
 exhausted; so does a stream that yields no picture at all. `video_step_frame` seeks by
-one frame delay.
+one frame delay, clamped to 0 and the duration. A seek of a paused item posts the frame
+nudge, so the picture it landed on is painted without a frame boundary.
 
 `video_harvest` calls the run drained when the container is exhausted, no frames are
 queued, no PCM waits, the sink has no buffers left and `_play_ms` has reached

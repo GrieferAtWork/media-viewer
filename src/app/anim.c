@@ -288,6 +288,10 @@ void anim_pump(Anim* anim)
         anim->_current_frame    = target;
         anim->_delivered_frame  = target;
         anim->_current_delay_ms = anim->_delivered_delay_ms;
+
+        /* Nothing paces a paused item: the UI thread is nudged before the pump
+           goes quiet, so a wait for quiet also sees the message. */
+        if (!anim->_playing) loader_nudge(media_loader(anim->_media), LOADER_NUDGE_FRAME);
         ReleaseSRWLockExclusive(&anim->_lock);
     }
 }

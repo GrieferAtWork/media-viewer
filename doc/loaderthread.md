@@ -105,8 +105,10 @@ fills the delivery slot (`doc/anim.md`).
 
 The loader thread never draws and never schedules a composite. It posts `WM_APP` with a
 reason in `wParam`: `LOADER_NUDGE_STAGE` (0) = a stage waits to be harvested,
-`LOADER_NUDGE_OVERLAY` (1) = the "Loading..." overlay appeared or went away. Frame
-delivery is not a nudge: the UI thread takes frames at the frame boundary in
+`LOADER_NUDGE_OVERLAY` (1) = the "Loading..." overlay appeared or went away,
+`LOADER_NUDGE_FRAME` (2) = a frame landed for an item nothing is pacing: the frame a seek
+queued for a paused video, the frame a pump delivered to a paused animation. Frames of
+running playback are not nudged - the UI thread takes them at the frame boundary in
 `window_loop` (`doc/rendering.md`). The nudge is posted while `_lock` is held, so a state
 a waiter can read is never visible before the message carrying it has been posted.
 

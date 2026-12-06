@@ -956,6 +956,44 @@ static void t8_79_a_frame_leaves_the_backdrop(Window* win)
     test_close_scene(win, f);
 }
 
+/* ------------------ T8.16 a frame step of a paused animation lands on screen */
+
+/* A paused item has no frame boundary: the nudge the pump posts is what repaints
+   with the frame it produced, so the test never calls render_poll itself. */
+static void t8_16_paused_step_lands(Window* win)
+{
+    Frame* f = test_scene(win, "anim4.gif", 800, 300);
+    Anim* anim = media_anim(render_media(window_render(win)));
+
+    play_settle(win);                              /* the load pass has read the whole file */
+    anim_set_playing(anim, false);
+    anim_seek(anim, 0);
+    play_settle(win);
+    test_input_pump(win);
+    expect(test_anim_frame_index(anim) == 0, "the animation sits on frame %d",
+           test_anim_frame_index(anim));
+
+    test_ui_send_key(win, VK_OEM_PERIOD);          /* next frame */
+    play_settle(win);
+    test_input_pump(win);
+    expect(test_anim_frame_index(anim) == 1, "the step key moved to frame %d",
+           test_anim_frame_index(anim));
+    Frame* g = test_frame_capture(win, window_render(win));
+    expect_flat_on_screen(win, g, kAnim4Color[1], "the frame the step key showed");
+    test_frame_free(g);
+
+    test_ui_send_key(win, VK_OEM_COMMA);           /* previous frame */
+    play_settle(win);
+    test_input_pump(win);
+    expect(test_anim_frame_index(anim) == 0, "the step back moved to frame %d",
+           test_anim_frame_index(anim));
+    g = test_frame_capture(win, window_render(win));
+    expect_flat_on_screen(win, g, kAnim4Color[0], "the frame the step back showed");
+    test_frame_free(g);
+
+    test_close_scene(win, f);
+}
+
 const Test phase8_play_tests[] = {
     INTEGRATION_TEST("T8.1",  "the frame count reaches playback",                t8_1_frame_count),
     INTEGRATION_TEST("T8.2",  "a frame boundary moves the frame and the pixels follow", t8_2_frame_boundaries),
@@ -973,6 +1011,7 @@ const Test phase8_play_tests[] = {
     UNIT_TEST("T8.13", "streaming is off when the handle cannot be re-wound", t8_13_streaming_disabled_if_not_seekable),
     INTEGRATION_TEST("T8.14", "a thumb drag pauses the frame and the release resumes it", t8_14_drag_holds_and_restores),
     UNIT_TEST("T8.15", "a handle that cannot be re-wound decodes the stb formats", t8_15_pipe_fed_stb_image),
+    INTEGRATION_TEST("T8.16", "a frame step of a paused animation lands on the screen", t8_16_paused_step_lands),
     INTEGRATION_TEST("T8.78", "a repaint takes no frame, the boundary does",      t8_78_repaint_takes_no_frame),
     INTEGRATION_TEST("T8.79", "a frame composite paints nothing beside the media rect", t8_79_a_frame_leaves_the_backdrop),
     TEST_TABLE_END

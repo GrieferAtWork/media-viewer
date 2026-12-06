@@ -427,11 +427,16 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
 
         case WM_APP:
-            /* The loader thread posts this when a stage is ready, or when the
-               "Loading..." overlay appeared or went away. The UI thread applies
-               the stage and repaints; playback frames are left for the frame
-               timing in window_loop. */
-            if (render_apply_stages(window_render(w)) || wp != 0) ui_invalidate(window_render(w));
+            /* The loader thread posts this when a stage is ready, when the
+               "Loading..." overlay appeared or went away, or when a frame landed
+               for an item nothing is pacing. Frames of running playback are left
+               for the frame timing in window_loop. */
+            {
+                Render* r = window_render(w);
+                bool due = (wp == LOADER_NUDGE_FRAME) ? render_poll(r)
+                                                     : render_apply_stages(r);
+                if (due || wp != 0) ui_invalidate(r);
+            }
             return 0;
 
         case WM_CHANGE_WATCH:
