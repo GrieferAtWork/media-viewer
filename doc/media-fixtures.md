@@ -47,7 +47,8 @@ T4.9 asserts.
 | `truncated.jpg` | `blocks32.jpg` cut 20 bytes past its start-of-scan marker | raw copy | T4.11 |
 | `header_only.jpg` | first 60 bytes of `blocks32.jpg`: no start-of-frame marker | raw copy | T4.11 |
 | `square.svg`, `notes.txt` | 12x9 svg / mixed line endings | text | T3.x |
-| `clip.mp4/mkv/avi/flv/mov`, `png_named_as_txt.txt` | header-only containers | raw bytes | T3.x |
+| `clip.mp4/mkv/avi/flv`, `png_named_as_txt.txt` | header-only containers | raw bytes | T3.x |
+| `extension_only.mov` | 4 bytes, no container magic: the extension alone identifies it | raw bytes | T3.8 |
 | `empty.png` (0 B), `truncated_bmp.bmp` ("BMx"), `truncated_gif.gif` (6 B), `one_byte.ppm`, `mystery.dat` | deliberately broken | raw bytes | T3.x, T4.11 |
 
 The JPEG fixtures are the only lossy ones. Flat blocks at quality 100 mean unit

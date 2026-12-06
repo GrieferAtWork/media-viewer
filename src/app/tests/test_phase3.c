@@ -713,7 +713,7 @@ static void t3_8_real_files_from_disk(void)
         { "clip.mkv",    FMT_MKV, KIND_VIDEO },
         { "clip.avi",    FMT_AVI, KIND_VIDEO },
         { "clip.flv",    FMT_FLV, KIND_VIDEO },
-        { "clip.mov",    FMT_MP4, KIND_VIDEO }   /* extension decides: no bytes */
+        { "extension_only.mov", FMT_MP4, KIND_VIDEO }  /* extension decides */
     };
 
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {

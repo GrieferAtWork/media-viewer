@@ -954,10 +954,10 @@ void fixtures_prepare(void)
     fixture_write_raw("clip.avi",  avi_head, sizeof(avi_head));
     fixture_write_raw("clip.flv",  flv_head, sizeof(flv_head));
 
-    /* A stub with no recognizable container bytes: only the extension can
-       identify it, which exercises the fallback path on a real file. */
+    /* No recognizable container bytes at all: only the extension identifies it,
+       which exercises the fallback path on a real file. */
     static const unsigned char mov_stub[4] = { 0x00, 0x00, 0x00, 0x01 };
-    fixture_write_raw("clip.mov", mov_stub, sizeof(mov_stub));
+    fixture_write_raw("extension_only.mov", mov_stub, sizeof(mov_stub));
 
     /* Deliberately broken or truncated files. */
     fixture_write_raw("empty.png",  NULL, 0);
