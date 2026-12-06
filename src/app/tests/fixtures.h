@@ -30,10 +30,13 @@ int fixture_write_pgm (const char* name, int w, int h, unsigned int seed);
 int fixture_write_tga (const char* name, int w, int h, unsigned int seed);
 
 /* PNG shapes that libpng writes: 8-bit grayscale, 8-bit RGBA with a varying
-   alpha channel, and 16-bit RGB. A raw uncompressed PSD is written by hand. */
+   alpha channel, 16-bit RGB, and an RGBA image whose alpha is zero everywhere
+   (only the media background shows through it). A raw uncompressed PSD is
+   written by hand. */
 int fixture_write_png_gray (const char* name, int w, int h, unsigned int seed);
 int fixture_write_png_alpha(const char* name, int w, int h, unsigned int seed);
 int fixture_write_png_16   (const char* name, int w, int h, unsigned int seed);
+int fixture_write_png_clear(const char* name, int w, int h);
 
 /* A raw PSD. preview_seed 0 writes no preview block; any other value writes a
    flattened preview (uncompressed, one plane per channel, same dimensions as

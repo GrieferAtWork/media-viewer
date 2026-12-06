@@ -43,6 +43,8 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 | `src/app/tests/test_phase4.c` | Phase 4 (still-image decoding, error view) tests |
 | `src/app/tests/test_phase4_5.c` | Phase 4.5 (decode interface: status codes, cancellation, frame-0 ownership, capabilities) tests |
 | `src/app/tests/test_phase5.c` | Phase 5 (async loading: previews, the overlay, cancellation, re-entrancy) tests |
+| `src/app/tests/test_phase6.c` | Phase 6 (zoom/pan maths, resampling kernels, media background) tests |
+| `src/app/tests/test_phase6_render.c` | Phase 6 (the nearest-first paint, the row-by-row refinement, the destination-cell cache) tests |
 | `src/app/tests/fixtures.c` | seed-derived media writers + decoder |
 | `src/app/mediatype.c` | header sniff + extension table + config filtering (see `doc/mediatype.md`) |
 | `src/app/loader.h` | the decode interface: `LoadStatus`, entry-point typedefs, `LoaderInfo`, `FrameInfo`, `RasterRequest` (see `doc/loader.md`) |
@@ -55,7 +57,7 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 | `src/app/config.c` | every tunable: defaults, .ini parsing, validation |
 | `src/app/util.c` | dynamic buffers, heap strings, CRT debug setup, perf tracing |
 | `src/app/window.c` | window, DPI, client-size forcing, fullscreen |
-| `src/app/render.c` | stage + visible off-screen DIBs, atomic commit, `frame_capture` |
+| `src/app/render.c` | stage + visible off-screen DIBs, atomic commit, downsample refinement, `frame_capture` |
 | `src/app/ui_bar.c` | control bar (real GDI `BUTTON`s), visibility rules |
 | `src/app/input.c` | command table + injected key/click dispatch |
 | `src/app/clock.c` | manual media clock |
@@ -76,6 +78,12 @@ test_register("T0.1", "harness negative probe", t0_1_negative_probe);
 `test_register()` appends to a heap-grown table: no fixed test count, nothing is
 ever removed (old tests stay as regression protection). Each test runs under its
 own `__try/__except`.
+
+Before every test the config is reset to the documented defaults, then
+`default-zoom` is pinned to `100` so the composite is 1:1: pixel probes can
+compare a screen pixel with a media pixel directly. Zoom/pan tests set their own
+mode (`doc/transform.md`). `test_close_scene()` resets the config and re-applies
+the pin, so a test that changed zoom or config cannot leak into the next one.
 
 ## Assertions
 
@@ -123,6 +131,8 @@ ui_click_button("fullscreen");  /* SendMessageW(BM_CLICK) through the real handl
 ui_send_key(VK_F11);            /* posts WM_KEYDOWN/WM_KEYUP */
 ui_mouse_click(x, y);           /* press + release */
 ui_mouse_drag(x0, y0, x1, y1);  /* press, move, release */
+ui_mouse_down(x, y);            /* press, held until ui_mouse_up(x, y) */
+ui_mouse_move(x, y);            /* pointer travels while the press is held */
 ui_mouse_wheel(x, y, delta);    /* delta in wheel units */
 input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
 ```
@@ -137,7 +147,9 @@ it), without firing its command. `ui_control_is_shown("fullscreen")` reports tha
 state directly.
 
 A click vs. a drag is decided by whether the pointer moved between press and
-release (`input_click_count()` / `input_drag_count()`).
+release (`input_click_count()` / `input_drag_count()`); a press that ends because
+the window loses mouse capture counts as a drag too. `GetCapture()` reports which
+window owns the pointer.
 
 ## Configuration
 

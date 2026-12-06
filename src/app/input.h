@@ -42,6 +42,7 @@ void input_handle_mouse_wheel(int x, int y, int delta);
 void input_handle_mouse_down(int x, int y);
 void input_handle_mouse_up(int x, int y);
 void input_handle_double_click(int x, int y);
+void input_handle_capture_lost(void);   /* WM_CAPTURECHANGED: end the drag      */
 
 void input_execute_command(Command cmd);
 void input_shutdown(void);
@@ -55,6 +56,8 @@ int  ui_control_is_shown(const char* id);   /* WS_VISIBLE bit of a registered co
 void ui_mouse_move(int x, int y);
 void ui_mouse_wheel(int x, int y, int delta);
 void ui_mouse_click(int x, int y);          /* press+release, no movement */
+void ui_mouse_down(int x, int y);           /* held until ui_mouse_up()   */
+void ui_mouse_up(int x, int y);
 void ui_mouse_drag(int x0, int y0, int x1, int y1);
 void ui_mouse_double_click(int x, int y);
 

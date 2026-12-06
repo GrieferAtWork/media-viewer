@@ -97,12 +97,24 @@ kind of media. The return value is 1 only when pixels exist.
 `media_composite(dc, stage, client_w, media_bottom)` is called by `render_stage()`
 for the area above the control-bar band.
 
-**Pixels:** the image is placed at the centre of the media area
-(`origin = (area - image)/2`) and clipped to it; only the intersecting rows are
-blitted, RGBA -> BGRA with alpha forced to 255 (compositing is opaque at this
-phase; alpha-aware blending and the media background come later).
-`g_rect_*` records the visible rect, which is `min(image, area)` centred, or
-all-zero when nothing of the image fits. The Open Externally control is hidden.
+**Pixels:** the view model (`doc/transform.md`) is asked for the media rect in the
+area, the rect is clipped to it, and `scale_composite()` (`doc/scale.md`) samples
+the image into exactly those screen pixels - BGRA, alpha blended against the
+media background. `g_rect_*` records the visible rect, or all-zero when nothing of
+the image fits. The Open Externally control is hidden.
+
+When the config kernel is a **linear downsample**, the composite fills a cached
+grid of destination cells with nearest samples and leaves the exact averages to
+`media_refine_range()` / `media_refine_row()`, which `render.c` walks row by row
+(`doc/rendering.md`). The grid covers the visible rect - so its memory follows the
+window, not the media - and cells the previous view already averaged are carried
+over, so a pan samples only the cells that came into view and forgets the ones
+that scrolled off it (`doc/scale.md`).
+
+`transform_note_media()`/`transform_note_area()` keep the zoom model aware of the
+media and the area before the rect is computed; `transform_reset()` runs when a
+*different* file becomes the item (a preview promoted to the full media keeps its
+view).
 
 **Error text:** `render_text_font()` is selected on the DC before anything is
 measured. Greedy word wrap at `client_w - 2*bar_pad`: a whole word is kept on the

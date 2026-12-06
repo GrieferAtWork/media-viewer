@@ -24,7 +24,10 @@
 typedef enum ZoomMode {
     ZOOM_FIT = 0,
     ZOOM_FILL = 1,
-    ZOOM_HUNDRED = 2
+    ZOOM_HUNDRED = 2,
+    /* Set by zooming in/out or by the wheel: the zoom is a stored rational
+       rather than one derived from the media area. Not a .ini value. */
+    ZOOM_CUSTOM = 3
 } ZoomMode;
 
 typedef enum MediaBgMode {

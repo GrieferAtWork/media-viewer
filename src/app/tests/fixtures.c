@@ -312,6 +312,33 @@ int fixture_write_png_alpha(const char* name, int w, int h, unsigned int seed)
     return ok;
 }
 
+/* An RGBA image with alpha 0 everywhere: the media background is what shows
+   through it, which is how the checkerboard is probed. The RGB samples are the
+   seeded colours, so a decoder that premultiplies wrongly is visible. */
+int fixture_write_png_clear(const char* name, int w, int h)
+{
+    if (w <= 0 || h <= 0) return 0;
+    unsigned char* px = (unsigned char*)malloc((size_t)w * h * 4);
+    if (!px) return 0;
+
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            int r, g, b, a;
+            fixture_expected_pixel(1, x, y, &r, &g, &b, &a);
+            unsigned char* p = px + ((size_t)y * w + x) * 4;
+            p[0] = (unsigned char)r;
+            p[1] = (unsigned char)g;
+            p[2] = (unsigned char)b;
+            p[3] = 0;
+        }
+
+    char* path = fixture_path(name);
+    int ok = write_png_rgba(path, w, h, px);
+    free(path);
+    free(px);
+    return ok;
+}
+
 /* 16-bit samples are written in PNG's big-endian order, and are chosen so that
    rounding (sample + 128) / 256 differs from the low byte: the decoder must
    round, not truncate. */
@@ -848,6 +875,13 @@ void fixtures_prepare(void)
     fixture_write_jpg_preview("exif_thumb.jpg", 2000, 2000, 2, 100, 32, 32, 5);
     fixture_write_psd("preview.psd", 1200, 900, 7, 12);
     fixture_write_png("seed16.png", 16, 16, 11);
+
+    /* Phase 6 fixtures: a media whose Fit/Fill zoom in a square window is a
+       whole number, and a fully transparent one through which only the media
+       background is visible. */
+    fixture_write_ppm("media100x50.ppm", 100, 50, 13);
+    fixture_write_ppm("media1200x600.ppm", 1200, 600, 9);
+    fixture_write_png_clear("clear8.png", 8, 8);
 
     /* A PPM whose header is complete and whose pixel data is absent: the
        geometry is readable, the decode is not. */

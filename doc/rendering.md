@@ -34,6 +34,10 @@
   everything. `WM_PAINT` blits the already-composited visible buffer.
 - `WM_MOUSEWHEEL` is the one mouse message whose `lParam` is in **screen**
   coordinates; the handler converts it with `ScreenToClient` before use.
+- A left press takes mouse capture (`SetCapture`): the drag keeps panning while
+  the pointer is outside the window, and the release ends it wherever it happens.
+  `WM_CAPTURECHANGED` ends the drag only when the capture really went to another
+  window, so the media never keeps following a pointer no button is held.
 
 ## Two buffers
 
@@ -47,8 +51,12 @@
 ```
 render_stage()   fill display background -> bar band -> media area -> status text   (stage only)
 render_commit()  memcpy(stage -> visible) then one BitBlt to the window
-ui_invalidate()  render_resize(if needed) + render_stage + render_commit + ui_bar_repaint
+render_refine()  finish a linear downsample row by row (stage buffer, one commit)
+ui_invalidate()  render_resize(if needed) + render_stage + render_commit + render_refine + ui_bar_repaint
 ```
+
+The UI message loop calls `render_refine()` after every dispatched message, so an
+interrupted pass is never left unfinished.
 
 `render_stage()` never touches the visible buffer, and `render_commit()` publishes
 it in one `memcpy`. A half-composed frame is therefore never observable: the
@@ -61,11 +69,40 @@ through `util_set_error()`; the rest of the scene is still composited and
 published, so the window never freezes on the previous frame.
 
 Counters exist so "exactly one render pass" is an assertion, not an inference:
-`render_composite_count()`, `render_commit_count()`, `render_blit_count()`,
-`render_pending()`, `render_buffer_size()`. A resize that actually changes the
-client area reallocates and produces exactly one composite and one commit; a
-request for the size already in place produces none. `WM_PAINT` blits add to the
-blit count without committing, so `blits >= commits`.
+`render_composite_count()`, `render_commit_count()`, `render_blit_count()`
+(whole-window BitBlts only), `render_pending()`, `render_buffer_size()`. A resize
+that actually changes the client area reallocates and produces exactly one
+composite and one commit; a request for the size already in place produces none.
+`WM_PAINT` blits add to the blit count without committing, so `blits >= commits`.
+
+## Refining a linear downsample
+
+A linear downsample averages many source pixels per screen pixel, which is far
+slower than the user is willing to wait for. When `scale_method_for` selects
+`KERNEL_LINEAR` for a shrinking media, `media_composite` paints the **nearest**
+sample instead, and the exact averages are produced afterwards by `render_refine()`
+(`render.c`) walking the visible media rows:
+
+- each row is computed into the **stage** buffer and marked in the destination cell
+  cache (`doc/scale.md`); the picture is published by a single `render_commit()`
+  once the whole rect is exact, so a partially refined frame is never blitted;
+- before every row `render_input_pending()` looks for a UI message in the queue
+  (`PM_QS_INPUT | PM_QS_PAINT | PM_QS_SENDMESSAGE | PM_QS_POSTMESSAGE`: keys,
+  mouse moves, wheel, button presses, `WM_COMMAND`, `WM_APP`, a pending repaint);
+- if input is waiting the pass stops where it is. The UI loop dispatches that
+  input and calls `render_refine()` again - after every dispatched message - so
+  the pass carries on from the row it stopped at; when the input moved the
+  camera, the composite that follows records a fresh job starting at the first
+  row;
+- every `media_composite()` starts by discarding the outstanding job, so rows
+  queued for a buffer that no longer has them are never written.
+
+So a pan or zoom in progress always sees an immediate, slightly blockier picture,
+and the exact one appears as soon as the user stops moving. The refinement does
+not run for a nearest downsample, an upscale, or a media that is not resized.
+`render_refine_rows()` counts the rows that sampled cells, `render_refine_cells()`
+the cells sampled, `render_refine_aborts()` the passes stopped by pending input;
+none of them is part of `render_blit_count()`.
 
 `frame_capture()` copies the **visible** buffer as RGBA (DIBs are opaque, so alpha
 is 255). It reflects exactly what the BitBlt delivers, and works even though the

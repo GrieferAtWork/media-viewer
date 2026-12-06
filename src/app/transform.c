@@ -1,0 +1,444 @@
+#include "definc.h"
+//
+
+#include "transform.h"
+
+#include <math.h>
+#include <limits.h>
+#include "config.h"
+#include "util.h"
+
+/* --------------------------------------------------------------------------
+   The zoom/pan model, in whole numbers.
+
+   zoom = zn / zd (reduced, positive). The media is centred on the media area
+   and shifted by (pan_x, pan_y) device pixels; its displayed size is
+   round(src * zn / zd), computed with integer arithmetic only. No screen
+   position, size or zoom step is derived from a floating-point value, so two
+   presses of "+" with zoom-step 0.15 is exactly 1.15^2, never 1.1499999.
+
+   Two rails keep the arithmetic safe:
+
+     - a zoom ratio whose numerator or denominator grows past ZOOM_MAG_LIMIT is
+       re-expressed with a denominator of at most ZOOM_QUOT_DEN. That is far
+       finer than any zoom step the .ini can spell, so the view does not change
+       measurably, and every later product stays inside 64 bits.
+     - the displayed size never exceeds DISPLAY_LIMIT. Beyond it the pixels on
+       screen are identical - only the visible rectangle is ever sampled - and
+       the size would no longer fit in an int.
+   -------------------------------------------------------------------------- */
+
+#define ZOOM_MAG_LIMIT (1LL << 30)
+#define ZOOM_QUOT_DEN  1000LL
+#define DISPLAY_LIMIT  (1 << 30)
+
+static int       g_mode     = ZOOM_FIT;
+static long long g_zn = 1, g_zd = 1;           /* the custom zoom           */
+static long long g_pan_x = 0, g_pan_y = 0;     /* px off the area centre    */
+static int       g_media_w = 0, g_media_h = 0;
+static int       g_area_w = 0, g_area_h = 0;
+
+/* ------------------------------------------------------------ rationals */
+
+static long long gcd64(long long a, long long b)
+{
+    if (a < 0) a = -a;
+    if (b < 0) b = -b;
+    while (b) { long long t = a % b; a = b; b = t; }
+    return a;
+}
+
+static void reduce(long long* n, long long* d)
+{
+    if (!*d) { *n = 1; *d = 1; return; }
+    if (*d < 0) { *n = -*n; *d = -*d; }
+    long long g = gcd64(*n, *d);
+    if (g > 1) { *n /= g; *d /= g; }
+}
+
+/* num/den rounded to the nearest integer, halves away from zero. den > 0. */
+long long transform_round_div(long long num, long long den)
+{
+    if (den <= 0) return 0;
+    if (num >= 0) return (num + den / 2) / den;
+    return -(((-num) + den / 2) / den);
+}
+
+/* round(a*b/c) without letting the 64-bit product wrap. */
+static long long mul_div_round(long long a, long long b, long long c)
+{
+    if (c <= 0) return 0;
+
+    int neg = (a < 0) ^ (b < 0);
+    unsigned long long ua = (unsigned long long)(a < 0 ? -a : a);
+    unsigned long long ub = (unsigned long long)(b < 0 ? -b : b);
+    unsigned long long uc = (unsigned long long)c;
+
+    if (ub && ua > 0xFFFFFFFFFFFFFFFFULL / ub) {
+        /* Astronomically large ratio: unreachable through the UI, kept only as
+           a guard so the integer path above is always exact. */
+        long double v = (long double)ua * (long double)ub / (long double)uc;
+        unsigned long long r = (unsigned long long)floorl(v + 0.5L);
+        return neg ? -(long long)r : (long long)r;
+    }
+    return neg ? -transform_round_div((long long)(ua * ub), (long long)uc)
+               :  transform_round_div((long long)(ua * ub), (long long)uc);
+}
+
+/* Is n1/d1 < n2/d2 ? Both denominators are positive. Ratios whose cross
+   products provably fit in 64 bits are compared exactly - (1<<31)^2 is 1<<62 -
+   and anything beyond that in long double. */
+static int rational_less(long long n1, long long d1, long long n2, long long d2)
+{
+    const long long SAFE = 1LL << 31;
+    if (n1 <= SAFE && d1 <= SAFE && n2 <= SAFE && d2 <= SAFE)
+        return n1 * d2 < n2 * d1;
+
+    return (long double)n1 * (long double)d2 < (long double)n2 * (long double)d1;
+}
+
+/* zoom-step is a decimal in the .ini: recover it as an exact rational. */
+static void zoom_step_rational(long long* n, long long* d)
+{
+    double s = config()->zoom_step;
+    if (s <= 0.0) { *n = 1; *d = 1; return; }
+
+    for (long long den = 1; den <= 1000000LL; den *= 10) {
+        long long num = (long long)(s * (double)den + 0.5);
+        if (num > 0 && (double)num / (double)den == s) {
+            *n = num; *d = den; reduce(n, d); return;
+        }
+    }
+    *n = (long long)(s * 1000.0 + 0.5);      /* not a short decimal */
+    *d = 1000;
+    reduce(n, d);
+    if (*n <= 0) { *n = 1; *d = 1; }
+}
+
+/* Keep the ratio inside the rails. */
+void transform_quantise(long long* n, long long* d)
+{
+    reduce(n, d);
+    if (n[0] <= ZOOM_MAG_LIMIT && n[0] >= -ZOOM_MAG_LIMIT &&
+        d[0] <= ZOOM_MAG_LIMIT && d[0] >= -ZOOM_MAG_LIMIT) return;
+
+    /* The ratio itself is larger than anything a display can show: cap it
+       instead of letting the rounding multiply overflow. */
+    if (d[0] > 0 && n[0] / d[0] >= ZOOM_MAG_LIMIT) { *n = ZOOM_MAG_LIMIT; *d = 1; return; }
+
+    long long num = mul_div_round(*n, ZOOM_QUOT_DEN, *d);
+    if (num < 1) num = 1;              /* a zoom is never zero */
+    *n = num;
+    *d = ZOOM_QUOT_DEN;
+    reduce(n, d);
+}
+
+/* --------------------------------------------------------------- geometry */
+
+/* The media scaled so one side exactly matches the media area: the smaller of
+   area_w/media_w and area_h/media_h is Fit, the larger is Fill. */
+static void area_zoom(long long* n, long long* d, int take_larger)
+{
+    if (g_media_w <= 0 || g_media_h <= 0 || g_area_w <= 0 || g_area_h <= 0) {
+        *n = 1; *d = 1; return;
+    }
+    long long wn = g_area_w, wd = g_media_w;
+    long long hn = g_area_h, hd = g_media_h;
+
+    int w_bigger = wn * hd >= hn * wd;
+    if (take_larger) {
+        if (w_bigger) { *n = wn; *d = wd; } else { *n = hn; *d = hd; }
+    } else {
+        if (w_bigger) { *n = hn; *d = hd; } else { *n = wn; *d = wd; }
+    }
+    reduce(n, d);
+}
+
+/* Smallest zoom the view allows. Without pan-beyond-edges the media may never
+   become smaller than Fit; with it, it may shrink until its shorter side is a
+   single pixel: at zoom 1/(2*shorter) that side rounds to exactly 1. */
+static void min_zoom(long long* n, long long* d)
+{
+    if (!config()->pan_beyond_edges) { area_zoom(n, d, 0); return; }
+
+    int shorter = g_media_w < g_media_h ? g_media_w : g_media_h;
+    if (shorter <= 0) { *n = 1; *d = 1; return; }
+    *n = 1; *d = 2LL * shorter;
+}
+
+/* Largest zoom: a displayed side stays a sane int. */
+static void max_zoom(long long* n, long long* d)
+{
+    int longer = g_media_w > g_media_h ? g_media_w : g_media_h;
+    if (longer <= 0) { *n = 1; *d = 1; return; }
+    *n = DISPLAY_LIMIT;
+    *d = longer;
+    reduce(n, d);
+}
+
+static void clamp_zoom(long long* n, long long* d)
+{
+    long long mn, md, mx, mxd;
+    min_zoom(&mn, &md);
+    max_zoom(&mx, &mxd);
+
+    /* Back on the rails first: the comparisons below then multiply numbers
+       that are small enough to stay exact in 64 bits. */
+    transform_quantise(n, d);
+
+    if (rational_less(*n, *d, mn, md))      { *n = mn; *d = md; }
+    else if (rational_less(mx, mxd, *n, *d)) { *n = mx; *d = mxd; }
+    transform_quantise(n, d);
+}
+
+/* The zoom that actually applies right now. */
+static void effective_zoom(long long* n, long long* d)
+{
+    switch (g_mode) {
+        case ZOOM_FIT:     area_zoom(n, d, 0); break;
+        case ZOOM_FILL:    area_zoom(n, d, 1); break;
+        case ZOOM_HUNDRED: *n = 1; *d = 1;     break;
+        default:           *n = g_zn; *d = g_zd; clamp_zoom(n, d); break;
+    }
+    if (*d <= 0) { *n = 1; *d = 1; }
+}
+
+void transform_displayed_size(int src_w, int src_h,
+                              long long zn, long long zd, int* dw, int* dh)
+{
+    if (src_w <= 0) src_w = 1;
+    if (src_h <= 0) src_h = 1;
+    if (zd <= 0) { *dw = src_w; *dh = src_h; return; }
+
+    long long w = transform_round_div((long long)src_w * zn, zd);
+    long long h = transform_round_div((long long)src_h * zn, zd);
+    if (w < 1) w = 1;
+    if (h < 1) h = 1;
+    if (w > DISPLAY_LIMIT) w = DISPLAY_LIMIT;
+    if (h > DISPLAY_LIMIT) h = DISPLAY_LIMIT;
+    *dw = (int)w;
+    *dh = (int)h;
+}
+
+/* --------------------------------------------------------------- pan limits */
+
+/* With pan-beyond-edges off the media rect never leaves the media area: a media
+   smaller than the area stays inside it, a larger one always covers it. The
+   origin may then lie in [lo, hi]. */
+static void origin_limit(int size, int area, long long* lo, long long* hi)
+{
+    long long span = (long long)area - (long long)size;
+    *lo = span < 0 ? span : 0;
+    *hi = span > 0 ? span : 0;
+}
+
+/* Bring the pan back inside the range that keeps the media within the area. */
+static void clamp_pan(void)
+{
+    if (config()->pan_beyond_edges) return;
+
+    long long n, d, lo, hi;
+    int dw, dh;
+    effective_zoom(&n, &d);
+    transform_displayed_size(g_media_w, g_media_h, n, d, &dw, &dh);
+
+    origin_limit(dw, g_area_w, &lo, &hi);
+    long long centre_x = (long long)g_area_w / 2 - dw / 2;
+    if (g_pan_x < lo - centre_x) g_pan_x = lo - centre_x;
+    if (g_pan_x > hi - centre_x) g_pan_x = hi - centre_x;
+
+    origin_limit(dh, g_area_h, &lo, &hi);
+    long long centre_y = (long long)g_area_h / 2 - dh / 2;
+    if (g_pan_y < lo - centre_y) g_pan_y = lo - centre_y;
+    if (g_pan_y > hi - centre_y) g_pan_y = hi - centre_y;
+}
+
+/* ------------------------------------------------------------- public state */
+
+void transform_note_media(int w, int h)
+{
+    if (w == g_media_w && h == g_media_h) return;
+    if (g_media_w <= 0 || g_media_h <= 0) { g_pan_x = 0; g_pan_y = 0; }
+    g_media_w = w;
+    g_media_h = h;
+    clamp_pan();
+}
+
+void transform_note_area(int w, int h)
+{
+    g_area_w = w;
+    g_area_h = h;
+    clamp_pan();
+}
+
+void transform_reset(void)
+{
+    g_mode = config()->default_zoom;
+    g_zn = 1; g_zd = 1;
+    g_pan_x = 0; g_pan_y = 0;
+}
+
+void transform_set_mode(int mode)
+{
+    if (mode < ZOOM_FIT || mode > ZOOM_HUNDRED) return;
+    g_mode = mode;
+    g_pan_x = 0; g_pan_y = 0;
+}
+
+int transform_mode(void) { return g_mode; }
+
+void transform_cycle_mode(void)
+{
+    switch (g_mode) {
+        case ZOOM_FIT:     g_mode = ZOOM_FILL;    break;
+        case ZOOM_FILL:    g_mode = ZOOM_HUNDRED; break;
+        case ZOOM_HUNDRED: g_mode = ZOOM_FIT;     break;
+        default:           g_mode = ZOOM_FIT;     break;
+    }
+    g_pan_x = 0; g_pan_y = 0;
+}
+
+void transform_zoom_rational(long long* n, long long* d)
+{
+    if (n) *n = 1;
+    if (d) *d = 1;
+    effective_zoom(n, d);
+}
+
+int transform_zoom_percent(void)
+{
+    long long n, d;
+    effective_zoom(&n, &d);
+    long long pct = mul_div_round(n, 100, d);
+    if (pct > INT_MAX) pct = INT_MAX;
+    if (pct < 0)      pct = 0;
+    return (int)pct;
+}
+
+/* One pan press moves the media by zoom-step of its displayed size, so the
+   on-screen distance tracks the zoom: at 4x the keys move four times as far as
+   at 1x. */
+void transform_pan_delta(int* dx, int* dy)
+{
+    long long n, d, sn, sd;
+    int dw, dh;
+
+    effective_zoom(&n, &d);
+    transform_displayed_size(g_media_w, g_media_h, n, d, &dw, &dh);
+    zoom_step_rational(&sn, &sd);
+
+    long long step_x = mul_div_round(dw, sn, sd);
+    long long step_y = mul_div_round(dh, sn, sd);
+    if (step_x < 1) step_x = 1;
+    if (step_y < 1) step_y = 1;
+    /* A step of ten at the largest possible displayed size is a hundred times
+       2^30: it would not fit in an int and would wrap to a negative pan. */
+    if (step_x > INT_MAX) step_x = INT_MAX;
+    if (step_y > INT_MAX) step_y = INT_MAX;
+
+    if (dx) *dx = (int)step_x;
+    if (dy) *dy = (int)step_y;
+}
+
+void transform_pan(int dx, int dy)
+{
+    g_pan_x += dx;
+    g_pan_y += dy;
+    clamp_pan();
+}
+
+/* Apply one zoom step. anchor is the screen point that must stay on the same
+   media point; anchored = 0 keeps the media centre fixed instead. */
+static void apply_zoom_step(int direction, int anchor_x, int anchor_y, int anchored)
+{
+    long long n0, d0, sn, sd, n1, d1;
+    effective_zoom(&n0, &d0);
+    zoom_step_rational(&sn, &sd);
+
+    if (direction > 0) { n1 = n0 * (sn + sd); d1 = d0 * sd; }
+    else               { n1 = n0 * sd;       d1 = d0 * (sn + sd); }
+    clamp_zoom(&n1, &d1);
+
+    /* Clamped against Fit: the zoom did not actually change, and the media
+       stays in its Fit/Fill/100% mode. */
+    if (n1 == n0 && d1 == d0) return;
+
+    if (anchored) {
+        MediaRect old;
+        transform_rect(&old);
+
+        /* ratio = (n1*d0) / (d1*n0), reduced before the multiplication. */
+        long long g1 = gcd64(n1, n0); long long a = n1 / g1, b = n0 / g1;
+        long long g2 = gcd64(d1, d0); long long c = d1 / g2, e = d0 / g2;
+        long long rn = a * e, rd = c * b;
+
+        long long new_dx = mul_div_round((long long)anchor_x - old.x0, rn, rd);
+        long long new_dy = mul_div_round((long long)anchor_y - old.y0, rn, rd);
+
+        int dw1, dh1;
+        transform_displayed_size(g_media_w, g_media_h, n1, d1, &dw1, &dh1);
+
+        g_pan_x = (long long)anchor_x - new_dx - (long long)(g_area_w / 2 - dw1 / 2);
+        g_pan_y = (long long)anchor_y - new_dy - (long long)(g_area_h / 2 - dh1 / 2);
+    }
+
+    g_zn = n1; g_zd = d1;
+    g_mode = ZOOM_CUSTOM;
+    clamp_pan();
+}
+
+void transform_zoom_about(int anchor_x, int anchor_y, int direction)
+{
+    apply_zoom_step(direction, anchor_x, anchor_y, 1);
+}
+
+void transform_zoom_in(void)  { apply_zoom_step(+1, 0, 0, 0); }
+void transform_zoom_out(void) { apply_zoom_step(-1, 0, 0, 0); }
+
+void transform_rect(MediaRect* out)
+{
+    long long n, d;
+    int dw, dh;
+
+    if (!out) return;
+    effective_zoom(&n, &d);
+    transform_displayed_size(g_media_w, g_media_h, n, d, &dw, &dh);
+
+    long long origin_x = (long long)g_area_w / 2 + g_pan_x - (long long)dw / 2;
+    long long origin_y = (long long)g_area_h / 2 + g_pan_y - (long long)dh / 2;
+
+    if (!config()->pan_beyond_edges) {
+        /* The media never leaves the media area: it is either inside it or
+           covering it. */
+        long long lo, hi;
+        origin_limit(dw, g_area_w, &lo, &hi);
+        if (origin_x < lo) origin_x = lo;
+        if (origin_x > hi) origin_x = hi;
+
+        origin_limit(dh, g_area_h, &lo, &hi);
+        if (origin_y < lo) origin_y = lo;
+        if (origin_y > hi) origin_y = hi;
+    }
+
+    /* The rect is reported in int coordinates. With panning unclamped the
+       origin can leave that range, so it is pinned to the widest interval that
+       still keeps origin + size inside an int: the media is then simply drawn
+       off screen instead of wrapping around. */
+    long long lo_x = (long long)INT_MIN, hi_x = (long long)INT_MAX - dw;
+    long long lo_y = (long long)INT_MIN, hi_y = (long long)INT_MAX - dh;
+    if (origin_x < lo_x) origin_x = lo_x;
+    if (origin_x > hi_x) origin_x = hi_x;
+    if (origin_y < lo_y) origin_y = lo_y;
+    if (origin_y > hi_y) origin_y = hi_y;
+
+    out->x0 = (int)origin_x;
+    out->y0 = (int)origin_y;
+    out->x1 = (int)(origin_x + dw);
+    out->y1 = (int)(origin_y + dh);
+    out->dw = dw;
+    out->dh = dh;
+    out->zn = n;
+    out->zd = d;
+    out->clipped = (origin_x < 0 || origin_y < 0 ||
+                    origin_x + dw > g_area_w || origin_y + dh > g_area_h) ? 1 : 0;
+}

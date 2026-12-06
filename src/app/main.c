@@ -26,6 +26,7 @@
 #include "tests/test_phase4.h"
 #include "tests/test_phase4_5.h"
 #include "tests/test_phase5.h"
+#include "tests/test_phase6.h"
 #include "tests/fixtures.h"
 
 /* Exit codes: 0 = passed, 1 = assertion failure, 2 = bad usage/no test
@@ -87,6 +88,7 @@ static int run_selftest(int list, int phase, const char* only)
         register_phase4_tests();
         register_phase4_5_tests();
         register_phase5_tests();
+        register_phase6_tests();
 
         if (list) {
             test_list();
@@ -206,6 +208,9 @@ int main(int argc, char** argv)
     while (GetMessageW(&msg, NULL, 0, 0)) {
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
+        /* A downsample interrupted by that input carries on from where it
+           stopped: the exact picture arrives as soon as the queue is empty. */
+        render_refine();
     }
 
     /* Written only when something actually changed. */

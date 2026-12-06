@@ -1,0 +1,90 @@
+# Scaling and media background (`src/app/scale.c`)
+
+Turns the media's pixels into screen pixels, and fills the transparent parts of
+the media with the media background.
+
+## Kernels
+
+A destination pixel `d` of an axis of length `D` built from a source axis of
+length `S` covers the source span `[d*S/D, (d+1)*S/D)`. Weights are whole
+numbers - `D` in total for a growing axis, `S` for a shrinking one - so the
+result is an exact integer average: no floating point in the sampling path.
+
+| kernel | axis growing | axis shrinking or unchanged |
+|---|---|---|
+| `KERNEL_NEAREST` | copies the source pixel containing the span | same |
+| `KERNEL_LINEAR` | interpolates between the two source pixels either side of `d*S/D` | area average |
+| `KERNEL_AREA` | area average | area average |
+
+The config selects the kernel per media kind and direction:
+
+```c
+scale_method_for(config, is_video, sw, sh, dw, dh)
+```
+
+`upscale-image` / `downscale-image` for images, `upscale-video` / `downscale-video`
+for video. When one axis grows and the other shrinks, the kernel of the axis that
+moves is used; when nothing changes, the pixels are copied (`KERNEL_NEAREST`).
+The .ini spells the kernels `nearest` and `linear`; `linear` means area-average
+whenever the axis shrinks.
+
+## Composite
+
+`scale_composite(src, dw, dh, kernel, stage, stage_w, origin_x, origin_y,
+x0, y0, x1, y1, bg)` samples the media for every screen pixel of the visible
+rect (the rect, not the whole displayed size, is walked), and writes BGRA into
+the stage buffer. `scale_composite_row` does exactly one screen row of it.
+
+- Opaque pixels are written directly (RGB swapped to BGRA).
+- Pixels with alpha are blended against the media background:
+  `(c * a + back * (255 - a) + 127) / 255`.
+
+## Destination cells
+
+For a linear downsample the cells of the part of the view that is on screen are
+cached, so every cell is averaged once. A `CellGrid` is `grid_w x grid_h` BGRA
+values plus one "exact" byte per cell, covering the destination rect
+`[x0, x0+grid_w) x [y0, y0+grid_h)` - the visible rect, so the cache is bounded by
+the window, not by the media. A grid is built only when the kernel is
+`KERNEL_LINEAR`, at least one axis shrinks and the destination is not larger than
+the media; it is keyed on the media's pixels, the zoom and that rect. When the
+rect moves, the cells both rects share are carried over, the rest are dropped.
+
+| helper | what it does |
+|---|---|
+| `scale_grid_nearest(src, dw, dh, grid, dy, x0, x1)` | nearest source samples for destination row `dy`, columns `[x0,x1)`, skipping cells already exact |
+| `scale_grid_exact(src, dw, dh, grid, dy, x0, x1)` | exact area averages for the same cells; returns how many were sampled |
+| `scale_blend_cells(cells, count, dst, dst_w, screen_x, screen_y, bg)` | blends a run of cells into the stage buffer |
+
+`media_refine_row()` reports the cells it sampled and `render_refine_cells()`
+accumulates them (`doc/rendering.md`).
+
+## Media background
+
+`media_bg_colour(bg, screen_x, screen_y, out)` answers "what colour is behind the
+media here":
+
+- `MEDIA_BG_SOLID`, or a tile size of 0: the configured media background.
+- `MEDIA_BG_CHECKERBOARD`: tiles of `dpi_scale(checker-tile, window_dpi())` device
+  pixels, anchored at the **origin of the media area**, not at the media. The
+  tile at `(x/tile + y/tile)` is odd → the partner colour, even → the configured
+  colour. Zooming does not move or scale the tiles.
+- The partner colour is the configured colour shifted by 64 - `c + 64` when that
+  still fits, `c - 64` otherwise - so the pattern is visible even when the media
+  background equals the display background.
+
+The background is only drawn where the media is: outside the media rect the stage
+keeps the display background (`doc/rendering.md` fills it before compositing).
+
+## Tests
+
+T6.8 nearest duplicates pixels · T6.9 linear interpolates (10,20 → 10,15,20,20)
+and weights corners on a 2x2 → 4x4 · T6.10 area averaging on both axes · T6.11 all
+four config keys select the right kernel, mixed axes included · T6.12 the
+checkerboard is client-anchored and unchanged by zoom, and stops at the media
+edge · T6.15 a 100x50 media shrunk to one pixel is its area average · T6.18 a
+solid media background fills the media rect and nothing beyond it · T6.20-T6.22
+the nearest-first paint and the row-by-row refinement of a linear downsample ·
+T6.24 a pan resamples only the destination cells that came into view · T6.25 the
+cache covers the visible rect and forgets the cells that scrolled off it · T6.32 a
+client area with no media drops the refinement queued by the previous view.

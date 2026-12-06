@@ -1,0 +1,111 @@
+# Zoom and pan (`src/app/transform.c`)
+
+Where the media sits on screen. One state, entirely in whole numbers:
+
+```c
+int       g_mode;              /* ZOOM_FIT / ZOOM_FILL / ZOOM_HUNDRED / ZOOM_CUSTOM */
+long long g_zn, g_zd;          /* the custom zoom, reduced                 */
+long long g_pan_x, g_pan_y;    /* device pixels off the area centre        */
+int       g_media_w, g_media_h;/* the media, in its own pixels             */
+int       g_area_w, g_area_h;  /* the media area (client minus bar band)   */
+```
+
+Zoom is the reduced rational `zn / zd`. Nothing about the view is ever derived
+from a floating-point value, so two presses of `+` with `zoom-step = 0.15` is
+exactly `1.15^2 = 529/400`, and the displayed size is `round(src * zn / zd)` by
+integer division. `zoom-step` is read from the .ini as a double and recovered as
+an exact rational (`0.15` becomes `3/20`, not `0.14999999999999999`).
+
+## Effective zoom
+
+| mode | zoom |
+|---|---|
+| `ZOOM_FIT` | `min(area_w/media_w, area_h/media_h)` |
+| `ZOOM_FILL` | `max(area_w/media_w, area_h/media_h)` |
+| `ZOOM_HUNDRED` | `1/1` |
+| `ZOOM_CUSTOM` | `g_zn / g_zd` (set by `+`, `-` or the wheel) |
+
+Fit/Fill are recomputed from the area every time it is queried, so resizing the
+window changes them automatically. `transform_cycle_mode()` walks
+fit → fill → 100% → fit and clears the pan.
+
+## Rails
+
+Two limits keep the arithmetic exact:
+
+- **`ZOOM_MAG_LIMIT` (1<<30)**: when a numerator or denominator grows past it,
+  `transform_quantise()` re-expresses the ratio with a denominator of at most
+  `ZOOM_QUOT_DEN` (1000). Every later product then fits in 64 bits. A ratio that
+  is itself past the limit is capped, since no zoom beyond it can be displayed.
+- **`DISPLAY_LIMIT` (1<<30)**: a displayed side never exceeds it. Past that point
+  the visible pixels are identical - only the clipped rect is ever sampled - and
+  the size would no longer fit in an `int`.
+
+`rational_less()` compares two ratios by cross-multiplication while every value
+is at most `1 << 31` - `(1<<31)^2` is `1<<62`, so the products are exact - and in
+`long double` beyond that; comparisons themselves are only used for clamping,
+never for positioning.
+
+## Limits on zoom
+
+- **Minimum**: with `pan-beyond-edges` off, the media may not shrink below Fit.
+  With it on, the shortest side may shrink to exactly one pixel:
+  `1 / (2 * min(media_w, media_h))` - at that ratio `round(shorter * 1/(2*shorter))`
+  is 1, and one step further would round to 0.
+- **Maximum**: the longer displayed side is `DISPLAY_LIMIT`.
+
+A zoom step that clamps to the value it already had leaves the mode untouched:
+zooming out at Fit with clamping on stays `ZOOM_FIT`, not `ZOOM_CUSTOM`.
+
+## Rectangle
+
+```
+origin = (area_w/2 + pan_x - dw/2,  area_h/2 + pan_y - dh/2)
+rect   = [origin, origin + (dw, dh))
+```
+
+With `pan-beyond-edges` false the media rect never leaves the media area: the
+origin is clamped to `[min(0, area_w - dw), max(0, area_w - dw)]` (likewise for
+y), so a media bigger than the area always covers it and a smaller one stays
+inside it. The pan is clamped wherever it changes - a key press, a drag, a zoom
+step, a resize - so a press in the opposite direction moves the media at once.
+Bars at the sides are still display background when Fit does not fill the area.
+With the flag true the media may be dragged entirely out of view, and then nothing
+is drawn. The origin is then pinned to the range an `int` can hold
+(`[INT_MIN, INT_MAX - dw]`) so the reported rect stays well formed; the media is
+simply off screen.
+
+## Steps
+
+- **`+` / `-`** multiply the zoom by `(sn + sd) / sd` and `sd / (sn + sd)` where
+  `sn/sd` is `zoom-step`, keeping the media centre where it is.
+- **Wheel** does the same step anchored at the cursor: the media pixel under the
+  cursor is computed before and after the step (`new_dx = round((anchor - x0) *
+  new_zoom / old_zoom)`) and the pan is set so that pixel stays under the cursor.
+  A notch is `WHEEL_DELTA` units; a message carrying several notches (a fast
+  scroll) applies one step per notch, in one repaint.
+- **Pan delta** is `round(displayed_size * zoom-step)` per axis, minimum 1 pixel
+  and capped at `INT_MAX`, so a pan moves the same *fraction* of the media at
+  every zoom. Each key moves
+  one axis only. WASD steers the *view*: `A` looks further left, which slides the
+  media right. A drag instead moves the media with the pointer; the press takes mouse capture, so
+it keeps working while the pointer is outside the window.
+
+`transform_reset()` runs when a *different* file becomes the item: it restores the
+configured default zoom and clears the pan. A preview promoted to the full media
+keeps its view, as does a resize.
+
+## Tests
+
+T6.1 Fit/Fill are exact rationals · T6.2 100% is pixel-for-pixel · T6.3 two 15%
+steps are 529/400 and come back to 1/1 · T6.4 wheel zoom keeps the cursor's media
+pixel under the cursor · T6.5 Fit/Fill recompute on resize · T6.6 100% keeps the
+media's relative centre on resize · T6.7 pan clamping with and without
+`pan-beyond-edges` · T6.13 Fit leaves display-background bars · T6.14 zoom-out
+clamps at Fit · T6.15 the zoom floor renders one pixel · T6.16 the rails survive
+40 doublings · T6.17 the pan step follows the zoom · T6.19 the WASD keys pan the
+view in the direction of the key · T6.23 several wheel notches in one message are
+that many zoom steps · T6.28 a clamped drag stops at the area edge · T6.29 an
+anchored zoom keeps the media inside the area · T6.30 the pan step stays a positive
+`int` at the largest zoom · T6.31 the zoom percentage is exact and capped at
+`INT_MAX`.

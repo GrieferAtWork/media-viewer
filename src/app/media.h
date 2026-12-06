@@ -92,6 +92,15 @@ void media_display_rect(int* x0, int* y0, int* x1, int* y1);
    and 0 when the render fallback (the status text) should be used. */
 int media_composite(HDC dc, unsigned char* stage, int client_w, int media_bottom);
 
+/* The exact linear downsample that the composite deliberately left undone.
+   media_refine_range() reports the visible rect still outstanding (1 when there
+   is any); media_refine_row() computes one of its rows into `bits` and returns
+   how many cells it sampled. The cells of the visible rect are cached, so a pan
+   only samples the cells that were off-screen. */
+int  media_refine_range(int* x0, int* y0, int* x1, int* y1);
+int  media_refine_row(int y, unsigned char* bits, int bits_w);
+int  media_cell_cache_cells(void);   /* cells the refinement cache holds       */
+
 /* The "Open Externally" control: a real GDI button, shown only when the
    current item failed to decode. */
 HWND media_open_button(void);

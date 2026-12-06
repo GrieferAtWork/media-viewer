@@ -9,6 +9,8 @@
 #include <stdlib.h>
 #include "window.h"
 #include "media.h"
+#include "transform.h"
+#include "render.h"
 #include "stubs.h"
 
 /* ---------------------------------------------------------------- bindings */
@@ -74,15 +76,43 @@ void input_execute_command(Command cmd)
         case CMD_PREV:              media_go_prev(); break;
         case CMD_NEXT:              media_go_next(); break;
         case CMD_SHOW_IN_EXPLORER:  show_in_explorer(NULL);   break;
+        case CMD_ZOOM_CYCLE:
+            transform_cycle_mode();
+            ui_invalidate();
+            break;
+        case CMD_ZOOM_IN:
+            transform_zoom_in();
+            ui_invalidate();
+            break;
+        case CMD_ZOOM_OUT:
+            transform_zoom_out();
+            ui_invalidate();
+            break;
+        case CMD_PAN_LEFT:
+        case CMD_PAN_RIGHT:
+        case CMD_PAN_UP:
+        case CMD_PAN_DOWN: {
+            /* The keys steer the view: pressing A looks further left, which
+               slides the media to the right. Each key moves one axis only. */
+            int step_x, step_y;
+            transform_pan_delta(&step_x, &step_y);
+            switch (cmd) {
+                case CMD_PAN_LEFT:  transform_pan( step_x, 0); break;
+                case CMD_PAN_RIGHT: transform_pan(-step_x, 0); break;
+                case CMD_PAN_UP:    transform_pan(0,  step_y); break;
+                default:            transform_pan(0, -step_y); break;   /* CMD_PAN_DOWN */
+            }
+            ui_invalidate();
+            break;
+        }
         case CMD_OPEN_EXTERNALLY: {
             const char* path = media_current_path();
             if (path && path[0]) open_externally(path);
             break;
         }
         default:
-            /* Zoom, pan and play/pause are wired to the media engine once it
-               exists; the counter already proves the dispatch path works end to
-               end. */
+            /* Play/pause and seek belong to the clock, which arrives with the
+               animation and video phases. */
             break;
     }
 }
@@ -100,7 +130,18 @@ void input_handle_mouse_move(int x, int y)
     if (!g_button_down) return;
 
     if (x != g_drag_x0 || y != g_drag_y0) g_drag_active = 1;
-    if (g_drag_active) { g_drag_x1 = x; g_drag_y1 = y; }
+    if (g_drag_active) {
+        /* The media follows the pointer: every move shifts it by the distance
+           the pointer travelled. */
+        int dx = x - g_drag_x1;
+        int dy = y - g_drag_y1;
+        if (dx || dy) {
+            transform_pan(dx, dy);
+            ui_invalidate();
+        }
+        g_drag_x1 = x;
+        g_drag_y1 = y;
+    }
 }
 
 void input_handle_mouse_wheel(int x, int y, int delta)
@@ -108,6 +149,20 @@ void input_handle_mouse_wheel(int x, int y, int delta)
     g_cursor_x = x;
     g_cursor_y = y;
     g_wheel_accum += delta;
+
+    if (!delta || !media_has_pixels()) return;
+
+    /* A notch is WHEEL_DELTA units. Windows can deliver several notches in one
+       message, so each of them is applied as its own step: ten notches zoom by
+       ten steps, exactly like ten separate clicks. */
+    int notches = (delta > 0 ? delta : -delta) / WHEEL_DELTA;
+    if (notches < 1) notches = 1;
+
+    int dir = delta > 0 ? 1 : -1;
+    for (int i = 0; i < notches; ++i)
+        transform_zoom_about(x, y, dir);
+
+    ui_invalidate();
 }
 
 void input_handle_mouse_down(int x, int y)
@@ -132,6 +187,17 @@ void input_handle_mouse_up(int x, int y)
 
     g_button_down  = 0;
     g_drag_active  = 0;
+}
+
+/* The window lost mouse capture before the button came up: whatever drag was in
+   progress is over, so the media stops following the pointer. */
+void input_handle_capture_lost(void)
+{
+    if (!g_button_down) return;
+
+    if (g_drag_active) g_drag_count++;
+    g_button_down = 0;
+    g_drag_active = 0;
 }
 
 /* Double-click toggles fullscreen, exactly like F11 and the bar button. */
@@ -263,6 +329,7 @@ void input_pump(void)
     while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE)) {
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
+        render_refine();   /* the UI loop always gets a chance to finish a picture */
     }
 }
 
@@ -321,10 +388,27 @@ void ui_mouse_drag(int x0, int y0, int x1, int y1)
 {
     HWND hwnd = window_handle();
     if (!hwnd) return;
-    PostMessageW(hwnd, WM_LBUTTONDOWN, 0, MAKELONG(x0, y0));
-    PostMessageW(hwnd, WM_MOUSEMOVE,   0, MAKELONG((x0 + x1) / 2, (y0 + y1) / 2));
-    PostMessageW(hwnd, WM_MOUSEMOVE,   0, MAKELONG(x1, y1));
-    PostMessageW(hwnd, WM_LBUTTONUP,   0, MAKELONG(x1, y1));
+    ui_mouse_down(x0, y0);
+    PostMessageW(hwnd, WM_MOUSEMOVE, 0, MAKELONG((x0 + x1) / 2, (y0 + y1) / 2));
+    PostMessageW(hwnd, WM_MOUSEMOVE, 0, MAKELONG(x1, y1));
+    ui_mouse_up(x1, y1);
+}
+
+/* A press the caller releases later: lets a test hold the button while the
+   pointer wanders, which is exactly what a real drag does. */
+void ui_mouse_down(int x, int y)
+{
+    HWND hwnd = window_handle();
+    if (!hwnd) return;
+    PostMessageW(hwnd, WM_LBUTTONDOWN, 0, MAKELONG(x, y));
+    input_pump();
+}
+
+void ui_mouse_up(int x, int y)
+{
+    HWND hwnd = window_handle();
+    if (!hwnd) return;
+    PostMessageW(hwnd, WM_LBUTTONUP, 0, MAKELONG(x, y));
     input_pump();
 }
 

@@ -324,8 +324,40 @@ static void t4_8_alpha_survives_decode(void)
         }
         expect(opaque < 20, "every alpha sample is 255: the alpha channel was not read");
 
-        /* Compositing is opaque at this phase: the screen never shows the alpha. */
-        expect_screen_matches_image(f, im);
+        /* Alpha-aware compositing: over a solid media background a pixel with
+           alpha a shows (rgb*a + bg*(255-a) + 127)/255. */
+        config_set("media-background-mode", "solid");
+        config_set_colour("media-background", 200, 100, 50);
+        ui_invalidate();
+        frame_free(f);
+        f = frame_capture();
+
+        for (int i = 0; i < 8; ++i) {
+            int x = kProbe[i][0];
+            int y = kProbe[i][1];
+
+            int er, eg, eb, ea;
+            image_px(im, x, y, &er, &eg, &eb, &ea);
+
+            const Config* c = config();
+            int br = c->media_bg[0], bg = c->media_bg[1], bb = c->media_bg[2];
+            int inv = 255 - ea;
+            int sr = (er * ea + br * inv + 127) / 255;
+            int sg = (eg * ea + bg * inv + 127) / 255;
+            int sb = (eb * ea + bb * inv + 127) / 255;
+
+            int origin_x, origin_y, unused;
+            media_display_rect(&origin_x, &origin_y, &unused, &unused);
+
+            int r, g, b, a;
+            expect(frame_px(f, origin_x + x, origin_y + y, &r, &g, &b, &a),
+                   "screen pixel (%d,%d) is outside the capture", origin_x + x, origin_y + y);
+            expect(r == sr && g == sg && b == sb,
+                   "screen pixel (%d,%d) is %d,%d,%d; media pixel (%d,%d) with alpha %d "
+                   "blends to %d,%d,%d over %d,%d,%d",
+                   origin_x + x, origin_y + y, r, g, b, x, y, ea, sr, sg, sb, br, bg, bb);
+            expect(a == 255, "the composite is never transparent");
+        }
     }
 
     media_clear();

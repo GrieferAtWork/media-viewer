@@ -279,7 +279,8 @@ const char* selftest_media_dir(void) { init_paths(); return g_media_dir; }
 /* ---------------------------------------------------------------- scene helpers
    Shared by every UI test so a scene is always set up - and torn down - the
    same way. Both call ui_invalidate(), so the composite is up to date before
-   the frame is captured.
+   the frame is captured. The zoom is pinned to 100% by test_run_all, so a
+   probe can compare a screen pixel with the media pixel under it one for one.
 */
 Frame* test_open_scene(int w, int h)
 {
@@ -294,6 +295,7 @@ void test_close_scene(Frame* f)
 {
     frame_free(f);
     config_reset();
+    config_set("default-zoom", "100");   /* the harness zoom pin, see doc/harness.md */
     render_set_status_text("no media loaded");
     window_set_size_logical(config()->logical_w, config()->logical_h);
     ui_invalidate();
@@ -339,6 +341,12 @@ int test_run_all(int phase, const char* only_id)
     for (int i = 0; i < g_test_count; ++i) {
         if (phase >= 0 && g_tests[i].phase != phase) continue;
         if (only_id && strcmp(g_tests[i].id, only_id) != 0) continue;
+
+        /* Every test starts from the documented defaults. The zoom pin keeps
+           the composite 1:1, so pixel probes can compare screen pixels with
+           media pixels directly; the zoom and pan tests set their own mode. */
+        config_reset();
+        config_set("default-zoom", "100");
 
         int failures_before = g_failure_count;
         g_current_id = g_tests[i].id;

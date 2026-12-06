@@ -43,6 +43,9 @@ static int            g_pending     = 0;      /* a staged scene awaits commit */
 static long long      g_composite_count = 0;
 static long long      g_commit_count    = 0;
 static long long      g_blit_count      = 0;
+static long long      g_refine_rows     = 0;
+static long long      g_refine_cells    = 0;
+static long long      g_refine_aborts   = 0;
 
 static HFONT          g_font      = NULL;
 static int            g_font_size = 0;        /* device px the font was built for */
@@ -181,6 +184,7 @@ void render_init(void)
     if (!g_status) g_status = heap_strdup("no media loaded");
     render_stage();
     render_commit();
+    render_refine();
 }
 
 void render_shutdown(void)
@@ -195,6 +199,9 @@ void render_shutdown(void)
     g_composite_count = 0;
     g_commit_count    = 0;
     g_blit_count      = 0;
+    g_refine_rows     = 0;
+    g_refine_cells    = 0;
+    g_refine_aborts   = 0;
 }
 
 void render_resize(int w, int h)
@@ -318,6 +325,66 @@ void render_paint(HDC dc)
     g_blit_count++;
 }
 
+/* --------------------------------------------------------------------------
+   Progressive refinement of a linear downsample.
+
+   media_composite() paints the nearest sample when the configured kernel is the
+   linear downsample, because averaging thousands of source pixels per screen
+   pixel is far slower than the user is willing to wait for. The exact averages
+   are then produced one complete screen row at a time, in the stage buffer: the
+   window sees the fast picture until the pass is finished, and the finished
+   picture is published by a single render_commit(). Nothing is ever drawn
+   half-way on screen.
+
+   Before every row the pass asks whether UI input is waiting: if it is, the pass
+   stops, the message loop handles the input, and the next repaint resumes it with
+   the camera the user just moved. Cells the previous view already sampled are
+   reused, so a pan only costs the cells that were off-screen.
+   -------------------------------------------------------------------------- */
+
+int render_input_pending(void)
+{
+    MSG msg;
+    if (PeekMessageW(&msg, NULL, 0, (UINT)-1,
+                     PM_NOREMOVE | PM_QS_INPUT | PM_QS_PAINT |
+                     PM_QS_SENDMESSAGE | PM_QS_POSTMESSAGE))
+        return 1;
+    return 0;
+}
+
+void render_refine(void)
+{
+    int x0, y0, x1, y1;
+    if (!media_refine_range(&x0, &y0, &x1, &y1)) return;
+
+    /* The rows are addresses into the buffer the pass was composited into; a
+       resize can only have made that buffer shorter. */
+    if (y1 > g_buf_h) y1 = g_buf_h;
+
+    long long sampled = 0;
+
+    for (int y = y0; y < y1; ++y) {
+        if (render_input_pending()) {
+            g_refine_aborts++;
+            return;
+        }
+
+        int cells = media_refine_row(y, g_stage, g_buf_w);
+        if (cells) {
+            g_refine_rows++;
+            sampled += cells;
+        }
+    }
+
+    g_refine_cells += sampled;
+
+    /* Every cell of the picture is exact: publish it in one go. */
+    if (sampled) {
+        g_pending = 1;
+        render_commit();
+    }
+}
+
 void ui_invalidate(void)
 {
     HWND hwnd = window_handle();
@@ -329,6 +396,7 @@ void ui_invalidate(void)
 
     render_stage();
     render_commit();
+    render_refine();
 
     /* The composite paints the whole client area, so child controls need an
        explicit repaint to re-appear on top of it (they are clipped out of the
@@ -340,6 +408,9 @@ int render_composite_count(void) { return (int)g_composite_count; }
 int render_commit_count(void)    { return (int)g_commit_count; }
 int render_blit_count(void)      { return (int)g_blit_count; }
 int render_pending(void)         { return g_pending; }
+int render_refine_rows(void)     { return (int)g_refine_rows; }
+int render_refine_cells(void)    { return (int)g_refine_cells; }
+int render_refine_aborts(void)   { return (int)g_refine_aborts; }
 
 void render_buffer_size(int* w, int* h)
 {

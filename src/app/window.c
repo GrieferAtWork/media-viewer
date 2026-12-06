@@ -268,15 +268,28 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
 
         case WM_LBUTTONDOWN:
+            /* Capture keeps the whole press-move-release cycle in this window:
+               a pointer that wanders out of the client area still drags the
+               media, and a release outside the window still ends the drag. */
             input_handle_mouse_down(coord_x(lp), coord_y(lp));
+            SetCapture(hwnd);
             return 0;
 
         case WM_LBUTTONUP:
             input_handle_mouse_up(coord_x(lp), coord_y(lp));
+            if (GetCapture() == hwnd) ReleaseCapture();
             return 0;
 
         case WM_LBUTTONDBLCLK:
             input_handle_double_click(coord_x(lp), coord_y(lp));
+            return 0;
+
+        case WM_CAPTURECHANGED:
+            /* The system took the capture away (another window was clicked, a
+               control appeared): the drag is over, so the media stops following
+               the pointer. Re-capturing the mouse for this same window also
+               reports a change, which is not a loss. */
+            if (GetCapture() != hwnd) input_handle_capture_lost();
             return 0;
 
         case WM_DESTROY:
