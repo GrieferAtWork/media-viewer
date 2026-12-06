@@ -156,7 +156,7 @@ static const IconImage* icon_image(Command cmd, int size)
     HMODULE mod = GetModuleHandle(NULL);
     if (!mod) return NULL;
 
-    HRSRC group = FindResource(mod, MAKEINTRESOURCEW(g_icon_ids[cmd]), RT_GROUP_ICON);
+    HRSRC group = FindResource(mod, MAKEINTRESOURCE(g_icon_ids[cmd]), RT_GROUP_ICON);
     if (!group) return NULL;
 
     const unsigned char* dir = (const unsigned char*)LoadResource(mod, group);
