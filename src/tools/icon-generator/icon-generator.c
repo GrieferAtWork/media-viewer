@@ -13,8 +13,8 @@
      Without --sizes, command glyphs use the default ladder and the app icon its
      own up to 256 px. The command list mirrors the labels in src/app/ui_menu.c.
 
-     Every .ico is written together with a .png of the same stem: one cell per
-     embedded size, side by side on a checkerboard.
+     Every .ico is written together with a .png of the same stem: its largest
+     embedded size, centred on a checkerboard.
 */
 
 #include <stdio.h>
@@ -814,8 +814,8 @@ static bool write_ico(const char* path, const Glyph* g, const int* sizes, int ns
 }
 
 /* ---------------------------------------------------------------------------
-    PNG previews: each .ico gets a sibling .png with one cell per embedded size
-    on a checkerboard, so the glyphs can be inspected as plain images.
+    PNG previews: each .ico gets a sibling .png holding its largest embedded
+    size on a checkerboard, so the glyph can be inspected as a plain image.
     --------------------------------------------------------------------------- */
 
 #define PREVIEW_PAD 12   /* clear margin around every rendered cell */
@@ -847,28 +847,22 @@ static void blit_rgba(unsigned char* dst, int W, int ox, int oy,
     }
 }
 
+/* The preview PNG shows the biggest embedded size only. */
 static bool write_icon_png(const char* path, const Glyph* g, const int* sizes, int ns)
 {
-    int max = 0, W = 2 * PREVIEW_PAD, H = 2 * PREVIEW_PAD;
-    for (int k = 0; k < ns; ++k) {
-        if (sizes[k] > max) max = sizes[k];
-        W += sizes[k] + 2 * PREVIEW_PAD;
-        if (sizes[k] + 2 * PREVIEW_PAD > H) H = sizes[k] + 2 * PREVIEW_PAD;
-    }
+    int size = 0;
+    for (int k = 0; k < ns; ++k)
+        if (sizes[k] > size) size = sizes[k];
+
+    int W = size + 2 * PREVIEW_PAD, H = W;
 
     unsigned char* sheet = (unsigned char*)malloc((size_t)W * H * 4);
-    unsigned char* rgba  = (unsigned char*)malloc((size_t)max * max * 4);
+    unsigned char* rgba  = (unsigned char*)malloc((size_t)size * size * 4);
     if (!sheet || !rgba) { free(sheet); free(rgba); return false; }
 
     fill_checker(sheet, W, H);
-
-    int x = PREVIEW_PAD;
-    for (int k = 0; k < ns; ++k) {
-        int n = sizes[k];
-        render_glyph(g, n, rgba);
-        blit_rgba(sheet, W, x, (H - n) / 2, rgba, n);
-        x += n + 2 * PREVIEW_PAD;
-    }
+    render_glyph(g, size, rgba);
+    blit_rgba(sheet, W, PREVIEW_PAD, PREVIEW_PAD, rgba, size);
 
     bool ok = stbi_write_png(path, W, H, 4, sheet, W * 4);
     free(sheet); free(rgba);
