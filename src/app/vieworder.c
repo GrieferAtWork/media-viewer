@@ -10,11 +10,12 @@
 #include "config.h"
 #include "util.h"
 #include "stubs.h"
+#include "window.h"
 
 /* --------------------------------------------------------------------------
    One list of paths and one current position. Entries are heap strings owned
    by this module; the array grows as the enumeration appends entries and is
-   frozen once the enumeration is done.
+   closed once the enumeration is done.
 
    The UI thread reads the list, the view-order thread writes it. Every public
    entry point takes g_lock.
@@ -31,11 +32,12 @@ static VoEntry* g_entries;
 static int      g_count;
 static int      g_cap;
 static int      g_index;
-static bool     g_frozen;      /* the snapshot is closed: no entry is added */
-static bool     g_complete;    /* the enumeration finished                  */
+static bool     g_complete;    /* the enumeration is over: nothing is appended
+                                  after this                                  */
 static HANDLE   g_state_event; /* set whenever the list changes             */
 static HWND     g_origin_window;
 static HANDLE   g_thread;
+static char*    g_initial_path;  /* the file the viewer was launched with */
 
 static char**   g_source;        /* injected enumeration source (self-test) */
 static int      g_source_count;
@@ -89,7 +91,15 @@ bool vo_name_matches(const char* name)
 
 /* ------------------------------------------------------- the list and its cursor */
 
+/* The list changed: wake the blocked waits. */
 static void wake(void) { if (g_state_event) SetEvent(g_state_event); }
+
+/* Tell the UI thread to re-read the order, so the bar's Prev/Next reflect it. */
+static void nudge_ui(void)
+{
+    HWND hwnd = window_handle();
+    if (hwnd) PostMessageW(hwnd, WM_APP, (UINT_PTR)1, 0);
+}
 
 static HANDLE state_event(void)
 {
@@ -123,13 +133,12 @@ static void clear_locked(void)
     g_count = 0;
     g_cap   = 0;
     g_index = -1;
-    g_frozen = false;
     g_complete = false;
 }
 
 static int append_locked(const char* path)
 {
-    if (g_frozen || !path) return -1;
+    if (g_complete || !path) return -1;
 
     if (g_count == g_cap) {
         int new_cap = g_cap ? g_cap * 2 : 32;
@@ -147,6 +156,18 @@ static int append_locked(const char* path)
     g_entries[g_count].resolved = true;
     ++g_count;
     wake();
+
+    /* The cursor follows the launched file the moment it joins the order. */
+    bool cursor_moved = false;
+    if (g_initial_path && _stricmp(path, g_initial_path) == 0) {
+        g_index = g_count - 1;
+        cursor_moved = true;
+    }
+
+    /* Prev/Next only change when the new entry sits next to the cursor or the
+       cursor itself moved; every other append leaves the neighbours alone. */
+    if (cursor_moved || (g_index >= 0 && g_count - 1 == g_index + 1)) nudge_ui();
+
     return g_count - 1;
 }
 
@@ -175,6 +196,9 @@ int vo_seed(const char** paths, int count, const char* initial)
     for (int i = 0; i < count; ++i) append_locked(paths[i]);
     if (g_count == 0) { ReleaseSRWLockExclusive(&g_lock); return -1; }
 
+    /* A seeded list is a finished one. */
+    g_complete = true;
+
     g_index = 0;
     if (initial) {
         int at = find_locked(initial);
@@ -195,9 +219,9 @@ void vo_clear(void)
 void vo_freeze(void)
 {
     AcquireSRWLockExclusive(&g_lock);
-    g_frozen = true;
     g_complete = true;
     wake();
+    nudge_ui();            /* the ends can wrap now */
     ReleaseSRWLockExclusive(&g_lock);
 }
 
@@ -311,7 +335,7 @@ bool vo_wait_complete(int timeout_ms)
 {
     if (!wait_on(pred_complete, NULL, timeout_ms)) return false;
 
-    /* The snapshot is frozen; wait for the enumeration thread to return, so
+    /* The order is closed; wait for the enumeration thread to return too, so
        "complete" means it is over rather than merely finished appending. */
     AcquireSRWLockExclusive(&g_lock);
     HANDLE thread = g_thread;
@@ -346,8 +370,10 @@ static bool loop_enabled(void)
     return loop;
 }
 
-/* The index of the next entry `delta` steps away that is still there, or -1
-   when there is none. Entries the enumeration has not reached yet are skipped. */
+/* The index of the entry `delta` steps away that is still there, or -1 when
+   there is none: entries whose file has gone are stepped over. Stepping past
+   an end wraps onto the opposite end only once the order is complete - until
+   then the far end does not exist yet. */
 static int neighbour_locked(int delta)
 {
     if (g_count <= 1 || g_index < 0) return -1;
@@ -358,7 +384,7 @@ static int neighbour_locked(int delta)
     for (int step = 0; step < g_count; ++step) {
         int t = i + delta;
         if (t < 0 || t >= g_count) {
-            if (!loop) return -1;
+            if (!loop || !g_complete) return -1;
             /* One step past either end lands on the opposite end. */
             t = ((t % g_count) + g_count) % g_count;
         }
@@ -409,18 +435,13 @@ static void source_from_injection(const char* initial_path)
 {
     /* g_source is handed in before the thread starts and never changed after. */
     for (int i = 0; i < g_source_count; ++i) {
+        if (!window_handle()) break;          /* the app is closing */
         const char* path = g_source[i];
         if (!path) continue;
-        if (_stricmp(path, initial_path) == 0 || vo_name_matches(path_basename(path))) {
+        if (_stricmp(path, initial_path) == 0 || vo_name_matches(path_basename(path)))
             vo_append(path);
-            /* The cursor follows the launched file as soon as it is in the list. */
-            if (_stricmp(path, initial_path) == 0) vo_set_index(vo_count() - 1);
-        }
     }
-    if (vo_find(initial_path) < 0) {
-        vo_append(initial_path);
-        vo_set_index(vo_count() - 1);
-    }
+    if (window_handle() && vo_find(initial_path) < 0) vo_append(initial_path);
 }
 
 typedef struct VoJob {
@@ -441,16 +462,18 @@ static DWORD WINAPI view_order_thread(void* arg)
         /* No live shell in the self-test: the order is the injected source, and
            with no source injected the file lives alone. */
         if (g_source_count > 0) source_from_injection(initial_path);
-    } else if (CoInitializeEx(NULL, COINIT_APARTMENTTHREADED) == S_OK) {
+    } else if (window_handle() &&
+               CoInitializeEx(NULL, COINIT_APARTMENTTHREADED) == S_OK) {
         vo_explorer_order(initial_path, job->foreground);
         CoUninitialize();
     }
 
-    /* No Explorer context at all: the file lives alone. */
-    if (vo_count() == 0) vo_append(initial_path);
+    /* A window that is already gone means the app is closing: the order stays
+       as far as it got. */
+    if (window_handle() && vo_count() == 0) vo_append(initial_path);
 
     int at = vo_find(initial_path);
-    vo_set_index(at >= 0 ? at : 0);
+    if (window_handle() && at >= 0) vo_set_index(at);
     vo_freeze();
 
     free(initial_path);
@@ -471,9 +494,14 @@ bool vo_start(const char* initial_path, HWND foreground_window)
     state_event();
     VoJob* job = (VoJob*)heap_alloc_zero(sizeof(VoJob));
     if (!job) return false;
-    job->path      = heap_strdup(initial_path);
+    job->path       = heap_strdup(initial_path);
     job->foreground = foreground_window;
     if (!job->path) { free(job); return false; }
+
+    AcquireSRWLockExclusive(&g_lock);
+    free(g_initial_path);
+    g_initial_path = heap_strdup(initial_path);
+    ReleaseSRWLockExclusive(&g_lock);
 
     HANDLE thread = CreateThread(NULL, 0, view_order_thread, job, 0, NULL);
     if (!thread) {
@@ -534,6 +562,8 @@ void vo_shutdown(void)
     AcquireSRWLockExclusive(&g_lock);
     clear_locked();
     g_origin_window = NULL;
+    free(g_initial_path);
+    g_initial_path = NULL;
     for (int i = 0; i < g_source_count; ++i) free(g_source[i]);
     free(g_source);
     g_source = NULL;

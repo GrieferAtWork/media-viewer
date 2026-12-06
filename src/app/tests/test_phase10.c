@@ -21,7 +21,7 @@
 /* --------------------------------------------------------------------------
    Phase 10: the view order Explorer shows.
 
-   The order is filled in entry by entry and frozen when the enumeration is
+   The order is filled in entry by entry and closed when the enumeration is
    done. In the self-test the enumeration walks an injected list instead of a
    live Explorer view, so every assertion is deterministic.
    -------------------------------------------------------------------------- */
@@ -58,7 +58,8 @@ static void t10_1_pattern_filter(void)
 /* --------------------------------------------------------------- T10.2 */
 
 /* Entries arrive one at a time, and Prev/Next answer for the entries that are
-   there: a list of one has no neighbour, an index past the end is not resolved. */
+   there: a list of one has no neighbour, an index past the end is not resolved,
+   and an end only wraps once the order is complete. */
 static void t10_2_lazy_growth(void)
 {
     p10_write_order_files();
@@ -81,13 +82,17 @@ static void t10_2_lazy_growth(void)
     expect(!ui_bar_control_enabled(SLOT_NEXT), "Next is enabled with only one entry");
 
     expect(vo_append(txt) == 1, "the second entry was not appended");
-    expect(vo_has_next() && vo_has_prev(), "two entries have no neighbour");
+    expect(vo_has_next(), "the entry after the cursor is not a neighbour");
+    expect(!vo_has_prev(), "an incomplete order wraps onto its end");
     expect(vo_is_resolved(1), "an appended entry is not resolved");
     expect(!vo_is_resolved(2), "an index past the end reports as resolved");
     expect(!vo_wait_resolved(2, 0), "an index past the end became resolved");
     ui_invalidate();
-    expect(ui_bar_control_enabled(SLOT_NEXT) && ui_bar_control_enabled(SLOT_PREV),
-           "the bar's controls are disabled while neighbours exist");
+    expect(ui_bar_control_enabled(SLOT_NEXT) && !ui_bar_control_enabled(SLOT_PREV),
+           "the bar's controls do not match the neighbours");
+
+    vo_freeze();
+    expect(vo_has_prev(), "the first entry has no wrapped neighbour when complete");
 
     vo_shutdown();
     config_reset();
@@ -97,8 +102,8 @@ static void t10_2_lazy_growth(void)
 /* --------------------------------------------------------------- T10.3 */
 
 /* The enumeration runs on its own thread, filters by the pattern, and once it
-   is complete the order is frozen. */
-static void t10_3_frozen_snapshot(void)
+   is complete the order is closed. */
+static void t10_3_closed_order(void)
 {
     p10_write_order_files();
     config_set("view-order-pattern", "*.png;*.txt");
@@ -122,8 +127,8 @@ static void t10_3_frozen_snapshot(void)
     expect(vo_find(txt) == 1, "the second admitted file is missing");
     expect(vo_find(exe) < 0, "a filtered file joined the order");
 
-    expect(vo_append(exe) < 0, "a frozen order accepted an entry");
-    expect(vo_count() == count, "the frozen order changed");
+    expect(vo_append(exe) < 0, "a closed order accepted an entry");
+    expect(vo_count() == count, "the closed order changed");
 
     vo_shutdown();
     config_reset();
@@ -282,14 +287,96 @@ static void t10_7_thread_exits(void)
     free(a);
 }
 
+/* --------------------------------------------------------------- T10.9 */
+
+/* Neighbours show up as the order grows: the launched file's own neighbour is
+   enough for Prev/Next, and only the wrapped ends wait for the whole order. */
+static void t10_9_neighbours_while_growing(void)
+{
+    char* a = fixture_path("grow-a.png");
+    char* b = fixture_path("grow-b.png");   /* the launched file */
+    char* c = fixture_path("grow-c.png");
+    fixture_write_png("grow-a.png", 8, 8, 61);
+    fixture_write_png("grow-b.png", 8, 8, 62);
+    fixture_write_png("grow-c.png", 8, 8, 63);
+
+    config_set("control-bar-visibility", "always");
+
+    vo_rebuild_start();
+    vo_append(a);
+    vo_append(b);
+    vo_set_index(1);
+
+    expect(vo_has_prev(), "the file before the launched one is not a neighbour");
+    expect(!vo_has_next(), "the newest entry reports a next neighbour");
+    ui_invalidate();
+    expect(ui_bar_control_enabled(SLOT_PREV) && !ui_bar_control_enabled(SLOT_NEXT),
+           "the bar does not match the growing order");
+
+    vo_append(c);
+    expect(vo_has_next(), "the entry after the newest one is not a neighbour");
+
+    /* The ends: the first entry has no previous neighbour until the far end
+       of the order is known. */
+    vo_set_index(0);
+    expect(!vo_has_prev(), "the first entry steps back before the order is done");
+    vo_freeze();
+    expect(vo_has_prev(), "the first entry does not wrap once the order is complete");
+
+    vo_set_index(2);
+    expect(vo_has_next(), "the last entry does not wrap once the order is complete");
+
+    config_set("loop-vieworder", "false");
+    vo_set_index(0);
+    expect(!vo_has_prev(), "looping off still wraps to the end");
+    vo_set_index(2);
+    expect(!vo_has_next(), "looping off still wraps to the start");
+
+    vo_shutdown();
+    config_reset();
+    free(a); free(b); free(c);
+}
+
+/* --------------------------------------------------------------- T10.10 */
+
+/* With the window gone there is nothing to fill an order for: the walk through
+   Explorer's windows and item lists stops at once. */
+static void t10_10_close_stops_enumeration(void)
+{
+    const char* source[64];
+    for (int i = 0; i < 64; ++i) source[i] = heap_format("close-%d.png", i);
+    vo_set_test_source(source, 64);
+    for (int i = 0; i < 64; ++i) free((void*)source[i]);
+
+    char* a = fixture_path("close-0.png");
+    fixture_write_png("close-0.png", 8, 8, 71);
+
+    window_close();
+    expect(window_handle() == NULL, "the window did not close");
+
+    expect(vo_start(a, NULL), "the view-order thread did not start");
+    expect(vo_wait_complete(1000), "the enumeration did not finish");
+    expect(vo_count() == 0, "the order was filled after the window was gone");
+    expect(vo_thread_exited(), "the enumeration thread is still running");
+
+    expect(window_create(), "the harness could not open a new window: %s",
+           util_last_error());
+    media_clear();
+
+    vo_shutdown();
+    free(a);
+}
+
 const Test phase10_tests[] = {
     { "T10.1", "view-order pattern filters names",            t10_1_pattern_filter },
     { "T10.2", "the order grows entry by entry",              t10_2_lazy_growth },
-    { "T10.3", "the snapshot is frozen when complete",        t10_3_frozen_snapshot },
+    { "T10.3", "the order closes when it is complete",       t10_3_closed_order },
     { "T10.4", "a deleted sibling is skipped",                t10_4_gone_sibling },
     { "T10.5", "loop on/off at the ends of the order",        t10_5_loop_config },
     { "T10.6", "show in explorer names the file",             t10_6_show_in_explorer },
     { "T10.7", "the enumeration thread exits",                t10_7_thread_exits },
     { "T10.8", "the launched file is always in the order",    t10_8_filtered_initial_file },
+    { "T10.9", "neighbours appear while the order grows",     t10_9_neighbours_while_growing },
+    { "T10.10","a closed window stops the enumeration",       t10_10_close_stops_enumeration },
     { NULL, NULL, NULL }
 };

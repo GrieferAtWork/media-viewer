@@ -12,6 +12,7 @@
 
 #include "vieworder.h"
 #include "util.h"
+#include "window.h"
 
 /* --------------------------------------------------------------------------
    The order Explorer shows is the view's own item list, read with
@@ -29,6 +30,13 @@
 
 /* Every IDList array is read in view order. */
 #define VIEW_FLAGS(f) ((UINT)(f) | (SVGIO_FLAG_VIEWORDER))
+
+/* The enumeration stops as soon as the viewer's window is gone: closing the
+   app ends the walk through Explorer's windows and item lists. */
+static bool viewer_window_gone(void)
+{
+    return window_handle() == NULL;
+}
 
 /* One Explorer window: its shell browser, its active view and its window.
    Always created and released in the same scope, so only one context is
@@ -208,6 +216,7 @@ static bool cida_contains(LPIDA cida, SIZE_T bytes, PCIDLIST_ABSOLUTE target)
     PCIDLIST_ABSOLUTE folder = cida_pidl(cida, 0);
 
     for (UINT i = 1; i <= cida->cidl; ++i) {
+        if (viewer_window_gone()) return false;
         if (cida->aoffset[i] + 4 > bytes) break;         /* truncated array */
         if (item_is_target(folder, cida_pidl(cida, i), target)) return true;
     }
@@ -236,6 +245,8 @@ static bool find_window(IShellWindows* windows, HWND only_hwnd,
     windows->lpVtbl->get_Count(windows, &total);
 
     for (long i = 0; i < total; ++i) {
+        if (viewer_window_gone()) return false;
+
         WinCtx ctx;
         if (!make_context(windows, i, &ctx)) continue;
 
@@ -352,6 +363,8 @@ static bool publish_view_order(const WinCtx* ctx, PCIDLIST_ABSOLUTE target)
     bool appended = false;
 
     for (UINT i = 1; i <= cida->cidl; ++i) {
+        if (viewer_window_gone()) break;
+
         SIZE_T off = cida->aoffset[i];
         if (off + 4 > bytes) break;                     /* truncated array */
 

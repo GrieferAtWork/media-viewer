@@ -2,20 +2,20 @@
 `src/app/vieworder_explorer.c`)
 
 The ordered list of files the viewer walks through, plus one current position.
-The list is filled entry by entry and frozen once the enumeration is done.
+The list is filled entry by entry and closed once the enumeration is done.
 
 ## State and API
 
 | entry point | behaviour |
 |---|---|
-| `vo_seed(paths, count, initial)` | replaces the list with heap copies of `paths`; the cursor lands on `initial` (or index 0 when it is not in the list); returns that index, -1 on failure |
+| `vo_seed(paths, count, initial)` | replaces the list with heap copies of `paths` and marks it complete; the cursor lands on `initial` (or index 0 when it is not in the list); returns that index, -1 on failure |
 | `vo_rebuild_start()` | empties the list for a fresh enumeration |
-| `vo_append(path)` | adds one entry at the end, marked resolved; -1 when the snapshot is frozen or the allocation failed |
-| `vo_freeze()` | closes the snapshot: no entry is added afterwards, the order is complete |
+| `vo_append(path)` | adds one entry at the end, marked resolved; -1 when the order is complete or the allocation failed |
+| `vo_freeze()` | closes the order: no entry is added afterwards |
 | `vo_count` / `vo_index` / `vo_current_path()` / `vo_find(path)` / `vo_set_index(i)` | list and cursor |
 | `vo_is_resolved(i)` | entry `i` exists, was handed over by the enumeration and its file is still present |
 | `vo_wait_resolved(i, ms)` / `vo_wait_complete(ms)` | block on the order's event until the condition holds; no polling |
-| `vo_has_prev` / `vo_has_next` | true when a *resolved* neighbour exists. With **loop view-order** on, the ends wrap onto the opposite end. A list of one file has no neighbour: both are false whatever the config says |
+| `vo_has_prev` / `vo_has_next` | true when a *resolved* neighbour exists in that direction. A list of one file has no neighbour. The ends wrap onto the opposite end only when **loop view-order** is on **and** the order is complete |
 | `vo_move(delta)` | advances by `delta`, stepping over entries whose file is gone (they are marked unresolved); returns the new path, NULL when there is no step to take |
 | `vo_clear` / `vo_shutdown` | release the list, cursor becomes -1 |
 
@@ -23,7 +23,11 @@ Wrapping is one step past either end onto the opposite end. Entries are heap
 strings owned by the module; callers keep their own copies.
 
 The cursor follows the launched file as soon as it enters the list, so
-navigation is possible while the enumeration is still running.
+navigation is possible while the enumeration is still running: Prev works as
+soon as an entry before it exists, Next as soon as one after it is appended.
+The wrapped end of an unfinished order has no neighbour - the far end is not
+known yet. Each change posts a `WM_APP` to the window, so the control bar
+re-reads the order as it grows.
 
 ## Filtering
 
@@ -57,6 +61,8 @@ The order is the view's own item list, read with `SVGIO_FLAG_VIEWORDER` through
 
 Each entry passes `vo_name_matches(path_basename(path))`; the launched file is
 appended whatever its name. With no Explorer context the file stands alone.
+Every loop over Explorer windows and over an IDList array stops when
+`window_handle()` is NULL: closing the app ends the enumeration.
 
 `vo_set_origin(view_window)` remembers only the window: a view may be a virtual
 folder with no path. `vo_explorer_select(window, file)` re-resolves that window

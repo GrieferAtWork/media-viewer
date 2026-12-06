@@ -15,20 +15,20 @@
    the media module queues the decode.
 
    The order is built lazily: the enumeration thread appends entries as it
-   discovers them and freezes the list when it is done. A frozen list never
-   changes again.
+   discovers them and closes the list when it is done. A closed list never
+   changes again, and only a closed list has ends that wrap.
 
    | state          | meaning                                             |
    |----------------|-------------------------------------------------|
    | vo_index() >= 0| the order is populated                          |
-   | vo_has_prev()  | there is a live item before the current one     |
-   | vo_has_next()  | there is a live item after the current one      |
-   | vo_is_complete | the enumeration finished; the list is frozen    |
+   | vo_has_prev()  | a live entry sits before the current one        |
+   | vo_has_next()  | a live entry sits after the current one         |
+   | vo_is_complete | the enumeration finished; nothing is appended   |
    -------------------------------------------------------------------------- */
 
 /* Replace the order with `paths[0..count-1]` and point at `initial` (the first
-   entry when it is absent). Returns the index of the current item, -1 on an
-   empty list or an allocation failure. */
+   entry when it is absent); a seeded list is a complete one. Returns the index
+   of the current item, -1 on an empty list or an allocation failure. */
 int vo_seed(const char** paths, int count, const char* initial);
 
 /* true when a file name passes the view-order filter: the ';' separated
@@ -38,7 +38,7 @@ int vo_seed(const char** paths, int count, const char* initial);
 bool vo_name_matches(const char* name);
 
 /* Append one path to the end of the order. Returns its index, or -1 when the
-   snapshot is frozen or the allocation failed. */
+   order is complete or the allocation failed. */
 int vo_append(const char* path);
 
 int  vo_count(void);
@@ -46,7 +46,7 @@ bool vo_is_resolved(int index);        /* the entry exists and its file was seen
 bool vo_wait_resolved(int index, int timeout_ms);
 bool vo_is_complete(void);
 bool vo_wait_complete(int timeout_ms);
-void vo_freeze(void);                  /* close the snapshot: no more appends   */
+void vo_freeze(void);                  /* close the order: no more appends       */
 
 /* Empty the list so an enumeration can fill it in. */
 void vo_rebuild_start(void);
@@ -78,10 +78,11 @@ bool        vo_set_index(int i);            /* true when i is a valid position  
 bool        vo_has_prev(void);
 bool        vo_has_next(void);
 
-/* Move by `delta` honouring the "loop view order" config. Returns the path the
-   current item became, or NULL when the move is not possible - a list of one
-   file has no neighbour, so wrapping onto itself is not a move. An entry whose
-   file is gone is stepped over. */
+/* Move by `delta` honouring the "loop view order" config: with looping on the
+   ends wrap onto the opposite end, but only once the order is complete. Returns
+   the path the current item became, or NULL when the move is not possible - a
+   list of one file has no neighbour, so wrapping onto itself is not a move. An
+   entry whose file is gone is stepped over. */
 const char* vo_move(int delta);
 
 void vo_shutdown(void);
