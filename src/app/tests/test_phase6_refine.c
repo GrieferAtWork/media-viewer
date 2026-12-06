@@ -439,7 +439,7 @@ static void t6_32_empty_area_cancels_refinement(void)
 
     /* A client no taller than the band has no media area at all: the queued rows
        belong to a buffer that no longer contains them. */
-    int band = ui_bar_band_height(400);
+    int band = ui_bar_band_height(window_bar(), 400);
     window_set_size(400, band);
     ui_invalidate();
     test_input_pump();

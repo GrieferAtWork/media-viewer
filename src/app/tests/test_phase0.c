@@ -179,7 +179,7 @@ static void t0_2_window_and_capture(void)
     expect_region_is(f, 0, 0, 0, 0, c->display_bg[0], c->display_bg[1],
                      c->display_bg[2], 255, "display background");
 
-    int bar_h = ui_bar_height();
+    int bar_h = ui_bar_height(window_bar());
     expect(bar_h == dpi_scale(c->bar_height, (UINT)dpi),
           "the bar is %d device pixels tall; config says %d logical at %d dpi",
           bar_h, c->bar_height, dpi);
@@ -233,7 +233,7 @@ static void t0_3_config_seam(void)
     if (f) {
         expect_region_is(f, 0, 0, 0, 0, 0x12, 0x34, 0x56, 255,
                          "display background after a config change");
-        int bar_top = h - ui_bar_height();
+        int bar_top = h - ui_bar_height(window_bar());
         expect_region_is(f, w - 40, bar_top + 2, w - 10, h - 1,
                          0xFE, 0xDC, 0xBA, 255, "bar colour after a config change");
         test_frame_free(f);
@@ -244,7 +244,7 @@ static void t0_3_config_seam(void)
     ui_invalidate();
     f = test_frame_capture();
     if (f) {
-        int bar_h = ui_bar_height();
+        int bar_h = ui_bar_height(window_bar());
         expect(bar_h == dpi_scale(80, dpi),
                "bar height did not follow the config (%d px, expected %d)",
                bar_h, dpi_scale(80, dpi));
@@ -281,7 +281,7 @@ static void t0_3_config_seam(void)
 
     test_config_set_bool("fullscreen-hides-bar", false);
     window_set_fullscreen(true);
-    expect(ui_bar_is_visible(),
+    expect(ui_bar_is_visible(window_bar()),
            "the bar stayed hidden in fullscreen although hiding is disabled");
     window_set_fullscreen(false);
 }
@@ -447,7 +447,7 @@ static void t0_6_time_budget(void)
 
 static void t0_7_input_injection(void)
 {
-    expect(ui_bar_control(SLOT_FULLSCREEN) != NULL,
+    expect(ui_bar_control(window_bar(), SLOT_FULLSCREEN) != NULL,
            "the 'fullscreen' control is not registered with the input layer");
     expect(!test_ui_click_button(NULL),
            "clicking a control that does not exist did not fail cleanly");
@@ -479,7 +479,7 @@ static void t0_7_input_injection(void)
 
     /* Clicking the button dispatches its command. */
     int fullscreen_before = test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
-    expect(test_ui_click_button(ui_bar_control(SLOT_FULLSCREEN)), "BM_CLICK on 'fullscreen' failed");
+    expect(test_ui_click_button(ui_bar_control(window_bar(), SLOT_FULLSCREEN)), "BM_CLICK on 'fullscreen' failed");
     expect(test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == fullscreen_before + 1,
            "clicking the button did not dispatch CMD_TOGGLE_FULLSCREEN");
     expect(window_is_fullscreen(), "the window did not enter fullscreen");
@@ -490,7 +490,7 @@ static void t0_7_input_injection(void)
     window_get_client_size(&w, &h);
     expect(w == mw && h == mh, "fullscreen client is %dx%d, the monitor is %dx%d",
            w, h, mw, mh);
-    expect(!ui_bar_is_visible(), "the control bar is still visible in fullscreen");
+    expect(!ui_bar_is_visible(window_bar()), "the control bar is still visible in fullscreen");
 
     Frame* f = test_frame_capture();
     if (f) {
@@ -504,7 +504,7 @@ static void t0_7_input_injection(void)
     /* Leaving fullscreen restores the bar the user had before entering it. */
     test_ui_send_key(VK_ESCAPE);
     expect(!window_is_fullscreen(), "ESC did not leave fullscreen");
-    expect(ui_bar_is_visible(), "the bar did not reappear after fullscreen");
+    expect(ui_bar_is_visible(window_bar()), "the bar did not reappear after fullscreen");
     window_get_client_size(&w, &h);
     expect(w == dpi_scale(config()->logical_w, window_dpi()) &&
            h == dpi_scale(config()->logical_h, window_dpi()),

@@ -56,7 +56,7 @@ static void t7_11_menu_items(void)
 
     Frame* still = test_scene("seed8.png", 400, 300);
     test_frame_free(still);
-    test_ui_bar_media_has_audio(false);
+    test_ui_bar_media_has_audio(window_bar(), false);
     int items = test_ui_menu_item_count(window_menu());
     expect(items == always_n,
            "a still image without audio has %d menu entries, expected %d",
@@ -78,7 +78,7 @@ static void t7_11_menu_items(void)
        three volume entries. */
     Frame* animated = test_scene("anim4.gif", 400, 300);
     test_frame_free(animated);
-    test_ui_bar_media_has_audio(true);
+    test_ui_bar_media_has_audio(window_bar(), true);
     items = test_ui_menu_item_count(window_menu());
     expect(items == always_n + gated_n,
            "with animation and audio the menu has %d entries, expected %d",
@@ -118,7 +118,7 @@ static void t7_11_menu_items(void)
         expect(p7_menu_index_of(cmd) == i, "command %d is on the menu twice", cmd);
     }
 
-    test_ui_bar_media_has_audio(false);
+    test_ui_bar_media_has_audio(window_bar(), false);
     test_close_scene(NULL);
 }
 
@@ -131,7 +131,7 @@ static void t7_27_menu_volume_actions(void)
     p7_bar_always();
     Frame* f = test_scene("seed8.png", 800, 300);
 
-    test_ui_bar_media_has_audio(true);
+    test_ui_bar_media_has_audio(window_bar(), true);
     ui_invalidate();
 
     int up   = p7_menu_index_of(CMD_VOLUME_UP);
@@ -140,43 +140,43 @@ static void t7_27_menu_volume_actions(void)
     expect(up >= 0 && down >= 0 && mute >= 0, "the menu is missing a volume entry");
 
     int before = test_input_command_exec_count(CMD_VOLUME_UP);
-    ui_bar_set_volume(40);
+    ui_bar_set_volume(window_bar(), 40);
 
     test_ui_menu_invoke(window_menu(), up);                     /* 40 -> 50 */
-    expect(ui_bar_volume() == 50, "Volume up from 40 gave %d", ui_bar_volume());
+    expect(ui_bar_volume(window_bar()) == 50, "Volume up from 40 gave %d", ui_bar_volume(window_bar()));
     expect(test_input_command_exec_count(CMD_VOLUME_UP) == before + 1,
            "the Volume up entry did not dispatch its command");
 
     test_ui_menu_invoke(window_menu(), down);                   /* 50 -> 40 */
     test_ui_menu_invoke(window_menu(), down);                   /* 40 -> 30 */
-    expect(ui_bar_volume() == 30, "two Volume down steps from 50 gave %d",
-           ui_bar_volume());
+    expect(ui_bar_volume(window_bar()) == 30, "two Volume down steps from 50 gave %d",
+           ui_bar_volume(window_bar()));
 
     /* Steps stop at the top of the range instead of overshooting it. */
     for (int i = 0; i < 12; ++i) test_ui_menu_invoke(window_menu(), up);
-    expect(ui_bar_volume() == 100, "Volume up ended at %d, not 100", ui_bar_volume());
+    expect(ui_bar_volume(window_bar()) == 100, "Volume up ended at %d, not 100", ui_bar_volume(window_bar()));
 
     test_ui_menu_invoke(window_menu(), mute);
-    expect(test_ui_bar_volume_muted(), "the mute entry did not mute");
-    expect(ui_bar_effective_volume() == 0, "mute left the effective volume at %d",
-           ui_bar_effective_volume());
-    expect(ui_bar_volume() == 100, "mute moved the slider to %d", ui_bar_volume());
+    expect(test_ui_bar_volume_muted(window_bar()), "the mute entry did not mute");
+    expect(ui_bar_effective_volume(window_bar()) == 0, "mute left the effective volume at %d",
+           ui_bar_effective_volume(window_bar()));
+    expect(ui_bar_volume(window_bar()) == 100, "mute moved the slider to %d", ui_bar_volume(window_bar()));
 
     /* Adjusting the level while muted lifts the override. */
-    ui_bar_set_volume(40);
-    expect(!test_ui_bar_volume_muted(), "a level change left the media muted");
-    expect(ui_bar_effective_volume() == 40, "the new level reads %d",
-           ui_bar_effective_volume());
+    ui_bar_set_volume(window_bar(), 40);
+    expect(!test_ui_bar_volume_muted(window_bar()), "a level change left the media muted");
+    expect(ui_bar_effective_volume(window_bar()) == 40, "the new level reads %d",
+           ui_bar_effective_volume(window_bar()));
 
     test_ui_menu_invoke(window_menu(), mute);                       /* muted again, level 40 kept */
-    expect(ui_bar_effective_volume() == 0, "the second mute gave %d",
-           ui_bar_effective_volume());
+    expect(ui_bar_effective_volume(window_bar()) == 0, "the second mute gave %d",
+           ui_bar_effective_volume(window_bar()));
     test_ui_menu_invoke(window_menu(), mute);                       /* the level comes back */
-    expect(!test_ui_bar_volume_muted(), "the second mute did not unmute");
-    expect(ui_bar_effective_volume() == 40, "unmute gave %d", ui_bar_effective_volume());
+    expect(!test_ui_bar_volume_muted(window_bar()), "the second mute did not unmute");
+    expect(ui_bar_effective_volume(window_bar()) == 40, "unmute gave %d", ui_bar_effective_volume(window_bar()));
 
     /* The track bar's own thumb follows the bar's model. */
-    HWND vol = ui_bar_control(SLOT_VOLUME);
+    HWND vol = ui_bar_control(window_bar(), SLOT_VOLUME);
     expect(vol != NULL, "the volume control is gone");
     expect((int)SendMessageW(vol, TBM_GETPOS, 0, 0) == 40,
            "the volume control reports a thumb at %d",
@@ -315,7 +315,7 @@ static void t7_47_menu_entries_need_viewable_media(void)
         expect(test_ui_menu_invoke(window_menu(), at), "the entry \"%s\" could not be invoked",
                test_ui_menu_item_text(window_menu(), at));
     }
-    expect(test_ui_bar_control_enabled(SLOT_ZOOMFIT), "the zoom button is disabled with media loaded");
+    expect(test_ui_bar_control_enabled(window_bar(), SLOT_ZOOMFIT), "the zoom button is disabled with media loaded");
 
     test_media_clear(render_media());
     ui_invalidate();
@@ -333,11 +333,11 @@ static void t7_47_menu_entries_need_viewable_media(void)
                test_input_command_exec_count(cmds[i]) - ran);
     }
 
-    expect(test_ui_bar_control_shown(SLOT_ZOOMFIT), "the zoom button vanished with no media loaded");
-    expect(!test_ui_bar_control_enabled(SLOT_ZOOMFIT), "the zoom button is enabled with no media loaded");
-    expect(ui_bar_command_for_id(UI_BAR_CONTROL_ID(SLOT_ZOOMIN)) == CMD_NONE,
+    expect(test_ui_bar_control_shown(window_bar(), SLOT_ZOOMFIT), "the zoom button vanished with no media loaded");
+    expect(!test_ui_bar_control_enabled(window_bar(), SLOT_ZOOMFIT), "the zoom button is enabled with no media loaded");
+    expect(ui_bar_command_for_id(window_bar(), UI_BAR_CONTROL_ID(SLOT_ZOOMIN)) == CMD_NONE,
            "the disabled zoom-in control carries command %d",
-           ui_bar_command_for_id(UI_BAR_CONTROL_ID(SLOT_ZOOMIN)));
+           ui_bar_command_for_id(window_bar(), UI_BAR_CONTROL_ID(SLOT_ZOOMIN)));
 
     render_load(a);
     expect(test_media_wait_loaded(render_media(), 2000), "the reload never finished");
@@ -348,7 +348,7 @@ static void t7_47_menu_entries_need_viewable_media(void)
         expect(test_ui_menu_item_enabled(window_menu(), at), "the entry \"%s\" stayed greyed after the reload",
                test_ui_menu_item_text(window_menu(), at));
     }
-    expect(test_ui_bar_control_enabled(SLOT_ZOOMFIT), "the zoom button stayed disabled after the reload");
+    expect(test_ui_bar_control_enabled(window_bar(), SLOT_ZOOMFIT), "the zoom button stayed disabled after the reload");
 
     /* A file whose decode failed: its error text stands in place of the media. */
     char* bad = fixture_path("truncated.png");
@@ -377,7 +377,7 @@ static void t7_47_menu_entries_need_viewable_media(void)
                test_input_command_exec_count(cmd) - ran);
     }
 
-    expect(!test_ui_bar_control_enabled(SLOT_ZOOMFIT), "the zoom button is live for a failed load");
+    expect(!test_ui_bar_control_enabled(window_bar(), SLOT_ZOOMFIT), "the zoom button is live for a failed load");
     expect(test_media_open_button(media_overlay(render_media())) && IsWindowEnabled(test_media_open_button(media_overlay(render_media()))),
            "the error view's Open Externally control is unusable");
 
@@ -491,41 +491,41 @@ static void t7_53_mute_is_a_soft_override(void)
 {
     p7_bar_always();
     Frame* f = test_scene("seed8.png", 800, 300);
-    test_ui_bar_media_has_audio(true);
+    test_ui_bar_media_has_audio(window_bar(), true);
     ui_invalidate();
 
-    ui_bar_set_volume(60);
-    expect(!test_ui_bar_volume_muted(), "the media starts muted");
-    expect(ui_bar_effective_volume() == 60, "unmuted, the volume is %d",
-           ui_bar_effective_volume());
+    ui_bar_set_volume(window_bar(), 60);
+    expect(!test_ui_bar_volume_muted(window_bar()), "the media starts muted");
+    expect(ui_bar_effective_volume(window_bar()) == 60, "unmuted, the volume is %d",
+           ui_bar_effective_volume(window_bar()));
 
-    ui_bar_toggle_mute();
-    expect(test_ui_bar_volume_muted(), "the first mute did not mute");
-    expect(ui_bar_effective_volume() == 0, "muted, the volume is %d",
-           ui_bar_effective_volume());
-    expect(ui_bar_volume() == 60, "the slider shows %d while muted", ui_bar_volume());
+    ui_bar_toggle_mute(window_bar());
+    expect(test_ui_bar_volume_muted(window_bar()), "the first mute did not mute");
+    expect(ui_bar_effective_volume(window_bar()) == 0, "muted, the volume is %d",
+           ui_bar_effective_volume(window_bar()));
+    expect(ui_bar_volume(window_bar()) == 60, "the slider shows %d while muted", ui_bar_volume(window_bar()));
 
-    HWND vol = ui_bar_control(SLOT_VOLUME);
+    HWND vol = ui_bar_control(window_bar(), SLOT_VOLUME);
     expect(vol != NULL, "the volume control is gone");
     expect((int)SendMessageW(vol, TBM_GETPOS, 0, 0) == 60,
            "the muted slider reports a thumb at %d",
            (int)SendMessageW(vol, TBM_GETPOS, 0, 0));
 
     /* Stepping the volume while muted lifts the override. */
-    ui_bar_volume_step(UI_BAR_VOLUME_STEP);
-    expect(!test_ui_bar_volume_muted(), "a volume step left the media muted");
-    expect(ui_bar_volume() == 70, "a step from 60 gave %d", ui_bar_volume());
-    expect(ui_bar_effective_volume() == 70, "the stepped volume is %d",
-           ui_bar_effective_volume());
+    ui_bar_volume_step(window_bar(), UI_BAR_VOLUME_STEP);
+    expect(!test_ui_bar_volume_muted(window_bar()), "a volume step left the media muted");
+    expect(ui_bar_volume(window_bar()) == 70, "a step from 60 gave %d", ui_bar_volume(window_bar()));
+    expect(ui_bar_effective_volume(window_bar()) == 70, "the stepped volume is %d",
+           ui_bar_effective_volume(window_bar()));
 
     /* Muting again and unmuting restores that level. */
-    ui_bar_toggle_mute();
-    expect(ui_bar_effective_volume() == 0, "the second mute gave %d",
-           ui_bar_effective_volume());
-    ui_bar_toggle_mute();
-    expect(!test_ui_bar_volume_muted(), "the second mute did not unmute");
-    expect(ui_bar_effective_volume() == 70, "unmuting gave %d",
-           ui_bar_effective_volume());
+    ui_bar_toggle_mute(window_bar());
+    expect(ui_bar_effective_volume(window_bar()) == 0, "the second mute gave %d",
+           ui_bar_effective_volume(window_bar()));
+    ui_bar_toggle_mute(window_bar());
+    expect(!test_ui_bar_volume_muted(window_bar()), "the second mute did not unmute");
+    expect(ui_bar_effective_volume(window_bar()) == 70, "unmuting gave %d",
+           ui_bar_effective_volume(window_bar()));
 
     test_close_scene(f);
 }

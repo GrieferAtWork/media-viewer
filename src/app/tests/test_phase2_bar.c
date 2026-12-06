@@ -59,11 +59,11 @@ static void t2_12_fullscreen_toggles(void)
     config_set("fullscreen-hides-bar", "false");
     ui_invalidate();
     test_input_pump();
-    expect(test_ui_click_button(ui_bar_control(SLOT_FULLSCREEN)), "the fullscreen button could not be clicked");
+    expect(test_ui_click_button(ui_bar_control(window_bar(), SLOT_FULLSCREEN)), "the fullscreen button could not be clicked");
     expect(window_is_fullscreen(), "the button did not enter fullscreen");
-    expect(ui_bar_is_visible(), "fullscreen-hides-bar=false still hid the bar");
-    expect(test_ui_bar_control_shown(SLOT_FULLSCREEN), "the button disappeared inside fullscreen");
-    expect(test_ui_click_button(ui_bar_control(SLOT_FULLSCREEN)), "the button could not be clicked in fullscreen");
+    expect(ui_bar_is_visible(window_bar()), "fullscreen-hides-bar=false still hid the bar");
+    expect(test_ui_bar_control_shown(window_bar(), SLOT_FULLSCREEN), "the button disappeared inside fullscreen");
+    expect(test_ui_click_button(ui_bar_control(window_bar(), SLOT_FULLSCREEN)), "the button could not be clicked in fullscreen");
     expect(!window_is_fullscreen(), "the button did not leave fullscreen");
 
     test_ui_send_key(VK_ESCAPE);
@@ -91,8 +91,8 @@ static void t2_13_hidden_controls_are_not_clickable(void)
     config_set("control-bar-visibility", "never");
     ui_invalidate();
     test_input_pump();
-    expect(!test_ui_bar_control_shown(SLOT_FULLSCREEN), "'never' leaves the control shown");
-    expect(!test_ui_click_button(ui_bar_control(SLOT_FULLSCREEN)), "clicking a hidden control reported success");
+    expect(!test_ui_bar_control_shown(window_bar(), SLOT_FULLSCREEN), "'never' leaves the control shown");
+    expect(!test_ui_click_button(ui_bar_control(window_bar(), SLOT_FULLSCREEN)), "clicking a hidden control reported success");
     expect(test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == before,
            "clicking a hidden control still ran its command");
     expect(!window_is_fullscreen(), "a hidden control entered fullscreen");
@@ -102,17 +102,17 @@ static void t2_13_hidden_controls_are_not_clickable(void)
     window_set_size(600, 20);
     ui_invalidate();
     test_input_pump();
-    expect(!test_ui_bar_control_shown(SLOT_FULLSCREEN),
-           "a %d-row band still shows a control", ui_bar_band_height(20));
-    expect(!test_ui_click_button(ui_bar_control(SLOT_FULLSCREEN)),
+    expect(!test_ui_bar_control_shown(window_bar(), SLOT_FULLSCREEN),
+           "a %d-row band still shows a control", ui_bar_band_height(window_bar(), 20));
+    expect(!test_ui_click_button(ui_bar_control(window_bar(), SLOT_FULLSCREEN)),
            "the control that does not fit is still clickable");
 
     window_set_size(600, 400);
     ui_invalidate();
     test_input_pump();
-    expect(test_ui_bar_control_shown(SLOT_FULLSCREEN),
+    expect(test_ui_bar_control_shown(window_bar(), SLOT_FULLSCREEN),
            "the control did not reappear when the band grew back");
-    expect(test_ui_click_button(ui_bar_control(SLOT_FULLSCREEN)), "a visible control could not be clicked");
+    expect(test_ui_click_button(ui_bar_control(window_bar(), SLOT_FULLSCREEN)), "a visible control could not be clicked");
     expect(window_is_fullscreen(), "clicking the visible control did not enter fullscreen");
     window_set_fullscreen(false);
     test_input_pump();
@@ -145,7 +145,7 @@ static void t2_14_status_text_clipped_at_the_band(void)
     Frame* f = test_frame_capture();
     if (!f) { test_close_scene(NULL); return; }
 
-    int band_top = ui_bar_band_top(f->h);
+    int band_top = ui_bar_band_top(window_bar(), f->h);
     expect(band_top == media_px,
            "the band starts at row %d in a %d-row window, expected %d",
            band_top, f->h, media_px);
@@ -190,7 +190,7 @@ static void t2_15_band_covers_the_whole_window(void)
     Frame* f = test_frame_capture();
     if (!f) { test_close_scene(NULL); return; }
 
-    expect(ui_bar_band_top(f->h) == 0,
+    expect(ui_bar_band_top(window_bar(), f->h) == 0,
            "the band does not cover the %d-row client area", f->h);
     expect_region_is(f, 0, 0, f->w - 1, f->h - 1,
                      config()->bar_bg[0], config()->bar_bg[1], config()->bar_bg[2], 255,

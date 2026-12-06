@@ -29,7 +29,7 @@ static void media_area(int* w, int* bottom)
 {
     int h;
     window_get_client_size(w, &h);
-    *bottom = h - ui_bar_height();
+    *bottom = h - ui_bar_height(window_bar());
 }
 
 /* Pixels in the rectangle (x0,y0)-(x1,y1) that are not the display background:

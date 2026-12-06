@@ -231,7 +231,7 @@ is passed to the control as a plain press, so its release dispatches as well.
 Menu entries and the error view's "Open Externally" button carry `MENU_COMMAND_BASE + command`.
 
 ```c
-test_ui_click_button(ui_bar_control(SLOT_FULLSCREEN));  /* SendMessageW(BM_CLICK) through the real handler */
+test_ui_click_button(ui_bar_control(window_bar(), SLOT_FULLSCREEN));  /* SendMessageW(BM_CLICK) through the real handler */
 test_ui_send_key(VK_F11);            /* posts WM_KEYDOWN/WM_KEYUP */
 test_ui_send_key_combo('W', KEY_MOD_CTRL);   /* modifier keydowns, the key, the releases */
 test_ui_mouse_click(x, y);           /* press + release */

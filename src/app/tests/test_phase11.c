@@ -351,7 +351,7 @@ static void media_area(int* w, int* bottom)
 {
     int h;
     window_get_client_size(w, &h);
-    *bottom = h - ui_bar_height();
+    *bottom = h - ui_bar_height(window_bar());
 }
 
 /* The text pane's rect in client coordinates. false when there is no pane. */

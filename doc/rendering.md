@@ -154,9 +154,11 @@ the composite, so they are asserted through their `HWND`s.
 
 Real GDI child controls - `BUTTON` for the actions, track bars
 (`msctls_trackbar32`, `TBS_HORZ`) for seek and volume - so the accessibility layer
-sees them and the harness can click them with `BM_CLICK`. They are created once with
-the window and laid out by the composite, so the controls always match the band that
-was painted.
+sees them and the harness can click them with `BM_CLICK`. A bar is an instance
+(`UIBar`, `src/app/ui_bar.h`): `ui_bar_init()` builds it in the window that owns it,
+`window_bar()` hands that instance out and every `ui_bar_*` call works on it. The
+controls are created once with the window and laid out by the composite, so they
+always match the band that was painted.
 
 Buttons are `BS_OWNERDRAW`. Each one carries a **stamp** - shown bit, enabled bit,
 hot bit and its width/height - and `ui_bar_repaint()` redraws only the controls
@@ -239,7 +241,7 @@ still show the level and `ui_bar_effective_volume()` is 0; setting a level
 
 Whether a control is shown is its `WS_VISIBLE` **style bit** - `IsWindowVisible()`
 reports false for every child of a window that has never been `ShowWindow`'d, so
-the style bit is what both the app and the tests check. `ui_bar_shutdown()` (on
+the style bit is what both the app and the tests check. `ui_bar_fini()` (on
 `window_close()`) clears every control's `HWND`, so `test_ui_click_button()` on a
 control of a closed window returns false.
 

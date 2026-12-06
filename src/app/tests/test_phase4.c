@@ -149,7 +149,7 @@ static void t4_1_bmp_decodes_pixel_exact(void)
 
     /* A still image is not video or animation, so the default bar rule hides
        the control bar and the whole client area is media area. */
-    expect(!ui_bar_is_visible(), "the control bar is shown for a still image");
+    expect(!ui_bar_is_visible(window_bar()), "the control bar is shown for a still image");
     expect_display_background(f, 0, 0, 31, 31);
 
     test_close_scene(f);

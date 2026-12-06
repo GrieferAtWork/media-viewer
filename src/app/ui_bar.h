@@ -22,16 +22,21 @@
    | Zoom in/out | BUTTON     | ZOOMIN/OUT  | the media is not pure text    |
    | Volume      | SCROLLBAR  | VOLUME      | the media has an audio track  |
 
-   Buttons are BS_OWNERDRAW: Windows owns the control, while the frame and the
-    glyph of the command it carries are painted here. The window text of a
-    button is its accessible name, never painted text.
+   A bar is an object: the caller owns its storage, ui_bar_init() fills it and
+   ui_bar_fini() empties it, and every call below works on the instance handed
+   to it - so any number of bars can live in one process at the same time.
+   window.c owns the bar of its window and hands it out with window_bar().
 
-    Visibility is decided by three inputs:
-      - config "control-bar-visibility": never / video+animation / always
-      - the current media: with "video+animation" the bar is shown only for
-        animated media (video, gif, apng); still images and text hide it.
-        Before any media is loaded the bar is shown - it is the window shell.
-      - fullscreen, which hides the bar when "fullscreen-hides-bar" is true.
+   Buttons are BS_OWNERDRAW: Windows owns the control, while the frame and the
+   glyph of the command it carries are painted here. The window text of a
+   button is its accessible name, never painted text.
+
+   Visibility is decided by three inputs:
+     - config "control-bar-visibility": never / video+animation / always
+     - the current media: with "video+animation" the bar is shown only for
+       animated media (video, gif, apng); still images and text hide it.
+       Before any media is loaded the bar is shown - it is the window shell.
+     - fullscreen, which hides the bar when "fullscreen-hides-bar" is true.
 
    A control is *enabled* only when the action it triggers is possible: Prev
    and Next follow the view-order's neighbour rules and the loop config. A
@@ -40,6 +45,8 @@
 
    Geometry and fonts come from config(); heights are device pixels and are
    always the config value scaled by the window's DPI.
+
+   Every member of UIBar and UIBarControl is private to ui_bar.c.
    -------------------------------------------------------------------------- */
 
 /* The band's controls, left to right. A control's WM_COMMAND id is slot + 1. */
@@ -59,79 +66,115 @@ typedef enum BarSlot {
 /* The hMenu/WM_COMMAND id of a band slot. */
 #define UI_BAR_CONTROL_ID(slot) ((slot) + 1)
 
-void ui_bar_create(void);
+/* One band slot and everything ui_bar.c keeps for the control in it. */
+typedef struct UIBarControl {
+    HWND    _hwnd;              /* [0..1] the child window of this control */
+    int     _control_id;        /* [const] WM_COMMAND id: UI_BAR_CONTROL_ID(slot) */
+    bool    _is_slider;         /* [const] a track bar (seek, volume), not a button */
+    Command _command;           /* [const] what a click runs; CMD_NONE for a slider */
+    bool    _hot;               /* the pointer is over this button */
+    int     _x, _y, _w, _h;     /* [valid_if(_hwnd != NULL)] box of the last layout, client px */
+    char*   _label;             /* [0..1] [owned] the button's accessible name */
+    int     _min, _max, _pos;   /* sliders: [1..1] range and thumb, kept normalised
+                                   so _min <= _pos <= _max */
+    bool    _configured;        /* _min/_max/_pos were pushed into the control */
+    HDC     _face_dc;           /* [0..1] [owned] the button's face, painted whole off-screen */
+    HBITMAP _face_bmp;          /* [0..1] [owned] the bitmap _face_dc selects */
+    int     _face_w, _face_h;   /* [valid_if(_face_bmp != NULL)] size of that bitmap */
+    int     _face_stamp;        /* the appearance _face_dc was last painted for */
+} UIBarControl;
+
+/* A control bar instance. Its controls exist as long as the window the bar was
+   built into does; ui_bar_fini() forgets them and releases what the bar owns. */
+typedef struct UIBar {
+    UIBarControl _controls[SLOT_COUNT];  /* [const SLOT_COUNT] one entry per band slot */
+    HANDLE    _theme;                  /* [0..1] [owned] the "Button" theme class of the window */
+    WNDPROC   _stock_button_proc;      /* [0..1] the window proc the bar's buttons subclass */
+    WNDPROC   _stock_slider_proc;      /* [0..1] the window proc the bar's track bars subclass */
+    bool      _master_visible;         /* [1..1] the switch fullscreen flips; the config rule is separate */
+    bool      _media_has_audio;        /* [1..1] the media on screen carries an audio track */
+    bool      _volume_muted;           /* [1..1] mute override over the volume level */
+    bool      _seek_dragging;          /* [1..1] a seek thumb drag is in progress */
+    bool      _seek_drag_playing;      /* [valid_if(_seek_dragging)] the play state the drag paused */
+} UIBar;
+
+/* Create this bar's controls as children of the window. Idempotent: a slot
+   whose control already exists is left alone. */
+void ui_bar_init(UIBar* bar);
+
+/* Release everything the bar owns: its controls go with the window that holds
+   them, so only handles, bitmaps and labels are freed here. */
+void ui_bar_fini(UIBar* bar);
 
 /* Master switch. Fullscreen sets it to false when the config asks for it. */
-void  ui_bar_set_visible(bool visible);
-bool  ui_bar_master_visible(void);  /* the switch alone, without the config rule */
+void  ui_bar_set_visible(UIBar* bar, bool visible);
+bool  ui_bar_master_visible(UIBar* bar);  /* the switch alone, without the config rule */
 
 /* Effective visibility: master switch AND config rule AND media kind. */
-bool  ui_bar_is_visible(void);
+bool  ui_bar_is_visible(UIBar* bar);
 
-int ui_bar_height(void);                 /* device px of the band; 0 when hidden */
-int ui_bar_band_height(int client_h);    /* same, clamped to fit the client area */
-int ui_bar_band_top(int client_h);       /* y where the band starts; -1 if none  */
+int ui_bar_height(UIBar* bar);                 /* device px of the band; 0 when hidden */
+int ui_bar_band_height(UIBar* bar, int client_h);    /* same, clamped to fit the client area */
+int ui_bar_band_top(UIBar* bar, int client_h);       /* y where the band starts; -1 if none  */
 
 /* Called from the composite: decides which controls are shown, positions them
    inside the band, and returns the band's top coordinate (-1 when hidden). */
-int ui_bar_composite_band(int client_w, int client_h);
+int ui_bar_composite_band(UIBar* bar, int client_w, int client_h);
 
-void ui_bar_repaint(void);               /* force controls to redraw           */
+void ui_bar_repaint(UIBar* bar);               /* force controls to redraw           */
 
 /* Media state the bar cannot derive from the media model on its own. */
-void  test_ui_bar_media_has_audio(bool has_audio);
-bool  ui_bar_has_audio(void);          /* true when the media carries an audio track */
+void  test_ui_bar_media_has_audio(UIBar* bar, bool has_audio);
+bool  ui_bar_has_audio(UIBar* bar);          /* true when the media carries an audio track */
 
 /* A new media item: the seek thumb starts at the first frame. */
-void  ui_bar_restart_play_state(void);
+void  ui_bar_restart_play_state(UIBar* bar);
 
 /* Play/pause state of the media currently on screen: playback owns it. Only
    animated media has a playing state, so ui_bar_playable() is false for a still
    image or text and the toggle then changes nothing. */
-bool  ui_bar_playable(void);
-bool  ui_bar_playing(void);
-bool  ui_bar_toggle_play_pause(void);
+bool  ui_bar_playable(UIBar* bar);
+bool  ui_bar_playing(UIBar* bar);
+bool  ui_bar_toggle_play_pause(UIBar* bar);
 
 /* Seek and volume, tracked by the bar so the controls and the tests agree. A
    reversed seek range is normalised to min..max. */
-void ui_bar_set_seek_range(int min_pos, int max_pos);
-void ui_bar_set_seek(int pos);
-int  test_ui_bar_seek_position(void);
+void ui_bar_set_seek_range(UIBar* bar, int min_pos, int max_pos);
+void ui_bar_set_seek(UIBar* bar, int pos);
+int  test_ui_bar_seek_position(UIBar* bar);
 
 /* A notification from the seek track bar. Holding the thumb pauses playback
    for the length of the drag; TB_ENDTRACK brings the play state back. */
-bool ui_bar_seek_scroll(int request, int position);
-bool ui_bar_volume_scroll(int request, int position);
-void ui_bar_set_volume(int percent);     /* 0..100: the level, mute aside */
-int  ui_bar_volume(void);                /* the level the slider shows     */
+bool ui_bar_seek_scroll(UIBar* bar, int request, int position);
+bool ui_bar_volume_scroll(UIBar* bar, int request, int position);
+void ui_bar_set_volume(UIBar* bar, int percent);     /* 0..100: the level, mute aside */
+int  ui_bar_volume(UIBar* bar);                      /* the level the slider shows     */
 
 /* One Volume up/down action moves the thumb by this many percent. */
 #define UI_BAR_VOLUME_STEP 10
 
-int  ui_bar_volume_step(int delta_percent);  /* +/- one step, clamped to 0..100 */
-int  ui_bar_toggle_mute(void);               /* the effective volume afterwards */
+int  ui_bar_volume_step(UIBar* bar, int delta_percent);  /* +/- one step, clamped to 0..100 */
+int  ui_bar_toggle_mute(UIBar* bar);                     /* the effective volume afterwards */
 
 /* Mute is an override over the level, not a level of its own: the slider keeps
    showing the unmuted level, and setting a level clears the override. */
-bool test_ui_bar_volume_muted(void);
-int  ui_bar_effective_volume(void);          /* 0 while muted, the level otherwise */
+bool test_ui_bar_volume_muted(UIBar* bar);
+int  ui_bar_effective_volume(UIBar* bar);          /* 0 while muted, the level otherwise */
 
-HWND  ui_bar_control(BarSlot slot);      /* the control of a band slot, or NULL */
-bool  test_ui_bar_control_shown(BarSlot slot);/* WS_VISIBLE bit of that control      */
-Command ui_bar_command_for_id(int control_id); /* command of a bar control id    */
-bool  test_ui_bar_control_enabled(BarSlot slot);    /* true when clicking it does something */
+HWND  ui_bar_control(UIBar* bar, BarSlot slot);   /* the control of a band slot, or NULL */
+bool  test_ui_bar_control_shown(UIBar* bar, BarSlot slot); /* WS_VISIBLE bit of that control      */
+Command ui_bar_command_for_id(UIBar* bar, int control_id); /* command of a bar control id    */
+bool  test_ui_bar_control_enabled(UIBar* bar, BarSlot slot);    /* true when clicking it does something */
 
 /* Where the last layout put the control, in client coordinates: false when the
    control is not part of the band right now. */
-bool  test_ui_bar_control_geometry(BarSlot slot, int* x, int* y, int* w, int* h);
+bool  test_ui_bar_control_geometry(UIBar* bar, BarSlot slot, int* x, int* y, int* w, int* h);
 
 /* WM_DRAWITEM for one of the bar's buttons. */
-void  ui_bar_draw_item(const DRAWITEMSTRUCT* dis);
+void  ui_bar_draw_item(UIBar* bar, const DRAWITEMSTRUCT* dis);
 
 /* Where the glyph of a shown control sits inside its own box (device px,
    relative to the control's top-left): false when it has no glyph. */
-bool  test_ui_bar_control_glyph(BarSlot slot, int* gx, int* gy, int* gs);
-
-void ui_bar_shutdown(void);                 /* release GDI objects              */
+bool  test_ui_bar_control_glyph(UIBar* bar, BarSlot slot, int* gx, int* gy, int* gs);
 
 #endif

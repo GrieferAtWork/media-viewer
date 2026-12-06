@@ -630,10 +630,10 @@ static void t8_75_a_multi_resolution_icon_never_plays(void)
     expect(test_anim_frame_delay(media_anim(render_media())) == FRAME_DELAY_FOREVER,
            "the frame on screen is held %d ms", test_anim_frame_delay(media_anim(render_media())));
 
-    expect(!test_ui_bar_control_shown(SLOT_PLAYPAUSE), "Play/Pause is shown for an icon");
-    expect(!ui_bar_playable(), "ui_bar_playable() is true for media that cannot be played");
-    expect(test_ui_bar_control_shown(SLOT_SEEK), "the seek bar is hidden for an icon");
-    expect(test_ui_bar_control_enabled(SLOT_SEEK), "the seek bar is disabled for an icon");
+    expect(!test_ui_bar_control_shown(window_bar(), SLOT_PLAYPAUSE), "Play/Pause is shown for an icon");
+    expect(!ui_bar_playable(window_bar()), "ui_bar_playable() is true for media that cannot be played");
+    expect(test_ui_bar_control_shown(window_bar(), SLOT_SEEK), "the seek bar is hidden for an icon");
+    expect(test_ui_bar_control_enabled(window_bar(), SLOT_SEEK), "the seek bar is disabled for an icon");
 
     expect(icon_menu_index(CMD_PLAY_PAUSE) < 0, "the menu offers Play/pause for an icon");
     expect(icon_menu_index(CMD_NEXT_FRAME) >= 0, "the menu has no Next frame entry for an icon");
@@ -675,7 +675,7 @@ static void t8_75_a_multi_resolution_icon_never_plays(void)
 static void t8_76_seek_bar_spans_the_entries(void)
 {
     Frame* f = test_scene("icon3.ico", 400, 300);
-    HWND bar = ui_bar_control(SLOT_SEEK);
+    HWND bar = ui_bar_control(window_bar(), SLOT_SEEK);
     expect(bar, "there is no seek control for a multi-entry icon");
     if (!bar) { test_close_scene(f); return; }
 
@@ -694,8 +694,8 @@ static void t8_76_seek_bar_spans_the_entries(void)
 
         expect(test_anim_frame_index(media_anim(render_media())) == pick[i], "the thumb at %d selected frame %d",
                pick[i], test_anim_frame_index(media_anim(render_media())));
-        expect(test_ui_bar_seek_position() == pick[i], "the bar reports position %d",
-               test_ui_bar_seek_position());
+        expect(test_ui_bar_seek_position(window_bar()) == pick[i], "the bar reports position %d",
+               test_ui_bar_seek_position(window_bar()));
         expect(!anim_playing(media_anim(render_media())) && !test_clock_exists(anim_clock(media_anim(render_media()))), "the thumb started playback");
 
         ui_invalidate();
@@ -729,8 +729,8 @@ static void t8_77_a_single_entry_icon_is_a_still_image(void)
     expect(media_is_animated(render_media()) == false, "a single-entry icon is treated as animated");
     expect(!anim_active(media_anim(render_media())), "playback took over a single-entry icon");
     expect(!test_clock_exists(anim_clock(media_anim(render_media()))), "a single-entry icon created a clock");
-    expect(!test_ui_bar_control_shown(SLOT_PLAYPAUSE), "Play/Pause is shown for a single-entry icon");
-    expect(!test_ui_bar_control_shown(SLOT_SEEK), "the seek bar is shown for a single-entry icon");
+    expect(!test_ui_bar_control_shown(window_bar(), SLOT_PLAYPAUSE), "Play/Pause is shown for a single-entry icon");
+    expect(!test_ui_bar_control_shown(window_bar(), SLOT_SEEK), "the seek bar is shown for a single-entry icon");
     expect(icon_menu_index(CMD_NEXT_FRAME) < 0, "a single-entry icon has a Next frame entry");
 
     test_close_scene(f);

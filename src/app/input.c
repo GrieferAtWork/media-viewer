@@ -41,7 +41,7 @@ static bool gesture_is_on_media(int y)
     int w = 0, h = 0;
     window_get_client_size(&w, &h);
     (void)w;
-    int band_top = ui_bar_band_top(h);
+    int band_top = ui_bar_band_top(window_bar(), h);
     return band_top < 0 || y < band_top;
 }
 
@@ -220,7 +220,7 @@ void input_execute_command(Command cmd)
             window_request_close();
             break;
         case CMD_PLAY_PAUSE:
-            ui_bar_toggle_play_pause();
+            ui_bar_toggle_play_pause(window_bar());
             break;
         case CMD_PREV_FRAME:
             anim_step(media_anim(render_media()), -1);
@@ -229,13 +229,13 @@ void input_execute_command(Command cmd)
             anim_step(media_anim(render_media()), 1);
             break;
         case CMD_VOLUME_UP:
-            ui_bar_volume_step(UI_BAR_VOLUME_STEP);
+            ui_bar_volume_step(window_bar(), UI_BAR_VOLUME_STEP);
             break;
         case CMD_VOLUME_DOWN:
-            ui_bar_volume_step(-UI_BAR_VOLUME_STEP);
+            ui_bar_volume_step(window_bar(), -UI_BAR_VOLUME_STEP);
             break;
         case CMD_VOLUME_MUTE:
-            ui_bar_toggle_mute();
+            ui_bar_toggle_mute(window_bar());
             break;
         default:
             /* The settings dialog and the rename popup belong to later phases:
@@ -424,7 +424,7 @@ bool input_handle_command(int control_id, int notification)
     }
 
     if (notification != BN_CLICKED) return false;
-    Command cmd = ui_bar_command_for_id(control_id);
+    Command cmd = ui_bar_command_for_id(window_bar(), control_id);
     if (cmd == CMD_NONE) return false;
 
     /* Whatever was clicked holds the keyboard focus, and the window needs it
@@ -438,12 +438,12 @@ bool input_handle_command(int control_id, int notification)
    code the low word. The seek bar picks a frame; the volume bar a level. */
 bool input_handle_scroll(int request, int position, HWND control)
 {
-    if (control == ui_bar_control(SLOT_SEEK)) {
-        return ui_bar_seek_scroll(request, position);
+    if (control == ui_bar_control(window_bar(), SLOT_SEEK)) {
+        return ui_bar_seek_scroll(window_bar(), request, position);
     }
 
-    if (control == ui_bar_control(SLOT_VOLUME)) {
-        return ui_bar_volume_scroll(request, position);
+    if (control == ui_bar_control(window_bar(), SLOT_VOLUME)) {
+        return ui_bar_volume_scroll(window_bar(), request, position);
     }
 
     return false;

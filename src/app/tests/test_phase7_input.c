@@ -41,11 +41,11 @@ static void t7_15_click_and_right_click(void)
     p7_bar_always();
     Frame* f = test_scene("seed8.png", 800, 300);
 
-    expect(!ui_bar_playable(), "a still image is treated as playable");
+    expect(!ui_bar_playable(window_bar()), "a still image is treated as playable");
     int play_before = test_input_command_exec_count(CMD_PLAY_PAUSE);
     int clicks_before = test_input_click_count();
     int drags_before = test_input_drag_count();
-    bool playing_before = ui_bar_playing();
+    bool playing_before = ui_bar_playing(window_bar());
 
     test_ui_mouse_click(400, 100);
     ui_invalidate();
@@ -53,21 +53,21 @@ static void t7_15_click_and_right_click(void)
     expect(test_input_drag_count() == drags_before, "a click without movement counted as a drag");
     expect(test_input_command_exec_count(CMD_PLAY_PAUSE) == play_before + 1,
            "a single click did not dispatch play/pause");
-    expect(ui_bar_playing() == playing_before,
+    expect(ui_bar_playing(window_bar()) == playing_before,
            "clicking a still image changed its playing state from %s to %s",
-           playing_before ? "playing" : "paused", ui_bar_playing() ? "playing" : "paused");
+           playing_before ? "playing" : "paused", ui_bar_playing(window_bar()) ? "playing" : "paused");
 
     /* Animated media: the same click pauses and then resumes. */
     Frame* g = test_scene("anim4.gif", 800, 300);
     test_frame_free(g);
     ui_invalidate();
-    expect(ui_bar_playable(), "animated media is not playable");
+    expect(ui_bar_playable(window_bar()), "animated media is not playable");
     test_ui_mouse_click(400, 100);
     ui_invalidate();
-    expect(!ui_bar_playing(), "clicking a playing animation did not pause it");
+    expect(!ui_bar_playing(window_bar()), "clicking a playing animation did not pause it");
     test_ui_mouse_click(400, 100);
     ui_invalidate();
-    expect(ui_bar_playing(), "the second click did not resume playback");
+    expect(ui_bar_playing(window_bar()), "the second click did not resume playback");
 
     int menus_before = test_ui_menu_show_count(window_menu());
     test_ui_mouse_right_click(400, 100);
@@ -131,7 +131,7 @@ static void t7_17_controls_fit_the_band(void)
 
     int cw = 0, ch = 0;
     window_get_client_size(&cw, &ch);
-    int band_top = ui_bar_band_top(ch);
+    int band_top = ui_bar_band_top(window_bar(), ch);
     expect(band_top >= 0, "the bar is visible but has no band");
 
     int prev_right = -1;
@@ -139,7 +139,7 @@ static void t7_17_controls_fit_the_band(void)
 
     for (BarSlot i = 0; i < SLOT_COUNT; ++i) {
         int x, y, w, h;
-        if (!test_ui_bar_control_geometry(i, &x, &y, &w, &h)) continue;
+        if (!test_ui_bar_control_geometry(window_bar(), i, &x, &y, &w, &h)) continue;
 
         ++shown;
         expect(x >= 0 && y >= band_top && x + w <= cw && y + h <= ch,
@@ -170,27 +170,27 @@ static void t7_18_narrow_window(void)
        room for three buttons at the minimum width and nothing more. */
     Frame* f = test_scene_logical("seed8.png", 130, 120);
 
-    expect(test_ui_bar_control_shown(SLOT_PREV), "the narrow bar dropped Prev");
-    expect(test_ui_bar_control_shown(SLOT_NEXT), "the narrow bar dropped Next");
-    expect(test_ui_bar_control_shown(SLOT_FULLSCREEN), "the narrow bar dropped the fullscreen button");
-    expect(!test_ui_bar_control_shown(SLOT_ZOOMOUT), "the narrow bar kept a zoom button that does not fit");
-    expect(!test_ui_bar_control_shown(SLOT_ZOOMIN), "the narrow bar kept a zoom button that does not fit");
-    expect(!test_ui_bar_control_shown(SLOT_ZOOMFIT), "the narrow bar kept a zoom button that does not fit");
+    expect(test_ui_bar_control_shown(window_bar(), SLOT_PREV), "the narrow bar dropped Prev");
+    expect(test_ui_bar_control_shown(window_bar(), SLOT_NEXT), "the narrow bar dropped Next");
+    expect(test_ui_bar_control_shown(window_bar(), SLOT_FULLSCREEN), "the narrow bar dropped the fullscreen button");
+    expect(!test_ui_bar_control_shown(window_bar(), SLOT_ZOOMOUT), "the narrow bar kept a zoom button that does not fit");
+    expect(!test_ui_bar_control_shown(window_bar(), SLOT_ZOOMIN), "the narrow bar kept a zoom button that does not fit");
+    expect(!test_ui_bar_control_shown(window_bar(), SLOT_ZOOMFIT), "the narrow bar kept a zoom button that does not fit");
 
     int cw = 0, ch = 0;
     window_get_client_size(&cw, &ch);
     int x, y, w, h;
-    expect(test_ui_bar_control_geometry(SLOT_PREV, &x, &y, &w, &h), "Prev has no geometry");
+    expect(test_ui_bar_control_geometry(window_bar(), SLOT_PREV, &x, &y, &w, &h), "Prev has no geometry");
     expect(x + w <= cw && y + h <= ch,
            "Prev occupies (%d,%d)-(%d,%d) inside a %dx%d client area", x, y, x + w, y + h, cw, ch);
-    expect(test_ui_bar_control_geometry(SLOT_NEXT, &x, &y, &w, &h), "Next has no geometry");
+    expect(test_ui_bar_control_geometry(window_bar(), SLOT_NEXT, &x, &y, &w, &h), "Next has no geometry");
     expect(x + w <= cw, "Next is drawn %d px past a %d px wide client area", x + w, cw);
 
     /* A wider window brings the dropped controls back. */
     test_window_set_size_logical(600, 120);
     ui_invalidate();
-    expect(test_ui_bar_control_shown(SLOT_ZOOMFIT), "the zoom control did not return when the bar grew wider");
-    expect(test_ui_bar_control_shown(SLOT_ZOOMOUT), "Zoom-out did not return with the wider band");
+    expect(test_ui_bar_control_shown(window_bar(), SLOT_ZOOMFIT), "the zoom control did not return when the bar grew wider");
+    expect(test_ui_bar_control_shown(window_bar(), SLOT_ZOOMOUT), "Zoom-out did not return with the wider band");
 
     /* The commands behind the dropped controls still work from the keyboard. */
     config_set("zoom-step", "1");
@@ -219,14 +219,14 @@ static void t7_19_seek_and_volume(void)
     p7_bar_always();
     Frame* f = test_scene("anim4.gif", 800, 300);
 
-    test_ui_bar_media_has_audio(true);
-    ui_bar_set_seek_range(0, 100);
-    ui_bar_set_seek(40);
-    ui_bar_set_volume(75);
+    test_ui_bar_media_has_audio(window_bar(), true);
+    ui_bar_set_seek_range(window_bar(), 0, 100);
+    ui_bar_set_seek(window_bar(), 40);
+    ui_bar_set_volume(window_bar(), 75);
     ui_invalidate();
 
-    HWND seek = ui_bar_control(SLOT_SEEK);
-    HWND vol  = ui_bar_control(SLOT_VOLUME);
+    HWND seek = ui_bar_control(window_bar(), SLOT_SEEK);
+    HWND vol  = ui_bar_control(window_bar(), SLOT_VOLUME);
     expect(seek != NULL && vol != NULL, "the seek/volume controls do not exist");
 
     expect((GetWindowLongPtrW(seek, GWL_STYLE) & WS_VISIBLE) != 0,
@@ -234,55 +234,55 @@ static void t7_19_seek_and_volume(void)
     expect((GetWindowLongPtrW(vol, GWL_STYLE) & WS_VISIBLE) != 0,
            "the volume bar is not shown for media with audio");
 
-    expect(test_ui_bar_seek_position() == 40, "the seek position is %d, expected 40",
-           test_ui_bar_seek_position());
+    expect(test_ui_bar_seek_position(window_bar()) == 40, "the seek position is %d, expected 40",
+           test_ui_bar_seek_position(window_bar()));
     expect((int)SendMessageW(seek, TBM_GETPOS, 0, 0) == 40,
            "the seek control reports a thumb at %d", (int)SendMessageW(seek, TBM_GETPOS, 0, 0));
 
-    expect(ui_bar_volume() == 75, "the volume is %d, expected 75", ui_bar_volume());
+    expect(ui_bar_volume(window_bar()) == 75, "the volume is %d, expected 75", ui_bar_volume(window_bar()));
     expect((int)SendMessageW(vol, TBM_GETPOS, 0, 0) == 75,
            "the volume control reports a thumb at %d", (int)SendMessageW(vol, TBM_GETPOS, 0, 0));
 
     /* Out-of-range values are clamped to the range. */
-    ui_bar_set_seek(150);
-    expect(test_ui_bar_seek_position() == 100, "a seek past the end landed at %d",
-           test_ui_bar_seek_position());
-    ui_bar_set_volume(-5);
-    expect(ui_bar_volume() == 0, "a negative volume landed at %d", ui_bar_volume());
+    ui_bar_set_seek(window_bar(), 150);
+    expect(test_ui_bar_seek_position(window_bar()) == 100, "a seek past the end landed at %d",
+           test_ui_bar_seek_position(window_bar()));
+    ui_bar_set_volume(window_bar(), -5);
+    expect(ui_bar_volume(window_bar()) == 0, "a negative volume landed at %d", ui_bar_volume(window_bar()));
 
     /* A pointer press anywhere on the track pulls the thumb to that spot. */
     int vx, vy, vw, vh;
-    expect(test_ui_bar_control_geometry(SLOT_VOLUME, &vx, &vy, &vw, &vh), "the volume bar has no geometry");
+    expect(test_ui_bar_control_geometry(window_bar(), SLOT_VOLUME, &vx, &vy, &vw, &vh), "the volume bar has no geometry");
     RECT vc;
     SendMessageW(vol, TBM_GETCHANNELRECT, 0, (LPARAM)&vc);
 
-    ui_bar_set_volume(50);
+    ui_bar_set_volume(window_bar(), 50);
     PostMessageW(vol, WM_LBUTTONDOWN, 0, MAKELONG(vc.left + 2, vh / 2));
     PostMessageW(vol, WM_LBUTTONUP,   0, MAKELONG(vc.left + 2, vh / 2));
     test_input_pump();
-    expect(ui_bar_volume() < 30, "a press at the left end of the track set the volume to %d",
-           ui_bar_volume());
+    expect(ui_bar_volume(window_bar()) < 30, "a press at the left end of the track set the volume to %d",
+           ui_bar_volume(window_bar()));
 
-    ui_bar_set_volume(50);
+    ui_bar_set_volume(window_bar(), 50);
     PostMessageW(vol, WM_LBUTTONDOWN, 0, MAKELONG(vc.right - 2, vh / 2));
     PostMessageW(vol, WM_LBUTTONUP,   0, MAKELONG(vc.right - 2, vh / 2));
     test_input_pump();
-    expect(ui_bar_volume() > 70, "a press at the right end of the track set the volume to %d",
-           ui_bar_volume());
+    expect(ui_bar_volume(window_bar()) > 70, "a press at the right end of the track set the volume to %d",
+           ui_bar_volume(window_bar()));
 
     /* A reversed range is normalised: the bar and the control keep the same
        thumb position instead of disagreeing about it. */
-    ui_bar_set_seek_range(100, 0);
-    ui_bar_set_seek(30);
-    expect(test_ui_bar_seek_position() == 30, "a reversed range put the seek at %d",
-           test_ui_bar_seek_position());
+    ui_bar_set_seek_range(window_bar(), 100, 0);
+    ui_bar_set_seek(window_bar(), 30);
+    expect(test_ui_bar_seek_position(window_bar()) == 30, "a reversed range put the seek at %d",
+           test_ui_bar_seek_position(window_bar()));
     expect((int)SendMessageW(seek, TBM_GETPOS, 0, 0) == 30,
            "the seek thumb is at %d after a reversed range",
            (int)SendMessageW(seek, TBM_GETPOS, 0, 0));
 
     /* A wider range with a thumb that has not moved is still a change, and the
        control's own range follows the bar's. */
-    ui_bar_set_seek_range(0, 200);
+    ui_bar_set_seek_range(window_bar(), 0, 200);
     int rmin = (int)SendMessageW(seek, TBM_GETRANGEMIN, 0, 0);
     int rmax = (int)SendMessageW(seek, TBM_GETRANGEMAX, 0, 0);
     expect(rmin == 0 && rmax == 200, "the seek control's range is %d..%d, expected 0..200",
@@ -303,27 +303,27 @@ static void t7_20_play_pause_button(void)
     Frame* f = test_scene("anim4.gif", 800, 300);
     ui_invalidate();
 
-    expect(ui_bar_playing() == config()->autoplay,
+    expect(ui_bar_playing(window_bar()) == config()->autoplay,
            "a freshly loaded animation is %s, autoplay says %s",
-           ui_bar_playing() ? "playing" : "paused",
+           ui_bar_playing(window_bar()) ? "playing" : "paused",
            config()->autoplay ? "on" : "off");
 
     char* label = p7_control_text(SLOT_PLAYPAUSE);
     expect(strcmp(label, config()->autoplay ? "Pause" : "Play") == 0,
            "the play/pause button reads \"%s\" while the media is %s",
-           label, ui_bar_playing() ? "playing" : "paused");
+           label, ui_bar_playing(window_bar()) ? "playing" : "paused");
     free(label);
 
-    test_ui_click_button(ui_bar_control(SLOT_PLAYPAUSE));
+    test_ui_click_button(ui_bar_control(window_bar(), SLOT_PLAYPAUSE));
     ui_invalidate();
-    expect(!ui_bar_playing(), "clicking Pause did not pause");
+    expect(!ui_bar_playing(window_bar()), "clicking Pause did not pause");
     label = p7_control_text(SLOT_PLAYPAUSE);
     expect(strcmp(label, "Play") == 0, "after pausing the button reads \"%s\"", label);
     free(label);
 
-    test_ui_click_button(ui_bar_control(SLOT_PLAYPAUSE));
+    test_ui_click_button(ui_bar_control(window_bar(), SLOT_PLAYPAUSE));
     ui_invalidate();
-    expect(ui_bar_playing(), "clicking Play did not resume");
+    expect(ui_bar_playing(window_bar()), "clicking Play did not resume");
 
     test_close_scene(f);
 }
@@ -344,12 +344,12 @@ static void t7_21_reload_of_the_same_entry_restarts_playback(void)
     expect(test_render_wait_idle(2000), "the animation never came to rest");
     ui_invalidate();   /* the composite pass is what hands the decode over */
     expect(anim_active(media_anim(render_media())), "the animation did not open");
-    expect(ui_bar_playing() == config()->autoplay,
+    expect(ui_bar_playing(window_bar()) == config()->autoplay,
            "a fresh animation is %s, autoplay is %s",
-           ui_bar_playing() ? "playing" : "paused", config()->autoplay ? "on" : "off");
+           ui_bar_playing(window_bar()) ? "playing" : "paused", config()->autoplay ? "on" : "off");
 
-    test_ui_click_button(ui_bar_control(SLOT_PLAYPAUSE));
-    expect(!ui_bar_playing(), "the pause was not recorded");
+    test_ui_click_button(ui_bar_control(window_bar(), SLOT_PLAYPAUSE));
+    expect(!ui_bar_playing(window_bar()), "the pause was not recorded");
 
     /* The same entry shown again: the pipeline is rebuilt and the state starts over. */
     path = fixture_path("anim4.gif");
@@ -359,16 +359,16 @@ static void t7_21_reload_of_the_same_entry_restarts_playback(void)
     expect(test_render_wait_idle(2000), "the reload never came to rest");
     ui_invalidate();
     expect(anim_active(media_anim(render_media())), "the reloaded animation did not open");
-    expect(ui_bar_playing() == config()->autoplay,
+    expect(ui_bar_playing(window_bar()) == config()->autoplay,
            "reloading the entry left it %s; the state comes from autoplay (%s)",
-           ui_bar_playing() ? "playing" : "paused", config()->autoplay ? "on" : "off");
+           ui_bar_playing(window_bar()) ? "playing" : "paused", config()->autoplay ? "on" : "off");
 
     /* A different file restarts it the same way. */
     char* other = fixture_path("apng4.png");
     render_load(other);
     free(other);
     ui_invalidate();
-    expect(ui_bar_playing() == config()->autoplay,
+    expect(ui_bar_playing(window_bar()) == config()->autoplay,
            "a new file did not restart play/pause from the autoplay config");
 
     test_close_scene(test_frame_capture());
@@ -393,11 +393,11 @@ static void t7_22_unusable_controls_dispatch_nothing(void)
 
     config_set("loop-vieworder", "false");
     ui_invalidate();
-    expect(test_ui_bar_control_shown(SLOT_PREV), "Prev is not on the band");
-    expect(!test_ui_bar_control_enabled(SLOT_PREV), "Prev is enabled with no neighbour");
-    expect(ui_bar_command_for_id(prev_id) == CMD_NONE,
+    expect(test_ui_bar_control_shown(window_bar(), SLOT_PREV), "Prev is not on the band");
+    expect(!test_ui_bar_control_enabled(window_bar(), SLOT_PREV), "Prev is enabled with no neighbour");
+    expect(ui_bar_command_for_id(window_bar(), prev_id) == CMD_NONE,
            "a disabled Prev still carries command %d",
-           ui_bar_command_for_id(prev_id));
+           ui_bar_command_for_id(window_bar(), prev_id));
 
     /* The very message the button would send: nothing happens. */
     int prev_moves = test_input_command_exec_count(CMD_PREV);
@@ -409,17 +409,17 @@ static void t7_22_unusable_controls_dispatch_nothing(void)
     /* Re-enabled: it carries its command again. */
     config_set("loop-vieworder", "true");
     ui_invalidate();
-    expect(test_ui_bar_control_enabled(SLOT_PREV), "Prev stayed disabled with looping on");
-    expect(ui_bar_command_for_id(prev_id) == CMD_PREV,
-           "an enabled Prev carries command %d", ui_bar_command_for_id(prev_id));
+    expect(test_ui_bar_control_enabled(window_bar(), SLOT_PREV), "Prev stayed disabled with looping on");
+    expect(ui_bar_command_for_id(window_bar(), prev_id) == CMD_PREV,
+           "an enabled Prev carries command %d", ui_bar_command_for_id(window_bar(), prev_id));
 
     /* A control dropped from a narrow band carries none either. */
     test_window_set_size_logical(130, 120);
     ui_invalidate();
-    expect(!test_ui_bar_control_shown(SLOT_ZOOMOUT), "the narrow band kept Zoom-out");
-    expect(ui_bar_command_for_id(UI_BAR_CONTROL_ID(SLOT_ZOOMOUT)) == CMD_NONE,
+    expect(!test_ui_bar_control_shown(window_bar(), SLOT_ZOOMOUT), "the narrow band kept Zoom-out");
+    expect(ui_bar_command_for_id(window_bar(), UI_BAR_CONTROL_ID(SLOT_ZOOMOUT)) == CMD_NONE,
            "a dropped Zoom-out still carries command %d",
-           ui_bar_command_for_id(UI_BAR_CONTROL_ID(SLOT_ZOOMOUT)));
+           ui_bar_command_for_id(window_bar(), UI_BAR_CONTROL_ID(SLOT_ZOOMOUT)));
 
     test_close_scene(f);
 }
@@ -436,7 +436,7 @@ static void t7_23_double_click_is_fullscreen_only(void)
     ui_invalidate();
 
     bool fullscreen_before = window_is_fullscreen();
-    bool playing_before    = ui_bar_playing();
+    bool playing_before    = ui_bar_playing(window_bar());
     int play_pause_before  = test_input_command_exec_count(CMD_PLAY_PAUSE);
     int fullscreen_cmd_before = test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
 
@@ -450,9 +450,9 @@ static void t7_23_double_click_is_fullscreen_only(void)
     expect(test_input_command_exec_count(CMD_PLAY_PAUSE) - play_pause_before == 1,
            "the double-click ran play/pause %d times, expected once (its release)",
            test_input_command_exec_count(CMD_PLAY_PAUSE) - play_pause_before);
-    expect(ui_bar_playing() != playing_before,
+    expect(ui_bar_playing(window_bar()) != playing_before,
            "a double-click left the media %s; it was %s",
-           ui_bar_playing() ? "playing" : "paused",
+           ui_bar_playing(window_bar()) ? "playing" : "paused",
            playing_before ? "playing" : "paused");
 
     test_ui_send_key(VK_ESCAPE);
@@ -473,7 +473,7 @@ static void t7_24_band_click_is_not_a_media_click(void)
 
     int cw = 0, ch = 0;
     window_get_client_size(&cw, &ch);
-    int band_top = ui_bar_band_top(ch);
+    int band_top = ui_bar_band_top(window_bar(), ch);
     expect(band_top > 0, "the bar is visible but has no band");
 
     int before = test_input_command_exec_count(CMD_PLAY_PAUSE);
@@ -501,7 +501,7 @@ static void t7_25_release_without_press(void)
 
     int clicks_before  = test_input_click_count();
     int play_pause     = test_input_command_exec_count(CMD_PLAY_PAUSE);
-    bool playing        = ui_bar_playing();
+    bool playing        = ui_bar_playing(window_bar());
 
     test_ui_mouse_up(300, 100);
     expect(test_input_click_count() == clicks_before,
@@ -509,7 +509,7 @@ static void t7_25_release_without_press(void)
            test_input_click_count() - clicks_before);
     expect(test_input_command_exec_count(CMD_PLAY_PAUSE) == play_pause,
            "a release with no press played/paused the media");
-    expect(ui_bar_playing() == playing, "a release with no press changed the playing state");
+    expect(ui_bar_playing(window_bar()) == playing, "a release with no press changed the playing state");
 
     /* A press that does come first makes the release a click. */
     test_ui_mouse_down(300, 100);
@@ -532,13 +532,13 @@ static void t7_26_focus_returns_to_the_window_after_a_bar_click(void)
     p7_bar_always();
     Frame* f = test_scene("seed8.png", 800, 600);
 
-    HWND fullscreen = ui_bar_control(SLOT_FULLSCREEN);
+    HWND fullscreen = ui_bar_control(window_bar(), SLOT_FULLSCREEN);
     expect(fullscreen != NULL, "the fullscreen control does not exist");
 
     SetFocus(fullscreen);                        /* what a real click does */
     expect(GetFocus() == fullscreen, "the control did not take the focus");
 
-    test_ui_click_button(ui_bar_control(SLOT_FULLSCREEN));
+    test_ui_click_button(ui_bar_control(window_bar(), SLOT_FULLSCREEN));
     ui_invalidate();
     expect(GetFocus() == window_handle(),
            "the focus stayed on the bar control: keys would never reach the window");
@@ -567,9 +567,9 @@ static void t7_50_bar_button_double_click_runs_twice(void)
     ui_invalidate();
     test_input_pump();          /* the composite lays the band out */
 
-    HWND btn = ui_bar_control(SLOT_ZOOMIN);
+    HWND btn = ui_bar_control(window_bar(), SLOT_ZOOMIN);
     expect(btn != NULL, "the Zoom-in control does not exist");
-    expect(test_ui_bar_control_shown(SLOT_ZOOMIN), "the Zoom-in control is not in the band");
+    expect(test_ui_bar_control_shown(window_bar(), SLOT_ZOOMIN), "the Zoom-in control is not in the band");
 
     int before = test_input_command_exec_count(CMD_ZOOM_IN);
 
@@ -599,7 +599,7 @@ static void t7_50_bar_button_double_click_runs_twice(void)
     ui_invalidate();
     test_input_pump();
     int zoom_out_before = test_input_command_exec_count(CMD_ZOOM_OUT);
-    PostMessageW(ui_bar_control(SLOT_ZOOMOUT), WM_LBUTTONDBLCLK, 0, 0);
+    PostMessageW(ui_bar_control(window_bar(), SLOT_ZOOMOUT), WM_LBUTTONDBLCLK, 0, 0);
     test_input_pump();
     expect(test_input_command_exec_count(CMD_ZOOM_OUT) == zoom_out_before,
            "a dropped Zoom-out still answered a double-click");

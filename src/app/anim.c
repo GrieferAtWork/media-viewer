@@ -10,6 +10,7 @@
 #include "media.h"
 #include "ui_bar.h"
 #include "util.h"
+#include "window.h"
 
 /* --------------------------------------------------------------------------
    The whole object is private to this file. The helpers below take the object
@@ -357,8 +358,8 @@ static bool harvest_locked(Anim* anim)
     /* A frame that never ends has no play state: the pump holds it there. */
     if (delay >= FRAME_DELAY_FOREVER) anim->_playing = false;
 
-    if (count > 1) ui_bar_set_seek_range(0, count - 1);
-    ui_bar_set_seek(index);
+    if (count > 1) ui_bar_set_seek_range(window_bar(), 0, count - 1);
+    ui_bar_set_seek(window_bar(), index);
     clock_set_interval(anim->_clock_is_armed ? &anim->_clock : NULL, delay);
     if (ended) clock_stop(anim);
     media_frame_changed(anim->_media);
@@ -481,7 +482,7 @@ Anim* anim_create(struct Media* media, MediaStage* stage, Image* display,
 
     /* The seek bar knows the frame count from the moment the animation exists,
        not only once the pump has produced a frame. */
-    if (anim->_frame_count > 1) ui_bar_set_seek_range(0, anim->_frame_count - 1);
+    if (anim->_frame_count > 1) ui_bar_set_seek_range(window_bar(), 0, anim->_frame_count - 1);
 
     loader_wake(media_loader(anim->_media));
     return anim;

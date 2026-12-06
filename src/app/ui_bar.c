@@ -23,9 +23,11 @@
    accessibility layer works and the harness can click them with BM_CLICK.
    Geometry comes from config() and is scaled to the window's DPI.
 
-   Every control is created once with the window. Which of them are visible,
-   enabled and where they sit is recomputed on every composite pass: the band
-   is the only thing that changes, so the layout is always the one that fits.
+   A bar is an instance: ui_bar_init() creates its controls in the window that
+   owns it, ui_bar_fini() releases what the instance holds. Every control is
+   created once with that window. Which of them are visible, enabled and where
+   they sit is recomputed on every composite pass: the band is the only thing
+   that changes, so the layout is always the one that fits.
 
    Buttons are BS_OWNERDRAW: Windows still owns the control (its window text is
    the accessible name, BM_CLICK works), while the frame and the command glyph
@@ -44,36 +46,6 @@
    width: past it they are dropped from the band instead. */
 #define BUTTON_MIN_LOGICAL 24
 
-typedef struct BarCtl {
-    HWND  hwnd;
-    int   control_id;
-    bool  is_slider;     /* drawn by the system: a track bar                 */
-    Command cmd;
-    bool  hot;           /* the pointer is over this button             */
-    int   x, y, w, h;    /* geometry the last layout gave it            */
-    char* label;         /* the button's accessible name                */
-    int   min, max, pos; /* sliders: range and thumb position              */
-    bool  configured;    /* the range/thumb was pushed into the control    */
-    HDC   face_dc;       /* off-screen face of a button, painted whole  */
-    HBITMAP face_bmp;
-    int   face_w, face_h;
-    int   stamp;         /* appearance the face was last painted for    */
-} BarCtl;
-
-static BarCtl g_bar[SLOT_COUNT];
-static HANDLE   g_bar_theme       = NULL;   /* the "Button" theme class  */
-static WNDPROC  g_stock_button_proc = NULL; /* BUTTON's own window proc  */
-static WNDPROC  g_stock_slider_proc = NULL; /* track bar's own window proc */
-
-static bool     g_seek_dragging     = false; /* a seek drag is in progress   */
-static bool     g_seek_drag_playing = false; /* play state the drag paused   */
-
-static LRESULT CALLBACK bar_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
-static LRESULT CALLBACK bar_slider_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
-
-static bool g_master_visible  = true;   /* fullscreen toggling drives this       */
-static bool g_media_audio     = false;
-
 /* Shown = the WS_VISIBLE style bit. IsWindowVisible() also checks ancestors. */
 static bool control_is_shown(HWND h)
 {
@@ -83,37 +55,37 @@ static bool control_is_shown(HWND h)
 
 /* What a button's drawn face depends on: its size, whether it is on the band,
    enabled and hovered. Everything else is painted by the control itself. */
-static int control_stamp(const BarCtl* c)
+static int control_stamp(const UIBarControl* c)
 {
-    return (control_is_shown(c->hwnd) ? 1 : 0)
-         | (IsWindowEnabled(c->hwnd) ? 2 : 0)
-         | (c->hot ? 4 : 0)
-         | (c->w << 8)
-         | (c->h << 20);
+    return (control_is_shown(c->_hwnd) ? 1 : 0)
+         | (IsWindowEnabled(c->_hwnd) ? 2 : 0)
+         | (c->_hot ? 4 : 0)
+         | (c->_w << 8)
+         | (c->_h << 20);
 }
 
 /* Sliders are track bars, driven by their own TBM_* messages. The bar's model
    keeps the range and the thumb position at all times - the control may not
    exist yet - and is pushed into the control whenever the two disagree. */
-static void slider_set(BarCtl* c, int min, int max, int pos)
+static void slider_set(UIBarControl* c, int min, int max, int pos)
 {
     if (!c) return;
     if (max < min) max = min;
     if (pos < min) pos = min;
     if (pos > max) pos = max;
 
-    if (c->configured && c->min == min && c->max == max && c->pos == pos) return;
+    if (c->_configured && c->_min == min && c->_max == max && c->_pos == pos) return;
 
-    c->min = min;
-    c->max = max;
-    c->pos = pos;
+    c->_min = min;
+    c->_max = max;
+    c->_pos = pos;
 
-    if (!c->hwnd) return;
+    if (!c->_hwnd) return;
 
-    SendMessageW(c->hwnd, TBM_SETRANGE, FALSE, MAKELONG(min, max));
-    SendMessageW(c->hwnd, TBM_SETPOS,   TRUE,  (LPARAM)pos);
+    SendMessageW(c->_hwnd, TBM_SETRANGE, FALSE, MAKELONG(min, max));
+    SendMessageW(c->_hwnd, TBM_SETPOS,   TRUE,  (LPARAM)pos);
 
-    c->configured = true;
+    c->_configured = true;
 }
 
 /* Does the config rule allow the bar with the media the user is looking at? */
@@ -128,131 +100,134 @@ static bool config_allows_bar(void)
     }
 }
 
-bool ui_bar_is_visible(void)
+bool ui_bar_is_visible(UIBar* bar)
 {
-    return g_master_visible && config_allows_bar();
+    return bar->_master_visible && config_allows_bar();
 }
 
-void test_ui_bar_media_has_audio(bool audio) { g_media_audio = audio; }
+void test_ui_bar_media_has_audio(UIBar* bar, bool audio) { bar->_media_has_audio = audio; }
 
-bool ui_bar_has_audio(void) { return g_media_audio; }
+bool ui_bar_has_audio(UIBar* bar) { return bar->_media_has_audio; }
 
 /* A new item starts its seek bar at the first frame. */
-void ui_bar_restart_play_state(void)
+void ui_bar_restart_play_state(UIBar* bar)
 {
-    g_bar[SLOT_SEEK].pos = 0;
+    bar->_controls[SLOT_SEEK]._pos = 0;
 }
 
-int ui_bar_height(void)
+int ui_bar_height(UIBar* bar)
 {
-    if (!ui_bar_is_visible()) return 0;
+    if (!ui_bar_is_visible(bar)) return 0;
     return dpi_scale(config()->bar_height, window_dpi());
 }
 
 /* A window smaller than the band still renders: the band is clamped instead
    of drawn outside the client area. */
-int ui_bar_band_height(int client_h)
+int ui_bar_band_height(UIBar* bar, int client_h)
 {
-    int h = ui_bar_height();
+    int h = ui_bar_height(bar);
     if (h > client_h) h = client_h;
     return h < 0 ? 0 : h;
 }
 
-int ui_bar_band_top(int client_h)
+int ui_bar_band_top(UIBar* bar, int client_h)
 {
-    int band = ui_bar_band_height(client_h);
+    int band = ui_bar_band_height(bar, client_h);
     if (band <= 0) return -1;
     return client_h - band;
 }
 
-void ui_bar_set_visible(bool visible)
+void ui_bar_set_visible(UIBar* bar, bool visible)
 {
-    g_master_visible = visible;
+    bar->_master_visible = visible;
 }
 
 /* The master switch alone, without the config rule or the media kind: this is
    what fullscreen saves and restores, so a temporary hide never overwrites the
    rule that decides visibility afterwards. */
-bool ui_bar_master_visible(void)
+bool ui_bar_master_visible(UIBar* bar)
 {
-    return g_master_visible;
+    return bar->_master_visible;
 }
 
 /* The play state is the media's own: playback owns it, everything else has
    nothing to play. */
-bool ui_bar_playing(void)
+bool ui_bar_playing(UIBar* bar)
 {
+    (void)bar;
     switch (media_kind(render_media())) {
         case KIND_IMAGE: return anim_playing(media_anim(render_media()));
         case KIND_VIDEO: return false;   /* video playback is not implemented */
-        default:         return false;   /* text, stills, nothing loaded      */
+        default:        return false;   /* text, stills, nothing loaded      */
     }
 }
 
 /* Only animated media whose frames end can be played or paused: a still image
    has no state to change, and a frame that never ends cannot be started. */
-bool ui_bar_playable(void) { return media_is_animated(render_media()) && anim_playable(media_anim(render_media())); }
-
-bool ui_bar_toggle_play_pause(void)
+bool ui_bar_playable(UIBar* bar)
 {
-    if (!ui_bar_playable()) return false;
+    (void)bar;
+    return media_is_animated(render_media()) && anim_playable(media_anim(render_media()));
+}
+
+bool ui_bar_toggle_play_pause(UIBar* bar)
+{
+    if (!ui_bar_playable(bar)) return false;
     anim_toggle(media_anim(render_media()));
     return anim_playing(media_anim(render_media()));
 }
 
-void ui_bar_set_seek_range(int min_pos, int max_pos)
+void ui_bar_set_seek_range(UIBar* bar, int min_pos, int max_pos)
 {
     /* A reversed range is normalised. */
     if (max_pos < min_pos) { int t = min_pos; min_pos = max_pos; max_pos = t; }
 
-    BarCtl* s = &g_bar[SLOT_SEEK];
-    slider_set(s, min_pos, max_pos, s->pos);
+    UIBarControl* s = &bar->_controls[SLOT_SEEK];
+    slider_set(s, min_pos, max_pos, s->_pos);
 }
 
-void ui_bar_set_seek(int pos)
+void ui_bar_set_seek(UIBar* bar, int pos)
 {
-    BarCtl* s = &g_bar[SLOT_SEEK];
-    slider_set(s, s->min, s->max, pos);
+    UIBarControl* s = &bar->_controls[SLOT_SEEK];
+    slider_set(s, s->_min, s->_max, pos);
 }
 
-int test_ui_bar_seek_position(void) { return g_bar[SLOT_SEEK].pos; }
+int test_ui_bar_seek_position(UIBar* bar) { return bar->_controls[SLOT_SEEK]._pos; }
 
-static bool     g_volume_muted      = false; /* soft override over the level  */
-
-void ui_bar_set_volume(int percent)     /* 0..100 */
+void ui_bar_set_volume(UIBar* bar, int percent)     /* 0..100 */
 {
     if (percent < 0) percent = 0;
     if (percent > 100) percent = 100;
-    g_volume_muted = false;   /* an adjusted level is audible again */
-    slider_set(&g_bar[SLOT_VOLUME], 0, 100, percent);
+    bar->_volume_muted = false;   /* an adjusted level is audible again */
+    slider_set(&bar->_controls[SLOT_VOLUME], 0, 100, percent);
 }
 
 /* Discrete volume actions. A step moves the thumb by UI_BAR_VOLUME_STEP percent,
    clamped to the 0..100 range; mute silences the track and a second mute brings
    the level back. Both return the resulting effective volume. */
-int ui_bar_volume_step(int delta_percent)
+int ui_bar_volume_step(UIBar* bar, int delta_percent)
 {
-    ui_bar_set_volume(ui_bar_volume() + delta_percent);
-    return ui_bar_effective_volume();
+    ui_bar_set_volume(bar, ui_bar_volume(bar) + delta_percent);
+    return ui_bar_effective_volume(bar);
 }
 
-int ui_bar_toggle_mute(void)
+int ui_bar_toggle_mute(UIBar* bar)
 {
-    g_volume_muted = !g_volume_muted;
-    return ui_bar_effective_volume();
+    bar->_volume_muted = !bar->_volume_muted;
+    return ui_bar_effective_volume(bar);
 }
 
-int  ui_bar_volume(void)        { return g_bar[SLOT_VOLUME].pos; }
-bool test_ui_bar_volume_muted(void)  { return g_volume_muted; }
-int  ui_bar_effective_volume(void)
+int  ui_bar_volume(UIBar* bar)             { return bar->_controls[SLOT_VOLUME]._pos; }
+bool test_ui_bar_volume_muted(UIBar* bar)  { return bar->_volume_muted; }
+int  ui_bar_effective_volume(UIBar* bar)
 {
-    return g_volume_muted ? 0 : g_bar[SLOT_VOLUME].pos;
+    return bar->_volume_muted ? 0 : bar->_controls[SLOT_VOLUME]._pos;
 }
 
 /* The media decides which controls exist at all. */
-static bool slot_wants(BarSlot slot)
+static bool slot_wants(UIBar* bar, BarSlot slot)
 {
-    if (!ui_bar_is_visible()) return false;
+    if (!ui_bar_is_visible(bar)) return false;
 
     switch (slot) {
         case SLOT_PREV:
@@ -260,7 +235,7 @@ static bool slot_wants(BarSlot slot)
         case SLOT_FULLSCREEN:
             return true;
         case SLOT_PLAYPAUSE:
-            return ui_bar_playable();
+            return ui_bar_playable(bar);
         case SLOT_SEEK:
             return media_is_animated(render_media());
         case SLOT_ZOOMFIT:
@@ -269,7 +244,7 @@ static bool slot_wants(BarSlot slot)
             /* Zooming a wall of text is meaningless: no zoom controls for it. */
             return media_kind(render_media()) != KIND_TEXT;
         case SLOT_VOLUME:
-            return g_media_audio;
+            return bar->_media_has_audio;
         default:
             return false;
     }
@@ -278,7 +253,7 @@ static bool slot_wants(BarSlot slot)
 /* Prev and Next are only useful where a neighbour exists; the loop config is
    part of that answer (vieworder.c), and an unloaded view-order has none. The
    zoom buttons need media on screen that actually shows something. */
-static bool slot_enabled(BarSlot slot)
+static bool slot_enabled(UIBar* bar, BarSlot slot)
 {
     switch (slot) {
         case SLOT_PREV: return vo_has_prev(window_view_order());
@@ -290,23 +265,24 @@ static bool slot_enabled(BarSlot slot)
     }
 }
 
-static void set_label(BarCtl* c, const char* text)
+static void set_label(UIBarControl* c, const char* text)
 {
-    if (!c->hwnd || !text) return;
-    if (c->label && strcmp(c->label, text) == 0) return;
-    free(c->label);
-    c->label = heap_strdup(text);
+    if (!c->_hwnd || !text) return;
+    if (c->_label && strcmp(c->_label, text) == 0) return;
+    free(c->_label);
+    c->_label = heap_strdup(text);
 
     wchar_t* wide = wide_from_utf8(text);
     if (wide) {
-        SendMessageW(c->hwnd, WM_SETTEXT, 0, (WPARAM)wide);
+        SendMessageW(c->_hwnd, WM_SETTEXT, 0, (WPARAM)wide);
         free(wide);
     }
 }
 
-static const char* zoom_button_label(void)
+/* The zoom button's label: the mode the media is in, or the percentage a wheel
+   or +/- left behind. `scratch` holds a custom percentage. */
+static const char* zoom_button_label(char* scratch, size_t scratch_size)
 {
-    static char custom[32];
     const Transform* view = media_view(render_media());
     if (!view) return "Fit";             /* nothing on screen: the button is disabled */
     switch (transform_mode(view)) {
@@ -315,26 +291,35 @@ static const char* zoom_button_label(void)
         case ZOOM_HUNDRED: return "100%";
         case ZOOM_AUTO_FIT: return "Auto-fit";
         default:
-            /* Zooming with the wheel or +/- leaves a custom ratio; the button
-               then says what it is, and clicking it cycles back to Fit. */
-            snprintf(custom, sizeof(custom), "%d%%", transform_zoom_percent(view));
-            return custom;
+            snprintf(scratch, scratch_size, "%d%%", transform_zoom_percent(view));
+            return scratch;
         }
 }
 
-static void update_labels(void)
+static void update_labels(UIBar* bar)
 {
-    set_label(&g_bar[SLOT_PREV],      "Prev");
-    set_label(&g_bar[SLOT_NEXT],      "Next");
-    set_label(&g_bar[SLOT_FULLSCREEN],"Fullscreen");
-    set_label(&g_bar[SLOT_PLAYPAUSE], ui_bar_playing() ? "Pause" : "Play");
-    set_label(&g_bar[SLOT_ZOOMFIT],   zoom_button_label());
-    set_label(&g_bar[SLOT_ZOOMIN],    "+");
-    set_label(&g_bar[SLOT_ZOOMOUT],   "-");
+    char zoom_label[32];
+
+    set_label(&bar->_controls[SLOT_PREV],      "Prev");
+    set_label(&bar->_controls[SLOT_NEXT],      "Next");
+    set_label(&bar->_controls[SLOT_FULLSCREEN],"Fullscreen");
+    set_label(&bar->_controls[SLOT_PLAYPAUSE], ui_bar_playing(bar) ? "Pause" : "Play");
+    set_label(&bar->_controls[SLOT_ZOOMFIT],   zoom_button_label(zoom_label, sizeof(zoom_label)));
+    set_label(&bar->_controls[SLOT_ZOOMIN],    "+");
+    set_label(&bar->_controls[SLOT_ZOOMOUT],   "-");
 }
 
-void ui_bar_create(void)
+/* Subclasses of the stock control procs: they run for the instance recorded in
+   each control window's GWLP_USERDATA. */
+static LRESULT CALLBACK bar_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
+static LRESULT CALLBACK bar_slider_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
+
+void ui_bar_init(UIBar* bar)
 {
+    /* The caller's storage: everything is decided here, nothing is inherited. */
+    memset(bar, 0, sizeof(*bar));
+    bar->_master_visible = true;
+
     HWND parent = window_handle();
     if (!parent) return;
 
@@ -343,90 +328,92 @@ void ui_bar_create(void)
     int h   = dpi_scale(config()->button_h, dpi);
 
     for (BarSlot i = 0; i < SLOT_COUNT; ++i) {
-        BarCtl* c = &g_bar[i];
-        if (c->hwnd && IsWindow(c->hwnd)) continue;   /* already created */
+        UIBarControl* c = &bar->_controls[i];
+        if (c->_hwnd && IsWindow(c->_hwnd)) continue;   /* already created */
 
-        c->is_slider = (i == SLOT_SEEK || i == SLOT_VOLUME);
-        c->cmd = CMD_NONE;
-        c->hot = false;
-        c->x = c->y = c->w = c->h = 0;
-        c->face_dc = NULL;
-        c->face_bmp = NULL;
-        c->face_w = c->face_h = 0;
-        c->stamp = 0;
+        c->_is_slider = (i == SLOT_SEEK || i == SLOT_VOLUME);
+        c->_command   = CMD_NONE;
+        c->_hot       = false;
+        c->_x = c->_y = c->_w = c->_h = 0;
+        c->_face_dc   = NULL;
+        c->_face_bmp  = NULL;
+        c->_face_w = c->_face_h = 0;
+        c->_face_stamp = 0;
 
-        c->control_id = i + 1;   /* WM_COMMAND reports this id when it is clicked */
+        c->_control_id = i + 1;   /* WM_COMMAND reports this id when it is clicked */
 
-        if (c->is_slider) {
+        if (c->_is_slider) {
             /* Both sliders are track bars: pressing anywhere on the track pulls
                the thumb to that spot and the control's own drag follows the
                pointer. */
             const DWORD style = WS_CHILD | WS_VISIBLE | TBS_HORZ | TBS_NOTICKS;
 
-            c->hwnd = CreateWindowExW(0, TRACKBAR_CLASSW, NULL, style,
-                                      0, 0, w, h, parent,
-                                      (HMENU)(UINT_PTR)c->control_id, NULL, NULL);
-            if (!c->hwnd) {
+            c->_hwnd = CreateWindowExW(0, TRACKBAR_CLASSW, NULL, style,
+                                       0, 0, w, h, parent,
+                                       (HMENU)(UINT_PTR)c->_control_id, NULL, NULL);
+            if (!c->_hwnd) {
                 util_set_error("could not create a band control (error %lu)",
                                (unsigned long)GetLastError());
                 continue;
             }
             /* The press of a click is retargeted onto the thumb (see
                slider_start_drag); everything else stays with the stock proc. */
-            if (!g_stock_slider_proc)
-                g_stock_slider_proc = (WNDPROC)GetWindowLongPtrW(c->hwnd, GWLP_WNDPROC);
-            if (g_stock_slider_proc)
-                SetWindowLongPtrW(c->hwnd, GWLP_WNDPROC, (LONG_PTR)bar_slider_proc);
+            if (!bar->_stock_slider_proc)
+                bar->_stock_slider_proc = (WNDPROC)GetWindowLongPtrW(c->_hwnd, GWLP_WNDPROC);
+            SetWindowLongPtrW(c->_hwnd, GWLP_USERDATA, (LONG_PTR)bar);
+            if (bar->_stock_slider_proc)
+                SetWindowLongPtrW(c->_hwnd, GWLP_WNDPROC, (LONG_PTR)bar_slider_proc);
 
             /* Arrow keys step the volume by the same amount as the menu. */
             if (i == SLOT_VOLUME)
-                SendMessageW(c->hwnd, TBM_SETLINESIZE, (WPARAM)UI_BAR_VOLUME_STEP, 0);
+                SendMessageW(c->_hwnd, TBM_SETLINESIZE, (WPARAM)UI_BAR_VOLUME_STEP, 0);
 
             /* Whatever the media decided before the control existed is pushed
                into it now. */
-            slider_set(c, c->min, c->max, c->pos);
+            slider_set(c, c->_min, c->_max, c->_pos);
         } else {
             switch (i) {
-                case SLOT_PREV:       c->cmd = CMD_PREV;         break;
-                case SLOT_NEXT:       c->cmd = CMD_NEXT;         break;
-                case SLOT_FULLSCREEN: c->cmd = CMD_TOGGLE_FULLSCREEN; break;
-                case SLOT_PLAYPAUSE:  c->cmd = CMD_PLAY_PAUSE;   break;
-                case SLOT_ZOOMFIT:    c->cmd = CMD_ZOOM_CYCLE;   break;
-                case SLOT_ZOOMIN:     c->cmd = CMD_ZOOM_IN;      break;
-                default:              c->cmd = CMD_ZOOM_OUT;     break;
+                case SLOT_PREV:       c->_command = CMD_PREV;         break;
+                case SLOT_NEXT:       c->_command = CMD_NEXT;         break;
+                case SLOT_FULLSCREEN: c->_command = CMD_TOGGLE_FULLSCREEN; break;
+                case SLOT_PLAYPAUSE:  c->_command = CMD_PLAY_PAUSE;   break;
+                case SLOT_ZOOMFIT:    c->_command = CMD_ZOOM_CYCLE;   break;
+                case SLOT_ZOOMIN:     c->_command = CMD_ZOOM_IN;      break;
+                default:              c->_command = CMD_ZOOM_OUT;     break;
             }
 
-            c->hwnd = CreateWindowExW(0, L"BUTTON", L"",
-                                      WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
-                                      0, 0, w, h, parent,
-                                      (HMENU)(UINT_PTR)c->control_id, NULL, NULL);
-            if (!c->hwnd) {
+            c->_hwnd = CreateWindowExW(0, L"BUTTON", L"",
+                                       WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
+                                       0, 0, w, h, parent,
+                                       (HMENU)(UINT_PTR)c->_control_id, NULL, NULL);
+            if (!c->_hwnd) {
                 util_set_error("could not create a band control (error %lu)",
                                (unsigned long)GetLastError());
                 continue;
             }
             /* Owner-drawn buttons do not track the pointer themselves; the hot
                state comes from a subclass of the stock BUTTON window proc. */
-            if (!g_stock_button_proc)
-                g_stock_button_proc = (WNDPROC)GetWindowLongPtrW(c->hwnd, GWLP_WNDPROC);
-            if (g_stock_button_proc)
-                SetWindowLongPtrW(c->hwnd, GWLP_WNDPROC,
+            if (!bar->_stock_button_proc)
+                bar->_stock_button_proc = (WNDPROC)GetWindowLongPtrW(c->_hwnd, GWLP_WNDPROC);
+            SetWindowLongPtrW(c->_hwnd, GWLP_USERDATA, (LONG_PTR)bar);
+            if (bar->_stock_button_proc)
+                SetWindowLongPtrW(c->_hwnd, GWLP_WNDPROC,
                                   (LONG_PTR)bar_button_proc);
         }
     }
 
-    ui_bar_set_volume(100);
+    ui_bar_set_volume(bar, 100);
 }
 
-bool test_ui_bar_control_shown(BarSlot slot)
+bool test_ui_bar_control_shown(UIBar* bar, BarSlot slot)
 {
     if (slot < 0 || slot >= SLOT_COUNT) return false;
-    return control_is_shown(g_bar[slot].hwnd);
+    return control_is_shown(bar->_controls[slot]._hwnd);
 }
 
-bool test_ui_bar_control_enabled(BarSlot slot)
+bool test_ui_bar_control_enabled(UIBar* bar, BarSlot slot)
 {
-    HWND h = ui_bar_control(slot);
+    HWND h = ui_bar_control(bar, slot);
     return h && IsWindow(h) && IsWindowEnabled(h);
 }
 
@@ -441,40 +428,47 @@ bool test_ui_bar_control_enabled(BarSlot slot)
    and frame.
    -------------------------------------------------------------------------- */
 
-static BarCtl* bar_find_by_hwnd(HWND h)
+static UIBarControl* bar_find_by_hwnd(UIBar* bar, HWND h)
 {
     if (!h) return NULL;
     for (int i = 0; i < SLOT_COUNT; ++i)
-        if (g_bar[i].hwnd == h) return &g_bar[i];
+        if (bar->_controls[i]._hwnd == h) return &bar->_controls[i];
     return NULL;
 }
 
-static BarCtl* bar_slot_of_id(UINT control_id)
+static UIBarControl* bar_slot_of_id(UIBar* bar, UINT control_id)
 {
     if (control_id < 1 || control_id > (UINT)SLOT_COUNT) return NULL;
-    return &g_bar[control_id - 1];
+    return &bar->_controls[control_id - 1];
+}
+
+/* The instance a band control belongs to: recorded on the control's own window
+   when the bar created it. */
+static UIBar* bar_of_control_window(HWND hwnd)
+{
+    return (UIBar*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
 }
 
 /* The command a click on a bar control runs: nothing for a hidden or disabled
    slot, and nothing for an id that is not a bar slot. */
-Command ui_bar_command_for_id(int control_id)
+Command ui_bar_command_for_id(UIBar* bar, int control_id)
 {
-    BarCtl* c = bar_slot_of_id((UINT)control_id);
-    if (!c || !control_is_shown(c->hwnd) || !IsWindowEnabled(c->hwnd)) return CMD_NONE;
-    return c->cmd;
+    UIBarControl* c = bar_slot_of_id(bar, (UINT)control_id);
+    if (!c || !control_is_shown(c->_hwnd) || !IsWindowEnabled(c->_hwnd)) return CMD_NONE;
+    return c->_command;
 }
 
-static HANDLE bar_theme(void)
+static HANDLE bar_theme(UIBar* bar)
 {
-    if (!g_bar_theme) g_bar_theme = OpenThemeData(window_handle(), L"Button");
-    return g_bar_theme;
+    if (!bar->_theme) bar->_theme = OpenThemeData(window_handle(), L"Button");
+    return bar->_theme;
 }
 
-static int button_theme_state(const BarCtl* c, const DRAWITEMSTRUCT* dis)
+static int button_theme_state(const UIBarControl* c, const DRAWITEMSTRUCT* dis)
 {
     if (dis->itemState & (ODS_DISABLED | ODS_GRAYED)) return PBS_DISABLED;
     if (dis->itemState & ODS_SELECTED)                return PBS_PRESSED;
-    if (c && c->hot)                                  return PBS_HOT;
+    if (c && c->_hot)                                 return PBS_HOT;
     return PBS_NORMAL;
 }
 
@@ -490,9 +484,9 @@ static bool glyph_box(int w, int h, int* gx, int* gy, int* gs)
     return true;
 }
 
-static void paint_button_face(HDC dc, const RECT* r, int state)
+static void paint_button_face(UIBar* bar, HDC dc, const RECT* r, int state)
 {
-    HANDLE theme = bar_theme();
+    HANDLE theme = bar_theme(bar);
     if (theme && DrawThemeBackground(theme, dc, BP_PUSHBUTTON, state, r, NULL) == S_OK)
         return;
 
@@ -512,11 +506,11 @@ static void paint_button_face(HDC dc, const RECT* r, int state)
 /* The face of a button is painted into an off-screen bitmap the size of the
    control and copied in one Blt: a repaint never shows the erase between the
    old and the new face. */
-static HDC button_face_dc(HDC target, BarCtl* c, int w, int h)
+static HDC button_face_dc(HDC target, UIBarControl* c, int w, int h)
 {
-    if (!c->face_dc) c->face_dc = CreateCompatibleDC(target);
-    if (!c->face_dc) return NULL;
-    if (c->face_bmp && c->face_w == w && c->face_h == h) return c->face_dc;
+    if (!c->_face_dc) c->_face_dc = CreateCompatibleDC(target);
+    if (!c->_face_dc) return NULL;
+    if (c->_face_bmp && c->_face_w == w && c->_face_h == h) return c->_face_dc;
 
     BITMAPINFO bmi;
     memset(&bmi, 0, sizeof(bmi));
@@ -529,34 +523,35 @@ static HDC button_face_dc(HDC target, BarCtl* c, int w, int h)
 
     HBITMAP bmp = CreateDIBSection(target, &bmi, DIB_RGB_COLORS, NULL, NULL, 0);
     if (!bmp) return NULL;
-    if (c->face_bmp) DeleteObject(c->face_bmp);
-    c->face_bmp = bmp;
-    SelectObject(c->face_dc, bmp);
-    c->face_w = w;
-    c->face_h = h;
-    return c->face_dc;
+    if (c->_face_bmp) DeleteObject(c->_face_bmp);
+    c->_face_bmp = bmp;
+    SelectObject(c->_face_dc, bmp);
+    c->_face_w = w;
+    c->_face_h = h;
+    return c->_face_dc;
 }
 
-static void paint_button(HDC dc, int w, int h, BarCtl* c, const DRAWITEMSTRUCT* dis)
+static void paint_button(UIBar* bar, HDC dc, int w, int h,
+                         UIBarControl* c, const DRAWITEMSTRUCT* dis)
 {
     RECT r = { 0, 0, w, h };
     int state = button_theme_state(c, dis);
 
-    paint_button_face(dc, &r, state);
+    paint_button_face(bar, dc, &r, state);
     if (dis->itemState & ODS_FOCUS) DrawFocusRect(dc, &r);
 
     int gx, gy, gs;
-    if (c->cmd != CMD_NONE && glyph_box(w, h, &gx, &gy, &gs))
-        icon_draw_contrast(dc, c->cmd, gx, gy, gs,
+    if (c->_command != CMD_NONE && glyph_box(w, h, &gx, &gy, &gs))
+        icon_draw_contrast(dc, c->_command, gx, gy, gs,
                            state == PBS_DISABLED ? DISABLED_INK_DIM : 0);
 }
 
-void ui_bar_draw_item(const DRAWITEMSTRUCT* dis)
+void ui_bar_draw_item(UIBar* bar, const DRAWITEMSTRUCT* dis)
 {
     if (!dis || dis->hDC == NULL) return;
 
-    BarCtl* c = bar_slot_of_id(dis->CtlID);
-    if (!c || c->is_slider) return;
+    UIBarControl* c = bar_slot_of_id(bar, dis->CtlID);
+    if (!c || c->_is_slider) return;
 
     int w = dis->rcItem.right - dis->rcItem.left;
     int h = dis->rcItem.bottom - dis->rcItem.top;
@@ -564,21 +559,21 @@ void ui_bar_draw_item(const DRAWITEMSTRUCT* dis)
 
     HDC face = button_face_dc(dis->hDC, c, w, h);
     if (face) {
-        paint_button(face, w, h, c, dis);
+        paint_button(bar, face, w, h, c, dis);
         BitBlt(dis->hDC, dis->rcItem.left, dis->rcItem.top, w, h, face, 0, 0, SRCCOPY);
     } else {
-        paint_button(dis->hDC, w, h, c, dis);
+        paint_button(bar, dis->hDC, w, h, c, dis);
     }
-    c->stamp = control_stamp(c);
+    c->_face_stamp = control_stamp(c);
 }
 
 /* Where a control's glyph sits inside its own box, in device pixels. */
-bool test_ui_bar_control_glyph(BarSlot slot, int* gx, int* gy, int* gs)
+bool test_ui_bar_control_glyph(UIBar* bar, BarSlot slot, int* gx, int* gy, int* gs)
 {
     if (slot < 0 || slot >= SLOT_COUNT) return false;
-    BarCtl* c = &g_bar[slot];
-    if (!control_is_shown(c->hwnd) || c->is_slider) return false;
-    return glyph_box(c->w, c->h, gx, gy, gs);
+    UIBarControl* c = &bar->_controls[slot];
+    if (!control_is_shown(c->_hwnd) || c->_is_slider) return false;
+    return glyph_box(c->_w, c->_h, gx, gy, gs);
 }
 
 /* An owner-drawn button has no built-in pointer tracking, so the hot state is
@@ -587,16 +582,19 @@ bool test_ui_bar_control_glyph(BarSlot slot, int* gx, int* gy, int* gs)
    the button answers its release - never the press - with a click. */
 static LRESULT CALLBACK bar_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
+    UIBar* bar = bar_of_control_window(hwnd);
+    if (!bar || !bar->_stock_button_proc) return DefWindowProcW(hwnd, msg, wp, lp);
+
     /* The face is painted in one piece over the whole button. */
     if (msg == WM_ERASEBKGND) return 1;
 
     if (msg == WM_LBUTTONDBLCLK)
-        return CallWindowProcW(g_stock_button_proc, hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lp);
+        return CallWindowProcW(bar->_stock_button_proc, hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lp);
 
     if (msg == WM_MOUSEMOVE) {
-        BarCtl* c = bar_find_by_hwnd(hwnd);
-        if (c && !c->hot) {
-            c->hot = true;
+        UIBarControl* c = bar_find_by_hwnd(bar, hwnd);
+        if (c && !c->_hot) {
+            c->_hot = true;
             TRACKMOUSEEVENT tme;
             tme.cbSize      = sizeof(TRACKMOUSEEVENT);
             tme.dwFlags     = TME_LEAVE;
@@ -605,19 +603,19 @@ static LRESULT CALLBACK bar_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
             TrackMouseEvent(&tme);
         }
     } else if (msg == WM_MOUSELEAVE) {
-        BarCtl* c = bar_find_by_hwnd(hwnd);
-        if (c && c->hot) {
-            c->hot = false;
+        UIBarControl* c = bar_find_by_hwnd(bar, hwnd);
+        if (c && c->_hot) {
+            c->_hot = false;
             RedrawWindow(hwnd, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW);
         }
     }
-    return CallWindowProcW(g_stock_button_proc, hwnd, msg, wp, lp);
+    return CallWindowProcW(bar->_stock_button_proc, hwnd, msg, wp, lp);
 }
 
 /* A press on the track of a track bar pages the thumb instead of pulling it to
    the pointer. Starting the press on the thumb itself makes the drag follow the
    pointer, so the click lands where it was clicked. */
-static void slider_start_drag(HWND hwnd, int x, int y)
+static void slider_start_drag(UIBar* bar, HWND hwnd, int x, int y)
 {
     RECT thumb;
     SendMessageW(hwnd, TBM_GETTHUMBRECT, 0, (LPARAM)&thumb);
@@ -625,36 +623,39 @@ static void slider_start_drag(HWND hwnd, int x, int y)
     LONG cx = thumb.left + (thumb.right - thumb.left) / 2;
     LONG cy = thumb.top  + (thumb.bottom - thumb.top)  / 2;
 
-    CallWindowProcW(g_stock_slider_proc, hwnd, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(cx, cy));
-    CallWindowProcW(g_stock_slider_proc, hwnd, WM_MOUSEMOVE,   MK_LBUTTON, MAKELPARAM(x, y));
+    CallWindowProcW(bar->_stock_slider_proc, hwnd, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(cx, cy));
+    CallWindowProcW(bar->_stock_slider_proc, hwnd, WM_MOUSEMOVE,   MK_LBUTTON, MAKELPARAM(x, y));
 }
 
 static LRESULT CALLBACK bar_slider_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
+    UIBar* bar = bar_of_control_window(hwnd);
+    if (!bar || !bar->_stock_slider_proc) return DefWindowProcW(hwnd, msg, wp, lp);
+
     if (msg == WM_LBUTTONDOWN) {
-        slider_start_drag(hwnd, LOWORD(lp), HIWORD(lp));
+        slider_start_drag(bar, hwnd, LOWORD(lp), HIWORD(lp));
         return 0;
     }
-    return CallWindowProcW(g_stock_slider_proc, hwnd, msg, wp, lp);
+    return CallWindowProcW(bar->_stock_slider_proc, hwnd, msg, wp, lp);
 }
 
 /* --------------------------------------------------------------------------
    The seek bar is a track bar: the control moves its own thumb, the
-   notifications land here. A drag pauses playback while the thumb is held -
-   the frame under the pointer is the frame on screen - and the play state the
-   drag interrupted returns when the track ends.
+   notifications land here. A drag pauses playback while the thumb is held - the
+   frame under the pointer is the frame on screen - and the play state the drag
+   interrupted returns when the track ends.
    -------------------------------------------------------------------------- */
 
-bool ui_bar_seek_scroll(int request, int position)
+bool ui_bar_seek_scroll(UIBar* bar, int request, int position)
 {
-    BarCtl* s = &g_bar[SLOT_SEEK];
+    UIBarControl* s = &bar->_controls[SLOT_SEEK];
 
     switch (request) {
         /* The pointer dragged the thumb: the code carries the thumb position. */
         case TB_THUMBTRACK:
-            if (!g_seek_dragging) {
-                g_seek_dragging     = true;
-                g_seek_drag_playing = anim_playing(media_anim(render_media()));
+            if (!bar->_seek_dragging) {
+                bar->_seek_dragging     = true;
+                bar->_seek_drag_playing = anim_playing(media_anim(render_media()));
                 anim_set_playing(media_anim(render_media()), false);
             }
             anim_seek(media_anim(render_media()), position);
@@ -672,13 +673,13 @@ bool ui_bar_seek_scroll(int request, int position)
         case TB_PAGEDOWN:
         case TB_TOP:
         case TB_BOTTOM:
-            anim_seek(media_anim(render_media()), (int)SendMessageW(s->hwnd, TBM_GETPOS, 0, 0));
+            anim_seek(media_anim(render_media()), (int)SendMessageW(s->_hwnd, TBM_GETPOS, 0, 0));
             return true;
 
         case TB_ENDTRACK:
-            if (g_seek_dragging) {
-                g_seek_dragging     = false;
-                anim_set_playing(media_anim(render_media()), g_seek_drag_playing);
+            if (bar->_seek_dragging) {
+                bar->_seek_dragging = false;
+                anim_set_playing(media_anim(render_media()), bar->_seek_drag_playing);
             }
             SetFocus(window_handle());   /* the keyboard shortcuts live there */
             return true;
@@ -689,12 +690,12 @@ bool ui_bar_seek_scroll(int request, int position)
 }
 
 /* The volume bar: the same notifications, no play state to hold. */
-bool ui_bar_volume_scroll(int request, int position)
+bool ui_bar_volume_scroll(UIBar* bar, int request, int position)
 {
     switch (request) {
         case TB_THUMBTRACK:
         case TB_THUMBPOSITION:
-            ui_bar_set_volume(position);
+            ui_bar_set_volume(bar, position);
             return true;
 
         case TB_LINEUP:
@@ -703,7 +704,7 @@ bool ui_bar_volume_scroll(int request, int position)
         case TB_PAGEDOWN:
         case TB_TOP:
         case TB_BOTTOM:
-            ui_bar_set_volume((int)SendMessageW(g_bar[SLOT_VOLUME].hwnd, TBM_GETPOS, 0, 0));
+            ui_bar_set_volume(bar, (int)SendMessageW(bar->_controls[SLOT_VOLUME]._hwnd, TBM_GETPOS, 0, 0));
             return true;
 
         default:
@@ -711,35 +712,35 @@ bool ui_bar_volume_scroll(int request, int position)
     }
 }
 
-void ui_bar_repaint(void)
+void ui_bar_repaint(UIBar* bar)
 {
     for (int i = 0; i < SLOT_COUNT; ++i) {
-        BarCtl* c = &g_bar[i];
-        if (!c->hwnd || !control_is_shown(c->hwnd)) continue;
-        if (c->is_slider) continue;   /* drawn by the system, not by us */
+        UIBarControl* c = &bar->_controls[i];
+        if (!c->_hwnd || !control_is_shown(c->_hwnd)) continue;
+        if (c->_is_slider) continue;   /* drawn by the system, not by us */
 
         int stamp = control_stamp(c);
-        if (stamp == c->stamp) continue;   /* nothing about it changed */
-        c->stamp = stamp;
-        RedrawWindow(c->hwnd, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW);
+        if (stamp == c->_face_stamp) continue;   /* nothing about it changed */
+        c->_face_stamp = stamp;
+        RedrawWindow(c->_hwnd, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW);
     }
 }
 
-static void hide_all_controls(void)
+static void hide_all_controls(UIBar* bar)
 {
     for (int i = 0; i < SLOT_COUNT; ++i)
-        if (g_bar[i].hwnd && control_is_shown(g_bar[i].hwnd))
-            ShowWindow(g_bar[i].hwnd, SW_HIDE);
+        if (bar->_controls[i]._hwnd && control_is_shown(bar->_controls[i]._hwnd))
+            ShowWindow(bar->_controls[i]._hwnd, SW_HIDE);
 }
 
 /* Laid out by the composite, so controls always match the band currently
    painted in the client area. */
-int ui_bar_composite_band(int client_w, int client_h)
+int ui_bar_composite_band(UIBar* bar, int client_w, int client_h)
 {
-    int band_h  = ui_bar_band_height(client_h);
+    int band_h   = ui_bar_band_height(bar, client_h);
     int band_top = band_h > 0 ? client_h - band_h : -1;
 
-    if (band_top < 0) { hide_all_controls(); return -1; }
+    if (band_top < 0) { hide_all_controls(bar); return -1; }
 
     int dpi = (int)window_dpi();
     int bw  = dpi_scale(config()->button_w, dpi);
@@ -747,7 +748,7 @@ int ui_bar_composite_band(int client_w, int client_h)
     int pad = dpi_scale(config()->bar_pad, dpi);
 
     /* A control taller than the band cannot sit inside it: the band stays empty. */
-    if (bh > band_h) { hide_all_controls(); return band_top; }
+    if (bh > band_h) { hide_all_controls(bar); return band_top; }
     if (bw < 1) bw = 1;
     if (bh < 1) bh = 1;
 
@@ -761,7 +762,7 @@ int ui_bar_composite_band(int client_w, int client_h)
     if (bw > inner) bw = inner;
 
     bool shown[SLOT_COUNT];
-    for (BarSlot i = 0; i < SLOT_COUNT; ++i) shown[i] = slot_wants(i);
+    for (BarSlot i = 0; i < SLOT_COUNT; ++i) shown[i] = slot_wants(bar, i);
 
     /* Narrow windows shrink buttons first; when even the minimum width cannot
        hold every control, the ones at the end of the band are dropped. */
@@ -770,7 +771,7 @@ int ui_bar_composite_band(int client_w, int client_h)
         for (int i = 0; i < SLOT_COUNT; ++i) {
             if (!shown[i]) continue;
             ++slots;
-            if (g_bar[i].is_slider) ++sliders; else ++buttons;
+            if (bar->_controls[i]._is_slider) ++sliders; else ++buttons;
         }
         if (!slots) break;
 
@@ -791,7 +792,7 @@ int ui_bar_composite_band(int client_w, int client_h)
     for (int i = 0; i < SLOT_COUNT; ++i) {
         if (!shown[i]) continue;
         ++slots;
-        if (g_bar[i].is_slider) ++slider_total; else ++buttons;
+        if (bar->_controls[i]._is_slider) ++slider_total; else ++buttons;
     }
 
     int fixed = buttons * bw + (slots > 0 ? pad * (slots - 1) : 0);
@@ -804,7 +805,7 @@ int ui_bar_composite_band(int client_w, int client_h)
         int each = leftover / slider_total;
         int extra = leftover - each * slider_total;
         for (int i = 0; i < SLOT_COUNT; ++i) {
-            if (!shown[i] || !g_bar[i].is_slider) continue;
+            if (!shown[i] || !bar->_controls[i]._is_slider) continue;
             slider_widths[i] = each;
             if (extra > 0) { slider_widths[i] += 1; --extra; }
         }
@@ -814,77 +815,84 @@ int ui_bar_composite_band(int client_w, int client_h)
 
     int x = pad;
     for (BarSlot i = 0; i < SLOT_COUNT; ++i) {
-        BarCtl* c = &g_bar[i];
-        if (!c->hwnd) continue;
+        UIBarControl* c = &bar->_controls[i];
+        if (!c->_hwnd) continue;
 
         if (!shown[i]) {
-            if (control_is_shown(c->hwnd)) ShowWindow(c->hwnd, SW_HIDE);
+            if (control_is_shown(c->_hwnd)) ShowWindow(c->_hwnd, SW_HIDE);
             continue;
         }
 
-        int w = c->is_slider ? slider_widths[i] : bw;
+        int w = c->_is_slider ? slider_widths[i] : bw;
         if (w < 1) w = 1;
-        bool en = c->is_slider ? true : slot_enabled(i);
+        bool en = c->_is_slider ? true : slot_enabled(bar, i);
 
         /* Controls are moved or resized only when the geometry differs. */
-        if (c->x != x || c->y != band_y || c->w != w || c->h != bh) {
-            SetWindowPos(c->hwnd, NULL, x, band_y, w, bh, SWP_NOZORDER);
-            c->x = x; c->y = band_y; c->w = w; c->h = bh;
+        if (c->_x != x || c->_y != band_y || c->_w != w || c->_h != bh) {
+            SetWindowPos(c->_hwnd, NULL, x, band_y, w, bh, SWP_NOZORDER);
+            c->_x = x; c->_y = band_y; c->_w = w; c->_h = bh;
         }
 
-        if (!control_is_shown(c->hwnd)) ShowWindow(c->hwnd, SW_SHOW);
-        if (IsWindowEnabled(c->hwnd) != en) EnableWindow(c->hwnd, en);
+        if (!control_is_shown(c->_hwnd)) ShowWindow(c->_hwnd, SW_SHOW);
+        if (IsWindowEnabled(c->_hwnd) != en) EnableWindow(c->_hwnd, en);
 
         x += w + pad;
     }
 
-    update_labels();
-    slider_set(&g_bar[SLOT_SEEK],   g_bar[SLOT_SEEK].min,
-                  g_bar[SLOT_SEEK].max, g_bar[SLOT_SEEK].pos);
-    slider_set(&g_bar[SLOT_VOLUME], 0, 100, g_bar[SLOT_VOLUME].pos);
+    update_labels(bar);
+    slider_set(&bar->_controls[SLOT_SEEK],   bar->_controls[SLOT_SEEK]._min,
+                                 bar->_controls[SLOT_SEEK]._max,
+                                 bar->_controls[SLOT_SEEK]._pos);
+    slider_set(&bar->_controls[SLOT_VOLUME], 0, 100, bar->_controls[SLOT_VOLUME]._pos);
 
     return band_top;
 }
 
-HWND ui_bar_control(BarSlot slot)
+HWND ui_bar_control(UIBar* bar, BarSlot slot)
 {
     if (slot < 0 || slot >= SLOT_COUNT) return NULL;
-    return g_bar[slot].hwnd;
+    return bar->_controls[slot]._hwnd;
 }
 
-bool test_ui_bar_control_geometry(BarSlot slot, int* x, int* y, int* w, int* h)
+bool test_ui_bar_control_geometry(UIBar* bar, BarSlot slot, int* x, int* y, int* w, int* h)
 {
     if (slot < 0 || slot >= SLOT_COUNT) return false;
-    BarCtl* c = &g_bar[slot];
-    if (!control_is_shown(c->hwnd)) return false;
-    if (x) *x = c->x;
-    if (y) *y = c->y;
-    if (w) *w = c->w;
-    if (h) *h = c->h;
+    UIBarControl* c = &bar->_controls[slot];
+    if (!control_is_shown(c->_hwnd)) return false;
+    if (x) *x = c->_x;
+    if (y) *y = c->_y;
+    if (w) *w = c->_w;
+    if (h) *h = c->_h;
     return true;
 }
 
-void ui_bar_shutdown(void)
+void ui_bar_fini(UIBar* bar)
 {
     /* Destroying the parent window destroys its child controls, so only the
-       objects we created ourselves need releasing. */
+       objects this bar created itself need releasing. */
     for (int i = 0; i < SLOT_COUNT; ++i) {
-        free(g_bar[i].label);
-        if (g_bar[i].face_bmp) DeleteObject(g_bar[i].face_bmp);
-        if (g_bar[i].face_dc)  DeleteDC(g_bar[i].face_dc);
-        g_bar[i].hwnd     = NULL;
-        g_bar[i].label    = NULL;
-        g_bar[i].face_bmp = NULL;
-        g_bar[i].face_dc  = NULL;
-        g_bar[i].face_w = g_bar[i].face_h = 0;
-        g_bar[i].stamp = 0;
-        g_bar[i].hot = false;
-        g_bar[i].min = g_bar[i].max = g_bar[i].pos = 0;
+        UIBarControl* c = &bar->_controls[i];
+        free(c->_label);
+        if (c->_face_bmp) DeleteObject(c->_face_bmp);
+        if (c->_face_dc)  DeleteDC(c->_face_dc);
+        c->_hwnd       = NULL;
+        c->_label      = NULL;
+        c->_face_bmp   = NULL;
+        c->_face_dc    = NULL;
+        c->_face_w = c->_face_h = 0;
+        c->_face_stamp = 0;
+        c->_hot = false;
+        c->_min = c->_max = c->_pos = 0;
+        c->_configured = false;
     }
 
-    if (g_bar_theme) { CloseThemeData(g_bar_theme); g_bar_theme = NULL; }
+    if (bar->_theme) { CloseThemeData(bar->_theme); bar->_theme = NULL; }
+    bar->_stock_button_proc = NULL;
+    bar->_stock_slider_proc = NULL;
 
-    g_master_visible = true;
-    g_media_audio    = false;
-    g_volume_muted   = false;
+    bar->_master_visible    = true;
+    bar->_media_has_audio   = false;
+    bar->_volume_muted      = false;
+    bar->_seek_dragging     = false;
+    bar->_seek_drag_playing = false;
 }

@@ -122,7 +122,7 @@ static void t8_1_frame_count(void)
            test_anim_frame_count(media_anim(render_media())));
     expect(test_media_frame_count(render_media()) == 6, "the media model counts %d frames", test_media_frame_count(render_media()));
     expect(test_anim_frame_index(media_anim(render_media())) == 0, "frame %d is on screen at the start", test_anim_frame_index(media_anim(render_media())));
-    expect(test_ui_bar_seek_position() == 0, "the seek bar starts at %d", test_ui_bar_seek_position());
+    expect(test_ui_bar_seek_position(window_bar()) == 0, "the seek bar starts at %d", test_ui_bar_seek_position(window_bar()));
     test_close_scene(f);
 
     /* A streamed GIF: the count comes from walking the file at open. */
@@ -179,14 +179,14 @@ static void t8_3_pause_stops_the_clock(void)
     Frame* f = test_scene("anim4.gif", 400, 300);
     expect(test_clock_exists(anim_clock(media_anim(render_media()))) && anim_playing(media_anim(render_media())), "the animation is not running to pause");
 
-    expect(test_ui_click_button(ui_bar_control(SLOT_PLAYPAUSE)),
+    expect(test_ui_click_button(ui_bar_control(window_bar(), SLOT_PLAYPAUSE)),
            "the Play/Pause control could not be clicked");
     play_settle();
     expect(!anim_playing(media_anim(render_media())), "the animation still reports itself as playing");
     expect(!test_clock_exists(anim_clock(media_anim(render_media()))), "pause left the clock alive");
     expect(test_clock_interval_ms(anim_clock(media_anim(render_media()))) == 0, "the deleted clock reports a %d ms interval",
            test_clock_interval_ms(anim_clock(media_anim(render_media()))));
-    expect(ui_bar_playing() == false, "the band still says the media is playing");
+    expect(ui_bar_playing(window_bar()) == false, "the band still says the media is playing");
 
     int before = test_anim_frame_index(media_anim(render_media()));
     Frame* a = play_capture();
@@ -200,7 +200,7 @@ static void t8_3_pause_stops_the_clock(void)
     test_frame_free(b);
 
     /* Play puts the clock back. */
-    expect(test_ui_click_button(ui_bar_control(SLOT_PLAYPAUSE)),
+    expect(test_ui_click_button(ui_bar_control(window_bar(), SLOT_PLAYPAUSE)),
            "the Play control could not be clicked");
     expect(test_clock_exists(anim_clock(media_anim(render_media()))) && anim_playing(media_anim(render_media())), "Play did not restart the clock");
     clock_advance(anim_clock(media_anim(render_media())), 100);
@@ -236,7 +236,7 @@ static void t8_4_loop_and_no_loop(void)
     test_frame_free(g);
 
     /* Pressing Play starts the run over from frame 0. */
-    expect(test_ui_click_button(ui_bar_control(SLOT_PLAYPAUSE)),
+    expect(test_ui_click_button(ui_bar_control(window_bar(), SLOT_PLAYPAUSE)),
            "Play could not be clicked after the run ended");
     expect(anim_playing(media_anim(render_media())) && test_clock_exists(anim_clock(media_anim(render_media()))), "Play did not restart playback");
     expect(test_anim_frame_index(media_anim(render_media())) == 0, "Play restarted at frame %d", test_anim_frame_index(media_anim(render_media())));
@@ -366,10 +366,10 @@ static void t8_6_first_frame_early(void)
 static void t8_7_seek_bar_selects_the_frame(void)
 {
     Frame* f = test_scene("anim4.gif", 400, 300);
-    HWND bar = ui_bar_control(SLOT_SEEK);
+    HWND bar = ui_bar_control(window_bar(), SLOT_SEEK);
     expect(bar, "there is no seek control for an animation");
     if (!bar) { test_close_scene(f); return; }
-    expect(test_ui_bar_control_shown(SLOT_SEEK), "the seek control is hidden for an animation");
+    expect(test_ui_bar_control_shown(window_bar(), SLOT_SEEK), "the seek control is hidden for an animation");
 
     int lo = (int)SendMessageW(bar, TBM_GETRANGEMIN, 0, 0);
     int hi = (int)SendMessageW(bar, TBM_GETRANGEMAX, 0, 0);
@@ -388,8 +388,8 @@ static void t8_7_seek_bar_selects_the_frame(void)
 
         expect(test_anim_frame_index(media_anim(render_media())) == pick[i], "the thumb at %d selected frame %d",
                pick[i], test_anim_frame_index(media_anim(render_media())));
-        expect(test_ui_bar_seek_position() == pick[i], "the bar reports position %d",
-               test_ui_bar_seek_position());
+        expect(test_ui_bar_seek_position(window_bar()) == pick[i], "the bar reports position %d",
+               test_ui_bar_seek_position(window_bar()));
 
         Frame* g = play_capture();
         expect_flat_on_screen(g, kAnim4Color[pick[i]], "the frame the seek bar selected");
@@ -478,18 +478,18 @@ static void t8_10_autoplay_config(void)
 
     expect(!anim_playing(media_anim(render_media())), "autoplay=false started playing anyway");
     expect(!test_clock_exists(anim_clock(media_anim(render_media()))), "autoplay=false left a clock running");
-    expect(ui_bar_playing() == false, "the band says the media is playing");
+    expect(ui_bar_playing(window_bar()) == false, "the band says the media is playing");
     expect(test_anim_frame_index(media_anim(render_media())) == 0, "frame %d is on screen instead of frame 0",
            test_anim_frame_index(media_anim(render_media())));
     expect_flat_on_screen(f, 17, "frame 0 of an animation paused at open");
-    expect(test_ui_bar_seek_position() == 0, "the seek bar starts at %d", test_ui_bar_seek_position());
+    expect(test_ui_bar_seek_position(window_bar()) == 0, "the seek bar starts at %d", test_ui_bar_seek_position(window_bar()));
 
     clock_advance(anim_clock(media_anim(render_media())), 5000);
     play_settle();
     expect(test_anim_frame_index(media_anim(render_media())) == 0, "a paused animation advanced to frame %d",
            test_anim_frame_index(media_anim(render_media())));
 
-    expect(test_ui_click_button(ui_bar_control(SLOT_PLAYPAUSE)), "Play could not be clicked");
+    expect(test_ui_click_button(ui_bar_control(window_bar(), SLOT_PLAYPAUSE)), "Play could not be clicked");
     expect(anim_playing(media_anim(render_media())) && test_clock_exists(anim_clock(media_anim(render_media()))), "Play started neither playback nor the clock");
     clock_advance(anim_clock(media_anim(render_media())), 100);
     play_settle();
@@ -500,7 +500,7 @@ static void t8_10_autoplay_config(void)
     expect(config()->autoplay, "autoplay defaults to false");
     Frame* g = test_scene("anim4.gif", 400, 300);
     expect(anim_playing(media_anim(render_media())) && test_clock_exists(anim_clock(media_anim(render_media()))), "autoplay=true did not start playback");
-    expect(ui_bar_playing(), "the band does not say Pause for a playing animation");
+    expect(ui_bar_playing(window_bar()), "the band does not say Pause for a playing animation");
     test_close_scene(g);
 }
 
@@ -520,8 +520,8 @@ static void t8_11a_apng_vs_still_png(void)
     expect(!media_is_animated(render_media()), "a PNG with no acTL is treated as animated");
     expect(!anim_active(media_anim(render_media())), "playback opened for a still PNG");
     expect(!test_clock_exists(anim_clock(media_anim(render_media()))), "a still PNG has a running clock");
-    expect(!test_ui_bar_control_shown(SLOT_PLAYPAUSE), "Play/Pause is shown for a still PNG");
-    expect(!test_ui_bar_control_shown(SLOT_SEEK), "the seek bar is shown for a still PNG");
+    expect(!test_ui_bar_control_shown(window_bar(), SLOT_PLAYPAUSE), "Play/Pause is shown for a still PNG");
+    expect(!test_ui_bar_control_shown(window_bar(), SLOT_SEEK), "the seek bar is shown for a still PNG");
     test_close_scene(g);
 }
 
@@ -541,8 +541,8 @@ static void t8_11b_animated_gif_vs_still_gif(void)
     expect(!media_is_animated(render_media()), "a one-frame GIF is treated as animated");
     expect(!anim_active(media_anim(render_media())), "playback opened for a one-frame GIF");
     expect(!test_clock_exists(anim_clock(media_anim(render_media()))), "a one-frame GIF has a running clock");
-    expect(!test_ui_bar_control_shown(SLOT_PLAYPAUSE), "Play/Pause is shown for a one-frame GIF");
-    expect(!test_ui_bar_control_shown(SLOT_SEEK), "the seek bar is shown for a one-frame GIF");
+    expect(!test_ui_bar_control_shown(window_bar(), SLOT_PLAYPAUSE), "Play/Pause is shown for a one-frame GIF");
+    expect(!test_ui_bar_control_shown(window_bar(), SLOT_SEEK), "the seek bar is shown for a one-frame GIF");
     test_close_scene(g);
 }
 
@@ -555,23 +555,23 @@ static void t8_12_play_pause_only_for_animation(void)
     config_set("control-bar-visibility", "always");
 
     Frame* f = test_scene("seed8.png", 400, 300);
-    expect(ui_bar_is_visible(), "the band is hidden with visibility=always");
-    expect(test_ui_bar_control_shown(SLOT_FULLSCREEN), "the band lost its Fullscreen button");
-    expect(!test_ui_bar_control_shown(SLOT_PLAYPAUSE), "Play/Pause exists for a still image");
-    expect(!test_ui_bar_control_shown(SLOT_SEEK), "the seek bar exists for a still image");
-    expect(!test_ui_click_button(ui_bar_control(SLOT_PLAYPAUSE)),
+    expect(ui_bar_is_visible(window_bar()), "the band is hidden with visibility=always");
+    expect(test_ui_bar_control_shown(window_bar(), SLOT_FULLSCREEN), "the band lost its Fullscreen button");
+    expect(!test_ui_bar_control_shown(window_bar(), SLOT_PLAYPAUSE), "Play/Pause exists for a still image");
+    expect(!test_ui_bar_control_shown(window_bar(), SLOT_SEEK), "the seek bar exists for a still image");
+    expect(!test_ui_click_button(ui_bar_control(window_bar(), SLOT_PLAYPAUSE)),
            "a hidden Play/Pause control answered a click");
     test_close_scene(f);
 
     Frame* g = test_scene("notes.txt", 400, 300);
     expect(media_kind(render_media()) == KIND_TEXT, "notes.txt is kind %d, not text", (int)media_kind(render_media()));
-    expect(!test_ui_bar_control_shown(SLOT_PLAYPAUSE), "Play/Pause exists for a text file");
-    expect(!test_ui_bar_control_shown(SLOT_SEEK), "the seek bar exists for a text file");
+    expect(!test_ui_bar_control_shown(window_bar(), SLOT_PLAYPAUSE), "Play/Pause exists for a text file");
+    expect(!test_ui_bar_control_shown(window_bar(), SLOT_SEEK), "the seek bar exists for a text file");
     test_close_scene(g);
 
     Frame* h = test_scene("apng4.png", 400, 300);
-    expect(test_ui_bar_control_shown(SLOT_PLAYPAUSE), "an APNG has no Play/Pause button");
-    expect(test_ui_bar_control_shown(SLOT_SEEK), "an APNG has no seek bar");
+    expect(test_ui_bar_control_shown(window_bar(), SLOT_PLAYPAUSE), "an APNG has no Play/Pause button");
+    expect(test_ui_bar_control_shown(window_bar(), SLOT_SEEK), "an APNG has no seek bar");
     test_close_scene(h);
 }
 
@@ -761,7 +761,7 @@ static void t8_13_streaming_disabled_if_not_seekable(void)
 static void t8_14_drag_holds_and_restores(void)
 {
     Frame* f = test_scene("anim4.gif", 800, 300);
-    HWND   bar = ui_bar_control(SLOT_SEEK);
+    HWND   bar = ui_bar_control(window_bar(), SLOT_SEEK);
     expect(bar, "there is no seek control for an animation");
     if (!bar) { test_close_scene(f); return; }
 
@@ -818,7 +818,7 @@ static void t8_14_drag_holds_and_restores(void)
 
     /* A press anywhere on the track pulls the thumb to that spot. */
     int gx, gy, gw, gh;
-    expect(test_ui_bar_control_geometry(SLOT_SEEK, &gx, &gy, &gw, &gh), "the seek bar has no geometry");
+    expect(test_ui_bar_control_geometry(window_bar(), SLOT_SEEK, &gx, &gy, &gw, &gh), "the seek bar has no geometry");
     RECT chan;
     SendMessageW(bar, TBM_GETCHANNELRECT, 0, (LPARAM)&chan);
     const int xs[3] = { chan.left + 1, chan.left + (chan.right - chan.left) / 2, gw - 2 };

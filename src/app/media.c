@@ -336,7 +336,7 @@ static void media_apply_stage(Media* m, MediaStage* s)   // [lock]
 
     if (first_stage) {
         transform_reset(&m->_view);
-        ui_bar_restart_play_state();
+        ui_bar_restart_play_state(window_bar());
     }
 
     /* The object is published before the pump it wakes can reach it. */

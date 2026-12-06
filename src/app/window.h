@@ -7,6 +7,7 @@
 #include <windows.h>
 #include <stdbool.h>
 #include "ui_menu.h"
+#include "ui_bar.h"
 #include "touchpad_motion.h"
 #include "vieworder.h"
 
@@ -47,6 +48,9 @@ void  window_request_close(void);
     with it (see doc/rendering.md). */
 UIMenu* window_menu(void);
 void    window_menu_show(int x, int y);      /* client coordinates */
+
+/* The control bar this window owns: built with the window, emptied with it. */
+UIBar* window_bar(void);
 
 /* The touchpad session this window owns: the pad its hook registers, and the
    gesture state that pad's frames land in. */

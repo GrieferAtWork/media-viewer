@@ -335,7 +335,7 @@ static void client_and_area(int* w, int* h, int* area_h)
     *w = client.right;
     *h = client.bottom;
 
-    int band_top = ui_bar_composite_band(*w, *h);
+    int band_top = ui_bar_composite_band(window_bar(), *w, *h);
     *area_h = (band_top >= 0) ? band_top : *h;
 }
 

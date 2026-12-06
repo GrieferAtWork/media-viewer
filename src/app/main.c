@@ -11,7 +11,6 @@
 #include "media.h"
 #include "loaderthread.h"
 #include "vieworder.h"
-#include "ui_bar.h"
 #include "icons.h"
 #include "input.h"
 #include "config.h"
@@ -54,8 +53,7 @@ static int exception_filter(DWORD code)
 /* Release everything we own before the process exits. */
 static void shutdown_all(void)
 {
-    window_close();             /* its pipelines, panes and view-order walk go with it */
-    ui_bar_shutdown();
+    window_close();             /* its pipelines, panes, bar and view-order walk go with it */
     icons_shutdown();
     render_shutdown();
     loader_pool_clear();        /* the loader threads parked in the worker pool */

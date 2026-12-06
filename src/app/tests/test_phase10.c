@@ -78,7 +78,7 @@ static void t10_2_lazy_growth(void)
     vo_set_index(window_view_order(), 0);
     expect(!vo_has_next(window_view_order()) && !vo_has_prev(window_view_order()), "a single entry has a neighbour");
     ui_invalidate();
-    expect(!test_ui_bar_control_enabled(SLOT_NEXT), "Next is enabled with only one entry");
+    expect(!test_ui_bar_control_enabled(window_bar(), SLOT_NEXT), "Next is enabled with only one entry");
 
     expect(vo_append(window_view_order(), txt) == 1, "the second entry was not appended");
     expect(vo_has_next(window_view_order()), "the entry after the cursor is not a neighbour");
@@ -87,7 +87,7 @@ static void t10_2_lazy_growth(void)
     expect(!test_vo_is_resolved(window_view_order(), 2), "an index past the end reports as resolved");
     expect(!test_vo_wait_resolved(window_view_order(), 2, 0), "an index past the end became resolved");
     ui_invalidate();
-    expect(test_ui_bar_control_enabled(SLOT_NEXT) && !test_ui_bar_control_enabled(SLOT_PREV),
+    expect(test_ui_bar_control_enabled(window_bar(), SLOT_NEXT) && !test_ui_bar_control_enabled(window_bar(), SLOT_PREV),
            "the bar's controls do not match the neighbours");
 
     vo_freeze(window_view_order());
@@ -217,7 +217,7 @@ static void t10_5_loop_config(void)
     ui_invalidate();
     expect(test_vo_index(window_view_order()) == 2, "the cursor is not on the last entry");
     expect(vo_has_prev(window_view_order()) && !vo_has_next(window_view_order()), "the last entry reports a next neighbour");
-    expect(test_ui_bar_control_enabled(SLOT_PREV) && !test_ui_bar_control_enabled(SLOT_NEXT),
+    expect(test_ui_bar_control_enabled(window_bar(), SLOT_PREV) && !test_ui_bar_control_enabled(window_bar(), SLOT_NEXT),
            "the bar's Next is enabled where there is none");
     expect(vo_move(window_view_order(), +1) == NULL, "stepping past the end moved anyway");
 
@@ -317,7 +317,7 @@ static void t10_9_neighbours_while_growing(void)
     expect(vo_has_prev(window_view_order()), "the file before the launched one is not a neighbour");
     expect(!vo_has_next(window_view_order()), "the newest entry reports a next neighbour");
     ui_invalidate();
-    expect(test_ui_bar_control_enabled(SLOT_PREV) && !test_ui_bar_control_enabled(SLOT_NEXT),
+    expect(test_ui_bar_control_enabled(window_bar(), SLOT_PREV) && !test_ui_bar_control_enabled(window_bar(), SLOT_NEXT),
            "the bar does not match the growing order");
 
     vo_append(window_view_order(), c);

@@ -118,20 +118,20 @@ static Command bar_slot_command(BarSlot slot)
 static bool draw_bar_button(BarSlot slot, Surface* s)
 {
     int w = 0, h = 0;
-    if (!test_ui_bar_control_geometry(slot, NULL, NULL, &w, &h)) return false;
+    if (!test_ui_bar_control_geometry(window_bar(), slot, NULL, NULL, &w, &h)) return false;
 
     DRAWITEMSTRUCT dis;
     memset(&dis, 0, sizeof(dis));
     dis.CtlType       = ODT_BUTTON;
     dis.CtlID         = (UINT)UI_BAR_CONTROL_ID(slot);
     dis.itemAction    = ODA_DRAWENTIRE;
-    dis.hwndItem      = ui_bar_control(slot);
+    dis.hwndItem      = ui_bar_control(window_bar(), slot);
     dis.hDC           = s->dc;
     dis.rcItem.right  = w;
     dis.rcItem.bottom = h;
-    dis.itemState     = test_ui_bar_control_enabled(slot) ? 0 : ODS_DISABLED;
+    dis.itemState     = test_ui_bar_control_enabled(window_bar(), slot) ? 0 : ODS_DISABLED;
 
-    ui_bar_draw_item(&dis);
+    ui_bar_draw_item(window_bar(), &dis);
     return true;
 }
 
@@ -443,7 +443,7 @@ static void t7_32_bar_button_glyphs(void)
         BarSlot slot = slots[i];
         const char* name = names[i];
         int w = 0, h = 0;
-        expect(test_ui_bar_control_geometry(slot, NULL, NULL, &w, &h),
+        expect(test_ui_bar_control_geometry(window_bar(), slot, NULL, NULL, &w, &h),
                "the \"%s\" button is not on the band", name);
 
         Surface s;
@@ -451,7 +451,7 @@ static void t7_32_bar_button_glyphs(void)
         draw_bar_button(slot, &s);
 
         int gx, gy, gs;
-        expect(test_ui_bar_control_glyph(slot, &gx, &gy, &gs), "the \"%s\" button has no glyph box", name);
+        expect(test_ui_bar_control_glyph(window_bar(), slot, &gx, &gy, &gs), "the \"%s\" button has no glyph box", name);
         if (gs <= 0) { surface_close(&s); continue; }
 
         expect(gs == icon_square_size(w, h, 2, window_dpi()),
@@ -511,12 +511,12 @@ static void t7_33_disabled_button_keeps_its_glyph(void)
     ui_invalidate();
 
     int w = 0, h = 0;
-    expect(test_ui_bar_control_geometry(SLOT_PREV, NULL, NULL, &w, &h), "Prev is not on the band");
+    expect(test_ui_bar_control_geometry(window_bar(), SLOT_PREV, NULL, NULL, &w, &h), "Prev is not on the band");
 
     Surface on, off;
     expect(surface_open(w, h, 0, 0, 0, &on), "no surface for the enabled Prev button");
     draw_bar_button(SLOT_PREV, &on);
-    expect(test_ui_bar_control_enabled(SLOT_PREV), "Prev is disabled although looping is on");
+    expect(test_ui_bar_control_enabled(window_bar(), SLOT_PREV), "Prev is disabled although looping is on");
 
     config_set("loop-vieworder", "false");
     vo_set_index(window_view_order(), 0);
@@ -524,10 +524,10 @@ static void t7_33_disabled_button_keeps_its_glyph(void)
 
     expect(surface_open(w, h, 0, 0, 0, &off), "no surface for the disabled Prev button");
     draw_bar_button(SLOT_PREV, &off);
-    expect(!test_ui_bar_control_enabled(SLOT_PREV), "Prev is enabled at the first item with looping off");
+    expect(!test_ui_bar_control_enabled(window_bar(), SLOT_PREV), "Prev is enabled at the first item with looping off");
 
     int gx, gy, gs;
-    expect(test_ui_bar_control_glyph(SLOT_PREV, &gx, &gy, &gs), "the disabled Prev button has no glyph box");
+    expect(test_ui_bar_control_glyph(window_bar(), SLOT_PREV, &gx, &gy, &gs), "the disabled Prev button has no glyph box");
 
     unsigned char mask[64 * 64];
     expect(test_icon_mask(CMD_PREV, gs, mask), "no glyph for the Prev button at %d px", gs);
@@ -702,7 +702,7 @@ static void t7_36_glyph_drawing_leaks_nothing(void)
     int items = test_ui_menu_item_count(window_menu());
 
     int bw = 0, bh = 0;
-    expect(test_ui_bar_control_geometry(SLOT_PREV, NULL, NULL, &bw, &bh), "the band has no buttons");
+    expect(test_ui_bar_control_geometry(window_bar(), SLOT_PREV, NULL, NULL, &bw, &bh), "the band has no buttons");
     Surface s;
     expect(surface_open(bw, bh, 0, 0, 0, &s), "no surface for the band buttons");
 

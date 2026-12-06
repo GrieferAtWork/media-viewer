@@ -444,14 +444,14 @@ static void t9_8_an_svg_with_no_media_area_paints_no_error(void)
     Frame* f = test_scene("shapes100.svg", 400, band_px);
     if (!f) return;
 
-    expect(ui_bar_band_top(f->h) == 0,
+    expect(ui_bar_band_top(window_bar(), f->h) == 0,
            "the band starts at row %d of a %d row client area",
-           ui_bar_band_top(f->h), f->h);
+           ui_bar_band_top(window_bar(), f->h), f->h);
     expect(media_is_vector(render_media()), "the svg is not on screen: %s", media_error_text(render_media()));
     expect(media_error_text(render_media())[0] == 0,
            "an svg with no media area reports \"%s\"", media_error_text(render_media()));
     expect(media_can_display(render_media()), "an svg with no media area is treated as undisplayable");
-    expect(test_ui_bar_control_enabled(SLOT_ZOOMIN), "the zoom-in control is disabled");
+    expect(test_ui_bar_control_enabled(window_bar(), SLOT_ZOOMIN), "the zoom-in control is disabled");
 
     expect_region_is(f, 0, 0, f->w - 1, f->h - 1,
                      config()->bar_bg[0], config()->bar_bg[1], config()->bar_bg[2], 255,

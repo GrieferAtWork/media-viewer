@@ -29,6 +29,7 @@
 
 static HWND  g_hwnd = NULL;
 static UIMenu* g_menu = NULL;          /* the right-click menu of this window */
+static UIBar   g_bar;                  /* the control bar of this window      */
 static TouchpadMotion g_pad;           /* the pad session this window owns    */
 static ViewOrder g_view_order;         /* the order Prev/Next walks           */
 static bool  g_fullscreen = false;
@@ -90,6 +91,9 @@ HWND window_handle(void) { return g_hwnd; }
 
 /* The window owns its right-click menu. */
 UIMenu* window_menu(void) { return g_menu; }
+
+/* The control bar this window owns: built with the window, emptied with it. */
+UIBar* window_bar(void) { return &g_bar; }
 
 TouchpadMotion* window_touchpad(void) { return &g_pad; }
 
@@ -222,7 +226,7 @@ void window_set_fullscreen(bool on)
         g_saved_h = outer.bottom - outer.top;
         g_saved_style = (LONG)GetWindowLongPtrW(g_hwnd, GWL_STYLE);
         /* The bar's master visibility switch, not its effective state. */
-        g_saved_bar_master = ui_bar_master_visible();
+        g_saved_bar_master = ui_bar_master_visible(window_bar());
 
         int mw = 0, mh = 0;
         window_monitor_size(&mw, &mh);
@@ -238,7 +242,7 @@ void window_set_fullscreen(bool on)
            client area really is the whole monitor. */
         LONG popup = (g_saved_style & ~WS_OVERLAPPEDWINDOW) | WS_POPUP;
         SetWindowLongPtrW(g_hwnd, GWL_STYLE, popup);
-        if (config()->fullscreen_hides_bar) ui_bar_set_visible(false);
+        if (config()->fullscreen_hides_bar) ui_bar_set_visible(window_bar(), false);
         SetWindowPos(g_hwnd, NULL, 0, 0, mw, mh,
                      SWP_NOZORDER | SWP_FRAMECHANGED);
 
@@ -248,7 +252,7 @@ void window_set_fullscreen(bool on)
            WM_SIZE does not overwrite the remembered geometry. */
         g_sizing = true;
         SetWindowLongPtrW(g_hwnd, GWL_STYLE, g_saved_style);
-        ui_bar_set_visible(g_saved_bar_master);
+        ui_bar_set_visible(window_bar(), g_saved_bar_master);
         SetWindowPos(g_hwnd, NULL, g_saved_x, g_saved_y, g_saved_w, g_saved_h,
                      SWP_NOZORDER | SWP_FRAMECHANGED);
         g_sizing = false;
@@ -317,7 +321,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             {
                 const DRAWITEMSTRUCT* dis = (const DRAWITEMSTRUCT*)lp;
                 if (dis->CtlType == ODT_MENU) ui_menu_draw_item(g_menu, dis);
-                else                          ui_bar_draw_item(dis);
+                else                          ui_bar_draw_item(window_bar(), dis);
             }
             return 0;
 
@@ -334,7 +338,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 BeginPaint(hwnd, &ps);
                 render_paint(ps.hdc);
                 EndPaint(hwnd, &ps);
-                ui_bar_repaint();
+                ui_bar_repaint(window_bar());
             }
             return 0;
 
@@ -559,7 +563,7 @@ bool window_create(const char* title)
     }
 
     dpi = GetDpiForWindow(g_hwnd);
-    ui_bar_create();
+    ui_bar_init(&g_bar);
     g_menu = ui_menu_create(g_hwnd);
     window_set_size(dpi_scale(logical_w, dpi), dpi_scale(logical_h, dpi));
 
@@ -604,5 +608,5 @@ void window_close(void)
     g_menu = NULL;
     /* The bar's controls are gone with the window: forget their handles so
        nothing can touch a destroyed HWND before the next window is created. */
-    ui_bar_shutdown();
+    ui_bar_fini(&g_bar);
 }

@@ -61,7 +61,7 @@ static int media_area_bottom(void)
 {
     int w, h;
     window_get_client_size(&w, &h);
-    return h - ui_bar_height();
+    return h - ui_bar_height(window_bar());
 }
 
 /* Where image pixel (0,0) lands: the media is centred in the media area. */

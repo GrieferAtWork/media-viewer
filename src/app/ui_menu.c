@@ -84,12 +84,12 @@ static const wchar_t* menu_label(Command cmd)
 static bool menu_action_shown(Command cmd)
 {
     switch (cmd) {
-        case CMD_PLAY_PAUSE:        return ui_bar_playable();
+        case CMD_PLAY_PAUSE:        return ui_bar_playable(window_bar());
         case CMD_PREV_FRAME:
         case CMD_NEXT_FRAME:        return media_is_animated(render_media());
         case CMD_VOLUME_UP:
         case CMD_VOLUME_DOWN:
-        case CMD_VOLUME_MUTE:  return ui_bar_has_audio();
+        case CMD_VOLUME_MUTE:  return ui_bar_has_audio(window_bar());
         default:               return true;
     }
 }

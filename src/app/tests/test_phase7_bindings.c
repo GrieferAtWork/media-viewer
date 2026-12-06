@@ -101,7 +101,7 @@ static void t7_55_mouse_back_and_forward(void)
 
     int cw = 0, ch = 0;
     window_get_client_size(&cw, &ch);
-    int band_top = ui_bar_band_top(ch);
+    int band_top = ui_bar_band_top(window_bar(), ch);
     expect(band_top > 0, "the bar is visible but has no band");
 
     int prev_before = test_input_command_exec_count(CMD_PREV);
@@ -137,7 +137,7 @@ static void t7_56_gesture_area(void)
 
     int cw = 0, ch = 0;
     window_get_client_size(&cw, &ch);
-    int band_top = ui_bar_band_top(ch);
+    int band_top = ui_bar_band_top(window_bar(), ch);
 
     config_set("bind-explorer", "mouse_forward_on_media");
     expect(bound_gesture(CMD_SHOW_IN_EXPLORER, GEST_FORWARD_BUTTON, AREA_MEDIA),
@@ -306,7 +306,7 @@ static void t7_60_middle_click(void)
     config_set("bind-zoom-cycle", "o, middle_click_on_media");
     int cw = 0, ch = 0;
     window_get_client_size(&cw, &ch);
-    int band_top = ui_bar_band_top(ch);
+    int band_top = ui_bar_band_top(window_bar(), ch);
 
     int before = test_input_command_exec_count(CMD_ZOOM_CYCLE);
     test_ui_mouse_middle_click(8, band_top + 2);

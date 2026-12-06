@@ -352,7 +352,7 @@ void render_stage(void)
     /* Control-bar band: clamped to the client area, so a degenerate window
        (1x1) still renders instead of drawing outside its buffer. */
 
-    int bar_top = ui_bar_composite_band(w, h);
+    int bar_top = ui_bar_composite_band(window_bar(), w, h);
 
     /* The area above the band is the media pane: its pixels over the media
        background, or the display background with the error/placeholder text on
@@ -497,7 +497,7 @@ void ui_invalidate(void)
     render_stage();
     render_commit();
     render_refine();
-    ui_bar_repaint();
+    ui_bar_repaint(window_bar());
 }
 
 int test_render_composite_count(void) { return (int)g_composite_count; }
