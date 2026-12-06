@@ -383,6 +383,25 @@ void util_set_error(const char* fmt, ...)
 
 const char* util_last_error(void) { return error_get(g_last_error); }
 
+/* ------------------------------------------------------------- message dialogs */
+
+/* A modal dialog for a failure the GUI has to show. The message is formatted
+   printf-style, widened and freed inside this call, so a caller never juggles
+   buffers. The title is always the application name. Nothing in the self-test
+   path calls it: a modal dialog would block the headless harness. */
+void show_messagebox(const char* fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    char* msg = heap_format_v(fmt, ap);
+    va_end(ap);
+
+    wchar_t* wide = wide_from_utf8(msg ? msg : "");
+    MessageBoxW(NULL, wide ? wide : L"", L"Image viewer", MB_OK | MB_ICONERROR);
+    free(wide);
+    free(msg);
+}
+
 int dpi_scale(int logical_px, UINT dpi)
 {
     return (int)((long long)logical_px * dpi / 96);

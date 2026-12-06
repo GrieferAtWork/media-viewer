@@ -96,6 +96,11 @@ void        util_set_error(const char* fmt, ...);
 const char* util_last_error(void);          /* the calling thread's last error */
 void        util_thread_shutdown(void);     /* release the calling thread's slot */
 
+/* Modal dialog on the calling thread: the message is formatted printf-style,
+    widened and released inside the call. GUI failures use it; the self-test
+    harness never does, because a dialog would block a headless run. */
+void        show_messagebox(const char* fmt, ...);
+
 /* --------------------------------------------------------------------------
    Debug instrumentation.
    debug_runtime_setup() is always installed: CRT errors print to stderr

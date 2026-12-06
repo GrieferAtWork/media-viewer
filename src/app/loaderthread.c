@@ -802,7 +802,7 @@ int loader_thread_start(void)
     g_state_event = CreateEvent(NULL, FALSE, FALSE, NULL);
 
     if (!g_queue_event || !g_state_event) {
-        util_set_error("could not create the loader thread's events (error %lu)",
+        util_set_error("CreateEvent failed for the loader thread (error %lu)",
                        GetLastError());
         if (g_queue_event) CloseHandle(g_queue_event);
         if (g_state_event) CloseHandle(g_state_event);
@@ -824,7 +824,8 @@ int loader_thread_start(void)
        has not reached its own body yet. */
     g_thread = CreateThread(NULL, 0, loader_thread, NULL, 0, &g_thread_id);
     if (!g_thread) {
-        util_set_error("could not start the loader thread (error %lu)", GetLastError());
+        util_set_error("CreateThread failed for the loader thread (error %lu)",
+                       GetLastError());
         g_thread_id = 0;
         CloseHandle(g_queue_event);
         CloseHandle(g_state_event);

@@ -57,8 +57,9 @@ set when a stage is applied, not when the request is queued.
 
 `media_load_request` returns NULL when the request cannot be queued at all - an
 empty path, or a loader thread that could not be started. The item is then cleared
-and the loader thread's last-error message is shown as the media error, and in the
-GUI that start-up failure also raises a dialog.
+and the failed attempt plus the loader thread's last-error message are shown as the
+media error; in the GUI a start-up failure also raises a dialog
+(`show_messagebox`, `src/app/util.c`).
 
 ## The "Loading..." overlay
 

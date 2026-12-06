@@ -174,3 +174,10 @@ thread that calls it: every thread that sets an error calls it before it exits
 (the image loader and the view-order loader threads as well as the main thread).
 Errors that belong to one media item live in that item's own `char*` slot
 (`error_set`/`error_clear`/`error_get`), not in the thread's last error.
+
+## Message dialogs
+
+`show_messagebox(fmt, ...)` formats a message printf-style, widens it and shows it
+in a modal dialog titled "Image viewer"; both buffers are released inside the call.
+Only the GUI path uses it - the self-test harness never raises a dialog, which
+would block a headless run.

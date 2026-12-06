@@ -115,10 +115,11 @@ Request* media_load_request(const char* path)
 {
     Request* r = loader_request(path);
     if (!r) {
-        /* The decode could not be queued at all. The reason the loader thread
-           gave is shown in place of the media, as any other failed load is. */
+        /* Nothing was queued: the attempt and the reason are shown in place of
+           the media, as any other failed load is. */
         media_clear();
-        error_set(&g_error, "%s", util_last_error());
+        error_set(&g_error, "could not start loading \"%s\": %s",
+                  path ? path : "", util_last_error());
         ui_bar_media_loaded(1);
         return NULL;
     }

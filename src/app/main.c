@@ -126,14 +126,6 @@ static int run_selftest(int list, int phase, const char* only)
     return rc;
 }
 
-/* The GUI has no console: a start-up failure is reported in a dialog. */
-static void show_fatal_error(const char* message)
-{
-    wchar_t* wide = wide_from_utf8(message && message[0] ? message : "unknown error");
-    MessageBoxW(NULL, wide, L"Image viewer", MB_OK | MB_ICONERROR);
-    free(wide);
-}
-
 int main(int argc, char** argv)
 {
     int selftest = 0;
@@ -175,12 +167,14 @@ int main(int argc, char** argv)
     config_reset();
     config_load();                 /* image-viewer.ini next to the exe, if present */
     if (!window_create()) {
-        fprintf(stderr, "could not create the window: %s\n", util_last_error());
+        show_messagebox("Image viewer could not open its window.\n\n%s",
+                        util_last_error());
         return 1;
     }
 
     if (!loader_thread_start()) {
-        show_fatal_error(util_last_error());
+        show_messagebox("Image viewer cannot load media: the media loader thread "
+                        "could not be started.\n\n%s", util_last_error());
         shutdown_all();
         return 1;
     }
