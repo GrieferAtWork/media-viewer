@@ -160,6 +160,10 @@ Every module that owns process-lifetime memory has a `*_shutdown()`;
 
 ## Tests
 
+A phase has exactly one header - `src/app/tests/test_phase<N>.h` - declaring the
+test tables of every source file that belongs to that phase; each of those files
+includes it.
+
 Each phase file exports its own table of tests, terminated by a NULL row:
 
 ```c

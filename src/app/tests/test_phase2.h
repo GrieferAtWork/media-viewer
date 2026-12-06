@@ -4,11 +4,13 @@
 #include "test_core.h"
 
 /* --------------------------------------------------------------------------
-   test_phase2.c - Phase 2: the window shell and the flicker-free rendering
-   pipeline. Every test asserts on real pixels or real HWND geometry; none of
-   them sleeps.
+   Phase 2 (the window shell and the flicker-free rendering pipeline) is tested
+   from two files: test_phase2.c asserts on real pixels and real HWND geometry,
+   never sleeping; test_phase2_bar.c covers the control bar - which controls
+   exist, when they are shown, and how the status text is clipped.
    -------------------------------------------------------------------------- */
 
-extern const Test phase2_tests[];
+extern const Test phase2_tests[];      /* T2.1 - T2.11, T2.16 - T2.18 */
+extern const Test phase2_bar_tests[];  /* T2.12 - T2.15 */
 
 #endif

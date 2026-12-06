@@ -3,7 +3,7 @@
 
 #include "test_core.h"
 #include "fixtures.h"
-#include "test_phase6_render.h"
+#include "test_phase6.h"
 
 #include "../media.h"
 #include "../config.h"

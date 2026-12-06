@@ -3,7 +3,7 @@
 
 #include "test_core.h"
 #include "fixtures.h"
-#include "test_phase11_backdrop.h"
+#include "test_phase11.h"
 
 #include "../window.h"
 #include "../render.h"

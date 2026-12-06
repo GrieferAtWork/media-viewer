@@ -3,7 +3,7 @@
 
 #include "test_core.h"
 #include "fixtures.h"
-#include "test_phase0_util.h"
+#include "test_phase0.h"
 
 #include "../util.h"
 

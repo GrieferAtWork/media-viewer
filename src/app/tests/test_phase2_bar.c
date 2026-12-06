@@ -2,7 +2,6 @@
 
 #include "test_phase2.h"
 #include "test_core.h"
-#include "test_phase2_bar.h"
 
 #include <stdio.h>
 #include <string.h>

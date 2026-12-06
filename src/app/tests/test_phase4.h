@@ -4,19 +4,15 @@
 #include "test_core.h"
 
 /* --------------------------------------------------------------------------
-   test_phase4.c - still-image decoding and the error view.
-
-   T4.1..T4.6  one golden test per still format (bmp, jpg, png, tga, ppm/pgm)
-   T4.7        grayscale becomes R=G=B
-   T4.8        PNG alpha survives the decode
-   T4.9        16-bit PNG samples are rounded, not truncated
-   T4.10       the uncompressed PSD fixture
-   T4.11       a truncated file shows the library's own technical message
-   T4.12       1x1 and 8000x2000 decode: no hard-coded limits
-   T4.13       the "Open Externally" control
-   T4.14       decoding stills loads no DLL
+   Phase 4 (still-image decoding and the error view) is tested from two files:
+   test_phase4.c decodes every still format - bmp, jpg, png, tga, ppm/pgm, psd -
+   asserts on the resulting pixels, and checks the error view and its "Open
+   Externally" control; test_phase4_5.c covers the decode interface itself: the
+   status codes, the cancel predicate, frame-0 ownership, capability-by-pointer
+   and the geometry a handler reports before a single pixel is decoded.
    -------------------------------------------------------------------------- */
 
-extern const Test phase4_tests[];
+extern const Test phase4_tests[];    /* T4.1 - T4.15, T4.25, T4.26, T4.29, T4.30 */
+extern const Test phase4_5_tests[];  /* T4.16 - T4.24, T4.27, T4.28 */
 
 #endif

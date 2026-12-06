@@ -1,7 +1,7 @@
 #include "../definc.h"
 //
 
-#include "test_phase5_overlay.h"
+#include "test_phase5.h"
 #include "test_core.h"
 #include "fixtures.h"
 
