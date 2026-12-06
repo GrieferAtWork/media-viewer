@@ -160,7 +160,7 @@ int main(void)
     if (!argv) { printf("could not read the command line\n"); return 2; }
 
     CliOptions opt;
-    if (!cli_parse(argc, argv, &opt)) {
+    if (!cli_parse(argc, argv, &opt, false)) {
         command_line_split_free(argv, argc);
         cli_free(&opt);
         return 2;

@@ -393,19 +393,32 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                again with that file plus the media on screen, so a restarted app
                shows what was showing before. Every step is best-effort: nothing
                here may hinder the shutdown, and a failure is ignored. */
+            config_save();               /* nothing is written when it is clean */
+
             if (config()->reopen_after_restart) {
-                char* seed_filename = heap_vo_seed_filename();
-                if (seed_filename) {
-                    if (vo_write_seed_file(seed_filename)) {
-                        const char* shown = vo_current_path();
-                        if (!shown) shown = media_current_path();
-                        char* restore_cli = heap_format("\"--vo-seed-and-delete=%s\" \"%s\"",
-                                                       seed_filename, shown ? shown : "");
-                        if (restore_cli) register_restart(restore_cli);
-                        free(restore_cli);
+                const char* shown = vo_current_path();
+                if (!shown) shown = media_current_path();
+
+                char* restore_cli = NULL;
+                if (vo_count() > 0) {
+                    char* seed_filename = heap_vo_seed_filename();
+                    if (seed_filename) {
+                        if (vo_write_seed_file(seed_filename)) {
+                            restore_cli = shown
+                                ? heap_format("\"--vo-seed-and-delete=%s\" \"%s\"",
+                                            seed_filename, shown)
+                                : heap_format("\"--vo-seed-and-delete=%s\"", seed_filename);
+                        }
+                        free(seed_filename);
                     }
-                    free(seed_filename);
                 }
+                /* An empty view-order carries nothing to restore: the restarted
+                   app just opens the file that was on screen. */
+                if (!restore_cli) restore_cli = shown ? heap_format("\"%s\"", shown)
+                                                     : heap_strdup("");
+
+                if (restore_cli) register_restart(restore_cli);
+                free(restore_cli);
             }
             return TRUE;
         }

@@ -31,8 +31,9 @@ typedef struct CliOptions {
     bool  perf_log;
 } CliOptions;
 
-/* false when an argument is malformed; the reason is printed. */
-bool cli_parse(int argc, char** argv, CliOptions* out);
+/* false when an argument is malformed; the reason is printed unless `quiet`
+   is set (the self-test parses command lines without wanting the report). */
+bool cli_parse(int argc, char** argv, CliOptions* out, bool quiet);
 void cli_free(CliOptions* o);
 void cli_print_usage(void);
 

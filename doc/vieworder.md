@@ -108,8 +108,10 @@ The order can be handed to another process as plain text: one path per line.
 the order is written to `heap_vo_seed_filename()` and the process registers
 `"--vo-seed-and-delete=<seed>" "<file on screen>"` with
 `RegisterApplicationRestart(..., RESTART_NO_CRASH | RESTART_NO_HANG)`
-(`register_restart` in `stubs.c`). Every step is best-effort: a failure is
-ignored and the handler returns `TRUE`.
+(`register_restart` in `stubs.c`). An order with no entries writes no seed file:
+the command line then holds only the quoted file on screen. The handler also
+calls `config_save()`, which writes nothing when the config is clean. Every step
+is best-effort: a failure is ignored and the handler returns `TRUE`.
 
 `--vo-seed=<file>` and `--vo-seed-and-delete=<file>` (`src/app/cli.c`) make the
 viewer take its order from such a file instead of enumerating Explorer; when the

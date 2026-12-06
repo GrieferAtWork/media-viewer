@@ -19,7 +19,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | 7 | T7.1 – T7.62 | the control bar, keyboard/mouse dispatch, the right-click menu, its command glyphs and the configurable trigger bindings |
 | 8 | T8.1 – T8.58 | GIF and APNG parsing and playback: geometry, frame and loop counts, frame order and delays, compositing, disposal, blending, transparency, interlacing, local palettes, GIF87a, malformed chunks, cancellation, streaming, the clock, seek bar, residency, non-seekable handles |
 | 9 | T9.1 – T9.9 | SVG: nanosvg parsing, the raster a paint asks for, zoom geometry of the raster, one scratch buffer per item, viewBox scaling, malformed files, wheel zoom, a window with no media area, the zoom cap the rasterizer imposes |
-| 10 | T10.1 – T10.16 | the Explorer view-order: pattern filtering, lazy growth and resolved flags, the closed order, deleted siblings, loop boundaries, "Show in Explorer", the enumeration thread's exit, neighbours while the order grows, a closed window stopping the enumeration; and the seed files: reading, writing, the file name, the `--vo-seed` arguments, the session-end restart |
+| 10 | T10.1 – T10.18 | the Explorer view-order: pattern filtering, lazy growth and resolved flags, the closed order, deleted siblings, loop boundaries, "Show in Explorer", the enumeration thread's exit, neighbours while the order grows, a closed window stopping the enumeration; and the seed files: reading, writing, the file name, the `--vo-seed` arguments, the session-end restart and the config saved with it |
 
 ## Phase 0 utility tests in detail
 
@@ -202,6 +202,8 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T10.14 | `heap_temp_path()` is a directory ending in `\`, and `heap_vo_seed_filename()` is that directory plus `image-viewer-seed-<pid>.txt` |
 | T10.15 | `cli_parse` accepts `--vo-seed=<file>` and `--vo-seed-and-delete=<file>` (the second sets the delete flag), keeps the file argument, and rejects `--vo-seed` without `=` and an empty operand |
 | T10.16 | `WM_QUERYENDSESSION` registers `"--vo-seed-and-delete=<seed>" "<current file>"` and writes the order to the seed file; reading that file back with `delete_after` restores the same order, closes it and deletes the file; with `reopen-after-restart=false` nothing is registered |
+| T10.17 | with an empty view-order no seed file is written: the registered command is only the quoted path of the media on screen |
+| T10.18 | a changed configuration is written to its file by the session-end query; a clean one is not touched |
 
 ## Assertion notes
 

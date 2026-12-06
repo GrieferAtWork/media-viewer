@@ -252,10 +252,11 @@ the X buttons are the mouse back (`XBUTTON1`) and forward (`XBUTTON2`) buttons.
 `WM_MOUSEWHEEL` zooms about the cursor, one `zoom-step` per notch, and is ignored
 while two fingers are on the touchpad; `WM_RBUTTONDOWN` and `WM_RBUTTONDBLCLK` run
 the right-click gesture, which opens the menu only when no command is bound to it.
-`WM_CLOSE` (the "Close app" command posts it) takes the window and its controls,
-and `WM_DESTROY` ends the message loop. `WM_QUERYENDSESSION` (the session is
-ending) writes the view-order to a seed file and registers a restart command
-line when `reopen-after-restart` is on, then answers `TRUE`; see `doc/vieworder.md`.
+`WM_CLOSE` (the "Close app" command posts it) takes the window and every control
+it owns with it, and `WM_DESTROY` ends the message loop. `WM_QUERYENDSESSION`
+(the session is ending) saves a dirty config, writes the view-order to a seed
+file and registers a restart command line when `reopen-after-restart` is on, then
+answers `TRUE`; see `doc/vieworder.md`.
 `WM_MOUSEMOVE`/`WM_MOUSELEAVE` open and close the touchpad raw-input hook: it is
 registered while the pointer is on the window and removed when the pointer leaves
 (`doc/touchpad.md`). `WM_INPUT` passes the raw report to `touchpad.c`, which pans and zooms with two

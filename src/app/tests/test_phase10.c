@@ -535,12 +535,13 @@ static void t10_14_seed_filename(void)
 
 /* --------------------------------------------------------------- T10.15 */
 
-/* --vo-seed=<file> and --vo-seed-and-delete=<file> on the command line. */
+/* --vo-seed=<file> and --vo-seed-and-delete=<file> on the command line. The
+   parser runs quietly here: its usage text would end up in the report. */
 static void t10_15_cli_seed_arguments(void)
 {
     char* argv[] = { "image-viewer.exe", "C:\\pic.png", "--vo-seed=order.txt", "--selftest" };
     CliOptions o;
-    expect(cli_parse(4, argv, &o), "a valid command line was rejected");
+    expect(cli_parse(4, argv, &o, true), "a valid command line was rejected");
     expect(o.selftest, "--selftest was not recognised");
     expect(o.initial_file && strcmp(o.initial_file, "C:\\pic.png") == 0,
            "the file argument was lost");
@@ -550,7 +551,7 @@ static void t10_15_cli_seed_arguments(void)
     cli_free(&o);
 
     char* argv2[] = { "image-viewer.exe", "--vo-seed-and-delete=order.txt", "C:\\pic.png" };
-    expect(cli_parse(3, argv2, &o), "a valid command line was rejected");
+    expect(cli_parse(3, argv2, &o, true), "a valid command line was rejected");
     expect(o.vo_seed_file && strcmp(o.vo_seed_file, "order.txt") == 0,
            "--vo-seed-and-delete= did not give the seed file");
     expect(o.vo_seed_delete, "--vo-seed-and-delete= does not delete the seed file");
@@ -559,9 +560,11 @@ static void t10_15_cli_seed_arguments(void)
 
     /* An operand-less form is an unknown option; an empty one a usage error. */
     char* argv3[] = { "image-viewer.exe", "--vo-seed" };
-    expect(!cli_parse(2, argv3, &o), "--vo-seed without '=' was accepted");
+    expect(!cli_parse(2, argv3, &o, true), "--vo-seed without '=' was accepted");
     char* argv4[] = { "image-viewer.exe", "--vo-seed-and-delete=" };
-    expect(!cli_parse(2, argv4, &o), "an empty seed file name was accepted");
+    expect(!cli_parse(2, argv4, &o, true), "an empty seed file name was accepted");
+    char* argv5[] = { "image-viewer.exe", "--only" };
+    expect(!cli_parse(2, argv5, &o, true), "--only without an id was accepted");
     cli_free(&o);
 }
 
@@ -624,6 +627,68 @@ static void t10_16_query_end_session(void)
     free(a); free(b); free(seed); free(want);
 }
 
+/* --------------------------------------------------------------- T10.17 */
+
+/* An order with no entries has nothing to seed: the restart command names only
+   the file on screen and no seed file is written. */
+static void t10_17_empty_order_seeds_nothing(void)
+{
+    char* a = fixture_path("end-empty.png");
+    fixture_write_png("end-empty.png", 8, 8, 103);
+
+    vo_clear();
+    media_clear();
+    media_load_request(a);
+    expect(media_wait_loaded(1000), "the media never finished loading");
+    expect(media_poll(), "the loaded media was not applied");
+
+    char* seed = heap_vo_seed_filename();
+    wchar_t* w = wide_from_utf8(seed);
+    if (w) { DeleteFileW(w); free(w); }
+
+    int before = test_restart_count();
+    SendMessageW(window_handle(), WM_QUERYENDSESSION, 0, 0);
+    expect(test_restart_count() == before + 1, "an empty order registered no restart");
+
+    char* want = heap_format("\"%s\"", a);
+    expect(test_last_restart_command() && strcmp(test_last_restart_command(), want) == 0,
+           "the restart command is '%s', expected '%s'",
+           test_last_restart_command() ? test_last_restart_command() : "(null)", want);
+
+    w = wide_from_utf8(seed);
+    expect(w && GetFileAttributesW(w) == INVALID_FILE_ATTRIBUTES,
+           "an empty order wrote a seed file");
+    free(w);
+
+    vo_shutdown();
+    free(a); free(seed); free(want);
+}
+
+/* --------------------------------------------------------------- T10.18 */
+
+/* A changed configuration is written to its file when the session ends. */
+static void t10_18_config_saved_at_session_end(void)
+{
+    config_set("autoplay", "false");
+    expect(config_dirty(), "config_set did not mark the config dirty");
+
+    SendMessageW(window_handle(), WM_QUERYENDSESSION, 0, 0);
+    expect(!config_dirty(), "the session end left the config unsaved");
+
+    char* text = heap_read_file(config_path(), NULL);
+    expect(text && strstr(text, "autoplay=false") != NULL,
+           "the saved config does not hold autoplay=false");
+    free(text);
+
+    /* A clean config writes nothing. */
+    wchar_t* w = wide_from_utf8(config_path());
+    expect(w && GetFileAttributesW(w) != INVALID_FILE_ATTRIBUTES,
+           "the config file disappeared");
+    free(w);
+
+    config_reset();
+}
+
 const Test phase10_tests[] = {
     { "T10.1", "view-order pattern filters names",            t10_1_pattern_filter },
     { "T10.2", "the order grows entry by entry",              t10_2_lazy_growth },
@@ -641,5 +706,7 @@ const Test phase10_tests[] = {
     { "T10.14","the seed file lives in the temp directory",   t10_14_seed_filename },
     { "T10.15","the --vo-seed arguments are parsed",          t10_15_cli_seed_arguments },
     { "T10.16","the session end registers a restart",         t10_16_query_end_session },
+    { "T10.17","an empty order seeds nothing",                t10_17_empty_order_seeds_nothing },
+    { "T10.18","a dirty config is saved at the session end",  t10_18_config_saved_at_session_end },
     { NULL, NULL, NULL }
 };
