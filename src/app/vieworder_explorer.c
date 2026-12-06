@@ -473,9 +473,10 @@ bool vo_explorer_select(HWND view_window, const char* file)
     return selected;
 }
 
-/* Append every entry of the view that passes the name filter, in view order.
-   The launched file is kept whatever its name. */
-static bool publish_view_order(const WinCtx* ctx, const char* target_path)
+/* Hand every entry of the view that passes the name filter to `sink`, in view
+   order. The launched file is kept whatever its name. */
+static bool publish_view_order(const WinCtx* ctx, const char* target_path,
+                               VoOrderSink sink, void* sink_ctx)
 {
     STGMEDIUM medium;
     LPIDA cida;
@@ -503,7 +504,7 @@ static bool publish_view_order(const WinCtx* ctx, const char* target_path)
         if (path) {
             if (vo_name_matches(path_basename(path)) ||
                 (target_path && _stricmp(path, target_path) == 0)) {
-                vo_append(path);
+                sink(path, sink_ctx);
                 appended = true;
             }
             free(path);
@@ -515,7 +516,8 @@ static bool publish_view_order(const WinCtx* ctx, const char* target_path)
     return appended;
 }
 
-bool vo_explorer_order(const char* initial_path, HWND foreground_window)
+bool vo_explorer_order(const char* initial_path, HWND foreground_window,
+                       VoOrderSink sink, void* sink_ctx)
 {
     PreloadedDlls dlls;
     preloaded_dlls_init(&dlls);
@@ -557,7 +559,7 @@ bool vo_explorer_order(const char* initial_path, HWND foreground_window)
                 /* The view - not a folder: a view may be a virtual search folder
                    with no directory anyone can open. */
                 vo_set_origin(ctx.hwnd);
-                found = publish_view_order(&ctx, target_path);
+                found = publish_view_order(&ctx, target_path, sink, sink_ctx);
                 release_context(&ctx);
             }
 

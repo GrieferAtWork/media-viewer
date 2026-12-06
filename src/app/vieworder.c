@@ -511,6 +511,14 @@ typedef struct VoJob {
     HWND  foreground;    /* GetForegroundWindow() at startup      */
 } VoJob;
 
+/* The sink the Explorer enumeration calls for each entry it finds: the order
+   this thread is filling. */
+static void vo_sink_append(const char* path, void* ctx)
+{
+    (void)ctx;
+    vo_append(path);
+}
+
 static DWORD WINAPI view_order_thread(void* arg)
 {
     VoJob* job = (VoJob*)arg;
@@ -526,7 +534,7 @@ static DWORD WINAPI view_order_thread(void* arg)
         if (g_source_count > 0) source_from_injection(initial_path);
     } else if (window_handle() &&
                CoInitializeEx(NULL, COINIT_APARTMENTTHREADED) == S_OK) {
-        vo_explorer_order(initial_path, job->foreground);
+        vo_explorer_order(initial_path, job->foreground, vo_sink_append, NULL);
         CoUninitialize();
     }
 

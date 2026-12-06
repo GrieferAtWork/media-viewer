@@ -47,7 +47,9 @@ spelling the appended entries use. It walks `IShellWindows` and finds the view
 holding the launched file with
 a ladder: the selection of the foreground window, then the selection of any
 Explorer window, then the contents of any Explorer window. At most one window
-context (browser + view) is alive at a time.
+context (browser + view) is alive at a time. `vo_explorer_order(initial_path,
+foreground, sink, sink_ctx)` hands each entry it keeps to `sink(path, sink_ctx)`;
+`vieworder.c` passes `vo_sink_append`, which appends to the list.
 
 The order is the view's own item list, read with `SVGIO_FLAG_VIEWORDER` through
 `IDataObject::GetData` on `CFSTR_SHELLIDLIST`:
@@ -69,7 +71,8 @@ The order is the view's own item list, read with `SVGIO_FLAG_VIEWORDER` through
   at the end.
 
 Each entry passes `vo_name_matches(path_basename(path))`; the launched file is
-appended whatever its name. With no Explorer context the file stands alone.
+handed to the sink whatever its name. With no Explorer context the file stands
+alone.
 Every loop over Explorer windows and over an IDList array stops when
 `window_handle()` is NULL: closing the app ends the enumeration.
 
