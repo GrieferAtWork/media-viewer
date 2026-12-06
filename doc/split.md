@@ -92,9 +92,9 @@ at every composite, per pane X in {A, B}:
     nothing painted, no side decoding      the media area is empty
 ```
 
-"has something to display" is `media_item_present(m)`: a path applied to the item
-or the error text in its place - true only after the decode's stage has been
-harvested.
+"has something to display" is `media_item_present(m)`: pixels, a video frame, a
+vector raster, a text pane, or the error text in their place - true only once
+something of the item has actually reached it.
 
 The first block is `set_pair()`, reached from `split_show()` and `split_poll()`
 (`sync_unit` re-reads the order and calls it only when a file differs). The second

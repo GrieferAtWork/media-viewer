@@ -194,6 +194,7 @@ subsampled chroma neutral, so a band decodes to exactly that value.
 | `video_noaudio.mkv` | the same picture, no audio stream | T13.5, T13.8, T13.9, T13.10 |
 | `video_long.mkv` | 64x48, 600 frames at 10 fps with audio | T13.6 |
 | `video_100s.mkv` | 32x24, 1000 frames at 10 fps, no audio: a seek bar range past 65535 | T13.14 |
+| `video_big.mkv` | 480x360, 150 frames at 10 fps, no audio: a decode that outlasts the 10 ms overlay mark | T13.19 |
 | `video_bands.mkv` | 32x24, ten frames at 10 fps, three eight-row bands of flat grey, `yuv420p` | T13.12 |
 | `broken.mkv` | the first 256 bytes of a real MKV | T13.7 |
 | `container.webm/m4v/wmv/mpg/m2ts/ts/ogv/webp` | 32x24, ten frames at 10 fps, muxed into every container the format table routes to FFmpeg, each with the codec that container defaults to (`mpeg2video` for `.mpg`, `libwebp` for `.webp`) - lossy, so only geometry and the arrival of a frame are checked | T3.8, T13.17 |

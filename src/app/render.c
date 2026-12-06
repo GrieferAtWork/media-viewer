@@ -41,6 +41,15 @@ static void note_window_title(Render* r)
                        media && media[0] ? path_basename(media) : NO_MEDIA_MESSAGE);
 }
 
+/* The media area nothing paints yet carries the name of the file the pipeline is
+   on, the same one the title bar shows. An empty pipeline carries the message
+   that goes with no media at all. */
+static void note_status_text(Render* r)
+{
+    const char* media = split_side_a_path(&r->_pipeline);
+    render_set_status_text(r, media && media[0] ? path_basename(media) : NO_MEDIA_MESSAGE);
+}
+
 Media* render_media(Render* r) { return split_shown_a(&r->_pipeline); }
 
 MediaSplit* render_split(Render* r) { return &r->_pipeline; }
@@ -77,6 +86,7 @@ void render_show(Render* r, const char* path)
 
     split_show(&r->_pipeline, path);
     note_window_title(r);
+    note_status_text(r);
 }
 
 /* The unit already on the pipeline, read from the start: the same files, decoded
@@ -472,12 +482,19 @@ bool test_render_load(Render* r, const char* path)
 
     render_show(r, path);
     test_split_wait_loaded(&r->_pipeline);
+    split_harvest_frames(&r->_pipeline);
 
     Media* pane = render_media(r);
     /* A video has no pixels until its decoder delivers a frame: its playback
        object is the sign that the item is in place. */
     return pane && (media_has_pixels(pane) || media_is_vector(pane) ||
                     media_kind(pane) == KIND_TEXT || media_video(pane) != NULL);
+}
+
+const char* test_render_status_text(Render* r)
+{
+    app_assert(r != NULL);
+    return r->_status_text ? r->_status_text : "";
 }
 
 int test_render_composite_count(Render* r) { return (int)r->_composite_count; }

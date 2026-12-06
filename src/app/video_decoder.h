@@ -77,6 +77,9 @@ struct Video {
     int           _frame_space;    /* [lock(_lock)] slots allocated in _frames            */
     AVFrame*      _shown;          /* [0..1] [owned] [lock(_lock)] the frame the screen
                                     shows: taken out of _frames                           */
+    int64_t       _shown_ms;       /* [lock(_lock)] display time of the frame on screen: -1
+                                    when that frame is not one the decoder produced (none
+                                    yet, or one left over from before a seek)              */
 
     Buf           _pcm;            /* [lock(_lock)] [owned] decoded samples: packed s16 stereo */
     size_t        _pcm_taken;      /* [lock(_lock)] samples of _pcm handed to the sink:

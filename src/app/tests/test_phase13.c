@@ -18,6 +18,8 @@
 #include "../video.h"
 #include "../ffmpeg.h"
 #include "../image.h"
+#include "../loaderthread.h"
+#include "../split.h"
 #include "../ui_bar.h"
 #include "../config.h"
 #include "../stubs.h"
@@ -30,6 +32,7 @@
    first also carries one second of pcm_s16le audio at 48000 Hz.
    video_long.mkv: 600 frames of 64x48 - far more than the lookahead can hold.
     video10.mkv: the same ten frames, used by the frame step keys.
+     video_big.mkv: 150 frames of 480x360 - a decode that outlasts the overlay mark.
     video_100s.mkv: 1000 frames of 32x24 - a seek range wider than the 16-bit
     thumb field of WM_HSCROLL.
    broken.mkv: a real MKV whose container is cut off after 256 bytes.
@@ -879,6 +882,110 @@ static void t13_18_step_pauses_playing(Window* win)
     expect_flat_frame(win, 0, "the frame the step back showed");
 }
 
+/* ------------- T13.19 a decoding video keeps the picture it replaced --------- */
+
+/* The media area: the client rect above the control band. */
+static void video_media_area(Window* win, int* w, int* bottom)
+{
+    int h;
+    window_get_client_size(win, w, &h);
+    *bottom = h - ui_bar_height(window_bar(win));
+}
+
+/* The cell the centred "Loading..." text occupies in that area. */
+static bool loading_cell(Window* win, int area_w, int area_h, int* x, int* y)
+{
+    static const wchar_t text[] = L"Loading...";
+    SIZE ext;
+    HDC dc = CreateCompatibleDC(NULL);
+
+    *x = 0; *y = 0;
+    if (!dc) return false;
+    SelectObject(dc, render_text_font(window_render(win)));
+    bool ok = GetTextExtentPoint32W(dc, text, (int)wcslen(text), &ext);
+    DeleteDC(dc);
+    if (!ok) return false;
+    *x = (area_w - ext.cx) / 2;
+    *y = (area_h - ext.cy) / 2;
+    return true;
+}
+
+static int text_ink(const Frame* f, int x0, int y0, int x1, int y1)
+{
+    const Config* c = config();
+    int count = 0;
+    for (int y = y0; y <= y1; ++y)
+        for (int x = x0; x <= x1; ++x) {
+            int r, g, b, a;
+            if (test_frame_px(f, x, y, &r, &g, &b, &a) &&
+                abs(r - c->text_fg[0]) <= 6 && abs(g - c->text_fg[1]) <= 6 &&
+                abs(b - c->text_fg[2]) <= 6) ++count;
+        }
+    return count;
+}
+
+/* The container stage carries numbers, not pixels: the pane keeps painting the
+   item before it, the loading text appears over that picture, and the first
+   decoded frame takes the pane. */
+static void t13_19_a_decoding_video_keeps_the_picture(Window* win)
+{
+    Render* r = window_render(win);
+    config_set("video-decode-ahead", "60000");   /* the whole fixture decodes */
+
+    char* picture = fixture_path("seed64.png");
+    char* video   = fixture_path("video_big.mkv");
+
+    window_set_size(win, 800, 600);
+    expect(test_render_load(r, picture), "seed64.png never came up: %s", util_last_error());
+    ui_invalidate(r);
+    Media* held = render_media(r);
+    expect(held != NULL && media_has_pixels(held), "the picture is not on screen");
+
+    render_show(r, video);
+    Media* item   = split_side_a(render_split(r));
+    LoaderThread* loader = media_loader(item);
+    expect(item != NULL, "the video produced no item: %s", util_last_error());
+    expect(loader != NULL, "the video item has no loader: %s", util_last_error());
+    if (!item || !loader) { free(picture); free(video); return; }
+
+    /* Nothing of the video has reached the screen yet, so the pane still shows
+       the picture it replaced and names the file it is working on. */
+    expect(!media_item_present(item), "the video counts as shown with no frame and no thumbnail");
+    expect(render_media(r) == held, "the pane dropped the picture the video replaced");
+    expect(strcmp(test_render_status_text(r), "video_big.mkv") == 0,
+           "the empty media area reads \"%s\"", test_render_status_text(r));
+
+    Frame* before = test_frame_capture(win, r);
+
+    /* The decode passes the overlay mark: the text is painted over the picture. */
+    expect(test_loader_wait_overlay(loader, 2000), "the video decode never armed the loading text");
+    expect(media_overlay_wanted(item), "the loading text is not wanted for the decoding video");
+    ui_invalidate(r);
+    Frame* during = test_frame_capture(win, r);
+
+    int area_w = 0, area_h = 0, cx = 0, cy = 0;
+    video_media_area(win, &area_w, &area_h);
+    expect(loading_cell(win, area_w, area_h, &cx, &cy), "the loading text cannot be measured");
+    expect(render_media(r) == held, "the picture was dropped before the video had a frame");
+    expect(text_ink(during, cx, cy, cx + 100, cy + 40) > text_ink(before, cx, cy, cx + 100, cy + 40),
+           "no loading text appeared over the picture");
+
+    /* The first frame lands: it is the media, the backdrop is let go, the text is gone. */
+    expect(test_loader_wait_terminal(loader, 8000), "the video decode never came to rest");
+    render_poll(r);
+    ui_invalidate(r);
+    expect(media_item_present(item), "the video with a frame on screen is not counted as shown");
+    expect(render_media(r) == item, "the pane still shows the picture the video replaced");
+    expect(!media_overlay_wanted(item), "the loading text stayed once the video is on screen");
+    expect_flat_frame(win, 0, "the first frame of the video");
+
+    test_frame_free(before);
+    test_frame_free(during);
+    config_set("video-decode-ahead", "250");
+    free(picture);
+    free(video);
+}
+
 const Test phase13_video_tests[] = {    INTEGRATION_TEST("T13.1",  "FFmpeg is bound on the first video only",     t13_1_lazy_dll),
     INTEGRATION_TEST("T13.2",  "decoded frames carry the fixture's colours",  t13_2_frame_pixels),
     INTEGRATION_TEST("T13.3",  "seeking selects the expected frame",          t13_3_seek_accuracy),
@@ -897,5 +1004,6 @@ const Test phase13_video_tests[] = {    INTEGRATION_TEST("T13.1",  "FFmpeg is bo
     INTEGRATION_TEST("T13.16", "the volume control belongs to the media on screen",    t13_16_volume_follows_the_media),
     INTEGRATION_TEST("T13.17", "every container routed to FFmpeg opens and publishes its geometry", t13_17_containers_route_to_ffmpeg),
     INTEGRATION_TEST("T13.18", "a frame step pauses a playing video",              t13_18_step_pauses_playing),
+    INTEGRATION_TEST("T13.19", "a decoding video keeps the picture, then its first frame", t13_19_a_decoding_video_keeps_the_picture),
     TEST_TABLE_END
 };

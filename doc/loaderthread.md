@@ -90,12 +90,15 @@ frame → publish. The probe is consumed
 and freed there. Returns 1 for a decoded media, 0 for an error stage, -1 when cancelled
 (a cancelled decode publishes nothing).
 
-`cancel` is `decode_cancel`, the predicate every decoder consults at each unit of work.
-It returns true when `_stop_requested` or `_abandoned` is set and arms
+`cancel` is `decode_cancel`, a per-decode wrapper of `loader_decode_cancel(loader)`,
+the predicate every decoder consults at each unit of work. It returns true when
+`_stop_requested` or `_abandoned` is set and otherwise arms
 `_overlay_armed` once the decode's elapsed time passes `LOADER_OVERLAY_MS`. The timer is
 read *inside* the decode — no timer thread, no polling — so a decode finishing under
-10 ms never arms anything. `_overlay_armed` is cleared before the terminal state is
-published. Elapsed time comes from `QueryPerformanceCounter` converted to ms using the
+10 ms never arms anything. A handler decode clears `_overlay_armed` before its terminal
+stage is published; a video decode does not, because its stage carries geometry only and
+the pane is filled by the first frame the UI thread takes (`doc/media.md`). Elapsed time
+comes from `QueryPerformanceCounter` converted to ms using the
 object's `_qpc_frequency`, measured from the decode's start. An embedded preview reaches the queue through `preview_sink`, which sets
 `_preview_published`; a cached thumbnail is queued the same way and sets the same
 flag. A preview stage's `info` is the media's own geometry, not the preview's pixel

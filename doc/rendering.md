@@ -87,8 +87,10 @@ overwrites the band. Nothing is painted under the media — media and media back
 blend in the same write.
 
 Each instance owns one `MediaSplit`, prepared by `render_init()` for its window and that
-window's `ViewOrder`. `render_show(path)` puts a unit on it and writes the title bar;
-`render_clear_display()` empties it with `split_clear()` and restores the placeholder.
+window's `ViewOrder`. `render_show(path)` puts a unit on it and writes the title bar and
+the status text: the basename of the file the pipeline is on, or `no media loaded` when
+it holds none; `render_clear_display()` empties it with `split_clear()` and restores the
+placeholder.
 Each pane is painted by the unit's own side as soon as that side has something to show
 (pixels, vector geometry or a pane), and by the media object of the unit it replaced
 while it does not. `render_media()`, `render_split()` and `render_textview()` hand out
@@ -116,7 +118,7 @@ reported through `util_set_error()`; the rest of the scene is still composited.
 Counters make "exactly one render pass" an assertion:
 `test_render_composite_count()`, `test_render_commit_count()`,
 `test_render_blit_count()` (whole-window BitBlts only), `test_render_pending()`,
-`test_render_buffer_size()`. A resize that changes the client area reallocates and
+`test_render_buffer_size()`, `test_render_status_text()`. A resize that changes the client area reallocates and
 produces exactly one composite and one commit; a request for the size already in place
 produces none. `WM_PAINT` blits add to the blit count without committing, so
 `blits >= commits`.

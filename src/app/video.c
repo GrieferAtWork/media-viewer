@@ -90,6 +90,7 @@ Video* video_create(Window* owner_window, LoaderThread* loader, const char* path
 
     v->_volume       = 100;
     v->_seek_ms      = -1;
+    v->_shown_ms     = -1;
 
     v->_frames_ready = CreateEventW(NULL, TRUE, FALSE, NULL);
     if (!v->_frames_ready) {
@@ -148,15 +149,15 @@ bool video_open(Video* video)
 }
 
 /* One round of decoding: a pending seek first, then both relevant buffers up to
-   the lookahead horizon. Returns when there is nothing left to read. The item's
-   loader thread runs it, and nobody else. */
+   the lookahead horizon. Returns when there is nothing left to read, or when the
+   decode was abandoned. The item's loader thread runs it, and nobody else. */
 void video_work(Video* video)
 {
     Video* v = video;
     app_assert(v != NULL);
     Decoder* d = &v->_decoder;
 
-    for (;;) {
+    while (!loader_decode_cancel(v->_loader)) {
         AcquireSRWLockExclusive(&v->_lock);
         int target = v->_seek_ms;
         if (target >= 0) v->_seek_ms = -1;
@@ -196,6 +197,7 @@ bool video_harvest(Video* video)   // [lock]
            is not freed a second time. */
         v->_ffmpeg->av_frame_free(&v->_shown);
         v->_shown = v->_frames[0].frame;
+        v->_shown_ms = v->_frames[0].pts_ms;
         v->_frames[0].frame = NULL;
         v->_frame_count--;
         memmove(&v->_frames[0], &v->_frames[1], (size_t)v->_frame_count * sizeof(VideoFrame));
@@ -228,6 +230,7 @@ bool video_harvest(Video* video)   // [lock]
             pcm_clear(v);
             if (v->_audio_up) audio_sink_flush(&v->_audio);
             v->_seek_ms = 0;
+            v->_shown_ms = -1;   /* the frame on screen belongs to the run that ended */
             restart = true;   /* the decoder restarts the run */
         } else {
             v->_playing = false;
@@ -511,8 +514,8 @@ bool test_video_wait_frames(Video* video, int count, int timeout_ms)   // [lock]
     return test_video_frames_ready(v) >= count;
 }
 
-/* Blocks until the decoder has queued a frame whose display time reaches
-   `target_ms`: the frame a seek to that time lands on. */
+/* Blocks until the decoder has a picture whose display time reaches `target_ms`
+   in hand: queued in the ring, or already taken onto the screen. */
 bool test_video_wait_seek(Video* video, int target_ms, int timeout_ms)   // [lock]
 {
     Video* v = video;
@@ -521,9 +524,10 @@ bool test_video_wait_seek(Video* video, int target_ms, int timeout_ms)   // [loc
     unsigned long long start = GetTickCount64();
     while (true) {
         AcquireSRWLockShared(&v->_lock);
-        bool queued = v->_frame_count > 0 && v->_frames[0].pts_ms >= target_ms;
+        bool in_hand = (v->_frame_count > 0 && v->_frames[0].pts_ms >= target_ms) ||
+                       v->_shown_ms >= target_ms;
         ReleaseSRWLockShared(&v->_lock);
-        if (queued) break;
+        if (in_hand) break;
 
         if (GetTickCount64() - start > (unsigned long long)timeout_ms) break;
         ResetEvent(v->_frames_ready);
@@ -532,7 +536,8 @@ bool test_video_wait_seek(Video* video, int target_ms, int timeout_ms)   // [loc
     }
 
     AcquireSRWLockShared(&v->_lock);
-    bool reached = v->_frame_count > 0 && v->_frames[0].pts_ms >= target_ms;
+    bool reached = (v->_frame_count > 0 && v->_frames[0].pts_ms >= target_ms) ||
+                   v->_shown_ms >= target_ms;
     ReleaseSRWLockShared(&v->_lock);
     return reached;
 }

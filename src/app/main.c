@@ -108,7 +108,6 @@ int main(void)
             vo_seed(window_view_order(win), alone, 1, file);
         }
 
-        render_set_status_text(window_render(win), file);
         render_show(window_render(win), file);                  /* decoded on the item's loader thread */
 
         /* Without a seed the order Explorer displays fills in on its own

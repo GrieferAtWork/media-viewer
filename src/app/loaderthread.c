@@ -316,30 +316,38 @@ typedef struct DecodeCookie {
                              COM context is the one the shell thumbnail cache uses */
 } DecodeCookie;
 
+/* One unit of work of the decode: true when it is no longer wanted. Passing this
+   check is also how the 10 ms "Loading..." mark is noticed: the timer is read
+   inside the decode, never by a poll or a sleeping thread. */
+bool loader_decode_cancel(LoaderThread* loader)                                 // [lock]
+{
+    app_assert(loader != NULL);
+
+    AcquireSRWLockExclusive(&loader->_lock);
+    bool stop  = loader->_stop_requested || loader->_abandoned;
+    bool armed = loader->_overlay_armed;
+    long long started = loader->_started_ms;
+    ReleaseSRWLockExclusive(&loader->_lock);
+
+    if (stop) return true;
+
+    if (!armed && loader_now_ms(loader) - started >= LOADER_OVERLAY_MS) {
+        AcquireSRWLockExclusive(&loader->_lock);
+        loader->_overlay_armed = true;
+        loader_nudge(loader, LOADER_NUDGE_OVERLAY);
+        ReleaseSRWLockExclusive(&loader->_lock);
+        SetEvent(loader->_state_event);
+    }
+
+    return false;
+}
+
 /* The decode's cancellation check: it runs on the loader thread while that decode
    is in flight. */
 static bool decode_cancel(void* cookie)
 {
     DecodeCookie* c = (DecodeCookie*)cookie;
-    LoaderThread* l = c->loader;
-
-    AcquireSRWLockExclusive(&l->_lock);
-    bool stop  = l->_stop_requested || l->_abandoned;
-    bool armed = l->_overlay_armed;
-    long long started = l->_started_ms;
-    ReleaseSRWLockExclusive(&l->_lock);
-
-    if (stop) return true;
-
-    if (!armed && loader_now_ms(l) - started >= LOADER_OVERLAY_MS) {
-        AcquireSRWLockExclusive(&l->_lock);
-        l->_overlay_armed = true;
-        loader_nudge(l, LOADER_NUDGE_OVERLAY);
-        ReleaseSRWLockExclusive(&l->_lock);
-        SetEvent(l->_state_event);
-    }
-
-    return false;
+    return loader_decode_cancel(c->loader);
 }
 
 static void mark_first_frame_ready(LoaderThread* loader)
@@ -604,18 +612,19 @@ static int decode_media(const char* path, MediaProbe* probe, MediaStage* out,
    configured lookahead, and then waits for the UI thread to wake it with a
    command or a frame tick. doc/video.md. */
 static void video_loader_body(LoaderThread* loader, MediaProbe* probe,
-                              LoaderWorker* worker)
+                              LoaderWorker* worker, DecodeCookie* cookie)
 {
     MediaFormat format = probe->format;
     mediatype_probe_free(probe);   /* FFmpeg reads the file by name: the handle is not needed */
 
-    Video* video = video_create(loader->_owner_window, loader, loader->_path);
+    Video* video = decode_cancel(cookie) ? NULL
+                                         : video_create(loader->_owner_window, loader, loader->_path);
 
     AcquireSRWLockExclusive(&loader->_lock);
     loader->_video = video;
     ReleaseSRWLockExclusive(&loader->_lock);
 
-    bool opened = video != NULL && video_open(video);
+    bool opened = video != NULL && !decode_cancel(cookie) && video_open(video);
     if (opened) {
         LoaderInfo natural;
         memset(&natural, 0, sizeof(natural));
@@ -639,13 +648,20 @@ static void video_loader_body(LoaderThread* loader, MediaProbe* probe,
         stage.error = heap_strdup(video ? video_error(video) : "the video could not be decoded");
     }
 
+    /* The stage carries geometry, not a picture: the pane stays empty until the
+       first frame is taken, so the overlay stays armed for as long as the decode
+       has been running. */
     AcquireSRWLockExclusive(&loader->_lock);
-    loader->_status = opened ? LOADER_LOADED : LOADER_FAILED;
-    publish_stage_locked(loader, &stage);
-    loader->_overlay_armed = false;
+    if (loader->_abandoned) {
+        loader_clear_stage(&stage);
+        loader->_status = LOADER_FAILED;
+    } else {
+        loader->_status = opened ? LOADER_LOADED : LOADER_FAILED;
+        publish_stage_locked(loader, &stage);
+        loader_nudge(loader, opened ? LOADER_NUDGE_STAGE : LOADER_NUDGE_OVERLAY);
+    }
     ReleaseSRWLockExclusive(&loader->_lock);
     SetEvent(loader->_state_event);
-    loader_nudge(loader, opened ? LOADER_NUDGE_STAGE : LOADER_NUDGE_OVERLAY);
 
     while (!loader->_stop_requested) {
         WaitForSingleObject(loader->_queue_event, INFINITE);   /* a command, or a frame tick */
@@ -672,7 +688,7 @@ static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker)
     memset(&probe, 0, sizeof(probe));
     if (mediatype_probe_file(loader->_path, &probe)) {
         if (probe.kind == KIND_VIDEO) {
-            video_loader_body(loader, &probe, worker);
+            video_loader_body(loader, &probe, worker, &cookie);
             SetEvent(loader->_finished_event);
             return;
         }

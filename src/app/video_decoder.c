@@ -108,6 +108,7 @@ void frames_clear(Video* video)   /* caller holds _lock */
     app_assert(v != NULL);
     for (int i = 0; i < v->_frame_count; ++i) v->_ffmpeg->av_frame_free(&v->_frames[i].frame);
     v->_frame_count = 0;
+    v->_shown_ms = -1;   /* nothing decoded since this clear is on the screen */
 }
 
 /* The picture FFmpeg just produced, ready for the UI thread: a hwaccel frame is

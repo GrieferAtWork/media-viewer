@@ -100,6 +100,8 @@ bool render_poll(Render* render);
    appeared or went away. Playback frames are left for the frame boundary. */
 bool render_apply_stages(Render* render);
 
+/* The text the media area shows while nothing paints it: the name of the item the
+   pipeline is on, or the placeholder message when it holds none. */
 void render_set_status_text(Render* render, const char* utf8);   /* config() owns the colours */
 
 /* The config text font (DPI scaled), for anything that draws text into the
@@ -138,5 +140,6 @@ int  test_render_refine_cells(Render* render);          /* destination cells the
 int  test_render_refine_aborts(Render* render);         /* refinements stopped by input       */
 bool test_render_pending(Render* render);               /* true while a staged scene awaits commit */
 void test_render_buffer_size(Render* render, int* w, int* h); /* size of the composite buffer       */
+const char* test_render_status_text(Render* render);          /* the text the empty media area carries */
 #endif // !WITHOUT_TESTS
 #endif

@@ -111,11 +111,14 @@ media it stands for: its stage carries the geometry the handler read from the fi
 (`info.width`/`info.height`), held in `_preview_w`/`_preview_h`, and its own pixels are
 sampled up into the rect that size and the zoom describe. Every other stage — each
 entry of a multi-resolution icon included — is zoomed at the size of its own pixels.
-`media_item_present(media)` is true when a path
-is displayed or an error is shown. When a stage is applied, an animated item gets its
+`media_item_present(media)` is true when the item paints something of its own:
+pixels, a video frame, a vector raster, a text pane, or the error text in their
+place. When a stage is applied, an animated item gets its
 seek range (`0..frames-1`) and `anim_create(...)` takes the stage's context
 (`doc/anim.md`). A raster-handler stage carries no pixels: its context moves to
-`_vec_ctx` and its `info` size to `_vec_w`/`_vec_h`. `media_clear` releases the buffers the item owns and drops its view of a video frame -
+`_vec_ctx` and its `info` size to `_vec_w`/`_vec_h`. A stage with no content at all -
+a video container's geometry - changes only those numbers, and whatever the item
+displayed before stays displayed. `media_clear` releases the buffers the item owns and drops its view of a video frame -
 the playback object that owns it lives on the loader thread. The title bar is the pipeline's business, not the media
 object's (`doc/rendering.md`).
 
@@ -230,8 +233,10 @@ their window is gone.
 
 ## The "Loading..." overlay
 
-`media_overlay_wanted(m)` is true while the decode is in flight past
-`LOADER_OVERLAY_MS` (10 ms) and the item has nothing on screen yet.
+`media_overlay_wanted(m)` is true when the item's loader has its overlay armed -
+the decode passed `LOADER_OVERLAY_MS` (10 ms) - and `media_item_present(m)` is false.
+A handler decode clears the flag as it publishes its terminal stage; a video decode
+leaves it set, because that stage carries geometry only (`doc/video.md`).
 `media_composite(...)` draws it centred in the pane it is given;
 `media_draw_loading(m, dc, pane, view_x, view_y)` draws it for a pane still held by the
 media of the unit this item replaced (`doc/split.md`). Both end in

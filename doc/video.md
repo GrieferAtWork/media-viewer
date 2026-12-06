@@ -17,7 +17,9 @@ doc/index.md.
   `_duration_ms`, `_frame_delay_ms`, `_has_audio`, `_audio_rate`). `video_work()` is one
   round: a pending `_seek_ms` first, otherwise packets until both buffers reach the
   horizon. The worker publishes one stage - geometry, or the reason the file cannot be
-  decoded - and then stays alive as the playback pump.
+  decoded - and then stays alive as the playback pump. That stage carries no pixels: the
+  pane keeps painting whatever it showed before, with the "Loading..." text over it
+  (`doc/media.md`), until the first frame is harvested.
 - **UI thread.** Sends commands (seek, play/pause, volume), feeds elapsed time to
   `video_tick` at each frame boundary and harvests what the decoder
   produced: `video_harvest` moves frames to the screen and PCM to the sink.
@@ -57,8 +59,10 @@ Every received picture becomes one `AVFrame` the decoder allocated with
 stream start (`_base_ms`); a frame without a pts is timed as its index times the exact
 frame interval. Frames sit oldest-first in `_frames` as `VideoFrame { frame, pts_ms }`;
 `video_harvest` moves every frame whose stamp is at or before `_play_ms` into `_shown`
-and compacts the ring. `media.c` holds a view of `_shown` and scales it for the screen
-itself with `sws_scale` (doc/media.md).
+and compacts the ring. `_shown_ms` is the stamp of the picture that moved there; emptying
+the ring (a seek, a loop restart) sets it to -1, so the frame still on screen is never
+counted as one the decoder produced for the new position. `media.c` holds a view of
+`_shown` and scales it for the screen itself with `sws_scale` (doc/media.md).
 
 ## PCM
 

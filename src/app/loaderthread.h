@@ -145,6 +145,11 @@ void loader_abandon(LoaderThread* loader);                      // [lock]
 LoaderStatus loader_status(LoaderThread* loader);               // [lock]
 bool loader_running(LoaderThread* loader);                      // [lock] the decode is in flight
 bool loader_idle(LoaderThread* loader);                         // [lock] the decode is terminal
+
+/* One unit of work of the decode: true when it is no longer wanted - the item was
+   abandoned or the loader is shutting down. Every pass of it that the decode is
+   still doing arms the "Loading..." overlay once LOADER_OVERLAY_MS have elapsed. */
+bool loader_decode_cancel(LoaderThread* loader);                // [lock]
 bool loader_overlay_armed(LoaderThread* loader);                // [lock]
 
 /* The playback object this loader runs for a video file, NULL for every other

@@ -260,11 +260,17 @@ bool media_has_pixels(Media* m)   /* something is on screen: pixels or a video f
    to pan or zoom in that state. */
 bool media_can_display(Media* m) { app_assert(m != NULL); return m->_path && error_get(m->_error)[0] == 0; }
 
-/* Something is on screen: pixels, or the error text that replaced them. */
+/* Something this item painted is on screen: a picture, a video frame, a vector
+   raster, a text pane, or the error text that replaced them. An item whose
+   decode is still in flight - a video container opened but whose first frame has
+   not been taken - holds nothing, so its pane stays with the media before it. */
 bool media_item_present(Media* m)
 {
     app_assert(m != NULL);
-    return m->_path != NULL || error_get(m->_error)[0] != 0;
+    if (error_get(m->_error)[0]) return true;
+    if (media_has_pixels(m))     return true;
+    if (m->_vec_ctx)             return true;
+    return m->_kind == KIND_TEXT && m->_path != NULL;
 }
 
 /* A handler walks frames only if it can; the frame count of a file the loader
@@ -327,6 +333,16 @@ void media_frame_changed(Media* m)
 
 /* ---------------------------------------------------------- stage harvest */
 
+/* Does the stage bring a picture, a pane or a message of its own? One that
+   carries nothing but geometry - the container a video opened before its first
+   frame was taken - brings none. */
+static bool stage_has_content(const MediaStage* s)
+{
+    app_assert(s != NULL);
+    return image_is_valid(&s->pixels) || s->ctx != NULL ||
+           s->text.data != NULL      || s->error != NULL;
+}
+
 /* The stage's path, error text and pixel buffer become the item's: the buffers
    move, they are not copied. */
 static void media_apply_stage(Media* m, MediaStage* s)
@@ -340,7 +356,9 @@ static void media_apply_stage(Media* m, MediaStage* s)
     bool was_playing = (previous && anim_active(previous)) ? anim_playing(previous)
                                                           : config()->autoplay;
 
-    media_clear(m);
+    /* A geometry-only stage leaves whatever is on screen untouched: only its
+       numbers are recorded. */
+    if (stage_has_content(s)) media_clear(m);
 
     m->_path    = s->path;  s->path = NULL;
     m->_error   = s->error; s->error = NULL;
@@ -413,6 +431,9 @@ bool media_harvest_frame(Media* m)
     if (video) {
         if (!video_harvest(video)) return false;
         m->_video_frame = video_frame(video);
+        /* The frame is the media: a poster from the shell cache goes with it. */
+        image_clear(&m->_pixels);
+        m->_preview = false;
         media_frame_changed(m);
         return true;
     }
@@ -460,14 +481,13 @@ void media_tick(Media* m, int delta_ms)
 
 /* ---------------------------------------------------------------- composite */
 
-/* The overlay belongs to the decode in flight, not to the item on screen. It is off
-   when the pixels already shown are that decode's own embedded preview. */
+/* The overlay belongs to a decode whose media has not reached the screen: the
+   item paints nothing of its own and its loader is past the 10 ms mark. */
 bool media_overlay_wanted(Media* m)
 {
     app_assert(m != NULL);
     if (!loader_overlay_armed(&m->_loader)) return false;
-    if (m->_preview && loader_running(&m->_loader)) return false;
-    return true;
+    return !media_item_present(m);
 }
 
 /* Everything but the media rect's position is unchanged between the composited
