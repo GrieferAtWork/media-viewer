@@ -28,35 +28,36 @@
 #define MENU_GAP_LOGICAL       8
 #define MENU_RIGHT_LOGICAL     8
 
-const wchar_t* ui_menu_label(Command cmd)
+/* Labels are ASCII: every one is a static literal handed out as-is. */
+const char* ui_menu_label(Command cmd)
 {
     switch (cmd) {
-        case CMD_PREV:              return L"Previous";
-        case CMD_NEXT:              return L"Next";
-        case CMD_TOGGLE_FULLSCREEN: return L"Fullscreen";
-        case CMD_EXIT_FULLSCREEN:   return L"Exit fullscreen";
-        case CMD_RENAME:            return L"Rename file";
-        case CMD_SHOW_IN_EXPLORER:  return L"Show in Explorer";
-        case CMD_ZOOM_CYCLE:        return L"Zoom: fit / fill / 100%";
-        case CMD_ZOOM_IN:           return L"Zoom in";
-        case CMD_ZOOM_OUT:          return L"Zoom out";
-        case CMD_PAN_LEFT:          return L"Pan left";
-        case CMD_PAN_RIGHT:         return L"Pan right";
-        case CMD_PAN_UP:            return L"Pan up";
-        case CMD_PAN_DOWN:          return L"Pan down";
-        case CMD_PLAY_PAUSE:        return L"Play / pause";
-        case CMD_PREV_FRAME:        return L"Previous frame";
-        case CMD_NEXT_FRAME:        return L"Next frame";
-        case CMD_VOLUME_UP:         return L"Volume up";
-        case CMD_VOLUME_DOWN:       return L"Volume down";
-        case CMD_VOLUME_MUTE:       return L"Mute / unmute";
-        case CMD_SETTINGS:          return L"Settings...";
-        case CMD_OPEN_EXTERNALLY:   return L"Open in default program";
-        case CMD_RELOAD:            return L"Reload";
-        case CMD_COPY_FILENAME:     return L"Copy filename";
-        case CMD_COPY_REFERENCE:    return L"Copy reference";
-        case CMD_MOVE_TO_TRASH:     return L"Move to trash";
-        case CMD_CLOSE_APP:         return L"Close";
+        case CMD_PREV:              return "Previous";
+        case CMD_NEXT:              return "Next";
+        case CMD_TOGGLE_FULLSCREEN: return "Fullscreen";
+        case CMD_EXIT_FULLSCREEN:   return "Exit fullscreen";
+        case CMD_RENAME:            return "Rename file";
+        case CMD_SHOW_IN_EXPLORER:  return "Show in Explorer";
+        case CMD_ZOOM_CYCLE:        return "Zoom: fit / fill / 100%";
+        case CMD_ZOOM_IN:           return "Zoom in";
+        case CMD_ZOOM_OUT:          return "Zoom out";
+        case CMD_PAN_LEFT:          return "Pan left";
+        case CMD_PAN_RIGHT:         return "Pan right";
+        case CMD_PAN_UP:            return "Pan up";
+        case CMD_PAN_DOWN:          return "Pan down";
+        case CMD_PLAY_PAUSE:        return "Play / pause";
+        case CMD_PREV_FRAME:        return "Previous frame";
+        case CMD_NEXT_FRAME:        return "Next frame";
+        case CMD_VOLUME_UP:         return "Volume up";
+        case CMD_VOLUME_DOWN:       return "Volume down";
+        case CMD_VOLUME_MUTE:       return "Mute / unmute";
+        case CMD_SETTINGS:          return "Settings...";
+        case CMD_OPEN_EXTERNALLY:   return "Open in default program";
+        case CMD_RELOAD:            return "Reload";
+        case CMD_COPY_FILENAME:     return "Copy filename";
+        case CMD_COPY_REFERENCE:    return "Copy reference";
+        case CMD_MOVE_TO_TRASH:     return "Move to trash";
+        case CMD_CLOSE_APP:         return "Close";
         default:                    return NULL;
     }
 }
@@ -136,7 +137,7 @@ static HFONT menu_font(UIMenu* m)
 /* The size an entry needs: the glyph plus padding, wide enough for the label. */
 static bool menu_item_size(UIMenu* m, Command cmd, int* out_w, int* out_h)
 {
-    const wchar_t* text = ui_menu_label(cmd);
+    const char* text = ui_menu_label(cmd);
     int dpi = menu_dpi(m);
 
     int gs = dpi_scale(MENU_ICON_LOGICAL, dpi);
@@ -148,7 +149,7 @@ static bool menu_item_size(UIMenu* m, Command cmd, int* out_w, int* out_h)
         if (dc) {
             HFONT old = SelectObject(dc, menu_font(m));
             SIZE sz;
-            if (GetTextExtentPoint32W(dc, text, (int)wcslen(text), &sz)) tw = sz.cx;
+            if (GetTextExtentPoint32A(dc, text, (int)strlen(text), &sz)) tw = sz.cx;
             if (old) SelectObject(dc, old);
             DeleteDC(dc);
         }
@@ -177,7 +178,7 @@ static HMENU menu_build(UIMenu* m)
        The id is the command, offset by MENU_COMMAND_BASE so a menu click is
        distinguishable from a button click. */
     for (Command cmd = 1; cmd < CMD_COUNT; ++cmd) {
-        const wchar_t* text = ui_menu_label(cmd);
+        const char* text = ui_menu_label(cmd);
         if (!text) continue;
         if (!menu_action_shown(m, cmd)) continue;
 
@@ -188,10 +189,8 @@ static HMENU menu_build(UIMenu* m)
 
         if (!AppendMenuW(menu, flags, (UINT_PTR)(MENU_COMMAND_BASE + cmd),
                          (LPCWSTR)(UINT_PTR)cmd)) {
-            char* utf8 = heap_dup_w(text);
             util_set_error("could not add the menu entry \"%s\" (error %lu)",
-                           utf8, (unsigned long)GetLastError());
-            free(utf8);
+                           text, (unsigned long)GetLastError());
         }
     }
 
@@ -296,20 +295,20 @@ void ui_menu_draw_item(UIMenu* m, const DRAWITEMSTRUCT* dis)
                   (unsigned char)((ink >> 8) & 0xFF),
                   (unsigned char)(ink & 0xFF));
 
-    const wchar_t* text = ui_menu_label(cmd);
+    const char* text = ui_menu_label(cmd);
     if (text) {
         HFONT old = SelectObject(dis->hDC, menu_font(m));
         SIZE sz;
         int ty = r.top + h / 2;
-        if (GetTextExtentPoint32W(dis->hDC, text, (int)wcslen(text), &sz))
+        if (GetTextExtentPoint32A(dis->hDC, text, (int)strlen(text), &sz))
             ty = r.top + (h - sz.cy) / 2;
 
         SetTextColor(dis->hDC, ink);
         SetBkColor(dis->hDC, bg);
-        TextOutW(dis->hDC,
+        TextOutA(dis->hDC,
                  r.left + dpi_scale(MENU_LEFT_LOGICAL, dpi) + gs +
                  dpi_scale(MENU_GAP_LOGICAL, dpi),
-                 ty, text, (int)wcslen(text));
+                 ty, text, (int)strlen(text));
         if (old) SelectObject(dis->hDC, old);
     }
 
@@ -372,12 +371,8 @@ const char* test_ui_menu_item_text(UIMenu* m, int index)
 {
     app_assert(m != NULL);
 
-    const wchar_t* label = ui_menu_label(test_ui_menu_item_command(m, index));
-    m->_label_scratch[0] = '\0';
-    if (label)
-        WideCharToMultiByte(CP_UTF8, 0, label, -1, m->_label_scratch,
-                            (int)sizeof(m->_label_scratch), NULL, NULL);
-    return m->_label_scratch;
+    const char* label = ui_menu_label(test_ui_menu_item_command(m, index));
+    return label ? label : "";
 }
 
 /* true when entry `index` is on the menu and its command can run right now. */

@@ -80,8 +80,12 @@ set FFINCLUDE=/I"%FF%\include"
 
 if %DBG% equ 1 (
     set CLFLAGS=/nologo /W3 /TC /c /Zi /utf-8 /D_CRT_SECURE_NO_WARNINGS /MTd /D_DEBUG !FFINCLUDE!
+    set LINKOPT=
 ) else (
-    set CLFLAGS=/nologo /W3 /TC /c /O2 /Zi /utf-8 /D_CRT_SECURE_NO_WARNINGS !FFINCLUDE!
+    rem Full optimization: /O2 plus every individual switch it covers, and /GL
+    rem (whole-program optimization), which the link step completes with /LTCG.
+    set CLFLAGS=/nologo /W3 /TC /c /O2 /Oi /Ob2 /Ot /Oy /GL /Zi /utf-8 /D_CRT_SECURE_NO_WARNINGS !FFINCLUDE!
+    set LINKOPT=/LTCG /OPT:REF /OPT:ICF
 )
 rem --dist has no self-test suite: it compiles away and its sources are skipped below.
 if %NOTESTS% equ 1 set CLFLAGS=!CLFLAGS! /DWITHOUT_TESTS
@@ -220,7 +224,7 @@ if %DBG% equ 1 set LINKNODEFAULT=/NODEFAULTLIB:LIBCMT /NODEFAULTLIB:MSVCRT
 set LINKCRT=
 if %DBG% equ 1 set LINKCRT=/MTd
 cl /nologo /W3 /Zi !LINKCRT! /Fe"!EXE!" !OBJLIST! "!RESFILE!" ^
-   /link /DEBUG /INCREMENTAL:NO /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup !LINKNODEFAULT! ^
+   /link /DEBUG /INCREMENTAL:NO /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup !LINKOPT! !LINKNODEFAULT! ^
    user32.lib gdi32.lib kernel32.lib shell32.lib ole32.lib comdlg32.lib uxtheme.lib hid.lib ^
    imm32.lib oleaut32.lib advapi32.lib ^
    "%PNGLIB%\libpng.lib" "%PNGLIB%\zlib.lib" ^

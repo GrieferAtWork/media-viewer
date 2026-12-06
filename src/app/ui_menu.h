@@ -28,8 +28,6 @@ typedef struct UIMenu {
     HFONT _entry_font;          /* [0..1] [owned] the font the entries are lettered in */
     int   _entry_font_size;     /* [valid_if(_entry_font != NULL)] the size that font was made for */
     int   _show_count;          /* how many times this instance was opened */
-    char  _label_scratch[64];   /* scratch buffer: UTF-8 text of the last label asked for;
-                                   every menu label fits in it */
 } UIMenu;
 
 /* Prepare the menu the caller supplies: it belongs to `owner_window` and comes
@@ -46,9 +44,10 @@ HMENU   ui_menu_handle(UIMenu* menu);
 /* Show the menu at client coordinates (x, y). */
 void ui_menu_show(UIMenu* menu, int x, int y);
 
-/* The label a command carries in the menu, NULL for commands the menu never
-   lists (the About window is opened by its key binding alone). */
-const wchar_t* ui_menu_label(Command cmd);
+/* The label a command carries in the menu (a static ASCII literal), NULL for
+   commands the menu never lists (the About window is opened by its key binding
+   alone). */
+const char* ui_menu_label(Command cmd);
 
 /* WM_MEASUREITEM / WM_DRAWITEM for the owner-drawn entries: each one shows the
    glyph of its command followed by the command name. */
@@ -59,7 +58,7 @@ void ui_menu_draw_item(UIMenu* menu, const DRAWITEMSTRUCT* dis);
 #ifndef WITHOUT_TESTS
 /* Inspecting the menu without showing it. */
 int         test_ui_menu_item_count(UIMenu* menu);
-const char* test_ui_menu_item_text(UIMenu* menu, int index);    /* the entry's label, owned here */
+const char* test_ui_menu_item_text(UIMenu* menu, int index);    /* the entry's label (static) */
 Command     test_ui_menu_item_command(UIMenu* menu, int index); /* the entry's command, or CMD_NONE */
 bool        test_ui_menu_item_enabled(UIMenu* menu, int index); /* false for a greyed entry        */
 
