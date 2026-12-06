@@ -7,7 +7,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 
 | Phase | IDs | What they cover |
 |---|---|---|
-| 0 | T0.1 – T0.9 | the harness itself: negative probe, window/capture, config seam, fixtures, determinism, time budget, input injection, clock and stubs, dynamic buffers |
+| 0 | T0.1 – T0.9, T0.26 | the harness itself: negative probe, window/capture, config seam, fixtures, determinism, time budget, input injection, clock and stubs, clocks that count separately, dynamic buffers |
 | 0 | T0.10 – T0.25 | the utility layer (`src/app/util.c`): buffers, raw heap blocks, string duplication and UTF-8/wide conversion, formatted allocation, path helpers, module directory, absolute paths, the temp path, file write/read, `file_open_read`, error slots, `dpi_scale`, the wide command line |
 | 1 | T1.1 – T1.18 | config defaults, `.ini` parsing, clamping, warnings, bindings, derived rules over a whole file, remembered geometry, window recreation without leaks, config locking |
 | 2 | T2.1 – T2.17 | window shell: client size, background, flicker-free commit, fullscreen, DPI scaling, bar visibility, status text, title bar, closed-window controls |

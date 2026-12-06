@@ -5,19 +5,15 @@
 
 #include <windows.h>
 #include "stubs.h"
+#include "util.h"
 
-/* One media item is on screen at a time, so one clock exists at a time. */
-static struct Clock {
-    long long elapsed_ms;
-    long long last_real_ms;      /* the wall time of the most recent tick */
-    bool      running;
-    UINT      timer_id;          /* 0 == manual (self-test) clock */
-    int       interval_ms;
-    void    (*tick)(void* ctx, int delta_ms);
-    void*     ctx;
-} g_clock;
+/* --------------------------------------------------------------------------
+   clock.c - a media clock.
 
-static bool g_clock_exists = false;
+   The OS timer of a running clock is registered under the clock's own address as
+   its timer id, so the callback finds the instance it belongs to: several clocks
+   can run at the same time, each with its own interval and tick function.
+   -------------------------------------------------------------------------- */
 
 static long long real_ms(void)
 {
@@ -28,68 +24,77 @@ static long long real_ms(void)
     return (now.QuadPart * 1000) / freq.QuadPart;
 }
 
-static void timer_callback(HWND hwnd, UINT id, UINT_PTR t, DWORD ms)
+static void timer_callback(HWND hwnd, UINT msg, UINT_PTR id, DWORD ms)
 {
-    (void)hwnd; (void)id; (void)t; (void)ms;
-    if (!g_clock_exists) return;
+    (void)hwnd; (void)msg; (void)ms;
+    Clock* clock = (Clock*)id;          /* the clock is its own timer id */
     long long now = real_ms();
-    long long delta = now - g_clock.last_real_ms;
-    g_clock.last_real_ms = now;
-    if (delta > 0) clock_advance((int)delta);
+    long long delta = now - clock->_last_real_ms;
+    clock->_last_real_ms = now;
+    if (delta > 0) clock_advance(clock, (int)delta);
 }
 
-void clock_create(void (*tick)(void* ctx, int delta_ms), void* ctx)
+Clock* clock_create(void (*tick)(void* ctx, int delta_ms), void* ctx)
 {
-    g_clock.elapsed_ms   = 0;
-    g_clock.running      = false;
-    g_clock.timer_id     = 0;
-    g_clock.interval_ms  = 40;      /* 25 fps default; media overrides it */
-    g_clock.tick         = tick;
-    g_clock.ctx          = ctx;
-    g_clock_exists       = true;
+    Clock* clock = (Clock*)heap_alloc(sizeof(Clock));
+    if (!clock) return NULL;
+
+    clock->_elapsed_ms  = 0;
+    clock->_last_real_ms = 0;
+    clock->_running     = false;
+    clock->_timer_id    = 0;
+    clock->_interval_ms = 40;           /* 25 fps default; media overrides it */
+    clock->_tick        = tick;
+    clock->_ctx         = ctx;
+    return clock;
 }
 
-void clock_advance(int delta_ms)
+void clock_resume(Clock* clock)
 {
-    if (!g_clock_exists || !g_clock.running || delta_ms <= 0) return;
-    g_clock.elapsed_ms += delta_ms;
-    if (g_clock.tick) g_clock.tick(g_clock.ctx, delta_ms);
+    if (!clock || clock->_running) return;
+    clock->_running      = true;
+    clock->_last_real_ms = real_ms();
+    if (!selftest_mode() && clock->_timer_id == 0)
+        clock->_timer_id = (UINT_PTR)SetTimer(NULL, (UINT_PTR)clock,
+                                            (UINT_PTR)clock->_interval_ms,
+                                            timer_callback);
+}
+
+void clock_pause(Clock* clock)
+{
+    if (!clock || !clock->_running) return;
+    clock->_running = false;
+    if (clock->_timer_id) {
+        KillTimer(NULL, clock->_timer_id);
+        clock->_timer_id = 0;
+    }
+}
+
+void clock_advance(Clock* clock, int delta_ms)
+{
+    if (!clock || !clock->_running || delta_ms <= 0) return;
+    clock->_elapsed_ms += delta_ms;
+    clock->_tick(clock->_ctx, delta_ms);
 }
 
 /* The tick spacing. A running timer is re-armed with the new value. */
-void clock_set_interval(int ms)
+void clock_set_interval(Clock* clock, int ms)
 {
-    if (!g_clock_exists || ms <= 0 || ms == g_clock.interval_ms) return;
-    g_clock.interval_ms = ms;
-    if (g_clock.timer_id)
-        SetTimer(NULL, (UINT_PTR)g_clock.timer_id, (UINT_PTR)ms, timer_callback);
+    if (!clock || ms <= 0 || ms == clock->_interval_ms) return;
+    clock->_interval_ms = ms;
+    if (clock->_timer_id)
+        SetTimer(NULL, clock->_timer_id, (UINT_PTR)ms, timer_callback);
 }
 
-int test_clock_interval_ms(void) { return g_clock_exists ? g_clock.interval_ms : 0; }
-
-void clock_resume(void)
+void clock_delete(Clock* clock)
 {
-    if (g_clock.running) return;
-    g_clock.running      = true;
-    g_clock.last_real_ms = real_ms();
-    if (!selftest_mode() && g_clock.timer_id == 0)
-        g_clock.timer_id = (UINT)SetTimer(NULL, 0, (UINT_PTR)g_clock.interval_ms,
-                                         timer_callback);
+    if (!clock) return;
+    clock_pause(clock);
+    free(clock);
 }
 
-void clock_pause(void)
-{
-    if (!g_clock.running) return;
-    g_clock.running = false;
-    if (g_clock.timer_id) { KillTimer(NULL, (UINT_PTR)g_clock.timer_id); g_clock.timer_id = 0; }
-}
+int test_clock_interval_ms(const Clock* clock) { return clock ? clock->_interval_ms : 0; }
 
-void clock_delete(void)
-{
-    clock_pause();
-    g_clock_exists = false;
-}
+bool test_clock_exists(const Clock* clock) { return clock != NULL; }
 
-bool test_clock_exists(void) { return g_clock_exists; }
-
-long long test_clock_now_ms(void) { return g_clock_exists ? g_clock.elapsed_ms : 0; }
+long long test_clock_now_ms(const Clock* clock) { return clock ? clock->_elapsed_ms : 0; }

@@ -626,7 +626,7 @@ static void t8_75_a_multi_resolution_icon_never_plays(void)
     expect(test_anim_frame_count() == 3, "playback counts %d frames", test_anim_frame_count());
 
     expect(!anim_playing(), "an icon opened playing");
-    expect(!test_clock_exists(), "an icon that cannot play created a clock");
+    expect(!test_clock_exists(anim_clock()), "an icon that cannot play created a clock");
     expect(test_anim_frame_delay() == FRAME_DELAY_FOREVER,
            "the frame on screen is held %d ms", test_anim_frame_delay());
 
@@ -643,7 +643,7 @@ static void t8_75_a_multi_resolution_icon_never_plays(void)
     test_press(CMD_PLAY_PAUSE, 3);
     test_input_pump();
     expect(!anim_playing(), "Play/Pause started an icon");
-    expect(!test_clock_exists(), "Play created a clock for an icon");
+    expect(!test_clock_exists(anim_clock()), "Play created a clock for an icon");
     expect(test_anim_frame_index() == 0, "Play/Pause moved the icon to frame %d",
            test_anim_frame_index());
 
@@ -665,7 +665,7 @@ static void t8_75_a_multi_resolution_icon_never_plays(void)
            test_anim_frame_index());
 
     /* Stepping frames leaves the media paused and clock-less. */
-    expect(!anim_playing() && !test_clock_exists(), "stepping frames started playback");
+    expect(!anim_playing() && !test_clock_exists(anim_clock()), "stepping frames started playback");
 
     test_close_scene(f);
 }
@@ -696,7 +696,7 @@ static void t8_76_seek_bar_spans_the_entries(void)
                pick[i], test_anim_frame_index());
         expect(test_ui_bar_seek_position() == pick[i], "the bar reports position %d",
                test_ui_bar_seek_position());
-        expect(!anim_playing() && !test_clock_exists(), "the thumb started playback");
+        expect(!anim_playing() && !test_clock_exists(anim_clock()), "the thumb started playback");
 
         ui_invalidate();
         Frame* g = test_frame_capture();
@@ -715,7 +715,7 @@ static void t8_76_seek_bar_spans_the_entries(void)
     PostMessageW(window_handle(), WM_HSCROLL, MAKEWPARAM(TB_ENDTRACK, 1), (LPARAM)bar);
     test_input_pump();
     expect(test_anim_frame_index() == 1, "the drag left frame %d on screen", test_anim_frame_index());
-    expect(!anim_playing() && !test_clock_exists(), "the drag released a play state");
+    expect(!anim_playing() && !test_clock_exists(anim_clock()), "the drag released a play state");
 
     test_close_scene(f);
 }
@@ -728,7 +728,7 @@ static void t8_77_a_single_entry_icon_is_a_still_image(void)
 
     expect(media_is_animated() == false, "a single-entry icon is treated as animated");
     expect(!anim_active(), "playback took over a single-entry icon");
-    expect(!test_clock_exists(), "a single-entry icon created a clock");
+    expect(!test_clock_exists(anim_clock()), "a single-entry icon created a clock");
     expect(!test_ui_bar_control_shown(SLOT_PLAYPAUSE), "Play/Pause is shown for a single-entry icon");
     expect(!test_ui_bar_control_shown(SLOT_SEEK), "the seek bar is shown for a single-entry icon");
     expect(icon_menu_index(CMD_NEXT_FRAME) < 0, "a single-entry icon has a Next frame entry");

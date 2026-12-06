@@ -13,7 +13,6 @@
 #include "../split.h"
 #include "../transform.h"
 #include "../vieworder.h"
-#include "../clock.h"
 #include "../anim.h"
 #include "../touchpad_motion.h"
 
@@ -360,8 +359,7 @@ int test_ink_extent(const Frame* f, int y0, int y1, int* left, int* right)
 static void test_reset_state(void)
 {
     loader_cancel_pending();          /* nothing queued, no description companion */
-    clock_delete();                   /* nothing plays                              */
-    anim_close();                     /* no playback buffers                        */
+    anim_close();                     /* no playback buffers, no clock            */
     media_clear();                    /* no item, no pane, no caches                */
     media_scene_reset();              /* nothing composited to reuse                */
     split_shutdown();                 /* no unit, no description                    */

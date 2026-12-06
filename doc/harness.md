@@ -127,7 +127,7 @@ soon as the app itself starts calling it.
 | `src/app/ui_menu.c` | owner-draw right-click menu: one `UIMenu` object per menu, owned by the window that shows it (see `doc/rendering.md`) |
 | `src/app/icons.c` | command glyphs: resource lookup, masks, alpha blending (see `doc/icons.md`) |
 | `src/app/input.c` | command table + injected key/click dispatch |
-| `src/app/clock.c` | media clock: created only while something plays, advanced by `SetTimer` in the GUI and by `clock_advance(ms)` in tests |
+| `src/app/clock.c` | media clock: a `Clock` object created by animation playback while it plays, advanced by `SetTimer` in the GUI and by `clock_advance(clock, ms)` in tests |
 | `src/app/stubs.c` | side-effect stubs (open-externally, explorer, clipboard, audio, restart registration) |
 
 Artifacts: `build\selftest\` (fixtures in `build\selftest\media\`, see
@@ -170,7 +170,7 @@ test that crashes is not caught by the harness: the exception unwinds to the
 
 Before every test `test_reset_state()` (`test_core.c`) puts the whole application
 back to its starting state: the loader queue and its description companion are
-cancelled, the clock deleted, playback closed, the media item cleared, the
+cancelled, playback and its clock closed, the media item cleared, the
 composited scene invalidated, the split unit dropped, the text pane hidden, the
 view order emptied, the config reset to the documented defaults, `default-zoom`
 pinned to `100`, the transform reset to that zoom with no pan, the touchpad
@@ -276,14 +276,18 @@ changes the next capture. In self-test mode the config file is
 
 ## Media clock
 
-`clock_create(tick, ctx)` / `clock_set_interval(ms)` / `clock_resume()` /
-`clock_advance(ms)` / `clock_pause()` / `clock_delete()`: exactly one clock exists,
-its state is private to `clock.c`; `test_clock_exists()` says whether anything plays,
-`test_clock_interval_ms()` reads the tick spacing and `test_clock_now_ms()` the elapsed time.
-In a running GUI `clock_resume` arms a `SetTimer` whose callback feeds
-`clock_advance` with the real time since the previous tick; in the self-test
-(`selftest_mode()`) no timer is armed and tests advance and delete the clock by
-hand.
+`clock_create(tick, ctx)` returns a `Clock*`; every other call takes it as its
+first argument: `clock_set_interval(clock, ms)`, `clock_resume(clock)`,
+`clock_advance(clock, ms)`, `clock_pause(clock)`, `clock_delete(clock)`. Any
+number of clocks can live in the process and each counts on its own. Animation
+playback owns the clock of the item on screen: `anim_clock()` returns it, and it
+is NULL while nothing plays. The struct's members are private to `clock.c`;
+`test_clock_exists(clock)` reports whether a clock is there (NULL is no clock),
+`test_clock_interval_ms(clock)` reads its tick spacing and `test_clock_now_ms(clock)`
+the time it has counted. In a running GUI `clock_resume` arms a `SetTimer`
+registered under the clock's own address, whose callback feeds `clock_advance`
+with the real time since the previous tick; in the self-test (`selftest_mode()`)
+no timer is armed and tests advance and delete the clock by hand.
 
 ## Threads
 

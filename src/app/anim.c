@@ -34,8 +34,9 @@
     The pump owns the decoder context. Closing one is queued and carried out
     by the pump, so no decoder call ever happens on the UI thread.
 
-    The clock exists only while the item plays: it is created on play and
-    deleted on pause, on the end of a finite run and on media_clear.
+    The clock exists only while the item plays: playback owns the Clock object,
+    creates it on play and deletes it on pause, at the end of a finite run and on
+    media_clear.
     -------------------------------------------------------------------------- */
 
 typedef struct Anim {
@@ -64,6 +65,8 @@ typedef struct Anim {
     bool          playing;
     bool          finished;       /* a finite run reached its last frame        */
     Image*        display;        /* the buffer the screen shows                */
+    Clock*        clock;          /* the playback clock       [0..1]
+                                     [lock(PRIVATE("UI thread"))]              */
 } Anim;
 
 /* A context the pump has to release. */
@@ -113,12 +116,16 @@ static int passes_of(int loops)
 
 static void start_clock(void)
 {
-    clock_create(anim_clock_tick, NULL);
-    clock_set_interval(frame_delay(g_anim.index));
-    clock_resume();
+    if (!g_anim.clock) g_anim.clock = clock_create(anim_clock_tick, NULL);
+    clock_set_interval(g_anim.clock, frame_delay(g_anim.index));
+    clock_resume(g_anim.clock);
 }
 
-static void stop_clock(void) { clock_delete(); }
+static void stop_clock(void)
+{
+    clock_delete(g_anim.clock);
+    g_anim.clock = NULL;
+}
 
 /* Release the contexts the UI thread handed over. The list is pushed by the UI
    thread and popped here, so the swap happens under the playback lock; a queue
@@ -362,7 +369,7 @@ bool anim_harvest(Image* display)
 
     if (count > 1) ui_bar_set_seek_range(0, count - 1);
     ui_bar_set_seek(index);
-    clock_set_interval(delay);
+    clock_set_interval(g_anim.clock, delay);
     if (ended) stop_clock();
     media_frame_changed();
     return true;
@@ -529,6 +536,8 @@ void anim_close_pending(void) { drain_closed_contexts(); }
 
 bool anim_active(void)  { return g_anim.open; }
 bool anim_playing(void) { return anim_active() && g_anim.playing; }
+
+Clock* anim_clock(void) { return g_anim.clock; }
 
 bool anim_playable(void)
 {

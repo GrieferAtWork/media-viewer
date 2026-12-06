@@ -7,6 +7,7 @@
 #include "image.h"
 #include "loader.h"
 #include "loaderthread.h"
+#include "clock.h"
 
 /* --------------------------------------------------------------------------
     anim.c - playing the animation that is on screen.
@@ -21,10 +22,10 @@
     | streamed | the context's frame 0 + the frame on screen        |
     | cached   | one buffer per frame, filled as the file is read   |
 
-    A clock runs while the item plays and is deleted the moment it is paused or
-    the item stops being an animation, so a paused animation uses no CPU. A
-    frame whose delay is FRAME_DELAY_FOREVER never ends: the item opens paused,
-    gets no clock, and cannot be played.
+    Playback owns the item's Clock: it runs while the item plays and is deleted
+    the moment it is paused or the item stops being an animation, so a paused
+    animation uses no CPU. A frame whose delay is FRAME_DELAY_FOREVER never ends:
+    the item opens paused, gets no clock, and cannot be played.
     -------------------------------------------------------------------------- */
 
 /* Takes over the stage's open context. Does nothing for a still image, a
@@ -52,6 +53,9 @@ bool anim_active(void);
 bool anim_playing(void);
 void anim_set_playing(bool playing);
 void anim_toggle(void);
+
+/* The clock playback owns: NULL while nothing plays. */
+Clock* anim_clock(void);
 
 /* true when the animation on screen can be started and stopped. A media whose
    frames never end - an icon's resolutions - has no play state at all: it is

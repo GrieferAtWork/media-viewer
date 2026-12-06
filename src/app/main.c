@@ -15,7 +15,6 @@
 #include "icons.h"
 #include "input.h"
 #include "config.h"
-#include "clock.h"
 #include "stubs.h"
 #include "util.h"
 #include "cli.h"
@@ -60,7 +59,6 @@ static void shutdown_all(void)
     ui_bar_shutdown();
     icons_shutdown();
     render_shutdown();
-    clock_delete();
     stubs_shutdown();
     config_shutdown();
     test_shutdown();

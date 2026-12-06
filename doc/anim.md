@@ -43,13 +43,15 @@ produced for an item that changed mid-decode disappear.
 
 ## The clock
 
-The clock exists only while the item plays. `start_clock` = `clock_create` +
+Playback owns the item's `Clock` object: `start_clock` = `clock_create` +
 `clock_set_interval(delay of the current frame)` + `clock_resume`; `stop_clock` =
-`clock_delete`. Both run on the UI thread only: the pump never touches the clock,
+`clock_delete` and a NULL pointer. `anim_clock()` is the handle, NULL while
+nothing plays. Both run on the UI thread only: the pump never touches the clock,
 it sets `finished`/`playing` and nudges the window, and the harvest that follows
 deletes the clock. A paused, finished or absent animation has no clock, so an
-idle window wakes nothing. In the self-test `clock_advance(ms)` drives the tick
-manually; in the GUI a `SetTimer` supplies the real elapsed time.
+idle window wakes nothing. In the self-test `clock_advance(clock, ms)` drives the
+tick manually; in the GUI the clock's own `SetTimer` supplies the real elapsed
+time.
 
 `anim_tick(delta_ms)` adds the delta to the dwell accumulator and wakes the
 loader thread. Nothing is decoded on the UI thread.

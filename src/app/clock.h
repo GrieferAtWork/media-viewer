@@ -4,25 +4,51 @@
 #include "definc.h"
 //
 
+#include <windows.h>
 #include <stdbool.h>
+
 /* --------------------------------------------------------------------------
-   clock.c - the media clock.
-   Exactly one clock exists, and only while an animation or video is playing:
-   it is deleted on pause and for still images and text.
-   In self-test mode no OS timer is created: tests advance the clock with
-   clock_advance().
+   clock.c - a media clock.
+
+   A clock is an object the caller owns: clock_create allocates one, clock_delete
+   frees it, and every other call works on the instance it is given, so any
+   number of clocks can live in one process. The animation playback (anim.c)
+   owns the clock of the item on screen: it is created on play and deleted on
+   pause, at the end of a finite run and when the media is cleared.
+
+   A running clock ticks through the OS timer. In self-test mode no OS timer is
+   created: the caller advances the clock with clock_advance().
    -------------------------------------------------------------------------- */
 
-void      clock_create(void (*tick)(void* ctx, int delta_ms), void* ctx);
-void      clock_advance(int delta_ms);
-void      clock_pause(void);
-void      clock_resume(void);
-void      clock_delete(void);
+/* One clock. Its members belong to clock.c. */
+typedef struct Clock {
+    long long _elapsed_ms;              /* time this clock has counted           */
+    long long _last_real_ms;            /* wall time of its most recent tick     */
+    bool      _running;                 /* its timer is armed                    */
+    UINT_PTR  _timer_id;                /* its OS timer   [valid_if(_running)]  */
+    int       _interval_ms;             /* tick spacing                          */
+    void    (*_tick)(void* ctx, int delta_ms);   /* [1..1]                       */
+    void*     _ctx;                     /* [0..1] handed to _tick               */
+} Clock;
 
-void      clock_set_interval(int ms);  /* tick spacing; re-arms a running timer */
-int       test_clock_interval_ms(void);     /* 0 when no clock exists                */
+/* A clock that ticks `tick` with `ctx`. NULL on allocation failure. */
+Clock* clock_create(void (*tick)(void* ctx, int delta_ms), void* ctx);
 
-bool      test_clock_exists(void);         /* false when nothing is playing       */
-long long test_clock_now_ms(void);         /* elapsed time of the current clock   */
+/* Kill the timer and free the clock. NULL is a no-op. */
+void clock_delete(Clock* clock);
+
+/* Arm the timer (no OS timer in self-test mode) / kill it. */
+void clock_resume(Clock* clock);
+void clock_pause(Clock* clock);
+
+/* Add delta_ms to the clock and call its tick. A paused clock does nothing. */
+void clock_advance(Clock* clock, int delta_ms);
+
+/* Tick spacing; re-arms a running timer. */
+void clock_set_interval(Clock* clock, int ms);
+
+int       test_clock_interval_ms(const Clock* clock);   /* 0 for no clock       */
+bool      test_clock_exists(const Clock* clock);        /* false for a NULL one */
+long long test_clock_now_ms(const Clock* clock);        /* time it has counted  */
 
 #endif
