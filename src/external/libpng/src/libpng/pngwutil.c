@@ -2046,7 +2046,20 @@ png_write_start_row(png_structrp png_ptr)
    png_ptr->maximum_pixel_depth = (png_byte)usr_pixel_depth;
 
    /* Set up row buffer */
-   png_ptr->row_buf = png_voidcast(png_bytep, png_malloc(png_ptr, buf_size));
+   /* APNG frames re-enter this routine; reuse the row buffers while they
+      are still large enough. */
+   if (png_ptr->row_buf == NULL || png_ptr->row_buf_cap < buf_size)
+   {
+      png_free(png_ptr, png_ptr->row_buf);
+      png_ptr->row_buf = png_voidcast(png_bytep, png_malloc(png_ptr, buf_size));
+      png_ptr->row_buf_cap = buf_size;
+
+      if (png_ptr->prev_row != NULL)
+      {
+         png_free(png_ptr, png_ptr->prev_row);
+         png_ptr->prev_row = NULL;
+      }
+   }
 
    png_ptr->row_buf[0] = PNG_FILTER_VALUE_NONE;
 
@@ -2092,8 +2105,11 @@ png_write_start_row(png_structrp png_ptr)
     * filters.
     */
    if ((filters & (PNG_FILTER_AVG | PNG_FILTER_UP | PNG_FILTER_PAETH)) != 0)
-      png_ptr->prev_row = png_voidcast(png_bytep,
-          png_calloc(png_ptr, buf_size));
+      if (png_ptr->prev_row == NULL)
+         png_ptr->prev_row = png_voidcast(png_bytep,
+             png_calloc(png_ptr, png_ptr->row_buf_cap));
+      else
+         memset(png_ptr->prev_row, 0, buf_size);
 #endif /* WRITE_FILTER */
 
 #ifdef PNG_WRITE_INTERLACING_SUPPORTED

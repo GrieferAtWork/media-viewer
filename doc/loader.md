@@ -78,7 +78,7 @@ carries the destination rect, the zoom and the source sub-region for a raster.
 | `stb psd` | image | psd | open, load, first, close |
 | `stb ppm` | image | ppm | open, load, first, close |
 | `stb pgm` | image | pgm | open, load, first, close |
-| `libpng` | image | png (incl. apng) | open, load, first, close |
+| `libpng` | image | png (incl. apng) | open, load, first, next, seek, close |
 | `gif` | image | gif | open, first, next, seek, close |
 | `nanosvg` | image | svg | none |
 | `ffmpeg` | video | mp4/mov, mkv, avi, flv | none |
@@ -94,9 +94,10 @@ Read straight off that table:
 A handler with no decoder compiled in has all-NULL entry points; the media engine
 reports it as "no decoder yet" and the composite draws the technical message
 instead of pixels. The file-based decoders keep their handle open in the context,
-so a frame cursor can be rewound. GIF is the animated decoder: `next` continues the
-frame cursor, `seek` rewinds and composites up to an index, and `open` already knows
-`frames` and `loops` from a header-only walk of the block chain.
+so a frame cursor can be rewound. GIF and APNG are the animated decoders: `next`
+continues the frame cursor, `seek` rewinds and composites up to an index, and `open`
+already knows `frames` and `loops` - GIF from a header-only walk of the block chain,
+APNG from its `acTL` chunk.
 
 There is no separate "streaming" flag: **Stream animations** in the config becomes
 `LoaderOptions.stream_frames`, which decides whether the loader or the caller holds

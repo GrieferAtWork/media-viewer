@@ -209,7 +209,9 @@ MediaKind    media_kind(void)         { return g_kind; }
 bool         media_can_display(void)  { return g_path && error_get(g_error)[0] == 0; }
 HWND         media_open_button(void)  { return g_open_btn; }
 
-bool media_is_animated(void)     { return loader_is_animated(g_loader); }
+/* A handler walks frames only if it can; a file is animated only if it has
+   more than one of them. */
+bool media_is_animated(void)     { return loader_is_animated(g_loader) && g_frames > 1; }
 int media_frame_count(void)     { return g_frames; }
 int media_loops(void)           { return g_loops; }
 
@@ -305,7 +307,7 @@ static void media_apply_stage(MediaStage* s)
     if (!same_file) transform_reset();
 
     ui_bar_media_loaded(true);
-    ui_bar_media_animated(loader_is_animated(g_loader));
+    ui_bar_media_animated(media_is_animated());
     /* A promoted preview keeps the playing state. */
     if (!same_file) ui_bar_restart_play_state();
 }

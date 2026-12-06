@@ -26,7 +26,8 @@ HWND      g_open_btn;  /* "Open Externally", shown only for a failed load       
 `media_error_text()`, `media_has_pixels()`, `media_can_display()` (a file is
 displayed and its error slot is empty), `media_format()`, `media_kind()`,
 `media_open_button()`, `media_image_size()`, `media_display_rect()`,
-`media_is_animated()` (from the handler's `next` pointer), `media_frame_count()`,
+`media_is_animated()` (the handler walks frames and the file has more than one),
+`media_frame_count()`,
 `media_loops()`, `media_displayed_is_preview()`. The error slot is written with
 `error_set()`, read with `error_get()` - an empty slot reads as `""`, so a test
 for "no error" checks the first character, not the pointer - and released by

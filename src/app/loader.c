@@ -43,7 +43,7 @@ static const Loader g_loaders[] = {
       dec_stb_open, dec_stb_load, dec_stb_first, NULL, NULL, NULL, dec_stb_close },
 
     { "libpng",    KIND_IMAGE, { FMT_PNG,  FMT_UNKNOWN },
-      dec_png_open, dec_png_load, dec_png_first, NULL, NULL, NULL, dec_png_close },
+      dec_png_open, dec_png_load, dec_png_first, dec_png_next, dec_png_seek, NULL, dec_png_close },
 
     { "gif",       KIND_IMAGE, { FMT_GIF,  FMT_UNKNOWN },
       dec_gif_open, NULL, dec_gif_first, dec_gif_next, dec_gif_seek, NULL, dec_gif_close },

@@ -77,6 +77,34 @@ the tests expect.
 | `zero_frame.gif` | an 8x8 screen with a 0x5 image descriptor | hand-built blocks | T8.34 |
 | `cut_frame.gif` | the gif87a frames with the file's last 30 bytes removed | hand-built, then raw cut | T8.32 |
 
+## APNG fixtures (`src/app/tests/fixtures_apng.c`)
+
+APNG fixtures go through libpng's own writer: IHDR, `acTL` (frame count, plays),
+then per frame `fcTL` + rows + `fcTL` tail. Every frame is a flat RGBA fill of one
+palette colour; `fixture_apng_color(index, &r, &g, &b)` is the same 64-colour cycle
+of 0/85/170/255 used by the GIF fixtures. Delays are written as `delay_num = ms`,
+`delay_den = 1000`. `fixture_write_apng(name, w, h, plays, frames, count,
+hidden_first)` takes `ApngFrameSpec { x, y, w, h, index, alpha, delay_ms, dispose,
+blend, interlaced }`.
+
+| name | shape | used by |
+|---|---|---|
+| `apng4.png` | 8x8, four full-canvas frames (indices 1/17/33/51), 100/200/300/400 ms, plays 0 | T8.40, T8.41, T8.52, T8.57 |
+| `apng_once.png` | 6x6, two frames, plays 1 | T8.40 |
+| `apng_loop3.png` | 6x6, three frames, plays 3 | T8.40 |
+| `apng_one.png` | 6x6, `acTL` counting a single frame | T8.42 |
+| `apng_partial.png` | 16x12: full frame, 8x8 at (4,2), 4x4 at (10,6) | T8.40, T8.44, T8.51, T8.56 |
+| `apng_dispose1.png` | 16x12 partial frames, the middle one dispose 1 | T8.45 |
+| `apng_dispose2.png` | 16x12 partial frames, the middle one dispose 2 | T8.46 |
+| `apng_blend.png` | 8x8: alpha-200 base, alpha-128 4x4 blend-over patch at (2,2) | T8.47 |
+| `apng_hole.png` | 8x8: solid base, alpha-0 4x4 blend-source patch at (2,2) | T8.48 |
+| `apng_interlaced.png` | 8x8, two Adam7 frames, 120 ms each | T8.49 |
+| `apng_hidden.png` | 8x8, `acTL` count 1 with the leading IDAT as frame 0 (no fcTL for it), 0/200 ms | T8.40, T8.50 |
+| `apng_cut.png` | `apng4.png` with its last 40 bytes removed | T8.54 |
+| `apng_bad_size.png`, `apng_bad_offset.png`, `apng_bad_dispose.png` | frame 1 with a 0-wide rectangle, one shifted off the canvas, one with dispose op 5 | T8.53 |
+| `apng_big.png` | 256x256, two frames | T8.55 |
+| `png_interlaced.png` | 8x8 Adam7 RGB still, no `acTL` | T8.42, T8.43 |
+
 The JPEG fixtures are the only lossy ones. Flat blocks at quality 100 mean unit
 quantization tables and no chroma subsampling, so a block survives the DCT intact;
 the YCbCr round trip and the decoder's fixed-point IDCT still leave at most one unit

@@ -66,13 +66,13 @@ format from the bytes, not from the name.
 - `close` frees frame 0 (already empty when it was transferred), closes the handle
   and frees the context. `close` is also the single cleanup path when `open` fails.
 
-## `dec_png.c` - PNG (libpng)
+## `dec_png.c` - PNG and APNG (libpng)
 
 libpng is linked into the exe; it is the only decoder that produces the PNG
 variants the app must handle. `open` reads the header (`png_read_info`) and reports
-the geometry, plus `frames`/`loops` from `acTL` when the file is animated; the handler
-has no `next`. The same handle stays open in the context. Transforms, in the order they
-matter:
+the geometry, plus `frames`/`loops` from `acTL` when the file is animated. The same
+FILE handle stays open in the context and the read structure restarts from it.
+Transforms, in the order they matter:
 
 | source | transform | result |
 |---|---|---|
@@ -82,25 +82,54 @@ matter:
 | 16-bit | `png_set_scale_16` | 8-bit, **rounded** (`(V*255+32895)>>16`, not the high byte) |
 | any gray | `png_set_gray_to_rgb` | R=G=B |
 | no alpha | `png_set_add_alpha(0xFF, PNG_FILLER_AFTER)` | opaque RGB+alpha |
-| interlaced | `png_set_interlace_handling` | one pass, top-down rows |
+| interlaced | `png_set_interlace_handling` | top-down rows, pass by pass |
 | any | `png_set_bgr` | BGRA, the internal layout |
 
 After the transforms a row is exactly 4 bytes per pixel, so libpng writes straight
-into the final BGRA buffer - no scratch copy. `has_alpha` comes from the header's
-colour type (or `tRNS`), not from a scan of the pixels. `load`/`first` decode frame 0
-into that buffer and deliver it with `loader_hand_over_frame`; a row-pointer table
-points directly into it. Once frame 0 has been transferred, the context has no
-pixels left, so a further `first` rewinds the handle, builds a fresh read
-structure and reads the header again.
+into the buffer the frame lands in - the canvas for a full-canvas frame, the
+context's scratch image for a smaller one - and never into a temporary copy.
+
+## APNG frames (libpng)
+
+- A still (no `acTL`, or an `acTL` counting one frame) has no canvas: its single
+  frame decodes into `frame0`, `next` answers `LOAD_END` and `seek(0)` re-decodes
+  the same pixels.
+- An animated file composites onto a full-size canvas. `png_paint` walks to the
+  frame with `png_read_frame_head`, reads its fcTL rectangle, delay, dispose and
+  blend op, and decodes its rows - directly into the canvas when the frame covers
+  the whole canvas with blend `source`, otherwise into a scratch buffer that is then
+  painted into the canvas. The frame owns its rectangle only once its rows are
+  complete.
+- `blend source` writes the frame's pixels over the canvas, alpha included;
+  `blend over` composites: `out_a = a + b*(255-a)/255`, and per channel
+  `(src*a + dst*b*(255-a)/255 + out_a/2) / out_a`, all zero when `out_a` is 0.
+- A frame's dispose op takes effect before the next frame is painted: `none` leaves
+  the pixels, `background` clears the frame's rectangle, `previous` restores the
+  canvas snapshot taken under that rectangle before the frame was painted. A
+  delivered frame therefore shows exactly what it drew.
+- `delay_ms` is the fcTL delay rounded to whole milliseconds
+  (`(delay_num*1000 + delay_den/2) / delay_den`, 0 when `delay_den` is 0).
+- The stream is sequential. `next` continues from the last frame read; `first` and
+  `seek` rewind - a fresh read structure, the file back at 0, the canvas zeroed -
+  and replay up to the index. An index outside `0..frames-1` fails with
+  `frame N is outside the M frames of "<path>"`.
+- A frame whose fcTL is invalid - zero size, a rectangle outside the image, an
+  unknown dispose or blend op - fails while that frame is read: `open` succeeds and
+  `next`/`seek` fail with libpng's own message.
+- An interlaced file is read pass by pass: seven passes over each frame's height,
+  each pass filling only its own columns of the same rows.
+- Frame 0 is kept whole for a streaming loop and handed over with
+  `loader_hand_over_frame`; `has_alpha` is scanned from the delivered pixels, so a
+  frame whose blend closes every alpha to 255 reads as opaque.
 
 libpng signals errors by `longjmp`. `png_set_error_fn` captures the library's
 message into a heap string through the error pointer, and every guarded block
 enters with `setjmp(png_jmpbuf(png))`. The captured message becomes the error text
-(`libpng could not decode "<path>": <library message>`, or `libpng could not read
-the header of "<path>": ...` when the header itself fails); `png_release` is the
-single cleanup path for the structure, the info, the handle, frame 0 and the
-context. A header that yields zero dimensions is a failure too, reported as
-`libpng read "<path>" as WxH`.
+(`libpng could not read the header of "<path>": ...`, or `libpng could not decode
+frame N of "<path>": ...` when a frame fails); `png_release` is the single cleanup
+path for the structure, the info, the handle, frame 0, the canvas, the scratch
+frame, the row table, the disposal snapshot and the context. A header that yields
+zero dimensions is a failure too, reported as `libpng read "<path>" as WxH`.
 
 The read function is the unit of work: each chunk read consults the cancel
 predicate, and each 32-row block before it is read does the same. A cancelled read
@@ -149,9 +178,9 @@ frees the scratch rows and empties frame 0.
 
 ## `dec_gif.c` - GIF
 
-GIF is the only handler with both `next` and `seek`: frames are decoded from the
-open handle on demand onto a `width x height` canvas, so an animated file never
-holds more than the canvas plus the frame being delivered.
+GIF frames are decoded from the open handle on demand onto a `width x height`
+canvas, so an animated file never holds more than the canvas plus the frame being
+delivered.
 
 - `open` reads no pixels. It takes the magic (`GIF87a` or `GIF89a`), the logical
   screen, and the global colour table when the packed flag says one exists
@@ -240,4 +269,14 @@ and disposal 2/3 · T8.28 a transparent index paints nothing · T8.29 interlaced
 order · T8.30 a frame palette overriding the global one · T8.31 a GIF87a frame with
 no delay · T8.32 truncated files fail to open with the reason · T8.33 frame data
 short of its pixels · T8.34 a zero-sized frame · T8.35 the predicate stops `open`,
-`first`, `next` and `seek` · T8.36/T8.37 frame-0 ownership while streaming.
+`first`, `next` and `seek` · T8.36/T8.37 frame-0 ownership while streaming. APNG:
+T8.40 geometry, frame and loop count · T8.41 frame order, delays, `LOAD_END` leaves
+the frame untouched · T8.42/T8.43 still PNGs, interlaced ones included, decode
+complete with one frame · T8.44 partial frames composite onto the canvas, walking
+equals seeking · T8.45 dispose `background` clears · T8.46 dispose `previous`
+restores · T8.47 blend `over` composites alpha · T8.48 blend `source` punches an
+alpha hole · T8.49 interlaced APNG frames · T8.50 a hidden first frame · T8.51
+`first` rewinds and replays identically · T8.52 `seek` out of range is an error ·
+T8.53 a malformed fcTL fails its frame · T8.54 a truncated file fails mid-walk ·
+T8.55 the predicate stops `open`, `first`, `next` and `seek`, and a fresh attempt
+succeeds · T8.56/T8.57 live buffers while streaming and while caching.

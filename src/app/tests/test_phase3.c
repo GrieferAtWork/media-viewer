@@ -597,9 +597,9 @@ static void t3_7_handler_capabilities(void)
        means no animation, no `raster` means no raster on the fly, and a handler
        with neither `first` nor `raster` cannot decode anything at all. */
 
-    /* Compiled-in decoders: stb (bmp, jpg, tga, psd, ppm, pgm) and libpng. */
+    /* Compiled-in decoders: stb (bmp, jpg, tga, psd, ppm, pgm). */
     static const MediaFormat wired[] = {
-        FMT_BMP, FMT_JPG, FMT_PNG, FMT_TGA, FMT_PSD, FMT_PPM, FMT_PGM
+        FMT_BMP, FMT_JPG, FMT_TGA, FMT_PSD, FMT_PPM, FMT_PGM
     };
     for (int i = 0; i < (int)(sizeof(wired) / sizeof(wired[0])); ++i) {
         const Loader* l = loader_find_format(wired[i]);
@@ -621,6 +621,13 @@ static void t3_7_handler_capabilities(void)
               "%s declares zoom rasterization it does not implement",
               mediatype_format_name(wired[i]));
     }
+
+    /* libpng walks APNG frames; a still PNG hands out exactly one. */
+    const Loader* png = loader_find_format(FMT_PNG);
+    expect(png && loader_decoder_ready(png), "the libpng handler has no decoder");
+    expect(png && png->next, "the libpng handler cannot walk frames");
+    expect(png && png->seek, "the libpng handler cannot seek by frame index");
+    expect(png && png->raster == NULL, "the libpng handler declares zoom rasterization");
 
     /* gif walks its frames and addresses them by index. */
     const Loader* gif = loader_find_format(FMT_GIF);

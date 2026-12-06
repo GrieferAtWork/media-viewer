@@ -12,8 +12,11 @@
    The decoder always produces 8-bit BGRA: palette and grayscale sources are
    expanded, transparency records become an alpha channel, and 16-bit channels
    are downsampled with rounding. `open` reads the header - size, frame count
-   and loop count for an animated PNG - and sets up the transforms; `load` and
-   `first` read frame 0 through the same stream.
+   and loop count for an animated PNG - and sets up the transforms.
+
+   APNG frames composite onto a canvas. `next` walks the frames in file order
+   and `seek` replays the stream from the beginning up to the requested frame;
+   a still image has one frame, so `next` ends immediately.
    -------------------------------------------------------------------------- */
 
 LoadStatus dec_png_open(const char* path, const MediaProbe* probe,
@@ -26,6 +29,12 @@ LoadStatus dec_png_load(LoaderCtx* ctx, ThumbnailSinkFn sink, void* sink_cookie,
 
 LoadStatus dec_png_first(LoaderCtx* ctx, Image* out, bool last_call, FrameInfo* info,
                          CancelCheckFn cancel, void* cancel_cookie);
+
+LoadStatus dec_png_next(LoaderCtx* ctx, Image* inout, FrameInfo* info,
+                        CancelCheckFn cancel, void* cancel_cookie);
+
+LoadStatus dec_png_seek(LoaderCtx* ctx, int frame_index, Image* out, FrameInfo* info,
+                        CancelCheckFn cancel, void* cancel_cookie);
 
 void       dec_png_close(LoaderCtx* ctx);
 

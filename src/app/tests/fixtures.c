@@ -3,6 +3,7 @@
 
 #include "fixtures.h"
 #include "fixtures_gif.h"
+#include "fixtures_apng.h"
 #include "test_core.h"
 
 #include <stdio.h>
@@ -876,4 +877,7 @@ void fixtures_prepare(void)
 
     /* GIF fixtures for the gif decoder (fixtures_gif.c). */
     fixtures_prepare_gif();
+
+    /* APNG fixtures for the animated PNG decoder (fixtures_apng.c). */
+    fixtures_prepare_apng();
 }
