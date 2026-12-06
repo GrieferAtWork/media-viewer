@@ -59,8 +59,10 @@ Paths: `heap_join_path`, `heap_parent_dir`, `heap_module_dir`.
 File I/O: `heap_read_file`, `heap_read_file_head` (`heap_write_file` allocates a temporary wide path via `wide_from_utf8`).
 Errors: `error_set`.
 
-Everything else (`clock.c`, `input.c`, `render.c`, `tests/test_core.c`, ...) allocates
-directly and relies on mechanism 1.
+Everything else (`media.c`, `clock.c`, `input.c`, `render.c`, `scale.c`,
+`tests/test_core.c`, ...) allocates directly with `malloc`/`calloc`/`free` and
+relies on mechanism 1: the call site is still attributed to that file, so plain
+allocation in a module is not a leak-detection blind spot.
 
 ## CRT setup
 

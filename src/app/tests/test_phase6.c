@@ -391,6 +391,9 @@ static void t6_11_four_mode_configs(void)
            "a mixed image pair follows the growing axis (upscale-image)");
     expect(scale_method_for(c, 0, 10, 10, 10, 10) == KERNEL_NEAREST,
            "an unchanged size is copied pixel for pixel");
+    expect(scale_method_for(c, 0, 10, 10, 10, 11) == KERNEL_LINEAR,
+           "one axis unchanged and one growing is an upscale (upscale-image), "
+           "not a downsample");
 
     config_set("upscale-image",    "nearest");
     config_set("downscale-image",  "linear");
@@ -569,6 +572,37 @@ static void t6_15_zoom_floor_one_pixel(void)
 
 /* ------------------------------------------------------ T6.16 the integer rails */
 
+/* The exact value of destination cell (dx,dy) when an 8x8 seeded source is
+   displayed with D cells along each axis: the weighted average of the source
+   pixels the cell covers, with the same integer weights scale.c uses. */
+static void rail_expected(long long dx, long long dy, long long D, int out[3])
+{
+    const long long S = 8;
+    long long sx = dx * S / D, sy = dy * S / D;
+    long long fx = (dx * S) % D, fy = (dy * S) % D;
+    if (sx > S - 1) sx = S - 1;
+    if (sy > S - 1) sy = S - 1;
+    long long nx = sx + 1, ny = sy + 1;
+    if (nx > S - 1) nx = S - 1;
+    if (ny > S - 1) ny = S - 1;
+
+    long long w[4] = { (D - fx) * (D - fy), (D - fx) * fy,
+                       fx * (D - fy),       fx * fy };
+    int px[4] = { (int)sx, (int)sx, (int)nx, (int)nx };
+    int py[4] = { (int)sy, (int)ny, (int)sy, (int)ny };
+
+    long long tot = D * D;
+    long long sum[3] = { 0, 0, 0 };
+    for (int i = 0; i < 4; ++i) {
+        int r, g, b, a;
+        fixture_expected_pixel(1, px[i], py[i], &r, &g, &b, &a);
+        sum[0] += w[i] * r;
+        sum[1] += w[i] * g;
+        sum[2] += w[i] * b;
+    }
+    for (int i = 0; i < 3; ++i) out[i] = (int)((sum[i] + tot / 2) / tot);
+}
+
 static void t6_16_zoom_rails(void)
 {
     const long long MAG = 1LL << 30;
@@ -581,7 +615,7 @@ static void t6_16_zoom_rails(void)
 
     int dw, dh;
     transform_displayed_size(1, 1, 1LL << 40, 1, &dw, &dh);
-    expect(dw == (1 << 30) && dh == (1 << 30),
+    expect(dw == (1 << 27) && dh == (1 << 27),
            "a displayed side saturates at the limit: %dx%d", dw, dh);
 
     /* Repeated zooming through the UI must never overflow the rational. */
@@ -605,8 +639,32 @@ static void t6_16_zoom_rails(void)
     expect(r.x0 + r.dw == r.x1 && r.y0 + r.dh == r.y1,
            "the rect is consistent with its own size: (%d,%d)-(%d,%d) of %dx%d",
            r.x0, r.y0, r.x1, r.y1, r.dw, r.dh);
-    expect(r.dw > 0 && r.dw <= (1 << 30) && r.dh > 0 && r.dh <= (1 << 30),
+    expect(r.dw > 0 && r.dw <= (1 << 27) && r.dh > 0 && r.dh <= (1 << 27),
            "the displayed side stays inside the limit: %dx%d", r.dw, r.dh);
+
+    /* A cell at the rail carries the biggest weights the model allows, so this
+       is where the exact sums come closest to leaving 64 bits. A linear upscale
+       of an 8x8 media must still give the exact average of the pixels the cell
+       covers. */
+    config_set("upscale-image", "linear");
+    f = refreshed(f);
+
+    int checked = 0;
+    for (int y = 0; y < 4; ++y) {
+        for (int x = 0; x < 4; ++x) {
+            long long dx = (long long)x - r.x0, dy = (long long)y - r.y0;
+            if (dx < 0 || dy < 0 || dx >= r.dw || dy >= r.dh) continue;
+
+            int want[3], got_r, got_g, got_b, got_a;
+            rail_expected(dx, dy, r.dw, want);
+            if (!frame_px(f, x, y, &got_r, &got_g, &got_b, &got_a)) continue;
+            expect(got_r == want[0] && got_g == want[1] && got_b == want[2],
+                   "a cell at the rail samples %d,%d,%d; its exact weights give "
+                   "%d,%d,%d", got_r, got_g, got_b, want[0], want[1], want[2]);
+            ++checked;
+        }
+    }
+    expect(checked > 0, "the rail composite sampled no cells");
 
     test_close_scene(f);
 }
@@ -904,13 +962,15 @@ static void t6_30_pan_step_at_the_rails(void)
 
 static void t6_31_zoom_percent_bounded(void)
 {
-    Frame* f = scene_with("seed8.png", 640, 480);
+    /* A 1x1 media at the rail is a zoom of 1<<27, i.e. 13,421,772,800 percent -
+       more than an int can hold, so the read-out saturates. */
+    Frame* f = scene_with("dot.png", 640, 480);
     transform_set_mode(ZOOM_HUNDRED);
     expect(transform_zoom_percent() == 100, "100%% zoom reads %d%%",
            transform_zoom_percent());
 
     config_set("zoom-step", "10");
-    press(CMD_ZOOM_IN, 40);                 /* 2^27 zoom: 13,421,772,800 percent */
+    press(CMD_ZOOM_IN, 40);
     long long n, d;
     transform_zoom_rational(&n, &d);
     expect(transform_zoom_percent() == INT_MAX,

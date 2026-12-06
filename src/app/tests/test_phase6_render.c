@@ -465,6 +465,45 @@ static void t6_32_empty_area_cancels_refinement(void)
     test_close_scene(f);
 }
 
+/* ------------- T6.33 a shrink clips the outstanding refinement rows */
+
+static void t6_33_refine_clipped_to_the_buffer(void)
+{
+    Frame* f = scene_with("media1200x600.ppm", 640, 480);
+
+    /* Queue input so the 640x320 pass stops with its rows still outstanding. */
+    PostMessageW(window_handle(), WM_MOUSEMOVE, 0, MAKELONG(5, 5));
+    transform_set_mode(ZOOM_FIT);
+    ui_invalidate();
+
+    int x0, y0, x1, y1;
+    expect(media_refine_range(&x0, &y0, &x1, &y1) == 1,
+           "the interrupted pass has no rows left outstanding");
+    expect(x1 - x0 == 640, "the outstanding rows span columns %d..%d", x0, x1);
+
+    /* Draw one of those rows into a buffer narrower than the one the pass was
+       queued for: nothing outside the row may be written. */
+    int narrow = 300;
+    size_t bytes = (size_t)y1 * (size_t)narrow * 4 + 1024;
+    unsigned char* bits = (unsigned char*)heap_alloc(bytes);
+    if (!bits) { test_close_scene(f); return; }
+    memset(bits, 0x5A, bytes);
+
+    int cells = media_refine_row(y0, bits, narrow);
+    expect(cells == narrow - x0, "row %d drew %d cells into a %d-wide buffer",
+           y0, cells, narrow);
+
+    size_t past = (size_t)(y0 + 1) * (size_t)narrow * 4;
+    int overrun = 0;
+    for (size_t i = past; i < bytes; ++i)
+        if (bits[i] != 0x5A) { overrun = 1; break; }
+    expect(!overrun, "refining row %d wrote %d bytes past the end of its row",
+           y0, y0);
+
+    free(bits);
+    test_close_scene(f);
+}
+
 void register_phase6_render_tests(void)
 {
     test_register("T6.20", "a linear downsample paints nearest first, then refines",        t6_20_refine_after_nearest);
@@ -473,4 +512,5 @@ void register_phase6_render_tests(void)
     test_register("T6.24", "panning resamples only the cells that were off-screen",         t6_24_pan_reuses_cells);
     test_register("T6.25", "the cell cache covers the visible rect, not the whole media",   t6_25_cache_follows_visible_rect);
     test_register("T6.32", "a client area with no media drops the outstanding refinement",  t6_32_empty_area_cancels_refinement);
+    test_register("T6.33", "a shrink clips the outstanding refinement rows",                t6_33_refine_clipped_to_the_buffer);
 }

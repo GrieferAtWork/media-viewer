@@ -86,7 +86,7 @@ static KeyDef g_keys[] = {
     {"upscale-image",         K_ENUM,   "nearest", OFF(upscale_image),    0, 1, 1, 0, {"nearest", "linear"}, 2, NULL},
     {"downscale-image",       K_ENUM,   "linear",  OFF(downscale_image),  0, 1, 1, 0, {"nearest", "linear"}, 2, NULL},
     {"upscale-video",         K_ENUM,   "nearest", OFF(upscale_video),    0, 1, 1, 0, {"nearest", "linear"}, 2, NULL},
-    {"downscale-video",       K_ENUM,   "linear",  OFF(downscale_video),  0, 1, 1, 0, {"nearest", "linear"}, 2, NULL},
+    {"downscale-video",       K_ENUM,   "nearest", OFF(downscale_video),  0, 1, 1, 0, {"nearest", "linear"}, 2, NULL},
     {"loop-vieworder",        K_BOOL,   "true",    OFF(loop_vieworder),   0, 0, 0, 0, {NULL}, 0, NULL},
     {"loop-videos",           K_BOOL,   "true",    OFF(loop_videos),      0, 0, 0, 0, {NULL}, 0, NULL},
     {"loop-animations",       K_BOOL,   "true",    OFF(loop_animations),  0, 0, 0, 0, {NULL}, 0, NULL},

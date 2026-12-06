@@ -54,6 +54,8 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 | `src/app/dec_png.c` | libpng decoder, always 8-bit RGBA |
 | `src/app/dec_jpeg.c` | libjpeg decoder, always 8-bit RGBA |
 | `src/app/media.c` | the current media item: load, composite, error view (see `doc/media.md`) |
+| `src/app/transform.c` | zoom/pan state as exact rationals (see `doc/transform.md`) |
+| `src/app/scale.c` | resampling kernels + media background (see `doc/scale.md`) |
 | `src/app/config.c` | every tunable: defaults, .ini parsing, validation |
 | `src/app/util.c` | dynamic buffers, heap strings, CRT debug setup, perf tracing |
 | `src/app/window.c` | window, DPI, client-size forcing, fullscreen |

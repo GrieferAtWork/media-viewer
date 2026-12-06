@@ -15,9 +15,10 @@
        centre = (area_w/2 + pan_x, area_h/2 + pan_y)
 
    Everything is whole numbers: the displayed size of a sw x sh media is
-   round(sw * zn / zd), computed with integer arithmetic only. No screen
-   position, size or zoom step is ever derived from a floating-point value,
-   so "zoom twice by 15%" is exactly 1.15^2 and never 1.1499999.
+   round(sw * zn / zd), computed with integer arithmetic only. Floating point
+   is deliberately not used - a 53-bit mantissa cannot hold the products this
+   model reaches - so "zoom twice by 15%" is exactly 1.15^2 and never
+   1.1499999.
    -------------------------------------------------------------------------- */
 
 typedef struct MediaRect {

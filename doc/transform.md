@@ -11,7 +11,9 @@ int       g_area_w, g_area_h;  /* the media area (client minus bar band)   */
 ```
 
 Zoom is the reduced rational `zn / zd`. Nothing about the view is ever derived
-from a floating-point value, so two presses of `+` with `zoom-step = 0.15` is
+from a floating-point value: at the sizes this model reaches a 53-bit mantissa
+cannot hold the products exactly, so a displayed side, an origin or a pan is
+computed with integers only. Two presses of `+` with `zoom-step = 0.15` is
 exactly `1.15^2 = 529/400`, and the displayed size is `round(src * zn / zd)` by
 integer division. `zoom-step` is read from the .ini as a double and recovered as
 an exact rational (`0.15` becomes `3/20`, not `0.14999999999999999`).
@@ -35,16 +37,17 @@ Two limits keep the arithmetic exact:
 
 - **`ZOOM_MAG_LIMIT` (1<<30)**: when a numerator or denominator grows past it,
   `transform_quantise()` re-expresses the ratio with a denominator of at most
-  `ZOOM_QUOT_DEN` (1000). Every later product then fits in 64 bits. A ratio that
-  is itself past the limit is capped, since no zoom beyond it can be displayed.
-- **`DISPLAY_LIMIT` (1<<30)**: a displayed side never exceeds it. Past that point
+  `ZOOM_QUOT_DEN` (1000). A ratio that is itself past the limit is capped, since
+  no zoom beyond it can be displayed.
+- **`DISPLAY_LIMIT` (1<<27)**: a displayed side never exceeds it. Past that point
   the visible pixels are identical - only the clipped rect is ever sampled - and
-  the size would no longer fit in an `int`.
+  a destination cell's weights (which add up to the displayed area, times at most
+  255) would no longer sum inside 64 bits. `1<<27` is the largest side for which
+  `255 * side * side` still fits.
 
-`rational_less()` compares two ratios by cross-multiplication while every value
-is at most `1 << 31` - `(1<<31)^2` is `1<<62`, so the products are exact - and in
-`long double` beyond that; comparisons themselves are only used for clamping,
-never for positioning.
+`rational_less()` compares two ratios exactly without ever widening: equal
+integer parts are stripped and the proper remainders are compared inverted, which
+makes both denominators smaller at every step.
 
 ## Limits on zoom
 
@@ -80,8 +83,9 @@ simply off screen.
 - **`+` / `-`** multiply the zoom by `(sn + sd) / sd` and `sd / (sn + sd)` where
   `sn/sd` is `zoom-step`, keeping the media centre where it is.
 - **Wheel** does the same step anchored at the cursor: the media pixel under the
-  cursor is computed before and after the step (`new_dx = round((anchor - x0) *
-  new_zoom / old_zoom)`) and the pan is set so that pixel stays under the cursor.
+  cursor is computed before and after the step from the displayed sizes (`new_dx
+  = round((anchor - x0) * D1 / D0)`, `D0`/`D1` being the size before and after)
+  and the pan is set so that pixel stays under the cursor.
   A notch is `WHEEL_DELTA` units; a message carrying several notches (a fast
   scroll) applies one step per notch, in one repaint.
 - **Pan delta** is `round(displayed_size * zoom-step)` per axis, minimum 1 pixel

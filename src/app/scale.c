@@ -14,8 +14,15 @@
    of the two source pixels either side of d*S/D (axis growing, linear kernel)
    or the overlap of that span with each source pixel (everything else). Either
    way the weights are whole numbers with an exact total, so the average never
-   needs a floating point.
+   needs a floating point. Per axis the weights add up to the larger of the
+    destination and the source length, so a cell's weighted sum stays inside 64
+    bits while that product stays below SAMPLING_AREA_LIMIT; beyond it,
+    scale_method_for picks nearest, whose weights are all 1.
    -------------------------------------------------------------------------- */
+
+/* Largest axis-product for which a cell's exact weights can be summed in 64
+   bits: 255 * (1<<54) is just under LLONG_MAX. */
+#define SAMPLING_AREA_LIMIT (1LL << 54)
 
 typedef struct Axis {
     int       first;    /* first source index that contributes           */
@@ -175,21 +182,6 @@ int scale_area(const unsigned char* src, int sw, int sh,
     return run_kernel(src, sw, sh, dst, dw, dh, KERNEL_AREA);
 }
 
-int scale_resample(const Image* src, Image* dst, int dw, int dh, int method)
-{
-    if (!image_is_valid(src) || dw <= 0 || dh <= 0) return 0;
-
-    int kernel = (method == SCALE_LINEAR) ? KERNEL_LINEAR : KERNEL_NEAREST;
-    unsigned char* buf = (unsigned char*)heap_alloc((size_t)dw * (size_t)dh * 4);
-    if (!buf) return 0;
-
-    if (!run_kernel(src->rgba, src->w, src->h, buf, dw, dh, kernel)) {
-        free(buf);
-        return 0;
-    }
-    return image_set(dst, dw, dh, buf);
-}
-
 static int kernel_of(int method)
 {
     return (method == SCALE_LINEAR) ? KERNEL_LINEAR : KERNEL_NEAREST;
@@ -202,13 +194,19 @@ int scale_method_for(const Config* c, int is_video, int sw, int sh, int dw, int 
 {
     if (dw == sw && dh == sh) return KERNEL_NEAREST;
 
+    /* A cell whose axis product leaves SAMPLING_AREA_LIMIT cannot be summed
+       exactly in 64 bits; nearest, whose weights are all 1, always can. */
+    long long lx = dw > sw ? dw : sw;
+    long long ly = dh > sh ? dh : sh;
+    if (lx * ly > SAMPLING_AREA_LIMIT) return KERNEL_NEAREST;
+
     int up, down;
     if (is_video) { up = c->upscale_video;   down = c->downscale_video; }
     else          { up = c->upscale_image;   down = c->downscale_image; }
 
     if (dw > sw && dh > sh) return kernel_of(up);
     if (dw < sw && dh < sh) return kernel_of(down);
-    return kernel_of(dw > sw ? up : down);
+    return kernel_of((dw > sw || dh > sh) ? up : down);
 }
 
 /* --------------------------------------------------------------------------

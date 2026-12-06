@@ -8,7 +8,11 @@ the media with the media background.
 A destination pixel `d` of an axis of length `D` built from a source axis of
 length `S` covers the source span `[d*S/D, (d+1)*S/D)`. Weights are whole
 numbers - `D` in total for a growing axis, `S` for a shrinking one - so the
-result is an exact integer average: no floating point in the sampling path.
+result is an exact integer average: no floating point in the sampling path. Per
+axis the weights add up to the larger of `D` and `S`, so a cell can be summed
+exactly only while that product stays under `SAMPLING_AREA_LIMIT` (1<<54, since
+`255 * (1<<54)` is the widest sum a signed 64-bit value holds); above it
+`scale_method_for` answers `KERNEL_NEAREST`, whose weights are all 1.
 
 | kernel | axis growing | axis shrinking or unchanged |
 |---|---|---|
@@ -23,8 +27,9 @@ scale_method_for(config, is_video, sw, sh, dw, dh)
 ```
 
 `upscale-image` / `downscale-image` for images, `upscale-video` / `downscale-video`
-for video. When one axis grows and the other shrinks, the kernel of the axis that
-moves is used; when nothing changes, the pixels are copied (`KERNEL_NEAREST`).
+for video. An axis that does not change is copied pixel for pixel, so a pair with
+one growing axis selects the upscale kernel and one shrinking axis the downscale
+one; when nothing changes, the pixels are copied (`KERNEL_NEAREST`).
 The .ini spells the kernels `nearest` and `linear`; `linear` means area-average
 whenever the axis shrinks.
 
@@ -87,4 +92,7 @@ solid media background fills the media rect and nothing beyond it · T6.20-T6.22
 the nearest-first paint and the row-by-row refinement of a linear downsample ·
 T6.24 a pan resamples only the destination cells that came into view · T6.25 the
 cache covers the visible rect and forgets the cells that scrolled off it · T6.32 a
-client area with no media drops the refinement queued by the previous view.
+client area with no media drops the refinement queued by the previous view · T6.33
+a shrink clips the outstanding refinement rows to the buffer they are drawn into.
+At the zoom rail a destination cell has the largest weights the model allows, and
+`T6.16` checks its exact average is still computed there.

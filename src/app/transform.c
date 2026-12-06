@@ -3,7 +3,6 @@
 
 #include "transform.h"
 
-#include <math.h>
 #include <limits.h>
 #include "config.h"
 #include "util.h"
@@ -13,9 +12,10 @@
 
    zoom = zn / zd (reduced, positive). The media is centred on the media area
    and shifted by (pan_x, pan_y) device pixels; its displayed size is
-   round(src * zn / zd), computed with integer arithmetic only. No screen
-   position, size or zoom step is derived from a floating-point value, so two
-   presses of "+" with zoom-step 0.15 is exactly 1.15^2, never 1.1499999.
+   round(src * zn / zd), computed with integer arithmetic only. Nothing in the view is computed in floating point:
+   the .ini's decimal zoom-step is turned into an exact rational before use, so two
+   presses of "+" with zoom-step 0.15 is exactly 1.15^2, never 1.1499999. A 53-bit
+mantissa cannot represent the products the model needs, so it is not used.
 
    Two rails keep the arithmetic safe:
 
@@ -25,12 +25,21 @@
        measurably, and every later product stays inside 64 bits.
      - the displayed size never exceeds DISPLAY_LIMIT. Beyond it the pixels on
        screen are identical - only the visible rectangle is ever sampled - and
-       the size would no longer fit in an int.
+       the sampling weights of one cell would no longer add up inside 64 bits.
    -------------------------------------------------------------------------- */
 
 #define ZOOM_MAG_LIMIT (1LL << 30)
 #define ZOOM_QUOT_DEN  1000LL
-#define DISPLAY_LIMIT  (1 << 30)
+
+/* A destination cell's sampling weights add up to the area of the displayed
+   image (or to the media area, whichever is smaller), and the sum of the
+   weighted channel values is that total times at most 255. DISPLAY_LIMIT is the
+   largest side for which that product still fits in a signed 64-bit value, so
+   every weight and every sum in scale.c stays exact. */
+#define DISPLAY_LIMIT  (1 << 27)
+
+typedef char display_limit_inside_64_bits[
+    (255LL * DISPLAY_LIMIT * DISPLAY_LIMIT <= LLONG_MAX) ? 1 : -1];
 
 static int       g_mode     = ZOOM_FIT;
 static long long g_zn = 1, g_zd = 1;           /* the custom zoom           */
@@ -75,26 +84,32 @@ static long long mul_div_round(long long a, long long b, long long c)
     unsigned long long uc = (unsigned long long)c;
 
     if (ub && ua > 0xFFFFFFFFFFFFFFFFULL / ub) {
-        /* Astronomically large ratio: unreachable through the UI, kept only as
-           a guard so the integer path above is always exact. */
-        long double v = (long double)ua * (long double)ub / (long double)uc;
-        unsigned long long r = (unsigned long long)floorl(v + 0.5L);
-        return neg ? -(long long)r : (long long)r;
+        /* Beyond every rail of the model: no ratio the UI can produce reaches
+           this. Saturate rather than approximate, so no floating point is
+           involved and the sign still holds. */
+        return neg ? LLONG_MIN : LLONG_MAX;
     }
     return neg ? -transform_round_div((long long)(ua * ub), (long long)uc)
                :  transform_round_div((long long)(ua * ub), (long long)uc);
 }
 
-/* Is n1/d1 < n2/d2 ? Both denominators are positive. Ratios whose cross
-   products provably fit in 64 bits are compared exactly - (1<<31)^2 is 1<<62 -
-   and anything beyond that in long double. */
+/* Is n1/d1 < n2/d2 ? All four values are positive. The cross products are not
+   guaranteed to fit in 64 bits, so the fractions are compared by continued
+   fraction: equal integer parts are stripped and the proper remainders are
+   compared inverted. Each step makes both denominators smaller, so it ends. */
 static int rational_less(long long n1, long long d1, long long n2, long long d2)
 {
-    const long long SAFE = 1LL << 31;
-    if (n1 <= SAFE && d1 <= SAFE && n2 <= SAFE && d2 <= SAFE)
-        return n1 * d2 < n2 * d1;
+    while (1) {
+        long long q1 = n1 / d1, q2 = n2 / d2;
+        if (q1 != q2) return q1 < q2;
 
-    return (long double)n1 * (long double)d2 < (long double)n2 * (long double)d1;
+        long long r1 = n1 % d1, r2 = n2 % d2;
+        if (!r1 || !r2) return (!r1 && r2);   /* equal only when both are exact */
+
+        /* r1/d1 < r2/d2 is the same as d2/r2 < d1/r1. */
+        long long a = d2, b = r2, c = d1, e = r1;
+        n1 = a; d1 = b; n2 = c; d2 = e;
+    }
 }
 
 /* zoom-step is a decimal in the .ini: recover it as an exact rational. */
@@ -367,16 +382,15 @@ static void apply_zoom_step(int direction, int anchor_x, int anchor_y, int ancho
         MediaRect old;
         transform_rect(&old);
 
-        /* ratio = (n1*d0) / (d1*n0), reduced before the multiplication. */
-        long long g1 = gcd64(n1, n0); long long a = n1 / g1, b = n0 / g1;
-        long long g2 = gcd64(d1, d0); long long c = d1 / g2, e = d0 / g2;
-        long long rn = a * e, rd = c * b;
-
-        long long new_dx = mul_div_round((long long)anchor_x - old.x0, rn, rd);
-        long long new_dy = mul_div_round((long long)anchor_y - old.y0, rn, rd);
-
         int dw1, dh1;
         transform_displayed_size(g_media_w, g_media_h, n1, d1, &dw1, &dh1);
+
+        /* Destination cell d covers the media span [d*S/D, (d+1)*S/D), so the
+           cell sitting under the anchor scales with the displayed size:
+           new = round(old * D1 / D0). Both sizes are railed, so the product
+           never leaves 64 bits. */
+        long long new_dx = mul_div_round((long long)anchor_x - old.x0, dw1, old.dw);
+        long long new_dy = mul_div_round((long long)anchor_y - old.y0, dh1, old.dh);
 
         g_pan_x = (long long)anchor_x - new_dx - (long long)(g_area_w / 2 - dw1 / 2);
         g_pan_y = (long long)anchor_y - new_dy - (long long)(g_area_h / 2 - dh1 / 2);

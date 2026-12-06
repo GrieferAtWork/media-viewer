@@ -358,7 +358,8 @@ void render_refine(void)
     if (!media_refine_range(&x0, &y0, &x1, &y1)) return;
 
     /* The rows are addresses into the buffer the pass was composited into; a
-       resize can only have made that buffer shorter. */
+       resize can only have made that buffer smaller, so the rows are clipped
+       here and the columns inside media_refine_row. */
     if (y1 > g_buf_h) y1 = g_buf_h;
 
     long long sampled = 0;

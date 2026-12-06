@@ -619,15 +619,22 @@ int media_refine_row(int y, unsigned char* bits, int bits_w)
     if (y < g_refine_next || y >= g_refine_y1) return 0;
     g_refine_next = y + 1;
 
+    /* The job was queued for the buffer of the view that was composited; a
+       resize since then can only have made that buffer narrower, so the part of
+       the row that no longer exists is skipped. */
+    int x0 = g_refine_x0;
+    int x1 = g_refine_x1 > bits_w ? bits_w : g_refine_x1;
+    if (x1 <= x0) return 0;
+
     int dy  = y - g_refine_view.y0;
-    int dx0 = g_refine_x0 - g_refine_view.x0;
-    int dx1 = g_refine_x1 - g_refine_view.x0;
+    int dx0 = x0 - g_refine_view.x0;
+    int dx1 = x1 - g_refine_view.x0;
 
     if (!g_cells.cells) {                   /* no grid: averages straight to bits */
         scale_composite_row(&g_item, g_refine_view.dw, g_refine_view.dh,
                             KERNEL_LINEAR, bits, bits_w,
                             g_refine_view.x0, g_refine_view.y0,
-                            y, g_refine_x0, g_refine_x1, &g_refine_bg);
+                            y, x0, x1, &g_refine_bg);
         return dx1 - dx0;
     }
 
@@ -635,7 +642,7 @@ int media_refine_row(int y, unsigned char* bits, int bits_w)
                                   &g_cells, dy, dx0, dx1);
     if (sampled)
         scale_blend_cells(cell_at(dx0, dy), dx1 - dx0,
-                          bits, bits_w, g_refine_x0, y, &g_refine_bg);
+                          bits, bits_w, x0, y, &g_refine_bg);
     return sampled;
 }
 

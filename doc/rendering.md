@@ -95,7 +95,10 @@ sample instead, and the exact averages are produced afterwards by `render_refine
   camera, the composite that follows records a fresh job starting at the first
   row;
 - every `media_composite()` starts by discarding the outstanding job, so rows
-  queued for a buffer that no longer has them are never written.
+  queued for a buffer that no longer has them are never written. A job that
+   outlives its composite (a resize that does not repaint) is clipped to the
+   buffer it is drawn into: `render_refine()` stops at its last row and
+   `media_refine_row()` at its last column.
 
 So a pan or zoom in progress always sees an immediate, slightly blockier picture,
 and the exact one appears as soon as the user stops moving. The refinement does

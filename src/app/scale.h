@@ -50,7 +50,6 @@ int scale_linear (const unsigned char* src, int sw, int sh,
                   unsigned char* dst, int dw, int dh);
 int scale_area   (const unsigned char* src, int sw, int sh,
                   unsigned char* dst, int dw, int dh);
-int scale_resample(const Image* src, Image* dst, int dw, int dh, int method);
 
 /* The kernel the config picks for going from (sw,sh) to (dw,dh). */
 int scale_method_for(const Config* c, int is_video, int sw, int sh, int dw, int dh);
