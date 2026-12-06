@@ -12,7 +12,6 @@
 
 #include "vieworder.h"
 #include "util.h"
-#include "window.h"
 
 /* --------------------------------------------------------------------------
    The order Explorer shows is the view's own item list, read with
@@ -81,12 +80,14 @@ static void preloaded_dlls_release(PreloadedDlls* in)
         if (in->dlls[i]) FreeLibrary(in->dlls[i]);
 }
 
-/* The enumeration stops as soon as the viewer's window is gone: closing the
-   app ends the walk through Explorer's windows and item lists. */
-static bool viewer_window_gone(void)
-{
-    return window_handle() == NULL;
-}
+/* The two callbacks a walk carries: where a kept entry goes, and whether the
+   walk is still wanted. Checked before every Explorer window and every item. */
+typedef struct Walk {
+    VoOrderSink   sink;        void* sink_ctx;
+    VoCancelCheck cancelled;   void* cancel_ctx;
+} Walk;
+
+static bool walk_stopped(const Walk* w) { return w->cancelled(w->cancel_ctx); }
 
 /* One Explorer window: its shell browser, its active view and its window.
    Always created and released in the same scope, so only one context is
@@ -258,12 +259,12 @@ static bool load_cida(IShellView* view, UINT flags, STGMEDIUM* medium, LPIDA* ci
 
 /* Does this IDList array contain the file we are looking for? */
 static bool cida_contains(LPIDA cida, SIZE_T bytes, PCIDLIST_ABSOLUTE target,
-                          const char* target_path)
+                          const char* target_path, const Walk* walk)
 {
     PCIDLIST_ABSOLUTE folder = cida_pidl(cida, 0);
 
     for (UINT i = 1; i <= cida->cidl; ++i) {
-        if (viewer_window_gone()) return false;
+        if (walk_stopped(walk)) return false;
         if (cida->aoffset[i] + 4 > bytes) break;         /* truncated array */
         if (item_is_target(folder, cida_pidl(cida, i), target, target_path))
             return true;
@@ -273,12 +274,13 @@ static bool cida_contains(LPIDA cida, SIZE_T bytes, PCIDLIST_ABSOLUTE target,
 
 /* Does the view contain the file, looked up under `flags` (selection or all)? */
 static bool view_contains(IShellView* view, UINT flags,
-                          PCIDLIST_ABSOLUTE target, const char* target_path)
+                          PCIDLIST_ABSOLUTE target, const char* target_path,
+                          const Walk* walk)
 {
     STGMEDIUM medium;
     LPIDA cida;
     if (!load_cida(view, flags, &medium, &cida)) return false;
-    bool hit = cida_contains(cida, GlobalSize(medium.hGlobal), target, target_path);
+    bool hit = cida_contains(cida, GlobalSize(medium.hGlobal), target, target_path, walk);
     free_cida(&medium, cida);
     return hit;
 }
@@ -289,19 +291,19 @@ static bool view_contains(IShellView* view, UINT flags,
    released right away, so only one context is ever alive. */
 static bool find_window(IShellWindows* windows, HWND only_hwnd,
                         PCIDLIST_ABSOLUTE target, const char* target_path,
-                        UINT flags, WinCtx* out)
+                        UINT flags, const Walk* walk, WinCtx* out)
 {
     long total = 0;
     windows->lpVtbl->get_Count(windows, &total);
 
     for (long i = 0; i < total; ++i) {
-        if (viewer_window_gone()) return false;
+        if (walk_stopped(walk)) return false;
 
         WinCtx ctx;
         if (!make_context(windows, i, &ctx)) continue;
 
         if ((!only_hwnd || ctx.hwnd == only_hwnd) &&
-            view_contains(ctx.view, flags, target, target_path)) {
+            view_contains(ctx.view, flags, target, target_path, walk)) {
             *out = ctx;
             return true;
         }
@@ -473,10 +475,10 @@ bool vo_explorer_select(HWND view_window, const char* file)
     return selected;
 }
 
-/* Hand every entry of the view that passes the name filter to `sink`, in view
-   order. The launched file is kept whatever its name. */
+/* Hand every entry of the view that passes the name filter to the walk's sink,
+   in view order. The launched file is kept whatever its name. */
 static bool publish_view_order(const WinCtx* ctx, const char* target_path,
-                               VoOrderSink sink, void* sink_ctx)
+                               const Walk* walk)
 {
     STGMEDIUM medium;
     LPIDA cida;
@@ -489,7 +491,7 @@ static bool publish_view_order(const WinCtx* ctx, const char* target_path,
     bool appended = false;
 
     for (UINT i = 1; i <= cida->cidl; ++i) {
-        if (viewer_window_gone()) break;
+        if (walk_stopped(walk)) break;
 
         SIZE_T off = cida->aoffset[i];
         if (off + 4 > bytes) break;                     /* truncated array */
@@ -504,7 +506,7 @@ static bool publish_view_order(const WinCtx* ctx, const char* target_path,
         if (path) {
             if (vo_name_matches(path_basename(path)) ||
                 (target_path && _stricmp(path, target_path) == 0)) {
-                sink(path, sink_ctx);
+                walk->sink(path, walk->sink_ctx);
                 appended = true;
             }
             free(path);
@@ -517,8 +519,15 @@ static bool publish_view_order(const WinCtx* ctx, const char* target_path,
 }
 
 bool vo_explorer_order(const char* initial_path, HWND foreground_window,
-                       VoOrderSink sink, void* sink_ctx)
+                       VoOrderSink sink, void* sink_ctx,
+                       VoCancelCheck cancelled, void* cancelled_ctx)
 {
+    Walk walk;
+    walk.sink         = sink;
+    walk.sink_ctx     = sink_ctx;
+    walk.cancelled    = cancelled;
+    walk.cancel_ctx   = cancelled_ctx;
+
     PreloadedDlls dlls;
     preloaded_dlls_init(&dlls);
 
@@ -550,7 +559,7 @@ bool vo_explorer_order(const char* initial_path, HWND foreground_window,
 
             for (size_t s = 0; s < sizeof(ladder) / sizeof(ladder[0]); ++s) {
                 if (find_window(windows, ladder[s].only_hwnd, target,
-                                target_path, ladder[s].flags, &ctx))
+                                target_path, ladder[s].flags, &walk, &ctx))
                     break;
                 memset(&ctx, 0, sizeof(ctx));
             }
@@ -559,7 +568,7 @@ bool vo_explorer_order(const char* initial_path, HWND foreground_window,
                 /* The view - not a folder: a view may be a virtual search folder
                    with no directory anyone can open. */
                 vo_set_origin(ctx.hwnd);
-                found = publish_view_order(&ctx, target_path, sink, sink_ctx);
+                found = publish_view_order(&ctx, target_path, &walk);
                 release_context(&ctx);
             }
 

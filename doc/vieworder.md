@@ -48,8 +48,10 @@ holding the launched file with
 a ladder: the selection of the foreground window, then the selection of any
 Explorer window, then the contents of any Explorer window. At most one window
 context (browser + view) is alive at a time. `vo_explorer_order(initial_path,
-foreground, sink, sink_ctx)` hands each entry it keeps to `sink(path, sink_ctx)`;
-`vieworder.c` passes `vo_sink_append`, which appends to the list.
+foreground, sink, sink_ctx, cancelled, cancelled_ctx)` hands each entry it keeps
+to `sink(path, sink_ctx)`; `vieworder.c` passes `vo_sink_append`, which appends to
+the list. `cancelled(cancelled_ctx)` decides whether the walk is still wanted:
+`vieworder.c` passes `vo_walk_stopped` with the viewer window handle as cookie.
 
 The order is the view's own item list, read with `SVGIO_FLAG_VIEWORDER` through
 `IDataObject::GetData` on `CFSTR_SHELLIDLIST`:
@@ -73,8 +75,8 @@ The order is the view's own item list, read with `SVGIO_FLAG_VIEWORDER` through
 Each entry passes `vo_name_matches(path_basename(path))`; the launched file is
 handed to the sink whatever its name. With no Explorer context the file stands
 alone.
-Every loop over Explorer windows and over an IDList array stops when
-`window_handle()` is NULL: closing the app ends the enumeration.
+Every loop over Explorer windows and over an IDList array stops when the
+cancellation check returns true: closing the app ends the enumeration.
 
 `vo_set_origin(view_window)` remembers only the window: a view may be a virtual
 folder with no path. `vo_explorer_select(window, file)` re-resolves that window

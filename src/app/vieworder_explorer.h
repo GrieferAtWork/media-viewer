@@ -24,8 +24,13 @@
    order, with the context `vo_explorer_order` was given. */
 typedef void (*VoOrderSink)(const char* path, void* ctx);
 
+/* Asked before every Explorer window and every item of a view: true stops the
+   walk. It receives the context `vo_explorer_order` was given. */
+typedef bool (*VoCancelCheck)(void* ctx);
+
 bool vo_explorer_order(const char* initial_path, HWND foreground_window,
-                       VoOrderSink sink, void* sink_ctx);
+                       VoOrderSink sink, void* sink_ctx,
+                       VoCancelCheck cancelled, void* cancelled_ctx);
 
 /* Select `file` in the Explorer view `view_window` and bring it to the front.
    false when that window is no longer a shell view. */
