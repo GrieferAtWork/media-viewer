@@ -77,9 +77,9 @@ render_poll()    apply stages + harvest the frames the playing items produced
 boundary, reached when the frame on screen has run out of its hold. A repaint for any
 other reason applies stages only (`render_apply_stages`) and never takes a frame.
 
-A stage writes the viewport pixels it needs: the band takes the bar colour, the area
-around the media rect keeps the background it already holds unless the rect, the area
-or the display colour changed (`doc/media.md`), `split_composite()` or
+A stage writes the viewport pixels it needs: band and area around the media rect keep
+what the item last painted unless the rect, the area, the viewport, the display colour
+or the bar colour changed (`doc/media.md`), `split_composite()` or
 `media_composite()` paints the media above it (`doc/split.md`), and the status text
 overwrites the band. Nothing is painted under the media — media and media background
 blend in the same write.

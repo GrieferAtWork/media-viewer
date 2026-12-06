@@ -437,7 +437,7 @@ static void t13_10_volume_only_with_audio(Window* win)
            "a still image shows a volume control");
 }
 
-/* ------------------ T13.11 the area background follows the view, not the frames */
+/* ------------------ T13.11 the backdrop follows the view, not the frames */
 
 /* Pixels where two captures of the same viewport disagree. */
 static int frame_differences(const Frame* a, const Frame* b)
@@ -465,7 +465,7 @@ static int area_pixels_off_colour(const Frame* f, int band_top, int x0, int y0, 
     return off;
 }
 
-static void t13_11_area_background_tracks_view(Window* win)
+static void t13_11_backdrop_tracks_view(Window* win)
 {
     Video* video = video_scene(win, "video_noaudio.mkv");
     if (!video) return;
@@ -486,13 +486,21 @@ static void t13_11_area_background_tracks_view(Window* win)
     int off = area_pixels_off_colour(a, band_top, x0, y0, x1, y1, 0x11, 0x22, 0x33);
     expect(off == 0, "%d area pixels are not the display background", off);
 
-    /* Nothing changed: the area keeps the background it already has. */
+    /* Nothing changed: the area keeps the backdrop it already has. */
     video_settle(win);
     Frame* b = test_frame_capture(win, window_render(win));
     int changed = frame_differences(a, b);
     expect(changed == 0, "compositing the same view again changed %d pixels", changed);
     test_frame_free(a);
     test_frame_free(b);
+
+    /* A bar-colour change repaints the band with the view unchanged. */
+    test_config_set_colour("bar-background", 0x77, 0x88, 0x99);
+    video_settle(win);
+    Frame* band = test_frame_capture(win, window_render(win));
+    expect_region_is(band, 0, band_top, band->w - 1, band->h - 1, 0x77, 0x88, 0x99, 255,
+                     "the band did not take the changed bar colour");
+    test_frame_free(band);
 
     /* A display-background change repaints the area with the view unchanged. */
     test_config_set_colour("display-background", 0x44, 0x55, 0x66);
@@ -615,7 +623,7 @@ const Test phase13_video_tests[] = {
     INTEGRATION_TEST("T13.8",  "a video without audio takes no audio path",   t13_8_video_without_audio),
     INTEGRATION_TEST("T13.9",  "pausing stops the frames",                    t13_9_pause_stops_playback),
     INTEGRATION_TEST("T13.10", "volume exists only with audio",               t13_10_volume_only_with_audio),
-    INTEGRATION_TEST("T13.11", "the area background follows the view, not the frames", t13_11_area_background_tracks_view),
+    INTEGRATION_TEST("T13.11", "the backdrop follows the view, not the frames", t13_11_backdrop_tracks_view),
     INTEGRATION_TEST("T13.12", "a video panned above the top edge scales only its visible rows", t13_12_pan_above_top_edge),
     TEST_TABLE_END
 };
