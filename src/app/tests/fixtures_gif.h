@@ -47,6 +47,9 @@ typedef struct GifFrameSpec {
 bool fixture_write_gif_frames(const char* name, int w, int h, int loop,
                               const GifFrameSpec* frames, int count, bool magic87);
 
+/* A GIF89a header with no global colour table and one frame with no local one. */
+bool fixture_write_gif_no_palette(const char* name, int w, int h);
+
 /* The same file with its last 30 bytes dropped: the frame data runs off the end. */
 bool fixture_write_gif_truncated(const char* name, int w, int h,
                                  const GifFrameSpec* frames, int count);

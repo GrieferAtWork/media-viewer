@@ -408,12 +408,21 @@ void fixtures_prepare_apng(void)
     };
     fixture_write_apng("apng_interlaced.png", 8, 8, 0, interlaced, 2, false);
 
-    /* The leading IDAT carries no fcTL: it is frame 0 with no delay. */
+    /* The leading IDAT carries no fcTL: it is the hidden background frame,
+       which is painted but never delivered. */
     static const ApngFrameSpec hidden[] = {
-        { 0, 0, 8, 8,  1, 255, 0, 0, 0, 0 },
+        { 0, 0, 8, 8,  1, 255, 0,   0, 0, 0 },
         { 0, 0, 8, 8, 17, 255, 200, 0, 0, 0 },
+        { 2, 2, 4, 4, 41, 255, 100, 0, 0, 0 },
     };
-    fixture_write_apng("apng_hidden.png", 8, 8, 0, hidden, 2, true);
+    fixture_write_apng("apng_hidden.png", 8, 8, 0, hidden, 3, true);
+
+    /* One frame with an fcTL: dispose "previous" still touches the disposal
+       buffer even though there is no canvas to build up. */
+    static const ApngFrameSpec still_dispose[] = {
+        { 0, 0, 6, 6, 41, 255, 0, 2, 0, 0 }
+    };
+    fixture_write_apng("apng_still_dispose.png", 6, 6, 1, still_dispose, 1, false);
 
     /* Frame data that ends before the frame does. */
     fixture_write_apng_truncated("apng_cut.png", 8, 8, 0, four, 4, 40);

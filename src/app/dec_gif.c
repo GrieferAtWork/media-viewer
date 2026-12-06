@@ -139,7 +139,7 @@ static bool gif_index_frames(GifCtx* c)
     unsigned char local_palette[GIF_PALETTE * 3];
 
     for (;;) {
-        long long pos   = ftell(c->file);
+        long long pos   = _ftelli64(c->file);
         int marker      = gif_byte(c);
         if (c->cancelled) return false;
         if (marker < 0) {
@@ -212,6 +212,10 @@ static bool gif_index_frames(GifCtx* c)
                 util_set_error("the GIF \"%s\" has a %dx%d frame", c->path, f.w, f.h);
                 return false;
             }
+            if (f.palette_entries == 0) {
+                util_set_error("the frame in the GIF \"%s\" has no color table", c->path);
+                return false;
+            }
             if (f.local_palette &&
                 !gif_read(c, local_palette, (size_t)f.palette_entries * 3)) {
                 util_set_error("the local palette of the GIF \"%s\" is truncated", c->path);
@@ -237,13 +241,9 @@ static bool gif_index_frames(GifCtx* c)
                     return false;
                 }
                 if (len == 0) break;
-                while (len > 0) {
-                    int take = len > 256 ? 256 : len;
-                    if (!gif_read(c, chunk, (size_t)take)) {
-                        util_set_error("the frame data of the GIF \"%s\" is truncated", c->path);
-                        return false;
-                    }
-                    len -= take;
+                if (!gif_read(c, chunk, (size_t)len)) {
+                    util_set_error("the frame data of the GIF \"%s\" is truncated", c->path);
+                    return false;
                 }
             }
 
@@ -552,7 +552,7 @@ static bool gif_paint(GifCtx* c, int index)
 {
     const GifFrame* f = gif_frame(c, index);
 
-    if (fseek(c->file, (long)f->offset, SEEK_SET) != 0) {
+    if (_fseeki64(c->file, f->offset, SEEK_SET) != 0) {
         util_set_error("the GIF \"%s\" cannot seek to frame %d", c->path, index);
         return false;
     }

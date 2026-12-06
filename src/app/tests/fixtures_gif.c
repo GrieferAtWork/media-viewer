@@ -214,6 +214,37 @@ bool fixture_write_gif_truncated(const char* name, int w, int h,
     return ok;
 }
 
+bool fixture_write_gif_no_palette(const char* name, int w, int h)
+{
+    if (w <= 0 || h <= 0) return false;
+
+    char* path = fixture_path(name);
+    FILE* fp = fopen(path, "wb");
+    if (!fp) {
+        util_set_error("could not write the GIF fixture %s", path);
+        free(path);
+        return false;
+    }
+
+    fwrite("GIF89a", 1, 6, fp);
+    put16(fp, w); put16(fp, h);
+    fputc(0, fp);                 /* no global colour table */
+    fputc(0, fp); fputc(0, fp);
+
+    fputc(',', fp);
+    put16(fp, 0); put16(fp, 0);
+    put16(fp, w); put16(fp, h);
+    fputc(0, fp);                 /* no local colour table either */
+    fputc(8, fp);                 /* LZW minimum code size */
+    fputc(2, fp); fputc(0, fp); fputc(0, fp);
+    fputc(0, fp);                 /* end of the sub-blocks */
+    fputc(0x3B, fp);
+
+    fclose(fp);
+    free(path);
+    return true;
+}
+
 /* --------------------------------------------------------------- the set */
 
 void fixtures_prepare_gif(void)
@@ -303,6 +334,7 @@ void fixtures_prepare_gif(void)
     fixture_write_gif_frames("gif87a.gif",       8, 8, -1, gif87a,     1, true);
     fixture_write_gif_frames("short_frame.gif",  8, 8, 1, short_frame,  1, false);
     fixture_write_gif_frames("zero_frame.gif",   8, 8, 1, zero_frame,   1, false);
+    fixture_write_gif_no_palette("no_palette.gif", 8, 8);
 
     /* A frame big enough for its compressed data to span several sub-blocks:
        cancellation has something to stop in the middle of. */

@@ -561,6 +561,18 @@ static void t8_34_a_zero_sized_frame_is_an_error(void)
     expect(ctx == NULL, "a failed open left a context behind");
 }
 
+static void t8_38_a_frame_without_a_color_table_is_an_error(void)
+{
+    LoaderCtx* ctx;
+    LoaderInfo info;
+
+    LoadStatus st = gif_open("no_palette.gif", true, NULL, NULL, &ctx, &info);
+    expect(st == LOAD_ERROR, "a gif with no color table opened with status %d", (int)st);
+    expect(util_last_error() && strstr(util_last_error(), "no color table") != NULL,
+           "the palette-less gif reports \"%s\"", util_last_error());
+    expect(ctx == NULL, "a failed open left a context behind");
+}
+
 /* --------------------------------------------------- T8.35 cancellation */
 
 static void t8_35_cancellation_stops_the_decode(void)
@@ -707,5 +719,6 @@ const Test phase8_gif_tests[] = {
     { "T8.35", "cancellation stops open, first, next and seek", t8_35_cancellation_stops_the_decode },
     { "T8.36", "streaming reuses one pixel buffer",             t8_36_streaming_reuses_one_buffer },
     { "T8.37", "non-streaming hands frame 0 to the caller",     t8_37_non_streaming_hands_over_frame_zero },
+    { "T8.38", "a frame with no color table is an error",       t8_38_a_frame_without_a_color_table_is_an_error },
     { NULL, NULL, NULL }
 };

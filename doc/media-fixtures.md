@@ -75,6 +75,7 @@ the tests expect.
 | `gif87a.gif` | `GIF87a` magic, one frame, no Graphic Control Extension | hand-built blocks | T8.31 |
 | `short_frame.gif` | 8x8 frame whose LZW data holds only 16 of its 64 pixels | hand-built blocks | T8.33 |
 | `zero_frame.gif` | an 8x8 screen with a 0x5 image descriptor | hand-built blocks | T8.34 |
+| `no_palette.gif` | an 8x8 screen with no global table and one descriptor carrying none | hand-built blocks | T8.38 |
 | `cut_frame.gif` | the gif87a frames with the file's last 30 bytes removed | hand-built, then raw cut | T8.32 |
 
 ## APNG fixtures (`src/app/tests/fixtures_apng.c`)
@@ -99,7 +100,8 @@ blend, interlaced }`.
 | `apng_blend.png` | 8x8: alpha-200 base, alpha-128 4x4 blend-over patch at (2,2) | T8.47 |
 | `apng_hole.png` | 8x8: solid base, alpha-0 4x4 blend-source patch at (2,2) | T8.48 |
 | `apng_interlaced.png` | 8x8, two Adam7 frames, 120 ms each | T8.49 |
-| `apng_hidden.png` | 8x8, `acTL` count 1 with the leading IDAT as frame 0 (no fcTL for it), 0/200 ms | T8.40, T8.50 |
+| `apng_hidden.png` | 8x8, three frames with the first hidden (no fcTL on the leading IDAT): background index 1, then 17 full-canvas 200 ms and 41 4x4 at (2,2) 100 ms | T8.40, T8.50 |
+| `apng_still_dispose.png` | 6x6, `acTL` counting one frame whose fcTL carries dispose 2 | T8.58 |
 | `apng_cut.png` | `apng4.png` with its last 40 bytes removed | T8.54 |
 | `apng_bad_size.png`, `apng_bad_offset.png`, `apng_bad_dispose.png` | frame 1 with a 0-wide rectangle, one shifted off the canvas, one with dispose op 5 | T8.53 |
 | `apng_big.png` | 256x256, two frames | T8.55 |

@@ -94,6 +94,9 @@ context's scratch image for a smaller one - and never into a temporary copy.
 - A still (no `acTL`, or an `acTL` counting one frame) has no canvas: its single
   frame decodes into `frame0`, `next` answers `LOAD_END` and `seek(0)` re-decodes
   the same pixels.
+- A hidden first frame - an `acTL` whose leading IDAT carries no fcTL - is painted
+  as background and never delivered: `frames` counts the visible frames only, and
+  `first`/`next`/`seek` index those.
 - An animated file composites onto a full-size canvas. `png_paint` walks to the
   frame with `png_read_frame_head`, reads its fcTL rectangle, delay, dispose and
   blend op, and decodes its rows - directly into the canvas when the frame covers
@@ -189,7 +192,8 @@ delivered.
   palette size, interlace flag. A Graphic Control Extension applies to the
   descriptor that follows it; a `NETSCAPE2.0` extension sets `loops` (0 = forever),
   which stays 1 without it. `frames` is the number of descriptors found, `loops` the
-  Netscape count. A missing trailer, a zero-sized frame, a minimum LZW code size
+  Netscape count. A missing trailer, a zero-sized frame, a frame without any colour table,
+   a minimum LZW code size
   above 12, or a block byte that is neither an extension nor an image are errors.
 - A frame is composited by `first` (rewind, paint frame 0), `next` (continue) or
   `seek` (rewind and paint up to the index). The disposal of the frame already
@@ -212,7 +216,7 @@ delivered.
   `next` and `seek` all return `LOAD_CANCELLED` with no error text as soon as the
   predicate is true.
 - Failure messages name the file and the part that broke: `the screen descriptor of
-  "<path>" is truncated`, `the GIF "<path>" declares a 0x5 screen`,
+  "<path>" is truncated`, `the GIF "<path>" declares a 0x5 screen`, `the frame in the GIF "<path>" has no color table`,
   `frame N of the GIF "<path>" has no image descriptor`, `the GIF frame data of
   "<path>" ends after P of Q pixels (LZW code size N)`.
 
@@ -269,7 +273,8 @@ and disposal 2/3 · T8.28 a transparent index paints nothing · T8.29 interlaced
 order · T8.30 a frame palette overriding the global one · T8.31 a GIF87a frame with
 no delay · T8.32 truncated files fail to open with the reason · T8.33 frame data
 short of its pixels · T8.34 a zero-sized frame · T8.35 the predicate stops `open`,
-`first`, `next` and `seek` · T8.36/T8.37 frame-0 ownership while streaming. APNG:
+`first`, `next` and `seek` · T8.36/T8.37 frame-0 ownership while streaming · T8.38 a
+frame with no colour table. APNG:
 T8.40 geometry, frame and loop count · T8.41 frame order, delays, `LOAD_END` leaves
 the frame untouched · T8.42/T8.43 still PNGs, interlaced ones included, decode
 complete with one frame · T8.44 partial frames composite onto the canvas, walking
@@ -279,4 +284,5 @@ alpha hole · T8.49 interlaced APNG frames · T8.50 a hidden first frame · T8.5
 `first` rewinds and replays identically · T8.52 `seek` out of range is an error ·
 T8.53 a malformed fcTL fails its frame · T8.54 a truncated file fails mid-walk ·
 T8.55 the predicate stops `open`, `first`, `next` and `seek`, and a fresh attempt
-succeeds · T8.56/T8.57 live buffers while streaming and while caching.
+succeeds · T8.56/T8.57 live buffers while streaming and while caching · T8.58 a
+single-frame `acTL` with a disposal op needs no canvas.

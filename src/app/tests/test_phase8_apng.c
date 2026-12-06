@@ -161,7 +161,7 @@ static void t8_40_geometry_frames_and_plays(void)
         { "apng_once.png",     6,  6, 2, 1 },
         { "apng_loop3.png",    6,  6, 3, 3 },
         { "apng_one.png",      6,  6, 1, 0 },   /* acTL with one frame          */
-        { "apng_hidden.png",   8,  8, 2, 0 },   /* acTL counts 1, IDAT is frame 0 */
+        { "apng_hidden.png",   8,  8, 2, 0 },   /* the hidden background frame is not counted */
         { "apng_partial.png", 16, 12, 3, 0 },
         { "png_interlaced.png", 8, 8, 1, 1 },   /* no acTL at all               */
     };
@@ -498,14 +498,15 @@ static void t8_49_interlaced_frames_are_complete(void)
 
 /* ------------------------------------------ T8.50 a hidden first frame */
 
-static void t8_50_a_hidden_first_frame_is_frame_zero(void)
+static void t8_50_a_hidden_first_frame_is_not_delivered(void)
 {
     const Loader* l = png_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
     if (png_open("apng_hidden.png", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
-    /* acTL counts one frame; the leading IDAT is frame 0 with no delay. */
+    /* acTL counts the hidden background frame; only the two painted ones are
+        delivered. */
     expect(info.frames == 2, "apng_hidden.png reports %d frames", info.frames);
 
     Image out;
@@ -513,18 +514,29 @@ static void t8_50_a_hidden_first_frame_is_frame_zero(void)
     FrameInfo fi;
 
     LoadStatus st = l->first(ctx, &out, false, &fi, NULL, NULL);
-    expect(st == LOAD_OK, "the hidden first frame failed: %s", util_last_error());
-    expect(fi.index == 0 && fi.delay_ms == 0, "frame 0 has index %d and a %d ms delay",
+    expect(st == LOAD_OK, "the frame after the background failed: %s", util_last_error());
+    expect(fi.index == 0 && fi.delay_ms == 200, "frame 0 has index %d and a %d ms delay",
            fi.index, fi.delay_ms);
-    expect_flat(&out, 1, 255, "apng_hidden.png frame 0");
+    expect_flat(&out, 17, 255, "apng_hidden.png frame 0");
 
     st = l->next(ctx, &out, &fi, NULL, NULL);
     expect(st == LOAD_OK, "the second frame failed: %s", util_last_error());
-    expect(fi.index == 1 && fi.delay_ms == 200, "frame 1 has index %d and a %d ms delay",
+    expect(fi.index == 1 && fi.delay_ms == 100, "frame 1 has index %d and a %d ms delay",
            fi.index, fi.delay_ms);
-    expect_flat(&out, 17, 255, "apng_hidden.png frame 1");
+    expect_color_at(&out, 2, 2, 41, 255, "apng_hidden.png frame 1 inside the block");
+    expect_color_at(&out, 1, 1, 17, 255, "apng_hidden.png frame 1 outside the block");
 
     expect(l->next(ctx, &out, &fi, NULL, NULL) == LOAD_END, "apng_hidden.png has more frames");
+
+    /* Seek uses the delivered indices. */
+    st = l->seek(ctx, 0, &out, &fi, NULL, NULL);
+    expect(st == LOAD_OK, "seeking to frame 0 failed: %s", util_last_error());
+    expect(fi.index == 0, "seek to frame 0 reported index %d", fi.index);
+    expect_flat(&out, 17, 255, "apng_hidden.png frame 0 after a seek");
+
+    st = l->seek(ctx, 1, &out, &fi, NULL, NULL);
+    expect(st == LOAD_OK, "seeking to frame 1 failed: %s", util_last_error());
+    expect_color_at(&out, 5, 5, 41, 255, "apng_hidden.png frame 1 after a seek");
 
     image_free(&out);
     l->close(ctx);
@@ -809,6 +821,40 @@ static void t8_57_non_streaming_hands_over_frame_zero(void)
     expect(image_live_buffers() == baseline, "the test leaked a pixel buffer");
 }
 
+/* ------------------------- T8.58 a single-frame APNG has no canvas */
+
+static void t8_58_a_single_frame_apng_needs_no_canvas(void)
+{
+    const Loader* l = png_handler();
+    LoaderCtx* ctx;
+    LoaderInfo info;
+    if (png_open("apng_still_dispose.png", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
+
+    expect(info.frames == 1, "apng_still_dispose.png reports %d frames", info.frames);
+
+    Image out;
+    image_init(&out);
+    FrameInfo fi;
+
+    /* The frame carries an fcTL with dispose "previous", which needs a
+       snapshot of a picture that has no canvas of its own. */
+    LoadStatus st = l->first(ctx, &out, false, &fi, NULL, NULL);
+    expect(st == LOAD_OK, "the dispose-2 single frame failed: %s", util_last_error());
+    expect(fi.index == 0 && fi.delay_ms == 0, "frame 0 has index %d and a %d ms delay",
+           fi.index, fi.delay_ms);
+    expect_flat(&out, 41, 255, "apng_still_dispose.png frame 0");
+
+    st = l->next(ctx, &out, &fi, NULL, NULL);
+    expect(st == LOAD_END, "a one-frame acTL reported status %d", (int)st);
+
+    st = l->seek(ctx, 0, &out, &fi, NULL, NULL);
+    expect(st == LOAD_OK, "seeking to the only frame failed: %s", util_last_error());
+    expect_flat(&out, 41, 255, "apng_still_dispose.png frame 0 after a seek");
+
+    image_free(&out);
+    l->close(ctx);
+}
+
 const Test phase8_apng_tests[] = {
     { "T8.40", "the header gives geometry, frames and plays",    t8_40_geometry_frames_and_plays },
     { "T8.41", "frames come in file order with their delays",    t8_41_frame_order_and_delays },
@@ -820,7 +866,7 @@ const Test phase8_apng_tests[] = {
     { "T8.47", "blend over composites the frame's alpha",        t8_47_blend_over_composites_alpha },
     { "T8.48", "blend source paints transparency through",       t8_48_blend_source_paints_transparency },
     { "T8.49", "interlaced frames are painted pass by pass",     t8_49_interlaced_frames_are_complete },
-    { "T8.50", "a hidden first frame is frame zero",             t8_50_a_hidden_first_frame_is_frame_zero },
+    { "T8.50", "a hidden first frame is painted, not delivered", t8_50_a_hidden_first_frame_is_not_delivered },
     { "T8.51", "first() rewinds and replays identically",        t8_51_first_rewinds_the_animation },
     { "T8.52", "seeking out of range is an error",               t8_52_seek_out_of_range },
     { "T8.53", "a malformed fcTL fails the frame",               t8_53_a_broken_fctl_is_an_error },
@@ -828,5 +874,6 @@ const Test phase8_apng_tests[] = {
     { "T8.55", "cancellation stops open, first, next and seek",  t8_55_cancellation_stops_the_decode },
     { "T8.56", "streaming reuses one pixel buffer",              t8_56_streaming_reuses_one_buffer },
     { "T8.57", "non-streaming hands frame 0 to the caller",      t8_57_non_streaming_hands_over_frame_zero },
+    { "T8.58", "a single-frame acTL has no canvas",              t8_58_a_single_frame_apng_needs_no_canvas },
     { NULL, NULL, NULL }
 };

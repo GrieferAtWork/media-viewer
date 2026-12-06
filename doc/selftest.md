@@ -17,7 +17,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | 5 | T5.1 – T5.13 | asynchronous loading: previews, the "Loading..." overlay, keeping the previous media, cancellation on navigation, reentrancy |
 | 6 | T6.1 – T6.40 | zoom/pan as exact rationals, the resampling kernels, checkerboard, refinement passes, capture/pan behaviour |
 | 7 | T7.1 – T7.51 | the control bar, keyboard/mouse dispatch, the right-click menu and its command glyphs |
-| 8 | T8.20 – T8.57 | GIF and APNG parsing: geometry, frame and loop counts, frame order and delays, compositing, disposal, blending, transparency, interlacing, local palettes, GIF87a, malformed chunks, cancellation, streaming |
+| 8 | T8.20 – T8.58 | GIF and APNG parsing: geometry, frame and loop counts, frame order and delays, compositing, disposal, blending, transparency, interlacing, local palettes, GIF87a, malformed chunks, cancellation, streaming |
 
 ## Phase 0 utility tests in detail
 
@@ -115,6 +115,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T8.35 | the cancel predicate stops `open` (before the header walk), and `first`, `next` and `seek` mid-frame, each with `LOAD_CANCELLED` and no error text; the context decodes normally again afterwards |
 | T8.36 | streaming: after `first` the context holds the canvas, frame 0 and the caller's buffer (3 buffers), every `next` refills the caller's buffer in place, and `close` leaves exactly the caller's |
 | T8.37 | non-streaming: `first` moves frame 0 to the caller (2 buffers alive), frames still reuse the caller's buffer, `close` releases the canvas |
+| T8.38 | a frame with neither a global nor a local colour table fails at `open` with "has no color table" and leaves no context |
 | T8.40 | `open` reports size, frame count and plays from the header: 4 frames/0 plays, 2/1, 3/3, an `acTL` counting one frame, a hidden first frame, an Adam7 still with no `acTL` |
 | T8.41 | APNG frames arrive in file order with delays 100/200/300/400 ms and the fixture colours; the call after the last frame returns `LOAD_END` and changes neither the pixels nor the `FrameInfo` |
 | T8.42 | still PNGs (`seed64`, `gray8`, `sample16`, `alpha8`, `clear8`, `png_interlaced`) report one frame, `next` answers `LOAD_END`, `seek(0)` reproduces the pixels and `seek(1)` is an error |
@@ -125,7 +126,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T8.47 | blend 1 composites the frame's alpha onto the canvas: `out_a = a + b*(255-a)/255`, each channel weighted by it |
 | T8.48 | blend 0 writes the frame's alpha through: a 4x4 alpha-0 patch is transparent, the pixels around it are not |
 | T8.49 | an interlaced APNG reports 2 frames; each one is complete after its seven passes |
-| T8.50 | a file whose first IDAT carries no fcTL is frame 0 with 0 ms delay, and the frame count includes it |
+| T8.50 | a hidden first frame - the leading IDAT has no fcTL - is painted as background and never delivered: the count, `first`, `next` and `seek` cover the visible frames only |
 | T8.51 | `first` after a walk restarts at frame 0 and replays the same frames |
 | T8.52 | `seek` with 4 and -1 returns `LOAD_ERROR` naming the file's 4 frames, and the context decodes normally afterwards |
 | T8.53 | an fcTL with a 0-wide rectangle, one shifted off the canvas and one with dispose op 5 opens fine and fails at frame 1 with libpng's own reason |
@@ -133,6 +134,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T8.55 | the cancel predicate stops `open`, `first`, `next` and `seek` with `LOAD_CANCELLED` and no error text; a fresh context decodes the same file normally |
 | T8.56 | streaming: after `first` the context holds the canvas, frame 0 and the caller's buffer, every `next` refills the caller's buffer in place, and `close` leaves exactly the caller's |
 | T8.57 | non-streaming: `first` moves frame 0 to the caller, frames keep reusing that buffer, `close` releases the canvas |
+| T8.58 | an `acTL` whose single frame carries a disposal op needs no canvas: it opens, delivers, ends on `next` and `seek(0)` reproduces it |
 
 ## Assertion notes
 

@@ -50,6 +50,7 @@ typedef struct PngCtx {
     int           w, h;
     int           frames;          /* 1 for a still, the acTL count for an APNG */
     int           loops;           /* acTL num_plays: 0 = forever, 1 = once     */
+    int           first_visible;   /* 1 when frame 0 is a hidden background     */
     int           cursor;          /* last frame painted, -1 before the first   */
     int           delay_ms;        /* the fcTL delay of the frame at cursor     */
     int           fx, fy, fw, fh;  /* the rectangle of the frame at cursor      */
@@ -161,6 +162,9 @@ static bool png_read_header(PngCtx* c, LoaderInfo* info)
         c->frames = (int)num_frames;
         c->loops  = (int)num_plays;
     }
+    /* A hidden frame 0 is background only: it is painted, never delivered. */
+    if (c->frames > 1 && png_get_first_frame_is_hidden(c->png, c->info))
+        c->first_visible = 1;
 #endif
 
     if (c->w <= 0 || c->h <= 0) {
@@ -196,7 +200,7 @@ static bool png_read_header(PngCtx* c, LoaderInfo* info)
     if (info) {
         info->width             = c->w;
         info->height            = c->h;
-        info->frames            = c->frames;
+        info->frames            = c->frames - c->first_visible;
         info->loops             = c->loops;
     }
 
@@ -221,8 +225,9 @@ static bool buffer_has_alpha(const unsigned char* bgra, size_t pixels)
 
 static void png_clear_rect(PngCtx* c, int x, int y, int w, int h)
 {
+    unsigned char* picture = png_picture(c)->bgra;
     for (int row = y; row < y + h; ++row)
-        memset(c->canvas.bgra + ((size_t)row * (size_t)c->w + (size_t)x) * 4,
+        memset(picture + ((size_t)row * (size_t)c->w + (size_t)x) * 4,
                0, (size_t)w * 4);
 }
 
@@ -241,9 +246,10 @@ static bool png_snapshot_rect(PngCtx* c, int x, int y, int w, int h)
         }
         c->restore_cap = need;
     }
+    unsigned char* picture = png_picture(c)->bgra;
     for (int row = 0; row < h; ++row)
         memcpy(c->restore + (size_t)row * (size_t)w * 4,
-               c->canvas.bgra + ((size_t)(y + row) * (size_t)c->w + (size_t)x) * 4,
+               picture + ((size_t)(y + row) * (size_t)c->w + (size_t)x) * 4,
                (size_t)w * 4);
     c->restore_valid = true;
     return true;
@@ -257,8 +263,9 @@ static void png_apply_disposal(PngCtx* c)
     if (c->dispose == PNG_DISPOSE_OP_BACKGROUND) {
         png_clear_rect(c, c->fx, c->fy, c->fw, c->fh);
     } else if (c->dispose == PNG_DISPOSE_OP_PREVIOUS && c->restore_valid) {
+        unsigned char* picture = png_picture(c)->bgra;
         for (int row = 0; row < c->fh; ++row)
-            memcpy(c->canvas.bgra + ((size_t)(c->fy + row) * (size_t)c->w + (size_t)c->fx) * 4,
+            memcpy(picture + ((size_t)(c->fy + row) * (size_t)c->w + (size_t)c->fx) * 4,
                    c->restore + (size_t)row * (size_t)c->fw * 4,
                    (size_t)c->fw * 4);
         c->restore_valid = false;
@@ -282,9 +289,10 @@ static void png_blend_over(unsigned char* dst, const unsigned char* src)
 static void png_paint_rect(PngCtx* c, int x, int y, int w, int h,
                            const Image* frame, int blend)
 {
+    unsigned char* picture = png_picture(c)->bgra;
     for (int row = 0; row < h; ++row) {
         unsigned char* dst =
-            c->canvas.bgra + ((size_t)(y + row) * (size_t)c->w + (size_t)x) * 4;
+            picture + ((size_t)(y + row) * (size_t)c->w + (size_t)x) * 4;
         const unsigned char* src = frame->bgra + (size_t)row * (size_t)w * 4;
 
         if (blend == PNG_BLEND_OP_SOURCE) {
@@ -368,7 +376,8 @@ static int png_paint(PngCtx* c, int index)
 
     if (!whole) {
         if (!image_reuse(&c->scratch, (int)fw, (int)fh)) {
-            util_set_error("out of memory for frame %d of \"%s\"", index, c->path);
+            util_set_error("out of memory for frame %d of \"%s\"",
+                           index - c->first_visible, c->path);
             return 0;
         }
         frame = &c->scratch;
@@ -402,7 +411,7 @@ static bool png_composite_frames(PngCtx* c, int index)
         if (r == 1) { ++c->cursor; continue; }
         if (r == 0 && c->message)
             util_set_error("libpng could not decode frame %d of \"%s\": %s",
-                           c->cursor + 1, c->path, c->message);
+                           c->cursor + 1 - c->first_visible, c->path, c->message);
         return false;
     }
     return true;
@@ -413,8 +422,9 @@ static void png_rewind(PngCtx* c)
     c->cursor        = -1;
     c->stream_open   = false;
     c->restore_valid = false;
-    if (image_is_valid(&c->canvas))
-        memset(c->canvas.bgra, 0, image_byte_count(&c->canvas));
+    Image* picture = png_picture(c);
+    if (image_is_valid(picture))
+        memset(picture->bgra, 0, image_byte_count(picture));
 }
 
 /* The picture at cursor becomes `out`, exactly. */
@@ -503,7 +513,11 @@ LoadStatus dec_png_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_cookie
     PngCtx* c = (PngCtx*)ctx_;
     if (!c) return LOAD_ERROR;
 
-    if (!png_composite_frames(c, 0))
+    c->cancel        = cancel;
+    c->cancel_cookie = cancel_cookie;
+    c->cancelled     = false;
+
+    if (!png_composite_frames(c, c->first_visible))
         return c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;
     return LOAD_OK;
 }
@@ -521,7 +535,7 @@ LoadStatus dec_png_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo*
     /* The frame walk always starts at frame 0. */
     png_rewind(c);
 
-    if (!png_composite_frames(c, 0))
+    if (!png_composite_frames(c, c->first_visible))
         return c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;
 
     if (c->frames > 1 && !image_copy(&c->frame0, &c->canvas)) {
@@ -556,11 +570,12 @@ LoadStatus dec_png_next(LoaderCtx* ctx_, Image* inout, FrameInfo* info,
         return c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;
 
     if (!png_deliver(c, inout)) {
-        util_set_error("out of memory for frame %d of \"%s\"", c->cursor, c->path);
+        util_set_error("out of memory for frame %d of \"%s\"",
+                       c->cursor - c->first_visible, c->path);
         return LOAD_ERROR;
     }
     if (info) {
-        info->index    = c->cursor;
+        info->index    = c->cursor - c->first_visible;
         info->delay_ms = c->delay_ms;
     }
     return LOAD_OK;
@@ -572,9 +587,10 @@ LoadStatus dec_png_seek(LoaderCtx* ctx_, int frame_index, Image* out, FrameInfo*
     PngCtx* c = (PngCtx*)ctx_;
     if (!c || !out) return LOAD_ERROR;
 
-    if (frame_index < 0 || frame_index >= c->frames) {
+    int visible = c->frames - c->first_visible;
+    if (frame_index < 0 || frame_index >= visible) {
         util_set_error("frame %d is outside the %d frames of \"%s\"",
-                       frame_index, c->frames, c->path);
+                       frame_index, visible, c->path);
         return LOAD_ERROR;
     }
 
@@ -585,7 +601,7 @@ LoadStatus dec_png_seek(LoaderCtx* ctx_, int frame_index, Image* out, FrameInfo*
     /* The stream is sequential: reaching a frame means replaying the ones
        before it from the start of the file. */
     png_rewind(c);
-    if (!png_composite_frames(c, frame_index))
+    if (!png_composite_frames(c, frame_index + c->first_visible))
         return c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;
 
     if (!png_deliver(c, out)) {
