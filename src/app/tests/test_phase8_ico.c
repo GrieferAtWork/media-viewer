@@ -150,7 +150,7 @@ static void t8_60_directory_geometry(void)
     };
 
     const Loader* l = ico_handler();
-    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+    for (size_t i = 0; i < countof(cases); ++i) {
         LoaderCtx* ctx;
         LoaderInfo info;
         LoadStatus st = ico_open(cases[i].name, true, NULL, NULL, &ctx, &info);

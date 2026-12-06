@@ -66,7 +66,7 @@ static bool vk_from_name(const char* s, int* out)
 {
     if (!s || !*s) return false;
 
-    for (size_t i = 0; i != sizeof(g_vk_names) / sizeof(g_vk_names[0]); ++i)
+    for (size_t i = 0; i != countof(g_vk_names); ++i)
         if (_stricmp(g_vk_names[i].name, s) == 0) { *out = g_vk_names[i].vk; return true; }
 
     if (strlen(s) == 1) {
@@ -74,7 +74,7 @@ static bool vk_from_name(const char* s, int* out)
         if (c >= 'a' && c <= 'z') { *out = (int)(c - 'a') + 'A'; return true; }
         if (c >= 'A' && c <= 'Z') { *out = (int)c; return true; }
         if (c >= '0' && c <= '9') { *out = (int)c; return true; }   /* VK codes for digits are ASCII */
-        for (size_t i = 0; i != sizeof(g_char_keys) / sizeof(g_char_keys[0]); ++i)
+        for (size_t i = 0; i != countof(g_char_keys); ++i)
             if (g_char_keys[i].ch == c) { *out = g_char_keys[i].vk; return true; }
     }
     return false;
@@ -84,7 +84,7 @@ static char g_letter_buf[2];
 
 static const char* vk_to_name(int vk)
 {
-    for (size_t i = 0; i != sizeof(g_vk_names) / sizeof(g_vk_names[0]); ++i)
+    for (size_t i = 0; i != countof(g_vk_names); ++i)
         if (g_vk_names[i].vk == vk) return g_vk_names[i].name;
 
     if (vk >= 'A' && vk <= 'Z') {
@@ -113,7 +113,7 @@ static const struct { const char* name; int gesture; } g_gesture_names[] = {
 
 static const char* gesture_name(int gesture)
 {
-    for (size_t i = 0; i != sizeof(g_gesture_names) / sizeof(g_gesture_names[0]); ++i)
+    for (size_t i = 0; i != countof(g_gesture_names); ++i)
         if (g_gesture_names[i].gesture == gesture) return g_gesture_names[i].name;
     return "none";
 }
@@ -145,7 +145,7 @@ static bool parse_gesture(const char* text, Binding* out)
     memcpy(base, text, n);
     base[n] = '\0';
 
-    for (size_t i = 0; i != sizeof(g_gesture_names) / sizeof(g_gesture_names[0]); ++i) {
+    for (size_t i = 0; i != countof(g_gesture_names); ++i) {
         if (_stricmp(g_gesture_names[i].name, base) == 0) {
             out->kind  = TRIG_MOUSE;
             out->code  = g_gesture_names[i].gesture;

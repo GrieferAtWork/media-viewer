@@ -361,7 +361,7 @@ static void t0_4_fixture_roundtrip(void)
     fixture_expected_pixel(SEED, px, py, &er, &eg, &eb, &ea);
 
     const char* others[] = { "t03_seed.bmp", "t03_seed.ppm", "t03_seed.pgm", "t03_seed.tga" };
-    for (size_t i = 0; i < sizeof(others) / sizeof(others[0]); ++i) {
+    for (size_t i = 0; i < countof(others); ++i) {
         char* p = fixture_path(others[i]);
         int dw = 0, dh = 0;
         unsigned char* dec = fixture_decode_rgba(p, &dw, &dh);

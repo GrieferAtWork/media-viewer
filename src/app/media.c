@@ -105,6 +105,8 @@ struct Media {
 
 static Media* media_new(Window* owner_window)
 {
+    app_assert(owner_window != NULL);
+
     Media* m = (Media*)heap_alloc(sizeof(Media));
     if (!m) return NULL;
 

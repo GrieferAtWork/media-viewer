@@ -66,7 +66,7 @@ static void t7_54_multimedia_keys(Window* win)
         { VK_VOLUME_DOWN,      CMD_VOLUME_DOWN},
     };
 
-    for (size_t i = 0; i != sizeof(keys) / sizeof(keys[0]); ++i) {
+    for (size_t i = 0; i != countof(keys); ++i) {
         expect(bound_key(keys[i].cmd, keys[i].vk, 0),
                "no command is bound to key code %d", keys[i].vk);
 

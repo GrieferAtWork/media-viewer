@@ -148,7 +148,7 @@ static void t1_1_defaults(void)
 {
     config_reset();
 
-    int documented = (int)(sizeof(g_documented) / sizeof(g_documented[0]));
+    int documented = (int)countof(g_documented);
     expect(test_config_key_count() == documented,
            "the config has %d keys but only %d are documented; every key must "
            "have a documented default", test_config_key_count(), documented);

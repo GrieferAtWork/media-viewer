@@ -237,7 +237,7 @@ static void t11_16_the_five_layouts(Window* win)
     static const char* layouts[] = { "left-right", "right-left", "top-bottom",
                                      "bottom-top", "none" };
 
-    for (int i = 0; i < (int)(sizeof(layouts) / sizeof(layouts[0])); ++i) {
+    for (int i = 0; i < (int)countof(layouts); ++i) {
         window_set_size(win, 800, 600);
         config_set("split-layout", layouts[i]);
         Frame* f = load_unit(win, "pair.png", "pair.txt");

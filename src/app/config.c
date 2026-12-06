@@ -132,7 +132,7 @@ static const KeyDef g_keys[] = {
     {"bind-settings-close",   K_BINDING, "none",                                        OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_SETTINGS_CLOSE},
 };
 
-#define KEY_COUNT (int)(sizeof(g_keys) / sizeof(g_keys[0]))
+#define KEY_COUNT (int)countof(g_keys)
 
 static Config   g_config;
 static char*    g_path        = NULL;

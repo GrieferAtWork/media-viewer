@@ -64,7 +64,7 @@ static const Loader g_loaders[] = {
       NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL }
 };
 
-static const int g_loader_count = (int)(sizeof(g_loaders) / sizeof(g_loaders[0]));
+static const int g_loader_count = (int)countof(g_loaders);
 
 const Loader* loader_find_format(MediaFormat fmt)
 {

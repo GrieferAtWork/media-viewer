@@ -36,7 +36,7 @@ static const char* preload_dlls[] = {
 };
 
 typedef struct PreloadedDlls {
-    HMODULE dlls[sizeof(preload_dlls) / sizeof(*preload_dlls)];
+    HMODULE dlls[countof(preload_dlls)];
 } PreloadedDlls;
 
 /* The system directory, asked of the OS, heap allocated. */
@@ -57,7 +57,7 @@ static void preloaded_dlls_init(PreloadedDlls* out)
 {
     wchar_t* sysdir = heap_system_directory();
 
-    for (size_t i = 0; i < sizeof(preload_dlls) / sizeof(preload_dlls[0]); ++i) {
+    for (size_t i = 0; i < countof(preload_dlls); ++i) {
         out->dlls[i] = NULL;
         if (!sysdir) continue;
 
@@ -557,7 +557,7 @@ bool vo_explorer_order(const char* initial_path, HWND foreground_window,
             WinCtx ctx;
             memset(&ctx, 0, sizeof(ctx));
 
-            for (size_t s = 0; s < sizeof(ladder) / sizeof(ladder[0]); ++s) {
+            for (size_t s = 0; s < countof(ladder); ++s) {
                 if (find_window(windows, ladder[s].only_hwnd, target,
                                 target_path, ladder[s].flags, &walk, &ctx))
                     break;

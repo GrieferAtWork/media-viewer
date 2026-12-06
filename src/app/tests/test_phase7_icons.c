@@ -228,7 +228,7 @@ static void t7_28_embedded_glyphs(Window* win)
 
     static const Command no_glyph[] = { CMD_NONE, CMD_RENAME_CONFIRM,
                                         CMD_RENAME_CANCEL, CMD_SETTINGS_CLOSE };
-    for (size_t i = 0; i < sizeof(no_glyph) / sizeof(no_glyph[0]); ++i)
+    for (size_t i = 0; i < countof(no_glyph); ++i)
         expect(!test_icon_mask(no_glyph[i], 32, a),
                "command %d has a glyph without having a control", (int)no_glyph[i]);
 
@@ -439,7 +439,7 @@ static void t7_32_bar_button_glyphs(Window* win)
 
     unsigned char mask[64 * 64];
 
-    for (size_t i = 0; i < sizeof(slots) / sizeof(slots[0]); ++i) {
+    for (size_t i = 0; i < countof(slots); ++i) {
         BarSlot slot = slots[i];
         const char* name = names[i];
         int w = 0, h = 0;
@@ -697,7 +697,7 @@ static const BarSlot k_glyph_slots[] = { SLOT_PREV, SLOT_NEXT, SLOT_FULLSCREEN,
 /* Every band button, menu entry and icon mask drawn once. */
 static void draw_every_glyph(Window* win, int items, Surface* band, unsigned char* mask)
 {
-    for (size_t i = 0; i < sizeof(k_glyph_slots) / sizeof(k_glyph_slots[0]); ++i)
+    for (size_t i = 0; i < countof(k_glyph_slots); ++i)
         draw_bar_button(win, k_glyph_slots[i], band);
 
     for (int i = 0; i < items; ++i) {
@@ -829,7 +829,7 @@ static void t7_63_application_icon_is_registered(Window* win)
     surface_close(&s);
 
     wchar_t cls[64];
-    if (GetClassNameW(window_handle(win), cls, (int)sizeof(cls)) <= 0) {
+    if (GetClassNameW(window_handle(win), cls, (int)countof(cls)) <= 0) {
         expect(false, "the window has no class name");
         return;
     }

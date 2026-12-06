@@ -174,7 +174,7 @@ static void t8_40_geometry_frames_and_plays(void)
     };
 
     const Loader* l = png_handler();
-    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+    for (size_t i = 0; i < countof(cases); ++i) {
         LoaderCtx* ctx;
         LoaderInfo info;
         LoadStatus st = png_open(cases[i].name, true, NULL, NULL, &ctx, &info);
@@ -253,7 +253,7 @@ static void t8_42_still_pngs_stay_single_frame(void)
         { "png_interlaced.png", 8, 8 }
     };
 
-    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+    for (size_t i = 0; i < countof(cases); ++i) {
         LoaderCtx* ctx;
         LoaderInfo info;
         if (png_open(cases[i].name, true, NULL, NULL, &ctx, &info) != LOAD_OK) continue;
@@ -630,7 +630,7 @@ static void t8_53_a_broken_fctl_is_an_error(void)
     };
 
     const Loader* l = png_handler();
-    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+    for (size_t i = 0; i < countof(cases); ++i) {
         LoaderCtx* ctx;
         LoaderInfo info;
         LoadStatus st = png_open(cases[i].name, true, NULL, NULL, &ctx, &info);

@@ -342,6 +342,9 @@ static void handle_packet(Touchpad* t, RAWINPUT* ri)
 
 void touchpad_init(Touchpad* t, TouchpadFrameSink sink, void* sink_ctx)
 {
+    app_assert(t != NULL);
+    app_assert(sink != NULL);
+
     memset(t, 0, sizeof(*t));
     t->_sink = sink;
     t->_sink_ctx = sink_ctx;

@@ -15,6 +15,7 @@
 #include "../transform.h"
 #include "../vieworder.h"
 #include "../anim.h"
+#include "../stubs.h"
 #include "../touchpad_motion.h"
 
 #include "test_phase0.h"
@@ -30,6 +31,7 @@
 #include "test_phase10.h"
 #include "test_phase11.h"
 
+#include <intrin.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -72,7 +74,7 @@ static const struct { int phase; const Test* tests; } g_tables[] = {
     { 11, phase11_backdrop_tests },
 };
 
-#define TABLE_COUNT (int)(sizeof(g_tables) / sizeof(g_tables[0]))
+#define TABLE_COUNT (int)countof(g_tables)
 
 static int g_failure_count  = 0;
 static int g_probe_depth    = 0;
@@ -328,7 +330,7 @@ char* test_window_title(Window* win)
 {
     wchar_t buf[256];
     if (!window_handle(win)) return heap_strdup("");
-    GetWindowTextW(window_handle(win), buf, (int)sizeof(buf));
+    GetWindowTextW(window_handle(win), buf, (int)countof(buf));
     char* utf8 = heap_dup_w(buf);
     return utf8 ? utf8 : heap_strdup("");
 }
@@ -461,4 +463,32 @@ void test_list(void)
         for (const Test* test = g_tables[t].tests; test->id; ++test)
             printf("  %-8s  phase %2d  %s\n", test->id, g_tables[t].phase, test->name);
     fflush(stdout);
+}
+
+/* Invariant check (app_assert): prints the failing expression, the source
+   location and the test that was running. In self-test mode the run stops with
+   exit code 6; otherwise the message goes to a dialog and the process breaks
+   into the debugger. */
+__declspec(noreturn) void _app_assert(const char* expr, const char* file, int line, const char* func)
+{
+    const char* last_test = test_current_id();
+    if (last_test && !*last_test) last_test = NULL;
+    if (!last_test && selftest_mode()) last_test = "before first test / after last test";
+restart:
+#define MSG_FMT  "%s(%d): %s: assertion failure%s%s%s: %s\n"
+#define MSG_ARGS file, line, func, \
+           last_test ? " during test <" : "", \
+           last_test ? last_test : "", \
+           last_test ? ">" : "", expr
+    printf(MSG_FMT, MSG_ARGS);
+    if (selftest_mode()) {
+        printf("subsequent tests were skipped\n");
+        fflush(stdout);
+        exit(6);
+    }
+    show_messagebox(MSG_FMT, MSG_ARGS);
+    __debugbreak(); /* Let a human attach a debugger */
+    goto restart; /* Re-print message (now presumably piped to debugger stdout) */
+#undef MSG_FMT
+#undef MSG_ARGS
 }

@@ -135,7 +135,7 @@ static void t8_20_geometry_frames_and_loops(void)
     };
 
     const Loader* l = gif_handler();
-    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+    for (size_t i = 0; i < countof(cases); ++i) {
         LoaderCtx* ctx;
         LoaderInfo info;
         LoadStatus st = gif_open(cases[i].name, true, NULL, NULL, &ctx, &info);

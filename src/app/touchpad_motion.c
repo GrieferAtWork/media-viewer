@@ -118,6 +118,9 @@ static void pad_frame_arrived(const TouchPointerValue points[], size_t count,
 
 void touchpad_motion_init(TouchpadMotion* m, Window* owner_window)
 {
+    app_assert(m != NULL);
+    app_assert(owner_window != NULL);
+
     memset(m, 0, sizeof(*m));
     m->_owner_window = owner_window;
     touchpad_init(&m->_pad, pad_frame_arrived, m);

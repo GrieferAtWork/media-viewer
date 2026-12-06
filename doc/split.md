@@ -21,8 +21,8 @@ separator and the pane rectangles; `input.c` moves the separator.
 
 ```c
 typedef struct MediaSplit {            /* members are private to split.c (_) */
-    ViewOrder* _order;     /* [1..1] [const] the order the unit is read from        */
-    HWND       _window;    /* [1..1] [const] the window the panes are painted into  */
+    Window*    _owner_window; /* [1..1] [const] the window the panes are painted into */
+    ViewOrder* _order;        /* [1..1] [const] the order the unit is read from        */
     Media*     _a;         /* [0..1] [owned] the media object of side A             */
     Media*     _b;         /* [0..1] [owned] the media object of side B             */
     Media*     _prev_a;    /* [0..1] [owned] side A of the unit this one replaced   */

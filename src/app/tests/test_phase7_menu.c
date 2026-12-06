@@ -47,8 +47,8 @@ static void t7_11_menu_items(Window* win)
         CMD_PLAY_PAUSE, CMD_PREV_FRAME, CMD_NEXT_FRAME,
         CMD_VOLUME_UP, CMD_VOLUME_DOWN, CMD_VOLUME_MUTE
     };
-    const int always_n = (int)(sizeof(always) / sizeof(always[0]));
-    const int gated_n  = (int)(sizeof(gated) / sizeof(gated[0]));
+    const int always_n = (int)countof(always);
+    const int gated_n  = (int)countof(gated);
 
     for (size_t i = 0; i != always_n; ++i)
         expect(test_config_binding_count(always[i]) > 0,
@@ -264,7 +264,7 @@ static void t7_45_unusable_menu_entries_are_greyed(Window* win)
     long long zn = 0, zd = 0;
     transform_zoom_rational(media_view(render_media(window_render(win))), &zn, &zd);
     static const Command zoom_cmds[] = { CMD_ZOOM_CYCLE, CMD_ZOOM_IN, CMD_ZOOM_OUT };
-    for (size_t i = 0; i < sizeof(zoom_cmds) / sizeof(zoom_cmds[0]); ++i) {
+    for (size_t i = 0; i < countof(zoom_cmds); ++i) {
         int at = p7_menu_index_of(win, zoom_cmds[i]);
         expect(at >= 0, "the menu has no entry for command %d", (int)zoom_cmds[i]);
         expect(!test_ui_menu_item_enabled(window_menu(win), at),
@@ -306,7 +306,7 @@ static void t7_47_menu_entries_need_viewable_media(Window* win)
                                     CMD_ZOOM_OUT, CMD_OPEN_EXTERNALLY,
                                     CMD_SHOW_IN_EXPLORER, CMD_RENAME,
                                     CMD_COPY_FILENAME };
-    const size_t n = sizeof(cmds) / sizeof(cmds[0]);
+    const size_t n = countof(cmds);
 
     for (size_t i = 0; i < n; ++i) {
         int at = p7_menu_index_of(win, cmds[i]);

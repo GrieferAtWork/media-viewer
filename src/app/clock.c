@@ -39,7 +39,9 @@ static void timer_callback(HWND hwnd, UINT msg, UINT_PTR id, DWORD ms)
 void clock_init(Clock* clock, Window* owner_window,
               void (*tick)(void* ctx, int delta_ms), void* ctx)
 {
-    if (!clock) return;
+    app_assert(clock != NULL);
+    app_assert(owner_window != NULL);
+    app_assert(tick != NULL);
 
     memset(clock, 0, sizeof(Clock));
     clock->_interval_ms   = 40;         /* 25 fps default; media overrides it */

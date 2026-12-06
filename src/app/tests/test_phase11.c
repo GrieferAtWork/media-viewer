@@ -107,7 +107,7 @@ static void t11_3_line_endings(Window* win)
 {
     static const char* names[] = { "text_lf.txt", "text_crlf.txt", "text_cr.txt" };
 
-    for (int i = 0; i < (int)(sizeof(names) / sizeof(names[0])); ++i)
+    for (int i = 0; i < (int)countof(names); ++i)
         expect_document(open_text(win, names[i]), names[i], k_three_lines,
                         strlen(k_three_lines));
 }
@@ -122,7 +122,7 @@ static void t11_4_encodings(Window* win)
         "text_utf32le.txt", "text_utf32be.txt"
     };
 
-    for (int i = 0; i < (int)(sizeof(names) / sizeof(names[0])); ++i)
+    for (int i = 0; i < (int)countof(names); ++i)
         expect_document(open_text(win, names[i]), names[i], k_three_lines,
                         strlen(k_three_lines));
 

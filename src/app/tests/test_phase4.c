@@ -588,7 +588,7 @@ static void t4_14_stills_decode_without_a_dll(Window* win)
     static const char* stills[] = { "seed8.bmp", "blocks32.jpg", "seed64.png",
                                     "seed8.tga", "sample.psd", "seed8.ppm", "seed8.pgm" };
 
-    for (int i = 0; i < (int)(sizeof(stills) / sizeof(stills[0])); ++i) {
+    for (int i = 0; i < (int)countof(stills); ++i) {
         char* path = fixture_path(stills[i]);
         expect(render_load(window_render(win), path), "%s failed to decode: %s", stills[i],
                media_error_text(render_media(window_render(win))));
@@ -613,7 +613,7 @@ static void t4_15_error_text_stays_inside_the_media_area(Window* win)
     static const int widths[] = { 200, 120 };
     const int overhang = 2;      /* ink may run a pixel or two past a glyph's advance */
 
-    for (int i = 0; i < (int)(sizeof(widths) / sizeof(widths[0])); ++i) {
+    for (int i = 0; i < (int)countof(widths); ++i) {
         Frame* f = test_scene(win, "truncated.png", widths[i], 160);
         int pad  = dpi_scale(config()->bar_pad, (int)window_dpi(win));
 

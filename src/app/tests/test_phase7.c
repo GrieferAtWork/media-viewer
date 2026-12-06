@@ -45,7 +45,7 @@ char* p7_control_text(Window* win, BarSlot slot)
     if (!h || !IsWindow(h)) return heap_strdup("");
 
     wchar_t buf[64];
-    GetWindowTextW(h, buf, (int)sizeof(buf));
+    GetWindowTextW(h, buf, (int)countof(buf));
     char* utf8 = heap_dup_w(buf);
     return utf8 ? utf8 : heap_strdup("");
 }

@@ -318,7 +318,7 @@ MediaFormat mediatype_format_from_extension(const char* path)
     const char* dot = strrchr(path, '.');
     if (!dot || dot[1] == '\0') return FMT_UNKNOWN;
 
-    for (size_t i = 0; i < sizeof(g_ext_table) / sizeof(g_ext_table[0]); ++i) {
+    for (size_t i = 0; i < countof(g_ext_table); ++i) {
         if (_stricmp(dot + 1, g_ext_table[i].ext) == 0) return g_ext_table[i].fmt;
     }
     return FMT_UNKNOWN;
@@ -326,7 +326,7 @@ MediaFormat mediatype_format_from_extension(const char* path)
 
 int test_mediatype_supported_extension_count(void)
 {
-    return (int)(sizeof(g_ext_table) / sizeof(g_ext_table[0]));
+    return (int)countof(g_ext_table);
 }
 
 const char* test_mediatype_supported_extension(int index)

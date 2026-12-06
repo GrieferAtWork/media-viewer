@@ -319,6 +319,9 @@ static LRESULT CALLBACK bar_slider_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
 
 void ui_bar_init(UIBar* bar, Window* owner_window)
 {
+    app_assert(bar != NULL);
+    app_assert(owner_window != NULL);
+
     /* The caller's storage: everything is decided here, nothing is inherited. */
     memset(bar, 0, sizeof(*bar));
     bar->_master_visible = true;

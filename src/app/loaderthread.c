@@ -236,6 +236,8 @@ static DWORD WINAPI worker_loop(LPVOID arg)
    freshly created thread. NULL when a thread could not be created. */
 static LoaderWorker* worker_take(LoaderThread* loader)
 {
+    app_assert(loader != NULL);
+
     LoaderWorker* w = NULL;
 
     AcquireSRWLockExclusive(&g_pool_lock);

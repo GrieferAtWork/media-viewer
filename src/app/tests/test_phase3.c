@@ -120,7 +120,7 @@ static void t3_1_magic_table(void)
         { "shell.ico",   ico_head,  sizeof(ico_head),  FMT_ICO, KIND_IMAGE }
     };
 
-    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+    for (size_t i = 0; i < countof(cases); ++i) {
         unsigned char head[MEDIATYPE_HEAD_BYTES];
         size_t len = 0;
         head_copy(head, cases[i].head, cases[i].len, &len);
@@ -614,7 +614,7 @@ static void t3_7_handler_capabilities(void)
     static const MediaFormat wired[] = {
         FMT_BMP, FMT_JPG, FMT_TGA, FMT_PSD, FMT_PPM, FMT_PGM
     };
-    for (int i = 0; i < (int)(sizeof(wired) / sizeof(wired[0])); ++i) {
+    for (int i = 0; i < (int)countof(wired); ++i) {
         const Loader* l = loader_find_format(wired[i]);
         expect(l != NULL, "no handler for %s", mediatype_format_name(wired[i]));
         if (!l) continue;
@@ -667,7 +667,7 @@ static void t3_7_handler_capabilities(void)
     static const MediaFormat unwired[] = {
         FMT_MP4, FMT_MKV, FMT_AVI, FMT_FLV
     };
-    for (int i = 0; i < (int)(sizeof(unwired) / sizeof(unwired[0])); ++i) {
+    for (int i = 0; i < (int)countof(unwired); ++i) {
         const Loader* l = loader_find_format(unwired[i]);
         expect(l != NULL, "no handler for %s", mediatype_format_name(unwired[i]));
         if (l) {
@@ -710,7 +710,7 @@ static void t3_8_real_files_from_disk(void)
         { "extension_only.mov", FMT_MP4, KIND_VIDEO }  /* extension decides */
     };
 
-    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+    for (size_t i = 0; i < countof(cases); ++i) {
         char* path = fixture_path(cases[i].name);
         MediaProbe p;
         bool ok = mediatype_probe_file(path, &p);

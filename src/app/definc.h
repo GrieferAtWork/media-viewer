@@ -41,8 +41,19 @@
 #include <stdbool.h>
 
 
+/* Programming aids */
+#define countof(A) (sizeof(A) / sizeof(*(A)))
+
+
 /* Debugging helpers... */
 #include <stdio.h>
 #define DBG_HERE() printf("DBG_HERE:%s:%d:%s\n", __FILE__, __LINE__, __func__)
+
+#ifdef WITHOUT_TESTS
+#define app_assert(expr) (void)0
+#else
+__declspec(noreturn) void _app_assert(const char* expr, const char* file, int line, const char* func);
+#define app_assert(expr) (void)((expr) || (_app_assert(#expr, __FILE__, __LINE__, __func__), 0))
+#endif
 
 #endif

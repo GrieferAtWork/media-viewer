@@ -5,7 +5,6 @@
 
 #include <string.h>
 #include <ctype.h>
-#include <assert.h>
 
 #include "window.h"
 #include "ui_bar.h"
@@ -171,8 +170,8 @@ static bool sync_unit(MediaSplit* s, bool restart)
 
 void split_init(MediaSplit* split, Window* owner_window)
 {
-    assert(split);
-    assert(owner_window);
+    app_assert(split != NULL);
+    app_assert(owner_window != NULL);
 
     memset(split, 0, sizeof(*split));
     split->_owner_window = owner_window;

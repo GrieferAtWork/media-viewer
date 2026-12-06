@@ -103,7 +103,7 @@ static void t4_16_open_reports_geometry_without_pixels(void)
         { "header_only.ppm", 8, 8, FMT_PPM }
     };
 
-    for (int i = 0; i < (int)(sizeof(cases) / sizeof(cases[0])); ++i) {
+    for (int i = 0; i < (int)countof(cases); ++i) {
         LoaderCtx* ctx = NULL;
         LoaderInfo info;
         const Loader* l = NULL;
@@ -416,7 +416,7 @@ static void t4_20_cancellation_stops_at_each_unit_of_work(void)
 
     static const char* fixtures[] = { "seed8.bmp", "seed64.png", "seed256.jpg", "huge.ppm" };
 
-    for (int i = 0; i < (int)(sizeof(fixtures) / sizeof(fixtures[0])); ++i) {
+    for (int i = 0; i < (int)countof(fixtures); ++i) {
         LoaderCtx* ctx = NULL;
         LoaderInfo info;
         const Loader* l = NULL;

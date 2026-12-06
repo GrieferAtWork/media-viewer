@@ -280,7 +280,7 @@ static void t0_15_path_helpers(void)
         { "",               "file.txt", "file.txt" },           /* empty base         */
         { NULL,             NULL,       "" },
     };
-    for (size_t i = 0; i < sizeof(joins) / sizeof(joins[0]); ++i) {
+    for (size_t i = 0; i < countof(joins); ++i) {
         char* got = heap_join_path(joins[i].a, joins[i].b);
         expect(got != NULL && strcmp(got, joins[i].want) == 0,
                "heap_join_path('%s', '%s') gave '%s', expected '%s'",
@@ -299,7 +299,7 @@ static void t0_15_path_helpers(void)
         { "C:\\",                 NULL },       /* the root has no parent */
         { NULL,                   NULL },
     };
-    for (size_t i = 0; i < sizeof(parents) / sizeof(parents[0]); ++i) {
+    for (size_t i = 0; i < countof(parents); ++i) {
         char* got = heap_parent_dir(parents[i].path);
         if (parents[i].want) {
             expect(got != NULL && strcmp(got, parents[i].want) == 0,
@@ -616,7 +616,7 @@ static void t0_23_path_basename(void)
         { "",                   "" },
         { NULL,                 "" },
     };
-    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+    for (size_t i = 0; i < countof(cases); ++i) {
         const char* got = path_basename(cases[i].path);
         expect(got != NULL && strcmp(got, cases[i].want) == 0,
                "path_basename('%s') gave '%s', expected '%s'",
@@ -645,7 +645,7 @@ static void t0_24_absolute_path(void)
         { "",                   "" },
         { NULL,                 "" },
     };
-    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+    for (size_t i = 0; i < countof(cases); ++i) {
         char* got = heap_absolute_path(cases[i].path);
         expect(got != NULL && strcmp(got, cases[i].want) == 0,
                "heap_absolute_path('%s') gave '%s', expected '%s'",

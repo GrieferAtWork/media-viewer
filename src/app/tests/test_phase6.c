@@ -584,7 +584,7 @@ static void t6_19_pan_directions(Window* win)
         { 'S',  0, -4, "S" },
     };
 
-    for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); ++i) {
+    for (size_t i = 0; i < countof(keys); ++i) {
         int before_count = test_input_command_exec_count(CMD_PAN_LEFT) +
                            test_input_command_exec_count(CMD_PAN_RIGHT) +
                            test_input_command_exec_count(CMD_PAN_UP) +

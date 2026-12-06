@@ -213,6 +213,9 @@ static HMENU menu_current(UIMenu* m)
 
 void ui_menu_init(UIMenu* menu, Window* owner_window)
 {
+    app_assert(menu != NULL);
+    app_assert(owner_window != NULL);
+
     memset(menu, 0, sizeof(*menu));
     menu->_owner_window = owner_window;
     menu->_shortcut_menu = menu_build(menu);

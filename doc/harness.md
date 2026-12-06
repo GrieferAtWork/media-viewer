@@ -15,7 +15,8 @@ image-viewer.exe [file] [--perf-log] [--vo-seed=<file> | --vo-seed-and-delete=<f
 ```
 
 Exit codes: `0` all pass, `1` assertion failure, `2` bad usage / no matching test,
-`3` unhandled exception, `4` heap corruption, `5` leaks (debug builds only).
+`3` unhandled exception, `4` heap corruption, `5` leaks (debug builds only),
+`6` an `app_assert()` invariant broke.
 Both builds emit `.pdb` files.
 
 Both binaries are **GUI-subsystem** processes (`/SUBSYSTEM:WINDOWS`), so starting
@@ -66,7 +67,7 @@ soon as the app itself starts calling it.
 |---|---|
 | `src/app/main.c` | command-line setup, master `__try/__except`, `shutdown_all()` |
 | `src/app/cli.c` | argument parsing: `[file]`, `--selftest`, `--list`, `--only`, `--phase`, `--verbose`, `--perf-log`, `--vo-seed=`, `--vo-seed-and-delete=` |
-| `src/app/definc.h` | CRT debug config + `LEAK_DBG_*` macros (first include everywhere) |
+| `src/app/definc.h` | CRT debug config + `LEAK_DBG_*` macros, `countof()`, `app_assert()` (first include everywhere) |
 | `src/app/tests/test_core.c` | phase tables, `expect()`, failure dumps, report, the per-test `test_reset_state()`, shared scene helpers (`test_open_scene`, `test_scene`, `test_scene_logical`, `test_close_scene`, `test_press`, `test_display_rect`, `test_control_shown`, `test_ink_extent`, `test_window_title`) |
 | `src/app/tests/test_frame.c` | the captured frame: `test_frame_capture()` copies the pipeline's viewport, `test_frame_px()` reads one pixel, `test_frame_free()` releases the copy |
 | `src/app/tests/test_phase0.c` | Phase 0 tests |
@@ -222,6 +223,26 @@ point itself is the assertion.
 
 `test_probe_begin()` / `test_probe_end()` temporarily allow failures — used by
 `T0.1` to prove a broken assertion is actually detected.
+
+## Invariants (`app_assert`) and `countof`
+
+`app_assert(expr)` (`src/app/definc.h`) checks a precondition the code relies on:
+invariants a function assumes are asserted before the function touches them, and
+a constructor asserts that every argument a `[1..1]` or `[const]` field is
+initialized from is non-NULL. A failing `app_assert` calls `_app_assert()`
+(`src/app/tests/test_core.c`), which prints the expression, the source file, line
+and function, and the id of the test that was running:
+
+- in self-test mode: `subsequent tests were skipped` follows and the process exits
+  with `6`;
+- in normal mode: the same text goes to a dialog and the process breaks into the
+  debugger.
+
+`app_assert` compiles away when `WITHOUT_TESTS` is defined.
+
+`countof(A)` (`src/app/definc.h`) is the element count of a fixed array — it
+replaces `sizeof(A) / sizeof(A[0])` everywhere, including the length arguments of
+APIs that take a character count (`GetWindowTextW`, `GetClassNameW`).
 
 ## Frame capture
 
