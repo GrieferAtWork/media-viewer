@@ -47,46 +47,46 @@ typedef struct Frame {
    as the window title while no media item is on screen. */
 #define NO_MEDIA_MESSAGE "no media loaded"
 
-/* One rendering pipeline: the world buffer the viewport shows, the split that
-   composes into it, the text font the composite lettering uses and the counters
-   that make "exactly one render pass" an assertion. */
+/* One rendering pipeline: the world buffer the viewport shows, the unit it
+   composes, the text font the composite lettering uses and the counters that
+   make "exactly one render pass" an assertion. */
 typedef struct Render {
     HBITMAP        _scene_bitmap;            /* [0..1] [owned] the off-screen world DIB (BGRA) */
-    unsigned char* _scene_bits;              /* [valid_if(_scene_bitmap != NULL)] pixels of that DIB */
+    unsigned char* _scene_bits;              /* [0..<_world_width * _world_height * 4>] pixels of _scene_bitmap */
     HDC            _scene_dc;                /* [0..1] [owned] memory DC selecting _scene_bitmap */
-    int            _viewport_width;          /* [1..1] client width the buffer was built for */
-    int            _viewport_height;         /* [1..1] client height the buffer was built for */
-    int            _world_width;             /* [1..1] _viewport_width + 2 * PAN_MARGIN */
-    int            _world_height;            /* [1..1] _viewport_height + 2 * PAN_MARGIN */
-    int            _viewport_x;              /* [0.._world_width-1] viewport origin inside the world */
-    int            _viewport_y;              /* [0.._world_height-1] likewise */
-    bool           _scene_pending;           /* [1..1] a composited scene awaits commit */
-    long long      _composite_count;         /* [1..1] scenes this instance composed */
-    long long      _commit_count;            /* [1..1] scenes it published */
-    long long      _blit_count;              /* [1..1] whole-viewport BitBlts out of the buffer */
-    long long      _refine_rows_sampled;     /* [1..1] rows the refinement sampled */
-    long long      _refine_cells_sampled;    /* [1..1] destination cells it sampled */
-    long long      _refine_abort_count;      /* [1..1] refinements stopped by input */
+    int            _viewport_width;          /* client width the buffer was built for, 0 without one */
+    int            _viewport_height;         /* client height the buffer was built for, 0 without one */
+    int            _world_width;             /* _viewport_width + 2 * PAN_MARGIN, 0 without a buffer */
+    int            _world_height;            /* _viewport_height + 2 * PAN_MARGIN, 0 without a buffer */
+    int            _viewport_x;              /* [valid_if(_scene_bitmap != NULL)] viewport origin inside the world */
+    int            _viewport_y;              /* [valid_if(_scene_bitmap != NULL)] likewise */
+    bool           _scene_pending;           /* a composited scene awaits commit */
+    long long      _composite_count;         /* scenes this instance composed */
+    long long      _commit_count;            /* scenes it published */
+    long long      _blit_count;              /* whole-viewport BitBlts out of the buffer */
+    long long      _refine_rows_sampled;     /* rows the refinement sampled */
+    long long      _refine_cells_sampled;    /* destination cells it sampled */
+    long long      _refine_abort_count;      /* refinements stopped by input */
     HFONT          _text_font;               /* [0..1] [owned] the font the composite lettering uses */
     int            _text_font_size;          /* [valid_if(_text_font != NULL)] device px that font was built for */
     char*          _text_font_name;          /* [0..1] [owned] the face _text_font came from */
     char*          _status_text;             /* [0..1] [owned] UTF-8 text of the media-area message */
-    MediaSplit     _pipeline;                /* [valid_if(_pipeline_up)] the unit under the cursor */
-    bool           _pipeline_up;             /* [1..1] split_init ran on _pipeline */
+    MediaSplit     _pipeline;                /* [owned] the unit under the cursor, emptied by render_clear_display() */
 } Render;
 
-/* Build this pipeline's buffers for the window's current client size. false when
-   the buffer cannot be allocated (error in util_last_error()). */
+/* Build this pipeline for the window it belongs to: its buffers come up at the
+   current client size and its pipeline is prepared for the window's view order.
+   false when either cannot be created; the reason is then in util_last_error(). */
 bool render_init(Render* render);
 void render_resize(Render* render, int w, int h);   /* client size change; no-op if <=0 */
-void render_fini(Render* render);                   /* release buffer, font, status text, media */
+void render_fini(Render* render);                   /* release buffer, font, status text, pipeline */
 
 /* The Media object painting the media pane: the media side of the unit on
    screen, or the item itself when there is no unit. Its zoom, its playback, its
    loader and its observables are reached through it. */
 Media*      render_media(Render* render);
-MediaSplit* render_split(Render* render);           /* the pipeline the cursor is on, [0..1]  */
-TextView*   render_textview(Render* render);        /* the description pane on screen, [0..1]   */
+MediaSplit* render_split(Render* render);           /* the pipeline this instance composes      */
+TextView*   render_textview(Render* render);        /* the description pane on screen, NULL without one */
 
 /* Put the view-order entry `path` on screen: a pipeline for it, decoded on its
    own loader threads. With a description file of the same name directly beside it
@@ -103,7 +103,8 @@ void render_go_next(Render* render);
    displayable. */
 bool render_load(Render* render, const char* path);
 
-/* Nothing is displayed: no pipeline, no item, no pane. */
+/* Empty the pipeline: no unit, no backdrop, no pane. The window title goes back
+   to the placeholder message. */
 void render_clear_display(Render* render);
 
 /* Harvest the decodes that finished since the last composite. True when one

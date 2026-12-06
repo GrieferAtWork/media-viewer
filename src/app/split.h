@@ -51,9 +51,10 @@ typedef struct MediaSplit {
    painting into `window`. false when either is missing. */
 bool split_init(MediaSplit* split, HWND window, ViewOrder* order);
 
-/* Release the unit, both backdrops, the item and the two paths; the pipeline's
-   own storage belongs to the caller. */
-void split_fini(MediaSplit* split);
+/* Release everything a pipeline owns: the unit's media objects, both backdrops,
+   the item and the two paths. The pipeline keeps its window and its order and can
+   take a new unit; its own storage belongs to the caller. */
+void split_clear(MediaSplit* split);
 
 /* Put the view-order entry `item` on the pipeline. An entry that is already part of
    the unit on screen changes nothing. */

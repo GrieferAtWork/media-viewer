@@ -73,13 +73,11 @@ Every viewport pixel is written once per stage: the band takes the bar colour,
 text overwrites the band. Nothing is painted under the media - the blend of media
 and media background happens in the same write.
 
-Each instance owns one `MediaSplit`: the pipeline it composes, held inside the
-`Render` object; `render_show(path)` prepares it with `split_init()` - the window
-handle and the window's `ViewOrder` - on first use and keeps it while the cursor
-moves through the order. Putting a unit on it writes the title bar with the basename
-of the media pane's file; `render_clear_display()` returns the title to the
-placeholder. `render_fini()` releases the instance with `split_fini()`, which frees
-everything the pipeline holds but not the pipeline itself. Each
+Each instance owns one `MediaSplit`: the pipeline it composes, stored inside the
+`Render` object and prepared by `render_init()` with the window handle and the
+window's `ViewOrder`. Putting a unit on it - `render_show(path)` - writes the title
+bar with the basename of the media pane's file; `render_clear_display()` empties it
+with `split_clear()` and returns the title to the placeholder. Each
 pane of the pipeline is painted by the unit's own side as soon as that side has
 something to show - pixels, vector geometry or a pane - and by the media object of
 the unit it replaced while it does not. `render_media()`, `render_split()` and

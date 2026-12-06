@@ -46,8 +46,6 @@
    media and its background meet in one pass without a channel shuffle.
    -------------------------------------------------------------------------- */
 
-/* The split this pipeline composes: NULL until the first item is shown. */
-static MediaSplit* pipeline_of(Render* r) { return r->_pipeline_up ? &r->_pipeline : NULL; }
 
 /* The viewport's first pixel inside the world buffer. */
 static unsigned char* view_bits(const Render* r)
@@ -62,26 +60,25 @@ static unsigned char* view_bits(const Render* r)
    pipeline carries the message the empty media area shows. */
 static void note_window_title(Render* r)
 {
-    MediaSplit* p = pipeline_of(r);
-    const char* media = p ? split_side_a_path(p) : NULL;
+    const char* media = split_side_a_path(&r->_pipeline);
     window_set_title(media && media[0] ? path_basename(media) : NO_MEDIA_MESSAGE);
 }
 
-Media* render_media(Render* r) { return split_shown_a(pipeline_of(r)); }
+Media* render_media(Render* r) { return split_shown_a(&r->_pipeline); }
 
-MediaSplit* render_split(Render* r) { return pipeline_of(r); }
+MediaSplit* render_split(Render* r) { return &r->_pipeline; }
 
 /* The text pane currently on screen. */
-TextView* render_textview(Render* r) { return media_textview(split_shown_pane(pipeline_of(r))); }
+TextView* render_textview(Render* r) { return media_textview(split_shown_pane(&r->_pipeline)); }
 
 /* The unit under the cursor can appear at any pass: the view order fills in
    lazily, so a pair only becomes a unit once both of its entries are in it. */
-bool render_poll(Render* r) { return split_poll(pipeline_of(r)); }
+bool render_poll(Render* r) { return split_poll(&r->_pipeline); }
 
 /* Every decode the pipeline holds is at rest. */
 bool test_render_wait_idle(Render* r, int timeout_ms)
 {
-    return test_split_wait_idle(pipeline_of(r), timeout_ms);
+    return test_split_wait_idle(&r->_pipeline, timeout_ms);
 }
 
 /* Put the view-order entry `path` on the pipeline: the media objects of its unit
@@ -91,13 +88,6 @@ void render_show(Render* r, const char* path)
 {
     if (!path || !path[0]) return;
 
-    if (!r->_pipeline_up) {
-        if (!split_init(&r->_pipeline, window_handle(), window_view_order())) {
-            render_set_status_text(r, util_last_error());
-            return;
-        }
-        r->_pipeline_up = true;
-    }
     split_show(&r->_pipeline, path);
     note_window_title(r);
 }
@@ -114,9 +104,9 @@ static const char* step_unit(Render* r, int delta)
     int start = test_vo_index(order);
     const char* path = vo_move(order, delta);
 
-    if (path && split_item_in_unit(pipeline_of(r), path)) {
+    if (path && split_item_in_unit(&r->_pipeline, path)) {
         const char* beyond = vo_move(order, delta);
-        if (beyond && !split_item_in_unit(pipeline_of(r), beyond)) return beyond;
+        if (beyond && !split_item_in_unit(&r->_pipeline, beyond)) return beyond;
 
         /* Nothing beyond this unit: the cursor goes back where it started. */
         vo_set_index(order, start);
@@ -135,17 +125,16 @@ bool render_load(Render* r, const char* path)
     if (!path || !path[0]) return false;
 
     render_show(r, path);
-    test_split_wait_loaded(pipeline_of(r));
+    test_split_wait_loaded(&r->_pipeline);
 
     Media* pane = render_media(r);
     return media_has_pixels(pane) || media_is_vector(pane) || media_kind(pane) == KIND_TEXT;
 }
 
-/* Nothing is displayed: no pipeline, no item, no pane. */
+/* Empty the pipeline: no unit, no backdrop, no pane. */
 void render_clear_display(Render* r)
 {
-    split_fini(&r->_pipeline);
-    r->_pipeline_up = false;
+    split_clear(&r->_pipeline);
     note_window_title(r);
 }
 
@@ -174,9 +163,6 @@ static void destroy_buffer(Render* r)
     r->_scene_pending  = false;
 }
 
-/* A new buffer holds no composited scene. */
-static void reset_scenes(Render* r) { split_reset_scenes(pipeline_of(r)); }
-
 static bool create_buffer(Render* r, int w, int h)
 {
     if (w <= 0 || h <= 0) return false;
@@ -190,7 +176,8 @@ static bool create_buffer(Render* r, int w, int h)
     r->_world_height    = h + 2 * PAN_MARGIN;
     r->_viewport_x      = r->_viewport_y = PAN_MARGIN;
 
-    reset_scenes(r);
+    /* A new buffer holds no composited scene. */
+    split_reset_scenes(&r->_pipeline);
 
     r->_scene_bitmap = make_dib(ref, r->_world_width, r->_world_height, &r->_scene_bits);
 
@@ -245,13 +232,15 @@ HFONT render_text_font(Render* r)
     return ensure_font(r);
 }
 
-/* Build this pipeline for the window it belongs to: its buffers come up at the
-   current client size and the first scene is composited and published before the
-   call returns. false when the buffer cannot be allocated; the reason is then in
-   util_last_error(). */
+/* Build this pipeline for the window it belongs to: its split reads that window's
+   view order, its buffers come up at the current client size, and the first scene
+   is composited and published before the call returns. false when either cannot be
+   created; the reason is then in util_last_error(). */
 bool render_init(Render* r)
 {
     memset(r, 0, sizeof(*r));
+
+    if (!split_init(&r->_pipeline, window_handle(), window_view_order())) return false;
 
     int w, h;
     window_get_client_size(&w, &h);
@@ -338,10 +327,9 @@ void render_stage(Render* r)
        top. The pipeline painting it also paints the band. A unit divides the
        area into the media pane and the description pane. */
     int media_bottom = (bar_top >= 0) ? bar_top : h;
-    MediaSplit* split = pipeline_of(r);
-    bool media_painted = split &&
-        split_composite(split, r->_scene_dc, r->_scene_bits, r->_world_width, r->_world_height,
-                        &r->_viewport_x, &r->_viewport_y, w, h, media_bottom);
+    bool media_painted = split_composite(&r->_pipeline, r->_scene_dc, r->_scene_bits,
+                                          r->_world_width, r->_world_height,
+                                          &r->_viewport_x, &r->_viewport_y, w, h, media_bottom);
 
     if (!media_painted) {
         /* No pipeline paints the area: it is the display background, with the

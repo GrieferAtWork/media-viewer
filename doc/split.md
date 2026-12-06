@@ -38,7 +38,7 @@ typedef struct MediaSplit {            /* members are private to split.c (_) */
 
 | state | means |
 |---|---|
-| `split_init(split, window, order)` / `split_fini(split)` | prepare the caller's storage / release the unit's media objects, both backdrops, the item and the two paths |
+| `split_init(split, window, order)` / `split_clear(split)` | prepare the caller's storage / release the unit's media objects, both backdrops, the item and the two paths, leaving the pipeline usable |
 | `split_show(split, item)` | put the entry `item` on the pipeline; an entry already in the unit on screen changes nothing |
 | `split_poll(split)` | re-read the order around the entry and harvest every decode the pipeline holds; true when something on screen changed |
 | `split_active(split)` | the unit is shown side by side: both sides exist and side B carries no error of its own |
@@ -96,9 +96,10 @@ is `adopt_panes()` plus `painted_side()` at the top of `split_composite()`; an
 empty media area is `split_composite()` returning false, and `render.c` then paints
 the display background and the status text there (`doc/rendering.md`).
 
-`split_fini(split)` releases the unit's media objects, both backdrops, the item and
-the two paths; the storage of the pipeline itself belongs to the caller.
-`window_close()` does it through `render_fini()`.
+`split_clear(split)` releases the unit's media objects, both backdrops, the item and
+the two paths; the pipeline keeps its window and its order and can take a new unit,
+and its storage belongs to the caller. `render_clear_display()` and `render_fini()`
+call it.
 
 ## The panes
 

@@ -197,7 +197,7 @@ void split_show(MediaSplit* split, const char* item)
     sync_unit(split, restart);
 }
 
-void split_fini(MediaSplit* split)
+void split_clear(MediaSplit* split)
 {
     if (!split) return;
 
