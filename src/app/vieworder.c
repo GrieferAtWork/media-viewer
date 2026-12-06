@@ -580,7 +580,7 @@ static DWORD WINAPI view_order_thread(void* arg)
     } else if (!selftest_mode() && window_handle(order->_owner_window) &&
                CoInitializeEx(NULL, COINIT_APARTMENTTHREADED) == S_OK) {
         vo_explorer_order(launched, job->foreground_window,
-                          vo_sink_append, order, vo_walk_stopped, NULL,
+                          vo_sink_append, order, vo_walk_stopped, order,
                           vo_sink_origin, order);
         CoUninitialize();
     }
