@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "textview.h"
 
@@ -14,17 +13,11 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-    A pane is one child window and one caller-provided object. Everything the
-    application needs from Scintilla goes through that object's direct function,
-    so no message has to travel through the window's message queue.
-
-    | what is set                    | where it comes from                |
-    |--------------------------------|------------------------------------|
-    | font, size, text/pane colours  | config                             |
-    | every other appearance value   | literals in apply_style()          |
-    | number margin                  | measured from the widest line      |
-    |                                | number                             |
-    -------------------------------------------------------------------------- */
+   A text pane is one Scintilla child window plus a caller-supplied TextView. All
+   Scintilla access goes through the object's direct function, so nothing travels
+   through the message queue. Appearance comes from config(), except the values in
+   apply_style(); the number margin follows the widest line number. doc/textview.md.
+   -------------------------------------------------------------------------- */
 
 /* The only shared state: how many panes are alive. Scintilla's window classes
    are registered with the first pane and released with the last one. */
@@ -131,10 +124,10 @@ static void set_number_margin(const TextView* tv)
 
 /* ------------------------ the pane's own window procedure ------------------ */
 
-/* The pointer sitting on the pane sends its mouse messages to the pane, and
-   Scintilla has no use for the extra buttons. They are the application's
-   gestures, so they are taken here and run with the position converted into
-   main-window client coordinates - the binding rules read the client area. */
+/* A pointer on the pane sends its mouse messages to the pane. The extra buttons
+   are the application's gestures: they are taken here, with the position
+   converted to main-window client coordinates, which is what the binding rules
+   read. */
 static LRESULT pane_window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     TextView* tv = (TextView*)(intptr_t)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
@@ -333,10 +326,9 @@ HWND textview_handle(const TextView* tv)
     return tv->_hwnd;
 }
 
-/* Scintilla keeps its own picture of the system (mouse settings, colour scheme,
-   monitor resolution) and the documentation asks the top-level window to
-   forward these messages to it. A pane whose window is not there is not
-   forwarded to. */
+/* Scintilla keeps its own picture of the system (mouse, colours, resolution) and
+   its docs ask the top-level window to forward these messages to it. A pane with
+   no window is not forwarded to. */
 void textview_forward_message(TextView* tv, UINT msg, WPARAM wp, LPARAM lp)
 {
     app_assert(tv != NULL);
@@ -345,13 +337,9 @@ void textview_forward_message(TextView* tv, UINT msg, WPARAM wp, LPARAM lp)
 
 /* -------------------------- input the pane does not consume ---------------- */
 
-/* Scintilla posts WM_NOTIFY for keys it did not handle: ch holds the key code,
-   modifiers the Scintilla modifier bits. Every other notification reports input
-   the pane acted on (SCN_CHARADDED, SCN_DOUBLECLICK, SCN_MODIFIED, SCN_ZOOM)
-   or state it changed itself, and the click notifications that exist
-   (SCN_MARGINCLICK, SCN_HOTSPOT*, SCN_INDICATOR*, SCN_CALLTIPCLICK, dwell,
-   autocompletion, user lists) need sensitive margins, hotspots, indicators,
-   call tips or completion lists - none of which this pane uses. */
+/* Scintilla posts WM_NOTIFY only for keys it did not handle: ch is the key code,
+   modifiers the Scintilla modifier bits. The other notifications need margins,
+   hotspots, indicators, call tips or completion lists - this pane has none. */
 bool textview_handle_notify(const TextView* tv, LPARAM lp)
 {
     app_assert(tv != NULL);
@@ -407,9 +395,9 @@ void test_textview_paint(TextView* tv)
     if (tv && tv->_hwnd && IsWindow(tv->_hwnd)) SendMessageW(tv->_hwnd, WM_PAINT, 0, 0);
 }
 
-/* The pane's key map reads the modifier state of a physical keyboard, so a
-   key injected into the pane is not fully under the caller's control. The
-   commands behind those keys are: same effect, no keyboard involved. */
+/* The pane's key map reads the physical modifier state, so an injected key is not
+   fully under the caller's control. These commands do the same thing without a
+   keyboard. */
 void test_textview_send_command(TextView* tv, unsigned int command)
 {
     sci(tv, command, 0, 0);

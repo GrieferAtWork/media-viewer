@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "vieworder_explorer.h"
 
@@ -14,17 +13,12 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-   The order Explorer shows is the view's own item list, read with
-   SVGIO_FLAG_VIEWORDER. The view that owns the launched file is found with a
-   ladder: the selection of the foreground window, then the selection of any
-   Explorer window, then the contents of any Explorer window.
-
-   Element 0 of an IDList array is the folder the view is showing; every item
-   PIDL is *relative* to it. A search-results view is a virtual folder: its
-   items resolve to real files once combined with that folder, but they are not
-   equal to the PIDL SHParseDisplayName gives for the same file. So two items
-   match when their PIDLs are equal or when both resolve to the same path, and
-   the folder itself need not be a directory anyone can open.
+   The view-order as Explorer shows it, read with SVGIO_FLAG_VIEWORDER. The view
+   owning the launched file is found from the foreground window's selection, then
+   any Explorer window's selection, then any Explorer window's contents. Item PIDLs
+   are relative to element 0 (the shown folder), so two items match when their PIDLs
+   are equal or resolve to the same path - search views are virtual folders.
+   doc/vieworder.md.
    -------------------------------------------------------------------------- */
 
 /* Every IDList array is read in view order. */
@@ -284,10 +278,9 @@ static bool view_contains(IShellView* view, UINT flags,
     return hit;
 }
 
-/* Walk every Explorer window and test it with view_contains. If `only_hwnd` is
-   set, only that window is considered. The FIRST match is left loaded in *out
-   so the caller can read its view afterwards; every other window's context is
-   released right away, so only one context is ever alive. */
+/* Walk every Explorer window (or just `only_hwnd` when set) and test each with
+   view_contains. The first match stays loaded in *out; the others are released, so
+   only one context is ever alive. */
 static bool find_window(IShellWindows* windows, HWND only_hwnd,
                         PCIDLIST_ABSOLUTE target, const char* target_path,
                         UINT flags, const Walk* walk, WinCtx* out)
@@ -350,9 +343,8 @@ static bool context_of_window(IShellWindows* windows, HWND wanted, WinCtx* out)
 }
 
 /* Select one item of a view. The PIDL is cloned first: both routes hand over a
-   pointer that lives in a buffer this module releases right after the call.
-   SVSI_DESELECTOTHERS drops whatever the view had selected before, so only this
-   file ends up selected. */
+   pointer into a buffer this module releases right after the call.
+   SVSI_DESELECTOTHERS clears the previous selection. */
 static bool select_item(IShellView* view, PCUITEMID_CHILD item)
 {
     if (!item) return false;
@@ -422,10 +414,9 @@ static bool select_via_cida(IShellView* view, PCIDLIST_ABSOLUTE target,
     return selected;
 }
 
-/* Select `file` inside the view `view_window` and bring that window to the
-   front. The item's child PIDL comes from the view's folder when the file is a
-   direct child of it, otherwise from the view's own IDList array - so the view
-   is the one being asked, virtual folder or not. */
+/* Select `file` in the view `view_window` and bring it to the front. The child
+   PIDL comes from the view's folder when the file is a direct child, otherwise
+   from the view's own IDList array - the view is the one being asked. */
 bool vo_explorer_select(HWND view_window, const char* file)
 {
     if (!view_window || !file || !IsWindow(view_window)) return false;

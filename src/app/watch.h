@@ -2,31 +2,14 @@
 #define APP_WATCH_H
 
 #include "definc.h"
-//
 #include <windows.h>
 #include <stdbool.h>
 
 /* --------------------------------------------------------------------------
-   watch.c - change monitoring of directories.
-
-   ReadDirectoryChangesW watches a directory, so a watch is one per directory:
-   its handle, its read thread and the registrations of the files in it somebody
-   cares about. A registration is an opaque handle: a file name, a callback and
-   its cookie. Several registrations can name the same file. A notification
-   naming a registered file calls every registration of that file, on the watch
-   thread; a callback must not add or remove registrations.
-
-   The manager is the set of watches of one window, hashed by directory name.
-   Adding a full path finds or creates the watch for its directory and registers
-   the file name there; removing a registration finalizes the watch when its
-   last one goes.
-
-   The read is issued as overlapped I/O, so the watch thread is never stuck in
-   the OS: it waits on {read complete, stop}. Stopping sets the stop event, the
-   thread cancels the read it issued itself, drains it and exits; the watch is
-   then joined and its handles released.
-
-   Every member is private to watch.c.
+   watch.c - change monitoring: one watch per directory (the unit
+   ReadDirectoryChangesW reads), with its handle, read thread and registrations.
+   A notification naming a registered file calls every registration of it, on the
+   watch thread; a callback must not add or remove registrations. doc/watch.md.
    -------------------------------------------------------------------------- */
 
 typedef enum WatchAction {

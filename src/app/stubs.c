@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "stubs.h"
 
@@ -193,9 +192,9 @@ bool move_to_trash(const char* path)
     return ok;
 }
 
-/* Re-register the process so the OS starts it again when the session ends.
-   The command line names the seed file the view-order is restored from; a
-   crash or a hang does not trigger the restart. */
+/* Re-register the process so the OS starts it again when the session ends; the
+   command line names the seed file the view-order is restored from. A crash or
+   hang does not trigger the restart. */
 bool register_restart(const char* command_line)
 {
     if (!command_line) return false;

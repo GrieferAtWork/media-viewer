@@ -1,10 +1,7 @@
 /*
- * ffmpeg.h - runtime binding table for the bundled FFmpeg DLLs.
- *
- * Every FFmpeg function used by the POC is reached through LoadLibrary/
- * GetProcAddress. The function-pointer types are the generated typedefs under
- * src\external\FFmpeg\include-dyn, which require the matching original header
- * to be included first.
+ * ffmpeg.h - runtime binding table for the bundled FFmpeg DLLs, reached through
+ * LoadLibrary/GetProcAddress. The pointer types are the generated typedefs under
+ * src\external\FFmpeg\include-dyn, which need the matching original header first.
  */
 #ifndef FFMPEG_POC_FFMPEG_H
 #define FFMPEG_POC_FFMPEG_H

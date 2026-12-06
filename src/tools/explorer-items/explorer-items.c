@@ -1,30 +1,18 @@
 /*
- * explorer-items.c  (plain C, no C++)
+ * explorer-items.c (plain C)
  *
- * MODE 1 - no arguments:
- *   Print every open Explorer window: its title and the items its view shows,
- *   in the order the view shows them (SVGIO_ALLVIEW | SVGIO_FLAG_VIEWORDER).
+ * No arguments: print every open Explorer window, its title and the items its
+ * view shows in display order (SVGIO_ALLVIEW | SVGIO_FLAG_VIEWORDER).
  *
- * MODE 2 - one or more file arguments:
- *   For EACH argument, find the Explorer window that is showing it and list
- *   that window's view, highlighting the file being looked for.  The search
- *   ladder from notes-find-explorer-parent.txt:
- *     1. the FOREGROUND window - is the file in its selection?
- *     2. any Explorer window    - is the file in its selection? (every
- *        selected item is checked, not just the first)
- *     3. any Explorer window    - does its view contain the file?
- *   If nothing matches, an error is printed with the original argument.
- *   The context built while searching is the one reused for the listing, so at
- *   most one window context is ever live.
+ * File arguments: for each one, find the Explorer window showing it and list that
+ * view, highlighting the file. Ladder:
+ *   1. the foreground window - is the file in its selection?
+ *   2. any Explorer window   - is the file in its selection (all selected items)?
+ *   3. any Explorer window   - does its view contain the file?
+ * No match: an error naming the argument. The context found while searching is
+ * reused for the listing, so only one window context is ever live.
  *
- *   Matching is not just ILIsEqual.  A search-results window ("*.txt - Search
- *   Results in ...") is a virtual folder: its IDList array's element 0 is the
- *   search folder (it has no filesystem path) and its item PIDLs are relative
- *   to that virtual folder.  Combining them with ILCombine produces a PIDL
- *   that SHGetPathFromIDListEx resolves to the real file, but it is NOT equal
- *   to the PIDL SHParseDisplayName gives for the same file, so a plain
- *   ILIsEqual test would report "not found".  An item therefore matches when
- *   the PIDLs are equal or when both resolve to the same filesystem path.
+ * Matching compares PIDLs and, for virtual (search) views, their resolved paths.
  *
  * Build:
  *   call ..\..\..\vcvars.bat
@@ -153,11 +141,10 @@ static bool pidl_path(PCIDLIST_ABSOLUTE pidl, wchar_t *out, size_t cap)
     return pidl && SHGetPathFromIDListEx(pidl, out, (DWORD)cap, 0);
 }
 
-/* Do these two shell items point at the same file?
- * ILIsEqual alone is not enough: a search-results view is a virtual folder, so
- * its item PIDLs are relative to that search folder.  ILCombine turns them into
- * PIDLs that resolve to the real file, but they are not equal to the PIDL
- * SHParseDisplayName returns for that file - so compare the paths too. */
+/* Do these two shell items point at the same file? ILIsEqual alone is not enough:
+ * a search-results view is a virtual folder, so its item PIDLs are relative to it.
+ * Combined they resolve to the real file but never equal SHParseDisplayName's PIDL,
+ * so the resolved paths are compared too. */
 static bool pidls_match(PCIDLIST_ABSOLUTE a, PCIDLIST_ABSOLUTE b)
 {
     if (!a || !b)
@@ -342,10 +329,9 @@ static void print_view(IShellView *view, PCIDLIST_ABSOLUTE target)
 
 /* -------------------------------------------------------------- window search */
 
-/* Walk every Explorer window and test it with view_contains. If `onlyHwnd` is
- * set, only that window is considered. The FIRST match is left loaded in *out
- * so the caller can print it and release it afterwards; every other window's
- * context is released right away, so only one context is ever alive. */
+/* The first Explorer window whose view contains the item, left loaded in *out for
+ * the caller to print and release; the others are released as they are tested.
+ * `onlyHwnd` limits the search to one window. */
 static bool find_window(IShellWindows *windows, HWND onlyHwnd,
                         PCIDLIST_ABSOLUTE target, UINT flags, WinCtx *out)
 {

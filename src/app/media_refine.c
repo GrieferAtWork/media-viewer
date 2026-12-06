@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "media_refine.h"
 
@@ -8,14 +7,11 @@
 #include "scale.h"
 
 /* --------------------------------------------------------------------------
-    Cache of the displayed cells.
-
-    A linear downsample averages many source pixels per destination cell. The grid
-    covers exactly the visible destination rect and holds a byte per cell marking
-    the cells whose value is the exact average. It is keyed on the item's pixels,
-    the zoom and that rect: a pan keeps the cells still on screen and drops the
-    ones scrolled away. Its size is bounded by the window, not by the media.
-    -------------------------------------------------------------------------- */
+   Cache of displayed destination cells for a linear downsample: a byte per cell
+   marking which cells hold the exact average, keyed on the item's pixels, the zoom
+   and the visible rect, so a pan keeps the cells still on screen. Its size follows
+   the window, not the media. doc/rendering.md, doc/scale.md.
+   -------------------------------------------------------------------------- */
 
 /* Free the cached grid: the object keeps no cells and no key. */
 static void cells_release(MediaRefine* r)

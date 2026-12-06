@@ -2,7 +2,6 @@
 #define APP_MEDIA_PAINT_H
 
 #include "definc.h"
-//
 
 #include "config.h"
 #include "image.h"

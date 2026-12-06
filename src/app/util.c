@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "util.h"
 
@@ -496,9 +495,8 @@ int dpi_scale(int logical_px, UINT dpi)
     return (int)((long long)logical_px * dpi / 96);
 }
 
-/* Releases the last-error string owned by the *calling* thread. Every thread
-   that sets an error - main, the image loader, the view-order loader - must
-   call this before it exits; a thread that never sets one may skip it. */
+/* Releases the last-error string of the *calling* thread; every thread that sets
+   an error calls this before it exits. */
 void util_thread_shutdown(void)
 {
     free(g_last_error);

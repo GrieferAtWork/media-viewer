@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "ui_menu.h"
 
@@ -16,22 +15,10 @@
 #include "vieworder.h"
 
 /* --------------------------------------------------------------------------
-   The right-click menu. Every command with a key binding gets an entry, so the
-   menu and the keys are the same list by construction. Actions that exist only
-   in the UI (volume, settings) are added when the media on screen can use them.
-   Commands belonging to a dialog that is not open - the rename popup's
-   Confirm/Cancel - have no label and never appear here.
-
-   Each menu is a UIMenu object: the shortcut menu, the font its entries are
-   lettered in and the number of times it was opened belong to it. The caller
-   supplies the storage: ui_menu_init() fills it, ui_menu_fini() releases what
-   the instance holds.
-
-   Entries are MF_OWNERDRAW: each one shows the glyph of its command followed by
-   the command name. The item's id is the command (offset by MENU_COMMAND_BASE)
-   and its lpNewItem is the command too, so the drawing code never needs the
-   system's copy of the text. An entry the current state cannot use is MF_GRAYED:
-   the system refuses the click and the entry is painted dimmed.
+   The right-click menu: every command with a label gets an entry, so the menu and
+   the key bindings are the same list. Entries are MF_OWNERDRAW (glyph plus name)
+   with id MENU_COMMAND_BASE + Command. A UIMenu is an instance the caller
+   supplies. Greying and coverage: doc/rendering.md.
    -------------------------------------------------------------------------- */
 
 /* Logical sizes of an owner-drawn menu entry. */
@@ -91,11 +78,10 @@ static bool menu_action_shown(const UIMenu* m, Command cmd)
     }
 }
 
-/* An entry that is on the menu is clickable only when the current state can
-   carry it: no neighbour, no fullscreen to leave, nothing on screen to pan or
-   zoom. Reading the item again, opening a file externally, revealing it in
-   Explorer, renaming it and copying its name need only the file, not a decoded
-   item. */
+/* An entry is clickable only when the current state carries it: no neighbour, no
+   fullscreen to leave, nothing on screen to pan or zoom. Reloading, opening a file
+   externally, revealing it in Explorer, renaming it and copying its name need only
+   the file. */
 static bool menu_action_clickable(const UIMenu* m, Command cmd)
 {
     Render* r = window_render(m->_owner_window);

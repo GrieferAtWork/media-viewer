@@ -8,21 +8,21 @@ tests the optimized build).
 
 | Phase | IDs | What they cover |
 |---|---|---|
-| 0 | T0.1 – T0.9, T0.26 | the harness itself: negative probe, window/capture, config seam, fixtures, determinism, time budget, input injection, clock and stubs, clocks that count separately, dynamic buffers |
-| 0 | T0.10 – T0.25 | the utility layer (`src/app/util.c`): buffers, raw heap blocks, string duplication and UTF-8/wide conversion, formatted allocation, path helpers, module directory, absolute paths, the temp path, file write/read, `file_open_read`, error slots, `dpi_scale`, the wide command line |
+| 0 | T0.1 – T0.9, T0.26 | the harness: negative probe, window/capture, config seam, fixtures, determinism, time budget, input injection, clock and stubs, separate clocks, dynamic buffers |
+| 0 | T0.10 – T0.25 | `src/app/util.c`: buffers, raw heap blocks, string duplication, UTF-8/wide conversion, formatted allocation, path helpers, module directory, absolute paths, temp path, file write/read, `file_open_read`, error slots, `dpi_scale`, wide command line |
 | 1 | T1.1 – T1.18 | config defaults, `.ini` parsing, clamping, warnings, bindings, derived rules over a whole file, remembered geometry, window recreation without leaks, config locking |
-| 2 | T2.1 – T2.18 | window shell: client size, background, flicker-free commit, fullscreen, DPI scaling, bar visibility, status text, title bar (including across view-order steps), closed-window controls |
-| 3 | T3.1 – T3.12 | format detection from headers and extensions (Netpbm, icons, cursors), view-order pattern filtering, loader routing, file names with non-ASCII characters |
-| 4 | T4.1 – T4.30 | still-image decoders (bmp/jpeg/png/tga/ppm/pgm/psd), alpha and 16-bit, error reporting, decode lifecycle, cancellation, frame-0 ownership, overlays |
+| 2 | T2.1 – T2.18 | window shell: client size, background, flicker-free commit, fullscreen, DPI scaling, bar visibility, status text, title bar, closed-window controls |
+| 3 | T3.1 – T3.12 | header/extension detection, view-order pattern filtering, loader routing, non-ASCII file names |
+| 4 | T4.1 – T4.30 | still-image decoders (bmp/jpeg/png/tga/ppm/pgm/psd), alpha and 16-bit, error reporting, lifecycle, cancellation, frame-0 ownership, overlays |
 | 4.5 | T4.16 – T4.28 | the loader interface: open/load/first/next/seek/raster lifecycle, the thumbnail sink |
-| 5 | T5.1 – T5.18 | asynchronous loading: previews, the "Loading..." overlay and its shadow ink, a pane keeping the media it replaced while its own file decodes, decodes abandoned by navigation, the title naming the shown item, fifty navigations, two `LoaderThread` objects decoding independently, a parked worker retiring when no claim arrives within `loader-thread-worker-timeout-ms` and being claimed by the next load inside it |
-| 6 | T6.1 – T6.43 | zoom/pan as exact rationals, the resampling kernels, per-kind scale configs, checkerboard, refinement passes, capture/pan behaviour, one view object per caller |
-| 7 | T7.1 – T7.66 | the control bar, keyboard/mouse dispatch, the right-click menu, its command glyphs, the pad gestures, the configurable trigger bindings and the direction the pan commands move the media with `pan-invert` |
-| 8 | T8.1 – T8.77 | GIF, APNG and icon parsing and playback: geometry, frame and loop counts, frame order and delays, compositing, disposal, blending, transparency, interlacing, local palettes, GIF87a, malformed chunks, cancellation, streaming, the clock, seek bar, residency, non-seekable handles, forever-delay icon frames |
-| 9 | T9.1 – T9.9 | SVG: nanosvg parsing, the raster a paint asks for, zoom geometry of the raster, one scratch buffer per item, viewBox scaling, malformed files, wheel zoom, a window with no media area, the zoom cap the rasterizer imposes |
-| 10 | T10.1 – T10.20 | the Explorer view-order: pattern filtering, lazy growth and resolved flags, the closed order, deleted siblings, loop boundaries, "Show in Explorer", the enumeration thread's exit, neighbours while the order grows, a closed window stopping the enumeration, two orders being independent objects; and the seed files: reading, writing, the file name, the `--vo-seed` and `--verbose` arguments, the session-end restart and the config saved with it |
-| 11 | T11.1 – T11.35 | the text pane: it appears for a `.txt` media and covers the media area, line endings and encodings decode into one document, a focused pane keeps the keystrokes it consumes, the pane is unloaded when the media stops being text, navigation across a text item, a `.txt` that is not text, empty text and a resize, documents that contain NUL bytes, keys the pane does not consume reach the bindings, mouse buttons over the pane run the gestures; the split-screen unit: pairing, the five layouts plus `none`, the draggable separator, one navigation step per pair, wrapping, scrolling, the growing number margin, the caret line, invalid UTF-8, zoom inside the media pane, a media press that frees the pane's focus, the separator's resize cursor, the description decoded before the media, `split-text-pattern`, a `.md` read as text; pane objects: two panes coexist with their own windows, documents, positions and notifications, and Scintilla's window class exists exactly while a pane is alive; backdrops: a decoding side keeps the pane it replaced, its "Loading..." text survives a pan and ends with the decode, and a unit without side B has no text pane |
-| 12 | T12.1 – T12.28 | the change watch: a rewritten file reloading the unit on screen, one live watch per watched directory holding the media file and its directory, navigation arming the watch of the new file's directory, a directory keeping its watch and its thread when only the file changes while a new directory gets its own, a watch ending with its last registration, `watch-changes` off arming nothing, a deleted file moving the cursor to the next live entry, zoom and pan surviving the automatic reload, a named pipe engaging no watch; the clipboard reference: a still image as a quoted path, animated media with the frame's time (`:45s`, `:1m10s`), a text file's caret line only while its pane is focused, a selection as `:line:column-line:column`, a split pair as `"<media>, <text>"`, the menu entry with its own glyph and its `ctrl+shift+c` trigger; "Move to trash": the yes/no popup, a refused answer changing nothing, a single file and a media pair handed to the Bin, entries marked deleted being skipped by navigation, the empty order showing the placeholder, the menu entry, its glyph and the `delete` trigger; "Reload": the "Retry" control on the row beside "Open Externally", a click re-reading the file that failed, media that decoded reloading to the same pixels, a file replaced on disk being picked up, the menu entry with its own glyph greyed when nothing is on screen, `f5` and `ctrl+r`, and a split unit reloading as a whole |
+| 5 | T5.1 – T5.18 | async loading: previews, the "Loading..." overlay and its shadow ink, a pane keeping the media it replaced, decodes abandoned by navigation, title naming the shown item, fifty navigations, two independent `LoaderThread` objects, a parked worker retiring after `loader-thread-worker-timeout-ms` and being claimed by the next load |
+| 6 | T6.1 – T6.43 | zoom/pan rationals, resampling kernels, per-kind scale configs, checkerboard, refinement passes, capture/pan, one view object per caller |
+| 7 | T7.1 – T7.66 | control bar, keyboard/mouse dispatch, right-click menu, command glyphs, pad gestures, trigger bindings, `pan-invert` |
+| 8 | T8.1 – T8.77 | GIF, APNG and icons: geometry, frame/loop counts, order and delays, compositing, disposal, blending, transparency, interlacing, local palettes, GIF87a, malformed chunks, cancellation, streaming, the clock, seek bar, residency, non-seekable handles, forever-delay icon frames |
+| 9 | T9.1 – T9.9 | SVG: nanosvg parsing, the per-paint raster and its geometry, one scratch buffer per item, viewBox scaling, malformed files, wheel zoom, a window with no media area, the rasterizer zoom cap |
+| 10 | T10.1 – T10.20 | Explorer view-order: pattern filtering, lazy growth and resolved flags, the closed order, deleted siblings, loop boundaries, "Show in Explorer", the enumeration thread's exit, neighbours while the order grows, a closed window stopping enumeration, two independent orders; seed files: reading, writing, naming, `--vo-seed`/`--verbose`, the session-end restart and the config saved with it |
+| 11 | T11.1 – T11.35 | text pane: appears for `.txt` and covers the media area, line endings/encodings decode to one document, a focused pane keeps the keystrokes it consumes, unloading when media stops being text, navigation across a text item, a `.txt` that isn't text, empty text and resize, NUL bytes, unconsumed keys reaching bindings, mouse buttons over the pane; split unit: pairing, five layouts plus `none`, separator, one navigation step per pair, wrapping, scrolling, growing number margin, caret line, invalid UTF-8, zoom inside the media pane, a media press freeing pane focus, separator resize cursor, description decoded before media, `split-text-pattern`, `.md` as text; pane objects: two panes coexist with own windows/documents/positions/notifications, Scintilla's window class exists exactly while a pane is alive; backdrops: a decoding side keeps the pane it replaced, its "Loading..." text survives a pan and ends with the decode, a unit without side B has no text pane |
+| 12 | T12.1 – T12.28 | change watch: a rewritten file reloading the unit, one live watch per directory holding the media file and the directory, navigation arming the new file's watch, a directory keeping its watch/thread when only the file changes, a watch ending with its last registration, `watch-changes` off, a deleted file moving the cursor to the next live entry, zoom and pan surviving a reload, a named pipe engaging nothing; clipboard reference: still image as quoted path, animated media with frame time (`:45s`, `:1m10s`), a text file's caret line only while focused, selection as `:line:column-line:column`, a split pair as `"<media>, <text>"`, the menu entry with its glyph and `ctrl+shift+c`; trash: the yes/no popup, a refused answer changing nothing, a single file and a pair handed to the Bin, deleted entries skipped by navigation, the empty order's placeholder, the menu entry, its glyph and the `delete` trigger; reload: the "Retry" control beside "Open Externally", a click re-reading a failed file, decoded media reloading to the same pixels, a file replaced on disk being picked up, the menu entry greyed when nothing is on screen, `f5` and `ctrl+r`, a split unit reloading as a whole |
 
 ## Assertion notes
 
@@ -51,15 +51,13 @@ tests the optimized build).
 
 ## Known flaky tests
 
-If I see one of these fail, I must IMMEDIATELY edit this file to document any
-sporadic failure. The ONLY reason a test can be flaky, is due to something
-happening asynchronously at the wrong time. Debug this by figuring out the
-asynchronous paths triggered, and adding debug printf-s as well as sleep()s at
-strategic positions until the test starts failing consistently. Then fix it.
-NEVER try to brute-force a flaky test into failing by running it in a loop.
-If encountered, fix in a separate commit once all other work is finished.
+Document any sporadic failure here immediately. Flakiness always comes from
+asynchronous work happening at the wrong time: identify the async paths, add debug
+prints/sleeps at strategic points until the failure reproduces consistently, then fix
+it. Never brute-force a flaky test by looping it; fix it in a separate commit once all
+other work is done.
 
-Every documented failure should look like this:
+Report format:
 
 ```md
 ### T<id>
@@ -68,10 +66,10 @@ Every documented failure should look like this:
   FAIL  T<id>    <the assertion, as the test states it>
 \```
 
-<which asynchronous step(s) might still be running at the moment the test looks>
+<guess on asynchronous step(s) that might still be running when the test looks>
 ```
 
-When writing one such report, I should NOT overanalyse the issue or get distraced.
+When writing one such report, I should NOT overanalyse the issue or get distracted.
 Actually figuring out the issue will require a process as stated above, so an overly
 verbose analysis wouldn't even be that useful once the process of actually fixing
 the issue starts.

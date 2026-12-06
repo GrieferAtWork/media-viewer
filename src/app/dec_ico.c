@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "dec_ico.h"
 
@@ -15,27 +14,12 @@
 #include "stream.h"
 
 /* --------------------------------------------------------------------------
-   The icon decoder: .ico files.
-
-   | part           | size                                   |
-   |----------------|----------------------------------------|
-   | header         | 6 bytes: 00 00, type, image count     |
-   | directory      | 16 bytes per image: size, colours, bpp,
-                      offset into the file, image length     |
-   | images         | one per directory entry, in file order |
-
-   Each entry is a frame. Its size comes from the directory, where 0 means 256;
-   the image at the entry's offset is either a bare BITMAPINFOHEADER - whose
-   declared height counts the rows of the 1-bit AND mask that follows the pixels
-   - or a whole PNG.
-
-   A frame holds forever: the delay of every entry is FRAME_DELAY_FOREVER. The
-   viewer shows one until the user asks for another, so an icon has no play
-   state and no clock.
-
-   The handle the probe opened is the only one used. A re-windable handle is
-   positioned by entry offset; one that cannot be re-wound is walked in file
-   order.
+   .ico: 6-byte header, one 16-byte directory entry per image, then the images.
+   Each entry is a frame (size 0 means 256) whose delay is FRAME_DELAY_FOREVER.
+   The image at an entry's offset is either a bare BITMAPINFOHEADER - whose
+   declared height includes the rows of the 1-bit AND mask - or a whole PNG. The
+   probe's handle is reused: a re-windable one seeks by entry offset, otherwise
+   the file is walked in order. doc/decoders.md.
    -------------------------------------------------------------------------- */
 
 #define ICO_HEADER_BYTES 6

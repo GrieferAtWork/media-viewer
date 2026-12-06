@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "dec_jpeg.h"
 
@@ -15,29 +14,13 @@
 #include "mediatype.h"
 
 /* --------------------------------------------------------------------------
-   The JPEG decoder: libjpeg, always delivering 8-bit BGRA.
-
-   The output color space is the library's own choice: a monochrome source
-   arrives as one channel, an RGB or YCbCr source as three, a CMYK source as
-   four. widen_row turns those into four bytes per pixel: the BGRA contract of
-   every decoder. The default (integer, "slow") DCT is kept; the reconstruction
-   is libjpeg's reference one.
-
-   Bytes come from the FILE handle through a source manager, and a refill of
-   JPEG_READ_BUF bytes is the unit of work where the cancel predicate is
-   consulted; rows are read in blocks of JPEG_ROW_BLOCK, checked before each
-   block. A refill that returns FALSE ends the stream and libjpeg names the
-   unfinished scan in its own words. When the stop was a cancellation, the
-   cancelled flag suppresses that text and the load returns LOAD_CANCELLED.
-
-   The context embeds a jpeg_error_mgr whose error_exit longjmps into the
-   context's own jmp_buf. emit_message is replaced: warnings do not reach
-   stderr.
-
-   An APP1 marker holding an EXIF block is kept while the header is read. If
-   that block announces an embedded JPEG (Compression 6 with strip offsets and
-   byte counts), the second image is decoded on its own, from memory, before
-   the main pixels and handed to the thumbnail sink.
+   libjpeg, always delivering 8-bit BGRA: widen_row expands the library's own
+   channel count (1, 3 or 4) to BGRA. Bytes come through a source manager; each
+   JPEG_READ_BUF refill and each JPEG_ROW_BLOCK of rows is a unit where the cancel
+   predicate is checked. Errors longjmp into the context's jmp_buf and never reach
+   stderr; a cancelled read reports LOAD_CANCELLED. An APP1 EXIF block that
+   announces an embedded JPEG is decoded from memory as the thumbnail.
+   doc/decoders.md.
    -------------------------------------------------------------------------- */
 
 #define JPEG_ROW_BLOCK 32
@@ -279,9 +262,9 @@ static void widen_row(unsigned char* dst, const JSAMPLE* src, int w, int comps)
 /* ------------------------------------------------------- the embedded preview
 
    The EXIF TIFF is read with explicit bounds: a value is fetched only when its
-   bytes are inside the block. A directory describes a thumbnail when it
-   announces Compression 6 and gives the offset and byte count of the JPEG it
-   points at. The first IFD, the next IFD and the Exif sub-IFD are all tried. */
+   bytes are inside the block. A directory holds a thumbnail when it announces
+   Compression 6 with the offset and byte count of the JPEG. The first IFD, the
+   next IFD and the Exif sub-IFD are all tried. */
 
 typedef struct Tiff {
     const unsigned char* d;

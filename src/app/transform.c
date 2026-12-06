@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "transform.h"
 
@@ -8,37 +7,22 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-   The zoom/pan model of one media area, in whole numbers.
-
-   zoom = zn / zd (reduced, positive). The media is centred on the media area
-   and shifted by (pan_x, pan_y) device pixels; its displayed size is
-   round(src * zn / zd), computed with integer arithmetic only. Nothing in the
-   view is computed in floating point: the .ini's decimal zoom-step is turned
-   into an exact rational before use, so two presses of "+" with zoom-step 0.15
-   is exactly 1.15^2, never 1.1499999.
-
-   Two rails keep the arithmetic safe:
-
-      - a zoom ratio whose numerator or denominator grows past ZOOM_MAG_LIMIT is
-        re-expressed with a denominator of at most ZOOM_QUOT_DEN. That is far
-        finer than any zoom step the .ini can spell, so the view does not change
-        measurably, and every later product stays inside 64 bits.
-      - the displayed size never exceeds DISPLAY_LIMIT. Beyond it the pixels on
-        screen are identical - only the visible rectangle is ever sampled - and
-        the sampling weights of one cell would no longer add up inside 64 bits.
-
+   The zoom/pan model of one media area, in whole numbers: zoom = zn / zd
+   (reduced, positive), media centred on the area and shifted by (pan_x, pan_y)
+   device pixels, displayed size round(src * zn / zd). All arithmetic is
+   integer - the .ini's decimal zoom-step is recovered as an exact rational.
    The caller owns the Transform object; only this file touches its members.
+   Rails and modes: doc/transform.md.
    -------------------------------------------------------------------------- */
 
 #define ZOOM_MAG_LIMIT (1LL << 30)
 #define ZOOM_QUOT_DEN  1000LL
 
-/* A destination cell's sampling weights add up to the area of the displayed
-   image (or to the media area, whichever is smaller), and the sum of the
-   weighted channel values is that total times at most 255. DISPLAY_LIMIT is the
-   largest side for which that product still fits in a signed 64-bit value, so
-   every weight and every sum in scale.c stays exact. A handler that rasterizes
-   on demand passes a smaller limit: its rasterizer has a narrower range. */
+/* A destination cell's weights add up to the displayed area (or the media area,
+   whichever is smaller), and the weighted channel sum is that total times at
+   most 255. DISPLAY_LIMIT is the largest side whose product fits a signed 64-bit
+   value, keeping every weight and sum in scale.c exact. Raster-on-demand handlers
+   pass a smaller limit. */
 typedef char display_limit_inside_64_bits[
     (255LL * DISPLAY_LIMIT * DISPLAY_LIMIT <= LLONG_MAX) ? 1 : -1];
 
@@ -86,10 +70,9 @@ static long long mul_div_round(long long a, long long b, long long c)
                :  round_div((long long)(ua * ub), (long long)uc);
 }
 
-/* Is n1/d1 < n2/d2 ? All four values are positive. The cross products are not
-   guaranteed to fit in 64 bits, so the fractions are compared by continued
-   fraction: equal integer parts are stripped and the proper remainders are
-   compared inverted. Each step makes both denominators smaller, so it ends. */
+/* n1/d1 < n2/d2, all values positive. Cross products can overflow 64 bits, so the
+   fractions are compared by continued fractions: strip equal integer parts,
+   compare the inverted remainders. Each step shrinks both denominators. */
 static int rational_less(long long n1, long long d1, long long n2, long long d2)
 {
     while (1) {
@@ -170,9 +153,8 @@ static void auto_fit_zoom(const Transform* t, long long* n, long long* d)
     if (!rational_less(*n, *d, 1, 1)) { *n = 1; *d = 1; }   /* never upscale */
 }
 
-/* Smallest zoom the view allows. Without pan-beyond-edges the media may never
-   become smaller than Fit; with it, it may shrink until its shorter side is a
-   single pixel: at zoom 1/(2*shorter) that side rounds to exactly 1. */
+/* Smallest allowed zoom. Without pan-beyond-edges the media never goes below Fit;
+   with it, its shorter side may shrink to a single pixel, at zoom 1/(2*shorter). */
 static void min_zoom(const Transform* t, long long* n, long long* d)
 {
     if (!config()->pan_beyond_edges) { area_zoom(t, n, d, 0); return; }
@@ -239,9 +221,8 @@ static void displayed_size(int src_w, int src_h,
 
 /* --------------------------------------------------------------- pan limits */
 
-/* With pan-beyond-edges off the media rect never leaves the media area: a media
-   smaller than the area stays inside it, a larger one always covers it. The
-   origin may then lie in [lo, hi]. */
+/* With pan-beyond-edges off the media rect never leaves the area: a smaller media
+   stays inside, a larger one always covers it. The origin then lies in [lo, hi]. */
 static void origin_limit(int size, int area, long long* lo, long long* hi)
 {
     long long span = (long long)area - (long long)size;
@@ -352,8 +333,7 @@ int transform_zoom_percent(const Transform* t)
 }
 
 /* One pan press moves the media by zoom-step of its displayed size, so the
-   on-screen distance tracks the zoom: at 4x the keys move four times as far as
-   at 1x. */
+   distance tracks the zoom: at 4x the keys move four times as far. */
 void transform_pan_delta(const Transform* t, int* dx, int* dy)
 {
     long long n, d, sn, sd;
@@ -408,10 +388,9 @@ static void apply_zoom(Transform* t, long long num, long long den,
         int dw1, dh1;
         displayed_size(t->_media_w, t->_media_h, n1, d1, &dw1, &dh1);
 
-        /* Destination cell d covers the media span [d*S/D, (d+1)*S/D), so the
-           cell sitting under the anchor scales with the displayed size:
-           new = round(old * D1 / D0). Both sizes are railed, so the product
-           never leaves 64 bits. */
+        /* Destination cell d covers the media span [d*S/D, (d+1)*S/D), so the cell
+           under the anchor scales with the displayed size: new = round(old * D1 /
+           D0). Both sizes are railed, so the product stays in 64 bits. */
         long long new_dx = mul_div_round((long long)anchor_x - old.x0, dw1, old.dw);
         long long new_dy = mul_div_round((long long)anchor_y - old.y0, dh1, old.dh);
 
@@ -441,9 +420,8 @@ void transform_zoom_about(Transform* t, int anchor_x, int anchor_y, int directio
 void transform_zoom_in(Transform* t)  { apply_zoom_step(t, +1, 0, 0, 0); }
 void transform_zoom_out(Transform* t) { apply_zoom_step(t, -1, 0, 0, 0); }
 
-/* Multiply the zoom by num/den: a factor of any size, not a step. The media
-   centre stays put. Both factors are railed before multiplying, so the
-   products stay inside 64 bits. */
+/* Multiply the zoom by num/den (any size, not a step), keeping the media centre.
+   Both factors are railed first, so products stay inside 64 bits. */
 void transform_zoom_ratio(Transform* t, long long num, long long den)
 {
     apply_zoom(t, num, den, 0, 0, 0);
@@ -481,10 +459,9 @@ void transform_rect(const Transform* t, MediaRect* out)
         if (origin_y > hi) origin_y = hi;
     }
 
-    /* The rect is reported in int coordinates. With panning unclamped the
-       origin can leave that range, so it is pinned to the widest interval that
-       still keeps origin + size inside an int: the media is then simply drawn
-       off screen instead of wrapping around. */
+    /* The rect is reported in int coordinates. Unclamped panning can push the
+       origin out of that range, so it is pinned to the widest interval keeping
+       origin + size inside an int: the media simply draws off screen. */
     long long lo_x = (long long)INT_MIN, hi_x = (long long)INT_MAX - dw;
     long long lo_y = (long long)INT_MIN, hi_y = (long long)INT_MAX - dh;
     if (origin_x < lo_x) origin_x = lo_x;

@@ -13,12 +13,9 @@
 #include "../../external/libpng/include/zlib.h"
 
 /* --------------------------------------------------------------------------
-   APNG fixtures. libpng's APNG writer produces the valid files; the malformed
-   ones are assembled chunk by chunk so a broken fcTL reaches the decoder.
-
-   The palette has four levels per channel, so a frame's pixels are one of a
-   handful of exact values - the assertions compute them, they never read the
-   file back.
+   APNG fixtures: valid ones from libpng's APNG writer, malformed ones assembled
+   chunk by chunk. The palette has four levels per channel, so a frame's pixels
+   are exact values the assertions compute rather than read back.
    -------------------------------------------------------------------------- */
 
 static const int g_levels[4] = { 0, 85, 170, 255 };

@@ -2,7 +2,6 @@
 #define APP_ANIM_H
 
 #include "definc.h"
-//
 
 #include "clock.h"
 #include "image.h"
@@ -15,36 +14,10 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
 /* --------------------------------------------------------------------------
-   anim.c - playing one animation: an object per animated item.
-
-   The object is opaque: its whole struct lives in anim.c and every field of it
-   is private.
-
-   References. anim_create returns an object with one reference, the owner's
-   (media.c). A caller that uses the object across a call takes a temporary
-   reference with anim_retain and hands it back with anim_release; the object and
-   every buffer it owns are freed when the last reference goes. media_anim
-   hands out the owner's pointer without a reference: UI thread only, and valid
-   only while media.c still holds the item.
-
-   Threads.
-   - the UI thread creates the object, retires it, ticks the clock, seeks and
-     harvests;
-   - the loader thread pumps: it is the only decoder, and it holds a reference
-     for the length of a pump pass, so a buffer is never freed while a decode is
-     running.
-
-   Buffers. While the object lives it owns the pixels of the item: a streamed run
-   keeps the buffer the screen shows plus the pump's decode slot, a cached run
-   one buffer per frame (the screen views one of them). anim_retire takes the
-   screen's buffer into the object, so media.c stops touching it; the memory goes
-   with the last reference.
-
-   Playback owns the item's clock: the UI thread arms it on the window the item
-    belongs to, and
-   anim_tick feeds the accumulator the pump decodes against. Every entry point
-   asserts the playback object it is handed; whether an item has one at all is
-   what `media_anim` answers.
+   anim.c - playback of one animation. The object is opaque: its struct and all
+   fields live in anim.c. The UI thread creates, ticks, seeks and retires it; the
+   loader thread pumps and is the only decoder. References, buffers and thread
+   rules: doc/anim.md.
    -------------------------------------------------------------------------- */
 
 typedef struct Anim Anim;

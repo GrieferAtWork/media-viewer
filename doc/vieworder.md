@@ -4,17 +4,13 @@
 The ordered list of files the viewer walks through, plus one current position.
 The list is filled entry by entry and closed once the enumeration is done.
 
-An order is a `ViewOrder` object the caller keeps storage for:
-`vieworder_init(order, window)` prepares it, `vieworder_fini(order)` stops the walk,
-closes its change event and ends the instance, and every other
-call works on the instance given - any number of orders can live in one process.
+An order is a `ViewOrder` object the caller keeps storage for (`vieworder_init` /
+`vieworder_fini`, see `doc/object.md`); any number of orders can live in one process.
 `window.c` owns the order belonging to a window and hands it out with
-`window_view_order(win)`. Its fields are private to `vieworder.c` (prefixed `_`) and
-are read and written only while the object's own `_lock` (an `SRWLOCK`) is held;
-the functions marked `[lock]` acquire that lock, so the UI thread and the
-enumeration thread cannot overlap inside an order. After `vieworder_fini` the
-instance is filled with `0xCC`: no call on it is valid any more (see
-`doc/object.md`).
+`window_view_order(win)`. Fields are private to `vieworder.c` and are touched only
+while the object's own `_lock` (an `SRWLOCK`) is held; functions marked `[lock]`
+acquire it, so the UI thread and the enumeration thread cannot overlap inside an
+order.
 
 ## State and API
 
@@ -33,8 +29,7 @@ instance is filled with `0xCC`: no call on it is valid any more (see
 | `vo_mark_deleted(order, path)` | clears the resolved flag of the entry holding `path` - the file is gone, so navigation skips it; false when the order has no such entry |
 | `test_vo_clear(order)` / `vo_shutdown(order)` | release the list, cursor becomes -1 |
 
-Wrapping is one step past either end onto the opposite end. Entries are heap
-strings owned by the order; callers keep their own copies.
+Entries are heap strings owned by the order; callers keep their own copies.
 
 The cursor follows the launched file as soon as it enters the list, so
 navigation is possible while the enumeration is still running: Prev works as
@@ -144,20 +139,9 @@ file cannot be read the normal enumeration runs.
 
 ## Tests
 
-T3.5 exercises the wildcards and asserts that the default pattern lists every
-extension the format table supports (`src/app/tests/test_phase3.c`).
-T5.5 and T5.8 navigate with `vo_move` through a seeded list.
-T10.1-T10.10 cover the pattern filter, lazy growth, the closed order, the
-always-included launched file, deleted siblings, loop boundaries, "Show in
-Explorer", the thread's exit, neighbours while the order grows and a closed
-window ending the enumeration (`src/app/tests/test_phase10.c`). In the
-self-test the enumeration walks the list passed to `vo_start` instead of a live
-Explorer view. T10.20 prepares orders with `vieworder_init(order, window)` and shows that two
-of them hold their own lists, cursors and walks.
-
-T10.11-T10.16 cover the seed files: lines read verbatim (including a name with
-a space and an unnormalised path), CRLF endings and the file being deleted after
-being read in full, writing a still-growing order, the seed file name, the
-`--vo-seed`/`--vo-seed-and-delete` arguments, and the session-end query
-registering the restart and writing the seed file (`reopen-after-restart` off
-registers nothing).
+T3.5 (wildcards, default pattern covers every supported extension), T5.5/T5.8
+(navigation via `vo_move` on a seeded list), T10.1–T10.10 (pattern filter, lazy
+growth, closed order, always-included launched file, deleted siblings, loop
+boundaries, "Show in Explorer", thread exit, neighbours while growing, a closed
+window ending the enumeration), T10.20 (two orders are independent objects),
+T10.11–T10.16 (seed files). See `doc/selftest.md`.

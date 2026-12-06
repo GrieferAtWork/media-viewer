@@ -11,16 +11,9 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
 /* --------------------------------------------------------------------------
-   media_overlay.c - what a media area shows when it has no pixels of its own:
-   the overlay of a decode in flight, and the error text of a failed load with
-   its "Open Externally" and "Retry" buttons. Both are drawn inside the area at
-   (ox, oy).
-
-   An overlay is an object the caller keeps storage for: media_overlay_init
-   prepares it, media_overlay_fini destroys its buttons and ends the instance, and
-   every other call works on the instance it is given, so any number of overlays
-   can live in one process. The media item (media.c) owns the overlay of the media
-   area on screen.
+   media_overlay.c - what a media area shows when it has no pixels: the
+   "Loading..." overlay, or a failed load's error text with its "Open Externally"
+   and "Retry" buttons. media.c owns the overlay of the item on screen. doc/media.md.
    -------------------------------------------------------------------------- */
 
 /* One overlay. Its members belong to media_overlay.c. */

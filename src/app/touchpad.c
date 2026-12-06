@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "touchpad.h"
 
@@ -13,18 +12,11 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   touchpad.c - reading a precision touchpad.
-
-    The pad is registered with the raw-input system, so every WM_INPUT carries
-    one HID packet. A packet is not a frame: a report is split across packets,
-    and the Contact Count usage at the head of a report says how many contacts
-    that report holds. Contacts are collected into `inputs` - one entry per
-    contact id, sorted by id - until that many have arrived; the complete frame
-    then goes to the sink the pad was given at init.
-
-    Each contact link collection that carries both X and Y is a touch point.
-    max_x/max_y are the logical maxima of the pad surface, in the same units as
-    the coordinates.
+   Reading a precision touchpad: every WM_INPUT carries one HID packet, not one
+   frame - a report spans packets and its Contact Count usage says how many contacts
+   it holds. Contacts are collected per id until that count is reached, then the
+   frame goes to the sink given at init. max_x/max_y are the pad surface's logical
+   maxima. doc/touchpad.md.
    -------------------------------------------------------------------------- */
 
 /* Usages the SDK header does not define. */

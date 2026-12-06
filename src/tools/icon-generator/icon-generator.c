@@ -1,32 +1,18 @@
-/* icon-generator.c --------------------------------------------------------------
-   Generates every .ico src/app/res.rc embeds: one glyph per menu command
-   ("cmd-<command>.ico") and the application icon ("app-icon.ico"), which
-   Windows shows for the exe and which the window class registers for itself.
+/* icon-generator.c - generates every .ico src/app/res.rc embeds: one glyph per
+   menu command ("cmd-<command>.ico") plus the application icon ("app-icon.ico").
 
    Glyphs are vector primitives on a 16 x 16 grid, rasterised with 4x4
-   supersampling. Command glyphs are white and carry their coverage in the
-   alpha channel; the viewer tints them with its own UI colour. The application
-   icon is coloured: primitives are painted in the order they are added, so a
-   later one covers the ones before it.
+   supersampling. Command glyphs are white with coverage in the alpha, tinted by
+   the viewer; the application icon is coloured, primitives painted in the order
+   they are added. Each .ico holds one image per size: uncompressed 32-bit BGRA
+   BMPs plus the 1-bit AND mask (1 = transparent).
 
-   Each .ico holds one image per size: uncompressed 32-bit BGRA BMPs plus the
-   1-bit AND mask (1 = transparent).
-
-   usage:
-     icon-generator.exe [out-dir] [--size N] [--sizes L] [--preview]
-       out-dir   where the .ico files go        (default: icons)
-       --size N  master icon size in pixels     (default: 96)
-       --sizes L comma-separated sizes to put in each .ico
-                 (default: 16,24,32,48,64 plus the master size)
-       --preview also write a contact sheet     (preview.png in out-dir)
-
-   Without --sizes the command glyphs use the default ladder and the application
-   icon uses its own ladder up to 256 px.
-
-   The command list mirrors the labels in src/app/ui_menu.c; a command with no
-   menu entry (the rename popup's buttons, closing the settings dialog) has no
-   icon.
-------------------------------------------------------------------------------- */
+   usage: icon-generator.exe [out-dir] [--size N] [--sizes L] [--preview]
+     out-dir default "icons"; --size master size (96); --sizes comma-separated
+     ladder (16,24,32,48,64 plus the master); --preview writes preview.png.
+     Without --sizes, command glyphs use the default ladder and the app icon its
+     own up to 256 px. The command list mirrors the labels in src/app/ui_menu.c.
+*/
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -346,11 +332,10 @@ static void icon_exit_fullscreen(Glyph* g)
 
 static void icon_rename(Glyph* g)
 {
-    /* A pencil along the grid diagonal: the graphite tip at the lower left,
-       the shaft, and the eraser at the upper right. u runs along the pencil
-       axis, n is perpendicular to it; every part is built from the axis, so
-       nothing drifts off it. The small gaps between cone, shaft and eraser are
-       what make it read as a pencil. */
+    /* A pencil along the grid diagonal: tip at the lower left, shaft, eraser at the
+       upper right. `u` runs along the axis, `n` perpendicular to it; every part
+       is built from the axis. The gaps between the parts make it read as a
+       pencil. */
     const double ax = 2.4,  ay = 12.0;             /* the tip                */
     const double ux = 0.7071, uy = -0.7071;        /* tip -> eraser          */
     const double nx = 0.7071, ny = 0.7071;         /* across the pencil      */
@@ -594,12 +579,9 @@ static void icon_close(Glyph* g)
 }
 
 /* ---------------------------------------------------------------------------
-   The application icon.
-
-   One dark panel with a bezel, split the way the split-screen layout splits:
-   the left half is a picture (sun above mountains), the right half is text
-   lines above a play triangle. Amber stands for the still image's light, teal
-   for its content, pale grey for text, orange for playing.
+   The application icon: a dark bezelled panel split like the split-screen layout -
+   left half a picture (sun above mountains), right half text lines above a play
+   triangle. Amber = light, teal = content, pale grey = text, orange = playing.
    --------------------------------------------------------------------------- */
 
 static void icon_app(Glyph* g)
@@ -708,12 +690,11 @@ static const IconDef ICONS[] = {
 #define ICON_COUNT ((int)(sizeof(ICONS) / sizeof(ICONS[0])))
 
 /* ---------------------------------------------------------------------------
-   .ico writing. The file is the standard ICONFORMAT: a 6-byte header, one
-   16-byte directory entry per image, then one uncompressed 32-bit BMP per
-   image. The BITMAPINFOHEADER's height counts the mask rows as well
-   (biHeight = 2 * size), the pixels run bottom-up in BGRA, and the 1-bit AND
-   mask follows them, one row per scanline (1 = transparent, 0 = glyph). The
-   alpha channel carries the anti-aliasing; the mask is the fallback.
+   .ico writing: the standard ICONFORMAT - 6-byte header, one 16-byte directory
+   entry per image, then one uncompressed 32-bit BMP per image. biHeight = 2 *
+   size (the mask rows are counted), pixels run bottom-up in BGRA, followed by a
+   1-bit AND mask (1 = transparent). The alpha carries the anti-aliasing; the
+   mask is the fallback.
    --------------------------------------------------------------------------- */
 
 static bool write_ico(const char* path, const Glyph* g, const int* sizes, int ns)

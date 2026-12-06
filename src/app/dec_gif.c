@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "dec_gif.h"
 
@@ -11,20 +10,18 @@
 #include "mediatype.h"
 #include "stream.h"
 
-/*
-   GIF decoder: header, frame index, per-frame LZW, GIF87a and GIF89a.
+/* --------------------------------------------------------------------------
+   GIF: header, frame index, per-frame LZW (GIF87a/89a).
 
-   open reads the header only. With a re-windable handle it then walks the block
-   stream and records every image descriptor by offset, so any frame can be
-   painted on demand. With a handle that cannot be re-wound the blocks are read
-   in order and each frame is decoded as the walk reaches it; the frame count is
-   then unknown until the trailer is seen.
+   open reads the header; with a re-windable handle it records every image
+   descriptor by offset, so any frame can be painted on demand. Without one the
+   blocks are read in order and frames decode as the walk reaches them; the frame
+   count is unknown until the trailer.
 
-   A frame paints onto a logical-screen-sized canvas; the canvas is the delivered
-   image. Disposal modes are applied between frames, and transparency is written
-   as fully transparent pixels, so the compositing result is independent of the
-   order frames are visited.
-*/
+   Frames paint onto a logical-screen-sized canvas, which is the delivered image.
+   Disposal modes apply between frames and transparency is written as fully
+   transparent pixels, so the result is independent of visit order. doc/decoders.md.
+   -------------------------------------------------------------------------- */
 
 #define GIF_CODE_BITS 12
 #define GIF_DICT_SIZE (1 << GIF_CODE_BITS)

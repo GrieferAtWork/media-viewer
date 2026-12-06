@@ -2,24 +2,16 @@
 #define APP_MEDIA_REFINE_H
 
 #include "definc.h"
-//
 
 #include "image.h"
 #include "scale.h"      /* CellGrid, MediaBg */
 #include "transform.h"  /* MediaRect */
 
 /* --------------------------------------------------------------------------
-   media_refine.c - the exact averages of a linear downsample.
-
-   The composite paints the nearest source sample of every destination cell and
-   queues the exact averages as a row-by-row pass. The cells of the visible rect
-   are cached in a grid keyed on the item's pixels, the zoom and that rect, so a
-   pan keeps the cells still on screen and drops the ones scrolled away. The grid
-   is bounded by the window, not by the media.
-
-   One MediaRefine per media item: the cached cells and the queued pass belong to
-   the item whose pane they refine. Its members are private to media_refine.c.
-   Every entry point asserts the refinement it is handed.
+   media_refine.c - exact averages of a linear downsample, painted row by row
+   after the composite. Cells are cached in a window-sized grid keyed on the
+   pixels, zoom and visible rect, so a pan keeps the cells still on screen. One
+   instance per media item; members are private to media_refine.c. doc/rendering.md.
    -------------------------------------------------------------------------- */
 
 typedef struct MediaRefine {

@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "render.h"
 
@@ -17,33 +16,11 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-   Flicker-free rendering pipeline.
-
-   One off-screen world DIB holds the scene: the client area plus PAN_MARGIN
-   pixels of scene on every side. The client area is a viewport into it, so a
-   view that only slides the scene keeps the pixels already composited and paints
-   only the newly exposed strips.
-
-   render_stage() composes it; render_commit() copies the viewport to the window
-   with one BitBlt, which is the only place the window's pixels change.
-
-   A pipeline is an instance: render_init() builds its buffers for the window it
-   belongs to and render_fini() releases them. Each instance owns its display
-   pipeline: one MediaSplit, holding the unit the cursor is on and, per pane, the
-   media object of the unit that pane's side replaced. A pane is painted by its
-   own side as soon as that side has something to show, and by the backdrop while
-   it does not.
-
-   Every dirty pixel is written once per stage: the control-bar band takes the
-   bar colour, and the media pipeline paints everything above it - the display
-   background where there is no media, media blended over the media background
-   where there is.
-
-   Counters (composite / commit / blit) make the pipeline observable to the
-   self-test suite: "exactly one render pass" is an assertion, not a guess.
-
-   Every buffer pixel is BGRA - the layout GDI reads a 32-bit DIB with - so
-   media and its background meet in one pass without a channel shuffle.
+   Flicker-free pipeline: one off-screen world DIB (the client area plus
+   PAN_MARGIN of scene on each side) with the client area as a viewport inside
+   it, so a pure pan paints only the newly exposed strips. render_stage()
+   composes the viewport; render_commit() BitBlts it - the only place window
+   pixels change. Buffer pixels are BGRA. Details: doc/rendering.md.
    -------------------------------------------------------------------------- */
 
 /* The viewport's first pixel inside the world buffer. */
@@ -391,17 +368,11 @@ void render_paint(Render* r, HDC dc)
 }
 
 /* --------------------------------------------------------------------------
-   Progressive refinement of a linear downsample.
-
-   media_composite() paints the nearest sample of a linear downsample and queues
-   the exact averages of the media item's MediaRefine, produced one screen row at
-   a time into the composite buffer. A finished pass is published by a single
-   render_commit(); an interrupted one is recomposited by the next repaint,
-   reusing the cells the previous view already sampled.
-
-   Each row checks whether UI input is waiting: if it is, the pass stops, the
-   message loop handles the input, and the next repaint resumes it with the camera
-   the user just moved. Cells the previous view already sampled are reused.
+   Progressive refinement of a linear downsample: media_composite() paints the
+   nearest sample and queues the exact averages from the item's MediaRefine, one
+   screen row at a time. A finished pass is published by one render_commit(); an
+   interrupted one is recomposited on the next repaint, reusing cells already
+   sampled. Each row stops if UI input is waiting.
    -------------------------------------------------------------------------- */
 
 bool render_input_pending(void)

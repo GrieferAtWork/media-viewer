@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "config_bindings.h"
 #include "config.h"

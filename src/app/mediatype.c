@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include <windows.h>
 #include <stddef.h>
@@ -96,12 +95,9 @@ static bool head_is_binary(const unsigned char* h, size_t len)
 }
 
 /* TGA has no leading magic: it is identified structurally from the 18-byte
-   TrueVision header that stb_image reads:
-      0 id_length, 1 colormap_flag, 2 image_type, 3-4 colormap_start,
-      5-6 colormap_size, 7 colormap_bits, 8-9 x_origin, 10-11 y_origin,
-      12-13 width, 14-15 height, 16 bits_per_pixel, 17 descriptor.
-   The accepted combinations are the ones stbi__tga_info accepts. id_length is
-   skipped by stb. */
+   TrueVision header stb_image reads (id length, colormap flag/type/size/bits,
+   origin, width, height, bits per pixel, descriptor). The accepted combinations
+   are the ones stbi__tga_info accepts. */
 static bool looks_like_tga(const unsigned char* h, size_t len)
 {
     if (len < 18) return false;

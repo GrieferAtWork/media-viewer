@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include <stddef.h>
 #include <string.h>
@@ -16,13 +15,10 @@
 #include "dec_txt.h"
 
 /* --------------------------------------------------------------------------
-   One struct per handler. This table is the whole loader: routing, the "which
-   formats exist" answer and the decoder entry points all come from it, and
-   Capability is which pointers are present, not a flag: a handler that cannot
-   animate has no `next`. stb is one handler per decoder family.
-
-   Handlers without a decoder have NULL entry points; the media engine shows a
-   technical message instead of pixels.
+   One struct per handler: this table is the whole loader - routing, which formats
+   exist, and the entry points. Capability is which pointers are present, not a
+   flag. A handler with no decoder compiled in has NULL entry points and the media
+   engine shows a technical message instead of pixels. doc/loader.md.
    -------------------------------------------------------------------------- */
 
 static const Loader g_loaders[] = {

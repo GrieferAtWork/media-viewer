@@ -2,21 +2,15 @@
 #define APP_IMAGE_H
 
 #include "definc.h"
-//
 
 #include <stddef.h>
 #include <stdbool.h>
 
 /* --------------------------------------------------------------------------
-   image.c - one decoded still image: a heap buffer, no caps.
-   Decoders deliver w x h pixels, 4 bytes per pixel in BGRA order (the order
-   GDI reads a 32-bit DIB); grayscale, palette and deeper-than-8-bit data are
-   expanded by the decoder. The failure message lives with the media item, not
-   here.
+   image.c - one decoded still image: a heap buffer, no caps. Pixels are 8-bit
+   BGRA (the order GDI reads a 32-bit DIB); decoders expand grayscale, palette
+   and deeper channels.
    -------------------------------------------------------------------------- */
-
-/* Every entry point asserts the `Image` it is handed: the caller owns the
-   storage and never passes NULL. */
 
 typedef struct Image {
     int            w;

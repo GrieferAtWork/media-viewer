@@ -1,28 +1,12 @@
 @echo off
 rem ===========================================================================
 rem build.bat - build the media viewer (MSVC x64, incremental)
-rem
-rem   build.bat              the debug build (default): out\media-viewer-d.exe,
-rem                          /MTd + _DEBUG, validates the CRT heap on every
-rem                          allocation; rebuilds only stale sources
-rem   build.bat --clean      throw away the object directory and rebuild everything
-rem   build.bat --release    optimized build: out\media-viewer-r.exe
-rem   build.bat --dist       release build with no self-test suite: out\media-viewer.exe
-rem                          (/DWITHOUT_TESTS; src\app\tests\ is not compiled). Such a
-rem                          binary cannot run the self-test suite, so test.bat rejects
-rem                          --dist: it is built by hand, from time to time.
-rem
-rem Layout produced (per AGENTS.md):
-rem   build\app_d\<sub>\<name>.obj  object files (debug, the default)
-rem   build\app_r\<sub>\<name>.obj  object files (release)
-rem   build\app_dist\...            object files (dist)
-rem   build\app_r\res.res           command icons, compiled from src\app\res.rc
-rem   tools\icon-generator\icons\*.ico   those icons, produced by icon-generator.exe
-rem   out\media-viewer-d.exe        the viewer (debug; also the self-test binary)
-rem   out\media-viewer-r.exe        the viewer (release)
-rem   out\media-viewer.exe          the viewer (dist, no self-test suite)
-rem   out\media-viewer.pdb          debug info
-rem   out\*.dll                   FFmpeg DLLs, copied for lazy LoadLibrary
+rem   build.bat              debug (default): out\media-viewer-d.exe, /MTd + _DEBUG
+rem   build.bat --clean      rebuild everything from scratch
+rem   build.bat --release    optimized: out\media-viewer-r.exe
+rem   build.bat --dist       release without the self-test suite: out\media-viewer.exe
+rem                          (/DWITHOUT_TESTS, src\app\tests\ not compiled). Built by
+rem                          hand only - test.bat rejects --dist.
 rem ===========================================================================
 
 setlocal enabledelayedexpansion
@@ -30,9 +14,6 @@ setlocal enabledelayedexpansion
 set ROOT=%~dp0
 if "%ROOT:~-1%"=="\" set ROOT=%ROOT:~0,-1%
 
-rem ---------------------------------------------------------------------------
-rem flags: --clean, --debug (the default), --release, --dist
-rem ---------------------------------------------------------------------------
 set MODE=debug
 for %%A in (%*) do (
     if "%%A"=="--debug"   set MODE=debug
@@ -82,14 +63,9 @@ if errorlevel 1 (
     exit /b 1
 )
 
-rem ---------------------------------------------------------------------------
-rem Newest header anywhere in src\app. Any .obj older than it is treated as
-rem stale, so a header change forces the affected translation units to rebuild.
-rem
-rem NOTE: `dir /b /o-d a b c` does NOT sort across separate file arguments - it
-rem lists each argument as its own group, in the order given. So the stale set
-rem is computed by PowerShell, which compares real LastWriteTime values.
-rem ---------------------------------------------------------------------------
+rem The newest header in src\app makes every older .obj stale, so a header change
+rem rebuilds the affected units. PowerShell compares LastWriteTime: `dir /b /o-d`
+rem does not sort across separate file arguments.
 set STALE_LIST=%OBJROOT%\stale_sources.txt
 
 powershell -NoProfile -Command "$app='%APPSRC%'; $objroot='%OBJROOT%'; $notests=%NOTESTS%; $hdr=Get-ChildItem -Path $app -Recurse -Filter '*.h' | Sort-Object LastWriteTime -Descending | Select-Object -First 1; foreach ($f in Get-ChildItem -Path $app -Recurse -Filter '*.c') { $rel=$f.FullName.Substring($app.Length+1); if ($notests -and $rel.StartsWith('tests\')) { continue }; $obj=Join-Path $objroot ($rel -replace '\.c$','.obj'); $ot=$null; if (Test-Path -LiteralPath $obj) { $ot=(Get-Item -LiteralPath $obj).LastWriteTime } $newest=$f.LastWriteTime; if ($hdr -and $hdr.LastWriteTime -gt $newest) { $newest=$hdr.LastWriteTime }; if (-not $ot -or $newest -gt $ot) { Write-Output $f.FullName } }" > "%STALE_LIST%"
@@ -103,16 +79,14 @@ if %DBG% equ 1 (
 ) else (
     set CLFLAGS=/nologo /W3 /TC /c /O2 /Zi /utf-8 /D_CRT_SECURE_NO_WARNINGS
 )
-rem --dist carries no self-test suite: app_assert()/fixtures/... compile away and
-rem src\app\tests\ is left out of the object list entirely (see below).
+rem --dist has no self-test suite: it compiles away and its sources are skipped below.
 if %NOTESTS% equ 1 set CLFLAGS=!CLFLAGS! /DWITHOUT_TESTS
 set SRCCOUNT=0
 set OBJLIST=
 set COMPILED=0
 set COMPILE_ERRORS=0
 
-rem First pass: make sure every obj directory exists and collect the obj list.
-rem With --dist the self-test sources are not part of the binary at all.
+rem First pass: create the obj directories and collect the obj list.
 for /r "%APPSRC%" %%F in (*.c) do (
     set SRC=%%F
     set REL=!SRC:%APPSRC%=!
@@ -170,10 +144,9 @@ if !COMPILED! equ 0 echo [skip] all !SRCCOUNT! translation unit^(s^) up to date
 
 
 rem ---------------------------------------------------------------------------
-rem Icons: build the generator when its source is newer than the binary,
-rem regenerate the .ico files when they lag behind it, and compile
-rem src\app\res.rc into the mode's object directory (build\app_d, build\app_r or
-rem build\app_dist) as res.res, which the link step below embeds as ICON resources.
+rem Icons: rebuild the generator when its source is newer, regenerate the .ico files
+rem when they lag, then compile src\app\res.rc into the mode's object directory as
+rem res.res for the link step.
 rem ---------------------------------------------------------------------------
 set TOOLSRC=%ROOT%\src\tools\icon-generator
 set TOOLBIN=%ROOT%\tools\icon-generator\icon-generator.exe
@@ -183,8 +156,7 @@ set ICONFLAGS=%OBJROOT%\icon_flags.txt
 
 if not exist "%ICONDIR%" mkdir "%ICONDIR%"
 
-rem One PowerShell pass decides what is stale: "tool" (generator), "icons",
-rem "res" (the compiled resource file vs. res.rc / the newest .ico).
+rem Prints which of "tool", "icons", "res" is stale.
 powershell -NoProfile -Command "$src='%TOOLSRC%'; $exe='%TOOLBIN%'; $ico='%ICONDIR%'; $rc='%APPSRC%\res.rc'; $res='%RESFILE%'; $c=Get-ChildItem $src -Filter '*.c' | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if (-not (Test-Path $exe) -or (Get-Item $exe).LastWriteTime -lt $c.LastWriteTime) { 'tool' }; $icons=Get-ChildItem $ico -Filter '*.ico' -ErrorAction SilentlyContinue; if (-not $icons) { 'icons' } elseif ((Test-Path $exe) -and (Get-Item $exe).LastWriteTime -gt ($icons | Sort-Object LastWriteTime | Select-Object -First 1).LastWriteTime) { 'icons' }; if (-not (Test-Path $res)) { 'res' } else { $newest=(Get-Item $rc).LastWriteTime; foreach ($i in $icons) { if ($i.LastWriteTime -gt $newest) { $newest=$i.LastWriteTime } }; if ((Get-Item $res).LastWriteTime -lt $newest) { 'res' } }" > "%ICONFLAGS%"
 if errorlevel 1 (
     echo [error] icon staleness scan failed
@@ -232,20 +204,13 @@ if %NEED_RES% equ 1 (
 )
 
 rem ---------------------------------------------------------------------------
-rem link (always; it is fast and keeps .pdb up to date)
-rem
-rem The media viewer is a GUI-subsystem process: double-clicking it opens no
-rem console window. The entry point is still the CRT's mainCRTStartup, which
-rem calls main(argc, argv). In self-test mode main attaches the console of the
-rem command prompt that started it (see util_attach_console in src/app/util.c),
-rem so the harness output lands in that prompt and nothing else is created.
+rem link (always: it is fast and keeps the .pdb current). The exe is
+rem GUI-subsystem, so it opens no console window of its own.
 rem ---------------------------------------------------------------------------
 echo [link] !EXE! ^(from !SRCCOUNT! translation unit^(s^)^)
-rem The pre-built libpng/zlib/libjpeg-turbo .libs were built against the static
-rem release CRT (they carry "/DEFAULTLIB:LIBCMT"), and scintilla.lib against the
-rem dynamic one ("/DEFAULTLIB:MSVCRT"). The debug binary uses the static debug CRT
-rem (/MTd -> LIBCMTD), so ignoring those defaultlibs keeps one CRT and silences
-rem LNK4098.
+rem The pre-built libpng/zlib/libjpeg-turbo .libs name the static release CRT,
+rem scintilla.lib the dynamic one; the debug binary uses the static debug CRT, so
+rem those defaultlibs are ignored to keep a single CRT (silences LNK4098).
 set LINKNODEFAULT=
 if %DBG% equ 1 set LINKNODEFAULT=/NODEFAULTLIB:LIBCMT /NODEFAULTLIB:MSVCRT
 set LINKCRT=

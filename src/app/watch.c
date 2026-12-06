@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 #include "watch.h"
 
 #include <string.h>
@@ -7,36 +6,13 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-    Change monitoring of directories.
-
-    A watch belongs to one directory - the unit ReadDirectoryChangesW reads -
-    and holds its handle, its read thread and the registrations of the files in
-    it somebody cares about. A registration names one file and carries a
-    callback with its cookie; the same file can be registered several times. A
-    notification naming a registered file calls every registration of it, on the
-    watch thread.
-
-    | what a watch holds     | who touches it                              |
-    |------------------------|-------------------------------------------|
-    | the directory handle   | the watch thread; watch_fini closes it after|
-    |                        | that thread has joined                      |
-    | the registrations      | the thread and add/remove, under _lock      |
-    | the stop event         | watch_fini sets it, the thread waits on it  |
-    | the change event       | watch_manager_wait_reload                   |
-
-    The read is issued as overlapped I/O, so the thread is never stuck inside the
-    OS: it waits on {read complete, stop}. Stopping sets the stop event, the
-    thread cancels the read it issued itself, drains it and exits; the join then
-    lets watch_fini release the handles. A read whose buffer overflowed
-    (ERROR_NOTIFY_ENUM_DIR) names nothing, so every registration of the
-    directory is told that something changed.
-
-    The manager is the hash table of a window's watches, keyed by directory name.
-    Adding a path creates the watch of its directory when none exists; a watch
-    whose last registration goes is finalized. The table is touched by the thread
-    that arms and disarms - the UI thread - never by a watch thread; only the
-    registration list of a watch is guarded, by its own lock.
-    -------------------------------------------------------------------------- */
+   Change monitoring. A watch belongs to one directory - the unit
+   ReadDirectoryChangesW reads - and holds its handle, its read thread and the
+   registrations of the files someone cares about; a notification calls every
+   registration of that file, on the watch thread. The read is overlapped, so
+   stopping never leaves the thread stuck inside the OS. Rules and locking:
+   doc/watch.md.
+   -------------------------------------------------------------------------- */
 
 /* What a directory is watched for: its file names, its sizes, its write times. */
 #define WATCH_FILTER \

@@ -2,7 +2,6 @@
 #define APP_TOUCHPAD_MOTION_H
 
 #include "definc.h"
-//
 
 #include <windows.h>
 #include <stddef.h>
@@ -16,20 +15,10 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
 /* --------------------------------------------------------------------------
-   touchpad_motion.c - the two-finger gesture math.
-
-   A gesture session is an object: touchpad_motion_init prepares one,
-   touchpad_motion_fini ends it, and every call works on that instance, so
-   several sessions can live in one process at the same time. A session owns the
-   pad it reads (`Touchpad`); the window whose message loop receives the pad's
-   reports owns the session.
-
-   A completed frame is the set of contacts the pad reported for one report. Pad
-   coordinates are mapped to screen pixels through the pad dimension and the
-   touchpad-scale configs, carried in thousandths of a pixel, and compared with
-   the previous frame: the average of the two fingers' motion pans, the change of
-   the distance between them zooms about their midpoint, a point on the monitor
-   the pad spans.
+   touchpad_motion.c - two-finger gesture math. A session owns the pad it reads
+   and is owned by the window whose message loop receives the reports. Two
+   contacts: their average motion pans, the change of their distance zooms about
+   their midpoint. doc/touchpad.md.
    -------------------------------------------------------------------------- */
 
 /* A contact of a folded frame, in thousandths of a screen pixel. */

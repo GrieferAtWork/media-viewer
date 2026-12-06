@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "trash.h"
 
@@ -11,11 +10,9 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-   The unit under the cursor goes to the Recycle Bin as a whole: its media file
-   and, when the unit has one, the file of the other pane. The entries of the
-   files that were moved stop being navigable in the view order, and the display
-   steps to the next live unit - or shows the placeholder message when the order
-   has none left.
+   The unit under the cursor goes to the Recycle Bin as a whole: its media file and,
+   when the unit has one, the other pane's file. The moved entries stop being
+   navigable and the display steps to the next live unit. doc/rendering.md.
    -------------------------------------------------------------------------- */
 
 /* The two files of the unit on screen, media first; a side the unit has no file

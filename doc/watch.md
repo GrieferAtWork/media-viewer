@@ -25,18 +25,14 @@ callback must not add or remove registrations.
 
 ## Who registers what
 
-| event | what happens |
-|---|---|
-| `media_create()` | registers the item's file with its owner window's manager - before its loader thread starts - and keeps the handle in `Media::_watch`; nothing is registered when `watch-changes` is off, so the handle is NULL |
-| `media_destroy()` | releases that handle |
-| `window_create()` | `watch_manager_init()` |
-| `window_destroy()` | `render_fini()` first - the items release their registrations - then `watch_manager_fini()` |
+`media_create()` registers the item's file with its owner window's manager — before its
+loader thread starts — and keeps the handle in `Media::_watch`; `media_destroy()`
+releases it. Nothing is registered when `watch-changes` is off, so the handle is NULL.
 
-Nothing is armed when `watch-changes` is off, when there is no path, or when the
-directory is not on a disk: the pipe namespace opens as a handle, but
-`GetFileType` says it is not a disk, so `\\.\pipe\...` engages no watch. Navigating
-to another file in the same directory adds a registration to the watch that is
-already there; only a new directory starts a new session.
+Nothing is armed when there is no path or the directory is not on a disk: the pipe
+namespace opens as a handle, but `GetFileType` says it is not a disk, so
+`\\.\pipe\...` engages no watch. Navigating to another file in the same directory adds a
+registration to the existing watch; only a new directory starts a new session.
 
 ## The session
 
@@ -46,14 +42,11 @@ A watch opens its directory with `FILE_LIST_DIRECTORY`, shared read/write/delete
 `ReadDirectoryChangesW` filtered to changes in file name, size and last write,
 into a 16 KB buffer.
 
-Each entry in a batch is matched against every registration of the directory
-(name length checked, case insensitive) and calls all of them.
-`ERROR_NOTIFY_ENUM_DIR` - the buffer filled up - names nothing, so every
-registration of the directory is told that something changed. Saving one file
-arrives as several notifications - the truncation of an `fopen(... "wb")`, each
-write changing the size and/or a preliminary `SetEndOfFile()` - it all depends
-on how the program doing the saving was written. So what one would think of as
-"one" save actually materializes as the many smaller steps it is made of.
+Each entry in a batch is matched against every registration of the directory (name
+length checked, case insensitive) and calls all of them. `ERROR_NOTIFY_ENUM_DIR` —
+the buffer filled up — names nothing, so every registration of the directory is told
+that something changed. One save arrives as several notifications (truncation, each
+write, a preliminary `SetEndOfFile`), so a reload may be triggered several times.
 
 Action mapping:
 
@@ -67,17 +60,16 @@ event, so a waiter on that event sees what the callbacks saw.
 
 ## Ending a watch
 
-The stop is never a race. The read is issued as overlapped I/O with a manual-reset
-completion event, so the thread waits on `{read complete, stop}` rather than sitting
-inside the OS:
+The read is issued as overlapped I/O with a manual-reset completion event, so the
+thread waits on `{read complete, stop}` instead of sitting inside the OS:
 
 1. `watch_fini()` sets `_stop` and joins the thread.
-2. The thread wakes on the stop event, calls `CancelIoEx` with the `OVERLAPPED` it
-   issued itself (it is either still pending or already done - the cancel cannot
-   race with another issuer), and drains it with `GetOverlappedResult(..., TRUE)` so
-   the `OVERLAPPED` is not freed before the read is truly finished.
-3. The UI thread then closes the thread, both events and the directory handle, and
-   releases the registrations.
+2. The thread wakes, calls `CancelIoEx` on the `OVERLAPPED` it issued itself (still
+   pending or already done — no other issuer to race with) and drains it with
+   `GetOverlappedResult(..., TRUE)` so the `OVERLAPPED` isn't freed before the read is
+   truly finished.
+3. The UI thread closes the thread, both events and the directory handle, and releases
+   the registrations.
 
 No handle is ever closed from under a thread that is still reading it.
 
@@ -103,9 +95,7 @@ Pending `WM_CHANGE_WATCH` messages are drained before `DestroyWindow()`.
 `test_watch_of_directory()` (the watch of a directory, or NULL). The same pointer
 before and after a navigation means the watch and its thread were kept.
 
-Tests: `src/app/tests/test_phase12_watch.c` - T12.1 (a rewritten file reloads),
-T12.2 (one live watch, on the media file and its directory), T12.3 (navigation
-re-arms), T12.4 (`watch-changes` off arms nothing), T12.5 (a deleted file moves the
-cursor), T12.6 (the reload keeps zoom and pan), T12.7 (a named pipe engages no
-watch), T12.8 (a directory keeps its watch when only the file changes), T12.9 (a
-watch ends with its last registration).
+Tests T12.1–T12.9 (`src/app/tests/test_phase12_watch.c`): reload on a rewrite, one
+watch per directory, navigation re-arming, `watch-changes` off, a deleted file moving
+the cursor, zoom/pan surviving a reload, a named pipe, a directory keeping its watch,
+a watch ending with its last registration. See `doc/selftest.md`.

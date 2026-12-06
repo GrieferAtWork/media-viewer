@@ -2,7 +2,6 @@
 #define APP_MEDIA_H
 
 #include "definc.h"
-//
 
 #include <windows.h>
 #include "image.h"
@@ -20,36 +19,10 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
 /* --------------------------------------------------------------------------
-   media.c - one media item and everything needed to show it.
-
-   A Media owns the file it was created with, its decode thread, its zoom/pan,
-   its overlay, the change-watch registration of that file and - for a text item
-   - its Scintilla pane. It shows exactly one item: nothing in it knows about
-   more than one, so two Media objects can run side by side (split.c) or in two
-   windows.
-
-   Decoding happens on that item's loader thread (loaderthread.c), which comes
-   up with the constructor and decodes the one path it was given. The UI thread
-   never waits for it: it applies a stage with media_poll on its next composite
-   pass. A stage is an embedded preview, the finished media, or the reason the
-   decode failed.
-
-   test_media_create is the self-test suite's constructor: it blocks until that
-   decode is terminal, so the item is on screen when the call returns.
-
-   The composite draws into render.c's composite buffer, inside the pane it is
-   given, and reports where the viewport ended up. Every entry point asserts the
-   item it is given; a caller whose pipeline holds none decides that first.
-
-   | what a Media holds          | who reads it                              |
-   |-----------------------------|-------------------------------------------|
-   | its loader thread           | media_loader(), loaderthread.c            |
-   | its pixels or its error     | media_composite(), the observables        |
-   | its zoom/pan                | media_view(), input.c                     |
-   | its overlay                 | media_overlay()                           |
-   | its playback                | media_anim()                              |
-   | its text pane               | media_textview()                          |
-   | its watch registration      | watch.c, released when the item goes      |
+   media.c - one media item and everything needed to show it: the file it was
+   created with, its decode thread, its zoom/pan, its overlay, its change-watch
+   registration and, for a text item, its Scintilla pane. It shows exactly one
+   item, so several Media objects can run side by side (doc/media.md).
    -------------------------------------------------------------------------- */
 
 /* One media item. Its members belong to media.c. */
@@ -85,10 +58,9 @@ TextView*       media_textview(Media* media);
 MediaRefine*    media_refine(Media* media);   /* the cell cache and the queued
                                                exact-average pass of this item */
 
-/* The playback object for the animation in this item: one object per animated
-   item. `media_anim` is the UI thread's handle: no reference attached, valid
-   only while the item still holds it. `media_anim_ref` hands out the same object
-   with a reference the caller must give back with anim_release. */
+/* The playback object for this item: media_anim is the UI thread's handle (no
+   reference), media_anim_ref hands out the same object with a reference the
+   caller must release with anim_release. */
 Anim*           media_anim(Media* media);           // [lock]
 Anim*           media_anim_ref(Media* media);       // [lock]
 
@@ -131,14 +103,12 @@ bool          media_is_animated(Media* media);
    bitmap is held, the handler keeps the parsed geometry. */
 bool          media_is_vector(Media* media);
 
-/* Compose this item into the world buffer `dst` (world_w x world_h, BGRA, rows
-   `world_w` pixels apart), inside `pane` - the part of the media area the item
-   fills. `view_x`/`view_y` are the viewport origin inside the buffer: they move
-   when the view is only a shift of the scene already composited, and the newly
-   exposed strips are the only pixels painted. Otherwise the viewport is centred
-   and the pane is composited whole. Returns true when the item painted
-   something - pixels or the error view - and false when the render fallback
-   (the status text) should be used. */
+/* Compose this item into the world buffer `dst` (world_w x world_h, BGRA) inside
+   `pane`, the part of the media area it fills. `view_x`/`view_y` are the viewport
+   origin in that buffer: a pure pan keeps the scene and only the newly exposed
+   strips are painted, otherwise the viewport is centred and the pane composited
+   whole. Returns true when the item painted something (pixels or the error view);
+   false means the render fallback (status text) applies. */
 bool media_composite(Media* media, HDC dc, unsigned char* dst, int world_w, int world_h,
                      int* view_x, int* view_y, int client_w, int client_h,
                      int media_bottom, const PaneRect* pane);
@@ -146,17 +116,11 @@ bool media_composite(Media* media, HDC dc, unsigned char* dst, int world_w, int 
 /* Forgets the composited scene: a new composite buffer holds none. */
 void media_scene_reset(Media* media);
 
-/* The exact linear downsample the composite left undone is queued in the item's
-   MediaRefine, kept and walked by media_refine.c: see media_refine.h. */
-
-
 #ifndef WITHOUT_TESTS
-/* The self-test suite's constructor: the same item, with its decode waited for
-   before the call returns. */
+/* The self-test constructor: the same item, with its decode waited for. */
 Media* test_media_create(Window* owner_window, const char* path);
 
-/* Wait for this item's decode to reach a final state. The wait blocks on the
-   loader's state event; timeout_ms is a safety net. */
+/* Blocks until this item's decode is terminal; timeout_ms is a safety net. */
 bool test_media_wait_loaded(Media* media, int timeout_ms);
 
 /* true while this item's decode is pending or in flight. */

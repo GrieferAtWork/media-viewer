@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "cli.h"
 #include "util.h"

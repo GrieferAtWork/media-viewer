@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "stream.h"
 

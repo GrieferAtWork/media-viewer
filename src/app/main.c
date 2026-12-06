@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include <windows.h>
 #include <stdio.h>
@@ -51,10 +50,7 @@ int main(void)
     perf_trace_start();
 #endif // !WITHOUT_TESTS
 
-    /* The binary is a GUI-subsystem process, so no command window is ever
-       created. Its standard handles come from whoever started it; when nothing
-       was inherited but the spawning process has a console (the self-test run
-       from a command prompt), attach it so the report is visible. */
+    /* Attach the spawning console if none was inherited: the report needs it. */
     util_attach_console();
 
     /* The wide command line: the CRT's argv is ANSI, so a file name with

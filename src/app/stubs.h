@@ -2,17 +2,13 @@
 #define APP_STUBS_H
 
 #include "definc.h"
-//
 
 #include <stdbool.h>
 #include <windows.h>
 
 /* --------------------------------------------------------------------------
-   stubs.c - external side effects, routed through a single indirection so
-   the self-test binary can record them instead of performing them.
-
-   In --selftest mode nothing touches the shell, Explorer, the clipboard or the
-   sound card; the calls are recorded and asserted on.
+   stubs.c - external side effects through one indirection, so the self-test
+   records them instead of performing them (shell, Explorer, clipboard, sound).
    -------------------------------------------------------------------------- */
 
 void open_externally(const char* path);       /* default program for `path` */

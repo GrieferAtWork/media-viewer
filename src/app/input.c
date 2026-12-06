@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "input.h"
 #include "config.h"
@@ -22,9 +21,8 @@
 
 /* ---------------------------------------------------------------- bindings */
 
-/* The bindings live in the config (config.c holds the documented defaults), so
-   rebinding is just another config key and takes effect immediately. A press or
-   a gesture runs every command bound to it. */
+/* Bindings live in the config, so rebinding is just another config key. A press
+   or gesture runs every command bound to it. */
 
 static bool key_binding_matches(const Binding* b, int vk, int mods)
 {
@@ -90,9 +88,8 @@ static unsigned modifier_of(int vk)
     return 0;
 }
 
-/* Injected input never really presses a key, so in self-test mode the tracked
-   state is the only source. In the GUI the OS knows best: a modifier released
-   while this window was not focused has no WM_KEYUP here. */
+/* In self-test mode the tracked modifier state is the only source; in the GUI the
+   OS knows best. */
 static int held_modifiers(void)
 {
     if (stubs_active()) return (int)g_mod_state;
@@ -171,9 +168,8 @@ void input_execute_command(Window* win, Command cmd)
         case CMD_PAN_RIGHT:
         case CMD_PAN_UP:
         case CMD_PAN_DOWN: {
-            /* The keys steer the view: pressing A looks further left, which
-               slides the media to the right. Each key moves one axis only. With
-               pan-invert the media moves the way the key names instead. */
+            /* Each key moves one axis. A looks further left, sliding the media right;
+               pan-invert reverses that. */
             int step_x, step_y;
             if (view) {
                 transform_pan_delta(view, &step_x, &step_y);

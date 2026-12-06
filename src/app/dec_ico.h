@@ -2,20 +2,14 @@
 #define APP_DEC_ICO_H
 
 #include "definc.h"
-//
 
 #include "loader.h"
 #include "stream.h"
 
 /* --------------------------------------------------------------------------
-   dec_ico.c - the icon decoder: .ico files.
-
-   A file is a 6-byte header, one 16-byte directory entry per image, then one
-   image per entry: either a bare BITMAPINFOHEADER or a whole PNG. Every entry
-   is a frame of its own, at the size the directory gives it (0 stands for 256).
-
-   A frame never ends on its own: every entry reports FRAME_DELAY_FOREVER, so
-   the media only moves when the viewer asks for another frame.
+   dec_ico.c - .ico: header, one 16-byte directory entry per image, then the
+   images. Each entry is a frame that holds forever (FRAME_DELAY_FOREVER).
+   doc/decoders.md.
    -------------------------------------------------------------------------- */
 
 LoadStatus dec_ico_open(ByteSource* src, const LoaderOptions* opts,

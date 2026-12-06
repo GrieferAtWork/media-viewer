@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "vieworder.h"
 #include "vieworder_explorer.h"
@@ -391,10 +390,9 @@ static bool wait_until(bool (*holds)(const VoWait*), const VoWait* wait, int tim
 
 /* --------------------------------------------------------------- the origin view */
 
-/* Only the view's window is saved: element 0 of an IDList array is the folder
-   the view is showing, and a search-results view is a virtual folder with no
-   path. "Show in Explorer" therefore works from the window, and from the file
-   it is showing. */
+/* Only the view's window is saved: element 0 of an IDList array is the folder it
+   shows, and a search view is a virtual folder with no path. "Show in Explorer"
+   works from the window and the file it shows. */
 void vo_set_origin(ViewOrder* order, HWND view_window)   // [lock]
 {
     app_assert(order != NULL);
@@ -423,10 +421,9 @@ static bool loop_enabled(void)
     return loop;
 }
 
-/* The index of the entry `delta` steps away that is still there, or -1 when
-   there is none: entries whose file has gone are stepped over. Stepping past
-   an end wraps onto the opposite end only once the order is closed - until
-   then the far end does not exist yet. */
+/* The index `delta` steps away that still exists, or -1: entries whose file is
+   gone are stepped over. Past an end, wrapping happens only once the order is
+   closed. */
 static int neighbour_locked(ViewOrder* order, int delta)
 {
     if (order->_path_count <= 1 || order->_current_index < 0) return -1;

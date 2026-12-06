@@ -2,7 +2,6 @@
 #define APP_LOADERTHREAD_H
 
 #include "definc.h"
-//
 
 #include <windows.h>
 
@@ -16,38 +15,13 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
 /* --------------------------------------------------------------------------
-   loaderthread.c - one media item's decode and its playback pump.
-
-   A LoaderThread belongs to one media item (media.c) and decodes exactly one
-   file: the path it was prepared with. It owns the worker thread running that
-   decode and the pump, the stages it has published, and the state of the single
-   decode - there is no request queue, because there is only ever one request.
-
-   The worker thread comes from a static pool of LOADER_WORKER_POOL threads. A
-   LoaderThread claims one when it comes up - taken from the pool, or created
-   when the pool is empty - and keeps it for its whole lifetime. When the
-   LoaderThread is finalised the worker is handed back to the pool; if the pool
-   is already full it is told to exit, joined, and its handle closed. The pool
-   holds only workers that are not in use. A parked worker waits for the next
-   claim for loader-thread-worker-timeout-ms, then leaves the pool and ends; a
-   claim that arrives while it is leaving is still served. loader_pool_clear()
-   empties the pool at process exit and between self-tests.
-
-   The worker decodes the file, publishes a stage - an embedded preview, the
-   finished media, or the reason it failed - and nudges the UI thread to harvest
-   it. Afterwards it stays alive as long as the LoaderThread does: it is the
-   thread that pumps the frames of an animation.
-
-   | decode state      | meaning                                        |
-   |-------------------|------------------------------------------------|
-   | LOADER_PENDING    | the worker has not started the decode          |
-   | LOADER_RUNNING    | the decode is in flight                        |
-   | LOADER_LOADED     | the media's pixels have been handed over       |
-   | LOADER_FAILED     | an error text was handed over                  |
-
-   Every wait blocks on an event the worker sets at each state change: no
-   polling, no sleeping; a timeout is a safety net only. Every entry point
-   asserts the loader thread it is handed.
+   loaderthread.c - one media item's decode and its playback pump. A LoaderThread
+   belongs to one media item and decodes exactly one file - the path it was
+   prepared with - so there is no request queue. Its worker comes from a static
+   pool, is claimed at init and handed back at fini. The worker publishes a stage
+   (preview, finished media, or the failure reason) and nudges the UI thread to
+   harvest it, then stays alive as the animation pump. Every wait blocks on an
+   event the worker sets: no polling, no sleeping. Details: doc/loaderthread.md.
    -------------------------------------------------------------------------- */
 
 #define LOADER_OVERLAY_MS 10   /* a decode still in flight past this arms the overlay */
@@ -133,19 +107,16 @@ typedef struct LoaderThread {
     LARGE_INTEGER    _qpc_frequency;                   /* [1..1] [const] the tick size of this clock */
 } LoaderThread;
 
-/* Prepare the loader the caller owns: its lock, its events, its empty queues,
-   and the worker thread that decodes `path` for `media` and nudges `window`
-   when the UI thread has something to harvest. false when its events or its
-   thread could not be created; the reason lands in the calling thread's
-   last-error slot. loader_thread_fini stops the worker, releases what the
-   object holds, hands the worker back to the pool and ends the instance - it
-   never frees the object. */
+/* Prepare the loader the caller owns and start its worker decoding `path` for
+   `media`. false when the events or the thread can't be created (reason in the
+   calling thread's last-error slot). fini stops the worker, releases everything
+   the object holds and hands the worker back to the pool; it never frees the
+   object. */
 bool loader_thread_init(LoaderThread* loader, struct Media* media,
                         Window* owner_window, const char* path);
 void loader_thread_fini(LoaderThread* loader);
 
-/* Empty the worker pool: every parked worker is told to exit, joined, and its
-   handle closed. Called when the process shuts down. */
+/* Empty the worker pool (every parked worker exits, is joined and freed). */
 void loader_pool_clear(void);
 
 /* Wake the worker so it runs its playback pump. Nothing else decodes a frame. */

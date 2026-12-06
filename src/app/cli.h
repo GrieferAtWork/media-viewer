@@ -2,24 +2,13 @@
 #define APP_CLI_H
 
 #include "definc.h"
-//
 
 #include <stdbool.h>
 
 /* --------------------------------------------------------------------------
-   cli.c - the command line.
-
-   Arguments come from the wide command line (command_line_split), so a file
-   name with non-ASCII characters survives; the CRT's argv is ANSI. Every
-   string in CliOptions is heap-allocated and released by cli_fini.
-
-   --vo-seed=<file>            take the media view-order from <file> instead of
-                               enumerating Explorer: one absolute path per line,
-                               used verbatim.
-   --vo-seed-and-delete=<file> the same, and the file is removed once it has
-                               been read in full.
-    --verbose                   the self-test report prints a PASS line per test.
-                               `--only` and `--phase` set it on their own.
+   cli.c - the command line, split from the wide command line so non-ASCII file
+   names survive. Every string in CliOptions is heap-allocated and freed by
+   cli_fini. Flags: doc/selftest.md.
    -------------------------------------------------------------------------- */
 
 typedef struct CliOptions {

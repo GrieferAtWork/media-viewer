@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "icons.h"
 
@@ -9,18 +8,11 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-   The command glyphs.
-
-   Every command with an icon is embedded in the executable as an ICON resource
-   whose id comes from src/app/icon_ids.h (src/app/res.rc). Each resource is a
-   group of images - 16, 24, 32, 48, 64 and 96 px - and the loader takes the one
-   that best fits the square size the caller asks for, area-averaging it when it
-   is not an exact match.
-
-   Each glyph carries its ink in the RGB channels and its coverage in the alpha
-   channel. Only the coverage is read out of the resource data while drawing:
-   GDI cannot blend alpha, so icon_draw() reads the destination rectangle into a
-   scratch DIB, mixes the caller's ink into it and blits the result back.
+   Command glyphs, embedded in the exe as ICON resources (ids from icon_ids.h),
+   each group holding 16..96 px images; icon_image() picks the one that fits the
+   requested square. Ink is in the RGB channels, coverage in the alpha. GDI cannot
+   blend alpha, so icon_draw() copies the destination rectangle into a scratch DIB,
+   mixes the ink and blits back. doc/icons.md.
    -------------------------------------------------------------------------- */
 
 /* The icon resource id of every command, in enum order - 0 where the command
@@ -145,10 +137,8 @@ static int cell_coverage(const IconImage* ic, int x, int y, int size)
     return (int)((sum + n / 2) / n);
 }
 
-/* The image for a command at a glyph size. The group directory identifies its
-   images by integer resource ids, so the system helper is asked which one best
-   fits `size`; the data it points at is part of the executable image and is
-   used in place. */
+/* The image for a command at a glyph size: the system helper picks the group's
+   image best fitting `size`; the data is part of the executable image. */
 static const IconImage* icon_image(Command cmd, int size)
 {
     if (cmd <= 0 || cmd >= CMD_COUNT || !g_icon_ids[cmd] || size <= 0) return NULL;
@@ -177,10 +167,9 @@ static const IconImage* icon_image(Command cmd, int size)
     return ic;
 }
 
-/* The application icon: the group under IDI_APP (src/app/res.rc), which
-   Explorer also uses for the executable. LoadImage picks the image of the group
-   nearest to `px`; LR_SHARED hands out a system-owned handle, so it is never
-   destroyed. */
+/* The application icon: the group under IDI_APP (src/app/res.rc), which Explorer
+   uses for the executable too. LoadImage picks the image nearest `px`; LR_SHARED
+   hands out a system-owned handle, never destroyed. */
 HICON app_icon_handle(int px)
 {
     if (px <= 0) return NULL;

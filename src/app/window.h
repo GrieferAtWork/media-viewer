@@ -2,7 +2,6 @@
 #define APP_WINDOW_H
 
 #include "definc.h"
-//
 
 #include <windows.h>
 #include <stdbool.h>
@@ -14,18 +13,10 @@
 #include "watch.h"
 
 /* --------------------------------------------------------------------------
-   window.c - a top-level GDI window: creation, DPI awareness, resizing,
-   fullscreen, and the components that belong to it (menu, control bar,
-   render pipeline, touchpad session, media view-order, change-watch manager).
-
-   A window is an opaque object: its layout is known only to window.c. Any
-   number of instances can live in one process - window_create() returns a
-   fresh one and window_destroy() finalizes and releases it. Every other
-   function in this header works on the instance it is given and asserts that
-   instance is there.
-
-   Creation order: the HWND exists before the components are built, so a
-   component's constructor can already reach the window it belongs to.
+   window.c - a top-level GDI window and the components belonging to it (menu,
+   bar, render pipeline, touchpad session, view order, watch manager). The layout
+   is opaque to everything but window.c; the HWND exists before the components are
+   built. doc/rendering.md.
    -------------------------------------------------------------------------- */
 
 #ifndef APP_WINDOW_FWD

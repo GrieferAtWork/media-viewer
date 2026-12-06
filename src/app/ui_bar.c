@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "ui_bar.h"
 
@@ -18,20 +17,11 @@
 #include "anim.h"
 
 /* --------------------------------------------------------------------------
-   The control bar: real GDI child windows (buttons and scrollbars), so the
-   accessibility layer works and the harness can click them with BM_CLICK.
-   Geometry comes from config() and is scaled to the window's DPI.
-
-   A bar is an instance: ui_bar_init() creates its controls in the window that
-   owns it, ui_bar_fini() releases what the instance holds. Every control is
-   created once with that window. Which of them are visible, enabled and where
-   they sit is recomputed on every composite pass: the band is the only thing
-   that changes, so the layout is always the one that fits.
-
-   Buttons are BS_OWNERDRAW: Windows still owns the control (its window text is
-   the accessible name, BM_CLICK works), while the frame and the command glyph
-   are painted by this module - the themed button face plus the glyph of the
-   command the button carries, in an ink that reads against that face.
+   The control bar: real GDI child windows (buttons, track bars), so accessibility
+   works and the harness can click them with BM_CLICK. Geometry comes from config(),
+   scaled to the window's DPI. Controls are created once and laid out by each
+   composite pass. Buttons are BS_OWNERDRAW: the system owns the control, this
+   module paints its face and glyph. Layout rules: doc/rendering.md.
    -------------------------------------------------------------------------- */
 
 /* Logical pixels of clearance between a glyph and the button's frame. */
@@ -63,9 +53,9 @@ static int control_stamp(const UIBarControl* c)
          | (c->_h << 20);
 }
 
-/* Sliders are track bars, driven by their own TBM_* messages. The bar's model
-   keeps the range and the thumb position at all times - the control may not
-   exist yet - and is pushed into the control whenever the two disagree. */
+/* Sliders are track bars driven by their own TBM_* messages. The bar's model
+   holds range and thumb at all times - the control may not exist yet - and is
+   pushed into the control whenever the two disagree. */
 static void slider_set(UIBarControl* c, int min, int max, int pos)
 {
     app_assert(c != NULL);
@@ -142,9 +132,8 @@ void ui_bar_set_visible(UIBar* bar, bool visible)
     bar->_master_visible = visible;
 }
 
-/* The master switch alone, without the config rule or the media kind: this is
-   what fullscreen saves and restores, so a temporary hide never overwrites the
-   rule that decides visibility afterwards. */
+/* The master switch alone, without the config rule or media kind: fullscreen
+   saves and restores this, so a temporary hide cannot overwrite the rule. */
 bool ui_bar_master_visible(UIBar* bar)
 {
     return bar->_master_visible;
@@ -205,9 +194,9 @@ void ui_bar_set_volume(UIBar* bar, int percent)     /* 0..100 */
     slider_set(&bar->_controls[SLOT_VOLUME], 0, 100, percent);
 }
 
-/* Discrete volume actions. A step moves the thumb by UI_BAR_VOLUME_STEP percent,
-   clamped to the 0..100 range; mute silences the track and a second mute brings
-   the level back. Both return the resulting effective volume. */
+/* Discrete volume actions: a step moves the thumb by UI_BAR_VOLUME_STEP percent,
+   clamped to 0..100; mute silences the track, a second mute restores it. Both
+   return the resulting volume. */
 int ui_bar_volume_step(UIBar* bar, int delta_percent)
 {
     ui_bar_set_volume(bar, ui_bar_volume(bar) + delta_percent);
@@ -254,9 +243,8 @@ static bool slot_wants(UIBar* bar, BarSlot slot)
     }
 }
 
-/* Prev and Next are only useful where a neighbour exists; the loop config is
-   part of that answer (vieworder.c), and an unloaded view-order has none. The
-   zoom buttons need media on screen that actually shows something. */
+/* Prev/Next need a neighbour (vieworder.c decides, loop config included); zoom
+   buttons need media that actually shows something. */
 static bool slot_enabled(UIBar* bar, BarSlot slot)
 {
     switch (slot) {
@@ -419,14 +407,10 @@ void ui_bar_init(UIBar* bar, Window* owner_window)
 }
 
 /* --------------------------------------------------------------------------
-   Painting a button.
-
-   Windows owns the control - the frame and the glyph are drawn here. The face
-   comes from the "Button" theme class in the state the control is in; the
-   glyph comes from the command's embedded icon, in an ink that reads against
-   that face, dimmed towards it when the control is disabled. A button without a
-   glyph (or on a system where the theme call fails) still gets a plain face
-   and frame.
+   Painting a button: Windows owns the control, the frame and glyph are drawn
+   here. The face comes from the "Button" theme class in the control's state, the
+   glyph from the command's icon in ink that reads against that face, dimmed when
+   disabled. A button without a glyph still gets a plain face and frame.
    -------------------------------------------------------------------------- */
 
 static UIBarControl* bar_find_by_hwnd(UIBar* bar, HWND h)
@@ -573,9 +557,9 @@ void ui_bar_draw_item(UIBar* bar, const DRAWITEMSTRUCT* dis)
 }
 
 /* An owner-drawn button has no built-in pointer tracking, so the hot state is
-   recorded here and the frame is repainted when the pointer leaves. The second
-   press of a double-click is handed to the stock control as a plain press, so
-   the button answers its release - never the press - with a click. */
+   recorded here and the face repainted when the pointer leaves. The second press
+   of a double-click goes to the stock control as a plain press, so the button
+   answers its release - never the press - with a click. */
 static LRESULT CALLBACK bar_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     UIBar* bar = bar_of_control_window(hwnd);
@@ -637,9 +621,8 @@ static LRESULT CALLBACK bar_slider_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
 
 /* --------------------------------------------------------------------------
    The seek bar is a track bar: the control moves its own thumb, the
-   notifications land here. A drag pauses playback while the thumb is held - the
-   frame under the pointer is the frame on screen - and the play state the drag
-   interrupted returns when the track ends.
+   notifications land here. Holding the thumb pauses playback; releasing it
+   restores the play state the drag interrupted.
    -------------------------------------------------------------------------- */
 
 bool ui_bar_seek_scroll(UIBar* bar, int request, int position)

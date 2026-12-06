@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "touchpad_motion.h"
 
@@ -13,23 +12,12 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   touchpad_motion.c - what two fingers on the pad do to the view.
-
-   Positions arrive in pad units. A finger at the far edge of the pad carries the
-   view TOUCHPAD_SCALE side-to-side, scaled by the display DPI, so a coordinate
-   becomes
-
-         pixel = coord / pad_dimension * scale * dpi / 96
-
-   Positions and deltas are kept in thousandths of a pixel: a finger moving a
-   fraction of a pixel per report accumulates until it crosses a whole pixel, and
-   the pan is then applied in whole pixels. The pinch is the ratio of the two
-   fingers' distance to the distance in the previous frame, applied as an exact
-   factor - no zoom step is involved.
-
-   The view is painted only after the last packet of a burst has been folded in,
-   never while another WM_INPUT is still queued. A frame is folded in only while
-   the mouse pointer is on this window and nothing is stacked above it.
+   Two-finger gestures. Pad units become screen pixels as
+   pixel = coord / pad_dimension * scale * dpi / 96, kept in thousandths of a pixel
+   so sub-pixel moves accumulate. Pinch zoom is the ratio of the fingers' distances,
+   applied as an exact factor. A frame counts only while the pointer is on this
+   window; the view is repainted after the last queued WM_INPUT of a burst.
+   doc/touchpad.md.
    -------------------------------------------------------------------------- */
 
 /* Positions and deltas live in thousandths of a screen pixel. */
@@ -75,9 +63,9 @@ static void flush_repaint(TouchpadMotion* m)
     ui_invalidate(window_render(m->_owner_window));
 }
 
-/* The midpoint of the two fingers, in client-area coordinates. The pad spans
-   the monitor the window is on: a finger at the pad's right edge is at the
-   monitor's right edge. sum_x/sum_y are the two pad coordinates added. */
+/* The two fingers' midpoint in client coordinates. The pad spans the monitor the
+   window is on: a finger at the pad's right edge is at the monitor's right edge.
+   sum_x/sum_y are the two pad coordinates. */
 static bool finger_midpoint_client(const TouchpadMotion* m, long long sum_x, long long sum_y,
                                       ULONG max_x, ULONG max_y,
                                       int* out_x, int* out_y)
@@ -157,8 +145,8 @@ bool touchpad_motion_apply(TouchpadMotion* m, size_t count,
                            ULONG max_x, ULONG max_y)
 {
     /* Pad reports are registered with RIDEV_INPUTSINK and reach this window
-       whatever has the focus, so a frame counts only where a mouse would act:
-       while the pointer is on this window and nothing is stacked above it. */
+       whatever has focus, so a frame counts only where a mouse would act: pointer
+       on this window, nothing stacked above it. */
     bool pointer_here = window_pointer_is_over(m->_owner_window);
 
     const Config* cfg = config();

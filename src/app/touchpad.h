@@ -2,21 +2,16 @@
 #define APP_TOUCHPAD_H
 
 #include "definc.h"
-//
 
 #include <windows.h>
 #include <stdbool.h>
 #include <stddef.h>
 
 /* --------------------------------------------------------------------------
-   touchpad.c - a precision touchpad.
-
-   A pad is an object: touchpad_init prepares one, touchpad_open registers it
-   with the raw-input system, touchpad_close removes that registration and
-   touchpad_fini ends the instance. Each
-   WM_INPUT carries one HID packet; the packets of a report are reassembled into
-   a frame of contacts, which is handed to the sink the pad was initialised with.
-   A pad is owned by the gesture session that reads it (touchpad_motion.c).
+   touchpad.h - a precision touchpad: init/open register it with raw input,
+   close/fini undo that. Each WM_INPUT carries one HID packet; packets of a
+   report are reassembled into a frame of contacts handed to the sink set at init.
+   doc/touchpad.md.
    -------------------------------------------------------------------------- */
 
 /* One contact as the pad reports it: position in pad units, tip down or not. */

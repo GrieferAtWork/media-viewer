@@ -6,23 +6,15 @@
 #include <string.h>
 
 /* ===========================================================================
-   Mock animation decoder: a dummy "MOCK" container, written by mock_consumer.c
-   in this same directory. It exists to show how a real decoder (apng/gif, and
-   later svg) would satisfy the interface - streaming, looping, seeking,
-   thumbnails and cancellation - without any third-party library.
+   Mock animation decoder: a dummy "MOCK" container written by mock_consumer.c,
+   showing how a real decoder satisfies the interface - streaming, looping,
+   seeking, thumbnails, cancellation - without a third-party library.
 
-   File layout (little endian):
+   Layout (little endian): "MOCK", u16 w, h, frames, delay_ms, u16 loops (0 =
+   forever, 1 = once, N = N passes then pause), u8 has_thumbnail, optional u16
+   tw/th plus tw*th*4 RGBA, then `frames` x ("FRAM" + w*h*4 RGBA).
 
-     "MOCK"                       4 bytes
-     u16 w, u16 h, u16 frames, u16 delay_ms
-     u16 loops                  0 = forever, 1 = once, N = N passes, then pause
-     u8  has_thumbnail
-     if has_thumbnail: u16 tw, u16 th, then tw*th*4 RGBA bytes
-     frames: `frames` x ( "FRAM" + w*h*4 RGBA bytes )
-
-   `open` reads the 15-byte header and, if a thumbnail is present, its 4-byte
-   record. Nothing else is touched, so peak memory is one frame plus the
-   retained first frame - never the file.
+   `open` reads the 15-byte header and the thumbnail record only.
    =========================================================================== */
 
 #define MOCK_MAGIC "MOCK"

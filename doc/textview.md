@@ -2,19 +2,14 @@
 
 `src/app/textview.c`, `src/app/textview.h`
 
-A text media is not painted into the composite buffer. It is a Scintilla child
-window (window class `"Scintilla"`, its own GDI surface) of the main window.
-A pane is a `TextView`, and every piece of its state (handle, direct-call
-function, whether it holds a document, whether it is shown) lives inside that
-object, so several panes can exist in one process at the same time. The owner
-supplies the storage - a field of its own struct or a stack variable - and
-`textview_init` fills it. `media.c` embeds the pane of the unit on screen in
-`Media._textview`.
+A text media is not painted into the composite buffer: it is a Scintilla child window
+(class `"Scintilla"`, its own GDI surface) of the main window. A pane is a `TextView`
+holding all of its state, so several panes can live in one process. The owner supplies
+the storage — `media.c` embeds it in `Media._textview` — and `textview_init` fills it.
 
-`textview.c` has no state beyond a lock and a counter of live panes. With the
-first pane `Scintilla_RegisterClasses(GetModuleHandleW(NULL))` registers the
-window class; with the last one `Scintilla_ReleaseResources()` releases it.
-`test_textview_instance_count()` reports the counter.
+`textview.c` itself has no state beyond a lock and a count of live panes: the first
+pane calls `Scintilla_RegisterClasses(GetModuleHandleW(NULL))`, the last calls
+`Scintilla_ReleaseResources()`; `test_textview_instance_count()` reports the count.
 
 ## Initializing and finishing a pane
 
@@ -31,16 +26,12 @@ pane object is found inside that procedure through `GWLP_USERDATA`. Every
 
 ## Lifetime in the viewer
 
-Each `Media` embeds its pane in `_textview`: that field is live only while the
-item's kind is `KIND_TEXT`, and `media_textview(media)` returns NULL for every
-other kind. The item initializes it when a document arrives and retires it with
-`media_clear(media)`, so a pane exists only while the item that filled it is on
-screen. Scintilla's `WM_NCDESTROY` handling releases the editor object, its
-document and its render surface. `window.c` and `input.c` never touch a pane
-directly - they call `textview_handle_notify`, `textview_forward_message`,
-`textview_is_focused` and `textview_clear_focus` on `render_textview()`, the pane
-currently on screen, and only when one is there: every entry point asserts the
-pane it is handed.
+Each `Media` embeds its pane in `_textview`, live only while the item's kind is
+`KIND_TEXT`; `media_textview(media)` returns NULL otherwise. The item initializes the
+pane when a document arrives and retires it with `media_clear(media)`, so a pane exists
+only while the item that filled it is on screen. Scintilla's `WM_NCDESTROY` handling
+releases the editor object, document and render surface. `window.c` and `input.c` reach
+a pane only through `render_textview()` and only when one is there.
 
 ## Layout and visibility
 

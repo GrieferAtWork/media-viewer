@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "window.h"
 #include "render.h"
@@ -20,19 +19,10 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   A top-level GDI window and everything that belongs to it.
-
-    * DPI awareness is set before anything is measured, so no blurry
-      up-scaling ever happens.
-    * Sizes passed to window_set_size() are device pixels; the default
-      geometry in config() is logical (96 dpi) and is scaled per window.
-    * The window is created but not shown in self-test mode: the harness
-      drives it through the same message handlers a real user would.
-
-   The instance is found by its HWND: it is recorded in the window's
-   GWLP_USERDATA slot right after the window is created, so any number of
-   windows of this class can share the message loop and each dispatch to its
-   own object.
+   A top-level GDI window and everything belonging to it. DPI awareness is set
+   before anything is measured; config geometry is logical (96 dpi) and scaled per
+   window. The instance is found from its HWND through GWLP_USERDATA, so several
+   windows of this class can share the message loop. doc/rendering.md.
    -------------------------------------------------------------------------- */
 
 /* A window instance. Its members are private to window.c. */
@@ -69,10 +59,9 @@ static Window* window_of(HWND hwnd)
     return (Window*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
 }
 
-/* WM_MOUSELEAVE is posted once per request: arm it whenever the pointer is
-   seen inside the window so the exit is reported even if the pointer stops
-   moving after leaving. The self-test harness has no pointer on screen, so
-   there it never arms one; tests post the leave message themselves. */
+/* WM_MOUSELEAVE is posted once per request, so it is armed whenever the pointer
+   is seen inside the window - the exit is reported even if the pointer stops
+   moving. The harness has no pointer, so tests post the leave themselves. */
 static void request_leave_tracking(Window* w)
 {
     if (stubs_active() || w->_leave_tracking_armed) return;
@@ -207,11 +196,9 @@ void window_monitor_size(Window* w, int* width, int* height)
     if (height) *height = rc.bottom - rc.top;
 }
 
-/* Make the *client* area exactly w x h device pixels. The non-client
-   (border/title) size is measured; degenerate values are clamped to 1.
-   The correction attempts are shielded from rendering (_sizing): every
-   SetWindowPos delivers WM_SIZE. A render pass runs when the client area
-   changed. */
+/* Make the *client* area exactly w x h device pixels: the non-client size is
+   measured, degenerate values clamped to 1. _sizing shields the render pass,
+   since every SetWindowPos delivers WM_SIZE. */
 void window_set_size(Window* w, int width, int height)
 {
     app_assert(w != NULL);
@@ -545,11 +532,9 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
 
         case WM_QUERYENDSESSION: {
-            /* Windows is ending the session (a reboot): the view-order is
-               written to a seed file and the OS is asked to start the viewer
-               again with that file plus the media on screen, so a restarted app
-               shows what was showing before. Every step is best-effort: nothing
-               here may hinder the shutdown, and a failure is ignored. */
+            /* Session ending (a reboot): write the view-order to a seed file and
+               ask the OS to relaunch the viewer with it plus the media on screen.
+               Best-effort: nothing here may hinder the shutdown. */
             config_save();               /* nothing is written when it is clean */
 
             if (config()->reopen_after_restart) {

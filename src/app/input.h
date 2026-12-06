@@ -2,7 +2,6 @@
 #define APP_INPUT_H
 
 #include "definc.h"
-//
 
 #include <windows.h>
 
@@ -12,11 +11,8 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
 /* --------------------------------------------------------------------------
-   input.c - keyboard/mouse dispatch.
-
-   Real input and self-test injected input go through exactly the same
-   handlers: tests call test_ui_send_key()/test_ui_click_button()/ui_mouse_*(), which
-   post genuine window messages and pump them.
+   input.c - keyboard/mouse dispatch. Real input and injected self-test input
+   go through the same handlers: tests post genuine window messages. doc/rendering.md.
    -------------------------------------------------------------------------- */
 
 /* Every action the app can run, whatever triggers it: a key, a bar button, a

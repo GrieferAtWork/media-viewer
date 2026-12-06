@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "dec_stb.h"
 
@@ -11,21 +10,13 @@
 #include "image.h"
 
 /* --------------------------------------------------------------------------
-   The stb decoder: bmp, tga, psd, ppm and pgm.
-
-   stb identifies the format from the bytes themselves, so one set of entry
-   points covers every handler that routes to it. The handle the probe opened
-   stays in the context: `open` reads the header through it, `load`/`first`
-   decode frame 0 through it, `close` releases it. A handle that cannot be re-wound
-    is decoded in one pass at `open`, so its pixels are already in the context.
-
-   stb reads bytes through callbacks: every refill is a unit of work at which
-   the cancel predicate is consulted. A
-   cancelled read returns 0 - stb then stops at "end of file" and produces no
-   pixels, and the decoder reports LOAD_CANCELLED with no error text.
-
-   stb always delivers 8 bits per channel: a 16-bit source is converted by the
-   library on the way out.
+   bmp, tga, psd, ppm, pgm through stb, which identifies the format from the
+   bytes, so one set of entry points covers them all. The probe's handle stays in
+   the context: open reads the header through it, load/first decode frame 0
+   through it, close releases it; a handle that cannot be re-wound is decoded in
+   one pass at open. Every stb refill consults the cancel predicate - a cancelled
+   read stops at "end of file" and reports LOAD_CANCELLED with no error text. stb
+   always delivers 8 bits per channel. doc/decoders.md.
    -------------------------------------------------------------------------- */
 
 #define STB_IMAGE_IMPLEMENTATION
@@ -47,11 +38,9 @@ static int stb_stream_read(void* user, char* data, int size)
     StbStream* s = (StbStream*)user;
     size_t got = 0;
 
-    /* stb asks for a 128 byte refill, but a bulk read (a binary PPM's pixel
-       array) can ask for megabytes at once. Reading in blocks keeps every
-       request a unit of work: the cancel predicate is consulted before each
-       block, so a long decode is interruptable and its elapsed time is
-       measured as it goes. */
+    /* stb asks for 128-byte refills, but a bulk read (a binary PPM's pixels) can
+       ask for megabytes. Reading in blocks makes every request a unit of work:
+       the cancel predicate is consulted before each block. */
     while (got < (size_t)size) {
         if (s->cancelled) return (int)got;
         if (s->cancel && s->cancel(s->cookie)) {
@@ -156,12 +145,10 @@ static int stb_frame0(StbCtx* c, CancelCheckFn cancel, void* cancel_cookie)
 
 /* ---------------------------------------------------------------- PSD preview
 
-   Photoshop stores a flattened copy of the image after the channel data: a
-   4-byte length, a 2-byte compression flag, then one plane of w*h bytes per
-   channel. An uncompressed channel block has a known length, so the preview is
-   found by walking the header; an RLE-compressed one has no declared length and
-   is therefore not located here. The preview carries no dimensions of its own:
-   it uses the image's. */
+   Photoshop stores a flattened copy after the channel data: 4-byte length,
+   2-byte compression flag, then one plane of w*h bytes per channel. An
+   uncompressed block has a declared length, so walking the header finds it; an
+   RLE block has none. The preview uses the image's dimensions. */
 
 static bool read_be32(ByteSource* f, long long* out)
 {

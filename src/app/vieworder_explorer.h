@@ -2,22 +2,15 @@
 #define APP_VIEWORDER_EXPLORER_H
 
 #include "definc.h"
-//
 
 #include <stdbool.h>
 #include <windows.h>
 
 /* --------------------------------------------------------------------------
-   vieworder_explorer.c - read the order an Explorer window displays.
-
-   Runs on the view-order thread, which is an STA thread. The view that owns
-   `initial_path` is found with the ladder from the explorer-items POC: the
-   selection of `foreground_window`, then the selection of any Explorer window,
-   then the contents of any Explorer window. Its entries are handed to `sink`
-   one by one, in display order, and the window of that view is handed to
-   `origin`. Returns true when such a view was found.
-
-   The self-test never calls this: it walks a list given to vo_start.
+   vieworder_explorer.c - read the order an Explorer window displays, on the
+   STA view-order thread. Entries of the view owning initial_path are handed to
+   `sink` in display order; the view's window goes to `origin`. The self-test
+   walks a list given to vo_start instead. doc/vieworder.md.
    -------------------------------------------------------------------------- */
 
 /* Called for every entry of the view that passes the name filter, in view

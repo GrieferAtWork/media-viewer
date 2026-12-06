@@ -11,17 +11,17 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-    | bytes    | contents                                        |
-    |----------|-----------------------------------------------|
-    | 0..5     | 00 00, 01 00 (icon), image count               |
-    | 6..      | 16 bytes per image: w, h, colours, planes,
-                 length, offset                                 |
-    | then     | one image per record, in record order          |
+    | bytes | contents                                        |
+    |-------|-----------------------------------------------|
+    | 0..5  | 00 00, 01 00 (icon), image count               |
+    | 6..   | 16 bytes per image: w, h, colours, planes,
+              length, offset                                 |
+    | then  | one image per record, in record order          |
 
-   An entry is either a bare BITMAPINFOHEADER - whose height counts the mask
-   rows - or a whole PNG. Pixels come from fixture_expected_pixel; the alpha
-   comes from fixture_alpha_at: the channel for 32-bit and PNG entries, the
-   AND mask (bit 1 is transparent) for the others.
+   An entry is a bare BITMAPINFOHEADER (height counts the mask rows) or a whole
+   PNG. Pixels come from fixture_expected_pixel; alpha from fixture_alpha_at:
+   the channel for 32-bit and PNG entries, the AND mask (bit 1 transparent) for
+   the rest.
    -------------------------------------------------------------------------- */
 
 static void put16(unsigned char* p, unsigned v)

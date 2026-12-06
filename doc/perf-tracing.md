@@ -1,9 +1,8 @@
 # Performance tracing
 
-`perf_trace(...)` appends a timestamped line to `media-viewer-perf.log`, the file
-next to the executable - the same folder as `media-viewer.ini`. Tracing is on
-only when the process was started with `--perf-log`; without the flag the macro
-expands to nothing, so the arguments are not even evaluated.
+`perf_trace(...)` appends a timestamped line to `media-viewer-perf.log` next to the
+executable. Tracing is on only with `--perf-log`; without the flag the macro expands
+to nothing, so its arguments aren't evaluated.
 
 ## API (`src/app/util.h`, `src/app/util.c`)
 

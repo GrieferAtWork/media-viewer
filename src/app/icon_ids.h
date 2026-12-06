@@ -2,11 +2,9 @@
 #define APP_ICON_IDS_H
 
 /* --------------------------------------------------------------------------
-   Resource ids of every icon src/app/res.rc embeds. rc uses these numbers as
-   the resource names and icons.c looks the groups up by the same numbers.
-   IDI_APP is 1: Explorer takes the first icon group of an executable, so the
-   ids must be numeric and ordered for the application icon to be the one it
-   shows. Commands without a glyph have no id.
+   Icon resource ids embedded by res.rc; icons.c looks the groups up by the same
+   numbers. IDI_APP is 1, so Explorer shows the application icon. Commands
+   without a glyph have no id.
    -------------------------------------------------------------------------- */
 
 #define IDI_APP              1

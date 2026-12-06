@@ -1,20 +1,17 @@
 # Command glyphs and the application icon
 
-Every command with a control carries a glyph embedded in the executable, and the
-executable itself carries an application icon.
+Every command with a control carries a glyph embedded in the executable.
 
 ## Where they come from
 
 `src/app/res.rc` embeds one ICON group per command, named by the numeric ids of
-`src/app/icon_ids.h` (`CMD_ICON_PREV`, `CMD_ICON_ZOOM_IN`, …); each group holds
-16, 24, 32, 48, 64 and 96 px images. Commands whose action belongs to a dialog
-that is not on screen — `CMD_NONE`, `CMD_RENAME_CONFIRM`, `CMD_RENAME_CANCEL`,
-`CMD_SETTINGS_CLOSE` — carry no glyph and no id. `src/app/icons.c` includes the
-same header and maps each `Command` to its id.
-
-`icon_image()` asks the system which image of the group best fits the requested
-size (`LookupIconIdFromDirectoryEx`) and keeps it per command. The resource data
-is part of the executable image and is used in place.
+`src/app/icon_ids.h` (`CMD_ICON_PREV`, `CMD_ICON_ZOOM_IN`, …), each holding 16, 24,
+32, 48, 64 and 96 px images. Commands whose action belongs to a dialog that is not on
+screen (`CMD_NONE`, `CMD_RENAME_CONFIRM`, `CMD_RENAME_CANCEL`, `CMD_SETTINGS_CLOSE`)
+have no glyph and no id. `src/app/icons.c` maps each `Command` to its id, and
+`icon_image()` asks the system which image of the group best fits the requested size
+(`LookupIconIdFromDirectoryEx`) and keeps it per command — the resource data is part of
+the executable image and is used in place.
 
 ## The application icon
 
@@ -27,10 +24,8 @@ and is never destroyed — at the sizes the shell draws icons at:
 `WM_DPICHANGED` reloads both with `GetSystemMetricsForDpi(...)` of the new DPI
 and hands them to the window with `WM_SETICON`.
 
-Its primitives carry their own ink and are painted in the order they are added,
-so the bezel, the display, the separator, the sun, the mountains, the text lines
-and the play triangle each keep their colour. Command glyphs stay white and are
-tinted by the UI.
+Its primitives carry their own ink and are painted in the order they are added.
+Command glyphs stay white and are tinted by the UI.
 
 ## Coverage
 

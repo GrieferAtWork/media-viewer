@@ -2,7 +2,6 @@
 #define APP_RENDER_H
 
 #include "definc.h"
-//
 
 #include <windows.h>
 #include "config.h"
@@ -16,22 +15,10 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
 /* --------------------------------------------------------------------------
-   render.c - flicker-free rendering pipeline.
-
-     * One off-screen DIB the size of the client area holds the scene.
-     * render_stage() composes it and render_commit() copies it to the window
-       with a single BitBlt, so the content on screen never passes through a
-       half-drawn frame.
-     * ui_invalidate() is the only redraw entry point: stage + commit, then the
-       refinement pass that finishes a linear downsample row by row (see below).
-
-   A pipeline is an object: the caller owns its storage, render_init() fills it
-   and render_fini() ends it, and every call works on that instance - so any
-   number of pipelines can live in one process. window.c owns the pipeline of its window, hands it out with window_render(),
-   and the instance keeps that window: the bar, the view order and the client area
-   it composites are read through it.
-
-   Every member of Render is private to render.c.
+   render.c - flicker-free pipeline: render_stage() composes an off-screen DIB,
+   render_commit() BitBlts it to the window in one copy. ui_invalidate() is the
+   only redraw entry point. window.c owns the pipeline of its window; every
+   member of Render is private to render.c. doc/rendering.md.
    -------------------------------------------------------------------------- */
 
 /* Device px of scene the world DIB keeps around the viewport. */

@@ -1,14 +1,9 @@
-/* apng-unpacker.c - split an APNG into one PNG file per frame.
+/* apng-unpacker.exe IN.png OUT_DIR - split an APNG into one PNG per frame.
  *
- *   apng-unpacker.exe IN.png OUT_DIR
- *
- * Each frame is composited exactly as an APNG player would show it: frames
- * after the first are only partial rectangles placed at an offset, so the
- * tool keeps a full-size canvas, applies blend_op when drawing each frame and
- * applies dispose_op afterwards.  Every frame is written as a standalone,
- * full-size RGBA PNG:  OUT_DIR\frame_000.png, frame_001.png, ...
- *
- * A plain (non-animated) PNG produces a single frame_000.png.
+ * Frames after the first are partial rectangles at an offset, so the tool keeps a
+ * full-size canvas, applies blend_op when drawing each frame and dispose_op
+ * afterwards. Each frame is written as a standalone full-size RGBA PNG:
+ * OUT_DIR\frame_000.png, frame_001.png, ... A plain PNG yields frame_000.png.
  */
 
 #include <stdio.h>

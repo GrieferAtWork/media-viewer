@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "loaderthread.h"
 #include "window.h"
@@ -13,10 +12,9 @@
 #include "media.h"
 
 /* ---------------------------------------------------------------- the pool
-   A worker is a thread plus the events that drive it. It sits in the pool while
-   no LoaderThread runs on it; claiming it attaches a loader and wakes it. The
-   pool never holds a worker that is in use, and a parked worker that gets no
-   claim within loader-thread-worker-timeout-ms takes itself out of the pool and
+   A worker is a thread plus the events driving it. It sits in the pool until a
+   LoaderThread claims it; the pool never holds a worker in use, and a parked
+   worker with no claim within loader-thread-worker-timeout-ms leaves the pool and
    ends. */
 struct LoaderWorker {
     HANDLE            _thread;   /* [1..1] [owned] the OS thread                             */
@@ -389,10 +387,9 @@ static void preview_sink(void* cookie, Image* thumb)
     SetEvent(c->loader->_state_event);
 }
 
-/* Decode one file on the calling thread: probe it, route it to a handler, open
-   it, load it, take frame 0. The stage owns whatever the decode produced. A bad
-   file produces a stage whose `error` carries the handler's own description.
-   The return: 1 pixels, 0 an error, -1 cancelled, nothing produced. */
+/* Decode one file on the calling thread: probe, route, open, load, take frame 0.
+   The stage owns whatever the decode produced; a bad file's stage carries the
+   handler's description. Return: 1 pixels, 0 error, -1 cancelled. */
 static int decode_media(const char* path, MediaStage* out,
                         CancelCheckFn cancel, void* cancel_cookie, bool publish_preview)
 {

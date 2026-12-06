@@ -2,7 +2,6 @@
 #define APP_CLOCK_H
 
 #include "definc.h"
-//
 
 #include <windows.h>
 #include <stdbool.h>
@@ -13,19 +12,9 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
 /* --------------------------------------------------------------------------
-   clock.c - a media clock.
-
-   A clock is an object the caller keeps storage for: clock_init prepares it,
-   clock_fini stops its timer, and every other call works on the instance it is
-   given, so any number of clocks can live in one process. The animation
-   playback (anim.c) owns the clock of the item on screen: it is prepared on
-   play and finished on pause, at the end of a finite run and when the media is
-   cleared.
-
-   A running clock ticks through the OS timer of the window it belongs to. In self-test mode no OS timer is
-   created: the caller advances the clock with clock_advance(). Every entry point
-   asserts the clock it is given; deciding whether a clock exists at all is the
-   owner's business.
+   clock.c - a media clock owned by the caller's storage. It ticks through the
+   OS timer of its window; in self-test mode the caller advances it with
+   clock_advance(). doc/harness.md.
    -------------------------------------------------------------------------- */
 
 /* One clock. Its members belong to clock.c and are touched by the UI thread

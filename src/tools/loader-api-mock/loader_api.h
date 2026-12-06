@@ -8,99 +8,20 @@
 #include "mini_mediatype.h"
 
 /* ===========================================================================
-   The loader interface (mock of the Phase-5+ design).
+   Media-loader interface under test. One struct per handler, one opaque context
+   per open file; the consumer drives the decoder step by step, so a handler never
+   spawns a thread or blocks the UI. Rules: doc/loader.md, mock specifics:
+   doc/design.md.
 
-   Shape of a decode, in order:
+   Seven entry points: open (header only), load (frame 0, thumbnail through the
+   sink), first (frame 0 into the caller's Image, rewinds the frame cursor), next
+   (refill that Image with the following frame), seek (any frame), raster (one
+   raster for a zoom/region), close.
 
-     open    -> create the file stream + read only the header. No pixels,
-                no whole-file read. Gives the UI its geometry early, and is
-                cancellable: header walks can be long (big palettes, chunk
-                scanning).
-     load    -> decode the first frame; deliver an embedded thumbnail to the
-                caller's sink as soon as it is found. Cancellable.
-     first   -> hand the first frame to the caller's Image buffer and rewind
-               the frame cursor, so `next` continues from frame 1.
-     next    -> turn the caller's Image buffer into the next frame, in place.
-                NULL for still images: its absence IS "not animated".
-                LOAD_END when the stream is exhausted, buffer untouched.
-     seek    -> jump to a frame index (streaming/seek-bar support).
-     raster  -> produce a raster for a given zoom/region. NULL except for
-                formats that are rasterized per render (svg).
-     close   -> release the stream and everything the context owns.
-
-   Threading contract
-   ------------------
-   The Loader object itself never spawns a thread and never locks. Every entry
-   point runs on whichever thread the caller designates as the loader thread,
-   and a LoaderCtx may be touched by exactly one thread at a time. The only
-   entry point the UI thread may call is `raster`: it takes `const LoaderCtx*`,
-   so the compiler enforces what the contract promises - nothing a raster can
-   touch is changed after `open`. A raster-capable handler therefore finishes
-   all of its parsing inside `open` (and closes the stream there): raster does
-   no I/O and keeps no scratch in the context; the caller-provided `out` Image
-   is the scratch, and the temporary vector state is a local. Everything else
-   belongs to the loader thread.
-
-   Cancellation
-   ------------
-   `cancel` is a caller-supplied predicate, called on the loader thread at
-   every unit of work (header read, chunk read, row block, frame). It returns
-   nonzero once the in-flight load must be abandoned. It must be cheap and must
-   not do I/O. The `cookie` carries the state it needs - no globals. A
-   cancelled call returns LOAD_CANCELLED and leaves no error message: the UI
-   keeps showing the previous media.
-
-   Ownership of pixels
-   -------------------
-   `first` and `next` fill a caller-provided Image. The loader never returns a
-   pointer into its own buffers unless it also gives up those buffers:
-
-     - `first(..., last_call = true)`: the caller will not ask for another frame
-       from this context - it caches the frames itself, or the format has no
-       `next` - so the loader transfers ownership of the frame-0 buffer into
-       `out` and keeps nothing.
-     - `first(..., last_call = false)`: the loader keeps frame 0 so the animation
-       can loop, and `out` is refilled in place (reallocating only when the
-       dimensions differ). Ignored when `next` is NULL.
-     - `next(...)` and `seek(...)`: afterwards the caller-provided Image owns
-       exactly the new frame's buffer. If it already holds a buffer of the same
-       dimensions it is refilled in place; otherwise the loader frees it and
-       allocates a new one. A streaming caller therefore reuses one buffer for
-       the whole run, while a caching caller starts each frame from an empty
-       Image and takes ownership of the result.
-     - `raster(...)`: same rule for `out`; each paint produces a fresh raster.
-
-   Errors and status
-   -----------------
-   Every entry point returns a LoadStatus. On LOAD_ERROR the technical message
-   goes into the calling thread's last-error slot (util_set_error /
-   util_last_error) and the consumer copies it into its own error slot before
-   the loader thread moves on. On LOAD_CANCELLED no message is set: the UI keeps
-   showing the previous media.
-
-   Which status each entry point may return:
-
-     open    OK, ERROR, CANCELLED
-     load    OK, ERROR, CANCELLED
-     first   OK, ERROR, CANCELLED
-     next    OK, ERROR, CANCELLED, END   <- the only one that can END
-     seek    OK, ERROR, CANCELLED
-     raster  OK, ERROR, CANCELLED
-     close   (void)
-
-   LOAD_END means "there is no frame to give". The stream is exhausted, `inout`
-   is left exactly as it was - it still owns the last frame delivered - and
-   `info` is not written. It never means "this was the last frame": that frame
-   came back from the previous LOAD_OK call. Calling `next` again keeps
-   returning LOAD_END until the caller restarts with `first`. The loader does not
-   decide whether playback wraps; the caller does, from LoaderInfo.loops. An
-   out-of-range index for `seek` is LOAD_ERROR, not LOAD_END.
-
-   Loop count
-   ----------
-   LoaderInfo.loops comes from the header (gif's Netscape iteration count, apng's
-   frame count, ...): 0 = play forever, 1 = play once then pause, N = play N
-   complete passes then pause. A header that names no count reports 1.
+   Capability is which pointers exist, not a flag: no `next` means no playback, no
+   `first` but a `raster` means pixels come per paint. Only `next` can report
+   LOAD_END - it means "no frame to give" and leaves the caller Image and `info`
+   untouched.
    =========================================================================== */
 
 #define LOADER_FORMATS_PER_HANDLER 8

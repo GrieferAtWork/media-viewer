@@ -2,24 +2,14 @@
 #define APP_ICONS_H
 
 #include "definc.h"
-//
 
 #include <windows.h>
 #include "input.h"
 
 /* --------------------------------------------------------------------------
-   icons.c - the command glyphs.
-
-   Each command that has an icon is embedded in the executable as an ICON group
-   whose id comes from src/app/icon_ids.h (src/app/res.rc). A glyph carries its
-   ink in the RGB channels and its coverage in the alpha channel, so only the
-   coverage is read and the caller decides the ink colour. The resource data
-   lives in the executable image, so it is used in place - no copies, no freeing.
-
-   GDI has no alpha blending: drawing reads the destination rectangle into a
-   scratch DIB, mixes the ink into it with the mask, and blits the result back.
-   That scratch is a single surface, reused for every glyph and released by
-   icons_shutdown().
+   icons.c - command glyphs embedded in the exe as ICON resources (ids from
+   icon_ids.h). Ink is in RGB, coverage in alpha; icon_draw() blends through a
+   shared scratch DIB because GDI has no alpha blending. doc/icons.md.
    -------------------------------------------------------------------------- */
 
 /* The application icon (resource id 1 in src/app/res.rc), taken from the image

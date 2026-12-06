@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "scale.h"
 
@@ -9,16 +8,11 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-   All sampling arithmetic is integer. A destination pixel d of an axis of
-   length D built from a source axis of length S covers the source span
-   [d*S/D, (d+1)*S/D). The weights are either the linear-interpolation weights
-   of the two source pixels either side of d*S/D (axis growing, linear kernel)
-   or the overlap of that span with each source pixel (everything else). Either
-   way the weights are whole numbers with an exact total, so the average never
-   needs a floating point. Per axis the weights add up to the larger of the
-    destination and the source length, so a cell's weighted sum stays inside 64
-    bits while that product stays below SAMPLING_AREA_LIMIT; beyond it,
-    scale_method_for picks nearest, whose weights are all 1.
+   All sampling arithmetic is integer. Destination pixel d of an axis of length D
+   built from a source axis of length S covers the source span [d*S/D, (d+1)*S/D);
+   weights are whole numbers totalling max(D, S), so averages are exact while that
+   product stays under SAMPLING_AREA_LIMIT - beyond it scale_method_for picks
+   nearest. Kernels and blending: doc/scale.md.
    -------------------------------------------------------------------------- */
 
 /* Largest axis-product for which a cell's exact weights can be summed in 64
@@ -54,11 +48,9 @@ static void axis_of(int d, int S, int D, ScaleKernel kernel, Axis* a)
         return;
     }
 
-    /* Nearest reads the source pixel that contains the cell's centre - the point
-       the average of the span is weighted around - so the fast paint and the
-       exact refinement agree on where the cell sits. Half units keep the
-       rounding as cheap as the truncation it replaces. `lo`/`hi` describe the
-       span; nearest never weights it. */
+    /* Nearest reads the source pixel containing the cell's centre - the point the
+       span's average is weighted around - so the fast paint and the refinement
+       agree on the cell's position. Half units keep the rounding cheap. */
     int first = (kernel == KERNEL_NEAREST)
                 ? (int)(((2LL * d + 1) * S) / (2 * D))
                 : (int)((long long)d * S / D);
@@ -154,9 +146,8 @@ static ScaleKernel kernel_of(ScaleMethod method)
     return (method == SCALE_LINEAR) ? KERNEL_LINEAR : KERNEL_NEAREST;
 }
 
-/* Which kernel the config picks for going from (sw,sh) to (dw,dh). An axis
-   that does not change is copied pixel for pixel, so a mixed pair uses the
-   kernel of the axis that does move. The answer is a ScaleKernel. */
+/* The kernel the config picks for (sw,sh) -> (dw,dh). An unchanged axis is copied
+   pixel for pixel, so a mixed pair uses the kernel of the axis that moves. */
 ScaleKernel scale_method_for(const Config* c, ScaleSource source, int sw, int sh, int dw, int dh)
 {
     if (dw == sw && dh == sh) return KERNEL_NEAREST;
@@ -184,8 +175,7 @@ ScaleKernel scale_method_for(const Config* c, ScaleSource source, int sw, int sh
    -------------------------------------------------------------------------- */
 
 /* The second checkerboard tile: the configured media background shifted by 64
-   levels, away from whichever edge it is closest to, so the pattern is always
-   visible - even when the media background equals the display background. */
+   levels, away from whichever edge it is closest to, so the pattern always shows. */
 static void partner_colour(const unsigned char rgb[3], unsigned char out[3])
 {
     for (int i = 0; i < 3; ++i) {
@@ -217,12 +207,9 @@ void media_bg_colour(const MediaBg* bg, int screen_x, int screen_y,
 }
 
 /* --------------------------------------------------------------------------
-   BGRA runs.
-
-   A run of screen pixels is composited in one pass: the media pixel and the
-   background are combined where the run lands, nothing is painted underneath
-   first. Runs are cut at checkerboard tile edges so every pixel of a piece
-   shares one background colour, and each piece blends eight pixels at a time.
+   BGRA runs: a run of screen pixels is composited in one pass, nothing painted
+   underneath first. Runs are cut at checkerboard tile edges so each piece has
+   one background colour, and blend eight pixels at a time.
    -------------------------------------------------------------------------- */
 
 /* Fill `count` BGRA pixels with one colour. */
@@ -395,18 +382,15 @@ static inline void write_pixels_bgra(unsigned char* dst, int count,
 }
 
 /* --------------------------------------------------------------------------
-   A destination row of a linear or area resample.
-
-   The contributing source rows are folded into one scratch row, so every
-   destination pixel of the row weights each source pixel once. The row's
-   divisor is the same for every destination pixel, so rounding uses its
-   reciprocal instead of a division.
+   A destination row of a linear or area resample: the contributing source rows
+   fold into one scratch row, and the row's divisor is shared by every
+   destination pixel, so rounding multiplies by its reciprocal.
    -------------------------------------------------------------------------- */
 
-/* n / d for a fixed divisor d whose reciprocal is m = 2^54/d. m is rounded
-   down, so the quotient can fall short by one; m == 0 marks a divisor too
-   large for the reciprocal to stay exact. n already carries half the divisor,
-   which is what makes the quotient the rounded average. */
+/* n / d with fixed divisor d and reciprocal m = 2^54/d. m is rounded down, so the
+   quotient can fall short by one; m == 0 means d is too large for an exact
+   reciprocal. n carries half the divisor, which makes the quotient the rounded
+   average. */
 static inline int div_fixed(long long n, long long d, long long m)
 {
     if (!m) return (int)(n / d);
@@ -439,9 +423,9 @@ static void composite_row_average(const Image* src, int dw, ScaleKernel kernel,
     if (c1 < c0) c1 = c0;
     int span = c1 - c0 + 1;
 
-    /* cell[c][k] is the source column c folded over the contributing rows. An
-       extra slot repeats the last column, so an interpolated pixel never reads
-       past the end of the row. */
+    /* cell[c][k] is source column c folded over the contributing rows; the extra
+       slot repeats the last column so an interpolated pixel never reads past the
+       end of the row. */
     long long tot = (long long)(interp ? dw : sw) * ay->sum;
     long long recip = tot < (1LL << 46) ? (1LL << 54) / tot : 0;
     long long half = tot / 2;
@@ -568,13 +552,11 @@ void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
             return;
         }
 
-        /* Screen columns that map to the same source pixel form a run; the
-           source index advances with an accumulator, so no column needs a
-           division. The accumulator counts in half cells (2*column*S over 2*D):
-           dividing it gives the pixel containing the cell's centre. Four columns
-           in a row that map to four consecutive source pixels are written as one
-           vector. Only a row that carries alpha is blended against the media
-           background afterwards. */
+        /* Columns mapping to the same source pixel form a run; an accumulator counting
+           half cells (2*column*S over 2*D) yields the pixel containing a cell's
+           centre without a division. Four consecutive source pixels are written
+           as one vector. Rows carrying alpha are blended against the background
+           afterwards. */
         const long long step = 2LL * sw;
         const long long den  = 2LL * dw;
         long long first = (2LL * (x0 - origin_x) + 1) * sw;
@@ -645,12 +627,9 @@ void scale_composite(const Image* src, int dw, int dh, ScaleKernel kernel,
 }
 
 /* --------------------------------------------------------------------------
-   Cached destination cells.
-
-   The grid covers the destination cells that are on screen, so its size follows
-   the visible rect instead of the displayed image. A cell is sampled once: the
-   `exact` flag keeps every value already computed, and cells that scrolled off
-   screen are simply not part of the grid.
+   Cached destination cells: the grid covers the cells on screen, so its size
+   follows the visible rect, not the displayed image. The `exact` flag marks every
+   value already computed.
    -------------------------------------------------------------------------- */
 
 static bool grid_covers(const CellGrid* g, int dy, int x0, int x1)

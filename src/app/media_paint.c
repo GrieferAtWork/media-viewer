@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "media_paint.h"
 

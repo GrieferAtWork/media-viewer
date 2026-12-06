@@ -1,8 +1,8 @@
 # Self-test fixtures (`src/app/tests/fixtures.c`)
 
-`fixtures_prepare()` writes every file into `build\selftest\media\` before the
-first assertion runs. Nothing is read from disk to know what a fixture contains:
-the expected pixels come from the same seed function the writer used.
+`fixtures_prepare()` writes every file into `build\selftest\media\` before the first
+assertion. Nothing is read from disk to know what a fixture contains: expected pixels
+come from the same seed function the writer used.
 
 ## Seeded pixels
 
@@ -13,10 +13,11 @@ fixture_expected_pixel(seed, x, y, &r, &g, &b, &a)
     b = (x*13 + y*5  + seed*5)    & 0xFF
     a = 255
 ```
-Values below 16 are pushed up, so no fixture is ever near-black.
+
+Values below 16 are pushed up, so no fixture is near-black.
 `fixture_alpha_at(seed,x,y) = (x*5 + y*3 + seed*11) & 0xFF` and
-`fixture_png16_sample(seed,x,y,ch) = ((v & 0xFF) % 127 << 8) | 0xFF`, whose low
-byte is 0xFF: rounding and truncating always differ (T4.9).
+`fixture_png16_sample(seed,x,y,ch) = ((v & 0xFF) % 127 << 8) | 0xFF` — the low byte is
+0xFF, so rounding and truncating always differ (T4.9).
 
 ## Files
 
@@ -59,13 +60,12 @@ byte is 0xFF: rounding and truncating always differ (T4.9).
 
 ## GIF fixtures (`src/app/tests/fixtures_gif.c`)
 
-The GIF writers are compiled straight into the fixture generator (`jo_gif.c` and
-`kdtree.c` from `src/external/gifcap` are `#include`d), so `jo_gif_frame` and its
-LZW encoder are available to hand-built files too. Every fixture uses a 256-entry
-palette: index 0 is black and reserved for transparent/delta entries, indices 1..255
-repeat 64 colours whose channels are 0, 85, 170 or 255, so a nearest-colour search
-can never pick the wrong one. `fixture_gif_color(index, &r, &g, &b)` gives the colour
-the tests expect.
+`jo_gif.c` and `kdtree.c` (from `src/external/gifcap`) are `#include`d into the
+fixture generator, so hand-built files can use `jo_gif_frame` and its LZW encoder.
+Every fixture uses a 256-entry palette: index 0 is black, reserved for
+transparent/delta entries; 1..255 repeat 64 colours with channels 0/85/170/255, so a
+nearest-colour search can never pick wrong. `fixture_gif_color(index, &r, &g, &b)`
+gives the expected colour.
 
 | name | shape | writer | used by |
 |---|---|---|---|
@@ -156,17 +156,13 @@ blend, interlaced }`.
 | `apng_big.png` | 256x256, two frames | T8.55 |
 | `png_interlaced.png` | 8x8 Adam7 RGB still, no `acTL` | T8.42, T8.43 |
 
-The JPEG fixtures are the only lossy ones. Flat blocks at quality 100 mean unit
-quantization tables and no chroma subsampling, so a block survives the DCT intact;
-the YCbCr round trip and the decoder's fixed-point IDCT still leave at most one unit
-per channel, which T4.2 allows and T4.2 also checks that every decoded block is
-uniform. Every gray fixture stores `fixture_gray_at(seed,x,y)`, the luminance
-`(r*299 + g*587 + b*114)/1000` of the seeded pixel (block-quantised in the JPEG
-fixtures). The CMYK fixture's ink samples are `fixture_cmyk_block(seed,bx,by,s)` -
-stored ink (0 is full ink), so the pixel the decoder must produce is
-`s[0]*s[3]/255, s[1]*s[3]/255, s[2]*s[3]/255`; the product takes the tolerance to
-two units per channel. `seed256.jpg` carries no pixel assertions: its size is what
-makes a decode long enough for the cancel predicate to stop it in the middle.
+The JPEG fixtures are the only lossy ones: flat blocks at quality 100 use unit
+quantization tables and no chroma subsampling, so the DCT round trip leaves at most
+one unit per channel (two for CMYK, whose ink samples are multiplied by the key).
+T4.2 checks that tolerance and that every decoded block is uniform. Gray fixtures
+store `fixture_gray_at(seed,x,y)`, the luminance `(r*299 + g*587 + b*114)/1000` of the
+seeded pixel. `seed256.jpg` has no pixel assertions — its size is what makes a decode
+long enough for the cancel predicate to stop it mid-file.
 
 `fixture_decode_rgba(path, &w, &h)` decodes any fixture back to RGBA through stb
-(caller frees); it exists for tests that need the bytes, not the media engine.
+(caller frees) for tests that need the bytes rather than the media engine.

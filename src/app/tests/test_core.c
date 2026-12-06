@@ -281,10 +281,10 @@ const char* selftest_dir(void)       { init_paths(); return g_selftest_dir; }
 const char* selftest_media_dir(void) { init_paths(); return g_media_dir; }
 
 /* ---------------------------------------------------------------- scene helpers
-   Shared by every UI test so a scene is always set up - and torn down - the
-   same way. Both call ui_invalidate(), so the composite is up to date before
-   the frame is captured. The zoom is pinned to 100% by test_run_all, so a
-   probe can compare a screen pixel with the media pixel under it one for one.
+   Every UI test builds and tears down a scene the same way, both times running
+   ui_invalidate() so the composite is current before a frame is captured.
+   test_run_all pins the zoom to 100%, so a screen pixel equals the media pixel
+   under it.
 */
 static Frame* scene_capture(Window* win, int w, int h, int logical)
 {

@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "media.h"
 
@@ -26,23 +25,11 @@
 #include "watch.h"
 
 /* --------------------------------------------------------------------------
-   One media item at a time: its decoded pixels or the reason it has none.
-
-   The pixels come from the item's own loader thread, which decodes the one file
-   the item was created with. The UI thread never waits for it; on its next
-   composite pass it takes whatever stage the loader published (media_poll). A
-   stage is an embedded preview, the finished media, or the reason it failed.
-
-   test_media_create is the self-test suite's constructor: it waits for that
-   decode to finish before it returns.
-
-   | what is on screen          | how it got there                          |
-   |----------------------------|-------------------------------------------|
-   | the item's pixels          | media_poll applied a stage                |
-   | an embedded preview        | a preview stage arrived before the media  |
-   | "Loading..."               | a decode passed 10 ms and nothing else to |
-   |                            | show was already on screen                |
-   | an error text and a button | a stage carried no pixels                 |
+   One media item: its decoded pixels, its vector geometry, or the reason it has
+   neither. The pixels come from the item's own loader thread; the UI thread never
+   waits, it applies whatever stage that thread published during media_poll. A
+   stage is an embedded preview, the finished media, or the failure reason.
+   Behaviour: doc/media.md.
    -------------------------------------------------------------------------- */
 
 struct Media {
@@ -90,12 +77,10 @@ struct Media {
     int                 _vec_w, _vec_h;   /* [valid_if(_vec_ctx)] natural size of the drawing */
     Image               _vec_raster;      /* [owned] the window-sized scratch one paint fills */
 
-    /* The composited scene, so a slide of the view can reuse it: the composite
-       buffer is a world DIB and the client area a viewport into it. A view that
-       only moves the media rect by whole device pixels is a rigid shift of what
-       is already composited; only the newly exposed strips are painted. The scene
-       is reusable while the pixels, the displayed size, the kernel, the window,
-       the media background and the bar colour all stay the same. */
+    /* The composited scene, reusable when a view only slides the media rect by whole
+       device pixels: the composite buffer is a world DIB, the client area a viewport,
+       so only the newly exposed strips are painted. Reusable while the pixels,
+       displayed size, kernel, window, media background and bar colour stay the same. */
     bool                _scene_valid;     /* every field below describes a real composite */
     const unsigned char* _scene_px;       /* [0..1] [valid_if(_scene_valid)] the media's own
                                            pixel buffer the scene was painted from         */
@@ -371,9 +356,8 @@ bool media_poll(Media* m)
 
 /* ---------------------------------------------------------------- composite */
 
-/* The overlay belongs to the decode in flight, not to the item on screen. It is
-   off while the pixels already shown are that decode's own embedded preview:
-   there is nothing to hide then, the rest of the file is simply still being read. */
+/* The overlay belongs to the decode in flight, not to the item on screen. It is off
+   when the pixels already shown are that decode's own embedded preview. */
 bool media_overlay_wanted(Media* m)
 {
     app_assert(m != NULL);
@@ -504,10 +488,9 @@ void media_place_pane(Media* m, const PaneRect* pane)
     textview_layout(tv, pane->x, pane->y, pane->w, pane->h);
 }
 
-/* The "Loading..." text of a decode that has not reached the screen yet, centred
-   in the pane it is about to fill. The item decides whether it is wanted: nothing
-   is drawn while the decode is under the 10 ms mark or while the item's own
-   embedded preview is already on screen. */
+/* The "Loading..." text of a decode not yet on screen, centred in the pane it will
+   fill. Not drawn while the decode is under the 10 ms mark or while the item's own
+   embedded preview is already showing. */
 void media_draw_loading(Media* m, HDC dc, const PaneRect* pane, int view_x, int view_y)
 {
     app_assert(m != NULL);
@@ -524,10 +507,9 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
 {
     app_assert(m != NULL);
 
-    /* The refinement belongs to the view being composited. A client with no
-       media area (a window no taller than the control band) paints nothing and
-       must not leave the previous view's rows queued: they index a buffer that
-       no longer has those rows. */
+    /* The refinement belongs to the view being composited. A client with no media area
+       paints nothing and must not leave the previous view's rows queued: they index
+       a buffer that no longer has them. */
     media_refine_clear(&m->_refine);
 
     if (!dc || !dst || client_w <= 0 || client_h <= 0 ||

@@ -2,7 +2,6 @@
 #define APP_TEXTVIEW_H
 
 #include "definc.h"
-//
 
 #include <windows.h>
 
@@ -18,40 +17,11 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 #include "loader.h"   /* TextDoc */
 
 /* --------------------------------------------------------------------------
-    textview.c - one Scintilla text pane.
-
-    A pane is a `TextView`: the caller owns the storage - embedded in its own
-    struct or on the stack - and this module fills it. Every piece of the pane's
-    state - the child window handle, Scintilla's direct-call function, whether
-    it holds a document, whether it is shown - is inside that object, so any
-    number of panes can exist in the same process at the same time. The module
-    has no state of its own beyond a lock and a counter of live panes: with the
-    first pane Scintilla's window classes are registered, with the last one they
-    are released.
-
-    The component that shows a document owns its pane: it declares the object,
-    initializes it, and hands the window's messages to it.
-
-    | entry point                 | what it does                             |
-    |-----------------------------|----------------------------------------|
-    | textview_init             | fill caller-provided storage for a pane |
-    | textview_fini             | close the pane window, end the instance |
-    | textview_set_text         | put a document in the pane             |
-    | textview_has_document     | whether the pane currently holds one   |
-    | textview_layout           | show the pane over a client-area rect  |
-    | textview_hide             | destroy the pane window, keep the object |
-    | textview_selection_range  | the main selection as line/column bounds |
-    | textview_caret_line       | the line the caret is on, 0 with no caret |
-    | test_textview_is_showing       | the pane is visible and holds text     |
-    | textview_is_focused       | the pane is the focused window         |
-    | textview_handle_notify    | a notification this pane sent          |
-    | textview_forward_message  | a window message sent on to the pane   |
-
-    The pane window is created for the first document and destroyed by
-    textview_hide(); the object survives, so a later document reopens the window
-    without allocating a new pane. Its window procedure is subclassed: the extra
-    mouse buttons are the application's gestures, not editor input.
-    -------------------------------------------------------------------------- */
+   textview.c - one Scintilla text pane. The caller owns the TextView storage;
+   all Scintilla access goes through the object's direct function, so nothing
+   travels through the message queue. The pane window is created with the first
+   document and destroyed by textview_hide(); the object survives. doc/textview.md.
+   -------------------------------------------------------------------------- */
 
 /* One pane. Its storage belongs to the owner; every member is private to
    textview.c, hence the leading underscore. All-zero storage is a pane that

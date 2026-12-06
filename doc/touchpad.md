@@ -99,9 +99,8 @@ Any other finger count clears the pan accumulator and does nothing.
 
 **Pointer**: a frame is folded into the view only while the mouse pointer is on
 the window and nothing is stacked above it (`GetCursorPos` + `WindowFromPoint`,
-`window_pointer_is_over(win)`). Since the device is registered as an input sink,
-this check is what makes the pad behave like a mouse: the reports reach the app,
-but only the window under the pointer reacts. A frame arriving with the pointer
+`window_pointer_is_over(win)`). The device is registered as an input sink, so reports reach the app regardless of
+focus; only the window under the pointer reacts. A frame arriving with the pointer
 elsewhere moves nothing, `touchpad_motion_gesture_active()` reports false, and
 the fingers stay in the history so the gesture continues from the next frame
 rather than jumping.

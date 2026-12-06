@@ -2,17 +2,12 @@
 #define APP_DEC_STB_H
 
 #include "definc.h"
-//
 
 #include "loader.h"
 
 /* --------------------------------------------------------------------------
-   dec_stb.c - the single stb_image translation unit.
-
-   STB_IMAGE_IMPLEMENTATION is defined exactly once, here, so bmp, tga, psd,
-   ppm and pgm all share one compiled decoder through the same registry
-   entry points: open reads the header, load/first produce frame 0. A handle
-   that cannot be re-wound is decoded in one pass at open.
+   dec_stb.c - the single stb_image translation unit: STB_IMAGE_IMPLEMENTATION is
+   defined here, so bmp/tga/psd/ppm/pgm share one compiled decoder. doc/decoders.md.
    -------------------------------------------------------------------------- */
 
 LoadStatus dec_stb_open(ByteSource* src, const LoaderOptions* opts,

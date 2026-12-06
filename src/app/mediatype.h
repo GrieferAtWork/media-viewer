@@ -2,24 +2,16 @@
 #define APP_MEDIATYPE_H
 
 #include "definc.h"
-//
 
 #include <stddef.h>
 #include <stdio.h>
 #include <windows.h>
 
 /* --------------------------------------------------------------------------
-   mediatype.c - "what is this file?"
-
-   Evidence is used in this order:
-     1. the header: the first MEDIATYPE_HEAD_BYTES bytes;
-     2. the extension: the table of supported extensions;
-     3. the "looks like plain text" rule, when 1 and 2 say nothing.
-   A conclusive header beats the extension; the plain-text rule applies only when
-   neither identified the file. A binary signature is trusted only when the head
-   contains a byte plain text cannot produce (SVG is exempt: SVG is text).
-
-   Every entry point asserts the probe and path it is given.
+   mediatype.c - "what is this file?" Evidence order: header bytes, then
+   extension, then the plain-text rule. A conclusive header beats the extension;
+   a binary signature counts only when the head holds a byte plain text cannot
+   produce (SVG is text and is exempt). doc/mediatype.md.
    -------------------------------------------------------------------------- */
 
 #define MEDIATYPE_HEAD_BYTES 64

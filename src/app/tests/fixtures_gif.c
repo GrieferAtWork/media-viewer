@@ -17,10 +17,9 @@
 #include "../../external/gifcap/jo_gif.c"
 
 /* --------------------------------------------------------------------------
-   The fixture palette. Index 0 is the entry gifcap uses as the transparent
-   delta marker. Indices 1..255 repeat 64 colours whose channels step by 85, so
-   a nearest-colour search can never land on the wrong one, and no drawn colour
-   is pure black - black is index 0.
+   The fixture palette: index 0 is gifcap's transparent delta marker; 1..255
+   repeat 64 colours whose channels step by 85, so a nearest-colour search can
+   never miss, and no drawn colour is pure black.
    -------------------------------------------------------------------------- */
 static const int g_levels[4] = { 0, 85, 170, 255 };
 

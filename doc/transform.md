@@ -26,13 +26,11 @@ its own zoom and pan.
 translates the resulting rect by the pane's origin before drawing. An area of
 zero width or height counts as zoom `1/1`.
 
-Zoom is the reduced rational `zn / zd`. Nothing about the view is ever derived
-from a floating-point value: at the sizes this model reaches a 53-bit mantissa
-cannot hold the products exactly, so a displayed side, an origin or a pan is
-computed with integers only. Two presses of `+` with `zoom-step = 0.15` is
-exactly `1.15^2 = 529/400`, and the displayed size is `round(src * zn / zd)` by
-integer division. `zoom-step` is read from the .ini as a double and recovered as
-an exact rational (`0.15` becomes `3/20`, not `0.14999999999999999`).
+Zoom is the reduced rational `zn / zd`, and all view arithmetic is integer — a
+53-bit mantissa cannot hold the products exactly at the sizes this model reaches.
+Two presses of `+` with `zoom-step = 0.15` is exactly `1.15^2 = 529/400`, and the
+displayed size is `round(src * zn / zd)` by integer division. `zoom-step` is read
+from the .ini as a double and recovered as an exact rational (`0.15` → `3/20`).
 
 ## Effective zoom
 
@@ -93,16 +91,14 @@ origin = (area_w/2 + pan_x - dw/2,  area_h/2 + pan_y - dh/2)
 rect   = [origin, origin + (dw, dh))
 ```
 
-With `pan-beyond-edges` false the media rect never leaves the media area: the
-origin is clamped to `[min(0, area_w - dw), max(0, area_w - dw)]` (likewise for
-y), so a media bigger than the area always covers it and a smaller one stays
-inside it. The pan is clamped wherever it changes - a key press, a drag, a zoom
-step, a resize - so a press in the opposite direction moves the media at once.
-Bars at the sides are still display background when Fit does not fill the area.
-With the flag true the media may be dragged entirely out of view, and then nothing
-is drawn. The origin is then pinned to the range an `int` can hold
-(`[INT_MIN, INT_MAX - dw]`) so the reported rect stays well formed; the media is
-simply off screen.
+With `pan-beyond-edges` false the media rect never leaves the media area: the origin
+is clamped to `[min(0, area_w - dw), max(0, area_w - dw)]` (likewise for y), so media
+bigger than the area always covers it and smaller media stays inside it. The pan is
+clamped wherever it changes — key press, drag, zoom step, resize. Bars at the sides are
+still display background when Fit does not fill the area. With the flag true the media
+may be dragged entirely out of view, and then nothing is drawn; the origin is pinned to
+the range an `int` can hold (`[INT_MIN, INT_MAX - dw]`), so the reported rect stays well
+formed.
 
 ## Steps
 
@@ -123,9 +119,8 @@ simply off screen.
   pinch (`doc/touchpad.md`); a factor of 1 leaves the mode alone and the rails and
   the zoom floor still apply.
 - **Pan delta** is `round(displayed_size * zoom-step)` per axis, minimum 1 pixel
-  and capped at `INT_MAX`, so a pan moves the same *fraction* of the media at
-  every zoom. Each key moves
-  one axis only. WASD steers the *view*: `A` looks further left, which slides the
+  and capped at `INT_MAX`, so a pan moves the same fraction of the media at every
+  zoom. Each key moves one axis only. WASD steers the *view*: `A` looks further left,
   media right. With `pan-invert` the sign of the delta is reversed, so `A` slides
   the media left. A drag instead moves the media with the pointer; the press takes mouse capture, so
 it keeps working while the pointer is outside the window.
@@ -140,17 +135,6 @@ for a file already on screen displays it exactly as its predecessor did.
 
 ## Tests
 
-T6.1 Fit/Fill are exact rationals · T6.2 100% is pixel-for-pixel · T6.3 two 15%
-steps are 529/400 and come back to 1/1 · T6.4 wheel zoom keeps the cursor's media
-pixel under the cursor · T6.5 Fit/Fill recompute on resize · T6.6 100% keeps the
-media's relative centre on resize · T6.7 pan clamping with and without
-`pan-beyond-edges` · T6.13 Fit leaves display-background bars · T6.14 zoom-out
-clamps at Fit · T6.15 the zoom floor renders one pixel · T6.16 the rails survive
-40 doublings · T6.17 the pan step follows the zoom · T6.19 the WASD keys pan the
-view in the direction of the key · T6.23 several wheel notches in one message are
-that many zoom steps · T6.28 a clamped drag stops at the area edge · T6.29 an
-anchored zoom keeps the media inside the area · T6.30 the pan step stays a positive
-`int` at the largest zoom · T6.31 the zoom percentage is exact and capped at
-`INT_MAX` · T6.34 a zoom factor is multiplied in exactly, not as a step · T6.40
-auto-fit shows a media whole and never upscales it · T6.42 two views created by
-the caller keep separate zoom, pan and mode.
+T6.1–T6.7, T6.13–T6.17, T6.19, T6.23, T6.28–T6.31, T6.34, T6.40, T6.42 — modes,
+rationals, rails, clamping, wheel anchoring, pan steps, independent views. See
+`doc/selftest.md`.

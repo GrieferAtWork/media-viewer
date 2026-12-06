@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "clock.h"
 
@@ -9,12 +8,9 @@
 #include "window.h"
 
 /* --------------------------------------------------------------------------
-   clock.c - a media clock.
-
-   The OS timer of a running clock lives on the app window and is registered under
-   the clock's own address as its timer id, so the callback finds the instance it
-   belongs to: several clocks can run at the same time, each with its own interval
-   and tick function.
+   A media clock. Its OS timer is armed on the owning window under the clock's own
+   address as timer id, so several clocks can run at once, each with its own
+   interval and tick. doc/harness.md.
    -------------------------------------------------------------------------- */
 
 static long long real_ms(void)

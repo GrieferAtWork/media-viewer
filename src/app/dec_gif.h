@@ -2,7 +2,6 @@
 #define APP_DEC_GIF_H
 
 #include "definc.h"
-//
 
 #include "loader.h"
 #include "image.h"

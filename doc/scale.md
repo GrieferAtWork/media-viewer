@@ -117,24 +117,7 @@ composite buffer holds the display background, painted by `media_composite()`
 
 ## Tests
 
-T6.8 nearest duplicates pixels · T6.9 linear interpolates (10,20 → 10,15,20,20)
-and weights corners on a 2x2 → 4x4 · T6.10 area averaging on both axes · T6.11 all
-four config keys select the right kernel, mixed axes included · T6.12 the
-checkerboard is client-anchored and unchanged by zoom, and stops at the media
-edge · T6.15 a 100x50 media shrunk to one pixel is its area average · T6.18 a
-solid media background fills the media rect and nothing beyond it · T6.20-T6.22
-the nearest-first paint and the row-by-row refinement of a linear downsample ·
-T6.24 a pan resamples only the destination cells that came into view · T6.25 the
-cache covers the visible rect and forgets the cells that scrolled off it · T6.32 a
-client area with no media drops the refinement queued by the previous view · T6.33
-a shrink clips the outstanding refinement rows to the buffer they are drawn into ·
-T6.35 a composited row equals the blend formula applied pixel by pixel, opaque and
-alpha, nearest and area, over a checkerboard · T6.36 a small pan paints only the
-strips the previous view never covered and produces the same picture as a full
-recomposite · T6.37 a pan past the world margin recomposites · T6.38 a panned
-alpha media over a checkerboard still tiles from the client origin · T6.39 a
-composited row over growing, shrinking and unchanged axes matches the linear and
-area kernels pixel for pixel · T6.43 nearest samples the source pixel at the cell
-centre, so a step edge crosses in the same column and row as the area average.
-At the zoom rail a destination cell has the largest weights the model allows, and
-`T6.16` checks its exact average is still computed there.
+T6.8–T6.11 (kernels and config dispatch), T6.12/T6.18/T6.38 (media background),
+T6.15, T6.16, T6.20–T6.22, T6.24, T6.25, T6.32, T6.33, T6.35–T6.37, T6.39, T6.43
+(composite correctness, refinement, cell cache, viewport slides). See
+`doc/selftest.md`.

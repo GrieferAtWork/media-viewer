@@ -2,7 +2,6 @@
 #define APP_VIEWORDER_H
 
 #include "definc.h"
-//
 
 #include <stdbool.h>
 #include <windows.h>
@@ -13,27 +12,11 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
 /* --------------------------------------------------------------------------
-   vieworder.c - the order in which media is navigated.
-
-   An order is an object the caller keeps storage for: vieworder_init prepares
-   it, vieworder_fini empties it, and every call below works on the instance
-   handed to it, so any number of orders can live in one process. media.c owns
-   the order of the media on screen and hands it out with media_view_order().
-
-   The order is a heap list of paths and one current position. The list is
-   filled entry by entry and closed when the walk is done; a closed order never
-   changes again, and only a closed order has ends that wrap.
-
-   | what holds            | meaning                                      |
-   |-----------------------|----------------------------------------------|
-   | vo_index(o) >= 0      | the order is populated                       |
-   | vo_has_prev(o)        | a live entry sits before the current one     |
-   | vo_has_next(o)        | a live entry sits after the current one      |
-   | test_vo_is_complete(o)| the walk finished; nothing is appended later |
-
-   The members are private to vieworder.c. The functions marked [lock] take the
-   order's own _lock, so the UI thread and the walk thread cannot overlap inside
-   an order. Every entry point asserts the order it is handed.
+   vieworder.c - the order in which media is navigated: a heap list of paths and
+   one current position, filled entry by entry and closed when the walk is done.
+   A closed order never changes again, and only a closed order wraps. Members are
+   private to vieworder.c; [lock] entry points take the order's own _lock.
+   doc/vieworder.md.
    -------------------------------------------------------------------------- */
 
 /* An entry of the list: its shape belongs to vieworder.c. */

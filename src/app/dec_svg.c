@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "dec_svg.h"
 
@@ -19,14 +18,12 @@
 #include "stream.h"
 
 /*
-   SVG handler: open reads the file and hands it to nanosvg in full; the parsed
-   geometry is the only thing kept. Every paint rasterizes the region it is
-   about to show, so no full-resolution bitmap is ever resident.
+   SVG: open reads the file and hands it to nanosvg; the parsed geometry is all
+   that is kept, and each paint rasterizes the region it shows.
 
-   nanosvg's rasterizer keeps coordinates in 1024ths of a device pixel and
-   stores them in ints. The transform caps a vector's zoom so the raster region
-   plus the shapes that stick out of it stay inside that range; the rasterizer
-   clamps the scale as its own guard against a request beyond it.
+   nanosvg keeps device coordinates in ints counting 1024ths of a pixel, so the
+   transform caps a vector's zoom to keep the raster region and the shapes
+   sticking out inside that range. doc/decoders.md.
 */
 
 typedef struct SvgCtx {

@@ -1,12 +1,10 @@
 @echo off
 setlocal enabledelayedexpansion
 
-rem  test.bat - build, then run the app's own self-test suite.
-rem  Default: the debug binary (out\media-viewer-d.exe, /MTd), which validates the
-rem  CRT heap on every allocation. Pass --release to test out\media-viewer-r.exe.
-rem  --dist is refused: that binary is built without the self-test suite, so there
-rem  is nothing to run. Every other argument (--only, --phase, --verbose, ...) is
-rem  handed to the self-test run.
+rem  test.bat - build, then run the self-test suite.
+rem  Default: the debug binary (out\media-viewer-d.exe); --release tests
+rem  out\media-viewer-r.exe. --dist is refused - that build has no test suite.
+rem  Other arguments (--only, --phase, --verbose, ...) go to the self-test run.
 
 set ROOT=%~dp0
 set BUILD_ARGS=
@@ -39,8 +37,7 @@ if not exist "%EXE%" (
     exit /b 1
 )
 
-rem  Run inside out\ so any stray relative path a test writes lands in the
-rem  build output directory (which build.bat regenerates) rather than the repo.
+rem  Run inside out\ so a stray relative path lands in the build output, not the repo.
 cd /d "%ROOT%out"
 
 "%EXE%" --selftest %RUN_ARGS%

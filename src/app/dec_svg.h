@@ -2,7 +2,6 @@
 #define APP_DEC_SVG_H
 
 #include "definc.h"
-//
 
 #include "loader.h"
 #include "image.h"

@@ -1,24 +1,13 @@
 /*
- * ffmpeg-poc.c  (plain C, no C++)
+ * ffmpeg-poc.c (plain C) - FFmpeg-through-GDI player POC: binds the FFmpeg DLLs
+ * at runtime and drives a plain GDI window, with audio out of XAudio2.
  *
- * Minimal FFmpeg-through-GDI player POC: proves that the FFmpeg DLLs can be
- * bound at runtime (LoadLibrary + GetProcAddress) and driven from a plain GDI
- * window, with audio out of XAudio2.
+ *   ffmpeg-poc.exe <video-file> [--frames N] [--loop] [--volume 0-100]
+ *                              [--seek MS] [--ffmpeg-bin DIR]
  *
- *   ffmpeg-poc.exe <video-file>
- *   ffmpeg-poc.exe <video-file> --frames 100      stop after N frames
- *   ffmpeg-poc.exe <video-file> --loop            restart automatically at EOF
- *   ffmpeg-poc.exe <video-file> --volume 50       initial volume (0-100)
- *   ffmpeg-poc.exe <video-file> --seek 3000       start playing at 3000 ms
- *   ffmpeg-poc.exe <video-file> --ffmpeg-bin DIR  directory to load the DLLs from
- *
- * Window: 800x600.  The video is drawn inside a 400x300 frame, initially
- * centered.  Drag with the mouse to move the frame; SPACE toggles pause (SPACE
- * after the end of the file restarts playback); - and + change the volume.
- * A track bar along the bottom of the window seeks through the file.
- *
- * Function-pointer types come from src\external\FFmpeg\include-dyn (generated
- * by generate_ffmpeg_dyn.py), so no FFmpeg prototype is hand-written.
+ * Window 800x600, video inside a 400x300 frame. Drag moves the frame, SPACE
+ * pauses (and restarts after EOF), -/+ change volume, a bottom track bar seeks.
+ * Behaviour details: doc/ffmpeg-poc.md.
  */
 #include <windows.h>
 #include <commctrl.h>
@@ -480,10 +469,9 @@ static bool decode_video_frame(Player *p, const AVPacket *pkt)
     return true;
 }
 
-/* Read packets into the per-stream queues, then hand them to the decoders:
- * the voice is the clock, so it is primed before more video is decoded.
- * Per-stream queues keep a burst of one stream's packets from starving the
- * other decoder. Returns true when at least one packet was read or decoded. */
+/* Read packets into the per-stream queues, then hand them to the decoders; the
+ * voice is the clock, so it is primed first. Returns true when a packet was read
+ * or decoded. */
 static bool fill_pipeline(Player *p)
 {
     const Ffmpeg *ff = &p->ff;
@@ -561,10 +549,9 @@ static void render_due_frames(Player *p)
     render(p);
 }
 
-/* Seek the container to `ms` (relative to the start of the file). FFmpeg lands
- * on the keyframe at or before the target, so the decoders have to be run
- * forward afterwards; audio samples from before the target are decoded (the
- * decoder needs them) but dropped. */
+/* Seek the container to `ms`. FFmpeg lands on the keyframe at or before the
+ * target, so the decoders must run forward; audio decoded before the target is
+ * dropped. */
 static bool seek_to_ms(Player *p, int64_t ms)
 {
     const Ffmpeg *ff = &p->ff;
@@ -602,9 +589,8 @@ static bool seek_to_ms(Player *p, int64_t ms)
     return true;
 }
 
-/* FFmpeg lands on the keyframe at or before the target. Frames are decoded
- * forward and the last one at or below the target is painted as soon as it
- * exists; nothing waits for the frame or audio queues to fill up. */
+/* Frames are decoded forward and the last one at or below the target is painted
+ * as soon as it exists. */
 static int64_t settle_to_clock(Player *p)
 {
     p->settling = true;
@@ -670,9 +656,8 @@ static void seek_bar_set_pos(Player *p, int64_t ms)
     SendMessageW(p->seek_bar, TBM_SETPOS, TRUE, (LPARAM)ms);
 }
 
-/* Seek and put the frame at that position on screen. The control reports the
-   same position several times per interaction; a position that is already the
-   current one triggers nothing. */
+/* Seek and show the frame at that position. The track reports the same position
+   several times per interaction; an unchanged one triggers nothing. */
 static void seek_to_position(Player *p, int64_t ms)
 {
     if (ms < 0) ms = 0;

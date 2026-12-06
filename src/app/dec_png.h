@@ -2,22 +2,13 @@
 #define APP_DEC_PNG_H
 
 #include "definc.h"
-//
 
 #include "loader.h"
 
 /* --------------------------------------------------------------------------
-   dec_png.c - PNG/APNG through libpng.
-
-   The decoder always produces 8-bit BGRA: palette and grayscale sources are
-   expanded, transparency records become an alpha channel, and 16-bit channels
-   are downsampled with rounding. `open` reads the header - size, frame count
-   and loop count for an animated PNG - and sets up the transforms.
-
-   APNG frames composite onto a canvas. `next` walks the frames in file order
-   and `seek` replays the stream from the beginning up to the requested frame;
-   a handle that cannot be re-wound makes `seek` an error. A still image has one
-   frame, so `next` ends immediately.
+   dec_png.c - PNG/APNG through libpng, always 8-bit BGRA. open reads the header
+   (size, frame count, loop count) and sets up the transforms; next walks frames
+   in file order, seek replays the stream from the start. doc/decoders.md.
    -------------------------------------------------------------------------- */
 
 LoadStatus dec_png_open(ByteSource* src, const LoaderOptions* opts,

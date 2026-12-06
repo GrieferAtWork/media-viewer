@@ -2,7 +2,6 @@
 #define APP_UI_BAR_H
 
 #include "definc.h"
-//
 
 #include <windows.h>
 #include <stdbool.h>
@@ -14,45 +13,10 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
 /* --------------------------------------------------------------------------
-   ui_bar.c - the control bar: real GDI child windows laid out inside a band
-   at the bottom of the client area.
-
-   | control     | class      | slot          | shown when                    |
-   |-------------|------------|-------------|-------------------------------|
-   | Prev / Next | BUTTON     | PREV/NEXT   | the bar is visible            |
-   | Fullscreen  | BUTTON     | FULLSCREEN  | the bar is visible            |
-   | Play/Pause  | BUTTON     | PLAYPAUSE   | the media animates            |
-   | Seek        | SCROLLBAR  | SEEK        | the media animates            |
-   | Zoom cycle  | BUTTON     | ZOOMFIT     | the media is not pure text    |
-   | Zoom in/out | BUTTON     | ZOOMIN/OUT  | the media is not pure text    |
-   | Volume      | SCROLLBAR  | VOLUME      | the media has an audio track  |
-
-   A bar is an object: the caller owns its storage, ui_bar_init() fills it and
-   ui_bar_fini() ends it, and every call below works on the instance handed
-   to it - so any number of bars can live in one process at the same time.
-   window.c owns the bar of its window and hands it out with window_bar(); the
-   instance keeps that window and asks it every media and DPI question.
-
-   Buttons are BS_OWNERDRAW: Windows owns the control, while the frame and the
-   glyph of the command it carries are painted here. The window text of a
-   button is its accessible name, never painted text.
-
-   Visibility is decided by three inputs:
-     - config "control-bar-visibility": never / video+animation / always
-     - the current media: with "video+animation" the bar is shown only for
-       animated media (video, gif, apng); still images and text hide it.
-       Before any media is loaded the bar is shown - it is the window shell.
-     - fullscreen, which hides the bar when "fullscreen-hides-bar" is true.
-
-   A control is *enabled* only when the action it triggers is possible: Prev
-   and Next follow the view-order's neighbour rules and the loop config. A
-   hidden or disabled control dispatches no command: `ui_bar_command_for_id()`
-   reports CMD_NONE for it, so a `WM_COMMAND` carrying its id does nothing.
-
-   Geometry and fonts come from config(); heights are device pixels and are
-   always the config value scaled by the window's DPI.
-
-   Every member of UIBar and UIBarControl is private to ui_bar.c.
+   ui_bar.c - the control bar: real GDI child windows in a band at the bottom of
+   the client area. Buttons are BS_OWNERDRAW (the system owns the control, this
+   module paints its face and glyph); the window text is the accessible name.
+   Visibility, geometry and enabled/disabled rules: doc/rendering.md.
    -------------------------------------------------------------------------- */
 
 /* The band's controls, left to right. A control's WM_COMMAND id is slot + 1. */
@@ -69,10 +33,9 @@ typedef enum BarSlot {
     SLOT_COUNT
 } BarSlot;
 
-/* The hMenu/WM_COMMAND id of a band slot. */
 #define UI_BAR_CONTROL_ID(slot) ((slot) + 1)
 
-/* One band slot and everything ui_bar.c keeps for the control in it. */
+/* What ui_bar.c keeps for the control in a band slot. */
 typedef struct UIBarControl {
     HWND    _hwnd;              /* [0..1] the child window of this control */
     int     _control_id;        /* [const] WM_COMMAND id: UI_BAR_CONTROL_ID(slot) */
@@ -90,9 +53,7 @@ typedef struct UIBarControl {
     int     _face_stamp;        /* the appearance _face_dc was last painted for */
 } UIBarControl;
 
-/* A control bar instance. Its controls exist as long as the window the bar was
-   built into does; ui_bar_fini() releases what the bar owns and ends the
-   instance. */
+/* A control bar instance. Its controls live as long as the window they belong to. */
 typedef struct UIBar {
     UIBarControl _controls[SLOT_COUNT];  /* one entry per band slot */
     HANDLE    _theme;                  /* [0..1] [owned] the "Button" theme class of the window */
@@ -106,15 +67,14 @@ typedef struct UIBar {
     bool      _seek_drag_playing;      /* [valid_if(_seek_dragging)] the play state the drag paused */
 } UIBar;
 
-/* Create this bar's controls as children of `owner_window`. Idempotent: a slot
-   whose control already exists is left alone. */
+/* Create the bar's controls in `owner_window`. Idempotent. */
 void ui_bar_init(UIBar* bar, Window* owner_window);
 
-/* Release everything the bar owns and end the instance: its controls go with the
-   window that holds them, so only handles, bitmaps and labels are freed here. */
+/* Release handles, bitmaps and labels and end the instance; the controls go with
+   the window. */
 void ui_bar_fini(UIBar* bar);
 
-/* Master switch. Fullscreen sets it to false when the config asks for it. */
+/* Master switch, which fullscreen flips. */
 void  ui_bar_set_visible(UIBar* bar, bool visible);
 bool  ui_bar_master_visible(UIBar* bar);  /* the switch alone, without the config rule */
 
@@ -136,26 +96,22 @@ bool  ui_bar_has_audio(UIBar* bar);          /* true when the media carries an a
 /* A new media item: the seek thumb starts at the first frame. */
 void  ui_bar_restart_play_state(UIBar* bar);
 
-/* Play/pause state of the media currently on screen: playback owns it. Only
-   animated media has a playing state, so ui_bar_playable() is false for a still
-   image or text and the toggle then changes nothing. */
+/* Play/pause of the media on screen; only animated media is playable. */
 bool  ui_bar_playable(UIBar* bar);
 bool  ui_bar_playing(UIBar* bar);
 bool  ui_bar_toggle_play_pause(UIBar* bar);
 
-/* Seek and volume, tracked by the bar so the controls and the tests agree. A
-   reversed seek range is normalised to min..max. */
+/* Seek and volume, tracked by the bar. A reversed seek range is normalised. */
 void ui_bar_set_seek_range(UIBar* bar, int min_pos, int max_pos);
 void ui_bar_set_seek(UIBar* bar, int pos);
 
-/* A notification from the seek track bar. Holding the thumb pauses playback
-   for the length of the drag; TB_ENDTRACK brings the play state back. */
+/* Notifications from the seek and volume track bars. */
 bool ui_bar_seek_scroll(UIBar* bar, int request, int position);
 bool ui_bar_volume_scroll(UIBar* bar, int request, int position);
 void ui_bar_set_volume(UIBar* bar, int percent);     /* 0..100: the level, mute aside */
 int  ui_bar_volume(UIBar* bar);                      /* the level the slider shows     */
 
-/* One Volume up/down action moves the thumb by this many percent. */
+/* Percent one Volume up/down action moves the thumb. */
 #define UI_BAR_VOLUME_STEP 10
 
 int  ui_bar_volume_step(UIBar* bar, int delta_percent);  /* +/- one step, clamped to 0..100 */
@@ -176,20 +132,18 @@ void  test_ui_bar_media_has_audio(UIBar* bar, bool has_audio);
 
 int  test_ui_bar_seek_position(UIBar* bar);
 
-/* Mute is an override over the level, not a level of its own: the slider keeps
-   showing the unmuted level, and setting a level clears the override. */
+/* Mute is an override over the level, not a level of its own. */
 bool test_ui_bar_volume_muted(UIBar* bar);
 
 bool  test_ui_bar_control_shown(UIBar* bar, BarSlot slot); /* WS_VISIBLE bit of that control      */
 
 bool  test_ui_bar_control_enabled(UIBar* bar, BarSlot slot);    /* true when clicking it does something */
 
-/* Where the last layout put the control, in client coordinates: false when the
-   control is not part of the band right now. */
+/* Where the last layout put the control (client coords); false when it is not in
+   the band. */
 bool  test_ui_bar_control_geometry(UIBar* bar, BarSlot slot, int* x, int* y, int* w, int* h);
 
-/* Where the glyph of a shown control sits inside its own box (device px,
-   relative to the control's top-left): false when it has no glyph. */
+/* The glyph box inside a shown control's box (device px); false without a glyph. */
 bool  test_ui_bar_control_glyph(UIBar* bar, BarSlot slot, int* gx, int* gy, int* gs);
 #endif // !WITHOUT_TESTS
 #endif

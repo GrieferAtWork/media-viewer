@@ -2,7 +2,6 @@
 #define APP_LOADER_H
 
 #include "definc.h"
-//
 
 #include <limits.h>
 
@@ -11,36 +10,11 @@
 #include "stream.h"
 
 /* --------------------------------------------------------------------------
-   loader.c - the handler registry and the decode interface.
-
-   One struct per handler, one opaque context per open file. The decoder never
-   spawns a thread and never blocks: the consumer drives it step by step.
-
-   | entry point | what it does                                            |
-   |-------------|---------------------------------------------------------|
-   | open        | adopt the stream, read the header only, report geometry|
-   | load        | decode frame 0, fire the sink for an embedded preview   |
-   | first       | hand frame 0 to the caller, rewind the frame cursor     |
-   | next        | refill the caller's Image with the following frame      |
-   | seek        | read an arbitrary frame index                           |
-   | raster      | produce one raster for a zoom/region (vector formats)   |
-   | text        | read the whole stream as one UTF-8 document (txt)       |
-   | close       | release everything the context owns                     |
-
-   Capability is which pointers exist, not a flag: `next != NULL` is animation,
-   `raster != NULL` is raster-per-paint, `seek != NULL` is frame addressing. A
-   handler is wired when it can open a stream and produce something.
-
-    The ByteSource is the file's only handle: the probe opens it, open adopts it,
-    close releases it. A handler never re-opens a file and never needs a path.
-    `can_seek` says whether the handle can be re-wound; one that cannot is read in
-    a single pass and `seek` is an error for it.
-
-   Every entry point that can take time takes a cancel predicate, checked at each
-   unit of work (header read, chunk read, row block, frame). A cancelled call
-   returns LOAD_CANCELLED with no error text and leaves the previous media on
-   screen. On LOAD_ERROR the technical message sits in the calling thread's
-   last-error slot.
+   loader.c - handler registry and decode interface: one struct per handler,
+   one opaque context per open file. The consumer drives the decode step by
+   step, so a handler never spawns a thread or blocks. Capability is which
+   entry points exist: next = animation, seek = frame addressing,
+   raster = raster-per-paint, text = text. Full interface: doc/loader.md.
    -------------------------------------------------------------------------- */
 
 #define LOADER_FORMATS_PER_HANDLER 8
@@ -82,9 +56,8 @@ typedef struct FrameInfo {
     int delay_ms;          /* how long this frame stays on screen            */
 } FrameInfo;
 
-/* A frame that never ends on its own: the viewer shows it until the user asks
-   for another one. Media whose frames all carry this delay has no play state -
-   nothing to start and nothing to stop. */
+/* A frame that never advances: media whose frames all carry this delay has no
+   play state. */
 #define FRAME_DELAY_FOREVER INT_MAX
 
 /* Destination geometry for a format rasterized on demand: the handler fills a
@@ -111,9 +84,8 @@ typedef LoadStatus (*LoaderLoadFn)(LoaderCtx* ctx,
                                    ThumbnailSinkFn sink, void* sink_cookie,
                                    CancelCheckFn cancel, void* cancel_cookie);
 
-/* last_call = true: this is the last call the caller will make on this context, so
-   the frame-0 buffer moves into out and the loader keeps nothing. last_call = false:
-   the loader retains frame 0 for looping and out is refilled in place. */
+/* last_call: the frame-0 buffer moves into out and the loader keeps nothing;
+   otherwise out is refilled in place and the context retains frame 0 for looping. */
 typedef LoadStatus (*LoaderFirstFn)(LoaderCtx* ctx, Image* out, bool last_call,
                                     FrameInfo* info,
                                     CancelCheckFn cancel, void* cancel_cookie);

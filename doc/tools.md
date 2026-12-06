@@ -23,18 +23,17 @@ missing the hook prints a message and exits 0.
 
 ## `tools/git-normalize/repair-encoding.py` — double-encoded text
 
-A tool that reads a UTF-8 file as CP1252 and writes it back as UTF-8 leaves
-`…` as `â€¦`, `·` as `Â·` and so on. This script reverses it: every character is
-mapped back to the CP1252 byte it came from (code points undefined in CP1252
-take their Latin-1 value), the resulting bytes are re-decoded as UTF-8, and the
-pass repeats until the text stops changing.
+Reading a UTF-8 file as CP1252 and writing it back as UTF-8 turns `…` into `â€¦`,
+`·` into `Â·`, etc. This script reverses it: each character is mapped back to the
+CP1252 byte it came from (code points undefined in CP1252 take their Latin-1 value),
+the bytes are re-decoded as UTF-8, and the pass repeats until the text stops
+changing.
 
 ```
 python tools/git-normalize/repair-encoding.py                 # every tracked .c/.h/.md outside src/external
 python tools/git-normalize/repair-encoding.py doc/scale.md    # specific files
 ```
 
-Files are rewritten only when the text actually changes, and are normalized
-(no BOM, LF, one trailing newline) as they are written. A pass applies only when
-the whole file maps back to valid UTF-8, so genuine `—`/`→`/`…` text stops it
-immediately.
+Files are rewritten only when the text changes, and normalized (no BOM, LF, one
+trailing newline) as written. A pass applies only when the whole file maps back to
+valid UTF-8, so genuine `—`/`→`/`…` text stops it immediately.

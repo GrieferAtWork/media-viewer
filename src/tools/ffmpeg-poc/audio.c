@@ -1,10 +1,7 @@
 /*
- * audio.c - FFmpeg audio stream -> XAudio2.
- *
- * PCM path: FFmpeg decodes the stream, libswresample converts it to packed
- * s16 stereo at the stream's sample rate, and each decoded frame is handed to
- * one XAudio2 source buffer. XAudio2 plays the queue in real time; the number
- * of queued buffers is the only throttle on how fast the file is read.
+ * audio.c - FFmpeg audio -> XAudio2. FFmpeg decodes, libswresample converts to
+ * packed s16 stereo at the stream's rate, each decoded frame becomes one XAudio2
+ * source buffer. The queued buffer count is the only throttle on reading.
  */
 #include "audio.h"
 #include <stdio.h>

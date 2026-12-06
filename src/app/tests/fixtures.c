@@ -410,11 +410,10 @@ bool fixture_write_jpg_blocks(const char* name, int w, int h, unsigned int seed,
 }
 
 /* --------------------------------------------------------------------------
-   libjpeg's compressor: the writer that can emit a one-channel or a
-   four-channel JPEG, and the one that compresses into memory so a preview
-   strip can be spliced into an APP1 marker. Samples are supplied in the order
-   the file stores them; with `out` the bytes go to that buffer instead of to
-   the file named by `path`.
+   libjpeg's compressor: emits one- or four-channel JPEGs and can compress into
+   memory, so a preview strip can be spliced into an APP1 marker. Samples come in
+   the order the file stores them; with `out`, the bytes go there instead of to
+   `path`.
    -------------------------------------------------------------------------- */
 
 typedef struct FixJpegErr {
@@ -523,10 +522,9 @@ bool fixture_write_jpg_gray_blocks(const char* name, int w, int h,
     return ok;
 }
 
-/* The samples a CMYK fixture stores for the 8x8 block at (bx,by). Adobe
-   writers store ink the wrong way round - 0 is full coverage, 255 is bare
-   paper - so a sample is the ink-free part of its primary, and the key sample
-   never reaches 255: every block shows the key scaling the inks down. */
+/* Samples for the CMYK fixture's 8x8 block at (bx,by). Adobe stores ink inverted
+   (0 = full coverage), so a sample is the ink-free part of its primary and the
+   key sample never reaches 255. */
 void fixture_cmyk_block(unsigned int seed, int bx, int by, unsigned char s[4])
 {
     unsigned int v = ((unsigned int)bx * 61u + (unsigned int)by * 37u + seed) & 0xFFu;
@@ -571,9 +569,9 @@ bool fixture_write_jpg_cmyk_blocks(const char* name, int w, int h,
 
 /* ---------------------------------------------------------------- an embedded preview
 
-   libjpeg compresses into memory, so the thumbnail and the main picture can be
-   assembled into one file: SOI, an APP1 marker holding a TIFF whose IFD points
-   at the thumbnail strip, then the rest of the main JPEG. */
+   The thumbnail and main picture are assembled into one file: SOI, an APP1
+   marker holding a TIFF whose IFD points at the thumbnail strip, then the main
+   JPEG. */
 
 static void put_le16(Buf* b, unsigned int v)
 {
@@ -615,10 +613,9 @@ bool fixture_write_jpg_preview(const char* name, int w, int h, unsigned int seed
     bool ok = false;
     if (write_jpg_libjpeg(NULL, w, h, 3, rgb_main,  quality, &main) &&
         write_jpg_libjpeg(NULL, tw, th, 3, rgb_thumb, 100,   &thumb) && main.len > 2) {
-        /* A marker's length word counts itself: the payload is the value minus
-           two. The IFD body is 2 + 5*12 bytes and the "next IFD" field is 4
-           more, so the strip starts at offset 74 of the TIFF - that is the
-           value the StripOffsets entry must carry. */
+        /* A marker's length word counts itself, so the payload is the value minus
+           two. The IFD body is 2 + 5*12 bytes plus the 4-byte "next IFD" field,
+           putting the strip at TIFF offset 74 - the StripOffsets value. */
         buf_append(&out, main.data, 2);          /* SOI */
         buf_append(&out, "\377\341", 2);        /* APP1 */
         put_be16(&out, (unsigned int)(2 + 6 + 8 + 2 + 5 * 12 + 4 + thumb.len));

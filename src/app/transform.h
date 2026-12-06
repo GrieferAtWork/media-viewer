@@ -2,26 +2,13 @@
 #define APP_TRANSFORM_H
 
 #include "definc.h"
-//
 
 #include "config.h"   /* ZoomMode */
 
 /* --------------------------------------------------------------------------
-   transform.c - the zoom/pan model of one media area.
-
-   The media rectangle on screen is completely described by
-
-        zoom = zn / zd            (a reduced rational, zn, zd > 0)
-        centre = (area_w/2 + pan_x, area_h/2 + pan_y)
-
-   Everything is whole numbers: the displayed size of a sw x sh media is
-   round(sw * zn / zd), computed with integer arithmetic only. Floating point
-   is deliberately not used - a 53-bit mantissa cannot hold the products this
-   model reaches - so "zoom twice by 15%" is exactly 1.15^2 and never
-   1.1499999.
-
-   Every entry point asserts the view it is handed and the out parameter it
-   writes to.
+   transform.c - zoom/pan of one media area, in whole numbers: zoom = zn/zd
+   (reduced, positive), centre = (area_w/2 + pan_x, area_h/2 + pan_y). No
+   floating point anywhere. doc/transform.md.
    -------------------------------------------------------------------------- */
 
 typedef struct MediaRect {

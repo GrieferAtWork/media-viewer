@@ -2,7 +2,6 @@
 #define APP_SPLIT_H
 
 #include "definc.h"
-//
 
 #include <stdbool.h>
 #include <windows.h>
@@ -15,27 +14,9 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
 /* --------------------------------------------------------------------------
-   split.c - the display pipeline of a window.
-
-   The pipeline shows a unit: the entry the cursor is on, plus the file with the
-   same name and a different extension directly beside it in the order. Each side
-   of a unit is a Media of its own, decoding its own file on its own loader
-   thread, so both files decode at the same time. Side A is shown in the media pane,
-   side B in the other one; which names count as side B is the split-text-pattern
-   config key. With the layout set to "none" there is no unit and the entry alone is
-   side A.
-
-   Every pane is filled by its own side as soon as that side has something to show.
-   While it is still decoding, the pane keeps the media object of the unit this one
-   replaced - the backdrop - and carries its "Loading..." text. A pane the unit has
-   no side for has no backdrop.
-
-   | side   | where it is shown                    |
-   |--------|--------------------------------------|
-   | A      | the media pane                       |
-   | B      | the other pane, NULL without a unit  |
-
-   Every entry point asserts the pipeline it is handed.
+   split.c - the display pipeline of a window: the unit under the cursor, its
+   separator and its panes. Side A is the media pane, side B the other pane (NULL
+   without a unit). Backdrop and layout rules: doc/split.md.
    -------------------------------------------------------------------------- */
 
 /* One pipeline. Its members belong to split.c. */

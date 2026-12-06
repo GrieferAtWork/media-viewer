@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "dec_png.h"
 
@@ -15,29 +14,14 @@
 #include "stream.h"
 
 /* --------------------------------------------------------------------------
-   The PNG decoder: libpng, always delivering 8-bit BGRA.
-
-   Palette images and grayscale images are expanded to RGB, tRNS becomes a real
-   alpha channel, and 16-bit channels are scaled down with rounding
-   (png_set_scale_16 rounds with (V*255+32895)>>16). libpng's row size after
-   those transforms is exactly 4 bytes per pixel, so the decoded rows land
-   straight in the BGRA buffer: no scratch copy.
-
-   An APNG's frames composite onto a canvas, exactly as the file's fcTL chunks
-   describe them: a frame paints its rectangle, blend "over" composites its
-   alpha onto what is already there, and a frame's dispose op takes effect
-   before the next frame is drawn. The stream is sequential, so reaching a
-   frame means reading every earlier frame; a rewind restarts the stream and
-   clears the canvas.
-
-   Bytes come through a read function wrapping the FILE handle, so each chunk
-   read is a unit of work where the cancel predicate is consulted; frames are
-   additionally read in blocks of PNG_ROW_BLOCK rows, checked before every block.
-
-   libpng reports failures by longjmp: every call that can fail is guarded by a
-   setjmp on png_jmpbuf(png). A cancelled read sets the context's cancelled flag
-   before the longjmp, which turns the library's "premature end of file" into
-   LOAD_CANCELLED with no error text.
+   libpng, always delivering 8-bit BGRA: palette and grayscale expand to RGB,
+   tRNS becomes a real alpha, 16-bit channels are scaled with rounding, so libpng
+   rows are already 4 bytes per pixel and land straight in the BGRA buffer. APNG
+   frames composite onto a canvas as their fcTL chunks say (blend "over", dispose
+   before the next frame); reaching a frame means reading every earlier one, and a
+   rewind clears the canvas. Each chunk read consults the cancel predicate, frames
+   in PNG_ROW_BLOCK row blocks. Failures longjmp through png_jmpbuf; a cancelled
+   read reports LOAD_CANCELLED. doc/decoders.md.
    -------------------------------------------------------------------------- */
 
 #define PNG_ROW_BLOCK 32

@@ -14,20 +14,11 @@
 #include "mini_util.h"
 
 /* ===========================================================================
-   Mock consumer: the two sides of the interface.
-
-     UI thread     - posts requests, reads the staging buffer, never touches a
-                     LoaderCtx, never blocks. The one entry point it may call
-                     directly is raster(): it takes a const LoaderCtx*, so a
-                     paint reads geometry only - parsing finished in open, the
-                     stream is closed, and the caller's own Image is the scratch.
-     loader thread - the only thread that calls open/load/first/next/seek/close,
-                     and the one that copies a decoder's last error into the
-                     UI-owned error slot.
-
-   Staging is what a paint would blit. It is replaced only when the loader has
-   something displayable: a cancelled or failed load leaves the previous media
-   on screen.
+   Mock consumer: drives the mock loader as the real media engine drives a handler
+   and asserts the contract - header-only open, one frame plus retained frame 0 in
+   memory, END leaving the caller Image untouched, a cancelled load keeping the
+   previous media and setting no error, an svg never caching a bitmap, and
+   `last_call` transferring frame 0. Each numbered section is a self-check.
    =========================================================================== */
 
 typedef enum ReqKind { REQ_LOAD = 1, REQ_TICK, REQ_RESTART, REQ_SEEK,
@@ -398,10 +389,9 @@ static void handle_load(const char* path)
     image_fini(&frame);
 }
 
-/* The caller owns the loop policy. LoaderInfo.loops came from the header, and
-   says how many complete passes to play: 0 = forever, N = N passes then pause.
-   Returns true when playback restarts at frame 0, false when it stops on the last
-   frame - the loader only says the stream is exhausted. */
+/* The caller owns the loop policy: LoaderInfo.loops (from the header) says how
+   many passes to play - 0 forever, N then pause. Returns true when playback
+   restarts at frame 0, false when it stops on the last frame. */
 static bool loop_should_restart(Job* job)
 {
     ++job->passes;
@@ -466,9 +456,8 @@ static void handle_tick(void)
     }
 }
 
-/* Looping is the caller's decision: the loader returned LOAD_END, and pressing
-   "play" asks for frame 0 again. In streaming mode that either copies the
-   retained frame 0 or re-reads it from the stream. */
+/* "Play" after LOAD_END asks for frame 0 again: the retained copy in streaming
+   mode, a re-read otherwise. */
 static void handle_restart(void)
 {
     const Loader* l = g_running.loader;
@@ -732,9 +721,7 @@ int main(void)
             ui_leave();
         }
 
-        /* The stream is exhausted. LOAD_END delivers no frame and leaves the
-           caller's buffer holding the last one; the caller decides what comes
-           next from the pass count the header gave it. */
+        /* LOAD_END delivers no frame; the caller's buffer still holds the last one. */
         ui_post(REQ_TICK, NULL, 0);
         ui_wait_idle();
         ui_enter();
@@ -830,8 +817,8 @@ int main(void)
            g_ui.display.w, g_ui.display.h);
     ui_leave();
 
-    /* Navigation while a load is in flight: the UI flips the flag of the job
-       that is running; the loader thread notices it at the next work unit. */
+    /* Navigation during a load: the UI flips the running job's flag; the loader thread
+       sees it at the next work unit. */
     printf("\n[navigated away before the load finished]\n");
     ui_post(REQ_LOAD, "big.mock", 0);
     ui_post(REQ_LOAD, "still.mockstill", 0);     /* posted before the first load ran */

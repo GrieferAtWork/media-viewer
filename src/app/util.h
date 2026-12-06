@@ -2,7 +2,6 @@
 #define APP_UTIL_H
 
 #include "definc.h"
-//
 
 #include <windows.h>
 #include <stddef.h>

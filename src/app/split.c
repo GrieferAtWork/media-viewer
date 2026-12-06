@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "split.h"
 
@@ -13,25 +12,12 @@
 #include "media_paint.h"
 
 /* --------------------------------------------------------------------------
-   One pipeline, one unit: the entry the cursor is on and, when the order has one
-   directly beside it, the file with the same name and a different extension. Each
-   side of the unit is a Media of its own, decoding its own file on its own loader
-   thread, so both files decode at the same time. Side A is shown in the media pane,
-   side B in the other one; which names count as side B is the split-text-pattern
-   config key. With the layout set to "none" there is no unit and the entry alone is
-   side A.
-
-   Every pane is filled by its own side as soon as that side has something to show.
-   While it is still decoding, the pane keeps the media object of the unit this one
-   replaced - the backdrop - and carries its "Loading..." text. A pane the unit has
-   no side for has no backdrop.
-
-   | layout       | media pane | side B's pane | separator measured from |
-   |--------------|------------|---------------|-------------------------|
-   | left-right   | left       | right         | left edge of the area    |
-   | right-left   | right      | left          | left edge of the area    |
-   | top-bottom   | top        | bottom        | top edge of the area     |
-   | bottom-top   | bottom     | top           | top edge of the area     |
+   The display pipeline: the unit under the cursor (an entry and, when the order
+   has one beside it, the file with the same name and a different extension), its
+   separator and its panes. Each side is a Media with its own loader thread, so both
+   files decode at once. A pane is painted by its own side once that side has
+   something to show, otherwise by the backdrop - the media object of the unit this
+   one replaced. Layouts and geometry: doc/split.md.
    -------------------------------------------------------------------------- */
 
 /* Device px on either side of the boundary a pointer has to be within for the
@@ -109,12 +95,11 @@ static void unit_files(const MediaSplit* s, char** a, char** b)
 
 static void release(Media* m) { if (m) media_destroy(m); }
 
-/* The pipeline shows the unit (a, b). A side whose file is the one it already had
-   keeps its media object - unless the unit is being read from the start again. A
-   changed side gets a new one: the object it had keeps painting its pane when it
-   has something to show, otherwise it and the backdrop behind that pane are gone.
-   A side rebuilt from the same file keeps the zoom and pan of the object it
-   replaces. */
+/* A side whose file is the one it already had keeps its media object - unless the
+   unit is read from the start again. A changed side gets a new object; the old one
+   keeps painting its pane while it has something to show, otherwise it and the
+   backdrop behind that pane are gone. A side rebuilt from the same file keeps the
+   zoom and pan of the object it replaces. */
 static void set_pair(MediaSplit* s, const char* a, const char* b, bool restart)
 {
     const char* paths[2]     = { a, b };

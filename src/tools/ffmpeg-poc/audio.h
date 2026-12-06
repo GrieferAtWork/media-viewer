@@ -1,9 +1,6 @@
 /*
- * audio.h - FFmpeg audio stream -> XAudio2.
- *
- * XAudio2 (xaudio2_*.dll, part of Windows) is the output device: it mixes,
- * resamples and exposes per-voice volume (IXAudio2Voice_SetVolume). The DLL is
- * LoadLibrary'ed lazily, exactly like the FFmpeg ones.
+ * audio.h - FFmpeg audio -> XAudio2 (xaudio2_*.dll, LoadLibrary'ed lazily like
+ * the FFmpeg DLLs).
  */
 #ifndef FFMPEG_POC_AUDIO_H
 #define FFMPEG_POC_AUDIO_H

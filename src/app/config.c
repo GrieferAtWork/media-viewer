@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "config.h"
 #include "config_bindings.h"
@@ -12,16 +11,9 @@
 #include <math.h>
 
 /* --------------------------------------------------------------------------
-   config.c - every tunable the app has, in one table.
-
-   The table is the single source of truth: it holds the documented default,
-   the kind of the value, where the value lives in Config, and its valid
-   range. Parsing an .ini, setting a value from the UI and serialising the
-   file back out all go through the same validate-and-store path, so a value
-   can never be valid in one place and invalid in another.
-
-   Invalid input never corrupts state: the previous value is kept and a
-   warning is recorded (surfaced by the settings dialog and the self-tests).
+   Every tunable in one key table: default, kind, storage in Config, valid range.
+   Parsing, UI setters and serialisation share one validate-and-store path; invalid
+   input keeps the previous value and records a warning. doc/config.md.
    -------------------------------------------------------------------------- */
 
 typedef enum ValKind {
@@ -312,12 +304,9 @@ static bool parse_colour(const char* s, unsigned char rgb[3])
     return true;
 }
 
-/* Derived rules: a value that follows from other keys is recomputed here so
-   every path (file load, UI setter) ends up in the same state. It runs once
-   over the whole config, never per key: a rule like "bar-height is at least
-   button-height + 2 * bar-pad" cannot be judged while the file is still being
-   read, or the order of the lines decides the result. The caller holds the
-   config lock. */
+/* Derived rules: values that follow from other keys are recomputed here, once
+   over the whole config - "bar-height >= button-height + 2 * bar-pad" cannot be
+   judged while the file is still being read. The caller holds the config lock. */
 static void normalize(void)
 {
     if (g_config.media_bg_alias) {

@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "image.h"
 

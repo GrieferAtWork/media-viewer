@@ -1,5 +1,4 @@
 #include "definc.h"
-//
 
 #include "dec_txt.h"
 

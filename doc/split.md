@@ -99,12 +99,6 @@ is `adopt_panes()` plus `painted_side()` at the top of `split_composite()`; an
 empty media area is `split_composite()` returning false, and `render.c` then paints
 the display background and the status text there (`doc/rendering.md`).
 
-`split_clear(split)` releases the unit's media objects, both backdrops, the item and
-the two paths; the pipeline keeps its window and its order and can take a new unit,
-and its storage belongs to the caller. `render_clear_display()` calls it.
-`split_fini(split)` clears the unit and then fills the instance with `0xCC`: the
-pipeline is finished (see `doc/object.md`).
-
 ## The panes
 
 `split_rects(split, client_w, media_bottom, &media, &text)` divides the media area.
