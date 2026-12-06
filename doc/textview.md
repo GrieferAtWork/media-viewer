@@ -102,8 +102,12 @@ the arrow keys; clicking a control bar button or navigating returns focus with
 which calls `textview_handle_notify(tv, lp)`: a notification is only answered by
 the pane whose window sent it. Only input the pane reports as *not consumed by
 Scintilla* is dispatched, and the only notification that means that is `SCN_KEY`
-(`ch` = the key code): a key with no entry in Scintilla's key map (`w`, `a`, `s`,
-`d`, `o`, `+`, `f`, ...) runs its binding as if the window had the focus.
+(`ch` = the key code): a key with no entry in Scintilla's key map (`w`, `s`, `o`,
+`f`, ...) runs its binding as if the window had the focus. The lookup uses the
+modifier state of the physical keyboard, so an otherwise unconsumed key is
+consumed in combination: `Ctrl+A`, `Ctrl+C`, `Ctrl+D`, `Ctrl+L`, `Ctrl+T`,
+`Ctrl+U`, `Ctrl+V`, `Ctrl+X`, `Ctrl+Y`, `Ctrl+Z`, `Ctrl+[`, `Ctrl+]`, `Ctrl+/`,
+`Ctrl+\`.
 Consumed input - caret movement, scrolling, typing (`SCN_CHARADDED`,
 `SCN_MODIFIED`, `SCN_UPDATEUI`, `SCN_ZOOM`) - never reaches `input_handle_key()`.
 The other input notifications exist only when the pane uses the feature behind
@@ -155,7 +159,7 @@ Every one of them takes the pane it is asking about.
 | `test_textview_paint(tv)` | `WM_PAINT` to the pane: wrapping is computed while drawing, so this lays the text out |
 | `test_textview_display_lines(tv)` | the sum of `SCI_WRAPCOUNT` over the lines - the rows the document occupies |
 | `test_textview_first_visible_line(tv)` / `test_textview_scroll_to_line(tv, line)` | read and set `SCI_GETFIRSTVISIBLELINE` |
-| `test_textview_send_key(tv, vk)` | a `WM_KEYDOWN`/`WM_KEYUP` pair sent to the pane window |
+| `test_textview_send_command(tv, command)` | a Scintilla command sent straight to the pane (`SCI_HOME`, `SCI_LINEUP`, ...) - steadier than a key, since the key map reads the physical modifier state |
 | `test_textview_caret_line(tv)` / `test_textview_caret_column(tv)` | where the caret is |
 | `test_textview_line_highlight_on(tv)` | `SCI_GETCARETLINEVISIBLE` |
 | `test_textview_highlight_colour(tv)` / `test_textview_document_colour(tv)` | the caret line's back colour (`SC_ELEMENT_CARET_LINE_BACK`) and the document's own |

@@ -102,7 +102,7 @@ void test_textview_paint(TextView* tv);               /* make the pane lay its t
 int  test_textview_display_lines(const TextView* tv); /* rows the document occupies, wraps included */
 int  test_textview_first_visible_line(const TextView* tv);
 void test_textview_scroll_to_line(TextView* tv, int line);
-void test_textview_send_key(TextView* tv, unsigned int vk); /* a key delivered to the pane itself */
+void test_textview_send_command(TextView* tv, unsigned int command); /* a command the pane runs for a key it handles */
 int  test_textview_caret_line(const TextView* tv);
 int  test_textview_caret_column(const TextView* tv);
 bool test_textview_line_highlight_on(const TextView* tv);

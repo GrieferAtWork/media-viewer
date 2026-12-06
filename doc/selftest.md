@@ -36,14 +36,20 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
   pane's geometry from its `HWND` (`GetWindowRect` converted to client
   coordinates) and checks that the pane's area of the frame is the display
   background. Wrap counts (`test_textview_display_lines`) are only valid after
-  `test_textview_paint()`, because Scintilla computes them while drawing.
+  `test_textview_paint()`, because Scintilla computes them while drawing. The
+  pane's key map reads the modifier state of a physical keyboard (`GetKeyState`),
+  so caret navigation is driven with the pane's own commands
+  (`test_textview_send_command`) instead of injected keystrokes.
 
-## Known flaky tests (will be fixed once )
+## Known flaky tests
 
 If I see one of these fail, I must IMMEDIATELY edit this file to document any
-sporadic failure.  Every one of them reads a state an asynchronous step writes:
-the decode thread, the view order or Scintilla. The assertion itself is sound;
-the moment it is checked is the problem.
+sporadic failure. The ONLY reason a test can be flaky, is due to something
+happening asynchronously at the wrong time. Debug this by figuring out the
+asynchronous paths triggered, and adding debug printf-s as well as sleep()s at
+strategic positions until the test starts failing consistently. Then fix it.
+NEVER try to brute-force a flaky test into failing by running it in a loop.
+If encountered, fix in a separate commit once all other work is finished.
 
 Every documented failure should look like this:
 
@@ -56,23 +62,3 @@ Every documented failure should look like this:
 
 <which asynchronous step has not landed at the moment the test looks>
 ```
-
-### T11.11
-
-```
-  FAIL  T11.11   a key the pane did not consume never reached the application
-```
-
-The key is sent straight to the pane's window; the forwarding of a key Scintilla
-does not consume reaches the bindings later than the assertion reads the counter.
-
-### T11.22
-
-```
-  FAIL  T11.22   the caret moved up to line 0
-  FAIL  T11.22   the caret is in column 4, not 1
-  FAIL  T11.22   End left the caret in column 0
-```
-
-The caret keys are answered against the wrapped document, which Scintilla builds
-while painting; the keys arrive before the layout that the assertion expects.

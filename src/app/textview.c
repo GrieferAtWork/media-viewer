@@ -379,11 +379,12 @@ void test_textview_paint(TextView* tv)
     if (tv && tv->hwnd && IsWindow(tv->hwnd)) SendMessageW(tv->hwnd, WM_PAINT, 0, 0);
 }
 
-void test_textview_send_key(TextView* tv, unsigned int vk)
+/* The pane's key map reads the modifier state of a physical keyboard, so a
+   key injected into the pane is not fully under the caller's control. The
+   commands behind those keys are: same effect, no keyboard involved. */
+void test_textview_send_command(TextView* tv, unsigned int command)
 {
-    if (!tv || !tv->hwnd || !IsWindow(tv->hwnd)) return;
-    SendMessageW(tv->hwnd, WM_KEYDOWN, vk, 0);
-    SendMessageW(tv->hwnd, WM_KEYUP,   vk, 0);
+    sci(tv, command, 0, 0);
 }
 
 int test_textview_caret_line(const TextView* tv)

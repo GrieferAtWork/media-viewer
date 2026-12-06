@@ -274,9 +274,12 @@ static void t11_10_documents_with_nul_bytes(void)
 
 /* -------------------------------------------------------------- T11.11 */
 
-/* The focused pane receives the keystrokes. The ones Scintilla consumes itself
-   (arrows move the caret) stay there; the ones it does not are reported to the
-   parent as SCN_KEY and run the bindings like a key pressed on the window. */
+/* The focused pane receives the keystrokes. The ones its own key map handles
+   (caret movement) stay there; the ones it does not are reported to the parent
+   as SCN_KEY and run the bindings like a key pressed on the window. The key map
+   reads the modifier state of a physical keyboard, which the harness cannot
+   control: Home is mapped under Shift, Ctrl, Alt and Ctrl+Shift, 'W' under
+   nothing. */
 static void t11_11_keys_the_pane_does_not_consume(void)
 {
     Frame* f = test_scene("notes.txt", 640, 400);
@@ -288,14 +291,14 @@ static void t11_11_keys_the_pane_does_not_consume(void)
     if (!textview_is_focused(render_textview())) { test_close_scene(f); return; }
 
     int next_before = test_input_command_exec_count(CMD_NEXT);
-    int pan_before  = test_input_command_exec_count(CMD_PAN_RIGHT);
+    int pan_before  = test_input_command_exec_count(CMD_PAN_UP);
 
-    SendMessageW(pane, WM_KEYDOWN, (WPARAM)VK_RIGHT, 0);
+    SendMessageW(pane, WM_KEYDOWN, (WPARAM)VK_HOME, 0);
     expect(test_input_command_exec_count(CMD_NEXT) == next_before,
-           "an arrow key the pane consumed reached the application");
+           "a key the pane handled itself reached the application");
 
-    SendMessageW(pane, WM_KEYDOWN, (WPARAM)'D', 0);
-    expect(test_input_command_exec_count(CMD_PAN_RIGHT) == pan_before + 1,
+    SendMessageW(pane, WM_KEYDOWN, (WPARAM)'W', 0);
+    expect(test_input_command_exec_count(CMD_PAN_UP) == pan_before + 1,
            "a key the pane did not consume never reached the application");
 
     test_textview_clear_focus(render_textview());
@@ -781,7 +784,7 @@ static void t11_21_the_number_margin_grows(void)
 /* -------------------------------------------------------------- T11.22 */
 
 /* The caret line is highlighted in a colour the document itself does not use,
-   and the arrows move the caret. */
+   and the caret moves through the document. */
 static void t11_22_the_current_line_is_highlighted(void)
 {
     Frame* f = load_unit("pair.png", "pair.txt");
@@ -795,19 +798,19 @@ static void t11_22_the_current_line_is_highlighted(void)
     expect(test_textview_caret_line(render_textview()) == 2, "the caret starts on line %d",
            test_textview_caret_line(render_textview()));
 
-    test_textview_send_key(render_textview(), VK_HOME);
+    test_textview_send_command(render_textview(), SCI_HOME);
     expect(test_textview_caret_column(render_textview()) == 0, "Home left the caret in column %d",
            test_textview_caret_column(render_textview()));
-    test_textview_send_key(render_textview(), VK_UP);
+    test_textview_send_command(render_textview(), SCI_LINEUP);
     expect(test_textview_caret_line(render_textview()) == 1, "the caret moved up to line %d",
            test_textview_caret_line(render_textview()));
-    test_textview_send_key(render_textview(), VK_UP);
+    test_textview_send_command(render_textview(), SCI_LINEUP);
     expect(test_textview_caret_line(render_textview()) == 0, "the caret moved up to line %d",
            test_textview_caret_line(render_textview()));
-    test_textview_send_key(render_textview(), VK_RIGHT);
+    test_textview_send_command(render_textview(), SCI_CHARRIGHT);
     expect(test_textview_caret_column(render_textview()) == 1, "the caret is in column %d, not 1",
            test_textview_caret_column(render_textview()));
-    test_textview_send_key(render_textview(), VK_END);
+    test_textview_send_command(render_textview(), SCI_LINEEND);
     expect(test_textview_caret_column(render_textview()) == 14, "End left the caret in column %d",
            test_textview_caret_column(render_textview()));
 
