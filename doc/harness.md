@@ -56,7 +56,7 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 | `src/app/tests/test_phase7.c` | Phase 7 (which controls the bar has, when they are enabled, how they are laid out) tests |
 | `src/app/tests/test_phase7_input.c` | Phase 7 (clicks, the double-click, the band, the seek/volume bars, the play state, the two-finger touchpad maths) tests |
 | `src/app/tests/test_phase7_icons.c` | Phase 7 (the embedded command glyphs: size, ink, blending) tests |
-| `src/app/tests/test_phase8_play.c` | Phase 8 (animation playback: frame count, clock ticks, pause, looping, streamed residency, first-frame event, seek bar, transparency, non-seekable handles, autoplay, animated-vs-still) tests |
+| `src/app/tests/test_phase8_play.c` | Phase 8 (animation playback: frame count, clock ticks, pause, looping, streamed residency, first-frame event, seek bar, transparency, non-seekable handles, pipe-fed stb decoding, autoplay, animated-vs-still) tests |
 | `src/app/tests/test_phase8_gif.c` | Phase 8 (GIF parsing: header geometry, frame index, delays, disposal, transparency, interlacing, streaming) tests |
 | `src/app/tests/test_phase8_apng.c` | Phase 8 (APNG parsing: header counts, frame order and delays, compositing, disposal, blending, interlacing, malformed fcTLs, streaming) tests |
 | `src/app/tests/fixtures.c` | seed-derived media writers + decoder |

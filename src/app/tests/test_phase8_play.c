@@ -281,8 +281,8 @@ static void t8_5_streaming_residency(void)
            (int)held);
     expect(held == 4, "a streamed GIF holds %d buffers: the context's frame 0, its canvas, "
                       "the frame on screen and the pump's slot", (int)held);
-    expect(anim_resident_frames() == 2, "playback accounts for %d resident frames",
-           anim_resident_frames());
+    expect(anim_playback_buffers() == 2, "playback accounts for %d resident frames",
+           anim_playback_buffers());
     test_close_scene(f);
 
     /* Full mode: every frame is its own buffer, and the count is the file's. */
@@ -291,14 +291,14 @@ static void t8_5_streaming_residency(void)
     baseline = image_live_buffers();
     f = test_scene("anim4.gif", 400, 300);
     expect(!anim_streaming(), "stream-animations=false still streamed the file");
-    expect(anim_resident_frames() == 1, "a full load cached %d frames before the clock ticked",
-           anim_resident_frames());
+    expect(anim_playback_buffers() == 1, "a full load cached %d frames before the clock ticked",
+           anim_playback_buffers());
 
     for (int i = 0; i < 100; ++i) clock_advance(10);   /* the pump fills the cache */
     play_settle();
 
-    expect(anim_resident_frames() == 4, "a full load accounts for %d resident frames",
-           anim_resident_frames());
+    expect(anim_playback_buffers() == 4, "a full load accounts for %d resident frames",
+           anim_playback_buffers());
     long long full = image_live_buffers() - baseline;
     expect(full == 4, "a full load of four frames holds %d pixel buffers", (int)full);
 
@@ -343,8 +343,8 @@ static void t8_6_first_frame_early(void)
 
     expect(media_has_pixels(), "frame 0 of the broken file is not on screen");
     expect(anim_active() && anim_playing(), "playback did not start on frame 0");
-    expect(anim_resident_frames() == 1, "playback holds %d frames before the clock ticks",
-           anim_resident_frames());
+    expect(anim_playback_buffers() == 1, "playback holds %d frames before the clock ticks",
+           anim_playback_buffers());
 
     /* The pump runs into the broken frame: the run stops, the frame stays. */
     clock_advance(100);
@@ -695,8 +695,8 @@ static void t8_9_non_seekable_fallback(void)
     play_settle();
 
     expect(anim_frame_count() == 4, "the pump found %d frames", anim_frame_count());
-    expect(anim_resident_frames() == 4, "the fallback cache holds %d frames",
-           anim_resident_frames());
+    expect(anim_playback_buffers() == 4, "the fallback cache holds %d frames",
+           anim_playback_buffers());
     expect(clock_exists() && anim_playing(), "the animation does not play");
 
     long long held = image_live_buffers() - baseline;
@@ -840,6 +840,55 @@ static void t8_14_drag_holds_and_restores(void)
     test_close_scene(f);
 }
 
+/* ---------------- T8.15 a handle that cannot be re-wound: the stb formats */
+
+static void t8_15_pipe_fed_stb_image(void)
+{
+    static const char* fixtures[] = { "seed8.bmp", "seed8.tga", "seed8.pgm" };
+
+    for (int i = 0; i < 3; ++i) {
+        PipeFeed feed;
+        HANDLE feed_thread = NULL;
+        char* pipe = pipe_stream_of(fixtures[i], "iv-stbpipe", &feed, &feed_thread);
+        expect(pipe, "the pipe stream for %s could not be set up: %s",
+               fixtures[i], util_last_error());
+        if (!pipe) return;
+
+        MediaStage piped;
+        memset(&piped, 0, sizeof(piped));
+        bool ok = loader_decode_now(pipe, &piped);
+        pipe_feed_finish(&feed, feed_thread);
+        free(pipe);
+
+        expect(feed.written == feed.len, "%s through the pipe delivered %d of %d bytes",
+               fixtures[i], (int)feed.written, (int)feed.len);
+        expect(ok, "%s through a pipe did not decode: %s",
+               fixtures[i], piped.error ? piped.error : util_last_error());
+        if (!ok) { loader_clear_stage(&piped); continue; }
+        expect(!piped.info.can_seek, "a pipe handle claims to be re-windable");
+        expect(piped.pixels.w == 8 && piped.pixels.h == 8,
+               "the piped %s came out as %dx%d", fixtures[i],
+               piped.pixels.w, piped.pixels.h);
+
+        char* file = fixture_path(fixtures[i]);
+        MediaStage direct;
+        memset(&direct, 0, sizeof(direct));
+        expect(loader_decode_now(file, &direct), "the file decode of %s failed: %s",
+               fixtures[i], direct.error ? direct.error : util_last_error());
+        free(file);
+
+        expect(direct.pixels.w == piped.pixels.w && direct.pixels.h == piped.pixels.h,
+               "%s decodes to different sizes from the pipe and from the file",
+               fixtures[i]);
+        expect(memcmp(direct.pixels.bgra, piped.pixels.bgra,
+                      image_byte_count(&direct.pixels)) == 0,
+               "%s differs between the pipe decode and the file decode", fixtures[i]);
+
+        loader_clear_stage(&piped);
+        loader_clear_stage(&direct);
+    }
+}
+
 const Test phase8_play_tests[] = {
     { "T8.1",  "the frame count reaches playback",                t8_1_frame_count },
     { "T8.2",  "the clock advances frames and the pixels follow", t8_2_manual_clock_frames },
@@ -856,5 +905,6 @@ const Test phase8_play_tests[] = {
     { "T8.12", "Play/Pause and seek exist only for animation",    t8_12_play_pause_only_for_animation },
     { "T8.13", "streaming is off when the handle cannot be re-wound", t8_13_streaming_disabled_if_not_seekable },
     { "T8.14", "a thumb drag pauses the frame and the release resumes it", t8_14_drag_holds_and_restores },
+    { "T8.15", "a handle that cannot be re-wound decodes the stb formats", t8_15_pipe_fed_stb_image },
     { NULL, NULL, NULL }
 };

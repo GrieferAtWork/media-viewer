@@ -23,6 +23,9 @@ next unit of work because its id is no longer the active one.
 
 The pending queue is a linked list holding only requests the UI thread still
 wants, so it never carries abandoned work and `loader_idle()` is a pointer test.
+Popping a request and marking the loader busy are one locked step, and a finished
+decode publishes its stage before `g_running_id` returns to -1: when
+`loader_idle()` is true, no stage is waiting behind it.
 
 **A record is reference counted.** Two references exist when a request is posted:
 the loader's and the caller's. Popping transfers the loader's reference from the
@@ -69,13 +72,15 @@ released by `loader_clear_stage` (dropped stages, shutdown).
 with no queue and no cancellation; `media_load()` uses it.
 
 **Streaming frames** needs an opened handler that outlives one decode pass.
-`decode_media` opens the handler and, when `opts.stream_frames` is on **and**
-`info.can_seek` is true, leaves the `LoaderCtx` in the stage with
-`keep_frames = false`: the pump keeps reading frames with `first`/`next`/`seek`.
-When either condition fails - a non-seekable handle, or `Stream animations` off -
-the stage still carries the context and sets `keep_frames = true`; the pump then
-decodes one frame at a time into its own cache and closes the context once the
-whole file has been read. A stage therefore never carries a frame list.
+`decode_media` opens the handler; media with a single frame is a still and its
+context is closed at once. For media with more than one frame, when
+`opts.stream_frames` is on **and** `info.can_seek` is true, the `LoaderCtx` stays
+in the stage with `keep_frames = false`: the pump keeps reading frames with
+`first`/`next`/`seek`. When either condition fails - a non-seekable handle, or
+`Stream animations` off - the stage still carries the context and sets
+`keep_frames = true`; the pump then decodes one frame at a time into its own
+cache and closes the context once the whole file has been read. A stage
+therefore never carries a frame list.
 
 ## The playback pump
 

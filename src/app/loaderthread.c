@@ -675,7 +675,10 @@ static int decode_media(const char* path, MediaStage* out,
                     /* A streamed animation keeps the context open: playback pulls
                        one frame at a time from it. A full load keeps it open too,
                        with playback filling a cache of every frame as it reads it. */
-                    bool animated  = loader_is_animated(out->loader);
+                    /* A handler with a `next` entry is not necessarily animated:
+                       a still PNG has one. Only media with more than one frame
+                       keeps the context open. */
+                    bool animated  = loader_is_animated(out->loader) && info.frames != 1;
                     bool streamed  = animated && opts.stream_frames && info.can_seek;
 
                     st = out->loader->first(ctx, &out->pixels, streamed ? 0 : 1,
@@ -749,12 +752,17 @@ static DWORD WINAPI loader_thread(LPVOID arg)
                 SetEvent(g_state_event);
                 r = pop_record();
             }
-            if (r) r->status = REQUEST_RUNNING;
+            /* Claiming the request and marking the loader busy are one locked
+               step: between the two there is no moment where the queue is empty
+               and the loader is idle while a decode is about to start. */
+            if (r) {
+                r->status = REQUEST_RUNNING;
+                InterlockedExchange(&g_running_id, r->id);
+            }
             LeaveCriticalSection(&g_lock);
 
             if (!r) break;
 
-            InterlockedExchange(&g_running_id, r->id);
             InterlockedExchange(&g_overlay, 0);
             SetEvent(g_state_event);
 
@@ -779,7 +787,9 @@ static DWORD WINAPI loader_thread(LPVOID arg)
             request_release(r);   /* the decode is over: the loader's reference goes */
             LeaveCriticalSection(&g_lock);
 
-            InterlockedExchange(&g_running_id, -1);
+            /* The result is handed to the UI thread before the loader calls
+               itself idle: a waiter that sees "idle" has no undelivered stage
+               sitting behind it. */
             InterlockedExchange(&g_overlay, 0);
 
             if (st >= 0 && active) {
@@ -796,6 +806,7 @@ static DWORD WINAPI loader_thread(LPVOID arg)
                 nudge_ui(LOADER_NUDGE_OVERLAY);
             }
 
+            InterlockedExchange(&g_running_id, -1);
             SetEvent(g_state_event);
         }
 

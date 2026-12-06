@@ -280,7 +280,7 @@ static bool gif_index_frames(GifCtx* c)
 /* A sequential handle has no trailer to walk to: stop at the first frame. */
 static bool gif_open_sequential(GifCtx* c)
 {
-    for (;;) {
+    for (;;) {                        /* extension blocks may pile up first */
         int marker = gif_byte(c);
         if (c->cancelled) return false;
         if (marker < 0) {
@@ -299,10 +299,8 @@ static bool gif_open_sequential(GifCtx* c)
             if (!gif_read_extension(c)) return false;
             continue;
         }
-        if (marker != 0x2C) {
-            util_set_error("the GIF has an unexpected block byte 0x%02X", marker);
-            return false;
-        }
+        util_set_error("the GIF has an unexpected block byte 0x%02X", marker);
+        return false;
     }
 }
 

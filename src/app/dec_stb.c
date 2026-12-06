@@ -121,7 +121,9 @@ static int stb_frame0(StbCtx* c, CancelCheckFn cancel, void* cancel_cookie)
     s.cookie    = cancel_cookie;
     s.cancelled = false;
 
-    if (!stb_goto(c, 0)) {
+    /* A sequential handle is already sitting on byte 0: only a re-windable one
+       has to be positioned. */
+    if (!c->sequential && !stb_goto(c, 0)) {
         util_set_error("the stream cannot be re-wound");
         return 0;
     }

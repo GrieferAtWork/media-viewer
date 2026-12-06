@@ -58,8 +58,9 @@ format from the bytes, not from the name.
   from the handle. For a PSD it also records where the
   flattened preview plane begins, or 0 when the file has no readable preview - that
   is not an error, the media simply has none.
-- `load` decodes frame 0, positioned by `stb_goto` (a rewind when the handle allows
-  it). Only
+- `load` decodes frame 0. A re-windable handle is positioned with `stb_goto`; a
+  handle that cannot be re-wound is already on byte 0 and is read straight
+  through. Only
   PSD carries an embedded preview that this decoder extracts, and it is handed to
   the sink before the main planes are read (see "Embedded previews"). Decoding runs
   through `stbi_load_from_callbacks` on the same handle, so stb streams from it and
