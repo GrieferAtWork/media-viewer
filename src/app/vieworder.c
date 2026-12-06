@@ -335,12 +335,13 @@ bool vo_wait_complete(int timeout_ms)
 {
     if (!wait_on(pred_complete, NULL, timeout_ms)) return false;
 
-    /* The order is closed; wait for the enumeration thread to return too, so
-       "complete" means it is over rather than merely finished appending. */
+    /* The order is closed; the thread returns immediately after closing it, so
+       "complete" includes the thread being back - waited with the same timeout. */
     AcquireSRWLockExclusive(&g_lock);
     HANDLE thread = g_thread;
     ReleaseSRWLockExclusive(&g_lock);
-    if (thread) WaitForSingleObject(thread, (DWORD)(timeout_ms > 0 ? timeout_ms : 1000));
+    if (thread)
+        WaitForSingleObject(thread, timeout_ms < 0 ? INFINITE : (DWORD)timeout_ms);
     return vo_thread_exited();
 }
 
@@ -357,7 +358,13 @@ void vo_set_origin(HWND view_window)
     ReleaseSRWLockExclusive(&g_lock);
 }
 
-HWND vo_origin_window(void) { return g_origin_window; }
+HWND vo_origin_window(void)
+{
+    AcquireSRWLockExclusive(&g_lock);
+    HWND hwnd = g_origin_window;
+    ReleaseSRWLockExclusive(&g_lock);
+    return hwnd;
+}
 
 /* ---------------------------------------------------------------- navigation */
 

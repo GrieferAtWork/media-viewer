@@ -278,17 +278,27 @@ static void t10_6_show_in_explorer(void)
 static void t10_7_thread_exits(void)
 {
     char* a = fixture_path("exit-a.png");
+    char* other = fixture_path("exit-other.png");
     fixture_write_png("exit-a.png", 8, 8, 51);
+    fixture_write_png("exit-other.png", 8, 8, 52);
 
-    vo_clear();
+    /* A complete seeded order: whatever ends up in the list came from the thread,
+       not from vo_start. */
+    const char* seeded[1] = { other };
+    vo_seed(seeded, 1, other);
+
     expect(vo_start(a, NULL), "the view-order thread did not start");
-    expect(!vo_thread_exited(), "the thread exited before the order was built");
     expect(vo_wait_complete(1000), "the enumeration did not finish");
     expect(vo_thread_exited(), "the enumeration thread is still running");
-    expect(vo_count() == 1, "a file with no context is not alone in the order");
+
+    int count = vo_count();
+    expect(count == 1, "a file with no context is not alone in the order (%d)", count);
+    expect(vo_current_path() && strcmp(vo_current_path(), a) == 0,
+           "the order does not hold the launched file");
+    expect(vo_find(other) < 0, "the seeded entry survived the enumeration");
 
     vo_shutdown();
-    free(a);
+    free(a); free(other);
 }
 
 /* --------------------------------------------------------------- T10.9 */
