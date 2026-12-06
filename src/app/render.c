@@ -14,12 +14,15 @@
 /* --------------------------------------------------------------------------
    Flicker-free rendering pipeline.
 
-   One off-screen DIB the size of the client area holds the scene:
+   One off-screen world DIB holds the scene: the client area plus PAN_MARGIN
+   pixels of scene on every side. The client area is a viewport into it, so a
+   view that only slides the scene keeps the pixels already composited and paints
+   only the newly exposed strips.
 
-   render_stage() composes it; render_commit() copies it to the window with one
-   BitBlt, which is the only place the window's pixels change.
+   render_stage() composes it; render_commit() copies the viewport to the window
+   with one BitBlt, which is the only place the window's pixels change.
 
-   Every buffer pixel is written once per stage: the control-bar band takes the
+   Every dirty pixel is written once per stage: the control-bar band takes the
    bar colour, and media_composite() paints everything above it - the display
    background where there is no media, media blended over the media background
    where there is.
@@ -31,13 +34,20 @@
    media and its background meet in one pass without a channel shuffle.
    -------------------------------------------------------------------------- */
 
+/* Device px of scene the world DIB keeps around the viewport. */
+#define PAN_MARGIN 256
+
 static HBITMAP        g_dib   = NULL;
-static unsigned char* g_bits  = NULL;         /* the composed scene, BGRA    */
+static unsigned char* g_bits  = NULL;         /* the world scene, BGRA       */
 static HDC            g_dc    = NULL;
 
-static int            g_buf_w       = 0;
+static int            g_buf_w       = 0;      /* the viewport: the client area */
 static int            g_buf_h       = 0;
-static bool           g_pending     = false;  /* a staged scene awaits commit */
+static int            g_world_w     = 0;
+static int            g_world_h     = 0;
+static int            g_view_x      = 0;      /* viewport origin inside the world */
+static int            g_view_y      = 0;
+static bool           g_pending     = false;  /* a staged scene awaits commit    */
 
 static long long      g_composite_count = 0;
 static long long      g_commit_count    = 0;
@@ -57,8 +67,8 @@ static HBITMAP make_dib(HDC ref_dc, unsigned char** out_bits)
     BITMAPINFO bmi;
     memset(&bmi, 0, sizeof(bmi));
     bmi.bmiHeader.biSize        = sizeof(BITMAPINFOHEADER);
-    bmi.bmiHeader.biWidth       = g_buf_w;
-    bmi.bmiHeader.biHeight      = -g_buf_h;   /* top-down */
+    bmi.bmiHeader.biWidth       = g_world_w;
+    bmi.bmiHeader.biHeight      = -g_world_h;   /* top-down */
     bmi.bmiHeader.biPlanes      = 1;
     bmi.bmiHeader.biBitCount    = 32;
     bmi.bmiHeader.biCompression = BI_RGB;
@@ -72,6 +82,8 @@ static void destroy_buffer(void)
     if (g_dib) { DeleteObject(g_dib);  g_dib = NULL; }
     g_bits    = NULL;
     g_buf_w   = g_buf_h = 0;
+    g_world_w = g_world_h = 0;
+    g_view_x  = g_view_y = 0;
     g_pending = false;
 }
 
@@ -82,8 +94,14 @@ static bool create_buffer(int w, int h)
     HWND hwnd = window_handle();
     HDC  ref  = GetDC(hwnd);
 
-    g_buf_w = w;
-    g_buf_h = h;
+    g_buf_w   = w;
+    g_buf_h   = h;
+    g_world_w = w + 2 * PAN_MARGIN;
+    g_world_h = h + 2 * PAN_MARGIN;
+    g_view_x  = g_view_y = PAN_MARGIN;
+
+    /* A new buffer holds no composited scene. */
+    media_scene_reset();
 
     g_dib = make_dib(ref, &g_bits);
 
@@ -137,19 +155,10 @@ HFONT render_text_font(void)
     return ensure_font();
 }
 
-/* A band of the buffer, painted with one colour. */
-static void fill_band(unsigned char* dst, int w, int h, int y0, int y1,
-                      unsigned char r, unsigned char g, unsigned char b)
+/* The viewport's first pixel inside the world buffer. */
+static unsigned char* view_bits(void)
 {
-    if (y0 < 0) y0 = 0;
-    if (y1 > h) y1 = h;
-    if (y0 >= y1) return;
-
-    /* one row of the target colour, memcpy'd down the band */
-    unsigned char* row = dst + (size_t)y0 * (size_t)w * 4;
-    fill_bgra(row, w, r, g, b, 255);
-    for (int y = y0 + 1; y < y1; ++y)
-        memcpy(dst + (size_t)y * (size_t)w * 4, row, (size_t)w * 4);
+    return g_bits + (size_t)g_view_y * (size_t)g_world_w * 4 + (size_t)g_view_x * 4;
 }
 
 /* Called for every window: a window can be closed and recreated inside one
@@ -232,15 +241,13 @@ void render_stage(void)
        (1x1) still renders instead of drawing outside its buffer. */
     int bar_top = ui_bar_composite_band(w, h);
 
-    if (bar_top >= 0)
-        fill_band(g_bits, w, h, bar_top, h, c->bar_bg[0], c->bar_bg[1], c->bar_bg[2]);
-
     /* The media item owns the area above the band: its pixels over the media
        background, or the display background with the error/placeholder text on
-       top. */
+       top. media_composite() also paints the band. */
     int media_bottom = (bar_top >= 0) ? bar_top : h;
 
-    bool media_painted = media_composite(g_dc, g_bits, w, media_bottom);
+    bool media_painted = media_composite(g_dc, g_bits, g_world_w, g_world_h,
+                                        &g_view_x, &g_view_y, w, h, media_bottom);
 
     if (!media_painted && wide && media_bottom > 0) {
         HDC dc = g_dc;
@@ -249,17 +256,18 @@ void render_stage(void)
         SetBkMode(dc, TRANSPARENT);
 
         /* The media area is a hard boundary: when the window is shorter than
-           the font the text is clipped at the band instead of painting over it. */
+           the font the text is clipped at the band instead of painting over it.
+           The buffer is the world DIB, so the area is offset by the viewport. */
         SelectClipRgn(dc, NULL);
-        IntersectClipRect(dc, 0, 0, w, media_bottom);
+        IntersectClipRect(dc, g_view_x, g_view_y, g_view_x + w, g_view_y + media_bottom);
 
         int len = (int)wcslen(wide);
         SIZE sz;
         GetTextExtentPoint32W(dc, wide, len, &sz);
-        int cx = (w - sz.cx) / 2;
-        int cy = (media_bottom - sz.cy) / 2;
-        if (cx < 0) cx = 0;
-        if (cy < 0) cy = 0;
+        int cx = g_view_x + (w - sz.cx) / 2;
+        int cy = g_view_y + (media_bottom - sz.cy) / 2;
+        if (cx < g_view_x) cx = g_view_x;
+        if (cy < g_view_y) cy = g_view_y;
         TextOutW(dc, cx, cy, wide, len);
 
         SelectClipRgn(dc, NULL);
@@ -280,7 +288,7 @@ void render_commit(void)
 
     HDC dc = GetDC(hwnd);
     if (dc) {
-        BitBlt(dc, 0, 0, g_buf_w, g_buf_h, g_dc, 0, 0, SRCCOPY);
+        BitBlt(dc, 0, 0, g_buf_w, g_buf_h, g_dc, g_view_x, g_view_y, SRCCOPY);
         ReleaseDC(hwnd, dc);
         g_blit_count++;
     }
@@ -291,7 +299,7 @@ void render_commit(void)
 void render_paint(HDC dc)
 {
     if (!g_bits || !dc) return;
-    BitBlt(dc, 0, 0, g_buf_w, g_buf_h, g_dc, 0, 0, SRCCOPY);
+    BitBlt(dc, 0, 0, g_buf_w, g_buf_h, g_dc, g_view_x, g_view_y, SRCCOPY);
     g_blit_count++;
 }
 
@@ -337,7 +345,7 @@ void render_refine(void)
             return;
         }
 
-        int cells = media_refine_row(y, g_bits, g_buf_w);
+        int cells = media_refine_row(y, view_bits(), g_world_w, g_buf_w);
         if (cells) {
             g_refine_rows++;
             sampled += cells;
@@ -419,7 +427,10 @@ Frame* frame_capture(void)
         return NULL;
     }
 
-    memcpy(f->bgra, g_bits, (size_t)w * h * 4);
+    const unsigned char* src = view_bits();
+    for (int y = 0; y < h; ++y)
+        memcpy(f->bgra + (size_t)y * (size_t)w * 4,
+               src + (size_t)y * (size_t)g_world_w * 4, (size_t)w * 4);
 
     return f;
 }

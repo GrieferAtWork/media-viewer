@@ -38,7 +38,8 @@ whenever the axis shrinks.
 `scale_composite(src, dw, dh, kernel, dst, dst_w, origin_x, origin_y,
 x0, y0, x1, y1, bg)` samples the media for every screen pixel of the visible
 rect (the rect, not the whole displayed size, is walked), and writes BGRA into
-the composite buffer. `scale_composite_row` does exactly one screen row of it.
+the composite buffer: `dst` points at the viewport's first pixel, `dst_w` is the
+world row stride. `scale_composite_row` does exactly one screen row of it.
 Media and background meet in that single write - nothing is painted first.
 
 - Nearest sampling walks **runs**: consecutive screen pixels that map to the same
@@ -110,6 +111,9 @@ cache covers the visible rect and forgets the cells that scrolled off it · T6.3
 client area with no media drops the refinement queued by the previous view · T6.33
 a shrink clips the outstanding refinement rows to the buffer they are drawn into ·
 T6.35 a composited row equals the blend formula applied pixel by pixel, opaque and
-alpha, nearest and area, over a checkerboard.
+alpha, nearest and area, over a checkerboard · T6.36 a small pan paints only the
+strips the previous view never covered and produces the same picture as a full
+recomposite · T6.37 a pan past the world margin recomposites · T6.38 a panned
+alpha media over a checkerboard still tiles from the client origin.
 At the zoom rail a destination cell has the largest weights the model allows, and
 `T6.16` checks its exact average is still computed there.

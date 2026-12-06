@@ -90,18 +90,28 @@ void media_image_size(int* w, int* h);
 /* Rectangle of the image inside the client area, clipped to the media area. */
 void media_display_rect(int* x0, int* y0, int* x1, int* y1);
 
-/* Compose the current item into `dst` (client_w wide, media area 0..media_bottom,
-   BGRA). Returns true when the item painted something - pixels or the error view -
-   and false when the render fallback (the status text) should be used. */
-bool media_composite(HDC dc, unsigned char* dst, int client_w, int media_bottom);
+/* Compose the current item into the world buffer `dst` (world_w x world_h, BGRA,
+    rows `world_w` pixels apart). `view_x`/`view_y` are the viewport origin inside
+    it: they move when the view is only a shift of the scene already composited,
+    and the newly exposed strips are the only pixels painted. Otherwise the
+    viewport is centred and the whole client area is composited. Returns true when
+    the item painted something - pixels or the error view - and false when the
+    render fallback (the status text) should be used. */
+bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
+                     int* view_x, int* view_y, int client_w, int client_h,
+                     int media_bottom);
+
+/* Forgets the composited scene: a new composite buffer holds none. */
+void media_scene_reset(void);
 
 /* The exact linear downsample that the composite deliberately left undone.
    media_refine_range() reports the visible rect still outstanding (true when there
-   is any); media_refine_row() computes one of its rows into `bits` and returns
-   how many cells it sampled. The cells of the visible rect are cached, so a pan
-   only samples the cells that were off-screen. */
+   is any); media_refine_row() computes one of its rows into `bits` (row `row_w`
+   pixels wide, `stride` pixels apart) and returns how many cells it sampled. The
+   cells of the visible rect are cached, so a pan only samples the cells that were
+   off-screen. */
 bool media_refine_range(int* x0, int* y0, int* x1, int* y1);
-int  media_refine_row(int y, unsigned char* bits, int bits_w);
+int  media_refine_row(int y, unsigned char* bits, int stride, int row_w);
 int  media_cell_cache_cells(void);   /* cells the refinement cache holds       */
 
 /* The "Open Externally" control: a real GDI button, shown only when the

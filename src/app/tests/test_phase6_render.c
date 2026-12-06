@@ -580,7 +580,7 @@ static void t6_33_refine_clipped_to_the_buffer(void)
     if (!bits) { test_close_scene(f); return; }
     memset(bits, 0x5A, bytes);
 
-    int cells = media_refine_row(y0, bits, narrow);
+    int cells = media_refine_row(y0, bits, narrow, narrow);
     expect(cells == narrow - x0, "row %d drew %d cells into a %d-wide buffer",
            y0, cells, narrow);
 
@@ -791,6 +791,167 @@ static void t6_35_composite_blend_matches_the_formula(void)
     free(wide);
 }
 
+/* ---------------- T6.36 a pan inside the world margin reuses the scene */
+
+/* Every pixel of two captures that should be the same picture. */
+static int frame_diff(const Frame* a, const Frame* b)
+{
+    if (!a || !b || a->w != b->w || a->h != b->h) return -1;
+    int n = 0;
+    for (int y = 0; y < a->h; ++y) {
+        for (int x = 0; x < a->w; ++x) {
+            size_t i = (size_t)(y * a->w + x) * 4;
+            if (a->bgra[i] != b->bgra[i] || a->bgra[i + 1] != b->bgra[i + 1] ||
+                a->bgra[i + 2] != b->bgra[i + 2] || a->bgra[i + 3] != b->bgra[i + 3])
+                ++n;
+        }
+    }
+    return n;
+}
+
+static void t6_36_pan_reuses_the_composited_scene(void)
+{
+    config_set("control-bar-visibility", "always");
+
+    Frame* f = test_scene("media100x50.ppm", 640, 480);
+    transform_set_mode(ZOOM_HUNDRED);
+    ui_invalidate();
+
+    transform_pan(20, 12);                    /* inside the PAN_MARGIN world */
+    ui_invalidate();
+    Frame* slid = frame_capture();
+
+    /* The same view built from scratch: identical picture, strip by strip. */
+    media_scene_reset();
+    ui_invalidate();
+    Frame* fresh = frame_capture();
+
+    int diff = frame_diff(slid, fresh);
+    expect(diff == 0, "the slid view differs from a full recomposite in %d pixels",
+           diff);
+
+    /* The area the media left is display background, the area it covers is media. */
+    MediaRect view = test_display_rect();
+    const Config* c = config();
+    if (view.x0 > 0)
+        expect_region_is(slid, 0, view.y0 + 10, view.x0 - 1, view.y0 + 20,
+                         c->display_bg[0], c->display_bg[1], c->display_bg[2], 255,
+                         "the strip the media left shows the display background");
+
+    int r, g, b, a;
+    expect(frame_px(slid, view.x0 + 1, view.y0 + 1, &r, &g, &b, &a),
+           "the media is not on screen after the pan");
+    int er, eg, eb, ea;
+    fixture_expected_pixel(13, 1, 1, &er, &eg, &eb, &ea);
+    expect(r == er && g == eg && b == eb, "the media corner is (%d,%d,%d), the source is (%d,%d,%d)",
+          r, g, b, er, eg, eb);
+
+    frame_free(slid);
+    frame_free(fresh);
+
+    /* Sliding back the other way moves the control band over rows the world
+       buffer still holds as media. */
+    transform_pan(-40, -30);
+    ui_invalidate();
+    Frame* back = frame_capture();
+
+    media_scene_reset();
+    ui_invalidate();
+    Frame* fresh2 = frame_capture();
+
+    int diff2 = frame_diff(back, fresh2);
+    expect(diff2 == 0, "the slid-back view differs from a full recomposite in %d pixels",
+           diff2);
+
+    frame_free(back);
+    frame_free(fresh2);
+    config_set("control-bar-visibility", "video+animation");
+    test_close_scene(f);
+}
+
+/* -------------- T6.37 a pan past the world margin recomposites the scene */
+
+static void t6_37_pan_past_the_world_margin(void)
+{
+    Frame* f = test_scene("media100x50.ppm", 640, 480);
+    transform_set_mode(ZOOM_HUNDRED);
+    ui_invalidate();
+
+    /* Four steps of 100 px: the last viewport no longer fits inside the world,
+       so that composite starts from scratch. */
+    for (int i = 0; i < 4; ++i) {
+        transform_pan(100, 0);
+        ui_invalidate();
+    }
+    Frame* stepped = frame_capture();
+
+    media_scene_reset();
+    ui_invalidate();
+    Frame* fresh = frame_capture();
+
+    int diff = frame_diff(stepped, fresh);
+    expect(diff == 0, "after panning past the margin the picture differs in %d pixels",
+           diff);
+
+    frame_free(stepped);
+    frame_free(fresh);
+    test_close_scene(f);
+}
+
+/* -------------- T6.38 an alpha media keeps the tiles client-anchored */
+
+static void t6_38_alpha_pan_keeps_the_tiles_anchored(void)
+{
+    Frame* f = test_scene("alpha8.png", 640, 480);   /* per-pixel alpha, checkerboard bg */
+    transform_set_mode(ZOOM_HUNDRED);
+    ui_invalidate();
+
+    transform_pan(13, 9);
+    ui_invalidate();
+    Frame* slid = frame_capture();
+
+    media_scene_reset();
+    ui_invalidate();
+    Frame* fresh = frame_capture();
+
+    int diff = frame_diff(slid, fresh);
+    expect(diff == 0, "the panned alpha view differs from a full recomposite in %d pixels",
+           diff);
+
+    /* The tiles are anchored to the client origin, so a pixel of the media rect
+       still sits on the tile its screen position belongs to. */
+    MediaBg bg;
+    bg.mode = MEDIA_BG_CHECKERBOARD;
+    bg.rgb[0] = config()->media_bg[0];
+    bg.rgb[1] = config()->media_bg[1];
+    bg.rgb[2] = config()->media_bg[2];
+    bg.tile = dpi_scale(config()->checker_tile, window_dpi());
+
+    MediaRect view = test_display_rect();
+    int x = view.x0 + 3, y = view.y0 + 3;   /* inside the media rect */
+    unsigned char back[3];
+    ref_bg(&bg, x, y, back);
+
+    int r, g, b, a;
+    expect(frame_px(slid, x, y, &r, &g, &b, &a), "the checked pixel is outside the frame");
+    int er, eg, eb;
+    {
+        int sr, sg, sb, sa;
+        fixture_expected_pixel(4, x - view.x0, y - view.y0, &sr, &sg, &sb, &sa);
+        sa = (int)fixture_alpha_at(4, x - view.x0, y - view.y0);
+        er = blend_ref(sr, sa, back[0]);
+        eg = blend_ref(sg, sa, back[1]);
+        eb = blend_ref(sb, sa, back[2]);
+    }
+    expect(r == er && g == eg && b == eb,
+           "the tile at (%d,%d) blends to (%d,%d,%d), the composite gives (%d,%d,%d)",
+           x, y, er, eg, eb, r, g, b);
+
+    frame_free(slid);
+    frame_free(fresh);
+    test_close_scene(f);
+}
+
 const Test phase6_render_tests[] = {
     { "T6.8", "nearest upscale duplicates the source pixels", t6_8_upscale_nearest },
     { "T6.9", "linear upscale interpolates exactly", t6_9_upscale_linear },
@@ -804,5 +965,11 @@ const Test phase6_render_tests[] = {
     { "T6.32", "a client area with no media drops the outstanding refinement", t6_32_empty_area_cancels_refinement },
     { "T6.33", "a shrink clips the outstanding refinement rows", t6_33_refine_clipped_to_the_buffer },
     { "T6.35", "the composite blends media and background in one pass", t6_35_composite_blend_matches_the_formula },
+    { "T6.36", "a pan inside the world margin reuses the composited scene",
+      t6_36_pan_reuses_the_composited_scene },
+    { "T6.37", "a pan past the world margin recomposites the scene",
+      t6_37_pan_past_the_world_margin },
+    { "T6.38", "a panned alpha media keeps the tiles anchored to the client",
+      t6_38_alpha_pan_keeps_the_tiles_anchored },
     { NULL, NULL, NULL },   /* end of table */
 };

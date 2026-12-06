@@ -138,9 +138,10 @@ point itself is the assertion.
 
 ## Frame capture
 
-`render.c` keeps one off-screen top-down 32-bit DIB sized to the client area: the
-scene. `render_stage()` fills it (control-bar band, media area, status text);
-`render_commit()` copies it to the window with one `BitBlt`.
+`render.c` keeps one off-screen top-down 32-bit BGRA DIB — the world: the client
+area plus 256 device px of slack on each side — with a client-sized viewport inside
+it: the scene. `render_stage()` fills the viewport (control-bar band, media area,
+status text); `render_commit()` copies it to the window with one `BitBlt`.
 `ui_invalidate()` is the only redraw entry point (stage + commit + control
 repaint). See `doc/rendering.md`.
 

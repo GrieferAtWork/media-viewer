@@ -41,30 +41,39 @@
 
 ## The composite buffer
 
-`render.c` keeps one top-down 32-bit BGRA DIB, the size of the client area: the
-scene.
+`render.c` keeps one top-down 32-bit BGRA DIB, the **world**: the client area plus
+`PAN_MARGIN` (256) device pixels of slack on every side. A **viewport** exactly
+the size of the client area sits inside it at `g_view_x`/`g_view_y`; that viewport
+is the scene.
 
 ```
 render_stage()   bar band -> media area (display background around the media rect,
                  media composited over the media background inside it) -> status text
-render_commit()  one BitBlt of that DIB to the window
+render_commit()  one BitBlt of the viewport to the window
 render_refine()  finish a linear downsample row by row, then commit
 ui_invalidate()  render_resize(if needed) + render_stage + render_commit + render_refine + ui_bar_repaint
 ```
 
-Every buffer pixel is written once per stage: the band takes the bar colour,
+Every viewport pixel is written once per stage: the band takes the bar colour,
 `media_composite()` paints everything above it (`doc/media.md`), and the status
 text overwrites the band. Nothing is painted under the media - the blend of media
 and media background happens in the same write.
+
+A pan that only shifts the view slides the viewport inside the world instead of
+repainting the whole client area: the media rect keeps its world position and only
+the region the previous viewport does not already hold is painted — the rows and
+columns it never covered, plus the rows the viewport-bottom-anchored band moves
+across (`doc/media.md`). The viewport is re-centred whenever a composite starts from
+scratch, and a pan that would push it past the margin is one full composite.
 
 The UI message loop calls `render_refine()` after every dispatched message, so an
 interrupted pass is never left unfinished.
 
 The window's pixels change only inside `render_commit()`, so a half-composed
-frame is never observable. The buffer is heap-allocated per client size
+frame is never observable. The world is heap-allocated per client size
 (`render_resize()` destroys and recreates it); there is no maximum size, and a
-client area of 0 (minimised) leaves the last usable buffer in place. If the
-allocation fails, `g_pending` is cleared so nothing can be committed. A status
+client area of 0 (minimised) leaves the last usable buffer in place. `render_buffer_size()`
+reports the viewport, i.e. the client area. If the allocation fails, `g_pending` is cleared so nothing can be committed. A status
 text that cannot be converted to wide characters is dropped and reported through
 `util_set_error()`; the rest of the scene is still composited and published, so
 the window never freezes on the previous frame.

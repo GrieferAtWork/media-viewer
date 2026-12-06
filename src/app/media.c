@@ -57,6 +57,33 @@ static bool      g_preview  = false;    /* on-screen pixels came from a preview 
 static int       g_rect_x0 = 0, g_rect_y0 = 0;
 static int       g_rect_x1 = 0, g_rect_y1 = 0;
 
+static long long g_content_gen = 0;      /* bumped whenever g_item's pixels change */
+
+/* --------------------------------------------------------------------------
+    The composited scene, so a slide of the view can reuse it.
+
+    The composite buffer is a world DIB (render.c) and the client area is a
+    viewport into it. A view that only moves the media rect by whole device
+    pixels is a rigid shift of what is already composited: the viewport slides
+    inside the world and only the newly exposed strips are painted. The scene is
+    reusable while the pixels, the displayed size, the kernel, the window, the
+    media background and the bar colour all stay the same.
+    -------------------------------------------------------------------------- */
+
+static bool            g_scene_valid = false;
+static const unsigned char* g_scene_px  = NULL;
+static long long       g_scene_gen   = 0;
+static int             g_scene_dw = 0, g_scene_dh = 0;
+static int             g_scene_w = 0, g_scene_h = 0, g_scene_bottom = 0;
+static int             g_scene_bg_mode = 0, g_scene_tile = 0;
+static unsigned char   g_scene_bg[3], g_scene_bar[3];
+static long long         g_scene_anchor_x = 0, g_scene_anchor_y = 0;
+
+void media_scene_reset(void)
+{
+    g_scene_valid = false;
+}
+
 static HWND      g_open_btn = NULL;
 
 /* --------------------------------------------------------------------------
@@ -212,6 +239,7 @@ static void refine_clear(void);
 
 void media_clear(void)
 {
+    ++g_content_gen;
     image_free(&g_item);
     error_clear(&g_error);
     error_clear(&g_path);
@@ -455,7 +483,7 @@ static int wrap_lines(const wchar_t* wide, int len, HDC dc, int max_width, TextL
     return n;
 }
 
-static void draw_error_view(HDC dc, int area_w, int area_h)
+static void draw_error_view(HDC dc, int area_w, int area_h, int ox, int oy)
 {
     const Config* c = config();
     int dpi  = (int)window_dpi();
@@ -504,13 +532,13 @@ static void draw_error_view(HDC dc, int area_w, int area_h)
 
     /* Text and the button never leave the media area. */
     SelectClipRgn(dc, NULL);
-    IntersectClipRect(dc, 0, 0, area_w, area_h);
+    IntersectClipRect(dc, ox, oy, ox + area_w, oy + area_h);
 
     for (int i = 0; i < line_count; ++i) {
         int ext = text_width(dc, wide, lines[i].start, lines[i].end);
         int x = (area_w - ext) / 2;
         if (x < 0) x = 0;
-        TextOutW(dc, x, block_top + i * (line_h + gap), wide + lines[i].start,
+        TextOutW(dc, ox + x, oy + block_top + i * (line_h + gap), wide + lines[i].start,
                  lines[i].end - lines[i].start);
     }
 
@@ -546,7 +574,7 @@ static bool overlay_wanted(void)
     return true;
 }
 
-static void draw_loading_overlay(HDC dc, int area_w, int area_h)
+static void draw_loading_overlay(HDC dc, int area_w, int area_h, int ox, int oy)
 {
     const Config* c = config();
     static const wchar_t text[] = L"Loading...";
@@ -560,8 +588,8 @@ static void draw_loading_overlay(HDC dc, int area_w, int area_h)
     GetTextExtentPoint32W(dc, text, len, &ext);
 
     SelectClipRgn(dc, NULL);
-    IntersectClipRect(dc, 0, 0, area_w, area_h);
-    TextOutW(dc, (area_w - ext.cx) / 2, (area_h - ext.cy) / 2, text, len);
+    IntersectClipRect(dc, ox, oy, ox + area_w, oy + area_h);
+    TextOutW(dc, ox + (area_w - ext.cx) / 2, oy + (area_h - ext.cy) / 2, text, len);
     SelectClipRgn(dc, NULL);
 }
 
@@ -595,18 +623,19 @@ bool media_refine_range(int* x0, int* y0, int* x1, int* y1)
     return g_refine_next < g_refine_y1 && g_refine_x1 > g_refine_x0;
 }
 
-/* Draws row y of the job into `bits`. Returns the number of cells sampled: a
-   cell the previous view already computed is copied, not recalculated. */
-int media_refine_row(int y, unsigned char* bits, int bits_w)
+/* Draws row y of the job into `bits` (stride `stride`, the visible row is
+   row_w wide). Returns the number of cells sampled: a cell the previous view
+   already computed is copied, not recalculated. */
+int media_refine_row(int y, unsigned char* bits, int stride, int row_w)
 {
-    if (!g_refine_pending || !bits || bits_w <= 0) return 0;
+    if (!g_refine_pending || !bits || row_w <= 0) return 0;
     if (y < g_refine_next || y >= g_refine_y1) return 0;
     g_refine_next = y + 1;
 
     /* A resize may have made the buffer narrower than the queued row: the
        extra columns are skipped. */
     int x0 = g_refine_x0;
-    int x1 = g_refine_x1 > bits_w ? bits_w : g_refine_x1;
+    int x1 = g_refine_x1 > row_w ? row_w : g_refine_x1;
     if (x1 <= x0) return 0;
 
     int dy  = y - g_refine_view.y0;
@@ -615,7 +644,7 @@ int media_refine_row(int y, unsigned char* bits, int bits_w)
 
     if (!g_cells.cells) {                   /* no grid: averages straight to bits */
         scale_composite_row(&g_item, g_refine_view.dw, g_refine_view.dh,
-                            KERNEL_LINEAR, bits, bits_w,
+                            KERNEL_LINEAR, bits, stride,
                             g_refine_view.x0, g_refine_view.y0,
                             y, x0, x1, &g_refine_bg);
         return dx1 - dx0;
@@ -625,38 +654,131 @@ int media_refine_row(int y, unsigned char* bits, int bits_w)
                                   &g_cells, dy, dx0, dx1);
     if (sampled)
         scale_blend_cells(cell_at(dx0, dy), dx1 - dx0,
-                          bits, bits_w, x0, y, &g_refine_bg);
+                          bits, stride, x0, y, &g_refine_bg);
     return sampled;
 }
 
 /* The display background everywhere in the media area except the media rect.
    The rect itself is composited in one pass, so nothing is painted under it. */
-static void paint_area_background(unsigned char* dst, int area_w, int area_h,
+static void paint_area_background(unsigned char* dst, int stride, int area_w, int area_h,
                                   int rect_x0, int rect_y0,
                                   int rect_x1, int rect_y1, const Config* c)
 {
     unsigned char r = c->display_bg[0], g = c->display_bg[1], b = c->display_bg[2];
 
+    /* An empty rect (the media slid off the area) means the whole area is
+       display background. */
     if (rect_x1 <= rect_x0 || rect_y1 <= rect_y0) {
-        fill_bgra(dst, area_w * area_h, r, g, b, 255);
+        for (int y = 0; y < area_h; ++y)
+            fill_bgra(dst + (size_t)y * (size_t)stride * 4, area_w, r, g, b, 255);
         return;
     }
 
-    if (rect_y0 > 0)
-        fill_bgra(dst, rect_y0 * area_w, r, g, b, 255);
-    if (rect_y1 < area_h)
-        fill_bgra(dst + (size_t)rect_y1 * (size_t)area_w * 4,
-                  (area_h - rect_y1) * area_w, r, g, b, 255);
-
-    for (int y = rect_y0; y < rect_y1; ++y) {
-        unsigned char* row = dst + (size_t)y * (size_t)area_w * 4;
+    for (int y = 0; y < area_h; ++y) {
+        unsigned char* row = dst + (size_t)y * (size_t)stride * 4;
+        if (y < rect_y0 || y >= rect_y1) {
+            fill_bgra(row, area_w, r, g, b, 255);
+            continue;
+        }
         if (rect_x0 > 0) fill_bgra(row, rect_x0, r, g, b, 255);
         if (rect_x1 < area_w)
             fill_bgra(row + (size_t)rect_x1 * 4, area_w - rect_x1, r, g, b, 255);
     }
 }
 
-bool media_composite(HDC dc, unsigned char* dst, int client_w, int media_bottom)
+/* The control-bar band: rows [media_bottom, client_h) of the viewport. */
+static void paint_band(unsigned char* dst, int stride, int client_w,
+                       int media_bottom, int client_h, const Config* c)
+{
+    for (int y = media_bottom; y < client_h; ++y)
+        fill_bgra(dst + (size_t)y * (size_t)stride * 4, client_w,
+                  c->bar_bg[0], c->bar_bg[1], c->bar_bg[2], 255);
+}
+
+/* One horizontal run [x0,x1) of viewport row y: bar colour below the media
+   area, display background beside the media rect, media pixels inside it. */
+static void paint_span(unsigned char* dst, int stride, int y, int x0, int x1,
+                       int media_bottom, const Config* c, const Image* im,
+                       const MediaRect* view, ScaleKernel kernel,
+                       const MediaBg* bg, int rx0, int ry0, int rx1, int ry1)
+{
+    if (x1 <= x0) return;
+    unsigned char* row = dst + (size_t)y * (size_t)stride * 4;
+
+    if (y >= media_bottom) {
+        fill_bgra(row + (size_t)x0 * 4, x1 - x0,
+                  c->bar_bg[0], c->bar_bg[1], c->bar_bg[2], 255);
+        return;
+    }
+    if (y < ry0 || y >= ry1 || rx1 <= rx0) {
+        fill_bgra(row + (size_t)x0 * 4, x1 - x0,
+                  c->display_bg[0], c->display_bg[1], c->display_bg[2], 255);
+        return;
+    }
+
+    int a = x0 > rx0 ? x0 : rx0;
+    int b = x1 < rx1 ? x1 : rx1;
+    if (a > x0)
+        fill_bgra(row + (size_t)x0 * 4, a - x0,
+                  c->display_bg[0], c->display_bg[1], c->display_bg[2], 255);
+    if (b > a)
+        scale_composite_row(im, view->dw, view->dh, kernel, dst, stride,
+                            view->x0, view->y0, y, a, b, bg);
+    if (b < x1)
+        fill_bgra(row + (size_t)b * 4, x1 - b,
+                  c->display_bg[0], c->display_bg[1], c->display_bg[2], 255);
+}
+
+/* Paints the part of the new viewport the slid viewport does not already hold:
+   the rows outside the old viewport, the columns of the rows it shares, and the
+   rows the control band has moved out from under. */
+static void paint_exposed(unsigned char* dst, int stride, int client_w, int client_h,
+                          int media_bottom, int dx, int dy, const Config* c,
+                          const Image* im, const MediaRect* view, ScaleKernel kernel,
+                          const MediaBg* bg, int rx0, int ry0, int rx1, int ry1)
+{
+    int oy0 = dy > 0 ? dy : 0;
+    int oy1 = dy + client_h < client_h ? dy + client_h : client_h;
+
+    for (int y = 0; y < client_h; ++y) {
+        int x0 = 0, x1 = client_w;
+
+        /* World row ny+y was viewport row y - dy in the previous composite. */
+        bool band_moved = (y >= media_bottom) != (y - dy >= media_bottom);
+
+        if (!band_moved && y >= oy0 && y < oy1) {
+            if (dx > 0)      x1 = dx < client_w ? dx : client_w;
+            else if (dx < 0) { x0 = dx + client_w; if (x0 < 0) x0 = 0; }
+            else continue;                 /* nothing moved: nothing to paint */
+        }
+        paint_span(dst, stride, y, x0, x1, media_bottom, c, im, view, kernel,
+                   bg, rx0, ry0, rx1, ry1);
+    }
+}
+
+/* Everything but the media rect's position is unchanged between the composited
+   scene and this view. An alpha-carrying item over a checkerboard is the
+   exception: the tiles are anchored to the client origin, so a slid viewport
+   would move them with the media. */
+static bool scene_matches(const MediaRect* view, const Image* im, const MediaBg* bg,
+                          const Config* c, bool refine, bool loading,
+                          int client_w, int client_h, int media_bottom)
+{
+    if (!g_scene_valid || refine || loading) return false;
+    if (g_scene_px != im->bgra || g_scene_gen != g_content_gen) return false;
+    if (g_scene_dw != view->dw || g_scene_dh != view->dh) return false;
+    if (g_scene_w != client_w || g_scene_h != client_h || g_scene_bottom != media_bottom)
+        return false;
+    if (g_scene_bg_mode != bg->mode || g_scene_tile != bg->tile) return false;
+    if (memcmp(g_scene_bg, bg->rgb, 3) != 0 || memcmp(g_scene_bar, c->bar_bg, 3) != 0)
+        return false;
+    if (im->has_alpha && bg->mode != MEDIA_BG_SOLID) return false;
+    return true;
+}
+
+bool media_composite(HDC dc, unsigned char* dst, int world_w, int world_h,
+                     int* view_x, int* view_y, int client_w, int client_h,
+                     int media_bottom)
 {
     /* The refinement belongs to the view being composited. A client with no
        media area (a window no taller than the control band) paints nothing and
@@ -664,44 +786,122 @@ bool media_composite(HDC dc, unsigned char* dst, int client_w, int media_bottom)
        no longer has those rows. */
     refine_clear();
 
-    if (!dc || !dst || client_w <= 0 || media_bottom <= 0) return false;
-    int area_h = media_bottom;
-    bool loading = overlay_wanted();
+    if (!dc || !dst || client_w <= 0 || client_h <= 0 ||
+        world_w < client_w || world_h < client_h) return false;
+    if (media_bottom < 0) media_bottom = 0;
+
     const Config* c = config();
+    bool loading = overlay_wanted();
+    int area_h = media_bottom;
 
-    if (media_has_pixels()) {
-        const Image* im = &g_item;
-        MediaRect view;
+    if (!media_has_pixels()) {
+        int vx = (world_w - client_w) / 2;
+        int vy = (world_h - client_h) / 2;
+        *view_x = vx; *view_y = vy;
+        unsigned char* vb = dst + (size_t)vy * (size_t)world_w * 4 + (size_t)vx * 4;
 
-        transform_note_media(im->w, im->h);
-        transform_note_area(client_w, media_bottom);
-        transform_rect(&view);
+        paint_band(vb, world_w, client_w, media_bottom, client_h, c);
+        paint_area_background(vb, world_w, client_w, area_h, 0, 0, 0, 0, c);
 
-        int x0 = view.x0 > 0 ? view.x0 : 0;
-        int y0 = view.y0 > 0 ? view.y0 : 0;
-        int x1 = view.x1 < client_w ? view.x1 : client_w;
-        int y1 = view.y1 < media_bottom ? view.y1 : media_bottom;
+        if (loading) {
+            /* No pixels yet: the overlay covers the media area. */
+            draw_loading_overlay(dc, client_w, area_h, vx, vy);
+            g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
+            hide_open_button();
+            return true;
+        }
 
-        paint_area_background(dst, client_w, area_h, x0, y0, x1, y1, c);
+        if (media_error_text()[0]) {
+            draw_error_view(dc, client_w, area_h, vx, vy);
+            g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
+            return true;
+        }
 
-        if (x1 > x0 && y1 > y0) {
-            MediaBg bg;
-            bg.mode = c->media_bg_mode;
-            bg.rgb[0] = c->media_bg[0];
-            bg.rgb[1] = c->media_bg[1];
-            bg.rgb[2] = c->media_bg[2];
-            bg.tile = dpi_scale(c->checker_tile, window_dpi());
+        hide_open_button();
+        return false;
+    }
 
-            ScaleKernel kernel = scale_method_for(c, media_kind() == KIND_VIDEO,
+    const Image* im = &g_item;
+    MediaRect view;
+
+    transform_note_media(im->w, im->h);
+    transform_note_area(client_w, media_bottom);
+    transform_rect(&view);
+
+    int x0 = view.x0 > 0 ? view.x0 : 0;
+    int y0 = view.y0 > 0 ? view.y0 : 0;
+    int x1 = view.x1 < client_w ? view.x1 : client_w;
+    int y1 = view.y1 < media_bottom ? view.y1 : media_bottom;
+
+    MediaBg bg;
+    bg.mode = c->media_bg_mode;
+    bg.rgb[0] = c->media_bg[0];
+    bg.rgb[1] = c->media_bg[1];
+    bg.rgb[2] = c->media_bg[2];
+    bg.tile = dpi_scale(c->checker_tile, window_dpi());
+
+    ScaleKernel kernel = scale_method_for(c, media_kind() == KIND_VIDEO,
                                          im->w, im->h, view.dw, view.dh);
 
-            /* Averaging source pixels is the only step slow enough to be worth
-               painting the nearest sample now and the exact average afterwards.
-               The cell grid is never bigger than the media it came from. */
-            bool refine = kernel == KERNEL_LINEAR && (view.dw < im->w || view.dh < im->h) &&
-                          (long long)view.dw * (long long)view.dh <=
-                          (long long)im->w * (long long)im->h;
+    /* Averaging source pixels is the only step slow enough to be worth painting
+       the nearest sample now and the exact average afterwards. The cell grid is
+       never bigger than the media it came from. */
+    bool refine = kernel == KERNEL_LINEAR && (view.dw < im->w || view.dh < im->h) &&
+                  (long long)view.dw * (long long)view.dh <=
+                  (long long)im->w * (long long)im->h;
 
+    /* The viewport slides inside the world buffer while the media rect keeps its
+       world position, so a pure shift of the view needs no recompositing over the
+       part of the scene already drawn. */
+    int vx = *view_x, vy = *view_y;
+    int shx = 0, shy = 0;
+    bool slid = false;
+    if (scene_matches(&view, im, &bg, c, refine, loading, client_w, client_h, media_bottom)) {
+        long long nx = g_scene_anchor_x - (long long)view.x0;
+        long long ny = g_scene_anchor_y - (long long)view.y0;
+        if (nx >= 0 && nx + client_w <= world_w &&
+            ny >= 0 && ny + client_h <= world_h) {
+            shx = vx - (int)nx;
+            shy = vy - (int)ny;
+            vx  = (int)nx;
+            vy  = (int)ny;
+            slid = true;
+        }
+    }
+    if (!slid) {
+        vx = (world_w - client_w) / 2;
+        vy = (world_h - client_h) / 2;
+    }
+    *view_x = vx;
+    *view_y = vy;
+
+    g_scene_valid   = true;
+    g_scene_px      = im->bgra;
+    g_scene_gen     = g_content_gen;
+    g_scene_dw      = view.dw;
+    g_scene_dh      = view.dh;
+    g_scene_w       = client_w;
+    g_scene_h       = client_h;
+    g_scene_bottom  = media_bottom;
+    g_scene_bg_mode = bg.mode;
+    g_scene_tile    = bg.tile;
+    memcpy(g_scene_bg, bg.rgb, 3);
+    memcpy(g_scene_bar, c->bar_bg, 3);
+    g_scene_anchor_x = (long long)view.x0 + vx;
+    g_scene_anchor_y = (long long)view.y0 + vy;
+
+    unsigned char* vb = dst + (size_t)vy * (size_t)world_w * 4 + (size_t)vx * 4;
+
+    if (slid) {
+        /* paint_exposed walks every viewport row: the shifted control band is
+           part of the region it repaints. */
+        paint_exposed(vb, world_w, client_w, client_h, media_bottom, shx, shy,
+                      c, im, &view, kernel, &bg, x0, y0, x1, y1);
+    } else {
+        paint_band(vb, world_w, client_w, media_bottom, client_h, c);
+        paint_area_background(vb, world_w, client_w, area_h, x0, y0, x1, y1, c);
+
+        if (x1 > x0 && y1 > y0) {
             long long zn, zd;
             transform_zoom_rational(&zn, &zd);
 
@@ -714,11 +914,11 @@ bool media_composite(HDC dc, unsigned char* dst, int client_w, int media_bottom)
                     int dy = y - view.y0;
                     scale_grid_nearest(im, view.dw, view.dh, &g_cells, dy, dx0, dx1);
                     scale_blend_cells(cell_at(dx0, dy), dx1 - dx0,
-                                      dst, client_w, x0, y, &bg);
+                                      vb, world_w, x0, y, &bg);
                 }
             } else {
                 scale_composite(im, view.dw, view.dh, refine ? KERNEL_NEAREST : kernel,
-                                dst, client_w, view.x0, view.y0, x0, y0, x1, y1, &bg);
+                                vb, world_w, view.x0, view.y0, x0, y0, x1, y1, &bg);
             }
 
             if (refine) {
@@ -729,40 +929,20 @@ bool media_composite(HDC dc, unsigned char* dst, int client_w, int media_bottom)
                 g_refine_next    = y0;
                 g_refine_pending = true;
             }
-
-            g_rect_x0 = x0; g_rect_y0 = y0;
-            g_rect_x1 = x1; g_rect_y1 = y1;
-        } else {
-            g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
         }
-
-        if (loading) draw_loading_overlay(dc, client_w, area_h);
-
-        hide_open_button();
-        return true;
     }
 
-    /* No media pixels: the whole area is display background, with the overlay
-       or the error text drawn on top of it. */
-    fill_bgra(dst, client_w * area_h, c->display_bg[0], c->display_bg[1],
-              c->display_bg[2], 255);
-
-    if (loading) {
-        /* No pixels yet: the overlay covers the media area. */
-        draw_loading_overlay(dc, client_w, area_h);
+    if (x1 > x0 && y1 > y0) {
+        g_rect_x0 = x0; g_rect_y0 = y0;
+        g_rect_x1 = x1; g_rect_y1 = y1;
+    } else {
         g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
-        hide_open_button();
-        return true;
     }
 
-    if (media_error_text()[0]) {
-        draw_error_view(dc, client_w, area_h);
-        g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
-        return true;
-    }
+    if (loading) draw_loading_overlay(dc, client_w, area_h, vx, vy);
 
     hide_open_button();
-    return false;
+    return true;
 }
 
 void media_shutdown(void)

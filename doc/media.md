@@ -96,15 +96,26 @@ different file. The return value is true only when pixels exist.
 
 ## Composite
 
-`media_composite(dc, dst, client_w, media_bottom)` is called by `render_stage()`
-for the area above the control-bar band.
+`media_composite(dc, dst, world_w, world_h, &view_x, &view_y, client_w, client_h,
+media_bottom)` is called by `render_stage()`. `dst` is the world buffer
+(`doc/rendering.md`); the function chooses where the client-sized viewport sits in
+it and reports that origin through `view_x`/`view_y`.
 
 **Pixels:** the view model (`doc/transform.md`) is asked for the media rect in the
-area, the rect is clipped to it, and the area is painted in one pass: the display
-background everywhere outside the rect, media sampled over the media background
-inside it (`doc/scale.md`), BGRA, one write per buffer pixel. `g_rect_*` records
-the visible rect, or all-zero when nothing of the image fits. The Open Externally
-control is hidden.
+area, the rect is clipped to it, and the viewport is painted in one pass: the
+display background everywhere outside the rect, media sampled over the media
+background inside it (`doc/scale.md`), BGRA, one write per buffer pixel. `g_rect_*`
+records the visible rect, or all-zero when nothing of the image fits. The Open
+Externally control is hidden.
+
+**Sliding the viewport:** the media rect keeps its position in the world buffer, so
+a pure pan moves only the viewport. When the last composite is still valid - same
+pixels, same `dw x dh`, same client size and band, same media background and bar
+colour, nothing queued for refinement - and the new viewport still fits in the
+world, only the region the old viewport does not already hold is painted: the rows
+and columns it never covered, and the rows its bottom-anchored band moved across.
+An item that carries alpha over a checkerboard never slides: the tiles are anchored
+to the client origin, so the media background would move with the media.
 
 When the config kernel is a **linear downsample**, the composite fills a cached
 grid of destination cells with nearest samples and leaves the exact averages to

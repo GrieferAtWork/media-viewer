@@ -16,6 +16,7 @@
 #include "../clock.h"
 #include "../stubs.h"
 #include "../util.h"
+#include "../image.h"
 
 /* ------------------------------------------------------------- helpers */
 
