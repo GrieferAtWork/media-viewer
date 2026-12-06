@@ -388,11 +388,9 @@ static void publish_cached_preview(LoaderThread* loader, LoaderWorker* worker,
 
     MediaStage s;
     memset(&s, 0, sizeof(s));
-    image_init(&s.pixels);
     s.is_thumbnail = true;
     s.path         = heap_strdup(loader->_path);
     s.pixels       = thumb;      /* the stage owns the buffer from here on */
-    image_init(&thumb);
     s.format       = format;
     s.kind         = kind;
     s.info         = info;

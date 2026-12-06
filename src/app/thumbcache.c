@@ -119,12 +119,8 @@ bool thumbcache_lookup(const char* path, bool* sta, Image* out)
     WTS_ALPHATYPE alpha = WTSAT_UNKNOWN;
     bool got = false;
 
-    perf_span(cache_span);
     HRESULT hr = IThumbnailCache_GetThumbnail(cache, item, THUMBCACHE_REQUEST_SIZE,
                                              WTS_INCACHEONLY, &shared, NULL, NULL);
-    perf_span_end(cache_span, "thumbnail cache for \"%s\": hr 0x%08lx",
-                  path, (unsigned long)hr);
-
     if (hr == S_OK && shared &&
         SUCCEEDED(ISharedBitmap_GetSharedBitmap(shared, &hbm)) && hbm) {
         ISharedBitmap_GetFormat(shared, &alpha);

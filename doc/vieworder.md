@@ -97,7 +97,15 @@ folder with no path. `vo_explorer_select(window, file)` re-resolves that window
 through `IShellWindows` and selects the file with
 `IShellView::SelectItem(item, SVSI_SELECT | SVSI_FOCUSED | SVSI_DESELECTOTHERS)`
 - the last flag drops whatever the view had selected before - then brings the
-window to the front. Both routes hand the item to `select_item`, which clones the
+window to the front. Every item selection goes through `select_item(view, window,
+item)`, which calls `restore_if_minimized(window)` before `SelectItem`: a
+minimized view is not scrolled by `SVSI_ENSUREVISIBLE`, so it has to be shown
+first. `restore_if_minimized(window)` reads `GetWindowPlacement` and calls
+`ShowWindow(window, SW_RESTORE)` when the show state is
+`SW_SHOWMINIMIZED`/`SW_SHOWMINNOACTIVE`, returning true only when the window is
+no longer minimized afterwards; the self-test reaches it through the seam
+`test_vo_explorer_restore(window)`. Both routes hand the item to
+`select_item`, which clones the
 PIDL first: it points into the target PIDL or into the locked CIDA, both of which
 are released immediately after. The child PIDL comes from one of two routes:
 

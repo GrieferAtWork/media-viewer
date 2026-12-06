@@ -31,7 +31,14 @@ bool vo_explorer_order(const char* initial_path, HWND foreground_window,
                        VoOriginSink origin, void* origin_ctx);
 
 /* Select `file` in the Explorer view `view_window` and bring it to the front.
-   false when that window is no longer a shell view. */
+   false when that window is no longer a shell view. The view is restored from a
+   minimized state before the item is selected. */
 bool vo_explorer_select(HWND view_window, const char* file);
+
+#ifndef WITHOUT_TESTS
+/* Restore a minimized `window`; false when it was not minimized or is no
+   longer a window. Seam for the restore select_item performs. */
+bool test_vo_explorer_restore(HWND window);
+#endif // !WITHOUT_TESTS
 
 #endif

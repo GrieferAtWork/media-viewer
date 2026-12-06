@@ -342,12 +342,35 @@ static bool context_of_window(IShellWindows* windows, HWND wanted, WinCtx* out)
     return false;
 }
 
-/* Select one item of a view. The PIDL is cloned first: both routes hand over a
-   pointer into a buffer this module releases right after the call.
-   SVSI_DESELECTOTHERS clears the previous selection. */
-static bool select_item(IShellView* view, PCUITEMID_CHILD item)
+/* Show `window` again when it is minimized: SetForegroundWindow does not
+   un-minimize it, and a minimized view does not scroll. false when the window
+   was not minimized or its placement cannot be read. */
+static bool restore_if_minimized(HWND window)
+{
+    if (!IsWindow(window)) return false;
+
+    WINDOWPLACEMENT place;
+    memset(&place, 0, sizeof(place));
+    place.length = sizeof(place);
+    if (!GetWindowPlacement(window, &place)) return false;
+    if (place.showCmd != SW_SHOWMINIMIZED && place.showCmd != SW_SHOWMINNOACTIVE)
+        return false;
+
+    ShowWindow(window, SW_RESTORE);
+    return GetWindowPlacement(window, &place) &&
+           place.showCmd != SW_SHOWMINIMIZED &&
+           place.showCmd != SW_SHOWMINNOACTIVE;
+}
+
+/* Select one item of the view of `window`. The window is restored from a
+   minimized state before the item is selected. The PIDL is cloned first: both
+   routes hand over a pointer into a buffer this module releases right after the
+   call. SVSI_DESELECTOTHERS clears the previous selection. */
+static bool select_item(IShellView* view, HWND window, PCUITEMID_CHILD item)
 {
     if (!item) return false;
+    restore_if_minimized(window);
+
     PIDLIST_RELATIVE rel = ILClone((PIDLIST_RELATIVE)item);
     if (!rel) return false;
 
@@ -361,7 +384,8 @@ static bool select_item(IShellView* view, PCUITEMID_CHILD item)
 
 /* Fast path: works when the target's parsed PIDL is a direct child of
    the folder the view is showing (normal filesystem folders). */
-static bool select_via_folder(IShellView* view, PCIDLIST_ABSOLUTE target)
+static bool select_via_folder(IShellView* view, HWND window,
+                              PCIDLIST_ABSOLUTE target)
 {
     PIDLIST_ABSOLUTE folder = NULL;
     bool got_folder = false;
@@ -388,13 +412,13 @@ static bool select_via_folder(IShellView* view, PCIDLIST_ABSOLUTE target)
 
     bool selected = false;
     PCUIDLIST_RELATIVE child = ILFindChild(folder, target);
-    if (child) selected = select_item(view, (PCUITEMID_CHILD)child);
+    if (child) selected = select_item(view, window, (PCUITEMID_CHILD)child);
     ILFree(folder);
     return selected;
 }
 
-static bool select_via_cida(IShellView* view, PCIDLIST_ABSOLUTE target,
-                            const char* target_path)
+static bool select_via_cida(IShellView* view, HWND window,
+                            PCIDLIST_ABSOLUTE target, const char* target_path)
 {
     STGMEDIUM medium;
     LPIDA cida;
@@ -409,13 +433,14 @@ static bool select_via_cida(IShellView* view, PCIDLIST_ABSOLUTE target,
         if (cida->aoffset[i] + 4 > bytes) break;
         PCUITEMID_CHILD child = (PCUITEMID_CHILD)cida_pidl(cida, i);
         if (item_is_target(folder, (PCIDLIST_ABSOLUTE)child, target, target_path))
-            selected = select_item(view, child);
+            selected = select_item(view, window, child);
     }
     free_cida(&medium, cida);
     return selected;
 }
 
-/* Select `file` in the view `view_window` and bring it to the front. The child
+/* Select `file` in the view `view_window` and bring it to the front; a
+   minimized view is restored before the item is selected. The child
    PIDL comes from the view's folder when the file is a direct child, otherwise
    from the view's own IDList array - the view is the one being asked. */
 bool vo_explorer_select(HWND view_window, const char* file)
@@ -452,8 +477,8 @@ bool vo_explorer_select(HWND view_window, const char* file)
     if (context_of_window(windows, view_window, &ctx)) {
         /* Try the cheap route first; it bails out in O(1) when the view's
            folder isn't the target's parent (e.g. search results). */
-        selected = select_via_folder(ctx.view, target);
-        if (!selected) selected = select_via_cida(ctx.view, target, target_path);
+        selected = select_via_folder(ctx.view, ctx.hwnd, target);
+        if (!selected) selected = select_via_cida(ctx.view, ctx.hwnd, target, target_path);
         if (selected) SetForegroundWindow(ctx.hwnd);
         release_context(&ctx);
     }
@@ -573,3 +598,11 @@ bool vo_explorer_order(const char* initial_path, HWND foreground_window,
     preloaded_dlls_release(&dlls);
     return found;
 }
+
+#ifndef WITHOUT_TESTS
+/* Self-test seam for the restore step select_item performs. */
+bool test_vo_explorer_restore(HWND window)
+{
+    return restore_if_minimized(window);
+}
+#endif // !WITHOUT_TESTS

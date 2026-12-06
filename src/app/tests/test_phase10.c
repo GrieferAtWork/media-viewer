@@ -12,6 +12,7 @@
 #include "../input.h"
 #include "../config.h"
 #include "../vieworder.h"
+#include "../vieworder_explorer.h"
 #include "../util.h"
 #include "../cli.h"
 #include "../stubs.h"
@@ -770,6 +771,34 @@ static void t10_20_two_orders_are_independent(Window* win)
     free(a); free(b);
 }
 
+/* --------------------------------------------------------------- T10.21 */
+
+/* "Show in Explorer" un-minimizes the view it came from. The probe is a plain
+   top-level window: the restore path only reads and changes its show state. */
+static void t10_21_restore_minimized_window(void)
+{
+    HWND probe = CreateWindowExW(0, L"BUTTON", L"restore-probe",
+                                 WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                                 0, 0, 64, 64, NULL, NULL, NULL, NULL);
+    expect(probe != NULL, "the probe window could not be created (error %lu)",
+           (unsigned long)GetLastError());
+    if (!probe) return;
+
+    ShowWindow(probe, SW_SHOWMINIMIZED);
+    expect(test_vo_explorer_restore(probe), "the minimized probe window was not restored");
+
+    WINDOWPLACEMENT place;
+    memset(&place, 0, sizeof(place));
+    place.length = sizeof(place);
+    expect(GetWindowPlacement(probe, &place) && place.showCmd == SW_SHOWNORMAL,
+           "the minimized probe window stayed minimized (show state %d)",
+           place.showCmd);
+
+    expect(!test_vo_explorer_restore(probe), "a window that was already shown counted as restored");
+
+    DestroyWindow(probe);
+}
+
 const Test phase10_tests[] = {
     UNIT_TEST("T10.1", "view-order pattern filters names",            t10_1_pattern_filter),
     INTEGRATION_TEST("T10.2", "the order grows entry by entry",              t10_2_lazy_growth),
@@ -792,5 +821,6 @@ const Test phase10_tests[] = {
     UNIT_TEST("T10.19","every description pattern is admitted by the filter",
                                                           t10_19_text_patterns_are_admitted_by_the_filter),
     INTEGRATION_TEST("T10.20","two orders are independent objects",          t10_20_two_orders_are_independent),
+    UNIT_TEST("T10.21","a minimized view is restored before it is shown",  t10_21_restore_minimized_window),
     TEST_TABLE_END
 };
