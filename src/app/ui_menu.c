@@ -48,6 +48,8 @@ const char* ui_menu_label(Command cmd)
         case CMD_PLAY_PAUSE:        return "Play / pause";
         case CMD_PREV_FRAME:        return "Previous frame";
         case CMD_NEXT_FRAME:        return "Next frame";
+        case CMD_SEEK_BACK:         return "Seek back";
+        case CMD_SEEK_FORWARD:      return "Seek forward";
         case CMD_VOLUME_UP:         return "Volume up";
         case CMD_VOLUME_DOWN:       return "Volume down";
         case CMD_VOLUME_MUTE:       return "Mute / unmute";
@@ -68,7 +70,9 @@ static bool menu_action_shown(const UIMenu* m, Command cmd)
     switch (cmd) {
         case CMD_PLAY_PAUSE:        return ui_bar_playable(window_bar(m->_owner_window));
         case CMD_PREV_FRAME:
-        case CMD_NEXT_FRAME: {
+        case CMD_NEXT_FRAME:
+        case CMD_SEEK_BACK:
+        case CMD_SEEK_FORWARD: {
             Media* item = render_media(window_render(m->_owner_window));
             return item && media_is_animated(item);
         }

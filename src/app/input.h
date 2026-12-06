@@ -47,6 +47,8 @@ typedef enum Command {
     CMD_PLAY_PAUSE,
     CMD_PREV_FRAME,          /* step one frame back  */
     CMD_NEXT_FRAME,          /* step one frame forward */
+    CMD_SEEK_BACK,           /* jump back seek-step-seconds */
+    CMD_SEEK_FORWARD,        /* jump forward seek-step-seconds */
     CMD_TIME_LABEL_MODE,     /* the label beside the seek bar: elapsed time or
                                 time left of the run */
 

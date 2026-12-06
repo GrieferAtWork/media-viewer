@@ -132,6 +132,21 @@ static bool g_separator_down = false;
 
 /* ------------------------------------------------------------- dispatch */
 
+/* A jump along the run of the media on screen: `direction` steps of
+   seek-step-seconds. A video is seeked in milliseconds; an animation's frame
+   that covers that time is picked. Playback is not touched. */
+static void seek_along_run(Anim* anim, Video* video, int direction)
+{
+    double seconds = config()->seek_step_seconds;
+    int step_ms = (int)(seconds * 1000.0 + 0.5);
+    if (step_ms <= 0) return;
+
+    int delta = direction * step_ms;
+
+    if (video) video_seek(video, video_position_ms(video) + delta);
+    else if (anim) anim_seek_ms(anim, anim_frame_offset_ms(anim) + delta);
+}
+
 void input_execute_command(Window* win, Command cmd)
 {
     if (cmd == CMD_NONE) return;
@@ -231,6 +246,8 @@ void input_execute_command(Window* win, Command cmd)
             if (anim)   anim_step(anim, 1);
             else if (video) video_step_frame(video, 1);
             break;
+        case CMD_SEEK_BACK:    seek_along_run(anim, video, -1); break;
+        case CMD_SEEK_FORWARD: seek_along_run(anim, video, 1);  break;
         case CMD_TIME_LABEL_MODE:
             ui_bar_toggle_time_mode(window_bar(win));
             break;

@@ -105,8 +105,9 @@ target past the end is addressed at the end; when no picture reaches it, the las
 decoded is queued with the target as its stamp. A failed seek marks the container
 exhausted; so does a stream that yields no picture at all. `video_step_frame` clears
 `_playing` - pausing the sink with it - and then seeks by one frame delay, clamped to
-0 and the duration. A seek of a paused item posts the frame nudge, so the picture it
-landed on is painted without a frame boundary.
+0 and the duration. The seek commands seek by `seek-step-seconds` from the current
+position and leave `_playing` as it is. A seek of a paused item posts the frame nudge,
+so the picture it landed on is painted without a frame boundary.
 
 `video_harvest` calls the run drained when the container is exhausted, no frames are
 queued, no PCM waits, the sink has no buffers left and `_play_ms` has reached

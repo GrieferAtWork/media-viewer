@@ -450,6 +450,23 @@ static void icon_next_frame(Glyph* g)
     g_rect(g, 12.0, 3.6, 1.8, 8.8, 0.5);
 }
 
+/* Two triangles pointing the way the run jumps: rewind and fast-forward. */
+static void icon_seek_back(Glyph* g)
+{
+    static const double a[] = { 2.6, 3.6, 2.6, 12.4, 8.2, 8.0 };
+    static const double b[] = { 8.2, 3.6, 8.2, 12.4, 13.8, 8.0 };
+    g_poly(g, a, 3);
+    g_poly(g, b, 3);
+}
+
+static void icon_seek_forward(Glyph* g)
+{
+    static const double a[] = { 2.2, 3.6, 2.2, 12.4, 7.8, 8.0 };
+    static const double b[] = { 7.8, 3.6, 7.8, 12.4, 13.4, 8.0 };
+    g_poly(g, a, 3);
+    g_poly(g, b, 3);
+}
+
 static void g_speaker(Glyph* g)
 {
     static const double s[] = {
@@ -640,6 +657,8 @@ static void build_pan(Glyph* g, int d)             { icon_pan(g, d); }
 static void build_playpause(Glyph* g, int d)       { (void)d; icon_play_pause(g); }
 static void build_prevframe(Glyph* g, int d)       { (void)d; icon_prev_frame(g); }
 static void build_nextframe(Glyph* g, int d)       { (void)d; icon_next_frame(g); }
+static void build_seekback(Glyph* g, int d)        { (void)d; icon_seek_back(g); }
+static void build_seekforward(Glyph* g, int d)     { (void)d; icon_seek_forward(g); }
 static void build_volup(Glyph* g, int d)           { (void)d; icon_volume_up(g); }
 static void build_voldown(Glyph* g, int d)         { (void)d; icon_volume_down(g); }
 static void build_volmute(Glyph* g, int d)         { (void)d; icon_volume_mute(g); }
@@ -675,6 +694,8 @@ static const IconDef ICONS[] = {
     { "cmd-play-pause",       "Play / pause",            0, NULL,           build_playpause},
     { "cmd-prev-frame",       "Previous frame",          0, NULL,           build_prevframe},
     { "cmd-next-frame",       "Next frame",              0, NULL,           build_nextframe},
+    { "cmd-seek-back",        "Seek back",               0, NULL,           build_seekback   },
+    { "cmd-seek-forward",     "Seek forward",            0, NULL,           build_seekforward},
     { "cmd-volume-up",        "Volume up",               0, NULL,           build_volup    },
     { "cmd-volume-down",      "Volume down",             0, NULL,           build_voldown  },
     { "cmd-volume-mute",      "Mute / unmute",           0, NULL,           build_volmute  },

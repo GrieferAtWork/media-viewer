@@ -52,6 +52,8 @@ void  anim_toggle(Anim* anim);                    // [lock]
 void  anim_tick(Anim* anim, int delta_ms);        // [lock] feed elapsed time to the pump
 void  anim_seek(Anim* anim, int index);           // [lock]
 void  anim_step(Anim* anim, int direction);       // [lock]
+void  anim_seek_ms(Anim* anim, int ms);           // [lock] the frame that plays at
+                                                   /* `ms` from the start of the run */
 
 /* The offset of the frame on screen from the first frame of the pass, in ms:
    the sum of the delays of the frames before it. A streamed run only holds the

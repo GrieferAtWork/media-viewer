@@ -107,6 +107,7 @@ typedef struct Config {
     ZoomMode default_zoom_animation;  /* likewise for a media with several frames     */
     ZoomMode default_zoom_video;      /* likewise for a video                         */
     double zoom_step;                 /* fraction of the zoom per +/-: 0.01..10 */
+    double seek_step_seconds;         /* seconds a seek command jumps: 0..3600 */
     bool autoplay;
     char* view_order_pattern;         /* [0..1] [owned] ';' separated wildcards */
     SplitLayout split_layout;

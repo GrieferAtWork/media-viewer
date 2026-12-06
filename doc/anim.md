@@ -105,6 +105,10 @@ frame's delay. `anim_total_ms(anim)` = sum of the delays of *every* frame: one p
 the run; a `FRAME_DELAY_FOREVER` delay counts as 0. Both feed the band's time label
 (`doc/rendering.md`).
 
+`anim_seek_ms(anim, ms)` jumps to the frame covering `ms`: the first frame whose
+accumulated delay reaches it. A time before 0 lands on frame 0, a time past the end
+on the last frame.
+
 ## Tests
 
 `src/app/tests/test_phase8_play.c`: frame counts, frame-boundary ticks and matching

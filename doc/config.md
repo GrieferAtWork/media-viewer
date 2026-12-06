@@ -84,6 +84,7 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `default-zoom-animation` | `auto-fit` | fit, fill, 100, auto-fit | reject |
 | `default-zoom-video` | `fit` | fit, fill, 100, auto-fit | reject |
 | `zoom-step` | 0.1 | 0.01..10 | clamp |
+| `seek-step-seconds` | 10 | 0..3600 | clamp |
 | `autoplay` | true | bool | reject |
 | `view-order-pattern` | `*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.ico;*.txt;*.md;*.mp4;*.mov;*.m4v;*.3gp;*.3g2;*.mkv;*.mk3d;*.webm;*.avi;*.flv;*.asf;*.wmv;*.mpg;*.mpeg;*.m2v;*.vob;*.ts;*.mts;*.m2ts;*.ogv;*.webp` | wildcard list | reject |
 | `split-layout` | `left-right` | left-right, right-left, top-bottom, bottom-top, none | reject |
@@ -107,7 +108,7 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `reopen-after-restart` | true | bool | reject |
 | `touchpad-enabled` | true | bool | reject |
 | `touchpad-scale-x` / `touchpad-scale-y` | 1500 / 1500 | 0.0..100000.0 | clamp |
-| `bind-*` (29 keys) | see "Bindings" | trigger lists | reject |
+| `bind-*` (31 keys) | see "Bindings" | trigger lists | reject |
 
 Sizes are logical (96 dpi) pixels; `dpi_scale()` converts them at use time.
 Touchpad scales are the exception: they are DPI-adjusted screen pixels that a full
@@ -126,6 +127,9 @@ view starts with — `config_default_zoom(kind, animated)` maps a media to one o
 applies it (`auto-fit` = Fit capped at 1/1, unreachable by the zoom cycle —
 `doc/transform.md`); `pan-invert` in `input.c` (keys move the media
 instead of steering the view; drags and pad gestures unaffected);
+`seek-step-seconds` in `input.c` (the size of a seek jump: a video is seeked by
+that many milliseconds, an animation lands on the frame covering that time, and a
+jump past either end of the run stops at that end);
 `reopen-after-restart` at session end (`WM_QUERYENDSESSION` writes the view-order
 to a seed file and registers the process with `RegisterApplicationRestart` —
 `doc/vieworder.md`); `shell-thumbnail-cache` in `thumbcache.c` (a loader thread
@@ -173,14 +177,15 @@ it always zooms about the cursor.
 | Key | Default triggers | Command |
 |---|---|---|
 | `bind-prev` / `bind-next` | `mouse_back, left, media_prev` / `mouse_forward, right, media_next` | prev / next media |
-| `bind-play-pause` | `space, left_click_on_media, media_play_pause` | play/pause |
+| `bind-play-pause` | `space, k, left_click_on_media, media_play_pause` | play/pause |
 | `bind-prev-frame` / `bind-next-frame` | `comma` / `period` | step one frame, pausing playback |
+| `bind-seek-back` / `bind-seek-forward` | `j` / `l` | jump `seek-step-seconds` along the run |
 | `bind-fullscreen` | `f11, f, double_click_on_media` | toggle fullscreen |
 | `bind-exit-fullscreen` | `esc` | leave fullscreen |
 | `bind-zoom-cycle` / `bind-zoom-in` / `bind-zoom-out` | `o` / `plus` / `minus` | zoom |
 | `bind-pan-up` / `bind-pan-down` / `bind-pan-left` / `bind-pan-right` | `w` / `s` / `a` / `d` | pan |
 | `bind-volume-up` / `bind-volume-down` / `bind-mute` | `volume_up` / `volume_down` / `m, volume_mute` | volume |
-| `bind-rename` / `bind-explorer` / `bind-copy-filename` / `bind-copy-reference` / `bind-move-to-trash` | `f2` / `l` / `ctrl+c` / `ctrl+shift+c` / `delete` | file actions |
+| `bind-rename` / `bind-explorer` / `bind-copy-filename` / `bind-copy-reference` / `bind-move-to-trash` | `f2` / `u` / `ctrl+c` / `ctrl+shift+c` / `delete` | file actions |
 | `bind-open-externally` / `bind-reload` / `bind-settings` / `bind-close-app` / `bind-about` | `e` / `f5, ctrl+r` / `ctrl+p` / `ctrl+w` / `f1` | open / reload / settings / quit / About |
 | `bind-rename-confirm` / `bind-rename-cancel` / `bind-settings-close` | `none` | dialog buttons |
 

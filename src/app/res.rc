@@ -53,3 +53,5 @@ CMD_ICON_COPY_FILENAME      ICON "tools/icon-generator/icons/cmd-copy-filename.i
 CMD_ICON_COPY_REFERENCE     ICON "tools/icon-generator/icons/cmd-copy-reference.ico"
 CMD_ICON_MOVE_TO_TRASH      ICON "tools/icon-generator/icons/cmd-move-to-trash.ico"
 CMD_ICON_CLOSE              ICON "tools/icon-generator/icons/cmd-close.ico"
+CMD_ICON_SEEK_BACK          ICON "tools/icon-generator/icons/cmd-seek-back.ico"
+CMD_ICON_SEEK_FORWARD       ICON "tools/icon-generator/icons/cmd-seek-forward.ico"

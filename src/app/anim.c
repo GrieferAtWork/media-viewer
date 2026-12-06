@@ -617,6 +617,34 @@ void anim_step(Anim* anim, int direction)   // [lock]
     anim_seek(anim, next);
 }
 
+/* The frame playing at `ms` from the start of the run: the first one whose
+   accumulated delay reaches that time. A frame held forever adds no time, and a
+   time past the end lands on the last frame. */
+static int frame_index_at_ms(Anim* anim, int ms)   /* caller holds _lock */
+{
+    if (anim->_frame_count <= 1) return 0;
+    if (ms < 0) ms = 0;
+
+    int acc = 0;
+    for (int i = 0; i < anim->_frame_count; ++i) {
+        if (acc >= ms) return i;
+        int delay = frame_delay(anim, i);
+        if (delay < FRAME_DELAY_FOREVER) acc += delay;
+    }
+    return anim->_frame_count - 1;
+}
+
+void anim_seek_ms(Anim* anim, int ms)   // [lock]
+{
+    app_assert(anim != NULL);
+
+    AcquireSRWLockExclusive(&anim->_lock);
+    int index = frame_index_at_ms(anim, ms);
+    ReleaseSRWLockExclusive(&anim->_lock);
+
+    anim_seek(anim, index);
+}
+
 int anim_frame_offset_ms(Anim* anim)   // [lock]
 {
     app_assert(anim != NULL);

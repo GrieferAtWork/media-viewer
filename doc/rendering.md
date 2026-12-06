@@ -261,7 +261,9 @@ table: a left release, a double-click, and the press or double-click of the righ
 or X button (`XBUTTON1` = back, `XBUTTON2` = forward). `gesture_is_on_media()` compares the
 pointer's y against `ui_bar_band_top` to decide "on the media" vs "anywhere". Bar buttons
 and menu items arrive as `WM_COMMAND` and resolve by control id; every path ends in
-`input_execute_command()`.
+`input_execute_command()`. The seek commands (`CMD_SEEK_BACK`/`CMD_SEEK_FORWARD`) move
+along the run by `seek-step-seconds` - `video_seek` for a video, `anim_seek_ms` for an
+animation - and leave the play state alone, unlike the frame-step keys.
 
 A bar button dispatches on release; the second press of a double-click is handed to the
 control as a plain press, so each release is a `BN_CLICKED`. A track bar reports

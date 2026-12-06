@@ -158,7 +158,7 @@ static void t7_56_gesture_area(Window* win)
     expect(test_input_command_exec_count(CMD_SHOW_IN_EXPLORER) == before + 2,
            "the unrestricted forward click ignored the band");
 
-    config_set("bind-explorer", "l");
+    config_set("bind-explorer", "u");
     test_close_scene(win, f);
 }
 
@@ -402,6 +402,105 @@ static void t7_62_binding_round_trip(void)
     expect(test_config_warning_count() >= 1, "the oversized list produced no warning");
 }
 
+/* -------------------------------------------------------------- T7.85 */
+
+/* Explorer answers 'u'; 'l' is the seek-forward key now, so it runs nothing for
+   Explorer. The seek pair and the 'k' alias are bound by default. */
+static void t7_85_explorer_and_seek_keys(Window* win)
+{
+    bar_always(win);
+    Frame* f = test_scene(win, "seed8.png", 600, 400);
+    ui_invalidate(window_render(win));
+
+    expect(bound_key(CMD_SHOW_IN_EXPLORER, 'U', 0), "explorer is not bound to u");
+    expect(!bound_key(CMD_SHOW_IN_EXPLORER, 'L', 0), "explorer is still bound to l");
+    expect(bound_key(CMD_SEEK_BACK, 'J', 0), "seek-back is not bound to j");
+    expect(bound_key(CMD_SEEK_FORWARD, 'L', 0), "seek-forward is not bound to l");
+    expect(bound_key(CMD_PLAY_PAUSE, 'K', 0), "play/pause is not bound to k");
+
+    int explorer_before = test_input_command_exec_count(CMD_SHOW_IN_EXPLORER);
+    test_ui_send_key(win, 'L');
+    expect(test_input_command_exec_count(CMD_SHOW_IN_EXPLORER) == explorer_before,
+           "'l' still reveals the file in Explorer");
+
+    test_ui_send_key(win, 'U');
+    expect(test_input_command_exec_count(CMD_SHOW_IN_EXPLORER) == explorer_before + 1,
+           "'u' did not run the explorer command");
+
+    /* A still image cannot seek: the seek keys run their commands but do nothing. */
+    int seek_before = test_input_command_exec_count(CMD_SEEK_FORWARD);
+    test_ui_send_key(win, 'L');
+    expect(test_input_command_exec_count(CMD_SEEK_FORWARD) == seek_before + 1,
+           "'l' did not run the seek-forward command");
+
+    test_close_scene(win, f);
+}
+
+/* -------------------------------------------------------------- T7.86 */
+
+/* The seek keys jump along the run by seek-step-seconds: an animation lands on
+   the frame that covers that time, and a jump past either end stays at it. */
+static void t7_86_seek_keys_step_an_animation(Window* win)
+{
+    bar_always(win);
+    Frame* f = test_scene(win, "slow75.gif", 600, 400);
+    ui_invalidate(window_render(win));
+
+    Anim* anim = media_anim(render_media(window_render(win)));
+    expect(anim != NULL, "slow75.gif carries no playback object");
+    if (!anim) { test_close_scene(win, f); return; }
+
+    anim_set_playing(anim, false);
+    expect(test_anim_wait_quiet(anim, 2000), "the animation did not come to rest");
+    expect(test_anim_frame_index(anim) == 0, "the animation starts at frame %d",
+           test_anim_frame_index(anim));
+
+    int back_before    = test_input_command_exec_count(CMD_SEEK_BACK);
+    int forward_before = test_input_command_exec_count(CMD_SEEK_FORWARD);
+
+    /* Nothing lies before the first frame. */
+    test_ui_send_key(win, 'J');
+    expect(test_anim_wait_quiet(anim, 2000), "the seek back did not settle");
+    expect(test_anim_frame_index(anim) == 0, "the seek back landed on frame %d",
+           test_anim_frame_index(anim));
+
+    /* One frame per second: the default ten-second step is ten frames. */
+    test_ui_send_key(win, 'L');
+    expect(test_anim_wait_quiet(anim, 2000), "the forward seek did not settle");
+    expect(test_anim_frame_index(anim) == 10, "the ten-second step landed on frame %d",
+           test_anim_frame_index(anim));
+    expect(test_ui_bar_seek_position(window_bar(win)) == 10,
+           "the seek bar reads %d after the step", test_ui_bar_seek_position(window_bar(win)));
+
+    test_ui_send_key(win, 'J');
+    expect(test_anim_wait_quiet(anim, 2000), "the second seek back did not settle");
+    expect(test_anim_frame_index(anim) == 0, "the seek back landed on frame %d",
+           test_anim_frame_index(anim));
+
+    /* The step is a config value, and a jump past the end stops at the last frame. */
+    config_set("seek-step-seconds", "3");
+    test_ui_send_key(win, 'L');
+    expect(test_anim_wait_quiet(anim, 2000), "the three-second step did not settle");
+    expect(test_anim_frame_index(anim) == 3, "a three-second step landed on frame %d",
+           test_anim_frame_index(anim));
+
+    config_set("seek-step-seconds", "3600");
+    test_ui_send_key(win, 'L');
+    expect(test_anim_wait_quiet(anim, 2000), "the oversized step did not settle");
+    expect(test_anim_frame_index(anim) == 74, "a jump past the end landed on frame %d",
+           test_anim_frame_index(anim));
+
+    expect(test_input_command_exec_count(CMD_SEEK_BACK)    == back_before + 2,
+           "'j' ran %d seek-back commands",
+           test_input_command_exec_count(CMD_SEEK_BACK) - back_before);
+    expect(test_input_command_exec_count(CMD_SEEK_FORWARD) == forward_before + 3,
+           "'l' ran %d seek-forward commands",
+           test_input_command_exec_count(CMD_SEEK_FORWARD) - forward_before);
+
+    config_set("seek-step-seconds", "10");
+    test_close_scene(win, f);
+}
+
 const Test phase7_binding_tests[] = {
     INTEGRATION_TEST("T7.54", "the multimedia keys run their commands",                t7_54_multimedia_keys),
     INTEGRATION_TEST("T7.55", "the mouse back and forward buttons navigate",           t7_55_mouse_back_and_forward),
@@ -412,5 +511,7 @@ const Test phase7_binding_tests[] = {
     INTEGRATION_TEST("T7.60", "the middle mouse button can be bound",                  t7_60_middle_click),
     UNIT_TEST("T7.61", "ctrl+w closes the window",                              t7_61_close_app),
     UNIT_TEST("T7.62", "trigger lists survive a write/read cycle",              t7_62_binding_round_trip),
+    INTEGRATION_TEST("T7.85", "Explorer answers 'u' and the seek keys are bound", t7_85_explorer_and_seek_keys),
+    INTEGRATION_TEST("T7.86", "the seek keys step an animation by the configured seconds", t7_86_seek_keys_step_an_animation),
     TEST_TABLE_END
 };

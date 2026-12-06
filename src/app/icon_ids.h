@@ -35,5 +35,7 @@
 #define CMD_ICON_COPY_REFERENCE  25
 #define CMD_ICON_MOVE_TO_TRASH   26
 #define CMD_ICON_CLOSE           27
+#define CMD_ICON_SEEK_BACK       28
+#define CMD_ICON_SEEK_FORWARD    29
 
 #endif

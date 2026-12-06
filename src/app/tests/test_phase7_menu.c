@@ -46,6 +46,7 @@ static void t7_11_menu_items(Window* win)
     };
     static const Command gated[] = {
         CMD_PLAY_PAUSE, CMD_PREV_FRAME, CMD_NEXT_FRAME,
+        CMD_SEEK_BACK, CMD_SEEK_FORWARD,
         CMD_VOLUME_UP, CMD_VOLUME_DOWN, CMD_VOLUME_MUTE
     };
     const int always_n = (int)countof(always);

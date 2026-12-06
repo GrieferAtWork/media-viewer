@@ -986,6 +986,63 @@ static void t13_19_a_decoding_video_keeps_the_picture(Window* win)
     free(video);
 }
 
+/* ------------- T13.20 the seek keys jump by the configured step ------------ */
+
+/* 'l' moves forward seek-step-seconds, 'j' back; a jump past either end of the
+   run stops at that end. The step is a config value, not a constant. */
+static void t13_20_seek_keys_jump(Window* win)
+{
+    Video* video = video_scene(win, "video_100s.mkv");
+    if (!video) return;
+
+    /* Playback is stopped, so every position read below is exact. */
+    video_set_playing(video, false);
+    video_settle(win);
+
+    const int total = video_duration_ms(video);
+    int back_before    = test_input_command_exec_count(CMD_SEEK_BACK);
+    int forward_before = test_input_command_exec_count(CMD_SEEK_FORWARD);
+
+    test_ui_send_key(win, 'L');
+    expect(test_video_wait_seek(video, 10000, 900), "the forward seek decoded nothing: %s",
+           video_error(video));
+    expect(video_position_ms(video) == 10000, "the ten-second forward seek landed at %d ms",
+           video_position_ms(video));
+    video_settle(win);
+    expect(test_ui_bar_seek_position(window_bar(win)) == 10000,
+           "the seek bar reads %d after the forward jump",
+           test_ui_bar_seek_position(window_bar(win)));
+    expect_flat_frame(win, 100, "the frame the forward seek selected");
+
+    test_ui_send_key(win, 'J');
+    expect(test_video_wait_frames(video, 1, 900), "the seek back decoded nothing: %s",
+           video_error(video));
+    expect(video_position_ms(video) == 0, "the seek back landed at %d ms",
+           video_position_ms(video));
+    video_settle(win);
+    expect_flat_frame(win, 0, "the frame the seek back selected");
+
+    /* A smaller step: the position moves by exactly what the config says. */
+    config_set("seek-step-seconds", "2.5");
+    test_ui_send_key(win, 'L');
+    expect(video_position_ms(video) == 2500, "the 2.5-second step landed at %d ms",
+           video_position_ms(video));
+
+    /* A step past the end of the run clamps to its last millisecond. */
+    config_set("seek-step-seconds", "3600");
+    test_ui_send_key(win, 'L');
+    expect(video_position_ms(video) == total, "the jump past the end landed at %d of %d ms",
+           video_position_ms(video), total);
+
+    config_set("seek-step-seconds", "10");
+    expect(test_input_command_exec_count(CMD_SEEK_BACK)    == back_before + 1,
+           "the 'j' key ran %d seek-back commands",
+           test_input_command_exec_count(CMD_SEEK_BACK) - back_before);
+    expect(test_input_command_exec_count(CMD_SEEK_FORWARD) == forward_before + 3,
+           "the 'l' key ran %d seek-forward commands",
+           test_input_command_exec_count(CMD_SEEK_FORWARD) - forward_before);
+}
+
 const Test phase13_video_tests[] = {    INTEGRATION_TEST("T13.1",  "FFmpeg is bound on the first video only",     t13_1_lazy_dll),
     INTEGRATION_TEST("T13.2",  "decoded frames carry the fixture's colours",  t13_2_frame_pixels),
     INTEGRATION_TEST("T13.3",  "seeking selects the expected frame",          t13_3_seek_accuracy),
@@ -1005,5 +1062,6 @@ const Test phase13_video_tests[] = {    INTEGRATION_TEST("T13.1",  "FFmpeg is bo
     INTEGRATION_TEST("T13.17", "every container routed to FFmpeg opens and publishes its geometry", t13_17_containers_route_to_ffmpeg),
     INTEGRATION_TEST("T13.18", "a frame step pauses a playing video",              t13_18_step_pauses_playing),
     INTEGRATION_TEST("T13.19", "a decoding video keeps the picture, then its first frame", t13_19_a_decoding_video_keeps_the_picture),
+    INTEGRATION_TEST("T13.20", "the seek keys jump a video by the configured seconds", t13_20_seek_keys_jump),
     TEST_TABLE_END
 };

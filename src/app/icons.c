@@ -35,6 +35,8 @@ static const int g_icon_ids[CMD_COUNT] = {
     CMD_ICON_PLAY_PAUSE,     /* CMD_PLAY_PAUSE        */
     CMD_ICON_PREV_FRAME,     /* CMD_PREV_FRAME        */
     CMD_ICON_NEXT_FRAME,     /* CMD_NEXT_FRAME        */
+    CMD_ICON_SEEK_BACK,      /* CMD_SEEK_BACK         */
+    CMD_ICON_SEEK_FORWARD,   /* CMD_SEEK_FORWARD      */
     0,                       /* CMD_TIME_LABEL_MODE   */
     CMD_ICON_VOLUME_UP,      /* CMD_VOLUME_UP         */
     CMD_ICON_VOLUME_DOWN,    /* CMD_VOLUME_DOWN       */
