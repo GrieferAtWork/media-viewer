@@ -42,8 +42,7 @@ static Frame* scene_with(const char* fixture, int w, int h)
 
 static void expect_decoded(const char* fixture)
 {
-    expect(media_has_pixels(), "%s did not decode: %s",
-           fixture, media_error_text() ? media_error_text() : "(no message)");
+    expect(media_has_pixels(), "%s did not decode: %s", fixture, media_error_text());
 }
 
 /* Golden check: size, RGBA shape and 20 exact probe pixels. `block` > 0 means
@@ -60,7 +59,9 @@ static void expect_golden_pixels(const char* fixture, unsigned int seed,
 
     expect(im->w == w && im->h == h, "decoded %dx%d, the fixture is %dx%d",
            im->w, im->h, w, h);
-    expect(im->channels == 4, "the decoder delivered %d channels, not 4", im->channels);
+    expect(image_byte_count(im) == (size_t)w * (size_t)h * 4,
+           "a %dx%d decode carries %zu bytes, not %d", w, h, image_byte_count(im),
+           w * h * 4);
     expect(im->rgba != NULL, "the decoded image has no pixel buffer");
     if (!im->rgba) return;
 
@@ -235,7 +236,9 @@ static void t4_6_pgm_decodes_as_gray(void)
     if (!media_has_pixels()) { test_close_scene(f); return; }
 
     expect(im->w == 8 && im->h == 8, "decoded %dx%d, the fixture is 8x8", im->w, im->h);
-    expect(im->channels == 4, "the pgm decoder delivered %d channels", im->channels);
+    expect(image_byte_count(im) == 8 * 8 * 4,
+           "the pgm decode holds %zu bytes, not an 8x8 RGBA buffer",
+           image_byte_count(im));
 
     for (int i = 0; i < 20; ++i) {
         int x = kProbe[i][0];
@@ -269,7 +272,9 @@ static void t4_7_grayscale_png_expands(void)
     expect_decoded("gray8.png");
 
     if (media_has_pixels()) {
-        expect(im->channels == 4, "the grayscale png came back with %d channels", im->channels);
+        expect(image_byte_count(im) == 8 * 8 * 4,
+               "the grayscale png came back with %zu bytes, not an 8x8 RGBA buffer",
+               image_byte_count(im));
         for (int i = 0; i < 20; ++i) {
             int x = kProbe[i][0] * 7 / 7;
             int y = kProbe[i][1] * 7 / 7;
@@ -552,7 +557,7 @@ static void t4_14_stills_decode_without_a_dll(void)
     for (int i = 0; i < (int)(sizeof(stills) / sizeof(stills[0])); ++i) {
         char* path = fixture_path(stills[i]);
         expect(media_load(path), "%s failed to decode: %s", stills[i],
-               media_error_text() ? media_error_text() : "(no message)");
+               media_error_text());
         free(path);
     }
     media_clear();

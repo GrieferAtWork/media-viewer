@@ -26,6 +26,7 @@
    -------------------------------------------------------------------------- */
 
 static Image     g_item;                /* the pixels currently displayed      */
+static char*     g_error  = NULL;       /* why the item has no pixels          */
 static char*     g_path    = NULL;
 static MediaFormat g_format = FMT_UNKNOWN;
 static MediaKind   g_kind   = KIND_UNKNOWN;
@@ -44,7 +45,7 @@ static void hide_open_button(void)
 
 const char*  media_current_path(void) { return g_path; }
 const Image* media_image(void)        { return &g_item; }
-const char*  media_error_text(void)   { return g_item.source_error; }
+const char*  media_error_text(void)   { return error_get(g_error); }
 int          media_has_pixels(void)   { return image_is_valid(&g_item); }
 MediaFormat  media_format(void)       { return g_format; }
 MediaKind    media_kind(void)         { return g_kind; }
@@ -64,29 +65,18 @@ void media_display_rect(int* x0, int* y0, int* x1, int* y1)
     if (y1) *y1 = g_rect_y1;
 }
 
-/* The message travels in the media item's own error slot, which is also the
-    Image's `source_error`: one string, cleared with the pixels. */
-static void note_error(const char* fmt, ...)
-{
-    va_list ap;
-    va_start(ap, fmt);
-    char* msg = heap_format_v(fmt, ap);
-    va_end(ap);
-
-    image_note_error(&g_item, "%s", msg);
-    free(msg);
-}
-
-/* A decoder reports its failure in the thread's last-error slot. */
+/* A decoder reports its failure in the thread's last-error slot; this module's
+   own error slot is where the composite reads it from. */
 static void note_decoder_error(const char* fallback)
 {
     const char* msg = util_last_error();
-    note_error("%s", msg && msg[0] ? msg : fallback);
+    error_set(&g_error, "%s", msg && msg[0] ? msg : fallback);
 }
 
 void media_clear(void)
 {
     image_free(&g_item);
+    error_clear(&g_error);
     error_clear(&g_path);
     g_format = FMT_UNKNOWN;
     g_kind   = KIND_UNKNOWN;
@@ -103,7 +93,7 @@ int media_load(const char* path)
     media_clear();
 
     if (!path || !path[0]) {
-        note_error("no media file was given");
+        error_set(&g_error, "no media file was given");
         ui_bar_media_loaded(1);
         return 0;
     }
@@ -112,7 +102,7 @@ int media_load(const char* path)
 
     MediaProbe probe;
     if (!mediatype_probe_file(path, &probe)) {
-        note_error("%s", mediatype_error_text(&probe));
+        error_set(&g_error, "%s", mediatype_error_text(&probe));
         mediatype_probe_free(&probe);
         ui_bar_media_loaded(1);
         return 0;
@@ -123,11 +113,11 @@ int media_load(const char* path)
 
     const Loader* loader = loader_for_probe(&probe);
     if (!loader) {
-        note_error("no media handler covers %s (\"%s\")",
-                   mediatype_format_name(probe.format), path);
+        error_set(&g_error, "no media handler covers %s (\"%s\")",
+                  mediatype_format_name(probe.format), path);
     } else if (!loader_decoder_ready(loader)) {
-        note_error("%s has no decoder yet (handler %s)",
-                   mediatype_format_name(probe.format), loader->name);
+        error_set(&g_error, "%s has no decoder yet (handler %s)",
+                  mediatype_format_name(probe.format), loader->name);
     } else {
         LoaderCtx* ctx = NULL;
         if (!loader->open(path, &probe, &ctx)) {
@@ -385,7 +375,7 @@ int media_composite(HDC dc, unsigned char* stage, int client_w, int media_bottom
         return 1;
     }
 
-    if (media_error_text() && media_error_text()[0]) {
+    if (media_error_text()[0]) {
         draw_error_view(dc, stage, client_w, area_h);
         g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
         return 1;

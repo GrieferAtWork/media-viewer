@@ -9,7 +9,8 @@ composite renders where the media would have been.
 ## State
 
 ```c
-Image     g_item;      /* pixels, plus g_item.source_error when the decode failed */
+Image     g_item;      /* w, h and the RGBA buffer - nothing else */
+char*     g_error;     /* why the item has no pixels: an error_set() slot */
 char*     g_path;      MediaFormat g_format;   MediaKind g_kind;
 int       g_rect_x0, g_rect_y0, g_rect_x1, g_rect_y1;   /* on-screen image rect */
 HWND      g_open_btn;  /* "Open Externally", shown only for a failed load        */
@@ -17,7 +18,8 @@ HWND      g_open_btn;  /* "Open Externally", shown only for a failed load       
 
 `media_current_path()`, `media_image()`, `media_error_text()`, `media_has_pixels()`,
 `media_format()`, `media_kind()`, `media_open_button()`, `media_image_size()`,
-`media_display_rect()`.
+`media_display_rect()`. The error slot is written with `error_set()`, read with
+`error_get()` and released by `media_clear()` together with the pixels.
 
 ## Load
 

@@ -3,8 +3,8 @@
 
 #include "image.h"
 
-#include <stdarg.h>
-#include <string.h>
+#include <stdlib.h>
+
 #include "util.h"
 
 /* --------------------------------------------------------------------------
@@ -16,9 +16,8 @@
 void image_init(Image* im)
 {
     if (!im) return;
-    im->w = im->h = im->channels = 0;
+    im->w = im->h = 0;
     im->rgba = NULL;
-    im->source_error = NULL;
 }
 
 void image_free(Image* im)
@@ -26,19 +25,18 @@ void image_free(Image* im)
     if (!im) return;
     free(im->rgba);
     im->rgba = NULL;
-    im->w = im->h = im->channels = 0;
-    error_clear(&im->source_error);
+    im->w = im->h = 0;
 }
 
 int image_is_valid(const Image* im)
 {
-    return im && im->w > 0 && im->h > 0 && im->channels == 4 && im->rgba != NULL;
+    return im && im->w > 0 && im->h > 0 && im->rgba != NULL;
 }
 
 size_t image_byte_count(const Image* im)
 {
-    if (!im || im->w <= 0 || im->h <= 0 || im->channels <= 0) return 0;
-    return (size_t)im->w * (size_t)im->h * (size_t)im->channels;
+    if (!im || im->w <= 0 || im->h <= 0) return 0;
+    return (size_t)im->w * (size_t)im->h * 4;
 }
 
 int image_set(Image* im, int w, int h, unsigned char* rgba)
@@ -54,10 +52,8 @@ int image_set(Image* im, int w, int h, unsigned char* rgba)
 
     im->w = w;
     im->h = h;
-    im->channels = 4;          /* a decoder that cannot deliver 4 bytes per
-                                pixel expands them before calling this */
-    im->rgba = rgba;
-    error_clear(&im->source_error);
+    im->rgba = rgba;   /* a decoder that cannot deliver 4 bytes per pixel
+                         expands them before calling this */
     return 1;
 }
 
@@ -83,17 +79,4 @@ int image_px(const Image* im, int x, int y, int* r, int* g, int* b, int* a)
     if (b) *b = im->rgba[i + 2];
     if (a) *a = im->rgba[i + 3];
     return 1;
-}
-
-void image_note_error(Image* im, const char* fmt, ...)
-{
-    if (!im) return;
-
-    va_list ap;
-    va_start(ap, fmt);
-    char* msg = heap_format_v(fmt, ap);
-    va_end(ap);
-
-    error_clear(&im->source_error);
-    im->source_error = msg;
 }

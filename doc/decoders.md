@@ -8,9 +8,7 @@ format the pixels came from.
 ```c
 typedef struct Image {
     int            w, h;
-    int            channels;          /* always 4: RGBA */
     unsigned char* rgba;              /* w*h*4 bytes, or NULL */
-    char*          source_error;      /* the library's own message, or NULL */
 };
 ```
 
@@ -18,8 +16,10 @@ typedef struct Image {
 so a format with fewer channels is expanded before the call. Ownership moves to the
 `Image`; on failure the buffer is freed and the image stays empty.
 `image_alloc()` allocates a zeroed RGBA buffer, `image_px()` reads one pixel,
-`image_note_error()` stores a message, `image_byte_count()` is `w*h*4`. There is no
-maximum size: everything is sized from the decoded dimensions.
+`image_is_valid()` is true only for a non-empty buffer, `image_byte_count()` is
+`w*h*4`. There is no maximum size: everything is sized from the decoded dimensions.
+The struct carries pixels only - no channel count, no error string. The reason a
+decode failed belongs to whoever owns the media item.
 
 ## `dec_stb.c` - bmp, jpg, tga, psd, ppm, pgm
 
@@ -66,8 +66,9 @@ becomes the error text; buffers are released on the single cleanup path.
 ## Error reporting
 
 A decoder never shows anything itself: it puts the technical message in the
-thread's last-error slot (`util_set_error`), and `media.c` copies it into the
-media item's own error slot, where the composite renders it (see `doc/media.md`).
+thread's last-error slot (`util_set_error`), and `media.c` copies it into its own
+error slot with `error_set()` (`error_get()` reads it, `error_clear()` releases it),
+where the composite renders it (see `doc/media.md`).
 
 ## Tests
 
