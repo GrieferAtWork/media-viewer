@@ -21,7 +21,7 @@
 #include <windows.h>
 #include <excpt.h>
 
-#include "png.h"
+#include "../../external/libpng/include/png.h"
 
 typedef struct
 {

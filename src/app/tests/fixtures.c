@@ -22,7 +22,7 @@
 
 /* libjpeg is linked statically as well, so a fixture can be written in the
    component layouts stb's JPEG writer cannot produce: one channel and four. */
-#include <jpeglib.h>
+#include "../../external/libjpeg-turbo/include/jpeglib.h"
 
 /* The seed-driven pixel function: writers and assertions both use it, so a
    fixture's expected pixels can be computed without reading the file. */

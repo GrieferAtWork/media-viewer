@@ -7,7 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include <png.h>
+#include "../external/libpng/include/png.h"
 
 #include "util.h"
 #include "image.h"

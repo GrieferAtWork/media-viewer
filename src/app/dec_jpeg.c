@@ -8,7 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include <jpeglib.h>
+#include "../external/libjpeg-turbo/include/jpeglib.h"
 
 #include "util.h"
 #include "image.h"

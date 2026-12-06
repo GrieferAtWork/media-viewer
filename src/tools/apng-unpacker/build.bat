@@ -16,7 +16,6 @@ set ROOT=%~dp0..\..\..
 for %%i in ("%ROOT%") do set ROOT=%%~fi
 set BIN=%ROOT%\tools\apng-unpacker
 set OBJ=%ROOT%\build\tools\apng-unpacker
-set INC=%ROOT%\src\external\libpng\include
 set LBDIR=%ROOT%\src\external\libpng\lib
 
 set SRC=%1
@@ -36,7 +35,7 @@ if errorlevel 1 (
     exit /b 1
 )
 
-cl /nologo /W3 /TC /O2 /Zi /D_CRT_SECURE_NO_WARNINGS /I"%INC%" ^
+cl /nologo /W3 /TC /O2 /Zi /D_CRT_SECURE_NO_WARNINGS ^
    "%SRC%" /Fo"%OBJ%\apng-unpacker.obj" /Fe"%BIN%\apng-unpacker.exe" ^
    /link /DEBUG "%LBDIR%\libpng.lib" "%LBDIR%\zlib.lib"
 if errorlevel 1 (

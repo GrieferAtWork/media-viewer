@@ -33,7 +33,7 @@
 #define PI 3.14159265358979323846
 
 #define STB_IMAGE_WRITE_IMPLEMENTATION
-#include "stb_image_write.h"
+#include "../../external/stb/stb_image_write.h"
 
 #define GRID         16.0   /* the logical glyph grid every coordinate lives on */
 #define SUB          4      /* samples per pixel for the anti-aliasing          */

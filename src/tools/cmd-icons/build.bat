@@ -15,7 +15,6 @@ set ROOT=%~dp0..\..\..
 for %%i in ("%ROOT%") do set ROOT=%%~fi
 set BIN=%ROOT%\tools\cmd-icons
 set OBJ=%ROOT%\build\tools\cmd-icons
-set STB=%ROOT%\src\external\stb
 
 set SRC=%1
 if "%SRC%"=="" set SRC=%~dp0cmd-icons.c
@@ -29,7 +28,7 @@ if errorlevel 1 (
     exit /b 1
 )
 
-cl /nologo /W3 /TC /D_CRT_SECURE_NO_WARNINGS /Zi /I"%STB%" ^
+cl /nologo /W3 /TC /D_CRT_SECURE_NO_WARNINGS /Zi ^
    "%SRC%" /Fo"%OBJ%\cmd-icons.obj" /Fe"%BIN%\cmd-icons.exe" ^
    /link /DEBUG
 

@@ -38,12 +38,8 @@ if %DBG% equ 1 (
     set EXE=%ROOT%\out\image-viewer.exe
 )
 set OUTDIR=%ROOT%\out
-set STB=%ROOT%\src\external\stb
-set PNGINC=%ROOT%\src\external\libpng\include
 set PNGLIB=%ROOT%\src\external\libpng\lib
-set JPEGINC=%ROOT%\src\external\libjpeg-turbo\include
 set JPEGLIB=%ROOT%\src\external\libjpeg-turbo\lib
-set SVG=%ROOT%\src\external\nanosvg\src
 set FF=%ROOT%\src\external\FFmpeg
 
 if not exist "%OBJROOT%" mkdir "%OBJROOT%"
@@ -77,8 +73,8 @@ if errorlevel 1 (
     exit /b 1
 )
 
-set CLFLAGS=/nologo /W3 /TC /c /O2 /Zi /D_CRT_SECURE_NO_WARNINGS /I"%STB%" /I"%PNGINC%" /I"%JPEGINC%" /I"%SVG%"
-if %DBG% equ 1 set CLFLAGS=/nologo /W3 /TC /c /Zi /D_CRT_SECURE_NO_WARNINGS /I"%STB%" /I"%PNGINC%" /I"%JPEGINC%" /I"%SVG%" /MTd /D_DEBUG
+set CLFLAGS=/nologo /W3 /TC /c /O2 /Zi /D_CRT_SECURE_NO_WARNINGS
+if %DBG% equ 1 set CLFLAGS=/nologo /W3 /TC /c /Zi /D_CRT_SECURE_NO_WARNINGS /MTd /D_DEBUG
 set SRCCOUNT=0
 set OBJLIST=
 set COMPILED=0
