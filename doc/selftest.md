@@ -8,6 +8,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | Phase | IDs | What they cover |
 |---|---|---|
 | 0 | T0.1 – T0.9 | the harness itself: negative probe, window/capture, config seam, fixtures, determinism, time budget, input injection, clock and stubs, dynamic buffers |
+| 0 | T0.10 – T0.21 | the utility layer (`src/app/util.c`): buffers, raw heap blocks, string duplication and UTF-8/wide conversion, formatted allocation, path helpers, module directory, file write/read, `file_open_read`, error slots, `dpi_scale` |
 | 1 | T1.1 – T1.17 | config defaults, `.ini` parsing, clamping, warnings, bindings, remembered geometry, window recreation without leaks, config locking |
 | 2 | T2.1 – T2.16 | window shell: client size, background, flicker-free commit, fullscreen, DPI scaling, bar visibility, status text, closed-window controls |
 | 3 | T3.1 – T3.11 | format detection from headers and extensions, category filtering, loader routing |
@@ -16,6 +17,23 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | 5 | T5.1 – T5.13 | asynchronous loading: previews, the "Loading..." overlay, keeping the previous media, cancellation on navigation, reentrancy |
 | 6 | T6.1 – T6.33 | zoom/pan as exact rationals, the resampling kernels, checkerboard, refinement passes, capture/pan behaviour |
 | 7 | T7.1 – T7.36 | the control bar, keyboard/mouse dispatch, the right-click menu and its command glyphs |
+
+## Phase 0 utility tests in detail
+
+| ID | Proves |
+|---|---|
+| T0.10 | `buf_init` starts empty; `buf_reserve` grows to hold `len + 1` and never shrinks; appends keep the exact length, ignore a NULL string and preserve embedded NULs; `buf_take` hands over the contents and empties the buffer; `buf_free` is safe to call twice |
+| T0.11 | `heap_alloc`/`heap_alloc_zero` return usable, zeroed memory; a request for 0 bytes yields one writable, zeroed byte; an impossible size returns NULL |
+| T0.12 | `heap_strdup` copies whole strings and returns NULL for NULL; `heap_dup_n` cuts exactly n bytes including NULs; `heap_dup_w` converts wide strings to UTF-8 (multi-byte code points included) |
+| T0.13 | `wide_from_utf8` widens ASCII and multi-byte UTF-8 correctly, and the wide result converts back to the same bytes |
+| T0.14 | `heap_format` handles `%d`, `%lld`, `%s` and literal text, and allocates the full length for a 10 KB string |
+| T0.15 | `heap_join_path` adds a separator only when the base does not end in one, and tolerates a missing base or part; `heap_parent_dir` strips trailing separators, returns the parent for files and directories, and NULL for a bare name or a drive root |
+| T0.16 | `heap_module_dir` returns a non-empty path that exists as a directory, without a trailing separator, and its parent is the project root the self-test directory hangs off |
+| T0.17 | `heap_write_file` + `heap_read_file` round-trip binary content byte for byte; a zero-length write truncates the file; writing into a missing directory fails and reports why |
+| T0.18 | `file_open_read` opens a fixture through `FILE*`, opens a UTF-8 file name whose bytes are non-ASCII, and returns NULL with a message for a missing file or a NULL path |
+| T0.19 | each `char*` slot holds its own message, a second `error_set` replaces it, `error_clear` empties it (twice is safe), `error_get` on an empty slot reads as `""`, and long messages are not truncated |
+| T0.20 | the last error is per thread: a helper thread's `util_set_error` does not change the main thread's, and `util_thread_shutdown` releases the slot of the thread that calls it |
+| T0.21 | `dpi_scale` scales by `logical * dpi / 96` (integer truncation), handles 0 dpi, a negative logical size and a 100000000 x 300 product that would overflow 32 bits |
 
 ## Phase 7 in detail
 

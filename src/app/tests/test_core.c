@@ -12,6 +12,7 @@
 #include "../transform.h"
 
 #include "test_phase0.h"
+#include "test_phase0_util.h"
 #include "test_phase1.h"
 #include "test_phase2.h"
 #include "test_phase2_bar.h"
@@ -34,6 +35,7 @@
 
 static const struct { int phase; const Test* tests; } g_tables[] = {
     { 0, phase0_tests },
+    { 0, phase0_util_tests },
     { 1, phase1_tests },
     { 2, phase2_tests },
     { 2, phase2_bar_tests },

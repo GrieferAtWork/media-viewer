@@ -1,0 +1,579 @@
+#include "../definc.h"
+//
+
+#include "test_core.h"
+#include "fixtures.h"
+#include "test_phase0_util.h"
+
+#include "../util.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+/* --------------------------------------------------------------------------
+   Phase 0, the utility layer (`src/app/util.c`): the growable buffer, raw
+   heap blocks, string duplication/conversion, formatted allocation, path
+   helpers, file reads/writes, error slots and DPI scaling. Everything here is
+   headless: no window, no media, no threads other than the one spawned by
+   T0.20 to prove the last-error slot is per-thread.
+   -------------------------------------------------------------------------- */
+
+/* -------------------------------------------------------------- T0.10 */
+
+static void t0_10_growable_buffer(void)
+{
+    Buf b;
+    buf_init(&b);
+    expect(b.data == NULL && b.len == 0 && b.cap == 0,
+           "buf_init left a buffer with data=%p len=%lu cap=%lu",
+           (void*)b.data, (unsigned long)b.len, (unsigned long)b.cap);
+
+    /* Taking from an untouched buffer yields an empty string, not NULL. */
+    char* empty = buf_take(&b);
+    expect(empty != NULL && empty[0] == '\0',
+           "buf_take on an empty buffer returned %s", empty ? "(empty)" : "NULL");
+    free(empty);
+
+    /* Reserving grows the capacity without touching the length, and repeated
+       reservations never shrink it. */
+    expect(buf_reserve(&b, 100) == 1, "buf_reserve(100) failed on a fresh buffer");
+    expect(b.data != NULL && b.cap >= 101 && b.len == 0,
+           "buf_reserve(100) gave cap=%lu (need 101) with len=%lu",
+           (unsigned long)b.cap, (unsigned long)b.len);
+    size_t cap_before = b.cap;
+    expect(buf_reserve(&b, 1) == 1 && b.cap == cap_before,
+           "buf_reserve(1) on a %lu-byte capacity reallocated to %lu",
+           (unsigned long)cap_before, (unsigned long)b.cap);
+
+    /* Appends track the length and keep the contents NUL-terminated. */
+    buf_append(&b, "abc", 3);
+    expect(b.len == 3 && strcmp(b.data, "abc") == 0,
+           "buf_append(\"abc\") produced len=%lu data='%s'",
+           (unsigned long)b.len, b.data ? b.data : "(null)");
+
+    buf_append_str(&b, NULL);
+    expect(b.len == 3, "buf_append_str(NULL) changed the length to %lu",
+           (unsigned long)b.len);
+
+    /* Embedded NULs are data: the length is exact, the terminator sits after it. */
+    static const char binary[4] = { 'x', '\0', 'y', '\0' };
+    buf_append(&b, binary, sizeof(binary));
+    expect(b.len == 7 && memcmp(b.data, "abcx\0y\0", 7) == 0 && b.data[7] == '\0',
+           "the buffer holds %lu bytes: %d,%d,%d,%d,%d,%d,%d",
+           (unsigned long)b.len,
+           b.data[0], b.data[1], b.data[2], b.data[3], b.data[4], b.data[5], b.data[6]);
+
+    /* Growing past the current capacity keeps every byte, NULs included. */
+    for (int i = 0; i < 400; ++i) buf_append_str(&b, "0123456789");
+    expect(b.len == 4007 && b.cap >= b.len + 1,
+           "after 400 appends the buffer is len=%lu cap=%lu",
+           (unsigned long)b.len, (unsigned long)b.cap);
+    expect(b.data[4006] == '9' && b.data[4007] == '\0',
+           "the grown buffer is not terminated at position 4007");
+
+    /* buf_take hands over the contents (embedded NULs and all) and empties
+       the buffer; its length is the buffer's, not strlen's. */
+    size_t taken_len = b.len;
+    char* taken = buf_take(&b);
+    expect(taken != NULL && memcmp(taken, "abcx\0y\0", 7) == 0 &&
+           taken[4006] == '9' && taken[taken_len] == '\0',
+           "buf_take handed over %s of the %lu buffered bytes",
+           taken ? "the wrong bytes" : "NULL", (unsigned long)taken_len);
+    expect(b.data == NULL && b.len == 0 && b.cap == 0,
+           "buf_take left the buffer non-empty (cap=%lu)", (unsigned long)b.cap);
+    free(taken);
+
+    buf_free(&b);
+    buf_free(&b);   /* freeing an already empty buffer is safe */
+    expect(b.data == NULL && b.cap == 0, "buf_free did not reset the buffer");
+}
+
+/* -------------------------------------------------------------- T0.11 */
+
+static void t0_11_heap_blocks(void)
+{
+    void* p = heap_alloc(64);
+    expect(p != NULL, "heap_alloc(64) returned NULL");
+    if (p) {
+        memset(p, 0x5A, 64);
+        expect(((unsigned char*)p)[63] == 0x5A, "heap_alloc(64) gives fewer than 64 usable bytes");
+        free(p);
+    }
+
+    void* z = heap_alloc_zero(64);
+    expect(z != NULL, "heap_alloc_zero(64) returned NULL");
+    if (z) {
+        int nonzero = 0;
+        for (int i = 0; i < 64; ++i) if (((unsigned char*)z)[i] != 0) nonzero++;
+        expect(nonzero == 0, "heap_alloc_zero left %d byte(s) non-zero", nonzero);
+        free(z);
+    }
+
+    /* A request for 0 bytes is answered with a real, usable 1-byte block, so
+       callers never have to special-case it. */
+    void* p0 = heap_alloc(0);
+    expect(p0 != NULL, "heap_alloc(0) returned NULL instead of a one-byte block");
+    if (p0) {
+        ((unsigned char*)p0)[0] = 1;
+        expect(((unsigned char*)p0)[0] == 1, "the block from heap_alloc(0) is not writable");
+        free(p0);
+    }
+
+    void* z0 = heap_alloc_zero(0);
+    expect(z0 != NULL, "heap_alloc_zero(0) returned NULL");
+    if (z0) {
+        expect(((unsigned char*)z0)[0] == 0, "the block from heap_alloc_zero(0) is not zeroed");
+        free(z0);
+    }
+
+    /* An impossible size fails cleanly rather than returning a pointer. */
+    expect(heap_alloc((size_t)-1) == NULL, "heap_alloc(SIZE_MAX) did not fail cleanly");
+    expect(heap_alloc_zero((size_t)-1) == NULL, "heap_alloc_zero(SIZE_MAX) did not fail cleanly");
+}
+
+/* -------------------------------------------------------------- T0.12 */
+
+static void t0_12_string_duplication(void)
+{
+    char* s = heap_strdup("hello");
+    expect(s != NULL && strcmp(s, "hello") == 0, "heap_strdup(\"hello\") gave '%s'",
+           s ? s : "(null)");
+    free(s);
+
+    char* e = heap_strdup("");
+    expect(e != NULL && e[0] == '\0', "heap_strdup(\"\") returned %s",
+           e ? "(empty)" : "NULL");
+    free(e);
+
+    expect(heap_strdup(NULL) == NULL, "heap_strdup(NULL) returned a string");
+
+    char* prefix = heap_dup_n("abcdefgh", 3);
+    expect(prefix != NULL && strcmp(prefix, "abc") == 0,
+           "heap_dup_n(\"abcdefgh\", 3) gave '%s'", prefix ? prefix : "(null)");
+    free(prefix);
+
+    char* whole = heap_dup_n("abc", 3);
+    expect(whole != NULL && strcmp(whole, "abc") == 0,
+           "heap_dup_n of the whole string gave '%s'", whole ? whole : "(null)");
+    free(whole);
+
+    char* with_nuls = heap_dup_n("a\0b\0", 5);
+    expect(with_nuls != NULL && memcmp(with_nuls, "a\0b\0", 5) == 0 &&
+           strlen(with_nuls) == 1,
+           "heap_dup_n over embedded NULs copied %d bytes",
+           with_nuls ? (int)strlen(with_nuls) : -1);
+    free(with_nuls);
+
+    expect(heap_dup_n(NULL, 3) == NULL, "heap_dup_n(NULL, 3) returned a string");
+
+    /* wide -> UTF-8 */
+    char* ascii = heap_dup_w(L"plain");
+    expect(ascii != NULL && strcmp(ascii, "plain") == 0,
+           "heap_dup_w(L\"plain\") gave '%s'", ascii ? ascii : "(null)");
+    free(ascii);
+
+    char* uni = heap_dup_w(L"\u00e9\u4e00");   /* é and 一: 2 + 3 UTF-8 bytes */
+    expect(uni != NULL && strlen(uni) == 5,
+           "heap_dup_w of two non-ASCII code points gave %lu bytes, expected 5",
+           uni ? (unsigned long)strlen(uni) : 0);
+    expect(uni != NULL &&
+           (unsigned char)uni[0] == 0xC3 && (unsigned char)uni[1] == 0xA9 &&
+           (unsigned char)uni[2] == 0xE4 && (unsigned char)uni[3] == 0xB8 &&
+           (unsigned char)uni[4] == 0x80,
+           "heap_dup_w produced bytes %d,%d,%d,%d,%d",
+           uni ? (unsigned char)uni[0] : -1, uni ? (unsigned char)uni[1] : -1,
+           uni ? (unsigned char)uni[2] : -1, uni ? (unsigned char)uni[3] : -1,
+           uni ? (unsigned char)uni[4] : -1);
+    free(uni);
+
+    expect(heap_dup_w(NULL) == NULL, "heap_dup_w(NULL) returned a string");
+}
+
+/* -------------------------------------------------------------- T0.13 */
+
+static void t0_13_utf8_to_wide(void)
+{
+    wchar_t* w = wide_from_utf8("hello");
+    expect(w != NULL, "wide_from_utf8(\"hello\") returned NULL");
+    if (w) {
+        expect(w[0] == L'h' && w[4] == L'o' && w[5] == L'\0',
+              "wide_from_utf8(\"hello\") decoded as %d wide chars", (int)wcslen(w));
+        free(w);
+    }
+
+    wchar_t* we = wide_from_utf8("");
+    expect(we != NULL && we[0] == L'\0', "wide_from_utf8(\"\") did not yield a lone terminator");
+    free(we);
+
+    expect(wide_from_utf8(NULL) == NULL, "wide_from_utf8(NULL) returned a buffer");
+
+    /* UTF-8 in, wide out, UTF-8 out: the bytes come back identical. Written as
+       escapes so the source stays readable in any code page. */
+    static const char utf8[] = "\xC3\xA9\xE4\xB8\x80";   /* é + 一 */
+    wchar_t* uni = wide_from_utf8(utf8);
+    expect(uni != NULL && wcslen(uni) == 2,
+           "wide_from_utf8 of a 5-byte UTF-8 name decoded %d wide char(s)",
+           uni ? (int)wcslen(uni) : 0);
+    expect(uni != NULL && uni[0] == 0x00E9 && uni[1] == 0x4E00 && uni[2] == 0,
+          "the two code points decoded as %d and %d",
+          uni ? (int)uni[0] : -1, uni ? (int)uni[1] : -1);
+
+    char* back = uni ? heap_dup_w(uni) : NULL;
+    expect(back != NULL && strcmp(back, utf8) == 0,
+           "the wide round trip gave %d bytes instead of 5",
+           back ? (int)strlen(back) : 0);
+    free(back);
+    free(uni);
+}
+
+/* -------------------------------------------------------------- T0.14 */
+
+static void t0_14_heap_format(void)
+{
+    char* number = heap_format("%d of %d", 3, 5);
+    expect(number != NULL && strcmp(number, "3 of 5") == 0,
+           "heap_format(\"%%d of %%d\") gave '%s'", number ? number : "(null)");
+    free(number);
+
+    char* big_number = heap_format("%lld", 9007199254740991LL);
+    expect(big_number != NULL && strcmp(big_number, "9007199254740991") == 0,
+           "heap_format(\"%%lld\") gave '%s'", big_number ? big_number : "(null)");
+    free(big_number);
+
+    char* plain = heap_format("no format characters");
+    expect(plain != NULL && strcmp(plain, "no format characters") == 0,
+           "heap_format of a literal gave '%s'", plain ? plain : "(null)");
+    free(plain);
+
+    char* nothing = heap_format("%s", "");
+    expect(nothing != NULL && nothing[0] == '\0',
+           "heap_format(\"%%s\", \"\") returned %s", nothing ? "(empty)" : "NULL");
+    free(nothing);
+
+    /* The buffer is sized from what vsnprintf would have written, so long
+       output is never truncated. */
+    Buf big; buf_init(&big);
+    for (int i = 0; i < 1000; ++i) buf_append_str(&big, "0123456789");
+    char* big_text = buf_take(&big);
+    char* copy = heap_format("%s", big_text);
+    expect(copy != NULL && strlen(copy) == 10000,
+           "heap_format truncated a 10000-byte string to %lu",
+           copy ? (unsigned long)strlen(copy) : 0);
+    expect(copy != NULL && memcmp(copy, big_text, 10000) == 0,
+           "the formatted copy differs from the source");
+    free(copy);
+    free(big_text);
+}
+
+/* -------------------------------------------------------------- T0.15 */
+
+static void t0_15_path_helpers(void)
+{
+    struct { const char* a; const char* b; const char* want; } joins[] = {
+        { "C:\\dir",        "file.txt", "C:\\dir\\file.txt" },  /* separator added    */
+        { "C:\\dir\\",      "file.txt", "C:\\dir\\file.txt" },  /* already present    */
+        { "C:/dir/",        "file.txt", "C:/dir/file.txt" },    /* slash kept as-is   */
+        { "C:/dir",         "file.txt", "C:/dir\\file.txt" },   /* only the last char decides */
+        { "C:\\a\\b",       "c\\d",     "C:\\a\\b\\c\\d" },     /* nested parts       */
+        { NULL,             "file.txt", "file.txt" },           /* no base            */
+        { "C:\\dir",        NULL,       "C:\\dir" },            /* no part            */
+        { "",               "file.txt", "file.txt" },           /* empty base         */
+        { NULL,             NULL,       "" },
+    };
+    for (size_t i = 0; i < sizeof(joins) / sizeof(joins[0]); ++i) {
+        char* got = heap_join_path(joins[i].a, joins[i].b);
+        expect(got != NULL && strcmp(got, joins[i].want) == 0,
+               "heap_join_path('%s', '%s') gave '%s', expected '%s'",
+               joins[i].a ? joins[i].a : "(null)", joins[i].b ? joins[i].b : "(null)",
+               got ? got : "(null)", joins[i].want);
+        free(got);
+    }
+
+    struct { const char* path; const char* want; } parents[] = {
+        { "C:\\dir\\file.txt",     "C:\\dir" },
+        { "C:\\dir\\file.txt\\",   "C:\\dir" },
+        { "C:\\dir\\sub",          "C:\\dir" },
+        { "C:/dir/file.txt",       "C:/dir" },
+        { "C:\\dir",               "C:" },
+        { "file.txt",              NULL },      /* no directory part */
+        { "C:\\",                 NULL },       /* the root has no parent */
+        { NULL,                   NULL },
+    };
+    for (size_t i = 0; i < sizeof(parents) / sizeof(parents[0]); ++i) {
+        char* got = heap_parent_dir(parents[i].path);
+        if (parents[i].want) {
+            expect(got != NULL && strcmp(got, parents[i].want) == 0,
+                   "heap_parent_dir('%s') gave '%s', expected '%s'",
+                   parents[i].path, got ? got : "NULL", parents[i].want);
+        } else {
+            expect(got == NULL, "heap_parent_dir('%s') returned '%s', expected NULL",
+                   parents[i].path ? parents[i].path : "(null)", got ? got : "(null)");
+        }
+        free(got);
+    }
+
+    /* The parent of a fixture path is the media directory itself. */
+    char* probe  = fixture_path("t15_probe.png");
+    char* media  = heap_parent_dir(probe);
+    expect(media != NULL && strcmp(media, selftest_media_dir()) == 0,
+           "the parent of a fixture path is '%s', expected '%s'",
+           media ? media : "(null)", selftest_media_dir());
+    free(probe);
+    free(media);
+}
+
+/* -------------------------------------------------------------- T0.16 */
+
+static void t0_16_module_dir(void)
+{
+    char* dir = heap_module_dir();
+    expect(dir != NULL && dir[0] != '\0',
+           "heap_module_dir() returned %s", dir ? "(empty)" : "NULL");
+
+    if (dir) {
+        expect(dir[strlen(dir) - 1] != '\\' && dir[strlen(dir) - 1] != '/',
+               "the module directory ends with a separator: '%s'", dir);
+
+        wchar_t* wide = wide_from_utf8(dir);
+        expect(wide != NULL, "the module directory could not be widened: '%s'", dir);
+        DWORD attrs = wide ? GetFileAttributesW(wide) : INVALID_FILE_ATTRIBUTES;
+        free(wide);
+        expect(attrs != INVALID_FILE_ATTRIBUTES,
+               "the module directory '%s' does not exist", dir);
+        expect(attrs != INVALID_FILE_ATTRIBUTES &&
+               (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0,
+               "'%s' is not a directory", dir);
+
+        /* The self-test directory hangs off the project root, which is the
+           parent of the module directory (the exe lives in <root>\out). */
+        char* root = heap_parent_dir(dir);
+        expect(root != NULL && strstr(selftest_dir(), root) != 0,
+               "the self-test directory '%s' is not under the project root '%s'",
+               selftest_dir(), root ? root : "(null)");
+        free(root);
+    }
+    free(dir);
+}
+
+/* -------------------------------------------------------------- T0.17 */
+
+static void t0_17_write_read_roundtrip(void)
+{
+    char* path = fixture_path("t17_roundtrip.bin");
+
+    static const char payload[] = "line one\r\nline two\r\n\x00\x01\x02\x03\xFF\xFE";
+    const size_t payload_len = sizeof(payload) - 1;
+
+    expect(heap_write_file(path, payload, payload_len) == 1,
+           "heap_write_file('%s') failed: %s", path, util_last_error());
+
+    size_t len = 0;
+    char* got = heap_read_file(path, &len);
+    expect(got != NULL, "heap_read_file('%s') failed: %s", path, util_last_error());
+    expect(got != NULL && len == payload_len,
+           "the file reads back as %lu bytes, %lu were written",
+           (unsigned long)len, (unsigned long)payload_len);
+    expect(got != NULL && memcmp(got, payload, payload_len) == 0,
+           "the bytes read back differ from the bytes written");
+    free(got);
+
+    /* Rewriting with zero length truncates the file rather than failing. */
+    expect(heap_write_file(path, NULL, 0) == 1,
+           "heap_write_file('%s', NULL, 0) failed: %s", path, util_last_error());
+    len = 1;
+    char* empty = heap_read_file(path, &len);
+    expect(empty != NULL && len == 0 && empty[0] == '\0',
+           "a truncated file read as %lu bytes", (unsigned long)len);
+    free(empty);
+
+    /* A path whose directory does not exist fails cleanly and reports why. */
+    util_set_error("");
+    expect(heap_write_file("C:\\definitely-not-here\\t17.bin", "x", 1) == 0,
+           "writing into a missing directory reported success");
+    expect(util_last_error()[0] != '\0', "the write failure left no error message");
+
+    free(path);
+}
+
+/* -------------------------------------------------------------- T0.18 */
+
+static void t0_18_file_open_read(void)
+{
+    char* path = fixture_path("t18_open.txt");
+    const char text[] = "The quick brown fox.\n";
+    expect(heap_write_file(path, text, sizeof(text) - 1) == 1,
+           "could not create the fixture '%s': %s", path, util_last_error());
+
+    FILE* f = file_open_read(path);
+    expect(f != NULL, "file_open_read('%s') returned NULL: %s",
+           path, util_last_error());
+    if (f) {
+        char buf[64];
+        size_t n = fread(buf, 1, sizeof(buf), f);
+        fclose(f);
+        expect(n == sizeof(text) - 1 && memcmp(buf, text, n) == 0,
+              "reading '%s' through FILE* gave %lu of %lu bytes",
+              path, (unsigned long)n, (unsigned long)(sizeof(text) - 1));
+    }
+    free(path);
+
+    /* A non-ASCII name written as UTF-8 opens through the wide path. */
+    char* wide_name = heap_dup_w(L"t18_\u00e9\u4e00.bin");
+    char* uni_path = heap_join_path(selftest_media_dir(), wide_name);
+    expect(uni_path != NULL, "could not build the unicode fixture path");
+
+    static const unsigned char bytes[] = { 0x00, 0x01, 0xFF, 0xFE };
+    expect(uni_path && heap_write_file(uni_path, bytes, sizeof(bytes)) == 1,
+           "could not write the unicode-named fixture: %s", util_last_error());
+
+    FILE* g = uni_path ? file_open_read(uni_path) : NULL;
+    expect(g != NULL, "file_open_read('%s') returned NULL: %s",
+           uni_path ? uni_path : "(null)", util_last_error());
+    if (g) {
+        unsigned char read[8];
+        size_t n = fread(read, 1, sizeof(read), g);
+        fclose(g);
+        expect(n == sizeof(bytes) && memcmp(read, bytes, n) == 0,
+              "the unicode fixture read back %lu byte(s)", (unsigned long)n);
+    }
+    free(wide_name);
+    free(uni_path);
+
+    util_set_error("");
+    expect(file_open_read("C:\\definitely-not-here\\nope.bin") == NULL,
+           "opening a missing file did not fail");
+    expect(util_last_error()[0] != '\0', "the missing-file failure left no message");
+
+    util_set_error("");
+    expect(file_open_read(NULL) == NULL, "file_open_read(NULL) returned a handle");
+    expect(util_last_error()[0] != '\0', "the NULL-path failure left no message");
+}
+
+/* -------------------------------------------------------------- T0.19 */
+
+static void t0_19_error_slots(void)
+{
+    char* slot = NULL;
+    expect(error_get(slot) != NULL && error_get(slot)[0] == '\0',
+           "an empty error slot reads as '%s'", error_get(slot));
+
+    error_set(&slot, "decoder rejected %d bytes: %s", 7, "bad header");
+    expect(slot != NULL && strcmp(error_get(slot), "decoder rejected 7 bytes: bad header") == 0,
+           "error_set produced '%s'", error_get(slot));
+
+    /* Setting again replaces the message; the old one is released by error_set. */
+    error_set(&slot, "second message %d", 2);
+    expect(strcmp(error_get(slot), "second message 2") == 0,
+           "the second error_set did not replace the slot: '%s'", error_get(slot));
+
+    /* Each slot keeps its own message. */
+    char* other = NULL;
+    error_set(&other, "%s", "a different owner");
+    expect(strcmp(error_get(slot), "second message 2") == 0 &&
+           strcmp(error_get(other), "a different owner") == 0,
+           "the two slots collided");
+    free(other);
+
+    /* Long messages are not truncated. */
+    Buf big; buf_init(&big);
+    for (int i = 0; i < 2000; ++i) buf_append_str(&big, "x");
+    char* long_text = buf_take(&big);
+    error_set(&slot, "%s", long_text);
+    expect(strlen(error_get(slot)) == 2000,
+           "error_set kept %lu of the 2000-byte message",
+           (unsigned long)strlen(error_get(slot)));
+    free(long_text);
+
+    error_clear(&slot);
+    expect(slot == NULL && error_get(slot)[0] == '\0',
+           "error_clear left the slot holding '%s'", error_get(slot));
+    error_clear(&slot);   /* clearing an already empty slot is safe */
+    expect(slot == NULL, "clearing an empty slot did not keep it NULL");
+}
+
+/* -------------------------------------------------------------- T0.20 */
+
+static char* g_thread_message = NULL;
+
+static DWORD WINAPI thread_set_error(void* arg)
+{
+    (void)arg;
+    util_set_error("the loader thread failed: %d", 42);
+    g_thread_message = heap_strdup(util_last_error());
+    util_thread_shutdown();   /* the thread releases its own slot */
+    return 0;
+}
+
+static void t0_20_thread_local_last_error(void)
+{
+    util_set_error("main thread message %d", 1);
+    expect(strcmp(util_last_error(), "main thread message 1") == 0,
+           "util_last_error() reads '%s'", util_last_error());
+
+    HANDLE th = CreateThread(NULL, 0, thread_set_error, NULL, 0, NULL);
+    expect(th != NULL, "could not create the helper thread: %lu", GetLastError());
+    if (th) {
+        expect(WaitForSingleObject(th, 1000) == WAIT_OBJECT_0,
+               "the helper thread did not finish");
+        CloseHandle(th);
+
+        expect(g_thread_message != NULL &&
+               strcmp(g_thread_message, "the loader thread failed: 42") == 0,
+               "the thread's own last error is '%s'",
+               g_thread_message ? g_thread_message : "(null)");
+        expect(strcmp(util_last_error(), "main thread message 1") == 0,
+               "the thread's error overwrote the main thread's: '%s'",
+               util_last_error());
+        free(g_thread_message);
+        g_thread_message = NULL;
+    }
+
+    util_set_error("");
+    expect(util_last_error()[0] == '\0',
+           "util_set_error(\"\") left '%s' in the slot", util_last_error());
+
+    util_set_error("format %s %d %lld", "text", 7, 1234567890123LL);
+    expect(strcmp(util_last_error(), "format text 7 1234567890123") == 0,
+           "the last error reads '%s'", util_last_error());
+
+    util_thread_shutdown();
+    expect(util_last_error()[0] == '\0', "util_thread_shutdown did not release the slot");
+}
+
+/* -------------------------------------------------------------- T0.21 */
+
+static void t0_21_dpi_scale(void)
+{
+    expect(dpi_scale(100, 96) == 100, "100 logical px at 96 dpi is %d", dpi_scale(100, 96));
+    expect(dpi_scale(40, 192) == 80,  "40 logical px at 192 dpi is %d",  dpi_scale(40, 192));
+    expect(dpi_scale(40, 144) == 60,  "40 logical px at 144 dpi is %d",  dpi_scale(40, 144));
+    expect(dpi_scale(40, 150) == 62,  "40 logical px at 150 dpi is %d (6000/96 = 62.5)",
+           dpi_scale(40, 150));
+    expect(dpi_scale(1, 192) == 2,    "1 logical px at 192 dpi is %d", dpi_scale(1, 192));
+    expect(dpi_scale(1, 144) == 1,    "1 logical px at 144 dpi is %d", dpi_scale(1, 144));
+    expect(dpi_scale(1, 48)  == 0,    "1 logical px at 48 dpi is %d",  dpi_scale(1, 48));
+    expect(dpi_scale(0, 300) == 0,    "0 logical px at 300 dpi is %d", dpi_scale(0, 300));
+    expect(dpi_scale(100, 0) == 0,    "100 logical px at 0 dpi is %d", dpi_scale(100, 0));
+    expect(dpi_scale(-100, 192) == -200, "a negative logical size scales to %d",
+           dpi_scale(-100, 192));
+
+    /* 100000000 * 300 overflows a 32-bit int: the multiply must be 64-bit. */
+    expect(dpi_scale(100000000, 300) == 312500000,
+           "a large logical size at 300 dpi scaled to %d", dpi_scale(100000000, 300));
+}
+
+const Test phase0_util_tests[] = {
+    { "T0.10", "growable buffer",              t0_10_growable_buffer },
+    { "T0.11", "raw heap blocks, 0-size cases", t0_11_heap_blocks },
+    { "T0.12", "dup_n, dup_w, strdup",          t0_12_string_duplication },
+    { "T0.13", "UTF-8 to wide round trip",      t0_13_utf8_to_wide },
+    { "T0.14", "heap_format never truncates",   t0_14_heap_format },
+    { "T0.15", "path join and parent dir",      t0_15_path_helpers },
+    { "T0.16", "module directory exists",       t0_16_module_dir },
+    { "T0.17", "write + read round trip",       t0_17_write_read_roundtrip },
+    { "T0.18", "file_open_read",                t0_18_file_open_read },
+    { "T0.19", "per-owner error slots",         t0_19_error_slots },
+    { "T0.20", "last error is per thread",      t0_20_thread_local_last_error },
+    { "T0.21", "dpi_scale",                     t0_21_dpi_scale },
+    { NULL, NULL, NULL },   /* end of table */
+};
