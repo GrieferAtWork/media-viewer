@@ -5,7 +5,7 @@ disagree, the doc is wrong.
 
 | Document | Covers | Source |
 |---|---|---|
-| `object.md` | `init`/`create`/`fini`/`destroy` naming, private `_` fields and data-design annotations (`[1..1]`, `[0..1]`, `[owned]`, `[const]`, `[lock(...)]`), never-NULL self, lifetime, `DBG_memset` end-of-life fill | every `src/app` module |
+| `object.md` | `init`/`create`/`fini`/`destroy` naming, private `_` fields and data-design annotations (`[1..1]`, `[0..1]`, `[owned]`, `[const]`, `[lock(...)]`), the `// [lock]` mark on entry points that take their own lock, never-NULL self, lifetime, `DBG_memset` end-of-life fill | every `src/app` module |
 | `harness.md` | CLI self-test harness: commands, report output, test tables, `expect()`/`expect_region_is`, `app_assert()`, `countof()`, frame capture, input injection, media clock, heap discipline, per-thread last error, `test_*` naming. Module map of the app. | `build.bat`, `test.bat`, `main.c`, `cli.c`, `definc.h`, `tests/test_core.c`, `tests/test_phase*.c`, `input.c`, `clock.c`, `stubs.c` |
 | `exit-codes.md` | Exit codes `0`–`6`: meaning, which run produces them, which check wins | `main.c`, `cli.c`, `tests/test_core.c`, `util.c`, `test.bat` |
 | `rendering.md` | Window shell and render pipeline: DPI awareness, client-size forcing, fullscreen, composite DIB and commit, render counters, control-bar layout/visibility, keyboard/mouse dispatch, right-click menu, the About window, clipboard reference, Recycle Bin | `window.c`, `render.c`, `ui_bar.c`, `input.c`, `ui_menu.c`, `ui_about.c`, `reference.c`, `trash.c` |
@@ -25,7 +25,7 @@ disagree, the doc is wrong.
 | `textview.md` | Text pane: caller-supplied storage (`textview_init`/`textview_fini`), `TextDoc`, `apply_style()` as the single styling point, layout and visibility, focus rule, input hand-back, own window procedure, forwarded system messages, Scintilla class registration lock, self-test observables | `textview.c`, `textview.h`, `media.c`, `window.c`, `build.bat` |
 | `anim.md` | Animation playback: opaque refcounted `Anim` per animated item, streamed vs. full frame residency, loader-thread pump, clock, loop counting, frame stepping and seeking | `anim.c`, `clock.c` |
 | `ffmpeg.md` | Runtime FFmpeg binding: lazy `LoadLibrary` of the five modules beside the exe, the complete `LibFFmpeg` entry-point table, `ffmpeg_error_text`, `ffmpeg_open_decoder`, the include/include-dyn header pair | `ffmpeg.c`, `ffmpeg.h`, `src/external/FFmpeg` |
-| `video.md` | Video playback: a video's own decoder thread, decode lookahead, frame stamps and the frame ring, PCM to the XAudio2 sink, clock, seeking, looping, shutdown | `video.c`, `video_audio.c` |
+| `video.md` | Video playback: the item's loader thread as decoder, decode lookahead, the hardware-decoder choice, frame stamps and the ring of `AVFrame`s the UI thread scales, PCM to the XAudio2 sink, clock, seeking, looping, shutdown | `video.c`, `video_decoder.c`, `video_audio.c` |
 | `media-fixtures.md` | Self-test media: seed-derived pixel formulae, fixture files (shape, writer, which test uses them), lossy-JPEG tolerance, `fixture_decode_rgba()` | `tests/fixtures.c`, `tests/fixtures_gif.c`, `tests/fixtures_apng.c`, `tests/fixtures_ico.c` |
 | `selftest.md` | Test-ID catalogue: what each test proves, grouped by phase | `tests/*.c` |
 | `leak-detection.md` | Debug heap tracking: call-site attribution macros, `dbg_*` allocators, CRT setup, reading a leak dump, adding an attributed helper | `definc.h`, `util.h`, `util.c`, `main.c`, `build.bat` |

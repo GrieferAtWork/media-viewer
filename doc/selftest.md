@@ -51,14 +51,18 @@ tests the optimized build).
   (`test_input_pump`).
 
 - **T13.1 – T13.10** drive the decoder with event waits only: `test_video_wait_terminal`
-  blocks on the decoder's `_terminal` event, `test_video_wait_seek` on `_frames_ready`
-  until the frame a seek queued is in the ring. Playback advances through
-  `clock_advance`, so no test depends on wall-clock time. The audio assertions read the
-  stub sink, which records every submitted sample (`test_audio_sample_at`); a video's
-  volume must be set before the first harvest opens the sink. The control band needs a
-  wide window (900x400) before the volume slot can appear. `test_ffmpeg_capture_logs`
-  redirects FFmpeg's log callback into a buffer so a test can assert its error text;
-  outside the capture the log goes to stdout as usual.
+  waits for the item's loader thread to come to rest (`loader_wait_idle`),
+  `test_video_wait_seek` on `_frames_ready` until the frame a seek queued is in the ring.
+  Playback advances through `clock_advance`, so no test depends on wall-clock time. The
+  audio assertions read the stub sink, which records every submitted sample
+  (`test_audio_sample_at`); the loader's first harvest already opens that sink, so a
+  volume test sets the volume and then seeks to 0, which flushes it. The control band
+  needs a wide window (900x400) before the volume slot can appear.
+  `test_ffmpeg_capture_logs` redirects FFmpeg's log callback into a buffer so a test can
+  assert its error text; outside the capture the log goes to stdout as usual.
+  `ffmpeg_shutdown()` is only called after the test's media item is destroyed: unloading
+  the modules while a decoder is still open would leave FFmpeg's own objects pointing
+  into freed code.
 
 ## Known flaky tests
 

@@ -82,6 +82,8 @@ static const KeyDef g_keys[] = {
     {"upscale-video",         K_ENUM,   "nearest", OFF(upscale_video),    0, 1, true, false, {"nearest", "linear"}, 2},
     {"downscale-video",       K_ENUM,   "nearest", OFF(downscale_video),  0, 1, true, false, {"nearest", "linear"}, 2},
     {"video-decode-ahead",    K_INT,    "250",     OFF(video_decode_ahead_ms), 10, 60000, true, true, {NULL}, 0},
+    {"video-hardware-decode", K_ENUM,   "auto",    OFF(video_hw_decode),       0, 7, true, false,
+                                          {"none", "auto", "cuvid", "qsv", "amf", "cuda", "d3d11va", "dxva2"}, 8},
     {"loop-vieworder",        K_BOOL,   "true",    OFF(loop_vieworder),   0, 0,     false, false, {NULL}, 0},
     {"loop-videos",           K_BOOL,   "true",    OFF(loop_videos),      0, 0,     false, false, {NULL}, 0},
     {"loop-animations",       K_BOOL,   "true",    OFF(loop_animations),  0, 0,     false, false, {NULL}, 0},
@@ -200,11 +202,16 @@ static void add_warning(const char* fmt, ...)
     g_warnings[g_warning_count++] = msg;
 }
 
+static void clear_warnings_locked(void)   /* caller holds the config lock */
+{
+    for (int i = 0; i < g_warning_count; ++i) free(g_warnings[i]);
+    g_warning_count = 0;
+}
+
 void config_clear_warnings(void)   // [lock]
 {
     config_lock();
-    for (int i = 0; i < g_warning_count; ++i) free(g_warnings[i]);
-    g_warning_count = 0;
+    clear_warnings_locked();
     config_unlock();
 }
 /* Canonical .ini text of a key's current value. Heap allocated; the caller frees.
@@ -350,6 +357,21 @@ static void warn_keep(const KeyDef* k, int line, const char* fmt, ...)
     free(cur);
 }
 
+/* The index of `text` in the key's enum list. An enum that starts with "none"
+   is a switch: false/0/no/off select "none", true/1/yes/on select "auto". */
+static int enum_index(const KeyDef* k, const char* text)
+{
+    for (int i = 0; i < k->enum_count; ++i)
+        if (_stricmp(k->enums[i], text) == 0) return i;
+
+    bool on;
+    if (k->enum_count > 1 && _stricmp(k->enums[0], "none") == 0 && parse_bool(text, &on)) {
+        for (int i = 0; i < k->enum_count; ++i)
+            if (_stricmp(k->enums[i], on ? "auto" : "none") == 0) return i;
+    }
+    return -1;
+}
+
 /* Validate and store one key. Returns false when the text is unusable (the
    old value is kept) after recording a warning. `derive` runs normalize()
    afterwards; the .ini parser defers it until the whole file has been read. The
@@ -437,9 +459,7 @@ static bool apply_value(const KeyDef* k, const char* text, int line, bool derive
             break;
         }
         case K_ENUM: {
-            int idx = -1;
-            for (int i = 0; i < k->enum_count; ++i)
-                if (_stricmp(k->enums[i], text) == 0) { idx = i; break; }
+            int idx = enum_index(k, text);
             if (idx < 0) {
                 warn_keep(k, line, "'%s' is not one of the accepted values", text);
                 return false;
@@ -496,45 +516,66 @@ static bool apply_value(const KeyDef* k, const char* text, int line, bool derive
 
 /* ----------------------------------------------------------- public setters */
 
+/* The one text input path. The caller holds the config lock. */
+static bool config_set_locked(const char* key, const char* value)
+{
+    const KeyDef* k = find_key(key);
+    if (!k) { add_warning("unknown key '%s' (ignored)", key ? key : ""); return false; }
+    return apply_value(k, value ? value : "", 0, true);
+}
+
+static bool set_int_locked(const char* key, long long v)   /* caller holds the config lock */
+{
+    char* text = heap_format("%lld", v);
+    bool ok = config_set_locked(key, text);
+    free(text);
+    return ok;
+}
+
 bool config_set(const char* key, const char* value)   // [lock]
 {
     config_lock();
-    const KeyDef* k = find_key(key);
-    if (!k) {
-        add_warning("unknown key '%s' (ignored)", key ? key : "");
-        config_unlock();
-        return false;
-    }
-    bool ok = apply_value(k, value ? value : "", 0, true);
+    bool ok = config_set_locked(key, value);
     config_unlock();
     return ok;
 }
 
 /* Text is the only input path: a typed setter formats to canonical text and
    goes through the same validation as the .ini parser. */
-static bool set_from_formatted(const char* key, char* text)   // [lock]
+static bool set_from_formatted(const char* key, char* text)
 {
     bool ok = config_set(key, text);
     free(text);
     return ok;
 }
 
-bool config_set_int(const char* key, long long v)     { return set_from_formatted(key, heap_format("%lld", v)); }        // [lock]
+bool config_set_int(const char* key, long long v)   // [lock]
+{
+    config_lock();
+    bool ok = set_int_locked(key, v);
+    config_unlock();
+    return ok;
+}
 
 /* ---------------------------------------------------------- defaults / file */
 
 const Config* config(void) { return &g_config; }
 
-void config_reset(void)   // [lock]
+static void reset_locked(void)   /* caller holds the config lock */
 {
-    config_lock();
-    config_clear_warnings();
+    clear_warnings_locked();
     g_config.window_position_known = false;   /* defaults are placeholders, not a position */
     for (int i = 0; i < KEY_COUNT; ++i)
         apply_value(&g_keys[i], g_keys[i].def, 0, false);
 
     normalize();
     g_dirty = false;
+}
+
+void config_reset(void)   // [lock]
+{
+    config_lock();
+    reset_locked();
     config_unlock();
 }
 
@@ -556,29 +597,8 @@ const char* config_path(void)
     return g_path;
 }
 
-bool config_save(void)   // [lock]
+static char* serialize_locked(void)   /* caller holds the config lock */
 {
-    config_lock();
-    if (!g_dirty) { config_unlock(); return false; }
-
-    char* text = config_serialize();
-    if (!text) { config_unlock(); return false; }
-
-    if (!heap_write_file(config_path(), text, strlen(text))) {
-        util_set_error("could not write %s (error %lu)", path_basename(config_path()), (unsigned long)GetLastError());
-        free(text);
-        config_unlock();
-        return false;
-    }
-    free(text);
-    g_dirty = false;
-    config_unlock();
-    return true;
-}
-
-char* config_serialize(void)   // [lock]
-{
-    config_lock();
     Buf b;
     buf_init(&b);
     buf_append_str(&b, "# media-viewer configuration\n");
@@ -596,7 +616,33 @@ char* config_serialize(void)   // [lock]
         free(text);
     }
 
-    char* out = buf_take(&b);
+    return buf_take(&b);
+}
+
+bool config_save(void)   // [lock]
+{
+    config_lock();
+    if (!g_dirty) { config_unlock(); return false; }
+
+    char* text = serialize_locked();
+    if (!text) { config_unlock(); return false; }
+
+    if (!heap_write_file(config_path(), text, strlen(text))) {
+        util_set_error("could not write %s (error %lu)", path_basename(config_path()), (unsigned long)GetLastError());
+        free(text);
+        config_unlock();
+        return false;
+    }
+    free(text);
+    g_dirty = false;
+    config_unlock();
+    return true;
+}
+
+char* config_serialize(void)   // [lock]
+{
+    config_lock();
+    char* out = serialize_locked();
     config_unlock();
     return out;
 }
@@ -618,7 +664,7 @@ static void trim(char* s)
 bool config_load_file(const char* path)   // [lock]
 {
     config_lock();
-    config_reset();
+    reset_locked();
 
     size_t len = 0;
     char* text = heap_read_file(path, &len);
@@ -713,8 +759,8 @@ void config_note_window_position(int x, int y)   // [lock]
            placeholder coordinates (-1,-1), which apply_value() alone cannot tell
            apart from "no position". */
         g_config.window_position_known = true;
-        config_set_int("window-x", x);
-        config_set_int("window-y", y);
+        set_int_locked("window-x", x);
+        set_int_locked("window-y", y);
     }
     config_unlock();
 }
@@ -723,8 +769,8 @@ void config_note_window_size(int logical_w, int logical_h)   // [lock]
 {
     config_lock();
     if (g_config.remember_position) {
-        config_set_int("window-width", logical_w);
-        config_set_int("window-height", logical_h);
+        set_int_locked("window-width", logical_w);
+        set_int_locked("window-height", logical_h);
     }
     config_unlock();
 }

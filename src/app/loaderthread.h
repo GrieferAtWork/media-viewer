@@ -14,14 +14,20 @@
 typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
+#ifndef APP_VIDEO_FWD
+#define APP_VIDEO_FWD
+typedef struct Video Video;     /* opaque: the object video.c defines */
+#endif /* APP_VIDEO_FWD */
+
 /* --------------------------------------------------------------------------
    loaderthread.c - one media item's decode and its playback pump. A LoaderThread
    belongs to one media item and decodes exactly one file - the path it was
    prepared with - so there is no request queue. Its worker comes from a static
-   pool, is claimed at init and handed back at fini. The worker publishes a stage
-   (preview, finished media, or the failure reason) and nudges the UI thread to
-   harvest it, then stays alive as the animation pump. Every wait blocks on an
-   event the worker sets: no polling, no sleeping. Details: doc/loaderthread.md.
+   pool, is claimed at init and handed back at fini. The worker sniffs the file,
+   publishes a stage (preview, finished media, or the failure reason) and nudges
+   the UI thread to harvest it, then stays alive as the playback pump: the frames
+   of an animation, the decoding of a video. Every wait blocks on an event the
+   worker sets: no polling, no sleeping. Details: doc/loaderthread.md.
    -------------------------------------------------------------------------- */
 
 #define LOADER_OVERLAY_MS 10   /* a decode still in flight past this arms the overlay */
@@ -76,8 +82,8 @@ typedef struct LoaderThread {
     struct Media*    _media;                           /* [1..1] [const] the item this thread decodes */
     Window*          _owner_window;                    /* [1..1] [const] the window the nudges go to  */
     char*            _path;                            /* [1..1] [const] [owned] the one file this loader decodes */
-    MediaProbe       _probe;                           /* [owned] the sniff the item made on that file: its
-                                                      open handle is the decoder's                          */
+    Video*           _video;                           /* [0..1] [owned] [lock(_lock)] the playback object of a
+                                                      video item: made by the worker, released at fini        */
     struct LoaderWorker* _worker;                      /* [0..1] [valid_if(_thread_is_up)] the
                                                       worker running this loader: handed back to
                                                       the pool at fini, not owned here      */
@@ -110,15 +116,14 @@ typedef struct LoaderThread {
     LARGE_INTEGER    _qpc_frequency;                   /* [1..1] [const] the tick size of this clock */
 } LoaderThread;
 
-/* Prepare the loader the caller owns and start its worker decoding `path` for
-   `media`. `probe` is the sniff the item already made on that file: the loader
-   takes it over (the caller must not free it), and its open handle is the one the
-   decoder reads - a file is never opened twice. false when the events or the
-   thread can't be created (reason in the calling thread's last-error slot). fini
-   stops the worker, releases everything the object holds and hands the worker back
-   to the pool; it never frees the object. */
+/* Prepare the loader the caller owns and start its worker on `path` for `media`.
+   The worker sniffs the file itself: a video is decoded by this thread, anything
+   else goes through a format handler. false when the events or the thread can't
+   be created (reason in the calling thread's last-error slot). fini stops the
+   worker, releases everything the object holds and hands the worker back to the
+   pool; it never frees the object. */
 bool loader_thread_init(LoaderThread* loader, struct Media* media,
-                        Window* owner_window, const char* path, MediaProbe* probe);
+                        Window* owner_window, const char* path);
 void loader_thread_fini(LoaderThread* loader);
 
 /* Empty the worker pool (every parked worker exits, is joined and freed). */
@@ -137,6 +142,10 @@ LoaderStatus loader_status(LoaderThread* loader);               // [lock]
 bool loader_running(LoaderThread* loader);                      // [lock] the decode is in flight
 bool loader_idle(LoaderThread* loader);                         // [lock] the decode is terminal
 bool loader_overlay_armed(LoaderThread* loader);                // [lock]
+
+/* The playback object this loader runs for a video file, NULL for every other
+   kind. The loader owns it: the UI thread only reads and commands it. */
+Video* loader_video(LoaderThread* loader);                      // [lock]
 
 /* Explicit waits on the loader's state. false means "not reached within
    timeout_ms". */

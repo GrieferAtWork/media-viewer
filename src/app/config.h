@@ -48,6 +48,20 @@ typedef enum ScaleMethod {
     SCALE_LINEAR  = 1     /* area average when downsampling */
 } ScaleMethod;
 
+/* How FFmpeg decodes video. The names are FFmpeg's: a dedicated vendor decoder
+   (`<codec>_cuvid`, ...) or a hwaccel device on the ordinary decoder. `auto` takes
+   the first one the machine supports; anything else falls back to software. */
+typedef enum VideoHardware {
+    HW_NONE = 0,      /* software decoding */
+    HW_AUTO = 1,      /* whichever hardware way works here */
+    HW_CUVID = 2,     /* NVDEC as its own decoder */
+    HW_QSV = 3,       /* Intel Quick Sync */
+    HW_AMF = 4,       /* AMD AMF */
+    HW_CUDA = 5,      /* NVDEC hwaccel on the ordinary decoder */
+    HW_D3D11VA = 6,   /* Direct3D 11 hwaccel */
+    HW_DXVA2 = 7      /* Direct3D 9 hwaccel */
+} VideoHardware;
+
 /* Control-bar visibility modes: parsed and stored here, applied by the bar. */
 typedef enum BarVisibility {
     BAR_NEVER = 0,
@@ -103,6 +117,8 @@ typedef struct Config {
     bool loop_animations;
     int  video_decode_ahead_ms;           /* milliseconds of video the decoder
                                              keeps ready: 10..60000             */
+    VideoHardware video_hw_decode;        /* none = software decoding; auto =
+                                             the first hardware way that works   */
     bool pan_beyond_edges;            /* the media may be dragged out of the area   */
     bool pan_invert;                  /* pan commands move the media the other way  */
     bool preload_prev;
@@ -122,12 +138,10 @@ typedef struct Config {
     int     binding_count[CMD_COUNT];                        /* in use per command: 0..MAX_BINDINGS_PER_COMMAND */
 } Config;
 
-/* `[lock]` on an entry point means it takes the config lock itself and may be
-   called from any thread. Threads that only *read* the config (loader threads)
-   must hold config_lock() around a config() read: a setter can free and replace
-   its heap strings at any moment. The UI thread is the only writer, so it needs
-   no lock. An entry point without `[lock]` touches only the static key table or
-   expects the caller to hold the lock. */
+/* `[lock]` on an entry point: it takes the config lock itself, so it is safe to
+   call from any thread. `config()` takes no lock: a thread reading through it
+   holds config_lock() while it does, since a setter can replace a heap string at
+   any moment. An entry point without the mark touches only the static key table. */
 void config_lock(void);
 void config_unlock(void);
 

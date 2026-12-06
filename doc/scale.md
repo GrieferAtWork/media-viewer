@@ -45,7 +45,10 @@ x0, y0, x1, y1, bg)` samples the media for every screen pixel of the visible
 rect (the rect, not the whole displayed size, is walked), and writes BGRA into
 the composite buffer: `dst` points at the viewport's first pixel, `dst_w` is the
 world row stride. `scale_composite_row` does exactly one screen row of it.
-Media and background meet in that single write - nothing is painted first.
+Media and background meet in that single write - nothing is painted first. A video
+frame is not sampled by this module: `media.c` scales it with FFmpeg's `sws_scale`,
+mapping `nearest` to `SWS_POINT` and `linear` to `SWS_BILINEAR` when the media grows
+and `SWS_AREA` when it shrinks (`doc/media.md`).
 
 - Nearest sampling walks **runs**: consecutive screen pixels that map to the same
   source pixel. The mapping is stepped with a remainder accumulator over half

@@ -104,6 +104,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"upscale-video",         "nearest"},
     {"downscale-video",       "nearest"},
     {"video-decode-ahead",    "250"},
+    {"video-hardware-decode", "auto"},
     {"loop-vieworder",        "true"},
     {"loop-videos",           "true"},
     {"loop-animations",       "true"},

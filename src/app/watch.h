@@ -53,11 +53,11 @@ typedef struct ChangeWatchManager {
    and `cookie`: the handle watch_remove consumes. Several registrations may
    name the same file. NULL when it cannot be allocated. */
 WatchHandle* watch_add(ChangeWatch* watch, const char* file_name,
-                       WatchCallback callback, void* cookie);
+                       WatchCallback callback, void* cookie);   // [lock]
 /* End one registration of this watch. */
-void watch_remove(ChangeWatch* watch, WatchHandle* handle);
+void watch_remove(ChangeWatch* watch, WatchHandle* handle);     // [lock]
 /* How many registrations this watch holds. */
-int watch_registration_count(ChangeWatch* watch);
+int watch_registration_count(ChangeWatch* watch);               // [lock]
 
 /* Prepare the manager. false when its table cannot be allocated; the reason is
    then in util_last_error(). */

@@ -1,11 +1,11 @@
 # Media item (`src/app/media.c`, `src/app/media_paint.c`, `src/app/media_overlay.c`, `src/app/media_refine.c`)
 
-One media item at a time: its decoded pixels, its vector geometry, or the reason it
-has neither. The decode runs on the item's own loader thread
+One media item at a time: its decoded pixels, the frame a video plays, its vector
+geometry, or the reason it has neither. The decode runs on the item's own loader thread
 (`doc/loaderthread.md`); this module holds what the screen shows and applies whatever
-the loader hands back. The result is always full-resolution heap BGRA, a
-rasterized-per-paint vector, or a technical error string the composite renders where
-the media would have been.
+the loader hands back. The result is full-resolution heap BGRA, an `AVFrame` handed over
+by FFmpeg, a rasterized-per-paint vector, or a technical error string the composite
+renders where the media would have been.
 
 `Media` is opaque: `media_create(window, path)` makes one for one file — its decode
 thread comes up with it and starts immediately — and `media_destroy(media)` releases
@@ -20,11 +20,13 @@ own loader thread.
 ```c
 struct Media {                      /* members are private to media.c (_) */
     Window*             _owner_window;  /* [1..1] [const] the window the item is shown in */
-    LoaderThread        _loader;    /* [owned] [valid_if(_has_loader)] the thread that
-                                       decodes this item; a video has none          */
-    bool                _has_loader;
+    LoaderThread        _loader;    /* [owned] the thread that decodes and plays this item */
     Image               _pixels;    /* the pixels currently displayed: this item's own
-                                       buffer, or _video's frame while _video is set */
+                                       buffer, empty while a video shows a frame     */
+    const AVFrame*      _video_frame; /* [0..1] the frame a video item displays, a view
+                                       of the picture its playback object queued      */
+    SwsContext*         _sws;       /* [0..1] [owned] the scale that put the last video
+                                       frame into the world buffer                    */
     char*               _error;     /* [0..1] [owned] why the item has no pixels  */
     char*               _path;      /* [0..1] [owned] the file the pixels came from */
     WatchHandle*        _watch;     /* [0..1] [owned] the item's file in the window's change watch */
@@ -42,8 +44,6 @@ struct Media {                      /* members are private to media.c (_) */
     bool                _inherited; /* _view came from the item this one replaces */
     MediaOverlay        _overlay;   /* [owned] loading text, error view, its buttons */
     Anim*               _anim;      /* [0..1] [lock(_anim_lock)] [owned] the playback */
-    Video*              _video;     /* [0..1] [owned] playback of a video item; the
-                                       displayed pixels are a view of its frame          */
 
     LoaderCtx*          _vec_ctx;   /* [0..1] [owned] the context of a raster-per-paint item */
     int                 _vec_w, _vec_h;    /* [valid_if(_vec_ctx)] the drawing's natural size */
@@ -58,8 +58,8 @@ instance. Each `Media` owns one (`media_overlay(m)`), with the two `HWND`s in it
 private `_open_externally_button` / `_retry_button`.
 
 Observables: `media_current_path(m)` (NULL when nothing is displayed),
-`test_media_image(m)`, `media_error_text(m)`, `media_has_pixels(m)`,
-`media_is_vector(m)`, `media_can_display(m)`, `test_media_format(m)`, `media_kind(m)`,
+`test_media_image(m)`, `media_error_text(m)`, `media_has_pixels(m)` (pixels or a video
+frame are on screen), `media_is_vector(m)`, `media_can_display(m)`, `test_media_format(m)`, `media_kind(m)`,
 `test_media_open_button(...)`, `test_media_retry_button(...)`,
 `test_media_image_size(m, &w, &h)`, `test_media_display_rect(m, &x0, &y0, &x1, &y1)`,
 `media_is_animated(m)`, `test_media_frame_count(m)`, `test_media_loops(m)`,
@@ -68,9 +68,10 @@ read with `error_get()` — an empty slot reads as `""`, so a "no error" test ch
 first character, not the pointer — and released by `media_clear(m)` with the pixels.
 
 `media_view(m)`, `media_overlay(m)`, `media_loader(m)` and `media_textview(m)` hand out
-the item's transform, overlay, loader thread and text pane; the pane is NULL unless the
-kind is `KIND_TEXT` and the loader is NULL for a video, whose playback `media_video(m)`
-returns. `media_create` registers the file with the change watch of its
+the item's transform, overlay, loader thread and text pane; every item has a loader
+thread, the text pane is NULL unless the kind is `KIND_TEXT`. `media_video(m)` returns
+the `Video` that thread built for a video item (NULL for every other kind): the item only
+reads and commands it. `media_create` registers the file with the change watch of its
 directory before the loader thread starts and keeps the handle; with `watch-changes` off
 there is no handle (`doc/watch.md`).
 
@@ -78,12 +79,12 @@ there is no handle (`doc/watch.md`).
 
 | entry point | what it does |
 |---|---|
-| `media_create(window, path)` / `media_destroy(media)` | the item for one file, decode starting at once / stop the thread and release everything. `media_create` probes the file once (`doc/mediatype.md`) and hands that probe to whoever decodes it: a `KIND_VIDEO` gets a `Video` (`doc/video.md`) and no loader thread, every other kind gets a `LoaderThread` |
+| `media_create(window, path)` / `media_destroy(media)` | the item for one file, decode starting at once / clear the item, stop its loader thread and release everything. The loader thread probes the file itself (`doc/mediatype.md`): a `KIND_VIDEO` is played by that thread (`doc/video.md`), every other kind is decoded by a handler |
 | `test_media_create(window, path)` | the same item, with the decode waited for |
 | `media_poll(media)` | harvest published stages and delivered animation frames during the composite pass; for a video it harvests frames and PCM; true when the item changed |
 | `test_media_wait_loaded(media, ms)` | block until the decode is loaded, failed or abandoned |
 | `test_media_loading(media)` | true while the decode is pending or in flight |
-| `test_media_clear(media)` | retire the item: pixels, error, playback object, vector context, pane (`media_clear`, static to `media.c`, is what `media_destroy` and the stage harvest call) |
+| `test_media_clear(media)` | retire the item: pixels, error, vector context, pane. The frame a video shows belongs to the playback object its loader thread runs, so clearing the item only drops the view of it (`media_clear`, static to `media.c`, is what `media_destroy` and the stage harvest call) |
 | `media_inherit_view(media, replaced)` | take the zoom, pan and zoom rule of the item being replaced, so the first stage doesn't reset them |
 
 An item decodes exactly one file; an item that must show a different file is a
@@ -99,9 +100,8 @@ the media item; the full decode of the same file is a second stage replacing it.
 is displayed or an error is shown. When a stage is applied, an animated item gets its
 seek range (`0..frames-1`) and `anim_create(...)` takes the stage's context
 (`doc/anim.md`). A raster-handler stage carries no pixels: its context moves to
-`_vec_ctx` and its `info` size to `_vec_w`/`_vec_h`. `media_clear` retires the playback
-object first — it owns the item's buffers until the decode thread's reference goes —
-and closes the vector context. The title bar is the pipeline's business, not the media
+`_vec_ctx` and its `info` size to `_vec_w`/`_vec_h`. `media_clear` releases the buffers the item owns and drops its view of a video frame -
+the playback object that owns it lives on the loader thread. The title bar is the pipeline's business, not the media
 object's (`doc/rendering.md`).
 
 `media_frame_changed(media)` bumps the content generation (invalidating the cached
@@ -158,6 +158,13 @@ invalidates it.
   rect, media sampled over the media background inside it (`doc/scale.md`), one write per
   buffer pixel. `_rect_*` records the visible rect, or all-zero when nothing of the image
   fits. Error-view controls are hidden.
+- **Video frame:** when `_video_frame` is set there are no pixels of the item's own. The
+  band and display background are painted and `sws_scale` writes the frame straight into
+  the clipped media rect: the cached `_sws` context is built for the source crop lying
+  behind that rect and the rect's size, output `AV_PIX_FMT_RGB32`, `SWS_POINT` for a
+  nearest kernel, `SWS_BILINEAR` when the media grows and `SWS_AREA` when it shrinks. The
+  media size the transform uses is the frame's `width`/`height`. No scene is cached and no
+  refinement runs, so every paint of a video frame scales the visible rect.
 - **Sliding the viewport:** the media rect keeps its world position, so a pure pan moves
   only the viewport. When the last composite is still valid — same pixels, same
   `dw x dh`, same client size and band, same media background and bar colour, nothing
@@ -209,9 +216,10 @@ from `text-color` (`media_overlay_shadow_rgb()`: black when text luminance is �
 white below). Arming and clearing both post a `WM_APP` nudge (`doc/loaderthread.md`), so
 the text appears and disappears without user input.
 
-`media_destroy(media)` stops the loader thread (returning its worker to the pool),
-releases the watch registration, clears the item, and releases the overlay and text pane;
-`MediaSplit` does the same for the unit's sides and their backdrops (`doc/split.md`).
+`media_destroy(media)` clears the item, then stops its loader thread (destroying a
+playback object it runs and returning the worker to the pool), releases the watch
+registration, and releases the refine cache, overlay and text pane; `MediaSplit` does the
+same for the unit's sides and their backdrops (`doc/split.md`).
 
 ## Tests
 

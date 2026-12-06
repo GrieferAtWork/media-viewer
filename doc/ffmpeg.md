@@ -11,7 +11,9 @@ and resolves every entry point with `GetProcAddress`; the result is one global
 `SRWLOCK`, so two videos opened at once bind only once. On failure it returns
 `NULL` and leaves the reason in the calling thread's last-error slot; nothing
 stays loaded. `ffmpeg_shutdown()` `FreeLibrary`s all five modules and clears the
-singleton, so a later `ffmpeg_require()` starts over.
+singleton, so a later `ffmpeg_require()` starts over. It is only legal when nothing
+FFmpeg made is still alive: every media item, loader thread and decoder must be
+destroyed first, otherwise FFmpeg's own objects point into unmapped code.
 
 A handed-out `LibFFmpeg` is complete: every handle and every function pointer is
 filled before the object is returned, so a user never tests an entry point.
@@ -39,9 +41,9 @@ the two sets of same-named headers cannot collide.
 
 - `ffmpeg_error_text(ff, code)` — `av_strerror` text for a return code, as a heap
   string; a code with no text becomes `FFmpeg error 0x…`.
-- `ffmpeg_open_decoder(ff, fmt, stream)` — context for a stream: find the decoder,
-  allocate a context, copy the stream parameters, open it. NULL plus a last-error
-  message when any step fails.
+- `ffmpeg_open_decoder(ff, fmt, stream, codec)` — context for a stream: allocate a
+  context, copy the stream parameters, open it. `codec` NULL means FFmpeg's own choice.
+  NULL plus a last-error message when any step fails.
 - `test_ffmpeg_capture_logs(on)` — swaps in a log callback that appends every message
   of `AV_LOG_ERROR` or worse to a buffer, and `test_ffmpeg_log_text()` returns it
   (caller frees). Off, the default callback is restored and the log goes to stdout.
@@ -49,3 +51,10 @@ the two sets of same-named headers cannot collide.
 `--preload-ffmpeg-dlls` on the command line runs `ffmpeg_require()` and exits; the
 OS link cache is cold after every build, and this warms it before the suite runs
 (`test.bat`).
+
+## Hardware decoding entry points
+
+The binding also resolves `avcodec_find_decoder_by_name`, `avcodec_get_hw_config`,
+`av_hwdevice_ctx_create`, `av_hwframe_transfer_data` and `av_pix_fmt_desc_get` - the
+functions `src/app/video_decoder.c` needs to pick a vendor decoder or attach a hwaccel
+device. doc/video.md.

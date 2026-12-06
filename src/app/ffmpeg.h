@@ -22,6 +22,8 @@
 #include "../external/FFmpeg/include/libavformat/avformat.h"
 #include "../external/FFmpeg/include/libavutil/channel_layout.h"
 #include "../external/FFmpeg/include/libavutil/frame.h"
+#include "../external/FFmpeg/include/libavutil/hwcontext.h"
+#include "../external/FFmpeg/include/libavutil/pixdesc.h"
 #include "../external/FFmpeg/include/libavutil/rational.h"
 #include "../external/FFmpeg/include/libavutil/samplefmt.h"
 #include "../external/FFmpeg/include/libavutil/time.h"
@@ -34,7 +36,9 @@
 #include "../external/FFmpeg/include-dyn/libavformat/avformat.h"
 #include "../external/FFmpeg/include-dyn/libavutil/error.h"
 #include "../external/FFmpeg/include-dyn/libavutil/frame.h"
+#include "../external/FFmpeg/include-dyn/libavutil/hwcontext.h"
 #include "../external/FFmpeg/include-dyn/libavutil/log.h"
+#include "../external/FFmpeg/include-dyn/libavutil/pixdesc.h"
 #include "../external/FFmpeg/include-dyn/libswresample/swresample.h"
 #include "../external/FFmpeg/include-dyn/libswscale/swscale.h"
 
@@ -53,7 +57,12 @@ typedef struct LibFFmpeg {
     ffmpeg_av_strerror                   av_strerror;                   // [1..1] [const]
     ffmpeg_av_frame_alloc                av_frame_alloc;                // [1..1] [const]
     ffmpeg_av_frame_free                 av_frame_free;                 // [1..1] [const]
+    ffmpeg_av_pix_fmt_desc_get           av_pix_fmt_desc_get;           // [1..1] [const]
+    ffmpeg_av_hwdevice_ctx_create        av_hwdevice_ctx_create;        // [1..1] [const]
+    ffmpeg_av_hwframe_transfer_data      av_hwframe_transfer_data;      // [1..1] [const]
     ffmpeg_avcodec_find_decoder          avcodec_find_decoder;          // [1..1] [const]
+    ffmpeg_avcodec_find_decoder_by_name  avcodec_find_decoder_by_name;  // [1..1] [const]
+    ffmpeg_avcodec_get_hw_config         avcodec_get_hw_config;         // [1..1] [const]
     ffmpeg_avcodec_alloc_context3        avcodec_alloc_context3;        // [1..1] [const]
     ffmpeg_avcodec_parameters_to_context avcodec_parameters_to_context; // [1..1] [const]
     ffmpeg_avcodec_open2                 avcodec_open2;                 // [1..1] [const]
@@ -86,20 +95,22 @@ typedef struct LibFFmpeg {
  * executable and bound there. NULL when that fails; the reason is in the calling
  * thread's last-error slot. Subsequent calls return the same object without
  * loading anything again. */
-LibFFmpeg* ffmpeg_require(void);   // [lock] (its own lock)
+LibFFmpeg* ffmpeg_require(void);   // [lock]
 
 /* FreeLibrary for every module ffmpeg_require loaded. Safe to call when nothing
- * was ever loaded. */
-void      ffmpeg_shutdown(void);   // [lock] (its own lock)
+ * was ever loaded. Nothing that uses FFmpeg may be alive when it is called: every
+ * media item, loader thread and decoder must be gone first. */
+void      ffmpeg_shutdown(void);
 
 /* FFmpeg's message for a return code, as a heap string (NULL when the code has
  * no text). */
 char*     ffmpeg_error_text(const LibFFmpeg* ff, int code);
 
-/* Decoder context for `stream` of `fmt`; NULL on failure, with the reason in the
- * calling thread's last-error slot. */
+/* Decoder context for `stream` of `fmt`, opened with `codec` (NULL: the decoder
+ * FFmpeg picks for that stream). NULL on failure, with the reason in the calling
+ * thread's last-error slot. */
 AVCodecContext* ffmpeg_open_decoder(const LibFFmpeg* ff, const AVFormatContext* fmt,
-                                    int stream);
+                                    int stream, const AVCodec* codec);
 
 #ifndef WITHOUT_TESTS
 /* true once ffmpeg_require() has bound the DLLs. */

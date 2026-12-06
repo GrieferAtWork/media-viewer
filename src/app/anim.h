@@ -37,8 +37,9 @@ void  anim_release(Anim* anim);   // [lock]
    screen showed belongs to the object until it is freed. */
 void  anim_retire(Anim* anim);    // [lock]
 
-/* The loader thread: decode frames while the accumulator has one to ask for. */
-void  anim_pump(Anim* anim);      // [lock]
+/* The loader thread: decode frames while the accumulator has one to ask for.
+   Only that thread runs a pump pass. */
+void  anim_pump(Anim* anim);
 
 /* The UI thread: the frame the pump produced lands on the screen. */
 bool  anim_harvest(Anim* anim);   // [lock]

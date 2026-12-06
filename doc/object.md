@@ -50,6 +50,12 @@ A lock owned by an object is initialized in its prepare call, never left to the
 zero fill. A lock shared by a whole module is a static `SRWLOCK` set to
 `SRWLOCK_INIT`.
 
+`[lock]` on a function: all locking happens inside it, so it is safe to call from
+any thread at any time. It never applies to `init`/`fini`, to a function with no
+lock, or to one that is not thread-safe for another reason - a decode round
+belongs to the item's loader thread, a pump pass to the thread running it. A field
+keeps `[lock(LOCK)]` or `[lock(PRIVATE("THREAD"))]` to name what guards it.
+
 ## Debug enforcement
 
 - `app_assert` on the instance argument: a call on an unowned object trips

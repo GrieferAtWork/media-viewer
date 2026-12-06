@@ -386,6 +386,7 @@ static void test_reset_state(void)
     loader_pool_clear();                  /* no worker thread is parked      */
     config_reset();                       /* the documented defaults         */
     config_set("default-zoom", "100");
+    config_set("video-hardware-decode", "none");   /* deterministic decoding */
 }
 
 static void run_test(const Test *test)

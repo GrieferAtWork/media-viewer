@@ -634,7 +634,7 @@ static HANDLE perf_log_open(void)
     return g_perf_log;
 }
 
-void perf_trace_impl(const char* file, int line, const char* fmt, ...)
+void perf_trace_impl(const char* file, int line, const char* fmt, ...)   // [lock]
 {
     va_list ap;
     va_start(ap, fmt);

@@ -53,7 +53,12 @@ static bool bind_all(LibFFmpeg* ff)
     FF_BIND(av_strerror,                   ff->avutil);
     FF_BIND(av_frame_alloc,                ff->avutil);
     FF_BIND(av_frame_free,                 ff->avutil);
+    FF_BIND(av_pix_fmt_desc_get,           ff->avutil);
+    FF_BIND(av_hwdevice_ctx_create,        ff->avutil);
+    FF_BIND(av_hwframe_transfer_data,      ff->avutil);
     FF_BIND(avcodec_find_decoder,          ff->avcodec);
+    FF_BIND(avcodec_find_decoder_by_name,  ff->avcodec);
+    FF_BIND(avcodec_get_hw_config,         ff->avcodec);
     FF_BIND(avcodec_alloc_context3,        ff->avcodec);
     FF_BIND(avcodec_parameters_to_context, ff->avcodec);
     FF_BIND(avcodec_open2,                 ff->avcodec);
@@ -143,17 +148,18 @@ char* ffmpeg_error_text(const LibFFmpeg* ff, int code)
 }
 
 AVCodecContext* ffmpeg_open_decoder(const LibFFmpeg* ff, const AVFormatContext* fmt,
-                                    int stream)
+                                    int stream, const AVCodec* codec)
 {
     app_assert(ff != NULL);
     app_assert(fmt != NULL);
     app_assert(stream >= 0);
     app_assert((unsigned)stream < (unsigned)fmt->nb_streams);
 
-    const AVCodec* codec = ff->avcodec_find_decoder(fmt->streams[stream]->codecpar->codec_id);
+    const AVCodecParameters* par = fmt->streams[stream]->codecpar;
+    if (!codec) codec = ff->avcodec_find_decoder(par->codec_id);
     if (!codec) {
         util_set_error("no FFmpeg decoder for stream %d (codec id %d)",
-                       stream, (int)fmt->streams[stream]->codecpar->codec_id);
+                       stream, (int)par->codec_id);
         return NULL;
     }
 
@@ -162,7 +168,7 @@ AVCodecContext* ffmpeg_open_decoder(const LibFFmpeg* ff, const AVFormatContext* 
         util_set_error("could not allocate the decoder for stream %d", stream);
         return NULL;
     }
-    if (ff->avcodec_parameters_to_context(ctx, fmt->streams[stream]->codecpar) < 0 ||
+    if (ff->avcodec_parameters_to_context(ctx, par) < 0 ||
         ff->avcodec_open2(ctx, codec, NULL) < 0) {
         util_set_error("FFmpeg could not open the decoder for stream %d (%s)",
                        stream, codec->name);
@@ -173,7 +179,7 @@ AVCodecContext* ffmpeg_open_decoder(const LibFFmpeg* ff, const AVFormatContext* 
 }
 
 #ifndef WITHOUT_TESTS
-bool test_ffmpeg_loaded(void)
+bool test_ffmpeg_loaded(void)   // [lock]
 {
     AcquireSRWLockExclusive(&g_ffmpeg_lock);
     bool loaded = g_ffmpeg_bound;

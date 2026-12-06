@@ -16,6 +16,7 @@
 #include "../config.h"
 #include "../util.h"
 #include "../window.h"
+#include "../ffmpeg.h"
 
 /* Phase 4.5 asserts the decode interface itself: the status codes, the cancel
    predicate, who owns frame 0, and the geometry a handler reports from the
@@ -829,8 +830,16 @@ static void t4_24_the_media_item_carries_what_its_handler_reported(Window* win)
     expect(w == 12 && h == 9, "the SVG geometry is %dx%d", w, h);
     free(path);
 
+    /* A header-only container: FFmpeg reads the file and reports the missing
+       index. Its message is collected here rather than printed. */
     path = fixture_path("clip.mp4");
+    test_ffmpeg_capture_logs(true);
     test_render_load(window_render(win), path);
+    char* log = test_ffmpeg_log_text();
+    test_ffmpeg_capture_logs(false);
+    expect(strstr(log, "moov atom not found") != NULL,
+           "FFmpeg said \"%s\" about clip.mp4", log);
+    free(log);
     expect(!media_has_pixels(render_media(window_render(win))), "the video handler produced pixels");
     expect(strstr(media_error_text(render_media(window_render(win))), "FFmpeg") != NULL,
            "the video error text is \"%s\"", media_error_text(render_media(window_render(win))));

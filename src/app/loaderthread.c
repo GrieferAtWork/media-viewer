@@ -10,6 +10,7 @@
 #include "mediatype.h"
 #include "anim.h"
 #include "media.h"
+#include "video.h"
 
 /* ---------------------------------------------------------------- the pool
    A worker is a thread plus the events driving it. It sits in the pool until a
@@ -137,7 +138,7 @@ bool loader_take_stage(LoaderThread* loader, MediaStage* out)   // [lock]
 
 /* ----------------------------------------------------------- the worker pool */
 
-/* The "no worker is parked" handle, created on first use (under the pool lock). */
+/* The "no worker is parked" handle, created on first use. Caller holds g_pool_lock. */
 static HANDLE pool_empty_event(void)
 {
     if (!g_pool_empty) g_pool_empty = CreateEvent(NULL, TRUE, TRUE, NULL);
@@ -277,7 +278,7 @@ static LoaderWorker* worker_take(LoaderThread* loader)
 }
 
 /* Empty the pool: every parked worker exits and its handle goes with it. */
-void loader_pool_clear(void)
+void loader_pool_clear(void)   // [lock]
 {
     LoaderWorker* idle[LOADER_WORKER_POOL];
     int n;
@@ -308,6 +309,8 @@ typedef struct DecodeCookie {
     LoaderThread* loader;   /* [1..1] [const] the loader running this decode */
 } DecodeCookie;
 
+/* The decode's cancellation check: it runs on the loader thread while that decode
+   is in flight. */
 static bool decode_cancel(void* cookie)
 {
     DecodeCookie* c = (DecodeCookie*)cookie;
@@ -539,6 +542,54 @@ static int decode_media(const char* path, MediaProbe* probe, MediaStage* out,
 
 /* ----------------------------------------------------------- the loader body */
 
+/* ------------------------------------------------------------ video playback
+   A video file has no format handler: FFmpeg reads the container and this worker
+   is the decoder. It opens the file, fills the frame and PCM buffers to the
+   configured lookahead, and then waits for the UI thread to wake it with a
+   command or a clock tick. doc/video.md. */
+static void video_loader_body(LoaderThread* loader, MediaProbe* probe)
+{
+    MediaFormat format = probe->format;
+    mediatype_probe_free(probe);   /* FFmpeg reads the file by name: the handle is not needed */
+
+    Video* video = video_create(loader->_owner_window, loader, loader->_path);
+
+    AcquireSRWLockExclusive(&loader->_lock);
+    loader->_video = video;
+    ReleaseSRWLockExclusive(&loader->_lock);
+
+    bool opened = video != NULL && video_open(video);
+    if (opened) video_work(video);   /* the lookahead is filled before the stage lands */
+
+    MediaStage stage;
+    memset(&stage, 0, sizeof(stage));
+    image_init(&stage.pixels);
+    stage.path   = heap_strdup(loader->_path);
+    stage.format = format;
+    stage.kind   = KIND_VIDEO;
+    if (opened) {
+        stage.info.width      = video_width(video);
+        stage.info.height     = video_height(video);
+        stage.first_delay     = video_frame_delay_ms(video);
+    } else {
+        stage.error = heap_strdup(video ? video_error(video) : "the video could not be decoded");
+    }
+
+    AcquireSRWLockExclusive(&loader->_lock);
+    loader->_status = opened ? LOADER_LOADED : LOADER_FAILED;
+    publish_stage_locked(loader, &stage);
+    loader->_overlay_armed = false;
+    ReleaseSRWLockExclusive(&loader->_lock);
+    SetEvent(loader->_state_event);
+    nudge_ui(loader, opened ? LOADER_NUDGE_STAGE : LOADER_NUDGE_OVERLAY);
+
+    while (!loader->_stop_requested) {
+        WaitForSingleObject(loader->_queue_event, INFINITE);   /* a command, or a clock tick */
+        if (loader->_stop_requested) break;
+        if (opened) video_work(video);
+    }
+}
+
 static void loader_thread_body(LoaderThread* loader)
 {
     DecodeCookie cookie;
@@ -550,8 +601,18 @@ static void loader_thread_body(LoaderThread* loader)
     ReleaseSRWLockExclusive(&loader->_lock);
     SetEvent(loader->_state_event);
 
+    /* The sniff decides who serves the file: a video is decoded here, everything
+       else by a format handler. */
+    MediaProbe probe;
+    memset(&probe, 0, sizeof(probe));
+    if (mediatype_probe_file(loader->_path, &probe) && probe.kind == KIND_VIDEO) {
+        video_loader_body(loader, &probe);
+        SetEvent(loader->_finished_event);
+        return;
+    }
+
     MediaStage stage;
-    int st = decode_media(loader->_path, &loader->_probe, &stage, decode_cancel, &cookie, true);
+    int st = decode_media(loader->_path, &probe, &stage, decode_cancel, &cookie, true);
 
     AcquireSRWLockExclusive(&loader->_lock);
     if (st < 0) {
@@ -592,14 +653,13 @@ static void loader_thread_body(LoaderThread* loader)
 /* ----------------------------------------------------------- entry points */
 
 bool loader_thread_init(LoaderThread* loader, struct Media* media,
-                        Window* owner_window, const char* path, MediaProbe* probe)   // [lock]
+                        Window* owner_window, const char* path)
 {
     app_assert(loader != NULL);
     app_assert(media != NULL);
     app_assert(owner_window != NULL);
     app_assert(path != NULL);
     app_assert(path[0] != '\0');
-    app_assert(probe != NULL);
 
     memset(loader, 0, sizeof(LoaderThread));
     InitializeSRWLock(&loader->_lock);
@@ -607,10 +667,6 @@ bool loader_thread_init(LoaderThread* loader, struct Media* media,
     loader->_owner_window = owner_window;
     loader->_path   = heap_strdup(path);
     if (!loader->_path) { util_set_error("loader_thread_init: out of memory"); return false; }
-
-    /* The sniff and its open handle move in: the worker reads the file through it. */
-    loader->_probe = *probe;
-    memset(probe, 0, sizeof(*probe));
 
     QueryPerformanceFrequency(&loader->_qpc_frequency);
     for (int i = 0; i < LOADER_STAGE_QUEUE; ++i) image_init(&loader->_stage_queue[i].pixels);
@@ -636,7 +692,7 @@ bool loader_thread_init(LoaderThread* loader, struct Media* media,
     return true;
 }
 
-void loader_thread_fini(LoaderThread* loader)                                 // [lock]
+void loader_thread_fini(LoaderThread* loader)
 {
     app_assert(loader != NULL);
 
@@ -654,19 +710,19 @@ void loader_thread_fini(LoaderThread* loader)                                 //
     AcquireSRWLockExclusive(&loader->_lock);
     for (int i = 0; i < LOADER_STAGE_QUEUE; ++i)
         loader_clear_stage(&loader->_stage_queue[i]);
+    Video* video       = loader->_video;
+    loader->_video     = NULL;
     loader->_stage_head    = 0;
     loader->_stage_count   = 0;
     loader->_thread_is_up  = false;
     ReleaseSRWLockExclusive(&loader->_lock);
 
+    if (video) video_destroy(video);   /* the decoder's buffers go with the thread */
+
     if (loader->_queue_event)       CloseHandle(loader->_queue_event);
     if (loader->_state_event)       CloseHandle(loader->_state_event);
     if (loader->_finished_event)    CloseHandle(loader->_finished_event);
     if (loader->_first_frame_event) CloseHandle(loader->_first_frame_event);
-
-    /* The decode released the probe it was given; a loader that never decoded
-       still holds it. */
-    mediatype_probe_free(&loader->_probe);
 
     free(loader->_path);
     DBG_memset(loader, sizeof(LoaderThread));
@@ -720,6 +776,15 @@ bool loader_overlay_armed(LoaderThread* loader)                                /
     bool armed = loader->_overlay_armed;
     ReleaseSRWLockExclusive(&loader->_lock);
     return armed;
+}
+
+Video* loader_video(LoaderThread* loader)                                      // [lock]
+{
+    app_assert(loader != NULL);
+    AcquireSRWLockExclusive(&loader->_lock);
+    Video* video = loader->_video;
+    ReleaseSRWLockExclusive(&loader->_lock);
+    return video;
 }
 
 static bool loader_flag(LoaderThread* loader, bool* field)

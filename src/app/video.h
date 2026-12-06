@@ -7,8 +7,10 @@
 #include <windows.h>
 
 #include "clock.h"
+#include "ffmpeg.h"
 #include "image.h"
 #include "mediatype.h"
+#include "loaderthread.h"
 
 #ifndef APP_WINDOW_FWD
 #define APP_WINDOW_FWD
@@ -16,28 +18,42 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
 /* --------------------------------------------------------------------------
-   video.c - playback of one video file. A decoder thread reads the container,
-   decodes frames and audio and keeps both buffers filled; the UI thread sends it
-   commands (seek, pre-scale) and consumes the decoded packets: frames land on the
-   screen through media.c, PCM goes to the audio sink. doc/video.md.
+   video.c - playback of one video file. The media item's loader thread is the
+   decoder: it reads the container, fills a frame queue and a PCM buffer to the
+   configured lookahead, and waits for the UI thread to wake it. The UI thread
+   sends commands (seek, play/pause, volume) and consumes what the decoder
+   produced: the frames go to media.c, which scales them for the screen, and PCM
+   goes to the audio sink. doc/video.md.
    -------------------------------------------------------------------------- */
 
+#ifndef APP_VIDEO_FWD
+#define APP_VIDEO_FWD
 typedef struct Video Video;
+#endif /* APP_VIDEO_FWD */
 
-/* Playback for `path`, shown in `owner_window`. NULL when FFmpeg cannot be bound
-   or the file has no video stream; the reason is in the calling thread's
-   last-error slot. The caller owns the object; video_destroy stops the decoder
-   thread and releases everything it holds. */
-Video* video_create(Window* owner_window, const char* path);
+/* Playback for `path`, shown in `owner_window` and driven by `loader`, the item's
+   loader thread: the object is created and destroyed by that thread. NULL when
+   FFmpeg cannot be bound; the reason is then in the calling thread's last-error
+   slot. */
+Video* video_create(Window* owner_window, LoaderThread* loader, const char* path);
 void   video_destroy(Video* video);
 
-/* The UI thread: apply whatever the decoder thread published since the last
-   pass - frames for the screen, PCM for the sink. True when a new frame arrived. */
+/* The loader thread: open the container and its decoders. false when the file has
+   no picture, with the reason in video_error. */
+bool   video_open(Video* video);
+
+/* The loader thread: one round of decoding - a pending seek, then both buffers
+   filled up to the lookahead horizon. Does nothing when the file is exhausted or
+   the buffers are already full. */
+void   video_work(Video* video);
+
+/* The UI thread: apply whatever the decoder produced since the last pass - frames
+   for the screen, PCM for the sink. True when a new frame arrived. */
 bool   video_harvest(Video* video);           // [lock]
 
-/* The frame on screen. The pixels belong to the video object: the caller reads
-   them and never frees them. NULL before the first frame. */
-const Image* video_frame(Video* video);     // [lock]
+/* The frame on screen, as FFmpeg decoded it. It belongs to the video object:
+   the caller reads it and never frees it. NULL before the first frame. */
+const AVFrame* video_frame(Video* video);   // [lock]
 
 bool         video_ready(const Video* video);      // [lock] the container and its decoders are up
 bool         video_failed(const Video* video);     // [lock] the decoder gave up
@@ -53,9 +69,8 @@ bool         video_eof(const Video* video);        // [lock] the container is ex
 
 void         video_set_playing(Video* video, bool playing);  // [lock]
 void         video_toggle(Video* video);                     // [lock]
-void         video_seek(Video* video, int ms);               // [lock] command to the decoder thread
+void         video_seek(Video* video, int ms);               // [lock] command to the decoder
 void         video_step_frame(Video* video, int direction);  // [lock] one frame backwards/forwards
-void         video_set_prescale(Video* video, bool enable, int width, int height); // [lock] stub
 Clock*       video_clock(Video* video);            // [lock] NULL while nothing plays
 
 /* Volume in percent (0..100). */
@@ -63,12 +78,12 @@ void         video_set_volume(Video* video, int percent);    // [lock]
 int          video_volume(const Video* video);               // [lock]
 
 #ifndef WITHOUT_TESTS
-/* Blocks until the decoder thread has published its state; false on timeout. */
-bool test_video_wait_terminal(Video* video, int timeout_ms);
-bool test_video_wait_frames(Video* video, int count, int timeout_ms); /* frames queued ahead of the screen */
-bool test_video_wait_seek(Video* video, int target_ms, int timeout_ms); /* the decoder reached target_ms */
+/* Blocks until the decode came to rest (ready or failed); false on timeout. */
+bool test_video_wait_terminal(Video* video, int timeout_ms);             // [lock]
+bool test_video_wait_frames(Video* video, int count, int timeout_ms);    // [lock] frames queued ahead of the screen
+bool test_video_wait_seek(Video* video, int target_ms, int timeout_ms);  // [lock] the decoder reached target_ms
 int  test_video_frames_ready(const Video* video);            // [lock] frames decoded ahead of the screen
-int  test_video_decoded_ms(const Video* video);              // how far into the file the decoder has read
+int  test_video_decoded_ms(const Video* video);              // [lock] how far into the file the decoder has read
 int  test_video_pcm_samples(const Video* video);             // [lock] audio samples waiting for the sink
 int  test_video_decode_ahead_ms(const Video* video);         // the configured lookahead target
 #endif // !WITHOUT_TESTS

@@ -356,7 +356,7 @@ bool textview_handle_notify(const TextView* tv, LPARAM lp)
 }
 
 #ifndef WITHOUT_TESTS
-int test_textview_instance_count(void)
+int test_textview_instance_count(void)   // [lock]
 {
     AcquireSRWLockExclusive(&g_pane_lock);
     int n = g_pane_count;

@@ -56,7 +56,7 @@ void vieworder_fini(ViewOrder* order)
 
 /* ------------------------------------------------------------ name filtering */
 
-bool vo_name_matches(const char* name)
+bool vo_name_matches(const char* name)   // [lock]
 {
     if (!name) return false;
 
@@ -366,11 +366,12 @@ bool vo_set_index(ViewOrder* order, int i)   // [lock]
 
 typedef struct VoWait { ViewOrder* order; int index; } VoWait;
 
-static bool entry_is_resolved(const VoWait* w)
+static bool entry_is_resolved(const VoWait* w)   /* caller holds _lock */
 { return w->index >= 0 && w->index < w->order->_path_count &&
          w->order->_path_entries[w->index].resolved; }
 
-static bool order_is_closed(const VoWait* w) { return w->order->_closed; }
+static bool order_is_closed(const VoWait* w)   /* caller holds _lock */
+{ return w->order->_closed; }
 
 static bool wait_until(bool (*holds)(const VoWait*), const VoWait* wait, int timeout_ms)
 {

@@ -13,9 +13,8 @@ next `ui_invalidate()`; the window is not recreated.
 One critical section guards the config. Every write path (`config_set*()`,
 `config_note_*()`, `config_reset()`, `config_load*()`, `config_save()`) takes it,
 so writes are atomic and `normalize()` is never observed half-applied. Entry
-points that lock themselves are marked `[lock]`; unmarked ones either read only
-the static key table or expect the caller to hold the lock. Critical sections are
-re-entrant.
+points marked `[lock]` take it themselves; the `*_locked` helpers behind them run
+with it already held.
 
 `config()` returns a pointer to the shared struct. Only the UI thread sets values,
 so UI code reads it without the lock. Loader threads never write but must hold
@@ -57,6 +56,8 @@ key = value          # or ; comment; blank lines ignored
 | string | non-empty text after `=` | as given |
 
 An int that doesn't fit in `int` and an empty string are rejected with a warning.
+An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
+`true/1/yes/on` for the second value.
 
 ## Keys and defaults
 
@@ -90,6 +91,7 @@ An int that doesn't fit in `int` and an empty string are rejected with a warning
 | `downscale-image` | `linear` | nearest, linear | reject |
 | `downscale-animation` / `downscale-video` | `nearest` | nearest, linear | reject |
 | `video-decode-ahead` | 250 | 10..60000 (ms) | clamp |
+| `video-hardware-decode` | `auto` | none, auto, cuvid, qsv, amf, cuda, d3d11va, dxva2 | reject |
 | `loop-vieworder` / `loop-videos` / `loop-animations` | true | bool | reject |
 | `pan-beyond-edges` | true | bool | reject |
 | `pan-invert` | false | bool | reject |

@@ -11,6 +11,7 @@
 #include "config.h"
 #include "util.h"
 #include "image.h"
+#include "ffmpeg.h"
 #include "loader.h"
 #include "loaderthread.h"
 #include "mediatype.h"
@@ -26,7 +27,8 @@
 
 /* --------------------------------------------------------------------------
    One media item: its decoded pixels, its vector geometry, or the reason it has
-   neither. The pixels come from the item's own loader thread; the UI thread never
+   neither. Every item has its own loader thread, which sniffs the file and either
+   decodes it through a format handler or plays it as a video. The UI thread never
    waits, it applies whatever stage that thread published during media_poll. A
    stage is an embedded preview, the finished media, or the failure reason.
    Behaviour: doc/media.md.
@@ -34,11 +36,19 @@
 
 struct Media {
     Window*             _owner_window;    /* [1..1] [const] the window the item is shown in */
-    LoaderThread        _loader;          /* [owned] [valid_if(_has_loader)] the thread that decodes this item */
-    bool                _has_loader;      /* _loader is prepared: a video item has no loader thread at all */
+    LoaderThread        _loader;          /* [owned] the thread that decodes and plays this item */
 
     Image               _pixels;          /* the pixels currently displayed: this item's own
-                                           buffer, or _video's frame while _video is set      */
+                                           buffer, empty while a video shows a frame         */
+    const AVFrame*      _video_frame;     /* [0..1] the frame a video item displays: a view of
+                                           the picture its playback object last queued. It
+                                           replaces _pixels for such an item                 */
+    SwsContext*         _sws;            /* [0..1] [owned] the scale that turned the last video
+                                           frame into the scene buffer                       */
+    int                 _sws_src_w, _sws_src_h;  /* [valid_if(_sws)] the source crop it reads */
+    int                 _sws_dst_w, _sws_dst_h;  /* [valid_if(_sws)] the rect it writes       */
+    enum AVPixelFormat  _sws_fmt;        /* [valid_if(_sws)] the frame's pixel format        */
+    int                 _sws_flags;      /* [valid_if(_sws)] the kernel the context uses     */
     char*               _error;           /* [0..1] [owned] why the item has no pixels      */
     char*               _path;            /* [0..1] [owned] the file the pixels came from   */
     WatchHandle*        _watch;           /* [0..1] [owned] this item's file registered in the window's
@@ -52,9 +62,6 @@ struct Media {
                                            0 while the count is unknown                    */
     int                 _loops;           /* 0 = forever, 1 = once, N = N passes           */
     bool                _preview;         /* on-screen pixels came from a preview          */
-
-    Video*              _video;           /* [0..1] [owned] playback of a video item; the
-                                           displayed pixels are a view of its frame          */
 
     int                 _rect_x0, _rect_y0;  /* on-screen rect of the media, all zero
                                               while nothing is displayed                   */
@@ -116,7 +123,7 @@ static Media* media_new(Window* owner_window)
 
 /* Retire everything the item currently holds, leaving the object usable. Private
    to media.c: the self-test suite reaches it through test_media_clear. */
-static void media_clear(Media* m)   // [lock]
+static void media_clear(Media* m)
 {
     app_assert(m != NULL);
     ++m->_content_gen;
@@ -136,15 +143,16 @@ static void media_clear(Media* m)   // [lock]
     /* A pane belongs to the item that filled it. */
     if (m->_kind == KIND_TEXT) textview_fini(&m->_textview);
 
-    /* A video item's pixels belong to its playback object; a frame buffer of a
-       decoded still belongs to the item. */
-    if (m->_video) {
-        video_destroy(m->_video);
-        m->_video = NULL;
-        image_init(&m->_pixels);
-    } else {
-        image_clear(&m->_pixels);
+    /* The frames of a video belong to the playback object its loader thread runs:
+       the item only holds a view of one of them. A decoded still's buffer is the
+       item's own. */
+    m->_video_frame = NULL;
+    if (m->_sws) {
+        LibFFmpeg* ff = ffmpeg_require();
+        if (ff) ff->sws_freeContext(m->_sws);
+        m->_sws = NULL;
     }
+    image_clear(&m->_pixels);
     image_clear(&m->_vec_raster);
     if (m->_vec_ctx) {
         if (m->_handler) m->_handler->close(m->_vec_ctx);
@@ -190,28 +198,12 @@ Media* media_create(Window* owner_window, const char* path)
         m->_watch = watch_manager_add(window_change_manager(owner_window), path,
                                       media_watch_notice, m);
 
-    /* A video is decoded by its own thread, never by a loader thread: the type
-       sniff decides who serves the file. */
-    MediaProbe probe;
-    memset(&probe, 0, sizeof(probe));
-    if (mediatype_probe_file(path, &probe) && probe.kind == KIND_VIDEO) {
-        m->_kind   = KIND_VIDEO;
-        m->_format = probe.format;
-        m->_path   = heap_strdup(path);
-        mediatype_probe_free(&probe);
-
-        m->_video = video_create(owner_window, path);
-        if (!m->_video) m->_error = heap_strdup(util_last_error());
-        return m;
-    }
-
-    /* The loader takes the sniff over: its open handle is the decoder's. */
-    if (!loader_thread_init(&m->_loader, m, owner_window, path, &probe)) {
-        mediatype_probe_free(&probe);
+    /* The loader thread sniffs the file and decides how it is served: a video is
+       decoded and played by that thread, anything else by a format handler. */
+    if (!loader_thread_init(&m->_loader, m, owner_window, path)) {
         media_destroy(m);
         return NULL;
     }
-    m->_has_loader = true;
 
     return m;
 }
@@ -220,13 +212,16 @@ void media_destroy(Media* media)
 {
     app_assert(media != NULL);
 
-    if (media->_has_loader) loader_thread_fini(&media->_loader);  /* the decode stops before the item goes */
-    if (media->_watch) {                   /* its file stops being watched          */
+    /* The item releases its view of the frames before the thread that owns them
+       stops: for a video the pixels belong to the playback object the loader
+       destroys. */
+    media_clear(media);
+
+    loader_thread_fini(&media->_loader);    /* the decode stops before the item goes */
+    if (media->_watch) {                    /* its file stops being watched          */
         watch_manager_remove(window_change_manager(media->_owner_window), media->_watch);
         media->_watch = NULL;
     }
-
-    media_clear(media);
     media_refine_fini(&media->_refine);   /* the cached cells go with the item     */
     media_overlay_fini(&media->_overlay); /* the buttons go with the item        */
 
@@ -240,7 +235,11 @@ void media_destroy(Media* media)
 const char*  media_current_path(Media* m) { app_assert(m != NULL); return m->_path; }
 MediaKind    media_kind(Media* m)         { app_assert(m != NULL); return m->_kind; }
 const char*  media_error_text(Media* m)   { app_assert(m != NULL); return error_get(m->_error); }
-bool         media_has_pixels(Media* m)   { app_assert(m != NULL); return image_is_valid(&m->_pixels); }
+bool media_has_pixels(Media* m)   /* something is on screen: pixels or a video frame */
+{
+    app_assert(m != NULL);
+    return image_is_valid(&m->_pixels) || m->_video_frame != NULL;
+}
 
 /* A file whose decode failed shows its error text, not media: there is nothing
    to pan or zoom in that state. */
@@ -254,9 +253,14 @@ bool media_item_present(Media* m)
 }
 
 /* A handler walks frames only if it can; the frame count of a file the loader
-   cannot seek is discovered while it is read, so it starts at 0. A video always
-   has successive frames. */
-bool media_is_animated(Media* m) { app_assert(m != NULL); return media_anim(m) != NULL || m->_video != NULL; }
+   cannot seek is discovered while it is read, so it starts at 0. A video has
+   successive frames as long as its decoder came up. */
+bool media_is_animated(Media* m)
+{
+    app_assert(m != NULL);
+    Video* video = media_video(m);
+    return media_anim(m) != NULL || (video != NULL && video_ready(video));
+}
 bool media_is_vector(Media* m)   { app_assert(m != NULL); return m->_vec_ctx != NULL; }
 
 Transform*      media_view(Media* m)      { app_assert(m != NULL); return &m->_view; }
@@ -271,7 +275,7 @@ void media_inherit_view(Media* m, const Media* replaced)
     m->_inherited = true;
 }
 MediaOverlay*   media_overlay(Media* m)   { app_assert(m != NULL); return &m->_overlay; }
-LoaderThread*   media_loader(Media* m)    { app_assert(m != NULL); return m->_has_loader ? &m->_loader : NULL; }
+LoaderThread*   media_loader(Media* m)    { app_assert(m != NULL); return &m->_loader; }
 TextView*       media_textview(Media* m)  { app_assert(m != NULL); return m->_kind == KIND_TEXT ? &m->_textview : NULL; }
 MediaRefine*    media_refine(Media* m)    { app_assert(m != NULL); return &m->_refine; }
 
@@ -297,7 +301,9 @@ Anim* media_anim_ref(Media* m)   // [lock]
     return anim;
 }
 
-Video* media_video(Media* m)   { app_assert(m != NULL); return m->_video; }
+/* The playback object of a video file, NULL for every other kind. The loader
+   thread owns it: the item only reads and commands it. */
+Video* media_video(Media* m)   { app_assert(m != NULL); return loader_video(&m->_loader); }
 
 void media_scene_reset(Media* m) { app_assert(m != NULL); m->_scene_valid = false; }
 
@@ -313,7 +319,7 @@ void media_frame_changed(Media* m)
 
 /* The stage's path, error text and pixel buffer become the item's: the buffers
    move, they are not copied. */
-static void media_apply_stage(Media* m, MediaStage* s)   // [lock]
+static void media_apply_stage(Media* m, MediaStage* s)
 {
     app_assert(m != NULL);
     app_assert(s != NULL);
@@ -375,27 +381,6 @@ bool media_poll(Media* m)
     app_assert(m != NULL);
     bool changed = false;
 
-    if (m->_video) {
-        /* A video has no stages: its decoder thread publishes a state and fills
-           the frame buffer the composite reads. */
-        if (video_failed(m->_video) && error_get(m->_error)[0] == 0) {
-            error_set(&m->_error, "%s", video_error(m->_video));
-            media_scene_reset(m);
-            return true;
-        }
-        if (video_harvest(m->_video)) {
-            const Image* frame = video_frame(m->_video);
-            if (frame) {
-                m->_pixels = *frame;    /* a view: the pixels belong to the video */
-                media_frame_changed(m);
-            }
-            changed = true;
-        }
-        return changed;
-    }
-
-    if (!m->_has_loader) return false;    /* a video whose decoder never came up has no stages */
-
     MediaStage stage;
 
     while (loader_take_stage(&m->_loader, &stage)) {
@@ -405,8 +390,21 @@ bool media_poll(Media* m)
         break;
     }
 
-    Anim* anim = media_anim(m);
-    if (anim && anim_harvest(anim)) changed = true;
+    /* A video has no stages after that first one: its frames come from the
+       playback object the loader thread runs, and the composite scales the frame
+       that object last queued straight into the scene. */
+    Video* video = loader_video(&m->_loader);
+    if (video) {
+        if (video_harvest(video)) {
+            m->_video_frame = video_frame(video);
+            media_frame_changed(m);
+            changed = true;
+        }
+    } else {
+        Anim* anim = media_anim(m);
+        if (anim && anim_harvest(anim)) changed = true;
+    }
+
     return changed;
 }
 
@@ -417,7 +415,6 @@ bool media_poll(Media* m)
 bool media_overlay_wanted(Media* m)
 {
     app_assert(m != NULL);
-    if (!m->_has_loader) return false;   /* no decode in flight: nothing to overlay */
     if (!loader_overlay_armed(&m->_loader)) return false;
     if (m->_preview && loader_running(&m->_loader)) return false;
     return true;
@@ -558,6 +555,76 @@ void media_draw_loading(Media* m, HDC dc, const PaneRect* pane, int view_x, int 
                                  view_x + pane->x, view_y + pane->y);
 }
 
+/* The FFmpeg scaler flag matching the kernel this item's config picked. */
+static int sws_flags_for(ScaleKernel kernel, int sw, int sh, int dw, int dh)
+{
+    if (kernel == KERNEL_NEAREST) return SWS_POINT;
+    return (dw > sw || dh > sh) ? SWS_BILINEAR : SWS_AREA;
+}
+
+/* The planes of `fr` moved to source pixel (x0, y0). A chroma plane is subsampled,
+   so its column offset is halved. */
+static void frame_planes(const LibFFmpeg* ff, const AVFrame* fr, int x0, int y0,
+                         uint8_t* src[4], int stride[4])
+{
+    const AVPixFmtDescriptor* desc = ff->av_pix_fmt_desc_get((enum AVPixelFormat)fr->format);
+    int chroma = desc ? desc->log2_chroma_w : 0;
+
+    for (int p = 0; p < 4; ++p) {
+        if (!fr->data[p]) { src[p] = NULL; stride[p] = 0; continue; }
+        int step = desc ? desc->comp[p].step : 1;
+        int col  = p == 0 ? x0 : (x0 >> chroma);
+        src[p]    = fr->data[p] + (size_t)y0 * (size_t)fr->linesize[p] + (size_t)col * (size_t)step;
+        stride[p] = fr->linesize[p];
+    }
+}
+
+/* A video frame straight into the scene buffer: the part of the frame behind the
+   clipped media rect is scaled to that rect in one pass and written as BGRA. */
+static void composite_ffmpeg_frame(Media* m, const AVFrame* fr, unsigned char* vb, int world_w,
+                                   const MediaRect* view, int x0, int y0, int x1, int y1,
+                                   ScaleKernel kernel)
+{
+    LibFFmpeg* ff = ffmpeg_require();
+    if (!ff) return;
+
+    int sw = fr->width, sh = fr->height;
+    if (sw <= 0 || sh <= 0 || view->dw <= 0 || view->dh <= 0) return;
+
+    /* Source rows and columns belonging to the visible part of the media rect. */
+    int sx0 = (int)((long long)(x0 - view->x0) * sw / view->dw);
+    int sx1 = (int)(((long long)(x1 - view->x0) * sw + view->dw - 1) / view->dw);
+    int sy0 = (int)((long long)(y0 - view->y0) * sh / view->dh);
+    int sy1 = (int)(((long long)(y1 - view->y0) * sh + view->dh - 1) / view->dh);
+    if (sx1 > sw) sx1 = sw;
+    if (sy1 > sh) sy1 = sh;
+
+    int cw = sx1 - sx0, ch = sy1 - sy0, dw = x1 - x0, dh = y1 - y0;
+    if (cw <= 0 || ch <= 0) return;
+
+    int flags = sws_flags_for(kernel, cw, ch, dw, dh);
+    if (!m->_sws || m->_sws_src_w != cw || m->_sws_src_h != ch ||
+        m->_sws_dst_w != dw || m->_sws_dst_h != dh ||
+        m->_sws_fmt != (enum AVPixelFormat)fr->format || m->_sws_flags != flags) {
+        if (m->_sws) ff->sws_freeContext(m->_sws);
+        m->_sws = ff->sws_getContext(cw, ch, (enum AVPixelFormat)fr->format,
+                                     dw, dh, AV_PIX_FMT_RGB32, flags, NULL, NULL, NULL);
+        m->_sws_src_w = cw;  m->_sws_src_h = ch;
+        m->_sws_dst_w = dw;  m->_sws_dst_h = dh;
+        m->_sws_fmt   = (enum AVPixelFormat)fr->format;
+        m->_sws_flags = flags;
+        if (!m->_sws) { util_set_error("could not set up the frame converter"); return; }
+    }
+
+    uint8_t* src[4]; int src_stride[4];
+    frame_planes(ff, fr, sx0, sy0, src, src_stride);
+
+    uint8_t* out[1] = { vb + (size_t)y0 * (size_t)world_w * 4 + (size_t)x0 * 4 };
+    int out_stride[1] = { world_w * 4 };
+
+    ff->sws_scale(m->_sws, src, src_stride, 0, ch, out, out_stride);
+}
+
 bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int world_h,
                      int* view_x, int* view_y, int client_w, int client_h,
                      int media_bottom, const PaneRect* pane)
@@ -631,9 +698,12 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
         return false;
     }
     const Image* im = &m->_pixels;
+    const AVFrame* fr = m->_video_frame;
     MediaRect view;
+    int sw = fr ? fr->width : im->w;
+    int sh = fr ? fr->height : im->h;
 
-    transform_note_media(&m->_view, im->w, im->h, DISPLAY_LIMIT);
+    transform_note_media(&m->_view, sw, sh, DISPLAY_LIMIT);
     transform_note_area(&m->_view, pane->w, pane->h);
     transform_rect(&m->_view, &view);
 
@@ -655,96 +725,108 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
     if (media_kind(m) == KIND_VIDEO)      source = SCALE_VIDEO;
     else if (media_is_animated(m))        source = SCALE_ANIMATION;
 
-    ScaleKernel kernel = scale_method_for(c, source, im->w, im->h, view.dw, view.dh);
+    ScaleKernel kernel = scale_method_for(c, source, sw, sh, view.dw, view.dh);
 
-    /* A video frame is scaled by this thread with the nearest kernel: the decoder
-       hands out frames at source size and the pre-scale is not implemented yet. */
-    if (m->_video) kernel = KERNEL_NEAREST;
-
-    /* Averaging source pixels is the only step slow enough to be worth painting
-       the nearest sample now and the exact average afterwards. The cell grid is
-       never bigger than the media it came from. */
-    bool refine = kernel == KERNEL_LINEAR && (view.dw < im->w || view.dh < im->h) &&
-                  (long long)view.dw * (long long)view.dh <=
-                  (long long)im->w * (long long)im->h;
-
-    /* The viewport slides inside the world buffer while the media rect keeps its
-       world position, so a pure shift of the view needs no recompositing over the
-       part of the scene already drawn. */
     int vx = *view_x, vy = *view_y;
-    int shx = 0, shy = 0;
-    bool slid = false;
-    if (scene_matches(m, &view, im, &bg, c, refine, loading, client_w, client_h,
-                      media_bottom, pane)) {
-        long long nx = m->_scene_anchor_x - (long long)view.x0;
-        long long ny = m->_scene_anchor_y - (long long)view.y0;
-        if (nx >= 0 && nx + client_w <= world_w &&
-            ny >= 0 && ny + client_h <= world_h) {
-            shx = vx - (int)nx;
-            shy = vy - (int)ny;
-            vx  = (int)nx;
-            vy  = (int)ny;
-            slid = true;
-        }
-    }
-    if (!slid) {
+
+    if (fr) {
+        /* A video frame is scaled by FFmpeg into the scene buffer directly, so no
+           scene of its own is cached: the visible rect is painted whole. */
         vx = (world_w - client_w) / 2;
         vy = (world_h - client_h) / 2;
-    }
-    *view_x = vx;
-    *view_y = vy;
+        *view_x = vx; *view_y = vy;
+        media_scene_reset(m);
 
-    m->_scene_valid     = true;
-    m->_scene_px        = im->bgra;
-    m->_scene_gen       = m->_content_gen;
-    m->_scene_dw        = view.dw;
-    m->_scene_dh        = view.dh;
-    m->_scene_w         = client_w;
-    m->_scene_h         = client_h;
-    m->_scene_bottom    = media_bottom;
-    m->_scene_mx        = pane->x;
-    m->_scene_my        = pane->y;
-    m->_scene_mw        = pane->w;
-    m->_scene_mh        = pane->h;
-    m->_scene_bg_mode   = bg.mode;
-    m->_scene_tile      = bg.tile;
-    memcpy(m->_scene_bg, bg.rgb, 3);
-    memcpy(m->_scene_bar, c->bar_bg, 3);
-    m->_scene_anchor_x = (long long)view.x0 + vx;
-    m->_scene_anchor_y = (long long)view.y0 + vy;
-
-    unsigned char* vb = dst + (size_t)vy * (size_t)world_w * 4 + (size_t)vx * 4;
-
-    if (slid) {
-        /* paint_exposed walks every viewport row: the shifted control band is
-           part of the region it repaints. */
-        paint_exposed(vb, world_w, client_w, client_h, media_bottom, shx, shy,
-                      c, im, &view, kernel, &bg, x0, y0, x1, y1);
-    } else {
+        unsigned char* vb = dst + (size_t)vy * (size_t)world_w * 4 + (size_t)vx * 4;
         paint_band(vb, world_w, client_w, media_bottom, client_h, c);
         paint_area_background(vb, world_w, client_w, area_h, x0, y0, x1, y1, c);
+        if (x1 > x0 && y1 > y0)
+            composite_ffmpeg_frame(m, fr, vb, world_w, &view, x0, y0, x1, y1, kernel);
+    } else {
+        /* Averaging source pixels is the only step slow enough to be worth painting
+           the nearest sample now and the exact average afterwards. The cell grid is
+           never bigger than the media it came from. */
+        bool refine = kernel == KERNEL_LINEAR && (view.dw < sw || view.dh < sh) &&
+                      (long long)view.dw * (long long)view.dh <=
+                      (long long)sw * (long long)sh;
 
-        if (x1 > x0 && y1 > y0) {
-            long long zn, zd;
-            transform_zoom_rational(&m->_view, &zn, &zd);
-
-            int dx0 = x0 - view.x0, dy0 = y0 - view.y0;
-            int dx1 = x1 - view.x0, dy1 = y1 - view.y0;
-            bool have_grid = refine &&
-                media_refine_cells(&m->_refine, im, zn, zd, dx0, dy0, dx1, dy1, m->_content_gen);
-            if (have_grid) {
-                CellGrid* grid = media_refine_grid(&m->_refine);
-                for (int y = y0; y < y1; ++y) {
-                    int dy = y - view.y0;
-                    scale_grid_nearest(im, view.dw, view.dh, grid, dy, dx0, dx1);
-                    scale_blend_cells(media_refine_cell(&m->_refine, dx0, dy), dx1 - dx0,
-                                     vb, world_w, x0, y, &bg);
-                }
-            } else {
-                scale_composite(im, view.dw, view.dh, refine ? KERNEL_NEAREST : kernel,
-                                vb, world_w, view.x0, view.y0, x0, y0, x1, y1, &bg);
+        /* The viewport slides inside the world buffer while the media rect keeps its
+           world position, so a pure shift of the view needs no recompositing over the
+           part of the scene already drawn. */
+        int shx = 0, shy = 0;
+        bool slid = false;
+        if (scene_matches(m, &view, im, &bg, c, refine, loading, client_w, client_h,
+                         media_bottom, pane)) {
+            long long nx = m->_scene_anchor_x - (long long)view.x0;
+            long long ny = m->_scene_anchor_y - (long long)view.y0;
+            if (nx >= 0 && nx + client_w <= world_w &&
+                ny >= 0 && ny + client_h <= world_h) {
+                shx = vx - (int)nx;
+                shy = vy - (int)ny;
+                vx  = (int)nx;
+                vy  = (int)ny;
+                slid = true;
             }
-            if (refine) media_refine_start(&m->_refine, im, &view, &bg, x0, y0, x1, y1);
+        }
+        if (!slid) {
+            vx = (world_w - client_w) / 2;
+            vy = (world_h - client_h) / 2;
+        }
+        *view_x = vx;
+        *view_y = vy;
+
+        m->_scene_valid     = true;
+        m->_scene_px        = im->bgra;
+        m->_scene_gen       = m->_content_gen;
+        m->_scene_dw        = view.dw;
+        m->_scene_dh        = view.dh;
+        m->_scene_w         = client_w;
+        m->_scene_h         = client_h;
+        m->_scene_bottom    = media_bottom;
+        m->_scene_mx        = pane->x;
+        m->_scene_my        = pane->y;
+        m->_scene_mw        = pane->w;
+        m->_scene_mh        = pane->h;
+        m->_scene_bg_mode   = bg.mode;
+        m->_scene_tile      = bg.tile;
+        memcpy(m->_scene_bg, bg.rgb, 3);
+        memcpy(m->_scene_bar, c->bar_bg, 3);
+        m->_scene_anchor_x = (long long)view.x0 + vx;
+        m->_scene_anchor_y = (long long)view.y0 + vy;
+
+        unsigned char* vb = dst + (size_t)vy * (size_t)world_w * 4 + (size_t)vx * 4;
+
+        if (slid) {
+            /* paint_exposed walks every viewport row: the shifted control band is
+               part of the region it repaints. */
+            paint_exposed(vb, world_w, client_w, client_h, media_bottom, shx, shy,
+                          c, im, &view, kernel, &bg, x0, y0, x1, y1);
+        } else {
+            paint_band(vb, world_w, client_w, media_bottom, client_h, c);
+            paint_area_background(vb, world_w, client_w, area_h, x0, y0, x1, y1, c);
+
+            if (x1 > x0 && y1 > y0) {
+                long long zn, zd;
+                transform_zoom_rational(&m->_view, &zn, &zd);
+
+                int dx0 = x0 - view.x0, dy0 = y0 - view.y0;
+                int dx1 = x1 - view.x0, dy1 = y1 - view.y0;
+                bool have_grid = refine &&
+                    media_refine_cells(&m->_refine, im, zn, zd, dx0, dy0, dx1, dy1, m->_content_gen);
+                if (have_grid) {
+                    CellGrid* grid = media_refine_grid(&m->_refine);
+                    for (int y = y0; y < y1; ++y) {
+                        int dy = y - view.y0;
+                        scale_grid_nearest(im, view.dw, view.dh, grid, dy, dx0, dx1);
+                        scale_blend_cells(media_refine_cell(&m->_refine, dx0, dy), dx1 - dx0,
+                                         vb, world_w, x0, y, &bg);
+                    }
+                } else {
+                    scale_composite(im, view.dw, view.dh, refine ? KERNEL_NEAREST : kernel,
+                                    vb, world_w, view.x0, view.y0, x0, y0, x1, y1, &bg);
+                }
+                if (refine) media_refine_start(&m->_refine, im, &view, &bg, x0, y0, x1, y1);
+            }
         }
     }
 
@@ -786,8 +868,10 @@ int  test_media_loops(Media* m)       { app_assert(m != NULL); return m->_loops;
 void test_media_image_size(Media* m, int* w, int* h)
 {
     app_assert(m != NULL);
-    int vw = media_is_vector(m) ? m->_vec_w : m->_pixels.w;
-    int vh = media_is_vector(m) ? m->_vec_h : m->_pixels.h;
+    int vw, vh;
+    if (m->_video_frame)      vw = m->_video_frame->width,  vh = m->_video_frame->height;
+    else if (media_is_vector(m)) { vw = m->_vec_w; vh = m->_vec_h; }
+    else                      { vw = m->_pixels.w; vh = m->_pixels.h; }
     if (w) *w = vw;
     if (h) *h = vh;
 }
@@ -806,16 +890,12 @@ void test_media_display_rect(Media* m, int* x0, int* y0, int* x1, int* y1)
 bool test_media_wait_loaded(Media* m, int timeout_ms)
 {
     app_assert(m != NULL);
-    if (m->_video) return test_video_wait_terminal(m->_video, timeout_ms);
-    if (!m->_has_loader) return true;    /* the item is terminal: it carries its error text */
     return test_loader_wait_terminal(&m->_loader, timeout_ms);
 }
 
 bool test_media_loading(Media* m)
 {
     app_assert(m != NULL);
-    if (m->_video) return !video_ready(m->_video) && !video_failed(m->_video);
-    if (!m->_has_loader) return false;
     return !loader_idle(&m->_loader);
 }
 

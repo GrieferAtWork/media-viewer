@@ -1,87 +1,108 @@
-# Video playback (`src/app/video.c`, `src/app/video_audio.c`)
+# Video playback (`src/app/video.c`, `src/app/video_decoder.c`, `src/app/video_audio.c`)
 
-A video is the one kind of media without a loader thread: `media_create()` sniffs
-the file, and a `KIND_VIDEO` gets a `Video` object with its own decoder thread.
-Everything a video holds is private to `video.c`; the UI thread talks to it only
-through the `video_*` entry points. doc/index.md.
+A video is the media whose loader thread runs no format handler: the worker sniffs the
+file, finds `KIND_VIDEO`, and plays it through FFmpeg. The loader thread **is** the
+decoder thread - it creates the `Video`, opens the container and runs every decode
+round. Everything a video holds is private to the video component: `video.h` keeps
+`Video` opaque, `video_decoder.h` is the internal header shared by `video.c` and
+`video_decoder.c`. The UI thread talks to it only through the `video_*` entry points.
+doc/index.md.
 
-## The two threads
+## The two sides
 
-- **Decoder thread.** The only reader of the file. It opens the container, picks
-  the best video stream and the best audio stream, opens both decoders, publishes
-  the state under `_lock` (`_ready`, `_width`/`_height`, `_duration_ms`,
-  `_frame_delay_ms`, `_has_audio`, `_audio_rate`) and sets `_terminal`. Then it
-  waits on `_work`: a pending `_seek_ms` is served by rewinding the container,
-  otherwise one packet is read when a buffer needs filling.
-- **UI thread.** Sends commands (seek, play/pause, volume) and harvests what the
-  decoder produced: `video_harvest` moves frames to the screen and PCM to the sink.
+- **Loader thread** (`doc/loaderthread.md`). The only reader of the file and the only
+  caller of FFmpeg. `video_open()` (in `video.c`) runs `decoder_open()`
+  (`video_decoder.c`): open the container, pick the best video and audio streams, open
+  both decoders and publish the state under `_lock` (`_ready`, `_width`/`_height`,
+  `_duration_ms`, `_frame_delay_ms`, `_has_audio`, `_audio_rate`). `video_work()` is one
+  round: a pending `_seek_ms` first, otherwise packets until both buffers reach the
+  horizon. The worker publishes one stage - geometry, or the reason the file cannot be
+  decoded - and then stays alive as the playback pump.
+- **UI thread.** Sends commands (seek, play/pause, volume) and harvests what the decoder
+  produced: `video_harvest` moves frames to the screen and PCM to the sink.
 
-Nothing is pre-loaded: the file is walked packet by packet, so only the lookahead
-is ever in memory.
+Nothing is pre-loaded: the file is walked packet by packet, so only the lookahead is
+ever in memory.
 
 ## Lookahead
 
-`video-decode-ahead` (10..60000 ms, default 250) is how far ahead of `_play_ms`
-both buffers are kept. `_video_to_ms` and `_audio_to_ms` are the display times of
-the last frame and the last audio frame the decoder read; the decoder keeps
-reading packets until both reach `_play_ms + _ahead_ms` (or a seek is pending, or
-the container is exhausted). The buffers themselves grow as needed - the horizon
-is the only limit. The decoder wakes on every `_work` event, which `wake_decoder`
-also nudges the window with (`WM_APP`) so the composite runs. With nothing to do
-it blocks on `_work`: an idle video costs no CPU.
+`video-decode-ahead` (10..60000 ms, default 250) is how far ahead of `_play_ms` both
+buffers are kept. `_video_to_ms` and `_audio_to_ms` are the display times of the last
+frame and the last audio frame the decoder read; it keeps reading packets until both
+reach `_play_ms + _ahead_ms` (or a seek is pending, or the container is exhausted). The
+buffers themselves grow as needed - the horizon is the only limit. A command or a clock
+tick wakes the worker through `loader_wake()` and nudges the window with `WM_APP`
+(`LOADER_NUDGE_FRAME`) so the composite runs. With nothing to do the worker blocks on
+`_queue_event`: an idle video costs no CPU.
+
+## Decoders
+
+The video decoder is chosen per stream. `video-hardware-decode` selects how:
+`none` and a way the codec or the machine cannot use fall back to FFmpeg's software
+decoder; `cuvid`, `qsv` and `amf` name a dedicated vendor decoder (`h264_qsv`,
+`hevc_cuvid`, ...) found by `avcodec_find_decoder_by_name`; `cuda`, `d3d11va` and
+`dxva2` attach a hwaccel device to the ordinary decoder through
+`av_hwdevice_ctx_create`, `ctx->hw_device_ctx` and a `get_format` that keeps the
+device's pixel format. `auto` tries cuvid, qsv, amf, cuda, d3d11va, dxva2 in that
+order and takes the first that opens. A dedicated decoder hands frames back in memory;
+a hwaccel frame is brought back with `av_hwframe_transfer_data` into a freshly allocated
+frame, which the decoder then owns.
 
 ## Frames
 
-`sws_getContext` converts the decoder's pixel format to BGRA (`AV_PIX_FMT_RGB32`,
-`SWS_POINT`) once per decoder; each received frame becomes one heap BGRA buffer
-at source size. Stamps are relative to the earliest stream start (`_base_ms`); a
-frame without a pts is timed as `frames_decoded * _frame_delay_ms`. Frames sit
-oldest-first in `_frames`; `video_harvest` moves every frame whose stamp is at or
-before `_play_ms` into `_shown` (the buffer the screen shows) and compacts the
-ring. `media.c` displays `_shown` as a view, never a copy, and scales it on the UI
-thread with the nearest kernel: the decoder-side pre-scale is a stub.
+Every received picture becomes one `AVFrame` the decoder allocated with
+`av_frame_alloc`: no pixel copy, no conversion. Stamps are relative to the earliest
+stream start (`_base_ms`); a frame without a pts is timed as `frames_decoded *
+_frame_delay_ms`. Frames sit oldest-first in `_frames` as `VideoFrame { frame, pts_ms }`;
+`video_harvest` moves every frame whose stamp is at or before `_play_ms` into `_shown`
+and compacts the ring. `media.c` holds a view of `_shown` and scales it for the screen
+itself with `sws_scale` (doc/media.md).
 
 ## PCM
 
-`swr_alloc_set_opts2`/`swr_init` resample to packed s16 stereo at `_audio_rate`,
-into a scratch buffer grown to the largest frame seen, then appended to `_pcm`.
-`_pcm_taken` marks the samples the sink has accepted; the buffer restarts once the
-sink has consumed all of it. Audio whose pts lies before the seek target is dropped.
+`swr_alloc_set_opts2`/`swr_init` resample to packed s16 stereo at `_audio_rate`, into a
+scratch buffer grown to the largest frame seen, then appended to `_pcm`. `_pcm_taken`
+marks the samples the sink has accepted; the buffer restarts once the sink has consumed
+all of it. Audio whose pts lies before the seek target is dropped.
 
 ## The sink (`video_audio.c`)
 
 XAudio2 is `LoadLibrary`'ed on first use (`xaudio2_9.dll`, system32 search), with
-`XAudio2CreateWithVersionInfo` preferred when the module has it. One mastering
-voice (`AudioCategory_Media`) plus one s16 stereo source voice with a plain-C COM
-callback; every submitted block is a copy freed in `OnBufferEnd`. At most
-`AUDIO_MAX_QUEUED` (8) buffers are in flight, `AUDIO_CHUNK_SAMPLES` (2048) samples
-each. In self-test mode (`stubs_active()`) the sink counts samples instead of
-playing them. The sink is opened on the first harvest that needs it; without an
-audio device the video plays silently.
+`XAudio2CreateWithVersionInfo` preferred when the module has it. One mastering voice
+(`AudioCategory_Media`) plus one s16 stereo source voice with a plain-C COM callback;
+every submitted block is a copy freed in `OnBufferEnd`. At most `AUDIO_MAX_QUEUED` (8)
+buffers are in flight, `AUDIO_CHUNK_SAMPLES` (2048) samples each. In self-test mode
+(`stubs_active()`) the sink counts samples instead of playing them. The sink is opened on
+the first harvest that needs it; without an audio device the video plays silently.
 
 ## Clock, seeking and the end of a run
 
-`_clock` exists only while playing - a paused or static video has no clock at all,
-hence no CPU use. Its tick adds `delta_ms` to `_play_ms`, clamped to
-`_duration_ms`, wakes the decoder and invalidates the render.
+`_clock` exists only while playing - a paused or static video has no clock at all, hence
+no CPU use. Its tick adds `delta_ms` to `_play_ms`, clamped to `_duration_ms`, wakes the
+decoder and invalidates the render.
 
-`video_seek` clamps to the duration, clears both buffers, flushes the sink and
-wakes the decoder with the target. The decoder seeks the container backwards,
-which rewinds to the keyframe before the target: the frames in between are
-decoded as references and discarded, the frame that reaches the target is queued
-with the target as its stamp. A target past the end is addressed at the last
-frame (`_duration_ms - _frame_delay_ms`). A failed seek marks the container
-exhausted; so does a stream that yields no picture at all. `video_step_frame`
-seeks by one frame delay.
+`video_seek` clamps to the duration, clears both buffers, flushes the sink and wakes the
+decoder with the target. The decoder seeks the container backwards, which rewinds to the
+keyframe before the target: the frames in between are decoded as references and
+discarded, the frame that reaches the target is queued with the target as its stamp. A
+target past the end is addressed at the last frame (`_duration_ms - _frame_delay_ms`). A
+failed seek marks the container exhausted; so does a stream that yields no picture at
+all. `video_step_frame` seeks by one frame delay.
 
-`video_harvest` calls the run drained when the container is exhausted, no frames
-are queued, no PCM waits, the sink has no buffers left and `_play_ms` has reached
-`_duration_ms`. Then `loop-videos` seeks to 0, otherwise playback stops: clock
-deleted, sink paused, `_playing` false.
+`video_harvest` calls the run drained when the container is exhausted, no frames are
+queued, no PCM waits, the sink has no buffers left and `_play_ms` has reached
+`_duration_ms`. Then `loop-videos` seeks to 0, otherwise playback stops: clock deleted,
+sink paused, `_playing` false.
 
-## Shutdown
+## Ownership and shutdown
 
-`video_destroy` sets `_stopping`, wakes `_work`, joins the thread, closes the clock
-and the sink, frees the frame ring, the shown frame, the PCM buffer and the error
-text, then closes the events. `test_video_wait_terminal` waits on `_terminal` and
-is what `test_media_wait_loaded` uses for a video item.
+The loader thread owns the `Video`: it makes it, and `loader_thread_fini` joins the
+worker and only then calls `video_destroy` - clock, sink, FFmpeg contexts, frame ring,
+PCM buffer, error text. `media_destroy` clears the item first, dropping its view of the
+frame while the playback object still owns the buffer; `media_video(media)` hands out the
+object, `media_clear` never frees its pixels. A video whose container will not open keeps
+its `Video` around so `video_error()` can name the failure, and the loader publishes the
+error stage.
+
+`ffmpeg_shutdown()` unloads the modules: whoever calls it must have destroyed every media
+item first, so no decoder, context or frame is still holding FFmpeg.

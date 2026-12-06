@@ -92,7 +92,7 @@ static void release_handle(WatchHandle* h)
 }
 
 WatchHandle* watch_add(ChangeWatch* watch, const char* file_name,
-                       WatchCallback callback, void* cookie)
+                       WatchCallback callback, void* cookie)   // [lock]
 {
     app_assert(watch != NULL);
     app_assert(file_name != NULL);
@@ -122,7 +122,7 @@ WatchHandle* watch_add(ChangeWatch* watch, const char* file_name,
     return h;
 }
 
-void watch_remove(ChangeWatch* watch, WatchHandle* handle)
+void watch_remove(ChangeWatch* watch, WatchHandle* handle)   // [lock]
 {
     app_assert(watch != NULL);
     app_assert(handle != NULL);
@@ -137,7 +137,7 @@ void watch_remove(ChangeWatch* watch, WatchHandle* handle)
     ReleaseSRWLockExclusive(&watch->_lock);
 }
 
-int watch_registration_count(ChangeWatch* watch)
+int watch_registration_count(ChangeWatch* watch)   // [lock]
 {
     app_assert(watch != NULL);
     AcquireSRWLockShared(&watch->_lock);

@@ -41,8 +41,8 @@ static void video_settle(Window* win)
     test_input_pump(win);
 }
 
-/* Load a fixture and wait for the decoder to publish its header. The screen is
-   not painted yet, so nothing is fed to the audio sink. NULL when it failed. */
+/* Load a fixture and wait for the decoder to come to rest. The screen is not
+   painted yet. NULL when it failed. */
 static Video* video_scene_dry(Window* win, const char* fixture)
 {
     char* path = fixture_path(fixture);
@@ -70,32 +70,22 @@ static Video* video_scene(Window* win, const char* fixture)
     return video;
 }
 
-/* The picture on screen is the flat colour of frame `frame`. */
+/* The picture on screen is the flat colour of frame `frame`: the composite scaled
+   the FFmpeg frame straight into the media rectangle. */
 static void expect_flat_frame(Window* win, int frame, const char* what)
 {
-    Media* item  = render_media(window_render(win));
-    const Image* im = test_media_image(item);
+    Media* item = render_media(window_render(win));
     int r, g, b;
     fixture_frame_colour(frame, &r, &g, &b);
 
-    expect(image_is_valid(im), "%s: the media has no pixels", what);
-    if (!image_is_valid(im)) return;
+    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    test_media_display_rect(item, &x0, &y0, &x1, &y1);
+    expect(x1 > x0 && y1 > y0, "%s: no part of the frame is on screen", what);
+    if (x1 <= x0 || y1 <= y0) return;
 
-    expect(im->w == kVideoW && im->h == kVideoH, "%s: the frame is %dx%d, not %dx%d",
-           what, im->w, im->h, kVideoW, kVideoH);
-
-    int bad_x = -1, bad_y = -1, got_r = 0, got_g = 0, got_b = 0;
-    for (int y = 0; y < im->h && bad_x < 0; ++y) {
-        for (int x = 0; x < im->w; ++x) {
-            const unsigned char* px = im->bgra + (size_t)(y * im->w + x) * 4;
-            if (px[2] != r || px[1] != g || px[0] != b) {
-                bad_x = x; bad_y = y; got_r = px[2]; got_g = px[1]; got_b = px[0];
-                break;
-            }
-        }
-    }
-    expect(bad_x < 0, "%s: pixel (%d,%d) is %d,%d,%d, frame %d is %d,%d,%d",
-           what, bad_x, bad_y, got_r, got_g, got_b, frame, r, g, b);
+    Frame* f = test_frame_capture(win, window_render(win));
+    expect_region_is(f, x0, y0, x1 - 1, y1 - 1, r, g, b, 255, what);
+    test_frame_free(f);
 }
 
 /* Advance the manual clock one frame and let the UI catch up. */
@@ -118,10 +108,17 @@ static void play_to_end(Video* video, Window* win)
 
 static void t13_1_lazy_dll(Window* win)
 {
-    Video* video = video_scene(win, "video_av.mkv");
-    if (!video) return;
+    char* path = fixture_path("video_av.mkv");
+    Media* item = media_create(win, path);
+    free(path);
+    if (!item) return;
 
+    expect(test_media_wait_loaded(item, 900), "the video never came to rest");
+
+    Video* video = media_video(item);
+    expect(video != NULL, "the video item has no playback object");
     expect(test_ffmpeg_loaded(), "opening a video did not bind FFmpeg");
+
     LibFFmpeg* ff = ffmpeg_require();
     expect(ff->avformat_open_input != NULL, "the container entry point is missing");
     expect(ff->sws_scale != NULL, "the scaling entry point is missing");
@@ -129,8 +126,8 @@ static void t13_1_lazy_dll(Window* win)
     /* The singleton is the same object every time. */
     expect(ffmpeg_require() == ff, "ffmpeg_require returned a different object");
 
-    /* Nothing of the video is alive after it is gone, so the modules can go. */
-    test_media_clear(render_media(window_render(win)));
+    /* The decoder dies with the item, so nothing uses the modules any more. */
+    media_destroy(item);
     ffmpeg_shutdown();
     expect(!test_ffmpeg_loaded(), "ffmpeg_shutdown left the modules bound");
     expect(ffmpeg_require() == ff, "the reloaded singleton changed identity");
@@ -224,30 +221,35 @@ static void t13_4_audio_samples(Window* win)
     expect(mismatches == 0, "%ld of %ld samples differ (first: %d instead of %d)",
            (long)mismatches, count, first_bad, first_want);
 
-    /* Half the volume: the volume is set before the sink is opened, so every
-       sample submitted for this video is halved. */
-    before = test_audio_sample_count();
+    /* Half the volume: the seek flushes the sink, so every sample submitted after
+       it was set comes out at 50%. */
     video = video_scene_dry(win, "video_av.mkv");
     if (!video) return;
     video_set_volume(video, 50);
     expect(video_volume(video) == 50, "the volume is %d", video_volume(video));
-    video_settle(win);
+    video_seek(video, 0);
+    expect(test_video_wait_seek(video, 0, 500), "the restart after the seek decoded nothing");
 
+    before = test_audio_sample_count();
+    video_settle(win);
     play_to_end(video, win);
     count = test_audio_sample_count() - before;
+    expect(count == (long)kAudioRate * 2, "the restarted run recorded %ld samples, expected %d",
+           count, kAudioRate * 2);
 
     mismatches = 0;
     first_bad = 0; first_want = 0;
+    long first_index = -1;
     for (long i = 0; i < count; ++i) {
         short got  = test_audio_sample_at(before + i);
         short want = (short)(fixture_audio_sample((int)(i / 2), kAudioRate) / 2);
         if (got != want) {
-            if (!mismatches) { first_bad = got; first_want = want; }
+            if (!mismatches) { first_index = i; first_bad = got; first_want = want; }
             mismatches++;
         }
     }
-    expect(mismatches == 0, "at 50%% volume %ld of %ld samples are wrong (first: %d instead of %d)",
-           (long)mismatches, count, first_bad, first_want);
+    expect(mismatches == 0, "at 50%% volume %ld of %ld samples are wrong (first at %ld: %d instead of %d)",
+           (long)mismatches, count, first_index, first_bad, first_want);
 }
 
 /* -------------------------------------------------- T13.5 looping past the end */

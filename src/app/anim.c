@@ -12,10 +12,10 @@
 #include "window.h"
 
 /* --------------------------------------------------------------------------
-   The whole object is private to this file. The helpers below take the object
-   and never lock: they run while the caller holds `_lock`. The pump releases
-   `_lock` while it decodes a frame and reads nothing there but the decode it
-   is running.
+   The whole object is private to this file. An entry point marked [lock] is safe to
+   call from any thread: it takes `_lock` itself. A helper without the mark runs
+   while the caller holds it. The pump releases `_lock` while it decodes a frame and
+   reads nothing there but the decode it is running.
    -------------------------------------------------------------------------- */
 
 struct Anim {
@@ -56,10 +56,11 @@ struct Anim {
     HANDLE        _quiet_event;        /* [0..1] [owned] manual-reset: set when the pump is idle */
 };
 
-static bool frames_are_cached(Anim* anim) { return anim->_cached_frames != NULL; }
+static bool frames_are_cached(Anim* anim)   /* caller holds _lock */
+{ return anim->_cached_frames != NULL; }
 
 /* How long frame `index` is held. */
-static int frame_delay(Anim* anim, int index)
+static int frame_delay(Anim* anim, int index)   /* caller holds _lock */
 {
     int d = frames_are_cached(anim)
             ? (index < anim->_cache_filled ? anim->_cached_delays[index]
@@ -69,7 +70,7 @@ static int frame_delay(Anim* anim, int index)
 }
 
 /* The frame after the one the pump is at; -1 when the run is over. */
-static int next_frame_index(Anim* anim)
+static int next_frame_index(Anim* anim)   /* caller holds _lock */
 {
     if (anim->_frame_count == 0 || anim->_current_frame + 1 < anim->_frame_count)
         return anim->_current_frame + 1;
@@ -133,13 +134,21 @@ static void anim_destroy(Anim* anim)
 
 /* ------------------------------------------------------ taking the item over */
 
-/* Grow the cache until frame `index` is in it. The loader thread only. */
-static LoadStatus cache_reach(Anim* anim, int index, LoaderCtx* ctx)
+/* Grow the cache until frame `index` is in it; its delay comes out through
+   `out_delay`. The loader thread only. */
+static LoadStatus cache_reach(Anim* anim, int index, LoaderCtx* ctx, int* out_delay)
 {
-    while (anim->_cache_filled <= index) {
-        if (!ctx) return LOAD_ERROR;
-
+    for (;;) {
         AcquireSRWLockExclusive(&anim->_lock);
+        if (index < anim->_cache_filled) {
+            *out_delay = anim->_cached_delays[index];
+            ReleaseSRWLockExclusive(&anim->_lock);
+            return LOAD_OK;
+        }
+        if (!ctx) {
+            ReleaseSRWLockExclusive(&anim->_lock);
+            return LOAD_ERROR;
+        }
         if (anim->_cache_filled == anim->_cache_capacity) {
             int bigger = anim->_cache_capacity * 2;
             Image* nc = (Image*)realloc(anim->_cached_frames,
@@ -175,24 +184,16 @@ static LoadStatus cache_reach(Anim* anim, int index, LoaderCtx* ctx)
         anim->_cache_filled        = slot + 1;
         ReleaseSRWLockExclusive(&anim->_lock);
     }
-    return LOAD_OK;
 }
 
-/* Frame `index` reaches the pump's slot. The slot is playback's own buffer: the
-   screen never writes into it, so the decode is safe even if the harvest swaps
-   buffers while it runs. `ctx` is the context the pump holds. */
-static LoadStatus produce_frame(Anim* anim, int index, LoaderCtx* ctx)
+/* Frame `index` reaches the pump's slot; its delay comes out through `out_delay`.
+   The slot is playback's own buffer: the screen never writes into it, so the
+   decode is safe even if the harvest swaps buffers while it runs. `ctx` is the
+   context the pump holds, `previous` the frame the pump was at. */
+static LoadStatus produce_frame(Anim* anim, int index, LoaderCtx* ctx,
+                                int previous, int* out_delay)
 {
-    if (frames_are_cached(anim)) {
-        if (index < anim->_cache_filled) {
-            anim->_delivered_delay_ms = anim->_cached_delays[index];
-            return LOAD_OK;
-        }
-        if (!ctx) return LOAD_ERROR;
-        LoadStatus st = cache_reach(anim, index, ctx);
-        if (st == LOAD_OK) anim->_delivered_delay_ms = anim->_cached_delays[index];
-        return st;
-    }
+    if (frames_are_cached(anim)) return cache_reach(anim, index, ctx, out_delay);
 
     if (!ctx) return LOAD_ERROR;
 
@@ -203,7 +204,7 @@ static LoadStatus produce_frame(Anim* anim, int index, LoaderCtx* ctx)
     LoadStatus st;
     if (index == 0) {
         st = anim->_loader->first(ctx, &anim->_decode_slot, false, &fi, NULL, NULL);
-    } else if (index == anim->_current_frame + 1) {
+    } else if (index == previous + 1) {
         st = anim->_loader->next(ctx, &anim->_decode_slot, &fi, NULL, NULL);
     } else if (anim->_loader->seek) {
         st = anim->_loader->seek(ctx, index, &anim->_decode_slot, &fi, NULL, NULL);
@@ -211,7 +212,7 @@ static LoadStatus produce_frame(Anim* anim, int index, LoaderCtx* ctx)
         return LOAD_ERROR;
     }
 
-    if (st == LOAD_OK) anim->_delivered_delay_ms = fi.delay_ms;
+    if (st == LOAD_OK) *out_delay = fi.delay_ms;
     return st;
 }
 
@@ -219,18 +220,19 @@ static LoadStatus produce_frame(Anim* anim, int index, LoaderCtx* ctx)
 
 /* The loader thread's pump: runs while the accumulator has a frame to ask for.
    Nothing else decodes. The caller holds a reference for the whole pass. */
-void anim_pump(Anim* anim)   // [lock]
+void anim_pump(Anim* anim)
 {
     app_assert(anim != NULL);
 
     for (;;) {
-        int target;
+        int target, previous, delay;
 
         AcquireSRWLockExclusive(&anim->_lock);
         if (anim->_retired) {
             ReleaseSRWLockExclusive(&anim->_lock);
             return;
         }
+        previous = anim->_current_frame;
         if (anim->_requested_frame >= 0) {
             target = anim->_requested_frame;
             anim->_requested_frame = -1;
@@ -260,10 +262,11 @@ void anim_pump(Anim* anim)   // [lock]
         anim->_decoding = true;
         ReleaseSRWLockExclusive(&anim->_lock);
 
-        LoadStatus st = produce_frame(anim, target, ctx);
+        LoadStatus st = produce_frame(anim, target, ctx, previous, &delay);
 
         AcquireSRWLockExclusive(&anim->_lock);
         anim->_decoding = false;
+        if (st == LOAD_OK) anim->_delivered_delay_ms = delay;
 
         /* The item left the screen while the frame was being read: the decode
            wrote into buffers this object still owns, and they go with it. */

@@ -1,16 +1,14 @@
 # Loader thread (`src/app/loaderthread.c`, `src/app/loaderthread.h`)
 
-A `LoaderThread` belongs to one `Media` and decodes exactly one file — the one
-`media_create()` probed for it. It owns the worker running that decode and its
-playback pump, the stages it published, and the state of that decode; there is no
-request queue because there is never more than one request.
-`loader_thread_init(&loader, media, window, path, &probe)` prepares caller-supplied
-storage, takes ownership of the `MediaProbe` and starts the worker; the worker opens
-the file through that probe, so a pipe is read once. Any number of loaders can run
-side by side; each `Media` owns exactly one (`media_loader(media)`, `doc/media.md`),
-so a split-screen pair decodes its two files on two independent threads. Video items
-have no loader thread at all (`doc/video.md`) and `media_loader()` returns `NULL` for
-them.
+A `LoaderThread` belongs to one `Media` and handles exactly one file — the one
+`media_create()` gave it. It owns the worker running that work and its playback pump, the
+stages it published, and the state of the decode; there is no request queue because there
+is never more than one request. `loader_thread_init(&loader, media, window, path)`
+prepares caller-supplied storage and starts the worker; the worker sniffs the file
+itself (`doc/mediatype.md`), so a pipe is opened and read once. Any number of loaders can
+run side by side; each `Media` owns exactly one (`media_loader(media)`, `doc/media.md`),
+so a split-screen pair decodes its two files on two independent threads. For a video the
+same worker is the decoder: it builds the `Video` and keeps playing it (`doc/video.md`).
 
 The UI thread never decodes and never waits. It harvests published stages — a preview,
 the finished media, or the failure reason — in its `WM_APP` handler during the
@@ -36,10 +34,11 @@ is idle. Joining a worker that must exit happens outside that lock.
 
 | entry point | what it does |
 |---|---|
-| `loader_thread_init(loader, media, window, path, probe)` / `loader_thread_fini(loader)` | prepare/retire the object, its events and worker; false plus a last-error message if the events or thread can't be created. `fini` frees the probe it took |
+| `loader_thread_init(loader, media, window, path)` / `loader_thread_fini(loader)` | prepare/retire the object, its events and worker; `fini` also destroys the `Video` the worker made. false plus a last-error message if the events or thread can't be created |
 | `loader_pool_clear()` | empty the pool |
 | `loader_abandon(loader)` | the item is no longer on screen: the decode stops at its next unit of work and publishes nothing; the worker stays up for playback |
 | `loader_wake(loader)` | wake the worker so it runs its pump |
+| `loader_video(loader)` | the `Video` this loader plays, NULL for every other kind |
 | `loader_nudge_frames(loader)` | post the frame nudge to the window |
 | `loader_status(loader)` | `LOADER_PENDING` / `LOADER_RUNNING` / `LOADER_LOADED` / `LOADER_FAILED` |
 | `loader_running(loader)` / `loader_idle(loader)` | decode in flight / terminal |
@@ -76,9 +75,11 @@ the paints that follow (`doc/media.md`).
 
 ## The decode
 
-`decode_media(path, probe, &stage, cancel, cookie, publish_preview)` is the whole
-lifecycle: the `MediaProbe` `media_create()` made (`doc/mediatype.md`) → registry route
-(`doc/loader.md`) → `open` through `source_open(probe, ...)` (header) → `load` (frame 0)
+`loader_thread_body` probes the path first: a `KIND_VIDEO` never reaches a handler —
+`video_loader_body` opens the container, publishes one stage (geometry, or the failure
+text) and then pumps the decode (`doc/video.md`). Everything else goes through
+`decode_media(path, probe, &stage, cancel, cookie, publish_preview)`: the probe → registry
+route (`doc/loader.md`) → `open` through `source_open(probe, ...)` (header) → `load` (frame 0)
 → stream through the open context or cache every frame → publish. The probe is consumed
 and freed there. Returns 1 for a decoded media, 0 for an error stage, -1 when cancelled
 (a cancelled decode publishes nothing).
@@ -95,7 +96,8 @@ the queue through `preview_sink`, which sets `_preview_published`.
 ## The playback pump
 
 After the decode the worker stays alive as long as the `LoaderThread` does: it waits on
-`_queue_event` and runs `anim_pump()` for the item's playback object.
+`_queue_event` and runs the item's pump — `anim_pump()` for an animation, `video_work()`
+for a video.
 `loader_wake(loader)` sets that event; `loader_nudge_frames()` posts
 `WM_APP`/`LOADER_NUDGE_FRAME` when a produced frame waits for the UI. Before each pass
 the thread takes a reference with `media_anim_ref(media)` and releases it afterwards, so
@@ -137,9 +139,10 @@ still answers `test_loader_first_frame` before its terminal state.
 - `g_pool`/`g_pool_count` and the `_claim` events are guarded by `g_pool_lock`.
 - Config reads from the loader thread use `config_lock()`/`config_unlock()`.
 - `loader_thread_fini(loader)` sets `_stop_requested`, wakes the pump, waits for
-  `_finished_event`, parks or joins the worker, clears the stages, closes the events and
-  fills the instance with `0xCC`. A failed `init` leaves the events it did create for
-  the owner's `fini`. The thread's error slot is released by `util_thread_shutdown()`.
+  `_finished_event`, parks or joins the worker, clears the stages, destroys the playback
+  object the worker made, closes the events and fills the instance with `0xCC`. A failed
+  `init` leaves the events it did create for the owner's `fini`. The thread's error slot is
+  released by `util_thread_shutdown()`.
 
 ## Tests
 

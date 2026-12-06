@@ -37,8 +37,8 @@ typedef struct ViewOrder {
     HWND             _origin_view_window; /* [0..1] the Explorer view the viewer came from */
     char*            _launched_path;      /* [0..1] [owned] the file the viewer was opened with */
 
-    /* Every field between _lock and the end of the struct is [lock(_lock)]: it
-       is read or written only while that lock is held. */
+    /* Everything below _lock is [lock(_lock)] except the [const] fields, which
+       vieworder_init sets once and never touches again. */
 } ViewOrder;
 
 /* Prepare the order the caller supplies. false when its change event cannot be
@@ -86,7 +86,7 @@ char* heap_vo_seed_filename_dbg(LEAK_DBG_PARAMS);
    wildcard list of the view-order-pattern config ('*' any run of characters,
    '?' exactly one, case-insensitive). Used only while building an order; a
    file that is opened is never filtered. */
-bool vo_name_matches(const char* name);
+bool vo_name_matches(const char* name);   // [lock]
 
 /* Append one path to the end of the order. Returns its index, or -1 when the
    order is closed or the allocation failed. */
