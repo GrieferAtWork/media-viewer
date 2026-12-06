@@ -994,6 +994,50 @@ static void t8_16_paused_step_lands(Window* win)
     test_close_scene(win, f);
 }
 
+/* ------------------ T8.17 a frame step pauses a playing animation           */
+
+/* The step is a manual move: playback stops with it, so the frame it asked for
+   is the one that stays. */
+static void t8_17_step_pauses_playing(Window* win)
+{
+    Frame* f = test_scene(win, "anim4.gif", 800, 300);
+    Anim*  anim = media_anim(render_media(window_render(win)));
+
+    play_settle(win);
+    expect(anim_playing(anim), "autoplay did not start playback");
+    expect(test_anim_frame_index(anim) == 0, "the animation sits on frame %d",
+           test_anim_frame_index(anim));
+
+    test_ui_send_key(win, VK_OEM_PERIOD);          /* next frame */
+    play_settle(win);
+    test_input_pump(win);
+    expect(!anim_playing(anim), "the frame step left the animation playing");
+    expect(!ui_bar_playing(window_bar(win)), "the band still says the animation is playing");
+    expect(test_anim_frame_index(anim) == 1, "the step moved to frame %d",
+           test_anim_frame_index(anim));
+    Frame* g = test_frame_capture(win, window_render(win));
+    expect_flat_on_screen(win, g, kAnim4Color[1], "the frame the step of a playing animation showed");
+    test_frame_free(g);
+
+    /* A step of an item that is already paused changes nothing but the frame. */
+    test_ui_send_key(win, VK_OEM_COMMA);           /* previous frame */
+    play_settle(win);
+    test_input_pump(win);
+    expect(!anim_playing(anim), "stepping a paused animation started playback");
+    expect(test_anim_frame_index(anim) == 0, "the step back moved to frame %d",
+           test_anim_frame_index(anim));
+
+    /* Play carries on from the frame the last step landed on. */
+    ui_bar_toggle_play_pause(window_bar(win));
+    expect(anim_playing(anim), "Play did not resume the stepped animation");
+    play_settle(win);
+    test_input_pump(win);
+    expect(test_anim_frame_index(anim) == 0, "Play restarted at frame %d",
+           test_anim_frame_index(anim));
+
+    test_close_scene(win, f);
+}
+
 const Test phase8_play_tests[] = {
     INTEGRATION_TEST("T8.1",  "the frame count reaches playback",                t8_1_frame_count),
     INTEGRATION_TEST("T8.2",  "a frame boundary moves the frame and the pixels follow", t8_2_frame_boundaries),
@@ -1012,6 +1056,7 @@ const Test phase8_play_tests[] = {
     INTEGRATION_TEST("T8.14", "a thumb drag pauses the frame and the release resumes it", t8_14_drag_holds_and_restores),
     UNIT_TEST("T8.15", "a handle that cannot be re-wound decodes the stb formats", t8_15_pipe_fed_stb_image),
     INTEGRATION_TEST("T8.16", "a frame step of a paused animation lands on the screen", t8_16_paused_step_lands),
+    INTEGRATION_TEST("T8.17", "a frame step pauses a playing animation",                t8_17_step_pauses_playing),
     INTEGRATION_TEST("T8.78", "a repaint takes no frame, the boundary does",      t8_78_repaint_takes_no_frame),
     INTEGRATION_TEST("T8.79", "a frame composite paints nothing beside the media rect", t8_79_a_frame_leaves_the_backdrop),
     TEST_TABLE_END

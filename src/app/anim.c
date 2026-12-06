@@ -611,6 +611,9 @@ void anim_step(Anim* anim, int direction)   // [lock]
     if (next < 0) next = anim->_frame_count - 1;
     ReleaseSRWLockExclusive(&anim->_lock);
 
+    /* A step is a manual move: playback stops first, so the frame it asked for
+       is the one that stays on screen. */
+    anim_set_playing(anim, false);
     anim_seek(anim, next);
 }
 

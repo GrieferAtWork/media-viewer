@@ -94,7 +94,8 @@ delivery slot and leaves it there: the UI thread still has to harvest it.
 `_passes_left = loop_animations ? info.loops : 1`; 0 = forever. `next_frame_index`
 moves to the next frame, wraps while passes remain (decrementing), and returns -1
 on the last pass: the last frame stays on screen, `playing` clears, and the bar button reads "Play". Play clears `run_finished`, restores
-`_passes_left` and queues frame 0. `anim_step` wraps regardless of loop config.
+`_passes_left` and queues frame 0. `anim_step(anim, ±1)` clears `playing` first and
+then wraps, regardless of loop config.
 
 ## Frame offset
 
@@ -109,6 +110,7 @@ pixels, pause stopping the frames, finite loops, Play restarting, streamed vs. f
 residency, playback before the file is fully read, seek thumb → frame index,
 transparent pixels over the media background, autoplay off, animated-vs-still,
 Play/Pause and seek only for animated media, non-seekable handles caching frames on
-demand, a repaint taking no frame. `src/app/tests/test_phase8_ico.c`: forever delay —
+demand, a repaint taking no frame, a frame step of a paused animation reaching the
+screen and a frame step pausing a playing one. `src/app/tests/test_phase8_ico.c`: forever delay —
 no play state, no Play/Pause,
 stepping/seeking across entries.

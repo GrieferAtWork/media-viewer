@@ -848,6 +848,37 @@ static void t13_17_containers_route_to_ffmpeg(Window* win)
     }
 }
 
+/* ------------- T13.18 a frame step pauses a playing video ------------------- */
+
+/* The step is a manual move: playback stops with it, so the frame it asked for
+   is the one the nudge paints and no frame boundary follows. */
+static void t13_18_step_pauses_playing(Window* win)
+{
+    Video* video = video_scene_dry(win, "video10.mkv");
+    if (!video) return;
+
+    window_set_size(win, 500, 300);
+    expect(video_playing(video), "autoplay did not start the video");
+
+    test_ui_send_key(win, VK_OEM_PERIOD);          /* next frame */
+    expect(!video_playing(video), "the frame step left the video playing");
+    expect(!ui_bar_playing(window_bar(win)), "the band still says the video is playing");
+    expect(video_position_ms(video) == kFrameMs, "the step moved to %d ms",
+           video_position_ms(video));
+    expect(test_video_wait_seek(video, kFrameMs, 900), "the stepped frame never landed");
+    test_input_pump(win);
+    expect_flat_frame(win, 1, "the frame the step of a playing video showed");
+
+    /* A step of an already paused video changes nothing but the position. */
+    test_ui_send_key(win, VK_OEM_COMMA);           /* previous frame */
+    expect(!video_playing(video), "stepping a paused video started playback");
+    expect(video_position_ms(video) == 0, "the step back moved to %d ms",
+           video_position_ms(video));
+    expect(test_video_wait_seek(video, 0, 900), "the stepped frame never landed");
+    test_input_pump(win);
+    expect_flat_frame(win, 0, "the frame the step back showed");
+}
+
 const Test phase13_video_tests[] = {    INTEGRATION_TEST("T13.1",  "FFmpeg is bound on the first video only",     t13_1_lazy_dll),
     INTEGRATION_TEST("T13.2",  "decoded frames carry the fixture's colours",  t13_2_frame_pixels),
     INTEGRATION_TEST("T13.3",  "seeking selects the expected frame",          t13_3_seek_accuracy),
@@ -865,5 +896,6 @@ const Test phase13_video_tests[] = {    INTEGRATION_TEST("T13.1",  "FFmpeg is bo
     INTEGRATION_TEST("T13.15", "the frame step keys move a video one frame at a time", t13_15_frame_step),
     INTEGRATION_TEST("T13.16", "the volume control belongs to the media on screen",    t13_16_volume_follows_the_media),
     INTEGRATION_TEST("T13.17", "every container routed to FFmpeg opens and publishes its geometry", t13_17_containers_route_to_ffmpeg),
+    INTEGRATION_TEST("T13.18", "a frame step pauses a playing video",              t13_18_step_pauses_playing),
     TEST_TABLE_END
 };

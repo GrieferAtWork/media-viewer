@@ -159,7 +159,7 @@ it always zooms about the cursor.
 |---|---|---|
 | `bind-prev` / `bind-next` | `mouse_back, left, media_prev` / `mouse_forward, right, media_next` | prev / next media |
 | `bind-play-pause` | `space, left_click_on_media, media_play_pause` | play/pause |
-| `bind-prev-frame` / `bind-next-frame` | `comma` / `period` | step one frame |
+| `bind-prev-frame` / `bind-next-frame` | `comma` / `period` | step one frame, pausing playback |
 | `bind-fullscreen` | `f11, f, double_click_on_media` | toggle fullscreen |
 | `bind-exit-fullscreen` | `esc` | leave fullscreen |
 | `bind-zoom-cycle` / `bind-zoom-in` / `bind-zoom-out` | `o` / `plus` / `minus` | zoom |

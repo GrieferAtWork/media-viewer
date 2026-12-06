@@ -429,6 +429,9 @@ void video_step_frame(Video* video, int direction)   // [lock]
     int pos = (int)v->_play_ms;
     ReleaseSRWLockShared(&v->_lock);
 
+    /* A step is a manual move: playback stops first, so the frame it asked for
+       is the one that stays on screen and the decoder posts its nudge. */
+    video_set_playing(v, false);
     video_seek(v, pos + direction * step);
 }
 
