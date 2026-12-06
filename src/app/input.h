@@ -61,6 +61,10 @@ void ui_mouse_double_click(int x, int y);
 int  ui_control_alloc_id(const char* id);
 void ui_register_control(const char* id, HWND hwnd, int control_id, int command);
 
+/* Detaches the HWND of a control whose window has been destroyed, keeping its
+   id registered. A control with no handle can no longer be clicked. */
+void ui_forget_control(const char* id);
+
 /* --- observable state --- */
 int input_command_exec_count(int cmd);
 int input_last_command(void);

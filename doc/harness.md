@@ -68,6 +68,11 @@ dumps the captured frame to `build\selftest\fail-<ID>.png` with the offending
 region outlined in red, and records the failure. `expect_region_is` also fails if
 the region lies outside the frame.
 
+**Use `expect_region_is` for every pixel/region check**, not
+`frame_region_is()` - only the former dumps the frame, which is what makes a
+region failure debuggable. Single-pixel boundary probes (`frame_px`) are fine when
+the point itself is the assertion.
+
 `test_probe_begin()` / `test_probe_end()` temporarily allow failures — used by
 `T0.1` to prove a broken assertion is actually detected.
 
@@ -97,8 +102,15 @@ ui_click_button("fullscreen");  /* SendMessageW(BM_CLICK) through the real handl
 ui_send_key(VK_F11);            /* posts WM_KEYDOWN/WM_KEYUP */
 ui_mouse_click(x, y);           /* press + release */
 ui_mouse_drag(x0, y0, x1, y1);  /* press, move, release */
+ui_mouse_wheel(x, y, delta);    /* delta in wheel units */
 input_command_exec_count(CMD_FULLSCREEN);
 ```
+
+Injected mouse coordinates are **client** coordinates; the window handler converts
+the wheel message (which arrives in screen coordinates) back with `ScreenToClient`,
+so `input_cursor_x()`/`input_cursor_y()` are always client-space. A control whose
+window has been closed has `hwnd == NULL` in the registry, so `ui_click_button()`
+returns 0 instead of firing its command.
 
 A click vs. a drag is decided by whether the pointer moved between press and
 release (`input_click_count()` / `input_drag_count()`).

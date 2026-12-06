@@ -94,6 +94,14 @@ void ui_bar_set_visible(int visible)
     g_master_visible = visible ? 1 : 0;
 }
 
+/* The master switch alone, without the config rule or the media kind: this is
+   what fullscreen saves and restores, so a temporary hide never overwrites the
+   rule that decides visibility afterwards. */
+int ui_bar_master_visible(void)
+{
+    return g_master_visible;
+}
+
 void ui_bar_create(void)
 {
     HWND parent = window_handle();
@@ -132,9 +140,18 @@ static void sync_control_visibility(int band_h)
     ShowWindow(g_fullscreen_btn, (visible && fits) ? SW_SHOW : SW_HIDE);
 }
 
+/* Is the control flagged shown? IsWindowVisible() also requires every ancestor
+   to be visible, which is false for a child of a window the harness never
+   shows - so the style bit is the reliable test. */
+static int control_is_shown(HWND h)
+{
+    if (!h) return 0;
+    return (GetWindowLongPtrW(h, GWL_STYLE) & WS_VISIBLE) != 0;
+}
+
 void ui_bar_repaint(void)
 {
-    if (g_fullscreen_btn && IsWindowVisible(g_fullscreen_btn)) {
+    if (g_fullscreen_btn && control_is_shown(g_fullscreen_btn)) {
         SendMessageW(g_fullscreen_btn, WM_SETFONT, (WPARAM)ensure_bar_font(), TRUE);
         RedrawWindow(g_fullscreen_btn, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW);
     }
@@ -183,7 +200,10 @@ HWND ui_bar_control(const char* id)
 void ui_bar_shutdown(void)
 {
     /* Destroying the parent window destroys its child controls, so only the
-       objects we created ourselves need releasing. */
+       objects we created ourselves need releasing. The registry must lose the
+       handle too: an id that still points at a destroyed HWND would silently
+       "succeed" on the next click. */
+    if (g_fullscreen_btn) ui_forget_control("fullscreen");
     if (g_bar_font) { DeleteObject(g_bar_font); g_bar_font = NULL; }
     free(g_bar_font_name);
     g_bar_font_name = NULL;

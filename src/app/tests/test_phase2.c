@@ -114,32 +114,20 @@ static void t2_2_background_colour(void)
     int band_top = ui_bar_band_top(f->h);
     expect(band_top > 0, "the control bar covers no rows of a 384-row client area");
 
-    int covered = 0;
-    for (int y = 0; y < band_top; ++y)
-        for (int x = 0; x < f->w; ++x) {
-            int pr, pg, pb, pa;
-            if (frame_px(f, x, y, &pr, &pg, &pb, &pa) &&
-                pr == dr && pg == dg && pb == db) covered++;
-        }
+    int mid = f->w / 2;
 
-    expect(covered == f->w * band_top,
-           "%d of %d background pixels are (%02x,%02x,%02x)",
-           covered, f->w * band_top, dr, dg, db);
-
-    expect(frame_region_is(f, 0, 0, f->w - 1, band_top - 1, dr, dg, db, 255),
-           "the media area is not uniformly the configured display background");
-    expect(frame_region_is(f, 0, band_top, f->w - 1, f->h - 1, br, bg, bb, 255),
-           "the control-bar band is not the configured bar colour");
+    /* The whole media area is the configured background, pixel for pixel. */
+    expect_region_is(f, 0, 0, f->w - 1, band_top - 1, dr, dg, db, 255,
+                     "the media area is not uniformly the configured display background");
+    expect_region_is(f, 0, band_top, f->w - 1, f->h - 1, br, bg, bb, 255,
+                     "the control-bar band is not the configured bar colour");
 
     /* The band boundary is exactly one pixel sharp: the row above the band is
        background, the row at the band is the bar colour. */
-    int above_r, above_g, above_b, a1, bar_r, bar_g, bar_b, a2;
-    frame_px(f, f->w / 2, band_top - 1, &above_r, &above_g, &above_b, &a1);
-    frame_px(f, f->w / 2, band_top,     &bar_r,  &bar_g,  &bar_b,  &a2);
-    expect(above_r == dr && above_g == dg && above_b == db &&
-           bar_r == br && bar_g == bg && bar_b == bb,
-           "the band boundary is blurry (row %d = %02x%02x%02x, row %d = %02x%02x%02x)",
-           band_top - 1, above_r, above_g, above_b, band_top, bar_r, bar_g, bar_b);
+    expect_region_is(f, mid, band_top - 1, mid, band_top - 1, dr, dg, db, 255,
+                     "the row just above the band is not display background");
+    expect_region_is(f, mid, band_top, mid, band_top, br, bg, bb, 255,
+                     "the first row of the band is not the bar colour");
 
     close_scene(f);
 }
@@ -207,9 +195,9 @@ static void t2_3_no_flicker(void)
 
     Frame* published = frame_capture();
     if (published) {
-        expect(frame_region_is(published, 0, 0, published->w - 1,
-                               ui_bar_band_top(published->h) - 1, 0xFF, 0x00, 0x00, 255),
-               "the committed scene did not appear on screen");
+        expect_region_is(published, 0, 0, published->w - 1,
+                         ui_bar_band_top(published->h) - 1, 0xFF, 0x00, 0x00, 255,
+                         "the committed scene did not appear on screen");
         frame_free(published);
     }
 
@@ -237,8 +225,9 @@ static void t2_4_fullscreen_hides_bar(void)
     int band_top = ui_bar_band_top(ch);
     expect(band_top > 0 && ui_bar_is_visible(), "the bar is not visible before fullscreen");
 
-    int bar_r, bar_g, bar_b;
-    frame_px(normal, cw / 2, ch - 1, &bar_r, &bar_g, &bar_b, NULL);
+    expect_region_is(normal, 0, ch - 1, cw - 1, ch - 1,
+                     config()->bar_bg[0], config()->bar_bg[1], config()->bar_bg[2], 255,
+                     "the bottom row of the window is not the control-bar band");
 
     HWND btn = ui_bar_control("fullscreen");
     expect(btn != NULL, "the fullscreen control does not exist");
@@ -257,19 +246,18 @@ static void t2_4_fullscreen_hides_bar(void)
     expect(ui_bar_is_visible() == 0, "the control bar survived fullscreen");
     expect(ui_bar_height() == 0, "the bar reports a height of %d in fullscreen",
            ui_bar_height());
-    expect(btn && !IsWindowVisible(btn), "the fullscreen button is still shown in fullscreen");
+    expect(btn && !control_shown(btn), "the fullscreen button is still shown in fullscreen");
 
     Frame* fs = frame_capture();
     if (fs) {
-        expect(frame_region_is(fs, 0, ch - 1, cw - 1, ch - 1,
-                               config()->display_bg[0], config()->display_bg[1],
-                               config()->display_bg[2], 255),
-               "the rows the control bar used to occupy are not display background "
-               "(%02x%02x%02x at the bottom row)", bar_r, bar_g, bar_b);
-        expect(frame_region_is(fs, 0, 0, cw - 1, ch - 1,
-                               config()->display_bg[0], config()->display_bg[1],
-                               config()->display_bg[2], 255),
-               "fullscreen left something other than the background on screen");
+        expect_region_is(fs, 0, ch - 1, cw - 1, ch - 1,
+                         config()->display_bg[0], config()->display_bg[1],
+                         config()->display_bg[2], 255,
+                         "the rows the control bar used to occupy are not display background");
+        expect_region_is(fs, 0, 0, cw - 1, ch - 1,
+                         config()->display_bg[0], config()->display_bg[1],
+                         config()->display_bg[2], 255,
+                         "fullscreen left something other than the background on screen");
         frame_free(fs);
     }
 
@@ -281,10 +269,10 @@ static void t2_4_fullscreen_hides_bar(void)
     if (back) {
         int back_band = ui_bar_band_top(back->h);
         expect(back_band > 0, "the bar band is missing after leaving fullscreen");
-        expect(frame_region_is(back, 0, back_band, back->w - 1, back->h - 1,
-                               config()->bar_bg[0], config()->bar_bg[1],
-                               config()->bar_bg[2], 255),
-               "the restored bar band is not the configured bar colour");
+        expect_region_is(back, 0, back_band, back->w - 1, back->h - 1,
+                         config()->bar_bg[0], config()->bar_bg[1],
+                         config()->bar_bg[2], 255,
+                         "the restored bar band is not the configured bar colour");
         frame_free(back);
     }
 
@@ -430,14 +418,14 @@ static void t2_6_resize_reactivity(void)
         int band_top = ui_bar_band_top(f->h);
         expect(band_top == f->h - ui_bar_height(),
                "the bar band starts at row %d in a %d-row window", band_top, f->h);
-        expect(frame_region_is(f, 0, 0, f->w - 1, band_top - 1,
-                               config()->display_bg[0], config()->display_bg[1],
-                               config()->display_bg[2], 255),
-               "the resized capture does not show the display background");
-        expect(frame_region_is(f, 0, band_top, f->w - 1, f->h - 1,
-                               config()->bar_bg[0], config()->bar_bg[1],
-                               config()->bar_bg[2], 255),
-               "the resized capture does not show the control bar in its new position");
+        expect_region_is(f, 0, 0, f->w - 1, band_top - 1,
+                         config()->display_bg[0], config()->display_bg[1],
+                         config()->display_bg[2], 255,
+                         "the resized capture does not show the display background");
+        expect_region_is(f, 0, band_top, f->w - 1, f->h - 1,
+                         config()->bar_bg[0], config()->bar_bg[1],
+                         config()->bar_bg[2], 255,
+                         "the resized capture does not show the control bar in its new position");
         frame_free(f);
     }
 
@@ -487,15 +475,15 @@ static void t2_7_degenerate_sizes(void)
         expect(tiny->w == cw && tiny->h == ch, "the tiny capture is %dx%d, expected %dx%d",
                tiny->w, tiny->h, cw, ch);
         if (band == ch) {
-            expect(frame_region_is(tiny, 0, 0, tiny->w - 1, tiny->h - 1,
-                                   config()->bar_bg[0], config()->bar_bg[1],
-                                   config()->bar_bg[2], 255),
-                   "a window shorter than the bar is not filled with the bar colour");
+            expect_region_is(tiny, 0, 0, tiny->w - 1, tiny->h - 1,
+                             config()->bar_bg[0], config()->bar_bg[1],
+                             config()->bar_bg[2], 255,
+                             "a window shorter than the bar is not filled with the bar colour");
         } else {
-            expect(frame_region_is(tiny, 0, 0, tiny->w - 1, band - 1,
-                                   config()->display_bg[0], config()->display_bg[1],
-                                   config()->display_bg[2], 255),
-                   "the media area of the tiny window is not the display background");
+            expect_region_is(tiny, 0, 0, tiny->w - 1, band - 1,
+                             config()->display_bg[0], config()->display_bg[1],
+                             config()->display_bg[2], 255,
+                             "the media area of the tiny window is not the display background");
         }
         frame_free(tiny);
     }
@@ -520,14 +508,14 @@ static void t2_7_degenerate_sizes(void)
     if (big) {
         int big_band = ui_bar_band_top(big->h);
         expect(big_band > 0, "the oversized window has no control-bar band");
-        expect(frame_region_is(big, 0, 0, big->w - 1, big_band - 1,
-                               config()->display_bg[0], config()->display_bg[1],
-                               config()->display_bg[2], 255),
-               "the oversized media area is not the display background");
-        expect(frame_region_is(big, 0, big_band, big->w - 1, big->h - 1,
-                               config()->bar_bg[0], config()->bar_bg[1],
-                               config()->bar_bg[2], 255),
-               "the oversized window has no control bar at its bottom");
+        expect_region_is(big, 0, 0, big->w - 1, big_band - 1,
+                         config()->display_bg[0], config()->display_bg[1],
+                         config()->display_bg[2], 255,
+                         "the oversized media area is not the display background");
+        expect_region_is(big, 0, big_band, big->w - 1, big->h - 1,
+                         config()->bar_bg[0], config()->bar_bg[1],
+                         config()->bar_bg[2], 255,
+                         "the oversized window has no control bar at its bottom");
         frame_free(big);
     }
 
@@ -562,10 +550,10 @@ static void t2_8_bar_visibility_modes(void)
 
     Frame* none = frame_capture();
     if (none) {
-        expect(frame_region_is(none, 0, 0, none->w - 1, none->h - 1,
-                               config()->display_bg[0], config()->display_bg[1],
-                               config()->display_bg[2], 255),
-               "'never' still paints a control-bar band");
+        expect_region_is(none, 0, 0, none->w - 1, none->h - 1,
+                         config()->display_bg[0], config()->display_bg[1],
+                         config()->display_bg[2], 255,
+                         "'never' still paints a control-bar band");
         frame_free(none);
     }
     HWND btn = ui_bar_control("fullscreen");
@@ -581,11 +569,11 @@ static void t2_8_bar_visibility_modes(void)
     Frame* yes = frame_capture();
     if (yes) {
         int band = ui_bar_band_top(yes->h);
-        expect(band > 0 &&
-               frame_region_is(yes, 0, band, yes->w - 1, yes->h - 1,
-                               config()->bar_bg[0], config()->bar_bg[1],
-                               config()->bar_bg[2], 255),
-               "'always' does not paint the control bar");
+        expect(band > 0, "'always' paints no control-bar band");
+        expect_region_is(yes, 0, band, yes->w - 1, yes->h - 1,
+                         config()->bar_bg[0], config()->bar_bg[1],
+                         config()->bar_bg[2], 255,
+                         "'always' does not paint the control bar");
         expect(control_shown(btn), "'always' leaves its control hidden");
         frame_free(yes);
     }
@@ -608,6 +596,198 @@ static void t2_8_bar_visibility_modes(void)
     close_scene(NULL);
 }
 
+/* --------------------------------------------------------------- T2.9 */
+
+/* Pixels in rows [y0, y1) that differ from the display background - the ink of
+   the placeholder text. Returns the count and, through left/right, the columns
+   it reaches. */
+static int ink_extent(const Frame* f, int y0, int y1, int* left, int* right)
+{
+    const Config* c = config();
+    int n = 0;
+    *left = f->w;
+    *right = -1;
+    for (int y = y0; y < y1; ++y)
+        for (int x = 0; x < f->w; ++x) {
+            int r, g, b, a;
+            if (!frame_px(f, x, y, &r, &g, &b, &a)) return -1;
+            if (r == c->display_bg[0] && g == c->display_bg[1] && b == c->display_bg[2])
+                continue;
+            ++n;
+            if (x < *left) *left = x;
+            if (x > *right) *right = x;
+        }
+    return n;
+}
+
+/* The status text belongs to the media area, not to the bar: it is painted when
+   the bar is there, when the bar is switched off, and in fullscreen - and
+   nowhere when there is no status text. */
+static void t2_9_status_text_in_media_area(void)
+{
+    config_reset();
+    const int dr = 0x10, dg = 0x20, db = 0x30;
+    expect(config_set_colour("display-background", dr, dg, db) == 1,
+           "the display background could not be set");
+    expect(config_set_colour("bar-background", 0xF0, 0xAB, 0x11) == 1,
+           "the control bar colour could not be set");
+    expect(config_set_colour("text-color", 0xFF, 0xFF, 0xFF) == 1,
+           "the text colour could not be set");
+
+    window_set_size(600, 400);
+    render_set_status_text("no media loaded");
+    ui_invalidate();
+    input_pump();
+
+    Frame* f = frame_capture();
+    if (!f) { close_scene(NULL); return; }
+
+    int band_top = ui_bar_band_top(f->h);
+    expect(band_top > 0, "the control bar is not painted in a 600x400 window");
+
+    int left = 0, right = 0;
+    int ink = ink_extent(f, 0, band_top, &left, &right);
+    expect(ink > 0, "the status text is missing from the media area (rows 0..%d)",
+           band_top - 1);
+    /* Centred horizontally in the media area. */
+    if (ink > 0)
+        expect((left + right) / 2 >= f->w / 2 - 3 && (left + right) / 2 <= f->w / 2 + 3,
+               "the status text is not centred: it spans columns %d..%d of %d",
+               left, right, f->w);
+    expect_region_is(f, 0, band_top, f->w - 1, f->h - 1,
+                     config()->bar_bg[0], config()->bar_bg[1], config()->bar_bg[2], 255,
+                     "the status text spilled into the control-bar band");
+    frame_free(f);
+
+    /* With no bar at all the media area is the whole client area. */
+    config_set("control-bar-visibility", "never");
+    ui_invalidate();
+    input_pump();
+    f = frame_capture();
+    if (f) {
+        expect(ui_bar_band_top(f->h) < 0, "'never' still reserves a control-bar band");
+        ink = ink_extent(f, 0, f->h, &left, &right);
+        expect(ink > 0, "the status text vanishes when the control bar is hidden");
+        if (ink > 0)
+            expect((left + right) / 2 >= f->w / 2 - 3 && (left + right) / 2 <= f->w / 2 + 3,
+                   "the status text is not centred without a bar: columns %d..%d of %d",
+                   left, right, f->w);
+        frame_free(f);
+    }
+
+    /* Fullscreen: the bar is gone, so the text fills the whole client area. */
+    config_reset();
+    config_set_colour("display-background", dr, dg, db);
+    window_set_fullscreen(1);
+    input_pump();
+    f = frame_capture();
+    if (f) {
+        expect(ui_bar_band_top(f->h) < 0, "fullscreen still paints a control-bar band");
+        /* Scan only the middle rows: the text is centred vertically. */
+        int mid = f->h / 2;
+        ink = ink_extent(f, mid / 2, mid + f->h / 2, &left, &right);
+        expect(ink > 0, "the status text is not painted in fullscreen");
+        frame_free(f);
+    }
+    window_set_fullscreen(0);
+    input_pump();
+
+    /* Nothing is painted when there is no status text. */
+    render_set_status_text(NULL);
+    ui_invalidate();
+    input_pump();
+    f = frame_capture();
+    if (f) {
+        band_top = ui_bar_band_top(f->h);
+        expect(band_top > 0, "the control bar disappeared after leaving fullscreen");
+        expect(ink_extent(f, 0, band_top, &left, &right) == 0,
+               "rows of the media area are painted with no status text set");
+        frame_free(f);
+    }
+
+    close_scene(NULL);
+}
+
+/* --------------------------------------------------------------- T2.10 */
+
+/* Fullscreen turns the bar's master switch off for the duration; leaving it
+   must restore what was there before, not latch the bar off permanently. */
+static void t2_10_fullscreen_restores_master(void)
+{
+    config_reset();
+    config_set("control-bar-visibility", "video+animation");
+
+    /* A still image: the media rule hides the bar, the master switch is on. */
+    ui_bar_media_loaded(1);
+    ui_bar_media_animated(0);
+    window_set_size(600, 400);
+    ui_invalidate();
+    input_pump();
+    expect(ui_bar_is_visible() == 0, "a still image shows the control bar");
+    expect(ui_bar_master_visible() == 1, "the bar master switch is already off");
+
+    window_set_fullscreen(1);
+    input_pump();
+    expect(ui_bar_master_visible() == 0, "fullscreen did not switch the bar off");
+
+    window_set_fullscreen(0);
+    input_pump();
+
+    expect(ui_bar_master_visible() == 1,
+           "leaving fullscreen left the bar master switch off: the bar can never return");
+
+    /* The bar is available again as soon as the media rule allows it. */
+    ui_bar_media_animated(1);
+    ui_invalidate();
+    expect(ui_bar_is_visible() == 1, "the bar cannot come back after fullscreen");
+    HWND btn = ui_bar_control("fullscreen");
+    expect(control_shown(btn), "the bar is visible but its control is hidden");
+
+    ui_bar_media_loaded(0);
+    ui_bar_media_animated(0);
+    close_scene(NULL);
+}
+
+/* --------------------------------------------------------------- T2.11 */
+
+/* Controls of a closed window are gone: their ids survive, but a click on them
+   must fail rather than fire a command against a destroyed HWND. */
+static void t2_11_closed_window_controls(void)
+{
+    config_reset();
+    window_set_size(400, 300);
+    ui_invalidate();
+    input_pump();
+
+    expect(ui_click_button("fullscreen") == 1, "clicking the fullscreen control was refused");
+    expect(window_is_fullscreen() == 1, "the fullscreen click did not enter fullscreen");
+    window_set_fullscreen(0);
+    input_pump();
+
+    window_close();
+    input_pump();
+
+    expect(ui_bar_control("fullscreen") == NULL,
+           "the handle of a control whose window is closed is still around");
+    expect(ui_control_by_id("fullscreen") == NULL,
+           "the registry still holds a handle for a control whose window is closed");
+    expect(ui_click_button("fullscreen") == 0,
+           "clicking a control of a closed window reported success");
+    expect(window_is_fullscreen() == 0, "a stale control brought the window fullscreen");
+
+    expect(window_create() == 1, "the window could not be recreated: %s", util_last_error());
+    input_pump();
+
+    HWND btn = ui_bar_control("fullscreen");
+    expect(btn != NULL && IsWindow(btn), "the recreated window has no fullscreen control");
+    expect(ui_click_button("fullscreen") == 1, "the recreated control cannot be clicked");
+    expect(window_is_fullscreen() == 1, "the recreated control did not enter fullscreen");
+    window_set_fullscreen(0);
+    input_pump();
+
+    close_scene(NULL);
+}
+
 /* ------------------------------------------------------------ registration */
 
 void register_phase2_tests(void)
@@ -620,4 +800,7 @@ void register_phase2_tests(void)
     test_register("T2.6", "a resize triggers exactly one render pass",  t2_6_resize_reactivity);
     test_register("T2.7", "1x1 and 3000x3000 windows behave",           t2_7_degenerate_sizes);
     test_register("T2.8", "control-bar visibility modes",               t2_8_bar_visibility_modes);
+    test_register("T2.9", "status text is painted in the media area",   t2_9_status_text_in_media_area);
+    test_register("T2.10", "fullscreen does not kill the bar switch",   t2_10_fullscreen_restores_master);
+    test_register("T2.11", "closed-window controls are not clickable",  t2_11_closed_window_controls);
 }

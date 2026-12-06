@@ -216,6 +216,16 @@ void render_stage(void)
     const Config* c = config();
     int w = g_buf_w, h = g_buf_h;
 
+    /* The text is converted before anything is drawn: if the conversion fails
+       the stage is blanked and left unpublished, instead of half-composed with
+       the counters still claiming that nothing happened. */
+    wchar_t* wide = (g_status && g_status[0]) ? wide_from_utf8(g_status) : NULL;
+    if (g_status && g_status[0] && !wide) {
+        memset(g_stage, 0, buffer_bytes());
+        g_pending = 0;
+        return;
+    }
+
     /* Everything that is not media or UI is the display background. */
     fill_band(g_stage, w, h, 0, h, c->display_bg[0], c->display_bg[1], c->display_bg[2]);
 
@@ -226,10 +236,12 @@ void render_stage(void)
     if (bar_top >= 0)
         fill_band(g_stage, w, h, bar_top, h, c->bar_bg[0], c->bar_bg[1], c->bar_bg[2]);
 
-    if (g_status && g_status[0] && bar_top > 0) {
-        wchar_t* wide = wide_from_utf8(g_status);
-        if (!wide) return;
+    /* The media area is everything above the band - the whole client area when
+       the bar is hidden (visibility "never", or fullscreen). Placeholder and
+       error text belongs to the media area either way. */
+    int media_bottom = (bar_top >= 0) ? bar_top : h;
 
+    if (wide && media_bottom > 0) {
         HDC dc = g_dc_stage;
         SelectObject(dc, ensure_font());
         SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
@@ -239,12 +251,12 @@ void render_stage(void)
         SIZE sz;
         GetTextExtentPoint32W(dc, wide, len, &sz);
         int cx = (w - sz.cx) / 2;
-        int cy = (bar_top - sz.cy) / 2;
+        int cy = (media_bottom - sz.cy) / 2;
         if (cx < 0) cx = 0;
         if (cy < 0) cy = 0;
         TextOutW(dc, cx, cy, wide, len);
-        free(wide);
     }
+    free(wide);
 
     g_composite_count++;
     g_pending = 1;

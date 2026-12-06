@@ -527,6 +527,11 @@ static void t0_7_input_injection(void)
     expect(input_wheel_accum() - wheel0 == 120,
            "WM_MOUSEWHEEL delta lost (got %d, expected 120)",
            input_wheel_accum() - wheel0);
+    /* WM_MOUSEWHEEL carries screen coordinates; the handler must turn them
+       back into client coordinates before using them. */
+    expect(input_cursor_x() == 100 && input_cursor_y() == 100,
+           "the wheel position is not in client coordinates (got %d,%d)",
+           input_cursor_x(), input_cursor_y());
 }
 
 /* --------------------------------------------------------------- T0.8 */

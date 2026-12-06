@@ -25,6 +25,7 @@ void ui_bar_create(void);
 
 /* Master switch. Fullscreen sets it to 0 when the config asks for it. */
 void ui_bar_set_visible(int visible);
+int  ui_bar_master_visible(void);   /* the switch alone, without the config rule */
 
 /* Effective visibility: master switch AND config rule AND media kind. */
 int ui_bar_is_visible(void);

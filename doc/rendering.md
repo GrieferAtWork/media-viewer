@@ -16,11 +16,15 @@
   at the OS minimum, e.g. 176x1 on this machine); the app never assumes the
   request was honoured, it re-measures.
 - Fullscreen: style switches to `WS_POPUP` (no caption/borders) and the window
-  covers the monitor. The previous position, size, style and bar visibility are
-  restored on exit. Fullscreen geometry is not recorded in the config.
+  covers the monitor. The previous position, size, style and the bar's **master
+  switch** (`ui_bar_master_visible()`, not the effective visibility) are restored
+  on exit: a bar that was hidden by the media rule before entering fullscreen is
+  still available afterwards. Fullscreen geometry is not recorded in the config.
 - `WM_SIZE` → `render_resize()` + `ui_invalidate()` (one render pass).
   `WM_ERASEBKGND` returns 1: the system never erases, the composite covers
   everything. `WM_PAINT` blits the already-composited visible buffer.
+- `WM_MOUSEWHEEL` is the one mouse message whose `lParam` is in **screen**
+  coordinates; the handler converts it with `ScreenToClient` before use.
 
 ## Two buffers
 
@@ -41,7 +45,9 @@ ui_invalidate()  render_resize(if needed) + render_stage + render_commit + ui_ba
 it in one `memcpy`. A half-composed frame is therefore never observable: the
 visible content changes atomically. Buffers are heap-allocated per client size
 (`render_resize()` destroys and recreates them); there is no maximum size, and a
-client area of 0 (minimised) leaves the last usable buffers in place.
+client area of 0 (minimised) leaves the last usable buffers in place. If the
+stage allocation or the status-text conversion fails, the stage is zeroed and
+`g_pending` is cleared, so no partial frame can be committed.
 
 Counters exist so "exactly one render pass" is an assertion, not an inference:
 `render_composite_count()`, `render_commit_count()`, `render_blit_count()`,
@@ -68,8 +74,16 @@ Visibility = master switch **and** config rule **and** media kind:
 | `always` | always (unless fullscreen turns the master switch off) |
 
 `ui_bar_set_visible(0)` is set on entering fullscreen when
-`fullscreen-hides-bar` is true (the state saved before entering is restored on
-leaving).
+`fullscreen-hides-bar` is true; it changes only the **master switch**, and the
+master switch saved before entering is restored on leaving (the effective
+visibility is not, so a bar hidden by the media rule before fullscreen does not
+stay hidden afterwards). `ui_bar_master_visible()` reads that switch alone.
+
+The composite paints the media area as everything above the band - the whole
+client area when there is no band (`never`, or fullscreen). The placeholder /
+error status text belongs to the media area, so it is drawn in either case. If
+the status text cannot be converted to wide characters the stage is blanked and
+left uncommitted rather than half-composed.
 
 Geometry is `ui_bar_height() = dpi_scale(config bar-height, window_dpi())`, or 0
 when hidden. `ui_bar_band_height(client_h)` clamps that to the client area, so a
@@ -80,3 +94,10 @@ band occupies rows `client_h - band .. client_h - 1`; `ui_bar_band_top()` return
 DPI-scaled `button-width`/`button-height`, and hidden when the band is smaller
 than the control. `normalize()` guarantees `bar-height >= button-height + 2*bar-pad`,
 so a band can only be clamped by the window itself, never by the config.
+
+Whether a control is shown is its `WS_VISIBLE` **style bit** - `IsWindowVisible()`
+reports false for every child of a window that has never been `ShowWindow`'d, so
+the style bit is what both the app and the tests check. `ui_bar_shutdown()` (on
+`window_close()`) destroys the controls and clears their registry entries with
+`ui_forget_control()`: the id survives, the `HWND` becomes `NULL`, and
+`ui_click_button()` on a closed window's control returns 0.

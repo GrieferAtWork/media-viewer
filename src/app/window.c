@@ -14,7 +14,7 @@
 
     * DPI awareness is set before anything is measured, so no blurry
       up-scaling ever happens.
-    * Sizes passed to window_set_client_size() are device pixels; the default
+    * Sizes passed to window_set_size() are device pixels; the default
       geometry in config() is logical (96 dpi) and is scaled per window.
     * The window is created but not shown in self-test mode: the harness
       drives it through the same message handlers a real user would.
@@ -25,7 +25,7 @@ static int  g_fullscreen = 0;
 
 static int  g_saved_x = 0, g_saved_y = 0, g_saved_w = 0, g_saved_h = 0;
 static LONG g_saved_style = 0;
-static int  g_saved_bar_visible = 1;
+static int  g_saved_bar_master = 1;   /* bar master switch before fullscreen */
 
 static const wchar_t WINDOW_CLASS[] = L"ImageViewerWindowClass";
 
@@ -136,7 +136,10 @@ void window_set_fullscreen(int on)
         g_saved_w = outer.right - outer.left;
         g_saved_h = outer.bottom - outer.top;
         g_saved_style = (LONG)GetWindowLongPtrW(g_hwnd, GWL_STYLE);
-        g_saved_bar_visible = ui_bar_is_visible();
+        /* Save the master switch, not the effective visibility: the bar may be
+           off because of the media rule, and restoring that as the master would
+           kill the bar permanently. */
+        g_saved_bar_master = ui_bar_master_visible();
 
         int mw = 0, mh = 0;
         window_monitor_size(&mw, &mh);
@@ -155,7 +158,7 @@ void window_set_fullscreen(int on)
     } else {
         g_fullscreen = 1;   /* still fullscreen until the restore completes */
         SetWindowLongPtrW(g_hwnd, GWL_STYLE, g_saved_style);
-        ui_bar_set_visible(g_saved_bar_visible);
+        ui_bar_set_visible(g_saved_bar_master);
         SetWindowPos(g_hwnd, NULL, g_saved_x, g_saved_y, g_saved_w, g_saved_h,
                      SWP_NOZORDER | SWP_FRAMECHANGED);
         g_fullscreen = 0;   /* the restored geometry is the window's again */
@@ -207,7 +210,13 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
 
         case WM_MOUSEWHEEL:
-            input_handle_mouse_wheel(coord_x(lp), coord_y(lp), (int)(short)HIWORD(wp));
+            /* Unlike mouse move/click messages, the wheel message carries the
+               cursor position in *screen* coordinates: convert it before use. */
+            {
+                POINT p = { coord_x(lp), coord_y(lp) };
+                ScreenToClient(hwnd, &p);
+                input_handle_mouse_wheel(p.x, p.y, (int)(short)HIWORD(wp));
+            }
             return 0;
 
         case WM_LBUTTONDOWN:

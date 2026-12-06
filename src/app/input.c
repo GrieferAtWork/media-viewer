@@ -206,6 +206,17 @@ void ui_register_control(const char* id, HWND hwnd, int control_id, int command)
     c->command   = command;
 }
 
+/* The control keeps its id and numeric command, but loses its handle: a
+   destroyed HWND must never receive a message. Re-creating the control
+   registers a fresh handle under the same id. */
+void ui_forget_control(const char* id)
+{
+    if (!id) return;
+    for (int i = 0; i < g_control_count; ++i)
+        if (g_controls[i].id && strcmp(g_controls[i].id, id) == 0)
+            g_controls[i].hwnd = NULL;
+}
+
 int input_handle_command(int control_id, int notification)
 {
     if (notification != BN_CLICKED) return 0;
@@ -260,7 +271,7 @@ void ui_send_key(int vk)
 int ui_click_button(const char* id)
 {
     HWND btn = ui_control_by_id(id);
-    if (!btn) return 0;
+    if (!btn || !IsWindow(btn)) return 0;   /* the control is gone with its window */
     SendMessageW(btn, BM_CLICK, 0, 0);
     input_pump();
     return 1;
@@ -274,11 +285,16 @@ void ui_mouse_move(int x, int y)
     input_pump();
 }
 
+/* x, y are client coordinates, as every caller thinks of the pointer. The
+   wheel message the OS delivers carries them in screen coordinates, so the
+   injection converts exactly like Windows does. */
 void ui_mouse_wheel(int x, int y, int delta)
 {
     HWND hwnd = window_handle();
     if (!hwnd) return;
-    PostMessageW(hwnd, WM_MOUSEWHEEL, (WPARAM)(delta << 16), MAKELONG(x, y));
+    POINT p = { x, y };
+    ClientToScreen(hwnd, &p);
+    PostMessageW(hwnd, WM_MOUSEWHEEL, (WPARAM)(delta << 16), MAKELONG(p.x, p.y));
     input_pump();
 }
 
