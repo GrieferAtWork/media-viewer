@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "config.h"
+#include "posstore.h"
 #include "util.h"
 #include "window.h"
 #include "ui_bar.h"
@@ -155,6 +156,11 @@ void video_destroy(Video* video)
     Video* v = video;
     app_assert(v != NULL);
 
+    /* The spot playback stopped at is remembered for the next opening. */
+    PosStore* store = window_posstore(v->_owner_window);
+    if (store && v->_path)
+        posstore_save_play(store, v->_path, video_position_ms(v), video_duration_ms(v));
+
     /* Teardown: the object is no longer reachable from any thread, so nothing here
        needs the lock beyond the helper that expects it. */
     audio_sink_close(&v->_audio);
@@ -188,7 +194,15 @@ bool video_open(Video* video)
     d->_video = v;
     d->_ff    = v->_ffmpeg;
     d->_hw_format = AV_PIX_FMT_NONE;
-    return decoder_open(d, v);
+    if (!decoder_open(d, v)) return false;
+
+    /* A file watched before starts where it left off. The seek lands before the
+       first frame is handed to the screen. */
+    PlayPos saved;
+    PosStore* store = window_posstore(v->_owner_window);
+    if (store && posstore_load_play(store, v->_path, &saved)) video_seek(v, saved.position_ms);
+
+    return true;
 }
 
 /* One round of decoding: a pending seek first, then both relevant buffers up to

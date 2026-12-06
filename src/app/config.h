@@ -120,6 +120,8 @@ typedef struct Config {
     double split_separator_auto_limit;/* the extra clamp auto-positioning adds      */
     bool watch_changes;
     bool remember_position;           /* remembers placement *and* size       */
+    bool remember_video_position;     /* the frame a video or animation stopped at */
+    bool remember_text_position;      /* the caret line and top line of a text file  */
     bool window_placement_known;      /* false: window-x/window-y/window-maximized are placeholders */
     int window_x;                     /* [valid_if(window_placement_known)] outer origin of the restored window */
     int window_y;                     /* [valid_if(window_placement_known)] likewise */

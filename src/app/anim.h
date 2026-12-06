@@ -61,6 +61,12 @@ void  anim_seek_ms(Anim* anim, int ms);           // [lock] the frame that plays
    screen. */
 int anim_frame_offset_ms(Anim* anim);   // [lock]
 
+/* Index of the frame on screen, 0-based. */
+int anim_current_frame(Anim* anim);     // [lock]
+
+/* Number of frames in the run. */
+int anim_frame_count(Anim* anim);       // [lock]
+
 /* Length of one pass of the run in ms: the sum of every frame's delay. A delay
    of FRAME_DELAY_FOREVER (a frame that never advances) counts as nothing. */
 int anim_total_ms(Anim* anim);          // [lock]

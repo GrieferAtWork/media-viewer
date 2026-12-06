@@ -12,6 +12,7 @@
 
 extern const Test phase13_video_tests[];      /* T13.1 - T13.13, T13.22 - T13.23 */
 extern const Test phase13_controls_tests[];   /* T13.14 - T13.21 */
+extern const Test phase13_position_tests[];   /* T13.30 - T13.37 */
 
 /* The video fixtures: ten flat 32x24 frames 100 ms apart, the first of them
    carrying one second of pcm_s16le audio at 48000 Hz. */

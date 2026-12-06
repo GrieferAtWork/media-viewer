@@ -44,6 +44,11 @@ void   media_destroy(Media* media);
    the object that takes its place on screen. */
 void media_inherit_view(Media* media, const Media* replaced);
 
+/* Record in the window's position store where this item's playback or reading
+   stopped: the offset of a video or animation, the caret line and top line of a
+   text document. */
+void media_remember_position(Media* media);   // [lock]
+
 /* Apply a stage the loader thread published. True when one was applied. The
     frames of a playing item are taken by media_harvest_frame, never here. */
 bool media_poll(Media* media);

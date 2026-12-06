@@ -15,6 +15,7 @@
 #include "loader.h"
 #include "loaderthread.h"
 #include "mediatype.h"
+#include "posstore.h"
 #include "dec_svg.h"
 #include "transform.h"
 #include "scale.h"
@@ -136,6 +137,59 @@ static Media* media_new(Window* owner_window)
     return m;
 }
 
+/* The place a text item's document was last read, and the same place put back
+   into the pane. Nothing is written or read for a file the store cannot name. */
+static void note_text_position(Media* m)
+{
+    TextView* tv = &m->_textview;
+    PosStore* store = window_posstore(m->_owner_window);
+    if (!store || !m->_path || !textview_has_document(tv)) return;
+
+    TextPos pos;
+    textview_view_position(tv, &pos.caret_line, &pos.caret_column, &pos.first_visible_line);
+    posstore_save_text(store, m->_path, &pos);
+}
+
+static void restore_text_position(Media* m)
+{
+    TextView* tv = &m->_textview;
+    PosStore* store = window_posstore(m->_owner_window);
+    if (!store || !m->_path || !textview_has_document(tv)) return;
+
+    TextPos pos;
+    if (posstore_load_text(store, m->_path, &pos))
+        textview_set_view_position(tv, pos.caret_line, pos.caret_column,
+                                   pos.first_visible_line);
+}
+
+/* Remember where this item's playback or reading stopped: the offset a video or
+   animation sits at, the caret and top line of a text document. */
+void media_remember_position(Media* m)
+{
+    app_assert(m != NULL);
+
+    PosStore* store = window_posstore(m->_owner_window);
+    if (!store || !m->_path) return;
+
+    Video* video = media_video(m);
+    if (video) {
+        posstore_save_play(store, m->_path, video_position_ms(video),
+                           video_duration_ms(video));
+        return;
+    }
+
+    Anim* anim = media_anim(m);
+    if (anim) {
+        FramePos held;
+        held.frame_index = anim_current_frame(anim);
+        held.frame_count = anim_frame_count(anim);
+        posstore_save_frame(store, m->_path, &held);
+        return;
+    }
+
+    if (m->_kind == KIND_TEXT) note_text_position(m);
+}
+
 /* Retire everything the item currently holds, leaving the object usable. Private
    to media.c: the self-test suite reaches it through test_media_clear. */
 static void media_clear(Media* m)
@@ -156,7 +210,10 @@ static void media_clear(Media* m)
     }
 
     /* A pane belongs to the item that filled it. */
-    if (m->_kind == KIND_TEXT) textview_fini(&m->_textview);
+    if (m->_kind == KIND_TEXT) {
+        note_text_position(m);
+        textview_fini(&m->_textview);
+    }
 
     /* The frames of a video belong to the playback object its loader thread runs:
        the item only holds a view of one of them. A decoded still's buffer is the
@@ -408,6 +465,7 @@ static void media_apply_stage(Media* m, MediaStage* s)
             m->_error = heap_format("could not display \"%s\": %s",
                                     path_basename(m->_path), util_last_error());
         }
+        restore_text_position(m);
         free(s->text.data);
         s->text.data = NULL;
         s->text.len  = 0;

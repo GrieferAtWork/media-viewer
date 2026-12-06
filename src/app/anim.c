@@ -6,6 +6,7 @@
 #include "image.h"
 #include "loader.h"
 #include "media.h"
+#include "posstore.h"
 #include "ui_bar.h"
 #include "util.h"
 #include "window.h"
@@ -90,6 +91,16 @@ static int passes_of(int loops)
    decode is running. */
 static void anim_destroy(Anim* anim)
 {
+    /* Where the run stopped is remembered for the next time this file opens. */
+    const char* path = anim->_media ? media_current_path(anim->_media) : NULL;
+    PosStore* store = anim->_owner_window ? window_posstore(anim->_owner_window) : NULL;
+    if (store && path && path[0]) {
+        FramePos held;
+        held.frame_index = anim->_current_frame;
+        held.frame_count = anim->_frame_count;
+        posstore_save_frame(store, path, &held);
+    }
+
     if (anim->_cached_frames) {
         for (int i = 0; i < anim->_cache_filled; ++i)
             image_fini(&anim->_cached_frames[i]);
@@ -424,6 +435,14 @@ Anim* anim_create(struct Media* media, MediaStage* stage, Image* display,
     if (anim->_frame_count > 1)
         ui_bar_set_seek_range(window_bar(anim->_owner_window), 0, anim->_frame_count - 1);
 
+    /* A run this file had before resumes at the frame it stopped on. */
+    const char* path = media_current_path(media);
+    PosStore* store = window_posstore(anim->_owner_window);
+    FramePos saved;
+    if (store && path && path[0] && anim->_frame_count > 1 &&
+        posstore_load_frame(store, path, &saved))
+        anim_seek(anim, saved.frame_index);
+
     loader_wake(media_loader(anim->_media));
     return anim;
 }
@@ -645,15 +664,36 @@ void anim_seek_ms(Anim* anim, int ms)   // [lock]
     anim_seek(anim, index);
 }
 
+int anim_current_frame(Anim* anim)   // [lock]
+{
+    app_assert(anim != NULL);
+    AcquireSRWLockExclusive(&anim->_lock);
+    int index = anim->_current_frame;
+    ReleaseSRWLockExclusive(&anim->_lock);
+    return index;
+}
+
 int anim_frame_offset_ms(Anim* anim)   // [lock]
 {
     app_assert(anim != NULL);
 
     AcquireSRWLockExclusive(&anim->_lock);
     int total = 0;
-    for (int i = 0; i < anim->_current_frame; ++i) total += frame_delay(anim, i);
+    for (int i = 0; i < anim->_current_frame; ++i) {
+        int delay = frame_delay(anim, i);
+        if (delay < FRAME_DELAY_FOREVER) total += delay;
+    }
     ReleaseSRWLockExclusive(&anim->_lock);
     return total;
+}
+
+int anim_frame_count(Anim* anim)   // [lock]
+{
+    app_assert(anim != NULL);
+    AcquireSRWLockExclusive(&anim->_lock);
+    int count = anim->_frame_count;
+    ReleaseSRWLockExclusive(&anim->_lock);
+    return count;
 }
 
 int anim_total_ms(Anim* anim)   // [lock]

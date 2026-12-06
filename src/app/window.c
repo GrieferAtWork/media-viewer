@@ -35,6 +35,7 @@ struct Window {
     TouchpadMotion  _gesture_session;      /* [owned] the pad whose reports this window receives */
     ViewOrder       _media_order;          /* [owned] the order Prev/Next walks */
     ChangeWatchManager _watch_manager;     /* [owned] one watch per directory holding a file on display */
+    PosStore*         _posstore;           /* [0..1] [owned] remembered positions of this window's media */
     AboutWindow*      _about;              /* [0..1] [owned] the About window: NULL while it is closed */
 
     bool            _fullscreen;           /* the client area covers the whole monitor */
@@ -160,6 +161,8 @@ ViewOrder* window_view_order(Window* w) { app_assert(w != NULL); return &w->_med
 /* The watches of the directories this window has files in: built with it, ended
    with it. */
 ChangeWatchManager* window_change_manager(Window* w) { app_assert(w != NULL); return &w->_watch_manager; }
+
+PosStore* window_posstore(Window* w) { app_assert(w != NULL); return w->_posstore; }
 
 /* The About window: the object exists only while the window is open. */
 AboutWindow* window_about(Window* w) { app_assert(w != NULL); return w->_about; }
@@ -732,6 +735,10 @@ Window* window_create(const char* title)
     }
     SetWindowLongPtrW(w->_hwnd, GWLP_USERDATA, (LONG_PTR)w);
 
+    /* The file the window remembers positions in: its database is opened the
+       first time one is written. */
+    w->_posstore = posstore_create(NULL);
+
     dpi = GetDpiForWindow(w->_hwnd);
 
     /* The window exists before anything is built on it, so every component can
@@ -796,6 +803,8 @@ void window_destroy(Window* w)
     watch_manager_fini(window_change_manager(w));  /* no file is watched any more */
     window_close_about(w);                         /* the About window goes with its owner */
     vieworder_fini(window_view_order(w));          /* the walk stops with the window */
+    posstore_destroy(w->_posstore);                /* remembered positions go with it */
+    w->_posstore = NULL;
     /* Notifications posted but never dispatched: their path strings are freed
        here, before the queue goes with the HWND. */
     MSG pending;

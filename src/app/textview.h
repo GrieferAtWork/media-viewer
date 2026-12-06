@@ -87,6 +87,18 @@ int  textview_caret_line(const TextView* tv);
 /* The pane window, or NULL while it is hidden. */
 HWND textview_handle(const TextView* tv);
 
+/* Where the reader is: the caret's 0-based line and character column, and the
+    0-based document line at the top of the pane. 0/0/0 when the pane holds no
+    document. The caret line is reported whether or not the pane has focus. */
+void textview_view_position(const TextView* tv, int* caret_line, int* caret_column,
+                            int* first_visible_line);
+
+/* Put the caret at `caret_line`/`caret_column` (0-based) and scroll so
+    `first_visible_line` (0-based) is the top line. All three are clamped to
+    the document. */
+void textview_set_view_position(TextView* tv, int caret_line, int caret_column,
+                                int first_visible_line);
+
 
 
 #ifndef WITHOUT_TESTS

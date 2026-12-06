@@ -104,7 +104,10 @@ video decodes and takes frames while the media it replaced still fills the pane
 (`doc/rendering.md`).
 
 The first block is `set_pair()`, reached from `split_show()` and `split_poll()`
-(`sync_unit` re-reads the order and calls it only when a file differs). The second
+(`sync_unit` re-reads the order and calls it only when a file differs). A side that
+is replaced is polled first, then `media_remember_position()` writes where its
+playback or reading stopped to the window's position store (`doc/posstore.md`)
+before the object that takes its place is created. The second
 is `adopt_panes()` plus `painted_side()` at the top of `split_composite()`; an
 empty media area is `split_composite()` returning false, and `render.c` then paints
 the display background and the status text there (`doc/rendering.md`).

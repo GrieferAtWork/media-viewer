@@ -45,9 +45,13 @@ set PNGLIB=%ROOT%\src\external\libpng\lib
 set JPEGLIB=%ROOT%\src\external\libjpeg-turbo\lib
 set FF=%ROOT%\src\external\FFmpeg
 set SCILIB=%ROOT%\src\external\scintilla\lib\scintilla.lib
+set SQLLIB=%ROOT%\src\external\sqlite\lib\sqlite.lib
 
 rem The text pane needs Scintilla: build the static library if it is not there.
 if not exist "%SCILIB%" call "%ROOT%\src\external\scintilla\build.bat"
+
+rem Remembered playback and reading positions live in a sqlite database.
+if not exist "%SQLLIB%" call "%ROOT%\src\external\sqlite\build.bat"
 
 if not exist "%OBJROOT%" mkdir "%OBJROOT%"
 if not exist "%OUTDIR%" mkdir "%OUTDIR%"
@@ -232,7 +236,8 @@ cl /nologo /W3 /Zi !LINKCRT! /Fe"!EXE!" !OBJLIST! "!RESFILE!" ^
    imm32.lib oleaut32.lib advapi32.lib uuid.lib ^
    "%PNGLIB%\libpng.lib" "%PNGLIB%\zlib.lib" ^
    "%JPEGLIB%\jpeg-static.lib" ^
-   "%SCILIB%"
+   "%SCILIB%" ^
+   "%SQLLIB%"
 if errorlevel 1 (
     echo [error] link failed
     exit /b 1

@@ -12,6 +12,7 @@
 #include "touchpad_motion.h"
 #include "vieworder.h"
 #include "watch.h"
+#include "posstore.h"
 
 /* --------------------------------------------------------------------------
    window.c - a top-level GDI window and the components belonging to it (menu,
@@ -83,6 +84,10 @@ ViewOrder* window_view_order(Window* window);
 /* The change-watch manager of this window: one watch per directory that holds a
    file on display. It comes up with the window and ends with it. */
 ChangeWatchManager* window_change_manager(Window* window);
+
+/* The store of remembered positions - playback offsets of videos and animations,
+   caret and top line of text files. It comes up with the window and ends with it. */
+PosStore* window_posstore(Window* window);
 
 /* The About window this window owns: allocated the moment it is first shown and
    released when it is closed. NULL while no About window exists. */

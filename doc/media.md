@@ -96,6 +96,7 @@ there is no handle (`doc/watch.md`).
 | `test_media_loading(media)` | true while the decode is pending or in flight |
 | `test_media_clear(media)` | retire the item: pixels, error, vector context, pane. The frame a video shows belongs to the playback object its loader thread runs, so clearing the item only drops the view of it (`media_clear`, static to `media.c`, is what `media_destroy` and the stage harvest call) |
 | `media_inherit_view(media, replaced)` | take the zoom, pan and zoom rule of the item being replaced, so the first stage doesn't reset them |
+| `media_remember_position(media)` | write the item's stop to the window's position store: a video's offset, an animation's frame, a text pane's caret and top line |
 
 An item decodes exactly one file; an item that must show a different file is a
 different `Media`. `media_create` asserts its window and path and returns NULL only when

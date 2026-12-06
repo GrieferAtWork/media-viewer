@@ -95,6 +95,8 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `split-separator-auto-limit` | 0.2 | 0.0..0.5 | clamp |
 | `watch-changes` | true | bool | reject |
 | `remember-position` | true | bool | reject |
+| `remember-video-position` | true | bool | reject |
+| `remember-text-position` | true | bool | reject |
 | `window-x` / `window-y` | -1 (none) | int | — |
 | `window-maximized` | false | bool | reject |
 | `upscale-image` / `upscale-animation` / `upscale-video` | `nearest` | nearest, linear | reject |

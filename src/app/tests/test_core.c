@@ -83,6 +83,7 @@ static const struct { int phase; const Test* tests; } g_tables[] = {
     { 12, phase12_reload_tests },
     { 13, phase13_video_tests },
     { 13, phase13_controls_tests },
+    { 13, phase13_position_tests },
 };
 
 #define TABLE_COUNT (int)countof(g_tables)
@@ -420,6 +421,9 @@ static void run_test(const Test *test)
                 expect(false, "the test window could not be created");
                 return;
             }
+            /* Positions remembered by earlier tests would change where a fresh
+               scene opens: doc/harness.md. */
+            test_posstore_clear(window_posstore(win));
             ((void(*)(Window*))test->fn)(win);
             window_destroy(win);
             break;

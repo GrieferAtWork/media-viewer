@@ -84,6 +84,8 @@ static const KeyDef g_keys[] = {
     {"split-separator-auto-limit", K_FLOAT, "0.2", OFF(split_separator_auto_limit), 0.0, 0.5, true, true, {NULL}, 0},
     {"watch-changes",         K_BOOL,   "true",    OFF(watch_changes),    0, 0,     false, false, {NULL}, 0},
     {"remember-position",     K_BOOL,   "true",    OFF(remember_position), 0, 0, false, false, {NULL}, 0},
+    {"remember-video-position", K_BOOL, "true",    OFF(remember_video_position), 0, 0, false, false, {NULL}, 0},
+    {"remember-text-position",  K_BOOL, "true",    OFF(remember_text_position),  0, 0, false, false, {NULL}, 0},
     {"window-x",              K_INT,    "-1",      OFF(window_x),         0, 0,     false, false, {NULL}, 0},
     {"window-y",              K_INT,    "-1",      OFF(window_y),         0, 0,     false, false, {NULL}, 0},
     {"window-maximized",      K_BOOL,   "false",   OFF(window_maximized), 0, 0,     false, false, {NULL}, 0},

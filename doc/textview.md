@@ -93,6 +93,12 @@ is hidden, holds no document or does not have focus - without focus Scintilla
 draws no caret. Both read `SCI_GETSELECTIONSTART`/`SCI_GETSELECTIONEND` and
 `SCI_GETCOLUMN`.
 
+`textview_view_position(tv, &line, &column, &top)` reads the caret's 0-based line
+and column plus `SCI_GETFIRSTVISIBLELINE`; `textview_set_view_position(tv, line,
+column, top)` puts them back, clamped to the line count. The line/column pair
+becomes a document position by walking the line's bytes: a UTF-8 continuation
+byte is part of the character it follows, so one character is one column.
+
 ## Keyboard
 
 `window.c` routes `WM_KEYDOWN`/`WM_KEYUP` to `input_handle_key()` only when

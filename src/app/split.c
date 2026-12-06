@@ -114,6 +114,10 @@ static void set_pair(MediaSplit* s, const char* a, const char* b, bool restart)
             /* A decode that is already at its end is applied here, so what the
                pane holds is what it really shows. */
             media_poll(old);
+
+            /* The side being replaced leaves the screen: its position is
+               remembered before the object that takes its place opens. */
+            media_remember_position(old);
         }
 
         /* Built while the object it replaces is still alive: a side rebuilt from
