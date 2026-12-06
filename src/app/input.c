@@ -118,7 +118,8 @@ void input_execute_command(Command cmd)
             ui_bar_toggle_play_pause();
             break;
         default:
-            /* Rename and seek arrive with their own phases. */
+            /* The volume commands and the rename/settings dialogs belong to
+               later phases: they are counted, but nothing runs yet. */
             break;
     }
 }

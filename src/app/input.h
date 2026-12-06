@@ -14,14 +14,26 @@
    post genuine window messages and pump them.
    -------------------------------------------------------------------------- */
 
+/* Every action the app can run, whatever triggers it: a key, a bar button, a
+   menu entry or a dialog button. The ids are fixed here from the start so
+   controls, menus and tests can refer to them before their handlers exist;
+   a command whose phase has not arrived yet dispatches nothing beyond its
+   count. Seek and volume thumbs are not commands: a scroll bar reports its
+   position in the message itself, so the value travels through ui_bar_*(). */
 typedef enum Command {
     CMD_NONE = 0,
+
+    /* Navigation through the media view-order */
     CMD_PREV,
     CMD_NEXT,
-    CMD_TOGGLE_FULLSCREEN,   /* F11, the bar button, double-click */
-    CMD_EXIT_FULLSCREEN,     /* ESC */
+
+    /* Window */
+    CMD_TOGGLE_FULLSCREEN,     /* F11, the bar button, double-click */
+    CMD_EXIT_FULLSCREEN,       /* ESC */
     CMD_RENAME,
     CMD_SHOW_IN_EXPLORER,
+
+    /* View: zoom and pan */
     CMD_ZOOM_CYCLE,
     CMD_ZOOM_IN,
     CMD_ZOOM_OUT,
@@ -29,8 +41,24 @@ typedef enum Command {
     CMD_PAN_RIGHT,
     CMD_PAN_UP,
     CMD_PAN_DOWN,
+
+    /* Playback */
     CMD_PLAY_PAUSE,
+
+    /* Audio (bar and keys, once a video with a stream is on screen) */
+    CMD_VOLUME_UP,
+    CMD_VOLUME_DOWN,
+    CMD_VOLUME_MUTE,
+
+    /* Dialogs: the rename popup and the settings dialog */
+    CMD_RENAME_CONFIRM,
+    CMD_RENAME_CANCEL,
+    CMD_SETTINGS,
+    CMD_SETTINGS_CLOSE,
+
+    /* System */
     CMD_OPEN_EXTERNALLY,       /* the error view's "Open Externally" button */
+
     CMD_COUNT
 } Command;
 
