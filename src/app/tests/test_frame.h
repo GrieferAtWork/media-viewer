@@ -28,4 +28,9 @@ void   test_frame_free(Frame* f);
 /* The BGRA channels at (x, y); false when the point is outside the frame. */
 bool   test_frame_px(const Frame* f, int x, int y, int* r, int* g, int* b, int* a);
 
+/* Paint an opaque block of viewport pixels straight into the composite buffer:
+   the harness marks the backdrop this way to see whether a composite repaints it. */
+void   test_frame_paint(Render* render, int x0, int y0, int x1, int y1,
+                        int r, int g, int b);
+
 #endif

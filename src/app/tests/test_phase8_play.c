@@ -912,6 +912,46 @@ static void t8_78_repaint_takes_no_frame(Window* win)
     test_close_scene(win, f);
 }
 
+/* ---------------- T8.79 a frame leaves the backdrop beside the media rect */
+
+static void t8_79_a_frame_leaves_the_backdrop(Window* win)
+{
+    Frame*  f    = test_scene(win, "anim4.gif", 400, 300);
+    Render* r    = window_render(win);
+    Media*  item = render_media(r);
+    Anim*   anim = media_anim(item);
+
+    test_config_set_colour("display-background", 0x11, 0x22, 0x33);
+    play_settle(win);
+    ui_invalidate(r);
+
+    MediaRect rect = test_display_rect(win);
+    expect(rect.x1 > rect.x0 && rect.x0 > 8,
+           "anim4.gif leaves no background beside its rect to tint (rect %d,%d..%d,%d)",
+           rect.x0, rect.y0, rect.x1, rect.y1);
+
+    /* Mark the background beside the rect by hand. */
+    test_frame_paint(r, 0, 0, 8, 6, 0xFF, 0x00, 0xFF);
+
+    /* A frame boundary paints inside the rect only: the mark is still there. */
+    anim_tick(anim, kAnim4Delay[0]);
+    play_settle(win);
+    Frame* a = play_capture(win);
+    expect_region_is(a, 0, 0, 7, 5, 0xFF, 0x00, 0xFF, 255,
+                     "the frame composite repainted the backdrop beside the media rect");
+    test_frame_free(a);
+
+    /* A pan moves the rect: the backdrop is painted again and the mark is gone. */
+    transform_pan(media_view(item), 40, 0);
+    play_settle(win);
+    Frame* b = play_capture(win);
+    expect_region_is(b, 0, 0, 7, 5, 0x11, 0x22, 0x33, 255,
+                     "the pan did not repaint the backdrop beside the media rect");
+    test_frame_free(b);
+
+    test_close_scene(win, f);
+}
+
 const Test phase8_play_tests[] = {
     INTEGRATION_TEST("T8.1",  "the frame count reaches playback",                t8_1_frame_count),
     INTEGRATION_TEST("T8.2",  "a frame boundary moves the frame and the pixels follow", t8_2_frame_boundaries),
@@ -930,5 +970,6 @@ const Test phase8_play_tests[] = {
     INTEGRATION_TEST("T8.14", "a thumb drag pauses the frame and the release resumes it", t8_14_drag_holds_and_restores),
     UNIT_TEST("T8.15", "a handle that cannot be re-wound decodes the stb formats", t8_15_pipe_fed_stb_image),
     INTEGRATION_TEST("T8.78", "a repaint takes no frame, the boundary does",      t8_78_repaint_takes_no_frame),
+    INTEGRATION_TEST("T8.79", "a frame composite paints nothing beside the media rect", t8_79_a_frame_leaves_the_backdrop),
     TEST_TABLE_END
 };

@@ -6,6 +6,7 @@
 #include <string.h>
 #include "../render.h"
 #include "../window.h"
+#include "../scale.h"   /* fill_bgra */
 #include "../util.h"
 
 /* The viewport's first pixel inside the world buffer. */
@@ -76,4 +77,22 @@ bool test_frame_px(const Frame* f, int x, int y, int* r, int* g, int* b, int* a)
     if (b) *b = f->bgra[i + 0];
     if (a) *a = f->bgra[i + 3];
     return true;
+}
+
+void test_frame_paint(Render* render, int x0, int y0, int x1, int y1,
+                      int r, int g, int b)
+{
+    if (!render || !render->_scene_bits) return;
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > render->_viewport_width) x1 = render->_viewport_width;
+    if (y1 > render->_viewport_height) y1 = render->_viewport_height;
+    if (x1 <= x0 || y1 <= y0) return;
+
+    for (int y = y0; y < y1; ++y) {
+        unsigned char* row = render->_scene_bits +
+                             (size_t)(render->_viewport_y + y) * (size_t)render->_world_width * 4 +
+                             (size_t)(render->_viewport_x + x0) * 4;
+        fill_bgra(row, x1 - x0, r, g, b, 255);
+    }
 }

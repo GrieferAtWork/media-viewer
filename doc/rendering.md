@@ -147,7 +147,8 @@ counts toward `test_render_blit_count()`.
 
 `test_frame_capture()` (`src/app/tests/test_frame.c`) copies the visible buffer as BGRA
 (DIBs are opaque, alpha 255): exactly what the BitBlt delivers, even though the self-test
-never shows the window. GDI child controls are drawn by Windows, not the composite, so
+never shows the window. `test_frame_paint()` writes an opaque block into that buffer at
+viewport coordinates. GDI child controls are drawn by Windows, not the composite, so
 they are asserted through their `HWND`s.
 
 ## Control bar

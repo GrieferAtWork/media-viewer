@@ -612,6 +612,51 @@ static void t13_12_pan_above_top_edge(Window* win)
     expect(views >= 3, "the sweep clipped the top edge in only %d views", views);
 }
 
+/* ---------------- T13.13 a video frame leaves the backdrop beside its rect */
+
+enum { kTintW = 8, kTintH = 6 };
+enum { kTintR = 0xFF, kTintG = 0x00, kTintB = 0xFF };
+
+static void t13_13_a_frame_leaves_the_backdrop(Window* win)
+{
+    Video* video = video_scene_dry(win, "video_noaudio.mkv");
+    if (!video) return;
+
+    Render* r = window_render(win);
+    Media* item = render_media(r);
+
+    test_transform_set_mode(media_view(item), ZOOM_FIT);
+    test_config_set_colour("display-background", 0x11, 0x22, 0x33);
+    video_settle(win);
+
+    int x0, y0, x1, y1;
+    test_media_display_rect(item, &x0, &y0, &x1, &y1);
+    expect(x1 > x0 && y1 > y0 && x0 > kTintW,
+           "the video leaves no background beside its rect to tint (rect %d,%d..%d,%d)",
+           x0, y0, x1, y1);
+
+    /* Mark the background beside the rect by hand. */
+    test_frame_paint(r, 0, 0, kTintW, kTintH, kTintR, kTintG, kTintB);
+
+    /* A frame advance paints inside the rect only: the mark is still there. */
+    video_set_playing(video, true);
+    advance_one_frame(video, win);
+    Frame* f = test_frame_capture(win, r);
+    expect_region_is(f, 0, 0, kTintW - 1, kTintH - 1, kTintR, kTintG, kTintB, 255,
+                     "the frame composite repainted the backdrop beside the media rect");
+    test_frame_free(f);
+
+    /* A pan moves the rect: the backdrop is painted again and the mark is gone. */
+    transform_pan(media_view(item), 40, 0);
+    video_settle(win);
+    f = test_frame_capture(win, r);
+    expect_region_is(f, 0, 0, kTintW - 1, kTintH - 1, 0x11, 0x22, 0x33, 255,
+                     "the pan did not repaint the backdrop beside the media rect");
+    test_frame_free(f);
+
+    config_reset();
+}
+
 const Test phase13_video_tests[] = {
     INTEGRATION_TEST("T13.1",  "FFmpeg is bound on the first video only",     t13_1_lazy_dll),
     INTEGRATION_TEST("T13.2",  "decoded frames carry the fixture's colours",  t13_2_frame_pixels),
@@ -625,5 +670,6 @@ const Test phase13_video_tests[] = {
     INTEGRATION_TEST("T13.10", "volume exists only with audio",               t13_10_volume_only_with_audio),
     INTEGRATION_TEST("T13.11", "the backdrop follows the view, not the frames", t13_11_backdrop_tracks_view),
     INTEGRATION_TEST("T13.12", "a video panned above the top edge scales only its visible rows", t13_12_pan_above_top_edge),
+    INTEGRATION_TEST("T13.13", "a frame composite paints nothing beside the media rect", t13_13_a_frame_leaves_the_backdrop),
     TEST_TABLE_END
 };
