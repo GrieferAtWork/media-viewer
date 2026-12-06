@@ -107,6 +107,17 @@ typedef struct Config {
     int bindings[CMD_COUNT];
 } Config;
 
+/* Locking. Setters take the lock themselves. config_lock()/config_unlock()
+   exist for the threads that only *read* the config (image loader, media
+   view-order loader): they must hold it briefly around config() reads, since
+   a setter can change the struct - and free/replace its heap strings - at
+   any moment. The UI/main thread needs no lock: it is the only writer. */
+void config_lock(void);
+void config_unlock(void);
+
+/* Pointer to the shared config. Reading it without the lock is only safe on
+   the UI/main thread (see above). Any string copied from it must be copied
+   while the lock is held. */
 const Config* config(void);
 
 /* Restore the built-in defaults (clears warnings, clears the dirty flag). */

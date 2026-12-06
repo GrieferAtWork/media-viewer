@@ -9,6 +9,21 @@ another.
 No UI module hard-codes a colour, size or font — it reads `config()`. A setter
 takes effect on the next `ui_invalidate()`; the window is not recreated.
 
+## Locking
+
+One critical section guards the config. Every setter (`config_set*()`,
+`config_note_*()`, `config_reset()`, `config_load*()`, `config_save()`) takes it
+itself, so a write is atomic and the derived rules in `normalize()` can never be
+observed half-applied.
+
+`config()` returns a pointer to the shared struct. The UI/main thread may read it
+without the lock, because it is the only writer. The image loader and the media
+view-order loader threads must briefly hold `config_lock()` / `config_unlock()`
+around a `config()` read, and copy any string they need while holding it — a
+setter frees and replaces the heap strings. Key names and defaults are static
+table data and need no lock. Critical sections are re-entrant, so a setter may be
+called while the same thread already holds the lock.
+
 ## File
 
 - Path: `image-viewer.ini` next to the executable (`heap_module_dir()`), unless

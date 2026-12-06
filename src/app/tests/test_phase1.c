@@ -889,6 +889,84 @@ static void t1_16_window_recreation_leak(void)
     expect(window_handle() != NULL, "the suite ended without a window");
 }
 
+/* --------------------------------------------------------------- T1.17 */
+
+/* The config is shared: the UI thread writes it, loader threads read it. A
+   reader that briefly holds the lock can never see a half-applied change. */
+static volatile LONG g_lock_reads      = 0;
+static volatile LONG g_lock_inconsist = 0;
+
+static DWORD WINAPI config_reader_thread(void* arg)
+{
+    const int iterations = (int)(size_t)arg;
+
+    for (int i = 0; i < iterations; ++i) {
+        config_lock();
+        const Config* c = config();
+
+        /* normalize() guarantees both; a torn read could break either. */
+        if (c->bar_height < c->button_h + 2 * c->bar_pad) ++g_lock_inconsist;
+        if (c->media_bg_alias && memcmp(c->media_bg, c->display_bg, 3) != 0) ++g_lock_inconsist;
+
+        /* Font names are heap strings that a setter frees and replaces, so a
+           locked read must always see one of the two names being written. */
+        if (!c->font_name || (strcmp(c->font_name, "Consolas") != 0 &&
+                              strcmp(c->font_name, "Segoe UI") != 0)) ++g_lock_inconsist;
+
+        config_unlock();
+        ++g_lock_reads;
+    }
+    return 0;
+}
+
+static void t1_17_lock_serializes_reads_and_writes(void)
+{
+    start_config("t1-17.ini");
+
+    /* Critical sections are re-entrant: a setter called while the lock is
+       already held must work, not deadlock. */
+    config_lock();
+    int nested_ok = config_set_int("checker-tile", 20);
+    config_unlock();
+    config_unlock();
+    expect(nested_ok == 1, "a setter inside a held lock was rejected");
+    expect(config()->checker_tile == 20, "the nested setter left checker-tile at %d",
+           config()->checker_tile);
+
+    HANDLE reader = CreateThread(NULL, 0, config_reader_thread,
+                                 (void*)(intptr_t)3000, 0, NULL);
+    expect(reader != NULL, "could not start the reader thread (error %lu)",
+           (unsigned long)GetLastError());
+
+    /* Opposite geometry values force normalize() to grow and shrink the bar;
+       the alias toggle makes the media colour follow the display colour. */
+    for (int i = 0; i < 600; ++i) {
+        config_set_int("bar-pad", (i % 2) ? 40 : 1);
+        config_set_int("button-height", (i % 2) ? 2 : 60);
+        if (i % 2) config_set("media-background", "display-background");
+        else       config_set_colour("media-background", 0x11, 0x22, 0x33);
+        config_set("font", (i % 2) ? "Consolas" : "Segoe UI");
+    }
+
+    DWORD waited = WaitForSingleObject(reader, 2000);
+    CloseHandle(reader);
+    expect(waited == WAIT_OBJECT_0, "the reader thread did not finish (error %lu)",
+           (unsigned long)GetLastError());
+
+    expect(g_lock_reads > 0, "the reader thread read nothing");
+    expect(g_lock_inconsist == 0, "%d of %d locked reads saw a half-applied config",
+           g_lock_inconsist, g_lock_reads);
+
+    /* The state left behind is the last write. normalize() only ever grows
+       bar-height, so the peak (60 + 2*40) survives. */
+    expect(config()->bar_pad == 40 && config()->button_h == 2 &&
+           config()->bar_height == 140,
+           "the final geometry is %d/%d/%d",
+           config()->bar_pad, config()->button_h, config()->bar_height);
+
+    config_reset();
+}
+
 /* ------------------------------------------------------------ registration */
 
 void register_phase1_tests(void)
@@ -909,4 +987,6 @@ void register_phase1_tests(void)
     test_register("T1.14", "BOM and comment lines are parsed",         t1_14_comments_and_bom);
     test_register("T1.15", "values that do not fit are rejected",      t1_15_values_that_do_not_fit);
     test_register("T1.16", "recreating the window leaks no GDI objects",t1_16_window_recreation_leak);
+    test_register("T1.17", "loader threads read the config through the lock",
+                  t1_17_lock_serializes_reads_and_writes);
 }

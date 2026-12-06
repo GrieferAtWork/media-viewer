@@ -125,6 +125,32 @@ static char*    g_serialized  = NULL;
 static unsigned long g_checksum = 0;
 static int      g_checksum_valid = 0;
 
+/* ------------------------------------------------------------ locking */
+
+/* One lock guards the shared config. Every setter takes it, so a loader
+   thread that only reads config() has to hold it briefly itself (see the
+   comment on config() in config.h). Critical sections are re-entrant, so a
+   setter called from inside a held lock is fine. */
+static CRITICAL_SECTION g_config_lock;
+static int              g_config_lock_ready = 0;
+
+void config_lock(void)
+{
+    /* Created on first use: config_reset() is the first config call in both
+       the GUI and the self-test, and it always runs on the UI thread, i.e.
+       before any loader thread exists. */
+    if (!g_config_lock_ready) {
+        InitializeCriticalSection(&g_config_lock);
+        g_config_lock_ready = 1;
+    }
+    EnterCriticalSection(&g_config_lock);
+}
+
+void config_unlock(void)
+{
+    if (g_config_lock_ready) LeaveCriticalSection(&g_config_lock);
+}
+
 /* ------------------------------------------------------------ key lookup */
 
 static KeyDef* find_key(const char* name)
@@ -163,18 +189,28 @@ static void add_warning(const char* fmt, ...)
     g_warnings[g_warning_count++] = msg;
 }
 
-int config_warning_count(void) { return g_warning_count; }
+int config_warning_count(void)
+{
+    config_lock();
+    int n = g_warning_count;
+    config_unlock();
+    return n;
+}
 
 const char* config_warning(int i)
 {
-    if (i < 0 || i >= g_warning_count) return "";
-    return g_warnings[i];
+    config_lock();
+    const char* msg = (i < 0 || i >= g_warning_count) ? "" : g_warnings[i];
+    config_unlock();
+    return msg;
 }
 
 void config_clear_warnings(void)
 {
+    config_lock();
     for (int i = 0; i < g_warning_count; ++i) free(g_warnings[i]);
     g_warning_count = 0;
+    config_unlock();
 }
 
 /* ------------------------------------------------------------ name <-> VK */
@@ -519,12 +555,16 @@ static int apply_value(KeyDef* k, const char* text, int line)
 
 int config_set(const char* key, const char* value)
 {
+    config_lock();
     KeyDef* k = find_key(key);
     if (!k) {
         add_warning("unknown key '%s' (ignored)", key ? key : "");
+        config_unlock();
         return 0;
     }
-    return apply_value(k, value ? value : "", 0);
+    int ok = apply_value(k, value ? value : "", 0);
+    config_unlock();
+    return ok;
 }
 
 /* Text is the only input path: a typed setter formats to canonical text and
@@ -543,7 +583,9 @@ int config_set_double(const char* key, double v)     { return set_from_formatted
 int config_set_colour(const char* key, int r, int g, int b)
 {
     if (r < 0 || r > 255 || g < 0 || g > 255 || b < 0 || b > 255) {
+        config_lock();
         add_warning("%s (%d,%d,%d) is out of the 0-255 range (ignored)", key, r, g, b);
+        config_unlock();
         return 0;
     }
     return set_from_formatted(key, heap_format("#%02x%02x%02x", r, g, b));
@@ -551,10 +593,12 @@ int config_set_colour(const char* key, int r, int g, int b)
 
 const char* config_value_text(const char* key)
 {
+    config_lock();
     KeyDef* k = find_key(key);
-    if (!k) return "";
-    if (!k->cache) refresh_cache(k);
-    return k->cache;
+    if (k && !k->cache) refresh_cache(k);
+    const char* text = k ? k->cache : "";
+    config_unlock();
+    return text;
 }
 
 const char* config_default_text(const char* key)
@@ -579,6 +623,7 @@ const Config* config(void) { return &g_config; }
 
 void config_reset(void)
 {
+    config_lock();
     config_clear_warnings();
     for (int i = 0; i < KEY_COUNT; ++i) {
         free(g_keys[i].cache);
@@ -591,6 +636,7 @@ void config_reset(void)
 
     g_dirty = 0;
     g_checksum_valid = 0;
+    config_unlock();
 }
 
 void config_set_path(const char* path)
@@ -612,25 +658,42 @@ const char* config_path(void)
 
 int config_save(void)
 {
-    if (!g_dirty) return 0;
+    config_lock();
+    if (!g_dirty) { config_unlock(); return 0; }
 
     const char* text = config_serialize();
-    if (!text) return 0;
+    if (!text) { config_unlock(); return 0; }
 
     if (!heap_write_file(config_path(), text, strlen(text))) {
         util_set_error("could not write %s (error %lu)", config_path(), (unsigned long)GetLastError());
+        config_unlock();
         return 0;
     }
     g_write_count++;
     g_dirty = 0;
+    config_unlock();
     return 1;
 }
 
-int config_dirty(void)      { return g_dirty; }
-int config_write_count(void){ return g_write_count; }
+int config_dirty(void)
+{
+    config_lock();
+    int dirty = g_dirty;
+    config_unlock();
+    return dirty;
+}
+
+int config_write_count(void)
+{
+    config_lock();
+    int n = g_write_count;
+    config_unlock();
+    return n;
+}
 
 const char* config_serialize(void)
 {
+    config_lock();
     Buf b;
     buf_init(&b);
     buf_append_str(&b, "# image-viewer configuration\n");
@@ -651,12 +714,19 @@ const char* config_serialize(void)
     free(g_serialized);
     g_serialized = buf_take(&b);
     g_checksum_valid = 0;
-    return g_serialized;
+    const char* text = g_serialized;
+    config_unlock();
+    return text;
 }
 
 unsigned long config_checksum(void)
 {
-    if (g_checksum_valid) return g_checksum;
+    config_lock();
+    if (g_checksum_valid) {
+        unsigned long cached = g_checksum;
+        config_unlock();
+        return cached;
+    }
 
     const char* s = config_serialize();
     unsigned long h = 2166136261UL;
@@ -668,6 +738,7 @@ unsigned long config_checksum(void)
     }
     g_checksum = h;
     g_checksum_valid = 1;
+    config_unlock();
     return h;
 }
 
@@ -687,12 +758,14 @@ static void trim(char* s)
 
 int config_load_file(const char* path)
 {
+    config_lock();
     config_reset();
 
     size_t len = 0;
     char* text = heap_read_file(path, &len);
     if (!text) {
         util_set_error("could not read %s (error %lu)", path, (unsigned long)GetLastError());
+        config_unlock();
         return 0;
     }
 
@@ -762,6 +835,7 @@ int config_load_file(const char* path)
     free(text);
     g_dirty = 0;
     g_checksum_valid = 0;
+    config_unlock();
     return 1;
 }
 
@@ -772,9 +846,10 @@ int config_load(void)
 
 void config_note_window_position(int x, int y)
 {
-    if (!g_config.remember_position) return;
+    config_lock();
+    if (!g_config.remember_position) { config_unlock(); return; }
     if (g_config.window_position_known &&
-        g_config.window_x == x && g_config.window_y == y) return;
+        g_config.window_x == x && g_config.window_y == y) { config_unlock(); return; }
 
     /* Set the flag before the values: a real position may be exactly the
        placeholder coordinates (-1,-1), which apply_value() alone cannot tell
@@ -783,19 +858,30 @@ void config_note_window_position(int x, int y)
     config_set_int("window-x", x);
     config_set_int("window-y", y);
     g_dirty = 1;
+    config_unlock();
 }
 
 void config_note_window_size(int logical_w, int logical_h)
 {
-    if (!g_config.remember_position) return;
-    if (logical_w <= 0 || logical_h <= 0) return;
-    if (g_config.logical_w == logical_w && g_config.logical_h == logical_h) return;
+    config_lock();
+    if (!g_config.remember_position || logical_w <= 0 || logical_h <= 0 ||
+        (g_config.logical_w == logical_w && g_config.logical_h == logical_h)) {
+        config_unlock();
+        return;
+    }
 
     config_set_int("window-width", logical_w);
     config_set_int("window-height", logical_h);
+    config_unlock();
 }
 
-int config_window_position_known(void) { return g_config.window_position_known; }
+int config_window_position_known(void)
+{
+    config_lock();
+    int known = g_config.window_position_known;
+    config_unlock();
+    return known;
+}
 
 void config_shutdown(void)
 {
@@ -817,5 +903,10 @@ void config_shutdown(void)
     for (int i = 0; i < KEY_COUNT; ++i) {
         free(g_keys[i].cache);
         g_keys[i].cache = NULL;
+    }
+
+    if (g_config_lock_ready) {
+        DeleteCriticalSection(&g_config_lock);
+        g_config_lock_ready = 0;
     }
 }
