@@ -10,11 +10,11 @@
 /* --------------------------------------------------------------------------
    icons.c - the command glyphs.
 
-   Each command that has an icon is embedded in the executable as an ICON
-   resource named "CMD_<command>" (src/app/res.rc). A glyph is white with its
-   coverage in the alpha channel, so only the coverage is read and the caller
-   decides the ink colour. The resource data lives in the executable image, so
-   it is used in place - no copies, no freeing.
+   Each command that has an icon is embedded in the executable as an ICON group
+   whose id comes from src/app/icon_ids.h (src/app/res.rc). A glyph carries its
+   ink in the RGB channels and its coverage in the alpha channel, so only the
+   coverage is read and the caller decides the ink colour. The resource data
+   lives in the executable image, so it is used in place - no copies, no freeing.
 
    GDI has no alpha blending: drawing reads the destination rectangle into a
    scratch DIB, mixes the ink into it with the mask, and blits the result back.
@@ -25,6 +25,11 @@
 /* Coverage of the glyph at `size` device pixels: size*size bytes, 0 empty,
    255 fully covered. false when there is no glyph for the command. */
 bool test_icon_mask(Command cmd, int size, unsigned char* out);
+
+/* The application icon (resource id 1 in src/app/res.rc), taken from the image
+   of its group that best fits `px`. NULL when the executable carries none. The
+   handle is system-shared and must not be destroyed. */
+HICON app_icon_handle(int px);
 
 /* How far a disabled control's ink is dimmed towards its own surface: 60
    percent of the surface, 40 percent of the ink. Greyed menu entries and

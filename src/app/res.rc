@@ -1,39 +1,47 @@
 /* res.rc ---------------------------------------------------------------------
-   Embeds the command icons as ICON resources.
+   Embeds the application icon and the command icons as ICON resources.
 
-   build.bat runs src\tools\cmd-icons\cmd-icons.exe, which writes one .ico per
-   command into tools\cmd-icons\icons, and then compiles this file with rc into
-   build\app\res.res, which the link step folds into image-viewer.exe. The icon
-   paths are relative to the project root, which build.bat uses as its working
-   directory.
+   build.bat runs src\tools\icon-generator\icon-generator.exe, which writes one
+   .ico per command plus the application icon into tools\icon-generator\icons,
+   and then compiles this file with rc into build\app\res.res, which the link
+   step folds into image-viewer.exe. The icon paths are relative to the project
+   root, which build.bat uses as its working directory.
 
-   Every resource name is "CMD_<COMMAND>". Each .ico holds one image per size
-   (16, 24, 32, 48, 64 and the 96 px master), so rc stores it as an icon group
-   from which the best size can be picked at runtime.
+   Resource names are the numbers from src\app\icon_ids.h, which icons.c
+   includes too. IDI_APP is 1 - the first icon group in the file, hence the one
+   Explorer shows for the executable.
+
+   Each .ico holds one image per size (16, 24, 32, 48, 64 and the 96 px master,
+   the application icon also 128 and 256), so rc stores it as an icon group from
+   which the best size can be picked at runtime.
 
    The ICON statement reads `name ICON file`; the name comes first.
    --------------------------------------------------------------------------- */
 
-CMD_PREV              ICON "tools/cmd-icons/icons/cmd-prev.ico"
-CMD_NEXT              ICON "tools/cmd-icons/icons/cmd-next.ico"
-CMD_FULLSCREEN        ICON "tools/cmd-icons/icons/cmd-fullscreen.ico"
-CMD_EXIT_FULLSCREEN   ICON "tools/cmd-icons/icons/cmd-exit-fullscreen.ico"
-CMD_RENAME            ICON "tools/cmd-icons/icons/cmd-rename.ico"
-CMD_SHOW_IN_EXPLORER  ICON "tools/cmd-icons/icons/cmd-show-in-explorer.ico"
-CMD_ZOOM_CYCLE        ICON "tools/cmd-icons/icons/cmd-zoom-cycle.ico"
-CMD_ZOOM_IN           ICON "tools/cmd-icons/icons/cmd-zoom-in.ico"
-CMD_ZOOM_OUT          ICON "tools/cmd-icons/icons/cmd-zoom-out.ico"
-CMD_PAN_LEFT          ICON "tools/cmd-icons/icons/cmd-pan-left.ico"
-CMD_PAN_RIGHT         ICON "tools/cmd-icons/icons/cmd-pan-right.ico"
-CMD_PAN_UP            ICON "tools/cmd-icons/icons/cmd-pan-up.ico"
-CMD_PAN_DOWN          ICON "tools/cmd-icons/icons/cmd-pan-down.ico"
-CMD_PLAY_PAUSE        ICON "tools/cmd-icons/icons/cmd-play-pause.ico"
-CMD_PREV_FRAME        ICON "tools/cmd-icons/icons/cmd-prev-frame.ico"
-CMD_NEXT_FRAME        ICON "tools/cmd-icons/icons/cmd-next-frame.ico"
-CMD_VOLUME_UP         ICON "tools/cmd-icons/icons/cmd-volume-up.ico"
-CMD_VOLUME_DOWN       ICON "tools/cmd-icons/icons/cmd-volume-down.ico"
-CMD_VOLUME_MUTE       ICON "tools/cmd-icons/icons/cmd-volume-mute.ico"
-CMD_SETTINGS          ICON "tools/cmd-icons/icons/cmd-settings.ico"
-CMD_OPEN_EXTERNALLY   ICON "tools/cmd-icons/icons/cmd-open-externally.ico"
-CMD_COPY_FILENAME     ICON "tools/cmd-icons/icons/cmd-copy-filename.ico"
-CMD_CLOSE             ICON "tools/cmd-icons/icons/cmd-close.ico"
+#include "src/app/icon_ids.h"
+
+IDI_APP                     ICON "tools/icon-generator/icons/app-icon.ico"
+
+CMD_ICON_PREV               ICON "tools/icon-generator/icons/cmd-prev.ico"
+CMD_ICON_NEXT               ICON "tools/icon-generator/icons/cmd-next.ico"
+CMD_ICON_FULLSCREEN         ICON "tools/icon-generator/icons/cmd-fullscreen.ico"
+CMD_ICON_EXIT_FULLSCREEN    ICON "tools/icon-generator/icons/cmd-exit-fullscreen.ico"
+CMD_ICON_RENAME             ICON "tools/icon-generator/icons/cmd-rename.ico"
+CMD_ICON_SHOW_IN_EXPLORER   ICON "tools/icon-generator/icons/cmd-show-in-explorer.ico"
+CMD_ICON_ZOOM_CYCLE         ICON "tools/icon-generator/icons/cmd-zoom-cycle.ico"
+CMD_ICON_ZOOM_IN            ICON "tools/icon-generator/icons/cmd-zoom-in.ico"
+CMD_ICON_ZOOM_OUT           ICON "tools/icon-generator/icons/cmd-zoom-out.ico"
+CMD_ICON_PAN_LEFT           ICON "tools/icon-generator/icons/cmd-pan-left.ico"
+CMD_ICON_PAN_RIGHT          ICON "tools/icon-generator/icons/cmd-pan-right.ico"
+CMD_ICON_PAN_UP             ICON "tools/icon-generator/icons/cmd-pan-up.ico"
+CMD_ICON_PAN_DOWN           ICON "tools/icon-generator/icons/cmd-pan-down.ico"
+CMD_ICON_PLAY_PAUSE         ICON "tools/icon-generator/icons/cmd-play-pause.ico"
+CMD_ICON_PREV_FRAME         ICON "tools/icon-generator/icons/cmd-prev-frame.ico"
+CMD_ICON_NEXT_FRAME         ICON "tools/icon-generator/icons/cmd-next-frame.ico"
+CMD_ICON_VOLUME_UP          ICON "tools/icon-generator/icons/cmd-volume-up.ico"
+CMD_ICON_VOLUME_DOWN        ICON "tools/icon-generator/icons/cmd-volume-down.ico"
+CMD_ICON_VOLUME_MUTE        ICON "tools/icon-generator/icons/cmd-volume-mute.ico"
+CMD_ICON_SETTINGS           ICON "tools/icon-generator/icons/cmd-settings.ico"
+CMD_ICON_OPEN_EXTERNALLY    ICON "tools/icon-generator/icons/cmd-open-externally.ico"
+CMD_ICON_COPY_FILENAME      ICON "tools/icon-generator/icons/cmd-copy-filename.ico"
+CMD_ICON_CLOSE              ICON "tools/icon-generator/icons/cmd-close.ico"

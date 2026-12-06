@@ -10,7 +10,7 @@ rem
 rem Layout produced (per AGENTS.md):
 rem   build\app\<sub>\<name>.obj    object files
 rem   build\app\res.res             command icons, compiled from src\app\res.rc
-rem   tools\cmd-icons\icons\*.ico   those icons, produced by cmd-icons.exe
+rem   tools\icon-generator\icons\*.ico   those icons, produced by icon-generator.exe
 rem   out\image-viewer.exe          the viewer (also the self-test binary)
 rem   out\image-viewer.pdb          debug info
 rem   out\*.dll                   FFmpeg DLLs, copied for lazy LoadLibrary
@@ -134,14 +134,14 @@ if !COMPILED! equ 0 echo [skip] all !SRCCOUNT! translation unit^(s^) up to date
 
 
 rem ---------------------------------------------------------------------------
-rem Command icons: build the generator when its source is newer than the
-rem binary, regenerate the .ico files when they lag behind it, and compile
+rem Icons: build the generator when its source is newer than the binary,
+rem regenerate the .ico files when they lag behind it, and compile
 rem src\app\res.rc into build\app\res.res (or build\app_d\res.res), which the
 rem link step below embeds as ICON resources.
 rem ---------------------------------------------------------------------------
-set TOOLSRC=%ROOT%\src\tools\cmd-icons
-set TOOLBIN=%ROOT%\tools\cmd-icons\cmd-icons.exe
-set ICONDIR=%ROOT%\tools\cmd-icons\icons
+set TOOLSRC=%ROOT%\src\tools\icon-generator
+set TOOLBIN=%ROOT%\tools\icon-generator\icon-generator.exe
+set ICONDIR=%ROOT%\tools\icon-generator\icons
 set RESFILE=%OBJROOT%\res.res
 set ICONFLAGS=%OBJROOT%\icon_flags.txt
 
@@ -165,10 +165,10 @@ for /f "usebackq delims=" %%A in ("%ICONFLAGS%") do (
 )
 
 if %NEED_TOOL% equ 1 (
-    echo [build] tools\cmd-icons\cmd-icons.exe
+    echo [build] tools\icon-generator\icon-generator.exe
     call "%TOOLSRC%\build.bat"
     if errorlevel 1 (
-        echo [error] cmd-icons build failed
+        echo [error] icon-generator build failed
         exit /b 1
     )
     rem A new generator writes new glyphs, so the .ico files are stale too.

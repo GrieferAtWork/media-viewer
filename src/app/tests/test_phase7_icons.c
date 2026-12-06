@@ -776,6 +776,96 @@ static void t7_46_greyed_menu_entries_are_dimmed(void)
     test_close_scene(f);
 }
 
+/* --------------------------------------------------------------- T7.63 */
+
+/* The width in pixels of an icon's colour image. */
+static int icon_image_size(HICON icon)
+{
+    if (!icon) return 0;
+
+    ICONINFO ii;
+    if (!GetIconInfo(icon, &ii) || !ii.hbmColor) return 0;
+
+    BITMAP bm;
+    int size = 0;
+    if (GetObject(ii.hbmColor, sizeof(bm), &bm) > 0) size = bm.bmWidth;
+
+    DeleteObject(ii.hbmMask);
+    DeleteObject(ii.hbmColor);
+    return size;
+}
+
+/* The application icon is embedded in the executable and the window class
+   registers it: drawn on a white surface its panel is dark, its rounded
+   corners stay empty. */
+static void t7_63_application_icon_is_registered(void)
+{
+    HICON icon = app_icon_handle(32);
+    expect(icon != NULL, "the executable carries no application icon");
+    if (!icon) return;
+
+    Surface s;
+    expect(surface_open(32, 32, 255, 255, 255, &s), "no surface for the application icon");
+
+    DrawIconEx(s.dc, 0, 0, icon, 32, 32, 0, NULL, DI_NORMAL);
+
+    int r, g, b;
+    surface_pixel(&s, 16, 16, &r, &g, &b);
+    expect(lum(r, g, b) < 128, "the icon centre is not the dark panel: %d", lum(r, g, b));
+
+    surface_pixel(&s, 0, 0, &r, &g, &b);
+    expect(lum(r, g, b) == 255, "the rounded corner is not transparent: %d", lum(r, g, b));
+
+    surface_close(&s);
+
+    wchar_t cls[64];
+    if (GetClassNameW(window_handle(), cls, (int)sizeof(cls)) <= 0) {
+        expect(false, "the window has no class name");
+        return;
+    }
+
+    WNDCLASSEXW wc;
+    memset(&wc, 0, sizeof(wc));
+    wc.cbSize = sizeof(wc);
+    expect(GetClassInfoExW(GetModuleHandleW(NULL), cls, &wc) && wc.hIcon != NULL,
+           "the window class is registered without an icon");
+
+    /* The registered sizes are the ones the shell draws at, so the icon is
+       never rescaled. */
+    expect(icon_image_size(wc.hIcon) == GetSystemMetrics(SM_CXICON),
+           "the class icon is %d px, not the system icon size %d",
+           icon_image_size(wc.hIcon), GetSystemMetrics(SM_CXICON));
+    expect(icon_image_size(wc.hIconSm) == GetSystemMetrics(SM_CXSMICON),
+           "the class small icon is %d px, not the system small-icon size %d",
+           icon_image_size(wc.hIconSm), GetSystemMetrics(SM_CXSMICON));
+}
+
+/* --------------------------------------------------------------- T7.64 */
+
+/* A monitor change hands the window icons of the sizes the new monitor draws
+   them at. */
+static void t7_64_window_icons_follow_the_monitor_dpi(void)
+{
+    RECT wr;
+    expect(GetWindowRect(window_handle(), &wr), "the window has no rect");
+
+    UINT dpi = 192;
+    SendMessageW(window_handle(), WM_DPICHANGED, MAKELONG(96, dpi), (LPARAM)&wr);
+
+    int want_small = GetSystemMetricsForDpi(SM_CXSMICON, dpi);
+    int want_big   = GetSystemMetricsForDpi(SM_CXICON, dpi);
+
+    HICON hsmall = (HICON)SendMessageW(window_handle(), WM_GETICON, ICON_SMALL, 0);
+    HICON hbig   = (HICON)SendMessageW(window_handle(), WM_GETICON, ICON_BIG, 0);
+
+    expect(icon_image_size(hsmall) == want_small,
+           "after a DPI change the small icon is %d px, not %d",
+           icon_image_size(hsmall), want_small);
+    expect(icon_image_size(hbig) == want_big,
+           "after a DPI change the big icon is %d px, not %d",
+           icon_image_size(hbig), want_big);
+}
+
 const Test phase7_icon_tests[] = {
     { "T7.28", "every command with a control carries an embedded glyph", t7_28_embedded_glyphs },
     { "T7.29", "the glyph size comes from box, margin and DPI", t7_29_glyph_size_rules },
@@ -787,5 +877,7 @@ const Test phase7_icon_tests[] = {
     { "T7.35", "a menu entry's width follows ui-font-size", t7_35_menu_font_size },
     { "T7.36", "drawing glyphs leaves no GDI objects behind", t7_36_glyph_drawing_leaks_nothing },
     { "T7.46", "a greyed menu entry is painted dimmed", t7_46_greyed_menu_entries_are_dimmed },
+    { "T7.63", "the exe carries an application icon and the window class uses it", t7_63_application_icon_is_registered },
+    { "T7.64", "the window icons match the icon sizes of the monitor DPI", t7_64_window_icons_follow_the_monitor_dpi },
     { NULL, NULL, NULL },   /* end of table */
 };

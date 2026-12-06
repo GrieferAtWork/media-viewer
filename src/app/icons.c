@@ -5,54 +5,54 @@
 
 #include <string.h>
 #include "config.h"
+#include "icon_ids.h"
 #include "util.h"
 
 /* --------------------------------------------------------------------------
    The command glyphs.
 
    Every command with an icon is embedded in the executable as an ICON resource
-   named "CMD_<command>" (src/app/res.rc). Each resource is a group of images -
-   16, 24, 32, 48, 64 and 96 px - and the loader takes the one that best fits
-   the square size the caller asks for, area-averaging it when it is not an
-   exact match.
+   whose id comes from src/app/icon_ids.h (src/app/res.rc). Each resource is a
+   group of images - 16, 24, 32, 48, 64 and 96 px - and the loader takes the one
+   that best fits the square size the caller asks for, area-averaging it when it
+   is not an exact match.
 
-   A glyph is white with its coverage in the alpha channel. Only the coverage is
-   used: it is read straight out of the resource data while drawing. GDI cannot
-   blend alpha, so icon_draw() reads the destination rectangle into a scratch
-   DIB, mixes the ink into it and blits the result back.
+   Each glyph carries its ink in the RGB channels and its coverage in the alpha
+   channel. Only the coverage is read out of the resource data while drawing:
+   GDI cannot blend alpha, so icon_draw() reads the destination rectangle into a
+   scratch DIB, mixes the caller's ink into it and blits the result back.
    -------------------------------------------------------------------------- */
 
-/* One resource name per Command, in enum order. Commands whose action belongs
-   to a dialog that is not on screen (the rename popup, closing the settings
-   dialog) have no glyph. */
-static const char* g_icon_names[CMD_COUNT] = {
-    NULL,                       /* CMD_NONE              */
-    "CMD_PREV",                /* CMD_PREV              */
-    "CMD_NEXT",                /* CMD_NEXT              */
-    "CMD_FULLSCREEN",          /* CMD_TOGGLE_FULLSCREEN */
-    "CMD_EXIT_FULLSCREEN",     /* CMD_EXIT_FULLSCREEN   */
-    "CMD_RENAME",              /* CMD_RENAME            */
-    "CMD_SHOW_IN_EXPLORER",    /* CMD_SHOW_IN_EXPLORER  */
-    "CMD_ZOOM_CYCLE",          /* CMD_ZOOM_CYCLE        */
-    "CMD_ZOOM_IN",             /* CMD_ZOOM_IN           */
-    "CMD_ZOOM_OUT",            /* CMD_ZOOM_OUT          */
-    "CMD_PAN_LEFT",            /* CMD_PAN_LEFT          */
-    "CMD_PAN_RIGHT",           /* CMD_PAN_RIGHT         */
-    "CMD_PAN_UP",              /* CMD_PAN_UP            */
-    "CMD_PAN_DOWN",            /* CMD_PAN_DOWN          */
-    "CMD_PLAY_PAUSE",          /* CMD_PLAY_PAUSE        */
-    "CMD_PREV_FRAME",          /* CMD_PREV_FRAME        */
-    "CMD_NEXT_FRAME",          /* CMD_NEXT_FRAME        */
-    "CMD_VOLUME_UP",           /* CMD_VOLUME_UP         */
-    "CMD_VOLUME_DOWN",         /* CMD_VOLUME_DOWN       */
-    "CMD_VOLUME_MUTE",         /* CMD_VOLUME_MUTE       */
-    NULL,                      /* CMD_RENAME_CONFIRM    */
-    NULL,                      /* CMD_RENAME_CANCEL     */
-    "CMD_SETTINGS",            /* CMD_SETTINGS          */
-    NULL,                      /* CMD_SETTINGS_CLOSE    */
-    "CMD_OPEN_EXTERNALLY",     /* CMD_OPEN_EXTERNALLY   */
-    "CMD_COPY_FILENAME",       /* CMD_COPY_FILENAME     */
-    "CMD_CLOSE",               /* CMD_CLOSE_APP         */
+/* The icon resource id of every command, in enum order - 0 where the command
+   has no glyph (the rename popup, closing the settings dialog). */
+static const int g_icon_ids[CMD_COUNT] = {
+    0,                        /* CMD_NONE              */
+    CMD_ICON_PREV,           /* CMD_PREV              */
+    CMD_ICON_NEXT,           /* CMD_NEXT              */
+    CMD_ICON_FULLSCREEN,     /* CMD_TOGGLE_FULLSCREEN */
+    CMD_ICON_EXIT_FULLSCREEN,/* CMD_EXIT_FULLSCREEN   */
+    CMD_ICON_RENAME,         /* CMD_RENAME            */
+    CMD_ICON_SHOW_IN_EXPLORER,/* CMD_SHOW_IN_EXPLORER */
+    CMD_ICON_ZOOM_CYCLE,     /* CMD_ZOOM_CYCLE        */
+    CMD_ICON_ZOOM_IN,        /* CMD_ZOOM_IN           */
+    CMD_ICON_ZOOM_OUT,       /* CMD_ZOOM_OUT          */
+    CMD_ICON_PAN_LEFT,       /* CMD_PAN_LEFT          */
+    CMD_ICON_PAN_RIGHT,      /* CMD_PAN_RIGHT         */
+    CMD_ICON_PAN_UP,         /* CMD_PAN_UP            */
+    CMD_ICON_PAN_DOWN,       /* CMD_PAN_DOWN          */
+    CMD_ICON_PLAY_PAUSE,     /* CMD_PLAY_PAUSE        */
+    CMD_ICON_PREV_FRAME,     /* CMD_PREV_FRAME        */
+    CMD_ICON_NEXT_FRAME,     /* CMD_NEXT_FRAME        */
+    CMD_ICON_VOLUME_UP,      /* CMD_VOLUME_UP         */
+    CMD_ICON_VOLUME_DOWN,    /* CMD_VOLUME_DOWN       */
+    CMD_ICON_VOLUME_MUTE,    /* CMD_VOLUME_MUTE       */
+    0,                       /* CMD_RENAME_CONFIRM    */
+    0,                       /* CMD_RENAME_CANCEL     */
+    CMD_ICON_SETTINGS,       /* CMD_SETTINGS          */
+    0,                       /* CMD_SETTINGS_CLOSE    */
+    CMD_ICON_OPEN_EXTERNALLY,/* CMD_OPEN_EXTERNALLY   */
+    CMD_ICON_COPY_FILENAME,  /* CMD_COPY_FILENAME     */
+    CMD_ICON_CLOSE,          /* CMD_CLOSE_APP         */
 };
 
 /* LoadResource returns a pointer into the mapped file, valid for the whole
@@ -148,7 +148,7 @@ static int cell_coverage(const IconImage* ic, int x, int y, int size)
    used in place. */
 static const IconImage* icon_image(Command cmd, int size)
 {
-    if (cmd <= 0 || cmd >= CMD_COUNT || !g_icon_names[cmd] || size <= 0) return NULL;
+    if (cmd <= 0 || cmd >= CMD_COUNT || !g_icon_ids[cmd] || size <= 0) return NULL;
 
     IconImage* ic = &g_icons[cmd];
     if (ic->data && ic->size == size) return ic;
@@ -156,7 +156,7 @@ static const IconImage* icon_image(Command cmd, int size)
     HMODULE mod = GetModuleHandle(NULL);
     if (!mod) return NULL;
 
-    HRSRC group = FindResource(mod, g_icon_names[cmd], RT_GROUP_ICON);
+    HRSRC group = FindResource(mod, MAKEINTRESOURCEW(g_icon_ids[cmd]), RT_GROUP_ICON);
     if (!group) return NULL;
 
     const unsigned char* dir = (const unsigned char*)LoadResource(mod, group);
@@ -183,6 +183,20 @@ bool test_icon_mask(Command cmd, int size, unsigned char* out)
         for (int x = 0; x < size; ++x)
             out[(size_t)y * size + x] = (unsigned char)cell_coverage(ic, x, y, size);
     return true;
+}
+
+/* The application icon: the group under IDI_APP (src/app/res.rc), which
+   Explorer also uses for the executable. LoadImage picks the image of the group
+   nearest to `px`; LR_SHARED hands out a system-owned handle, so it is never
+   destroyed. */
+HICON app_icon_handle(int px)
+{
+    if (px <= 0) return NULL;
+
+    HMODULE mod = GetModuleHandleW(NULL);
+    if (!mod) return NULL;
+
+    return LoadImageW(mod, MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON, px, px, LR_SHARED);
 }
 
 int icon_square_size(int w, int h, int margin_logical, UINT dpi)

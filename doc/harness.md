@@ -107,13 +107,17 @@ Artifacts: `build\selftest\` (fixtures in `build\selftest\media\`, see
 
 ## Icon resources
 
-`build.bat` runs `src\tools\cmd-icons\cmd-icons.exe`, which writes one `.ico` per
-menu command into `tools\cmd-icons\icons` (one image per size: 16, 24, 32, 48,
-64 and the 96 px master; white pixels, coverage in the alpha channel, plus the
-1-bit AND mask for mask-only readers). `src\app\res.rc` embeds them as `ICON`
-resources named `CMD_<COMMAND>`; rc compiles it into `build\app\res.res`, which
-the link step folds into the exe. `src\app\icons.c` reads them (see
-`doc/icons.md`). The generator and the icons are regenerated
+`build.bat` runs `src\tools\icon-generator\icon-generator.exe`, which writes one
+`.ico` per menu command plus the application icon into
+`tools\icon-generator\icons` (command glyphs: one image per size — 16, 24, 32,
+48, 64 and the 96 px master; white pixels, coverage in the alpha channel, plus
+the 1-bit AND mask for mask-only readers. The application icon: the same ladder
+extended to 128 and 256 px, drawn in colour). `src\app\res.rc` embeds them as
+`ICON` resources named by the numeric ids of `src\app\icon_ids.h` — `CMD_ICON_<COMMAND>`
+for the glyphs, `IDI_APP` = 1 for the application icon, the first icon group of
+the exe and therefore the icon Explorer shows for it. rc compiles it into
+`build\app\res.res`, which the link step folds into the exe. `src\app\icons.c`
+reads them (see `doc/icons.md`). The generator and the icons are regenerated
 only when they are stale.
 
 Every module that owns process-lifetime memory has a `*_shutdown()`;

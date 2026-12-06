@@ -1,21 +1,27 @@
-/* cmd-icons.c -----------------------------------------------------------------
-   Generates one .ico per right-click menu command into the output directory as
-   "<command>.ico"; build.bat embeds them through src/app/res.rc.
+/* icon-generator.c --------------------------------------------------------------
+   Generates every .ico src/app/res.rc embeds: one glyph per menu command
+   ("cmd-<command>.ico") and the application icon ("app-icon.ico"), which
+   Windows shows for the exe and which the window class registers for itself.
 
    Glyphs are vector primitives on a 16 x 16 grid, rasterised with 4x4
-   supersampling: pixels are white, the alpha channel is the coverage. The
-   viewer tints the glyph with its own UI colour.
+   supersampling. Command glyphs are white and carry their coverage in the
+   alpha channel; the viewer tints them with its own UI colour. The application
+   icon is coloured: primitives are painted in the order they are added, so a
+   later one covers the ones before it.
 
    Each .ico holds one image per size: uncompressed 32-bit BGRA BMPs plus the
    1-bit AND mask (1 = transparent).
 
    usage:
-     cmd-icons.exe [out-dir] [--size N] [--sizes L] [--preview]
+     icon-generator.exe [out-dir] [--size N] [--sizes L] [--preview]
        out-dir   where the .ico files go        (default: icons)
        --size N  master icon size in pixels     (default: 96)
        --sizes L comma-separated sizes to put in each .ico
                  (default: 16,24,32,48,64 plus the master size)
        --preview also write a contact sheet     (preview.png in out-dir)
+
+   Without --sizes the command glyphs use the default ladder and the application
+   icon uses its own ladder up to 256 px.
 
    The command list mirrors the labels in src/app/ui_menu.c; a command with no
    menu entry (the rename popup's buttons, closing the settings dialog) has no
@@ -59,6 +65,7 @@ typedef struct Prim {
     double   a0, sweep;   /* arc start angle and sweep    */
     double   rx, ry, rw, rh, cr;  /* rectangle and corner */
     bool     hole;        /* true: this primitive cuts a hole */
+    unsigned char ir, ig, ib;    /* ink colour             */
 } Prim;
 
 typedef struct Glyph {
@@ -70,10 +77,25 @@ typedef struct Glyph {
    Primitive builders. Coordinates are grid units, x right, y down.
    --------------------------------------------------------------------------- */
 
-static void g_poly(Glyph* g, const double* pts, int n)
+/* Every primitive starts as white ink; the application icon tints its parts. */
+static Prim* new_prim(Glyph* g)
 {
     Prim* p = &g->prim[g->count++];
     memset(p, 0, sizeof(*p));
+    p->ir = p->ig = p->ib = 255;
+    return p;
+}
+
+/* Ink of the primitive just added. */
+static void g_ink(Glyph* g, unsigned char r, unsigned char gr, unsigned char b)
+{
+    Prim* p = &g->prim[g->count - 1];
+    p->ir = r; p->ig = gr; p->ib = b;
+}
+
+static void g_poly(Glyph* g, const double* pts, int n)
+{
+    Prim* p = new_prim(g);
     p->kind = P_POLY;
     p->n = n;
     for (int i = 0; i < n; ++i) { p->p[i].x = pts[2*i]; p->p[i].y = pts[2*i+1]; }
@@ -81,8 +103,7 @@ static void g_poly(Glyph* g, const double* pts, int n)
 
 static void g_path(Glyph* g, const double* pts, int n, double w)
 {
-    Prim* p = &g->prim[g->count++];
-    memset(p, 0, sizeof(*p));
+    Prim* p = new_prim(g);
     p->kind = P_PATH;
     p->n = n;
     p->w = w;
@@ -97,38 +118,33 @@ static void g_seg(Glyph* g, double x1, double y1, double x2, double y2, double w
 
 static void g_disc(Glyph* g, double cx, double cy, double r)
 {
-    Prim* p = &g->prim[g->count++];
-    memset(p, 0, sizeof(*p));
+    Prim* p = new_prim(g);
     p->kind = P_DISC; p->p[0].x = cx; p->p[0].y = cy; p->r = r;
 }
 
 static void g_hole(Glyph* g, double cx, double cy, double r)
 {
-    Prim* p = &g->prim[g->count++];
-    memset(p, 0, sizeof(*p));
+    Prim* p = new_prim(g);
     p->kind = P_DISC; p->p[0].x = cx; p->p[0].y = cy; p->r = r; p->hole = true;
 }
 
 static void g_ring(Glyph* g, double cx, double cy, double r, double w)
 {
-    Prim* p = &g->prim[g->count++];
-    memset(p, 0, sizeof(*p));
+    Prim* p = new_prim(g);
     p->kind = P_RING; p->p[0].x = cx; p->p[0].y = cy; p->r = r; p->w = w;
 }
 
 static void g_arc(Glyph* g, double cx, double cy, double r,
                   double a0, double sweep, double w)
 {
-    Prim* p = &g->prim[g->count++];
-    memset(p, 0, sizeof(*p));
+    Prim* p = new_prim(g);
     p->kind = P_ARC; p->p[0].x = cx; p->p[0].y = cy;
     p->r = r; p->a0 = a0; p->sweep = sweep; p->w = w;
 }
 
 static void g_rect(Glyph* g, double x, double y, double w, double h, double cr)
 {
-    Prim* p = &g->prim[g->count++];
-    memset(p, 0, sizeof(*p));
+    Prim* p = new_prim(g);
     p->kind = P_RRECT; p->rx = x; p->ry = y; p->rw = w; p->rh = h; p->cr = cr;
 }
 
@@ -249,8 +265,10 @@ static bool prim_inside(const Prim* p, double x, double y)
 }
 
 /* ---------------------------------------------------------------------------
-   Rasterising: per pixel the alpha is the fraction of samples covered by the
-   union of the solid primitives minus the holes.
+   Rasterising: per pixel the alpha is the fraction of samples covered, and the
+   colour is the average of the inks covering them. Primitives are painted in
+   the order they were added: the last one covering a sample decides its ink,
+   and a hole painted on top makes the sample empty.
    --------------------------------------------------------------------------- */
 
 static void render_glyph(const Glyph* g, int size, unsigned char* rgba)
@@ -260,20 +278,32 @@ static void render_glyph(const Glyph* g, int size, unsigned char* rgba)
     for (int py = 0; py < size; ++py) {
         for (int px = 0; px < size; ++px) {
             int hit = 0;
+            double sumr = 0, sumg = 0, sumb = 0;
+
             for (int sy = 0; sy < SUB; ++sy) {
                 for (int sx = 0; sx < SUB; ++sx) {
                     double gx = (px + (sx + 0.5) / SUB) / scale;
                     double gy = (py + (sy + 0.5) / SUB) / scale;
-                    bool on = false, hole = false;
-                    for (int i = 0; i < g->count; ++i) {
+
+                    for (int i = g->count - 1; i >= 0; --i) {
                         if (!prim_inside(&g->prim[i], gx, gy)) continue;
-                        if (g->prim[i].hole) hole = true; else on = true;
+                        if (!g->prim[i].hole) {
+                            sumr += g->prim[i].ir;
+                            sumg += g->prim[i].ig;
+                            sumb += g->prim[i].ib;
+                            ++hit;
+                        }
+                        break;   /* the topmost primitive decides this sample */
                     }
-                    if (on && !hole) ++hit;
                 }
             }
+
             size_t o = ((size_t)py * (size_t)size + (size_t)px) * 4;
-            rgba[o] = rgba[o+1] = rgba[o+2] = 255;
+            if (!hit) { rgba[o] = rgba[o+1] = rgba[o+2] = rgba[o+3] = 0; continue; }
+
+            rgba[o]   = (unsigned char)(sumr / hit + 0.5);
+            rgba[o+1] = (unsigned char)(sumg / hit + 0.5);
+            rgba[o+2] = (unsigned char)(sumb / hit + 0.5);
             rgba[o+3] = (unsigned char)((hit * 255.0 / (SUB * SUB)) + 0.5);
         }
     }
@@ -515,11 +545,55 @@ static void icon_close(Glyph* g)
     g_seg(g, 10.6, 5.4, 5.4, 10.6, 1.7);
 }
 
+/* ---------------------------------------------------------------------------
+   The application icon.
+
+   One dark panel with a bezel, split the way the split-screen layout splits:
+   the left half is a picture (sun above mountains), the right half is text
+   lines above a play triangle. Amber stands for the still image's light, teal
+   for its content, pale grey for text, orange for playing.
+   --------------------------------------------------------------------------- */
+
+static void icon_app(Glyph* g)
+{
+    g_rect(g, 0.6, 0.6, 14.8, 14.8, 3.0);          /* the bezel      */
+    g_ink(g, 0x2E, 0x3E, 0x52);
+    g_rect(g, 1.8, 1.8, 12.4, 12.4, 2.0);          /* the display    */
+    g_ink(g, 0x11, 0x18, 0x22);
+
+    g_seg(g, 8.0, 2.4, 8.0, 13.6, 0.7);            /* the separator  */
+    g_ink(g, 0x3A, 0x4A, 0x5E);
+
+    g_disc(g, 4.4, 4.6, 1.6);                      /* the sun        */
+    g_ink(g, 0xFF, 0xC2, 0x4B);
+
+    static const double mountains[] = {
+        2.4, 13.4, 4.4, 7.8, 5.8, 10.4, 7.0, 8.4, 7.6, 13.4
+    };
+    g_poly(g, mountains, 5);
+    g_ink(g, 0x35, 0xC4, 0xB0);
+
+    static const double lines[] = {
+        9.2, 4.0, 13.8, 4.0,
+        9.2, 6.2, 13.2, 6.2,
+        9.2, 8.4, 12.6, 8.4
+    };
+    for (int i = 0; i < 3; ++i) {
+        g_seg(g, lines[4*i], lines[4*i+1], lines[4*i+2], lines[4*i+3], 1.3);
+        g_ink(g, 0xE9, 0xEE, 0xF4);
+    }
+
+    static const double play[] = { 9.4, 10.2, 9.4, 13.6, 13.6, 11.9 };
+    g_poly(g, play, 3);
+    g_ink(g, 0xFF, 0x6A, 0x3C);
+}
+
 typedef struct IconDef {
-    const char* name;
-    const char* label;
-    int         dir;      /* used by the pan glyphs */
-    void        (*build)(Glyph*, int);
+    const char*  name;
+    const char*  label;
+    int          dir;          /* used by the pan glyphs */
+    const int*   sizes;        /* NULL: the default ladder */
+    void         (*build)(Glyph*, int);
 } IconDef;
 
 /* Every builder takes the direction argument, so the table is uniform. */
@@ -543,33 +617,38 @@ static void build_settings(Glyph* g, int d)        { (void)d; icon_settings(g); 
 static void build_openext(Glyph* g, int d)         { (void)d; icon_open_externally(g); }
 static void build_copyfilename(Glyph* g, int d)   { (void)d; icon_copy_filename(g); }
 static void build_close(Glyph* g, int d)          { (void)d; icon_close(g); }
+static void build_app(Glyph* g, int d)           { (void)d; icon_app(g); }
 
 /* The file names double as the resource names embedded in image-viewer.exe by
-   src/app/res.rc, so each one is "cmd-<command>". */
+   src/app/res.rc: "cmd-<command>" for the glyphs, "app-icon" for the icon
+   Windows shows for the executable. */
+static const int APP_ICON_SIZES[] = { 16, 24, 32, 48, 64, 128, 256 };
+
 static const IconDef ICONS[] = {
-    { "cmd-prev",             "Previous",                0, build_prev      },
-    { "cmd-next",             "Next",                    0, build_next      },
-    { "cmd-fullscreen",       "Fullscreen",              0, build_fs        },
-    { "cmd-exit-fullscreen",  "Exit fullscreen",         0, build_exitfs    },
-    { "cmd-rename",           "Rename file",             0, build_rename    },
-    { "cmd-show-in-explorer", "Show in Explorer",        0, build_folder    },
-    { "cmd-zoom-cycle",       "Zoom: fit / fill / 100%", 0, build_zoomcycle },
-    { "cmd-zoom-in",          "Zoom in",                 0, build_zoomin    },
-    { "cmd-zoom-out",         "Zoom out",                0, build_zoomout   },
-    { "cmd-pan-left",         "Pan left",                0, build_pan       },
-    { "cmd-pan-right",        "Pan right",               1, build_pan       },
-    { "cmd-pan-up",           "Pan up",                  2, build_pan       },
-    { "cmd-pan-down",         "Pan down",                3, build_pan       },
-    { "cmd-play-pause",       "Play / pause",            0, build_playpause },
-    { "cmd-prev-frame",       "Previous frame",          0, build_prevframe },
-    { "cmd-next-frame",       "Next frame",              0, build_nextframe },
-    { "cmd-volume-up",        "Volume up",               0, build_volup     },
-    { "cmd-volume-down",      "Volume down",             0, build_voldown   },
-    { "cmd-volume-mute",      "Mute / unmute",           0, build_volmute   },
-    { "cmd-settings",         "Settings...",             0, build_settings  },
-    { "cmd-open-externally",  "Open in default program", 0, build_openext   },
-    { "cmd-copy-filename",    "Copy filename",           0, build_copyfilename },
-    { "cmd-close",            "Close",                   0, build_close        },
+    { "app-icon",             "Application icon",        0, APP_ICON_SIZES, build_app      },
+    { "cmd-prev",             "Previous",                0, NULL,           build_prev     },
+    { "cmd-next",             "Next",                    0, NULL,           build_next     },
+    { "cmd-fullscreen",       "Fullscreen",              0, NULL,           build_fs       },
+    { "cmd-exit-fullscreen",  "Exit fullscreen",         0, NULL,           build_exitfs   },
+    { "cmd-rename",           "Rename file",             0, NULL,           build_rename   },
+    { "cmd-show-in-explorer", "Show in Explorer",        0, NULL,           build_folder   },
+    { "cmd-zoom-cycle",       "Zoom: fit / fill / 100%", 0, NULL,           build_zoomcycle},
+    { "cmd-zoom-in",          "Zoom in",                 0, NULL,           build_zoomin   },
+    { "cmd-zoom-out",         "Zoom out",                0, NULL,           build_zoomout  },
+    { "cmd-pan-left",         "Pan left",                0, NULL,           build_pan      },
+    { "cmd-pan-right",        "Pan right",               1, NULL,           build_pan      },
+    { "cmd-pan-up",           "Pan up",                  2, NULL,           build_pan      },
+    { "cmd-pan-down",         "Pan down",                3, NULL,           build_pan      },
+    { "cmd-play-pause",       "Play / pause",            0, NULL,           build_playpause},
+    { "cmd-prev-frame",       "Previous frame",          0, NULL,           build_prevframe},
+    { "cmd-next-frame",       "Next frame",              0, NULL,           build_nextframe},
+    { "cmd-volume-up",        "Volume up",               0, NULL,           build_volup    },
+    { "cmd-volume-down",      "Volume down",             0, NULL,           build_voldown  },
+    { "cmd-volume-mute",      "Mute / unmute",           0, NULL,           build_volmute  },
+    { "cmd-settings",         "Settings...",             0, NULL,           build_settings },
+    { "cmd-open-externally",  "Open in default program", 0, NULL,           build_openext  },
+    { "cmd-copy-filename",    "Copy filename",           0, NULL,           build_copyfilename },
+    { "cmd-close",            "Close",                   0, NULL,           build_close    },
 };
 
 #define ICON_COUNT ((int)(sizeof(ICONS) / sizeof(ICONS[0])))
@@ -708,9 +787,9 @@ static void write_sheet(const char* outdir, int size)
                 size_t s = ((size_t)(cy + y) * (size_t)W + (size_t)(cx + x)) * 4;
                 size_t m = ((size_t)y * (size_t)size + (size_t)x) * 4;
                 double a = rgba[m + 3] / 255.0;
-                sheet[s + 0] = (unsigned char)(sheet[s + 0] * (1 - a) + 240 * a + 0.5);
-                sheet[s + 1] = (unsigned char)(sheet[s + 1] * (1 - a) + 244 * a + 0.5);
-                sheet[s + 2] = (unsigned char)(sheet[s + 2] * (1 - a) + 250 * a + 0.5);
+                sheet[s + 0] = (unsigned char)(sheet[s + 0] * (1 - a) + rgba[m + 0] * a + 0.5);
+                sheet[s + 1] = (unsigned char)(sheet[s + 1] * (1 - a) + rgba[m + 1] * a + 0.5);
+                sheet[s + 2] = (unsigned char)(sheet[s + 2] * (1 - a) + rgba[m + 2] * a + 0.5);
             }
         }
         free(rgba);
@@ -720,7 +799,7 @@ static void write_sheet(const char* outdir, int size)
     if (!path) { free(sheet); return; }
     sprintf(path, "%s\\preview.png", outdir);
     if (!stbi_write_png(path, W, H, 4, sheet, W * 4))
-        fprintf(stderr, "cmd-icons: could not write %s\n", path);
+        fprintf(stderr, "icon-generator: could not write %s\n", path);
     free(path);
     free(sheet);
 }
@@ -736,6 +815,13 @@ static bool push_size(int** sizes, int* ns, int* cap, int s)
     }
     (*sizes)[(*ns)++] = s;
     return true;
+}
+
+static int size_count(const int* list)
+{
+    int n = 0;
+    while (list[n]) ++n;
+    return n;
 }
 
 int main(int argc, char** argv)
@@ -759,13 +845,15 @@ int main(int argc, char** argv)
             }
         }
         else if (strcmp(argv[i], "--help") == 0) {
-            printf("usage: cmd-icons.exe [out-dir] [--size N] [--sizes L] [--preview]\n");
+            printf("usage: icon-generator.exe [out-dir] [--size N] [--sizes L] [--preview]\n");
             return 0;
         }
         else outdir = argv[i];
     }
     if (size < 8) size = 8;
     if (size > 256) size = 256;
+
+    bool sizes_given = ns > 0;
 
     if (ns == 0) {
         /* The usual icon ladder, capped by the master size. */
@@ -777,24 +865,31 @@ int main(int argc, char** argv)
 
     _mkdir(outdir);
 
-    printf("cmd-icons: %d icons, sizes", ICON_COUNT);
-    for (int i = 0; i < ns; ++i) printf(" %d", sizes[i]);
-    printf(", into %s\n", outdir);
+    printf("icon-generator: %d icons into %s\n", ICON_COUNT, outdir);
 
     for (int i = 0; i < ICON_COUNT; ++i) {
         Glyph g; memset(&g, 0, sizeof(g));
         ICONS[i].build(&g, ICONS[i].dir);
 
+        const int* isz = sizes;
+        int in = ns;
+        if (!sizes_given && ICONS[i].sizes) {
+            isz = ICONS[i].sizes;
+            in  = size_count(isz);
+        }
+
         char* path = (char*)malloc(strlen(outdir) + strlen(ICONS[i].name) + 6);
         if (!path) { free(sizes); return 1; }
         sprintf(path, "%s\\%s.ico", outdir, ICONS[i].name);
-        if (!write_ico(path, &g, sizes, ns)) {
-            fprintf(stderr, "cmd-icons: could not write %s\n", path);
+        if (!write_ico(path, &g, isz, in)) {
+            fprintf(stderr, "icon-generator: could not write %s\n", path);
             free(path);
             free(sizes);
             return 1;
         }
-        printf("  %-18s %s\n", ICONS[i].label, path);
+        printf("  %-18s %s", ICONS[i].label, path);
+        for (int k = 0; k < in; ++k) printf(" %d", isz[k]);
+        printf("\n");
         free(path);
     }
 

@@ -94,6 +94,8 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T7.60 | a middle click bound `_on_media` fires only above the band, and the letter key bound to the same command keeps working |
 | T7.61 | `ctrl+w` runs the close command and the window is gone (`window_handle() == NULL`); the harness reopens one for the tests that follow |
 | T7.62 | a mixed key/gesture list serialises in canonical form, survives save + reload, and a list longer than 8 triggers is rejected with a warning |
+| T7.63 | the exe carries the application icon: its centre is the dark panel, its rounded corners transparent, and the window class registers it at the system icon sizes |
+| T7.64 | a `WM_DPICHANGED` hands the window icons sized to the new monitor's icon metrics |
 | T7.37 | two fingers pan by the average of their pad deltas, scaled by `touchpad-scale-*` and DPI |
 | T7.38 | sub-pixel pad motion accumulates and keeps moving the media |
 | T7.39 | a spread and the matching pinch zoom by the exact distance ratio, not by `zoom-step` |

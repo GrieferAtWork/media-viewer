@@ -12,6 +12,7 @@
 #include "util.h"
 #include "stubs.h"
 #include "vieworder.h"
+#include "icons.h"
 
 /* --------------------------------------------------------------------------
    window.c - the top-level GDI window.
@@ -253,6 +254,15 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                area at the new DPI. */
             {
                 const RECT* r = (const RECT*)lp;
+                UINT dpi = HIWORD(wp);
+
+                /* The window icon is reloaded at the icon size the new monitor
+                   uses, so the shell never has to rescale it. */
+                SendMessageW(hwnd, WM_SETICON, ICON_BIG,
+                             (LPARAM)app_icon_handle(GetSystemMetricsForDpi(SM_CXICON, dpi)));
+                SendMessageW(hwnd, WM_SETICON, ICON_SMALL,
+                             (LPARAM)app_icon_handle(GetSystemMetricsForDpi(SM_CXSMICON, dpi)));
+
                 SetWindowPos(hwnd, NULL, r->left, r->top,
                              r->right - r->left, r->bottom - r->top,
                              SWP_NOZORDER | SWP_NOACTIVATE);
@@ -449,6 +459,12 @@ bool window_create(void)
     wc.hCursor       = LoadCursor(NULL, IDC_ARROW);
     wc.hbrBackground = NULL;          /* painted by us, never by the system */
     wc.lpszClassName = WINDOW_CLASS;
+
+    /* The exe's own icon, taken from the icon group res.rc embeds under id 1.
+       Loaded at the size the shell draws it at, so nothing is rescaled.
+       Shared handles: they belong to the system, not to this process. */
+    wc.hIcon   = app_icon_handle(GetSystemMetrics(SM_CXICON));
+    wc.hIconSm = app_icon_handle(GetSystemMetrics(SM_CXSMICON));
 
     if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
         util_set_error("RegisterClassExW failed (%lu)", (unsigned long)GetLastError());
