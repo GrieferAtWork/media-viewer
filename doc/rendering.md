@@ -62,7 +62,7 @@ of windows can exist.
 that viewport is the scene.
 
 ```
-render_stage()   harvest pipeline stages -> bar band -> the unit's panes
+render_stage()   apply pipeline stages -> bar band -> the unit's panes
                  (display background around the media rect, media composited over the
                  media background inside it, side B's pane over its area, the
                  "Loading..." text of every side still decoding) ->
@@ -70,7 +70,12 @@ render_stage()   harvest pipeline stages -> bar band -> the unit's panes
 render_commit()  one BitBlt of the viewport to the window
 render_refine()  finish a linear downsample row by row, then commit
 ui_invalidate()  render_resize(if needed) + stage + commit + refine + ui_bar_repaint
+render_poll()    apply stages + harvest the frames the playing items produced
 ```
+
+`window_loop` (`src/app/window.c`) is the only caller of `render_poll`: it is the frame
+boundary, reached when the frame on screen has run out of its hold. A repaint for any
+other reason applies stages only (`render_apply_stages`) and never takes a frame.
 
 A stage writes the viewport pixels it needs: the band takes the bar colour, the area
 around the media rect keeps the background it already holds unless the rect, the area
@@ -211,7 +216,7 @@ A preview of the same file promoted to full media is not a new file, so the user
 survives the promotion; the seek thumb returns to 0. Seek and volume are kept in the bar
 and on the track bar (`TBM_SETRANGE`/`TBM_SETPOS`), clamped to range; a reversed range is
 normalised. The seek range is `0..frames-1`, set when an animated item opens, and
-`ui_bar_set_seek()` mirrors a frame change made by clock or keys.
+`ui_bar_set_seek()` mirrors a frame change made by the seek bar or the keys.
 `ui_bar_volume_step(delta)` moves the thumb by `UI_BAR_VOLUME_STEP` (10) percent and
 `ui_bar_toggle_mute()` flips the mute flag. Mute is an override, not a level: while on,
 `ui_bar_volume()` and the thumb still show the level and `ui_bar_effective_volume()` is 0;

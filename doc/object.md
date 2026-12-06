@@ -7,12 +7,12 @@ named after it, one owner of its storage.
 
 | what | name | storage |
 |---|---|---|
-| type | `Clock`, `Render`, `MediaSplit` | the struct the object is |
+| type | `Render`, `MediaSplit`, `LoaderThread` | the struct the object is |
 | prepare | `<name>_init(<Name>* self, …)` | caller-supplied storage |
 | prepare, heap | `<name>_create(…)` → `<Name>*` | heap, returned |
 | end | `<name>_fini(<Name>* self)` | caller-supplied storage |
 | end, heap | `<name>_destroy(<Name>* self)` | `free`s the object itself |
-| anything else | `<name>_…` | `clock_resume`, `media_kind` |
+| anything else | `<name>_…` | `anim_tick`, `media_kind` |
 | harness only | `test_<name>_…` | exists solely for the self-test suite |
 
 - The instance is always the first argument.

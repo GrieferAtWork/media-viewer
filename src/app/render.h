@@ -91,10 +91,14 @@ void render_go_next(Render* render);
    the placeholder message, and so does the window title. */
 void render_clear_display(Render* render);
 
-/* Harvest the decodes that finished since the last composite. True when one
-   arrived. render_stage() does it itself; a message handler calls it to know
-   whether a repaint is worth doing. */
+/* Harvest everything due: the stages the loaders published and the frames the
+   playing media produced. True when either changed what is on screen. The UI
+   thread calls this at a frame boundary - the only place a frame is taken. */
 bool render_poll(Render* render);
+
+/* Only the published stages: a decode finished, or the "Loading..." overlay
+   appeared or went away. Playback frames are left for the frame boundary. */
+bool render_apply_stages(Render* render);
 
 void render_set_status_text(Render* render, const char* utf8);   /* config() owns the colours */
 

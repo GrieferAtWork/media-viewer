@@ -44,10 +44,22 @@ void   media_destroy(Media* media);
    the object that takes its place on screen. */
 void media_inherit_view(Media* media, const Media* replaced);
 
-/* Apply a stage the loader thread published, and take the frame playback just
-   produced. Returns true when either changed what is on screen. Called from the
-   UI thread's composite pass. */
+/* Apply a stage the loader thread published. True when one was applied. The
+    frames of a playing item are taken by media_harvest_frame, never here. */
 bool media_poll(Media* media);
+
+/* The UI thread's frame step: take the frame the item's playback produced since
+    the last pass. True when the screen's frame changed. */
+bool media_harvest_frame(Media* media);
+
+/* true while this item's frames advance with time: a running animation or video. */
+bool media_playing(Media* media);
+
+/* How long the frame this item shows is held, in ms; 0 when it never moves. */
+int  media_frame_delay_ms(Media* media);
+
+/* Feed `delta_ms` of elapsed time to the item's playback. */
+void media_tick(Media* media, int delta_ms);
 
 /* The handles to the parts this item owns: the zoom/pan of its pane, its
    overlay, its decode thread, its text pane and its playback object. The

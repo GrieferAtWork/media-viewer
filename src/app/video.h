@@ -6,7 +6,6 @@
 #include <stdbool.h>
 #include <windows.h>
 
-#include "clock.h"
 #include "ffmpeg.h"
 #include "image.h"
 #include "mediatype.h"
@@ -61,17 +60,20 @@ const char*  video_error(const Video* video);      // [lock] why playback is not
 int          video_width(const Video* video);      // [lock] source frame size
 int          video_height(const Video* video);     // [lock] source frame size
 int          video_duration_ms(const Video* video);  // [lock] length of the file, 0 when the container reports none
-int          video_frame_delay_ms(const Video* video); // [lock] clock tick spacing: the frame interval rounded down
+int          video_frame_delay_ms(const Video* video); // [lock] frame interval, rounded down
 bool         video_has_audio(const Video* video);  // [lock] an audio stream is being played
-bool         video_playing(const Video* video);    // [lock] the clock is running
+bool         video_playing(const Video* video);    // [lock] frames advance with time
 int          video_position_ms(const Video* video); // [lock] playback time inside the file
 bool         video_eof(const Video* video);        // [lock] the container is exhausted
+
+/* The UI thread's frame step: feed `delta_ms` of elapsed time to the playback,
+   which moves the position and wakes the decoder. */
+void         video_tick(Video* video, int delta_ms);   // [lock]
 
 void         video_set_playing(Video* video, bool playing);  // [lock]
 void         video_toggle(Video* video);                     // [lock]
 void         video_seek(Video* video, int ms);               // [lock] command to the decoder
 void         video_step_frame(Video* video, int direction);  // [lock] one frame backwards/forwards
-Clock*       video_clock(Video* video);            // [lock] NULL while nothing plays
 
 /* Volume in percent (0..100). */
 void         video_set_volume(Video* video, int percent);    // [lock]
@@ -80,6 +82,7 @@ int          video_volume(const Video* video);               // [lock]
 #ifndef WITHOUT_TESTS
 /* Blocks until the decode came to rest (ready or failed); false on timeout. */
 bool test_video_wait_terminal(Video* video, int timeout_ms);             // [lock]
+bool test_video_wait_lookahead(Video* video, int timeout_ms);           // [lock] the lookahead is full
 bool test_video_wait_frames(Video* video, int count, int timeout_ms);    // [lock] frames queued ahead of the screen
 bool test_video_wait_seek(Video* video, int target_ms, int timeout_ms);  // [lock] the decoder reached target_ms
 int  test_video_frames_ready(const Video* video);            // [lock] frames decoded ahead of the screen

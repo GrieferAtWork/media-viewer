@@ -422,9 +422,10 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
         case WM_APP:
             /* The loader thread posts this when a stage is ready, or when the
-               "Loading..." overlay appeared or went away. The UI thread harvests
-               and repaints; nothing is polled or waited on. */
-            if (render_poll(window_render(w)) || wp != 0) ui_invalidate(window_render(w));
+               "Loading..." overlay appeared or went away. The UI thread applies
+               the stage and repaints; playback frames are left for the frame
+               timing in window_loop. */
+            if (render_apply_stages(window_render(w)) || wp != 0) ui_invalidate(window_render(w));
             return 0;
 
         case WM_CHANGE_WATCH:
@@ -737,6 +738,125 @@ void window_destroy(Window* w)
     ui_bar_fini(window_bar(w));
 
     free(w);
+}
+
+/* --------------------------------------------------------- the message loop
+   The UI thread's loop. A frame changes only because time passed: while the
+   media on screen is playing the loop waits with MsgWaitForMultipleObjects until
+   the frame on screen has run out of its hold, and only then harvests the next
+   one. Nothing else advances playback - a decode finishing posts a stage nudge
+   and repaints without taking a frame, and a repaint for any other reason leaves
+   the frames where they are. doc/rendering.md. */
+
+static LARGE_INTEGER qpc_now(void)
+{
+    LARGE_INTEGER t;
+    QueryPerformanceCounter(&t);
+    return t;
+}
+
+static long long qpc_ticks_of_ms(long long ms, long long freq)
+{
+    return ms > 0 ? ms * freq / 1000 : 0;
+}
+
+static long long qpc_ms_of_ticks(long long ticks, long long freq)
+{
+    return ticks > 0 ? ticks * 1000 / freq : 0;
+}
+
+/* Dispatch everything already in the queue. false when WM_QUIT was among them. */
+static bool dispatch_pending(Render* pipeline)
+{
+    MSG msg;
+    while (PeekMessageW(&msg, NULL, 0, (UINT)-1, PM_REMOVE)) {
+        if (msg.message == WM_QUIT) return false;
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+        render_refine(pipeline);
+    }
+    return true;
+}
+
+void window_loop(Window* w)
+{
+    app_assert(w != NULL);
+    Render* pipeline = window_render(w);
+
+    LARGE_INTEGER freq;
+    QueryPerformanceFrequency(&freq);
+
+    Media*        paced       = NULL;   /* the item the frame timing belongs to */
+    LARGE_INTEGER next_frame  = {0};    /* QPC reading of the next frame boundary */
+    LARGE_INTEGER last_frame  = {0};    /* QPC reading of the previous one        */
+
+    for (;;) {
+        Media* item = render_media(pipeline);
+
+        if (!item || !media_playing(item)) {
+            /* Nothing on screen moves with time: an ordinary message pump. */
+            paced = NULL;
+            MSG msg;
+            for (;;) {
+                if (!GetMessageW(&msg, NULL, 0, 0)) return;   /* WM_QUIT */
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+                render_refine(pipeline);
+
+                Media* now = render_media(pipeline);
+                if (now && media_playing(now)) break;         /* playback started */
+            }
+            continue;
+        }
+
+        /* Arm the timing for this item: the frame on screen starts being held
+           now, and the decode of the one after it is started right away so it is
+           ready by the boundary. */
+        if (paced != item) {
+            paced      = item;
+            last_frame = qpc_now();
+
+            int delay = media_frame_delay_ms(item);
+            if (delay < 1) delay = 1;
+            media_tick(item, delay);
+            next_frame.QuadPart = last_frame.QuadPart + qpc_ticks_of_ms(delay, freq.QuadPart);
+        }
+
+        /* Time-driven: wait for the next message or for the current frame's hold
+           to run out, whichever comes first. */
+        for (;;) {
+            LARGE_INTEGER now = qpc_now();
+            long long remain  = next_frame.QuadPart - now.QuadPart;
+            long long wait_ms = remain > 0 ? qpc_ms_of_ticks(remain, freq.QuadPart) : 0;
+            if (wait_ms == 0 && remain > 0) wait_ms = 1;   /* never spin on a sub-ms remainder */
+            MsgWaitForMultipleObjects(0, NULL, FALSE, (DWORD)wait_ms, QS_ALLINPUT);
+
+            if (!dispatch_pending(pipeline)) return;
+
+            now = qpc_now();
+            if (now.QuadPart < next_frame.QuadPart) continue;
+
+            /* The frame on screen has run out of its hold: this is the moment a
+               new one is taken. */
+            bool landed = render_poll(pipeline);
+
+            Media* current  = render_media(pipeline);
+            bool   running  = current != NULL && media_playing(current);
+            if (landed || !running) ui_invalidate(pipeline);
+
+            if (!running || current != paced) break;
+
+            long long elapsed = qpc_ms_of_ticks(now.QuadPart - last_frame.QuadPart, freq.QuadPart);
+            if (elapsed > 0) media_tick(current, (int)(elapsed > 0x7FFFFFFF ? 0x7FFFFFFF : elapsed));
+            last_frame = now;
+
+            int delay = media_frame_delay_ms(current);
+            if (delay < 1) delay = 1;
+            next_frame.QuadPart += qpc_ticks_of_ms(delay, freq.QuadPart);
+            if (next_frame.QuadPart <= now.QuadPart)
+                next_frame.QuadPart = now.QuadPart + qpc_ticks_of_ms(delay, freq.QuadPart);
+        }
+    }
 }
 
 #ifndef WITHOUT_TESTS

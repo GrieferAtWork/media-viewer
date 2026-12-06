@@ -29,9 +29,9 @@
    One media item: its decoded pixels, its vector geometry, or the reason it has
    neither. Every item has its own loader thread, which sniffs the file and either
    decodes it through a format handler or plays it as a video. The UI thread never
-   waits, it applies whatever stage that thread published during media_poll. A
-   stage is an embedded preview, the finished media, or the failure reason.
-   Behaviour: doc/media.md.
+   waits: media_poll applies the stages that thread published, media_harvest_frame
+   takes the frames its playback produced. A stage is an embedded preview, the
+   finished media, or the failure reason. Behaviour: doc/media.md.
    -------------------------------------------------------------------------- */
 
 struct Media {
@@ -238,8 +238,7 @@ void media_destroy(Media* media)
 }
 
 /* ---------------------------------------------------------------- observables
-   Every one of these takes the item it is asked about: a caller whose pipeline
-   holds no item decides that before the call. */
+   Each takes the item it is asked about. */
 
 const char*  media_current_path(Media* m) { app_assert(m != NULL); return m->_path; }
 MediaKind    media_kind(Media* m)         { app_assert(m != NULL); return m->_kind; }
@@ -310,8 +309,8 @@ Anim* media_anim_ref(Media* m)   // [lock]
     return anim;
 }
 
-/* The playback object of a video file, NULL for every other kind. The loader
-   thread owns it: the item only reads and commands it. */
+/* The playback object of a video file, NULL for every other kind; the loader
+   thread owns it. */
 Video* media_video(Media* m)   { app_assert(m != NULL); return loader_video(&m->_loader); }
 
 void media_scene_reset(Media* m) { app_assert(m != NULL); m->_scene_valid = false; }
@@ -334,9 +333,8 @@ static void media_apply_stage(Media* m, MediaStage* s)
 {
     app_assert(m != NULL);
     app_assert(s != NULL);
-    /* An embedded preview promoted to the full media of the same file keeps the
-    view and the playback state; the item's first stage starts from the
-    configured default zoom. */
+    /* A preview promoted to the full media keeps its view and playback state;
+       the item's first stage starts at the configured default zoom. */
     bool first_stage = m->_path == NULL;
     Anim* previous = media_anim(m);
     bool was_playing = (previous && anim_active(previous)) ? anim_playing(previous)
@@ -387,36 +385,73 @@ static void media_apply_stage(Media* m, MediaStage* s)
     ReleaseSRWLockExclusive(&m->_anim_lock);
 }
 
+/* Apply a stage the loader thread published. */
 bool media_poll(Media* m)
 {
     app_assert(m != NULL);
-    bool changed = false;
 
     MediaStage stage;
-
     while (loader_take_stage(&m->_loader, &stage)) {
         media_apply_stage(m, &stage);
         loader_clear_stage(&stage);
-        changed = true;
-        break;
+        return true;
     }
+    return false;
+}
 
-    /* A video has no stages after that first one: its frames come from the
-       playback object the loader thread runs, and the composite scales the frame
-       that object last queued straight into the scene. */
+/* Take the frame the item's playback produced since the last pass: for a video,
+   from the playback object the loader thread runs. */
+bool media_harvest_frame(Media* m)
+{
+    app_assert(m != NULL);
+
     Video* video = loader_video(&m->_loader);
     if (video) {
-        if (video_harvest(video)) {
-            m->_video_frame = video_frame(video);
-            media_frame_changed(m);
-            changed = true;
-        }
-    } else {
-        Anim* anim = media_anim(m);
-        if (anim && anim_harvest(anim)) changed = true;
+        if (!video_harvest(video)) return false;
+        m->_video_frame = video_frame(video);
+        media_frame_changed(m);
+        return true;
     }
 
-    return changed;
+    Anim* anim = media_anim(m);
+    return anim != NULL && anim_harvest(anim);
+}
+
+/* true while this item's frames advance with time: a running animation or video. */
+bool media_playing(Media* m)
+{
+    app_assert(m != NULL);
+
+    Video* video = media_video(m);
+    if (video) return video_playing(video);
+
+    Anim* anim = media_anim(m);
+    return anim != NULL && anim_playing(anim);
+}
+
+/* How long the frame on screen is held, in ms. */
+int media_frame_delay_ms(Media* m)
+{
+    app_assert(m != NULL);
+
+    Video* video = media_video(m);
+    if (video) return video_frame_delay_ms(video);
+
+    Anim* anim = media_anim(m);
+    return anim ? anim_frame_delay_ms(anim) : 0;
+}
+
+/* Feed `delta_ms` of elapsed time to the playback: the position moves and the
+   decode of the frame that time asks for is started. */
+void media_tick(Media* m, int delta_ms)
+{
+    app_assert(m != NULL);
+
+    Video* video = media_video(m);
+    if (video) { video_tick(video, delta_ms); return; }
+
+    Anim* anim = media_anim(m);
+    if (anim) anim_tick(anim, delta_ms);
 }
 
 /* ---------------------------------------------------------------- composite */

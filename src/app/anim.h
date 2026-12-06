@@ -3,7 +3,6 @@
 
 #include "definc.h"
 
-#include "clock.h"
 #include "image.h"
 #include "loader.h"
 #include "loaderthread.h"
@@ -33,8 +32,8 @@ Anim* anim_create(struct Media* media, MediaStage* stage, Image* display,
 Anim* anim_retain(Anim* anim);    // [lock]
 void  anim_release(Anim* anim);   // [lock]
 
-/* The UI thread: the item leaves the screen. The clock stops and the buffer the
-   screen showed belongs to the object until it is freed. */
+/* The UI thread: the item leaves the screen. The buffer the screen showed
+   belongs to the object until it is freed. */
 void  anim_retire(Anim* anim);    // [lock]
 
 /* The loader thread: decode frames while the accumulator has one to ask for.
@@ -47,10 +46,10 @@ bool  anim_harvest(Anim* anim);   // [lock]
 bool  anim_active(Anim* anim);                    // [lock]
 bool  anim_playing(Anim* anim);                   // [lock]
 bool  anim_playable(Anim* anim);                  // [lock]
-Clock* anim_clock(Anim* anim);                    // [lock]
+int   anim_frame_delay_ms(Anim* anim);            // [lock] ms the frame on screen is held
 void  anim_set_playing(Anim* anim, bool playing); // [lock]
 void  anim_toggle(Anim* anim);                    // [lock]
-void  anim_tick(Anim* anim, int delta_ms);        // [lock]
+void  anim_tick(Anim* anim, int delta_ms);        // [lock] feed elapsed time to the pump
 void  anim_seek(Anim* anim, int index);           // [lock]
 void  anim_step(Anim* anim, int direction);       // [lock]
 
@@ -63,9 +62,10 @@ int anim_frame_offset_ms(Anim* anim);   // [lock]
 
 
 #ifndef WITHOUT_TESTS
-/* true once the pump has produced every frame the clock asked for and the
+/* true once the pump has produced every frame the run asks for and the
    delivered frame is on screen. */
 bool test_anim_wait_quiet(Anim* anim, int timeout_ms);   // [lock]
+bool test_anim_wait_delivered(Anim* anim, int timeout_ms); // [lock]
 int  test_anim_frame_count(Anim* anim);                  // [lock]
 int  test_anim_frame_index(Anim* anim);                  // [lock]
 int  test_anim_frame_delay(Anim* anim);                  // [lock]

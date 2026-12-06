@@ -15,7 +15,6 @@
 #include "../input.h"
 #include "../anim.h"
 #include "../media.h"
-#include "../clock.h"
 #include "../stubs.h"
 #include "../util.h"
 #include "../image.h"
@@ -541,40 +540,9 @@ static void t0_7_input_injection(Window* win)
 
 /* --------------------------------------------------------------- T0.8 */
 
-static int g_clock_ticks = 0;
-
-static void clock_tick(void* ctx, int delta_ms)
+static void t0_8_stubbed_effects(Window* win)
 {
-    (void)ctx; (void)delta_ms;
-    g_clock_ticks++;
-}
-
-static void t0_8_clock_and_stubs(Window* win)
-{
-    Media* item = render_media(window_render(win));
-    expect(!item || !test_clock_exists(anim_clock(media_anim(item))),
-           "a playback clock exists before anything plays (idle CPU would not be 0)");
-
-    Clock clock;
-    clock_init(&clock, win, clock_tick, NULL);
-    expect(test_clock_exists(&clock), "the prepared clock does not exist");
-
-    clock_resume(&clock);
-
-    g_clock_ticks = 0;
-    clock_advance(&clock, 40);
-    clock_advance(&clock, 40);
-    expect(g_clock_ticks == 2, "the clock fired %d tick(s), expected 2", g_clock_ticks);
-    expect(test_clock_now_ms(&clock) == 80, "test_clock_now_ms() is %lld, expected 80",
-           test_clock_now_ms(&clock));
-
-    clock_pause(&clock);
-    clock_advance(&clock, 40);
-    expect(test_clock_now_ms(&clock) == 80, "a paused clock still advanced (to %lld ms)",
-           test_clock_now_ms(&clock));
-
-    clock_fini(&clock);
-
+    (void)win;
     expect(stubs_active(), "the binary is not in self-test mode");
 
     open_externally("C:\\selftest\\sample.jpg");
@@ -651,49 +619,6 @@ static void t0_9_buffers_and_file_reads(void)
     free(slot_b);
 }
 
-/* -------------------------------------------------------------- T0.26 */
-
-/* Two clocks of their own: each counts, pauses and holds its interval on its
-   own. */
-static void clock_total_tick(void* ctx, int delta_ms)
-{
-    int* total = (int*)ctx;
-    *total += delta_ms;
-}
-
-static void t0_26_two_clocks_are_independent(Window* win)
-{
-    int total_a = 0, total_b = 0;
-    Clock a, b;
-    clock_init(&a, win, clock_total_tick, &total_a);
-    clock_init(&b, win, clock_total_tick, &total_b);
-
-    clock_set_interval(&a, 30);
-    clock_set_interval(&b, 90);
-    clock_resume(&a);
-    clock_resume(&b);
-
-    clock_advance(&a, 100);
-    clock_advance(&a, 100);
-    clock_advance(&b, 60);
-
-    expect(total_a == 200 && total_b == 60,
-           "the clocks ticked %d and %d ms of their own", total_a, total_b);
-    expect(test_clock_now_ms(&a) == 200 && test_clock_now_ms(&b) == 60,
-           "the elapsed times are %lld and %lld",
-           test_clock_now_ms(&a), test_clock_now_ms(&b));
-    expect(test_clock_interval_ms(&a) == 30 && test_clock_interval_ms(&b) == 90,
-           "one clock's interval reached the other: %d and %d",
-           test_clock_interval_ms(&a), test_clock_interval_ms(&b));
-
-    clock_pause(&a);
-    clock_advance(&a, 100);
-    expect(total_a == 200 && total_b == 60, "pausing one clock stopped the other too");
-
-    clock_fini(&a);
-    clock_fini(&b);
-}
-
 const Test phase0_tests[] = {
     INTEGRATION_TEST("T0.1", "harness negative probe", t0_1_negative_probe),
     INTEGRATION_TEST("T0.2", "window exists and captures", t0_2_window_and_capture),
@@ -702,8 +627,7 @@ const Test phase0_tests[] = {
     INTEGRATION_TEST("T0.5", "capture is deterministic", t0_5_capture_is_deterministic),
     UNIT_TEST("T0.6", "per-test time budget", t0_6_time_budget),
     INTEGRATION_TEST("T0.7", "input injection: click vs drag", t0_7_input_injection),
-    INTEGRATION_TEST("T0.8", "clock lifecycle + stubbed effects", t0_8_clock_and_stubs),
+    INTEGRATION_TEST("T0.8", "stubbed side effects", t0_8_stubbed_effects),
     UNIT_TEST("T0.9", "dynamic buffers, reads, errors", t0_9_buffers_and_file_reads),
-    INTEGRATION_TEST("T0.26", "two clocks count separately", t0_26_two_clocks_are_independent),
     TEST_TABLE_END,
 };

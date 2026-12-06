@@ -42,7 +42,6 @@ typedef struct Video Video;     /* opaque: the object video.c defines */
 
 #define LOADER_NUDGE_STAGE   0  /* a stage is waiting to be harvested  */
 #define LOADER_NUDGE_OVERLAY 1  /* the overlay appeared or went away   */
-#define LOADER_NUDGE_FRAME   2  /* playback produced a frame           */
 
 typedef enum LoaderStatus {
     LOADER_PENDING = 0,
@@ -131,7 +130,6 @@ void loader_pool_clear(void);
 
 /* Wake the worker so it runs its playback pump. Nothing else decodes a frame. */
 void loader_wake(LoaderThread* loader);                         // [lock]
-void loader_nudge_frames(LoaderThread* loader);                 /* posts the frame nudge     */
 
 /* The item this loader decodes is no longer the one on screen: its decode stops
    at the next unit of work and publishes nothing. The worker stays up for

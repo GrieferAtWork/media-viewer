@@ -39,7 +39,6 @@ is idle. Joining a worker that must exit happens outside that lock.
 | `loader_abandon(loader)` | the item is no longer on screen: the decode stops at its next unit of work and publishes nothing; the worker stays up for playback |
 | `loader_wake(loader)` | wake the worker so it runs its pump |
 | `loader_video(loader)` | the `Video` this loader plays, NULL for every other kind |
-| `loader_nudge_frames(loader)` | post the frame nudge to the window |
 | `loader_status(loader)` | `LOADER_PENDING` / `LOADER_RUNNING` / `LOADER_LOADED` / `LOADER_FAILED` |
 | `loader_running(loader)` / `loader_idle(loader)` | decode in flight / terminal |
 | `loader_overlay_armed(loader)` | the decode passed `LOADER_OVERLAY_MS` (10) |
@@ -97,21 +96,19 @@ the queue through `preview_sink`, which sets `_preview_published`.
 
 After the decode the worker stays alive as long as the `LoaderThread` does: it waits on
 `_queue_event` and runs the item's pump — `anim_pump()` for an animation, `video_work()`
-for a video.
-`loader_wake(loader)` sets that event; `loader_nudge_frames()` posts
-`WM_APP`/`LOADER_NUDGE_FRAME` when a produced frame waits for the UI. Before each pass
-the thread takes a reference with `media_anim_ref(media)` and releases it afterwards, so
-a frame is never freed while the pump is decoding it. The pump touches no window or bar
-state — it only fills the delivery slot (`doc/anim.md`).
+for a video. `loader_wake(loader)` sets that event. Before each pass the thread takes a
+reference with `media_anim_ref(media)` and releases it afterwards, so a frame is never
+freed while the pump is decoding it. The pump touches no window or bar state — it only
+fills the delivery slot (`doc/anim.md`).
 
 ## Nudging the UI thread
 
-The loader thread never draws. It posts `WM_APP` with a reason in `wParam`:
-`LOADER_NUDGE_STAGE` (0) = a stage waits to be harvested, `LOADER_NUDGE_OVERLAY` (1) =
-the "Loading..." overlay appeared or went away, `LOADER_NUDGE_FRAME` (2) = a produced
-frame waits for the screen. Nothing else schedules a composite, so both events post a
-message. The nudge is posted while `_lock` is held, so a state a waiter can read is
-never visible before the message carrying it has been posted.
+The loader thread never draws and never schedules a composite. It posts `WM_APP` with a
+reason in `wParam`: `LOADER_NUDGE_STAGE` (0) = a stage waits to be harvested,
+`LOADER_NUDGE_OVERLAY` (1) = the "Loading..." overlay appeared or went away. Frame
+delivery is not a nudge: the UI thread takes frames at the frame boundary in
+`window_loop` (`doc/rendering.md`). The nudge is posted while `_lock` is held, so a state
+a waiter can read is never visible before the message carrying it has been posted.
 
 ## Waits
 

@@ -52,6 +52,11 @@ void    window_set_fullscreen(Window* window, bool on);
 void    window_toggle_fullscreen(Window* window);
 bool    window_is_fullscreen(const Window* window);
 
+/* The UI thread's message loop: runs until the window is closed. While the media
+   on screen is playing it also times the frames - a frame is swapped exactly when
+   the one on screen has run out of its hold. */
+void    window_loop(Window* window);
+
 /* The "close app" command: posts WM_CLOSE, which destroys the window with all
    its controls and ends the message loop. The object itself is released by
    whoever created it, with window_destroy(). */

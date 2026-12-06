@@ -10,7 +10,6 @@
 #include "config.h"
 #include "util.h"
 #include "window.h"
-#include "render.h"
 #include "ui_bar.h"
 
 /* --------------------------------------------------------------------------
@@ -38,48 +37,28 @@ static void wake_decoder(Video* v)
 {
     app_assert(v != NULL);
     loader_wake(v->_loader);
-    loader_nudge_frames(v->_loader); /* FIXME: this function needs to go */
 }
 
-/* ---------------------------------------------------------- the clock */
+/* ------------------------------------------------------- the frame position */
 
-static void video_clock_tick(void* ctx, int delta_ms);
-
-/* The clock runs only while the media is playable: it is armed by the first harvest
-   after the decoder published the file, which is where the position starts counting
-   and where the audio sink opens. */
-static void clock_start(Video* v)   /* caller holds _lock */
+/* The UI thread's step: the position advances by the time that really passed,
+   and the decoder is woken so the frames that position reaches are in the ring
+   when the UI harvests them. */
+void video_tick(Video* video, int delta_ms)   // [lock]
 {
-    if (!v->_ready) return;
-    if (!v->_clock_armed) {
-        clock_init(&v->_clock, v->_owner_window, video_clock_tick, v);
-        v->_clock_armed = true;
-    }
-    clock_set_interval(&v->_clock, v->_frame_delay_ms > 0 ? v->_frame_delay_ms : 40);
-    clock_resume(&v->_clock);
-}
-
-static void clock_stop(Video* v)   /* caller holds _lock */
-{
-    if (!v->_clock_armed) return;
-    clock_fini(&v->_clock);        /* a paused video has no clock at all */
-    v->_clock_armed = false;
-}
-
-static void video_clock_tick(void* ctx, int delta_ms)
-{
-    Video* v = (Video*)ctx;
+    Video* v = video;
     app_assert(v != NULL);
+    if (delta_ms <= 0) return;
 
     AcquireSRWLockExclusive(&v->_lock);
-    if (v->_playing) {
-        v->_play_ms += delta_ms;
-        if (v->_duration_ms > 0 && v->_play_ms > v->_duration_ms) v->_play_ms = v->_duration_ms;
-    }
+    /* Nothing counts before the container is up: the position starts at 0 with
+       the first harvest, not with the creation of the object. */
+    if (!v->_playing || !v->_ready) { ReleaseSRWLockExclusive(&v->_lock); return; }
+    v->_play_ms += delta_ms;
+    if (v->_duration_ms > 0 && v->_play_ms > v->_duration_ms) v->_play_ms = v->_duration_ms;
     ReleaseSRWLockExclusive(&v->_lock);
 
-    wake_decoder(v);
-    ui_invalidate(window_render(v->_owner_window));
+    loader_wake(v->_loader);
 }
 
 /* -------------------------------------------------------- create / destroy */
@@ -134,7 +113,6 @@ void video_destroy(Video* video)
 
     /* Teardown: the object is no longer reachable from any thread, so nothing here
        needs the lock beyond the helper that expects it. */
-    if (v->_clock_armed) { clock_fini(&v->_clock); v->_clock_armed = false; }
     audio_sink_close(&v->_audio);
     decoder_close(&v->_decoder);
 
@@ -202,8 +180,6 @@ bool video_harvest(Video* video)   // [lock]
 
     if (!v->_ready) { ReleaseSRWLockExclusive(&v->_lock); return false; }
 
-    if (v->_playing) clock_start(v);
-
     if (v->_has_audio && !v->_audio_up) {
         if (audio_sink_open(&v->_audio, v->_audio_rate)) {
             v->_audio_up = true;
@@ -239,8 +215,8 @@ bool video_harvest(Video* video)   // [lock]
         }
     }
 
-    /* Every packet of the file is decoded and handed on, and the clock has run
-       out of the file: the run is over. */
+    /* Every packet of the file is decoded and handed on, and the position has
+       run out of the file: the run is over. */
     bool drained = v->_eof && v->_frame_count == 0 &&
                    pcm_waiting_samples(v) == 0 &&
                    (!v->_audio_up || audio_sink_queued_buffers(&v->_audio) == 0) &&
@@ -255,7 +231,6 @@ bool video_harvest(Video* video)   // [lock]
             restart = true;   /* the decoder restarts the run */
         } else {
             v->_playing = false;
-            clock_stop(v);
             if (v->_audio_up) audio_sink_pause(&v->_audio);
         }
     }
@@ -408,10 +383,8 @@ void video_set_playing(Video* video, bool playing)   // [lock]
     if (v->_playing == playing) { ReleaseSRWLockExclusive(&v->_lock); return; }
     v->_playing = playing;
     if (playing) {
-        clock_start(v);
         if (v->_audio_up) audio_sink_resume(&v->_audio);
     } else {
-        clock_stop(v);
         if (v->_audio_up) audio_sink_pause(&v->_audio);
     }
     ReleaseSRWLockExclusive(&v->_lock);
@@ -460,16 +433,6 @@ void video_step_frame(Video* video, int direction)   // [lock]
     video_seek(v, pos + direction * step);
 }
 
-Clock* video_clock(Video* video)   // [lock]
-{
-    Video* v = video;
-    app_assert(v != NULL);
-    AcquireSRWLockShared(&v->_lock);
-    Clock* clock = v->_clock_armed ? &v->_clock : NULL;
-    ReleaseSRWLockShared(&v->_lock);
-    return clock;
-}
-
 void video_set_volume(Video* video, int percent)   // [lock]
 {
     Video* v = video;
@@ -500,6 +463,31 @@ bool test_video_wait_terminal(Video* video, int timeout_ms)   // [lock]
     Video* v = video;
     app_assert(v != NULL);
     return loader_wait_idle(v->_loader, timeout_ms);
+}
+
+/* Blocks until the decoder has filled the lookahead around the current position
+   - or run out of file. false when the timeout passes first. */
+bool test_video_wait_lookahead(Video* video, int timeout_ms)   // [lock]
+{
+    Video* v = video;
+    app_assert(v != NULL);
+    app_assert(timeout_ms >= 0);
+
+    unsigned long long start = GetTickCount64();
+    while (true) {
+        AcquireSRWLockShared(&v->_lock);
+        int64_t horizon = v->_play_ms + v->_ahead_ms;
+        bool filled = v->_eof ||
+                      (v->_video_to_ms >= horizon &&
+                       (!v->_has_audio || v->_audio_to_ms >= horizon));
+        ReleaseSRWLockShared(&v->_lock);
+        if (filled) return true;
+
+        if (GetTickCount64() - start > (unsigned long long)timeout_ms) return false;
+        ResetEvent(v->_frames_ready);
+        wake_decoder(v);
+        WaitForSingleObject(v->_frames_ready, 200);
+    }
 }
 
 /* Blocks until `count` decoded frames are queued. False when the file runs out

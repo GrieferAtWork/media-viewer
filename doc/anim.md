@@ -1,4 +1,4 @@
-# Animation playback (`src/app/anim.c`, `src/app/clock.c`)
+# Animation playback (`src/app/anim.c`)
 
 Each animated item has its own opaque `Anim` (defined entirely in `anim.c`).
 `media.c` hands it the decode stage and the pixel buffer the composite draws.
@@ -9,7 +9,7 @@ thread only takes the delivered frame.
 
 `anim_create(media, stage, display, window, start_playing)` returns an object with
 one reference — the owner's. Callers that keep it across a call use `anim_retain`
-/`anim_release`; the object, its clock and all pixel buffers are freed with the
+/`anim_release`; the object and all pixel buffers are freed with the
 last reference.
 
 | holder | when |
@@ -23,7 +23,7 @@ pointer under the item's private `_anim_lock`, which every write also takes.
 Every `anim_*` entry point asserts its argument; deciding whether an item has one
 is the caller's job.
 
-`anim_retire` is the UI thread's "item gone": deletes the clock and takes the
+`anim_retire` is the UI thread's "item gone": takes the
 displayed buffer into the object. A retired object still lives while a decode is
 in flight; nothing is freed while the pump is writing. Objects are never re-opened.
 
@@ -35,7 +35,8 @@ in flight; nothing is freed while the pump is writing. Objects are never re-open
 | full | `cached_frames[]`, one `Image` per frame | `cached_frames[index]` |
 
 Streamed requires a handler with `next`, `LoaderOptions.stream_frames` on, and
-`LoaderInfo.can_seek`. Otherwise frames are cached one by one as the clock asks.
+`LoaderInfo.can_seek`. Otherwise frames are cached one by one as the pump reaches
+them.
 
 A full load keeps one buffer per frame and closes the decoder once all frames are
 cached. Buffer counts for tests: streamed GIF = 4 (display, pump slot, decoder
@@ -45,23 +46,21 @@ canvas, retained frame 0); streamed animations report 2 (display + decode slot).
 pump learns the real count at `LOAD_END`. `anim_create` sets the seek range when
 the count > 1; each harvest refreshes it.
 
-## Clock
+## Frame timing
 
-Playback owns the item's `Clock` inside the `Anim`: `clock_start` = init + interval
-of the current frame + resume; `clock_stop` = fini + unarmed flag. `anim_clock()`
-is the handle, NULL while nothing plays. UI thread only — the pump sets
-`run_finished`/`playing` and nudges the window; the following harvest stops the
-clock. A paused, finished or absent animation has no clock, so an idle window uses
-0% CPU. Tests drive the tick with `clock_advance(clock, ms)`.
-
-`anim_tick(delta_ms)` adds the delta to the dwell accumulator and wakes the loader
-thread. Nothing is decoded on the UI thread.
+The UI thread owns the timing: `window_loop` (`src/app/window.c`) waits until the
+frame on screen has run out of its hold and only then calls `render_poll`, which
+harvests. `anim_frame_delay_ms(anim)` is the hold time of the frame on screen;
+`anim_tick(anim, delta_ms)` adds elapsed time to the dwell accumulator and wakes the
+loader thread. Nothing is decoded or harvested on the UI thread otherwise, so a
+paused, finished or absent animation costs no CPU. Tests drive the timing with
+`anim_tick(anim, ms)`.
 
 ## Forever-delay frames
 
 A frame with `delay_ms == FRAME_DELAY_FOREVER` (`INT_MAX`, `src/app/loader.h`)
-never advances. `anim_create`/`anim_harvest` clear `playing` for such a frame: no
-clock is created and the pump decodes nothing. `anim_playable()` is false then, so
+never advances. `anim_create`/`anim_harvest` clear `playing` for such a frame: the
+pump decodes nothing. `anim_playable()` is false then, so
 `anim_set_playing(true)` does nothing and Play/Pause is absent from the bar and
 menu. Frame stepping and seeking still work.
 
@@ -79,19 +78,21 @@ on a retired item decodes nothing.
 
 `anim_harvest(anim)` is the UI side: full load points the display at the cached
 `Image`; streamed swaps display buffer with decode slot (no copy). Sets the seek
-thumb and clock interval, bumps the content generation, returns true if the screen
-changed. `media_poll` calls it after applying a stage.
+thumb, bumps the content generation, returns true if the screen
+changed. `media_harvest_frame` calls it at the frame boundary; a repaint applies
+stages only.
 
 `test_anim_wait_quiet(anim, timeout_ms)` blocks on the quiet event until no decode
 is running, nothing is queued and the dwell no longer covers a frame, harvesting
 inside the wait — tests use it instead of sleeping.
+`test_anim_wait_delivered(anim, timeout_ms)` blocks until the pump has a frame in the
+delivery slot and leaves it there: the UI thread still has to harvest it.
 
 ## Looping
 
 `_passes_left = loop_animations ? info.loops : 1`; 0 = forever. `next_frame_index`
 moves to the next frame, wraps while passes remain (decrementing), and returns -1
-on the last pass: the last frame stays on screen, `playing` clears, the clock is
-deleted and the bar button reads "Play". Play clears `run_finished`, restores
+on the last pass: the last frame stays on screen, `playing` clears, and the bar button reads "Play". Play clears `run_finished`, restores
 `_passes_left` and queues frame 0. `anim_step` wraps regardless of loop config.
 
 ## Frame offset
@@ -102,10 +103,11 @@ frame's delay.
 
 ## Tests
 
-`src/app/tests/test_phase8_play.c`: frame counts, manual clock advances and matching
-pixels, pause deleting the clock, finite loops, Play restarting, streamed vs. full
+`src/app/tests/test_phase8_play.c`: frame counts, frame-boundary ticks and matching
+pixels, pause stopping the frames, finite loops, Play restarting, streamed vs. full
 residency, playback before the file is fully read, seek thumb → frame index,
 transparent pixels over the media background, autoplay off, animated-vs-still,
 Play/Pause and seek only for animated media, non-seekable handles caching frames on
-demand. `src/app/tests/test_phase8_ico.c`: forever delay — no clock, no Play/Pause,
+demand, a repaint taking no frame. `src/app/tests/test_phase8_ico.c`: forever delay —
+no play state, no Play/Pause,
 stepping/seeking across entries.

@@ -64,10 +64,10 @@ struct Video {
     char*         _error;          /* [0..1] [owned] [lock(_lock)] why there is no playback */
     int           _width, _height; /* [lock(_lock)] [valid_if(_ready)] source frame size  */
     int           _duration_ms;    /* [lock(_lock)] length of the file, 0 when unknown    */
-    int           _frame_delay_ms; /* [lock(_lock)] clock tick spacing: frame interval, rounded down */
+    int           _frame_delay_ms; /* [lock(_lock)] frame interval, rounded down */
     bool          _has_audio;      /* [lock(_lock)] an audio stream is decoded            */
     int           _audio_rate;     /* [lock(_lock)] [valid_if(_has_audio)] its sample rate */
-    bool          _playing;        /* [lock(_lock)] the clock is running                  */
+    bool          _playing;        /* [lock(_lock)] the position advances with time       */
     bool          _eof;            /* [lock(_lock)] the container is exhausted            */
     int64_t       _play_ms;        /* [lock(_lock)] playback position inside the file     */
 
@@ -92,9 +92,6 @@ struct Video {
     AudioSink     _audio;          /* [lock(_lock)] [owned] the PCM sink: live while _audio_up */
     bool          _audio_up;       /* [lock(_lock)] the sink is in place                  */
     int           _volume;         /* [lock(_lock)] 0..100 percent                        */
-
-    Clock         _clock;          /* [lock(_lock)] [owned] [valid_if(_clock_armed)] the playback clock */
-    bool          _clock_armed;    /* [lock(_lock)] the clock instance exists             */
 };
 
 /* The buffers the decoder fills. Each of these is called with Video._lock held. */

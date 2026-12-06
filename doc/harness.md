@@ -64,7 +64,7 @@ application code writes them.
 | `test_frame.c` | captured frame: `test_frame_capture()`, `test_frame_px()`, `test_frame_free()` |
 | `test_phase*.c` | one file per phase, named after the subsystem it covers (config, window/bar, media type, decoders, decode interface, async loading, zoom/scale, bar/input/menu/icons/bindings, GIF/APNG/ICO, SVG, view-order, text pane/split, watch/reference/trash/reload) |
 | `fixtures*.c` | seed-derived media writers: text in every encoding, GIF, APNG, SVG, icons (`doc/media-fixtures.md`) |
-| `mediatype.c`, `vieworder.c`, `vieworder_explorer.c`, `stream.c`, `anim.c`, `loader.c/.h`, `image.c`, `dec_*.c`, `media.c`, `media_overlay.c`, `media_paint.c`, `media_refine.c`, `split.c`, `textview.c`, `transform.c`, `scale.c`, `config.c`, `util.c`, `window.c`, `render.c`, `ui_bar.c`, `ui_menu.c`, `ui_about.c`, `icons.c`, `input.c`, `reference.c`, `trash.c`, `watch.c`, `clock.c`, `stubs.c` | application subsystems — each documented in `doc/` (see the index) |
+| `mediatype.c`, `vieworder.c`, `vieworder_explorer.c`, `stream.c`, `anim.c`, `loader.c/.h`, `image.c`, `dec_*.c`, `media.c`, `media_overlay.c`, `media_paint.c`, `media_refine.c`, `split.c`, `textview.c`, `transform.c`, `scale.c`, `config.c`, `util.c`, `window.c`, `render.c`, `ui_bar.c`, `ui_menu.c`, `ui_about.c`, `icons.c`, `input.c`, `reference.c`, `trash.c`, `watch.c`, `stubs.c` | application subsystems — each documented in `doc/` (see the index) |
 
 Artifacts: `build\selftest\` (fixtures in `build\selftest\media\`, failure dumps as
 `fail-<ID>.png`).
@@ -198,17 +198,15 @@ Every setter validates its input; a setter plus `ui_invalidate()` changes the ne
 capture (`doc/config.md`). Self-test mode uses `build\selftest\config.ini`, never a real
 `media-viewer.ini`.
 
-## Media clock
+## Frame pacing
 
-`clock_init(clock, owner_window, tick, ctx)` prepares a caller-supplied `Clock` and
-remembers the window its timer is armed on; the other calls take the clock first:
-`clock_set_interval`, `clock_resume`, `clock_advance`, `clock_pause`, `clock_fini`.
-Any number of clocks can run at once; animation playback owns the clock of the item on
-screen (`anim_clock()`, NULL while nothing plays). Members are private to `clock.c`.
-`test_clock_exists`, `test_clock_interval_ms` and `test_clock_now_ms` observe it. In the
-GUI `clock_resume` arms a `SetTimer` on the owning window with the clock's address as its
-timer id, and its callback feeds `clock_advance` the elapsed time; in the self-test no
-timer is armed and tests advance the clock by hand.
+`window_loop(window)` (`src/app/window.c`) is the UI thread's message loop. With no
+playing media it pumps messages with `GetMessageW`. With playing media it waits on
+`MsgWaitForMultipleObjects(0, NULL, FALSE, ms, QS_ALLINPUT)` until the frame on screen has
+run out of its hold (`QueryPerformanceCounter` timing), dispatches whatever messages
+arrived meanwhile, and only then calls `render_poll` to take the next frame. Tests
+advance playback by calling `anim_tick`/`video_tick` with an explicit number of
+milliseconds.
 
 ## Threads
 

@@ -18,7 +18,8 @@ doc/index.md.
   round: a pending `_seek_ms` first, otherwise packets until both buffers reach the
   horizon. The worker publishes one stage - geometry, or the reason the file cannot be
   decoded - and then stays alive as the playback pump.
-- **UI thread.** Sends commands (seek, play/pause, volume) and harvests what the decoder
+- **UI thread.** Sends commands (seek, play/pause, volume), feeds elapsed time to
+  `video_tick` at each frame boundary and harvests what the decoder
   produced: `video_harvest` moves frames to the screen and PCM to the sink.
 
 Nothing is pre-loaded: the file is walked packet by packet, so only the lookahead is
@@ -30,10 +31,10 @@ ever in memory.
 buffers are kept. `_video_to_ms` and `_audio_to_ms` are the display times of the last
 frame and the last audio frame the decoder read; it keeps reading packets until both
 reach `_play_ms + _ahead_ms` (or a seek is pending, or the container is exhausted). The
-buffers themselves grow as needed - the horizon is the only limit. A command or a clock
-tick wakes the worker through `loader_wake()` and nudges the window with `WM_APP`
-(`LOADER_NUDGE_FRAME`) so the composite runs. With nothing to do the worker blocks on
-`_queue_event`: an idle video costs no CPU.
+buffers themselves grow as needed - the horizon is the only limit. A command or a frame
+tick wakes the worker through `loader_wake()`. A published stage posts a `WM_APP`
+nudge (`doc/loaderthread.md`); a frame boundary does not. With nothing to do the worker
+blocks on `_queue_event`: an idle video costs no CPU.
 
 ## Decoders
 
@@ -75,15 +76,17 @@ buffers are in flight, `AUDIO_CHUNK_SAMPLES` (2048) samples each. In self-test m
 (`stubs_active()`) the sink counts samples instead of playing them. The sink is opened on
 the first harvest that needs it; without an audio device the video plays silently.
 
-## Clock, seeking and the end of a run
+## Playback position, seeking and the end of a run
 
-`_clock` exists only while playing - a paused or static video has no clock at all, hence
-no CPU use. Its tick adds `delta_ms` to `_play_ms`, clamped to `_duration_ms`, wakes the
-decoder and invalidates the render. The tick spacing is `_frame_delay_ms`, the frame
-interval rounded **down** (`av_guess_frame_rate`, else `r_frame_rate`, else 40 ms): a
+`_play_ms` is the position the frames are timed against. `window_loop`
+(`src/app/window.c`) adds the time that passed at each frame boundary through
+`video_tick(video, delta_ms)`, clamped to `_duration_ms`, and wakes the decoder;
+harvesting happens only at that boundary. A paused or static video is never ticked,
+hence no CPU use. The boundary spacing is `video_frame_delay_ms()`, the frame interval
+rounded **down** (`av_guess_frame_rate`, else `r_frame_rate`, else 40 ms): a
 spacing rounded up falls after the next frame's stamp and that frame is overtaken, so
-60 fps ticks every 16 ms. Autoplay arms the clock before the container is read, so
-`video_harvest` re-arms it with the interval the decoder published.
+60 fps boundaries land every 16 ms. The position stays 0 until the decoder publishes
+geometry, so nothing is skipped while the container opens.
 
 `video_seek` clamps to the duration, clears both buffers, flushes the sink and wakes the
 decoder with the target. The decoder seeks the container backwards, which rewinds to the
@@ -96,13 +99,13 @@ one frame delay.
 
 `video_harvest` calls the run drained when the container is exhausted, no frames are
 queued, no PCM waits, the sink has no buffers left and `_play_ms` has reached
-`_duration_ms`. Then `loop-videos` seeks to 0, otherwise playback stops: clock deleted,
+`_duration_ms`. Then `loop-videos` seeks to 0, otherwise playback stops:
 sink paused, `_playing` false.
 
 ## Ownership and shutdown
 
 The loader thread owns the `Video`: it makes it, and `loader_thread_fini` joins the
-worker and only then calls `video_destroy` - clock, sink, FFmpeg contexts, frame ring,
+worker and only then calls `video_destroy` - sink, FFmpeg contexts, frame ring,
 PCM buffer, error text. `media_destroy` clears the item first, dropping its view of the
 frame while the playback object still owns the buffer; `media_video(media)` hands out the
 object, `media_clear` never frees its pixels. A video whose container will not open keeps

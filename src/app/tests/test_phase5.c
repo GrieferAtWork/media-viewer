@@ -22,7 +22,7 @@
 #include "../util.h"
 
 /* Phase 5 - decoding happens on the loader thread. Nothing here sleeps or reads
-   the clock: a test waits for the loader's own state (preview handed over,
+   wall-clock time: a test waits for the loader's own state (preview handed over,
    overlay armed, decode terminal, loader idle) and reads the screen at that
    instant. The fixtures chosen for the "still running" assertions - the 48 MB
    PPM and the 4 MP JPEG - take far longer than a composite pass, so the state a

@@ -5,7 +5,7 @@
 
 /* --------------------------------------------------------------------------
    Phase 8 (animated media) is tested from four files: test_phase8_play.c the
-   playback of an animation - frame count, manual clock, pause, looping,
+   playback of an animation - frame count, frame boundaries, pause, looping,
    streamed residency, the seek bar, transparency, autoplay and the controls
    only animated media gets; test_phase8_gif.c GIF parsing through the loader
    interface; test_phase8_apng.c APNG parsing through the same interface; and

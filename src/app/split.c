@@ -268,8 +268,8 @@ void split_reset_buffers(MediaSplit* split)
         if (sides[i]) { media_scene_reset(sides[i]); media_background_reset(sides[i]); }
 }
 
-/* Re-read the unit and harvest the decodes of every media object the pipeline
-   holds: its own sides and the backdrops still painting a pane. */
+/* Re-read the unit and apply the stages the loaders published: the sides of the
+   unit and the backdrops still painting a pane. */
 bool split_poll(MediaSplit* split)
 {
     app_assert(split != NULL);
@@ -281,6 +281,19 @@ bool split_poll(MediaSplit* split)
         if (sides[i] && media_poll(sides[i])) harvested = true;
 
     return harvested;
+}
+
+/* The frame each playing side produced since the last pass lands on the screen. */
+bool split_harvest_frames(MediaSplit* split)
+{
+    app_assert(split != NULL);
+
+    Media* sides[4] = { split->_a, split->_b, split->_prev_a, split->_prev_b };
+    bool changed = false;
+    for (int i = 0; i < 4; ++i)
+        if (sides[i] && media_harvest_frame(sides[i])) changed = true;
+
+    return changed;
 }
 
 /* The unit exists as soon as both of its sides have a media object. */

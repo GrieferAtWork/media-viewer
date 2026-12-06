@@ -81,7 +81,11 @@ there is no handle (`doc/watch.md`).
 |---|---|
 | `media_create(window, path)` / `media_destroy(media)` | the item for one file, decode starting at once / clear the item, stop its loader thread and release everything. The loader thread probes the file itself (`doc/mediatype.md`): a `KIND_VIDEO` is played by that thread (`doc/video.md`), every other kind is decoded by a handler |
 | `test_media_create(window, path)` | the same item, with the decode waited for |
-| `media_poll(media)` | harvest published stages and delivered animation frames during the composite pass; for a video it harvests frames and PCM; true when the item changed |
+| `media_poll(media)` | apply one stage the loader thread published; true when one was applied |
+| `media_harvest_frame(media)` | take the frame the item's playback produced: a video harvests its frame ring and PCM, an animation its delivery slot; true when the screen's frame changed |
+| `media_playing(media)` | true while the item's frames advance with time |
+| `media_frame_delay_ms(media)` | how long the frame on screen is held, in ms |
+| `media_tick(media, ms)` | hand `ms` of elapsed time to the item's playback |
 | `test_media_wait_loaded(media, ms)` | block until the decode is loaded, failed or abandoned |
 | `test_media_loading(media)` | true while the decode is pending or in flight |
 | `test_media_clear(media)` | retire the item: pixels, error, vector context, pane. The frame a video shows belongs to the playback object its loader thread runs, so clearing the item only drops the view of it (`media_clear`, static to `media.c`, is what `media_destroy` and the stage harvest call) |

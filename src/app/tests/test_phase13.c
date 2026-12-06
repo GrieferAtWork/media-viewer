@@ -14,7 +14,6 @@
 #include "../media.h"
 #include "../video.h"
 #include "../ffmpeg.h"
-#include "../clock.h"
 #include "../image.h"
 #include "../ui_bar.h"
 #include "../config.h"
@@ -32,12 +31,15 @@
 
 static const int kVideoW      = 32;
 static const int kVideoH      = 24;
-enum { kVideoFrames = 10, kFrameMs = 100, kVideoMs = 10 * 100, kAudioRate = 48000 };
+enum { kVideoFrames = 10, kFrameMs = 100, kVideoMs = 10 * 100, kAudioRate = 48000,
+       kAudioBlockMs = 50 };
 
 /* A UI pass: poll, composite and repaint, so the screen is current. */
 static void video_settle(Window* win)
 {
-    ui_invalidate(window_render(win));
+    Render* r = window_render(win);
+    render_poll(r);              /* the frame boundary: take what is due */
+    ui_invalidate(r);
     test_input_pump(win);
 }
 
@@ -88,16 +90,18 @@ static void expect_flat_frame(Window* win, int frame, const char* what)
     test_frame_free(f);
 }
 
-/* Advance the manual clock one frame and let the UI catch up. */
+/* Advance playback by one frame and let the UI catch up. The wait makes the
+   decoder's buffers deterministic: they hold exactly the lookahead. */
 static void advance_one_frame(Video* video, Window* win)
 {
-    Clock* clock = video_clock(video);
-    expect(clock != NULL, "the playing video has no clock");
-    if (clock) clock_advance(clock, kFrameMs);
+    expect(video_playing(video), "the playing video is not playing");
+    video_tick(video, kFrameMs);
+    expect(test_video_wait_lookahead(video, 900), "the decoder fell behind at position %d ms",
+           video_position_ms(video));
     video_settle(win);
 }
 
-/* Advance the manual clock frame by frame until the run ends. */
+/* Advance playback frame by frame until the run ends. */
 static void play_to_end(Video* video, Window* win)
 {
     for (int step = 0; step < 40 && video_playing(video); ++step) advance_one_frame(video, win);
@@ -153,7 +157,7 @@ static void t13_2_frame_pixels(Window* win)
 
     for (int frame = 1; frame < kVideoFrames; ++frame) {
         advance_one_frame(video, win);
-        expect_flat_frame(win, frame, "the frame the clock reached");
+        expect_flat_frame(win, frame, "the frame the position reached");
     }
 }
 
@@ -262,7 +266,6 @@ static void t13_5_loop_video(Window* win)
     if (!video) return;
 
     for (int frame = 0; frame < kVideoFrames; ++frame) advance_one_frame(video, win);
-    video_settle(win);
 
     expect(video_playing(video), "the video stopped at the end although looping is on");
     expect(video_position_ms(video) == 0, "after the loop the position is %d ms",
@@ -277,10 +280,8 @@ static void t13_5_loop_video(Window* win)
     if (!video) return;
 
     for (int frame = 0; frame < kVideoFrames; ++frame) advance_one_frame(video, win);
-    video_settle(win);
 
     expect(!video_playing(video), "the video keeps playing past the end without looping");
-    expect(video_clock(video) == NULL, "the finished video still has a clock");
     expect(video_position_ms(video) == kVideoMs, "the position at the end is %d ms",
            video_position_ms(video));
     expect_flat_frame(win, kVideoFrames - 1, "the last frame of the file");
@@ -301,8 +302,9 @@ static void t13_6_streaming_bound(Window* win)
 
     /* Never more than the lookahead plus the frame on screen. */
     int frame_bound = ahead / delay + 2;
-    /* Never more than the lookahead plus one audio block. */
-    int pcm_bound   = (ahead * kAudioRate / 1000) * 2 + 2048;
+    /* Never more than the lookahead plus one audio packet: the decoder fills
+       whole packets. */
+    int pcm_bound   = ((ahead + kAudioBlockMs) * kAudioRate / 1000) * 2;
 
     int peak_frames = 0, peak_pcm = 0;
     for (int frame = 0; frame < 120; ++frame) {
@@ -319,7 +321,7 @@ static void t13_6_streaming_bound(Window* win)
                pcm, video_position_ms(video), pcm_bound);
     }
 
-    expect(video_position_ms(video) == 12000, "the clock only reached %d ms of the 60 s file",
+    expect(video_position_ms(video) == 12000, "playback only reached %d ms of the 60 s file",
            video_position_ms(video));
     expect(!video_eof(video), "the whole 60 second fixture was read into memory");
     expect(test_video_decoded_ms(video) <= 12000 + ahead + delay,
@@ -379,25 +381,25 @@ static void t13_8_video_without_audio(Window* win)
            video_frame_delay_ms(video));
 }
 
-/* ---------------------------------------------- T13.9 a paused video has no clock */
+/* ---------------------------------------------- T13.9 pause stops the frames */
 
-static void t13_9_clock_deleted_on_pause(Window* win)
+static void t13_9_pause_stops_playback(Window* win)
 {
     Video* video = video_scene(win, "video_noaudio.mkv");
     if (!video) return;
 
-    expect(video_clock(video) != NULL, "autoplay created no clock");
+    expect(video_playing(video), "autoplay did not start playback");
 
     video_set_playing(video, false);
     expect(!video_playing(video), "pause did not stop playback");
-    expect(video_clock(video) == NULL, "pause left the clock in place");
+    expect(!video_playing(video), "pause left playback running");
 
     video_set_playing(video, true);
-    expect(video_clock(video) != NULL, "resume did not rebuild the clock");
-    expect(test_clock_interval_ms(video_clock(video)) == kFrameMs,
-           "the clock ticks every %d ms", test_clock_interval_ms(video_clock(video)));
+    expect(video_playing(video), "resume did not restart playback");
+    expect(video_frame_delay_ms(video) == kFrameMs,
+           "a frame of this file is held %d ms", video_frame_delay_ms(video));
 
-    /* A still image never has a playback object, and therefore no clock. */
+    /* A still image never has a playback object, and therefore never plays. */
     char* path = fixture_path("seed8.png");
     test_render_load(window_render(win), path);
     free(path);
@@ -611,7 +613,7 @@ const Test phase13_video_tests[] = {
     INTEGRATION_TEST("T13.6",  "the decode buffers stay within the lookahead", t13_6_streaming_bound),
     INTEGRATION_TEST("T13.7",  "an undecodable stream reports FFmpeg's error", t13_7_unsupported_codec),
     INTEGRATION_TEST("T13.8",  "a video without audio takes no audio path",   t13_8_video_without_audio),
-    INTEGRATION_TEST("T13.9",  "pausing deletes the clock",                   t13_9_clock_deleted_on_pause),
+    INTEGRATION_TEST("T13.9",  "pausing stops the frames",                    t13_9_pause_stops_playback),
     INTEGRATION_TEST("T13.10", "volume exists only with audio",               t13_10_volume_only_with_audio),
     INTEGRATION_TEST("T13.11", "the area background follows the view, not the frames", t13_11_area_background_tracks_view),
     INTEGRATION_TEST("T13.12", "a video panned above the top edge scales only its visible rows", t13_12_pan_above_top_edge),

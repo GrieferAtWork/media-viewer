@@ -68,9 +68,13 @@ Media* split_shown_b(const MediaSplit* split);
    side by side, side A's when the entry is a text file on its own. */
 Media* split_shown_pane(const MediaSplit* split);
 
-/* Re-read the unit and harvest every decode the pipeline holds. true when
-   something changed what is on screen. */
+/* Re-read the unit and apply the decode stages the pipeline's loaders published.
+   true when one of them changed what is on screen. */
 bool split_poll(MediaSplit* split);
+
+/* Take the frame each playing side of the pipeline produced since the last pass.
+   true when one of them changed what is on screen. */
+bool split_harvest_frames(MediaSplit* split);
 
 /* true when the unit is shown side by side: both sides exist and side B has no
    error of its own. */

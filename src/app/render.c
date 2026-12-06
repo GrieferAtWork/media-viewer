@@ -52,9 +52,20 @@ TextView* render_textview(Render* r)
     return item ? media_textview(item) : NULL;
 }
 
-/* The unit under the cursor can appear at any pass: the view order fills in
-   lazily, so a pair only becomes a unit once both of its entries are in it. */
-bool render_poll(Render* r) { return split_poll(&r->_pipeline); }
+/* Everything due since the last pass: the stages the loaders published and the
+   frame each playing item produced. The UI thread's frame boundary calls this;
+   nothing else takes a frame. */
+bool render_poll(Render* r)
+{
+    bool stages = split_poll(&r->_pipeline);
+    bool frames = split_harvest_frames(&r->_pipeline);
+    return stages || frames;
+}
+
+/* Only the published stages: a media finished decoding, or the "Loading..."
+   overlay appeared or went away. A repaint for one of those reasons never takes
+   a frame out of the playback queue. */
+bool render_apply_stages(Render* r) { return split_poll(&r->_pipeline); }
 
 /* Put the view-order entry `path` on the pipeline: the media objects of its unit
    decode on their own loader threads, and the sides of the unit it replaces keep
@@ -271,8 +282,9 @@ void render_stage(Render* r)
 
     /* Decodes that finished since the last composite become the items on screen
        here. Only this thread composites, so the stages are taken on the thread
-       that owns the window. */
-    render_poll(r); /* FIXME! WRONG! Loading the next frame is the CLOCK'S job -- NOT the renderer's! */
+       that owns the window. A playing item's frames are not taken here: those
+       arrive at the frame boundary in window_loop. */
+    render_apply_stages(r);
 
     const Config* c = config();
     int w = r->_viewport_width, h = r->_viewport_height;

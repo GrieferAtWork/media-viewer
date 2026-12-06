@@ -118,14 +118,9 @@ int main(void)
 
     ui_invalidate(window_render(win));
 
-    MSG msg;
-    while (GetMessageW(&msg, NULL, 0, 0)) {
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
-        /* A downsample interrupted by that input carries on from where it
-           stopped: the exact picture arrives as soon as the queue is empty. */
-        render_refine(window_render(win));
-    }
+    /* The UI thread's loop: message pump plus the frame timing of whatever is
+       playing. */
+    window_loop(win);
 
     /* Written only when something actually changed. */
     config_save();

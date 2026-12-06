@@ -546,7 +546,7 @@ static int decode_media(const char* path, MediaProbe* probe, MediaStage* out,
    A video file has no format handler: FFmpeg reads the container and this worker
    is the decoder. It opens the file, fills the frame and PCM buffers to the
    configured lookahead, and then waits for the UI thread to wake it with a
-   command or a clock tick. doc/video.md. */
+   command or a frame tick. doc/video.md. */
 static void video_loader_body(LoaderThread* loader, MediaProbe* probe)
 {
     MediaFormat format = probe->format;
@@ -584,7 +584,7 @@ static void video_loader_body(LoaderThread* loader, MediaProbe* probe)
     nudge_ui(loader, opened ? LOADER_NUDGE_STAGE : LOADER_NUDGE_OVERLAY);
 
     while (!loader->_stop_requested) {
-        WaitForSingleObject(loader->_queue_event, INFINITE);   /* a command, or a clock tick */
+        WaitForSingleObject(loader->_queue_event, INFINITE);   /* a command, or a frame tick */
         if (loader->_stop_requested) break;
         if (opened) video_work(video);
     }
@@ -736,8 +736,6 @@ void loader_wake(LoaderThread* loader)                                         /
     ReleaseSRWLockExclusive(&loader->_lock);
     if (up && loader->_queue_event) SetEvent(loader->_queue_event);
 }
-
-void loader_nudge_frames(LoaderThread* loader) { nudge_ui(loader, LOADER_NUDGE_FRAME); }
 
 void loader_abandon(LoaderThread* loader)                                     // [lock]
 {

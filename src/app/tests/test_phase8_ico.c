@@ -11,7 +11,6 @@
 #include <commctrl.h>
 
 #include "../anim.h"
-#include "../clock.h"
 #include "../image.h"
 #include "../input.h"
 #include "../loader.h"
@@ -626,7 +625,7 @@ static void t8_75_a_multi_resolution_icon_never_plays(Window* win)
     expect(test_anim_frame_count(media_anim(render_media(window_render(win)))) == 3, "playback counts %d frames", test_anim_frame_count(media_anim(render_media(window_render(win)))));
 
     expect(!anim_playing(media_anim(render_media(window_render(win)))), "an icon opened playing");
-    expect(!test_clock_exists(anim_clock(media_anim(render_media(window_render(win))))), "an icon that cannot play created a clock");
+    expect(!anim_playing(media_anim(render_media(window_render(win)))), "an icon that cannot play is playing");
     expect(test_anim_frame_delay(media_anim(render_media(window_render(win)))) == FRAME_DELAY_FOREVER,
            "the frame on screen is held %d ms", test_anim_frame_delay(media_anim(render_media(window_render(win)))));
 
@@ -639,11 +638,11 @@ static void t8_75_a_multi_resolution_icon_never_plays(Window* win)
     expect(icon_menu_index(win, CMD_NEXT_FRAME) >= 0, "the menu has no Next frame entry for an icon");
     expect(icon_menu_index(win, CMD_PREV_FRAME) >= 0, "the menu has no Previous frame entry for an icon");
 
-    /* Play/pause does nothing: no clock appears, the frame stays put. */
+    /* Play/pause does nothing: playback never starts, the frame stays put. */
     test_press(win, CMD_PLAY_PAUSE, 3);
     test_input_pump(win);
     expect(!anim_playing(media_anim(render_media(window_render(win)))), "Play/Pause started an icon");
-    expect(!test_clock_exists(anim_clock(media_anim(render_media(window_render(win))))), "Play created a clock for an icon");
+    expect(!anim_playing(media_anim(render_media(window_render(win)))), "Play started playback for an icon");
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 0, "Play/Pause moved the icon to frame %d",
            test_anim_frame_index(media_anim(render_media(window_render(win)))));
 
@@ -664,8 +663,8 @@ static void t8_75_a_multi_resolution_icon_never_plays(Window* win)
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 0, "Previous frame went to frame %d",
            test_anim_frame_index(media_anim(render_media(window_render(win)))));
 
-    /* Stepping frames leaves the media paused and clock-less. */
-    expect(!anim_playing(media_anim(render_media(window_render(win)))) && !test_clock_exists(anim_clock(media_anim(render_media(window_render(win))))), "stepping frames started playback");
+    /* Stepping frames leaves the media paused. */
+    expect(!anim_playing(media_anim(render_media(window_render(win)))) && !anim_playing(media_anim(render_media(window_render(win)))), "stepping frames started playback");
 
     test_close_scene(win, f);
 }
@@ -696,8 +695,9 @@ static void t8_76_seek_bar_spans_the_entries(Window* win)
                pick[i], test_anim_frame_index(media_anim(render_media(window_render(win)))));
         expect(test_ui_bar_seek_position(window_bar(win)) == pick[i], "the bar reports position %d",
                test_ui_bar_seek_position(window_bar(win)));
-        expect(!anim_playing(media_anim(render_media(window_render(win)))) && !test_clock_exists(anim_clock(media_anim(render_media(window_render(win))))), "the thumb started playback");
+        expect(!anim_playing(media_anim(render_media(window_render(win)))) && !anim_playing(media_anim(render_media(window_render(win)))), "the thumb started playback");
 
+        render_poll(window_render(win));   /* the entry the thumb picked lands */
         ui_invalidate(window_render(win));
         Frame* g = test_frame_capture(win, window_render(win));
         if (previous) {
@@ -715,7 +715,7 @@ static void t8_76_seek_bar_spans_the_entries(Window* win)
     PostMessageW(window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_ENDTRACK, 1), (LPARAM)bar);
     test_input_pump(win);
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 1, "the drag left frame %d on screen", test_anim_frame_index(media_anim(render_media(window_render(win)))));
-    expect(!anim_playing(media_anim(render_media(window_render(win)))) && !test_clock_exists(anim_clock(media_anim(render_media(window_render(win))))), "the drag released a play state");
+    expect(!anim_playing(media_anim(render_media(window_render(win)))) && !anim_playing(media_anim(render_media(window_render(win)))), "the drag released a play state");
 
     test_close_scene(win, f);
 }

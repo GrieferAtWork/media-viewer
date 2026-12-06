@@ -2,7 +2,6 @@
 
 #include "anim.h"
 
-#include "clock.h"
 #include "config.h"
 #include "image.h"
 #include "loader.h"
@@ -38,7 +37,7 @@ struct Anim {
     int           _requested_frame;    /* [lock(_lock)] -1: nothing asked for              */
     int           _delivered_frame;    /* [lock(_lock)] -1: nothing waiting for the harvest */
     int           _delivered_delay_ms; /* [lock(_lock)] delay of that delivered frame      */
-    bool          _playing;            /* [lock(_lock)] the clock is running               */
+    bool          _playing;            /* [lock(_lock)] frames advance with time             */
     bool          _run_finished;       /* [lock(_lock)] a finite run reached its last frame */
 
     Image*        _display;            /* [0..1] [valid_if(!_retired)] [lock(_lock)] the screen */
@@ -51,8 +50,6 @@ struct Anim {
     int           _cache_capacity;     /* [lock(_lock)] slots allocated in the cache       */
     int           _cache_filled;       /* [lock(_lock)] frames resident in the cache       */
 
-    Clock         _clock;              /* [valid_if(_clock_is_armed)] [owned] the playback clock */
-    bool          _clock_is_armed;     /* [lock(_lock)] the clock has been prepared        */
     HANDLE        _quiet_event;        /* [0..1] [owned] manual-reset: set when the pump is idle */
 };
 
@@ -86,32 +83,6 @@ static int passes_of(int loops)
 {
     if (!config()->loop_animations) return 1;
     return loops > 0 ? loops : 0;
-}
-
-/* The clock ticks on the UI thread and hands its delta to the accumulator: the
-   pump does the decoding. */
-static void anim_clock_tick(void* ctx, int delta_ms)
-{
-    anim_tick((Anim*)ctx, delta_ms);
-}
-
-static void clock_start(Anim* anim)
-{
-    if (!anim->_clock_is_armed) {
-        clock_init(&anim->_clock, anim->_owner_window, anim_clock_tick, anim);
-        anim->_clock_is_armed = true;
-    }
-    clock_set_interval(&anim->_clock, frame_delay(anim, anim->_current_frame));
-    clock_resume(&anim->_clock);
-}
-
-/* The clock is finished where it is: deleting it is the UI thread's job, and
-   this runs on the UI thread. */
-static void clock_stop(Anim* anim)
-{
-    if (!anim->_clock_is_armed) return;
-    clock_fini(&anim->_clock);
-    anim->_clock_is_armed = false;
 }
 
 /* The last reference: nothing else can reach the object, so every buffer it
@@ -252,8 +223,6 @@ void anim_pump(Anim* anim)
                 anim->_run_finished = true;
                 SetEvent(anim->_quiet_event);
                 ReleaseSRWLockExclusive(&anim->_lock);
-                /* The clock belongs to the UI thread: the nudge below deletes it. */
-                loader_nudge_frames(media_loader(anim->_media));
                 return;
             }
         }
@@ -293,7 +262,6 @@ void anim_pump(Anim* anim)
                 anim->_run_finished = true;
                 SetEvent(anim->_quiet_event);
                 ReleaseSRWLockExclusive(&anim->_lock);
-                loader_nudge_frames(media_loader(anim->_media));
                 return;
             }
             anim->_requested_frame = wrap;
@@ -306,7 +274,6 @@ void anim_pump(Anim* anim)
             anim->_run_finished = true;
             SetEvent(anim->_quiet_event);
             ReleaseSRWLockExclusive(&anim->_lock);
-            loader_nudge_frames(media_loader(anim->_media));
             return;
         }
 
@@ -322,8 +289,6 @@ void anim_pump(Anim* anim)
         anim->_delivered_frame  = target;
         anim->_current_delay_ms = anim->_delivered_delay_ms;
         ReleaseSRWLockExclusive(&anim->_lock);
-
-        loader_nudge_frames(media_loader(anim->_media));
     }
 }
 
@@ -336,14 +301,8 @@ static bool harvest_locked(Anim* anim)
     if (!anim->_display) return false;
 
     int  index, delay, count;
-    bool ended = anim->_run_finished;
 
-    if (anim->_delivered_frame < 0) {
-        /* A run that ended has no frame to deliver: its clock goes here, on the
-           UI thread, and nowhere else. */
-        if (ended) clock_stop(anim);
-        return false;
-    }
+    if (anim->_delivered_frame < 0) return false;
 
     index  = anim->_delivered_frame;
     delay  = anim->_delivered_delay_ms;
@@ -370,8 +329,6 @@ static bool harvest_locked(Anim* anim)
     if (count > 1)
         ui_bar_set_seek_range(window_bar(anim->_owner_window), 0, count - 1);
     ui_bar_set_seek(window_bar(anim->_owner_window), index);
-    if (anim->_clock_is_armed) clock_set_interval(&anim->_clock, delay);
-    if (ended) clock_stop(anim);
     media_frame_changed(anim->_media);
     return true;
 }
@@ -457,7 +414,6 @@ Anim* anim_create(struct Media* media, MediaStage* stage, Image* display,
     if (anim->_current_delay_ms >= FRAME_DELAY_FOREVER) anim->_playing = false;
 
     if (anim->_quiet_event) ResetEvent(anim->_quiet_event);
-    if (anim->_playing) clock_start(anim);
 
     /* The seek bar knows the frame count from the moment the animation exists,
        not only once the pump has produced a frame. */
@@ -468,15 +424,14 @@ Anim* anim_create(struct Media* media, MediaStage* stage, Image* display,
     return anim;
 }
 
-/* The UI thread: the item leaves the screen. The clock stops and the buffer the
-   screen showed moves into the object, which frees it with its last reference. */
+/* The UI thread: the item leaves the screen. The buffer the screen showed
+   belongs to the object until it is freed. */
 void anim_retire(Anim* anim)   // [lock]
 {
     app_assert(anim != NULL);
 
     AcquireSRWLockExclusive(&anim->_lock);
     if (!anim->_retired) {
-        clock_stop(anim);
         if (anim->_display) {
             /* A cached run views a buffer of the cache; a streamed run owns the
                screen buffer itself. */
@@ -532,13 +487,14 @@ bool anim_playing(Anim* anim)   // [lock]
     return playing;
 }
 
-Clock* anim_clock(Anim* anim)   // [lock]
+/* How long the frame on screen is held: ms until the pump moves to the next one. */
+int anim_frame_delay_ms(Anim* anim)   // [lock]
 {
     app_assert(anim != NULL);
     AcquireSRWLockExclusive(&anim->_lock);
-    Clock* clock = anim->_clock_is_armed ? &anim->_clock : NULL;
+    int delay = anim->_retired ? 0 : frame_delay(anim, anim->_current_frame);
     ReleaseSRWLockExclusive(&anim->_lock);
-    return clock;
+    return delay;
 }
 
 bool anim_playable(Anim* anim)   // [lock]
@@ -580,8 +536,6 @@ void anim_set_playing(Anim* anim, bool playing)   // [lock]
         anim->_requested_frame = -1;
         anim->_dwell_ms        = 0;
     }
-    if (playing) clock_start(anim);
-    else         clock_stop(anim);
     ReleaseSRWLockExclusive(&anim->_lock);
 
     loader_wake(media_loader(anim->_media));
@@ -596,7 +550,8 @@ void anim_toggle(Anim* anim)   // [lock]
     anim_set_playing(anim, !playing);
 }
 
-/* One clock tick: the accumulator advances and the pump is woken. */
+/* Time the UI thread watched pass: the accumulator advances and the pump is
+   woken to decode what that time asks for. */
 void anim_tick(Anim* anim, int delta_ms)   // [lock]
 {
     app_assert(anim != NULL);
@@ -667,7 +622,7 @@ int anim_frame_offset_ms(Anim* anim)   // [lock]
 }
 
 #ifndef WITHOUT_TESTS
-/* true once the pump has produced every frame the clock asked for and the
+/* true once the pump has produced every frame the run asks for and the
    delivered frame is on screen. */
 bool test_anim_wait_quiet(Anim* anim, int timeout_ms)   // [lock]
 {
@@ -705,6 +660,27 @@ bool test_anim_wait_quiet(Anim* anim, int timeout_ms)   // [lock]
 }
 
 /* ------------------------------------------------------------ the tests */
+
+/* true once the pump has a frame waiting for the UI thread. The frame is not
+   taken: the wait only reads the delivery slot. */
+bool test_anim_wait_delivered(Anim* anim, int timeout_ms)   // [lock]
+{
+    app_assert(anim != NULL);
+
+    long long left = timeout_ms > 0 ? timeout_ms : 0;
+    for (;;) {
+        AcquireSRWLockExclusive(&anim->_lock);
+        bool waiting = anim->_retired || anim->_delivered_frame < 0;
+        ReleaseSRWLockExclusive(&anim->_lock);
+        if (!waiting) return true;
+
+        if (left <= 0) return false;
+        DWORD slice = left < 100 ? (DWORD)left : 100;
+        ResetEvent(anim->_quiet_event);
+        WaitForSingleObject(anim->_quiet_event, slice);
+        left -= slice;
+    }
+}
 
 int test_anim_frame_count(Anim* anim)   // [lock]
 {

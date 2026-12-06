@@ -65,8 +65,8 @@ static AVRational stream_fps(const Decoder* d)
     return fps;
 }
 
-/* The clock's tick spacing: the frame interval rounded down. A tick that lands
-   later than the next frame's display time overtakes that frame, so the spacing
+/* The spacing between frames, rounded down. A position that overtakes a frame's
+   display time skips that frame rather than showing it twice, so the interval
    never rounds up: 60 fps is 16 ms, not 17. */
 static int frame_delay_ms(const Decoder* d)
 {
