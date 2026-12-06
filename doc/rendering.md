@@ -297,8 +297,9 @@ Command`, as are the error view's "Open Externally" and "Retry" buttons.
 - "Copy filename" writes `heap_absolute_path(media_current_path(render_media()))` to the
   clipboard as `CF_UNICODETEXT` via `copy_to_clipboard()` (`stubs.c`).
 - "Copy reference" (`reference.c`) writes the same path in double quotes plus the position
-  inside the file — an animation's frame time, a text pane's selection or caret line — and
-  for a split unit both sides: `"<media>, <text>"`.
+  inside the file — an animation's frame time, a video's playback position (`:45s`, `:1m10s`;
+  nothing when its decoder failed), a text pane's selection or caret line — and for a split
+  unit both sides: `"<media>, <text>"`.
 - "Move to trash" (`trash.c`) asks `confirm_yes_no()`, then hands every file of the unit on
   screen (side A and, when present, side B) to `move_to_trash()`, i.e. the Recycle Bin
   (`FOF_ALLOWUNDO`). Both files leave the view order as unresolved entries and the display

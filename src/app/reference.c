@@ -29,13 +29,29 @@ static char* quoted_path(Media* item)
     return quoted;
 }
 
-/* The offset of the frame the animation is showing from the first frame of the
-   pass, in ms. */
-static char* with_frame_time(char* base, Anim* anim)
+/* The time of the frame on screen inside the file, in ms: an animation's offset
+   from the first frame of its pass, a video's playback position. -1 when the
+   item has nothing playing. */
+static int played_ms(Media* item)
 {
-    if (!anim) return base;
+    app_assert(item != NULL);
 
-    int sec = anim_frame_offset_ms(anim) / 1000;
+    Anim* anim = media_anim(item);
+    if (anim) return anim_frame_offset_ms(anim);
+
+    Video* video = media_video(item);
+    if (video && video_ready(video)) return video_position_ms(video);
+
+    return -1;
+}
+
+/* The position appended to the path: ":45s", ":1m10s". */
+static char* with_playback_time(char* base, Media* item)
+{
+    int ms = played_ms(item);
+    if (ms < 0) return base;
+
+    int sec = ms / 1000;
 
     char* out = sec < 60 ? heap_format("%s:%ds", base, sec)
                          : heap_format("%s:%dm%ds", base, sec / 60, sec % 60);
@@ -68,7 +84,7 @@ char* item_reference(Media* item)
     if (!base) return NULL;
 
     if (media_kind(item) == KIND_TEXT) return with_text_position(base, media_textview(item));
-    return with_frame_time(base, media_anim(item));
+    return with_playback_time(base, item);
 }
 
 char* screen_reference(Render* render)

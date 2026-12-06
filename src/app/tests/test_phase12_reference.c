@@ -17,6 +17,7 @@
 #include "../icons.h"
 #include "../ui_menu.h"
 #include "../reference.h"
+#include "../video.h"
 #include "../util.h"
 #include "../stubs.h"
 
@@ -27,8 +28,9 @@
    Phase 12b: "Copy reference".
 
    The clipboard gets the file's absolute path in double quotes plus where the
-   view sits inside it: the frame for animated media, the selection or the caret
-   line for text. A split-screen unit reports both of its files.
+   view sits inside it: the frame time for animated media, the playback position
+   for a video, the selection or the caret line for text. A split-screen unit
+   reports both of its files.
 
    "text_lf.txt" is "one\ntwo\nthree\n": line 1 spans positions 0..3, line 2
    4..7 and line 3 8..13, so a position fixes a line and a column exactly.
@@ -312,6 +314,66 @@ static void t12_15_menu_and_key(Window* win)
     test_close_scene(win, f);
 }
 
+/* --------------------------------------------------------------- T12.29 */
+
+/* A video: its playback position, in seconds under a minute and as minutes plus
+   seconds beyond it. A seek sets the position at once, so the reference needs no
+   decoded picture. */
+static void t12_29_video_position(Window* win)
+{
+    Frame* f = test_scene(win, "video_long.mkv", 400, 300);
+    Media* item  = render_media(window_render(win));
+    Video* video = media_video(item);
+    expect(video != NULL, "video_long.mkv has no playback object");
+    if (!video) { test_close_scene(win, f); return; }
+
+    video_set_playing(video, false);
+
+    static const int ms[4]        = { 0, 45000, 59999, 60000 };
+    static const char* where[4]   = { ":0s", ":45s", ":59s", ":1m0s" };
+    for (int i = 0; i < 4; ++i) {
+        video_seek(video, ms[i]);
+        expect(video_position_ms(video) == ms[i], "the seek to %d ms sits at %d ms",
+               ms[i], video_position_ms(video));
+
+        char* want = reference_of("video_long.mkv", where[i]);
+        copy_reference(win);
+        expect_clipboard(want);
+        free(want);
+    }
+
+    /* Playback moves the position, and so does a step of one frame. */
+    video_seek(video, 3000);
+    video_set_playing(video, true);
+    video_tick(video, 1200);
+    char* want = reference_of("video_long.mkv", ":4s");
+    copy_reference(win);
+    expect_clipboard(want);
+    free(want);
+
+    test_close_scene(win, f);
+}
+
+/* --------------------------------------------------------------- T12.30 */
+
+/* A video whose decoder gave up carries no position: the quoted path is the
+   whole reference. */
+static void t12_30_video_without_picture(Window* win)
+{
+    Frame* f = test_scene(win, "broken.mkv", 400, 300);
+    Media* item  = render_media(window_render(win));
+    Video* video = media_video(item);
+    expect(video != NULL, "broken.mkv is not a video item");
+    if (video) expect(video_failed(video), "broken.mkv decoded after all");
+
+    copy_reference(win);
+    char* want = reference_of("broken.mkv", NULL);
+    expect_clipboard(want);
+    free(want);
+
+    test_close_scene(win, f);
+}
+
 const Test phase12_reference_tests[] = {
     INTEGRATION_TEST("T12.10", "a still image copies its quoted path",            t12_10_still_image),
     INTEGRATION_TEST("T12.11", "animated media carry the frame's time",           t12_11_animation_frame),
@@ -319,5 +381,7 @@ const Test phase12_reference_tests[] = {
     INTEGRATION_TEST("T12.13", "a text selection copies its line/column range",   t12_13_text_selection),
     INTEGRATION_TEST("T12.14", "a media pair copies \"<media>, <text>\"",         t12_14_media_pair),
     INTEGRATION_TEST("T12.15", "the menu entry, its glyph and ctrl+shift+c",      t12_15_menu_and_key),
+    INTEGRATION_TEST("T12.29", "a video carries its playback position",           t12_29_video_position),
+    INTEGRATION_TEST("T12.30", "a video that failed to decode carries no position", t12_30_video_without_picture),
     TEST_TABLE_END
 };
