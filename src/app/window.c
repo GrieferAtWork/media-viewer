@@ -27,6 +27,7 @@
    -------------------------------------------------------------------------- */
 
 static HWND  g_hwnd = NULL;
+static UIMenu* g_menu = NULL;          /* the right-click menu of this window */
 static bool  g_fullscreen = false;
 static bool  g_leave_tracked = false;   /* WM_MOUSELEAVE has been requested */
 
@@ -83,6 +84,11 @@ static void note_window_geometry(HWND hwnd)
 }
 
 HWND window_handle(void) { return g_hwnd; }
+
+/* The window owns its right-click menu. */
+UIMenu* window_menu(void) { return g_menu; }
+
+void window_menu_show(int x, int y) { ui_menu_show(g_menu, x, y); }
 
 /* The title-bar text: the media item on screen by its basename, or the message
    the media area shows when there is no item. */
@@ -302,7 +308,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_DRAWITEM:
             {
                 const DRAWITEMSTRUCT* dis = (const DRAWITEMSTRUCT*)lp;
-                if (dis->CtlType == ODT_MENU) ui_menu_draw_item(dis);
+                if (dis->CtlType == ODT_MENU) ui_menu_draw_item(g_menu, dis);
                 else                          ui_bar_draw_item(dis);
             }
             return 0;
@@ -310,7 +316,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_MEASUREITEM:
             {
                 MEASUREITEMSTRUCT* mis = (MEASUREITEMSTRUCT*)lp;
-                if (mis->CtlType == ODT_MENU) ui_menu_measure_item(mis);
+                if (mis->CtlType == ODT_MENU) ui_menu_measure_item(g_menu, mis);
             }
             return 0;
 
@@ -546,6 +552,7 @@ bool window_create(const char* title)
 
     dpi = GetDpiForWindow(g_hwnd);
     ui_bar_create();
+    g_menu = ui_menu_create(g_hwnd);
     window_set_size(dpi_scale(logical_w, dpi), dpi_scale(logical_h, dpi));
     render_init();
 
@@ -566,6 +573,9 @@ void window_close(void)
     DestroyWindow(g_hwnd);      /* destroys the child controls with it */
     g_hwnd = NULL;
     g_fullscreen = false;
+    /* The menu was drawn by this window: it goes with it. */
+    ui_menu_destroy(g_menu);
+    g_menu = NULL;
     /* The bar's controls are gone with the window: forget their handles so
        nothing can touch a destroyed HWND before the next window is created. */
     ui_bar_shutdown();

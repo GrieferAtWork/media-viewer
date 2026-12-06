@@ -12,7 +12,6 @@
 #include "loaderthread.h"
 #include "vieworder.h"
 #include "ui_bar.h"
-#include "ui_menu.h"
 #include "icons.h"
 #include "input.h"
 #include "touchpad.h"
@@ -61,7 +60,6 @@ static void shutdown_all(void)
     media_shutdown();
     touchpad_shutdown();
     ui_bar_shutdown();
-    ui_menu_shutdown();
     icons_shutdown();
     render_shutdown();
     clock_delete();

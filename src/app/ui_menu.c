@@ -21,11 +21,15 @@
    Commands belonging to a dialog that is not open - the rename popup's
    Confirm/Cancel - have no label and never appear here.
 
+   Each menu is a UIMenu object: the shortcut menu, the font its entries are
+   lettered in and the number of times it was opened belong to it. The window
+   that shows it creates and owns it.
+
    Entries are MF_OWNERDRAW: each one shows the glyph of its command followed by
    the command name. The item's id is the command (offset by MENU_COMMAND_BASE)
    and its lpNewItem is the command too, so the drawing code never needs the
    system's copy of the text. An entry the current state cannot use is MF_GRAYED:
-    the system refuses the click and the entry is painted dimmed.
+   the system refuses the click and the entry is painted dimmed.
    -------------------------------------------------------------------------- */
 
 /* Logical sizes of an owner-drawn menu entry. */
@@ -34,6 +38,15 @@
 #define MENU_LEFT_LOGICAL      8
 #define MENU_GAP_LOGICAL       8
 #define MENU_RIGHT_LOGICAL     8
+
+struct UIMenu {
+    HWND  owner;        /* the window the popup is tracked on */
+    HMENU menu;        /* the shortcut menu, rebuilt as the state changes */
+    HFONT font;        /* the entry font, made at the owner's DPI */
+    int   font_size;   /* the size `font` was made for */
+    int   shows;       /* how many times this menu has been opened */
+    char  label[64];   /* labels are short compile-time strings */
+};
 
 static const wchar_t* menu_label(Command cmd)
 {
@@ -106,32 +119,35 @@ static bool menu_action_clickable(Command cmd)
     }
 }
 
-/* The font the entries are lettered in: config ui-font at the window's DPI. */
-static HFONT g_menu_font      = NULL;
-static int   g_menu_font_size = 0;
-
-static HFONT menu_font(void)
+static int menu_dpi(const UIMenu* m)
 {
-    int size = dpi_scale(config()->ui_font_size, window_dpi());
-    if (g_menu_font && g_menu_font_size == size) return g_menu_font;
+    UINT dpi = m->owner ? GetDpiForWindow(m->owner) : 96;
+    return (int)dpi;
+}
 
-    if (g_menu_font) DeleteObject(g_menu_font);
+/* The font the entries are lettered in: config ui-font at the owner's DPI. */
+static HFONT menu_font(UIMenu* m)
+{
+    int size = dpi_scale(config()->ui_font_size, (UINT)menu_dpi(m));
+    if (m->font && m->font_size == size) return m->font;
+
+    if (m->font) DeleteObject(m->font);
 
     const char* name = config()->ui_font_name ? config()->ui_font_name : "Segoe UI";
     wchar_t* wide = wide_from_utf8(name);
-    g_menu_font = CreateFontW(-size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                              wide ? wide : L"Segoe UI");
+    m->font = CreateFontW(-size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                          wide ? wide : L"Segoe UI");
     free(wide);
 
-    g_menu_font_size = size;
-    return g_menu_font;
+    m->font_size = size;
+    return m->font;
 }
 
 /* The size an entry needs: the glyph plus padding, wide enough for the label. */
-static bool menu_item_size(Command cmd, int* out_w, int* out_h)
+static bool menu_item_size(UIMenu* m, Command cmd, int* out_w, int* out_h)
 {
     const wchar_t* text = menu_label(cmd);
-    int dpi = (int)window_dpi();
+    int dpi = menu_dpi(m);
 
     int gs = dpi_scale(MENU_ICON_LOGICAL, dpi);
     if (gs < 1) gs = 1;
@@ -140,7 +156,7 @@ static bool menu_item_size(Command cmd, int* out_w, int* out_h)
     if (text) {
         HDC dc = CreateCompatibleDC(NULL);
         if (dc) {
-            HFONT old = SelectObject(dc, menu_font());
+            HFONT old = SelectObject(dc, menu_font(m));
             SIZE sz;
             if (GetTextExtentPoint32W(dc, text, (int)wcslen(text), &sz)) tw = sz.cx;
             if (old) SelectObject(dc, old);
@@ -155,10 +171,11 @@ static bool menu_item_size(Command cmd, int* out_w, int* out_h)
     return true;
 }
 
-HMENU ui_menu_build(void)
+/* A shortcut menu for the state right now. A shortcut menu, not a menu bar:
+   TrackPopupMenu displays menus, submenus and shortcut menus, but never a
+   menu bar. */
+static HMENU menu_build(UIMenu* m)
 {
-    /* A shortcut menu, not a menu bar: TrackPopupMenu displays menus, submenus
-       and shortcut menus, but never a menu bar. */
     HMENU menu = CreatePopupMenu();
     if (!menu) {
         util_set_error("could not create the context menu (error %lu)",
@@ -191,44 +208,52 @@ HMENU ui_menu_build(void)
     return menu;
 }
 
-int test_ui_menu_item_count(void)
+/* The entries follow the media on screen: the held menu is rebuilt whenever it
+   is looked at or shown. */
+static HMENU menu_current(UIMenu* m)
 {
-    HMENU menu = ui_menu_build();
-    if (!menu) return 0;
-    int n = GetMenuItemCount(menu);
-    DestroyMenu(menu);
-    return n < 0 ? 0 : n;
+    if (!m) return NULL;
+    if (m->menu) DestroyMenu(m->menu);
+    m->menu = menu_build(m);
+    return m->menu;
 }
 
-/* Labels are short compile-time strings, so a fixed buffer is enough. */
-const char* test_ui_menu_item_text(int index)
+UIMenu* ui_menu_create(HWND owner_window)
 {
-    static char text[64];
-    const wchar_t* label = menu_label(test_ui_menu_item_command(index));
-    if (!label) return "";
-    WideCharToMultiByte(CP_UTF8, 0, label, -1, text, (int)sizeof(text), NULL, NULL);
-    return text;
+    if (!owner_window) return NULL;
+
+    UIMenu* m = (UIMenu*)heap_alloc_zero(sizeof(UIMenu));
+    if (!m) {
+        util_set_error("could not allocate the context menu");
+        return NULL;
+    }
+
+    m->owner = owner_window;
+    m->menu  = menu_build(m);
+    return m;
 }
 
-Command test_ui_menu_item_command(int index)
+void ui_menu_destroy(UIMenu* m)
 {
-    HMENU menu = ui_menu_build();
-    if (!menu) return CMD_NONE;
-
-    UINT_PTR id = (UINT_PTR)GetMenuItemID(menu, index);
-    DestroyMenu(menu);
-
-    if (id < (UINT_PTR)MENU_COMMAND_BASE) return CMD_NONE;
-    Command cmd = (Command)((int)id - MENU_COMMAND_BASE);
-    return (cmd > 0 && cmd < CMD_COUNT) ? cmd : CMD_NONE;
+    if (!m) return;
+    if (m->menu) DestroyMenu(m->menu);
+    if (m->font) DeleteObject(m->font);
+    free(m);
 }
 
-/* true when entry `index` is on the menu and its command can run right now. */
-bool test_ui_menu_item_enabled(int index)
+HMENU ui_menu_handle(UIMenu* m) { return menu_current(m); }
+
+/* WM_MEASUREITEM: the system asks for the size of an owner-drawn entry. */
+void ui_menu_measure_item(UIMenu* m, MEASUREITEMSTRUCT* mis)
 {
-    Command cmd = test_ui_menu_item_command(index);
-    if (cmd == CMD_NONE) return false;
-    return menu_action_shown(cmd) && menu_action_clickable(cmd);
+    if (!m || !mis) return;
+
+    Command cmd = (Command)((int)mis->itemID - MENU_COMMAND_BASE);
+    int w = 0, h = 0;
+    if (menu_item_size(m, cmd, &w, &h)) {
+        mis->itemWidth  = (size_t)w;
+        mis->itemHeight = (size_t)h;
+    }
 }
 
 static int colour_luminance(COLORREF c)
@@ -245,22 +270,10 @@ static COLORREF mix_colors(COLORREF a, COLORREF b, int percent_b)
                (ab * (100 - percent_b) + bb * percent_b) / 100);
 }
 
-/* WM_MEASUREITEM: the system asks for the size of an owner-drawn entry. */
-void ui_menu_measure_item(MEASUREITEMSTRUCT* mis)
-{
-    if (!mis) return;
-    Command cmd = (Command)((int)mis->itemID - MENU_COMMAND_BASE);
-    int w = 0, h = 0;
-    if (menu_item_size(cmd, &w, &h)) {
-        mis->itemWidth  = (size_t)w;
-        mis->itemHeight = (size_t)h;
-    }
-}
-
 /* WM_DRAWITEM for one entry: the command's glyph, then the command name. */
-void ui_menu_draw_item(const DRAWITEMSTRUCT* dis)
+void ui_menu_draw_item(UIMenu* m, const DRAWITEMSTRUCT* dis)
 {
-    if (!dis || dis->hDC == NULL) return;
+    if (!m || !dis || dis->hDC == NULL) return;
 
     Command cmd = (Command)((int)dis->itemID - MENU_COMMAND_BASE);
     if (cmd <= 0 || cmd >= CMD_COUNT) return;
@@ -283,7 +296,7 @@ void ui_menu_draw_item(const DRAWITEMSTRUCT* dis)
     /* A greyed entry is drawn dimmed towards the menu background. */
     if (dis->itemState & ODS_DISABLED) ink = mix_colors(ink, bg, DISABLED_INK_DIM);
 
-    int dpi = (int)window_dpi();
+    int dpi = menu_dpi(m);
     int gs = dpi_scale(MENU_ICON_LOGICAL, dpi);
     if (gs > h) gs = h;
 
@@ -297,7 +310,7 @@ void ui_menu_draw_item(const DRAWITEMSTRUCT* dis)
 
     const wchar_t* text = menu_label(cmd);
     if (text) {
-        HFONT old = SelectObject(dis->hDC, menu_font());
+        HFONT old = SelectObject(dis->hDC, menu_font(m));
         SIZE sz;
         int ty = r.top + h / 2;
         if (GetTextExtentPoint32W(dis->hDC, text, (int)wcslen(text), &sz))
@@ -315,42 +328,18 @@ void ui_menu_draw_item(const DRAWITEMSTRUCT* dis)
     if (dis->itemState & ODS_FOCUS) DrawFocusRect(dis->hDC, &r);
 }
 
-/* Where an entry's glyph sits inside that entry (device px, relative to the
-   entry's rectangle). false when the entry has no room for one. */
-bool test_ui_menu_item_glyph(int index, int* x, int* y, int* size)
+void ui_menu_show(UIMenu* m, int x, int y)
 {
-    Command cmd = test_ui_menu_item_command(index);
-    if (cmd == CMD_NONE) return false;
+    if (!m || !m->owner) return;
 
-    int w = 0, h = 0;
-    if (!menu_item_size(cmd, &w, &h)) return false;
+    m->shows++;
 
-    int gs = dpi_scale(MENU_ICON_LOGICAL, (int)window_dpi());
-    if (gs <= 0) return false;
-    if (x)    *x = dpi_scale(MENU_LEFT_LOGICAL, (int)window_dpi());
-    if (y)    *y = (h - gs) / 2;
-    if (size) *size = gs;
-    return true;
-}
-
-static int g_show_count = 0;
-
-int test_ui_menu_show_count(void) { return g_show_count; }
-
-void ui_menu_show(int x, int y)
-{
-    HWND hwnd = window_handle();
-    if (!hwnd) return;
-
-    g_show_count++;
-
-    HMENU menu = ui_menu_build();
+    HMENU menu = menu_current(m);
     if (!menu) return;
 
     if (selftest_mode()) {
         /* The harness never shows the window, so no popup is drawn; the menu
            was still built, and its contents are what the tests inspect. */
-        DestroyMenu(menu);
         return;
     }
 
@@ -358,38 +347,91 @@ void ui_menu_show(int x, int y)
     POINT pt;
     pt.x = x;
     pt.y = y;
-    ClientToScreen(hwnd, &pt);
+    ClientToScreen(m->owner, &pt);
 
     /* TPM_RIGHTBUTTON: the menu was opened with the right button, so the right
        button is what picks an item. */
     if (!TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RIGHTBUTTON,
-                        pt.x, pt.y, 0, hwnd, NULL)) {
+                        pt.x, pt.y, 0, m->owner, NULL)) {
         util_set_error("could not display the context menu (error %lu)",
                        (unsigned long)GetLastError());
     }
-    DestroyMenu(menu);
+}
+
+int test_ui_menu_item_count(UIMenu* m)
+{
+    HMENU menu = menu_current(m);
+    if (!menu) return 0;
+    int n = GetMenuItemCount(menu);
+    return n < 0 ? 0 : n;
+}
+
+Command test_ui_menu_item_command(UIMenu* m, int index)
+{
+    HMENU menu = menu_current(m);
+    if (!menu) return CMD_NONE;
+
+    UINT_PTR id = (UINT_PTR)GetMenuItemID(menu, index);
+    if (id < (UINT_PTR)MENU_COMMAND_BASE) return CMD_NONE;
+
+    Command cmd = (Command)((int)id - MENU_COMMAND_BASE);
+    return (cmd > 0 && cmd < CMD_COUNT) ? cmd : CMD_NONE;
+}
+
+const char* test_ui_menu_item_text(UIMenu* m, int index)
+{
+    if (!m) return "";
+
+    const wchar_t* label = menu_label(test_ui_menu_item_command(m, index));
+    m->label[0] = '\0';
+    if (label)
+        WideCharToMultiByte(CP_UTF8, 0, label, -1, m->label,
+                            (int)sizeof(m->label), NULL, NULL);
+    return m->label;
+}
+
+/* true when entry `index` is on the menu and its command can run right now. */
+bool test_ui_menu_item_enabled(UIMenu* m, int index)
+{
+    Command cmd = test_ui_menu_item_command(m, index);
+    if (cmd == CMD_NONE) return false;
+    return menu_action_shown(cmd) && menu_action_clickable(cmd);
+}
+
+/* Where an entry's glyph sits inside that entry (device px, relative to the
+   entry's rectangle). false when the entry has no room for one. */
+bool test_ui_menu_item_glyph(UIMenu* m, int index, int* x, int* y, int* size)
+{
+    if (!m) return false;
+
+    Command cmd = test_ui_menu_item_command(m, index);
+    if (cmd == CMD_NONE) return false;
+
+    int w = 0, h = 0;
+    if (!menu_item_size(m, cmd, &w, &h)) return false;
+
+    int dpi = menu_dpi(m);
+    int gs = dpi_scale(MENU_ICON_LOGICAL, dpi);
+    if (gs <= 0) return false;
+    if (x)    *x = dpi_scale(MENU_LEFT_LOGICAL, dpi);
+    if (y)    *y = (h - gs) / 2;
+    if (size) *size = gs;
+    return true;
 }
 
 /* Post exactly the WM_COMMAND the system would send when that item is clicked.
    A greyed entry is not clicked: nothing is posted and the call returns false. */
-bool test_ui_menu_invoke(int index)
+bool test_ui_menu_invoke(UIMenu* m, int index)
 {
-    Command cmd = test_ui_menu_item_command(index);
+    Command cmd = test_ui_menu_item_command(m, index);
     if (cmd == CMD_NONE || !menu_action_clickable(cmd)) return false;
+    if (!m || !m->owner) return false;
 
-    HWND hwnd = window_handle();
-    if (!hwnd) return false;
-
-    PostMessageW(hwnd, WM_COMMAND,
+    PostMessageW(m->owner, WM_COMMAND,
                  (WPARAM)(MENU_COMMAND_BASE + cmd),
                  (LPARAM)0);
     test_input_pump();
     return true;
 }
 
-void ui_menu_shutdown(void)
-{
-    if (g_menu_font) { DeleteObject(g_menu_font); g_menu_font = NULL; }
-    g_menu_font_size = 0;
-    g_show_count = 0;
-}
+int test_ui_menu_show_count(UIMenu* m) { return m ? m->shows : 0; }

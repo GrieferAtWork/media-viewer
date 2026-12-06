@@ -276,6 +276,16 @@ registered while the pointer is on the window and removed when the pointer leave
 fingers on a precision touchpad; its repaint waits until no
 further `WM_INPUT` is queued.
 
+A menu is an object: `ui_menu_create(owner_window)` makes one and
+`ui_menu_destroy` frees it, and every call - `ui_menu_show`, `ui_menu_measure_item`,
+`ui_menu_draw_item`, the observables - works on that instance, so several menus
+can live in one process. `window.c` creates it with the window and destroys it
+with the window, and `window_menu()` is the instance; `window_menu_show(x, y)` is
+how the right-click gesture opens it. The shortcut menu the instance holds is
+rebuilt whenever it is shown or inspected, so its entries match the media on
+screen; the instance also holds the font its entries are lettered in and the
+count of times it has been opened.
+
 `ui_menu.c` builds the popup in `Command` order: every command with a label,
 whether or not it has a trigger. Entries the current media cannot carry - no
 view-order neighbour, no fullscreen to leave, nothing on screen to pan or zoom
@@ -285,12 +295,12 @@ Explorer", "Rename file" and "Copy filename" are greyed only when there is no
 file. A command that belongs to a dialog that is not open (the rename popup's
 Confirm/Cancel) has no label and never appears. A greyed entry gets no click from
 the system, is painted with ink dimmed towards the menu background, and
-`test_ui_menu_item_enabled(index)` reports it. Menu item ids
+`test_ui_menu_item_enabled(menu, index)` reports it. Menu item ids
 are `MENU_COMMAND_BASE + Command`, as is the id of the error view's "Open
 Externally" button; a bar control's id is its band slot + 1. "Copy filename"
 writes `heap_absolute_path(media_current_path())` to the clipboard as
 `CF_UNICODETEXT` through `copy_to_clipboard()` (`src/app/stubs.c`), which the
 self-test records instead of performing. In self-test mode the
 popup is not drawn - nothing is on screen - but the menu is still built, and
-`test_ui_menu_invoke(index)` posts exactly the `WM_COMMAND` a real click would send,
+`test_ui_menu_invoke(menu, index)` posts exactly the `WM_COMMAND` a real click would send,
 for a greyed entry nothing at all.

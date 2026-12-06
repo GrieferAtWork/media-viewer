@@ -171,25 +171,25 @@ static void t7_57_bound_gesture_replaces_the_menu(void)
     Frame* f = test_scene("seed8.png", 600, 400);
     ui_invalidate();
 
-    int menus_before = test_ui_menu_show_count();
+    int menus_before = test_ui_menu_show_count(window_menu());
     int zoom_before  = test_input_command_exec_count(CMD_ZOOM_OUT);
     test_ui_mouse_right_click(300, 100);
-    expect(test_ui_menu_show_count() == menus_before + 1, "the right click did not open the menu");
+    expect(test_ui_menu_show_count(window_menu()) == menus_before + 1, "the right click did not open the menu");
     expect(test_input_command_exec_count(CMD_ZOOM_OUT) == zoom_before,
            "an unbound right click ran a command");
 
     config_set("bind-zoom-out", "minus, right_click");
-    menus_before = test_ui_menu_show_count();
+    menus_before = test_ui_menu_show_count(window_menu());
     zoom_before  = test_input_command_exec_count(CMD_ZOOM_OUT);
     test_ui_mouse_right_click(300, 100);
-    expect(test_ui_menu_show_count() == menus_before,
+    expect(test_ui_menu_show_count(window_menu()) == menus_before,
            "a bound right click still opened the menu");
     expect(test_input_command_exec_count(CMD_ZOOM_OUT) == zoom_before + 1,
            "the bound right click did not run zoom-out");
 
     config_set("bind-zoom-out", "minus");
     test_ui_mouse_right_click(300, 100);
-    expect(test_ui_menu_show_count() == menus_before + 1,
+    expect(test_ui_menu_show_count(window_menu()) == menus_before + 1,
            "the menu did not come back after the gesture was unbound");
 
     test_close_scene(f);

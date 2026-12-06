@@ -6,9 +6,11 @@
 
 #include <windows.h>
 #include <stdbool.h>
+#include "ui_menu.h"
 
 /* --------------------------------------------------------------------------
    window.c - the GDI window: creation, DPI awareness, resizing, fullscreen.
+   The window also owns the right-click menu it displays.
    -------------------------------------------------------------------------- */
 
 /* Creates the window at the client size from config(), scaled to the
@@ -37,6 +39,11 @@ bool  window_is_fullscreen(void);
 /* The "close app" command: posts WM_CLOSE, which destroys the window with all
    its controls and ends the message loop. */
 void  window_request_close(void);
+
+/* The right-click menu this window owns: created with the window, destroyed
+    with it (see doc/rendering.md). */
+UIMenu* window_menu(void);
+void    window_menu_show(int x, int y);      /* client coordinates */
 
 void  window_monitor_size(int* w, int* h);
 /* The monitor the window lives on, in screen coordinates. */

@@ -122,7 +122,7 @@ soon as the app itself starts calling it.
 | `src/app/window.c` | window, DPI, client-size forcing, fullscreen |
 | `src/app/render.c` | the composite off-screen DIB, commit, downsample refinement, `test_frame_capture` |
 | `src/app/ui_bar.c` | control bar (real GDI `BUTTON`s), visibility rules |
-| `src/app/ui_menu.c` | owner-draw right-click menu |
+| `src/app/ui_menu.c` | owner-draw right-click menu: one `UIMenu` object per menu, owned by the window that shows it (see `doc/rendering.md`) |
 | `src/app/icons.c` | command glyphs: resource lookup, masks, alpha blending (see `doc/icons.md`) |
 | `src/app/input.c` | command table + injected key/click dispatch |
 | `src/app/clock.c` | media clock: created only while something plays, advanced by `SetTimer` in the GUI and by `clock_advance(ms)` in tests |

@@ -541,9 +541,9 @@ static void t7_10_drag_pan(void)
 /* Position of the entry running `cmd`, or -1 when the menu has no such entry. */
 int p7_menu_index_of(Command cmd)
 {
-    int items = test_ui_menu_item_count();
+    int items = test_ui_menu_item_count(window_menu());
     for (int i = 0; i < items; ++i)
-        if (test_ui_menu_item_command(i) == cmd) return i;
+        if (test_ui_menu_item_command(window_menu(), i) == cmd) return i;
     return -1;
 }
 

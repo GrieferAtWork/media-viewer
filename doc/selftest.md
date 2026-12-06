@@ -16,7 +16,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | 4.5 | T4.16 – T4.28 | the loader interface: open/load/first/next/seek/raster lifecycle, the thumbnail sink |
 | 5 | T5.1 – T5.15 | asynchronous loading: previews, the "Loading..." overlay and its shadow ink, keeping the previous media, cancellation on navigation, the title following a queued request, reentrancy |
 | 6 | T6.1 – T6.41 | zoom/pan as exact rationals, the resampling kernels, per-kind scale configs, checkerboard, refinement passes, capture/pan behaviour |
-| 7 | T7.1 – T7.62 | the control bar, keyboard/mouse dispatch, the right-click menu, its command glyphs and the configurable trigger bindings |
+| 7 | T7.1 – T7.65 | the control bar, keyboard/mouse dispatch, the right-click menu, its command glyphs and the configurable trigger bindings |
 | 8 | T8.1 – T8.77 | GIF, APNG and icon parsing and playback: geometry, frame and loop counts, frame order and delays, compositing, disposal, blending, transparency, interlacing, local palettes, GIF87a, malformed chunks, cancellation, streaming, the clock, seek bar, residency, non-seekable handles, forever-delay icon frames |
 | 9 | T9.1 – T9.9 | SVG: nanosvg parsing, the raster a paint asks for, zoom geometry of the raster, one scratch buffer per item, viewBox scaling, malformed files, wheel zoom, a window with no media area, the zoom cap the rasterizer imposes |
 | 10 | T10.1 – T10.19 | the Explorer view-order: pattern filtering, lazy growth and resolved flags, the closed order, deleted siblings, loop boundaries, "Show in Explorer", the enumeration thread's exit, neighbours while the order grows, a closed window stopping the enumeration; and the seed files: reading, writing, the file name, the `--vo-seed` and `--verbose` arguments, the session-end restart and the config saved with it |
@@ -111,6 +111,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T7.51 | "Previous frame"/"Next frame" are on the menu only for animated media, carry their own glyphs, are clickable, and dispatch `CMD_PREV_FRAME`/`CMD_NEXT_FRAME` |
 | T7.52 | "Copy filename" is on the menu with a glyph, is clickable while a file is on screen, and puts that file's absolute path on the clipboard; with no media it is greyed and dispatches nothing |
 | T7.53 | mute is a soft override: the slider keeps its level while the effective volume is 0, a level change clears the override, and unmuting restores the level |
+| T7.65 | two menus created at once are separate objects: separate `HMENU`s, separate open counts, the same entries for the same media, and destroying one leaves the window's own menu untouched |
 
 ## Phase 8 in detail
 

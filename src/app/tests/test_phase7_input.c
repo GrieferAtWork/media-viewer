@@ -71,9 +71,9 @@ static void t7_15_click_and_right_click(void)
     ui_invalidate();
     expect(ui_bar_playing(), "the second click did not resume playback");
 
-    int menus_before = test_ui_menu_show_count();
+    int menus_before = test_ui_menu_show_count(window_menu());
     test_ui_mouse_right_click(400, 100);
-    expect(test_ui_menu_show_count() == menus_before + 1, "the right click did not open the menu");
+    expect(test_ui_menu_show_count(window_menu()) == menus_before + 1, "the right click did not open the menu");
 
     test_close_scene(f);
 }
@@ -86,10 +86,10 @@ static void t7_16_menu_equals_key(void)
     config_set("control-bar-visibility", "never");
     Frame* f = test_scene("seed16.png", 300, 300);
 
-    int items = test_ui_menu_item_count();
+    int items = test_ui_menu_item_count(window_menu());
     int zoom_out_at = -1;
     for (int i = 0; i < items; ++i)
-        if (test_ui_menu_item_command(i) == CMD_ZOOM_OUT) { zoom_out_at = i; break; }
+        if (test_ui_menu_item_command(window_menu(), i) == CMD_ZOOM_OUT) { zoom_out_at = i; break; }
     expect(zoom_out_at >= 0, "the menu has no \"Zoom out\" entry");
 
     long long n, d;
@@ -102,7 +102,7 @@ static void t7_16_menu_equals_key(void)
     /* Same starting zoom, other route: the menu instead of the key. */
     transform_reset();
     ui_invalidate();
-    test_ui_menu_invoke(zoom_out_at);
+    test_ui_menu_invoke(window_menu(), zoom_out_at);
     ui_invalidate();
     transform_zoom_rational(&n, &d);
     expect(n == key_n && d == key_d,
@@ -112,8 +112,8 @@ static void t7_16_menu_equals_key(void)
     /* "Open in default program" reaches the stubbed open path with the current file. */
     int open_at = -1;
     for (int i = 0; i < items; ++i)
-        if (test_ui_menu_item_command(i) == CMD_OPEN_EXTERNALLY) { open_at = i; break; }
-    test_ui_menu_invoke(open_at);
+        if (test_ui_menu_item_command(window_menu(), i) == CMD_OPEN_EXTERNALLY) { open_at = i; break; }
+    test_ui_menu_invoke(window_menu(), open_at);
     expect(test_last_open() && strcmp(test_last_open(), media_current_path()) == 0,
            "\"Open in default program\" opened \"%s\" instead of \"%s\"",
            test_last_open() ? test_last_open() : "",

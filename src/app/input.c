@@ -16,7 +16,6 @@
 #include "vieworder.h"
 #include "split.h"
 #include "ui_bar.h"
-#include "ui_menu.h"
 #include "anim.h"
 
 /* ---------------------------------------------------------------- bindings */
@@ -379,7 +378,7 @@ void input_handle_double_click(int x, int y)
 void input_handle_right_click(int x, int y)
 {
     if (run_gesture_bindings(GEST_RIGHT_CLICK, y) == 0)
-        ui_menu_show(x, y);
+        window_menu_show(x, y);
 }
 
 void input_handle_middle_click(int x, int y)

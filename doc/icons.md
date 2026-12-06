@@ -72,4 +72,4 @@ entries both use that amount.
   logical px, placed `MENU_LEFT_LOGICAL` = 8 px from the left edge and
   vertically centred. Entry width = left margin + glyph + `MENU_GAP_LOGICAL` 8 +
   label + `MENU_RIGHT_LOGICAL` 8; height = glyph + 2 × `MENU_ITEM_PAD_LOGICAL` 4.
-  `test_ui_menu_item_glyph` reports the box.
+  `test_ui_menu_item_glyph(menu, index)` reports the box.

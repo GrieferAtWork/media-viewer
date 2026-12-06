@@ -142,14 +142,14 @@ static void draw_menu_item(int index, Surface* s, int w, int h, unsigned state)
     DRAWITEMSTRUCT dis;
     memset(&dis, 0, sizeof(dis));
     dis.CtlType       = ODT_MENU;
-    dis.itemID        = (UINT)(MENU_COMMAND_BASE + test_ui_menu_item_command(index));
+    dis.itemID        = (UINT)(MENU_COMMAND_BASE + test_ui_menu_item_command(window_menu(), index));
     dis.itemAction    = ODA_DRAWENTIRE;
     dis.hDC           = s->dc;
     dis.rcItem.right  = w;
     dis.rcItem.bottom = h;
     dis.itemState     = state;
 
-    ui_menu_draw_item(&dis);
+    ui_menu_draw_item(window_menu(), &dis);
 }
 
 /* Total luminance distance of every pixel from the entry's face colour. */
@@ -218,12 +218,12 @@ static void t7_28_embedded_glyphs(void)
 {
     static unsigned char a[96 * 96], b[96 * 96];
 
-    int items = test_ui_menu_item_count();
+    int items = test_ui_menu_item_count(window_menu());
     expect(items > 0, "the context menu has no entries");
     for (int i = 0; i < items; ++i) {
-        Command cmd = test_ui_menu_item_command(i);
+        Command cmd = test_ui_menu_item_command(window_menu(), i);
         expect(test_icon_mask(cmd, 32, a),
-               "the menu entry \"%s\" has no glyph", test_ui_menu_item_text(i));
+               "the menu entry \"%s\" has no glyph", test_ui_menu_item_text(window_menu(), i));
     }
 
     static const Command no_glyph[] = { CMD_NONE, CMD_RENAME_CONFIRM,
@@ -580,17 +580,17 @@ static void t7_33_disabled_button_keeps_its_glyph(void)
 static void t7_34_menu_entries(void)
 {
     int dpi   = (int)window_dpi();
-    int items = test_ui_menu_item_count();
+    int items = test_ui_menu_item_count(window_menu());
     expect(items > 0, "the context menu is empty");
 
     Command widest_cmd = CMD_NONE, narrowest_cmd = CMD_NONE;
     int widest = 0, narrowest = 0;
 
     for (int i = 0; i < items; ++i) {
-        Command cmd = test_ui_menu_item_command(i);
+        Command cmd = test_ui_menu_item_command(window_menu(), i);
 
         int gx, gy, gs;
-        expect(test_ui_menu_item_glyph(i, &gx, &gy, &gs), "menu entry %d has no glyph", i);
+        expect(test_ui_menu_item_glyph(window_menu(), i, &gx, &gy, &gs), "menu entry %d has no glyph", i);
         expect(gs == dpi_scale(20, dpi), "entry %d's glyph is %d px, expected %d",
                i, gs, dpi_scale(20, dpi));
         expect(gx == dpi_scale(8, dpi), "the glyph of entry %d is not in the left margin", i);
@@ -599,7 +599,7 @@ static void t7_34_menu_entries(void)
         memset(&mis, 0, sizeof(mis));
         mis.CtlType = ODT_MENU;
         mis.itemID  = (UINT)(MENU_COMMAND_BASE + cmd);
-        ui_menu_measure_item(&mis);
+        ui_menu_measure_item(window_menu(), &mis);
         int w = (int)mis.itemWidth, h = (int)mis.itemHeight;
 
         expect(h == gs + 2 * dpi_scale(4, dpi), "entry %d is %d px tall, glyph plus padding", i, h);
@@ -638,7 +638,7 @@ static void t7_34_menu_entries(void)
                 surface_pixel(&s, x, y, &r, &g, &b);
                 if (r != br || g != bg || b != bb) { label = true; break; }
             }
-        expect(label, "menu entry %d (\"%s\") paints no label", i, test_ui_menu_item_text(i));
+        expect(label, "menu entry %d (\"%s\") paints no label", i, test_ui_menu_item_text(window_menu(), i));
 
         if (widest == 0 || w > widest)      { widest = w; widest_cmd = cmd; }
         if (narrowest == 0 || w < narrowest){ narrowest = w; narrowest_cmd = cmd; }
@@ -646,8 +646,8 @@ static void t7_34_menu_entries(void)
     }
 
     expect(widest > narrowest, "every menu entry is %d px wide", widest);
-    expect(strlen(test_ui_menu_item_text(p7_menu_index_of(widest_cmd))) >
-           strlen(test_ui_menu_item_text(p7_menu_index_of(narrowest_cmd))),
+    expect(strlen(test_ui_menu_item_text(window_menu(), p7_menu_index_of(widest_cmd))) >
+           strlen(test_ui_menu_item_text(window_menu(), p7_menu_index_of(narrowest_cmd))),
            "the widest entry (%d px) has a shorter label than the narrowest one (%d px)",
            widest, narrowest);
 }
@@ -668,17 +668,17 @@ static void t7_35_menu_font_size(void)
     memset(&mis, 0, sizeof(mis));
     mis.CtlType = ODT_MENU;
     mis.itemID  = (UINT)(MENU_COMMAND_BASE + CMD_SHOW_IN_EXPLORER);
-    ui_menu_measure_item(&mis);
+    ui_menu_measure_item(window_menu(), &mis);
     narrow_px = (int)mis.itemWidth;
-    expect(test_ui_menu_item_glyph(index, NULL, NULL, &gs_narrow), "the entry has no glyph");
+    expect(test_ui_menu_item_glyph(window_menu(), index, NULL, NULL, &gs_narrow), "the entry has no glyph");
 
     config_set("ui-font-size", "28");
     memset(&mis, 0, sizeof(mis));
     mis.CtlType = ODT_MENU;
     mis.itemID  = (UINT)(MENU_COMMAND_BASE + CMD_SHOW_IN_EXPLORER);
-    ui_menu_measure_item(&mis);
+    ui_menu_measure_item(window_menu(), &mis);
     wide_px = (int)mis.itemWidth;
-    test_ui_menu_item_glyph(index, NULL, NULL, &gs_wide);
+    test_ui_menu_item_glyph(window_menu(), index, NULL, NULL, &gs_wide);
 
     expect(wide_px > narrow_px, "ui-font-size 28 gives a %d px entry, ui-font-size 10 gives %d px",
            wide_px, narrow_px);
@@ -699,7 +699,7 @@ static void t7_36_glyph_drawing_leaks_nothing(void)
     window_set_fullscreen(false);
     p7_bar_always();
     Frame* f = test_scene("media100x50.ppm", 1200, 600);
-    int items = test_ui_menu_item_count();
+    int items = test_ui_menu_item_count(window_menu());
 
     int bw = 0, bh = 0;
     expect(test_ui_bar_control_geometry(SLOT_PREV, NULL, NULL, &bw, &bh), "the band has no buttons");
@@ -713,8 +713,8 @@ static void t7_36_glyph_drawing_leaks_nothing(void)
             MEASUREITEMSTRUCT mis;
             memset(&mis, 0, sizeof(mis));
             mis.CtlType = ODT_MENU;
-            mis.itemID  = (UINT)(MENU_COMMAND_BASE + test_ui_menu_item_command(i));
-            ui_menu_measure_item(&mis);
+            mis.itemID  = (UINT)(MENU_COMMAND_BASE + test_ui_menu_item_command(window_menu(), i));
+            ui_menu_measure_item(window_menu(), &mis);
 
             Surface m;
             if (surface_open((int)mis.itemWidth, (int)mis.itemHeight, 0, 0, 0, &m)) {
@@ -747,13 +747,13 @@ static void t7_46_greyed_menu_entries_are_dimmed(void)
 
     int prev_at = p7_menu_index_of(CMD_PREV);
     expect(prev_at >= 0, "the menu has no Prev entry");
-    expect(!test_ui_menu_item_enabled(prev_at), "Prev is not greyed for a file with no neighbours");
+    expect(!test_ui_menu_item_enabled(window_menu(), prev_at), "Prev is not greyed for a file with no neighbours");
 
     MEASUREITEMSTRUCT mis;
     memset(&mis, 0, sizeof(mis));
     mis.CtlType = ODT_MENU;
     mis.itemID  = (UINT)(MENU_COMMAND_BASE + CMD_PREV);
-    ui_menu_measure_item(&mis);
+    ui_menu_measure_item(window_menu(), &mis);
     int w = (int)mis.itemWidth, h = (int)mis.itemHeight;
 
     Surface s;

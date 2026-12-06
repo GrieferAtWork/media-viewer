@@ -133,8 +133,8 @@ static bool cancel_after(void* cookie)
 
 static int icon_menu_index(Command cmd)
 {
-    for (int i = 0; i < test_ui_menu_item_count(); ++i)
-        if (test_ui_menu_item_command(i) == cmd) return i;
+    for (int i = 0; i < test_ui_menu_item_count(window_menu()); ++i)
+        if (test_ui_menu_item_command(window_menu(), i) == cmd) return i;
     return -1;
 }
 
