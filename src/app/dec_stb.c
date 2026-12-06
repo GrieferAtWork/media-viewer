@@ -11,7 +11,7 @@
 #include "image.h"
 
 /* --------------------------------------------------------------------------
-   The stb decoder: bmp, jpg, tga, psd, ppm and pgm.
+   The stb decoder: bmp, tga, psd, ppm and pgm.
 
    stb identifies the format from the bytes themselves, so one set of entry
    points covers every handler that routes to it. The handle opened at "open"

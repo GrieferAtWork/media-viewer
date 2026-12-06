@@ -90,6 +90,7 @@ static void t4_16_open_reports_geometry_without_pixels(void)
         { "seed8.tga",   8,  8, FMT_TGA },
         { "sample.psd",  12,  9, FMT_PSD },
         { "seed8.ppm",   8,  8, FMT_PPM },
+        { "blocks32.jpg", 32, 32, FMT_JPG },
         { "header_only.ppm", 8, 8, FMT_PPM }
     };
 
@@ -192,6 +193,30 @@ static void t4_17_last_call_gives_frame_0_to_the_caller(void)
     image_free(&c);
     image_free(&d);
     png->close(pctx);
+
+    /* libjpeg rewinds its handle after a transfer, so a JPEG re-decodes to
+       exactly the pixels it produced the first time. */
+    LoaderCtx* jctx = NULL;
+    LoaderInfo jinfo;
+    const Loader* jpeg = NULL;
+    if (open_fixture("blocks32.jpg", 1, NULL, NULL, &jctx, &jinfo, &jpeg) != LOAD_OK) return;
+
+    Image e; image_init(&e);
+    expect(jpeg->first(jctx, &e, 1, &fi, NULL, NULL) == LOAD_OK,
+           "the JPEG's frame 0 failed: %s", util_last_error());
+    expect(e.w == 32 && e.h == 32, "the transferred JPEG frame is %dx%d", e.w, e.h);
+
+    Image g; image_init(&g);
+    expect(jpeg->first(jctx, &g, 1, &fi, NULL, NULL) == LOAD_OK,
+           "the JPEG's second frame 0 failed: %s", util_last_error());
+    expect(e.rgba != g.rgba, "two JPEG transfers returned the same buffer");
+    for (int i = 0; i < 32 * 32 * 4; ++i)
+        expect(e.rgba[i] == g.rgba[i], "the re-decoded JPEG differs at byte %d", i);
+    expect(g.rgba[3] == 255, "a JPEG frame carries an alpha of %d", g.rgba[3]);
+
+    image_free(&e);
+    image_free(&g);
+    jpeg->close(jctx);
 }
 
 /* ------------------------------------------------ T4.18 retained frame 0 */
@@ -333,7 +358,7 @@ static void t4_20_cancellation_stops_at_each_unit_of_work(void)
 {
     config_reset();
 
-    static const char* fixtures[] = { "seed8.bmp", "seed64.png", "huge.ppm" };
+    static const char* fixtures[] = { "seed8.bmp", "seed64.png", "seed256.jpg", "huge.ppm" };
 
     for (int i = 0; i < (int)(sizeof(fixtures) / sizeof(fixtures[0])); ++i) {
         LoaderCtx* ctx = NULL;

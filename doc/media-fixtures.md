@@ -25,7 +25,8 @@ T4.9 asserts.
 |---|---|---|---|
 | `seed8.png/bmp/jpg/ppm/pgm/tga` | 8x8, seed 1 | stb writers (`stb_image_write.h`) | T3.x, T4.1, T4.4, T4.5, T4.6, T4.16-T4.18, T4.20 |
 | `seed64.png` | 64x64, seed 7 | libpng | T4.3, source of `truncated.png` |
-| `blocks32.jpg` | 32x32 of flat 8x8 blocks, seed 2, quality 100 | stb JPEG writer | T4.2 |
+| `blocks32.jpg` | 32x32 of flat 8x8 blocks, seed 2, quality 100 | stb JPEG writer | T4.2, T4.16, T4.17, source of `truncated.jpg` and `header_only.jpg` |
+| `seed256.jpg` | 256x256, seed 9, quality 80 | stb JPEG writer | T4.20 |
 | `gray8.png` | 8x8, 8-bit gray, seed 1 | libpng | T4.7 |
 | `alpha8.png` | 8x8 RGBA, per-pixel alpha, seed 4 | libpng | T4.8 |
 | `sample16.png` | 8x8, 16-bit RGB, seed 5 | libpng | T4.9 |
@@ -34,15 +35,18 @@ T4.9 asserts.
 | `huge.ppm` | 8000x2000, seed 9 | hand-written P6 | T4.12, T4.20 |
 | `header_only.ppm` | `P6\n8 8\n255\n` - a full header, no pixels | raw bytes | T4.16 |
 | `truncated.png` | first 40 bytes of `seed64.png` | raw copy | T4.11, T4.13 |
+| `truncated.jpg` | `blocks32.jpg` cut 20 bytes past its start-of-scan marker | raw copy | T4.11 |
+| `header_only.jpg` | first 60 bytes of `blocks32.jpg`: no start-of-frame marker | raw copy | T4.11 |
 | `square.svg`, `notes.txt` | 12x9 svg / mixed line endings | text | T3.x |
 | `clip.mp4/mkv/avi/flv/mov`, `png_named_as_txt.txt` | header-only containers | raw bytes | T3.x |
 | `empty.png` (0 B), `truncated_bmp.bmp` ("BMx"), `truncated_gif.gif` (6 B), `one_byte.ppm`, `mystery.dat` | deliberately broken | raw bytes | T3.x, T4.11 |
 
-JPEG is the only lossy fixture. Flat blocks at quality 100 mean unit quantization
-tables and no chroma subsampling, so a block survives the DCT intact; the YCbCr
-round trip and the decoder's fixed-point IDCT still leave at most one unit per
-channel, which T4.2 allows and T4.2 also checks that every decoded block is
-uniform.
+The JPEG fixtures are the only lossy ones. Flat blocks at quality 100 mean unit
+quantization tables and no chroma subsampling, so a block survives the DCT intact;
+the YCbCr round trip and the decoder's fixed-point IDCT still leave at most one unit
+per channel, which T4.2 allows and T4.2 also checks that every decoded block is
+uniform. `seed256.jpg` carries no pixel assertions: its size is what makes a decode
+long enough for the cancel predicate to stop it in the middle.
 
 `fixture_decode_rgba(path, &w, &h)` decodes any fixture back to RGBA through stb
 (caller frees); it exists for tests that need the bytes, not the media engine.

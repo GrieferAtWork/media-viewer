@@ -444,6 +444,32 @@ static void t4_11_corrupt_file_reports_library_message(void)
     }
 
     {
+        char* p = fixture_path("truncated.jpg");
+        media_load(p);
+        free(p);
+        err = media_error_text();
+        expect(media_has_pixels() == 0, "a truncated jpeg decoded into pixels");
+        expect(media_format() == FMT_JPG, "a truncated jpeg is reported as %s",
+               mediatype_format_name(media_format()));
+        /* libjpeg reads the header, runs out of scan data, and names itself. */
+        expect(err && strstr(err, "libjpeg") != NULL,
+               "the jpeg error does not name the library: \"%s\"", err ? err : "(empty)");
+        expect(err && strstr(err, "scanlines") != NULL,
+               "the jpeg error does not carry libjpeg's reason: \"%s\"", err ? err : "(empty)");
+    }
+
+    {
+        char* p = fixture_path("header_only.jpg");
+        media_load(p);
+        free(p);
+        err = media_error_text();
+        expect(media_has_pixels() == 0, "a header-only jpeg decoded into pixels");
+        expect(err && strstr(err, "libjpeg could not read the header") != NULL,
+               "the header-only jpeg is not reported as a header failure: \"%s\"",
+               err ? err : "(empty)");
+    }
+
+    {
         char* p = fixture_path("empty.png");
         media_load(p);
         free(p);

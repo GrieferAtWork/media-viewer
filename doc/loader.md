@@ -75,7 +75,7 @@ carries the destination rect, the zoom and the source sub-region for a raster.
 | Handler | Kind | Formats | Entry points | preloadable |
 |---|---|---|---|---|
 | `stb bmp` | image | bmp | open, load, first, close | yes |
-| `stb jpg` | image | jpg/jpeg | open, load, first, close | yes |
+| `libjpeg` | image | jpg/jpeg | open, load, first, close | yes |
 | `stb tga` | image | tga | open, load, first, close | yes |
 | `stb psd` | image | psd | open, load, first, close | yes |
 | `stb ppm` | image | ppm | open, load, first, close | yes |
@@ -136,7 +136,7 @@ handlers are split per decoder) · T3.7 capabilities are the declared entry poin
 (wired handlers report ready, unwired ones report nothing, preloadable matches the
 table) · T4.16 `open` geometry without pixels · T4.17 `last_call` transfers frame 0 ·
 T4.18 frame 0 stays with the loader while streaming · T4.19 the hand-over helper and
-`image_reuse`/`image_copy` · T4.20 the cancel predicate stops stb and libpng at
-each unit of work and sets no error · T4.21 a synthetic sequence: `LOAD_END`,
+`image_reuse`/`image_copy` · T4.20 the cancel predicate stops stb, libpng and
+libjpeg at each unit of work and sets no error · T4.21 a synthetic sequence: `LOAD_END`,
 rewind by `first`, `seek` out of range, `raster` · T4.22 the sink owns what it is
 handed · T4.23 capability helpers · T4.24 what the media item keeps.

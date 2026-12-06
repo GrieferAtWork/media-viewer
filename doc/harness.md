@@ -39,8 +39,9 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 | `src/app/loader.h` | the decode interface: `LoadStatus`, entry-point typedefs, `LoaderInfo`, `FrameInfo`, `RasterRequest` (see `doc/loader.md`) |
 | `src/app/loader.c` | handler registry: routing and capabilities (see `doc/loader.md`) |
 | `src/app/image.c` | one decoded still image: heap RGBA + its error string (see `doc/decoders.md`) |
-| `src/app/dec_stb.c` | stb decoder for bmp/jpg/tga/psd/ppm/pgm |
+| `src/app/dec_stb.c` | stb decoder for bmp/tga/psd/ppm/pgm |
 | `src/app/dec_png.c` | libpng decoder, always 8-bit RGBA |
+| `src/app/dec_jpeg.c` | libjpeg decoder, always 8-bit RGBA |
 | `src/app/media.c` | the current media item: load, composite, error view (see `doc/media.md`) |
 | `src/app/config.c` | every tunable: defaults, .ini parsing, validation |
 | `src/app/util.c` | dynamic buffers, heap strings, CRT debug setup |

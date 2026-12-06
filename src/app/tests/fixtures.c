@@ -474,6 +474,9 @@ void fixtures_prepare(void)
     /* Quality 100 gives unit quantization tables and no chroma subsampling, so
        a flat 8x8 block survives the DCT and the YCbCr round trip exactly. */
     fixture_write_jpg_blocks("blocks32.jpg", 32, 32, 2, 100);
+    /* A JPEG large enough that a decode spans several row blocks and several
+       buffer refills: cancellation has something to stop in the middle of. */
+    fixture_write_jpg("seed256.jpg", 256, 256, 9, 80);
     fixture_write_png_gray("gray8.png",  8, 8, 1);
     fixture_write_png_alpha("alpha8.png", 8, 8, 4);
     fixture_write_png_16("sample16.png", 8, 8, 5);
@@ -492,6 +495,25 @@ void fixtures_prepare(void)
         size_t len = 0;
         char* data = heap_read_file(p, &len);
         if (data && len > 40) fixture_write_raw("truncated.png", data, 40);
+        free(data);
+        free(p);
+    }
+
+    /* A JPEG with a complete header and a scan cut short after its first
+       markers: the geometry reads, the pixel data does not. */
+    {
+        char* p = fixture_path("blocks32.jpg");
+        size_t len = 0;
+        char* data = heap_read_file(p, &len);
+        size_t sos = 0;
+        if (data) {
+            for (size_t i = 0; i + 1 < len; ++i) {
+                if ((unsigned char)data[i] == 0xFF &&
+                    (unsigned char)data[i + 1] == 0xDA) { sos = i; break; }
+            }
+            if (sos && sos + 20 < len) fixture_write_raw("truncated.jpg", data, sos + 20);
+            if (len > 60) fixture_write_raw("header_only.jpg", data, 60);
+        }
         free(data);
         free(p);
     }

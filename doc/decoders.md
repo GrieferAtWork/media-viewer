@@ -1,4 +1,4 @@
-# Still-image decoders (`src/app/image.c`, `dec_stb.c`, `dec_png.c`)
+# Still-image decoders (`src/app/image.c`, `dec_stb.c`, `dec_png.c`, `dec_jpeg.c`)
 
 Every decoder ends in the same shape, so nothing downstream knows or cares which
 format the pixels came from.
@@ -26,9 +26,9 @@ sized from the decoded dimensions. The struct carries pixels only - no channel
 count, no error string. The reason a decode failed belongs to whoever owns the
 media item.
 
-## `dec_stb.c` - bmp, jpg, tga, psd, ppm, pgm
+## `dec_stb.c` - bmp, tga, psd, ppm, pgm
 
-One `open`/`load`/`first`/`close` set serves all six handlers, because stb picks
+One `open`/`load`/`first`/`close` set serves all five handlers, because stb picks
 the format from the bytes rather than from the name.
 
 - `open` widens the path and opens it with `_wfopen` (`file_open_read`), keeping the
@@ -97,6 +97,40 @@ raises `the PNG load was cancelled`, which is swallowed - the context records th
 cancellation and no error text reaches the caller. A short read is reported the way
 libpng reports it, as `Read Error`.
 
+## `dec_jpeg.c` - JPEG (libjpeg)
+
+libjpeg (the libjpeg-turbo static build) is linked into the exe and is the only
+route to `jpg`. Its error manager has no jump buffer of its own, so the context
+embeds a `jpeg_error_mgr` as the first member of a larger struct whose `error_exit`
+formats the library's message into a heap string and `longjmp`s into that struct's
+`jmp_buf`; `emit_message` returns 1, so library warnings never reach stderr. Every
+guarded block enters with `setjmp`, and the same jump path frees frame 0 and
+destroys the decompressor.
+
+- `open` opens the handle, reads the header with `jpeg_read_header` and reports
+  `width`/`height` from the SOF marker, `frames = 1`, `loops = 1`, `seekable = 1`.
+  A header with zero dimensions is a failure.
+- The library reads through a source manager with a 4096-byte window over the
+  context's handle, so a decode never holds the whole file; the skip callback moves
+  the file position when a marker is longer than the window.
+- `jpeg_start_decompress` keeps the library's own output color space: one channel
+  for a grayscale source, three for RGB or YCbCr, four for CMYK. `widen_row` turns
+  each row into four bytes per pixel - grayscale repeats its sample, CMYK loses the
+  key channel and inverts the inks - and that is where the RGBA contract is met.
+  Rows arrive in blocks of 32 and are written straight into frame 0's buffer.
+- Cancellation: `fill_input_buffer` returns FALSE and the row loop breaks as soon as
+  the predicate is true. The context records the cancellation, no library message is
+  recorded, and the call returns `LOAD_CANCELLED` with no pixels and no error text.
+- Failure: `libjpeg could not decode "<path>": <library message>`, or
+  `libjpeg could not read the header of "<path>": ...` when the header itself fails
+  (`the JPEG header is not readable`). A scan that ends early yields no frame: the
+  reason is libjpeg's own (`Application transferred too few scanlines` for a file
+  cut inside the scan data), and `libjpeg stopped at row R of H` is the fallback
+  when the library says nothing.
+- Once frame 0 has been transferred, a further `first` destroys the decompressor,
+  rewinds the handle and reads the header again, so the same file decodes to the
+  same pixels every time.
+
 ## Error reporting
 
 A decoder never shows anything itself: it puts the technical message in the
@@ -110,9 +144,10 @@ message at all, so an abandoned load leaves the previous item's text untouched.
 T4.1 bmp · T4.2 jpg (flat 8x8 blocks, tolerance 1 per channel) · T4.3 png ·
 T4.4 tga · T4.5 ppm · T4.6 pgm (gray -> R=G=B) · T4.7 grayscale PNG ·
 T4.8 alpha preserved · T4.9 16-bit PNG rounds rather than truncates ·
-T4.10 uncompressed 3-plane PSD · T4.11 corrupt file (libpng "Read Error", stb
-"unknown image type") · T4.12 1x1 and 8000x2000 · T4.14 still formats decode with
-no DLL loaded. Interface-level checks on these two decoders: T4.16 geometry from
-the header alone (a header-only PPM opens and then fails to decode) · T4.17/T4.18
-frame-0 transfer versus retention · T4.20 the cancel predicate stops both decoders
-mid-decode with no error text. Fixture shapes: `doc/media-fixtures.md`.
+T4.10 uncompressed 3-plane PSD · T4.11 corrupt file (libpng "Read Error", libjpeg
+"Application transferred too few scanlines", stb "unknown image type") · T4.12 1x1
+and 8000x2000 · T4.14 still formats decode with no DLL loaded. Interface-level checks
+on these decoders: T4.16 geometry from the header alone (a header-only PPM opens and
+then fails to decode) · T4.17/T4.18 frame-0 transfer versus retention, including a
+JPEG whose re-decode is byte-identical · T4.20 the cancel predicate stops each
+decoder mid-decode with no error text. Fixture shapes: `doc/media-fixtures.md`.

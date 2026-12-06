@@ -9,8 +9,8 @@
 /* --------------------------------------------------------------------------
    dec_stb.c - the single stb_image translation unit.
 
-   STB_IMAGE_IMPLEMENTATION is defined exactly once, here, so bmp, jpg, tga,
-   psd, ppm and pgm all share one compiled decoder through the same registry
+   STB_IMAGE_IMPLEMENTATION is defined exactly once, here, so bmp, tga, psd,
+   ppm and pgm all share one compiled decoder through the same registry
    entry points: open reads the header, load/first produce frame 0.
    -------------------------------------------------------------------------- */
 

@@ -9,6 +9,7 @@
 #include "mediatype.h"
 #include "dec_stb.h"
 #include "dec_png.h"
+#include "dec_jpeg.h"
 
 /* --------------------------------------------------------------------------
    One struct per handler. This table is the whole loader: routing, the "which
@@ -28,8 +29,8 @@ static const Loader g_loaders[] = {
     { "stb bmp",   KIND_IMAGE, { FMT_BMP,  FMT_UNKNOWN },
       1, dec_stb_open, dec_stb_load, dec_stb_first, NULL, NULL, NULL, dec_stb_close },
 
-    { "stb jpg",   KIND_IMAGE, { FMT_JPG,  FMT_UNKNOWN },
-      1, dec_stb_open, dec_stb_load, dec_stb_first, NULL, NULL, NULL, dec_stb_close },
+    { "libjpeg jpg", KIND_IMAGE, { FMT_JPG,  FMT_UNKNOWN },
+      1, dec_jpeg_open, dec_jpeg_load, dec_jpeg_first, NULL, NULL, NULL, dec_jpeg_close },
 
     { "stb tga",   KIND_IMAGE, { FMT_TGA,  FMT_UNKNOWN },
       1, dec_stb_open, dec_stb_load, dec_stb_first, NULL, NULL, NULL, dec_stb_close },
