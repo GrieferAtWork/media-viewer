@@ -90,14 +90,14 @@ int main(void)
 #endif // !WITHOUT_TESTS
 
     config_reset();
-    config_load();                 /* image-viewer.ini next to the exe, if present */
+    config_load();                 /* media-viewer.ini next to the exe, if present */
 
     /* The title bar names the file the viewer opened with; with no file it
        shows the message the empty media area carries. */
     Window* win = window_create(opt.initial_file ? path_basename(opt.initial_file)
                                                  : NO_MEDIA_MESSAGE);
     if (!win) {
-        show_messagebox("Image viewer could not open its window.\n\n%s",
+        show_messagebox("Media viewer could not open its window.\n\n%s",
                         util_last_error());
         cli_fini(&opt);
         return 1;

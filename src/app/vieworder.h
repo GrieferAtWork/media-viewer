@@ -95,7 +95,7 @@ bool vo_seed_from_file(ViewOrder* order, const char* path, const char* initial, 
 bool vo_write_seed_file(ViewOrder* order, const char* path);   // [lock]
 
 /* The seed file this process uses when the session ends:
-   <temp>\image-viewer-seed-<pid>.txt. Heap-allocated; the caller frees it. */
+   <temp>\media-viewer-seed-<pid>.txt. Heap-allocated; the caller frees it. */
 char* heap_vo_seed_filename_dbg(LEAK_DBG_PARAMS);
 #define heap_vo_seed_filename() heap_vo_seed_filename_dbg(LEAK_DBG_HERE)
 

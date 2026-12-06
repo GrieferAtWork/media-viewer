@@ -576,7 +576,7 @@ static void t0_22_command_line_split(void)
 {
     /* The quoted name holds characters that no ANSI code page can carry. */
     static const wchar_t* cmdline =
-        L"image-viewer.exe \"\u30AA\u30F3\u25CB.png\" --selftest";
+        L"media-viewer.exe \"\u30AA\u30F3\u25CB.png\" --selftest";
 
     int argc = 0;
     char** args = command_line_split(cmdline, &argc);

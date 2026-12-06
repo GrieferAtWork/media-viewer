@@ -1,7 +1,7 @@
 # Performance tracing
 
-`perf_trace(...)` appends a timestamped line to `image-viewer-perf.log`, the file
-next to the executable - the same folder as `image-viewer.ini`. Tracing is on
+`perf_trace(...)` appends a timestamped line to `media-viewer-perf.log`, the file
+next to the executable - the same folder as `media-viewer.ini`. Tracing is on
 only when the process was started with `--perf-log`; without the flag the macro
 expands to nothing, so the arguments are not even evaluated.
 

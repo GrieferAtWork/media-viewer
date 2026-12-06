@@ -2,8 +2,8 @@
 setlocal enabledelayedexpansion
 
 rem  test.bat - build, then run the app's own self-test suite.
-rem  Default: the debug binary (out\image-viewer-d.exe, /MTd), which validates the
-rem  CRT heap on every allocation. Pass --release to test out\image-viewer-r.exe.
+rem  Default: the debug binary (out\media-viewer-d.exe, /MTd), which validates the
+rem  CRT heap on every allocation. Pass --release to test out\media-viewer-r.exe.
 rem  --dist is refused: that binary is built without the self-test suite, so there
 rem  is nothing to run. Every other argument (--only, --phase, --verbose, ...) is
 rem  handed to the self-test run.
@@ -20,7 +20,7 @@ for %%A in (%*) do (
 )
 
 if %DIST% equ 1 (
-    echo test.bat: --dist builds out\image-viewer.exe without the self-test suite,
+    echo test.bat: --dist builds out\media-viewer.exe without the self-test suite,
     echo           so there is nothing to test. Use no flags - debug - or --release.
     exit /b 1
 )
@@ -31,8 +31,8 @@ if errorlevel 1 (
     exit /b 1
 )
 
-set EXE=%ROOT%out\image-viewer-d.exe
-for %%A in (%*) do if "%%A"=="--release" set EXE=%ROOT%out\image-viewer-r.exe
+set EXE=%ROOT%out\media-viewer-d.exe
+for %%A in (%*) do if "%%A"=="--release" set EXE=%ROOT%out\media-viewer-r.exe
 
 if not exist "%EXE%" (
     echo test.bat: %EXE% does not exist - build failed

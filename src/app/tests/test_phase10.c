@@ -503,7 +503,7 @@ static void t10_13_seed_file_written_now(Window* win)
 /* --------------------------------------------------------------- T10.14 */
 
 /* heap_temp_path() and heap_vo_seed_filename():
-   <temp>\image-viewer-seed-<pid>.txt */
+   <temp>\media-viewer-seed-<pid>.txt */
 static void t10_14_seed_filename(void)
 {
     char* temp = heap_temp_path();
@@ -516,7 +516,7 @@ static void t10_14_seed_filename(void)
     free(wtemp);
 
     char* name = heap_vo_seed_filename();
-    char* want = heap_format("image-viewer-seed-%lu.txt", (unsigned long)GetCurrentProcessId());
+    char* want = heap_format("media-viewer-seed-%lu.txt", (unsigned long)GetCurrentProcessId());
     expect(name != NULL, "heap_vo_seed_filename() returned nothing");
     expect(temp && name && strncmp(name, temp, strlen(temp)) == 0,
            "the seed path '%s' is not inside the temp directory", name ? name : "(null)");
@@ -533,7 +533,7 @@ static void t10_14_seed_filename(void)
    here: its usage text would end up in the report. */
 static void t10_15_cli_arguments(void)
 {
-    char* argv[] = { "image-viewer.exe", "C:\\pic.png", "--vo-seed=order.txt", "--selftest" };
+    char* argv[] = { "media-viewer.exe", "C:\\pic.png", "--vo-seed=order.txt", "--selftest" };
     CliOptions o;
     expect(cli_init(4, argv, &o, true), "a valid command line was rejected");
     expect(o.selftest, "--selftest was not recognised");
@@ -544,7 +544,7 @@ static void t10_15_cli_arguments(void)
     expect(!o.vo_seed_delete, "--vo-seed= asks for the file to be deleted");
     cli_fini(&o);
 
-    char* argv2[] = { "image-viewer.exe", "--vo-seed-and-delete=order.txt", "C:\\pic.png" };
+    char* argv2[] = { "media-viewer.exe", "--vo-seed-and-delete=order.txt", "C:\\pic.png" };
     expect(cli_init(3, argv2, &o, true), "a valid command line was rejected");
     expect(o.vo_seed_file && strcmp(o.vo_seed_file, "order.txt") == 0,
            "--vo-seed-and-delete= did not give the seed file");
@@ -553,30 +553,30 @@ static void t10_15_cli_arguments(void)
     cli_fini(&o);
 
     /* An operand-less form is an unknown option; an empty one a usage error. */
-    char* argv3[] = { "image-viewer.exe", "--vo-seed" };
+    char* argv3[] = { "media-viewer.exe", "--vo-seed" };
     expect(!cli_init(2, argv3, &o, true), "--vo-seed without '=' was accepted");
-    char* argv4[] = { "image-viewer.exe", "--vo-seed-and-delete=" };
+    char* argv4[] = { "media-viewer.exe", "--vo-seed-and-delete=" };
     expect(!cli_init(2, argv4, &o, true), "an empty seed file name was accepted");
-    char* argv5[] = { "image-viewer.exe", "--only" };
+    char* argv5[] = { "media-viewer.exe", "--only" };
     expect(!cli_init(2, argv5, &o, true), "--only without an id was accepted");
     cli_fini(&o);
 
-    char* argv6[] = { "image-viewer.exe", "--selftest" };
+    char* argv6[] = { "media-viewer.exe", "--selftest" };
     expect(cli_init(2, argv6, &o, true), "a plain self-test run was rejected");
     expect(!o.verbose, "the report prints PASS lines without --verbose");
     cli_fini(&o);
 
-    char* argv7[] = { "image-viewer.exe", "--selftest", "--verbose" };
+    char* argv7[] = { "media-viewer.exe", "--selftest", "--verbose" };
     expect(cli_init(3, argv7, &o, true), "--verbose was rejected");
     expect(o.verbose, "--verbose was not recognised");
     cli_fini(&o);
 
-    char* argv8[] = { "image-viewer.exe", "--selftest", "--only", "T0.1" };
+    char* argv8[] = { "media-viewer.exe", "--selftest", "--only", "T0.1" };
     expect(cli_init(4, argv8, &o, true), "--only with an id was rejected");
     expect(o.verbose, "--only does not imply --verbose");
     cli_fini(&o);
 
-    char* argv9[] = { "image-viewer.exe", "--selftest", "--phase", "2" };
+    char* argv9[] = { "media-viewer.exe", "--selftest", "--phase", "2" };
     expect(cli_init(4, argv9, &o, true), "--phase with a number was rejected");
     expect(o.phase == 2, "--phase 2 did not set the phase");
     expect(o.verbose, "--phase does not imply --verbose");

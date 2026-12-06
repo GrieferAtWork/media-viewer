@@ -1,6 +1,6 @@
 # Leak detection (debug builds)
 
-`build.bat` (no flags) -> `out\image-viewer-d.exe`: every CRT allocation is tracked and
+`build.bat` (no flags) -> `out\media-viewer-d.exe`: every CRT allocation is tracked and
 the ones still live at the end of the self-test are dumped to stderr. Each block
 names the **file and line of the call site that asked for the memory**, not the
 `util.c` helper that did the `malloc`. Release builds track nothing (the helpers

@@ -4,7 +4,7 @@
    build.bat runs src\tools\icon-generator\icon-generator.exe, which writes one
    .ico per command plus the application icon into tools\icon-generator\icons,
    and then compiles this file with rc into build\app\res.res, which the link
-   step folds into image-viewer.exe. The icon paths are relative to the project
+   step folds into media-viewer.exe. The icon paths are relative to the project
    root, which build.bat uses as its working directory.
 
    Resource names are the numbers from src\app\icon_ids.h, which icons.c

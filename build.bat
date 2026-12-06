@@ -1,13 +1,13 @@
 @echo off
 rem ===========================================================================
-rem build.bat - build the image viewer (MSVC x64, incremental)
+rem build.bat - build the media viewer (MSVC x64, incremental)
 rem
-rem   build.bat              the debug build (default): out\image-viewer-d.exe,
+rem   build.bat              the debug build (default): out\media-viewer-d.exe,
 rem                          /MTd + _DEBUG, validates the CRT heap on every
 rem                          allocation; rebuilds only stale sources
 rem   build.bat --clean      throw away the object directory and rebuild everything
-rem   build.bat --release    optimized build: out\image-viewer-r.exe
-rem   build.bat --dist       release build with no self-test suite: out\image-viewer.exe
+rem   build.bat --release    optimized build: out\media-viewer-r.exe
+rem   build.bat --dist       release build with no self-test suite: out\media-viewer.exe
 rem                          (/DWITHOUT_TESTS; src\app\tests\ is not compiled). Such a
 rem                          binary cannot run the self-test suite, so test.bat rejects
 rem                          --dist: it is built by hand, from time to time.
@@ -18,10 +18,10 @@ rem   build\app_r\<sub>\<name>.obj  object files (release)
 rem   build\app_dist\...            object files (dist)
 rem   build\app_r\res.res           command icons, compiled from src\app\res.rc
 rem   tools\icon-generator\icons\*.ico   those icons, produced by icon-generator.exe
-rem   out\image-viewer-d.exe        the viewer (debug; also the self-test binary)
-rem   out\image-viewer-r.exe        the viewer (release)
-rem   out\image-viewer.exe          the viewer (dist, no self-test suite)
-rem   out\image-viewer.pdb          debug info
+rem   out\media-viewer-d.exe        the viewer (debug; also the self-test binary)
+rem   out\media-viewer-r.exe        the viewer (release)
+rem   out\media-viewer.exe          the viewer (dist, no self-test suite)
+rem   out\media-viewer.pdb          debug info
 rem   out\*.dll                   FFmpeg DLLs, copied for lazy LoadLibrary
 rem ===========================================================================
 
@@ -48,13 +48,13 @@ if "%MODE%"=="dist" set NOTESTS=1
 set APPSRC=%ROOT%\src\app
 if "%MODE%"=="debug" (
     set OBJROOT=%ROOT%\build\app_d
-    set EXE=%ROOT%\out\image-viewer-d.exe
+    set EXE=%ROOT%\out\media-viewer-d.exe
 ) else if "%MODE%"=="release" (
     set OBJROOT=%ROOT%\build\app_r
-    set EXE=%ROOT%\out\image-viewer-r.exe
+    set EXE=%ROOT%\out\media-viewer-r.exe
 ) else (
     set OBJROOT=%ROOT%\build\app_dist
-    set EXE=%ROOT%\out\image-viewer.exe
+    set EXE=%ROOT%\out\media-viewer.exe
 )
 set OUTDIR=%ROOT%\out
 set PNGLIB=%ROOT%\src\external\libpng\lib
@@ -234,7 +234,7 @@ if %NEED_RES% equ 1 (
 rem ---------------------------------------------------------------------------
 rem link (always; it is fast and keeps .pdb up to date)
 rem
-rem The image viewer is a GUI-subsystem process: double-clicking it opens no
+rem The media viewer is a GUI-subsystem process: double-clicking it opens no
 rem console window. The entry point is still the CRT's mainCRTStartup, which
 rem calls main(argc, argv). In self-test mode main attaches the console of the
 rem command prompt that started it (see util_attach_console in src/app/util.c),

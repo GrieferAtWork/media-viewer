@@ -619,7 +619,7 @@ static void build_copyfilename(Glyph* g, int d)   { (void)d; icon_copy_filename(
 static void build_close(Glyph* g, int d)          { (void)d; icon_close(g); }
 static void build_app(Glyph* g, int d)           { (void)d; icon_app(g); }
 
-/* The file names double as the resource names embedded in image-viewer.exe by
+/* The file names double as the resource names embedded in media-viewer.exe by
    src/app/res.rc: "cmd-<command>" for the glyphs, "app-icon" for the icon
    Windows shows for the executable. */
 static const int APP_ICON_SIZES[] = { 16, 24, 32, 48, 64, 128, 256 };

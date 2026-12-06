@@ -32,7 +32,7 @@ re-entrant, so a setter may be called while the same thread already holds the lo
 
 ## File
 
-- Path: `image-viewer.ini` next to the executable (`heap_module_dir()`), unless
+- Path: `media-viewer.ini` next to the executable (`heap_module_dir()`), unless
   `config_set_path()` overrides it. Self-tests point it at
   `build\selftest\config.ini`.
 - Written only when the config is dirty: `config_save()` writes once and clears

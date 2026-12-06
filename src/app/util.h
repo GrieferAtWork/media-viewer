@@ -64,7 +64,7 @@ const char* path_basename(const char* path);
 /* A name against a ';' separated list of wildcards: '*' stands for any run of
    characters, '?' for exactly one. Comparison is case-insensitive. */
 bool name_matches_patterns(const char* patterns, const char* name);
-char* heap_module_dir_dbg(LEAK_DBG_PARAMS); /* directory of image-viewer.exe */
+char* heap_module_dir_dbg(LEAK_DBG_PARAMS); /* directory of media-viewer.exe */
 #define heap_module_dir() heap_module_dir_dbg(LEAK_DBG_HERE)
 char* heap_temp_path_dbg(LEAK_DBG_PARAMS);  /* GetTempPath(): the user's temp
                                               directory, heap-allocated UTF-8,
@@ -120,7 +120,7 @@ int dpi_scale(int logical_px, UINT dpi);
 
 /* --------------------------------------------------------------------------
    Performance tracing.
-   perf_trace(...) appends one line to image-viewer-perf.log (next to the exe)
+   perf_trace(...) appends one line to media-viewer-perf.log (next to the exe)
    when perf_trace_enabled is set by --perf-log:
 
        <us since process start>	<us since the preceding trace>	<file>:<line>: <message>

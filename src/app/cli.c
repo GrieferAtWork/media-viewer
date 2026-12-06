@@ -10,14 +10,14 @@
 
 void cli_print_usage(void)
 {
-    printf("usage: image-viewer.exe [file] [--selftest] [--list] [--only <ID>] [--phase N] [--verbose] [--perf-log]\n");
+    printf("usage: media-viewer.exe [file] [--selftest] [--list] [--only <ID>] [--phase N] [--verbose] [--perf-log]\n");
 #ifndef WITHOUT_TESTS
     printf("  --selftest                 run the built-in test harness instead of the GUI\n");
     printf("  --list                     print the registered tests and exit\n");
     printf("  --only <ID>                run a single test (e.g. --only T0.3); implies --verbose\n");
     printf("  --phase N                  run only tests of phase N (e.g. --phase 0); implies --verbose\n");
     printf("  --verbose                  print a PASS line for every test that runs; without it only failures are printed\n");
-    printf("  --perf-log                 write perf_trace() lines to image-viewer-perf.log next to the exe\n");
+    printf("  --perf-log                 write perf_trace() lines to media-viewer-perf.log next to the exe\n");
 #endif // !WITHOUT_TESTS
     printf("  --vo-seed=<file>           build the view-order from <file> (one absolute path per line)\n");
     printf("  --vo-seed-and-delete=<file> the same, and delete <file> after it has been read\n");

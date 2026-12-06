@@ -528,7 +528,7 @@ int _test_exception_filter(const char* thread_name, /*DWORD*/unsigned long code)
     }
     fflush(stdout);
     if (!IsDebuggerPresent())
-        MessageBoxW(NULL, L"Attach debugger", L"Image viewer (CRASH)", MB_OK | MB_ICONERROR);
+        MessageBoxW(NULL, L"Attach debugger", L"Media viewer (CRASH)", MB_OK | MB_ICONERROR);
     return EXCEPTION_CONTINUE_SEARCH;
 }
 

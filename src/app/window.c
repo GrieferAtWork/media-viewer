@@ -53,7 +53,7 @@ struct Window {
     bool            _restore_bar_visible;  /* [valid_if(_fullscreen)] the bar master switch before fullscreen */
 };
 
-static const wchar_t WINDOW_CLASS[] = L"ImageViewerWindowClass";
+static const wchar_t WINDOW_CLASS[] = L"MediaViewerWindowClass";
 
 /* Mouse coordinates arrive packed as two signed 16-bit values. */
 static int coord_x(LPARAM lp) { return (int)(short)LOWORD(lp); }

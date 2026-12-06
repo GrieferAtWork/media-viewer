@@ -554,7 +554,7 @@ const char* config_path(void)
 {
     if (!g_path) {
         char* dir = heap_module_dir();
-        g_path = heap_join_path(dir ? dir : ".", "image-viewer.ini");
+        g_path = heap_join_path(dir ? dir : ".", "media-viewer.ini");
         free(dir);
     }
     return g_path;
@@ -585,7 +585,7 @@ char* config_serialize(void)   // [lock]
     config_lock();
     Buf b;
     buf_init(&b);
-    buf_append_str(&b, "# image-viewer configuration\n");
+    buf_append_str(&b, "# media-viewer configuration\n");
 
     for (int i = 0; i < KEY_COUNT; ++i) {
         /* A remembered position is written as a pair; with none, both keys are

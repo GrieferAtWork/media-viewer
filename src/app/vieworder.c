@@ -202,14 +202,14 @@ int vo_seed(ViewOrder* order, const char** paths, int count, const char* initial
 
 /* --------------------------------------------------------------- seed files */
 
-/* <temp>\image-viewer-seed-<pid>.txt: the file this process writes when the
+/* <temp>\media-viewer-seed-<pid>.txt: the file this process writes when the
    session ends, so the order survives a reboot. */
 char* heap_vo_seed_filename_dbg(LEAK_DBG_PARAMS)
 {
     char* temp = heap_temp_path_dbg(LEAK_DBG_ARGS);
     if (!temp) return NULL;
 
-    char* name = heap_format_dbg(LEAK_DBG_HERE_ "image-viewer-seed-%lu.txt",
+    char* name = heap_format_dbg(LEAK_DBG_HERE_ "media-viewer-seed-%lu.txt",
                                  (unsigned long)GetCurrentProcessId());
     if (!name) { free(temp); return NULL; }
 

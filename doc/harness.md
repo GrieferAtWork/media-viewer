@@ -6,12 +6,12 @@ assertions. No user interaction, no sleeps.
 ## Commands
 
 ```
-build.bat                 debug   -> out\image-viewer-d.exe  (/MTd, _DEBUG) - the default
-build.bat --release       release -> out\image-viewer-r.exe
+build.bat                 debug   -> out\media-viewer-d.exe  (/MTd, _DEBUG) - the default
+build.bat --release       release -> out\media-viewer-r.exe
 test.bat                  build + run whole suite (debug binary)
 test.bat --release        same, against the release binary
-image-viewer.exe --selftest [--list | --only <ID> | --phase N] [--verbose]
-image-viewer.exe [file] [--perf-log] [--vo-seed=<file> | --vo-seed-and-delete=<file>]
+media-viewer.exe --selftest [--list | --only <ID> | --phase N] [--verbose]
+media-viewer.exe [file] [--perf-log] [--vo-seed=<file> | --vo-seed-and-delete=<file>]
 ```
 
 Exit codes: `0` all pass, `1` assertion failure, `2` bad usage / no matching test,
@@ -320,7 +320,7 @@ pointer.
 and every setter validates its input (see `doc/config.md`). `ui_bar.c`,
 `render.c` and `window.c` read from it, so a setter plus `ui_invalidate()`
 changes the next capture. In self-test mode the config file is
-`build\selftest\config.ini`, so the tests never touch a real `image-viewer.ini`.
+`build\selftest\config.ini`, so the tests never touch a real `media-viewer.ini`.
 
 ## Media clock
 
@@ -377,6 +377,6 @@ the string it was given - no copy, no allocation.
 ## Message dialogs
 
 `show_messagebox(fmt, ...)` formats a message printf-style, widens it and shows it
-in a modal dialog titled "Image viewer"; both buffers are released inside the call.
+in a modal dialog titled "Media viewer"; both buffers are released inside the call.
 Only the GUI path uses it - the self-test harness never raises a dialog, which
 would block a headless run.
