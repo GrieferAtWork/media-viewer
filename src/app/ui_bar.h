@@ -75,7 +75,7 @@ typedef struct UIBarControl {
     bool    _hot;               /* the pointer is over this button */
     int     _x, _y, _w, _h;     /* [valid_if(_hwnd != NULL)] box of the last layout, client px */
     char*   _label;             /* [0..1] [owned] the button's accessible name */
-    int     _min, _max, _pos;   /* sliders: [1..1] range and thumb, kept normalised
+    int     _min, _max, _pos;   /* sliders: range and thumb, kept normalised
                                    so _min <= _pos <= _max */
     bool    _configured;        /* _min/_max/_pos were pushed into the control */
     HDC     _face_dc;           /* [0..1] [owned] the button's face, painted whole off-screen */
@@ -91,10 +91,10 @@ typedef struct UIBar {
     HANDLE    _theme;                  /* [0..1] [owned] the "Button" theme class of the window */
     WNDPROC   _stock_button_proc;      /* [0..1] the window proc the bar's buttons subclass */
     WNDPROC   _stock_slider_proc;      /* [0..1] the window proc the bar's track bars subclass */
-    bool      _master_visible;         /* [1..1] the switch fullscreen flips; the config rule is separate */
-    bool      _media_has_audio;        /* [1..1] the media on screen carries an audio track */
-    bool      _volume_muted;           /* [1..1] mute override over the volume level */
-    bool      _seek_dragging;          /* [1..1] a seek thumb drag is in progress */
+    bool      _master_visible;         /* the switch fullscreen flips; the config rule is separate */
+    bool      _media_has_audio;        /* the media on screen carries an audio track */
+    bool      _volume_muted;           /* mute override over the volume level */
+    bool      _seek_dragging;          /* a seek thumb drag is in progress */
     bool      _seek_drag_playing;      /* [valid_if(_seek_dragging)] the play state the drag paused */
 } UIBar;
 

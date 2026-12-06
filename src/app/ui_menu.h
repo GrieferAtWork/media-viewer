@@ -44,8 +44,8 @@ typedef struct UIMenu {
     HMENU _shortcut_menu;       /* [0..1] [owned] the popup, rebuilt as the state changes */
     HFONT _entry_font;          /* [0..1] [owned] the font the entries are lettered in */
     int   _entry_font_size;     /* [valid_if(_entry_font != NULL)] the size that font was made for */
-    int   _show_count;          /* [1..1] how many times this instance was opened */
-    char  _label_scratch[64];   /* [1..1] scratch buffer: UTF-8 text of the last label asked for;
+    int   _show_count;          /* how many times this instance was opened */
+    char  _label_scratch[64];   /* scratch buffer: UTF-8 text of the last label asked for;
                                    every menu label fits in it */
 } UIMenu;
 
