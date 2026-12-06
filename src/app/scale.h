@@ -14,10 +14,14 @@
    length S covers the source span [d*S/D, (d+1)*S/D). Every weight is an
    integer:
 
-     nearest : the source pixel containing the span's left edge, weight 1
+     nearest : the source pixel containing the centre of that span, weight 1
      linear  : when the axis grows, the two source pixels either side of
                d*S/D with weights (D - f) and f, f = (d*S) mod D
      area    : the overlap of each source pixel with the span
+
+   The nearest pixel is the one whose own centre is closest to the centre of the
+   span, so a nearest paint and the exact average of the same destination cell
+   describe the same point of the source: refinement does not move the picture.
 
    A destination pixel is the weighted average of its source pixels; the same
    weights apply to the alpha channel.

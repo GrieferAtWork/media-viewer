@@ -16,9 +16,13 @@ exactly only while that product stays under `SAMPLING_AREA_LIMIT` (1<<54, since
 
 | kernel | axis growing | axis shrinking or unchanged |
 |---|---|---|
-| `KERNEL_NEAREST` | copies the source pixel containing the span | same |
+| `KERNEL_NEAREST` | copies the source pixel containing the span's centre | same |
 | `KERNEL_LINEAR` | interpolates between the two source pixels either side of `d*S/D` | area average |
 | `KERNEL_AREA` | area average | area average |
+
+Nearest takes the source pixel that contains `(d + 0.5) * S / D` - the point the
+area average of the span is weighted around - so a nearest paint and the exact
+average of the same cell describe the same source pixel.
 
 The config selects the kernel per media kind and direction:
 
@@ -44,11 +48,11 @@ world row stride. `scale_composite_row` does exactly one screen row of it.
 Media and background meet in that single write - nothing is painted first.
 
 - Nearest sampling walks **runs**: consecutive screen pixels that map to the same
-  source pixel. The mapping is stepped with a remainder accumulator (`sx = d*S/D`
-  without a division per column), so a run is found by comparing adjacent source
-  indices. Four consecutive columns that take four different source pixels are
-  copied as one SSE2 vector; a run of one or two pixels is written with a
-  broadcast store (`write_pixels_bgra`).
+  source pixel. The mapping is stepped with a remainder accumulator over half
+  cells (`sx = (2d+1)*S / (2D)`, no division per column), so a run is found by
+  comparing adjacent source indices. Four consecutive columns that take four
+  different source pixels are copied as one SSE2 vector; a run of one or two
+  pixels is written with a broadcast store (`write_pixels_bgra`).
 - A linear or area row is sampled **separately on each axis**. The contributing
   source rows are folded once into a scratch row of 64-bit column sums
   (`cell[c][k]`), so each destination pixel weights its source columns only once.
@@ -130,6 +134,7 @@ strips the previous view never covered and produces the same picture as a full
 recomposite · T6.37 a pan past the world margin recomposites · T6.38 a panned
 alpha media over a checkerboard still tiles from the client origin · T6.39 a
 composited row over growing, shrinking and unchanged axes matches the linear and
-area kernels pixel for pixel.
+area kernels pixel for pixel · T6.43 nearest samples the source pixel at the cell
+centre, so a step edge crosses in the same column and row as the area average.
 At the zoom rail a destination cell has the largest weights the model allows, and
 `T6.16` checks its exact average is still computed there.

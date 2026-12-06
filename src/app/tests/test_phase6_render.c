@@ -90,11 +90,12 @@ static void t6_10_downsample_area(void)
     expect(one[2] == 3, "the area average of 1,2,3,4 is %d, expected 3 (2.5 rounded)", one[2]);
     expect(one[3] == 255, "the alpha is averaged too, not dropped");
 
-    /* Nearest on a shrinking axis picks the source pixel containing the span. */
+    /* Nearest on a shrinking axis reads the source pixel at the centre of the
+       cell: [10,20] and [30,40] for the two destination pixels. */
     unsigned char nearest_dst[8];
     expect(test_scale_nearest(src, 4, 1, nearest_dst, 2, 1), "nearest downsample could not run");
-    expect(nearest_dst[2] == 10 && nearest_dst[6] == 30,
-           "nearest downsample of [10,20,30,40] is %d,%d, expected 10,30",
+    expect(nearest_dst[2] == 20 && nearest_dst[6] == 40,
+           "nearest downsample of [10,20,30,40] is %d,%d, expected 20,40",
            nearest_dst[2], nearest_dst[6]);
 }
 
@@ -346,7 +347,7 @@ static void t6_35_composite_blend_matches_the_formula(void)
     scale_composite_row(&im, over, 1, KERNEL_NEAREST, near_dst, over, 0, 0, 0, 0, over, &bg);
 
     for (int x = 0; x < over; ++x) {
-        const unsigned char* p = src + (size_t)((x * w) / over) * 4;
+        const unsigned char* p = src + (size_t)(((2LL * x + 1) * w) / (2 * over)) * 4;
         unsigned char back[3];
         ref_bg(&bg, x, 0, back);
 
@@ -365,7 +366,7 @@ static void t6_35_composite_blend_matches_the_formula(void)
     scale_composite_row(&im, less, 1, KERNEL_NEAREST, near_dst, less, 0, 0, 0, 0, less, &bg);
 
     for (int x = 0; x < less; ++x) {
-        const unsigned char* p = src + (size_t)((x * w) / less) * 4;
+        const unsigned char* p = src + (size_t)(((2LL * x + 1) * w) / (2 * less)) * 4;
         unsigned char back[3];
         ref_bg(&bg, x, 0, back);
 
@@ -621,6 +622,68 @@ static void t6_39_row_composite_matches_the_kernel(void)
     image_free(&im);
 }
 
+/* ------------- T6.43 nearest samples the cell the average covers */
+
+/* A linear downsample is painted with the nearest source pixel and later
+   replaced by the exact average of each cell. Both have to describe the same
+   point of the source, or the picture jumps when the refinement lands. */
+static void t6_43_nearest_samples_the_cell_centre(void)
+{
+    const int S = 100, D = 60;                    /* cells cover 5/3 source pixels */
+    const int edge = 49;                          /* columns/rows 49 and up are dark */
+
+    unsigned char* src  = heap_alloc((size_t)S * S * 4);
+    unsigned char* fast = heap_alloc((size_t)D * D * 4);
+    unsigned char* avg  = heap_alloc((size_t)D * D * 4);
+    expect(src && fast && avg, "the sampling buffers could not be allocated");
+
+    for (int y = 0; y < S; ++y) {
+        for (int x = 0; x < S; ++x) {
+            unsigned char* p = src + ((size_t)y * S + x) * 4;
+            p[0] = 0; p[1] = 0;
+            p[2] = (unsigned char)(y < edge ? 240 : 16);   /* a horizontal step */
+            p[3] = 255;
+        }
+    }
+    for (int y = 0; y < S; ++y)
+        for (int x = 0; x < S; ++x)
+            src[((size_t)y * S + x) * 4 + 1] = (unsigned char)(x < edge ? 240 : 16);
+
+    expect(test_scale_nearest(src, S, S, fast, D, D), "the nearest pass could not run");
+    expect(test_scale_linear(src, S, S, avg, D, D),   "the average pass could not run");
+
+    /* Every cell reads the source pixel containing its centre. */
+    for (int y = 0; y < D; ++y) {
+        for (int x = 0; x < D; ++x) {
+            int sx = (2 * x + 1) * S / (2 * D);
+            int sy = (2 * y + 1) * S / (2 * D);
+            const unsigned char* want = src + ((size_t)sy * S + sx) * 4;
+            const unsigned char* got  = fast + ((size_t)y * D + x) * 4;
+            expect(got[2] == want[2] && got[1] == want[1],
+                   "cell (%d,%d) shows (%d,%d); the pixel at its centre is (%d,%d) "
+                   "with value (%d,%d)", x, y, got[2], got[1], sx, sy, want[2], want[1]);
+        }
+    }
+
+    /* The step crosses from bright to dark in the same column and the same row. */
+    int fast_col = -1, avg_col = -1, fast_row = -1, avg_row = -1;
+    for (int x = 0; x < D; ++x)
+        if (fast[(size_t)0 * D * 4 + (size_t)x * 4 + 1] < 128) { fast_col = x; break; }
+    for (int x = 0; x < D; ++x)
+        if (avg[(size_t)0 * D * 4 + (size_t)x * 4 + 1] < 128) { avg_col = x; break; }
+    for (int y = 0; y < D; ++y)
+        if (fast[(size_t)y * D * 4 + 0 * 4 + 2] < 128) { fast_row = y; break; }
+    for (int y = 0; y < D; ++y)
+        if (avg[(size_t)y * D * 4 + 0 * 4 + 2] < 128) { avg_row = y; break; }
+
+    expect(fast_col == avg_col, "the nearest paint crosses the step in column %d, "
+                                "the average in column %d", fast_col, avg_col);
+    expect(fast_row == avg_row, "the nearest paint crosses the step in row %d, "
+                                "the average in row %d", fast_row, avg_row);
+
+    free(src); free(fast); free(avg);
+}
+
 const Test phase6_render_tests[] = {
     { "T6.8", "nearest upscale duplicates the source pixels", t6_8_upscale_nearest },
     { "T6.9", "linear upscale interpolates exactly", t6_9_upscale_linear },
@@ -636,5 +699,7 @@ const Test phase6_render_tests[] = {
       t6_38_alpha_pan_keeps_the_tiles_anchored },
     { "T6.39", "a composite row matches the linear and area kernels",
       t6_39_row_composite_matches_the_kernel },
+    { "T6.43", "nearest samples the source pixel at the cell centre",
+      t6_43_nearest_samples_the_cell_centre },
     { NULL, NULL, NULL },   /* end of table */
 };

@@ -54,8 +54,17 @@ static void axis_of(int d, int S, int D, ScaleKernel kernel, Axis* a)
         return;
     }
 
-    int first = (int)((long long)d * S / D);
-    int last  = (int)(((long long)(d + 1) * S + D - 1) / D);
+    /* Nearest reads the source pixel that contains the cell's centre - the point
+       the average of the span is weighted around - so the fast paint and the
+       exact refinement agree on where the cell sits. Half units keep the
+       rounding as cheap as the truncation it replaces. `lo`/`hi` describe the
+       span; nearest never weights it. */
+    int first = (kernel == KERNEL_NEAREST)
+                ? (int)(((2LL * d + 1) * S) / (2 * D))
+                : (int)((long long)d * S / D);
+    int last  = (kernel == KERNEL_NEAREST)
+                ? first + 1
+                : (int)(((long long)(d + 1) * S + D - 1) / D);
     if (first < 0) first = 0;
     if (last > S)  last = S;
     if (last <= first) last = first + 1;
@@ -96,7 +105,7 @@ static void sample_column(const unsigned char* src, int sw, int sh, int dw,
     dx = clamp_index(dx, dw);
 
     if (kernel == KERNEL_NEAREST) {
-        int sx = clamp_index((int)((long long)dx * sw / dw), sw);
+        int sx = clamp_index((int)(((2LL * dx + 1) * sw) / (2 * dw)), sw);
         const unsigned char* p = src + ((size_t)ay->first * (size_t)sw + (size_t)sx) * 4;
         *b = p[0]; *g = p[1]; *r = p[2]; *a = p[3];
         return;
@@ -128,7 +137,7 @@ static void sample_column(const unsigned char* src, int sw, int sh, int dw,
     }
 
     if (tot <= 0) {                      /* unreachable; nearest is the fallback */
-        int sx = clamp_index((int)((long long)dx * sw / dw), sw);
+        int sx = clamp_index((int)(((2LL * dx + 1) * sw) / (2 * dw)), sw);
         const unsigned char* p = src + ((size_t)ay->first * (size_t)sw + (size_t)sx) * 4;
         *b = p[0]; *g = p[1]; *r = p[2]; *a = p[3];
         return;
@@ -607,12 +616,16 @@ void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
 
         /* Screen columns that map to the same source pixel form a run; the
            source index advances with an accumulator, so no column needs a
-           division. Four columns in a row that map to four consecutive source
-           pixels are written as one vector. Only a row that carries alpha is
-           blended against the media background afterwards. */
-        long long first = (long long)(x0 - origin_x) * sw;
-        int sx  = (int)(first / dw);
-        long long rem = first % dw;
+           division. The accumulator counts in half cells (2*column*S over 2*D):
+           dividing it gives the pixel containing the cell's centre. Four columns
+           in a row that map to four consecutive source pixels are written as one
+           vector. Only a row that carries alpha is blended against the media
+           background afterwards. */
+        const long long step = 2LL * sw;
+        const long long den  = 2LL * dw;
+        long long first = (2LL * (x0 - origin_x) + 1) * sw;
+        int sx  = (int)(first / den);
+        long long rem = first % den;
         int i = 0;
         bool opaque = !src->has_alpha;
         const __m128i all_ff = _mm_set1_epi8((char)0xFF);
@@ -622,8 +635,8 @@ void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
                 long long r = rem;
                 int s = sx;
                 for (int k = 0; k < 4; ++k) {
-                    r += sw;
-                    while (r >= dw) { r -= dw; ++s; }
+                    r += step;
+                    while (r >= den) { r -= den; ++s; }
                 }
                 if (s == sx + 4) {              /* four different source pixels */
                     __m128i p = _mm_loadu_si128(
@@ -644,8 +657,8 @@ void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
 
             do {
                 ++len;
-                rem += sw;
-                while (rem >= dw) { rem -= dw; ++sx; }
+                rem += step;
+                while (rem >= den) { rem -= den; ++sx; }
             } while (sx == cur && i + len < count);
 
             const unsigned char* p = srow + (size_t)cur * 4;
@@ -710,24 +723,26 @@ void scale_grid_nearest(const Image* src, int dw, int dh, CellGrid* g,
     if (!image_is_valid(src) || dw <= 0 || dh <= 0) return;
     if (!grid_covers(g, dy, x0, x1)) return;
 
-    int sy = clamp_index((int)((long long)dy * src->h / dh), src->h);
+    int sy = clamp_index((int)(((2LL * dy + 1) * src->h) / (2 * dh)), src->h);
     const unsigned char* srow = src->bgra + (size_t)sy * (size_t)src->w * 4;
 
     unsigned char* out = grid_cell(g, dy, x0);
     unsigned char* done = grid_flag(g, dy, x0);
 
     /* The source index runs forward with an accumulator, so no column needs a
-       division. */
-    long long first = (long long)x0 * src->w;
-    int sx  = (int)(first / dw);
-    long long rem = first % dw;
+       division; the half-cell numerator rounds to the pixel at the cell centre. */
+    const long long step = 2LL * src->w;
+    const long long den  = 2LL * dw;
+    long long first = (2LL * x0 + 1) * src->w;
+    int sx  = (int)(first / den);
+    long long rem = first % den;
 
     for (int x = x0; x < x1; ++x, out += 4, ++done) {
         if (!*done)
             memcpy(out, srow + (size_t)sx * 4, 4);
 
-        rem += src->w;
-        while (rem >= dw) { rem -= dw; ++sx; }
+        rem += step;
+        while (rem >= den) { rem -= den; ++sx; }
     }
 }
 

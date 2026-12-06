@@ -115,7 +115,9 @@ composite and one commit; a request for the size already in place produces none.
 A linear downsample averages many source pixels per screen pixel, which is far
 slower than the user is willing to wait for. When `scale_method_for` selects
 `KERNEL_LINEAR` for a shrinking media, `media_composite` paints the **nearest**
-sample instead, and the exact averages are produced afterwards by `render_refine()`
+sample instead - the source pixel at the centre of the cell, the same point the
+average covers (`doc/scale.md`) - and the exact averages are produced afterwards
+by `render_refine()`
 (`render.c`) walking the visible media rows of the item's `MediaRefine` object
 (`src/app/media_refine.h`, one per `Media`):
 

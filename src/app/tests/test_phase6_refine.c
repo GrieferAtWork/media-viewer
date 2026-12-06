@@ -96,12 +96,16 @@ static void t6_20_refine_after_nearest(void)
     expect(x1 - x0 == 40 && y1 - y0 == 20, "the zoomed-out view is %dx%d",
            x1 - x0, y1 - y0);
 
-    /* Destination (0,0) samples source (0,0); destination (1,1) samples (2,2). */
+    /* A cell reads the source pixel at its centre: destination (0,0) samples
+       source (1,1), destination (1,1) samples (3,3). */
+    int sr, sg, sb, sa;
     g = test_frame_capture();
-    expect_region_is(g, x0, y0, x0, y0, 55, 39, 65, 255,
-                     "the fast pass shows the nearest source pixel");
-    expect_region_is(g, x0 + 1, y0 + 1, x0 + 1, y0 + 1, 109, 75, 101, 255,
-                     "the fast pass shows the nearest source pixel");
+    fixture_expected_pixel(13, 1, 1, &sr, &sg, &sb, &sa);
+    expect_region_is(g, x0, y0, x0, y0, sr, sg, sb, sa,
+                     "the fast pass shows the source pixel at the cell centre");
+    fixture_expected_pixel(13, 3, 3, &sr, &sg, &sb, &sa);
+    expect_region_is(g, x0 + 1, y0 + 1, x0 + 1, y0 + 1, sr, sg, sb, sa,
+                     "the fast pass shows the source pixel at the cell centre");
     test_frame_free(g);
 
     test_input_pump();                              /* nothing queued: the pass finishes */
