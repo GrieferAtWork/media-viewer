@@ -281,7 +281,7 @@ void ui_menu_draw_item(const DRAWITEMSTRUCT* dis)
     if (colour_luminance(bg) >= 128 && colour_luminance(ink) >= 192) ink = RGB(0, 0, 0);
     if (colour_luminance(bg) <  128 && colour_luminance(ink) <  128) ink = RGB(255, 255, 255);
     /* A greyed entry is drawn dimmed towards the menu background. */
-    if (dis->itemState & ODS_DISABLED) ink = mix_colors(ink, bg, 60);
+    if (dis->itemState & ODS_DISABLED) ink = mix_colors(ink, bg, DISABLED_INK_DIM);
 
     int dpi = (int)window_dpi();
     int gs = dpi_scale(MENU_ICON_LOGICAL, dpi);

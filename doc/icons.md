@@ -26,7 +26,7 @@ source pixels into the cell grid of the requested size, so a glyph is always
 | `icon_mask(cmd, size, out)` | writes `size*size` coverage bytes; returns false when the command has no glyph |
 | `icon_square_size(w, h, margin, dpi)` | largest square fitting a `w x h` box with `margin` logical px clear on each side; 0 when nothing is left |
 | `icon_draw(dc, cmd, x, y, size, r, g, b)` | blends the glyph in the given ink over the pixels already there |
-| `icon_draw_contrast(dc, cmd, x, y, size)` | same, with the ink chosen against that face |
+| `icon_draw_contrast(dc, cmd, x, y, size, dim)` | same, with the ink chosen against that face; `dim` percent of that ink is mixed towards the face |
 | `icons_shutdown()` | releases the scratch surface; called by `shutdown_all()` |
 
 GDI has no alpha blending: the destination rectangle is BitBlt'd into one
@@ -38,6 +38,10 @@ the rectangle blitted back.
 `icon_draw_contrast` takes the mean luminance of the glyph box: face ≥ 128 uses
 `display-bg` as ink, face < 128 uses `text-fg`. When that ink is within 64
 luminance of the face, black or white is used instead.
+
+A disabled control draws its glyph dimmed: `DISABLED_INK_DIM` (60) percent of the
+ink is replaced by the mean face colour. Disabled band buttons and greyed menu
+entries both use that amount.
 
 ## Placement
 

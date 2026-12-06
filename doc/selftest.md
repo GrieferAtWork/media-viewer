@@ -75,9 +75,9 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T7.28 | every menu entry has a glyph for its command; `CMD_NONE`, the rename popup's Confirm/Cancel and Settings-close have none; a glyph covers between 5% and 95% of its box, its average coverage per cell is the same at 16 and 96 px, and no two commands share a glyph |
 | T7.29 | the glyph is the largest square fitting its box minus the DPI-scaled margin on each side, and 0 when nothing is left; masks exist at 1, 20 and 128 px, and size 0 yields nothing |
 | T7.30 | every glyph cell is blended as `(face*(255-a) + ink*a)/255` with exactly the coverage `icon_mask` reports; pixels outside the glyph box and commands without a glyph change nothing |
-| T7.31 | the ink is dark on a light face and light on a dark one; when the configured colour is within 64 luminance of the face, black or white is used |
+| T7.31 | the ink is dark on a light face and light on a dark one; when the configured colour is within 64 luminance of the face, black or white is used; the dimmed ink of a disabled control is that ink mixed 60% towards the face |
 | T7.32 | each bar button paints its command's glyph centred in the box its size allows (2 logical px clear of the frame): ink exactly where the mask has coverage, face untouched where it does not |
-| T7.33 | a disabled button is painted with the disabled face and still shows its glyph |
+| T7.33 | a disabled button is painted with the disabled face, shows its glyph, and that ink stands closer to its face than the enabled button's does |
 | T7.34 | the 20 logical px glyph of an entry sits in the left margin, vertically centred in its measured size, and the label is painted to its right; the widest entry has the longest label |
 | T7.35 | `ui-font-size` 10 against 28 changes an entry's measured width; the glyph size stays the same |
 | T7.36 | painting every button and menu entry five times and reading every mask leaves the process's GDI object count unchanged |

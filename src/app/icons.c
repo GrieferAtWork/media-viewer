@@ -274,7 +274,7 @@ bool icon_draw(HDC dc, Command cmd, int x, int y, int size,
     return BitBlt(dc, x, y, size, size, g_scratch_dc, 0, 0, SRCCOPY) == TRUE;
 }
 
-bool icon_draw_contrast(HDC dc, Command cmd, int x, int y, int size)
+bool icon_draw_contrast(HDC dc, Command cmd, int x, int y, int size, int dim)
 {
     if (!dc || size <= 0) return false;
 
@@ -284,13 +284,20 @@ bool icon_draw_contrast(HDC dc, Command cmd, int x, int y, int size)
     if (BitBlt(g_scratch_dc, 0, 0, size, size, dc, x, y, SRCCOPY) != TRUE) return false;
 
     long long sum = 0;
+    int fr = 0, fg = 0, fb = 0;
     for (int y = 0; y < size; ++y) {
         for (int x = 0; x < size; ++x) {
             const unsigned char* p = surface + ((size_t)y * (size_t)g_scratch_w + (size_t)x) * 4;
             sum += luminance(p[2], p[1], p[0]);
+            fr += p[2];
+            fg += p[1];
+            fb += p[0];
         }
     }
     int face = (int)(sum / ((size_t)size * (size_t)size));
+    fr /= size * size;
+    fg /= size * size;
+    fb /= size * size;
 
     const Config* c = config();
     int ir, ig, ib;
@@ -304,6 +311,15 @@ bool icon_draw_contrast(HDC dc, Command cmd, int x, int y, int size)
     if (ink_lum - face < 64 && face - ink_lum < 64) {
         if (face >= 128) { ir = 0;   ig = 0;   ib = 0;   }
         else             { ir = 255; ig = 255; ib = 255; }
+    }
+
+    /* A disabled control's ink is dimmed towards its face, as a greyed menu
+       entry is towards the menu background. */
+    if (dim > 0) {
+        int d = dim > 100 ? 100 : dim;
+        ir = (ir * (100 - d) + fr * d) / 100;
+        ig = (ig * (100 - d) + fg * d) / 100;
+        ib = (ib * (100 - d) + fb * d) / 100;
     }
 
     blend_ink(surface, g_scratch_w, ic, size, (unsigned char)ir, (unsigned char)ig, (unsigned char)ib);

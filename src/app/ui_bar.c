@@ -432,8 +432,9 @@ bool ui_bar_control_enabled(BarSlot slot)
    Windows owns the control - the frame and the glyph are drawn here. The face
    comes from the "Button" theme class in the state the control is in; the
    glyph comes from the command's embedded icon, in an ink that reads against
-   that face. A button without a glyph (or on a system where the theme call
-   fails) still gets a plain face and frame.
+   that face, dimmed towards it when the control is disabled. A button without a
+   glyph (or on a system where the theme call fails) still gets a plain face
+   and frame.
    -------------------------------------------------------------------------- */
 
 static BarCtl* bar_find_by_hwnd(HWND h)
@@ -535,13 +536,15 @@ static HDC button_face_dc(HDC target, BarCtl* c, int w, int h)
 static void paint_button(HDC dc, int w, int h, BarCtl* c, const DRAWITEMSTRUCT* dis)
 {
     RECT r = { 0, 0, w, h };
+    int state = button_theme_state(c, dis);
 
-    paint_button_face(dc, &r, button_theme_state(c, dis));
+    paint_button_face(dc, &r, state);
     if (dis->itemState & ODS_FOCUS) DrawFocusRect(dc, &r);
 
     int gx, gy, gs;
     if (c->cmd != CMD_NONE && glyph_box(w, h, &gx, &gy, &gs))
-        icon_draw_contrast(dc, c->cmd, gx, gy, gs);
+        icon_draw_contrast(dc, c->cmd, gx, gy, gs,
+                           state == PBS_DISABLED ? DISABLED_INK_DIM : 0);
 }
 
 void ui_bar_draw_item(const DRAWITEMSTRUCT* dis)

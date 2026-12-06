@@ -363,7 +363,8 @@ static void t7_30_blending_is_exact(void)
 
 /* icon_draw_contrast() picks the ink from the surface the glyph sits on: the
    configured UI colour when it reads against that surface, the opposite
-   extreme when it is too close to it. */
+   extreme when it is too close to it. With a dim, that ink is mixed towards
+   the surface - what a disabled control uses. */
 static void t7_31_contrast_ink(void)
 {
     const int S = 32;
@@ -396,18 +397,28 @@ static void t7_31_contrast_ink(void)
         config_set_colour("text-color",         cases[i].ir, cases[i].ig, cases[i].ib);
         surface_fill(&s, cases[i].fr, cases[i].fg, cases[i].fb);
 
-        expect(icon_draw_contrast(s.dc, CMD_ZOOM_IN, 0, 0, S), "icon_draw_contrast failed");
+        for (int dim = 0; dim <= DISABLED_INK_DIM; dim += DISABLED_INK_DIM) {
+            surface_fill(&s, cases[i].fr, cases[i].fg, cases[i].fb);
+            expect(icon_draw_contrast(s.dc, CMD_ZOOM_IN, 0, 0, S, dim),
+                   "icon_draw_contrast failed");
 
-        int ir = expected_ink[i][0], ig = expected_ink[i][1], ib = expected_ink[i][2];
-        int er = (cases[i].fr * (255 - cov) + ir * cov) / 255;
-        int eg = (cases[i].fg * (255 - cov) + ig * cov) / 255;
-        int eb = (cases[i].fb * (255 - cov) + ib * cov) / 255;
+            int ir = expected_ink[i][0], ig = expected_ink[i][1], ib = expected_ink[i][2];
+            if (dim) {
+                ir = (ir * (100 - dim) + cases[i].fr * dim) / 100;
+                ig = (ig * (100 - dim) + cases[i].fg * dim) / 100;
+                ib = (ib * (100 - dim) + cases[i].fb * dim) / 100;
+            }
 
-        int r, g, b;
-        surface_pixel(&s, fx, fy, &r, &g, &b);
-        expect(r == er && g == eg && b == eb,
-               "glyph ink on a (%d,%d,%d) face is (%d,%d,%d), expected (%d,%d,%d)",
-               cases[i].fr, cases[i].fg, cases[i].fb, r, g, b, er, eg, eb);
+            int er = (cases[i].fr * (255 - cov) + ir * cov) / 255;
+            int eg = (cases[i].fg * (255 - cov) + ig * cov) / 255;
+            int eb = (cases[i].fb * (255 - cov) + ib * cov) / 255;
+
+            int r, g, b;
+            surface_pixel(&s, fx, fy, &r, &g, &b);
+            expect(r == er && g == eg && b == eb,
+                   "glyph ink of dim %d on a (%d,%d,%d) face is (%d,%d,%d), expected (%d,%d,%d)",
+                   dim, cases[i].fr, cases[i].fg, cases[i].fb, r, g, b, er, eg, eb);
+        }
     }
 
     config_reset();
@@ -486,8 +497,8 @@ static void t7_32_bar_button_glyphs(void)
 
 /* --------------------------------------------------------------- T7.33 */
 
-/* A disabled button is painted in the system's disabled state and still shows
-   its glyph in ink that reads against that face. */
+/* A disabled button is painted in the system's disabled state and shows its
+   glyph dimmed towards that face, the way a greyed menu entry is. */
 static void t7_33_disabled_button_keeps_its_glyph(void)
 {
     window_set_fullscreen(false);
@@ -519,6 +530,9 @@ static void t7_33_disabled_button_keeps_its_glyph(void)
     int gx, gy, gs;
     expect(ui_bar_control_glyph(SLOT_PREV, &gx, &gy, &gs), "the disabled Prev button has no glyph box");
 
+    unsigned char mask[64 * 64];
+    expect(icon_mask(CMD_PREV, gs, mask), "no glyph for the Prev button at %d px", gs);
+
     int r, g, b;
     surface_pixel(&on,  gx, gy, &r, &g, &b);
     int face_on = lum(r, g, b);
@@ -526,6 +540,28 @@ static void t7_33_disabled_button_keeps_its_glyph(void)
     int face_off = lum(r, g, b);
     expect(face_on != face_off,
            "the disabled button is painted with the face of the enabled one (%d)", face_on);
+
+    /* Strongest ink each button shows: the disabled one stands closer to its
+       own face than the enabled one does to the face it is drawn on. */
+    int ink_on = 0, ink_off = 0;
+    for (int y = 0; y < gs; ++y) {
+        for (int x = 0; x < gs; ++x) {
+            if (!mask[(size_t)y * gs + x]) continue;
+            int rr, gg, bb, d;
+            surface_pixel(&on,  gx + x, gy + y, &rr, &gg, &bb);
+            d = lum(rr, gg, bb) - face_on;
+            if (d < 0) d = -d;
+            if (d > ink_on) ink_on = d;
+
+            surface_pixel(&off, gx + x, gy + y, &rr, &gg, &bb);
+            d = lum(rr, gg, bb) - face_off;
+            if (d < 0) d = -d;
+            if (d > ink_off) ink_off = d;
+        }
+    }
+    expect(ink_off > 0, "the disabled Prev button shows no glyph");
+    expect(ink_off < ink_on, "the disabled glyph ink stands %d away from its face, the enabled one %d",
+           ink_off, ink_on);
 
     int ix0, iy0, ix1, iy1, cx, cy;
     int ink = ink_extent(&off, gx, gy, gs, face_off, &ix0, &iy0, &ix1, &iy1, &cx, &cy);

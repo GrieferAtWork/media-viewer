@@ -26,6 +26,11 @@
    255 fully covered. false when there is no glyph for the command. */
 bool icon_mask(Command cmd, int size, unsigned char* out);
 
+/* How far a disabled control's ink is dimmed towards its own surface: 60
+   percent of the surface, 40 percent of the ink. Greyed menu entries and
+   disabled band buttons both use it. */
+#define DISABLED_INK_DIM 60
+
 /* Largest square glyph that fits a w x h box with `margin` logical pixels of
    clearance on every side. 0 when the box is too small for any glyph. */
 int icon_square_size(int w, int h, int margin_logical, UINT dpi);
@@ -36,8 +41,10 @@ bool icon_draw(HDC dc, Command cmd, int x, int y, int size,
                unsigned char ink_r, unsigned char ink_g, unsigned char ink_b);
 
 /* Same, with the ink chosen so it contrasts with the pixels already in the
-   rectangle: dark ink on a light face, light ink on a dark one. */
-bool icon_draw_contrast(HDC dc, Command cmd, int x, int y, int size);
+   rectangle: dark ink on a light face, light ink on a dark one. `dim` mixes
+   that ink `dim` percent towards the face - 0 for full strength, 60 is the
+   dimming a disabled control uses. */
+bool icon_draw_contrast(HDC dc, Command cmd, int x, int y, int size, int dim);
 
 /* Release the scratch surface used for blending. */
 void icons_shutdown(void);
