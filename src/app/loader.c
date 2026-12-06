@@ -56,7 +56,8 @@ static const Loader g_loaders[] = {
     { "scintilla", KIND_TEXT,  { FMT_TXT,  FMT_UNKNOWN },
       NULL, NULL, NULL, NULL, NULL, NULL, dec_txt_read, NULL },
 
-    { "ffmpeg",    KIND_VIDEO, { FMT_MP4, FMT_MKV, FMT_AVI, FMT_FLV, FMT_UNKNOWN },
+    { "ffmpeg",    KIND_VIDEO, { FMT_MP4, FMT_MKV, FMT_AVI, FMT_FLV, FMT_ASF,
+                                 FMT_MPEG, FMT_MPEGTS, FMT_OGG, FMT_WEBP, FMT_UNKNOWN },
       NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL }
 };
 

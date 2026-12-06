@@ -9,11 +9,13 @@ bytes (`MEDIATYPE_HEAD_BYTES`) and the path. No I/O inside the sniff itself.
 |---|---|
 | `KIND_IMAGE` | bmp, jpg/jpeg, png/apng, gif, svg, psd, tga, ppm, pgm, ico |
 | `KIND_TEXT`  | txt, md |
-| `KIND_VIDEO` | mp4, mov, mkv, avi, flv |
+| `KIND_VIDEO` | mp4/mov/m4v/3gp/3g2, mkv/webm/mk3d, avi, flv, asf/wmv, mpeg, mpegts, ogv, webp |
 | `KIND_UNKNOWN` | anything else |
 
 `MediaFormat` is the enum behind the table (`FMT_UNKNOWN` .. `FMT_COUNT-1`).
-Extension → format is `g_ext_table`; kind comes from `g_format_kinds`.
+Extension → format is `g_ext_table`; kind comes from `g_format_kinds`. Every
+video extension in the table is a container FFmpeg demuxes, so a file of that
+kind is handed to FFmpeg by name.
 
 ## Precedence
 
@@ -42,10 +44,15 @@ exempt — an SVG file is text.
 | `FF D8 FF` | jpg | |
 | `GIF87a` / `GIF89a` | gif | |
 | `8BPS` | psd | |
-| `1A 45 DF A3` | mkv | EBML top-level tag; 16 bytes minimum |
-| `ftyp` at offset 4 | mp4 | also `.mov` |
+| `1A 45 DF A3` | mkv | EBML top-level tag, so `.webm` and `.mk3d` land here too; 16 bytes minimum |
+| `ftyp` at offset 4 | mp4 | also `.mov`, `.m4v`, `.3gp`, `.3g2` |
 | `RIFF` + `AVI ` at offset 8 | avi | |
 | `FLV` | flv | |
+| `30 26 B2 75` | asf | ASF header GUID; also `.wmv` |
+| `00 00 01 BA` / `00 00 01 B3` | mpeg | MPEG-1/2 program stream sequence or GOP header |
+| `OggS` | ogv | Ogg page header |
+| `RIFF` + `WEBP` at offset 8 | webp | |
+| — | mpegts | no signature fits in 64 bytes: the packets are 188 bytes wide, so only the extension identifies `.ts`, `.mts`, `.m2ts` |
 | `00 00 01 00` | ico | 4 bytes minimum |
 | `00 00 02 00` + non-zero entry count | — | cursors: known family, no decoder; count required because a raw TGA header starts with the same bytes |
 | `P2`/`P5` | pgm | |

@@ -17,7 +17,7 @@
    raster = raster-per-paint, text = text. Full interface: doc/loader.md.
    -------------------------------------------------------------------------- */
 
-#define LOADER_FORMATS_PER_HANDLER 8
+#define LOADER_FORMATS_PER_HANDLER 12   /* widest formats[] in the registry (ffmpeg) */
 
 typedef struct LoaderCtx LoaderCtx;   /* opaque: each decoder defines its own state */
 

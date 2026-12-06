@@ -23,6 +23,13 @@ int fixture_audio_sample(int index, int sample_rate);
    carries a PCM audio stream of the same length; with 0 it has no audio. */
 bool fixture_write_video(const char* name, int w, int h, int frames, int fps, int sample_rate);
 
+/* The same picture muxed into whichever container `name`'s extension selects,
+   with `codec` overriding FFmpeg's default choice when that default cannot take
+   the frame rate (MPEG-1 caps at 25/30 fps). Lossy: only geometry and frame
+   counts are asserted on these files. */
+bool fixture_write_video_container(const char* name, int w, int h, int frames, int fps,
+                                   const char* codec);
+
 /* A lossless FFV1 yuv420p video whose frames are split into horizontal bands of
    `split` rows, each band a flat grey. fixture_band_colour is the value band
    `band` of frame `frame` decodes to. */

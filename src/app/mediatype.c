@@ -55,6 +55,10 @@ static int min_header_bytes(MediaFormat fmt)
         case FMT_MP4: return 12;
         case FMT_AVI: return 12;
         case FMT_FLV: return 3;
+        case FMT_ASF: return 4;
+        case FMT_MPEG: return 4;
+        case FMT_OGG: return 4;
+        case FMT_WEBP: return 12;
         case FMT_TGA: return 18;
         case FMT_PPM: return 2;
         case FMT_PGM: return 2;
@@ -237,6 +241,25 @@ static HeaderProbe mediatype_probe_header(const unsigned char* head, size_t head
         if (head_has(head, head_len, 0, "FLV"))
             return probe_result(FMT_FLV, "magic 'FLV'");
 
+        /* ASF header GUID, stored mixed-endian: 30 26 B2 75 ... */
+        if (head_has_n(head, head_len, 0, (const unsigned char*)"\x30\x26\xB2\x75", 4))
+            return probe_result(FMT_ASF, "ASF header GUID 30 26 B2 75");
+
+        /* MPEG program stream: a sequence header (BA) or a GOP header (B3).
+           MPEG-TS has no signature inside the head: its packets are 188 bytes
+           wide, so only the extension identifies it. */
+        if (head_has_n(head, head_len, 0, (const unsigned char*)"\x00\x00\x01\xBA", 4))
+            return probe_result(FMT_MPEG, "MPEG sequence header 00 00 01 BA");
+        if (head_has_n(head, head_len, 0, (const unsigned char*)"\x00\x00\x01\xB3", 4))
+            return probe_result(FMT_MPEG, "MPEG GOP header 00 00 01 B3");
+
+        if (head_has(head, head_len, 0, "OggS"))
+            return probe_result(FMT_OGG, "magic 'OggS'");
+
+        /* WebP: a RIFF chunk whose fourcc at offset 8 is 'WEBP'. */
+        if (head_has(head, head_len, 0, "RIFF") && head_has(head, head_len, 8, "WEBP"))
+            return probe_result(FMT_WEBP, "magic 'RIFF' + 'WEBP' at offset 8");
+
         /* The icon directory header: reserved 00 00, type 1 (icon). Type 2 is a
            cursor: a known family this viewer does not read. A raw TGA header
            starts with the same four bytes, so a type-2 match needs a directory
@@ -290,22 +313,33 @@ static HeaderProbe mediatype_probe_header(const unsigned char* head, size_t head
 
 static const char* g_format_names[] = {
     "unknown", "bmp", "jpg", "png", "gif", "svg", "psd", "tga", "ppm", "pgm",
-    "ico", "txt", "mp4", "mkv", "avi", "flv"
+    "ico", "txt", "mp4", "mkv", "avi", "flv", "asf", "mpeg", "mpegts", "ogg", "webp"
 };
 
 static const MediaKind g_format_kinds[] = {
     KIND_UNKNOWN, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE,
     KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_TEXT,
-    KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO
+    KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO,
+    KIND_VIDEO, KIND_VIDEO, KIND_VIDEO
 };
 
-/* Supported extensions. The header beats the extension. */
+/* Supported extensions. The header beats the extension. Every container here is
+   one FFmpeg demuxes: mp4/mov (ISOMBFF), matroska/webm, avi, flv, asf, MPEG
+   program streams, MPEG-TS, Ogg and WebP. */
 static const struct { const char* ext; MediaFormat fmt; } g_ext_table[] = {
-    {"bmp",  FMT_BMP}, {"jpg",  FMT_JPG}, {"jpeg", FMT_JPG}, {"png", FMT_PNG},
-    {"apng", FMT_PNG}, {"gif",  FMT_GIF}, {"svg",  FMT_SVG}, {"psd", FMT_PSD},
+    {"bmp",  FMT_BMP}, {"jpg",  FMT_JPG}, {"jpeg", FMT_JPG}, {"png",  FMT_PNG},
+    {"apng", FMT_PNG}, {"gif",  FMT_GIF}, {"svg",  FMT_SVG}, {"psd",  FMT_PSD},
     {"tga",  FMT_TGA}, {"ppm",  FMT_PPM}, {"pgm",  FMT_PGM}, {"ico",  FMT_ICO},
-    {"txt",  FMT_TXT}, {"md",   FMT_TXT}, {"mp4",  FMT_MP4}, {"mov",  FMT_MP4},
-    {"mkv",  FMT_MKV}, {"avi",  FMT_AVI}, {"flv",  FMT_FLV}
+    {"txt",  FMT_TXT}, {"md",   FMT_TXT},
+    {"mp4",  FMT_MP4}, {"mov",  FMT_MP4}, {"m4v",  FMT_MP4}, {"3gp",  FMT_MP4},
+    {"3g2",  FMT_MP4},
+    {"mkv",  FMT_MKV}, {"mk3d", FMT_MKV}, {"webm", FMT_MKV},
+    {"avi",  FMT_AVI}, {"flv",  FMT_FLV},
+    {"asf",  FMT_ASF}, {"wmv",  FMT_ASF},
+    {"mpg",  FMT_MPEG}, {"mpeg", FMT_MPEG}, {"m2v",  FMT_MPEG}, {"vob",  FMT_MPEG},
+    {"ts",   FMT_MPEGTS}, {"mts", FMT_MPEGTS}, {"m2ts", FMT_MPEGTS},
+    {"ogv",  FMT_OGG},
+    {"webp", FMT_WEBP}
 };
 
 MediaFormat mediatype_format_from_extension(const char* path)

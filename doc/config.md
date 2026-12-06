@@ -80,7 +80,7 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `default-zoom` | `auto-fit` | fit, fill, 100, auto-fit | reject |
 | `zoom-step` | 0.1 | 0.01..10 | clamp |
 | `autoplay` | true | bool | reject |
-| `view-order-pattern` | `*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.ico;*.txt;*.md;*.mp4;*.mov;*.mkv;*.avi;*.flv` | wildcard list | reject |
+| `view-order-pattern` | `*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.ico;*.txt;*.md;*.mp4;*.mov;*.m4v;*.3gp;*.3g2;*.mkv;*.mk3d;*.webm;*.avi;*.flv;*.asf;*.wmv;*.mpg;*.mpeg;*.m2v;*.vob;*.ts;*.mts;*.m2ts;*.ogv;*.webp` | wildcard list | reject |
 | `split-layout` | `left-right` | left-right, right-left, top-bottom, bottom-top, none | reject |
 | `split-text-pattern` | `*.txt;*.md` | wildcard list | reject |
 | `split-separator` | 0.5 | 0.0..1.0 | clamp |

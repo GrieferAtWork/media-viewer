@@ -95,6 +95,15 @@ static void t3_1_magic_table(void)
                                                'm','a','t','r','o','s','k','a' };
     static const unsigned char avi_head[]  = { 'R','I','F','F', 0x20,0,0,0, 'A','V','I',' ' };
     static const unsigned char flv_head[]  = { 'F','L','V', 1,0, 0,0,0x40 };
+    static const unsigned char asf_head[]  = { 0x30,0x26,0xB2,0x75, 0x8E,0x66,0xCF,0x11,
+                                               0xA6,0xD9,0x00,0xAA,0x00,0x62,0xCE,0x6C };
+    static const unsigned char mpg_head[]  = { 0x00,0x00,0x01,0xBA, 0x02,0x00,0x20,0x13,
+                                               0xFF,0xFF,0xE0,0x18 };
+    static const unsigned char ogg_head[]  = { 'O','g','g','S', 0x00,0x00, 0x01,0x00,
+                                               0x00,0x00,0x00,0x00, 0x1A,0x4B,0xC3,0x77 };
+    static const unsigned char webp_head[] = { 'R','I','F','F', 0x2A,0x00,0x00,0x00,
+                                               'W','E','B','P', 'V','P','8',' ' };
+    static const unsigned char ts_head[]   = { 0x47,0x40,0x11,0x10, 0x00,0x42,0xF0,0x25 };
     static const unsigned char ico_head[]  = { 0,0, 1,0, 3,0, 0x10,0x10, 0,0,
                                                0x40,0,0,0, 0x16,0,0,0 };
     static const unsigned char cursor_head[] = { 0,0, 2,0, 1,0, 0x10,0x10 };
@@ -117,6 +126,15 @@ static void t3_1_magic_table(void)
         { "movie.mkv",   mkv_head,  sizeof(mkv_head),  FMT_MKV, KIND_VIDEO },
         { "movie.avi",   avi_head,  sizeof(avi_head),  FMT_AVI, KIND_VIDEO },
         { "movie.flv",   flv_head,  sizeof(flv_head),  FMT_FLV, KIND_VIDEO },
+        { "movie.webm",  mkv_head,  sizeof(mkv_head),  FMT_MKV, KIND_VIDEO },
+        { "movie.m4v",   mp4_head,  sizeof(mp4_head),  FMT_MP4, KIND_VIDEO },
+        { "movie.wmv",   asf_head,  sizeof(asf_head),  FMT_ASF, KIND_VIDEO },
+        { "movie.mpg",   mpg_head,  sizeof(mpg_head),  FMT_MPEG, KIND_VIDEO },
+        { "movie.ogv",   ogg_head,  sizeof(ogg_head),  FMT_OGG, KIND_VIDEO },
+        { "shot.webp",   webp_head, sizeof(webp_head), FMT_WEBP, KIND_VIDEO },
+        /* MPEG-TS has no signature inside 64 bytes: 188-byte packets put the
+           sync byte too far apart, so only the extension identifies it. */
+        { "stream.m2ts", ts_head,   sizeof(ts_head),   FMT_MPEGTS, KIND_VIDEO },
         { "shell.ico",   ico_head,  sizeof(ico_head),  FMT_ICO, KIND_IMAGE }
     };
 
@@ -293,6 +311,22 @@ static void t3_1_magic_table(void)
            "an empty extension produced a media type");
     expect(mediatype_format_from_extension("archive.zip") == FMT_UNKNOWN,
            "'zip' is not a supported media extension");
+
+    /* Every container FFmpeg demuxes has its canonical extensions in the table. */
+    static const struct { const char* name; MediaFormat want; } ext_cases[] = {
+        { "clip.webm",    FMT_MKV },  { "stereo.mk3d", FMT_MKV },
+        { "clip.m4v",     FMT_MP4 },  { "phone.3gp",   FMT_MP4 },
+        { "phone.3g2",    FMT_MP4 },
+        { "clip.wmv",     FMT_ASF },  { "clip.asf",    FMT_ASF },
+        { "clip.mpg",     FMT_MPEG }, { "disc.vob",    FMT_MPEG },
+        { "broadcast.m2ts", FMT_MPEGTS }, { "broadcast.ts", FMT_MPEGTS },
+        { "clip.ogv",     FMT_OGG },  { "shot.webp",   FMT_WEBP }
+    };
+    for (size_t i = 0; i < countof(ext_cases); ++i) {
+        expect(mediatype_format_from_extension(ext_cases[i].name) == ext_cases[i].want,
+               "'%s' is not routed to %s", ext_cases[i].name,
+               mediatype_format_name(ext_cases[i].want));
+    }
 }
 
 /* --------------------------------------------------- T3.2 header vs extension */
@@ -707,6 +741,13 @@ static void t3_8_real_files_from_disk(void)
         { "clip.mkv",    FMT_MKV, KIND_VIDEO },
         { "clip.avi",    FMT_AVI, KIND_VIDEO },
         { "clip.flv",    FMT_FLV, KIND_VIDEO },
+        { "container.webm", FMT_MKV, KIND_VIDEO },
+        { "container.m4v",  FMT_MP4, KIND_VIDEO },
+        { "container.wmv",  FMT_ASF, KIND_VIDEO },
+        { "container.mpg",  FMT_MPEG, KIND_VIDEO },
+        { "container.m2ts", FMT_MPEGTS, KIND_VIDEO },
+        { "container.ogv",  FMT_OGG, KIND_VIDEO },
+        { "container.webp", FMT_WEBP, KIND_VIDEO },
         { "extension_only.mov", FMT_MP4, KIND_VIDEO }  /* extension decides */
     };
 

@@ -172,6 +172,28 @@ void fixture_band_colour(int frame, int band, int* r, int* g, int* b)
 
 /* A lossless FFV1 yuv420p video whose frames are split into horizontal bands of
    `split` rows, each band a flat grey of its own. */
+bool fixture_write_video_container(const char* name, int w, int h, int frames, int fps,
+                                   const char* codec)
+{
+    app_assert(name != NULL);
+    app_assert(w > 0 && h > 0 && frames > 0 && fps > 0);
+
+    char* out    = fixture_path(name);
+    char* source = video_source(w, h, fps);
+    char* args;
+
+    if (codec)
+        args = heap_format("%s -frames:v %d -c:v %s \"%s\"", source, frames, codec, out);
+    else
+        args = heap_format("%s -frames:v %d \"%s\"", source, frames, out);
+
+    bool ok = run_ffmpeg(args);
+    free(args);
+    free(source);
+    free(out);
+    return ok;
+}
+
 bool fixture_write_video_bands(const char* name, int w, int h, int frames, int fps, int split)
 {
     app_assert(name != NULL);
@@ -236,6 +258,24 @@ void fixtures_prepare_video(void)
        be checked for the rows it actually read. */
     if (!fixture_write_video_bands("video_bands.mkv", 32, 24, 10, 10, 8))
         printf("[fixtures] video_bands.mkv: %s\n", util_last_error());
+    /* A real file for every container the format table routes to FFmpeg. */
+    static const struct { const char* name; const char* codec; } containers[] = {
+        { "container.webm", NULL },
+        { "container.m4v",  NULL },
+        { "container.wmv",  NULL },
+        { "container.mpg",  "mpeg2video" },
+        { "container.m2ts", NULL },
+        { "container.ts",   NULL },
+        { "container.ts",   NULL },
+        { "container.ogv",  NULL },
+        { "container.webp", "libwebp" }
+    };
+    for (size_t i = 0; i < countof(containers); ++i) {
+        if (!fixture_write_video_container(containers[i].name, 32, 24, 10, 10,
+                                          containers[i].codec))
+            printf("[fixtures] %s: %s\n", containers[i].name, util_last_error());
+    }
+
     /* A real MKV whose container is cut off: FFmpeg reports the failure itself. */
     if (!fixture_write_video_broken("broken.mkv", 32, 24, 10, 10, 256))
         printf("[fixtures] broken.mkv: %s\n", util_last_error());

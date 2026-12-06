@@ -14,6 +14,7 @@
 #include "../render.h"
 #include "../window.h"
 #include "../media.h"
+#include "../mediatype.h"
 #include "../video.h"
 #include "../ffmpeg.h"
 #include "../image.h"
@@ -818,6 +819,35 @@ static void t13_16_volume_follows_the_media(Window* win)
            "the volume control did not come back with the audio");
 }
 
+/* --------- T13.17 every container the registry routes to FFmpeg decodes ------ */
+
+/* One real file per container family the format table knows: each is opened,
+   comes to rest and publishes its geometry. */
+static void t13_17_containers_route_to_ffmpeg(Window* win)
+{
+    static const struct { const char* name; MediaFormat want; } containers[] = {
+        { "container.webm", FMT_MKV },
+        { "container.m4v",  FMT_MP4 },
+        { "container.wmv",  FMT_ASF },
+        { "container.mpg",  FMT_MPEG },
+        { "container.m2ts", FMT_MPEGTS },
+        { "container.ts",   FMT_MPEGTS },
+        { "container.ogv",  FMT_OGG },
+        { "container.webp", FMT_WEBP }
+    };
+
+    for (size_t i = 0; i < countof(containers); ++i) {
+        Video* video = video_scene_dry(win, containers[i].name);
+        if (!video) continue;
+
+        expect(video_width(video) == kVideoW && video_height(video) == kVideoH,
+               "%s reports %dx%d, the fixture is %dx%d", containers[i].name,
+               video_width(video), video_height(video), kVideoW, kVideoH);
+        expect(test_video_wait_frames(video, 1, 900),
+               "%s decoded no frame: %s", containers[i].name, video_error(video));
+    }
+}
+
 const Test phase13_video_tests[] = {    INTEGRATION_TEST("T13.1",  "FFmpeg is bound on the first video only",     t13_1_lazy_dll),
     INTEGRATION_TEST("T13.2",  "decoded frames carry the fixture's colours",  t13_2_frame_pixels),
     INTEGRATION_TEST("T13.3",  "seeking selects the expected frame",          t13_3_seek_accuracy),
@@ -834,5 +864,6 @@ const Test phase13_video_tests[] = {    INTEGRATION_TEST("T13.1",  "FFmpeg is bo
     INTEGRATION_TEST("T13.14", "a seek bar past the 16-bit thumb field keeps its position", t13_14_seek_bar_beyond_16_bits),
     INTEGRATION_TEST("T13.15", "the frame step keys move a video one frame at a time", t13_15_frame_step),
     INTEGRATION_TEST("T13.16", "the volume control belongs to the media on screen",    t13_16_volume_follows_the_media),
+    INTEGRATION_TEST("T13.17", "every container routed to FFmpeg opens and publishes its geometry", t13_17_containers_route_to_ffmpeg),
     TEST_TABLE_END
 };

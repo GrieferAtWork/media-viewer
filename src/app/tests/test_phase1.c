@@ -89,7 +89,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"default-zoom",          "auto-fit"},
     {"zoom-step",             "0.1"},
     {"autoplay",              "true"},
-    {"view-order-pattern",    "*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.ico;*.txt;*.md;*.mp4;*.mov;*.mkv;*.avi;*.flv"},
+    {"view-order-pattern",    "*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.ico;*.txt;*.md;*.mp4;*.mov;*.m4v;*.3gp;*.3g2;*.mkv;*.mk3d;*.webm;*.avi;*.flv;*.asf;*.wmv;*.mpg;*.mpeg;*.m2v;*.vob;*.ts;*.mts;*.m2ts;*.ogv;*.webp"},
     {"split-layout",          "left-right"},
     {"split-separator",       "0.5"},
     {"split-text-pattern",    "*.txt;*.md"},

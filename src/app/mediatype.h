@@ -36,11 +36,16 @@ typedef enum MediaFormat {
     FMT_PGM,
     FMT_ICO,  /* icon: one image per directory entry */
     FMT_TXT,
-    FMT_MP4,  /* mp4 / mov                  */
-    FMT_MKV,
+    FMT_MP4,   /* mp4 / mov / m4v / 3gp     */
+    FMT_MKV,   /* mkv / webm: same EBML container */
     FMT_AVI,
     FMT_FLV,
-    FMT_COUNT /* number of entries + 1; used by the registry consistency check */
+    FMT_ASF,   /* asf / wmv                  */
+    FMT_MPEG,  /* MPEG-1/2 program stream    */
+    FMT_MPEGTS,/* MPEG-2 transport stream    */
+    FMT_OGG,   /* Ogg carrying video         */
+    FMT_WEBP,  /* webp, still or animated    */
+    FMT_COUNT  /* number of entries + 1; used by the registry consistency check */
 } MediaFormat;
 
 /* Result of the pure header sniff. */

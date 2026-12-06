@@ -195,3 +195,7 @@ subsampled chroma neutral, so a band decodes to exactly that value.
 | `video_100s.mkv` | 32x24, 1000 frames at 10 fps, no audio: a seek bar range past 65535 | T13.14 |
 | `video_bands.mkv` | 32x24, ten frames at 10 fps, three eight-row bands of flat grey, `yuv420p` | T13.12 |
 | `broken.mkv` | the first 256 bytes of a real MKV | T13.7 |
+| `container.webm/m4v/wmv/mpg/m2ts/ts/ogv/webp` | 32x24, ten frames at 10 fps, muxed into every container the format table routes to FFmpeg, each with the codec that container defaults to (`mpeg2video` for `.mpg`, `libwebp` for `.webp`) - lossy, so only geometry and the arrival of a frame are checked | T3.8, T13.17 |
+
+`fixture_write_video_container(name, w, h, frames, fps, codec)` writes one of those:
+FFmpeg picks the codec from the extension unless `codec` names one.

@@ -104,7 +104,7 @@ vector region it shows (`sub_x, sub_y`): raster pixel `(x, y)` samples
 | `icon` | image | ico | open, first, next, seek, close |
 | `nanosvg` | image | svg | open, raster, close |
 | `scintilla text` | text | txt | text |
-| `ffmpeg` | video | mp4/mov, mkv, avi, flv | none |
+| `ffmpeg` | video | mp4/mov/m4v/3gp, mkv/webm, avi, flv, asf/wmv, mpeg, mpegts, ogv, webp | none |
 
 From that table: animated = `next != NULL` (`loader_is_animated`), index-addressable =
 `seek != NULL`, rasterized per paint = `raster != NULL`, text = `text != NULL`
