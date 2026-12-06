@@ -14,7 +14,6 @@
 #include "ui_bar.h"
 #include "icons.h"
 #include "input.h"
-#include "touchpad.h"
 #include "config.h"
 #include "clock.h"
 #include "stubs.h"
@@ -58,7 +57,6 @@ static void shutdown_all(void)
     window_close();             /* the view-order enumeration stops with the window */
     vo_shutdown();
     media_shutdown();
-    touchpad_shutdown();
     ui_bar_shutdown();
     icons_shutdown();
     render_shutdown();

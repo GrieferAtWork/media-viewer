@@ -7,7 +7,7 @@
 #include "ui_bar.h"
 #include "ui_menu.h"
 #include "input.h"
-#include "touchpad.h"
+#include "touchpad_motion.h"
 #include "config.h"
 #include "util.h"
 #include "stubs.h"
@@ -28,6 +28,7 @@
 
 static HWND  g_hwnd = NULL;
 static UIMenu* g_menu = NULL;          /* the right-click menu of this window */
+static TouchpadMotion g_pad;           /* the pad session this window owns    */
 static bool  g_fullscreen = false;
 static bool  g_leave_tracked = false;   /* WM_MOUSELEAVE has been requested */
 
@@ -87,6 +88,8 @@ HWND window_handle(void) { return g_hwnd; }
 
 /* The window owns its right-click menu. */
 UIMenu* window_menu(void) { return g_menu; }
+
+TouchpadMotion* window_touchpad(void) { return &g_pad; }
 
 void window_menu_show(int x, int y) { ui_menu_show(g_menu, x, y); }
 
@@ -338,8 +341,8 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
 
         case WM_INPUT:
-            /* Raw input reports from a precision touchpad. */
-            touchpad_handle_input((HRAWINPUT)lp);
+            /* Raw input reports from the pad this window's session owns. */
+            touchpad_motion_handle_input(&g_pad, (HRAWINPUT)lp);
             return 0;
 
         case WM_NOTIFY:
@@ -372,7 +375,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_MOUSEMOVE:
             /* A pointer on the window keeps the touchpad hook open. */
             request_leave_tracking(hwnd);
-            touchpad_hook_open(hwnd);
+            touchpad_motion_open(&g_pad, hwnd);
             input_handle_mouse_move(coord_x(lp), coord_y(lp));
             return 0;
 
@@ -394,7 +397,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             /* The pointer is gone: tracking is cancelled with the message, so
                it is re-armed the next time the pointer comes back. */
             g_leave_tracked = false;
-            touchpad_hook_close();
+            touchpad_motion_close(&g_pad);
             return 0;
 
         case WM_MOUSEWHEEL:
@@ -558,8 +561,10 @@ bool window_create(const char* title)
 
     if (!selftest_mode()) ShowWindow(g_hwnd, SW_SHOW);
 
-    /* The pointer may already be resting on the freshly placed window. */
-    if (window_pointer_is_over()) touchpad_hook_open(g_hwnd);
+    /* The pad session belongs to this window; its hook opens as soon as the
+       pointer is on it. */
+    touchpad_motion_init(&g_pad);
+    if (window_pointer_is_over()) touchpad_motion_open(&g_pad, g_hwnd);
 
     ui_invalidate();
     return 1;
@@ -568,7 +573,7 @@ bool window_create(const char* title)
 void window_close(void)
 {
     if (!g_hwnd) return;
-    touchpad_hook_close();        /* the hook goes with the window */
+    touchpad_motion_release(&g_pad);   /* the pad goes with the window */
     g_leave_tracked = false;
     DestroyWindow(g_hwnd);      /* destroys the child controls with it */
     g_hwnd = NULL;

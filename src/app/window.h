@@ -7,10 +7,12 @@
 #include <windows.h>
 #include <stdbool.h>
 #include "ui_menu.h"
+#include "touchpad_motion.h"
 
 /* --------------------------------------------------------------------------
    window.c - the GDI window: creation, DPI awareness, resizing, fullscreen.
-   The window also owns the right-click menu it displays.
+   The window also owns the right-click menu it displays and the touchpad
+   session its hook feeds.
    -------------------------------------------------------------------------- */
 
 /* Creates the window at the client size from config(), scaled to the
@@ -44,6 +46,10 @@ void  window_request_close(void);
     with it (see doc/rendering.md). */
 UIMenu* window_menu(void);
 void    window_menu_show(int x, int y);      /* client coordinates */
+
+/* The touchpad session this window owns: the pad its hook registers, and the
+   gesture state that pad's frames land in. */
+TouchpadMotion* window_touchpad(void);
 
 void  window_monitor_size(int* w, int* h);
 /* The monitor the window lives on, in screen coordinates. */

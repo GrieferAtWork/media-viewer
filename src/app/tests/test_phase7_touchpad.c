@@ -13,7 +13,6 @@
 #include "../config.h"
 #include "../input.h"
 #include "../transform.h"
-#include "../touchpad.h"
 #include "../touchpad_motion.h"
 #include "../util.h"
 
@@ -39,19 +38,19 @@ static void t7_37_two_finger_pan(void)
     config_set("touchpad-scale-y", "600");
     test_transform_set_mode(media_view(), ZOOM_HUNDRED);
     ui_invalidate();
-    touchpad_motion_reset(touchpad_motion());
+    touchpad_motion_reset(window_touchpad());
 
     const ULONG pad_w = 1000, pad_h = 800;
     UINT dpi = window_dpi();
     TouchPointerValue frame[2] = { { 1, 100, 100, true }, { 2, 400, 300, true } };
 
-    expect(!touchpad_motion_apply(touchpad_motion(), 2, frame, pad_w, pad_h),
+    expect(!touchpad_motion_apply(window_touchpad(), 2, frame, pad_w, pad_h),
            "the first frame of a pad session moved the view");
 
     MediaRect before = test_display_rect();
     frame[0].x += 100; frame[0].y += 40;
     frame[1].x += 100; frame[1].y += 40;
-    expect(touchpad_motion_apply(touchpad_motion(), 2, frame, pad_w, pad_h), "the finger motion was ignored");
+    expect(touchpad_motion_apply(window_touchpad(), 2, frame, pad_w, pad_h), "the finger motion was ignored");
     MediaRect after = test_display_rect();
 
     long long dx = touchpad_coord_millipixels(200, pad_w, 900.0, dpi)
@@ -81,7 +80,7 @@ static void t7_38_pan_accumulates_below_a_pixel(void)
     config_set("touchpad-scale-y", "2");
     test_transform_set_mode(media_view(), ZOOM_HUNDRED);
     ui_invalidate();
-    touchpad_motion_reset(touchpad_motion());
+    touchpad_motion_reset(window_touchpad());
 
     const ULONG pad = 1000;
     UINT dpi = window_dpi();
@@ -90,13 +89,13 @@ static void t7_38_pan_accumulates_below_a_pixel(void)
     expect(2 * step < 2000, "one frame of this motion is %lld thousandths of a pixel", 2 * step);
 
     TouchPointerValue frame[2] = { { 1, 0, 0, true }, { 2, 500, 0, true } };
-    touchpad_motion_apply(touchpad_motion(), 2, frame, pad, pad);
+    touchpad_motion_apply(window_touchpad(), 2, frame, pad, pad);
 
     MediaRect before = test_display_rect();
     for (int i = 1; i <= 10; ++i) {
         frame[0].x += 100;
         frame[1].x += 100;
-        touchpad_motion_apply(touchpad_motion(), 2, frame, pad, pad);
+        touchpad_motion_apply(window_touchpad(), 2, frame, pad, pad);
 
         MediaRect now = test_display_rect();
         int want = (int)((2 * step * i) / 2000);
@@ -121,20 +120,20 @@ static void t7_39_spread_and_pinch_zoom(void)
     config_set("touchpad-scale-y", "1000");
     test_transform_set_mode(media_view(), ZOOM_HUNDRED);
     ui_invalidate();
-    touchpad_motion_reset(touchpad_motion());
+    touchpad_motion_reset(window_touchpad());
 
     const ULONG pad = 1000;
     TouchPointerValue frame[2] = { { 1, 200, 300, true }, { 2, 400, 300, true } };  /* 200 apart */
-    touchpad_motion_apply(touchpad_motion(), 2, frame, pad, pad);
+    touchpad_motion_apply(window_touchpad(), 2, frame, pad, pad);
 
     frame[1].x = 450;                      /* 250 apart: a factor of 5/4 */
-    touchpad_motion_apply(touchpad_motion(), 2, frame, pad, pad);
+    touchpad_motion_apply(window_touchpad(), 2, frame, pad, pad);
     long long zn, zd;
     transform_zoom_rational(media_view(), &zn, &zd);
     expect(zn == 5 && zd == 4, "spreading by a quarter gives %lld/%lld", zn, zd);
 
     frame[1].x = 400;                      /* back to 200 apart: exactly 100% again */
-    touchpad_motion_apply(touchpad_motion(), 2, frame, pad, pad);
+    touchpad_motion_apply(window_touchpad(), 2, frame, pad, pad);
     transform_zoom_rational(media_view(), &zn, &zd);
     expect(zn == 1 && zd == 1, "the matching pinch gives %lld/%lld", zn, zd);
 
@@ -155,7 +154,7 @@ static void t7_40_motion_needs_exactly_two_contacts(void)
     config_set("touchpad-scale-y", "1000");
     test_transform_set_mode(media_view(), ZOOM_HUNDRED);
     ui_invalidate();
-    touchpad_motion_reset(touchpad_motion());
+    touchpad_motion_reset(window_touchpad());
 
     const ULONG pad = 1000;
     TouchPointerValue one[1]      = { { 1, 100, 100, true } };
@@ -164,10 +163,10 @@ static void t7_40_motion_needs_exactly_two_contacts(void)
     TouchPointerValue lifted[2]   = { { 1, 300, 100, true }, { 2, 600, 100, false } };
 
     MediaRect before = test_display_rect();
-    touchpad_motion_apply(touchpad_motion(), 1, one, pad, pad);
-    touchpad_motion_apply(touchpad_motion(), 3, three, pad, pad);
-    touchpad_motion_apply(touchpad_motion(), 2, lifted, pad, pad);
-    touchpad_motion_apply(touchpad_motion(), 1, one, pad, pad);
+    touchpad_motion_apply(window_touchpad(), 1, one, pad, pad);
+    touchpad_motion_apply(window_touchpad(), 3, three, pad, pad);
+    touchpad_motion_apply(window_touchpad(), 2, lifted, pad, pad);
+    touchpad_motion_apply(window_touchpad(), 1, one, pad, pad);
 
     MediaRect after = test_display_rect();
     expect(after.x0 == before.x0 && after.y0 == before.y0,
@@ -191,13 +190,13 @@ static void t7_41_wheel_is_ignored_during_a_gesture(void)
     config_set("touchpad-scale-y", "1000");
     test_transform_set_mode(media_view(), ZOOM_HUNDRED);
     ui_invalidate();
-    touchpad_motion_reset(touchpad_motion());
+    touchpad_motion_reset(window_touchpad());
 
     const ULONG pad = 1000;
     TouchPointerValue two[2] = { { 1, 200, 300, true }, { 2, 400, 300, true } };
-    touchpad_motion_apply(touchpad_motion(), 2, two, pad, pad);
-    touchpad_motion_apply(touchpad_motion(), 2, two, pad, pad);          /* fingers still: no motion */
-    expect(touchpad_motion_gesture_active(touchpad_motion()), "two fingers down is not an active gesture");
+    touchpad_motion_apply(window_touchpad(), 2, two, pad, pad);
+    touchpad_motion_apply(window_touchpad(), 2, two, pad, pad);          /* fingers still: no motion */
+    expect(touchpad_motion_gesture_active(window_touchpad()), "two fingers down is not an active gesture");
 
     long long zn, zd;
     transform_zoom_rational(media_view(), &zn, &zd);
@@ -213,8 +212,8 @@ static void t7_41_wheel_is_ignored_during_a_gesture(void)
            test_input_wheel_accum() - accum);
 
     TouchPointerValue one[1] = { { 1, 200, 300, true } };
-    touchpad_motion_apply(touchpad_motion(), 1, one, pad, pad);
-    expect(!touchpad_motion_gesture_active(touchpad_motion()), "one finger down still counts as a gesture");
+    touchpad_motion_apply(window_touchpad(), 1, one, pad, pad);
+    expect(!touchpad_motion_gesture_active(window_touchpad()), "one finger down still counts as a gesture");
 
     test_ui_mouse_wheel(100, 100, 3 * WHEEL_DELTA);
     expect(test_input_wheel_accum() - accum == 3 * WHEEL_DELTA,
@@ -238,11 +237,11 @@ static void t7_42_pinch_zooms_about_the_finger_midpoint(void)
     config_set("touchpad-scale-y", "1000");
     test_transform_set_mode(media_view(), ZOOM_HUNDRED);
     ui_invalidate();
-    touchpad_motion_reset(touchpad_motion());
+    touchpad_motion_reset(window_touchpad());
 
     const ULONG pad = 1000;
     TouchPointerValue frame[2] = { { 1, 400, 500, true }, { 2, 600, 500, true } };
-    touchpad_motion_apply(touchpad_motion(), 2, frame, pad, pad);
+    touchpad_motion_apply(window_touchpad(), 2, frame, pad, pad);
 
     /* The midpoint of the fingers, mapped onto the monitor and then into the
        window's client area. */
@@ -256,7 +255,7 @@ static void t7_42_pinch_zooms_about_the_finger_midpoint(void)
     MediaRect before = test_display_rect();
 
     frame[0].x = 250; frame[1].x = 750;          /* 500 apart: a factor of 5/2 */
-    touchpad_motion_apply(touchpad_motion(), 2, frame, pad, pad);
+    touchpad_motion_apply(window_touchpad(), 2, frame, pad, pad);
 
     MediaRect after = test_display_rect();
     expect(after.dw == before.dw * 5 / 2 && after.dh == before.dh * 5 / 2,
@@ -286,20 +285,20 @@ static void t7_43_zoom_anchor_follows_the_fingers(void)
 
     const ULONG pad = 1000;
 
-    touchpad_motion_reset(touchpad_motion());
+    touchpad_motion_reset(window_touchpad());
     test_transform_set_mode(media_view(), ZOOM_HUNDRED);
     TouchPointerValue left[2] = { { 1, 50, 450, true }, { 2, 150, 450, true } };
-    touchpad_motion_apply(touchpad_motion(), 2, left, pad, pad);
+    touchpad_motion_apply(window_touchpad(), 2, left, pad, pad);
     left[0].x = 0; left[1].x = 200;             /* 200 apart: factor 2 */
-    touchpad_motion_apply(touchpad_motion(), 2, left, pad, pad);
+    touchpad_motion_apply(window_touchpad(), 2, left, pad, pad);
     MediaRect a = test_display_rect();
 
-    touchpad_motion_reset(touchpad_motion());
+    touchpad_motion_reset(window_touchpad());
     test_transform_set_mode(media_view(), ZOOM_HUNDRED);
     TouchPointerValue right[2] = { { 1, 850, 450, true }, { 2, 950, 450, true } };
-    touchpad_motion_apply(touchpad_motion(), 2, right, pad, pad);
+    touchpad_motion_apply(window_touchpad(), 2, right, pad, pad);
     right[0].x = 800; right[1].x = 1000;        /* 200 apart: factor 2 again */
-    touchpad_motion_apply(touchpad_motion(), 2, right, pad, pad);
+    touchpad_motion_apply(window_touchpad(), 2, right, pad, pad);
     MediaRect b = test_display_rect();
 
     expect(a.dw == b.dw && a.dh == b.dh, "the two spreads resized differently: %dx%d vs %dx%d",
@@ -321,11 +320,11 @@ static void t7_44_repaint_waits_for_the_last_packet(void)
     config_set("touchpad-scale-y", "600");
     test_transform_set_mode(media_view(), ZOOM_HUNDRED);
     ui_invalidate();
-    touchpad_motion_reset(touchpad_motion());
+    touchpad_motion_reset(window_touchpad());
 
     const ULONG pad_w = 1000, pad_h = 800;
     TouchPointerValue frame[2] = { { 1, 100, 100, true }, { 2, 400, 300, true } };
-    touchpad_motion_apply(touchpad_motion(), 2, frame, pad_w, pad_h);      /* seeds the history */
+    touchpad_motion_apply(window_touchpad(), 2, frame, pad_w, pad_h);      /* seeds the history */
 
     int paints = test_render_composite_count();
     MediaRect before = test_display_rect();
@@ -333,7 +332,7 @@ static void t7_44_repaint_waits_for_the_last_packet(void)
     /* Packet two is already queued while packet one is applied. */
     PostMessageW(window_handle(), WM_INPUT, 0, 0);
     frame[0].x += 100; frame[1].x += 100;
-    expect(touchpad_motion_apply(touchpad_motion(), 2, frame, pad_w, pad_h),
+    expect(touchpad_motion_apply(window_touchpad(), 2, frame, pad_w, pad_h),
            "the first packet did not move the view");
     expect(test_render_composite_count() == paints,
           "the view was painted while a pad packet was still queued");
@@ -342,7 +341,7 @@ static void t7_44_repaint_waits_for_the_last_packet(void)
     MSG msg;
     while (PeekMessageW(&msg, NULL, WM_INPUT, WM_INPUT, PM_REMOVE)) {}
     frame[0].x += 100; frame[1].x += 100;
-    expect(touchpad_motion_apply(touchpad_motion(), 2, frame, pad_w, pad_h),
+    expect(touchpad_motion_apply(window_touchpad(), 2, frame, pad_w, pad_h),
            "the second packet did not move the view");
     expect(test_render_composite_count() == paints + 1,
            "the burst painted %d times, expected one paint",
@@ -357,7 +356,7 @@ static void t7_44_repaint_waits_for_the_last_packet(void)
            test_display_rect().x0 - before.x0);
 
     /* A packet that changes nothing paints nothing. */
-    touchpad_motion_apply(touchpad_motion(), 2, frame, pad_w, pad_h);
+    touchpad_motion_apply(window_touchpad(), 2, frame, pad_w, pad_h);
     expect(test_render_composite_count() == paints + 1, "an idle packet repainted the view");
 
     test_close_scene(f);
@@ -402,6 +401,9 @@ static void t7_66_pad_sessions_are_independent(void)
     expect(touchpad_motion_gesture_active(&a) && touchpad_motion_gesture_active(&b),
            "a session lost count of its two fingers");
 
+    touchpad_motion_release(&a);   /* each session frees its own pad */
+    touchpad_motion_release(&b);
+
     test_close_scene(f);
 }
 
@@ -416,17 +418,17 @@ static void t7_48_touchpad_hook_follows_the_pointer(void)
 
     PostMessageW(hwnd, WM_MOUSELEAVE, 0, 0);
     test_input_pump();
-    expect(!test_touchpad_hook_is_open(), "the hook stayed open after the pointer left");
+    expect(!test_touchpad_hook_is_open(window_touchpad()), "the hook stayed open after the pointer left");
 
     test_ui_mouse_move(400, 300);
-    expect(test_touchpad_hook_is_open(), "the pointer on the window did not open the hook");
+    expect(test_touchpad_hook_is_open(window_touchpad()), "the pointer on the window did not open the hook");
 
     test_ui_mouse_move(410, 310);
-    expect(test_touchpad_hook_is_open(), "a second move closed the hook");
+    expect(test_touchpad_hook_is_open(window_touchpad()), "a second move closed the hook");
 
     PostMessageW(hwnd, WM_MOUSELEAVE, 0, 0);
     test_input_pump();
-    expect(!test_touchpad_hook_is_open(), "the hook is open at the end of the test");
+    expect(!test_touchpad_hook_is_open(window_touchpad()), "the hook is open at the end of the test");
 
     test_close_scene(f);
 }

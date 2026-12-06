@@ -3,26 +3,28 @@
 A precision touchpad drives pan and zoom continuously, without steps. The raw HID
 reading lives in `src/app/touchpad.c`, the gesture maths in
 `src/app/touchpad_motion.c`. A gesture session is an object (`TouchpadMotion`,
-declared in `touchpad_motion.h`): `touchpad.c` owns the one its hook feeds and
-hands it to every call.
+declared in `touchpad_motion.h`); it owns the pad it reads (`Touchpad`, declared
+in `touchpad.h`, with its hook and per-device state behind an opaque
+`TouchpadCtx` pointer). The window whose message loop receives the pad's reports
+owns the session and reaches it with `window_touchpad()`.
 
 ## The hook
 
 The hook follows the mouse pointer: a `WM_MOUSEMOVE` on the window opens it, a
-`WM_MOUSELEAVE` closes it, and `window_close()` closes it with the window.
-`TrackMouseEvent` with `TME_LEAVE` is armed on every move, so a pointer that
-walks out and stops still reports its exit.
+`WM_MOUSELEAVE` closes it, and `window_close()` releases the session with the
+window. `TrackMouseEvent` with `TME_LEAVE` is armed on every move, so a pointer
+that walks out and stops still reports its exit.
 
-`touchpad_hook_open()` registers `HID_USAGE_PAGE_DIGITIZER` /
+`touchpad_motion_open(session, hwnd)` registers `HID_USAGE_PAGE_DIGITIZER` /
 `HID_USAGE_DIGITIZER_TOUCH_PAD` with `dwFlags = RIDEV_INPUTSINK` and
-`hwndTarget = hwnd`, so reports arrive whatever window has the focus; opening the
-hook also initialises the session (`touchpad_motion_init`);
-`touchpad_hook_close()` removes the registration with `RIDEV_REMOVE`, clears
-frames that were only partly collected and resets the session. `touchpad_motion()`
-returns the session the hook owns. In self-test mode the open/closed state
-is tracked but nothing is registered, so the harness never sees pad reports.
-Every pad report arrives as `WM_INPUT` and goes to `touchpad_handle_input()`;
-`touchpad_shutdown()` frees the per-device state at exit.
+`hwndTarget = hwnd`, so reports arrive whatever window has the focus;
+`touchpad_motion_close(session)` removes the registration with `RIDEV_REMOVE` and
+clears frames that were only partly collected. `touchpad_motion_release(session)`
+closes the hook and frees the pad's parsing state. In self-test mode the
+open/closed state is tracked but nothing is registered, so the harness never sees
+pad reports. Every pad report arrives as `WM_INPUT` and goes to
+`touchpad_motion_handle_input(session, raw_input)`; `test_touchpad_hook_is_open(session)`
+reports whether that session's pad is registered.
 
 A frame still only moves the view while the pointer is on the window with
 nothing stacked above it (`window_pointer_is_over()`).
@@ -56,8 +58,9 @@ For each packet:
    `HidP_GetUsages` — one retry after `HIDP_STATUS_BUFFER_TOO_SMALL` with a bigger
    buffer. The tip switch (`0x42`) and confidence give `pressed`; a slot with no
    confidence cap counts as confident.
-3. When `input_count >= inputs_expected`, the complete frame goes to
-   `touchpad_motion_apply(touchpad_motion(), count, inputs, max_x, max_y)`.
+3. When `input_count >= inputs_expected`, the complete frame goes to the sink the
+   pad was initialised with - for a session that is `touchpad_motion_apply(session,
+   count, inputs, max_x, max_y)`.
 
 ## Positions (`touchpad_motion.c`)
 
@@ -73,8 +76,8 @@ pixels a full side-to-side sweep of the pad carries.
 
 ## Motion
 
-Each session keeps its own history, pan accumulator and pending repaint; every
-`touchpad_motion_*` call works on the session it is given.
+Each session keeps its own pad, history, pan accumulator and pending repaint;
+every `touchpad_motion_*` call works on the session it is given.
 
 Each frame is compared with the previous one, per contact id. The history is the
 pressed contacts of the previous frame - at most two, since a gesture needs

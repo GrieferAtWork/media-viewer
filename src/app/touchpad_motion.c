@@ -109,9 +109,36 @@ long long touchpad_coord_millipixels(ULONG coord, ULONG dimension,
     return (long long)llround(pixels * (double)MP_PER_PIXEL);
 }
 
+/* The pad this session owns reports its completed frames here. */
+static void pad_frame_arrived(const TouchPointerValue points[], size_t count,
+                              ULONG max_x, ULONG max_y, void* ctx)
+{
+    touchpad_motion_apply((TouchpadMotion*)ctx, count, points, max_x, max_y);
+}
+
 void touchpad_motion_init(TouchpadMotion* m)
 {
     memset(m, 0, sizeof(*m));
+    touchpad_init(&m->_pad, pad_frame_arrived, m);
+}
+
+void touchpad_motion_release(TouchpadMotion* m) { touchpad_release(&m->_pad); }
+
+bool touchpad_motion_open(TouchpadMotion* m, HWND hwnd)
+{
+    return touchpad_open(&m->_pad, hwnd);
+}
+
+void touchpad_motion_close(TouchpadMotion* m) { touchpad_close(&m->_pad); }
+
+void touchpad_motion_handle_input(TouchpadMotion* m, HRAWINPUT raw_input)
+{
+    touchpad_handle_input(&m->_pad, raw_input);
+}
+
+bool test_touchpad_hook_is_open(const TouchpadMotion* m)
+{
+    return touchpad_is_open(&m->_pad);
 }
 
 void touchpad_motion_reset(TouchpadMotion* m)

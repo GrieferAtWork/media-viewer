@@ -15,7 +15,7 @@
 #include "../vieworder.h"
 #include "../clock.h"
 #include "../anim.h"
-#include "../touchpad.h"
+#include "../touchpad_motion.h"
 
 #include "test_phase0.h"
 #include "test_phase0_util.h"
@@ -369,7 +369,7 @@ static void test_reset_state(void)
     config_reset();                   /* the documented defaults                    */
     config_set("default-zoom", "100");
     transform_reset(media_view());                /* the pinned zoom, no pan                    */
-    touchpad_motion_reset(touchpad_motion());          /* no gesture in progress                     */
+    touchpad_motion_reset(window_touchpad());          /* no gesture in progress                     */
     window_set_fullscreen(false);     /* the window in its own frame                */
     test_window_set_size_logical(config()->logical_w, config()->logical_h);
     render_set_status_text(NO_MEDIA_MESSAGE);  /* the placeholder status line         */

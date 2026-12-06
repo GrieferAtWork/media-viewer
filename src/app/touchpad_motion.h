@@ -8,29 +8,23 @@
 #include <stddef.h>
 #include <stdbool.h>
 
+#include "touchpad.h"
+
 /* --------------------------------------------------------------------------
    touchpad_motion.c - the two-finger gesture math.
 
    A gesture session is an object: touchpad_motion_init prepares one, and every
    call works on that instance, so several sessions can live in one process at
-   the same time. The touchpad hook (touchpad.c) owns the session its frames
-   are folded into.
+   the same time. A session owns the pad it reads (`Touchpad`); the window whose
+   message loop receives the pad's reports owns the session.
 
-   A completed frame is the set of contacts the pad reported for one report.
-   Pad coordinates are mapped to screen pixels through the pad dimension and the
+   A completed frame is the set of contacts the pad reported for one report. Pad
+   coordinates are mapped to screen pixels through the pad dimension and the
    touchpad-scale configs, carried in thousandths of a pixel, and compared with
-   the previous frame: the average of the two fingers' motion pans, the change
-   of the distance between them zooms about their midpoint, a point on the
-   monitor the pad spans.
+   the previous frame: the average of the two fingers' motion pans, the change of
+   the distance between them zooms about their midpoint, a point on the monitor
+   the pad spans.
    -------------------------------------------------------------------------- */
-
-/* One contact as the pad reports it: position in pad units, tip down or not. */
-typedef struct TouchPointerValue {
-    ULONG id;
-    ULONG x;
-    ULONG y;
-    bool pressed;
-} TouchPointerValue;
 
 /* A contact of a folded frame, in thousandths of a screen pixel. */
 typedef struct PadPoint {
@@ -40,6 +34,7 @@ typedef struct PadPoint {
 
 /* One gesture session. Its members belong to touchpad_motion.c. */
 typedef struct TouchpadMotion {
+    Touchpad  _pad;             /* the pad whose frames land here           */
     PadPoint  _history[2];      /* the pressed contacts of the previous frame */
     int       _history_count;
     int       _pressed;         /* pressed contacts of the newest frame       */
@@ -48,8 +43,22 @@ typedef struct TouchpadMotion {
     bool      _repaint_pending; /* a view change waiting for the last packet  */
 } TouchpadMotion;
 
-/* Prepare a session the caller owns. */
+/* Prepare a session and the pad it owns: the pad's completed frames are folded
+   straight into this session. */
 void touchpad_motion_init(TouchpadMotion* m);
+
+/* Close the pad's hook and free the parsing state it built. */
+void touchpad_motion_release(TouchpadMotion* m);
+
+/* Open/close the pad this session owns for `hwnd`. */
+bool touchpad_motion_open(TouchpadMotion* m, HWND hwnd);
+void touchpad_motion_close(TouchpadMotion* m);
+
+/* One WM_INPUT destined for this session's pad. */
+void touchpad_motion_handle_input(TouchpadMotion* m, HRAWINPUT raw_input);
+
+/* Is this session's pad registered with the raw-input system? */
+bool test_touchpad_hook_is_open(const TouchpadMotion* m);
 
 /* Feed one complete frame to the session. Returns true when the view moved.
    The repaint is issued here, but only once the message queue holds no further

@@ -6,39 +6,60 @@
 
 #include <windows.h>
 #include <stdbool.h>
-#include "touchpad_motion.h"
+#include <stddef.h>
 
 /* --------------------------------------------------------------------------
-   touchpad.c - precision-touchpad input.
+   touchpad.c - a precision touchpad.
 
-   The hook follows the mouse pointer: the digitizer touch-pad usage is
-   registered with the raw-input system while the pointer is inside the window
-   and removed when it leaves. Each WM_INPUT packet is parsed through the
-   device's pre-parsed HID data; packets are reassembled into frames, one touch
-   point per contact: contact id, position in pad units, tip down or not. A
-   complete frame goes to the gesture session this module owns (see
-   touchpad_motion.h).
+   A pad is an object: touchpad_init prepares one, touchpad_open registers it
+   with the raw-input system and touchpad_close removes that registration. Each
+   WM_INPUT carries one HID packet; the packets of a report are reassembled into
+   a frame of contacts, which is handed to the sink the pad was initialised with.
+   A pad is owned by the gesture session that reads it (touchpad_motion.c).
    -------------------------------------------------------------------------- */
 
-/* Open the touch-pad hook: the raw-input filter is registered for the app
-   window. A machine without a precision touchpad simply has nothing to
-   register. Returns false when the filter could not be registered. */
-bool touchpad_hook_open(HWND hwnd);
+/* One contact as the pad reports it: position in pad units, tip down or not. */
+typedef struct TouchPointerValue {
+    ULONG id;
+    ULONG x;
+    ULONG y;
+    bool pressed;
+} TouchPointerValue;
 
-/* The gesture session this hook owns: assembled frames are folded into it, and
-   it is what says whether two fingers are down. */
-TouchpadMotion* touchpad_motion(void);
+/* Receives one completed frame: the contacts of a report in id order, and the
+   logical maxima of the pad surface in the same units as the coordinates. */
+typedef void (*TouchpadFrameSink)(const TouchPointerValue points[], size_t count,
+                                  ULONG max_x, ULONG max_y, void* ctx);
 
-/* Close it: the filter is removed and half-assembled frames are dropped. */
-void touchpad_hook_close(void);
+/* The hook and the per-device parsing state. Defined in touchpad.c. */
+typedef struct TouchpadCtx TouchpadCtx;
 
-/* Is the hook open, i.e. is the pointer inside the window? */
-bool test_touchpad_hook_is_open(void);
+/* One pad. Its members belong to touchpad.c. */
+typedef struct Touchpad {
+    TouchpadCtx*      _ctx;        /* the hook and the devices it has parsed */
+    TouchpadFrameSink _sink;       /* where a completed frame goes           */
+    void*             _sink_ctx;   /* handed to that sink                    */
+} Touchpad;
 
-/* One WM_INPUT message. */
-void touchpad_handle_input(HRAWINPUT raw_input);
+/* Prepare a pad whose completed frames go to `sink`, with `sink_ctx`. */
+void touchpad_init(Touchpad* t, TouchpadFrameSink sink, void* sink_ctx);
 
-/* Release the per-device parsing state. */
-void touchpad_shutdown(void);
+/* Free the parsing state this pad built. Safe on a pad that never saw a report. */
+void touchpad_release(Touchpad* t);
+
+/* Register this pad with `hwnd`: reports arrive whatever window has the focus.
+   Returns false when the filter could not be registered. Opening a pad that is
+   already open is a no-op. In self-test mode the open state is tracked but
+   nothing is registered, so pad reports never reach a test. */
+bool touchpad_open(Touchpad* t, HWND hwnd);
+
+/* Remove the registration and drop the frames half collected so far. */
+void touchpad_close(Touchpad* t);
+
+/* One WM_INPUT destined for this pad. */
+void touchpad_handle_input(Touchpad* t, HRAWINPUT raw_input);
+
+/* Is this pad's filter registered? */
+bool touchpad_is_open(const Touchpad* t);
 
 #endif
