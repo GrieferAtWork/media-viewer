@@ -336,20 +336,26 @@ can live in one process. `window.c` keeps one instance per window; `window_menu(
 it and `window_menu_show(win, x, y)` is how the gesture opens it. The popup is rebuilt
 whenever it is shown or inspected, so its entries match the media on screen.
 
-`ui_menu.c` builds the popup in `Command` order: every command with a label, whether or
-not it has a trigger — `CMD_ENTER_FULLSCREEN` and the four zoom rules
-(`CMD_ZOOM_AUTO`/`CMD_ZOOM_FIT`/`CMD_ZOOM_FILL`/`CMD_ZOOM_HUNDRED`) have no trigger and are
-reached only through the menu. Entries the current media cannot carry — no view-order
-neighbour, no fullscreen to enter or leave, nothing on screen to pan or zoom
-(`media_can_display()`, false for a failed load), pure text where zooming means nothing —
-are `MF_GRAYED`; "Open in default
-program", "Reload", "Show in Explorer", "Rename file", "Copy filename", "Copy reference"
-and "Move to trash" are greyed only when there is no file. Commands belonging to a dialog
-that isn't open (rename Confirm/Cancel) have no label and never appear. A greyed entry
-gets no click from the system, is painted with ink dimmed towards the menu background, and
-`test_ui_menu_item_enabled(menu, index)` reports it. Item ids are `MENU_COMMAND_BASE +
-Command`, as are the error view's "Open Externally" and "Retry" buttons. The glyph of the
-zoom-rule entry whose rule the media is under sits on a tinted square (`doc/icons.md`).
+`ui_menu.c` builds the popup from the `menu-items` layout (`doc/config.md`): each item
+becomes one entry, in the order written, `-` a separator, `item:{...}` an `MF_POPUP`
+entry whose id is the sub-menu handle (nesting is unbounded). A command entry carries
+`ui_menu_label(cmd)` and `icon_id_for_command(cmd)`; a quoted label carries no command
+and clicking it does nothing. An entry is `MF_GRAYED` when the current state cannot run
+it: no view-order neighbour, already in (or not in) fullscreen, nothing on screen to pan
+or zoom (`media_can_display()`, false for a failed load), pure text where zooming means
+nothing, no file for "Open in default program"/"Reload"/"Show in Explorer"/"Rename
+file"/"Copy filename"/"Copy reference"/"Move to trash". An item written with a trailing
+`?` is left out entirely instead of greyed, together with its sub-menu. A greyed entry
+gets no click from the system, is painted with ink dimmed towards the menu background,
+and `test_ui_menu_item_enabled(menu, index)` reports it. Item ids are `MENU_COMMAND_BASE +
+Command` for command entries and `MENU_LABEL_ID_BASE + n` for label-only ones (both
+outside the ids `input_handle_command` maps, so they dispatch nothing), as are the error
+view's "Open Externally" and "Retry" buttons. Entries with key triggers letter the
+triggers right-aligned in a second column, titlecased ("Ctrl+Shift+F11", underscores
+shown as spaces); an entry that opens a sub-menu keeps
+`MENU_ARROW_LOGICAL` (12) logical px free at its right edge for the arrow the system
+paints there, so the column sits to the left of it. The glyph of the zoom-rule entry whose rule the
+media is under sits on a tinted square (`doc/icons.md`).
 
 - "Copy filename" writes `heap_absolute_path(media_current_path(render_media()))` to the
   clipboard as `CF_UNICODETEXT` via `copy_to_clipboard()` (`stubs.c`).

@@ -84,11 +84,9 @@ static void t7_16_menu_equals_key(Window* win)
     config_set("control-bar-visibility", "never");
     Frame* f = test_scene(win, "seed16.png", 300, 300);
 
-    int items = test_ui_menu_item_count(window_menu(win));
-    int zoom_out_at = -1;
-    for (int i = 0; i < items; ++i)
-        if (test_ui_menu_item_command(window_menu(win), i) == CMD_ZOOM_OUT) { zoom_out_at = i; break; }
-    expect(zoom_out_at >= 0, "the menu has no \"Zoom out\" entry");
+    int parent = 0, zoom_out_at = 0;
+    expect(p7_menu_spot(win, CMD_ZOOM_OUT, &parent, &zoom_out_at),
+           "the menu has no \"Zoom out\" entry");
 
     long long n, d;
     test_reset_view_zoom(render_media(window_render(win)));
@@ -100,7 +98,7 @@ static void t7_16_menu_equals_key(Window* win)
     /* Same starting zoom, other route: the menu instead of the key. */
     test_reset_view_zoom(render_media(window_render(win)));
     ui_invalidate(window_render(win));
-    test_ui_menu_invoke(window_menu(win), zoom_out_at);
+    test_ui_menu_invoke_at(window_menu(win), parent, zoom_out_at);
     ui_invalidate(window_render(win));
     transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
     expect(n == key_n && d == key_d,
@@ -108,10 +106,10 @@ static void t7_16_menu_equals_key(Window* win)
            n, d, key_n, key_d);
 
     /* "Open in default program" reaches the stubbed open path with the current file. */
-    int open_at = -1;
-    for (int i = 0; i < items; ++i)
-        if (test_ui_menu_item_command(window_menu(win), i) == CMD_OPEN_EXTERNALLY) { open_at = i; break; }
-    test_ui_menu_invoke(window_menu(win), open_at);
+    int open_parent = 0, open_at = 0;
+    expect(p7_menu_spot(win, CMD_OPEN_EXTERNALLY, &open_parent, &open_at),
+           "the menu has no \"Open in default program\" entry");
+    test_ui_menu_invoke_at(window_menu(win), open_parent, open_at);
     expect(test_last_open() && strcmp(test_last_open(), media_current_path(render_media(window_render(win)))) == 0,
            "\"Open in default program\" opened \"%s\" instead of \"%s\"",
            test_last_open() ? test_last_open() : "",

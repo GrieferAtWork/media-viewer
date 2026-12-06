@@ -238,7 +238,7 @@ bool binding_parse(const char* text, Binding* out, int* out_count)
 }
 
 /* Canonical .ini text of one trigger. Heap allocated; the caller frees. */
-static char* trigger_text(const Binding* b)
+char* binding_trigger_text(const Binding* b)
 {
     if (b->kind == TRIG_MOUSE) {
         if (b->area == AREA_MEDIA)     return heap_format("%s_on_media", gesture_name(b->code));
@@ -263,7 +263,7 @@ char* binding_list_text(const Binding* row, int count)
     buf_init(&s);
     for (int i = 0; i < count; ++i) {
         if (i) buf_append_str(&s, ", ");
-        char* one = trigger_text(&row[i]);
+        char* one = binding_trigger_text(&row[i]);
         if (one) buf_append_str(&s, one);
         free(one);
     }

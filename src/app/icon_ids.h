@@ -51,7 +51,11 @@
    corners. It belongs to no control-bar button, only to the menu entry. */
 #define CMD_ICON_ENTER_FULLSCREEN  35
 
+/* The glyph of a label-only menu entry that groups the pan commands: the
+   four-way arrow. It belongs to no command. */
+#define CMD_ICON_PAN               36
+
 /* Highest icon resource id; the glyph cache in icons.c is sized by it. */
-#define ICON_ID_MAX               35
+#define ICON_ID_MAX               36
 
 #endif

@@ -88,6 +88,7 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `seek-step-seconds` | 10 | 0..3600 | clamp |
 | `autoplay` | true | bool | reject |
 | `view-order-pattern` | `*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.ico;*.txt;*.md;*.mp4;*.mov;*.m4v;*.3gp;*.3g2;*.mkv;*.mk3d;*.webm;*.avi;*.flv;*.asf;*.wmv;*.mpg;*.mpeg;*.m2v;*.vob;*.ts;*.mts;*.m2ts;*.ogv;*.webp` | wildcard list | reject |
+| `menu-items` | the built-in layout (see "Right-click menu") | menu layout | reject |
 | `split-layout` | `left-right` | left-right, right-left, top-bottom, bottom-top, none | reject |
 | `split-text-pattern` | `*.txt;*.md` | wildcard list | reject |
 | `split-separator` | 0.5 | 0.0..1.0 | clamp |
@@ -154,6 +155,33 @@ Whitespace around items is ignored; an empty value is rejected. Matcher:
 `view-order-pattern` filters only the media view-order — nothing else filters a
 file, and an opened file is displayed whatever its name. `split-text-pattern`
 decides which neighbour counts as a media file's description (`doc/split.md`).
+
+## Right-click menu
+
+`menu-items` is the whole layout of the context menu: a comma-separated list of
+items, in the order they appear (`src/app/menu_layout.c`). Each item is one of:
+
+| Item | Means |
+|---|---|
+| `command-name` | the command's own label and glyph |
+| `icon-id."label"` | a label-only entry carrying glyph `icon-id` (decimal, `src/app/icon_ids.h`, 1..`ICON_ID_MAX`); clicking it does nothing |
+| `"label"` | a label-only entry with no glyph |
+| `-` | a separator |
+
+A trailing `?` on a command makes the entry - and its whole sub-menu - disappear
+when the current state cannot carry it; without `?` an unusable entry stays,
+greyed. `item:{sub-items}` nests a sub-menu, opened on hover; nesting is
+unbounded. Names are the enum identifiers without `CMD_`, case-insensitive
+(`prev`, `zoom_fit`, `close`); `close_app` is an alias of `close`. Every
+`CMD_*` has a name and a label, so any command can be listed. An unparseable
+value is rejected and the previous layout is kept, with a warning.
+
+The default: `play_pause?:{seek_back, seek_forward, prev_frame, next_frame},
+volume_mute?:{volume_up, volume_down}, prev, next, enter_fullscreen?,
+exit_fullscreen?, zoom_cycle:{zoom_in, zoom_out, -, zoom_auto, zoom_fit,
+zoom_fill, zoom_hundred}, 36."Pan":{pan_left, pan_right, pan_up, pan_down}, -,
+show_in_explorer, open_externally, copy_filename, copy_reference, -, reload,
+rename, move_to_trash, -, settings, close`.
 
 ## Bindings
 

@@ -132,9 +132,8 @@ static bool cancel_after(void* cookie)
 
 static int icon_menu_index(Window* win, Command cmd)
 {
-    for (int i = 0; i < test_ui_menu_item_count(window_menu(win)); ++i)
-        if (test_ui_menu_item_command(window_menu(win), i) == cmd) return i;
-    return -1;
+    int parent = -1, index = 0;
+    return test_ui_menu_find(window_menu(win), cmd, &parent, &index) ? index : -1;
 }
 
 /* -------------------------------------- T8.60 the directory's geometry */
@@ -634,9 +633,11 @@ static void t8_75_a_multi_resolution_icon_never_plays(Window* win)
     expect(test_ui_bar_control_shown(window_bar(win), SLOT_SEEK), "the seek bar is hidden for an icon");
     expect(test_ui_bar_control_enabled(window_bar(win), SLOT_SEEK), "the seek bar is disabled for an icon");
 
+    /* The frame entries sit under Play / pause, which an icon cannot carry, so
+       the whole sub-menu is left out; the frame keys still work. */
     expect(icon_menu_index(win, CMD_PLAY_PAUSE) < 0, "the menu offers Play/pause for an icon");
-    expect(icon_menu_index(win, CMD_NEXT_FRAME) >= 0, "the menu has no Next frame entry for an icon");
-    expect(icon_menu_index(win, CMD_PREV_FRAME) >= 0, "the menu has no Previous frame entry for an icon");
+    expect(icon_menu_index(win, CMD_NEXT_FRAME) < 0, "the menu has a Next frame entry for an icon");
+    expect(icon_menu_index(win, CMD_PREV_FRAME) < 0, "the menu has a Previous frame entry for an icon");
 
     /* Play/pause does nothing: playback never starts, the frame stays put. */
     test_press(win, CMD_PLAY_PAUSE, 3);

@@ -539,13 +539,20 @@ static void t7_10_drag_pan(Window* win)
 
 /* ------------------------------------------------------ menu helper */
 
-/* Position of the entry running `cmd`, or -1 when the menu has no such entry. */
+/* Position of the entry running `cmd` in the top level of the menu, or -1 when
+   the menu has no such entry at that level (it may still sit in a sub-menu). */
 int p7_menu_index_of(Window* win, Command cmd)
 {
-    int items = test_ui_menu_item_count(window_menu(win));
-    for (int i = 0; i < items; ++i)
-        if (test_ui_menu_item_command(window_menu(win), i) == cmd) return i;
-    return -1;
+    int parent = -1, index = -1;
+    if (!p7_menu_spot(win, cmd, &parent, &index) || parent != -1) return -1;
+    return index;
+}
+
+/* Where the entry running `cmd` sits: *out_parent is -1 for the top level,
+   otherwise the index of the top-level entry whose sub-menu holds it. */
+bool p7_menu_spot(Window* win, Command cmd, int* out_parent, int* out_index)
+{
+    return test_ui_menu_find(window_menu(win), cmd, out_parent, out_index);
 }
 
 /* -------------------------------------------------------------- T7.12 */

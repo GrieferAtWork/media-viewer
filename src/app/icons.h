@@ -31,6 +31,9 @@ int icon_square_size(int w, int h, int margin_logical, UINT dpi);
    zoom level of its own. */
 int icon_id_for_zoom_mode(ZoomMode mode);
 
+/* The icon resource id of a command's glyph, 0 when it carries none. */
+int icon_id_for_command(Command cmd);
+
 /* Paint the glyph of an icon resource id (icon_ids.h) at (x,y) in the given
     ink, blended over what `dc` already shows there. */
 bool icon_draw_id(HDC dc, int icon_id, int x, int y, int size,

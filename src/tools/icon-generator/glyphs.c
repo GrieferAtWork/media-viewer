@@ -298,6 +298,18 @@ static void icon_pan(Glyph* g, int dir)   /* 0=left 1=right 2=up 3=down */
     g_arrow(g, tailx, taily, tipx, tipy, 1.9);
 }
 
+/* The four-way pan arrow: a cross with a head on each end. */
+static void icon_pan_all(Glyph* g)
+{
+    g_seg(g, 5.2, 8.0, 10.8, 8.0, 2.0);          /* the cross   */
+    g_seg(g, 8.0, 5.2, 8.0, 10.8, 2.0);
+
+    g_arrow(g, 8.0, 8.0, 8.0,  2.4, 1.6);
+    g_arrow(g, 8.0, 8.0, 8.0, 13.6, 1.6);
+    g_arrow(g, 8.0, 8.0,  2.4, 8.0, 1.6);
+    g_arrow(g, 8.0, 8.0, 13.6, 8.0, 1.6);
+}
+
 static void icon_play_pause(Glyph* g)
 {
     static const double tri[] = { 2.4, 3.4, 9.4, 8.0, 2.4, 12.6 };
@@ -521,6 +533,7 @@ static void build_zoomcustom(Glyph* g, int d)      { (void)d; icon_zoom_custom(g
 static void build_zoomin(Glyph* g, int d)          { (void)d; icon_zoom_in(g); }
 static void build_zoomout(Glyph* g, int d)         { (void)d; icon_zoom_out(g); }
 static void build_pan(Glyph* g, int d)             { icon_pan(g, d); }
+static void build_panall(Glyph* g, int d)         { (void)d; icon_pan_all(g); }
 static void build_playpause(Glyph* g, int d)       { (void)d; icon_play_pause(g); }
 static void build_prevframe(Glyph* g, int d)       { (void)d; icon_prev_frame(g); }
 static void build_nextframe(Glyph* g, int d)       { (void)d; icon_next_frame(g); }
@@ -564,6 +577,7 @@ const IconDef ICONS[] = {
     { "cmd-pan-right",        "Pan right",               1, NULL,           build_pan      },
     { "cmd-pan-up",           "Pan up",                  2, NULL,           build_pan      },
     { "cmd-pan-down",         "Pan down",                3, NULL,           build_pan      },
+    { "cmd-pan",              "Pan (four-way arrow)",    0, NULL,           build_panall   },
     { "cmd-play-pause",       "Play / pause",            0, NULL,           build_playpause},
     { "cmd-prev-frame",       "Previous frame",          0, NULL,           build_prevframe},
     { "cmd-next-frame",       "Next frame",              0, NULL,           build_nextframe},

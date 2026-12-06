@@ -135,14 +135,15 @@ static bool draw_bar_button(Window* win, BarSlot slot, Surface* s)
     return true;
 }
 
-/* Paint menu entry `index` into `s` over its `w` x `h` rectangle, the way
-   WM_DRAWITEM does. `state` is the DRAWITEMSTRUCT item state. */
-static void draw_menu_item(Window* win, int index, Surface* s, int w, int h, unsigned state)
+/* Paint menu entry `index` of the level under `parent` (-1 = top level) into
+   `s` over its `w` x `h` rectangle, the way WM_DRAWITEM does. `state` is the
+   DRAWITEMSTRUCT item state. */
+static void draw_menu_item(Window* win, int parent, int index, Surface* s, int w, int h, unsigned state)
 {
     DRAWITEMSTRUCT dis;
     memset(&dis, 0, sizeof(dis));
     dis.CtlType       = ODT_MENU;
-    dis.itemID        = (UINT)(MENU_COMMAND_BASE + test_ui_menu_item_command(window_menu(win), index));
+    dis.itemID        = (UINT)test_ui_menu_item_id(window_menu(win), parent, index);
     dis.itemAction    = ODA_DRAWENTIRE;
     dis.hDC           = s->dc;
     dis.rcItem.right  = w;
@@ -221,8 +222,9 @@ static void t7_28_embedded_glyphs(Window* win)
     int items = test_ui_menu_item_count(window_menu(win));
     expect(items > 0, "the context menu has no entries");
     for (int i = 0; i < items; ++i) {
-        Command cmd = test_ui_menu_item_command(window_menu(win), i);
-        expect(test_icon_mask(cmd, 32, a),
+        if (test_ui_menu_item_spacer(window_menu(win), i)) continue;
+        int icon = test_ui_menu_item_icon_at(window_menu(win), -1, i);
+        expect(icon && test_icon_mask_id(icon, 32, a),
                "the menu entry \"%s\" has no glyph", test_ui_menu_item_text(window_menu(win), i));
     }
 
@@ -653,11 +655,13 @@ static void t7_34_menu_entries(Window* win)
     int items = test_ui_menu_item_count(window_menu(win));
     expect(items > 0, "the context menu is empty");
 
-    Command widest_cmd = CMD_NONE, narrowest_cmd = CMD_NONE;
+    int widest_at = -1, narrowest_at = -1;
     int widest = 0, narrowest = 0;
 
     for (int i = 0; i < items; ++i) {
-        Command cmd = test_ui_menu_item_command(window_menu(win), i);
+        if (test_ui_menu_item_spacer(window_menu(win), i)) continue;
+        UINT_PTR item_id = test_ui_menu_item_id(window_menu(win), -1, i);
+        int icon = test_ui_menu_item_icon_at(window_menu(win), -1, i);
 
         int gx, gy, gs;
         expect(test_ui_menu_item_glyph(window_menu(win), i, &gx, &gy, &gs), "menu entry %d has no glyph", i);
@@ -668,7 +672,7 @@ static void t7_34_menu_entries(Window* win)
         MEASUREITEMSTRUCT mis;
         memset(&mis, 0, sizeof(mis));
         mis.CtlType = ODT_MENU;
-        mis.itemID  = (UINT)(MENU_COMMAND_BASE + cmd);
+        mis.itemID  = (UINT)item_id;
         ui_menu_measure_item(window_menu(win), &mis);
         int w = (int)mis.itemWidth, h = (int)mis.itemHeight;
 
@@ -677,11 +681,11 @@ static void t7_34_menu_entries(Window* win)
         expect(w >= gx + gs + dpi_scale(8, dpi), "entry %d (%d px) leaves no room for its label", i, w);
 
         unsigned char mask[64 * 64];
-        expect(test_icon_mask(cmd, gs, mask), "no glyph is available for menu entry %d at %d px", i, gs);
+        expect(test_icon_mask_id(icon, gs, mask), "no glyph is available for menu entry %d at %d px", i, gs);
 
         Surface s;
         expect(surface_open(w, h, 0, 0, 0, &s), "no surface for menu entry %d", i);
-        draw_menu_item(win, i, &s, w, h, 0);
+        draw_menu_item(win, -1, i, &s, w, h, 0);
 
         int br, bg, bb;
         surface_pixel(&s, 0, 0, &br, &bg, &bb);
@@ -715,14 +719,14 @@ static void t7_34_menu_entries(Window* win)
             }
         expect(label, "menu entry %d (\"%s\") paints no label", i, test_ui_menu_item_text(window_menu(win), i));
 
-        if (widest == 0 || w > widest)      { widest = w; widest_cmd = cmd; }
-        if (narrowest == 0 || w < narrowest){ narrowest = w; narrowest_cmd = cmd; }
+        if (widest == 0 || w > widest)      { widest = w; widest_at = i; }
+        if (narrowest == 0 || w < narrowest){ narrowest = w; narrowest_at = i; }
         surface_close(&s);
     }
 
     expect(widest > narrowest, "every menu entry is %d px wide", widest);
-    expect(strlen(test_ui_menu_item_text(window_menu(win), p7_menu_index_of(win, widest_cmd))) >
-           strlen(test_ui_menu_item_text(window_menu(win), p7_menu_index_of(win, narrowest_cmd))),
+    expect(strlen(test_ui_menu_item_text(window_menu(win), widest_at)) >
+           strlen(test_ui_menu_item_text(window_menu(win), narrowest_at)),
            "the widest entry (%d px) has a shorter label than the narrowest one (%d px)",
            widest, narrowest);
 }
@@ -779,12 +783,12 @@ static void draw_every_glyph(Window* win, int items, Surface* band, unsigned cha
         MEASUREITEMSTRUCT mis;
         memset(&mis, 0, sizeof(mis));
         mis.CtlType = ODT_MENU;
-        mis.itemID  = (UINT)(MENU_COMMAND_BASE + test_ui_menu_item_command(window_menu(win), i));
+        mis.itemID  = (UINT)test_ui_menu_item_id(window_menu(win), -1, i);
         ui_menu_measure_item(window_menu(win), &mis);
 
         Surface m;
         if (surface_open((int)mis.itemWidth, (int)mis.itemHeight, 0, 0, 0, &m)) {
-            draw_menu_item(win, i, &m, (int)mis.itemWidth, (int)mis.itemHeight, 0);
+            draw_menu_item(win, -1, i, &m, (int)mis.itemWidth, (int)mis.itemHeight, 0);
             surface_close(&m);
         }
     }
@@ -845,11 +849,11 @@ static void t7_46_greyed_menu_entries_are_dimmed(Window* win)
     Surface s;
     expect(surface_open(w, h, 0, 0, 0, &s), "no surface for the menu entry");
 
-    draw_menu_item(win, prev_at, &s, w, h, 0);
+    draw_menu_item(win, -1, prev_at, &s, w, h, 0);
     long long usable = ink_contrast(&s);
     surface_fill(&s, 0, 0, 0);
 
-    draw_menu_item(win, prev_at, &s, w, h, ODS_DISABLED);
+    draw_menu_item(win, -1, prev_at, &s, w, h, ODS_DISABLED);
     long long greyed = ink_contrast(&s);
     surface_close(&s);
 
@@ -865,24 +869,25 @@ static void t7_46_greyed_menu_entries_are_dimmed(Window* win)
 
 /* Ink inside the square drawn behind entry `index`'s glyph, outside the glyph
     mask itself: 0 when the entry carries no mark. */
-static int menu_entry_mark_ink(Window* win, int index)
+static int menu_entry_mark_ink(Window* win, int parent, int index)
 {
     MEASUREITEMSTRUCT mis;
     memset(&mis, 0, sizeof(mis));
     mis.CtlType = ODT_MENU;
-    mis.itemID  = (UINT)(MENU_COMMAND_BASE + test_ui_menu_item_command(window_menu(win), index));
+    mis.itemID  = (UINT)test_ui_menu_item_id(window_menu(win), parent, index);
     ui_menu_measure_item(window_menu(win), &mis);
     int w = (int)mis.itemWidth, h = (int)mis.itemHeight;
 
     int gx, gy, gs;
-    if (!test_ui_menu_item_glyph(window_menu(win), index, &gx, &gy, &gs)) return 0;
+    if (!test_ui_menu_item_glyph_at(window_menu(win), parent, index, &gx, &gy, &gs)) return 0;
 
     unsigned char mask[64 * 64];
-    if (!test_icon_mask(test_ui_menu_item_command(window_menu(win), index), gs, mask)) return 0;
+    int icon = test_ui_menu_item_icon_at(window_menu(win), parent, index);
+    if (!icon || !test_icon_mask_id(icon, gs, mask)) return 0;
 
     Surface s;
     if (!surface_open(w, h, 0, 0, 0, &s)) return 0;
-    draw_menu_item(win, index, &s, w, h, 0);
+    draw_menu_item(win, parent, index, &s, w, h, 0);
 
     int br, bg, bb;
     surface_pixel(&s, 0, 0, &br, &bg, &bb);
@@ -919,14 +924,15 @@ static void t7_93_the_active_zoom_rule_is_marked(Window* win)
 
         int marked = 0;
         for (size_t j = 0; j < n; ++j) {
-            int at = p7_menu_index_of(win, rules[j]);
-            expect(at >= 0, "the menu has no entry for command %d", (int)rules[j]);
+            int parent = 0, at = 0;
+            expect(p7_menu_spot(win, rules[j], &parent, &at),
+                   "the menu has no entry for command %d", (int)rules[j]);
 
-            int ink = menu_entry_mark_ink(win, at);
-            bool active = test_ui_menu_item_active(window_menu(win), at);
+            int ink = menu_entry_mark_ink(win, parent, at);
+            bool active = test_ui_menu_item_active_at(window_menu(win), parent, at);
             expect(active == (ink > 0),
                    "entry \"%s\" is %s but paints %d marked px",
-                   test_ui_menu_item_text(window_menu(win), at),
+                   test_ui_menu_item_text_at(window_menu(win), parent, at),
                    active ? "active" : "inactive", ink);
             if (ink > 0) ++marked;
         }

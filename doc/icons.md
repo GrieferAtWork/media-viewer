@@ -18,7 +18,10 @@ Five ids have no control-bar button: `CMD_ICON_ZOOM_AUTO`, `CMD_ICON_ZOOM_FIT`,
 glyphs of the zoom rules, drawn by the zoom button through
 `icon_id_for_zoom_mode(ZoomMode)` (the four special modes) and the custom mark for a
 level of its own; the four rule commands carry them in the right-click menu.
-`CMD_ICON_ENTER_FULLSCREEN` belongs to the menu-only `CMD_ENTER_FULLSCREEN`.
+`CMD_ICON_ENTER_FULLSCREEN` belongs to the menu-only `CMD_ENTER_FULLSCREEN`. `CMD_ICON_PAN`
+= **36** belongs to no command: `icon_id_for_command()` returns 0 for it, and it is the
+glyph of the label-only "Pan" header of the menu layout - a cross with an arrow head on
+each end (`icon_pan_all` in `src/tools/icon-generator/glyphs.c`).
 
 ## The zoom-rule glyphs
 

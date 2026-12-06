@@ -279,6 +279,12 @@ bool icon_draw_id(HDC dc, int icon_id, int x, int y, int size,
     return BitBlt(dc, x, y, size, size, g_scratch_dc, 0, 0, SRCCOPY) == TRUE;
 }
 
+int icon_id_for_command(Command cmd)
+{
+    if (cmd <= 0 || cmd >= CMD_COUNT) return 0;
+    return g_icon_ids[cmd];
+}
+
 bool icon_draw(HDC dc, Command cmd, int x, int y, int size,
                unsigned char ink_r, unsigned char ink_g, unsigned char ink_b)
 {

@@ -14,4 +14,8 @@ bool binding_parse(const char* text, Binding* out, int* out_count);
 /* Canonical .ini text of a command's trigger list. Heap allocated. */
 char* binding_list_text(const Binding* row, int count);
 
+/* Canonical .ini text of one trigger ("ctrl+w", "left_click_on_media").
+   Heap allocated; the caller frees it. */
+char* binding_trigger_text(const Binding* b);
+
 #endif

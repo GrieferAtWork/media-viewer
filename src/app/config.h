@@ -112,6 +112,8 @@ typedef struct Config {
     double seek_step_seconds;         /* seconds a seek command jumps: 0..3600 */
     bool autoplay;
     char* view_order_pattern;         /* [0..1] [owned] ';' separated wildcards */
+    char* menu_items;                 /* [0..1] [owned] the right-click menu layout:
+                                         `,`-separated items, see doc/config.md */
     SplitLayout split_layout;
     char* split_text_pattern;         /* [0..1] [owned] wildcards a neighbour must
                                          match to be the description side of a unit */

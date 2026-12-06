@@ -181,12 +181,11 @@ static void t7_75_about_dies_with_owner(Window* win)
 
 /* -------------------------------------------------------------- T7.76 */
 
-/* The About window is reached by its key only: the right-click menu does not
-   list it. */
+/* The About window is reached by its key only: the default layout does not list
+   it, although the command has a menu label and can be put in the layout. */
 static void t7_76_about_has_no_menu_entry(Window* win)
 {
-    expect(ui_menu_label(CMD_ABOUT) == NULL, "the About command carries the menu label \"%s\"",
-           ui_menu_label(CMD_ABOUT));
+    expect(ui_menu_label(CMD_ABOUT) != NULL, "the About command carries no menu label");
     expect(p7_menu_index_of(win, CMD_ABOUT) < 0, "the right-click menu offers an About entry");
 }
 

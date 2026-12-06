@@ -2,6 +2,7 @@
 
 #include "config.h"
 #include "config_bindings.h"
+#include "menu_layout.h"
 #include "util.h"
 
 #include <stdio.h>
@@ -17,7 +18,7 @@
    -------------------------------------------------------------------------- */
 
 typedef enum ValKind {
-    K_BOOL, K_INT, K_FLOAT, K_COLOUR, K_ENUM, K_BINDING, K_STRING
+    K_BOOL, K_INT, K_FLOAT, K_COLOUR, K_ENUM, K_BINDING, K_STRING, K_LAYOUT
 } ValKind;
 
 typedef struct KeyDef {
@@ -34,6 +35,17 @@ typedef struct KeyDef {
 } KeyDef;
 
 #define OFF(field) offsetof(Config, field)
+
+/* The built-in right-click menu: see doc/config.md for the grammar. */
+#define MENU_LAYOUT_DEFAULT \
+    "play_pause?:{seek_back, seek_forward, prev_frame, next_frame}, " \
+    "volume_mute?:{volume_up, volume_down}, " \
+    "prev, next, enter_fullscreen?, exit_fullscreen?, " \
+    "zoom_cycle:{zoom_in, zoom_out, -, zoom_auto, zoom_fit, zoom_fill, zoom_hundred}, " \
+    "36.\"Pan\":{pan_left, pan_right, pan_up, pan_down}, " \
+    "-, show_in_explorer, open_externally, copy_filename, copy_reference, " \
+    "-, reload, rename, move_to_trash, " \
+    "-, settings, close"
 
 /* Order == the order the .ini is written in. Keys that depend on earlier
    keys (media-background following display-background) must come after them. */
@@ -76,6 +88,8 @@ static const KeyDef g_keys[] = {
     {"autoplay",              K_BOOL,   "true",    OFF(autoplay),         0, 0,     false, false, {NULL}, 0},
     {"view-order-pattern",    K_STRING, "*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.ico;*.txt;*.md;*.mp4;*.mov;*.m4v;*.3gp;*.3g2;*.mkv;*.mk3d;*.webm;*.avi;*.flv;*.asf;*.wmv;*.mpg;*.mpeg;*.m2v;*.vob;*.ts;*.mts;*.m2ts;*.ogv;*.webp",
                                     OFF(view_order_pattern), 0, 0,     false, false, {NULL}, 0},
+    {"menu-items",            K_LAYOUT, MENU_LAYOUT_DEFAULT,
+                                    OFF(menu_items), 0, 0,     false, false, {NULL}, 0},
     {"split-layout",          K_ENUM,   "left-right", OFF(split_layout),  0, 4, true, false,
         {"left-right", "right-left", "top-bottom", "bottom-top", "none"}, 5},
     {"split-text-pattern",    K_STRING, "*.txt;*.md", OFF(split_text_pattern), 0, 0, false, false, {NULL}, 0},
@@ -246,7 +260,8 @@ static char* key_text(const KeyDef* k)
         case K_INT:    return heap_format("%d", *(const int*)p);
         case K_FLOAT:  return heap_format("%g", *(const double*)p);
         case K_ENUM:   return heap_format("%s", k->enums[*(const int*)p] ? k->enums[*(const int*)p] : "?");
-        case K_STRING: return heap_format("%s", *(const char* const*)p ? *(const char* const*)p : "");
+        case K_STRING:
+        case K_LAYOUT: return heap_format("%s", *(const char* const*)p ? *(const char* const*)p : "");
         case K_BINDING: {
             const Binding* row = g_config.bindings[k->slot];
             int n = g_config.binding_count[k->slot];
@@ -505,7 +520,8 @@ static bool apply_value(const KeyDef* k, const char* text, int line, bool derive
             g_config.binding_count[k->slot] = count;
             break;
         }
-        case K_STRING: {
+        case K_STRING:
+        case K_LAYOUT: {
             /* An empty name/face is not a value: it would reach CreateFontW
                as an empty string and silently fall back to some other font. */
             char* value = heap_strdup(text ? text : "");
@@ -515,6 +531,19 @@ static bool apply_value(const KeyDef* k, const char* text, int line, bool derive
                 warn_keep(k, line, "is empty");
                 free(value);
                 return false;
+            }
+
+            if (k->kind == K_LAYOUT) {
+                int items = 0;
+                char* why = NULL;
+                MenuEntry* parsed = menu_layout_parse(value, &items, &why);
+                if (!parsed) {
+                    warn_keep(k, line, "%s", why ? why : "is not a menu layout");
+                    free(why);
+                    free(value);
+                    return false;
+                }
+                menu_layout_free(parsed, items);
             }
 
             char* old = *(char**)p;
@@ -835,6 +864,8 @@ void config_shutdown(void)
     g_config.view_order_pattern = NULL;
     free(g_config.split_text_pattern);
     g_config.split_text_pattern = NULL;
+    free(g_config.menu_items);
+    g_config.menu_items = NULL;
 
     if (g_config_lock_ready) {
         DeleteCriticalSection(&g_config_lock);
