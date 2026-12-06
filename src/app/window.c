@@ -569,10 +569,6 @@ bool window_create(const char* title)
     dpi = GetDpiForWindow(g_hwnd);
     ui_bar_init(&g_bar);
     ui_menu_init(&g_menu, g_hwnd);
-    /* The display pipeline belongs to this window: it composites into buffers of
-       the client area, so it comes up before the size is set and every resize
-       reaches it. A reopened window starts with an empty view order. */
-    vieworder_fini(&g_view_order);
     vieworder_init(&g_view_order);
     if (!render_init(&g_render)) {
         vieworder_fini(&g_view_order);

@@ -365,16 +365,13 @@ int test_ink_extent(const Frame* f, int y0, int y1, int* left, int* right)
    starts from here, so nothing a test leaves behind can reach the next one. */
 static void test_reset_state(void)
 {
-    render_clear_display(window_render());               /* no item, no unit, no playback, no pane, no caches */
+    /* Clear window state that may have been left by preceding tests. */
+    render_clear_display(window_render());
+    test_vo_clear(window_view_order());
+
     loader_pool_clear();                  /* no worker thread is parked                      */
-    test_vo_clear(window_view_order());                  /* no view order, no cursor                   */
     config_reset();                   /* the documented defaults                    */
     config_set("default-zoom", "100");
-    if (render_media(window_render())) transform_reset(media_view(render_media(window_render())));   /* the pinned zoom, no pan */
-    touchpad_motion_reset(window_touchpad());          /* no gesture in progress                     */
-    window_set_fullscreen(false);     /* the window in its own frame                */
-    test_window_set_size_logical(config()->logical_w, config()->logical_h);
-    render_set_status_text(window_render(), NO_MEDIA_MESSAGE);  /* the placeholder status line         */
 }
 
 /* The report: the header line and the closing summary are always printed, a
