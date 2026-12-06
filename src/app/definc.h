@@ -19,7 +19,7 @@
 #define dbg_malloc(n, file, line)     _malloc_dbg(n, _NORMAL_BLOCK, file, line)
 #define dbg_calloc(n, s, file, line)  _calloc_dbg(n, s, _NORMAL_BLOCK, file, line)
 #define dbg_realloc(p, s, file, line) _realloc_dbg(p, s, _NORMAL_BLOCK, file, line)
-#else
+#else // _DEBUG
 #undef _CRTDBG_MAP_ALLOC
 #define LEAK_DBG_PARAMS               void
 #define LEAK_DBG__PARAMS              // nothing
@@ -35,7 +35,7 @@
 #define dbg_malloc(n, file, line)     malloc(n)
 #define dbg_calloc(n, s, file, line)  calloc(n, s)
 #define dbg_realloc(p, s, file, line) realloc(p, s)
-#endif
+#endif // !_DEBUG
 
 #include <crtdbg.h>
 #include <stdbool.h>
@@ -68,8 +68,12 @@ __declspec(noreturn) void _app_assert(const char* expr, const char* file, int li
    Byte-pattern that can easy be spotted in messages, and should
    cause illegal uses of uninitialized objects to crash early,
    rather than keep operating with an undefined state. */
+#ifdef _DEBUG
 #include <string.h>
 #define DBG_memset(p, s) (void)memset(p, 0xCC, s)
+#else // _DEBUG
+#define DBG_memset(p, s) (void)0
+#endif // !_DEBUG
 
 int _test_exception_filter(const char* thread_name, /*DWORD*/unsigned long code);
 #define TRACE_THREAD_CRASHES_BEGIN() \
