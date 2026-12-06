@@ -39,26 +39,23 @@ void clock_init(Clock* clock, void (*tick)(void* ctx, int delta_ms), void* ctx)
     if (!clock) return;
 
     memset(clock, 0, sizeof(Clock));
-    clock->_live       = true;
     clock->_interval_ms = 40;           /* 25 fps default; media overrides it */
     clock->_tick       = tick;
     clock->_ctx        = ctx;
 }
 
-/* The clock is no longer usable: its timer is gone and its counters reset. */
+/* Kill the timer and reset the counters; whether the clock is in use at all is
+   the owner's business. */
 void clock_fini(Clock* clock)
 {
     if (!clock) return;
     clock_pause(clock);
-    clock->_live       = false;
-    clock->_elapsed_ms = 0;
-    clock->_tick       = NULL;
-    clock->_ctx        = NULL;
+    memset(clock, 0, sizeof(Clock));
 }
 
 void clock_resume(Clock* clock)
 {
-    if (!clock || !clock->_live || clock->_running) return;
+    if (!clock || clock->_running) return;
     clock->_running      = true;
     clock->_last_real_ms = real_ms();
     if (!selftest_mode() && clock->_timer_id == 0)
@@ -79,7 +76,7 @@ void clock_pause(Clock* clock)
 
 void clock_advance(Clock* clock, int delta_ms)
 {
-    if (!clock || !clock->_live || !clock->_running || delta_ms <= 0) return;
+    if (!clock || !clock->_running || delta_ms <= 0) return;
     clock->_elapsed_ms += delta_ms;
     clock->_tick(clock->_ctx, delta_ms);
 }
@@ -87,16 +84,16 @@ void clock_advance(Clock* clock, int delta_ms)
 /* The tick spacing. A running timer is re-armed with the new value. */
 void clock_set_interval(Clock* clock, int ms)
 {
-    if (!clock || !clock->_live || ms <= 0 || ms == clock->_interval_ms) return;
+    if (!clock || ms <= 0 || ms == clock->_interval_ms) return;
     clock->_interval_ms = ms;
     if (clock->_timer_id)
         SetTimer(NULL, clock->_timer_id, (UINT_PTR)ms, timer_callback);
 }
 
-int test_clock_interval_ms(const Clock* clock)
-{ return (clock && clock->_live) ? clock->_interval_ms : 0; }
+int test_clock_interval_ms(const Clock* clock) { return clock ? clock->_interval_ms : 0; }
 
-bool test_clock_exists(const Clock* clock) { return clock && clock->_live; }
+/* A clock exists when the owner is holding it: anim.c keeps a NULL pointer while
+   nothing plays. */
+bool test_clock_exists(const Clock* clock) { return clock != NULL; }
 
-long long test_clock_now_ms(const Clock* clock)
-{ return (clock && clock->_live) ? clock->_elapsed_ms : 0; }
+long long test_clock_now_ms(const Clock* clock) { return clock ? clock->_elapsed_ms : 0; }

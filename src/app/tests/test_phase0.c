@@ -572,7 +572,11 @@ static void t0_8_clock_and_stubs(void)
            test_clock_now_ms(&clock));
 
     clock_fini(&clock);
-    expect(!test_clock_exists(&clock), "a finished clock still reports itself");
+    expect(test_clock_interval_ms(&clock) == 0 && test_clock_now_ms(&clock) == 0,
+           "a finished clock still counts (%d ms interval, %lld ms)",
+           test_clock_interval_ms(&clock), test_clock_now_ms(&clock));
+    clock_advance(&clock, 40);
+    expect(g_clock_ticks == 2, "a finished clock still ticked");
 
     expect(selftest_mode(), "the binary is not in self-test mode");
 
@@ -692,8 +696,11 @@ static void t0_26_two_clocks_are_independent(void)
 
     clock_fini(&a);
     clock_fini(&b);
-    expect(!test_clock_exists(&a) && !test_clock_exists(&b),
-           "a finished clock still reports itself");
+    expect(test_clock_now_ms(&a) == 0 && test_clock_interval_ms(&a) == 0 &&
+           test_clock_now_ms(&b) == 0 && test_clock_interval_ms(&b) == 0,
+           "a finished clock still counts or keeps a spacing");
+    clock_advance(&a, 100);
+    expect(total_a == 200 && total_b == 60, "a finished clock still ticked");
 }
 
 const Test phase0_tests[] = {

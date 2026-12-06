@@ -23,7 +23,6 @@
 
 /* One clock. Its members belong to clock.c. */
 typedef struct Clock {
-    bool      _live;                    /* clock_init prepared it                */
     long long _elapsed_ms;              /* time this clock has counted           */
     long long _last_real_ms;            /* wall time of its most recent tick     */
     bool      _running;                 /* its timer is armed                    */
@@ -36,7 +35,8 @@ typedef struct Clock {
 /* Prepare the clock the caller supplies: it ticks `tick` with `ctx`. */
 void clock_init(Clock* clock, void (*tick)(void* ctx, int delta_ms), void* ctx);
 
-/* Kill the timer and mark the clock unused; the storage belongs to the caller. */
+/* Kill the timer and clear the counters. Whether the clock is in use at all is
+   the owner's business: anim.c holds a NULL pointer while nothing plays. */
 void clock_fini(Clock* clock);
 
 /* Arm the timer (no OS timer in self-test mode) / kill it. */
@@ -49,8 +49,8 @@ void clock_advance(Clock* clock, int delta_ms);
 /* Tick spacing; re-arms a running timer. */
 void clock_set_interval(Clock* clock, int ms);
 
-int       test_clock_interval_ms(const Clock* clock);   /* 0 for a finished clock */
-bool      test_clock_exists(const Clock* clock);        /* false for NULL or fini */
-long long test_clock_now_ms(const Clock* clock);        /* time it has counted    */
+int       test_clock_interval_ms(const Clock* clock);   /* 0 for no clock       */
+bool      test_clock_exists(const Clock* clock);        /* false for a NULL one */
+long long test_clock_now_ms(const Clock* clock);        /* time it has counted  */
 
 #endif

@@ -283,7 +283,9 @@ other call takes it as its first argument: `clock_set_interval(clock, ms)`,
 number of clocks can live in the process and each counts on its own. Animation
 playback owns the clock of the item on screen: `anim_clock()` returns it, and it
 is NULL while nothing plays. The struct's members are private to `clock.c`;
-`test_clock_exists(clock)` reports whether it is prepared,
+`clock_fini` clears the timer and the counters, and whether a clock is in use at
+all is the owner's bookkeeping: `test_clock_exists(clock)` is true for any
+non-NULL pointer,
 `test_clock_interval_ms(clock)` reads its tick spacing and `test_clock_now_ms(clock)`
 the time it has counted. In a running GUI `clock_resume` arms a `SetTimer`
 registered under the clock's own address, whose callback feeds `clock_advance`
