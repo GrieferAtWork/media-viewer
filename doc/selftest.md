@@ -38,13 +38,28 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
   background. Wrap counts (`test_textview_display_lines`) are only valid after
   `test_textview_paint()`, because Scintilla computes them while drawing.
 
-## Known flaky tests (will be fixed soon)
+## Known flaky tests (will be fixed once )
 
-If I see one of these fail, I must IMMEDIATELY edit this file to fill in the missing `MIA` with the exact failure message(s). If I notice additional flaky tests, I will add them to this list also.
+If I see one of these fail, I must IMMEDIATELY edit this file to document any
+sporadic failure.  Every one of them reads a state an asynchronous step writes:
+the decode thread, the view order or Scintilla. The assertion itself is sound;
+the moment it is checked is the problem.
 
-Every one of them reads a state an asynchronous step writes: the decode thread,
-the view order or Scintilla. The assertion itself is sound; the moment it is
-checked is the problem.
+Every documented failure should look like this:
+
+```md
+### T5.12
+
+\```
+  FAIL  T5.12    the screen shows 
+  FAIL  T5.12    ink spans 323..475, 268..331; the media on screen occupies 0..-1, 0..-1
+  FAIL  T5.12    the nudged frame differs from a forced composite
+\```
+
+The capture runs while the navigation's pipeline is still being built: the shown
+path is empty and the media rect is empty (`0..-1`), so the "Loading..." ink is
+measured against nothing.
+```
 
 ### T5.12
 
