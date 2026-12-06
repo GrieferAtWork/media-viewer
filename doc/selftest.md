@@ -32,7 +32,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T7.8 | `never` / `video+animation` / `always` decide the band, and fullscreen turns the master switch off |
 | T7.9 | wheel up zooms in, wheel down zooms out, several notches in one message are several steps |
 | T7.10 | a drag pans by exactly the distance the pointer moved, and dragging back restores the position |
-| T7.11 | the menu has one entry per bound command plus "Open in default program", each with text and a real command |
+| T7.11 | one menu entry per bound command plus the key-less actions the media allows (Play/Pause, Volume up/down/Mute, Settings, "Open in default program"); every entry has text, carries a real command, and no command appears twice |
 | T7.12 | changing `key-…` in the config takes effect immediately: the old key stops, the new one works |
 | T7.13 | no zoom controls for a text file; an image in the same window has them |
 | T7.14 | Play/Pause and Seek appear only for animated media, Volume only for media with audio |
@@ -48,6 +48,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T7.24 | a click inside the control-bar band is not a click on the media; the same click above the band is |
 | T7.25 | a `WM_LBUTTONUP` with no press before it is not counted as a click and dispatches nothing |
 | T7.26 | a bar control click hands the keyboard focus back to the window, so the shortcuts still reach it |
+| T7.27 | the menu's Volume entries step the thumb by 10% and stop at 100; Mute sets 0, a second Mute restores 100; the scroll bar's own thumb follows |
 
 ## Legitimate plan changes
 

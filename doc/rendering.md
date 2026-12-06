@@ -127,7 +127,7 @@ composite, so the controls always match the band that was painted.
 | `seek` | horizontal scrollbar | seek position |
 | `zoomfit` | button, labelled "Fit", "Fill", "100%" or the current percentage | `CMD_ZOOM_CYCLE` |
 | `zoomin` / `zoomout` | buttons "+"/"-" | `CMD_ZOOM_IN` / `CMD_ZOOM_OUT` |
-| `volume` | horizontal scrollbar | volume percent |
+| `volume` | horizontal scrollbar | volume percent; `CMD_VOLUME_UP` / `CMD_VOLUME_DOWN` / `CMD_VOLUME_MUTE` step it |
 
 Bar visibility = master switch **and** config rule **and** media kind:
 
@@ -172,7 +172,10 @@ state - `ui_bar_playable()` is 0 for a still image or text, and the toggle then
 changes nothing. A preview of the same file promoted to the full media is not a
 new file, so what the user chose for it survives that promotion. Seek and volume
 are kept both in the bar and on the scrollbar (`SBM_SETRANGE`/`SBM_SETPOS`),
-clamped to their range; a reversed range is normalised to min..max.
+clamped to their range; a reversed range is normalised to min..max. Volume has
+discrete actions too: `ui_bar_volume_step(delta)` moves the thumb by
+`UI_BAR_VOLUME_STEP` (10) percent and `ui_bar_toggle_mute()` sets it to 0, or
+back to 100 when it is already 0.
 
 Whether a control is shown is its `WS_VISIBLE` **style bit** - `IsWindowVisible()`
 reports false for every child of a window that has never been `ShowWindow`'d, so
@@ -198,9 +201,12 @@ as clicks, so the play/pause they trigger cancels out and only fullscreen change
 `WM_MOUSEWHEEL` zooms about the cursor, one `zoom-step` per notch;
 `WM_RBUTTONDOWN` opens the menu.
 
-`ui_menu.c` builds the popup from that same table: every command with a binding
-gets an entry, plus "Open in default program", which has no key. Menu item ids
-are `MENU_COMMAND_BASE + Command`, which is how a menu `WM_COMMAND` (HIWORD 0) is
-told apart from a button's. In self-test mode the popup is not drawn - nothing is
-on screen - but the menu is still built, and `ui_menu_invoke(index)` posts exactly
-the `WM_COMMAND` a real click would send.
+`ui_menu.c` builds the popup in `Command` order: every command with a binding,
+plus the key-less actions the current media allows - Play/Pause when it is
+animated, Volume up/Volume down/Mute when it has an audio track, and always
+"Settings..." and "Open in default program". A command that belongs to a dialog
+that is not open (the rename popup's Confirm/Cancel) has no label and never
+appears. Menu item ids are `MENU_COMMAND_BASE + Command`, which is how a menu
+`WM_COMMAND` (HIWORD 0) is told apart from a button's. In self-test mode the
+popup is not drawn - nothing is on screen - but the menu is still built, and
+`ui_menu_invoke(index)` posts exactly the `WM_COMMAND` a real click would send.

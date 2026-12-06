@@ -157,6 +157,8 @@ void ui_bar_restart_play_state(void)
 void ui_bar_media_animated(int animated) { g_media_animated = animated ? 1 : 0; }
 void ui_bar_media_has_audio(int audio)   { g_media_audio    = audio ? 1 : 0; }
 
+int ui_bar_has_audio(void) { return g_media_audio; }
+
 int ui_bar_height(void)
 {
     if (!ui_bar_is_visible()) return 0;
@@ -228,11 +230,26 @@ void ui_bar_set_seek(int pos)
 
 int ui_bar_seek_position(void) { return g_bar[SLOT_SEEK].pos; }
 
-void ui_bar_set_volume(int percent)
+void ui_bar_set_volume(int percent)     /* 0..100 */
 {
     if (percent < 0) percent = 0;
     if (percent > 100) percent = 100;
     scrollbar_set(&g_bar[SLOT_VOLUME], 0, 100, percent);
+}
+
+/* Discrete volume actions. A step moves the thumb by UI_BAR_VOLUME_STEP percent,
+   clamped to the 0..100 range; mute silences the track and a second mute restores
+   full volume. Both return the resulting volume. */
+int ui_bar_volume_step(int delta_percent)
+{
+    ui_bar_set_volume(ui_bar_volume() + delta_percent);
+    return ui_bar_volume();
+}
+
+int ui_bar_toggle_mute(void)
+{
+    ui_bar_set_volume(ui_bar_volume() > 0 ? 0 : 100);
+    return ui_bar_volume();
 }
 
 int ui_bar_volume(void) { return g_bar[SLOT_VOLUME].pos; }

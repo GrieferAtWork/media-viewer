@@ -59,6 +59,7 @@ void ui_bar_repaint(void);               /* force controls to redraw           *
 void ui_bar_media_loaded(int loaded);
 void ui_bar_media_animated(int animated);
 void ui_bar_media_has_audio(int has_audio);
+int  ui_bar_has_audio(void);           /* 1 when the media carries an audio track */
 
 /* A new media item: the playing state restarts from the autoplay config. A
    preview of the same file promoted to the full media is not a new item. */
@@ -79,6 +80,12 @@ void ui_bar_set_seek(int pos);
 int  ui_bar_seek_position(void);
 void ui_bar_set_volume(int percent);     /* 0..100 */
 int  ui_bar_volume(void);
+
+/* One Volume up/down action moves the thumb by this many percent. */
+#define UI_BAR_VOLUME_STEP 10
+
+int  ui_bar_volume_step(int delta_percent);  /* +/- one step, clamped to 0..100 */
+int  ui_bar_toggle_mute(void);               /* 0, or back to 100 when already 0 */
 
 HWND ui_bar_control(const char* id);        /* stable id -> HWND, or NULL       */
 int  ui_bar_control_shown(const char* id);  /* WS_VISIBLE bit of that control   */

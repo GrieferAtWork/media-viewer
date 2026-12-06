@@ -117,9 +117,18 @@ void input_execute_command(Command cmd)
                the animation and video phases. */
             ui_bar_toggle_play_pause();
             break;
+        case CMD_VOLUME_UP:
+            ui_bar_volume_step(UI_BAR_VOLUME_STEP);
+            break;
+        case CMD_VOLUME_DOWN:
+            ui_bar_volume_step(-UI_BAR_VOLUME_STEP);
+            break;
+        case CMD_VOLUME_MUTE:
+            ui_bar_toggle_mute();
+            break;
         default:
-            /* The volume commands and the rename/settings dialogs belong to
-               later phases: they are counted, but nothing runs yet. */
+            /* The settings dialog and the rename popup belong to later phases:
+               their commands are counted, but nothing runs yet. */
             break;
     }
 }

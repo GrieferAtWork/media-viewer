@@ -1,4 +1,4 @@
-﻿#include "../definc.h"
+#include "../definc.h"
 //
 
 #include "test_core.h"
@@ -578,8 +578,18 @@ static void t7_10_drag_pan(void)
 
 /* -------------------------------------------------------------- T7.11 */
 
-/* Every keyboard binding has a menu entry, and the menu has exactly one entry
-   that no key has: opening the file in the default program. */
+/* Position of the entry running `cmd`, or -1 when the menu has no such entry. */
+static int menu_index_of(int cmd)
+{
+    int items = ui_menu_item_count();
+    for (int i = 0; i < items; ++i)
+        if (ui_menu_item_command(i) == cmd) return i;
+    return -1;
+}
+
+/* Every keyboard binding has a menu entry. Actions with no key are offered when
+   the media can use them: volume only with an audio track, play/pause only for
+   animated media; Settings and "Open in default program" are always there. */
 static void t7_11_menu_items(void)
 {
     const Config* c = config();
@@ -588,33 +598,60 @@ static void t7_11_menu_items(void)
     for (int cmd = 1; cmd < CMD_COUNT; ++cmd)
         if (c->bindings[cmd]) ++bound;
 
+    /* Keyless actions with no media support requirement. */
+    ui_bar_media_animated(0);
+    ui_bar_media_has_audio(0);
     int items = ui_menu_item_count();
-    expect(items == bound + 1,
-           "the menu has %d entries for %d bound commands (one extra expected)",
-           items, bound);
+    expect(items == bound + 2,
+           "the menu has %d entries for %d bound commands plus Settings and "
+           "\"Open in default program\"", items, bound);
 
+    expect(menu_index_of(CMD_SETTINGS) >= 0, "the menu offers no Settings entry");
+    expect(menu_index_of(CMD_PLAY_PAUSE) < 0, "a still image has a Play/pause entry");
+    expect(menu_index_of(CMD_VOLUME_UP)   < 0, "media without audio has a volume entry");
+    expect(menu_index_of(CMD_VOLUME_DOWN) < 0, "media without audio has a volume entry");
+    expect(menu_index_of(CMD_VOLUME_MUTE) < 0, "media without audio has a mute entry");
+    expect(menu_index_of(CMD_RENAME_CONFIRM) < 0,
+           "the rename popup's buttons are on the context menu");
+    expect(menu_index_of(CMD_RENAME_CANCEL)  < 0,
+           "the rename popup's buttons are on the context menu");
+
+    /* Animated media with an audio track: play/pause and the three volume entries. */
+    ui_bar_media_animated(1);
+    ui_bar_media_has_audio(1);
+    items = ui_menu_item_count();
+    expect(items == bound + 2 + 1 + 3,
+           "with animation and audio the menu has %d entries, expected %d",
+           items, bound + 2 + 1 + 3);
+
+    expect(menu_index_of(CMD_PLAY_PAUSE)    >= 0, "animated media has no Play/pause entry");
+    expect(menu_index_of(CMD_VOLUME_UP)     >= 0, "media with audio has no Volume up entry");
+    expect(menu_index_of(CMD_VOLUME_DOWN)   >= 0, "media with audio has no Volume down entry");
+    expect(menu_index_of(CMD_VOLUME_MUTE)   >= 0, "media with audio has no mute entry");
+
+    /* Each bound command is reachable through the menu. */
     for (int cmd = 1; cmd < CMD_COUNT; ++cmd) {
         if (!c->bindings[cmd]) continue;
-        int found = 0;
-        for (int i = 0; i < items; ++i)
-            if (ui_menu_item_command(i) == cmd) { found = 1; break; }
-        expect(found, "the menu has no entry for command %d (bound to key code %d)",
+        expect(menu_index_of(cmd) >= 0,
+               "the menu has no entry for command %d (bound to key code %d)",
                cmd, c->bindings[cmd]);
     }
 
-    int open_at = -1;
-    for (int i = 0; i < items; ++i)
-        if (ui_menu_item_command(i) == CMD_OPEN_EXTERNALLY) { open_at = i; break; }
+    int open_at = menu_index_of(CMD_OPEN_EXTERNALLY);
     expect(open_at >= 0, "the menu offers no \"Open in default program\" entry");
     expect(strcmp(ui_menu_item_text(open_at), "Open in default program") == 0,
            "that entry reads \"%s\"", ui_menu_item_text(open_at));
 
-    /* Its text is not empty for every item, and each item maps to a real command. */
+    /* Every entry has text, maps to a real command, and appears exactly once. */
     for (int i = 0; i < items; ++i) {
         expect(ui_menu_item_text(i)[0] != 0, "menu item %d has no text", i);
-        expect(ui_menu_item_command(i) != CMD_NONE, "menu item %d carries no command", i);
+        int cmd = ui_menu_item_command(i);
+        expect(cmd != CMD_NONE, "menu item %d carries no command", i);
+        expect(menu_index_of(cmd) == i, "command %d is on the menu twice", cmd);
     }
 
+    ui_bar_media_animated(0);
+    ui_bar_media_has_audio(0);
     test_close_scene(NULL);
 }
 
@@ -716,6 +753,56 @@ static void t7_14_media_specific_controls(void)
     test_close_scene(f);
 }
 
+/* -------------------------------------------------------------- T7.27 */
+
+/* The keyless menu actions do something: Volume up/down step the thumb, mute
+   silences it, and each entry is dispatched as its own command. */
+static void t7_27_menu_volume_actions(void)
+{
+    p7_bar_always();
+    Frame* f = p7_open_media("seed8.png", 800, 300);
+
+    ui_bar_media_animated(1);
+    ui_bar_media_has_audio(1);
+    ui_invalidate();
+
+    int up   = menu_index_of(CMD_VOLUME_UP);
+    int down = menu_index_of(CMD_VOLUME_DOWN);
+    int mute = menu_index_of(CMD_VOLUME_MUTE);
+    expect(up >= 0 && down >= 0 && mute >= 0, "the menu is missing a volume entry");
+
+    int before = input_command_exec_count(CMD_VOLUME_UP);
+    ui_bar_set_volume(40);
+
+    ui_menu_invoke(up);                     /* 40 -> 50 */
+    expect(ui_bar_volume() == 50, "Volume up from 40 gave %d", ui_bar_volume());
+    expect(input_command_exec_count(CMD_VOLUME_UP) == before + 1,
+           "the Volume up entry did not dispatch its command");
+
+    ui_menu_invoke(down);                   /* 50 -> 40 */
+    ui_menu_invoke(down);                   /* 40 -> 30 */
+    expect(ui_bar_volume() == 30, "two Volume down steps from 50 gave %d",
+           ui_bar_volume());
+
+    /* Steps stop at the top of the range instead of overshooting it. */
+    for (int i = 0; i < 12; ++i) ui_menu_invoke(up);
+    expect(ui_bar_volume() == 100, "Volume up ended at %d, not 100", ui_bar_volume());
+
+    ui_menu_invoke(mute);
+    expect(ui_bar_volume() == 0, "mute left the volume at %d", ui_bar_volume());
+    ui_menu_invoke(mute);
+    expect(ui_bar_volume() == 100, "unmute gave %d", ui_bar_volume());
+
+    /* The scroll bar's own thumb follows the bar's model. */
+    HWND vol = ui_bar_control("volume");
+    expect(vol != NULL, "the volume control is gone");
+    expect((int)SendMessageW(vol, SBM_GETPOS, 0, 0) == 100,
+           "the volume control reports a thumb at %d",
+           (int)SendMessageW(vol, SBM_GETPOS, 0, 0));
+
+    test_close_scene(f);
+}
+
 /* ------------------------------------------------------ registration */
 
 void register_phase7_tests(void)
@@ -730,12 +817,14 @@ void register_phase7_tests(void)
     test_register("T7.8",  "control-bar visibility modes",                   t7_8_bar_visibility_modes);
     test_register("T7.9",  "wheel direction and multi-notch zoom",           t7_9_wheel_zoom_direction);
     test_register("T7.10", "dragging the pointer pans the media",            t7_10_drag_pan);
-    test_register("T7.11", "menu entries mirror the keyboard bindings",      t7_11_menu_items);
+    test_register("T7.11", "menu entries mirror the keyboard bindings and the media's actions", t7_11_menu_items);
     test_register("T7.12", "a changed key binding takes effect at once",     t7_12_bindings_config_live);
     test_register("T7.13", "zoom controls are absent for pure text",         t7_13_zoom_not_shown_for_text);
     test_register("T7.14", "controls the media cannot use are hidden",       t7_14_media_specific_controls);
 
     /* Clicks, the double-click, the band, the scrollbars and the play state. */
     register_phase7_input_tests();
+
+    test_register("T7.27", "the menu's volume entries step and mute the volume", t7_27_menu_volume_actions);
 }
 

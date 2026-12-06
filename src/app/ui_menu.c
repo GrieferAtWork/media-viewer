@@ -6,13 +6,17 @@
 #include <string.h>
 #include "config.h"
 #include "input.h"
+#include "ui_bar.h"
 #include "window.h"
 #include "util.h"
 #include "stubs.h"
 
 /* --------------------------------------------------------------------------
-   The right-click menu. Its entries are generated from the keyboard binding
-   table, so the menu and the keys are the same list by construction.
+   The right-click menu. Every command with a key binding gets an entry, so the
+   menu and the keys are the same list by construction. Actions that exist only
+   in the UI (volume, settings) are added when the media on screen can use them.
+   Commands belonging to a dialog that is not open - the rename popup's
+   Confirm/Cancel - have no label and never appear here.
    -------------------------------------------------------------------------- */
 
 static const wchar_t* menu_label(Command cmd)
@@ -32,8 +36,25 @@ static const wchar_t* menu_label(Command cmd)
         case CMD_PAN_UP:            return L"Pan up";
         case CMD_PAN_DOWN:          return L"Pan down";
         case CMD_PLAY_PAUSE:        return L"Play / pause";
+        case CMD_VOLUME_UP:         return L"Volume up";
+        case CMD_VOLUME_DOWN:       return L"Volume down";
+        case CMD_VOLUME_MUTE:       return L"Mute / unmute";
+        case CMD_SETTINGS:          return L"Settings...";
         case CMD_OPEN_EXTERNALLY:   return L"Open in default program";
         default:                    return NULL;
+    }
+}
+
+/* A command with no key is on the menu only when the media supports it; a bound
+   command is always there, since the menu mirrors the keyboard. */
+static int menu_action_possible(Command cmd)
+{
+    switch (cmd) {
+        case CMD_PLAY_PAUSE:    return ui_bar_playable();
+        case CMD_VOLUME_UP:
+        case CMD_VOLUME_DOWN:
+        case CMD_VOLUME_MUTE:   return ui_bar_has_audio();
+        default:                return 1;
     }
 }
 
@@ -50,12 +71,14 @@ HMENU ui_menu_build(void)
 
     const Config* c = config();
 
-    /* Every command with a key gets an entry; the id is the command, offset by
-       MENU_COMMAND_BASE so a menu click is distinguishable from a button click. */
+    /* In enum order: every bound command, plus the key-less actions the media
+       allows. The id is the command, offset by MENU_COMMAND_BASE so a menu click
+       is distinguishable from a button click. */
     for (int cmd = 1; cmd < CMD_COUNT; ++cmd) {
-        if (c->bindings[cmd] == 0) continue;
         const wchar_t* text = menu_label((Command)cmd);
         if (!text) continue;
+        if (c->bindings[cmd] == 0 && !menu_action_possible((Command)cmd)) continue;
+
         if (!AppendMenuW(menu, MF_STRING, (UINT_PTR)(MENU_COMMAND_BASE + cmd), text)) {
             char* utf8 = heap_dup_w(text);
             util_set_error("could not add the menu entry \"%s\" (error %lu)",
@@ -63,10 +86,6 @@ HMENU ui_menu_build(void)
             free(utf8);
         }
     }
-
-    /* The action with no key: opening the file with the system's default program. */
-    AppendMenuW(menu, MF_STRING, (UINT_PTR)(MENU_COMMAND_BASE + CMD_OPEN_EXTERNALLY),
-                L"Open in default program");
 
     return menu;
 }
