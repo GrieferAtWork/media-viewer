@@ -317,5 +317,5 @@ abandoned load leaves the previous item's text untouched.
 
 Per-decoder tests: T4.x (still formats, alpha, 16-bit rounding, errors, lifecycle,
 cancellation, frame-0 ownership), T5.1/T5.9/T5.10 (previews), T8.20–T8.38 (GIF),
-T8.40–T8.58 (APNG), T8.60–T8.77 (icons), T9.1–T9.5 (SVG). Fixture shapes:
+T8.40–T8.58 (APNG), T8.60–T8.78 (icons), T9.1–T9.5 (SVG). Fixture shapes:
 `doc/media-fixtures.md`; full catalogue: `doc/selftest.md`.

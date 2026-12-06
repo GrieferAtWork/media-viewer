@@ -16,6 +16,6 @@
 extern const Test phase8_play_tests[];  /* T8.1 - T8.10 */
 extern const Test phase8_gif_tests[];   /* T8.20 - T8.38 */
 extern const Test phase8_apng_tests[];  /* T8.40 - T8.58 */
-extern const Test phase8_ico_tests[];   /* T8.60 - T8.68, T8.70 - T8.77 */
+extern const Test phase8_ico_tests[];   /* T8.60 - T8.68, T8.70 - T8.78 */
 
 #endif

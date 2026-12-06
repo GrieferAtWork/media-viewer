@@ -33,10 +33,10 @@ struct Media {                      /* members are private to media.c (_) */
     MediaFormat         _format;    MediaKind _kind;
     const Loader*       _handler;   /* [0..1] the handler that served it        */
     bool                _preview;   /* _pixels came from a preview stage       */
-    int                 _natural_w, _natural_h;  /* the size the view is zoomed
-                                                   against: the media's own size,
-                                                   which a preview carries without
-                                                   having its pixels             */
+    int                 _preview_w, _preview_h;  /* the media's own resolution as
+                                                   a preview stage reports it; the
+                                                   view is zoomed against it while
+                                                   the preview is on screen       */
     int                 _frames;    /* 1 for a still, 0 when unknown            */
     int                 _loops;     /* 0 = forever, 1 = once, N = N passes      */
     int                 _rect_x0, _rect_y0, _rect_x1, _rect_y1;  /* on-screen rect */
@@ -108,9 +108,10 @@ embedded or shell-cached preview arrives as its own stage (`is_thumbnail = true`
 the media item; the full decode of the same file is a second stage replacing it.
 `_preview` records which is on screen. A preview is displayed at the resolution of the
 media it stands for: its stage carries the geometry the handler read from the file
-(`info.width`/`info.height`), which is what `_natural_w`/`_natural_h` hold and what the
-view is zoomed against, while its own pixels are sampled up into that rect. Where the
-handler reported no size, the preview's own dimensions are used. `media_item_present(media)` is true when a path
+(`info.width`/`info.height`), held in `_preview_w`/`_preview_h`, and its own pixels are
+sampled up into the rect that size and the zoom describe. Every other stage — each
+entry of a multi-resolution icon included — is zoomed at the size of its own pixels.
+`media_item_present(media)` is true when a path
 is displayed or an error is shown. When a stage is applied, an animated item gets its
 seek range (`0..frames-1`) and `anim_create(...)` takes the stage's context
 (`doc/anim.md`). A raster-handler stage carries no pixels: its context moves to
@@ -171,8 +172,10 @@ invalidates it.
   the Scintilla pane; the pane's pixels never enter the buffer (`WS_CLIPCHILDREN`). The
   media rect is recorded as empty and the error-view controls stay hidden. In a split unit
   the pane is placed on the text pane instead (`doc/split.md`, `doc/textview.md`).
-- **Pixels:** the view model (`doc/transform.md`) is given `_natural_w`/`_natural_h` and
-  gives the media rect in the area, it is clipped to it, and the viewport is painted in
+- **Pixels:** the view model (`doc/transform.md`) is given the media's resolution
+  (`_preview_w`/`_preview_h` while a preview is on screen, the pixels' own size
+  otherwise) and gives the media rect in the area, it is clipped to it, and the viewport
+  is painted in
   one pass: display background outside the
   rect, media sampled over the media background inside it (`doc/scale.md`), one write per
   buffer pixel. `_rect_*` records the visible rect, or all-zero when nothing of the image

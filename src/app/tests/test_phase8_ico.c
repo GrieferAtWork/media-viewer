@@ -735,6 +735,42 @@ static void t8_77_a_single_entry_icon_is_a_still_image(Window* win)
     test_close_scene(win, f);
 }
 
+/* ------------------ T8.78 every entry is zoomed at its own resolution */
+
+static void t8_78_each_entry_zooms_at_its_own_size(Window* win)
+{
+    static const int size[3] = { 16, 8, 32 };   /* icon3.ico's entries */
+    Frame* f = test_scene(win, "icon3.ico", 400, 300);
+    HWND bar = ui_bar_control(window_bar(win), SLOT_SEEK);
+    expect(bar, "a multi-entry icon has no seek control");
+    if (!bar) { test_close_scene(win, f); return; }
+
+    Media* m = render_media(window_render(win));
+    for (int i = 0; i < 3; ++i) {
+        SendMessageW(bar, TBM_SETPOS, TRUE, (LPARAM)i);
+        PostMessageW(window_handle(win), WM_HSCROLL,
+                     MAKEWPARAM(TB_THUMBPOSITION, i), (LPARAM)bar);
+        test_input_pump(win);
+        expect(test_anim_wait_quiet(media_anim(m), 2000), "the thumb at %d did not settle", i);
+        render_poll(window_render(win));
+        ui_invalidate(window_render(win));
+        Frame* g = test_frame_capture(win, window_render(win));
+        test_frame_free(g);
+
+        int w = 0, h = 0, x0, y0, x1, y1;
+        test_media_image_size(m, &w, &h);
+        expect(w == size[i] && h == size[i], "entry %d holds %dx%d pixels", i, w, h);
+        test_media_display_rect(m, &x0, &y0, &x1, &y1);
+        expect(x1 - x0 == size[i] && y1 - y0 == size[i],
+               "entry %d is displayed as %dx%d; 100%% of its own %dx%d is %dx%d",
+               i, x1 - x0, y1 - y0, size[i], size[i], size[i], size[i]);
+        expect(transform_zoom_percent(media_view(m)) == 100,
+               "entry %d reads %d%% zoom", i, transform_zoom_percent(media_view(m)));
+    }
+
+    test_close_scene(win, f);
+}
+
 const Test phase8_ico_tests[] = {
     UNIT_TEST("T8.60", "the directory gives the sizes and the entry count",   t8_60_directory_geometry),
     UNIT_TEST("T8.61", "entries come in order and are held forever",          t8_61_frames_in_order_held_forever),
@@ -753,5 +789,6 @@ const Test phase8_ico_tests[] = {
     INTEGRATION_TEST("T8.75", "a multi-entry icon has no play state",                t8_75_a_multi_resolution_icon_never_plays),
     INTEGRATION_TEST("T8.76", "the seek bar spans the entries",                      t8_76_seek_bar_spans_the_entries),
     INTEGRATION_TEST("T8.77", "a single-entry icon is a still image",                t8_77_a_single_entry_icon_is_a_still_image),
+    INTEGRATION_TEST("T8.78", "each entry is zoomed at its own resolution",          t8_78_each_entry_zooms_at_its_own_size),
     TEST_TABLE_END
 };
