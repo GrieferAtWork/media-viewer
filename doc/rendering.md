@@ -56,6 +56,9 @@ takes the instance.
   the pointer is outside the window, and the release ends it wherever it happens.
   `WM_CAPTURECHANGED` ends the drag only when the capture really went to another
   window, so the media never keeps following a pointer no button is held.
+- `WM_CHANGE_WATCH` (`WM_APP + 1`) comes from the window's change watch: `wParam`
+  is the `WatchAction`, and the handler reloads the unit or steps the cursor off
+  a file that is no longer there (`doc/watch.md`).
 
 ## The composite buffer
 
@@ -94,7 +97,9 @@ the unit it replaced while it does not. `render_media()`, `render_split()` and
 `render_textview()` hand out the media in the media pane, the pipeline and the
 pane's text view. `render_reload()` reads the unit already on the pipeline from the
 start again (`split_reload()`): each side gets a fresh media object and a fresh
-loader thread.
+loader thread. Every media object registers the file it decodes with its window's
+change watch before its loader thread starts, and releases that registration when
+the object goes (`doc/watch.md`).
 
 A pan that only shifts the view slides the viewport inside the world instead of
 repainting the whole client area: the media rect keeps its world position and only

@@ -11,11 +11,12 @@
 #include "render.h"
 #include "touchpad_motion.h"
 #include "vieworder.h"
+#include "watch.h"
 
 /* --------------------------------------------------------------------------
    window.c - a top-level GDI window: creation, DPI awareness, resizing,
    fullscreen, and the components that belong to it (menu, control bar,
-   render pipeline, touchpad session, media view-order).
+   render pipeline, touchpad session, media view-order, change-watch manager).
 
    A window is an opaque object: its layout is known only to window.c. Any
    number of instances can live in one process - window_create() returns a
@@ -31,6 +32,11 @@
 #define APP_WINDOW_FWD
 typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
+
+/* The message a change watch posts when a file it monitors changed: wParam is
+   the WatchAction, lParam the heap-allocated path of that file, which the
+   handler frees. */
+#define WM_CHANGE_WATCH (WM_APP + 1)
 
 /* Creates a window at the client size from config(), scaled to the monitor's
    DPI. `title` is the title-bar text (UTF-8); NULL means the "no media"
@@ -76,6 +82,10 @@ TouchpadMotion* window_touchpad(Window* window);
 /* The media view-order this window walks: Prev/Next and the split unit are read
    from it. It comes up with the window and goes with it. */
 ViewOrder* window_view_order(Window* window);
+
+/* The change-watch manager of this window: one watch per directory that holds a
+   file on display. It comes up with the window and ends with it. */
+ChangeWatchManager* window_change_manager(Window* window);
 
 void    window_monitor_size(Window* window, int* w, int* h);
 /* The monitor the window lives on, in screen coordinates. */

@@ -112,7 +112,9 @@ static void release(Media* m) { if (m) media_destroy(m); }
 /* The pipeline shows the unit (a, b). A side whose file is the one it already had
    keeps its media object - unless the unit is being read from the start again. A
    changed side gets a new one: the object it had keeps painting its pane when it
-   has something to show, otherwise it and the backdrop behind that pane are gone. */
+   has something to show, otherwise it and the backdrop behind that pane are gone.
+   A side rebuilt from the same file keeps the zoom and pan of the object it
+   replaces. */
 static void set_pair(MediaSplit* s, const char* a, const char* b, bool restart)
 {
     const char* paths[2]     = { a, b };
@@ -127,6 +129,14 @@ static void set_pair(MediaSplit* s, const char* a, const char* b, bool restart)
             /* A decode that is already at its end is applied here, so what the
                pane holds is what it really shows. */
             media_poll(old);
+        }
+
+        /* Built while the object it replaces is still alive: a side rebuilt from
+           the same file takes that object's zoom, pan and zoom rule. */
+        Media* made = paths[i] ? media_create(s->_owner_window, paths[i]) : NULL;
+        if (made && old && restart) media_inherit_view(made, old);
+
+        if (old) {
             if (paths[i] && media_item_present(old)) {
                 /* The side the cursor leaves behind keeps painting its pane. */
                 release(i ? s->_prev_b : s->_prev_a);
@@ -141,7 +151,6 @@ static void set_pair(MediaSplit* s, const char* a, const char* b, bool restart)
             }
         }
 
-        Media* made = paths[i] ? media_create(s->_owner_window, paths[i]) : NULL;
         if (i) s->_b = made; else s->_a = made;
     }
 }

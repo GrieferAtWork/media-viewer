@@ -20,7 +20,7 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   Phase 12c: "Reload" - the unit on screen read from the start again.
+   Phase 12d: "Reload" - the unit on screen read from the start again.
 
      - a file that failed to decode shows "Retry" beside "Open Externally";
      - the context menu carries "Reload" for every unit on screen;
@@ -47,11 +47,11 @@ static void show_order(Window* win, const char** paths, int count, const char* i
     ui_invalidate(window_render(win));
 }
 
-/* -------------------------------------------------------------- T12.13 */
+/* -------------------------------------------------------------- T12.22 */
 
 /* A failed load shows both controls on one row, sized by the config button
    dimensions, "Retry" to the right of "Open Externally". */
-static void t12_13_retry_beside_open_externally(Window* win)
+static void t12_22_retry_beside_open_externally(Window* win)
 {
     Frame* f = test_scene(win, "truncated.png", 600, 400);
 
@@ -85,11 +85,11 @@ static void t12_13_retry_beside_open_externally(Window* win)
     test_close_scene(win, f);
 }
 
-/* -------------------------------------------------------------- T12.14 */
+/* -------------------------------------------------------------- T12.23 */
 
 /* Clicking Retry re-reads the file that failed: the item is rebuilt and the
    error view - with its own controls - comes back. */
-static void t12_14_retry_click_reloads_the_failed_file(Window* win)
+static void t12_23_retry_click_reloads_the_failed_file(Window* win)
 {
     Frame* f = test_scene(win, "truncated.png", 600, 400);
 
@@ -119,11 +119,11 @@ static void t12_14_retry_click_reloads_the_failed_file(Window* win)
     test_close_scene(win, f);
 }
 
-/* -------------------------------------------------------------- T12.15 */
+/* -------------------------------------------------------------- T12.24 */
 
 /* Reload runs on media that decoded: no error view, no controls, the same
    pixels afterwards. */
-static void t12_15_reload_of_media_that_decoded(Window* win)
+static void t12_24_reload_of_media_that_decoded(Window* win)
 {
     Frame* f = test_scene(win, "seed64.png", 600, 400);
 
@@ -160,11 +160,11 @@ static void t12_15_reload_of_media_that_decoded(Window* win)
     test_close_scene(win, f);
 }
 
-/* -------------------------------------------------------------- T12.16 */
+/* -------------------------------------------------------------- T12.25 */
 
 /* The file behind a failed load is replaced with a decodable one; Reload reads
    it again and the media appears. */
-static void t12_16_reload_picks_up_a_replaced_file(Window* win)
+static void t12_25_reload_picks_up_a_replaced_file(Window* win)
 {
     const char* name = "reload8.png";
     char* path = fixture_path(name);
@@ -200,10 +200,10 @@ static void t12_16_reload_picks_up_a_replaced_file(Window* win)
     test_close_scene(win, f);
 }
 
-/* -------------------------------------------------------------- T12.17 */
+/* -------------------------------------------------------------- T12.26 */
 
 /* The menu entry, its glyph, and what greys it. */
-static void t12_17_reload_menu_entry_and_glyph(Window* win)
+static void t12_26_reload_menu_entry_and_glyph(Window* win)
 {
     Frame* f = test_scene(win, "seed8.png", 400, 300);
 
@@ -229,7 +229,8 @@ static void t12_17_reload_menu_entry_and_glyph(Window* win)
     for (int i = 0; i < 32 * 32; ++i) if (a[i] != b[i]) { same = false; break; }
     expect(!same, "Reload is drawn with the Open Externally glyph");
 
-    test_media_clear(render_media(window_render(win)));
+    /* Nothing on screen: the pipeline is emptied, backdrop included. */
+    render_clear_display(window_render(win));
     ui_invalidate(window_render(win));
 
     at = reload_menu_index(win);
@@ -246,10 +247,10 @@ static void t12_17_reload_menu_entry_and_glyph(Window* win)
     test_close_scene(win, f);
 }
 
-/* -------------------------------------------------------------- T12.18 */
+/* -------------------------------------------------------------- T12.27 */
 
 /* f5 runs it. A Reload with no trigger stays on the menu and still works. */
-static void t12_18_reload_key(Window* win)
+static void t12_27_reload_key(Window* win)
 {
     Frame* f = test_scene(win, "seed64.png", 600, 400);
 
@@ -281,11 +282,11 @@ static void t12_18_reload_key(Window* win)
     test_close_scene(win, f);
 }
 
-/* -------------------------------------------------------------- T12.19 */
+/* -------------------------------------------------------------- T12.28 */
 
 /* A split unit reloads as a whole: both sides are read again and the pair stays
    a pair. */
-static void t12_19_reload_keeps_a_split_unit(Window* win)
+static void t12_28_reload_keeps_a_split_unit(Window* win)
 {
     char* media = fixture_path("pair.png");
     char* text  = fixture_path("pair.txt");
@@ -318,12 +319,12 @@ static void t12_19_reload_keeps_a_split_unit(Window* win)
 }
 
 const Test phase12_reload_tests[] = {
-    INTEGRATION_TEST("T12.13", "Retry sits beside Open Externally on an error view", t12_13_retry_beside_open_externally),
-    INTEGRATION_TEST("T12.14", "clicking Retry reads the failed file again",          t12_14_retry_click_reloads_the_failed_file),
-    INTEGRATION_TEST("T12.15", "Reload works on media that decoded",                 t12_15_reload_of_media_that_decoded),
-    INTEGRATION_TEST("T12.16", "Reload picks up a file replaced on disk",            t12_16_reload_picks_up_a_replaced_file),
-    INTEGRATION_TEST("T12.17", "the menu entry, its glyph and its greying",          t12_17_reload_menu_entry_and_glyph),
-    INTEGRATION_TEST("T12.18", "f5 reloads, an unbound Reload stays on the menu",    t12_18_reload_key),
-    INTEGRATION_TEST("T12.19", "a split unit reloads as a whole",                    t12_19_reload_keeps_a_split_unit),
+    INTEGRATION_TEST("T12.22", "Retry sits beside Open Externally on an error view", t12_22_retry_beside_open_externally),
+    INTEGRATION_TEST("T12.23", "clicking Retry reads the failed file again",          t12_23_retry_click_reloads_the_failed_file),
+    INTEGRATION_TEST("T12.24", "Reload works on media that decoded",                 t12_24_reload_of_media_that_decoded),
+    INTEGRATION_TEST("T12.25", "Reload picks up a file replaced on disk",            t12_25_reload_picks_up_a_replaced_file),
+    INTEGRATION_TEST("T12.26", "the menu entry, its glyph and its greying",          t12_26_reload_menu_entry_and_glyph),
+    INTEGRATION_TEST("T12.27", "f5 reloads, an unbound Reload stays on the menu",    t12_27_reload_key),
+    INTEGRATION_TEST("T12.28", "a split unit reloads as a whole",                    t12_28_reload_keeps_a_split_unit),
     TEST_TABLE_END
 };

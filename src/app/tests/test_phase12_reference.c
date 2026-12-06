@@ -24,7 +24,7 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   Phase 12: "Copy reference".
+   Phase 12b: "Copy reference".
 
    The clipboard gets the file's absolute path in double quotes plus where the
    view sits inside it: the frame for animated media, the selection or the caret
@@ -83,10 +83,10 @@ static void settle(Anim* anim)
     test_anim_wait_quiet(anim, 1000);
 }
 
-/* --------------------------------------------------------------- T12.1 */
+/* --------------------------------------------------------------- T12.10 */
 
 /* A still image carries no position: the quoted path is the whole reference. */
-static void t12_1_still_image(Window* win)
+static void t12_10_still_image(Window* win)
 {
     Frame* f = test_scene(win, "seed64.png", 400, 300);
 
@@ -98,11 +98,11 @@ static void t12_1_still_image(Window* win)
     test_close_scene(win, f);
 }
 
-/* --------------------------------------------------------------- T12.2 */
+/* --------------------------------------------------------------- T12.11 */
 
 /* Animated media: the frame on screen, in seconds under a minute and as
    minutes plus seconds beyond it. slow75.gif holds one frame per second. */
-static void t12_2_animation_frame(Window* win)
+static void t12_11_animation_frame(Window* win)
 {
     Frame* f = test_scene(win, "slow75.gif", 400, 300);
     Media* item = render_media(window_render(win));
@@ -146,10 +146,10 @@ static void t12_2_animation_frame(Window* win)
     test_close_scene(win, f);
 }
 
-/* --------------------------------------------------------------- T12.3 */
+/* --------------------------------------------------------------- T12.12 */
 
 /* Text: the caret line while the pane is focused, the bare name when it is not. */
-static void t12_3_text_caret_line(Window* win)
+static void t12_12_text_caret_line(Window* win)
 {
     Frame* f = test_scene(win, "text_lf.txt", 600, 400);
     TextView* pane = render_textview(window_render(win));
@@ -183,10 +183,10 @@ static void t12_3_text_caret_line(Window* win)
     test_close_scene(win, f);
 }
 
-/* --------------------------------------------------------------- T12.4 */
+/* --------------------------------------------------------------- T12.13 */
 
 /* A selection: the two ends as 1-based line/column pairs, earlier end first. */
-static void t12_4_text_selection(Window* win)
+static void t12_13_text_selection(Window* win)
 {
     Frame* f = test_scene(win, "text_lf.txt", 600, 400);
     TextView* pane = render_textview(window_render(win));
@@ -221,10 +221,10 @@ static void t12_4_text_selection(Window* win)
     test_close_scene(win, f);
 }
 
-/* --------------------------------------------------------------- T12.5 */
+/* --------------------------------------------------------------- T12.14 */
 
 /* A split-screen unit: "<media>, <text>". */
-static void t12_5_media_pair(Window* win)
+static void t12_14_media_pair(Window* win)
 {
     Frame* f = test_scene(win, "pair.png", 700, 400);
 
@@ -269,10 +269,10 @@ static void t12_5_media_pair(Window* win)
     test_close_scene(win, f);
 }
 
-/* --------------------------------------------------------------- T12.6 */
+/* --------------------------------------------------------------- T12.15 */
 
 /* The entry, its glyph and its key. */
-static void t12_6_menu_and_key(Window* win)
+static void t12_15_menu_and_key(Window* win)
 {
     Frame* f = test_scene(win, "seed8.png", 400, 300);
 
@@ -313,11 +313,11 @@ static void t12_6_menu_and_key(Window* win)
 }
 
 const Test phase12_reference_tests[] = {
-    INTEGRATION_TEST("T12.1", "a still image copies its quoted path",            t12_1_still_image),
-    INTEGRATION_TEST("T12.2", "animated media carry the frame's time",           t12_2_animation_frame),
-    INTEGRATION_TEST("T12.3", "text copies the caret line only while focused",   t12_3_text_caret_line),
-    INTEGRATION_TEST("T12.4", "a text selection copies its line/column range",   t12_4_text_selection),
-    INTEGRATION_TEST("T12.5", "a media pair copies \"<media>, <text>\"",         t12_5_media_pair),
-    INTEGRATION_TEST("T12.6", "the menu entry, its glyph and ctrl+shift+c",      t12_6_menu_and_key),
+    INTEGRATION_TEST("T12.10", "a still image copies its quoted path",            t12_10_still_image),
+    INTEGRATION_TEST("T12.11", "animated media carry the frame's time",           t12_11_animation_frame),
+    INTEGRATION_TEST("T12.12", "text copies the caret line only while focused",   t12_12_text_caret_line),
+    INTEGRATION_TEST("T12.13", "a text selection copies its line/column range",   t12_13_text_selection),
+    INTEGRATION_TEST("T12.14", "a media pair copies \"<media>, <text>\"",         t12_14_media_pair),
+    INTEGRATION_TEST("T12.15", "the menu entry, its glyph and ctrl+shift+c",      t12_15_menu_and_key),
     TEST_TABLE_END
 };

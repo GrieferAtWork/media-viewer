@@ -36,6 +36,7 @@ struct Media {                      /* members are private to media.c (_) */
     TextView            _textview;  /* [valid_if(_kind == KIND_TEXT)] the pane
                                      of a text item                       */
     Transform           _view;      /* the zoom/pan of the pane                 */
+    bool                _inherited; /* _view came from the item this one replaces */
     MediaOverlay        _overlay;   /* loading text, error view, its buttons     */
     Anim*               _anim;      /* [0..1] [lock(_anim_lock)] the playback   */
 
@@ -72,6 +73,10 @@ together with the pixels.
 hand out the item's own transform, overlay, loader thread and text pane; the pane
 is NULL whenever the item's kind is not `KIND_TEXT`.
 
+`media_create` registers the file with the change watch of its directory in the
+owner window's manager before the loader thread starts, and keeps the handle; with
+`watch-changes` off there is no handle (`doc/watch.md`).
+
 ## Decode and poll
 
 | entry point | what it does |
@@ -82,6 +87,7 @@ is NULL whenever the item's kind is not `KIND_TEXT`.
 | `test_media_wait_loaded(media, ms)` | block until this item's decode is loaded, failed or abandoned |
 | `test_media_loading(media)` | true while its decode is pending or in flight |
 | `test_media_clear(media)` | retire the item: pixels, error, playback object, vector context and pane. The clearing itself is `media_clear`, static to `media.c`; `media_destroy` and the stage harvest call it. |
+| `media_inherit_view(media, replaced)` | take the zoom, the pan and the zoom rule of the item this one replaces, so its first stage does not reset them |
 
 An item decodes exactly one file: `loader_thread_init(&loader, media, window, path)`
 copies the path into the loader and its thread runs that decode to a terminal state
@@ -227,7 +233,8 @@ Each `Media` owns its view object: `media_view(m)` is the `Transform` every zoom
 pan and rect call works on. `transform_note_media()`/`transform_note_area()` keep
 it aware of the media and the area before the rect is computed;
 `transform_reset()` runs when a *different* file becomes the item (a preview
-promoted to the full media keeps its view).
+promoted to the full media keeps its view). An item that inherited its view with
+`media_inherit_view()` keeps it through its first stage as well.
 
 The view order belongs to the window (`window.c`, `doc/vieworder.md`), not to the
 item: `window_view_order(win)` is the handle `render.c` steps through and
@@ -254,7 +261,8 @@ separated by `ERROR_BUTTON_GAP_LOGICAL` = 8 logical px, each sized to the config
 button dimensions (shrunk when the pair does not fit the pane width), and re-created
 when their window is gone.
 
-`media_destroy(media)` stops the item's loader thread, clears the item, releases its overlay
+`media_destroy(media)` stops the item's loader thread, releases its watch
+registration, clears the item, releases its overlay
 and its text pane; `MediaSplit` owns the same for the unit's sides and their backdrops
 (`doc/split.md`).
 

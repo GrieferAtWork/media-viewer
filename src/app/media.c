@@ -23,6 +23,7 @@
 #include "media_refine.h"
 #include "anim.h"
 #include "textview.h"
+#include "watch.h"
 
 /* --------------------------------------------------------------------------
    One media item at a time: its decoded pixels or the reason it has none.
@@ -51,6 +52,8 @@ struct Media {
     Image               _pixels;          /* [owned] the pixels currently displayed         */
     char*               _error;           /* [0..1] [owned] why the item has no pixels      */
     char*               _path;            /* [0..1] [owned] the file the pixels came from   */
+    WatchHandle*        _watch;           /* [0..1] [owned] this item's file registered in the window's
+                                           change-watch manager; NULL when monitoring is off */
     MediaFormat         _format;          /* FMT_UNKNOWN while nothing is decoded           */
     MediaKind           _kind;            /* KIND_UNKNOWN likewise                          */
 
@@ -70,6 +73,8 @@ struct Media {
     TextView            _textview;        /* [valid_if(_kind == KIND_TEXT)] [owned] the
                                            pane of a text item                          */
     Transform           _view;            /* the zoom/pan of the pane                      */
+    bool                _inherited;       /* _view was taken over from the object this one
+                                           replaces; cleared by the first stage            */
     MediaOverlay        _overlay;         /* [owned] loading text, error view, its button  */
     MediaRefine         _refine;          /* [owned] the cell cache and the exact averages
                                            the last composite left outstanding             */
@@ -109,6 +114,7 @@ static Media* media_new(Window* owner_window)
     if (!m) return NULL;
 
     memset(m, 0, sizeof(*m));
+    InitializeSRWLock(&m->_anim_lock);
     m->_owner_window = owner_window;
     image_init(&m->_pixels);
     image_init(&m->_vec_raster);
@@ -161,6 +167,16 @@ static void media_clear(Media* m)   // [lock]
     media_overlay_hide_error_buttons(&m->_overlay);
 }
 
+/* The watch callback of an item's file, running on the watch thread of that
+   file's directory: the notification becomes a message to the window the item
+   is shown in. */
+static void media_watch_notice(void* cookie, WatchAction action, const char* path)
+{
+    Media* m = (Media*)cookie;
+    HWND hwnd = window_handle(m->_owner_window);
+    if (hwnd) PostMessageW(hwnd, WM_CHANGE_WATCH, (WPARAM)action, (LPARAM)heap_strdup(path));
+}
+
 Media* media_create(Window* owner_window, const char* path)
 {
     app_assert(owner_window != NULL);
@@ -169,6 +185,12 @@ Media* media_create(Window* owner_window, const char* path)
 
     Media* m = media_new(owner_window);
     if (!m) { util_set_error("out of memory"); return NULL; }
+
+    /* The file is registered with its directory's watch before the decode starts,
+       so a change while the loader thread is reading it is noticed. */
+    if (config()->watch_changes)
+        m->_watch = watch_manager_add(window_change_manager(owner_window), path,
+                                      media_watch_notice, m);
 
     if (!loader_thread_init(&m->_loader, m, owner_window, path)) {
         media_destroy(m);
@@ -183,6 +205,10 @@ void media_destroy(Media* media)
     app_assert(media != NULL);
 
     loader_thread_fini(&media->_loader);   /* the decode stops before the item goes */
+    if (media->_watch) {                   /* its file stops being watched          */
+        watch_manager_remove(window_change_manager(media->_owner_window), media->_watch);
+        media->_watch = NULL;
+    }
 
     media_clear(media);
     media_refine_fini(&media->_refine);   /* the cached cells go with the item     */
@@ -217,6 +243,16 @@ bool media_is_animated(Media* m) { app_assert(m != NULL); return media_anim(m) !
 bool media_is_vector(Media* m)   { app_assert(m != NULL); return m->_vec_ctx != NULL; }
 
 Transform*      media_view(Media* m)      { app_assert(m != NULL); return &m->_view; }
+
+/* The zoom, the pan and the zoom rule of the object this one replaces: a file
+   read again displays exactly as it did. */
+void media_inherit_view(Media* m, const Media* replaced)
+{
+    app_assert(m != NULL);
+    if (!replaced) return;
+    transform_copy(&m->_view, &replaced->_view);
+    m->_inherited = true;
+}
 MediaOverlay*   media_overlay(Media* m)   { app_assert(m != NULL); return &m->_overlay; }
 LoaderThread*   media_loader(Media* m)    { app_assert(m != NULL); return &m->_loader; }
 TextView*       media_textview(Media* m)  { app_assert(m != NULL); return m->_kind == KIND_TEXT ? &m->_textview : NULL; }
@@ -302,7 +338,10 @@ static void media_apply_stage(Media* m, MediaStage* s)   // [lock]
     }
 
     if (first_stage) {
-        transform_reset(&m->_view);
+        /* A rebuilt object keeps the view of the one it replaces; an item that
+           has never been on screen starts at the configured default zoom. */
+        if (m->_inherited) m->_inherited = false;
+        else               transform_reset(&m->_view);
         ui_bar_restart_play_state(window_bar(m->_owner_window));
     }
 

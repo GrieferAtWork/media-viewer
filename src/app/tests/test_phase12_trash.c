@@ -22,7 +22,7 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   Phase 12b: "Move to trash".
+   Phase 12c: "Move to trash".
 
     - every move is confirmed by a yes/no popup first;
     - "no" leaves the files, the view order and the display alone;
@@ -72,10 +72,10 @@ static int menu_index_of(Window* win, Command cmd)
     return -1;
 }
 
-/* --------------------------------------------------------------- T12.7 */
+/* --------------------------------------------------------------- T12.16 */
 
 /* The popup comes first. Answering "no" changes nothing at all. */
-static void t12_7_refused_move(Window* win)
+static void t12_16_refused_move(Window* win)
 {
     char* a = fixture_path("seed8.png");
     char* b = fixture_path("seed64.png");
@@ -110,11 +110,11 @@ static void t12_7_refused_move(Window* win)
     test_close_scene(win, f);
 }
 
-/* --------------------------------------------------------------- T12.8 */
+/* --------------------------------------------------------------- T12.17 */
 
 /* A confirmed move of a single file: the file goes, its entry stops being a
    neighbour, and the cursor lands on the next live entry. */
-static void t12_8_single_file(Window* win)
+static void t12_17_single_file(Window* win)
 {
     char* a = fixture_path("seed8.png");
     char* b = fixture_path("seed64.png");
@@ -152,10 +152,10 @@ static void t12_8_single_file(Window* win)
     test_close_scene(win, f);
 }
 
-/* --------------------------------------------------------------- T12.9 */
+/* --------------------------------------------------------------- T12.18 */
 
 /* A media file and its description are one unit and go to the Bin together. */
-static void t12_9_media_pair(Window* win)
+static void t12_18_media_pair(Window* win)
 {
     char* media = fixture_path("pair.png");
     char* text  = fixture_path("pair.txt");
@@ -196,10 +196,10 @@ static void t12_9_media_pair(Window* win)
     test_close_scene(win, f);
 }
 
-/* --------------------------------------------------------------- T12.10 */
+/* --------------------------------------------------------------- T12.19 */
 
 /* With no live unit left the media area carries the placeholder message. */
-static void t12_10_order_empty(Window* win)
+static void t12_19_order_empty(Window* win)
 {
     char* media = fixture_path("pair.png");
     char* text  = fixture_path("pair.txt");
@@ -245,10 +245,10 @@ static void t12_10_order_empty(Window* win)
     test_close_scene(win, f);
 }
 
-/* --------------------------------------------------------------- T12.11 */
+/* --------------------------------------------------------------- T12.20 */
 
 /* Marking entries deleted is what makes navigation skip them. */
-static void t12_11_skipping_entries(Window* win)
+static void t12_20_skipping_entries(Window* win)
 {
     char* a = fixture_path("seed8.png");
     char* b = fixture_path("seed64.png");
@@ -279,10 +279,10 @@ static void t12_11_skipping_entries(Window* win)
     test_close_scene(win, f);
 }
 
-/* --------------------------------------------------------------- T12.12 */
+/* --------------------------------------------------------------- T12.21 */
 
 /* The menu entry, its glyph and the delete key. */
-static void t12_12_menu_glyph_and_key(Window* win)
+static void t12_21_menu_glyph_and_key(Window* win)
 {
     Frame* f = test_scene(win, "seed8.png", 400, 300);
 
@@ -335,11 +335,11 @@ static void t12_12_menu_glyph_and_key(Window* win)
 }
 
 const Test phase12_trash_tests[] = {
-    INTEGRATION_TEST("T12.7",  "answering no moves nothing",                 t12_7_refused_move),
-    INTEGRATION_TEST("T12.8",  "a single file goes to the Bin",              t12_8_single_file),
-    INTEGRATION_TEST("T12.9",  "a media pair is moved as a unit",            t12_9_media_pair),
-    INTEGRATION_TEST("T12.10", "an order with nothing live shows the message", t12_10_order_empty),
-    INTEGRATION_TEST("T12.11", "navigation skips deleted entries",           t12_11_skipping_entries),
-    INTEGRATION_TEST("T12.12", "the menu entry, its glyph and delete",       t12_12_menu_glyph_and_key),
+    INTEGRATION_TEST("T12.16",  "answering no moves nothing",                 t12_16_refused_move),
+    INTEGRATION_TEST("T12.17",  "a single file goes to the Bin",              t12_17_single_file),
+    INTEGRATION_TEST("T12.18",  "a media pair is moved as a unit",            t12_18_media_pair),
+    INTEGRATION_TEST("T12.19", "an order with nothing live shows the message", t12_19_order_empty),
+    INTEGRATION_TEST("T12.20", "navigation skips deleted entries",           t12_20_skipping_entries),
+    INTEGRATION_TEST("T12.21", "the menu entry, its glyph and delete",       t12_21_menu_glyph_and_key),
     TEST_TABLE_END
 };

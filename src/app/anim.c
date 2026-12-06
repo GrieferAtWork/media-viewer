@@ -404,8 +404,9 @@ Anim* anim_create(struct Media* media, MediaStage* stage, Image* display,
         return NULL;
     }
 
+    InitializeSRWLock(&anim->_lock);
     anim->_media             = media;    /* the item this playback belongs to */
-    anim->_owner_window        = owner_window;
+    anim->_owner_window      = owner_window;
     anim->_refs              = 1;      /* the owner's reference */
     anim->_quiet_event       = CreateEvent(NULL, TRUE, TRUE, NULL);
     anim->_loader            = stage->loader;

@@ -304,6 +304,23 @@ void transform_reset(Transform* t)
     t->_pan_x = 0; t->_pan_y = 0;
 }
 
+void transform_copy(Transform* dst, const Transform* src)
+{
+    app_assert(dst != NULL);
+    app_assert(src != NULL);
+
+    dst->_mode       = src->_mode;
+    dst->_zn         = src->_zn;
+    dst->_zd         = src->_zd;
+    dst->_pan_x      = src->_pan_x;
+    dst->_pan_y      = src->_pan_y;
+    dst->_media_w    = src->_media_w;
+    dst->_media_h    = src->_media_h;
+    dst->_area_w     = src->_area_w;
+    dst->_area_h     = src->_area_h;
+    dst->_paint_limit = src->_paint_limit;
+}
+
 ZoomMode transform_mode(const Transform* t) { return t->_mode; }
 
 void transform_cycle_mode(Transform* t)

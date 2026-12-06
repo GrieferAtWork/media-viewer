@@ -62,6 +62,22 @@ call (`if (item && media_is_animated(item)) …`), never inside the object.
 An object embedded in another one (`Render::_pipeline`, `Media::_loader`) is
 prepared by the enclosing object's init and finished by its fini.
 
+## Locks
+
+A lock an object owns is initialized where the object is prepared, never left to
+the zero fill:
+
+```c
+bool vieworder_init(ViewOrder* order, Window* owner_window)
+{
+    memset(order, 0, sizeof(ViewOrder));
+    InitializeSRWLock(&order->_lock);
+    ...
+}
+```
+
+A lock shared by a whole module is a static `SRWLOCK` set to `SRWLOCK_INIT`.
+
 ## Debug enforcement
 
 Two mechanisms make a broken lifetime fail loudly in the test build:

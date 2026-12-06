@@ -40,7 +40,7 @@ typedef struct MediaSplit {            /* members are private to split.c (_) */
 |---|---|
 | `split_init(split, window)` / `split_clear(split)` / `split_fini(split)` | prepare the caller's storage / release the unit's media objects, both backdrops, the item and the two paths, leaving the pipeline usable / clear the unit and end the instance |
 | `split_show(split, item)` | put the entry `item` on the pipeline; an entry already in the unit on screen changes nothing |
-| `split_reload(split)` | the unit already on the pipeline read from the start: the same two files, each side a new `Media` with a new loader thread, the retired sides kept as backdrops |
+| `split_reload(split)` | the unit already on the pipeline read from the start: the same two files, each side a new `Media` with a new loader thread taking over the view of the side it replaces, the retired sides kept as backdrops |
 | `split_poll(split)` | re-read the order around the entry and harvest every decode the pipeline holds; true when something on screen changed |
 | `split_active(split)` | the unit is shown side by side: both sides exist and side B carries no error of its own |
 | `split_side_a(split)` / `split_side_b(split)` | the `Media` of each side, NULL when that side is absent |
@@ -63,8 +63,9 @@ The view order fills in lazily, so `render_poll()` calls `split_poll(split)` on
 every composite pass. `sync_unit` re-creates a side only when its path differs: a
 side that stays the same keeps its `Media`, its pixels, its zoom and its playback.
 `split_reload()` calls it with `restart` set: every side of the unit under the
-cursor is then rebuilt from its first byte, the sides on screen behind them as
-backdrops.
+cursor is then rebuilt from its first byte, each new `Media` inheriting the zoom,
+the pan and the zoom rule of the side it replaces (`media_inherit_view()`), the
+sides on screen behind them as backdrops.
 
 ## Backdrops
 

@@ -133,6 +133,10 @@ it keeps working while the pointer is outside the window.
 configured default zoom and clears the pan. A preview promoted to the full media
 keeps its view, as does a resize.
 
+`transform_copy(dst, src)` transfers the zoom rule, the zoom, the pan and the media
+and area sizes they were computed from to another view, so a media object rebuilt
+for a file already on screen displays it exactly as its predecessor did.
+
 ## Tests
 
 T6.1 Fit/Fill are exact rationals · T6.2 100% is pixel-for-pixel · T6.3 two 15%

@@ -33,6 +33,7 @@ bool vieworder_init(ViewOrder* order, Window* owner_window)
     app_assert(owner_window != NULL);
 
     memset(order, 0, sizeof(ViewOrder));
+    InitializeSRWLock(&order->_lock);
     order->_owner_window  = owner_window;
     order->_current_index = -1;
     order->_change_event  = CreateEventW(NULL, FALSE, FALSE, NULL);

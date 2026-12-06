@@ -599,6 +599,7 @@ bool loader_thread_init(LoaderThread* loader, struct Media* media,
     app_assert(path[0] != '\0');
 
     memset(loader, 0, sizeof(LoaderThread));
+    InitializeSRWLock(&loader->_lock);
     loader->_media = media;
     loader->_owner_window = owner_window;
     loader->_path   = heap_strdup(path);

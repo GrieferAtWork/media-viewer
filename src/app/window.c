@@ -13,8 +13,11 @@
 #include "stubs.h"
 #include "vieworder.h"
 #include "textview.h"
+#include "watch.h"
 #include "icons.h"
 #include "icon_ids.h"
+
+#include <string.h>
 
 /* --------------------------------------------------------------------------
    A top-level GDI window and everything that belongs to it.
@@ -40,6 +43,7 @@ struct Window {
     Render          _pipeline;             /* [owned] the off-screen composite blitted to the client area */
     TouchpadMotion  _gesture_session;      /* [owned] the pad whose reports this window receives */
     ViewOrder       _media_order;          /* [owned] the order Prev/Next walks */
+    ChangeWatchManager _watch_manager;      /* [owned] one watch per directory holding a file on display */
 
     bool            _fullscreen;           /* the client area covers the whole monitor */
     bool            _leave_tracking_armed; /* a WM_MOUSELEAVE request is outstanding */
@@ -125,6 +129,10 @@ TouchpadMotion* window_touchpad(Window* w) { app_assert(w != NULL); return &w->_
 
 /* The view order this window walks: created with it, finished with it. */
 ViewOrder* window_view_order(Window* w) { app_assert(w != NULL); return &w->_media_order; }
+
+/* The watches of the directories this window has files in: built with it, ended
+   with it. */
+ChangeWatchManager* window_change_manager(Window* w) { app_assert(w != NULL); return &w->_watch_manager; }
 
 void window_menu_show(Window* w, int x, int y) { ui_menu_show(window_menu(w), x, y); }
 
@@ -294,6 +302,31 @@ void window_set_fullscreen(Window* w, bool on)
 bool window_is_fullscreen(const Window* w) { app_assert(w != NULL); return w->_fullscreen; }
 void window_toggle_fullscreen(Window* w) { window_set_fullscreen(w, !window_is_fullscreen(w)); }
 
+/* ------------------------------------------------------------- change watch */
+
+/* What a notification to this window does. */
+static void react_to_change(Window* w, WatchAction action, const char* path)
+{
+    Render*     render = window_render(w);
+    MediaSplit* unit   = render_split(render);
+
+    if (action == WATCH_CHANGED) {
+        /* Only a file the unit on screen is reading is read again. */
+        const char* a = split_side_a_path(unit);
+        const char* b = split_side_b_path(unit);
+        if ((a && strcmp(a, path) == 0) || (b && strcmp(b, path) == 0))
+            input_execute_command(w, CMD_RELOAD);
+        return;
+    }
+
+    /* The file is gone: its entry stops being navigable and the cursor steps to
+       the next live unit. With none left, the media area empties. */
+    vo_mark_deleted(window_view_order(w), path);
+    if (!render_step(render, +1) && !render_step(render, -1))
+        render_clear_display(render);
+    ui_invalidate(render);
+}
+
 static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     Window* w = window_of(hwnd);
@@ -383,6 +416,12 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                "Loading..." overlay appeared or went away. The UI thread harvests
                and repaints; nothing is polled or waited on. */
             if (render_poll(window_render(w)) || wp != 0) ui_invalidate(window_render(w));
+            return 0;
+
+        case WM_CHANGE_WATCH:
+            /* The watch thread saw the file on screen change. */
+            react_to_change(w, (WatchAction)wp, (const char*)lp);   /* lp is the path the watch named */
+            free((void*)lp);
             return 0;
 
         case WM_INPUT:
@@ -645,6 +684,11 @@ Window* window_create(const char* title)
         return NULL;
     }
 
+    /* The watches of the directories this window has files in: the media items
+       register their own files on them. A manager that cannot be set up leaves
+       monitoring off; the window still works. */
+    watch_manager_init(window_change_manager(w));
+
     window_set_size(w, dpi_scale(logical_w, dpi), dpi_scale(logical_h, dpi));
 
     if (!stubs_active()) ShowWindow(w->_hwnd, SW_SHOW);
@@ -664,8 +708,15 @@ void window_destroy(Window* w)
 
     touchpad_motion_fini(window_touchpad(w));        /* the pad goes with the window */
     render_fini(window_render(w));                 /* the media items, their decode threads and their
-                                                   panes go with the window */
+                                                   panes go with the window; releasing the items
+                                                   releases their watch registrations */
+    watch_manager_fini(window_change_manager(w));  /* no file is watched any more */
     vieworder_fini(window_view_order(w));          /* the walk stops with the window */
+    /* Notifications posted but never dispatched: their path strings are freed
+       here, before the queue goes with the HWND. */
+    MSG pending;
+    while (PeekMessageW(&pending, w->_hwnd, WM_CHANGE_WATCH, WM_CHANGE_WATCH, PM_REMOVE))
+        free((void*)pending.lParam);
     if (w->_hwnd) {
         DestroyWindow(w->_hwnd);      /* destroys the child controls with it */
         w->_hwnd = NULL;

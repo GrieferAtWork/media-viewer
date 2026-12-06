@@ -23,9 +23,10 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
    media.c - one media item and everything needed to show it.
 
    A Media owns the file it was created with, its decode thread, its zoom/pan,
-   its overlay and - for a text item - its Scintilla pane. It shows exactly one
-   item: nothing in it knows about more than one, so two Media objects can run
-   side by side (split.c) or in two windows.
+   its overlay, the change-watch registration of that file and - for a text item
+   - its Scintilla pane. It shows exactly one item: nothing in it knows about
+   more than one, so two Media objects can run side by side (split.c) or in two
+   windows.
 
    Decoding happens on that item's loader thread (loaderthread.c), which comes
    up with the constructor and decodes the one path it was given. The UI thread
@@ -48,6 +49,7 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
    | its overlay                 | media_overlay()                           |
    | its playback                | media_anim()                              |
    | its text pane               | media_textview()                          |
+   | its watch registration      | watch.c, released when the item goes      |
    -------------------------------------------------------------------------- */
 
 /* One media item. Its members belong to media.c. */
@@ -63,6 +65,10 @@ typedef struct PaneRect { int x, y, w, h; } PaneRect;
    object's storage. */
 Media* media_create(Window* owner_window, const char* path);
 void   media_destroy(Media* media);
+
+/* Hand the view of `replaced` - its zoom, its pan, its zoom rule - to `media`,
+   the object that takes its place on screen. */
+void media_inherit_view(Media* media, const Media* replaced);
 
 /* Apply a stage the loader thread published, and take the frame playback just
    produced. Returns true when either changed what is on screen. Called from the

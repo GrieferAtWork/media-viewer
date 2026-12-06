@@ -81,7 +81,8 @@ bool render_poll(Render* r) { return split_poll(&r->_pipeline); }
 
 /* Put the view-order entry `path` on the pipeline: the media objects of its unit
    decode on their own loader threads, and the sides of the unit it replaces keep
-   painting their panes until the new ones have something to show. */
+   painting their panes until the new ones have something to show. Each media
+   object watches the file it decodes from the moment it is created. */
 void render_show(Render* r, const char* path)
 {
     if (!path || !path[0]) return;

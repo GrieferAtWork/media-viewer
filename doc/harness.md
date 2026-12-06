@@ -104,6 +104,7 @@ file, since application code writes them.
 | `src/app/tests/test_phase11.c` | Phase 11 (text media: the Scintilla pane, decoding, focus, panes living side by side) tests |
 | `src/app/tests/test_phase11_split.c` | Phase 11 (the split-screen unit: pairing, layouts, the separator, the description pane) tests |
 | `src/app/tests/test_phase11_backdrop.c` | Phase 11 (the panes of a unit and the media objects holding them while one side is still decoding) tests |
+| `src/app/tests/test_phase12_watch.c` | Phase 12 (the change watch: a rewritten file reloading the unit, one live watch per directory, a directory keeping its watch across a navigation, a new directory getting its own, a watch ending with its last registration, monitoring off, a deleted file, zoom and pan surviving a reload, a named pipe engaging nothing) tests |
 | `src/app/tests/test_phase12_reference.c` | Phase 12 (the "Copy reference" clipboard text: path, frame time, selection, caret line, split pairs) tests |
 | `src/app/tests/test_phase12_trash.c` | Phase 12 ("Move to trash": the confirmation popup, files handed to the Bin, the entries navigation skips, the empty order) tests |
 | `src/app/tests/test_phase12_reload.c` | Phase 12 ("Reload": the error view's "Retry" control, re-reading a failed file, the menu entry and its glyph, `f5`, reloading a split unit) tests |
@@ -144,6 +145,7 @@ file, since application code writes them.
 | `src/app/input.c` | command table + injected key/click dispatch |
 | `src/app/reference.c` | the clipboard text a "copy reference" writes: path plus position inside the file |
 | `src/app/trash.c` | "Move to trash": the unit on screen handed to the Recycle Bin, its view-order entries retired, the display stepped onward |
+| `src/app/watch.c` | the `ChangeWatch` object (one directory: the handle it reads, its watch thread, its registrations) and the `ChangeWatchManager` hashing them by directory name (see `doc/watch.md`) |
 | `src/app/clock.c` | media clock: a `Clock` object created by animation playback while it plays, advanced by `SetTimer` in the GUI and by `clock_advance(clock, ms)` in tests |
 | `src/app/stubs.c` | side-effect stubs (open-externally, explorer, clipboard, trash move, yes/no popup, audio, restart registration) |
 

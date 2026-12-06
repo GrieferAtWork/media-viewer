@@ -59,6 +59,10 @@ void transform_note_area(Transform* t, int w, int h);
 /* Start from the configured default zoom, media centred. */
 void transform_reset(Transform* t);
 
+/* Carry the zoom rule, the zoom, the pan and the sizes they were computed from
+   onto another view: a media object read again displays as its predecessor did. */
+void transform_copy(Transform* dst, const Transform* src);
+
 ZoomMode transform_mode(const Transform* t);
 void transform_cycle_mode(Transform* t);       /* fit -> fill -> 100% -> fit */
 
