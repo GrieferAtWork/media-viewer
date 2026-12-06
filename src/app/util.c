@@ -383,6 +383,11 @@ void util_set_error(const char* fmt, ...)
 
 const char* util_last_error(void) { return error_get(g_last_error); }
 
+int dpi_scale(int logical_px, UINT dpi)
+{
+    return (int)((long long)logical_px * dpi / 96);
+}
+
 /* ------------------------------------------------------------- message dialogs */
 
 /* A modal dialog for a failure the GUI has to show. The message is formatted
@@ -402,9 +407,24 @@ void show_messagebox(const char* fmt, ...)
     free(msg);
 }
 
-int dpi_scale(int logical_px, UINT dpi)
+/* ------------------------------------------------------- the harness's console */
+
+/* The image viewer is a GUI-subsystem process: it owns no console, so starting it
+   never opens a command window. Its standard handles are inherited from whoever
+   started it - a command prompt's console, a pipe, or nothing at all when it was
+   launched from Explorer. If nothing was inherited, the console of the process that
+   spawned this one is attached. Returns 1 when output has somewhere to go. */
+int util_attach_console(void)
 {
-    return (int)((long long)logical_px * dpi / 96);
+    if (GetStdHandle(STD_OUTPUT_HANDLE) != NULL) return 1;   /* already usable */
+
+    if (!AttachConsole(ATTACH_PARENT_PROCESS)) return 0;
+
+    /* The CRT captured the standard handles at start-up, before the console
+       existed, so stdout and stderr are rebound to the console device. */
+    freopen("CON", "w", stdout);
+    freopen("CON", "w", stderr);
+    return 1;
 }
 
 /* ------------------------------------------------------------ debug helpers */

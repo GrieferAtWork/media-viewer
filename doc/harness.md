@@ -17,6 +17,13 @@ Exit codes: `0` all pass, `1` assertion failure, `2` bad usage / no matching tes
 `3` unhandled exception, `4` heap corruption, `5` leaks (debug builds only).
 Both builds emit `.pdb` files.
 
+Both binaries are **GUI-subsystem** processes (`/SUBSYSTEM:WINDOWS`), so starting
+them never opens a command window. Their standard handles come from whatever
+started them - a command prompt, a pipe, or nothing at all when they are launched
+from Explorer. `main` calls `util_attach_console()` (`src/app/util.c`) before the
+harness runs, which attaches the spawning process's console when none was
+inherited; without one, the report simply goes nowhere.
+
 In self-test mode the window is never `ShowWindow`'d; `ui_invalidate()` still
 composites and blits, so captures and clicks behave exactly as in normal mode.
 

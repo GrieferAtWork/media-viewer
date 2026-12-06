@@ -132,6 +132,12 @@ if !COMPILED! equ 0 echo [skip] all !SRCCOUNT! translation unit^(s^) up to date
 
 rem ---------------------------------------------------------------------------
 rem link (always; it is fast and keeps .pdb up to date)
+rem
+rem The image viewer is a GUI-subsystem process: double-clicking it opens no
+rem console window. The entry point is still the CRT's mainCRTStartup, which
+rem calls main(argc, argv). In self-test mode main attaches the console of the
+rem command prompt that started it (see util_attach_console in src/app/util.c),
+rem so the harness output lands in that prompt and nothing else is created.
 rem ---------------------------------------------------------------------------
 echo [link] !EXE! ^(from !SRCCOUNT! translation unit^(s^)^)
 rem The pre-built libpng/zlib/libjpeg-turbo .libs were built against the static
@@ -143,7 +149,7 @@ if %DBG% equ 1 set LINKNODEFAULT=/NODEFAULTLIB:LIBCMT
 set LINKCRT=
 if %DBG% equ 1 set LINKCRT=/MTd
 cl /nologo /W3 /Zi !LINKCRT! /Fe"!EXE!" !OBJLIST! ^
-   /link /DEBUG /INCREMENTAL:NO !LINKNODEFAULT! ^
+   /link /DEBUG /INCREMENTAL:NO /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup !LINKNODEFAULT! ^
    user32.lib gdi32.lib kernel32.lib shell32.lib ole32.lib comdlg32.lib ^
    "%PNGLIB%\libpng.lib" "%PNGLIB%\zlib.lib" ^
    "%JPEGLIB%\jpeg-static.lib"

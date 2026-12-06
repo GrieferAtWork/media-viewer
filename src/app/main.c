@@ -134,6 +134,12 @@ int main(int argc, char** argv)
     const char* only = NULL;
     const char* initial_file = NULL;
 
+    /* The binary is a GUI-subsystem process, so no command window is ever
+       created. Its standard handles come from whoever started it; when nothing
+       was inherited but the spawning process has a console (the self-test run
+       from a command prompt), attach it so the report is visible. */
+    util_attach_console();
+
     for (int i = 1; i < argc; ++i) {
         const char* a = argv[i];
 

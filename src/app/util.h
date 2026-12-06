@@ -101,6 +101,12 @@ void        util_thread_shutdown(void);     /* release the calling thread's slot
     harness never does, because a dialog would block a headless run. */
 void        show_messagebox(const char* fmt, ...);
 
+/* The image viewer is a GUI-subsystem process with no console of its own. The
+    self-test harness attaches the console of the command prompt that started it,
+    so its output lands there; launched from Explorer there is no parent console
+    and nothing is printed. Returns 1 when a console is available. */
+int         util_attach_console(void);
+
 /* --------------------------------------------------------------------------
    Debug instrumentation.
    debug_runtime_setup() is always installed: CRT errors print to stderr
