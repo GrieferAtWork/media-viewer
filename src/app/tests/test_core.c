@@ -363,7 +363,7 @@ static void test_reset_state(void)
     media_clear();                    /* no item, no pane, no caches                */
     media_scene_reset();              /* nothing composited to reuse                */
     split_shutdown();                 /* no unit, no description                    */
-    test_vo_clear();                  /* no view order, no cursor                   */
+    test_vo_clear(media_view_order());                  /* no view order, no cursor                   */
     config_reset();                   /* the documented defaults                    */
     config_set("default-zoom", "100");
     transform_reset(media_view());                /* the pinned zoom, no pan                    */

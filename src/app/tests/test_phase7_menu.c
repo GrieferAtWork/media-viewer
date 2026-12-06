@@ -199,7 +199,7 @@ static void t7_45_unusable_menu_entries_are_greyed(void)
     const char* order[3] = { a, b, c };
 
     Frame* f = test_scene("seed8.png", 600, 400);
-    vo_seed(order, 3, a);
+    vo_seed(media_view_order(), order, 3, a);
     config_set("loop-vieworder", "false");
     ui_invalidate();
 
@@ -236,15 +236,15 @@ static void t7_45_unusable_menu_entries_are_greyed(void)
     expect(!test_ui_menu_item_enabled(window_menu(), exit_at), "Exit fullscreen is enabled after leaving fullscreen");
 
     /* Neighbours: the first item with looping off has no previous one. */
-    vo_set_index(0);
+    vo_set_index(media_view_order(), 0);
     ui_invalidate();
     expect(!test_ui_menu_item_enabled(window_menu(), prev_at), "Prev is enabled at the first item with looping off");
     expect(!test_ui_menu_invoke(window_menu(), prev_at), "the greyed Prev entry was invoked");
-    expect(test_vo_index() == 0, "the greyed Prev moved the view-order to %d", test_vo_index());
+    expect(test_vo_index(media_view_order()) == 0, "the greyed Prev moved the view-order to %d", test_vo_index(media_view_order()));
 
     expect(test_ui_menu_item_enabled(window_menu(), next_at), "Next is greyed although a second item exists");
     expect(test_ui_menu_invoke(window_menu(), next_at), "the Next entry could not be invoked");
-    expect(test_vo_index() == 1, "Next moved the view-order to %d, expected 1", test_vo_index());
+    expect(test_vo_index(media_view_order()) == 1, "Next moved the view-order to %d, expected 1", test_vo_index(media_view_order()));
     expect(test_media_wait_loaded(2000), "navigation to the second item never finished");
 
     /* Turning looping on makes Prev usable again without a reload. */
@@ -252,7 +252,7 @@ static void t7_45_unusable_menu_entries_are_greyed(void)
     ui_invalidate();
     expect(test_ui_menu_item_enabled(window_menu(), prev_at), "loop-vieworder=true did not enable Prev");
     expect(test_ui_menu_invoke(window_menu(), prev_at), "the enabled Prev entry could not be invoked");
-    expect(test_vo_index() == 0, "looping from the second item landed on %d", test_vo_index());
+    expect(test_vo_index(media_view_order()) == 0, "looping from the second item landed on %d", test_vo_index(media_view_order()));
 
     /* Pure text has no zoom: the zoom entries stay, greyed. */
     char* txt = fixture_path("notes.txt");
@@ -296,7 +296,7 @@ static void t7_47_menu_entries_need_viewable_media(void)
     const char* order[1] = { a };
 
     Frame* f = test_scene("seed8.png", 600, 400);
-    vo_seed(order, 1, a);
+    vo_seed(media_view_order(), order, 1, a);
     ui_invalidate();
 
     static const Command cmds[] = { CMD_PAN_LEFT, CMD_PAN_RIGHT, CMD_PAN_UP,
@@ -443,7 +443,7 @@ static void t7_52_menu_copy_filename(void)
     const char* order[1] = { a };
 
     Frame* f = test_scene("seed8.png", 600, 400);
-    vo_seed(order, 1, a);
+    vo_seed(media_view_order(), order, 1, a);
     ui_invalidate();
 
     int at = p7_menu_index_of(CMD_COPY_FILENAME);

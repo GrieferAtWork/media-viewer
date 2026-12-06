@@ -10,26 +10,60 @@
 /* --------------------------------------------------------------------------
    vieworder.c - the order in which media is navigated.
 
-   The list is a heap-allocated array of paths; the position (the "current
-   index") is what Prev/Next move along. Navigation asks for the neighbour and
-   the media module queues the decode.
+   An order is an object: vieworder_create makes one, vieworder_destroy frees
+   it, and every call below works on the instance handed to it, so any number
+   of orders can live in one process. media.c owns the order of the media on
+   screen and hands it out with media_view_order().
 
-   The order is built lazily: the enumeration thread appends entries as it
-   discovers them and closes the list when it is done. A closed list never
-   changes again, and only a closed list has ends that wrap.
+   The order is a heap list of paths and one current position. The list is
+   filled entry by entry and closed when the walk is done; a closed order never
+   changes again, and only a closed order has ends that wrap.
 
-   | state          | meaning                                             |
-   |----------------|-------------------------------------------------|
-   | test_vo_index() >= 0| the order is populated                          |
-   | vo_has_prev()  | a live entry sits before the current one        |
-   | vo_has_next()  | a live entry sits after the current one         |
-   | test_vo_is_complete | the enumeration finished; nothing is appended   |
+   | what holds           | meaning                                        |
+   |----------------------|----------------------------------------------|
+   | test_vo_index(o) >= 0| the order is populated                       |
+   | vo_has_prev(o)       | a live entry sits before the current one     |
+   | vo_has_next(o)       | a live entry sits after the current one      |
+   | test_vo_is_complete(o)| the walk finished; nothing is appended later |
+
+   Every entry point takes the order's own _lock, so the UI thread and the
+   enumeration thread cannot overlap inside an order.
    -------------------------------------------------------------------------- */
 
+/* An entry of the list: its shape belongs to vieworder.c. */
+struct VoEntry;
+
+typedef struct ViewOrder {
+    SRWLOCK          _lock;               /* guards every field below          */
+    struct VoEntry*  _path_entries;       /* the list   [0..<_path_count>]     */
+    int              _path_count;         /* entries the order holds           */
+    int              _path_capacity;      /* slots allocated for the list      */
+    int              _current_index;      /* the item on screen, -1 for none   */
+    bool             _closed;             /* the walk is over                  */
+    HANDLE           _change_event;       /* set at every change to the order  */
+    HANDLE           _walk_thread;        /* the enumeration thread    [0..1]  */
+    HWND             _origin_view_window; /* the Explorer view the viewer came
+                                             from                     [0..1]    */
+    char*            _launched_path;      /* the file the viewer was opened
+                                             with                     [0..1]    */
+
+    /* Every field above _lock is [lock(_lock)]: it is read or written only
+       while that lock is held. */
+} ViewOrder;
+
+/* An empty order. NULL when it cannot be made. */
+// [lock]
+ViewOrder* vieworder_create(void);
+
+/* Stop the walk, release every entry, free the order. NULL is a no-op. */
+// [lock]
+void vieworder_destroy(ViewOrder* order);
+
 /* Replace the order with `paths[0..count-1]` and point at `initial` (the first
-   entry when it is absent); a seeded list is a complete one. Returns the index
-   of the current item, -1 on an empty list or an allocation failure. */
-int vo_seed(const char** paths, int count, const char* initial);
+   entry when it is absent). A seeded list is a closed one. Returns the index of
+   the current item, -1 for an empty list or an allocation failure. */
+// [lock]
+int vo_seed(ViewOrder* order, const char** paths, int count, const char* initial);
 
 /* --------------------------------------------------------------------------
    Seed files: the order as plain text, one path per line, so a process can
@@ -45,13 +79,15 @@ int vo_seed(const char** paths, int count, const char* initial);
    `initial` is where the cursor lands; it need not be one of the lines.
    `delete_after` removes the file once it has been read in full. false when
    the file cannot be read or holds no path. */
-bool vo_seed_from_file(const char* path, const char* initial, bool delete_after);
+// [lock]
+bool vo_seed_from_file(ViewOrder* order, const char* path, const char* initial,
+                       bool delete_after);
 
-/* Write one line per entry currently in the order. An enumeration that is
-   still running is not waited for - whatever the list holds at that moment is
-   written, and it keeps growing afterwards. false when the file could not be
-   written. */
-bool vo_write_seed_file(const char* path);
+/* Write one line per entry this order holds. A walk that is still running is
+   not waited for - whatever the list holds at that moment is written, and it
+   keeps growing afterwards. false when the file could not be written. */
+// [lock]
+bool vo_write_seed_file(ViewOrder* order, const char* path);
 
 /* The seed file this process uses when the session ends:
    <temp>\image-viewer-seed-<pid>.txt. Heap-allocated; the caller frees it. */
@@ -60,60 +96,80 @@ char* heap_vo_seed_filename_dbg(LEAK_DBG_PARAMS);
 
 /* true when a file name passes the view-order filter: the ';' separated
    wildcard list of the view-order-pattern config ('*' any run of characters,
-   '?' exactly one, case-insensitive). Used only while building the order; a
+   '?' exactly one, case-insensitive). Used only while building an order; a
    file that is opened is never filtered. */
 bool vo_name_matches(const char* name);
 
 /* Append one path to the end of the order. Returns its index, or -1 when the
-   order is complete or the allocation failed. */
-int vo_append(const char* path);
+   order is closed or the allocation failed. */
+// [lock]
+int vo_append(ViewOrder* order, const char* path);
 
-int  vo_count(void);
-bool test_vo_is_resolved(int index);        /* the entry exists and its file was seen */
-bool test_vo_wait_resolved(int index, int timeout_ms);
-bool test_vo_is_complete(void);
-bool test_vo_wait_complete(int timeout_ms);
-void vo_freeze(void);                  /* close the order: no more appends       */
+// [lock]
+int  vo_count(ViewOrder* order);
+// [lock]
+bool test_vo_is_resolved(ViewOrder* order, int index);  /* entry live, file seen */
+// [lock]
+bool test_vo_wait_resolved(ViewOrder* order, int index, int timeout_ms);
+// [lock]
+bool test_vo_is_complete(ViewOrder* order);
+// [lock]
+bool test_vo_wait_complete(ViewOrder* order, int timeout_ms);
+// [lock]
+void vo_freeze(ViewOrder* order);            /* close the order                */
 
-/* Empty the list so an enumeration can fill it in. */
-void vo_rebuild_start(void);
+/* Empty the list so a walk can fill it in. */
+// [lock]
+void vo_rebuild_start(ViewOrder* order);
 
 /* The Explorer view that launched the viewer. Element 0 of a view's IDList
    array is the folder it is showing, but a search-results view is a virtual
    folder with no path - so only the view's window is remembered. */
-void vo_set_origin(HWND view_window);
-HWND vo_origin_window(void);
+// [lock]
+void vo_set_origin(ViewOrder* order, HWND view_window);
+// [lock]
+HWND vo_origin_window(ViewOrder* order);
 
-/* Enumerate the view order of the Explorer window that launched this process,
-   on a dedicated STA thread. `foreground_window` is GetForegroundWindow() as
-   captured at startup: the search ladder starts with that window's selection.
-   The launched path is remembered in its absolute form. false when the thread
-   could not start. */
-bool vo_start(const char* initial_path, HWND foreground_window);
-bool test_vo_thread_exited(void);
+/* Fill this order on a dedicated STA thread. `foreground_window` is
+   GetForegroundWindow() as captured at startup: the search ladder starts with
+   that window's selection. `source_paths`/`source_count` stand in for the
+   Explorer view (NULL/0 for a real one); the self-test walks a list instead of
+   a live shell. The launched file is remembered in absolute form. false when
+   the thread cannot start or this order is already walking. */
+// [lock]
+bool vo_start(ViewOrder* order, const char* initial_path, HWND foreground_window,
+              const char** source_paths, int source_count);
+// [lock]
+bool test_vo_thread_exited(ViewOrder* order);
 
-/* Self-test only: the enumeration walks this list instead of a live Explorer. */
-void vo_set_test_source(const char** paths, int count);
+/* Release the list, the cursor and the walk: the order is empty again. */
+// [lock]
+void vo_shutdown(ViewOrder* order);
+// [lock]
+void test_vo_clear(ViewOrder* order);
 
-void test_vo_clear(void);
+// [lock]
+int         test_vo_index(ViewOrder* order);
+// [lock]
+const char* vo_current_path(ViewOrder* order);
+// [lock]
+const char* vo_path_at(ViewOrder* order, int index);    /* NULL outside the list */
+// [lock]
+int         vo_find(ViewOrder* order, const char* path);      /* -1 when absent  */
+// [lock]
+bool        vo_set_index(ViewOrder* order, int i);            /* true if valid   */
 
-int         test_vo_index(void);
-const char* vo_current_path(void);
-const char* vo_path_at(int index);        /* NULL for an index outside the list */
-
-int         vo_find(const char* path);      /* -1 when the path is not in the list */
-bool        vo_set_index(int i);            /* true when i is a valid position     */
-
-bool        vo_has_prev(void);
-bool        vo_has_next(void);
+// [lock]
+bool        vo_has_prev(ViewOrder* order);
+// [lock]
+bool        vo_has_next(ViewOrder* order);
 
 /* Move by `delta` honouring the "loop view order" config: with looping on the
-   ends wrap onto the opposite end, but only once the order is complete. Returns
+   ends wrap onto the opposite end, but only once the order is closed. Returns
    the path the current item became, or NULL when the move is not possible - a
    list of one file has no neighbour, so wrapping onto itself is not a move. An
    entry whose file is gone is stepped over. */
-const char* vo_move(int delta);
-
-void vo_shutdown(void);
+// [lock]
+const char* vo_move(ViewOrder* order, int delta);
 
 #endif

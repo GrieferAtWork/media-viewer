@@ -280,8 +280,8 @@ static bool slot_wants(BarSlot slot)
 static bool slot_enabled(BarSlot slot)
 {
     switch (slot) {
-        case SLOT_PREV: return vo_has_prev();
-        case SLOT_NEXT: return vo_has_next();
+        case SLOT_PREV: return vo_has_prev(media_view_order());
+        case SLOT_NEXT: return vo_has_next(media_view_order());
         case SLOT_ZOOMFIT:
         case SLOT_ZOOMIN:
         case SLOT_ZOOMOUT: return media_can_display();

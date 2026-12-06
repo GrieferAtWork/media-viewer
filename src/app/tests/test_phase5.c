@@ -424,9 +424,9 @@ static void t5_5_cancel_on_navigate(void)
     const char* order[2] = { a, b };
     Frame* scene = empty_scene(800, 600);
 
-    vo_seed(order, 2, a);
-    expect(vo_current_path() && strcmp(vo_current_path(), a) == 0,
-           "the view order starts at %s", vo_current_path());
+    vo_seed(media_view_order(), order, 2, a);
+    expect(vo_current_path(media_view_order()) && strcmp(vo_current_path(media_view_order()), a) == 0,
+           "the view order starts at %s", vo_current_path(media_view_order()));
 
     Request* first = test_loader_request_retain(media_load_request(a));
     expect(first != NULL, "the request for huge.ppm was not queued");
@@ -589,7 +589,7 @@ static void t5_8_loader_is_reentrant(void)
     }
 
     Frame* scene = empty_scene(800, 600);
-    vo_seed(order, 61, order[0]);
+    vo_seed(media_view_order(), order, 61, order[0]);
 
     Request* first = test_loader_request_retain(media_load_request(order[0]));
     expect(first != NULL, "the request for huge.ppm was not queued");
@@ -809,7 +809,7 @@ static void t5_12_overlay_over_previous_media(void)
     const char* order[3] = { shown, slow, tiny };
     Frame* scene = empty_scene(800, 600);
 
-    vo_seed(order, 3, shown);
+    vo_seed(media_view_order(), order, 3, shown);
 
     Request* first = media_load_request(shown);
     expect(first != NULL, "the request for seed64.png was not queued");

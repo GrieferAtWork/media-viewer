@@ -460,14 +460,14 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             config_save();               /* nothing is written when it is clean */
 
             if (config()->reopen_after_restart) {
-                const char* shown = vo_current_path();
+                const char* shown = vo_current_path(media_view_order());
                 if (!shown) shown = media_current_path();
 
                 char* restore_cli = NULL;
-                if (vo_count() > 0) {
+                if (vo_count(media_view_order()) > 0) {
                     char* seed_filename = heap_vo_seed_filename();
                     if (seed_filename) {
-                        if (vo_write_seed_file(seed_filename)) {
+                        if (vo_write_seed_file(media_view_order(), seed_filename)) {
                             restore_cli = shown
                                 ? heap_format("\"--vo-seed-and-delete=%s\" \"%s\"",
                                             seed_filename, shown)

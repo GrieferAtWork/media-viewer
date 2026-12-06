@@ -9,6 +9,7 @@
 #include "window.h"
 #include "ui_bar.h"
 #include "config.h"
+#include "media.h"        /* media_view_order(): the order this unit is read from */
 #include "vieworder.h"
 #include "util.h"
 
@@ -74,10 +75,10 @@ static bool same_string(const char* a, const char* b)
 static int partner_index(int index, int delta)
 {
     int j = index + delta;
-    if (j < 0 || j >= vo_count() || !test_vo_is_resolved(j)) return -1;
+    if (j < 0 || j >= vo_count(media_view_order()) || !test_vo_is_resolved(media_view_order(), j)) return -1;
 
-    const char* here  = vo_path_at(index);
-    const char* other = vo_path_at(j);
+    const char* here  = vo_path_at(media_view_order(), index);
+    const char* other = vo_path_at(media_view_order(), j);
     if (!here || !other) return -1;
     if (is_text_name(here) == is_text_name(other)) return -1;   /* both text, or neither */
     return same_stem(here, other) ? j : -1;
@@ -90,14 +91,14 @@ static bool find_unit(void)
     char* text  = NULL;
 
     if (g_item && config()->split_layout != SPLIT_NONE) {
-        int i = vo_find(g_item);
+        int i = vo_find(media_view_order(), g_item);
         if (i >= 0) {
             /* The neighbour ahead of the entry first, then the one behind it. */
             int j = partner_index(i, +1);
             if (j < 0) j = partner_index(i, -1);
 
             if (j >= 0) {
-                const char* other = vo_path_at(j);
+                const char* other = vo_path_at(media_view_order(), j);
                 if (is_text_name(other)) { media = heap_strdup(g_item); text = heap_strdup(other); }
                 else                     { media = heap_strdup(other);  text = heap_strdup(g_item); }
             }

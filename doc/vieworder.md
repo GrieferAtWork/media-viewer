@@ -4,23 +4,32 @@
 The ordered list of files the viewer walks through, plus one current position.
 The list is filled entry by entry and closed once the enumeration is done.
 
+An order is a `ViewOrder` object: `vieworder_create()` makes one,
+`vieworder_destroy()` frees it, and every other call works on the instance given
+- any number of orders can live in one process. `media.c` owns the order of the
+item on screen and hands it out with `media_view_order()`. Its fields are private
+to `vieworder.c` (prefixed `_`) and are read and written only while the object's
+own `_lock` (an `SRWLOCK`) is held; every entry point acquires that lock, so the
+UI thread and the enumeration thread cannot overlap inside an order.
+
 ## State and API
 
 | entry point | behaviour |
 |---|---|
-| `vo_seed(paths, count, initial)` | replaces the list with heap copies of `paths` and marks it complete; the cursor lands on `initial` (or index 0 when it is not in the list); returns that index, -1 on failure |
-| `vo_rebuild_start()` | empties the list for a fresh enumeration |
-| `vo_append(path)` | adds one entry at the end, marked resolved; -1 when the order is complete or the allocation failed |
-| `vo_freeze()` | closes the order: no entry is added afterwards |
-| `vo_count` / `test_vo_index` / `vo_current_path()` / `vo_path_at(i)` / `vo_find(path)` / `vo_set_index(i)` | list and cursor; `vo_path_at(i)` is the path at position `i`, NULL when out of range |
-| `test_vo_is_resolved(i)` | entry `i` exists and was handed over by the enumeration; its file is expected to be there - the flag is cleared when navigation finds it gone |
-| `test_vo_wait_resolved(i, ms)` / `test_vo_wait_complete(ms)` | block on the order's event until the condition holds; no polling. `test_vo_wait_complete` then waits for the enumeration thread with the same timeout |
-| `vo_has_prev` / `vo_has_next` | true when a *resolved* neighbour exists in that direction. A list of one file has no neighbour. The ends wrap onto the opposite end only when **loop view-order** is on **and** the order is complete |
-| `vo_move(delta)` | advances by `delta`, stepping over entries whose file is gone (they are marked unresolved); returns the new path, NULL when there is no step to take |
-| `test_vo_clear` / `vo_shutdown` | release the list, cursor becomes -1 |
+| `vieworder_create()` / `vieworder_destroy(order)` | make an empty order / stop the walk, release the list and free the object |
+| `vo_seed(order, paths, count, initial)` | replaces the list with heap copies of `paths` and marks it complete; the cursor lands on `initial` (or index 0 when it is not in the list); returns that index, -1 on failure |
+| `vo_rebuild_start(order)` | empties the list for a fresh enumeration |
+| `vo_append(order, path)` | adds one entry at the end, marked resolved; -1 when the order is closed or the allocation failed |
+| `vo_freeze(order)` | closes the order: no entry is added afterwards |
+| `vo_count(order)` / `test_vo_index(order)` / `vo_current_path(order)` / `vo_path_at(order, i)` / `vo_find(order, path)` / `vo_set_index(order, i)` | list and cursor; `vo_path_at` is the path at position `i`, NULL when out of range |
+| `test_vo_is_resolved(order, i)` | entry `i` exists and was handed over by the enumeration; its file is expected to be there - the flag is cleared when navigation finds it gone |
+| `test_vo_wait_resolved(order, i, ms)` / `test_vo_wait_complete(order, ms)` | block on the order's event until the condition holds; no polling. `test_vo_wait_complete` then waits for the enumeration thread with the same timeout |
+| `vo_has_prev(order)` / `vo_has_next(order)` | true when a *resolved* neighbour exists in that direction. A list of one file has no neighbour. The ends wrap onto the opposite end only when **loop view-order** is on **and** the order is complete |
+| `vo_move(order, delta)` | advances by `delta`, stepping over entries whose file is gone (they are marked unresolved); returns the new path, NULL when there is no step to take |
+| `test_vo_clear(order)` / `vo_shutdown(order)` | release the list, cursor becomes -1 |
 
 Wrapping is one step past either end onto the opposite end. Entries are heap
-strings owned by the module; callers keep their own copies.
+strings owned by the order; callers keep their own copies.
 
 The cursor follows the launched file as soon as it enters the list, so
 navigation is possible while the enumeration is still running: Prev works as
@@ -40,18 +49,21 @@ file that is opened is displayed whatever its name. The config is read under
 
 ## The Explorer enumeration (`vieworder_explorer.c`)
 
-Runs on its own STA thread, started by `vo_start(initial_path, foreground)`,
-where `foreground` is `GetForegroundWindow()` captured as the first thing `main`
-does. `initial_path` is stored absolute (`heap_absolute_path`), which is the
-spelling the appended entries use. It walks `IShellWindows` and finds the view
+Runs on its own STA thread, started by `vo_start(order, initial_path, foreground,
+source_paths, source_count)`, where `foreground` is `GetForegroundWindow()`
+captured as the first thing `main` does and `source_paths`/`source_count` stand in
+for the shell view - NULL/0 in the app, a list in the self-test. `initial_path` is
+stored absolute (`heap_absolute_path`), which is the spelling the appended entries
+use. It walks `IShellWindows` and finds the view
 holding the launched file with
 a ladder: the selection of the foreground window, then the selection of any
 Explorer window, then the contents of any Explorer window. At most one window
-context (browser + view) is alive at a time. `vo_explorer_order(initial_path,
+context (browser + view) is alive at a time. `vo_explorer_order(order, initial_path,
 foreground, sink, sink_ctx, cancelled, cancelled_ctx)` hands each entry it keeps
-to `sink(path, sink_ctx)`; `vieworder.c` passes `vo_sink_append`, which appends to
-the list. `cancelled(cancelled_ctx)` decides whether the walk is still wanted:
-`vieworder.c` passes `vo_walk_stopped` with the viewer window handle as cookie.
+to `sink(path, sink_ctx)`; `vieworder.c` passes `vo_sink_append` with the order as
+context, which appends to the list. `cancelled(cancelled_ctx)` decides whether the
+walk is still wanted: `vieworder.c` passes `vo_walk_stopped`, true once the viewer
+window is gone.
 
 The order is the view's own item list, read with `SVGIO_FLAG_VIEWORDER` through
 `IDataObject::GetData` on `CFSTR_SHELLIDLIST`:
@@ -132,8 +144,9 @@ T10.1-T10.10 cover the pattern filter, lazy growth, the closed order, the
 always-included launched file, deleted siblings, loop boundaries, "Show in
 Explorer", the thread's exit, neighbours while the order grows and a closed
 window ending the enumeration (`src/app/tests/test_phase10.c`). In the
-self-test the enumeration walks a list injected with `vo_set_test_source`
-instead of a live Explorer view.
+self-test the enumeration walks the list passed to `vo_start` instead of a live
+Explorer view. T10.20 creates orders with `vieworder_create()` and shows that two
+of them hold their own lists, cursors and walks.
 
 T10.11-T10.16 cover the seed files: lines read verbatim (including a name with
 a space and an unnormalised path), CRLF endings and the file being deleted after

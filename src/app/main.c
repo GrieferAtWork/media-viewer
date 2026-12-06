@@ -53,9 +53,8 @@ static int exception_filter(DWORD code)
 static void shutdown_all(void)
 {
     loader_thread_shutdown();   /* stop the decode before the item is freed */
-    window_close();             /* the view-order enumeration stops with the window */
-    vo_shutdown();
-    media_shutdown();
+    window_close();             /* the view-order walk stops with the window */
+    media_shutdown();           /* the view order is destroyed there         */
     ui_bar_shutdown();
     icons_shutdown();
     render_shutdown();
@@ -201,11 +200,11 @@ int main(void)
         /* A seed file gives the order verbatim: the Explorer enumeration is
            skipped, so a restarted app walks exactly the order it had before. */
         bool seeded = opt.vo_seed_file &&
-                      vo_seed_from_file(opt.vo_seed_file, file, opt.vo_seed_delete);
+                      vo_seed_from_file(media_view_order(), opt.vo_seed_file, file, opt.vo_seed_delete);
 
         if (!seeded) {
             const char* alone[1] = { file };
-            vo_seed(alone, 1, file);
+            vo_seed(media_view_order(), alone, 1, file);
         }
 
         render_set_status_text(file);
@@ -213,7 +212,7 @@ int main(void)
 
         /* Without a seed the order Explorer displays fills in on its own
            thread while the first media is already on screen. */
-        if (!seeded) vo_start(file, startup_foreground);
+        if (!seeded) vo_start(media_view_order(), file, startup_foreground, NULL, 0);
     }
 
     ui_invalidate();

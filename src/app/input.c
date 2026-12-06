@@ -166,7 +166,7 @@ void input_execute_command(Command cmd)
         case CMD_PREV:              media_go_prev(); break;
         case CMD_NEXT:              media_go_next(); break;
         case CMD_SHOW_IN_EXPLORER:
-            show_in_explorer(media_current_path(), vo_origin_window());
+            show_in_explorer(media_current_path(), vo_origin_window(media_view_order()));
             break;
         case CMD_ZOOM_CYCLE:
             transform_cycle_mode(media_view());

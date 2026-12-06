@@ -507,7 +507,7 @@ static void t7_33_disabled_button_keeps_its_glyph(void)
     char* path1 = fixture_path("seed8.png");
     char* path2 = fixture_path("seed16.png");
     const char* order[2] = { path1, path2 };
-    vo_seed(order, 2, path1);
+    vo_seed(media_view_order(), order, 2, path1);
     ui_invalidate();
 
     int w = 0, h = 0;
@@ -519,7 +519,7 @@ static void t7_33_disabled_button_keeps_its_glyph(void)
     expect(test_ui_bar_control_enabled(SLOT_PREV), "Prev is disabled although looping is on");
 
     config_set("loop-vieworder", "false");
-    vo_set_index(0);
+    vo_set_index(media_view_order(), 0);
     ui_invalidate();
 
     expect(surface_open(w, h, 0, 0, 0, &off), "no surface for the disabled Prev button");
@@ -743,7 +743,7 @@ static void t7_46_greyed_menu_entries_are_dimmed(void)
 
     char* a = fixture_path("seed8.png");
     const char* order[1] = { a };
-    vo_seed(order, 1, a);
+    vo_seed(media_view_order(), order, 1, a);
 
     int prev_at = p7_menu_index_of(CMD_PREV);
     expect(prev_at >= 0, "the menu has no Prev entry");

@@ -6,6 +6,7 @@
 
 #include <stdbool.h>
 #include <windows.h>
+#include "vieworder.h"
 
 /* --------------------------------------------------------------------------
    vieworder_explorer.c - read the order an Explorer window displays.
@@ -14,10 +15,10 @@
    `initial_path` is found with the ladder from the explorer-items POC: the
    selection of `foreground_window`, then the selection of any Explorer window,
    then the contents of any Explorer window. Its entries are handed to `sink`
-   one by one, in display order. Returns true when such a view was found.
+   one by one, in display order, and are appended to `order`. Returns true when
+   such a view was found.
 
-   The self-test never calls this: it injects its own source with
-   vo_set_test_source.
+   The self-test never calls this: it walks a list given to vo_start.
    -------------------------------------------------------------------------- */
 
 /* Called for every entry of the view that passes the name filter, in view
@@ -28,7 +29,10 @@ typedef void (*VoOrderSink)(const char* path, void* ctx);
    walk. It receives the context `vo_explorer_order` was given. */
 typedef bool (*VoCancelCheck)(void* ctx);
 
-bool vo_explorer_order(const char* initial_path, HWND foreground_window,
+#include "vieworder.h"
+
+bool vo_explorer_order(ViewOrder* order, const char* initial_path,
+                       HWND foreground_window,
                        VoOrderSink sink, void* sink_ctx,
                        VoCancelCheck cancelled, void* cancelled_ctx);
 

@@ -203,7 +203,7 @@ static void t11_7_navigation_over_text(void)
     char* bmp = fixture_path("seed8.bmp");
 
     const char* order[3] = { png, txt, bmp };
-    vo_seed(order, 3, png);
+    vo_seed(media_view_order(), order, 3, png);
 
     Frame* f = test_open_scene(640, 400);
     expect(media_load(png), "the first item did not display");
@@ -213,7 +213,7 @@ static void t11_7_navigation_over_text(void)
     test_ui_send_key(VK_RIGHT);
     expect(test_input_command_exec_count(CMD_NEXT) == before + 1,
            "the right arrow did not run Next");
-    expect(test_vo_index() == 1, "the view-order cursor is not on the text item");
+    expect(test_vo_index(media_view_order()) == 1, "the view-order cursor is not on the text item");
 
     expect(loader_wait_idle(2000), "the loader never came to rest");
     ui_invalidate();
@@ -383,7 +383,7 @@ static Frame* load_unit(const char* media_name, const char* text_name)
     const char* order[2] = { media, text };
 
     transform_reset(media_view());                    /* the view starts at the pinned zoom */
-    vo_seed(order, 2, media);
+    vo_seed(media_view_order(), order, 2, media);
     media_load_request(media);
     loader_wait_idle(2000);
     for (int i = 0; i < 4; ++i) ui_invalidate();
@@ -428,7 +428,7 @@ static void t11_13_a_pair_is_one_unit(void)
     const char* order[3] = { media, text, other };
 
     window_set_size(800, 600);
-    vo_seed(order, 3, media);
+    vo_seed(media_view_order(), order, 3, media);
     media_load_request(media);
     loader_wait_idle(2000);
     for (int i = 0; i < 4; ++i) ui_invalidate();
@@ -487,7 +487,7 @@ static void t11_14_names_that_do_not_pair(void)
     const char* order[3] = { media, extra, text };
 
     window_set_size(800, 600);
-    vo_seed(order, 3, media);
+    vo_seed(media_view_order(), order, 3, media);
     media_load_request(media);
     loader_wait_idle(2000);
     for (int i = 0; i < 4; ++i) ui_invalidate();
@@ -521,18 +521,18 @@ static void t11_15_split_waits_for_the_neighbour(void)
     char* text  = fixture_path("pair.txt");
 
     window_set_size(800, 600);
-    vo_rebuild_start();
-    expect(vo_append(media) == 0, "the media entry was not appended");
-    expect(vo_set_index(0), "the cursor could not be placed on the media");
+    vo_rebuild_start(media_view_order());
+    expect(vo_append(media_view_order(), media) == 0, "the media entry was not appended");
+    expect(vo_set_index(media_view_order(), 0), "the cursor could not be placed on the media");
 
     media_load_request(media);
     loader_wait_idle(2000);
     for (int i = 0; i < 3; ++i) ui_invalidate();
 
     expect(!split_active(), "the pair split before the .txt was in the order");
-    expect(vo_count() == 1, "the order holds %d entries", vo_count());
+    expect(vo_count(media_view_order()) == 1, "the order holds %d entries", vo_count(media_view_order()));
 
-    expect(vo_append(text) == 1, "the .txt was not appended");
+    expect(vo_append(media_view_order(), text) == 1, "the .txt was not appended");
     test_input_pump();
     ui_invalidate();
     loader_wait_idle(2000);
@@ -662,17 +662,17 @@ static void t11_18_the_pair_is_one_step(void)
     const char* order[4] = { first, media, text, last };
 
     window_set_size(800, 600);
-    vo_seed(order, 4, first);
+    vo_seed(media_view_order(), order, 4, first);
     media_load_request(first);
     loader_wait_idle(2000);
     for (int i = 0; i < 3; ++i) ui_invalidate();
 
-    expect(test_vo_index() == 0, "the cursor starts at entry %d", test_vo_index());
+    expect(test_vo_index(media_view_order()) == 0, "the cursor starts at entry %d", test_vo_index(media_view_order()));
 
     expect(media_go_next() != NULL, "next queued nothing");
     loader_wait_idle(2000);
     for (int i = 0; i < 4; ++i) ui_invalidate();
-    expect(test_vo_index() == 1, "next landed on entry %d, not the media", test_vo_index());
+    expect(test_vo_index(media_view_order()) == 1, "next landed on entry %d, not the media", test_vo_index(media_view_order()));
     expect(strcmp(media_current_path(), media) == 0, "the media on screen is \"%s\"",
            media_current_path());
     expect(split_active(), "the pair did not split");
@@ -680,16 +680,16 @@ static void t11_18_the_pair_is_one_step(void)
     expect(media_go_next() != NULL, "next queued nothing");
     loader_wait_idle(2000);
     for (int i = 0; i < 4; ++i) ui_invalidate();
-    expect(test_vo_index() == 3, "next landed on entry %d instead of stepping over the pair",
-           test_vo_index());
+    expect(test_vo_index(media_view_order()) == 3, "next landed on entry %d instead of stepping over the pair",
+           test_vo_index(media_view_order()));
     expect(strcmp(media_current_path(), last) == 0, "the media on screen is \"%s\"",
            media_current_path());
 
     expect(media_go_prev() != NULL, "prev queued nothing");
     loader_wait_idle(2000);
     for (int i = 0; i < 4; ++i) ui_invalidate();
-    expect(test_vo_index() == 1 || test_vo_index() == 2,
-           "prev landed on entry %d, outside the pair", test_vo_index());
+    expect(test_vo_index(media_view_order()) == 1 || test_vo_index(media_view_order()) == 2,
+           "prev landed on entry %d, outside the pair", test_vo_index(media_view_order()));
     expect(split_active(), "returning to the pair did not split");
     expect(strcmp(media_current_path(), media) == 0, "the media side is \"%s\"",
            media_current_path());
@@ -957,7 +957,7 @@ static void t11_27_none_layout_keeps_the_files_apart(void)
     char* text  = fixture_path("pair.txt");
     const char* order[2] = { media, text };
 
-    vo_seed(order, 2, media);
+    vo_seed(media_view_order(), order, 2, media);
     media_load_request(media);
     loader_wait_idle(2000);
     for (int i = 0; i < 4; ++i) ui_invalidate();
@@ -1005,7 +1005,7 @@ static void t11_28_the_description_is_read_first(void)
     char* text  = fixture_path("huge.txt");
     const char* order[2] = { media, text };
 
-    vo_seed(order, 2, media);
+    vo_seed(media_view_order(), order, 2, media);
     Request* m = media_load_request(media);
     Request* t = test_media_text_request();
 

@@ -101,8 +101,8 @@ static bool menu_action_clickable(Command cmd)
     bool viewable = media_can_display();
 
     switch (cmd) {
-        case CMD_PREV:            return vo_has_prev();
-        case CMD_NEXT:            return vo_has_next();
+        case CMD_PREV:            return vo_has_prev(media_view_order());
+        case CMD_NEXT:            return vo_has_next(media_view_order());
         case CMD_EXIT_FULLSCREEN: return window_is_fullscreen();
         case CMD_ZOOM_CYCLE:
         case CMD_ZOOM_IN:

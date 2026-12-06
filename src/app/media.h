@@ -12,6 +12,7 @@
 #include "transform.h"
 #include "media_refine.h"
 #include "media_overlay.h"
+#include "vieworder.h"
 
 /* --------------------------------------------------------------------------
    media.c - the media item currently on screen.
@@ -84,6 +85,10 @@ Transform*    media_view(void);
    and the error view with its "Open Externally" button. Its members are private
    to media_overlay.c. */
 MediaOverlay* media_overlay(void);
+
+/* The view order this module owns: the list Prev/Next walk, filled by the
+   enumeration thread. Its members are private to vieworder.c. */
+ViewOrder*    media_view_order(void);
 
 /* The Scintilla pane this module owns for the text side of the unit on screen,
    or NULL while no pane object exists. It is created when a document arrives

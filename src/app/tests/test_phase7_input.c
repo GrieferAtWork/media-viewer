@@ -382,7 +382,7 @@ static void t7_22_unusable_controls_dispatch_nothing(void)
     char* a = fixture_path("seed8.png");
     char* b = fixture_path("seed16.png");
     const char* order[2] = { a, b };
-    vo_seed(order, 2, a);      /* at the first item: no neighbour before it */
+    vo_seed(media_view_order(), order, 2, a);      /* at the first item: no neighbour before it */
     free(a); free(b);
 
     int prev_id = UI_BAR_CONTROL_ID(SLOT_PREV);

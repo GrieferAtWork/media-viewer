@@ -72,7 +72,7 @@ static void t7_1_prev_next_state(void)
     char* c = fixture_path("seed64.png");
     const char* order[3] = { a, b, c };
 
-    vo_seed(order, 3, a);
+    vo_seed(media_view_order(), order, 3, a);
     media_load_request(a);
     expect(test_media_wait_loaded(2000), "the first item never finished loading");
     ui_invalidate();
@@ -98,10 +98,10 @@ static void t7_1_prev_next_state(void)
     expect(test_input_command_exec_count(CMD_PREV) == prev_before,
            "clicking a disabled Prev ran %d commands",
            test_input_command_exec_count(CMD_PREV) - prev_before);
-    expect(test_vo_index() == 0, "the disabled Prev moved the view-order to %d", test_vo_index());
+    expect(test_vo_index(media_view_order()) == 0, "the disabled Prev moved the view-order to %d", test_vo_index(media_view_order()));
 
     expect(test_ui_click_button(ui_bar_control(SLOT_NEXT)), "Next could not be clicked");
-    expect(test_vo_index() == 1, "Next moved the view-order to %d, expected 1", test_vo_index());
+    expect(test_vo_index(media_view_order()) == 1, "Next moved the view-order to %d, expected 1", test_vo_index(media_view_order()));
     expect(test_media_wait_loaded(2000), "navigation to the second item never finished");
     ui_invalidate();
     expect(media_current_path() && strcmp(media_current_path(), b) == 0,
@@ -109,7 +109,7 @@ static void t7_1_prev_next_state(void)
            media_current_path() ? media_current_path() : "", b);
 
     /* Last item: the neighbour on the right is gone. */
-    vo_set_index(2);
+    vo_set_index(media_view_order(), 2);
     ui_invalidate();
     expect(test_ui_bar_control_enabled(SLOT_PREV), "Prev is disabled in the middle of the list");
     expect(!test_ui_bar_control_enabled(SLOT_NEXT), "Next is enabled at the last item with looping off");
@@ -119,11 +119,11 @@ static void t7_1_prev_next_state(void)
     ui_invalidate();
     expect(test_ui_bar_control_enabled(SLOT_NEXT), "loop-vieworder=true did not enable Next");
     expect(test_ui_click_button(ui_bar_control(SLOT_NEXT)), "the enabled Next could not be clicked");
-    expect(test_vo_index() == 0, "looping from the last item landed on %d, expected 0", test_vo_index());
+    expect(test_vo_index(media_view_order()) == 0, "looping from the last item landed on %d, expected 0", test_vo_index(media_view_order()));
 
     /* A file with no siblings has no neighbour at all, loop or not. */
     config_set("loop-vieworder", "true");
-    vo_seed(order, 1, a);
+    vo_seed(media_view_order(), order, 1, a);
     ui_invalidate();
     expect(!test_ui_bar_control_enabled(SLOT_PREV) && !test_ui_bar_control_enabled(SLOT_NEXT),
            "a lone file shows a usable Prev/Next pair");

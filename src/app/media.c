@@ -88,6 +88,10 @@ static Transform g_view;
    destroys it. */
 static MediaOverlay* g_overlay = NULL;
 
+/* The order Prev/Next walk. This module owns the object: media_init creates it,
+   media_shutdown destroys it, and every call on it goes through here. */
+static ViewOrder* g_view_order = NULL;
+
 /* A raster-per-paint item (SVG): the handler keeps the parsed geometry and each
    paint rasterizes the region it shows. `g_vec_raster` is the scratch it paints
    from - one buffer, the size of the media area. */
@@ -203,10 +207,12 @@ void media_init(void)
 {
     transform_init(&g_view);
     g_overlay = media_overlay_create();
+    g_view_order = vieworder_create();
 }
 
-Transform* media_view(void)     { return &g_view; }
+Transform* media_view(void)      { return &g_view; }
 MediaOverlay* media_overlay(void) { return g_overlay; }
+ViewOrder* media_view_order(void) { return g_view_order; }
 
 void media_clear(void)
 {
@@ -419,15 +425,15 @@ Request* test_media_text_request(void) { return g_text_request; }
    the step continues to the entry beyond it. */
 static const char* step_unit(int delta)
 {
-    int start = test_vo_index();
-    const char* path = vo_move(delta);
+    int start = test_vo_index(g_view_order);
+    const char* path = vo_move(g_view_order, delta);
 
     if (path && split_item_in_unit(path)) {
-        const char* beyond = vo_move(delta);
+        const char* beyond = vo_move(g_view_order, delta);
         if (beyond && !split_item_in_unit(beyond)) return beyond;
 
         /* Nothing beyond this unit: the cursor goes back where it started. */
-        vo_set_index(start);
+        vo_set_index(g_view_order, start);
         return NULL;
     }
     return path;
@@ -831,5 +837,7 @@ void media_shutdown(void)
 
     media_clear();
     media_overlay_destroy(g_overlay);   /* the button goes with the item */
+    vieworder_destroy(g_view_order);    /* the order the steps walked      */
+    g_view_order = NULL;
     split_shutdown();
 }

@@ -208,6 +208,10 @@ the area before the rect is computed; `transform_reset()` runs when a
 *different* file becomes the item (a preview promoted to the full media keeps its
 view).
 
+`media.c` also owns the view order: `media_init()` creates the `ViewOrder` that
+`media_go_prev`/`media_go_next` step through and `media_shutdown()` destroys it;
+every other module reaches it through `media_view_order()` (`doc/vieworder.md`).
+
 **Error text:** `render_text_font()` is selected on the DC before anything is
 measured. Greedy word wrap at `pane.w - 2*bar_pad`: a whole word is kept on the
 line while it fits, otherwise the line ends there and the word starts the next one;
