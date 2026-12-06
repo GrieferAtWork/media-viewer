@@ -94,6 +94,7 @@ typedef struct Config {
     int bar_pad;
     int button_w;
     int button_h;
+    int volume_slider_max_w;          /* the volume track bar never grows past this (logical px) */
     int font_size;                    /* status / text-view font            */
     int ui_font_size;                 /* context-menu text font             */
     char* font_name;                  /* [0..1] [owned] heap string         */

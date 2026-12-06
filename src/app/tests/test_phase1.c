@@ -79,6 +79,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"bar-pad",               "8"},
     {"button-width",          "36"},
     {"button-height",         "24"},
+    {"volume-slider-max-width", "150"},
     {"font-size",             "20"},
     {"ui-font-size",          "14"},
     {"font",                  "Consolas"},

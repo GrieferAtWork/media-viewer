@@ -53,6 +53,7 @@ static const KeyDef g_keys[] = {
     {"bar-pad",               K_INT,    "8",       OFF(bar_pad),          0,   10000,  true, true, {NULL}, 0},
     {"button-width",          K_INT,    "36",      OFF(button_w),         1,   100000, true, false, {NULL}, 0},
     {"button-height",         K_INT,    "24",      OFF(button_h),         1,   100000, true, false, {NULL}, 0},
+    {"volume-slider-max-width", K_INT,  "150",    OFF(volume_slider_max_w), 1, 100000, true, false, {NULL}, 0},
     {"font-size",             K_INT,    "20",      OFF(font_size),        1,   10000,  true, false, {NULL}, 0},
     {"ui-font-size",          K_INT,    "14",      OFF(ui_font_size),     1,   10000,  true, false, {NULL}, 0},
     {"font",                  K_STRING, "Consolas", OFF(font_name),       0,   0,     false, false, {NULL}, 0},

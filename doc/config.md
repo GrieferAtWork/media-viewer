@@ -73,6 +73,7 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `bar-height` | 40 | 1..100000 | reject |
 | `bar-pad` | 8 | 0..10000 | clamp |
 | `button-width` / `button-height` | 90 / 24 | 1..100000 | reject |
+| `volume-slider-max-width` | 150 | 1..100000 | reject |
 | `font-size` / `ui-font-size` | 20 / 14 | 1..10000 | reject |
 | `font` / `ui-font` | `Consolas` / `Segoe UI` | string | — |
 | `fullscreen-hides-bar` | true | bool | reject |
@@ -115,7 +116,9 @@ Behaviour details live in the consuming module: `control-bar-visibility` in
 `ui_bar.c` (`video+animation` shows the bar only for animated media, but always
 before any media is loaded — `doc/rendering.md`); `time-label-mode` decides what the
 label beside the seek bar shows before the slash — the time played (`current`) or,
-marked with a leading `-`, the time left (`remaining`) — and clicking that label flips it; `default-zoom-image` /
+marked with a leading `-`, the time left (`remaining`) — and clicking that label flips it;
+`volume-slider-max-width` caps how wide the volume track bar gets in the band (it is
+absent entirely when the media on screen has no audio); `default-zoom-image` /
 `default-zoom-animation` / `default-zoom-video` pick the zoom rule a media item's
 view starts with — `config_default_zoom(kind, animated)` maps a media to one of them
 (video, a media with more than one frame, everything else) and `transform_reset()`

@@ -791,6 +791,80 @@ static void t7_81_time_label_of_an_animation(Window* win)
     test_close_scene(win, f);
 }
 
+/* -------------------------------------------------------------- T7.83 */
+
+/* The volume track bar is capped by `volume-slider-max-width`; the width that
+   frees up goes to the seek bar. */
+static void t7_83_volume_slider_is_capped(Window* win)
+{
+    p7_bar_always();
+    config_set("volume-slider-max-width", "150");
+    Frame* f = test_scene_logical(win, "video_av.mkv", 1200, 300);
+    int dpi = (int)window_dpi(win);
+
+    int x, y, h;
+    int seek_w = 0, vol_w = 0;
+    expect(test_ui_bar_control_geometry(window_bar(win), SLOT_SEEK, &x, &y, &seek_w, &h), "the seek bar has no geometry");
+    expect(test_ui_bar_control_geometry(window_bar(win), SLOT_VOLUME, &x, &y, &vol_w, &h), "the volume bar has no geometry");
+
+    expect(vol_w == dpi_scale(150, dpi), "with a 150 logical px ceiling the volume bar measures %d px", vol_w);
+    expect(seek_w > vol_w, "the seek bar (%d px) is not wider than the capped volume bar (%d px)", seek_w, vol_w);
+
+    /* A lower ceiling narrows the volume bar and widens the seek bar by exactly
+       the freed width. */
+    config_set("volume-slider-max-width", "100");
+    ui_invalidate(window_render(win));
+
+    int seek_w2 = 0, vol_w2 = 0;
+    expect(test_ui_bar_control_geometry(window_bar(win), SLOT_SEEK, &x, &y, &seek_w2, &h), "the seek bar lost its geometry");
+    expect(test_ui_bar_control_geometry(window_bar(win), SLOT_VOLUME, &x, &y, &vol_w2, &h), "the volume bar lost its geometry");
+    expect(vol_w2 == dpi_scale(100, dpi), "with a 100 logical px ceiling the volume bar measures %d px", vol_w2);
+    expect(seek_w2 == seek_w + (vol_w - vol_w2), "the seek bar grew to %d px, expected %d px",
+           seek_w2, seek_w + (vol_w - vol_w2));
+
+    /* A ceiling past the bar's share leaves the two bars equal again. */
+    config_set("volume-slider-max-width", "100000");
+    ui_invalidate(window_render(win));
+    expect(test_ui_bar_control_geometry(window_bar(win), SLOT_SEEK, &x, &y, &seek_w2, &h), "the seek bar lost its geometry");
+    expect(test_ui_bar_control_geometry(window_bar(win), SLOT_VOLUME, &x, &y, &vol_w2, &h), "the volume bar lost its geometry");
+    expect(seek_w2 == vol_w2, "with no effective ceiling the bars measure %d and %d px", seek_w2, vol_w2);
+
+    config_set("volume-slider-max-width", "150");
+    test_close_scene(win, f);
+}
+
+/* -------------------------------------------------------------- T7.84 */
+
+/* Media without a sound stream has no volume control: it is neither on the band
+   nor counted in its width, so the seek bar keeps the space. */
+static void t7_84_no_volume_control_without_audio(Window* win)
+{
+    p7_bar_always();
+    config_set("volume-slider-max-width", "100000");
+    Frame* f = test_scene_logical(win, "video_av.mkv", 1200, 300);
+
+    int x, y, w, h;
+    int seek_with_audio = 0;
+    expect(test_ui_bar_control_geometry(window_bar(win), SLOT_SEEK, &x, &y, &seek_with_audio, &h), "the seek bar has no geometry");
+    expect(test_ui_bar_control_shown(window_bar(win), SLOT_VOLUME), "a video with audio has no volume control");
+
+    char* silent = fixture_path("video_100s.mkv");
+    expect(test_render_load(window_render(win), silent), "video_100s.mkv could not be loaded: %s",
+           media_error_text(render_media(window_render(win))));
+    free(silent);
+    ui_invalidate(window_render(win));
+
+    expect(!test_ui_bar_control_shown(window_bar(win), SLOT_VOLUME), "media without audio shows a volume control");
+    expect(!test_ui_bar_control_geometry(window_bar(win), SLOT_VOLUME, &x, &y, &w, &h), "the absent volume control still has a box");
+
+    int seek_silent = 0;
+    expect(test_ui_bar_control_geometry(window_bar(win), SLOT_SEEK, &x, &y, &seek_silent, &h), "the seek bar lost its geometry");
+    expect(seek_silent > seek_with_audio, "the seek bar stayed at %d px after the volume control vanished", seek_silent);
+
+    config_set("volume-slider-max-width", "150");
+    test_close_scene(win, f);
+}
+
 /* -------------------------------------------------------------- T7.49 */
 
 static void t7_49_zoom_button_reads_auto_fit(Window* win)
@@ -843,6 +917,8 @@ const Test phase7_tests[] = {
     INTEGRATION_TEST("T7.79", "the time label follows playable media", t7_79_time_label_follows_playable_media),
     INTEGRATION_TEST("T7.80", "the time label shows played or left time and a click switches it", t7_80_time_label_mode),
     INTEGRATION_TEST("T7.81", "an animation's label sums its frame delays", t7_81_time_label_of_an_animation),
+    INTEGRATION_TEST("T7.83", "the volume bar obeys its width ceiling and frees the rest to the seek bar", t7_83_volume_slider_is_capped),
+    INTEGRATION_TEST("T7.84", "media without audio has no volume control and no volume width", t7_84_no_volume_control_without_audio),
     INTEGRATION_TEST("T7.49", "the zoom button names auto-fit and the cycle steps out of it", t7_49_zoom_button_reads_auto_fit),
     TEST_TABLE_END,
 };

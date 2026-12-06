@@ -18,7 +18,7 @@
    to commands.
    -------------------------------------------------------------------------- */
 
-extern const Test phase7_tests[];          /* T7.1 - T7.10, T7.12 - T7.14, T7.49, T7.79 - T7.81 */
+extern const Test phase7_tests[];          /* T7.1 - T7.10, T7.12 - T7.14, T7.49, T7.79 - T7.81, T7.83 - T7.84 */
 extern const Test phase7_input_tests[];    /* T7.15 - T7.26, T7.50 */
 extern const Test phase7_touchpad_tests[]; /* T7.37 - T7.44, T7.48, T7.66 */
 extern const Test phase7_menu_tests[];     /* T7.11, T7.27, T7.45, T7.47, T7.51 - T7.53, T7.65 */

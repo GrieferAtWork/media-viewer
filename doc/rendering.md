@@ -226,7 +226,8 @@ and, when even that doesn't fit, drops controls from the end of the band — Vol
 Zoom-, Zoom+, Zoom, Time, Seek, Play/Pause, Fullscreen, Next, Prev — keeping navigation.
 `test_ui_bar_control_geometry(id, ...)` reports the box
 the last layout gave a control, false when it isn't in the band. Track bars share the
-width left after the buttons. `normalize()` guarantees
+width left after the buttons; the volume bar is capped at `volume-slider-max-width`
+logical px and the seek bar takes the width that frees up. `normalize()` guarantees
 `bar-height >= button-height + 2*bar-pad`, so only the window can clamp a band.
 
 The bar also holds the play state: `ui_bar_restart_play_state()` (called when the file

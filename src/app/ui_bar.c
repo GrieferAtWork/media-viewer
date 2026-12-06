@@ -795,6 +795,18 @@ int ui_bar_composite_band(UIBar* bar, int client_w, int client_h)
             slider_widths[i] = each;
             if (extra > 0) { slider_widths[i] += 1; --extra; }
         }
+
+        /* The volume bar has a configured ceiling; the width it gives back goes
+           to the seek bar. */
+        if (shown[SLOT_VOLUME]) {
+            int cap = dpi_scale(config()->volume_slider_max_w, dpi);
+            if (cap < 1) cap = 1;
+            if (slider_widths[SLOT_VOLUME] > cap) {
+                int freed = slider_widths[SLOT_VOLUME] - cap;
+                slider_widths[SLOT_VOLUME] = cap;
+                if (shown[SLOT_SEEK]) slider_widths[SLOT_SEEK] += freed;
+            }
+        }
     }
 
     int band_y = band_top + (band_h - bh) / 2;
