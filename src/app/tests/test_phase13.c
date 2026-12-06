@@ -16,10 +16,12 @@
 #include "../media.h"
 #include "../mediatype.h"
 #include "../video.h"
+#include "../video_audio.h"
 #include "../ffmpeg.h"
 #include "../image.h"
 #include "../loaderthread.h"
 #include "../split.h"
+#include "../vieworder.h"
 #include "../ui_bar.h"
 #include "../config.h"
 #include "../stubs.h"
@@ -736,7 +738,87 @@ static void t13_23_sync_after_seek(Window* win)
     expect_flat_frame(win, 7, "the frame the seek landed on");
 }
 
-const Test phase13_video_tests[] = {    INTEGRATION_TEST("T13.1",  "FFmpeg is bound on the first video only",     t13_1_lazy_dll),
+/* ---------------- T13.24 a video in a split unit plays with its sound and loops */
+
+/* Put a video and its description side by side on the pipeline and wait for the
+   video's decoder to come to rest. NULL when the unit did not come up. */
+static Video* split_video_scene(Window* win, const char* video_name, const char* text_name)
+{
+    char* video = fixture_path(video_name);
+    char* text  = fixture_path(text_name);
+    const char* order[2] = { video, text };
+
+    vo_seed(window_view_order(win), order, 2, video);
+    bool ok = test_render_load(window_render(win), video);
+    free(video);
+    free(text);
+    expect(ok, "%s did not load: %s", video_name, media_error_text(render_media(window_render(win))));
+
+    expect(split_active(render_split(window_render(win))), "%s and %s are not a unit",
+           video_name, text_name);
+
+    Media* item = render_media(window_render(win));
+    Video* video_item = media_video(item);
+    expect(video_item != NULL, "the media side of the unit is not a video item");
+    if (!video_item) return NULL;
+
+    expect(test_video_wait_terminal(video_item, 900), "the decoder for %s published nothing: %s",
+           video_name, video_error(video_item));
+    window_set_size(win, 900, 400);
+    video_settle(win);
+    return video_item;
+}
+
+static void t13_24_split_video_keeps_its_audio(Window* win)
+{
+    long before = test_audio_sample_count();
+    Video* video = split_video_scene(win, "video_av.mkv", "video_av.txt");
+    if (!video) return;
+
+    expect(video_has_audio(video), "the split video reports no audio stream");
+    expect(test_ui_bar_control_shown(window_bar(win), SLOT_VOLUME),
+           "a split video with sound has no volume control");
+
+    for (int frame = 0; frame < kVideoFrames; ++frame) advance_one_frame(video, win);
+
+    /* The whole track reaches the sink; the restarted run may have begun already. */
+    long count = test_audio_sample_count() - before;
+    expect(count >= (long)kAudioRate * 2, "the split video fed %ld samples to the sink, expected at least %d",
+           count, kAudioRate * 2);
+
+    expect(video_playing(video), "the split video stopped at the end although looping is on");
+    expect(video_position_ms(video) == 0, "the split video ended at %d ms instead of looping",
+           video_position_ms(video));
+    expect(test_video_wait_seek(video, 0, 500), "the loop decoded nothing");
+    video_settle(win);
+    expect_flat_frame(win, 0, "the frame the loop returned to");
+}
+
+/* ---------------- T13.25 the sink accepts an apartment it did not open */
+
+/* A text pane's Scintilla window opens an STA COM apartment on the UI thread
+   before any video's sink is reached: the engine has to work in the apartment
+   that is already there, and must not release one it did not open. */
+static void t13_25_sink_shares_an_existing_apartment(Window* win)
+{
+    (void)win;
+
+    HRESULT first = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    expect(first == S_OK || first == S_FALSE, "the test could not open an STA apartment (0x%08lx)",
+           (unsigned long)first);
+
+    AudioSink sink;
+    memset(&sink, 0, sizeof(sink));
+    expect(audio_sink_com_open(&sink), "the audio engine refused a thread that already has an apartment: %s",
+           util_last_error());
+    expect(!sink._com_ready, "the sink claims an apartment it did not open");
+
+    audio_sink_close(&sink);
+    if (first == S_OK) CoUninitialize();
+}
+
+const Test phase13_video_tests[] = {
+    INTEGRATION_TEST("T13.1",  "FFmpeg is bound on the first video only",     t13_1_lazy_dll),
     INTEGRATION_TEST("T13.2",  "decoded frames carry the fixture's colours",  t13_2_frame_pixels),
     INTEGRATION_TEST("T13.3",  "seeking selects the expected frame",          t13_3_seek_accuracy),
     INTEGRATION_TEST("T13.4",  "the PCM matches the fixture, volume scales it", t13_4_audio_samples),
@@ -751,5 +833,7 @@ const Test phase13_video_tests[] = {    INTEGRATION_TEST("T13.1",  "FFmpeg is bo
     INTEGRATION_TEST("T13.13", "a frame composite paints nothing beside the media rect", t13_13_a_frame_leaves_the_backdrop),
     INTEGRATION_TEST("T13.22", "the frames are held to the sink's audio clock",    t13_22_audio_sync),
     INTEGRATION_TEST("T13.23", "the audio clock restarts with a seek",            t13_23_sync_after_seek),
+    INTEGRATION_TEST("T13.24", "a split video keeps its sound and loops",         t13_24_split_video_keeps_its_audio),
+    INTEGRATION_TEST("T13.25", "the audio engine accepts a thread already in an STA apartment", t13_25_sink_shares_an_existing_apartment),
     TEST_TABLE_END
 };

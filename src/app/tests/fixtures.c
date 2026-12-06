@@ -921,6 +921,9 @@ void fixtures_prepare(void)
     fixture_write_png("lonely.png", 24, 20, 33);
     fixture_write_txt("other.txt", "a different name\n");
 
+    /* A video with its description beside it. */
+    fixture_write_txt("video_av.txt", "the moving picture's description\n");
+
     /* A description the pattern matches by extension: a Markdown file. */
     fixture_write_png("mdpair.png", 40, 30, 36);
     fixture_write_txt("mdpair.md", "# heading\nbody\n");

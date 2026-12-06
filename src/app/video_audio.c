@@ -77,15 +77,32 @@ static const IXAudio2VoiceCallbackVtbl g_sink_vtbl = {
     cb_buffer_start, cb_buffer_end, cb_loop_end, cb_voice_error
 };
 
-static bool create_engine(AudioSink* sink)
+/* COM for the engine, on the calling thread. The UI thread already has an
+   apartment once a text pane is on screen: Scintilla opens one for its window.
+   The multithreaded model is then refused - the engine runs in the apartment the
+   thread already has, and closing the sink leaves that apartment to whoever
+   opened it. false only when COM cannot be reached at all. */
+bool audio_sink_com_open(AudioSink* sink)
 {
-    /* The mastering voice enumerates audio devices through COM. */
+    app_assert(sink != NULL);
+
     HRESULT hr = CoInitializeEx(NULL, COINIT_MULTITHREADED);
+    if (hr == RPC_E_CHANGED_MODE) {
+        sink->_com_ready = false;   /* the apartment belongs to someone else */
+        return true;
+    }
     if (FAILED(hr)) {
         util_set_error("could not initialise COM for audio (0x%08lx)", (unsigned long)hr);
         return false;
     }
     sink->_com_ready = true;
+    return true;
+}
+
+static bool create_engine(AudioSink* sink)
+{
+    /* The mastering voice enumerates audio devices through COM. */
+    if (!audio_sink_com_open(sink)) return false;
 
     sink->_xaudio2 = LoadLibraryExA(XAUDIO2_DLL_A, NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!sink->_xaudio2) {
@@ -102,6 +119,7 @@ static bool create_engine(AudioSink* sink)
         (create_with_version_t)(void*)GetProcAddress(sink->_xaudio2, "XAudio2CreateWithVersionInfo");
     create_t create = (create_t)(void*)GetProcAddress(sink->_xaudio2, "XAudio2Create");
 
+    HRESULT hr;
     if (create_v29)
         hr = create_v29(&sink->_engine, 0, XAUDIO2_DEFAULT_PROCESSOR, NTDDI_VERSION);
     else if (create)

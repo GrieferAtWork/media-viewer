@@ -489,6 +489,13 @@ static void decode_audio_packet(Decoder* d)
     Video* v = d->_video;
     const LibFFmpeg* ff = d->_ff;
 
+    /* A video with no sink to play into has no use for PCM: without this the
+       buffer fills with every sample of the file. */
+    AcquireSRWLockExclusive(&v->_lock);
+    bool wanted = v->_has_audio;
+    ReleaseSRWLockExclusive(&v->_lock);
+    if (!wanted) return;
+
     if (ff->avcodec_send_packet(d->_acodec, d->_pkt) < 0) return;
 
     while (ff->avcodec_receive_frame(d->_acodec, d->_frame) == 0) {

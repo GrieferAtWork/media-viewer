@@ -53,6 +53,11 @@ typedef struct AudioSink {
 bool audio_sink_open(AudioSink* sink, int sample_rate);
 void audio_sink_close(AudioSink* sink);
 
+/* COM for the engine on the calling thread: true when the thread can run one.
+   `_com_ready` says whether this call opened the apartment, so only an opening
+   call releases it. */
+bool audio_sink_com_open(AudioSink* sink);
+
 bool audio_sink_active(const AudioSink* sink);
 
 /* Buffers handed to the voice and not finished yet. A null sink reports 0, so

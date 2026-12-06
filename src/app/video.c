@@ -232,7 +232,11 @@ bool video_harvest(Video* video)   // [lock]
             audio_sink_set_volume(&v->_audio, (float)v->_volume / 100.0f);
             if (!v->_playing) audio_sink_pause(&v->_audio);
         } else {
-            v->_has_audio = false;   /* no device: the video plays silently */
+            /* No device: the video plays silently. The PCM the decoder queued for
+               the sink can never be handed on, so it is dropped: kept, it would
+               stop the run from ever coming to an end. */
+            v->_has_audio = false;
+            pcm_clear(v);
         }
     }
 

@@ -83,7 +83,10 @@ XAudio2 is `LoadLibrary`'ed on first use (`xaudio2_9.dll`, system32 search), wit
 every submitted block is a copy freed in `OnBufferEnd`. At most `AUDIO_MAX_QUEUED` (8)
 buffers are in flight, `AUDIO_CHUNK_SAMPLES` (2048) samples each. In self-test mode
 (`stubs_active()`) the sink counts samples instead of playing them. The sink is opened on
-the first harvest that needs it; without an audio device the video plays silently.
+the first harvest that needs it; without an audio device the video plays silently and the
+PCM it decoded is dropped, so its run still reaches an end. COM is opened for the engine on
+the UI thread; where a text pane's window already holds an STA apartment, the engine runs in
+that apartment and closing the sink leaves it to the one that opened it.
 
 The sink keeps a clock of its own: every submitted block carries its sample count and the
 epoch of the submission, and `OnBufferEnd` adds that count to `_played` for blocks of the
