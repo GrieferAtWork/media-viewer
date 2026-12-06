@@ -4,6 +4,7 @@
 #include "ui_bar.h"
 
 #include <string.h>
+#include <uxtheme.h>
 #include "window.h"
 #include "input.h"
 #include "config.h"
@@ -11,16 +12,32 @@
 #include "media.h"
 #include "vieworder.h"
 #include "transform.h"
+#include "icons.h"
 
 /* --------------------------------------------------------------------------
    The control bar: real GDI child windows (buttons and scrollbars), so the
    accessibility layer works and the harness can click them with BM_CLICK.
-   Geometry and fonts come from config() and are scaled to the window's DPI.
+   Geometry comes from config() and is scaled to the window's DPI.
 
    Every control is created once with the window. Which of them are visible,
    enabled and where they sit is recomputed on every composite pass: the band
    is the only thing that changes, so the layout is always the one that fits.
+
+   Buttons are BS_OWNERDRAW: Windows still owns the control (its window text is
+   the accessible name, BM_CLICK works), while the frame and the command glyph
+   are painted by this module - the themed button face plus the glyph of the
+   command the button carries, in an ink that reads against that face.
    -------------------------------------------------------------------------- */
+
+/* Theme part and state ids of the "Button" class; uxtheme.h does not name them. */
+#define BUTTON_PART         1
+#define BUTTON_NORMAL       1
+#define BUTTON_HOT          2
+#define BUTTON_PRESSED      3
+#define BUTTON_DISABLED     4
+
+/* Logical pixels of clearance between a glyph and the button's frame. */
+#define BAR_ICON_MARGIN_LOGICAL 2
 
 enum BarSlot {
     SLOT_PREV,
@@ -56,15 +73,17 @@ typedef struct BarCtl {
     Command cmd;
     int   shown;        /* laid out in the band by the last composite */
     int   enabled;      /* buttons: clicking them does something     */
+    int   hot;          /* the pointer is over this button           */
     int   x, y, w, h;   /* geometry the last layout gave it          */
-    char* label;        /* text currently on the button              */
+    char* label;        /* the button's accessible name              */
     int   min, max, pos;/* scrollbars: range and thumb position      */
 } BarCtl;
 
 static BarCtl g_bar[SLOT_COUNT];
-static HFONT  g_bar_font      = NULL;
-static int    g_bar_font_size = 0;
-static char*  g_bar_font_name = NULL;
+static HANDLE   g_bar_theme       = NULL;   /* the "Button" theme class  */
+static WNDPROC  g_stock_button_proc = NULL; /* BUTTON's own window proc  */
+
+static LRESULT CALLBACK bar_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
 
 static int g_master_visible = 1;   /* fullscreen toggling drives this       */
 static int g_media_loaded   = 0;   /* set by the media model                */
@@ -92,29 +111,6 @@ static void scrollbar_set(BarCtl* c, int min, int max, int pos)
     c->min = min;
     c->max = max;
     c->pos = pos;
-}
-
-static HFONT ensure_bar_font(void)
-{
-    const Config* c = config();
-    int size = dpi_scale(c->ui_font_size, window_dpi());
-    const char* name = c->ui_font_name ? c->ui_font_name : "Segoe UI";
-
-    if (g_bar_font && g_bar_font_size == size && g_bar_font_name &&
-        strcmp(g_bar_font_name, name) == 0)
-        return g_bar_font;
-
-    if (g_bar_font) DeleteObject(g_bar_font);
-
-    wchar_t* wide = wide_from_utf8(name);
-    g_bar_font = CreateFontW(-size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                             wide ? wide : L"Segoe UI");
-    free(wide);
-
-    g_bar_font_size = size;
-    free(g_bar_font_name);
-    g_bar_font_name = heap_strdup(name);
-    return g_bar_font;
 }
 
 /* Does the config rule allow the bar with the media the user is looking at? */
@@ -379,7 +375,7 @@ void ui_bar_create(void)
             }
 
             c->hwnd = CreateWindowExW(0, L"BUTTON", L"",
-                                      WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+                                      WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
                                       0, 0, w, h, parent,
                                       (HMENU)(UINT_PTR)cid, NULL, NULL);
             if (!c->hwnd) {
@@ -387,14 +383,17 @@ void ui_bar_create(void)
                                id, (unsigned long)GetLastError());
                 continue;
             }
+            /* Owner-drawn buttons do not track the pointer themselves; the hot
+               state comes from a subclass of the stock BUTTON window proc. */
+            if (!g_stock_button_proc)
+                g_stock_button_proc = (WNDPROC)GetWindowLongPtrW(c->hwnd, GWLP_WNDPROC);
+            if (g_stock_button_proc)
+                SetWindowLongPtrW(c->hwnd, GWLP_WNDPROC,
+                                  (LONG_PTR)bar_button_proc);
+
             ui_register_control(id, c->hwnd, cid, c->cmd);
         }
     }
-
-    g_bar_font = ensure_bar_font();
-    for (int i = 0; i < SLOT_COUNT; ++i)
-        if (g_bar[i].hwnd && !g_bar[i].is_scrollbar)
-            SendMessageW(g_bar[i].hwnd, WM_SETFONT, (WPARAM)g_bar_font, TRUE);
 
     reset_play_state();
     ui_bar_set_volume(100);
@@ -423,13 +422,207 @@ int ui_bar_control_enabled(const char* id)
     return (h && IsWindow(h) && IsWindowEnabled(h)) ? 1 : 0;
 }
 
+/* --------------------------------------------------------------------------
+   Painting a button.
+
+   Windows owns the control - the frame and the glyph are drawn here. The face
+   comes from the "Button" theme class in the state the control is in; the
+   glyph comes from the command's embedded icon, in an ink that reads against
+   that face. A button without a glyph (or on a system where the theme call
+   fails) still gets a plain face and frame.
+   -------------------------------------------------------------------------- */
+
+static BarCtl* bar_find_by_id(const char* id)
+{
+    if (!id) return NULL;
+    for (int i = 0; i < SLOT_COUNT; ++i)
+        if (strcmp(g_slot_ids[i], id) == 0) return &g_bar[i];
+    return NULL;
+}
+
+static BarCtl* bar_find_by_hwnd(HWND h)
+{
+    if (!h) return NULL;
+    for (int i = 0; i < SLOT_COUNT; ++i)
+        if (g_bar[i].hwnd == h) return &g_bar[i];
+    return NULL;
+}
+
+static BarCtl* bar_find_by_control_id(UINT control_id)
+{
+    for (int i = 0; i < SLOT_COUNT; ++i)
+        if (g_bar[i].hwnd && (UINT)g_bar[i].control_id == control_id)
+            return &g_bar[i];
+    return NULL;
+}
+
+static HANDLE bar_theme(void)
+{
+    if (!g_bar_theme) g_bar_theme = OpenThemeData(window_handle(), L"Button");
+    return g_bar_theme;
+}
+
+static int button_theme_state(const BarCtl* c, const DRAWITEMSTRUCT* dis)
+{
+    if (dis->itemState & (ODS_DISABLED | ODS_GRAYED)) return BUTTON_DISABLED;
+    if (dis->itemState & ODS_SELECTED)                return BUTTON_PRESSED;
+    if (c && c->hot)                                  return BUTTON_HOT;
+    return BUTTON_NORMAL;
+}
+
+/* The glyph of a button: centred, with margin_logical logical pixels clear of
+   the frame. Returns 0 when the box is too small for a glyph. */
+static int glyph_box(int w, int h, int* gx, int* gy, int* gs)
+{
+    int s = icon_square_size(w, h, BAR_ICON_MARGIN_LOGICAL, window_dpi());
+    if (s <= 0) return 0;
+    if (gx) *gx = (w - s) / 2;
+    if (gy) *gy = (h - s) / 2;
+    if (gs) *gs = s;
+    return 1;
+}
+
+static void paint_button_face(HDC dc, const RECT* r, int state)
+{
+    HANDLE theme = bar_theme();
+    if (theme && DrawThemeBackground(theme, dc, BUTTON_PART, state, r, NULL) == S_OK)
+        return;
+
+    COLORREF face = GetSysColor(COLOR_3DFACE);
+    if (state == BUTTON_PRESSED)       face = GetSysColor(COLOR_3DSHADOW);
+    else if (state == BUTTON_DISABLED) face = GetSysColor(COLOR_3DLIGHT);
+
+    HBRUSH br = CreateSolidBrush(face);
+    FillRect(dc, r, br);
+    DeleteObject(br);
+
+    HBRUSH frame = CreateSolidBrush(GetSysColor(COLOR_3DSHADOW));
+    FrameRect(dc, r, frame);
+    DeleteObject(frame);
+}
+
+void ui_bar_draw_item(const DRAWITEMSTRUCT* dis)
+{
+    if (!dis || dis->hDC == NULL) return;
+
+    BarCtl* c = bar_find_by_control_id(dis->CtlID);
+    if (!c || c->is_scrollbar) return;
+
+    RECT r = dis->rcItem;
+    int w = r.right - r.left;
+    int h = r.bottom - r.top;
+    if (w <= 0 || h <= 0) return;
+
+    paint_button_face(dis->hDC, &r, button_theme_state(c, dis));
+    if (dis->itemState & ODS_FOCUS) DrawFocusRect(dis->hDC, &r);
+
+    int gx, gy, gs;
+    if (c->cmd != CMD_NONE && glyph_box(w, h, &gx, &gy, &gs))
+        icon_draw_contrast(dis->hDC, c->cmd, r.left + gx, r.top + gy, gs);
+}
+
+/* Where a control's glyph sits inside its own box, in device pixels. */
+int ui_bar_control_glyph(const char* id, int* gx, int* gy, int* gs)
+{
+    BarCtl* c = bar_find_by_id(id);
+    if (!c || !c->shown || c->is_scrollbar) return 0;
+    return glyph_box(c->w, c->h, gx, gy, gs);
+}
+
+/* Paint one control into a freshly allocated RGBA buffer. This is the same
+   drawing code WM_DRAWITEM runs, executed against an off-screen DC, so a test
+   can look at the pixels of a button the window never had to show. */
+int ui_bar_render_control(const char* id, unsigned char** rgba, int* w, int* h)
+{
+    BarCtl* c = bar_find_by_id(id);
+    if (!rgba || !w || !h) return 0;
+    if (!c || !c->hwnd || !c->shown || c->is_scrollbar) return 0;
+    if (c->w <= 0 || c->h <= 0) return 0;
+
+    BITMAPINFO bmi;
+    memset(&bmi, 0, sizeof(bmi));
+    bmi.bmiHeader.biSize        = sizeof(BITMAPINFOHEADER);
+    bmi.bmiHeader.biWidth       = c->w;
+    bmi.bmiHeader.biHeight      = -c->h;
+    bmi.bmiHeader.biPlanes      = 1;
+    bmi.bmiHeader.biBitCount    = 32;
+    bmi.bmiHeader.biCompression = BI_RGB;
+
+    void* bits = NULL;
+    HBITMAP dib = CreateDIBSection(NULL, &bmi, DIB_RGB_COLORS, &bits, NULL, 0);
+    if (!dib || !bits) { if (dib) DeleteObject(dib); return 0; }
+
+    HDC dc = CreateCompatibleDC(NULL);
+    HBITMAP old = SelectObject(dc, dib);
+
+    DRAWITEMSTRUCT dis;
+    memset(&dis, 0, sizeof(dis));
+    dis.CtlType      = ODT_BUTTON;
+    dis.CtlID        = (UINT)c->control_id;
+    dis.itemAction   = ODA_DRAWENTIRE;
+    dis.hwndItem     = c->hwnd;
+    dis.hDC          = dc;
+    dis.rcItem.left  = 0;
+    dis.rcItem.top   = 0;
+    dis.rcItem.right = c->w;
+    dis.rcItem.bottom = c->h;
+    dis.itemState    = c->enabled ? 0 : ODS_DISABLED;
+
+    ui_bar_draw_item(&dis);
+
+    unsigned char* out = (unsigned char*)heap_alloc((size_t)c->w * (size_t)c->h * 4);
+    if (out) {
+        for (int i = 0; i < c->w * c->h; ++i) {
+            const unsigned char* p = (const unsigned char*)bits + (size_t)i * 4;
+            out[i * 4 + 0] = p[2];
+            out[i * 4 + 1] = p[1];
+            out[i * 4 + 2] = p[0];
+            out[i * 4 + 3] = 255;
+        }
+    }
+
+    SelectObject(dc, old);
+    DeleteDC(dc);
+    DeleteObject(dib);
+
+    if (!out) return 0;
+    *rgba = out;
+    *w = c->w;
+    *h = c->h;
+    return 1;
+}
+
+/* An owner-drawn button has no built-in pointer tracking, so the hot state is
+   recorded here and the frame is repainted when the pointer leaves. */
+static LRESULT CALLBACK bar_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+{
+    if (msg == WM_MOUSEMOVE) {
+        BarCtl* c = bar_find_by_hwnd(hwnd);
+        if (c && !c->hot) {
+            c->hot = 1;
+            TRACKMOUSEEVENT tme;
+            tme.cbSize      = sizeof(TRACKMOUSEEVENT);
+            tme.dwFlags     = TME_LEAVE;
+            tme.hwndTrack   = hwnd;
+            tme.dwHoverTime = HOVER_DEFAULT;
+            TrackMouseEvent(&tme);
+        }
+    } else if (msg == WM_MOUSELEAVE) {
+        BarCtl* c = bar_find_by_hwnd(hwnd);
+        if (c && c->hot) {
+            c->hot = 0;
+            RedrawWindow(hwnd, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW);
+        }
+    }
+    return CallWindowProcW(g_stock_button_proc, hwnd, msg, wp, lp);
+}
+
 void ui_bar_repaint(void)
 {
     for (int i = 0; i < SLOT_COUNT; ++i) {
         BarCtl* c = &g_bar[i];
         if (!c->hwnd || !control_is_shown(c->hwnd)) continue;
-        if (c->is_scrollbar) continue;   /* drawn by the system, not by our font */
-        SendMessageW(c->hwnd, WM_SETFONT, (WPARAM)ensure_bar_font(), TRUE);
+        if (c->is_scrollbar) continue;   /* drawn by the system, not by us */
         RedrawWindow(c->hwnd, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW);
     }
 }
@@ -606,13 +799,11 @@ void ui_bar_shutdown(void)
         g_bar[i].label = NULL;
         g_bar[i].shown = 0;
         g_bar[i].enabled = 1;
+        g_bar[i].hot = 0;
         g_bar[i].min = g_bar[i].max = g_bar[i].pos = 0;
     }
 
-    if (g_bar_font) { DeleteObject(g_bar_font); g_bar_font = NULL; }
-    free(g_bar_font_name);
-    g_bar_font_name = NULL;
-    g_bar_font_size = 0;
+    if (g_bar_theme) { CloseThemeData(g_bar_theme); g_bar_theme = NULL; }
 
     g_master_visible = 1;
     g_media_loaded   = 0;

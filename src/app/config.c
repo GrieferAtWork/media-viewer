@@ -59,7 +59,7 @@ static KeyDef g_keys[] = {
     /* bar-height is accepted at 1; normalize() grows it to fit its padding. */
     {"bar-height",            K_INT,    "40",      OFF(bar_height),       1,   100000, 1, 0, {NULL}, 0, NULL},
     {"bar-pad",               K_INT,    "8",       OFF(bar_pad),          0,   10000,  1, 1, {NULL}, 0, NULL},
-    {"button-width",          K_INT,    "90",      OFF(button_w),         1,   100000, 1, 0, {NULL}, 0, NULL},
+    {"button-width",          K_INT,    "36",      OFF(button_w),         1,   100000, 1, 0, {NULL}, 0, NULL},
     {"button-height",         K_INT,    "24",      OFF(button_h),         1,   100000, 1, 0, {NULL}, 0, NULL},
     {"font-size",             K_INT,    "20",      OFF(font_size),        1,   10000,  1, 0, {NULL}, 0, NULL},
     {"ui-font-size",          K_INT,    "14",      OFF(ui_font_size),     1,   10000,  1, 0, {NULL}, 0, NULL},

@@ -5,6 +5,7 @@
 #include "render.h"
 #include "media.h"
 #include "ui_bar.h"
+#include "ui_menu.h"
 #include "input.h"
 #include "config.h"
 #include "util.h"
@@ -226,6 +227,21 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
         case WM_ERASEBKGND:
             return 1;   /* we paint the whole client area ourselves: no flicker */
+
+        case WM_DRAWITEM:
+            {
+                const DRAWITEMSTRUCT* dis = (const DRAWITEMSTRUCT*)lp;
+                if (dis->CtlType == ODT_MENU) ui_menu_draw_item(dis);
+                else                          ui_bar_draw_item(dis);
+            }
+            return 0;
+
+        case WM_MEASUREITEM:
+            {
+                MEASUREITEMSTRUCT* mis = (MEASUREITEMSTRUCT*)lp;
+                if (mis->CtlType == ODT_MENU) ui_menu_measure_item(mis);
+            }
+            return 0;
 
         case WM_PAINT:
             {

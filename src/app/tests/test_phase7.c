@@ -579,7 +579,7 @@ static void t7_10_drag_pan(void)
 /* -------------------------------------------------------------- T7.11 */
 
 /* Position of the entry running `cmd`, or -1 when the menu has no such entry. */
-static int menu_index_of(int cmd)
+int p7_menu_index_of(int cmd)
 {
     int items = ui_menu_item_count();
     for (int i = 0; i < items; ++i)
@@ -606,14 +606,14 @@ static void t7_11_menu_items(void)
            "the menu has %d entries for %d bound commands plus Settings and "
            "\"Open in default program\"", items, bound);
 
-    expect(menu_index_of(CMD_SETTINGS) >= 0, "the menu offers no Settings entry");
-    expect(menu_index_of(CMD_PLAY_PAUSE) < 0, "a still image has a Play/pause entry");
-    expect(menu_index_of(CMD_VOLUME_UP)   < 0, "media without audio has a volume entry");
-    expect(menu_index_of(CMD_VOLUME_DOWN) < 0, "media without audio has a volume entry");
-    expect(menu_index_of(CMD_VOLUME_MUTE) < 0, "media without audio has a mute entry");
-    expect(menu_index_of(CMD_RENAME_CONFIRM) < 0,
+    expect(p7_menu_index_of(CMD_SETTINGS) >= 0, "the menu offers no Settings entry");
+    expect(p7_menu_index_of(CMD_PLAY_PAUSE) < 0, "a still image has a Play/pause entry");
+    expect(p7_menu_index_of(CMD_VOLUME_UP)   < 0, "media without audio has a volume entry");
+    expect(p7_menu_index_of(CMD_VOLUME_DOWN) < 0, "media without audio has a volume entry");
+    expect(p7_menu_index_of(CMD_VOLUME_MUTE) < 0, "media without audio has a mute entry");
+    expect(p7_menu_index_of(CMD_RENAME_CONFIRM) < 0,
            "the rename popup's buttons are on the context menu");
-    expect(menu_index_of(CMD_RENAME_CANCEL)  < 0,
+    expect(p7_menu_index_of(CMD_RENAME_CANCEL)  < 0,
            "the rename popup's buttons are on the context menu");
 
     /* Animated media with an audio track: play/pause and the three volume entries. */
@@ -624,20 +624,20 @@ static void t7_11_menu_items(void)
            "with animation and audio the menu has %d entries, expected %d",
            items, bound + 2 + 1 + 3);
 
-    expect(menu_index_of(CMD_PLAY_PAUSE)    >= 0, "animated media has no Play/pause entry");
-    expect(menu_index_of(CMD_VOLUME_UP)     >= 0, "media with audio has no Volume up entry");
-    expect(menu_index_of(CMD_VOLUME_DOWN)   >= 0, "media with audio has no Volume down entry");
-    expect(menu_index_of(CMD_VOLUME_MUTE)   >= 0, "media with audio has no mute entry");
+    expect(p7_menu_index_of(CMD_PLAY_PAUSE)    >= 0, "animated media has no Play/pause entry");
+    expect(p7_menu_index_of(CMD_VOLUME_UP)     >= 0, "media with audio has no Volume up entry");
+    expect(p7_menu_index_of(CMD_VOLUME_DOWN)   >= 0, "media with audio has no Volume down entry");
+    expect(p7_menu_index_of(CMD_VOLUME_MUTE)   >= 0, "media with audio has no mute entry");
 
     /* Each bound command is reachable through the menu. */
     for (int cmd = 1; cmd < CMD_COUNT; ++cmd) {
         if (!c->bindings[cmd]) continue;
-        expect(menu_index_of(cmd) >= 0,
+        expect(p7_menu_index_of(cmd) >= 0,
                "the menu has no entry for command %d (bound to key code %d)",
                cmd, c->bindings[cmd]);
     }
 
-    int open_at = menu_index_of(CMD_OPEN_EXTERNALLY);
+    int open_at = p7_menu_index_of(CMD_OPEN_EXTERNALLY);
     expect(open_at >= 0, "the menu offers no \"Open in default program\" entry");
     expect(strcmp(ui_menu_item_text(open_at), "Open in default program") == 0,
            "that entry reads \"%s\"", ui_menu_item_text(open_at));
@@ -647,7 +647,7 @@ static void t7_11_menu_items(void)
         expect(ui_menu_item_text(i)[0] != 0, "menu item %d has no text", i);
         int cmd = ui_menu_item_command(i);
         expect(cmd != CMD_NONE, "menu item %d carries no command", i);
-        expect(menu_index_of(cmd) == i, "command %d is on the menu twice", cmd);
+        expect(p7_menu_index_of(cmd) == i, "command %d is on the menu twice", cmd);
     }
 
     ui_bar_media_animated(0);
@@ -766,9 +766,9 @@ static void t7_27_menu_volume_actions(void)
     ui_bar_media_has_audio(1);
     ui_invalidate();
 
-    int up   = menu_index_of(CMD_VOLUME_UP);
-    int down = menu_index_of(CMD_VOLUME_DOWN);
-    int mute = menu_index_of(CMD_VOLUME_MUTE);
+    int up   = p7_menu_index_of(CMD_VOLUME_UP);
+    int down = p7_menu_index_of(CMD_VOLUME_DOWN);
+    int mute = p7_menu_index_of(CMD_VOLUME_MUTE);
     expect(up >= 0 && down >= 0 && mute >= 0, "the menu is missing a volume entry");
 
     int before = input_command_exec_count(CMD_VOLUME_UP);
@@ -826,5 +826,7 @@ void register_phase7_tests(void)
     register_phase7_input_tests();
 
     test_register("T7.27", "the menu's volume entries step and mute the volume", t7_27_menu_volume_actions);
+
+    register_phase7_icon_tests();
 }
 

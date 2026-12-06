@@ -1,0 +1,639 @@
+#include "../definc.h"
+//
+
+#include "test_core.h"
+#include "fixtures.h"
+#include "test_phase7.h"
+
+#include "../window.h"
+#include "../render.h"
+#include "../media.h"
+#include "../vieworder.h"
+#include "../ui_bar.h"
+#include "../ui_menu.h"
+#include "../icons.h"
+#include "../input.h"
+#include "../config.h"
+#include "../util.h"
+#include "../stubs.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+/* --------------------------------------------------------------------------
+   Phase 7, the command glyphs: the icon resources embedded in the executable,
+   how big a glyph a box allows, how the glyph is blended into the pixels
+   underneath it, and how buttons and menu entries show it.
+
+   Glyph pixels are checked against `icon_mask()` - the coverage the drawing
+   code reads - so the assertions follow the resource itself.
+   -------------------------------------------------------------------------- */
+
+/* Luminance distance from the surface below that counts as ink. */
+#define INK_LUM_DISTANCE 40
+
+typedef struct Surface {
+    HDC             dc;
+    HBITMAP         dib;
+    unsigned char*  bits;   /* top-down B,G,R,A */
+    int w, h;
+} Surface;
+
+static int lum(int r, int g, int b)
+{
+    return (r * 299 + g * 587 + b * 114) / 1000;
+}
+
+static int rgba_pixel(const unsigned char* rgba, int w, int x, int y,
+                      int* r, int* g, int* b)
+{
+    if (!rgba || x < 0 || y < 0) return 0;
+    const unsigned char* p = rgba + ((size_t)y * (size_t)w + (size_t)x) * 4;
+    *r = p[0]; *g = p[1]; *b = p[2];
+    return 1;
+}
+
+static void surface_pixel(const Surface* s, int x, int y, int* r, int* g, int* b)
+{
+    const unsigned char* p = s->bits + ((size_t)y * (size_t)s->w + (size_t)x) * 4;
+    *r = p[2]; *g = p[1]; *b = p[0];
+}
+
+static void surface_fill(Surface* s, int r, int g, int b)
+{
+    for (int i = 0; i < s->w * s->h; ++i) {
+        s->bits[i * 4 + 0] = (unsigned char)b;
+        s->bits[i * 4 + 1] = (unsigned char)g;
+        s->bits[i * 4 + 2] = (unsigned char)r;
+        s->bits[i * 4 + 3] = 255;
+    }
+}
+
+static int surface_open(int w, int h, int r, int g, int b, Surface* s)
+{
+    BITMAPINFO bmi;
+    memset(&bmi, 0, sizeof(bmi));
+    bmi.bmiHeader.biSize        = sizeof(BITMAPINFOHEADER);
+    bmi.bmiHeader.biWidth       = w;
+    bmi.bmiHeader.biHeight      = -h;
+    bmi.bmiHeader.biPlanes      = 1;
+    bmi.bmiHeader.biBitCount    = 32;
+    bmi.bmiHeader.biCompression = BI_RGB;
+
+    void* bits = NULL;
+    s->dib = CreateDIBSection(NULL, &bmi, DIB_RGB_COLORS, &bits, NULL, 0);
+    if (!s->dib || !bits) { if (s->dib) DeleteObject(s->dib); return 0; }
+
+    s->dc   = CreateCompatibleDC(NULL);
+    SelectObject(s->dc, s->dib);
+    s->bits = (unsigned char*)bits;
+    s->w    = w;
+    s->h    = h;
+    surface_fill(s, r, g, b);
+    return 1;
+}
+
+static void surface_close(Surface* s)
+{
+    if (s->dc)  { SelectObject(s->dc, NULL); DeleteDC(s->dc); }
+    if (s->dib) DeleteObject(s->dib);
+    s->dc = NULL; s->dib = NULL; s->bits = NULL;
+}
+
+/* Cell of a `size` x `size` mask holding the largest coverage. */
+static int mask_max_cell(const unsigned char* mask, int size)
+{
+    int best = 0, at = 0;
+    for (int i = 0; i < size * size; ++i)
+        if (mask[i] > best) { best = mask[i]; at = i; }
+    return at;
+}
+
+/* Command behind a control-bar slot. */
+static Command bar_slot_command(const char* id)
+{
+    if      (!strcmp(id, "prev"))       return CMD_PREV;
+    else if (!strcmp(id, "next"))       return CMD_NEXT;
+    else if (!strcmp(id, "fullscreen")) return CMD_TOGGLE_FULLSCREEN;
+    else if (!strcmp(id, "playpause"))  return CMD_PLAY_PAUSE;
+    else if (!strcmp(id, "zoomfit"))    return CMD_ZOOM_CYCLE;
+    else if (!strcmp(id, "zoomin"))     return CMD_ZOOM_IN;
+    else if (!strcmp(id, "zoomout"))    return CMD_ZOOM_OUT;
+    return CMD_NONE;
+}
+
+/* Ink inside a glyph box: cells whose luminance stands away from the face.
+   Reports the ink's bounding box and its centre of mass. */
+static int ink_extent(const unsigned char* rgba, int w, int gx, int gy, int gs,
+                      int face_lum, int* x0, int* y0, int* x1, int* y1, int* cx, int* cy)
+{
+    int n = 0, sx = 0, sy = 0;
+    *x0 = gs; *y0 = gs; *x1 = -1; *y1 = -1;
+    for (int y = 0; y < gs; ++y) {
+        for (int x = 0; x < gs; ++x) {
+            int r, g, b;
+            rgba_pixel(rgba, w, gx + x, gy + y, &r, &g, &b);
+            int d = lum(r, g, b) - face_lum;
+            if (d < 0) d = -d;
+            if (d >= INK_LUM_DISTANCE) {
+                ++n; sx += x; sy += y;
+                if (x < *x0) *x0 = x; if (x > *x1) *x1 = x;
+                if (y < *y0) *y0 = y; if (y > *y1) *y1 = y;
+            }
+        }
+    }
+    if (n) { *cx = sx / n; *cy = sy / n; }
+    return n;
+}
+
+/* Bounding box of the covered cells of a mask. */
+static void mask_bbox(const unsigned char* mask, int size, int* x0, int* y0, int* x1, int* y1)
+{
+    *x0 = size; *y0 = size; *x1 = -1; *y1 = -1;
+    for (int y = 0; y < size; ++y)
+        for (int x = 0; x < size; ++x)
+            if (mask[(size_t)y * size + x]) {
+                if (x < *x0) *x0 = x; if (x > *x1) *x1 = x;
+                if (y < *y0) *y0 = y; if (y > *y1) *y1 = y;
+            }
+}
+
+/* --------------------------------------------------------------- T7.28 */
+
+/* Commands with a control carry an embedded glyph; commands belonging to a
+   dialog that is not on screen carry none. A glyph never touches the edge of
+   its box, and its coverage stays the same fraction of the box from 16 px to
+   96 px. */
+static void t7_28_embedded_glyphs(void)
+{
+    static unsigned char a[96 * 96], b[96 * 96];
+
+    int items = ui_menu_item_count();
+    expect(items > 0, "the context menu has no entries");
+    for (int i = 0; i < items; ++i) {
+        int cmd = ui_menu_item_command(i);
+        expect(icon_mask((Command)cmd, 32, a),
+               "the menu entry \"%s\" has no glyph", ui_menu_item_text(i));
+    }
+
+    static const Command no_glyph[] = { CMD_NONE, CMD_RENAME_CONFIRM,
+                                        CMD_RENAME_CANCEL, CMD_SETTINGS_CLOSE };
+    for (size_t i = 0; i < sizeof(no_glyph) / sizeof(no_glyph[0]); ++i)
+        expect(!icon_mask(no_glyph[i], 32, a),
+               "command %d has a glyph without having a control", (int)no_glyph[i]);
+
+    int with_glyph[CMD_COUNT], n = 0;
+    for (int cmd = 1; cmd < CMD_COUNT; ++cmd) {
+        if (!icon_mask((Command)cmd, 32, a)) continue;
+        with_glyph[n++] = (Command)cmd;
+
+        int covered = 0;
+        for (int y = 0; y < 32; ++y)
+            for (int x = 0; x < 32; ++x)
+                if (a[(size_t)y * 32 + x]) ++covered;
+        expect(covered * 20 > 32 * 32 && covered * 20 < 19 * 32 * 32,
+               "the glyph of command %d fills %d of 1024 cells at 32 px", cmd, covered);
+
+        long long f16 = 0, f96 = 0;
+        icon_mask((Command)cmd, 16, a);
+        for (int i = 0; i < 16 * 16; ++i) f16 += a[i];
+        icon_mask((Command)cmd, 96, b);
+        for (int i = 0; i < 96 * 96; ++i) f96 += b[i];
+        /* Average coverage per cell: f16/256 against f96/9216. */
+        long long diff = f16 * 36 - f96;
+        if (diff < 0) diff = -diff;
+        expect(diff <= 6 * 9216,
+               "command %d averages %lld/256 coverage at 16 px and %lld/9216 at 96 px",
+               cmd, f16, f96);
+    }
+
+    expect(n > 15, "only %d commands have a glyph", n);
+
+    /* No two commands share a glyph. */
+    for (int i = 0; i < n; ++i) {
+        icon_mask(with_glyph[i], 24, a);
+        for (int j = i + 1; j < n; ++j) {
+            icon_mask(with_glyph[j], 24, b);
+            int same = 1;
+            for (int k = 0; k < 24 * 24; ++k) if (a[k] != b[k]) { same = 0; break; }
+            expect(!same, "commands %d and %d are drawn with the same glyph",
+                   (int)with_glyph[i], (int)with_glyph[j]);
+        }
+    }
+}
+
+/* --------------------------------------------------------------- T7.29 */
+
+/* A glyph is the largest square that fits its box minus the margin on each
+   side, scaled with the DPI; nothing is drawn when no square is left. */
+static void t7_29_glyph_size_rules(void)
+{
+    expect(icon_square_size(36, 24, 2, 96)  == 20, "a 36x24 box at 100 DPI holds a %d px glyph",
+           icon_square_size(36, 24, 2, 96));
+    expect(icon_square_size(24, 36, 2, 96)  == 20, "the shorter side sets the glyph size");
+    expect(icon_square_size(40, 40, 0, 96)  == 40, "with no margin the glyph fills the box");
+    expect(icon_square_size(6,  6,  2, 96)  == 2,  "a 6 px box with 2 px margin holds %d px",
+           icon_square_size(6, 6, 2, 96));
+    expect(icon_square_size(4,  4,  2, 96)  == 0,  "a 4 px box with 2 px margin holds no glyph");
+    expect(icon_square_size(0, 10,  2, 96)  == 0,  "an empty box holds no glyph");
+    expect(icon_square_size(20, 20, 10, 96) == 0,  "a margin as wide as the box leaves nothing");
+    expect(icon_square_size(72, 48, 2, 192) == 40, "a 48 px box at 200 DPI holds a %d px glyph",
+           icon_square_size(72, 48, 2, 192));
+    expect(icon_square_size(7,  7,  2, 150) == 1,  "a 7 px box with 2 logical margin px holds %d px",
+           icon_square_size(7, 7, 2, 150));
+
+    static unsigned char mask[128 * 128];
+    expect(icon_mask(CMD_PREV, 1, mask),   "a glyph is unavailable at 1 px");
+    expect(icon_mask(CMD_PREV, 20, mask),  "a glyph is unavailable at 20 px");
+    expect(icon_mask(CMD_PREV, 128, mask), "a request bigger than the images draws a glyph");
+    expect(!icon_mask(CMD_PREV, 0, mask),  "size 0 returns a glyph");
+}
+
+/* --------------------------------------------------------------- T7.30 */
+
+/* icon_draw() blends the glyph into whatever is already on the target: each
+   cell is the pixel beneath it moved toward the ink by its coverage. */
+static void t7_30_blending_is_exact(void)
+{
+    const int S = 32, X = 8, Y = 8;
+    Surface s;
+    if (!surface_open(48, 48, 70, 130, 190, &s)) {
+        expect(0, "the test surface could not be created");
+        return;
+    }
+
+    unsigned char mask[32 * 32];
+    expect(icon_mask(CMD_ZOOM_IN, S, mask), "no glyph for the zoom-in command at 32 px");
+    expect(icon_draw(s.dc, CMD_ZOOM_IN, X, Y, S, 255, 0, 0), "icon_draw failed");
+
+    int full = 0, partial = 0;
+    for (int y = 0; y < S; ++y) {
+        for (int x = 0; x < S; ++x) {
+            int a = mask[(size_t)y * S + x];
+            int r, g, b;
+            surface_pixel(&s, X + x, Y + y, &r, &g, &b);
+            int er = (70 * (255 - a) + 255 * a) / 255;
+            int eg = (130 * (255 - a) +   0 * a) / 255;
+            int eb = (190 * (255 - a) +   0 * a) / 255;
+            expect(r == er && g == eg && b == eb,
+                   "cell (%d,%d) with coverage %d is (%d,%d,%d), expected (%d,%d,%d)",
+                   x, y, a, r, g, b, er, eg, eb);
+            if (a == 255) ++full;
+            else if (a > 0) ++partial;
+        }
+    }
+    expect(full > 0, "the zoom-in glyph has no fully covered cell at 32 px");
+    expect(partial > 0, "the zoom-in glyph has no anti-aliased cell at 32 px");
+
+    /* Pixels outside the glyph box keep their colour. */
+    for (int y = 0; y < 48; ++y) {
+        for (int x = 0; x < 48; ++x) {
+            if (x >= X && x < X + S && y >= Y && y < Y + S) continue;
+            int r, g, b;
+            surface_pixel(&s, x, y, &r, &g, &b);
+            expect(r == 70 && g == 130 && b == 190,
+                   "pixel (%d,%d) outside the glyph became (%d,%d,%d)", x, y, r, g, b);
+        }
+    }
+
+    /* A command without a glyph draws nothing. */
+    surface_fill(&s, 70, 130, 190);
+    expect(!icon_draw(s.dc, CMD_SETTINGS_CLOSE, X, Y, S, 0, 0, 0),
+           "icon_draw drew something for a command without a glyph");
+    int changed = 0;
+    for (int i = 0; i < 48 * 48; ++i)
+        if (s.bits[i * 4] != 190 || s.bits[i * 4 + 1] != 130 || s.bits[i * 4 + 2] != 70)
+            ++changed;
+    expect(changed == 0, "drawing a glyph-less command changed %d pixels", changed);
+
+    surface_close(&s);
+}
+
+/* --------------------------------------------------------------- T7.31 */
+
+/* icon_draw_contrast() picks the ink from the surface the glyph sits on: the
+   configured UI colour when it reads against that surface, the opposite
+   extreme when it is too close to it. */
+static void t7_31_contrast_ink(void)
+{
+    const int S = 32;
+    Surface s;
+    if (!surface_open(S, S, 0, 0, 0, &s)) {
+        expect(0, "the test surface could not be created");
+        return;
+    }
+
+    unsigned char mask[32 * 32];
+    expect(icon_mask(CMD_ZOOM_IN, S, mask), "no glyph for the zoom-in command at 32 px");
+    int cell = mask_max_cell(mask, S);
+    int cov  = mask[cell];
+    int fx = cell % S, fy = cell / S;
+
+    /* The check compares the fully-covered cell with the ink blended into the
+       face, so it pins the ink down wherever coverage is at its maximum. */
+    struct { int fr, fg, fb, ir, ig, ib; } cases[] = {
+        { 230, 230, 230,   10,  10,  10 },   /* light face  -> display background */
+        {  20,  20,  20,  250, 250, 250 },   /* dark face   -> text colour         */
+        { 230, 230, 230,  200, 200, 200 },   /* too close   -> black              */
+        { 100, 100, 100,   60,  60,  60 },   /* too close   -> white              */
+    };
+    static const int expected_ink[4][3] = {
+        {  10,  10,  10 }, { 250, 250, 250 }, { 0, 0, 0 }, { 255, 255, 255 }
+    };
+
+    for (int i = 0; i < 4; ++i) {
+        config_set_colour("display-background", cases[i].ir, cases[i].ig, cases[i].ib);
+        config_set_colour("text-color",         cases[i].ir, cases[i].ig, cases[i].ib);
+        surface_fill(&s, cases[i].fr, cases[i].fg, cases[i].fb);
+
+        expect(icon_draw_contrast(s.dc, CMD_ZOOM_IN, 0, 0, S), "icon_draw_contrast failed");
+
+        int ir = expected_ink[i][0], ig = expected_ink[i][1], ib = expected_ink[i][2];
+        int er = (cases[i].fr * (255 - cov) + ir * cov) / 255;
+        int eg = (cases[i].fg * (255 - cov) + ig * cov) / 255;
+        int eb = (cases[i].fb * (255 - cov) + ib * cov) / 255;
+
+        int r, g, b;
+        surface_pixel(&s, fx, fy, &r, &g, &b);
+        expect(r == er && g == eg && b == eb,
+               "glyph ink on a (%d,%d,%d) face is (%d,%d,%d), expected (%d,%d,%d)",
+               cases[i].fr, cases[i].fg, cases[i].fb, r, g, b, er, eg, eb);
+    }
+
+    config_reset();
+    surface_close(&s);
+}
+
+/* --------------------------------------------------------------- T7.32 */
+
+/* Every control-bar button paints the glyph of the command it carries: the ink
+   covers the cells the glyph fills, inside the box the layout gives it. */
+static void t7_32_bar_button_glyphs(void)
+{
+    static const char* ids[] = { "prev", "next", "fullscreen", "zoomfit", "zoomin", "zoomout" };
+    window_set_fullscreen(0);
+    p7_bar_always();
+    Frame* f = p7_open_media("media100x50.ppm", 1200, 600);
+
+    unsigned char mask[64 * 64];
+
+    for (size_t i = 0; i < sizeof(ids) / sizeof(ids[0]); ++i) {
+        const char* id = ids[i];
+        unsigned char* rgba = NULL;
+        int w = 0, h = 0;
+        expect(ui_bar_render_control(id, &rgba, &w, &h), "the \"%s\" button cannot be rendered", id);
+        if (!rgba) continue;
+
+        int gx, gy, gs;
+        expect(ui_bar_control_glyph(id, &gx, &gy, &gs), "the \"%s\" button has no glyph box", id);
+        if (gs <= 0) { free(rgba); continue; }
+
+        expect(gs == icon_square_size(w, h, 2, window_dpi()),
+               "the \"%s\" glyph is %d px in a %dx%d box", id, gs, w, h);
+        expect(gx == (w - gs) / 2 && gy == (h - gs) / 2,
+               "the \"%s\" glyph is not centred in its %dx%d button", id, gx, gy, w, h);
+
+        Command cmd = bar_slot_command(id);
+        expect(icon_mask(cmd, gs, mask), "no glyph is available for the \"%s\" button at %d px", id, gs);
+
+        int fr, fg, fb;
+        rgba_pixel(rgba, w, gx, gy, &fr, &fg, &fb);
+        int face = lum(fr, fg, fb);
+
+        /* Cells the glyph leaves empty keep the button's face. */
+        int stray = 0;
+        for (int y = 0; y < gs; ++y) {
+            for (int x = 0; x < gs; ++x) {
+                if (mask[(size_t)y * gs + x]) continue;
+                int r, g, b;
+                rgba_pixel(rgba, w, gx + x, gy + y, &r, &g, &b);
+                int d = lum(r, g, b) - face;
+                if (d < 0) d = -d;
+                if (d >= INK_LUM_DISTANCE) ++stray;
+            }
+        }
+        expect(stray == 0, "the \"%s\" button has %d ink cells where its glyph is empty", id, stray);
+
+        int mx0, my0, mx1, my1, ix0, iy0, ix1, iy1, cx, cy;
+        mask_bbox(mask, gs, &mx0, &my0, &mx1, &my1);
+        int ink = ink_extent(rgba, w, gx, gy, gs, face, &ix0, &iy0, &ix1, &iy1, &cx, &cy);
+        expect(ink > 0, "the \"%s\" button paints no glyph", id);
+        expect(ix0 >= mx0 - 2 && ix1 <= mx1 + 2 && iy0 >= my0 - 2 && iy1 <= my1 + 2,
+               "the \"%s\" glyph is inked from (%d,%d) to (%d,%d), its mask covers (%d,%d) to (%d,%d)",
+               id, ix0, iy0, ix1, iy1, mx0, my0, mx1, my1);
+
+        free(rgba);
+    }
+
+    test_close_scene(f);
+}
+
+/* --------------------------------------------------------------- T7.33 */
+
+/* A disabled button is painted in the system's disabled state and still shows
+   its glyph in ink that reads against that face. */
+static void t7_33_disabled_button_keeps_its_glyph(void)
+{
+    window_set_fullscreen(0);
+    p7_bar_always();
+    Frame* f = p7_open_media("seed8.png", 1200, 600);
+
+    char* path1 = fixture_path("seed8.png");
+    char* path2 = fixture_path("seed16.png");
+    const char* order[2] = { path1, path2 };
+    vo_seed(order, 2, path1);
+    ui_invalidate();
+
+    unsigned char* on = NULL; int w1 = 0, h1 = 0;
+    expect(ui_bar_render_control("prev", &on, &w1, &h1), "the enabled Prev button cannot be rendered");
+    expect(ui_bar_control_enabled("prev") == 1, "Prev is disabled although looping is on");
+
+    config_set("loop-vieworder", "false");
+    vo_set_index(0);
+    ui_invalidate();
+
+    unsigned char* off = NULL; int w2 = 0, h2 = 0;
+    expect(ui_bar_render_control("prev", &off, &w2, &h2), "the disabled Prev button cannot be rendered");
+    expect(ui_bar_control_enabled("prev") == 0, "Prev is enabled at the first item with looping off");
+
+    int gx, gy, gs;
+    expect(ui_bar_control_glyph("prev", &gx, &gy, &gs), "the disabled Prev button has no glyph box");
+
+    int r, g, b;
+    rgba_pixel(on,  w1, gx, gy, &r, &g, &b);
+    int face_on = lum(r, g, b);
+    rgba_pixel(off, w2, gx, gy, &r, &g, &b);
+    int face_off = lum(r, g, b);
+    expect(face_on != face_off,
+          "the disabled button is painted with the face of the enabled one (%d)", face_on);
+
+    int ix0, iy0, ix1, iy1, cx, cy;
+    int ink = ink_extent(off, w2, gx, gy, gs, face_off, &ix0, &iy0, &ix1, &iy1, &cx, &cy);
+    expect(ink > 0, "the disabled Prev button shows no glyph");
+
+    free(on);
+    free(off);
+    free(path1);
+    free(path2);
+    test_close_scene(f);
+}
+
+/* --------------------------------------------------------------- T7.34 */
+
+/* A menu entry is measured and drawn around its glyph: the glyph sits in the
+   left margin, the label starts after it, and the measured size is the drawn
+   size. */
+static void t7_34_menu_entries(void)
+{
+    int dpi   = (int)window_dpi();
+    int items = ui_menu_item_count();
+    expect(items > 0, "the context menu is empty");
+
+    int widest = 0, widest_cmd = CMD_NONE, narrowest = 0, narrowest_cmd = CMD_NONE;
+
+    for (int i = 0; i < items; ++i) {
+        int cmd = ui_menu_item_command(i);
+
+        int gx, gy, gs;
+        expect(ui_menu_item_glyph(i, &gx, &gy, &gs), "menu entry %d has no glyph", i);
+        expect(gs == dpi_scale(20, dpi), "entry %d's glyph is %d px, expected %d",
+               i, gs, dpi_scale(20, dpi));
+        expect(gx == dpi_scale(8, dpi), "the glyph of entry %d is not in the left margin", i);
+
+        MEASUREITEMSTRUCT mis;
+        memset(&mis, 0, sizeof(mis));
+        mis.CtlType = ODT_MENU;
+        mis.itemID  = (UINT)(MENU_COMMAND_BASE + cmd);
+        ui_menu_measure_item(&mis);
+
+        unsigned char* rgba = NULL; int w = 0, h = 0;
+        expect(ui_menu_render_item(i, &rgba, &w, &h), "menu entry %d cannot be rendered", i);
+        expect((int)mis.itemWidth == w && (int)mis.itemHeight == h,
+               "entry %d is measured %dx%d and drawn %dx%d", i,
+               (int)mis.itemWidth, (int)mis.itemHeight, w, h);
+
+        expect(h == gs + 2 * dpi_scale(4, dpi), "entry %d is %d px tall, glyph plus padding", i, h);
+        expect(gy == (h - gs) / 2, "the glyph of entry %d is not vertically centred", i);
+        expect(w >= gx + gs + dpi_scale(8, dpi), "entry %d (%d px) leaves no room for its label", i, w);
+
+        unsigned char mask[64 * 64];
+        expect(icon_mask((Command)cmd, gs, mask), "no glyph is available for menu entry %d at %d px", i, gs);
+
+        int br, bg, bb;
+        rgba_pixel(rgba, w, 0, 0, &br, &bg, &bb);
+
+        int ink = 0, mismatch = 0;
+        for (int y = 0; y < gs; ++y) {
+            for (int x = 0; x < gs; ++x) {
+                int r, g, b;
+                rgba_pixel(rgba, w, gx + x, gy + y, &r, &g, &b);
+                if (!mask[(size_t)y * gs + x]) {
+                    if (r != br || g != bg || b != bb) ++mismatch;
+                } else if (r != br || g != bg || b != bb) {
+                    ++ink;
+                }
+            }
+        }
+        expect(mismatch == 0, "menu entry %d inks %d cells its glyph leaves empty", i, mismatch);
+        expect(ink > 0, "menu entry %d shows no glyph", i);
+
+        int label = 0;
+        for (int y = 0; y < h && !label; ++y)
+            for (int x = gx + gs; x < w; ++x) {
+                int r, g, b;
+                rgba_pixel(rgba, w, x, y, &r, &g, &b);
+                if (r != br || g != bg || b != bb) { label = 1; break; }
+            }
+        expect(label, "menu entry %d (\"%s\") paints no label", i, ui_menu_item_text(i));
+
+        if (widest == 0 || w > widest)      { widest = w; widest_cmd = cmd; }
+        if (narrowest == 0 || w < narrowest){ narrowest = w; narrowest_cmd = cmd; }
+        free(rgba);
+    }
+
+    expect(widest > narrowest, "every menu entry is %d px wide", widest);
+    expect(strlen(ui_menu_item_text(p7_menu_index_of(widest_cmd))) >
+           strlen(ui_menu_item_text(p7_menu_index_of(narrowest_cmd))),
+           "the widest entry (%d px) has a shorter label than the narrowest one (%d px)",
+           widest, narrowest);
+}
+
+/* --------------------------------------------------------------- T7.35 */
+
+/* The label of a menu entry is set in the configured UI font: a larger
+   ui-font-size makes the entry wider, the glyph size stays the same. */
+static void t7_35_menu_font_size(void)
+{
+    int index = p7_menu_index_of(CMD_SHOW_IN_EXPLORER);
+    expect(index >= 0, "the menu has no \"Show in Explorer\" entry");
+
+    MEASUREITEMSTRUCT mis;
+    int narrow_px = 0, wide_px = 0, gs_narrow = 0, gs_wide = 0;
+
+    config_set("ui-font-size", "10");
+    memset(&mis, 0, sizeof(mis));
+    mis.CtlType = ODT_MENU;
+    mis.itemID  = (UINT)(MENU_COMMAND_BASE + CMD_SHOW_IN_EXPLORER);
+    ui_menu_measure_item(&mis);
+    narrow_px = (int)mis.itemWidth;
+    expect(ui_menu_item_glyph(index, NULL, NULL, &gs_narrow), "the entry has no glyph");
+
+    config_set("ui-font-size", "28");
+    memset(&mis, 0, sizeof(mis));
+    mis.CtlType = ODT_MENU;
+    mis.itemID  = (UINT)(MENU_COMMAND_BASE + CMD_SHOW_IN_EXPLORER);
+    ui_menu_measure_item(&mis);
+    wide_px = (int)mis.itemWidth;
+    ui_menu_item_glyph(index, NULL, NULL, &gs_wide);
+
+    expect(wide_px > narrow_px, "ui-font-size 28 gives a %d px entry, ui-font-size 10 gives %d px",
+           wide_px, narrow_px);
+    expect(gs_narrow == gs_wide && gs_wide > 0,
+          "the glyph changed size with the font: %d -> %d", gs_narrow, gs_wide);
+
+    config_reset();
+}
+
+/* --------------------------------------------------------------- T7.36 */
+
+/* Glyph drawing reuses one scratch surface: rendering every button and menu
+   entry over and over creates no GDI objects that stay behind. */
+static void t7_36_glyph_drawing_leaks_nothing(void)
+{
+    static const char* ids[] = { "prev", "next", "fullscreen", "zoomfit", "zoomin", "zoomout" };
+    window_set_fullscreen(0);
+    p7_bar_always();
+    Frame* f = p7_open_media("media100x50.ppm", 1200, 600);
+    int items = ui_menu_item_count();
+
+    size_t before = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
+    for (int pass = 0; pass < 5; ++pass) {
+        for (size_t i = 0; i < sizeof(ids) / sizeof(ids[0]); ++i) {
+            unsigned char* rgba = NULL; int w = 0, h = 0;
+            if (ui_bar_render_control(ids[i], &rgba, &w, &h)) free(rgba);
+        }
+        for (int i = 0; i < items; ++i) {
+            unsigned char* rgba = NULL; int w = 0, h = 0;
+            if (ui_menu_render_item(i, &rgba, &w, &h)) free(rgba);
+        }
+        unsigned char mask[96 * 96];
+        for (int cmd = 1; cmd < CMD_COUNT; ++cmd) icon_mask((Command)cmd, 96, mask);
+    }
+    size_t after = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
+
+    expect(after <= before, "drawing glyphs left %zu GDI objects behind", after - before);
+    test_close_scene(f);
+}
+
+void register_phase7_icon_tests(void)
+{
+    test_register("T7.28", "every command with a control carries an embedded glyph", t7_28_embedded_glyphs);
+    test_register("T7.29", "the glyph size comes from box, margin and DPI",          t7_29_glyph_size_rules);
+    test_register("T7.30", "a glyph is alpha-blended into the pixels below it",      t7_30_blending_is_exact);
+    test_register("T7.31", "the glyph ink contrasts with the surface it is drawn on",t7_31_contrast_ink);
+    test_register("T7.32", "control-bar buttons paint their command's glyph",        t7_32_bar_button_glyphs);
+    test_register("T7.33", "a disabled button keeps its glyph on its own face",      t7_33_disabled_button_keeps_its_glyph);
+    test_register("T7.34", "menu entries are measured and drawn around the glyph",   t7_34_menu_entries);
+    test_register("T7.35", "a menu entry's width follows ui-font-size",              t7_35_menu_font_size);
+    test_register("T7.36", "drawing glyphs leaves no GDI objects behind",            t7_36_glyph_drawing_leaks_nothing);
+}

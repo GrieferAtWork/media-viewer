@@ -74,7 +74,7 @@ typedef struct Config {
     int button_w;
     int button_h;
     int font_size;                    /* status / text-view font            */
-    int ui_font_size;                 /* control-bar button font            */
+    int ui_font_size;                 /* context-menu text font             */
     char* font_name;                  /* heap allocated, never fixed size   */
     char* ui_font_name;
 

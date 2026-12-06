@@ -10,17 +10,21 @@
    ui_bar.c - the control bar: real GDI child windows laid out inside a band
    at the bottom of the client area.
 
-   | control      | class      | id          | shown when                    |
-   |--------------|------------|-------------|-------------------------------|
-   | Prev / Next  | BUTTON     | prev/next   | the bar is visible            |
-   | Fullscreen   | BUTTON     | fullscreen  | the bar is visible            |
-   | Play/Pause   | BUTTON     | playpause   | the media animates            |
-   | Seek         | SCROLLBAR  | seek        | the media animates            |
-   | Fit/Fill/100 | BUTTON     | zoomfit     | the media is not pure text    |
-   | + / -        | BUTTON     | zoomin/out  | the media is not pure text    |
-   | Volume       | SCROLLBAR  | volume      | the media has an audio track  |
+   | control     | class      | id          | shown when                    |
+   |-------------|------------|-------------|-------------------------------|
+   | Prev / Next | BUTTON     | prev/next   | the bar is visible            |
+   | Fullscreen  | BUTTON     | fullscreen  | the bar is visible            |
+   | Play/Pause  | BUTTON     | playpause   | the media animates            |
+   | Seek        | SCROLLBAR  | seek        | the media animates            |
+   | Zoom cycle  | BUTTON     | zoomfit     | the media is not pure text    |
+   | Zoom in/out | BUTTON     | zoomin/out  | the media is not pure text    |
+   | Volume      | SCROLLBAR  | volume      | the media has an audio track  |
 
-   Visibility is decided by three inputs:
+   Buttons are BS_OWNERDRAW: Windows owns the control, while the frame and the
+    glyph of the command it carries are painted here. The window text of a
+    button is its accessible name, never painted text.
+
+    Visibility is decided by three inputs:
       - config "control-bar-visibility": never / video+animation / always
       - the current media: with "video+animation" the bar is shown only for
         animated media (video, gif, apng); still images and text hide it.
@@ -94,6 +98,18 @@ int  ui_bar_control_enabled(const char* id);/* 1 when clicking it does something
 /* Where the last layout put the control, in client coordinates: 0 when the
    control is not part of the band right now. */
 int  ui_bar_control_geometry(const char* id, int* x, int* y, int* w, int* h);
+
+/* WM_DRAWITEM for one of the bar's buttons. */
+void ui_bar_draw_item(const DRAWITEMSTRUCT* dis);
+
+/* Where the glyph of a shown control sits inside its own box (device px,
+   relative to the control's top-left): 0 when it has no glyph. */
+int  ui_bar_control_glyph(const char* id, int* gx, int* gy, int* gs);
+
+/* Paint a control into a heap-allocated RGBA buffer (w*h*4 bytes) using the
+   same code WM_DRAWITEM runs - a control the window never showed can still be
+   inspected pixel by pixel. Returns 0 when the control is not part of the band. */
+int  ui_bar_render_control(const char* id, unsigned char** rgba, int* w, int* h);
 
 void ui_bar_shutdown(void);                 /* release GDI objects              */
 

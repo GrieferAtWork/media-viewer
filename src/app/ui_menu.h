@@ -33,8 +33,21 @@ void ui_menu_show(int x, int y);
 
 /* Inspecting the menu without showing it. */
 int         ui_menu_item_count(void);
-const char* ui_menu_item_text(int index);   /* owned by this module */
-int         ui_menu_item_command(int index); /* Command value, or CMD_NONE */
+const char* ui_menu_item_text(int index);    /* the entry's label, owned here */
+int         ui_menu_item_command(int index); /* Command value, or CMD_NONE    */
+
+/* WM_MEASUREITEM / WM_DRAWITEM for the owner-drawn entries: each one shows the
+   glyph of its command followed by the command name. */
+void ui_menu_measure_item(MEASUREITEMSTRUCT* mis);
+void ui_menu_draw_item(const DRAWITEMSTRUCT* dis);
+
+/* Where the glyph of entry `index` sits inside that entry (device px, relative
+   to the entry's rectangle). */
+int ui_menu_item_glyph(int index, int* x, int* y, int* size);
+
+/* Paint entry `index` into a heap-allocated RGBA buffer (w*h*4 bytes) using the
+   drawing code above, without ever displaying the menu. */
+int ui_menu_render_item(int index, unsigned char** rgba, int* w, int* h);
 
 /* Post the WM_COMMAND menu item `index` would send, and pump it. */
 int ui_menu_invoke(int index);

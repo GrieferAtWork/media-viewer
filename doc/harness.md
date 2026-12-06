@@ -63,6 +63,8 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 | `src/app/window.c` | window, DPI, client-size forcing, fullscreen |
 | `src/app/render.c` | stage + visible off-screen DIBs, atomic commit, downsample refinement, `frame_capture` |
 | `src/app/ui_bar.c` | control bar (real GDI `BUTTON`s), visibility rules |
+| `src/app/ui_menu.c` | owner-draw right-click menu |
+| `src/app/icons.c` | command glyphs: resource lookup, masks, alpha blending (see `doc/icons.md`) |
 | `src/app/input.c` | command table + injected key/click dispatch |
 | `src/app/clock.c` | manual media clock |
 | `src/app/stubs.c` | side-effect stubs (open-externally, explorer, audio) |
@@ -76,8 +78,9 @@ Artifacts: `build\selftest\` (fixtures in `build\selftest\media\`, see
 menu command into `tools\cmd-icons\icons` (one image per size: 16, 24, 32, 48,
 64 and the 96 px master; white pixels, coverage in the alpha channel, plus the
 1-bit AND mask for mask-only readers). `src\app\res.rc` embeds them as `ICON`
-resources named `cmd-<command>`; rc compiles it into `build\app\res.res`, which
-the link step folds into the exe. The generator and the icons are regenerated
+resources named `CMD_<COMMAND>`; rc compiles it into `build\app\res.res`, which
+the link step folds into the exe. `src\app\icons.c` reads them (see
+`doc/icons.md`). The generator and the icons are regenerated
 only when they are stale.
 
 Every module that owns process-lifetime memory has a `*_shutdown()`;

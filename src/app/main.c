@@ -13,6 +13,7 @@
 #include "vieworder.h"
 #include "ui_bar.h"
 #include "ui_menu.h"
+#include "icons.h"
 #include "input.h"
 #include "config.h"
 #include "clock.h"
@@ -77,6 +78,7 @@ static void shutdown_all(void)
     window_close();
     ui_bar_shutdown();
     ui_menu_shutdown();
+    icons_shutdown();
     render_shutdown();
     input_shutdown();
     clock_shutdown();

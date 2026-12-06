@@ -7,6 +7,7 @@
 #include "config.h"
 #include "input.h"
 #include "ui_bar.h"
+#include "icons.h"
 #include "window.h"
 #include "util.h"
 #include "stubs.h"
@@ -17,7 +18,19 @@
    in the UI (volume, settings) are added when the media on screen can use them.
    Commands belonging to a dialog that is not open - the rename popup's
    Confirm/Cancel - have no label and never appear here.
+
+   Entries are MF_OWNERDRAW: each one shows the glyph of its command followed by
+   the command name. The item's id is the command (offset by MENU_COMMAND_BASE)
+   and its lpNewItem is the command too, so the drawing code never needs the
+   system's copy of the text.
    -------------------------------------------------------------------------- */
+
+/* Logical sizes of an owner-drawn menu entry. */
+#define MENU_ICON_LOGICAL      20
+#define MENU_ITEM_PAD_LOGICAL  4
+#define MENU_LEFT_LOGICAL      8
+#define MENU_GAP_LOGICAL       8
+#define MENU_RIGHT_LOGICAL     8
 
 static const wchar_t* menu_label(Command cmd)
 {
@@ -58,6 +71,55 @@ static int menu_action_possible(Command cmd)
     }
 }
 
+/* The font the entries are lettered in: config ui-font at the window's DPI. */
+static HFONT g_menu_font      = NULL;
+static int   g_menu_font_size = 0;
+
+static HFONT menu_font(void)
+{
+    int size = dpi_scale(config()->ui_font_size, window_dpi());
+    if (g_menu_font && g_menu_font_size == size) return g_menu_font;
+
+    if (g_menu_font) DeleteObject(g_menu_font);
+
+    const char* name = config()->ui_font_name ? config()->ui_font_name : "Segoe UI";
+    wchar_t* wide = wide_from_utf8(name);
+    g_menu_font = CreateFontW(-size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                              wide ? wide : L"Segoe UI");
+    free(wide);
+
+    g_menu_font_size = size;
+    return g_menu_font;
+}
+
+/* The size an entry needs: the glyph plus padding, wide enough for the label. */
+static int menu_item_size(int cmd, int* out_w, int* out_h)
+{
+    const wchar_t* text = menu_label((Command)cmd);
+    int dpi = (int)window_dpi();
+
+    int gs = dpi_scale(MENU_ICON_LOGICAL, dpi);
+    if (gs < 1) gs = 1;
+
+    int tw = 0;
+    if (text) {
+        HDC dc = CreateCompatibleDC(NULL);
+        if (dc) {
+            HFONT old = SelectObject(dc, menu_font());
+            SIZE sz;
+            if (GetTextExtentPoint32W(dc, text, (int)wcslen(text), &sz)) tw = sz.cx;
+            if (old) SelectObject(dc, old);
+            DeleteDC(dc);
+        }
+    }
+
+    *out_w = dpi_scale(MENU_LEFT_LOGICAL, dpi) + gs +
+             dpi_scale(MENU_GAP_LOGICAL, dpi) + tw +
+             dpi_scale(MENU_RIGHT_LOGICAL, dpi);
+    *out_h = gs + 2 * dpi_scale(MENU_ITEM_PAD_LOGICAL, dpi);
+    return 1;
+}
+
 HMENU ui_menu_build(void)
 {
     /* A shortcut menu, not a menu bar: TrackPopupMenu displays menus, submenus
@@ -79,7 +141,9 @@ HMENU ui_menu_build(void)
         if (!text) continue;
         if (c->bindings[cmd] == 0 && !menu_action_possible((Command)cmd)) continue;
 
-        if (!AppendMenuW(menu, MF_STRING, (UINT_PTR)(MENU_COMMAND_BASE + cmd), text)) {
+        /* MF_OWNERDRAW: lpNewItem is application data, here the command itself. */
+        if (!AppendMenuW(menu, MF_OWNERDRAW, (UINT_PTR)(MENU_COMMAND_BASE + cmd),
+                         (LPCWSTR)(UINT_PTR)cmd)) {
             char* utf8 = heap_dup_w(text);
             util_set_error("could not add the menu entry \"%s\" (error %lu)",
                            utf8, (unsigned long)GetLastError());
@@ -88,27 +152,6 @@ HMENU ui_menu_build(void)
     }
 
     return menu;
-}
-
-static char* menu_item_text(HMENU menu, int index)
-{
-    /* GetMenuStringW copies at most one character fewer than the buffer it is
-       handed, so a result of cap-1 means the text may have been cut off: only a
-       shorter one is the complete string. */
-    size_t cap = 32;
-    for (;;) {
-        wchar_t* buf = (wchar_t*)heap_alloc_zero((cap + 1) * sizeof(wchar_t));
-        if (!buf) return NULL;
-
-        int n = GetMenuStringW(menu, (UINT)index, buf, (int)cap, MF_BYPOSITION);
-        if (n < 0 || (size_t)n < cap - 1) {
-            char* utf8 = heap_dup_w(buf);
-            free(buf);
-            return utf8 ? utf8 : heap_strdup("");
-        }
-        free(buf);
-        cap *= 2;
-    }
 }
 
 int ui_menu_item_count(void)
@@ -124,12 +167,12 @@ static char* g_item_text = NULL;   /* owned here; replaced on every query */
 
 const char* ui_menu_item_text(int index)
 {
-    HMENU menu = ui_menu_build();
-    if (!menu) return "";
+    /* The entries are owner-drawn, so the label lives in this module's own
+       table rather than in the menu. */
+    const wchar_t* text = menu_label((Command)ui_menu_item_command(index));
 
     free(g_item_text);
-    g_item_text = menu_item_text(menu, index);
-    DestroyMenu(menu);
+    g_item_text = text ? heap_dup_w(text) : heap_strdup("");
     return g_item_text ? g_item_text : "";
 }
 
@@ -144,6 +187,170 @@ int ui_menu_item_command(int index)
     if (id < (UINT_PTR)MENU_COMMAND_BASE) return CMD_NONE;
     int cmd = (int)id - MENU_COMMAND_BASE;
     return (cmd > 0 && cmd < CMD_COUNT) ? cmd : CMD_NONE;
+}
+
+static COLORREF colour_luminance(COLORREF c)
+{
+    return (COLORREF)(((c & 0xFF) * 114 + ((c >> 8) & 0xFF) * 587 +
+                       ((c >> 16) & 0xFF) * 299) / 1000);
+}
+
+static COLORREF mix_colors(COLORREF a, COLORREF b, int percent_b)
+{
+    int ar = (int)(a & 0xFF), ag = (int)((a >> 8) & 0xFF), ab = (int)((a >> 16) & 0xFF);
+    int br = (int)(b & 0xFF), bg = (int)((b >> 8) & 0xFF), bb = (int)((b >> 16) & 0xFF);
+    return RGB((ar * (100 - percent_b) + br * percent_b) / 100,
+               (ag * (100 - percent_b) + bg * percent_b) / 100,
+               (ab * (100 - percent_b) + bb * percent_b) / 100);
+}
+
+/* WM_MEASUREITEM: the system asks for the size of an owner-drawn entry. */
+void ui_menu_measure_item(MEASUREITEMSTRUCT* mis)
+{
+    if (!mis) return;
+    int cmd = (int)mis->itemID - MENU_COMMAND_BASE;
+    int w = 0, h = 0;
+    if (menu_item_size(cmd, &w, &h)) {
+        mis->itemWidth  = (size_t)w;
+        mis->itemHeight = (size_t)h;
+    }
+}
+
+/* WM_DRAWITEM for one entry: the command's glyph, then the command name. */
+void ui_menu_draw_item(const DRAWITEMSTRUCT* dis)
+{
+    if (!dis || dis->hDC == NULL) return;
+
+    int cmd = (int)dis->itemID - MENU_COMMAND_BASE;
+    if (cmd <= 0 || cmd >= CMD_COUNT) return;
+
+    RECT r = dis->rcItem;
+    int w = r.right - r.left, h = r.bottom - r.top;
+    if (w <= 0 || h <= 0) return;
+
+    COLORREF bg = GetSysColor(COLOR_MENU);
+    if (dis->itemState & ODS_SELECTED)
+        bg = mix_colors(bg, GetSysColor(COLOR_HIGHLIGHT), 40);
+
+    HBRUSH br = CreateSolidBrush(bg);
+    FillRect(dis->hDC, &r, br);
+    DeleteObject(br);
+
+    COLORREF ink = GetSysColor(COLOR_MENUTEXT);
+    if (colour_luminance(bg) >= 128 && colour_luminance(ink) >= 192) ink = RGB(0, 0, 0);
+    if (colour_luminance(bg) <  128 && colour_luminance(ink) <  128) ink = RGB(255, 255, 255);
+
+    int dpi = (int)window_dpi();
+    int gs = dpi_scale(MENU_ICON_LOGICAL, dpi);
+    if (gs > h) gs = h;
+
+    if (gs > 0)
+        icon_draw(dis->hDC, (Command)cmd,
+                  r.left + dpi_scale(MENU_LEFT_LOGICAL, dpi),
+                  r.top + (h - gs) / 2, gs,
+                  (unsigned char)((ink >> 16) & 0xFF),
+                  (unsigned char)((ink >> 8) & 0xFF),
+                  (unsigned char)(ink & 0xFF));
+
+    const wchar_t* text = menu_label((Command)cmd);
+    if (text) {
+        HFONT old = SelectObject(dis->hDC, menu_font());
+        SIZE sz;
+        int ty = r.top + h / 2;
+        if (GetTextExtentPoint32W(dis->hDC, text, (int)wcslen(text), &sz))
+            ty = r.top + (h - sz.cy) / 2;
+
+        SetTextColor(dis->hDC, ink);
+        SetBkColor(dis->hDC, bg);
+        TextOutW(dis->hDC,
+                 r.left + dpi_scale(MENU_LEFT_LOGICAL, dpi) + gs +
+                 dpi_scale(MENU_GAP_LOGICAL, dpi),
+                 ty, text, (int)wcslen(text));
+        if (old) SelectObject(dis->hDC, old);
+    }
+
+    if (dis->itemState & ODS_FOCUS) DrawFocusRect(dis->hDC, &r);
+}
+
+/* Where an entry's glyph sits inside that entry (device px, relative to the
+   entry's rectangle). Returns 0 when the entry has no room for one. */
+int ui_menu_item_glyph(int index, int* x, int* y, int* size)
+{
+    int cmd = ui_menu_item_command(index);
+    if (cmd == CMD_NONE) return 0;
+
+    int w = 0, h = 0;
+    if (!menu_item_size(cmd, &w, &h)) return 0;
+
+    int gs = dpi_scale(MENU_ICON_LOGICAL, (int)window_dpi());
+    if (gs <= 0) return 0;
+    if (x)    *x = dpi_scale(MENU_LEFT_LOGICAL, (int)window_dpi());
+    if (y)    *y = (h - gs) / 2;
+    if (size) *size = gs;
+    return 1;
+}
+
+/* Paint one entry into a heap-allocated RGBA buffer with the same code
+   WM_DRAWITEM runs, so the menu can be inspected without a window on screen. */
+int ui_menu_render_item(int index, unsigned char** rgba, int* w, int* h)
+{
+    if (!rgba || !w || !h) return 0;
+
+    int cmd = ui_menu_item_command(index);
+    if (cmd == CMD_NONE) return 0;
+
+    int cw = 0, ch = 0;
+    if (!menu_item_size(cmd, &cw, &ch) || cw <= 0 || ch <= 0) return 0;
+
+    BITMAPINFO bmi;
+    memset(&bmi, 0, sizeof(bmi));
+    bmi.bmiHeader.biSize        = sizeof(BITMAPINFOHEADER);
+    bmi.bmiHeader.biWidth       = cw;
+    bmi.bmiHeader.biHeight      = -ch;
+    bmi.bmiHeader.biPlanes      = 1;
+    bmi.bmiHeader.biBitCount    = 32;
+    bmi.bmiHeader.biCompression = BI_RGB;
+
+    void* bits = NULL;
+    HBITMAP dib = CreateDIBSection(NULL, &bmi, DIB_RGB_COLORS, &bits, NULL, 0);
+    if (!dib || !bits) { if (dib) DeleteObject(dib); return 0; }
+
+    HDC dc = CreateCompatibleDC(NULL);
+    HBITMAP old = SelectObject(dc, dib);
+
+    DRAWITEMSTRUCT dis;
+    memset(&dis, 0, sizeof(dis));
+    dis.CtlType      = ODT_MENU;
+    dis.itemID       = (UINT)(MENU_COMMAND_BASE + cmd);
+    dis.itemAction   = ODA_DRAWENTIRE;
+    dis.hDC          = dc;
+    dis.rcItem.left  = 0;
+    dis.rcItem.top   = 0;
+    dis.rcItem.right = cw;
+    dis.rcItem.bottom = ch;
+
+    ui_menu_draw_item(&dis);
+
+    unsigned char* out = (unsigned char*)heap_alloc((size_t)cw * (size_t)ch * 4);
+    if (out) {
+        for (int i = 0; i < cw * ch; ++i) {
+            const unsigned char* p = (const unsigned char*)bits + (size_t)i * 4;
+            out[i * 4 + 0] = p[2];
+            out[i * 4 + 1] = p[1];
+            out[i * 4 + 2] = p[0];
+            out[i * 4 + 3] = 255;
+        }
+    }
+
+    SelectObject(dc, old);
+    DeleteDC(dc);
+    DeleteObject(dib);
+
+    if (!out) return 0;
+    *rgba = out;
+    *w = cw;
+    *h = ch;
+    return 1;
 }
 
 static int g_show_count = 0;
@@ -203,5 +410,7 @@ void ui_menu_shutdown(void)
 {
     free(g_item_text);
     g_item_text = NULL;
+    if (g_menu_font) { DeleteObject(g_menu_font); g_menu_font = NULL; }
+    g_menu_font_size = 0;
     g_show_count = 0;
 }

@@ -5,8 +5,9 @@ and doc disagree, the doc is wrong.
 
 | Document | Covers | Source files |
 |---|---|---|
-| `doc/harness.md` | CLI self-test harness: commands, exit codes, test registration, `expect()`/`expect_region_is`, frame capture, input injection, media clock, heap discipline, per-thread last error. Module map of the whole app. | `build.bat`, `test.bat`, `src/app/main.c`, `src/app/definc.h`, `src/app/tests/test_core.c`, `src/app/tests/test_phase{0,1,2,2_bar,3,4,4_5,5,6,7,7_input}.c`, `src/app/input.c`, `src/app/clock.c`, `src/app/stubs.c` |
+| `doc/harness.md` | CLI self-test harness: commands, exit codes, test registration, `expect()`/`expect_region_is`, frame capture, input injection, media clock, heap discipline, per-thread last error. Module map of the whole app. | `build.bat`, `test.bat`, `src/app/main.c`, `src/app/definc.h`, `src/app/tests/test_core.c`, `src/app/tests/test_phase{0,1,2,2_bar,3,4,4_5,5,6,7,7_input,7_icons}.c`, `src/app/input.c`, `src/app/clock.c`, `src/app/stubs.c` |
 | `doc/rendering.md` | Window shell and the two-buffer render pipeline: DPI awareness, exact client-size forcing, fullscreen toggle, stage/visible DIBs and atomic commit, render counters, control-bar layout and visibility rules, keyboard/mouse dispatch, the right-click menu. | `src/app/window.c`, `src/app/render.c`, `src/app/ui_bar.c`, `src/app/input.c`, `src/app/ui_menu.c` |
+| `doc/icons.md` | Command glyphs: `CMD_<COMMAND>` resources and their sizes, coverage masks, the alpha blend, the contrast-ink rule, glyph placement in the bar and in the menu. | `src/app/icons.c`, `src/app/icons.h`, `src/app/res.rc`, `src/app/ui_bar.c`, `src/app/ui_menu.c` |
 | `doc/config.md` | The single key table (defaults, kinds, ranges), `.ini` syntax and warnings, locking rules, derived rules in `normalize()`, remembered window geometry, serialisation/checksum. | `src/app/config.c` |
 | `doc/mediatype.md` | Format sniffing before decoding: header signatures vs. extension precedence, the plain-text heuristic, truncation reporting, the `MediaProbe`, config-category filtering. | `src/app/mediatype.c` |
 | `doc/loader.md` | Handler registry and decode interface: one struct per handler, the `open`/`load`/`first`/`next`/`seek`/`raster`/`close` lifecycle, status codes, the cancel predicate, frame-0 ownership, the thumbnail sink, capability from entry-point pointers, `loader_registry_consistent()`, how to add a format. | `src/app/loader.h`, `src/app/loader.c` |
@@ -22,7 +23,7 @@ and doc disagree, the doc is wrong.
 | `doc/perf-tracing.md` | The `perf_trace` macro: enabling it with `--perf-log`, the line format, the log next to the exe, thread safety. | `src/app/util.h`, `src/app/util.c`, `src/app/main.c` |
 
 Reading order for a newcomer: `harness.md` (how everything is wired and tested) →
-`rendering.md` → `config.md` → `mediatype.md` → `loader.md` → `loaderthread.md` →
+`rendering.md` → `icons.md` → `config.md` → `mediatype.md` → `loader.md` → `loaderthread.md` →
 `vieworder.md` → `decoders.md` → `transform.md` → `scale.md` → `media.md` → `media-fixtures.md` →
 `leak-detection.md` → `perf-tracing.md`.
 

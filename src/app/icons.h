@@ -1,0 +1,45 @@
+#ifndef APP_ICONS_H
+#define APP_ICONS_H
+
+#include "definc.h"
+//
+
+#include <windows.h>
+#include "input.h"
+
+/* --------------------------------------------------------------------------
+   icons.c - the command glyphs.
+
+   Each command that has an icon is embedded in the executable as an ICON
+   resource named "CMD_<command>" (src/app/res.rc). A glyph is white with its
+   coverage in the alpha channel, so only the coverage is read and the caller
+   decides the ink colour. The resource data lives in the executable image, so
+   it is used in place - no copies, no freeing.
+
+   GDI has no alpha blending: drawing reads the destination rectangle into a
+   scratch DIB, mixes the ink into it with the mask, and blits the result back.
+   That scratch is a single surface, reused for every glyph and released by
+   icons_shutdown().
+   -------------------------------------------------------------------------- */
+
+/* Coverage of the glyph at `size` device pixels: size*size bytes, 0 empty,
+   255 fully covered. Returns 0 when there is no glyph for the command. */
+int icon_mask(Command cmd, int size, unsigned char* out);
+
+/* Largest square glyph that fits a w x h box with `margin` logical pixels of
+   clearance on every side. 0 when the box is too small for any glyph. */
+int icon_square_size(int w, int h, int margin_logical, UINT dpi);
+
+/* Paint the glyph at (x,y) in the given ink, blended over what `dc` already
+   shows there. */
+int icon_draw(HDC dc, Command cmd, int x, int y, int size,
+              unsigned char ink_r, unsigned char ink_g, unsigned char ink_b);
+
+/* Same, with the ink chosen so it contrasts with the pixels already in the
+   rectangle: dark ink on a light face, light ink on a dark one. */
+int icon_draw_contrast(HDC dc, Command cmd, int x, int y, int size);
+
+/* Release the scratch surface used for blending. */
+void icons_shutdown(void);
+
+#endif

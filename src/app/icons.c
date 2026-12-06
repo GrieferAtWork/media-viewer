@@ -1,0 +1,308 @@
+#include "definc.h"
+//
+
+#include "icons.h"
+
+#include <string.h>
+#include "config.h"
+#include "util.h"
+
+/* --------------------------------------------------------------------------
+   The command glyphs.
+
+   Every command with an icon is embedded in the executable as an ICON resource
+   named "CMD_<command>" (src/app/res.rc). Each resource is a group of images -
+   16, 24, 32, 48, 64 and 96 px - and the loader takes the one that best fits
+   the square size the caller asks for, area-averaging it when it is not an
+   exact match.
+
+   A glyph is white with its coverage in the alpha channel. Only the coverage is
+   used: it is read straight out of the resource data while drawing. GDI cannot
+   blend alpha, so icon_draw() reads the destination rectangle into a scratch
+   DIB, mixes the ink into it and blits the result back.
+   -------------------------------------------------------------------------- */
+
+/* One resource name per Command, in enum order. Commands whose action belongs
+   to a dialog that is not on screen (the rename popup, closing the settings
+   dialog) have no glyph. */
+static const char* g_icon_names[CMD_COUNT] = {
+    NULL,                       /* CMD_NONE              */
+    "CMD_PREV",                /* CMD_PREV              */
+    "CMD_NEXT",                /* CMD_NEXT              */
+    "CMD_FULLSCREEN",          /* CMD_TOGGLE_FULLSCREEN */
+    "CMD_EXIT_FULLSCREEN",     /* CMD_EXIT_FULLSCREEN   */
+    "CMD_RENAME",              /* CMD_RENAME            */
+    "CMD_SHOW_IN_EXPLORER",    /* CMD_SHOW_IN_EXPLORER  */
+    "CMD_ZOOM_CYCLE",          /* CMD_ZOOM_CYCLE        */
+    "CMD_ZOOM_IN",             /* CMD_ZOOM_IN           */
+    "CMD_ZOOM_OUT",            /* CMD_ZOOM_OUT          */
+    "CMD_PAN_LEFT",            /* CMD_PAN_LEFT          */
+    "CMD_PAN_RIGHT",           /* CMD_PAN_RIGHT         */
+    "CMD_PAN_UP",              /* CMD_PAN_UP            */
+    "CMD_PAN_DOWN",            /* CMD_PAN_DOWN          */
+    "CMD_PLAY_PAUSE",          /* CMD_PLAY_PAUSE        */
+    "CMD_VOLUME_UP",           /* CMD_VOLUME_UP         */
+    "CMD_VOLUME_DOWN",         /* CMD_VOLUME_DOWN       */
+    "CMD_VOLUME_MUTE",         /* CMD_VOLUME_MUTE       */
+    NULL,                      /* CMD_RENAME_CONFIRM    */
+    NULL,                      /* CMD_RENAME_CANCEL     */
+    "CMD_SETTINGS",            /* CMD_SETTINGS          */
+    NULL,                      /* CMD_SETTINGS_CLOSE    */
+    "CMD_OPEN_EXTERNALLY"      /* CMD_OPEN_EXTERNALLY   */
+};
+
+/* An icon image is part of the executable image: LoadResource hands out a
+   pointer into the mapped file, which is valid for the whole run, so it is
+   simply kept. One entry per Command, holding the image for the glyph size it
+   was last fetched for. */
+typedef struct IconImage {
+    const unsigned char* data;        /* BITMAPINFOHEADER followed by the DIB */
+    size_t               len;
+    int                  size;        /* glyph size this image was chosen for */
+    int                  w, h;        /* source image size */
+    int                  bits;        /* bits per pixel */
+    size_t               stride;      /* bytes per source row */
+    size_t               mask_off;    /* offset of the 1-bit AND mask */
+    size_t               mask_stride;
+} IconImage;
+
+static IconImage g_icons[CMD_COUNT];
+
+/* Scratch surface big enough for the largest glyph drawn so far. */
+static HDC            g_scratch_dc    = NULL;
+static HBITMAP        g_scratch_dib   = NULL;
+static unsigned char* g_scratch_bits  = NULL;
+static int            g_scratch_w     = 0;
+static int            g_scratch_h     = 0;
+
+static int luminance(int r, int g, int b)
+{
+    return (r * 299 + g * 587 + b * 114) / 1000;
+}
+
+/* Fill in the geometry of a loaded image. In an .ico image the header height
+   counts the AND mask rows as well (biHeight = 2 * width). */
+static int parse_image(IconImage* ic)
+{
+    BITMAPINFOHEADER hdr;
+    memcpy(&hdr, ic->data, sizeof(hdr));
+
+    if (hdr.biSize != sizeof(hdr) || hdr.biWidth <= 0 || hdr.biHeight <= 0) return 0;
+
+    ic->w    = hdr.biWidth;
+    ic->h    = (hdr.biHeight == 2 * ic->w) ? ic->w : hdr.biHeight;
+    ic->bits = hdr.biBitCount;
+    if (ic->h <= 0 || ic->bits <= 0) return 0;
+
+    ic->stride      = ((size_t)ic->bits * (size_t)ic->w + 31) / 32 * 4;
+    ic->mask_off    = sizeof(hdr) + ic->stride * (size_t)ic->h;
+    ic->mask_stride = ((size_t)ic->w + 31) / 32 * 4;
+
+    if (ic->len < ic->stride * (size_t)ic->h) return 0;
+    if (ic->bits != 32 && ic->len < ic->mask_off + ic->mask_stride * (size_t)ic->h) return 0;
+    return 1;
+}
+
+/* Coverage of one source pixel (0 = empty, 255 = full ink). A 32-bit image
+   carries it in the alpha channel; any other one in the 1-bit AND mask that
+   follows its bitmap (a 0 bit is ink). Both are stored bottom-up. */
+static int source_coverage(const IconImage* ic, int x, int y)
+{
+    if (ic->bits == 32)
+        return ic->data[sizeof(BITMAPINFOHEADER) + ic->stride * (size_t)(ic->h - 1 - y)
+                        + (size_t)x * 4 + 3];
+
+    const unsigned char* row = ic->data + ic->mask_off + ic->mask_stride * (size_t)(ic->h - 1 - y);
+    return ((row[x >> 3] >> (7 - (x & 7))) & 1) ? 0 : 255;
+}
+
+/* Area-averaged coverage of the cell (x, y) of a `size` x `size` glyph. */
+static int cell_coverage(const IconImage* ic, int x, int y, int size)
+{
+    int x0 = (int)((long long)x * ic->w / size);
+    int x1 = (int)((long long)(x + 1) * ic->w / size);
+    if (x1 <= x0) x1 = x0 + 1;
+    if (x1 > ic->w) x1 = ic->w;
+
+    int y0 = (int)((long long)y * ic->h / size);
+    int y1 = (int)((long long)(y + 1) * ic->h / size);
+    if (y1 <= y0) y1 = y0 + 1;
+    if (y1 > ic->h) y1 = ic->h;
+
+    long long sum = 0;
+    int n = 0;
+    for (int sy = y0; sy < y1; ++sy)
+        for (int sx = x0; sx < x1; ++sx) {
+            sum += source_coverage(ic, sx, sy);
+            ++n;
+        }
+    return (int)((sum + n / 2) / n);
+}
+
+/* The image for a command at a glyph size. The group directory identifies its
+   images by integer resource ids, so the system helper is asked which one best
+   fits `size`; the data it points at is part of the executable image and is
+   used in place. */
+static const IconImage* icon_image(Command cmd, int size)
+{
+    if (cmd <= 0 || cmd >= CMD_COUNT || !g_icon_names[cmd] || size <= 0) return NULL;
+
+    IconImage* ic = &g_icons[cmd];
+    if (ic->data && ic->size == size) return ic;
+
+    HMODULE mod = GetModuleHandle(NULL);
+    if (!mod) return NULL;
+
+    HRSRC group = FindResource(mod, g_icon_names[cmd], RT_GROUP_ICON);
+    if (!group) return NULL;
+
+    const unsigned char* dir = (const unsigned char*)LoadResource(mod, group);
+    int entry = LookupIconIdFromDirectoryEx((PBYTE)dir, TRUE, size, size, LR_DEFAULTCOLOR);
+    if (!entry) return NULL;
+
+    HRSRC image = FindResource(mod, MAKEINTRESOURCE(entry), RT_ICON);
+    if (!image) return NULL;
+
+    ic->size = size;
+    ic->data = (const unsigned char*)LoadResource(mod, image);
+    ic->len  = SizeofResource(mod, image);
+    if (!ic->data || !parse_image(ic)) return NULL;
+
+    return ic;
+}
+
+int icon_mask(Command cmd, int size, unsigned char* out)
+{
+    const IconImage* ic = icon_image(cmd, size);
+    if (!ic || !out) return 0;
+
+    for (int y = 0; y < size; ++y)
+        for (int x = 0; x < size; ++x)
+            out[(size_t)y * size + x] = (unsigned char)cell_coverage(ic, x, y, size);
+    return 1;
+}
+
+int icon_square_size(int w, int h, int margin_logical, UINT dpi)
+{
+    int side = (w < h) ? w : h;
+    side -= 2 * dpi_scale(margin_logical, dpi);
+    return side > 0 ? side : 0;
+}
+
+/* The scratch surface, grown when a bigger glyph is drawn. */
+static unsigned char* scratch_surface(int w, int h)
+{
+    if (!g_scratch_dc) g_scratch_dc = CreateCompatibleDC(NULL);
+    if (!g_scratch_dc) return NULL;
+    if (g_scratch_w >= w && g_scratch_h >= h) return g_scratch_bits;
+
+    if (g_scratch_dib) {
+        DeleteObject(g_scratch_dib);
+        g_scratch_dib = NULL;
+        g_scratch_bits = NULL;
+        g_scratch_w = g_scratch_h = 0;
+    }
+
+    BITMAPINFO bmi;
+    memset(&bmi, 0, sizeof(bmi));
+    bmi.bmiHeader.biSize        = sizeof(BITMAPINFOHEADER);
+    bmi.bmiHeader.biWidth       = w;
+    bmi.bmiHeader.biHeight      = -h;      /* top-down: byte 0 is pixel (0,0) */
+    bmi.bmiHeader.biPlanes      = 1;
+    bmi.bmiHeader.biBitCount    = 32;
+    bmi.bmiHeader.biCompression = BI_RGB;
+
+    g_scratch_dib = CreateDIBSection(g_scratch_dc, &bmi, DIB_RGB_COLORS,
+                                     (void**)&g_scratch_bits, NULL, 0);
+    if (!g_scratch_dib) { g_scratch_bits = NULL; return NULL; }
+    SelectObject(g_scratch_dc, g_scratch_dib);
+    g_scratch_w = w;
+    g_scratch_h = h;
+    return g_scratch_bits;
+}
+
+/* Release the scratch surface. The icon images themselves are part of the
+   executable image and are never freed. */
+void icons_shutdown(void)
+{
+    if (g_scratch_dib) {
+        SelectObject(g_scratch_dc, NULL);
+        DeleteObject(g_scratch_dib);
+        g_scratch_dib  = NULL;
+        g_scratch_bits = NULL;
+        g_scratch_w    = 0;
+        g_scratch_h    = 0;
+    }
+    if (g_scratch_dc) {
+        DeleteDC(g_scratch_dc);
+        g_scratch_dc = NULL;
+    }
+}
+
+/* The scratch surface holds at least size*size pixels; `stride` is its width.
+   Mix the ink in wherever the glyph has coverage. */
+static void blend_ink(unsigned char* surface, int stride, const IconImage* ic, int size,
+                      unsigned char ink_r, unsigned char ink_g, unsigned char ink_b)
+{
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            int a = cell_coverage(ic, x, y, size);
+            if (!a) continue;
+
+            unsigned char* p = surface + ((size_t)y * (size_t)stride + (size_t)x) * 4;
+            p[0] = (unsigned char)(((int)p[0] * (255 - a) + (int)ink_b * a) / 255);
+            p[1] = (unsigned char)(((int)p[1] * (255 - a) + (int)ink_g * a) / 255);
+            p[2] = (unsigned char)(((int)p[2] * (255 - a) + (int)ink_r * a) / 255);
+        }
+    }
+}
+
+int icon_draw(HDC dc, Command cmd, int x, int y, int size,
+              unsigned char ink_r, unsigned char ink_g, unsigned char ink_b)
+{
+    if (!dc || size <= 0) return 0;
+
+    const IconImage* ic = icon_image(cmd, size);
+    unsigned char* surface = scratch_surface(size, size);
+    if (!ic || !surface) return 0;
+
+    if (BitBlt(g_scratch_dc, 0, 0, size, size, dc, x, y, SRCCOPY) != TRUE) return 0;
+    blend_ink(surface, g_scratch_w, ic, size, ink_r, ink_g, ink_b);
+    return BitBlt(dc, x, y, size, size, g_scratch_dc, 0, 0, SRCCOPY) == TRUE;
+}
+
+int icon_draw_contrast(HDC dc, Command cmd, int x, int y, int size)
+{
+    if (!dc || size <= 0) return 0;
+
+    const IconImage* ic = icon_image(cmd, size);
+    unsigned char* surface = scratch_surface(size, size);
+    if (!ic || !surface) return 0;
+    if (BitBlt(g_scratch_dc, 0, 0, size, size, dc, x, y, SRCCOPY) != TRUE) return 0;
+
+    long long sum = 0;
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            const unsigned char* p = surface + ((size_t)y * (size_t)g_scratch_w + (size_t)x) * 4;
+            sum += luminance(p[2], p[1], p[0]);
+        }
+    }
+    int face = (int)(sum / ((size_t)size * (size_t)size));
+
+    const Config* c = config();
+    int ir, ig, ib;
+    if (face >= 128) { ir = c->display_bg[0]; ig = c->display_bg[1]; ib = c->display_bg[2]; }
+    else             { ir = c->text_fg[0];    ig = c->text_fg[1];    ib = c->text_fg[2];    }
+
+    /* The configured colours belong to the display background and the bar
+       text; when one of them is too close to the face, use the extreme that
+       reads against it. */
+    int ink_lum = luminance(ir, ig, ib);
+    if (ink_lum - face < 64 && face - ink_lum < 64) {
+        if (face >= 128) { ir = 0;   ig = 0;   ib = 0;   }
+        else             { ir = 255; ig = 255; ib = 255; }
+    }
+
+    blend_ink(surface, g_scratch_w, ic, size, (unsigned char)ir, (unsigned char)ig, (unsigned char)ib);
+    return BitBlt(dc, x, y, size, size, g_scratch_dc, 0, 0, SRCCOPY) == TRUE;
+}
