@@ -2,17 +2,27 @@
 setlocal enabledelayedexpansion
 
 rem  test.bat - build, then run the app's own self-test suite.
-rem  Pass --debug to build and run the /MTd debug binary, which validates the
-rem  CRT heap on every allocation. Every other argument (--only, --phase,
-rem  --verbose, ...) is handed to the self-test run.
+rem  Default: the debug binary (out\image-viewer-d.exe, /MTd), which validates the
+rem  CRT heap on every allocation. Pass --release to test out\image-viewer-r.exe.
+rem  --dist is refused: that binary is built without the self-test suite, so there
+rem  is nothing to run. Every other argument (--only, --phase, --verbose, ...) is
+rem  handed to the self-test run.
 
 set ROOT=%~dp0
 set BUILD_ARGS=
 set RUN_ARGS=
+set DIST=0
 
 for %%A in (%*) do (
     set BUILD_ARGS=!BUILD_ARGS! %%A
-    if not "%%A"=="--debug" set RUN_ARGS=!RUN_ARGS! %%A
+    if "%%A"=="--dist" set DIST=1
+    if not "%%A"=="--debug" if not "%%A"=="--release" if not "%%A"=="--dist" set RUN_ARGS=!RUN_ARGS! %%A
+)
+
+if %DIST% equ 1 (
+    echo test.bat: --dist builds out\image-viewer.exe without the self-test suite,
+    echo           so there is nothing to test. Use no flags - debug - or --release.
+    exit /b 1
 )
 
 cmd /c "%ROOT%build.bat" %BUILD_ARGS%
@@ -21,8 +31,8 @@ if errorlevel 1 (
     exit /b 1
 )
 
-set EXE=%ROOT%out\image-viewer.exe
-for %%A in (%*) do if "%%A"=="--debug" set EXE=%ROOT%out\image-viewer-d.exe
+set EXE=%ROOT%out\image-viewer-d.exe
+for %%A in (%*) do if "%%A"=="--release" set EXE=%ROOT%out\image-viewer-r.exe
 
 if not exist "%EXE%" (
     echo test.bat: %EXE% does not exist - build failed

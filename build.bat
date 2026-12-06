@@ -1,17 +1,26 @@
 @echo off
 rem ===========================================================================
-rem build.bat - build out\image-viewer.exe (MSVC x64, incremental)
+rem build.bat - build the image viewer (MSVC x64, incremental)
 rem
-rem   build.bat              rebuild only sources whose .obj is missing/stale
-rem   build.bat --clean      throw away build\app and rebuild everything
-rem   build.bat --debug      build the debug-CRT variant (out\image-viewer-d.exe),
-rem                          which validates the CRT heap on every allocation
+rem   build.bat              the debug build (default): out\image-viewer-d.exe,
+rem                          /MTd + _DEBUG, validates the CRT heap on every
+rem                          allocation; rebuilds only stale sources
+rem   build.bat --clean      throw away the object directory and rebuild everything
+rem   build.bat --release    optimized build: out\image-viewer-r.exe
+rem   build.bat --dist       release build with no self-test suite: out\image-viewer.exe
+rem                          (/DWITHOUT_TESTS; src\app\tests\ is not compiled). Such a
+rem                          binary cannot run the self-test suite, so test.bat rejects
+rem                          --dist: it is built by hand, from time to time.
 rem
 rem Layout produced (per AGENTS.md):
-rem   build\app\<sub>\<name>.obj    object files
-rem   build\app\res.res             command icons, compiled from src\app\res.rc
+rem   build\app_d\<sub>\<name>.obj  object files (debug, the default)
+rem   build\app_r\<sub>\<name>.obj  object files (release)
+rem   build\app_dist\...            object files (dist)
+rem   build\app_r\res.res           command icons, compiled from src\app\res.rc
 rem   tools\icon-generator\icons\*.ico   those icons, produced by icon-generator.exe
-rem   out\image-viewer.exe          the viewer (also the self-test binary)
+rem   out\image-viewer-d.exe        the viewer (debug; also the self-test binary)
+rem   out\image-viewer-r.exe        the viewer (release)
+rem   out\image-viewer.exe          the viewer (dist, no self-test suite)
 rem   out\image-viewer.pdb          debug info
 rem   out\*.dll                   FFmpeg DLLs, copied for lazy LoadLibrary
 rem ===========================================================================
@@ -22,19 +31,29 @@ set ROOT=%~dp0
 if "%ROOT:~-1%"=="\" set ROOT=%ROOT:~0,-1%
 
 rem ---------------------------------------------------------------------------
-rem flags: --clean, --debug
+rem flags: --clean, --debug (the default), --release, --dist
 rem ---------------------------------------------------------------------------
-set DBG=0
+set MODE=debug
 for %%A in (%*) do (
-    if "%%A"=="--debug" set DBG=1
+    if "%%A"=="--debug"   set MODE=debug
+    if "%%A"=="--release" set MODE=release
+    if "%%A"=="--dist"    set MODE=dist
 )
 
+set DBG=1
+set NOTESTS=0
+if not "%MODE%"=="debug" set DBG=0
+if "%MODE%"=="dist" set NOTESTS=1
+
 set APPSRC=%ROOT%\src\app
-if %DBG% equ 1 (
+if "%MODE%"=="debug" (
     set OBJROOT=%ROOT%\build\app_d
     set EXE=%ROOT%\out\image-viewer-d.exe
+) else if "%MODE%"=="release" (
+    set OBJROOT=%ROOT%\build\app_r
+    set EXE=%ROOT%\out\image-viewer-r.exe
 ) else (
-    set OBJROOT=%ROOT%\build\app
+    set OBJROOT=%ROOT%\build\app_dist
     set EXE=%ROOT%\out\image-viewer.exe
 )
 set OUTDIR=%ROOT%\out
@@ -48,6 +67,8 @@ if not exist "%SCILIB%" call "%ROOT%\src\external\scintilla\build.bat"
 
 if not exist "%OBJROOT%" mkdir "%OBJROOT%"
 if not exist "%OUTDIR%" mkdir "%OUTDIR%"
+
+echo [build] !EXE! (mode: %MODE%)
 
 if "%1"=="--clean" (
     echo [clean] removing %OBJROOT%
@@ -71,33 +92,44 @@ rem is computed by PowerShell, which compares real LastWriteTime values.
 rem ---------------------------------------------------------------------------
 set STALE_LIST=%OBJROOT%\stale_sources.txt
 
-powershell -NoProfile -Command "$app='%APPSRC%'; $objroot='%OBJROOT%'; $hdr=Get-ChildItem -Path $app -Recurse -Filter '*.h' | Sort-Object LastWriteTime -Descending | Select-Object -First 1; foreach ($f in Get-ChildItem -Path $app -Recurse -Filter '*.c') { $rel=$f.FullName.Substring($app.Length+1); $obj=Join-Path $objroot ($rel -replace '\.c$','.obj'); $ot=$null; if (Test-Path -LiteralPath $obj) { $ot=(Get-Item -LiteralPath $obj).LastWriteTime } $newest=$f.LastWriteTime; if ($hdr -and $hdr.LastWriteTime -gt $newest) { $newest=$hdr.LastWriteTime }; if (-not $ot -or $newest -gt $ot) { Write-Output $f.FullName } }" > "%STALE_LIST%"
+powershell -NoProfile -Command "$app='%APPSRC%'; $objroot='%OBJROOT%'; $notests=%NOTESTS%; $hdr=Get-ChildItem -Path $app -Recurse -Filter '*.h' | Sort-Object LastWriteTime -Descending | Select-Object -First 1; foreach ($f in Get-ChildItem -Path $app -Recurse -Filter '*.c') { $rel=$f.FullName.Substring($app.Length+1); if ($notests -and $rel.StartsWith('tests\')) { continue }; $obj=Join-Path $objroot ($rel -replace '\.c$','.obj'); $ot=$null; if (Test-Path -LiteralPath $obj) { $ot=(Get-Item -LiteralPath $obj).LastWriteTime } $newest=$f.LastWriteTime; if ($hdr -and $hdr.LastWriteTime -gt $newest) { $newest=$hdr.LastWriteTime }; if (-not $ot -or $newest -gt $ot) { Write-Output $f.FullName } }" > "%STALE_LIST%"
 if errorlevel 1 (
     echo [error] staleness scan failed
     exit /b 1
 )
 
-set CLFLAGS=/nologo /W3 /TC /c /O2 /Zi /utf-8 /D_CRT_SECURE_NO_WARNINGS
-if %DBG% equ 1 set CLFLAGS=/nologo /W3 /TC /c /Zi /utf-8 /D_CRT_SECURE_NO_WARNINGS /MTd /D_DEBUG
+if %DBG% equ 1 (
+    set CLFLAGS=/nologo /W3 /TC /c /Zi /utf-8 /D_CRT_SECURE_NO_WARNINGS /MTd /D_DEBUG
+) else (
+    set CLFLAGS=/nologo /W3 /TC /c /O2 /Zi /utf-8 /D_CRT_SECURE_NO_WARNINGS
+)
+rem --dist carries no self-test suite: app_assert()/fixtures/... compile away and
+rem src\app\tests\ is left out of the object list entirely (see below).
+if %NOTESTS% equ 1 set CLFLAGS=!CLFLAGS! /DWITHOUT_TESTS
 set SRCCOUNT=0
 set OBJLIST=
 set COMPILED=0
 set COMPILE_ERRORS=0
 
 rem First pass: make sure every obj directory exists and collect the obj list.
+rem With --dist the self-test sources are not part of the binary at all.
 for /r "%APPSRC%" %%F in (*.c) do (
     set SRC=%%F
     set REL=!SRC:%APPSRC%=!
     if "!REL:~0,1!"=="\" set REL=!REL:~1!
-    set OBJ=!OBJROOT!\!REL!
-    for %%O in ("!OBJ!") do (
-        set OBJNAME=%%~nO
-        set OBJDIR=%%~dpO
-        set OBJ=!OBJDIR!!OBJNAME!.obj
+    set SKIP=0
+    if %NOTESTS% equ 1 if "!REL:~0,6!"=="tests\" set SKIP=1
+    if !SKIP! equ 0 (
+        set OBJ=!OBJROOT!\!REL!
+        for %%O in ("!OBJ!") do (
+            set OBJNAME=%%~nO
+            set OBJDIR=%%~dpO
+            set OBJ=!OBJDIR!!OBJNAME!.obj
+        )
+        if not exist "!OBJDIR!" mkdir "!OBJDIR!"
+        set OBJLIST=!OBJLIST! "!OBJ!"
+        set /a SRCCOUNT+=1
     )
-    if not exist "!OBJDIR!" mkdir "!OBJDIR!"
-    set OBJLIST=!OBJLIST! "!OBJ!"
-    set /a SRCCOUNT+=1
 )
 
 rem Second pass: compile only the stale translation units.
@@ -140,8 +172,8 @@ if !COMPILED! equ 0 echo [skip] all !SRCCOUNT! translation unit^(s^) up to date
 rem ---------------------------------------------------------------------------
 rem Icons: build the generator when its source is newer than the binary,
 rem regenerate the .ico files when they lag behind it, and compile
-rem src\app\res.rc into build\app\res.res (or build\app_d\res.res), which the
-rem link step below embeds as ICON resources.
+rem src\app\res.rc into the mode's object directory (build\app_d, build\app_r or
+rem build\app_dist) as res.res, which the link step below embeds as ICON resources.
 rem ---------------------------------------------------------------------------
 set TOOLSRC=%ROOT%\src\tools\icon-generator
 set TOOLBIN=%ROOT%\tools\icon-generator\icon-generator.exe

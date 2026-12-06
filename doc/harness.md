@@ -6,10 +6,10 @@ assertions. No user interaction, no sleeps.
 ## Commands
 
 ```
-build.bat                 release -> out\image-viewer.exe
-build.bat --debug         debug   -> out\image-viewer-d.exe  (/MTd, _DEBUG)
-test.bat                  build + run whole suite
-test.bat --debug          same, against the debug binary (heap/leak checks on)
+build.bat                 debug   -> out\image-viewer-d.exe  (/MTd, _DEBUG) - the default
+build.bat --release       release -> out\image-viewer-r.exe
+test.bat                  build + run whole suite (debug binary)
+test.bat --release        same, against the release binary
 image-viewer.exe --selftest [--list | --only <ID> | --phase N] [--verbose]
 image-viewer.exe [file] [--perf-log] [--vo-seed=<file> | --vo-seed-and-delete=<file>]
 ```
@@ -17,9 +17,9 @@ image-viewer.exe [file] [--perf-log] [--vo-seed=<file> | --vo-seed-and-delete=<f
 Exit codes: `0` all pass, `1` assertion failure, `2` bad usage / no matching test,
 `3` unhandled exception, `4` heap corruption, `5` leaks (debug builds only),
 `6` an `app_assert()` invariant broke.
-Both builds emit `.pdb` files.
+All builds emit `.pdb` files.
 
-Both binaries are **GUI-subsystem** processes (`/SUBSYSTEM:WINDOWS`), so starting
+The binaries are **GUI-subsystem** processes (`/SUBSYSTEM:WINDOWS`), so starting
 them never opens a command window. Their standard handles come from whatever
 started them - a command prompt, a pipe, or nothing at all when they are launched
 from Explorer. `main` calls `util_attach_console()` (`src/app/util.c`) before the
@@ -152,7 +152,7 @@ extended to 128 and 256 px, drawn in colour). `src\app\res.rc` embeds them as
 `ICON` resources named by the numeric ids of `src\app\icon_ids.h` — `CMD_ICON_<COMMAND>`
 for the glyphs, `IDI_APP` = 1 for the application icon, the first icon group of
 the exe and therefore the icon Explorer shows for it. rc compiles it into
-`build\app\res.res`, which the link step folds into the exe. `src\app\icons.c`
+`build\app_X\res.res`, which the link step folds into the exe. `src\app\icons.c`
 reads them (see `doc/icons.md`). The generator and the icons are regenerated
 only when they are stale.
 

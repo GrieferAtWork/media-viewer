@@ -3,7 +3,8 @@
 Every test ID, grouped by phase. IDs are never removed; the notes at
 the bottom state what each one asserts.
 
-Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
+Run the whole suite with `test.bat` (debug binary by default; `test.bat --release`
+tests the optimized build).
 
 | Phase | IDs | What they cover |
 |---|---|---|

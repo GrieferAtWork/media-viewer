@@ -1,6 +1,6 @@
 # Leak detection (debug builds)
 
-`build.bat --debug` -> `out\image-viewer-d.exe`: every CRT allocation is tracked and
+`build.bat` (no flags) -> `out\image-viewer-d.exe`: every CRT allocation is tracked and
 the ones still live at the end of the self-test are dumped to stderr. Each block
 names the **file and line of the call site that asked for the memory**, not the
 `util.c` helper that did the `malloc`. Release builds track nothing (the helpers
@@ -99,7 +99,7 @@ E:\...\src\app\tests\test_phase0.c(640) : {1703} normal block at 0x000001994AE61
 - "normal block" = `malloc`; zeroed blocks read as `00 00 ...`.
 
 The dump shows where a block was allocated, not where it should have been freed. To
-isolate one, run tests individually (`test.bat --debug --only T0.3`, `--phase N`):
+isolate one, run tests individually (`test.bat --only T0.3`, `--phase N`):
 only the leaking test exits with `5`; blocks present in every run come from shared
 setup (settings, fixtures).
 
