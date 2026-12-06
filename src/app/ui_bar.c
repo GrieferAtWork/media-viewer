@@ -291,6 +291,7 @@ static const char* zoom_button_label(void)
         case ZOOM_FIT:     return "Fit";
         case ZOOM_FILL:    return "Fill";
         case ZOOM_HUNDRED: return "100%";
+        case ZOOM_AUTO_FIT: return "Auto-fit";
         default:
             /* Zooming with the wheel or +/- leaves a custom ratio; the button
                then says what it is, and clicking it cycles back to Fit. */

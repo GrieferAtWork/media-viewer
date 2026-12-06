@@ -26,9 +26,13 @@ typedef enum ZoomMode {
     ZOOM_FIT = 0,
     ZOOM_FILL = 1,
     ZOOM_HUNDRED = 2,
+    /* Fit, but never below 1/1: the whole media is visible and a media
+       smaller than the media area is not upscaled. Reachable only through
+       the default-zoom .ini key; the zoom cycle never steps into it. */
+    ZOOM_AUTO_FIT = 3,
     /* Zoom from the wheel or +/-. A stored rational, not derived from the
        media area. Not a .ini value. */
-    ZOOM_CUSTOM = 3
+    ZOOM_CUSTOM = 4
 } ZoomMode;
 
 typedef enum MediaBgMode {

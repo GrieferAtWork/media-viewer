@@ -3,7 +3,7 @@
 Where the media sits on screen. One state, entirely in whole numbers:
 
 ```c
-ZoomMode  g_mode;              /* ZOOM_FIT / ZOOM_FILL / ZOOM_HUNDRED / ZOOM_CUSTOM */
+ZoomMode  g_mode;              /* ZOOM_FIT / ZOOM_FILL / ZOOM_HUNDRED / ZOOM_AUTO_FIT / ZOOM_CUSTOM */
 long long g_zn, g_zd;          /* the custom zoom, reduced                 */
 long long g_pan_x, g_pan_y;    /* device pixels off the area centre        */
 int       g_media_w, g_media_h;/* the media, in its own pixels             */
@@ -25,11 +25,15 @@ an exact rational (`0.15` becomes `3/20`, not `0.14999999999999999`).
 | `ZOOM_FIT` | `min(area_w/media_w, area_h/media_h)` |
 | `ZOOM_FILL` | `max(area_w/media_w, area_h/media_h)` |
 | `ZOOM_HUNDRED` | `1/1` |
+| `ZOOM_AUTO_FIT` | `max(min(area_w/media_w, area_h/media_h), 1/1)` |
 | `ZOOM_CUSTOM` | `g_zn / g_zd` (set by `+`, `-` or the wheel) |
 
 Fit/Fill are recomputed from the area every time it is queried, so resizing the
-window changes them automatically. `transform_cycle_mode()` walks
-fit → fill → 100% → fit and clears the pan.
+window changes them automatically. Auto-fit is Fit capped at `1/1`: the whole
+media is always visible, and one smaller than the area keeps its own pixels. It
+is reached only through the `default-zoom` config - `transform_set_mode()` does
+not accept it and `transform_cycle_mode()` walks
+fit → fill → 100% → fit, stepping out of auto-fit into Fit on the first press.
 
 ## Rails
 
@@ -118,4 +122,5 @@ view in the direction of the key · T6.23 several wheel notches in one message a
 that many zoom steps · T6.28 a clamped drag stops at the area edge · T6.29 an
 anchored zoom keeps the media inside the area · T6.30 the pan step stays a positive
 `int` at the largest zoom · T6.31 the zoom percentage is exact and capped at
-`INT_MAX` · T6.34 a zoom factor is multiplied in exactly, not as a step.
+`INT_MAX` · T6.34 a zoom factor is multiplied in exactly, not as a step · T6.40
+auto-fit shows a media whole and never upscales it.

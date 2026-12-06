@@ -885,6 +885,70 @@ static void t6_34_zoom_ratio(void)
     test_close_scene(f);
 }
 
+/* -------------------------- T6.40 auto-fit never upscales */
+
+static void t6_40_auto_fit(void)
+{
+    config_set("default-zoom", "auto-fit");
+    long long n, d, fn, fd;
+
+    /* A media smaller than the media area: whole, at its own pixels. */
+    Frame* f = test_scene("media100x50.ppm", 800, 600);
+    ui_invalidate();
+
+    expect(transform_mode() == ZOOM_AUTO_FIT, "default-zoom=auto-fit left the mode at %d",
+           (int)transform_mode());
+    transform_zoom_rational(&n, &d);
+    expect(n == 1 && d == 1, "auto-fit of 100x50 in a larger area zooms to %lld/%lld, expected 1/1",
+           n, d);
+
+    transform_set_mode(ZOOM_FIT);
+    transform_zoom_rational(&fn, &fd);
+    expect(fn > fd, "Fit of 100x50 in this area is %lld/%lld: nothing to clamp", fn, fd);
+    transform_reset();                      /* back to the configured auto-fit */
+
+    MediaRect r = test_display_rect();
+    expect(r.dw == 100 && r.dh == 50, "auto-fit displays %dx%d, expected 100x50", r.dw, r.dh);
+    expect(!r.clipped, "a media smaller than the area is not clipped");
+
+    int er, eg, eb, ea;
+    fixture_expected_pixel(13, 0, 0, &er, &eg, &eb, &ea);
+    expect_region_is(f, r.x0, r.y0, r.x0, r.y0, er, eg, eb, 255,
+                     "auto-fit shows the media pixel for pixel");
+    fixture_expected_pixel(13, 99, 49, &er, &eg, &eb, &ea);
+    expect_region_is(f, r.x1 - 1, r.y1 - 1, r.x1 - 1, r.y1 - 1, er, eg, eb, 255,
+                     "the media's far corner is on screen");
+
+    test_close_scene(f);
+
+    /* A media larger than the area behaves exactly like Fit. */
+    config_set("default-zoom", "auto-fit");   /* test_close_scene restored the harness pin */
+    f = test_scene("media1200x600.ppm", 400, 400);
+    ui_invalidate();
+    expect(transform_mode() == ZOOM_AUTO_FIT, "auto-fit was not the mode after the reset, got %d",
+           (int)transform_mode());
+    transform_zoom_rational(&n, &d);
+    transform_set_mode(ZOOM_FIT);
+    transform_zoom_rational(&fn, &fd);
+    transform_reset();
+    expect(n == fn && d == fd, "auto-fit of 1200x600 zooms to %lld/%lld instead of Fit's %lld/%lld",
+           n, d, fn, fd);
+    expect(n < d, "a media larger than the area zooms out, got %lld/%lld", n, d);
+    r = test_display_rect();
+    expect(!r.clipped, "auto-fit always shows the whole media");
+
+    /* A zoom step leaves auto-fit for a custom ratio. */
+    config_set("zoom-step", "1");
+    long long bn, bd;
+    transform_zoom_rational(&bn, &bd);
+    test_press(CMD_ZOOM_IN, 1);
+    expect(transform_mode() == ZOOM_CUSTOM, "zooming in left the mode at %d", (int)transform_mode());
+    transform_zoom_rational(&n, &d);
+    expect(n * bd == d * 2 * bn, "zooming in doubled %lld/%lld to %lld/%lld", bn, bd, n, d);
+
+    test_close_scene(f);
+}
+
 const Test phase6_tests[] = {
     { "T6.1", "fit vs fill zoom are exact rationals", t6_1_fit_vs_fill },
     { "T6.2", "100% zoom displays the media pixel for pixel", t6_2_zoom_100 },
@@ -909,5 +973,6 @@ const Test phase6_tests[] = {
     { "T6.30", "the pan step stays a positive int at the largest zoom", t6_30_pan_step_at_the_rails },
     { "T6.31", "the zoom percentage is exact and bounded", t6_31_zoom_percent_bounded },
     { "T6.34", "a zoom factor is applied exactly, not as a step", t6_34_zoom_ratio },
+    { "T6.40", "auto-fit shows the whole media without upscaling", t6_40_auto_fit },
     { NULL, NULL, NULL },   /* end of table */
 };

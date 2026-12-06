@@ -960,6 +960,39 @@ static void t7_47_menu_entries_need_viewable_media(void)
     test_close_scene(f);
 }
 
+/* -------------------------------------------------------------- T7.49 */
+
+static void t7_49_zoom_button_reads_auto_fit(void)
+{
+    p7_bar_always();
+    config_set("default-zoom", "auto-fit");
+    Frame* f = test_scene("media100x50.ppm", 400, 400);
+    ui_invalidate();
+
+    expect(transform_mode() == ZOOM_AUTO_FIT, "default-zoom=auto-fit left the mode at %d",
+           (int)transform_mode());
+
+    char* label = p7_control_text(SLOT_ZOOMFIT);
+    expect(strcmp(label, "Auto-fit") == 0, "the zoom button reads \"%s\" in auto-fit mode", label);
+    free(label);
+
+    /* Auto-fit is not part of the cycle: the first press lands on Fit and the
+       cycle never returns to auto-fit. */
+    for (int i = 0; i < 4; ++i) {
+        ui_click_button(ui_bar_control(SLOT_ZOOMFIT));
+        expect(transform_mode() != ZOOM_AUTO_FIT,
+             "the zoom cycle stepped back into auto-fit after %d press(es)", i + 1);
+    }
+    expect(transform_mode() == ZOOM_FIT, "four presses end the cycle at %d, expected Fit",
+           transform_mode());
+
+    label = p7_control_text(SLOT_ZOOMFIT);
+    expect(strcmp(label, "Fit") == 0, "after the cycle the zoom button reads \"%s\"", label);
+    free(label);
+
+    test_close_scene(f);
+}
+
 /* ------------------------------------------------------ registration */
 
 const Test phase7_tests[] = {
@@ -980,5 +1013,6 @@ const Test phase7_tests[] = {
     { "T7.27", "the menu's volume entries step and mute the volume", t7_27_menu_volume_actions },
     { "T7.45", "menu entries the current state cannot use are greyed", t7_45_unusable_menu_entries_are_greyed },
     { "T7.47", "pan/zoom need viewable media, Explorer/open-external/rename a file", t7_47_menu_entries_need_viewable_media },
+    { "T7.49", "the zoom button names auto-fit and the cycle steps out of it", t7_49_zoom_button_reads_auto_fit },
     { NULL, NULL, NULL },   /* end of table */
 };

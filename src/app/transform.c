@@ -166,6 +166,14 @@ static void area_zoom(long long* n, long long* d, int take_larger)
     reduce(n, d);
 }
 
+/* Auto-fit: Fit, raised to 1/1 when Fit would upscale. The whole media is
+   always visible, and a media smaller than the area keeps its own pixels. */
+static void auto_fit_zoom(long long* n, long long* d)
+{
+    area_zoom(n, d, 0);
+    if (!rational_less(*n, *d, 1, 1)) { *n = 1; *d = 1; }   /* never upscale */
+}
+
 /* Smallest zoom the view allows. Without pan-beyond-edges the media may never
    become smaller than Fit; with it, it may shrink until its shorter side is a
    single pixel: at zoom 1/(2*shorter) that side rounds to exactly 1. */
@@ -210,6 +218,7 @@ static void effective_zoom(long long* n, long long* d)
         case ZOOM_FIT:     area_zoom(n, d, 0); break;
         case ZOOM_FILL:    area_zoom(n, d, 1); break;
         case ZOOM_HUNDRED: *n = 1; *d = 1;     break;
+        case ZOOM_AUTO_FIT: auto_fit_zoom(n, d); break;
         default:           *n = g_zn; *d = g_zd; clamp_zoom(n, d); break;
     }
     if (*d <= 0) { *n = 1; *d = 1; }
@@ -292,6 +301,7 @@ void transform_reset(void)
 
 void transform_set_mode(ZoomMode mode)
 {
+    /* ZOOM_AUTO_FIT has no UI route: it is only ever set from the config. */
     if (mode < ZOOM_FIT || mode > ZOOM_HUNDRED) return;
     g_mode = mode;
     g_pan_x = 0; g_pan_y = 0;

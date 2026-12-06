@@ -67,7 +67,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
 
     {"fullscreen-hides-bar",  "true"},
     {"control-bar-visibility","video+animation"},
-    {"default-zoom",          "fit"},
+    {"default-zoom",          "auto-fit"},
     {"zoom-step",             "0.1"},
     {"autoplay",              "true"},
     {"enable-images",         "true"},
@@ -856,7 +856,16 @@ static void t1_15_values_that_do_not_fit(void)
            "the rejected visibility mode changed bar_visibility to %d",
            config()->bar_visibility);
 
-    expect(config_warning_count() == 5, "5 rejected values produced %d warnings",
+    /* The zoom enum takes auto-fit; anything else is rejected. */
+    expect(config_set("default-zoom", "auto-fit"), "default-zoom=auto-fit was rejected");
+    expect(config()->default_zoom == ZOOM_AUTO_FIT, "default-zoom is %d",
+           (int)config()->default_zoom);
+    expect(!config_set("default-zoom", "autofit"), "an unknown zoom mode was accepted");
+    expect(config()->default_zoom == ZOOM_AUTO_FIT,
+           "the rejected zoom mode changed default-zoom to %d",
+           (int)config()->default_zoom);
+
+    expect(config_warning_count() == 6, "6 rejected values produced %d warnings",
            config_warning_count());
     expect(config_dirty(), "the accepted change did not mark the config dirty");
 

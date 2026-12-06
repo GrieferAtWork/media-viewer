@@ -135,7 +135,7 @@ composite, so the controls always match the band that was painted.
 | `SLOT_FULLSCREEN` | button | `CMD_TOGGLE_FULLSCREEN` |
 | `SLOT_PLAYPAUSE` | button ("Play"/"Pause") | `CMD_PLAY_PAUSE` |
 | `SLOT_SEEK` | horizontal scrollbar | seek position |
-| `SLOT_ZOOMFIT` | button, labelled "Fit", "Fill", "100%" or the current percentage | `CMD_ZOOM_CYCLE` |
+| `SLOT_ZOOMFIT` | button, labelled "Auto-fit", "Fit", "Fill", "100%" or the current percentage | `CMD_ZOOM_CYCLE` |
 | `SLOT_ZOOMIN` / `SLOT_ZOOMOUT` | buttons "+"/"-" | `CMD_ZOOM_IN` / `CMD_ZOOM_OUT` |
 | `SLOT_VOLUME` | horizontal scrollbar | volume percent; `CMD_VOLUME_UP` / `CMD_VOLUME_DOWN` / `CMD_VOLUME_MUTE` step it |
 

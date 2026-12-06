@@ -82,7 +82,7 @@ with a warning.
 | `font` / `ui-font` | `Consolas` / `Segoe UI` | string | — |
 | `fullscreen-hides-bar` | true | bool | reject |
 | `control-bar-visibility` | `video+animation` | never, video+animation, always | reject |
-| `default-zoom` | `fit` | fit, fill, 100 | reject |
+| `default-zoom` | `auto-fit` | fit, fill, 100, auto-fit | reject |
 | `zoom-step` | 0.1 | 0.01..10 | clamp |
 | `autoplay` | true | bool | reject |
 | `enable-images` / `enable-videos` / `enable-text` | true | bool | reject |
@@ -111,6 +111,9 @@ screen pixels a full side-to-side sweep of the touchpad pans
 `always` shows it, and the default `video+animation` shows it only for animated
 media — until any media is loaded at all, when the bar is the window shell. See
 `doc/rendering.md`.
+
+`default-zoom` is read by `transform_reset()`; `auto-fit` means Fit capped at
+`1/1` and has no UI route — the zoom cycle never reaches it. See `doc/transform.md`.
 
 If two commands are bound to the same key, `input_binding_for_key()` resolves the
 first match in table order and the other is silently dead — that is a config

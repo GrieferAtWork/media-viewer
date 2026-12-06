@@ -15,8 +15,8 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | 4 | T4.1 – T4.29 | still-image decoders (bmp/jpeg/png/tga/ppm/pgm/psd), alpha and 16-bit, error reporting, decode lifecycle, cancellation, frame-0 ownership |
 | 4.5 | T4.16 – T4.28 | the loader interface: open/load/first/next/seek/raster lifecycle, the thumbnail sink |
 | 5 | T5.1 – T5.13 | asynchronous loading: previews, the "Loading..." overlay, keeping the previous media, cancellation on navigation, reentrancy |
-| 6 | T6.1 – T6.35 | zoom/pan as exact rationals, the resampling kernels, checkerboard, refinement passes, capture/pan behaviour |
-| 7 | T7.1 – T7.48 | the control bar, keyboard/mouse dispatch, the right-click menu and its command glyphs |
+| 6 | T6.1 – T6.40 | zoom/pan as exact rationals, the resampling kernels, checkerboard, refinement passes, capture/pan behaviour |
+| 7 | T7.1 – T7.49 | the control bar, keyboard/mouse dispatch, the right-click menu and its command glyphs |
 
 ## Phase 0 utility tests in detail
 
@@ -88,6 +88,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T7.43 | the same spread anchored at the pad's left edge pans differently than at its right edge |
 | T7.44 | a burst of packets moves the view several times and paints once |
 | T7.48 | the touchpad hook is closed by `WM_MOUSELEAVE`, reopened by a pointer move on the window, and closed again by the next leave |
+| T7.49 | with `default-zoom=auto-fit` the zoom button reads "Auto-fit"; pressing it lands on Fit and the cycle never returns to auto-fit |
 
 ## Assertion notes
 
