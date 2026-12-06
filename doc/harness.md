@@ -10,7 +10,7 @@ build.bat                 release -> out\image-viewer.exe
 build.bat --debug         debug   -> out\image-viewer-d.exe  (/MTd, _DEBUG)
 test.bat                  build + run whole suite
 test.bat --debug          same, against the debug binary (heap/leak checks on)
-image-viewer.exe --selftest [--list | --only <ID> | --phase N]
+image-viewer.exe --selftest [--list | --only <ID> | --phase N] [--verbose]
 image-viewer.exe [file] [--perf-log] [--vo-seed=<file> | --vo-seed-and-delete=<file>]
 ```
 
@@ -31,6 +31,23 @@ Arguments are split from the **wide** command line (`command_line_split(GetComma
 `src/app/util.c`) into heap-allocated UTF-8 strings: the CRT's `argv` is ANSI, so a
 file name with non-ASCII characters would otherwise arrive as `?`.
 
+## Report
+
+```
+self-test suite: 350 test(s)
+  FAIL  T2.3   the status text is clipped to the band
+PASS T2.4     the bar is hidden in fullscreen       (3 ms)
+
+4 assertion(s) failed, 348 test(s) passed
+```
+
+The header line and the closing summary - `ALL TESTS PASSED (N)`, or
+`<M> assertion(s) failed, <N> test(s) passed` - are printed in every run. A
+`PASS` line for a test needs `--verbose`; `--only <ID>` and `--phase N` set it
+on their own, so a partial run always names the tests it executed. Without it,
+only `FAIL` lines are printed. A filter that matches nothing prints
+`no test matched the filter` and exits with 2.
+
 In self-test mode the window is never `ShowWindow`'d; `ui_invalidate()` still
 composites and blits, so captures and clicks behave exactly as in normal mode.
 
@@ -48,7 +65,7 @@ soon as the app itself starts calling it.
 | File | Role |
 |---|---|
 | `src/app/main.c` | command-line setup, master `__try/__except`, `shutdown_all()` |
-| `src/app/cli.c` | argument parsing: `[file]`, `--selftest`, `--list`, `--only`, `--phase`, `--perf-log`, `--vo-seed=`, `--vo-seed-and-delete=` |
+| `src/app/cli.c` | argument parsing: `[file]`, `--selftest`, `--list`, `--only`, `--phase`, `--verbose`, `--perf-log`, `--vo-seed=`, `--vo-seed-and-delete=` |
 | `src/app/definc.h` | CRT debug config + `LEAK_DBG_*` macros (first include everywhere) |
 | `src/app/tests/test_core.c` | phase tables, `expect()`, failure dumps, report, the per-test `test_reset_state()`, shared scene helpers (`test_open_scene`, `test_scene`, `test_scene_logical`, `test_close_scene`, `test_press`, `test_display_rect`, `test_control_shown`, `test_ink_extent`, `test_window_title`) |
 | `src/app/tests/test_phase0.c` | Phase 0 tests |

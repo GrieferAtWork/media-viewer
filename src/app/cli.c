@@ -10,11 +10,12 @@
 
 void cli_print_usage(void)
 {
-    printf("usage: image-viewer.exe [file] [--selftest] [--list] [--only <ID>] [--phase N] [--perf-log]\n");
+    printf("usage: image-viewer.exe [file] [--selftest] [--list] [--only <ID>] [--phase N] [--verbose] [--perf-log]\n");
     printf("  --selftest                 run the built-in test harness instead of the GUI\n");
     printf("  --list                     print the registered tests and exit\n");
-    printf("  --only <ID>                run a single test (e.g. --only T0.3)\n");
-    printf("  --phase N                  run only tests of phase N (e.g. --phase 0)\n");
+    printf("  --only <ID>                run a single test (e.g. --only T0.3); implies --verbose\n");
+    printf("  --phase N                  run only tests of phase N (e.g. --phase 0); implies --verbose\n");
+    printf("  --verbose                  print a PASS line for every test that runs; without it only failures are printed\n");
     printf("  --perf-log                 write perf_trace() lines to image-viewer-perf.log next to the exe\n");
     printf("  --vo-seed=<file>           build the view-order from <file> (one absolute path per line)\n");
     printf("  --vo-seed-and-delete=<file> the same, and delete <file> after it has been read\n");
@@ -36,13 +37,16 @@ bool cli_parse(int argc, char** argv, CliOptions* out, bool quiet)
             out->selftest = true;
         } else if (strcmp(a, "--list") == 0) {
             out->list = true;
+        } else if (strcmp(a, "--verbose") == 0) {
+            out->verbose = true;
         } else if (strcmp(a, "--only") == 0) {
             if (i + 1 >= argc) {
                 if (!quiet) printf("--only needs a test id\n");
                 return false;
             }
             free(out->only);                       /* a repeated --only replaces the first */
-            out->only = heap_strdup(argv[++i]);
+            out->only    = heap_strdup(argv[++i]);
+            out->verbose = true;
         } else if (strcmp(a, "--phase") == 0) {
             if (i + 1 >= argc) {
                 if (!quiet) printf("--phase needs a number\n");
@@ -54,7 +58,8 @@ bool cli_parse(int argc, char** argv, CliOptions* out, bool quiet)
                 if (!quiet) printf("invalid phase: %s\n", argv[i]);
                 return false;
             }
-            out->phase = (int)p;
+            out->phase   = (int)p;
+            out->verbose = true;
         } else if (strcmp(a, "--perf-log") == 0) {
             out->perf_log = true;
         } else if (strncmp(a, "--vo-seed-and-delete=", 21) == 0) {

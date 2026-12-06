@@ -526,9 +526,10 @@ static void t10_14_seed_filename(void)
 
 /* --------------------------------------------------------------- T10.15 */
 
-/* --vo-seed=<file> and --vo-seed-and-delete=<file> on the command line. The
-   parser runs quietly here: its usage text would end up in the report. */
-static void t10_15_cli_seed_arguments(void)
+/* --vo-seed=<file> and --vo-seed-and-delete=<file> on the command line, plus
+   --verbose and the auto-enable by --only/--phase. The parser runs quietly
+   here: its usage text would end up in the report. */
+static void t10_15_cli_arguments(void)
 {
     char* argv[] = { "image-viewer.exe", "C:\\pic.png", "--vo-seed=order.txt", "--selftest" };
     CliOptions o;
@@ -556,6 +557,27 @@ static void t10_15_cli_seed_arguments(void)
     expect(!cli_parse(2, argv4, &o, true), "an empty seed file name was accepted");
     char* argv5[] = { "image-viewer.exe", "--only" };
     expect(!cli_parse(2, argv5, &o, true), "--only without an id was accepted");
+    cli_free(&o);
+
+    char* argv6[] = { "image-viewer.exe", "--selftest" };
+    expect(cli_parse(2, argv6, &o, true), "a plain self-test run was rejected");
+    expect(!o.verbose, "the report prints PASS lines without --verbose");
+    cli_free(&o);
+
+    char* argv7[] = { "image-viewer.exe", "--selftest", "--verbose" };
+    expect(cli_parse(3, argv7, &o, true), "--verbose was rejected");
+    expect(o.verbose, "--verbose was not recognised");
+    cli_free(&o);
+
+    char* argv8[] = { "image-viewer.exe", "--selftest", "--only", "T0.1" };
+    expect(cli_parse(4, argv8, &o, true), "--only with an id was rejected");
+    expect(o.verbose, "--only does not imply --verbose");
+    cli_free(&o);
+
+    char* argv9[] = { "image-viewer.exe", "--selftest", "--phase", "2" };
+    expect(cli_parse(4, argv9, &o, true), "--phase with a number was rejected");
+    expect(o.phase == 2, "--phase 2 did not set the phase");
+    expect(o.verbose, "--phase does not imply --verbose");
     cli_free(&o);
 }
 
@@ -720,7 +742,7 @@ const Test phase10_tests[] = {
     { "T10.12","CRLF lines and the deleted seed file",        t10_12_seed_file_crlf_and_delete },
     { "T10.13","the order is written to a seed file at once", t10_13_seed_file_written_now },
     { "T10.14","the seed file lives in the temp directory",   t10_14_seed_filename },
-    { "T10.15","the --vo-seed arguments are parsed",          t10_15_cli_seed_arguments },
+    { "T10.15","the --vo-seed and --verbose flags parse",   t10_15_cli_arguments },
     { "T10.16","the session end registers a restart",         t10_16_query_end_session },
     { "T10.17","an empty order seeds nothing",                t10_17_empty_order_seeds_nothing },
     { "T10.18","a dirty config is saved at the session end",  t10_18_config_saved_at_session_end },

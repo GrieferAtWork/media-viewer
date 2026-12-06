@@ -74,7 +74,7 @@ static void shutdown_all(void)
     perf_trace_close();       /* flush and release the perf log */
 }
 
-static int run_selftest(bool list, int phase, char* only)
+static int run_selftest(bool list, int phase, char* only, bool verbose)
 {
     int rc = 3;
 
@@ -113,7 +113,7 @@ static int run_selftest(bool list, int phase, char* only)
         }
 
         fixtures_prepare();
-        rc = test_run_all(phase, only);
+        rc = test_run_all(phase, only, verbose);
         free(only);
 
         shutdown_all();
@@ -172,12 +172,13 @@ int main(void)
     if (opt.perf_log) perf_trace_enabled = true;
 
     if (opt.selftest) {
-        bool list   = opt.list;
-        int  phase  = opt.phase;
-        char* only  = opt.only;    /* run_selftest releases it */
-        opt.only    = NULL;
+        bool  list    = opt.list;
+        int   phase   = opt.phase;
+        bool  verbose = opt.verbose;
+        char* only    = opt.only;    /* run_selftest releases it */
+        opt.only      = NULL;
         cli_free(&opt);            /* nothing is left before the leak check */
-        return run_selftest(list, phase, only);
+        return run_selftest(list, phase, only, verbose);
     }
 
     config_reset();

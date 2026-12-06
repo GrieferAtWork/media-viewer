@@ -18,6 +18,8 @@
                                used verbatim.
    --vo-seed-and-delete=<file> the same, and the file is removed once it has
                                been read in full.
+    --verbose                   the self-test report prints a PASS line per test.
+                               `--only` and `--phase` set it on their own.
    -------------------------------------------------------------------------- */
 
 typedef struct CliOptions {
@@ -28,6 +30,7 @@ typedef struct CliOptions {
     bool  list;
     int   phase;            /* -1 = every phase                            */
     char* only;             /* --only <ID>                                 */
+    bool  verbose;          /* print PASS lines; implied by --only/--phase */
     bool  perf_log;
 } CliOptions;
 

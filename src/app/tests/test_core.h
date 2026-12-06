@@ -27,8 +27,10 @@ typedef struct Test { const char* id; const char* name; TestFn fn; } Test;
 void test_shutdown(void);
 
 /* Runs every registered test. phase < 0 runs all phases; `only_id` restricts
-   the run to one test id. */
-int test_run_all(int phase, const char* only_id);
+   the run to one test id. `verbose` prints a `PASS ...` line for each test that
+   runs; without it only failures are printed. The header line and the closing
+   summary are printed either way. */
+int test_run_all(int phase, const char* only_id, bool verbose);
 void test_list(void);
 
 /* Assertion. The id of the running test is supplied by the harness. */

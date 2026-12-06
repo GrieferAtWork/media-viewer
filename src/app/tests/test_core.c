@@ -376,7 +376,10 @@ static void test_reset_state(void)
     render_set_status_text(NO_MEDIA_MESSAGE);  /* the placeholder status line         */
 }
 
-int test_run_all(int phase, const char* only_id)
+/* The report: the header line and the closing summary are always printed, a
+   `FAIL` line always accompanies an assertion failure, and a `PASS` line per
+   test only when `verbose` is set. */
+int test_run_all(int phase, const char* only_id, bool verbose)
 {
     init_paths();
     QueryPerformanceFrequency(&g_qpc_freq);
@@ -416,8 +419,9 @@ int test_run_all(int phase, const char* only_id)
 
             ran++;
             if (g_failure_count == failures_before) {
-                printf("PASS %-8s %-42s (%lld ms)\n",
-                       test->id, test->name, elapsed);
+                if (verbose)
+                    printf("PASS %-8s %-42s (%lld ms)\n",
+                           test->id, test->name, elapsed);
                 passed++;
             }
         }
