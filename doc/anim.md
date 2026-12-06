@@ -17,11 +17,12 @@ thread only takes the delivered frame.
 handler whose handle cannot be re-wound caches frames one by one as the clock
 asks for them.
 
-`anim_resident_frames()` reports 2 for a streamed animation (the frame on screen
-plus the delivery slot) and the number of cached frames for a full load.
-`image_live_buffers()` is the exact count: 4 for a streamed GIF (display, pump
-slot, decoder canvas, the context's retained frame 0). A full load keeps one
-buffer per frame and closes the decoder once every frame is cached.
+`anim_playback_buffers()` reports 2 for a streamed animation (the frame on screen
+plus the delivery slot) and the number of cached frames for a full load; it
+counts playback's own buffers only. `image_live_buffers()` is the exact count: 4
+for a streamed GIF (display, pump slot, decoder canvas, the context's retained
+frame 0). A full load keeps one buffer per frame and closes the decoder once
+every frame is cached.
 
 `count` starts at `info.frames`. Sequential formats report 0 there; the pump
 learns the real count at `LOAD_END`. `anim_open` sets the seek range from the
@@ -44,8 +45,10 @@ produced for an item that changed mid-decode disappear.
 
 The clock exists only while the item plays. `start_clock` = `clock_create` +
 `clock_set_interval(delay of the current frame)` + `clock_resume`; `stop_clock` =
-`clock_delete`. A paused, finished or absent animation has no clock, so an idle
-window wakes nothing. In the self-test `clock_advance(ms)` drives the tick
+`clock_delete`. Both run on the UI thread only: the pump never touches the clock,
+it sets `finished`/`playing` and nudges the window, and the harvest that follows
+deletes the clock. A paused, finished or absent animation has no clock, so an
+idle window wakes nothing. In the self-test `clock_advance(ms)` drives the tick
 manually; in the GUI a `SetTimer` supplies the real elapsed time.
 
 `anim_tick(delta_ms)` adds the delta to the dwell accumulator and wakes the
@@ -58,8 +61,8 @@ event. Under `g_anim_lock` it takes a `wanted` frame (a seek), or spends the
 dwell: while `dwell_ms >= frame_delay(index)` it subtracts the delay, resolves
 the target with `next_index()` and decodes it into `staging`. On `LOAD_END` it
 sets `count` to what was read, closes a full-load context and wraps. On
-`LOAD_ERROR` the run stops: `playing` and `finished` are set, the clock is
-deleted and the last good frame stays on screen.
+`LOAD_ERROR` the run stops: `playing` and `finished` are set and the window is
+nudged, so the harvest deletes the clock; the last good frame stays on screen.
 
 `anim_harvest(display)` is the UI side. In a full load it takes the cached
 `Image`; in a streamed run it swaps the display buffer with the delivery slot,

@@ -304,7 +304,9 @@ static void media_apply_stage(MediaStage* s)
     /* A preview promoted to the full media keeps the view; a different file
        starts from the configured default zoom. */
     bool same_file = g_path && s->path && strcmp(g_path, s->path) == 0;
-    bool was_playing = anim_playing();
+    /* A preview stage never opened playback, so "was playing" means "this file
+       would have autoplayed". */
+    bool was_playing = anim_active() ? anim_playing() : config()->autoplay;
 
     media_clear();
 

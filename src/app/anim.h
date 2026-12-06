@@ -55,7 +55,10 @@ int  anim_frame_count(void);
 int  anim_frame_index(void);
 int  anim_frame_delay(void);     /* ms the frame on screen is held    */
 bool anim_streaming(void);
-int  anim_resident_frames(void); /* frame pixel buffers in memory     */
+/* Pixel buffers playback itself holds: the frame on screen plus the pump's
+   delivery slot when streamed, one Image per cached frame when a full load.
+   The decoder context's canvas and its retained frame 0 are not counted. */
+int  anim_playback_buffers(void);
 
 /* Frame moves. anim_step wraps around the ends; anim_seek clamps to the range.
    Both work while paused and leave the playing state untouched. */

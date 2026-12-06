@@ -120,12 +120,21 @@ static void start_clock(void)
 
 static void stop_clock(void) { clock_delete(); }
 
-/* Release the contexts the UI thread handed over. */
+/* Release the contexts the UI thread handed over. The list is pushed by the UI
+   thread and popped here, so the swap happens under the playback lock; a queue
+   only exists once that lock is live. */
 static void drain_closed_contexts(void)
 {
-    while (g_close_head) {
-        CtxClose* n = g_close_head;
-        g_close_head = n->next;
+    if (!g_anim_ready) return;
+
+    EnterCriticalSection(&g_anim_lock);
+    CtxClose* head = g_close_head;
+    g_close_head = NULL;
+    LeaveCriticalSection(&g_anim_lock);
+
+    while (head) {
+        CtxClose* n = head;
+        head = n->next;
         if (n->loader && n->ctx) n->loader->close(n->ctx);
         free(n);
     }
@@ -137,8 +146,11 @@ static void queue_close(LoaderCtx* ctx, const Loader* loader)
     if (!n) { if (loader && ctx) loader->close(ctx); return; }
     n->ctx    = ctx;
     n->loader = loader;
-    n->next   = g_close_head;
+
+    EnterCriticalSection(&g_anim_lock);
+    n->next      = g_close_head;
     g_close_head = n;
+    LeaveCriticalSection(&g_anim_lock);
 }
 
 /* Grow the cache until frame `index` is in it. LOAD_END: the file has no more
@@ -247,7 +259,8 @@ void anim_pump(void)
                 g_anim.finished = true;
                 SetEvent(g_quiet_event);
                 LeaveCriticalSection(&g_anim_lock);
-                stop_clock();
+                /* The clock belongs to the UI thread: the nudge below makes the
+                   harvest delete it. */
                 loader_nudge_frames();
                 return;
             }
@@ -287,7 +300,6 @@ void anim_pump(void)
             g_anim.finished = true;
             SetEvent(g_quiet_event);
             LeaveCriticalSection(&g_anim_lock);
-            stop_clock();
             loader_nudge_frames();
             return;
         }
@@ -320,14 +332,17 @@ bool anim_harvest(Image* display)
     bool ended;
 
     EnterCriticalSection(&g_anim_lock);
+    ended = g_anim.finished;
     if (g_anim.ready < 0) {
         LeaveCriticalSection(&g_anim_lock);
+        /* A run that ended has no frame to deliver: its clock goes here, on the
+           UI thread, and nowhere else. */
+        if (ended) stop_clock();
         return false;
     }
     index  = g_anim.ready;
     delay  = g_anim.ready_delay;
     count  = g_anim.count;
-    ended  = g_anim.finished;
 
     if (anim_caching()) {
         *display = g_anim.frames[index];
@@ -539,7 +554,7 @@ int  anim_frame_index(void)  { return g_anim.index; }
 int  anim_frame_delay(void)  { return anim_active() ? frame_delay(g_anim.index) : 0; }
 bool anim_streaming(void)    { return anim_active() && g_anim.frames == NULL; }
 
-int anim_resident_frames(void)
+int anim_playback_buffers(void)
 {
     if (!anim_active()) return 0;
     return anim_streaming() ? 2 : g_anim.filled;
