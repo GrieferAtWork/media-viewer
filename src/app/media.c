@@ -78,9 +78,10 @@ struct Media {
     MediaRefine         _refine;          /* [owned] the cell cache and the exact averages
                                            the last composite left outstanding             */
 
-    Anim*               _anim;            /* [0..1] [lock(_anim_lock)] [owned] the playback
-                                           of an animated item                             */
-    SRWLOCK             _anim_lock;       /* guards _anim: the decode thread reads it too  */
+    Anim*               _anim;            /* [0..1] [owned] the playback of an animated item:
+                                           the UI thread reads it plainly, every other thread
+                                           only through media_anim_ref [lock(_anim_lock)]    */
+    SRWLOCK             _anim_lock;       /* guards _anim for the reads off the UI thread   */
 
     /* A raster-per-paint item (SVG): the handler keeps the parsed geometry and each
        paint rasterizes the region it shows. `_vec_raster` is the scratch it paints
@@ -289,17 +290,10 @@ TextView*       media_textview(Media* m)  { app_assert(m != NULL); return m->_ki
 MediaRefine*    media_refine(Media* m)    { app_assert(m != NULL); return &m->_refine; }
 
 /* The playback object of the item: only the UI thread writes `_anim`, so
-   `media_anim` - the UI thread's handle - reads it plainly. The decode thread
-   takes a reference through `media_anim_ref`, which is why every write of the
-   pointer goes under `_anim_lock`. */
-Anim* media_anim(Media* m)   // [lock]
-{
-    app_assert(m != NULL);
-    AcquireSRWLockShared(&m->_anim_lock);
-    Anim* anim = m->_anim;
-    ReleaseSRWLockShared(&m->_anim_lock);
-    return anim;
-}
+   `media_anim` - the UI thread's handle - reads it plainly and hands out no
+   reference. A caller on another thread takes one through `media_anim_ref`, and
+   every write of the pointer goes under `_anim_lock`. */
+Anim* media_anim(Media* m) { app_assert(m != NULL); return m->_anim; }
 
 Anim* media_anim_ref(Media* m)   // [lock]
 {

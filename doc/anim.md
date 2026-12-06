@@ -18,7 +18,7 @@ last reference.
 | the loader thread | one `anim_pump` pass |
 
 `media_anim(media)` returns the object without a reference (UI thread only).
-`media_anim_ref(media)` takes a reference the caller must release. Both read the
+`media_anim_ref(media)` takes a reference the caller must release; it reads the
 pointer under the item's private `_anim_lock`, which every write also takes.
 Every `anim_*` entry point asserts its argument; deciding whether an item has one
 is the caller's job.

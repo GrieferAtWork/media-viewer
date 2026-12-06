@@ -43,7 +43,9 @@ struct Media {                      /* members are private to media.c (_) */
     Transform           _view;      /* the zoom/pan of the pane                 */
     bool                _inherited; /* _view came from the item this one replaces */
     MediaOverlay        _overlay;   /* [owned] loading text, error view, its buttons */
-    Anim*               _anim;      /* [0..1] [lock(_anim_lock)] [owned] the playback */
+    Anim*               _anim;      /* [0..1] [owned] the playback: the UI thread reads
+                                      it plainly, other threads only through
+                                      media_anim_ref [lock(_anim_lock)] */
 
     LoaderCtx*          _vec_ctx;   /* [0..1] [owned] the context of a raster-per-paint item */
     int                 _vec_w, _vec_h;    /* [valid_if(_vec_ctx)] the drawing's natural size */

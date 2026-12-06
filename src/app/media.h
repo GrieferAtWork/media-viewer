@@ -72,9 +72,9 @@ MediaRefine*    media_refine(Media* media);   /* the cell cache and the queued
                                                exact-average pass of this item */
 
 /* The playback object for this item: media_anim is the UI thread's handle (no
-   reference), media_anim_ref hands out the same object with a reference the
-   caller must release with anim_release. */
-Anim*           media_anim(Media* media);           // [lock]
+   reference, not thread-safe), media_anim_ref hands out the same object with a
+   reference the caller must release with anim_release. */
+Anim*           media_anim(Media* media);
 Anim*           media_anim_ref(Media* media);       // [lock]
 
 /* The playback object of a video item, NULL for every other kind. media.c owns
