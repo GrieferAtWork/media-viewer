@@ -221,6 +221,11 @@ void render_stage(void)
 {
     if (!g_stage) return;
 
+    /* A decode that finished since the last composite becomes the media item
+       here. Only this thread composites, so the stage is taken on the thread
+       that owns the window. */
+    media_poll();
+
     const Config* c = config();
     int w = g_buf_w, h = g_buf_h;
 

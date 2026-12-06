@@ -1,0 +1,698 @@
+#include "../definc.h"
+//
+
+#include "test_phase5.h"
+#include "test_core.h"
+#include "fixtures.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "../loaderthread.h"
+#include "../media.h"
+#include "../image.h"
+#include "../vieworder.h"
+#include "../window.h"
+#include "../render.h"
+#include "../ui_bar.h"
+#include "../input.h"
+#include "../config.h"
+#include "../util.h"
+
+/* Phase 5 - decoding happens on the loader thread. Nothing here sleeps or reads
+   the clock: a test waits for the request's own state (preview handed over,
+   overlay armed, decode terminal, loader idle) and reads the screen at that
+   instant. The fixtures chosen for the "still running" assertions - the 48 MB
+   PPM and the 4 MP JPEG - take far longer than a composite pass, so the state a
+   test asserts cannot change while it is looking at the screen. */
+
+/* ---------------------------------------------------------------- helpers */
+
+/* A drained queue and an empty media area: a stage left over from an earlier
+   test can never land in the middle of an assertion. */
+static Frame* empty_scene(int w, int h)
+{
+    expect(loader_wait_idle(2000), "the loader thread never came to rest");
+    expect(loader_pending_stages() == 0,
+           "%d stages from earlier requests are still queued", loader_pending_stages());
+    media_clear();
+    return test_open_scene(w, h);
+}
+
+/* The path of what is on screen, or an empty string when nothing is displayed. */
+static const char* shown_path(void)
+{
+    const char* p = media_current_path();
+    return p ? p : "";
+}
+
+/* Bottom edge of the media area: the client height minus the control bar. */
+static int media_area_bottom(void)
+{
+    int w, h;
+    window_get_client_size(&w, &h);
+    return h - ui_bar_height();
+}
+
+/* Where image pixel (0,0) lands: the media is centred in the media area. */
+static void media_origin(int* ox, int* oy)
+{
+    int w, h;
+    const Image* im;
+
+    window_get_client_size(&w, &h);
+    im = media_image();
+    *ox = (w - im->w) / 2;
+    *oy = (media_area_bottom() - im->h) / 2;
+}
+
+/* Ink in rows 0..y1-1 (pixels that differ from the display background): its
+   bounding box and the brightest ink found, as a channel sum. */
+static int ink_box(const Frame* f, int y1, int* left, int* top, int* right,
+                   int* bottom, int* brightest)
+{
+    const Config* c = config();
+    int count = 0;
+
+    *left = f->w; *top = f->h; *right = -1; *bottom = -1; *brightest = 0;
+    if (y1 > f->h) y1 = f->h;
+    if (y1 <= 0) return 0;
+
+    for (int y = 0; y < y1; ++y) {
+        for (int x = 0; x < f->w; ++x) {
+            int r, g, b, a;
+            if (!frame_px(f, x, y, &r, &g, &b, &a)) return 0;
+            if (r == c->display_bg[0] && g == c->display_bg[1] && b == c->display_bg[2])
+                continue;
+            ++count;
+            if (x < *left)   *left   = x;
+            if (y < *top)    *top    = y;
+            if (x > *right)  *right  = x;
+            if (y > *bottom) *bottom = y;
+            if (r + g + b > *brightest) *brightest = r + g + b;
+        }
+    }
+    return count;
+}
+
+/* The media's pixels as they appear on screen: the four corners of the display
+   rect, and its centre when `centre` is set. `block` > 0 means the fixture's
+   colour is a function of the macroblock coordinate (JPEG). */
+static void expect_screen_matches(const Frame* f, unsigned int seed, int block,
+                                  int tolerance, int centre)
+{
+    int rx0, ry0, rx1, ry1, ox, oy;
+    int xs[4], ys[4];
+
+    expect(media_has_pixels(), "there is no media on screen to compare against");
+    if (!media_has_pixels()) return;
+
+    media_display_rect(&rx0, &ry0, &rx1, &ry1);
+    media_origin(&ox, &oy);
+    xs[0] = rx0;     ys[0] = ry0;
+    xs[1] = rx1 - 1; ys[1] = ry0;
+    xs[2] = rx0;     ys[2] = ry1 - 1;
+    xs[3] = rx1 - 1; ys[3] = ry1 - 1;
+
+    for (int i = 0; i < 4; ++i) {
+        int ix = xs[i] - ox, iy = ys[i] - oy;
+        int ex = ix, ey = iy;
+        int er, eg, eb, ea, r, g, b, a;
+
+        if (block > 1) { ex = ix / block; ey = iy / block; }
+        fixture_expected_pixel(seed, ex, ey, &er, &eg, &eb, &ea);
+
+        expect(frame_px(f, xs[i], ys[i], &r, &g, &b, &a),
+               "screen point (%d,%d) is outside the capture", xs[i], ys[i]);
+        expect(abs(r - er) <= tolerance && abs(g - eg) <= tolerance &&
+               abs(b - eb) <= tolerance && a == ea,
+               "screen pixel (%d,%d) is %d,%d,%d,%d; media pixel (%d,%d) is %d,%d,%d,%d",
+               xs[i], ys[i], r, g, b, a, ix, iy, er, eg, eb, ea);
+    }
+
+    if (centre) {
+        int sx = (rx0 + rx1) / 2, sy = (ry0 + ry1) / 2;
+        int ix = sx - ox, iy = sy - oy;
+        int ex = ix, ey = iy;
+        int er, eg, eb, ea, r, g, b, a;
+
+        if (block > 1) { ex = ix / block; ey = iy / block; }
+        fixture_expected_pixel(seed, ex, ey, &er, &eg, &eb, &ea);
+
+        expect(frame_px(f, sx, sy, &r, &g, &b, &a),
+               "the centre of the media is outside the capture");
+        expect(abs(r - er) <= tolerance && abs(g - eg) <= tolerance &&
+               abs(b - eb) <= tolerance,
+               "screen pixel (%d,%d) is %d,%d,%d; media pixel (%d,%d) is %d,%d,%d",
+               sx, sy, r, g, b, ix, iy, er, eg, eb);
+    }
+}
+
+/* The glyph box "Loading..." occupies when centred in a `area_h` tall media area
+   of width `area_w`. Returns 0 when the font cannot be measured. */
+static int overlay_text_box(int area_w, int area_h, int* x, int* y, int* w, int* h)
+{
+    static const wchar_t text[] = L"Loading...";
+    SIZE ext;
+    HDC dc = CreateCompatibleDC(NULL);
+
+    *x = 0; *y = 0; *w = 0; *h = 0;
+    if (!dc) return 0;
+    SelectObject(dc, render_text_font());
+    if (!GetTextExtentPoint32W(dc, text, (int)wcslen(text), &ext)) { DeleteDC(dc); return 0; }
+    DeleteDC(dc);
+
+    *w = ext.cx;
+    *h = ext.cy;
+    *x = (area_w - ext.cx) / 2;
+    *y = (area_h - ext.cy) / 2;
+    return 1;
+}
+
+/* ------------------------------------------------------------------ tests */
+
+/* T5.1 thumbnail_first: a JPEG that carries an EXIF thumbnail shows that
+   thumbnail while its 2000x2000 picture is still being decoded. */
+static void t5_1_thumbnail_first(void)
+{
+    char* path = fixture_path("exif_thumb.jpg");
+    Frame* scene = empty_scene(800, 600);
+    int id = media_load_request(path);
+    int w = 0, h = 0;
+
+    expect(id > 0, "the request for exif_thumb.jpg was not queued");
+    expect(loader_wait_thumbnail(id, 2000), "exif_thumb.jpg handed over no embedded preview");
+    expect(loader_status(id) == REQUEST_RUNNING,
+           "the preview arrived when the decode was already %s", loader_status_name(id));
+
+    ui_invalidate();
+    Frame* f = frame_capture();
+
+    media_image_size(&w, &h);
+    expect(w == 32 && h == 32, "the screen shows %dx%d; the embedded thumbnail is 32x32", w, h);
+    expect(media_displayed_is_preview(), "the thumbnail is not recorded as a preview");
+    expect(strcmp(shown_path(), path) == 0,
+           "the preview belongs to %s", shown_path());
+    /* A file that already shows its own preview carries no "Loading..." text:
+       the ink is exactly the 32x32 thumbnail. */
+    int left, top, right, bottom, bright;
+    int ink = ink_box(f, media_area_bottom(), &left, &top, &right, &bottom, &bright);
+    expect(ink == 32 * 32, "%d pixels are inked; the thumbnail covers 1024", ink);
+    expect(right - left + 1 == 32 && bottom - top + 1 == 32,
+           "the ink spans %dx%d, more than the thumbnail", right - left + 1, bottom - top + 1);
+
+    int rx0, ry0, rx1, ry1;
+    media_display_rect(&rx0, &ry0, &rx1, &ry1);
+    expect(rx1 - rx0 == 32 && ry1 - ry0 == 32,
+           "the thumbnail covers %dx%d of the screen", rx1 - rx0, ry1 - ry0);
+    expect_screen_matches(f, 5, 8, 1, 1);
+    /* The full picture replaces the preview: same file, own pixels. */
+    frame_free(f);
+    expect(loader_wait_terminal(id, 3000), "the 2000x2000 decode never finished");
+    expect(loader_status(id) == REQUEST_LOADED, "the 2000x2000 decode ended %s",
+           loader_status_name(id));
+    ui_invalidate();
+    f = frame_capture();
+
+    media_image_size(&w, &h);
+    expect(w == 2000 && h == 2000, "the promoted media is %dx%d, the file is 2000x2000", w, h);
+    expect(!media_displayed_is_preview(), "the full media is still flagged as a preview");
+    expect_screen_matches(f, 2, 8, 1, 1);
+
+    frame_free(f);
+    media_clear();
+    test_close_scene(scene);
+    free(path);
+}
+
+/* T5.2 loading_overlay: a decode past 10 ms draws "Loading..." in the media
+   area; once the media is on screen the overlay is gone. */
+static void t5_2_loading_overlay(void)
+{
+    char* path = fixture_path("huge.ppm");        /* 8000x2000: far past 10 ms */
+    Frame* scene = empty_scene(800, 600);
+    int id = media_load_request(path);
+    int area = media_area_bottom();
+
+    expect(id > 0, "the request for huge.ppm was not queued");
+    expect(loader_wait_overlay(id, 2000),
+           "the 8000x2000 decode never passed the %d ms mark", LOADER_OVERLAY_MS);
+    expect(loader_status(id) == REQUEST_RUNNING,
+           "the decode is %s, so there is nothing in flight to overlay", loader_status_name(id));
+    expect(!media_has_pixels(), "the media's pixels arrived before the overlay armed");
+
+    ui_invalidate();
+    Frame* f = frame_capture();
+
+    int tx, ty, tw, th;
+    expect(overlay_text_box(f->w, area, &tx, &ty, &tw, &th), "the overlay text cannot be measured");
+
+    int left, top, right, bottom, bright;
+    int ink = ink_box(f, area, &left, &top, &right, &bottom, &bright);
+    expect(ink > 0, "no overlay was drawn: the media area is empty");
+    expect(left >= tx - 1 && right <= tx + tw,
+           "the overlay ink spans columns %d..%d; the text box is %d..%d",
+           left, right, tx, tx + tw - 1);
+    expect(top >= ty - 1 && bottom < ty + th,
+           "the overlay ink spans rows %d..%d; the text box is %d..%d",
+           top, bottom, ty, ty + th - 1);
+    expect(right - left + 1 >= tw / 2, "the ink is %d px wide, too narrow for \"%s\"",
+           right - left + 1, "Loading...");
+
+    /* The ink is the text colour: antialiased glyph edges dim the outer pixels,
+       so the brightest ink must be most of the configured text colour. */
+    const Config* c = config();
+    expect(bright * 5 >= 3 * (c->text_fg[0] + c->text_fg[1] + c->text_fg[2]),
+           "the overlay ink peaks at %d, not near the text colour %d,%d,%d",
+           bright, c->text_fg[0], c->text_fg[1], c->text_fg[2]);
+    frame_free(f);
+
+    expect(loader_wait_terminal(id, 4000), "the 8000x2000 decode never finished");
+    expect(loader_status(id) == REQUEST_LOADED, "the 8000x2000 decode ended %s",
+           loader_status_name(id));
+    expect(loader_overlay_armed() == 0, "the overlay is still armed once the media is loaded");
+    expect(media_loading() == 0, "the media is still reported as loading");
+
+    ui_invalidate();
+    f = frame_capture();
+    ink = ink_box(f, area, &left, &top, &right, &bottom, &bright);
+    expect(left == 0 && right == f->w - 1 && top == 0 && bottom == area - 1,
+           "the media does not fill the media area: ink spans %d..%d, %d..%d",
+           left, right, top, bottom);
+    /* Where the overlay sat, the media's own pixels are now visible. */
+    expect_screen_matches(f, 9, 0, 0, 1);
+    frame_free(f);
+
+    media_clear();
+    test_close_scene(scene);
+    free(path);
+}
+
+/* T5.3 no_overlay_for_fast: a small file that decodes under 10 ms never arms
+   the overlay, and nothing but the media itself is drawn. */
+static void t5_3_no_overlay_for_fast(void)
+{
+    char* path = fixture_path("seed16.png");
+    Frame* scene = empty_scene(800, 600);
+    int id = media_load_request(path);
+    int area = media_area_bottom();
+
+    expect(id > 0, "the request for seed16.png was not queued");
+    expect(loader_wait_terminal(id, 2000), "the 16x16 decode never finished");
+    expect(loader_status(id) == REQUEST_LOADED, "the 16x16 decode ended %s",
+           loader_status_name(id));
+    expect(loader_request_overlay(id) == 0, "the 16x16 decode armed the overlay");
+    expect(loader_request_preview(id) == 0, "the PNG carries no preview stage");
+
+    ui_invalidate();
+    Frame* f = frame_capture();
+
+    int left, top, right, bottom, bright;
+    int ink = ink_box(f, area, &left, &top, &right, &bottom, &bright);
+    expect(ink == 16 * 16, "%d pixels are inked; the 16x16 media is 256 pixels", ink);
+    expect(right - left + 1 == 16 && bottom - top + 1 == 16,
+           "the ink spans %dx%d, wider than the media itself", right - left + 1, bottom - top + 1);
+    expect_screen_matches(f, 11, 0, 0, 1);
+
+    frame_free(f);
+    media_clear();
+    test_close_scene(scene);
+    free(path);
+}
+
+/* T5.4 previous_stays: while a new file decodes, the media already on screen is
+   untouched. */
+static void t5_4_previous_stays(void)
+{
+    char* shown = fixture_path("seed64.png");
+    char* coming = fixture_path("huge.ppm");
+    Frame* scene = empty_scene(800, 600);
+
+    int first = media_load_request(shown);
+    expect(first > 0, "the request for seed64.png was not queued");
+    expect(loader_wait_loaded(first, 2000), "seed64.png never finished loading");
+    ui_invalidate();
+    Frame* f = frame_capture();
+    expect_screen_matches(f, 7, 0, 0, 0);
+    frame_free(f);
+
+    int second = media_load_request(coming);
+    expect(second > 0, "the request for huge.ppm was not queued");
+    expect(loader_wait_running(2000), "the loader thread never picked up huge.ppm");
+    expect(loader_status(second) == REQUEST_RUNNING,
+           "huge.ppm is %s before the screen is composited", loader_status_name(second));
+    expect(loader_pending_stages() == 0, "huge.ppm published a stage while it was decoding");
+
+    ui_invalidate();
+    f = frame_capture();
+
+    int w = 0, h = 0;
+    media_image_size(&w, &h);
+    expect(w == 64 && h == 64, "the screen switched to %dx%d while huge.ppm was decoding", w, h);
+    expect(strcmp(shown_path(), shown) == 0,
+           "the current path changed to %s before its decode finished", shown_path());
+    expect(media_has_pixels() && !media_error_text()[0],
+           "the previous media was replaced by an error");
+    expect_screen_matches(f, 7, 0, 0, 0);
+    frame_free(f);
+
+    expect(loader_wait_terminal(second, 4000), "huge.ppm never finished");
+    expect(loader_status(second) == REQUEST_LOADED, "huge.ppm ended %s", loader_status_name(second));
+    ui_invalidate();
+    f = frame_capture();
+    media_image_size(&w, &h);
+    expect(w == 8000 && h == 2000, "the promoted media is %dx%d, the file is 8000x2000", w, h);
+    expect(strcmp(shown_path(), coming) == 0, "the screen still shows %s", shown_path());
+
+    frame_free(f);
+    media_clear();
+    test_close_scene(scene);
+    free(shown);
+    free(coming);
+}
+
+/* T5.5 cancel_on_navigate: navigating while a decode is in flight abandons it
+   and loads the neighbour instead. */
+static void t5_5_cancel_on_navigate(void)
+{
+    char* a = fixture_path("huge.ppm");
+    char* b = fixture_path("seed64.png");
+    const char* order[2] = { a, b };
+    Frame* scene = empty_scene(800, 600);
+
+    vo_seed(order, 2, a);
+    expect(vo_current_path() && strcmp(vo_current_path(), a) == 0,
+           "the view order starts at %s", vo_current_path());
+
+    int first = media_load_request(a);
+    expect(first > 0, "the request for huge.ppm was not queued");
+    expect(loader_wait_running(2000), "the loader thread never started huge.ppm");
+
+    ui_send_key(VK_RIGHT);
+
+    expect(loader_wait_idle(2000), "the loader thread never came to rest after navigating");
+    expect(loader_status(first) == REQUEST_CANCELLED,
+           "the decode of huge.ppm is %s, not cancelled", loader_status_name(first));
+
+    int second = loader_last_request();
+    expect(second > 0 && second != first, "navigation queued no request");
+    expect(loader_status(second) == REQUEST_LOADED, "the neighbour is %s", loader_status_name(second));
+
+    /* The repaint harvests the neighbour's stage. Only the abandoned request
+       could have left a stage in the queue, and it produced none. */
+    ui_invalidate();
+    Frame* f = frame_capture();
+    expect(loader_pending_stages() == 0, "%d stages of an abandoned request are still queued",
+           loader_pending_stages());
+
+    int w = 0, h = 0;
+    media_image_size(&w, &h);
+    expect(w == 64 && h == 64, "the screen shows %dx%d; the neighbour is 64x64", w, h);
+    expect(strcmp(shown_path(), b) == 0, "the screen shows %s", shown_path());
+    expect(!media_displayed_is_preview(), "the neighbour is flagged as a preview");
+    expect_screen_matches(f, 7, 0, 0, 1);
+
+    frame_free(f);
+    vo_clear();
+    media_clear();
+    test_close_scene(scene);
+    free(a);
+    free(b);
+}
+
+/* T5.6 zoom_survives_promotion: the promoted media keeps the on-screen centre of
+   the preview it replaces, so a zoom/pan anchor carried across the promotion
+   still points at the same place. */
+static void t5_6_zoom_survives_promotion(void)
+{
+    char* path = fixture_path("exif_thumb.jpg");
+    Frame* scene = empty_scene(800, 600);
+    int id = media_load_request(path);
+    int ax0, ay0, ax1, ay1, bx0, by0, bx1, by1;
+
+    expect(id > 0, "the request for exif_thumb.jpg was not queued");
+    expect(loader_wait_thumbnail(id, 2000), "exif_thumb.jpg handed over no embedded preview");
+    ui_invalidate();
+
+    media_display_rect(&ax0, &ay0, &ax1, &ay1);
+    int cx = (ax0 + ax1) / 2, cy = (ay0 + ay1) / 2;
+    int half_w = (ax1 - ax0) / 2, half_h = (ay1 - ay0) / 2;
+
+    expect(loader_wait_terminal(id, 3000), "the 2000x2000 decode never finished");
+    ui_invalidate();
+
+    media_display_rect(&bx0, &by0, &bx1, &by1);
+    int cx2 = (bx0 + bx1) / 2, cy2 = (by0 + by1) / 2;
+
+    expect(cx2 == cx && cy2 == cy,
+           "the media centre moved from (%d,%d) to (%d,%d) when the preview was promoted",
+           cx, cy, cx2, cy2);
+    expect(bx1 - bx0 >= ax1 - ax0 && by1 - by0 >= ay1 - ay0,
+           "the promoted media is smaller than the preview it replaced");
+    expect(cx - half_w >= bx0 && cx + half_w <= bx1,
+           "the preview's horizontal span %d..%d is not inside the media's %d..%d",
+           cx - half_w, cx + half_w, bx0, bx1);
+    expect(cy - half_h >= by0 && cy + half_h <= by1,
+           "the preview's vertical span %d..%d is not inside the media's %d..%d",
+           cy - half_h, cy + half_h, by0, by1);
+
+    /* The same screen point carries the same image point before and after: the
+       centre of the media is the centre of the preview. */
+    Frame* f = frame_capture();
+    int rx0, ry0, rx1, ry1;
+    media_display_rect(&rx0, &ry0, &rx1, &ry1);
+    expect(rx0 == bx0 && ry0 == by0 && rx1 == bx1 && ry1 == by1, "the display rect is not the media rect");
+
+    frame_free(f);
+    media_clear();
+    test_close_scene(scene);
+    free(path);
+}
+
+/* T5.7 main_thread_never_blocks: queueing a request and repainting while that
+   request is still decoding both come back without waiting for the decode. */
+static void t5_7_main_thread_never_blocks(void)
+{
+    char* path = fixture_path("huge.ppm");
+    Frame* scene = empty_scene(800, 600);
+    int id;
+    int c0, m0, b0;
+
+    c0 = render_composite_count();
+    id = media_load_request(path);
+    expect(id > 0, "the request for huge.ppm was not queued");
+    expect(loader_thread_alive(), "queueing a request did not start the loader thread");
+    expect(loader_thread_id() != GetCurrentThreadId(),
+           "the decode runs on the UI thread (%lu)", (unsigned long)loader_thread_id());
+
+    /* The call returned before the loader thread could have decoded anything:
+       no composite happened, and the request is not terminal. */
+    expect(render_composite_count() == c0, "queueing a request composited %d scenes",
+           render_composite_count() - c0);
+    expect(loader_status(id) != REQUEST_LOADED, "media_load_request returned a finished decode");
+
+    expect(loader_wait_running(2000), "the loader thread never picked the request up");
+
+    c0 = render_composite_count();
+    m0 = render_commit_count();
+    b0 = render_blit_count();
+    ui_invalidate();
+
+    expect(render_composite_count() == c0 + 1, "one repaint composed %d scenes",
+           render_composite_count() - c0);
+    expect(render_commit_count() == m0 + 1, "one repaint published %d scenes",
+           render_commit_count() - m0);
+    expect(render_blit_count() <= b0 + 1, "one repaint wrote the window %d times",
+           render_blit_count() - b0);
+    expect(render_pending() == 0, "a composed scene was never committed");
+
+    /* The repaint is back while the decode is still in flight, so it cannot have
+       waited for it. */
+    expect(loader_status(id) == REQUEST_RUNNING,
+           "the UI thread's repaint came back after the decode was %s", loader_status_name(id));
+
+    expect(loader_wait_terminal(id, 4000), "huge.ppm never finished");
+    expect(loader_status(id) == REQUEST_LOADED, "huge.ppm ended %s", loader_status_name(id));
+
+    ui_invalidate();
+    Frame* f = frame_capture();
+    expect_screen_matches(f, 9, 0, 0, 1);
+    frame_free(f);
+
+    media_clear();
+    test_close_scene(scene);
+    free(path);
+}
+
+/* T5.8 loader_is_reentrant: 50 navigations in a row leave one loaded item and
+   no buffers behind. Every queued file takes far longer to decode than a key
+   press takes, so no request other than the newest can finish before navigation
+   overtakes it: exactly one decode reaches the screen. */
+static void t5_8_loader_is_reentrant(void)
+{
+    static const char* names[3] = { "exif_thumb.jpg", "huge.ppm", "preview.psd" };
+    char* paths[61];
+    const char* order[61];
+    int ids[50];
+    int loaded = 0, cancelled = 0, nonterminal = 0;
+    long long baseline;
+
+    paths[0] = fixture_path("huge.ppm");
+    order[0] = paths[0];
+    for (int i = 1; i < 61; ++i) {
+        paths[i] = fixture_path(names[i % 3]);
+        order[i] = paths[i];
+    }
+
+    Frame* scene = empty_scene(800, 600);
+    vo_seed(order, 61, order[0]);
+
+    int first = media_load_request(order[0]);
+    expect(first > 0, "the request for huge.ppm was not queued");
+    expect(loader_wait_running(2000), "the loader thread never started huge.ppm");
+
+    baseline = image_live_buffers();
+
+    for (int i = 0; i < 50; ++i) {
+        ui_send_key(VK_RIGHT);
+        ids[i] = loader_last_request();
+    }
+
+    expect(loader_wait_idle(2000), "the loader thread is still busy after 50 navigations");
+    expect(loader_request_count() >= 51, "only %d requests were queued", loader_request_count());
+    expect(loader_status(first) == REQUEST_CANCELLED,
+           "the 48 MB decode overtaken by navigation is %s", loader_status_name(first));
+
+    for (int i = 0; i < 50; ++i) {
+        int st = loader_status(ids[i]);
+        if (st == REQUEST_LOADED)    ++loaded;
+        if (st == REQUEST_CANCELLED) ++cancelled;
+        if (st == REQUEST_PENDING || st == REQUEST_RUNNING) ++nonterminal;
+    }
+    expect(loaded == 1, "%d of the 50 navigations are loaded; only the newest can be", loaded);
+    expect(cancelled == 49, "%d navigations are neither loaded nor cancelled",
+           49 - cancelled);
+    expect(nonterminal == 0, "%d navigations are still queued or in flight", nonterminal);
+
+    /* The newest request publishes its stages in order: the embedded preview
+       first, then the media. Each composite harvests one of them. */
+    while (loader_pending_stages()) ui_invalidate();
+
+    int w = 0, h = 0;
+    media_image_size(&w, &h);
+    expect(w > 0 && h > 0, "nothing is on screen after 50 navigations");
+    expect(strcmp(shown_path(), order[50]) == 0,
+           "the screen shows %s, the last navigation was %s", shown_path(), order[50]);
+    expect(media_displayed_is_preview() == 0, "the last item is still shown as a preview");
+    expect(loader_pending_stages() == 0, "%d stages are still queued", loader_pending_stages());
+
+    expect(image_live_buffers() == baseline + 1,
+           "%d pixel buffers are live; the displayed item is one", (int)image_live_buffers());
+    media_clear();
+    ui_invalidate();
+    expect(image_live_buffers() == baseline,
+           "%d pixel buffers survived the abandoned decodes", (int)image_live_buffers());
+    expect(image_live_bytes() == 0, "%zu bytes of pixels are still held", image_live_bytes());
+
+    for (int i = 0; i < 61; ++i) free(paths[i]);
+    vo_clear();
+    media_clear();
+    test_close_scene(scene);
+}
+
+/* A PSD's flattened preview plane is handed over before its channel planes are
+   decoded: the preview is a real image, not a placeholder. */
+static void t5_9_psd_preview_first(void)
+{
+    char* path = fixture_path("preview.psd");
+    Frame* scene = empty_scene(800, 600);
+    int id = media_load_request(path);
+    int w = 0, h = 0;
+
+    expect(id > 0, "the request for preview.psd was not queued");
+    expect(loader_wait_thumbnail(id, 2000), "preview.psd handed over no embedded preview");
+    expect(loader_status(id) == REQUEST_RUNNING,
+           "the preview arrived when the decode was already %s", loader_status_name(id));
+
+    ui_invalidate();
+    Frame* f = frame_capture();
+
+    media_image_size(&w, &h);
+    expect(w == 1200 && h == 900, "the preview is %dx%d, the PSD's preview plane is 1200x900", w, h);
+    expect(media_displayed_is_preview(), "the PSD preview is not recorded as a preview");
+    /* Clipped to the media area: the whole area is covered by the preview. */
+    int left, top, right, bottom, bright;
+    int area = media_area_bottom();
+    expect(ink_box(f, area, &left, &top, &right, &bottom, &bright) > 0,
+           "the PSD preview painted nothing");
+    expect_screen_matches(f, 12, 0, 0, 1);
+
+    frame_free(f);
+    expect(loader_wait_terminal(id, 3000), "preview.psd never finished loading");
+    expect(loader_status(id) == REQUEST_LOADED, "preview.psd ended %s", loader_status_name(id));
+    ui_invalidate();
+    f = frame_capture();
+    media_image_size(&w, &h);
+    expect(w == 1200 && h == 900, "the full media is %dx%d, the file is 1200x900", w, h);
+    expect(!media_displayed_is_preview(), "the full media is still flagged as a preview");
+    expect_screen_matches(f, 7, 0, 0, 1);
+    frame_free(f);
+
+    media_clear();
+    test_close_scene(scene);
+    free(path);
+}
+
+/* An abandoned request publishes nothing: its stage is discarded, and the
+   request that replaces it is the only one the UI thread can harvest. */
+static void t5_10_no_stage_from_cancelled_request(void)
+{
+    char* a = fixture_path("huge.ppm");
+    char* b = fixture_path("seed8.png");
+    Frame* scene = empty_scene(800, 600);
+    int id = media_load_request(a);
+
+    expect(id > 0, "the request for huge.ppm was not queued");
+    expect(loader_wait_running(2000), "the loader thread never started huge.ppm");
+    expect(loader_request_preview(id) == 0, "a PPM has no embedded preview");
+
+    loader_cancel_pending();
+    expect(loader_wait_idle(2000), "the abandoned request is still in flight");
+    expect(loader_status(id) == REQUEST_CANCELLED, "the abandoned request is %s",
+           loader_status_name(id));
+    expect(loader_pending_stages() == 0, "%d stages were left in the queue", loader_pending_stages());
+
+    int second = media_load_request(b);
+    expect(second > 0, "the request for seed8.png was not queued");
+    expect(loader_wait_loaded(second, 2000), "seed8.png never finished loading");
+    expect(loader_pending_stages() == 1, "the loaded request queued %d stages", loader_pending_stages());
+
+    ui_invalidate();
+    Frame* f = frame_capture();
+    int w = 0, h = 0;
+    media_image_size(&w, &h);
+    expect(w == 8 && h == 8, "the screen shows %dx%d; the file is 8x8", w, h);
+    expect(strcmp(shown_path(), b) == 0, "the screen shows %s", shown_path());
+    expect_screen_matches(f, 1, 0, 0, 1);
+    frame_free(f);
+
+    media_clear();
+    test_close_scene(scene);
+    free(a);
+    free(b);
+}
+
+void register_phase5_tests(void)
+{
+    test_register("T5.1", "thumbnail_first",              t5_1_thumbnail_first);
+    test_register("T5.2", "loading_overlay",              t5_2_loading_overlay);
+    test_register("T5.3", "no_overlay_for_fast",          t5_3_no_overlay_for_fast);
+    test_register("T5.4", "previous_stays",               t5_4_previous_stays);
+    test_register("T5.5", "cancel_on_navigate",           t5_5_cancel_on_navigate);
+    test_register("T5.6", "zoom_survives_promotion",      t5_6_zoom_survives_promotion);
+    test_register("T5.7", "main_thread_never_blocks",     t5_7_main_thread_never_blocks);
+    test_register("T5.8", "loader_is_reentrant",          t5_8_loader_is_reentrant);
+    test_register("T5.9", "psd_preview_first",            t5_9_psd_preview_first);
+    test_register("T5.10", "no_stage_from_cancelled",      t5_10_no_stage_from_cancelled_request);
+}

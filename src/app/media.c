@@ -13,16 +13,29 @@
 #include "util.h"
 #include "image.h"
 #include "loader.h"
+#include "loaderthread.h"
 #include "mediatype.h"
+#include "vieworder.h"
 
 /* --------------------------------------------------------------------------
    One media item at a time: its decoded pixels or the reason it has none.
 
-   media_load() runs the handler lifecycle - probe, open (header only), load,
-   first frame, close - and keeps the geometry and frame count the handler
-   reported. The calling thread drives the decode synchronously, and the result
-   is either full-resolution RGBA on the heap or a textual error that the
-   composite renders where the media would have been.
+   The pixels are produced on the loader thread. The UI thread asks for a file
+   (media_load_request) and never waits for it; on its next composite pass it
+   takes whatever stage the loader published (media_poll). A stage is an
+   embedded preview, the finished media, or the reason it failed.
+
+   media_load() decodes on the calling thread through the same lifecycle -
+   probe, open (header only), load, first frame, close - and is used where a
+   result is needed synchronously.
+
+   | what is on screen          | how it got there                            |
+   |----------------------------|-------------------------------------------|
+   | the current item's pixels  | media_poll applied a stage                 |
+   | an embedded preview        | a preview stage arrived before the media   |
+   | "Loading..."               | a decode passed 10 ms and nothing else to  |
+   |                            | show was already on screen                 |
+   | an error text and a button | a stage carried no pixels                  |
    -------------------------------------------------------------------------- */
 
 static Image     g_item;                /* the pixels currently displayed      */
@@ -34,6 +47,9 @@ static MediaKind   g_kind   = KIND_UNKNOWN;
 static const Loader* g_loader  = NULL;  /* the handler that served this item    */
 static int         g_frames    = 0;     /* frames the file has: 1 for a still   */
 static int         g_loops     = 0;     /* 0 = forever, 1 = once, N = N passes  */
+
+static int       g_request_id = -1;     /* the newest load the UI asked for     */
+static int       g_preview    = 0;      /* on-screen pixels came from a preview */
 
 static int       g_rect_x0 = 0, g_rect_y0 = 0;
 static int       g_rect_x1 = 0, g_rect_y1 = 0;
@@ -73,14 +89,6 @@ void media_display_rect(int* x0, int* y0, int* x1, int* y1)
     if (y1) *y1 = g_rect_y1;
 }
 
-/* A decoder reports its failure in the thread's last-error slot; this module's
-   own error slot is where the composite reads it from. */
-static void note_decoder_error(const char* fallback)
-{
-    const char* msg = util_last_error();
-    error_set(&g_error, "%s", msg && msg[0] ? msg : fallback);
-}
-
 void media_clear(void)
 {
     image_free(&g_item);
@@ -91,6 +99,7 @@ void media_clear(void)
     g_loader = NULL;
     g_frames = 0;
     g_loops  = 0;
+    g_preview = 0;
     g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
 
     hide_open_button();
@@ -99,8 +108,98 @@ void media_clear(void)
     ui_bar_media_animated(0);
 }
 
+/* ------------------------------------------------------- request and harvest */
+
+/* Queue a decode on the loader thread. Returns the request id, or -1. */
+int media_load_request(const char* path)
+{
+    int id = loader_request(path);
+    if (id > 0) g_request_id = id;
+    return id;
+}
+
+/* The stage's path, error text and pixel buffer become the media item's: the
+   buffers move, they are not copied. */
+static void media_apply_stage(MediaStage* s)
+{
+    media_clear();
+
+    g_path   = s->path;   s->path = NULL;
+    g_error  = s->error;  s->error = NULL;
+    g_item   = s->pixels; image_init(&s->pixels);
+
+    g_format  = s->format;
+    g_kind    = s->kind;
+    g_loader  = s->loader;
+    g_frames  = s->info.frames;
+    g_loops   = s->info.loops;
+    g_preview = s->is_thumbnail;
+
+    ui_bar_media_loaded(1);
+    ui_bar_media_animated(loader_is_animated(g_loader));
+}
+
+/* 1 when the loader thread had published a stage and it is now the item. A stage
+   belonging to a request navigation abandoned is dropped, so the item already on
+   screen stays the current one. */
+int media_poll(void)
+{
+    MediaStage stage;
+    while (loader_take_stage(&stage)) {
+        if (loader_request_is_active(stage.request_id)) {
+            media_apply_stage(&stage);
+            loader_clear_stage(&stage);
+            return 1;
+        }
+        loader_clear_stage(&stage);
+    }
+    return 0;
+}
+
+/* Waits for this UI thread's newest request to reach a final state: loaded,
+   failed or abandoned. It blocks on the loader's state event, so there is no
+   polling; the timeout is a safety net. */
+int media_wait_loaded(int timeout_ms)
+{
+    if (g_request_id <= 0) return 1;
+    return loader_wait_terminal(g_request_id, timeout_ms);
+}
+
+int media_loading(void)
+{
+    if (loader_is_running()) return 1;
+    return g_request_id > 0 && loader_status(g_request_id) == REQUEST_PENDING;
+}
+
+int media_displayed_is_preview(void) { return g_preview; }
+
+/* ----------------------------------------------------------- navigation */
+
+/* Queue a decode for one file. */
+int media_show(const char* path) { return media_load_request(path); }
+
+/* Step along the view-order. A navigation request supersedes the decode in
+   flight: the loader thread abandons it at its next unit of work, and the item
+   already on screen stays there until the new one is ready. */
+int media_go_prev(void)
+{
+    const char* path = vo_move(-1);
+    return path ? media_load_request(path) : -1;
+}
+
+int media_go_next(void)
+{
+    const char* path = vo_move(+1);
+    return path ? media_load_request(path) : -1;
+}
+
 int media_load(const char* path)
 {
+    /* A synchronous load owns the screen: nothing in the queue may publish a
+       stage over it afterwards. */
+    loader_cancel_pending();
+    loader_wait_idle(2000);
+
     media_clear();
 
     if (!path || !path[0]) {
@@ -109,60 +208,14 @@ int media_load(const char* path)
         return 0;
     }
 
-    g_path = heap_strdup(path);
+    /* A stage left over from an earlier request must not be applied. */
+    MediaStage stale;
+    if (loader_take_stage(&stale)) loader_clear_stage(&stale);
 
-    MediaProbe probe;
-    if (!mediatype_probe_file(path, &probe)) {
-        error_set(&g_error, "%s", mediatype_error_text(&probe));
-        mediatype_probe_free(&probe);
-        ui_bar_media_loaded(1);
-        return 0;
-    }
-
-    g_format = probe.format;
-    g_kind   = probe.kind;
-    g_loader = loader_for_probe(&probe);
-
-    if (!g_loader) {
-        error_set(&g_error, "no media handler covers %s (\"%s\")",
-                  mediatype_format_name(probe.format), path);
-    } else if (!loader_decoder_ready(g_loader)) {
-        error_set(&g_error, "%s has no decoder yet (handler %s)",
-                  mediatype_format_name(probe.format), g_loader->name);
-    } else {
-        LoaderOptions opts;
-        opts.stream_frames = config()->stream_animations ? 1 : 0;
-
-        LoaderCtx* ctx = NULL;
-        LoaderInfo info;
-        memset(&info, 0, sizeof(info));
-
-        LoadStatus st = g_loader->open(path, &probe, &opts, NULL, NULL, &ctx, &info);
-        if (st == LOAD_OK) {
-            if (g_loader->load) st = g_loader->load(ctx, NULL, NULL, NULL, NULL);
-            if (st == LOAD_OK) {
-                FrameInfo frame;
-                frame.index    = 0;
-                frame.delay_ms = 0;
-                st = g_loader->first(ctx, &g_item, 1, &frame, NULL, NULL);
-            }
-            g_loader->close(ctx);
-        }
-
-        if (st == LOAD_OK) {
-            g_frames = info.frames;
-            g_loops  = info.loops;
-        } else if (st != LOAD_CANCELLED) {
-            note_decoder_error("the decoder produced no pixels");
-        }
-        /* LOAD_CANCELLED leaves the item empty with no error text: the load was
-           stopped on purpose. */
-    }
-
-    mediatype_probe_free(&probe);
-
-    ui_bar_media_loaded(1);
-    ui_bar_media_animated(media_is_animated());
+    MediaStage stage;
+    loader_decode_now(path, &stage);
+    media_apply_stage(&stage);
+    loader_clear_stage(&stage);
 
     return media_has_pixels();
 }
@@ -372,10 +425,43 @@ static void blit_image(const Image* im, unsigned char* stage, int stage_w,
     }
 }
 
+/* The overlay belongs to the decode in flight, not to the item on screen. It is
+   off when the pixels already shown are that request's own embedded preview:
+   then there is nothing to hide while the rest of the file is read. */
+static int overlay_wanted(void)
+{
+    if (!loader_overlay_armed()) return 0;
+
+    int running = loader_running_request();
+    if (running <= 0) return 0;
+    if (g_preview && g_request_id == running) return 0;
+    return 1;
+}
+
+static void draw_loading_overlay(HDC dc, int area_w, int area_h)
+{
+    const Config* c = config();
+    static const wchar_t text[] = L"Loading...";
+    int len = (int)wcslen(text);
+
+    SelectObject(dc, render_text_font());
+    SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
+    SetBkMode(dc, TRANSPARENT);
+
+    SIZE ext;
+    GetTextExtentPoint32W(dc, text, len, &ext);
+
+    SelectClipRgn(dc, NULL);
+    IntersectClipRect(dc, 0, 0, area_w, area_h);
+    TextOutW(dc, (area_w - ext.cx) / 2, (area_h - ext.cy) / 2, text, len);
+    SelectClipRgn(dc, NULL);
+}
+
 int media_composite(HDC dc, unsigned char* stage, int client_w, int media_bottom)
 {
     if (!dc || !stage || client_w <= 0 || media_bottom <= 0) return 0;
     int area_h = media_bottom;
+    int loading = overlay_wanted();
 
     if (media_has_pixels()) {
         const Image* im = &g_item;
@@ -396,6 +482,17 @@ int media_composite(HDC dc, unsigned char* stage, int client_w, int media_bottom
             g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
         }
 
+        if (loading) draw_loading_overlay(dc, client_w, area_h);
+
+        hide_open_button();
+        return 1;
+    }
+
+    if (loading) {
+        /* Nothing to show yet: the overlay takes the place of an older error
+           text, which would otherwise stay on screen while a new file loads. */
+        draw_loading_overlay(dc, client_w, area_h);
+        g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
         hide_open_button();
         return 1;
     }

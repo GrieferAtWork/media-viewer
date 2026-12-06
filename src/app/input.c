@@ -71,6 +71,8 @@ void input_execute_command(Command cmd)
     switch (cmd) {
         case CMD_TOGGLE_FULLSCREEN: window_toggle_fullscreen(); break;
         case CMD_EXIT_FULLSCREEN:   window_set_fullscreen(0); break;
+        case CMD_PREV:              media_go_prev(); break;
+        case CMD_NEXT:              media_go_next(); break;
         case CMD_SHOW_IN_EXPLORER:  show_in_explorer(NULL);   break;
         case CMD_OPEN_EXTERNALLY: {
             const char* path = media_current_path();
@@ -78,9 +80,9 @@ void input_execute_command(Command cmd)
             break;
         }
         default:
-            /* Navigation, zoom, pan and play/pause are wired to the media
-               engine once it exists; the counter already proves the dispatch
-               path works end to end. */
+            /* Zoom, pan and play/pause are wired to the media engine once it
+               exists; the counter already proves the dispatch path works end to
+               end. */
             break;
     }
 }

@@ -9,6 +9,8 @@
 #include "window.h"
 #include "render.h"
 #include "media.h"
+#include "loaderthread.h"
+#include "vieworder.h"
 #include "ui_bar.h"
 #include "input.h"
 #include "config.h"
@@ -23,6 +25,7 @@
 #include "tests/test_phase3.h"
 #include "tests/test_phase4.h"
 #include "tests/test_phase4_5.h"
+#include "tests/test_phase5.h"
 #include "tests/fixtures.h"
 
 /* Exit codes: 0 = passed, 1 = assertion failure, 2 = bad usage/no test
@@ -49,6 +52,8 @@ static int exception_filter(DWORD code)
 /* Release everything we own before the process exits. */
 static void shutdown_all(void)
 {
+    loader_thread_shutdown();   /* stop the decode before the item is freed */
+    vo_shutdown();
     media_shutdown();
     window_close();
     ui_bar_shutdown();
@@ -79,6 +84,7 @@ static int run_selftest(int list, int phase, const char* only)
         register_phase3_tests();
         register_phase4_tests();
         register_phase4_5_tests();
+        register_phase5_tests();
 
         if (list) {
             test_list();
@@ -165,7 +171,15 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    if (initial_file) render_set_status_text(initial_file);
+    loader_thread_start();
+
+    if (initial_file) {
+        const char* alone[1] = { initial_file };
+        vo_seed(alone, 1, initial_file);
+        render_set_status_text(initial_file);
+        media_show(initial_file);        /* decoded on the loader thread       */
+    }
+
     ui_invalidate();
 
     MSG msg;

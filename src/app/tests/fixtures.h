@@ -34,13 +34,25 @@ int fixture_write_tga (const char* name, int w, int h, unsigned int seed);
 int fixture_write_png_gray (const char* name, int w, int h, unsigned int seed);
 int fixture_write_png_alpha(const char* name, int w, int h, unsigned int seed);
 int fixture_write_png_16   (const char* name, int w, int h, unsigned int seed);
-int fixture_write_psd      (const char* name, int w, int h, unsigned int seed);
+
+/* A raw PSD. preview_seed 0 writes no preview block; any other value writes a
+   flattened preview (uncompressed, one plane per channel, same dimensions as
+   the image) built from that seed, so the preview and the image differ. */
+int fixture_write_psd      (const char* name, int w, int h, unsigned int seed,
+                            unsigned int preview_seed);
 
 /* JPEG made of flat 8x8 blocks, each block the seeded colour of its block
    coordinate. Quality 100 means unit quantization tables and no chroma
    subsampling, so a block survives the DCT whole; the YCbCr round trip and the
    decoder's fixed-point IDCT still leave at most one unit per channel. */
 int fixture_write_jpg_blocks(const char* name, int w, int h, unsigned int seed, int quality);
+
+/* A JPEG of flat 8x8 blocks that also carries an EXIF APP1 marker holding a
+   complete flat-block JPEG of itself as a single strip - the same shape a
+   camera writes. The thumbnail's own pixels are fixture_expected_pixel with
+   the thumbnail seed, block-quantised like the main image. */
+int fixture_write_jpg_preview(const char* name, int w, int h, unsigned int seed,
+                              int quality, int tw, int th, unsigned int tseed);
 
 /* JPEGs libjpeg writes because stb's writer cannot emit them: a one-channel
     grayscale file and a four-channel CMYK file, both made of flat 8x8 blocks.

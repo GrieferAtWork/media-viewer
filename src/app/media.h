@@ -11,19 +11,50 @@
 /* --------------------------------------------------------------------------
    media.c - the media item currently on screen.
 
-   media_load() runs the decode path end to end: probe the file, take the
-   handler the registry routes it to, open it (header only), let it load, take
-   its first frame and close it. Any failure - unreadable file, unknown format,
-   a handler without a decoder - leaves the library's own technical description
-   in the error text, which the composite draws in place of the media together
-   with an "Open Externally" button.
+   Decoding happens on the loader thread (loaderthread.c). The UI thread asks
+   for a file with media_load_request, keeps painting the item it already has,
+   and applies a stage with media_poll on its next composite pass. A stage is an
+   embedded preview, the finished media, or the reason the decode failed.
+
+   media_load() decodes on the calling thread through the same path - probe the
+   file, take the handler the registry routes it to, open it (header only), let
+   it load, take its first frame and close it. Any failure - unreadable file,
+   unknown format, a handler without a decoder - leaves the library's own
+   technical description in the error text, which the composite draws in place of
+   the media together with an "Open Externally" button.
 
    The composite draws into render.c's stage buffer and reports where the image
    landed, so pixel assertions and later zoom/pan phases use the same geometry.
    -------------------------------------------------------------------------- */
 
-/* Decode `path`. Returns 1 when pixels are available, 0 when the item carries
-   an error instead. The previous item is replaced. */
+/* Queue a decode on the loader thread and return its request id, or -1 for an
+   empty path. Returns immediately: the UI thread never waits here. */
+int media_load_request(const char* path);
+
+/* Apply a stage the loader thread published. Returns 1 when one was waiting.
+   Called from the UI thread's composite pass. */
+int media_poll(void);
+
+/* Wait for the newest request this module queued to reach a final state. The
+   wait blocks on the loader's state event; timeout_ms is a safety net. */
+int media_wait_loaded(int timeout_ms);
+
+/* 1 while a decode of a queued request is pending or in flight. */
+int media_loading(void);
+
+/* 1 when the pixels on screen came from an embedded preview rather than the
+   media file itself. */
+int media_displayed_is_preview(void);
+
+/* Queue a decode for one file, and step along the view-order. Navigation
+   supersedes a decode in flight; the item on screen stays until the new one
+   is ready. Returns the request id, or -1 when there is nothing to show. */
+int media_show(const char* path);
+int media_go_prev(void);
+int media_go_next(void);
+
+/* Decode `path` on the calling thread. Returns 1 when pixels are available, 0
+   when the item carries an error instead. The previous item is replaced. */
 int media_load(const char* path);
 
 /* Drop the current item (pixels, error text, button visibility). */

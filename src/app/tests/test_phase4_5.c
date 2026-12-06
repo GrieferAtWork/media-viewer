@@ -305,7 +305,8 @@ static void t4_18_first_keeps_frame_0_while_the_caller_streams(void)
 
 static void t4_19_handover_moves_or_copies_as_asked(void)
 {
-    Image f0; image_alloc(&f0, 3, 2);
+    Image f0; image_init(&f0);
+    image_alloc(&f0, 3, 2);
     for (int i = 0; i < 6; ++i) {
         f0.rgba[i * 4 + 0] = (unsigned char)(i + 1);
         f0.rgba[i * 4 + 1] = 200;

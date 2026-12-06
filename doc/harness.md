@@ -34,6 +34,7 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 | `src/app/tests/test_phase3.c` | Phase 3 (media-type detection, loader registry) tests |
 | `src/app/tests/test_phase4.c` | Phase 4 (still-image decoding, error view) tests |
 | `src/app/tests/test_phase4_5.c` | Phase 4.5 (decode interface: status codes, cancellation, frame-0 ownership, capabilities) tests |
+| `src/app/tests/test_phase5.c` | Phase 5 (async loading: previews, the overlay, cancellation, re-entrancy) tests |
 | `src/app/tests/fixtures.c` | seed-derived media writers + decoder |
 | `src/app/mediatype.c` | header sniff + extension table + config filtering (see `doc/mediatype.md`) |
 | `src/app/loader.h` | the decode interface: `LoadStatus`, entry-point typedefs, `LoaderInfo`, `FrameInfo`, `RasterRequest` (see `doc/loader.md`) |
@@ -143,6 +144,19 @@ changes the next capture. In self-test mode the config file is
 `clock_create()` / `clock_advance(ms)` / `clock_pause()` / `clock_resume()` /
 `clock_delete()`; `clock_live_count()` reports how many exist. Tests advance and
 delete clocks rather than waiting on time.
+
+## Threads
+
+Three threads, as `AGENTS.md` prescribes: the UI/main thread, which never waits
+for a decode; the image loader thread (`doc/loaderthread.md`); and the
+view-order loader thread (`doc/vieworder.md`), an STA thread that exits once the
+order is complete. Nothing polls: every wait is a blocked
+`WaitForSingleObject` on an event the producer sets at each state change, so an
+idle app uses no CPU. Tests express an async expectation as a wait
+(`media_wait_loaded`, `loader_wait_idle`, `loader_wait_terminal`,
+`loader_wait_thumbnail`, `loader_wait_overlay`) whose timeout is a safety net
+rather than a delay. `test_budget_tripped()` and `test_budget_would_trip(ms)`
+report a test that runs past `TEST_BUDGET_MS` (1000 ms).
 
 ## Heap discipline
 

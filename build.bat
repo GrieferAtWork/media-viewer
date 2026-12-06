@@ -119,6 +119,9 @@ for /f "usebackq delims=" %%F in ("%STALE_LIST%") do (
     )
     set /a COMPILED+=1
 )
+if errorlevel 1 (
+    exit /b 1
+)
 
 if !SRCCOUNT! equ 0 (
     echo [error] no sources found under %APPSRC%

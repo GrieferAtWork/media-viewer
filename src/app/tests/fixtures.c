@@ -359,7 +359,8 @@ static void put_be16(Buf* b, unsigned int v)
     buf_append(b, d, 2);
 }
 
-int fixture_write_psd(const char* name, int w, int h, unsigned int seed)
+int fixture_write_psd(const char* name, int w, int h, unsigned int seed,
+                      unsigned int preview_seed)
 {
     if (w <= 0 || h <= 0) return 0;
 
@@ -386,6 +387,22 @@ int fixture_write_psd(const char* name, int w, int h, unsigned int seed)
                 unsigned char v = (unsigned char)(ch == 0 ? r : (ch == 1 ? g : bl));
                 buf_append(&b, &v, 1);
             }
+
+    if (preview_seed) {
+        /* Photoshop's flattened preview: a length, a compression flag, then one
+           plane per channel at the image's own dimensions. */
+        long long pixels = (long long)w * h;
+        put_be32(&b, (unsigned int)(2 + 3 * pixels));
+        put_be16(&b, 0);
+        for (int ch = 0; ch < 3; ++ch)
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < w; ++x) {
+                    int r, g, bl, a;
+                    fixture_expected_pixel(preview_seed, x, y, &r, &g, &bl, &a);
+                    unsigned char v = (unsigned char)(ch == 0 ? r : (ch == 1 ? g : bl));
+                    buf_append(&b, &v, 1);
+                }
+    }
 
     char* path = fixture_path(name);
     int ok = heap_write_file(path, b.data, b.len);
@@ -569,9 +586,149 @@ int fixture_write_jpg_cmyk_blocks(const char* name, int w, int h,
     return ok;
 }
 
+/* ---------------------------------------------------------------- an embedded preview
+
+   libjpeg compresses into memory, so the thumbnail and the main picture can be
+   assembled into one file: SOI, an APP1 marker holding a TIFF whose IFD points
+   at the thumbnail strip, then the rest of the main JPEG. */
+
+static int write_jpg_rgb_mem(Buf* out, int w, int h, const unsigned char* rgb, int quality)
+{
+    struct jpeg_compress_struct cinfo;
+    FixJpegErr err;
+    unsigned char* dest = NULL;
+    unsigned long dest_len = 0;
+
+    cinfo.err = jpeg_std_error(&err.pub);
+    err.pub.error_exit   = fix_jpeg_fail;
+    err.pub.emit_message = fix_jpeg_silent;
+
+    if (setjmp(err.jump)) {
+        jpeg_destroy_compress(&cinfo);
+        return 0;
+    }
+    jpeg_create_compress(&cinfo);
+    jpeg_mem_dest(&cinfo, &dest, &dest_len);
+
+    cinfo.image_width      = (JDIMENSION)w;
+    cinfo.image_height     = (JDIMENSION)h;
+    cinfo.input_components = 3;
+    cinfo.in_color_space   = JCS_RGB;
+    jpeg_set_defaults(&cinfo);
+    jpeg_set_quality(&cinfo, quality, TRUE);
+    /* Sampling every component at every sample keeps each 8x8 block
+       independent, so the fixture's flat blocks survive the round trip. */
+    for (int comp = 0; comp < cinfo.num_components; ++comp) {
+        cinfo.comp_info[comp].h_samp_factor = 1;
+        cinfo.comp_info[comp].v_samp_factor = 1;
+    }
+
+    jpeg_start_compress(&cinfo, TRUE);
+    for (int y = 0; y < h; ++y) {
+        JSAMPROW row = (JSAMPROW)(rgb + (size_t)y * (size_t)w * 3);
+        jpeg_write_scanlines(&cinfo, &row, 1);
+    }
+    jpeg_finish_compress(&cinfo);
+    jpeg_destroy_compress(&cinfo);
+
+    if (!dest) return 0;
+    buf_append(out, dest, (size_t)dest_len);
+    free(dest);
+    return 1;
+}
+
+static void fill_block_rgb(int w, int h, unsigned char* rgb, unsigned int seed)
+{
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            int r, g, b, a;
+            fixture_expected_pixel(seed, x / 8, y / 8, &r, &g, &b, &a);
+            size_t i = ((size_t)y * w + x) * 3;
+            rgb[i] = (unsigned char)r; rgb[i + 1] = (unsigned char)g; rgb[i + 2] = (unsigned char)b;
+        }
+}
+
+static void put_le16(Buf* b, unsigned int v)
+{
+    unsigned char d[2] = { (unsigned char)(v & 0xff), (unsigned char)((v >> 8) & 0xff) };
+    buf_append(b, d, 2);
+}
+
+static void put_le32(Buf* b, unsigned int v)
+{
+    unsigned char d[4] = { (unsigned char)(v & 0xff), (unsigned char)((v >> 8) & 0xff),
+                           (unsigned char)((v >> 16) & 0xff), (unsigned char)((v >> 24) & 0xff) };
+    buf_append(b, d, 4);
+}
+
+static void put_ifd_entry(Buf* b, unsigned int tag, unsigned int value)
+{
+    put_le16(b, tag);
+    put_le16(b, 4);        /* LONG */
+    put_le32(b, 1);        /* one value */
+    put_le32(b, value);
+}
+
+int fixture_write_jpg_preview(const char* name, int w, int h, unsigned int seed,
+                              int quality, int tw, int th, unsigned int tseed)
+{
+    if (w <= 0 || h <= 0 || tw <= 0 || th <= 0) return 0;
+
+    unsigned char* rgb_main  = (unsigned char*)malloc((size_t)w * (size_t)h * 3);
+    unsigned char* rgb_thumb = (unsigned char*)malloc((size_t)tw * (size_t)th * 3);
+    if (!rgb_main || !rgb_thumb) { free(rgb_main); free(rgb_thumb); return 0; }
+
+    fill_block_rgb(w, h, rgb_main, seed);
+    fill_block_rgb(tw, th, rgb_thumb, tseed);
+
+    Buf main;  buf_init(&main);
+    Buf thumb; buf_init(&thumb);
+    Buf out;   buf_init(&out);
+
+    int ok = 0;
+    if (write_jpg_rgb_mem(&main, w, h, rgb_main, quality) &&
+        write_jpg_rgb_mem(&thumb, tw, th, rgb_thumb, 100) && main.len > 2) {
+        /* A marker's length word counts itself: the payload is the value minus
+           two. The IFD body is 2 + 5*12 bytes and the "next IFD" field is 4
+           more, so the strip starts at offset 74 of the TIFF - that is the
+           value the StripOffsets entry must carry. */
+        buf_append(&out, main.data, 2);          /* SOI */
+        buf_append(&out, "\377\341", 2);        /* APP1 */
+        put_be16(&out, (unsigned int)(2 + 6 + 8 + 2 + 5 * 12 + 4 + thumb.len));
+        buf_append(&out, "Exif\0\0", 6);
+        buf_append(&out, "II", 2);              /* little-endian TIFF */
+        put_le16(&out, 42);
+        put_le32(&out, 8);                      /* IFD0 right after the header */
+        put_le16(&out, 5);
+        put_ifd_entry(&out, 0x0100, (unsigned int)tw);
+        put_ifd_entry(&out, 0x0101, (unsigned int)th);
+        put_ifd_entry(&out, 0x0103, 6);         /* JPEG compression */
+        put_ifd_entry(&out, 0x0111, 74);        /* strip offset */
+        put_ifd_entry(&out, 0x0117, (unsigned int)thumb.len);
+        put_le32(&out, 0);                      /* no second IFD */
+        buf_append(&out, thumb.data, thumb.len);
+        buf_append(&out, main.data + 2, main.len - 2);
+    }
+
+    if (out.len) {
+        char* path = fixture_path(name);
+        ok = heap_write_file(path, out.data, out.len) != 0;
+        if (!ok) util_set_error("could not write the preview fixture %s", path);
+        free(path);
+    }
+
+    free(rgb_main);
+    free(rgb_thumb);
+    buf_free(&main);
+    buf_free(&thumb);
+    buf_free(&out);
+    return ok;
+}
+
 /* Exact bytes - the media-type tests need files whose contents are known
    verbatim: truncated headers, a PNG under a .txt name, tiny text files. */
 int fixture_write_raw(const char* name, const void* data, size_t len)
+
 {
     char* path = fixture_path(name);
     int ok = heap_write_file(path, data, len) != 0;
@@ -681,9 +838,16 @@ void fixtures_prepare(void)
     fixture_write_png_gray("gray8.png",  8, 8, 1);
     fixture_write_png_alpha("alpha8.png", 8, 8, 4);
     fixture_write_png_16("sample16.png", 8, 8, 5);
-    fixture_write_psd("sample.psd", 12, 9, 6);
+    fixture_write_psd("sample.psd", 12, 9, 6, 0);
     fixture_write_png("dot.png", 1, 1, 3);
     fixture_write_ppm("huge.ppm", 8000, 2000, 9);
+
+    /* Phase 5 fixtures: a picture that carries a preview of itself, a PSD with
+       a flattened preview plane, and a small PNG whose decode cannot reach the
+       ten milliseconds the overlay needs. */
+    fixture_write_jpg_preview("exif_thumb.jpg", 2000, 2000, 2, 100, 32, 32, 5);
+    fixture_write_psd("preview.psd", 1200, 900, 7, 12);
+    fixture_write_png("seed16.png", 16, 16, 11);
 
     /* A PPM whose header is complete and whose pixel data is absent: the
        geometry is readable, the decode is not. */

@@ -27,6 +27,12 @@ void   image_free(Image* im);
 int    image_is_valid(const Image* im);
 size_t image_byte_count(const Image* im);
 
+/* How many pixel buffers the process holds right now, and how many bytes those
+   pixels occupy. Both counters move atomically, so a decoder thread and the UI
+   thread can each read a consistent number. */
+long long image_live_buffers(void);
+size_t    image_live_bytes(void);
+
 /* Adopt a decoder's buffer. Takes ownership of rgba; on failure rgba is freed
    and the image stays empty. There is no channel argument: a decoder that
    cannot deliver 4 bytes per pixel has to expand it before calling this. */

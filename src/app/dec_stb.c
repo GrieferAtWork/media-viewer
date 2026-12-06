@@ -31,6 +31,11 @@
 #define STBI_THREAD_LOCAL __declspec(thread)
 #include "../external/stb/stb_image.h"
 
+/* Bytes fetched per unit of work: small enough that a long decode can be
+   interrupted at any point, large enough that a 48 MB file needs only a few
+   thousand calls. */
+#define STB_READ_BLOCK 4096
+
 typedef struct StbStream {
     FILE*         file;
     CancelCheckFn cancel;
@@ -41,12 +46,28 @@ typedef struct StbStream {
 static int stb_stream_read(void* user, char* data, int size)
 {
     StbStream* s = (StbStream*)user;
-    if (s->cancelled) return 0;
-    if (s->cancel && s->cancel(s->cookie)) {
-        s->cancelled = 1;
-        return 0;
+    size_t got = 0;
+
+    /* stb asks for a 128 byte refill, but a bulk read (a binary PPM's pixel
+       array) can ask for megabytes at once. Reading in blocks keeps every
+       request a unit of work: the cancel predicate is consulted before each
+       block, so a long decode is interruptable and its elapsed time is
+       measured as it goes. */
+    while (got < (size_t)size) {
+        if (s->cancelled) return (int)got;
+        if (s->cancel && s->cancel(s->cookie)) {
+            s->cancelled = 1;
+            return (int)got;
+        }
+
+        size_t want = (size_t)size - got;
+        if (want > STB_READ_BLOCK) want = STB_READ_BLOCK;
+
+        size_t read = fread(data + got, 1, want, s->file);
+        if (read == 0) return (int)got;
+        got += read;
     }
-    return (int)fread(data, 1, (size_t)size, s->file);
+    return (int)got;
 }
 
 static void stb_stream_skip(void* user, int n)
@@ -70,6 +91,11 @@ typedef struct StbCtx {
     int         w, h;        /* geometry read from the header */
     int         streaming;   /* LoaderOptions.stream_frames: the caller streams frames */
     Image       frame0;      /* decoded frame 0, owned by the context until handed over */
+
+    /* PSD only: where Photoshop's flattened preview plane starts. preview_at is
+       0 when the file has no readable preview. */
+    long long   preview_at;
+    int         preview_planes;
 } StbCtx;
 
 /* -1: cancelled. 0: failed (reason in the thread's last-error slot). 1: frame 0
@@ -112,9 +138,146 @@ static int stb_frame0(StbCtx* c, CancelCheckFn cancel, void* cancel_cookie)
         return 0;
     }
 
-    c->frame0.w   = w;
-    c->frame0.h   = h;
-    c->frame0.rgba = px;
+    /* image_set() takes ownership of the buffer and records it as live. */
+    return image_set(&c->frame0, w, h, px);
+}
+
+/* ---------------------------------------------------------------- PSD preview
+
+   Photoshop stores a flattened copy of the image after the channel data: a
+   4-byte length, a 2-byte compression flag, then one plane of w*h bytes per
+   channel. An uncompressed channel block has a known length, so the preview is
+   found by walking the header; an RLE-compressed one has no declared length and
+   is therefore not located here. The preview carries no dimensions of its own:
+   it uses the image's. */
+
+static int read_be32(FILE* f, long long* out)
+{
+    unsigned char b[4];
+    if (fread(b, 1, 4, f) != 4) return 0;
+    *out = ((long long)b[0] << 24) | ((long long)b[1] << 16)
+         | ((long long)b[2] << 8)  | (long long)b[3];
+    return 1;
+}
+
+static int read_be16(FILE* f, int* out)
+{
+    unsigned char b[2];
+    if (fread(b, 1, 2, f) != 2) return 0;
+    *out = (b[0] << 8) | b[1];
+    return 1;
+}
+
+/* Records where the preview plane starts. 0 when the file has none (or when it
+   cannot be located); that is not an error, the media simply has no preview. */
+static void psd_locate_preview(StbCtx* c, CancelCheckFn cancel, void* cancel_cookie)
+{
+    FILE* f = c->file;
+
+    if (cancel && cancel(cancel_cookie)) return;
+    if (fseek(f, 0, SEEK_SET) != 0) return;
+
+    unsigned char head[26];
+    if (fread(head, 1, 26, f) != 26) return;
+    if (memcmp(head, "8BPS", 4) != 0) return;
+
+    int channels   = (head[12] << 8) | head[13];
+    long long hh   = ((long long)head[14] << 24) | ((long long)head[15] << 16)
+                   | ((long long)head[16] << 8)  | head[17];
+    long long ww   = ((long long)head[18] << 24) | ((long long)head[19] << 16)
+                   | ((long long)head[20] << 8)  | head[21];
+    int depth      = (head[22] << 8) | head[23];
+    int colormode  = (head[24] << 8) | head[25];
+
+    if (channels < 1 || channels > 16) return;
+    if (ww <= 0 || hh <= 0 || ww > 0x7fff || hh > 0x7fff) return;
+    if (depth != 8 || colormode != 3) return;
+
+    long long pos = 26;                       /* mode data, resources, reserved */
+    for (int section = 0; section < 3; ++section) {
+        if (cancel && cancel(cancel_cookie)) return;
+        if (fseek(f, (long)pos, SEEK_SET) != 0) return;
+        long long len;
+        if (!read_be32(f, &len) || len < 0) return;
+        pos += 4 + len;
+    }
+
+    if (cancel && cancel(cancel_cookie)) return;
+    if (fseek(f, (long)pos, SEEK_SET) != 0) return;
+
+    int comp;
+    if (!read_be16(f, &comp) || comp != 0) return;    /* RLE: no fixed-length block */
+
+    long long pixels = ww * hh;
+    pos += 2 + pixels * channels;
+
+    if (cancel && cancel(cancel_cookie)) return;
+    if (fseek(f, (long)pos, SEEK_SET) != 0) return;
+
+    long long preview_len;
+    if (!read_be32(f, &preview_len) || preview_len < 6) return;
+
+    int preview_comp;
+    if (!read_be16(f, &preview_comp) || preview_comp != 0) return;
+
+    int planes = (int)((preview_len - 2) / pixels);
+    if (planes < 3) return;
+    if (planes > 4) planes = 4;
+
+    c->preview_at       = pos + 6;
+    c->preview_planes   = planes;
+}
+
+/* -1 cancelled, 0 no preview, 1: *out holds the preview pixels. */
+static int psd_preview_image(StbCtx* c, Image* out,
+                             CancelCheckFn cancel, void* cancel_cookie)
+{
+    if (c->preview_at <= 0 || c->preview_planes < 3) return 0;
+
+    int w = c->w, h = c->h;
+    size_t pixels = (size_t)w * (size_t)h;
+
+    if (cancel && cancel(cancel_cookie)) return -1;
+    if (fseek(c->file, (long)c->preview_at, SEEK_SET) != 0) return 0;
+
+    unsigned char* planes = (unsigned char*)heap_alloc(pixels * (size_t)c->preview_planes);
+    if (!planes) {
+        util_set_error("out of memory for the preview of \"%s\"", c->path);
+        return 0;
+    }
+
+    size_t total = pixels * (size_t)c->preview_planes;
+    size_t got = 0;
+    while (got < total) {
+        if (cancel && cancel(cancel_cookie)) { free(planes); return -1; }
+        size_t chunk = total - got;
+        if (chunk > 8192) chunk = 8192;
+        size_t n = fread(planes + got, 1, chunk, c->file);
+        if (n == 0) { free(planes); util_set_error("the preview of \"%s\" is truncated", c->path); return 0; }
+        got += n;
+    }
+
+    unsigned char* rgba = (unsigned char*)heap_alloc(pixels * 4);
+    if (!rgba) {
+        free(planes);
+        util_set_error("out of memory for the preview of \"%s\"", c->path);
+        return 0;
+    }
+
+    for (int y = 0; y < h; ++y) {
+        if (cancel && cancel(cancel_cookie)) { free(planes); free(rgba); return -1; }
+        for (int x = 0; x < w; ++x) {
+            size_t src  = (size_t)y * (size_t)w + (size_t)x;
+            size_t dst  = src * 4;
+            rgba[dst + 0] = planes[src];
+            rgba[dst + 1] = planes[pixels + src];
+            rgba[dst + 2] = planes[2 * pixels + src];
+            rgba[dst + 3] = c->preview_planes >= 4 ? planes[3 * pixels + src] : 255;
+        }
+    }
+
+    free(planes);
+    image_set(out, w, h, rgba);
     return 1;
 }
 
@@ -177,6 +340,9 @@ LoadStatus dec_stb_open(const char* path, const MediaProbe* probe,
     c->w = r.x;
     c->h = r.y;
 
+    if (c->format == FMT_PSD)
+        psd_locate_preview(c, cancel, cancel_cookie);
+
     if (info) {
         info->width             = c->w;
         info->height            = c->h;
@@ -193,12 +359,20 @@ LoadStatus dec_stb_open(const char* path, const MediaProbe* probe,
 LoadStatus dec_stb_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_cookie,
                         CancelCheckFn cancel, void* cancel_cookie)
 {
-    (void)sink;         /* no stb format exposes an embedded preview through this
-                           decoder, so the sink is never called */
-    (void)sink_cookie;
-
     StbCtx* c = (StbCtx*)ctx_;
     if (!c) return LOAD_ERROR;
+
+    /* Photoshop writes a flattened preview after the channel planes: the only
+       embedded image an stb format carries. */
+    if (sink && c->format == FMT_PSD) {
+        Image thumb; image_init(&thumb);
+        int p = psd_preview_image(c, &thumb, cancel, cancel_cookie);
+        if (p == -1) return LOAD_CANCELLED;
+        if (p == 1) {
+            sink(sink_cookie, &thumb);   /* the sink owns the buffer afterwards */
+            image_init(&thumb);
+        }
+    }
 
     int r = stb_frame0(c, cancel, cancel_cookie);
     if (r == -1) return LOAD_CANCELLED;

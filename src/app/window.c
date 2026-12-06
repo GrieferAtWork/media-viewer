@@ -3,6 +3,7 @@
 
 #include "window.h"
 #include "render.h"
+#include "media.h"
 #include "ui_bar.h"
 #include "input.h"
 #include "config.h"
@@ -234,6 +235,12 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 EndPaint(hwnd, &ps);
                 ui_bar_repaint();
             }
+            return 0;
+
+        case WM_APP:
+            /* The loader thread posts this when a stage is ready. The UI thread
+               harvests it and repaints; nothing is polled or waited on. */
+            if (media_poll()) ui_invalidate();
             return 0;
 
         case WM_KEYDOWN:

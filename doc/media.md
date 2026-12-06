@@ -1,10 +1,11 @@
 # Media item (`src/app/media.c`)
 
 One media item at a time: its decoded pixels, or the reason it has none. The
-calling thread drives the decode synchronously through the handler's lifecycle.
-What this module fixes is the shape of the result: full-resolution RGBA on the
-heap, or a technical error string that the composite renders where the media would
-have been.
+decode runs on the loader thread (`doc/loaderthread.md`); this module holds what
+the screen currently shows and applies whatever the loader hands back. What this
+module fixes is the shape of the result: full-resolution RGBA on the heap, or a
+technical error string that the composite renders where the media would have
+been.
 
 ## State
 
@@ -13,17 +14,48 @@ Image     g_item;      /* w, h and the RGBA buffer - nothing else */
 char*     g_error;     /* why the item has no pixels: an error_set() slot */
 char*     g_path;      MediaFormat g_format;   MediaKind g_kind;
 const Loader* g_loader;/* the handler that served this item - NULL if none    */
+int       g_preview;   /* 1 when g_item is an embedded preview, not the media */
+int       g_request_id;/* the request this UI thread last queued              */
 int       g_frames;    /* frames the file has: 1 for a still, 0 when unknown  */
 int       g_loops;     /* 0 = forever, 1 = once, N = N passes then pause      */
 int       g_rect_x0, g_rect_y0, g_rect_x1, g_rect_y1;   /* on-screen image rect */
 HWND      g_open_btn;  /* "Open Externally", shown only for a failed load        */
 ```
 
-`media_current_path()`, `media_image()`, `media_error_text()`, `media_has_pixels()`,
-`media_format()`, `media_kind()`, `media_open_button()`, `media_image_size()`,
-`media_display_rect()`, `media_is_animated()` (from the handler's `next` pointer),
-`media_frame_count()`, `media_loops()`. The error slot is written with `error_set()`,
-read with `error_get()` and released by `media_clear()` together with the pixels.
+`media_current_path()` (NULL when nothing is displayed), `media_image()`,
+`media_error_text()`, `media_has_pixels()`, `media_format()`, `media_kind()`,
+`media_open_button()`, `media_image_size()`, `media_display_rect()`,
+`media_is_animated()` (from the handler's `next` pointer), `media_frame_count()`,
+`media_loops()`, `media_displayed_is_preview()`. The error slot is written with
+`error_set()`, read with `error_get()` - an empty slot reads as `""`, so a test
+for "no error" checks the first character, not the pointer - and released by
+`media_clear()` together with the pixels.
+
+## Request, poll, preview
+
+| entry point | what it does |
+|---|---|
+| `media_load_request(path)` / `media_show(path)` | queue a decode on the loader thread and return the request id; returns at once |
+| `media_go_prev()` / `media_go_next()` | step the view-order (`doc/vieworder.md`) and queue that file |
+| `media_poll()` | harvest published stages during the composite pass; 1 when one became the item |
+| `media_wait_loaded(ms)` | block until the newest request is loaded, failed or abandoned |
+| `media_loading()` | 1 while a queued request is pending or in flight |
+| `media_load(path)` | decode on the calling thread (see below) |
+
+A request that navigation superseded publishes nothing, so the item already on
+screen stays. An embedded preview arrives as its own stage with
+`is_thumbnail = 1` and is displayed as the media item; the full decode of the
+same request is a second stage that replaces it. `g_preview` records which of
+the two is on screen. `ui_bar_media_loaded(1)` and `ui_bar_media_animated()` are
+set when a stage is applied, not when the request is queued.
+
+## The "Loading..." overlay
+
+`media_composite` draws `draw_loading_overlay()` centred in the media area when
+the loader's decode has passed `LOADER_OVERLAY_MS` (10 ms) and the item on
+screen is not already that request's own preview. The timer is read inside the
+decode - no clock polling - and the overlay is a plain text run in
+`render_text_font()`; it never covers the control bar (`doc/rendering.md`).
 
 ## Load
 
@@ -82,3 +114,10 @@ control cannot be clicked · T4.15 in narrow frames the wrapped error text stays
 inside the media area on both sides · T4.24 the item keeps the frame count, loop
 count and animated flag its handler reported, and an unwired handler yields the
 "no decoder" message with the handler's name.
+
+Async display: T5.1 the preview is the item before the media is · T5.2 "Loading..."
+is drawn while a large decode is in flight and gone once the media is · T5.3 a
+decode that finishes inside 10 ms never arms the overlay · T5.4 a request that
+fails while another item is on screen replaces nothing until its own stage
+arrives · T5.5 the item superseded by navigation never reaches the screen ·
+T5.8 the item on screen after fifty navigations is the last one requested.

@@ -35,19 +35,24 @@ the format from the bytes rather than from the name.
   `FILE*` in the context; no file bytes are read yet. It also remembers the format
   the probe routed the file to. It reads the header only, through
   `stbi_info2_from_callbacks`, and reports `width`, `height`, `frames = 1`,
-  `loops = 1` and `seekable = 1` from it.
-- `load` decodes frame 0 (rewinding to the start of the handle with `fseek`) and
-  never fires a sink: none of these formats carries an embedded preview that this
-  decoder extracts. Decoding runs through `stbi_load_from_callbacks` on the same
-  handle, so stb streams from it and peak memory is the decoded image only. stb
-  converts every source to 8 bits per channel; its channel out-parameter reports the
-  channel count of the *file*, never the requested one.
+  `loops = 1` and `seekable = 1` from it. For a PSD it also records where the
+  flattened preview plane begins, or 0 when the file has no readable preview - that
+  is not an error, the media simply has none.
+- `load` decodes frame 0 (rewinding to the start of the handle with `fseek`). Only
+  PSD carries an embedded preview that this decoder extracts, and it is handed to
+  the sink before the main planes are read (see "Embedded previews"). Decoding runs
+  through `stbi_load_from_callbacks` on the same handle, so stb streams from it and
+  peak memory is the decoded image only. stb converts every source to 8 bits per
+  channel; its channel out-parameter reports the channel count of the *file*, never
+  the requested one.
 - `first` delivers that frame through `loader_hand_over_frame`, so the buffer moves
   to the caller on the last call and is copied while the caller streams. It reports
   `index = 0`, `delay_ms = 0`.
-- Cancellation: the read callback returns 0 as soon as the predicate is true, so
-  stb stops at its next 128-byte refill. A cancelled decode yields
-  `LOAD_CANCELLED`, no pixels and no error text.
+- Cancellation: the read callback fetches at most `STB_READ_BLOCK` (4096) bytes per
+  call and consults the predicate before each block, so a decode stops at its next
+  unit of work even when stb asks for a whole pixel array in one go. A short return
+  makes stb report a bad file, but the decoder checks its own cancellation flag
+  first: a cancelled decode yields `LOAD_CANCELLED`, no pixels and no error text.
 - Failure: `util_set_error("stb could not decode \"%s\" (%s): %s", path, format,
   stbi_failure_reason())` - the library's reason is always in the message, and
   `stbi_info2_from_callbacks` failing on the header gives the same shape with
@@ -136,6 +141,26 @@ frees the scratch rows and empties frame 0.
   retry - even on a file whose scan data is unreadable - starts from the top of the
   file rather than tripping the library's state check.
 
+## Embedded previews
+
+`load` takes a `ThumbnailSinkFn` (`doc/loader.md`). A decoder that finds an
+embedded image hands it to the sink as a finished `Image` **before** the main
+decode starts - the sink takes ownership of the buffer, and the loader turns it
+into a stage the UI paints while the full media is still arriving. A decoder with
+no preview simply never calls the sink; the sink is NULL when the caller has no
+use for one.
+
+| format | where the preview comes from |
+|---|---|
+| JPEG | the APP1 `Exif` marker, saved with `jpeg_save_markers(JPEG_APP0 + 1, 65535)` before the header is read; the TIFF inside it is walked (little- or big-endian, magic 42) through IFD0, its `ExifIFD` (tag `0x8769`) and the next-IFD pointer, looking for a sub-IFD whose `Compression` is 6 with `StripOffsets` and `StripByteCounts` present - that strip is a complete JPEG and is decoded from memory |
+| PSD | Photoshop's flattened preview plane, located at `open` time (`preview_at`, `preview_planes`); its channel blocks are read as raw bytes and assembled into RGBA, with alpha only when a fourth plane exists |
+| everything else | none |
+
+A preview decode that is cancelled returns no preview and leaves the request's
+error text empty; a file whose EXIF carries no JPEG strip is not an error, the
+media just has no preview. The preview's own dimensions are its own - a 32x32
+EXIF thumbnail of a 2000x2000 picture arrives as a 32x32 stage.
+
 ## Error reporting
 
 A decoder never shows anything itself: it puts the technical message in the
@@ -158,5 +183,8 @@ JPEG whose re-decode is byte-identical and one whose re-decode fails after the f
 is cut short · T4.20 the cancel predicate stops each decoder mid-decode with no error
 text · T4.25 a grayscale JPEG becomes a gray triple · T4.26 a CMYK JPEG's primaries
 carry its key · T4.27 a JPEG that failed to decode is retried from the top · T4.28
-the predicate is also consulted while the JPEG header is being read. Fixture shapes:
+the predicate is also consulted while the JPEG header is being read. Preview
+checks: T5.1 an EXIF JPEG thumbnail is handed over while the 2000x2000 picture is
+still decoding · T5.4 a decode that is abandoned changes nothing on screen ·
+T5.10 an abandoned request publishes no stage. Fixture shapes:
 `doc/media-fixtures.md`.

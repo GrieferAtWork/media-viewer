@@ -30,12 +30,15 @@ T4.9 asserts.
 | `cmyk_blocks32.jpg` | 32x32 of flat 8x8 blocks, four CMYK samples per pixel, seed 2, quality 100, Adobe marker | libjpeg writer (`JCS_CMYK`) | T4.26 |
 | `handover.jpg` | 32x32 of flat 8x8 blocks, seed 2, quality 100 | libjpeg writer | T4.17 (its own bytes are cut 20 past the start-of-scan marker partway through that test) |
 | `seed256.jpg` | 256x256, seed 9, quality 80 | stb JPEG writer | T4.20 |
+| `exif_thumb.jpg` | 2000x2000 of flat 8x8 blocks, seed 2, quality 100, carrying a 32x32 seed-5 JPEG strip in its APP1 `Exif` IFD | libjpeg writer, then the strip spliced into an hand-built TIFF | T5.1, T5.6, T5.8 |
 | `gray8.png` | 8x8, 8-bit gray, seed 1 | libpng | T4.7 |
 | `alpha8.png` | 8x8 RGBA, per-pixel alpha, seed 4 | libpng | T4.8 |
 | `sample16.png` | 8x8, 16-bit RGB, seed 5 | libpng | T4.9 |
 | `sample.psd` | 12x9, three uncompressed 8-bit planes (R,G,B), seed 6 | hand-written header + planes | T4.10 |
+| `preview.psd` | 1200x900, three uncompressed planes seed 7, followed by Photoshop's flattened preview plane (seed 12) | hand-written header + planes | T5.8, T5.10 |
 | `dot.png` | 1x1, seed 3 | libpng | T4.12 |
-| `huge.ppm` | 8000x2000, seed 9 | hand-written P6 | T4.12, T4.20 |
+| `seed16.png` | 16x16, seed 11 | libpng | T5.3 |
+| `huge.ppm` | 8000x2000, seed 9 | hand-written P6 | T4.12, T4.20, T5.2, T5.4, T5.5, T5.7, T5.8, T5.10 |
 | `header_only.ppm` | `P6\n8 8\n255\n` - a full header, no pixels | raw bytes | T4.16 |
 | `truncated.png` | first 40 bytes of `seed64.png` | raw copy | T4.11, T4.13 |
 | `truncated.jpg` | `blocks32.jpg` cut 20 bytes past its start-of-scan marker | raw copy | T4.11 |

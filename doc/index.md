@@ -5,19 +5,22 @@ and doc disagree, the doc is wrong.
 
 | Document | Covers | Source files |
 |---|---|---|
-| `doc/harness.md` | CLI self-test harness: commands, exit codes, test registration, `expect()`/`expect_region_is`, frame capture, input injection, media clock, heap discipline, per-thread last error. Module map of the whole app. | `build.bat`, `test.bat`, `src/app/main.c`, `src/app/definc.h`, `src/app/tests/test_core.c`, `src/app/tests/test_phase{0,1,2,2_bar,3,4,4_5}.c`, `src/app/input.c`, `src/app/clock.c`, `src/app/stubs.c` |
+| `doc/harness.md` | CLI self-test harness: commands, exit codes, test registration, `expect()`/`expect_region_is`, frame capture, input injection, media clock, heap discipline, per-thread last error. Module map of the whole app. | `build.bat`, `test.bat`, `src/app/main.c`, `src/app/definc.h`, `src/app/tests/test_core.c`, `src/app/tests/test_phase{0,1,2,2_bar,3,4,4_5,5}.c`, `src/app/input.c`, `src/app/clock.c`, `src/app/stubs.c` |
 | `doc/rendering.md` | Window shell and the two-buffer render pipeline: DPI awareness, exact client-size forcing, fullscreen toggle, stage/visible DIBs and atomic commit, render counters, control-bar layout and visibility rules. | `src/app/window.c`, `src/app/render.c`, `src/app/ui_bar.c` |
 | `doc/config.md` | The single key table (defaults, kinds, ranges), `.ini` syntax and warnings, locking rules, derived rules in `normalize()`, remembered window geometry, serialisation/checksum. | `src/app/config.c` |
 | `doc/mediatype.md` | Format sniffing before decoding: header signatures vs. extension precedence, the plain-text heuristic, truncation reporting, the `MediaProbe`, config-category filtering. | `src/app/mediatype.c` |
-| `doc/loader.md` | Handler registry and decode interface: one struct per handler, the `open`/`load`/`first`/`next`/`seek`/`raster`/`close` lifecycle, status codes, the cancel predicate, frame-0 ownership, capability from entry-point pointers, `loader_registry_consistent()`, how to add a format. | `src/app/loader.h`, `src/app/loader.c` |
-| `doc/decoders.md` | Still-image decoding to heap RGBA: the `Image` struct and ownership, the stb handler (header-first `open`, streamed decode, cancellation at each refill), libpng transforms (16-bit rounding, tRNS, interlace), libjpeg's header-first streamed decode and row widening, `longjmp` error capture. | `src/app/image.c`, `src/app/dec_stb.c`, `src/app/dec_png.c`, `src/app/dec_jpeg.c` |
-| `doc/media.md` | The current media item: synchronous load path through the handler lifecycle, error messages for every failure mode, frame/loop/animation state, centred/clipped composite, wrapped error text plus the "Open Externally" button. | `src/app/media.c` |
+| `doc/loader.md` | Handler registry and decode interface: one struct per handler, the `open`/`load`/`first`/`next`/`seek`/`raster`/`close` lifecycle, status codes, the cancel predicate, frame-0 ownership, the thumbnail sink, capability from entry-point pointers, `loader_registry_consistent()`, how to add a format. | `src/app/loader.h`, `src/app/loader.c` |
+| `doc/loaderthread.md` | The request queue and the loader thread: request states, the stage FIFO and its ownership, the 10 ms overlay timer inside the cancel predicate, the explicit waits, what is locked and what is an interlocked flag. | `src/app/loaderthread.c`, `src/app/loaderthread.h` |
+| `doc/vieworder.md` | The media view-order list and its cursor: seeding, stepping, wrapping, the prev/next neighbour rules the control bar uses. | `src/app/vieworder.c`, `src/app/vieworder.h` |
+| `doc/decoders.md` | Still-image decoding to heap RGBA: the `Image` struct and ownership, the stb handler (header-first `open`, streamed decode, cancellation at each refill), libpng transforms (16-bit rounding, tRNS, interlace), libjpeg's header-first streamed decode and row widening, embedded EXIF/PSD previews handed to the sink, `longjmp` error capture. | `src/app/image.c`, `src/app/dec_stb.c`, `src/app/dec_png.c`, `src/app/dec_jpeg.c` |
+| `doc/media.md` | The media item on screen: queueing a request, harvesting stages, preview versus media, the "Loading..." overlay, error messages for every failure mode, frame/loop/animation state, centred/clipped composite, wrapped error text plus the "Open Externally" button. | `src/app/media.c` |
 | `doc/media-fixtures.md` | Self-test media: seed-derived pixel formulae, every fixture file (shape, writer, which test uses it), the lossy-JPEG tolerance, `fixture_decode_rgba()`. | `src/app/tests/fixtures.c` |
 | `doc/leak-detection.md` | Debug-build heap tracking: call-site attribution macros, `dbg_*` allocators, CRT setup, how to read a leak dump, how to add an attributed helper. | `src/app/definc.h`, `src/app/util.h`, `src/app/util.c`, `src/app/main.c`, `build.bat` |
 
 Reading order for a newcomer: `harness.md` (how everything is wired and tested) →
-`rendering.md` → `config.md` → `mediatype.md` → `loader.md` → `decoders.md` →
-`media.md` → `media-fixtures.md` → `leak-detection.md`.
+`rendering.md` → `config.md` → `mediatype.md` → `loader.md` → `loaderthread.md` →
+`vieworder.md` → `decoders.md` → `media.md` → `media-fixtures.md` →
+`leak-detection.md`.
 
 Tool notes live with the tools, not here:
 `src/tools/explorer-items/doc/notes-enumerate-explorer.txt` (POC for capturing
