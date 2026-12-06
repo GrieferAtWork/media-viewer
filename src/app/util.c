@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <stdarg.h>
 #include <string.h>
+#include <errno.h>
 
 #include <windows.h>
 
@@ -266,6 +267,23 @@ char* heap_read_file_dbg(const char* path, size_t* out_len LEAK_DBG__PARAMS)
     return read_file_bounded_dbg(path, (size_t)-1, out_len LEAK_DBG__ARGS);
 }
 
+/* A handle for reading, opened from a UTF-8 path: the name is widened before the
+   C runtime sees it, so a non-ASCII path is not read as ANSI bytes. NULL on
+   failure, with the reason in the thread's last-error slot. */
+FILE* file_open_read(const char* path)
+{
+    if (!path) {
+        util_set_error("no file path given");
+        return NULL;
+    }
+
+    wchar_t* wide = wide_from_utf8(path);
+    FILE* file = wide ? _wfopen(wide, L"rb") : NULL;
+    free(wide);
+
+    if (!file) util_set_error("could not open \"%s\": %s", path, strerror(errno));
+    return file;
+}
 char* heap_read_file_head_dbg(const char* path, size_t max_bytes,
                               size_t* out_len LEAK_DBG__PARAMS)
 {

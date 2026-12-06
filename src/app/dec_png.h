@@ -11,11 +11,22 @@
 
    The decoder always produces 8-bit RGBA: palette and grayscale sources are
    expanded, transparency records become an alpha channel, and 16-bit channels
-   are downsampled with rounding.
+   are downsampled with rounding. `open` reads the header - size, frame count
+   and loop count for an animated PNG - and sets up the transforms; `load` and
+   `first` read frame 0 through the same stream.
    -------------------------------------------------------------------------- */
 
-int  dec_png_open(const char* path, const MediaProbe* probe, LoaderCtx** ctx);
-int  dec_png_load_frame(LoaderCtx* ctx, unsigned char** rgba, int* w, int* h);
-void dec_png_close(LoaderCtx* ctx);
+LoadStatus dec_png_open(const char* path, const MediaProbe* probe,
+                        const LoaderOptions* opts,
+                        CancelCheckFn cancel, void* cancel_cookie,
+                        LoaderCtx** ctx, LoaderInfo* info);
+
+LoadStatus dec_png_load(LoaderCtx* ctx, ThumbnailSinkFn sink, void* sink_cookie,
+                        CancelCheckFn cancel, void* cancel_cookie);
+
+LoadStatus dec_png_first(LoaderCtx* ctx, Image* out, int last_call, FrameInfo* info,
+                         CancelCheckFn cancel, void* cancel_cookie);
+
+void       dec_png_close(LoaderCtx* ctx);
 
 #endif

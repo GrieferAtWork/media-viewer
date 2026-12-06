@@ -33,8 +33,10 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 | `src/app/tests/test_phase2_bar.c` | Phase 2 (control bar, fullscreen, status-text clipping) tests |
 | `src/app/tests/test_phase3.c` | Phase 3 (media-type detection, loader registry) tests |
 | `src/app/tests/test_phase4.c` | Phase 4 (still-image decoding, error view) tests |
+| `src/app/tests/test_phase4_5.c` | Phase 4.5 (decode interface: status codes, cancellation, frame-0 ownership, capabilities) tests |
 | `src/app/tests/fixtures.c` | seed-derived media writers + decoder |
 | `src/app/mediatype.c` | header sniff + extension table + config filtering (see `doc/mediatype.md`) |
+| `src/app/loader.h` | the decode interface: `LoadStatus`, entry-point typedefs, `LoaderInfo`, `FrameInfo`, `RasterRequest` (see `doc/loader.md`) |
 | `src/app/loader.c` | handler registry: routing and capabilities (see `doc/loader.md`) |
 | `src/app/image.c` | one decoded still image: heap RGBA + its error string (see `doc/decoders.md`) |
 | `src/app/dec_stb.c` | stb decoder for bmp/jpg/tga/psd/ppm/pgm |

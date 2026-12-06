@@ -12,11 +12,11 @@
    media.c - the media item currently on screen.
 
    media_load() runs the decode path end to end: probe the file, take the
-   handler the registry routes it to, open it, decode one frame into RGBA and
-   adopt the pixels. Any failure - unreadable file, unknown format, a decoder
-   that cannot parse it - leaves the library's own technical description in the
-   error text, which the composite draws in place of the media together with an
-   "Open Externally" button.
+   handler the registry routes it to, open it (header only), let it load, take
+   its first frame and close it. Any failure - unreadable file, unknown format,
+   a handler without a decoder - leaves the library's own technical description
+   in the error text, which the composite draws in place of the media together
+   with an "Open Externally" button.
 
    The composite draws into render.c's stage buffer and reports where the image
    landed, so pixel assertions and later zoom/pan phases use the same geometry.
@@ -35,6 +35,13 @@ int           media_has_pixels(void);
 const char*   media_error_text(void);
 MediaFormat   media_format(void);
 MediaKind     media_kind(void);
+
+/* What the handler reported about the file: whether it can produce successive
+   frames, how many frames it has (1 for a still, 0 when the count is unknown),
+   and how many times the sequence plays (0 = forever). */
+int           media_is_animated(void);
+int           media_frame_count(void);
+int           media_loops(void);
 
 /* Size of the decoded image, 0/0 when there is none. */
 void media_image_size(int* w, int* h);

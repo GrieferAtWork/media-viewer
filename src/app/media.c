@@ -18,11 +18,11 @@
 /* --------------------------------------------------------------------------
    One media item at a time: its decoded pixels or the reason it has none.
 
-   Decoding is synchronous here - the loader thread and the "keep the previous
-   media visible while a new one loads" rule arrive with the async phase. What
-   is fixed by this module is the shape of the result: full-resolution RGBA on
-   the heap, or a textual error that the composite renders where the media would
-   have been.
+   media_load() runs the handler lifecycle - probe, open (header only), load,
+   first frame, close - and keeps the geometry and frame count the handler
+   reported. The calling thread drives the decode synchronously, and the result
+   is either full-resolution RGBA on the heap or a textual error that the
+   composite renders where the media would have been.
    -------------------------------------------------------------------------- */
 
 static Image     g_item;                /* the pixels currently displayed      */
@@ -30,6 +30,10 @@ static char*     g_error  = NULL;       /* why the item has no pixels          *
 static char*     g_path    = NULL;
 static MediaFormat g_format = FMT_UNKNOWN;
 static MediaKind   g_kind   = KIND_UNKNOWN;
+
+static const Loader* g_loader  = NULL;  /* the handler that served this item    */
+static int         g_frames    = 0;     /* frames the file has: 1 for a still   */
+static int         g_loops     = 0;     /* 0 = forever, 1 = once, N = N passes  */
 
 static int       g_rect_x0 = 0, g_rect_y0 = 0;
 static int       g_rect_x1 = 0, g_rect_y1 = 0;
@@ -50,6 +54,10 @@ int          media_has_pixels(void)   { return image_is_valid(&g_item); }
 MediaFormat  media_format(void)       { return g_format; }
 MediaKind    media_kind(void)         { return g_kind; }
 HWND         media_open_button(void)  { return g_open_btn; }
+
+int media_is_animated(void)     { return loader_is_animated(g_loader); }
+int media_frame_count(void)     { return g_frames; }
+int media_loops(void)           { return g_loops; }
 
 void media_image_size(int* w, int* h)
 {
@@ -80,6 +88,9 @@ void media_clear(void)
     error_clear(&g_path);
     g_format = FMT_UNKNOWN;
     g_kind   = KIND_UNKNOWN;
+    g_loader = NULL;
+    g_frames = 0;
+    g_loops  = 0;
     g_rect_x0 = g_rect_y0 = g_rect_x1 = g_rect_y1 = 0;
 
     hide_open_button();
@@ -110,34 +121,48 @@ int media_load(const char* path)
 
     g_format = probe.format;
     g_kind   = probe.kind;
+    g_loader = loader_for_probe(&probe);
 
-    const Loader* loader = loader_for_probe(&probe);
-    if (!loader) {
+    if (!g_loader) {
         error_set(&g_error, "no media handler covers %s (\"%s\")",
                   mediatype_format_name(probe.format), path);
-    } else if (!loader_decoder_ready(loader)) {
+    } else if (!loader_decoder_ready(g_loader)) {
         error_set(&g_error, "%s has no decoder yet (handler %s)",
-                  mediatype_format_name(probe.format), loader->name);
+                  mediatype_format_name(probe.format), g_loader->name);
     } else {
+        LoaderOptions opts;
+        opts.stream_frames = config()->stream_animations ? 1 : 0;
+
         LoaderCtx* ctx = NULL;
-        if (!loader->open(path, &probe, &ctx)) {
-            note_decoder_error("the handler could not open the file");
-        } else {
-            unsigned char* rgba = NULL;
-            int w = 0, h = 0;
-            if (!loader->load_frame(ctx, &rgba, &w, &h)) {
-                note_decoder_error("the decoder produced no pixels");
-            } else if (!image_set(&g_item, w, h, rgba)) {
-                note_decoder_error("the decoder produced an unusable image");
+        LoaderInfo info;
+        memset(&info, 0, sizeof(info));
+
+        LoadStatus st = g_loader->open(path, &probe, &opts, NULL, NULL, &ctx, &info);
+        if (st == LOAD_OK) {
+            if (g_loader->load) st = g_loader->load(ctx, NULL, NULL, NULL, NULL);
+            if (st == LOAD_OK) {
+                FrameInfo frame;
+                frame.index    = 0;
+                frame.delay_ms = 0;
+                st = g_loader->first(ctx, &g_item, 1, &frame, NULL, NULL);
             }
-            loader->close(ctx);
+            g_loader->close(ctx);
         }
+
+        if (st == LOAD_OK) {
+            g_frames = info.frames;
+            g_loops  = info.loops;
+        } else if (st != LOAD_CANCELLED) {
+            note_decoder_error("the decoder produced no pixels");
+        }
+        /* LOAD_CANCELLED leaves the item empty with no error text: the load was
+           stopped on purpose. */
     }
 
     mediatype_probe_free(&probe);
 
     ui_bar_media_loaded(1);
-    ui_bar_media_animated(0);
+    ui_bar_media_animated(media_is_animated());
 
     return media_has_pixels();
 }

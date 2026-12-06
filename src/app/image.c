@@ -4,6 +4,7 @@
 #include "image.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 #include "util.h"
 
@@ -67,6 +68,36 @@ int image_alloc(Image* im, int w, int h)
         return 0;
     }
     return image_set(im, w, h, px);
+}
+
+int image_reuse(Image* im, int w, int h)
+{
+    if (!im || w <= 0 || h <= 0) return 0;
+
+    if (im->rgba && im->w == w && im->h == h) return 1;   /* same size: keep the buffer */
+
+    free(im->rgba);
+    im->rgba = (unsigned char*)heap_alloc_zero((size_t)w * (size_t)h * 4);
+    if (!im->rgba) {
+        im->w = im->h = 0;
+        util_set_error("out of memory for a %dx%d image", w, h);
+        return 0;
+    }
+    im->w = w;
+    im->h = h;
+    return 1;
+}
+
+int image_copy(Image* dst, const Image* src)
+{
+    if (!dst) return 0;
+    if (!image_is_valid(src)) {
+        image_free(dst);
+        return 0;
+    }
+    if (!image_reuse(dst, src->w, src->h)) return 0;
+    memcpy(dst->rgba, src->rgba, image_byte_count(src));
+    return 1;
 }
 
 int image_px(const Image* im, int x, int y, int* r, int* g, int* b, int* a)

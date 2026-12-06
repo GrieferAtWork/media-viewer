@@ -598,77 +598,98 @@ static void t3_6_registry_routing(void)
            "ppm and pgm share a handler although they are separate decoders");
 }
 
-/* ------------------------------------------- T3.7 capability flags = UI rules */
+/* ------------------------------------- T3.7 capabilities are entry points */
 
 static void t3_7_handler_capabilities(void)
 {
     config_reset();
 
-    const Loader* svg = loader_find_format(FMT_SVG);
-    expect(svg != NULL, "no SVG handler");
-    if (svg) {
-        expect(svg->rasterize_at_zoom == 1, "SVG is not rasterized on the fly");
-        expect(svg->keep_full_resolution == 0, "SVG keeps a full-resolution copy in memory");
-        expect(svg->preloadable == 0, "SVG is on the preload list");
+    /* A handler's capabilities are the entry points it declares: no `next`
+       means no animation, no `raster` means no raster on the fly, and a handler
+       with neither `first` nor `raster` cannot decode anything at all. Only
+       `preloadable` is a data field, because preloading is a UI policy that the
+       entry points cannot express. */
+    static const struct { MediaFormat fmt; int preloadable; } preload_rules[] = {
+        { FMT_BMP, 1 }, { FMT_JPG, 1 }, { FMT_PNG, 1 }, { FMT_GIF, 1 },
+        { FMT_PSD, 1 }, { FMT_TGA, 1 }, { FMT_PPM, 1 }, { FMT_PGM, 1 },
+        { FMT_SVG, 0 }, { FMT_TXT, 0 },
+        { FMT_MP4, 0 }, { FMT_MKV, 0 }, { FMT_AVI, 0 }, { FMT_FLV, 0 }
+    };
+
+    for (int i = 0; i < (int)(sizeof(preload_rules) / sizeof(preload_rules[0])); ++i) {
+        const Loader* l = loader_find_format(preload_rules[i].fmt);
+        expect(l != NULL, "no handler for %s",
+               mediatype_format_name(preload_rules[i].fmt));
+        if (l) {
+            expect(l->preloadable == preload_rules[i].preloadable,
+                   "%s preloadable is %d, expected %d",
+                   mediatype_format_name(preload_rules[i].fmt),
+                   l->preloadable, preload_rules[i].preloadable);
+        }
     }
 
-    const Loader* png = loader_find_format(FMT_PNG);
-    expect(png && png->supports_animation == 1, "PNG cannot carry animation");
-    expect(png && png->keep_full_resolution == 1, "PNG does not keep the native resolution");
-    expect(png && png->preloadable == 1, "PNG is not preloadable");
+    /* Compiled-in decoders: stb (bmp, jpg, tga, psd, ppm, pgm) and libpng. */
+    static const MediaFormat wired[] = {
+        FMT_BMP, FMT_JPG, FMT_PNG, FMT_TGA, FMT_PSD, FMT_PPM, FMT_PGM
+    };
+    for (int i = 0; i < (int)(sizeof(wired) / sizeof(wired[0])); ++i) {
+        const Loader* l = loader_find_format(wired[i]);
+        expect(l != NULL, "no handler for %s", mediatype_format_name(wired[i]));
+        if (!l) continue;
 
-    const Loader* gif = loader_find_format(FMT_GIF);
-    expect(gif && gif->supports_animation == 1, "GIF cannot carry animation");
+        expect(l->open && l->close && l->first,
+               "the %s handler is missing part of its frame path",
+               mediatype_format_name(wired[i]));
+        expect(loader_decoder_ready(l) == 1,
+               "%s is not reported as decodable", mediatype_format_name(wired[i]));
+        expect(loader_is_animated(l) == 0,
+               "%s declares a frame sequence it cannot walk",
+               mediatype_format_name(wired[i]));
+        expect(loader_can_seek(l) == 0,
+              "%s declares frame seeking it does not implement",
+              mediatype_format_name(wired[i]));
+        expect(loader_rasterizes(l) == 0,
+              "%s declares zoom rasterization it does not implement",
+              mediatype_format_name(wired[i]));
+    }
 
-    const Loader* bmp = loader_find_format(FMT_BMP);
-    expect(bmp && bmp->supports_animation == 0, "BMP is flagged as animatable");
-    expect(bmp && bmp->supports_thumbnail == 0, "BMP is credited with a thumbnail it cannot have");
-    expect(bmp && bmp->preloadable == 1, "still images are not preloadable");
-
-    const Loader* jpg = loader_find_format(FMT_JPG);
-    expect(jpg && jpg->supports_thumbnail == 1, "JPEG claims no EXIF thumbnail source");
-
-    const Loader* psd = loader_find_format(FMT_PSD);
-    expect(psd && psd->supports_thumbnail == 1, "PSD claims no embedded thumbnail");
-
-    const Loader* tga = loader_find_format(FMT_TGA);
-    expect(tga && tga->supports_thumbnail == 0, "TGA is credited with a thumbnail");
-    const Loader* ppm = loader_find_format(FMT_PPM);
-    expect(ppm && ppm->supports_thumbnail == 0, "PPM is credited with a thumbnail");
-    const Loader* pgm = loader_find_format(FMT_PGM);
-    expect(pgm && pgm->supports_thumbnail == 0, "PGM is credited with a thumbnail");
-
-    /* There is deliberately no "seekable" flag: every animation and video is
-       streamable, and whether frames are cached or re-parsed is the
-       "Stream animations" config option, not a per-format property. */
-    const Loader* mov = loader_find_format(FMT_MP4);
-    expect(mov && mov->supports_animation == 1, "video is not flagged as time-based media");
-    expect(mov && mov->supports_thumbnail == 1, "video claims no poster frame");
-    expect(mov && mov->keep_full_resolution == 0, "video keeps full frames in memory");
-    expect(mov && mov->preloadable == 0, "video is on the preload list");
+    /* Registered but not yet decoded: gif, svg, video and text. */
+    static const MediaFormat unwired[] = {
+        FMT_GIF, FMT_SVG, FMT_MP4, FMT_MKV, FMT_AVI, FMT_FLV, FMT_TXT
+    };
+    for (int i = 0; i < (int)(sizeof(unwired) / sizeof(unwired[0])); ++i) {
+        const Loader* l = loader_find_format(unwired[i]);
+        expect(l != NULL, "no handler for %s", mediatype_format_name(unwired[i]));
+        if (l) {
+            expect(loader_decoder_ready(l) == 0,
+                   "%s reports a decoder that is not compiled in",
+                   mediatype_format_name(unwired[i]));
+            expect(loader_is_animated(l) == 0,
+                   "%s reports animation without a decoder",
+                   mediatype_format_name(unwired[i]));
+        }
+    }
 
     const Loader* txt = loader_find_format(FMT_TXT);
     expect(txt && txt->kind == KIND_TEXT, "the text handler has the wrong kind");
-    expect(txt && txt->supports_animation == 0, "text is flagged as animated");
-    expect(txt && txt->keep_full_resolution == 0, "text keeps a bitmap in memory");
 
     /* Handlers whose decoders are compiled in report as ready: the stb and
        libpng still-image paths. The gif, svg, text and video handlers are
        registered but have no decoder entry points yet. */
     for (int i = 0; i < loader_count(); ++i) {
         const Loader* l = loader_at(i);
-        int wired = 0;
+        int expected_ready = 0;
         for (int f = 0; f < LOADER_FORMATS_PER_HANDLER && l->formats[f] != FMT_UNKNOWN; ++f)
             if (l->formats[f] == FMT_BMP || l->formats[f] == FMT_JPG ||
                 l->formats[f] == FMT_PNG || l->formats[f] == FMT_TGA ||
                 l->formats[f] == FMT_PSD || l->formats[f] == FMT_PPM ||
                 l->formats[f] == FMT_PGM)
-                wired = 1;
+                expected_ready = 1;
 
-        expect(loader_decoder_ready(l) == wired,
+        expect(loader_decoder_ready(l) == expected_ready,
                "handler %s reports %s, expected %s", l->name,
                loader_decoder_ready(l) ? "a decoder" : "no decoder",
-               wired ? "a decoder" : "no decoder");
+               expected_ready ? "a decoder" : "no decoder");
     }
 }
 
@@ -917,7 +938,7 @@ void register_phase3_tests(void)
     test_register("T3.4",  "empty and truncated headers are described",       t3_4_truncated_headers);
     test_register("T3.5",  "disabled media categories filter files",          t3_5_disabled_categories);
     test_register("T3.6",  "the loader registry routes every format once",    t3_6_registry_routing);
-    test_register("T3.7",  "handler capabilities encode the UI rules",        t3_7_handler_capabilities);
+    test_register("T3.7",  "handler capabilities are its entry points",       t3_7_handler_capabilities);
     test_register("T3.8",  "real fixture files probe from disk",              t3_8_real_files_from_disk);
     test_register("T3.9",  "text encodings are all detected as text",         t3_9_text_encodings);
     test_register("T3.10", "an unreadable file is reported, not crashed on",  t3_10_unreadable_file);

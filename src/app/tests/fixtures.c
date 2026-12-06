@@ -481,6 +481,10 @@ void fixtures_prepare(void)
     fixture_write_png("dot.png", 1, 1, 3);
     fixture_write_ppm("huge.ppm", 8000, 2000, 9);
 
+    /* A PPM whose header is complete and whose pixel data is absent: the
+       geometry is readable, the decode is not. */
+    fixture_write_raw("header_only.ppm", "P6\n8 8\n255\n", 10);
+
     /* A PNG cut in the middle of its image data: libpng's own message is what
        the error view must show. */
     {

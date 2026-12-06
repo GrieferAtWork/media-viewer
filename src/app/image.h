@@ -35,6 +35,14 @@ int    image_set(Image* im, int w, int h, unsigned char* rgba);
 /* Allocate a zeroed RGBA buffer for w x h. */
 int    image_alloc(Image* im, int w, int h);
 
+/* Make the image exactly w x h, keeping the existing buffer when the size
+   already matches. A caller that fills one Image with successive frames
+   therefore allocates once for the whole run. */
+int    image_reuse(Image* im, int w, int h);
+
+/* dst takes a copy of src's pixels (the old buffer is released). */
+int    image_copy(Image* dst, const Image* src);
+
 int    image_px(const Image* im, int x, int y, int* r, int* g, int* b, int* a);
 
 #endif

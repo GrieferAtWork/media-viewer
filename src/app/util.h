@@ -7,6 +7,7 @@
 #include <windows.h>
 #include <stddef.h>
 #include <stdarg.h>
+#include <stdio.h>
 
 /* --------------------------------------------------------------------------
    util.c - dynamic buffers and heap-allocated strings.
@@ -67,6 +68,10 @@ char* heap_read_file_dbg(const char* path, size_t* out_len LEAK_DBG__PARAMS); /*
 char* heap_read_file_head_dbg(const char* path, size_t max_bytes, size_t* out_len LEAK_DBG__PARAMS);
 #define heap_read_file_head(p, max, out_len) heap_read_file_head_dbg(p, max, out_len LEAK_DBG__HERE)
 int   heap_write_file(const char* path, const void* data, size_t len);
+
+/* A read handle for a UTF-8 path (widened before the C runtime sees it). NULL on
+   failure, with the reason in the thread's last-error slot. */
+FILE* file_open_read(const char* path);
 
 /* PNG dump helper (stb_image_write). rgba is w*h*4 bytes. */
 int write_png_rgba(const char* path, int w, int h, const unsigned char* rgba);

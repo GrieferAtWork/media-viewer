@@ -22,6 +22,7 @@
 #include "tests/test_phase2.h"
 #include "tests/test_phase3.h"
 #include "tests/test_phase4.h"
+#include "tests/test_phase4_5.h"
 #include "tests/fixtures.h"
 
 /* Exit codes: 0 = passed, 1 = assertion failure, 2 = bad usage/no test
@@ -77,6 +78,7 @@ static int run_selftest(int list, int phase, const char* only)
         register_phase2_tests();
         register_phase3_tests();
         register_phase4_tests();
+        register_phase4_5_tests();
 
         if (list) {
             test_list();
