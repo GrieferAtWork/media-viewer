@@ -1,0 +1,25 @@
+#ifndef APP_STUBS_H
+#define APP_STUBS_H
+
+/* --------------------------------------------------------------------------
+   stubs.c - external side effects, routed through a single indirection so
+   the self-test binary can record them instead of performing them.
+
+   In --selftest mode nothing touches the shell, Explorer or the sound card;
+   the calls are recorded and asserted on.
+   -------------------------------------------------------------------------- */
+
+void open_externally(const char* path);       /* default program for `path` */
+void show_in_explorer(const char* folder);    /* reveal/focus the folder      */
+void audio_sink_write(const short* pcm, int sample_count);
+
+/* Recorded side effects (self-test mode) */
+const char* test_last_open(void);
+const char* test_last_explorer(void);
+long        test_audio_sample_count(void);
+int         test_audio_peak(void);
+
+int selftest_mode(void);
+void stubs_set_selftest(int on);
+
+#endif

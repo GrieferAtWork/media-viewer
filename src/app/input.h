@@ -1,0 +1,72 @@
+#ifndef APP_INPUT_H
+#define APP_INPUT_H
+
+#include <windows.h>
+
+/* --------------------------------------------------------------------------
+   input.c - keyboard/mouse dispatch.
+
+   Real input and self-test injected input go through exactly the same
+   handlers: tests call ui_send_key()/ui_click_button()/ui_mouse_*(), which
+   post genuine window messages and pump them.
+   -------------------------------------------------------------------------- */
+
+typedef enum Command {
+    CMD_NONE = 0,
+    CMD_PREV,
+    CMD_NEXT,
+    CMD_FULLSCREEN,
+    CMD_EXIT_FULLSCREEN,
+    CMD_RENAME,
+    CMD_SHOW_IN_EXPLORER,
+    CMD_ZOOM_CYCLE,
+    CMD_ZOOM_IN,
+    CMD_ZOOM_OUT,
+    CMD_PAN_LEFT,
+    CMD_PAN_RIGHT,
+    CMD_PAN_UP,
+    CMD_PAN_DOWN,
+    CMD_PLAY_PAUSE,
+    CMD_COUNT
+} Command;
+
+/* --- handlers wired to the window procedure --- */
+void input_handle_key(int vk);
+int  input_handle_command(int control_id, int notification);
+void input_handle_mouse_move(int x, int y);
+void input_handle_mouse_wheel(int x, int y, int delta);
+void input_handle_mouse_down(int x, int y);
+void input_handle_mouse_up(int x, int y);
+
+void input_execute_command(Command cmd);
+
+/* --- programmatic input injection (used by the self-test harness) --- */
+void input_pump(void);
+void ui_send_key(int vk);
+int  ui_click_button(const char* id);
+HWND ui_control_by_id(const char* id);
+void ui_mouse_move(int x, int y);
+void ui_mouse_wheel(int x, int y, int delta);
+void ui_mouse_drag(int x0, int y0, int x1, int y1);
+
+/* Numeric ids handed to CreateWindowEx as a control's hMenu, and reported back
+   in WM_COMMAND's LOWORD. Allocate before creating the control. */
+int  ui_control_alloc_id(const char* id);
+void ui_register_control(const char* id, HWND hwnd, int control_id, int command);
+
+/* --- observable state --- */
+int input_command_exec_count(int cmd);
+int input_last_command(void);
+int input_cursor_x(void);
+int input_cursor_y(void);
+int input_wheel_accum(void);
+int input_drag_active(void);
+int input_drag_start_x(void);
+int input_drag_start_y(void);
+int input_drag_end_x(void);
+int input_drag_end_y(void);
+
+/* vk -> command, using the documented defaults (config overrides in Phase 1) */
+int input_binding_for_key(int vk);
+
+#endif
