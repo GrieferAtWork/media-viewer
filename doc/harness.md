@@ -18,8 +18,9 @@ out\image-viewer.exe -selftest --phase 0
 
 Exit code: `0` = all pass, `1` = at least one failure, `2` = bad usage or no
 test matched the filter, `3` = an unhandled exception was caught by the
-top-level `__try`, `4` = the CRT heap was found corrupt at the end of the run
-(debug build only).
+top-level `__try`, `4` = the CRT heap was found corrupt at the end of the run,
+`5` = memory leaks were still present when the run ended (both debug build
+only).
 
 The self-test never calls `ShowWindow`, so running the suite never pops a window
 on the desktop. `ui_invalidate()` still composites and blits, so captures and
@@ -30,6 +31,7 @@ control clicks behave exactly as they will in normal mode.
 | File | Role |
 |---|---|
 | `src/app/main.c` | arg parsing; the master `__try/__except` around the suite |
+| `src/app/definc.h` | CRT debug config + the `LEAK_DBG_*` allocation-attribution macros (first include in every file) |
 | `src/app/tests/test_core.c` | registry, `expect()`, timers, failure dumps, report |
 | `src/app/tests/test_phase0.c` | the Phase 0 tests |
 | `src/app/tests/fixtures.c` | seed-derived media writers + decoder |
@@ -149,9 +151,12 @@ In the debug build `debug_runtime_setup()`:
 the master `__try`, so corruption is reported as exit code 4 instead of surfacing
 as a heap-corruption abort after `main()` returns.
 
-Memory-leak detection is not part of the harness yet: MSVC's
-`_CrtMemDumpAllObjectsSince` / `_CrtDumpMemoryLeaks` produce no object listing on
-this toolchain, so leak accounting is left to a later phase.
+Memory-leak detection is active in the debug build: `debug_dump_leaks()` calls
+`_CrtDumpMemoryLeaks()` after `shutdown_all()` and reports any block still
+allocated, each with the file and line of the call site that allocated it. A
+leak exits with code 5. The `LEAK_DBG_*`/`dbg_*` macros in `definc.h` and the
+`*_dbg` variants in `util.h` are what make that attribution point at the caller
+instead of at `util.c`; see `doc/leak-detection.md`.
 
 In the release build the debug helpers collapse to no-op macros, so the suite is
 identical and fast.

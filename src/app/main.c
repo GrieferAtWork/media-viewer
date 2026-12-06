@@ -20,7 +20,8 @@
 #include "tests/fixtures.h"
 
 /* Exit codes: 0 = passed, 1 = assertion failure, 2 = bad usage/no test
-   matched, 3 = unhandled exception, 4 = heap corruption. */
+   matched, 3 = unhandled exception, 4 = heap corruption,
+   5 = memory leaks (debug build only). See doc/leak-detection.md. */
 
 static void print_usage(void)
 {
@@ -80,8 +81,6 @@ static int run_selftest(int list, int phase, const char* only)
         rc = test_run_all(phase, only);
 
         shutdown_all();
-
-        malloc(42); // Dummy leak to show detection works (remove)
 
         /* Validate the heap *inside* the guard: CRT cleanup after main()
            returns would otherwise turn corruption into an unhandled
