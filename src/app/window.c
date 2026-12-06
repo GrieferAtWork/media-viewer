@@ -14,6 +14,7 @@
 #include "stubs.h"
 #include "vieworder.h"
 #include "icons.h"
+#include "icon_ids.h"
 
 /* --------------------------------------------------------------------------
    window.c - the top-level GDI window.
@@ -477,7 +478,7 @@ bool window_create(const char* title)
     /* The exe's own icon, taken from the icon group res.rc embeds under id 1.
        Loaded at the size the shell draws it at, so nothing is rescaled.
        Shared handles: they belong to the system, not to this process. */
-    wc.hIcon   = app_icon_handle(GetSystemMetrics(SM_CXICON));
+    wc.hIcon   = LoadIconW(wc.hInstance, MAKEINTRESOURCEW(IDI_APP));
     wc.hIconSm = app_icon_handle(GetSystemMetrics(SM_CXSMICON));
 
     if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
