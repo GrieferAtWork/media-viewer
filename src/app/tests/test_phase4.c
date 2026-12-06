@@ -437,6 +437,11 @@ static void t4_11_corrupt_file_reports_library_message(void)
        the image data with "Read Error". */
     expect(err && strstr(err, "libpng") != NULL, "the message does not name the library: \"%s\"", err ? err : "(empty)");
     expect(err && strstr(err, "Read Error") != NULL, "the message does not carry libpng's text: \"%s\"", err ? err : "(empty)");
+    /* The file is named by its name only, never by the directory it lives in. */
+    expect(err && strstr(err, "truncated.png") != NULL,
+           "the message does not name the file: \"%s\"", err ? err : "(empty)");
+    expect(err && strstr(err, selftest_media_dir()) == NULL,
+           "the message names the whole path: \"%s\"", err ? err : "(empty)");
 
     int left, right;
     int rows = test_ink_extent(f, 0, f->h, &left, &right);

@@ -813,6 +813,8 @@ static void t3_10_unreadable_file(void)
     expect(detail_count(&p, "does_not_exist.png") == 1,
            "the failure names the file %d times: %s",
            detail_count(&p, "does_not_exist.png"), mediatype_error_text(&p));
+    expect(strstr(mediatype_error_text(&p), selftest_media_dir()) == NULL,
+           "the failure names the whole path: %s", mediatype_error_text(&p));
     mediatype_probe_free(&p);
     free(missing);
 

@@ -57,6 +57,9 @@ char* heap_join_path_dbg(const char* a, const char* b_part LEAK_DBG__PARAMS);
 #define heap_join_path(a, b) heap_join_path_dbg(a, b LEAK_DBG__HERE)
 char* heap_parent_dir_dbg(const char* path LEAK_DBG__PARAMS); /* parent of a file/dir path */
 #define heap_parent_dir(p) heap_parent_dir_dbg(p LEAK_DBG__HERE)
+/* Last component of a path: a pointer into the given string, never a copy.
+   NULL reads as ""; a path ending in a separator has an empty basename. */
+const char* path_basename(const char* path);
 char* heap_module_dir_dbg(LEAK_DBG_PARAMS); /* directory of image-viewer.exe */
 #define heap_module_dir() heap_module_dir_dbg(LEAK_DBG_HERE)
 

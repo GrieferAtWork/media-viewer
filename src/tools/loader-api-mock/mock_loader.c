@@ -88,7 +88,7 @@ static int read_frame_into(MockCtx* c, Image* dst, CancelCheckFn cancel, void* c
         if (rows > MOCK_ROW_BLOCK) rows = MOCK_ROW_BLOCK;
         if (fread(dst->rgba + (size_t)row * row_bytes, 1, row_bytes * (size_t)rows, c->file)
             != row_bytes * (size_t)rows) {
-            util_set_error("mock file \"%s\" is truncated inside a frame", c->path);
+            util_set_error("mock file \"%s\" is truncated inside a frame", path_basename(c->path));
             return 0;
         }
     }
@@ -101,7 +101,7 @@ static int ensure_first(MockCtx* c, CancelCheckFn cancel, void* cookie)
     if (c->first_retained && image_has_pixels(&c->first)) return 1;
 
     if (fseek(c->file, c->frames_offset, SEEK_SET) != 0) {
-        util_set_error("could not seek to frame 0 of \"%s\"", c->path);
+        util_set_error("could not seek to frame 0 of \"%s\"", path_basename(c->path));
         return 0;
     }
     image_free(&c->first);
@@ -123,14 +123,14 @@ static LoadStatus mock_open(const char* path, const MediaProbe* probe,
 
     FILE* f = fopen(path, "rb");
     if (!f) {
-        util_set_error("could not open \"%s\"", path);
+        util_set_error("could not open \"%s\"", path_basename(path));
         return LOAD_ERROR;
     }
 
     char magic[4];
     if (fread(magic, 1, 4, f) != 4 || memcmp(magic, MOCK_MAGIC, 4) != 0) {
         fclose(f);
-        util_set_error("\"%s\" is not a MOCK file", path);
+        util_set_error("\"%s\" is not a MOCK file", path_basename(path));
         return LOAD_ERROR;
     }
 
@@ -143,14 +143,14 @@ static LoadStatus mock_open(const char* path, const MediaProbe* probe,
         !read_u16(f, &c->frames) || !read_u16(f, &c->delay_ms) ||
         !read_u16(f, &c->loops)) {
         fclose(f); free(c);
-        util_set_error("mock header of \"%s\" is truncated", path);
+        util_set_error("mock header of \"%s\" is truncated", path_basename(path));
         return LOAD_ERROR;
     }
 
     unsigned char has_thumb = 0;
     if (fread(&has_thumb, 1, 1, f) != 1) {
         fclose(f); free(c);
-        util_set_error("mock header of \"%s\" is truncated", path);
+        util_set_error("mock header of \"%s\" is truncated", path_basename(path));
         return LOAD_ERROR;
     }
     c->has_thumbnail = has_thumb != 0;
@@ -158,7 +158,7 @@ static LoadStatus mock_open(const char* path, const MediaProbe* probe,
     if (c->has_thumbnail) {
         if (!read_u16(f, &c->thumb_w) || !read_u16(f, &c->thumb_h)) {
             fclose(f); free(c);
-            util_set_error("mock thumbnail record of \"%s\" is truncated", path);
+            util_set_error("mock thumbnail record of \"%s\" is truncated", path_basename(path));
             return LOAD_ERROR;
         }
         c->thumb_offset = ftell(f);
@@ -203,7 +203,7 @@ static LoadStatus mock_load(MockCtx* c, ThumbnailSinkFn sink, void* sink_cookie,
     if (c->has_thumbnail && sink) {
         if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
         if (fseek(c->file, c->thumb_offset, SEEK_SET) != 0) {
-            util_set_error("could not seek to the thumbnail of \"%s\"", c->path);
+            util_set_error("could not seek to the thumbnail of \"%s\"", path_basename(c->path));
             return LOAD_ERROR;
         }
         Image thumb;
@@ -215,7 +215,7 @@ static LoadStatus mock_load(MockCtx* c, ThumbnailSinkFn sink, void* sink_cookie,
         size_t n = image_byte_count(&thumb);
         if (fread(thumb.rgba, 1, n, c->file) != n) {
             image_free(&thumb);
-            util_set_error("mock thumbnail of \"%s\" is truncated", c->path);
+            util_set_error("mock thumbnail of \"%s\" is truncated", path_basename(c->path));
             return LOAD_ERROR;
         }
         sink(sink_cookie, &thumb);   /* the sink owns thumb.rgba now */
@@ -253,7 +253,7 @@ static LoadStatus mock_first(MockCtx* c, Image* out, bool last_call, FrameInfo* 
     } else {
         /* Refill in place: a streaming caller reuses one buffer for the run. */
         if (!image_reuse(out, c->first.w, c->first.h)) {
-            util_set_error("out of memory for the first frame of \"%s\"", c->path);
+            util_set_error("out of memory for the first frame of \"%s\"", path_basename(c->path));
             return LOAD_ERROR;
         }
         memcpy(out->rgba, c->first.rgba, image_byte_count(&c->first));
@@ -276,7 +276,7 @@ static LoadStatus mock_next(MockCtx* c, Image* inout, FrameInfo* info,
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
     if (fseek(c->file, mock_frame_offset(c, c->next_index), SEEK_SET) != 0) {
-        util_set_error("could not seek to frame %d of \"%s\"", c->next_index, c->path);
+        util_set_error("could not seek to frame %d of \"%s\"", c->next_index, path_basename(c->path));
         return LOAD_ERROR;
     }
 
@@ -297,13 +297,13 @@ static LoadStatus mock_seek(MockCtx* c, int index, Image* out, FrameInfo* info,
 {
     if (!c || !out) return LOAD_ERROR;
     if (index < 0 || index >= c->frames) {
-        util_set_error("frame %d does not exist in \"%s\" (%d frames)", index, c->path, c->frames);
+        util_set_error("frame %d does not exist in \"%s\" (%d frames)", index, path_basename(c->path), c->frames);
         return LOAD_ERROR;
     }
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
     if (fseek(c->file, mock_frame_offset(c, index), SEEK_SET) != 0) {
-        util_set_error("cannot seek in \"%s\"", c->path);
+        util_set_error("cannot seek in \"%s\"", path_basename(c->path));
         return LOAD_ERROR;
     }
     int r = read_frame_into(c, out, cancel, cancel_cookie);
@@ -353,7 +353,7 @@ static LoadStatus vec_open(const char* path, const MediaProbe* probe,
     (void)probe; (void)opts;
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
     FILE* f = fopen(path, "rb");
-    if (!f) { util_set_error("could not open \"%s\"", path); return LOAD_ERROR; }
+    if (!f) { util_set_error("could not open \"%s\"", path_basename(path)); return LOAD_ERROR; }
 
     VecCtx* c = (VecCtx*)calloc(1, sizeof(VecCtx));
     if (!c) { fclose(f); util_set_error("out of memory"); return LOAD_ERROR; }
@@ -361,7 +361,7 @@ static LoadStatus vec_open(const char* path, const MediaProbe* probe,
     char magic[4];
     if (fread(magic, 1, 4, f) != 4 || memcmp(magic, MOCK_MAGIC, 4) != 0) {
         fclose(f); free(c);
-        util_set_error("\"%s\" is not a MOCK vector", path);
+        util_set_error("\"%s\" is not a MOCK vector", path_basename(path));
         return LOAD_ERROR;
     }
     if (cancel && cancel(cancel_cookie)) { fclose(f); free(c); return LOAD_CANCELLED; }

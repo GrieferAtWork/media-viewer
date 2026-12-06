@@ -15,7 +15,8 @@ the CRT handle is checked once by `source_open` and kept in `ByteSource.seekable
 a decoder touches the file, and the decoder's `close` closes the handle.
 
 Decoders report faults without the file name; the caller that owns the request
-prefixes it (`failed to read "<path>": <decoder message>`).
+prefixes it with the file's basename (`failed to read "<basename>": <decoder
+message>`).
 
 ## The decoded image
 

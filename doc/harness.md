@@ -249,6 +249,9 @@ thread that calls it: every thread that sets an error calls it before it exits
 (the image loader and the view-order loader threads as well as the main thread).
 Errors that belong to one media item live in that item's own `char*` slot
 (`error_set`/`error_clear`/`error_get`), not in the thread's last error.
+A message that names a file names only its basename: `path_basename()` (in
+`src/app/util.c`) returns the tail after the last `\` or `/` as a pointer into
+the string it was given - no copy, no allocation.
 
 ## Message dialogs
 

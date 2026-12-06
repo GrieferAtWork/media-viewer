@@ -325,7 +325,7 @@ Request* loader_request(const char* path)
         return r;
     }
 
-    util_set_error("could not queue the request for \"%s\"", path);
+    util_set_error("could not queue the request for \"%s\"", path_basename(path));
     return NULL;
 }
 
@@ -627,7 +627,7 @@ static int decode_media(const char* path, MediaStage* out,
 
     if (!out->loader) {
         out->error = heap_format("no media handler covers %s (\"%s\")",
-                                 mediatype_format_name(probe.format), path);
+                                 mediatype_format_name(probe.format), path_basename(path));
     } else if (!loader_decoder_ready(out->loader)) {
         out->error = heap_format("%s has no decoder yet (handler %s)",
                                  mediatype_format_name(probe.format), out->loader->name);
@@ -647,7 +647,7 @@ static int decode_media(const char* path, MediaStage* out,
         LoadStatus st = LOAD_ERROR;
         ByteSource src;
         if (!source_open(&probe, &src)) {
-            out->error = heap_format("could not read \"%s\": %s", path, util_last_error());
+            out->error = heap_format("could not read \"%s\": %s", path_basename(path), util_last_error());
         } else {
             st = out->loader->open(&src, &opts, cancel, cancel_cookie,
                                    &ctx, &info);
@@ -708,7 +708,7 @@ static int decode_media(const char* path, MediaStage* out,
         else if (st == LOAD_CANCELLED) result = -1;
         else {
             const char* msg = util_last_error();
-            out->error = heap_format("failed to read \"%s\": %s", path,
+            out->error = heap_format("failed to read \"%s\": %s", path_basename(path),
                                      msg && msg[0] ? msg : "the decoder produced no pixels");
         }
     }

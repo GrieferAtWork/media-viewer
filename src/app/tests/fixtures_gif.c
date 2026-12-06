@@ -61,7 +61,7 @@ bool fixture_write_gif_pixels(const char* name, int w, int h, int loop,
     char* path = fixture_path(name);
     jo_gif_t gif;
     if (jo_gif_start(&gif, path, (short)w, (short)h, (short)loop, 255)) {
-        util_set_error("gifcap could not open %s", path);
+        util_set_error("gifcap could not open %s", path_basename(path));
         free(path);
         return false;
     }
@@ -184,7 +184,7 @@ bool fixture_write_gif_frames(const char* name, int w, int h, int loop,
     char* path = fixture_path(name);
     FILE* fp = fopen(path, "wb");
     if (!fp) {
-        util_set_error("could not write the GIF fixture %s", path);
+        util_set_error("could not write the GIF fixture %s", path_basename(path));
         free(path);
         return false;
     }
@@ -221,7 +221,7 @@ bool fixture_write_gif_no_palette(const char* name, int w, int h)
     char* path = fixture_path(name);
     FILE* fp = fopen(path, "wb");
     if (!fp) {
-        util_set_error("could not write the GIF fixture %s", path);
+        util_set_error("could not write the GIF fixture %s", path_basename(path));
         free(path);
         return false;
     }

@@ -217,6 +217,15 @@ char* heap_parent_dir_dbg(const char* path LEAK_DBG__PARAMS)
     return heap_dup_n_dbg(path, cut - 1 LEAK_DBG__ARGS);
 }
 
+const char* path_basename(const char* path)
+{
+    if (!path) return "";
+    const char* cut = strrchr(path, '\\');
+    const char* fwd = strrchr(path, '/');
+    if (fwd && (cut == NULL || fwd > cut)) cut = fwd;
+    return cut ? cut + 1 : path;
+}
+
 char* heap_module_dir_dbg(LEAK_DBG_PARAMS)
 {
     size_t cap = 256;
@@ -254,7 +263,7 @@ static char* read_file_bounded_dbg(const char* path, size_t max_bytes,
                            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     free(wpath);
     if (h == INVALID_HANDLE_VALUE) {
-        util_set_error("could not read '%s' (error %lu)", path, GetLastError());
+        util_set_error("could not read '%s' (error %lu)", path_basename(path), GetLastError());
         return NULL;
     }
 
@@ -271,7 +280,7 @@ static char* read_file_bounded_dbg(const char* path, size_t max_bytes,
 
     if (!buf_reserve_dbg(&b, b.len LEAK_DBG__ARGS)) { /* no memory */
         buf_free(&b);
-        util_set_error("could not read '%s'", path);
+        util_set_error("could not read '%s'", path_basename(path));
         return NULL;
     }
 
@@ -297,7 +306,7 @@ FILE* file_open_read(const char* path)
     FILE* file = wide ? _wfopen(wide, L"rb") : NULL;
     free(wide);
 
-    if (!file) util_set_error("could not read \"%s\": %s", path, strerror(errno));
+    if (!file) util_set_error("could not read \"%s\": %s", path_basename(path), strerror(errno));
     return file;
 }
 char* heap_read_file_head_dbg(const char* path, size_t max_bytes,
@@ -315,7 +324,7 @@ bool heap_write_file(const char* path, const void* data, size_t len)
                            FILE_ATTRIBUTE_NORMAL, NULL);
     free(wpath);
     if (h == INVALID_HANDLE_VALUE) {
-        util_set_error("could not write '%s' (error %lu)", path, GetLastError());
+        util_set_error("could not write '%s' (error %lu)", path_basename(path), GetLastError());
         return false;
     }
 
@@ -326,7 +335,7 @@ bool heap_write_file(const char* path, const void* data, size_t len)
         DWORD written = 0;
         if (!WriteFile(h, p, chunk, &written, NULL) || written != chunk) {
             CloseHandle(h);
-            util_set_error("write to '%s' failed", path);
+            util_set_error("write to '%s' failed", path_basename(path));
             return false;
         }
         p += chunk;

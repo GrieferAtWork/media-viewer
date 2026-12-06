@@ -3,12 +3,22 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 static __declspec(thread) char* g_last_error;
 
 void* heap_alloc(size_t n)
 {
     return n ? malloc(n) : NULL;
+}
+
+const char* path_basename(const char* path)
+{
+    if (!path) return "";
+    const char* cut = strrchr(path, '\\');
+    const char* fwd = strrchr(path, '/');
+    if (fwd && (cut == NULL || fwd > cut)) cut = fwd;
+    return cut ? cut + 1 : path;
 }
 
 void util_set_error(const char* fmt, ...)

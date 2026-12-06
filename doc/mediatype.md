@@ -104,7 +104,8 @@ When `mediatype_probe_file()` cannot open or read the file, the probe is still
 filled: `format`/`kind` are `FMT_UNKNOWN` and `detail` carries the read error, so
 the failing item is described without consulting the thread-local
 `util_last_error()`. That detail is the reader's own message
-(`could not read '<path>' (error <n>)`), so the path is named once. (Opening a
+(`could not read '<basename>' (error <n>)` - the file is named by its name, never
+by the directory it lives in), so the name is named once. (Opening a
 directory is one of those failures: the head read uses `CreateFileW` without
 `FILE_FLAG_BACKUP_SEMANTICS`.)
 

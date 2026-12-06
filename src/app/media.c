@@ -287,7 +287,7 @@ Request* media_load_request(const char* path)
            the media, as any other failed load is. */
         media_clear();
         error_set(&g_error, "could not start loading \"%s\": %s",
-                  path ? path : "", util_last_error());
+                  path_basename(path), util_last_error());
         return NULL;
     }
 

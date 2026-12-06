@@ -92,7 +92,7 @@ is possible at all.
 |---|---|
 | empty path | `no media file was given` |
 | probe failed | the probe's own error text |
-| no handler for the format | `no media handler covers <format> ("<path>")` |
+| no handler for the format | `no media handler covers <format> ("<basename>")` |
 | handler has no decoder entry points | `<format> has no decoder yet (handler <name>)` |
 | `open`, `load` or `first` failed | the decoder's last-error message |
 | the load was cancelled | no message: the item stays empty on purpose |

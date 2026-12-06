@@ -8,7 +8,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | Phase | IDs | What they cover |
 |---|---|---|
 | 0 | T0.1 – T0.9 | the harness itself: negative probe, window/capture, config seam, fixtures, determinism, time budget, input injection, clock and stubs, dynamic buffers |
-| 0 | T0.10 – T0.22 | the utility layer (`src/app/util.c`): buffers, raw heap blocks, string duplication and UTF-8/wide conversion, formatted allocation, path helpers, module directory, file write/read, `file_open_read`, error slots, `dpi_scale`, the wide command line |
+| 0 | T0.10 – T0.23 | the utility layer (`src/app/util.c`): buffers, raw heap blocks, string duplication and UTF-8/wide conversion, formatted allocation, path helpers, module directory, file write/read, `file_open_read`, error slots, `dpi_scale`, the wide command line |
 | 1 | T1.1 – T1.17 | config defaults, `.ini` parsing, clamping, warnings, bindings, remembered geometry, window recreation without leaks, config locking |
 | 2 | T2.1 – T2.16 | window shell: client size, background, flicker-free commit, fullscreen, DPI scaling, bar visibility, status text, closed-window controls |
 | 3 | T3.1 – T3.12 | format detection from headers and extensions, category filtering, loader routing, file names with non-ASCII characters |
@@ -30,12 +30,13 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T0.14 | `heap_format` handles `%d`, `%lld`, `%s` and literal text, and allocates the full length for a 10 KB string |
 | T0.15 | `heap_join_path` adds a separator only when the base does not end in one, and tolerates a missing base or part; `heap_parent_dir` strips trailing separators, returns the parent for files and directories, and NULL for a bare name or a drive root |
 | T0.16 | `heap_module_dir` returns a non-empty path that exists as a directory, without a trailing separator, and its parent is the project root the self-test directory hangs off |
-| T0.17 | `heap_write_file` + `heap_read_file` round-trip binary content byte for byte; a zero-length write truncates the file; writing into a missing directory fails and reports why |
-| T0.18 | `file_open_read` opens a fixture through `FILE*`, opens a UTF-8 file name whose bytes are non-ASCII, and returns NULL with a message for a missing file or a NULL path |
+| T0.17 | `heap_write_file` + `heap_read_file` round-trip binary content byte for byte; a zero-length write truncates the file; writing into a missing directory fails and reports why, naming only the file name |
+| T0.18 | `file_open_read` opens a fixture through `FILE*`, opens a UTF-8 file name whose bytes are non-ASCII, and returns NULL with a message for a missing file or a NULL path; the message names only the file name |
 | T0.19 | each `char*` slot holds its own message, a second `error_set` replaces it, `error_clear` empties it (twice is safe), `error_get` on an empty slot reads as `""`, and long messages are not truncated |
 | T0.20 | the last error is per thread: a helper thread's `util_set_error` does not change the main thread's, and `util_thread_shutdown` releases the slot of the thread that calls it |
 | T0.21 | `dpi_scale` scales by `logical * dpi / 96` (integer truncation), handles 0 dpi, a negative logical size and a 100000000 x 300 product that would overflow 32 bits |
 | T0.22 | `command_line_split` splits a wide command line into UTF-8 arguments: a quoted name made of non-ASCII code points survives intact and widens back to the same characters |
+| T0.23 | `path_basename` returns the tail after the last `\` or `/` (empty for a trailing separator, `""` for NULL), and that tail is a pointer into the string passed in, not a copy |
 
 ## Phase 7 in detail
 

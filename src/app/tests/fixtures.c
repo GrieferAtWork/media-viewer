@@ -175,7 +175,7 @@ bool fixture_write_tga(const char* name, int w, int h, unsigned int seed)
 
     char* path = fixture_path(name);
     bool ok = stbi_write_tga(path, w, h, 4, rgba) != 0;
-    if (!ok) util_set_error("stbi_write_tga failed for %s", path);
+    if (!ok) util_set_error("stbi_write_tga failed for %s", path_basename(path));
     free(path);
     free(rgba);
     return ok;
@@ -188,28 +188,28 @@ static bool write_png_libpng(const char* path, int w, int h, int color_type,
 {
     png_structp png = png_create_write_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
     if (!png) {
-        util_set_error("libpng could not create a write struct for %s", path);
+        util_set_error("libpng could not create a write struct for %s", path_basename(path));
         return false;
     }
 
     png_infop info = png_create_info_struct(png);
     if (!info) {
         png_destroy_write_struct(&png, NULL);
-        util_set_error("libpng could not create the PNG info struct for %s", path);
+        util_set_error("libpng could not create the PNG info struct for %s", path_basename(path));
         return false;
     }
 
     FILE* f = fopen(path, "wb");
     if (!f) {
         png_destroy_write_struct(&png, &info);
-        util_set_error("could not write %s", path);
+        util_set_error("could not write %s", path_basename(path));
         return false;
     }
 
     if (setjmp(png_jmpbuf(png))) {
         fclose(f);
         png_destroy_write_struct(&png, &info);
-        util_set_error("libpng failed to write %s", path);
+        util_set_error("libpng failed to write %s", path_basename(path));
         return false;
     }
 
@@ -387,7 +387,7 @@ bool fixture_write_psd(const char* name, int w, int h, unsigned int seed,
     char* path = fixture_path(name);
     bool ok = heap_write_file(path, b.data, b.len);
     buf_free(&b);
-    if (!ok) util_set_error("could not write PSD fixture %s", path);
+    if (!ok) util_set_error("could not write PSD fixture %s", path_basename(path));
     free(path);
     return ok;
 }
@@ -462,7 +462,7 @@ static bool write_jpg_libjpeg(const char* path, int w, int h, int comps,
     } else {
         f = fopen(path, "wb");
         if (!f) {
-            util_set_error("could not open %s for writing", path);
+            util_set_error("could not open %s for writing", path_basename(path));
             jpeg_destroy_compress(&cinfo);
             return false;
         }
@@ -637,7 +637,7 @@ bool fixture_write_jpg_preview(const char* name, int w, int h, unsigned int seed
     if (out.len) {
         char* path = fixture_path(name);
         ok = heap_write_file(path, out.data, out.len);
-        if (!ok) util_set_error("could not write the preview fixture %s", path);
+        if (!ok) util_set_error("could not write the preview fixture %s", path_basename(path));
         free(path);
     }
 
@@ -655,7 +655,7 @@ bool fixture_write_raw(const char* name, const void* data, size_t len)
 {
     char* path = fixture_path(name);
     bool ok = heap_write_file(path, data, len);
-    if (!ok) util_set_error("fixture_write_raw failed for %s", path);
+    if (!ok) util_set_error("fixture_write_raw failed for %s", path_basename(path));
     free(path);
     return ok;
 }
@@ -672,7 +672,7 @@ bool fixture_replace_open(const char* name, const void* data, size_t len)
 
     if (!h) {
         util_set_error("fixture_replace_open failed for %s (error %lu)",
-                       path, GetLastError());
+                       path_basename(path), GetLastError());
         free(path);
         return false;
     }
@@ -691,7 +691,7 @@ bool fixture_replace_open(const char* name, const void* data, size_t len)
         remaining -= chunk;
     }
     CloseHandle(h);
-    if (!ok) util_set_error("fixture_replace_open wrote too little to %s", path);
+    if (!ok) util_set_error("fixture_replace_open wrote too little to %s", path_basename(path));
     free(path);
     return ok;
 }
@@ -726,7 +726,7 @@ unsigned char* fixture_decode_rgba(const char* path, int* w, int* h)
     free(data);
 
     if (!rgba) {
-        util_set_error("could not decode %s: %s", path, stbi_failure_reason());
+        util_set_error("could not decode %s: %s", path_basename(path), stbi_failure_reason());
         return NULL;
     }
     return rgba;

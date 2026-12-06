@@ -634,7 +634,7 @@ bool config_save(void)
     if (!text) { config_unlock(); return false; }
 
     if (!heap_write_file(config_path(), text, strlen(text))) {
-        util_set_error("could not write %s (error %lu)", config_path(), (unsigned long)GetLastError());
+        util_set_error("could not write %s (error %lu)", path_basename(config_path()), (unsigned long)GetLastError());
         free(text);
         config_unlock();
         return false;
@@ -700,7 +700,7 @@ bool config_load_file(const char* path)
     size_t len = 0;
     char* text = heap_read_file(path, &len);
     if (!text) {
-        util_set_error("could not read %s (error %lu)", path, (unsigned long)GetLastError());
+        util_set_error("could not read %s (error %lu)", path_basename(path), (unsigned long)GetLastError());
         config_unlock();
         return false;
     }

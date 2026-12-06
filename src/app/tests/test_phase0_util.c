@@ -391,6 +391,10 @@ static void t0_17_write_read_roundtrip(void)
     expect(!heap_write_file("C:\\definitely-not-here\\t17.bin", "x", 1),
            "writing into a missing directory reported success");
     expect(util_last_error()[0] != '\0', "the write failure left no error message");
+    expect(strstr(util_last_error(), "t17.bin") != 0,
+           "the write failure does not name the file: %s", util_last_error());
+    expect(strstr(util_last_error(), "definitely-not-here") == 0,
+           "the write failure names more than the file name: %s", util_last_error());
 
     free(path);
 }
@@ -443,6 +447,10 @@ static void t0_18_file_open_read(void)
     expect(file_open_read("C:\\definitely-not-here\\nope.bin") == NULL,
            "opening a missing file did not fail");
     expect(util_last_error()[0] != '\0', "the missing-file failure left no message");
+    expect(strstr(util_last_error(), "nope.bin") != 0,
+           "the missing-file message does not name the file: %s", util_last_error());
+    expect(strstr(util_last_error(), "definitely-not-here") == 0,
+           "the missing-file message names more than the file name: %s", util_last_error());
 
     util_set_error("");
     expect(file_open_read(NULL) == NULL, "file_open_read(NULL) returned a handle");
@@ -593,6 +601,37 @@ static void t0_22_command_line_split(void)
     command_line_split_free(args, argc);
 }
 
+/* -------------------------------------------------------------- T0.23 */
+
+static void t0_23_path_basename(void)
+{
+    struct { const char* path; const char* want; } cases[] = {
+        { "C:\\dir\\file.txt",  "file.txt" },
+        { "C:/dir/file.txt",    "file.txt" },
+        { "C:\\a\\b\\c\\d.png", "d.png" },
+        { "C:\\deep\\sub\\",    "" },          /* a trailing separator   */
+        { "file.txt",           "file.txt" },  /* no separator at all    */
+        { "C:\\dir",            "dir" },
+        { "C:\\a/b\\c.png",     "c.png" },     /* the last separator wins */
+        { "",                   "" },
+        { NULL,                 "" },
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        const char* got = path_basename(cases[i].path);
+        expect(got != NULL && strcmp(got, cases[i].want) == 0,
+               "path_basename('%s') gave '%s', expected '%s'",
+               cases[i].path ? cases[i].path : "(null)",
+               got ? got : "(null)", cases[i].want);
+        /* The tail lives inside the string passed in - nothing is copied. */
+        if (cases[i].path) {
+            ptrdiff_t off = got - cases[i].path;
+            expect(off >= 0 && (size_t)off <= strlen(cases[i].path),
+                   "path_basename('%s') points outside the string it was given",
+                   cases[i].path);
+        }
+    }
+}
+
 const Test phase0_util_tests[] = {
     { "T0.10", "growable buffer",              t0_10_growable_buffer },
     { "T0.11", "raw heap blocks, 0-size cases", t0_11_heap_blocks },
@@ -607,5 +646,6 @@ const Test phase0_util_tests[] = {
     { "T0.20", "last error is per thread",      t0_20_thread_local_last_error },
     { "T0.21", "dpi_scale",                     t0_21_dpi_scale },
     { "T0.22", "wide command line split",       t0_22_command_line_split },
+    { "T0.23", "path_basename is a tail, not a copy", t0_23_path_basename },
     { NULL, NULL, NULL },   /* end of table */
 };
