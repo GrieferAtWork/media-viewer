@@ -65,9 +65,9 @@ static int exception_filter(DWORD code)
 static void shutdown_all(void)
 {
     loader_thread_shutdown();   /* stop the decode before the item is freed */
+    window_close();             /* the view-order enumeration stops with the window */
     vo_shutdown();
     media_shutdown();
-    window_close();
     touchpad_shutdown();
     ui_bar_shutdown();
     ui_menu_shutdown();
