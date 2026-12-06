@@ -1,0 +1,66 @@
+Third-party software
+====================
+
+Media Viewer is built with the libraries and reference implementations listed below. Each entry says what it is - or was - used for, the copyright notice that comes with it and the licence it is released under. The copies this project keeps live under src\external.
+
+
+zlib - general-purpose compression library (1.4)
+  Used for: inflating the IDAT streams libpng reads while decoding PNG and   APNG files. src\external\libpng\lib\zlib.lib is linked into the executable.
+  Copyright (C) 1995-2026 Jean-loup Gailly and Mark Adler
+  zlib licence: the software is provided "as-is", without any express or implied warranty. Permission is granted to use, copy, modify and redistribute it for any purpose, including commercial use, provided the origin is not misrepresented, altered versions are plainly marked as altered, and this notice is not removed or altered from any source distribution.
+
+
+libpng - the PNG reference library (1.6.59)
+  Used for: PNG and APNG decoding (src\app\dec_png.c): interlaced images, tRNS, 16-bit samples and the acTL/fcTL frame chunks.
+  Copyright (c) 1995-2026 The PNG Reference Library Authors.
+  Copyright (c) 2018-2026 Cosmin Truta.
+  Copyright (c) 2000-2002, 2004, 2006-2018 Glenn Randers-Pehrson.
+  Copyright (c) 1996-1997 Andreas Dilger.
+  Copyright (c) 1995-1996 Guy Eric Schalnat, Group 42, Inc.
+  PNG Reference Library License version 2: the software is supplied "as is", without warranty of any kind. Use, copying, modification and distribution are permitted without fee, provided the origin is not misrepresented, altered versions are plainly marked as such, and this notice is not removed or altered from any source or altered source distribution.
+
+
+libjpeg-turbo (3.2.1)
+  Used for: JPEG decoding (src\app\dec_jpeg.c); the static libjpeg API library is linked into the executable.
+  "This software is based in part on the work of the Independent JPEG Group."
+  Copyright (c) 1991-2023 Thomas G. Loewitt and other contributors - IJG licence (the libjpeg API library and the code inherited from libjpeg).
+  Copyright (c) 2009-2026 D. R. Commander; Copyright (c) 2018-2023 Randy - Modified (3-clause) BSD licence (the TurboJPEG API library and the build system).
+  IJG licence: no warranty of any kind; permission to use, copy, modify and distribute for any purpose without fee, provided the origin is not misrepresented, existing copyright and licence notices are not altered or removed, and modified versions carry their own notice.
+  Modified BSD licence: redistribution and use in source and binary forms, with or without modification, are permitted provided the copyright notice, this list of conditions and the disclaimer are retained, and neither the name of the libjpeg-turbo Project nor the names of its contributors are used to endorse products derived from this software.
+
+
+stb_image (v2.32)
+  Used for: BMP, TGA, PSD, PPM and PGM decoding (src\app\dec_stb.c), EXIF and PSD thumbnail previews, and - in the self-test suite - writing the fixture files back out and reading them for comparison.
+  Copyright (c) 2017 Sean Barrett
+  Dual-licensed: MIT licence or public domain (Unlicense), at the user's choice.
+
+
+nanosvg
+  Used for: parsing SVG files and rasterising them at the current zoom (src\app\dec_svg.c).
+  Copyright (c) 2013-14 Mikko Mononen memon@inside.org
+  zlib-style licence: provided "as-is" without warranty; use, modification and redistribution for any purpose are granted, provided the origin is not misrepresented, altered versions are plainly marked, and this notice is not removed or altered.
+
+
+Scintilla (569)
+  Used for: the text pane of text media and split-screen text sides (src\app\textview.c); src\external\scintilla is compiled to scintilla.lib and linked statically.
+  Copyright 1998-2021 by Neil Hodgson <neilh@scintilla.org>. All Rights Reserved.
+  Permission to use, copy, modify and distribute this software and its documentation for any purpose and without fee is hereby granted, provided the copyright notice and this permission notice appear in all copies and in supporting documentation. Neil Hodgson disclaims all warranties.
+
+
+FFmpeg - avcodec, avformat, avutil, swresample, swscale
+  Used for: video playback. The DLLs are copied next to the executable and loaded lazily by the video handler (src\app\loader.c) the first time a video is opened; the FFmpeg headers and the playback prototype in src\tools\ffmpeg-poc were built against them.
+  Copyright (c) 2000-2026 the FFmpeg developers
+  GNU Lesser General Public License v3.0, 29 June 2007 - the full text ships in src\external\FFmpeg\LICENSE.txt; individual components carry the GPL v2 or later and other notices.
+
+
+gifcap - jo_gif.c and kdtree.c
+  Used for: writing GIF fixtures for the self-test suite, including the LZW encoder and the kd-tree palette search (src\app\tests\fixtures_gif.c).
+  "public domain, Simple, Minimalistic GIF writer" - http://jonolick.com
+  Public domain: no copyright claim is made on either file.
+
+
+Reference implementation: GIF reader
+  src\external\reference-implementations\gif.c.txt
+  Used for: consulted while writing the GIF decoder (src\app\dec_gif.c) - frame indexing, LZW decoding, disposal and transparency. Not compiled into the viewer.
+  Copyright (c) 2019-2025 Griefer@Work
+  zlib-style licence that requires an acknowledgement in the product documentation: "Portions Copyright (c) 2019-2025 Griefer@Work" - this window is that acknowledgement.

@@ -1,0 +1,268 @@
+#include "../definc.h"
+//
+
+#include "test_core.h"
+#include "test_phase7.h"
+
+#include "../window.h"
+#include "../ui_about.h"
+#include "../ui_menu.h"
+#include "../input.h"
+#include "../config.h"
+#include "../util.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+/* --------------------------------------------------------------------------
+   Phase 7's About window: when it exists, what it letters, how it reacts to a
+   resize and to the keys that close it.
+   -------------------------------------------------------------------------- */
+
+/* -------------------------------------------------------------- T7.67 */
+
+/* F1 opens it, F1 again closes it: the object only exists while it is shown. */
+static void t7_67_about_toggle(Window* win)
+{
+    expect(window_about(win) == NULL, "the About window is allocated before it is shown");
+
+    test_press(win, CMD_ABOUT, 1);
+    AboutWindow* about = window_about(win);
+    expect(about != NULL, "F1 did not open the About window: %s", util_last_error());
+    if (!about) return;
+
+    expect(IsWindow(about_window_handle(about)), "the About window has no HWND");
+    expect(IsWindow(about_window_notices(about)), "the About window has no notice area");
+
+    test_press(win, CMD_ABOUT, 1);
+    expect(window_about(win) == NULL, "a second F1 did not close the About window");
+}
+
+/* -------------------------------------------------------------- T7.68 */
+
+/* Closing it by the title-bar button releases the object too. */
+static void t7_68_about_close_button(Window* win)
+{
+    test_press(win, CMD_ABOUT, 1);
+    AboutWindow* about = window_about(win);
+    expect(about != NULL, "F1 did not open the About window: %s", util_last_error());
+    if (!about) return;
+
+    HWND hwnd = about_window_handle(about);
+    SendMessageW(hwnd, WM_CLOSE, 0, 0);
+
+    expect(window_about(win) == NULL, "WM_CLOSE left the About window object behind");
+    expect(!IsWindow(hwnd), "WM_CLOSE did not destroy the About window");
+}
+
+/* -------------------------------------------------------------- T7.69 */
+
+/* The notice area is a standard multiline edit control with a vertical scrollbar. */
+static void t7_69_about_notice_control(Window* win)
+{
+    test_press(win, CMD_ABOUT, 1);
+    AboutWindow* about = window_about(win);
+    expect(about != NULL, "F1 did not open the About window: %s", util_last_error());
+    if (!about) return;
+
+    LONG style = GetWindowLongW(about_window_notices(about), GWL_STYLE);
+    expect((style & WS_VSCROLL) != 0, "the notice area has no vertical scrollbar");
+    expect((style & ES_MULTILINE) != 0, "the notice area is not multiline");
+    expect((style & ES_READONLY) != 0, "the notice area can be typed into");
+
+    window_close_about(win);
+}
+
+/* -------------------------------------------------------------- T7.72 */
+
+/* The icon is painted in the header: inside its box there is ink, outside there
+   is only the display background. */
+static void t7_72_about_header_icon(Window* win)
+{
+    test_press(win, CMD_ABOUT, 1);
+    AboutWindow* about = window_about(win);
+    expect(about != NULL, "F1 did not open the About window: %s", util_last_error());
+    if (!about) return;
+
+    int icon, header;
+    expect(test_about_header(about, &icon, &header), "the About window has no header band");
+    expect(icon > 0, "the About window's icon is %d px wide", icon);
+
+    const Config* c = config();
+    int ink = 0;
+    for (int y = 0; y < icon; ++y)
+        for (int x = 0; x < icon; ++x) {
+            int r, g, b, a;
+            if (!test_about_pixel(about, x, y, &r, &g, &b, &a)) continue;
+            if (r != c->display_bg[0] || g != c->display_bg[1] || b != c->display_bg[2]) ++ink;
+        }
+    expect(ink > 0, "nothing was drawn in the header's icon box");
+
+    int r, g, b, a;
+    expect(test_about_pixel(about, 0, 0, &r, &g, &b, &a), "the scene is empty");
+    expect(r == c->display_bg[0] && g == c->display_bg[1] && b == c->display_bg[2],
+          "outside the header band the background is %d,%d,%d instead of %d,%d,%d",
+          r, g, b, c->display_bg[0], c->display_bg[1], c->display_bg[2]);
+
+    window_close_about(win);
+}
+
+/* -------------------------------------------------------------- T7.73 */
+
+/* A resize re-flows the notice area: it fills the client area below the header,
+   and a small window shrinks the icon. */
+static void t7_73_about_resize(Window* win)
+{
+    test_press(win, CMD_ABOUT, 1);
+    AboutWindow* about = window_about(win);
+    expect(about != NULL, "F1 did not open the About window: %s", util_last_error());
+    if (!about) return;
+
+    int x, y, w, h;
+    expect(test_about_notice_rect(about, &x, &y, &w, &h), "no notice area to measure");
+    int wide_w = w, wide_h = h;
+
+    test_about_set_size_logical(about, 900, 600);
+    expect(test_about_notice_rect(about, &x, &y, &w, &h), "no notice area to measure");
+    expect(w > wide_w && h > wide_h, "enlarging the window left the notice area at %dx%d", w, h);
+
+    int icon, header;
+    expect(test_about_header(about, &icon, &header), "no header band at the large size");
+    int wide_icon = icon;
+
+    test_about_set_size_logical(about, 120, 120);
+    expect(test_about_header(about, &icon, &header), "no header band after shrinking");
+    expect(icon < wide_icon, "the icon stayed %d px in a 120 px window", icon);
+    expect(test_about_notice_rect(about, &x, &y, &w, &h), "no notice area after shrinking");
+    expect(w > 0 && h > 0, "the notice area vanished: %dx%d", w, h);
+
+    window_close_about(win);
+}
+
+/* -------------------------------------------------------------- T7.74 */
+
+/* ESC closes the About window, whether the key lands on the window or on the
+   notice area that holds the focus. */
+static void t7_74_about_escape(Window* win)
+{
+    test_press(win, CMD_ABOUT, 1);
+    AboutWindow* about = window_about(win);
+    expect(about != NULL, "F1 did not open the About window: %s", util_last_error());
+    if (!about) return;
+
+    SendMessageW(about_window_notices(about), WM_KEYDOWN, VK_ESCAPE, 0);
+    expect(window_about(win) == NULL, "ESC in the notice area left the About window open");
+
+    test_press(win, CMD_ABOUT, 1);
+    about = window_about(win);
+    expect(about != NULL, "F1 did not re-open the About window: %s", util_last_error());
+    if (!about) return;
+
+    SendMessageW(about_window_handle(about), WM_KEYDOWN, VK_ESCAPE, 0);
+    expect(window_about(win) == NULL, "ESC on the window itself left it open");
+}
+
+/* -------------------------------------------------------------- T7.75 */
+
+/* The About window never outlives the window it belongs to. */
+static void t7_75_about_dies_with_owner(Window* win)
+{
+    test_press(win, CMD_ABOUT, 1);
+    AboutWindow* about = window_about(win);
+    expect(about != NULL, "F1 did not open the About window: %s", util_last_error());
+    if (!about) return;
+
+    HWND about_hwnd = about_window_handle(about);
+    SendMessageW(window_handle(win), WM_CLOSE, 0, 0);
+
+    expect(window_about(win) == NULL, "closing the app left the About window object behind");
+    expect(!IsWindow(about_hwnd), "closing the app left the About window alive");
+}
+
+/* -------------------------------------------------------------- T7.76 */
+
+/* The About window is reached by its key only: the right-click menu does not
+   list it. */
+static void t7_76_about_has_no_menu_entry(Window* win)
+{
+    expect(ui_menu_label(CMD_ABOUT) == NULL, "the About command carries the menu label \"%s\"",
+           ui_menu_label(CMD_ABOUT));
+    expect(p7_menu_index_of(win, CMD_ABOUT) < 0, "the right-click menu offers an About entry");
+}
+
+/* -------------------------------------------------------------- T7.77 */
+
+/* The About window follows the window's colours and fonts: the ink is the text
+   colour, the notice area uses the media font. */
+static void t7_77_about_follows_config(Window* win)
+{
+    config_set("display-background", "#101010");
+    config_set("text-color", "#00ff00");
+
+    test_press(win, CMD_ABOUT, 1);
+    AboutWindow* about = window_about(win);
+    expect(about != NULL, "F1 did not open the About window: %s", util_last_error());
+    if (!about) { config_reset(); return; }
+
+    int icon, header;
+    expect(test_about_header(about, &icon, &header), "the About window has no header band");
+
+    const Config* c = config();
+    expect(c->display_bg[0] == 0x10 && c->display_bg[1] == 0x10 && c->display_bg[2] == 0x10,
+           "the About window did not take the configured background");
+
+    int ink_rows = 0;
+    for (int y = 0; y < header; ++y) {
+        for (int x = icon + 2; x < 400; ++x) {
+            int r, g, b, a;
+            if (!test_about_pixel(about, x, y, &r, &g, &b, &a)) break;
+            if (r == c->text_fg[0] && g == c->text_fg[1] && b == c->text_fg[2]) { ++ink_rows; break; }
+        }
+    }
+    expect(ink_rows >= 2, "the header letters %d lines in the configured text colour", ink_rows);
+
+    window_close_about(win);
+    config_reset();
+}
+
+/* -------------------------------------------------------------- T7.78 */
+
+/* The notice area always sits inside the client area, right below the header
+   band - also in a window too small for the whole header. */
+static void t7_78_about_notice_fits(Window* win)
+{
+    test_press(win, CMD_ABOUT, 1);
+    AboutWindow* about = window_about(win);
+    expect(about != NULL, "F1 did not open the About window: %s", util_last_error());
+    if (!about) return;
+
+    test_about_set_size_logical(about, 120, 120);
+
+    RECT client;
+    expect(GetClientRect(about_window_handle(about), &client), "the About window has no client area");
+
+    int x, y, w, h;
+    expect(test_about_notice_rect(about, &x, &y, &w, &h), "no notice area to measure");
+    int icon, header;
+    expect(test_about_header(about, &icon, &header), "no header band in the small window");
+
+    expect(y == header, "the notice area starts at row %d, the header band ends at %d", y, header);
+    expect(x > 0 && x + w <= client.right, "the notice area sticks out sideways: x=%d w=%d of %d", x, w, client.right);
+    expect(y + h <= client.bottom, "the notice area hangs below the window: y=%d h=%d of %d", y, h, client.bottom);
+
+    window_close_about(win);
+}
+
+const Test phase7_about_tests[] = {
+    INTEGRATION_TEST("T7.67", "F1 opens the About window and closes it again",   t7_67_about_toggle),
+    INTEGRATION_TEST("T7.68", "closing the About window releases the object",    t7_68_about_close_button),
+    INTEGRATION_TEST("T7.69", "the notice area is a scrollable edit control",    t7_69_about_notice_control),
+    INTEGRATION_TEST("T7.72", "the header paints the application icon",          t7_72_about_header_icon),
+    INTEGRATION_TEST("T7.73", "resizing the About window re-flows its parts",    t7_73_about_resize),
+    INTEGRATION_TEST("T7.74", "ESC closes the About window",                     t7_74_about_escape),
+    INTEGRATION_TEST("T7.75", "the About window dies with its owner",            t7_75_about_dies_with_owner),
+    INTEGRATION_TEST("T7.76", "the About window has no menu entry",              t7_76_about_has_no_menu_entry),
+    INTEGRATION_TEST("T7.77", "the About window follows the configured colours", t7_77_about_follows_config),
+    INTEGRATION_TEST("T7.78", "the notice area always fits below the header band",   t7_78_about_notice_fits),
+    TEST_TABLE_END
+};

@@ -97,8 +97,8 @@ static const KeyDef g_keys[] = {
 
     /* Bindings: one key per command, its value a comma-separated list of
        triggers (keys with modifiers, mouse gestures). See doc/config.md. */
-    {"bind-prev",             K_BINDING, "mouse_back, left, media_prev",                 OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_PREV},
-    {"bind-next",             K_BINDING, "mouse_forward, right, media_next",             OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_NEXT},
+    {"bind-prev",             K_BINDING, "mouse_back, left, media_prev",                OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_PREV},
+    {"bind-next",             K_BINDING, "mouse_forward, right, media_next",            OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_NEXT},
     {"bind-play-pause",       K_BINDING, "space, left_click_on_media, media_play_pause",OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_PLAY_PAUSE},
     {"bind-prev-frame",       K_BINDING, "comma",                                       OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_PREV_FRAME},
     {"bind-next-frame",       K_BINDING, "period",                                      OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_NEXT_FRAME},
@@ -126,6 +126,7 @@ static const KeyDef g_keys[] = {
     {"bind-rename-confirm",   K_BINDING, "none",                                        OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_RENAME_CONFIRM},
     {"bind-rename-cancel",    K_BINDING, "none",                                        OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_RENAME_CANCEL},
     {"bind-settings-close",   K_BINDING, "none",                                        OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_SETTINGS_CLOSE},
+    {"bind-about",            K_BINDING, "f1",                                          OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_ABOUT},
 };
 
 #define KEY_COUNT (int)countof(g_keys)

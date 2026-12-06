@@ -290,3 +290,35 @@ In self-test mode neither the popup nor the move happens: the question lands in
 `test_stubs_set_confirm_answer(bool)` decides the answer. The menu is still built, and
 `test_ui_menu_invoke(menu, index)` posts exactly the `WM_COMMAND` a real click would send —
 for a greyed entry, nothing.
+
+## The About window
+
+`window_toggle_about()` (`ui_about.c`) is the only way in: the About window has no menu
+entry and no button. `window.c` keeps an `AboutWindow*` per window, `NULL` while the
+window is closed — the object and its HWND are allocated on the first `CMD_ABOUT` and
+destroyed when it is closed (F1 again, ESC, or the title-bar close). `window_destroy()`
+and the owner's `WM_CLOSE` close it, so it never outlives its owner.
+
+It is a top-level owned window of its own class, driven by the same message loop as the
+main window (`WM_DESTROY` posts no quit). Only its header band — the application icon at
+the left, `APP_NAME` and `built __DATE__ __TIME__` lettered beside it — is composited,
+into an off-screen DIB the size of the band, and blitted on `WM_PAINT`; the same
+`WM_PAINT` fills the rest of the client area with the display background, and
+`WM_ERASEBKGND` is answered with 1. The notices are a standard `EDIT` control
+(`WS_VSCROLL | ES_MULTILINE | ES_READONLY`), a child of the window, so `WS_CLIPCHILDREN`
+keeps the composite from painting over it; `WM_CTLCOLORSTATIC` gives it the window's own
+background and text colour instead of the system's.
+
+`WM_SIZE` re-runs the whole layout: the icon box is `min(64 logical px, client/3)`, the
+header band is the taller of the icon and the wrapped name + stamp plus the padding, and
+the notice area is the rest of the client area minus the padding — never smaller than 1x1.
+The band is capped at `client_h - pad`, so the notice area never leaves the window. Both
+header texts are drawn with `DrawText` (`DT_WORDBREAK`), so a narrow window wraps them and
+the band grows with the wrapped height. Fonts are made with the window and only remade on
+`WM_DPICHANGED`, which also repositions the window to the suggested rect. Colours come
+from `display-background` and `text-color`, fonts from `ui-font`/`font-size`.
+
+The notices are the TEXT resource `RID_ABOUT_NOTICES` (`res.rc`, from
+`src/app/about_licenses.txt`), read with `FindResource`/`LoadResource`/`LockResource` and
+widened to UTF-16. `ESC` and `F1` are handled by the window and by a subclass of the
+notice control, so the key closes it even when the text area holds the focus.

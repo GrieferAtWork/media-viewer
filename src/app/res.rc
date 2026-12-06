@@ -20,6 +20,11 @@
 
 #include "src/app/icon_ids.h"
 
+/* The About window's third-party notices, folded into the exe as a TEXT
+   resource (ui_about.c reads it through FindResource). */
+#define RID_ABOUT_NOTICES 100
+RID_ABOUT_NOTICES           TEXT "src/app/about_licenses.txt"
+
 IDI_APP                     ICON "tools/icon-generator/icons/app-icon.ico"
 
 CMD_ICON_PREV               ICON "tools/icon-generator/icons/cmd-prev.ico"

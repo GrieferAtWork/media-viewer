@@ -163,7 +163,7 @@ it always zooms about the cursor.
 | `bind-pan-up` / `bind-pan-down` / `bind-pan-left` / `bind-pan-right` | `w` / `s` / `a` / `d` | pan |
 | `bind-volume-up` / `bind-volume-down` / `bind-mute` | `volume_up` / `volume_down` / `m, volume_mute` | volume |
 | `bind-rename` / `bind-explorer` / `bind-copy-filename` / `bind-copy-reference` / `bind-move-to-trash` | `f2` / `l` / `ctrl+c` / `ctrl+shift+c` / `delete` | file actions |
-| `bind-open-externally` / `bind-reload` / `bind-settings` / `bind-close-app` | `e` / `f5, ctrl+r` / `ctrl+p` / `ctrl+w` | open / reload / settings / quit |
+| `bind-open-externally` / `bind-reload` / `bind-settings` / `bind-close-app` / `bind-about` | `e` / `f5, ctrl+r` / `ctrl+p` / `ctrl+w` / `f1` | open / reload / settings / quit / About |
 | `bind-rename-confirm` / `bind-rename-cancel` / `bind-settings-close` | `none` | dialog buttons |
 
 ## Derived rules

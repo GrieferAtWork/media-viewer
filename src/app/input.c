@@ -216,6 +216,9 @@ void input_execute_command(Window* win, Command cmd)
         case CMD_CLOSE_APP:
             window_request_close(win);
             break;
+        case CMD_ABOUT:
+            window_toggle_about(win);
+            break;
         case CMD_PLAY_PAUSE:
             ui_bar_toggle_play_pause(window_bar(win));
             break;

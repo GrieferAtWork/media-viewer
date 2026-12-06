@@ -94,6 +94,7 @@ static void t7_11_menu_items(Window* win)
 
     /* Every command with a label and a trigger is reachable through the menu. */
     for (Command cmd = 1; cmd < CMD_COUNT; ++cmd) {
+        if (!ui_menu_label(cmd)) continue;           /* commands the menu never lists */
         if (test_config_binding_count(cmd) == 0) continue;
         expect(p7_menu_index_of(win, cmd) >= 0,
                "the menu has no entry for command %d", cmd);

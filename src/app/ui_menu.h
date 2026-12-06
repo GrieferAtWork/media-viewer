@@ -46,6 +46,10 @@ HMENU   ui_menu_handle(UIMenu* menu);
 /* Show the menu at client coordinates (x, y). */
 void ui_menu_show(UIMenu* menu, int x, int y);
 
+/* The label a command carries in the menu, NULL for commands the menu never
+   lists (the About window is opened by its key binding alone). */
+const wchar_t* ui_menu_label(Command cmd);
+
 /* WM_MEASUREITEM / WM_DRAWITEM for the owner-drawn entries: each one shows the
    glyph of its command followed by the command name. */
 void ui_menu_measure_item(UIMenu* menu, MEASUREITEMSTRUCT* mis);

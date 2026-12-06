@@ -8,6 +8,7 @@
 #include "ui_menu.h"
 #include "ui_bar.h"
 #include "render.h"
+#include "ui_about.h"
 #include "touchpad_motion.h"
 #include "vieworder.h"
 #include "watch.h"
@@ -77,6 +78,12 @@ ViewOrder* window_view_order(Window* window);
 /* The change-watch manager of this window: one watch per directory that holds a
    file on display. It comes up with the window and ends with it. */
 ChangeWatchManager* window_change_manager(Window* window);
+
+/* The About window this window owns: allocated the moment it is first shown and
+   released when it is closed. NULL while no About window exists. */
+AboutWindow* window_about(Window* window);
+void         window_toggle_about(Window* window);  /* open it, close it if open */
+void         window_close_about(Window* window);   /* destroy it when there is one */
 
 void    window_monitor_size(Window* window, int* w, int* h);
 /* The monitor the window lives on, in screen coordinates. */

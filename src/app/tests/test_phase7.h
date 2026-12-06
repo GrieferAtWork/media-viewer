@@ -24,6 +24,7 @@ extern const Test phase7_touchpad_tests[]; /* T7.37 - T7.44, T7.48, T7.66 */
 extern const Test phase7_menu_tests[];     /* T7.11, T7.27, T7.45, T7.47, T7.51 - T7.53, T7.65 */
 extern const Test phase7_icon_tests[];     /* T7.28 - T7.36, T7.46, T7.63, T7.64 */
 extern const Test phase7_binding_tests[];  /* T7.54 - T7.62 */
+extern const Test phase7_about_tests[];    /* T7.67 - T7.77 */
 
 /* Helpers shared by the Phase-7 test files: the only non-static symbols in
    them, hence the `p7_` prefix. Scene setup comes from test_core.c. Every test

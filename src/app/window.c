@@ -5,6 +5,7 @@
 #include "media.h"
 #include "ui_bar.h"
 #include "ui_menu.h"
+#include "ui_about.h"
 #include "input.h"
 #include "touchpad_motion.h"
 #include "config.h"
@@ -34,6 +35,7 @@ struct Window {
     TouchpadMotion  _gesture_session;      /* [owned] the pad whose reports this window receives */
     ViewOrder       _media_order;          /* [owned] the order Prev/Next walks */
     ChangeWatchManager _watch_manager;     /* [owned] one watch per directory holding a file on display */
+    AboutWindow*      _about;              /* [0..1] [owned] the About window: NULL while it is closed */
 
     bool            _fullscreen;           /* the client area covers the whole monitor */
     bool            _leave_tracking_armed; /* a WM_MOUSELEAVE request is outstanding */
@@ -122,6 +124,26 @@ ViewOrder* window_view_order(Window* w) { app_assert(w != NULL); return &w->_med
 /* The watches of the directories this window has files in: built with it, ended
    with it. */
 ChangeWatchManager* window_change_manager(Window* w) { app_assert(w != NULL); return &w->_watch_manager; }
+
+/* The About window: the object exists only while the window is open. */
+AboutWindow* window_about(Window* w) { app_assert(w != NULL); return w->_about; }
+
+void window_close_about(Window* w)
+{
+    app_assert(w != NULL);
+    if (!w->_about) return;
+
+    AboutWindow* about = w->_about;
+    w->_about = NULL;
+    about_window_destroy(about);
+}
+
+void window_toggle_about(Window* w)
+{
+    app_assert(w != NULL);
+    if (w->_about) window_close_about(w);
+    else w->_about = about_window_create(w);
+}
 
 void window_menu_show(Window* w, int x, int y) { ui_menu_show(window_menu(w), x, y); }
 
@@ -570,6 +592,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             /* Takes the window and every control it owns with it; WM_DESTROY
                posts the quit that ends the message loop in main.c. The object
                itself is released by its owner with window_destroy(). */
+            window_close_about(w);
             DestroyWindow(hwnd);
             w->_hwnd = NULL;
             return 0;
@@ -696,6 +719,7 @@ void window_destroy(Window* w)
                                                    panes go with the window; releasing the items
                                                    releases their watch registrations */
     watch_manager_fini(window_change_manager(w));  /* no file is watched any more */
+    window_close_about(w);                         /* the About window goes with its owner */
     vieworder_fini(window_view_order(w));          /* the walk stops with the window */
     /* Notifications posted but never dispatched: their path strings are freed
        here, before the queue goes with the HWND. */

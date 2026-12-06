@@ -28,7 +28,7 @@
 #define MENU_GAP_LOGICAL       8
 #define MENU_RIGHT_LOGICAL     8
 
-static const wchar_t* menu_label(Command cmd)
+const wchar_t* ui_menu_label(Command cmd)
 {
     switch (cmd) {
         case CMD_PREV:              return L"Previous";
@@ -136,7 +136,7 @@ static HFONT menu_font(UIMenu* m)
 /* The size an entry needs: the glyph plus padding, wide enough for the label. */
 static bool menu_item_size(UIMenu* m, Command cmd, int* out_w, int* out_h)
 {
-    const wchar_t* text = menu_label(cmd);
+    const wchar_t* text = ui_menu_label(cmd);
     int dpi = menu_dpi(m);
 
     int gs = dpi_scale(MENU_ICON_LOGICAL, dpi);
@@ -177,7 +177,7 @@ static HMENU menu_build(UIMenu* m)
        The id is the command, offset by MENU_COMMAND_BASE so a menu click is
        distinguishable from a button click. */
     for (Command cmd = 1; cmd < CMD_COUNT; ++cmd) {
-        const wchar_t* text = menu_label(cmd);
+        const wchar_t* text = ui_menu_label(cmd);
         if (!text) continue;
         if (!menu_action_shown(m, cmd)) continue;
 
@@ -296,7 +296,7 @@ void ui_menu_draw_item(UIMenu* m, const DRAWITEMSTRUCT* dis)
                   (unsigned char)((ink >> 8) & 0xFF),
                   (unsigned char)(ink & 0xFF));
 
-    const wchar_t* text = menu_label(cmd);
+    const wchar_t* text = ui_menu_label(cmd);
     if (text) {
         HFONT old = SelectObject(dis->hDC, menu_font(m));
         SIZE sz;
@@ -372,7 +372,7 @@ const char* test_ui_menu_item_text(UIMenu* m, int index)
 {
     app_assert(m != NULL);
 
-    const wchar_t* label = menu_label(test_ui_menu_item_command(m, index));
+    const wchar_t* label = ui_menu_label(test_ui_menu_item_command(m, index));
     m->_label_scratch[0] = '\0';
     if (label)
         WideCharToMultiByte(CP_UTF8, 0, label, -1, m->_label_scratch,

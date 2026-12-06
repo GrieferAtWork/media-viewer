@@ -69,6 +69,8 @@ typedef enum Command {
     CMD_MOVE_TO_TRASH,         /* the unit on screen into the Recycle Bin,
                                   after a confirmation                        */
     CMD_CLOSE_APP,             /* quit the viewer */
+    CMD_ABOUT,                 /* the About window: open it, or close it
+                                  when it is already open */
 
     CMD_COUNT
 } Command;
