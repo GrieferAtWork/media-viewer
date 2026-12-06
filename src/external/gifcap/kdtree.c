@@ -59,8 +59,8 @@ struct kd_node_t *kdtree_make_tree(struct kd_node_t *t, int len, int i)
 	
 	if((n = kdtree_find_median(t, t + len, i))){
 		i = (i + 1) % dim;
-		n->left  = kdtree_make_tree(t, n - t, i);
-		n->right = kdtree_make_tree(n + 1, t + len - (n + 1), i);
+		n->left  = kdtree_make_tree(t, (int)(n - t), i);
+		n->right = kdtree_make_tree(n + 1, (int)(t + len - (n + 1)), i);
 	}
 	return n;
 }

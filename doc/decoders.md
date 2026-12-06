@@ -1,4 +1,4 @@
-# Still-image decoders (`src/app/image.c`, `dec_stb.c`, `dec_png.c`, `dec_jpeg.c`)
+# Still-image decoders (`src/app/image.c`, `dec_stb.c`, `dec_png.c`, `dec_jpeg.c`, `dec_gif.c`)
 
 Every decoder ends in the same shape, so nothing downstream knows or cares which
 format the pixels came from.
@@ -147,6 +147,46 @@ frees the scratch rows and empties frame 0.
   retry - even on a file whose scan data is unreadable - starts from the top of the
   file rather than tripping the library's state check.
 
+## `dec_gif.c` - GIF
+
+GIF is the only handler with both `next` and `seek`: frames are decoded from the
+open handle on demand onto a `width x height` canvas, so an animated file never
+holds more than the canvas plus the frame being delivered.
+
+- `open` reads no pixels. It takes the magic (`GIF87a` or `GIF89a`), the logical
+  screen, and the global colour table when the packed flag says one exists
+  (`2 << (packed & 7)` entries), then walks the block chain recording one entry per
+  image descriptor: file offset, x/y/w/h, delay, dispose, transparent index, local
+  palette size, interlace flag. A Graphic Control Extension applies to the
+  descriptor that follows it; a `NETSCAPE2.0` extension sets `loops` (0 = forever),
+  which stays 1 without it. `frames` is the number of descriptors found, `loops` the
+  Netscape count. A missing trailer, a zero-sized frame, a minimum LZW code size
+  above 12, or a block byte that is neither an extension nor an image are errors.
+- A frame is composited by `first` (rewind, paint frame 0), `next` (continue) or
+  `seek` (rewind and paint up to the index). The disposal of the frame already
+  delivered is applied before the next one is painted: 2 clears that frame's rect,
+  3 restores the canvas snapshot taken before it was painted. The frame then paints
+  over the canvas, so a delivered frame shows exactly what it drew.
+- LZW runs at `min code size + 1` bits with a 4096-entry dictionary, reading
+  sub-blocks until the terminator. A clear code resets the dictionary, an
+  end-of-information code ends the frame, and a code equal to the next free entry
+  expands to the previous chain plus its own first byte. Code 0 is an ordinary
+  palette index: the stream ends at the sub-block terminator, not at a code. Pixels
+  are looked up in the frame's own palette when it carries one, otherwise the global
+  one; an index beyond the table clamps to the last entry. An interlaced frame walks
+  its rows in pass order 0,4,2,6,1,3,5,7. A transparent index writes nothing and
+  leaves the canvas beneath it.
+- `gif_deliver` copies the canvas to the caller and sets `has_alpha` from the
+  delivered pixels; frame 0 is handed over with `loader_hand_over_frame`, so a
+  streaming caller keeps the loop buffer and a caching caller takes it.
+- Cancellation is checked at every byte and every sub-block read: `open`, `first`,
+  `next` and `seek` all return `LOAD_CANCELLED` with no error text as soon as the
+  predicate is true.
+- Failure messages name the file and the part that broke: `the screen descriptor of
+  "<path>" is truncated`, `the GIF "<path>" declares a 0x5 screen`,
+  `frame N of the GIF "<path>" has no image descriptor`, `the GIF frame data of
+  "<path>" ends after P of Q pixels (LZW code size N)`.
+
 ## Embedded previews
 
 `load` takes a `ThumbnailSinkFn` (`doc/loader.md`). A decoder that finds an
@@ -193,4 +233,11 @@ the predicate is also consulted while the JPEG header is being read. Preview
 checks: T5.1 an EXIF JPEG thumbnail is handed over while the 2000x2000 picture is
 still decoding · T5.9 a PSD's flattened preview plane arrives before its pixels
 are decoded · T5.10 an abandoned request publishes no stage. Fixture shapes:
-`doc/media-fixtures.md`.
+`doc/media-fixtures.md`. GIF: T8.20 header geometry, frame count and loop count ·
+T8.21 frame order and delays · T8.22 `first` rewinds and replays identically ·
+T8.23/T8.24 `seek` by index, out of range is an error · T8.25–T8.27 partial frames
+and disposal 2/3 · T8.28 a transparent index paints nothing · T8.29 interlaced pass
+order · T8.30 a frame palette overriding the global one · T8.31 a GIF87a frame with
+no delay · T8.32 truncated files fail to open with the reason · T8.33 frame data
+short of its pixels · T8.34 a zero-sized frame · T8.35 the predicate stops `open`,
+`first`, `next` and `seek` · T8.36/T8.37 frame-0 ownership while streaming.

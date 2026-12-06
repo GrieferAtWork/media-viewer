@@ -24,6 +24,7 @@
 #include "test_phase6_render.h"
 #include "test_phase6_refine.h"
 #include "test_phase7.h"
+#include "test_phase8_gif.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -50,6 +51,7 @@ static const struct { int phase; const Test* tests; } g_tables[] = {
     { 7, phase7_tests },
     { 7, phase7_input_tests },
     { 7, phase7_icon_tests },
+    { 8, phase8_gif_tests },
 };
 
 #define TABLE_COUNT (int)(sizeof(g_tables) / sizeof(g_tables[0]))

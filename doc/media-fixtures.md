@@ -48,7 +48,34 @@ byte is 0xFF: rounding and truncating always differ (T4.9).
 | `square.svg`, `notes.txt` | 12x9 svg / mixed line endings | text | T3.x |
 | `clip.mp4/mkv/avi/flv`, `png_named_as_txt.txt` | header-only containers | raw bytes | T3.x |
 | `extension_only.mov` | 4 bytes, no container magic: the extension alone identifies it | raw bytes | T3.8 |
-| `empty.png` (0 B), `truncated_bmp.bmp` ("BMx"), `truncated_gif.gif` (6 B), `one_byte.ppm`, `mystery.dat` | deliberately broken | raw bytes | T3.x, T4.11 |
+| `empty.png` (0 B), `truncated_bmp.bmp` ("BMx"), `truncated_gif.gif` (6 B), `one_byte.ppm`, `mystery.dat` | deliberately broken | raw bytes | T3.x, T4.11, T8.32 |
+
+## GIF fixtures (`src/app/tests/fixtures_gif.c`)
+
+The GIF writers are compiled straight into the fixture generator (`jo_gif.c` and
+`kdtree.c` from `src/external/gifcap` are `#include`d), so `jo_gif_frame` and its
+LZW encoder are available to hand-built files too. Every fixture uses a 256-entry
+palette: index 0 is black and reserved for transparent/delta entries, indices 1..255
+repeat 64 colours whose channels are 0, 85, 170 or 255, so a nearest-colour search
+can never pick the wrong one. `fixture_gif_color(index, &r, &g, &b)` gives the colour
+the tests expect.
+
+| name | shape | writer | used by |
+|---|---|---|---|
+| `anim4.gif` | 8x8, four flat frames (indices 17/33/51/67), 100/200/300/400 ms, loops forever | gifcap | T8.20, T8.21, T8.22, T8.23 |
+| `anim_once.gif` | 8x8, two frames, no Netscape extension | gifcap | T8.20 |
+| `delta.gif` | 16x16, frame 1 redraws only its left half | gifcap | T8.25 |
+| `noisy.gif` | 100x100, three frames, per-pixel index `1 + (x*7 + y*13 + f*5) % 8` | gifcap | T8.35, T8.36, T8.37 |
+| `anim_loop3.gif` | 6x6, three frames, loop count 3 | hand-built blocks | T8.20 |
+| `interlaced.gif` | 8x8, one interlaced frame whose rows cycle four colours | hand-built blocks | T8.29 |
+| `dispose2.gif` | 16x12 base, a 5x7 dispose-2 frame, then a 1x1 frame | hand-built blocks | T8.26 |
+| `dispose3.gif` | 8x8 base, a 4x4 dispose-3 frame, then a 1x1 frame | hand-built blocks | T8.27 |
+| `transparent.gif` | 6x6, one frame, transparent index 0, rows cycle 0..3 | hand-built blocks | T8.28 |
+| `local_palette.gif` | 8x8, frame 1 carries a four-entry local palette | hand-built blocks | T8.30 |
+| `gif87a.gif` | `GIF87a` magic, one frame, no Graphic Control Extension | hand-built blocks | T8.31 |
+| `short_frame.gif` | 8x8 frame whose LZW data holds only 16 of its 64 pixels | hand-built blocks | T8.33 |
+| `zero_frame.gif` | an 8x8 screen with a 0x5 image descriptor | hand-built blocks | T8.34 |
+| `cut_frame.gif` | the gif87a frames with the file's last 30 bytes removed | hand-built, then raw cut | T8.32 |
 
 The JPEG fixtures are the only lossy ones. Flat blocks at quality 100 mean unit
 quantization tables and no chroma subsampling, so a block survives the DCT intact;

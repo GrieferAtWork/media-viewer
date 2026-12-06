@@ -194,8 +194,8 @@ static void jo_gif_lzw_encode(unsigned char *in, int len, FILE *fp) {
 
 	// Note: 30k stack space for dictionary =|
 	const int hashSize = 5003;
-	short codetab[hashSize];
-	int hashTbl[hashSize];
+	short codetab[5003];
+	int hashTbl[5003];
 	memset(hashTbl, 0xFF, sizeof(hashTbl));
 
 	jo_gif_lzw_write(&state, 0x100);
@@ -258,7 +258,7 @@ int jo_gif_start(jo_gif_t *gifptr, const char *filename, short width, short heig
 	The spec says 
 	"To determine that actual size of the color table, raise 2 to [the value of the field + 1]"
 	*/
-	gif.palSize = ceil(log2(numColors)) - 1;
+	gif.palSize = (int)ceil(log2((double)numColors)) - 1;
 	
 	gif.fp = fopen(filename, "wb");
 	if(!gif.fp) {

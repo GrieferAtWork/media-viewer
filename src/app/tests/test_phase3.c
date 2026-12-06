@@ -622,9 +622,16 @@ static void t3_7_handler_capabilities(void)
               mediatype_format_name(wired[i]));
     }
 
-    /* Registered but not yet decoded: gif, svg, video and text. */
+    /* gif walks its frames and addresses them by index. */
+    const Loader* gif = loader_find_format(FMT_GIF);
+    expect(gif && loader_decoder_ready(gif), "the gif handler has no decoder");
+    expect(gif && gif->next, "the gif handler cannot walk frames");
+    expect(gif && gif->seek, "the gif handler cannot seek by frame index");
+    expect(gif && gif->load == NULL, "the gif handler promises a preview it has none of");
+
+    /* Registered but not yet decoded: svg, video and text. */
     static const MediaFormat unwired[] = {
-        FMT_GIF, FMT_SVG, FMT_MP4, FMT_MKV, FMT_AVI, FMT_FLV, FMT_TXT
+        FMT_SVG, FMT_MP4, FMT_MKV, FMT_AVI, FMT_FLV, FMT_TXT
     };
     for (int i = 0; i < (int)(sizeof(unwired) / sizeof(unwired[0])); ++i) {
         const Loader* l = loader_find_format(unwired[i]);

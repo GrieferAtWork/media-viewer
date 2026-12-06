@@ -174,6 +174,7 @@ int main(void)
                 command_line_split_free(argv, argc);
                 return 2;
             }
+            free(only);                       /* a repeated --only replaces the first */
             only = heap_strdup(argv[++i]);
         } else if (strcmp(a, "--phase") == 0) {
             if (i + 1 >= argc) {

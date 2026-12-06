@@ -54,7 +54,9 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 | `src/app/tests/test_phase7.c` | Phase 7 (which controls the bar has, when they are enabled, how they are laid out) tests |
 | `src/app/tests/test_phase7_input.c` | Phase 7 (clicks, the double-click, the band, the seek/volume bars, the play state, the two-finger touchpad maths) tests |
 | `src/app/tests/test_phase7_icons.c` | Phase 7 (the embedded command glyphs: size, ink, blending) tests |
+| `src/app/tests/test_phase8_gif.c` | Phase 8 (GIF parsing: header geometry, frame index, delays, disposal, transparency, interlacing, streaming) tests |
 | `src/app/tests/fixtures.c` | seed-derived media writers + decoder |
+| `src/app/tests/fixtures_gif.c` | GIF fixture writers, with `src/external/gifcap`'s `jo_gif.c`/`kdtree.c` included as source |
 | `src/app/mediatype.c` | header sniff + extension table + config filtering (see `doc/mediatype.md`) |
 | `src/app/loader.h` | the decode interface: `LoadStatus`, entry-point typedefs, `LoaderInfo`, `FrameInfo`, `RasterRequest` (see `doc/loader.md`) |
 | `src/app/loader.c` | handler registry: routing and capabilities (see `doc/loader.md`) |
@@ -62,6 +64,7 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 | `src/app/dec_stb.c` | stb decoder for bmp/tga/psd/ppm/pgm |
 | `src/app/dec_png.c` | libpng decoder, always 8-bit BGRA |
 | `src/app/dec_jpeg.c` | libjpeg decoder, always 8-bit BGRA |
+| `src/app/dec_gif.c` | GIF decoder: header-only frame index, LZW, disposal, transparency, interlacing (see `doc/decoders.md`) |
 | `src/app/media.c` | the current media item: load, composite, error view (see `doc/media.md`) |
 | `src/app/transform.c` | zoom/pan state as exact rationals (see `doc/transform.md`) |
 | `src/app/scale.c` | resampling kernels + media background (see `doc/scale.md`) |

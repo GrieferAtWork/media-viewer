@@ -17,6 +17,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | 5 | T5.1 – T5.13 | asynchronous loading: previews, the "Loading..." overlay, keeping the previous media, cancellation on navigation, reentrancy |
 | 6 | T6.1 – T6.40 | zoom/pan as exact rationals, the resampling kernels, checkerboard, refinement passes, capture/pan behaviour |
 | 7 | T7.1 – T7.51 | the control bar, keyboard/mouse dispatch, the right-click menu and its command glyphs |
+| 8 | T8.20 – T8.37 | GIF parsing: header geometry, frame count and loop count, frame order and delays, compositing, disposal, transparency, interlacing, local palettes, GIF87a, malformed files, cancellation, streaming |
 
 ## Phase 0 utility tests in detail
 
@@ -91,6 +92,29 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T7.49 | with `default-zoom=auto-fit` the zoom button reads "Auto-fit"; pressing it lands on Fit and the cycle never returns to auto-fit |
 | T7.50 | press/release/double-click/release on a bar button dispatches on each release and never on a press (Zoom-in: 1/1 → 121/100); a control dropped from a narrow band answers nothing, double-click included |
 | T7.51 | "Previous frame"/"Next frame" are on the menu only for animated media, carry their own glyphs, are clickable, and dispatch `CMD_PREV_FRAME`/`CMD_NEXT_FRAME` |
+
+## Phase 8 in detail
+
+| ID | Proves |
+|---|---|
+| T8.20 | `open` reports the screen size, the frame count and the loop count from the header alone: 4 frames/0 loops (`anim4.gif`), 2 frames/1 loop with no Netscape extension (`anim_once.gif`), 3 frames/3 loops (`anim_loop3.gif`), one interlaced frame, a two-frame delta file, a GIF87a file |
+| T8.21 | `first` then `next` deliver frames 0..3 in file order with delays 100/200/300/400 ms and the fixture's colours; the call after the last frame returns `LOAD_END` and leaves both the pixels and the `FrameInfo` untouched |
+| T8.22 | running to the end and calling `first` again restarts the sequence; two full replays give identical frames and both end with `LOAD_END` |
+| T8.23 | `seek` delivers the right frame in any order (3,0,2,1), and a `next` after `seek(1)` continues from index 2 |
+| T8.24 | `seek` with 4, -1 and 100 returns `LOAD_ERROR` naming the file's 4 frames, and the context still works afterwards |
+| T8.25 | frame 1 of `delta.gif` paints only its left half; the right half still shows frame 0 |
+| T8.26 | a dispose-2 frame is cleared before the next one is painted: after it the patch is blank, the rest of the canvas is intact, and walking to the frame gives the same pixels as seeking it |
+| T8.27 | a dispose-3 frame's region is restored to the canvas as it was before that frame was painted |
+| T8.28 | a frame whose transparent index is 0 paints nothing on those rows, leaves the delivered image with `has_alpha` set |
+| T8.29 | an interlaced frame's stream rows 0,4,2,6,1,3,5,7 land on the actual rows they belong to |
+| T8.30 | a frame carrying its own four-entry palette uses it instead of the global one |
+| T8.31 | a GIF87a file (no Graphic Control Extension) reports one frame, one loop and a 0 ms delay |
+| T8.32 | a 6-byte gif fails to open with "the screen descriptor ... is truncated" and a gif whose frame data is cut off fails with "truncated"; neither leaves a context behind |
+| T8.33 | a frame whose LZW data holds only 16 of its 64 pixels decodes to `LOAD_ERROR` reporting "16 of 64 pixels" |
+| T8.34 | an image descriptor with a 0x5 size is an error at `open`, not a frame |
+| T8.35 | the cancel predicate stops `open` (before the header walk), and `first`, `next` and `seek` mid-frame, each with `LOAD_CANCELLED` and no error text; the context decodes normally again afterwards |
+| T8.36 | streaming: after `first` the context holds the canvas, frame 0 and the caller's buffer (3 buffers), every `next` refills the caller's buffer in place, and `close` leaves exactly the caller's |
+| T8.37 | non-streaming: `first` moves frame 0 to the caller (2 buffers alive), frames still reuse the caller's buffer, `close` releases the canvas |
 
 ## Assertion notes
 

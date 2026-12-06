@@ -2,6 +2,7 @@
 //
 
 #include "fixtures.h"
+#include "fixtures_gif.h"
 #include "test_core.h"
 
 #include <stdio.h>
@@ -872,4 +873,7 @@ void fixtures_prepare(void)
         }
         fixture_write_raw("mystery.dat", rnd, sizeof(rnd));
     }
+
+    /* GIF fixtures for the gif decoder (fixtures_gif.c). */
+    fixtures_prepare_gif();
 }

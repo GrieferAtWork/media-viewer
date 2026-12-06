@@ -10,6 +10,7 @@
 #include "dec_stb.h"
 #include "dec_png.h"
 #include "dec_jpeg.h"
+#include "dec_gif.h"
 
 /* --------------------------------------------------------------------------
    One struct per handler. This table is the whole loader: routing, the "which
@@ -44,8 +45,8 @@ static const Loader g_loaders[] = {
     { "libpng",    KIND_IMAGE, { FMT_PNG,  FMT_UNKNOWN },
       dec_png_open, dec_png_load, dec_png_first, NULL, NULL, NULL, dec_png_close },
 
-    { "stb gif",   KIND_IMAGE, { FMT_GIF,  FMT_UNKNOWN },
-      NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+    { "gif",       KIND_IMAGE, { FMT_GIF,  FMT_UNKNOWN },
+      dec_gif_open, NULL, dec_gif_first, dec_gif_next, dec_gif_seek, NULL, dec_gif_close },
 
     { "nanosvg",   KIND_IMAGE, { FMT_SVG,  FMT_UNKNOWN },
       NULL, NULL, NULL, NULL, NULL, NULL, NULL },
