@@ -284,6 +284,10 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             input_handle_double_click(coord_x(lp), coord_y(lp));
             return 0;
 
+        case WM_RBUTTONDOWN:
+            input_handle_right_click(coord_x(lp), coord_y(lp));
+            return 0;
+
         case WM_CAPTURECHANGED:
             /* The system took the capture away (another window was clicked, a
                control appeared): the drag is over, so the media stops following

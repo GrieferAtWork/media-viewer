@@ -42,6 +42,7 @@ void input_handle_mouse_wheel(int x, int y, int delta);
 void input_handle_mouse_down(int x, int y);
 void input_handle_mouse_up(int x, int y);
 void input_handle_double_click(int x, int y);
+void input_handle_right_click(int x, int y);   /* opens the context menu        */
 void input_handle_capture_lost(void);   /* WM_CAPTURECHANGED: end the drag      */
 
 void input_execute_command(Command cmd);
@@ -60,6 +61,7 @@ void ui_mouse_down(int x, int y);           /* held until ui_mouse_up()   */
 void ui_mouse_up(int x, int y);
 void ui_mouse_drag(int x0, int y0, int x1, int y1);
 void ui_mouse_double_click(int x, int y);
+void ui_mouse_right_click(int x, int y);      /* opens the context menu         */
 
 /* Numeric ids handed to CreateWindowEx as a control's hMenu, and reported back
    in WM_COMMAND's LOWORD. Reserve before creating the control. */

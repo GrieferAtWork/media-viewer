@@ -1,6 +1,6 @@
 # Window shell & rendering pipeline
 
-`window.c`, `render.c`, `ui_bar.c`.
+`window.c`, `render.c`, `ui_bar.c`, `input.c`, `ui_menu.c`.
 
 ## Window
 
@@ -114,10 +114,22 @@ the composite, so they are asserted through their `HWND`s.
 
 ## Control bar
 
-Real GDI `BUTTON` child windows (accessibility + clickable by the harness),
-laid out by the composite so they always match the band that was painted.
+Real GDI child controls - `BUTTON` for the actions, `SCROLLBAR` (`SBS_HORZ`) for
+seek and volume - so the accessibility layer sees them and the harness can click
+them with `BM_CLICK`. They are created once with the window and laid out by the
+composite, so the controls always match the band that was painted.
 
-Visibility = master switch **and** config rule **and** media kind:
+| id | control | command |
+|---|---|---|
+| `prev` / `next` | buttons | `CMD_PREV` / `CMD_NEXT` |
+| `fullscreen` | button | `CMD_TOGGLE_FULLSCREEN` |
+| `playpause` | button ("Play"/"Pause") | `CMD_PLAY_PAUSE` |
+| `seek` | horizontal scrollbar | seek position |
+| `zoomfit` | button, labelled "Fit", "Fill", "100%" or the current percentage | `CMD_ZOOM_CYCLE` |
+| `zoomin` / `zoomout` | buttons "+"/"-" | `CMD_ZOOM_IN` / `CMD_ZOOM_OUT` |
+| `volume` | horizontal scrollbar | volume percent |
+
+Bar visibility = master switch **and** config rule **and** media kind:
 
 | `control-bar-visibility` | bar shown when |
 |---|---|
@@ -125,30 +137,39 @@ Visibility = master switch **and** config rule **and** media kind:
 | `video+animation` (default) | no media loaded yet, or the loaded media is animated |
 | `always` | always (unless fullscreen turns the master switch off) |
 
-`ui_bar_set_visible(0)` is set on entering fullscreen when
-`fullscreen-hides-bar` is true; it changes only the **master switch**, and the
-master switch saved before entering is restored on leaving (the effective
-visibility is not, so a bar hidden by the media rule before fullscreen does not
-stay hidden afterwards). `ui_bar_master_visible()` reads that switch alone.
+Which of the controls the band *contains* is decided per composite by the media:
+Prev/Next/Fullscreen are always there when the bar is; Play/Pause and Seek only
+for animated media (`ui_bar_media_animated()`); the three zoom controls for
+anything that is not pure text; Volume only for media with audio
+(`ui_bar_media_has_audio()`).
 
-The composite paints the media area as everything above the band - the whole
-client area when there is no band (`never`, or fullscreen). The media area belongs
-to `media.c` (`doc/media.md`): decoded pixels, centred and clipped to it, or the
-error view when a load failed. The placeholder status text is drawn there only
-when the media item contributes nothing. The text is clipped to the area (a window
-barely taller than the band shows a truncated line instead of text running over
-the band). When the band fills the whole client area there is no media area and
-nothing is drawn there.
+Prev/Next are **enabled** only when a neighbour exists in the view-order
+(`vo_has_prev()`/`vo_has_next()`, which honour `loop-vieworder`). A disabled
+button is `EnableWindow(hwnd, FALSE)` *and* re-registered with `CMD_NONE`, so
+clicking it is a no-op at the dispatch level too.
 
 Geometry is `ui_bar_height() = dpi_scale(config bar-height, window_dpi())`, or 0
 when hidden. `ui_bar_band_height(client_h)` clamps that to the client area, so a
 window shorter than the bar still paints (a 1-row client gets a 1-row band). The
 band occupies rows `client_h - band .. client_h - 1`; `ui_bar_band_top()` returns
--1 when there is no band. Controls are placed at
-`x = dpi_scale(bar-pad)`, `y = band_top + (band_h - button_h) / 2`, sized to the
-DPI-scaled `button-width`/`button-height`, and hidden when the band is smaller
-than the control. `normalize()` guarantees `bar-height >= button-height + 2*bar-pad`,
-so a band can only be clamped by the window itself, never by the config.
+-1 when there is no band. Controls sit at `x = dpi_scale(bar-pad)`, spaced by the
+same pad, vertically centred in the band (`y = band_top + (band_h - button_h) / 2`).
+A control taller than the band is not drawn at all. A window too narrow for the
+band **shrinks the buttons** (down to `BUTTON_MIN_LOGICAL` = 24 logical px) and,
+when even that does not fit, drops the controls at the end of the band - Volume,
+then Zoom-, Zoom+, Zoom, then Fullscreen, Play/Pause, Seek, Next, Prev - keeping
+navigation. `ui_bar_control_geometry(id, ...)` reports the box the last layout
+gave a control, 0 when the control is not in the band. Scrollbars share whatever
+width is left after the buttons. `normalize()` guarantees
+`bar-height >= button-height + 2*bar-pad`, so a band can only be clamped by the
+window itself, never by the config.
+
+The bar also holds the play state: `ui_bar_media_loaded(1)` sets it from the
+`autoplay` config, `ui_bar_toggle_play_pause()` flips it (a single click on the
+media does the same) and the Play/Pause button's label follows it. Only animated
+media has a playing state - `ui_bar_playable()` is 0 for a still image or text,
+and the toggle then changes nothing. Seek and volume are kept both in the bar and
+on the scrollbar (`SBM_SETRANGE`/`SBM_SETPOS`), clamped to their range.
 
 Whether a control is shown is its `WS_VISIBLE` **style bit** - `IsWindowVisible()`
 reports false for every child of a window that has never been `ShowWindow`'d, so
@@ -156,3 +177,21 @@ the style bit is what both the app and the tests check. `ui_bar_shutdown()` (on
 `window_close()`) destroys the controls and clears their registry entries with
 `ui_forget_control()`: the id survives, the `HWND` becomes `NULL`, and
 `ui_click_button()` on a closed window's control returns 0.
+
+## Right-click menu and input dispatch
+
+`input.c` is the single place input becomes a `Command`. A key is looked up in
+the config binding table (`key-prev`, `key-zoom-in`, ...), a bar button or a menu
+item arrives as `WM_COMMAND` and is resolved by its control id; both paths end in
+`input_execute_command()`, so a menu entry and its key are the same action.
+`WM_LBUTTONDOWN`/`WM_LBUTTONUP` distinguish a click (no movement → play/pause)
+from a drag (movement → `transform_pan` by the distance the pointer travelled);
+`WM_LBUTTONDBLCLK` toggles fullscreen; `WM_MOUSEWHEEL` zooms about the cursor,
+one `zoom-step` per notch; `WM_RBUTTONDOWN` opens the menu.
+
+`ui_menu.c` builds the popup from that same table: every command with a binding
+gets an entry, plus "Open in default program", which has no key. Menu item ids
+are `MENU_COMMAND_BASE + Command`, which is how a menu `WM_COMMAND` (HIWORD 0) is
+told apart from a button's. In self-test mode the popup is not drawn - nothing is
+on screen - but the menu is still built, and `ui_menu_invoke(index)` posts exactly
+the `WM_COMMAND` a real click would send.

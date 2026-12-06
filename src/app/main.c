@@ -12,6 +12,7 @@
 #include "loaderthread.h"
 #include "vieworder.h"
 #include "ui_bar.h"
+#include "ui_menu.h"
 #include "input.h"
 #include "config.h"
 #include "clock.h"
@@ -27,6 +28,7 @@
 #include "tests/test_phase4_5.h"
 #include "tests/test_phase5.h"
 #include "tests/test_phase6.h"
+#include "tests/test_phase7.h"
 #include "tests/fixtures.h"
 
 /* Exit codes: 0 = passed, 1 = assertion failure, 2 = bad usage/no test
@@ -74,6 +76,7 @@ static void shutdown_all(void)
     media_shutdown();
     window_close();
     ui_bar_shutdown();
+    ui_menu_shutdown();
     render_shutdown();
     input_shutdown();
     clock_shutdown();
@@ -104,6 +107,7 @@ static int run_selftest(int list, int phase, const char* only)
         register_phase4_5_tests();
         register_phase5_tests();
         register_phase6_tests();
+    register_phase7_tests();
 
         if (list) {
             test_list();

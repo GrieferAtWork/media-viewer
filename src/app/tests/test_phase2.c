@@ -284,7 +284,8 @@ static void t2_5_dpi_scaling(void)
     expect(dpi_scale(100, 240) == 250, "100 logical px at 240 dpi scaled to %d",
            dpi_scale(100, 240));
 
-    window_set_size(600, 400);
+    /* Wide enough that every control fits at its configured width. */
+    window_set_size(1200, 600);
     ui_invalidate();
     input_pump();
 
@@ -302,7 +303,15 @@ static void t2_5_dpi_scaling(void)
            doubled, ui_bar_height(), (unsigned)dpi);
     config_reset();
 
-    HWND btn = ui_bar_control("fullscreen");
+    /* The leftmost control of the band carries the geometry: it sits at the
+       padding, at the configured size, centred in the band. */
+    static const char* band_order[] = { "prev", "next", "fullscreen", "playpause",
+                                        "seek", "zoomfit", "zoomin", "zoomout", "volume" };
+    const char* first_id = NULL;
+    for (size_t i = 0; i < sizeof(band_order) / sizeof(band_order[0]); ++i)
+        if (ui_bar_control_shown(band_order[i])) { first_id = band_order[i]; break; }
+
+    HWND btn = first_id ? ui_bar_control(first_id) : NULL;
     expect(btn != NULL, "there is no control to measure");
     if (btn) {
         config_reset();

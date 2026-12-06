@@ -12,6 +12,8 @@
 #include "transform.h"
 #include "render.h"
 #include "stubs.h"
+#include "ui_bar.h"
+#include "ui_menu.h"
 
 /* ---------------------------------------------------------------- bindings */
 
@@ -110,9 +112,13 @@ void input_execute_command(Command cmd)
             if (path && path[0]) open_externally(path);
             break;
         }
+        case CMD_PLAY_PAUSE:
+            /* The bar owns the button state; the clock starts following it in
+               the animation and video phases. */
+            ui_bar_toggle_play_pause();
+            break;
         default:
-            /* Play/pause and seek belong to the clock, which arrives with the
-               animation and video phases. */
+            /* Rename and seek arrive with their own phases. */
             break;
     }
 }
@@ -183,6 +189,10 @@ void input_handle_mouse_up(int x, int y)
         g_click_count++;
         g_last_click_x = x;
         g_last_click_y = y;
+        /* A single click on the media plays or pauses it. For a still image or
+           text the Play/Pause control is not on the bar at all, so the command
+           has nothing to do. */
+        input_execute_command(CMD_PLAY_PAUSE);
     }
 
     g_button_down  = 0;
@@ -205,6 +215,12 @@ void input_handle_double_click(int x, int y)
 {
     (void)x; (void)y;
     input_execute_command(CMD_TOGGLE_FULLSCREEN);
+}
+
+/* Right-click opens the context menu at the pointer. */
+void input_handle_right_click(int x, int y)
+{
+    ui_menu_show(x, y);
 }
 
 /* ------------------------------------------------------- control registry */
@@ -293,6 +309,18 @@ void ui_forget_control(const char* id)
 int input_handle_command(int control_id, int notification)
 {
     if (notification != BN_CLICKED) return 0;
+
+    /* A menu item's id is MENU_COMMAND_BASE + the command. It has no HWND in
+       the control registry, so the id alone decides what runs. */
+    if (control_id >= MENU_COMMAND_BASE) {
+        int cmd = control_id - MENU_COMMAND_BASE;
+        if (cmd > 0 && cmd < CMD_COUNT) {
+            input_execute_command((Command)cmd);
+            return 1;
+        }
+        return 0;
+    }
+
     for (int i = 0; i < g_control_count; ++i) {
         if (g_controls[i].control_id == control_id) {
             input_execute_command((Command)g_controls[i].command);
@@ -357,6 +385,7 @@ int ui_click_button(const char* id)
     HWND btn = ui_control_by_id(id);
     if (!btn || !IsWindow(btn)) return 0;   /* the control is gone with its window */
     if (!(GetWindowLongPtrW(btn, GWL_STYLE) & WS_VISIBLE)) return 0;  /* a hidden control cannot be clicked */
+    if (!IsWindowEnabled(btn)) return 0;   /* a disabled control cannot be clicked either */
     SendMessageW(btn, BM_CLICK, 0, 0);
     input_pump();
     return 1;
@@ -427,5 +456,13 @@ void ui_mouse_double_click(int x, int y)
     HWND hwnd = window_handle();
     if (!hwnd) return;
     PostMessageW(hwnd, WM_LBUTTONDBLCLK, 0, MAKELONG(x, y));
+    input_pump();
+}
+
+void ui_mouse_right_click(int x, int y)
+{
+    HWND hwnd = window_handle();
+    if (!hwnd) return;
+    PostMessageW(hwnd, WM_RBUTTONDOWN, 0, MAKELONG(x, y));
     input_pump();
 }
