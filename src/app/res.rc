@@ -43,6 +43,7 @@ CMD_ICON_VOLUME_DOWN        ICON "tools/icon-generator/icons/cmd-volume-down.ico
 CMD_ICON_VOLUME_MUTE        ICON "tools/icon-generator/icons/cmd-volume-mute.ico"
 CMD_ICON_SETTINGS           ICON "tools/icon-generator/icons/cmd-settings.ico"
 CMD_ICON_OPEN_EXTERNALLY    ICON "tools/icon-generator/icons/cmd-open-externally.ico"
+CMD_ICON_RELOAD             ICON "tools/icon-generator/icons/cmd-reload.ico"
 CMD_ICON_COPY_FILENAME      ICON "tools/icon-generator/icons/cmd-copy-filename.ico"
 CMD_ICON_COPY_REFERENCE     ICON "tools/icon-generator/icons/cmd-copy-reference.ico"
 CMD_ICON_MOVE_TO_TRASH      ICON "tools/icon-generator/icons/cmd-move-to-trash.ico"

@@ -106,6 +106,7 @@ file, since application code writes them.
 | `src/app/tests/test_phase11_backdrop.c` | Phase 11 (the panes of a unit and the media objects holding them while one side is still decoding) tests |
 | `src/app/tests/test_phase12_reference.c` | Phase 12 (the "Copy reference" clipboard text: path, frame time, selection, caret line, split pairs) tests |
 | `src/app/tests/test_phase12_trash.c` | Phase 12 ("Move to trash": the confirmation popup, files handed to the Bin, the entries navigation skips, the empty order) tests |
+| `src/app/tests/test_phase12_reload.c` | Phase 12 ("Reload": the error view's "Retry" control, re-reading a failed file, the menu entry and its glyph, `f5`, reloading a split unit) tests |
 | `src/app/tests/fixtures.c` | seed-derived media writers + decoder; the text fixtures in every encoding the pane reads |
 | `src/app/tests/fixtures_gif.c` | GIF fixture writers, with `src/external/gifcap`'s `jo_gif.c`/`kdtree.c` included as source |
 | `src/app/tests/fixtures_apng.c` | APNG fixture writers through libpng's APNG writer |
@@ -126,10 +127,10 @@ file, since application code writes them.
 | `src/app/dec_ico.c` | icon decoder: the directory walk, BMP and PNG entries, AND masks, forever frame delays (see `doc/decoders.md`) |
 | `src/app/dec_txt.c` | the text handler: encoding detection and conversion to UTF-8 (see `doc/decoders.md`) |
 | `src/app/media.c` | a `Media` object: the item's load, composite and observables (see `doc/media.md`) |
-| `src/app/media_overlay.c` | a `MediaOverlay` object: the loading overlay, the error view and its "Open Externally" button; declared in `src/app/media_overlay.h` (see `doc/media.md`) |
+| `src/app/media_overlay.c` | a `MediaOverlay` object: the loading overlay, the error view and its "Open Externally" and "Retry" buttons; declared in `src/app/media_overlay.h` (see `doc/media.md`) |
 | `src/app/media_paint.c` | the composite's background: bar band, display background beside the media rect, the runs a slid viewport exposes (see `doc/media.md`) |
 | `src/app/media_refine.c` | the exact linear downsample: a `MediaRefine` object - the destination-cell cache and the row-by-row pass `render.c` walks - embedded in every `Media`; declared in `src/app/media_refine.h` (see `doc/media.md`) |
-| `src/app/split.c` | the split-screen unit: pairing, pane rects, the separator, pane-local coordinates (see `doc/split.md`) |
+| `src/app/split.c` | the split-screen unit: pairing, pane rects, the separator, pane-local coordinates, reading the unit again (see `doc/split.md`) |
 | `src/app/textview.c` | the text pane: a `TextView` whose storage the owner supplies (`textview_init`/`textview_fini` fill and retire it - handle, direct-call function, document, visibility), its style, layout, focus rule, subclassed window procedure and the messages forwarded to it; the only module state is a lock and the count of live panes, which drives `Scintilla_RegisterClasses` / `Scintilla_ReleaseResources` (see `doc/textview.md`) |
 | `src/app/transform.c` | the zoom/pan model: one `Transform` object per view, created and initialized by the caller, its members private to the module (see `doc/transform.md`) |
 | `src/app/scale.c` | resampling kernels + media background (see `doc/scale.md`) |
@@ -279,7 +280,7 @@ Bar controls are created with `hMenu` = band slot + 1 (`UI_BAR_CONTROL_ID(SLOT_F
 to the slot's command with `ui_bar_command_for_id()`. A bar button dispatches on
 `BN_CLICKED`, which its control sends on release; the second press of a double-click
 is passed to the control as a plain press, so its release dispatches as well.
-Menu entries and the error view's "Open Externally" button carry `MENU_COMMAND_BASE + command`.
+Menu entries and the error view's "Open Externally" and "Retry" buttons carry `MENU_COMMAND_BASE + command`.
 
 ```c
 test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_FULLSCREEN));  /* SendMessageW(BM_CLICK) through the real handler */

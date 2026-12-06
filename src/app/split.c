@@ -187,13 +187,21 @@ void split_show(MediaSplit* split, const char* item)
     app_assert(item[0] != '\0');
     if (split_item_in_unit(split, item)) return;
 
-    /* The entry the pipeline already holds: its files are read from the start, the
-       sides on screen behind them as backdrops. */
+    /* The entry the pipeline already holds: its files are read from the start,
+       the sides on screen behind them as backdrops. */
     bool restart = same_string(item, split->_item);
 
     free(split->_item);
     split->_item = heap_strdup(item);
     sync_unit(split, restart);
+}
+
+/* The unit already on the pipeline, read from the start: the same files, each
+   side rebuilt from its first byte. */
+void split_reload(MediaSplit* split)
+{
+    app_assert(split != NULL);
+    sync_unit(split, true);
 }
 
 void split_fini(MediaSplit* split)

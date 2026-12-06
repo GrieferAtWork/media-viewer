@@ -90,6 +90,14 @@ void render_show(Render* r, const char* path)
     note_window_title(r);
 }
 
+/* The unit already on the pipeline, read from the start: the same files, decoded
+   from their first byte again. */
+void render_reload(Render* r)
+{
+    app_assert(r != NULL);
+    split_reload(&r->_pipeline);
+}
+
 /* Step along the view-order. A navigation puts a different unit on the pipeline:
    the sides it leaves behind have their decodes abandoned at their next unit of
    work and keep painting their panes until the sides that replace them are ready.

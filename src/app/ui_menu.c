@@ -65,6 +65,7 @@ static const wchar_t* menu_label(Command cmd)
         case CMD_VOLUME_MUTE:       return L"Mute / unmute";
         case CMD_SETTINGS:          return L"Settings...";
         case CMD_OPEN_EXTERNALLY:   return L"Open in default program";
+        case CMD_RELOAD:            return L"Reload";
         case CMD_COPY_FILENAME:     return L"Copy filename";
         case CMD_COPY_REFERENCE:    return L"Copy reference";
         case CMD_MOVE_TO_TRASH:     return L"Move to trash";
@@ -92,8 +93,9 @@ static bool menu_action_shown(const UIMenu* m, Command cmd)
 
 /* An entry that is on the menu is clickable only when the current state can
    carry it: no neighbour, no fullscreen to leave, nothing on screen to pan or
-   zoom. Opening a file externally, revealing it in Explorer, renaming it and
-   copying its name need only the file, not a decoded item. */
+   zoom. Reading the item again, opening a file externally, revealing it in
+   Explorer, renaming it and copying its name need only the file, not a decoded
+   item. */
 static bool menu_action_clickable(const UIMenu* m, Command cmd)
 {
     Render* r = window_render(m->_owner_window);
@@ -112,6 +114,7 @@ static bool menu_action_clickable(const UIMenu* m, Command cmd)
         case CMD_PAN_UP:
         case CMD_PAN_DOWN:        return viewable;
         case CMD_OPEN_EXTERNALLY:
+        case CMD_RELOAD:
         case CMD_SHOW_IN_EXPLORER:
         case CMD_RENAME:
         case CMD_COPY_FILENAME:

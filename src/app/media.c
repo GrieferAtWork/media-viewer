@@ -158,7 +158,7 @@ static void media_clear(Media* m)   // [lock]
     m->_preview = false;
     m->_rect_x0 = m->_rect_y0 = m->_rect_x1 = m->_rect_y1 = 0;
 
-    media_overlay_hide_open_button(&m->_overlay);
+    media_overlay_hide_error_buttons(&m->_overlay);
 }
 
 Media* media_create(Window* owner_window, const char* path)
@@ -186,7 +186,7 @@ void media_destroy(Media* media)
 
     media_clear(media);
     media_refine_fini(&media->_refine);   /* the cached cells go with the item     */
-    media_overlay_fini(&media->_overlay); /* the button goes with the item         */
+    media_overlay_fini(&media->_overlay); /* the buttons go with the item        */
 
     free(media);
 }
@@ -411,7 +411,7 @@ static bool composite_vector(Media* m, HDC dc, unsigned char* dst, int world_w, 
     /* The pane has no area: there is nothing to rasterize. */
     if (pane->w <= 0 || pane->h <= 0) {
         m->_rect_x0 = m->_rect_y0 = m->_rect_x1 = m->_rect_y1 = 0;
-        media_overlay_hide_open_button(&m->_overlay);
+        media_overlay_hide_error_buttons(&m->_overlay);
         return true;
     }
 
@@ -451,7 +451,7 @@ static bool composite_vector(Media* m, HDC dc, unsigned char* dst, int world_w, 
     }
 
     if (loading) media_draw_loading(m, dc, pane, vx, vy);
-    media_overlay_hide_open_button(&m->_overlay);
+    media_overlay_hide_error_buttons(&m->_overlay);
     return true;
 }
 
@@ -520,7 +520,7 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
         if (loading) media_draw_loading(m, dc, pane, vx, vy);
 
         m->_rect_x0 = m->_rect_y0 = m->_rect_x1 = m->_rect_y1 = 0;
-        media_overlay_hide_open_button(&m->_overlay);
+        media_overlay_hide_error_buttons(&m->_overlay);
         return true;
     }
 
@@ -537,7 +537,7 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
             /* No pixels yet: the overlay covers the pane. */
             media_draw_loading(m, dc, pane, vx, vy);
             m->_rect_x0 = m->_rect_y0 = m->_rect_x1 = m->_rect_y1 = 0;
-            media_overlay_hide_open_button(&m->_overlay);
+            media_overlay_hide_error_buttons(&m->_overlay);
             return true;
         }
 
@@ -549,7 +549,7 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
             return true;
         }
 
-        media_overlay_hide_open_button(&m->_overlay);
+        media_overlay_hide_error_buttons(&m->_overlay);
         return false;
     }
     const Image* im = &m->_pixels;
@@ -675,7 +675,7 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
 
     if (loading) media_draw_loading(m, dc, pane, vx, vy);
 
-    media_overlay_hide_open_button(&m->_overlay);
+    media_overlay_hide_error_buttons(&m->_overlay);
     return true;
 }
 

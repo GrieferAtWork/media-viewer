@@ -36,7 +36,7 @@ struct Media {                      /* members are private to media.c (_) */
     TextView            _textview;  /* [valid_if(_kind == KIND_TEXT)] the pane
                                      of a text item                       */
     Transform           _view;      /* the zoom/pan of the pane                 */
-    MediaOverlay        _overlay;   /* loading text, error view, its button     */
+    MediaOverlay        _overlay;   /* loading text, error view, its buttons     */
     Anim*               _anim;      /* [0..1] [lock(_anim_lock)] the playback   */
 
     LoaderCtx*          _vec_ctx;   /* [0..1] the context of a raster-per-paint item */
@@ -45,20 +45,22 @@ struct Media {                      /* members are private to media.c (_) */
 };
 ```
 
-The loading overlay, the error view and the "Open Externally" button live in
-`src/app/media_overlay.c` and are declared in `src/app/media_overlay.h`. A
+The loading overlay, the error view and its "Open Externally" and "Retry"
+buttons live in `src/app/media_overlay.c` and are declared in
+`src/app/media_overlay.h`. A
 `MediaOverlay` is an object the caller keeps storage for: `media_overlay_init(overlay)`
-prepares it and `media_overlay_fini()` destroys its button; the drawing and
+prepares it and `media_overlay_fini()` destroys its buttons; the drawing and
 hiding calls take that instance. Every `Media` owns its own overlay
-(`media_overlay(m)`) and the button handle sits in that object's private
-`_open_externally_button`.
+(`media_overlay(m)`) and the two handles sit in that object's private
+`_open_externally_button` and `_retry_button`.
 
 Every observable takes the item, which its caller guarantees exists:
 `media_current_path(m)` (NULL when nothing is
 displayed), `test_media_image(m)`, `media_error_text(m)`, `media_has_pixels(m)`,
 `media_is_vector(m)` (the item carries parsed vector geometry instead of pixels),
 `media_can_display(m)`, `test_media_format(m)`, `media_kind(m)`,
-`test_media_open_button(m)`, `test_media_image_size(m, &w, &h)`,
+`test_media_open_button(media_overlay(m))`, `test_media_retry_button(media_overlay(m))`,
+`test_media_image_size(m, &w, &h)`,
 `test_media_display_rect(m, &x0, &y0, &x1, &y1)`, `media_is_animated(m)` (the item
 on screen has a playback object), `test_media_frame_count(m)`, `test_media_loops(m)`,
 `test_media_displayed_is_preview(m)`. The error slot is written with `error_set()`,
@@ -191,15 +193,15 @@ the decoder's message in the error slot and draws the error view.
 band and the display background, then calls `media_place_pane(media, &pane)`
 so the Scintilla pane covers the media area; the pane's own pixels never enter the
 buffer (the window has `WS_CLIPCHILDREN`). The media rect is recorded as empty and
-the "Open Externally" button stays hidden. In a split-screen unit the pane is
+the error-view controls stay hidden. In a split-screen unit the pane is
 placed on the text pane instead (`doc/split.md`). See `doc/textview.md`.
 
 **Pixels:** the view model (`doc/transform.md`) is asked for the media rect in the
 area, the rect is clipped to it, and the viewport is painted in one pass: the
 display background everywhere outside the rect, media sampled over the media
 background inside it (`doc/scale.md`), BGRA, one write per buffer pixel. `_rect_*`
-records the visible rect, or all-zero when nothing of the image fits. The Open
-Externally control is hidden.
+records the visible rect, or all-zero when nothing of the image fits. The
+error-view controls are hidden.
 
 **Sliding the viewport:** the media rect keeps its position in the world buffer, so
 a pure pan moves only the viewport. When the last composite is still valid - same
@@ -242,12 +244,15 @@ measured. Greedy word wrap at `pane.w - 2*bar_pad`: a whole word is kept on the
 line while it fits, otherwise the line ends there and the word starts the next one;
 a word alone wider than the pane is cut after the last glyph that still fits. Every
 line is then at most `pane.w - 2*bar_pad` wide, so nothing spills into the
-control-bar band or past the window edge. The block of lines plus the button is
+control-bar band or past the window edge. The block of lines plus the button row is
 vertically centred in the pane, each line horizontally centred, drawn in
-`config text_fg` and clipped to the pane. The button is a real GDI `BUTTON` whose
-`hMenu` id is `MENU_COMMAND_BASE + CMD_OPEN_EXTERNALLY`, so a click runs the same
-command a menu entry would; it is sized to the config button dimensions, placed
-under the text and re-created if its window is gone.
+`config text_fg` and clipped to the pane. The controls are real GDI `BUTTON`s whose
+`hMenu` ids are `MENU_COMMAND_BASE + CMD_OPEN_EXTERNALLY` and
+`MENU_COMMAND_BASE + CMD_RELOAD`, so a click runs the same command a menu entry
+would. They sit on one row under the text, "Retry" to the right of "Open Externally",
+separated by `ERROR_BUTTON_GAP_LOGICAL` = 8 logical px, each sized to the config
+button dimensions (shrunk when the pair does not fit the pane width), and re-created
+when their window is gone.
 
 `media_destroy(media)` stops the item's loader thread, clears the item, releases its overlay
 and its text pane; `MediaSplit` owns the same for the unit's sides and their backdrops
@@ -262,7 +267,8 @@ records the path in `test_last_open()`, is hidden for a decoded item and a hidde
 control cannot be clicked · T4.15 in narrow frames the wrapped error text stays
 inside the media area on both sides · T4.24 the item keeps the frame count, loop
 count and animated flag its handler reported, and an unwired handler yields the
-"no decoder" message with the handler's name.
+"no decoder" message with the handler's name · T4.30 each overlay owns both error
+controls, they are hidden together and destroyed with the overlay.
 
 Async display: T5.1 the preview is the item before the media is · T5.2 "Loading..."
 is drawn while a large decode is in flight and gone once the media is · T5.3 a

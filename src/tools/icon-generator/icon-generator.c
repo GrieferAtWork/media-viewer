@@ -566,6 +566,25 @@ static void icon_move_to_trash(Glyph* g)
     g_seg(g, 9.2, 5.8, 9.0, 11.0, 1.1);
 }
 
+static void icon_reload(Glyph* g)
+{
+    /* One arrow turning almost a full circle. The head sits on the end of the
+       arc, pointing along the direction of travel into the gap. */
+    double cx = 8.0, cy = 8.0, ar = 5.4;
+    g_arc(g, cx, cy, ar, 70.0, -300.0, 1.8);
+
+    double end = (70.0 - 300.0) * PI / 180.0;   /* the arc's end           */
+    double ex = cx + ar * cos(end), ey = cy + ar * sin(end);
+    double tx = sin(end), ty = -cos(end);        /* direction of travel     */
+    double nx = -ty, ny = tx;                    /* across the head         */
+    double pts[6] = {
+        ex + tx * 3.1,            ey + ty * 3.1,
+        ex + nx * 2.0, ey + ny * 2.0,
+        ex - nx * 2.0, ey - ny * 2.0
+    };
+    g_poly(g, pts, 3);
+}
+
 /* A window with an X across it. */
 static void icon_close(Glyph* g)
 {
@@ -644,6 +663,7 @@ static void build_voldown(Glyph* g, int d)         { (void)d; icon_volume_down(g
 static void build_volmute(Glyph* g, int d)         { (void)d; icon_volume_mute(g); }
 static void build_settings(Glyph* g, int d)        { (void)d; icon_settings(g); }
 static void build_openext(Glyph* g, int d)         { (void)d; icon_open_externally(g); }
+static void build_reload(Glyph* g, int d)          { (void)d; icon_reload(g); }
 static void build_copyfilename(Glyph* g, int d)   { (void)d; icon_copy_filename(g); }
 static void build_copyreference(Glyph* g, int d)  { (void)d; icon_copy_reference(g); }
 static void build_movetrash(Glyph* g, int d)      { (void)d; icon_move_to_trash(g); }
@@ -678,6 +698,7 @@ static const IconDef ICONS[] = {
     { "cmd-volume-mute",      "Mute / unmute",           0, NULL,           build_volmute  },
     { "cmd-settings",         "Settings...",             0, NULL,           build_settings },
     { "cmd-open-externally",  "Open in default program", 0, NULL,           build_openext  },
+    { "cmd-reload",           "Reload",                  0, NULL,           build_reload   },
     { "cmd-copy-filename",    "Copy filename",           0, NULL,           build_copyfilename },
     { "cmd-copy-reference",   "Copy reference",          0, NULL,           build_copyreference  },
     { "cmd-move-to-trash",    "Move to trash",           0, NULL,           build_movetrash      },

@@ -139,6 +139,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"bind-copy-reference",   "ctrl+shift+c"},
     {"bind-move-to-trash",    "delete"},
     {"bind-open-externally",  "e"},
+    {"bind-reload",           "f5"},
     {"bind-settings",         "ctrl+p"},
     {"bind-close-app",        "ctrl+w"},
     {"bind-rename-confirm",   "none"},

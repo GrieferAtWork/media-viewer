@@ -65,6 +65,8 @@ typedef enum Command {
 
     /* System */
     CMD_OPEN_EXTERNALLY,       /* the error view's "Open Externally" button */
+    CMD_RELOAD,                /* the error view's "Retry" button, the menu's
+                                  "Reload": the file on screen, read again */
     CMD_COPY_FILENAME,         /* the current file's path onto the clipboard */
     CMD_COPY_REFERENCE,        /* that path quoted, plus the position inside
                                   the file: frame, line or selection          */

@@ -1,0 +1,329 @@
+#include "../definc.h"
+//
+
+#include "test_core.h"
+#include "fixtures.h"
+#include "test_phase12.h"
+
+#include "../window.h"
+#include "../render.h"
+#include "../media.h"
+#include "../media_overlay.h"
+#include "../split.h"
+#include "../vieworder.h"
+#include "../ui_menu.h"
+#include "../icons.h"
+#include "../input.h"
+#include "../config.h"
+#include "../util.h"
+
+#include <string.h>
+
+/* --------------------------------------------------------------------------
+   Phase 12c: "Reload" - the unit on screen read from the start again.
+
+     - a file that failed to decode shows "Retry" beside "Open Externally";
+     - the context menu carries "Reload" for every unit on screen;
+     - f5 runs the same command;
+     - the command also works on media that decoded, so a file that changed on
+       disk is picked up by reading it again.
+   -------------------------------------------------------------------------- */
+
+static int reload_menu_index(Window* win)
+{
+    UIMenu* m = window_menu(win);
+    int n = test_ui_menu_item_count(m);
+    for (int i = 0; i < n; ++i)
+        if (test_ui_menu_item_command(m, i) == CMD_RELOAD) return i;
+    return -1;
+}
+
+/* Put `paths` in the view order and show `initial` on the pipeline. */
+static void show_order(Window* win, const char** paths, int count, const char* initial)
+{
+    vo_seed(window_view_order(win), paths, count, initial);
+    render_show(window_render(win), initial);
+    test_render_wait_idle(window_render(win), 2000);
+    ui_invalidate(window_render(win));
+}
+
+/* -------------------------------------------------------------- T12.13 */
+
+/* A failed load shows both controls on one row, sized by the config button
+   dimensions, "Retry" to the right of "Open Externally". */
+static void t12_13_retry_beside_open_externally(Window* win)
+{
+    Frame* f = test_scene(win, "truncated.png", 600, 400);
+
+    Media* item = render_media(window_render(win));
+    expect(item != NULL, "no media item on screen");
+    expect(media_error_text(item)[0], "the broken fixture produced no error view");
+
+    MediaOverlay* ov = media_overlay(item);
+    HWND open  = test_media_open_button(ov);
+    HWND retry = test_media_retry_button(ov);
+    expect(open && IsWindow(open), "the error view has no Open Externally control");
+    expect(retry && IsWindow(retry), "the error view has no Retry control");
+    expect(test_ui_control_is_shown(retry), "the Retry control is hidden on an error view");
+
+    int dpi = GetDpiForWindow(window_handle(win));
+    int bw = dpi_scale(config()->button_w, dpi);
+    int bh = dpi_scale(config()->button_h, dpi);
+
+    RECT ro, rr;
+    expect(GetWindowRect(open,  &ro), "the Open Externally control has no rect");
+    expect(GetWindowRect(retry, &rr), "the Retry control has no rect");
+
+    expect(rr.right - rr.left == bw, "the Retry control is %d px wide, the button width is %d",
+           rr.right - rr.left, bw);
+    expect(rr.bottom - rr.top == bh, "the Retry control is %d px tall, the button height is %d",
+           rr.bottom - rr.top, bh);
+    expect(rr.top == ro.top && rr.bottom == ro.bottom, "the two controls are not on one row");
+    expect(rr.left > ro.right, "the Retry control is not to the right of the other control");
+    expect(rr.left - ro.right >= dpi_scale(1, dpi), "the two controls touch");
+
+    test_close_scene(win, f);
+}
+
+/* -------------------------------------------------------------- T12.14 */
+
+/* Clicking Retry re-reads the file that failed: the item is rebuilt and the
+   error view - with its own controls - comes back. */
+static void t12_14_retry_click_reloads_the_failed_file(Window* win)
+{
+    Frame* f = test_scene(win, "truncated.png", 600, 400);
+
+    Media* before = render_media(window_render(win));
+    HWND retry = test_media_retry_button(media_overlay(before));
+    expect(retry && IsWindow(retry), "the error view has no Retry control");
+
+    int ran = test_input_command_exec_count(CMD_RELOAD);
+    expect(test_ui_click_button(win, retry), "the Retry control could not be clicked");
+    expect(test_input_command_exec_count(CMD_RELOAD) == ran + 1,
+           "clicking Retry ran %d commands", test_input_command_exec_count(CMD_RELOAD) - ran);
+
+    /* The retired item keeps painting the pane until the rebuilt one has
+       something to show. */
+    test_split_wait_loaded(render_split(window_render(win)));
+    ui_invalidate(window_render(win));
+
+    Media* after = render_media(window_render(win));
+    expect(after != NULL, "the reload dropped the item");
+    expect(after != before, "the reload kept the item instead of rebuilding it");
+    expect(media_error_text(after)[0], "the re-read file shows no error view");
+
+    HWND retry2 = test_media_retry_button(media_overlay(after));
+    expect(retry2 && IsWindow(retry2), "the reloaded error view has no Retry control");
+    expect(retry2 != retry, "the reload kept the retired item's control");
+
+    test_close_scene(win, f);
+}
+
+/* -------------------------------------------------------------- T12.15 */
+
+/* Reload runs on media that decoded: no error view, no controls, the same
+   pixels afterwards. */
+static void t12_15_reload_of_media_that_decoded(Window* win)
+{
+    Frame* f = test_scene(win, "seed64.png", 600, 400);
+
+    Media* item = render_media(window_render(win));
+    expect(item != NULL, "no media item on screen");
+    expect(media_error_text(item)[0] == 0, "the fixture failed to decode: %s",
+           media_error_text(item));
+    expect(test_media_retry_button(media_overlay(item)) == NULL,
+           "media that decoded carries a Retry control");
+
+    int before = test_input_command_exec_count(CMD_RELOAD);
+    test_press(win, CMD_RELOAD, 1);
+    expect(test_input_command_exec_count(CMD_RELOAD) == before + 1,
+           "Reload ran %d commands", test_input_command_exec_count(CMD_RELOAD) - before);
+
+    test_split_wait_loaded(render_split(window_render(win)));
+    ui_invalidate(window_render(win));
+
+    Media* reloaded = render_media(window_render(win));
+    expect(reloaded != NULL, "the reload dropped the item");
+    expect(reloaded != item, "the reload kept the item instead of rebuilding it");
+
+    int w = 0, h = 0;
+    test_media_image_size(reloaded, &w, &h);
+    expect(w == 64 && h == 64, "the reloaded fixture is %dx%d, expected 64x64", w, h);
+    expect(test_media_retry_button(media_overlay(reloaded)) == NULL,
+           "the reloaded media carries a Retry control");
+    expect(media_error_text(reloaded)[0] == 0, "the reloaded file shows an error view: %s",
+           media_error_text(reloaded));
+
+    MediaRect shown = test_display_rect(win);
+    expect(shown.x1 > shown.x0 && shown.y1 > shown.y0, "the reload left nothing displayed");
+
+    test_close_scene(win, f);
+}
+
+/* -------------------------------------------------------------- T12.16 */
+
+/* The file behind a failed load is replaced with a decodable one; Reload reads
+   it again and the media appears. */
+static void t12_16_reload_picks_up_a_replaced_file(Window* win)
+{
+    const char* name = "reload8.png";
+    char* path = fixture_path(name);
+    expect(fixture_write_raw(name, "not a png at all", 16), "the broken fixture could not be written");
+
+    Frame* f = test_open_scene(win, 600, 400);
+    const char* order[1] = { path };
+    show_order(win, order, 1, path);
+
+    Media* item = render_media(window_render(win));
+    expect(item != NULL, "no media item on screen");
+    expect(media_error_text(item)[0], "the broken file produced no error view");
+
+    expect(fixture_write_png(name, 8, 8, 11), "the fixture could not be rewritten");
+
+    test_press(win, CMD_RELOAD, 1);
+    test_split_wait_loaded(render_split(window_render(win)));
+    ui_invalidate(window_render(win));
+
+    Media* item2 = render_media(window_render(win));
+    expect(item2 != NULL, "the reload dropped the item");
+    expect(item2 != item, "the reload kept the item instead of rebuilding it");
+
+    int w = 0, h = 0;
+    test_media_image_size(item2, &w, &h);
+    expect(w == 8 && h == 8, "the reloaded file decodes to %dx%d, expected 8x8", w, h);
+    expect(media_error_text(item2)[0] == 0, "the replaced file still shows an error view: %s",
+           media_error_text(item2));
+    expect(test_media_retry_button(media_overlay(item2)) == NULL,
+           "the fixed file keeps its Retry control");
+
+    free(path);
+    test_close_scene(win, f);
+}
+
+/* -------------------------------------------------------------- T12.17 */
+
+/* The menu entry, its glyph, and what greys it. */
+static void t12_17_reload_menu_entry_and_glyph(Window* win)
+{
+    Frame* f = test_scene(win, "seed8.png", 400, 300);
+
+    int at = reload_menu_index(win);
+    expect(at >= 0, "the context menu has no \"Reload\" entry");
+
+    if (at >= 0) {
+        expect(strcmp(test_ui_menu_item_text(window_menu(win), at), "Reload") == 0,
+               "the entry reads \"%s\"", test_ui_menu_item_text(window_menu(win), at));
+        expect(test_ui_menu_item_enabled(window_menu(win), at),
+               "the entry is greyed although media is on screen");
+
+        int ran = test_input_command_exec_count(CMD_RELOAD);
+        expect(test_ui_menu_invoke(window_menu(win), at), "the Reload entry could not be invoked");
+        expect(test_input_command_exec_count(CMD_RELOAD) == ran + 1,
+               "the Reload entry ran %d commands", test_input_command_exec_count(CMD_RELOAD) - ran);
+    }
+
+    static unsigned char a[32 * 32], b[32 * 32];
+    expect(test_icon_mask(CMD_RELOAD, 32, a), "the Reload command has no glyph");
+    expect(test_icon_mask(CMD_OPEN_EXTERNALLY, 32, b), "the Open Externally command has no glyph");
+    bool same = true;
+    for (int i = 0; i < 32 * 32; ++i) if (a[i] != b[i]) { same = false; break; }
+    expect(!same, "Reload is drawn with the Open Externally glyph");
+
+    test_media_clear(render_media(window_render(win)));
+    ui_invalidate(window_render(win));
+
+    at = reload_menu_index(win);
+    expect(at >= 0, "the menu lost the Reload entry with nothing on screen");
+    expect(!test_ui_menu_item_enabled(window_menu(win), at),
+           "the Reload entry is live with no media on screen");
+
+    int ran = test_input_command_exec_count(CMD_RELOAD);
+    expect(!test_ui_menu_invoke(window_menu(win), at), "the greyed Reload entry was invoked");
+    expect(test_input_command_exec_count(CMD_RELOAD) == ran,
+           "the greyed Reload entry ran %d commands",
+           test_input_command_exec_count(CMD_RELOAD) - ran);
+
+    test_close_scene(win, f);
+}
+
+/* -------------------------------------------------------------- T12.18 */
+
+/* f5 runs it. A Reload with no trigger stays on the menu and still works. */
+static void t12_18_reload_key(Window* win)
+{
+    Frame* f = test_scene(win, "seed64.png", 600, 400);
+
+    expect(test_config_binding_count(CMD_RELOAD) == 1,
+           "Reload has %d default triggers", test_config_binding_count(CMD_RELOAD));
+
+    int ran = test_input_command_exec_count(CMD_RELOAD);
+    test_ui_send_key(win, VK_F5);
+    expect(test_input_command_exec_count(CMD_RELOAD) == ran + 1,
+           "f5 ran %d reload commands", test_input_command_exec_count(CMD_RELOAD) - ran);
+
+    test_render_wait_idle(window_render(win), 2000);
+    int w = 0, h = 0;
+    test_media_image_size(render_media(window_render(win)), &w, &h);
+    expect(w == 64 && h == 64, "f5 left the media at %dx%d", w, h);
+
+    config_set("bind-reload", "none");
+    expect(test_config_binding_count(CMD_RELOAD) == 0,
+           "bind-reload still reports %d triggers", test_config_binding_count(CMD_RELOAD));
+
+    int at = reload_menu_index(win);
+    expect(at >= 0, "an unbound Reload left the menu");
+    ran = test_input_command_exec_count(CMD_RELOAD);
+    expect(test_ui_menu_invoke(window_menu(win), at), "the unbound Reload entry could not be invoked");
+    expect(test_input_command_exec_count(CMD_RELOAD) == ran + 1,
+           "the unbound Reload entry ran %d commands",
+           test_input_command_exec_count(CMD_RELOAD) - ran);
+
+    test_close_scene(win, f);
+}
+
+/* -------------------------------------------------------------- T12.19 */
+
+/* A split unit reloads as a whole: both sides are read again and the pair stays
+   a pair. */
+static void t12_19_reload_keeps_a_split_unit(Window* win)
+{
+    char* media = fixture_path("pair.png");
+    char* text  = fixture_path("pair.txt");
+    const char* order[2] = { media, text };
+
+    Frame* f = test_open_scene(win, 800, 400);
+    show_order(win, order, 2, media);
+
+    expect(split_active(render_split(window_render(win))), "the pair is not shown side by side");
+
+    int ran = test_input_command_exec_count(CMD_RELOAD);
+    test_press(win, CMD_RELOAD, 1);
+    expect(test_input_command_exec_count(CMD_RELOAD) == ran + 1,
+           "Reload ran %d commands", test_input_command_exec_count(CMD_RELOAD) - ran);
+
+    test_split_wait_loaded(render_split(window_render(win)));
+    ui_invalidate(window_render(win));
+
+    Media* item = render_media(window_render(win));
+    expect(item != NULL, "the reload dropped the item");
+
+    int w = 0, h = 0;
+    test_media_image_size(item, &w, &h);
+    expect(w == 120 && h == 90, "the reloaded media is %dx%d, expected 120x90", w, h);
+    expect(split_active(render_split(window_render(win))), "the reload broke the split unit");
+
+    free(media);
+    free(text);
+    test_close_scene(win, f);
+}
+
+const Test phase12_reload_tests[] = {
+    INTEGRATION_TEST("T12.13", "Retry sits beside Open Externally on an error view", t12_13_retry_beside_open_externally),
+    INTEGRATION_TEST("T12.14", "clicking Retry reads the failed file again",          t12_14_retry_click_reloads_the_failed_file),
+    INTEGRATION_TEST("T12.15", "Reload works on media that decoded",                 t12_15_reload_of_media_that_decoded),
+    INTEGRATION_TEST("T12.16", "Reload picks up a file replaced on disk",            t12_16_reload_picks_up_a_replaced_file),
+    INTEGRATION_TEST("T12.17", "the menu entry, its glyph and its greying",          t12_17_reload_menu_entry_and_glyph),
+    INTEGRATION_TEST("T12.18", "f5 reloads, an unbound Reload stays on the menu",    t12_18_reload_key),
+    INTEGRATION_TEST("T12.19", "a split unit reloads as a whole",                    t12_19_reload_keeps_a_split_unit),
+    TEST_TABLE_END
+};

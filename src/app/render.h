@@ -89,6 +89,10 @@ TextView*   render_textview(Render* render);        /* the description pane on s
    the description the other. */
 void render_show(Render* render, const char* path);
 
+/* Read the unit on screen from the start again: each of its sides is decoded from
+   the first byte, as if its entry had just been put on screen. */
+void render_reload(Render* render);
+
 /* Step along the view-order, stepping over a unit as a whole. render_step
    returns the entry the cursor landed on, or NULL when there is nowhere to
    step in that direction. */

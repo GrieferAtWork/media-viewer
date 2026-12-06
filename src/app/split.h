@@ -69,6 +69,10 @@ void split_clear(MediaSplit* split);
    the unit on screen changes nothing. */
 void split_show(MediaSplit* split, const char* item);
 
+/* Read the unit on screen from the start: both of its sides get a media object of
+   their own again, decoding the files they name from the first byte. */
+void split_reload(MediaSplit* split);
+
 /* The unit's two media objects: side A and side B. */
 Media* split_side_a(const MediaSplit* split);
 Media* split_side_b(const MediaSplit* split);

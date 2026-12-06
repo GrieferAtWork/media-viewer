@@ -110,7 +110,7 @@ with a warning.
 | `reopen-after-restart` | true | bool | reject |
 | `touchpad-enabled` | true | bool | reject |
 | `touchpad-scale-x` / `touchpad-scale-y` | 1500 / 1500 | 0.0..100000.0 | clamp |
-| `bind-*` (26 keys, listed under "Bindings") | see below | trigger lists | reject |
+| `bind-*` (29 keys, listed under "Bindings") | see below | trigger lists | reject |
 
 Sizes are logical (96 dpi) pixels; `dpi_scale()` converts them at use time.
 `touchpad-scale-x`/`touchpad-scale-y` are the exception: they are DPI-adjusted
@@ -182,7 +182,7 @@ the context menu.
 | `bind-pan-up` / `bind-pan-down` / `bind-pan-left` / `bind-pan-right` | `w` / `s` / `a` / `d` | pan |
 | `bind-volume-up` / `bind-volume-down` / `bind-mute` | `volume_up` / `volume_down` / `m, volume_mute` | volume |
 | `bind-rename` / `bind-explorer` / `bind-copy-filename` / `bind-copy-reference` / `bind-move-to-trash` | `f2` / `l` / `ctrl+c` / `ctrl+shift+c` / `delete` | file actions |
-| `bind-open-externally` / `bind-settings` / `bind-close-app` | `e` / `ctrl+p` / `ctrl+w` | open / settings / quit |
+| `bind-open-externally` / `bind-reload` / `bind-settings` / `bind-close-app` | `e` / `f5` / `ctrl+p` / `ctrl+w` | open / reload / settings / quit |
 | `bind-rename-confirm` / `bind-rename-cancel` / `bind-settings-close` | `none` | dialog buttons |
 
 The mouse wheel is not a binding: it always zooms about the cursor, which no

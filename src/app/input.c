@@ -191,6 +191,14 @@ void input_execute_command(Window* win, Command cmd)
             if (path && path[0]) open_externally(path);
             break;
         }
+        case CMD_RELOAD: {
+            /* The unit on screen read from the start again. */
+            if (item) {
+                render_reload(window_render(win));
+                ui_invalidate(window_render(win));
+            }
+            break;
+        }
         case CMD_COPY_FILENAME: {
             const char* path = item ? media_current_path(item) : NULL;
             if (path && path[0]) {

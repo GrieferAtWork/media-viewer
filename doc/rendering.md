@@ -92,7 +92,9 @@ pane of the pipeline is painted by the unit's own side as soon as that side has
 something to show - pixels, vector geometry or a pane - and by the media object of
 the unit it replaced while it does not. `render_media()`, `render_split()` and
 `render_textview()` hand out the media in the media pane, the pipeline and the
-pane's text view.
+pane's text view. `render_reload()` reads the unit already on the pipeline from the
+start again (`split_reload()`): each side gets a fresh media object and a fresh
+loader thread.
 
 A pan that only shifts the view slides the viewport inside the world instead of
 repainting the whole client area: the media rect keeps its world position and only
@@ -327,15 +329,16 @@ count of times it has been opened.
 whether or not it has a trigger. Entries the current media cannot carry - no
 view-order neighbour, no fullscreen to leave, nothing on screen to pan or zoom
 (`media_can_display(render_media())`, false for a load that failed as well), pure text where
-zooming means nothing - are `MF_GRAYED`; "Open in default program", "Show in
+zooming means nothing - are `MF_GRAYED`; "Open in default program", "Reload",
+"Show in
 Explorer", "Rename file", "Copy filename", "Copy reference" and "Move to trash"
 are greyed only when there is no
 file. A command that belongs to a dialog that is not open (the rename popup's
 Confirm/Cancel) has no label and never appears. A greyed entry gets no click from
 the system, is painted with ink dimmed towards the menu background, and
 `test_ui_menu_item_enabled(menu, index)` reports it. Menu item ids
-are `MENU_COMMAND_BASE + Command`, as is the id of the error view's "Open
-Externally" button; a bar control's id is its band slot + 1. "Copy filename"
+are `MENU_COMMAND_BASE + Command`, as are the ids of the error view's "Open
+Externally" and "Retry" buttons; a bar control's id is its band slot + 1. "Copy filename"
 writes `heap_absolute_path(media_current_path(render_media()))` to the clipboard as
 `CF_UNICODETEXT` through `copy_to_clipboard()` (`src/app/stubs.c`), which the
 self-test records instead of performing. "Copy reference" (`src/app/reference.c`)

@@ -756,18 +756,28 @@ static void t4_30_two_overlays_own_their_own_buttons(Window* win)
 
     HWND btn_a = test_media_open_button(&a);
     HWND btn_b = test_media_open_button(&b);
+    HWND retry_a = test_media_retry_button(&a);
+    HWND retry_b = test_media_retry_button(&b);
     expect(btn_a && btn_b, "a drawn error view has no Open Externally control");
+    expect(retry_a && retry_b, "a drawn error view has no Retry control");
     expect(btn_a != btn_b, "two overlays share one control");
-    expect(test_ui_control_is_shown(btn_a) && test_ui_control_is_shown(btn_b),
-           "a drawn error view left its control hidden");
+    expect(retry_a != retry_b, "two overlays share one Retry control");
+    expect(btn_a != retry_a && btn_a != retry_b, "the Retry control is another overlay's control");
+    expect(test_ui_control_is_shown(btn_a) && test_ui_control_is_shown(btn_b) &&
+           test_ui_control_is_shown(retry_a) && test_ui_control_is_shown(retry_b),
+           "a drawn error view left a control hidden");
 
-    media_overlay_hide_open_button(&a);
-    expect(!test_ui_control_is_shown(btn_a), "hiding an overlay left its control shown");
-    expect(test_ui_control_is_shown(btn_b), "hiding one overlay hid the other's control");
+    media_overlay_hide_error_buttons(&a);
+    expect(!test_ui_control_is_shown(btn_a) && !test_ui_control_is_shown(retry_a),
+           "hiding an overlay left a control shown");
+    expect(test_ui_control_is_shown(btn_b) && test_ui_control_is_shown(retry_b),
+           "hiding one overlay hid the other's controls");
 
     media_overlay_fini(&a);
     media_overlay_fini(&b);
-    expect(!IsWindow(btn_a) && !IsWindow(btn_b), "a finished overlay left its control alive");
+    expect(!IsWindow(btn_a) && !IsWindow(btn_b) &&
+           !IsWindow(retry_a) && !IsWindow(retry_b),
+           "a finished overlay left a control alive");
 
     DeleteObject(bmp);
     DeleteDC(dc);

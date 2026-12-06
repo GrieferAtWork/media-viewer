@@ -10,13 +10,17 @@
 #include "config.h"
 #include "util.h"
 #include "ui_menu.h"
+#include "input.h"
 
 /* --------------------------------------------------------------------------
    What a media area shows when it has no pixels of its own: the "Loading..."
    overlay of a decode in flight, or the error text of a failed load with the
-   "Open Externally" button next to it. Both are drawn into the composite
-   buffer at the origin and size of the area they cover.
+   "Open Externally" and "Retry" buttons next to each other. Both are drawn into
+   the composite buffer at the origin and size of the area they cover.
    -------------------------------------------------------------------------- */
+
+/* Logical pixels between the two controls of the error view. */
+#define ERROR_BUTTON_GAP_LOGICAL 8
 
 void media_overlay_init(MediaOverlay* overlay)
 {
@@ -29,38 +33,42 @@ void media_overlay_fini(MediaOverlay* overlay)
     app_assert(overlay != NULL);
     if (overlay->_open_externally_button && IsWindow(overlay->_open_externally_button))
         DestroyWindow(overlay->_open_externally_button);
+    if (overlay->_retry_button && IsWindow(overlay->_retry_button))
+        DestroyWindow(overlay->_retry_button);
     DBG_memset(overlay, sizeof(MediaOverlay));
 }
 
-void media_overlay_hide_open_button(MediaOverlay* overlay)
+void media_overlay_hide_error_buttons(MediaOverlay* overlay)
 {
     app_assert(overlay != NULL);
     if (overlay->_open_externally_button && IsWindow(overlay->_open_externally_button))
         ShowWindow(overlay->_open_externally_button, SW_HIDE);
+    if (overlay->_retry_button && IsWindow(overlay->_retry_button))
+        ShowWindow(overlay->_retry_button, SW_HIDE);
 }
 
-/* The button is a real window, so a handle is only usable while the window it
+/* The controls are real windows, so a handle is only usable while the window it
    belongs to still exists. */
-static void ensure_open_button(MediaOverlay* overlay, Window* window)
+static HWND ensure_button(MediaOverlay* overlay, HWND* slot, Window* window,
+                          const wchar_t* text, Command cmd, const char* what)
 {
-    if (overlay->_open_externally_button) {
-        if (IsWindow(overlay->_open_externally_button)) return;
-        overlay->_open_externally_button = NULL;   /* the parent window is gone */
-    }
+    if (*slot && IsWindow(*slot)) return *slot;
+    *slot = NULL;   /* the parent window is gone */
 
     HWND parent = window_handle(window);
-    if (!parent) return;
+    if (!parent) return NULL;
 
     /* The id is the command itself, tagged as a menu id: a click on this button
-       dispatches CMD_OPEN_EXTERNALLY through the same path as a menu entry. */
-    overlay->_open_externally_button = CreateWindowExW(0, L"BUTTON", L"Open Externally",
-                                                       WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-                                                       0, 0, 1, 1, parent,
-                                                       (HMENU)(UINT_PTR)(MENU_COMMAND_BASE + CMD_OPEN_EXTERNALLY),
-                                                       NULL, NULL);
-    if (!overlay->_open_externally_button)
-        util_set_error("could not create the open-externally control (error %lu)",
-                       (unsigned long)GetLastError());
+       dispatches that command through the same path as a menu entry. */
+    *slot = CreateWindowExW(0, L"BUTTON", text,
+                            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+                            0, 0, 1, 1, parent,
+                            (HMENU)(UINT_PTR)(MENU_COMMAND_BASE + cmd),
+                            NULL, NULL);
+    if (!*slot)
+        util_set_error("could not create the %s control (error %lu)",
+                       what, (unsigned long)GetLastError());
+    return *slot;
 }
 
 typedef struct TextLine { int start; int end; } TextLine;
@@ -176,6 +184,8 @@ void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
 
     int bw = dpi_scale(c->button_w, dpi);
     int bh = dpi_scale(c->button_h, dpi);
+    int bgap = dpi_scale(ERROR_BUTTON_GAP_LOGICAL, dpi);
+    if (2 * bw + bgap > area_w) bw = (area_w - bgap) / 2;
     if (bw > area_w) bw = area_w;
     if (bh > area_h) bh = area_h;
     if (bw < 1) bw = 1;
@@ -184,7 +194,7 @@ void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
     int block_top = (area_h - block_h - gap - bh) / 2;
     if (block_top < 0) block_top = 0;
 
-    /* Text and the button never leave the media area. */
+    /* Text and the buttons never leave the media area. */
     SelectClipRgn(dc, NULL);
     IntersectClipRect(dc, ox, oy, ox + area_w, oy + area_h);
 
@@ -200,12 +210,26 @@ void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
     if (button_top + bh > area_h) button_top = area_h - bh;
     if (button_top < 0) button_top = 0;
 
-    ensure_open_button(overlay, window);
-    if (overlay->_open_externally_button && IsWindow(overlay->_open_externally_button)) {
-        HWND btn = overlay->_open_externally_button;
-        SendMessageW(btn, WM_SETFONT, (WPARAM)render_text_font(window_render(window)), TRUE);
-        ShowWindow(btn, SW_SHOW);
-        SetWindowPos(btn, NULL, (area_w - bw) / 2, button_top, bw, bh, SWP_NOZORDER);
+    /* The pair is centred as a whole: "Open Externally" then "Retry". */
+    int row_left = (area_w - (2 * bw + bgap)) / 2;
+    if (row_left < 0) row_left = 0;
+
+    HFONT font = render_text_font(window_render(window));
+
+    HWND open = ensure_button(overlay, &overlay->_open_externally_button, window,
+                              L"Open Externally", CMD_OPEN_EXTERNALLY, "open-externally");
+    HWND retry = ensure_button(overlay, &overlay->_retry_button, window,
+                               L"Retry", CMD_RELOAD, "retry");
+
+    if (open && IsWindow(open)) {
+        SendMessageW(open, WM_SETFONT, (WPARAM)font, TRUE);
+        ShowWindow(open, SW_SHOW);
+        SetWindowPos(open, NULL, row_left, button_top, bw, bh, SWP_NOZORDER);
+    }
+    if (retry && IsWindow(retry)) {
+        SendMessageW(retry, WM_SETFONT, (WPARAM)font, TRUE);
+        ShowWindow(retry, SW_SHOW);
+        SetWindowPos(retry, NULL, row_left + bw + bgap, button_top, bw, bh, SWP_NOZORDER);
     }
 
     SelectClipRgn(dc, NULL);
@@ -261,5 +285,11 @@ HWND test_media_open_button(const MediaOverlay* overlay)
 {
     app_assert(overlay != NULL);
     return overlay->_open_externally_button;
+}
+
+HWND test_media_retry_button(const MediaOverlay* overlay)
+{
+    app_assert(overlay != NULL);
+    return overlay->_retry_button;
 }
 #endif // !WITHOUT_TESTS
