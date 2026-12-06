@@ -218,9 +218,8 @@ static void t5_1_thumbnail_first(Window* win)
     expect(test_media_displayed_is_preview(render_media(window_render(win))), "the preview is not recorded as a preview");
     expect(strcmp(shown_path(win), path) == 0,
            "the preview belongs to %s", shown_path(win));
-    /* The preview stands for the 2000x2000 picture it previews: at the pinned
-       100% zoom it covers the whole media area, its pixels sampled up. A file
-       that already shows its own preview carries no "Loading..." text. */
+    /* The preview stands for the 2000x2000 picture it previews: it covers the whole
+       media area, its pixels sampled up. */
     int area_w, area_h;
     window_get_client_size(win, &area_w, &area_h);
     area_h = media_area_bottom(win);
@@ -237,7 +236,38 @@ static void t5_1_thumbnail_first(Window* win)
     expect(rx1 - rx0 == area_w && ry1 - ry0 == area_h,
            "the 32x32 preview covers %dx%d; the 2000x2000 picture clipped to the "
            "area covers %dx%d", rx1 - rx0, ry1 - ry0, area_w, area_h);
-    expect_screen_matches(win, f, 5, 8, 1, 1);
+    expect_screen_matches(win, f, 5, 8, 1, 0);
+
+    /* The decode is still in flight and past the overlay mark: the "Loading..."
+       text is centred on the preview, which keeps being painted. */
+    expect(test_loader_wait_overlay(loader, 2000),
+           "the 2000x2000 decode never passed the %d ms mark", LOADER_OVERLAY_MS);
+    expect(loader_status(loader) == LOADER_RUNNING,
+           "the decode is %s while its preview is displayed", loader_state(loader));
+    expect(media_overlay_wanted(render_media(window_render(win))),
+           "the decode in flight wants no overlay while its preview is displayed");
+
+    ui_invalidate(window_render(win));
+    test_frame_free(f);
+    f = test_frame_capture(win, window_render(win));
+
+    int tx, ty, tw, th;
+    expect(overlay_text_box(win, area_w, area_h, &tx, &ty, &tw, &th),
+           "the overlay text cannot be measured");
+    const Config* c = config();
+    int glyph_ink = 0;
+    for (int y = ty; y < ty + th; ++y) {
+        for (int x = tx; x < tx + tw; ++x) {
+            int r, g, b, a;
+            if (!test_frame_px(f, x, y, &r, &g, &b, &a)) continue;
+            if (abs(r - c->text_fg[0]) <= 6 && abs(g - c->text_fg[1]) <= 6 &&
+                abs(b - c->text_fg[2]) <= 6) ++glyph_ink;
+        }
+    }
+    expect(glyph_ink > 20, "%d pixels of the text colour inside the centred cell: the "
+                           "overlay is not drawn over the preview", glyph_ink);
+    expect_screen_matches(win, f, 5, 8, 1, 0);
+
     /* The full picture replaces the preview: same file, own pixels. */
     test_frame_free(f);
     expect(test_loader_wait_terminal(loader, 3000), "the 2000x2000 decode never finished");

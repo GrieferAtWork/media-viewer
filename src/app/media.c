@@ -358,11 +358,18 @@ static void media_apply_stage(Media* m, MediaStage* s)
 
     /* A geometry-only stage leaves whatever is on screen untouched: only its
        numbers are recorded. */
-    if (stage_has_content(s)) media_clear(m);
+    bool has_content = stage_has_content(s);
+    if (has_content) media_clear(m);
 
     m->_path    = s->path;  s->path = NULL;
     m->_error   = s->error; s->error = NULL;
-    m->_pixels  = s->pixels; image_init(&s->pixels);
+
+    /* A stage with no picture of its own - the container a video opened - keeps
+       the item's pixels: the preview the pane is showing survives it. */
+    if (image_is_valid(&s->pixels)) {
+        m->_pixels  = s->pixels;
+        image_init(&s->pixels);
+    }
 
     m->_format   = s->format;
     m->_kind     = s->kind;
@@ -381,7 +388,7 @@ static void media_apply_stage(Media* m, MediaStage* s)
 
     m->_frames  = s->info.frames;
     m->_loops   = s->info.loops;
-    m->_preview = s->is_thumbnail;
+    if (has_content) m->_preview = s->is_thumbnail;
 
     /* A preview stage carries the media's geometry without its pixels. */
     m->_preview_w = s->info.width  > 0 ? s->info.width  : m->_pixels.w;
@@ -482,12 +489,13 @@ void media_tick(Media* m, int delta_ms)
 /* ---------------------------------------------------------------- composite */
 
 /* The overlay belongs to a decode whose media has not reached the screen: the
-   item paints nothing of its own and its loader is past the 10 ms mark. */
+   loader is past the 10 ms mark and the item paints either nothing of its own or
+   only a preview standing in for the media still being decoded. */
 bool media_overlay_wanted(Media* m)
 {
     app_assert(m != NULL);
     if (!loader_overlay_armed(&m->_loader)) return false;
-    return !media_item_present(m);
+    return !media_item_present(m) || m->_preview;
 }
 
 /* Everything but the media rect's position is unchanged between the composited
@@ -665,8 +673,8 @@ void media_place_pane(Media* m, const PaneRect* pane)
 }
 
 /* The "Loading..." text of a decode not yet on screen, centred in the pane it will
-   fill. Not drawn while the decode is under the 10 ms mark or while the item's own
-   embedded preview is already showing. */
+   fill. Not drawn while the decode is under the 10 ms mark, nor while the item's own
+   media - as opposed to a preview of it - is on screen. */
 void media_draw_loading(Media* m, HDC dc, const PaneRect* pane, int view_x, int view_y)
 {
     app_assert(m != NULL);

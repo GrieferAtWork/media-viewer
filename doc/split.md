@@ -85,7 +85,9 @@ unit under the cursor is (a, b), per pane X in {A, B}:
         CURR.X and PREV.X are destroyed    the pane has nothing behind it
 
 at every composite, per pane X in {A, B}:
-    CURR.X has something to display        paint CURR.X, release PREV.X
+    CURR.X has something to display        paint CURR.X, release PREV.X; while the item
+                                           only shows a preview of itself, `media_composite`
+                                           draws the "Loading..." text on top of it
     CURR.X is absent                       release PREV.X: no pane for X
     otherwise                              paint PREV.X, draw CURR.X's "Loading..." over it
     nothing painted, a side decoding       blank area plus that side's "Loading..."

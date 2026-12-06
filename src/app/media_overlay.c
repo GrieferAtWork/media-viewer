@@ -12,10 +12,12 @@
 #include "input.h"
 
 /* --------------------------------------------------------------------------
-   What a media area shows when it has no pixels of its own: the "Loading..."
-   overlay of a decode in flight, or the error text of a failed load with the
-   "Open Externally" and "Retry" buttons next to each other. Both are drawn into
-   the composite buffer at the origin and size of the area they cover.
+   What a media area shows while its media is not on screen: the "Loading..."
+   overlay of a decode in flight - drawn over a preview standing in for that
+   media, or over an area with no pixels at all - or the error text of a failed
+   load with the "Open Externally" and "Retry" buttons next to each other. Both
+   are drawn into the composite buffer at the origin and size of the area they
+   cover.
    -------------------------------------------------------------------------- */
 
 /* Logical pixels between the two controls of the error view. */

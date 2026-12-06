@@ -117,8 +117,8 @@ place. When a stage is applied, an animated item gets its
 seek range (`0..frames-1`) and `anim_create(...)` takes the stage's context
 (`doc/anim.md`). A raster-handler stage carries no pixels: its context moves to
 `_vec_ctx` and its `info` size to `_vec_w`/`_vec_h`. A stage with no content at all -
-a video container's geometry - changes only those numbers, and whatever the item
-displayed before stays displayed. `media_clear` releases the buffers the item owns and drops its view of a video frame -
+a video container's geometry - changes only those numbers: its empty pixel buffer
+does not replace the item's, so a preview the item is showing survives it. `media_clear` releases the buffers the item owns and drops its view of a video frame -
 the playback object that owns it lives on the loader thread. The title bar is the pipeline's business, not the media
 object's (`doc/rendering.md`).
 
@@ -234,7 +234,9 @@ their window is gone.
 ## The "Loading..." overlay
 
 `media_overlay_wanted(m)` is true when the item's loader has its overlay armed -
-the decode passed `LOADER_OVERLAY_MS` (10 ms) - and `media_item_present(m)` is false.
+the decode passed `LOADER_OVERLAY_MS` (10 ms) - and the item's own media is not on
+screen: `media_item_present(m)` is false, or the pixels displayed are a preview
+(`_preview`).
 A handler decode clears the flag as it publishes its terminal stage; a video decode
 leaves it set, because that stage carries geometry only (`doc/video.md`).
 `media_composite(...)` draws it centred in the pane it is given;

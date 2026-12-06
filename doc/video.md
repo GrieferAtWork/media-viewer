@@ -18,7 +18,8 @@ doc/index.md.
   round: a pending `_seek_ms` first, otherwise packets until both buffers reach the
   horizon. The worker publishes one stage - geometry, or the reason the file cannot be
   decoded - and then stays alive as the playback pump. That stage carries no pixels: the
-  pane keeps painting whatever it showed before, with the "Loading..." text over it
+  item keeps the preview the shell cache handed it, or the pane keeps the media of the
+  unit it replaced, and the "Loading..." text is centred over what is painted
   (`doc/media.md`), until the first frame is harvested.
 - **UI thread.** Sends commands (seek, play/pause, volume), feeds elapsed time to
   `video_tick` at each frame boundary and harvests what the decoder
