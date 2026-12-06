@@ -18,26 +18,30 @@
 #include "util.h"
 #include "cli.h"
 
+#ifndef WITHOUT_TESTS
 #include "tests/test_core.h"
 #include "tests/fixtures.h"
+#endif // !WITHOUT_TESTS
 
 /* Exit codes: 0 = passed, 1 = assertion failure, 2 = bad usage/no test
    matched, 3 = unhandled exception, 4 = heap corruption,
    5 = memory leaks (debug build only). See doc/leak-detection.md. */
 
 /* Release everything we own before the process exits. */
-static void shutdown_all(Window* window)
+static void shutdown_all(void)
 {
-    if (window) window_destroy(window);   /* bar, pipeline, order and pad go with it */
     icons_shutdown();
     loader_pool_clear();        /* the loader threads parked in the worker pool */
     stubs_shutdown();
     config_shutdown();
+#ifndef WITHOUT_TESTS
     test_shutdown();
-    util_thread_shutdown();   /* this thread's last-error slot */
     perf_trace_close();       /* flush and release the perf log */
+#endif // !WITHOUT_TESTS
+    util_thread_shutdown();   /* this thread's last-error slot */
 }
 
+#ifndef WITHOUT_TESTS
 static int run_selftest(bool list, int phase, char* only, bool verbose)
 {
     int rc = 3;
@@ -56,14 +60,14 @@ static int run_selftest(bool list, int phase, char* only, bool verbose)
     if (list) {
         test_list();
         free(only);
-        shutdown_all(NULL);
+        shutdown_all();
         return 0;
     }
 
     fixtures_prepare();
     rc = test_run_all(phase, only, verbose);
     free(only);
-    shutdown_all(NULL);
+    shutdown_all();
 
     /* The heap check runs inside the exception guard: corruption surfaces
        as STATUS_HEAP_CORRUPTION. */
@@ -82,6 +86,7 @@ static int run_selftest(bool list, int phase, char* only, bool verbose)
     fflush(stdout);
     return rc;
 }
+#endif // !WITHOUT_TESTS
 
 int main(void)
 {
@@ -91,7 +96,9 @@ int main(void)
 
     /* The perf clock is anchored before anything else runs, so a trace reports
        the time since this process really started. */
+#ifndef WITHOUT_TESTS
     perf_trace_start();
+#endif // !WITHOUT_TESTS
 
     /* The binary is a GUI-subsystem process, so no command window is ever
        created. Its standard handles come from whoever started it; when nothing
@@ -113,6 +120,7 @@ int main(void)
     }
     command_line_split_free(argv, argc);
 
+#ifndef WITHOUT_TESTS
     if (opt.perf_log) perf_trace_enabled = true;
 
     if (opt.selftest) {
@@ -124,6 +132,7 @@ int main(void)
         cli_free(&opt);            /* nothing is left before the leak check */
         return run_selftest(list, phase, only, verbose);
     }
+#endif // !WITHOUT_TESTS
 
     config_reset();
     config_load();                 /* image-viewer.ini next to the exe, if present */
@@ -131,7 +140,7 @@ int main(void)
     /* The title bar names the file the viewer opened with; with no file it
        shows the message the empty media area carries. */
     Window* win = window_create(opt.initial_file ? path_basename(opt.initial_file)
-                                               : NO_MEDIA_MESSAGE);
+                                                 : NO_MEDIA_MESSAGE);
     if (!win) {
         show_messagebox("Image viewer could not open its window.\n\n%s",
                         util_last_error());
@@ -173,7 +182,8 @@ int main(void)
 
     /* Written only when something actually changed. */
     config_save();
-    shutdown_all(win);
+    window_destroy(win);   /* bar, pipeline, order and pad go with it */
+    shutdown_all();
     cli_free(&opt);
     return 0;
 }

@@ -118,6 +118,12 @@ void        show_messagebox(const char* fmt, ...);
     Returns true when output has somewhere to go. */
 bool        util_attach_console(void);
 
+/* DPI-aware pixel sizing helper: logical (96dpi) value -> device pixels. */
+int dpi_scale(int logical_px, UINT dpi);
+
+
+#ifndef WITHOUT_TESTS
+
 /* --------------------------------------------------------------------------
    Performance tracing.
    perf_trace(...) appends one line to image-viewer-perf.log (next to the exe)
@@ -171,7 +177,12 @@ bool  debug_dump_leaks(void);
 #define debug_dump_leaks()     true
 #endif
 
-/* DPI-aware pixel sizing helper: logical (96dpi) value -> device pixels. */
-int dpi_scale(int logical_px, UINT dpi);
+#else // !WITHOUT_TESTS
+
+#define perf_trace(...)          (void)0
+#define perf_span(name)          (void)0
+#define perf_span_end(name, ...) (void)0
+
+#endif // WITHOUT_TESTS
 
 #endif

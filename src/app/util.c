@@ -513,6 +513,53 @@ int dpi_scale(int logical_px, UINT dpi)
     return (int)((long long)logical_px * dpi / 96);
 }
 
+/* Releases the last-error string owned by the *calling* thread. Every thread
+   that sets an error - main, the image loader, the view-order loader - must
+   call this before it exits; a thread that never sets one may skip it. */
+void util_thread_shutdown(void)
+{
+    free(g_last_error);
+    g_last_error = NULL;
+}
+
+
+
+/* ------------------------------------------------------------- message dialogs */
+
+/* Modal dialog for a GUI failure. The message is formatted printf-style, widened
+   and released inside the call. */
+void show_messagebox(const char* fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    char* msg = heap_format_v(fmt, ap);
+    va_end(ap);
+
+    wchar_t* wide = wide_from_utf8(msg ? msg : "");
+    MessageBoxW(NULL, wide ? wide : L"", L"Image viewer", MB_OK | MB_ICONERROR);
+    free(wide);
+    free(msg);
+}
+
+/* ------------------------------------------------------- the harness's console */
+
+/* The viewer is a GUI-subsystem process: it owns no console. Its standard handles
+   are inherited from whoever started it. If none were inherited, the parent
+   process's console is attached. Returns true when output has somewhere to go. */
+bool util_attach_console(void)
+{
+    if (GetStdHandle(STD_OUTPUT_HANDLE) != NULL) return true;   /* already usable */
+
+    if (!AttachConsole(ATTACH_PARENT_PROCESS)) return false;
+
+    /* Rebind stdout/stderr to the console device. */
+    freopen("CON", "w", stdout);
+    freopen("CON", "w", stderr);
+    return true;
+}
+
+
+#ifndef WITHOUT_TESTS
 /* ------------------------------------------------------- performance tracing */
 
 /* Enabled by --perf-log in main(). The log is opened by the first trace and
@@ -659,40 +706,6 @@ void perf_trace_close(void)
     ReleaseSRWLockExclusive(&g_perf_lock);
 }
 
-/* ------------------------------------------------------------- message dialogs */
-
-/* Modal dialog for a GUI failure. The message is formatted printf-style, widened
-   and released inside the call. */
-void show_messagebox(const char* fmt, ...)
-{
-    va_list ap;
-    va_start(ap, fmt);
-    char* msg = heap_format_v(fmt, ap);
-    va_end(ap);
-
-    wchar_t* wide = wide_from_utf8(msg ? msg : "");
-    MessageBoxW(NULL, wide ? wide : L"", L"Image viewer", MB_OK | MB_ICONERROR);
-    free(wide);
-    free(msg);
-}
-
-/* ------------------------------------------------------- the harness's console */
-
-/* The viewer is a GUI-subsystem process: it owns no console. Its standard handles
-   are inherited from whoever started it. If none were inherited, the parent
-   process's console is attached. Returns true when output has somewhere to go. */
-bool util_attach_console(void)
-{
-    if (GetStdHandle(STD_OUTPUT_HANDLE) != NULL) return true;   /* already usable */
-
-    if (!AttachConsole(ATTACH_PARENT_PROCESS)) return false;
-
-    /* Rebind stdout/stderr to the console device. */
-    freopen("CON", "w", stdout);
-    freopen("CON", "w", stderr);
-    return true;
-}
-
 /* ------------------------------------------------------------ debug helpers */
 
 /* Installed before the self-test runs: CRT errors go to stderr, and in a debug
@@ -724,12 +737,4 @@ bool debug_dump_leaks(void)
     return !_CrtDumpMemoryLeaks();
 }
 #endif
-
-/* Releases the last-error string owned by the *calling* thread. Every thread
-   that sets an error - main, the image loader, the view-order loader - must
-   call this before it exits; a thread that never sets one may skip it. */
-void util_thread_shutdown(void)
-{
-    free(g_last_error);
-    g_last_error = NULL;
-}
+#endif // !WITHOUT_TESTS

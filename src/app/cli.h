@@ -26,12 +26,14 @@ typedef struct CliOptions {
     char* initial_file;     /* [0..1] [owned] the file to open                          */
     char* vo_seed_file;     /* [0..1] [owned] --vo-seed= / --vo-seed-and-delete= operand */
     bool  vo_seed_delete;   /* the seed file is deleted after being read                */
+#ifndef WITHOUT_TESTS
     bool  selftest;         /* run the harness instead of the GUI                       */
     bool  list;             /* print the registered tests and exit                      */
     int   phase;            /* -1 = every phase                                         */
     char* only;             /* [0..1] [owned] --only <ID>                               */
     bool  verbose;          /* print PASS lines; implied by --only/--phase              */
     bool  perf_log;         /* perf_trace() lines go to a log file next to the exe      */
+#endif // !WITHOUT_TESTS
 } CliOptions;
 
 /* false when an argument is malformed; the reason is printed unless `quiet`
