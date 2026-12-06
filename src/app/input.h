@@ -67,7 +67,7 @@ typedef enum Command {
     CMD_COPY_REFERENCE,        /* that path quoted, plus the position inside
                                   the file: frame, line or selection          */
     CMD_MOVE_TO_TRASH,         /* the unit on screen into the Recycle Bin,
-                                   after a confirmation                        */
+                                  after a confirmation                        */
     CMD_CLOSE_APP,             /* quit the viewer */
 
     CMD_COUNT
@@ -130,10 +130,10 @@ void input_handle_mouse_up(Window* win, int x, int y);
    separator, the window's arrow everywhere else. */
 HCURSOR input_cursor_at(Window* win, int x, int y);
 void input_handle_double_click(Window* win, int x, int y);
-void input_handle_right_click(Window* win, int x, int y);   /* the menu, unless it is bound  */
+void input_handle_right_click(Window* win, int x, int y);          /* the menu, unless it is bound  */
 void input_handle_middle_click(Window* win, int x, int y);
-void input_handle_x_button(Window* win, int x, int y, int button);  /* XBUTTON1 / XBUTTON2   */
-void input_handle_capture_lost(Window* win);  /* WM_CAPTURECHANGED: end the drag      */
+void input_handle_x_button(Window* win, int x, int y, int button); /* XBUTTON1 / XBUTTON2   */
+void input_handle_capture_lost(Window* win);                       /* WM_CAPTURECHANGED: end the drag      */
 
 void input_execute_command(Window* win, Command cmd);
 
@@ -143,8 +143,8 @@ void input_execute_command(Window* win, Command cmd);
 void test_input_pump(Window* win);
 void test_ui_send_key(Window* win, int vk);
 void test_ui_send_key_combo(Window* win, int vk, int mods);  /* KEY_MOD_CTRL | KEY_MOD_SHIFT | KEY_MOD_ALT */
-bool test_ui_click_button(Window* win, HWND hwnd);  /* false when the control is gone, hidden or disabled */
-bool test_ui_control_is_shown(HWND hwnd);      /* WS_VISIBLE bit of a control */
+bool test_ui_click_button(Window* win, HWND hwnd);           /* false when the control is gone, hidden or disabled */
+bool test_ui_control_is_shown(HWND hwnd);                    /* WS_VISIBLE bit of a control */
 void test_ui_mouse_move(Window* win, int x, int y);
 void test_ui_mouse_wheel(Window* win, int x, int y, int delta);
 void test_ui_mouse_click(Window* win, int x, int y);          /* press+release, no movement */

@@ -29,14 +29,14 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
    The members belong to the thread that owns the parent window: the pane
    window and everything hanging off it lives and dies there. */
 typedef struct TextView {
-    HWND        _hwnd;      /* [0..1] [owned] the pane window; NULL while the pane is hidden */
+    HWND        _hwnd;         /* [0..1] [owned] the pane window; NULL while the pane is hidden */
     Window*     _owner_window; /* [1..1] [const] the window the pane is a child of */
-    WNDPROC     _base_proc; /* [0..1] [valid_if(_hwnd)] Scintilla's own window procedure,
-                               saved when the pane window is created          */
-    SciFnDirect _fn;        /* [0..1] [valid_if(_hwnd)] Scintilla's direct call for this pane */
-    sptr_t      _ptr;       /* [0..1] [valid_if(_fn)] the pointer that direct call needs */
-    bool        _has_text;  /* [valid_if(_hwnd)] the pane holds a document     */
-    bool        _visible;   /* [valid_if(_hwnd)] the pane window is shown      */
+    WNDPROC     _base_proc;    /* [0..1] [valid_if(_hwnd)] Scintilla's own window procedure,
+                                  saved when the pane window is created          */
+    SciFnDirect _fn;           /* [0..1] [valid_if(_hwnd)] Scintilla's direct call for this pane */
+    sptr_t      _ptr;          /* [0..1] [valid_if(_fn)] the pointer that direct call needs */
+    bool        _has_text;     /* [valid_if(_hwnd)] the pane holds a document     */
+    bool        _visible;      /* [valid_if(_hwnd)] the pane window is shown      */
 } TextView;
 
 /* Initialize `tv` as a pane whose parent is `owner_window`, opening its window

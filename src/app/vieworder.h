@@ -93,7 +93,7 @@ bool vo_name_matches(const char* name);
 int vo_append(ViewOrder* order, const char* path);             // [lock]
 
 int         vo_count(ViewOrder* order);                        // [lock]
-bool        vo_is_resolved(ViewOrder* order, int index);  // [lock]  entry live, file seen
+bool        vo_is_resolved(ViewOrder* order, int index);       // [lock]  entry live, file seen
 void        vo_freeze(ViewOrder* order);                       // [lock] close the order
 
 /* Empty the list so a walk can fill it in. */
@@ -117,7 +117,7 @@ bool vo_start(ViewOrder* order, const char* initial_path, HWND foreground_window
 /* Release the list, the cursor and the walk: the order is empty again. */
 void vo_shutdown(ViewOrder* order);                            // [lock]
 
-int         vo_index(ViewOrder* order);                   // [lock]
+int         vo_index(ViewOrder* order);                        // [lock]
 const char* vo_current_path(ViewOrder* order);                 // [lock]
 const char* vo_path_at(ViewOrder* order, int index);           // [lock] NULL outside the list
 int         vo_find(ViewOrder* order, const char* path);       // [lock] -1 when absent

@@ -73,7 +73,7 @@ typedef struct MediaStage {
 typedef struct LoaderThread {
     SRWLOCK          _lock;                            /* guards the state, the flags and the stages */
     struct Media*    _media;                           /* [1..1] [const] the item this thread decodes */
-    Window*          _owner_window;                /* [1..1] [const] the window the nudges go to  */
+    Window*          _owner_window;                    /* [1..1] [const] the window the nudges go to  */
     char*            _path;                            /* [1..1] [const] [owned] the one file this loader decodes */
     struct LoaderWorker* _worker;                      /* [0..1] [valid_if(_thread_is_up)] the
                                                       worker running this loader: handed back to

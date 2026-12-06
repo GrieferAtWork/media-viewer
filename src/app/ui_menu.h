@@ -55,7 +55,7 @@ void ui_menu_draw_item(UIMenu* menu, const DRAWITEMSTRUCT* dis);
 #ifndef WITHOUT_TESTS
 /* Inspecting the menu without showing it. */
 int         test_ui_menu_item_count(UIMenu* menu);
-const char* test_ui_menu_item_text(UIMenu* menu, int index);  /* the entry's label, owned here */
+const char* test_ui_menu_item_text(UIMenu* menu, int index);    /* the entry's label, owned here */
 Command     test_ui_menu_item_command(UIMenu* menu, int index); /* the entry's command, or CMD_NONE */
 bool        test_ui_menu_item_enabled(UIMenu* menu, int index); /* false for a greyed entry        */
 

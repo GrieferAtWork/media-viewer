@@ -56,10 +56,10 @@ typedef struct UIBarControl {
 /* A control bar instance. Its controls live as long as the window they belong to. */
 typedef struct UIBar {
     UIBarControl _controls[SLOT_COUNT];  /* one entry per band slot */
-    HANDLE    _theme;                  /* [0..1] [owned] the "Button" theme class of the window */
-    Window*   _owner_window;           /* [1..1] [const] the window the band sits in */
-    WNDPROC   _stock_button_proc;      /* [0..1] the window proc the bar's buttons subclass */
-    WNDPROC   _stock_slider_proc;      /* [0..1] the window proc the bar's track bars subclass */
+    HANDLE    _theme;                    /* [0..1] [owned] the "Button" theme class of the window */
+    Window*   _owner_window;             /* [1..1] [const] the window the band sits in */
+    WNDPROC   _stock_button_proc;        /* [0..1] the window proc the bar's buttons subclass */
+    WNDPROC   _stock_slider_proc;        /* [0..1] the window proc the bar's track bars subclass */
     bool      _master_visible;         /* the switch fullscreen flips; the config rule is separate */
     bool      _media_has_audio;        /* the media on screen carries an audio track */
     bool      _volume_muted;           /* mute override over the volume level */
@@ -81,7 +81,7 @@ bool  ui_bar_master_visible(UIBar* bar);  /* the switch alone, without the confi
 /* Effective visibility: master switch AND config rule AND media kind. */
 bool  ui_bar_is_visible(UIBar* bar);
 
-int ui_bar_height(UIBar* bar);                 /* device px of the band; 0 when hidden */
+int ui_bar_height(UIBar* bar);                       /* device px of the band; 0 when hidden */
 int ui_bar_band_height(UIBar* bar, int client_h);    /* same, clamped to fit the client area */
 int ui_bar_band_top(UIBar* bar, int client_h);       /* y where the band starts; -1 if none  */
 
@@ -119,7 +119,7 @@ int  ui_bar_toggle_mute(UIBar* bar);                     /* the effective volume
 
 int  ui_bar_effective_volume(UIBar* bar);          /* 0 while muted, the level otherwise */
 
-HWND  ui_bar_control(UIBar* bar, BarSlot slot);   /* the control of a band slot, or NULL */
+HWND  ui_bar_control(UIBar* bar, BarSlot slot);            /* the control of a band slot, or NULL */
 Command ui_bar_command_for_id(UIBar* bar, int control_id); /* command of a bar control id    */
 
 /* WM_DRAWITEM for one of the bar's buttons. */

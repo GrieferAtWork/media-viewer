@@ -33,7 +33,7 @@ struct Window {
     Render          _pipeline;             /* [owned] the off-screen composite blitted to the client area */
     TouchpadMotion  _gesture_session;      /* [owned] the pad whose reports this window receives */
     ViewOrder       _media_order;          /* [owned] the order Prev/Next walks */
-    ChangeWatchManager _watch_manager;      /* [owned] one watch per directory holding a file on display */
+    ChangeWatchManager _watch_manager;     /* [owned] one watch per directory holding a file on display */
 
     bool            _fullscreen;           /* the client area covers the whole monitor */
     bool            _leave_tracking_armed; /* a WM_MOUSELEAVE request is outstanding */

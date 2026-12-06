@@ -65,11 +65,11 @@ void expect_region_is(const Frame* f, int x0, int y0, int x1, int y1,
 /* Negative probe: assertions made inside a probe are expected to fail; the
    harness must catch them without failing the enclosing test. */
 void test_probe_begin(void);
-int  test_probe_end(void);   /* failures caught inside the probe */
+int  test_probe_end(void);              /* failures caught inside the probe */
 
 const char* test_current_id(void);      /* id of the test being run */
 long long   test_elapsed_ms(void);      /* ms spent so far in that test */
-bool        test_budget_tripped(void);   /* current test over TEST_BUDGET_MS? */
+bool        test_budget_tripped(void);  /* current test over TEST_BUDGET_MS? */
 bool        test_budget_would_trip(long long ms);
 int         test_failure_count(void);
 

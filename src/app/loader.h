@@ -53,7 +53,7 @@ typedef struct LoaderInfo {
 
 typedef struct FrameInfo {
     int index;              /* 0-based position of the delivered frame        */
-    int delay_ms;          /* how long this frame stays on screen            */
+    int delay_ms;           /* how long this frame stays on screen            */
 } FrameInfo;
 
 /* A frame that never advances: media whose frames all carry this delay has no
