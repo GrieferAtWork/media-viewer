@@ -885,12 +885,12 @@ static void t4_28_a_cancelled_header_read_cancels_the_open(void)
 {
     config_reset();
 
-    /* The predicate fires on its second consultation: open checks it once
-       before touching the file, so the stop lands inside libjpeg's own header
-       read, which is where the refill happens. */
+    /* The predicate fires on its third consultation: open checks it twice
+       before the stream is created, so the stop lands inside libjpeg's own
+       header read, which is where the refill happens. */
     CancelCounter cc;
     cc.calls = 0;
-    cc.limit = 2;
+    cc.limit = 3;
 
     util_set_error("");
     LoaderCtx* ctx = NULL;
@@ -903,7 +903,7 @@ static void t4_28_a_cancelled_header_read_cancels_the_open(void)
     expect(st == LOAD_CANCELLED, "a header read stopped by the predicate returned %d",
            (int)st);
     expect(ctx == NULL, "a cancelled open handed out a context");
-    expect(cc.calls >= 2, "the header read never consulted the predicate (%d calls)",
+    expect(cc.calls >= 3, "the header read never consulted the predicate (%d calls)",
            cc.calls);
 
     const char* err = util_last_error();

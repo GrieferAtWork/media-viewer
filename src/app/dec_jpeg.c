@@ -34,7 +34,6 @@
    embeds a jpeg_error_mgr whose error_exit longjmps into the context's own
    jmp_buf: a longjmp target the library never sees would be a wild jump.
     emit_message is replaced, so warnings never reach stderr.
-   emit_message is replaced, so warnings never reach stderr.
 
    An APP1 marker holding an EXIF block is kept while the header is read. If
    that block announces an embedded JPEG (Compression 6 with strip offsets and
@@ -231,7 +230,10 @@ static int jpeg_stream_start(JpegCtx* c)
     jpeg_save_markers(&c->jpeg, JPEG_APP0 + 1, 65535);
 
     if (jpeg_read_header(&c->jpeg, TRUE) != JPEG_HEADER_OK) {
-        error_set(&c->message, "the JPEG header is not readable");
+        /* A header abandoned by the cancel predicate is not a bad file, so it
+           gets no error text: the caller reports the cancellation. */
+        if (!c->cancelled)
+            error_set(&c->message, "the JPEG header is not readable");
         return 0;
     }
 
@@ -663,6 +665,10 @@ LoadStatus dec_jpeg_open(const char* path, const MediaProbe* probe,
     }
 
     if (!jpeg_stream_start(c)) {
+        if (c->cancelled) {
+            jpeg_release(c);
+            return LOAD_CANCELLED;
+        }
         util_set_error("libjpeg could not read the header of \"%s\": %s",
                        path, c->message ? c->message : "unknown error");
         jpeg_release(c);
