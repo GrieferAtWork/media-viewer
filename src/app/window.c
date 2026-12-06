@@ -496,7 +496,8 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_SETCURSOR:
             /* LOWORD(lp) is the hit-test code: over the client area the pointer
                is the resize cursor of the split axis when it sits on the
-               separator, the window's own arrow everywhere else. */
+               separator, the four-way pan arrow while a media drag is held
+               down, the window's own arrow everywhere else. */
             if (LOWORD(lp) == HTCLIENT) {
                 POINT p;
                 if (GetCursorPos(&p)) {
@@ -530,11 +531,15 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                media, and a release outside the window still ends the drag. */
             input_handle_mouse_down(w, coord_x(lp), coord_y(lp));
             SetCapture(hwnd);
+            /* WM_SETCURSOR is never sent while the mouse is captured, so the
+               pointer shape of the drag is installed here. */
+            SetCursor(input_cursor_at(w, coord_x(lp), coord_y(lp)));
             return 0;
 
         case WM_LBUTTONUP:
             input_handle_mouse_up(w, coord_x(lp), coord_y(lp));
             if (GetCapture() == hwnd) ReleaseCapture();
+            SetCursor(input_cursor_at(w, coord_x(lp), coord_y(lp)));
             return 0;
 
         case WM_LBUTTONDBLCLK:

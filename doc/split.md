@@ -152,7 +152,9 @@ which clamps the pointer to the span and writes `(double)at / span` into the
 `split_separator_cursor(render_split())` returns `IDC_SIZEWE` for the horizontal layouts and
 `IDC_SIZENS` for the vertical ones; `input_cursor_at()` uses it for
 `WM_SETCURSOR`, so the pointer over the boundary shows the resize cursor of the
-split axis and the arrow everywhere else.
+split axis and the arrow everywhere else. While a separator drag is held,
+`input_cursor_at()` answers the resize cursor for every point; a held press
+anywhere else in the media area answers `IDC_SIZEALL`, the four-way pan arrow.
 
 ## The description
 

@@ -602,6 +602,17 @@ static void t11_26_the_separator_shows_the_resize_cursor(Window* win)
     expect(input_cursor_at(win, w / 2, tb) == LoadCursor(NULL, IDC_SIZENS),
            "the pointer on a top-bottom separator is not the vertical resize cursor");
 
+    /* A grabbed separator keeps the resize shape for the whole drag, wherever
+       the pointer goes while it is held. */
+    config_set("split-layout", "left-right");
+    test_ui_mouse_down(win, b, bottom / 2);
+    expect(test_input_separator_drag(), "the press did not grab the separator");
+    expect(input_cursor_at(win, b + 200, bottom / 2) == LoadCursor(NULL, IDC_SIZEWE),
+           "a separator drag does not keep the resize cursor off the boundary");
+    test_ui_mouse_up(win, b, bottom / 2);
+    expect(input_cursor_at(win, b + 200, bottom / 2) == LoadCursor(NULL, IDC_ARROW),
+           "the release left the resize cursor in place");
+
     /* The window procedure answers WM_SETCURSOR with the same shape. */
     HWND hwnd = window_handle(win);
     POINT p;

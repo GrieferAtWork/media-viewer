@@ -996,6 +996,39 @@ static void t6_44_default_zoom_per_class(Window* win)
            "a text item defaults to %d", (int)config_default_zoom(KIND_TEXT, 1));
 }
 
+/* ------------------- T6.45 a media drag carries the four-way pan pointer */
+
+static void t6_45_a_drag_shows_the_pan_cursor(Window* win)
+{
+    Frame* f = test_scene(win, "media100x50.ppm", 640, 480);
+
+    HCURSOR arrow = LoadCursor(NULL, IDC_ARROW);
+    HCURSOR pan   = LoadCursor(NULL, IDC_SIZEALL);
+
+    RECT cl;
+    GetClientRect(window_handle(win), &cl);
+    int x = cl.right / 2, y = cl.bottom / 2;
+
+    expect(input_cursor_at(win, x, y) == arrow, "the pointer over the media is not the arrow");
+
+    test_ui_mouse_down(win, x, y);
+    expect(input_cursor_at(win, x, y) == pan, "a press on the media does not show the four-way arrow");
+    test_ui_mouse_move(win, x + 30, y);
+    expect(input_cursor_at(win, x + 30, y) == pan, "the pointer lost the pan arrow once the drag began");
+
+    /* WM_SETCURSOR is never delivered while the mouse is captured, so the press
+       itself installs the pointer shape. */
+    SetCursor(input_cursor_at(win, x, y));
+    POINT p;
+    if (GetCursorPos(&p)) expect(GetCursor() == pan, "the held drag left the pointer as something else");
+
+    test_ui_mouse_up(win, x + 30, y);
+    expect(input_cursor_at(win, x + 30, y) == arrow, "the pointer kept the pan arrow after the release");
+    expect(GetCapture() == NULL, "the release left mouse capture in place");
+
+    test_close_scene(win, f);
+}
+
 const Test phase6_tests[] = {
     INTEGRATION_TEST("T6.1", "fit vs fill zoom are exact rationals", t6_1_fit_vs_fill),
     INTEGRATION_TEST("T6.2", "100% zoom displays the media pixel for pixel", t6_2_zoom_100),
@@ -1022,5 +1055,6 @@ const Test phase6_tests[] = {
     INTEGRATION_TEST("T6.34", "a zoom factor is applied exactly, not as a step", t6_34_zoom_ratio),
     INTEGRATION_TEST("T6.40", "auto-fit shows the whole media without upscaling", t6_40_auto_fit),
     INTEGRATION_TEST("T6.44", "the default zoom is the one of the media's class", t6_44_default_zoom_per_class),
+    INTEGRATION_TEST("T6.45", "a media drag shows the four-way pan cursor", t6_45_a_drag_shows_the_pan_cursor),
     TEST_TABLE_END,
 };

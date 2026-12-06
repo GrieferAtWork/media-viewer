@@ -292,6 +292,12 @@ clamped to the pane's edge — and is ignored while two fingers are on the touch
 `WM_RBUTTONDOWN`/`WM_RBUTTONDBLCLK` run the right-click gesture, which opens the menu only
 when no command is bound to it.
 
+`WM_SETCURSOR` over the client area sets the pointer to `input_cursor_at(win, x, y)`: the
+resize cursor of the split axis on the separator, `IDC_SIZEALL` (the four-way pan arrow)
+while a left press on the media is held, the window's arrow everywhere else. `WM_LBUTTONDOWN`
+and `WM_LBUTTONUP` call `SetCursor()` with the same function: `WM_SETCURSOR` is not sent while
+the mouse is captured, so the press is the only message that can install the drag pointer.
+
 A menu is an object: `ui_menu_init(menu, owner_window)` fills it, `ui_menu_fini(menu)`
 releases the popup and the font, and every call works on that instance, so several menus
 can live in one process. `window.c` keeps one instance per window; `window_menu(win)` is

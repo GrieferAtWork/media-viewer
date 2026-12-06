@@ -333,10 +333,15 @@ void input_handle_mouse_wheel(Window* win, int x, int y, int delta)
 }
 
 /* The pointer shape of a client-area point: the resize cursor of the split axis
-   over the separator, the window's arrow everywhere else. */
+   over the separator, the four-way pan arrow while a media drag is held down,
+   the window's arrow everywhere else. */
 HCURSOR input_cursor_at(Window* win, int x, int y)
 {
-    if (split_separator_grab(render_split(window_render(win)), x, y)) return split_separator_cursor(render_split(window_render(win)));
+    MediaSplit* split = render_split(window_render(win));
+
+    if (g_separator_down)                     return split_separator_cursor(split);
+    if (g_button_down)                        return LoadCursor(NULL, IDC_SIZEALL);
+    if (split_separator_grab(split, x, y))    return split_separator_cursor(split);
     return LoadCursor(NULL, IDC_ARROW);
 }
 

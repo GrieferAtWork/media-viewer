@@ -133,7 +133,8 @@ void input_handle_mouse_down(Window* win, int x, int y);
 void input_handle_mouse_up(Window* win, int x, int y);
 
 /* The cursor a client-area point shows: the resize cursor on the split-screen
-   separator, the window's arrow everywhere else. */
+   separator, the four-way pan arrow while a media drag is held down, the
+   window's arrow everywhere else. */
 HCURSOR input_cursor_at(Window* win, int x, int y);
 void input_handle_double_click(Window* win, int x, int y);
 void input_handle_right_click(Window* win, int x, int y);          /* the menu, unless it is bound  */
