@@ -5,12 +5,14 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <emmintrin.h>     /* SSE2: baseline on every x86-64 target */
 
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-   A decoded still image is one heap buffer of RGBA pixels, sized from the media.
-   The counters track the pixel buffers an Image owns.
+   A decoded still image is one heap buffer of BGRA pixels, sized from the
+   media - the layout GDI reads a 32-bit DIB with, so compositing needs no
+   channel shuffle. The counters track the pixel buffers an Image owns.
    -------------------------------------------------------------------------- */
 
 static volatile long long g_live_buffers = 0;
@@ -34,18 +36,20 @@ void image_init(Image* im)
 {
     if (!im) return;
     im->w = im->h = 0;
-    im->rgba = NULL;
+    im->bgra = NULL;
+    im->has_alpha = false;
 }
 
 void image_free(Image* im)
 {
     if (!im) return;
-    if (im->rgba) {
+    if (im->bgra) {
         account_release(im->w, im->h);
-        free(im->rgba);
+        free(im->bgra);
     }
-    im->rgba = NULL;
+    im->bgra = NULL;
     im->w = im->h = 0;
+    im->has_alpha = false;
 }
 
 long long image_live_buffers(void) { return g_live_buffers; }
@@ -53,7 +57,7 @@ size_t    image_live_bytes(void)   { return g_live_bytes; }
 
 bool image_is_valid(const Image* im)
 {
-    return im && im->w > 0 && im->h > 0 && im->rgba != NULL;
+    return im && im->w > 0 && im->h > 0 && im->bgra != NULL;
 }
 
 size_t image_byte_count(const Image* im)
@@ -62,12 +66,42 @@ size_t image_byte_count(const Image* im)
     return (size_t)im->w * (size_t)im->h * 4;
 }
 
-bool image_set(Image* im, int w, int h, unsigned char* rgba)
+/* Bytes 0 and 2 of every pixel trade places; green and alpha stay put. */
+void pixels_to_bgra(unsigned char* px, size_t count)
 {
-    if (!im) { free(rgba); return false; }
+    if (!px || count == 0) return;
 
-    if (w <= 0 || h <= 0 || !rgba) {
-        free(rgba);
+    const __m128i swap = _mm_set1_epi32(0x00FF00FF);   /* the two bytes to trade */
+    const __m128i rest = _mm_set1_epi32(0xFF00FF00);   /* green and alpha         */
+
+    size_t i = 0;
+    for (; i + 4 <= count; i += 4) {
+        __m128i p = _mm_loadu_si128((const __m128i*)(px + i * 4));
+        __m128i traded = _mm_or_si128(_mm_slli_epi32(_mm_and_si128(p, swap), 16),
+                                      _mm_srli_epi32(_mm_and_si128(p, swap), 16));
+        _mm_storeu_si128((__m128i*)(px + i * 4), _mm_or_si128(_mm_and_si128(p, rest), traded));
+    }
+
+    for (; i < count; ++i) {
+        unsigned char t = px[i * 4];
+        px[i * 4]     = px[i * 4 + 2];
+        px[i * 4 + 2] = t;
+    }
+}
+
+static bool any_alpha(const unsigned char* px, size_t count)
+{
+    for (size_t i = 3; i < count * 4; i += 4)
+        if (px[i] < 255) return true;
+    return false;
+}
+
+bool image_set(Image* im, int w, int h, unsigned char* bgra)
+{
+    if (!im) { free(bgra); return false; }
+
+    if (w <= 0 || h <= 0 || !bgra) {
+        free(bgra);
         image_free(im);
         util_set_error("decoder produced an image of %dx%d", w, h);
         return false;
@@ -76,7 +110,8 @@ bool image_set(Image* im, int w, int h, unsigned char* rgba)
     image_free(im);
     im->w = w;
     im->h = h;
-    im->rgba = rgba;
+    im->bgra = bgra;
+    im->has_alpha = any_alpha(bgra, (size_t)w * (size_t)h);
     account_hold(w, h);
     return true;
 }
@@ -108,7 +143,8 @@ bool image_copy(Image* dst, const Image* src)
         return false;
     }
     if (!image_reuse(dst, src->w, src->h)) return false;
-    memcpy(dst->rgba, src->rgba, image_byte_count(src));
+    memcpy(dst->bgra, src->bgra, image_byte_count(src));
+    dst->has_alpha = src->has_alpha;
     return true;
 }
 
@@ -117,9 +153,9 @@ bool image_px(const Image* im, int x, int y, int* r, int* g, int* b, int* a)
     if (!image_is_valid(im) || x < 0 || y < 0 || x >= im->w || y >= im->h) return false;
 
     size_t i = ((size_t)y * (size_t)im->w + (size_t)x) * 4;
-    if (r) *r = im->rgba[i + 0];
-    if (g) *g = im->rgba[i + 1];
-    if (b) *b = im->rgba[i + 2];
-    if (a) *a = im->rgba[i + 3];
+    if (r) *r = im->bgra[i + 2];
+    if (g) *g = im->bgra[i + 1];
+    if (b) *b = im->bgra[i + 0];
+    if (a) *a = im->bgra[i + 3];
     return true;
 }

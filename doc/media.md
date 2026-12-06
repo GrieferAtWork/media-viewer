@@ -3,14 +3,14 @@
 One media item at a time: its decoded pixels, or the reason it has none. The
 decode runs on the loader thread (`doc/loaderthread.md`); this module holds what
 the screen currently shows and applies whatever the loader hands back. What this
-module fixes is the shape of the result: full-resolution RGBA on the heap, or a
+module fixes is the shape of the result: full-resolution BGRA on the heap, or a
 technical error string that the composite renders where the media would have
 been.
 
 ## State
 
 ```c
-Image     g_item;      /* w, h and the RGBA buffer - nothing else */
+Image     g_item;      /* w, h, the BGRA buffer and its alpha flag */
 char*     g_error;     /* why the item has no pixels: an error_set() slot */
 char*     g_path;      MediaFormat g_format;   MediaKind g_kind;
 const Loader* g_loader;/* the handler that served this item - NULL if none    */

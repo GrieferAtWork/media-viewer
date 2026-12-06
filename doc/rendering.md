@@ -108,7 +108,7 @@ not run for a nearest downsample, an upscale, or a media that is not resized.
 the cells sampled, `render_refine_aborts()` the passes stopped by pending input;
 none of them is part of `render_blit_count()`.
 
-`frame_capture()` copies the **visible** buffer as RGBA (DIBs are opaque, so alpha
+`frame_capture()` copies the **visible** buffer as BGRA (DIBs are opaque, so alpha
 is 255). It reflects exactly what the BitBlt delivers, and works even though the
 self-test never shows the window. GDI child controls are drawn by Windows, not by
 the composite, so they are asserted through their `HWND`s.

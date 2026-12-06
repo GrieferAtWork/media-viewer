@@ -52,8 +52,8 @@ static void expect_golden_pixels(const char* fixture, unsigned int seed,
     expect(image_byte_count(im) == (size_t)w * (size_t)h * 4,
            "a %dx%d decode carries %zu bytes, not %d", w, h, image_byte_count(im),
            w * h * 4);
-    expect(im->rgba != NULL, "the decoded image has no pixel buffer");
-    if (!im->rgba) return;
+    expect(im->bgra != NULL, "the decoded image has no pixel buffer");
+    if (!im->bgra) return;
 
     for (int i = 0; i < 20; ++i) {
         int x = kProbe[i][0] * (w - 1) / 7;

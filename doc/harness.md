@@ -53,10 +53,10 @@ composites and blits, so captures and clicks behave exactly as in normal mode.
 | `src/app/mediatype.c` | header sniff + extension table + config filtering (see `doc/mediatype.md`) |
 | `src/app/loader.h` | the decode interface: `LoadStatus`, entry-point typedefs, `LoaderInfo`, `FrameInfo`, `RasterRequest` (see `doc/loader.md`) |
 | `src/app/loader.c` | handler registry: routing and capabilities (see `doc/loader.md`) |
-| `src/app/image.c` | one decoded still image: heap RGBA + its error string (see `doc/decoders.md`) |
+| `src/app/image.c` | one decoded still image: heap BGRA + its error string (see `doc/decoders.md`) |
 | `src/app/dec_stb.c` | stb decoder for bmp/tga/psd/ppm/pgm |
-| `src/app/dec_png.c` | libpng decoder, always 8-bit RGBA |
-| `src/app/dec_jpeg.c` | libjpeg decoder, always 8-bit RGBA |
+| `src/app/dec_png.c` | libpng decoder, always 8-bit BGRA |
+| `src/app/dec_jpeg.c` | libjpeg decoder, always 8-bit BGRA |
 | `src/app/media.c` | the current media item: load, composite, error view (see `doc/media.md`) |
 | `src/app/transform.c` | zoom/pan state as exact rationals (see `doc/transform.md`) |
 | `src/app/scale.c` | resampling kernels + media background (see `doc/scale.md`) |
@@ -144,7 +144,7 @@ scene. `render_stage()` fills it (control-bar band, media area, status text);
 `ui_invalidate()` is the only redraw entry point (stage + commit + control
 repaint). See `doc/rendering.md`.
 
-`frame_capture()` returns that DIB as RGBA — the exact content the `BitBlt`
+`frame_capture()` returns that DIB as BGRA — the exact content the `BitBlt`
 delivers, since an unshown window is never painted by the system. GDI
 child controls are asserted through their `HWND`s, not pixels.
 `render_composite_count()`, `render_commit_count()`, `render_blit_count()` and

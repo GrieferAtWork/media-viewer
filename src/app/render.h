@@ -17,16 +17,17 @@
     * ui_invalidate() is the only redraw entry point: stage + commit, then the
       refinement pass that finishes a linear downsample row by row (see below).
 
-    `frame_capture()` returns the composited buffer as RGBA. It is the exact
-    content that lands on the window, and it works even when the window has
-    never been shown. Child GDI controls (buttons) are drawn by Windows, not
-    by the composite, so they are asserted through their HWNDs, not pixels.
+    `frame_capture()` copies the composited buffer (BGRA, the DIB layout). It is
+    the exact content that lands on the window, and it works even when the
+    window has never been shown. Child GDI controls (buttons) are drawn by
+    Windows, not by the composite, so they are asserted through their HWNDs, not
+    pixels.
     -------------------------------------------------------------------------- */
 
 typedef struct Frame {
     int          w;
     int          h;
-    unsigned char* rgba;   /* w*h*4, row-major, top row first */
+    unsigned char* bgra;   /* w*h*4, row-major, top row first */
 } Frame;
 
 void render_init(void);

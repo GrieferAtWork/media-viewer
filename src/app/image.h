@@ -9,15 +9,17 @@
 
 /* --------------------------------------------------------------------------
    image.c - one decoded still image: a heap buffer, no caps.
-   Decoders deliver w x h pixels, 4 bytes per pixel in RGBA order; grayscale,
-   palette and deeper-than-8-bit data are expanded by the decoder. The failure
-   message lives with the media item, not here.
+   Decoders deliver w x h pixels, 4 bytes per pixel in BGRA order (the order
+   GDI reads a 32-bit DIB); grayscale, palette and deeper-than-8-bit data are
+   expanded by the decoder. The failure message lives with the media item, not
+   here.
    -------------------------------------------------------------------------- */
 
 typedef struct Image {
     int            w;
     int            h;
-    unsigned char* rgba;                  /* w*h*4 bytes, or NULL */
+    unsigned char* bgra;                  /* w*h*4 bytes, or NULL */
+    bool           has_alpha;             /* some pixel has alpha below 255 */
 } Image;
 
 void   image_init(Image* im);
@@ -31,12 +33,13 @@ size_t image_byte_count(const Image* im);
 long long image_live_buffers(void);
 size_t    image_live_bytes(void);
 
-/* Adopt a decoder's buffer. Takes ownership of rgba; on failure rgba is freed
+/* Adopt a decoder's buffer. Takes ownership of bgra; on failure bgra is freed
    and the image stays empty. There is no channel argument: a decoder that
-   cannot deliver 4 bytes per pixel has to expand it before calling this. */
-bool   image_set(Image* im, int w, int h, unsigned char* rgba);
+   cannot deliver 4 bytes per pixel has to expand it before calling this. The
+   alpha flag is scanned while the buffer is taken over. */
+bool   image_set(Image* im, int w, int h, unsigned char* bgra);
 
-/* Give an empty image a zeroed RGBA buffer of w x h. An image that already has
+/* Give an empty image a zeroed BGRA buffer of w x h. An image that already has
    pixels is resized with image_reuse, which releases the buffer it held. */
 bool   image_alloc(Image* im, int w, int h);
 
@@ -49,5 +52,8 @@ bool   image_reuse(Image* im, int w, int h);
 bool   image_copy(Image* dst, const Image* src);
 
 bool   image_px(const Image* im, int x, int y, int* r, int* g, int* b, int* a);
+
+/* Turn a decoder's RGBA pixels into BGRA in place. */
+void   pixels_to_bgra(unsigned char* px, size_t count);
 
 #endif

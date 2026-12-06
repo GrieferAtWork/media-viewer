@@ -27,8 +27,8 @@
    Counters (composite / commit / blit) make the pipeline observable to the
    self-test suite: "exactly one render pass" is an assertion, not a guess.
 
-   The composited buffer is stored as 32-bit BGRA (native DIB layout); the
-   public Frame type is RGBA.
+   Every buffer pixel is BGRA - the layout GDI reads a 32-bit DIB with - so
+   media and its background meet in one pass without a channel shuffle.
    -------------------------------------------------------------------------- */
 
 static HBITMAP        g_dib   = NULL;
@@ -412,20 +412,14 @@ Frame* frame_capture(void)
     if (!f) return NULL;
     f->w = w;
     f->h = h;
-    f->rgba = (unsigned char*)heap_alloc((size_t)w * h * 4);
-    if (!f->rgba) {
+    f->bgra = (unsigned char*)heap_alloc((size_t)w * h * 4);
+    if (!f->bgra) {
         free(f);
         util_set_error("frame_capture: out of memory for a %dx%d frame", w, h);
         return NULL;
     }
 
-    const unsigned char* src = (const unsigned char*)g_bits;
-    for (size_t i = 0; i < (size_t)w * h; ++i) {
-        f->rgba[i * 4 + 0] = src[i * 4 + 2];   /* R */
-        f->rgba[i * 4 + 1] = src[i * 4 + 1];   /* G */
-        f->rgba[i * 4 + 2] = src[i * 4 + 0];   /* B */
-        f->rgba[i * 4 + 3] = 0xFF;             /* A (DIBs are opaque) */
-    }
+    memcpy(f->bgra, g_bits, (size_t)w * h * 4);
 
     return f;
 }
@@ -433,7 +427,7 @@ Frame* frame_capture(void)
 void frame_free(Frame* f)
 {
     if (!f) return;
-    free(f->rgba);
+    free(f->bgra);
     free(f);
 }
 
@@ -441,9 +435,9 @@ bool frame_px(const Frame* f, int x, int y, int* r, int* g, int* b, int* a)
 {
     if (!f || x < 0 || y < 0 || x >= f->w || y >= f->h) return false;
     size_t i = ((size_t)y * (size_t)f->w + (size_t)x) * 4;
-    if (r) *r = f->rgba[i + 0];
-    if (g) *g = f->rgba[i + 1];
-    if (b) *b = f->rgba[i + 2];
-    if (a) *a = f->rgba[i + 3];
+    if (r) *r = f->bgra[i + 2];
+    if (g) *g = f->bgra[i + 1];
+    if (b) *b = f->bgra[i + 0];
+    if (a) *a = f->bgra[i + 3];
     return true;
 }

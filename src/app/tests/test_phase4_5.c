@@ -163,7 +163,7 @@ static void t4_17_last_call_gives_frame_0_to_the_caller(void)
     Image b; image_init(&b);
     expect(l->first(ctx, &b, 1, &fi, NULL, NULL) == LOAD_OK,
            "the second call failed: %s", util_last_error());
-    expect(a.rgba != b.rgba, "two transfers returned the same buffer");
+    expect(a.bgra != b.bgra, "two transfers returned the same buffer");
     expect_pixels_match(&b, 1, "the re-decoded frame 0");
 
     image_free(&a);
@@ -183,7 +183,7 @@ static void t4_17_last_call_gives_frame_0_to_the_caller(void)
     Image d; image_init(&d);
     expect(png->first(pctx, &d, 1, &fi, NULL, NULL) == LOAD_OK,
            "the PNG's second frame 0 failed: %s", util_last_error());
-    expect(c.rgba != d.rgba, "two PNG transfers returned the same buffer");
+    expect(c.bgra != d.bgra, "two PNG transfers returned the same buffer");
     expect_pixels_match(&c, 7, "the PNG frame 0 after transfer");
     expect_pixels_match(&d, 7, "the PNG frame 0 re-decoded after transfer");
 
@@ -206,10 +206,10 @@ static void t4_17_last_call_gives_frame_0_to_the_caller(void)
     Image g; image_init(&g);
     expect(jpeg->first(jctx, &g, 1, &fi, NULL, NULL) == LOAD_OK,
            "the JPEG's second frame 0 failed: %s", util_last_error());
-    expect(e.rgba != g.rgba, "two JPEG transfers returned the same buffer");
+    expect(e.bgra != g.bgra, "two JPEG transfers returned the same buffer");
     for (int i = 0; i < 32 * 32 * 4; ++i)
-        expect(e.rgba[i] == g.rgba[i], "the re-decoded JPEG differs at byte %d", i);
-    expect(g.rgba[3] == 255, "a JPEG frame carries an alpha of %d", g.rgba[3]);
+        expect(e.bgra[i] == g.bgra[i], "the re-decoded JPEG differs at byte %d", i);
+    expect(g.bgra[3] == 255, "a JPEG frame carries an alpha of %d", g.bgra[3]);
 
     image_free(&e);
     image_free(&g);
@@ -290,7 +290,7 @@ static void t4_18_first_keeps_frame_0_while_the_caller_streams(void)
     Image moved; image_init(&moved);
     expect(l->first(ctx, &moved, 1, &fi, NULL, NULL) == LOAD_OK,
            "first(last_call=true) failed: %s", util_last_error());
-    expect(moved.rgba != copy.rgba, "the retained frame 0 was handed to two callers");
+    expect(moved.bgra != copy.bgra, "the retained frame 0 was handed to two callers");
     expect_pixels_match(&moved, 7, "the retained frame 0 after transfer");
 
     image_free(&copy);
@@ -305,33 +305,33 @@ static void t4_19_handover_moves_or_copies_as_asked(void)
     Image f0; image_init(&f0);
     image_alloc(&f0, 3, 2);
     for (int i = 0; i < 6; ++i) {
-        f0.rgba[i * 4 + 0] = (unsigned char)(i + 1);
-        f0.rgba[i * 4 + 1] = 200;
-        f0.rgba[i * 4 + 2] = 10;
-        f0.rgba[i * 4 + 3] = 255;
+        f0.bgra[i * 4 + 0] = (unsigned char)(i + 1);
+        f0.bgra[i * 4 + 1] = 200;
+        f0.bgra[i * 4 + 2] = 10;
+        f0.bgra[i * 4 + 3] = 255;
     }
-    unsigned char* original = f0.rgba;
+    unsigned char* original = f0.bgra;
 
     Image out; image_init(&out);
 
     expect(loader_hand_over_frame(&out, &f0, true, true), "the last-call hand-over failed");
-    expect(out.rgba == original, "the last call copied instead of moving the buffer");
-    expect(f0.rgba == NULL, "the context kept the buffer it handed away");
+    expect(out.bgra == original, "the last call copied instead of moving the buffer");
+    expect(f0.bgra == NULL, "the context kept the buffer it handed away");
     expect(out.w == 3 && out.h == 2, "the transferred image is %dx%d", out.w, out.h);
     image_free(&out);
 
     image_alloc(&f0, 3, 2);
-    for (int i = 0; i < 6; ++i) f0.rgba[i * 4] = (unsigned char)(i + 100);
-    original = f0.rgba;
+    for (int i = 0; i < 6; ++i) f0.bgra[i * 4] = (unsigned char)(i + 100);
+    original = f0.bgra;
 
     expect(loader_hand_over_frame(&out, &f0, false, true), "the streaming hand-over failed");
-    expect(out.rgba != original, "a streaming caller was given the loader's buffer");
-    expect(f0.rgba == original, "the context lost frame 0 it should keep for looping");
-    expect(memcmp(out.rgba, original, 24) == 0, "the copied frame 0 differs from the stored one");
+    expect(out.bgra != original, "a streaming caller was given the loader's buffer");
+    expect(f0.bgra == original, "the context lost frame 0 it should keep for looping");
+    expect(memcmp(out.bgra, original, 24) == 0, "the copied frame 0 differs from the stored one");
     /* A caller that caches every frame needs nothing from the context. */
     expect(loader_hand_over_frame(&out, &f0, false, false), "the non-streaming hand-over failed");
-    expect(out.rgba == original, "a frame-caching caller got a copy instead of the buffer");
-    expect(f0.rgba == NULL, "the context still holds a frame it transferred");
+    expect(out.bgra == original, "a frame-caching caller got a copy instead of the buffer");
+    expect(f0.bgra == NULL, "the context still holds a frame it transferred");
 
     image_free(&f0);
     image_free(&out);
@@ -339,16 +339,16 @@ static void t4_19_handover_moves_or_copies_as_asked(void)
     /* image_reuse keeps the buffer when the size is unchanged. */
     Image frame; image_init(&frame);
     expect(image_reuse(&frame, 4, 4), "image_reuse could not allocate 4x4");
-    unsigned char* p = frame.rgba;
-    expect(image_reuse(&frame, 4, 4) && frame.rgba == p,
+    unsigned char* p = frame.bgra;
+    expect(image_reuse(&frame, 4, 4) && frame.bgra == p,
            "image_reuse reallocated a buffer of the same size");
-    expect(image_reuse(&frame, 5, 4) && frame.rgba != p,
+    expect(image_reuse(&frame, 5, 4) && frame.bgra != p,
            "image_reuse kept a buffer of the wrong size");
     expect(frame.w == 5 && frame.h == 4, "image_reuse left the size at %dx%d", frame.w, frame.h);
 
     Image dup; image_init(&dup);
     expect(image_copy(&dup, &frame), "image_copy failed");
-    expect(dup.rgba != frame.rgba && memcmp(dup.rgba, frame.rgba, image_byte_count(&frame)) == 0,
+    expect(dup.bgra != frame.bgra && memcmp(dup.bgra, frame.bgra, image_byte_count(&frame)) == 0,
            "image_copy did not copy the pixels");
     image_free(&dup);
     image_free(&frame);
@@ -453,7 +453,7 @@ static bool seq_frame(SeqCtx* c, int index, Image* out)
     if (!image_reuse(out, c->w, c->h)) return false;
     for (int y = 0; y < c->h; ++y) {
         for (int x = 0; x < c->w; ++x) {
-            unsigned char* p = out->rgba + ((size_t)y * (size_t)c->w + (size_t)x) * 4;
+            unsigned char* p = out->bgra + ((size_t)y * (size_t)c->w + (size_t)x) * 4;
             p[0] = (unsigned char)(index * 7 + x);
             p[1] = (unsigned char)(index * 11 + y);
             p[2] = (unsigned char)(index * 13 + 1);
@@ -504,10 +504,10 @@ static LoadStatus seq_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_coo
         if (image_alloc(&thumb, 2, 2)) {
             for (int y = 0; y < 2; ++y) {
                 for (int x = 0; x < 2; ++x) {
-                    unsigned char* p = thumb.rgba + ((size_t)y * 2 + (size_t)x) * 4;
-                    p[0] = (unsigned char)(60 * x + 30);
-                    p[1] = 40;
-                    p[2] = 50;
+                    unsigned char* p = thumb.bgra + ((size_t)y * 2 + (size_t)x) * 4;
+                    p[0] = 50;                            /* B */
+                    p[1] = 40;                            /* G */
+                    p[2] = (unsigned char)(60 * x + 30);  /* R */
                     p[3] = 255;
                 }
             }
@@ -574,10 +574,10 @@ static LoadStatus seq_raster(const LoaderCtx* ctx_, Image* out, const RasterRequ
     unsigned char zoom_value = (unsigned char)(req->zoom * 50.0);
     for (int y = 0; y < req->dst_h; ++y) {
         for (int x = 0; x < req->dst_w; ++x) {
-            unsigned char* p = out->rgba + ((size_t)y * (size_t)req->dst_w + (size_t)x) * 4;
-            p[0] = zoom_value;
-            p[1] = (unsigned char)(c->w + req->sub_x + x);
-            p[2] = (unsigned char)(c->h + req->sub_y + y);
+            unsigned char* p = out->bgra + ((size_t)y * (size_t)req->dst_w + (size_t)x) * 4;
+            p[0] = (unsigned char)(c->h + req->sub_y + y);   /* B */
+            p[1] = (unsigned char)(c->w + req->sub_x + x);   /* G */
+            p[2] = zoom_value;                               /* R */
             p[3] = 255;
         }
     }
@@ -618,7 +618,7 @@ static void t4_21_a_frame_sequence_ends_with_load_end(void)
     expect(g_seq_loader.first(ctx, &img, 0, &fi, NULL, NULL) == LOAD_OK, "first() failed");
     expect(fi.index == 0, "first() reported frame %d", fi.index);
     unsigned char frame0[4 * 3 * 4];
-    memcpy(frame0, img.rgba, sizeof(frame0));
+    memcpy(frame0, img.bgra, sizeof(frame0));
 
     int delivered = 1;   /* first() took frame 0 */
     for (;;) {
@@ -648,7 +648,7 @@ static void t4_21_a_frame_sequence_ends_with_load_end(void)
     expect(g_seq_loader.first(ctx, &img, 0, &fi, NULL, NULL) == LOAD_OK,
            "first() after LOAD_END did not rewind");
     expect(fi.index == 0, "the rewound frame is %d", fi.index);
-    expect(memcmp(img.rgba, frame0, sizeof(frame0)) == 0, "the rewound frame is not frame 0");
+    expect(memcmp(img.bgra, frame0, sizeof(frame0)) == 0, "the rewound frame is not frame 0");
 
     Image target; image_init(&target);
     expect(g_seq_loader.seek(ctx, 2, &target, &fi, NULL, NULL) == LOAD_OK, "seek(2) failed");
@@ -693,7 +693,7 @@ static void sink_adopt(void* cookie, Image* thumb)
     ++g_sink_calls;
     image_free(&g_adopted_thumb);
     g_adopted_thumb = *thumb;          /* the buffer moves into the sink */
-    thumb->rgba = NULL;
+    thumb->bgra = NULL;
     thumb->w = thumb->h = 0;
 }
 

@@ -14,13 +14,13 @@
 #include "mediatype.h"
 
 /* --------------------------------------------------------------------------
-   The PNG decoder: libpng, always delivering 8-bit RGBA.
+   The PNG decoder: libpng, always delivering 8-bit BGRA.
 
    Palette images and grayscale images are expanded to RGB, tRNS becomes a real
    alpha channel, and 16-bit channels are scaled down with rounding
    (png_set_scale_16 rounds with (V*255+32895)>>16). libpng's row size after
    those transforms is exactly 4 bytes per pixel,
-   so the decoded rows land straight in the RGBA buffer: no scratch copy.
+   so the decoded rows land straight in the BGRA buffer: no scratch copy.
 
    Bytes come through a read function wrapping the FILE handle, so each chunk
    read is a unit of work where the cancel predicate is consulted; frames are
@@ -44,6 +44,7 @@ typedef struct PngCtx {
     int           frames;          /* 1 for a still, the acTL count for an APNG */
     int           loops;           /* acTL num_plays: 0 = forever, 1 = once     */
     bool          streaming;
+    bool          alpha;           /* the file carries a real alpha channel     */
 
     CancelCheckFn cancel;          /* the predicate of the call in progress      */
     void*         cancel_cookie;
@@ -162,7 +163,9 @@ static bool png_read_header(PngCtx* c, LoaderInfo* info)
     if (!has_alpha)
         png_set_add_alpha(c->png, 0xFF, PNG_FILLER_AFTER);
 
+    png_set_bgr(c->png);                 /* rows arrive in the buffer's BGRA order */
     png_set_interlace_handling(c->png);
+    c->alpha = has_alpha;
 
     if (info) {
         info->width             = c->w;
@@ -211,6 +214,9 @@ static int png_frame0(PngCtx* c, CancelCheckFn cancel, void* cancel_cookie)
         return 0;
     }
 
+    /* Rows land straight in the buffer, so the alpha flag is the file's own. */
+    c->frame0.has_alpha = c->alpha;
+
     png_bytep* rows = (png_bytep*)heap_alloc((size_t)c->h * sizeof(png_bytep));
     if (!rows) {
         image_free(&c->frame0);
@@ -218,7 +224,7 @@ static int png_frame0(PngCtx* c, CancelCheckFn cancel, void* cancel_cookie)
         return 0;
     }
     for (int y = 0; y < c->h; ++y)
-        rows[y] = c->frame0.rgba + (size_t)y * (size_t)c->w * 4;
+        rows[y] = c->frame0.bgra + (size_t)y * (size_t)c->w * 4;
 
     /* Row blocks are the granularity at which a running decode can be stopped. */
     for (int y = 0; y < c->h; y += PNG_ROW_BLOCK) {

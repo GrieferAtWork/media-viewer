@@ -40,44 +40,44 @@ static Frame* downsample_scene(void)
 
 static void t6_8_upscale_nearest(void)
 {
-    unsigned char src[8] = { 10, 20, 30, 255,  20, 40, 60, 128 };   /* 2x1 */
+    unsigned char src[8] = { 30, 20, 10, 255,  60, 40, 20, 128 };   /* 2x1, BGRA */
     unsigned char dst[16];
 
     expect(scale_nearest(src, 2, 1, dst, 4, 1), "scale_nearest could not run");
 
     const int want[4] = { 10, 10, 20, 20 };
     for (int x = 0; x < 4; ++x)
-        expect(dst[x * 4] == want[x],
+        expect(dst[x * 4 + 2] == want[x],
                "nearest upscale of [10,20] gives %d at x=%d, expected %d",
-               dst[x * 4], x, want[x]);
+               dst[x * 4 + 2], x, want[x]);
     expect(dst[3] == 255 && dst[11] == 128, "nearest carries the alpha of the source pixel");
-    expect(dst[8] == 20 && dst[9] == 40 && dst[10] == 60, "nearest copies all three channels");
+    expect(dst[10] == 20 && dst[9] == 40 && dst[8] == 60, "nearest copies all three channels");
 }
 
 /* --------------------------------------------------------- T6.9 linear upscale */
 
 static void t6_9_upscale_linear(void)
 {
-    unsigned char src[8] = { 10, 20, 30, 255,  20, 40, 60, 255 };   /* 2x1 */
+    unsigned char src[8] = { 30, 20, 10, 255,  60, 40, 20, 255 };   /* 2x1, BGRA */
     unsigned char dst[16];
 
     expect(scale_linear(src, 2, 1, dst, 4, 1), "scale_linear could not run");
 
     const int want[4] = { 10, 15, 20, 20 };
     for (int x = 0; x < 4; ++x)
-        expect(dst[x * 4] == want[x],
+        expect(dst[x * 4 + 2] == want[x],
                "linear upscale of [10,20] gives %d at x=%d, expected %d",
-               dst[x * 4], x, want[x]);
+               dst[x * 4 + 2], x, want[x]);
 
     /* A 2x2 to 4x4 upsample is the same rule on both axes. */
-    unsigned char sq[16] = { 0,0,0,255,   100,0,0,255,
-                             0,100,0,255, 100,100,0,255 };
+    unsigned char sq[16] = { 0,0,0,255,   0,0,100,255,
+                             0,100,0,255, 0,100,100,255 };
     unsigned char out[64];
     expect(scale_linear(sq, 2, 2, out, 4, 4), "scale_linear could not run on a 2x2");
 
     /* Dest (1,1) overlaps the source span [0.5,1) on both axes, so it is the
        average of the four corners with equal weight. */
-    int r = out[((size_t)1 * 4 + 1) * 4];
+    int r = out[((size_t)1 * 4 + 1) * 4 + 2];
     int g = out[((size_t)1 * 4 + 1) * 4 + 1];
     expect(r == 50 && g == 50, "linear (1,1) is %d,%d; the weighted corners give 50,50", r, g);
 }
@@ -86,28 +86,28 @@ static void t6_9_upscale_linear(void)
 
 static void t6_10_downsample_area(void)
 {
-    unsigned char src[16] = { 10,0,0,255,  20,0,0,255,  30,0,0,255,  40,0,0,255 };  /* 4x1 */
+    unsigned char src[16] = { 0,0,10,255,  0,0,20,255,  0,0,30,255,  0,0,40,255 };  /* 4x1 */
     unsigned char dst[8];
 
     /* "linear" is the config's name for the area kernel on a shrinking axis. */
     expect(scale_linear(src, 4, 1, dst, 2, 1), "area downsample could not run");
-    expect(dst[0] == 15 && dst[4] == 35,
+    expect(dst[2] == 15 && dst[6] == 35,
            "area average of [10,20,30,40] to 2 pixels is %d,%d, expected 15,35",
-           dst[0], dst[4]);
+           dst[2], dst[6]);
 
-    unsigned char sq[16] = { 1,0,0,255,  2,0,0,255,
-                             3,0,0,255,  4,0,0,255 };
+    unsigned char sq[16] = { 0,0,1,255,  0,0,2,255,
+                             0,0,3,255,  0,0,4,255 };
     unsigned char one[4];
     expect(scale_area(sq, 2, 2, one, 1, 1), "scale_area could not run");
-    expect(one[0] == 3, "the area average of 1,2,3,4 is %d, expected 3 (2.5 rounded)", one[0]);
+    expect(one[2] == 3, "the area average of 1,2,3,4 is %d, expected 3 (2.5 rounded)", one[2]);
     expect(one[3] == 255, "the alpha is averaged too, not dropped");
 
     /* Nearest on a shrinking axis picks the source pixel containing the span. */
     unsigned char nearest_dst[8];
     expect(scale_nearest(src, 4, 1, nearest_dst, 2, 1), "nearest downsample could not run");
-    expect(nearest_dst[0] == 10 && nearest_dst[4] == 30,
+    expect(nearest_dst[2] == 10 && nearest_dst[6] == 30,
            "nearest downsample of [10,20,30,40] is %d,%d, expected 10,30",
-           nearest_dst[0], nearest_dst[4]);
+           nearest_dst[2], nearest_dst[6]);
 }
 
 /* ------------------------------------------------------ T6.11 the four kernels */
@@ -622,19 +622,19 @@ static void ref_bg(const MediaBg* bg, int x, int y, unsigned char* out)
 static void t6_35_composite_blend_matches_the_formula(void)
 {
     int w = 17;                                  /* 8-pixel chunks plus a tail */
-    unsigned char* rgba = heap_alloc((size_t)w * 4);
-    expect(rgba != NULL, "could not allocate the test row");
+    unsigned char* src = heap_alloc((size_t)w * 4);
+    expect(src != NULL, "could not allocate the test row");
 
     for (int x = 0; x < w; ++x) {
-        rgba[x * 4 + 0] = (unsigned char)(x * 15);        /* r: 0..240 */
-        rgba[x * 4 + 1] = (unsigned char)(200 - x * 7);   /* g */
-        rgba[x * 4 + 2] = (unsigned char)(30 + x * 11);   /* b */
-        rgba[x * 4 + 3] = (unsigned char)(x * 15);        /* a: 0..240 */
+        src[x * 4 + 0] = (unsigned char)(30 + x * 11);   /* b */
+        src[x * 4 + 1] = (unsigned char)(200 - x * 7);   /* g */
+        src[x * 4 + 2] = (unsigned char)(x * 15);        /* r: 0..240 */
+        src[x * 4 + 3] = (unsigned char)(x * 15);        /* a: 0..240 */
     }
 
     Image im;
     image_init(&im);
-    expect(image_set(&im, w, 1, rgba), "the test row could not become an image");
+    expect(image_set(&im, w, 1, src), "the test row could not become an image");
 
     MediaBg bg;
     bg.mode = MEDIA_BG_CHECKERBOARD;
@@ -652,9 +652,9 @@ static void t6_35_composite_blend_matches_the_formula(void)
         unsigned char back[3];
         ref_bg(&bg, x, 0, back);
 
-        int r = blend_ref(rgba[x * 4 + 0], rgba[x * 4 + 3], back[0]);
-        int g = blend_ref(rgba[x * 4 + 1], rgba[x * 4 + 3], back[1]);
-        int b = blend_ref(rgba[x * 4 + 2], rgba[x * 4 + 3], back[2]);
+        int r = blend_ref(src[x * 4 + 2], src[x * 4 + 3], back[0]);
+        int g = blend_ref(src[x * 4 + 1], src[x * 4 + 3], back[1]);
+        int b = blend_ref(src[x * 4 + 0], src[x * 4 + 3], back[2]);
 
         expect(dst[x * 4 + 2] == r && dst[x * 4 + 1] == g && dst[x * 4 + 0] == b,
                "column %d blends to (%d,%d,%d), the composite gives (%d,%d,%d)",
@@ -669,9 +669,9 @@ static void t6_35_composite_blend_matches_the_formula(void)
         unsigned char* opaque = heap_alloc((size_t)w * 4);
         expect(opaque != NULL, "could not allocate the opaque row");
         for (int x = 0; x < w; ++x) {
-            opaque[x * 4 + 0] = rgba[x * 4 + 0];
-            opaque[x * 4 + 1] = rgba[x * 4 + 1];
-            opaque[x * 4 + 2] = rgba[x * 4 + 2];
+            opaque[x * 4 + 0] = src[x * 4 + 0];
+            opaque[x * 4 + 1] = src[x * 4 + 1];
+            opaque[x * 4 + 2] = src[x * 4 + 2];
             opaque[x * 4 + 3] = 255;
         }
         expect(image_set(&solid, w, 1, opaque), "the opaque row could not become an image");
@@ -680,13 +680,13 @@ static void t6_35_composite_blend_matches_the_formula(void)
     memset(dst, 0, (size_t)w * 4);
     scale_composite_row(&solid, w, 1, KERNEL_NEAREST, dst, w, 0, 0, 0, 0, w, &bg);
     for (int x = 0; x < w; ++x)
-        expect(dst[x * 4 + 2] == rgba[x * 4 + 0] &&
-               dst[x * 4 + 1] == rgba[x * 4 + 1] &&
-               dst[x * 4 + 0] == rgba[x * 4 + 2] &&
+        expect(dst[x * 4 + 2] == src[x * 4 + 2] &&
+               dst[x * 4 + 1] == src[x * 4 + 1] &&
+               dst[x * 4 + 0] == src[x * 4 + 0] &&
                dst[x * 4 + 3] == 255,
                "opaque column %d shows (%d,%d,%d), expected (%d,%d,%d)",
                x, dst[x * 4 + 2], dst[x * 4 + 1], dst[x * 4 + 0],
-               rgba[x * 4 + 0], rgba[x * 4 + 1], rgba[x * 4 + 2]);
+               src[x * 4 + 2], src[x * 4 + 1], src[x * 4 + 0]);
 
     /* Nearest 2x upscale: two screen columns share one source pixel, so runs of
        two are written before the checkerboard blend runs over the whole row. */
@@ -698,13 +698,13 @@ static void t6_35_composite_blend_matches_the_formula(void)
                         0, 0, 0, 0, doubled, &bg);
 
     for (int x = 0; x < doubled; ++x) {
-        const unsigned char* p = rgba + (size_t)(x / 2) * 4;
+        const unsigned char* p = src + (size_t)(x / 2) * 4;
         unsigned char back[3];
         ref_bg(&bg, x, 0, back);
 
-        int r = blend_ref(p[0], p[3], back[0]);
+        int r = blend_ref(p[2], p[3], back[0]);
         int g = blend_ref(p[1], p[3], back[1]);
-        int b = blend_ref(p[2], p[3], back[2]);
+        int b = blend_ref(p[0], p[3], back[2]);
 
         expect(twice[x * 4 + 2] == r && twice[x * 4 + 1] == g && twice[x * 4 + 0] == b,
                "doubled column %d blends to (%d,%d,%d), the composite gives (%d,%d,%d)",
@@ -721,13 +721,13 @@ static void t6_35_composite_blend_matches_the_formula(void)
     scale_composite_row(&im, over, 1, KERNEL_NEAREST, near_dst, over, 0, 0, 0, 0, over, &bg);
 
     for (int x = 0; x < over; ++x) {
-        const unsigned char* p = rgba + (size_t)((x * w) / over) * 4;
+        const unsigned char* p = src + (size_t)((x * w) / over) * 4;
         unsigned char back[3];
         ref_bg(&bg, x, 0, back);
 
-        int r = blend_ref(p[0], p[3], back[0]);
+        int r = blend_ref(p[2], p[3], back[0]);
         int g = blend_ref(p[1], p[3], back[1]);
-        int b = blend_ref(p[2], p[3], back[2]);
+        int b = blend_ref(p[0], p[3], back[2]);
 
         expect(near_dst[x * 4 + 2] == r && near_dst[x * 4 + 1] == g && near_dst[x * 4 + 0] == b,
                "near-one-to-one column %d blends to (%d,%d,%d), the composite gives "
@@ -740,13 +740,13 @@ static void t6_35_composite_blend_matches_the_formula(void)
     scale_composite_row(&im, less, 1, KERNEL_NEAREST, near_dst, less, 0, 0, 0, 0, less, &bg);
 
     for (int x = 0; x < less; ++x) {
-        const unsigned char* p = rgba + (size_t)((x * w) / less) * 4;
+        const unsigned char* p = src + (size_t)((x * w) / less) * 4;
         unsigned char back[3];
         ref_bg(&bg, x, 0, back);
 
-        int r = blend_ref(p[0], p[3], back[0]);
+        int r = blend_ref(p[2], p[3], back[0]);
         int g = blend_ref(p[1], p[3], back[1]);
-        int b = blend_ref(p[2], p[3], back[2]);
+        int b = blend_ref(p[0], p[3], back[2]);
 
         expect(near_dst[x * 4 + 2] == r && near_dst[x * 4 + 1] == g && near_dst[x * 4 + 0] == b,
                "near-one-to-one column %d of the reduced row blends to (%d,%d,%d), "
@@ -758,13 +758,13 @@ static void t6_35_composite_blend_matches_the_formula(void)
     /* Linear upscale: the blend runs over interpolated pixels, so the runs are
        shorter than the eight-pixel chunks. */
     int up = 3 * w;
-    unsigned char* uprgba = heap_alloc((size_t)up * 4);
-    expect(uprgba != NULL, "could not allocate the upscaled row");
-    expect(scale_linear(rgba, w, 1, uprgba, up, 1), "the linear upscale could not run");
+    unsigned char* upsrc = heap_alloc((size_t)up * 4);
+    expect(upsrc != NULL, "could not allocate the upscaled row");
+    expect(scale_linear(src, w, 1, upsrc, up, 1), "the linear upscale could not run");
 
     Image up_im;
     image_init(&up_im);
-    expect(image_set(&up_im, up, 1, uprgba), "the upscaled row could not become an image");
+    expect(image_set(&up_im, up, 1, upsrc), "the upscaled row could not become an image");
 
     unsigned char* wide = heap_alloc_zero((size_t)up * 4);
     expect(wide != NULL, "could not allocate the wide composite row");
@@ -775,9 +775,9 @@ static void t6_35_composite_blend_matches_the_formula(void)
         unsigned char back[3];
         ref_bg(&bg, x, 0, back);
 
-        int r = blend_ref(uprgba[x * 4 + 0], uprgba[x * 4 + 3], back[0]);
-        int g = blend_ref(uprgba[x * 4 + 1], uprgba[x * 4 + 3], back[1]);
-        int b = blend_ref(uprgba[x * 4 + 2], uprgba[x * 4 + 3], back[2]);
+        int r = blend_ref(upsrc[x * 4 + 2], upsrc[x * 4 + 3], back[0]);
+        int g = blend_ref(upsrc[x * 4 + 1], upsrc[x * 4 + 3], back[1]);
+        int b = blend_ref(upsrc[x * 4 + 0], upsrc[x * 4 + 3], back[2]);
 
         expect(wide[x * 4 + 2] == r && wide[x * 4 + 1] == g && wide[x * 4 + 0] == b,
                "upscaled column %d blends to (%d,%d,%d), the composite gives (%d,%d,%d)",

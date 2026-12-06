@@ -117,6 +117,9 @@ static void t0_1_negative_probe(void)
         expect(w == f->w && h == f->h,
                "failure dump is %dx%d but the frame was %dx%d", w, h, f->w, f->h);
 
+        /* The dump is decoded into RGBA; a Frame holds BGRA. */
+        pixels_to_bgra(dumped, (size_t)w * (size_t)h);
+
         Frame dumped_frame = { w, h, dumped };
         int r, g, b, a;
         bool red_found = false;
@@ -401,7 +404,7 @@ static void t0_5_capture_is_deterministic(void)
     int diff = 0;
     if (a->w == b->w && a->h == b->h)
         for (size_t i = 0; i < bytes; ++i)
-            if (a->rgba[i] != b->rgba[i]) diff++;
+            if (a->bgra[i] != b->bgra[i]) diff++;
 
     expect(diff == 0, "%d of %zu bytes differ between two captures", diff, bytes);
 
@@ -413,7 +416,7 @@ static void t0_5_capture_is_deterministic(void)
         int diff2 = 0;
         if (c->w == a->w && c->h == a->h)
             for (size_t i = 0; i < bytes; ++i)
-                if (a->rgba[i] != c->rgba[i]) diff2++;
+                if (a->bgra[i] != c->bgra[i]) diff2++;
         expect(diff2 == 0, "an explicit ui_invalidate() changed %d bytes", diff2);
         frame_free(c);
     }

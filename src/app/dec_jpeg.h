@@ -9,7 +9,7 @@
 /* --------------------------------------------------------------------------
    dec_jpeg.c - JPEG through libjpeg (the libjpeg-turbo static build).
 
-   The decoder always produces 8-bit RGBA: libjpeg decodes into its own output
+   The decoder always produces 8-bit BGRA: libjpeg decodes into its own output
    space - one channel for a grayscale source, three for RGB or YCbCr, four for
    CMYK - and each row is widened to four bytes per pixel before it reaches the
    image. `open` reads the header - size only, a JPEG has a single frame - and

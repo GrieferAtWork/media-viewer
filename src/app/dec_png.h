@@ -9,7 +9,7 @@
 /* --------------------------------------------------------------------------
    dec_png.c - PNG/APNG through libpng.
 
-   The decoder always produces 8-bit RGBA: palette and grayscale sources are
+   The decoder always produces 8-bit BGRA: palette and grayscale sources are
    expanded, transparency records become an alpha channel, and 16-bit channels
    are downsampled with rounding. `open` reads the header - size, frame count
    and loop count for an animated PNG - and sets up the transforms; `load` and

@@ -119,7 +119,14 @@ static void dump_failure_frame(const Frame* f, int x0, int y0, int x1, int y1)
 
     unsigned char* copy = heap_alloc((size_t)f->w * f->h * 4);
     if (!copy) return;
-    memcpy(copy, f->rgba, (size_t)f->w * f->h * 4);
+
+    const unsigned char* src = f->bgra;
+    for (size_t i = 0; i < (size_t)f->w * (size_t)f->h; ++i) {
+        copy[i * 4 + 0] = src[i * 4 + 2];   /* R */
+        copy[i * 4 + 1] = src[i * 4 + 1];   /* G */
+        copy[i * 4 + 2] = src[i * 4 + 0];   /* B */
+        copy[i * 4 + 3] = src[i * 4 + 3];   /* A */
+    }
 
     for (int x = x0; x <= x1; ++x) {
         mark_red(copy, f->w, f->h, x, y0);

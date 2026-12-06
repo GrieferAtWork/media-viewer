@@ -95,14 +95,14 @@ static void sample_column(const unsigned char* src, int sw, int sh, int dw,
     if (kernel == KERNEL_NEAREST) {
         int sx = clamp_index((int)((long long)dx * sw / dw), sw);
         const unsigned char* p = src + ((size_t)ay->first * (size_t)sw + (size_t)sx) * 4;
-        *r = p[0]; *g = p[1]; *b = p[2]; *a = p[3];
+        *b = p[0]; *g = p[1]; *r = p[2]; *a = p[3];
         return;
     }
 
     Axis ax;
     axis_of(dx, sw, dw, kernel, &ax);
 
-    long long num[4] = { 0, 0, 0, 0 };
+    long long num[4] = { 0, 0, 0, 0 };   /* b, g, r, a */
     long long tot = 0;
 
     for (int sy = ay->first; sy < ay->last; ++sy) {
@@ -127,13 +127,13 @@ static void sample_column(const unsigned char* src, int sw, int sh, int dw,
     if (tot <= 0) {                      /* unreachable; nearest is the fallback */
         int sx = clamp_index((int)((long long)dx * sw / dw), sw);
         const unsigned char* p = src + ((size_t)ay->first * (size_t)sw + (size_t)sx) * 4;
-        *r = p[0]; *g = p[1]; *b = p[2]; *a = p[3];
+        *b = p[0]; *g = p[1]; *r = p[2]; *a = p[3];
         return;
     }
 
-    *r = (int)((num[0] + tot / 2) / tot);
+    *b = (int)((num[0] + tot / 2) / tot);
     *g = (int)((num[1] + tot / 2) / tot);
-    *b = (int)((num[2] + tot / 2) / tot);
+    *r = (int)((num[2] + tot / 2) / tot);
     *a = (int)((num[3] + tot / 2) / tot);
 }
 
@@ -156,9 +156,9 @@ static bool run_kernel(const unsigned char* src, int sw, int sh,
             int r, g, b, a;
             sample_px(src, sw, sh, dw, dh, x, y, kernel, &r, &g, &b, &a);
             size_t i = ((size_t)y * (size_t)dw + (size_t)x) * 4;
-            dst[i]     = (unsigned char)r;
+            dst[i]     = (unsigned char)b;
             dst[i + 1] = (unsigned char)g;
-            dst[i + 2] = (unsigned char)b;
+            dst[i + 2] = (unsigned char)r;
             dst[i + 3] = (unsigned char)a;
         }
     }
@@ -273,45 +273,6 @@ void fill_bgra(unsigned char* dst, int count,
 
     for (; i < bytes; i += 4)
         memcpy(dst + i, &px, 4);
-}
-
-/* RGBA pixels turned into BGRA, four at a time: bytes 0 and 2 of each pixel
-   trade places, green and alpha stay where they are. */
-static inline __m128i rgba_to_bgra(__m128i p)
-{
-    const __m128i swap = _mm_set1_epi32(0x00FF00FF);   /* the two bytes to trade */
-    const __m128i rest = _mm_set1_epi32(0xFF00FF00);   /* green and alpha         */
-    __m128i traded = _mm_or_si128(_mm_slli_epi32(_mm_and_si128(p, swap), 16),
-                                  _mm_srli_epi32(_mm_and_si128(p, swap), 16));
-    return _mm_or_si128(_mm_and_si128(p, rest), traded);
-}
-
-/* Copy `count` RGBA pixels into the buffer as BGRA, four pixels per vector.
-   Returns true when every pixel is opaque: then the background never shows
-   through and no blending is needed at all. */
-static bool copy_pixels_bgra(unsigned char* dst, const unsigned char* src, int count)
-{
-    const __m128i all_ff = _mm_set1_epi8((char)0xFF);
-    bool opaque = true;
-    int i = 0;
-
-    for (; i + 4 <= count; i += 4) {
-        const unsigned char* s = src + (size_t)i * 4;
-        __m128i p = _mm_loadu_si128((const __m128i*)s);
-        if ((_mm_movemask_epi8(_mm_cmpeq_epi8(p, all_ff)) & 0x8888) != 0x8888)
-            opaque = false;
-        _mm_storeu_si128((__m128i*)(dst + (size_t)i * 4), rgba_to_bgra(p));
-    }
-
-    for (; i < count; ++i) {
-        const unsigned char* s = src + (size_t)i * 4;
-        if (s[3] < 255) opaque = false;
-        dst[i * 4]     = s[2];
-        dst[i * 4 + 1] = s[1];
-        dst[i * 4 + 2] = s[0];
-        dst[i * 4 + 3] = s[3];
-    }
-    return opaque;
 }
 
 /* n / 255, exactly, for the 0..65152 range a blend produces: 32897/2^23 is
@@ -435,12 +396,12 @@ static void blend_span(unsigned char* dst, const unsigned char* src, int count,
     }
 }
 
-/* One media pixel (RGBA) repeated over `count` destination pixels as BGRA. */
+/* One media pixel repeated over `count` destination pixels. */
 static inline void write_pixels_bgra(unsigned char* dst, int count,
                                      const unsigned char* src)
 {
-    unsigned int px = (unsigned int)_mm_cvtsi128_si32(
-        rgba_to_bgra(_mm_loadu_si128((const __m128i*)src)));
+    unsigned int px;
+    memcpy(&px, src, 4);
 
     if (count == 1) {
         memcpy(dst, &px, 4);
@@ -479,13 +440,13 @@ void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
     axis_of(clamp_index(y - origin_y, dh), src->h, dh, kernel, &ay);
 
     if (kernel == KERNEL_NEAREST) {
-        const unsigned char* srow = src->rgba + (size_t)ay.first * (size_t)sw * 4;
+        const unsigned char* srow = src->bgra + (size_t)ay.first * (size_t)sw * 4;
         int count = x1 - x0;
 
-        /* One-to-one: the row is the source row with its channels swapped. */
+        /* One-to-one: the row is the source row. */
         if (dw == sw) {
-            if (copy_pixels_bgra(out, srow + (size_t)(x0 - origin_x) * 4, count))
-                return;
+            memcpy(out, srow + (size_t)(x0 - origin_x) * 4, (size_t)count * 4);
+            if (!src->has_alpha) return;
             blend_span(out, out, count, x0, y, bg);
             return;
         }
@@ -499,7 +460,7 @@ void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
         int sx  = (int)(first / dw);
         long long rem = first % dw;
         int i = 0;
-        bool opaque = true;
+        bool opaque = !src->has_alpha;
         const __m128i all_ff = _mm_set1_epi8((char)0xFF);
 
         while (i < count) {
@@ -511,10 +472,11 @@ void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
                     while (r >= dw) { r -= dw; ++s; }
                 }
                 if (s == sx + 4) {              /* four different source pixels */
-                    __m128i p = rgba_to_bgra(_mm_loadu_si128(
-                        (const __m128i*)(srow + (size_t)sx * 4)));
+                    __m128i p = _mm_loadu_si128(
+                        (const __m128i*)(srow + (size_t)sx * 4));
                     _mm_storeu_si128((__m128i*)(out + (size_t)i * 4), p);
-                    if ((_mm_movemask_epi8(_mm_cmpeq_epi8(p, all_ff)) & 0x8888) != 0x8888)
+                    if (!opaque &&
+                        (_mm_movemask_epi8(_mm_cmpeq_epi8(p, all_ff)) & 0x8888) != 0x8888)
                         opaque = false;
                     rem = r;
                     sx = s;
@@ -547,7 +509,7 @@ void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
 
     for (int i = 0; i < x1 - x0; ++i) {
         int r, g, b, a;
-        sample_column(src->rgba, sw, src->h, dw, x0 + i - origin_x, kernel,
+        sample_column(src->bgra, sw, src->h, dw, x0 + i - origin_x, kernel,
                       &ay, &r, &g, &b, &a);
         row[i * 4]     = (unsigned char)b;   /* BGRA */
         row[i * 4 + 1] = (unsigned char)g;
@@ -607,7 +569,7 @@ void scale_grid_nearest(const Image* src, int dw, int dh, CellGrid* g,
     if (!grid_covers(g, dy, x0, x1)) return;
 
     int sy = clamp_index((int)((long long)dy * src->h / dh), src->h);
-    const unsigned char* srow = src->rgba + (size_t)sy * (size_t)src->w * 4;
+    const unsigned char* srow = src->bgra + (size_t)sy * (size_t)src->w * 4;
 
     unsigned char* out = grid_cell(g, dy, x0);
     unsigned char* done = grid_flag(g, dy, x0);
@@ -619,10 +581,8 @@ void scale_grid_nearest(const Image* src, int dw, int dh, CellGrid* g,
     long long rem = first % dw;
 
     for (int x = x0; x < x1; ++x, out += 4, ++done) {
-        if (!*done) {
-            const unsigned char* p = srow + (size_t)sx * 4;
-            out[0] = p[2]; out[1] = p[1]; out[2] = p[0]; out[3] = p[3];   /* BGRA */
-        }
+        if (!*done)
+            memcpy(out, srow + (size_t)sx * 4, 4);
 
         rem += src->w;
         while (rem >= dw) { rem -= dw; ++sx; }
@@ -646,7 +606,7 @@ int scale_grid_exact(const Image* src, int dw, int dh, CellGrid* g,
         if (*done) continue;
 
         int r, gr, b, a;
-        sample_column(src->rgba, src->w, src->h, dw, x, KERNEL_LINEAR,
+        sample_column(src->bgra, src->w, src->h, dw, x, KERNEL_LINEAR,
                       &ay, &r, &gr, &b, &a);
 
         out[0] = (unsigned char)b;      /* BGRA */

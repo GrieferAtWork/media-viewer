@@ -8,14 +8,19 @@ format the pixels came from.
 ```c
 typedef struct Image {
     int            w, h;
-    unsigned char* rgba;              /* w*h*4 bytes, or NULL */
+    unsigned char* bgra;              /* w*h*4 bytes, or NULL */
+    bool           has_alpha;         /* some pixel has alpha < 255 */
 };
 ```
 
-`image_set()` adopts a decoder's heap buffer - it must be exactly `w*h*4` bytes,
+`image_set()` adopts a decoder's heap buffer - it must be exactly `w*h*4 bytes`,
 so a format with fewer channels is expanded before the call. Ownership moves to the
-`Image`; on failure the buffer is freed and the image stays empty.
-`image_alloc()` gives an empty image a fresh zeroed RGBA buffer. A caller that
+`Image`; on failure the buffer is freed and the image stays empty. Pixels are BGRA -
+the order a GDI DIB reads - and `has_alpha` records whether any pixel carries
+transparency, which lets an opaque run skip the media-background blend.
+`pixels_to_bgra(px, count)` swaps R and B in place, turning a library's RGBA rows
+into the internal layout.
+`image_alloc()` gives an empty image a fresh zeroed BGRA buffer. A caller that
 refills an image it already owns - a raster paint, a streaming loop - uses
 `image_reuse()`, which sizes the image and keeps the buffer when the dimensions
 are unchanged. `image_copy()` duplicates pixels into the caller's buffer,
@@ -76,12 +81,14 @@ matter:
 | `tRNS` present | `png_set_tRNS_to_alpha` | real alpha channel |
 | 16-bit | `png_set_scale_16` | 8-bit, **rounded** (`(V*255+32895)>>16`, not the high byte) |
 | any gray | `png_set_gray_to_rgb` | R=G=B |
-| no alpha | `png_set_add_alpha(0xFF, PNG_FILLER_AFTER)` | opaque RGBA |
+| no alpha | `png_set_add_alpha(0xFF, PNG_FILLER_AFTER)` | opaque RGB+alpha |
 | interlaced | `png_set_interlace_handling` | one pass, top-down rows |
+| any | `png_set_bgr` | BGRA, the internal layout |
 
 After the transforms a row is exactly 4 bytes per pixel, so libpng writes straight
-into the final RGBA buffer - no scratch copy. `load`/`first` decode frame 0 into
-that buffer and deliver it with `loader_hand_over_frame`; a row-pointer table
+into the final BGRA buffer - no scratch copy. `has_alpha` comes from the header's
+colour type (or `tRNS`), not from a scan of the pixels. `load`/`first` decode frame 0
+into that buffer and deliver it with `loader_hand_over_frame`; a row-pointer table
 points directly into it. Once frame 0 has been transferred, the context has no
 pixels left, so a further `first` rewinds the handle, builds a fresh read
 structure and reads the header again.
@@ -123,7 +130,7 @@ frees the scratch rows and empties frame 0.
   for a grayscale source, three for RGB or YCbCr, four for CMYK. `widen_row` turns
   each row into four bytes per pixel - grayscale repeats its sample, CMYK multiplies
   each primary by the key sample, since Adobe CMYK files store ink inverted (0 is
-  full ink, 255 is bare paper) - and that is where the RGBA contract is met. Rows
+  full ink, 255 is bare paper) - and that is where the BGRA contract is met. Rows
   arrive in blocks of 32 and are written straight into frame 0's buffer.
 - Cancellation: `fill_input_buffer` returns FALSE and the row loop breaks as soon as
   the predicate is true. The context records the cancellation, no library message is
@@ -152,7 +159,7 @@ use for one.
 | format | where the preview comes from |
 |---|---|
 | JPEG | the APP1 `Exif` marker, saved with `jpeg_save_markers(JPEG_APP0 + 1, 65535)` before the header is read; the TIFF inside it is walked (little- or big-endian, magic 42) through IFD0, its `ExifIFD` (tag `0x8769`) and the next-IFD pointer, looking for a sub-IFD whose `Compression` is 6 with `StripOffsets` and `StripByteCounts` present - that strip is a complete JPEG and is decoded from memory |
-| PSD | Photoshop's flattened preview plane, located at `open` time (`preview_at`, `preview_planes`); its channel blocks are read as raw bytes and assembled into RGBA, with alpha only when a fourth plane exists |
+| PSD | Photoshop's flattened preview plane, located at `open` time (`preview_at`, `preview_planes`); its channel blocks are read as raw bytes and assembled into BGRA, with alpha only when a fourth plane exists |
 | everything else | none |
 
 A preview decode that is cancelled returns no preview and leaves the request's

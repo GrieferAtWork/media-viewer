@@ -89,14 +89,16 @@ bool loader_hand_over_frame(Image* out, Image* frame0, bool last_call, bool stre
         image_free(out);
         out->w      = frame0->w;
         out->h      = frame0->h;
-        out->rgba   = frame0->rgba;
-        frame0->rgba = NULL;
+        out->bgra    = frame0->bgra;
+        out->has_alpha = frame0->has_alpha;
+        frame0->bgra = NULL;
         frame0->w   = frame0->h = 0;
         return true;
     }
 
     /* The context keeps frame 0 for the loop; the caller's buffer is refilled. */
     if (!image_reuse(out, frame0->w, frame0->h)) return false;
-    memcpy(out->rgba, frame0->rgba, image_byte_count(frame0));
+    memcpy(out->bgra, frame0->bgra, image_byte_count(frame0));
+    out->has_alpha = frame0->has_alpha;
     return true;
 }

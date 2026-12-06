@@ -122,13 +122,13 @@ static bool cells_for(const Image* im, long long zn, long long zd,
     int w = dx1 - dx0, h = dy1 - dy0;
     if (w <= 0 || h <= 0) { cells_release(); return false; }
 
-    if (g_cells.cells && g_cells_src == im->rgba && g_cells_zn == zn &&
+    if (g_cells.cells && g_cells_src == im->bgra && g_cells_zn == zn &&
         g_cells_zd == zd && g_cells.x0 == dx0 && g_cells.y0 == dy0 &&
         g_cells.grid_w == w && g_cells.grid_h == h)
         return true;
 
     CellGrid old = g_cells;
-    bool carry = old.cells && g_cells_src == im->rgba &&
+    bool carry = old.cells && g_cells_src == im->bgra &&
                  g_cells_zn == zn && g_cells_zd == zd;
 
     size_t n = (size_t)w * (size_t)h;
@@ -150,7 +150,7 @@ static bool cells_for(const Image* im, long long zn, long long zd,
     free(old.exact);
 
     g_cells     = fresh;
-    g_cells_src = im->rgba;
+    g_cells_src = im->bgra;
     g_cells_zn  = zn;
     g_cells_zd  = zd;
     return true;

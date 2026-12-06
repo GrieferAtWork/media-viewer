@@ -211,7 +211,7 @@ static bool changed_box(const Frame* a, const Frame* b, int y1, int* left, int* 
 static bool frames_equal(const Frame* a, const Frame* b)
 {
     if (!a || !b || a->w != b->w || a->h != b->h) return false;
-    return memcmp(a->rgba, b->rgba, (size_t)a->w * (size_t)a->h * 4) == 0;
+    return memcmp(a->bgra, b->bgra, (size_t)a->w * (size_t)a->h * 4) == 0;
 }
 
 /* ------------------------------------------------------------------ tests */

@@ -132,7 +132,7 @@ static void t2_3_no_flicker(void)
         int first_diff = -1;
         size_t n = (size_t)after->w * after->h * 4;
         for (size_t i = 0; i < n; ++i)
-            if (after->rgba[i] != before->rgba[i]) { first_diff = (int)i; break; }
+            if (after->bgra[i] != before->bgra[i]) { first_diff = (int)i; break; }
         expect(first_diff == -1, "redraw differs at byte %d", first_diff);
         frame_free(after);
     }

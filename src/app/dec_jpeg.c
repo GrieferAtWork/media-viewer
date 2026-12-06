@@ -15,11 +15,11 @@
 #include "mediatype.h"
 
 /* --------------------------------------------------------------------------
-   The JPEG decoder: libjpeg, always delivering 8-bit RGBA.
+   The JPEG decoder: libjpeg, always delivering 8-bit BGRA.
 
    The output color space is the library's own choice: a monochrome source
    arrives as one channel, an RGB or YCbCr source as three, a CMYK source as
-   four. widen_row turns those into four bytes per pixel: the RGBA contract of
+   four. widen_row turns those into four bytes per pixel: the BGRA contract of
    every decoder. The default (integer, "slow") DCT is kept; the reconstruction
    is libjpeg's reference one.
 
@@ -256,9 +256,9 @@ static void widen_row(unsigned char* dst, const JSAMPLE* src, int w, int comps)
         }
     } else if (comps == 3) {
         for (int x = 0; x < w; ++x) {
-            dst[x * 4 + 0] = (unsigned char)src[x * 3 + 0];
+            dst[x * 4 + 0] = (unsigned char)src[x * 3 + 2];
             dst[x * 4 + 1] = (unsigned char)src[x * 3 + 1];
-            dst[x * 4 + 2] = (unsigned char)src[x * 3 + 2];
+            dst[x * 4 + 2] = (unsigned char)src[x * 3 + 0];
             dst[x * 4 + 3] = 255;
         }
     } else {
@@ -266,9 +266,9 @@ static void widen_row(unsigned char* dst, const JSAMPLE* src, int w, int comps)
            key sample scales all three primaries down. */
         for (int x = 0; x < w; ++x) {
             unsigned int k = (unsigned int)src[x * 4 + 3];
-            dst[x * 4 + 0] = (unsigned char)(((unsigned int)src[x * 4 + 0] * k) / 255u);
+            dst[x * 4 + 0] = (unsigned char)(((unsigned int)src[x * 4 + 2] * k) / 255u);
             dst[x * 4 + 1] = (unsigned char)(((unsigned int)src[x * 4 + 1] * k) / 255u);
-            dst[x * 4 + 2] = (unsigned char)(((unsigned int)src[x * 4 + 2] * k) / 255u);
+            dst[x * 4 + 2] = (unsigned char)(((unsigned int)src[x * 4 + 0] * k) / 255u);
             dst[x * 4 + 3] = 255;
         }
     }
@@ -481,9 +481,11 @@ static int jpeg_preview_from_exif(JpegCtx* c, Image* out,
         if (got == 0) break;
 
         for (int r = 0; r < got; ++r)
-            widen_row(pd->px.rgba + (size_t)(y + r) * (size_t)w * 4, rows[r], w, comps);
+            widen_row(pd->px.bgra + (size_t)(y + r) * (size_t)w * 4, rows[r], w, comps);
         y += got;
     }
+
+    pd->px.has_alpha = false;         /* libjpeg rows carry no alpha */
 
     jpeg_destroy_decompress(&jpeg);
     free(pd->scratch);
@@ -571,10 +573,12 @@ static int jpeg_frame0(JpegCtx* c, CancelCheckFn cancel, void* cancel_cookie)
         int got = jpeg_read_scanlines(&c->jpeg, rows, n);
         if (got == 0) break;
         for (int r = 0; r < got; ++r)
-            widen_row(c->frame0.rgba + (size_t)(y + r) * (size_t)out_w * 4,
+            widen_row(c->frame0.bgra + (size_t)(y + r) * (size_t)out_w * 4,
                       rows[r], out_w, comps);
         y += got;
     }
+
+    c->frame0.has_alpha = false;      /* libjpeg rows carry no alpha */
 
     free(c->scratch);
     c->scratch = NULL;
