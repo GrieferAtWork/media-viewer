@@ -38,7 +38,7 @@ static void t7_37_two_finger_pan(Window* win)
     config_set("touchpad-scale-y", "600");
     test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
-    touchpad_motion_reset(window_touchpad(win));
+    test_touchpad_motion_reset(window_touchpad(win));
 
     const ULONG pad_w = 1000, pad_h = 800;
     UINT dpi = window_dpi(win);
@@ -80,7 +80,7 @@ static void t7_38_pan_accumulates_below_a_pixel(Window* win)
     config_set("touchpad-scale-y", "2");
     test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
-    touchpad_motion_reset(window_touchpad(win));
+    test_touchpad_motion_reset(window_touchpad(win));
 
     const ULONG pad = 1000;
     UINT dpi = window_dpi(win);
@@ -120,7 +120,7 @@ static void t7_39_spread_and_pinch_zoom(Window* win)
     config_set("touchpad-scale-y", "1000");
     test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
-    touchpad_motion_reset(window_touchpad(win));
+    test_touchpad_motion_reset(window_touchpad(win));
 
     const ULONG pad = 1000;
     TouchPointerValue frame[2] = { { 1, 200, 300, true }, { 2, 400, 300, true } };  /* 200 apart */
@@ -154,7 +154,7 @@ static void t7_40_motion_needs_exactly_two_contacts(Window* win)
     config_set("touchpad-scale-y", "1000");
     test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
-    touchpad_motion_reset(window_touchpad(win));
+    test_touchpad_motion_reset(window_touchpad(win));
 
     const ULONG pad = 1000;
     TouchPointerValue one[1]      = { { 1, 100, 100, true } };
@@ -190,7 +190,7 @@ static void t7_41_wheel_is_ignored_during_a_gesture(Window* win)
     config_set("touchpad-scale-y", "1000");
     test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
-    touchpad_motion_reset(window_touchpad(win));
+    test_touchpad_motion_reset(window_touchpad(win));
 
     const ULONG pad = 1000;
     TouchPointerValue two[2] = { { 1, 200, 300, true }, { 2, 400, 300, true } };
@@ -237,7 +237,7 @@ static void t7_42_pinch_zooms_about_the_finger_midpoint(Window* win)
     config_set("touchpad-scale-y", "1000");
     test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
-    touchpad_motion_reset(window_touchpad(win));
+    test_touchpad_motion_reset(window_touchpad(win));
 
     const ULONG pad = 1000;
     TouchPointerValue frame[2] = { { 1, 400, 500, true }, { 2, 600, 500, true } };
@@ -285,7 +285,7 @@ static void t7_43_zoom_anchor_follows_the_fingers(Window* win)
 
     const ULONG pad = 1000;
 
-    touchpad_motion_reset(window_touchpad(win));
+    test_touchpad_motion_reset(window_touchpad(win));
     test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     TouchPointerValue left[2] = { { 1, 50, 450, true }, { 2, 150, 450, true } };
     touchpad_motion_apply(window_touchpad(win), 2, left, pad, pad);
@@ -293,7 +293,7 @@ static void t7_43_zoom_anchor_follows_the_fingers(Window* win)
     touchpad_motion_apply(window_touchpad(win), 2, left, pad, pad);
     MediaRect a = test_display_rect(win);
 
-    touchpad_motion_reset(window_touchpad(win));
+    test_touchpad_motion_reset(window_touchpad(win));
     test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     TouchPointerValue right[2] = { { 1, 850, 450, true }, { 2, 950, 450, true } };
     touchpad_motion_apply(window_touchpad(win), 2, right, pad, pad);
@@ -320,7 +320,7 @@ static void t7_44_repaint_waits_for_the_last_packet(Window* win)
     config_set("touchpad-scale-y", "600");
     test_transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
-    touchpad_motion_reset(window_touchpad(win));
+    test_touchpad_motion_reset(window_touchpad(win));
 
     const ULONG pad_w = 1000, pad_h = 800;
     TouchPointerValue frame[2] = { { 1, 100, 100, true }, { 2, 400, 300, true } };

@@ -91,11 +91,6 @@ void   command_line_split_free(char** args, int argc);
    the calling thread's last-error slot. */
 FILE* file_open_read(const char* path);
 
-/* PNG dump helper (stb_image_write). rgba is w*h*4 bytes. */
-bool test_write_png_rgba(const char* path, int w, int h, const unsigned char* rgba);
-bool test_write_bmp_rgb(const char* path, int w, int h, const unsigned char* rgb);
-bool test_write_jpg_rgb(const char* path, int w, int h, const unsigned char* rgb, int quality);
-
 /* --------------------------------------------------------------------------
    Errors. Each error is a heap string in a slot the caller owns.
    util_set_error/util_last_error use a thread-local slot; util_thread_shutdown()
@@ -120,7 +115,6 @@ bool        util_attach_console(void);
 
 /* DPI-aware pixel sizing helper: logical (96dpi) value -> device pixels. */
 int dpi_scale(int logical_px, UINT dpi);
-
 
 #ifndef WITHOUT_TESTS
 
@@ -161,21 +155,26 @@ void     perf_span_end_impl(PerfSpan span, const char* file, int line,
 
 /* --------------------------------------------------------------------------
    Debug instrumentation.
-   debug_runtime_setup() routes CRT errors to stderr and, in a debug build,
+   test_debug_runtime_setup() routes CRT errors to stderr and, in a debug build,
    validates the heap on every allocation and free.
    -------------------------------------------------------------------------- */
-void debug_runtime_setup(void);
+void test_debug_runtime_setup(void);
 
 #ifdef _DEBUG
 /* Returns true when the CRT heap is consistent, false when it is damaged. */
-bool  debug_heap_check(void);
+bool  test_debug_heap_check(void);
 
 /* Returns true when there are no leaks, false when leaks were reported. */
-bool  debug_dump_leaks(void);
+bool  test_debug_dump_leaks(void);
 #else
-#define debug_heap_check()     true
-#define debug_dump_leaks()     true
+#define test_debug_heap_check()     true
+#define test_debug_dump_leaks()     true
 #endif
+
+/* PNG dump helper (stb_image_write). rgba is w*h*4 bytes. */
+bool test_write_png_rgba(const char* path, int w, int h, const unsigned char* rgba);
+bool test_write_bmp_rgb(const char* path, int w, int h, const unsigned char* rgb);
+bool test_write_jpg_rgb(const char* path, int w, int h, const unsigned char* rgb, int quality);
 
 #else // !WITHOUT_TESTS
 

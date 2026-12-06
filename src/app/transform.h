@@ -59,7 +59,6 @@ void transform_note_area(Transform* t, int w, int h);
 /* Start from the configured default zoom, media centred. */
 void transform_reset(Transform* t);
 
-void test_transform_set_mode(Transform* t, ZoomMode mode); /* ZOOM_FIT / ZOOM_FILL / ZOOM_HUNDRED */
 ZoomMode transform_mode(const Transform* t);
 void transform_cycle_mode(Transform* t);       /* fit -> fill -> 100% -> fit */
 
@@ -80,4 +79,8 @@ void transform_rect(const Transform* t, MediaRect* out);
 void transform_zoom_rational(const Transform* t, long long* n, long long* d);
 int  transform_zoom_percent(const Transform* t);
 
+
+#ifndef WITHOUT_TESTS
+void test_transform_set_mode(Transform* t, ZoomMode mode); /* ZOOM_FIT / ZOOM_FILL / ZOOM_HUNDRED */
+#endif // !WITHOUT_TESTS
 #endif

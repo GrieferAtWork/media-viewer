@@ -72,7 +72,7 @@ static void t10_2_lazy_growth(Window* win)
     vo_rebuild_start(window_view_order(win));
     expect(vo_count(window_view_order(win)) == 0, "the rebuild did not empty the order");
     expect(!vo_has_prev(window_view_order(win)) && !vo_has_next(window_view_order(win)), "an empty order has neighbours");
-    expect(!test_vo_is_resolved(window_view_order(win), 0), "an empty order has a resolved entry");
+    expect(!vo_is_resolved(window_view_order(win), 0), "an empty order has a resolved entry");
 
     expect(vo_append(window_view_order(win), png) == 0, "the first entry was not appended");
     vo_set_index(window_view_order(win), 0);
@@ -83,8 +83,8 @@ static void t10_2_lazy_growth(Window* win)
     expect(vo_append(window_view_order(win), txt) == 1, "the second entry was not appended");
     expect(vo_has_next(window_view_order(win)), "the entry after the cursor is not a neighbour");
     expect(!vo_has_prev(window_view_order(win)), "an incomplete order wraps onto its end");
-    expect(test_vo_is_resolved(window_view_order(win), 1), "an appended entry is not resolved");
-    expect(!test_vo_is_resolved(window_view_order(win), 2), "an index past the end reports as resolved");
+    expect(vo_is_resolved(window_view_order(win), 1), "an appended entry is not resolved");
+    expect(!vo_is_resolved(window_view_order(win), 2), "an index past the end reports as resolved");
     expect(!test_vo_wait_resolved(window_view_order(win), 2, 0), "an index past the end became resolved");
     ui_invalidate(window_render(win));
     expect(test_ui_bar_control_enabled(window_bar(win), SLOT_NEXT) && !test_ui_bar_control_enabled(window_bar(win), SLOT_PREV),
@@ -123,7 +123,7 @@ static void t10_3_closed_order(Window* win)
 
     int count = vo_count(window_view_order(win));
     expect(count == 2, "the order holds %d entries, expected 2", count);
-    expect(test_vo_index(window_view_order(win)) == 0, "the cursor is not on the launched file");
+    expect(vo_index(window_view_order(win)) == 0, "the cursor is not on the launched file");
     expect(vo_find(window_view_order(win), png) == 0, "the launched file is not the first entry");
     expect(vo_find(window_view_order(win), txt) == 1, "the second admitted file is missing");
     expect(vo_find(window_view_order(win), exe) < 0, "a filtered file joined the order");
@@ -157,7 +157,7 @@ static void t10_8_filtered_initial_file(Window* win)
 
     expect(vo_count(window_view_order(win)) == 2, "the order holds %d entries, expected 2", vo_count(window_view_order(win)));
     expect(vo_find(window_view_order(win), txt) >= 0, "the filtered launched file is missing from the order");
-    expect(test_vo_index(window_view_order(win)) == vo_find(window_view_order(win), txt), "the cursor is not on the launched file");
+    expect(vo_index(window_view_order(win)) == vo_find(window_view_order(win), txt), "the cursor is not on the launched file");
     expect(vo_find(window_view_order(win), png) >= 0, "the admitted file is missing from the order");
     expect(vo_find(window_view_order(win), mp4) < 0, "a filtered file joined the order");
 
@@ -185,13 +185,13 @@ static void t10_4_gone_sibling(Window* win)
     expect(wb && DeleteFileW(wb), "the test could not delete the sibling");
     free(wb);
 
-    expect(test_vo_index(window_view_order(win)) == 0, "the cursor is not at the start of the order");
+    expect(vo_index(window_view_order(win)) == 0, "the cursor is not at the start of the order");
     const char* landed = vo_move(window_view_order(win), +1);
     expect(landed && strcmp(landed, c) == 0,
            "navigation landed on '%s' instead of the file that is still there",
            landed ? landed : "(null)");
-    expect(!test_vo_is_resolved(window_view_order(win), 1), "the deleted entry still counts as resolved");
-    expect(test_vo_index(window_view_order(win)) == 2, "the cursor did not move to the live entry");
+    expect(!vo_is_resolved(window_view_order(win), 1), "the deleted entry still counts as resolved");
+    expect(vo_index(window_view_order(win)) == 2, "the cursor did not move to the live entry");
 
     vo_shutdown(window_view_order(win));
     free(a); free(b); free(c);
@@ -215,7 +215,7 @@ static void t10_5_loop_config(Window* win)
     config_set("control-bar-visibility", "always");
     vo_seed(window_view_order(win), order, 3, c);
     ui_invalidate(window_render(win));
-    expect(test_vo_index(window_view_order(win)) == 2, "the cursor is not on the last entry");
+    expect(vo_index(window_view_order(win)) == 2, "the cursor is not on the last entry");
     expect(vo_has_prev(window_view_order(win)) && !vo_has_next(window_view_order(win)), "the last entry reports a next neighbour");
     expect(test_ui_bar_control_enabled(window_bar(win), SLOT_PREV) && !test_ui_bar_control_enabled(window_bar(win), SLOT_NEXT),
            "the bar's Next is enabled where there is none");
@@ -407,8 +407,8 @@ static void t10_11_seed_file_verbatim(Window* win)
     /* With an initial file that is not in the file, the cursor starts at the
        first entry. */
     expect(vo_seed_from_file(window_view_order(win), seed, "C:\\nowhere.png", false), "the seed file was not read again");
-    expect(test_vo_index(window_view_order(win)) == 0, "the cursor is not at the start of the order");
-    expect(vo_seed_from_file(window_view_order(win), seed, a, false) && test_vo_index(window_view_order(win)) == 0, "the cursor did not land on the launched file");
+    expect(vo_index(window_view_order(win)) == 0, "the cursor is not at the start of the order");
+    expect(vo_seed_from_file(window_view_order(win), seed, a, false) && vo_index(window_view_order(win)) == 0, "the cursor did not land on the launched file");
 
     /* A file that is not there is not read. */
     char* missing = fixture_path("no-such-seed.txt");
@@ -753,8 +753,8 @@ static void t10_20_two_orders_are_independent(Window* win)
 
     expect(vo_count(&first) == 2, "the first order holds %d entries", vo_count(&first));
     expect(vo_count(&second) == 2, "the second order holds %d entries", vo_count(&second));
-    expect(test_vo_index(&first) == 1, "the first order's cursor moved");
-    expect(test_vo_index(&second) == vo_find(&second, a),
+    expect(vo_index(&first) == 1, "the first order's cursor moved");
+    expect(vo_index(&second) == vo_find(&second, a),
            "the second order's cursor is not on the launched file");
 
     ViewOrder open;

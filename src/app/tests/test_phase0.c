@@ -575,7 +575,7 @@ static void t0_8_clock_and_stubs(Window* win)
 
     clock_fini(&clock);
 
-    expect(selftest_mode(), "the binary is not in self-test mode");
+    expect(stubs_active(), "the binary is not in self-test mode");
 
     open_externally("C:\\selftest\\sample.jpg");
     expect(test_last_open() != NULL &&

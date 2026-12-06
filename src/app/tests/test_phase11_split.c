@@ -175,7 +175,7 @@ static void t11_14_names_that_do_not_pair(Window* win)
 
     expect(!split_active(render_split(window_render(win))), "a .txt two entries away was paired");
     TextView* pane = render_textview(window_render(win));
-    expect(!pane || !textview_is_showing(pane), "a pane appeared for an unpaired .txt");
+    expect(!pane || !test_textview_is_showing(pane), "a pane appeared for an unpaired .txt");
     test_close_scene(win, f);
 
     /* A real pair with the layout switched off. */
@@ -183,7 +183,7 @@ static void t11_14_names_that_do_not_pair(Window* win)
     f = load_unit(win, "pair.png", "pair.txt");
     expect(!split_active(render_split(window_render(win))), "a pair split with the layout none");
     pane = render_textview(window_render(win));
-    expect(!pane || !textview_is_showing(pane), "the pane survived a layout of none");
+    expect(!pane || !test_textview_is_showing(pane), "the pane survived a layout of none");
     test_close_scene(win, f);
 
     /* The stem match is case-insensitive. */
@@ -223,7 +223,7 @@ static void t11_15_split_waits_for_the_neighbour(Window* win)
     expect(split_active(render_split(window_render(win))), "the pair did not split once both entries were known");
     expect(strcmp(split_side_b_path(render_split(window_render(win))), text) == 0, "the text side is \"%s\"",
            split_side_b_path(render_split(window_render(win))) ? split_side_b_path(render_split(window_render(win))) : "(none)");
-    expect(textview_is_showing(render_textview(window_render(win))), "the late neighbour produced no pane");
+    expect(test_textview_is_showing(render_textview(window_render(win))), "the late neighbour produced no pane");
 
     test_close_scene(win, test_frame_capture(win, window_render(win)));
     free(media);
@@ -254,7 +254,7 @@ static void t11_16_the_five_layouts(Window* win)
             expect(pane.w == w && pane.h == bottom, "%s leaves the media pane %dx%d",
                    layouts[i], pane.w, pane.h);
             TextView* tv = render_textview(window_render(win));
-            expect(!tv || !textview_is_showing(tv), "%s shows a text pane", layouts[i]);
+            expect(!tv || !test_textview_is_showing(tv), "%s shows a text pane", layouts[i]);
         } else {
             expect(split, "%s produced no panes", layouts[i]);
             int half = w / 2, halfh = bottom / 2;
@@ -350,12 +350,12 @@ static void t11_18_the_pair_is_one_step(Window* win)
     test_render_wait_idle(window_render(win), 2000);
     for (int i = 0; i < 3; ++i) ui_invalidate(window_render(win));
 
-    expect(test_vo_index(window_view_order(win)) == 0, "the cursor starts at entry %d", test_vo_index(window_view_order(win)));
+    expect(vo_index(window_view_order(win)) == 0, "the cursor starts at entry %d", vo_index(window_view_order(win)));
 
     render_go_next(window_render(win));
     test_render_wait_idle(window_render(win), 2000);
     for (int i = 0; i < 4; ++i) ui_invalidate(window_render(win));
-    expect(test_vo_index(window_view_order(win)) == 1, "next landed on entry %d, not the media", test_vo_index(window_view_order(win)));
+    expect(vo_index(window_view_order(win)) == 1, "next landed on entry %d, not the media", vo_index(window_view_order(win)));
     expect(strcmp(media_current_path(render_media(window_render(win))), media) == 0, "the media on screen is \"%s\"",
            media_current_path(render_media(window_render(win))));
     expect(split_active(render_split(window_render(win))), "the pair did not split");
@@ -363,16 +363,16 @@ static void t11_18_the_pair_is_one_step(Window* win)
     render_go_next(window_render(win));
     test_render_wait_idle(window_render(win), 2000);
     for (int i = 0; i < 4; ++i) ui_invalidate(window_render(win));
-    expect(test_vo_index(window_view_order(win)) == 3, "next landed on entry %d instead of stepping over the pair",
-           test_vo_index(window_view_order(win)));
+    expect(vo_index(window_view_order(win)) == 3, "next landed on entry %d instead of stepping over the pair",
+           vo_index(window_view_order(win)));
     expect(strcmp(media_current_path(render_media(window_render(win))), last) == 0, "the media on screen is \"%s\"",
            media_current_path(render_media(window_render(win))));
 
     render_go_prev(window_render(win));
     test_render_wait_idle(window_render(win), 2000);
     for (int i = 0; i < 4; ++i) ui_invalidate(window_render(win));
-    expect(test_vo_index(window_view_order(win)) == 1 || test_vo_index(window_view_order(win)) == 2,
-           "prev landed on entry %d, outside the pair", test_vo_index(window_view_order(win)));
+    expect(vo_index(window_view_order(win)) == 1 || vo_index(window_view_order(win)) == 2,
+           "prev landed on entry %d, outside the pair", vo_index(window_view_order(win)));
     expect(split_active(render_split(window_render(win))), "returning to the pair did not split");
     expect(strcmp(media_current_path(render_media(window_render(win))), media) == 0, "the media side is \"%s\"",
            media_current_path(render_media(window_render(win))));
@@ -653,7 +653,7 @@ static void t11_27_none_layout_keeps_the_files_apart(Window* win)
     ui_invalidate(window_render(win));
     expect(strcmp(media_current_path(render_media(window_render(win))), text) == 0, "the next item is \"%s\"",
            media_current_path(render_media(window_render(win))) ? media_current_path(render_media(window_render(win))) : "(none)");
-    expect(textview_is_showing(render_textview(window_render(win))), "the .txt item produced no pane");
+    expect(test_textview_is_showing(render_textview(window_render(win))), "the .txt item produced no pane");
 
     int px, py, pw, ph;
     expect(pane_rect(win, &px, &py, &pw, &ph), "the pane's geometry cannot be read");
@@ -690,18 +690,18 @@ static void t11_28_the_description_is_read_first(Window* win)
     /* Both decodes run at once; the small one is read while the large one is
        still being decoded. */
     expect(test_loader_wait_terminal(media_loader(text_item), 4000), "the description never finished");
-    expect(test_loader_status(media_loader(text_item)) == LOADER_LOADED, "the description ended with status %d",
-           (int)test_loader_status(media_loader(text_item)));
+    expect(loader_status(media_loader(text_item)) == LOADER_LOADED, "the description ended with status %d",
+           (int)loader_status(media_loader(text_item)));
     expect(loader_running(media_loader(media_item)), "the media finished before its description was read");
 
     expect(test_loader_wait_terminal(media_loader(media_item), 6000), "the media never finished");
-    expect(test_loader_status(media_loader(media_item)) == LOADER_LOADED, "the media ended with status %d",
-           (int)test_loader_status(media_loader(media_item)));
+    expect(loader_status(media_loader(media_item)) == LOADER_LOADED, "the media ended with status %d",
+           (int)loader_status(media_loader(media_item)));
 
     for (int i = 0; i < 4; ++i) ui_invalidate(window_render(win));
     Frame* f = test_frame_capture(win, window_render(win));
     expect(split_active(render_split(window_render(win))), "the pair did not split");
-    expect(textview_is_showing(render_textview(window_render(win))), "the description produced no pane");
+    expect(test_textview_is_showing(render_textview(window_render(win))), "the description produced no pane");
     test_close_scene(win, f);
 
     free(media);
@@ -753,7 +753,7 @@ static void t11_30_a_markdown_file_is_text(Window* win)
 {
     Frame* f = test_scene(win, "mdpair.md", 640, 400);
 
-    expect(textview_is_showing(render_textview(window_render(win))), "a .md produced no text pane");
+    expect(test_textview_is_showing(render_textview(window_render(win))), "a .md produced no text pane");
     TextDoc doc = test_textview_text(render_textview(window_render(win)));
     expect(doc.data != NULL && doc.len == 15 && memcmp(doc.data, "# heading\nbody\n", 15) == 0,
            "the .md reads as \"%s\"", doc.data ? doc.data : "(empty)");

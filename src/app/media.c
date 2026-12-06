@@ -161,10 +161,6 @@ static void media_clear(Media* m)   // [lock]
     media_overlay_hide_open_button(&m->_overlay);
 }
 
-/* Drop the current item: pixels, error text, pane, playback. A harness call on a
-   pipeline that holds no item does nothing. */
-void test_media_clear(Media* media) { if (media) media_clear(media); }
-
 Media* media_create(Window* owner_window, const char* path)
 {
     app_assert(owner_window != NULL);
@@ -179,17 +175,6 @@ Media* media_create(Window* owner_window, const char* path)
         return NULL;
     }
 
-    return m;
-}
-
-/* The item, with its decode waited for and its stages applied. */
-Media* test_media_create(Window* owner_window, const char* path)
-{
-    Media* m = media_create(owner_window, path);
-    if (!m) return NULL;
-
-    test_media_wait_loaded(m, 4000);
-    while (media_poll(m)) {}
     return m;
 }
 
@@ -211,11 +196,9 @@ void media_destroy(Media* media)
    holds no item decides that before the call. */
 
 const char*  media_current_path(Media* m) { app_assert(m != NULL); return m->_path; }
-const Image* test_media_image(Media* m)   { app_assert(m != NULL); return &m->_pixels; }
+MediaKind    media_kind(Media* m)         { app_assert(m != NULL); return m->_kind; }
 const char*  media_error_text(Media* m)   { app_assert(m != NULL); return error_get(m->_error); }
 bool         media_has_pixels(Media* m)   { app_assert(m != NULL); return image_is_valid(&m->_pixels); }
-MediaFormat  test_media_format(Media* m)  { app_assert(m != NULL); return m->_format; }
-MediaKind    media_kind(Media* m)         { app_assert(m != NULL); return m->_kind; }
 
 /* A file whose decode failed shows its error text, not media: there is nothing
    to pan or zoom in that state. */
@@ -232,26 +215,6 @@ bool media_item_present(Media* m)
    cannot seek is discovered while it is read, so it starts at 0. */
 bool media_is_animated(Media* m) { app_assert(m != NULL); return media_anim(m) != NULL; }
 bool media_is_vector(Media* m)   { app_assert(m != NULL); return m->_vec_ctx != NULL; }
-int  test_media_frame_count(Media* m) { app_assert(m != NULL); return m->_frames; }
-int  test_media_loops(Media* m)       { app_assert(m != NULL); return m->_loops; }
-
-void test_media_image_size(Media* m, int* w, int* h)
-{
-    app_assert(m != NULL);
-    int vw = media_is_vector(m) ? m->_vec_w : m->_pixels.w;
-    int vh = media_is_vector(m) ? m->_vec_h : m->_pixels.h;
-    if (w) *w = vw;
-    if (h) *h = vh;
-}
-
-void test_media_display_rect(Media* m, int* x0, int* y0, int* x1, int* y1)
-{
-    app_assert(m != NULL);
-    if (x0) *x0 = m->_rect_x0;
-    if (y0) *y0 = m->_rect_y0;
-    if (x1) *x1 = m->_rect_x1;
-    if (y1) *y1 = m->_rect_y1;
-}
 
 Transform*      media_view(Media* m)      { app_assert(m != NULL); return &m->_view; }
 MediaOverlay*   media_overlay(Media* m)   { app_assert(m != NULL); return &m->_overlay; }
@@ -366,22 +329,6 @@ bool media_poll(Media* m)
     if (anim && anim_harvest(anim)) changed = true;
     return changed;
 }
-
-/* Waits for this item's decode to reach a final state. Blocks on the loader's
-   state event; timeout_ms bounds the wait. */
-bool test_media_wait_loaded(Media* m, int timeout_ms)
-{
-    app_assert(m != NULL);
-    return test_loader_wait_terminal(&m->_loader, timeout_ms);
-}
-
-bool test_media_loading(Media* m)
-{
-    app_assert(m != NULL);
-    return !loader_idle(&m->_loader);
-}
-
-bool test_media_displayed_is_preview(Media* m) { app_assert(m != NULL); return m->_preview; }
 
 /* ---------------------------------------------------------------- composite */
 
@@ -731,3 +678,60 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
     media_overlay_hide_open_button(&m->_overlay);
     return true;
 }
+
+#ifndef WITHOUT_TESTS
+/* Drop the current item: pixels, error text, pane, playback. A harness call on a
+   pipeline that holds no item does nothing. */
+void test_media_clear(Media* media) { if (media) media_clear(media); }
+
+/* The item, with its decode waited for and its stages applied. */
+Media* test_media_create(Window* owner_window, const char* path)
+{
+    Media* m = media_create(owner_window, path);
+    if (!m) return NULL;
+
+    test_media_wait_loaded(m, 4000);
+    while (media_poll(m)) {}
+    return m;
+}
+
+const Image* test_media_image(Media* m)   { app_assert(m != NULL); return &m->_pixels; }
+MediaFormat  test_media_format(Media* m)  { app_assert(m != NULL); return m->_format; }
+
+int  test_media_frame_count(Media* m) { app_assert(m != NULL); return m->_frames; }
+int  test_media_loops(Media* m)       { app_assert(m != NULL); return m->_loops; }
+
+void test_media_image_size(Media* m, int* w, int* h)
+{
+    app_assert(m != NULL);
+    int vw = media_is_vector(m) ? m->_vec_w : m->_pixels.w;
+    int vh = media_is_vector(m) ? m->_vec_h : m->_pixels.h;
+    if (w) *w = vw;
+    if (h) *h = vh;
+}
+
+void test_media_display_rect(Media* m, int* x0, int* y0, int* x1, int* y1)
+{
+    app_assert(m != NULL);
+    if (x0) *x0 = m->_rect_x0;
+    if (y0) *y0 = m->_rect_y0;
+    if (x1) *x1 = m->_rect_x1;
+    if (y1) *y1 = m->_rect_y1;
+}
+
+/* Waits for this item's decode to reach a final state. Blocks on the loader's
+   state event; timeout_ms bounds the wait. */
+bool test_media_wait_loaded(Media* m, int timeout_ms)
+{
+    app_assert(m != NULL);
+    return test_loader_wait_terminal(&m->_loader, timeout_ms);
+}
+
+bool test_media_loading(Media* m)
+{
+    app_assert(m != NULL);
+    return !loader_idle(&m->_loader);
+}
+
+bool test_media_displayed_is_preview(Media* m) { app_assert(m != NULL); return m->_preview; }
+#endif // !WITHOUT_TESTS

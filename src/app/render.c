@@ -46,7 +46,6 @@
    media and its background meet in one pass without a channel shuffle.
    -------------------------------------------------------------------------- */
 
-
 /* The viewport's first pixel inside the world buffer. */
 static unsigned char* view_bits(const Render* r)
 {
@@ -80,12 +79,6 @@ TextView* render_textview(Render* r)
    lazily, so a pair only becomes a unit once both of its entries are in it. */
 bool render_poll(Render* r) { return split_poll(&r->_pipeline); }
 
-/* Every decode the pipeline holds is at rest. */
-bool test_render_wait_idle(Render* r, int timeout_ms)
-{
-    return test_split_wait_idle(&r->_pipeline, timeout_ms);
-}
-
 /* Put the view-order entry `path` on the pipeline: the media objects of its unit
    decode on their own loader threads, and the sides of the unit it replaces keep
    painting their panes until the new ones have something to show. */
@@ -106,7 +99,7 @@ void render_show(Render* r, const char* path)
 static const char* step_unit(Render* r, int delta)
 {
     ViewOrder* order = window_view_order(r->_owner_window);
-    int start = test_vo_index(order);
+    int start = vo_index(order);
     const char* path = vo_move(order, delta);
 
     if (path && split_item_in_unit(&r->_pipeline, path)) {
@@ -122,26 +115,6 @@ static const char* step_unit(Render* r, int delta)
 
 void render_go_prev(Render* r) { const char* path = step_unit(r, -1); if (path) render_show(r, path); }
 void render_go_next(Render* r) { const char* path = step_unit(r, +1); if (path) render_show(r, path); }
-
-/* A synchronous display for the self-test suite: the pipeline comes up, its
-   decodes are waited for, and their stages are applied before the call returns. */
-bool render_load(Render* r, const char* path)
-{
-    if (!path || !path[0]) return false;
-
-    render_show(r, path);
-    test_split_wait_loaded(&r->_pipeline);
-
-    Media* pane = render_media(r);
-    return pane && (media_has_pixels(pane) || media_is_vector(pane) || media_kind(pane) == KIND_TEXT);
-}
-
-/* Empty the pipeline: no unit, no backdrop, no pane. */
-void render_clear_display(Render* r)
-{
-    split_clear(&r->_pipeline);
-    note_window_title(r);
-}
 
 static HBITMAP make_dib(HDC ref_dc, int w, int h, unsigned char** out_bits)
 {
@@ -474,6 +447,33 @@ void ui_invalidate(Render* r)
     ui_bar_repaint(window_bar(r->_owner_window));
 }
 
+#ifndef WITHOUT_TESTS
+/* Every decode the pipeline holds is at rest. */
+bool test_render_wait_idle(Render* r, int timeout_ms)
+{
+    return test_split_wait_idle(&r->_pipeline, timeout_ms);
+}
+
+/* A synchronous display for the self-test suite: the pipeline comes up, its
+   decodes are waited for, and their stages are applied before the call returns. */
+bool test_render_load(Render* r, const char* path)
+{
+    if (!path || !path[0]) return false;
+
+    render_show(r, path);
+    test_split_wait_loaded(&r->_pipeline);
+
+    Media* pane = render_media(r);
+    return pane && (media_has_pixels(pane) || media_is_vector(pane) || media_kind(pane) == KIND_TEXT);
+}
+
+/* Empty the pipeline: no unit, no backdrop, no pane. */
+void test_render_clear_display(Render* r)
+{
+    split_clear(&r->_pipeline);
+    note_window_title(r);
+}
+
 int test_render_composite_count(Render* r) { return (int)r->_composite_count; }
 int test_render_commit_count(Render* r)    { return (int)r->_commit_count; }
 int test_render_blit_count(Render* r)      { return (int)r->_blit_count; }
@@ -487,3 +487,4 @@ void test_render_buffer_size(Render* r, int* w, int* h)
     if (w) *w = r->_viewport_width;
     if (h) *h = r->_viewport_height;
 }
+#endif // !WITHOUT_TESTS

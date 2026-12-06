@@ -335,8 +335,8 @@ static void t8_6_first_frame_early(Window* win)
     expect(test_loader_first_frame(loader), "the loader does not report its first frame");
 
     expect(test_loader_wait_terminal(loader, 1000), "the decode never reached a terminal state");
-    expect(test_loader_status(loader) == LOADER_LOADED,
-           "a file whose second frame is broken ended as %d", (int)test_loader_status(loader));
+    expect(loader_status(loader) == LOADER_LOADED,
+           "a file whose second frame is broken ended as %d", (int)loader_status(loader));
     expect(render_poll(window_render(win)), "the decode published no stage");
 
     expect(media_has_pixels(render_media(window_render(win))), "frame 0 of the broken file is not on screen");
@@ -673,7 +673,7 @@ static void t8_9_non_seekable_fallback(Window* win)
     long long baseline = test_image_live_buffers();
 
     Frame* f = test_open_scene(win, 400, 300);
-    bool loaded = render_load(window_render(win), path);
+    bool loaded = test_render_load(window_render(win), path);
     pipe_feed_finish(&feed, feed_thread);
     free(path);
 

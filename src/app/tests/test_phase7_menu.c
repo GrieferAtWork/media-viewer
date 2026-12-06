@@ -241,11 +241,11 @@ static void t7_45_unusable_menu_entries_are_greyed(Window* win)
     ui_invalidate(window_render(win));
     expect(!test_ui_menu_item_enabled(window_menu(win), prev_at), "Prev is enabled at the first item with looping off");
     expect(!test_ui_menu_invoke(window_menu(win), prev_at), "the greyed Prev entry was invoked");
-    expect(test_vo_index(window_view_order(win)) == 0, "the greyed Prev moved the view-order to %d", test_vo_index(window_view_order(win)));
+    expect(vo_index(window_view_order(win)) == 0, "the greyed Prev moved the view-order to %d", vo_index(window_view_order(win)));
 
     expect(test_ui_menu_item_enabled(window_menu(win), next_at), "Next is greyed although a second item exists");
     expect(test_ui_menu_invoke(window_menu(win), next_at), "the Next entry could not be invoked");
-    expect(test_vo_index(window_view_order(win)) == 1, "Next moved the view-order to %d, expected 1", test_vo_index(window_view_order(win)));
+    expect(vo_index(window_view_order(win)) == 1, "Next moved the view-order to %d, expected 1", vo_index(window_view_order(win)));
     expect(test_media_wait_loaded(render_media(window_render(win)), 2000), "navigation to the second item never finished");
 
     /* Turning looping on makes Prev usable again without a reload. */
@@ -253,11 +253,11 @@ static void t7_45_unusable_menu_entries_are_greyed(Window* win)
     ui_invalidate(window_render(win));
     expect(test_ui_menu_item_enabled(window_menu(win), prev_at), "loop-vieworder=true did not enable Prev");
     expect(test_ui_menu_invoke(window_menu(win), prev_at), "the enabled Prev entry could not be invoked");
-    expect(test_vo_index(window_view_order(win)) == 0, "looping from the second item landed on %d", test_vo_index(window_view_order(win)));
+    expect(vo_index(window_view_order(win)) == 0, "looping from the second item landed on %d", vo_index(window_view_order(win)));
 
     /* Pure text has no zoom: the zoom entries stay, greyed. */
     char* txt = fixture_path("notes.txt");
-    render_load(window_render(win), txt);
+    test_render_load(window_render(win), txt);
     free(txt);
     ui_invalidate(window_render(win));
 
@@ -341,7 +341,7 @@ static void t7_47_menu_entries_need_viewable_media(Window* win)
            "the disabled zoom-in control carries command %d",
            ui_bar_command_for_id(window_bar(win), UI_BAR_CONTROL_ID(SLOT_ZOOMIN)));
 
-    render_load(window_render(win), a);
+    test_render_load(window_render(win), a);
     expect(test_media_wait_loaded(render_media(window_render(win)), 2000), "the reload never finished");
     ui_invalidate(window_render(win));
 
@@ -354,7 +354,7 @@ static void t7_47_menu_entries_need_viewable_media(Window* win)
 
     /* A file whose decode failed: its error text stands in place of the media. */
     char* bad = fixture_path("truncated.png");
-    render_load(window_render(win), bad);
+    test_render_load(window_render(win), bad);
     ui_invalidate(window_render(win));
     expect(media_error_text(render_media(window_render(win)))[0], "the broken file did not produce an error view");
 

@@ -802,7 +802,7 @@ static void t4_24_the_media_item_carries_what_its_handler_reported(Window* win)
 {
 
     char* path = fixture_path("seed8.png");
-    expect(render_load(window_render(win), path), "seed8.png did not load: %s", media_error_text(render_media(window_render(win))));
+    expect(test_render_load(window_render(win), path), "seed8.png did not load: %s", media_error_text(render_media(window_render(win))));
     expect(test_media_frame_count(render_media(window_render(win))) == 1, "a still PNG reports %d frames", test_media_frame_count(render_media(window_render(win))));
     expect(test_media_loops(render_media(window_render(win))) == 1, "a still PNG loops %d times", test_media_loops(render_media(window_render(win))));
     expect(!media_is_animated(render_media(window_render(win))), "a still PNG is reported as animated");
@@ -812,7 +812,7 @@ static void t4_24_the_media_item_carries_what_its_handler_reported(Window* win)
     free(path);
 
     path = fixture_path("sample.psd");
-    expect(render_load(window_render(win), path), "sample.psd did not load: %s", media_error_text(render_media(window_render(win))));
+    expect(test_render_load(window_render(win), path), "sample.psd did not load: %s", media_error_text(render_media(window_render(win))));
     expect(test_media_frame_count(render_media(window_render(win))) == 1 && !media_is_animated(render_media(window_render(win))),
            "the PSD item reports %d frames and animation %d",
            test_media_frame_count(render_media(window_render(win))), media_is_animated(render_media(window_render(win))));
@@ -820,7 +820,7 @@ static void t4_24_the_media_item_carries_what_its_handler_reported(Window* win)
 
     /* The SVG handler keeps geometry, never pixels: it rasterizes per paint. */
     path = fixture_path("square.svg");
-    expect(render_load(window_render(win), path), "square.svg did not load: %s", media_error_text(render_media(window_render(win))));
+    expect(test_render_load(window_render(win), path), "square.svg did not load: %s", media_error_text(render_media(window_render(win))));
     expect(!media_has_pixels(render_media(window_render(win))), "the SVG handler produced a bitmap");
     expect(media_is_vector(render_media(window_render(win))), "the SVG item has no vector context");
     expect(!media_is_animated(render_media(window_render(win))), "an SVG is reported as animated");
@@ -830,7 +830,7 @@ static void t4_24_the_media_item_carries_what_its_handler_reported(Window* win)
     free(path);
 
     path = fixture_path("clip.mp4");
-    render_load(window_render(win), path);
+    test_render_load(window_render(win), path);
     expect(!media_has_pixels(render_media(window_render(win))), "the video handler produced pixels");
     expect(strstr(media_error_text(render_media(window_render(win))), "ffmpeg") != NULL,
            "the video error text is \"%s\"", media_error_text(render_media(window_render(win))));

@@ -1,7 +1,6 @@
 #include "definc.h"
 //
 
-
 #include "ui_bar.h"
 
 #include <string.h>
@@ -108,8 +107,6 @@ bool ui_bar_is_visible(UIBar* bar)
     return bar->_master_visible && config_allows_bar(bar);
 }
 
-void test_ui_bar_media_has_audio(UIBar* bar, bool audio) { bar->_media_has_audio = audio; }
-
 bool ui_bar_has_audio(UIBar* bar) { return bar->_media_has_audio; }
 
 /* A new item starts its seek bar at the first frame. */
@@ -200,8 +197,6 @@ void ui_bar_set_seek(UIBar* bar, int pos)
     slider_set(s, s->_min, s->_max, pos);
 }
 
-int test_ui_bar_seek_position(UIBar* bar) { return bar->_controls[SLOT_SEEK]._pos; }
-
 void ui_bar_set_volume(UIBar* bar, int percent)     /* 0..100 */
 {
     if (percent < 0) percent = 0;
@@ -226,7 +221,6 @@ int ui_bar_toggle_mute(UIBar* bar)
 }
 
 int  ui_bar_volume(UIBar* bar)             { return bar->_controls[SLOT_VOLUME]._pos; }
-bool test_ui_bar_volume_muted(UIBar* bar)  { return bar->_volume_muted; }
 int  ui_bar_effective_volume(UIBar* bar)
 {
     return bar->_volume_muted ? 0 : bar->_controls[SLOT_VOLUME]._pos;
@@ -424,18 +418,6 @@ void ui_bar_init(UIBar* bar, Window* owner_window)
     ui_bar_set_volume(bar, 100);
 }
 
-bool test_ui_bar_control_shown(UIBar* bar, BarSlot slot)
-{
-    if (slot < 0 || slot >= SLOT_COUNT) return false;
-    return control_is_shown(bar->_controls[slot]._hwnd);
-}
-
-bool test_ui_bar_control_enabled(UIBar* bar, BarSlot slot)
-{
-    HWND h = ui_bar_control(bar, slot);
-    return h && IsWindow(h) && IsWindowEnabled(h);
-}
-
 /* --------------------------------------------------------------------------
    Painting a button.
 
@@ -588,15 +570,6 @@ void ui_bar_draw_item(UIBar* bar, const DRAWITEMSTRUCT* dis)
         paint_button(bar, dis->hDC, w, h, c, dis);
     }
     c->_face_stamp = control_stamp(c);
-}
-
-/* Where a control's glyph sits inside its own box, in device pixels. */
-bool test_ui_bar_control_glyph(UIBar* bar, BarSlot slot, int* gx, int* gy, int* gs)
-{
-    if (slot < 0 || slot >= SLOT_COUNT) return false;
-    UIBarControl* c = &bar->_controls[slot];
-    if (!control_is_shown(c->_hwnd) || c->_is_slider) return false;
-    return glyph_box(bar, c->_w, c->_h, gx, gy, gs);
 }
 
 /* An owner-drawn button has no built-in pointer tracking, so the hot state is
@@ -880,18 +853,6 @@ HWND ui_bar_control(UIBar* bar, BarSlot slot)
     return bar->_controls[slot]._hwnd;
 }
 
-bool test_ui_bar_control_geometry(UIBar* bar, BarSlot slot, int* x, int* y, int* w, int* h)
-{
-    if (slot < 0 || slot >= SLOT_COUNT) return false;
-    UIBarControl* c = &bar->_controls[slot];
-    if (!control_is_shown(c->_hwnd)) return false;
-    if (x) *x = c->_x;
-    if (y) *y = c->_y;
-    if (w) *w = c->_w;
-    if (h) *h = c->_h;
-    return true;
-}
-
 void ui_bar_fini(UIBar* bar)
 {
     app_assert(bar != NULL);
@@ -908,3 +869,44 @@ void ui_bar_fini(UIBar* bar)
 
     DBG_memset(bar, sizeof(UIBar));
 }
+
+#ifndef WITHOUT_TESTS
+void test_ui_bar_media_has_audio(UIBar* bar, bool audio) { bar->_media_has_audio = audio; }
+
+int test_ui_bar_seek_position(UIBar* bar) { return bar->_controls[SLOT_SEEK]._pos; }
+
+bool test_ui_bar_volume_muted(UIBar* bar)  { return bar->_volume_muted; }
+
+bool test_ui_bar_control_shown(UIBar* bar, BarSlot slot)
+{
+    if (slot < 0 || slot >= SLOT_COUNT) return false;
+    return control_is_shown(bar->_controls[slot]._hwnd);
+}
+
+bool test_ui_bar_control_enabled(UIBar* bar, BarSlot slot)
+{
+    HWND h = ui_bar_control(bar, slot);
+    return h && IsWindow(h) && IsWindowEnabled(h);
+}
+
+/* Where a control's glyph sits inside its own box, in device pixels. */
+bool test_ui_bar_control_glyph(UIBar* bar, BarSlot slot, int* gx, int* gy, int* gs)
+{
+    if (slot < 0 || slot >= SLOT_COUNT) return false;
+    UIBarControl* c = &bar->_controls[slot];
+    if (!control_is_shown(c->_hwnd) || c->_is_slider) return false;
+    return glyph_box(bar, c->_w, c->_h, gx, gy, gs);
+}
+
+bool test_ui_bar_control_geometry(UIBar* bar, BarSlot slot, int* x, int* y, int* w, int* h)
+{
+    if (slot < 0 || slot >= SLOT_COUNT) return false;
+    UIBarControl* c = &bar->_controls[slot];
+    if (!control_is_shown(c->_hwnd)) return false;
+    if (x) *x = c->_x;
+    if (y) *y = c->_y;
+    if (w) *w = c->_w;
+    if (h) *h = c->_h;
+    return true;
+}
+#endif // !WITHOUT_TESTS

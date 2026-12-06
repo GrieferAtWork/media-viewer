@@ -446,7 +446,7 @@ static void t4_11_corrupt_file_reports_library_message(Window* win)
     /* The same path carries stb's reason for a file it cannot parse. */
     {
         char* p = fixture_path("truncated_bmp.bmp");
-        render_load(window_render(win), p);
+        test_render_load(window_render(win), p);
         free(p);
         err = media_error_text(render_media(window_render(win)));
         expect(!media_has_pixels(render_media(window_render(win))), "a 3-byte bmp decoded into pixels");
@@ -458,7 +458,7 @@ static void t4_11_corrupt_file_reports_library_message(Window* win)
 
     {
         char* p = fixture_path("truncated.jpg");
-        render_load(window_render(win), p);
+        test_render_load(window_render(win), p);
         free(p);
         err = media_error_text(render_media(window_render(win)));
         expect(!media_has_pixels(render_media(window_render(win))), "a truncated jpeg decoded into pixels");
@@ -473,7 +473,7 @@ static void t4_11_corrupt_file_reports_library_message(Window* win)
 
     {
         char* p = fixture_path("header_only.jpg");
-        render_load(window_render(win), p);
+        test_render_load(window_render(win), p);
         free(p);
         err = media_error_text(render_media(window_render(win)));
         expect(!media_has_pixels(render_media(window_render(win))), "a header-only jpeg decoded into pixels");
@@ -484,7 +484,7 @@ static void t4_11_corrupt_file_reports_library_message(Window* win)
 
     {
         char* p = fixture_path("empty.png");
-        render_load(window_render(win), p);
+        test_render_load(window_render(win), p);
         free(p);
         err = media_error_text(render_media(window_render(win)));
         expect(!media_has_pixels(render_media(window_render(win))), "a 0-byte png decoded into pixels");
@@ -590,7 +590,7 @@ static void t4_14_stills_decode_without_a_dll(Window* win)
 
     for (int i = 0; i < (int)countof(stills); ++i) {
         char* path = fixture_path(stills[i]);
-        expect(render_load(window_render(win), path), "%s failed to decode: %s", stills[i],
+        expect(test_render_load(window_render(win), path), "%s failed to decode: %s", stills[i],
                media_error_text(render_media(window_render(win))));
         free(path);
     }
@@ -636,7 +636,7 @@ static void t4_15_error_text_stays_inside_the_media_area(Window* win)
 static void t4_25_grayscale_jpeg_expands_to_gray(Window* win)
 {
     char* path = fixture_path("gray_blocks32.jpg");
-    render_load(window_render(win), path);
+    test_render_load(window_render(win), path);
     free(path);
 
     expect_decoded(win, "gray_blocks32.jpg");
@@ -669,7 +669,7 @@ static void t4_25_grayscale_jpeg_expands_to_gray(Window* win)
 static void t4_26_cmyk_jpeg_applies_its_key(Window* win)
 {
     char* path = fixture_path("cmyk_blocks32.jpg");
-    render_load(window_render(win), path);
+    test_render_load(window_render(win), path);
     free(path);
 
     expect_decoded(win, "cmyk_blocks32.jpg");
@@ -716,7 +716,7 @@ static void t4_29_non_ascii_name_decodes(Window* win)
            "could not write the unicode-named fixture: %s", util_last_error());
     free(bytes); free(seed);
 
-    expect(render_load(window_render(win), path), "the unicode-named PNG did not decode: %s",
+    expect(test_render_load(window_render(win), path), "the unicode-named PNG did not decode: %s",
            media_error_text(render_media(window_render(win))));
     const Image* im = test_media_image(render_media(window_render(win)));
     expect(im != NULL && im->w == 8 && im->h == 8, "the unicode-named PNG decoded as %dx%d",

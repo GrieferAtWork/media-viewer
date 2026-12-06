@@ -10,7 +10,7 @@
 #include "icons.h"
 #include "window.h"
 #include "util.h"
-#include "stubs.h"   /* selftest_mode() */
+#include "stubs.h"   /* stubs_active() */
 #include "media.h"
 #include "render.h"
 #include "vieworder.h"
@@ -333,7 +333,7 @@ void ui_menu_show(UIMenu* m, int x, int y)
     HMENU menu = menu_current(m);
     if (!menu) return;
 
-    if (selftest_mode()) {
+    if (stubs_active()) {
         /* The harness never shows the window, so no popup is drawn; the menu
            was still built, and its contents are what the tests inspect. */
         return;
@@ -354,6 +354,7 @@ void ui_menu_show(UIMenu* m, int x, int y)
     }
 }
 
+#ifndef WITHOUT_TESTS
 int test_ui_menu_item_count(UIMenu* m)
 {
     HMENU menu = menu_current(m);
@@ -432,3 +433,4 @@ bool test_ui_menu_invoke(UIMenu* m, int index)
 }
 
 int test_ui_menu_show_count(UIMenu* m) { app_assert(m != NULL); return m->_show_count; }
+#endif // !WITHOUT_TESTS

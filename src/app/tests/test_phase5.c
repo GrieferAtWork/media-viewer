@@ -33,7 +33,7 @@
 /* The word for a loader's state, for failure messages. */
 static const char* loader_state(LoaderThread* loader)
 {
-    switch (test_loader_status(loader)) {
+    switch (loader_status(loader)) {
         case LOADER_RUNNING: return "running";
         case LOADER_LOADED:  return "loaded";
         case LOADER_FAILED:  return "failed";
@@ -45,7 +45,7 @@ static const char* loader_state(LoaderThread* loader)
     can never reach an assertion of this one. */
 static Frame* empty_scene(Window* win, int w, int h)
 {
-    render_clear_display(window_render(win));
+    test_render_clear_display(window_render(win));
     return test_open_scene(win, w, h);
 }
 
@@ -193,7 +193,7 @@ static void t5_1_thumbnail_first(Window* win)
     if (!loader) { test_close_scene(win, scene); free(path); return; }
 
     expect(test_loader_wait_thumbnail(loader, 2000), "exif_thumb.jpg handed over no embedded preview");
-    expect(test_loader_status(loader) == LOADER_RUNNING,
+    expect(loader_status(loader) == LOADER_RUNNING,
            "the preview arrived when the decode was already %s", loader_state(loader));
 
     ui_invalidate(window_render(win));
@@ -220,7 +220,7 @@ static void t5_1_thumbnail_first(Window* win)
     /* The full picture replaces the preview: same file, own pixels. */
     test_frame_free(f);
     expect(test_loader_wait_terminal(loader, 3000), "the 2000x2000 decode never finished");
-    expect(test_loader_status(loader) == LOADER_LOADED, "the 2000x2000 decode ended %s",
+    expect(loader_status(loader) == LOADER_LOADED, "the 2000x2000 decode ended %s",
            loader_state(loader));
     ui_invalidate(window_render(win));
     f = test_frame_capture(win, window_render(win));
@@ -248,7 +248,7 @@ static void t5_2_loading_overlay(Window* win)
     expect(loader != NULL, "no pipeline for huge.ppm: %s", util_last_error());
     expect(test_loader_wait_overlay(loader, 2000),
            "the 8000x2000 decode never passed the %d ms mark", LOADER_OVERLAY_MS);
-    expect(test_loader_status(loader) == LOADER_RUNNING,
+    expect(loader_status(loader) == LOADER_RUNNING,
            "the decode is %s, so there is nothing in flight to overlay", loader_state(loader));
     expect(!media_has_pixels(render_media(window_render(win))), "the media's pixels arrived before the overlay armed");
 
@@ -281,7 +281,7 @@ static void t5_2_loading_overlay(Window* win)
     test_frame_free(f);
 
     expect(test_loader_wait_terminal(loader, 4000), "the 8000x2000 decode never finished");
-    expect(test_loader_status(loader) == LOADER_LOADED, "the 8000x2000 decode ended %s",
+    expect(loader_status(loader) == LOADER_LOADED, "the 8000x2000 decode ended %s",
            loader_state(loader));
     expect(!loader_overlay_armed(loader), "the overlay is still armed once the media is loaded");
     expect(!test_media_loading(render_media(window_render(win))), "the media is still reported as loading");
@@ -312,7 +312,7 @@ static void t5_3_no_overlay_for_fast(Window* win)
     LoaderThread* loader = media_loader(render_media(window_render(win)));
     expect(loader != NULL, "no pipeline for seed16.png: %s", util_last_error());
     expect(test_loader_wait_terminal(loader, 2000), "the 16x16 decode never finished");
-    expect(test_loader_status(loader) == LOADER_LOADED, "the 16x16 decode ended %s",
+    expect(loader_status(loader) == LOADER_LOADED, "the 16x16 decode ended %s",
            loader_state(loader));
     expect(!loader_overlay_armed(loader), "the 16x16 decode armed the overlay");
     expect(!test_loader_preview(loader), "the PNG carries no preview stage");
@@ -352,7 +352,7 @@ static void t5_4_previous_stays(Window* win)
     LoaderThread* second = media_loader(split_side_a(render_split(window_render(win))));
     expect(second != NULL, "the navigation produced no pipeline for huge.ppm: %s", util_last_error());
     expect(test_loader_wait_running(second, 2000), "the loader thread never picked up huge.ppm");
-    expect(test_loader_status(second) == LOADER_RUNNING,
+    expect(loader_status(second) == LOADER_RUNNING,
            "huge.ppm is %s before the screen is composited", loader_state(second));
     expect(test_loader_pending_stages(second) == 0, "huge.ppm published a stage while it was decoding");
 
@@ -370,7 +370,7 @@ static void t5_4_previous_stays(Window* win)
     test_frame_free(f);
 
     expect(test_loader_wait_terminal(second, 4000), "huge.ppm never finished");
-    expect(test_loader_status(second) == LOADER_LOADED, "huge.ppm ended %s", loader_state(second));
+    expect(loader_status(second) == LOADER_LOADED, "huge.ppm ended %s", loader_state(second));
     ui_invalidate(window_render(win));
     f = test_frame_capture(win, window_render(win));
     test_media_image_size(render_media(window_render(win)), &w, &h);
@@ -410,7 +410,7 @@ static void t5_5_cancel_on_navigate(Window* win)
     expect(second != NULL && strcmp(split_side_a_path(render_split(window_render(win))), b) == 0,
            "navigation produced no pipeline for the neighbour");
     expect(test_media_wait_loaded(render_media(window_render(win)), 2000), "the neighbour never finished loading");
-    expect(test_loader_status(second) == LOADER_LOADED, "the neighbour is %s", loader_state(second));
+    expect(loader_status(second) == LOADER_LOADED, "the neighbour is %s", loader_state(second));
 
     /* The repaint harvests the neighbour's stage; the abandoned decode produced
        no stage and left no pixels behind. */
@@ -504,7 +504,7 @@ static void t5_7_main_thread_never_blocks(Window* win)
        composite happened, and the decode is not terminal. */
     expect(test_render_composite_count(window_render(win)) == c0, "bringing up a pipeline composited %d scenes",
            test_render_composite_count(window_render(win)) - c0);
-    expect(test_loader_status(loader) != LOADER_LOADED, "render_show returned a finished decode");
+    expect(loader_status(loader) != LOADER_LOADED, "render_show returned a finished decode");
 
     expect(test_loader_wait_running(loader, 2000), "the loader thread never picked up the decode");
 
@@ -523,11 +523,11 @@ static void t5_7_main_thread_never_blocks(Window* win)
 
     /* The repaint is back while the decode is still in flight, so it cannot have
        waited for it. */
-    expect(test_loader_status(loader) == LOADER_RUNNING,
+    expect(loader_status(loader) == LOADER_RUNNING,
            "the UI thread's repaint came back after the decode was %s", loader_state(loader));
 
     expect(test_loader_wait_terminal(loader, 4000), "huge.ppm never finished");
-    expect(test_loader_status(loader) == LOADER_LOADED, "huge.ppm ended %s", loader_state(loader));
+    expect(loader_status(loader) == LOADER_LOADED, "huge.ppm ended %s", loader_state(loader));
 
     ui_invalidate(window_render(win));
     Frame* f = test_frame_capture(win, window_render(win));
@@ -579,7 +579,7 @@ static void t5_8_loader_is_reentrant(Window* win)
 
     LoaderThread* last = media_loader(split_side_a(render_split(window_render(win))));
     expect(test_loader_wait_terminal(last, 4000), "the newest decode never finished");
-    expect(test_loader_status(last) == LOADER_LOADED, "the newest decode ended %s", loader_state(last));
+    expect(loader_status(last) == LOADER_LOADED, "the newest decode ended %s", loader_state(last));
 
     /* The newest item publishes its stages in order: the embedded preview first,
        then the media. Each composite harvests one of them. */
@@ -595,7 +595,7 @@ static void t5_8_loader_is_reentrant(Window* win)
 
     expect(test_image_live_buffers() == baseline + 1,
            "%d pixel buffers are live; the displayed item is one", (int)test_image_live_buffers());
-    render_clear_display(window_render(win));
+    test_render_clear_display(window_render(win));
     ui_invalidate(window_render(win));
     expect(test_image_live_buffers() == baseline,
            "%d pixel buffers survived the abandoned decodes", (int)test_image_live_buffers());
@@ -617,7 +617,7 @@ static void t5_9_psd_preview_first(Window* win)
 
     expect(loader != NULL, "no pipeline for preview.psd: %s", util_last_error());
     expect(test_loader_wait_thumbnail(loader, 2000), "preview.psd handed over no embedded preview");
-    expect(test_loader_status(loader) == LOADER_RUNNING,
+    expect(loader_status(loader) == LOADER_RUNNING,
            "the preview arrived when the decode was already %s", loader_state(loader));
 
     ui_invalidate(window_render(win));
@@ -635,7 +635,7 @@ static void t5_9_psd_preview_first(Window* win)
 
     test_frame_free(f);
     expect(test_loader_wait_terminal(loader, 3000), "preview.psd never finished loading");
-    expect(test_loader_status(loader) == LOADER_LOADED, "preview.psd ended %s", loader_state(loader));
+    expect(loader_status(loader) == LOADER_LOADED, "preview.psd ended %s", loader_state(loader));
     ui_invalidate(window_render(win));
     f = test_frame_capture(win, window_render(win));
     test_media_image_size(render_media(window_render(win)), &w, &h);

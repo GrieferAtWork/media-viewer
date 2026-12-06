@@ -44,7 +44,7 @@ the pool.
 | `loader_abandon(loader)` | the item this loader decodes is no longer the one on screen: the decode stops at its next unit of work and publishes nothing; the worker stays up for playback |
 | `loader_wake(loader)` | wake the worker so it runs its pump |
 | `loader_nudge_frames(loader)` | post the frame nudge to the window |
-| `test_loader_status(loader)` | `LOADER_PENDING`, `LOADER_RUNNING`, `LOADER_LOADED`, `LOADER_FAILED` |
+| `loader_status(loader)` | `LOADER_PENDING`, `LOADER_RUNNING`, `LOADER_LOADED`, `LOADER_FAILED` |
 | `loader_running(loader)` / `loader_idle(loader)` | the decode is in flight / it is terminal |
 | `loader_overlay_armed(loader)` | the decode passed `LOADER_OVERLAY_MS` (10) |
 | `test_loader_pending_stages(loader)` | published stages not yet harvested |

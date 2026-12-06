@@ -12,7 +12,6 @@
 typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
-
 /* --------------------------------------------------------------------------
    ui_menu.c - the right-click menu.
 
@@ -75,6 +74,8 @@ void ui_menu_show(UIMenu* menu, int x, int y);
 void ui_menu_measure_item(UIMenu* menu, MEASUREITEMSTRUCT* mis);
 void ui_menu_draw_item(UIMenu* menu, const DRAWITEMSTRUCT* dis);
 
+
+#ifndef WITHOUT_TESTS
 /* Inspecting the menu without showing it. */
 int         test_ui_menu_item_count(UIMenu* menu);
 const char* test_ui_menu_item_text(UIMenu* menu, int index);  /* the entry's label, owned here */
@@ -88,6 +89,6 @@ bool test_ui_menu_item_glyph(UIMenu* menu, int index, int* x, int* y, int* size)
 /* Post the WM_COMMAND menu item `index` would send, and pump it. */
 bool test_ui_menu_invoke(UIMenu* menu, int index);
 
-int test_ui_menu_show_count(UIMenu* menu);               /* how many times it was opened */
-
+int test_ui_menu_show_count(UIMenu* menu); /* how many times it was opened */
+#endif // !WITHOUT_TESTS
 #endif

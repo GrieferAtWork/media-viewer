@@ -52,14 +52,6 @@ typedef enum ScaleKernel {
     KERNEL_AREA    = 2
 } ScaleKernel;
 
-/* Pure whole-image resampling; dst is dw*dh*4 bytes. */
-bool test_scale_nearest(const unsigned char* src, int sw, int sh,
-                   unsigned char* dst, int dw, int dh);
-bool test_scale_linear (const unsigned char* src, int sw, int sh,
-                   unsigned char* dst, int dw, int dh);
-bool test_scale_area   (const unsigned char* src, int sw, int sh,
-                   unsigned char* dst, int dw, int dh);
-
 /* The media kind whose config pair decides the kernel. */
 typedef enum ScaleSource {
     SCALE_IMAGE     = 0,
@@ -121,4 +113,14 @@ void scale_blend_cells(const unsigned char* cells, int count,
                        unsigned char* dst, int dst_w,
                        int screen_x, int screen_y, const MediaBg* bg);
 
+
+#ifndef WITHOUT_TESTS
+/* Pure whole-image resampling; dst is dw*dh*4 bytes. */
+bool test_scale_nearest(const unsigned char* src, int sw, int sh,
+                        unsigned char* dst, int dw, int dh);
+bool test_scale_linear (const unsigned char* src, int sw, int sh,
+                        unsigned char* dst, int dw, int dh);
+bool test_scale_area   (const unsigned char* src, int sw, int sh,
+                        unsigned char* dst, int dw, int dh);
+#endif // !WITHOUT_TESTS
 #endif

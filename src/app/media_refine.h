@@ -74,7 +74,9 @@ bool media_refine_range(const MediaRefine* refine, int* x0, int* y0, int* x1, in
    row `row_w` pixels wide); returns how many cells it sampled. */
 int media_refine_row(MediaRefine* refine, int y, unsigned char* bits, int stride, int row_w);
 
+
+#ifndef WITHOUT_TESTS
 /* How many destination cells `refine` caches: 0 when nothing is cached. */
 int test_media_cell_cache_cells(const MediaRefine* refine);
-
+#endif // !WITHOUT_TESTS
 #endif

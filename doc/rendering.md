@@ -30,7 +30,7 @@ takes the instance.
   covers the whole client area) cannot paint over the control-bar buttons.
 - The title bar names the media the pipeline is on by its basename: the file the
   media pane holds, whether or not its decode is finished. The pipeline writes it
-  - `render_show()` when a unit is put on it, `render_clear_display()` when the
+  - `render_show()` when a unit is put on it, `test_render_clear_display()` when the
   pipeline is gone; media objects never touch it, so a backdrop retired during a
   step cannot blank it. With no item it carries `NO_MEDIA_MESSAGE` ("no media
   loaded"), the same text an empty media area shows. `window_create(title)` takes
@@ -86,7 +86,7 @@ and media background happens in the same write.
 Each instance owns one `MediaSplit`: the pipeline it composes, stored inside the
 `Render` object and prepared by `render_init()` for the window that owns it and the
 window's `ViewOrder`. Putting a unit on it - `render_show(path)` - writes the title
-bar with the basename of the media pane's file; `render_clear_display()` empties it
+bar with the basename of the media pane's file; `test_render_clear_display()` empties it
 with `split_clear()` and returns the title to the placeholder. Each
 pane of the pipeline is painted by the unit's own side as soon as that side has
 something to show - pixels, vector geometry or a pane - and by the media object of

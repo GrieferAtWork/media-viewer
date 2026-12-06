@@ -10,6 +10,7 @@
 #include "util.h"
 #include "vieworder_explorer.h"
 
+#ifndef WITHOUT_TESTS
 static bool   g_selftest = false;
 static char*  g_last_open = NULL;
 static char*  g_last_explorer = NULL;
@@ -18,10 +19,7 @@ static char*  g_last_restart   = NULL;
 static int    g_restart_count  = 0;
 static long   g_audio_samples = 0;
 static int    g_audio_peak = 0;
-
-void stubs_set_selftest(bool on) { g_selftest = on; }
-
-bool selftest_mode(void) { return g_selftest; }
+#endif // !WITHOUT_TESTS
 
 /* ShellExecuteW takes UTF-16, so every open goes through here. */
 static void shell_open(const char* path)
@@ -35,11 +33,13 @@ static void shell_open(const char* path)
 void open_externally(const char* path)
 {
     if (!path) return;
+#ifndef WITHOUT_TESTS
     if (g_selftest) {
         free(g_last_open);
         g_last_open = heap_strdup(path);
         return;
     }
+#endif // !WITHOUT_TESTS
     shell_open(path);
 }
 
@@ -48,11 +48,13 @@ void open_externally(const char* path)
    with the file selected. */
 void show_in_explorer(const char* file, HWND origin_window)
 {
+#ifndef WITHOUT_TESTS
     if (g_selftest) {
         free(g_last_explorer);
         g_last_explorer = heap_strdup(file ? file : "");
         return;
     }
+#endif // !WITHOUT_TESTS
     if (origin_window && vo_explorer_select(origin_window, file)) return;
     if (file) {
         wchar_t* args = wide_from_utf8(heap_format("/select \"%s\"", file));
@@ -69,11 +71,13 @@ void copy_to_clipboard(const char* text)
 {
     if (!text) return;
 
+#ifndef WITHOUT_TESTS
     if (g_selftest) {
         free(g_last_clipboard);
         g_last_clipboard = heap_strdup(text);
         return;
     }
+#endif // !WITHOUT_TESTS
 
     wchar_t* wide = wide_from_utf8(text);
     if (!wide) {
@@ -115,17 +119,6 @@ void copy_to_clipboard(const char* text)
     CloseClipboard();
 }
 
-/* Null audio sink: the decode/resample path still runs, nothing is played. */
-void test_audio_sink_write(const short* pcm, int sample_count)
-{
-    if (!pcm || sample_count <= 0) return;
-    for (int i = 0; i < sample_count; ++i) {
-        int a = pcm[i] < 0 ? -pcm[i] : pcm[i];
-        if (a > g_audio_peak) g_audio_peak = a;
-    }
-    g_audio_samples += sample_count;
-}
-
 /* Re-register the process so the OS starts it again when the session ends.
    The command line names the seed file the view-order is restored from; a
    crash or a hang does not trigger the restart. */
@@ -133,12 +126,14 @@ bool register_restart(const char* command_line)
 {
     if (!command_line) return false;
 
+#ifndef WITHOUT_TESTS
     if (g_selftest) {
         free(g_last_restart);
         g_last_restart = heap_strdup(command_line);
         ++g_restart_count;
         return true;
     }
+#endif // !WITHOUT_TESTS
 
     wchar_t* wide = wide_from_utf8(command_line);
     if (!wide) return false;
@@ -147,15 +142,7 @@ bool register_restart(const char* command_line)
     return ok;
 }
 
-const char* test_last_open(void)     { return g_last_open; }
-const char* test_last_explorer(void) { return g_last_explorer; }
-const char* test_last_clipboard(void){ return g_last_clipboard; }
-const char* test_last_restart_command(void) { return g_last_restart; }
-int         test_restart_count(void)        { return g_restart_count; }
-
-long        test_audio_sample_count(void) { return g_audio_samples; }
-int         test_audio_peak(void)    { return g_audio_peak; }
-
+#ifndef WITHOUT_TESTS
 void stubs_shutdown(void)
 {
     free(g_last_open);
@@ -170,3 +157,28 @@ void stubs_shutdown(void)
     g_audio_samples = 0;
     g_audio_peak    = 0;
 }
+
+bool stubs_active(void) { return g_selftest; }
+
+void stubs_set_selftest(bool on) { g_selftest = on; }
+
+/* Null audio sink: the decode/resample path still runs, nothing is played. */
+void test_audio_sink_write(const short* pcm, int sample_count)
+{
+    if (!pcm || sample_count <= 0) return;
+    for (int i = 0; i < sample_count; ++i) {
+        int a = pcm[i] < 0 ? -pcm[i] : pcm[i];
+        if (a > g_audio_peak) g_audio_peak = a;
+    }
+    g_audio_samples += sample_count;
+}
+
+const char* test_last_open(void)     { return g_last_open; }
+const char* test_last_explorer(void) { return g_last_explorer; }
+const char* test_last_clipboard(void){ return g_last_clipboard; }
+const char* test_last_restart_command(void) { return g_last_restart; }
+int         test_restart_count(void)        { return g_restart_count; }
+
+long        test_audio_sample_count(void) { return g_audio_samples; }
+int         test_audio_peak(void)    { return g_audio_peak; }
+#endif // !WITHOUT_TESTS

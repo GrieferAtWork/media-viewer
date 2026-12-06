@@ -63,7 +63,7 @@ static int frame_delay(Anim* anim, int index)
 {
     int d = frames_are_cached(anim)
             ? (index < anim->_cache_filled ? anim->_cached_delays[index]
-                                          : anim->_current_delay_ms)
+                                           : anim->_current_delay_ms)
             : anim->_current_delay_ms;
     return d > 0 ? d : 1;
 }
@@ -201,10 +201,15 @@ static LoadStatus produce_frame(Anim* anim, int index, LoaderCtx* ctx)
     fi.delay_ms = 0;
 
     LoadStatus st;
-    if (index == 0)                           st = anim->_loader->first(ctx, &anim->_decode_slot, false, &fi, NULL, NULL);
-    else if (index == anim->_current_frame + 1) st = anim->_loader->next(ctx, &anim->_decode_slot, &fi, NULL, NULL);
-    else if (anim->_loader->seek)             st = anim->_loader->seek(ctx, index, &anim->_decode_slot, &fi, NULL, NULL);
-    else                                      return LOAD_ERROR;
+    if (index == 0) {
+        st = anim->_loader->first(ctx, &anim->_decode_slot, false, &fi, NULL, NULL);
+    } else if (index == anim->_current_frame + 1) {
+        st = anim->_loader->next(ctx, &anim->_decode_slot, &fi, NULL, NULL);
+    } else if (anim->_loader->seek) {
+        st = anim->_loader->seek(ctx, index, &anim->_decode_slot, &fi, NULL, NULL);
+    } else {
+        return LOAD_ERROR;
+    }
 
     if (st == LOAD_OK) anim->_delivered_delay_ms = fi.delay_ms;
     return st;
@@ -375,43 +380,6 @@ bool anim_harvest(Anim* anim)   // [lock]
     bool taken = harvest_locked(anim);
     ReleaseSRWLockExclusive(&anim->_lock);
     return taken;
-}
-
-/* true once the pump has produced every frame the clock asked for and the
-   delivered frame is on screen. */
-bool test_anim_wait_quiet(Anim* anim, int timeout_ms)   // [lock]
-{
-    app_assert(anim != NULL);
-
-    long long left = timeout_ms > 0 ? timeout_ms : 0;
-    for (;;) {
-        bool busy;
-
-        AcquireSRWLockExclusive(&anim->_lock);
-        if (anim->_retired) {
-            ReleaseSRWLockExclusive(&anim->_lock);
-            return true;
-        }
-        busy = anim->_decoding ||
-               anim->_delivered_frame >= 0 ||
-               anim->_requested_frame >= 0 ||
-               (anim->_playing &&
-                anim->_dwell_ms >= frame_delay(anim, anim->_current_frame));
-        if (!busy) {
-            ReleaseSRWLockExclusive(&anim->_lock);
-            break;
-        }
-        ResetEvent(anim->_quiet_event);
-        ReleaseSRWLockExclusive(&anim->_lock);
-
-        if (left <= 0) return false;
-        DWORD slice = left < 100 ? (DWORD)left : 100;
-        WaitForSingleObject(anim->_quiet_event, slice);
-        left -= slice;
-        anim_harvest(anim);
-    }
-    anim_harvest(anim);
-    return true;
 }
 
 /* ------------------------------------------------ creating and finishing */
@@ -683,6 +651,44 @@ void anim_step(Anim* anim, int direction)   // [lock]
     anim_seek(anim, next);
 }
 
+#ifndef WITHOUT_TESTS
+/* true once the pump has produced every frame the clock asked for and the
+   delivered frame is on screen. */
+bool test_anim_wait_quiet(Anim* anim, int timeout_ms)   // [lock]
+{
+    app_assert(anim != NULL);
+
+    long long left = timeout_ms > 0 ? timeout_ms : 0;
+    for (;;) {
+        bool busy;
+
+        AcquireSRWLockExclusive(&anim->_lock);
+        if (anim->_retired) {
+            ReleaseSRWLockExclusive(&anim->_lock);
+            return true;
+        }
+        busy = anim->_decoding ||
+               anim->_delivered_frame >= 0 ||
+               anim->_requested_frame >= 0 ||
+               (anim->_playing &&
+                anim->_dwell_ms >= frame_delay(anim, anim->_current_frame));
+        if (!busy) {
+            ReleaseSRWLockExclusive(&anim->_lock);
+            break;
+        }
+        ResetEvent(anim->_quiet_event);
+        ReleaseSRWLockExclusive(&anim->_lock);
+
+        if (left <= 0) return false;
+        DWORD slice = left < 100 ? (DWORD)left : 100;
+        WaitForSingleObject(anim->_quiet_event, slice);
+        left -= slice;
+        anim_harvest(anim);
+    }
+    anim_harvest(anim);
+    return true;
+}
+
 /* ------------------------------------------------------------ the tests */
 
 int test_anim_frame_count(Anim* anim)   // [lock]
@@ -734,3 +740,4 @@ int test_anim_playback_buffers(Anim* anim)   // [lock]
     ReleaseSRWLockExclusive(&anim->_lock);
     return buffers;
 }
+#endif // !WITHOUT_TESTS

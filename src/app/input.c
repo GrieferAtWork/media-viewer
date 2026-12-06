@@ -93,7 +93,7 @@ static unsigned modifier_of(int vk)
    while this window was not focused has no WM_KEYUP here. */
 static int held_modifiers(void)
 {
-    if (selftest_mode()) return (int)g_mod_state;
+    if (stubs_active()) return (int)g_mod_state;
 
     int m = 0;
     if (GetAsyncKeyState(VK_CONTROL) & 0x8000) m |= KEY_MOD_CTRL;
@@ -101,8 +101,6 @@ static int held_modifiers(void)
     if (GetAsyncKeyState(VK_MENU)    & 0x8000) m |= KEY_MOD_ALT;
     return m;
 }
-
-int test_input_modifier_state(void) { return held_modifiers(); }
 
 void input_handle_key(Window* win, int vk)
 {
@@ -132,26 +130,6 @@ static int g_drag_x0 = 0, g_drag_y0 = 0, g_drag_x1 = 0, g_drag_y1 = 0;
 
 /* A press on the split-screen separator moves the separator instead of panning. */
 static bool g_separator_down = false;
-
-int test_input_command_exec_count(Command cmd)
-{
-    if (cmd < 0 || cmd >= CMD_COUNT) return 0;
-    return g_command_counts[cmd];
-}
-
-int test_input_cursor_x(void)       { return g_cursor_x; }
-int test_input_cursor_y(void)       { return g_cursor_y; }
-int test_input_wheel_accum(void)    { return g_wheel_accum; }
-int test_input_click_count(void)    { return g_click_count; }
-int test_input_drag_count(void)     { return g_drag_count; }
-int test_input_last_click_x(void)   { return g_last_click_x; }
-int test_input_last_click_y(void)   { return g_last_click_y; }
-bool test_input_drag_active(void)    { return g_drag_active; }
-bool test_input_separator_drag(void) { return g_separator_down; }
-int test_input_drag_start_x(void)   { return g_drag_x0; }
-int test_input_drag_start_y(void)   { return g_drag_y0; }
-int test_input_drag_end_x(void)     { return g_drag_x1; }
-int test_input_drag_end_y(void)     { return g_drag_y1; }
 
 /* ------------------------------------------------------------- dispatch */
 
@@ -454,6 +432,29 @@ bool input_handle_scroll(Window* win, int request, int position, HWND control)
     return false;
 }
 
+#ifndef WITHOUT_TESTS
+int test_input_modifier_state(void) { return held_modifiers(); }
+
+int test_input_command_exec_count(Command cmd)
+{
+    if (cmd < 0 || cmd >= CMD_COUNT) return 0;
+    return g_command_counts[cmd];
+}
+
+int test_input_cursor_x(void)       { return g_cursor_x; }
+int test_input_cursor_y(void)       { return g_cursor_y; }
+int test_input_wheel_accum(void)    { return g_wheel_accum; }
+int test_input_click_count(void)    { return g_click_count; }
+int test_input_drag_count(void)     { return g_drag_count; }
+int test_input_last_click_x(void)   { return g_last_click_x; }
+int test_input_last_click_y(void)   { return g_last_click_y; }
+bool test_input_drag_active(void)    { return g_drag_active; }
+bool test_input_separator_drag(void) { return g_separator_down; }
+int test_input_drag_start_x(void)   { return g_drag_x0; }
+int test_input_drag_start_y(void)   { return g_drag_y0; }
+int test_input_drag_end_x(void)     { return g_drag_x1; }
+int test_input_drag_end_y(void)     { return g_drag_y1; }
+
 /* ------------------------------------------------------- input injection */
 
 void test_input_pump(Window* win)
@@ -619,3 +620,4 @@ static void test_ui_mouse_x_button(Window* win, int x, int y, int button)
 
 void test_ui_mouse_back_click(Window* win, int x, int y)    { test_ui_mouse_x_button(win, x, y, XBUTTON1); }
 void test_ui_mouse_forward_click(Window* win, int x, int y) { test_ui_mouse_x_button(win, x, y, XBUTTON2); }
+#endif // !WITHOUT_TESTS

@@ -296,7 +296,7 @@ Frame* test_open_scene(Window* win, int w, int h) { return scene_capture(win, w,
 Frame* test_scene(Window* win, const char* fixture, int w, int h)
 {
     char* path = fixture_path(fixture);
-    render_load(window_render(win), path);
+    test_render_load(window_render(win), path);
     free(path);
     return scene_capture(win, w, h, 0);
 }
@@ -306,7 +306,7 @@ Frame* test_scene(Window* win, const char* fixture, int w, int h)
 Frame* test_scene_logical(Window* win, const char* fixture, int logical_w, int logical_h)
 {
     char* path = fixture_path(fixture);
-    render_load(window_render(win), path);
+    test_render_load(window_render(win), path);
     free(path);
     return scene_capture(win, logical_w, logical_h, 1);
 }
@@ -506,7 +506,7 @@ static const char* exception_name(DWORD code)
 int _test_exception_filter(const char* thread_name, /*DWORD*/unsigned long code)
 {
     _test_report_context();
-    if (selftest_mode()) {
+    if (stubs_active()) {
         const char* last_test = test_current_id();
         if (last_test && !*last_test) last_test = NULL;
         if (!last_test) last_test = "before first test / after last test";
@@ -556,7 +556,7 @@ __declspec(noreturn) void _app_assert(const char* expr, const char* file, int li
 {
     const char* last_test = test_current_id();
     if (last_test && !*last_test) last_test = NULL;
-    if (!last_test && selftest_mode()) last_test = "before first test / after last test";
+    if (!last_test && stubs_active()) last_test = "before first test / after last test";
 restart:
 #define MSG_FMT  "%s(%d): %s: assertion failure%s%s%s: %s\n"
 #define MSG_ARGS file, line, func,                  \
@@ -565,7 +565,7 @@ restart:
                  last_test ? ">" : "", expr
     _test_report_context();
     printf(MSG_FMT, MSG_ARGS);
-    if (selftest_mode()) {
+    if (stubs_active()) {
         printf("subsequent tests were skipped\n");
         fflush(stdout);
         if (!IsDebuggerPresent())

@@ -358,7 +358,7 @@ bool touchpad_open(Touchpad* t, HWND hwnd)
     if (t->_ctx->hook_open) return true;
     t->_ctx->hook_open = true;
 
-    if (selftest_mode() || !config()->touchpad_enabled) return true;
+    if (stubs_active() || !config()->touchpad_enabled) return true;
 
     RAWINPUTDEVICE rid;
     rid.usUsagePage = HID_USAGE_PAGE_DIGITIZER;
@@ -378,7 +378,7 @@ void touchpad_close(Touchpad* t)
     if (!ctx || !ctx->hook_open) return;
     ctx->hook_open = false;
 
-    if (!selftest_mode() && config()->touchpad_enabled) {
+    if (!stubs_active() && config()->touchpad_enabled) {
         RAWINPUTDEVICE rid;
         rid.usUsagePage = HID_USAGE_PAGE_DIGITIZER;
         rid.usUsage     = HID_USAGE_DIGITIZER_TOUCH_PAD;

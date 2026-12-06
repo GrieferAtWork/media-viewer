@@ -36,7 +36,7 @@ static const char* k_three_lines = "one\ntwo\nthree\n";
 static TextDoc open_text(Window* win, const char* fixture)
 {
     char* path = fixture_path(fixture);
-    bool shown = render_load(window_render(win), path);
+    bool shown = test_render_load(window_render(win), path);
     free(path);
 
     TextDoc empty;
@@ -65,7 +65,7 @@ static void t11_1_pane_shown(Window* win)
     HWND pane = textview_handle(render_textview(window_render(win)));
     expect(pane != NULL, "a .txt media produced no text pane");
     expect(test_control_shown(pane), "the text pane is not visible");
-    expect(textview_is_showing(render_textview(window_render(win))), "the pane is hidden while a text media is current");
+    expect(test_textview_is_showing(render_textview(window_render(win))), "the pane is hidden while a text media is current");
     expect(test_textview_line_count(render_textview(window_render(win))) == 4,
            "the pane counts %d lines, not 4", test_textview_line_count(render_textview(window_render(win))));
     expect(test_textview_number_margin(render_textview(window_render(win))) > 0, "the line-number margin has no width");
@@ -169,17 +169,17 @@ static void t11_6_leaving_and_returning(Window* win)
 
     Frame* f = test_open_scene(win, 640, 400);
 
-    expect(render_load(window_render(win), txt), "the text media did not display");
+    expect(test_render_load(window_render(win), txt), "the text media did not display");
     ui_invalidate(window_render(win));
-    expect(textview_is_showing(render_textview(window_render(win))), "the pane is not showing a text media");
+    expect(test_textview_is_showing(render_textview(window_render(win))), "the pane is not showing a text media");
 
-    expect(render_load(window_render(win), png), "the image media did not display");
+    expect(test_render_load(window_render(win), png), "the image media did not display");
     ui_invalidate(window_render(win));
     expect(render_textview(window_render(win)) == NULL, "an image still carries a text pane");
 
-    expect(render_load(window_render(win), txt), "the text media did not display a second time");
+    expect(test_render_load(window_render(win), txt), "the text media did not display a second time");
     ui_invalidate(window_render(win));
-    expect(textview_is_showing(render_textview(window_render(win))), "the pane was not created again for the text item");
+    expect(test_textview_is_showing(render_textview(window_render(win))), "the pane was not created again for the text item");
 
     test_close_scene(win, f);
     free(png);
@@ -200,19 +200,19 @@ static void t11_7_navigation_over_text(Window* win)
     vo_seed(window_view_order(win), order, 3, png);
 
     Frame* f = test_open_scene(win, 640, 400);
-    expect(render_load(window_render(win), png), "the first item did not display");
+    expect(test_render_load(window_render(win), png), "the first item did not display");
     expect(render_textview(window_render(win)) == NULL, "an image owns a text pane");
 
     int before = test_input_command_exec_count(CMD_NEXT);
     test_ui_send_key(win, VK_RIGHT);
     expect(test_input_command_exec_count(CMD_NEXT) == before + 1,
            "the right arrow did not run Next");
-    expect(test_vo_index(window_view_order(win)) == 1, "the view-order cursor is not on the text item");
+    expect(vo_index(window_view_order(win)) == 1, "the view-order cursor is not on the text item");
 
     expect(test_render_wait_idle(window_render(win), 2000), "the loader never came to rest");
     ui_invalidate(window_render(win));
 
-    expect(textview_is_showing(render_textview(window_render(win))), "the text item produced no pane");
+    expect(test_textview_is_showing(render_textview(window_render(win))), "the text item produced no pane");
     expect(test_textview_line_count(render_textview(window_render(win))) == 4, "the pane holds %d lines",
            test_textview_line_count(render_textview(window_render(win))));
     expect(!textview_is_focused(render_textview(window_render(win))), "the pane took focus during navigation");
@@ -228,12 +228,12 @@ static void t11_7_navigation_over_text(Window* win)
 static void t11_8_txt_that_is_not_text(Window* win)
 {
     char* path = fixture_path("png_named_as_txt.txt");
-    bool ok = render_load(window_render(win), path);
+    bool ok = test_render_load(window_render(win), path);
     free(path);
 
     expect(!ok, "a PNG named .txt was displayed as text");
     TextView* pane = render_textview(window_render(win));
-    expect(!pane || !textview_is_showing(pane), "the text pane is showing for a file that is not text");
+    expect(!pane || !test_textview_is_showing(pane), "the text pane is showing for a file that is not text");
     expect(media_error_text(render_media(window_render(win)))[0] != 0, "no error text for the misnamed file");
 }
 
@@ -245,7 +245,7 @@ static void t11_9_empty_text_and_resize(Window* win)
     fixture_write_raw("empty_text.txt", NULL, 0);
 
     char* path = fixture_path("empty_text.txt");
-    expect(render_load(window_render(win), path), "an empty text file did not display");
+    expect(test_render_load(window_render(win), path), "an empty text file did not display");
     free(path);
 
     expect(test_textview_line_count(render_textview(window_render(win))) == 1, "an empty document counts %d lines",
@@ -253,7 +253,7 @@ static void t11_9_empty_text_and_resize(Window* win)
 
     test_window_set_size_logical(win, 300, 240);
     ui_invalidate(window_render(win));
-    expect(textview_is_showing(render_textview(window_render(win))), "the pane vanished at the smaller size");
+    expect(test_textview_is_showing(render_textview(window_render(win))), "the pane vanished at the smaller size");
 
     test_window_set_size_logical(win, 640, 400);
     ui_invalidate(window_render(win));
@@ -363,8 +363,8 @@ static void t11_31_two_panes_coexist(Window* win)
 
     HWND ha = textview_handle(&a), hb = textview_handle(&b);
     expect(ha != NULL && hb != NULL && ha != hb, "the two panes share one window");
-    expect(textview_instance_count() == 2, "%d panes are alive with two initialized",
-           textview_instance_count());
+    expect(test_textview_instance_count() == 2, "%d panes are alive with two initialized",
+           test_textview_instance_count());
 
     TextDoc d1; d1.data = (char*)"one\ntwo\nthree\n"; d1.len = strlen(d1.data);
     TextDoc d2; d2.data = (char*)"alpha\n";           d2.len = strlen(d2.data);
@@ -412,14 +412,14 @@ static void t11_31_two_panes_coexist(Window* win)
            "pane B's key never reached the application");
 
     textview_fini(&a);
-    expect(textview_is_showing(&b), "finishing one pane took the other off screen");
+    expect(test_textview_is_showing(&b), "finishing one pane took the other off screen");
     expect(test_textview_line_count(&b) == 2, "the surviving pane lost its document");
-    expect(textview_instance_count() == 1, "%d panes are alive after one was finished",
-           textview_instance_count());
+    expect(test_textview_instance_count() == 1, "%d panes are alive after one was finished",
+           test_textview_instance_count());
 
     textview_fini(&b);
-    expect(textview_instance_count() == 0, "%d panes are still alive",
-           textview_instance_count());
+    expect(test_textview_instance_count() == 0, "%d panes are still alive",
+           test_textview_instance_count());
 }
 
 /* -------------------------------------------------------------- T11.32 */
@@ -440,16 +440,16 @@ static void t11_32_the_class_follows_the_panes(Window* win)
     HWND main = window_handle(win);
     TextDoc doc; doc.data = (char*)"one\ntwo\n"; doc.len = strlen(doc.data);
 
-    expect(textview_instance_count() == 0, "%d panes are alive before one is made",
-           textview_instance_count());
+    expect(test_textview_instance_count() == 0, "%d panes are alive before one is made",
+           test_textview_instance_count());
     expect(!scintilla_class_registered(main), "the class is registered with no pane alive");
 
     TextView tv;
     bool opened = textview_init(&tv, win);
     expect(opened, "the first pane could not be made: %s", util_last_error());
     if (!opened) return;
-    expect(textview_instance_count() == 1, "%d panes are alive after one is made",
-           textview_instance_count());
+    expect(test_textview_instance_count() == 1, "%d panes are alive after one is made",
+           test_textview_instance_count());
     expect(textview_set_text(&tv, &doc), "the pane could not hold its document: %s",
            util_last_error());
     expect(test_textview_line_count(&tv) == 3, "the pane counts %d lines",
@@ -458,16 +458,16 @@ static void t11_32_the_class_follows_the_panes(Window* win)
     TextView other;
     expect(textview_init(&other, win), "a second pane could not be made: %s",
            util_last_error());
-    expect(textview_instance_count() == 2, "%d panes are alive with two made",
-           textview_instance_count());
+    expect(test_textview_instance_count() == 2, "%d panes are alive with two made",
+           test_textview_instance_count());
     textview_fini(&other);
-    expect(textview_instance_count() == 1, "%d panes are alive with one left",
-           textview_instance_count());
+    expect(test_textview_instance_count() == 1, "%d panes are alive with one left",
+           test_textview_instance_count());
     expect(scintilla_class_registered(main), "the class went away while a pane was alive");
 
     textview_fini(&tv);
-    expect(textview_instance_count() == 0, "%d panes are alive after the last one died",
-           textview_instance_count());
+    expect(test_textview_instance_count() == 0, "%d panes are alive after the last one died",
+           test_textview_instance_count());
     expect(!scintilla_class_registered(main), "the class stayed registered with no pane");
 
     /* Making a pane registers the class again, and the pane works. */

@@ -21,10 +21,18 @@ void show_in_explorer(const char* file, HWND origin_window);
                                                  if it is still open, otherwise
                                                  open the folder and select `file` */
 void copy_to_clipboard(const char* text);     /* CF_UNICODETEXT onto the clipboard */
-void test_audio_sink_write(const short* pcm, int sample_count);
-bool  register_restart(const char* command_line);
+bool register_restart(const char* command_line);
                                                /* RegisterApplicationRestart for
                                                   the next session start */
+
+#ifdef WITHOUT_TESTS
+#define stubs_active() false
+#else // WITHOUT_TESTS
+bool stubs_active(void);
+void stubs_shutdown(void);
+
+void stubs_set_selftest(bool on);
+void test_audio_sink_write(const short* pcm, int sample_count);
 
 /* Recorded side effects (self-test mode) */
 const char* test_last_open(void);
@@ -34,9 +42,5 @@ long        test_audio_sample_count(void);
 int         test_audio_peak(void);
 const char* test_last_restart_command(void);  /* NULL when nothing was registered */
 int         test_restart_count(void);
-
-bool selftest_mode(void);
-void stubs_set_selftest(bool on);
-void stubs_shutdown(void);
-
+#endif // !WITHOUT_TESTS
 #endif

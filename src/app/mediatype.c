@@ -324,17 +324,6 @@ MediaFormat mediatype_format_from_extension(const char* path)
     return FMT_UNKNOWN;
 }
 
-int test_mediatype_supported_extension_count(void)
-{
-    return (int)countof(g_ext_table);
-}
-
-const char* test_mediatype_supported_extension(int index)
-{
-    if (index < 0 || index >= test_mediatype_supported_extension_count()) return NULL;
-    return g_ext_table[index].ext;
-}
-
 MediaKind mediatype_kind_of_format(MediaFormat fmt)
 {
     if (fmt <= FMT_UNKNOWN || fmt >= FMT_COUNT) return KIND_UNKNOWN;
@@ -509,3 +498,16 @@ const char* mediatype_error_text(const MediaProbe* p)
     app_assert(p != NULL);
     return error_get(p->detail);
 }
+
+#ifndef WITHOUT_TESTS
+int test_mediatype_supported_extension_count(void)
+{
+    return (int)countof(g_ext_table);
+}
+
+const char* test_mediatype_supported_extension(int index)
+{
+    if (index < 0 || index >= test_mediatype_supported_extension_count()) return NULL;
+    return g_ext_table[index].ext;
+}
+#endif // !WITHOUT_TESTS

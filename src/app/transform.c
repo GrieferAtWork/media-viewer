@@ -304,14 +304,6 @@ void transform_reset(Transform* t)
     t->_pan_x = 0; t->_pan_y = 0;
 }
 
-void test_transform_set_mode(Transform* t, ZoomMode mode)
-{
-    /* ZOOM_AUTO_FIT has no UI route: it is only ever set from the config. */
-    if (mode < ZOOM_FIT || mode > ZOOM_HUNDRED) return;
-    t->_mode = mode;
-    t->_pan_x = 0; t->_pan_y = 0;
-}
-
 ZoomMode transform_mode(const Transform* t) { return t->_mode; }
 
 void transform_cycle_mode(Transform* t)
@@ -494,3 +486,13 @@ void transform_rect(const Transform* t, MediaRect* out)
     out->clipped = (origin_x < 0 || origin_y < 0 ||
                     origin_x + dw > t->_area_w || origin_y + dh > t->_area_h) ? 1 : 0;
 }
+
+#ifndef WITHOUT_TESTS
+void test_transform_set_mode(Transform* t, ZoomMode mode)
+{
+    /* ZOOM_AUTO_FIT has no UI route: it is only ever set from the config. */
+    if (mode < ZOOM_FIT || mode > ZOOM_HUNDRED) return;
+    t->_mode = mode;
+    t->_pan_x = 0; t->_pan_y = 0;
+}
+#endif // !WITHOUT_TESTS

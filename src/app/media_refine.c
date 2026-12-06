@@ -116,14 +116,6 @@ unsigned char* media_refine_cell(const MediaRefine* r, int dx, int dy)
             (size_t)(dx - r->_cell_cache.x0)) * 4;
 }
 
-/* How many destination cells the cache holds: the visible rect, never the whole
-   displayed image. 0 when nothing is cached. */
-int test_media_cell_cache_cells(const MediaRefine* r)
-{
-    app_assert(r != NULL);
-    return r->_cell_cache.cells ? r->_cell_cache.grid_w * r->_cell_cache.grid_h : 0;
-}
-
 /* ---------------------------------------------------------------- refinement
    The queued pass works on the cached cells and writes the blended result into
    render.c's composite buffer. */
@@ -218,3 +210,13 @@ void media_refine_fini(MediaRefine* r)
     media_refine_release(r);
     DBG_memset(r, sizeof(MediaRefine));
 }
+
+#ifndef WITHOUT_TESTS
+/* How many destination cells the cache holds: the visible rect, never the whole
+   displayed image. 0 when nothing is cached. */
+int test_media_cell_cache_cells(const MediaRefine* r)
+{
+    app_assert(r != NULL);
+    return r->_cell_cache.cells ? r->_cell_cache.grid_w * r->_cell_cache.grid_h : 0;
+}
+#endif // !WITHOUT_TESTS

@@ -10,7 +10,6 @@
 typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
-
 /* --------------------------------------------------------------------------
    media_overlay.c - what a media area shows when it has no pixels of its own:
    the overlay of a decode in flight, and the error text of a failed load with
@@ -54,8 +53,10 @@ void media_overlay_draw_loading(Window* window, HDC dc, int area_w, int area_h,
    the configured text colour is light, white when it is dark. */
 void media_overlay_shadow_rgb(int* r, int* g, int* b);
 
+
+#ifndef WITHOUT_TESTS
 /* The "Open Externally" control of this overlay: a real GDI button, NULL until
    an error view is drawn. */
 HWND test_media_open_button(const MediaOverlay* overlay);
-
+#endif // !WITHOUT_TESTS
 #endif

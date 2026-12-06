@@ -98,7 +98,7 @@ the display background and the status text there (`doc/rendering.md`).
 
 `split_clear(split)` releases the unit's media objects, both backdrops, the item and
 the two paths; the pipeline keeps its window and its order and can take a new unit,
-and its storage belongs to the caller. `render_clear_display()` calls it.
+and its storage belongs to the caller. `test_render_clear_display()` calls it.
 `split_fini(split)` clears the unit and then fills the instance with `0xCC`: the
 pipeline is finished (see `doc/object.md`).
 

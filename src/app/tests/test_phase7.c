@@ -98,10 +98,10 @@ static void t7_1_prev_next_state(Window* win)
     expect(test_input_command_exec_count(CMD_PREV) == prev_before,
            "clicking a disabled Prev ran %d commands",
            test_input_command_exec_count(CMD_PREV) - prev_before);
-    expect(test_vo_index(window_view_order(win)) == 0, "the disabled Prev moved the view-order to %d", test_vo_index(window_view_order(win)));
+    expect(vo_index(window_view_order(win)) == 0, "the disabled Prev moved the view-order to %d", vo_index(window_view_order(win)));
 
     expect(test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_NEXT)), "Next could not be clicked");
-    expect(test_vo_index(window_view_order(win)) == 1, "Next moved the view-order to %d, expected 1", test_vo_index(window_view_order(win)));
+    expect(vo_index(window_view_order(win)) == 1, "Next moved the view-order to %d, expected 1", vo_index(window_view_order(win)));
     expect(test_media_wait_loaded(split_side_a(render_split(window_render(win))), 2000), "navigation to the second item never finished");
     ui_invalidate(window_render(win));
     expect(media_current_path(render_media(window_render(win))) && strcmp(media_current_path(render_media(window_render(win))), b) == 0,
@@ -119,7 +119,7 @@ static void t7_1_prev_next_state(Window* win)
     ui_invalidate(window_render(win));
     expect(test_ui_bar_control_enabled(window_bar(win), SLOT_NEXT), "loop-vieworder=true did not enable Next");
     expect(test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_NEXT)), "the enabled Next could not be clicked");
-    expect(test_vo_index(window_view_order(win)) == 0, "looping from the last item landed on %d, expected 0", test_vo_index(window_view_order(win)));
+    expect(vo_index(window_view_order(win)) == 0, "looping from the last item landed on %d, expected 0", vo_index(window_view_order(win)));
 
     /* A file with no siblings has no neighbour at all, loop or not. */
     config_set("loop-vieworder", "true");
@@ -605,7 +605,7 @@ static void t7_13_zoom_not_shown_for_text(Window* win)
 
     /* An image in the same window has them back. */
     char* path = fixture_path("seed8.png");
-    render_load(window_render(win), path);
+    test_render_load(window_render(win), path);
     free(path);
     ui_invalidate(window_render(win));
     expect(test_ui_bar_control_shown(window_bar(win), SLOT_ZOOMFIT), "an image has no zoom control on the bar");
@@ -627,7 +627,7 @@ static void t7_14_media_specific_controls(Window* win)
 
     /* Animated media: play/pause and seek appear. */
     char* anim = fixture_path("anim4.gif");
-    expect(render_load(window_render(win), anim), "anim4.gif could not be loaded: %s", media_error_text(render_media(window_render(win))));
+    expect(test_render_load(window_render(win), anim), "anim4.gif could not be loaded: %s", media_error_text(render_media(window_render(win))));
     free(anim);
     ui_invalidate(window_render(win));
     expect(test_ui_bar_control_shown(window_bar(win), SLOT_PLAYPAUSE), "animated media has no play/pause button");
@@ -640,7 +640,7 @@ static void t7_14_media_specific_controls(Window* win)
 
     /* A still image takes the animation controls away again. */
     char* still = fixture_path("seed8.png");
-    expect(render_load(window_render(win), still), "seed8.png could not be loaded: %s", media_error_text(render_media(window_render(win))));
+    expect(test_render_load(window_render(win), still), "seed8.png could not be loaded: %s", media_error_text(render_media(window_render(win))));
     free(still);
     test_ui_bar_media_has_audio(window_bar(win), false);
     ui_invalidate(window_render(win));

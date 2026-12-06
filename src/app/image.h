@@ -52,6 +52,8 @@ bool   image_copy(Image* dst, const Image* src);
 /* Turn a decoder's RGBA pixels into BGRA in place. */
 void   pixels_to_bgra(unsigned char* px, size_t count);
 
+
+#ifndef WITHOUT_TESTS
 bool   test_image_px(const Image* im, int x, int y, int* r, int* g, int* b, int* a);
 
 /* How many pixel buffers the process holds right now, and how many bytes those
@@ -59,5 +61,5 @@ bool   test_image_px(const Image* im, int x, int y, int* r, int* g, int* b, int*
    thread can each read a consistent number. */
 long long test_image_live_buffers(void);
 size_t    test_image_live_bytes(void);
-
+#endif // !WITHOUT_TESTS
 #endif

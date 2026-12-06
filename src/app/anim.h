@@ -14,7 +14,6 @@
 typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
-
 /* --------------------------------------------------------------------------
    anim.c - playing one animation: an object per animated item.
 
@@ -54,7 +53,7 @@ typedef struct Anim Anim;
    already in `display`. NULL when the stage carries no animation. The caller owns
    the one reference. */
 Anim* anim_create(struct Media* media, MediaStage* stage, Image* display,
-                   Window* owner_window, bool start_playing);
+                  Window* owner_window, bool start_playing);
 
 /* Reference counting: the release that drops the last reference frees the
    object and every buffer it owns. */
@@ -75,14 +74,15 @@ bool  anim_active(Anim* anim);    // [lock]
 bool  anim_playing(Anim* anim);   // [lock]
 bool  anim_playable(Anim* anim);  // [lock]
 Clock* anim_clock(Anim* anim);    // [lock]
-void  anim_set_playing(Anim* anim, bool playing);  // [lock]
+void  anim_set_playing(Anim* anim, bool playing); // [lock]
 void  anim_toggle(Anim* anim);                    // [lock]
 void  anim_tick(Anim* anim, int delta_ms);        // [lock]
 void  anim_seek(Anim* anim, int index);           // [lock]
 void  anim_step(Anim* anim, int direction);       // [lock]
 
-/* ------------------------------------------------------------- for the tests */
 
+
+#ifndef WITHOUT_TESTS
 /* true once the pump has produced every frame the clock asked for and the
    delivered frame is on screen. */
 bool test_anim_wait_quiet(Anim* anim, int timeout_ms);   // [lock]
@@ -91,5 +91,5 @@ int  test_anim_frame_index(Anim* anim);                  // [lock]
 int  test_anim_frame_delay(Anim* anim);                  // [lock]
 bool test_anim_streaming(Anim* anim);                    // [lock]
 int  test_anim_playback_buffers(Anim* anim);             // [lock]
-
+#endif // !WITHOUT_TESTS
 #endif /* APP_ANIM_H */

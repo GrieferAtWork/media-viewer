@@ -729,7 +729,7 @@ static void t6_42_view_objects_are_independent(Window* win)
 
     /* The view the media module owns is not touched by either of them. */
     char* path = fixture_path("seed64.png");
-    expect(render_load(window_render(win), path), "seed64.png did not come up: %s", util_last_error());
+    expect(test_render_load(window_render(win), path), "seed64.png did not come up: %s", util_last_error());
     Media* item = render_media(window_render(win));
     transform_zoom_rational(media_view(item), &bn, &bd);
     expect(transform_mode(media_view(item)) == ZOOM_HUNDRED && bn == 1 && bd == 1,

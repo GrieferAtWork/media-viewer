@@ -15,7 +15,6 @@
 typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
-
 /* --------------------------------------------------------------------------
    render.c - flicker-free rendering pipeline.
 
@@ -67,7 +66,7 @@ typedef struct Render {
     int            _text_font_size;          /* [valid_if(_text_font != NULL)] device px that font was built for */
     char*          _text_font_name;          /* [0..1] [owned] the face _text_font came from */
     char*          _status_text;             /* [0..1] [owned] UTF-8 text of the media-area message */
-    MediaSplit     _pipeline;                /* [owned] the unit under the cursor, emptied by render_clear_display() */
+    MediaSplit     _pipeline;                /* [owned] the unit under the cursor, emptied by test_render_clear_display() */
 } Render;
 
 /* Build this pipeline for the window it belongs to: its buffers come up at the
@@ -94,22 +93,10 @@ void render_show(Render* render, const char* path);
 void render_go_prev(Render* render);
 void render_go_next(Render* render);
 
-/* Put `path` on screen and wait for it: the decodes of its pipeline are waited
-   for and their stages applied before the call returns. true when the item is
-   displayable. */
-bool render_load(Render* render, const char* path);
-
-/* Empty the pipeline: no unit, no backdrop, no pane. The window title goes back
-   to the placeholder message. */
-void render_clear_display(Render* render);
-
 /* Harvest the decodes that finished since the last composite. True when one
    arrived. render_stage() does it itself; a message handler calls it to know
    whether a repaint is worth doing. */
 bool render_poll(Render* render);
-
-/* Every loader of every pane of this pipeline is at rest. */
-bool test_render_wait_idle(Render* render, int timeout_ms);
 
 void render_set_status_text(Render* render, const char* utf8);   /* config() owns the colours */
 
@@ -130,6 +117,20 @@ void ui_invalidate(Render* render);                /* stage + commit + refine + 
 bool render_input_pending(void);
 void render_refine(Render* render);              /* continue/finish the refinement pass   */
 
+
+#ifndef WITHOUT_TESTS
+/* Put `path` on screen and wait for it: the decodes of its pipeline are waited
+   for and their stages applied before the call returns. true when the item is
+   displayable. */
+bool test_render_load(Render* render, const char* path);
+
+/* Empty the pipeline: no unit, no backdrop, no pane. The window title goes back
+   to the placeholder message. */
+void test_render_clear_display(Render* render);
+
+/* Every loader of every pane of this pipeline is at rest. */
+bool test_render_wait_idle(Render* render, int timeout_ms);
+
 /* Pipeline observability for the self-test suite. */
 int  test_render_composite_count(Render* render);       /* how many scenes have been composed */
 int  test_render_commit_count(Render* render);          /* how many have been published       */
@@ -139,5 +140,5 @@ int  test_render_refine_cells(Render* render);          /* destination cells the
 int  test_render_refine_aborts(Render* render);         /* refinements stopped by input       */
 bool test_render_pending(Render* render);               /* true while a staged scene awaits commit */
 void test_render_buffer_size(Render* render, int* w, int* h); /* size of the composite buffer       */
-
+#endif // !WITHOUT_TESTS
 #endif

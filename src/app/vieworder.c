@@ -299,7 +299,7 @@ int vo_count(ViewOrder* order)   // [lock]
     return n;
 }
 
-bool test_vo_is_resolved(ViewOrder* order, int index)   // [lock]
+bool vo_is_resolved(ViewOrder* order, int index)   // [lock]
 {
     app_assert(order != NULL);
     AcquireSRWLockExclusive(&order->_lock);
@@ -309,16 +309,7 @@ bool test_vo_is_resolved(ViewOrder* order, int index)   // [lock]
     return ok;
 }
 
-bool test_vo_is_complete(ViewOrder* order)   // [lock]
-{
-    app_assert(order != NULL);
-    AcquireSRWLockExclusive(&order->_lock);
-    bool closed = order->_closed;
-    ReleaseSRWLockExclusive(&order->_lock);
-    return closed;
-}
-
-int test_vo_index(ViewOrder* order)   // [lock]
+int vo_index(ViewOrder* order)   // [lock]
 {
     app_assert(order != NULL);
     AcquireSRWLockExclusive(&order->_lock);
@@ -395,31 +386,6 @@ static bool wait_until(bool (*holds)(const VoWait*), const VoWait* wait, int tim
         left -= (int)step;
     }
     return false;
-}
-
-bool test_vo_wait_resolved(ViewOrder* order, int index, int timeout_ms)   // [lock]
-{
-    app_assert(order != NULL);
-    VoWait wait = { order, index };
-    return wait_until(entry_is_resolved, &wait, timeout_ms);
-}
-
-/* The walk finished: the order is closed, and - if one was started - the thread
-   that ran it is back, waited for with the same timeout. */
-bool test_vo_wait_complete(ViewOrder* order, int timeout_ms)   // [lock]
-{
-    app_assert(order != NULL);
-
-    VoWait wait = { order, 0 };
-    if (!wait_until(order_is_closed, &wait, timeout_ms)) return false;
-
-    AcquireSRWLockExclusive(&order->_lock);
-    HANDLE thread = order->_walk_thread;
-    ReleaseSRWLockExclusive(&order->_lock);
-    if (thread)
-        WaitForSingleObject(thread, timeout_ms < 0 ? INFINITE : (DWORD)timeout_ms);
-
-    return test_vo_thread_exited(order);
 }
 
 /* --------------------------------------------------------------- the origin view */
@@ -576,7 +542,7 @@ static DWORD WINAPI view_order_thread(void* arg)
             if (_stricmp(path, launched) == 0 || vo_name_matches(path_basename(path)))
                 vo_append(order, path);
         }
-    } else if (!selftest_mode() && window_handle(order->_owner_window) &&
+    } else if (!stubs_active() && window_handle(order->_owner_window) &&
                CoInitializeEx(NULL, COINIT_APARTMENTTHREADED) == S_OK) {
         vo_explorer_order(launched, job->foreground_window,
                           vo_sink_append, order, vo_walk_stopped, order,
@@ -649,16 +615,6 @@ bool vo_start(ViewOrder* order, const char* initial_path, HWND foreground_window
     return true;
 }
 
-bool test_vo_thread_exited(ViewOrder* order)   // [lock]
-{
-    app_assert(order != NULL);
-    AcquireSRWLockExclusive(&order->_lock);
-    HANDLE thread = order->_walk_thread;
-    ReleaseSRWLockExclusive(&order->_lock);
-    if (!thread) return true;
-    return WaitForSingleObject(thread, 0) == WAIT_OBJECT_0;
-}
-
 void vo_shutdown(ViewOrder* order)   // [lock]
 {
     app_assert(order != NULL);
@@ -681,6 +637,51 @@ void vo_shutdown(ViewOrder* order)   // [lock]
     ReleaseSRWLockExclusive(&order->_lock);
 }
 
+#ifndef WITHOUT_TESTS
+bool test_vo_is_complete(ViewOrder* order)   // [lock]
+{
+    app_assert(order != NULL);
+    AcquireSRWLockExclusive(&order->_lock);
+    bool closed = order->_closed;
+    ReleaseSRWLockExclusive(&order->_lock);
+    return closed;
+}
+
+bool test_vo_wait_resolved(ViewOrder* order, int index, int timeout_ms)   // [lock]
+{
+    app_assert(order != NULL);
+    VoWait wait = { order, index };
+    return wait_until(entry_is_resolved, &wait, timeout_ms);
+}
+
+/* The walk finished: the order is closed, and - if one was started - the thread
+   that ran it is back, waited for with the same timeout. */
+bool test_vo_wait_complete(ViewOrder* order, int timeout_ms)   // [lock]
+{
+    app_assert(order != NULL);
+
+    VoWait wait = { order, 0 };
+    if (!wait_until(order_is_closed, &wait, timeout_ms)) return false;
+
+    AcquireSRWLockExclusive(&order->_lock);
+    HANDLE thread = order->_walk_thread;
+    ReleaseSRWLockExclusive(&order->_lock);
+    if (thread)
+        WaitForSingleObject(thread, timeout_ms < 0 ? INFINITE : (DWORD)timeout_ms);
+
+    return test_vo_thread_exited(order);
+}
+
+bool test_vo_thread_exited(ViewOrder* order)   // [lock]
+{
+    app_assert(order != NULL);
+    AcquireSRWLockExclusive(&order->_lock);
+    HANDLE thread = order->_walk_thread;
+    ReleaseSRWLockExclusive(&order->_lock);
+    if (!thread) return true;
+    return WaitForSingleObject(thread, 0) == WAIT_OBJECT_0;
+}
+
 void test_vo_clear(ViewOrder* order)   // [lock]
 {
     app_assert(order != NULL);
@@ -688,3 +689,4 @@ void test_vo_clear(ViewOrder* order)   // [lock]
     clear_locked(order);
     ReleaseSRWLockExclusive(&order->_lock);
 }
+#endif // !WITHOUT_TESTS

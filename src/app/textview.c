@@ -57,14 +57,6 @@ static void pane_count_down(void)
     ReleaseSRWLockExclusive(&g_pane_lock);
 }
 
-int textview_instance_count(void)
-{
-    AcquireSRWLockExclusive(&g_pane_lock);
-    int n = g_pane_count;
-    ReleaseSRWLockExclusive(&g_pane_lock);
-    return n;
-}
-
 /* ------------------------------------------------------- the document ------- */
 
 static sptr_t sci(const TextView* tv, unsigned int msg, uptr_t w, sptr_t l)
@@ -300,12 +292,6 @@ void textview_clear_focus(TextView* tv)
         SetFocus(window_handle(tv->_owner_window));
 }
 
-bool textview_is_showing(const TextView* tv)
-{
-    app_assert(tv != NULL);
-    return tv->_hwnd && IsWindow(tv->_hwnd) && tv->_has_text && tv->_visible;
-}
-
 bool textview_is_focused(const TextView* tv)
 {
     app_assert(tv != NULL);
@@ -350,6 +336,21 @@ bool textview_handle_notify(const TextView* tv, LPARAM lp)
         default:
             return false;
     }
+}
+
+#ifndef WITHOUT_TESTS
+int test_textview_instance_count(void)
+{
+    AcquireSRWLockExclusive(&g_pane_lock);
+    int n = g_pane_count;
+    ReleaseSRWLockExclusive(&g_pane_lock);
+    return n;
+}
+
+bool test_textview_is_showing(const TextView* tv)
+{
+    app_assert(tv != NULL);
+    return tv->_hwnd && IsWindow(tv->_hwnd) && tv->_has_text && tv->_visible;
 }
 
 /* -------------------------------------------------- self-test observables ---- */
@@ -427,3 +428,4 @@ TextDoc test_textview_text(const TextView* tv)
     doc.len = len;
     return doc;
 }
+#endif // !WITHOUT_TESTS

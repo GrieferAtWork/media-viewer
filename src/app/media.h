@@ -19,7 +19,6 @@
 typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
-
 /* --------------------------------------------------------------------------
    media.c - one media item and everything needed to show it.
 
@@ -65,28 +64,10 @@ typedef struct PaneRect { int x, y, w, h; } PaneRect;
 Media* media_create(Window* owner_window, const char* path);
 void   media_destroy(Media* media);
 
-/* The self-test suite's constructor: the same item, with its decode waited for
-   before the call returns. */
-Media* test_media_create(Window* owner_window, const char* path);
-
 /* Apply a stage the loader thread published, and take the frame playback just
    produced. Returns true when either changed what is on screen. Called from the
    UI thread's composite pass. */
 bool media_poll(Media* media);
-
-/* Wait for this item's decode to reach a final state. The wait blocks on the
-   loader's state event; timeout_ms is a safety net. */
-bool test_media_wait_loaded(Media* media, int timeout_ms);
-
-/* true while this item's decode is pending or in flight. */
-bool test_media_loading(Media* media);
-
-/* true when the on-screen pixels came from an embedded preview, not the media. */
-bool test_media_displayed_is_preview(Media* media);
-
-/* Retire everything the item holds: pixels, error text, pane, playback, vector
-   context. The object itself stays usable. */
-void test_media_clear(Media* media);          // [lock]
 
 /* The handles to the parts this item owns: the zoom/pan of its pane, its
    overlay, its decode thread, its text pane and its playback object. The
@@ -124,10 +105,8 @@ bool media_overlay_wanted(Media* media);
 void media_draw_loading(Media* media, HDC dc, const PaneRect* pane, int view_x, int view_y);
 
 const char*   media_current_path(Media* media);
-const Image*  test_media_image(Media* media);
 bool          media_has_pixels(Media* media);
 const char*   media_error_text(Media* media);
-MediaFormat   test_media_format(Media* media);
 MediaKind     media_kind(Media* media);
 
 /* true when the item is media the user can look at: a file is loaded and it did
@@ -141,18 +120,10 @@ bool          media_item_present(Media* media);
    frames, how many frames it has (1 for a still, 0 when the count is unknown),
    and how many times the sequence plays (0 = forever). */
 bool          media_is_animated(Media* media);
-int           test_media_frame_count(Media* media);
-int           test_media_loops(Media* media);
 
 /* true when the item is media rasterized for each paint (SVG): no decoded
    bitmap is held, the handler keeps the parsed geometry. */
 bool          media_is_vector(Media* media);
-
-/* Size of the decoded image, 0/0 when there is none. */
-void test_media_image_size(Media* media, int* w, int* h);
-
-/* Rectangle of the image inside the client area, clipped to the pane. */
-void test_media_display_rect(Media* media, int* x0, int* y0, int* x1, int* y1);
 
 /* Compose this item into the world buffer `dst` (world_w x world_h, BGRA, rows
    `world_w` pixels apart), inside `pane` - the part of the media area the item
@@ -172,4 +143,37 @@ void media_scene_reset(Media* media);
 /* The exact linear downsample the composite left undone is queued in the item's
    MediaRefine, kept and walked by media_refine.c: see media_refine.h. */
 
+
+#ifndef WITHOUT_TESTS
+/* The self-test suite's constructor: the same item, with its decode waited for
+   before the call returns. */
+Media* test_media_create(Window* owner_window, const char* path);
+
+/* Wait for this item's decode to reach a final state. The wait blocks on the
+   loader's state event; timeout_ms is a safety net. */
+bool test_media_wait_loaded(Media* media, int timeout_ms);
+
+/* true while this item's decode is pending or in flight. */
+bool test_media_loading(Media* media);
+
+/* true when the on-screen pixels came from an embedded preview, not the media. */
+bool test_media_displayed_is_preview(Media* media);
+
+/* Retire everything the item holds: pixels, error text, pane, playback, vector
+   context. The object itself stays usable. */
+void test_media_clear(Media* media);          // [lock]
+
+const Image*  test_media_image(Media* media);
+
+MediaFormat   test_media_format(Media* media);
+
+int           test_media_frame_count(Media* media);
+int           test_media_loops(Media* media);
+
+/* Size of the decoded image, 0/0 when there is none. */
+void test_media_image_size(Media* media, int* w, int* h);
+
+/* Rectangle of the image inside the client area, clipped to the pane. */
+void test_media_display_rect(Media* media, int* x0, int* y0, int* x1, int* y1);
+#endif // !WITHOUT_TESTS
 #endif

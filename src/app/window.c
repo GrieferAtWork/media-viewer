@@ -71,7 +71,7 @@ static Window* window_of(HWND hwnd)
    there it never arms one; tests post the leave message themselves. */
 static void request_leave_tracking(Window* w)
 {
-    if (selftest_mode() || w->_leave_tracking_armed) return;
+    if (stubs_active() || w->_leave_tracking_armed) return;
 
     TRACKMOUSEEVENT tme;
     tme.cbSize      = sizeof(tme);
@@ -153,7 +153,7 @@ bool window_pointer_is_over(Window* w)
 {
     app_assert(w != NULL);
     if (!w->_hwnd) return false;
-    if (selftest_mode()) return true;
+    if (stubs_active()) return true;
 
     POINT pt;
     if (!GetCursorPos(&pt)) return false;
@@ -238,12 +238,6 @@ void window_set_size(Window* w, int width, int height)
     window_get_client_size(w, &after_w, &after_h);
     if (after_w != before_w || after_h != before_h)
         ui_invalidate(window_render(w));
-}
-
-void test_window_set_size_logical(Window* w, int logical_w, int logical_h)
-{
-    UINT dpi = window_dpi(w);
-    window_set_size(w, dpi_scale(logical_w, dpi), dpi_scale(logical_h, dpi));
 }
 
 void window_set_fullscreen(Window* w, bool on)
@@ -653,7 +647,7 @@ Window* window_create(const char* title)
 
     window_set_size(w, dpi_scale(logical_w, dpi), dpi_scale(logical_h, dpi));
 
-    if (!selftest_mode()) ShowWindow(w->_hwnd, SW_SHOW);
+    if (!stubs_active()) ShowWindow(w->_hwnd, SW_SHOW);
 
     /* The pad session belongs to this window; its hook opens as soon as the
        pointer is on it. */
@@ -684,3 +678,11 @@ void window_destroy(Window* w)
 
     free(w);
 }
+
+#ifndef WITHOUT_TESTS
+void test_window_set_size_logical(Window* w, int logical_w, int logical_h)
+{
+    UINT dpi = window_dpi(w);
+    window_set_size(w, dpi_scale(logical_w, dpi), dpi_scale(logical_h, dpi));
+}
+#endif // !WITHOUT_TESTS

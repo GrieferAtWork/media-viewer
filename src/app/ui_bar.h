@@ -13,7 +13,6 @@
 typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
-
 /* --------------------------------------------------------------------------
    ui_bar.c - the control bar: real GDI child windows laid out inside a band
    at the bottom of the client area.
@@ -132,8 +131,6 @@ int ui_bar_composite_band(UIBar* bar, int client_w, int client_h);
 
 void ui_bar_repaint(UIBar* bar);               /* force controls to redraw           */
 
-/* Media state the bar cannot derive from the media model on its own. */
-void  test_ui_bar_media_has_audio(UIBar* bar, bool has_audio);
 bool  ui_bar_has_audio(UIBar* bar);          /* true when the media carries an audio track */
 
 /* A new media item: the seek thumb starts at the first frame. */
@@ -150,7 +147,6 @@ bool  ui_bar_toggle_play_pause(UIBar* bar);
    reversed seek range is normalised to min..max. */
 void ui_bar_set_seek_range(UIBar* bar, int min_pos, int max_pos);
 void ui_bar_set_seek(UIBar* bar, int pos);
-int  test_ui_bar_seek_position(UIBar* bar);
 
 /* A notification from the seek track bar. Holding the thumb pauses playback
    for the length of the drag; TB_ENDTRACK brings the play state back. */
@@ -165,25 +161,35 @@ int  ui_bar_volume(UIBar* bar);                      /* the level the slider sho
 int  ui_bar_volume_step(UIBar* bar, int delta_percent);  /* +/- one step, clamped to 0..100 */
 int  ui_bar_toggle_mute(UIBar* bar);                     /* the effective volume afterwards */
 
-/* Mute is an override over the level, not a level of its own: the slider keeps
-   showing the unmuted level, and setting a level clears the override. */
-bool test_ui_bar_volume_muted(UIBar* bar);
 int  ui_bar_effective_volume(UIBar* bar);          /* 0 while muted, the level otherwise */
 
 HWND  ui_bar_control(UIBar* bar, BarSlot slot);   /* the control of a band slot, or NULL */
-bool  test_ui_bar_control_shown(UIBar* bar, BarSlot slot); /* WS_VISIBLE bit of that control      */
 Command ui_bar_command_for_id(UIBar* bar, int control_id); /* command of a bar control id    */
+
+/* WM_DRAWITEM for one of the bar's buttons. */
+void  ui_bar_draw_item(UIBar* bar, const DRAWITEMSTRUCT* dis);
+
+
+#ifndef WITHOUT_TESTS
+/* Media state the bar cannot derive from the media model on its own. */
+void  test_ui_bar_media_has_audio(UIBar* bar, bool has_audio);
+
+int  test_ui_bar_seek_position(UIBar* bar);
+
+/* Mute is an override over the level, not a level of its own: the slider keeps
+   showing the unmuted level, and setting a level clears the override. */
+bool test_ui_bar_volume_muted(UIBar* bar);
+
+bool  test_ui_bar_control_shown(UIBar* bar, BarSlot slot); /* WS_VISIBLE bit of that control      */
+
 bool  test_ui_bar_control_enabled(UIBar* bar, BarSlot slot);    /* true when clicking it does something */
 
 /* Where the last layout put the control, in client coordinates: false when the
    control is not part of the band right now. */
 bool  test_ui_bar_control_geometry(UIBar* bar, BarSlot slot, int* x, int* y, int* w, int* h);
 
-/* WM_DRAWITEM for one of the bar's buttons. */
-void  ui_bar_draw_item(UIBar* bar, const DRAWITEMSTRUCT* dis);
-
 /* Where the glyph of a shown control sits inside its own box (device px,
    relative to the control's top-left): false when it has no glyph. */
 bool  test_ui_bar_control_glyph(UIBar* bar, BarSlot slot, int* gx, int* gy, int* gs);
-
+#endif // !WITHOUT_TESTS
 #endif

@@ -149,52 +149,6 @@ static void sample_column(const unsigned char* src, int sw, int sh, int dw,
     *a = (int)((num[3] + tot / 2) / tot);
 }
 
-static void test_sample_px(const unsigned char* src, int sw, int sh, int dw, int dh,
-                      int dx, int dy, ScaleKernel kernel,
-                      int* r, int* g, int* b, int* a)
-{
-    Axis ay;
-    axis_of(clamp_index(dy, dh), sh, dh, kernel, &ay);
-    sample_column(src, sw, sh, dw, dx, kernel, &ay, r, g, b, a);
-}
-
-static bool test_run_kernel(const unsigned char* src, int sw, int sh,
-                       unsigned char* dst, int dw, int dh, ScaleKernel kernel)
-{
-    if (!src || !dst || sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0) return false;
-
-    for (int y = 0; y < dh; ++y) {
-        for (int x = 0; x < dw; ++x) {
-            int r, g, b, a;
-            test_sample_px(src, sw, sh, dw, dh, x, y, kernel, &r, &g, &b, &a);
-            size_t i = ((size_t)y * (size_t)dw + (size_t)x) * 4;
-            dst[i]     = (unsigned char)b;
-            dst[i + 1] = (unsigned char)g;
-            dst[i + 2] = (unsigned char)r;
-            dst[i + 3] = (unsigned char)a;
-        }
-    }
-    return true;
-}
-
-bool test_scale_nearest(const unsigned char* src, int sw, int sh,
-                   unsigned char* dst, int dw, int dh)
-{
-    return test_run_kernel(src, sw, sh, dst, dw, dh, KERNEL_NEAREST);
-}
-
-bool test_scale_linear(const unsigned char* src, int sw, int sh,
-                  unsigned char* dst, int dw, int dh)
-{
-    return test_run_kernel(src, sw, sh, dst, dw, dh, KERNEL_LINEAR);
-}
-
-bool test_scale_area(const unsigned char* src, int sw, int sh,
-                unsigned char* dst, int dw, int dh)
-{
-    return test_run_kernel(src, sw, sh, dst, dw, dh, KERNEL_AREA);
-}
-
 static ScaleKernel kernel_of(ScaleMethod method)
 {
     return (method == SCALE_LINEAR) ? KERNEL_LINEAR : KERNEL_NEAREST;
@@ -787,3 +741,51 @@ void scale_blend_cells(const unsigned char* cells, int count,
     blend_span(dst + ((size_t)screen_y * (size_t)dst_w + (size_t)screen_x) * 4,
                cells, count, screen_x, screen_y, bg);
 }
+
+#ifndef WITHOUT_TESTS
+static void test_sample_px(const unsigned char* src, int sw, int sh, int dw, int dh,
+                           int dx, int dy, ScaleKernel kernel,
+                           int* r, int* g, int* b, int* a)
+{
+    Axis ay;
+    axis_of(clamp_index(dy, dh), sh, dh, kernel, &ay);
+    sample_column(src, sw, sh, dw, dx, kernel, &ay, r, g, b, a);
+}
+
+static bool test_run_kernel(const unsigned char* src, int sw, int sh,
+                            unsigned char* dst, int dw, int dh, ScaleKernel kernel)
+{
+    if (!src || !dst || sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0) return false;
+
+    for (int y = 0; y < dh; ++y) {
+        for (int x = 0; x < dw; ++x) {
+            int r, g, b, a;
+            test_sample_px(src, sw, sh, dw, dh, x, y, kernel, &r, &g, &b, &a);
+            size_t i = ((size_t)y * (size_t)dw + (size_t)x) * 4;
+            dst[i]     = (unsigned char)b;
+            dst[i + 1] = (unsigned char)g;
+            dst[i + 2] = (unsigned char)r;
+            dst[i + 3] = (unsigned char)a;
+        }
+    }
+    return true;
+}
+
+bool test_scale_nearest(const unsigned char* src, int sw, int sh,
+                        unsigned char* dst, int dw, int dh)
+{
+    return test_run_kernel(src, sw, sh, dst, dw, dh, KERNEL_NEAREST);
+}
+
+bool test_scale_linear(const unsigned char* src, int sw, int sh,
+                       unsigned char* dst, int dw, int dh)
+{
+    return test_run_kernel(src, sw, sh, dst, dw, dh, KERNEL_LINEAR);
+}
+
+bool test_scale_area(const unsigned char* src, int sw, int sh,
+                     unsigned char* dst, int dw, int dh)
+{
+    return test_run_kernel(src, sw, sh, dst, dw, dh, KERNEL_AREA);
+}
+#endif // !WITHOUT_TESTS

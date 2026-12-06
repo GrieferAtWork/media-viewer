@@ -14,7 +14,7 @@ Exit codes: `4` heap corruption, `5` leaks; see `doc/harness.md` for the rest.
 |---|---|
 | `src/app/definc.h` | CRT debug config + `LEAK_DBG_*` / `dbg_*` macros; must be the first include in every source file |
 | `src/app/util.h` | `*_dbg` heap helpers taking an explicit `file`/`line` |
-| `src/app/util.c` | `debug_runtime_setup()`, `debug_heap_check()`, `debug_dump_leaks()` |
+| `src/app/util.c` | `test_debug_runtime_setup()`, `test_debug_heap_check()`, `test_debug_dump_leaks()` |
 | `src/app/main.c` | calls the heap check + leak dump at the end of `run_selftest()` |
 
 ## Attribution
@@ -67,7 +67,7 @@ attributed to that file by mechanism 1.
 
 ## CRT setup
 
-`debug_runtime_setup()` runs before any test: `_set_error_mode(_OUT_TO_STDERR)` plus
+`test_debug_runtime_setup()` runs before any test: `_set_error_mode(_OUT_TO_STDERR)` plus
 report mode/file for `_CRT_WARN`/`_CRT_ERROR`/`_CRT_ASSERT`, so diagnostics go to
 stderr instead of a modal dialog (which would hang the headless harness). Debug builds
 also set `_CrtSetDbgFlag(_CRTDBG_ALLOC_MEM_DF | _CRTDBG_CHECK_ALWAYS_DF)`: tracking
@@ -76,11 +76,11 @@ requires the first flag; the second validates the heap on every allocation/free.
 At the end of `run_selftest()`, inside the master `__try`:
 
 ```c
-if (!debug_heap_check()) rc = 4;   /* _CrtCheckMemory() failed */
-if (!debug_dump_leaks()) rc = 5;   /* live blocks remain */
+if (!test_debug_heap_check()) rc = 4;   /* _CrtCheckMemory() failed */
+if (!test_debug_dump_leaks()) rc = 5;   /* live blocks remain */
 ```
 
-`debug_dump_leaks()` returns `1` when clean. `_CrtDumpMemoryLeaks()` is called
+`test_debug_dump_leaks()` returns `1` when clean. `_CrtDumpMemoryLeaks()` is called
 explicitly (not via the at-exit flag) so the result is reportable as an exit code. It
 reports every block still allocated, hence the `*_shutdown()` functions and the
 `shutdown_all()` call before the dump.

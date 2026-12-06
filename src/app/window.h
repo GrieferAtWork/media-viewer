@@ -32,7 +32,6 @@
 typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
-
 /* Creates a window at the client size from config(), scaled to the monitor's
    DPI. `title` is the title-bar text (UTF-8); NULL means the "no media"
    message. NULL when creation failed; the reason is then in util_last_error(). */
@@ -50,9 +49,6 @@ void    window_get_client_size(Window* window, int* w, int* h);
 /* Make the client area exactly w x h device pixels. Degenerate values are
    clamped to 1; WM_SIZE then drives the render pipeline. */
 void    window_set_size(Window* window, int w, int h);
-
-/* Convenience: set the client size from logical (96 dpi) pixels. */
-void    test_window_set_size_logical(Window* window, int logical_w, int logical_h);
 
 void    window_set_fullscreen(Window* window, bool on);
 void    window_toggle_fullscreen(Window* window);
@@ -88,4 +84,9 @@ void    window_monitor_rect(Window* window, RECT* out);
 bool    window_pointer_is_over(Window* window);
 UINT    window_dpi(Window* window);
 
+
+#ifndef WITHOUT_TESTS
+/* Convenience: set the client size from logical (96 dpi) pixels. */
+void    test_window_set_size_logical(Window* window, int logical_w, int logical_h);
+#endif // !WITHOUT_TESTS
 #endif

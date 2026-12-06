@@ -449,23 +449,6 @@ bool heap_write_file(const char* path, const void* data, size_t len)
     return true;
 }
 
-bool test_write_png_rgba(const char* path, int w, int h, const unsigned char* rgba)
-{
-    if (!path || w <= 0 || h <= 0 || !rgba) return false;
-    return stbi_write_png(path, w, h, 4, rgba, w * 4) != 0;
-}
-
-bool test_write_bmp_rgb(const char* path, int w, int h, const unsigned char* rgb)
-{
-    if (!path || w <= 0 || h <= 0 || !rgb) return false;
-    return stbi_write_bmp(path, w, h, 3, rgb) != 0;
-}
-
-bool test_write_jpg_rgb(const char* path, int w, int h, const unsigned char* rgb, int quality)
-{
-    if (!path || w <= 0 || h <= 0 || !rgb) return false;
-    return stbi_write_jpg(path, w, h, 3, rgb, quality) != 0;
-}
 
 /* ---------------------------------------------------------------- errors */
 
@@ -560,6 +543,25 @@ bool util_attach_console(void)
 
 
 #ifndef WITHOUT_TESTS
+/* ------------------------------------------------------ fixture writers (tests) */
+bool test_write_png_rgba(const char* path, int w, int h, const unsigned char* rgba)
+{
+    if (!path || w <= 0 || h <= 0 || !rgba) return false;
+    return stbi_write_png(path, w, h, 4, rgba, w * 4) != 0;
+}
+
+bool test_write_bmp_rgb(const char* path, int w, int h, const unsigned char* rgb)
+{
+    if (!path || w <= 0 || h <= 0 || !rgb) return false;
+    return stbi_write_bmp(path, w, h, 3, rgb) != 0;
+}
+
+bool test_write_jpg_rgb(const char* path, int w, int h, const unsigned char* rgb, int quality)
+{
+    if (!path || w <= 0 || h <= 0 || !rgb) return false;
+    return stbi_write_jpg(path, w, h, 3, rgb, quality) != 0;
+}
+
 /* ------------------------------------------------------- performance tracing */
 
 /* Enabled by --perf-log in main(). The log is opened by the first trace and
@@ -710,7 +712,7 @@ void perf_trace_close(void)
 
 /* Installed before the self-test runs: CRT errors go to stderr, and in a debug
    build every allocation/free validates the heap. */
-void debug_runtime_setup(void)
+void test_debug_runtime_setup(void)
 {
     _set_error_mode(_OUT_TO_STDERR);
     _CrtSetReportMode(_CRT_WARN, _CRTDBG_MODE_FILE);
@@ -726,13 +728,13 @@ void debug_runtime_setup(void)
 }
 
 #ifdef _DEBUG
-bool debug_heap_check(void)
+bool test_debug_heap_check(void)
 {
     return _CrtCheckMemory();
 }
 
 
-bool debug_dump_leaks(void)
+bool test_debug_dump_leaks(void)
 {
     return !_CrtDumpMemoryLeaks();
 }

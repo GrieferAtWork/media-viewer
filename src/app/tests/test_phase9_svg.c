@@ -342,7 +342,7 @@ static void t9_4_a_viewbox_only_svg_fits_the_window(Window* win)
 static void t9_5_an_unterminated_tag_reports_the_parse_error(Window* win)
 {
     char* path = fixture_path("broken.svg");
-    expect(!render_load(window_render(win), path), "an svg whose tag never closes loaded anyway");
+    expect(!test_render_load(window_render(win), path), "an svg whose tag never closes loaded anyway");
     expect(strstr(media_error_text(render_media(window_render(win))), "unterminated tag") != NULL,
            "the error text is \"%s\"", media_error_text(render_media(window_render(win))));
     expect(!media_is_vector(render_media(window_render(win))), "a failed svg still holds a vector context");
@@ -355,7 +355,7 @@ static void t9_5_an_unterminated_tag_reports_the_parse_error(Window* win)
 static void t9_6_an_svg_keeps_no_full_resolution_pixels(Window* win)
 {
     char* path = fixture_path("shapes100.svg");
-    expect(render_load(window_render(win), path), "shapes100.svg did not load: %s", media_error_text(render_media(window_render(win))));
+    expect(test_render_load(window_render(win), path), "shapes100.svg did not load: %s", media_error_text(render_media(window_render(win))));
     free(path);
 
     Frame* f = test_open_scene(win, 400, 300);

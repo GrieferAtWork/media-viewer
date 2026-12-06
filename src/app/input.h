@@ -11,7 +11,6 @@
 typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
-
 /* --------------------------------------------------------------------------
    input.c - keyboard/mouse dispatch.
 
@@ -136,6 +135,8 @@ void input_handle_capture_lost(Window* win);  /* WM_CAPTURECHANGED: end the drag
 
 void input_execute_command(Window* win, Command cmd);
 
+
+#ifndef WITHOUT_TESTS
 /* --- programmatic input injection (used by the self-test harness) --- */
 void test_input_pump(Window* win);
 void test_ui_send_key(Window* win, int vk);
@@ -170,5 +171,5 @@ int test_input_drag_start_y(void);
 int test_input_drag_end_x(void);
 int test_input_drag_end_y(void);
 int test_input_modifier_state(void);     /* MOD_* mask of the keys held down */
-
+#endif // !WITHOUT_TESTS
 #endif

@@ -15,7 +15,6 @@
 typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
-
 /* --------------------------------------------------------------------------
    touchpad_motion.c - the two-finger gesture math.
 
@@ -65,9 +64,6 @@ void touchpad_motion_close(TouchpadMotion* m);
 /* One WM_INPUT destined for this session's pad. */
 void touchpad_motion_handle_input(TouchpadMotion* m, HRAWINPUT raw_input);
 
-/* Is this session's pad registered with the raw-input system? */
-bool test_touchpad_hook_is_open(const TouchpadMotion* m);
-
 /* Feed one complete frame to the session. Returns true when the view moved.
    The repaint is issued here, but only once the message queue holds no further
    WM_INPUT. Only exactly two pressed contacts produce motion. */
@@ -78,12 +74,17 @@ bool touchpad_motion_apply(TouchpadMotion* m, size_t count,
 /* True while exactly two contacts are pressed on the pad. */
 bool touchpad_motion_gesture_active(const TouchpadMotion* m);
 
-/* Drop the frame history and any pan held back. */
-void touchpad_motion_reset(TouchpadMotion* m);
-
 /* Pad units -> thousandths of a screen pixel: a sweep of the whole pad side
    covers `scale` DPI-adjusted pixels. */
 long long touchpad_coord_millipixels(ULONG coord, ULONG dimension,
                                      double scale, UINT dpi);
 
+
+#ifndef WITHOUT_TESTS
+/* Is this session's pad registered with the raw-input system? */
+bool test_touchpad_hook_is_open(const TouchpadMotion* m);
+
+/* Drop the frame history and any pan held back. */
+void test_touchpad_motion_reset(TouchpadMotion* m);
+#endif // !WITHOUT_TESTS
 #endif

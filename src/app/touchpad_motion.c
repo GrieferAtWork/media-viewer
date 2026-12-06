@@ -145,19 +145,6 @@ void touchpad_motion_handle_input(TouchpadMotion* m, HRAWINPUT raw_input)
     touchpad_handle_input(&m->_pad, raw_input);
 }
 
-bool test_touchpad_hook_is_open(const TouchpadMotion* m)
-{
-    return touchpad_is_open(&m->_pad);
-}
-
-void touchpad_motion_reset(TouchpadMotion* m)
-{
-    flush_repaint(m);
-    m->_history_count = 0;
-    m->_pressed = 0;
-    forget_pan(m);
-}
-
 /* Two fingers are on the pad while the newest frame reports exactly two
    pressed contacts. */
 bool touchpad_motion_gesture_active(const TouchpadMotion* m)
@@ -262,3 +249,18 @@ bool touchpad_motion_apply(TouchpadMotion* m, size_t count,
 
     return applied;
 }
+
+#ifndef WITHOUT_TESTS
+bool test_touchpad_hook_is_open(const TouchpadMotion* m)
+{
+    return touchpad_is_open(&m->_pad);
+}
+
+void test_touchpad_motion_reset(TouchpadMotion* m)
+{
+    flush_repaint(m);
+    m->_history_count = 0;
+    m->_pressed = 0;
+    forget_pan(m);
+}
+#endif // !WITHOUT_TESTS

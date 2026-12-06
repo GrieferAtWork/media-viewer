@@ -15,7 +15,6 @@
 typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
-
 /* --------------------------------------------------------------------------
    loaderthread.c - one media item's decode and its playback pump.
 
@@ -149,10 +148,6 @@ void loader_thread_fini(LoaderThread* loader);
    handle closed. Called when the process shuts down. */
 void loader_pool_clear(void);
 
-DWORD test_loader_thread_id(LoaderThread* loader);             // [lock]  its worker thread id, 0 while down
-int  test_loader_pool_count(void);                             // [lock]  how many workers are parked
-bool test_loader_wait_pool_empty(int timeout_ms);              // [lock]  false: one is still parked
-
 /* Wake the worker so it runs its playback pump. Nothing else decodes a frame. */
 void loader_wake(LoaderThread* loader);                         // [lock]
 void loader_nudge_frames(LoaderThread* loader);                 /* posts the frame nudge     */
@@ -162,17 +157,29 @@ void loader_nudge_frames(LoaderThread* loader);                 /* posts the fra
    playback. */
 void loader_abandon(LoaderThread* loader);                      // [lock]
 
-LoaderStatus test_loader_status(LoaderThread* loader);          // [lock]
+LoaderStatus loader_status(LoaderThread* loader);               // [lock]
 bool loader_running(LoaderThread* loader);                      // [lock] the decode is in flight
 bool loader_idle(LoaderThread* loader);                         // [lock] the decode is terminal
 bool loader_overlay_armed(LoaderThread* loader);                // [lock]
-int  test_loader_pending_stages(LoaderThread* loader);          // [lock]
-bool test_loader_preview(LoaderThread* loader);                 // [lock] a preview was handed over
-bool test_loader_first_frame(LoaderThread* loader);             // [lock] frame 0 is decodable
 
 /* Explicit waits on the loader's state. false means "not reached within
    timeout_ms". */
 bool loader_wait_idle(LoaderThread* loader, int timeout_ms);               // [lock]
+
+/* Harvest: true when a stage was waiting, and *out takes ownership of it. */
+bool loader_take_stage(LoaderThread* loader, MediaStage* out);  // [lock]
+void loader_clear_stage(MediaStage* s);
+
+
+#ifndef WITHOUT_TESTS
+DWORD test_loader_thread_id(LoaderThread* loader);              // [lock]  its worker thread id, 0 while down
+int  test_loader_pool_count(void);                              // [lock]  how many workers are parked
+bool test_loader_wait_pool_empty(int timeout_ms);               // [lock]  false: one is still parked
+
+int  test_loader_pending_stages(LoaderThread* loader);          // [lock]
+bool test_loader_preview(LoaderThread* loader);                 // [lock] a preview was handed over
+bool test_loader_first_frame(LoaderThread* loader);             // [lock] frame 0 is decodable
+
 bool test_loader_wait_running(LoaderThread* loader, int timeout_ms);       // [lock]
 bool test_loader_wait_loaded(LoaderThread* loader, int timeout_ms);        // [lock]
 bool test_loader_wait_terminal(LoaderThread* loader, int timeout_ms);      // [lock]
@@ -180,12 +187,8 @@ bool test_loader_wait_thumbnail(LoaderThread* loader, int timeout_ms);     // [l
 bool test_loader_wait_overlay(LoaderThread* loader, int timeout_ms);       // [lock]
 bool test_loader_wait_first_frame(LoaderThread* loader, int timeout_ms);   // [lock]
 
-/* Harvest: true when a stage was waiting, and *out takes ownership of it. */
-bool loader_take_stage(LoaderThread* loader, MediaStage* out);  // [lock]
-void loader_clear_stage(MediaStage* s);
-
 /* Decode on the calling thread: no worker thread, no cancellation. Returns
    true when the stage carries pixels. */
 bool test_loader_decode_now(const char* path, MediaStage* out);
-
+#endif // !WITHOUT_TESTS
 #endif

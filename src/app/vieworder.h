@@ -12,7 +12,6 @@
 typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
-
 /* --------------------------------------------------------------------------
    vieworder.c - the order in which media is navigated.
 
@@ -25,9 +24,9 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
    filled entry by entry and closed when the walk is done; a closed order never
    changes again, and only a closed order has ends that wrap.
 
-   | what holds            | meaning                                        |
+   | what holds            | meaning                                      |
    |-----------------------|----------------------------------------------|
-   | test_vo_index(o) >= 0 | the order is populated                       |
+   | vo_index(o) >= 0      | the order is populated                       |
    | vo_has_prev(o)        | a live entry sits before the current one     |
    | vo_has_next(o)        | a live entry sits after the current one      |
    | test_vo_is_complete(o)| the walk finished; nothing is appended later |
@@ -111,10 +110,7 @@ bool vo_name_matches(const char* name);
 int vo_append(ViewOrder* order, const char* path);             // [lock]
 
 int         vo_count(ViewOrder* order);                        // [lock]
-bool        test_vo_is_resolved(ViewOrder* order, int index);  // [lock]  entry live, file seen
-bool        test_vo_wait_resolved(ViewOrder* order, int index, int timeout_ms);  // [lock]
-bool        test_vo_is_complete(ViewOrder* order);             // [lock]
-bool        test_vo_wait_complete(ViewOrder* order, int timeout_ms);             // [lock]
+bool        vo_is_resolved(ViewOrder* order, int index);  // [lock]  entry live, file seen
 void        vo_freeze(ViewOrder* order);                       // [lock] close the order
 
 /* Empty the list so a walk can fill it in. */
@@ -134,13 +130,11 @@ HWND vo_origin_window(ViewOrder* order);                       // [lock]
    the thread cannot start or this order is already walking. */
 bool vo_start(ViewOrder* order, const char* initial_path, HWND foreground_window,  // [lock]
               const char** source_paths, int source_count);
-bool test_vo_thread_exited(ViewOrder* order);                  // [lock]
 
 /* Release the list, the cursor and the walk: the order is empty again. */
 void vo_shutdown(ViewOrder* order);                            // [lock]
-void test_vo_clear(ViewOrder* order);                          // [lock]
 
-int         test_vo_index(ViewOrder* order);                   // [lock]
+int         vo_index(ViewOrder* order);                   // [lock]
 const char* vo_current_path(ViewOrder* order);                 // [lock]
 const char* vo_path_at(ViewOrder* order, int index);           // [lock] NULL outside the list
 int         vo_find(ViewOrder* order, const char* path);       // [lock] -1 when absent
@@ -156,4 +150,12 @@ bool        vo_has_next(ViewOrder* order);                     // [lock]
    entry whose file is gone is stepped over. */
 const char* vo_move(ViewOrder* order, int delta);              // [lock]
 
+
+#ifndef WITHOUT_TESTS
+bool test_vo_wait_resolved(ViewOrder* order, int index, int timeout_ms); // [lock]
+bool test_vo_is_complete(ViewOrder* order);                              // [lock]
+bool test_vo_wait_complete(ViewOrder* order, int timeout_ms);            // [lock]
+bool test_vo_thread_exited(ViewOrder* order);                            // [lock]
+void test_vo_clear(ViewOrder* order);                                    // [lock]
+#endif // !WITHOUT_TESTS
 #endif

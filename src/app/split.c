@@ -71,7 +71,7 @@ static bool same_string(const char* a, const char* b)
 static int partner_index(ViewOrder* order, int index, int delta)
 {
     int j = index + delta;
-    if (j < 0 || j >= vo_count(order) || !test_vo_is_resolved(order, j)) return -1;
+    if (j < 0 || j >= vo_count(order) || !vo_is_resolved(order, j)) return -1;
 
     const char* here  = vo_path_at(order, index);
     const char* other = vo_path_at(order, j);
@@ -278,34 +278,6 @@ bool split_poll(MediaSplit* split)
         if (sides[i] && media_poll(sides[i])) harvested = true;
 
     return harvested;
-}
-
-bool test_split_wait_idle(const MediaSplit* split, int timeout_ms)
-{
-    app_assert(split != NULL);
-
-    Media* sides[4] = { split->_a, split->_b, split->_prev_a, split->_prev_b };
-    for (int i = 0; i < 4; ++i) {
-        LoaderThread* loader = sides[i] ? media_loader(sides[i]) : NULL;
-        if (loader && !loader_wait_idle(loader, timeout_ms)) return false;
-    }
-    return true;
-}
-
-/* The self-test suite's harvest: every decode the pipeline holds is waited for and
-   its stages applied before the call returns. */
-void test_split_wait_loaded(MediaSplit* split)
-{
-    app_assert(split != NULL);
-    sync_unit(split, false);
-
-    Media* sides[4] = { split->_a, split->_b, split->_prev_a, split->_prev_b };
-    for (int i = 0; i < 4; ++i) {
-        Media* m = sides[i];
-        if (!m) continue;
-        test_media_wait_loaded(m, 4000);
-        while (test_loader_pending_stages(media_loader(m)) > 0) media_poll(m);
-    }
 }
 
 /* The unit exists as soon as both of its sides have a media object. */
@@ -536,6 +508,35 @@ bool split_composite(MediaSplit* s, HDC dc, unsigned char* dst, int world_w, int
     return true;
 }
 
+#ifndef WITHOUT_TESTS
+bool test_split_wait_idle(const MediaSplit* split, int timeout_ms)
+{
+    app_assert(split != NULL);
+
+    Media* sides[4] = { split->_a, split->_b, split->_prev_a, split->_prev_b };
+    for (int i = 0; i < 4; ++i) {
+        LoaderThread* loader = sides[i] ? media_loader(sides[i]) : NULL;
+        if (loader && !loader_wait_idle(loader, timeout_ms)) return false;
+    }
+    return true;
+}
+
+/* The self-test suite's harvest: every decode the pipeline holds is waited for and
+   its stages applied before the call returns. */
+void test_split_wait_loaded(MediaSplit* split)
+{
+    app_assert(split != NULL);
+    sync_unit(split, false);
+
+    Media* sides[4] = { split->_a, split->_b, split->_prev_a, split->_prev_b };
+    for (int i = 0; i < 4; ++i) {
+        Media* m = sides[i];
+        if (!m) continue;
+        test_media_wait_loaded(m, 4000);
+        while (test_loader_pending_stages(media_loader(m)) > 0) media_poll(m);
+    }
+}
+
 const char* test_split_side_b_error(const MediaSplit* split)
 {
     app_assert(split != NULL);
@@ -547,3 +548,4 @@ bool test_split_has_no_backdrop(const MediaSplit* split)
     app_assert(split != NULL);
     return !split->_prev_a && !split->_prev_b;
 }
+#endif // !WITHOUT_TESTS

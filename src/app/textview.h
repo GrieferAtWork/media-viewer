@@ -40,7 +40,7 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
     | textview_has_document     | whether the pane currently holds one   |
     | textview_layout           | show the pane over a client-area rect  |
     | textview_hide             | destroy the pane window, keep the object |
-    | textview_is_showing       | the pane is visible and holds text     |
+    | test_textview_is_showing       | the pane is visible and holds text     |
     | textview_is_focused       | the pane is the focused window         |
     | textview_handle_notify    | a notification this pane sent          |
     | textview_forward_message  | a window message sent on to the pane   |
@@ -77,9 +77,6 @@ bool textview_init(TextView* tv, Window* owner_window);
    close. */
 void textview_fini(TextView* tv);
 
-/* How many panes are alive. */
-int textview_instance_count(void);
-
 /* Replace the pane's document. false when the pane window could not be opened. */
 bool textview_set_text(TextView* tv, const TextDoc* doc);
 
@@ -105,13 +102,18 @@ void textview_hide(TextView* tv);
    again, not to the pane. */
 void textview_clear_focus(TextView* tv);
 
-bool textview_is_showing(const TextView* tv);
 bool textview_is_focused(const TextView* tv);
 
 /* The pane window, or NULL while it is hidden. */
 HWND textview_handle(const TextView* tv);
 
-/* --------------------------------------------------- self-test observables --- */
+
+
+#ifndef WITHOUT_TESTS
+/* How many panes are alive. */
+int test_textview_instance_count(void);
+
+bool test_textview_is_showing(const TextView* tv);
 
 int  test_textview_line_count(const TextView* tv);
 int  test_textview_number_margin(const TextView* tv);
@@ -132,5 +134,5 @@ int  test_textview_caret_column(const TextView* tv);
 bool test_textview_line_highlight_on(const TextView* tv);
 int  test_textview_highlight_colour(const TextView* tv);   /* the caret line's back colour */
 int  test_textview_document_colour(const TextView* tv);    /* the document's own back colour */
-
+#endif // !WITHOUT_TESTS
 #endif

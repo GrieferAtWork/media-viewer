@@ -19,6 +19,8 @@
 #include "cli.h"
 
 #ifndef WITHOUT_TESTS
+
+static int run_selftest(bool list, int phase, char* only, bool verbose);
 #include "tests/test_core.h"
 #include "tests/fixtures.h"
 #endif // !WITHOUT_TESTS
@@ -32,61 +34,14 @@ static void shutdown_all(void)
 {
     icons_shutdown();
     loader_pool_clear();        /* the loader threads parked in the worker pool */
-    stubs_shutdown();
     config_shutdown();
 #ifndef WITHOUT_TESTS
+    stubs_shutdown();
     test_shutdown();
     perf_trace_close();       /* flush and release the perf log */
 #endif // !WITHOUT_TESTS
     util_thread_shutdown();   /* this thread's last-error slot */
 }
-
-#ifndef WITHOUT_TESTS
-static int run_selftest(bool list, int phase, char* only, bool verbose)
-{
-    int rc = 3;
-
-    debug_runtime_setup();
-
-    TRACE_THREAD_CRASHES_BEGIN();
-    stubs_set_selftest(true);
-    setvbuf(stdout, NULL, _IONBF, 0);
-    setvbuf(stderr, NULL, _IONBF, 0);
-    config_reset();
-    char* selftest_config = heap_join_path(selftest_dir(), "config.ini");
-    config_set_path(selftest_config);
-    free(selftest_config);
-
-    if (list) {
-        test_list();
-        free(only);
-        shutdown_all();
-        return 0;
-    }
-
-    fixtures_prepare();
-    rc = test_run_all(phase, only, verbose);
-    free(only);
-    shutdown_all();
-
-    /* The heap check runs inside the exception guard: corruption surfaces
-       as STATUS_HEAP_CORRUPTION. */
-    if (!debug_heap_check()) {
-        fprintf(stderr, "[heap] corruption detected at the end of the self-test\n");
-        fflush(stderr);
-        rc = 4;
-    }
-    if (!debug_dump_leaks()) {
-        fprintf(stderr, "[heap] memory leaks detected at the end of the self-test\n");
-        fflush(stderr);
-        rc = 5;
-    }
-    TRACE_THREAD_CRASHES_END(NULL); /* NULL is a special case for the main thread. */
-
-    fflush(stdout);
-    return rc;
-}
-#endif // !WITHOUT_TESTS
 
 int main(void)
 {
@@ -187,3 +142,51 @@ int main(void)
     cli_fini(&opt);
     return 0;
 }
+
+/* --------------------------------------------------------- the self-test run */
+#ifndef WITHOUT_TESTS
+static int run_selftest(bool list, int phase, char* only, bool verbose)
+{
+    int rc = 3;
+
+    test_debug_runtime_setup();
+
+    TRACE_THREAD_CRASHES_BEGIN();
+    stubs_set_selftest(true);
+    setvbuf(stdout, NULL, _IONBF, 0);
+    setvbuf(stderr, NULL, _IONBF, 0);
+    config_reset();
+    char* selftest_config = heap_join_path(selftest_dir(), "config.ini");
+    config_set_path(selftest_config);
+    free(selftest_config);
+
+    if (list) {
+        test_list();
+        free(only);
+        shutdown_all();
+        return 0;
+    }
+
+    fixtures_prepare();
+    rc = test_run_all(phase, only, verbose);
+    free(only);
+    shutdown_all();
+
+    /* The heap check runs inside the exception guard: corruption surfaces
+       as STATUS_HEAP_CORRUPTION. */
+    if (!test_debug_heap_check()) {
+        fprintf(stderr, "[heap] corruption detected at the end of the self-test\n");
+        fflush(stderr);
+        rc = 4;
+    }
+    if (!test_debug_dump_leaks()) {
+        fprintf(stderr, "[heap] memory leaks detected at the end of the self-test\n");
+        fflush(stderr);
+        rc = 5;
+    }
+    TRACE_THREAD_CRASHES_END(NULL); /* NULL is a special case for the main thread. */
+
+    fflush(stdout);
+    return rc;
+}
+#endif // !WITHOUT_TESTS

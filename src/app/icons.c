@@ -174,17 +174,6 @@ static const IconImage* icon_image(Command cmd, int size)
     return ic;
 }
 
-bool test_icon_mask(Command cmd, int size, unsigned char* out)
-{
-    const IconImage* ic = icon_image(cmd, size);
-    if (!ic || !out) return false;
-
-    for (int y = 0; y < size; ++y)
-        for (int x = 0; x < size; ++x)
-            out[(size_t)y * size + x] = (unsigned char)cell_coverage(ic, x, y, size);
-    return true;
-}
-
 /* The application icon: the group under IDI_APP (src/app/res.rc), which
    Explorer also uses for the executable. LoadImage picks the image of the group
    nearest to `px`; LR_SHARED hands out a system-owned handle, so it is never
@@ -339,3 +328,16 @@ bool icon_draw_contrast(HDC dc, Command cmd, int x, int y, int size, int dim)
     blend_ink(surface, g_scratch_w, ic, size, (unsigned char)ir, (unsigned char)ig, (unsigned char)ib);
     return BitBlt(dc, x, y, size, size, g_scratch_dc, 0, 0, SRCCOPY) == TRUE;
 }
+
+#ifndef WITHOUT_TESTS
+bool test_icon_mask(Command cmd, int size, unsigned char* out)
+{
+    const IconImage* ic = icon_image(cmd, size);
+    if (!ic || !out) return false;
+
+    for (int y = 0; y < size; ++y)
+        for (int x = 0; x < size; ++x)
+            out[(size_t)y * size + x] = (unsigned char)cell_coverage(ic, x, y, size);
+    return true;
+}
+#endif // !WITHOUT_TESTS

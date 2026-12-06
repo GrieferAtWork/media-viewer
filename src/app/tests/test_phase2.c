@@ -809,7 +809,7 @@ static void t2_17_title_names_the_item(void)
 
     /* The item on screen takes over: its basename, never the whole path. */
     char* path = fixture_path("seed64.png");
-    expect(render_load(window_render(win), path), "seed64.png could not be loaded: %s", util_last_error());
+    expect(test_render_load(window_render(win), path), "seed64.png could not be loaded: %s", util_last_error());
     title = test_window_title(win);
     expect(strcmp(title, "seed64.png") == 0,
            "the title reads \"%s\"; the item on screen is %s", title, path);
@@ -817,7 +817,7 @@ static void t2_17_title_names_the_item(void)
 
     /* A decode that fails still names the file it tried to read. */
     char* broken = fixture_path("empty.png");
-    expect(!render_load(window_render(win), broken), "the empty fixture reported as loaded");
+    expect(!test_render_load(window_render(win), broken), "the empty fixture reported as loaded");
     title = test_window_title(win);
     expect(strcmp(title, "empty.png") == 0,
            "the title reads \"%s\" while the error view holds %s", title, broken);
@@ -832,10 +832,10 @@ static void t2_17_title_names_the_item(void)
            "after test_media_clear(render_media()) the title reads \"%s\"", title);
     free(title);
 
-    render_clear_display(window_render(win));
+    test_render_clear_display(window_render(win));
     title = test_window_title(win);
     expect(strcmp(title, "no media loaded") == 0,
-           "after render_clear_display() the title reads \"%s\"", title);
+           "after test_render_clear_display() the title reads \"%s\"", title);
     free(title);
 
     free(path);
@@ -863,7 +863,7 @@ static void t2_18_title_follows_a_view_order_step(Window* win)
     char* title;
 
     vo_seed(window_view_order(win), order, 5, first);
-    expect(render_load(window_render(win), first), "seed64.png could not be loaded: %s", util_last_error());
+    expect(test_render_load(window_render(win), first), "seed64.png could not be loaded: %s", util_last_error());
 
     /* One step at a time, including the composite that follows it. */
     for (int i = 0; i < 4; ++i) {

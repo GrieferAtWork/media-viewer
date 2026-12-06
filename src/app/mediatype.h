@@ -79,10 +79,6 @@ MediaKind   mediatype_kind_of_format(MediaFormat fmt);
 const char* mediatype_format_name(MediaFormat fmt);
 const char* mediatype_kind_name(MediaKind kind);
 
-/* The supported extensions, in table order: index 0..count-1, NULL beyond. */
-int         test_mediatype_supported_extension_count(void);
-const char* test_mediatype_supported_extension(int index);
-
 /* Combine a sniffed header with a path. Writes *out (the caller frees it with
    mediatype_probe_free); *out is zero-initialised, so a probe must be freed
    with mediatype_probe_free before mediatype_detect is called on it again.
@@ -97,4 +93,10 @@ void  mediatype_probe_free(MediaProbe* p);
 /* Text for the error view; never NULL for a probe built by mediatype_detect. */
 const char* mediatype_error_text(const MediaProbe* p);
 
+
+#ifndef WITHOUT_TESTS
+/* The supported extensions, in table order: index 0..count-1, NULL beyond. */
+int         test_mediatype_supported_extension_count(void);
+const char* test_mediatype_supported_extension(int index);
+#endif // !WITHOUT_TESTS
 #endif

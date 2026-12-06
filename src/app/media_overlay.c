@@ -256,8 +256,10 @@ void media_overlay_draw_loading(Window* window, HDC dc, int area_w, int area_h,
     SelectClipRgn(dc, NULL);
 }
 
+#ifndef WITHOUT_TESTS
 HWND test_media_open_button(const MediaOverlay* overlay)
 {
     app_assert(overlay != NULL);
     return overlay->_open_externally_button;
 }
+#endif // !WITHOUT_TESTS

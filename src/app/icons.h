@@ -22,10 +22,6 @@
    icons_shutdown().
    -------------------------------------------------------------------------- */
 
-/* Coverage of the glyph at `size` device pixels: size*size bytes, 0 empty,
-   255 fully covered. false when there is no glyph for the command. */
-bool test_icon_mask(Command cmd, int size, unsigned char* out);
-
 /* The application icon (resource id 1 in src/app/res.rc), taken from the image
    of its group that best fits `px`. NULL when the executable carries none. The
    handle is system-shared and must not be destroyed. */
@@ -54,4 +50,10 @@ bool icon_draw_contrast(HDC dc, Command cmd, int x, int y, int size, int dim);
 /* Release the scratch surface used for blending. */
 void icons_shutdown(void);
 
+
+#ifndef WITHOUT_TESTS
+/* Coverage of the glyph at `size` device pixels: size*size bytes, 0 empty,
+   255 fully covered. false when there is no glyph for the command. */
+bool test_icon_mask(Command cmd, int size, unsigned char* out);
+#endif // !WITHOUT_TESTS
 #endif

@@ -65,7 +65,7 @@ void clock_resume(Clock* clock)
     if (clock->_running) return;
     clock->_running      = true;
     clock->_last_real_ms = real_ms();
-    if (!selftest_mode() && clock->_timer_id == 0)
+    if (!stubs_active() && clock->_timer_id == 0)
         /* A timer owned by a window keeps the id it is given. */
         clock->_timer_id = (UINT_PTR)SetTimer(window_handle(clock->_owner_window), (UINT_PTR)clock,
                                             (UINT_PTR)clock->_interval_ms,
@@ -102,6 +102,7 @@ void clock_set_interval(Clock* clock, int ms)
              (UINT_PTR)ms, timer_callback);
 }
 
+#ifndef WITHOUT_TESTS
 int test_clock_interval_ms(const Clock* clock)
 {
     app_assert(clock != NULL);
@@ -117,3 +118,4 @@ long long test_clock_now_ms(const Clock* clock)
     app_assert(clock != NULL);
     return clock->_elapsed_ms;
 }
+#endif // !WITHOUT_TESTS

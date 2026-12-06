@@ -60,8 +60,10 @@ void clock_advance(Clock* clock, int delta_ms);
 /* Tick spacing; re-arms a running timer. */
 void clock_set_interval(Clock* clock, int ms);
 
+
+#ifndef WITHOUT_TESTS
 int       test_clock_interval_ms(const Clock* clock);   /* spacing of a clock that exists */
 bool      test_clock_exists(const Clock* clock);        /* false for a NULL one */
 long long test_clock_now_ms(const Clock* clock);        /* time it has counted  */
-
+#endif // !WITHOUT_TESTS
 #endif

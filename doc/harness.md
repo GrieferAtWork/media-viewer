@@ -61,6 +61,11 @@ the suite - input injection, frame capture, counters, state getters - is named
 calls them; they are dead code in a normal run. A function loses the prefix as
 soon as the app itself starts calling it.
 
+Every such function - and its declaration - sits at the very end of its `.c`/`.h`
+file inside a single `#ifndef WITHOUT_TESTS` block: a build that defines
+`WITHOUT_TESTS` leaves them all out. Test-only globals stay at the head of the
+file, since application code writes them.
+
 ## Modules
 
 | File | Role |
@@ -333,7 +338,7 @@ non-NULL pointer, `test_clock_interval_ms(clock)` reads its tick spacing and `te
 the time it has counted - the latter two assert that a clock is there. In a running GUI `clock_resume` arms a `SetTimer` on the
 window the clock belongs to, with the clock's own address as its timer id (only a timer belonging to
 a window keeps the id it is given), whose callback feeds `clock_advance`
-with the real time since the previous tick; in the self-test (`selftest_mode()`)
+with the real time since the previous tick; in the self-test (`stubs_active()`)
 no timer is armed and tests advance and delete the clock by hand.
 
 ## Threads

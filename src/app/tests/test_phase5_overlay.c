@@ -28,7 +28,7 @@
    -------------------------------------------------------------------------- */
 static const char* loader_state(LoaderThread* loader)
 {
-    switch (test_loader_status(loader)) {
+    switch (loader_status(loader)) {
         case LOADER_RUNNING: return "running";
         case LOADER_LOADED:  return "loaded";
         case LOADER_FAILED:  return "failed";
@@ -37,7 +37,7 @@ static const char* loader_state(LoaderThread* loader)
 }
 static Frame* empty_scene(Window* win, int w, int h)
 {
-    render_clear_display(window_render(win));
+    test_render_clear_display(window_render(win));
     return test_open_scene(win, w, h);
 }
 static const char* shown_path(Window* win)
@@ -196,7 +196,7 @@ static void t5_11_overlay_comes_and_goes_by_nudge(Window* win)
     Frame* before = test_frame_capture(win, window_render(win));               /* nothing but the background */
     expect(test_loader_wait_overlay(loader, 2000),
            "the 8000x2000 decode never passed the %d ms mark", LOADER_OVERLAY_MS);
-    expect(test_loader_status(loader) == LOADER_RUNNING,
+    expect(loader_status(loader) == LOADER_RUNNING,
            "the decode is %s, so nothing is in flight to overlay",
            loader_state(loader));
 
@@ -456,7 +456,7 @@ static void t5_15_title_names_the_item(Window* win)
     LoaderThread* loader = media_loader(split_side_a(render_split(window_render(win))));
     expect(loader != NULL, "no pipeline for huge.ppm: %s", util_last_error());
     expect(test_loader_wait_running(loader, 2000), "the loader thread never picked up huge.ppm");
-    expect(test_loader_status(loader) == LOADER_RUNNING,
+    expect(loader_status(loader) == LOADER_RUNNING,
            "huge.ppm is %s when the title is checked", loader_state(loader));
 
     title = test_window_title(win);
@@ -484,7 +484,7 @@ static void t5_15_title_names_the_item(Window* win)
            "the title reads \"%s\" while the pipeline holds huge.ppm", title);
     free(title);
 
-    render_clear_display(window_render(win));
+    test_render_clear_display(window_render(win));
     title = test_window_title(win);
     expect(strcmp(title, "no media loaded") == 0,
            "the title reads \"%s\" with no pipeline at all", title);
@@ -518,9 +518,9 @@ static void t5_16_two_loader_objects_are_independent(Window* win)
     expect(id_first != GetCurrentThreadId(), "the first item decodes on the UI thread");
     expect(id_second != GetCurrentThreadId(), "the second item decodes on the UI thread");
 
-    expect(test_loader_status(l1) == LOADER_LOADED, "seed64.png ended %s on the first item",
+    expect(loader_status(l1) == LOADER_LOADED, "seed64.png ended %s on the first item",
            loader_state(l1));
-    expect(test_loader_status(l2) == LOADER_LOADED, "seed8.png ended %s on the second item",
+    expect(loader_status(l2) == LOADER_LOADED, "seed8.png ended %s on the second item",
            loader_state(l2));
 
     /* Each item holds the pixels its own decode published, and nothing else. */
@@ -537,7 +537,7 @@ static void t5_16_two_loader_objects_are_independent(Window* win)
 
     /* Destroying one item leaves the other's decode and pixels untouched. */
     media_destroy(first);
-    expect(test_loader_status(l2) == LOADER_LOADED, "the second item became %s", loader_state(l2));
+    expect(loader_status(l2) == LOADER_LOADED, "the second item became %s", loader_state(l2));
     expect(media_has_pixels(second), "the second item lost its pixels");
 
     media_destroy(second);

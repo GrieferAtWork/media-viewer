@@ -14,7 +14,7 @@ supplies the storage - a field of its own struct or a stack variable - and
 `textview.c` has no state beyond a lock and a counter of live panes. With the
 first pane `Scintilla_RegisterClasses(GetModuleHandleW(NULL))` registers the
 window class; with the last one `Scintilla_ReleaseResources()` releases it.
-`textview_instance_count()` reports the counter.
+`test_textview_instance_count()` reports the counter.
 
 ## Initializing and finishing a pane
 
@@ -52,7 +52,7 @@ composite beforehand. `textview_hide(tv)` returns focus to the parent window and
 unloads the pane.
 
 `textview_has_document(tv)` is true while the pane holds text;
-`textview_is_showing(tv)` additionally requires it to be visible.
+`test_textview_is_showing(tv)` additionally requires it to be visible.
 `textview_handle(tv)` is the pane window, or NULL while it is hidden.
 
 ## The document: `textview_set_text(tv, const TextDoc* doc)`
@@ -165,7 +165,7 @@ Every one of them takes the pane it is asking about.
 | `test_textview_caret_line(tv)` / `test_textview_caret_column(tv)` | where the caret is |
 | `test_textview_line_highlight_on(tv)` | `SCI_GETCARETLINEVISIBLE` |
 | `test_textview_highlight_colour(tv)` / `test_textview_document_colour(tv)` | the caret line's back colour (`SC_ELEMENT_CARET_LINE_BACK`) and the document's own |
-| `textview_instance_count()` | how many panes are alive |
+| `test_textview_instance_count()` | how many panes are alive |
 
 Tests: T11.31 two panes created at once keep their own window, document,
 position and notifications; T11.32 the `"Scintilla"` window class exists exactly

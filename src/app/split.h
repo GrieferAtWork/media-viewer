@@ -14,7 +14,6 @@
 typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
-
 /* --------------------------------------------------------------------------
    split.c - the display pipeline of a window.
 
@@ -88,12 +87,6 @@ Media* split_shown_pane(const MediaSplit* split);
    something changed what is on screen. */
 bool split_poll(MediaSplit* split);
 
-/* true when every decode the pipeline holds is at rest. */
-bool test_split_wait_idle(const MediaSplit* split, int timeout_ms);
-
-/* Wait for every decode the pipeline holds and apply the stages they published. */
-void test_split_wait_loaded(MediaSplit* split);
-
 /* true when the unit is shown side by side: both sides exist and side B has no
    error of its own. */
 bool split_active(const MediaSplit* split);
@@ -124,7 +117,6 @@ HCURSOR split_separator_cursor(const MediaSplit* split);
 void split_media_pointer(const MediaSplit* split, int x, int y,
                          int* local_x, int* local_y);
 
-
 /* Forget the composited scenes of every media object the pipeline holds: a new
    composite buffer contains none of them. */
 void split_reset_scenes(MediaSplit* split);
@@ -137,11 +129,18 @@ bool split_composite(MediaSplit* split, HDC dc, unsigned char* dst, int world_w,
                      int* view_x, int* view_y, int client_w, int client_h, int media_bottom);
 
 
+#ifndef WITHOUT_TESTS
+/* true when every decode the pipeline holds is at rest. */
+bool test_split_wait_idle(const MediaSplit* split, int timeout_ms);
+
+/* Wait for every decode the pipeline holds and apply the stages they published. */
+void test_split_wait_loaded(MediaSplit* split);
+
 /* The reason side B is not there, or an empty string. */
 const char* test_split_side_b_error(const MediaSplit* split);
 
 /* true when the pipeline holds no backdrop: every pane is painted by the unit's
    own side. */
 bool test_split_has_no_backdrop(const MediaSplit* split);
-
+#endif // !WITHOUT_TESTS
 #endif

@@ -365,7 +365,7 @@ static void t7_21_reload_of_the_same_entry_restarts_playback(Window* win)
 
     /* A different file restarts it the same way. */
     char* other = fixture_path("apng4.png");
-    render_load(window_render(win), other);
+    test_render_load(window_render(win), other);
     free(other);
     ui_invalidate(window_render(win));
     expect(ui_bar_playing(window_bar(win)) == config()->autoplay,

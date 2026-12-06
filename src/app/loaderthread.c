@@ -302,32 +302,6 @@ void loader_pool_clear(void)
     }
 }
 
-int test_loader_pool_count(void)                                      // [lock]
-{
-    int n;
-    AcquireSRWLockExclusive(&g_pool_lock);
-    n = g_pool_count;
-    ReleaseSRWLockExclusive(&g_pool_lock);
-    return n;
-}
-
-/* Wait until no parked worker is left: an idle one leaves the pool when its
-   claim does not arrive within loader-thread-worker-timeout-ms. */
-bool test_loader_wait_pool_empty(int timeout_ms)                     // [lock]
-{
-    HANDLE event;
-
-    AcquireSRWLockExclusive(&g_pool_lock);
-    if (g_pool_count == 0) {
-        ReleaseSRWLockExclusive(&g_pool_lock);
-        return true;
-    }
-    event = pool_empty_event();
-    ReleaseSRWLockExclusive(&g_pool_lock);
-
-    return event && WaitForSingleObject(event, (DWORD)timeout_ms) == WAIT_OBJECT_0;
-}
-
 /* ----------------------------------------------------------- decode state */
 
 /* The decoder's cancellation check. Its cookie is the loader: the flags it
@@ -561,12 +535,6 @@ static int decode_media(const char* path, MediaStage* out,
     return result;
 }
 
-bool test_loader_decode_now(const char* path, MediaStage* out)
-{
-    app_assert(out != NULL);
-    return decode_media(path, out, NULL, NULL, false) == 1;
-}
-
 /* ----------------------------------------------------------- the loader body */
 
 static void loader_thread_body(LoaderThread* loader)
@@ -692,16 +660,6 @@ void loader_thread_fini(LoaderThread* loader)                                 //
     DBG_memset(loader, sizeof(LoaderThread));
 }
 
-DWORD test_loader_thread_id(LoaderThread* loader)                             // [lock]
-{
-    app_assert(loader != NULL);
-    AcquireSRWLockExclusive(&loader->_lock);
-    LoaderWorker* worker = loader->_worker;
-    DWORD id = worker ? GetThreadId(worker->_thread) : 0;
-    ReleaseSRWLockExclusive(&loader->_lock);
-    return id;
-}
-
 void loader_wake(LoaderThread* loader)                                         // [lock]
 {
     app_assert(loader != NULL);
@@ -723,7 +681,7 @@ void loader_abandon(LoaderThread* loader)                                     //
     SetEvent(loader->_state_event);
 }
 
-LoaderStatus test_loader_status(LoaderThread* loader)                          // [lock]
+LoaderStatus loader_status(LoaderThread* loader)                          // [lock]
 {
     app_assert(loader != NULL);
     AcquireSRWLockExclusive(&loader->_lock);
@@ -734,22 +692,13 @@ LoaderStatus test_loader_status(LoaderThread* loader)                          /
 
 bool loader_running(LoaderThread* loader)                                      // [lock]
 {
-    return test_loader_status(loader) == LOADER_RUNNING;
+    return loader_status(loader) == LOADER_RUNNING;
 }
 
 bool loader_idle(LoaderThread* loader)                                         // [lock]
 {
-    LoaderStatus st = test_loader_status(loader);
+    LoaderStatus st = loader_status(loader);
     return st == LOADER_LOADED || st == LOADER_FAILED;
-}
-
-int test_loader_pending_stages(LoaderThread* loader)                           // [lock]
-{
-    app_assert(loader != NULL);
-    AcquireSRWLockExclusive(&loader->_lock);
-    int n = loader->_stage_count;
-    ReleaseSRWLockExclusive(&loader->_lock);
-    return n;
 }
 
 bool loader_overlay_armed(LoaderThread* loader)                                // [lock]
@@ -766,24 +715,6 @@ static bool loader_flag(LoaderThread* loader, bool* field)
     app_assert(loader != NULL);
     AcquireSRWLockExclusive(&loader->_lock);
     bool v = *field;
-    ReleaseSRWLockExclusive(&loader->_lock);
-    return v;
-}
-
-bool test_loader_preview(LoaderThread* loader)                                 // [lock]
-{
-    app_assert(loader != NULL);
-    AcquireSRWLockExclusive(&loader->_lock);
-    bool v = loader->_preview_published;
-    ReleaseSRWLockExclusive(&loader->_lock);
-    return v;
-}
-
-bool test_loader_first_frame(LoaderThread* loader)                             // [lock]
-{
-    app_assert(loader != NULL);
-    AcquireSRWLockExclusive(&loader->_lock);
-    bool v = loader->_first_frame_ready;
     ReleaseSRWLockExclusive(&loader->_lock);
     return v;
 }
@@ -814,21 +745,96 @@ static bool loader_wait(LoaderThread* loader, LoaderPredicate pred, int timeout_
     return pred(loader);
 }
 
-static bool pred_running(LoaderThread* l)   { return test_loader_status(l) == LOADER_RUNNING; }
 static bool pred_terminal(LoaderThread* l)  { return loader_idle(l); }
-static bool pred_loaded(LoaderThread* l)    { return test_loader_status(l) == LOADER_LOADED; }
-static bool pred_thumbnail(LoaderThread* l) { return loader_flag(l, &l->_preview_published); }
-static bool pred_overlay(LoaderThread* l)   { return loader_flag(l, &l->_overlay_armed); }
-static bool pred_first_frame(LoaderThread* l) { return loader_flag(l, &l->_first_frame_ready); }
 
 bool loader_wait_idle(LoaderThread* loader, int timeout_ms)                    // [lock]
 {
     return loader_wait(loader, pred_terminal, timeout_ms);
 }
 
+#ifndef WITHOUT_TESTS
+int test_loader_pool_count(void)                                      // [lock]
+{
+    int n;
+    AcquireSRWLockExclusive(&g_pool_lock);
+    n = g_pool_count;
+    ReleaseSRWLockExclusive(&g_pool_lock);
+    return n;
+}
+
+/* Wait until no parked worker is left: an idle one leaves the pool when its
+   claim does not arrive within loader-thread-worker-timeout-ms. */
+bool test_loader_wait_pool_empty(int timeout_ms)                     // [lock]
+{
+    HANDLE event;
+
+    AcquireSRWLockExclusive(&g_pool_lock);
+    if (g_pool_count == 0) {
+        ReleaseSRWLockExclusive(&g_pool_lock);
+        return true;
+    }
+    event = pool_empty_event();
+    ReleaseSRWLockExclusive(&g_pool_lock);
+
+    return event && WaitForSingleObject(event, (DWORD)timeout_ms) == WAIT_OBJECT_0;
+}
+
+bool test_loader_decode_now(const char* path, MediaStage* out)
+{
+    app_assert(out != NULL);
+    return decode_media(path, out, NULL, NULL, false) == 1;
+}
+
+DWORD test_loader_thread_id(LoaderThread* loader)                             // [lock]
+{
+    app_assert(loader != NULL);
+    AcquireSRWLockExclusive(&loader->_lock);
+    LoaderWorker* worker = loader->_worker;
+    DWORD id = worker ? GetThreadId(worker->_thread) : 0;
+    ReleaseSRWLockExclusive(&loader->_lock);
+    return id;
+}
+
+int test_loader_pending_stages(LoaderThread* loader)                           // [lock]
+{
+    app_assert(loader != NULL);
+    AcquireSRWLockExclusive(&loader->_lock);
+    int n = loader->_stage_count;
+    ReleaseSRWLockExclusive(&loader->_lock);
+    return n;
+}
+
+bool test_loader_preview(LoaderThread* loader)                                 // [lock]
+{
+    app_assert(loader != NULL);
+    AcquireSRWLockExclusive(&loader->_lock);
+    bool v = loader->_preview_published;
+    ReleaseSRWLockExclusive(&loader->_lock);
+    return v;
+}
+
+bool test_loader_first_frame(LoaderThread* loader)                             // [lock]
+{
+    app_assert(loader != NULL);
+    AcquireSRWLockExclusive(&loader->_lock);
+    bool v = loader->_first_frame_ready;
+    ReleaseSRWLockExclusive(&loader->_lock);
+    return v;
+}
+
+static bool test_pred_running(LoaderThread* l)   { return loader_status(l) == LOADER_RUNNING; }
+
+static bool test_pred_loaded(LoaderThread* l)    { return loader_status(l) == LOADER_LOADED; }
+
+static bool test_pred_thumbnail(LoaderThread* l) { return loader_flag(l, &l->_preview_published); }
+
+static bool test_pred_overlay(LoaderThread* l)   { return loader_flag(l, &l->_overlay_armed); }
+
+static bool test_pred_first_frame(LoaderThread* l) { return loader_flag(l, &l->_first_frame_ready); }
+
 bool test_loader_wait_running(LoaderThread* loader, int timeout_ms)            // [lock]
 {
-    return loader_wait(loader, pred_running, timeout_ms);
+    return loader_wait(loader, test_pred_running, timeout_ms);
 }
 
 bool test_loader_wait_terminal(LoaderThread* loader, int timeout_ms)           // [lock]
@@ -838,20 +844,21 @@ bool test_loader_wait_terminal(LoaderThread* loader, int timeout_ms)           /
 
 bool test_loader_wait_loaded(LoaderThread* loader, int timeout_ms)             // [lock]
 {
-    return loader_wait(loader, pred_loaded, timeout_ms);
+    return loader_wait(loader, test_pred_loaded, timeout_ms);
 }
 
 bool test_loader_wait_thumbnail(LoaderThread* loader, int timeout_ms)          // [lock]
 {
-    return loader_wait(loader, pred_thumbnail, timeout_ms);
+    return loader_wait(loader, test_pred_thumbnail, timeout_ms);
 }
 
 bool test_loader_wait_overlay(LoaderThread* loader, int timeout_ms)            // [lock]
 {
-    return loader_wait(loader, pred_overlay, timeout_ms);
+    return loader_wait(loader, test_pred_overlay, timeout_ms);
 }
 
 bool test_loader_wait_first_frame(LoaderThread* loader, int timeout_ms)        // [lock]
 {
-    return loader_wait(loader, pred_first_frame, timeout_ms);
+    return loader_wait(loader, test_pred_first_frame, timeout_ms);
 }
+#endif // !WITHOUT_TESTS

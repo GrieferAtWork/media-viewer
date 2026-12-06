@@ -18,14 +18,14 @@
 static volatile long long g_test_live_buffers = 0;
 static volatile size_t    g_test_live_bytes   = 0;
 
-static void test_account_hold(int w, int h)
+static void image_account_hold(int w, int h)
 {
     if (w <= 0 || h <= 0) return;
     InterlockedIncrement64(&g_test_live_buffers);
     InterlockedAdd64((LONGLONG*)&g_test_live_bytes, (LONGLONG)((size_t)w * (size_t)h * 4));
 }
 
-static void test_account_release(int w, int h)
+static void image_account_release(int w, int h)
 {
     if (w <= 0 || h <= 0) return;
     InterlockedDecrement64(&g_test_live_buffers);
@@ -46,7 +46,7 @@ void image_clear(Image* im)
 {
     app_assert(im != NULL);
     if (im->bgra) {
-        test_account_release(im->w, im->h);
+        image_account_release(im->w, im->h);
         free(im->bgra);
     }
     im->bgra = NULL;
@@ -121,7 +121,7 @@ bool image_set(Image* im, int w, int h, unsigned char* bgra)
     im->h = h;
     im->bgra = bgra;
     im->has_alpha = any_alpha(bgra, (size_t)w * (size_t)h);
-    test_account_hold(w, h);
+    image_account_hold(w, h);
     return true;
 }
 
@@ -158,6 +158,7 @@ bool image_copy(Image* dst, const Image* src)
     return true;
 }
 
+#ifndef WITHOUT_TESTS
 bool test_image_px(const Image* im, int x, int y, int* r, int* g, int* b, int* a)
 {
     if (!image_is_valid(im) || x < 0 || y < 0 || x >= im->w || y >= im->h) return false;
@@ -172,3 +173,4 @@ bool test_image_px(const Image* im, int x, int y, int* r, int* g, int* b, int* a
 
 long long test_image_live_buffers(void) { return g_test_live_buffers; }
 size_t    test_image_live_bytes(void)   { return g_test_live_bytes; }
+#endif // !WITHOUT_TESTS
