@@ -26,6 +26,7 @@ typedef enum BarSlot {
     SLOT_FULLSCREEN,
     SLOT_PLAYPAUSE,
     SLOT_SEEK,
+    SLOT_TIME,      /* the lettered label beside the seek bar: current / total */
     SLOT_ZOOMFIT,
     SLOT_ZOOMIN,
     SLOT_ZOOMOUT,
@@ -35,22 +36,31 @@ typedef enum BarSlot {
 
 #define UI_BAR_CONTROL_ID(slot) ((slot) + 1)
 
+/* Shown = the WS_VISIBLE style bit. IsWindowVisible() also checks ancestors. */
+static inline bool control_is_shown(HWND h)
+{
+    if (!h) return false;
+    return (GetWindowLongPtrW(h, GWL_STYLE) & WS_VISIBLE) != 0;
+}
+
 /* What ui_bar.c keeps for the control in a band slot. */
 typedef struct UIBarControl {
     HWND    _hwnd;              /* [0..1] the child window of this control */
     int     _control_id;        /* [const] WM_COMMAND id: UI_BAR_CONTROL_ID(slot) */
     bool    _is_slider;         /* [const] a track bar (seek, volume), not a button */
+    bool    _is_text;           /* [const] a button lettered with its label (the time label) */
     Command _command;           /* [const] what a click runs; CMD_NONE for a slider */
     bool    _hot;               /* the pointer is over this button */
     int     _x, _y, _w, _h;     /* [valid_if(_hwnd != NULL)] box of the last layout, client px */
     char*   _label;             /* [0..1] [owned] the button's accessible name */
+    unsigned int _label_hash;   /* changes whenever _label does: repaints a lettered face */
     int     _min, _max, _pos;   /* sliders: range and thumb, kept normalised
                                    so _min <= _pos <= _max */
     bool    _configured;        /* _min/_max/_pos were pushed into the control */
     HDC     _face_dc;           /* [0..1] [owned] the button's face, painted whole off-screen */
     HBITMAP _face_bmp;          /* [0..1] [owned] the bitmap _face_dc selects */
     int     _face_w, _face_h;   /* [valid_if(_face_bmp != NULL)] size of that bitmap */
-    int     _face_stamp;        /* the appearance _face_dc was last painted for */
+    unsigned long long _face_stamp;  /* the appearance _face_dc was last painted for */
 } UIBarControl;
 
 /* A control bar instance. Its controls live as long as the window they belong to. */
@@ -64,7 +74,25 @@ typedef struct UIBar {
     bool      _volume_muted;           /* mute override over the volume level */
     bool      _seek_dragging;          /* a seek thumb drag is in progress */
     bool      _seek_drag_playing;      /* [valid_if(_seek_dragging)] the play state the drag paused */
+    HFONT     _text_font;              /* [0..1] [owned] the font the time label is lettered in */
+    int       _text_font_size;         /* [valid_if(_text_font != NULL)] its device-pixel size */
+    char*     _text_font_name;         /* [0..1] [owned] the config ui-font that font was built from */
 } UIBar;
+
+/* --------------------------------------------------------------------------
+   Internals shared by the two files of this module: ui_bar.c owns the controls
+   and their layout, ui_bar_paint.c draws their faces.
+   -------------------------------------------------------------------------- */
+
+/* The font the time label is lettered in: config ui-font at the owner's DPI. */
+HFONT ui_bar_label_font(UIBar* bar);
+
+/* Width in device pixels of text in that font. */
+int   ui_bar_label_text_width(UIBar* bar, const char* text);
+
+/* The glyph box inside a w x h button box; false when it is too small for a
+   glyph. */
+bool  ui_bar_glyph_box(const UIBar* bar, int w, int h, int* gx, int* gy, int* gs);
 
 /* Create the bar's controls in `owner_window`. Idempotent. */
 void ui_bar_init(UIBar* bar, Window* owner_window);
@@ -103,6 +131,11 @@ bool  ui_bar_toggle_play_pause(UIBar* bar);
 /* Seek and volume, tracked by the bar. A reversed seek range is normalised. */
 void ui_bar_set_seek_range(UIBar* bar, int min_pos, int max_pos);
 void ui_bar_set_seek(UIBar* bar, int pos);
+
+/* The label beside the seek bar: current time / total, or remaining time /
+   total. The mode is the config's `time-label-mode`; a click on the label
+   switches it. */
+void ui_bar_toggle_time_mode(UIBar* bar);
 
 /* Notifications from the seek and volume track bars. The seek bar takes its
    position from the control: WM_HSCROLL carries the thumb position in 16 bits. */

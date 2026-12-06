@@ -101,7 +101,9 @@ then wraps, regardless of loop config.
 
 `anim_frame_offset_ms(anim)` = sum of delays of the frames before the one on screen.
 In a streamed run the earlier frames aren't decoded, so each counts as the current
-frame's delay.
+frame's delay. `anim_total_ms(anim)` = sum of the delays of *every* frame: one pass of
+the run; a `FRAME_DELAY_FOREVER` delay counts as 0. Both feed the band's time label
+(`doc/rendering.md`).
 
 ## Tests
 

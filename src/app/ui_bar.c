@@ -3,8 +3,8 @@
 #include "ui_bar.h"
 
 #include <string.h>
+#include <commctrl.h>
 #include <uxtheme.h>
-#include <vsstyle.h>
 #include "window.h"
 #include "input.h"
 #include "config.h"
@@ -13,19 +13,16 @@
 #include "render.h"
 #include "vieworder.h"
 #include "transform.h"
-#include "icons.h"
 #include "anim.h"
+#include "video.h"
 
 /* --------------------------------------------------------------------------
    The control bar: real GDI child windows (buttons, track bars), so accessibility
    works and the harness can click them with BM_CLICK. Geometry comes from config(),
    scaled to the window's DPI. Controls are created once and laid out by each
    composite pass. Buttons are BS_OWNERDRAW: the system owns the control, this
-   module paints its face and glyph. Layout rules: doc/rendering.md.
+   module paints its face, glyph or letters. Layout rules: doc/rendering.md.
    -------------------------------------------------------------------------- */
-
-/* Logical pixels of clearance between a glyph and the button's frame. */
-#define BAR_ICON_MARGIN_LOGICAL 2
 
 /* Slider controls (the seek trackbar, the volume scroll bar) take at least this
    much (logical) width; below it they are dropped from the band. */
@@ -35,23 +32,8 @@
    width: past it they are dropped from the band instead. */
 #define BUTTON_MIN_LOGICAL 24
 
-/* Shown = the WS_VISIBLE style bit. IsWindowVisible() also checks ancestors. */
-static bool control_is_shown(HWND h)
-{
-    if (!h) return false;
-    return (GetWindowLongPtrW(h, GWL_STYLE) & WS_VISIBLE) != 0;
-}
-
-/* What a button's drawn face depends on: its size, whether it is on the band,
-   enabled and hovered. Everything else is painted by the control itself. */
-static int control_stamp(const UIBarControl* c)
-{
-    return (control_is_shown(c->_hwnd) ? 1 : 0)
-         | (IsWindowEnabled(c->_hwnd) ? 2 : 0)
-         | (c->_hot ? 4 : 0)
-         | (c->_w << 8)
-         | (c->_h << 20);
-}
+/* Clear space (logical px) between the time label's text and its frame. */
+#define LABEL_PAD_LOGICAL 6
 
 /* Sliders are track bars driven by their own TBM_* messages. The bar's model
    holds range and thumb at all times - the control may not exist yet - and is
@@ -271,6 +253,54 @@ int  ui_bar_effective_volume(UIBar* bar)
     return bar->_volume_muted ? 0 : bar->_controls[SLOT_VOLUME]._pos;
 }
 
+/* --------------------------------------------------------------------------
+   The time label: the lettered control beside the seek bar. It reads
+   "mm:ss / mm:ss": the length of the run after the slash, before it either the
+   time already played or the time still left, whichever `time-label-mode`
+   selects. Nothing playable, no label.
+   -------------------------------------------------------------------------- */
+
+/* The label's text for the media on screen. */
+static void time_label_text(UIBar* bar, char* out, size_t out_size)
+{
+    app_assert(out != NULL);
+    app_assert(out_size > 0);
+
+    int at_ms = 0, total_ms = 0;
+
+    Media* item  = render_media(window_render(bar->_owner_window));
+    Video* video = item ? media_video(item) : NULL;
+    Anim*  anim  = video ? NULL : (item ? media_anim(item) : NULL);
+
+    if (video) {
+        at_ms    = video_position_ms(video);
+        total_ms = video_duration_ms(video);
+    } else if (anim) {
+        at_ms    = anim_frame_offset_ms(anim);
+        total_ms = anim_total_ms(anim);
+    }
+
+    if (total_ms < 0) total_ms = 0;
+
+    int first = (config()->time_label_mode == TIME_LABEL_REMAINING) ? total_ms - at_ms : at_ms;
+    if (first < 0) first = 0;
+
+    snprintf(out, out_size, "%02d:%02d / %02d:%02d",
+             first / 60000, (first / 1000) % 60,
+             total_ms / 60000, (total_ms / 1000) % 60);
+}
+
+void ui_bar_toggle_time_mode(UIBar* bar)
+{
+    app_assert(bar != NULL);
+
+    bool showing_current = (config()->time_label_mode == TIME_LABEL_CURRENT);
+    config_set("time-label-mode", showing_current ? "remaining" : "current");
+
+    /* The label is lettered, so the band has to be laid out again. */
+    ui_invalidate(window_render(bar->_owner_window));
+}
+
 /* The media decides which controls exist at all. */
 static bool slot_wants(UIBar* bar, BarSlot slot)
 {
@@ -287,6 +317,10 @@ static bool slot_wants(UIBar* bar, BarSlot slot)
             return ui_bar_playable(bar);
         case SLOT_SEEK:
             return item && media_is_animated(item);
+        case SLOT_TIME:
+            /* A run with a length to show: a multi-resolution icon has a seek
+               bar for its entries but nothing that plays. */
+            return ui_bar_playable(bar);
         case SLOT_ZOOMFIT:
         case SLOT_ZOOMIN:
         case SLOT_ZOOMOUT:
@@ -322,6 +356,10 @@ static void set_label(UIBarControl* c, const char* text)
     if (c->_label && strcmp(c->_label, text) == 0) return;
     free(c->_label);
     c->_label = heap_strdup(text);
+
+    unsigned int hash = 0;
+    for (const char* p = c->_label; p && *p; ++p) hash = hash * 131u + (unsigned char)*p;
+    c->_label_hash = hash;
 
     wchar_t* wide = wide_from_utf8(text);
     if (wide) {
@@ -389,9 +427,11 @@ void ui_bar_init(UIBar* bar, Window* owner_window)
         if (c->_hwnd && IsWindow(c->_hwnd)) continue;   /* already created */
 
         c->_is_slider = (i == SLOT_SEEK || i == SLOT_VOLUME);
+        c->_is_text   = (i == SLOT_TIME);
         c->_command   = CMD_NONE;
         c->_hot       = false;
         c->_x = c->_y = c->_w = c->_h = 0;
+        c->_label_hash = 0;
         c->_face_dc   = NULL;
         c->_face_bmp  = NULL;
         c->_face_w = c->_face_h = 0;
@@ -434,6 +474,7 @@ void ui_bar_init(UIBar* bar, Window* owner_window)
                 case SLOT_NEXT:       c->_command = CMD_NEXT;         break;
                 case SLOT_FULLSCREEN: c->_command = CMD_TOGGLE_FULLSCREEN; break;
                 case SLOT_PLAYPAUSE:  c->_command = CMD_PLAY_PAUSE;   break;
+                case SLOT_TIME:       c->_command = CMD_TIME_LABEL_MODE; break;
                 case SLOT_ZOOMFIT:    c->_command = CMD_ZOOM_CYCLE;   break;
                 case SLOT_ZOOMIN:     c->_command = CMD_ZOOM_IN;      break;
                 default:              c->_command = CMD_ZOOM_OUT;     break;
@@ -497,119 +538,6 @@ Command ui_bar_command_for_id(UIBar* bar, int control_id)
     UIBarControl* c = bar_slot_of_id(bar, (UINT)control_id);
     if (!c || !control_is_shown(c->_hwnd) || !IsWindowEnabled(c->_hwnd)) return CMD_NONE;
     return c->_command;
-}
-
-static HANDLE bar_theme(UIBar* bar)
-{
-    if (!bar->_theme)
-        bar->_theme = OpenThemeData(window_handle(bar->_owner_window), L"Button");
-    return bar->_theme;
-}
-
-static int button_theme_state(const UIBarControl* c, const DRAWITEMSTRUCT* dis)
-{
-    if (dis->itemState & (ODS_DISABLED | ODS_GRAYED)) return PBS_DISABLED;
-    if (dis->itemState & ODS_SELECTED)                return PBS_PRESSED;
-    if (c && c->_hot)                                 return PBS_HOT;
-    return PBS_NORMAL;
-}
-
-/* The glyph of a button: centred, with margin_logical logical pixels clear of
-   the frame. Returns false when the box is too small for a glyph. */
-static bool glyph_box(const UIBar* bar, int w, int h, int* gx, int* gy, int* gs)
-{
-    int s = icon_square_size(w, h, BAR_ICON_MARGIN_LOGICAL,
-                            window_dpi(bar->_owner_window));
-    if (s <= 0) return false;
-    if (gx) *gx = (w - s) / 2;
-    if (gy) *gy = (h - s) / 2;
-    if (gs) *gs = s;
-    return true;
-}
-
-static void paint_button_face(UIBar* bar, HDC dc, const RECT* r, int state)
-{
-    HANDLE theme = bar_theme(bar);
-    if (theme && DrawThemeBackground(theme, dc, BP_PUSHBUTTON, state, r, NULL) == S_OK)
-        return;
-
-    COLORREF face = GetSysColor(COLOR_3DFACE);
-    if (state == PBS_PRESSED)       face = GetSysColor(COLOR_3DSHADOW);
-    else if (state == PBS_DISABLED) face = GetSysColor(COLOR_3DLIGHT);
-
-    HBRUSH br = CreateSolidBrush(face);
-    FillRect(dc, r, br);
-    DeleteObject(br);
-
-    HBRUSH frame = CreateSolidBrush(GetSysColor(COLOR_3DSHADOW));
-    FrameRect(dc, r, frame);
-    DeleteObject(frame);
-}
-
-/* The face of a button is painted into an off-screen bitmap the size of the
-   control and copied in one Blt: a repaint never shows the erase between the
-   old and the new face. */
-static HDC button_face_dc(HDC target, UIBarControl* c, int w, int h)
-{
-    if (!c->_face_dc) c->_face_dc = CreateCompatibleDC(target);
-    if (!c->_face_dc) return NULL;
-    if (c->_face_bmp && c->_face_w == w && c->_face_h == h) return c->_face_dc;
-
-    BITMAPINFO bmi;
-    memset(&bmi, 0, sizeof(bmi));
-    bmi.bmiHeader.biSize        = sizeof(BITMAPINFOHEADER);
-    bmi.bmiHeader.biWidth       = w;
-    bmi.bmiHeader.biHeight      = -h;          /* top-down */
-    bmi.bmiHeader.biPlanes      = 1;
-    bmi.bmiHeader.biBitCount    = 24;
-    bmi.bmiHeader.biSizeImage   = (DWORD)((size_t)w * (size_t)h * 3u);
-
-    HBITMAP bmp = CreateDIBSection(target, &bmi, DIB_RGB_COLORS, NULL, NULL, 0);
-    if (!bmp) return NULL;
-    if (c->_face_bmp) DeleteObject(c->_face_bmp);
-    c->_face_bmp = bmp;
-    SelectObject(c->_face_dc, bmp);
-    c->_face_w = w;
-    c->_face_h = h;
-    return c->_face_dc;
-}
-
-static void paint_button(UIBar* bar, HDC dc, int w, int h,
-                         UIBarControl* c, const DRAWITEMSTRUCT* dis)
-{
-    RECT r = { 0, 0, w, h };
-    int state = button_theme_state(c, dis);
-
-    paint_button_face(bar, dc, &r, state);
-    if (dis->itemState & ODS_FOCUS) DrawFocusRect(dc, &r);
-
-    int gx, gy, gs;
-    if (c->_command != CMD_NONE && glyph_box(bar, w, h, &gx, &gy, &gs))
-        icon_draw_contrast(dc, c->_command, gx, gy, gs,
-                           state == PBS_DISABLED ? DISABLED_INK_DIM : 0);
-}
-
-void ui_bar_draw_item(UIBar* bar, const DRAWITEMSTRUCT* dis)
-{
-    app_assert(bar != NULL);
-    app_assert(dis != NULL);
-    if (dis->hDC == NULL) return;
-
-    UIBarControl* c = bar_slot_of_id(bar, dis->CtlID);
-    if (!c || c->_is_slider) return;
-
-    int w = dis->rcItem.right - dis->rcItem.left;
-    int h = dis->rcItem.bottom - dis->rcItem.top;
-    if (w <= 0 || h <= 0) return;
-
-    HDC face = button_face_dc(dis->hDC, c, w, h);
-    if (face) {
-        paint_button(bar, face, w, h, c, dis);
-        BitBlt(dis->hDC, dis->rcItem.left, dis->rcItem.top, w, h, face, 0, 0, SRCCOPY);
-    } else {
-        paint_button(bar, dis->hDC, w, h, c, dis);
-    }
-    c->_face_stamp = control_stamp(c);
 }
 
 /* An owner-drawn button has no built-in pointer tracking, so the hot state is
@@ -764,20 +692,6 @@ bool ui_bar_volume_scroll(UIBar* bar, int request, int position)
     }
 }
 
-void ui_bar_repaint(UIBar* bar)
-{
-    for (int i = 0; i < SLOT_COUNT; ++i) {
-        UIBarControl* c = &bar->_controls[i];
-        if (!c->_hwnd || !control_is_shown(c->_hwnd)) continue;
-        if (c->_is_slider) continue;   /* drawn by the system, not by us */
-
-        int stamp = control_stamp(c);
-        if (stamp == c->_face_stamp) continue;   /* nothing about it changed */
-        c->_face_stamp = stamp;
-        RedrawWindow(c->_hwnd, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW);
-    }
-}
-
 static void hide_all_controls(UIBar* bar)
 {
     for (int i = 0; i < SLOT_COUNT; ++i)
@@ -816,6 +730,17 @@ int ui_bar_composite_band(UIBar* bar, int client_w, int client_h)
     bool shown[SLOT_COUNT];
     for (BarSlot i = 0; i < SLOT_COUNT; ++i) shown[i] = slot_wants(bar, i);
 
+    /* The time label keeps its lettered width; the buttons share the rest. */
+    char   label_text[64];
+    int    label_w = 0;
+    if (shown[SLOT_TIME]) {
+        time_label_text(bar, label_text, sizeof(label_text));
+        set_label(&bar->_controls[SLOT_TIME], label_text);
+        label_w = ui_bar_label_text_width(bar, label_text)
+                + 2 * dpi_scale(LABEL_PAD_LOGICAL, dpi);
+        if (label_w < min_bw) label_w = min_bw;
+    }
+
     /* Narrow windows shrink buttons first; when even the minimum width cannot
        hold every control, the ones at the end of the band are dropped. */
     for (;;) {
@@ -823,31 +748,38 @@ int ui_bar_composite_band(UIBar* bar, int client_w, int client_h)
         for (int i = 0; i < SLOT_COUNT; ++i) {
             if (!shown[i]) continue;
             ++slots;
-            if (bar->_controls[i]._is_slider) ++sliders; else ++buttons;
+            if (bar->_controls[i]._is_slider)      ++sliders;
+            else if (i != SLOT_TIME)               ++buttons;
         }
         if (!slots) break;
 
-        int pads = pad * (slots - 1);
+        int pads  = pad * (slots - 1);
+        int taken = pads + label_w;
         if (buttons > 0) {
-            int fit = (inner - pads - min_slider * sliders) / buttons;
+            int fit = (inner - taken - min_slider * sliders) / buttons;
             if (fit >= bw) break;          /* everything fits as configured */
             if (fit >= min_bw) { bw = fit; break; }
-        } else if (inner - pads >= min_slider * sliders) {
+        } else if (inner - taken >= min_slider * sliders) {
             break;
         }
 
-        for (int i = SLOT_COUNT - 1; i >= 0; --i)
-            if (shown[i]) { shown[i] = false; break; }
+        for (int i = SLOT_COUNT - 1; i >= 0; --i) {
+            if (!shown[i]) continue;
+            shown[i] = false;
+            if (i == SLOT_TIME) label_w = 0;
+            break;
+        }
     }
 
     int buttons = 0, slots = 0, slider_total = 0;
     for (int i = 0; i < SLOT_COUNT; ++i) {
         if (!shown[i]) continue;
         ++slots;
-        if (bar->_controls[i]._is_slider) ++slider_total; else ++buttons;
+        if (bar->_controls[i]._is_slider) ++slider_total;
+        else if (i != SLOT_TIME)          ++buttons;
     }
 
-    int fixed = buttons * bw + (slots > 0 ? pad * (slots - 1) : 0);
+    int fixed = buttons * bw + label_w + (slots > 0 ? pad * (slots - 1) : 0);
     int leftover = inner - fixed;
     if (leftover < 0) leftover = 0;
 
@@ -875,7 +807,8 @@ int ui_bar_composite_band(UIBar* bar, int client_w, int client_h)
             continue;
         }
 
-        int w = c->_is_slider ? slider_widths[i] : bw;
+        int w = c->_is_slider ? slider_widths[i]
+              : (i == SLOT_TIME ? label_w : bw);
         if (w < 1) w = 1;
         bool en = c->_is_slider ? true : slot_enabled(bar, i);
 
@@ -919,6 +852,8 @@ void ui_bar_fini(UIBar* bar)
     }
 
     if (bar->_theme) CloseThemeData(bar->_theme);
+    if (bar->_text_font) DeleteObject(bar->_text_font);
+    free(bar->_text_font_name);
 
     DBG_memset(bar, sizeof(UIBar));
 }
@@ -946,7 +881,7 @@ bool test_ui_bar_control_glyph(UIBar* bar, BarSlot slot, int* gx, int* gy, int* 
     if (slot < 0 || slot >= SLOT_COUNT) return false;
     UIBarControl* c = &bar->_controls[slot];
     if (!control_is_shown(c->_hwnd) || c->_is_slider) return false;
-    return glyph_box(bar, c->_w, c->_h, gx, gy, gs);
+    return ui_bar_glyph_box(bar, c->_w, c->_h, gx, gy, gs);
 }
 
 bool test_ui_bar_control_geometry(UIBar* bar, BarSlot slot, int* x, int* y, int* w, int* h)

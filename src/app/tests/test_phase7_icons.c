@@ -227,7 +227,8 @@ static void t7_28_embedded_glyphs(Window* win)
     }
 
     static const Command no_glyph[] = { CMD_NONE, CMD_RENAME_CONFIRM,
-                                        CMD_RENAME_CANCEL, CMD_SETTINGS_CLOSE };
+                                        CMD_RENAME_CANCEL, CMD_SETTINGS_CLOSE,
+                                        CMD_TIME_LABEL_MODE };
     for (size_t i = 0; i < countof(no_glyph); ++i)
         expect(!test_icon_mask(no_glyph[i], 32, a),
                "command %d has a glyph without having a control", (int)no_glyph[i]);
@@ -491,6 +492,69 @@ static void t7_32_bar_button_glyphs(Window* win)
         surface_close(&s);
     }
 
+    test_close_scene(win, f);
+}
+
+/* --------------------------------------------------------------- T7.82 */
+
+/* The time label carries no glyph: its letters are inked on the face, within the
+   text width the layout gave the control. */
+static void t7_82_time_label_is_lettered(Window* win)
+{
+    window_set_fullscreen(win, false);
+    p7_bar_always();
+    Frame* f = test_scene(win, "video_long.mkv", 1200, 600);
+
+    int w = 0, h = 0;
+    expect(test_ui_bar_control_geometry(window_bar(win), SLOT_TIME, NULL, NULL, &w, &h),
+           "the time label is not on the band");
+
+    Surface s;
+    expect(surface_open(w, h, 0, 0, 0, &s), "no surface for the time label");
+    draw_bar_button(win, SLOT_TIME, &s);
+
+    char*  text  = p7_control_text(win, SLOT_TIME);
+    int    tw    = ui_bar_label_text_width(window_bar(win), text);
+    expect(tw > 0, "the label \"%s\" measures %d px", text, tw);
+
+    int x0 = (w - tw) / 2, x1 = (w + tw) / 2;
+    int m  = 3;                         /* clear of the button's frame line */
+    if (x0 < m) x0 = m;
+    if (x1 > w - m) x1 = w - m;
+
+    long long sum = 0;
+    int cells = 0;
+    for (int y = m; y < h - m; ++y)
+        for (int x = x0; x < x1; ++x) {
+            int r, g, b;
+            surface_pixel(&s, x, y, &r, &g, &b);
+            sum += lum(r, g, b);
+            ++cells;
+        }
+    int face = cells ? (int)(sum / cells) : 128;
+
+    int ink = 0, ix0 = x1, ix1 = x0, iy0 = h, iy1 = 0;
+    for (int y = m; y < h - m; ++y) {
+        for (int x = x0; x < x1; ++x) {
+            int r, g, b;
+            surface_pixel(&s, x, y, &r, &g, &b);
+            int d = lum(r, g, b) - face;
+            if (d < 0) d = -d;
+            if (d < INK_LUM_DISTANCE) continue;
+            ++ink;
+            if (x < ix0) ix0 = x;
+            if (x > ix1) ix1 = x;
+            if (y < iy0) iy0 = y;
+            if (y > iy1) iy1 = y;
+        }
+    }
+
+    expect(ink > 0, "the label \"%s\" is not inked on its face (face %d)", text, face);
+    expect(ix1 - ix0 + 1 <= tw, "the ink spans %d px inside a %d px text box", ix1 - ix0 + 1, tw);
+    expect(iy1 - iy0 + 1 <= h - 2 * m, "the ink runs %d rows in a %d row face", iy1 - iy0 + 1, h);
+
+    free(text);
+    surface_close(&s);
     test_close_scene(win, f);
 }
 
@@ -886,6 +950,7 @@ const Test phase7_icon_tests[] = {
     INTEGRATION_TEST("T7.34", "menu entries are measured and drawn around the glyph", t7_34_menu_entries),
     INTEGRATION_TEST("T7.35", "a menu entry's width follows ui-font-size", t7_35_menu_font_size),
     INTEGRATION_TEST("T7.36", "drawing glyphs leaves no GDI objects behind", t7_36_glyph_drawing_leaks_nothing),
+    INTEGRATION_TEST("T7.82", "the time label is lettered inside its text width", t7_82_time_label_is_lettered),
     INTEGRATION_TEST("T7.46", "a greyed menu entry is painted dimmed", t7_46_greyed_menu_entries_are_dimmed),
     INTEGRATION_TEST("T7.63", "the exe carries an application icon and the window class uses it", t7_63_application_icon_is_registered),
     INTEGRATION_TEST("T7.64", "the window icons match the icon sizes of the monitor DPI", t7_64_window_icons_follow_the_monitor_dpi),

@@ -59,6 +59,10 @@ void  anim_step(Anim* anim, int direction);       // [lock]
    screen. */
 int anim_frame_offset_ms(Anim* anim);   // [lock]
 
+/* Length of one pass of the run in ms: the sum of every frame's delay. A delay
+   of FRAME_DELAY_FOREVER (a frame that never advances) counts as nothing. */
+int anim_total_ms(Anim* anim);          // [lock]
+
 
 
 #ifndef WITHOUT_TESTS

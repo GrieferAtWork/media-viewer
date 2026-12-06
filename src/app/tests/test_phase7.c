@@ -16,6 +16,7 @@
 #include "../config.h"
 #include "../vieworder.h"
 #include "../transform.h"
+#include "../anim.h"
 #include "../util.h"
 #include "../stubs.h"
 
@@ -654,6 +655,142 @@ static void t7_14_media_specific_controls(Window* win)
     test_close_scene(win, f);
 }
 
+/* -------------------------------------------------------------- T7.79 */
+
+/* The lettered label beside the seek bar belongs to media with a run to play:
+   an animation or a video. A still, a text file and a multi-resolution icon
+   have no run. */
+static void t7_79_time_label_follows_playable_media(Window* win)
+{
+    p7_bar_always();
+    Frame* f = test_scene(win, "seed8.png", 800, 300);
+
+    expect(!test_ui_bar_control_shown(window_bar(win), SLOT_TIME), "a still image shows a time label");
+
+    char* anim = fixture_path("anim4.gif");
+    expect(test_render_load(window_render(win), anim), "anim4.gif could not be loaded: %s",
+           media_error_text(render_media(window_render(win))));
+    free(anim);
+    ui_invalidate(window_render(win));
+    expect(test_ui_bar_control_shown(window_bar(win), SLOT_TIME), "an animation has no time label");
+
+    char* movie = fixture_path("video_av.mkv");
+    expect(test_render_load(window_render(win), movie), "video_av.mkv could not be loaded: %s",
+           media_error_text(render_media(window_render(win))));
+    free(movie);
+    ui_invalidate(window_render(win));
+    expect(test_ui_bar_control_shown(window_bar(win), SLOT_TIME), "a video has no time label");
+
+    /* The icon's seek bar selects an entry; nothing plays, so no label. */
+    char* icon = fixture_path("icon3.ico");
+    expect(test_render_load(window_render(win), icon), "icon3.ico could not be loaded: %s",
+           media_error_text(render_media(window_render(win))));
+    free(icon);
+    ui_invalidate(window_render(win));
+    expect(test_ui_bar_control_shown(window_bar(win), SLOT_SEEK), "a multi-resolution icon has no seek bar");
+    expect(!test_ui_bar_control_shown(window_bar(win), SLOT_TIME), "a multi-resolution icon shows a time label");
+
+    /* A text file has neither a seek bar nor a label. */
+    char* text = fixture_path("notes.txt");
+    expect(test_render_load(window_render(win), text), "notes.txt could not be loaded: %s",
+           media_error_text(render_media(window_render(win))));
+    free(text);
+    ui_invalidate(window_render(win));
+    expect(!test_ui_bar_control_shown(window_bar(win), SLOT_SEEK), "a text file has a seek bar");
+    expect(!test_ui_bar_control_shown(window_bar(win), SLOT_TIME), "a text file shows a time label");
+
+    test_close_scene(win, f);
+}
+
+/* -------------------------------------------------------------- T7.80 */
+
+/* The label reads "played / total" or "left / total"; a click on it switches
+   between the two, and the choice is the config's `time-label-mode`. */
+static void t7_80_time_label_mode(Window* win)
+{
+    p7_bar_always();
+    config_set("time-label-mode", "current");
+    Frame* f = test_scene(win, "video_long.mkv", 800, 300);
+
+    char* label = p7_control_text(win, SLOT_TIME);
+    expect(strcmp(label, "00:00 / 01:00") == 0, "the start of a 60 s run reads \"%s\"", label);
+    free(label);
+
+    HWND seek = ui_bar_control(window_bar(win), SLOT_SEEK);
+    expect(seek != NULL, "a video has no seek control");
+    if (!seek) { test_close_scene(win, f); return; }
+
+    SendMessageW(seek, TBM_SETPOS, TRUE, 45000);
+    PostMessageW(window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_THUMBPOSITION, 0), (LPARAM)seek);
+    test_input_pump(win);
+    ui_invalidate(window_render(win));
+
+    label = p7_control_text(win, SLOT_TIME);
+    expect(strcmp(label, "00:45 / 01:00") == 0, "45 s into the run the label reads \"%s\"", label);
+    free(label);
+
+    expect(test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_TIME)),
+           "the time label is not clickable");
+    ui_invalidate(window_render(win));
+
+    label = p7_control_text(win, SLOT_TIME);
+    expect(strcmp(label, "00:15 / 01:00") == 0, "after the click the label reads \"%s\"", label);
+    expect(config()->time_label_mode == TIME_LABEL_REMAINING, "the click left time-label-mode at %d",
+           (int)config()->time_label_mode);
+    free(label);
+
+    /* Clicking again returns to the time played. */
+    test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_TIME));
+    ui_invalidate(window_render(win));
+    label = p7_control_text(win, SLOT_TIME);
+    expect(strcmp(label, "00:45 / 01:00") == 0, "the second click reads \"%s\"", label);
+    expect(config()->time_label_mode == TIME_LABEL_CURRENT, "the second click left time-label-mode at %d",
+           (int)config()->time_label_mode);
+    free(label);
+
+    test_close_scene(win, f);
+}
+
+/* -------------------------------------------------------------- T7.81 */
+
+/* An animation's run is the sum of its frame delays; the frame on screen sets
+   the part before the slash. */
+static void t7_81_time_label_of_an_animation(Window* win)
+{
+    p7_bar_always();
+    config_set("autoplay", "false");
+    config_set("time-label-mode", "current");
+
+    /* slow75.gif: 75 frames held one second each - 75 s in total. */
+    Frame* f = test_scene(win, "slow75.gif", 400, 300);
+    HWND seek = ui_bar_control(window_bar(win), SLOT_SEEK);
+    expect(seek != NULL, "an animation has no seek control");
+    if (!seek) { test_close_scene(win, f); return; }
+
+    char* label = p7_control_text(win, SLOT_TIME);
+    expect(strcmp(label, "00:00 / 01:15") == 0, "frame 0 of a 75 s run reads \"%s\"", label);
+    free(label);
+
+    SendMessageW(seek, TBM_SETPOS, TRUE, 30);
+    PostMessageW(window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_THUMBPOSITION, 30), (LPARAM)seek);
+    test_input_pump(win);
+    expect(test_anim_wait_quiet(media_anim(render_media(window_render(win))), 2000),
+           "the thumb at 30 did not settle");
+    ui_invalidate(window_render(win));
+
+    label = p7_control_text(win, SLOT_TIME);
+    expect(strcmp(label, "00:30 / 01:15") == 0, "frame 30 reads \"%s\"", label);
+    free(label);
+
+    test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_TIME));
+    ui_invalidate(window_render(win));
+    label = p7_control_text(win, SLOT_TIME);
+    expect(strcmp(label, "00:45 / 01:15") == 0, "in remaining mode frame 30 reads \"%s\"", label);
+    free(label);
+
+    test_close_scene(win, f);
+}
+
 /* -------------------------------------------------------------- T7.49 */
 
 static void t7_49_zoom_button_reads_auto_fit(Window* win)
@@ -703,6 +840,9 @@ const Test phase7_tests[] = {
     INTEGRATION_TEST("T7.12", "a changed key binding takes effect at once", t7_12_bindings_config_live),
     INTEGRATION_TEST("T7.13", "zoom controls are absent for pure text", t7_13_zoom_not_shown_for_text),
     INTEGRATION_TEST("T7.14", "controls the media cannot use are hidden", t7_14_media_specific_controls),
+    INTEGRATION_TEST("T7.79", "the time label follows playable media", t7_79_time_label_follows_playable_media),
+    INTEGRATION_TEST("T7.80", "the time label shows played or left time and a click switches it", t7_80_time_label_mode),
+    INTEGRATION_TEST("T7.81", "an animation's label sums its frame delays", t7_81_time_label_of_an_animation),
     INTEGRATION_TEST("T7.49", "the zoom button names auto-fit and the cycle steps out of it", t7_49_zoom_button_reads_auto_fit),
     TEST_TABLE_END,
 };

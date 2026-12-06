@@ -17,7 +17,7 @@ tests the optimized build).
 | 4.5 | T4.16 – T4.28 | the loader interface: open/load/first/next/seek/raster lifecycle, the thumbnail sink |
 | 5 | T5.1 – T5.20 | async loading: previews, the "Loading..." overlay (centred on a preview of the item still decoding) and its shadow ink, a pane keeping the media it replaced, decodes abandoned by navigation, title naming the shown item, fifty navigations, two independent `LoaderThread` objects, a parked worker retiring after `loader-thread-worker-timeout-ms` and being claimed by the next load, a preview displayed at the resolution of the media it previews, the overlay's glyph and shadow ink sitting on that preview until the picture arrives |
 | 6 | T6.1 – T6.44 | zoom/pan rationals, resampling kernels, per-kind scale configs, checkerboard, refinement passes, capture/pan, one view object per caller, the default zoom of each media class |
-| 7 | T7.1 – T7.78 | control bar, keyboard/mouse dispatch, right-click menu, command glyphs, pad gestures, trigger bindings, the About window, `pan-invert` |
+| 7 | T7.1 – T7.82 | control bar, keyboard/mouse dispatch, right-click menu, command glyphs, the lettering of the time label, pad gestures, trigger bindings, the About window, `pan-invert`, the time label beside the seek bar (which media carry it, what it reads, and the click that flips current/remaining) |
 | 8 | T8.1 – T8.79 | GIF, APNG and icons: geometry, frame/loop counts, order and delays, compositing, disposal, blending, transparency, interlacing, local palettes, GIF87a, malformed chunks, cancellation, streaming, frame boundaries, seek bar, residency, non-seekable handles, forever-delay icon frames, a frame composite painting nothing beside the media rect, a pan painting it again, a frame step of a paused animation reaching the screen and a frame step pausing a playing animation |
 | 9 | T9.1 – T9.9 | SVG: nanosvg parsing, the per-paint raster and its geometry, one scratch buffer per item, viewBox scaling, malformed files, wheel zoom, a window with no media area, the rasterizer zoom cap |
 | 10 | T10.1 – T10.21 | Explorer view-order: pattern filtering, lazy growth and resolved flags, the closed order, deleted siblings, loop boundaries, "Show in Explorer", restoring a minimized view, the enumeration thread's exit, neighbours while the order grows, a closed window stopping enumeration, two independent orders; seed files: reading, writing, naming, `--vo-seed`/`--verbose`, the session-end restart and the config saved with it |
@@ -32,7 +32,9 @@ tests the optimized build).
   every control to keep its configured width.
 - **T2.5 / T7.17** both rely on the layout rule in `doc/rendering.md`: buttons are
   shrunk to fit a narrow band, never below 24 logical px, and controls are dropped
-  from the end of the band only when even the minimum width cannot hold them.
+  from the end of the band only when even the minimum width cannot hold them. The
+  Time label is not shrunk: it takes the width of its text plus 6 logical px on each
+  side.
 - **T11.1 – T11.32** assert the pane through its window and through Scintilla
   messages. The main window carries `WS_CLIPCHILDREN`, so a frame captured by
   `test_frame_capture` never contains the pane's pixels: a layout test reads the

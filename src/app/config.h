@@ -70,6 +70,13 @@ typedef enum BarVisibility {
     BAR_ALWAYS = 2
 } BarVisibility;
 
+/* What the bar's time label reads first: the time already played, or the time
+   left of the run. The total is the same either way. */
+typedef enum TimeLabelMode {
+    TIME_LABEL_CURRENT   = 0,
+    TIME_LABEL_REMAINING = 1
+} TimeLabelMode;
+
 /* The one shared model. Its heap strings are owned by it and replaced by the
    setters. Sizes are logical (96 dpi) pixels. */
 typedef struct Config {
@@ -94,6 +101,7 @@ typedef struct Config {
 
     bool fullscreen_hides_bar;
     BarVisibility bar_visibility;     /* never / video+animation / always   */
+    TimeLabelMode time_label_mode;    /* the seek bar's label: elapsed or remaining */
     ZoomMode default_zoom_image;      /* the rule a still image's view starts with    */
     ZoomMode default_zoom_animation;  /* likewise for a media with several frames     */
     ZoomMode default_zoom_video;      /* likewise for a video                         */

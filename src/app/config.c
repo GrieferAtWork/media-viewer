@@ -61,6 +61,8 @@ static const KeyDef g_keys[] = {
     {"fullscreen-hides-bar",  K_BOOL,   "true",    OFF(fullscreen_hides_bar), 0, 0, false, false, {NULL}, 0},
     {"control-bar-visibility",K_ENUM,   "video+animation", OFF(bar_visibility), 0, 2, true, false,
         {"never", "video+animation", "always"}, 3},
+    {"time-label-mode",       K_ENUM,   "current", OFF(time_label_mode), 0, 1, true, false,
+        {"current", "remaining"}, 2},
     {"default-zoom-image",     K_ENUM,   "auto-fit", OFF(default_zoom_image),    0, 3, true, false,
         {"fit", "fill", "100", "auto-fit"}, 4},
     {"default-zoom-animation", K_ENUM,   "auto-fit", OFF(default_zoom_animation),0, 3, true, false,

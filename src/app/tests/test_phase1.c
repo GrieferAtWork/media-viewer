@@ -86,6 +86,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
 
     {"fullscreen-hides-bar",  "true"},
     {"control-bar-visibility","video+animation"},
+    {"time-label-mode",       "current"},
     {"default-zoom-image",     "auto-fit"},
     {"default-zoom-animation", "auto-fit"},
     {"default-zoom-video",     "fit"},

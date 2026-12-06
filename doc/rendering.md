@@ -164,10 +164,11 @@ Real GDI child controls — `BUTTON` for actions, `msctls_trackbar32` (`TBS_HORZ
 seek and volume — so accessibility sees them and the harness can click them with
 `BM_CLICK`. `UIBar` is an instance: `ui_bar_init()` builds it in the owning window,
 `window_bar(win)` hands it out. Controls are created once with the window and laid out
-by the composite, so they always match the painted band.
+by the composite, so they always match the painted band. The module is two files:
+`ui_bar.c` (the controls and their layout) and `ui_bar_paint.c` (their faces).
 
 Buttons are `BS_OWNERDRAW`. Each carries a **stamp** (shown, enabled, hot, width,
-height) and `ui_bar_repaint()` redraws only controls whose stamp changed, so an
+height, label text) and `ui_bar_repaint()` redraws only controls whose stamp changed, so an
 animation frame does not repaint the band. A button face is painted into its own
 `CreateDIBSection` memory DC and copied with one `BitBlt`; `WM_ERASEBKGND` is answered
 with 1 so the control is never cleared before its face lands.
@@ -178,6 +179,7 @@ with 1 so the control is never cleared before its face lands.
 | `SLOT_FULLSCREEN` | button | `CMD_TOGGLE_FULLSCREEN` |
 | `SLOT_PLAYPAUSE` | button ("Play"/"Pause") | `CMD_PLAY_PAUSE` |
 | `SLOT_SEEK` | horizontal track bar | seek position |
+| `SLOT_TIME` | lettered button, no glyph: `mm:ss / mm:ss` | `CMD_TIME_LABEL_MODE` |
 | `SLOT_ZOOMFIT` | button, labelled "Auto-fit", "Fit", "Fill", "100%" or the current percentage | `CMD_ZOOM_CYCLE` |
 | `SLOT_ZOOMIN` / `SLOT_ZOOMOUT` | buttons "+"/"-" | `CMD_ZOOM_IN` / `CMD_ZOOM_OUT` |
 | `SLOT_VOLUME` | horizontal track bar | volume; `CMD_VOLUME_UP`/`CMD_VOLUME_DOWN` step it, `CMD_VOLUME_MUTE` silences it without moving it |
@@ -194,10 +196,18 @@ Visibility = master switch **and** config rule **and** media kind:
 
 Which controls the band contains is decided per composite: Prev/Next/Fullscreen always;
 Play/Pause only for media that can actually play (`ui_bar_playable()` = animated media
-whose current frame has a finite delay); Seek for any animated media; the three zoom
-controls for anything not pure text; Volume only when the item on screen is a video with
-a sound stream — `ui_bar_has_audio()` asks that item's decoder, so the control follows
-the media rather than outliving it.
+whose current frame has a finite delay); Seek for any animated media; the Time label for
+playable media only (a multi-resolution icon has a seek bar for its entries but no run);
+the three zoom controls for anything not pure text; Volume only when the item on screen is
+a video with a sound stream — `ui_bar_has_audio()` asks that item's decoder, so the
+control follows the media rather than outliving it.
+
+The Time label reads `mm:ss / mm:ss` — whole seconds, truncated — with the length of the
+run after the slash (`video_duration_ms()` / `anim_total_ms()`) and, before it, either the
+time already played (`video_position_ms()` / `anim_frame_offset_ms()`) or the time left,
+as `time-label-mode` says. A click on it flips the mode and re-renders. It is lettered in
+`ui-font`/`ui-font-size` at the window's DPI (`ui_bar_label_font()`), inked against the
+face like a glyph.
 
 Prev/Next are enabled only when a view-order neighbour exists (`vo_has_prev()` /
 `vo_has_next()`, honouring `loop-vieworder`); zoom controls only when the item on screen
@@ -209,10 +219,12 @@ and `ui_bar_command_for_id()` answers `CMD_NONE` for a hidden or disabled slot.
 1-row band). The band occupies rows `client_h - band .. client_h - 1`;
 `ui_bar_band_top()` returns -1 when there is no band. Controls sit at
 `x = dpi_scale(bar-pad)`, spaced by the same pad, vertically centred. A control taller
-than the band is not drawn. A window too narrow **shrinks the buttons** (down to
-`BUTTON_MIN_LOGICAL` = 24 logical px) and, when even that doesn't fit, drops controls
-from the end of the band — Volume, Zoom-, Zoom+, Zoom, Seek, Play/Pause, Fullscreen,
-Next, Prev — keeping navigation. `test_ui_bar_control_geometry(id, ...)` reports the box
+than the band is not drawn. The Time label takes the width of its text plus
+`LABEL_PAD_LOGICAL` = 6 logical px on each side (never less than `BUTTON_MIN_LOGICAL`);
+a window too narrow **shrinks the buttons** (down to `BUTTON_MIN_LOGICAL` = 24 logical px)
+and, when even that doesn't fit, drops controls from the end of the band — Volume,
+Zoom-, Zoom+, Zoom, Time, Seek, Play/Pause, Fullscreen, Next, Prev — keeping navigation.
+`test_ui_bar_control_geometry(id, ...)` reports the box
 the last layout gave a control, false when it isn't in the band. Track bars share the
 width left after the buttons. `normalize()` guarantees
 `bar-height >= button-height + 2*bar-pad`, so only the window can clamp a band.

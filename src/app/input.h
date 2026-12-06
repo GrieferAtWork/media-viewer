@@ -47,6 +47,8 @@ typedef enum Command {
     CMD_PLAY_PAUSE,
     CMD_PREV_FRAME,          /* step one frame back  */
     CMD_NEXT_FRAME,          /* step one frame forward */
+    CMD_TIME_LABEL_MODE,     /* the label beside the seek bar: elapsed time or
+                                time left of the run */
 
     /* Audio (bar and keys, once a video with a stream is on screen) */
     CMD_VOLUME_UP,

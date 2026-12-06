@@ -231,6 +231,9 @@ void input_execute_command(Window* win, Command cmd)
             if (anim)   anim_step(anim, 1);
             else if (video) video_step_frame(video, 1);
             break;
+        case CMD_TIME_LABEL_MODE:
+            ui_bar_toggle_time_mode(window_bar(win));
+            break;
         case CMD_VOLUME_UP:
             ui_bar_volume_step(window_bar(win), UI_BAR_VOLUME_STEP);
             break;

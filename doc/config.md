@@ -77,6 +77,7 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `font` / `ui-font` | `Consolas` / `Segoe UI` | string | — |
 | `fullscreen-hides-bar` | true | bool | reject |
 | `control-bar-visibility` | `video+animation` | never, video+animation, always | reject |
+| `time-label-mode` | `current` | current, remaining | reject |
 | `default-zoom-image` | `auto-fit` | fit, fill, 100, auto-fit | reject |
 | `default-zoom-animation` | `auto-fit` | fit, fill, 100, auto-fit | reject |
 | `default-zoom-video` | `fit` | fit, fill, 100, auto-fit | reject |
@@ -112,7 +113,9 @@ side-to-side pad sweep pans (`touchpad_motion.c` multiplies by `dpi / 96`).
 
 Behaviour details live in the consuming module: `control-bar-visibility` in
 `ui_bar.c` (`video+animation` shows the bar only for animated media, but always
-before any media is loaded — `doc/rendering.md`); `default-zoom-image` /
+before any media is loaded — `doc/rendering.md`); `time-label-mode` decides what the
+label beside the seek bar shows before the slash — the time played (`current`) or the
+time left (`remaining`) — and clicking that label flips it; `default-zoom-image` /
 `default-zoom-animation` / `default-zoom-video` pick the zoom rule a media item's
 view starts with — `config_default_zoom(kind, animated)` maps a media to one of them
 (video, a media with more than one frame, everything else) and `transform_reset()`
