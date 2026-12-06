@@ -71,6 +71,7 @@ static const KeyDef g_keys[] = {
     {"default-zoom-video",     K_ENUM,   "fit",      OFF(default_zoom_video),    0, 3, true, false,
         {"fit", "fill", "100", "auto-fit"}, 4},
     {"zoom-step",             K_FLOAT,  "0.1",     OFF(zoom_step),        0.01, 10.0, true, true, {NULL}, 0},
+    {"middle-zoom-step",      K_FLOAT,  "0.004",   OFF(middle_zoom_step), 0.0001, 10.0, true, true, {NULL}, 0},
     {"seek-step-seconds",     K_FLOAT,  "10",      OFF(seek_step_seconds), 0.0, 3600.0, true, true, {NULL}, 0},
     {"autoplay",              K_BOOL,   "true",    OFF(autoplay),         0, 0,     false, false, {NULL}, 0},
     {"view-order-pattern",    K_STRING, "*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.ico;*.txt;*.md;*.mp4;*.mov;*.m4v;*.3gp;*.3g2;*.mkv;*.mk3d;*.webm;*.avi;*.flv;*.asf;*.wmv;*.mpg;*.mpeg;*.m2v;*.vob;*.ts;*.mts;*.m2ts;*.ogv;*.webp",

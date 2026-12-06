@@ -289,13 +289,24 @@ default); its release is a left click of its own, so a double-click on the media
 play/pause once. `WM_MOUSEWHEEL` zooms about the cursor, one `zoom-step` per notch — in a
 split unit about the position inside the media pane, with a pointer over the description
 clamped to the pane's edge — and is ignored while two fingers are on the touchpad.
+`WM_MBUTTONDOWN`/`WM_MBUTTONDBLCLK` run the middle-click gesture and, above the band,
+open the zoom mode: the press captures the mouse and installs the pointer itself
+(`WM_SETCURSOR` is not sent while captured), every following `WM_MOUSEMOVE`
+multiplies the zoom by `1 - dy * middle-zoom-step` held about the point the press
+landed on — up zooms
+in, down zooms out, a sideways move does nothing, and only media the composite can
+draw (pixels or vector geometry) is affected. `WM_MBUTTONUP` closes the mode and
+hands the capture back unless a left drag still needs it; `WM_CAPTURECHANGED` closes
+it too.
 `WM_RBUTTONDOWN`/`WM_RBUTTONDBLCLK` run the right-click gesture, which opens the menu only
 when no command is bound to it.
 
 `WM_SETCURSOR` over the client area sets the pointer to `input_cursor_at(win, x, y)`: the
 resize cursor of the split axis on the separator, `IDC_SIZEALL` (the four-way pan arrow)
-while a left press on the media is held, the window's arrow everywhere else. `WM_LBUTTONDOWN`
-and `WM_LBUTTONUP` call `SetCursor()` with the same function: `WM_SETCURSOR` is not sent while
+while a left press on the media is held, `IDC_SIZENS` (the up/down zoom arrow) while
+the middle button is held on the media, the window's arrow everywhere else.
+`WM_LBUTTONDOWN`, `WM_LBUTTONUP`, `WM_MBUTTONDOWN` and `WM_MBUTTONUP` call
+`SetCursor()` with the same function: `WM_SETCURSOR` is not sent while
 the mouse is captured, so the press is the only message that can install the drag pointer.
 
 A menu is an object: `ui_menu_init(menu, owner_window)` fills it, `ui_menu_fini(menu)`

@@ -650,6 +650,139 @@ static void t7_50_bar_button_double_click_runs_twice(Window* win)
     test_close_scene(win, f);
 }
 
+/* -------------------------------------------------------------- T7.51 */
+
+/* The middle button held on the media turns the pointer's height into a zoom
+   dial: up zooms in, down zooms out, one middle-zoom-step of the zoom per screen
+   pixel, held about the point the press landed on. A sideways move does nothing,
+   and the release ends the mode. */
+static void t7_51_middle_button_zoom(Window* win)
+{
+    config_set("control-bar-visibility", "never");
+    Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
+    config_set("middle-zoom-step", "0.04");   /* 25 px of travel doubles the zoom */
+
+    Transform* view = media_view(render_media(window_render(win)));
+    test_transform_set_mode(view, ZOOM_HUNDRED);   /* the 100x50 media at (50,75)-(150,125) */
+    ui_invalidate(window_render(win));
+
+    /* The press fixes the zoom anchor: client (80,90) is media pixel (30,15). */
+    test_ui_mouse_middle_down(win, 80, 90);
+    expect(test_input_middle_zoom(), "the middle press on the media did not open the zoom mode");
+
+    test_ui_mouse_move(win, 80, 65);
+    long long n, d;
+    transform_zoom_rational(view, &n, &d);
+    expect(n == 2 && d == 1, "25 px up zoomed to %lld/%lld, expected 2/1", n, d);
+
+    MediaRect r = test_display_rect(win);
+    expect(r.x0 == 20 && r.y0 == 60 && r.dw == 200 && r.dh == 100,
+          "zooming about the press point (80,90) gives (%d,%d)-(%d,%d), expected (20,60)-(220,160)",
+          r.x0, r.y0, r.x1, r.y1);
+
+    /* A sideways move carries no zoom and does not move the anchor. */
+    test_ui_mouse_move(win, 150, 65);
+    transform_zoom_rational(view, &n, &d);
+    expect(n == 2 && d == 1, "a horizontal move zoomed to %lld/%lld", n, d);
+    MediaRect held = test_display_rect(win);
+    expect(held.x0 == 20 && held.y0 == 60, "a sideways move shifted the media to (%d,%d)",
+          held.x0, held.y0);
+
+    /* 12 px down: the zoom drops by 12/25 of itself, still about (80,90). */
+    test_ui_mouse_move(win, 150, 77);
+    transform_zoom_rational(view, &n, &d);
+    expect(n == 26 && d == 25, "12 px down zoomed to %lld/%lld, expected 26/25", n, d);
+    r = test_display_rect(win);
+    expect(r.x0 == 49 && r.y0 == 74 && r.dw == 104 && r.dh == 52,
+          "the anchor stayed where the press landed: (%d,%d)-(%d,%d), expected (49,74)-(153,126)",
+          r.x0, r.y0, r.x1, r.y1);
+
+    /* The release closes the mode: the pointer keeps moving, nothing zooms. */
+    test_ui_mouse_middle_up(win, 150, 77);
+    expect(!test_input_middle_zoom(), "the middle release left the zoom mode open");
+    expect(GetCapture() == NULL, "the middle release left the mouse captured");
+
+    test_ui_mouse_move(win, 100, 20);
+    transform_zoom_rational(view, &n, &d);
+    expect(n == 26 && d == 25, "a move after the release zoomed to %lld/%lld", n, d);
+
+    /* The press itself zooms nothing: the dial starts where it was pressed. */
+    test_ui_mouse_middle_down(win, 100, 100);
+    transform_zoom_rational(view, &n, &d);
+    expect(n == 26 && d == 25, "the press alone zoomed to %lld/%lld", n, d);
+    test_ui_mouse_middle_up(win, 100, 100);
+
+    test_close_scene(win, f);
+}
+
+/* -------------------------------------------------------------- T7.52 */
+
+/* While the zoom mode is in effect the pointer is the vertical resize arrow. A
+   press inside the control-bar band is UI: it opens no mode and takes no
+   capture, and the pointer stays the window's arrow. The hold shares the mouse
+   capture with a left drag, and lets go of it when both are over; a capture the
+   system takes away ends the mode. */
+static void t7_52_middle_zoom_pointer(Window* win)
+{
+    p7_bar_always();
+    Frame* f = test_scene(win, "media100x50.ppm", 600, 400);
+
+    int cw = 0, ch = 0;
+    window_get_client_size(win, &cw, &ch);
+    int band_top = ui_bar_band_top(window_bar(win), ch);
+    expect(band_top > 0, "the bar is visible but has no band");
+
+    HCURSOR arrow = LoadCursor(NULL, IDC_ARROW);
+    HCURSOR zoom  = LoadCursor(NULL, IDC_SIZENS);
+
+    expect(input_cursor_at(win, cw / 2, band_top / 2) == arrow,
+           "the pointer over the media is not the arrow");
+
+    test_ui_mouse_middle_down(win, cw / 2, band_top / 2);
+    expect(test_input_middle_zoom(), "the middle press on the media did not open the zoom mode");
+    expect(input_cursor_at(win, cw / 2, band_top / 2) == zoom,
+          "the held middle button does not show the vertical zoom arrow");
+    expect(input_cursor_at(win, cw - 2, band_top + 2) == zoom,
+          "the zoom mode follows the pointer into the band");
+
+    /* WM_SETCURSOR is never delivered while the mouse is captured, so the press
+       installs the pointer shape itself. */
+    SetCursor(input_cursor_at(win, cw / 2, band_top / 2));
+    POINT p;
+    if (GetCursorPos(&p)) expect(GetCursor() == zoom, "the middle hold left the pointer as something else");
+
+    test_ui_mouse_middle_up(win, cw / 2, band_top / 2);
+    expect(!test_input_middle_zoom(), "the release did not close the zoom mode");
+    expect(input_cursor_at(win, cw / 2, band_top / 2) == arrow, "the pointer kept the zoom arrow after the release");
+    expect(GetCapture() == NULL, "the release left the mouse captured");
+
+    /* A press inside the band: no mode, no capture, no pointer change. */
+    test_ui_mouse_middle_down(win, cw - 2, band_top + 2);
+    expect(!test_input_middle_zoom(), "a middle press inside the band opened the zoom mode");
+    expect(GetCapture() == NULL, "a middle press inside the band took the mouse capture");
+    expect(input_cursor_at(win, cw - 2, band_top + 2) == arrow, "the pointer inside the band changed shape");
+    test_ui_mouse_middle_up(win, cw - 2, band_top + 2);
+
+    /* A left drag and the zoom hold share the capture: the drag's release hands
+       it back only once the hold has ended. */
+    test_ui_mouse_down(win, cw / 2, band_top / 2);
+    test_ui_mouse_middle_down(win, cw / 2, band_top / 2);
+    test_ui_mouse_up(win, cw / 2, band_top / 2);
+    expect(GetCapture() == window_handle(win),
+          "the drag's release dropped the capture the zoom hold still needs");
+    test_ui_mouse_middle_up(win, cw / 2, band_top / 2);
+    expect(GetCapture() == NULL, "the capture stayed after the hold and the drag both ended");
+
+    /* A lost capture ends the mode: the pointer stops zooming. */
+    test_ui_mouse_middle_down(win, cw / 2, band_top / 2);
+    ReleaseCapture();   /* the system took it away */
+    test_input_pump(win);
+    expect(!test_input_middle_zoom(), "a lost capture left the zoom mode open");
+    expect(input_cursor_at(win, cw / 2, band_top / 2) == arrow, "the lost capture kept the zoom pointer");
+
+    test_close_scene(win, f);
+}
+
 /* ------------------------------------------------------ registration */
 
 const Test phase7_input_tests[] = {
@@ -667,5 +800,7 @@ const Test phase7_input_tests[] = {
     INTEGRATION_TEST("T7.26", "a bar click returns the focus to the window", t7_26_focus_returns_to_the_window_after_a_bar_click),
     INTEGRATION_TEST("T7.29", "pan-invert reverses the direction the pan commands move the media", t7_29_pan_invert),
     INTEGRATION_TEST("T7.50", "a double-click on a bar button runs its command twice", t7_50_bar_button_double_click_runs_twice),
+    INTEGRATION_TEST("T7.51", "the middle button zooms with the pointer's vertical movement", t7_51_middle_button_zoom),
+    INTEGRATION_TEST("T7.52", "the middle-button zoom pointer, the band and the capture", t7_52_middle_zoom_pointer),
     TEST_TABLE_END,
 };

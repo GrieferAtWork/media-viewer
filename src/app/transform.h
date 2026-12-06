@@ -62,6 +62,11 @@ void transform_zoom_ratio(Transform* t, long long num, long long den); /* zoom *
 void transform_zoom_ratio_about(Transform* t, int anchor_x, int anchor_y,
                                 long long num, long long den);
                                 /* same factor, held about a client-area point */
+/* Zoom driven by a pointer held down and moved: `dy` device pixels of vertical
+   movement multiplied into the zoom as 1 - dy * middle-zoom-step (up = in),
+   held about the point the hold began at. */
+void transform_zoom_about_pointer_dy(Transform* t, int anchor_x, int anchor_y, int dy);
+
 void transform_pan(Transform* t, int dx, int dy);    /* screen pixels */
 
 /* How far one pan key press moves the media at the current zoom. */

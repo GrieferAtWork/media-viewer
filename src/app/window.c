@@ -496,7 +496,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_SETCURSOR:
             /* LOWORD(lp) is the hit-test code: over the client area the pointer
                is the resize cursor of the split axis when it sits on the
-               separator, the four-way pan arrow while a media drag is held
+               separator, the up/down zoom arrow while the middle button is held on the media, the four-way pan arrow while a media drag is held
                down, the window's own arrow everywhere else. */
             if (LOWORD(lp) == HTCLIENT) {
                 POINT p;
@@ -538,7 +538,9 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
         case WM_LBUTTONUP:
             input_handle_mouse_up(w, coord_x(lp), coord_y(lp));
-            if (GetCapture() == hwnd) ReleaseCapture();
+            /* A middle-button hold still needs the pointer's moves: the capture
+               goes only when nothing else is held. */
+            if (GetCapture() == hwnd && !input_middle_zoom_active()) ReleaseCapture();
             SetCursor(input_cursor_at(w, coord_x(lp), coord_y(lp)));
             return 0;
 
@@ -553,7 +555,13 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
         case WM_MBUTTONDOWN:
         case WM_MBUTTONDBLCLK:
+            /* The gesture, and - on the media - the zoom mode the pointer's
+               vertical movement drives until the button comes up. */
             input_handle_middle_click(w, coord_x(lp), coord_y(lp));
+            return 0;
+
+        case WM_MBUTTONUP:
+            input_handle_middle_release(w, coord_x(lp), coord_y(lp));
             return 0;
 
         case WM_XBUTTONDOWN:

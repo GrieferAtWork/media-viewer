@@ -84,6 +84,7 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `default-zoom-animation` | `auto-fit` | fit, fill, 100, auto-fit | reject |
 | `default-zoom-video` | `fit` | fit, fill, 100, auto-fit | reject |
 | `zoom-step` | 0.1 | 0.01..10 | clamp |
+| `middle-zoom-step` | 0.004 | 0.0001..10 | clamp |
 | `seek-step-seconds` | 10 | 0..3600 | clamp |
 | `autoplay` | true | bool | reject |
 | `view-order-pattern` | `*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.ico;*.txt;*.md;*.mp4;*.mov;*.m4v;*.3gp;*.3g2;*.mkv;*.mk3d;*.webm;*.avi;*.flv;*.asf;*.wmv;*.mpg;*.mpeg;*.m2v;*.vob;*.ts;*.mts;*.m2ts;*.ogv;*.webp` | wildcard list | reject |
@@ -126,7 +127,9 @@ view starts with — `config_default_zoom(kind, animated)` maps a media to one o
 (video, a media with more than one frame, everything else) and `transform_reset()`
 applies it (`auto-fit` = Fit capped at 1/1, unreachable by the zoom cycle —
 `doc/transform.md`); `pan-invert` in `input.c` (keys move the media
-instead of steering the view; drags and pad gestures unaffected);
+instead of steering the view; drags and pad gestures unaffected); `middle-zoom-step`
+in `input.c` (the fraction of the zoom each screen pixel of pointer travel adds while
+the middle button is held on the media — `doc/rendering.md`);
 `seek-step-seconds` in `input.c` (the size of a seek jump: a video is seeked by
 that many milliseconds, an animation lands on the frame covering that time, and a
 jump past either end of the run stops at that end);

@@ -40,7 +40,7 @@ from the .ini as a double and recovered as an exact rational (`0.15` → `3/20`)
 | `ZOOM_FILL` | `max(area_w/media_w, area_h/media_h)` |
 | `ZOOM_HUNDRED` | `1/1` |
 | `ZOOM_AUTO_FIT` | `max(min(area_w/media_w, area_h/media_h), 1/1)` |
-| `ZOOM_CUSTOM` | `_zn / _zd` (set by `+`, `-` or the wheel) |
+| `ZOOM_CUSTOM` | `_zn / _zd` (set by `+`, `-`, the wheel, the middle-button hold or a pad pinch) |
 
 Fit/Fill are recomputed from the area every time it is queried, so resizing the
 window changes them automatically. Auto-fit is Fit capped at `1/1`: the whole
@@ -121,6 +121,11 @@ formed.
   same anchor arithmetic as the wheel. These are the continuous zoom of a touchpad
   pinch (`doc/touchpad.md`); a factor of 1 leaves the mode alone and the rails and
   the zoom floor still apply.
+- **`transform_zoom_about_pointer_dy(t, x, y, dy)`** is the middle-button zoom: the
+  factor is `1 - dy * middle-zoom-step` (`dy` device pixels of vertical pointer
+  movement, negative = up = in), taken as an exact rational of the .ini decimal and
+  applied about the point the hold began at. A movement large enough to drive the factor to zero or
+  below is clamped to a factor of 1.
 - **Pan delta** is `round(displayed_size * zoom-step)` per axis, minimum 1 pixel
   and capped at `INT_MAX`, so a pan moves the same fraction of the media at every
   zoom. Each key moves one axis only. WASD steers the *view*: `A` looks further left,

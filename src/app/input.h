@@ -132,15 +132,21 @@ void input_handle_mouse_wheel(Window* win, int x, int y, int delta);
 void input_handle_mouse_down(Window* win, int x, int y);
 void input_handle_mouse_up(Window* win, int x, int y);
 
-/* The cursor a client-area point shows: the resize cursor on the split-screen
-   separator, the four-way pan arrow while a media drag is held down, the
-   window's arrow everywhere else. */
+/* The cursor a client-area point shows: the resize cursor of the split screen
+   separator, the vertical zoom arrow while the middle button is held on the
+   media, the four-way pan arrow while a media drag is held down, the window's
+   arrow everywhere else. */
 HCURSOR input_cursor_at(Window* win, int x, int y);
 void input_handle_double_click(Window* win, int x, int y);
 void input_handle_right_click(Window* win, int x, int y);          /* the menu, unless it is bound  */
-void input_handle_middle_click(Window* win, int x, int y);
+void input_handle_middle_click(Window* win, int x, int y);         /* the gesture, and the zoom mode */
+void input_handle_middle_release(Window* win, int x, int y);       /* ends the zoom mode            */
 void input_handle_x_button(Window* win, int x, int y, int button); /* XBUTTON1 / XBUTTON2   */
 void input_handle_capture_lost(Window* win);                       /* WM_CAPTURECHANGED: end the drag      */
+
+/* true while a middle-button press on the media is in progress: the pointer's
+   vertical movement is being read as zoom. */
+bool input_middle_zoom_active(void);
 
 void input_execute_command(Window* win, Command cmd);
 
@@ -161,6 +167,8 @@ void test_ui_mouse_drag(Window* win, int x0, int y0, int x1, int y1);
 void test_ui_mouse_double_click(Window* win, int x, int y);
 void test_ui_mouse_right_click(Window* win, int x, int y);      /* the context menu, unless bound */
 void test_ui_mouse_middle_click(Window* win, int x, int y);
+void test_ui_mouse_middle_down(Window* win, int x, int y);   /* held until test_ui_mouse_middle_up() */
+void test_ui_mouse_middle_up(Window* win, int x, int y);
 void test_ui_mouse_back_click(Window* win, int x, int y);       /* the mouse "back" button        */
 void test_ui_mouse_forward_click(Window* win, int x, int y);    /* the mouse "forward" button     */
 
@@ -175,6 +183,7 @@ int test_input_last_click_x(void);
 int test_input_last_click_y(void);
 bool test_input_drag_active(void);
 bool test_input_separator_drag(void);  /* a press landed on the split separator  */
+bool test_input_middle_zoom(void);     /* the middle button is held on the media */
 int test_input_drag_start_x(void);
 int test_input_drag_start_y(void);
 int test_input_drag_end_x(void);

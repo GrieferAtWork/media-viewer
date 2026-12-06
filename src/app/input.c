@@ -130,6 +130,14 @@ static int g_drag_x0 = 0, g_drag_y0 = 0, g_drag_x1 = 0, g_drag_y1 = 0;
 /* A press on the split-screen separator moves the separator instead of panning. */
 static bool g_separator_down = false;
 
+/* The middle button held over the media: every vertical pointer move zooms. */
+static bool g_middle_zoom = false;          /* the mode is in effect                */
+static int  g_middle_anchor_x = 0;          /* the point the hold started at        */
+static int  g_middle_anchor_y = 0;          /* the zoom is held about it            */
+static int  g_middle_last_y = 0;            /* the pointer height the last move used */
+
+bool input_middle_zoom_active(void) { return g_middle_zoom; }
+
 /* ------------------------------------------------------------- dispatch */
 
 /* A jump along the run of the media on screen: `direction` steps of
@@ -278,6 +286,27 @@ void input_handle_mouse_move(Window* win, int x, int y)
         return;
     }
 
+    if (g_middle_zoom) {
+        /* The pointer's height is the zoom dial: only the vertical distance it
+           travelled since the last move counts. The zoom is held about the point
+           the hold started at, not about the pointer. */
+        int dy = y - g_middle_last_y;
+        g_middle_last_y = y;
+        if (!dy) return;
+
+        /* Zoom needs media the composite can draw: decoded pixels or vector
+           geometry. */
+        Media* item = render_media(window_render(win));
+        if (!item || (!media_has_pixels(item) && !media_is_vector(item))) return;
+
+        int local_x, local_y;
+        split_media_pointer(render_split(window_render(win)),
+                            g_middle_anchor_x, g_middle_anchor_y, &local_x, &local_y);
+        transform_zoom_about_pointer_dy(media_view(item), local_x, local_y, dy);
+        ui_invalidate(window_render(win));
+        return;
+    }
+
     if (!g_button_down) return;
 
     if (x != g_drag_x0 || y != g_drag_y0) g_drag_active = true;
@@ -333,13 +362,15 @@ void input_handle_mouse_wheel(Window* win, int x, int y, int delta)
 }
 
 /* The pointer shape of a client-area point: the resize cursor of the split axis
-   over the separator, the four-way pan arrow while a media drag is held down,
-   the window's arrow everywhere else. */
+   over the separator, the up/down zoom arrow while the middle button is held on
+   the media, the four-way pan arrow while a media drag is held down, the
+   window's arrow everywhere else. */
 HCURSOR input_cursor_at(Window* win, int x, int y)
 {
     MediaSplit* split = render_split(window_render(win));
 
     if (g_separator_down)                     return split_separator_cursor(split);
+    if (g_middle_zoom)                        return LoadCursor(NULL, IDC_SIZENS);
     if (g_button_down)                        return LoadCursor(NULL, IDC_SIZEALL);
     if (split_separator_grab(split, x, y))    return split_separator_cursor(split);
     return LoadCursor(NULL, IDC_ARROW);
@@ -395,6 +426,7 @@ void input_handle_mouse_up(Window* win, int x, int y)
 void input_handle_capture_lost(Window* win)
 {
     g_separator_down = false;
+    g_middle_zoom    = false;
 
     if (!g_button_down) return;
 
@@ -420,10 +452,38 @@ void input_handle_right_click(Window* win, int x, int y)
         window_menu_show(win, x, y);
 }
 
+/* The middle button: its gesture runs, and a press on the media opens the zoom
+   mode - while it is held, the pointer's vertical movement zooms, held about the
+   point the press landed on. The press takes the mouse capture so the pointer
+   keeps reporting moves wherever it goes; `WM_SETCURSOR` is not sent while
+   captured, so the pointer shape is installed here. */
 void input_handle_middle_click(Window* win, int x, int y)
 {
-    (void)x;
     run_gesture_bindings(win, GEST_MIDDLE_CLICK, y);
+
+    if (!gesture_is_on_media(win, y)) return;
+
+    g_middle_zoom     = true;
+    g_middle_anchor_x = x;
+    g_middle_anchor_y = y;
+    g_middle_last_y   = y;
+
+    HWND hwnd = window_handle(win);
+    if (hwnd) SetCapture(hwnd);
+    SetCursor(input_cursor_at(win, x, y));
+}
+
+/* The middle button came up: the zoom mode ends with it. A left drag still in
+   progress keeps the capture for itself. */
+void input_handle_middle_release(Window* win, int x, int y)
+{
+    if (!g_middle_zoom) return;
+
+    g_middle_zoom = false;
+
+    HWND hwnd = window_handle(win);
+    if (!g_button_down && GetCapture() == hwnd) ReleaseCapture();
+    SetCursor(input_cursor_at(win, x, y));
 }
 
 /* The mouse back and forward buttons (XBUTTON1 and XBUTTON2). */
@@ -497,6 +557,7 @@ int test_input_last_click_x(void)   { return g_last_click_x; }
 int test_input_last_click_y(void)   { return g_last_click_y; }
 bool test_input_drag_active(void)    { return g_drag_active; }
 bool test_input_separator_drag(void) { return g_separator_down; }
+bool test_input_middle_zoom(void)    { return g_middle_zoom; }
 int test_input_drag_start_x(void)   { return g_drag_x0; }
 int test_input_drag_start_y(void)   { return g_drag_y0; }
 int test_input_drag_end_x(void)     { return g_drag_x1; }
@@ -641,13 +702,26 @@ void test_ui_mouse_right_click(Window* win, int x, int y)
     test_input_pump(win);
 }
 
-void test_ui_mouse_middle_click(Window* win, int x, int y)
+void test_ui_mouse_middle_down(Window* win, int x, int y)
 {
     HWND hwnd = window_handle(win);
     if (!hwnd) return;
     PostMessageW(hwnd, WM_MBUTTONDOWN, 0, MAKELONG(x, y));
-    PostMessageW(hwnd, WM_MBUTTONUP,   0, MAKELONG(x, y));
     test_input_pump(win);
+}
+
+void test_ui_mouse_middle_up(Window* win, int x, int y)
+{
+    HWND hwnd = window_handle(win);
+    if (!hwnd) return;
+    PostMessageW(hwnd, WM_MBUTTONUP, 0, MAKELONG(x, y));
+    test_input_pump(win);
+}
+
+void test_ui_mouse_middle_click(Window* win, int x, int y)
+{
+    test_ui_mouse_middle_down(win, x, y);
+    test_ui_mouse_middle_up(win, x, y);
 }
 
 /* One press-release of the mouse back (XBUTTON1) or forward (XBUTTON2) button. */

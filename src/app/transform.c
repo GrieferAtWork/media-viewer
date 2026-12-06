@@ -88,10 +88,9 @@ static int rational_less(long long n1, long long d1, long long n2, long long d2)
     }
 }
 
-/* zoom-step is a decimal in the .ini: recover it as an exact rational. */
-static void zoom_step_rational(long long* n, long long* d)
+/* A .ini decimal, recovered as an exact rational. */
+static void decimal_rational(double s, long long* n, long long* d)
 {
-    double s = config()->zoom_step;
     if (s <= 0.0) { *n = 1; *d = 1; return; }
 
     for (long long den = 1; den <= 1000000LL; den *= 10) {
@@ -104,6 +103,11 @@ static void zoom_step_rational(long long* n, long long* d)
     *d = 1000;
     reduce(n, d);
     if (*n <= 0) { *n = 1; *d = 1; }
+}
+
+static void zoom_step_rational(long long* n, long long* d)
+{
+    decimal_rational(config()->zoom_step, n, d);
 }
 
 /* Keep the ratio inside the rails. */
@@ -434,6 +438,23 @@ void transform_zoom_ratio_about(Transform* t, int anchor_x, int anchor_y,
                                 long long num, long long den)
 {
     apply_zoom(t, num, den, anchor_x, anchor_y, 1);
+}
+
+/* Pointer held and moved `dy` device pixels: the zoom is multiplied by
+   1 - dy * middle-zoom-step, so a pointer that moved up (negative dy) zooms in
+   and one that moved down zooms out. Held about the caller's anchor, the point
+   the hold began at. */
+void transform_zoom_about_pointer_dy(Transform* t, int anchor_x, int anchor_y, int dy)
+{
+    app_assert(t != NULL);
+
+    long long n, d;
+    decimal_rational(config()->middle_zoom_step, &n, &d);
+
+    long long num = d - (long long)dy * n;   /* dy < 0 makes the factor > 1 */
+    if (num < 1) num = 1;                    /* a zoom is never zero */
+
+    apply_zoom(t, num, d, anchor_x, anchor_y, 1);
 }
 
 void transform_rect(const Transform* t, MediaRect* out)

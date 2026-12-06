@@ -166,6 +166,8 @@ test_ui_send_key_combo(win, 'W', KEY_MOD_CTRL);
 test_ui_mouse_click(win, x, y);                /* press + release */
 test_ui_mouse_double_click(win, x, y);
 test_ui_mouse_middle_click(win, x, y);
+test_ui_mouse_middle_down(win, x, y);           /* held until test_ui_mouse_middle_up() */
+test_ui_mouse_middle_up(win, x, y);
 test_ui_mouse_back_click(win, x, y);           /* WM_XBUTTON*, XBUTTON1 */
 test_ui_mouse_forward_click(win, x, y);        /* WM_XBUTTON*, XBUTTON2 */
 test_ui_mouse_drag(win, x0, y0, x1, y1);       /* press, move, release */
