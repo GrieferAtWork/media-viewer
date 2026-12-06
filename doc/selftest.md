@@ -215,7 +215,7 @@ Run the whole suite with `test.bat` (debug build: `test.bat --debug`).
 | T11.1 | a `.txt` media creates the pane: its handle exists, `WS_VISIBLE` is set, `textview_is_showing()` is true, `SCI_GETLINECOUNT` counts four lines for `notes.txt` (its `\r\n` is normalized), the number margin has a width, and the pane is not focused |
 | T11.2 | the pane's window rect is the client rect: its screen origin equals the client origin and its width and height equal the client's (the control bar is hidden for a text media) |
 | T11.3 | `text_lf.txt`, `text_crlf.txt` and `text_cr.txt` all read as `one\ntwo\nthree\n` |
-| T11.4 | the UTF-8, UTF-8-with-BOM, UTF-16 LE/BE and UTF-32 LE/BE fixtures decode to the same document; the CP1252 fixture (bytes `E9 93 94`) decodes to the UTF-8 bytes of "é" and the two curly quotes |
+| T11.4 | the UTF-8, UTF-8-with-BOM, UTF-16 LE/BE and UTF-32 LE/BE fixtures decode to the same document; the CP1252 fixture (bytes `E9 93 94 80 92`) decodes to the UTF-8 bytes of "é", the curly quotes, the euro sign and the right single quote |
 | T11.5 | with focus in the pane `VK_RIGHT` runs no command (the `CMD_NEXT` exec count does not move); after focus returns to the window the same key advances the view |
 | T11.6 | the pane shows for a text media, is hidden once an image is loaded, and shows again when the text media is loaded a second time; the pane window is not destroyed between items |
 | T11.7 | with `seed8.png`, `text_lf.txt`, `seed8.bmp` seeded as the view order, `VK_RIGHT` executes Next, the cursor lands on the text entry, the loader comes to rest, the pane is showing with four lines and never took focus |

@@ -46,7 +46,7 @@ byte is 0xFF: rounding and truncating always differ (T4.9).
 | `truncated.jpg` | `blocks32.jpg` cut 20 bytes past its start-of-scan marker | raw copy | T4.11 |
 | `header_only.jpg` | first 60 bytes of `blocks32.jpg`: no start-of-frame marker | raw copy | T4.11 |
 | `square.svg`, `notes.txt` | 12x9 svg / mixed line endings | text | T3.x |
-| `text_lf.txt`, `text_crlf.txt`, `text_cr.txt`, `text_utf8bom.txt`, `text_utf16le.txt`, `text_utf16be.txt`, `text_utf32le.txt`, `text_utf32be.txt`, `text_cp1252.txt`, `empty_text.txt` | `one\ntwo\nthree\n` in each encoding the pane reads; the CP1252 one carries é and curly quotes; the last is 0 bytes | `fixture_write_txt`, `fixture_write_txt_utf16`, `fixture_write_txt_utf32`, `fixture_write_txt_cp1252`, raw bytes | T11.3, T11.4, T11.7, T11.9 |
+| `text_lf.txt`, `text_crlf.txt`, `text_cr.txt`, `text_utf8bom.txt`, `text_utf16le.txt`, `text_utf16be.txt`, `text_utf32le.txt`, `text_utf32be.txt`, `text_cp1252.txt`, `empty_text.txt` | `one\ntwo\nthree\n` in each encoding the pane reads; the CP1252 one carries é, curly quotes, the euro sign and a right single quote; the last is 0 bytes | `fixture_write_txt`, `fixture_write_txt_utf16`, `fixture_write_txt_utf32`, `fixture_write_txt_cp1252`, raw bytes | T11.3, T11.4, T11.7, T11.9 |
 | `text_utf8_nul.txt`, `text_utf16le_nul.txt` | `a` NUL `b` LF - the same document in UTF-8 and in BOM-less UTF-16 LE | raw bytes, `fixture_write_txt_utf16` | T11.10 |
 | `clip.mp4/mkv/avi/flv`, `png_named_as_txt.txt` | header-only containers | raw bytes | T3.x |
 | `extension_only.mov` | 4 bytes, no container magic: the extension alone identifies it | raw bytes | T3.8 |

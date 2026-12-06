@@ -18,12 +18,11 @@
     through the window's message queue.
 
     | what is set                    | where it comes from                |
-    |--------------------------------|--------------------------------------|
+    |--------------------------------|------------------------------------|
     | font, size, text/pane colours  | config                             |
-    | word wrap, LF endings, tab     | fixed: a viewer shows, not edits   |
-    | read-only, caret line, number  | fixed: the documented text view    |
-    | margin                         | margin width grows with the line   |
-    |                                | count                              |
+    | every other appearance value   | literals in apply_style()          |
+    | number margin                  | measured from the widest line      |
+    |                                | number                             |
     -------------------------------------------------------------------------- */
 
 static HWND        g_edit      = NULL;
@@ -41,63 +40,71 @@ static sptr_t sci(unsigned int msg, uptr_t w, sptr_t l)
 
 /* ------------------------------------------------------- the document ------- */
 
-static int line_count_digits(int lines)
-{
-    int digits = 1;
-    while (lines >= 10) { lines /= 10; ++digits; }
-    return digits;
-}
-
-static unsigned char highlight_channel(unsigned char v)
-{
-    /* A caret-line colour that differs from the pane background whatever the
-       theme is: dark backgrounds get lighter, light ones darker. */
-    return v > 128 ? (unsigned char)(v - 24) : (unsigned char)(v + 24);
-}
+#define SC_RGB(r, g, b)     ((r) | ((g) << 8) | ((b) << 16))
+#define SC_RGBA(r, g, b, a) ((r) | ((g) << 8) | ((b) << 16) | ((a) << 24))
 
 static void apply_style(void)
 {
     const Config* c = config();
-    int font_px = dpi_scale(c->font_size, window_dpi());
 
-    COLORREF bg = RGB(c->display_bg[0], c->display_bg[1], c->display_bg[2]);
-    COLORREF fg = RGB(c->text_fg[0],    c->text_fg[1],    c->text_fg[2]);
-    COLORREF hl = RGB(highlight_channel(c->display_bg[0]),
-                      highlight_channel(c->display_bg[1]),
-                      highlight_channel(c->display_bg[2]));
+    int bg = SC_RGB(c->display_bg[0], c->display_bg[1], c->display_bg[2]);
+    int fg = SC_RGB(c->text_fg[0],    c->text_fg[1],    c->text_fg[2]);
 
     sci(SCI_SETCODEPAGE, SC_CP_UTF8, 0);
-    sci(SCI_SETREADONLY, 1, 0);
-
+    sci(SCI_SETREADONLY, 0, 0);
     sci(SCI_SETEOLMODE, SC_EOL_LF, 0);
-    sci(SCI_SETWRAPMODE, SC_WRAP_WORD, 0);
     sci(SCI_SETTABWIDTH, 4, 0);
+    sci(SCI_SETWRAPMODE, SC_WRAP_WORD, 0);
 
+    /* Configure regular text (style 0) */
     const char* font = (c->font_name && c->font_name[0]) ? c->font_name : "Consolas";
-    sci(SCI_STYLESETFONT, 0, (sptr_t)(intptr_t) font);
-    sci(SCI_STYLESETSIZE, 0, font_px);
-    sci(SCI_STYLESETFORE, 0, fg);
-    sci(SCI_STYLESETBACK, 0, bg);
-    sci(SCI_STYLESETBACK, STYLE_DEFAULT, bg);
+    sci(SCI_STYLESETFONT, STYLE_DEFAULT, (sptr_t)(intptr_t) font);
+    sci(SCI_STYLESETSIZEFRACTIONAL, STYLE_DEFAULT, c->font_size * 100); /* Scintilla already does DPI scaling for font sizes */
+    sci(SCI_STYLESETFORE, STYLE_DEFAULT, fg);
+    sci(SCI_STYLESETBACK, STYLE_DEFAULT, bg); // Background colour
+    sci(SCI_STYLECLEARALL, 0, 0); // Copy "STYLE_DEFAULT" into everything else
 
-    sci(SCI_SETSELBACK, 1, hl);
+    /* Selection colour */
+    sci(SCI_SETSELBACK, 1, SC_RGB(102, 153, 204));
 
+    /* Current line highlight, solid caret */
     sci(SCI_SETCARETLINEVISIBLE, 1, 0);
-    sci(SCI_SETCARETLINEVISIBLEALWAYS, 1, 0);
     sci(SCI_SETCARETSTYLE, CARETSTYLE_LINE, 0);
+    sci(SCI_SETELEMENTCOLOUR, SC_ELEMENT_CARET_LINE_BACK, SC_RGB(51, 51, 51));
+    sci(SCI_SETELEMENTCOLOUR, SC_ELEMENT_CARET, fg | (200 << 24));
+    sci(SCI_SETCARETPERIOD, 500, 0);
     sci(SCI_SETCARETWIDTH, 1, 0);
-    sci(SCI_SETCARETPERIOD, 0, 0);
-    sci(SCI_SETELEMENTCOLOUR, SC_ELEMENT_CARET_LINE_BACK, hl);
 
+    /* No padding margins. NOTE: Despite name, this has nothing to do with `SCI_SETMARGINS` */
     sci(SCI_SETMARGINLEFT, 0, 0);
     sci(SCI_SETMARGINRIGHT, 0, 0);
+
+    /* Line-number margin on the left */
+    sci(SCI_SETMARGINS, 2, 0); /* 2 margins: lno-column, pad-column */
     sci(SCI_SETMARGINTYPEN, 0, SC_MARGIN_NUMBER);
+    sci(SCI_STYLESETFORE, STYLE_LINENUMBER, SC_RGB(192, 192, 192));
+    sci(SCI_STYLESETBACK, STYLE_LINENUMBER, SC_RGB(51, 51, 51));
+    sci(SCI_SETMARGINWIDTHN, 1, 10); /* Width of pad-column */
+
+    /* Make whitespace visible */
+    sci(SCI_SETELEMENTCOLOUR, SC_ELEMENT_WHITE_SPACE, SC_RGB(255, 128, 128));
+    sci(SCI_SETVIEWWS, SCWS_VISIBLEALWAYS, 0);
+    sci(SCI_SETTABDRAWMODE, SCTD_LONGARROW, 0);
+    sci(SCI_SETWHITESPACESIZE, 1, 0);
 }
 
 static void set_number_margin(void)
 {
-    int font_px = dpi_scale(config()->font_size, window_dpi());
-    int width = line_count_digits((int)sci(SCI_GETLINECOUNT, 0, 0)) * (font_px * 3 / 5) + 6;
+    int lines = (int)sci(SCI_GETLINECOUNT, 0, 0);
+#if INT_MAX == 2147483647
+    char buf[sizeof("2147483647")];
+    sprintf(buf, "%d", lines);
+    int width = (int)sci(SCI_TEXTWIDTH, STYLE_LINENUMBER, (sptr_t)(intptr_t)buf);
+#else
+    char *buf = heap_format("%d", lines);
+    int width = buf ? (int)sci(SCI_TEXTWIDTH, STYLE_LINENUMBER, (sptr_t)(intptr_t)buf) : 16;
+    free(buf);
+#endif
     sci(SCI_SETMARGINWIDTHN, 0, width);
 }
 
@@ -108,7 +115,7 @@ static bool pane_create(void)
     if (g_edit && IsWindow(g_edit)) return true;
 
     if (!g_classes) {
-        if (!Scintilla_RegisterClasses(GetModuleHandle(NULL))) {
+        if (!Scintilla_RegisterClasses(GetModuleHandleW(NULL))) {
             util_set_error("Scintilla could not register its window classes");
             return false;
         }

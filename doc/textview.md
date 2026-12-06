@@ -10,7 +10,7 @@ place the pane beside an image without touching media or image state.
 
 ## Creating it
 
-`pane_create()` runs `Scintilla_RegisterClasses(GetModuleHandle(NULL))` once and
+`pane_create()` runs `Scintilla_RegisterClasses(GetModuleHandleW(NULL))` once and
 creates the child window with `WS_CHILD` only - the pane is never visible until
 a text media fills it, and never given focus. Its document is reached through
 `SCI_GETDIRECTFUNCTION` / `SCI_GETDIRECTPOINTER`; every call goes through the
@@ -40,15 +40,21 @@ and `media_apply_stage`/`loader_clear_stage` own and free it.
 
 ## Style
 
-| setting | source |
-|---|---|
-| font, size | `config()->font_name` (fallback "Consolas"), `font_size` scaled by `window_dpi()` |
-| text/pane colour | `text_fg`, `display_bg` (also `STYLE_DEFAULT`) |
-| caret line | `display_bg` shifted by 24 per channel in the opposite direction (`highlight_channel`) |
-| fixed | read-only, `SC_EOL_LF`, `SC_WRAP_WORD`, tab width 4, caret period 0, margins left/right 0, margin 0 = `SC_MARGIN_NUMBER` |
+`apply_style()` is the only place the pane's appearance is set, and it runs before
+every document insert.
 
-`set_number_margin()` sizes the number margin as
-`digits(line_count) * (font_px * 3 / 5) + 6`.
+| driven by config | font (`font_name`, fallback "Consolas"), size (`font_size`, points - Scintilla scales it for DPI itself), text and pane colours (`text_fg`, `display_bg`) |
+|---|---|
+| literals in `apply_style()` | selection, caret-line, line-number and whitespace colours, caret blink and width, tab width, visible whitespace, tab drawing, the pad margin |
+
+The base font, size and colours go to `STYLE_DEFAULT` and `SCI_STYLECLEARALL`
+copies them into every other style; the line-number style is set after that.
+Nothing else in the app reads these values - the pane's look is entirely this
+function.
+
+The pane's own behaviour: read-only document, `SC_EOL_LF`, word wrap, two margins
+(`0` = line numbers, `1` = pad column). `set_number_margin()` sizes margin 0 with
+`SCI_TEXTWIDTH` of the largest line number, so it grows with the line count.
 
 ## Layout and visibility
 

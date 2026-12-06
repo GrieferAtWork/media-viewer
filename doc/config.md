@@ -6,8 +6,11 @@ the value kind, where the value lives in `Config`, and its valid range. Defaults
 validate-and-store path, so a value cannot be valid in one place and invalid in
 another.
 
-No UI module hard-codes a colour, size or font — it reads `config()`. A setter
-takes effect on the next `ui_invalidate()`; the window is not recreated.
+Colours, sizes and fonts reach the UI through `config()`. Appearance values that
+have no key yet are literals in the module that uses them - the text pane's
+selection, caret, line-number and whitespace colours, for instance
+(`doc/textview.md`). A setter takes effect on the next `ui_invalidate()`; the
+window is not recreated.
 
 ## Locking
 
