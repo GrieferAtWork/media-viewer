@@ -4,8 +4,8 @@ rem build.bat - build the media viewer (MSVC x64, incremental)
 rem   build.bat              debug (default): out\media-viewer-d.exe, /MTd + _DEBUG
 rem   build.bat --clean      rebuild everything from scratch
 rem   build.bat --release    optimized: out\media-viewer-r.exe
-rem   build.bat --dist       release without the self-test suite: out\media-viewer.exe
-rem                          (/DWITHOUT_TESTS, src\app\tests\ not compiled). Built by
+rem   build.bat --dist       release without the self-test suite: out\dist\media-viewer.exe
+rem                          (+ its .pdb and the FFmpeg dlls it needs). Built by
 rem                          hand only - test.bat rejects --dist.
 rem ===========================================================================
 
@@ -29,15 +29,18 @@ if "%MODE%"=="dist" set NOTESTS=1
 set APPSRC=%ROOT%\src\app
 if "%MODE%"=="debug" (
     set OBJROOT=%ROOT%\build\app_d
+    set OUTDIR=%ROOT%\out
     set EXE=%ROOT%\out\media-viewer-d.exe
 ) else if "%MODE%"=="release" (
     set OBJROOT=%ROOT%\build\app_r
+    set OUTDIR=%ROOT%\out
     set EXE=%ROOT%\out\media-viewer-r.exe
 ) else (
+    rem --dist is a standalone drop-in folder: exe, pdb and the dlls it needs.
     set OBJROOT=%ROOT%\build\app_dist
-    set EXE=%ROOT%\out\media-viewer.exe
+    set OUTDIR=%ROOT%\out\dist
+    set EXE=%ROOT%\out\dist\media-viewer.exe
 )
-set OUTDIR=%ROOT%\out
 set PNGLIB=%ROOT%\src\external\libpng\lib
 set JPEGLIB=%ROOT%\src\external\libjpeg-turbo\lib
 set FF=%ROOT%\src\external\FFmpeg
@@ -236,13 +239,22 @@ if errorlevel 1 (
 )
 
 rem ---------------------------------------------------------------------------
-rem runtime DLLs: the app LoadLibrary()s them lazily, ffmpeg.exe (which the
-rem self-test suite uses to generate its video fixtures) needs them all.
+rem runtime DLLs: the app LoadLibrary()s them lazily, from the executable's own
+rem directory. A dist build ships only the five modules ffmpeg_require() loads
+rem (src\app\ffmpeg.c); the others - avfilter, avdevice - are needed by
+rem ffmpeg.exe, which only the self-test suite runs, so it is not part of a
+rem dist build.
 rem ---------------------------------------------------------------------------
-for /f "delims=" %%F in ('dir /b "%FF%\bin\*.dll" 2^>nul') do (
-    copy /y "%FF%\bin\%%F" "%OUTDIR%\%%F" >nul
+if %NOTESTS% equ 1 (
+    for %%F in (avutil-61.dll swresample-7.dll swscale-10.dll avcodec-63.dll avformat-63.dll) do (
+        copy /y "%FF%\bin\%%F" "%OUTDIR%\%%F" >nul
+    )
+) else (
+    for /f "delims=" %%F in ('dir /b "%FF%\bin\*.dll" 2^>nul') do (
+        copy /y "%FF%\bin\%%F" "%OUTDIR%\%%F" >nul
+    )
+    if exist "%FF%\bin\ffmpeg.exe" copy /y "%FF%\bin\ffmpeg.exe" "%OUTDIR%\ffmpeg.exe" >nul
 )
-if exist "%FF%\bin\ffmpeg.exe" copy /y "%FF%\bin\ffmpeg.exe" "%OUTDIR%\ffmpeg.exe" >nul
 
 echo [ok] built !EXE!
 exit /b 0
