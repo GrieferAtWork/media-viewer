@@ -30,6 +30,7 @@ typedef struct Axis {
     int       last;     /* one past the last                             */
     bool      linear;   /* true: the axis grew and interpolates          */
     int       len;      /* destination length this axis is built for     */
+    long long sum;      /* total weight of one destination cell          */
     long long frac;     /* weight of first+1                            */
     long long lo, hi;   /* the span, in units of 1/len                  */
 } Axis;
@@ -46,6 +47,7 @@ static void axis_of(int d, int S, int D, ScaleKernel kernel, Axis* a)
         a->first  = s0;
         a->last   = s0 + 2;
         a->linear = true;
+        a->sum    = D;
         a->frac   = n % D;
         a->lo     = (long long)s0 * D;
         a->hi     = (long long)(s0 + 2) * D;
@@ -61,6 +63,7 @@ static void axis_of(int d, int S, int D, ScaleKernel kernel, Axis* a)
     a->first  = first;
     a->last   = last;
     a->linear = false;
+    a->sum    = S;
     a->frac   = 0;
     a->lo     = (long long)d * S;
     a->hi     = (long long)(d + 1) * S;
@@ -425,6 +428,160 @@ static inline void write_pixels_bgra(unsigned char* dst, int count,
         memcpy(dst + i, &px, 4);
 }
 
+/* --------------------------------------------------------------------------
+   A destination row of a linear or area resample.
+
+   The contributing source rows are folded into one scratch row, so every
+   destination pixel of the row weights each source pixel once. The row's
+   divisor is the same for every destination pixel, so rounding uses its
+   reciprocal instead of a division.
+   -------------------------------------------------------------------------- */
+
+/* n / d for a fixed divisor d whose reciprocal is m = 2^54/d. m is rounded
+   down, so the quotient can fall short by one; m == 0 marks a divisor too
+   large for the reciprocal to stay exact. n already carries half the divisor,
+   which is what makes the quotient the rounded average. */
+static inline int div_fixed(long long n, long long d, long long m)
+{
+    if (!m) return (int)(n / d);
+    long long q = (n * m) >> 54;
+    if ((q + 1) * d <= n) ++q;
+    return (int)q;
+}
+
+static void composite_row_average(const Image* src, int dw, ScaleKernel kernel,
+                                 unsigned char* out, int x0, int x1,
+                                 int origin_x, const Axis* ay)
+{
+    int sw = src->w, sh = src->h;
+    const unsigned char* px = src->bgra;
+    bool opaque = !src->has_alpha;
+    /* Only a growing axis under KERNEL_LINEAR interpolates between two
+       columns; every other axis averages the columns it overlaps. */
+    bool interp = kernel == KERNEL_LINEAR && dw > sw;
+    int dx0 = x0 - origin_x, dx1 = x1 - 1 - origin_x;
+    if (dx0 < 0) { out += (size_t)(-dx0) * 4; dx0 = 0; }   /* columns before the media */
+    if (dx1 >= dw) dx1 = dw - 1;                            /* columns past its right edge */
+    int count = dx1 - dx0 + 1;
+    if (count <= 0) return;
+
+    /* Source columns this stretch of the destination row reads. */
+    int c0 = (int)((long long)dx0 * sw / dw);
+    int c1 = interp ? (int)((long long)dx1 * sw / dw) + 1
+                    : (int)(((long long)(dx1 + 1) * sw + dw - 1) / dw) - 1;
+    if (c1 > sw - 1) c1 = sw - 1;
+    if (c1 < c0) c1 = c0;
+    int span = c1 - c0 + 1;
+
+    /* cell[c][k] is the source column c folded over the contributing rows;
+       after it, delta[c][k] is the step from column c to column c + 1. */
+    long long* cell = heap_alloc_zero((size_t)span * 8 * sizeof(long long));
+    if (!cell) return;
+    long long* delta = cell + (size_t)span * 4;
+
+    if (ay->linear) {
+        const unsigned char* r0 = px + (size_t)clamp_index(ay->first, sh) * (size_t)sw * 4;
+        const unsigned char* r1 = px + (size_t)clamp_index(ay->first + 1, sh) * (size_t)sw * 4;
+        long long w0 = ay->len - ay->frac, w1 = ay->frac;
+
+        for (int c = 0; c < span; ++c) {
+            const unsigned char* p0 = r0 + (size_t)(c0 + c) * 4;
+            const unsigned char* p1 = r1 + (size_t)(c0 + c) * 4;
+            long long* v = cell + (size_t)c * 4;
+            v[0] = w0 * p0[0] + w1 * p1[0];
+            v[1] = w0 * p0[1] + w1 * p1[1];
+            v[2] = w0 * p0[2] + w1 * p1[2];
+            v[3] = w0 * p0[3] + w1 * p1[3];
+        }
+    } else {
+        for (int sy = ay->first; sy < ay->last; ++sy) {
+            long long wy = axis_weight(ay, sy);
+            if (wy <= 0) continue;
+            const unsigned char* row = px + (size_t)clamp_index(sy, sh) * (size_t)sw * 4;
+            for (int c = 0; c < span; ++c) {
+                const unsigned char* p = row + (size_t)(c0 + c) * 4;
+                long long* v = cell + (size_t)c * 4;
+                v[0] += wy * p[0];
+                v[1] += wy * p[1];
+                v[2] += wy * p[2];
+                v[3] += wy * p[3];
+            }
+        }
+    }
+
+    long long tot = (long long)(interp ? dw : sw) * ay->sum;
+    long long recip = tot < (1LL << 46) ? (1LL << 54) / tot : 0;
+    long long half = tot / 2;
+    int i = 0;
+
+    if (interp) {
+        for (int c = 0; c + 1 < span; ++c) {
+            const long long* v = cell + (size_t)c * 4;
+            const long long* n = cell + (size_t)(c + 1) * 4;
+            delta[(size_t)c * 4 + 0] = n[0] - v[0];
+            delta[(size_t)c * 4 + 1] = n[1] - v[1];
+            delta[(size_t)c * 4 + 2] = n[2] - v[2];
+            delta[(size_t)c * 4 + 3] = n[3] - v[3];
+        }
+
+        /* The column pair and its interpolation weight walk forward without
+           a division: the pair advances whenever the accumulator wraps. */
+        long long first = (long long)dx0 * sw;
+        int s  = (int)(first / dw);
+        long long frac = first % dw;
+
+        for (i = 0; i < count; ++i) {
+            const long long* v = cell + (size_t)(s - c0) * 4;
+            const long long* d = delta + (size_t)(s - c0) * 4;
+            unsigned char* o = out + (size_t)i * 4;
+
+            o[0] = (unsigned char)div_fixed(dw * v[0] + frac * d[0] + half, tot, recip);
+            o[1] = (unsigned char)div_fixed(dw * v[1] + frac * d[1] + half, tot, recip);
+            o[2] = (unsigned char)div_fixed(dw * v[2] + frac * d[2] + half, tot, recip);
+            o[3] = opaque ? 255
+                          : (unsigned char)div_fixed(dw * v[3] + frac * d[3] + half, tot, recip);
+
+            frac += sw;
+            if (frac >= dw) { frac -= dw; ++s; }
+        }
+    } else {
+        /* The columns shrink: each destination pixel averages the source
+           columns its span overlaps. */
+        long long lo = (long long)dx0 * sw;
+        long long hi = lo + sw;
+        int f = (int)(lo / dw);
+        int l = (int)((hi + dw - 1) / dw) - 1;
+
+        for (i = 0; i < count; ++i) {
+            long long num[4] = { 0, 0, 0, 0 };
+
+            for (int c = f; c <= l; ++c) {
+                long long ps = (long long)c * dw;
+                long long w = (hi < ps + dw ? hi : ps + dw) - (lo > ps ? lo : ps);
+                if (w <= 0) continue;
+                const long long* v = cell + (size_t)(c - c0) * 4;
+                num[0] += w * v[0];
+                num[1] += w * v[1];
+                num[2] += w * v[2];
+                num[3] += w * v[3];
+            }
+
+            unsigned char* o = out + (size_t)i * 4;
+            o[0] = (unsigned char)div_fixed(num[0] + half, tot, recip);
+            o[1] = (unsigned char)div_fixed(num[1] + half, tot, recip);
+            o[2] = (unsigned char)div_fixed(num[2] + half, tot, recip);
+            o[3] = opaque ? 255 : (unsigned char)div_fixed(num[3] + half, tot, recip);
+
+            lo += sw;
+            hi += sw;
+            while ((long long)(f + 1) * dw <= lo) ++f;
+            while ((long long)(l + 1) * dw < hi) ++l;
+        }
+    }
+
+    free(cell);
+}
+
 void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
                          unsigned char* dst, int dst_w,
                          int origin_x, int origin_y,
@@ -504,21 +661,9 @@ void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
         return;
     }
 
-    unsigned char* row = heap_alloc((size_t)(x1 - x0) * 4);
-    if (!row) return;
-
-    for (int i = 0; i < x1 - x0; ++i) {
-        int r, g, b, a;
-        sample_column(src->bgra, sw, src->h, dw, x0 + i - origin_x, kernel,
-                      &ay, &r, &g, &b, &a);
-        row[i * 4]     = (unsigned char)b;   /* BGRA */
-        row[i * 4 + 1] = (unsigned char)g;
-        row[i * 4 + 2] = (unsigned char)r;
-        row[i * 4 + 3] = (unsigned char)a;
-    }
-
-    blend_span(out, row, x1 - x0, x0, y, bg);
-    free(row);
+    composite_row_average(src, dw, kernel, out, x0, x1, origin_x, &ay);
+    if (!src->has_alpha) return;
+    blend_span(out, out, x1 - x0, x0, y, bg);
 }
 
 void scale_composite(const Image* src, int dw, int dh, ScaleKernel kernel,

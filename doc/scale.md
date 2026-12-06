@@ -48,8 +48,19 @@ Media and background meet in that single write - nothing is painted first.
   indices. Four consecutive columns that take four different source pixels are
   copied as one SSE2 vector; a run of one or two pixels is written with a
   broadcast store (`write_pixels_bgra`).
-- Exact samples are staged into a row buffer, then `blend_span()` writes the whole
-  row once.
+- A linear or area row is sampled **separately on each axis**. The contributing
+  source rows are folded once into a scratch row of 64-bit column sums
+  (`cell[c][k]`), so each destination pixel weights its source columns only once.
+  A growing axis under `KERNEL_LINEAR` walks its column pair and interpolation
+  fraction with an accumulator and keeps the step between neighbouring columns in
+  the same block (`delta[c][k]`); any averaging axis walks the overlap window
+  `[lo,hi)` of the destination span and advances its first/last contributing
+  column as the window slides. Neither needs a division.
+- Every destination pixel of a row divides by the same total weight - the two
+  axis sums multiplied. `div_fixed(n, d, m)` gets that quotient from the fixed
+  reciprocal `m = 2^54/d` as `(n * m) >> 54`, corrected by one step; `m == 0`
+  (a divisor above 1<<46) falls back to plain division. `n` carries half the
+  divisor, so the quotient is the rounded average.
 - Opaque media is a copy. Pixels with alpha are blended against the media
   background: `(c * a + back * (255 - a) + 127) / 255`. A row whose vectors are all
   opaque skips the blend entirely.
@@ -114,6 +125,8 @@ T6.35 a composited row equals the blend formula applied pixel by pixel, opaque a
 alpha, nearest and area, over a checkerboard · T6.36 a small pan paints only the
 strips the previous view never covered and produces the same picture as a full
 recomposite · T6.37 a pan past the world margin recomposites · T6.38 a panned
-alpha media over a checkerboard still tiles from the client origin.
+alpha media over a checkerboard still tiles from the client origin · T6.39 a
+composited row over growing, shrinking and unchanged axes matches the linear and
+area kernels pixel for pixel.
 At the zoom rail a destination cell has the largest weights the model allows, and
 `T6.16` checks its exact average is still computed there.

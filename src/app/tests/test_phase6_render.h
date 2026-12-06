@@ -3,8 +3,9 @@
 
 #include "test_core.h"
 
-/* Compositing tests of phase 6 (T6.20-T6.22, T6.24): the nearest-first paint,
-   the row-by-row refinement and the cell cache a pan reuses. */
+/* Compositing tests of phase 6 (T6.8-T6.11, T6.35-T6.39): the resampling
+   kernels, the single-pass blend of media and background, and the scene a pan
+   reuses. */
 extern const Test phase6_render_tests[];
 
 #endif
