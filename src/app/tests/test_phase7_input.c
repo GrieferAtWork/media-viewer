@@ -217,9 +217,8 @@ static void t7_18_narrow_window(Window* win)
 static void t7_19_seek_and_volume(Window* win)
 {
     p7_bar_always();
-    Frame* f = test_scene(win, "anim4.gif", 800, 300);
+    Frame* f = test_scene(win, "video_av.mkv", 800, 300);
 
-    test_ui_bar_media_has_audio(window_bar(win), true);
     ui_bar_set_seek_range(window_bar(win), 0, 100);
     ui_bar_set_seek(window_bar(win), 40);
     ui_bar_set_volume(window_bar(win), 75);

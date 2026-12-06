@@ -23,7 +23,7 @@ Values below 16 are pushed up, so no fixture is near-black.
 
 | name | shape | writer | used by |
 |---|---|---|---|
-| `seed8.png/bmp/jpg/ppm/pgm/tga` | 8x8, seed 1 | stb writers (`stb_image_write.h`) | T3.x, T4.1, T4.4, T4.5, T4.6, T4.16-T4.18, T4.20 |
+| `seed8.png/bmp/jpg/ppm/pgm/tga` | 8x8, seed 1 | stb writers (`stb_image_write.h`) | T3.x, T4.1, T4.4, T4.5, T4.6, T4.16-T4.18, T4.20, T13.16 |
 | `seed64.png` | 64x64, seed 7 | libpng | T4.3, source of `truncated.png` |
 | `blocks32.jpg` | 32x32 of flat 8x8 blocks, seed 2, quality 100 | stb JPEG writer | T4.2, T4.16, T4.17, source of `truncated.jpg` and `header_only.jpg` |
 | `gray_blocks32.jpg` | 32x32 of flat 8x8 blocks, one gray sample per pixel, seed 2, quality 100 | libjpeg writer (`JCS_GRAYSCALE`) | T4.25 |
@@ -69,7 +69,7 @@ gives the expected colour.
 
 | name | shape | writer | used by |
 |---|---|---|---|
-| `anim4.gif` | 8x8, four flat frames (indices 17/33/51/67), 100/200/300/400 ms, loops forever | gifcap | T8.20, T8.21, T8.22, T8.23 |
+| `anim4.gif` | 8x8, four flat frames (indices 17/33/51/67), 100/200/300/400 ms, loops forever | gifcap | T8.20, T8.21, T8.22, T8.23, T13.16 |
 | `slow75.gif` | 8x8, 75 flat frames (index `17 + f`), one second each, loops forever | gifcap | T12.11 |
 | `anim_once.gif` | 8x8, two frames, no Netscape extension | gifcap | T8.20 |
 | `delta.gif` | 16x16, frame 1 redraws only its left half | gifcap | T8.25 |
@@ -189,7 +189,7 @@ subsampled chroma neutral, so a band decodes to exactly that value.
 
 | name | shape | used by |
 |---|---|---|
-| `video10.mkv`, `video_av.mkv` | 32x24, ten frames at 10 fps, 1 s of 48000 Hz stereo audio | T13.1-T13.4, T13.10, T13.15 |
+| `video10.mkv`, `video_av.mkv` | 32x24, ten frames at 10 fps, 1 s of 48000 Hz stereo audio | T7.11, T7.14, T7.19, T7.27, T7.53, T13.1-T13.4, T13.10, T13.15, T13.16 |
 | `video_noaudio.mkv` | the same picture, no audio stream | T13.5, T13.8, T13.9, T13.10 |
 | `video_long.mkv` | 64x48, 600 frames at 10 fps with audio | T13.6 |
 | `video_100s.mkv` | 32x24, 1000 frames at 10 fps, no audio: a seek bar range past 65535 | T13.14 |

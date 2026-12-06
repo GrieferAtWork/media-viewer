@@ -634,15 +634,19 @@ static void t7_14_media_specific_controls(Window* win)
     expect(test_ui_bar_control_shown(window_bar(win), SLOT_SEEK), "animated media has no seek bar");
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_VOLUME), "animation without audio shows a volume control");
 
-    test_ui_bar_media_has_audio(window_bar(win), true);
+    /* A video with a sound track brings the volume control in. */
+    char* movie = fixture_path("video_av.mkv");
+    expect(test_render_load(window_render(win), movie), "video_av.mkv could not be loaded: %s", media_error_text(render_media(window_render(win))));
+    free(movie);
     ui_invalidate(window_render(win));
-    expect(test_ui_bar_control_shown(window_bar(win), SLOT_VOLUME), "media with audio has no volume control");
+    expect(test_ui_bar_control_shown(window_bar(win), SLOT_PLAYPAUSE), "a video has no play/pause button");
+    expect(test_ui_bar_control_shown(window_bar(win), SLOT_SEEK), "a video has no seek bar");
+    expect(test_ui_bar_control_shown(window_bar(win), SLOT_VOLUME), "a video with audio has no volume control");
 
     /* A still image takes the animation controls away again. */
     char* still = fixture_path("seed8.png");
     expect(test_render_load(window_render(win), still), "seed8.png could not be loaded: %s", media_error_text(render_media(window_render(win))));
     free(still);
-    test_ui_bar_media_has_audio(window_bar(win), false);
     ui_invalidate(window_render(win));
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_SEEK), "the seek bar stayed after the media stopped being animated");
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_VOLUME), "the volume control stayed after the audio went away");

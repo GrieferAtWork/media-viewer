@@ -113,12 +113,14 @@ bool ui_bar_is_visible(UIBar* bar)
     return bar->_master_visible && config_allows_bar(bar);
 }
 
-bool ui_bar_has_audio(UIBar* bar) { return bar->_media_has_audio; }
-
-void ui_bar_media_has_audio(UIBar* bar, bool has_audio)
+/* The media on screen has a volume to set when it is a video with a sound
+   stream: the control follows the item, not whatever played before it. */
+bool ui_bar_has_audio(UIBar* bar)
 {
     app_assert(bar != NULL);
-    bar->_media_has_audio = has_audio;
+
+    Video* video = bar_video(bar);
+    return video != NULL && video_has_audio(video);
 }
 
 /* A new item starts its seek bar at the first frame. */
@@ -291,7 +293,7 @@ static bool slot_wants(UIBar* bar, BarSlot slot)
             /* Zooming a wall of text is meaningless: no zoom controls for it. */
             return item && media_kind(item) != KIND_TEXT;
         case SLOT_VOLUME:
-            return bar->_media_has_audio;
+            return ui_bar_has_audio(bar);
         default:
             return false;
     }
@@ -922,8 +924,6 @@ void ui_bar_fini(UIBar* bar)
 }
 
 #ifndef WITHOUT_TESTS
-void test_ui_bar_media_has_audio(UIBar* bar, bool audio) { bar->_media_has_audio = audio; }
-
 int test_ui_bar_seek_position(UIBar* bar) { return bar->_controls[SLOT_SEEK]._pos; }
 
 bool test_ui_bar_volume_muted(UIBar* bar)  { return bar->_volume_muted; }

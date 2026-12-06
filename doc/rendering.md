@@ -190,7 +190,9 @@ Visibility = master switch **and** config rule **and** media kind:
 Which controls the band contains is decided per composite: Prev/Next/Fullscreen always;
 Play/Pause only for media that can actually play (`ui_bar_playable()` = animated media
 whose current frame has a finite delay); Seek for any animated media; the three zoom
-controls for anything not pure text; Volume only for media with audio.
+controls for anything not pure text; Volume only when the item on screen is a video with
+a sound stream — `ui_bar_has_audio()` asks that item's decoder, so the control follows
+the media rather than outliving it.
 
 Prev/Next are enabled only when a view-order neighbour exists (`vo_has_prev()` /
 `vo_has_next()`, honouring `loop-vieworder`); zoom controls only when the item on screen

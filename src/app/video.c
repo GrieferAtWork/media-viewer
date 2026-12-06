@@ -240,7 +240,6 @@ bool video_harvest(Video* video)   // [lock]
         if (bar) {
             ui_bar_set_seek_range(bar, 0, v->_duration_ms);
             ui_bar_set_seek(bar, (int)v->_play_ms);
-            ui_bar_media_has_audio(bar, v->_has_audio);
         }
     }
 

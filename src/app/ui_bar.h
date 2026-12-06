@@ -61,7 +61,6 @@ typedef struct UIBar {
     WNDPROC   _stock_button_proc;        /* [0..1] the window proc the bar's buttons subclass */
     WNDPROC   _stock_slider_proc;        /* [0..1] the window proc the bar's track bars subclass */
     bool      _master_visible;         /* the switch fullscreen flips; the config rule is separate */
-    bool      _media_has_audio;        /* the media on screen carries an audio track */
     bool      _volume_muted;           /* mute override over the volume level */
     bool      _seek_dragging;          /* a seek thumb drag is in progress */
     bool      _seek_drag_playing;      /* [valid_if(_seek_dragging)] the play state the drag paused */
@@ -91,8 +90,7 @@ int ui_bar_composite_band(UIBar* bar, int client_w, int client_h);
 
 void ui_bar_repaint(UIBar* bar);               /* force controls to redraw           */
 
-bool  ui_bar_has_audio(UIBar* bar);          /* true when the media carries an audio track */
-void  ui_bar_media_has_audio(UIBar* bar, bool has_audio);  /* the media on screen: audio or not */
+bool  ui_bar_has_audio(UIBar* bar);          /* true when the media on screen plays sound */
 
 /* A new media item: the seek thumb starts at the first frame. */
 void  ui_bar_restart_play_state(UIBar* bar);
@@ -129,9 +127,6 @@ void  ui_bar_draw_item(UIBar* bar, const DRAWITEMSTRUCT* dis);
 
 
 #ifndef WITHOUT_TESTS
-/* Media state the bar cannot derive from the media model on its own. */
-void  test_ui_bar_media_has_audio(UIBar* bar, bool has_audio);
-
 int  test_ui_bar_seek_position(UIBar* bar);
 
 /* Mute is an override over the level, not a level of its own. */

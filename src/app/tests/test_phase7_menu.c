@@ -57,7 +57,6 @@ static void t7_11_menu_items(Window* win)
 
     Frame* still = test_scene(win, "seed8.png", 400, 300);
     test_frame_free(still);
-    test_ui_bar_media_has_audio(window_bar(win), false);
     int items = test_ui_menu_item_count(window_menu(win));
     expect(items == always_n,
            "a still image without audio has %d menu entries, expected %d",
@@ -75,19 +74,18 @@ static void t7_11_menu_items(Window* win)
     expect(p7_menu_index_of(win, CMD_RENAME_CANCEL)  < 0,
            "the rename popup's buttons are on the context menu");
 
-    /* Animated media with an audio track: play/pause, the frame steps and the
-       three volume entries. */
-    Frame* animated = test_scene(win, "anim4.gif", 400, 300);
-    test_frame_free(animated);
-    test_ui_bar_media_has_audio(window_bar(win), true);
+    /* A video with a sound track: play/pause, the frame steps and the three
+       volume entries. */
+    Frame* movie = test_scene(win, "video_av.mkv", 400, 300);
+    test_frame_free(movie);
     items = test_ui_menu_item_count(window_menu(win));
     expect(items == always_n + gated_n,
            "with animation and audio the menu has %d entries, expected %d",
            items, always_n + gated_n);
 
-    expect(p7_menu_index_of(win, CMD_PLAY_PAUSE)    >= 0, "animated media has no Play/pause entry");
-    expect(p7_menu_index_of(win, CMD_PREV_FRAME)    >= 0, "animated media has no Previous frame entry");
-    expect(p7_menu_index_of(win, CMD_NEXT_FRAME)    >= 0, "animated media has no Next frame entry");
+    expect(p7_menu_index_of(win, CMD_PLAY_PAUSE)    >= 0, "a playing video has no Play/pause entry");
+    expect(p7_menu_index_of(win, CMD_PREV_FRAME)    >= 0, "a video has no Previous frame entry");
+    expect(p7_menu_index_of(win, CMD_NEXT_FRAME)    >= 0, "a video has no Next frame entry");
     expect(p7_menu_index_of(win, CMD_VOLUME_UP)     >= 0, "media with audio has no Volume up entry");
     expect(p7_menu_index_of(win, CMD_VOLUME_DOWN)   >= 0, "media with audio has no Volume down entry");
     expect(p7_menu_index_of(win, CMD_VOLUME_MUTE)   >= 0, "media with audio has no mute entry");
@@ -120,7 +118,6 @@ static void t7_11_menu_items(Window* win)
         expect(p7_menu_index_of(win, cmd) == i, "command %d is on the menu twice", cmd);
     }
 
-    test_ui_bar_media_has_audio(window_bar(win), false);
     test_close_scene(win, NULL);
 }
 
@@ -131,9 +128,8 @@ static void t7_11_menu_items(Window* win)
 static void t7_27_menu_volume_actions(Window* win)
 {
     p7_bar_always();
-    Frame* f = test_scene(win, "seed8.png", 800, 300);
+    Frame* f = test_scene(win, "video_av.mkv", 800, 300);
 
-    test_ui_bar_media_has_audio(window_bar(win), true);
     ui_invalidate(window_render(win));
 
     int up   = p7_menu_index_of(win, CMD_VOLUME_UP);
@@ -498,8 +494,7 @@ static void t7_52_menu_copy_filename(Window* win)
 static void t7_53_mute_is_a_soft_override(Window* win)
 {
     p7_bar_always();
-    Frame* f = test_scene(win, "seed8.png", 800, 300);
-    test_ui_bar_media_has_audio(window_bar(win), true);
+    Frame* f = test_scene(win, "video_av.mkv", 800, 300);
     ui_invalidate(window_render(win));
 
     ui_bar_set_volume(window_bar(win), 60);

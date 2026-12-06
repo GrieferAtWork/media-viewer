@@ -774,6 +774,50 @@ static void t13_15_frame_step(Window* win)
     expect_flat_frame(win, 0, "the first frame");
 }
 
+/* ------------- T13.16 the volume control belongs to the media on screen ------ */
+
+/* Put a fixture on screen and repaint: the bar's controls reflect it. */
+static void show_media(Window* win, const char* fixture)
+{
+    char* path = fixture_path(fixture);
+    bool ok = test_render_load(window_render(win), path);
+    free(path);
+    expect(ok, "%s could not be loaded: %s", fixture,
+           media_error_text(render_media(window_render(win))));
+
+    /* Wide enough for the whole control band, so nothing is dropped for space. */
+    window_set_size(win, 900, 400);
+    render_poll(window_render(win));
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
+}
+
+/* The audio of a video does not outlive it: replacing the item takes the volume
+   control with it, and a later item with sound brings it back. */
+static void t13_16_volume_follows_the_media(Window* win)
+{
+    config_set("control-bar-visibility", "always");
+
+    show_media(win, "video_av.mkv");
+    expect(ui_bar_has_audio(window_bar(win)), "the bar does not know the video has audio");
+    expect(test_ui_bar_control_shown(window_bar(win), SLOT_VOLUME), "the volume control is missing");
+
+    show_media(win, "seed8.png");
+    expect(!ui_bar_has_audio(window_bar(win)), "a still image keeps the audio of the video it replaced");
+    expect(!test_ui_bar_control_shown(window_bar(win), SLOT_VOLUME),
+           "the volume control stayed after the video left the screen");
+
+    show_media(win, "anim4.gif");
+    expect(!ui_bar_has_audio(window_bar(win)), "an animation keeps the audio of the video it replaced");
+    expect(!test_ui_bar_control_shown(window_bar(win), SLOT_VOLUME),
+           "the volume control stayed for the animation");
+
+    show_media(win, "video_av.mkv");
+    expect(ui_bar_has_audio(window_bar(win)), "the sound of the returned video is unknown");
+    expect(test_ui_bar_control_shown(window_bar(win), SLOT_VOLUME),
+           "the volume control did not come back with the audio");
+}
+
 const Test phase13_video_tests[] = {    INTEGRATION_TEST("T13.1",  "FFmpeg is bound on the first video only",     t13_1_lazy_dll),
     INTEGRATION_TEST("T13.2",  "decoded frames carry the fixture's colours",  t13_2_frame_pixels),
     INTEGRATION_TEST("T13.3",  "seeking selects the expected frame",          t13_3_seek_accuracy),
@@ -789,5 +833,6 @@ const Test phase13_video_tests[] = {    INTEGRATION_TEST("T13.1",  "FFmpeg is bo
     INTEGRATION_TEST("T13.13", "a frame composite paints nothing beside the media rect", t13_13_a_frame_leaves_the_backdrop),
     INTEGRATION_TEST("T13.14", "a seek bar past the 16-bit thumb field keeps its position", t13_14_seek_bar_beyond_16_bits),
     INTEGRATION_TEST("T13.15", "the frame step keys move a video one frame at a time", t13_15_frame_step),
+    INTEGRATION_TEST("T13.16", "the volume control belongs to the media on screen",    t13_16_volume_follows_the_media),
     TEST_TABLE_END
 };
