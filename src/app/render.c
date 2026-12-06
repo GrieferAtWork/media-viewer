@@ -52,6 +52,18 @@ static void note_status_text(Render* r)
 
 Media* render_media(Render* r) { return split_shown_a(&r->_pipeline); }
 
+/* The item the UI thread's frame boundary advances: the unit's own side while its
+   playback runs, the backdrop painting its pane when it does not. A video whose
+   first frame has not arrived plays behind the media it replaced, so its frames
+   still come off the decoder at the boundary. */
+Media* render_paced_media(Render* r)
+{
+    app_assert(r != NULL);
+    Media* own = split_side_a(&r->_pipeline);
+    if (own && media_playing(own)) return own;
+    return render_media(r);
+}
+
 MediaSplit* render_split(Render* r) { return &r->_pipeline; }
 
 /* The text pane currently on screen. */

@@ -3,11 +3,13 @@
 
 #include "test_core.h"
 #include "fixtures.h"
+#include "fixtures_video.h"
 #include "test_phase11.h"
 
 #include "../window.h"
 #include "../render.h"
 #include "../media.h"
+#include "../video.h"
 #include "../config.h"
 #include "../vieworder.h"
 #include "../loaderthread.h"
@@ -274,9 +276,76 @@ static void t11_35_a_unit_without_side_b_has_no_text_pane(Window* win)
     free(fast_media); free(fast_text); free(slow_media);
 }
 
+/* -------------------------------------------------------------- T11.36 */
+
+/* A media side that is a video with no cached picture: the pane still paints the
+   media the cursor left behind, yet the frame boundary belongs to the video. Its
+   clock runs behind the backdrop, the frames come off the decoder, and the first
+   one takes the pane. */
+static void t11_36_a_decoding_video_is_paced_by_its_own_clock(Window* win)
+{
+    Render* r = window_render(win);
+    config_set("video-decode-ahead", "60000");   /* the whole fixture decodes at once */
+
+    char* held_path = fixture_path("pair.png");
+    char* video     = fixture_path("video_av.mkv");
+    const char* order[2] = { held_path, video };
+
+    window_set_size(win, 400, 300);
+    vo_seed(window_view_order(win), order, 2, held_path);
+    expect(test_render_load(r, held_path), "the first media never came up");
+    ui_invalidate(r);
+
+    Media* held = render_media(r);
+    expect(held != NULL && media_has_pixels(held), "the picture is not on screen");
+
+    render_show(r, video);
+    Media* item = split_side_a(render_split(r));
+    expect(item != NULL, "the video produced no item: %s", util_last_error());
+    if (!item) { free(held_path); free(video); return; }
+
+    expect(test_loader_wait_terminal(media_loader(item), 8000),
+           "the video decode never came to rest: %s", media_error_text(item));
+    Video* movie = media_video(item);
+    expect(movie != NULL, "the video item carries no decoder: %s", media_error_text(item));
+    if (!movie) { free(held_path); free(video); return; }
+
+    /* Nothing of the video has reached the screen: the pane keeps the picture. */
+    expect(!media_item_present(item), "a video with no picture and no frame counts as shown");
+    expect(render_media(r) == held, "the pane dropped the picture the video replaced");
+
+    /* The timing belongs to the video, not to the backdrop holding the pane. */
+    expect(media_playing(item), "autoplay did not start the video behind the backdrop");
+    expect(render_paced_media(r) == item, "the frame boundary paced the backdrop, not the video");
+    expect(!media_playing(held), "the backdrop was paced while the video waited");
+
+    /* One boundary: the hold is armed, the frame the position reached takes the pane. */
+    media_tick(item, 100);
+    expect(test_video_wait_lookahead(movie, 900), "the decoder fell behind at position %d ms",
+           video_position_ms(movie));
+    render_poll(r);
+    ui_invalidate(r);
+    expect(render_paced_media(r) == item, "the video on screen is not the paced item");
+    expect(render_media(r) == item, "the pane still shows the picture the video replaced");
+
+    int x0, y0, x1, y1;
+    test_media_display_rect(item, &x0, &y0, &x1, &y1);
+    expect(x1 > x0 && y1 > y0, "the frame in the pane has no part on screen");
+    int fr, fg, fb;
+    fixture_frame_colour(1, &fr, &fg, &fb);
+    Frame* f = test_frame_capture(win, r);
+    expect_region_is(f, x0, y0, x1 - 1, y1 - 1, fr, fg, fb, 255, "the video frame in the pane");
+    test_frame_free(f);
+
+    config_set("video-decode-ahead", "250");
+    free(held_path);
+    free(video);
+}
+
 const Test phase11_backdrop_tests[] = {
     INTEGRATION_TEST("T11.33", "a decoding side keeps the media pane it replaced",        t11_33_a_decoding_side_keeps_the_media_pane),
     INTEGRATION_TEST("T11.34", "the loading text survives a pan and ends with the media", t11_34_the_loading_text_survives_a_pan),
     INTEGRATION_TEST("T11.35", "a unit without side B has no text pane",                  t11_35_a_unit_without_side_b_has_no_text_pane),
+    INTEGRATION_TEST("T11.36", "a video behind the backdrop is paced by its own clock",    t11_36_a_decoding_video_is_paced_by_its_own_clock),
     TEST_TABLE_END
 };

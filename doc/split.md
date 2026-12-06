@@ -98,6 +98,11 @@ at every composite, per pane X in {A, B}:
 vector raster, a text pane, or the error text in their place - true only once
 something of the item has actually reached it.
 
+A backdrop painting a pane does not own the frame boundary. `render_paced_media()`
+gives the UI thread's timing to the unit's own side while its playback runs, so a
+video decodes and takes frames while the media it replaced still fills the pane
+(`doc/rendering.md`).
+
 The first block is `set_pair()`, reached from `split_show()` and `split_poll()`
 (`sync_unit` re-reads the order and calls it only when a file differs). The second
 is `adopt_panes()` plus `painted_side()` at the top of `split_composite()`; an

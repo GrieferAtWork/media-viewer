@@ -13,6 +13,6 @@
 
 extern const Test phase11_tests[];          /* T11.1 - T11.12, T11.23, T11.31, T11.32 */
 extern const Test phase11_split_tests[];    /* T11.13 - T11.22, T11.24 - T11.30 */
-extern const Test phase11_backdrop_tests[]; /* T11.33 - T11.35 */
+extern const Test phase11_backdrop_tests[]; /* T11.33 - T11.36 */
 
 #endif

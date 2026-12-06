@@ -67,6 +67,7 @@ void render_fini(Render* render);                   /* release buffer, font, sta
    screen, or the item itself when there is no unit. Its zoom, its playback, its
    loader and its observables are reached through it. */
 Media*      render_media(Render* render);
+Media*      render_paced_media(Render* render);     /* the item the frame boundary advances */
 MediaSplit* render_split(Render* render);           /* the pipeline this instance composes      */
 TextView*   render_textview(Render* render);        /* the description pane on screen, NULL without one */
 

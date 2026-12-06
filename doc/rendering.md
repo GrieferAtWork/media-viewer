@@ -77,7 +77,10 @@ render_poll()    apply stages + harvest the frames the items produced
 when the frame on screen has run out of its hold, and on a `WM_APP` frame nudge from a
 loader thread (`doc/loaderthread.md`): a paused item has no boundary, so the frame its
 seek queued is taken by that nudge. A repaint for any other reason applies stages only
-(`render_apply_stages`) and never takes a frame.
+(`render_apply_stages`) and never takes a frame. The item the boundary belongs to is
+`render_paced_media()`: the unit's own side while its playback runs, the backdrop
+painting its pane when it does not — a video decoding behind a backdrop is paced by
+its own clock, so its frames come off the decoder before the pane takes them.
 
 A stage writes the viewport pixels it needs: band and area around the media rect keep
 what the item last painted unless the rect, the area, the viewport, the display colour

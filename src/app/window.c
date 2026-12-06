@@ -755,10 +755,12 @@ void window_destroy(Window* w)
 }
 
 /* --------------------------------------------------------- the message loop
-   The UI thread's loop. A frame changes only because time passed: while the
-   media on screen is playing the loop waits with MsgWaitForMultipleObjects until
-   the frame on screen has run out of its hold, and only then harvests the next
-   one. Nothing else advances playback - a decode finishing posts a stage nudge
+   The UI thread's loop. A frame changes only because time passed: while a media
+   is playing the loop waits with MsgWaitForMultipleObjects until the frame on
+   screen has run out of its hold, and only then harvests the next one. The item
+   the timing belongs to is `render_paced_media`: an item still decoding behind a
+   backdrop is paced too, so a video plays before its first frame reaches the
+   pane. Nothing else advances playback - a decode finishing posts a stage nudge
    and repaints without taking a frame, and a repaint for any other reason leaves
    the frames where they are. doc/rendering.md. */
 
@@ -805,10 +807,10 @@ void window_loop(Window* w)
     LARGE_INTEGER last_frame  = {0};    /* QPC reading of the previous one        */
 
     for (;;) {
-        Media* item = render_media(pipeline);
+        Media* item = render_paced_media(pipeline);
 
         if (!item || !media_playing(item)) {
-            /* Nothing on screen moves with time: an ordinary message pump. */
+            /* Nothing moves with time: an ordinary message pump. */
             paced = NULL;
             MSG msg;
             for (;;) {
@@ -817,7 +819,7 @@ void window_loop(Window* w)
                 DispatchMessageW(&msg);
                 render_refine(pipeline);
 
-                Media* now = render_media(pipeline);
+                Media* now = render_paced_media(pipeline);
                 if (now && media_playing(now)) break;         /* playback started */
             }
             continue;
@@ -854,7 +856,7 @@ void window_loop(Window* w)
                new one is taken. */
             bool landed = render_poll(pipeline);
 
-            Media* current  = render_media(pipeline);
+            Media* current  = render_paced_media(pipeline);
             bool   running  = current != NULL && media_playing(current);
             if (landed || !running) ui_invalidate(pipeline);
 

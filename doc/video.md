@@ -93,7 +93,9 @@ hence no CPU use. The boundary spacing is `video_frame_delay_ms()`, the frame in
 rounded **down** (`av_guess_frame_rate`, else `r_frame_rate`, else 40 ms): a
 spacing rounded up falls after the next frame's stamp and that frame is overtaken, so
 60 fps boundaries land every 16 ms. The position stays 0 until the decoder publishes
-geometry, so nothing is skipped while the container opens.
+geometry, so nothing is skipped while the container opens. The item the boundary is
+timed against is `render_paced_media()`: the pipeline's own media, even while a
+backdrop still paints its pane (`doc/split.md`).
 
 `video_seek` clamps to the duration, clears both buffers, flushes the sink and wakes the
 decoder with the target. The decoder seeks the container backwards, which rewinds to the
