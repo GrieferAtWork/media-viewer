@@ -137,3 +137,23 @@ Two About windows opened and closed in sequence: the wall-clock of the GDI windo
 creation and the message pumping around it. Alone, or in phase 7, it runs in ~100
 ms; in a full suite run the surrounding UI tests and the machine's load push it
 past the 1 s budget. T7.11 and T7.77 have tripped the same way.
+
+### T7.47
+
+```
+  FAIL  T7.47    budget exceeded: 1009 ms > 1000 ms
+```
+
+Menu entries are opened and read for several media kinds in one pass; the menu
+windows and their font setup take the time. Barely over the budget in a full suite
+run, comfortably under it in a phase-7-only run.
+
+### T13.19
+
+```
+  FAIL  T13.19   budget exceeded: 2488 ms > 1000 ms
+```
+
+The test waits for a decoding video's first frame after the picture it replaced.
+The FFmpeg decode and the loader-thread handoff are both inside the budget; a cold
+decode of the fixture in a full run takes longer than the 1 s allowance.
