@@ -197,7 +197,6 @@ static void settings_layout_inner(SettingsWindow* s)
 #endif
 
     s->_pad       = dpi_scale(SET_PAD, dpi);
-    s->_tab_h     = dpi_scale(SET_TAB_H, dpi);
     s->_foot_h    = dpi_scale(SET_FOOT_H, dpi);
 
     int sel = (int)TabCtrl_GetCurSel(s->_tabs);
@@ -229,6 +228,12 @@ static void settings_layout_inner(SettingsWindow* s)
         perf_span_end(strip, "tab strip measured: %d rows used, band %d px",
                      used, s->_tab_h);
 #endif
+    } else {
+        /* The band and the control have to end at the same pixel: a strip left
+           at another height shows a bar of band colour below the tab rows. */
+        RECT tr;
+        if (GetWindowRect(s->_tabs, &tr) && tr.bottom - tr.top != s->_tab_h)
+            MoveWindow(s->_tabs, 0, 0, w, s->_tab_h, TRUE);
     }
 
     int scroll_w  = dpi_scale(SET_SCROLL_W, dpi);

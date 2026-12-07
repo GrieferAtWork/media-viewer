@@ -294,10 +294,59 @@ static void t15_34_no_line_between_the_tab_strip_and_the_page(Window* win)
     }
 }
 
+/* -------------------------------------------------------------- T15.37 */
+
+/* A change of height alone keeps the strip band tight around the tabs: the
+    strip is only measured when its width changes, so a vertical resize must
+    not leave a band below the tab rows. */
+static void t15_37_a_vertical_resize_keeps_the_strip_tight(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    HWND h = settings_window_handle(s);
+    resize_settings(s, 780, 620);
+
+    for (int pass = 0; pass < 3; ++pass) {
+        int logical_h = (pass == 0) ? 620 : (pass == 1) ? 460 : 700;
+        resize_settings(s, 780, logical_h);
+
+        int band  = test_settings_strip_height(s);
+        int tabs  = 0;
+        for (int i = 0; i < test_settings_tab_count(s); ++i) {
+            int x, y, w, hh;
+            if (!test_settings_tab_rect(s, i, &x, &y, &w, &hh)) continue;
+            if (y + hh > tabs) tabs = y + hh;
+        }
+
+        RECT tc;
+        GetWindowRect(test_settings_tab_control(s), &tc);
+        int strip_h = tc.bottom - tc.top;
+
+        expect(band == tabs, "after a height change to %d the band is %d px while the tabs end at %d px",
+               logical_h, band, tabs);
+        expect(strip_h == band, "the tab control is %d px tall, the band %d px", strip_h, band);
+
+        Frame* f = test_window_capture(h);
+        if (f) {
+            int cw = client_width(h);
+            int bg_r = config()->display_bg[0], bg_g = config()->display_bg[1], bg_b = config()->display_bg[2];
+            for (int y = tabs; y < band; ++y) {
+                int r, g, b, a;
+                if (!test_frame_px(f, cw / 2, y, &r, &g, &b, &a)) continue;
+                expect(r == bg_r && g == bg_g && b == bg_b,
+                       "row %d of the strip band is %d,%d,%d instead of the panel background", y, r, g, b);
+            }
+            test_frame_free(f);
+        }
+    }
+}
+
 const Test phase15_scroll_tests[] = {
     INTEGRATION_TEST("T15.31", "the scrollbar shows up only when the page overflows",      t15_31_the_scrollbar_appears_only_when_the_page_overflows),
     INTEGRATION_TEST("T15.32", "line, page and thumb requests move the page and the thumb",t15_32_scrolling_moves_the_rows_and_the_thumb),
     INTEGRATION_TEST("T15.33", "a filtered page that fits has no scrollbar",               t15_33_a_filtered_page_that_fits_has_no_scrollbar),
     INTEGRATION_TEST("T15.34", "nothing is drawn between the tab strip and the page",      t15_34_no_line_between_the_tab_strip_and_the_page),
+    INTEGRATION_TEST("T15.37", "a vertical resize keeps the strip band tight",             t15_37_a_vertical_resize_keeps_the_strip_tight),
     TEST_TABLE_END
 };

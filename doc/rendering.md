@@ -462,7 +462,9 @@ window to the suggested rect. Self-tests reach the dialog through the `test_sett
 hooks in `ui_settings.h`.
 
 The tab strip spans the whole client width; the control wraps the tabs into rows on its
-own and the strip band is as tall as the rows it used. The label column is the width of the
+own and the strip band is as tall as the rows it used. The strip is measured when its
+width or dpi changes and otherwise moved back to the band height, so the band and the
+control always end at the same pixel. The label column is the width of the
 longest label on the page (minimum 120 logical pixels, at most three quarters of the panel),
 so the controls sit right after the labels. Colour swatches are framed with the band colour
 so dark values stay distinguishable from the dark panel. Text is drawn with
