@@ -138,9 +138,11 @@ void settings_make_brushes(SettingsWindow* s)
 
     if (s->_bg_brush)   DeleteObject(s->_bg_brush);
     if (s->_band_brush) DeleteObject(s->_band_brush);
+    if (s->_ink_brush)  DeleteObject(s->_ink_brush);
 
     s->_bg_brush   = CreateSolidBrush(RGB(c->display_bg[0], c->display_bg[1], c->display_bg[2]));
     s->_band_brush = CreateSolidBrush(RGB(c->bar_bg[0], c->bar_bg[1], c->bar_bg[2]));
+    s->_ink_brush  = CreateSolidBrush(RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
 }
 
 /* ---------------------------------------------------------------- staging */
@@ -357,9 +359,10 @@ static LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
     return 0;
 }
 
-/* The tab strip draws its own tabs; its background is the band colour so the
-   strip matches the header. Subclassing keeps the control's own painting. */
-static SettingsWindow* settings_of_strip(HWND hwnd)
+/* The object of the window a child control belongs to. Subclassing a control
+   keeps its own painting: the hooks only answer WM_ERASEBKGND and hand the rest
+   to the original procedure. */
+static SettingsWindow* settings_of_child(HWND hwnd)
 {
     HWND parent = GetParent(hwnd);
     if (!parent) return NULL;
@@ -368,7 +371,7 @@ static SettingsWindow* settings_of_strip(HWND hwnd)
 
 static LRESULT CALLBACK strip_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
-    SettingsWindow* s = settings_of_strip(hwnd);
+    SettingsWindow* s = settings_of_child(hwnd);
     if (!s || !s->_tabs_proc) return DefWindowProcW(hwnd, msg, wp, lp);
 
     if (msg == WM_ERASEBKGND) {
@@ -377,6 +380,48 @@ static LRESULT CALLBACK strip_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         return 1;
     }
     return CallWindowProcW(s->_tabs_proc, hwnd, msg, wp, lp);
+}
+
+/* A checkbox paints its own face with the system button colour. Subclassing
+   draws it in the panel's colours instead: the face is the display background,
+   the box is framed with the band colour and filled with the ink when checked.
+   The control keeps its own message handling, so BM_GETCHECK and BN_CLICKED
+   still work. */
+static void settings_paint_checkbox(HWND hwnd, HDC dc, const SettingsWindow* s)
+{
+    RECT face;
+    if (!GetClientRect(hwnd, &face)) return;
+
+    UINT dpi = GetDpiForWindow(hwnd);
+    int size = dpi_scale(SET_BOX_W, dpi);
+    int left = dpi_scale(3, dpi);
+    int top  = ((face.bottom - face.top) - size) / 2;
+
+    RECT box = { left, top, left + size, top + size };
+
+    FillRect(dc, &face, s->_bg_brush);
+    FrameRect(dc, &box, s->_band_brush);
+    if (SendMessageW(hwnd, BM_GETCHECK, 0, 0) == BST_CHECKED)
+        FillRect(dc, &box, s->_ink_brush);
+}
+
+LRESULT CALLBACK settings_checkbox_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+{
+    SettingsWindow* s = settings_of_child(hwnd);
+    if (!s || !s->_box_proc) return DefWindowProcW(hwnd, msg, wp, lp);
+
+    if (msg == WM_ERASEBKGND) {
+        settings_paint_checkbox(hwnd, (HDC)wp, s);
+        return 1;
+    }
+    if (msg == WM_PAINT) {
+        PAINTSTRUCT ps;
+        BeginPaint(hwnd, &ps);
+        settings_paint_checkbox(hwnd, ps.hdc, s);
+        EndPaint(hwnd, &ps);
+        return 0;
+    }
+    return CallWindowProcW(s->_box_proc, hwnd, msg, wp, lp);
 }
 
 static bool settings_create_tabs(SettingsWindow* s)
@@ -495,8 +540,27 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
         case WM_MEASUREITEM: {
             MEASUREITEMSTRUCT* mis = (MEASUREITEMSTRUCT*)lp;
-            mis->itemWidth  = dpi_scale(SET_ICON_W, GetDpiForWindow(hwnd));
-            mis->itemHeight = dpi_scale(SET_EDIT_H, GetDpiForWindow(hwnd));
+            UINT dpi = GetDpiForWindow(hwnd);
+            mis->itemHeight = dpi_scale(SET_EDIT_H, dpi);
+            mis->itemWidth  = dpi_scale(SET_W_ENUM, dpi);
+
+            /* A dropdown list is as wide as its longest option. */
+            int id = (int)mis->CtlID;
+            if (s && id >= SET_ID_CONTROL && id < SET_ID_CONTROL + config_key_count()) {
+                const ConfigKey* key = &config_key_table(NULL)[id - SET_ID_CONTROL];
+                HDC dc = GetDC(s->_hwnd);
+                if (dc) {
+                    SelectObject(dc, s->_label_font);
+                    for (int i = 0; i < key->enum_count; ++i) {
+                        wchar_t* wide = wide_from_utf8(key->enums[i]);
+                        if (!wide) continue;
+                        SIZE sz; GetTextExtentPoint32W(dc, wide, (int)wcslen(wide), &sz);
+                        free(wide);
+                        if (sz.cx > (int)mis->itemWidth) mis->itemWidth = (UINT)sz.cx;
+                    }
+                    ReleaseDC(s->_hwnd, dc);
+                }
+            }
             return 0;
         }
 
@@ -639,6 +703,7 @@ void settings_window_destroy(SettingsWindow* s)
     if (s->_italic_font) DeleteObject(s->_italic_font);
     if (s->_bg_brush)    DeleteObject(s->_bg_brush);
     if (s->_band_brush)  DeleteObject(s->_band_brush);
+    if (s->_ink_brush)   DeleteObject(s->_ink_brush);
 
     config_snapshot_free(&s->_stage);
     config_snapshot_free(&s->_opened);

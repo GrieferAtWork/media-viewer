@@ -132,8 +132,15 @@ static HWND create_control(SettingsWindow* s, const ConfigKey* key, const Settin
         HWND h = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
                                  row->px, row->py, row->pw, row->ph, s->_hwnd, id,
                                  GetModuleHandleW(NULL), s);
-        if (h) SendMessageW(h, BM_SETCHECK,
-                            strcmp(text, "true") == 0 ? BST_CHECKED : BST_UNCHECKED, 0);
+        if (h) {
+            s->_box_proc = (WNDPROC)SetWindowLongPtrW(h, GWLP_WNDPROC, (LONG_PTR)settings_checkbox_proc);
+            if (!s->_box_proc) {
+                util_set_error("could not hook the checkbox control");
+                return h;
+            }
+            SendMessageW(h, BM_SETCHECK,
+                         strcmp(text, "true") == 0 ? BST_CHECKED : BST_UNCHECKED, 0);
+        }
         return h;
     }
 
@@ -373,8 +380,13 @@ static void settings_layout_inner(SettingsWindow* s)
         row->cy = s->_panel_top + y - s->_scroll_pos;
         row->cw = cw;
         /* A layout edit needs the whole row height: a one-line-tall multiline
-           edit refuses the ENTER key. */
-        row->ch = (key->kind == CFG_LAYOUT) ? row->h : dpi_scale(SET_EDIT_H, dpi);
+           edit refuses the ENTER key. A dropdown needs the height of its list:
+           the dropped rectangle is as tall as the control. */
+        row->ch = (key->kind == CFG_LAYOUT) ? row->h
+                                            : dpi_scale(SET_EDIT_H, dpi);
+        if (key->kind == CFG_ENUM)
+            row->ch = settings_smaller(bottom - row->cy,
+                                       row->ch + key->enum_count * row->ch);
         control_rect(cx, row->cy, cw, row->ch, bottom, park_y, &row->px, &row->py, &row->pw, &row->ph);
 
         if (key->kind == CFG_COLOUR) {

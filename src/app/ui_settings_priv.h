@@ -43,6 +43,7 @@ extern const SettingsTab g_tabs[SETTINGS_TAB_COUNT];
 #define SET_WARN_H     14
 #define SET_MAX_WARN   3
 #define SET_ICON_W     22     /* the revert / reset-to-default buttons */
+#define SET_BOX_W      14     /* the square of a checkbox */
 #define SET_SWATCH_W   22
 #define SET_EDIT_H     20
 #define SET_W_BOOL     22
@@ -89,6 +90,7 @@ struct SettingsWindow {
     int     _page_tab;                      /* the tab the controls belong to               */
     HWND    _tabs;                          /* [1..1] the WC_TABCONTROL carrying the tabs   */
     WNDPROC _tabs_proc;                     /* [1..1] the tab control's message proc        */
+    WNDPROC _box_proc;                      /* [1..1] the checkbox controls' original proc  */
     int     _strip_w, _strip_dpi;           /* width/dpi the strip was last measured at     */
     HWND    _filter;                        /* [1..1] the "All settings" filter edit        */
     char*   _filter_text;                   /* [1..1] [owned]                               */
@@ -113,7 +115,7 @@ struct SettingsWindow {
     int   _pad, _tab_h, _foot_h;            /* device px                                     */
 
     HFONT  _head_font, _label_font, _small_font, _mono_font, _italic_font;  /* [1..1] */
-    HBRUSH _bg_brush, _band_brush;          /* [1..1]                                        */
+    HBRUSH _bg_brush, _band_brush, _ink_brush;   /* [1..1]                                        */
 
     ConfigWarnings _warnings;               /* rejected values of this dialog               */
 };
@@ -137,6 +139,9 @@ void settings_refresh_control(SettingsWindow* s, int key_index);
 void settings_layout(SettingsWindow* s);
 SettingsRow* settings_find_row(SettingsWindow* s, int key_index);
 void settings_build_chips(SettingsWindow* s, int key_index, const SettingsRow* row);
+
+/* Subclass procedure for the checkbox controls: their face is the panel brush. */
+LRESULT CALLBACK settings_checkbox_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
 
 bool settings_hex_to_rgb(const char* hex, int* r, int* g, int* b);
 

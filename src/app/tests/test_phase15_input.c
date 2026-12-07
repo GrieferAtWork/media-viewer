@@ -560,6 +560,144 @@ static void t15_30_the_filter_box_only_shows_on_all_settings(Window* win)
            test_settings_control_count(s), want);
 }
 
+/* -------------------------------------------------------------- T15.35 */
+
+/* The checkbox's own background is the panel background, not the system's
+    default button colour; the box is framed and filled with the ink when
+    checked. */
+static void t15_35_checkbox_background_matches_panel(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "general");
+    HWND box = test_settings_control(s, "autoplay");
+    expect(box != NULL, "autoplay has no checkbox");
+    if (!box) return;
+
+    RECT rc;
+    expect(GetWindowRect(box, &rc), "the checkbox has no rectangle");
+    POINT tl = { rc.left, rc.top };
+    expect(ScreenToClient(settings_window_handle(s), &tl), "the checkbox is off screen");
+    int bw = rc.right - rc.left, bh = rc.bottom - rc.top;
+
+    UINT dpi = GetDpiForWindow(settings_window_handle(s));
+    int size = dpi_scale(SET_BOX_W, dpi);
+    int left = tl.x + dpi_scale(3, dpi);
+    int top  = tl.y + (bh - size) / 2;
+
+    Frame* f = test_window_capture(settings_window_handle(s));
+    if (!f) return;
+
+    int want_r = config()->display_bg[0], want_g = config()->display_bg[1], want_b = config()->display_bg[2];
+    int ink_r  = config()->text_fg[0],   ink_g  = config()->text_fg[1],   ink_b  = config()->text_fg[2];
+
+    /* The face around the box: the panel background. */
+    int pr, pg, pb;
+    expect(test_frame_px(f, tl.x + bw - 3, tl.y + bh / 2, &pr, &pg, &pb, NULL),
+           "the checkbox face is outside the capture");
+    expect(abs(pr - want_r) <= 8 && abs(pg - want_g) <= 8 && abs(pb - want_b) <= 8,
+           "the checkbox background is %d,%d,%d, the panel is %d,%d,%d",
+           pr, pg, pb, want_r, want_g, want_b);
+
+    /* Inside the box: empty when unchecked, ink when checked. The capture needs
+       the control's own paint to have run. */
+    SendMessageW(box, BM_SETCHECK, BST_UNCHECKED, 0);
+    InvalidateRect(box, NULL, TRUE);
+    UpdateWindow(box);
+    Frame* g = test_window_capture(settings_window_handle(s));
+    if (g) {
+        expect(test_frame_px(g, left + size / 2, top + size / 2, &pr, &pg, &pb, NULL),
+               "the checkbox box is outside the capture");
+        expect(abs(pr - want_r) <= 8 && abs(pg - want_g) <= 8 && abs(pb - want_b) <= 8,
+               "an unchecked box is filled with %d,%d,%d", pr, pg, pb);
+
+        SendMessageW(box, BM_SETCHECK, BST_CHECKED, 0);
+        test_frame_free(g);
+
+        InvalidateRect(box, NULL, TRUE);
+        UpdateWindow(box);
+        g = test_window_capture(settings_window_handle(s));
+        if (g) {
+            expect(test_frame_px(g, left + size / 2, top + size / 2, &pr, &pg, &pb, NULL),
+                   "the checked box is outside the capture");
+            expect(abs(pr - ink_r) <= 8 && abs(pg - ink_g) <= 8 && abs(pb - ink_b) <= 8,
+                   "a checked box is filled with %d,%d,%d, the ink is %d,%d,%d",
+                   pr, pg, pb, ink_r, ink_g, ink_b);
+        }
+    }
+    test_frame_free(g);
+
+    test_frame_free(f);
+}
+
+/* -------------------------------------------------------------- T15.36 */
+
+/* A dropdown opens: its list holds every option, it is tall enough to show
+    them all, and picking one sends the selection notification the parent
+    needs to stage the value. */
+static void t15_36_a_dropdown_shows_and_picks_its_options(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "zoom");
+
+    static const char* keys[] = { "upscale-image", "default-zoom-image" };
+    for (int i = 0; i < (int)countof(keys); ++i) {
+        const ConfigKey* key = config_find_key(keys[i]);
+        HWND combo = test_settings_control(s, keys[i]);
+        expect(combo != NULL, "'%s' has no dropdown", keys[i]);
+        if (!combo || !key) continue;
+
+        int count = (int)SendMessageW(combo, CB_GETCOUNT, 0, 0);
+        expect(count == key->enum_count, "the '%s' dropdown holds %d items, expected %d",
+              keys[i], count, key->enum_count);
+
+        wchar_t text[64] = L"";
+        SendMessageW(combo, CB_GETLBTEXT, count - 1, (LPARAM)text);
+        wchar_t* want = wide_from_utf8(key->enums[count - 1]);
+        expect(want != NULL, "no text for '%s'", key->enums[count - 1]);
+        if (want) {
+            expect(lstrcmpiW(text, want) == 0, "the last option of '%s' reads '%ls', expected '%s'",
+                   keys[i], text, key->enums[count - 1]);
+            free(want);
+        }
+
+        SendMessageW(combo, CB_SHOWDROPDOWN, TRUE, 0);
+        expect((int)SendMessageW(combo, CB_GETDROPPEDSTATE, 0, 0) != 0,
+               "the '%s' dropdown does not open", keys[i]);
+
+        RECT dr;
+        expect((int)SendMessageW(combo, CB_GETDROPPEDCONTROLRECT, 0, (LPARAM)&dr) != CB_ERR,
+               "the '%s' dropdown has no dropped rectangle", keys[i]);
+
+        int item_h = (int)SendMessageW(combo, CB_GETITEMHEIGHT, 0, 0);
+        expect(item_h > 0, "the '%s' dropdown has no item height", keys[i]);
+        expect(dr.bottom - dr.top >= (count + 1) * item_h,
+               "the '%s' dropdown opens %d px of list for %d options of %d px",
+               keys[i], dr.bottom - dr.top, count, item_h);
+
+        wchar_t* want_pick = wide_from_utf8(key->enums[count - 1]);
+        int pick = (int)SendMessageW(combo, CB_SELECTSTRING, (WPARAM)-1, (LPARAM)want_pick);
+        free(want_pick);
+        expect(pick == count - 1, "the '%s' dropdown does not offer '%s'",
+               keys[i], key->enums[count - 1]);
+
+        int ki = (int)(key - config_key_table(NULL));
+        SendMessageW(settings_window_handle(s), WM_COMMAND,
+                     MAKELONG(SET_ID_CONTROL + ki, CBN_SELCHANGE), (LPARAM)combo);
+
+        char* staged = test_settings_stage_text(s, keys[i]);
+        expect(staged && _stricmp(staged, key->enums[count - 1]) == 0,
+              "picking '%s' from the '%s' dropdown staged '%s'",
+              key->enums[count - 1], keys[i], staged ? staged : "");
+        free(staged);
+
+        SendMessageW(combo, CB_SHOWDROPDOWN, FALSE, 0);
+    }
+}
+
 const Test phase15_input_tests[] = {
     INTEGRATION_TEST("T15.19", "every key gets the widget its kind calls for",              t15_19_each_kind_uses_its_widget),
     INTEGRATION_TEST("T15.20", "clicking a checkbox stages its new value",                  t15_20_clicking_a_checkbox_stages_its_value),
@@ -573,5 +711,7 @@ const Test phase15_input_tests[] = {
     INTEGRATION_TEST("T15.28", "revert and reset restore the opened value and the default", t15_28_revert_and_reset_buttons),
     INTEGRATION_TEST("T15.29", "Apply/Save/Cancel are enabled only with pending changes",   t15_29_footer_buttons_track_the_pending_count),
     INTEGRATION_TEST("T15.30", "the filter box appears only on All settings",               t15_30_the_filter_box_only_shows_on_all_settings),
+    INTEGRATION_TEST("T15.35", "a checkbox's background is the panel background",           t15_35_checkbox_background_matches_panel),
+    INTEGRATION_TEST("T15.36", "a dropdown shows every option and picking one stages it",    t15_36_a_dropdown_shows_and_picks_its_options),
     TEST_TABLE_END
 };
