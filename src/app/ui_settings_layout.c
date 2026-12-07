@@ -485,14 +485,17 @@ static void settings_layout_inner(SettingsWindow* s)
         }
         if (s->_scroll) {
             MoveWindow(s->_scroll, w - s->_pad - scroll_w, s->_panel_top, scroll_w, s->_panel_h, TRUE);
+            /* SetScrollInfo on the control (SB_CTL): the thumb size comes from
+               nPage, so the range must be the content height and the page the
+               panel height. nMax is the last position, hence content_h - 1. */
             SCROLLINFO si;
             si.cbSize = sizeof(si);
             si.fMask  = SIF_RANGE | SIF_PAGE | SIF_POS;
             si.nMin   = 0;
-            si.nMax   = s->_content_h;
+            si.nMax   = s->_content_h - 1;
             si.nPage  = (UINT)s->_panel_h;
             si.nPos   = s->_scroll_pos;
-            SetScrollInfo(s->_scroll, 0, &si, TRUE);
+            SetScrollInfo(s->_scroll, SB_CTL, &si, TRUE);
         }
     }
 

@@ -448,7 +448,10 @@ the widest option), so the dropped list holds every enum value. Controls are des
 the filter changes; rows scrolled out of the panel band - above or below it - are parked
 just below the client area, so every listed key still has a control. A control is only moved when its rectangle
 actually changed. The scrollbar exists only when the content is taller than
-the panel, and `WM_VSCROLL` moves the rows.
+the panel; `WM_VSCROLL` moves the rows and `SetScrollInfo(..., SB_CTL, ...)` gives
+the control the content height as its range (`nMax = content - 1`), the panel
+height as its page and the scroll offset as its position, so the thumb is as tall
+as the visible page.
 
 Edits go to the staged copy. A rejected value is not stored and shows as a warning line
 (3 at most) under the tab strip. Apply commits the stage and repaints the main window with

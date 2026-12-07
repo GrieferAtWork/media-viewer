@@ -69,8 +69,42 @@ static int reported_thumb_pos(const SettingsWindow* s)
     SCROLLINFO si;
     si.cbSize = sizeof(si);
     si.fMask  = SIF_POS;
-    if (!GetScrollInfo(bar, 0, &si)) return -1;
+    if (!GetScrollInfo(bar, SB_CTL, &si)) return -1;
     return si.nPos;
+}
+
+/* The parameters the scroll bar control itself carries. SetScrollInfo on a
+   scroll bar control only works with SB_CTL. */
+static bool bar_scroll_info(const SettingsWindow* s, SCROLLINFO* si)
+{
+    HWND bar = test_settings_scrollbar(s);
+    if (!bar) return false;
+    si->cbSize = sizeof(*si);
+    si->fMask  = SIF_ALL;
+    return GetScrollInfo(bar, SB_CTL, si) != 0;
+}
+
+/* The height of the longest block of pixels in the bar that is not the trough:
+   the thumb. A control whose range/page was never set shows only the arrows.
+   The bar's own DC is not painted until it is asked to be, so the pixels come
+   from a capture of the parent window. */
+static int thumb_height(const Frame* f, int x, int y0, int y1)
+{
+    int trough_r, trough_g, trough_b, a;
+    if (!test_frame_px(f, x, y1, &trough_r, &trough_g, &trough_b, &a)) return 0;
+
+    int run = 0, longest = 0;
+    for (int y = y0; y <= y1; ++y) {
+        int r, g, b, alpha;
+        if (!test_frame_px(f, x, y, &r, &g, &b, &alpha)) continue;
+        if (r != trough_r || g != trough_g || b != trough_b) {
+            ++run;
+            if (run > longest) longest = run;
+        } else {
+            run = 0;
+        }
+    }
+    return longest;
 }
 
 /* -------------------------------------------------------------- T15.31 */
@@ -391,6 +425,69 @@ static void t15_39_scrolled_controls_stay_inside_the_panel(Window* win)
     }
 }
 
+/* -------------------------------------------------------------- T15.40 */
+
+/* The thumb is as tall as the visible page: the control's range is the content
+   height, its page the panel height, and its position the scroll offset. */
+/* Captures the settings window and measures the thumb of its scrollbar. */
+static int captured_thumb(SettingsWindow* s)
+{
+    int bx, by, bw, bh;
+    if (!test_settings_scrollbar_rect(s, &bx, &by, &bw, &bh)) return 0;
+
+    Frame* f = test_window_capture(settings_window_handle(s));
+    if (!f) return 0;
+
+    int thumb = thumb_height(f, bx + bw / 2, by + 1, by + bh - 2);
+    test_frame_free(f);
+    return thumb;
+}
+
+static void t15_40_the_thumb_matches_the_visible_page(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "all");
+    resize_settings(s, 780, 620);
+
+    int px, py, pw, ph;
+    expect(test_settings_panel_rect(s, &px, &py, &pw, &ph), "the panel has no rectangle");
+    expect(scroll_max(s) > 0, "the All settings page does not overflow the panel");
+
+    SCROLLINFO si;
+    expect(bar_scroll_info(s, &si), "the scroll bar has no scroll info");
+    expect(si.nMin == 0, "the scroll range starts at %d, not 0", si.nMin);
+    expect(si.nMax == s->_content_h - 1,
+           "the scroll range ends at %d, expected %d (content %d - 1)",
+           si.nMax, s->_content_h - 1, s->_content_h);
+    expect((int)si.nPage == ph, "the scroll page is %d, the panel is %d px", (int)si.nPage, ph);
+
+    int bx, by, bw, bh;
+    expect(test_settings_scrollbar_rect(s, &bx, &by, &bw, &bh), "the scrollbar has no rectangle");
+    expect(bh == ph, "the scrollbar is %d px tall, the panel is %d px", bh, ph);
+
+    int thumb = captured_thumb(s);
+    /* page/range is the thumb's share of the bar; half of it is well above the
+       minimal thumb an unset range produces. */
+    int expected = bh * ph / (si.nMax - si.nMin + 1);
+    expect(thumb >= expected / 2,
+           "the thumb is %d px tall, the page is %d of %d (%d px of the %d px bar)",
+           thumb, (int)si.nPage, si.nMax - si.nMin + 1, expected, bh);
+
+    /* A taller panel shows more of the page: the thumb grows with it. */
+    resize_settings(s, 780, 720);
+    SCROLLINFO wide;
+    expect(bar_scroll_info(s, &wide), "the taller panel has no scroll info");
+    expect((int)wide.nPage > (int)si.nPage,
+           "the panel did not grow: page %d -> %d", (int)si.nPage, (int)wide.nPage);
+
+    int wider_thumb = captured_thumb(s);
+    expect(wider_thumb > thumb,
+           "the thumb stayed %d px while the page grew from %d to %d px",
+           thumb, (int)si.nPage, (int)wide.nPage);
+}
+
 const Test phase15_scroll_tests[] = {
     INTEGRATION_TEST("T15.31", "the scrollbar shows up only when the page overflows",      t15_31_the_scrollbar_appears_only_when_the_page_overflows),
     INTEGRATION_TEST("T15.32", "line, page and thumb requests move the page and the thumb",t15_32_scrolling_moves_the_rows_and_the_thumb),
@@ -398,5 +495,6 @@ const Test phase15_scroll_tests[] = {
     INTEGRATION_TEST("T15.34", "nothing is drawn between the tab strip and the page",      t15_34_no_line_between_the_tab_strip_and_the_page),
     INTEGRATION_TEST("T15.37", "a vertical resize keeps the strip band tight",             t15_37_a_vertical_resize_keeps_the_strip_tight),
     INTEGRATION_TEST("T15.39", "scrolled controls stay inside the panel or are parked",    t15_39_scrolled_controls_stay_inside_the_panel),
+    INTEGRATION_TEST("T15.40", "the thumb height follows the visible page",                 t15_40_the_thumb_matches_the_visible_page),
     TEST_TABLE_END
 };
