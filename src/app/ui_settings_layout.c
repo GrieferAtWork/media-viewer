@@ -22,10 +22,10 @@ static SettingsRow* find_row(SettingsWindow* s, int key_index)
 /* The rectangle a control gets. A row outside the panel band is parked below the
    client area: every child inside it takes part in the owner's clip region, and
    the settings window has hundreds of children. */
-static void control_rect(int x, int y, int w, int h, int band_bottom, int park_y,
-                         int* ox, int* oy, int* ow, int* oh)
+static void control_rect(int x, int y, int w, int h, int band_top, int band_bottom,
+                         int park_y, int* ox, int* oy, int* ow, int* oh)
 {
-    if (y < 0 || y >= band_bottom) { *ox = 0; *oy = park_y; *ow = w; *oh = h; return; }
+    if (y < band_top || y >= band_bottom) { *ox = 0; *oy = park_y; *ow = w; *oh = h; return; }
     if (y + h > band_bottom) h = band_bottom - y;
     *ox = x; *oy = y; *ow = w; *oh = settings_larger(1, h);
 }
@@ -66,7 +66,7 @@ void settings_build_chips(SettingsWindow* s, int key_index, const SettingsRow* r
         free(label);
 
         int cx, cy, cw, ch;
-        control_rect(x, row->cy, w, row->ch, s->_panel_top + s->_panel_h,
+        control_rect(x, row->cy, w, row->ch, s->_panel_top, s->_panel_top + s->_panel_h,
                      client.bottom + 1, &cx, &cy, &cw, &ch);
 
         HWND b = CreateWindowExW(0, L"BUTTON", text ? text : L"",
@@ -106,11 +106,11 @@ static int compare_names(const void* a, const void* b)
    every child of the settings window: a control is only moved when its
    rectangle actually changed. */
 static void place_control(SettingsWindow* s, HWND h, int x, int y, int w, int hh,
-                          int band_bottom, int park_y)
+                          int band_top, int band_bottom, int park_y)
 {
     if (!h) return;
     int tx, ty, tw, th;
-    control_rect(x, y, w, hh, band_bottom, park_y, &tx, &ty, &tw, &th);
+    control_rect(x, y, w, hh, band_top, band_bottom, park_y, &tx, &ty, &tw, &th);
 
     RECT cur;
     if (GetWindowRect(h, &cur)) {
@@ -267,6 +267,7 @@ static void settings_layout_inner(SettingsWindow* s)
     int gap     = dpi_scale(8, dpi);
     int right   = s->_pad + panel_w;
     int ctrl_end = (s->_tab == ALL_TAB) ? right - 2 * icon - gap : right;
+    int top     = s->_panel_top;
     int bottom  = s->_panel_top + s->_panel_h;
     int park_y  = h + 1;
 
@@ -392,7 +393,7 @@ static void settings_layout_inner(SettingsWindow* s)
         if (key->kind == CFG_ENUM)
             row->ch = settings_smaller(bottom - row->cy,
                                        row->ch + key->enum_count * row->ch);
-        control_rect(cx, row->cy, cw, row->ch, bottom, park_y, &row->px, &row->py, &row->pw, &row->ph);
+        control_rect(cx, row->cy, cw, row->ch, top, bottom, park_y, &row->px, &row->py, &row->pw, &row->ph);
 
         if (key->kind == CFG_COLOUR) {
             row->sx = cx + cw + gap;
@@ -429,7 +430,7 @@ static void settings_layout_inner(SettingsWindow* s)
             perf_span(iconspan);
 #endif
             int ix, iy, iw, ih;
-            control_rect(ctrl_end, row->cy, icon, icon, bottom, park_y, &ix, &iy, &iw, &ih);
+            control_rect(ctrl_end, row->cy, icon, icon, top, bottom, park_y, &ix, &iy, &iw, &ih);
             /* The icons start in their current enabled state: a fresh button is
                enabled, so a page with no pending change needs no EnableWindow. */
             DWORD rev_style = WS_CHILD | WS_VISIBLE | BS_OWNERDRAW |
@@ -444,7 +445,7 @@ static void settings_layout_inner(SettingsWindow* s)
                                                 GetModuleHandleW(NULL), s);
             }
             if (!s->_reset[ki]) {
-                control_rect(ctrl_end + icon + gap, row->cy, icon, icon, bottom, park_y, &ix, &iy, &iw, &ih);
+                control_rect(ctrl_end + icon + gap, row->cy, icon, icon, top, bottom, park_y, &ix, &iy, &iw, &ih);
                 s->_reset[ki] = CreateWindowExW(0, L"BUTTON", L"",
                                                res_style,
                                                ix, iy, iw, ih, s->_hwnd,
@@ -502,17 +503,17 @@ static void settings_layout_inner(SettingsWindow* s)
         SettingsRow* row = &s->_rows[r];
 
         if (row->type == ROW_FILTER) {
-            place_control(s, s->_filter, row->cx, row->cy, row->cw, row->ch, bottom, park_y);
+            place_control(s, s->_filter, row->cx, row->cy, row->cw, row->ch, top, bottom, park_y);
             continue;
         }
         if (row->type != ROW_CONTROL) continue;
 
         const ConfigKey* key = &table[row->key];
-        place_control(s, s->_control[row->key], row->cx, row->cy, row->cw, row->ch, bottom, park_y);
+        place_control(s, s->_control[row->key], row->cx, row->cy, row->cw, row->ch, top, bottom, park_y);
 
         if (s->_tab == ALL_TAB) {
-            place_control(s, s->_revert[row->key], ctrl_end, row->cy, icon, icon, bottom, park_y);
-            place_control(s, s->_reset[row->key],  ctrl_end + icon + gap, row->cy, icon, icon, bottom, park_y);
+            place_control(s, s->_revert[row->key], ctrl_end, row->cy, icon, icon, top, bottom, park_y);
+            place_control(s, s->_reset[row->key],  ctrl_end + icon + gap, row->cy, icon, icon, top, bottom, park_y);
         }
 
         if (key->kind == CFG_BINDING) {
@@ -524,7 +525,7 @@ static void settings_layout_inner(SettingsWindow* s)
                 RECT cr;
                 int cw_chip = dpi_scale(24, dpi);
                 if (GetWindowRect(chip, &cr)) cw_chip = cr.right - cr.left;
-                place_control(s, chip, x, row->cy, cw_chip, row->ch, bottom, park_y);
+                place_control(s, chip, x, row->cy, cw_chip, row->ch, top, bottom, park_y);
                 x += cw_chip + dpi_scale(6, dpi);
             }
         }

@@ -32,6 +32,13 @@ static int client_width(HWND h)
     return rc.right - rc.left;
 }
 
+static int client_height(HWND h)
+{
+    RECT rc;
+    GetClientRect(h, &rc);
+    return rc.bottom - rc.top;
+}
+
 /* Type `text` into an edit the way the keyboard does. */
 static void type_into(HWND edit, const char* text)
 {
@@ -342,11 +349,54 @@ static void t15_37_a_vertical_resize_keeps_the_strip_tight(Window* win)
     }
 }
 
+/* -------------------------------------------------------------- T15.39 */
+
+/* Scrolling moves rows up; a control that leaves the panel band is parked
+    below the client area rather than left on top of the tab strip or the
+    footer. */
+static void t15_39_scrolled_controls_stay_inside_the_panel(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "all");
+    resize_settings(s, 780, 620);
+
+    HWND h = settings_window_handle(s);
+    int px, py, pw, ph;
+    expect(test_settings_panel_rect(s, &px, &py, &pw, &ph), "the panel has no rectangle");
+
+    for (int pass = 0; pass < 6; ++pass) {
+        scroll_to(s, SB_LINEDOWN, 0);
+
+        int parked = 0;
+        for (int r = 0; r < s->_row_count; ++r) {
+            const SettingsRow* row = &s->_rows[r];
+            if (row->type != ROW_CONTROL) continue;
+            HWND ctrl = s->_control[row->key];
+            if (!ctrl) continue;
+
+            RECT rc;
+            if (!GetWindowRect(ctrl, &rc)) continue;
+            POINT tl = { rc.left, rc.top };
+            if (!ScreenToClient(h, &tl)) continue;
+            if (tl.y >= client_height(h)) { ++parked; continue; }
+
+            int bottom = tl.y + (rc.bottom - rc.top);
+            expect(tl.y >= py && bottom <= py + ph,
+                  "after %d line scrolls the control of row %d spans %d..%d, the panel is %d..%d",
+                  pass + 1, r, tl.y, bottom, py, py + ph);
+        }
+        expect(parked > 0, "nothing was parked after %d line scrolls", pass + 1);
+    }
+}
+
 const Test phase15_scroll_tests[] = {
     INTEGRATION_TEST("T15.31", "the scrollbar shows up only when the page overflows",      t15_31_the_scrollbar_appears_only_when_the_page_overflows),
     INTEGRATION_TEST("T15.32", "line, page and thumb requests move the page and the thumb",t15_32_scrolling_moves_the_rows_and_the_thumb),
     INTEGRATION_TEST("T15.33", "a filtered page that fits has no scrollbar",               t15_33_a_filtered_page_that_fits_has_no_scrollbar),
     INTEGRATION_TEST("T15.34", "nothing is drawn between the tab strip and the page",      t15_34_no_line_between_the_tab_strip_and_the_page),
     INTEGRATION_TEST("T15.37", "a vertical resize keeps the strip band tight",             t15_37_a_vertical_resize_keeps_the_strip_tight),
+    INTEGRATION_TEST("T15.39", "scrolled controls stay inside the panel or are parked",    t15_39_scrolled_controls_stay_inside_the_panel),
     TEST_TABLE_END
 };

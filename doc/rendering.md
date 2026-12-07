@@ -445,8 +445,8 @@ clicking a chip removes that trigger. A checkbox is subclassed: its face is the 
 background, its box framed with the band colour and filled with the ink when checked.
 A dropdown is created as tall as its list (`WM_MEASUREITEM` gives the item size, its width
 the widest option), so the dropped list holds every enum value. Controls are destroyed and recreated when the tab or
-the filter changes; rows scrolled out of the panel are parked just below the client area,
-so every listed key still has a control. A control is only moved when its rectangle
+the filter changes; rows scrolled out of the panel band - above or below it - are parked
+just below the client area, so every listed key still has a control. A control is only moved when its rectangle
 actually changed. The scrollbar exists only when the content is taller than
 the panel, and `WM_VSCROLL` moves the rows.
 
