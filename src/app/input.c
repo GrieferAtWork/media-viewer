@@ -90,11 +90,14 @@ static unsigned modifier_of(int vk)
     return 0;
 }
 
-/* In self-test mode the tracked modifier state is the only source; in the GUI the
-   OS knows best. */
+/* The modifier mask in effect for a key press. In self-test mode nothing is
+   really pressed, so the state tracked per key message is the only source. */
 static int held_modifiers(const Input* in)
 {
+#ifndef WITHOUT_TESTS
     if (stubs_active()) return (int)in->_mod_state;
+#endif
+    (void)in;
 
     int m = 0;
     if (GetAsyncKeyState(VK_CONTROL) & 0x8000) m |= KEY_MOD_CTRL;
@@ -106,19 +109,18 @@ static int held_modifiers(const Input* in)
 void input_handle_key(Window* win, int vk)
 {
     Input* in = window_input(win);
+#ifndef WITHOUT_TESTS
     in->_mod_state |= modifier_of(vk);
+#endif
     run_key_bindings(win, vk, held_modifiers(in));
 }
 
 void input_handle_key_release(Window* win, int vk)
 {
+#ifndef WITHOUT_TESTS
     window_input(win)->_mod_state &= ~modifier_of(vk);
+#endif
 }
-
-/* ------------------------------------------------------------- observables */
-
-/* A press is a click unless the pointer moves while it is held down. The press
-   state, the pointer position and the counts live in the window's Input object. */
 
 /* ------------------------------------------------------------- dispatch */
 
@@ -161,7 +163,9 @@ void input_execute_command(Window* win, Command cmd)
 {
     if (cmd == CMD_NONE) return;
 
+#ifndef WITHOUT_TESTS
     window_input(win)->_command_counts[(int)cmd]++;
+#endif // !WITHOUT_TESTS
 
     /* Zoom and pan steer the media on screen; with no media there is nothing to
         move. */
@@ -302,8 +306,10 @@ void input_execute_command(Window* win, Command cmd)
 void input_handle_mouse_move(Window* win, int x, int y)
 {
     Input* in = window_input(win);
+#ifndef WITHOUT_TESTS
     in->_cursor_x = x;
     in->_cursor_y = y;
+#endif // !WITHOUT_TESTS
 
     if (in->_separator_down) {
         split_separator_drag(render_split(window_render(win)), x, y);
@@ -359,9 +365,11 @@ void input_handle_mouse_wheel(Window* win, int x, int y, int delta)
     if (touchpad_motion_gesture_active(window_touchpad(win))) return;
 
     Input* in = window_input(win);
+#ifndef WITHOUT_TESTS
     in->_cursor_x = x;
     in->_cursor_y = y;
     in->_wheel_accum += delta;
+#endif // !WITHOUT_TESTS
 
     /* Zoom needs media the composite can draw: decoded pixels or vector
        geometry. */
@@ -436,13 +444,17 @@ void input_handle_mouse_up(Window* win, int x, int y)
     if (!in->_button_down) return;
 
     if (in->_drag_active) {
+#ifndef WITHOUT_TESTS
         in->_drag_count++;
+#endif // !WITHOUT_TESTS
         in->_drag_x1 = x;
         in->_drag_y1 = y;
     } else {
+#ifndef WITHOUT_TESTS
         in->_click_count++;
         in->_last_click_x = x;
         in->_last_click_y = y;
+#endif // !WITHOUT_TESTS
         /* A click of the left button is a gesture: whatever is bound to it runs. */
         run_gesture_bindings(win, GEST_LEFT_CLICK, x, y);
     }
@@ -461,7 +473,9 @@ void input_handle_capture_lost(Window* win)
 
     if (!in->_button_down) return;
 
+#ifndef WITHOUT_TESTS
     if (in->_drag_active) in->_drag_count++;
+#endif // !WITHOUT_TESTS
     in->_button_down = false;
     in->_drag_active = false;
 }

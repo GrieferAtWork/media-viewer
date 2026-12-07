@@ -269,10 +269,12 @@ so `test_ui_click_button()` on a control of a closed window returns false.
 
 ## Input dispatch and the right-click menu
 
-`input.c` is the single place input becomes a `Command`. Its state - modifier bits,
-pointer position, press/drag flags, click and drag counts, command counts - is the
-`Input` object inlined in the window, reached by every handler through
-`window_input(win)`. `WM_KEYDOWN` walks the config
+`input.c` is the single place input becomes a `Command`. Its state - press/drag
+flags, separator and middle-zoom mode - is the `Input` object inlined in the
+window, reached by every handler through `window_input(win)`. The tracked
+modifier bits, pointer position, wheel accumulation, click/drag counts and
+per-command counts are members of the same object, compiled only when the
+self-test suite is (`WITHOUT_TESTS` drops them). `WM_KEYDOWN` walks the config
 binding table and runs every command whose trigger matches (`doc/config.md`); `WM_KEYUP`
 clears the modifier bits tracked from `VK_CONTROL`/`VK_SHIFT`/`VK_MENU` (the GUI uses
 `GetAsyncKeyState`). Neither reaches `input_handle_key*` while the text pane has focus,

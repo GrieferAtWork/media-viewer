@@ -137,18 +137,9 @@ typedef struct Binding {
 
 /* Everything one window remembers about the keys and the pointer that sent it
    messages. The object lives inside its window: it comes up with it and goes
-   with it, and is zero-initialised by the window's own construction. */
+   with it, and is zero-initialised by the window's own construction. The
+   counted state exists only for the self-test suite. */
 typedef struct Input {
-    unsigned _mod_state;                /* MOD_* mask of the modifier keys held down */
-
-    int _command_counts[CMD_COUNT];     /* per command: how often it ran here          */
-
-    int _cursor_x, _cursor_y;           /* last pointer position, client coordinates   */
-    int _wheel_accum;                   /* total wheel delta the window has seen       */
-
-    int _click_count, _drag_count;      /* finished presses, split by whether the pointer moved */
-    int _last_click_x, _last_click_y;   /* where the last click landed                 */
-
     bool _button_down;                  /* a left-button press is in progress          */
     bool _drag_active;                  /* the pointer moved while that press was held */
     int _drag_x0, _drag_y0;            /* where the press started                       */
@@ -160,6 +151,17 @@ typedef struct Input {
     int _middle_anchor_x;               /* the point that hold started at              */
     int _middle_anchor_y;               /* the zoom is held about it                   */
     int _middle_last_y;                 /* the pointer height the last move used       */
+
+#ifndef WITHOUT_TESTS
+    unsigned _mod_state;                /* MOD_* mask of the modifier keys held down   */
+    int _command_counts[CMD_COUNT];     /* per command: how often it ran here          */
+
+    int _cursor_x, _cursor_y;           /* last pointer position, client coordinates   */
+    int _wheel_accum;                   /* total wheel delta the window has seen       */
+
+    int _click_count, _drag_count;      /* finished presses, split by whether the pointer moved */
+    int _last_click_x, _last_click_y;   /* where the last click landed                 */
+#endif // !WITHOUT_TESTS
 } Input;
 
 /* The input state of a window; defined by window.c, where the object is inlined. */
