@@ -117,7 +117,11 @@ are released immediately after. The child PIDL comes from one of two routes:
   whose items are not children of a plain folder, such as search results.
 
 `show_in_explorer(file, origin_window)` (in `stubs.c`) uses that when the window
-is still open, and otherwise opens Explorer with `/select "<file>"`. In the
+is still open. Otherwise it opens a temporary apartment with
+`CoInitializeEx(NULL, COINIT_APARTMENTTHREADED)` - `S_OK` when the thread was not
+apartment-threaded yet (`CoUninitialize` closes it at the end), `S_FALSE` when it
+already is - and calls `SHOpenFolderAndSelectItems` with the file's PIDL from
+`ILCreateFromPathW`, which selects the item in its containing folder. In the
 self-test both are recorded instead of performed.
 
 ## Seed files

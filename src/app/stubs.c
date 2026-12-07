@@ -4,6 +4,7 @@
 
 #include <windows.h>
 #include <shellapi.h>
+#include <shlobj.h>
 #include <stdlib.h>
 #include <string.h>
 #include "util.h"
@@ -53,6 +54,7 @@ void open_externally(const char* path)
 /* "Show in Explorer": the view the file came from is still open, select the
    file in it and bring it to the front; otherwise open the containing folder
    with the file selected. */
+
 void show_in_explorer(const char* file, HWND origin_window)
 {
 #ifndef WITHOUT_TESTS
@@ -63,13 +65,29 @@ void show_in_explorer(const char* file, HWND origin_window)
     }
 #endif // !WITHOUT_TESTS
     if (origin_window && vo_explorer_select(origin_window, file)) return;
-    if (file) {
-        wchar_t* args = wide_from_utf8(heap_format("/select \"%s\"", file));
-        if (args) {
-            ShellExecuteW(NULL, L"open", L"explorer.exe", args, NULL, 0);
-            free(args);
-        }
+    if (!file)
+        return;
+
+    /* The shell calls need an apartment-threaded COM context on this thread.
+       S_OK means the apartment was opened here and has to be closed again;
+       S_FALSE means it was already there. */
+    HRESULT hr = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    if (hr != S_OK && hr != S_FALSE)
+        return;
+
+    wchar_t* wpath = wide_from_utf8(file);
+    PIDLIST_ABSOLUTE pidl = wpath ? ILCreateFromPathW(wpath) : NULL;
+    free(wpath);
+
+    if (pidl) {
+        // Passing the item's full PIDL makes the shell open its
+        // containing folder (reusing the existing Explorer) and
+        // select the item in it.
+        SHOpenFolderAndSelectItems(pidl, 0, NULL, 0);
+        ILFree(pidl);
     }
+
+    if (hr == S_OK) CoUninitialize();
 }
 
 /* The clipboard holds UTF-16: the text is widened, emptied into a movable
