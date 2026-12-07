@@ -41,3 +41,6 @@ __pycache__/
 
 # VS stuff
 /tools/ffmpeg-poc/.vs/
+/.vs/.vs/
+*.vcxproj.user
+*.sln.DotSettings.user

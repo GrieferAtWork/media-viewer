@@ -16,6 +16,10 @@ media-viewer.exe [file] [--perf-log] [--vo-seed=<file> | --vo-seed-and-delete=<f
 media-viewer.exe --preload-ffmpeg-dlls      loads the FFmpeg dlls and exits
 ```
 
+`build.bat` compiles through msbuild on `.vs\media-viewer.sln`
+(`.vs\media-viewer.vcxproj`): the `Debug`, `Release` and `Dist` configurations,
+objects in `build\app_d`, `build\app_r`, `build\app_dist`.
+
 All builds emit `.pdb` files. Exit codes: `doc/exit-codes.md`.
 
 `test.bat` runs `--preload-ffmpeg-dlls` before the suite so the first video test

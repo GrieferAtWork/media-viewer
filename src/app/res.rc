@@ -2,10 +2,11 @@
    Embeds the application icon and the command icons as ICON resources.
 
    build.bat runs src\tools\icon-generator\icon-generator.exe, which writes one
-   .ico per command plus the application icon into tools\icon-generator\icons,
-   and then compiles this file with rc into build\app\res.res, which the link
-   step folds into media-viewer.exe. The icon paths are relative to the project
-   root, which build.bat uses as its working directory.
+   .ico per command plus the application icon into tools\icon-generator\icons.
+   .vs\media-viewer.vcxproj compiles this file with rc into res.res in the
+   configuration's object directory, which the link step folds into
+   media-viewer.exe. The icon paths are relative to the project root, which the
+   project adds to rc's include path.
 
    Resource names are the numbers from src\app\icon_ids.h, which icons.c
    includes too. IDI_APP is 1 - the first icon group in the file, hence the one

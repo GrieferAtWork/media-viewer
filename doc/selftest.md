@@ -170,3 +170,12 @@ The capture is taken with `PrintWindow` right after the page is built. When the
 settings window's `WM_PAINT` has not run yet, the swatch rectangle is still the
 unpainted background and the frame around it is missing. Running the phase on its
 own, or re-running the suite, passes.
+
+### T15.25
+
+```
+  FAIL  T15.25   the painted swatch is 0,0,0, expected 18,52,86
+```
+
+Same mechanism as T15.16: the frame is captured right after the hex field is
+written, before the swatch's repaint has run.
