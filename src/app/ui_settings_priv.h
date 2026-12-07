@@ -1,0 +1,143 @@
+#ifndef APP_UI_SETTINGS_PRIV_H
+#define APP_UI_SETTINGS_PRIV_H
+
+#include "ui_settings.h"
+
+#include <windows.h>
+#include "config.h"
+#include "config_bindings.h"
+#include "input.h"
+
+/* --------------------------------------------------------------------------
+   Shared internals of the settings module: ui_settings.c owns the object, its
+   commands and its lifecycle; ui_settings_layout.c builds the pages and their
+   controls; ui_settings_paint.c draws the panel and the owner-drawn faces.
+   -------------------------------------------------------------------------- */
+
+#define SETTINGS_CLASS L"MediaViewerSettings"
+
+/* Tab ids match the `tab` field of the config key table. "all" is the last page. */
+#define SETTINGS_TAB_COUNT 12
+#define ALL_TAB            (SETTINGS_TAB_COUNT - 1)
+
+typedef struct SettingsTab {
+    const char* id;
+    const char* label;
+} SettingsTab;
+
+extern const SettingsTab g_tabs[SETTINGS_TAB_COUNT];
+
+/* Everything below is in logical (96 dpi) pixels. */
+#define SET_CLIENT_W   780
+#define SET_CLIENT_H   620
+#define SET_PAD        12
+#define SET_TAB_H      26
+#define SET_ROW_H      24
+#define SET_TALL_H     44     /* multiline rows: the menu layout, the view-order list */
+#define SET_HEAD_H     20
+#define SET_SUB_H      16
+#define SET_FOOT_H     36
+#define SET_LABEL_W    240
+#define SET_SCROLL_W   14
+#define SET_WARN_H     14
+#define SET_MAX_WARN   3
+#define SET_ICON_W     22     /* the revert / reset-to-default buttons */
+#define SET_SWATCH_W   22
+#define SET_EDIT_H     20
+#define SET_W_BOOL     22
+#define SET_W_ENUM     150
+#define SET_W_NUM      110
+#define SET_W_COLOUR   100
+#define SET_W_BIND     140
+#define SET_W_FILTER   220
+#define SET_BTN_W      90
+
+/* Control ids: one per key, plus the fixed buttons. */
+enum {
+    SET_ID_CONTROL = 1000,
+    SET_ID_REVERT  = 2000,
+    SET_ID_RESET   = 3000,
+    SET_ID_CHIP    = 4000,
+    SET_ID_TAB     = 5000,
+    SET_ID_FILTER  = 7000,
+    SET_ID_APPLY   = 8001,
+    SET_ID_SAVE    = 8002,
+    SET_ID_CANCEL  = 8003
+};
+
+enum { ROW_SECTION = 0, ROW_SUB = 1, ROW_FILTER = 2, ROW_CONTROL = 3 };
+
+typedef struct SettingsRow {
+    int key;                          /* index into the key table, -1 for a heading */
+    int type;                         /* ROW_*                                      */
+    const char* head;                 /* heading text of a ROW_SECTION/ROW_SUB row  */
+    int y, h;                         /* panel-relative, device px                  */
+    int cx, cy, cw, ch;               /* control rectangle, window coordinates      */
+    int sx, sy, sw, sh;               /* colour swatch, window coordinates          */
+} SettingsRow;
+
+struct SettingsWindow {
+    HWND    _hwnd;                          /* [1..1]                                        */
+    Window* _owner;                         /* [1..1]                                        */
+
+    Config  _stage;                         /* [valid_if(_stage_ready)] [owned strings]     */
+    Config  _opened;                        /* [valid_if(_stage_ready)] [owned strings]     */
+    bool    _stage_ready;                   /* [1..1]                                        */
+
+    int     _tab;                           /* [0..SETTINGS_TAB_COUNT-1]                    */
+    int     _page_tab;                      /* the tab the controls belong to               */
+    HWND    _tab_btn[SETTINGS_TAB_COUNT];   /* [1..1]                                        */
+    HWND    _filter;                        /* [1..1] the "All settings" filter edit        */
+    char*   _filter_text;                   /* [1..1] [owned]                               */
+    char*   _page_filter;                   /* [1..1] [owned] filter the controls were built*/
+
+    SettingsRow* _rows;                     /* [1..1] [owned] [0.._row_count]               */
+    int          _row_count;
+    int          _row_cap;
+    HWND*        _control;                  /* [1..1] [owned] one control per key, NULL when*/
+    HWND*        _revert;                   /* [1..1] [owned] one per key                   */
+    HWND*        _reset;                    /* [1..1] [owned] one per key                   */
+    HWND*        _chip;                     /* [1..1] [owned] key * MAX_BINDINGS_PER_COMMAND*/
+    bool*        _changed;                  /* [1..1] [owned] one per key                   */
+    int          _pending;                  /* keys whose stage differs from _opened        */
+
+    HWND  _apply, _save, _cancel;           /* [1..1]                                        */
+    HWND  _scroll;                          /* [0..1]                                        */
+    int   _scroll_pos;                      /* device px                                     */
+    bool  _busy;                            /* [1..1] layout is running: control text        */
+                                          /* changes reach WM_COMMAND re-entrantly         */
+    int   _content_h, _panel_top, _panel_h; /* device px                                     */
+    int   _pad, _tab_h, _foot_h;            /* device px                                     */
+
+    HFONT  _head_font, _label_font, _small_font, _mono_font, _italic_font;  /* [1..1] */
+    HBRUSH _bg_brush, _band_brush;          /* [1..1]                                        */
+
+    ConfigWarnings _warnings;               /* rejected values of this dialog               */
+};
+
+/* ---------------------------------------------------------------- shared helpers */
+
+int  settings_smaller(int a, int b);
+int  settings_larger(int a, int b);
+int  settings_tab_index(const char* id);
+bool settings_contains_ci(const char* haystack, const char* needle);
+char* settings_window_text_utf8(HWND h);
+void settings_set_control_text(HWND h, const char* utf8);
+
+void settings_make_fonts(SettingsWindow* s);
+void settings_make_brushes(SettingsWindow* s);
+
+void settings_update_changed(SettingsWindow* s);
+bool settings_accept(SettingsWindow* s, const ConfigKey* key, const char* text);
+void settings_refresh_control(SettingsWindow* s, int key_index);
+
+void settings_layout(SettingsWindow* s);
+SettingsRow* settings_find_row(SettingsWindow* s, int key_index);
+void settings_build_chips(SettingsWindow* s, int key_index, const SettingsRow* row);
+
+bool settings_hex_to_rgb(const char* hex, int* r, int* g, int* b);
+
+void settings_paint(SettingsWindow* s, HDC dc);
+void settings_draw_item(SettingsWindow* s, const DRAWITEMSTRUCT* dis);
+
+#endif

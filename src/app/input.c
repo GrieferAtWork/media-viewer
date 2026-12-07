@@ -265,6 +265,12 @@ void input_execute_command(Window* win, Command cmd)
         case CMD_ABOUT:
             window_toggle_about(win);
             break;
+        case CMD_SETTINGS:
+            window_toggle_settings(win);
+            break;
+        case CMD_SETTINGS_CLOSE:
+            window_close_settings(win);
+            break;
         case CMD_OPEN_MENU: {
             int mx, my;
             menu_anchor(win, &mx, &my);

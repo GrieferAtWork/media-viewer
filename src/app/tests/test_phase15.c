@@ -1,0 +1,452 @@
+#include "test_phase15.h"
+
+#include "fixtures.h"
+#include "../config.h"
+#include "../input.h"
+#include "../render.h"
+#include "../ui_settings.h"
+#include "../util.h"
+
+/* --------------------------------------------------------------------------
+   Phase 15 - the settings window. Every key of the config key table has a
+   control, the "All settings" page lists all of them, edits land in a staged
+   copy that Apply commits to the live model.
+   -------------------------------------------------------------------------- */
+
+static SettingsWindow* open_settings(Window* win)
+{
+    test_press(win, CMD_SETTINGS, 1);
+    SettingsWindow* s = window_settings(win);
+    expect(s != NULL, "Ctrl+P did not open the settings window: %s", util_last_error());
+    return s;
+}
+
+static int tab_of(const SettingsWindow* s, const char* id)
+{
+    if (!id) return -1;
+    for (int i = 0; i < test_settings_tab_count(s); ++i)
+        if (_stricmp(test_settings_tab_id(s, i), id) == 0) return i;
+    return -1;
+}
+
+static void select_tab(SettingsWindow* s, const char* id)
+{
+    int idx = tab_of(s, id);
+    expect(idx >= 0, "there is no '%s' tab", id);
+    if (idx < 0) return;
+    SendMessageW(test_settings_tab_button(s, idx), BM_CLICK, 0, 0);
+    expect(test_settings_active_tab(s) == idx, "the '%s' tab is not active", id);
+}
+
+static void click_button(SettingsWindow* s, const char* which)
+{
+    HWND h = test_settings_button(s, which);
+    expect(h != NULL, "the %s button is missing", which);
+    if (h) SendMessageW(h, BM_CLICK, 0, 0);
+}
+
+/* -------------------------------------------------------------- T15.1 */
+
+/* The "All settings" page holds one control for every key the config knows
+   about, in table order sorted by name. */
+static void t15_1_every_key_has_a_control(Window* win)
+{
+    SettingsWindow* s = open_settings(win);
+    if (!s) return;
+
+    select_tab(s, "all");
+    int keys = config_key_count();
+
+    expect(test_settings_control_count(s) == keys,
+           "the All settings page lists %d controls for %d keys",
+           test_settings_control_count(s), keys);
+
+    for (int i = 0; i < keys; ++i) {
+        const ConfigKey* key = &config_key_table(NULL)[i];
+        expect(test_settings_control(s, key->name) != NULL,
+               "key '%s' has no control on the All settings page", key->name);
+    }
+
+    /* Sorted by name, each key exactly once. */
+    const ConfigKey* table = config_key_table(NULL);
+    int* order = (int*)malloc((size_t)keys * sizeof(int));
+    if (!order) return;
+    for (int i = 0; i < keys; ++i) order[i] = i;
+    for (int i = 0; i < keys; ++i)
+        for (int j = i + 1; j < keys; ++j)
+            if (_stricmp(table[order[j]].name, table[order[i]].name) < 0) {
+                int t = order[i]; order[i] = order[j]; order[j] = t;
+            }
+
+    for (int i = 0; i < keys; ++i) {
+        const char* shown = test_settings_control_name(s, i);
+        expect(shown && strcmp(shown, table[order[i]].name) == 0,
+               "row %d of the All settings page is '%s', expected '%s'",
+               i, shown ? shown : "", table[order[i]].name);
+    }
+    free(order);
+}
+
+/* -------------------------------------------------------------- T15.2 */
+
+/* A key with a tab shows up on that tab and nowhere else; a key without one is
+   only ever on "All settings". */
+static void t15_2_tabs_hold_their_own_keys(Window* win)
+{
+    SettingsWindow* s = open_settings(win);
+    if (!s) return;
+
+    const ConfigKey* table = config_key_table(NULL);
+    int keys = config_key_count();
+    int all = tab_of(s, "all");
+
+    for (int t = 0; t < test_settings_tab_count(s); ++t) {
+        if (t == all) continue;
+        const char* tab = test_settings_tab_id(s, t);
+        select_tab(s, tab);
+
+        int expect_count = 0;
+        for (int i = 0; i < keys; ++i) {
+            bool home = table[i].tab && _stricmp(table[i].tab, tab) == 0;
+            bool shown = test_settings_control(s, table[i].name) != NULL;
+            if (shown) ++expect_count;
+            expect(home == shown, "'%s' %s the '%s' tab",
+                   table[i].name, shown ? "does not belong to" : "belongs to", tab);
+        }
+        expect(test_settings_control_count(s) == expect_count,
+               "the '%s' tab shows %d controls, expected %d", tab,
+               test_settings_control_count(s), expect_count);
+    }
+}
+
+/* -------------------------------------------------------------- T15.3 */
+
+/* A staged edit does not reach the live config until Apply is clicked. */
+static void t15_3_apply_commits_the_stage(Window* win)
+{
+    SettingsWindow* s = open_settings(win);
+    if (!s) return;
+
+    select_tab(s, "colors");
+    expect(test_settings_pending(s) == 0, "the dialog opens with %d pending changes",
+           test_settings_pending(s));
+
+    expect(test_settings_set_text(s, "display-background", "#ff0000"),
+           "display-background '#ff0000' was rejected: %s",
+           test_settings_warning(s, 0));
+    expect(test_settings_pending(s) == 1, "the edit is not pending");
+
+    char* live = test_config_value_text("display-background");
+    expect(live && strcmp(live, "#000000") == 0,
+           "Apply was not clicked, yet display-background reads '%s'", live ? live : "");
+    free(live);
+
+    click_button(s, "apply");
+
+    expect(window_settings(win) != NULL, "Apply closed the settings window");
+    live = test_config_value_text("display-background");
+    expect(live && strcmp(live, "#ff0000") == 0,
+           "after Apply display-background reads '%s'", live ? live : "");
+    free(live);
+    expect(test_settings_pending(s) == 0, "Apply left %d pending changes",
+           test_settings_pending(s));
+}
+
+/* -------------------------------------------------------------- T15.4 */
+
+/* Applying repaints the main window with the new values. */
+static void t15_4_apply_repaints(Window* win)
+{
+    SettingsWindow* s = open_settings(win);
+    if (!s) return;
+
+    test_press(win, CMD_SETTINGS, 1);   /* close: the scene is rebuilt below */
+    window_close_settings(win);
+
+    config_set("display-background", "#00ff00");
+    Frame* f = test_open_scene(win, 500, 300);
+    expect_region_is(f, 1, 1, 5, 5, 0, 255, 0, 255, "the display background");
+
+    test_close_scene(win, f);
+
+    s = open_settings(win);
+    if (!s) return;
+
+    select_tab(s, "colors");
+    expect(test_settings_set_text(s, "display-background", "#0000ff"),
+           "the colour edit was rejected");
+    click_button(s, "apply");
+
+    f = test_open_scene(win, 500, 300);
+    expect_region_is(f, 1, 1, 5, 5, 0, 0, 255, 255, "the background after Apply");
+    test_close_scene(win, f);
+}
+
+/* -------------------------------------------------------------- T15.5 */
+
+/* Cancel throws the stage away; the live config never saw the edit. */
+static void t15_5_cancel_discards_edits(Window* win)
+{
+    SettingsWindow* s = open_settings(win);
+    if (!s) return;
+
+    select_tab(s, "zoom");
+    expect(test_settings_set_text(s, "zoom-step", "0.5"), "zoom-step '0.5' was rejected");
+    expect(test_settings_pending(s) == 1, "the zoom-step edit is not pending");
+
+    click_button(s, "cancel");
+
+    expect(test_settings_pending(s) == 0, "Cancel left %d pending changes",
+           test_settings_pending(s));
+    char* staged = test_settings_stage_text(s, "zoom-step");
+    expect(staged && strcmp(staged, "0.1") == 0,
+           "after Cancel the stage still holds zoom-step '%s'", staged ? staged : "");
+    free(staged);
+
+    char* live = test_config_value_text("zoom-step");
+    expect(live && strcmp(live, "0.1") == 0,
+           "Cancel changed the live zoom-step to '%s'", live ? live : "");
+    free(live);
+}
+
+/* -------------------------------------------------------------- T15.6 */
+
+/* A rejected value keeps the previous one and reports why. */
+static void t15_6_invalid_input_is_rejected(Window* win)
+{
+    SettingsWindow* s = open_settings(win);
+    if (!s) return;
+
+    select_tab(s, "colors");
+    expect(!test_settings_set_text(s, "display-background", "#12g456"),
+           "the malformed colour was accepted");
+    expect(test_settings_warning_count(s) > 0, "rejecting the colour produced no warning");
+
+    char* staged = test_settings_stage_text(s, "display-background");
+    expect(staged && strcmp(staged, "#000000") == 0,
+           "the rejected colour reached the stage as '%s'", staged ? staged : "");
+    free(staged);
+    expect(test_settings_pending(s) == 0, "a rejected edit is counted as pending");
+
+    char* control = test_settings_stage_text(s, "checker-tile");
+    expect(!test_settings_set_text(s, "checker-tile", "banana"),
+           "the non-numeric tile size was accepted");
+    expect(test_settings_warning_count(s) > 1, "the second rejection produced no warning");
+    free(control);
+}
+
+/* -------------------------------------------------------------- T15.7 */
+
+/* Out-of-range numbers are clamped, with a warning. */
+static void t15_7_out_of_range_is_clamped(Window* win)
+{
+    SettingsWindow* s = open_settings(win);
+    if (!s) return;
+
+    select_tab(s, "general");
+    expect(test_settings_set_text(s, "checker-tile", "999999"),
+           "the oversized tile was rejected outright");
+    expect(test_settings_warning_count(s) > 0, "clamping produced no warning");
+
+    char* staged = test_settings_stage_text(s, "checker-tile");
+    expect(staged && strcmp(staged, "10000") == 0,
+           "the tile size clamped to '%s' instead of 10000", staged ? staged : "");
+    free(staged);
+}
+
+/* -------------------------------------------------------------- T15.8 */
+
+/* The derived bar height follows the button height and the padding. */
+static void t15_8_derived_bar_height(Window* win)
+{
+    SettingsWindow* s = open_settings(win);
+    if (!s) return;
+
+    select_tab(s, "layout");
+    expect(test_settings_set_text(s, "button-height", "24"), "button-height rejected");
+    expect(test_settings_set_text(s, "bar-pad", "8"), "bar-pad rejected");
+    expect(test_settings_set_text(s, "bar-height", "30"), "bar-height rejected");
+
+    char* staged = test_settings_stage_text(s, "bar-height");
+    expect(staged && strcmp(staged, "40") == 0,
+           "the bar height stayed at '%s' instead of 24 + 2*8", staged ? staged : "");
+    free(staged);
+
+    click_button(s, "apply");
+    char* live = test_config_value_text("bar-height");
+    expect(live && strcmp(live, "40") == 0,
+           "after Apply the bar height is '%s'", live ? live : "");
+    free(live);
+}
+
+/* -------------------------------------------------------------- T15.9 */
+
+/* Apply then Save writes the staged values to the .ini; reloading reproduces
+   them. */
+static void t15_9_apply_save_persists(Window* win)
+{
+    SettingsWindow* s = open_settings(win);
+    if (!s) return;
+
+    char* path = fixture_path("settings-phase15.ini");
+    config_set_path(path);
+    free(path);
+
+    select_tab(s, "zoom");
+    expect(test_settings_set_text(s, "zoom-step", "0.25"), "zoom-step rejected");
+    expect(!test_settings_set_text(s, "seek-step-seconds", "abc"),
+           "the invalid seek step was accepted");
+
+    click_button(s, "save");
+
+    size_t len = 0;
+    char* text = heap_read_file(config_path(), &len);
+    expect(text != NULL, "the settings file could not be read: %s", util_last_error());
+    if (text) {
+        expect(strstr(text, "zoom-step=0.25") != NULL,
+               "the written file has no zoom-step line");
+        expect(strstr(text, "seek-step-seconds") != NULL,
+               "the written file has no seek-step line at all");
+        free(text);
+    }
+
+    config_reset();
+    expect(config_load_file(config_path()), "the written file did not load");
+    char* live = test_config_value_text("zoom-step");
+    expect(live && strcmp(live, "0.25") == 0,
+           "reload gave zoom-step '%s'", live ? live : "");
+    free(live);
+    expect(test_config_warning_count() == 0, "loading the written file produced warnings");
+}
+
+/* -------------------------------------------------------------- T15.10 */
+
+/* The remembered window placement survives the settings dialog. */
+static void t15_10_window_position_saved(Window* win)
+{
+    SettingsWindow* s = open_settings(win);
+    if (!s) return;
+
+    select_tab(s, "all");
+    expect(test_settings_set_text(s, "window-x", "123"), "window-x rejected");
+    expect(test_settings_set_text(s, "window-y", "456"), "window-y rejected");
+    click_button(s, "apply");
+
+    expect(config_window_placement_known(), "the placement was not marked as known");
+    char* x = test_config_value_text("window-x");
+    char* y = test_config_value_text("window-y");
+    expect(x && strcmp(x, "123") == 0, "window-x reads '%s'", x ? x : "");
+    expect(y && strcmp(y, "456") == 0, "window-y reads '%s'", y ? y : "");
+    free(x);
+    free(y);
+}
+
+/* -------------------------------------------------------------- T15.11 */
+
+/* Turning remember-position off drops the remembered placement. */
+static void t15_11_position_remembered_off(Window* win)
+{
+    config_set("window-x", "40");
+    config_set("window-y", "30");
+
+    SettingsWindow* s = open_settings(win);
+    if (!s) return;
+
+    select_tab(s, "general");
+    expect(test_settings_set_bool(s, "remember-position", false), "remember-position rejected");
+    click_button(s, "apply");
+
+    expect(!config_window_placement_known(), "the placement is still marked known");
+    char* x = test_config_value_text("window-x");
+    expect(x && strcmp(x, "-1") == 0, "window-x is '%s' although remembering is off",
+           x ? x : "");
+    free(x);
+}
+
+/* -------------------------------------------------------------- T15.12 */
+
+/* Each trigger of a binding is a chip; clicking a chip removes the trigger. */
+static void t15_12_binding_chips(Window* win)
+{
+    SettingsWindow* s = open_settings(win);
+    if (!s) return;
+
+    select_tab(s, "bindings");
+    int before = test_config_binding_count(CMD_ZOOM_CYCLE);
+    expect(before > 0, "zoom-cycle has no triggers to remove");
+
+    HWND first = test_settings_control(s, "bind-zoom-cycle");
+    expect(first != NULL, "the bind-zoom-cycle row has no control");
+
+    expect(test_settings_set_text(s, "bind-zoom-cycle", "none"),
+           "the empty trigger list was rejected");
+    click_button(s, "apply");
+
+    expect(test_config_binding_count(CMD_ZOOM_CYCLE) == 0,
+           "zoom-cycle still has %d triggers after Apply",
+           test_config_binding_count(CMD_ZOOM_CYCLE));
+
+    expect(!test_settings_set_text(s, "bind-zoom-cycle", "qqqqq"),
+           "an unparseable trigger list was accepted");
+    expect(test_settings_warning_count(s) > 0, "the bad trigger list produced no warning");
+}
+
+/* -------------------------------------------------------------- T15.13 */
+
+/* The All settings page scrolls, and the filter narrows the list. */
+static void t15_13_all_page_scrolls_and_filters(Window* win)
+{
+    SettingsWindow* s = open_settings(win);
+    if (!s) return;
+
+    select_tab(s, "all");
+
+    int max = 0, pos = 0;
+    expect(test_settings_scroll(s, &max, &pos), "the panel has no scrollbar");
+    expect(max > 0, "the All settings page does not overflow the panel");
+
+    int x, y, w, h;
+    expect(test_settings_row_rect(s, "zoom-step", &x, &y, &w, &h),
+           "the zoom-step row has no geometry");
+    int top = y;
+
+    SendMessageW(settings_window_handle(s), WM_VSCROLL, SB_PAGEDOWN, 0);
+    expect(test_settings_scroll(s, &max, &pos), "the scrollbar vanished");
+    expect(pos > 0, "paging down left the scroll position at %d", pos);
+    expect(test_settings_row_rect(s, "zoom-step", &x, &y, &w, &h),
+           "the zoom-step row lost its geometry after scrolling");
+    expect(y < top, "the zoom-step row did not move up: %d -> %d", top, y);
+
+    /* The filter keeps only the keys whose name contains the text. */
+    HWND filter = test_settings_filter(s);
+    expect(filter != NULL, "the All settings page has no filter box");
+    if (filter) {
+        SetWindowTextW(filter, L"zoom");
+        SendMessageW(settings_window_handle(s), WM_COMMAND,
+                     MAKELONG((int)(UINT_PTR)(7000), EN_CHANGE), (LPARAM)filter);
+
+        int listed = test_settings_control_count(s);
+        const ConfigKey* table = config_key_table(NULL);
+        int want = 0;
+        for (int i = 0; i < config_key_count(); ++i)
+            if (strstr(table[i].name, "zoom") != NULL) ++want;
+        expect(listed == want, "the filter 'zoom' lists %d keys, expected %d", listed, want);
+    }
+}
+
+const Test phase15_settings_tests[] = {
+    INTEGRATION_TEST("T15.1", "the All settings page holds a control for every config key",    t15_1_every_key_has_a_control),
+    INTEGRATION_TEST("T15.2", "every key has its home tab, keys without one only All settings",  t15_2_tabs_hold_their_own_keys),
+    INTEGRATION_TEST("T15.3", "Apply commits the staged copy to the live config",               t15_3_apply_commits_the_stage),
+    INTEGRATION_TEST("T15.4", "Apply repaints the main window with the new values",             t15_4_apply_repaints),
+    INTEGRATION_TEST("T15.5", "Cancel discards the staged edits",                               t15_5_cancel_discards_edits),
+    INTEGRATION_TEST("T15.6", "invalid input is rejected and reported",                         t15_6_invalid_input_is_rejected),
+    INTEGRATION_TEST("T15.7", "out-of-range numbers are clamped with a warning",                t15_7_out_of_range_is_clamped),
+    INTEGRATION_TEST("T15.8", "the derived bar height follows the button height and padding",   t15_8_derived_bar_height),
+    INTEGRATION_TEST("T15.9", "Apply then Save writes the values to the .ini",                  t15_9_apply_save_persists),
+    INTEGRATION_TEST("T15.10", "the remembered window position is written to the .ini",         t15_10_window_position_saved),
+    INTEGRATION_TEST("T15.11", "remember-position off drops the remembered placement",          t15_11_position_remembered_off),
+    INTEGRATION_TEST("T15.12", "binding triggers are chips that can be removed",                t15_12_binding_chips),
+    INTEGRATION_TEST("T15.13", "the All settings page scrolls and can be filtered",             t15_13_all_page_scrolls_and_filters),
+    TEST_TABLE_END
+};

@@ -9,6 +9,7 @@
 #include "ui_bar.h"
 #include "render.h"
 #include "ui_about.h"
+#include "ui_settings.h"
 #include "touchpad_motion.h"
 #include "vieworder.h"
 #include "watch.h"
@@ -94,6 +95,12 @@ PosStore* window_posstore(Window* window);
 AboutWindow* window_about(Window* window);
 void         window_toggle_about(Window* window);  /* open it, close it if open */
 void         window_close_about(Window* window);   /* destroy it when there is one */
+
+/* The settings window this window owns: allocated the moment it is first shown
+   and released when it is closed. NULL while no settings window exists. */
+SettingsWindow* window_settings(Window* window);
+void            window_toggle_settings(Window* window);
+void            window_close_settings(Window* window);
 
 void    window_monitor_size(Window* window, int* w, int* h);
 /* The monitor the window lives on, in screen coordinates. */

@@ -1,0 +1,81 @@
+#ifndef APP_UI_SETTINGS_H
+#define APP_UI_SETTINGS_H
+
+#include "definc.h"
+
+#include <windows.h>
+#include <stdbool.h>
+
+#ifndef APP_WINDOW_FWD
+#define APP_WINDOW_FWD
+typedef struct Window Window;   /* opaque: the object window.c defines */
+#endif /* APP_WINDOW_FWD */
+
+/* --------------------------------------------------------------------------
+   ui_settings.c - the settings window: a tab strip, one control per config key
+   and the "All settings" page that lists every key the app knows about. The
+   dialog edits a staged copy of the config; Apply commits it to the live model,
+   Save commits and writes the .ini, Cancel throws the stage away. Layout rules:
+   doc/rendering.md.
+   -------------------------------------------------------------------------- */
+
+/* One settings window. Its members are private to ui_settings.c. */
+typedef struct SettingsWindow SettingsWindow;
+
+/* Build the settings window of `owner`: the object, its window and the controls
+   inside it. NULL when anything failed; util_last_error() then holds the reason. */
+SettingsWindow* settings_window_create(Window* owner);
+
+/* Destroy the window and free the object. */
+void settings_window_destroy(SettingsWindow* settings);
+
+HWND settings_window_handle(const SettingsWindow* settings);
+
+
+#ifndef WITHOUT_TESTS
+/* Number of tabs and the id of each one ("general", "colors", ..., "all"). */
+int         test_settings_tab_count(const SettingsWindow* s);
+const char* test_settings_tab_id(const SettingsWindow* s, int index);
+HWND        test_settings_tab_button(const SettingsWindow* s, int index);
+
+/* The active tab index (-1 when the id is unknown). */
+int         test_settings_active_tab(const SettingsWindow* s);
+
+/* The keys the active tab lists, in the order the dialog shows them. */
+int         test_settings_control_count(const SettingsWindow* s);
+const char* test_settings_control_name(const SettingsWindow* s, int index);
+HWND        test_settings_control(const SettingsWindow* s, const char* key);
+
+/* Feed a value into the staged copy the way the control would. */
+bool        test_settings_set_text(SettingsWindow* s, const char* key, const char* text);
+bool        test_settings_set_bool(SettingsWindow* s, const char* key, bool value);
+bool        test_settings_set_enum(SettingsWindow* s, const char* key, const char* value);
+
+/* Canonical text of a staged value (heap copy, caller frees) and the number of
+   keys whose staged value differs from the one the dialog opened with. */
+char*       test_settings_stage_text(const SettingsWindow* s, const char* key);
+char*       test_settings_opened_text(const SettingsWindow* s, const char* key);
+int         test_settings_pending(const SettingsWindow* s);
+
+/* Rejected values the dialog still shows. */
+int         test_settings_warning_count(const SettingsWindow* s);
+const char* test_settings_warning(const SettingsWindow* s, int index);
+
+/* Footer buttons: "apply", "save", "cancel". */
+HWND        test_settings_button(const SettingsWindow* s, const char* which);
+
+/* The filter box of the "All settings" page. */
+HWND        test_settings_filter(const SettingsWindow* s);
+
+/* Vertical scrolling of the panel: the range the scrollbar covers. */
+bool        test_settings_scroll(const SettingsWindow* s, int* max, int* pos);
+
+/* The rectangle of one key's label row, in device pixels. */
+bool        test_settings_row_rect(const SettingsWindow* s, const char* key,
+                                   int* x, int* y, int* w, int* h);
+
+/* The colour swatch next to a colour control, RGBA. */
+bool        test_settings_swatch(const SettingsWindow* s, const char* key,
+                                 int* r, int* g, int* b);
+#endif // !WITHOUT_TESTS
+#endif

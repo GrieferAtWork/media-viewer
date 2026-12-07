@@ -244,6 +244,31 @@ wheel is not a binding: it always zooms about the cursor.
 | `bind-rename-confirm` / `bind-rename-cancel` / `bind-settings-close` | `none` | dialog buttons |
 | `bind-open-menu` | `apps` | the context menu, at the pointer |
 
+## Key table metadata
+
+`config_keys.c` holds the table: `name`, `label`, `kind`, `def`, the offset into
+`Config`, the range, the enum names, the binding slot, and the settings-dialog
+`tab`, `section` and `sub`. `config_key_table(NULL)` gives the array,
+`config_key_count()` its length, `config_find_key(name)` one entry. A key with no
+`tab` belongs only to the "All settings" page. Table data is read-only and needs
+no lock.
+
+## Staging
+
+The settings dialog edits a copy rather than the live model:
+
+- `config_snapshot(&stage)` deep-copies the live config; the copy owns its heap
+  strings and is released with `config_snapshot_free()`.
+- `config_stage_set(&stage, key, text, &warnings)` runs the same validation and
+  normalisation as a live setter, on the copy.
+- `config_apply(&stage)` commits every key of the copy into the live config and
+  returns whether anything changed; the dirty flag is set by the normalisation
+  inside it, so `config_save()` writes afterwards.
+
+Window geometry is never taken from a stage: `window.c` records the placement of
+the live window, and the dialog re-writes those keys from the live model before
+committing, unless the user changed them in the dialog.
+
 ## Derived rules
 
 `normalize()` runs after a full `.ini` load and after every accepted setter value:

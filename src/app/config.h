@@ -177,6 +177,92 @@ typedef struct Config {
     int     binding_count[CMD_COUNT];                        /* in use per command: 0..MAX_BINDINGS_PER_COMMAND */
 } Config;
 
+/* --------------------------------------------------------------------------
+   The key table, public so a UI can build a control for every key without
+   knowing the keys in advance. Adding a setting means adding a row to the
+   table in config_keys.c: nothing else has to change.
+
+   `label`, `tab`, `section` and `sub` are the settings dialog's own layout
+   data: a key with no tab has its home only on the "All settings" page.
+   -------------------------------------------------------------------------- */
+typedef enum ConfigKind {
+    CFG_BOOL, CFG_INT, CFG_FLOAT, CFG_COLOUR, CFG_ENUM, CFG_BINDING,
+    CFG_STRING, CFG_LAYOUT
+} ConfigKind;
+
+typedef struct ConfigKey {
+    const char*  name;         /* the name written to the .ini */
+    const char*  label;        /* what the settings dialog shows */
+    ConfigKind   kind;
+    const char*  def;          /* documented default, in .ini syntax */
+    size_t       offset;       /* address of the field inside Config */
+    double       min, max;     /* valid range, when has_range is set */
+    bool         has_range;
+    bool         clamp;        /* out of range -> clamp; otherwise keep old */
+    const char*  enums[8];     /* valid enum/key names, when applicable */
+    int          enum_count;
+    int          slot;         /* the command a CFG_BINDING key belongs to */
+    const char*  tab;          /* the settings tab it belongs to, or NULL */
+    const char*  section;      /* heading on that tab */
+    const char*  sub;          /* sub-heading under the section */
+} ConfigKey;
+
+/* Rejected values, one readable message each. The config keeps one of these;
+   the settings dialog keeps its own. */
+typedef struct ConfigWarnings {
+    char** items;      // [1..1] [owned] [0..count] [owned]
+    int    count;
+    int    cap;
+} ConfigWarnings;
+
+void        config_warnings_clear(ConfigWarnings* w);
+void        config_warnings_free(ConfigWarnings* w);   /* clear + release the array */
+int         config_warnings_count(const ConfigWarnings* w);
+const char* config_warnings_at(const ConfigWarnings* w, int index);
+
+/* The static key table and a lookup by name (case-insensitive). Neither takes
+   the lock: the table never changes. */
+const ConfigKey* config_key_table(int* out_count);
+const ConfigKey* config_find_key(const char* name);
+
+/* Canonical .ini text of `key`'s value in `cfg`. Heap string; the caller frees. */
+char* config_value_text(const Config* cfg, const ConfigKey* key);
+
+/* Validate `text` for `key` and store it in `cfg`. A rejected value leaves the
+   model alone and appends the reason to `warnings` (may be NULL). `*changed`
+   reports whether the model moved; it may be NULL. `derive` runs the derived
+   rules (bar height, background alias) afterwards. */
+bool config_value_set(Config* cfg, const ConfigKey* key, const char* text,
+                      ConfigWarnings* warnings, bool* changed, bool derive);
+
+/* Derived rules over a whole model: what a single key cannot decide on its own.
+   Returns true when one of them moved a value. */
+bool config_normalize(Config* cfg);
+
+/* How many keys the table holds. */
+int config_key_count(void);
+
+/* window-x, window-y and window-maximized describe one remembered placement:
+   they are written as a group and mean nothing without it. */
+bool config_is_placement_key(const ConfigKey* key);
+
+/* --------------------------------------------------------------------------
+   Staging: a settings dialog works on a copy of the config and commits it when
+   the user applies it. A staged copy owns its heap strings, so it has to be
+   released with config_snapshot_free().
+   -------------------------------------------------------------------------- */
+/* Copy the live config into `out`. false when an allocation failed. */
+bool config_snapshot(Config* out);                        // [lock]
+void config_snapshot_free(Config* stage);
+
+/* Set one key of a staged copy. The live config is not touched. */
+bool config_stage_set(Config* stage, const char* key, const char* text,
+                      ConfigWarnings* warnings);
+
+/* Commit a staged copy: every key of `stage` goes into the live config. Returns
+   true when at least one value changed. */
+bool config_apply(const Config* stage);                   // [lock]
+
 /* `[lock]` on an entry point: it takes the config lock itself, so it is safe to
    call from any thread. `config()` takes no lock: a thread reading through it
    holds config_lock() while it does, since a setter can replace a heap string at

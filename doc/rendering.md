@@ -416,3 +416,40 @@ The notices are the TEXT resource `RID_ABOUT_NOTICES` (`res.rc`, from
 `src/app/about_licenses.txt`), read with `FindResource`/`LoadResource`/`LockResource` and
 widened to UTF-16. `ESC` and `F1` are handled by the window and by a subclass of the
 notice control, so the key closes it even when the text area holds the focus.
+
+## The settings window
+
+`window_toggle_settings()` (`ui_settings.c`) opens it: `CMD_SETTINGS` (Ctrl+P) and the
+menu entry "Settings..." run it, `CMD_SETTINGS_CLOSE` and ESC close it. `window.c` keeps
+a `SettingsWindow*` per window, `NULL` while closed; the owner's `WM_CLOSE` and
+`window_destroy()` close it too, so it never outlives its owner.
+
+It is a top-level owned window of its own class, driven by the same message loop as the
+main window (`WM_DESTROY` posts no quit), and laid out in logical (96 dpi) pixels scaled
+by `dpi_scale`: a tab strip, a warning band below it, a scrollable panel, and a footer
+with the status line and the Apply/Save/Cancel buttons. `ui_settings_layout.c` builds the
+page and its controls, `ui_settings_paint.c` draws the panel, the bands, the status text,
+the row labels, the colour swatches and the owner-drawn faces. `WM_ERASEBKGND` is answered
+with 1 and `WM_PAINT` fills the client area.
+
+Every page comes from the config key table: the tabs are its `tab` field, the headings its
+`section` and `sub` fields. "All settings" lists every key in the table sorted by name,
+including keys with no tab of their own, with a filter edit that keeps the keys whose name
+contains the given text. Control per kind: checkbox for bool, `CBS_DROPDOWNLIST` combobox
+for enum, `ES_NUMBER` edit for int, plain edit for float and colour, multiline edit for the
+menu layout and the view-order list, one owner-drawn chip per trigger of a binding key —
+clicking a chip removes that trigger. Controls are destroyed and recreated when the tab or
+the filter changes; rows scrolled out of the panel are placed 1x1 at its bottom, so every
+listed key still has a control. The scrollbar exists only when the content is taller than
+the panel, and `WM_VSCROLL` moves the rows.
+
+Edits go to the staged copy. A rejected value is not stored and shows as a warning line
+(3 at most) under the tab strip. Apply commits the stage and repaints the main window with
+`ui_invalidate(window_render(owner))`, Save commits and writes the .ini, Cancel restores
+the snapshot taken when the dialog opened. Revert (↺) returns one key to the value it had
+when the dialog opened, reset (⊗) to its default; both are drawn per row on the "All
+settings" page. Apply, Save and Cancel are disabled while nothing is pending. Fonts follow
+`ui-font`/`ui-font-size`/`font-size`, the background `display-background`, the bands
+`bar-background`, the ink `text-color`; `WM_DPICHANGED` remakes the fonts and moves the
+window to the suggested rect. Self-tests reach the dialog through the `test_settings_*()`
+hooks in `ui_settings.h`.
