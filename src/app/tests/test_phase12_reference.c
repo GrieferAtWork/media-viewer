@@ -300,16 +300,16 @@ static void t12_15_menu_and_key(Window* win)
     expect(!same, "\"Copy reference\" is drawn with the \"Copy filename\" glyph");
 
     /* ctrl+shift+c runs it; ctrl+c still runs the plain copy. */
-    int refs  = test_input_command_exec_count(CMD_COPY_REFERENCE);
-    int names = test_input_command_exec_count(CMD_COPY_FILENAME);
+    int refs  = test_input_command_exec_count(win, CMD_COPY_REFERENCE);
+    int names = test_input_command_exec_count(win, CMD_COPY_FILENAME);
     test_ui_send_key_combo(win, 'C', KEY_MOD_SHIFT);
-    expect(test_input_command_exec_count(CMD_COPY_REFERENCE) == refs,
+    expect(test_input_command_exec_count(win, CMD_COPY_REFERENCE) == refs,
            "shift+c alone ran the reference command");
     test_ui_send_key_combo(win, 'C', KEY_MOD_CTRL | KEY_MOD_SHIFT);
-    expect(test_input_command_exec_count(CMD_COPY_REFERENCE) == refs + 1,
+    expect(test_input_command_exec_count(win, CMD_COPY_REFERENCE) == refs + 1,
            "ctrl+shift+c ran %d reference commands",
-           test_input_command_exec_count(CMD_COPY_REFERENCE) - refs);
-    expect(test_input_command_exec_count(CMD_COPY_FILENAME) == names,
+           test_input_command_exec_count(win, CMD_COPY_REFERENCE) - refs);
+    expect(test_input_command_exec_count(win, CMD_COPY_FILENAME) == names,
            "ctrl+shift+c also ran the plain copy");
 
     test_close_scene(win, f);

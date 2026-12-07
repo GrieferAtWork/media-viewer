@@ -133,6 +133,38 @@ typedef struct Binding {
     int area;     /* TriggerArea; mouse bindings only                   */
 } Binding;
 
+/* ---------------------------------------------------------------- the input state */
+
+/* Everything one window remembers about the keys and the pointer that sent it
+   messages. The object lives inside its window: it comes up with it and goes
+   with it, and is zero-initialised by the window's own construction. */
+typedef struct Input {
+    unsigned _mod_state;                /* MOD_* mask of the modifier keys held down */
+
+    int _command_counts[CMD_COUNT];     /* per command: how often it ran here          */
+
+    int _cursor_x, _cursor_y;           /* last pointer position, client coordinates   */
+    int _wheel_accum;                   /* total wheel delta the window has seen       */
+
+    int _click_count, _drag_count;      /* finished presses, split by whether the pointer moved */
+    int _last_click_x, _last_click_y;   /* where the last click landed                 */
+
+    bool _button_down;                  /* a left-button press is in progress          */
+    bool _drag_active;                  /* the pointer moved while that press was held */
+    int _drag_x0, _drag_y0;            /* where the press started                       */
+    int _drag_x1, _drag_y1;            /* where the pointer last was during the drag    */
+
+    bool _separator_down;               /* a press is dragging the split separator     */
+
+    bool _middle_zoom;                  /* the middle button is held on the media      */
+    int _middle_anchor_x;               /* the point that hold started at              */
+    int _middle_anchor_y;               /* the zoom is held about it                   */
+    int _middle_last_y;                 /* the pointer height the last move used       */
+} Input;
+
+/* The input state of a window; defined by window.c, where the object is inlined. */
+Input* window_input(Window* win);
+
 /* --- handlers wired to the window procedure --- */
 /* Every handler works on the window whose message loop delivered the event. */
 void input_handle_key(Window* win, int vk);            /* WM_KEYDOWN: runs every binding    */
@@ -156,9 +188,9 @@ void input_handle_middle_release(Window* win, int x, int y);       /* ends the z
 void input_handle_x_button(Window* win, int x, int y, int button); /* XBUTTON1 / XBUTTON2   */
 void input_handle_capture_lost(Window* win);                       /* WM_CAPTURECHANGED: end the drag      */
 
-/* true while a middle-button press on the media is in progress: the pointer's
-   vertical movement is being read as zoom. */
-bool input_middle_zoom_active(void);
+/* true while a middle-button press on this window's media is in progress: the
+   pointer's vertical movement is being read as zoom. */
+bool input_middle_zoom_active(Window* win);
 
 void input_execute_command(Window* win, Command cmd);
 
@@ -184,22 +216,22 @@ void test_ui_mouse_middle_up(Window* win, int x, int y);
 void test_ui_mouse_back_click(Window* win, int x, int y);       /* the mouse "back" button        */
 void test_ui_mouse_forward_click(Window* win, int x, int y);    /* the mouse "forward" button     */
 
-/* --- observable state --- */
-int test_input_command_exec_count(Command cmd);
-int test_input_cursor_x(void);
-int test_input_cursor_y(void);
-int test_input_wheel_accum(void);
-int test_input_click_count(void);        /* press/release with no movement */
-int test_input_drag_count(void);         /* press/release with movement */
-int test_input_last_click_x(void);
-int test_input_last_click_y(void);
-bool test_input_drag_active(void);
-bool test_input_separator_drag(void);  /* a press landed on the split separator  */
-bool test_input_middle_zoom(void);     /* the middle button is held on the media */
-int test_input_drag_start_x(void);
-int test_input_drag_start_y(void);
-int test_input_drag_end_x(void);
-int test_input_drag_end_y(void);
-int test_input_modifier_state(void);     /* MOD_* mask of the keys held down */
+/* --- observable state of a window's input --- */
+int test_input_command_exec_count(Window* win, Command cmd);
+int test_input_cursor_x(Window* win);
+int test_input_cursor_y(Window* win);
+int test_input_wheel_accum(Window* win);
+int test_input_click_count(Window* win);        /* press/release with no movement */
+int test_input_drag_count(Window* win);         /* press/release with movement */
+int test_input_last_click_x(Window* win);
+int test_input_last_click_y(Window* win);
+bool test_input_drag_active(Window* win);
+bool test_input_separator_drag(Window* win);  /* a press landed on the split separator  */
+bool test_input_middle_zoom(Window* win);     /* the middle button is held on the media */
+int test_input_drag_start_x(Window* win);
+int test_input_drag_start_y(Window* win);
+int test_input_drag_end_x(Window* win);
+int test_input_drag_end_y(Window* win);
+int test_input_modifier_state(Window* win);     /* MOD_* mask of the keys held down */
 #endif // !WITHOUT_TESTS
 #endif

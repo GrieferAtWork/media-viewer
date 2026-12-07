@@ -200,25 +200,25 @@ static void t7_41_wheel_is_ignored_during_a_gesture(Window* win)
 
     long long zn, zd;
     transform_zoom_rational(media_view(render_media(window_render(win))), &zn, &zd);
-    int accum = test_input_wheel_accum();
+    int accum = test_input_wheel_accum(win);
 
     test_ui_mouse_wheel(win, 100, 100, 3 * WHEEL_DELTA);
     long long zn_after, zd_after;
     transform_zoom_rational(media_view(render_media(window_render(win))), &zn_after, &zd_after);
     expect(zn_after == zn && zd_after == zd,
            "the wheel zoomed to %lld/%lld while two fingers were down", zn_after, zd_after);
-    expect(test_input_wheel_accum() == accum,
+    expect(test_input_wheel_accum(win) == accum,
            "the wheel accumulated %d units while two fingers were down",
-           test_input_wheel_accum() - accum);
+           test_input_wheel_accum(win) - accum);
 
     TouchPointerValue one[1] = { { 1, 200, 300, true } };
     touchpad_motion_apply(window_touchpad(win), 1, one, pad, pad);
     expect(!touchpad_motion_gesture_active(window_touchpad(win)), "one finger down still counts as a gesture");
 
     test_ui_mouse_wheel(win, 100, 100, 3 * WHEEL_DELTA);
-    expect(test_input_wheel_accum() - accum == 3 * WHEEL_DELTA,
+    expect(test_input_wheel_accum(win) - accum == 3 * WHEEL_DELTA,
            "the wheel accumulated %d units after the fingers lifted",
-           test_input_wheel_accum() - accum);
+           test_input_wheel_accum(win) - accum);
     transform_zoom_rational(media_view(render_media(window_render(win))), &zn_after, &zd_after);
     expect(!(zn_after == zn && zd_after == zd), "the wheel did not zoom after the fingers lifted");
 

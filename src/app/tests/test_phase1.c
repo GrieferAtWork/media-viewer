@@ -561,13 +561,13 @@ static void t1_9_bindings_remap(Window* win)
 {
     start_config("t1-9.ini");
 
-    int prev_before = test_input_command_exec_count(CMD_PREV);
+    int prev_before = test_input_command_exec_count(win, CMD_PREV);
 
     /* The documented default is a list: a key and a mouse gesture both run it. */
     expect(test_config_binding_count(CMD_PREV) == 3,
            "bind-prev carries %d triggers, expected 3", test_config_binding_count(CMD_PREV));
     test_ui_send_key(win, VK_LEFT);
-    expect(test_input_command_exec_count(CMD_PREV) == prev_before + 1,
+    expect(test_input_command_exec_count(win, CMD_PREV) == prev_before + 1,
            "the default left-arrow trigger did not run prev");
 
     /* Replacing the list drops the old triggers and installs the new ones. */
@@ -575,29 +575,29 @@ static void t1_9_bindings_remap(Window* win)
     expect_value_text("bind-prev", "j, k");
 
     test_ui_send_key(win, VK_LEFT);
-    expect(test_input_command_exec_count(CMD_PREV) == prev_before + 1,
+    expect(test_input_command_exec_count(win, CMD_PREV) == prev_before + 1,
            "left still triggered prev after the rebinding");
 
     test_ui_send_key(win, 'J');
     test_ui_send_key(win, 'K');
-    expect(test_input_command_exec_count(CMD_PREV) == prev_before + 3,
+    expect(test_input_command_exec_count(win, CMD_PREV) == prev_before + 3,
            "the two new keys ran prev %d times, expected twice",
-           test_input_command_exec_count(CMD_PREV) - (prev_before + 1));
+           test_input_command_exec_count(win, CMD_PREV) - (prev_before + 1));
 
     /* Other commands are untouched: the right arrow still runs next. */
-    int next_before = test_input_command_exec_count(CMD_NEXT);
+    int next_before = test_input_command_exec_count(win, CMD_NEXT);
     test_ui_send_key(win, VK_RIGHT);
-    expect(test_input_command_exec_count(CMD_NEXT) == next_before + 1,
+    expect(test_input_command_exec_count(win, CMD_NEXT) == next_before + 1,
            "remapping prev broke arrow-key dispatch for next");
 
     /* An unbound command runs nothing. */
     expect(config_set("bind-prev", "none"), "unbinding bind-prev was rejected");
-    int unbound_before = test_input_command_exec_count(CMD_PREV);
+    int unbound_before = test_input_command_exec_count(win, CMD_PREV);
     test_ui_send_key(win, 'J');
     test_ui_send_key(win, VK_LEFT);
-    expect(test_input_command_exec_count(CMD_PREV) == unbound_before,
+    expect(test_input_command_exec_count(win, CMD_PREV) == unbound_before,
            "an unbound key still ran prev (%d extra commands)",
-           test_input_command_exec_count(CMD_PREV) - unbound_before);
+           test_input_command_exec_count(win, CMD_PREV) - unbound_before);
 
     /* A nonsense trigger is refused; the list stays as it was. */
     expect(!config_set("bind-prev", "j, qwertyuiop"), "an invalid trigger was accepted");

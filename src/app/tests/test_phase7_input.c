@@ -42,16 +42,16 @@ static void t7_15_click_and_right_click(Window* win)
     Frame* f = test_scene(win, "seed8.png", 800, 300);
 
     expect(!ui_bar_playable(window_bar(win)), "a still image is treated as playable");
-    int play_before = test_input_command_exec_count(CMD_PLAY_PAUSE);
-    int clicks_before = test_input_click_count();
-    int drags_before = test_input_drag_count();
+    int play_before = test_input_command_exec_count(win, CMD_PLAY_PAUSE);
+    int clicks_before = test_input_click_count(win);
+    int drags_before = test_input_drag_count(win);
     bool playing_before = ui_bar_playing(window_bar(win));
 
     test_ui_mouse_click(win, 400, 100);
     ui_invalidate(window_render(win));
-    expect(test_input_click_count() == clicks_before + 1, "the click was not counted");
-    expect(test_input_drag_count() == drags_before, "a click without movement counted as a drag");
-    expect(test_input_command_exec_count(CMD_PLAY_PAUSE) == play_before + 1,
+    expect(test_input_click_count(win) == clicks_before + 1, "the click was not counted");
+    expect(test_input_drag_count(win) == drags_before, "a click without movement counted as a drag");
+    expect(test_input_command_exec_count(win, CMD_PLAY_PAUSE) == play_before + 1,
            "a single click did not dispatch play/pause");
     expect(ui_bar_playing(window_bar(win)) == playing_before,
            "clicking a still image changed its playing state from %s to %s",
@@ -397,10 +397,10 @@ static void t7_22_unusable_controls_dispatch_nothing(Window* win)
            ui_bar_command_for_id(window_bar(win), prev_id));
 
     /* The very message the button would send: nothing happens. */
-    int prev_moves = test_input_command_exec_count(CMD_PREV);
+    int prev_moves = test_input_command_exec_count(win, CMD_PREV);
     PostMessageW(window_handle(win), WM_COMMAND, MAKEWPARAM(prev_id, BN_CLICKED), 0);
     test_input_pump(win);
-    expect(test_input_command_exec_count(CMD_PREV) == prev_moves,
+    expect(test_input_command_exec_count(win, CMD_PREV) == prev_moves,
            "the disabled Prev control still dispatched a navigation");
 
     /* Re-enabled: it carries its command again. */
@@ -434,19 +434,19 @@ static void t7_23_double_click_is_fullscreen_only(Window* win)
 
     bool fullscreen_before = window_is_fullscreen(win);
     bool playing_before    = ui_bar_playing(window_bar(win));
-    int play_pause_before  = test_input_command_exec_count(CMD_PLAY_PAUSE);
-    int fullscreen_cmd_before = test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
+    int play_pause_before  = test_input_command_exec_count(win, CMD_PLAY_PAUSE);
+    int fullscreen_cmd_before = test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN);
 
     test_ui_mouse_double_click(win, 300, 100);   /* press, double-click, release */
 
     expect(window_is_fullscreen(win) != fullscreen_before,
            "the double-click did not toggle fullscreen");
-    expect(test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == fullscreen_cmd_before + 1,
+    expect(test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN) == fullscreen_cmd_before + 1,
            "the double-click ran fullscreen %d times, expected once",
-           test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN) - fullscreen_cmd_before);
-    expect(test_input_command_exec_count(CMD_PLAY_PAUSE) - play_pause_before == 1,
+           test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN) - fullscreen_cmd_before);
+    expect(test_input_command_exec_count(win, CMD_PLAY_PAUSE) - play_pause_before == 1,
            "the double-click ran play/pause %d times, expected once (its release)",
-           test_input_command_exec_count(CMD_PLAY_PAUSE) - play_pause_before);
+           test_input_command_exec_count(win, CMD_PLAY_PAUSE) - play_pause_before);
     expect(ui_bar_playing(window_bar(win)) != playing_before,
            "a double-click left the media %s; it was %s",
            ui_bar_playing(window_bar(win)) ? "playing" : "paused",
@@ -473,14 +473,14 @@ static void t7_24_band_click_is_not_a_media_click(Window* win)
     int band_top = ui_bar_band_top(window_bar(win), ch);
     expect(band_top > 0, "the bar is visible but has no band");
 
-    int before = test_input_command_exec_count(CMD_PLAY_PAUSE);
+    int before = test_input_command_exec_count(win, CMD_PLAY_PAUSE);
     test_ui_mouse_click(win, cw - 2, band_top + 2);
-    expect(test_input_command_exec_count(CMD_PLAY_PAUSE) == before,
+    expect(test_input_command_exec_count(win, CMD_PLAY_PAUSE) == before,
            "a click inside the band played/paused the media");
 
     /* The same gesture above the band does. */
     test_ui_mouse_click(win, cw / 2, band_top / 2);
-    expect(test_input_command_exec_count(CMD_PLAY_PAUSE) == before + 1,
+    expect(test_input_command_exec_count(win, CMD_PLAY_PAUSE) == before + 1,
            "a click on the media did not play/pause");
 
     test_close_scene(win, f);
@@ -496,24 +496,24 @@ static void t7_25_release_without_press(Window* win)
     Frame* f = test_scene(win, "anim4.gif", 600, 400);
     ui_invalidate(window_render(win));
 
-    int clicks_before  = test_input_click_count();
-    int play_pause     = test_input_command_exec_count(CMD_PLAY_PAUSE);
+    int clicks_before  = test_input_click_count(win);
+    int play_pause     = test_input_command_exec_count(win, CMD_PLAY_PAUSE);
     bool playing        = ui_bar_playing(window_bar(win));
 
     test_ui_mouse_up(win, 300, 100);
-    expect(test_input_click_count() == clicks_before,
+    expect(test_input_click_count(win) == clicks_before,
            "a release with no press counted as %d click(s)",
-           test_input_click_count() - clicks_before);
-    expect(test_input_command_exec_count(CMD_PLAY_PAUSE) == play_pause,
+           test_input_click_count(win) - clicks_before);
+    expect(test_input_command_exec_count(win, CMD_PLAY_PAUSE) == play_pause,
            "a release with no press played/paused the media");
     expect(ui_bar_playing(window_bar(win)) == playing, "a release with no press changed the playing state");
 
     /* A press that does come first makes the release a click. */
     test_ui_mouse_down(win, 300, 100);
     test_ui_mouse_up(win, 300, 100);
-    expect(test_input_click_count() == clicks_before + 1,
-           "press+release counted %d clicks", test_input_click_count() - clicks_before);
-    expect(test_input_command_exec_count(CMD_PLAY_PAUSE) == play_pause + 1,
+    expect(test_input_click_count(win) == clicks_before + 1,
+           "press+release counted %d clicks", test_input_click_count(win) - clicks_before);
+    expect(test_input_command_exec_count(win, CMD_PLAY_PAUSE) == play_pause + 1,
            "press+release did not dispatch play/pause");
 
     test_close_scene(win, f);
@@ -541,9 +541,9 @@ static void t7_26_focus_returns_to_the_window_after_a_bar_click(Window* win)
            "the focus stayed on the bar control: keys would never reach the window");
 
     /* The window has the focus again, so a shortcut still runs. */
-    int before = test_input_command_exec_count(CMD_ZOOM_CYCLE);
+    int before = test_input_command_exec_count(win, CMD_ZOOM_CYCLE);
     test_ui_send_key(win, 'O');
-    expect(test_input_command_exec_count(CMD_ZOOM_CYCLE) == before + 1,
+    expect(test_input_command_exec_count(win, CMD_ZOOM_CYCLE) == before + 1,
            "the zoom shortcut did not run after a bar click");
 
     test_close_scene(win, f);
@@ -612,22 +612,22 @@ static void t7_50_bar_button_double_click_runs_twice(Window* win)
     expect(btn != NULL, "the Zoom-in control does not exist");
     expect(test_ui_bar_control_shown(window_bar(win), SLOT_ZOOMIN), "the Zoom-in control is not in the band");
 
-    int before = test_input_command_exec_count(CMD_ZOOM_IN);
+    int before = test_input_command_exec_count(win, CMD_ZOOM_IN);
 
     PostMessageW(btn, WM_LBUTTONDOWN,   0, 0); test_input_pump(win);
-    expect(test_input_command_exec_count(CMD_ZOOM_IN) == before,
+    expect(test_input_command_exec_count(win, CMD_ZOOM_IN) == before,
            "the first press ran the command");
 
     PostMessageW(btn, WM_LBUTTONUP,     0, 0); test_input_pump(win);
-    expect(test_input_command_exec_count(CMD_ZOOM_IN) == before + 1,
+    expect(test_input_command_exec_count(win, CMD_ZOOM_IN) == before + 1,
            "the first release did not run the command");
 
     PostMessageW(btn, WM_LBUTTONDBLCLK, 0, 0); test_input_pump(win);
-    expect(test_input_command_exec_count(CMD_ZOOM_IN) == before + 1,
+    expect(test_input_command_exec_count(win, CMD_ZOOM_IN) == before + 1,
            "the second press ran the command");
 
     PostMessageW(btn, WM_LBUTTONUP,     0, 0); test_input_pump(win);
-    expect(test_input_command_exec_count(CMD_ZOOM_IN) == before + 2,
+    expect(test_input_command_exec_count(win, CMD_ZOOM_IN) == before + 2,
            "the second release did not run the command");
 
     long long zn = 0, zd = 0;
@@ -639,10 +639,10 @@ static void t7_50_bar_button_double_click_runs_twice(Window* win)
     test_window_set_size_logical(win, 130, 120);
     ui_invalidate(window_render(win));
     test_input_pump(win);
-    int zoom_out_before = test_input_command_exec_count(CMD_ZOOM_OUT);
+    int zoom_out_before = test_input_command_exec_count(win, CMD_ZOOM_OUT);
     PostMessageW(ui_bar_control(window_bar(win), SLOT_ZOOMOUT), WM_LBUTTONDBLCLK, 0, 0);
     test_input_pump(win);
-    expect(test_input_command_exec_count(CMD_ZOOM_OUT) == zoom_out_before,
+    expect(test_input_command_exec_count(win, CMD_ZOOM_OUT) == zoom_out_before,
            "a dropped Zoom-out still answered a double-click");
 
     test_close_scene(win, f);
@@ -666,7 +666,7 @@ static void t7_51_middle_button_zoom(Window* win)
 
     /* The press fixes the zoom anchor: client (80,90) is media pixel (30,15). */
     test_ui_mouse_middle_down(win, 80, 90);
-    expect(test_input_middle_zoom(), "the middle press on the media did not open the zoom mode");
+    expect(test_input_middle_zoom(win), "the middle press on the media did not open the zoom mode");
 
     test_ui_mouse_move(win, 80, 65);
     long long n, d;
@@ -697,7 +697,7 @@ static void t7_51_middle_button_zoom(Window* win)
 
     /* The release closes the mode: the pointer keeps moving, nothing zooms. */
     test_ui_mouse_middle_up(win, 150, 77);
-    expect(!test_input_middle_zoom(), "the middle release left the zoom mode open");
+    expect(!test_input_middle_zoom(win), "the middle release left the zoom mode open");
     expect(GetCapture() == NULL, "the middle release left the mouse captured");
 
     test_ui_mouse_move(win, 100, 20);
@@ -737,7 +737,7 @@ static void t7_52_middle_zoom_pointer(Window* win)
            "the pointer over the media is not the arrow");
 
     test_ui_mouse_middle_down(win, cw / 2, band_top / 2);
-    expect(test_input_middle_zoom(), "the middle press on the media did not open the zoom mode");
+    expect(test_input_middle_zoom(win), "the middle press on the media did not open the zoom mode");
     expect(input_cursor_at(win, cw / 2, band_top / 2) == zoom,
           "the held middle button does not show the vertical zoom arrow");
     expect(input_cursor_at(win, cw - 2, band_top + 2) == zoom,
@@ -750,13 +750,13 @@ static void t7_52_middle_zoom_pointer(Window* win)
     if (GetCursorPos(&p)) expect(GetCursor() == zoom, "the middle hold left the pointer as something else");
 
     test_ui_mouse_middle_up(win, cw / 2, band_top / 2);
-    expect(!test_input_middle_zoom(), "the release did not close the zoom mode");
+    expect(!test_input_middle_zoom(win), "the release did not close the zoom mode");
     expect(input_cursor_at(win, cw / 2, band_top / 2) == arrow, "the pointer kept the zoom arrow after the release");
     expect(GetCapture() == NULL, "the release left the mouse captured");
 
     /* A press inside the band: no mode, no capture, no pointer change. */
     test_ui_mouse_middle_down(win, cw - 2, band_top + 2);
-    expect(!test_input_middle_zoom(), "a middle press inside the band opened the zoom mode");
+    expect(!test_input_middle_zoom(win), "a middle press inside the band opened the zoom mode");
     expect(GetCapture() == NULL, "a middle press inside the band took the mouse capture");
     expect(input_cursor_at(win, cw - 2, band_top + 2) == arrow, "the pointer inside the band changed shape");
     test_ui_mouse_middle_up(win, cw - 2, band_top + 2);
@@ -775,7 +775,7 @@ static void t7_52_middle_zoom_pointer(Window* win)
     test_ui_mouse_middle_down(win, cw / 2, band_top / 2);
     ReleaseCapture();   /* the system took it away */
     test_input_pump(win);
-    expect(!test_input_middle_zoom(), "a lost capture left the zoom mode open");
+    expect(!test_input_middle_zoom(win), "a lost capture left the zoom mode open");
     expect(input_cursor_at(win, cw / 2, band_top / 2) == arrow, "the lost capture kept the zoom pointer");
 
     test_close_scene(win, f);

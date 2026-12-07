@@ -82,8 +82,6 @@ static int run_gesture_bindings(Window* win, int gesture, int x, int y)
 
 /* -------------------------------------------------------------- modifiers */
 
-static unsigned g_mod_state = 0;
-
 static unsigned modifier_of(int vk)
 {
     if (vk == VK_CONTROL || vk == VK_LCONTROL || vk == VK_RCONTROL) return KEY_MOD_CTRL;
@@ -94,9 +92,9 @@ static unsigned modifier_of(int vk)
 
 /* In self-test mode the tracked modifier state is the only source; in the GUI the
    OS knows best. */
-static int held_modifiers(void)
+static int held_modifiers(const Input* in)
 {
-    if (stubs_active()) return (int)g_mod_state;
+    if (stubs_active()) return (int)in->_mod_state;
 
     int m = 0;
     if (GetAsyncKeyState(VK_CONTROL) & 0x8000) m |= KEY_MOD_CTRL;
@@ -107,40 +105,20 @@ static int held_modifiers(void)
 
 void input_handle_key(Window* win, int vk)
 {
-    g_mod_state |= modifier_of(vk);
-    run_key_bindings(win, vk, held_modifiers());
+    Input* in = window_input(win);
+    in->_mod_state |= modifier_of(vk);
+    run_key_bindings(win, vk, held_modifiers(in));
 }
 
 void input_handle_key_release(Window* win, int vk)
 {
-    (void)win;
-    g_mod_state &= ~modifier_of(vk);
+    window_input(win)->_mod_state &= ~modifier_of(vk);
 }
 
 /* ------------------------------------------------------------- observables */
 
-static int g_command_counts[CMD_COUNT];
-
-static int g_cursor_x = 0, g_cursor_y = 0;
-static int g_wheel_accum = 0;
-static int g_click_count = 0, g_drag_count = 0;
-static int g_last_click_x = 0, g_last_click_y = 0;
-
-/* A press is a click unless the pointer moves while it is held down. */
-static bool g_button_down = false;
-static bool g_drag_active = false;
-static int g_drag_x0 = 0, g_drag_y0 = 0, g_drag_x1 = 0, g_drag_y1 = 0;
-
-/* A press on the split-screen separator moves the separator instead of panning. */
-static bool g_separator_down = false;
-
-/* The middle button held over the media: every vertical pointer move zooms. */
-static bool g_middle_zoom = false;          /* the mode is in effect                */
-static int  g_middle_anchor_x = 0;          /* the point the hold started at        */
-static int  g_middle_anchor_y = 0;          /* the zoom is held about it            */
-static int  g_middle_last_y = 0;            /* the pointer height the last move used */
-
-bool input_middle_zoom_active(void) { return g_middle_zoom; }
+/* A press is a click unless the pointer moves while it is held down. The press
+   state, the pointer position and the counts live in the window's Input object. */
 
 /* ------------------------------------------------------------- dispatch */
 
@@ -183,7 +161,7 @@ void input_execute_command(Window* win, Command cmd)
 {
     if (cmd == CMD_NONE) return;
 
-    g_command_counts[(int)cmd]++;
+    window_input(win)->_command_counts[(int)cmd]++;
 
     /* Zoom and pan steer the media on screen; with no media there is nothing to
         move. */
@@ -323,21 +301,22 @@ void input_execute_command(Window* win, Command cmd)
 
 void input_handle_mouse_move(Window* win, int x, int y)
 {
-    g_cursor_x = x;
-    g_cursor_y = y;
+    Input* in = window_input(win);
+    in->_cursor_x = x;
+    in->_cursor_y = y;
 
-    if (g_separator_down) {
+    if (in->_separator_down) {
         split_separator_drag(render_split(window_render(win)), x, y);
         ui_invalidate(window_render(win));
         return;
     }
 
-    if (g_middle_zoom) {
+    if (in->_middle_zoom) {
         /* The pointer's height is the zoom dial: only the vertical distance it
            travelled since the last move counts. The zoom is held about the point
            the hold started at, not about the pointer. */
-        int dy = y - g_middle_last_y;
-        g_middle_last_y = y;
+        int dy = y - in->_middle_last_y;
+        in->_middle_last_y = y;
         if (!dy) return;
 
         /* Zoom needs media the composite can draw: decoded pixels or vector
@@ -347,20 +326,20 @@ void input_handle_mouse_move(Window* win, int x, int y)
 
         int local_x, local_y;
         split_media_pointer(render_split(window_render(win)),
-                            g_middle_anchor_x, g_middle_anchor_y, &local_x, &local_y);
+                            in->_middle_anchor_x, in->_middle_anchor_y, &local_x, &local_y);
         transform_zoom_about_pointer_dy(media_view(item), local_x, local_y, dy);
         ui_invalidate(window_render(win));
         return;
     }
 
-    if (!g_button_down) return;
+    if (!in->_button_down) return;
 
-    if (x != g_drag_x0 || y != g_drag_y0) g_drag_active = true;
-    if (g_drag_active) {
+    if (x != in->_drag_x0 || y != in->_drag_y0) in->_drag_active = true;
+    if (in->_drag_active) {
         /* The media follows the pointer: every move shifts it by the distance
            the pointer travelled. */
-        int dx = x - g_drag_x1;
-        int dy = y - g_drag_y1;
+        int dx = x - in->_drag_x1;
+        int dy = y - in->_drag_y1;
         if (dx || dy) {
             Media* item = render_media(window_render(win));
             if (item) {
@@ -368,8 +347,8 @@ void input_handle_mouse_move(Window* win, int x, int y)
                 ui_invalidate(window_render(win));
             }
         }
-        g_drag_x1 = x;
-        g_drag_y1 = y;
+        in->_drag_x1 = x;
+        in->_drag_y1 = y;
     }
 }
 
@@ -379,9 +358,10 @@ void input_handle_mouse_wheel(Window* win, int x, int y, int delta)
        nothing, not even accumulate. */
     if (touchpad_motion_gesture_active(window_touchpad(win))) return;
 
-    g_cursor_x = x;
-    g_cursor_y = y;
-    g_wheel_accum += delta;
+    Input* in = window_input(win);
+    in->_cursor_x = x;
+    in->_cursor_y = y;
+    in->_wheel_accum += delta;
 
     /* Zoom needs media the composite can draw: decoded pixels or vector
        geometry. */
@@ -413,12 +393,13 @@ void input_handle_mouse_wheel(Window* win, int x, int y, int delta)
    window's arrow everywhere else. */
 HCURSOR input_cursor_at(Window* win, int x, int y)
 {
+    const Input* in = window_input(win);
     MediaSplit* split = render_split(window_render(win));
 
-    if (g_separator_down)                     return split_separator_cursor(split);
-    if (g_middle_zoom)                        return LoadCursor(NULL, IDC_SIZENS);
-    if (g_button_down)                        return LoadCursor(NULL, IDC_SIZEALL);
-    if (split_separator_grab(split, x, y))    return split_separator_cursor(split);
+    if (in->_separator_down)                   return split_separator_cursor(split);
+    if (in->_middle_zoom)                      return LoadCursor(NULL, IDC_SIZENS);
+    if (in->_button_down)                      return LoadCursor(NULL, IDC_SIZEALL);
+    if (split_separator_grab(split, x, y))     return split_separator_cursor(split);
     return LoadCursor(NULL, IDC_ARROW);
 }
 
@@ -429,56 +410,60 @@ void input_handle_mouse_down(Window* win, int x, int y)
     TextView* pane = render_textview(window_render(win));
     if (pane) textview_clear_focus(pane);
 
+    Input* in = window_input(win);
     if (split_separator_grab(render_split(window_render(win)), x, y)) {
-        g_separator_down = true;
+        in->_separator_down = true;
         return;
     }
 
-    g_button_down  = true;
-    g_drag_active  = false;
-    g_drag_x0 = g_drag_x1 = x;
-    g_drag_y0 = g_drag_y1 = y;
+    in->_button_down  = true;
+    in->_drag_active  = false;
+    in->_drag_x0 = in->_drag_x1 = x;
+    in->_drag_y0 = in->_drag_y1 = y;
 }
 
 void input_handle_mouse_up(Window* win, int x, int y)
 {
-    if (g_separator_down) {
-        g_separator_down = false;
+    Input* in = window_input(win);
+
+    if (in->_separator_down) {
+        in->_separator_down = false;
         return;
     }
 
     /* A release that no press started is the end of nothing: counting it as a
        click would play/pause the media for a message this window never began. */
-    if (!g_button_down) return;
+    if (!in->_button_down) return;
 
-    if (g_drag_active) {
-        g_drag_count++;
-        g_drag_x1 = x;
-        g_drag_y1 = y;
+    if (in->_drag_active) {
+        in->_drag_count++;
+        in->_drag_x1 = x;
+        in->_drag_y1 = y;
     } else {
-        g_click_count++;
-        g_last_click_x = x;
-        g_last_click_y = y;
+        in->_click_count++;
+        in->_last_click_x = x;
+        in->_last_click_y = y;
         /* A click of the left button is a gesture: whatever is bound to it runs. */
         run_gesture_bindings(win, GEST_LEFT_CLICK, x, y);
     }
 
-    g_button_down  = false;
-    g_drag_active  = false;
+    in->_button_down  = false;
+    in->_drag_active  = false;
 }
 
 /* The window lost mouse capture before the button came up: whatever drag was in
    progress is over, so the media stops following the pointer. */
 void input_handle_capture_lost(Window* win)
 {
-    g_separator_down = false;
-    g_middle_zoom    = false;
+    Input* in = window_input(win);
+    in->_separator_down = false;
+    in->_middle_zoom    = false;
 
-    if (!g_button_down) return;
+    if (!in->_button_down) return;
 
-    if (g_drag_active) g_drag_count++;
-    g_button_down = false;
-    g_drag_active = false;
+    if (in->_drag_active) in->_drag_count++;
+    in->_button_down = false;
+    in->_drag_active = false;
 }
 
 /* Windows reports a double-click as press, double-click, release; the release is
@@ -508,10 +493,11 @@ void input_handle_middle_click(Window* win, int x, int y)
 
     if (gesture_area(win, x, y) != AREA_MEDIA) return;
 
-    g_middle_zoom     = true;
-    g_middle_anchor_x = x;
-    g_middle_anchor_y = y;
-    g_middle_last_y   = y;
+    Input* in = window_input(win);
+    in->_middle_zoom     = true;
+    in->_middle_anchor_x = x;
+    in->_middle_anchor_y = y;
+    in->_middle_last_y   = y;
 
     HWND hwnd = window_handle(win);
     if (hwnd) SetCapture(hwnd);
@@ -522,14 +508,17 @@ void input_handle_middle_click(Window* win, int x, int y)
    progress keeps the capture for itself. */
 void input_handle_middle_release(Window* win, int x, int y)
 {
-    if (!g_middle_zoom) return;
+    Input* in = window_input(win);
+    if (!in->_middle_zoom) return;
 
-    g_middle_zoom = false;
+    in->_middle_zoom = false;
 
     HWND hwnd = window_handle(win);
-    if (!g_button_down && GetCapture() == hwnd) ReleaseCapture();
+    if (!in->_button_down && GetCapture() == hwnd) ReleaseCapture();
     SetCursor(input_cursor_at(win, x, y));
 }
+
+bool input_middle_zoom_active(Window* win) { return window_input(win)->_middle_zoom; }
 
 /* The mouse back and forward buttons (XBUTTON1 and XBUTTON2). */
 void input_handle_x_button(Window* win, int x, int y, int button)
@@ -585,28 +574,28 @@ bool input_handle_scroll(Window* win, int request, int position, HWND control)
 }
 
 #ifndef WITHOUT_TESTS
-int test_input_modifier_state(void) { return held_modifiers(); }
+int test_input_modifier_state(Window* win) { return held_modifiers(window_input(win)); }
 
-int test_input_command_exec_count(Command cmd)
+int test_input_command_exec_count(Window* win, Command cmd)
 {
     if (cmd < 0 || cmd >= CMD_COUNT) return 0;
-    return g_command_counts[cmd];
+    return window_input(win)->_command_counts[(int)cmd];
 }
 
-int test_input_cursor_x(void)       { return g_cursor_x; }
-int test_input_cursor_y(void)       { return g_cursor_y; }
-int test_input_wheel_accum(void)    { return g_wheel_accum; }
-int test_input_click_count(void)    { return g_click_count; }
-int test_input_drag_count(void)     { return g_drag_count; }
-int test_input_last_click_x(void)   { return g_last_click_x; }
-int test_input_last_click_y(void)   { return g_last_click_y; }
-bool test_input_drag_active(void)    { return g_drag_active; }
-bool test_input_separator_drag(void) { return g_separator_down; }
-bool test_input_middle_zoom(void)    { return g_middle_zoom; }
-int test_input_drag_start_x(void)   { return g_drag_x0; }
-int test_input_drag_start_y(void)   { return g_drag_y0; }
-int test_input_drag_end_x(void)     { return g_drag_x1; }
-int test_input_drag_end_y(void)     { return g_drag_y1; }
+int test_input_cursor_x(Window* win)       { return window_input(win)->_cursor_x; }
+int test_input_cursor_y(Window* win)       { return window_input(win)->_cursor_y; }
+int test_input_wheel_accum(Window* win)    { return window_input(win)->_wheel_accum; }
+int test_input_click_count(Window* win)    { return window_input(win)->_click_count; }
+int test_input_drag_count(Window* win)     { return window_input(win)->_drag_count; }
+int test_input_last_click_x(Window* win)   { return window_input(win)->_last_click_x; }
+int test_input_last_click_y(Window* win)   { return window_input(win)->_last_click_y; }
+bool test_input_drag_active(Window* win)    { return window_input(win)->_drag_active; }
+bool test_input_separator_drag(Window* win) { return window_input(win)->_separator_down; }
+bool test_input_middle_zoom(Window* win)    { return window_input(win)->_middle_zoom; }
+int test_input_drag_start_x(Window* win)   { return window_input(win)->_drag_x0; }
+int test_input_drag_start_y(Window* win)   { return window_input(win)->_drag_y0; }
+int test_input_drag_end_x(Window* win)     { return window_input(win)->_drag_x1; }
+int test_input_drag_end_y(Window* win)     { return window_input(win)->_drag_y1; }
 
 /* ------------------------------------------------------- input injection */
 

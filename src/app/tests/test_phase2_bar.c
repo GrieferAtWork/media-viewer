@@ -30,7 +30,7 @@ static void t2_12_fullscreen_toggles(Window* win)
     ui_invalidate(window_render(win));
     test_input_pump(win);
 
-    int toggles = test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
+    int toggles = test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN);
     int passes_before = test_render_composite_count(window_render(win));
 
     test_ui_send_key(win, VK_F11);
@@ -44,9 +44,9 @@ static void t2_12_fullscreen_toggles(Window* win)
     expect(test_render_composite_count(window_render(win)) == passes_before + 1,
            "leaving fullscreen composited %d scenes, expected one",
            test_render_composite_count(window_render(win)) - passes_before);
-    expect(test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == toggles + 2,
+    expect(test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN) == toggles + 2,
            "two F11 presses dispatched %d toggles",
-           test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN) - toggles);
+           test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN) - toggles);
 
     int cw = 0, ch = 0;
     window_get_client_size(win, &cw, &ch);
@@ -85,14 +85,14 @@ static void t2_13_hidden_controls_are_not_clickable(Window* win)
     expect((GetWindowLongPtrW(window_handle(win), GWL_STYLE) & WS_CLIPCHILDREN) != 0,
            "the window does not clip its child controls");
 
-    int before = test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
+    int before = test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN);
 
     config_set("control-bar-visibility", "never");
     ui_invalidate(window_render(win));
     test_input_pump(win);
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_FULLSCREEN), "'never' leaves the control shown");
     expect(!test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_FULLSCREEN)), "clicking a hidden control reported success");
-    expect(test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == before,
+    expect(test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN) == before,
            "clicking a hidden control still ran its command");
     expect(!window_is_fullscreen(win), "a hidden control entered fullscreen");
 

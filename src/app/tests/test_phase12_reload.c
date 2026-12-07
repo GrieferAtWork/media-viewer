@@ -107,10 +107,10 @@ static void t12_23_retry_click_reloads_the_failed_file(Window* win)
     HWND retry = test_media_retry_button(media_overlay(before));
     expect(retry && IsWindow(retry), "the error view has no Retry control");
 
-    int ran = test_input_command_exec_count(CMD_RELOAD);
+    int ran = test_input_command_exec_count(win, CMD_RELOAD);
     expect(test_ui_click_button(win, retry), "the Retry control could not be clicked");
-    expect(test_input_command_exec_count(CMD_RELOAD) == ran + 1,
-           "clicking Retry ran %d commands", test_input_command_exec_count(CMD_RELOAD) - ran);
+    expect(test_input_command_exec_count(win, CMD_RELOAD) == ran + 1,
+           "clicking Retry ran %d commands", test_input_command_exec_count(win, CMD_RELOAD) - ran);
 
     /* The retired item keeps painting the pane until the rebuilt one has
        something to show. */
@@ -144,10 +144,10 @@ static void t12_24_reload_of_media_that_decoded(Window* win)
     expect(test_media_retry_button(media_overlay(item)) == NULL,
            "media that decoded carries a Retry control");
 
-    int before = test_input_command_exec_count(CMD_RELOAD);
+    int before = test_input_command_exec_count(win, CMD_RELOAD);
     test_press(win, CMD_RELOAD, 1);
-    expect(test_input_command_exec_count(CMD_RELOAD) == before + 1,
-           "Reload ran %d commands", test_input_command_exec_count(CMD_RELOAD) - before);
+    expect(test_input_command_exec_count(win, CMD_RELOAD) == before + 1,
+           "Reload ran %d commands", test_input_command_exec_count(win, CMD_RELOAD) - before);
 
     test_split_wait_loaded(render_split(window_render(win)));
     ui_invalidate(window_render(win));
@@ -226,10 +226,10 @@ static void t12_26_reload_menu_entry_and_glyph(Window* win)
         expect(test_ui_menu_item_enabled(window_menu(win), at),
                "the entry is greyed although media is on screen");
 
-        int ran = test_input_command_exec_count(CMD_RELOAD);
+        int ran = test_input_command_exec_count(win, CMD_RELOAD);
         expect(test_ui_menu_invoke(window_menu(win), at), "the Reload entry could not be invoked");
-        expect(test_input_command_exec_count(CMD_RELOAD) == ran + 1,
-               "the Reload entry ran %d commands", test_input_command_exec_count(CMD_RELOAD) - ran);
+        expect(test_input_command_exec_count(win, CMD_RELOAD) == ran + 1,
+               "the Reload entry ran %d commands", test_input_command_exec_count(win, CMD_RELOAD) - ran);
     }
 
     static unsigned char a[32 * 32], b[32 * 32];
@@ -248,11 +248,11 @@ static void t12_26_reload_menu_entry_and_glyph(Window* win)
     expect(!test_ui_menu_item_enabled(window_menu(win), at),
            "the Reload entry is live with no media on screen");
 
-    int ran = test_input_command_exec_count(CMD_RELOAD);
+    int ran = test_input_command_exec_count(win, CMD_RELOAD);
     expect(!test_ui_menu_invoke(window_menu(win), at), "the greyed Reload entry was invoked");
-    expect(test_input_command_exec_count(CMD_RELOAD) == ran,
+    expect(test_input_command_exec_count(win, CMD_RELOAD) == ran,
            "the greyed Reload entry ran %d commands",
-           test_input_command_exec_count(CMD_RELOAD) - ran);
+           test_input_command_exec_count(win, CMD_RELOAD) - ran);
 
     test_close_scene(win, f);
 }
@@ -270,18 +270,18 @@ static void t12_27_reload_key(Window* win)
     expect(reload_key_bound(CMD_RELOAD, VK_F5, 0),           "f5 is not bound to Reload");
     expect(reload_key_bound(CMD_RELOAD, 'R', KEY_MOD_CTRL),  "ctrl+r is not bound to Reload");
 
-    int ran = test_input_command_exec_count(CMD_RELOAD);
+    int ran = test_input_command_exec_count(win, CMD_RELOAD);
     test_ui_send_key(win, VK_F5);
-    expect(test_input_command_exec_count(CMD_RELOAD) == ran + 1,
-           "f5 ran %d reload commands", test_input_command_exec_count(CMD_RELOAD) - ran);
+    expect(test_input_command_exec_count(win, CMD_RELOAD) == ran + 1,
+           "f5 ran %d reload commands", test_input_command_exec_count(win, CMD_RELOAD) - ran);
 
     /* The same command from the other trigger; plain r answers nothing. */
     test_ui_send_key_combo(win, 'R', KEY_MOD_CTRL);
-    expect(test_input_command_exec_count(CMD_RELOAD) == ran + 2,
-           "ctrl+r ran %d reload commands", test_input_command_exec_count(CMD_RELOAD) - ran - 1);
+    expect(test_input_command_exec_count(win, CMD_RELOAD) == ran + 2,
+           "ctrl+r ran %d reload commands", test_input_command_exec_count(win, CMD_RELOAD) - ran - 1);
     test_ui_send_key(win, 'R');
-    expect(test_input_command_exec_count(CMD_RELOAD) == ran + 2,
-           "plain r ran %d reload commands", test_input_command_exec_count(CMD_RELOAD) - ran - 2);
+    expect(test_input_command_exec_count(win, CMD_RELOAD) == ran + 2,
+           "plain r ran %d reload commands", test_input_command_exec_count(win, CMD_RELOAD) - ran - 2);
 
     test_render_wait_idle(window_render(win), 2000);
     int w = 0, h = 0;
@@ -294,11 +294,11 @@ static void t12_27_reload_key(Window* win)
 
     int at = reload_menu_index(win);
     expect(at >= 0, "an unbound Reload left the menu");
-    ran = test_input_command_exec_count(CMD_RELOAD);
+    ran = test_input_command_exec_count(win, CMD_RELOAD);
     expect(test_ui_menu_invoke(window_menu(win), at), "the unbound Reload entry could not be invoked");
-    expect(test_input_command_exec_count(CMD_RELOAD) == ran + 1,
+    expect(test_input_command_exec_count(win, CMD_RELOAD) == ran + 1,
            "the unbound Reload entry ran %d commands",
-           test_input_command_exec_count(CMD_RELOAD) - ran);
+           test_input_command_exec_count(win, CMD_RELOAD) - ran);
 
     test_close_scene(win, f);
 }
@@ -318,10 +318,10 @@ static void t12_28_reload_keeps_a_split_unit(Window* win)
 
     expect(split_active(render_split(window_render(win))), "the pair is not shown side by side");
 
-    int ran = test_input_command_exec_count(CMD_RELOAD);
+    int ran = test_input_command_exec_count(win, CMD_RELOAD);
     test_press(win, CMD_RELOAD, 1);
-    expect(test_input_command_exec_count(CMD_RELOAD) == ran + 1,
-           "Reload ran %d commands", test_input_command_exec_count(CMD_RELOAD) - ran);
+    expect(test_input_command_exec_count(win, CMD_RELOAD) == ran + 1,
+           "Reload ran %d commands", test_input_command_exec_count(win, CMD_RELOAD) - ran);
 
     test_split_wait_loaded(render_split(window_render(win)));
     ui_invalidate(window_render(win));

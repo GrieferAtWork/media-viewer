@@ -146,14 +146,14 @@ static void t11_5_focus_owns_the_keys(Window* win)
     expect(textview_is_focused(render_textview(window_render(win))), "the pane could not be given focus");
     if (!textview_is_focused(render_textview(window_render(win)))) { test_close_scene(win, f); return; }
 
-    int before = test_input_command_exec_count(CMD_NEXT);
+    int before = test_input_command_exec_count(win, CMD_NEXT);
     test_ui_send_key(win, VK_RIGHT);
-    expect(test_input_command_exec_count(CMD_NEXT) == before,
+    expect(test_input_command_exec_count(win, CMD_NEXT) == before,
            "the view moved while the text pane had focus");
 
     test_textview_clear_focus(render_textview(window_render(win)));
     test_ui_send_key(win, VK_RIGHT);
-    expect(test_input_command_exec_count(CMD_NEXT) == before + 1,
+    expect(test_input_command_exec_count(win, CMD_NEXT) == before + 1,
            "the view did not move once the pane lost focus");
 
     test_close_scene(win, f);
@@ -203,9 +203,9 @@ static void t11_7_navigation_over_text(Window* win)
     expect(test_render_load(window_render(win), png), "the first item did not display");
     expect(render_textview(window_render(win)) == NULL, "an image owns a text pane");
 
-    int before = test_input_command_exec_count(CMD_NEXT);
+    int before = test_input_command_exec_count(win, CMD_NEXT);
     test_ui_send_key(win, VK_RIGHT);
-    expect(test_input_command_exec_count(CMD_NEXT) == before + 1,
+    expect(test_input_command_exec_count(win, CMD_NEXT) == before + 1,
            "the right arrow did not run Next");
     expect(vo_index(window_view_order(win)) == 1, "the view-order cursor is not on the text item");
 
@@ -288,15 +288,15 @@ static void t11_11_keys_the_pane_does_not_consume(Window* win)
     test_textview_focus(render_textview(window_render(win)));
     if (!textview_is_focused(render_textview(window_render(win)))) { test_close_scene(win, f); return; }
 
-    int next_before = test_input_command_exec_count(CMD_NEXT);
-    int pan_before  = test_input_command_exec_count(CMD_PAN_UP);
+    int next_before = test_input_command_exec_count(win, CMD_NEXT);
+    int pan_before  = test_input_command_exec_count(win, CMD_PAN_UP);
 
     SendMessageW(pane, WM_KEYDOWN, (WPARAM)VK_HOME, 0);
-    expect(test_input_command_exec_count(CMD_NEXT) == next_before,
+    expect(test_input_command_exec_count(win, CMD_NEXT) == next_before,
            "a key the pane handled itself reached the application");
 
     SendMessageW(pane, WM_KEYDOWN, (WPARAM)'W', 0);
-    expect(test_input_command_exec_count(CMD_PAN_UP) == pan_before + 1,
+    expect(test_input_command_exec_count(win, CMD_PAN_UP) == pan_before + 1,
            "a key the pane did not consume never reached the application");
 
     test_textview_clear_focus(render_textview(window_render(win)));
@@ -316,21 +316,21 @@ static void t11_12_x_buttons_on_the_pane(Window* win)
     HWND pane = textview_handle(render_textview(window_render(win)));
     if (!pane) { test_close_scene(win, f); return; }
 
-    int prev_before = test_input_command_exec_count(CMD_PREV);
-    int next_before = test_input_command_exec_count(CMD_NEXT);
+    int prev_before = test_input_command_exec_count(win, CMD_PREV);
+    int next_before = test_input_command_exec_count(win, CMD_NEXT);
 
     WPARAM back  = (WPARAM)(((unsigned)XBUTTON1 << 16) | (unsigned)VK_XBUTTON1);
     WPARAM fwd   = (WPARAM)(((unsigned)XBUTTON2 << 16) | (unsigned)VK_XBUTTON2);
 
     SendMessageW(pane, WM_XBUTTONDOWN, back, MAKELONG(120, 120));
     SendMessageW(pane, WM_XBUTTONUP,   back, MAKELONG(120, 120));
-    expect(test_input_command_exec_count(CMD_PREV) == prev_before + 1,
+    expect(test_input_command_exec_count(win, CMD_PREV) == prev_before + 1,
            "the back button over the pane did not navigate");
-    expect(test_input_command_exec_count(CMD_NEXT) == next_before,
+    expect(test_input_command_exec_count(win, CMD_NEXT) == next_before,
            "the button release ran a gesture too");
 
     SendMessageW(pane, WM_XBUTTONDOWN, fwd, MAKELONG(120, 120));
-    expect(test_input_command_exec_count(CMD_NEXT) == next_before + 1,
+    expect(test_input_command_exec_count(win, CMD_NEXT) == next_before + 1,
            "the forward button over the pane did not navigate");
 
     test_close_scene(win, f);
@@ -403,12 +403,12 @@ static void t11_31_two_panes_coexist(Window* win)
     n.nmhdr.code     = SCN_KEY;
     n.ch             = 'D';
 
-    int pan_before = test_input_command_exec_count(CMD_PAN_RIGHT);
+    int pan_before = test_input_command_exec_count(win, CMD_PAN_RIGHT);
     expect(!textview_handle_notify(&a, (LPARAM)&n), "pane A answered pane B's key");
-    expect(test_input_command_exec_count(CMD_PAN_RIGHT) == pan_before,
+    expect(test_input_command_exec_count(win, CMD_PAN_RIGHT) == pan_before,
            "pane A ran a key its own window never sent");
     expect(textview_handle_notify(&b, (LPARAM)&n), "pane B did not answer its own key");
-    expect(test_input_command_exec_count(CMD_PAN_RIGHT) == pan_before + 1,
+    expect(test_input_command_exec_count(win, CMD_PAN_RIGHT) == pan_before + 1,
            "pane B's key never reached the application");
 
     textview_fini(&a);

@@ -562,7 +562,7 @@ static void t4_13_open_externally_control(Window* win)
     const char* opened = test_last_open();
     expect(opened && strcmp(opened, path) == 0,
            "Open Externally opened \"%s\", expected \"%s\"", opened ? opened : "(nothing)", path);
-    expect(test_input_command_exec_count(CMD_OPEN_EXTERNALLY) >= 1,
+    expect(test_input_command_exec_count(win, CMD_OPEN_EXTERNALLY) >= 1,
            "clicking the control ran no command");
 
     /* A decoded image has nothing to open: the control is not shown, and a

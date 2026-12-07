@@ -310,15 +310,15 @@ static void t12_21_menu_glyph_and_key(Window* win)
     expect(!same, "\"Move to trash\" is drawn with the \"Copy filename\" glyph");
 
     /* delete runs it. */
-    int ran = test_input_command_exec_count(CMD_MOVE_TO_TRASH);
+    int ran = test_input_command_exec_count(win, CMD_MOVE_TO_TRASH);
     test_ui_send_key(win, VK_DELETE);
-    expect(test_input_command_exec_count(CMD_MOVE_TO_TRASH) == ran + 1,
-           "delete ran %d trash commands", test_input_command_exec_count(CMD_MOVE_TO_TRASH) - ran);
+    expect(test_input_command_exec_count(win, CMD_MOVE_TO_TRASH) == ran + 1,
+           "delete ran %d trash commands", test_input_command_exec_count(win, CMD_MOVE_TO_TRASH) - ran);
 
     config_set("bind-move-to-trash", "none");
-    ran = test_input_command_exec_count(CMD_MOVE_TO_TRASH);
+    ran = test_input_command_exec_count(win, CMD_MOVE_TO_TRASH);
     test_ui_send_key(win, VK_DELETE);
-    expect(test_input_command_exec_count(CMD_MOVE_TO_TRASH) == ran,
+    expect(test_input_command_exec_count(win, CMD_MOVE_TO_TRASH) == ran,
            "delete still runs the command after the binding is removed");
     config_set("bind-move-to-trash", "delete");
 

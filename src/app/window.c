@@ -34,6 +34,7 @@ struct Window {
     Render          _pipeline;             /* [owned] the off-screen composite blitted to the client area */
     TouchpadMotion  _gesture_session;      /* [owned] the pad whose reports this window receives */
     ViewOrder       _media_order;          /* [owned] the order Prev/Next walks */
+    Input           _input;                /* the key/pointer state of this window's messages */
     ChangeWatchManager _watch_manager;     /* [owned] one watch per directory holding a file on display */
     PosStore*         _posstore;           /* [0..1] [owned] remembered positions of this window's media */
     AboutWindow*      _about;              /* [0..1] [owned] the About window: NULL while it is closed */
@@ -157,6 +158,9 @@ TouchpadMotion* window_touchpad(Window* w) { app_assert(w != NULL); return &w->_
 
 /* The view order this window walks: created with it, finished with it. */
 ViewOrder* window_view_order(Window* w) { app_assert(w != NULL); return &w->_media_order; }
+
+/* The input state of this window: the keys and the pointer it has seen. */
+Input* window_input(Window* w) { app_assert(w != NULL); return &w->_input; }
 
 /* The watches of the directories this window has files in: built with it, ended
    with it. */
@@ -579,7 +583,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             input_handle_mouse_up(w, coord_x(lp), coord_y(lp));
             /* A middle-button hold still needs the pointer's moves: the capture
                goes only when nothing else is held. */
-            if (GetCapture() == hwnd && !input_middle_zoom_active()) ReleaseCapture();
+            if (GetCapture() == hwnd && !input_middle_zoom_active(w)) ReleaseCapture();
             SetCursor(input_cursor_at(w, coord_x(lp), coord_y(lp)));
             return 0;
 

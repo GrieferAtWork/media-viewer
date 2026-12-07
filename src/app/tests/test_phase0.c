@@ -452,34 +452,34 @@ static void t0_7_input_injection(Window* win)
            "clicking a control that does not exist did not fail cleanly");
 
     /* A press/release without movement is a click, not a drag. */
-    int clicks0 = test_input_click_count();
-    int drags0  = test_input_drag_count();
+    int clicks0 = test_input_click_count(win);
+    int drags0  = test_input_drag_count(win);
     test_ui_mouse_click(win, 30, 40);
-    expect(test_input_click_count() == clicks0 + 1,
-           "test_ui_mouse_click recorded %d clicks", test_input_click_count() - clicks0);
-    expect(test_input_drag_count() == drags0,
+    expect(test_input_click_count(win) == clicks0 + 1,
+           "test_ui_mouse_click recorded %d clicks", test_input_click_count(win) - clicks0);
+    expect(test_input_drag_count(win) == drags0,
            "a stationary press/release was counted as a drag");
-    expect(test_input_last_click_x() == 30 && test_input_last_click_y() == 40,
+    expect(test_input_last_click_x(win) == 30 && test_input_last_click_y(win) == 40,
            "the click position was recorded as (%d,%d)",
-           test_input_last_click_x(), test_input_last_click_y());
+           test_input_last_click_x(win), test_input_last_click_y(win));
 
     /* Moving while held down is a drag, and is not a click. */
     test_ui_mouse_drag(win, 10, 20, 70, 80);
-    expect(test_input_drag_count() == drags0 + 1,
-           "test_ui_mouse_drag recorded %d drags", test_input_drag_count() - drags0);
-    expect(test_input_click_count() == clicks0 + 1,
+    expect(test_input_drag_count(win) == drags0 + 1,
+           "test_ui_mouse_drag recorded %d drags", test_input_drag_count(win) - drags0);
+    expect(test_input_click_count(win) == clicks0 + 1,
            "the drag was also counted as a click");
-    expect(!test_input_drag_active(), "the drag is still active after mouse-up");
-    expect(test_input_drag_start_x() == 10 && test_input_drag_start_y() == 20 &&
-           test_input_drag_end_x() == 70 && test_input_drag_end_y() == 80,
+    expect(!test_input_drag_active(win), "the drag is still active after mouse-up");
+    expect(test_input_drag_start_x(win) == 10 && test_input_drag_start_y(win) == 20 &&
+           test_input_drag_end_x(win) == 70 && test_input_drag_end_y(win) == 80,
            "drag recorded as (%d,%d)->(%d,%d)",
-           test_input_drag_start_x(), test_input_drag_start_y(),
-           test_input_drag_end_x(), test_input_drag_end_y());
+           test_input_drag_start_x(win), test_input_drag_start_y(win),
+           test_input_drag_end_x(win), test_input_drag_end_y(win));
 
     /* Clicking the button dispatches its command. */
-    int fullscreen_before = test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
+    int fullscreen_before = test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN);
     expect(test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_FULLSCREEN)), "BM_CLICK on 'fullscreen' failed");
-    expect(test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == fullscreen_before + 1,
+    expect(test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN) == fullscreen_before + 1,
            "clicking the button did not dispatch CMD_TOGGLE_FULLSCREEN");
     expect(window_is_fullscreen(win), "the window did not enter fullscreen");
 
@@ -510,32 +510,32 @@ static void t0_7_input_injection(Window* win)
            "after leaving fullscreen the client is %dx%d", w, h);
 
     /* Double-click toggles fullscreen through the same dispatch path as F11. */
-    int dbl_before = test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
+    int dbl_before = test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN);
     test_ui_mouse_double_click(win, 50, 50);
     expect(window_is_fullscreen(win), "a double-click did not enter fullscreen");
-    expect(test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == dbl_before + 1,
+    expect(test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN) == dbl_before + 1,
            "the double-click did not dispatch a fullscreen toggle");
 
     test_ui_mouse_double_click(win, 50, 50);
     expect(!window_is_fullscreen(win), "a second double-click did not leave fullscreen");
-    expect(test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == dbl_before + 2,
+    expect(test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN) == dbl_before + 2,
            "the second double-click did not dispatch a fullscreen toggle");
 
     test_ui_mouse_move(win, 120, 240);
-    expect(test_input_cursor_x() == 120 && test_input_cursor_y() == 240,
+    expect(test_input_cursor_x(win) == 120 && test_input_cursor_y(win) == 240,
            "WM_MOUSEMOVE was not handled (got %d,%d)",
-           test_input_cursor_x(), test_input_cursor_y());
+           test_input_cursor_x(win), test_input_cursor_y(win));
 
-    int wheel0 = test_input_wheel_accum();
+    int wheel0 = test_input_wheel_accum(win);
     test_ui_mouse_wheel(win, 100, 100, 120);
-    expect(test_input_wheel_accum() - wheel0 == 120,
+    expect(test_input_wheel_accum(win) - wheel0 == 120,
            "WM_MOUSEWHEEL delta lost (got %d, expected 120)",
-           test_input_wheel_accum() - wheel0);
+           test_input_wheel_accum(win) - wheel0);
     /* WM_MOUSEWHEEL carries screen coordinates; the handler must turn them
        back into client coordinates before using them. */
-    expect(test_input_cursor_x() == 100 && test_input_cursor_y() == 100,
+    expect(test_input_cursor_x(win) == 100 && test_input_cursor_y(win) == 100,
            "the wheel position is not in client coordinates (got %d,%d)",
-           test_input_cursor_x(), test_input_cursor_y());
+           test_input_cursor_x(win), test_input_cursor_y(win));
 }
 
 /* --------------------------------------------------------------- T0.8 */

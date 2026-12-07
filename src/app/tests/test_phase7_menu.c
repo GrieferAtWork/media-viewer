@@ -190,12 +190,12 @@ static void t7_27_menu_volume_actions(Window* win)
     expect(menu_present(win, CMD_VOLUME_UP) && menu_present(win, CMD_VOLUME_DOWN) &&
            menu_present(win, CMD_VOLUME_MUTE), "the menu is missing a volume entry");
 
-    int before = test_input_command_exec_count(CMD_VOLUME_UP);
+    int before = test_input_command_exec_count(win, CMD_VOLUME_UP);
     ui_bar_set_volume(window_bar(win), 40);
 
     expect(menu_invoke(win, CMD_VOLUME_UP), "the Volume up entry could not be invoked");   /* 40 -> 50 */
     expect(ui_bar_volume(window_bar(win)) == 50, "Volume up from 40 gave %d", ui_bar_volume(window_bar(win)));
-    expect(test_input_command_exec_count(CMD_VOLUME_UP) == before + 1,
+    expect(test_input_command_exec_count(win, CMD_VOLUME_UP) == before + 1,
            "the Volume up entry did not dispatch its command");
 
     expect(menu_invoke(win, CMD_VOLUME_DOWN), "the Volume down entry could not be invoked");
@@ -388,12 +388,12 @@ static void t7_47_menu_entries_need_viewable_media(Window* win)
         expect(!menu_enabled(win, cmds[i]), "the entry \"%s\" is enabled with no media loaded",
                menu_label(win, cmds[i]));
 
-        int ran = test_input_command_exec_count(cmds[i]);
+        int ran = test_input_command_exec_count(win, cmds[i]);
         expect(!menu_invoke(win, cmds[i]), "the greyed entry \"%s\" was invoked",
                menu_label(win, cmds[i]));
-        expect(test_input_command_exec_count(cmds[i]) == ran,
+        expect(test_input_command_exec_count(win, cmds[i]) == ran,
                "the greyed entry \"%s\" ran %d commands", menu_label(win, cmds[i]),
-               test_input_command_exec_count(cmds[i]) - ran);
+               test_input_command_exec_count(win, cmds[i]) - ran);
     }
 
     expect(test_ui_bar_control_shown(window_bar(win), SLOT_ZOOMFIT),
@@ -434,13 +434,13 @@ static void t7_47_menu_entries_need_viewable_media(Window* win)
                "the entry \"%s\" is %s for a file displayed as an error",
                menu_label(win, cmd), usable ? "enabled" : "greyed");
 
-        int ran = test_input_command_exec_count(cmd);
+        int ran = test_input_command_exec_count(win, cmd);
         bool invoked = menu_invoke(win, cmd);
         expect(invoked == usable, "invoking the entry \"%s\" returned %d",
                menu_label(win, cmd), invoked ? 1 : 0);
-        expect(test_input_command_exec_count(cmd) - ran == (usable ? 1 : 0),
+        expect(test_input_command_exec_count(win, cmd) - ran == (usable ? 1 : 0),
                "the entry \"%s\" ran %d commands", menu_label(win, cmd),
-               test_input_command_exec_count(cmd) - ran);
+               test_input_command_exec_count(win, cmd) - ran);
     }
 
     expect(!test_ui_bar_control_enabled(window_bar(win), SLOT_ZOOMFIT),
@@ -494,16 +494,16 @@ static void t7_51_menu_frame_entries(Window* win)
     expect(menu_enabled(win, CMD_PREV_FRAME) && menu_enabled(win, CMD_NEXT_FRAME),
            "a frame entry is greyed for animated media");
 
-    int prev_before = test_input_command_exec_count(CMD_PREV_FRAME);
-    int next_before = test_input_command_exec_count(CMD_NEXT_FRAME);
+    int prev_before = test_input_command_exec_count(win, CMD_PREV_FRAME);
+    int next_before = test_input_command_exec_count(win, CMD_NEXT_FRAME);
     expect(menu_invoke(win, CMD_PREV_FRAME), "the Previous frame entry could not be invoked");
     expect(menu_invoke(win, CMD_NEXT_FRAME), "the Next frame entry could not be invoked");
-    expect(test_input_command_exec_count(CMD_PREV_FRAME) == prev_before + 1,
+    expect(test_input_command_exec_count(win, CMD_PREV_FRAME) == prev_before + 1,
            "the Previous frame entry ran %d commands",
-           test_input_command_exec_count(CMD_PREV_FRAME) - prev_before);
-    expect(test_input_command_exec_count(CMD_NEXT_FRAME) == next_before + 1,
+           test_input_command_exec_count(win, CMD_PREV_FRAME) - prev_before);
+    expect(test_input_command_exec_count(win, CMD_NEXT_FRAME) == next_before + 1,
            "the Next frame entry ran %d commands",
-           test_input_command_exec_count(CMD_NEXT_FRAME) - next_before);
+           test_input_command_exec_count(win, CMD_NEXT_FRAME) - next_before);
 
     test_close_scene(win, f);
 }
@@ -533,10 +533,10 @@ static void t7_52_menu_copy_filename(Window* win)
 
     expect(menu_enabled(win, CMD_COPY_FILENAME), "the entry is greyed with a file on screen");
 
-    int before = test_input_command_exec_count(CMD_COPY_FILENAME);
+    int before = test_input_command_exec_count(win, CMD_COPY_FILENAME);
     expect(menu_invoke(win, CMD_COPY_FILENAME), "the entry could not be invoked");
-    expect(test_input_command_exec_count(CMD_COPY_FILENAME) == before + 1,
-           "the entry ran %d commands", test_input_command_exec_count(CMD_COPY_FILENAME) - before);
+    expect(test_input_command_exec_count(win, CMD_COPY_FILENAME) == before + 1,
+           "the entry ran %d commands", test_input_command_exec_count(win, CMD_COPY_FILENAME) - before);
 
     const char* copied = test_last_clipboard();
     char* want = heap_absolute_path(media_current_path(render_media(window_render(win))));
@@ -763,9 +763,9 @@ static void t7_94_menu_layout_config(Window* win)
            "the label entry has glyph %d", test_ui_menu_item_icon_at(m, -1, pan_at));
     /* A header entry sends no command of its own: the system hands it the
        sub-menu handle as its id, so clicking it only opens the sub-menu. */
-    int pan_runs = test_input_command_exec_count(CMD_PAN_LEFT);
+    int pan_runs = test_input_command_exec_count(win, CMD_PAN_LEFT);
     expect(!test_ui_menu_invoke_at(m, -1, pan_at), "the header entry was invoked as a command");
-    expect(test_input_command_exec_count(CMD_PAN_LEFT) == pan_runs, "the header entry panned the media");
+    expect(test_input_command_exec_count(win, CMD_PAN_LEFT) == pan_runs, "the header entry panned the media");
 
     /* `?` hides an entry the state cannot carry; without it the entry stays greyed. */
     config_set("menu-items", "exit_fullscreen?, enter_fullscreen");
@@ -990,13 +990,13 @@ static void t7_97_a_header_runs_its_command_as_the_first_sub_entry(Window* win)
     UINT_PTR header_id = test_ui_menu_item_id(m, -1, header);
     expect(header_id != (UINT_PTR)(MENU_COMMAND_BASE + CMD_ZOOM_CYCLE),
            "the header entry carries the command id %u", (unsigned)header_id);
-    int before = test_input_command_exec_count(CMD_ZOOM_CYCLE);
+    int before = test_input_command_exec_count(win, CMD_ZOOM_CYCLE);
     expect(!test_ui_menu_invoke_at(m, -1, header), "the header entry was invoked as a command");
-    expect(test_input_command_exec_count(CMD_ZOOM_CYCLE) == before, "the header entry cycled the zoom");
+    expect(test_input_command_exec_count(win, CMD_ZOOM_CYCLE) == before, "the header entry cycled the zoom");
 
     /* The entry inside the sub-menu runs it. */
     expect(test_ui_menu_invoke_at(m, header, 0), "the first sub-entry could not be invoked");
-    expect(test_input_command_exec_count(CMD_ZOOM_CYCLE) == before + 1,
+    expect(test_input_command_exec_count(win, CMD_ZOOM_CYCLE) == before + 1,
            "the first sub-entry did not dispatch its command");
 
     /* A label-only header repeats nothing. */

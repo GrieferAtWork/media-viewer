@@ -177,15 +177,15 @@ test_ui_mouse_drag(win, x0, y0, x1, y1);       /* press, move, release */
 test_ui_mouse_down(win, x, y);                 /* held until test_ui_mouse_up() */
 test_ui_mouse_move(win, x, y);
 test_ui_mouse_wheel(win, x, y, delta);         /* wheel units */
-test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
-test_input_modifier_state();
+test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN);
+test_input_modifier_state(win);
 ```
 
 Injected mouse coordinates are **client** coordinates; the wheel message arrives in
 screen coordinates and is converted back with `ScreenToClient`, so
-`test_input_cursor_x()`/`test_input_cursor_y()` are always client-space. Injected input
-never really presses a key, so `input.c` tracks modifiers from the injected messages in
-self-test mode and uses `GetAsyncKeyState` in the GUI.
+`test_input_cursor_x(win)`/`test_input_cursor_y(win)` are always client-space. Injected
+input never really presses a key, so `input.c` tracks modifiers from the injected
+messages in self-test mode and uses `GetAsyncKeyState` in the GUI.
 
 A control is clickable only while its `HWND` exists, is `WS_VISIBLE` and enabled;
 `test_ui_click_button()` returns false otherwise (window closed, hidden by the
@@ -193,7 +193,7 @@ visibility rule, dropped from a too-narrow band, disabled) without firing its co
 `test_ui_bar_control_shown()`/`test_ui_bar_control_enabled()` report those states.
 
 A click vs. a drag is decided by whether the pointer moved between press and release
-(`test_input_click_count()` / `test_input_drag_count()`); a press ending because the
+(`test_input_click_count(win)` / `test_input_drag_count(win)`); a press ending because the
 window lost capture counts as a drag, and a release with no press is not a click.
 `GetCapture()` reports which window owns the pointer.
 

@@ -308,15 +308,15 @@ static void t11_17_the_separator_is_draggable(Window* win)
     int b = w / 2;
 
     input_handle_mouse_down(win, b + 100, bottom / 2);
-    expect(!test_input_separator_drag(), "a press 100 px away grabbed the separator");
+    expect(!test_input_separator_drag(win), "a press 100 px away grabbed the separator");
     input_handle_mouse_up(win, b + 100, bottom / 2);
 
     input_handle_mouse_down(win, b, bottom / 2);
-    expect(test_input_separator_drag(), "the separator was not grabbed at its boundary");
+    expect(test_input_separator_drag(win), "the separator was not grabbed at its boundary");
 
     input_handle_mouse_move(win, b + 200, bottom / 2);
     input_handle_mouse_up(win, b + 200, bottom / 2);
-    expect(!test_input_separator_drag(), "the drag is still active after the release");
+    expect(!test_input_separator_drag(win), "the drag is still active after the release");
 
     expect(config()->split_separator == 0.75, "the separator sits at %g, not 0.75",
            config()->split_separator);
@@ -567,9 +567,9 @@ static void t11_25_a_media_click_clears_the_pane_focus(Window* win)
 
     expect(!textview_is_focused(render_textview(window_render(win))), "the press on the media left the focus in the pane");
 
-    int before = test_input_command_exec_count(CMD_NEXT);
+    int before = test_input_command_exec_count(win, CMD_NEXT);
     test_ui_send_key(win, VK_RIGHT);
-    expect(test_input_command_exec_count(CMD_NEXT) == before + 1,
+    expect(test_input_command_exec_count(win, CMD_NEXT) == before + 1,
            "the arrow key did not reach the application after the press");
 
     test_close_scene(win, f);
@@ -606,7 +606,7 @@ static void t11_26_the_separator_shows_the_resize_cursor(Window* win)
        the pointer goes while it is held. */
     config_set("split-layout", "left-right");
     test_ui_mouse_down(win, b, bottom / 2);
-    expect(test_input_separator_drag(), "the press did not grab the separator");
+    expect(test_input_separator_drag(win), "the press did not grab the separator");
     expect(input_cursor_at(win, b + 200, bottom / 2) == LoadCursor(NULL, IDC_SIZEWE),
            "a separator drag does not keep the resize cursor off the boundary");
     test_ui_mouse_up(win, b, bottom / 2);
@@ -792,14 +792,14 @@ static void t11_37_a_double_click_on_the_separator_positions_it(Window* win)
     media_area(win, &w, &bottom);
     int b = (int)(0.5 * w + 0.5);
 
-    int auto_before = test_input_command_exec_count(CMD_AUTO_SEPARATOR);
-    int full_before = test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN);
+    int auto_before = test_input_command_exec_count(win, CMD_AUTO_SEPARATOR);
+    int full_before = test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN);
 
     test_ui_mouse_double_click(win, b, bottom / 2);
 
-    expect(test_input_command_exec_count(CMD_AUTO_SEPARATOR) == auto_before + 1,
+    expect(test_input_command_exec_count(win, CMD_AUTO_SEPARATOR) == auto_before + 1,
            "the double click on the separator did not position it");
-    expect(test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == full_before,
+    expect(test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN) == full_before,
            "the double click on the separator toggled fullscreen");
 
     /* The pane matching a 900x1200 media is three quarters of the area's height
@@ -820,9 +820,9 @@ static void t11_37_a_double_click_on_the_separator_positions_it(Window* win)
     /* A double-click away from the separator is an ordinary media click: it
        toggles fullscreen and leaves the separator where the last one put it. */
     test_ui_mouse_double_click(win, 20, bottom / 2);
-    expect(test_input_command_exec_count(CMD_AUTO_SEPARATOR) == auto_before + 1,
+    expect(test_input_command_exec_count(win, CMD_AUTO_SEPARATOR) == auto_before + 1,
            "a double click on the media positioned the separator");
-    expect(test_input_command_exec_count(CMD_TOGGLE_FULLSCREEN) == full_before + 1,
+    expect(test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN) == full_before + 1,
            "the double click on the media did not toggle fullscreen");
     if (window_is_fullscreen(win)) window_set_fullscreen(win, false);
 
@@ -912,7 +912,7 @@ static void t11_39_the_limits_hold_the_separator_back(Window* win)
     config_set("split-separator-limit", "0.1");
     config_set("split-separator", "0.5");
     input_handle_mouse_down(win, w / 2, bottom / 2);
-    expect(test_input_separator_drag(), "the press did not grab the separator");
+    expect(test_input_separator_drag(win), "the press did not grab the separator");
     input_handle_mouse_move(win, 10, bottom / 2);
     input_handle_mouse_up(win, 10, bottom / 2);
     expect(dabs(config()->split_separator - 0.1) < 1e-4,

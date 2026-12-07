@@ -73,7 +73,7 @@ static void t12_1_written_file_reloads(Window* win)
     ChangeWatchManager* mgr = window_change_manager(win);
     expect(test_watch_count(mgr) == 1, "showing the file armed no watch");
 
-    int reloads = test_input_command_exec_count(CMD_RELOAD);
+    int reloads = test_input_command_exec_count(win, CMD_RELOAD);
 
     Frame* f = test_open_scene(win, 400, 300);
     int er, eg, eb, ea;
@@ -85,7 +85,7 @@ static void t12_1_written_file_reloads(Window* win)
     expect(fixture_write_png(name, 16, 16, seed_after), "the fixture could not be rewritten");
     expect(watch_manager_wait_reload(mgr, path, 2000), "the watch never saw the rewrite");
     test_input_pump(win);
-    expect(test_input_command_exec_count(CMD_RELOAD) > reloads,
+    expect(test_input_command_exec_count(win, CMD_RELOAD) > reloads,
            "the change ran no Reload command");
 
     test_split_wait_loaded(render_split(window_render(win)));
@@ -202,11 +202,11 @@ static void t12_4_monitoring_off(Window* win)
     expect(test_watch_count(mgr) == 0, "%d watches are live with monitoring off, expected 0",
            test_watch_count(mgr));
 
-    int reloads = test_input_command_exec_count(CMD_RELOAD);
+    int reloads = test_input_command_exec_count(win, CMD_RELOAD);
     expect(fixture_write_png(name, 8, 8, seed_after), "the fixture could not be rewritten");
     expect(!watch_manager_wait_reload(mgr, path, 300), "a watch reported a change with monitoring off");
-    expect(test_input_command_exec_count(CMD_RELOAD) == reloads,
-           "the rewrite ran %d Reload commands", test_input_command_exec_count(CMD_RELOAD) - reloads);
+    expect(test_input_command_exec_count(win, CMD_RELOAD) == reloads,
+           "the rewrite ran %d Reload commands", test_input_command_exec_count(win, CMD_RELOAD) - reloads);
 
     Frame* f = test_open_scene(win, 400, 300);
     int er, eg, eb, ea;
@@ -298,7 +298,7 @@ static void t12_6_reload_keeps_zoom_and_pan(Window* win)
     ZoomMode mode0 = transform_mode(media_view(item));
     MediaRect rect0 = test_display_rect(win);
 
-    int reloads = test_input_command_exec_count(CMD_RELOAD);
+    int reloads = test_input_command_exec_count(win, CMD_RELOAD);
 
     expect(fixture_write_png(name, 64, 64, 19), "the fixture could not be rewritten");
     expect(watch_manager_wait_reload(window_change_manager(win), path, 2000),
@@ -309,7 +309,7 @@ static void t12_6_reload_keeps_zoom_and_pan(Window* win)
 
     /* One save reports several changes - the truncation, the size, each write -
        so the reload may run more than once. */
-    expect(test_input_command_exec_count(CMD_RELOAD) > reloads,
+    expect(test_input_command_exec_count(win, CMD_RELOAD) > reloads,
            "the rewrite ran no Reload command");
 
     Media* reloaded = render_media(window_render(win));

@@ -366,8 +366,8 @@ static void t13_20_seek_keys_jump(Window* win)
     test_video_settle(win);
 
     const int total = video_duration_ms(video);
-    int back_before    = test_input_command_exec_count(CMD_SEEK_BACK);
-    int forward_before = test_input_command_exec_count(CMD_SEEK_FORWARD);
+    int back_before    = test_input_command_exec_count(win, CMD_SEEK_BACK);
+    int forward_before = test_input_command_exec_count(win, CMD_SEEK_FORWARD);
 
     test_ui_send_key(win, 'L');
     expect(test_video_wait_seek(video, 10000, 900), "the forward seek decoded nothing: %s",
@@ -401,12 +401,12 @@ static void t13_20_seek_keys_jump(Window* win)
            video_position_ms(video), total);
 
     config_set("seek-step-seconds", "10");
-    expect(test_input_command_exec_count(CMD_SEEK_BACK)    == back_before + 1,
+    expect(test_input_command_exec_count(win, CMD_SEEK_BACK)    == back_before + 1,
            "the 'j' key ran %d seek-back commands",
-           test_input_command_exec_count(CMD_SEEK_BACK) - back_before);
-    expect(test_input_command_exec_count(CMD_SEEK_FORWARD) == forward_before + 3,
+           test_input_command_exec_count(win, CMD_SEEK_BACK) - back_before);
+    expect(test_input_command_exec_count(win, CMD_SEEK_FORWARD) == forward_before + 3,
            "the 'l' key ran %d seek-forward commands",
-           test_input_command_exec_count(CMD_SEEK_FORWARD) - forward_before);
+           test_input_command_exec_count(win, CMD_SEEK_FORWARD) - forward_before);
 }
 
 /* -------------------------------------- T13.21 an FFmpeg module is not beside the exe */

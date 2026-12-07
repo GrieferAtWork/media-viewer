@@ -585,17 +585,17 @@ static void t6_19_pan_directions(Window* win)
     };
 
     for (size_t i = 0; i < countof(keys); ++i) {
-        int before_count = test_input_command_exec_count(CMD_PAN_LEFT) +
-                           test_input_command_exec_count(CMD_PAN_RIGHT) +
-                           test_input_command_exec_count(CMD_PAN_UP) +
-                           test_input_command_exec_count(CMD_PAN_DOWN);
+        int before_count = test_input_command_exec_count(win, CMD_PAN_LEFT) +
+                           test_input_command_exec_count(win, CMD_PAN_RIGHT) +
+                           test_input_command_exec_count(win, CMD_PAN_UP) +
+                           test_input_command_exec_count(win, CMD_PAN_DOWN);
         MediaRect before = test_display_rect(win);
         test_ui_send_key(win, keys[i].vk);
         MediaRect after = test_display_rect(win);
-        int after_count = test_input_command_exec_count(CMD_PAN_LEFT) +
-                          test_input_command_exec_count(CMD_PAN_RIGHT) +
-                          test_input_command_exec_count(CMD_PAN_UP) +
-                          test_input_command_exec_count(CMD_PAN_DOWN);
+        int after_count = test_input_command_exec_count(win, CMD_PAN_LEFT) +
+                          test_input_command_exec_count(win, CMD_PAN_RIGHT) +
+                          test_input_command_exec_count(win, CMD_PAN_UP) +
+                          test_input_command_exec_count(win, CMD_PAN_DOWN);
         expect(after_count == before_count + 1,
                "%s did not reach a pan command", keys[i].name);
         expect(after.x0 - before.x0 == keys[i].dx && after.y0 - before.y0 == keys[i].dy,
@@ -629,7 +629,7 @@ static void t6_23_wheel_notches(Window* win)
     ui_invalidate(window_render(win));
 
     int composites0 = test_render_composite_count(window_render(win));
-    int accum0 = test_input_wheel_accum();
+    int accum0 = test_input_wheel_accum(win);
 
     /* A notch is WHEEL_DELTA units; a fast scroll delivers several notches in
        one message and every one of them is a step, exactly like ten separate
@@ -644,8 +644,8 @@ static void t6_23_wheel_notches(Window* win)
     expect(r.dw == 102400 && r.dh == 51200, "the 100x50 media at 1024/1 displays as %dx%d",
            r.dw, r.dh);
 
-    expect(test_input_wheel_accum() - accum0 == 10 * WHEEL_DELTA,
-           "the wheel accumulated %d units", test_input_wheel_accum() - accum0);
+    expect(test_input_wheel_accum(win) - accum0 == 10 * WHEEL_DELTA,
+           "the wheel accumulated %d units", test_input_wheel_accum(win) - accum0);
     expect(test_render_composite_count(window_render(win)) == composites0 + 1,
            "one wheel message repainted %d scenes", test_render_composite_count(window_render(win)) - composites0);
 
@@ -679,7 +679,7 @@ static void t6_26_drag_past_the_window_edge(Window* win)
 
     test_ui_mouse_up(win, far_x, start_y);                /* released outside the window */
     expect(GetCapture() == NULL, "the release left mouse capture in place");
-    expect(!test_input_drag_active(), "the drag was still active after the release");
+    expect(!test_input_drag_active(win), "the drag was still active after the release");
 
     MediaRect now = test_display_rect(win);
     test_ui_mouse_move(win, start_x, start_y);            /* pointer back inside, no button held */
@@ -697,23 +697,23 @@ static void t6_27_capture_lost_ends_drag(Window* win)
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
 
-    int drags0 = test_input_drag_count();
+    int drags0 = test_input_drag_count(win);
 
     test_ui_mouse_down(win, 100, 100);
     test_ui_mouse_move(win, 160, 100);
-    expect(test_input_drag_active(), "pressing and moving did not start a drag");
+    expect(test_input_drag_active(win), "pressing and moving did not start a drag");
 
     /* Capturing the mouse again for the same window is not a lost capture. */
     SetCapture(window_handle(win));
     test_input_pump(win);
-    expect(test_input_drag_active(), "a repeated capture ended the drag");
+    expect(test_input_drag_active(win), "a repeated capture ended the drag");
 
     ReleaseCapture();                    /* the system takes the capture away */
     test_input_pump(win);
 
-    expect(!test_input_drag_active(), "the drag survived the lost capture");
-    expect(test_input_drag_count() == drags0 + 1, "the interrupted drag counted as %d drags",
-           test_input_drag_count() - drags0);
+    expect(!test_input_drag_active(win), "the drag survived the lost capture");
+    expect(test_input_drag_count(win) == drags0 + 1, "the interrupted drag counted as %d drags",
+           test_input_drag_count(win) - drags0);
 
     MediaRect before = test_display_rect(win);
     test_ui_mouse_move(win, 400, 100);                    /* the pointer still travels */

@@ -94,11 +94,11 @@ static void t7_1_prev_next_state(Window* win)
     expect(!test_ui_bar_control_enabled(window_bar(win), SLOT_PREV),
            "with looping off Prev is still enabled at the first item");
 
-    int prev_before = test_input_command_exec_count(CMD_PREV);
+    int prev_before = test_input_command_exec_count(win, CMD_PREV);
     expect(!test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_PREV)), "the disabled Prev accepted a click");
-    expect(test_input_command_exec_count(CMD_PREV) == prev_before,
+    expect(test_input_command_exec_count(win, CMD_PREV) == prev_before,
            "clicking a disabled Prev ran %d commands",
-           test_input_command_exec_count(CMD_PREV) - prev_before);
+           test_input_command_exec_count(win, CMD_PREV) - prev_before);
     expect(vo_index(window_view_order(win)) == 0, "the disabled Prev moved the view-order to %d", vo_index(window_view_order(win)));
 
     expect(test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_NEXT)), "Next could not be clicked");
@@ -275,10 +275,10 @@ static void t7_5_esc_exits_fullscreen(Window* win)
     p7_bar_always();
     ui_invalidate(window_render(win));
 
-    int before = test_input_command_exec_count(CMD_EXIT_FULLSCREEN);
+    int before = test_input_command_exec_count(win, CMD_EXIT_FULLSCREEN);
     test_ui_send_key(win, VK_ESCAPE);
     expect(!window_is_fullscreen(win), "ESC outside fullscreen entered it");
-    expect(test_input_command_exec_count(CMD_EXIT_FULLSCREEN) == before + 1,
+    expect(test_input_command_exec_count(win, CMD_EXIT_FULLSCREEN) == before + 1,
            "ESC did not dispatch the exit-fullscreen command");
     int cw = 0, ch = 0;
     window_get_client_size(win, &cw, &ch);
@@ -341,9 +341,9 @@ static void t7_6_zoom_cycle(Window* win)
     free(label);
 
     /* The O key does exactly what the button does. */
-    int cycle_before = test_input_command_exec_count(CMD_ZOOM_CYCLE);
+    int cycle_before = test_input_command_exec_count(win, CMD_ZOOM_CYCLE);
     test_ui_send_key(win, 'O');
-    expect(test_input_command_exec_count(CMD_ZOOM_CYCLE) == cycle_before + 1,
+    expect(test_input_command_exec_count(win, CMD_ZOOM_CYCLE) == cycle_before + 1,
            "O did not dispatch the zoom-cycle command");
     expect(transform_mode(media_view(render_media(window_render(win)))) == ZOOM_FIT, "O ends in mode %d, expected Fit", transform_mode(media_view(render_media(window_render(win)))));
 
@@ -400,8 +400,8 @@ static void t7_7_WASD_pan(Window* win)
     test_media_display_rect(render_media(window_render(win)), &x0, &y0, &x1, &y1);
     expect(y0 == 75 && x0 == 50, "S did not undo what W did: (%d,%d)", x0, y0);
 
-    expect(test_input_command_exec_count(CMD_PAN_LEFT) + test_input_command_exec_count(CMD_PAN_RIGHT) +
-           test_input_command_exec_count(CMD_PAN_UP)   + test_input_command_exec_count(CMD_PAN_DOWN) >= 4,
+    expect(test_input_command_exec_count(win, CMD_PAN_LEFT) + test_input_command_exec_count(win, CMD_PAN_RIGHT) +
+           test_input_command_exec_count(win, CMD_PAN_UP)   + test_input_command_exec_count(win, CMD_PAN_DOWN) >= 4,
            "the WASD keys dispatched fewer than four pan commands");
 
     test_close_scene(win, f);
@@ -515,7 +515,7 @@ static void t7_10_drag_pan(Window* win)
     test_media_display_rect(render_media(window_render(win)), &x0, &y0, &x1, &y1);
     expect(x0 == 50 && y0 == 75, "the media starts at (%d,%d)", x0, y0);
 
-    int drags_before = test_input_drag_count();
+    int drags_before = test_input_drag_count(win);
     test_ui_mouse_drag(win, 60, 80, 90, 120);
     ui_invalidate(window_render(win));
 
@@ -524,8 +524,8 @@ static void t7_10_drag_pan(Window* win)
     expect(nx == x0 + 30 && ny == y0 + 40,
            "a drag to (90,120) from (60,80) moved the media to (%d,%d), expected (%d,%d)",
            nx, ny, x0 + 30, y0 + 40);
-    expect(test_input_drag_count() == drags_before + 1,
-           "the drag was counted %d times", test_input_drag_count() - drags_before);
+    expect(test_input_drag_count(win) == drags_before + 1,
+           "the drag was counted %d times", test_input_drag_count(win) - drags_before);
 
     /* Dragging back along the same path restores the original position. */
     test_ui_mouse_drag(win, 90, 120, 60, 80);
@@ -565,11 +565,11 @@ static void t7_12_bindings_config_live(Window* win)
     expect(config_set("bind-zoom-in", "none"), "unbind bind-zoom-in was rejected");
     ui_invalidate(window_render(win));
 
-    int zoom_before = test_input_command_exec_count(CMD_ZOOM_IN);
+    int zoom_before = test_input_command_exec_count(win, CMD_ZOOM_IN);
     test_ui_send_key(win, VK_OEM_PLUS);
-    expect(test_input_command_exec_count(CMD_ZOOM_IN) == zoom_before,
+    expect(test_input_command_exec_count(win, CMD_ZOOM_IN) == zoom_before,
            "the unbound + key still zooms (%d commands)",
-           test_input_command_exec_count(CMD_ZOOM_IN) - zoom_before);
+           test_input_command_exec_count(win, CMD_ZOOM_IN) - zoom_before);
     long long n, d;
     transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
     expect(n == 1 && d == 1, "the unbound key changed the zoom to %lld/%lld", n, d);
@@ -577,7 +577,7 @@ static void t7_12_bindings_config_live(Window* win)
     expect(config_set("bind-zoom-in", "j"), "binding bind-zoom-in to 'j' was rejected");
     ui_invalidate(window_render(win));
     test_ui_send_key(win, 'J');
-    expect(test_input_command_exec_count(CMD_ZOOM_IN) == zoom_before + 1,
+    expect(test_input_command_exec_count(win, CMD_ZOOM_IN) == zoom_before + 1,
            "the newly bound 'j' did not zoom in");
     transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
     expect(n == 11 && d == 10, "'j' zooms by %lld/%lld, expected 11/10 (zoom-step 0.1)", n, d);
@@ -585,12 +585,12 @@ static void t7_12_bindings_config_live(Window* win)
     /* Rebinding the pan keys moves the media through the new key. */
     config_set("bind-pan-left", "h");
     ui_invalidate(window_render(win));
-    int pan_before = test_input_command_exec_count(CMD_PAN_LEFT);
+    int pan_before = test_input_command_exec_count(win, CMD_PAN_LEFT);
     test_ui_send_key(win, 'H');
-    expect(test_input_command_exec_count(CMD_PAN_LEFT) == pan_before + 1,
+    expect(test_input_command_exec_count(win, CMD_PAN_LEFT) == pan_before + 1,
            "'h' does not pan after bind-pan-left was changed to it");
     test_ui_send_key(win, 'A');
-    expect(test_input_command_exec_count(CMD_PAN_LEFT) == pan_before + 1,
+    expect(test_input_command_exec_count(win, CMD_PAN_LEFT) == pan_before + 1,
            "'a' still pans although the binding moved to 'h'");
 
     test_close_scene(win, f);
