@@ -72,7 +72,8 @@ typedef struct SettingsRow {
     int type;                         /* ROW_*                                      */
     const char* head;                 /* heading text of a ROW_SECTION/ROW_SUB row  */
     int y, h;                         /* panel-relative, device px                  */
-    int cx, cy, cw, ch;               /* control rectangle, window coordinates      */
+    int cx, cy, cw, ch;               /* row rectangle, window coordinates          */
+    int px, py, pw, ph;               /* control rectangle, window coordinates      */
     int sx, sy, sw, sh;               /* colour swatch, window coordinates          */
 } SettingsRow;
 
@@ -108,7 +109,7 @@ struct SettingsWindow {
     int   _scroll_pos;                      /* device px                                     */
     bool  _busy;                            /* [1..1] layout is running: control text        */
                                           /* changes reach WM_COMMAND re-entrantly         */
-    int   _content_h, _panel_top, _panel_h; /* device px                                     */
+    int   _content_h, _panel_top, _panel_h, _panel_w; /* device px                                     */
     int   _pad, _tab_h, _foot_h;            /* device px                                     */
 
     HFONT  _head_font, _label_font, _small_font, _mono_font, _italic_font;  /* [1..1] */

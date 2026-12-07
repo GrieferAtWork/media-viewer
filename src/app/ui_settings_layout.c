@@ -19,6 +19,17 @@ static SettingsRow* find_row(SettingsWindow* s, int key_index)
     return NULL;
 }
 
+/* The rectangle a control gets. A row outside the panel band is parked below the
+   client area: every child inside it takes part in the owner's clip region, and
+   the settings window has hundreds of children. */
+static void control_rect(int x, int y, int w, int h, int band_bottom, int park_y,
+                         int* ox, int* oy, int* ow, int* oh)
+{
+    if (y < 0 || y >= band_bottom) { *ox = 0; *oy = park_y; *ow = w; *oh = h; return; }
+    if (y + h > band_bottom) h = band_bottom - y;
+    *ox = x; *oy = y; *ow = w; *oh = settings_larger(1, h);
+}
+
 /* One owner-drawn chip per trigger of a binding key; a chip removes its trigger. */
 void settings_build_chips(SettingsWindow* s, int key_index, const SettingsRow* row)
 {
@@ -54,9 +65,13 @@ void settings_build_chips(SettingsWindow* s, int key_index, const SettingsRow* r
         if (text) { text[0] = L'\u00d7'; text[1] = L' '; lstrcpynW(text + 2, label, (int)wcslen(label) + 1); }
         free(label);
 
+        int cx, cy, cw, ch;
+        control_rect(x, row->cy, w, row->ch, s->_panel_top + s->_panel_h,
+                     client.bottom + 1, &cx, &cy, &cw, &ch);
+
         HWND b = CreateWindowExW(0, L"BUTTON", text ? text : L"",
                                  WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
-                                 x, row->cy, w, row->ch, s->_hwnd,
+                                 cx, cy, cw, ch, s->_hwnd,
                                  (HMENU)(UINT_PTR)(SET_ID_CHIP + key_index * MAX_BINDINGS_PER_COMMAND + i),
                                  GetModuleHandleW(NULL), s);
         free(text);
@@ -87,12 +102,25 @@ static int compare_names(const void* a, const void* b)
 
 /* ---------------------------------------------------------------- controls */
 
-static void place_control(HWND h, int x, int y, int w, int hh, int bottom)
+/* MoveWindow updates the owner's child clip region, which costs a pass over
+   every child of the settings window: a control is only moved when its
+   rectangle actually changed. */
+static void place_control(SettingsWindow* s, HWND h, int x, int y, int w, int hh,
+                          int band_bottom, int park_y)
 {
     if (!h) return;
-    if (y >= bottom) { MoveWindow(h, x, bottom - 1, 1, 1, TRUE); return; }
-    if (y + hh > bottom) hh = bottom - y;
-    MoveWindow(h, x, y, w, settings_larger(1, hh), TRUE);
+    int tx, ty, tw, th;
+    control_rect(x, y, w, hh, band_bottom, park_y, &tx, &ty, &tw, &th);
+
+    RECT cur;
+    if (GetWindowRect(h, &cur)) {
+        POINT tl = { cur.left, cur.top };
+        if (ScreenToClient(s->_hwnd, &tl) &&
+            tl.x == tx && tl.y == ty &&
+            (int)(cur.right - cur.left) == tw && (int)(cur.bottom - cur.top) == th)
+            return;
+    }
+    MoveWindow(h, tx, ty, tw, th, TRUE);
 }
 
 static HWND create_control(SettingsWindow* s, const ConfigKey* key, const SettingsRow* row,
@@ -102,7 +130,7 @@ static HWND create_control(SettingsWindow* s, const ConfigKey* key, const Settin
 
     if (key->kind == CFG_BOOL) {
         HWND h = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
-                                 row->cx, row->cy, row->cw, row->ch, s->_hwnd, id,
+                                 row->px, row->py, row->pw, row->ph, s->_hwnd, id,
                                  GetModuleHandleW(NULL), s);
         if (h) SendMessageW(h, BM_SETCHECK,
                             strcmp(text, "true") == 0 ? BST_CHECKED : BST_UNCHECKED, 0);
@@ -112,8 +140,7 @@ static HWND create_control(SettingsWindow* s, const ConfigKey* key, const Settin
     if (key->kind == CFG_ENUM) {
         HWND h = CreateWindowExW(0, L"COMBOBOX", NULL,
                                  WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL,
-                                 row->cx, row->cy, row->cw, dpi_scale(220, GetDpiForWindow(s->_hwnd)),
-                                 s->_hwnd, id,
+                                 row->px, row->py, row->pw, row->ph, s->_hwnd, id,
                                  GetModuleHandleW(NULL), s);
         if (h) {
             int sel = 0;
@@ -129,11 +156,11 @@ static HWND create_control(SettingsWindow* s, const ConfigKey* key, const Settin
     }
 
     DWORD style = WS_CHILD | WS_VISIBLE;
-    if (key->kind == CFG_LAYOUT) style |= ES_MULTILINE;
+    if (key->kind == CFG_LAYOUT) style |= ES_MULTILINE | ES_WANTRETURN;
     if (key->kind == CFG_INT)    style |= ES_NUMBER;
 
     HWND h = CreateWindowExW(0, L"EDIT", L"", style,
-                             row->cx, row->cy, row->cw, row->ch, s->_hwnd, id,
+                             row->px, row->py, row->pw, row->ph, s->_hwnd, id,
                              GetModuleHandleW(NULL), s);
     if (h) {
         settings_set_control_text(h, text);
@@ -158,6 +185,10 @@ static void settings_layout_inner(SettingsWindow* s)
     const ConfigKey* table = config_key_table(NULL);
     int key_count = config_key_count();
 
+#ifndef WITHOUT_TESTS
+    perf_span(all);
+#endif
+
     s->_pad       = dpi_scale(SET_PAD, dpi);
     s->_tab_h     = dpi_scale(SET_TAB_H, dpi);
     s->_foot_h    = dpi_scale(SET_FOOT_H, dpi);
@@ -166,11 +197,15 @@ static void settings_layout_inner(SettingsWindow* s)
     if (sel >= 0 && sel < SETTINGS_TAB_COUNT) s->_tab = sel;
 
     /* The tab strip is a WC_TABCONTROL: the system sizes the tabs and wraps them
-       into rows. Lay it out tall, measure the rows it used, then shrink to fit.
-       The rows only depend on the width and the font, so the measurement is
-       repeated only when one of them changes. */
+       into rows. Lay it out tall, measure the rows it used, then shrink to that
+       height: a strip taller than its rows leaves the control's own tab line
+       floating below the tabs. The rows only depend on the width and the font,
+       so the measurement is repeated only when one of them changes. */
     int tab_row_h = dpi_scale(SET_TAB_H, dpi);
     if (s->_strip_w != w || s->_strip_dpi != (int)dpi) {
+#ifndef WITHOUT_TESTS
+        perf_span(strip);
+#endif
         s->_strip_w   = w;
         s->_strip_dpi = (int)dpi;
 
@@ -181,12 +216,17 @@ static void settings_layout_inner(SettingsWindow* s)
             RECT ir;
             if (TabCtrl_GetItemRect(s->_tabs, i, &ir) && ir.bottom > used) used = (int)ir.bottom;
         }
-        s->_tab_h = settings_larger(tab_row_h, used) + dpi_scale(2, dpi);
+        s->_tab_h = used > 0 ? used : tab_row_h;
         MoveWindow(s->_tabs, 0, 0, w, s->_tab_h, TRUE);
+#ifndef WITHOUT_TESTS
+        perf_span_end(strip, "tab strip measured: %d rows used, band %d px",
+                     used, s->_tab_h);
+#endif
     }
 
     int scroll_w  = dpi_scale(SET_SCROLL_W, dpi);
     int panel_w   = settings_larger(1, w - 2 * s->_pad - scroll_w);
+    s->_panel_w   = panel_w;
 
     /* The label column is as wide as the widest label on the page. */
     int label_w = 0;
@@ -215,11 +255,18 @@ static void settings_layout_inner(SettingsWindow* s)
     int gap     = dpi_scale(8, dpi);
     int right   = s->_pad + panel_w;
     int ctrl_end = (s->_tab == ALL_TAB) ? right - 2 * icon - gap : right;
+    int bottom  = s->_panel_top + s->_panel_h;
+    int park_y  = h + 1;
 
     /* A page change throws away the controls of the previous one. */
     if (s->_page_tab != s->_tab || strcmp(s->_page_filter, s->_filter_text) != 0) {
+#ifndef WITHOUT_TESTS
+        perf_span(rebuild);
+#endif
         for (int i = 0; i < key_count; ++i) {
             if (s->_control[i]) { DestroyWindow(s->_control[i]); s->_control[i] = NULL; }
+            if (s->_revert[i])  { DestroyWindow(s->_revert[i]);  s->_revert[i] = NULL; }
+            if (s->_reset[i])   { DestroyWindow(s->_reset[i]);   s->_reset[i] = NULL; }
             for (int j = 0; j < MAX_BINDINGS_PER_COMMAND; ++j) {
                 HWND chip = s->_chip[i * MAX_BINDINGS_PER_COMMAND + j];
                 if (chip) { DestroyWindow(chip); s->_chip[i * MAX_BINDINGS_PER_COMMAND + j] = NULL; }
@@ -232,6 +279,10 @@ static void settings_layout_inner(SettingsWindow* s)
             s->_page_filter = copy;
         }
         ShowWindow(s->_filter, s->_tab == ALL_TAB ? SW_SHOW : SW_HIDE);
+#ifndef WITHOUT_TESTS
+        perf_span_end(rebuild, "page %d rebuilt (%d controls destroyed/created)",
+                     s->_tab, key_count);
+#endif
     }
 
     int listed = 0;
@@ -269,6 +320,9 @@ static void settings_layout_inner(SettingsWindow* s)
         y += fr->h;
     }
 
+#ifndef WITHOUT_TESTS
+    perf_span(rows);
+#endif
     for (int r = 0; r < listed; ++r) {
         int ki = order[r];
         const ConfigKey* key = &table[ki];
@@ -318,7 +372,10 @@ static void settings_layout_inner(SettingsWindow* s)
         row->cx = cx;
         row->cy = s->_panel_top + y - s->_scroll_pos;
         row->cw = cw;
-        row->ch = dpi_scale(SET_EDIT_H, dpi);
+        /* A layout edit needs the whole row height: a one-line-tall multiline
+           edit refuses the ENTER key. */
+        row->ch = (key->kind == CFG_LAYOUT) ? row->h : dpi_scale(SET_EDIT_H, dpi);
+        control_rect(cx, row->cy, cw, row->ch, bottom, park_y, &row->px, &row->py, &row->pw, &row->ph);
 
         if (key->kind == CFG_COLOUR) {
             row->sx = cx + cw + gap;
@@ -330,33 +387,67 @@ static void settings_layout_inner(SettingsWindow* s)
         }
 
         if (!s->_control[ki]) {
+#ifndef WITHOUT_TESTS
+            perf_span(make);
+#endif
             char* text = config_value_text(&s->_stage, key);
             s->_control[ki] = create_control(s, key, row, text ? text : "");
             free(text);
-            if (key->kind == CFG_BINDING) settings_build_chips(s, ki, row);
+            if (key->kind == CFG_BINDING) {
+#ifndef WITHOUT_TESTS
+                perf_span(chipspan);
+#endif
+                settings_build_chips(s, ki, row);
+#ifndef WITHOUT_TESTS
+                perf_span_end(chipspan, "chips for '%s'", key->name);
+#endif
+            }
+#ifndef WITHOUT_TESTS
+            perf_span_end(make, "control for '%s' (%d)", key->name, (int)key->kind);
+#endif
         }
 
         if (s->_tab == ALL_TAB) {
+#ifndef WITHOUT_TESTS
+            perf_span(iconspan);
+#endif
+            int ix, iy, iw, ih;
+            control_rect(ctrl_end, row->cy, icon, icon, bottom, park_y, &ix, &iy, &iw, &ih);
+            /* The icons start in their current enabled state: a fresh button is
+               enabled, so a page with no pending change needs no EnableWindow. */
+            DWORD rev_style = WS_CHILD | WS_VISIBLE | BS_OWNERDRAW |
+                              (s->_changed[ki] ? 0 : WS_DISABLED);
+            DWORD res_style = WS_CHILD | WS_VISIBLE | BS_OWNERDRAW |
+                              (s->_pending > 0 ? 0 : WS_DISABLED);
             if (!s->_revert[ki]) {
                 s->_revert[ki] = CreateWindowExW(0, L"BUTTON", L"",
-                                                WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
-                                                ctrl_end, row->cy, icon, icon, s->_hwnd,
+                                                rev_style,
+                                                ix, iy, iw, ih, s->_hwnd,
                                                 (HMENU)(UINT_PTR)(SET_ID_REVERT + ki),
                                                 GetModuleHandleW(NULL), s);
             }
             if (!s->_reset[ki]) {
+                control_rect(ctrl_end + icon + gap, row->cy, icon, icon, bottom, park_y, &ix, &iy, &iw, &ih);
                 s->_reset[ki] = CreateWindowExW(0, L"BUTTON", L"",
-                                               WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
-                                               ctrl_end + icon + gap, row->cy, icon, icon, s->_hwnd,
+                                               res_style,
+                                               ix, iy, iw, ih, s->_hwnd,
                                                (HMENU)(UINT_PTR)(SET_ID_RESET + ki),
                                                GetModuleHandleW(NULL), s);
             }
-            EnableWindow(s->_revert[ki], s->_changed[ki]);
-            EnableWindow(s->_reset[ki], s->_pending > 0);
+            if (IsWindowEnabled(s->_revert[ki]) != (BOOL)s->_changed[ki])
+                EnableWindow(s->_revert[ki], s->_changed[ki]);
+            if (IsWindowEnabled(s->_reset[ki]) != (BOOL)(s->_pending > 0))
+                EnableWindow(s->_reset[ki], s->_pending > 0);
+#ifndef WITHOUT_TESTS
+            perf_span_end(iconspan, "revert/reset icons for '%s'", key->name);
+#endif
         }
 
         y += row->h;
     }
+#ifndef WITHOUT_TESTS
+    perf_span_end(rows, "rows built: %d listed keys, %d rows, content %d px", listed, s->_row_count, y);
+#endif
 
     free(order);
     s->_content_h = y;
@@ -364,39 +455,47 @@ static void settings_layout_inner(SettingsWindow* s)
     int max_scroll = settings_larger(0, s->_content_h - s->_panel_h);
     if (s->_scroll_pos > max_scroll) s->_scroll_pos = max_scroll;
 
-    if (max_scroll > 0 && !s->_scroll) {
-        s->_scroll = CreateWindowExW(0, L"SCROLLBAR", NULL, WS_CHILD | WS_VISIBLE | SBS_VERT,
-                                     w - s->_pad - scroll_w, s->_panel_top,
-                                     scroll_w, s->_panel_h, s->_hwnd, NULL,
-                                     GetModuleHandleW(NULL), NULL);
-    }
-    if (s->_scroll) {
-        MoveWindow(s->_scroll, w - s->_pad - scroll_w, s->_panel_top, scroll_w, s->_panel_h, TRUE);
-        SCROLLINFO si;
-        si.cbSize = sizeof(si);
-        si.fMask  = SIF_RANGE | SIF_PAGE;
-        si.nMin   = 0;
-        si.nMax   = s->_content_h;
-        si.nPage  = (UINT)s->_panel_h;
-        SetScrollInfo(s->_scroll, 0, &si, TRUE);
+    if (max_scroll == 0) {
+        if (s->_scroll) { DestroyWindow(s->_scroll); s->_scroll = NULL; }
+        s->_scroll_pos = 0;
+    } else {
+        if (!s->_scroll) {
+            s->_scroll = CreateWindowExW(0, L"SCROLLBAR", NULL, WS_CHILD | WS_VISIBLE | SBS_VERT,
+                                         w - s->_pad - scroll_w, s->_panel_top,
+                                         scroll_w, s->_panel_h, s->_hwnd, NULL,
+                                         GetModuleHandleW(NULL), NULL);
+        }
+        if (s->_scroll) {
+            MoveWindow(s->_scroll, w - s->_pad - scroll_w, s->_panel_top, scroll_w, s->_panel_h, TRUE);
+            SCROLLINFO si;
+            si.cbSize = sizeof(si);
+            si.fMask  = SIF_RANGE | SIF_PAGE | SIF_POS;
+            si.nMin   = 0;
+            si.nMax   = s->_content_h;
+            si.nPage  = (UINT)s->_panel_h;
+            si.nPos   = s->_scroll_pos;
+            SetScrollInfo(s->_scroll, 0, &si, TRUE);
+        }
     }
 
-    int bottom = s->_panel_top + s->_panel_h;
+#ifndef WITHOUT_TESTS
+    perf_span(place);
+#endif
     for (int r = 0; r < s->_row_count; ++r) {
         SettingsRow* row = &s->_rows[r];
 
         if (row->type == ROW_FILTER) {
-            place_control(s->_filter, row->cx, row->cy, row->cw, row->ch, bottom);
+            place_control(s, s->_filter, row->cx, row->cy, row->cw, row->ch, bottom, park_y);
             continue;
         }
         if (row->type != ROW_CONTROL) continue;
 
         const ConfigKey* key = &table[row->key];
-        place_control(s->_control[row->key], row->cx, row->cy, row->cw, row->ch, bottom);
+        place_control(s, s->_control[row->key], row->cx, row->cy, row->cw, row->ch, bottom, park_y);
 
         if (s->_tab == ALL_TAB) {
-            place_control(s->_revert[row->key], ctrl_end, row->cy, icon, icon, bottom);
-            place_control(s->_reset[row->key],  ctrl_end + icon + gap, row->cy, icon, icon, bottom);
+            place_control(s, s->_revert[row->key], ctrl_end, row->cy, icon, icon, bottom, park_y);
+            place_control(s, s->_reset[row->key],  ctrl_end + icon + gap, row->cy, icon, icon, bottom, park_y);
         }
 
         if (key->kind == CFG_BINDING) {
@@ -408,11 +507,14 @@ static void settings_layout_inner(SettingsWindow* s)
                 RECT cr;
                 int cw_chip = dpi_scale(24, dpi);
                 if (GetWindowRect(chip, &cr)) cw_chip = cr.right - cr.left;
-                place_control(chip, x, row->cy, cw_chip, row->ch, bottom);
+                place_control(s, chip, x, row->cy, cw_chip, row->ch, bottom, park_y);
                 x += cw_chip + dpi_scale(6, dpi);
             }
         }
     }
+#ifndef WITHOUT_TESTS
+    perf_span_end(place, "controls placed: %d rows", s->_row_count);
+#endif
 
     int btn_w = dpi_scale(SET_BTN_W, dpi);
     int btn_h = dpi_scale(24, dpi);
@@ -427,6 +529,9 @@ static void settings_layout_inner(SettingsWindow* s)
     EnableWindow(s->_cancel, s->_pending > 0);
 
     InvalidateRect(s->_hwnd, NULL, TRUE);
+#ifndef WITHOUT_TESTS
+    perf_span_end(all, "settings layout tab=%d filter='%s'", s->_tab, s->_filter_text);
+#endif
 }
 
 /* Creating a control writes its text, which reaches WM_COMMAND from inside the

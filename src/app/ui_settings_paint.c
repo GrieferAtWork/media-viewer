@@ -21,21 +21,26 @@ static void draw_text(HDC dc, const char* utf8, RECT r, HFONT font, COLORREF col
     free(wide);
 }
 
+/* #rrggbb and the #rgb shorthand; anything else is not a colour. */
 bool settings_hex_to_rgb(const char* hex, int* r, int* g, int* b)
 {
     if (!hex) return false;
     const char* p = (hex[0] == '#') ? hex + 1 : hex;
+    size_t n = strlen(p);
+    if (n != 6 && n != 3) return false;
+
     int v[3] = { 0, 0, 0 };
-    for (int i = 0; i < 3; ++i) {
+    for (size_t i = 0; i < n; ++i) {
         char ch = p[i];
         int d;
         if (ch >= '0' && ch <= '9')      d = ch - '0';
         else if (ch >= 'a' && ch <= 'f') d = ch - 'a' + 10;
         else if (ch >= 'A' && ch <= 'F') d = ch - 'A' + 10;
         else return false;
-        v[i] = d;
+        if (n == 6) v[i / 2] = v[i / 2] * 16 + d;
+        else        v[i]     = d * 17;
     }
-    *r = v[0] * 16; *g = v[1] * 16; *b = v[2] * 16;
+    *r = v[0]; *g = v[1]; *b = v[2];
     return true;
 }
 

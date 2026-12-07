@@ -86,6 +86,8 @@ static const struct { int phase; const Test* tests; } g_tables[] = {
     { 13, phase13_controls_tests },
     { 13, phase13_position_tests },
     { 15, phase15_settings_tests },
+    { 15, phase15_input_tests },
+    { 15, phase15_scroll_tests },
 };
 
 #define TABLE_COUNT (int)countof(g_tables)

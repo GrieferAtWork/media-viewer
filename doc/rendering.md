@@ -442,8 +442,9 @@ contains the given text. Control per kind: checkbox for bool, `CBS_DROPDOWNLIST`
 for enum, `ES_NUMBER` edit for int, plain edit for float and colour, multiline edit for the
 menu layout and the view-order list, one owner-drawn chip per trigger of a binding key —
 clicking a chip removes that trigger. Controls are destroyed and recreated when the tab or
-the filter changes; rows scrolled out of the panel are placed 1x1 at its bottom, so every
-listed key still has a control. The scrollbar exists only when the content is taller than
+the filter changes; rows scrolled out of the panel are parked just below the client area,
+so every listed key still has a control. A control is only moved when its rectangle
+actually changed. The scrollbar exists only when the content is taller than
 the panel, and `WM_VSCROLL` moves the rows.
 
 Edits go to the staged copy. A rejected value is not stored and shows as a warning line

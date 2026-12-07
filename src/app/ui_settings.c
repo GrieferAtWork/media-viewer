@@ -334,7 +334,9 @@ static LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
         if (key->kind == CFG_BOOL && note == BN_CLICKED) {
             bool on = SendMessageW(src, BM_GETCHECK, 0, 0) == BST_CHECKED;
             settings_accept(s, key, on ? "true" : "false");
-        } else if (key->kind == CFG_ENUM && note == EN_CHANGE) {
+        } else if (key->kind == CFG_ENUM) {
+            /* A dropdown reports a changed selection as CBN_SELCHANGE (list
+               pick) or EN_CHANGE (its edit part). */
             int sel = (int)SendMessageW(src, CB_GETCURSEL, 0, 0);
             if (sel >= 0 && sel < key->enum_count) settings_accept(s, key, key->enums[sel]);
         } else if (note == EN_CHANGE) {
@@ -452,17 +454,21 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         }
 
         case WM_VSCROLL:
-            if (!s) return 0;
+            if (!s || !s->_scroll) return 0;
             switch (LOWORD(wp)) {
                 case SB_LINEUP:        s->_scroll_pos -= dpi_scale(SET_ROW_H, GetDpiForWindow(hwnd)); break;
                 case SB_LINEDOWN:      s->_scroll_pos += dpi_scale(SET_ROW_H, GetDpiForWindow(hwnd)); break;
                 case SB_PAGEUP:        s->_scroll_pos -= s->_panel_h; break;
                 case SB_PAGEDOWN:      s->_scroll_pos += s->_panel_h; break;
                 case SB_THUMBTRACK:
-                case SB_THUMBPOSITION: s->_scroll_pos = GetScrollPos(s->_scroll, 0); break;
+                case SB_THUMBPOSITION:
+                    /* The control passes the thumb's position in the high word. */
+                    s->_scroll_pos = (int)HIWORD(wp);
+                    break;
                 default: break;
             }
-            if (s->_scroll_pos < 0) s->_scroll_pos = 0;
+            s->_scroll_pos = settings_smaller(settings_larger(0, s->_scroll_pos),
+                                             settings_larger(0, s->_content_h - s->_panel_h));
             settings_layout(s);
             return 0;
 
@@ -784,6 +790,46 @@ HWND test_settings_button(const SettingsWindow* s, const char* which)
     return NULL;
 }
 
+static int test_key_index(const SettingsWindow* s, const char* key)
+{
+    const ConfigKey* found = config_find_key(key);
+    if (!found) return -1;
+    return (int)(found - config_key_table(NULL));
+}
+
+HWND test_settings_revert(const SettingsWindow* s, const char* key)
+{
+    app_assert(s != NULL);
+    int ki = test_key_index(s, key);
+    return ki >= 0 ? s->_revert[ki] : NULL;
+}
+
+HWND test_settings_reset(const SettingsWindow* s, const char* key)
+{
+    app_assert(s != NULL);
+    int ki = test_key_index(s, key);
+    return ki >= 0 ? s->_reset[ki] : NULL;
+}
+
+int test_settings_chip_count(const SettingsWindow* s, const char* key)
+{
+    app_assert(s != NULL);
+    int ki = test_key_index(s, key);
+    if (ki < 0) return 0;
+    int n = 0;
+    for (int i = 0; i < MAX_BINDINGS_PER_COMMAND; ++i)
+        if (s->_chip[ki * MAX_BINDINGS_PER_COMMAND + i]) ++n;
+    return n;
+}
+
+HWND test_settings_chip(const SettingsWindow* s, const char* key, int index)
+{
+    app_assert(s != NULL);
+    int ki = test_key_index(s, key);
+    if (ki < 0 || index < 0 || index >= MAX_BINDINGS_PER_COMMAND) return NULL;
+    return s->_chip[ki * MAX_BINDINGS_PER_COMMAND + index];
+}
+
 HWND test_settings_filter(const SettingsWindow* s)
 {
     app_assert(s != NULL);
@@ -797,6 +843,59 @@ bool test_settings_scroll(const SettingsWindow* s, int* max, int* pos)
     *max = settings_larger(0, s->_content_h - s->_panel_h);
     *pos = s->_scroll_pos;
     return true;
+}
+
+bool test_settings_panel_rect(const SettingsWindow* s, int* x, int* y, int* w, int* h)
+{
+    app_assert(s != NULL);
+    if (!x || !y || !w || !h) return false;
+    *x = s->_pad;
+    *y = s->_panel_top;
+    *w = s->_panel_w;
+    *h = s->_panel_h;
+    return s->_panel_h > 0;
+}
+
+HWND test_settings_scrollbar(const SettingsWindow* s)
+{
+    app_assert(s != NULL);
+    return s->_scroll;
+}
+
+bool test_settings_scrollbar_rect(const SettingsWindow* s, int* x, int* y, int* w, int* h)
+{
+    app_assert(s != NULL);
+    if (!x || !y || !w || !h) return false;
+    if (!s->_scroll) return false;
+    RECT rc;
+    if (!GetWindowRect(s->_scroll, &rc)) return false;
+    POINT tl = { rc.left, rc.top };
+    if (!ScreenToClient(s->_hwnd, &tl)) return false;
+    *x = tl.x; *y = tl.y; *w = rc.right - rc.left; *h = rc.bottom - rc.top;
+    return true;
+}
+
+int test_settings_strip_height(const SettingsWindow* s)
+{
+    app_assert(s != NULL);
+    return s->_tab_h;
+}
+
+/* Rows the strip wrapped the tabs into: the tab items sit on that many distinct
+    rows. */
+int test_settings_strip_rows(const SettingsWindow* s)
+{
+    app_assert(s != NULL);
+    int rows = 0;
+    int tops[SETTINGS_TAB_COUNT];
+    for (int i = 0; i < SETTINGS_TAB_COUNT; ++i) {
+        RECT ir;
+        if (!TabCtrl_GetItemRect(s->_tabs, i, &ir)) continue;
+        bool seen = false;
+        for (int r = 0; r < rows && !seen; ++r) seen = tops[r] == ir.top;
+        if (!seen) tops[rows++] = ir.top;
+    }
+    return rows;
 }
 
 bool test_settings_row_rect(const SettingsWindow* s, const char* key, int* x, int* y, int* w, int* h)

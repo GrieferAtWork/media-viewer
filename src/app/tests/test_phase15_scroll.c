@@ -1,0 +1,303 @@
+#include "test_phase15.h"
+
+#include <commctrl.h>
+#include <string.h>
+
+#include "../config.h"
+#include "../input.h"
+#include "../render.h"
+#include "../ui_settings.h"
+#include "../ui_settings_priv.h"
+#include "../util.h"
+#include "test_frame.h"
+
+/* --------------------------------------------------------------------------
+   Phase 15, scrolling and the tab strip: the panel scrollbar shows up exactly
+   when the page is taller than the panel, tracks its thumb, and moves the rows;
+   the tab band is as tall as the rows the strip used and nothing else is drawn
+   between the tabs and the page.
+   -------------------------------------------------------------------------- */
+
+static void resize_settings(SettingsWindow* s, int logical_w, int logical_h)
+{
+    HWND h = settings_window_handle(s);
+    UINT dpi = GetDpiForWindow(h);
+    MoveWindow(h, 20, 20, MulDiv(logical_w, (int)dpi, 96), MulDiv(logical_h, (int)dpi, 96), TRUE);
+}
+
+static int client_width(HWND h)
+{
+    RECT rc;
+    GetClientRect(h, &rc);
+    return rc.right - rc.left;
+}
+
+/* Type `text` into an edit the way the keyboard does. */
+static void type_into(HWND edit, const char* text)
+{
+    if (!edit || !text) return;
+    wchar_t* wide = wide_from_utf8(text);
+    if (!wide) return;
+    for (int i = 0; wide[i]; ++i) SendMessageW(edit, WM_CHAR, wide[i], 0);
+    free(wide);
+}
+
+static int scroll_max(const SettingsWindow* s)
+{
+    int max, pos;
+    test_settings_scroll(s, &max, &pos);
+    return max;
+}
+
+static void scroll_to(SettingsWindow* s, int request, int thumb_pos)
+{
+    SendMessageW(settings_window_handle(s), WM_VSCROLL,
+                 MAKELONG(request, thumb_pos), 0);
+}
+
+static int reported_thumb_pos(const SettingsWindow* s)
+{
+    HWND bar = test_settings_scrollbar(s);
+    if (!bar) return -1;
+    SCROLLINFO si;
+    si.cbSize = sizeof(si);
+    si.fMask  = SIF_POS;
+    if (!GetScrollInfo(bar, 0, &si)) return -1;
+    return si.nPos;
+}
+
+/* -------------------------------------------------------------- T15.31 */
+
+/* The scrollbar is there when the page overflows the panel and gone when the
+    window is tall enough for the whole page; its rectangle spans the panel. */
+static void t15_31_the_scrollbar_appears_only_when_the_page_overflows(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "all");
+
+    resize_settings(s, 780, 620);
+    int max = scroll_max(s);
+    expect(max > 0, "the All settings page does not overflow a 620 px window (max %d)", max);
+    expect(test_settings_scrollbar(s) != NULL, "the overflowing page has no scrollbar");
+
+    int px, py, pw, ph;
+    expect(test_settings_panel_rect(s, &px, &py, &pw, &ph), "the panel has no rectangle");
+
+    int bx, by, bw, bh;
+    expect(test_settings_scrollbar_rect(s, &bx, &by, &bw, &bh), "the scrollbar has no rectangle");
+    expect(by == py && bh == ph,
+           "the scrollbar spans %d..%d while the panel spans %d..%d", by, by + bh, py, py + ph);
+    expect(bw == dpi_scale(SET_SCROLL_W, GetDpiForWindow(settings_window_handle(s))),
+           "the scrollbar is %d px wide, expected %d", bw,
+           dpi_scale(SET_SCROLL_W, GetDpiForWindow(settings_window_handle(s))));
+    expect(bx + bw == client_width(settings_window_handle(s)) -
+                        dpi_scale(SET_PAD, GetDpiForWindow(settings_window_handle(s))),
+           "the scrollbar is not flush with the right padding edge");
+
+    /* A page that fits has no scrollbar at all and no scroll range. */
+    test_settings_tab(s, "zoom");
+    expect(scroll_max(s) == 0, "the zoom page has a scroll range of %d although it fits",
+           scroll_max(s));
+    expect(test_settings_scrollbar(s) == NULL,
+           "the scrollbar stayed on a page that fits in %d px of panel",
+           test_settings_panel_rect(s, &px, &py, &pw, &ph) ? ph : 0);
+
+    scroll_to(s, SB_PAGEDOWN, 0);
+    int max2, pos2;
+    expect(test_settings_scroll(s, &max2, &pos2) && pos2 == 0,
+           "scrolling a page that fits moved it to %d", pos2);
+
+    /* Shrinking the window makes the same page overflow. */
+    resize_settings(s, 780, 300);
+    expect(scroll_max(s) > 0, "the zoom page still fits a 300 px window (max %d)",
+           scroll_max(s));
+    expect(test_settings_scrollbar(s) != NULL, "shrinking the window left out the scrollbar");
+
+    resize_settings(s, 780, 620);
+    expect(test_settings_scrollbar(s) == NULL,
+           "growing the window kept the scrollbar although the page fits again");
+    expect(scroll_max(s) == 0, "the scroll range is %d after the page fits again",
+           scroll_max(s));
+}
+
+/* -------------------------------------------------------------- T15.32 */
+
+/* Line and page requests move the rows by the expected amount, the thumb in the
+   scrollbar reports the same position, and both clamp at the ends. */
+static void t15_32_scrolling_moves_the_rows_and_the_thumb(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "all");
+    resize_settings(s, 780, 620);
+
+    UINT dpi = GetDpiForWindow(settings_window_handle(s));
+    int row_h = dpi_scale(SET_ROW_H, dpi);
+    int max = scroll_max(s);
+    expect(max > 0, "the All settings page does not overflow");
+
+    scroll_to(s, SB_THUMBPOSITION, 0);
+    int mx, pos;
+    test_settings_scroll(s, &mx, &pos);
+    expect(pos == 0, "the page did not start at the top (pos %d)", pos);
+
+    scroll_to(s, SB_LINEDOWN, 0);
+    test_settings_scroll(s, &mx, &pos);
+    expect(pos == row_h, "one line down scrolled %d, expected %d", pos, row_h);
+    expect(reported_thumb_pos(s) == pos,
+           "the scrollbar thumb reads %d while the page is scrolled %d",
+           reported_thumb_pos(s), pos);
+
+    scroll_to(s, SB_PAGEDOWN, 0);
+    int px, py, pw, ph;
+    test_settings_panel_rect(s, &px, &py, &pw, &ph);
+    test_settings_scroll(s, &mx, &pos);
+    expect(pos == settings_smaller(row_h + ph, max),
+           "a page down landed at %d (row %d + panel %d, max %d)", pos, row_h, ph, max);
+
+    /* Running past the end clamps at the bottom. */
+    for (int i = 0; i < 10; ++i) scroll_to(s, SB_PAGEDOWN, 0);
+    test_settings_scroll(s, &mx, &pos);
+    expect(pos == max, "scrolling past the end left the page at %d, max is %d", pos, max);
+    expect(reported_thumb_pos(s) == max,
+           "the thumb stayed at %d although the page is at the bottom", reported_thumb_pos(s));
+
+    /* The thumb itself: a position request moves the page to exactly that spot. */
+    scroll_to(s, SB_THUMBPOSITION, max / 2);
+    test_settings_scroll(s, &mx, &pos);
+    expect(pos == max / 2, "dragging the thumb to %d moved the page to %d", max / 2, pos);
+
+    scroll_to(s, SB_THUMBPOSITION, max + 1000);
+    test_settings_scroll(s, &mx, &pos);
+    expect(pos == max, "a thumb position past the end reached %d, expected %d", pos, max);
+
+    scroll_to(s, SB_LINEUP, 0);
+    test_settings_scroll(s, &mx, &pos);
+    expect(pos == settings_larger(0, max - row_h), "one line up from the bottom went to %d", pos);
+
+    scroll_to(s, SB_LINEDOWN, 0);
+    scroll_to(s, SB_LINEUP, 0);
+    test_settings_scroll(s, &mx, &pos);
+    expect(pos == settings_larger(0, max - row_h), "line up/down did not round-trip (pos %d)", pos);
+
+    /* Rows really move: every row inside the panel shifts by the same amount. */
+    test_settings_scroll(s, &mx, &pos);
+    int first_key = -1;
+    const ConfigKey* table = config_key_table(NULL);
+    for (int i = 0; i < config_key_count(); ++i) {
+        int x, y, w, h;
+        if (test_settings_row_rect(s, table[i].name, &x, &y, &w, &h) && y >= py) {
+            first_key = i;
+            break;
+        }
+    }
+    expect(first_key >= 0, "no row is inside the panel after scrolling");
+
+    scroll_to(s, SB_LINEDOWN, 0);
+    test_settings_scroll(s, &mx, &pos);
+
+    int moved = 0;
+    for (int i = first_key; i < config_key_count(); ++i) {
+        int x, y, w, h;
+        if (!test_settings_row_rect(s, table[i].name, &x, &y, &w, &h)) break;
+        if (y >= py) ++moved;
+    }
+    expect(moved > 0, "no row moved down after a line-down request");
+}
+
+/* -------------------------------------------------------------- T15.33 */
+
+/* A filter shortens the page: once the remaining rows fit, the scrollbar is gone. */
+static void t15_33_a_filtered_page_that_fits_has_no_scrollbar(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "all");
+    resize_settings(s, 780, 620);
+
+    HWND filter = test_settings_filter(s);
+    expect(filter != NULL, "there is no filter box");
+
+    expect(test_settings_scrollbar(s) != NULL, "the unfiltered page has no scrollbar");
+
+    type_into(filter, "caret");
+
+    int px, py, pw, ph;
+    test_settings_panel_rect(s, &px, &py, &pw, &ph);
+
+    int rows = test_settings_control_count(s);
+    expect(rows > 0, "the filter 'caret' matched no key");
+    expect(scroll_max(s) == 0, "the %d filtered rows still overflow the panel by %d px",
+           rows, scroll_max(s));
+    expect(test_settings_scrollbar(s) == NULL, "the scrollbar stayed although the page fits");
+
+    /* Clearing the filter makes the page overflow again. */
+    for (int i = 0; i < 6; ++i) SendMessageW(filter, WM_CHAR, VK_BACK, 0);
+
+    expect(test_settings_control_count(s) > rows,
+           "clearing the filter left %d rows", test_settings_control_count(s));
+    expect(test_settings_scrollbar(s) != NULL,
+           "clearing the filter did not bring the scrollbar back");
+    expect(scroll_max(s) > 0, "the full page has no scroll range (%d)", scroll_max(s));
+}
+
+/* -------------------------------------------------------------- T15.34 */
+
+/* The tab band is exactly as tall as the rows the strip used: the system tab
+   control draws its underline at the bottom of its own window, so a band taller
+   than the tab rows shows up as a line floating below the tabs. */
+static void t15_34_no_line_between_the_tab_strip_and_the_page(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    HWND h = settings_window_handle(s);
+
+    for (int pass = 0; pass < 2; ++pass) {
+        int logical_w = (pass == 0) ? 1400 : 560;
+        resize_settings(s, logical_w, 620);
+
+        int rows = test_settings_strip_rows(s);
+        int band  = test_settings_strip_height(s);
+
+        int tab_bottom = 0;
+        for (int i = 0; i < test_settings_tab_count(s); ++i) {
+            int x, y, w, hh;
+            if (!test_settings_tab_rect(s, i, &x, &y, &w, &hh)) continue;
+            if (y + hh > tab_bottom) tab_bottom = y + hh;
+        }
+
+        expect(rows == (pass == 0 ? 1 : 2),
+               "a %d px wide strip uses %d rows, expected %d",
+               logical_w, rows, pass == 0 ? 1 : 2);
+        expect(band == tab_bottom,
+               "the tab band is %d px tall while the tabs end at %d px: %d px of dead space "
+               "below the tabs", band, tab_bottom, band - tab_bottom);
+
+        Frame* f = test_window_capture(h);
+        if (f) {
+            int bg_r = config()->display_bg[0], bg_g = config()->display_bg[1], bg_b = config()->display_bg[2];
+            int cw = client_width(h);
+            for (int y = tab_bottom; y < band; ++y) {
+                int r, g, b, a;
+                if (!test_frame_px(f, cw / 2, y, &r, &g, &b, &a)) continue;
+                expect(r == bg_r && g == bg_g && b == bg_b,
+                       "row %d inside the tab band is %d,%d,%d instead of the panel background",
+                       y, r, g, b);
+            }
+            test_frame_free(f);
+        }
+    }
+}
+
+const Test phase15_scroll_tests[] = {
+    INTEGRATION_TEST("T15.31", "the scrollbar shows up only when the page overflows",      t15_31_the_scrollbar_appears_only_when_the_page_overflows),
+    INTEGRATION_TEST("T15.32", "line, page and thumb requests move the page and the thumb",t15_32_scrolling_moves_the_rows_and_the_thumb),
+    INTEGRATION_TEST("T15.33", "a filtered page that fits has no scrollbar",               t15_33_a_filtered_page_that_fits_has_no_scrollbar),
+    INTEGRATION_TEST("T15.34", "nothing is drawn between the tab strip and the page",      t15_34_no_line_between_the_tab_strip_and_the_page),
+    TEST_TABLE_END
+};

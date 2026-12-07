@@ -18,7 +18,7 @@ void cli_print_usage(void)
     printf("  --phase N                  run only tests of phase N (e.g. --phase 0); implies --verbose\n");
     printf("  --verbose                  print a PASS line for every test that runs; without it only failures are printed\n");
     printf("  --perf-log                 write perf_trace() lines to media-viewer-perf.log next to the exe\n");
-    printf("  --settings-shot=<tab>      open the settings window, select <tab> (or `all` for every tab),\n");
+    printf("  --settings-shot=<tab>      open the settings window, select <tab> (or `all-tabs` for every tab),\n");
     printf("                             save build\\selftest\\settings-<tab>.png and exit\n");
 #endif // !WITHOUT_TESTS
     printf("  --vo-seed=<file>           build the view-order from <file> (one absolute path per line)\n");

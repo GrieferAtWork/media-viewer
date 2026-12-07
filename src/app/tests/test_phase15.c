@@ -16,7 +16,7 @@
    copy that Apply commits to the live model.
    -------------------------------------------------------------------------- */
 
-static SettingsWindow* open_settings(Window* win)
+SettingsWindow* test_settings_open(Window* win)
 {
     test_press(win, CMD_SETTINGS, 1);
     SettingsWindow* s = window_settings(win);
@@ -32,7 +32,7 @@ static int tab_of(const SettingsWindow* s, const char* id)
     return -1;
 }
 
-static void select_tab(SettingsWindow* s, const char* id)
+void test_settings_tab(SettingsWindow* s, const char* id)
 {
     int idx = tab_of(s, id);
     expect(idx >= 0, "there is no '%s' tab", id);
@@ -41,7 +41,7 @@ static void select_tab(SettingsWindow* s, const char* id)
     expect(test_settings_active_tab(s) == idx, "the '%s' tab is not active", id);
 }
 
-static void click_button(SettingsWindow* s, const char* which)
+void test_settings_click(SettingsWindow* s, const char* which)
 {
     HWND h = test_settings_button(s, which);
     expect(h != NULL, "the %s button is missing", which);
@@ -54,10 +54,10 @@ static void click_button(SettingsWindow* s, const char* which)
    about, in table order sorted by name. */
 static void t15_1_every_key_has_a_control(Window* win)
 {
-    SettingsWindow* s = open_settings(win);
+    SettingsWindow* s = test_settings_open(win);
     if (!s) return;
 
-    select_tab(s, "all");
+    test_settings_tab(s, "all");
     int keys = config_key_count();
 
     expect(test_settings_control_count(s) == keys,
@@ -96,7 +96,7 @@ static void t15_1_every_key_has_a_control(Window* win)
    only ever on "All settings". */
 static void t15_2_tabs_hold_their_own_keys(Window* win)
 {
-    SettingsWindow* s = open_settings(win);
+    SettingsWindow* s = test_settings_open(win);
     if (!s) return;
 
     const ConfigKey* table = config_key_table(NULL);
@@ -106,7 +106,7 @@ static void t15_2_tabs_hold_their_own_keys(Window* win)
     for (int t = 0; t < test_settings_tab_count(s); ++t) {
         if (t == all) continue;
         const char* tab = test_settings_tab_id(s, t);
-        select_tab(s, tab);
+        test_settings_tab(s, tab);
 
         int expect_count = 0;
         for (int i = 0; i < keys; ++i) {
@@ -127,10 +127,10 @@ static void t15_2_tabs_hold_their_own_keys(Window* win)
 /* A staged edit does not reach the live config until Apply is clicked. */
 static void t15_3_apply_commits_the_stage(Window* win)
 {
-    SettingsWindow* s = open_settings(win);
+    SettingsWindow* s = test_settings_open(win);
     if (!s) return;
 
-    select_tab(s, "colors");
+    test_settings_tab(s, "colors");
     expect(test_settings_pending(s) == 0, "the dialog opens with %d pending changes",
            test_settings_pending(s));
 
@@ -144,7 +144,7 @@ static void t15_3_apply_commits_the_stage(Window* win)
            "Apply was not clicked, yet display-background reads '%s'", live ? live : "");
     free(live);
 
-    click_button(s, "apply");
+    test_settings_click(s, "apply");
 
     expect(window_settings(win) != NULL, "Apply closed the settings window");
     live = test_config_value_text("display-background");
@@ -160,7 +160,7 @@ static void t15_3_apply_commits_the_stage(Window* win)
 /* Applying repaints the main window with the new values. */
 static void t15_4_apply_repaints(Window* win)
 {
-    SettingsWindow* s = open_settings(win);
+    SettingsWindow* s = test_settings_open(win);
     if (!s) return;
 
     test_press(win, CMD_SETTINGS, 1);   /* close: the scene is rebuilt below */
@@ -172,13 +172,13 @@ static void t15_4_apply_repaints(Window* win)
 
     test_close_scene(win, f);
 
-    s = open_settings(win);
+    s = test_settings_open(win);
     if (!s) return;
 
-    select_tab(s, "colors");
+    test_settings_tab(s, "colors");
     expect(test_settings_set_text(s, "display-background", "#0000ff"),
            "the colour edit was rejected");
-    click_button(s, "apply");
+    test_settings_click(s, "apply");
 
     f = test_open_scene(win, 500, 300);
     expect_region_is(f, 1, 1, 5, 5, 0, 0, 255, 255, "the background after Apply");
@@ -190,14 +190,14 @@ static void t15_4_apply_repaints(Window* win)
 /* Cancel throws the stage away; the live config never saw the edit. */
 static void t15_5_cancel_discards_edits(Window* win)
 {
-    SettingsWindow* s = open_settings(win);
+    SettingsWindow* s = test_settings_open(win);
     if (!s) return;
 
-    select_tab(s, "zoom");
+    test_settings_tab(s, "zoom");
     expect(test_settings_set_text(s, "zoom-step", "0.5"), "zoom-step '0.5' was rejected");
     expect(test_settings_pending(s) == 1, "the zoom-step edit is not pending");
 
-    click_button(s, "cancel");
+    test_settings_click(s, "cancel");
 
     expect(test_settings_pending(s) == 0, "Cancel left %d pending changes",
            test_settings_pending(s));
@@ -217,10 +217,10 @@ static void t15_5_cancel_discards_edits(Window* win)
 /* A rejected value keeps the previous one and reports why. */
 static void t15_6_invalid_input_is_rejected(Window* win)
 {
-    SettingsWindow* s = open_settings(win);
+    SettingsWindow* s = test_settings_open(win);
     if (!s) return;
 
-    select_tab(s, "colors");
+    test_settings_tab(s, "colors");
     expect(!test_settings_set_text(s, "display-background", "#12g456"),
            "the malformed colour was accepted");
     expect(test_settings_warning_count(s) > 0, "rejecting the colour produced no warning");
@@ -243,10 +243,10 @@ static void t15_6_invalid_input_is_rejected(Window* win)
 /* Out-of-range numbers are clamped, with a warning. */
 static void t15_7_out_of_range_is_clamped(Window* win)
 {
-    SettingsWindow* s = open_settings(win);
+    SettingsWindow* s = test_settings_open(win);
     if (!s) return;
 
-    select_tab(s, "general");
+    test_settings_tab(s, "general");
     expect(test_settings_set_text(s, "checker-tile", "999999"),
            "the oversized tile was rejected outright");
     expect(test_settings_warning_count(s) > 0, "clamping produced no warning");
@@ -262,10 +262,10 @@ static void t15_7_out_of_range_is_clamped(Window* win)
 /* The derived bar height follows the button height and the padding. */
 static void t15_8_derived_bar_height(Window* win)
 {
-    SettingsWindow* s = open_settings(win);
+    SettingsWindow* s = test_settings_open(win);
     if (!s) return;
 
-    select_tab(s, "layout");
+    test_settings_tab(s, "layout");
     expect(test_settings_set_text(s, "button-height", "24"), "button-height rejected");
     expect(test_settings_set_text(s, "bar-pad", "8"), "bar-pad rejected");
     expect(test_settings_set_text(s, "bar-height", "30"), "bar-height rejected");
@@ -275,7 +275,7 @@ static void t15_8_derived_bar_height(Window* win)
            "the bar height stayed at '%s' instead of 24 + 2*8", staged ? staged : "");
     free(staged);
 
-    click_button(s, "apply");
+    test_settings_click(s, "apply");
     char* live = test_config_value_text("bar-height");
     expect(live && strcmp(live, "40") == 0,
            "after Apply the bar height is '%s'", live ? live : "");
@@ -288,19 +288,19 @@ static void t15_8_derived_bar_height(Window* win)
    them. */
 static void t15_9_apply_save_persists(Window* win)
 {
-    SettingsWindow* s = open_settings(win);
+    SettingsWindow* s = test_settings_open(win);
     if (!s) return;
 
     char* path = fixture_path("settings-phase15.ini");
     config_set_path(path);
     free(path);
 
-    select_tab(s, "zoom");
+    test_settings_tab(s, "zoom");
     expect(test_settings_set_text(s, "zoom-step", "0.25"), "zoom-step rejected");
     expect(!test_settings_set_text(s, "seek-step-seconds", "abc"),
            "the invalid seek step was accepted");
 
-    click_button(s, "save");
+    test_settings_click(s, "save");
 
     size_t len = 0;
     char* text = heap_read_file(config_path(), &len);
@@ -327,13 +327,13 @@ static void t15_9_apply_save_persists(Window* win)
 /* The remembered window placement survives the settings dialog. */
 static void t15_10_window_position_saved(Window* win)
 {
-    SettingsWindow* s = open_settings(win);
+    SettingsWindow* s = test_settings_open(win);
     if (!s) return;
 
-    select_tab(s, "all");
+    test_settings_tab(s, "all");
     expect(test_settings_set_text(s, "window-x", "123"), "window-x rejected");
     expect(test_settings_set_text(s, "window-y", "456"), "window-y rejected");
-    click_button(s, "apply");
+    test_settings_click(s, "apply");
 
     expect(config_window_placement_known(), "the placement was not marked as known");
     char* x = test_config_value_text("window-x");
@@ -352,12 +352,12 @@ static void t15_11_position_remembered_off(Window* win)
     config_set("window-x", "40");
     config_set("window-y", "30");
 
-    SettingsWindow* s = open_settings(win);
+    SettingsWindow* s = test_settings_open(win);
     if (!s) return;
 
-    select_tab(s, "general");
+    test_settings_tab(s, "general");
     expect(test_settings_set_bool(s, "remember-position", false), "remember-position rejected");
-    click_button(s, "apply");
+    test_settings_click(s, "apply");
 
     expect(!config_window_placement_known(), "the placement is still marked known");
     char* x = test_config_value_text("window-x");
@@ -371,10 +371,10 @@ static void t15_11_position_remembered_off(Window* win)
 /* Each trigger of a binding is a chip; clicking a chip removes the trigger. */
 static void t15_12_binding_chips(Window* win)
 {
-    SettingsWindow* s = open_settings(win);
+    SettingsWindow* s = test_settings_open(win);
     if (!s) return;
 
-    select_tab(s, "bindings");
+    test_settings_tab(s, "bindings");
     int before = test_config_binding_count(CMD_ZOOM_CYCLE);
     expect(before > 0, "zoom-cycle has no triggers to remove");
 
@@ -383,7 +383,7 @@ static void t15_12_binding_chips(Window* win)
 
     expect(test_settings_set_text(s, "bind-zoom-cycle", "none"),
            "the empty trigger list was rejected");
-    click_button(s, "apply");
+    test_settings_click(s, "apply");
 
     expect(test_config_binding_count(CMD_ZOOM_CYCLE) == 0,
            "zoom-cycle still has %d triggers after Apply",
@@ -399,10 +399,10 @@ static void t15_12_binding_chips(Window* win)
 /* The All settings page scrolls, and the filter narrows the list. */
 static void t15_13_all_page_scrolls_and_filters(Window* win)
 {
-    SettingsWindow* s = open_settings(win);
+    SettingsWindow* s = test_settings_open(win);
     if (!s) return;
 
-    select_tab(s, "all");
+    test_settings_tab(s, "all");
 
     int max = 0, pos = 0;
     expect(test_settings_scroll(s, &max, &pos), "the panel has no scrollbar");
@@ -468,7 +468,7 @@ static Frame* capture_settings(SettingsWindow* s)
 /* Every tab button carries its label and fits inside the client area. */
 static void t15_14_tab_strip_paints_and_fits(Window* win)
 {
-    SettingsWindow* s = open_settings(win);
+    SettingsWindow* s = test_settings_open(win);
     if (!s) return;
 
     Frame* f = capture_settings(s);
@@ -495,10 +495,10 @@ static void t15_14_tab_strip_paints_and_fits(Window* win)
 /* Each listed key's label is painted on the page. */
 static void t15_15_row_labels_are_painted(Window* win)
 {
-    SettingsWindow* s = open_settings(win);
+    SettingsWindow* s = test_settings_open(win);
     if (!s) return;
 
-    select_tab(s, "zoom");
+    test_settings_tab(s, "zoom");
 
     Frame* f = capture_settings(s);
     if (!f) return;
@@ -524,10 +524,10 @@ static void t15_15_row_labels_are_painted(Window* win)
 /* Colour swatches show their colour and a frame, so dark values stay visible. */
 static void t15_16_swatch_visible_against_dark_panel(Window* win)
 {
-    SettingsWindow* s = open_settings(win);
+    SettingsWindow* s = test_settings_open(win);
     if (!s) return;
 
-    select_tab(s, "colors");
+    test_settings_tab(s, "colors");
 
     const char* key = "text-selection-color";
     int sr, sg, sb;
@@ -568,7 +568,7 @@ static int ink_count(HWND hwnd, const Frame* f)
 /* The footer holds the status line and the three faces. */
 static void t15_17_footer_status_and_buttons(Window* win)
 {
-    SettingsWindow* s = open_settings(win);
+    SettingsWindow* s = test_settings_open(win);
     if (!s) return;
 
     Frame* f = capture_settings(s);
@@ -594,10 +594,10 @@ static void t15_17_footer_status_and_buttons(Window* win)
    the page rebuild. */
 static void t15_18_clicking_a_tab_selects_it(Window* win)
 {
-    SettingsWindow* s = open_settings(win);
+    SettingsWindow* s = test_settings_open(win);
     if (!s) return;
 
-    select_tab(s, "general");
+    test_settings_tab(s, "general");
     expect(test_settings_control(s, "zoom-step") == NULL, "the zoom key is visible on the general tab");
 
     RECT item;

@@ -1,0 +1,577 @@
+#include "test_phase15.h"
+
+#include <commctrl.h>
+#include <string.h>
+
+#include "../config.h"
+#include "../input.h"
+#include "../render.h"
+#include "../ui_settings.h"
+#include "../ui_settings_priv.h"   /* SET_ID_CONTROL: the tests address controls by id */
+#include "../util.h"
+#include "test_frame.h"
+
+/* --------------------------------------------------------------------------
+   Phase 15, input controls: every kind of widget the settings dialog builds is
+   driven the way the user drives it - a click on the checkbox, a selection in
+   the dropdown, keystrokes in the edit - and the staged copy has to follow.
+   -------------------------------------------------------------------------- */
+
+static const wchar_t* class_of(HWND h)
+{
+    static wchar_t buf[32];
+    GetClassNameW(h, buf, (int)countof(buf));
+    return buf;
+}
+
+static long long style_of(HWND h) { return GetWindowLongPtrW(h, GWL_STYLE); }
+
+/* Type `text` into an edit the way the keyboard does: one WM_CHAR at a time,
+   so the control sends its own notifications. */
+static void type_into(HWND edit, const char* text)
+{
+    if (!edit || !text) return;
+    wchar_t* wide = wide_from_utf8(text);
+    if (!wide) return;
+    for (int i = 0; wide[i]; ++i) SendMessageW(edit, WM_CHAR, wide[i], 0);
+    free(wide);
+}
+
+static char* control_text(HWND h)
+{
+    if (!h) return heap_strdup("");
+    int len = GetWindowTextLengthW(h);
+    wchar_t* wide = (wchar_t*)malloc(sizeof(wchar_t) * (size_t)(len + 1));
+    if (!wide) return heap_strdup("");
+    GetWindowTextW(h, wide, len + 1);
+    char* utf8 = heap_dup_w(wide);
+    free(wide);
+    return utf8 ? utf8 : heap_strdup("");
+}
+
+static bool contains_ci(const char* haystack, const char* needle)
+{
+    if (!haystack || !needle) return false;
+    size_t nl = strlen(needle);
+    for (const char* p = haystack; *p; ++p)
+        if (_strnicmp(p, needle, nl) == 0) return true;
+    return false;
+}
+
+/* -------------------------------------------------------------- T15.19 */
+
+/* The widget a key gets follows its kind: checkbox, dropdown, number edit,
+    plain edit, multiline edit. */
+static void t15_19_each_kind_uses_its_widget(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "all");
+    const ConfigKey* table = config_key_table(NULL);
+
+    for (int i = 0; i < config_key_count(); ++i) {
+        const ConfigKey* key = &table[i];
+        HWND h = test_settings_control(s, key->name);
+        expect(h != NULL, "'%s' has no control", key->name);
+        if (!h) continue;
+
+        if (key->kind == CFG_BOOL) {
+            expect(lstrcmpiW(class_of(h), L"BUTTON") == 0,
+                   "'%s' is a %ls, expected a button", key->name, class_of(h));
+            expect((style_of(h) & 0x3) == BS_AUTOCHECKBOX,
+                   "the '%s' checkbox is not an auto-checkbox", key->name);
+        } else if (key->kind == CFG_ENUM) {
+            expect(lstrcmpiW(class_of(h), L"COMBOBOX") == 0,
+                   "'%s' is a %ls, expected a combobox", key->name, class_of(h));
+            expect((style_of(h) & 0x3) == CBS_DROPDOWNLIST,
+                   "the '%s' combo is not a dropdown list", key->name);
+        } else {
+            expect(lstrcmpiW(class_of(h), L"EDIT") == 0,
+                   "'%s' is a %ls, expected an edit", key->name, class_of(h));
+            if (key->kind == CFG_INT)
+                expect((style_of(h) & ES_NUMBER) != 0,
+                       "the '%s' number edit accepts letters", key->name);
+            if (key->kind == CFG_LAYOUT)
+                expect((style_of(h) & ES_MULTILINE) != 0,
+                       "the '%s' layout edit is not multiline", key->name);
+        }
+    }
+}
+
+/* -------------------------------------------------------------- T15.20 */
+
+/* Clicking a checkbox flips it, stages the new value and lights up the footer;
+    clicking again returns to the value the dialog opened with. */
+static void t15_20_clicking_a_checkbox_stages_its_value(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "general");
+
+    static const char* keys[] = { "autoplay", "watch-changes", "fullscreen-hides-bar",
+                                  "reopen-after-restart" };
+    for (int i = 0; i < (int)countof(keys); ++i) {
+        HWND box = test_settings_control(s, keys[i]);
+        expect(box != NULL, "'%s' has no checkbox", keys[i]);
+        if (!box) continue;
+
+        long long before = SendMessageW(box, BM_GETCHECK, 0, 0);
+        int pending_before = test_settings_pending(s);
+
+        SendMessageW(box, BM_CLICK, 0, 0);   /* the button's own click handler */
+
+        long long after = SendMessageW(box, BM_GETCHECK, 0, 0);
+        expect(after != before, "clicking the '%s' box left it at %d",
+              keys[i], (int)before);
+
+        char* staged = test_settings_stage_text(s, keys[i]);
+        expect(staged && strcmp(staged, after == BST_CHECKED ? "true" : "false") == 0,
+               "clicking '%s' staged '%s' although the box reads %d",
+               keys[i], staged ? staged : "", (int)after);
+        free(staged);
+
+        expect(test_settings_pending(s) == pending_before + 1,
+               "clicking '%s' changed %d keys, expected 1",
+               keys[i], test_settings_pending(s) - pending_before);
+        expect(IsWindowEnabled(test_settings_button(s, "apply")),
+               "Apply stayed disabled after a checkbox click");
+
+        SendMessageW(box, BM_CLICK, 0, 0);
+        expect(test_settings_pending(s) == pending_before,
+               "clicking '%s' again left %d pending changes",
+               keys[i], test_settings_pending(s));
+        expect(SendMessageW(box, BM_GETCHECK, 0, 0) == before,
+               "the second click did not restore the box");
+    }
+}
+
+/* -------------------------------------------------------------- T15.21 */
+
+/* After Apply and after Cancel the box still shows what the stage holds. */
+static void t15_21_checkbox_shows_the_staged_value(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "playback");
+    HWND box = test_settings_control(s, "loop-videos");
+    expect(box != NULL, "loop-videos has no checkbox");
+    if (!box) return;
+
+    expect(test_settings_set_bool(s, "loop-videos", false), "loop-videos rejected");
+    expect(SendMessageW(box, BM_GETCHECK, 0, 0) == BST_UNCHECKED,
+           "the stage says false but the box is checked");
+
+    test_settings_click(s, "apply");
+    expect(SendMessageW(box, BM_GETCHECK, 0, 0) == BST_UNCHECKED,
+           "Apply left the box checked");
+
+    expect(test_settings_set_bool(s, "loop-videos", true), "loop-videos rejected");
+    test_settings_click(s, "cancel");
+
+    expect(test_settings_pending(s) == 0, "Cancel left %d pending changes",
+           test_settings_pending(s));
+    expect(SendMessageW(box, BM_GETCHECK, 0, 0) == BST_UNCHECKED,
+           "Cancel did not restore the box to the live value");
+}
+
+/* -------------------------------------------------------------- T15.22 */
+
+/* A dropdown holds every enum value, starts on the current one, and picking an
+    entry stages it. */
+static void t15_22_selecting_in_a_dropdown_stages_the_value(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "zoom");
+
+    static const char* keys[] = { "upscale-image", "downscale-image", "default-zoom-image" };
+    for (int i = 0; i < (int)countof(keys); ++i) {
+        const ConfigKey* key = config_find_key(keys[i]);
+        HWND combo = test_settings_control(s, keys[i]);
+        expect(combo != NULL, "'%s' has no dropdown", keys[i]);
+        if (!combo || !key) continue;
+
+        int count = (int)SendMessageW(combo, CB_GETCOUNT, 0, 0);
+        expect(count == key->enum_count,
+               "the '%s' dropdown offers %d values, the table lists %d",
+               keys[i], count, key->enum_count);
+
+        for (int sel = 0; sel < count; ++sel) {
+            SendMessageW(combo, CB_SETCURSEL, sel, 0);
+            /* Picking an item in the list sends CBN_SELCHANGE to the parent. */
+            SendMessageW(settings_window_handle(s), WM_COMMAND,
+                         MAKELONG(SET_ID_CONTROL + (int)(key - config_key_table(NULL)),
+                                  CBN_SELCHANGE),
+                         (LPARAM)combo);
+
+            char* staged = test_settings_stage_text(s, keys[i]);
+            expect(staged && _stricmp(staged, key->enums[sel]) == 0,
+                   "choosing '%s' from the '%s' dropdown staged '%s'",
+                   key->enums[sel], keys[i], staged ? staged : "");
+            free(staged);
+
+            char* shown = control_text(combo);
+            expect(_stricmp(shown, key->enums[sel]) == 0,
+                   "the '%s' dropdown shows '%s', not the selected '%s'",
+                   keys[i], shown, key->enums[sel]);
+            free(shown);
+
+            expect((int)SendMessageW(combo, CB_GETCURSEL, 0, 0) == sel,
+                   "the '%s' dropdown lost its selection", keys[i]);
+        }
+    }
+}
+
+/* -------------------------------------------------------------- T15.23 */
+
+/* Number edits take typed digits, ignore typed letters, and clamp a value out
+    of range with a warning. */
+static void t15_23_number_edits_take_digits_and_reject_letters(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "layout");
+
+    HWND edit = test_settings_control(s, "font-size");
+    expect(edit != NULL, "font-size has no edit");
+    if (!edit) return;
+
+    SetWindowTextW(edit, L"");
+    type_into(edit, "18px");
+
+    char* text = control_text(edit);
+    expect(strcmp(text, "18") == 0,
+           "the number edit accepted letters: '%s'", text);
+    free(text);
+
+    char* staged = test_settings_stage_text(s, "font-size");
+    expect(staged && strcmp(staged, "18") == 0,
+           "typing '18' into font-size staged '%s'", staged ? staged : "");
+    free(staged);
+
+    /* A value above the key's maximum is rejected: the stage keeps the last
+       usable number and the reason is reported. */
+    SetWindowTextW(edit, L"");
+    type_into(edit, "99999");
+
+    expect(test_settings_warning_count(s) > 0, "the out-of-range size produced no warning");
+    staged = test_settings_stage_text(s, "font-size");
+    expect(staged && strcmp(staged, "9999") == 0,
+           "font-size outside its range staged '%s' instead of the last valid 9999",
+           staged ? staged : "");
+    free(staged);
+    staged = control_text(edit);
+    expect(strcmp(staged, "99999") == 0,
+           "the edit reads '%s' although the value was rejected", staged);
+    free(staged);
+
+    /* Keys that clamp take the nearest bound instead of rejecting. */
+    test_settings_tab(s, "text");
+    HWND clamp = test_settings_control(s, "text-caret-alpha");
+    expect(clamp != NULL, "text-caret-alpha has no edit");
+    if (clamp) {
+        SetWindowTextW(clamp, L"");
+        type_into(clamp, "999");
+
+        staged = test_settings_stage_text(s, "text-caret-alpha");
+        expect(staged && strcmp(staged, "255") == 0,
+               "text-caret-alpha clamped to '%s' instead of 255", staged ? staged : "");
+        free(staged);
+    }
+}
+
+/* -------------------------------------------------------------- T15.24 */
+
+/* Float edits accept decimal text and reject garbage. */
+static void t15_24_float_edits_stage_decimal_values(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "zoom");
+
+    HWND edit = test_settings_control(s, "zoom-step");
+    expect(edit != NULL, "zoom-step has no edit");
+    if (!edit) return;
+
+    SetWindowTextW(edit, L"");
+    type_into(edit, "0.25");
+
+    char* staged = test_settings_stage_text(s, "zoom-step");
+    expect(staged && strcmp(staged, "0.25") == 0,
+           "typing '0.25' into zoom-step staged '%s'", staged ? staged : "");
+    free(staged);
+
+    SetWindowTextW(edit, L"banana");
+    SendMessageW(settings_window_handle(s), WM_COMMAND,
+                 MAKELONG(SET_ID_CONTROL + (int)(config_find_key("zoom-step") -
+                                                config_key_table(NULL)), EN_CHANGE),
+                 (LPARAM)edit);
+
+    expect(test_settings_warning_count(s) > 0, "the bad float produced no warning");
+    staged = test_settings_stage_text(s, "zoom-step");
+    expect(staged && strcmp(staged, "0.25") == 0,
+           "the rejected float overwrote the stage with '%s'", staged ? staged : "");
+    free(staged);
+}
+
+/* -------------------------------------------------------------- T15.25 */
+
+/* Typing a colour into the edit stages it, and the swatch beside the row paints
+    the same colour. */
+static void t15_25_colour_edits_drive_the_swatch(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "colors");
+
+    HWND edit = test_settings_control(s, "text-selection-color");
+    expect(edit != NULL, "text-selection-color has no edit");
+    if (!edit) return;
+
+    SetWindowTextW(edit, L"");
+    type_into(edit, "#123456");
+
+    int sr, sg, sb;
+    expect(test_settings_swatch(s, "text-selection-color", &sr, &sg, &sb),
+           "no swatch for text-selection-color");
+    expect(sr == 0x12 && sg == 0x34 && sb == 0x56,
+           "the swatch reads %d,%d,%d instead of 18,52,86", sr, sg, sb);
+
+    int x, y, w, h;
+    expect(test_settings_swatch_rect(s, "text-selection-color", &x, &y, &w, &h),
+           "the swatch has no rectangle");
+
+    Frame* f = test_window_capture(settings_window_handle(s));
+    if (f) {
+        int pr, pg, pb;
+        expect(test_frame_px(f, x + w / 2, y + h / 2, &pr, &pg, &pb, NULL),
+               "the swatch is outside the capture");
+        expect(pr == 0x12 && pg == 0x34 && pb == 0x56,
+               "the painted swatch is %d,%d,%d, expected 18,52,86", pr, pg, pb);
+        test_frame_free(f);
+    }
+
+    SetWindowTextW(edit, L"#12z456");
+    SendMessageW(settings_window_handle(s), WM_COMMAND,
+                 MAKELONG(SET_ID_CONTROL + (int)(config_find_key("text-selection-color") -
+                                                config_key_table(NULL)), EN_CHANGE),
+                 (LPARAM)edit);
+
+    expect(test_settings_warning_count(s) > 0, "the malformed colour produced no warning");
+    char* staged = test_settings_stage_text(s, "text-selection-color");
+    expect(staged && strcmp(staged, "#123456") == 0,
+           "the malformed colour reached the stage as '%s'", staged ? staged : "");
+    free(staged);
+}
+
+/* -------------------------------------------------------------- T15.26 */
+
+/* The menu-layout edit is multiline: a newline typed at the keyboard stays in
+    the control and reaches the stage. */
+static void t15_26_layout_edits_are_multiline(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "menu");
+
+    HWND edit = test_settings_control(s, "menu-items");
+    expect(edit != NULL, "menu-items has no edit");
+    if (!edit) return;
+
+    SetWindowTextW(edit, L"");
+    type_into(edit, "prev, next");
+
+    char* staged = test_settings_stage_text(s, "menu-items");
+    expect(staged && strcmp(staged, "prev, next") == 0,
+           "the layout edit staged '%s'", staged ? staged : "");
+    free(staged);
+
+    type_into(edit, "\r\nsettings");
+
+    char* text = control_text(edit);
+    expect(strchr(text, '\n') != NULL, "the multiline edit dropped the newline: '%s'", text);
+    free(text);
+
+    staged = test_settings_stage_text(s, "menu-items");
+    expect(staged && strchr(staged, '\n') != NULL,
+           "the staged layout has no newline: '%s'", staged ? staged : "");
+    free(staged);
+}
+
+/* -------------------------------------------------------------- T15.27 */
+
+/* A binding row shows one chip per trigger: typing triggers adds chips, clicking
+    a chip removes that trigger from the stage and from the edit. */
+static void t15_27_binding_chips_follow_the_triggers(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "bindings");
+
+    HWND edit = test_settings_control(s, "bind-zoom-cycle");
+    expect(edit != NULL, "bind-zoom-cycle has no edit");
+    if (!edit) return;
+
+    int chips = test_settings_chip_count(s, "bind-zoom-cycle");
+    int triggers = test_config_binding_count(CMD_ZOOM_CYCLE);
+    expect(chips == triggers,
+           "the bind-zoom-cycle row shows %d chips for %d triggers", chips, triggers);
+
+    SetWindowTextW(edit, L"");
+    type_into(edit, "q, w, e");
+
+    chips = test_settings_chip_count(s, "bind-zoom-cycle");
+    expect(chips == 3, "typing three triggers produced %d chips", chips);
+
+    HWND chip = test_settings_chip(s, "bind-zoom-cycle", 1);
+    expect(chip != NULL, "there is no second chip");
+    if (chip) {
+        SendMessageW(chip, BM_CLICK, 0, 0);
+
+        chips = test_settings_chip_count(s, "bind-zoom-cycle");
+        expect(chips == 2, "clicking a chip left %d chips", chips);
+
+        char* text = control_text(edit);
+        expect(strcmp(text, "q, e") == 0,
+               "removing a trigger left the edit reading '%s'", text);
+        free(text);
+
+        char* staged = test_settings_stage_text(s, "bind-zoom-cycle");
+        expect(staged && strcmp(staged, "q, e") == 0,
+               "the stage reads '%s' after a chip was clicked", staged ? staged : "");
+        free(staged);
+    }
+}
+
+/* -------------------------------------------------------------- T15.28 */
+
+/* The All settings page carries a revert and a reset button per row. */
+static void t15_28_revert_and_reset_buttons(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "all");
+
+    HWND revert = test_settings_revert(s, "zoom-step");
+    HWND reset  = test_settings_reset(s, "zoom-step");
+    expect(revert != NULL && reset != NULL, "the zoom-step row has no revert/reset button");
+    if (!revert || !reset) return;
+
+    expect(!IsWindowEnabled(revert), "revert is enabled although nothing changed");
+
+    expect(test_settings_set_text(s, "zoom-step", "0.5"), "zoom-step rejected");
+    expect(IsWindowEnabled(revert), "revert is disabled although the key changed");
+
+    SendMessageW(reset, BM_CLICK, 0, 0);
+    char* staged = test_settings_stage_text(s, "zoom-step");
+    expect(staged && strcmp(staged, "0.1") == 0,
+           "reset staged '%s' instead of the default 0.1", staged ? staged : "");
+    free(staged);
+
+    expect(test_settings_set_text(s, "zoom-step", "0.5"), "zoom-step rejected");
+    SendMessageW(revert, BM_CLICK, 0, 0);
+    staged = test_settings_stage_text(s, "zoom-step");
+    expect(staged && strcmp(staged, "0.1") == 0,
+           "revert staged '%s' instead of the value the dialog opened with",
+           staged ? staged : "");
+    free(staged);
+    expect(test_settings_pending(s) == 0, "revert left %d pending changes",
+           test_settings_pending(s));
+
+    char* shown = control_text(test_settings_control(s, "zoom-step"));
+    expect(strcmp(shown, "0.1") == 0, "the edit still reads '%s' after revert", shown);
+    free(shown);
+}
+
+/* -------------------------------------------------------------- T15.29 */
+
+/* Apply, Save and Cancel are disabled while nothing is pending and enabled
+    once a change is staged. */
+static void t15_29_footer_buttons_track_the_pending_count(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    static const char* names[] = { "apply", "save", "cancel" };
+    for (int i = 0; i < 3; ++i) {
+        HWND btn = test_settings_button(s, names[i]);
+        expect(btn != NULL, "there is no '%s' button", names[i]);
+        expect(!IsWindowEnabled(btn), "the %s button is enabled with nothing pending", names[i]);
+    }
+
+    SendMessageW(test_settings_button(s, "apply"), BM_CLICK, 0, 0);
+    expect(test_settings_pending(s) == 0, "clicking a disabled Apply changed the stage");
+
+    test_settings_tab(s, "zoom");
+    HWND edit = test_settings_control(s, "zoom-step");
+    expect(edit != NULL, "zoom-step has no edit");
+    SetWindowTextW(edit, L"");
+    type_into(edit, "0.3");
+
+    for (int i = 0; i < 3; ++i)
+        expect(IsWindowEnabled(test_settings_button(s, names[i])),
+               "the %s button is still disabled with a change staged", names[i]);
+}
+
+/* -------------------------------------------------------------- T15.30 */
+
+/* The filter edit is visible only on the All settings page, and typing into it
+    narrows the list. */
+/* The settings window is never shown by the harness, so IsWindowVisible on a
+    child is always false: the WS_VISIBLE style bit is what the dialog sets. */
+static bool control_shown(HWND h)
+{
+    return h != NULL && (GetWindowLongPtrW(h, GWL_STYLE) & WS_VISIBLE) != 0;
+}
+
+static void t15_30_the_filter_box_only_shows_on_all_settings(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    HWND filter = test_settings_filter(s);
+    expect(filter != NULL, "there is no filter box");
+
+    expect(!control_shown(filter), "the filter box is shown on the general tab");
+
+    test_settings_tab(s, "all");
+    expect(control_shown(filter), "the filter box is hidden on the All settings page");
+
+    type_into(filter, "caret");
+
+    const ConfigKey* table = config_key_table(NULL);
+    int want = 0;
+    for (int i = 0; i < config_key_count(); ++i)
+        if (contains_ci(table[i].name, "caret")) ++want;
+
+    expect(want > 0, "no config key contains 'caret'");
+    expect(test_settings_control_count(s) == want,
+           "the filter 'caret' lists %d keys, expected %d",
+           test_settings_control_count(s), want);
+}
+
+const Test phase15_input_tests[] = {
+    INTEGRATION_TEST("T15.19", "every key gets the widget its kind calls for",              t15_19_each_kind_uses_its_widget),
+    INTEGRATION_TEST("T15.20", "clicking a checkbox stages its new value",                  t15_20_clicking_a_checkbox_stages_its_value),
+    INTEGRATION_TEST("T15.21", "a checkbox keeps showing the staged value",                 t15_21_checkbox_shows_the_staged_value),
+    INTEGRATION_TEST("T15.22", "a dropdown offers every enum value and stages one",         t15_22_selecting_in_a_dropdown_stages_the_value),
+    INTEGRATION_TEST("T15.23", "number edits take digits, ignore letters, clamp out of range", t15_23_number_edits_take_digits_and_reject_letters),
+    INTEGRATION_TEST("T15.24", "float edits stage decimal values and reject garbage",       t15_24_float_edits_stage_decimal_values),
+    INTEGRATION_TEST("T15.25", "colour edits stage the hex value and paint the swatch",     t15_25_colour_edits_drive_the_swatch),
+    INTEGRATION_TEST("T15.26", "layout edits are multiline and keep newlines",              t15_26_layout_edits_are_multiline),
+    INTEGRATION_TEST("T15.27", "binding chips follow the triggers and can be removed",      t15_27_binding_chips_follow_the_triggers),
+    INTEGRATION_TEST("T15.28", "revert and reset restore the opened value and the default", t15_28_revert_and_reset_buttons),
+    INTEGRATION_TEST("T15.29", "Apply/Save/Cancel are enabled only with pending changes",   t15_29_footer_buttons_track_the_pending_count),
+    INTEGRATION_TEST("T15.30", "the filter box appears only on All settings",               t15_30_the_filter_box_only_shows_on_all_settings),
+    TEST_TABLE_END
+};

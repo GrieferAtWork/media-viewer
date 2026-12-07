@@ -211,7 +211,7 @@ static int run_settings_shot(const char* tab)
     }
 
     int first = 0, last = test_settings_tab_count(s) - 1;
-    bool every = (strcmp(tab, "all") == 0);
+    bool every = (strcmp(tab, "all-tabs") == 0);
     if (!every) {
         int idx = -1;
         for (int i = 0; i < test_settings_tab_count(s); ++i)
