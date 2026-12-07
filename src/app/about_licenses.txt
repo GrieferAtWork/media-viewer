@@ -47,6 +47,12 @@ Scintilla (569)
   Permission to use, copy, modify and distribute this software and its documentation for any purpose and without fee is hereby granted, provided the copyright notice and this permission notice appear in all copies and in supporting documentation. Neil Hodgson disclaims all warranties.
 
 
+SQLite (3.54.1)
+  Used for: the remembered playback and reading positions (src\app\posstore.c); src\external\sqlite is compiled to sqlite.lib and linked statically.
+  The author disclaims copyright to this source code.
+  Public domain: the source code carries no copyright notice, so use, copying, modification and distribution are unrestricted. The library comes with no warranty.
+
+
 FFmpeg - avcodec, avformat, avutil, swresample, swscale
   Used for: video playback. The DLLs are copied next to the executable and loaded lazily by the video handler (src\app\loader.c) the first time a video is opened; the FFmpeg headers and the playback prototype in src\tools\ffmpeg-poc were built against them.
   Copyright (c) 2000-2026 the FFmpeg developers
