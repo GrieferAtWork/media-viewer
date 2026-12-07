@@ -162,34 +162,57 @@ static void settings_layout_inner(SettingsWindow* s)
     s->_tab_h     = dpi_scale(SET_TAB_H, dpi);
     s->_foot_h    = dpi_scale(SET_FOOT_H, dpi);
 
-    int warn_lines = config_warnings_count(&s->_warnings);
-    if (warn_lines > SET_MAX_WARN) warn_lines = SET_MAX_WARN;
-    int warn_h = warn_lines ? warn_lines * dpi_scale(SET_WARN_H, dpi) + dpi_scale(6, dpi) : 0;
-
-    int scroll_w  = dpi_scale(SET_SCROLL_W, dpi);
-    s->_panel_top = s->_tab_h + warn_h + s->_pad;
-    s->_panel_h   = settings_larger(1, h - s->_panel_top - s->_foot_h - s->_pad);
-
-    int panel_w = settings_larger(1, w - 2 * s->_pad - scroll_w);
-    int label_w = settings_smaller(dpi_scale(SET_LABEL_W, dpi), panel_w * 3 / 4);
-    int icon    = dpi_scale(SET_ICON_W, dpi);
-    int gap     = dpi_scale(8, dpi);
-    int right   = s->_pad + panel_w;
-    int ctrl_end = (s->_tab == ALL_TAB) ? right - 2 * icon - gap : right;
-
-    /* The tab strip. */
+    /* The tab strip: buttons in rows, each as wide as its label. */
     HDC meas = GetDC(s->_hwnd);
     SelectObject(meas, s->_label_font);
-    int tx = s->_pad;
+    int tab_row_h  = dpi_scale(SET_TAB_H, dpi);
+    int right_edge = w - s->_pad;
+    int tx = s->_pad, ty = s->_pad / 2, rows = 1;
     for (int i = 0; i < SETTINGS_TAB_COUNT; ++i) {
         wchar_t* wide = wide_from_utf8(g_tabs[i].label);
         SIZE sz = { 0, 0 };
         if (wide) { GetTextExtentPoint32W(meas, wide, (int)wcslen(wide), &sz); free(wide); }
         int btn_w = sz.cx + dpi_scale(14, dpi);
-        MoveWindow(s->_tab_btn[i], tx, s->_pad / 2, btn_w, s->_tab_h - s->_pad, TRUE);
+        if (tx + btn_w > right_edge && tx > s->_pad) {
+            tx = s->_pad;
+            ty += tab_row_h;
+            ++rows;
+        }
+        s->_tab_w[i] = btn_w;
+        MoveWindow(s->_tab_btn[i], tx, ty, btn_w, tab_row_h, TRUE);
         tx += btn_w + dpi_scale(4, dpi);
     }
+    s->_tab_rows = rows;
+    s->_tab_h    = rows * tab_row_h + s->_pad / 2;
+
+    int scroll_w  = dpi_scale(SET_SCROLL_W, dpi);
+    int panel_w   = settings_larger(1, w - 2 * s->_pad - scroll_w);
+
+    /* The label column is as wide as the widest label on the page. */
+    int label_w = 0;
+    for (int i = 0; i < key_count; ++i) {
+        if (!key_listed(s, &table[i])) continue;
+        const char* head = (s->_tab == ALL_TAB) ? table[i].name : table[i].label;
+        wchar_t* wide = wide_from_utf8(head);
+        SIZE sz = { 0, 0 };
+        if (wide) { GetTextExtentPoint32W(meas, wide, (int)wcslen(wide), &sz); free(wide); }
+        label_w = settings_larger(label_w, sz.cx);
+    }
     ReleaseDC(s->_hwnd, meas);
+    label_w = settings_larger(dpi_scale(120, dpi),
+                              settings_smaller(label_w + dpi_scale(12, dpi), panel_w * 3 / 4));
+
+    int warn_lines = config_warnings_count(&s->_warnings);
+    if (warn_lines > SET_MAX_WARN) warn_lines = SET_MAX_WARN;
+    int warn_h = warn_lines ? warn_lines * dpi_scale(SET_WARN_H, dpi) + dpi_scale(6, dpi) : 0;
+
+    s->_panel_top = s->_tab_h + warn_h + s->_pad;
+    s->_panel_h   = settings_larger(1, h - s->_panel_top - s->_foot_h - s->_pad);
+
+    int icon    = dpi_scale(SET_ICON_W, dpi);
+    int gap     = dpi_scale(8, dpi);
+    int right   = s->_pad + panel_w;
+    int ctrl_end = (s->_tab == ALL_TAB) ? right - 2 * icon - gap : right;
 
     /* A page change throws away the controls of the previous one. */
     if (s->_page_tab != s->_tab || strcmp(s->_page_filter, s->_filter_text) != 0) {

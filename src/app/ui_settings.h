@@ -74,6 +74,17 @@ bool        test_settings_scroll(const SettingsWindow* s, int* max, int* pos);
 bool        test_settings_row_rect(const SettingsWindow* s, const char* key,
                                    int* x, int* y, int* w, int* h);
 
+/* A tab button's rectangle, the label column of a row, a colour swatch, and the
+   footer status line - all in device pixels. */
+bool        test_settings_tab_rect(const SettingsWindow* s, int index,
+                                   int* x, int* y, int* w, int* h);
+bool        test_settings_label_rect(const SettingsWindow* s, const char* key,
+                                     int* x, int* y, int* w, int* h);
+bool        test_settings_swatch_rect(const SettingsWindow* s, const char* key,
+                                      int* x, int* y, int* w, int* h);
+bool        test_settings_status_rect(const SettingsWindow* s,
+                                      int* x, int* y, int* w, int* h);
+
 /* The colour swatch next to a colour control, RGBA. */
 bool        test_settings_swatch(const SettingsWindow* s, const char* key,
                                  int* r, int* g, int* b);

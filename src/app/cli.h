@@ -22,6 +22,8 @@ typedef struct CliOptions {
     char* only;             /* [0..1] [owned] --only <ID>                               */
     bool  verbose;          /* print PASS lines; implied by --only/--phase              */
     bool  perf_log;         /* perf_trace() lines go to a log file next to the exe      */
+    char* settings_shot;    /* [0..1] [owned] --settings-shot=<tab>: save PNGs of the   */
+                            /* settings window and exit                                   */
 #endif // !WITHOUT_TESTS
 } CliOptions;
 

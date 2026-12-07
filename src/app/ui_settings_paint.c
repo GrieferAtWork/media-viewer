@@ -16,6 +16,7 @@ static void draw_text(HDC dc, const char* utf8, RECT r, HFONT font, COLORREF col
     if (!wide) return;
     SelectObject(dc, font);
     SetTextColor(dc, color);
+    SetBkMode(dc, TRANSPARENT);
     DrawTextW(dc, wide, -1, &r, DT_LEFT | DT_TOP | DT_SINGLELINE);
     free(wide);
 }
@@ -50,6 +51,7 @@ void settings_paint(SettingsWindow* s, HDC dc)
     UINT dpi = GetDpiForWindow(s->_hwnd);
 
     FillRect(dc, &client, s->_bg_brush);
+    SetBkMode(dc, TRANSPARENT);
 
     RECT band = { 0, 0, w, s->_tab_h };
     FillRect(dc, &band, s->_band_brush);
@@ -74,7 +76,7 @@ void settings_paint(SettingsWindow* s, HDC dc)
               s->_small_font, ink);
 
     RECT panel = { 0, s->_panel_top, w, h - s->_foot_h };
-    ExcludeClipRect(dc, panel.left, panel.top, panel.right, panel.bottom);
+    IntersectClipRect(dc, panel.left, panel.top, panel.right, panel.bottom);
 
     for (int r = 0; r < s->_row_count; ++r) {
         const SettingsRow* row = &s->_rows[r];
@@ -103,52 +105,59 @@ void settings_paint(SettingsWindow* s, HDC dc)
                 RECT sw = { row->sx, row->sy, row->sx + row->sw, row->sy + row->sh };
                 FillRect(dc, &sw, br);
                 DeleteObject(br);
+                FrameRect(dc, &sw, s->_band_brush);   /* dark swatches on a dark panel */
             }
             free(text);
         }
     }
 }
 
-static void draw_face(HDC dc, const DRAWITEMSTRUCT* dis, const Config* c, const char* text)
+static void draw_face(HDC dc, const RECT* face, const Config* c, const char* text, bool disabled)
 {
-    RECT face = dis->rcItem;
-    bool disabled = (dis->itemState & ODS_DISABLED) != 0;
-
     COLORREF fill = disabled ? RGB(c->bar_bg[0], c->bar_bg[1], c->bar_bg[2])
                              : RGB(settings_larger(0, settings_smaller(255, c->bar_bg[0] + 40)),
                                  settings_larger(0, settings_smaller(255, c->bar_bg[1] + 40)),
                                  settings_larger(0, settings_smaller(255, c->bar_bg[2] + 40)));
     HBRUSH br = CreateSolidBrush(fill);
-    FillRect(dc, &face, br);
+    FillRect(dc, face, br);
     DeleteObject(br);
 
     wchar_t* wide = wide_from_utf8(text ? text : "");
     if (!wide) return;
     SetTextColor(dc, disabled ? RGB(c->text_fg[0] / 2, c->text_fg[1] / 2, c->text_fg[2] / 2)
                               : RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
-    DrawTextW(dc, wide, -1, &face, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    RECT r = *face;
+    DrawTextW(dc, wide, -1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     free(wide);
 }
 
-static void draw_glyph(HDC dc, const DRAWITEMSTRUCT* dis, SettingsWindow* s,
-                       const Config* c, wchar_t glyph)
+static void draw_glyph(HDC dc, const RECT* face, SettingsWindow* s,
+                       const Config* c, const wchar_t* text)
 {
-    RECT face = dis->rcItem;
-    FillRect(dc, &face, s->_band_brush);
+    FillRect(dc, face, s->_band_brush);
     SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
     SelectObject(dc, s->_label_font);
-    wchar_t text[2] = { glyph, 0 };
-    DrawTextW(dc, text, -1, &face, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    RECT r = *face;
+    DrawTextW(dc, text, -1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 }
 
 void settings_draw_item(SettingsWindow* s, const DRAWITEMSTRUCT* dis)
 {
     const Config* c = config();
-    HDC dc = dis->hDC;
+
+    /* The owner's paint DC is clipped by WS_CLIPCHILDREN, so the face is drawn
+       into the control's own window DC. */
+    HDC dc = GetDC(dis->hwndItem);
+    if (!dc) return;
+    SetBkMode(dc, TRANSPARENT);
+    SelectObject(dc, s->_label_font);
+
+    RECT face = { 0, 0,
+                  (int)(dis->rcItem.right - dis->rcItem.left),
+                  (int)(dis->rcItem.bottom - dis->rcItem.top) };
     int id = (int)dis->CtlID;
 
     if (id >= SET_ID_TAB && id < SET_ID_TAB + SETTINGS_TAB_COUNT) {
-        RECT face = dis->rcItem;
         bool selected = (s->_tab == id - SET_ID_TAB);
         FillRect(dc, &face, selected ? s->_bg_brush : s->_band_brush);
         wchar_t* wide = wide_from_utf8(g_tabs[id - SET_ID_TAB].label);
@@ -158,30 +167,32 @@ void settings_draw_item(SettingsWindow* s, const DRAWITEMSTRUCT* dis)
             DrawTextW(dc, wide, -1, &face, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
             free(wide);
         }
+        ReleaseDC(dis->hwndItem, dc);
         return;
     }
 
-    if (id == SET_ID_APPLY)  { draw_face(dc, dis, c, "Apply");  return; }
-    if (id == SET_ID_SAVE)   { draw_face(dc, dis, c, "Save");   return; }
-    if (id == SET_ID_CANCEL) { draw_face(dc, dis, c, "Cancel"); return; }
+    if (id == SET_ID_APPLY)  { draw_face(dc, &face, c, "Apply",  (dis->itemState & ODS_DISABLED) != 0); ReleaseDC(dis->hwndItem, dc); return; }
+    if (id == SET_ID_SAVE)   { draw_face(dc, &face, c, "Save",   (dis->itemState & ODS_DISABLED) != 0); ReleaseDC(dis->hwndItem, dc); return; }
+    if (id == SET_ID_CANCEL) { draw_face(dc, &face, c, "Cancel", (dis->itemState & ODS_DISABLED) != 0); ReleaseDC(dis->hwndItem, dc); return; }
 
     if (id >= SET_ID_REVERT && id < SET_ID_REVERT + config_key_count()) {
-        draw_glyph(dc, dis, s, c, L'\u21ba');
+        const wchar_t revert[2] = { L'\u21ba', 0 };
+        draw_glyph(dc, &face, s, c, revert);
+        ReleaseDC(dis->hwndItem, dc);
         return;
     }
 
     if (id >= SET_ID_RESET && id < SET_ID_RESET + config_key_count()) {
-        draw_glyph(dc, dis, s, c, L'\u2299');
+        const wchar_t reset[2] = { L'\u2299', 0 };
+        draw_glyph(dc, &face, s, c, reset);
+        ReleaseDC(dis->hwndItem, dc);
         return;
     }
 
     if (id >= SET_ID_CHIP) {
         wchar_t text[256];
         GetWindowTextW(dis->hwndItem, text, (int)(sizeof(text) / sizeof(text[0])));
-        RECT face = dis->rcItem;
-        FillRect(dc, &face, s->_band_brush);
-        SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
-        SelectObject(dc, s->_label_font);
-        DrawTextW(dc, text, -1, &face, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        draw_glyph(dc, &face, s, c, text);
+        ReleaseDC(dis->hwndItem, dc);
     }
 }

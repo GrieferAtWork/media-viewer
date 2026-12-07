@@ -18,6 +18,8 @@ void cli_print_usage(void)
     printf("  --phase N                  run only tests of phase N (e.g. --phase 0); implies --verbose\n");
     printf("  --verbose                  print a PASS line for every test that runs; without it only failures are printed\n");
     printf("  --perf-log                 write perf_trace() lines to media-viewer-perf.log next to the exe\n");
+    printf("  --settings-shot=<tab>      open the settings window, select <tab> (or `all` for every tab),\n");
+    printf("                             save build\\selftest\\settings-<tab>.png and exit\n");
 #endif // !WITHOUT_TESTS
     printf("  --vo-seed=<file>           build the view-order from <file> (one absolute path per line)\n");
     printf("  --vo-seed-and-delete=<file> the same, and delete <file> after it has been read\n");
@@ -68,6 +70,13 @@ bool cli_init(int argc, char** argv, CliOptions* out, bool quiet)
             out->verbose = true;
         } else if (strcmp(a, "--perf-log") == 0) {
             out->perf_log = true;
+        } else if (strncmp(a, "--settings-shot=", 16) == 0) {
+            if (a[16] == '\0') {
+                if (!quiet) printf("--settings-shot needs a tab name\n");
+                return false;
+            }
+            free(out->settings_shot);
+            out->settings_shot = heap_strdup(a + 16);
         } else
 #endif // !WITHOUT_TESTS
         if (strncmp(a, "--vo-seed-and-delete=", 21) == 0) {
@@ -110,6 +119,7 @@ void cli_fini(CliOptions* o)
     free(o->vo_seed_file);
 #ifndef WITHOUT_TESTS
     free(o->only);
+    free(o->settings_shot);
 #endif // !WITHOUT_TESTS
     DBG_memset(o, sizeof(CliOptions));
 }

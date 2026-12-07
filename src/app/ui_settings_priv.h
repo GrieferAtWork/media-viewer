@@ -91,6 +91,9 @@ struct SettingsWindow {
     char*   _filter_text;                   /* [1..1] [owned]                               */
     char*   _page_filter;                   /* [1..1] [owned] filter the controls were built*/
 
+    int     _tab_rows;                      /* rows the strip wraps into                  */
+    int     _tab_w[SETTINGS_TAB_COUNT];     /* device px width of each tab button         */
+
     SettingsRow* _rows;                     /* [1..1] [owned] [0.._row_count]               */
     int          _row_count;
     int          _row_cap;

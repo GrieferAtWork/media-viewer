@@ -16,10 +16,12 @@
 #include "stubs.h"
 #include "util.h"
 #include "cli.h"
+#include "ui_settings.h"
 
 #ifndef WITHOUT_TESTS
 
 static int run_selftest(bool list, int phase, char* only, bool verbose);
+static int run_settings_shot(const char* tab);
 #include "tests/test_core.h"
 #include "tests/fixtures.h"
 #endif // !WITHOUT_TESTS
@@ -78,6 +80,13 @@ int main(void)
         opt.only      = NULL;
         cli_fini(&opt);            /* nothing is left before the leak check */
         return run_selftest(list, phase, only, verbose);
+    }
+
+    if (opt.settings_shot) {
+        char* tab = opt.settings_shot;
+        opt.settings_shot = NULL;
+        cli_fini(&opt);
+        return run_settings_shot(tab);
     }
 #endif // !WITHOUT_TESTS
 
@@ -172,6 +181,78 @@ static int run_selftest(bool list, int phase, char* only, bool verbose)
     }
     TRACE_THREAD_CRASHES_END(NULL); /* NULL is a special case for the main thread. */
 
+    fflush(stdout);
+    return rc;
+}
+
+/* ---------------------------------------------------------------- settings shots */
+
+/* One PNG per requested tab of the settings window: `--settings-shot=colors`
+   writes build\selftest\settings-colors.png, `--settings-shot=all` one for every
+   tab. The window is painted by PrintWindow, so its child controls are part of
+   the capture. */
+static int run_settings_shot(const char* tab)
+{
+    config_reset();
+    config_load();
+
+    Window* win = window_create(NULL);
+    if (!win) {
+        printf("could not open a window: %s\n", util_last_error());
+        return 1;
+    }
+
+    window_toggle_settings(win);
+    SettingsWindow* s = window_settings(win);
+    if (!s) {
+        printf("could not open the settings window: %s\n", util_last_error());
+        window_destroy(win);
+        return 1;
+    }
+
+    int first = 0, last = test_settings_tab_count(s) - 1;
+    bool every = (strcmp(tab, "all") == 0);
+    if (!every) {
+        int idx = -1;
+        for (int i = 0; i < test_settings_tab_count(s); ++i)
+            if (_stricmp(test_settings_tab_id(s, i), tab) == 0) { idx = i; break; }
+        if (idx < 0) {
+            printf("no settings tab named '%s'\n", tab);
+            window_destroy(win);
+            return 2;
+        }
+        first = last = idx;
+    }
+
+    int rc = 0;
+    for (int i = first; i <= last; ++i) {
+        SendMessageW(test_settings_tab_button(s, i), BM_CLICK, 0, 0);
+
+        Frame* f = test_window_capture(settings_window_handle(s));
+        if (!f) {
+            printf("capture failed: %s\n", util_last_error());
+            rc = 1;
+            break;
+        }
+
+        /* The capture is BGRA; PNG wants RGBA. */
+        for (size_t p = 0; p + 3 < (size_t)f->w * (size_t)f->h * 4; p += 4) {
+            unsigned char swap = f->bgra[p];
+            f->bgra[p] = f->bgra[p + 2];
+            f->bgra[p + 2] = swap;
+        }
+
+        char* path = heap_join_path(selftest_dir(),
+                                    heap_format("settings-%s.png", test_settings_tab_id(s, i)));
+        bool written = path && test_write_png_rgba(path, f->w, f->h, f->bgra);
+        if (written) printf("%s  (%dx%d)\n", path, f->w, f->h);
+        else { printf("could not write %s: %s\n", path ? path : "", util_last_error()); rc = 1; }
+        free(path);
+        test_frame_free(f);
+    }
+
+    window_destroy(win);
+    shutdown_all();
     fflush(stdout);
     return rc;
 }

@@ -453,3 +453,11 @@ settings" page. Apply, Save and Cancel are disabled while nothing is pending. Fo
 `bar-background`, the ink `text-color`; `WM_DPICHANGED` remakes the fonts and moves the
 window to the suggested rect. Self-tests reach the dialog through the `test_settings_*()`
 hooks in `ui_settings.h`.
+
+The tab strip starts at the left edge and wraps to a second row when a button would pass
+the right edge; the strip band is as tall as its rows. The label column is the width of the
+longest label on the page (minimum 120 logical pixels, at most three quarters of the panel),
+so the controls sit right after the labels. Colour swatches are framed with the band colour
+so dark values stay distinguishable from the dark panel. Text is drawn with
+`SetBkMode(dc, TRANSPARENT)`, and owner-drawn faces are painted into the control's own DC —
+the owner's paint DC is clipped by `WS_CLIPCHILDREN`.

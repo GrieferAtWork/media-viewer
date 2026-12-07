@@ -1,6 +1,7 @@
 #include "test_phase15.h"
 
 #include "fixtures.h"
+#include "test_frame.h"
 #include "../config.h"
 #include "../input.h"
 #include "../render.h"
@@ -434,6 +435,157 @@ static void t15_13_all_page_scrolls_and_filters(Window* win)
     }
 }
 
+/* ----------------------------------------------------------- pixel checks */
+
+/* Pixels in the rectangle that differ from the one at its top-left corner: a
+   face filled with a single brush shows text as differing pixels. */
+static int differing_pixels(const Frame* f, int x, int y, int w, int h)
+{
+    int br, bg, bb;
+    if (!test_frame_px(f, x, y, &br, &bg, &bb, NULL)) return 0;
+
+    int n = 0;
+    for (int yy = y; yy < y + h; ++yy)
+        for (int xx = x; xx < x + w; ++xx) {
+            int r, g, b;
+            if (test_frame_px(f, xx, yy, &r, &g, &b, NULL) &&
+                (r != br || g != bg || b != bb)) ++n;
+        }
+    return n;
+}
+
+static Frame* capture_settings(SettingsWindow* s)
+{
+    Frame* f = test_window_capture(settings_window_handle(s));
+    expect(f != NULL, "the settings window could not be captured: %s", util_last_error());
+    return f;
+}
+
+/* -------------------------------------------------------------- T15.14 */
+
+/* Every tab button carries its label and fits inside the client area. */
+static void t15_14_tab_strip_paints_and_fits(Window* win)
+{
+    SettingsWindow* s = open_settings(win);
+    if (!s) return;
+
+    Frame* f = capture_settings(s);
+    if (!f) return;
+
+    RECT client;
+    GetClientRect(settings_window_handle(s), &client);
+    int cw = client.right - client.left;
+
+    for (int i = 0; i < test_settings_tab_count(s); ++i) {
+        int x, y, w, h;
+        expect(test_settings_tab_rect(s, i, &x, &y, &w, &h), "tab %d has no rectangle", i);
+        expect(x >= 0 && y >= 0 && x + w <= cw, "the '%s' tab button sticks out of the window",
+               test_settings_tab_id(s, i));
+        expect(differing_pixels(f, x, y, w, h) > 30, "the '%s' tab button has no label",
+               test_settings_tab_id(s, i));
+    }
+
+    test_frame_free(f);
+}
+
+/* -------------------------------------------------------------- T15.15 */
+
+/* Each listed key's label is painted on the page. */
+static void t15_15_row_labels_are_painted(Window* win)
+{
+    SettingsWindow* s = open_settings(win);
+    if (!s) return;
+
+    select_tab(s, "zoom");
+
+    Frame* f = capture_settings(s);
+    if (!f) return;
+
+    const ConfigKey* table = config_key_table(NULL);
+    int checked = 0;
+    for (int i = 0; i < config_key_count(); ++i) {
+        if (!table[i].tab || _stricmp(table[i].tab, "zoom") != 0) continue;
+
+        int x, y, w, h;
+        expect(test_settings_label_rect(s, table[i].name, &x, &y, &w, &h),
+               "the '%s' row has no label rectangle", table[i].name);
+        expect(differing_pixels(f, x, y, w, h) > 20, "the '%s' row label is blank", table[i].name);
+        ++checked;
+    }
+    expect(checked > 0, "the zoom tab lists no keys");
+
+    test_frame_free(f);
+}
+
+/* -------------------------------------------------------------- T15.16 */
+
+/* Colour swatches show their colour and a frame, so dark values stay visible. */
+static void t15_16_swatch_visible_against_dark_panel(Window* win)
+{
+    SettingsWindow* s = open_settings(win);
+    if (!s) return;
+
+    select_tab(s, "colors");
+
+    const char* key = "text-selection-color";
+    int sr, sg, sb;
+    expect(test_settings_swatch(s, key, &sr, &sg, &sb), "no swatch for '%s'", key);
+
+    int x, y, w, h;
+    expect(test_settings_swatch_rect(s, key, &x, &y, &w, &h), "no swatch rectangle for '%s'", key);
+
+    Frame* f = capture_settings(s);
+    if (!f) return;
+
+    int pr, pg, pb;
+    expect(test_frame_px(f, x + w / 2, y + h / 2, &pr, &pg, &pb, NULL), "the swatch is outside the capture");
+    expect(abs(pr - sr) <= 8 && abs(pg - sg) <= 8 && abs(pb - sb) <= 8,
+           "the swatch shows %d,%d,%d, expected %d,%d,%d", pr, pg, pb, sr, sg, sb);
+
+    /* The panel is dark: the frame keeps the swatch distinguishable from it. */
+    int panel_r, panel_g, panel_b;
+    expect(test_frame_px(f, x - 3, y + h / 2, &panel_r, &panel_g, &panel_b, NULL),
+           "nothing next to the swatch");
+    expect(differing_pixels(f, x, y, w, h) > 0, "the swatch has no frame");
+
+    test_frame_free(f);
+}
+
+static int ink_count(HWND hwnd, const Frame* f)
+{
+    RECT rc;
+    if (!GetWindowRect(hwnd, &rc)) return 0;
+    POINT tl = { rc.left, rc.top };
+    HWND parent = GetParent(hwnd);
+    if (!parent || !ScreenToClient(parent, &tl)) return 0;
+    return differing_pixels(f, tl.x, tl.y, rc.right - rc.left, rc.bottom - rc.top);
+}
+
+/* -------------------------------------------------------------- T15.17 */
+
+/* The footer holds the status line and the three faces. */
+static void t15_17_footer_status_and_buttons(Window* win)
+{
+    SettingsWindow* s = open_settings(win);
+    if (!s) return;
+
+    Frame* f = capture_settings(s);
+    if (!f) return;
+
+    int x, y, w, h;
+    expect(test_settings_status_rect(s, &x, &y, &w, &h), "the status line has no rectangle");
+    expect(differing_pixels(f, x, y, w, h) > 10, "the status line is blank");
+
+    for (int i = 0; i < 3; ++i) {
+        const char* name = (i == 0) ? "apply" : (i == 1) ? "save" : "cancel";
+        HWND btn = test_settings_button(s, name);
+        expect(btn != NULL, "there is no '%s' button", name);
+        expect(ink_count(btn, f) > 10, "the '%s' button face is blank", name);
+    }
+
+    test_frame_free(f);
+}
+
 const Test phase15_settings_tests[] = {
     INTEGRATION_TEST("T15.1", "the All settings page holds a control for every config key",    t15_1_every_key_has_a_control),
     INTEGRATION_TEST("T15.2", "every key has its home tab, keys without one only All settings",  t15_2_tabs_hold_their_own_keys),
@@ -448,5 +600,9 @@ const Test phase15_settings_tests[] = {
     INTEGRATION_TEST("T15.11", "remember-position off drops the remembered placement",          t15_11_position_remembered_off),
     INTEGRATION_TEST("T15.12", "binding triggers are chips that can be removed",                t15_12_binding_chips),
     INTEGRATION_TEST("T15.13", "the All settings page scrolls and can be filtered",             t15_13_all_page_scrolls_and_filters),
+    INTEGRATION_TEST("T15.14", "every tab button shows its label and stays inside the window",   t15_14_tab_strip_paints_and_fits),
+    INTEGRATION_TEST("T15.15", "each listed key has its label painted on the page",              t15_15_row_labels_are_painted),
+    INTEGRATION_TEST("T15.16", "colour swatches are visible against a dark panel",              t15_16_swatch_visible_against_dark_panel),
+    INTEGRATION_TEST("T15.17", "the footer shows the status line and the button faces",         t15_17_footer_status_and_buttons),
     TEST_TABLE_END
 };

@@ -728,6 +728,78 @@ bool test_settings_row_rect(const SettingsWindow* s, const char* key, int* x, in
     return false;
 }
 
+bool test_settings_tab_rect(const SettingsWindow* s, int index, int* x, int* y, int* w, int* h)
+{
+    app_assert(s != NULL);
+    if (!x || !y || !w || !h || index < 0 || index >= SETTINGS_TAB_COUNT) return false;
+    RECT rc;
+    if (!GetWindowRect(s->_tab_btn[index], &rc)) return false;
+    POINT tl = { rc.left, rc.top };
+    if (!ScreenToClient(s->_hwnd, &tl)) return false;
+    *x = tl.x; *y = tl.y; *w = rc.right - rc.left; *h = rc.bottom - rc.top;
+    return true;
+}
+
+static int key_index_of(const char* key)
+{
+    const ConfigKey* found = config_find_key(key);
+    if (!found) return -1;
+    const ConfigKey* table = config_key_table(NULL);
+    for (int i = 0; i < config_key_count(); ++i)
+        if (found == &table[i]) return i;
+    return -1;
+}
+
+bool test_settings_label_rect(const SettingsWindow* s, const char* key,
+                              int* x, int* y, int* w, int* h)
+{
+    app_assert(s != NULL);
+    int ki = key_index_of(key);
+    if (ki < 0 || !x || !y || !w || !h) return false;
+
+    for (int r = 0; r < s->_row_count; ++r) {
+        const SettingsRow* row = &s->_rows[r];
+        if (row->type != ROW_CONTROL || row->key != ki) continue;
+        *x = s->_pad;
+        *y = row->cy;
+        *w = row->cx - s->_pad;
+        *h = row->h;
+        return true;
+    }
+    return false;
+}
+
+bool test_settings_swatch_rect(const SettingsWindow* s, const char* key,
+                               int* x, int* y, int* w, int* h)
+{
+    app_assert(s != NULL);
+    int ki = key_index_of(key);
+    if (ki < 0 || !x || !y || !w || !h) return false;
+
+    for (int r = 0; r < s->_row_count; ++r) {
+        const SettingsRow* row = &s->_rows[r];
+        if (row->type != ROW_CONTROL || row->key != ki) continue;
+        *x = row->sx; *y = row->sy; *w = row->sw; *h = row->sh;
+        return true;
+    }
+    return false;
+}
+
+bool test_settings_status_rect(const SettingsWindow* s, int* x, int* y, int* w, int* h)
+{
+    app_assert(s != NULL);
+    if (!x || !y || !w || !h) return false;
+
+    RECT client;
+    if (!GetClientRect(s->_hwnd, &client)) return false;
+    UINT dpi = GetDpiForWindow(s->_hwnd);
+    *x = s->_pad;
+    *y = (client.bottom - client.top) - s->_foot_h + dpi_scale(6, dpi);
+    *w = (client.right - client.left) - 4 * dpi_scale(SET_BTN_W, dpi) - s->_pad;
+    *h = dpi_scale(SET_WARN_H, dpi);
+    return true;
+}
+
 bool test_settings_swatch(const SettingsWindow* s, const char* key, int* r, int* g, int* b)
 {
     app_assert(s != NULL);

@@ -23,6 +23,11 @@ typedef struct Frame {
 /* Copy the viewport `render` currently composites in `win`. The caller frees
    it with test_frame_free(). NULL when there is no window or no buffer. */
 Frame* test_frame_capture(Window* win, Render* render);
+
+/* Copy whatever a plain window (its own painting plus its child controls) shows
+   in its client area. Same lifetime as above. NULL when the capture fails. */
+Frame* test_window_capture(HWND hwnd);
+
 void   test_frame_free(Frame* f);
 
 /* The BGRA channels at (x, y); false when the point is outside the frame. */

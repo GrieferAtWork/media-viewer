@@ -61,6 +61,76 @@ Frame* test_frame_capture(Window* win, Render* r)
     return f;
 }
 
+/* A plain window's client area: its own painting plus the child controls on
+   top of it. PrintWindow only has content once the window is on screen, so a
+   window the harness never shows is shown just for the capture. */
+Frame* test_window_capture(HWND hwnd)
+{
+    if (!hwnd) {
+        util_set_error("test_window_capture: no window");
+        return NULL;
+    }
+
+    RECT rc;
+    if (!GetClientRect(hwnd, &rc)) {
+        util_set_error("test_window_capture: no client area");
+        return NULL;
+    }
+    int w = rc.right - rc.left;
+    int h = rc.bottom - rc.top;
+    if (w <= 0 || h <= 0) {
+        util_set_error("test_window_capture: client area is %dx%d", w, h);
+        return NULL;
+    }
+
+    bool was_visible = IsWindowVisible(hwnd);
+    if (!was_visible) ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+
+    BITMAPINFO bmi;
+    memset(&bmi, 0, sizeof(bmi));
+    bmi.bmiHeader.biSize        = sizeof(BITMAPINFOHEADER);
+    bmi.bmiHeader.biWidth       = w;
+    bmi.bmiHeader.biHeight      = -h;          /* top-down */
+    bmi.bmiHeader.biPlanes      = 1;
+    bmi.bmiHeader.biBitCount    = 32;
+    bmi.bmiHeader.biCompression = BI_RGB;
+
+    void* bits = NULL;
+    HDC  dc    = CreateCompatibleDC(NULL);
+    if (!dc) { util_set_error("test_window_capture: no memory DC"); return NULL; }
+
+    HBITMAP bmp = CreateDIBSection(dc, &bmi, DIB_RGB_COLORS, &bits, NULL, 0);
+    if (!bmp || !bits) {
+        if (bmp) DeleteObject(bmp);
+        DeleteDC(dc);
+        util_set_error("test_window_capture: out of memory for a %dx%d capture", w, h);
+        return NULL;
+    }
+
+    HBITMAP old = SelectObject(dc, bmp);
+    bool ok = PrintWindow(hwnd, dc, PW_CLIENTONLY | PW_RENDERFULLCONTENT) != FALSE;
+    SelectObject(dc, old);
+
+    Frame* f = NULL;
+    if (ok) {
+        f = (Frame*)heap_alloc(sizeof(Frame));
+        if (f) {
+            f->w = w;
+            f->h = h;
+            f->bgra = (unsigned char*)heap_alloc((size_t)w * h * 4);
+            if (!f->bgra) { free(f); f = NULL; }
+            else memcpy(f->bgra, bits, (size_t)w * h * 4);
+        }
+    } else {
+        util_set_error("test_window_capture: PrintWindow failed (%s)", win_error_text(GetLastError()));
+    }
+
+    DeleteObject(bmp);
+    DeleteDC(dc);
+    if (!was_visible) ShowWindow(hwnd, SW_HIDE);
+    return f;
+}
+
 void test_frame_free(Frame* f)
 {
     if (!f) return;
