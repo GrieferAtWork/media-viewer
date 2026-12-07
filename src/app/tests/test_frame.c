@@ -64,6 +64,17 @@ Frame* test_frame_capture(Window* win, Render* r)
 /* A plain window's client area: its own painting plus the child controls on
    top of it. PrintWindow only has content once the window is on screen, so a
    window the harness never shows is shown just for the capture. */
+/* Paint everything the window and its controls have queued, so the capture sees
+   content rather than a client area whose WM_PAINT has not run yet. */
+static void force_paint(HWND hwnd)
+{
+    if (!hwnd) return;
+    for (HWND child = GetWindow(hwnd, GW_CHILD); child; child = GetWindow(child, GW_HWNDNEXT))
+        force_paint(child);
+    InvalidateRect(hwnd, NULL, TRUE);
+    UpdateWindow(hwnd);
+}
+
 Frame* test_window_capture(HWND hwnd)
 {
     if (!hwnd) {
@@ -85,6 +96,7 @@ Frame* test_window_capture(HWND hwnd)
 
     bool was_visible = IsWindowVisible(hwnd);
     if (!was_visible) ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+    force_paint(hwnd);
 
     BITMAPINFO bmi;
     memset(&bmi, 0, sizeof(bmi));

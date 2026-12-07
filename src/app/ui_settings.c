@@ -122,14 +122,24 @@ void settings_make_fonts(SettingsWindow* s)
 
     int mono = c->font_size < 8 ? 8 : c->font_size;
 
-    if (s->_tabs) SendMessageW(s->_tabs, WM_SETFONT, (WPARAM)s->_label_font, TRUE);
-
     s->_head_font   = make_font(dpi, c->ui_font_size + 1, c->ui_font_name, false);
     s->_label_font  = make_font(dpi, c->ui_font_size,     c->ui_font_name, false);
     s->_small_font  = make_font(dpi, c->ui_font_size - 2, c->ui_font_name, false);
     s->_mono_font   = make_font(dpi, mono,               c->font_name,    false);
     s->_italic_font = make_font(dpi, c->ui_font_size,    c->ui_font_name, true);
     s->_strip_w     = 0;   /* the tab labels re-measure with the new font */
+
+    /* The old handles are gone: every control has to be given the new one. */
+    if (s->_tabs) SendMessageW(s->_tabs, WM_SETFONT, (WPARAM)s->_label_font, TRUE);
+    for (int i = 0; i < config_key_count(); ++i) {
+        HWND h = s->_control[i];
+        if (!h) continue;
+        HFONT font = (config_key_table(NULL)[i].kind == CFG_ENUM) ? s->_label_font
+                                                                  : s->_mono_font;
+        SendMessageW(h, WM_SETFONT, (WPARAM)font, TRUE);
+    }
+    for (int i = 0; i < config_key_count() * MAX_BINDINGS_PER_COMMAND; ++i)
+        if (s->_chip[i]) SendMessageW(s->_chip[i], WM_SETFONT, (WPARAM)s->_label_font, TRUE);
 }
 
 void settings_make_brushes(SettingsWindow* s)

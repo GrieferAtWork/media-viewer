@@ -457,7 +457,8 @@ the snapshot taken when the dialog opened. Revert (↺) returns one key to the v
 when the dialog opened, reset (⊗) to its default; both are drawn per row on the "All
 settings" page. Apply, Save and Cancel are disabled while nothing is pending. Fonts follow
 `ui-font`/`ui-font-size`/`font-size`, the background `display-background`, the bands
-`bar-background`, the ink `text-color`; `WM_DPICHANGED` remakes the fonts and moves the
+`bar-background`, the ink `text-color`; remaking the fonts hands the new handles to the
+tab strip, every control and every chip. `WM_DPICHANGED` remakes the fonts and moves the
 window to the suggested rect. Self-tests reach the dialog through the `test_settings_*()`
 hooks in `ui_settings.h`.
 

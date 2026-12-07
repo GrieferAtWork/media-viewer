@@ -600,11 +600,8 @@ static void t15_35_checkbox_background_matches_panel(Window* win)
            "the checkbox background is %d,%d,%d, the panel is %d,%d,%d",
            pr, pg, pb, want_r, want_g, want_b);
 
-    /* Inside the box: empty when unchecked, ink when checked. The capture needs
-       the control's own paint to have run. */
+    /* Inside the box: empty when unchecked, ink when checked. */
     SendMessageW(box, BM_SETCHECK, BST_UNCHECKED, 0);
-    InvalidateRect(box, NULL, TRUE);
-    UpdateWindow(box);
     Frame* g = test_window_capture(settings_window_handle(s));
     if (g) {
         expect(test_frame_px(g, left + size / 2, top + size / 2, &pr, &pg, &pb, NULL),
@@ -615,8 +612,6 @@ static void t15_35_checkbox_background_matches_panel(Window* win)
         SendMessageW(box, BM_SETCHECK, BST_CHECKED, 0);
         test_frame_free(g);
 
-        InvalidateRect(box, NULL, TRUE);
-        UpdateWindow(box);
         g = test_window_capture(settings_window_handle(s));
         if (g) {
             expect(test_frame_px(g, left + size / 2, top + size / 2, &pr, &pg, &pb, NULL),
@@ -698,6 +693,50 @@ static void t15_36_a_dropdown_shows_and_picks_its_options(Window* win)
     }
 }
 
+/* -------------------------------------------------------------- T15.38 */
+
+/* Applying a font change remakes the dialog's fonts: the controls keep using
+    them instead of falling back to the system default. */
+static void t15_38_controls_keep_their_font_after_apply(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "all");
+    test_settings_set_text(s, "ui-font-size", "11");
+    expect(test_settings_set_text(s, "ui-font", "Arial"), "the font edit refused 'Arial'");
+    test_settings_click(s, "apply");
+
+    const Config* c = config();
+    expect(c->ui_font_size == 11, "Apply did not commit the font size");
+    expect(_stricmp(c->ui_font_name, "Arial") == 0, "Apply did not commit the font name");
+
+    int combos = 0, edits = 0;
+    for (int i = 0; i < test_settings_control_count(s); ++i) {
+        const char* name = test_settings_control_name(s, i);
+        HWND h = test_settings_control(s, name);
+        if (!h) continue;
+        const ConfigKey* key = config_find_key(name);
+        if (!key) continue;
+        HFONT used = (HFONT)SendMessageW(h, WM_GETFONT, 0, 0);
+        expect(used != NULL, "the control for '%s' has no font after Apply", name);
+
+        if (key->kind == CFG_ENUM) {
+            expect(used == s->_label_font, "the dropdown for '%s' uses the wrong font", name);
+            ++combos;
+        } else {
+            expect(used == s->_mono_font, "the edit for '%s' uses the wrong font", name);
+            ++edits;
+        }
+    }
+    expect(edits > 0 && combos > 0, "the font check saw nothing to check (%d combos, %d edits)",
+           combos, edits);
+
+    HWND strip = test_settings_tab_control(s);
+    expect((HFONT)SendMessageW(strip, WM_GETFONT, 0, 0) == s->_label_font,
+           "the tab strip keeps the old font after Apply");
+}
+
 const Test phase15_input_tests[] = {
     INTEGRATION_TEST("T15.19", "every key gets the widget its kind calls for",              t15_19_each_kind_uses_its_widget),
     INTEGRATION_TEST("T15.20", "clicking a checkbox stages its new value",                  t15_20_clicking_a_checkbox_stages_its_value),
@@ -713,5 +752,6 @@ const Test phase15_input_tests[] = {
     INTEGRATION_TEST("T15.30", "the filter box appears only on All settings",               t15_30_the_filter_box_only_shows_on_all_settings),
     INTEGRATION_TEST("T15.35", "a checkbox's background is the panel background",           t15_35_checkbox_background_matches_panel),
     INTEGRATION_TEST("T15.36", "a dropdown shows every option and picking one stages it",    t15_36_a_dropdown_shows_and_picks_its_options),
+    INTEGRATION_TEST("T15.38", "controls keep the dialog's fonts after Apply",               t15_38_controls_keep_their_font_after_apply),
     TEST_TABLE_END
 };
