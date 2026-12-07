@@ -340,7 +340,10 @@ whenever it is shown or inspected, so its entries match the media on screen.
 
 `ui_menu.c` builds the popup from the `menu-items` layout (`doc/config.md`): each item
 becomes one entry, in the order written, `-` a separator, `item:{...}` an `MF_POPUP`
-entry whose id is the sub-menu handle (nesting is unbounded). A command entry carries
+header whose id is the sub-menu handle (nesting is unbounded): clicking it opens
+the sub-menu and runs nothing. A header written as a command repeats that command
+as the first entry of its own sub-menu, where the id is `MENU_COMMAND_BASE +
+Command`. A command entry carries
 `ui_menu_label(cmd)` and `icon_id_for_command(cmd)`; a quoted label carries no command
 and clicking it does nothing. An entry is `MF_GRAYED` when the current state cannot run
 it: no view-order neighbour, already in (or not in) fullscreen, nothing on screen to pan
@@ -375,7 +378,7 @@ In self-test mode neither the popup nor the move happens: the question lands in
 `test_last_confirm_text()`, the paths in `test_trash_path(i)`, and
 `test_stubs_set_confirm_answer(bool)` decides the answer. The menu is still built, and
 `test_ui_menu_invoke(menu, index)` posts exactly the `WM_COMMAND` a real click would send —
-for a greyed entry, nothing.
+for a greyed entry or a header, nothing, and the call returns false.
 
 ## The About window
 

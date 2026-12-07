@@ -101,7 +101,7 @@ static void t7_11_menu_items(Window* win)
     expect(p7_menu_index_of(win, CMD_PLAY_PAUSE) < 0, "a still image offers Play / pause");
     expect(p7_menu_index_of(win, CMD_VOLUME_MUTE) < 0, "a still image offers mute");
     expect(p7_menu_index_of(win, CMD_EXIT_FULLSCREEN) < 0, "outside fullscreen offers Exit fullscreen");
-    expect(test_ui_menu_submenu_count(m, 3) == 7, "the zoom entry has %d sub-entries",
+    expect(test_ui_menu_submenu_count(m, 3) == 8, "the zoom entry has %d sub-entries",
            test_ui_menu_submenu_count(m, 3));
     expect(test_ui_menu_submenu_count(m, 4) == 4, "the Pan entry has %d sub-entries",
            test_ui_menu_submenu_count(m, 4));
@@ -121,16 +121,19 @@ static void t7_11_menu_items(Window* win)
     items = test_ui_menu_item_count(m);
     expect(items == top_n + 2, "a video with audio has %d top-level entries, expected %d",
            items, top_n + 2);
-    expect(test_ui_menu_submenu_count(m, 0) == 4, "the Play / pause entry has %d sub-entries",
+    expect(test_ui_menu_submenu_count(m, 0) == 5, "the Play / pause entry has %d sub-entries",
            test_ui_menu_submenu_count(m, 0));
-    expect(test_ui_menu_submenu_count(m, 1) == 2, "the mute entry has %d sub-entries",
+    expect(test_ui_menu_submenu_count(m, 1) == 3, "the mute entry has %d sub-entries",
            test_ui_menu_submenu_count(m, 1));
-    expect(test_ui_menu_item_command_at(m, 0, 0) == CMD_SEEK_BACK,
+    expect(test_ui_menu_item_command_at(m, 0, 0) == CMD_PLAY_PAUSE,
            "the first sub-entry of Play / pause is command %d",
            (int)test_ui_menu_item_command_at(m, 0, 0));
-    expect(test_ui_menu_item_command_at(m, 1, 1) == CMD_VOLUME_DOWN,
-           "the second sub-entry of mute is command %d",
-           (int)test_ui_menu_item_command_at(m, 1, 1));
+    expect(test_ui_menu_item_command_at(m, 0, 1) == CMD_SEEK_BACK,
+           "the second sub-entry of Play / pause is command %d",
+           (int)test_ui_menu_item_command_at(m, 0, 1));
+    expect(test_ui_menu_item_command_at(m, 1, 2) == CMD_VOLUME_DOWN,
+           "the last sub-entry of mute is command %d",
+           (int)test_ui_menu_item_command_at(m, 1, 2));
 
     /* Every command the layout lists is reachable, whatever its depth. */
     static const Command listed[] = {
@@ -313,8 +316,9 @@ static void t7_45_unusable_menu_entries_are_greyed(Window* win)
     long long zn = 0, zd = 0;
     transform_zoom_rational(media_view(render_media(window_render(win))), &zn, &zd);
 
-    int zoom_at = p7_menu_index_of(win, CMD_ZOOM_CYCLE);
-    expect(zoom_at >= 0, "the menu has no zoom entry for a text file");
+    int zoom_at = -1;
+    expect(test_ui_menu_header_of(window_menu(win), CMD_ZOOM_CYCLE, &zoom_at),
+           "the menu has no zoom entry for a text file");
     expect(!test_ui_menu_item_enabled(window_menu(win), zoom_at),
            "the zoom entry \"%s\" is enabled for a text file",
            test_ui_menu_item_text(window_menu(win), zoom_at));
@@ -655,8 +659,9 @@ static void t7_92_zoom_rule_entries_set_and_mark_the_rule(Window* win)
     static const ZoomMode modes[] = { ZOOM_AUTO_FIT, ZOOM_FIT, ZOOM_FILL, ZOOM_HUNDRED };
     const size_t n = countof(rules);
 
-    int zoom_at = p7_menu_index_of(win, CMD_ZOOM_CYCLE);
-    expect(zoom_at >= 0, "the menu has no zoom entry");
+    int zoom_at = -1;
+    expect(test_ui_menu_header_of(window_menu(win), CMD_ZOOM_CYCLE, &zoom_at),
+           "the menu has no zoom entry");
     expect(test_ui_menu_item_has_submenu(window_menu(win), zoom_at), "the zoom entry has no sub-menu");
 
     for (size_t i = 0; i < n; ++i) {
@@ -726,17 +731,27 @@ static void t7_94_menu_layout_config(Window* win)
     expect(p7_menu_index_of(win, CMD_NEXT) == 0, "Next is not first");
     expect(p7_menu_index_of(win, CMD_PREV) == 1, "Previous is not second");
 
-    /* A sub-menu nested inside another one. */
+    /* A sub-menu nested inside another one: the header's own command comes
+       first inside it, so it is the entry a click can run. */
     expect(config_set("menu-items", "prev:{next, settings:{close}}"), "a nested layout was rejected");
-    int prev_at = p7_menu_index_of(win, CMD_PREV);
-    expect(test_ui_menu_submenu_count(m, prev_at) == 2, "the sub-menu has %d entries",
+    int prev_at = -1;
+    expect(test_ui_menu_header_of(m, CMD_PREV, &prev_at), "the layout has no Previous header");
+    expect(test_ui_menu_item_has_submenu(m, prev_at), "the header has no sub-menu");
+    expect(test_ui_menu_submenu_count(m, prev_at) == 3, "the sub-menu has %d entries",
            test_ui_menu_submenu_count(m, prev_at));
-    expect(test_ui_menu_item_command_at(m, prev_at, 1) == CMD_SETTINGS,
+    expect(test_ui_menu_item_command_at(m, prev_at, 0) == CMD_PREV,
+           "the first sub-entry is command %d", (int)test_ui_menu_item_command_at(m, prev_at, 0));
+    expect(test_ui_menu_item_command_at(m, prev_at, 1) == CMD_NEXT,
            "the second sub-entry is command %d", (int)test_ui_menu_item_command_at(m, prev_at, 1));
-    expect(test_ui_menu_item_has_submenu_at(m, prev_at, 1), "the nested entry has no sub-menu");
-    expect(test_ui_menu_submenu_count(m, prev_at) == 2 &&
-           test_ui_menu_item_command_at(m, prev_at, 0) == CMD_NEXT,
-           "the first sub-entry is not Next");
+    expect(test_ui_menu_item_command_at(m, prev_at, 2) == CMD_SETTINGS,
+           "the third sub-entry is command %d", (int)test_ui_menu_item_command_at(m, prev_at, 2));
+    expect(test_ui_menu_item_has_submenu_at(m, prev_at, 2), "the nested entry has no sub-menu");
+    expect(test_ui_menu_submenu_count_at(m, prev_at, 2) == 2,
+           "the nested sub-menu has %d entries", test_ui_menu_submenu_count_at(m, prev_at, 2));
+    expect(test_ui_menu_submenu_count_at(m, prev_at, 2) == 2 &&
+           test_ui_menu_item_command_at(m, prev_at, 2) == CMD_SETTINGS,
+           "the nested sub-menu does not start with its own header command",
+           (int)test_ui_menu_item_command_at(m, prev_at, 2));
 
     /* A label-only entry with a glyph runs nothing when clicked. */
     expect(config_set("menu-items", "36.\"Pan\":{pan_left}, reload"), "a label entry was rejected");
@@ -746,9 +761,11 @@ static void t7_94_menu_layout_config(Window* win)
     expect(pan_at >= 0, "the layout has no label-only entry");
     expect(test_ui_menu_item_icon_at(m, -1, pan_at) == CMD_ICON_PAN,
            "the label entry has glyph %d", test_ui_menu_item_icon_at(m, -1, pan_at));
+    /* A header entry sends no command of its own: the system hands it the
+       sub-menu handle as its id, so clicking it only opens the sub-menu. */
     int pan_runs = test_input_command_exec_count(CMD_PAN_LEFT);
-    expect(test_ui_menu_invoke_at(m, -1, pan_at), "clicking the label entry failed");
-    expect(test_input_command_exec_count(CMD_PAN_LEFT) == pan_runs, "the label entry panned the media");
+    expect(!test_ui_menu_invoke_at(m, -1, pan_at), "the header entry was invoked as a command");
+    expect(test_input_command_exec_count(CMD_PAN_LEFT) == pan_runs, "the header entry panned the media");
 
     /* `?` hides an entry the state cannot carry; without it the entry stays greyed. */
     config_set("menu-items", "exit_fullscreen?, enter_fullscreen");
@@ -805,18 +822,26 @@ static char* menu_shortcut(Window* win, Command cmd)
     return test_ui_menu_item_shortcut_at(window_menu(win), parent, index);
 }
 
+/* The measured width of the entry at (parent, index). */
+static int menu_width_at(Window* win, int parent, int index)
+{
+    UIMenu* m = window_menu(win);
+    test_ui_menu_item_count(m);                    /* rebuild: the popup follows the layout */
+
+    MEASUREITEMSTRUCT mis;
+    memset(&mis, 0, sizeof(mis));
+    mis.CtlType = ODT_MENU;
+    mis.itemID  = (UINT)test_ui_menu_item_id(m, parent, index);
+    ui_menu_measure_item(m, &mis);
+    return (int)mis.itemWidth;
+}
+
 /* The measured width of the entry carrying `cmd`. */
 static int menu_width(Window* win, Command cmd)
 {
     int parent = 0, index = 0;
     if (!p7_menu_spot(win, cmd, &parent, &index)) return 0;
-
-    MEASUREITEMSTRUCT mis;
-    memset(&mis, 0, sizeof(mis));
-    mis.CtlType = ODT_MENU;
-    mis.itemID  = (UINT)test_ui_menu_item_id(window_menu(win), parent, index);
-    ui_menu_measure_item(window_menu(win), &mis);
-    return (int)mis.itemWidth;
+    return menu_width_at(win, parent, index);
 }
 
 static void t7_95_menu_entries_show_their_bindings(Window* win)
@@ -881,11 +906,11 @@ static void t7_95_menu_entries_show_their_bindings(Window* win)
     /* An entry that opens a sub-menu leaves room for the system's arrow, so the
        column moves left instead of running under it. */
     config_set("menu-items", "copy_filename");
-    int plain = menu_width(win, CMD_COPY_FILENAME);
+    int plain = menu_width_at(win, -1, 0);
     config_set("menu-items", "copy_filename:{next}");
-    int nested = menu_width(win, CMD_COPY_FILENAME);
+    int nested = menu_width_at(win, -1, 0);
     expect(nested == plain + (int)dpi_scale(MENU_ARROW_LOGICAL, window_dpi(win)),
-           "the sub-menu entry is %d px wide, the plain one %d px", nested, plain);
+           "the sub-menu header is %d px wide, the plain entry %d px", nested, plain);
 
     config_set("menu-items", test_config_default_text("menu-items"));
     config_set("bind-next", "right");
@@ -938,6 +963,57 @@ static void t7_96_menu_key_opens_the_menu(Window* win)
     test_close_scene(win, f);
 }
 
+/* -------------------------------------------------------------- T7.97 */
+
+/* An entry written with a sub-menu is a header: clicking it opens the sub-menu
+   and runs nothing, and the command it names is the first entry inside it. A
+   label-only header has no command to repeat. */
+static void t7_97_a_header_runs_its_command_as_the_first_sub_entry(Window* win)
+{
+    p7_bar_always();
+    Frame* f = test_scene(win, "media100x50.ppm", 600, 400);
+    ui_invalidate(window_render(win));
+
+    UIMenu* m = window_menu(win);
+    expect(config_set("menu-items", "zoom_cycle:{zoom_in, zoom_out}"), "the header layout was rejected");
+
+    int header = -1;
+    expect(test_ui_menu_header_of(m, CMD_ZOOM_CYCLE, &header), "the layout has no zoom header");
+    expect(test_ui_menu_submenu_count(m, header) == 3, "the header's sub-menu has %d entries",
+           test_ui_menu_submenu_count(m, header));
+    expect(test_ui_menu_item_command_at(m, header, 0) == CMD_ZOOM_CYCLE,
+           "the first sub-entry is command %d", (int)test_ui_menu_item_command_at(m, header, 0));
+    expect(strcmp(test_ui_menu_item_text_at(m, header, 0), "Zoom: fit / fill / 100%") == 0,
+           "the first sub-entry reads \"%s\"", test_ui_menu_item_text_at(m, header, 0));
+
+    /* The header's id is the sub-menu handle, so a click on it posts no command. */
+    UINT_PTR header_id = test_ui_menu_item_id(m, -1, header);
+    expect(header_id != (UINT_PTR)(MENU_COMMAND_BASE + CMD_ZOOM_CYCLE),
+           "the header entry carries the command id %u", (unsigned)header_id);
+    int before = test_input_command_exec_count(CMD_ZOOM_CYCLE);
+    expect(!test_ui_menu_invoke_at(m, -1, header), "the header entry was invoked as a command");
+    expect(test_input_command_exec_count(CMD_ZOOM_CYCLE) == before, "the header entry cycled the zoom");
+
+    /* The entry inside the sub-menu runs it. */
+    expect(test_ui_menu_invoke_at(m, header, 0), "the first sub-entry could not be invoked");
+    expect(test_input_command_exec_count(CMD_ZOOM_CYCLE) == before + 1,
+           "the first sub-entry did not dispatch its command");
+
+    /* A label-only header repeats nothing. */
+    expect(config_set("menu-items", "36.\"Pan\":{pan_left, pan_right}"), "the label header was rejected");
+    int pan = -1;
+    for (int i = 0; i < test_ui_menu_item_count(m); ++i)
+        if (test_ui_menu_item_has_submenu(m, i)) { pan = i; break; }
+    expect(pan >= 0, "the layout has no header");
+    expect(test_ui_menu_item_command(m, pan) == CMD_NONE, "the label header carries command %d",
+           (int)test_ui_menu_item_command(m, pan));
+    expect(test_ui_menu_submenu_count(m, pan) == 2, "the label header's sub-menu has %d entries",
+           test_ui_menu_submenu_count(m, pan));
+
+    config_set("menu-items", test_config_default_text("menu-items"));
+    test_close_scene(win, f);
+}
+
 /* ------------------------------------------------------ registration */
 
 const Test phase7_menu_tests[] = {
@@ -953,5 +1029,6 @@ const Test phase7_menu_tests[] = {
     INTEGRATION_TEST("T7.94", "the menu-items layout orders entries, nests sub-menus, and rejects bad text", t7_94_menu_layout_config),
     INTEGRATION_TEST("T7.95", "menu entries show their key bindings in a second column", t7_95_menu_entries_show_their_bindings),
     INTEGRATION_TEST("T7.96", "the keyboard menu key opens the context menu", t7_96_menu_key_opens_the_menu),
+    INTEGRATION_TEST("T7.97", "an entry with a sub-menu is a header; its command runs as the first entry inside", t7_97_a_header_runs_its_command_as_the_first_sub_entry),
     TEST_TABLE_END,
 };

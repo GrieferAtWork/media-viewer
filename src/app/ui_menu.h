@@ -15,9 +15,11 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 /* --------------------------------------------------------------------------
    ui_menu.c - the right-click menu, laid out by the `menu-items` config key.
    Command entries carry the id MENU_COMMAND_BASE + Command; a label-only entry
-   carries MENU_LABEL_ID_BASE + n and runs nothing. Sub-menus are MF_POPUP items
-   whose id is the submenu handle. In self-test mode the popup is not shown but
-   the menu is built and inspected. doc/rendering.md.
+   carries MENU_LABEL_ID_BASE + n and runs nothing. An entry that opens a
+   sub-menu is a header: MF_POPUP gives it the sub-menu handle as its id, so
+   clicking it only opens the sub-menu; a header written as a command repeats
+   that command as the first entry of its own sub-menu. In self-test mode the
+   popup is not shown but the menu is built and inspected. doc/rendering.md.
    -------------------------------------------------------------------------- */
 
 #define MENU_COMMAND_BASE    0x1000
@@ -72,6 +74,7 @@ void ui_menu_draw_item(UIMenu* menu, const DRAWITEMSTRUCT* dis);
    entry whose sub-menu is wanted, or -1 for the popup itself. */
 int         test_ui_menu_item_count(UIMenu* menu);                     /* top level */
 int         test_ui_menu_submenu_count(UIMenu* menu, int index);       /* -1: no sub-menu */
+int         test_ui_menu_submenu_count_at(UIMenu* menu, int parent, int index);
 bool        test_ui_menu_item_has_submenu(UIMenu* menu, int index);
 bool        test_ui_menu_item_has_submenu_at(UIMenu* menu, int parent, int index);
 const char* test_ui_menu_item_text(UIMenu* menu, int index);
@@ -104,10 +107,15 @@ bool test_ui_menu_item_glyph_at(UIMenu* menu, int parent, int index,
 bool test_ui_menu_invoke(UIMenu* menu, int index);
 bool test_ui_menu_invoke_at(UIMenu* menu, int parent, int index);
 
-/* Where the entry carrying `cmd` sits: *out_parent is -1 for the top level,
+/* Where the entry that runs `cmd` sits: *out_parent is -1 for the top level,
    otherwise the index of the top-level entry owning the sub-menu. false when
    the layout does not include it. */
 bool test_ui_menu_find(UIMenu* menu, Command cmd, int* out_parent, int* out_index);
+
+/* true when a top-level entry with a sub-menu carries `cmd`; *out_index is its
+   position in the top level. A header runs nothing: the command it names is the
+   first entry of its sub-menu. */
+bool test_ui_menu_header_of(UIMenu* menu, Command cmd, int* out_index);
 
 int test_ui_menu_show_count(UIMenu* menu); /* how many times it was opened */
 #endif // !WITHOUT_TESTS

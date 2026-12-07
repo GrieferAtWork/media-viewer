@@ -25,7 +25,9 @@
    Entries are MF_OWNERDRAW (glyph, name, and the key binding in a second
    column) with id MENU_COMMAND_BASE + Command for a command, and
    MENU_LABEL_ID_BASE + n for a label-only entry. Sub-menus are MF_POPUP items
-   that the system opens on hover. A UIMenu is an instance the caller supplies.
+   whose id is the sub-menu handle, opened on hover or click; a header written
+    as a command repeats that command as the first entry inside. A UIMenu is an
+    instance the caller supplies.
    Greying and coverage: doc/rendering.md.
    -------------------------------------------------------------------------- */
 
@@ -636,14 +638,7 @@ int test_ui_menu_item_count(UIMenu* m)
 
 int test_ui_menu_submenu_count(UIMenu* m, int index)
 {
-    app_assert(m != NULL);
-
-    HMENU top = menu_current(m);
-    MenuEntry* e = menu_node_at(m, top, index);
-    if (!e || !e->submenu) return -1;
-
-    int n = GetMenuItemCount(e->submenu);
-    return n < 0 ? 0 : n;
+    return test_ui_menu_submenu_count_at(m, -1, index);
 }
 
 static MenuEntry* menu_entry_at(UIMenu* m, int parent, int index)
@@ -654,6 +649,17 @@ static MenuEntry* menu_entry_at(UIMenu* m, int parent, int index)
                                  : NULL);
     if (!menu) return NULL;
     return menu_node_at(m, menu, index);
+}
+
+int test_ui_menu_submenu_count_at(UIMenu* m, int parent, int index)
+{
+    app_assert(m != NULL);
+
+    MenuEntry* e = menu_entry_at(m, parent, index);
+    if (!e || !e->submenu) return -1;
+
+    int n = GetMenuItemCount(e->submenu);
+    return n < 0 ? 0 : n;
 }
 
 Command test_ui_menu_item_command_at(UIMenu* m, int parent, int index)
@@ -787,6 +793,7 @@ bool test_ui_menu_invoke_at(UIMenu* m, int parent, int index)
 
     MenuEntry* e = menu_entry_at(m, parent, index);
     if (!e || e->spacer) return false;
+    if (e->submenu) return false;               /* a header: its id is the sub-menu handle */
     if (!menu_action_usable(m, e->cmd)) return false;
     if (e->cmd == CMD_NONE) return true;    /* a label-only entry: nothing runs */
 
@@ -802,8 +809,10 @@ bool test_ui_menu_invoke(UIMenu* m, int index)
     return test_ui_menu_invoke_at(m, -1, index);
 }
 
-/* Locate the entry that carries `cmd`: *out_parent is -1 for the top level.
-   false when the layout has no such entry. */
+/* Locate the entry that runs `cmd`: *out_parent is -1 for the top level,
+   otherwise the index of the header whose sub-menu holds it. A header carries
+   the command's label but runs nothing, so it is never the match. false when
+   the layout has no such entry. */
 bool test_ui_menu_find(UIMenu* m, Command cmd, int* out_parent, int* out_index)
 {
     app_assert(m != NULL);
@@ -813,7 +822,7 @@ bool test_ui_menu_find(UIMenu* m, Command cmd, int* out_parent, int* out_index)
 
     for (int i = 0; i < m->_node_count; ++i) {
         MenuEntry* e = m->_nodes[i];
-        if (e->cmd != cmd) continue;
+        if (e->cmd != cmd || e->submenu) continue;
         if (e->parent == m->_shortcut_menu) {
             if (out_parent) *out_parent = -1;
             if (out_index)  *out_index  = e->position;
@@ -828,6 +837,23 @@ bool test_ui_menu_find(UIMenu* m, Command cmd, int* out_parent, int* out_index)
             }
         }
         return false;   /* deeper than one level down */
+    }
+    return false;
+}
+
+/* The top-level header that owns the sub-menu of `cmd`, false when the layout
+   has no such header. *out_index is its position in the top level. */
+bool test_ui_menu_header_of(UIMenu* m, Command cmd, int* out_index)
+{
+    app_assert(m != NULL);
+    menu_current(m);
+
+    for (int i = 0; i < m->_node_count; ++i) {
+        MenuEntry* e = m->_nodes[i];
+        if (e->cmd == cmd && e->submenu && e->parent == m->_shortcut_menu) {
+            if (out_index) *out_index = e->position;
+            return true;
+        }
     }
     return false;
 }

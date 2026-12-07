@@ -171,7 +171,10 @@ items, in the order they appear (`src/app/menu_layout.c`). Each item is one of:
 A trailing `?` on a command makes the entry - and its whole sub-menu - disappear
 when the current state cannot carry it; without `?` an unusable entry stays,
 greyed. `item:{sub-items}` nests a sub-menu, opened on hover; nesting is
-unbounded. Names are the enum identifiers without `CMD_`, case-insensitive
+unbounded. An entry with a sub-menu is a header: clicking it opens the sub-menu
+and runs nothing. When the header is a command, that command is repeated as the
+first entry of its sub-menu, where it is clickable; a label-only header has no
+command to repeat. Names are the enum identifiers without `CMD_`, case-insensitive
 (`prev`, `zoom_fit`, `close`); `close_app` is an alias of `close`. Every
 `CMD_*` has a name and a label, so any command can be listed. An unparseable
 value is rejected and the previous layout is kept, with a warning.
