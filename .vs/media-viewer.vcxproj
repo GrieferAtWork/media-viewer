@@ -89,6 +89,9 @@
       <AdditionalIncludeDirectories>$(FFmpegInclude);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <GenerateDebugInformation>true</GenerateDebugInformation>
+      <!-- /Zi, not /ZI: EditAndContinue makes the linker emit /EDITANDCONTINUE,
+         which it then discards because linking is not incremental (LNK4075). -->
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
       <PDBName>$(IntDir)$(TargetName).pdb</PDBName>
     </ClCompile>
     <Link>
