@@ -100,6 +100,20 @@ typedef struct Config {
     char* font_name;                  /* [0..1] [owned] heap string         */
     char* ui_font_name;               /* [0..1] [owned] heap string         */
 
+    /* Text pane (Scintilla): margins and sizes are pane pixels, taken as
+       given - Scintilla does its own DPI handling. */
+    unsigned char text_selection[3];  /* selection highlight               */
+    unsigned char text_line_bg[3];    /* caret-line highlight              */
+    unsigned char text_number_fg[3];  /* line-number text                  */
+    unsigned char text_number_bg[3];  /* line-number margin                */
+    unsigned char text_ws_fg[3];      /* visible-whitespace glyph          */
+    int caret_alpha;                  /* caret opacity 0..255              */
+    int caret_blink_ms;               /* caret blink period: 0 = steady    */
+    int caret_width;                  /* caret thickness in px             */
+    int tab_width;                    /* columns per tab                   */
+    int number_pad;                   /* gap between the number column and the text */
+    int whitespace_size;              /* dot size for visible whitespace    */
+
     bool fullscreen_hides_bar;
     BarVisibility bar_visibility;     /* never / video+animation / always   */
     TimeLabelMode time_label_mode;    /* the seek bar's label: elapsed or remaining */

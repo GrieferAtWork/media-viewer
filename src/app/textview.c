@@ -15,8 +15,8 @@
 /* --------------------------------------------------------------------------
    A text pane is one Scintilla child window plus a caller-supplied TextView. All
    Scintilla access goes through the object's direct function, so nothing travels
-   through the message queue. Appearance comes from config(), except the values in
-   apply_style(); the number margin follows the widest line number. doc/textview.md.
+   through the message queue. Appearance comes from config(); the number margin
+   follows the widest line number. doc/textview.md.
    -------------------------------------------------------------------------- */
 
 /* The only shared state: how many panes are alive. Scintilla's window classes
@@ -72,7 +72,7 @@ static void apply_style(const TextView* tv)
     sci(tv, SCI_SETCODEPAGE, SC_CP_UTF8, 0);
     sci(tv, SCI_SETREADONLY, 0, 0);
     sci(tv, SCI_SETEOLMODE, SC_EOL_LF, 0);
-    sci(tv, SCI_SETTABWIDTH, 4, 0);
+    sci(tv, SCI_SETTABWIDTH, c->tab_width, 0);
     sci(tv, SCI_SETWRAPMODE, SC_WRAP_WORD, 0);
 
     /* Configure regular text (style 0) */
@@ -84,15 +84,17 @@ static void apply_style(const TextView* tv)
     sci(tv, SCI_STYLECLEARALL, 0, 0); // Copy "STYLE_DEFAULT" into everything else
 
     /* Selection colour */
-    sci(tv, SCI_SETSELBACK, 1, SC_RGB(102, 153, 204));
+    sci(tv, SCI_SETSELBACK, 1, SC_RGB(c->text_selection[0], c->text_selection[1], c->text_selection[2]));
 
     /* Current line highlight, solid caret */
     sci(tv, SCI_SETCARETLINEVISIBLE, 1, 0);
     sci(tv, SCI_SETCARETSTYLE, CARETSTYLE_LINE, 0);
-    sci(tv, SCI_SETELEMENTCOLOUR, SC_ELEMENT_CARET_LINE_BACK, SC_RGB(51, 51, 51));
-    sci(tv, SCI_SETELEMENTCOLOUR, SC_ELEMENT_CARET, fg | (200 << 24));
-    sci(tv, SCI_SETCARETPERIOD, 500, 0);
-    sci(tv, SCI_SETCARETWIDTH, 1, 0);
+    sci(tv, SCI_SETELEMENTCOLOUR, SC_ELEMENT_CARET_LINE_BACK,
+        SC_RGB(c->text_line_bg[0], c->text_line_bg[1], c->text_line_bg[2]));
+    sci(tv, SCI_SETELEMENTCOLOUR, SC_ELEMENT_CARET,
+        fg | (int)((unsigned)c->caret_alpha << 24));
+    sci(tv, SCI_SETCARETPERIOD, c->caret_blink_ms, 0);
+    sci(tv, SCI_SETCARETWIDTH, c->caret_width, 0);
 
     /* No padding margins. NOTE: Despite name, this has nothing to do with `SCI_SETMARGINS` */
     sci(tv, SCI_SETMARGINLEFT, 0, 0);
@@ -101,15 +103,15 @@ static void apply_style(const TextView* tv)
     /* Line-number margin on the left */
     sci(tv, SCI_SETMARGINS, 2, 0); /* 2 margins: lno-column, pad-column */
     sci(tv, SCI_SETMARGINTYPEN, 0, SC_MARGIN_NUMBER);
-    sci(tv, SCI_STYLESETFORE, STYLE_LINENUMBER, SC_RGB(192, 192, 192));
-    sci(tv, SCI_STYLESETBACK, STYLE_LINENUMBER, SC_RGB(51, 51, 51));
-    sci(tv, SCI_SETMARGINWIDTHN, 1, 10); /* Width of pad-column */
+    sci(tv, SCI_STYLESETFORE, STYLE_LINENUMBER, SC_RGB(c->text_number_fg[0], c->text_number_fg[1], c->text_number_fg[2]));
+    sci(tv, SCI_STYLESETBACK, STYLE_LINENUMBER, SC_RGB(c->text_number_bg[0], c->text_number_bg[1], c->text_number_bg[2]));
+    sci(tv, SCI_SETMARGINWIDTHN, 1, c->number_pad); /* Width of pad-column */
 
     /* Make whitespace visible */
-    sci(tv, SCI_SETELEMENTCOLOUR, SC_ELEMENT_WHITE_SPACE, SC_RGB(255, 128, 128));
+    sci(tv, SCI_SETELEMENTCOLOUR, SC_ELEMENT_WHITE_SPACE, SC_RGB(c->text_ws_fg[0], c->text_ws_fg[1], c->text_ws_fg[2]));
     sci(tv, SCI_SETVIEWWS, SCWS_VISIBLEALWAYS, 0);
     sci(tv, SCI_SETTABDRAWMODE, SCTD_LONGARROW, 0);
-    sci(tv, SCI_SETWHITESPACESIZE, 1, 0);
+    sci(tv, SCI_SETWHITESPACESIZE, c->whitespace_size, 0);
 }
 
 static void set_number_margin(const TextView* tv)
@@ -118,7 +120,7 @@ static void set_number_margin(const TextView* tv)
     char* buf = heap_format("%d", lines);
     int width = buf ? (int)sci(tv, SCI_TEXTWIDTH, STYLE_LINENUMBER, (sptr_t)(intptr_t)buf) : 16;
     free(buf);
-    width += 10; /* Extra left-padding to match second margin */
+    width += config()->number_pad; /* Extra left-padding to match the pad column */
     sci(tv, SCI_SETMARGINWIDTHN, 0, width);
 }
 

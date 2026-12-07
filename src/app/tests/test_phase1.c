@@ -85,6 +85,18 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"font",                  "Consolas"},
     {"ui-font",               "Segoe UI"},
 
+    {"text-selection-color",  "#6699cc"},
+    {"text-line-highlight",   "#333333"},
+    {"text-number-color",     "#c0c0c0"},
+    {"text-number-background","#333333"},
+    {"text-whitespace-color", "#ff8080"},
+    {"text-caret-alpha",      "200"},
+    {"text-caret-blink-ms",   "500"},
+    {"text-caret-width",      "1"},
+    {"text-tab-width",        "4"},
+    {"text-number-pad",       "10"},
+    {"text-whitespace-size",  "1"},
+
     {"fullscreen-hides-bar",  "true"},
     {"control-bar-visibility","video+animation"},
     {"time-label-mode",       "current"},

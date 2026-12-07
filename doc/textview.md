@@ -72,9 +72,11 @@ and `media_apply_stage`/`loader_clear_stage` own and free it.
 `apply_style(tv)` is the only place a pane's appearance is set, and it runs before
 every document insert.
 
-| driven by config | font (`font_name`, fallback "Consolas"), size (`font_size`, points - Scintilla scales it for DPI itself), text and pane colours (`text_fg`, `display_bg`) |
+| driven by config | font (`font_name`, fallback "Consolas"), size (`font_size`, points - Scintilla scales it for DPI itself), text and pane colours (`text_fg`, `display_bg`), selection (`text-selection-color`), caret line (`text-line-highlight`), caret (`text-caret-alpha`, `-blink-ms`, `-width`), tab width (`text-tab-width`), the line-number style (`text-number-color`, `text-number-background`, `text-number-pad`) and the whitespace glyph (`text-whitespace-color`, `text-whitespace-size`) |
 |---|---|
-| literals in `apply_style()` | selection, caret-line, line-number and whitespace colours, caret blink and width, tab width, visible whitespace, tab drawing, the pad margin |
+| literals in `apply_style()` | read-only document, `SC_EOL_LF`, word wrap, `SCWS_VISIBLEALWAYS`, `SCTD_LONGARROW`, the zero edge margins |
+
+Margin and caret sizes are pane pixels: Scintilla uses them as given.
 
 The base font, size and colours go to `STYLE_DEFAULT` and `SCI_STYLECLEARALL`
 copies them into every other style; the line-number style is set after that.
@@ -82,7 +84,7 @@ Nothing else in the app reads these values - the pane's look is entirely this
 function.
 
 The pane's own behaviour: read-only document, `SC_EOL_LF`, word wrap, two margins
-(`0`: the number column, sized from the line count; `1`: a 10 px pad).
+(`0`: the number column, sized from the line count plus `text-number-pad`; `1`: the pad column itself).
 
 ## Where the caret and the selection are
 

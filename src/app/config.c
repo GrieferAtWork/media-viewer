@@ -71,6 +71,19 @@ static const KeyDef g_keys[] = {
     {"font",                  K_STRING, "Consolas", OFF(font_name),       0,   0,     false, false, {NULL}, 0},
     {"ui-font",               K_STRING, "Segoe UI", OFF(ui_font_name),    0,   0,     false, false, {NULL}, 0},
 
+    /* Text pane (Scintilla): sizes are pane pixels, taken as given. */
+    {"text-selection-color",  K_COLOUR, "#6699cc", OFF(text_selection),   0,   0,     false, false, {NULL}, 0},
+    {"text-line-highlight",   K_COLOUR, "#333333", OFF(text_line_bg),     0,   0,     false, false, {NULL}, 0},
+    {"text-number-color",     K_COLOUR, "#c0c0c0", OFF(text_number_fg),   0,   0,     false, false, {NULL}, 0},
+    {"text-number-background",K_COLOUR, "#333333", OFF(text_number_bg),   0,   0,     false, false, {NULL}, 0},
+    {"text-whitespace-color", K_COLOUR, "#ff8080", OFF(text_ws_fg),       0,   0,     false, false, {NULL}, 0},
+    {"text-caret-alpha",      K_INT,    "200",     OFF(caret_alpha),      0,   255,   true, true,  {NULL}, 0},
+    {"text-caret-blink-ms",   K_INT,    "500",     OFF(caret_blink_ms),   0,   10000, true, true,  {NULL}, 0},
+    {"text-caret-width",      K_INT,    "1",       OFF(caret_width),      1,   10,    true, true,  {NULL}, 0},
+    {"text-tab-width",        K_INT,    "4",       OFF(tab_width),        1,   1024,  true, true,  {NULL}, 0},
+    {"text-number-pad",       K_INT,    "10",      OFF(number_pad),       0,   10000, true, true,  {NULL}, 0},
+    {"text-whitespace-size",  K_INT,    "1",       OFF(whitespace_size),  0,   10,    true, true,  {NULL}, 0},
+
     {"fullscreen-hides-bar",  K_BOOL,   "true",    OFF(fullscreen_hides_bar), 0, 0, false, false, {NULL}, 0},
     {"control-bar-visibility",K_ENUM,   "video+animation", OFF(bar_visibility), 0, 2, true, false,
         {"never", "video+animation", "always"}, 3},

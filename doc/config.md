@@ -3,10 +3,8 @@
 One key table is the source of truth: default, kind, storage in `Config`, valid
 range. Parsing, UI setters and serialisation share one validate-and-store path.
 
-Colours, sizes and fonts reach the UI through `config()`. Appearance values with
-no key are literals in the module that uses them (e.g. the text pane's selection,
-caret and line-number colours — `doc/textview.md`). A setter takes effect on the
-next `ui_invalidate()`; the window is not recreated.
+Colours, sizes and fonts reach the UI through `config()`. A setter takes effect on
+the next `ui_invalidate()`; the window is not recreated.
 
 ## Locking
 
@@ -77,6 +75,16 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `volume-slider-max-width` | 150 | 1..100000 | reject |
 | `font-size` / `ui-font-size` | 14 / 14 | 1..10000 | reject |
 | `font` / `ui-font` | `Consolas` / `Segoe UI` | string | — |
+| `text-selection-color` | `#6699cc` | colour | reject |
+| `text-line-highlight` | `#333333` | colour | reject |
+| `text-number-color` / `text-number-background` | `#c0c0c0` / `#333333` | colour | reject |
+| `text-whitespace-color` | `#ff8080` | colour | reject |
+| `text-caret-alpha` | 200 | 0..255 | clamp |
+| `text-caret-blink-ms` | 500 | 0..10000 (0 = steady) | clamp |
+| `text-caret-width` | 1 | 1..10 | clamp |
+| `text-tab-width` | 4 | 1..1024 | clamp |
+| `text-number-pad` | 10 | 0..10000 | clamp |
+| `text-whitespace-size` | 1 | 0..10 | clamp |
 | `fullscreen-hides-bar` | true | bool | reject |
 | `control-bar-visibility` | `video+animation` | never, video+animation, always | reject |
 | `time-label-mode` | `current` | current, remaining | reject |
@@ -118,6 +126,8 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `bind-*` (34 keys) | see "Bindings" | trigger lists | reject |
 
 Sizes are logical (96 dpi) pixels; `dpi_scale()` converts them at use time.
+The text pane's number pad and caret width are the exception: Scintilla takes
+them as pane pixels (`doc/textview.md`).
 Touchpad scales are the exception: they are DPI-adjusted screen pixels that a full
 side-to-side pad sweep pans (`touchpad_motion.c` multiplies by `dpi / 96`).
 
