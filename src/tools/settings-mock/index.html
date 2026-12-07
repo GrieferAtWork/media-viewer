@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>media-viewer - Settings (mock)</title>
+<!--
+  Settings dialog mock for src/app/ui_settings.c.
+
+  One table (SETTINGS) mirrors `KeyDef g_keys[]` in src/app/config.c: key, kind,
+  default, range. Adding a setting = adding a row; adding a tab = adding an id to
+  TABS. A row with `tab:null` shows up only on "All settings".
+
+  Native mapping (plain Win32/GDI, nothing exotic):
+    tab strip        = Tab control
+    checkbox         = BS_AUTOCHECKBOX
+    dropdown         = ComboBox (CBS_DROPDOWNLIST)
+    number field     = Edit (ES_NUMBER) + min/max validation
+    color field      = Edit (#rrggbb) + swatch rectangle
+    string field     = Edit, multiline for the long lists
+    binding editor   = one row of buttons: each trigger is a square button (X +
+                       name) that removes itself; the add button is a plain "+" and
+                       opens a popup that chooses the key/modifiers or mouse gesture
+                       (not modelled)
+    menu editor      = ListBox of items, indented by nesting depth; each line starts
+                       with a grab handle (drag to reorder / nest / unnest), then the
+                       remove and "+ child" buttons, then the item controls
+    layout           = every section is a single column of rows
+    all-settings     = rows sorted by key; an Edit in the header row filters the list
+                       by technical name; "Revert" restores the value the dialog
+                       opened with (disabled when unchanged since then), "Reset to
+                       default" restores the built-in default. Here both come from
+                       the same table, so they do the same thing.
+    footer           = three Buttons + status line
+    action buttons   = drawn as icons; the mock uses the unicode glyph
+                       (U+2295 add, U+00D7 remove, U+21BA revert, U+2299 default,
+                       U+2291 grab handle) in place of the glyph the app draws
+  Changed names are drawn with the italic font handle.
+-->
+<style>
+  /* Layout only: no colors are prescribed, the real dialog brings its own.
+     Every rule below maps to one GDI drawing decision. */
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;font-size:14px}
+  .window{max-width:960px;margin:24px auto}            /* the dialog window */
+  .tabs{display:flex;flex-wrap:wrap;gap:2px;padding:8px 12px 0}   /* Tab control */
+  .tabs button{padding:6px 12px;font:inherit;cursor:pointer}
+  main{padding:14px}                                   /* active tab's panel */
+  section{margin:0 0 12px}                             /* one section box per group */
+  section>header{padding:8px 10px;font-size:14px;font-weight:700}  /* bold section title */
+  .sub{margin:6px 10px 2px;font-size:12px;text-transform:uppercase;letter-spacing:.06em}  /* sub-heading */
+  .rows{display:grid;grid-template-columns:1fr;gap:8px;padding:8px 10px}  /* single column: one row per setting, matches a GDI list of controls */
+  .row{display:grid;grid-template-columns:190px 1fr;align-items:center;gap:8px}  /* label | control, vertically aligned */
+  .changed .lbl{font-style:italic}                     /* changed setting = italic label */
+  .ctrl{display:flex;gap:6px;align-items:center;flex-wrap:wrap}  /* control + its preview on one line */
+  input[type=number]{width:110px}                      /* ES_NUMBER edit */
+  input[type=text]{min-width:140px}                    /* plain Edit */
+  textarea{width:100%;min-height:80px;font-family:Consolas,monospace;font-size:12px}  /* multiline Edit for the long lists */
+  .swatch{width:20px;height:20px}                      /* filled rectangle next to a color Edit */
+  .err{font-size:11px}                                 /* inline validation message */
+  button.ghost{padding:3px 8px;font:inherit;cursor:pointer}  /* icon-only action button */
+  table.all{width:100%;border-collapse:collapse}       /* All settings = 2-column table */
+  table.all th,table.all td{padding:6px 8px;text-align:left}
+  table.all .tech{font-family:Consolas,monospace;font-size:12px;width:34%}  /* technical name */
+  table.all tr.changed .tech{font-style:italic}        /* changed since opened = italic */
+  table.all th.headvalue{display:flex;justify-content:space-between;align-items:center;gap:8px}  /* header text left, filter Edit right, same height as the header */
+  table.all input[type=search]{width:220px}
+  table.all .value{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center}  /* control, then the two icon buttons right-aligned */
+  button.ghost:disabled{opacity:.45;cursor:default}    /* disabled = action not applicable */
+  table.all input[type=number]{width:130px}
+  table.all input[type=text]{width:170px}
+  table.all textarea{width:100%}
+  footer{display:flex;align-items:center;gap:10px;padding:10px 14px}  /* status line + Save/Cancel/Apply */
+  footer .status{font-size:12px;flex:1}
+  footer button{padding:7px 14px;font:inherit;cursor:pointer}
+  footer button:disabled{opacity:.45;cursor:default}   /* Apply/Save/Cancel stay dead until something changed */
+  .warn{margin:0 14px;font-size:12px;font-family:Consolas,monospace}  /* rejected/clamped values */
+  .triggers{display:flex;gap:6px;flex-wrap:wrap;align-items:center}   /* one line: triggers, then the add button */
+  .trigger{display:flex;align-items:center;gap:6px;padding:3px 8px;font:inherit;cursor:pointer}  /* the trigger IS the remove button */
+  .trigger .x{font-weight:700}
+  .handle{width:18px;height:18px;cursor:grab;font:inherit;padding:0}   /* drag this to move the menu entry */
+  .menuitem{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0}  /* one menu entry per line, actions first */
+  .menuitem.d0{padding-left:0}                         /* depth 0 = top level */
+  .menuitem.d1{padding-left:28px}                      /* depth N = nested N levels */
+  .menuitem.d2{padding-left:56px}
+  .menuitem.d3{padding-left:84px}
+</style>
+</head>
+<body>
+<div class="window">
+  <nav class="tabs" id="tabs"></nav>          <!-- Tab control -->
+  <div class="warn" id="warnings"></div>      <!-- rejected / clamped values -->
+  <main id="panels"></main>                   <!-- one panel per tab -->
+  <footer>
+    <span class="status" id="status">no changes</span>
+    <button id="btn-save" disabled>Save</button>      <!-- write the .ini -->
+    <button id="btn-cancel" disabled>Cancel</button>  <!-- discard pending edits -->
+    <button class="apply" id="btn-apply" disabled>Apply</button>  <!-- commit, no write -->
+  </footer>
+</div>
+
+<script>
+/* --------------------------------------------------------------- key table */
+/* Built-in defaults, copied from config.c, used by "Reset to default layout" and
+   as the values the dialog opens with. */
+const MENU_DEFAULT =
+  'play_pause?:{seek_back, seek_forward, prev_frame, next_frame}, volume_mute?:{volume_up, volume_down}, ' +
+  'prev, next, enter_fullscreen?, exit_fullscreen?, ' +
+  'zoom_cycle:{zoom_in, zoom_out, -, zoom_auto, zoom_fit, zoom_fill, zoom_hundred}, ' +
+  '36."Pan":{pan_left, pan_right, pan_up, pan_down}, -, show_in_explorer, open_externally, copy_filename, copy_reference, ' +
+  '-, reload, rename, move_to_trash, -, settings, close';
+
+/* Extensions the media view-order filter accepts by default. */
+const VIEW_ORDER_DEFAULT =
+  '*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.ico;*.txt;*.md;*.mp4;*.mov;*.m4v;' +
+  '*.3gp;*.3g2;*.mkv;*.mk3d;*.webm;*.avi;*.flv;*.asf;*.wmv;*.mpg;*.mpeg;*.m2v;*.vob;*.ts;*.mts;*.m2ts;*.ogv;*.webp';
+
+/* One row per .ini key.
+   key    = the name written to the .ini
+   label  = what the user sees on the tab
+   kind   = bool|enum|int|float|color|string|layout|binding -> which control is drawn
+   def    = value the dialog opens with, and what "Reset to default" restores
+   min/max/clamp = validation; clamp means out-of-range is fixed and warned, not rejected
+   tab    = which tab shows it; null = only on "All settings"
+   section/sub = headings inside that tab */
+const SETTINGS = [
+  {key:'display-background',   label:'Display background',        kind:'color', def:'#000000',            tab:'general',    section:'Surfaces'},
+  {key:'bar-background',       label:'Control-bar background',    kind:'color', def:'#333333',            tab:'general',    section:'Surfaces'},
+  {key:'text-color',           label:'Status / error text',       kind:'color', def:'#ffffff',            tab:'general',    section:'Surfaces'},
+  {key:'media-background-mode',label:'Media background mode',     kind:'enum',   def:'checkerboard', enums:['checkerboard','solid'], tab:'general', section:'Surfaces'},
+  {key:'media-background',     label:'Media background',          kind:'color', def:'display-background', tab:'general',   section:'Surfaces'},
+  {key:'checker-tile',         label:'Checker tile size',         kind:'int',    def:'16',  min:1, max:10000, clamp:true,   tab:'general',    section:'Surfaces'},
+
+  {key:'window-width',         label:'Saved window width',        kind:'int',    def:'800', min:1, max:100000,             tab:null,         section:'Window'},
+  {key:'window-height',        label:'Saved window height',       kind:'int',    def:'600', min:1, max:100000,            tab:null,         section:'Window'},
+  {key:'remember-position',    label:'Remember window position and size', kind:'bool', def:'true',        tab:'general',    section:'Window'},
+  {key:'autoplay',             label:'Autoplay on open',          kind:'bool',   def:'true',                            tab:'general',    section:'Behaviour'},
+  {key:'watch-changes',        label:'Watch the current file for changes', kind:'bool', def:'true',      tab:'general',    section:'Behaviour'},
+  {key:'reopen-after-restart', label:'Restart after reboot',      kind:'bool',   def:'true',                            tab:'general',    section:'Behaviour'},
+  {key:'remember-video-position', label:'Remember where a video stopped', kind:'bool', def:'true',       tab:'general',    section:'Behaviour'},
+  {key:'remember-text-position',  label:'Remember the caret line of a text file', kind:'bool', def:'true', tab:'general', section:'Behaviour'},
+
+  {key:'fullscreen-hides-bar', label:'Hide the control bar in fullscreen', kind:'bool', def:'true',      tab:'general',    section:'Control bar'},
+  {key:'control-bar-visibility',label:'Control bar visibility',   kind:'enum',   def:'video+animation', enums:['never','video+animation','always'], tab:'general', section:'Control bar'},
+  {key:'time-label-mode',      label:'Seek-bar label shows',      kind:'enum',   def:'current', enums:['current','remaining'], tab:'general', section:'Control bar'},
+
+  {key:'text-selection-color',  label:'Selection highlight',      kind:'color', def:'#6699cc',                        tab:'colors',    section:'Text pane', sub:'Highlights'},
+  {key:'text-line-highlight',   label:'Caret-line highlight',     kind:'color', def:'#333333',                        tab:'colors',    section:'Text pane', sub:'Highlights'},
+  {key:'text-number-color',     label:'Line-number text',         kind:'color', def:'#c0c0c0',                        tab:'colors',    section:'Text pane', sub:'Numbers'},
+  {key:'text-number-background',label:'Line-number margin',      kind:'color', def:'#333333',                        tab:'colors',    section:'Text pane', sub:'Numbers'},
+  {key:'text-whitespace-color', label:'Visible-whitespace glyph', kind:'color', def:'#ff8080',                        tab:'colors',    section:'Text pane', sub:'Whitespace'},
+
+  {key:'bar-height',           label:'Control-bar height',        kind:'int',    def:'40',  min:1, max:100000,          tab:'layout',     section:'Bar'},
+  {key:'bar-pad',              label:'Bar padding',               kind:'int',    def:'8',   min:0, max:10000, clamp:true,tab:'layout',    section:'Bar'},
+  {key:'button-width',         label:'Button width',              kind:'int',    def:'36',  min:1, max:100000,          tab:'layout',     section:'Bar'},
+  {key:'button-height',        label:'Button height',             kind:'int',    def:'24',  min:1, max:100000,          tab:'layout',     section:'Bar'},
+  {key:'volume-slider-max-width',label:'Volume slider maximum width',kind:'int', def:'150', min:1, max:100000,         tab:'layout',     section:'Bar'},
+  {key:'font',                 label:'Text-view font',            kind:'string', def:'Consolas',                      tab:'layout',     section:'Fonts'},
+  {key:'font-size',            label:'Text-view font size',       kind:'int',    def:'14',  min:1, max:10000,          tab:'layout',     section:'Fonts'},
+  {key:'ui-font',              label:'Menu / dialog font',        kind:'string', def:'Segoe UI',                      tab:'layout',     section:'Fonts'},
+  {key:'ui-font-size',         label:'Menu / dialog font size',   kind:'int',    def:'14',  min:1, max:10000,          tab:'layout',     section:'Fonts'},
+
+  {key:'text-caret-alpha',      label:'Caret opacity',            kind:'int',    def:'200', min:0, max:255, clamp:true,  tab:'text',     section:'Text pane', sub:'Caret'},
+  {key:'text-caret-blink-ms',   label:'Caret blink period',       kind:'int',    def:'500', min:0, max:10000, clamp:true, tab:'text',    section:'Text pane', sub:'Caret'},
+  {key:'text-caret-width',      label:'Caret thickness',          kind:'int',    def:'1',   min:1, max:10, clamp:true,    tab:'text',    section:'Text pane', sub:'Caret'},
+  {key:'text-tab-width',        label:'Tab width',                kind:'int',    def:'4',   min:1, max:1024, clamp:true,  tab:'text',    section:'Text pane', sub:'Margins'},
+  {key:'text-number-pad',       label:'Number-column gap',        kind:'int',    def:'10',  min:0, max:10000, clamp:true, tab:'text',    section:'Text pane', sub:'Margins'},
+  {key:'text-whitespace-size',  label:'Visible-whitespace dot size',kind:'int',  def:'1',   min:0, max:10, clamp:true,   tab:'text',    section:'Text pane', sub:'Margins'},
+
+  {key:'default-zoom-image',     label:'Starting zoom for still images', kind:'enum', def:'auto-fit', enums:['fit','fill','100','auto-fit'], tab:'zoom', section:'Zoom', sub:'Defaults'},
+  {key:'default-zoom-animation', label:'Starting zoom for animations',   kind:'enum', def:'auto-fit', enums:['fit','fill','100','auto-fit'], tab:'zoom', section:'Zoom', sub:'Defaults'},
+  {key:'default-zoom-video',     label:'Starting zoom for videos',       kind:'enum', def:'fit',      enums:['fit','fill','100','auto-fit'], tab:'zoom', section:'Zoom', sub:'Defaults'},
+  {key:'zoom-step',              label:'Zoom step per +/-',              kind:'float', def:'0.1',  min:0.01, max:10, clamp:true,     tab:'zoom', section:'Zoom', sub:'Steps'},
+  {key:'middle-zoom-step',       label:'Zoom per pixel of middle-button travel', kind:'float', def:'0.004', min:0.0001, max:10, clamp:true, tab:'zoom', section:'Zoom', sub:'Steps'},
+
+  {key:'pan-beyond-edges', label:'Allow panning past the media edges',     kind:'bool', def:'true',  tab:'zoom', section:'Panning'},
+  {key:'pan-invert',       label:'Pan keys move the media, not the view',  kind:'bool', def:'false', tab:'zoom', section:'Panning'},
+
+  {key:'upscale-image',      label:'Image upscaling',       kind:'enum', def:'nearest', enums:['nearest','linear'], tab:'zoom', section:'Resampling', sub:'Images'},
+  {key:'downscale-image',    label:'Image downscaling',     kind:'enum', def:'linear',  enums:['nearest','linear'], tab:'zoom', section:'Resampling', sub:'Images'},
+  {key:'upscale-animation',  label:'Animation upscaling',   kind:'enum', def:'nearest', enums:['nearest','linear'], tab:'zoom', section:'Resampling', sub:'Animations'},
+  {key:'downscale-animation',label:'Animation downscaling', kind:'enum', def:'nearest', enums:['nearest','linear'], tab:'zoom', section:'Resampling', sub:'Animations'},
+  {key:'upscale-video',      label:'Video upscaling',       kind:'enum', def:'nearest', enums:['nearest','linear'], tab:'zoom', section:'Resampling', sub:'Videos'},
+  {key:'downscale-video',    label:'Video downscaling',     kind:'enum', def:'nearest', enums:['nearest','linear'], tab:'zoom', section:'Resampling', sub:'Videos'},
+
+  {key:'seek-step-seconds',  label:'Seek jump size',        kind:'float', def:'10', min:0, max:3600, clamp:true,      tab:'playback', section:'Timing'},
+  {key:'loop-vieworder',     label:'Loop at the ends of the view order', kind:'bool', def:'true',  tab:'playback', section:'Looping'},
+  {key:'loop-videos',        label:'Loop videos',           kind:'bool',  def:'true', tab:'playback', section:'Looping'},
+  {key:'loop-animations',    label:'Loop animations',       kind:'bool',  def:'true', tab:'playback', section:'Looping'},
+  {key:'stream-animations',  label:'Stream animations',     kind:'bool',  def:'true', tab:'playback', section:'Decoding', sub:'Animations'},
+  {key:'video-decode-ahead', label:'Decode-ahead buffer',   kind:'int',   def:'250', min:10, max:60000, clamp:true,   tab:'playback', section:'Decoding', sub:'Video'},
+  {key:'video-hardware-decode', label:'Video hardware decoding', kind:'enum', def:'auto',
+      enums:['none','auto','cuvid','qsv','amf','cuda','d3d11va','dxva2'], tab:'playback', section:'Decoding', sub:'Video'},
+
+  {key:'view-order-pattern', label:'Media view-order filter', kind:'string', def:VIEW_ORDER_DEFAULT, multiline:true, tab:'list', section:'View order', sub:'Filter'},
+  {key:'preload-prev',       label:'Preload the previous item', kind:'bool', def:'false', tab:'list', section:'View order', sub:'Preloading'},
+  {key:'preload-next',       label:'Preload the next item',     kind:'bool', def:'true',  tab:'list', section:'View order', sub:'Preloading'},
+  {key:'split-layout',       label:'Split-screen layout',       kind:'enum', def:'left-right',
+      enums:['left-right','right-left','top-bottom','bottom-top','none'], tab:'list', section:'Split screen', sub:'Layout'},
+  {key:'split-text-pattern', label:'Description-file filter',   kind:'string', def:'*.txt;*.md',                tab:'list', section:'Split screen', sub:'Layout'},
+  {key:'split-separator',           label:'Separator position',           kind:'float', def:'0.5', min:0, max:1, clamp:true,    tab:'list', section:'Split screen', sub:'Separator'},
+  {key:'split-separator-limit',     label:'Separator hard limit',         kind:'float', def:'0.1', min:0, max:0.5, clamp:true,  tab:'list', section:'Split screen', sub:'Separator'},
+  {key:'split-separator-auto-limit',label:'Separator auto-position limit',kind:'float', def:'0.2', min:0, max:0.5, clamp:true,  tab:'list', section:'Split screen', sub:'Separator'},
+
+  {key:'menu-items', label:'Right-click menu', kind:'layout', def:MENU_DEFAULT, tab:'menu', section:'Menu'},
+
+  {key:'bind-prev',            label:'Previous media',       kind:'binding', def:'mouse_back, left, media_prev',                tab:'bindings', section:'Navigation'},
+  {key:'bind-next',            label:'Next media',           kind:'binding', def:'mouse_forward, right, media_next',            tab:'bindings', section:'Navigation'},
+  {key:'bind-play-pause',      label:'Play / pause',         kind:'binding', def:'space, k, left_click_on_media, media_play_pause', tab:'bindings', section:'Playback'},
+  {key:'bind-prev-frame',      label:'Previous frame',       kind:'binding', def:'comma',                                  tab:'bindings', section:'Playback'},
+  {key:'bind-next-frame',      label:'Next frame',           kind:'binding', def:'period',                                 tab:'bindings', section:'Playback'},
+  {key:'bind-seek-back',       label:'Seek back',            kind:'binding', def:'j',                                      tab:'bindings', section:'Playback'},
+  {key:'bind-seek-forward',    label:'Seek forward',         kind:'binding', def:'l',                                      tab:'bindings', section:'Playback'},
+  {key:'bind-fullscreen',      label:'Toggle fullscreen',    kind:'binding', def:'f11, f, double_click_on_media',       tab:'bindings', section:'View'},
+  {key:'bind-exit-fullscreen', label:'Leave fullscreen',     kind:'binding', def:'esc',                                    tab:'bindings', section:'View'},
+  {key:'bind-zoom-cycle',      label:'Cycle zoom',           kind:'binding', def:'o',                                      tab:'bindings', section:'View'},
+  {key:'bind-zoom-in',         label:'Zoom in',              kind:'binding', def:'plus',                                   tab:'bindings', section:'View'},
+  {key:'bind-zoom-out',        label:'Zoom out',             kind:'binding', def:'minus',                                  tab:'bindings', section:'View'},
+  {key:'bind-pan-up',          label:'Pan up',               kind:'binding', def:'w',                                      tab:'bindings', section:'View'},
+  {key:'bind-pan-left',        label:'Pan left',             kind:'binding', def:'a',                                      tab:'bindings', section:'View'},
+  {key:'bind-pan-down',        label:'Pan down',             kind:'binding', def:'s',                                      tab:'bindings', section:'View'},
+  {key:'bind-pan-right',       label:'Pan right',            kind:'binding', def:'d',                                      tab:'bindings', section:'View'},
+  {key:'bind-auto-separator',  label:'Auto-place separator', kind:'binding', def:'double_click_on_split_divider',       tab:'bindings', section:'View'},
+  {key:'bind-volume-up',       label:'Volume up',            kind:'binding', def:'volume_up',                               tab:'bindings', section:'Audio'},
+  {key:'bind-volume-down',     label:'Volume down',          kind:'binding', def:'volume_down',                             tab:'bindings', section:'Audio'},
+  {key:'bind-mute',            label:'Mute',                 kind:'binding', def:'m, volume_mute',                          tab:'bindings', section:'Audio'},
+  {key:'bind-rename',          label:'Rename',               kind:'binding', def:'f2',                                     tab:'bindings', section:'File actions'},
+  {key:'bind-explorer',        label:'Show in Explorer',     kind:'binding', def:'u',                                      tab:'bindings', section:'File actions'},
+  {key:'bind-copy-filename',   label:'Copy filename',        kind:'binding', def:'ctrl+c',                                 tab:'bindings', section:'File actions'},
+  {key:'bind-copy-reference',  label:'Copy reference',       kind:'binding', def:'ctrl+shift+c',                            tab:'bindings', section:'File actions'},
+  {key:'bind-move-to-trash',   label:'Move to trash',        kind:'binding', def:'delete',                                 tab:'bindings', section:'File actions'},
+  {key:'bind-open-externally', label:'Open externally',      kind:'binding', def:'e',                                      tab:'bindings', section:'File actions'},
+  {key:'bind-reload',          label:'Reload',               kind:'binding', def:'f5, ctrl+r',                              tab:'bindings', section:'File actions'},
+  {key:'bind-settings',        label:'Open settings',        kind:'binding', def:'ctrl+p',                                  tab:'bindings', section:'Dialogs'},
+  {key:'bind-settings-close',  label:'Close settings',       kind:'binding', def:'none',                                    tab:'bindings', section:'Dialogs'},
+  {key:'bind-close-app',       label:'Close app',            kind:'binding', def:'ctrl+w',                                  tab:'bindings', section:'Dialogs'},
+  {key:'bind-about',           label:'About',                kind:'binding', def:'f1',                                      tab:'bindings', section:'Dialogs'},
+  {key:'bind-open-menu',       label:'Open context menu',    kind:'binding', def:'apps',                                    tab:'bindings', section:'Dialogs'},
+  {key:'bind-rename-confirm',  label:'Rename confirm',       kind:'binding', def:'none',                                    tab:'bindings', section:'Dialogs'},
+  {key:'bind-rename-cancel',   label:'Rename cancel',        kind:'binding', def:'none',                                    tab:'bindings', section:'Dialogs'},
+
+  {key:'touchpad-enabled', label:'Two-finger touchpad gestures',   kind:'bool',  def:'true', tab:'devices', section:'Touchpad'},
+  {key:'touchpad-scale-x', label:'Pan per full horizontal sweep',  kind:'float', def:'1500', min:0, max:100000, clamp:true, tab:'devices', section:'Touchpad'},
+  {key:'touchpad-scale-y', label:'Pan per full vertical sweep',    kind:'float', def:'1500', min:0, max:100000, clamp:true, tab:'devices', section:'Touchpad'},
+
+  {key:'shell-thumbnail-cache', label:'Use the shell thumbnail cache', kind:'bool', def:'true', tab:'integration', section:'Thumbnails'},
+  {key:'loader-thread-worker-timeout-ms', label:'Idle loader worker lifetime', kind:'int', def:'30000', min:1, max:3600000, clamp:true, tab:'integration', section:'Loader threads'}
+];
+
+/* Tab strip order. `all` is the raw key/value table, `menu` and `bindings` are the
+   two custom editors; every other id is a plain grouped-settings page. */
+const TABS = [
+  {id:'general',label:'General'}, {id:'colors',label:'Colors'}, {id:'layout',label:'Layout'},
+  {id:'text',label:'Text view'}, {id:'zoom',label:'Zoom & pan'}, {id:'playback',label:'Playback'},
+  {id:'list',label:'Media list'}, {id:'menu',label:'Right-click menu'}, {id:'bindings',label:'Bindings'},
+  {id:'devices',label:'Devices'}, {id:'integration',label:'Integration'}, {id:'all',label:'All settings'}
+];
+
+/* -------------------------------------------------- editor vocabularies */
+/* Names the binding popup can offer; a trigger is `key`, `mod+key`, or a mouse gesture. */
+const KEY_NAMES = ['left','right','up','down','home','end','pageup','pagedown','esc','space','enter','tab',
+  'backspace','insert','delete','printscreen','numlock','scrolllock','capslock','plus','minus','comma','period',
+  'semicolon','slash','grave','backslash','quote','apps',
+  'f1','f2','f3','f4','f5','f6','f7','f8','f9','f10','f11','f12',
+  'media_play_pause','media_next','media_prev','media_stop','volume_mute','volume_down','volume_up',
+  'a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z',
+  '0','1','2','3','4','5','6','7','8','9'];
+/* Every command the context menu can contain. */
+const COMMAND_NAMES = ['play_pause','volume_mute','prev','next','enter_fullscreen','exit_fullscreen','zoom_cycle',
+  'zoom_in','zoom_out','zoom_auto','zoom_fit','zoom_fill','zoom_hundred','pan_left','pan_right','pan_up','pan_down',
+  'show_in_explorer','open_externally','copy_filename','copy_reference','reload','rename','move_to_trash','settings',
+  'close','close_app','seek_back','seek_forward','prev_frame','next_frame','volume_up','volume_down','about',
+  'auto_separator','open_menu'];
+
+/* --------------------------------------------------------------- state */
+/* applied = last committed values, draft = pending edits, errors = per-key
+   validation message shown next to the control. A key counts as "changed"
+   (italic name, Apply enabled) when draft != applied. */
+const applied = {}, draft = {}, errors = {};
+for (const s of SETTINGS) { applied[s.key] = s.def; draft[s.key] = s.def; }
+const warnings = [];
+
+function clone(x){ return JSON.parse(JSON.stringify(x)); }   /* deep copy of a tree */
+
+/* menu tree: {type:'cmd'|'label'|'sep', name, hide, icon, label, kids:[]} */
+/* The .ini grammar for menu-items: `cmd`, `cmd?` (hidden when unavailable),
+   `-` separator, `"label"` or `NN."label"` (icon + text), `{ ... }` = children. */
+function parseMenu(text) {
+  const items = [];
+  let i = 0;
+  function readUntil(stop) {
+    let out = '';
+    while (i < text.length && text[i] !== stop) { out += text[i]; ++i; }
+    return out.trim();
+  }
+  function readItems(top) {
+    const out = [];
+    while (i < text.length) {
+      while (i < text.length && (text[i] === ' ' || text[i] === ',')) ++i;
+      if (i >= text.length) break;
+      if (text[i] === '}') { if (top) return out; break; }
+      const raw = readUntil(text[i] === '{' ? '{' : (top ? ',' : '}'));
+      const it = {};
+      if (raw === '-') it.type = 'sep';
+      else if (raw[0] === '"') { it.type = 'label'; it.label = raw.replace(/"/g, ''); }
+      else if (/^\d+\./.test(raw)) { it.type = 'label'; it.icon = parseInt(raw, 10); it.label = raw.split('.')[1].replace(/"/g, ''); }
+      else { it.type = 'cmd'; it.name = raw.endsWith('?') ? raw.slice(0, -1) : raw; it.hide = raw.endsWith('?'); }
+      if (i < text.length && text[i] === '{') { ++i; it.kids = readItems(false); if (text[i] === '}') ++i; }
+      out.push(it);
+    }
+    return out;
+  }
+  items.push(...readItems(true));
+  return items;
+}
+function menuText(items) {   /* tree back to the .ini string */
+  return items.map(it => {
+    if (it.type === 'sep') return '-';
+    const head = it.type === 'cmd' ? it.name + (it.hide ? '?' : '')
+                                   : (it.icon ? it.icon + '.' : '') + '"' + it.label + '"';
+    return head + (it.kids && it.kids.length ? '{' + menuText(it.kids) + '}' : '');
+  }).join(', ');
+}
+let menu = parseMenu(MENU_DEFAULT);      /* the tree the editor shows */
+let menuApplied = clone(menu);           /* last committed tree, restored by Cancel */
+draft['menu-items'] = menuText(menu);
+
+function bindText(list){ return list.length ? list.join(', ') : 'none'; }
+function parseTriggers(text){ return (text || '').split(',').map(x => x.trim()).filter(x => x && x !== 'none'); }
+/* A trigger is a mouse gesture, or modifiers + a key. Invalid ones are rejected. */
+function triggerValid(t) {
+  if (/^(left_click|right_click|middle_click|double_click|mouse_back|mouse_forward)(_[a-z_]+)?$/.test(t)) return true;
+  const parts = t.split('+');
+  const key = parts.pop();
+  if (!parts.every(p => ['ctrl','control','shift','alt','menu'].includes(p))) return false;
+  return KEY_NAMES.includes(key) || /^[a-z0-9]$/.test(key);
+}
+/* bindDraft/bindApplied mirror draft/applied for the trigger lists, so the
+   editor can render them as buttons instead of a raw string. */
+const bindDraft = {}, bindApplied = {};
+for (const s of SETTINGS) if (s.kind === 'binding') {
+  bindDraft[s.key] = parseTriggers(s.def);
+  bindApplied[s.key] = parseTriggers(s.def);
+}
+
+/* Values as they were when the dialog opened - what Revert restores.
+   (In the real app these come from the .ini that was read at startup, which may
+   differ from the built-in defaults; here they start out identical.) */
+const opened = {}, openedBind = {};
+for (const s of SETTINGS) opened[s.key] = s.def;
+for (const s of SETTINGS) if (s.kind === 'binding') openedBind[s.key] = parseTriggers(s.def);
+const openedMenu = clone(menu);
+
+/* Write a value into the draft, keeping the editor structures (trigger lists,
+   menu tree) in sync with it. */
+function setDraftValue(s, value) {
+  if (s.kind === 'binding') bindDraft[s.key] = parseTriggers(value);
+  if (s.kind === 'layout') menu = parseMenu(value);
+  draft[s.key] = s.kind === 'layout' ? menuText(menu) : value;
+  delete errors[s.key];
+}
+
+/* A key is "changed" when the draft differs from the committed value; that drives
+   the italic label, the enabled Apply/Save/Cancel and the Revert button. */
+const isChanged = key => draft[key] !== applied[key];
+const changedKeys = () => SETTINGS.filter(s => isChanged(s.key)).map(s => s.key);
+
+/* ---------------------------------------------------------- controls */
+/* Tiny DOM helpers: el() makes a widget, btn() makes an icon button with a tooltip
+   describing the action it performs. */
+function el(tag, attrs){ const e = document.createElement(tag); for (const k in attrs) e[k] = attrs[k]; return e; }
+function btn(txt, fn, title){ const b = el('button', {className:'ghost', textContent:txt}); if (title) b.title = title; b.onclick = fn; return b; }
+
+/* Every edit writes straight into draft and re-renders: changes are live in the
+   dialog, only Apply/Save commit them. */
+function control(s) {
+  switch (s.kind) {
+    case 'bool': {                                   /* checkbox, stored as "true"/"false" */
+      const c = el('input', {type:'checkbox', checked: draft[s.key] === 'true'});
+      c.onchange = () => { draft[s.key] = c.checked ? 'true' : 'false'; render(); };
+      return c;
+    }
+    case 'enum': {                                   /* dropdown of the accepted values */
+      const sel = el('select');
+      for (const e of s.enums) sel.appendChild(el('option', {value:e, textContent:e, selected: e === draft[s.key]}));
+      sel.onchange = () => { draft[s.key] = sel.value; render(); };
+      return sel;
+    }
+    case 'int': case 'float': {                      /* number Edit, min/max from the key table */
+      const i = el('input', {type:'number', value: draft[s.key], min: s.min, max: s.max});
+      i.oninput = () => { draft[s.key] = i.value; render(); };
+      return i;
+    }
+    case 'color': {                                  /* Edit + swatch on the same line */
+      const i = el('input', {type:'text', value: draft[s.key]});
+      i.oninput = () => { draft[s.key] = i.value; render(); };
+      const sw = el('div', {className:'swatch'});
+      /* "display-background" is a reference to another key: preview that color. */
+      const raw = draft[s.key] === 'display-background' ? applied['display-background'] : draft[s.key];
+      sw.style.background = /^#[0-9a-f]{6}$/i.test(raw) ? raw : 'transparent';  /* invalid text = empty swatch */
+      const w = el('div', {className:'ctrl'}); w.appendChild(i); w.appendChild(sw);
+      return w;
+    }
+    case 'string': {
+      if (s.multiline) {                             /* long lists: multiline Edit */
+        const t = el('textarea'); t.value = draft[s.key];
+        t.oninput = () => { draft[s.key] = t.value; render(); };
+        return t;
+      }
+      const i = el('input', {type:'text', value: draft[s.key]});
+      i.oninput = () => { draft[s.key] = i.value; render(); };
+      return i;
+    }
+    case 'layout': {                                 /* the menu grammar, edited as text */
+      const t = el('textarea'); t.value = draft[s.key];
+      t.oninput = () => { draft[s.key] = t.value; menu = parseMenu(t.value); render(); };
+      return t;
+    }
+    case 'binding': return bindingControls(s);       /* trigger buttons */
+    default: return el('input', {type:'text', value: draft[s.key]});
+  }
+}
+
+/* label | control, italic label once the value differs from the applied one */
+function row(s) {
+  const d = el('div', {className: 'row' + (isChanged(s.key) ? ' changed' : '')});
+  d.appendChild(el('div', {className:'lbl', textContent: s.label}));
+  d.appendChild(control(s));
+  if (errors[s.key]) d.appendChild(el('span', {className:'err', textContent: errors[s.key]}));
+  return d;
+}
+
+/* ------------------------------------------------------ binding editor */
+/* One line per command: each trigger is a square button whose X removes it, and
+   "+" adds one. The trigger-entry popup (key/modifier/gesture chooser) is not
+   modelled, so "+" does nothing here. */
+function bindingControls(s) {
+  const line = el('div', {className:'triggers'});
+  bindDraft[s.key].forEach((t, idx) => {
+    const b = el('button', {className:'trigger'});
+    b.appendChild(el('span', {className:'x', textContent:'\u00d7'}));   /* the button is the remove action */
+    b.appendChild(el('span', {textContent: t}));                        /* the trigger name is its label */
+    b.onclick = () => {
+      bindDraft[s.key].splice(idx, 1);
+      draft[s.key] = bindText(bindDraft[s.key]);
+      render();
+    };
+    line.appendChild(b);
+  });
+  if (!bindDraft[s.key].length) line.appendChild(el('span', {className:'err', textContent:'none'}));  /* unbound command */
+  line.appendChild(btn('+', () => {}, 'Add trigger'));
+  return line;
+}
+
+function bindingEditor(s) {   /* label | triggers, same shape as a normal row */
+  const box = el('div', {className: 'row' + (isChanged(s.key) ? ' changed' : '')});
+  box.appendChild(el('div', {className:'lbl', textContent: s.label}));
+  box.appendChild(bindingControls(s));
+  return box;
+}
+
+/* -------------------------------------------------------- menu editor */
+/* The menu is a tree; the editor shows it as one indented line per entry.
+   Line order = menu order, indentation = nesting depth. */
+function siblings(parent){ return parent ? parent.kids : menu; }
+
+/* Detach/attach are the drag operations: pulling an entry out of the tree and
+   re-hanging it under another entry (or at top level). */
+function detach(item) {
+  function walkList(list) {
+    for (let i = 0; i < list.length; ++i) {
+      if (list[i] === item) { list.splice(i, 1); return true; }
+      if (list[i].kids && walkList(list[i].kids)) return true;
+    }
+    return false;
+  }
+  walkList(menu);
+}
+function attach(item, parent) {
+  if (!parent) menu.push(item);                              /* top level */
+  else { parent.kids = parent.kids || []; parent.kids.push(item); }  /* becomes a child */
+}
+
+let draggedItem = null;   /* the entry whose grab handle is currently held */
+
+function menuItemRow(item, parent, index, depth) {
+  const r = el('div', {className:'menuitem d' + depth});
+
+  /* Grab handle first: dragging it onto another line moves this entry into that
+     entry's submenu (or, on a separator, next to it in the same list). */
+  const handle = el('button', {className:'handle', textContent:'\u2291'});
+  handle.draggable = true;
+  handle.onDragStart = () => { draggedItem = item; };
+  r.onDragOver = e => { if (draggedItem && draggedItem !== item) e.preventDefault(); };
+  r.onDrop = e => {
+    e.preventDefault();
+    if (!draggedItem || draggedItem === item) return;
+    const target = item.type === 'sep' ? parent : item;
+    detach(draggedItem);
+    attach(draggedItem, target);
+    draggedItem = null;
+    draft['menu-items'] = menuText(menu);
+    render();
+  };
+  r.appendChild(handle);
+  r.appendChild(btn('\u00d7', () => { siblings(parent).splice(index, 1); draft['menu-items'] = menuText(menu); render(); }, 'Remove item'));
+  r.appendChild(btn('\u2295', () => { item.kids = item.kids || []; item.kids.push({type:'cmd', name:'prev'}); draft['menu-items'] = menuText(menu); render(); }, 'Add child item'));
+
+  /* Entry kind: command, text label, or separator. */
+  const type = el('select');
+  type.appendChild(el('option', {value:'cmd',   textContent:'Command',   selected: item.type === 'cmd'}));
+  type.appendChild(el('option', {value:'label', textContent:'Label',     selected: item.type === 'label'}));
+  type.appendChild(el('option', {value:'sep',   textContent:'Separator', selected: item.type === 'sep'}));
+  type.onchange = () => { item.type = type.value; if (item.type === 'cmd' && !item.name) item.name = 'prev'; draft['menu-items'] = menuText(menu); render(); };
+  r.appendChild(type);
+
+  if (item.type === 'cmd') {
+    /* which command, and whether it is greyed out when it does not apply (the `?` in the .ini) */
+    const sel = el('select');
+    for (const c of COMMAND_NAMES) sel.appendChild(el('option', {value:c, textContent:c, selected: c === item.name}));
+    sel.onchange = () => { item.name = sel.value; draft['menu-items'] = menuText(menu); render(); };
+    r.appendChild(sel);
+    const h = el('input', {type:'checkbox', checked: !!item.hide});
+    h.onchange = () => { item.hide = h.checked; draft['menu-items'] = menuText(menu); render(); };
+    r.appendChild(h);
+    r.appendChild(el('span', {className:'err', textContent:'when unavailable'}));
+  } else if (item.type === 'label') {
+    /* icon number + text of a non-clickable heading line */
+    const icon = el('input', {type:'number', value: item.icon || 0, min:0, max:200});
+    icon.oninput = () => { item.icon = parseInt(icon.value, 10) || 0; draft['menu-items'] = menuText(menu); render(); };
+    r.appendChild(icon);
+    const lab = el('input', {type:'text', value: item.label || ''});
+    lab.oninput = () => { item.label = lab.value; draft['menu-items'] = menuText(menu); render(); };
+    r.appendChild(lab);
+  }
+
+  return r;
+}
+
+/* Depth-first: a parent line is followed immediately by its children. */
+function walk(items, parent, depth, out) {
+  items.forEach((it, i) => {
+    out.appendChild(menuItemRow(it, parent, i, depth));
+    if (it.kids) walk(it.kids, it, depth + 1, out);
+  });
+}
+
+function menuEditor() {
+  const box = el('section');
+  box.appendChild(el('header', {textContent:'Right-click menu'}));
+  const body = el('div', {className:'rows'});
+  const list = el('div');
+  walk(menu, null, 0, list);
+  body.appendChild(list);
+  const bar = el('div', {className:'triggers'});
+  bar.appendChild(btn('\u2295', () => { menu.push({type:'cmd', name:'prev'}); draft['menu-items'] = menuText(menu); render(); }, 'Add item'));
+  bar.appendChild(btn('\u21ba', () => { menu = clone(menuAppliedDefault); draft['menu-items'] = menuText(menu); render(); }, 'Reset layout to default'));
+  /* Dropping a grabbed entry on this bar puts it back at the top level. */
+  bar.onDragOver = e => { if (draggedItem) e.preventDefault(); };
+  bar.onDrop = e => {
+    e.preventDefault();
+    if (!draggedItem) return;
+    detach(draggedItem);
+    attach(draggedItem, null);
+    draggedItem = null;
+    draft['menu-items'] = menuText(menu);
+    render();
+  };
+  body.appendChild(bar);
+  box.appendChild(body);
+  return box;
+}
+const menuAppliedDefault = parseMenu(MENU_DEFAULT);   /* the built-in layout, for "Reset to default" */
+
+/* Bindings tab: one line of trigger buttons per command, grouped by section. */
+function bindingsEditor() {
+  const box = el('section');
+  box.appendChild(el('header', {textContent:'Bindings'}));
+  const body = el('div', {className:'rows'});
+  const sections = [];
+  for (const s of SETTINGS.filter(x => x.tab === 'bindings')) {
+    let sec = sections.find(x => x.label === s.section);
+    if (!sec) { sec = {label:s.section, items:[]}; sections.push(sec); }
+    sec.items.push(s);
+  }
+  for (const sec of sections) {
+    body.appendChild(el('p', {className:'sub', textContent: sec.label}));
+    for (const s of sec.items) body.appendChild(bindingEditor(s));
+  }
+  box.appendChild(body);
+  return box;
+}
+
+/* --------------------------------------------------------- rendering */
+let activeTab = 'general';
+let savedNote = 'no changes';     /* status text after a Save */
+let filterText = '';              /* All-settings name filter, kept across tab switches */
+
+/* Tab strip: clicking a tab swaps the panel; nothing else is re-created. */
+function renderTabs() {
+  const t = document.getElementById('tabs');
+  t.innerHTML = '';
+  for (const tab of TABS) {
+    const b = el('button', {className: tab.id === activeTab ? 'on' : '', textContent: tab.label});
+    b.onclick = () => { activeTab = tab.id; renderTabs(); renderPanels(); };
+    t.appendChild(b);
+  }
+}
+
+function renderPanels() {
+  const main = document.getElementById('panels');
+  main.innerHTML = '';
+
+  /* All settings: every key, alphabetical, editable inline, with the filter in
+     the header row and Revert / Reset-to-default on each line. */
+  if (activeTab === 'all') {
+    const table = el('table', {className:'all'});
+    const head = el('tr');
+    head.appendChild(el('th', {textContent:'Setting'}));
+    const headValue = el('th', {className:'headvalue'});
+    headValue.appendChild(el('span', {textContent:'Config value'}));
+    const q = el('input', {type:'search', value:filterText, title:'Filter by technical name'});
+    q.oninput = () => { filterText = q.value; renderPanels(); renderStatus(); };
+    headValue.appendChild(q);
+    head.appendChild(headValue);
+    table.appendChild(head);
+    const sorted = SETTINGS.slice().sort((a, b) => a.key.localeCompare(b.key))
+                           .filter(s => s.key.indexOf(filterText.toLowerCase()) >= 0);
+    for (const s of sorted) {
+      const tr = el('tr', {className: isChanged(s.key) ? 'changed' : ''});
+      tr.appendChild(el('td', {className:'tech', textContent: s.key}));
+      const td = el('td', {className:'value'});
+      td.appendChild(control(s));
+      /* Revert: only offered when the value differs from the one the dialog opened with. */
+      const revert = el('button', {className:'ghost', textContent:'\u21ba'});
+      revert.title = 'Revert to the value the dialog opened with';
+      revert.disabled = draft[s.key] === opened[s.key];
+      revert.onclick = () => {
+        setDraftValue(s, opened[s.key]);
+        if (s.kind === 'binding') bindDraft[s.key] = openedBind[s.key].slice();
+        if (s.kind === 'layout') menu = clone(openedMenu);
+        render();
+      };
+      /* Reset to default: the built-in value, independent of what was loaded. */
+      const toDefault = el('button', {className:'ghost', textContent:'\u2299'});
+      toDefault.title = 'Reset to the built-in default';
+      toDefault.disabled = draft[s.key] === s.def;
+      toDefault.onclick = () => { setDraftValue(s, s.def); render(); };
+      td.appendChild(revert);
+      td.appendChild(toDefault);
+      if (errors[s.key]) td.appendChild(el('div', {className:'err', textContent: errors[s.key]}));
+      tr.appendChild(td);
+      table.appendChild(tr);
+    }
+    main.appendChild(table);
+    return;
+  }
+
+  if (activeTab === 'menu') { main.appendChild(menuEditor()); return; }
+  if (activeTab === 'bindings') { main.appendChild(bindingsEditor()); return; }
+
+  /* Ordinary tabs: group the rows by section, then by sub-heading. */
+  const sections = [];
+  for (const s of SETTINGS.filter(x => x.tab === activeTab)) {
+    let sec = sections.find(x => x.label === s.section);
+    if (!sec) { sec = {label:s.section, subs:[]}; sections.push(sec); }
+    let sub = sec.subs.find(x => x.label === s.sub);
+    if (!sub) { sub = {label:s.sub, items:[]}; sec.subs.push(sub); }
+    sub.items.push(s);
+  }
+  for (const sec of sections) {
+    const box = el('section');
+    box.appendChild(el('header', {textContent: sec.label}));
+    for (const sub of sec.subs) {
+      if (sub.label && sub.label !== sec.label) box.appendChild(el('p', {className:'sub', textContent: sub.label}));
+      const grid = el('div', {className:'rows'});
+      for (const s of sub.items) grid.appendChild(row(s));
+      box.appendChild(grid);
+    }
+    main.appendChild(box);
+  }
+}
+
+/* Footer: the count of pending changes drives Apply/Save/Cancel; no changes = all
+   three dead. Rejected values are listed as warnings. */
+function renderStatus() {
+  const n = changedKeys().length;
+  document.getElementById('status').textContent = n === 0 ? savedNote : n + ' change' + (n > 1 ? 's' : '') + ' pending';
+  document.getElementById('btn-apply').disabled = n === 0;
+  document.getElementById('btn-save').disabled = n === 0;
+  document.getElementById('btn-cancel').disabled = n === 0;
+  document.getElementById('warnings').textContent = warnings.length ? 'Warnings: ' + warnings.join(' | ') : '';
+}
+
+/* Any edit re-renders the panel and the footer, so the pending-change count is
+   always current. */
+function render() { renderPanels(); renderStatus(); }
+
+/* Validate and store: the same path as config_set(). Apply commits without
+   writing the .ini, Save commits and writes it. A rejected value keeps the last
+   good one and reports the problem; a clamped one is accepted with a warning. */
+function commit(write) {
+  warnings.length = 0;
+  for (const s of SETTINGS) {
+    if (!isChanged(s.key)) continue;
+    let value = draft[s.key], err = null, note = null;
+
+    if (s.kind === 'bool') {
+      if (/^(true|1|yes|on)$/i.test(value)) value = 'true';
+      else if (/^(false|0|no|off)$/i.test(value)) value = 'false';
+      else err = 'not a boolean';
+    } else if (s.kind === 'int') {
+      if (!/^[+-]?\d+$/.test(value.trim())) err = 'not an integer';
+      else {
+        let v = parseInt(value.trim(), 10);
+        if (v < s.min) { if (s.clamp) { v = s.min; note = 'clamped to ' + s.min; } else err = 'outside [' + s.min + ', ' + s.max + ']'; }
+        else if (v > s.max) { if (s.clamp) { v = s.max; note = 'clamped to ' + s.max; } else err = 'outside [' + s.min + ', ' + s.max + ']'; }
+        value = String(v);
+      }
+    } else if (s.kind === 'float') {
+      if (!/^-?\d+(\.\d+)?$/.test(value.trim())) err = 'not a number';
+      else {
+        let v = parseFloat(value.trim());
+        if (v < s.min) { if (s.clamp) { v = s.min; note = 'clamped to ' + s.min; } else err = 'outside [' + s.min + ', ' + s.max + ']'; }
+        else if (v > s.max) { if (s.clamp) { v = s.max; note = 'clamped to ' + s.max; } else err = 'outside [' + s.min + ', ' + s.max + ']'; }
+        value = String(v);
+      }
+    } else if (s.kind === 'color') {
+      const h = value.trim();
+      if (/^display-background$/i.test(h)) value = 'display-background';
+      else {
+        const hex = h[0] === '#' ? h.slice(1) : h;
+        if (/^([0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex))
+          value = '#' + (hex.length === 3 ? [...hex].map(c => c + c).join('') : hex).toLowerCase();
+        else err = 'not a color (#rrggbb)';
+      }
+    } else if (s.kind === 'enum') {
+      const low = value.trim().toLowerCase();
+      if ((s.enums || []).includes(low)) value = low; else err = 'not an accepted value';
+    } else if (s.kind === 'string') {
+      value = value.trim();
+      if (!value) err = 'is empty';
+    } else if (s.kind === 'binding') {
+      const list = parseTriggers(value);
+      const bad = list.filter(t => !triggerValid(t));
+      if (bad.length) err = "'" + bad.join(', ') + "' is not a trigger";
+      else if (list.length > 8) err = 'at most 8 triggers';
+      else { bindDraft[s.key] = list; value = bindText(list); }
+    } else if (s.kind === 'layout') {
+      if (!value.trim()) err = 'is empty';
+    }
+
+    /* Invalid input: show the error, keep the previous value. */
+    if (err) {
+      errors[s.key] = err;
+      warnings.push(s.key + ': ' + err + ' (kept ' + applied[s.key] + ')');
+      draft[s.key] = applied[s.key];
+      if (s.kind === 'binding') bindDraft[s.key] = bindApplied[s.key].slice();
+      if (s.kind === 'layout') menu = clone(menuApplied);
+    } else {                       /* valid: commit it */
+      if (note) warnings.push(s.key + ': ' + note);
+      applied[s.key] = value;
+      draft[s.key] = value;
+      if (s.kind === 'binding') bindApplied[s.key] = bindDraft[s.key].slice();
+      if (s.kind === 'layout') menuApplied = clone(menu);
+      delete errors[s.key];
+    }
+  }
+
+  /* Derived rules: keys that are computed from others get corrected after the
+     individual validation, so a too-small bar-height is grown, not rejected. */
+  const bh = parseInt(applied['button-height'], 10), bp = parseInt(applied['bar-pad'], 10), bar = parseInt(applied['bar-height'], 10);
+  if (Number.isFinite(bh) && Number.isFinite(bp) && Number.isFinite(bar) && bar < bh + 2 * bp) {
+    applied['bar-height'] = draft['bar-height'] = String(bh + 2 * bp);
+    warnings.push('bar-height raised to ' + (bh + 2 * bp) + ' (button-height + 2 * bar-pad)');
+  }
+
+  if (write) savedNote = 'saved to media-viewer-d.ini';
+  render();
+}
+
+/* Apply = commit in memory; Save = commit and write the .ini; Cancel = throw away
+   every draft edit, including the trigger lists and the menu tree. */
+document.getElementById('btn-apply').onclick  = () => commit(false);
+document.getElementById('btn-save').onclick   = () => commit(true);
+document.getElementById('btn-cancel').onclick  = () => {
+  for (const s of SETTINGS) draft[s.key] = applied[s.key];
+  for (const s of SETTINGS) if (s.kind === 'binding') bindDraft[s.key] = bindApplied[s.key].slice();
+  menu = clone(menuApplied);
+  Object.keys(errors).forEach(k => delete errors[k]);
+  warnings.length = 0;
+  render();
+};
+
+renderTabs();
+render();
+</script>
+</body>
+</html>
