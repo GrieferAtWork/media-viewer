@@ -171,6 +171,17 @@ settings window's `WM_PAINT` has not run yet, the swatch rectangle is still the
 unpainted background and the frame around it is missing. Running the phase on its
 own, or re-running the suite, passes.
 
+### T15.17
+
+```
+  FAIL  T15.17   the 'cancel' button face is blank
+```
+
+Same mechanism as T15.16: the footer's buttons are standard GDI controls whose
+faces are painted by the window's `WM_PAINT`. The capture lands before that paint
+reaches the footer, so `ink_count()` sees an empty rectangle. Alone, or in a
+phase-15-only run, it passes; which button trips varies between runs.
+
 ### T15.25
 
 ```

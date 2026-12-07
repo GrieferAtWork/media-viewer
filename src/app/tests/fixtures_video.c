@@ -44,6 +44,21 @@ int fixture_audio_sample(int index, int sample_rate)
     return (half_second % 2) ? 24576 : 8192;
 }
 
+/* true when the fixture file is already on disk. Video fixtures are static, so
+   an existing one is reused and ffmpeg.exe is not run for it. */
+static bool fixture_file_present(const char* name)
+{
+    app_assert(name != NULL);
+
+    char* path = fixture_path(name);
+    wchar_t* wide = wide_from_utf8(path);
+    DWORD attr = GetFileAttributesW(wide);
+    free(wide);
+    free(path);
+
+    return attr != INVALID_FILE_ATTRIBUTES;
+}
+
 /* ffmpeg.exe with `args`; its output goes to build\selftest\ffmpeg.log instead
    of the console. false when the process could not run or reported an error. */
 static bool run_ffmpeg(const char* args)
@@ -140,6 +155,7 @@ bool fixture_write_video(const char* name, int w, int h, int frames, int fps, in
 {
     app_assert(name != NULL);
     app_assert(w > 0 && h > 0 && frames > 0 && fps > 0);
+    if (fixture_file_present(name)) return true;
 
     char* out    = fixture_path(name);
     char* source = video_source(w, h, fps);
@@ -179,6 +195,7 @@ bool fixture_write_video_container(const char* name, int w, int h, int frames, i
 {
     app_assert(name != NULL);
     app_assert(w > 0 && h > 0 && frames > 0 && fps > 0);
+    if (fixture_file_present(name)) return true;
 
     char* out    = fixture_path(name);
     char* source = video_source(w, h, fps);
@@ -201,6 +218,7 @@ bool fixture_write_video_bands(const char* name, int w, int h, int frames, int f
     app_assert(name != NULL);
     app_assert(w > 0 && h > 0 && frames > 0 && fps > 0);
     app_assert(split > 0 && split < h);
+    if (fixture_file_present(name)) return true;
 
     char* out  = fixture_path(name);
     char* src  = heap_format("-f lavfi -i \"nullsrc=s=%dx%d:r=%d,format=rgb24,"
@@ -222,6 +240,7 @@ bool fixture_write_video_broken(const char* name, int w, int h, int frames, int 
                                 size_t keep_bytes)
 {
     app_assert(name != NULL);
+    if (fixture_file_present(name)) return true;
 
     char* whole = fixture_path("_video_whole.mkv");
     if (!fixture_write_video("_video_whole.mkv", w, h, frames, fps, 48000)) {

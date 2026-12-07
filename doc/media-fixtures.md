@@ -175,7 +175,8 @@ long enough for the cancel predicate to stop it mid-file.
 `build.bat` copies `ffmpeg.exe` (and every FFmpeg dll it needs) next to the exe;
 `run_ffmpeg(args)` runs it from the module directory with stdout/stderr redirected
 to `build\selftest\ffmpeg.log`, waits up to 20 s and reports a non-zero exit
-through `util_set_error`.
+through `util_set_error`. Every writer returns early when its output file already
+exists, so a fixture is encoded once and reused by later runs.
 
 The picture comes from lavfi: `nullsrc=WxH:r=FPS,format=rgb24,geq=...` where the
 channel values are `mod(N*53+41,256)`, `mod(N*89+71,256)` and `mod(N*37+103,256)`
