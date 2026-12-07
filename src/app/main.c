@@ -226,7 +226,7 @@ static int run_settings_shot(const char* tab)
 
     int rc = 0;
     for (int i = first; i <= last; ++i) {
-        SendMessageW(test_settings_tab_button(s, i), BM_CLICK, 0, 0);
+        test_settings_select_tab(s, i);
 
         Frame* f = test_window_capture(settings_window_handle(s));
         if (!f) {

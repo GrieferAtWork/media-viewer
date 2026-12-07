@@ -36,7 +36,10 @@ HWND settings_window_handle(const SettingsWindow* settings);
 /* Number of tabs and the id of each one ("general", "colors", ..., "all"). */
 int         test_settings_tab_count(const SettingsWindow* s);
 const char* test_settings_tab_id(const SettingsWindow* s, int index);
-HWND        test_settings_tab_button(const SettingsWindow* s, int index);
+
+/* The tab control carrying the strip, and selecting one of its tabs. */
+HWND        test_settings_tab_control(const SettingsWindow* s);
+bool        test_settings_select_tab(SettingsWindow* s, int index);
 
 /* The active tab index (-1 when the id is unknown). */
 int         test_settings_active_tab(const SettingsWindow* s);

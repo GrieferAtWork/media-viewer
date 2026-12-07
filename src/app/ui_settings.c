@@ -36,6 +36,24 @@ const SettingsTab g_tabs[SETTINGS_TAB_COUNT] = {
 
 /* ---------------------------------------------------------------- helpers */
 
+/* The tab strip is a SysTabControl32 common control: comctl32 has to register
+   its window class before the control can be created. */
+static bool settings_init_tabs(void)
+{
+    static bool ready = false;
+    if (ready) return true;
+
+    INITCOMMONCONTROLSEX icc;
+    icc.dwSize = sizeof(icc);
+    icc.dwICC  = ICC_TAB_CLASSES;
+    if (!InitCommonControlsEx(&icc)) {
+        util_set_error("could not initialize the tab control");
+        return false;
+    }
+    ready = true;
+    return true;
+}
+
 int settings_smaller(int a, int b) { return a < b ? a : b; }
 int settings_larger(int a, int b)  { return a > b ? a : b; }
 
@@ -104,11 +122,14 @@ void settings_make_fonts(SettingsWindow* s)
 
     int mono = c->font_size < 8 ? 8 : c->font_size;
 
+    if (s->_tabs) SendMessageW(s->_tabs, WM_SETFONT, (WPARAM)s->_label_font, TRUE);
+
     s->_head_font   = make_font(dpi, c->ui_font_size + 1, c->ui_font_name, false);
     s->_label_font  = make_font(dpi, c->ui_font_size,     c->ui_font_name, false);
     s->_small_font  = make_font(dpi, c->ui_font_size - 2, c->ui_font_name, false);
     s->_mono_font   = make_font(dpi, mono,               c->font_name,    false);
     s->_italic_font = make_font(dpi, c->ui_font_size,    c->ui_font_name, true);
+    s->_strip_w     = 0;   /* the tab labels re-measure with the new font */
 }
 
 void settings_make_brushes(SettingsWindow* s)
@@ -262,12 +283,6 @@ static LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
     HWND src = (HWND)lp;
     const ConfigKey* table = config_key_table(NULL);
 
-    if (id >= SET_ID_TAB && id < SET_ID_TAB + SETTINGS_TAB_COUNT) {
-        s->_tab = id - SET_ID_TAB;
-        settings_layout(s);
-        return 0;
-    }
-
     if (id == SET_ID_FILTER) {
         if (note == EN_CHANGE) {
             char* text = window_text_utf8(src);
@@ -340,6 +355,70 @@ static LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
     return 0;
 }
 
+/* The tab strip draws its own tabs; its background is the band colour so the
+   strip matches the header. Subclassing keeps the control's own painting. */
+static SettingsWindow* settings_of_strip(HWND hwnd)
+{
+    HWND parent = GetParent(hwnd);
+    if (!parent) return NULL;
+    return (SettingsWindow*)GetWindowLongPtrW(parent, GWLP_USERDATA);
+}
+
+static LRESULT CALLBACK strip_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+{
+    SettingsWindow* s = settings_of_strip(hwnd);
+    if (!s || !s->_tabs_proc) return DefWindowProcW(hwnd, msg, wp, lp);
+
+    if (msg == WM_ERASEBKGND) {
+        RECT r;
+        if (s->_band_brush && GetClientRect(hwnd, &r)) FillRect((HDC)wp, &r, s->_band_brush);
+        return 1;
+    }
+    return CallWindowProcW(s->_tabs_proc, hwnd, msg, wp, lp);
+}
+
+static bool settings_create_tabs(SettingsWindow* s)
+{
+    app_assert(s != NULL);
+
+    if (!settings_init_tabs()) return false;
+
+    s->_tabs = CreateWindowExW(0, WC_TABCONTROLW, L"",
+                               WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | TCS_MULTILINE,
+                               0, 0, 1, 1, s->_hwnd, NULL,
+                               GetModuleHandleW(NULL), NULL);
+    if (!s->_tabs) {
+        util_set_error("could not create the tab control");
+        return false;
+    }
+    SendMessageW(s->_tabs, TCM_SETUNICODEFORMAT, 1, 0);
+
+    for (int i = 0; i < SETTINGS_TAB_COUNT; ++i) {
+        wchar_t* wide = wide_from_utf8(g_tabs[i].label);
+        if (!wide) {
+            util_set_error("out of memory for a tab label");
+            return false;
+        }
+        TCITEMW item;
+        memset(&item, 0, sizeof(item));
+        item.mask    = TCIF_TEXT;
+        item.pszText = wide;
+        int ok = (int)SendMessageW(s->_tabs, TCM_INSERTITEMW, (WPARAM)i, (LPARAM)&item) >= 0;
+        free(wide);
+        if (!ok) {
+            util_set_error("could not add the '%s' tab", g_tabs[i].label);
+            return false;
+        }
+    }
+
+    s->_tabs_proc = (WNDPROC)SetWindowLongPtrW(s->_tabs, GWLP_WNDPROC, (LONG_PTR)strip_proc);
+    if (!s->_tabs_proc) {
+        util_set_error("could not hook the tab control");
+        return false;
+    }
+    return true;
+}
+
 static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     SettingsWindow* s = (SettingsWindow*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
@@ -386,6 +465,19 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             if (s->_scroll_pos < 0) s->_scroll_pos = 0;
             settings_layout(s);
             return 0;
+
+        case WM_NOTIFY: {
+            if (!s) return 0;
+            const NMHDR* hdr = (const NMHDR*)lp;
+            if (hdr->hwndFrom == s->_tabs && hdr->code == TCN_SELCHANGE) {
+                int sel = (int)TabCtrl_GetCurSel(s->_tabs);
+                if (sel >= 0 && sel < SETTINGS_TAB_COUNT) {
+                    s->_tab = sel;
+                    settings_layout(s);
+                }
+            }
+            return 0;
+        }
 
         case WM_COMMAND:
             if (s) return settings_command(s, wp, lp);
@@ -492,15 +584,9 @@ SettingsWindow* settings_window_create(Window* owner)
     s->_stage_ready = true;
     settings_update_changed(s);
 
-    for (int i = 0; i < SETTINGS_TAB_COUNT; ++i) {
-        s->_tab_btn[i] = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
-                                        0, 0, 1, 1, s->_hwnd,
-                                        (HMENU)(UINT_PTR)(SET_ID_TAB + i), GetModuleHandleW(NULL), s);
-        if (!s->_tab_btn[i]) {
-            util_set_error("could not create a settings tab button");
-            settings_window_destroy(s);
-            return NULL;
-        }
+    if (!settings_create_tabs(s)) {
+        settings_window_destroy(s);
+        return NULL;
     }
 
     s->_apply  = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
@@ -581,11 +667,20 @@ const char* test_settings_tab_id(const SettingsWindow* s, int index)
     return g_tabs[index].id;
 }
 
-HWND test_settings_tab_button(const SettingsWindow* s, int index)
+HWND test_settings_tab_control(const SettingsWindow* s)
 {
     app_assert(s != NULL);
-    if (index < 0 || index >= SETTINGS_TAB_COUNT) return NULL;
-    return s->_tab_btn[index];
+    return s->_tabs;
+}
+
+/* Select a tab through the tab control and rebuild the page. */
+bool test_settings_select_tab(SettingsWindow* s, int index)
+{
+    app_assert(s != NULL);
+    if (index < 0 || index >= SETTINGS_TAB_COUNT) return false;
+    if (TabCtrl_SetCurSel(s->_tabs, index) < 0) return false;
+    settings_layout(s);
+    return true;
 }
 
 int test_settings_active_tab(const SettingsWindow* s)
@@ -732,11 +827,20 @@ bool test_settings_tab_rect(const SettingsWindow* s, int index, int* x, int* y, 
 {
     app_assert(s != NULL);
     if (!x || !y || !w || !h || index < 0 || index >= SETTINGS_TAB_COUNT) return false;
+
     RECT rc;
-    if (!GetWindowRect(s->_tab_btn[index], &rc)) return false;
-    POINT tl = { rc.left, rc.top };
+    if (!TabCtrl_GetItemRect(s->_tabs, index, &rc)) return false;
+
+    /* Item rectangles are relative to the tab control's client area. */
+    RECT box;
+    if (!GetWindowRect(s->_tabs, &box)) return false;
+    POINT tl = { box.left, box.top };
     if (!ScreenToClient(s->_hwnd, &tl)) return false;
-    *x = tl.x; *y = tl.y; *w = rc.right - rc.left; *h = rc.bottom - rc.top;
+
+    *x = tl.x + (int)rc.left;
+    *y = tl.y + (int)rc.top;
+    *w = (int)(rc.right - rc.left);
+    *h = (int)(rc.bottom - rc.top);
     return true;
 }
 

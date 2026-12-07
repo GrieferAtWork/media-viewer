@@ -7,7 +7,7 @@
 /* --------------------------------------------------------------------------
    ui_settings_paint.c - the panel background, the warning band, the status
    line, the row labels, the colour swatches, and the faces of the owner-drawn
-   tab strip, footer buttons, revert/reset icons and trigger chips.
+   footer buttons, revert/reset icons and trigger chips.
    -------------------------------------------------------------------------- */
 
 static void draw_text(HDC dc, const char* utf8, RECT r, HFONT font, COLORREF color)
@@ -156,20 +156,6 @@ void settings_draw_item(SettingsWindow* s, const DRAWITEMSTRUCT* dis)
                   (int)(dis->rcItem.right - dis->rcItem.left),
                   (int)(dis->rcItem.bottom - dis->rcItem.top) };
     int id = (int)dis->CtlID;
-
-    if (id >= SET_ID_TAB && id < SET_ID_TAB + SETTINGS_TAB_COUNT) {
-        bool selected = (s->_tab == id - SET_ID_TAB);
-        FillRect(dc, &face, selected ? s->_bg_brush : s->_band_brush);
-        wchar_t* wide = wide_from_utf8(g_tabs[id - SET_ID_TAB].label);
-        if (wide) {
-            SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
-            SelectObject(dc, selected ? s->_head_font : s->_label_font);
-            DrawTextW(dc, wide, -1, &face, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-            free(wide);
-        }
-        ReleaseDC(dis->hwndItem, dc);
-        return;
-    }
 
     if (id == SET_ID_APPLY)  { draw_face(dc, &face, c, "Apply",  (dis->itemState & ODS_DISABLED) != 0); ReleaseDC(dis->hwndItem, dc); return; }
     if (id == SET_ID_SAVE)   { draw_face(dc, &face, c, "Save",   (dis->itemState & ODS_DISABLED) != 0); ReleaseDC(dis->hwndItem, dc); return; }

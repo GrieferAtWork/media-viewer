@@ -162,34 +162,36 @@ static void settings_layout_inner(SettingsWindow* s)
     s->_tab_h     = dpi_scale(SET_TAB_H, dpi);
     s->_foot_h    = dpi_scale(SET_FOOT_H, dpi);
 
-    /* The tab strip: buttons in rows, each as wide as its label. */
-    HDC meas = GetDC(s->_hwnd);
-    SelectObject(meas, s->_label_font);
-    int tab_row_h  = dpi_scale(SET_TAB_H, dpi);
-    int right_edge = w - s->_pad;
-    int tx = s->_pad, ty = s->_pad / 2, rows = 1;
-    for (int i = 0; i < SETTINGS_TAB_COUNT; ++i) {
-        wchar_t* wide = wide_from_utf8(g_tabs[i].label);
-        SIZE sz = { 0, 0 };
-        if (wide) { GetTextExtentPoint32W(meas, wide, (int)wcslen(wide), &sz); free(wide); }
-        int btn_w = sz.cx + dpi_scale(14, dpi);
-        if (tx + btn_w > right_edge && tx > s->_pad) {
-            tx = s->_pad;
-            ty += tab_row_h;
-            ++rows;
+    int sel = (int)TabCtrl_GetCurSel(s->_tabs);
+    if (sel >= 0 && sel < SETTINGS_TAB_COUNT) s->_tab = sel;
+
+    /* The tab strip is a WC_TABCONTROL: the system sizes the tabs and wraps them
+       into rows. Lay it out tall, measure the rows it used, then shrink to fit.
+       The rows only depend on the width and the font, so the measurement is
+       repeated only when one of them changes. */
+    int tab_row_h = dpi_scale(SET_TAB_H, dpi);
+    if (s->_strip_w != w || s->_strip_dpi != (int)dpi) {
+        s->_strip_w   = w;
+        s->_strip_dpi = (int)dpi;
+
+        MoveWindow(s->_tabs, 0, 0, w, tab_row_h * 3, TRUE);
+
+        int used = 0;
+        for (int i = 0; i < SETTINGS_TAB_COUNT; ++i) {
+            RECT ir;
+            if (TabCtrl_GetItemRect(s->_tabs, i, &ir) && ir.bottom > used) used = (int)ir.bottom;
         }
-        s->_tab_w[i] = btn_w;
-        MoveWindow(s->_tab_btn[i], tx, ty, btn_w, tab_row_h, TRUE);
-        tx += btn_w + dpi_scale(4, dpi);
+        s->_tab_h = settings_larger(tab_row_h, used) + dpi_scale(2, dpi);
+        MoveWindow(s->_tabs, 0, 0, w, s->_tab_h, TRUE);
     }
-    s->_tab_rows = rows;
-    s->_tab_h    = rows * tab_row_h + s->_pad / 2;
 
     int scroll_w  = dpi_scale(SET_SCROLL_W, dpi);
     int panel_w   = settings_larger(1, w - 2 * s->_pad - scroll_w);
 
     /* The label column is as wide as the widest label on the page. */
     int label_w = 0;
+    HDC meas = GetDC(s->_hwnd);
+    SelectObject(meas, s->_label_font);
     for (int i = 0; i < key_count; ++i) {
         if (!key_listed(s, &table[i])) continue;
         const char* head = (s->_tab == ALL_TAB) ? table[i].name : table[i].label;

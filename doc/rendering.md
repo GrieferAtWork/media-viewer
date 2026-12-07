@@ -427,9 +427,12 @@ a `SettingsWindow*` per window, `NULL` while closed; the owner's `WM_CLOSE` and
 It is a top-level owned window of its own class, driven by the same message loop as the
 main window (`WM_DESTROY` posts no quit), and laid out in logical (96 dpi) pixels scaled
 by `dpi_scale`: a tab strip, a warning band below it, a scrollable panel, and a footer
-with the status line and the Apply/Save/Cancel buttons. `ui_settings_layout.c` builds the
-page and its controls, `ui_settings_paint.c` draws the panel, the bands, the status text,
-the row labels, the colour swatches and the owner-drawn faces. `WM_ERASEBKGND` is answered
+with the status line and the Apply/Save/Cancel buttons. The strip is a `WC_TABCONTROL`
+(`SysTabControl32`) common control with `TCS_MULTILINE`, initialized with
+`InitCommonControlsEx` (`ICC_TAB_CLASSES`); `TCN_SELCHANGE` picks the page, the control's
+item rectangles give the strip height. `ui_settings_layout.c` builds the page and its
+controls, `ui_settings_paint.c` draws the panel, the bands, the status text, the row
+labels, the colour swatches and the owner-drawn faces. `WM_ERASEBKGND` is answered
 with 1 and `WM_PAINT` fills the client area.
 
 Every page comes from the config key table: the tabs are its `tab` field, the headings its
@@ -454,8 +457,8 @@ settings" page. Apply, Save and Cancel are disabled while nothing is pending. Fo
 window to the suggested rect. Self-tests reach the dialog through the `test_settings_*()`
 hooks in `ui_settings.h`.
 
-The tab strip starts at the left edge and wraps to a second row when a button would pass
-the right edge; the strip band is as tall as its rows. The label column is the width of the
+The tab strip spans the whole client width; the control wraps the tabs into rows on its
+own and the strip band is as tall as the rows it used. The label column is the width of the
 longest label on the page (minimum 120 logical pixels, at most three quarters of the panel),
 so the controls sit right after the labels. Colour swatches are framed with the band colour
 so dark values stay distinguishable from the dark panel. Text is drawn with

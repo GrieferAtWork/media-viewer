@@ -1,5 +1,7 @@
 #include "test_phase15.h"
 
+#include <commctrl.h>
+
 #include "fixtures.h"
 #include "test_frame.h"
 #include "../config.h"
@@ -35,7 +37,7 @@ static void select_tab(SettingsWindow* s, const char* id)
     int idx = tab_of(s, id);
     expect(idx >= 0, "there is no '%s' tab", id);
     if (idx < 0) return;
-    SendMessageW(test_settings_tab_button(s, idx), BM_CLICK, 0, 0);
+    expect(test_settings_select_tab(s, idx), "the '%s' tab cannot be selected", id);
     expect(test_settings_active_tab(s) == idx, "the '%s' tab is not active", id);
 }
 
@@ -586,6 +588,30 @@ static void t15_17_footer_status_and_buttons(Window* win)
     test_frame_free(f);
 }
 
+/* -------------------------------------------------------------- T15.18 */
+
+/* A click on the strip selects the tab: TCN_SELCHANGE of the tab control drives
+   the page rebuild. */
+static void t15_18_clicking_a_tab_selects_it(Window* win)
+{
+    SettingsWindow* s = open_settings(win);
+    if (!s) return;
+
+    select_tab(s, "general");
+    expect(test_settings_control(s, "zoom-step") == NULL, "the zoom key is visible on the general tab");
+
+    RECT item;
+    expect(TabCtrl_GetItemRect(test_settings_tab_control(s), 4, &item), "tab 4 has no rectangle");
+
+    HWND tabs = test_settings_tab_control(s);
+    SendMessageW(tabs, WM_LBUTTONDOWN, 0,
+                 MAKELONG(item.left + (item.right - item.left) / 2,
+                          item.top  + (item.bottom - item.top) / 2));
+
+    expect(test_settings_active_tab(s) == 4, "clicking the strip did not select the zoom tab");
+    expect(test_settings_control(s, "zoom-step") != NULL, "the zoom page was not rebuilt");
+}
+
 const Test phase15_settings_tests[] = {
     INTEGRATION_TEST("T15.1", "the All settings page holds a control for every config key",    t15_1_every_key_has_a_control),
     INTEGRATION_TEST("T15.2", "every key has its home tab, keys without one only All settings",  t15_2_tabs_hold_their_own_keys),
@@ -604,5 +630,6 @@ const Test phase15_settings_tests[] = {
     INTEGRATION_TEST("T15.15", "each listed key has its label painted on the page",              t15_15_row_labels_are_painted),
     INTEGRATION_TEST("T15.16", "colour swatches are visible against a dark panel",              t15_16_swatch_visible_against_dark_panel),
     INTEGRATION_TEST("T15.17", "the footer shows the status line and the button faces",         t15_17_footer_status_and_buttons),
+    INTEGRATION_TEST("T15.18", "clicking a tab in the strip selects it and rebuilds the page",   t15_18_clicking_a_tab_selects_it),
     TEST_TABLE_END
 };

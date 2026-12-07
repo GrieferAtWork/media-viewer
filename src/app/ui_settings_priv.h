@@ -4,6 +4,7 @@
 #include "ui_settings.h"
 
 #include <windows.h>
+#include <commctrl.h>
 #include "config.h"
 #include "config_bindings.h"
 #include "input.h"
@@ -58,7 +59,6 @@ enum {
     SET_ID_REVERT  = 2000,
     SET_ID_RESET   = 3000,
     SET_ID_CHIP    = 4000,
-    SET_ID_TAB     = 5000,
     SET_ID_FILTER  = 7000,
     SET_ID_APPLY   = 8001,
     SET_ID_SAVE    = 8002,
@@ -86,13 +86,12 @@ struct SettingsWindow {
 
     int     _tab;                           /* [0..SETTINGS_TAB_COUNT-1]                    */
     int     _page_tab;                      /* the tab the controls belong to               */
-    HWND    _tab_btn[SETTINGS_TAB_COUNT];   /* [1..1]                                        */
+    HWND    _tabs;                          /* [1..1] the WC_TABCONTROL carrying the tabs   */
+    WNDPROC _tabs_proc;                     /* [1..1] the tab control's message proc        */
+    int     _strip_w, _strip_dpi;           /* width/dpi the strip was last measured at     */
     HWND    _filter;                        /* [1..1] the "All settings" filter edit        */
     char*   _filter_text;                   /* [1..1] [owned]                               */
     char*   _page_filter;                   /* [1..1] [owned] filter the controls were built*/
-
-    int     _tab_rows;                      /* rows the strip wraps into                  */
-    int     _tab_w[SETTINGS_TAB_COUNT];     /* device px width of each tab button         */
 
     SettingsRow* _rows;                     /* [1..1] [owned] [0.._row_count]               */
     int          _row_count;
