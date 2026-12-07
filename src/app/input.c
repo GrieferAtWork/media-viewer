@@ -159,6 +159,26 @@ static void seek_along_run(Anim* anim, Video* video, int direction)
     else if (anim) anim_seek_ms(anim, anim_frame_offset_ms(anim) + delta);
 }
 
+/* Where the context menu comes up when no pointer gesture opened it: the pointer
+   when it sits inside the client area, the middle of the client area otherwise. */
+static void menu_anchor(Window* win, int* x, int* y)
+{
+    int cw = 0, ch = 0;
+    window_get_client_size(win, &cw, &ch);
+
+    POINT pt;
+    HWND hwnd = window_handle(win);
+    if (hwnd && GetCursorPos(&pt) && ScreenToClient(hwnd, &pt) &&
+        pt.x >= 0 && pt.y >= 0 && pt.x < cw && pt.y < ch) {
+        *x = pt.x;
+        *y = pt.y;
+        return;
+    }
+
+    *x = cw / 2;
+    *y = ch / 2;
+}
+
 void input_execute_command(Window* win, Command cmd)
 {
     if (cmd == CMD_NONE) return;
@@ -263,6 +283,12 @@ void input_execute_command(Window* win, Command cmd)
         case CMD_ABOUT:
             window_toggle_about(win);
             break;
+        case CMD_OPEN_MENU: {
+            int mx, my;
+            menu_anchor(win, &mx, &my);
+            window_menu_show(win, mx, my);
+            break;
+        }
         case CMD_PLAY_PAUSE:
             ui_bar_toggle_play_pause(window_bar(win));
             break;

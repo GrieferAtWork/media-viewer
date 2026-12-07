@@ -893,6 +893,51 @@ static void t7_95_menu_entries_show_their_bindings(Window* win)
     test_close_scene(win, f);
 }
 
+/* -------------------------------------------------------------- T7.96 */
+
+/* The keyboard menu key opens the context menu: a key trigger like any other,
+   so it can be rebound or taken away. */
+static void t7_96_menu_key_opens_the_menu(Window* win)
+{
+    p7_bar_always();
+    Frame* f = test_scene(win, "seed8.png", 600, 400);
+    ui_invalidate(window_render(win));
+
+    expect(test_config_binding_count(CMD_OPEN_MENU) == 1,
+           "the menu key has %d triggers", test_config_binding_count(CMD_OPEN_MENU));
+
+    int before = test_ui_menu_show_count(window_menu(win));
+    test_ui_send_key(win, VK_APPS);
+    expect(test_ui_menu_show_count(window_menu(win)) == before + 1,
+           "the menu key did not open the menu");
+
+    /* Rebinding moves it: the bare key stops working, the new one takes over. */
+    config_set("bind-open-menu", "f9");
+    before = test_ui_menu_show_count(window_menu(win));
+    test_ui_send_key(win, VK_APPS);
+    expect(test_ui_menu_show_count(window_menu(win)) == before,
+           "the menu key still opened the menu after being rebound");
+    test_ui_send_key(win, VK_F9);
+    expect(test_ui_menu_show_count(window_menu(win)) == before + 1,
+           "the rebound key did not open the menu");
+
+    /* 'none' leaves the key with no effect. */
+    config_set("bind-open-menu", "none");
+    before = test_ui_menu_show_count(window_menu(win));
+    test_ui_send_key(win, VK_APPS);
+    test_ui_send_key(win, VK_F9);
+    expect(test_ui_menu_show_count(window_menu(win)) == before,
+           "an unbound menu key still opened the menu");
+
+    /* The right click keeps opening it regardless. */
+    test_ui_mouse_right_click(win, 100, 100);
+    expect(test_ui_menu_show_count(window_menu(win)) == before + 1,
+           "the right click stopped opening the menu");
+
+    config_set("bind-open-menu", test_config_default_text("bind-open-menu"));
+    test_close_scene(win, f);
+}
+
 /* ------------------------------------------------------ registration */
 
 const Test phase7_menu_tests[] = {
@@ -907,5 +952,6 @@ const Test phase7_menu_tests[] = {
     INTEGRATION_TEST("T7.92", "the zoom-rule entries set their rule and mark the one in effect", t7_92_zoom_rule_entries_set_and_mark_the_rule),
     INTEGRATION_TEST("T7.94", "the menu-items layout orders entries, nests sub-menus, and rejects bad text", t7_94_menu_layout_config),
     INTEGRATION_TEST("T7.95", "menu entries show their key bindings in a second column", t7_95_menu_entries_show_their_bindings),
+    INTEGRATION_TEST("T7.96", "the keyboard menu key opens the context menu", t7_96_menu_key_opens_the_menu),
     TEST_TABLE_END,
 };

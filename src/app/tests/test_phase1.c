@@ -165,6 +165,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"bind-rename-cancel",    "none"},
     {"bind-settings-close",   "none"},
     {"bind-about",            "f1"},
+    {"bind-open-menu",        "apps"},
 };
 
 static void t1_1_defaults(void)

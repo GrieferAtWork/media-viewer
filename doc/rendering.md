@@ -333,7 +333,9 @@ the mouse is captured, so the press is the only message that can install the dra
 A menu is an object: `ui_menu_init(menu, owner_window)` fills it, `ui_menu_fini(menu)`
 releases the popup and the font, and every call works on that instance, so several menus
 can live in one process. `window.c` keeps one instance per window; `window_menu(win)` is
-it and `window_menu_show(win, x, y)` is how the gesture opens it. The popup is rebuilt
+it and `window_menu_show(win, x, y)` is how it comes up: a right click at the pointer,
+or the `bind-open-menu` key (`apps`) at the pointer when it lies inside the client
+area and at the client's centre otherwise (`input.c`). The popup is rebuilt
 whenever it is shown or inspected, so its entries match the media on screen.
 
 `ui_menu.c` builds the popup from the `menu-items` layout (`doc/config.md`): each item

@@ -62,6 +62,7 @@ static const char* g_cmd_names[CMD_COUNT] = {
     "move_to_trash",       /* CMD_MOVE_TO_TRASH     */
     "close",               /* CMD_CLOSE_APP         */
     "about",               /* CMD_ABOUT             */
+    "open_menu",           /* CMD_OPEN_MENU         */
 };
 
 /* Spellings that differ from the enum identifier. */

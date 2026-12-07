@@ -84,6 +84,8 @@ typedef enum Command {
     CMD_CLOSE_APP,             /* quit the viewer */
     CMD_ABOUT,                 /* the About window: open it, or close it
                                   when it is already open */
+    CMD_OPEN_MENU,             /* the right-click menu, opened from the keyboard
+                                  (the "apps"/context-menu key) */
 
     CMD_COUNT
 } Command;

@@ -86,6 +86,7 @@ const char* ui_menu_label(Command cmd)
         case CMD_MOVE_TO_TRASH:     return "Move to trash";
         case CMD_CLOSE_APP:         return "Close";
         case CMD_ABOUT:             return "About";
+        case CMD_OPEN_MENU:         return "Open menu";
         default:                    return NULL;
     }
 }

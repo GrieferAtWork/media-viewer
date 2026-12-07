@@ -115,7 +115,7 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `reopen-after-restart` | true | bool | reject |
 | `touchpad-enabled` | true | bool | reject |
 | `touchpad-scale-x` / `touchpad-scale-y` | 1500 / 1500 | 0.0..100000.0 | clamp |
-| `bind-*` (32 keys) | see "Bindings" | trigger lists | reject |
+| `bind-*` (34 keys) | see "Bindings" | trigger lists | reject |
 
 Sizes are logical (96 dpi) pixels; `dpi_scale()` converts them at use time.
 Touchpad scales are the exception: they are DPI-adjusted screen pixels that a full
@@ -209,8 +209,10 @@ is held). `_on_media` limits a gesture to clicks above the control-bar band
 (`ui_bar_band_top`) and not on the split separator; `_on_split_divider` limits it
 to the pointer being within grab distance of that separator (`doc/split.md`).
 Binding a gesture takes over its default behaviour — a bound
-`right_click` no longer opens the context menu. The mouse wheel is not a binding:
-it always zooms about the cursor.
+`right_click` no longer opens the context menu. The `apps` key opens the context
+menu as well, at the pointer when it is inside the client area and at its centre
+otherwise; unbinding `bind-open-menu` leaves the key with no effect. The mouse
+wheel is not a binding: it always zooms about the cursor.
 
 | Key | Default triggers | Command |
 |---|---|---|
@@ -227,6 +229,7 @@ it always zooms about the cursor.
 | `bind-rename` / `bind-explorer` / `bind-copy-filename` / `bind-copy-reference` / `bind-move-to-trash` | `f2` / `u` / `ctrl+c` / `ctrl+shift+c` / `delete` | file actions |
 | `bind-open-externally` / `bind-reload` / `bind-settings` / `bind-close-app` / `bind-about` | `e` / `f5, ctrl+r` / `ctrl+p` / `ctrl+w` / `f1` | open / reload / settings / quit / About |
 | `bind-rename-confirm` / `bind-rename-cancel` / `bind-settings-close` | `none` | dialog buttons |
+| `bind-open-menu` | `apps` | the context menu, at the pointer |
 
 ## Derived rules
 

@@ -58,6 +58,7 @@ static const int g_icon_ids[CMD_COUNT] = {
     CMD_ICON_MOVE_TO_TRASH,  /* CMD_MOVE_TO_TRASH     */
     CMD_ICON_CLOSE,          /* CMD_CLOSE_APP         */
     0,                       /* CMD_ABOUT             */
+    0,                       /* CMD_OPEN_MENU         */
 };
 
 /* LoadResource returns a pointer into the mapped file, valid for the whole

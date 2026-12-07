@@ -162,6 +162,7 @@ static const KeyDef g_keys[] = {
     {"bind-rename-cancel",    K_BINDING, "none",                                        OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_RENAME_CANCEL},
     {"bind-settings-close",   K_BINDING, "none",                                        OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_SETTINGS_CLOSE},
     {"bind-about",            K_BINDING, "f1",                                          OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_ABOUT},
+    {"bind-open-menu",        K_BINDING, "apps",                                        OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_OPEN_MENU},
 };
 
 #define KEY_COUNT (int)countof(g_keys)
