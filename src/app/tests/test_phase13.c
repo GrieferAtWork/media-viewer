@@ -276,7 +276,7 @@ static void t13_5_loop_video(Window* win)
     expect(video_playing(video), "the video stopped at the end although looping is on");
     expect(video_position_ms(video) == 0, "after the loop the position is %d ms",
            video_position_ms(video));
-    expect(test_video_wait_seek(video, 0, 500), "the loop decoded nothing");
+    expect(test_video_frames_ready(video) > 0, "the loop queued nothing for the new run");
     test_video_settle(win);
     test_expect_flat_frame(win, 0, "the frame the loop returned to");
 
@@ -794,6 +794,59 @@ static void t13_24_split_video_keeps_its_audio(Window* win)
     test_expect_flat_frame(win, 0, "the frame the loop returned to");
 }
 
+/* ---------------- T13.26 the looped run is decoded before the wrap, with its sound */
+
+static void t13_26_soft_loop(Window* win)
+{
+    test_config_set_bool("loop-videos", true);
+    long before = test_audio_sample_count();
+
+    Video* video = test_video_scene(win, "video_av.mkv");
+    if (!video) return;
+
+    /* Still inside the first run, the decoder is already reading the next one:
+       it reaches past the end of the file without the container being exhausted. */
+    for (int frame = 0; frame < kVideoFrames - 2; ++frame) advance_one_frame(video, win);
+    expect(video_position_ms(video) == (kVideoFrames - 2) * kFrameMs, "the run is at %d ms",
+           video_position_ms(video));
+    expect(test_video_decoded_ms(video) >= video_duration_ms(video),
+           "the decoder stopped at %d ms of a %d ms file",
+           test_video_decoded_ms(video), video_duration_ms(video));
+    expect(test_video_run_ms(video) == kVideoMs, "the decoder rewound by %d ms",
+           test_video_run_ms(video));
+    expect(!video_eof(video), "the loop left the container exhausted");
+
+    /* The wrap: the clock and the sink start over, the decoded frames stay put. */
+    advance_one_frame(video, win);
+    advance_one_frame(video, win);
+
+    expect(video_playing(video), "the looping video stopped at the end");
+    expect(video_position_ms(video) == 0, "the loop wrapped to %d ms", video_position_ms(video));
+    expect(test_video_run_ms(video) == 0, "the wrap left the run offset at %d ms",
+           test_video_run_ms(video));
+    expect(test_video_frames_ready(video) > 0, "the rewind dropped the frames of the new run");
+    test_video_settle(win);
+    test_expect_flat_frame(win, 0, "the frame the loop returned to");
+
+    /* The sound carries on: the whole first pass, then the second run from its
+       first sample, with no gap. */
+    long count = test_audio_sample_count() - before;
+    expect(count > (long)kAudioRate * 2, "the loop fed only %ld samples to the sink", count);
+
+    int mismatches = 0;
+    short second_start = test_audio_sample_at(before + (long)kAudioRate * 2);
+    short want_first = (short)fixture_audio_sample(0, kAudioRate);
+    expect(second_start == want_first, "the looped audio starts with %d, expected %d",
+          second_start, want_first);
+    for (long i = (long)kAudioRate * 2; i < count; ++i) {
+        short got  = test_audio_sample_at(before + i);
+        short want = (short)fixture_audio_sample((int)((i - (long)kAudioRate * 2) / 2), kAudioRate);
+        if (got != want) mismatches++;
+    }
+    expect(mismatches == 0, "%ld of the %ld looped samples differ from the fixture",
+           (long)mismatches, count - (long)kAudioRate * 2);
+}
+
 /* ---------------- T13.25 the sink accepts an apartment it did not open */
 
 /* A text pane's Scintilla window opens an STA COM apartment on the UI thread
@@ -834,6 +887,7 @@ const Test phase13_video_tests[] = {
     INTEGRATION_TEST("T13.22", "the frames are held to the sink's audio clock",    t13_22_audio_sync),
     INTEGRATION_TEST("T13.23", "the audio clock restarts with a seek",            t13_23_sync_after_seek),
     INTEGRATION_TEST("T13.24", "a split video keeps its sound and loops",         t13_24_split_video_keeps_its_audio),
+    INTEGRATION_TEST("T13.26", "the looped run is decoded before the wrap",       t13_26_soft_loop),
     INTEGRATION_TEST("T13.25", "the audio engine accepts a thread already in an STA apartment", t13_25_sink_shares_an_existing_apartment),
     TEST_TABLE_END
 };

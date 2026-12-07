@@ -89,6 +89,7 @@ int  test_video_frames_ready(const Video* video);            // [lock] frames de
 int  test_video_decoded_ms(const Video* video);              // [lock] how far into the file the decoder has read
 int  test_video_pcm_samples(const Video* video);             // [lock] audio samples waiting for the sink
 int  test_video_decode_ahead_ms(const Video* video);         // the configured lookahead target
+int  test_video_run_ms(const Video* video);                  // [lock] display-time offset of the run being read: 0 inside the first pass, one duration per loop
 
 /* The sink's own audio clock: where inside the file the sound reaching the device
    is, -1 while there is no sink. The stub sink plays nothing, so a test drives its

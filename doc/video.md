@@ -41,6 +41,14 @@ nudge (`doc/loaderthread.md`), and so does a frame whose stamp is at or before `
 while the item is paused; a frame boundary posts nothing. With nothing to do the worker
 blocks on `_queue_event`: an idle video costs no CPU.
 
+With `loop-videos` on and the item playing, the end of the container is not the end of
+the decode: at EOF the packets are flushed, the container is seeked back to its earliest
+stream start, both decoders' buffers are flushed and `_run_ms` grows by `_duration_ms`.
+The next run's frames and PCM therefore sit in the buffers with stamps one duration
+higher, so the ring is already full when the position reaches the wrap. A paused item
+stays at its last frame; a container with no reported length, or one that cannot be
+seeked, stays exhausted.
+
 ## Decoders
 
 The video decoder is chosen per stream. `video-hardware-decode` selects how:
@@ -58,14 +66,15 @@ frame, which the decoder then owns.
 
 Every received picture becomes one `AVFrame` the decoder allocated with
 `av_frame_alloc`: no pixel copy, no conversion. Stamps are relative to the earliest
-stream start (`_base_ms`); a frame without a pts is timed as its index times the exact
-frame interval. Frames sit oldest-first in `_frames` as `VideoFrame { frame, pts_ms }`;
+stream start (`_base_ms`), plus `_run_ms` - the offset of the run being read, one
+duration per loop; a frame without a pts is timed as its index times the exact frame
+interval. Frames sit oldest-first in `_frames` as `VideoFrame { frame, pts_ms }`;
 a picture decoded while `_seek_ms` is pending is freed before it joins the ring.
 `video_harvest` moves every frame whose stamp is at or before `_play_ms` into `_shown`
 and compacts the ring. `_shown_ms` is the stamp of the picture that moved there; emptying
-the ring (a seek, a loop restart) sets it to -1, so the frame still on screen is never
-counted as one the decoder produced for the new position. `media.c` holds a view of
-`_shown` and scales it for the screen itself with `sws_scale` (doc/media.md).
+the ring (a seek, a loop restart) or a soft rewind sets it to -1, so the frame still on
+screen is never counted as one the decoder produced for the new position. `media.c` holds
+a view of `_shown` and scales it for the screen itself with `sws_scale` (doc/media.md).
 
 ## PCM
 
@@ -145,6 +154,15 @@ so the picture it landed on is painted without a frame boundary.
 queued, no PCM waits, the sink has no buffers left and `_play_ms` has reached
 `_duration_ms`. Then `loop-videos` seeks to 0, otherwise playback stops:
 sink paused, `_playing` false.
+
+The usual looped run is never drained: the decoder rewound long before, so the end of
+a run is a wrap. When `_play_ms` reaches `_run_ms`, `video_harvest` soft-rewinds: every
+stamp on the timeline (`_play_ms`, the ring's `pts_ms`, `_video_to_ms`, `_audio_to_ms`,
+`_audio_end_ms`, `_pcm_base_ms`, `_audio_anchor_ms`) drops by `_run_ms` and `_run_ms`
+becomes 0. Nothing is discarded: the frames already decoded for the new run stay in the
+ring and the sink is not flushed, so the sound plays straight through the wrap.
+`_shown_ms` is set to -1: the picture left on screen is the last one of the run that
+ended. A seek clears `_run_ms` outright.
 
 ## Ownership and shutdown
 

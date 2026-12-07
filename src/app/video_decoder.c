@@ -173,6 +173,7 @@ static void push_frame(Decoder* d, AVFrame* frame, int64_t stamp_ms)
             when = pts_to_ms(frame->pts, d->_fmt->streams[d->_vstream]->time_base) - d->_base_ms;
         else
             when = frame_time_ms(d, d->_frames_decoded);
+        when += v->_run_ms;   /* frames of a looped run sit on the loop timeline */
     }
 
     if (frames_reserve(v, v->_frame_count + 1)) {
@@ -535,12 +536,51 @@ static void decode_audio_packet(Decoder* d)
                         - d->_base_ms;
 
         AcquireSRWLockExclusive(&v->_lock);
+        when_ms += v->_run_ms;
         if (pcm_waiting_samples(v) == 0) v->_pcm_base_ms = when_ms;   /* the buffer starts here */
         pcm_append(v, d->_pcm, (size_t)got * 2);
         v->_audio_to_ms   = when_ms;
         v->_audio_end_ms  = when_ms + (int64_t)got * 1000 / v->_audio_rate;
         ReleaseSRWLockExclusive(&v->_lock);
     }
+}
+
+/* The container ran out and `loop-videos` is on: rewind it to its earliest start
+   and move the timeline onto the next run, so the frames and the PCM of the loop
+   are in the buffers before the position reaches the end. false when the file has
+   no length to wrap by or cannot be seeked. Caller does not hold _lock. */
+static bool loop_rewind(Decoder* d)
+{
+    Video* v = d->_video;
+    const LibFFmpeg* ff = d->_ff;
+    app_assert(d != NULL);
+
+    config_lock();
+    bool looping = config()->loop_videos;
+    config_unlock();
+    if (!looping) return false;
+
+    AcquireSRWLockShared(&v->_lock);
+    int64_t duration = v->_duration_ms;
+    bool playing = v->_playing;
+    ReleaseSRWLockShared(&v->_lock);
+    /* A paused item stays parked at its last frame; the rewind happens when the
+       position's horizon runs past the end. */
+    if (duration <= 0 || !playing) return false;
+
+    int64_t ts = d->_base_ms * AV_TIME_BASE / 1000;
+    if (ff->avformat_seek_file(d->_fmt, -1, INT64_MIN, ts, INT64_MAX, AVSEEK_FLAG_BACKWARD) < 0)
+        return false;
+
+    ff->avcodec_flush_buffers(d->_vcodec);
+    if (d->_acodec) ff->avcodec_flush_buffers(d->_acodec);
+    d->_drop_before_pts = AV_NOPTS_VALUE;
+    d->_frames_decoded  = 0;
+
+    AcquireSRWLockExclusive(&v->_lock);
+    v->_run_ms += duration;
+    ReleaseSRWLockExclusive(&v->_lock);
+    return true;
 }
 
 /* Container -> one packet -> the buffers. false when the file is exhausted. */
@@ -555,10 +595,15 @@ bool decoder_step(Decoder* decoder)
     if (r == AVERROR_EOF) {
         ff->avcodec_send_packet(d->_vcodec, NULL);     /* flush what is still inside */
         if (d->_acodec) ff->avcodec_send_packet(d->_acodec, NULL);
+        AVFrame* tail;
+        while ((tail = receive_video_frame(d)) != NULL) push_frame(d, tail, -1);
+
         if (d->_frames_decoded == 0) {
             decoder_fail(d, "FFmpeg found no picture in \"%s\"", path_basename(v->_path));
             return false;
         }
+        if (loop_rewind(d)) return true;
+
         AcquireSRWLockExclusive(&v->_lock);
         mark_eof(v);
         ReleaseSRWLockExclusive(&v->_lock);

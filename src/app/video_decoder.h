@@ -70,6 +70,10 @@ struct Video {
     bool          _playing;        /* [lock(_lock)] the position advances with time       */
     bool          _eof;            /* [lock(_lock)] the container is exhausted            */
     int64_t       _play_ms;        /* [lock(_lock)] playback position inside the file     */
+    int64_t       _run_ms;         /* [lock(_lock)] display-time offset of the run being
+                                    read: 0 for the first pass, one duration per loop.
+                                    Stamps, the position and the audio clock all carry it;
+                                    the soft rewind takes it back to 0.               */
 
     VideoFrame*   _frames;         /* [owned] [0.._frame_count] [owned] [lock(_lock)] frames
                                     decoded ahead of the screen, oldest first */

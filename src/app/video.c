@@ -34,6 +34,22 @@ static int clamp_to_duration(const Video* v, int ms)   /* caller holds _lock */
     return ms;
 }
 
+/* The ceiling of the current timeline: the run being read starts at `_run_ms`,
+   so a looped run ends one duration later. No ceiling when the file reports no
+   length. */
+static int64_t timeline_end_ms(const Video* v)   /* caller holds _lock */
+{
+    return v->_duration_ms > 0 ? v->_run_ms + v->_duration_ms : 0;
+}
+
+static int64_t clamp_to_timeline(const Video* v, int64_t ms)   /* caller holds _lock */
+{
+    int64_t end = timeline_end_ms(v);
+    if (ms < 0) return 0;
+    if (end > 0 && ms > end) return end;
+    return ms;
+}
+
 static void wake_decoder(Video* v)
 {
     app_assert(v != NULL);
@@ -70,7 +86,7 @@ static bool sync_frames_to_audio(Video* v)   /* caller holds _lock */
 
     int64_t drift = v->_play_ms - audio_ms;
     if (drift > tolerance || drift < -tolerance) {
-        v->_play_ms = clamp_to_duration(v, (int)audio_ms);
+        v->_play_ms = clamp_to_timeline(v, audio_ms);
         return true;
     }
     return false;
@@ -92,7 +108,7 @@ void video_tick(Video* video, int delta_ms)   // [lock]
        the first harvest, not with the creation of the object. */
     if (!v->_playing || !v->_ready) { ReleaseSRWLockExclusive(&v->_lock); return; }
     v->_play_ms += delta_ms;
-    if (v->_duration_ms > 0 && v->_play_ms > v->_duration_ms) v->_play_ms = v->_duration_ms;
+    v->_play_ms = clamp_to_timeline(v, v->_play_ms);
 #ifndef WITHOUT_TESTS
     /* The stub sink plays nothing, so it has no voice to count samples: its clock
        follows the playback time the UI feeds. */
@@ -229,6 +245,27 @@ void video_work(Video* video)
 
 /* --------------------------------------------------------- UI thread */
 
+/* The decoder is already reading the looped run and the position has reached its
+   start: take the timeline back to file time. The clock, the sink's anchor and the
+   stamps of everything decoded so far move by one duration; the frames themselves
+   stay in the ring, so the loop plays on without waiting for a decode. Caller
+   holds _lock. */
+static void soft_rewind(Video* v)   /* caller holds _lock */
+{
+    int64_t off = v->_run_ms;
+    if (off <= 0) return;
+
+    v->_play_ms        -= off;
+    v->_run_ms          = 0;
+    v->_video_to_ms    -= off;
+    v->_pcm_base_ms    -= off;
+    if (v->_has_audio) { v->_audio_to_ms -= off; v->_audio_end_ms -= off; }
+    if (v->_audio_up)  v->_audio_anchor_ms -= off;   /* the sink keeps playing: its clock
+                                                     moves with the timeline */
+    for (int i = 0; i < v->_frame_count; ++i) v->_frames[i].pts_ms -= off;
+    v->_shown_ms = -1;   /* the picture on screen belongs to the run that ended */
+}
+
 bool video_harvest(Video* video)   // [lock]
 {
     Video* v = video;
@@ -237,6 +274,9 @@ bool video_harvest(Video* video)   // [lock]
     AcquireSRWLockExclusive(&v->_lock);
 
     if (!v->_ready) { ReleaseSRWLockExclusive(&v->_lock); return false; }
+
+    /* The position ran into the run the decoder started ahead of it. */
+    if (v->_playing && v->_play_ms >= v->_run_ms) soft_rewind(v);
 
     if (v->_has_audio && !v->_audio_up) {
         if (audio_sink_open(&v->_audio, v->_audio_rate)) {
@@ -488,6 +528,7 @@ void video_seek(Video* video, int ms)   // [lock]
     int target = clamp_to_duration(v, ms);
     v->_seek_ms = target;
     v->_play_ms = target;
+    v->_run_ms  = 0;        /* the target is a position in the file */
     v->_eof = false;        /* reading resumes from the seek position */
     frames_clear(v);        /* the frames decoded before the seek are gone */
     pcm_clear(v);
@@ -657,6 +698,16 @@ int test_video_decode_ahead_ms(const Video* video)
     Video* v = (Video*)video;
     app_assert(v != NULL);
     return v->_ahead_ms;
+}
+
+int test_video_run_ms(const Video* video)   // [lock]
+{
+    Video* v = (Video*)video;
+    app_assert(v != NULL);
+    AcquireSRWLockShared(&v->_lock);
+    int64_t off = v->_run_ms;
+    ReleaseSRWLockShared(&v->_lock);
+    return (int)off;
 }
 
 int test_video_audio_position_ms(const Video* video)   // [lock]
