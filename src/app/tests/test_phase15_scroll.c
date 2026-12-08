@@ -146,9 +146,11 @@ static void t15_31_the_scrollbar_appears_only_when_the_page_overflows(Window* wi
     expect(bw == dpi_scale(SET_SCROLL_W, GetDpiForWindow(settings_window_handle(s))),
            "the scrollbar is %d px wide, expected %d", bw,
            dpi_scale(SET_SCROLL_W, GetDpiForWindow(settings_window_handle(s))));
-    expect(bx + bw == client_width(settings_window_handle(s)) -
-                        dpi_scale(SET_PAD, GetDpiForWindow(settings_window_handle(s))),
-           "the scrollbar is not flush with the right padding edge");
+    expect(bx + bw == client_width(settings_window_handle(s)),
+           "the scrollbar leaves %d px of panel to its right",
+           client_width(settings_window_handle(s)) - (bx + bw));
+    expect(bx == px + pw, "the scrollbar starts %d px after the content column",
+          bx - (px + pw));
 
     /* A page that fits has no scrollbar at all and no scroll range. */
     test_settings_tab(s, "zoom");
@@ -609,15 +611,18 @@ static void t15_43_the_panel_has_one_vertical_scrollbar(Window* win)
     Frame* f = test_window_capture(hwnd);
     if (!f) return;
 
+    expect(bx + bw == f->w, "the scroll bar stops %d px before the window edge", f->w - (bx + bw));
+
     int bg_r = config()->display_bg[0], bg_g = config()->display_bg[1], bg_b = config()->display_bg[2];
+    int painted_rows = 0;
     for (int y = by; y < by + bh; ++y) {
-        for (int x = bx + bw; x < f->w; ++x) {
-            int r, g, b, a;
-            if (!test_frame_px(f, x, y, &r, &g, &b, &a)) continue;
-            expect(abs(r - bg_r) <= 8 && abs(g - bg_g) <= 8 && abs(b - bg_b) <= 8,
-                   "something is painted at %d,%d beside the scroll bar", x, y);
-        }
+        int r, g, b, a;
+        if (test_frame_px(f, bx + bw - 1, y, &r, &g, &b, &a) &&
+            (abs(r - bg_r) > 8 || abs(g - bg_g) > 8 || abs(b - bg_b) > 8)) ++painted_rows;
     }
+    expect(painted_rows == bh, "only %d of the scroll bar's %d rows are painted",
+           painted_rows, bh);
+
     test_frame_free(f);
 }
 

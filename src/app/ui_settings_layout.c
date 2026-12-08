@@ -237,7 +237,7 @@ static void settings_layout_inner(SettingsWindow* s)
     }
 
     int scroll_w  = dpi_scale(SET_SCROLL_W, dpi);
-    int panel_w   = settings_larger(1, w - 2 * s->_pad - scroll_w);
+    int panel_w   = settings_larger(1, w - s->_pad - scroll_w);
     s->_panel_w   = panel_w;
 
     /* The label column is as wide as the widest label on the page. */
@@ -479,12 +479,12 @@ static void settings_layout_inner(SettingsWindow* s)
     } else {
         if (!s->_scroll) {
             s->_scroll = CreateWindowExW(0, L"SCROLLBAR", NULL, WS_CHILD | WS_VISIBLE | SBS_VERT,
-                                         w - s->_pad - scroll_w, s->_panel_top,
+                                         w - scroll_w, s->_panel_top,
                                          scroll_w, s->_panel_h, s->_hwnd, NULL,
                                          GetModuleHandleW(NULL), NULL);
         }
         if (s->_scroll) {
-            MoveWindow(s->_scroll, w - s->_pad - scroll_w, s->_panel_top, scroll_w, s->_panel_h, TRUE);
+            MoveWindow(s->_scroll, w - scroll_w, s->_panel_top, scroll_w, s->_panel_h, TRUE);
             /* SetScrollInfo on the control (SB_CTL): the thumb size comes from
                nPage, so the range must be the content height and the page the
                panel height. nMax is the last position, hence content_h - 1. */

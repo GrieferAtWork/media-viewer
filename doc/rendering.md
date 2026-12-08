@@ -448,7 +448,8 @@ A dropdown is created as tall as its list (`WM_MEASUREITEM` gives the item size,
 the widest option), so the dropped list holds every enum value. Controls are destroyed and recreated when the tab or
 the filter changes; rows scrolled out of the panel band - above or below it - are parked
 just below the client area, so every listed key still has a control. A control is only moved when its rectangle
-actually changed. The scrollbar exists only when the content is taller than
+actually changed. The scrollbar - `SET_SCROLL_W` wide, flush with the right edge of
+the panel band, the content ending at its left edge - exists only when the content is taller than
 the panel; `WM_VSCROLL` moves the rows - one row for `SB_LINEUP`/`SB_LINEDOWN`, the panel
 height for `SB_PAGEUP`/`SB_PAGEDOWN`, the reported position for `SB_THUMBTRACK` and
 `SB_THUMBPOSITION` - and `SetScrollInfo(..., SB_CTL, ...)` gives
