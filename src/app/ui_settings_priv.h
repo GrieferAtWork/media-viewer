@@ -106,11 +106,12 @@ struct SettingsWindow {
     SettingsRow* _rows;                     /* [1..1] [owned] [0.._row_count]               */
     int          _row_count;
     int          _row_cap;
-    HWND*        _control;                  /* [1..1] [owned] one control per key, NULL when*/
+    HWND*        _control;                  /* [1..1] [owned] one control per key, hidden   */
     HWND*        _revert;                   /* [1..1] [owned] one per key                   */
     HWND*        _reset;                    /* [1..1] [owned] one per key                   */
     HWND*        _chip;                     /* [1..1] [owned] key * MAX_BINDINGS_PER_COMMAND*/
     bool*        _changed;                  /* [1..1] [owned] one per key                   */
+    int*         _list_w;                   /* [1..1] [owned] dropped-list width per key    */
     int          _pending;                  /* keys whose stage differs from _opened        */
 
     HWND  _apply, _save, _cancel;           /* [1..1]                                        */
@@ -125,6 +126,9 @@ struct SettingsWindow {
     int   _seen_panel_top, _seen_panel_h;    /* [0..] page geometry the last repaint covered*/
     int   _seen_pending;                     /* [0..] status the last repaint showed        */
     int   _seen_w, _seen_h;                  /* [0..] client size the last layout used      */
+    int   _seen_label_w;                     /* [0..] label column the last layout used     */
+    int   _seen_scroll;                      /* [0..] page offset the last layout placed at */
+    int   _prev_scroll;                      /* [0..] page offset the controls are placed for */
 
     HFONT  _head_font, _label_font, _small_font, _mono_font, _italic_font;  /* [1..1] */
     HBRUSH _bg_brush, _band_brush, _ink_brush;   /* [1..1]                                        */
@@ -158,6 +162,7 @@ int  settings_panel_bar_width(SettingsWindow* s);
 void settings_paint_panel(SettingsWindow* s, HDC dc, const RECT* area);
 
 void settings_layout(SettingsWindow* s);
+void settings_shift_page(SettingsWindow* s);
 SettingsRow* settings_find_row(SettingsWindow* s, int key_index);
 void settings_build_chips(SettingsWindow* s, int key_index, const SettingsRow* row);
 

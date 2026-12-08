@@ -452,11 +452,13 @@ clicking a chip removes that trigger. Every control carries `WS_TABSTOP` and no 
 filters or drops a typed character. Booleans use a plain `BS_AUTOCHECKBOX`; the system
 draws its face.
 A dropdown is created as tall as its list (`WM_MEASUREITEM` gives the item size, its width
-the widest option), so the dropped list holds every enum value. Controls are destroyed and recreated when the tab or
-the filter changes; a page change resets the scroll offset to 0, so a new page starts at its
-top. Every listed key always has a control, placed at its own row position
-and clipped by the page window when that row is scrolled out of it. A control is moved only
-when its position or width changed, and moves of a whole page go through
+the widest option - measured once per key and kept until the fonts change), so the dropped list
+holds every enum value. A control is hidden when the tab or the filter changes and shown again
+when its page comes back; only the chips are rebuilt. A page change resets the scroll offset to
+0, so a new page starts at its top. Every listed key always has a control, placed at its own row
+position and clipped by the page window when that row is scrolled out of it. A control is moved
+only when its position or width changed, and only the rows touching the page window's client
+area - now, or at the previous offset - are placed at all; moves of a whole page go through
 `BeginDeferWindowPos`/`DeferWindowPos`/`EndDeferWindowPos` so they land in one
 screen-refreshing cycle. A value is written to a control only when its current state differs
 from the staged one.
@@ -471,9 +473,12 @@ the thumb is as tall as the visible page. The page window handles `WM_VSCROLL`
 row per notch in the direction of the rotation; the owner window answers `WM_MOUSEWHEEL` the
 same way.
 
-The layout runs only when something changed: tab, filter, size, dpi, scroll position,
-trigger removal, Apply, Save or Cancel set a dirty flag, and `settings_layout()` returns
-immediately while it is clear. Only the bands whose geometry changed - the strip, the
+The layout runs only when something changed: tab, filter, size, dpi, trigger removal, Apply,
+Save or Cancel set a dirty flag, and `settings_layout()` returns immediately while it is clear.
+When the tab, the filter, the client size and the label column are as they were at the last
+layout, it stops after refreshing the enabled states of the footer buttons and the revert/reset
+glyphs. Scrolling does not run it: `settings_shift_page()` re-derives the row positions from the
+offset and places them. Only the bands whose geometry changed - the strip, the
 status band, the page - are invalidated, and the page window paints only its update
 region.
 

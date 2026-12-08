@@ -149,22 +149,29 @@ static void panel_measure_item(SettingsWindow* s, MEASUREITEMSTRUCT* mis)
     mis->itemHeight = dpi_scale(SET_EDIT_H, dpi);
     mis->itemWidth  = dpi_scale(SET_W_ENUM, dpi);
 
-    /* A dropdown list is as wide as its longest option. */
+    /* A dropdown list is as wide as its longest option. The width of a key's
+       list is measured once and kept: the system asks for every option. */
     int id = (int)mis->CtlID;
     if (id >= SET_ID_CONTROL && id < SET_ID_CONTROL + config_key_count()) {
-        const ConfigKey* key = &config_key_table(NULL)[id - SET_ID_CONTROL];
-        HDC dc = GetDC(s->_panel);
-        if (dc) {
-            SelectObject(dc, s->_label_font);
-            for (int i = 0; i < key->enum_count; ++i) {
-                wchar_t* wide = wide_from_utf8(key->enums[i]);
-                if (!wide) continue;
-                SIZE sz; GetTextExtentPoint32W(dc, wide, (int)wcslen(wide), &sz);
-                free(wide);
-                if (sz.cx > (int)mis->itemWidth) mis->itemWidth = (UINT)sz.cx;
+        int ki = id - SET_ID_CONTROL;
+        if (s->_list_w[ki] == 0) {
+            const ConfigKey* key = &config_key_table(NULL)[ki];
+            int widest = 0;
+            HDC dc = GetDC(s->_panel);
+            if (dc) {
+                SelectObject(dc, s->_label_font);
+                for (int i = 0; i < key->enum_count; ++i) {
+                    wchar_t* wide = wide_from_utf8(key->enums[i]);
+                    if (!wide) continue;
+                    SIZE sz; GetTextExtentPoint32W(dc, wide, (int)wcslen(wide), &sz);
+                    free(wide);
+                    if (sz.cx > widest) widest = sz.cx;
+                }
+                ReleaseDC(s->_panel, dc);
             }
-            ReleaseDC(s->_panel, dc);
+            s->_list_w[ki] = widest;
         }
+        if (s->_list_w[ki] > (int)mis->itemWidth) mis->itemWidth = (UINT)s->_list_w[ki];
     }
 }
 

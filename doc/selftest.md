@@ -51,26 +51,6 @@ Actually figuring out the issue will require a process as stated above, so an ov
 verbose analysis wouldn't even be that useful once the process of actually fixing
 the issue starts.
 
-### T15.36
-
-```
-  FAIL  T15.36    budget exceeded on all 3 attempts: 1094 ms, 1115 ms, 1179 ms (limit 1000 ms)
-```
-
-Runs inside the budget on its own (471 ms). Only when the whole suite runs does it slow
-down: it runs while the main window and its loader threads are still warm.
-
-### T15.28, T15.30
-
-```
-  FAIL  T15.28    budget exceeded on all 3 attempts: 2580 ms, 1888 ms, 1958 ms (limit 1000 ms)
-  FAIL  T15.30    budget exceeded on all 3 attempts: 1990 ms, 2889 ms, 1763 ms (limit 1000 ms)
-```
-
-Both pass in the debug suite; only `test.bat --release` runs them past the budget. They
-rebuild the whole "All settings" page (tab change plus filter change) several times while
-the settings window's controls are recreated.
-
 ### T11.35
 
 ```

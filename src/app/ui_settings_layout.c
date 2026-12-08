@@ -88,6 +88,62 @@ static int compare_names(const void* a, const void* b)
 
 /* ---------------------------------------------------------------- controls */
 
+/* Controls live as long as the settings window: a page shows the ones of the
+   keys it lists and hides the rest. A window that was never created is hidden
+   too. The settings window is not shown, so IsWindowVisible is not usable: the
+   WS_VISIBLE style bit is what says whether a control takes part in the page. */
+static bool control_shown(HWND h)
+{
+    return h != NULL && (GetWindowLongPtrW(h, GWL_STYLE) & WS_VISIBLE) != 0;
+}
+
+static void hide_control(HWND h)
+{
+    if (control_shown(h)) ShowWindow(h, SW_HIDE);
+}
+
+static void show_control(HWND h)
+{
+    if (h && !control_shown(h)) ShowWindow(h, SW_SHOW);
+}
+
+static void destroy_chips(SettingsWindow* s, int key_index)
+{
+    for (int i = 0; i < MAX_BINDINGS_PER_COMMAND; ++i) {
+        HWND chip = s->_chip[key_index * MAX_BINDINGS_PER_COMMAND + i];
+        if (chip) { DestroyWindow(chip); s->_chip[key_index * MAX_BINDINGS_PER_COMMAND + i] = NULL; }
+    }
+}
+
+/* EnableWindow does not repaint: an owner-drawn face has to be invalidated for
+   its new state to show. */
+static void set_button_state(HWND h, bool enabled)
+{
+    if (!h) return;
+    if (IsWindowEnabled(h) != (BOOL)enabled) {
+        EnableWindow(h, enabled);
+        InvalidateRect(h, NULL, FALSE);
+    }
+}
+
+/* The states a staged value changes: the footer buttons and the revert/reset
+   glyphs of the keys on the page. */
+static void settings_refresh_states(SettingsWindow* s, int key_count)
+{
+    bool ready = s->_pending > 0;
+    set_button_state(s->_apply, ready);
+    set_button_state(s->_save, ready);
+    set_button_state(s->_cancel, ready);
+
+    if (s->_tab == ALL_TAB) {
+        for (int i = 0; i < key_count; ++i) {
+            if (!control_shown(s->_control[i])) continue;
+            set_button_state(s->_revert[i], s->_changed[i]);
+            set_button_state(s->_reset[i], ready);
+        }
+    }
+}
+
 /* MoveWindow updates the owner's child clip region, which costs a pass over
    every child of the page: a control is only moved when its position or width
    actually changed. The height of a control is fixed when it is created (a
@@ -95,7 +151,7 @@ static int compare_names(const void* a, const void* b)
    the children are repositioned in one screen-refreshing cycle. */
 static void place_control(SettingsWindow* s, HDWP* batch, HWND h, int x, int y, int w, int hh)
 {
-    if (!h) return;
+    if (!control_shown(h)) return;
 
     int th = settings_larger(1, hh);
 
@@ -173,6 +229,63 @@ static HWND create_control(SettingsWindow* s, const ConfigKey* key, const Settin
     return h;
 }
 
+/* A row is on the page when its band touches the page window's client area. A
+   row outside it at both the current and the previous offset has nothing on
+   screen: its controls are clipped by the page window and need no move. */
+static bool row_on_page(const SettingsWindow* s, const SettingsRow* row)
+{
+    int top    = s->_panel_y;
+    int bottom = s->_panel_y + s->_panel_h;
+    int back   = row->cy + (s->_scroll_pos - s->_prev_scroll);
+
+    if (row->cy + row->h > top && row->cy < bottom) return true;
+    return back + row->h > top && back < bottom;
+}
+
+/* Positions every row of the page and the controls it owns. */
+static void settings_place_rows(SettingsWindow* s, const ConfigKey* table,
+                                int icon, int gap, int ctrl_end)
+{
+    UINT dpi = GetDpiForWindow(s->_hwnd);
+    HDWP batch = BeginDeferWindowPos(s->_row_count * 4 + 1);
+
+    for (int r = 0; r < s->_row_count; ++r) {
+        SettingsRow* row = &s->_rows[r];
+        if (!row_on_page(s, row)) continue;
+
+        if (row->type == ROW_FILTER) {
+            place_control(s, &batch, s->_filter, row->cx, row->cy, row->cw, row->ch);
+            continue;
+        }
+        if (row->type != ROW_CONTROL) continue;
+
+        const ConfigKey* key = &table[row->key];
+        place_control(s, &batch, s->_control[row->key], row->cx, row->cy, row->cw, row->ch);
+
+        if (s->_tab == ALL_TAB) {
+            place_control(s, &batch, s->_revert[row->key], ctrl_end, row->cy, icon, icon);
+            place_control(s, &batch, s->_reset[row->key],  ctrl_end + icon + gap, row->cy, icon, icon);
+        }
+
+        if (key->kind == CFG_BINDING) {
+            int x = row->cx + row->cw + dpi_scale(8, dpi);
+            int count = s->_stage.binding_count[key->slot];
+            for (int i = 0; i < count; ++i) {
+                HWND chip = s->_chip[row->key * MAX_BINDINGS_PER_COMMAND + i];
+                if (!chip) continue;
+                RECT cr;
+                int cw_chip = dpi_scale(24, dpi);
+                if (GetWindowRect(chip, &cr)) cw_chip = cr.right - cr.left;
+                place_control(s, &batch, chip, x, row->cy, cw_chip, row->ch);
+                x += cw_chip + dpi_scale(6, dpi);
+            }
+        }
+    }
+
+    if (batch) EndDeferWindowPos(batch);
+    s->_prev_scroll = s->_scroll_pos;
+}
+
 /* ---------------------------------------------------------------- layout */
 
 static void settings_layout_inner(SettingsWindow* s)
@@ -189,9 +302,7 @@ static void settings_layout_inner(SettingsWindow* s)
     const ConfigKey* table = config_key_table(NULL);
     int key_count = config_key_count();
 
-#ifndef WITHOUT_TESTS
     perf_span(all);
-#endif
 
     s->_pad       = dpi_scale(SET_PAD, dpi);
     s->_foot_h    = dpi_scale(SET_FOOT_H, dpi);
@@ -206,9 +317,7 @@ static void settings_layout_inner(SettingsWindow* s)
        so the measurement is repeated only when one of them changes. */
     int tab_row_h = dpi_scale(SET_TAB_H, dpi);
     if (s->_strip_w != w || s->_strip_dpi != (int)dpi) {
-#ifndef WITHOUT_TESTS
         perf_span(strip);
-#endif
         s->_strip_w   = w;
         s->_strip_dpi = (int)dpi;
 
@@ -221,10 +330,8 @@ static void settings_layout_inner(SettingsWindow* s)
         }
         s->_tab_h = used > 0 ? used : tab_row_h;
         MoveWindow(s->_tabs, 0, 0, w, s->_tab_h, TRUE);
-#ifndef WITHOUT_TESTS
         perf_span_end(strip, "tab strip measured: %d rows used, band %d px",
                      used, s->_tab_h);
-#endif
     } else {
         /* The band and the control have to end at the same pixel: a strip left
            at another height shows a bar of band colour below the tab rows. */
@@ -235,8 +342,9 @@ static void settings_layout_inner(SettingsWindow* s)
 
     int scroll_w  = settings_panel_bar_width(s);
     if (scroll_w <= 0) scroll_w = dpi_scale(SET_SCROLL_W, dpi);
-    int panel_w   = settings_larger(1, w - s->_pad - scroll_w);
-    s->_panel_w   = panel_w;
+    int panel_w      = settings_larger(1, w - s->_pad - scroll_w);
+    int prev_panel_w = s->_panel_w;
+    s->_panel_w      = panel_w;
 
     /* Options on a tab with sections sit under the bold headings. */
     s->_indent    = (s->_tab == ALL_TAB) ? 0 : dpi_scale(SET_INDENT, dpi);
@@ -277,8 +385,10 @@ static void settings_layout_inner(SettingsWindow* s)
     s->_panel_h   = settings_larger(1, h - s->_panel_top - s->_foot_h - s->_pad);
 
     /* The page is a window of its own: the system draws its scroll bar and
-       clips its children. */
-    MoveWindow(s->_panel, s->_pad, s->_panel_top, w - s->_pad, s->_panel_h, TRUE);
+       clips its children. It only has to be moved when its band changed. */
+    if (s->_seen_w != w || s->_seen_h != h ||
+        s->_seen_tab_h != s->_tab_h || s->_seen_foot_h != s->_foot_h)
+        MoveWindow(s->_panel, s->_pad, s->_panel_top, w - s->_pad, s->_panel_h, TRUE);
     s->_panel_x = s->_pad;
     s->_panel_y = s->_panel_top;
 
@@ -288,19 +398,38 @@ static void settings_layout_inner(SettingsWindow* s)
     int right   = s->_pad + panel_w;
     int ctrl_end = (s->_tab == ALL_TAB) ? right - 2 * icon - gap : right;
 
-    /* A page change throws away the controls of the previous one. */
+    /* Nothing about the page geometry changed since the last layout: the rows are
+       already built and every control sits where it belongs. Only the states a
+       staged value touches are refreshed. */
+    if (!page_changed && s->_row_count > 0 &&
+        s->_seen_w == w && s->_seen_h == h &&
+        s->_seen_tab_h == s->_tab_h && s->_seen_foot_h == s->_foot_h &&
+        s->_seen_panel_top == s->_panel_top && s->_seen_panel_h == s->_panel_h &&
+        s->_seen_label_w == label_w && prev_panel_w == panel_w &&
+        s->_seen_scroll == s->_scroll_pos) {
+        settings_refresh_states(s, key_count);
+        if (s->_seen_pending != s->_pending) {
+            RECT band = { 0, h - s->_foot_h, w, h };
+            InvalidateRect(s->_hwnd, &band, TRUE);
+        }
+        InvalidateRect(s->_panel, NULL, FALSE);
+        s->_seen_pending = s->_pending;
+        perf_span_end(all, "settings layout tab=%d filter='%s' (as before)",
+                      s->_tab, s->_filter_text);
+        return;
+    }
+
+    /* A page change hides the controls of the previous one instead of destroying
+       them: a control that comes back on a later page is shown again rather than
+       built from scratch. */
     if (page_changed) {
-#ifndef WITHOUT_TESTS
         perf_span(rebuild);
-#endif
         for (int i = 0; i < key_count; ++i) {
-            if (s->_control[i]) { DestroyWindow(s->_control[i]); s->_control[i] = NULL; }
-            if (s->_revert[i])  { DestroyWindow(s->_revert[i]);  s->_revert[i] = NULL; }
-            if (s->_reset[i])   { DestroyWindow(s->_reset[i]);   s->_reset[i] = NULL; }
-            for (int j = 0; j < MAX_BINDINGS_PER_COMMAND; ++j) {
-                HWND chip = s->_chip[i * MAX_BINDINGS_PER_COMMAND + j];
-                if (chip) { DestroyWindow(chip); s->_chip[i * MAX_BINDINGS_PER_COMMAND + j] = NULL; }
-            }
+            if (key_listed(s, &table[i])) continue;
+            hide_control(s->_control[i]);
+            hide_control(s->_revert[i]);
+            hide_control(s->_reset[i]);
+            destroy_chips(s, i);
         }
         s->_page_tab = s->_tab;
         s->_scroll_pos = 0;   /* a new page starts at its top */
@@ -310,10 +439,7 @@ static void settings_layout_inner(SettingsWindow* s)
             s->_page_filter = copy;
         }
         ShowWindow(s->_filter, s->_tab == ALL_TAB ? SW_SHOW : SW_HIDE);
-#ifndef WITHOUT_TESTS
-        perf_span_end(rebuild, "page %d rebuilt (%d controls destroyed/created)",
-                     s->_tab, key_count);
-#endif
+        perf_span_end(rebuild, "page %d switched (filter '%s')", s->_tab, s->_filter_text);
     }
 
     int listed = 0;
@@ -351,9 +477,7 @@ static void settings_layout_inner(SettingsWindow* s)
         y += fr->h;
     }
 
-#ifndef WITHOUT_TESTS
     perf_span(rows);
-#endif
     for (int r = 0; r < listed; ++r) {
         int ki = order[r];
         const ConfigKey* key = &table[ki];
@@ -421,30 +545,18 @@ static void settings_layout_inner(SettingsWindow* s)
         }
 
         if (!s->_control[ki]) {
-#ifndef WITHOUT_TESTS
-            perf_span(make);
-#endif
             char* text = config_value_text(&s->_stage, key);
             s->_control[ki] = create_control(s, key, row, text ? text : "");
             free(text);
-            if (key->kind == CFG_BINDING) {
-#ifndef WITHOUT_TESTS
-                perf_span(chipspan);
-#endif
-                settings_build_chips(s, ki, row);
-#ifndef WITHOUT_TESTS
-                perf_span_end(chipspan, "chips for '%s'", key->name);
-#endif
-            }
-#ifndef WITHOUT_TESTS
-            perf_span_end(make, "control for '%s' (%d)", key->name, (int)key->kind);
-#endif
+            if (key->kind == CFG_BINDING) settings_build_chips(s, ki, row);
+        }
+        else {
+            /* Back on a page it was hidden from: show it again. */
+            show_control(s->_control[ki]);
+            if (key->kind == CFG_BINDING && page_changed) settings_build_chips(s, ki, row);
         }
 
         if (s->_tab == ALL_TAB) {
-#ifndef WITHOUT_TESTS
-            perf_span(iconspan);
-#endif
             /* The icons start in their current enabled state: a fresh button is
                enabled, so a page with no pending change needs no EnableWindow. */
             DWORD rev_style = WS_CHILD | WS_VISIBLE | BS_OWNERDRAW |
@@ -469,26 +581,15 @@ static void settings_layout_inner(SettingsWindow* s)
                                                 (HMENU)(UINT_PTR)(SET_ID_RESET + ki),
                                                 GetModuleHandleW(NULL), s);
             }
-            /* EnableWindow does not repaint: the face has to be invalidated for
-               the owner-drawn glyph to show its new state. */
-            if (IsWindowEnabled(s->_revert[ki]) != (BOOL)s->_changed[ki]) {
-                EnableWindow(s->_revert[ki], s->_changed[ki]);
-                InvalidateRect(s->_revert[ki], NULL, FALSE);
-            }
-            if (IsWindowEnabled(s->_reset[ki]) != (BOOL)(s->_pending > 0)) {
-                EnableWindow(s->_reset[ki], s->_pending > 0);
-                InvalidateRect(s->_reset[ki], NULL, FALSE);
-            }
-#ifndef WITHOUT_TESTS
-            perf_span_end(iconspan, "revert/reset icons for '%s'", key->name);
-#endif
+            show_control(s->_revert[ki]);
+            show_control(s->_reset[ki]);
+            set_button_state(s->_revert[ki], s->_changed[ki]);
+            set_button_state(s->_reset[ki], s->_pending > 0);
         }
 
         y += row->h;
     }
-#ifndef WITHOUT_TESTS
     perf_span_end(rows, "rows built: %d listed keys, %d rows, content %d px", listed, s->_row_count, y);
-#endif
 
     free(order);
     s->_content_h = y;
@@ -507,45 +608,9 @@ static void settings_layout_inner(SettingsWindow* s)
     si.nPos   = s->_scroll_pos;
     SetScrollInfo(s->_panel, SB_VERT, &si, TRUE);
 
-#ifndef WITHOUT_TESTS
     perf_span(place);
-#endif
-    HDWP batch = BeginDeferWindowPos(s->_row_count * 4 + 1);
-    for (int r = 0; r < s->_row_count; ++r) {
-        SettingsRow* row = &s->_rows[r];
-
-        if (row->type == ROW_FILTER) {
-            place_control(s, &batch, s->_filter, row->cx, row->cy, row->cw, row->ch);
-            continue;
-        }
-        if (row->type != ROW_CONTROL) continue;
-
-        const ConfigKey* key = &table[row->key];
-        place_control(s, &batch, s->_control[row->key], row->cx, row->cy, row->cw, row->ch);
-
-        if (s->_tab == ALL_TAB) {
-            place_control(s, &batch, s->_revert[row->key], ctrl_end, row->cy, icon, icon);
-            place_control(s, &batch, s->_reset[row->key],  ctrl_end + icon + gap, row->cy, icon, icon);
-        }
-
-        if (key->kind == CFG_BINDING) {
-            int x = row->cx + row->cw + dpi_scale(8, dpi);
-            int count = s->_stage.binding_count[key->slot];
-            for (int i = 0; i < count; ++i) {
-                HWND chip = s->_chip[row->key * MAX_BINDINGS_PER_COMMAND + i];
-                if (!chip) continue;
-                RECT cr;
-                int cw_chip = dpi_scale(24, dpi);
-                if (GetWindowRect(chip, &cr)) cw_chip = cr.right - cr.left;
-                place_control(s, &batch, chip, x, row->cy, cw_chip, row->ch);
-                x += cw_chip + dpi_scale(6, dpi);
-            }
-        }
-    }
-    if (batch) EndDeferWindowPos(batch);
-#ifndef WITHOUT_TESTS
+    settings_place_rows(s, table, icon, gap, ctrl_end);
     perf_span_end(place, "controls placed: %d rows", s->_row_count);
-#endif
 
     int btn_w = dpi_scale(SET_BTN_W, dpi);
     int btn_h = dpi_scale(24, dpi);
@@ -556,19 +621,7 @@ static void settings_layout_inner(SettingsWindow* s)
     MoveWindow(s->_apply,  right_x - 3 * btn_w - 2 * gap, btn_y, btn_w, btn_h, TRUE);
 
     /* EnableWindow does not repaint: a changed face is invalidated on its own. */
-    bool ready = s->_pending > 0;
-    if (IsWindowEnabled(s->_apply) != (BOOL)ready) {
-        EnableWindow(s->_apply, ready);
-        InvalidateRect(s->_apply, NULL, FALSE);
-    }
-    if (IsWindowEnabled(s->_save) != (BOOL)ready) {
-        EnableWindow(s->_save, ready);
-        InvalidateRect(s->_save, NULL, FALSE);
-    }
-    if (IsWindowEnabled(s->_cancel) != (BOOL)ready) {
-        EnableWindow(s->_cancel, ready);
-        InvalidateRect(s->_cancel, NULL, FALSE);
-    }
+    settings_refresh_states(s, key_count);
 
     /* Only the bands whose contents moved are repainted. */
     RECT band;
@@ -591,9 +644,9 @@ static void settings_layout_inner(SettingsWindow* s)
     s->_seen_pending    = s->_pending;
     s->_seen_w          = w;
     s->_seen_h          = h;
-#ifndef WITHOUT_TESTS
+    s->_seen_label_w    = label_w;
+    s->_seen_scroll     = s->_scroll_pos;
     perf_span_end(all, "settings layout tab=%d filter='%s'", s->_tab, s->_filter_text);
-#endif
 }
 
 /* Creating a control writes its text, which reaches WM_COMMAND from inside the
@@ -607,6 +660,46 @@ void settings_layout(SettingsWindow* s)
     s->_busy = true;
     settings_layout_inner(s);
     s->_busy = false;
+}
+
+/* ---------------------------------------------------------------- scrolling */
+
+/* A scroll only moves the rows: the tab strip, the footer and the page window
+   itself stay where they are. The positions come from `y`, which scrolling does
+   not change, so every row is re-derived from the scroll offset instead of
+   running the whole layout again. */
+void settings_shift_page(SettingsWindow* s)
+{
+    app_assert(s != NULL);
+
+    UINT dpi = GetDpiForWindow(s->_hwnd);
+    const ConfigKey* table = config_key_table(NULL);
+    int icon     = dpi_scale(SET_ICON_W, dpi);
+    int gap      = dpi_scale(8, dpi);
+    int ctrl_end = (s->_tab == ALL_TAB) ? s->_pad + s->_panel_w - 2 * icon - gap : 0;
+
+    perf_span(shift);
+
+    for (int r = 0; r < s->_row_count; ++r) {
+        SettingsRow* row = &s->_rows[r];
+        row->cy = s->_panel_top + row->y - s->_scroll_pos;
+        row->py = row->cy;
+        row->sy = row->cy;                   /* the colour swatch follows the row */
+    }
+
+    settings_place_rows(s, table, icon, gap, ctrl_end);
+
+    SCROLLINFO si;
+    si.cbSize = sizeof(si);
+    si.fMask  = SIF_RANGE | SIF_PAGE | SIF_POS;
+    si.nMin   = 0;
+    si.nMax   = settings_larger(0, s->_content_h - 1);
+    si.nPage  = (UINT)s->_panel_h;
+    si.nPos   = s->_scroll_pos;
+    SetScrollInfo(s->_panel, SB_VERT, &si, TRUE);
+
+    InvalidateRect(s->_panel, NULL, FALSE);
+    perf_span_end(shift, "page scrolled to %d", s->_scroll_pos);
 }
 
 SettingsRow* settings_find_row(SettingsWindow* s, int key_index)

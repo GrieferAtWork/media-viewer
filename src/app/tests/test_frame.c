@@ -96,6 +96,9 @@ static void print_window_tree(HWND hwnd, HDC dc, int ox, int oy)
     SendMessageW(hwnd, WM_PRINTCLIENT, (WPARAM)dc, PRF_CLIENT);
 
     for (HWND child = GetWindow(hwnd, GW_CHILD); child; child = GetWindow(child, GW_HWNDNEXT)) {
+        /* A control hidden from the page is not painted. */
+        if (!(GetWindowLongPtrW(child, GWL_STYLE) & WS_VISIBLE)) continue;
+
         RECT box;
         if (!GetWindowRect(child, &box)) continue;
         POINT tl = { box.left, box.top };
