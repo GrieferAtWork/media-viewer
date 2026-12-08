@@ -88,23 +88,36 @@ static bool bar_scroll_info(const SettingsWindow* s, SCROLLINFO* si)
    the thumb. A control whose range/page was never set shows only the arrows.
    The bar's own DC is not painted until it is asked to be, so the pixels come
    from a capture of the parent window. */
-static int thumb_height(const Frame* f, int x, int y0, int y1)
+/* The thumb in the bar's column: the trough is painted with a dithered pattern,
+   the thumb with a solid one, so the thumb is the longest run of identical
+   pixels in the column. The bar's own DC is not painted until it is asked to
+   be, so the pixels come from a capture of the parent window. */
+static void thumb_span(const Frame* f, int x, int y0, int y1, int* top, int* bottom)
 {
-    int trough_r, trough_g, trough_b, a;
-    if (!test_frame_px(f, x, y1, &trough_r, &trough_g, &trough_b, &a)) return 0;
+    *top = -1; *bottom = -1;
 
-    int run = 0, longest = 0;
+    int prev = -1, run_start = y0, best_start = -1, best_end = -1, best = 0;
     for (int y = y0; y <= y1; ++y) {
-        int r, g, b, alpha;
-        if (!test_frame_px(f, x, y, &r, &g, &b, &alpha)) continue;
-        if (r != trough_r || g != trough_g || b != trough_b) {
-            ++run;
-            if (run > longest) longest = run;
+        int r, g, b, a;
+        if (!test_frame_px(f, x, y, &r, &g, &b, &a)) continue;
+        int key = (r << 16) | (g << 8) | b;
+        if (key == prev) {
+            int run = y - run_start + 1;
+            if (run > best) { best = run; best_start = run_start; best_end = y; }
         } else {
-            run = 0;
+            run_start = y;
+            prev = key;
         }
     }
-    return longest;
+    *top = best_start;
+    if (bottom) *bottom = best_end;
+}
+
+static int thumb_height(const Frame* f, int x, int y0, int y1)
+{
+    int top = -1, bottom = -1;
+    thumb_span(f, x, y0, y1, &top, &bottom);
+    return bottom - top + 1;
 }
 
 /* -------------------------------------------------------------- T15.31 */
@@ -488,6 +501,84 @@ static void t15_40_the_thumb_matches_the_visible_page(Window* win)
            thumb, (int)si.nPage, (int)wide.nPage);
 }
 
+/* -------------------------------------------------------------- T15.42 */
+
+/* A drag of the thumb: the control reports SB_THUMBTRACK while the pointer
+   moves and SB_THUMBPOSITION when it is released. Every step lands the page at
+   the position the control reports, the painted thumb follows it, and nothing
+   moves after the drag ends. */
+static void t15_42_dragging_the_thumb_moves_the_page(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "all");
+    resize_settings(s, 780, 620);
+
+    HWND bar = test_settings_scrollbar(s);
+    expect(bar != NULL, "the overflowing page has no scrollbar");
+    if (!bar) return;
+
+    SCROLLINFO si;
+    expect(bar_scroll_info(s, &si), "the scrollbar carries no scroll info");
+
+    int max, pos;
+    expect(test_settings_scroll(s, &max, &pos), "the scrollbar has no position");
+    expect(max > 0, "the All settings page has no scroll range");
+
+    /* The control can drag the thumb to the last position the page can reach:
+       a range that ends short of the page bottom leaves the drag clamped. */
+    expect(si.nMax - (int)si.nPage + 1 == max,
+           "the thumb can be dragged to %d, the page stops at %d",
+           si.nMax - (int)si.nPage + 1, max);
+
+    scroll_to(s, SB_THUMBPOSITION, 0);
+    test_settings_scroll(s, &max, &pos);
+    expect(pos == 0, "the page did not start at the top");
+
+    int bx, by, bw, bh;
+    expect(test_settings_scrollbar_rect(s, &bx, &by, &bw, &bh), "the scrollbar has no rectangle");
+    int column = bx + bw / 2;
+
+    Frame* first = test_window_capture(settings_window_handle(s));
+    int top_before = -1, unused = -1;
+    if (first) {
+        thumb_span(first, column, by, by + bh - 1, &top_before, &unused);
+        test_frame_free(first);
+    }
+    expect(top_before >= 0, "the scrollbar shows no thumb at all");
+
+    for (int step = 1; step <= 4; ++step) {
+        int want = max * step / 4;
+        scroll_to(s, SB_THUMBTRACK, want);
+
+        int mx, p;
+        expect(test_settings_scroll(s, &mx, &p), "the scrollbar has no position");
+        expect(p == want, "the thumb tracked to %d, the page stayed at %d", want, p);
+        expect(reported_thumb_pos(s) == want,
+               "the control's thumb reads %d while the page is at %d",
+               reported_thumb_pos(s), p);
+
+        Frame* now = test_window_capture(settings_window_handle(s));
+        int top = -1, bottom = -1;
+        if (now) {
+            thumb_span(now, column, by, by + bh - 1, &top, &bottom);
+            test_frame_free(now);
+        }
+        expect(top > 0 && bottom > top, "no thumb is painted at step %d", step);
+        expect(top > top_before, "the thumb stayed at row %d while the page moved to %d",
+             top_before, p);
+        expect(bottom <= by + bh - 1, "the thumb hangs %d px below the panel",
+               bottom - (by + bh - 1));
+        top_before = top;
+    }
+
+    scroll_to(s, SB_THUMBPOSITION, max);
+    scroll_to(s, SB_ENDSCROLL, 0);
+    test_settings_scroll(s, &max, &pos);
+    expect(pos == max, "ending the drag moved the page from %d to %d", max, pos);
+}
+
 const Test phase15_scroll_tests[] = {
     INTEGRATION_TEST("T15.31", "the scrollbar shows up only when the page overflows",      t15_31_the_scrollbar_appears_only_when_the_page_overflows),
     INTEGRATION_TEST("T15.32", "line, page and thumb requests move the page and the thumb",t15_32_scrolling_moves_the_rows_and_the_thumb),
@@ -496,5 +587,6 @@ const Test phase15_scroll_tests[] = {
     INTEGRATION_TEST("T15.37", "a vertical resize keeps the strip band tight",             t15_37_a_vertical_resize_keeps_the_strip_tight),
     INTEGRATION_TEST("T15.39", "scrolled controls stay inside the panel or are parked",    t15_39_scrolled_controls_stay_inside_the_panel),
     INTEGRATION_TEST("T15.40", "the thumb height follows the visible page",                 t15_40_the_thumb_matches_the_visible_page),
+    INTEGRATION_TEST("T15.42", "dragging the thumb tracks the page step by step",            t15_42_dragging_the_thumb_moves_the_page),
     TEST_TABLE_END
 };
