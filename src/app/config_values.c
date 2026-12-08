@@ -454,7 +454,8 @@ bool config_stage_set(Config* stage, const char* key_name, const char* text,
 {
     const ConfigKey* key = config_find_key(key_name);
     if (!key) {
-        warnings_append(warnings, "unknown key '%s' (ignored)", key_name ? key_name : "");
+        warnings_append(warnings, key_name ? key_name : "",
+                        "unknown key '%s' (ignored)", key_name ? key_name : "");
         return false;
     }
     return config_value_set(stage, key, text ? text : "", warnings, NULL, true);

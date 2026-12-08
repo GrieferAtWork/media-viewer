@@ -16,6 +16,7 @@
    -------------------------------------------------------------------------- */
 
 #define SETTINGS_CLASS L"MediaViewerSettings"
+#define SETTINGS_PANEL_CLASS L"MediaViewerSettingsPanel"
 
 /* Tab ids match the `tab` field of the config key table. "all" is the last page. */
 #define SETTINGS_TAB_COUNT 12
@@ -45,7 +46,6 @@ extern const SettingsTab g_tabs[SETTINGS_TAB_COUNT];
 #define SET_WARN_GAP   6      /* between the warning lines and the status text  */
 #define SET_MAX_WARN   3
 #define SET_ICON_W     22     /* the revert / reset-to-default buttons */
-#define SET_BOX_W      14     /* the square of a checkbox */
 #define SET_SWATCH_W   22
 #define SET_EDIT_H     20
 #define SET_W_BOOL     22
@@ -90,9 +90,14 @@ struct SettingsWindow {
 
     int     _tab;                           /* [0..SETTINGS_TAB_COUNT-1]                    */
     int     _page_tab;                      /* the tab the controls belong to               */
+    bool    _dirty;                         /* [0..1] the layout has work to do             */
+    int     _label_extent;                  /* [0..] widest row label of the page, device px*/
     HWND    _tabs;                          /* [1..1] the WC_TABCONTROL carrying the tabs   */
     WNDPROC _tabs_proc;                     /* [1..1] the tab control's message proc        */
-    WNDPROC _box_proc;                      /* [1..1] the checkbox controls' original proc  */
+    HWND    _panel;                         /* [1..1] the scrollable page: the controls'    */
+                                          /* parent, WS_VSCROLL when the page overflows     */
+    int     _panel_x, _panel_y;             /* device px: the panel's client origin         */
+    int     _bar_w, _bar_dpi;               /* width/dpi the system scroll bar measured at  */
     int     _strip_w, _strip_dpi;           /* width/dpi the strip was last measured at     */
     HWND    _filter;                        /* [1..1] the "All settings" filter edit        */
     char*   _filter_text;                   /* [1..1] [owned]                               */
@@ -109,7 +114,6 @@ struct SettingsWindow {
     int          _pending;                  /* keys whose stage differs from _opened        */
 
     HWND  _apply, _save, _cancel;           /* [1..1]                                        */
-    HWND  _scroll;                          /* [0..1]                                        */
     int   _scroll_pos;                      /* device px                                     */
     bool  _busy;                            /* [1..1] layout is running: control text        */
                                           /* changes reach WM_COMMAND re-entrantly         */
@@ -117,6 +121,9 @@ struct SettingsWindow {
                                           /* text: its EN_CHANGE is not a user attempt      */
     int   _content_h, _panel_top, _panel_h, _panel_w; /* device px                                     */
     int   _pad, _tab_h, _foot_h, _indent;    /* device px                                     */
+    int   _seen_tab_h, _seen_foot_h;         /* [0..] band geometry the last repaint covered*/
+    int   _seen_panel_top, _seen_panel_h;    /* [0..] page geometry the last repaint covered*/
+    int   _seen_pending;                     /* [0..] status the last repaint showed        */
 
     HFONT  _head_font, _label_font, _small_font, _mono_font, _italic_font;  /* [1..1] */
     HBRUSH _bg_brush, _band_brush, _ink_brush;   /* [1..1]                                        */
@@ -139,16 +146,23 @@ void settings_make_brushes(SettingsWindow* s);
 void settings_update_changed(SettingsWindow* s);
 bool settings_accept(SettingsWindow* s, const ConfigKey* key, const char* text);
 void settings_refresh_control(SettingsWindow* s, int key_index);
+LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp);
+void settings_set_scroll(SettingsWindow* s, int pos);
+int  settings_wheel_notches(WPARAM wp);
+
+bool settings_panel_register(void);
+LRESULT CALLBACK settings_panel_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
+bool settings_panel_bar_rect(const SettingsWindow* s, int* x, int* y, int* w, int* h);
+int  settings_panel_bar_width(SettingsWindow* s);
+void settings_paint_panel(SettingsWindow* s, HDC dc, const RECT* area);
 
 void settings_layout(SettingsWindow* s);
 SettingsRow* settings_find_row(SettingsWindow* s, int key_index);
 void settings_build_chips(SettingsWindow* s, int key_index, const SettingsRow* row);
 
-/* Subclass procedure for the checkbox controls: their face is the panel brush. */
-LRESULT CALLBACK settings_checkbox_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
-
 bool settings_hex_to_rgb(const char* hex, int* r, int* g, int* b);
 
+void settings_draw_text(HDC dc, const char* utf8, RECT r, HFONT font, COLORREF color);
 void settings_paint(SettingsWindow* s, HDC dc);
 void settings_draw_item(SettingsWindow* s, const DRAWITEMSTRUCT* dis);
 

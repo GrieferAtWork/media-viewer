@@ -67,7 +67,7 @@ const char* test_settings_warning(const SettingsWindow* s, int index);
 /* Footer buttons: "apply", "save", "cancel". */
 HWND        test_settings_button(const SettingsWindow* s, const char* which);
 
-/* One row's revert (↺) and reset (⊗) buttons, and its trigger chips: NULL when
+/* One row's revert (â†º) and reset (âŠ—) buttons, and its trigger chips: NULL when
     the row has none, index < the number of staged triggers. */
 HWND        test_settings_revert(const SettingsWindow* s, const char* key);
 HWND        test_settings_reset(const SettingsWindow* s, const char* key);
@@ -80,13 +80,15 @@ HWND        test_settings_filter(const SettingsWindow* s);
 /* Vertical scrolling of the panel: the range the scrollbar covers. */
 bool        test_settings_scroll(const SettingsWindow* s, int* max, int* pos);
 
-/* The panel rectangle and the scrollbar carrying it: NULL while the page fits.
+/* The page rectangle and its scroll bar: NULL while the page fits.
     All rectangles are device pixels. */
 bool        test_settings_panel_rect(const SettingsWindow* s,
                                      int* x, int* y, int* w, int* h);
 HWND        test_settings_scrollbar(const SettingsWindow* s);
 bool        test_settings_scrollbar_rect(const SettingsWindow* s,
                                          int* x, int* y, int* w, int* h);
+/* The scroll range the page window carries. */
+bool        test_settings_scroll_info(const SettingsWindow* s, SCROLLINFO* si);
 
 /* The tab band: its height in device pixels, and the number of rows the strip
     wrapped the tabs into. */

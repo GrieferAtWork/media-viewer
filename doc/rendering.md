@@ -426,14 +426,17 @@ a `SettingsWindow*` per window, `NULL` while closed; the owner's `WM_CLOSE` and
 
 It is a top-level owned window of its own class, driven by the same message loop as the
 main window (`WM_DESTROY` posts no quit), and laid out in logical (96 dpi) pixels scaled
-by `dpi_scale`: a tab strip, a scrollable panel, and a footer with the status line, the
+by `dpi_scale`: a tab strip, a page window and a footer with the status line, the
 Apply/Save/Cancel buttons and, above them, up to `SET_MAX_WARN` warning lines that grow
 the band upward. The strip is a `WC_TABCONTROL`
 (`SysTabControl32`) common control with `TCS_MULTILINE`, initialized with
 `InitCommonControlsEx` (`ICC_TAB_CLASSES`); `TCN_SELCHANGE` picks the page, the control's
-item rectangles give the strip height. `ui_settings_layout.c` builds the page and its
-controls, `ui_settings_paint.c` draws the panel, the bands, the status text, the row
-labels, the colour swatches and the owner-drawn faces. `WM_ERASEBKGND` is answered
+item rectangles give the strip height. The page is a child window of class
+`SETTINGS_PANEL_CLASS` (`MediaViewerSettingsPanel`, `ui_settings_panel.c`) with
+`WS_CLIPCHILDREN | WS_VSCROLL`: every row control is its child, the labels, swatches and
+the filter caption are painted by it, and its scroll bar is the window's own.
+`ui_settings_layout.c` builds the page and its controls, `ui_settings_paint.c` draws the
+bands, the status text and the owner-drawn faces. `WM_ERASEBKGND` is answered
 with 1 and `WM_PAINT` fills the client area.
 
 Every page comes from the config key table: the tabs are its `tab` field, the headings its
@@ -444,22 +447,32 @@ including keys with no tab of their own, with a filter edit that keeps the keys 
 contains the given text. Control per kind: checkbox for bool, `CBS_DROPDOWNLIST` combobox
 for enum, `ES_NUMBER` edit for int, plain edit for float and colour, multiline edit for the
 menu layout and the view-order list, one owner-drawn chip per trigger of a binding key —
-clicking a chip removes that trigger. A checkbox is subclassed: its face is the panel
-background, its box a `SET_BOX_W` square centred in the control, framed with the band
-colour and filled with the ink when checked.
+clicking a chip removes that trigger. Booleans use a plain `BS_AUTOCHECKBOX`; the system
+draws its face.
 A dropdown is created as tall as its list (`WM_MEASUREITEM` gives the item size, its width
 the widest option), so the dropped list holds every enum value. Controls are destroyed and recreated when the tab or
 the filter changes; rows scrolled out of the panel band - above or below it - are parked
-just below the client area, so every listed key still has a control. A control is only moved when its rectangle
-actually changed. The scrollbar - `SET_SCROLL_W` wide, flush with the right edge of
-the panel band, the content ending at its left edge - exists only when the content is taller than
-the panel; `WM_VSCROLL` moves the rows - one row for `SB_LINEUP`/`SB_LINEDOWN`, the panel
-height for `SB_PAGEUP`/`SB_PAGEDOWN`, the reported position for `SB_THUMBTRACK` and
-`SB_THUMBPOSITION` - and `WM_MOUSEWHEEL` moves the page by one row per notch in the
-direction of the rotation - while `SetScrollInfo(..., SB_CTL, ...)` gives
-the control the content height as its range (`nMax = content - 1`), the panel
-height as its page and the scroll offset as its position, so the thumb is as tall
-as the visible page.
+just below the client area, so every listed key still has a control. A control is moved only
+when its rectangle actually changed, and moves of a whole page go through
+`BeginDeferWindowPos`/`DeferWindowPos`/`EndDeferWindowPos` so they land in one
+screen-refreshing cycle. A value is written to a control only when its current state differs
+from the staged one.
+The page window's scroll bar is the standard one: it exists only when the content is taller
+than the page, its width is read with `GetScrollBarInfo(..., OBJID_VSCROLL, ...)` and reserved
+from the content column (falling back to `SET_SCROLL_W` logical pixels);
+`SetScrollInfo(..., SB_VERT, ...)` gives it the content height as its range
+(`nMax = content - 1`), the page height as its page and the scroll offset as its position, so
+the thumb is as tall as the visible page. The page window handles `WM_VSCROLL`
+(`SB_LINEUP`/`SB_LINEDOWN` one row, `SB_PAGEUP`/`SB_PAGEDOWN` one page, `SB_THUMBTRACK` and
+`SB_THUMBPOSITION` the reported position) and `WM_MOUSEWHEEL`, which moves the page by one
+row per notch in the direction of the rotation; the owner window answers `WM_MOUSEWHEEL` the
+same way.
+
+The layout runs only when something changed: tab, filter, size, dpi, scroll position,
+trigger removal, Apply, Save or Cancel set a dirty flag, and `settings_layout()` returns
+immediately while it is clear. Only the bands whose geometry changed - the strip, the
+status band, the page - are invalidated, and the page window paints only its update
+region.
 
 Edits go to the staged copy. A rejected value is not stored and shows as a warning line
 (3 at most) in the status band, above the status text; the panel and its rows keep their

@@ -5,12 +5,12 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-   ui_settings_paint.c - the panel background, the warning band, the status
-   line, the row labels, the colour swatches, and the faces of the owner-drawn
-   footer buttons, revert/reset icons and trigger chips.
+   ui_settings_paint.c - the bands of the settings window, the status line, the
+   warning lines, and the faces of the owner-drawn footer buttons, revert/reset
+   icons and trigger chips. The page itself is painted by ui_settings_panel.c.
    -------------------------------------------------------------------------- */
 
-static void draw_text(HDC dc, const char* utf8, RECT r, HFONT font, COLORREF color)
+void settings_draw_text(HDC dc, const char* utf8, RECT r, HFONT font, COLORREF color)
 {
     wchar_t* wide = wide_from_utf8(utf8 ? utf8 : "");
     if (!wide) return;
@@ -69,54 +69,18 @@ void settings_paint(SettingsWindow* s, HDC dc)
     char status[64];
     if (s->_pending == 0) strcpy(status, "no changes");
     else sprintf(status, "%d pending change%s", s->_pending, s->_pending == 1 ? "" : "s");
-    draw_text(dc, status,
-              (RECT){ s->_pad, h - foot_base + dpi_scale(6, dpi),
-                      w - 4 * dpi_scale(SET_BTN_W, dpi), h - dpi_scale(6, dpi) },
-              s->_small_font, ink);
+    settings_draw_text(dc, status,
+                       (RECT){ s->_pad, h - foot_base + dpi_scale(6, dpi),
+                               w - 4 * dpi_scale(SET_BTN_W, dpi), h - dpi_scale(6, dpi) },
+                       s->_small_font, ink);
 
     int lines = config_warnings_count(&s->_warnings);
     if (lines > SET_MAX_WARN) lines = SET_MAX_WARN;
     for (int i = 0; i < lines; ++i) {
         int wy = foot_top + i * dpi_scale(SET_WARN_H, dpi);
-        draw_text(dc, config_warnings_at(&s->_warnings, i),
-                  (RECT){ s->_pad, wy, w - s->_pad, wy + dpi_scale(SET_WARN_H, dpi) },
-                  s->_mono_font, ink);
-    }
-
-    RECT panel = { 0, s->_panel_top, w, h - s->_foot_h };
-    IntersectClipRect(dc, panel.left, panel.top, panel.right, panel.bottom);
-
-    for (int r = 0; r < s->_row_count; ++r) {
-        const SettingsRow* row = &s->_rows[r];
-        int ty = row->cy;
-        if (ty >= panel.bottom || ty + row->h <= panel.top) continue;
-
-        if (row->type == ROW_FILTER) {
-            draw_text(dc, "Filter", (RECT){ s->_pad, ty, row->cx, ty + row->h }, s->_label_font, ink);
-            continue;
-        }
-        if (row->type == ROW_SECTION) {
-            draw_text(dc, row->head, (RECT){ s->_pad, ty, w, ty + row->h }, s->_head_font, ink);
-            continue;
-        }
-        if (row->type != ROW_CONTROL) continue;
-
-        const ConfigKey* key = &config_key_table(NULL)[row->key];
-        draw_text(dc, row->head, (RECT){ s->_pad + s->_indent, ty, row->cx, ty + row->h },
-                  (s->_tab == ALL_TAB && s->_changed[row->key]) ? s->_italic_font : s->_label_font, ink);
-
-        if (key->kind == CFG_COLOUR) {
-            char* text = config_value_text(&s->_stage, key);
-            int cr, cg, cb;
-            if (settings_hex_to_rgb(text, &cr, &cg, &cb)) {
-                HBRUSH br = CreateSolidBrush(RGB(cr, cg, cb));
-                RECT sw = { row->sx, row->sy, row->sx + row->sw, row->sy + row->sh };
-                FillRect(dc, &sw, br);
-                DeleteObject(br);
-                FrameRect(dc, &sw, s->_band_brush);   /* dark swatches on a dark panel */
-            }
-            free(text);
-        }
+        settings_draw_text(dc, config_warnings_at(&s->_warnings, i),
+                           (RECT){ s->_pad, wy, w - s->_pad, wy + dpi_scale(SET_WARN_H, dpi) },
+                           s->_mono_font, ink);
     }
 }
 

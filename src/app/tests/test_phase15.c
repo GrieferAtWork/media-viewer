@@ -414,7 +414,7 @@ static void t15_13_all_page_scrolls_and_filters(Window* win)
            "the zoom-step row has no geometry");
     int top = y;
 
-    SendMessageW(settings_window_handle(s), WM_VSCROLL, SB_PAGEDOWN, 0);
+    SendMessageW(test_settings_scrollbar(s), WM_VSCROLL, SB_PAGEDOWN, 0);
     expect(test_settings_scroll(s, &max, &pos), "the scrollbar vanished");
     expect(pos > 0, "paging down left the scroll position at %d", pos);
     expect(test_settings_row_rect(s, "zoom-step", &x, &y, &w, &h),

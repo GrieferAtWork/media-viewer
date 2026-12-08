@@ -58,30 +58,21 @@ static int scroll_max(const SettingsWindow* s)
 
 static void scroll_to(SettingsWindow* s, int request, int thumb_pos)
 {
-    SendMessageW(settings_window_handle(s), WM_VSCROLL,
+    SendMessageW(test_settings_scrollbar(s), WM_VSCROLL,
                  MAKELONG(request, thumb_pos), 0);
 }
 
 static int reported_thumb_pos(const SettingsWindow* s)
 {
-    HWND bar = test_settings_scrollbar(s);
-    if (!bar) return -1;
     SCROLLINFO si;
-    si.cbSize = sizeof(si);
-    si.fMask  = SIF_POS;
-    if (!GetScrollInfo(bar, SB_CTL, &si)) return -1;
+    if (!test_settings_scroll_info(s, &si)) return -1;
     return si.nPos;
 }
 
-/* The parameters the scroll bar control itself carries. SetScrollInfo on a
-   scroll bar control only works with SB_CTL. */
+/* The parameters the page window's scroll bar carries. */
 static bool bar_scroll_info(const SettingsWindow* s, SCROLLINFO* si)
 {
-    HWND bar = test_settings_scrollbar(s);
-    if (!bar) return false;
-    si->cbSize = sizeof(*si);
-    si->fMask  = SIF_ALL;
-    return GetScrollInfo(bar, SB_CTL, si) != 0;
+    return test_settings_scroll_info(s, si);
 }
 
 /* The height of the longest block of pixels in the bar that is not the trough:
@@ -143,9 +134,8 @@ static void t15_31_the_scrollbar_appears_only_when_the_page_overflows(Window* wi
     expect(test_settings_scrollbar_rect(s, &bx, &by, &bw, &bh), "the scrollbar has no rectangle");
     expect(by == py && bh == ph,
            "the scrollbar spans %d..%d while the panel spans %d..%d", by, by + bh, py, py + ph);
-    expect(bw == dpi_scale(SET_SCROLL_W, GetDpiForWindow(settings_window_handle(s))),
-           "the scrollbar is %d px wide, expected %d", bw,
-           dpi_scale(SET_SCROLL_W, GetDpiForWindow(settings_window_handle(s))));
+    expect(bw == s->_bar_w,
+           "the scrollbar is %d px wide, the page reserved %d px for it", bw, s->_bar_w);
     expect(bx + bw == client_width(settings_window_handle(s)),
            "the scrollbar leaves %d px of panel to its right",
            client_width(settings_window_handle(s)) - (bx + bw));
@@ -444,18 +434,24 @@ static void t15_39_scrolled_controls_stay_inside_the_panel(Window* win)
 
 /* The thumb is as tall as the visible page: the control's range is the content
    height, its page the panel height, and its position the scroll offset. */
+/* The geometry the system scroll bar of the page window reports. */
+static bool bar_geometry(const SettingsWindow* s, SCROLLBARINFO* sbi)
+{
+    sbi->cbSize = sizeof(*sbi);
+    return GetScrollBarInfo(s->_panel, OBJID_VSCROLL, sbi) != 0;
+}
+
+static int bar_thumb_height(const SettingsWindow* s)
+{
+    SCROLLBARINFO sbi;
+    if (!bar_geometry(s, &sbi)) return 0;
+    return sbi.xyThumbBottom - sbi.xyThumbTop;
+}
+
 /* Captures the settings window and measures the thumb of its scrollbar. */
 static int captured_thumb(SettingsWindow* s)
 {
-    int bx, by, bw, bh;
-    if (!test_settings_scrollbar_rect(s, &bx, &by, &bw, &bh)) return 0;
-
-    Frame* f = test_window_capture(settings_window_handle(s));
-    if (!f) return 0;
-
-    int thumb = thumb_height(f, bx + bw / 2, by + 1, by + bh - 2);
-    test_frame_free(f);
-    return thumb;
+    return bar_thumb_height(s);
 }
 
 static void t15_40_the_thumb_matches_the_visible_page(Window* win)
@@ -540,15 +536,11 @@ static void t15_42_dragging_the_thumb_moves_the_page(Window* win)
 
     int bx, by, bw, bh;
     expect(test_settings_scrollbar_rect(s, &bx, &by, &bw, &bh), "the scrollbar has no rectangle");
-    int column = bx + bw / 2;
 
-    Frame* first = test_window_capture(settings_window_handle(s));
-    int top_before = -1, unused = -1;
-    if (first) {
-        thumb_span(first, column, by, by + bh - 1, &top_before, &unused);
-        test_frame_free(first);
-    }
-    expect(top_before >= 0, "the scrollbar shows no thumb at all");
+    SCROLLBARINFO first;
+    expect(bar_geometry(s, &first), "the scroll bar reports no geometry");
+    expect(first.xyThumbBottom > first.xyThumbTop, "the scroll bar shows no thumb");
+    int top_before = first.xyThumbTop;
 
     for (int step = 1; step <= 4; ++step) {
         int want = max * step / 4;
@@ -561,22 +553,16 @@ static void t15_42_dragging_the_thumb_moves_the_page(Window* win)
                "the control's thumb reads %d while the page is at %d",
                reported_thumb_pos(s), p);
 
-        /* The painted thumb is checked once, at the end of the drag; the page and
-           the control are checked at every step. */
-        if (step != 4) continue;
-
-        Frame* now = test_window_capture(settings_window_handle(s));
-        int top = -1, bottom = -1;
-        if (now) {
-            thumb_span(now, column, by, by + bh - 1, &top, &bottom);
-            test_frame_free(now);
-        }
-        expect(top > 0 && bottom > top, "no thumb is painted at step %d", step);
-        expect(top > top_before, "the thumb stayed at row %d while the page moved to %d",
-             top_before, p);
-        expect(bottom <= by + bh - 1, "the thumb hangs %d px below the panel",
-               bottom - (by + bh - 1));
-        top_before = top;
+        SCROLLBARINFO now;
+        expect(bar_geometry(s, &now), "the scroll bar lost its geometry during the drag");
+        expect(now.xyThumbTop > top_before,
+               "the thumb stayed at %d while the page moved to %d", top_before, p);
+        expect(now.xyThumbBottom <= (first.rcScrollBar.bottom - first.rcScrollBar.top) -
+                                   first.dxyLineButton,
+               "the thumb hangs %d px below the bar",
+               now.xyThumbBottom -
+               ((first.rcScrollBar.bottom - first.rcScrollBar.top) - first.dxyLineButton));
+        top_before = now.xyThumbTop;
     }
 
     scroll_to(s, SB_THUMBPOSITION, max);
@@ -598,16 +584,20 @@ static void t15_43_the_panel_has_one_vertical_scrollbar(Window* win)
     resize_settings(s, 780, 620);
 
     HWND hwnd = settings_window_handle(s);
-    int bars = 0, horizontal = 0;
-    for (HWND child = GetWindow(hwnd, GW_CHILD); child; child = GetWindow(child, GW_HWNDNEXT)) {
-        wchar_t cls[32];
-        GetClassNameW(child, cls, (int)countof(cls));
-        if (lstrcmpiW(cls, L"SCROLLBAR") != 0) continue;
-        ++bars;
-        if ((GetWindowLongPtrW(child, GWL_STYLE) & SBS_VERT) == 0) ++horizontal;
-    }
-    expect(bars == 1, "the settings window holds %d scroll bars, expected 1", bars);
-    expect(horizontal == 0, "%d of the scroll bars is horizontal", horizontal);
+
+    /* The page window's scroll bar is the system's own: it is drawn by the
+       window manager, not created as a control. */
+    SCROLLBARINFO vert, horz;
+    vert.cbSize = horz.cbSize = sizeof(SCROLLBARINFO);
+    expect(GetScrollBarInfo(s->_panel, OBJID_VSCROLL, &vert),
+           "the page window has no vertical scroll bar");
+    expect((vert.rgstate[0] & (STATE_SYSTEM_INVISIBLE | STATE_SYSTEM_OFFSCREEN)) == 0,
+           "the vertical scroll bar is not shown");
+    int horizontal = 0;
+    if (GetScrollBarInfo(s->_panel, OBJID_HSCROLL, &horz) &&
+        !(horz.rgstate[0] & (STATE_SYSTEM_INVISIBLE | STATE_SYSTEM_OFFSCREEN)))
+        ++horizontal;
+    expect(horizontal == 0, "%d of the page's scroll bars is horizontal", horizontal);
 
     int bx, by, bw, bh;
     expect(test_settings_scrollbar_rect(s, &bx, &by, &bw, &bh), "the scrollbar has no rectangle");
@@ -673,6 +663,117 @@ static void t15_45_the_wheel_scrolls_the_page(Window* win)
     expect(max == 0 && pos == 0, "the wheel scrolled a page that fits to %d", pos);
 }
 
+/* -------------------------------------------------------------- T15.49 */
+
+/* The page is a window of its own: the controls live inside it, and the scroll
+   bar is the window's standard one. */
+static void t15_49_the_page_is_a_window_with_a_scroll_bar(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    HWND hwnd = settings_window_handle(s);
+    expect(s->_panel != NULL, "the settings window has no page window");
+    expect(GetParent(s->_panel) == hwnd, "the page window is not a child of the settings window");
+    LONG_PTR panel_style = GetWindowLongPtrW(s->_panel, GWL_STYLE);
+    expect(panel_style & WS_CHILD, "the page window is not a child window");
+    expect(panel_style & WS_CLIPCHILDREN, "the page window does not clip its controls");
+
+    test_settings_tab(s, "all");
+    resize_settings(s, 780, 620);
+
+    SCROLLBARINFO sbi;
+    sbi.cbSize = sizeof(sbi);
+    expect(GetScrollBarInfo(s->_panel, OBJID_VSCROLL, &sbi),
+           "the page window has no standard vertical scroll bar");
+    expect(sbi.rcScrollBar.right - sbi.rcScrollBar.left == s->_bar_w,
+           "the scroll bar is %d px wide, the page reserved %d px",
+           sbi.rcScrollBar.right - sbi.rcScrollBar.left, s->_bar_w);
+    expect(sbi.xyThumbBottom > sbi.xyThumbTop, "the scroll bar has no thumb");
+
+    HWND control = test_settings_control(s, "zoom-step");
+    expect(control != NULL, "zoom-step has no control");
+    expect(GetParent(control) == s->_panel, "the zoom-step control is not on the page window");
+
+    SCROLLINFO si;
+    expect(test_settings_scroll_info(s, &si), "the page window carries no scroll info");
+    expect(si.nMin == 0, "the page's scroll range starts at %d", si.nMin);
+    expect(si.nMax == s->_content_h - 1, "the page's scroll range ends at %d, the page is %d px",
+           si.nMax, s->_content_h);
+
+    /* A page that fits has no scroll bar. */
+    test_settings_tab(s, "zoom");
+    resize_settings(s, 780, 620);
+    SCROLLINFO fits;
+    expect(test_settings_scroll_info(s, &fits), "the fitting page has no scroll info");
+    expect((int)fits.nPage > fits.nMax, "the fitting page still has a scroll range");
+    expect(test_settings_scrollbar(s) == NULL, "the fitting page still shows a scroll bar");
+}
+
+/* -------------------------------------------------------------- T15.50 */
+
+/* A layout that has nothing to change leaves every control exactly where it is. */
+static void t15_50_a_layout_with_nothing_changed_moves_nothing(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "all");
+    resize_settings(s, 780, 620);
+    scroll_to(s, SB_PAGEDOWN, 0);
+
+    static const char* keys[] = { "zoom-step", "autoplay", "display-background", "pan-invert" };
+    RECT before[countof(keys)];
+    for (int i = 0; i < (int)countof(keys); ++i) {
+        HWND h = test_settings_control(s, keys[i]);
+        expect(h != NULL, "'%s' has no control", keys[i]);
+        if (!h) return;
+        expect(GetWindowRect(h, &before[i]), "the '%s' control has no rectangle", keys[i]);
+    }
+
+    /* The same text, the same scroll position, the same window size. */
+    HWND filter = test_settings_filter(s);
+    if (filter)
+        SendMessageW(s->_panel, WM_COMMAND,
+                     MAKELONG(SET_ID_FILTER, EN_CHANGE), (LPARAM)filter);
+    scroll_to(s, SB_THUMBPOSITION, s->_scroll_pos);
+    settings_layout(s);
+
+    for (int i = 0; i < (int)countof(keys); ++i) {
+        RECT now;
+        HWND h = test_settings_control(s, keys[i]);
+        if (!h || !GetWindowRect(h, &now)) continue;
+        expect(now.left == before[i].left && now.top == before[i].top &&
+               now.right == before[i].right && now.bottom == before[i].bottom,
+               "the '%s' control moved although nothing changed", keys[i]);
+    }
+
+    expect(s->_dirty == false, "a layout with no changes left the page marked dirty");
+}
+
+/* -------------------------------------------------------------- T15.51 */
+
+/* Dragging the window's size on the busiest page re-lays out quickly: every
+   resize of the All settings page finishes well inside the test budget. */
+static void t15_51_resizing_the_all_page_is_fast(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "all");
+    resize_settings(s, 780, 620);
+
+    unsigned long long total = 0;
+    for (int step = 0; step < 8; ++step) {
+        int logical = 420 + step * 60;
+        unsigned long long start = GetTickCount64();
+        resize_settings(s, 780, logical);
+        total += GetTickCount64() - start;
+    }
+
+    expect(total < 400, "eight resizes of the All settings page took %llu ms", total);
+}
+
 const Test phase15_scroll_tests[] = {
     INTEGRATION_TEST("T15.31", "the scrollbar shows up only when the page overflows",      t15_31_the_scrollbar_appears_only_when_the_page_overflows),
     INTEGRATION_TEST("T15.32", "line, page and thumb requests move the page and the thumb",t15_32_scrolling_moves_the_rows_and_the_thumb),
@@ -684,5 +785,8 @@ const Test phase15_scroll_tests[] = {
     INTEGRATION_TEST("T15.42", "dragging the thumb tracks the page step by step",            t15_42_dragging_the_thumb_moves_the_page),
     INTEGRATION_TEST("T15.43", "the panel has a single vertical scroll bar",                 t15_43_the_panel_has_one_vertical_scrollbar),
     INTEGRATION_TEST("T15.45", "the mouse wheel scrolls the page by rows",                   t15_45_the_wheel_scrolls_the_page),
+    INTEGRATION_TEST("T15.49", "the page is a window with a standard scroll bar",             t15_49_the_page_is_a_window_with_a_scroll_bar),
+    INTEGRATION_TEST("T15.50", "a layout with nothing changed moves nothing",                 t15_50_a_layout_with_nothing_changed_moves_nothing),
+    INTEGRATION_TEST("T15.51", "resizing the All settings page is fast",                     t15_51_resizing_the_all_page_is_fast),
     TEST_TABLE_END
 };

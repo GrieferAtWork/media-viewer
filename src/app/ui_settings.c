@@ -121,6 +121,9 @@ void settings_make_fonts(SettingsWindow* s)
     const Config* c = config();
     UINT dpi = GetDpiForWindow(s->_hwnd);
 
+    /* A new font changes every measured label width. */
+    s->_label_extent = 0;
+
     if (s->_head_font)   DeleteObject(s->_head_font);
     if (s->_label_font)  DeleteObject(s->_label_font);
     if (s->_small_font)  DeleteObject(s->_small_font);
@@ -187,9 +190,21 @@ bool settings_accept(SettingsWindow* s, const ConfigKey* key, const char* text)
     app_assert(key != NULL);
 
     /* A real attempt replaces the warnings recorded about its key. */
+    int warn_before = config_warnings_count(&s->_warnings);
     if (!s->_echo) config_warnings_drop(&s->_warnings, key->name);
 
+    char* before = config_value_text(&s->_stage, key);
     bool ok = config_stage_set(&s->_stage, key->name, text ? text : "", &s->_warnings);
+    char* after = config_value_text(&s->_stage, key);
+
+    /* A value that stayed the same leaves the page as it is. */
+    if (warn_before != config_warnings_count(&s->_warnings) ||
+        !before || !after || strcmp(before, after) != 0)
+        s->_dirty = true;
+
+    free(before);
+    free(after);
+
     settings_update_changed(s);
     return ok;
 }
@@ -205,14 +220,17 @@ void settings_refresh_control(SettingsWindow* s, int key_index)
     if (!text) return;
 
     if (key->kind == CFG_BOOL) {
-        SendMessageW(h, BM_SETCHECK, strcmp(text, "true") == 0 ? BST_CHECKED : BST_UNCHECKED, 0);
+        WPARAM want = strcmp(text, "true") == 0 ? BST_CHECKED : BST_UNCHECKED;
+        if (SendMessageW(h, BM_GETCHECK, 0, 0) != want) SendMessageW(h, BM_SETCHECK, want, 0);
     } else if (key->kind == CFG_ENUM) {
         int sel = 0;
         for (int i = 0; i < key->enum_count; ++i)
             if (_stricmp(key->enums[i], text) == 0) { sel = i; break; }
-        SendMessageW(h, CB_SETCURSEL, sel, 0);
+        if ((int)SendMessageW(h, CB_GETCURSEL, 0, 0) != sel) SendMessageW(h, CB_SETCURSEL, sel, 0);
     } else {
-        settings_set_control_text(s, h, text);
+        char* shown = window_text_utf8(h);
+        if (!shown || strcmp(shown, text) != 0) settings_set_control_text(s, h, text);
+        free(shown);
     }
     free(text);
 }
@@ -257,7 +275,10 @@ static void settings_apply(SettingsWindow* s, bool write)
 
     settings_make_fonts(s);
     settings_make_brushes(s);
+    s->_dirty = true;
     settings_layout(s);
+    InvalidateRect(s->_hwnd, NULL, TRUE);
+    InvalidateRect(s->_panel, NULL, TRUE);
 
     if (changed) ui_invalidate(window_render(s->_owner));
 }
@@ -272,6 +293,7 @@ static void settings_cancel(SettingsWindow* s)
 
     int count = config_key_count();
     for (int i = 0; i < count; ++i) settings_refresh_control(s, i);
+    s->_dirty = true;
     settings_layout(s);
 }
 
@@ -295,10 +317,10 @@ static void settings_remove_trigger(SettingsWindow* s, int key_index, int trig_i
         if (row) settings_build_chips(s, key_index, row);
     }
     free(text);
-    InvalidateRect(s->_hwnd, NULL, TRUE);
+    s->_dirty = true;
 }
 
-static LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
+LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
 {
     int id = LOWORD(wp);
     int note = HIWORD(wp);
@@ -311,6 +333,7 @@ static LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
             if (text) {
                 free(s->_filter_text);
                 s->_filter_text = text;
+                s->_dirty = true;
                 settings_layout(s);
             }
         }
@@ -402,31 +425,8 @@ static LRESULT CALLBACK strip_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     return CallWindowProcW(s->_tabs_proc, hwnd, msg, wp, lp);
 }
 
-/* A checkbox paints its own face with the system button colour. Subclassing
-   draws it in the panel's colours instead: the face is the display background,
-   the box is framed with the band colour and filled with the ink when checked.
-   The control keeps its own message handling, so BM_GETCHECK and BN_CLICKED
-   still work. */
-static void settings_paint_checkbox(HWND hwnd, HDC dc, const SettingsWindow* s)
-{
-    RECT face;
-    if (!GetClientRect(hwnd, &face)) return;
-
-    UINT dpi = GetDpiForWindow(hwnd);
-    int size = dpi_scale(SET_BOX_W, dpi);
-    int left = ((face.right - face.left) - size) / 2;
-    int top  = ((face.bottom - face.top) - size) / 2;
-
-    RECT box = { left, top, left + size, top + size };
-
-    FillRect(dc, &face, s->_bg_brush);
-    FrameRect(dc, &box, s->_band_brush);
-    if (SendMessageW(hwnd, BM_GETCHECK, 0, 0) == BST_CHECKED)
-        FillRect(dc, &box, s->_ink_brush);
-}
-
 /* A wheel notch is WHEEL_DELTA units; a forward rotation moves the page up. */
-static int wheel_notches(WPARAM wp)
+int settings_wheel_notches(WPARAM wp)
 {
     int delta    = (int)(short)HIWORD(wp);
     int notches  = delta / WHEEL_DELTA;
@@ -434,30 +434,17 @@ static int wheel_notches(WPARAM wp)
     return notches;
 }
 
-static void settings_set_scroll(SettingsWindow* s, int pos)
+void settings_set_scroll(SettingsWindow* s, int pos)
 {
+    app_assert(s != NULL);
+
     int max = settings_larger(0, s->_content_h - s->_panel_h);
-    s->_scroll_pos = settings_smaller(settings_larger(0, pos), max);
+    pos = settings_smaller(settings_larger(0, pos), max);
+    if (pos == s->_scroll_pos) return;
+
+    s->_scroll_pos = pos;
+    s->_dirty = true;
     settings_layout(s);
-}
-
-LRESULT CALLBACK settings_checkbox_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
-{
-    SettingsWindow* s = settings_of_child(hwnd);
-    if (!s || !s->_box_proc) return DefWindowProcW(hwnd, msg, wp, lp);
-
-    if (msg == WM_ERASEBKGND) {
-        settings_paint_checkbox(hwnd, (HDC)wp, s);
-        return 1;
-    }
-    if (msg == WM_PAINT) {
-        PAINTSTRUCT ps;
-        BeginPaint(hwnd, &ps);
-        settings_paint_checkbox(hwnd, ps.hdc, s);
-        EndPaint(hwnd, &ps);
-        return 0;
-    }
-    return CallWindowProcW(s->_box_proc, hwnd, msg, wp, lp);
 }
 
 static bool settings_create_tabs(SettingsWindow* s)
@@ -508,7 +495,10 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
     switch (msg) {
         case WM_SIZE:
-            if (s) settings_layout(s);
+            if (s) {
+                s->_dirty = true;
+                settings_layout(s);
+            }
             return 0;
 
         case WM_DPICHANGED: {
@@ -519,6 +509,7 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                          suggested->right - suggested->left,
                          suggested->bottom - suggested->top,
                          SWP_NOZORDER | SWP_NOACTIVATE);
+            s->_dirty = true;
             settings_layout(s);
             return 0;
         }
@@ -534,26 +525,10 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
         }
 
-        case WM_VSCROLL:
-            if (!s || !s->_scroll) return 0;
-            switch (LOWORD(wp)) {
-                case SB_LINEUP:        settings_set_scroll(s, s->_scroll_pos - dpi_scale(SET_ROW_H, GetDpiForWindow(hwnd))); break;
-                case SB_LINEDOWN:      settings_set_scroll(s, s->_scroll_pos + dpi_scale(SET_ROW_H, GetDpiForWindow(hwnd))); break;
-                case SB_PAGEUP:        settings_set_scroll(s, s->_scroll_pos - s->_panel_h); break;
-                case SB_PAGEDOWN:      settings_set_scroll(s, s->_scroll_pos + s->_panel_h); break;
-                case SB_THUMBTRACK:
-                case SB_THUMBPOSITION:
-                    /* The control passes the thumb's position in the high word. */
-                    settings_set_scroll(s, (int)HIWORD(wp));
-                    break;
-                default: break;
-            }
-            return 0;
-
         case WM_MOUSEWHEEL:
-            if (!s || !s->_scroll) return 0;
-            settings_set_scroll(s, s->_scroll_pos -
-                                  wheel_notches(wp) * dpi_scale(SET_ROW_H, GetDpiForWindow(hwnd)));
+            if (s) settings_set_scroll(s, s->_scroll_pos -
+                                        settings_wheel_notches(wp) *
+                                        dpi_scale(SET_ROW_H, GetDpiForWindow(hwnd)));
             return 0;
 
         case WM_NOTIFY: {
@@ -563,6 +538,7 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 int sel = (int)TabCtrl_GetCurSel(s->_tabs);
                 if (sel >= 0 && sel < SETTINGS_TAB_COUNT) {
                     s->_tab = sel;
+                    s->_dirty = true;
                     settings_layout(s);
                 }
             }
@@ -576,32 +552,6 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_DRAWITEM:
             if (s) settings_draw_item(s, (const DRAWITEMSTRUCT*)lp);
             return 0;
-
-        case WM_MEASUREITEM: {
-            MEASUREITEMSTRUCT* mis = (MEASUREITEMSTRUCT*)lp;
-            UINT dpi = GetDpiForWindow(hwnd);
-            mis->itemHeight = dpi_scale(SET_EDIT_H, dpi);
-            mis->itemWidth  = dpi_scale(SET_W_ENUM, dpi);
-
-            /* A dropdown list is as wide as its longest option. */
-            int id = (int)mis->CtlID;
-            if (s && id >= SET_ID_CONTROL && id < SET_ID_CONTROL + config_key_count()) {
-                const ConfigKey* key = &config_key_table(NULL)[id - SET_ID_CONTROL];
-                HDC dc = GetDC(s->_hwnd);
-                if (dc) {
-                    SelectObject(dc, s->_label_font);
-                    for (int i = 0; i < key->enum_count; ++i) {
-                        wchar_t* wide = wide_from_utf8(key->enums[i]);
-                        if (!wide) continue;
-                        SIZE sz; GetTextExtentPoint32W(dc, wide, (int)wcslen(wide), &sz);
-                        free(wide);
-                        if (sz.cx > (int)mis->itemWidth) mis->itemWidth = (UINT)sz.cx;
-                    }
-                    ReleaseDC(s->_hwnd, dc);
-                }
-            }
-            return 0;
-        }
 
         case WM_CLOSE:
             /* Closing goes through the owner, which owns this object. */
@@ -698,6 +648,22 @@ SettingsWindow* settings_window_create(Window* owner)
         return NULL;
     }
 
+    if (!settings_panel_register()) {
+        settings_window_destroy(s);
+        return NULL;
+    }
+    s->_panel = CreateWindowExW(0, SETTINGS_PANEL_CLASS, L"",
+                                WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_VSCROLL,
+                                0, 0, 1, 1, s->_hwnd, NULL,
+                                GetModuleHandleW(NULL), s);
+    if (!s->_panel) {
+        util_set_error("could not create the settings page");
+        settings_window_destroy(s);
+        return NULL;
+    }
+    SetWindowLongPtrW(s->_panel, GWLP_USERDATA, (LONG_PTR)s);
+    s->_dirty = true;
+
     s->_apply  = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
                                  0, 0, 1, 1, s->_hwnd, (HMENU)SET_ID_APPLY,
                                  GetModuleHandleW(NULL), s);
@@ -708,7 +674,7 @@ SettingsWindow* settings_window_create(Window* owner)
                                  0, 0, 1, 1, s->_hwnd, (HMENU)SET_ID_CANCEL,
                                  GetModuleHandleW(NULL), s);
     s->_filter = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL,
-                                 0, 0, 1, 1, s->_hwnd, (HMENU)SET_ID_FILTER,
+                                 0, 0, 1, 1, s->_panel, (HMENU)SET_ID_FILTER,
                                  GetModuleHandleW(NULL), s);
     if (!s->_apply || !s->_save || !s->_cancel || !s->_filter) {
         util_set_error("could not create the settings footer controls");
@@ -789,6 +755,7 @@ bool test_settings_select_tab(SettingsWindow* s, int index)
     app_assert(s != NULL);
     if (index < 0 || index >= SETTINGS_TAB_COUNT) return false;
     if (TabCtrl_SetCurSel(s->_tabs, index) < 0) return false;
+    s->_dirty = true;
     settings_layout(s);
     return true;
 }
@@ -960,23 +927,35 @@ bool test_settings_panel_rect(const SettingsWindow* s, int* x, int* y, int* w, i
     return s->_panel_h > 0;
 }
 
+/* The page window carries the scroll bar; it is returned when the bar is shown. */
 HWND test_settings_scrollbar(const SettingsWindow* s)
 {
     app_assert(s != NULL);
-    return s->_scroll;
+    int x, y, w, h;
+    return settings_panel_bar_rect(s, &x, &y, &w, &h) ? s->_panel : NULL;
 }
 
 bool test_settings_scrollbar_rect(const SettingsWindow* s, int* x, int* y, int* w, int* h)
 {
     app_assert(s != NULL);
     if (!x || !y || !w || !h) return false;
-    if (!s->_scroll) return false;
-    RECT rc;
-    if (!GetWindowRect(s->_scroll, &rc)) return false;
-    POINT tl = { rc.left, rc.top };
-    if (!ScreenToClient(s->_hwnd, &tl)) return false;
-    *x = tl.x; *y = tl.y; *w = rc.right - rc.left; *h = rc.bottom - rc.top;
+
+    int bx, by, bw, bh;
+    if (!settings_panel_bar_rect(s, &bx, &by, &bw, &bh)) return false;
+    *x = s->_panel_x + bx;
+    *y = s->_panel_y + by;
+    *w = bw;
+    *h = bh;
     return true;
+}
+
+bool test_settings_scroll_info(const SettingsWindow* s, SCROLLINFO* si)
+{
+    app_assert(s != NULL);
+    if (!si) return false;
+    si->cbSize = sizeof(*si);
+    si->fMask  = SIF_ALL;
+    return GetScrollInfo(s->_panel, SB_VERT, si) != 0;
 }
 
 int test_settings_strip_height(const SettingsWindow* s)

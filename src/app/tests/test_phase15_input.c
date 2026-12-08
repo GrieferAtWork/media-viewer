@@ -562,10 +562,9 @@ static void t15_30_the_filter_box_only_shows_on_all_settings(Window* win)
 
 /* -------------------------------------------------------------- T15.35 */
 
-/* The checkbox's own background is the panel background, not the system's
-    default button colour; the box is framed and filled with the ink when
-    checked. */
-static void t15_35_checkbox_background_matches_panel(Window* win)
+/* The checkbox is the system control: an auto-checkbox whose face is the system's
+   own, not the page colour, and whose picture changes when its state does. */
+static void t15_35_checkbox_is_the_system_control(Window* win)
 {
     SettingsWindow* s = test_settings_open(win);
     if (!s) return;
@@ -575,55 +574,49 @@ static void t15_35_checkbox_background_matches_panel(Window* win)
     expect(box != NULL, "autoplay has no checkbox");
     if (!box) return;
 
+    LONG_PTR style = GetWindowLongPtrW(box, GWL_STYLE);
+    expect((style & BS_AUTOCHECKBOX) == BS_AUTOCHECKBOX,
+           "the 'autoplay' checkbox is not a system auto-checkbox (style 0x%llx)",
+           (unsigned long long)style);
+
     RECT rc;
     expect(GetWindowRect(box, &rc), "the checkbox has no rectangle");
     POINT tl = { rc.left, rc.top };
     expect(ScreenToClient(settings_window_handle(s), &tl), "the checkbox is off screen");
     int bw = rc.right - rc.left, bh = rc.bottom - rc.top;
 
-    UINT dpi = GetDpiForWindow(settings_window_handle(s));
-    int size = dpi_scale(SET_BOX_W, dpi);
-    int left = tl.x + (bw - size) / 2;
-    int top  = tl.y + (bh - size) / 2;
-
     Frame* f = test_window_capture(settings_window_handle(s));
     if (!f) return;
 
     int want_r = config()->display_bg[0], want_g = config()->display_bg[1], want_b = config()->display_bg[2];
-    int ink_r  = config()->text_fg[0],   ink_g  = config()->text_fg[1],   ink_b  = config()->text_fg[2];
-
-    /* The face around the box: the panel background. */
     int pr, pg, pb;
     expect(test_frame_px(f, tl.x + bw - 3, tl.y + bh / 2, &pr, &pg, &pb, NULL),
            "the checkbox face is outside the capture");
-    expect(abs(pr - want_r) <= 8 && abs(pg - want_g) <= 8 && abs(pb - want_b) <= 8,
-           "the checkbox background is %d,%d,%d, the panel is %d,%d,%d",
-           pr, pg, pb, want_r, want_g, want_b);
+    expect(abs(pr - want_r) > 8 || abs(pg - want_g) > 8 || abs(pb - want_b) > 8,
+           "the checkbox face is the page colour %d,%d,%d", pr, pg, pb);
 
-    /* Inside the box: empty when unchecked, ink when checked. */
-    SendMessageW(box, BM_SETCHECK, BST_UNCHECKED, 0);
+    long sum_off = 0;
+    for (int y = tl.y; y < tl.y + bh; ++y)
+        for (int x = tl.x; x < tl.x + bw; ++x)
+            if (test_frame_px(f, x, y, &pr, &pg, &pb, NULL))
+                sum_off += (long)pr * 1000 + pg * 100 + pb;
+    test_frame_free(f);
+
+    SendMessageW(box, BM_SETCHECK,
+                 (SendMessageW(box, BM_GETCHECK, 0, 0) == BST_CHECKED) ? BST_UNCHECKED : BST_CHECKED,
+                 0);
     Frame* g = test_window_capture(settings_window_handle(s));
-    if (g) {
-        expect(test_frame_px(g, left + size / 2, top + size / 2, &pr, &pg, &pb, NULL),
-               "the checkbox box is outside the capture");
-        expect(abs(pr - want_r) <= 8 && abs(pg - want_g) <= 8 && abs(pb - want_b) <= 8,
-               "an unchecked box is filled with %d,%d,%d", pr, pg, pb);
+    if (!g) return;
 
-        SendMessageW(box, BM_SETCHECK, BST_CHECKED, 0);
-        test_frame_free(g);
-
-        g = test_window_capture(settings_window_handle(s));
-        if (g) {
-            expect(test_frame_px(g, left + size / 2, top + size / 2, &pr, &pg, &pb, NULL),
-                   "the checked box is outside the capture");
-            expect(abs(pr - ink_r) <= 8 && abs(pg - ink_g) <= 8 && abs(pb - ink_b) <= 8,
-                   "a checked box is filled with %d,%d,%d, the ink is %d,%d,%d",
-                   pr, pg, pb, ink_r, ink_g, ink_b);
-        }
-    }
+    long sum_on = 0;
+    for (int y = tl.y; y < tl.y + bh; ++y)
+        for (int x = tl.x; x < tl.x + bw; ++x)
+            if (test_frame_px(g, x, y, &pr, &pg, &pb, NULL))
+                sum_on += (long)pr * 1000 + pg * 100 + pb;
     test_frame_free(g);
 
-    test_frame_free(f);
+    expect(sum_on != sum_off, "the checkbox looks the same checked (%ld) and unchecked (%ld)",
+           sum_on, sum_off);
 }
 
 /* -------------------------------------------------------------- T15.36 */
@@ -739,18 +732,15 @@ static void t15_38_controls_keep_their_font_after_apply(Window* win)
 
 /* -------------------------------------------------------------- T15.41 */
 
-/* The box a checkbox paints is a square centred in its control, filled with the
-   ink while checked and with the panel background when not - before any click. */
-static void t15_41_checkbox_box_is_centred_and_filled(Window* win)
+/* Every checkbox shows the state its key is staged in - no click needed - and the
+   system control's picture changes when that state is set. */
+static void t15_41_checkbox_state_shows_without_a_click(Window* win)
 {
     SettingsWindow* s = test_settings_open(win);
     if (!s) return;
 
     test_settings_tab(s, "general");
-
     HWND hwnd = settings_window_handle(s);
-    UINT dpi = GetDpiForWindow(hwnd);
-    int size = dpi_scale(SET_BOX_W, dpi);
 
     static const char* keys[] = { "autoplay", "watch-changes", "fullscreen-hides-bar",
                                   "reopen-after-restart" };
@@ -759,66 +749,49 @@ static void t15_41_checkbox_box_is_centred_and_filled(Window* win)
         expect(box != NULL, "'%s' has no checkbox", keys[i]);
         if (!box) continue;
 
+        expect((GetWindowLongPtrW(box, GWL_STYLE) & BS_AUTOCHECKBOX) == BS_AUTOCHECKBOX,
+               "the '%s' checkbox is not a system auto-checkbox", keys[i]);
+
+        char* staged = test_settings_stage_text(s, keys[i]);
+        int want = (staged && strcmp(staged, "true") == 0) ? BST_CHECKED : BST_UNCHECKED;
+        free(staged);
+        expect((int)SendMessageW(box, BM_GETCHECK, 0, 0) == want,
+               "the '%s' checkbox reads %d, the stage says %d",
+               keys[i], (int)SendMessageW(box, BM_GETCHECK, 0, 0), want);
+
         RECT rc;
         expect(GetWindowRect(box, &rc), "the '%s' checkbox has no rectangle", keys[i]);
         POINT tl = { rc.left, rc.top };
         expect(ScreenToClient(hwnd, &tl), "the '%s' checkbox is off screen", keys[i]);
         int cw = rc.right - rc.left, ch = rc.bottom - rc.top;
-        expect(cw >= size && ch >= size, "the '%s' checkbox is %dx%d, too small for a %d box",
-               keys[i], cw, ch, size);
 
-        Frame* f = test_window_capture(hwnd);
-        if (!f) return;
-
-        int face_r, face_g, face_b;
-        expect(test_frame_px(f, tl.x, tl.y, &face_r, &face_g, &face_b, NULL),
-               "the '%s' checkbox face is outside the capture", keys[i]);
-
-        int x0 = tl.x + cw, x1 = tl.x - 1, y0 = tl.y + ch, y1 = tl.y - 1;
-        bool painted = false;
-        for (int y = tl.y; y < tl.y + ch; ++y) {
+        Frame* a = test_window_capture(hwnd);
+        if (!a) return;
+        long shot_a = 0;
+        for (int y = tl.y; y < tl.y + ch; ++y)
             for (int x = tl.x; x < tl.x + cw; ++x) {
-                int r, g, b;
-                if (!test_frame_px(f, x, y, &r, &g, &b, NULL)) continue;
-                if (abs(r - face_r) <= 8 && abs(g - face_g) <= 8 && abs(b - face_b) <= 8) continue;
-                painted = true;
-                if (x < x0) x0 = x;
-                if (x > x1) x1 = x;
-                if (y < y0) y0 = y;
-                if (y > y1) y1 = y;
+                int cr, cg, cb;
+                if (test_frame_px(a, x, y, &cr, &cg, &cb, NULL))
+                    shot_a += (long)cr * 1000 + cg * 100 + cb;
             }
-        }
-        expect(painted, "the '%s' checkbox paints nothing but its face colour", keys[i]);
+        test_frame_free(a);
 
-        int bw = x1 - x0 + 1, bh = y1 - y0 + 1;
-        expect(bw == size && bh == size, "the '%s' box is %dx%d, expected a %d square",
-               keys[i], bw, bh, size);
+        SendMessageW(box, BM_SETCHECK, (want == BST_CHECKED) ? BST_UNCHECKED : BST_CHECKED, 0);
+        Frame* b = test_window_capture(hwnd);
+        if (!b) return;
+        long shot_b = 0;
+        for (int y = tl.y; y < tl.y + ch; ++y)
+            for (int x = tl.x; x < tl.x + cw; ++x) {
+                int cr, cg, cb;
+                if (test_frame_px(b, x, y, &cr, &cg, &cb, NULL))
+                    shot_b += (long)cr * 1000 + cg * 100 + cb;
+            }
+        test_frame_free(b);
 
-        int left_gap   = x0 - tl.x;
-        int right_gap  = tl.x + cw - 1 - x1;
-        int top_gap    = y0 - tl.y;
-        int bottom_gap = tl.y + ch - 1 - y1;
-        expect(abs(left_gap - right_gap) <= 1, "the '%s' box is off centre by %d px sideways",
-               keys[i], abs(left_gap - right_gap));
-        expect(abs(top_gap - bottom_gap) <= 1, "the '%s' box is off centre by %d px vertically",
-               keys[i], abs(top_gap - bottom_gap));
+        expect(shot_a != shot_b, "the '%s' checkbox looks identical checked and unchecked",
+               keys[i]);
 
-        int cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-        int pr, pg, pb;
-        expect(test_frame_px(f, cx, cy, &pr, &pg, &pb, NULL),
-               "the centre of the '%s' box is outside the capture", keys[i]);
-
-        if (SendMessageW(box, BM_GETCHECK, 0, 0) == BST_CHECKED) {
-            int ir = config()->text_fg[0], ig = config()->text_fg[1], ib = config()->text_fg[2];
-            expect(abs(pr - ir) <= 8 && abs(pg - ig) <= 8 && abs(pb - ib) <= 8,
-                   "the checked '%s' box is filled with %d,%d,%d, the ink is %d,%d,%d",
-                   keys[i], pr, pg, pb, ir, ig, ib);
-        } else {
-            expect(abs(pr - face_r) <= 8 && abs(pg - face_g) <= 8 && abs(pb - face_b) <= 8,
-                   "the unchecked '%s' box is filled with %d,%d,%d", keys[i], pr, pg, pb);
-        }
-
-        test_frame_free(f);
+        SendMessageW(box, BM_SETCHECK, want, 0);
     }
 }
 
@@ -966,10 +939,10 @@ const Test phase15_input_tests[] = {
     INTEGRATION_TEST("T15.28", "revert and reset restore the opened value and the default", t15_28_revert_and_reset_buttons),
     INTEGRATION_TEST("T15.29", "Apply/Save/Cancel are enabled only with pending changes",   t15_29_footer_buttons_track_the_pending_count),
     INTEGRATION_TEST("T15.30", "the filter box appears only on All settings",               t15_30_the_filter_box_only_shows_on_all_settings),
-    INTEGRATION_TEST("T15.35", "a checkbox's background is the panel background",           t15_35_checkbox_background_matches_panel),
+    INTEGRATION_TEST("T15.35", "a checkbox is the system auto-checkbox",                      t15_35_checkbox_is_the_system_control),
     INTEGRATION_TEST("T15.36", "a dropdown shows every option and picking one stages it",    t15_36_a_dropdown_shows_and_picks_its_options),
     INTEGRATION_TEST("T15.38", "controls keep the dialog's fonts after Apply",               t15_38_controls_keep_their_font_after_apply),
-    INTEGRATION_TEST("T15.41", "a checkbox box is centred and filled without a click",       t15_41_checkbox_box_is_centred_and_filled),
+    INTEGRATION_TEST("T15.41", "a checkbox shows its state without a click",                  t15_41_checkbox_state_shows_without_a_click),
     INTEGRATION_TEST("T15.46", "revert and reset glyphs show whether they can be used",      t15_46_revert_and_reset_show_their_state),
     INTEGRATION_TEST("T15.47", "a fixed value clears the warning it produced",               t15_47_a_fixed_value_clears_its_warning),
     TEST_TABLE_END
