@@ -608,9 +608,10 @@ static void t15_35_checkbox_is_the_system_control(Window* win)
 
 /* -------------------------------------------------------------- T15.36 */
 
-/* A dropdown opens: its list holds every option, it is tall enough to show
-    them all, and picking one sends the selection notification the parent
-    needs to stage the value. */
+/* A dropdown's list holds every option and is tall enough to show them all,
+    and picking one sends the selection notification the parent needs to stage
+    the value. The list is measured, never dropped: the harness keeps every
+    window off screen, so an opened list would paint a popup on the desktop. */
 static void t15_36_a_dropdown_shows_and_picks_its_options(Window* win)
 {
     SettingsWindow* s = test_settings_open(win);
@@ -639,9 +640,8 @@ static void t15_36_a_dropdown_shows_and_picks_its_options(Window* win)
             free(want);
         }
 
-        SendMessageW(combo, CB_SHOWDROPDOWN, TRUE, 0);
-        expect((int)SendMessageW(combo, CB_GETDROPPEDSTATE, 0, 0) != 0,
-               "the '%s' dropdown does not open", keys[i]);
+        expect((int)SendMessageW(combo, CB_GETDROPPEDSTATE, 0, 0) == 0,
+               "the '%s' dropdown list is on screen", keys[i]);
 
         RECT dr;
         expect((int)SendMessageW(combo, CB_GETDROPPEDCONTROLRECT, 0, (LPARAM)&dr) != CB_ERR,
@@ -668,8 +668,6 @@ static void t15_36_a_dropdown_shows_and_picks_its_options(Window* win)
               "picking '%s' from the '%s' dropdown staged '%s'",
               key->enums[count - 1], keys[i], staged ? staged : "");
         free(staged);
-
-        SendMessageW(combo, CB_SHOWDROPDOWN, FALSE, 0);
     }
 }
 

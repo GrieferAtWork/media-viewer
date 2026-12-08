@@ -129,8 +129,7 @@ the issue starts.
 ```
 
 Runs inside the budget on its own (471 ms). Only when the whole suite runs does it slow
-down: the dropdown's dropped list is opened and measured while the main window and its
-loader threads are still warm.
+down: it runs while the main window and its loader threads are still warm.
 
 ### T11.35
 
