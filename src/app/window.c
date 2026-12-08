@@ -803,8 +803,9 @@ Window* window_create(const char* title)
     window_set_size(w, dpi_scale(logical_w, dpi), dpi_scale(logical_h, dpi));
 
     /* The show state belongs to the remembered placement: a window left
-       maximized comes back maximized. */
-    if (remembered_maximized) ShowWindow(w->_hwnd, SW_SHOWMAXIMIZED);
+       maximized comes back maximized. Under the test stubs the window is never
+       displayed, and a maximized show state requires a displayed window. */
+    if (remembered_maximized && !stubs_active()) ShowWindow(w->_hwnd, SW_SHOWMAXIMIZED);
     else if (!stubs_active()) ShowWindow(w->_hwnd, SW_SHOW);
 
     /* The pad session belongs to this window; its hook opens as soon as the

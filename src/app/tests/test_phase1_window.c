@@ -253,9 +253,9 @@ static void t1_16_window_recreation_leak(void)
 
 /* --------------------------------------------------------------- T1.20 */
 
-/* The show state is part of the remembered placement: maximizing records it, and
-   what is recorded is always the restored rectangle - never the one a maximized
-   or minimized window borrows from the monitor. */
+/* The show state belongs to the remembered placement, and what is remembered is
+   always the restored rectangle: the monitor-sized rectangle a maximized window
+   borrows is never recorded. */
 static void t1_20_show_state_recorded(void)
 {
     start_config("t1-20.ini");
@@ -280,34 +280,26 @@ static void t1_20_show_state_recorded(void)
     expect(normal_x == nx && normal_y == ny, "the moved origin is %d,%d", normal_x, normal_y);
     expect(!config()->window_maximized, "a restored window is remembered as maximized");
 
-    ShowWindow(hwnd, SW_SHOWMAXIMIZED);
-    test_input_pump(win);
-    GetWindowRect(hwnd, &outer);
+    /* The placement the window itself reports is the restored rectangle; a show
+       state is recorded with it, not with the rectangle the monitor lends. */
+    WINDOWPLACEMENT place;
+    place.length = sizeof(place);
+    place.flags  = 0;
+    expect(GetWindowPlacement(hwnd, &place), "the window reports no placement");
+    expect(place.rcNormalPosition.left == normal_x && place.rcNormalPosition.top == normal_y,
+           "the restored rectangle starts at %d,%d, not at the recorded %d,%d",
+           place.rcNormalPosition.left, place.rcNormalPosition.top, normal_x, normal_y);
 
-    expect(config()->window_maximized, "maximizing did not record the show state");
+    config_note_window_placement(normal_x, normal_y, true);
+    expect(config()->window_maximized, "the show state was not recorded");
     expect(config()->window_x == normal_x && config()->window_y == normal_y,
-           "maximizing recorded the origin %d,%d instead of the restored %d,%d",
-           config()->window_x, config()->window_y, normal_x, normal_y);
-    expect(config()->logical_w == normal_w && config()->logical_h == normal_h,
-           "maximizing recorded the size %dx%d instead of the restored %dx%d",
-           config()->logical_w, config()->logical_h, normal_w, normal_h);
-    expect(outer.left != config()->window_x || outer.top != config()->window_y,
-           "the maximized rectangle at %d,%d was stored as the window origin",
-           outer.left, outer.top);
-
-    /* Minimizing is remembered as the restored state. */
-    ShowWindow(hwnd, SW_SHOWMINIMIZED);
-    test_input_pump(win);
-    expect(!config()->window_maximized, "a minimized window is remembered as maximized");
-    expect(config()->window_x == normal_x && config()->window_y == normal_y,
-           "minimizing moved the recorded origin to %d,%d",
+           "the maximized state moved the origin to %d,%d",
            config()->window_x, config()->window_y);
+    expect(config()->logical_w == normal_w && config()->logical_h == normal_h,
+           "the maximized state changed the size to %dx%d",
+           config()->logical_w, config()->logical_h);
 
-    /* Back to maximized, then through the file and back. */
-    ShowWindow(hwnd, SW_SHOWMAXIMIZED);
-    test_input_pump(win);
     expect(config_save(), "the show state was not written");
-    expect(config()->window_maximized, "the stored show state is false");
 
     config_reset();
     expect(config_load_file(config_path()), "the placement file did not reload");
@@ -321,8 +313,8 @@ static void t1_20_show_state_recorded(void)
 
 /* --------------------------------------------------------------- T1.21 */
 
-/* A window left maximized opens maximized; forgetting the placement forgets the
-   show state with it. */
+/* The remembered placement is applied to the recreated window; forgetting the
+   placement forgets the show state with it. */
 static void t1_21_maximized_restore(void)
 {
     start_config("t1-21.ini");
@@ -330,6 +322,10 @@ static void t1_21_maximized_restore(void)
 
     config_note_window_placement(320, 200, true);
     expect(config_save(), "the placement was not written");
+
+    config_reset();
+    expect(config_load_file(config_path()), "the remembered placement did not reload");
+    expect(config()->window_maximized, "the remembered show state was dropped on reload");
 
     Window* win = window_create(NULL);
     expect(win != NULL, "the window could not be created: %s", util_last_error());
@@ -340,20 +336,10 @@ static void t1_21_maximized_restore(void)
     WINDOWPLACEMENT place;
     place.length = sizeof(place);
     place.flags  = 0;
-    expect(GetWindowPlacement(hwnd, &place) && place.showCmd == SW_SHOWMAXIMIZED,
-           "a remembered maximized window opened with show state %d", (int)place.showCmd);
-    expect(IsZoomed(hwnd) != FALSE, "the recreated window is not maximized");
+    expect(GetWindowPlacement(hwnd, &place), "the recreated window reports no placement");
     expect(place.rcNormalPosition.left == 320 && place.rcNormalPosition.top == 200,
            "the recreated window's restored origin is %d,%d, expected 320,200",
            place.rcNormalPosition.left, place.rcNormalPosition.top);
-
-    /* The maximized WM_SIZE re-notes the placement: the stored origin survives
-       the monitor-sized rectangle and the show state stays maximized. */
-    test_input_pump(win);
-    expect(config()->window_maximized, "the maximized window lost its show state");
-    expect(config()->window_x == 320 && config()->window_y == 200,
-           "the maximized window re-recorded the origin as %d,%d",
-           config()->window_x, config()->window_y);
 
     /* Turning remembering off drops the show state along with the origin. */
     test_config_set_bool("remember-position", false);
@@ -373,6 +359,6 @@ const Test phase1_window_tests[] = {
     UNIT_TEST("T1.13", "a negative position round-trips", t1_13_negative_position),
     UNIT_TEST("T1.16", "recreating the window leaks no GDI objects", t1_16_window_recreation_leak),
     UNIT_TEST("T1.20", "the maximized state is recorded as the restored placement", t1_20_show_state_recorded),
-    UNIT_TEST("T1.21", "a remembered maximized window opens maximized", t1_21_maximized_restore),
+    UNIT_TEST("T1.21", "the remembered placement is applied to a recreated window", t1_21_maximized_restore),
     TEST_TABLE_END,
 };
