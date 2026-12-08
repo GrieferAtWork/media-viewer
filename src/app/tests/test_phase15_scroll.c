@@ -630,6 +630,49 @@ static void t15_43_the_panel_has_one_vertical_scrollbar(Window* win)
     test_frame_free(f);
 }
 
+/* -------------------------------------------------------------- T15.45 */
+
+/* The wheel moves the page by whole rows in the direction of the rotation, and
+   does nothing on a page that fits. */
+static void t15_45_the_wheel_scrolls_the_page(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "all");
+    resize_settings(s, 780, 620);
+
+    HWND hwnd = settings_window_handle(s);
+    int row = dpi_scale(SET_ROW_H, GetDpiForWindow(hwnd));
+    int max = scroll_max(s);
+    expect(max > 0, "the All settings page does not overflow (max %d)", max);
+
+    SendMessageW(hwnd, WM_MOUSEWHEEL, (WPARAM)(unsigned)(-WHEEL_DELTA << 16), 0);
+    int pos;
+    test_settings_scroll(s, &max, &pos);
+    expect(pos == row, "one notch backwards moved the page to %d, expected %d", pos, row);
+
+    SendMessageW(hwnd, WM_MOUSEWHEEL, (WPARAM)(unsigned)(-3 * WHEEL_DELTA << 16), 0);
+    test_settings_scroll(s, &max, &pos);
+    expect(pos == 4 * row, "three notches backwards moved the page to %d, expected %d",
+           pos, 4 * row);
+
+    SendMessageW(hwnd, WM_MOUSEWHEEL, (WPARAM)(unsigned)(WHEEL_DELTA << 16), 0);
+    test_settings_scroll(s, &max, &pos);
+    expect(pos == 3 * row, "one notch forwards moved the page to %d, expected %d", pos, 3 * row);
+
+    /* A wheel at the bottom of the page cannot go past it. */
+    SendMessageW(hwnd, WM_MOUSEWHEEL, (WPARAM)(unsigned)(-200 * WHEEL_DELTA << 16), 0);
+    test_settings_scroll(s, &max, &pos);
+    expect(pos == max, "the wheel scrolled past the end of the page to %d (max %d)", pos, max);
+
+    test_settings_tab(s, "zoom");
+    resize_settings(s, 780, 620);
+    SendMessageW(hwnd, WM_MOUSEWHEEL, (WPARAM)(unsigned)(-WHEEL_DELTA << 16), 0);
+    test_settings_scroll(s, &max, &pos);
+    expect(max == 0 && pos == 0, "the wheel scrolled a page that fits to %d", pos);
+}
+
 const Test phase15_scroll_tests[] = {
     INTEGRATION_TEST("T15.31", "the scrollbar shows up only when the page overflows",      t15_31_the_scrollbar_appears_only_when_the_page_overflows),
     INTEGRATION_TEST("T15.32", "line, page and thumb requests move the page and the thumb",t15_32_scrolling_moves_the_rows_and_the_thumb),
@@ -640,5 +683,6 @@ const Test phase15_scroll_tests[] = {
     INTEGRATION_TEST("T15.40", "the thumb height follows the visible page",                 t15_40_the_thumb_matches_the_visible_page),
     INTEGRATION_TEST("T15.42", "dragging the thumb tracks the page step by step",            t15_42_dragging_the_thumb_moves_the_page),
     INTEGRATION_TEST("T15.43", "the panel has a single vertical scroll bar",                 t15_43_the_panel_has_one_vertical_scrollbar),
+    INTEGRATION_TEST("T15.45", "the mouse wheel scrolls the page by rows",                   t15_45_the_wheel_scrolls_the_page),
     TEST_TABLE_END
 };

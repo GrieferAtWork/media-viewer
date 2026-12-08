@@ -454,7 +454,8 @@ actually changed. The scrollbar - `SET_SCROLL_W` wide, flush with the right edge
 the panel band, the content ending at its left edge - exists only when the content is taller than
 the panel; `WM_VSCROLL` moves the rows - one row for `SB_LINEUP`/`SB_LINEDOWN`, the panel
 height for `SB_PAGEUP`/`SB_PAGEDOWN`, the reported position for `SB_THUMBTRACK` and
-`SB_THUMBPOSITION` - and `SetScrollInfo(..., SB_CTL, ...)` gives
+`SB_THUMBPOSITION` - and `WM_MOUSEWHEEL` moves the page by one row per notch in the
+direction of the rotation - while `SetScrollInfo(..., SB_CTL, ...)` gives
 the control the content height as its range (`nMax = content - 1`), the panel
 height as its page and the scroll offset as its position, so the thumb is as tall
 as the visible page.

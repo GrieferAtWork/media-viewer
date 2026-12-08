@@ -416,6 +416,22 @@ static void settings_paint_checkbox(HWND hwnd, HDC dc, const SettingsWindow* s)
         FillRect(dc, &box, s->_ink_brush);
 }
 
+/* A wheel notch is WHEEL_DELTA units; a forward rotation moves the page up. */
+static int wheel_notches(WPARAM wp)
+{
+    int delta    = (int)(short)HIWORD(wp);
+    int notches  = delta / WHEEL_DELTA;
+    if (!notches && delta) notches = delta > 0 ? 1 : -1;
+    return notches;
+}
+
+static void settings_set_scroll(SettingsWindow* s, int pos)
+{
+    int max = settings_larger(0, s->_content_h - s->_panel_h);
+    s->_scroll_pos = settings_smaller(settings_larger(0, pos), max);
+    settings_layout(s);
+}
+
 LRESULT CALLBACK settings_checkbox_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     SettingsWindow* s = settings_of_child(hwnd);
@@ -512,20 +528,23 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_VSCROLL:
             if (!s || !s->_scroll) return 0;
             switch (LOWORD(wp)) {
-                case SB_LINEUP:        s->_scroll_pos -= dpi_scale(SET_ROW_H, GetDpiForWindow(hwnd)); break;
-                case SB_LINEDOWN:      s->_scroll_pos += dpi_scale(SET_ROW_H, GetDpiForWindow(hwnd)); break;
-                case SB_PAGEUP:        s->_scroll_pos -= s->_panel_h; break;
-                case SB_PAGEDOWN:      s->_scroll_pos += s->_panel_h; break;
+                case SB_LINEUP:        settings_set_scroll(s, s->_scroll_pos - dpi_scale(SET_ROW_H, GetDpiForWindow(hwnd))); break;
+                case SB_LINEDOWN:      settings_set_scroll(s, s->_scroll_pos + dpi_scale(SET_ROW_H, GetDpiForWindow(hwnd))); break;
+                case SB_PAGEUP:        settings_set_scroll(s, s->_scroll_pos - s->_panel_h); break;
+                case SB_PAGEDOWN:      settings_set_scroll(s, s->_scroll_pos + s->_panel_h); break;
                 case SB_THUMBTRACK:
                 case SB_THUMBPOSITION:
                     /* The control passes the thumb's position in the high word. */
-                    s->_scroll_pos = (int)HIWORD(wp);
+                    settings_set_scroll(s, (int)HIWORD(wp));
                     break;
                 default: break;
             }
-            s->_scroll_pos = settings_smaller(settings_larger(0, s->_scroll_pos),
-                                             settings_larger(0, s->_content_h - s->_panel_h));
-            settings_layout(s);
+            return 0;
+
+        case WM_MOUSEWHEEL:
+            if (!s || !s->_scroll) return 0;
+            settings_set_scroll(s, s->_scroll_pos -
+                                  wheel_notches(wp) * dpi_scale(SET_ROW_H, GetDpiForWindow(hwnd)));
             return 0;
 
         case WM_NOTIFY: {
