@@ -451,9 +451,9 @@ clicking a chip removes that trigger. Booleans use a plain `BS_AUTOCHECKBOX`; th
 draws its face.
 A dropdown is created as tall as its list (`WM_MEASUREITEM` gives the item size, its width
 the widest option), so the dropped list holds every enum value. Controls are destroyed and recreated when the tab or
-the filter changes; rows scrolled out of the panel band - above or below it - are parked
-just below the client area, so every listed key still has a control. A control is moved only
-when its rectangle actually changed, and moves of a whole page go through
+the filter changes; every listed key always has a control, placed at its own row position
+and clipped by the page window when that row is scrolled out of it. A control is moved only
+when its position or width changed, and moves of a whole page go through
 `BeginDeferWindowPos`/`DeferWindowPos`/`EndDeferWindowPos` so they land in one
 screen-refreshing cycle. A value is written to a control only when its current state differs
 from the staged one.

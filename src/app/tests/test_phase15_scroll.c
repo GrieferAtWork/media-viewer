@@ -390,9 +390,9 @@ static void t15_37_a_vertical_resize_keeps_the_strip_tight(Window* win)
 
 /* -------------------------------------------------------------- T15.39 */
 
-/* Scrolling moves rows up; a control that leaves the panel band is parked
-    below the client area rather than left on top of the tab strip or the
-    footer. */
+/* Scrolling moves rows. A control that leaves the page window keeps its own
+   rectangle: the page window clips it, so nothing of it is painted below the
+   page. */
 static void t15_39_scrolled_controls_stay_inside_the_panel(Window* win)
 {
     SettingsWindow* s = test_settings_open(win);
@@ -403,12 +403,15 @@ static void t15_39_scrolled_controls_stay_inside_the_panel(Window* win)
 
     HWND h = settings_window_handle(s);
     int px, py, pw, ph;
-    expect(test_settings_panel_rect(s, &px, &py, &pw, &ph), "the panel has no rectangle");
+    expect(test_settings_panel_rect(s, &px, &py, &pw, &ph), "the page has no rectangle");
 
     for (int pass = 0; pass < 6; ++pass) {
         scroll_to(s, SB_LINEDOWN, 0);
 
-        int parked = 0;
+        Frame* f = test_window_capture(h);
+        if (!f) return;
+
+        int clipped = 0;
         for (int r = 0; r < s->_row_count; ++r) {
             const SettingsRow* row = &s->_rows[r];
             if (row->type != ROW_CONTROL) continue;
@@ -417,16 +420,37 @@ static void t15_39_scrolled_controls_stay_inside_the_panel(Window* win)
 
             RECT rc;
             if (!GetWindowRect(ctrl, &rc)) continue;
+
+            /* A combo box sizes its own window; every other control keeps the
+               height the layout asked for. */
+            const ConfigKey* key = &config_key_table(NULL)[row->key];
+            if (key->kind != CFG_ENUM && key->kind != CFG_BINDING)
+                expect(rc.bottom - rc.top == row->ph,
+                      "the control of row %d is %d px tall, the layout asked for %d px",
+                      r, rc.bottom - rc.top, row->ph);
+
             POINT tl = { rc.left, rc.top };
             if (!ScreenToClient(h, &tl)) continue;
-            if (tl.y >= client_height(h)) { ++parked; continue; }
-
-            int bottom = tl.y + (rc.bottom - rc.top);
-            expect(tl.y >= py && bottom <= py + ph,
-                  "after %d line scrolls the control of row %d spans %d..%d, the panel is %d..%d",
-                  pass + 1, r, tl.y, bottom, py, py + ph);
+            if (tl.y >= py + ph || tl.y + (rc.bottom - rc.top) <= py) {
+                ++clipped;
+                /* Below the page nothing of a clipped control is painted: the
+                   row there reads the same everywhere. */
+                int probe_y = py + ph + 2;
+                POINT inside = { (rc.left + rc.right) / 2, probe_y };
+                int er, eg, eb, ea, ar, ag, ab, aa;
+                if (probe_y < client_height(h) && ScreenToClient(h, &inside) &&
+                    test_frame_px(f, 2, probe_y, &er, &eg, &eb, &ea) &&
+                    test_frame_px(f, inside.x, probe_y, &ar, &ag, &ab, &aa)) {
+                    expect(abs(ar - er) <= 24 && abs(ag - eg) <= 24 && abs(ab - eb) <= 24,
+                           "the control clipped at row %d paints %d,%d,%d at (%d,%d), "
+                           "which reads %d,%d,%d",
+                           r, ar, ag, ab, inside.x, probe_y, er, eg, eb);
+                }
+            }
         }
-        expect(parked > 0, "nothing was parked after %d line scrolls", pass + 1);
+        expect(clipped > 0, "nothing scrolled out of the page after %d line scrolls", pass + 1);
+
+        test_frame_free(f);
     }
 }
 
@@ -774,13 +798,105 @@ static void t15_51_resizing_the_all_page_is_fast(Window* win)
     expect(total < 400, "eight resizes of the All settings page took %llu ms", total);
 }
 
+/* -------------------------------------------------------------- T15.52 */
+
+/* Changing only the height changes the bands, not the page: every control keeps
+   the rectangle it had, and a control keeps its own height instead of being
+   clamped to the bottom of the page. */
+static void t15_52_a_height_change_leaves_the_page_alone(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "all");
+    resize_settings(s, 780, 620);
+
+    static const char* keys[] = { "autoplay", "zoom-step", "upscale-image", "bind-zoom-cycle" };
+    RECT before[countof(keys)];
+    for (int i = 0; i < (int)countof(keys); ++i) {
+        HWND h = test_settings_control(s, keys[i]);
+        expect(h != NULL, "'%s' has no control", keys[i]);
+        if (!h) return;
+        expect(GetWindowRect(h, &before[i]), "the '%s' control has no rectangle", keys[i]);
+    }
+
+    UINT dpi = GetDpiForWindow(settings_window_handle(s));
+    int box_h = dpi_scale(SET_EDIT_H, dpi);
+
+    for (int step = 0; step < 4; ++step) {
+        resize_settings(s, 780, 460 + step * 80);
+
+        for (int i = 0; i < (int)countof(keys); ++i) {
+            HWND h = test_settings_control(s, keys[i]);
+            RECT now;
+            if (!h || !GetWindowRect(h, &now)) continue;
+            expect(now.left == before[i].left && now.right == before[i].right &&
+                   now.top == before[i].top && now.bottom == before[i].bottom,
+                   "the '%s' control moved when only the height changed: %d,%d -> %d,%d",
+                   keys[i], before[i].top, before[i].bottom, now.top, now.bottom);
+
+            int hh = now.bottom - now.top;
+            const ConfigKey* key = config_find_key(keys[i]);
+            if (key && (key->kind == CFG_BOOL || key->kind == CFG_FLOAT))
+                expect(hh == box_h, "the '%s' control is %d px tall, its height is %d px",
+                       keys[i], hh, box_h);
+        }
+
+        int max, pos;
+        expect(test_settings_scroll(s, &max, &pos), "the page has no scroll range");
+        expect(pos == 0, "the height change scrolled the page to %d", pos);
+
+        int bx, by, bw, bh;
+        expect(test_settings_panel_rect(s, &bx, &by, &bw, &bh), "the page has no rectangle");
+        expect(by + bh <= client_height(settings_window_handle(s)),
+              "the page extends %d px past the window's client area",
+              by + bh - client_height(settings_window_handle(s)));
+    }
+}
+
+/* -------------------------------------------------------------- T15.53 */
+
+/* A control positioned outside the page window's client area is not drawn: the
+   system clips children to their parent's client area. */
+static void t15_53_a_control_outside_the_page_is_clipped(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "general");
+    resize_settings(s, 780, 620);
+
+    HWND h = settings_window_handle(s);
+    HWND box = test_settings_control(s, "autoplay");
+    expect(box != NULL, "'autoplay' has no control");
+    if (!box) return;
+
+    int px, py, pw, ph;
+    if (!test_settings_panel_rect(s, &px, &py, &pw, &ph)) return;
+
+    MoveWindow(box, 30, ph + 10, 30, 30, TRUE);
+
+    Frame* f = test_window_capture(h);
+    if (!f) return;
+
+    int r, g, b, a;
+    expect(test_frame_px(f, px + 45, py + ph + 25, &r, &g, &b, &a),
+           "nothing was captured over the footer band");
+    expect(abs(r - config()->bar_bg[0]) <= 24 && abs(g - config()->bar_bg[1]) <= 24 &&
+           abs(b - config()->bar_bg[2]) <= 24,
+           "the control outside the page is drawn at (%d,%d) as %d,%d,%d",
+           px + 45, py + ph + 25, r, g, b);
+
+    test_frame_free(f);
+}
+
 const Test phase15_scroll_tests[] = {
     INTEGRATION_TEST("T15.31", "the scrollbar shows up only when the page overflows",      t15_31_the_scrollbar_appears_only_when_the_page_overflows),
     INTEGRATION_TEST("T15.32", "line, page and thumb requests move the page and the thumb",t15_32_scrolling_moves_the_rows_and_the_thumb),
     INTEGRATION_TEST("T15.33", "a filtered page that fits has no scrollbar",               t15_33_a_filtered_page_that_fits_has_no_scrollbar),
     INTEGRATION_TEST("T15.34", "nothing is drawn between the tab strip and the page",      t15_34_no_line_between_the_tab_strip_and_the_page),
     INTEGRATION_TEST("T15.37", "a vertical resize keeps the strip band tight",             t15_37_a_vertical_resize_keeps_the_strip_tight),
-    INTEGRATION_TEST("T15.39", "scrolled controls stay inside the panel or are parked",    t15_39_scrolled_controls_stay_inside_the_panel),
+    INTEGRATION_TEST("T15.39", "scrolled controls are clipped by the page window",           t15_39_scrolled_controls_stay_inside_the_panel),
     INTEGRATION_TEST("T15.40", "the thumb height follows the visible page",                 t15_40_the_thumb_matches_the_visible_page),
     INTEGRATION_TEST("T15.42", "dragging the thumb tracks the page step by step",            t15_42_dragging_the_thumb_moves_the_page),
     INTEGRATION_TEST("T15.43", "the panel has a single vertical scroll bar",                 t15_43_the_panel_has_one_vertical_scrollbar),
@@ -788,5 +904,7 @@ const Test phase15_scroll_tests[] = {
     INTEGRATION_TEST("T15.49", "the page is a window with a standard scroll bar",             t15_49_the_page_is_a_window_with_a_scroll_bar),
     INTEGRATION_TEST("T15.50", "a layout with nothing changed moves nothing",                 t15_50_a_layout_with_nothing_changed_moves_nothing),
     INTEGRATION_TEST("T15.51", "resizing the All settings page is fast",                     t15_51_resizing_the_all_page_is_fast),
+    INTEGRATION_TEST("T15.52", "a height change leaves the page controls alone",               t15_52_a_height_change_leaves_the_page_alone),
+    INTEGRATION_TEST("T15.53", "a control outside the page window is clipped",               t15_53_a_control_outside_the_page_is_clipped),
     TEST_TABLE_END
 };

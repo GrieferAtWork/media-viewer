@@ -496,8 +496,11 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     switch (msg) {
         case WM_SIZE:
             if (s) {
-                s->_dirty = true;
-                settings_layout(s);
+                /* A size that is the one the layout already used needs no work. */
+                if ((int)LOWORD(wp) != s->_seen_w || (int)HIWORD(wp) != s->_seen_h) {
+                    s->_dirty = true;
+                    settings_layout(s);
+                }
             }
             return 0;
 

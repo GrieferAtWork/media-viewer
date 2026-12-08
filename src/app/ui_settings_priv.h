@@ -124,6 +124,7 @@ struct SettingsWindow {
     int   _seen_tab_h, _seen_foot_h;         /* [0..] band geometry the last repaint covered*/
     int   _seen_panel_top, _seen_panel_h;    /* [0..] page geometry the last repaint covered*/
     int   _seen_pending;                     /* [0..] status the last repaint showed        */
+    int   _seen_w, _seen_h;                  /* [0..] client size the last layout used      */
 
     HFONT  _head_font, _label_font, _small_font, _mono_font, _italic_font;  /* [1..1] */
     HBRUSH _bg_brush, _band_brush, _ink_brush;   /* [1..1]                                        */
