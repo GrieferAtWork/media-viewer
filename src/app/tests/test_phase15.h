@@ -14,7 +14,7 @@
 
 extern const Test phase15_settings_tests[];    /* T15.1 - T15.18 */
 extern const Test phase15_input_tests[];       /* T15.19 - T15.41 */
-extern const Test phase15_scroll_tests[];      /* T15.31 - T15.42 */
+extern const Test phase15_scroll_tests[];      /* T15.31 - T15.43 */
 
 /* Shared by the tables above. */
 SettingsWindow* test_settings_open(Window* win);

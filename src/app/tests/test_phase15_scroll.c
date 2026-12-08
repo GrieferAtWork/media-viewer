@@ -579,6 +579,48 @@ static void t15_42_dragging_the_thumb_moves_the_page(Window* win)
     expect(pos == max, "ending the drag moved the page from %d to %d", max, pos);
 }
 
+/* -------------------------------------------------------------- T15.43 */
+
+/* The panel has one scroll bar and it is vertical: no horizontal scroll bar
+    sits beside it, and nothing is painted outside the bar's own column. */
+static void t15_43_the_panel_has_one_vertical_scrollbar(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "all");
+    resize_settings(s, 780, 620);
+
+    HWND hwnd = settings_window_handle(s);
+    int bars = 0, horizontal = 0;
+    for (HWND child = GetWindow(hwnd, GW_CHILD); child; child = GetWindow(child, GW_HWNDNEXT)) {
+        wchar_t cls[32];
+        GetClassNameW(child, cls, (int)countof(cls));
+        if (lstrcmpiW(cls, L"SCROLLBAR") != 0) continue;
+        ++bars;
+        if ((GetWindowLongPtrW(child, GWL_STYLE) & SBS_VERT) == 0) ++horizontal;
+    }
+    expect(bars == 1, "the settings window holds %d scroll bars, expected 1", bars);
+    expect(horizontal == 0, "%d of the scroll bars is horizontal", horizontal);
+
+    int bx, by, bw, bh;
+    expect(test_settings_scrollbar_rect(s, &bx, &by, &bw, &bh), "the scrollbar has no rectangle");
+
+    Frame* f = test_window_capture(hwnd);
+    if (!f) return;
+
+    int bg_r = config()->display_bg[0], bg_g = config()->display_bg[1], bg_b = config()->display_bg[2];
+    for (int y = by; y < by + bh; ++y) {
+        for (int x = bx + bw; x < f->w; ++x) {
+            int r, g, b, a;
+            if (!test_frame_px(f, x, y, &r, &g, &b, &a)) continue;
+            expect(abs(r - bg_r) <= 8 && abs(g - bg_g) <= 8 && abs(b - bg_b) <= 8,
+                   "something is painted at %d,%d beside the scroll bar", x, y);
+        }
+    }
+    test_frame_free(f);
+}
+
 const Test phase15_scroll_tests[] = {
     INTEGRATION_TEST("T15.31", "the scrollbar shows up only when the page overflows",      t15_31_the_scrollbar_appears_only_when_the_page_overflows),
     INTEGRATION_TEST("T15.32", "line, page and thumb requests move the page and the thumb",t15_32_scrolling_moves_the_rows_and_the_thumb),
@@ -588,5 +630,6 @@ const Test phase15_scroll_tests[] = {
     INTEGRATION_TEST("T15.39", "scrolled controls stay inside the panel or are parked",    t15_39_scrolled_controls_stay_inside_the_panel),
     INTEGRATION_TEST("T15.40", "the thumb height follows the visible page",                 t15_40_the_thumb_matches_the_visible_page),
     INTEGRATION_TEST("T15.42", "dragging the thumb tracks the page step by step",            t15_42_dragging_the_thumb_moves_the_page),
+    INTEGRATION_TEST("T15.43", "the panel has a single vertical scroll bar",                 t15_43_the_panel_has_one_vertical_scrollbar),
     TEST_TABLE_END
 };
