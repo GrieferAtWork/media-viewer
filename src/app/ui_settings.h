@@ -74,8 +74,10 @@ HWND        test_settings_reset(const SettingsWindow* s, const char* key);
 int         test_settings_chip_count(const SettingsWindow* s, const char* key);
 HWND        test_settings_chip(const SettingsWindow* s, const char* key, int index);
 
-/* The filter box of the "All settings" page. */
+/* The filter box of the "All settings" page, and the swatch button of a colour
+   key - clicking it opens the system color picker. */
 HWND        test_settings_filter(const SettingsWindow* s);
+HWND        test_settings_swatch_button(const SettingsWindow* s, const char* key);
 
 /* Vertical scrolling of the panel: the range the scrollbar covers. */
 bool        test_settings_scroll(const SettingsWindow* s, int* max, int* pos);

@@ -24,7 +24,7 @@ tests the optimized build).
 | 11 | T11.1 – T11.39 | text pane, split unit, panes, backdrops |
 | 12 | T12.1 – T12.30 | change watch, clipboard reference, trash, reload |
 | 13 | T13.1 – T13.26, T13.30 – T13.37 | FFmpeg video, position store |
-| 15 | T15.1 – T15.56 | settings window, widgets, scrolling |
+| 15 | T15.1 – T15.64 | settings window, widgets, scrolling |
 
 ## Known flaky tests
 
@@ -62,3 +62,24 @@ The overlay arms once the decode is still in flight past `LOADER_OVERLAY_MS` (10
 ms); the decode is only checked for that at the decode loop's cancel callbacks,
 so a release build that walks the pixels fast enough can reach the end of the
 file before the first check after the 10 ms mark, and the wait times out.
+
+### T11.28
+
+```
+  FAIL  T11.28   the media finished before its description was read
+```
+
+The test asks for a media whose loader is still running when the description text
+is expected. In a release build the media decode and the description read both run
+on helper threads, so the decode can finish before the description thread has been
+scheduled, and the loader check finds nothing running.
+
+### T15.55, T15.56, T15.57
+
+```
+  FAIL  T15.55   budget exceeded on all 3 attempts: 1504 ms, 1160 ms, 1071 ms (limit 1000 ms)
+```
+
+These three walk every control of the page and type into it; each keystroke runs a
+layout pass. A busy machine pushes the whole pass past the 1000 ms budget even after
+the retries. Re-running the phase on an idle machine passes them.

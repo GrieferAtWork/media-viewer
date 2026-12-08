@@ -2,6 +2,7 @@
 
 #include "render.h"
 #include "icons.h"
+#include "dialogs.h"
 #include "stubs.h"
 #include "util.h"
 #include "window.h"
@@ -179,6 +180,7 @@ void settings_update_changed(SettingsWindow* s)
         char* now    = config_value_text(&s->_stage,  &table[i]);
         char* before = config_value_text(&s->_opened, &table[i]);
         s->_changed[i] = now && before && strcmp(now, before) != 0;
+        s->_default_diff[i] = now && table[i].def && strcmp(now, table[i].def) != 0;
         free(now);
         free(before);
         if (s->_changed[i]) ++s->_pending;
@@ -196,9 +198,11 @@ static void settings_mark_changed(SettingsWindow* s, const ConfigKey* key)
     char* now    = config_value_text(&s->_stage,  key);
     char* before = config_value_text(&s->_opened, key);
     bool changed = now && before && strcmp(now, before) != 0;
+    bool off_default = now && key->def && strcmp(now, key->def) != 0;
     free(now);
     free(before);
 
+    s->_default_diff[index] = off_default;
     if (changed != s->_changed[index]) {
         s->_changed[index] = changed;
         s->_pending += changed ? 1 : -1;
@@ -366,6 +370,26 @@ LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
     if (id == SET_ID_SAVE)   { settings_apply(s, true);  return 0; }
     if (id == SET_ID_CANCEL) { settings_cancel(s);       return 0; }
 
+    if (id >= SET_ID_SWATCH && id < SET_ID_SWATCH + config_key_count()) {
+        int ki = id - SET_ID_SWATCH;
+        const ConfigKey* key = &table[ki];
+
+        char* current = config_value_text(&s->_stage, key);
+        int cr = 0, cg = 0, cb = 0;
+        settings_hex_to_rgb(current, &cr, &cg, &cb);
+        free(current);
+
+        COLORREF picked = 0;
+        if (dialog_pick_color(s->_hwnd, RGB(cr, cg, cb), &picked)) {
+            char hex[8];
+            sprintf(hex, "#%02x%02x%02x", GetRValue(picked), GetGValue(picked), GetBValue(picked));
+            settings_accept(s, key, hex);
+            settings_refresh_control(s, ki);
+            settings_layout(s);
+        }
+        return 0;
+    }
+
     if (id >= SET_ID_CHIP) {
         int base = id - SET_ID_CHIP;
         settings_remove_trigger(s, base / MAX_BINDINGS_PER_COMMAND, base % MAX_BINDINGS_PER_COMMAND);
@@ -398,7 +422,16 @@ LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
         const ConfigKey* key = &table[ki];
         if (!s->_control[ki]) return 0;   /* the control is still being built */
 
-        if (key->kind == CFG_BOOL && note == BN_CLICKED) {
+        if (key->kind == CFG_FONT && note == BN_CLICKED) {
+            char* current = config_value_text(&s->_stage, key);
+            char* face = NULL;
+            if (dialog_pick_font(s->_hwnd, current, &face)) {
+                settings_accept(s, key, face);
+                settings_refresh_control(s, ki);
+                free(face);
+            }
+            free(current);
+        } else if (key->kind == CFG_BOOL && note == BN_CLICKED) {
             bool on = SendMessageW(src, BM_GETCHECK, 0, 0) == BST_CHECKED;
             settings_accept(s, key, on ? "true" : "false");
         } else if (key->kind == CFG_ENUM) {
@@ -657,13 +690,15 @@ SettingsWindow* settings_window_create(Window* owner)
     s->_revert  = (HWND*)heap_alloc_zero(sizeof(HWND) * (size_t)key_count);
     s->_reset   = (HWND*)heap_alloc_zero(sizeof(HWND) * (size_t)key_count);
     s->_chip    = (HWND*)heap_alloc_zero(sizeof(HWND) * (size_t)key_count * MAX_BINDINGS_PER_COMMAND);
+    s->_swatch  = (HWND*)heap_alloc_zero(sizeof(HWND) * (size_t)key_count);
     s->_changed = (bool*)heap_alloc_zero(sizeof(bool) * (size_t)key_count);
+    s->_default_diff = (bool*)heap_alloc_zero(sizeof(bool) * (size_t)key_count);
     s->_list_w  = (int*)heap_alloc_zero(sizeof(int) * (size_t)key_count);
     s->_rows    = (SettingsRow*)heap_alloc_zero(sizeof(SettingsRow) * (size_t)(key_count * 3 + 2));
     s->_row_cap = key_count * 3 + 2;
 
-    if (!s->_control || !s->_revert || !s->_reset || !s->_chip || !s->_changed ||
-        !s->_list_w || !s->_rows) {
+    if (!s->_control || !s->_revert || !s->_reset || !s->_chip || !s->_swatch ||
+        !s->_changed || !s->_default_diff || !s->_list_w || !s->_rows) {
         util_set_error("out of memory for the settings controls");
         settings_window_destroy(s);
         return NULL;
@@ -753,7 +788,9 @@ void settings_window_destroy(SettingsWindow* s)
     free(s->_revert);
     free(s->_reset);
     free(s->_chip);
+    free(s->_swatch);
     free(s->_changed);
+    free(s->_default_diff);
     free(s->_list_w);
     free(s->_filter_text);
     free(s->_page_filter);

@@ -59,9 +59,9 @@ static const ConfigKey g_keys[] = {
     {"button-width",          "Button width",              CFG_INT,     "36",      OFF(button_w),              1,      100000, true, false, {NULL}, 0, 0, "layout", "Bar", NULL},
     {"button-height",         "Button height",             CFG_INT,     "24",      OFF(button_h),              1,      100000, true, false, {NULL}, 0, 0, "layout", "Bar", NULL},
     {"volume-slider-max-width","Volume slider maximum width", CFG_INT,  "150",     OFF(volume_slider_max_w),   1,      100000, true, false, {NULL}, 0, 0, "layout", "Bar", NULL},
-    {"font",                  "Text-view font",            CFG_STRING,  "Consolas", OFF(font_name),           0,      0,     false, false, {NULL}, 0, 0, "layout", "Fonts", NULL},
+    {"font",                  "Text-view font",            CFG_FONT,    "Consolas", OFF(font_name),           0,      0,     false, false, {NULL}, 0, 0, "layout", "Fonts", NULL},
     {"font-size",             "Text-view font size",       CFG_INT,     "14",      OFF(font_size),             1,      10000, true, false, {NULL}, 0, 0, "layout", "Fonts", NULL},
-    {"ui-font",               "Menu / dialog font",        CFG_STRING,  "Segoe UI", OFF(ui_font_name),        0,      0,     false, false, {NULL}, 0, 0, "layout", "Fonts", NULL},
+    {"ui-font",               "Menu / dialog font",        CFG_FONT,    "Segoe UI", OFF(ui_font_name),        0,      0,     false, false, {NULL}, 0, 0, "layout", "Fonts", NULL},
     {"ui-font-size",          "Menu / dialog font size",   CFG_INT,     "14",      OFF(ui_font_size),          1,      10000, true, false, {NULL}, 0, 0, "layout", "Fonts", NULL},
 
     {"text-selection-color",  "Selection highlight",       CFG_COLOUR,  "#6699cc", OFF(text_selection),        0,      0,     false, false, {NULL}, 0, 0, "colors", "Text pane", "Highlights"},

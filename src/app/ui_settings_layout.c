@@ -19,8 +19,38 @@ static SettingsRow* find_row(SettingsWindow* s, int key_index)
     return NULL;
 }
 
+/* Width of one trigger chip: the cross and the trigger name. */
+static int chip_width(const char* trigger, HDC dc, UINT dpi)
+{
+    wchar_t* label = wide_from_utf8(trigger);
+    if (!label) return 0;
+    SIZE sz;
+    GetTextExtentPoint32W(dc, label, (int)wcslen(label), &sz);
+    free(label);
+    return sz.cx + dpi_scale(16, dpi);
+}
+
+/* The space the chips of a binding key take from its row: the gap after the
+   control, every chip, and the gaps between them. */
+static int chips_width(SettingsWindow* s, const ConfigKey* key, HDC dc, UINT dpi)
+{
+    int count = s->_stage.binding_count[key->slot];
+    if (count <= 0) return 0;
+
+    int total = dpi_scale(8, dpi);
+    for (int i = 0; i < count; ++i) {
+        char* trig = binding_trigger_text(&s->_stage.bindings[key->slot][i]);
+        if (!trig) continue;
+        total += chip_width(trig, dc, dpi) + dpi_scale(SET_CHIP_GAP, dpi);
+        free(trig);
+    }
+    return total - dpi_scale(SET_CHIP_GAP, dpi);
+}
+
+static void place_control(SettingsWindow* s, HDWP* batch, HWND h, int x, int y, int w, int hh);
+
 /* One owner-drawn chip per trigger of a binding key; a chip removes its trigger. */
-void settings_build_chips(SettingsWindow* s, int key_index, const SettingsRow* row)
+void settings_build_chips(SettingsWindow* s, int key_index, SettingsRow* row)
 {
     const ConfigKey* key = &config_key_table(NULL)[key_index];
     UINT dpi = GetDpiForWindow(s->_hwnd);
@@ -36,6 +66,18 @@ void settings_build_chips(SettingsWindow* s, int key_index, const SettingsRow* r
 
     HDC dc = GetDC(s->_hwnd);
     SelectObject(dc, s->_label_font);
+
+    /* The row was measured for the chips the key had then; a staged list of a
+       different size takes its space off the control before the chips are built. */
+    int needed = chips_width(s, key, dc, dpi);
+    if (row->cx + row->cw + needed > edge) {
+        row->cw = settings_larger(20, edge - row->cx - needed);
+        row->pw = row->cw;
+        HDWP batch = BeginDeferWindowPos(1);
+        place_control(s, &batch, s->_control[key_index], row->cx, row->cy, row->cw, row->ch);
+        if (batch) EndDeferWindowPos(batch);
+    }
+
     int x = row->cx + row->cw + dpi_scale(8, dpi);
     int count = s->_stage.binding_count[key->slot];
 
@@ -46,8 +88,7 @@ void settings_build_chips(SettingsWindow* s, int key_index, const SettingsRow* r
         wchar_t* label = wide_from_utf8(trig);
         if (!label) { free(trig); continue; }
 
-        SIZE sz; GetTextExtentPoint32W(dc, label, (int)wcslen(label), &sz);
-        int w = sz.cx + dpi_scale(16, dpi);
+        int w = chip_width(trig, dc, dpi);
         if (x + w > edge) { free(label); free(trig); break; }
 
         wchar_t* text = (wchar_t*)heap_alloc_zero(sizeof(wchar_t) * (wcslen(label) + 3));
@@ -139,7 +180,7 @@ static void settings_refresh_states(SettingsWindow* s, int key_count)
         for (int i = 0; i < key_count; ++i) {
             if (!control_shown(s->_control[i])) continue;
             set_button_state(s->_revert[i], s->_changed[i]);
-            set_button_state(s->_reset[i], ready);
+            set_button_state(s->_reset[i], s->_default_diff[i]);
         }
     }
 }
@@ -189,6 +230,18 @@ static HWND create_control(SettingsWindow* s, const ConfigKey* key, const Settin
             SendMessageW(h, BM_SETCHECK,
                          strcmp(text, "true") == 0 ? BST_CHECKED : BST_UNCHECKED, 0);
         }
+        return h;
+    }
+
+    if (key->kind == CFG_FONT) {
+        /* The face name is the label of a button: clicking it opens the system
+           font dialog. */
+        wchar_t* face = wide_from_utf8(text);
+        HWND h = CreateWindowExW(0, L"BUTTON", face ? face : L"",
+                                 WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+                                 px, py, row->pw, row->ph, s->_panel, id,
+                                 GetModuleHandleW(NULL), s);
+        free(face);
         return h;
     }
 
@@ -267,6 +320,9 @@ static void settings_place_rows(SettingsWindow* s, const ConfigKey* table,
             place_control(s, &batch, s->_reset[row->key],  ctrl_end + icon + gap, row->cy, icon, icon);
         }
 
+        if (key->kind == CFG_COLOUR)
+            place_control(s, &batch, s->_swatch[row->key], row->sx, row->sy, row->sw, row->sh);
+
         if (key->kind == CFG_BINDING) {
             int x = row->cx + row->cw + dpi_scale(8, dpi);
             int count = s->_stage.binding_count[key->slot];
@@ -274,10 +330,10 @@ static void settings_place_rows(SettingsWindow* s, const ConfigKey* table,
                 HWND chip = s->_chip[row->key * MAX_BINDINGS_PER_COMMAND + i];
                 if (!chip) continue;
                 RECT cr;
-                int cw_chip = dpi_scale(24, dpi);
-                if (GetWindowRect(chip, &cr)) cw_chip = cr.right - cr.left;
+                if (!GetWindowRect(chip, &cr)) continue;
+                int cw_chip = cr.right - cr.left;
                 place_control(s, &batch, chip, x, row->cy, cw_chip, row->ch);
-                x += cw_chip + dpi_scale(6, dpi);
+                x += cw_chip + dpi_scale(SET_CHIP_GAP, dpi);
             }
         }
     }
@@ -429,6 +485,7 @@ static void settings_layout_inner(SettingsWindow* s)
             hide_control(s->_control[i]);
             hide_control(s->_revert[i]);
             hide_control(s->_reset[i]);
+            hide_control(s->_swatch[i]);
             destroy_chips(s, i);
         }
         s->_page_tab = s->_tab;
@@ -471,7 +528,7 @@ static void settings_layout_inner(SettingsWindow* s)
         fr->key = -1; fr->type = ROW_FILTER; fr->head = NULL;
         fr->y  = y; fr->h = dpi_scale(SET_ROW_H, dpi);
         fr->cx = s->_pad + label_w + gap;
-        fr->cw = settings_smaller(dpi_scale(SET_W_FILTER, dpi), panel_w - label_w - gap);
+        fr->cw = settings_larger(20, right - fr->cx);
         fr->ch = dpi_scale(SET_EDIT_H, dpi);
         fr->cy = s->_panel_top - s->_scroll_pos;
         y += fr->h;
@@ -512,17 +569,21 @@ static void settings_layout_inner(SettingsWindow* s)
                                               : dpi_scale(SET_ROW_H, dpi);
 
         int cx    = s->_pad + indent + label_w + gap;
-        int cw;
-        switch (key->kind) {
-            case CFG_BOOL:    cw = dpi_scale(SET_W_BOOL, dpi);   break;
-            case CFG_ENUM:    cw = dpi_scale(SET_W_ENUM, dpi);   break;
-            case CFG_INT:
-            case CFG_FLOAT:   cw = dpi_scale(SET_W_NUM, dpi);    break;
-            case CFG_COLOUR:  cw = dpi_scale(SET_W_COLOUR, dpi); break;
-            case CFG_BINDING: cw = dpi_scale(SET_W_BIND, dpi);   break;
-            default:          cw = ctrl_end - cx;                break;
+        /* Every control spans the row from its label to the end of the control
+           column; a swatch or a row of chips shares the column and takes its
+           share off the control. */
+        int cw = ctrl_end - cx;
+        if (key->kind == CFG_COLOUR) {
+            cw -= gap + dpi_scale(SET_SWATCH_W, dpi);
+        } else if (key->kind == CFG_BINDING) {
+            HDC dc = GetDC(s->_panel);
+            if (dc) {
+                SelectObject(dc, s->_label_font);
+                cw -= chips_width(s, key, dc, dpi);
+                ReleaseDC(s->_panel, dc);
+            }
         }
-        cw = settings_smaller(cw, settings_larger(20, ctrl_end - cx));
+        cw = settings_larger(20, cw);
 
         row->cx = cx;
         row->cy = s->_panel_top + y - s->_scroll_pos;
@@ -542,6 +603,17 @@ static void settings_layout_inner(SettingsWindow* s)
             row->sh = row->ch;
             if (row->sx + row->sw > s->_pad + panel_w)
                 row->sw = settings_larger(1, s->_pad + panel_w - row->sx);
+
+            /* The swatch is a button: clicking it opens the system color picker. */
+            if (!s->_swatch[ki]) {
+                s->_swatch[ki] = CreateWindowExW(0, L"BUTTON", L"",
+                                                 WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
+                                                 row->sx - s->_panel_x, row->sy - s->_panel_y,
+                                                 row->sw, row->sh, s->_panel,
+                                                 (HMENU)(UINT_PTR)(SET_ID_SWATCH + ki),
+                                                 GetModuleHandleW(NULL), s);
+            }
+            show_control(s->_swatch[ki]);
         }
 
         if (!s->_control[ki]) {
@@ -562,7 +634,7 @@ static void settings_layout_inner(SettingsWindow* s)
             DWORD rev_style = WS_CHILD | WS_VISIBLE | BS_OWNERDRAW |
                               (s->_changed[ki] ? 0 : WS_DISABLED);
             DWORD res_style = WS_CHILD | WS_VISIBLE | BS_OWNERDRAW |
-                              (s->_pending > 0 ? 0 : WS_DISABLED);
+                              (s->_default_diff[ki] ? 0 : WS_DISABLED);
             if (!s->_revert[ki]) {
                 s->_revert[ki] = CreateWindowExW(0, L"BUTTON", L"",
                                                  rev_style,

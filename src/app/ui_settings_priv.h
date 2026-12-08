@@ -48,12 +48,7 @@ extern const SettingsTab g_tabs[SETTINGS_TAB_COUNT];
 #define SET_ICON_W     22     /* the revert / reset-to-default buttons */
 #define SET_SWATCH_W   22
 #define SET_EDIT_H     20
-#define SET_W_BOOL     22
-#define SET_W_ENUM     150
-#define SET_W_NUM      110
-#define SET_W_COLOUR   100
-#define SET_W_BIND     140
-#define SET_W_FILTER   220
+#define SET_CHIP_GAP   6      /* between two trigger chips                    */
 #define SET_BTN_W      90
 
 /* Control ids: one per key, plus the fixed buttons. */
@@ -62,6 +57,7 @@ enum {
     SET_ID_REVERT  = 2000,
     SET_ID_RESET   = 3000,
     SET_ID_CHIP    = 4000,
+    SET_ID_SWATCH  = 5000,
     SET_ID_FILTER  = 7000,
     SET_ID_APPLY   = 8001,
     SET_ID_SAVE    = 8002,
@@ -110,7 +106,9 @@ struct SettingsWindow {
     HWND*        _revert;                   /* [1..1] [owned] one per key                   */
     HWND*        _reset;                    /* [1..1] [owned] one per key                   */
     HWND*        _chip;                     /* [1..1] [owned] key * MAX_BINDINGS_PER_COMMAND*/
+    HWND*        _swatch;                   /* [1..1] [owned] one per colour key            */
     bool*        _changed;                  /* [1..1] [owned] one per key                   */
+    bool*        _default_diff;             /* [1..1] [owned] staged value differs from default */
     int*         _list_w;                   /* [1..1] [owned] dropped-list width per key    */
     int          _pending;                  /* keys whose stage differs from _opened        */
 
@@ -164,7 +162,7 @@ void settings_paint_panel(SettingsWindow* s, HDC dc, const RECT* area);
 void settings_layout(SettingsWindow* s);
 void settings_shift_page(SettingsWindow* s);
 SettingsRow* settings_find_row(SettingsWindow* s, int key_index);
-void settings_build_chips(SettingsWindow* s, int key_index, const SettingsRow* row);
+void settings_build_chips(SettingsWindow* s, int key_index, SettingsRow* row);
 
 bool settings_hex_to_rgb(const char* hex, int* r, int* g, int* b);
 

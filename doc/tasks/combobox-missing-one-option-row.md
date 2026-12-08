@@ -1,9 +1,6 @@
 # Select dropdowns are one row too short
 
-Every dropdown is sized for one fewer option than it contains: 3 options get room for 2, so
-the drop-down list shows a scrollbar.
-
-Dropdown windows are created in `create_control()` in `src/app/ui_settings_layout.c`.
+Every dropdown is sized for one fewer option than it contains: 3 options get room for 2, so the drop-down list shows a scrollbar.
 
 ## Guidance (applies to every task in `doc/tasks`)
 

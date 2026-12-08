@@ -121,25 +121,10 @@ void settings_paint_panel(SettingsWindow* s, HDC dc, const RECT* area)
         }
         if (row->type != ROW_CONTROL) continue;
 
-        const ConfigKey* key = &config_key_table(NULL)[row->key];
         settings_draw_text(dc, row->head,
                   (RECT){ s->_pad + s->_indent - s->_panel_x, ty, row->cx - s->_panel_x, ty + row->h },
                   (s->_tab == ALL_TAB && s->_changed[row->key]) ? s->_italic_font : s->_label_font,
                   ink);
-
-        if (key->kind == CFG_COLOUR) {
-            char* text = config_value_text(&s->_stage, key);
-            int cr, cg, cb;
-            if (settings_hex_to_rgb(text, &cr, &cg, &cb)) {
-                HBRUSH br = CreateSolidBrush(RGB(cr, cg, cb));
-                RECT sw = { row->sx - s->_panel_x, ty,
-                            row->sx - s->_panel_x + row->sw, ty + row->sh };
-                FillRect(dc, &sw, br);
-                DeleteObject(br);
-                FrameRect(dc, &sw, s->_band_brush);   /* dark swatches on a dark panel */
-            }
-            free(text);
-        }
     }
 }
 
@@ -147,7 +132,7 @@ static void panel_measure_item(SettingsWindow* s, MEASUREITEMSTRUCT* mis)
 {
     UINT dpi = GetDpiForWindow(s->_panel);
     mis->itemHeight = dpi_scale(SET_EDIT_H, dpi);
-    mis->itemWidth  = dpi_scale(SET_W_ENUM, dpi);
+    mis->itemWidth  = 0;
 
     /* A dropdown list is as wide as its longest option. The width of a key's
        list is measured once and kept: the system asks for every option. */
@@ -175,6 +160,13 @@ static void panel_measure_item(SettingsWindow* s, MEASUREITEMSTRUCT* mis)
     }
 }
 
+static LRESULT panel_button_color(SettingsWindow* s, HDC dc, HWND btn)
+{
+    const Config* c = config();
+    SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
+    return (LRESULT)(INT_PTR)s->_bg_brush;
+}
+
 LRESULT CALLBACK settings_panel_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     SettingsWindow* s = (SettingsWindow*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
@@ -200,6 +192,10 @@ LRESULT CALLBACK settings_panel_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             EndPaint(hwnd, &ps);
             return 0;
         }
+
+        case WM_CTLCOLORBTN:
+        case WM_CTLCOLORSTATIC:
+            return panel_button_color(s, (HDC)wp, (HWND)lp);
 
         case WM_VSCROLL:
             switch (LOWORD(wp)) {

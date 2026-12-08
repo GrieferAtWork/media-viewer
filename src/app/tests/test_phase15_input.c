@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "../config.h"
+#include "../dialogs.h"
 #include "../input.h"
 #include "../render.h"
 #include "../ui_settings.h"
@@ -86,6 +87,11 @@ static void t15_19_each_kind_uses_its_widget(Window* win)
                    "'%s' is a %ls, expected a combobox", key->name, class_of(h));
             expect((style_of(h) & 0x3) == CBS_DROPDOWNLIST,
                    "the '%s' combo is not a dropdown list", key->name);
+        } else if (key->kind == CFG_FONT) {
+            expect(lstrcmpiW(class_of(h), L"BUTTON") == 0,
+                   "'%s' is a %ls, expected a button", key->name, class_of(h));
+            expect((style_of(h) & 0x0FL) == BS_OWNERDRAW,
+                   "the '%s' font button is not owner-drawn", key->name);
         } else {
             expect(lstrcmpiW(class_of(h), L"EDIT") == 0,
                    "'%s' is a %ls, expected an edit", key->name, class_of(h));
@@ -550,7 +556,8 @@ static void t15_30_the_filter_box_only_shows_on_all_settings(Window* win)
 /* -------------------------------------------------------------- T15.35 */
 
 /* The checkbox is the system control: an auto-checkbox whose face is the system's
-   own, not the page colour, and whose picture changes when its state does. */
+   own - painted, not blank - on the page's background, and whose picture changes
+   when its state does. */
 static void t15_35_checkbox_is_the_system_control(Window* win)
 {
     SettingsWindow* s = test_settings_open(win);
@@ -579,15 +586,15 @@ static void t15_35_checkbox_is_the_system_control(Window* win)
     int pr, pg, pb;
     expect(test_frame_px(f, tl.x + bw - 3, tl.y + bh / 2, &pr, &pg, &pb, NULL),
            "the checkbox face is outside the capture");
-    expect(abs(pr - want_r) > 8 || abs(pg - want_g) > 8 || abs(pb - want_b) > 8,
-           "the checkbox face is the page colour %d,%d,%d", pr, pg, pb);
 
-    long sum_off = 0;
+    long ink_off = 0, ink_on = 0;
     for (int y = tl.y; y < tl.y + bh; ++y)
         for (int x = tl.x; x < tl.x + bw; ++x)
             if (test_frame_px(f, x, y, &pr, &pg, &pb, NULL))
-                sum_off += (long)pr * 1000 + pg * 100 + pb;
+                ink_off += (abs(pr - want_r) > 8 || abs(pg - want_g) > 8 || abs(pb - want_b) > 8) ? 1 : 0;
     test_frame_free(f);
+
+    expect(ink_off > 0, "the checkbox paints nothing: its whole face is the page colour");
 
     SendMessageW(box, BM_SETCHECK,
                  (SendMessageW(box, BM_GETCHECK, 0, 0) == BST_CHECKED) ? BST_UNCHECKED : BST_CHECKED,
@@ -595,15 +602,14 @@ static void t15_35_checkbox_is_the_system_control(Window* win)
     Frame* g = test_window_capture(settings_window_handle(s));
     if (!g) return;
 
-    long sum_on = 0;
     for (int y = tl.y; y < tl.y + bh; ++y)
         for (int x = tl.x; x < tl.x + bw; ++x)
             if (test_frame_px(g, x, y, &pr, &pg, &pb, NULL))
-                sum_on += (long)pr * 1000 + pg * 100 + pb;
+                ink_on += (abs(pr - want_r) > 8 || abs(pg - want_g) > 8 || abs(pb - want_b) > 8) ? 1 : 0;
     test_frame_free(g);
 
-    expect(sum_on != sum_off, "the checkbox looks the same checked (%ld) and unchecked (%ld)",
-           sum_on, sum_off);
+    expect(ink_on != ink_off, "the checkbox looks the same checked (%ld ink px) and unchecked (%ld)",
+           ink_on, ink_off);
 }
 
 /* -------------------------------------------------------------- T15.36 */
@@ -912,6 +918,317 @@ static void t15_47_a_fixed_value_clears_its_warning(Window* win)
 }
 
 
+/* -------------------------------------------------------------- T15.64 */
+
+/* Every edit scrolls: a single-line one with ES_AUTOHSCROLL, a multiline one with
+   ES_AUTOVSCROLL. Text typed past the width of a box is kept whole instead of
+   being dropped at the edge. */
+static void t15_64_every_edit_scrolls(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "all");
+    const ConfigKey* table = config_key_table(NULL);
+
+    for (int i = 0; i < config_key_count(); ++i) {
+        HWND h = test_settings_control(s, table[i].name);
+        if (!h || lstrcmpiW(class_of(h), L"EDIT") != 0) continue;
+
+        long long style = style_of(h);
+        if (style & ES_MULTILINE)
+            expect((style & ES_AUTOVSCROLL) != 0,
+                   "the multiline '%s' edit has no vertical auto-scroll", table[i].name);
+        else
+            expect((style & ES_AUTOHSCROLL) != 0,
+                   "the '%s' edit has no horizontal auto-scroll", table[i].name);
+    }
+
+    HWND filter = test_settings_filter(s);
+    expect(filter != NULL, "the All settings page has no filter box");
+    if (!filter) return;
+    expect((style_of(filter) & ES_AUTOHSCROLL) != 0, "the filter box has no auto-scroll");
+
+    SetWindowTextW(filter, L"");
+    type_into(filter, "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz");
+    expect(GetWindowTextLengthW(filter) == 52,
+           "the filter box kept only %d of the 52 characters typed",
+           GetWindowTextLengthW(filter));
+}
+
+/* -------------------------------------------------------------- T15.63 */
+
+/* The per-key reset button is enabled only for the key whose staged value differs
+   from its default: staging one key does not light up the reset of the others. */
+static void t15_63_reset_state_is_per_key(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "all");
+
+    const ConfigKey* table = config_key_table(NULL);
+    int a = -1, b = -1;
+    for (int i = 0; i < config_key_count(); ++i) {
+        const ConfigKey* key = &table[i];
+        if (!key->tab || key->kind != CFG_BOOL) continue;
+
+        char* text = config_value_text(&s->_stage, key);
+        bool on_default = text && key->def && strcmp(text, key->def) == 0;
+        free(text);
+        if (!on_default) continue;
+
+        if (a < 0) a = i;
+        else if (b < 0) b = i;
+        else break;
+    }
+
+    expect(a >= 0 && b >= 0, "fewer than two keys sit on their default value");
+    if (a < 0 || b < 0) return;
+
+    HWND reset_a = test_settings_reset(s, table[a].name);
+    HWND reset_b = test_settings_reset(s, table[b].name);
+    expect(reset_a && reset_b, "'%s' or '%s' has no reset button",
+           table[a].name, table[b].name);
+    if (!reset_a || !reset_b) return;
+
+    expect(!IsWindowEnabled(reset_a), "the reset of '%s' is enabled on its default value",
+           table[a].name);
+    expect(!IsWindowEnabled(reset_b), "the reset of '%s' is enabled on its default value",
+           table[b].name);
+
+    char* text = config_value_text(&s->_stage, &table[a]);
+    bool flip = text && strcmp(text, "true") == 0;
+    free(text);
+    expect(test_settings_set_bool(s, table[a].name, !flip),
+           "staging '%s' failed", table[a].name);
+    expect(test_settings_pending(s) > 0, "staging '%s' left nothing pending", table[a].name);
+
+    expect(IsWindowEnabled(reset_a), "the reset of '%s' stayed disabled", table[a].name);
+    expect(!IsWindowEnabled(reset_b), "staging '%s' enabled the reset of '%s'",
+           table[a].name, table[b].name);
+}
+
+/* -------------------------------------------------------------- T15.62 */
+
+/* Every control spans the row from its label to the edge of the page. A colour
+   swatch or the chips of a binding share the column, so the last of them is the
+   one that reaches the edge. */
+static void t15_62_every_control_fills_its_row(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    const ConfigKey* table = config_key_table(NULL);
+    int total = 0, checked = 0;
+
+    for (int i = 0; i < config_key_count(); ++i) {
+        const ConfigKey* key = &table[i];
+        if (!key->tab) continue;
+        ++total;
+
+        test_settings_tab(s, key->tab);
+
+        HWND edge = test_settings_control(s, key->name);
+        if (key->kind == CFG_COLOUR)
+            edge = test_settings_swatch_button(s, key->name);
+        else if (key->kind == CFG_BINDING) {
+            int chips = test_settings_chip_count(s, key->name);
+            if (chips > 0) edge = test_settings_chip(s, key->name, chips - 1);
+        }
+        expect(edge != NULL, "'%s' has no control", key->name);
+        if (!edge) continue;
+
+        RECT rc;
+        expect(GetWindowRect(edge, &rc), "the '%s' control has no rectangle", key->name);
+        POINT tl = { rc.left, rc.top };
+        POINT tr = { rc.right, rc.top };
+        expect(ScreenToClient(settings_window_handle(s), &tl),
+               "the '%s' control is off screen", key->name);
+        expect(ScreenToClient(settings_window_handle(s), &tr),
+               "the '%s' control is off screen", key->name);
+
+        int right = s->_pad + s->_panel_w;
+        expect(tr.x == right, "the '%s' control stops %d px short of the page edge",
+              key->name, right - tr.x);
+        expect(tl.x > s->_pad, "the '%s' control has no label beside it", key->name);
+        ++checked;
+    }
+
+    expect(checked == total, "only %d of %d keys with a tab were measured",
+           checked, total);
+}
+
+/* -------------------------------------------------------------- T15.61 */
+
+/* A font key is a button labelled with the face it uses. Clicking it opens the
+   standard font dialog - recorded by the self-test instead of shown - and the
+   picked face replaces the label and the staged value; a cancelled dialog leaves
+   both alone. */
+static void t15_61_a_font_button_opens_the_font_picker(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "layout");
+
+    static const char* keys[] = { "font", "ui-font" };
+    for (int i = 0; i < (int)countof(keys); ++i) {
+        HWND btn = test_settings_control(s, keys[i]);
+        expect(btn != NULL, "'%s' has no control", keys[i]);
+        if (!btn) continue;
+
+        char* staged = test_settings_stage_text(s, keys[i]);
+        wchar_t label[64] = L"";
+        GetWindowTextW(btn, label, (int)countof(label));
+        wchar_t* want = wide_from_utf8(staged);
+        expect(want != NULL && lstrcmpiW(label, want) == 0,
+               "the '%s' button reads '%ls', expected the current face '%s'",
+               keys[i], label, staged ? staged : "");
+        free(want);
+
+        int asked = test_dialog_font_count();
+
+        /* Cancelled: nothing moves. */
+        test_dialog_answer_font(NULL);
+        SendMessageW(btn, BM_CLICK, 0, 0);
+        expect(test_dialog_font_count() == asked + 1,
+               "clicking the '%s' button opened no font dialog", keys[i]);
+        expect(test_dialog_font_owner() == settings_window_handle(s),
+               "the '%s' font dialog has no owner window", keys[i]);
+        char* opened_with = test_dialog_font_current();
+        expect(staged && opened_with && strcmp(staged, opened_with) == 0,
+               "the '%s' font dialog opened with '%s', the key holds '%s'",
+               keys[i], opened_with, staged);
+        free(opened_with);
+        char* kept = test_settings_stage_text(s, keys[i]);
+        expect(kept && staged && strcmp(kept, staged) == 0,
+               "a cancelled font dialog staged '%s'", kept ? kept : "");
+        free(kept);
+
+        /* Picked: the stage and the label follow it. */
+        test_dialog_answer_font("Georgia");
+        SendMessageW(btn, BM_CLICK, 0, 0);
+        char* picked = test_settings_stage_text(s, keys[i]);
+        expect(picked && strcmp(picked, "Georgia") == 0,
+               "picking 'Georgia' with the '%s' dialog staged '%s'",
+               keys[i], picked ? picked : "");
+        free(picked);
+
+        GetWindowTextW(btn, label, (int)countof(label));
+        expect(lstrcmpiW(label, L"Georgia") == 0,
+               "the '%s' button still reads '%ls' after the pick", keys[i], label);
+
+        free(staged);
+
+        /* The button paints its own face: the band colour, not the page. */
+        RECT rc;
+        if (GetWindowRect(btn, &rc)) {
+            POINT tl = { rc.left, rc.top };
+            if (ScreenToClient(settings_window_handle(s), &tl)) {
+                Frame* f = test_window_capture(settings_window_handle(s));
+                if (f) {
+                    const Config* c = config();
+                    int pr, pg, pb;
+                    expect(test_frame_px(f, tl.x + 4, tl.y + (rc.bottom - rc.top) / 2,
+                                        &pr, &pg, &pb, NULL),
+                           "the '%s' button is outside the capture", keys[i]);
+                    int want_r = settings_larger(0, settings_smaller(255, c->bar_bg[0] + 40));
+                    expect(abs(pr - want_r) <= 6,
+                           "the '%s' button face is %d, expected the band colour %d",
+                           keys[i], pr, want_r);
+                    test_frame_free(f);
+                }
+            }
+        }
+    }
+
+    expect(test_settings_pending(s) == 2, "the two font picks left %d pending changes",
+           test_settings_pending(s));
+}
+
+/* -------------------------------------------------------------- T15.59 */
+
+/* The colour preview is a button: clicking it opens the standard color dialog -
+   recorded by the self-test instead of shown - and the picked colour lands in the
+   staged value, the edit and the swatch. */
+static void t15_59_the_swatch_opens_the_color_picker(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "general");
+
+    HWND swatch = test_settings_swatch_button(s, "display-background");
+    expect(swatch != NULL, "display-background has no colour preview");
+    if (!swatch) return;
+
+    LONG_PTR style = GetWindowLongPtrW(swatch, GWL_STYLE);
+    expect((style & BS_OWNERDRAW) == BS_OWNERDRAW, "the preview is not a button");
+
+    RECT rc;
+    int sx, sy, sw, sh;
+    expect(GetWindowRect(swatch, &rc), "the preview has no rectangle");
+    expect(test_settings_swatch_rect(s, "display-background", &sx, &sy, &sw, &sh),
+           "the preview has no row rectangle");
+    POINT tl = { rc.left, rc.top };
+    expect(ScreenToClient(settings_window_handle(s), &tl), "the preview is off screen");
+    expect(tl.x == sx && tl.y == sy, "the preview sits at %d,%d, its row says %d,%d",
+          tl.x, tl.y, sx, sy);
+
+    /* A cancelled picker changes nothing. */
+    test_dialog_answer_color(0);
+    int asked = test_dialog_color_count();
+    char* before = test_settings_stage_text(s, "display-background");
+    SendMessageW(swatch, BM_CLICK, 0, 0);
+    expect(test_dialog_color_count() == asked + 1,
+           "clicking the preview opened no color dialog");
+    char* after = test_settings_stage_text(s, "display-background");
+    expect(before && after && strcmp(before, after) == 0,
+           "a cancelled picker staged a value");
+    free(before);
+    free(after);
+
+    /* A picked colour reaches the stage, the edit and the swatch. */
+    test_dialog_answer_color(RGB(0x23, 0x45, 0x67));
+    int current_r = 0, current_g = 0, current_b = 0;
+    expect(test_settings_swatch(s, "display-background", &current_r, &current_g, &current_b),
+           "the preview has no colour to start the dialog with");
+    expect(test_dialog_color_current() == RGB(current_r, current_g, current_b),
+           "the dialog was opened with %02x%02x%02x, the preview shows %02x%02x%02x",
+           GetRValue(test_dialog_color_current()), GetGValue(test_dialog_color_current()),
+           GetBValue(test_dialog_color_current()), current_r, current_g, current_b);
+    expect(test_dialog_color_owner() == settings_window_handle(s),
+           "the color dialog has no owner window");
+
+    SendMessageW(swatch, BM_CLICK, 0, 0);
+
+    char* staged = test_settings_stage_text(s, "display-background");
+    expect(staged != NULL && strcmp(staged, "#234567") == 0,
+           "the picked colour staged as '%s'", staged ? staged : "");
+    free(staged);
+
+    HWND edit = test_settings_control(s, "display-background");
+    if (edit) {
+        wchar_t text[32];
+        GetWindowTextW(edit, text, (int)countof(text));
+        expect(lstrcmpiW(text, L"#234567") == 0, "the colour edit reads '%S'", text);
+    }
+
+    Frame* f = test_window_capture(settings_window_handle(s));
+    if (f) {
+        int pr, pg, pb;
+        expect(test_frame_px(f, sx + sw / 2, sy + sh / 2, &pr, &pg, &pb, NULL),
+               "the preview is outside the capture");
+        expect(abs(pr - 0x23) <= 4 && abs(pg - 0x45) <= 4 && abs(pb - 0x67) <= 4,
+               "the preview paints %d,%d,%d instead of the picked colour", pr, pg, pb);
+        test_frame_free(f);
+    }
+
+    expect(test_settings_pending(s) == 1, "the picked colour left %d pending changes",
+           test_settings_pending(s));
+}
+
 const Test phase15_input_tests[] = {
     INTEGRATION_TEST("T15.19", "every key gets the widget its kind calls for",              t15_19_each_kind_uses_its_widget),
     INTEGRATION_TEST("T15.20", "clicking a checkbox stages its new value",                  t15_20_clicking_a_checkbox_stages_its_value),
@@ -931,5 +1248,10 @@ const Test phase15_input_tests[] = {
     INTEGRATION_TEST("T15.41", "a checkbox shows its state without a click",                  t15_41_checkbox_state_shows_without_a_click),
     INTEGRATION_TEST("T15.46", "revert and reset glyphs show whether they can be used",      t15_46_revert_and_reset_show_their_state),
     INTEGRATION_TEST("T15.47", "a fixed value clears the warning it produced",               t15_47_a_fixed_value_clears_its_warning),
+    INTEGRATION_TEST("T15.59", "a colour preview opens the system color picker",             t15_59_the_swatch_opens_the_color_picker),
+    INTEGRATION_TEST("T15.61", "a font button opens the system font picker",                 t15_61_a_font_button_opens_the_font_picker),
+    INTEGRATION_TEST("T15.62", "every control fills its row to the page edge",           t15_62_every_control_fills_its_row),
+    INTEGRATION_TEST("T15.63", "a reset button is enabled only for its own key",         t15_63_reset_state_is_per_key),
+    INTEGRATION_TEST("T15.64", "every edit scrolls instead of dropping characters",      t15_64_every_edit_scrolls),
     TEST_TABLE_END
 };

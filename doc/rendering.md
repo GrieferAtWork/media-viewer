@@ -447,10 +447,19 @@ including keys with no tab of their own, with a filter edit that keeps the keys 
 contains the given text. Control per kind: checkbox for bool, `CBS_DROPDOWNLIST` combobox
 for enum, single-line `ES_AUTOHSCROLL` edit for int, float and colour, multiline
 `ES_MULTILINE | ES_WANTRETURN | ES_AUTOVSCROLL` edit for the menu layout and the
-view-order list, one owner-drawn chip per trigger of a binding key —
-clicking a chip removes that trigger. Every control carries `WS_TABSTOP` and no edit
+view-order list, an owner-drawn button lettered with its face name for a font key,
+one owner-drawn chip per trigger of a binding key —
+clicking a chip removes that trigger. A control spans the row from its label to the edge of
+the control column; a swatch or the chips of a binding share that column and take their space
+off the control, so the last of them ends at the edge. On "All settings" the column stops
+short of the revert and reset icons. Every control carries `WS_TABSTOP` and no edit
 filters or drops a typed character. Booleans use a plain `BS_AUTOCHECKBOX`; the system
-draws its face.
+draws its face, and the page answers `WM_CTLCOLORBTN` with the page brush and the text
+colour `text-color`, so the box sits on the page colour instead of the system gray.
+A colour key has an owner-drawn preview button beside its edit; clicking it calls
+`dialog_pick_color()` (`dialogs.c`, `ChooseColorW` from a lazily loaded `comdlg32.dll`)
+and stages the returned colour. Clicking a font button calls `dialog_pick_font()`
+(`ChooseFontW` from the same dll) and stages the face it returns.
 A dropdown is created as tall as its list (`WM_MEASUREITEM` gives the item size, its width
 the widest option - measured once per key and kept until the fonts change), so the dropped list
 holds every enum value. A control is hidden when the tab or the filter changes and shown again
@@ -491,7 +500,7 @@ the snapshot taken when the dialog opened. Revert (↺) returns one key to the v
 when the dialog opened, reset (⊗) to its default; both are drawn per row on the "All
 settings" page - on the lifted face like the footer buttons while usable, on the band face
 with half-strength ink when disabled - revert while that key's stage differs from the
-opened value, reset while anything is pending; `EnableWindow` alone does not repaint, so a
+opened value, reset while that key's stage differs from its default; `EnableWindow` alone does not repaint, so a
 change of state invalidates the glyph. Apply, Save and Cancel are disabled while nothing is pending. Fonts follow
 `ui-font`/`ui-font-size`/`font-size`, the background `display-background`, the bands
 `bar-background`, the ink `text-color`; remaking the fonts hands the new handles to the
@@ -504,7 +513,7 @@ own and the strip band is as tall as the rows it used. The strip is measured whe
 width or dpi changes and otherwise moved back to the band height, so the band and the
 control always end at the same pixel. The label column is the width of the
 longest label on the page (minimum 120 logical pixels, at most three quarters of the panel),
-so the controls sit right after the labels. Colour swatches are framed with the band colour
+so the controls sit right after the labels. Colour previews are framed with the band colour
 so dark values stay distinguishable from the dark panel. Text is drawn with
 `SetBkMode(dc, TRANSPARENT)`, and owner-drawn faces are painted into the control's own DC —
 the owner's paint DC is clipped by `WS_CLIPCHILDREN`.
