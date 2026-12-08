@@ -404,7 +404,7 @@ static void settings_paint_checkbox(HWND hwnd, HDC dc, const SettingsWindow* s)
 
     UINT dpi = GetDpiForWindow(hwnd);
     int size = dpi_scale(SET_BOX_W, dpi);
-    int left = dpi_scale(3, dpi);
+    int left = ((face.right - face.left) - size) / 2;
     int top  = ((face.bottom - face.top) - size) / 2;
 
     RECT box = { left, top, left + size, top + size };

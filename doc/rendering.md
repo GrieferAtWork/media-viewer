@@ -442,7 +442,8 @@ contains the given text. Control per kind: checkbox for bool, `CBS_DROPDOWNLIST`
 for enum, `ES_NUMBER` edit for int, plain edit for float and colour, multiline edit for the
 menu layout and the view-order list, one owner-drawn chip per trigger of a binding key —
 clicking a chip removes that trigger. A checkbox is subclassed: its face is the panel
-background, its box framed with the band colour and filled with the ink when checked.
+background, its box a `SET_BOX_W` square centred in the control, framed with the band
+colour and filled with the ink when checked.
 A dropdown is created as tall as its list (`WM_MEASUREITEM` gives the item size, its width
 the widest option), so the dropped list holds every enum value. Controls are destroyed and recreated when the tab or
 the filter changes; rows scrolled out of the panel band - above or below it - are parked
