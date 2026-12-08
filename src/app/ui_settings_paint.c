@@ -137,10 +137,19 @@ static void draw_face(HDC dc, const RECT* face, const Config* c, const char* tex
 }
 
 static void draw_glyph(HDC dc, const RECT* face, SettingsWindow* s,
-                       const Config* c, const wchar_t* text)
+                       const Config* c, const wchar_t* text, bool disabled)
 {
-    FillRect(dc, face, s->_band_brush);
-    SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
+    if (disabled) {
+        FillRect(dc, face, s->_band_brush);
+        SetTextColor(dc, RGB(c->text_fg[0] / 2, c->text_fg[1] / 2, c->text_fg[2] / 2));
+    } else {
+        HBRUSH br = CreateSolidBrush(RGB(settings_larger(0, settings_smaller(255, c->bar_bg[0] + 40)),
+                                         settings_larger(0, settings_smaller(255, c->bar_bg[1] + 40)),
+                                         settings_larger(0, settings_smaller(255, c->bar_bg[2] + 40))));
+        FillRect(dc, face, br);
+        DeleteObject(br);
+        SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
+    }
     SelectObject(dc, s->_label_font);
     RECT r = *face;
     DrawTextW(dc, text, -1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
@@ -168,14 +177,14 @@ void settings_draw_item(SettingsWindow* s, const DRAWITEMSTRUCT* dis)
 
     if (id >= SET_ID_REVERT && id < SET_ID_REVERT + config_key_count()) {
         const wchar_t revert[2] = { L'\u21ba', 0 };
-        draw_glyph(dc, &face, s, c, revert);
+        draw_glyph(dc, &face, s, c, revert, (dis->itemState & ODS_DISABLED) != 0);
         ReleaseDC(dis->hwndItem, dc);
         return;
     }
 
     if (id >= SET_ID_RESET && id < SET_ID_RESET + config_key_count()) {
         const wchar_t reset[2] = { L'\u2299', 0 };
-        draw_glyph(dc, &face, s, c, reset);
+        draw_glyph(dc, &face, s, c, reset, (dis->itemState & ODS_DISABLED) != 0);
         ReleaseDC(dis->hwndItem, dc);
         return;
     }
@@ -183,7 +192,7 @@ void settings_draw_item(SettingsWindow* s, const DRAWITEMSTRUCT* dis)
     if (id >= SET_ID_CHIP) {
         wchar_t text[256];
         GetWindowTextW(dis->hwndItem, text, (int)(sizeof(text) / sizeof(text[0])));
-        draw_glyph(dc, &face, s, c, text);
+        draw_glyph(dc, &face, s, c, text, false);
         ReleaseDC(dis->hwndItem, dc);
     }
 }

@@ -822,6 +822,94 @@ static void t15_41_checkbox_box_is_centred_and_filled(Window* win)
     }
 }
 
+/* -------------------------------------------------------------- T15.46 */
+
+/* Client-area rectangle of a control, or false when it is parked off the band. */
+static bool control_client_rect(const SettingsWindow* s, HWND h, int* x, int* y, int* w, int* hh)
+{
+    RECT rc;
+    if (!h || !GetWindowRect(h, &rc)) return false;
+    POINT tl = { rc.left, rc.top };
+    if (!ScreenToClient(settings_window_handle(s), &tl)) return false;
+
+    RECT client;
+    if (!GetClientRect(settings_window_handle(s), &client)) return false;
+    int cw = rc.right - rc.left, ch = rc.bottom - rc.top;
+    if (tl.x < 0 || tl.y < 0 || tl.x + cw > client.right || tl.y + ch > client.bottom)
+        return false;
+
+    if (x) *x = tl.x;
+    if (y) *y = tl.y;
+    if (w) *w = cw;
+    if (hh) *hh = ch;
+    return true;
+}
+
+/* The corner of a glyph button: the face, away from the centred glyph. */
+static bool glyph_face(const SettingsWindow* s, HWND h, const Frame* f, int* r, int* g, int* b)
+{
+    int x, y, w, hh;
+    if (!control_client_rect(s, h, &x, &y, &w, &hh)) return false;
+    return test_frame_px(f, x + 2, y + 2, r, g, b, NULL);
+}
+
+/* One capture, both glyph faces. */
+static void expect_glyph_faces(const SettingsWindow* s, HWND revert, HWND reset,
+                               int want_r, int want_g, int want_b, const char* state)
+{
+    Frame* f = test_window_capture(settings_window_handle(s));
+    if (!f) return;
+
+    int r, g, b;
+    expect(glyph_face(s, revert, f, &r, &g, &b), "the revert glyph is outside the capture");
+    expect(abs(r - want_r) <= 8 && abs(g - want_g) <= 8 && abs(b - want_b) <= 8,
+           "a %s revert glyph is %d,%d,%d, expected %d,%d,%d", state, r, g, b, want_r, want_g, want_b);
+
+    expect(glyph_face(s, reset, f, &r, &g, &b), "the reset glyph is outside the capture");
+    expect(abs(r - want_r) <= 8 && abs(g - want_g) <= 8 && abs(b - want_b) <= 8,
+           "a %s reset glyph is %d,%d,%d, expected %d,%d,%d", state, r, g, b, want_r, want_g, want_b);
+
+    test_frame_free(f);
+}
+
+/* A revert or reset glyph is drawn in the lifted face while it can be used and
+   in the band face when it cannot. */
+static void t15_46_revert_and_reset_show_their_state(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "all");
+
+    /* Filter to one key so its row sits inside the panel band. */
+    HWND filter = test_settings_filter(s);
+    expect(filter != NULL, "the All settings page has no filter box");
+    if (!filter) return;
+    SetWindowTextW(filter, L"zoom-step");
+    SendMessageW(settings_window_handle(s), WM_COMMAND,
+                 MAKELONG(SET_ID_FILTER, EN_CHANGE), (LPARAM)filter);
+
+    HWND revert = test_settings_revert(s, "zoom-step");
+    HWND reset  = test_settings_reset(s, "zoom-step");
+    expect(revert && reset, "zoom-step has no revert or reset button");
+    if (!revert || !reset) return;
+    expect(control_client_rect(s, revert, NULL, NULL, NULL, NULL),
+           "the zoom-step revert button is parked off the band");
+
+    const Config* c = config();
+    int band_r = c->bar_bg[0], band_g = c->bar_bg[1], band_b = c->bar_bg[2];
+    int lit_r  = settings_smaller(255, band_r + 40),
+        lit_g  = settings_smaller(255, band_g + 40),
+        lit_b  = settings_smaller(255, band_b + 40);
+
+    expect_glyph_faces(s, revert, reset, band_r, band_g, band_b, "unusable");
+
+    expect(test_settings_set_text(s, "zoom-step", "0.2"), "staging zoom-step failed");
+    expect(test_settings_pending(s) > 0, "staging zoom-step left nothing pending");
+
+    expect_glyph_faces(s, revert, reset, lit_r, lit_g, lit_b, "usable");
+}
+
 const Test phase15_input_tests[] = {
     INTEGRATION_TEST("T15.19", "every key gets the widget its kind calls for",              t15_19_each_kind_uses_its_widget),
     INTEGRATION_TEST("T15.20", "clicking a checkbox stages its new value",                  t15_20_clicking_a_checkbox_stages_its_value),
@@ -839,5 +927,6 @@ const Test phase15_input_tests[] = {
     INTEGRATION_TEST("T15.36", "a dropdown shows every option and picking one stages it",    t15_36_a_dropdown_shows_and_picks_its_options),
     INTEGRATION_TEST("T15.38", "controls keep the dialog's fonts after Apply",               t15_38_controls_keep_their_font_after_apply),
     INTEGRATION_TEST("T15.41", "a checkbox box is centred and filled without a click",       t15_41_checkbox_box_is_centred_and_filled),
+    INTEGRATION_TEST("T15.46", "revert and reset glyphs show whether they can be used",      t15_46_revert_and_reset_show_their_state),
     TEST_TABLE_END
 };

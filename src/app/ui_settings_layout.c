@@ -457,10 +457,16 @@ static void settings_layout_inner(SettingsWindow* s)
                                                (HMENU)(UINT_PTR)(SET_ID_RESET + ki),
                                                GetModuleHandleW(NULL), s);
             }
-            if (IsWindowEnabled(s->_revert[ki]) != (BOOL)s->_changed[ki])
+            /* EnableWindow does not repaint: the face has to be invalidated for
+               the owner-drawn glyph to show its new state. */
+            if (IsWindowEnabled(s->_revert[ki]) != (BOOL)s->_changed[ki]) {
                 EnableWindow(s->_revert[ki], s->_changed[ki]);
-            if (IsWindowEnabled(s->_reset[ki]) != (BOOL)(s->_pending > 0))
+                InvalidateRect(s->_revert[ki], NULL, FALSE);
+            }
+            if (IsWindowEnabled(s->_reset[ki]) != (BOOL)(s->_pending > 0)) {
                 EnableWindow(s->_reset[ki], s->_pending > 0);
+                InvalidateRect(s->_reset[ki], NULL, FALSE);
+            }
 #ifndef WITHOUT_TESTS
             perf_span_end(iconspan, "revert/reset icons for '%s'", key->name);
 #endif

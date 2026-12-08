@@ -465,7 +465,10 @@ Edits go to the staged copy. A rejected value is not stored and shows as a warni
 `ui_invalidate(window_render(owner))`, Save commits and writes the .ini, Cancel restores
 the snapshot taken when the dialog opened. Revert (↺) returns one key to the value it had
 when the dialog opened, reset (⊗) to its default; both are drawn per row on the "All
-settings" page. Apply, Save and Cancel are disabled while nothing is pending. Fonts follow
+settings" page - on the lifted face like the footer buttons while usable, on the band face
+with half-strength ink when disabled - revert while that key's stage differs from the
+opened value, reset while anything is pending; `EnableWindow` alone does not repaint, so a
+change of state invalidates the glyph. Apply, Save and Cancel are disabled while nothing is pending. Fonts follow
 `ui-font`/`ui-font-size`/`font-size`, the background `display-background`, the bands
 `bar-background`, the ink `text-color`; remaking the fonts hands the new handles to the
 tab strip, every control and every chip. `WM_DPICHANGED` remakes the fonts and moves the
