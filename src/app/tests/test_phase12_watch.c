@@ -336,7 +336,7 @@ static void t12_6_reload_keeps_zoom_and_pan(Window* win)
 /* -------------------------------------------------------------- T12.7 */
 
 /* A named pipe is no file in a directory: registering one arms nothing. */
-static void t12_7_named_pipe_arms_nothing(Window* win)
+static void t12_7_named_pipe_arms_nothing(void)
 {
     HANDLE pipe = CreateNamedPipeW(L"\\\\.\\pipe\\mv-watch-pipe", PIPE_ACCESS_INBOUND,
                                    PIPE_TYPE_BYTE | PIPE_READMODE_BYTE, 1, 0, 0, 0, NULL);
@@ -345,18 +345,20 @@ static void t12_7_named_pipe_arms_nothing(Window* win)
     free(why);
     if (pipe == INVALID_HANDLE_VALUE) return;
 
-    ChangeWatchManager* mgr = window_change_manager(win);
+    ChangeWatchManager mgr;
+    expect(watch_manager_init(&mgr), "the watch manager could not be built: %s",
+           util_last_error());
     char* path = heap_format("\\\\.\\pipe\\mv-watch-pipe");
-    WatchHandle* handle = watch_manager_add(mgr, path, ignored_notice, NULL);
+    WatchHandle* handle = watch_manager_add(&mgr, path, ignored_notice, NULL);
 
     expect(handle == NULL, "a watch was armed on the pipe \"%s\"", path);
-    expect(test_watch_count(mgr) == 0, "%d watches are live for a pipe, expected 0",
-           test_watch_count(mgr));
-    expect(!watch_manager_wait_reload(mgr, path, 200), "the pipe reported a change");
+    expect(test_watch_count(&mgr) == 0, "%d watches are live for a pipe, expected 0",
+           test_watch_count(&mgr));
+    expect(!watch_manager_wait_reload(&mgr, path, 200), "the pipe reported a change");
 
+    watch_manager_fini(&mgr);
     free(path);
     CloseHandle(pipe);
-    test_close_scene(win, test_open_scene(win, 400, 300));
 }
 
 /* -------------------------------------------------------------- T12.8 */
@@ -475,7 +477,7 @@ const Test phase12_watch_tests[] = {
     INTEGRATION_TEST("T12.4", "watch-changes off arms nothing and reloads nothing", t12_4_monitoring_off),
     INTEGRATION_TEST("T12.5", "a deleted file steps the cursor to the next one",  t12_5_delete_moves_to_next),
     INTEGRATION_TEST("T12.6", "an automatic reload keeps zoom and pan",           t12_6_reload_keeps_zoom_and_pan),
-    INTEGRATION_TEST("T12.7", "a named pipe is watched by nothing",               t12_7_named_pipe_arms_nothing),
+    UNIT_TEST("T12.7", "a named pipe is watched by nothing",               t12_7_named_pipe_arms_nothing),
     INTEGRATION_TEST("T12.8", "a directory keeps its watch when only the file changes", t12_8_same_directory_reuses_the_watch),
     INTEGRATION_TEST("T12.9", "a watch ends with its last registration",          t12_9_watch_ends_with_its_last_registration),
     TEST_TABLE_END

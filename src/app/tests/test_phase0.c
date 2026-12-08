@@ -547,9 +547,8 @@ static void t0_7_input_injection(Window* win)
 
 /* --------------------------------------------------------------- T0.8 */
 
-static void t0_8_stubbed_effects(Window* win)
+static void t0_8_stubbed_effects(void)
 {
-    (void)win;
     expect(stubs_active(), "the binary is not in self-test mode");
 
     open_externally("C:\\selftest\\sample.jpg");
@@ -634,7 +633,7 @@ const Test phase0_tests[] = {
     INTEGRATION_TEST("T0.5", "capture is deterministic", t0_5_capture_is_deterministic),
     UNIT_TEST("T0.6", "per-test time budget", t0_6_time_budget),
     INTEGRATION_TEST("T0.7", "input injection: click vs drag", t0_7_input_injection),
-    INTEGRATION_TEST("T0.8", "stubbed side effects", t0_8_stubbed_effects),
+    UNIT_TEST("T0.8", "stubbed side effects", t0_8_stubbed_effects),
     UNIT_TEST("T0.9", "dynamic buffers, reads, errors", t0_9_buffers_and_file_reads),
     TEST_TABLE_END,
 };

@@ -852,10 +852,8 @@ static void t13_26_soft_loop(Window* win)
 /* A text pane's Scintilla window opens an STA COM apartment on the UI thread
    before any video's sink is reached: the engine has to work in the apartment
    that is already there, and must not release one it did not open. */
-static void t13_25_sink_shares_an_existing_apartment(Window* win)
+static void t13_25_sink_shares_an_existing_apartment(void)
 {
-    (void)win;
-
     HRESULT first = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
     expect(first == S_OK || first == S_FALSE, "the test could not open an STA apartment (0x%08lx)",
            (unsigned long)first);
@@ -888,6 +886,6 @@ const Test phase13_video_tests[] = {
     INTEGRATION_TEST("T13.23", "the audio clock restarts with a seek",            t13_23_sync_after_seek),
     INTEGRATION_TEST("T13.24", "a split video keeps its sound and loops",         t13_24_split_video_keeps_its_audio),
     INTEGRATION_TEST("T13.26", "the looped run is decoded before the wrap",       t13_26_soft_loop),
-    INTEGRATION_TEST("T13.25", "the audio engine accepts a thread already in an STA apartment", t13_25_sink_shares_an_existing_apartment),
+    UNIT_TEST("T13.25", "the audio engine accepts a thread already in an STA apartment", t13_25_sink_shares_an_existing_apartment),
     TEST_TABLE_END
 };

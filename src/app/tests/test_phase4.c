@@ -581,7 +581,7 @@ static void t4_13_open_externally_control(Window* win)
 
 /* --------------------------------------------- T4.14 stills need no DLLs */
 
-static void t4_14_stills_decode_without_a_dll(Window* win)
+static void t4_14_stills_decode_without_a_dll(void)
 {
     /* Every still format decodes from code linked into the exe, so nothing has
        been loaded from a DLL: FFmpeg is only pulled in when a video is opened. */
@@ -590,11 +590,12 @@ static void t4_14_stills_decode_without_a_dll(Window* win)
 
     for (int i = 0; i < (int)countof(stills); ++i) {
         char* path = fixture_path(stills[i]);
-        expect(test_render_load(window_render(win), path), "%s failed to decode: %s", stills[i],
-               media_error_text(render_media(window_render(win))));
+        MediaStage stage;
+        expect(test_loader_decode_now(path, &stage), "%s failed to decode: %s", stills[i],
+               stage.error ? stage.error : util_last_error());
+        loader_clear_stage(&stage);
         free(path);
     }
-    test_media_clear(render_media(window_render(win)));
 
     expect(GetModuleHandleW(L"avcodec-63.dll") == NULL, "avcodec was loaded while decoding still images");
     expect(GetModuleHandleW(L"avformat-63.dll") == NULL, "avformat was loaded while decoding still images");
@@ -633,16 +634,17 @@ static void t4_15_error_text_stays_inside_the_media_area(Window* win)
 /* ------------------------------- T4.25 one channel: a grayscale JPEG is a
    gray triple, and the 8x8 blocks stay flat. */
 
-static void t4_25_grayscale_jpeg_expands_to_gray(Window* win)
+static void t4_25_grayscale_jpeg_expands_to_gray(void)
 {
     char* path = fixture_path("gray_blocks32.jpg");
-    test_render_load(window_render(win), path);
+    MediaStage stage;
+    expect(test_loader_decode_now(path, &stage), "the grayscale JPEG did not decode: %s",
+           stage.error ? stage.error : util_last_error());
     free(path);
 
-    expect_decoded(win, "gray_blocks32.jpg");
-    if (!media_has_pixels(render_media(window_render(win)))) return;
-
-    const Image* im = test_media_image(render_media(window_render(win)));
+    const Image* im = &stage.pixels;
+    expect(im->bgra != NULL, "the grayscale JPEG came back without pixels");
+    if (!im->bgra) { loader_clear_stage(&stage); return; }
     expect(im->w == 32 && im->h == 32, "the grayscale JPEG decoded as %dx%d",
            im->w, im->h);
 
@@ -661,21 +663,23 @@ static void t4_25_grayscale_jpeg_expands_to_gray(Window* win)
     }
 
     expect_flat_blocks(im, 8);
+    loader_clear_stage(&stage);
 }
 
 /* ------------------------------- T4.26 four channels: a CMYK JPEG's key
    sample scales every primary down, and the blocks stay flat. */
 
-static void t4_26_cmyk_jpeg_applies_its_key(Window* win)
+static void t4_26_cmyk_jpeg_applies_its_key(void)
 {
     char* path = fixture_path("cmyk_blocks32.jpg");
-    test_render_load(window_render(win), path);
+    MediaStage stage;
+    expect(test_loader_decode_now(path, &stage), "the CMYK JPEG did not decode: %s",
+           stage.error ? stage.error : util_last_error());
     free(path);
 
-    expect_decoded(win, "cmyk_blocks32.jpg");
-    if (!media_has_pixels(render_media(window_render(win)))) return;
-
-    const Image* im = test_media_image(render_media(window_render(win)));
+    const Image* im = &stage.pixels;
+    expect(im->bgra != NULL, "the CMYK JPEG came back without pixels");
+    if (!im->bgra) { loader_clear_stage(&stage); return; }
     expect(im->w == 32 && im->h == 32, "the CMYK JPEG decoded as %dx%d", im->w, im->h);
 
     for (int i = 0; i < 20; ++i) {
@@ -698,13 +702,13 @@ static void t4_26_cmyk_jpeg_applies_its_key(Window* win)
     }
 
     expect_flat_blocks(im, 8);
+    loader_clear_stage(&stage);
 }
 
 /* ---------------- T4.29 a file name with non-ASCII characters decodes */
 
-static void t4_29_non_ascii_name_decodes(Window* win)
+static void t4_29_non_ascii_name_decodes(void)
 {
-
     char*  name  = heap_dup_w(L"\u30AA\u30F3\u25CB.png");   /* unicode name */
     char*  path  = fixture_path(name);
     char*  seed  = fixture_path("seed8.png");
@@ -716,23 +720,23 @@ static void t4_29_non_ascii_name_decodes(Window* win)
            "could not write the unicode-named fixture: %s", util_last_error());
     free(bytes); free(seed);
 
-    expect(test_render_load(window_render(win), path), "the unicode-named PNG did not decode: %s",
-           media_error_text(render_media(window_render(win))));
-    const Image* im = test_media_image(render_media(window_render(win)));
-    expect(im != NULL && im->w == 8 && im->h == 8, "the unicode-named PNG decoded as %dx%d",
-           im ? im->w : 0, im ? im->h : 0);
-    if (im) {
-        for (int y = 0; y < 8; ++y) {
-            for (int x = 0; x < 8; ++x) {
-                int er, eg, eb, ea, r, g, b, a;
-                fixture_expected_pixel(1, x, y, &er, &eg, &eb, &ea);
-                test_image_px(im, x, y, &r, &g, &b, &a);
-                expect(r == er && g == eg && b == eb && a == ea,
-                       "pixel (%d,%d) is %d,%d,%d,%d; the fixture has %d,%d,%d,%d",
-                       x, y, r, g, b, a, er, eg, eb, ea);
-            }
+    MediaStage stage;
+    expect(test_loader_decode_now(path, &stage), "the unicode-named PNG did not decode: %s",
+           stage.error ? stage.error : util_last_error());
+    const Image* im = &stage.pixels;
+    expect(im->w == 8 && im->h == 8, "the unicode-named PNG decoded as %dx%d",
+           im->w, im->h);
+    for (int y = 0; y < 8; ++y) {
+        for (int x = 0; x < 8; ++x) {
+            int er, eg, eb, ea, r, g, b, a;
+            fixture_expected_pixel(1, x, y, &er, &eg, &eb, &ea);
+            test_image_px(im, x, y, &r, &g, &b, &a);
+            expect(r == er && g == eg && b == eb && a == ea,
+                   "pixel (%d,%d) is %d,%d,%d,%d; the fixture has %d,%d,%d,%d",
+                   x, y, r, g, b, a, er, eg, eb, ea);
         }
     }
+    loader_clear_stage(&stage);
     free(path);
     free(name);
 }
@@ -797,11 +801,11 @@ const Test phase4_tests[] = {
     INTEGRATION_TEST("T4.11", "a corrupt file reports the library's own message", t4_11_corrupt_file_reports_library_message),
     INTEGRATION_TEST("T4.12", "1x1 and 8000x2000 decode with no limits", t4_12_extreme_sizes_decode),
     INTEGRATION_TEST("T4.13", "the Open Externally control opens the failed file", t4_13_open_externally_control),
-    INTEGRATION_TEST("T4.14", "decoding stills loads no DLL", t4_14_stills_decode_without_a_dll),
+    UNIT_TEST("T4.14", "decoding stills loads no DLL", t4_14_stills_decode_without_a_dll),
     INTEGRATION_TEST("T4.15", "wrapped error text stays inside the media area", t4_15_error_text_stays_inside_the_media_area),
-    INTEGRATION_TEST("T4.25", "a grayscale JPEG expands to a gray triple", t4_25_grayscale_jpeg_expands_to_gray),
-    INTEGRATION_TEST("T4.26", "a CMYK JPEG scales its primaries by the key", t4_26_cmyk_jpeg_applies_its_key),
-    INTEGRATION_TEST("T4.29", "a file name with non-ASCII characters decodes", t4_29_non_ascii_name_decodes),
+    UNIT_TEST("T4.25", "a grayscale JPEG expands to a gray triple", t4_25_grayscale_jpeg_expands_to_gray),
+    UNIT_TEST("T4.26", "a CMYK JPEG scales its primaries by the key", t4_26_cmyk_jpeg_applies_its_key),
+    UNIT_TEST("T4.29", "a file name with non-ASCII characters decodes", t4_29_non_ascii_name_decodes),
     INTEGRATION_TEST("T4.30", "each overlay owns its own Open Externally control", t4_30_two_overlays_own_their_own_buttons),
     TEST_TABLE_END,
 };

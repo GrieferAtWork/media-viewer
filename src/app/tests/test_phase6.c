@@ -807,80 +807,82 @@ static void t6_30_pan_step_at_the_rails(Window* win)
 
 /* -------------------------- T6.31 the zoom percentage is bounded */
 
-static void t6_31_zoom_percent_bounded(Window* win)
+static void t6_31_zoom_percent_bounded(void)
 {
     /* A 1x1 media at the rail is a zoom of 1<<27, i.e. 13,421,772,800 percent -
        more than an int can hold, so the read-out saturates. */
-    Frame* f = test_scene(win, "dot.png", 640, 480);
-    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
-    expect(transform_zoom_percent(media_view(render_media(window_render(win)))) == 100, "100%% zoom reads %d%%",
-           transform_zoom_percent(media_view(render_media(window_render(win)))));
+    Transform view;
+    transform_init(&view);
+    transform_note_media(&view, 1, 1, DISPLAY_LIMIT);
+    transform_note_area(&view, 640, 480);
+    transform_set_mode(&view, ZOOM_HUNDRED);
+    expect(transform_zoom_percent(&view) == 100, "100%% zoom reads %d%%",
+           transform_zoom_percent(&view));
 
     config_set("zoom-step", "10");
-    test_press(win, CMD_ZOOM_IN, 40);
+    for (int i = 0; i < 40; ++i) transform_zoom_in(&view);
     long long n, d;
-    transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
-    expect(transform_zoom_percent(media_view(render_media(window_render(win)))) == INT_MAX,
-           "the zoom %lld/%lld reads %d percent", n, d, transform_zoom_percent(media_view(render_media(window_render(win)))));
+    transform_zoom_rational(&view, &n, &d);
+    expect(transform_zoom_percent(&view) == INT_MAX,
+           "the zoom %lld/%lld reads %d percent", n, d, transform_zoom_percent(&view));
 
-    test_press(win, CMD_ZOOM_OUT, 1);
-    transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
+    transform_zoom_out(&view);
+    transform_zoom_rational(&view, &n, &d);
     long long pct = (n * 100 + d / 2) / d;
-    expect(pct <= INT_MAX && transform_zoom_percent(media_view(render_media(window_render(win)))) == (int)pct,
+    expect(pct <= INT_MAX && transform_zoom_percent(&view) == (int)pct,
            "the zoom %lld/%lld reads %d percent, expected %lld",
-           n, d, transform_zoom_percent(media_view(render_media(window_render(win)))), pct);
-
-    test_close_scene(win, f);
+           n, d, transform_zoom_percent(&view), pct);
 }
 
 /* --------------------- T6.34 a zoom factor that is not a step */
 
-static void t6_34_zoom_ratio(Window* win)
+static void t6_34_zoom_ratio(void)
 {
-    Frame* f = test_scene(win, "seed8.png", 640, 480);   /* an 8x8 media */
+    Transform view;                                   /* an 8x8 media in a 640 x 480 area */
+    transform_init(&view);
+    transform_note_media(&view, 8, 8, DISPLAY_LIMIT);
+    transform_note_area(&view, 640, 480);
+
     long long n, d;
     MediaRect r;
 
     config_set("zoom-step", "100");      /* a factor never consults the step */
-    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
-    ui_invalidate(window_render(win));
+    transform_set_mode(&view, ZOOM_HUNDRED);
 
-    transform_zoom_ratio(media_view(render_media(window_render(win))), 1, 1);
-    expect(transform_mode(media_view(render_media(window_render(win)))) == ZOOM_HUNDRED, "a 1/1 factor left the zoom mode at %d",
-           (int)transform_mode(media_view(render_media(window_render(win)))));
+    transform_zoom_ratio(&view, 1, 1);
+    expect(transform_mode(&view) == ZOOM_HUNDRED, "a 1/1 factor left the zoom mode at %d",
+           (int)transform_mode(&view));
 
-    transform_zoom_ratio(media_view(render_media(window_render(win))), 1001, 1000);    /* a tenth of a percent, not a step */
-    transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
+    transform_zoom_ratio(&view, 1001, 1000);    /* a tenth of a percent, not a step */
+    transform_zoom_rational(&view, &n, &d);
     expect(n == 1001 && d == 1000, "a 1001/1000 factor gives %lld/%lld", n, d);
 
-    transform_zoom_ratio(media_view(render_media(window_render(win))), 1001, 1000);
-    transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
+    transform_zoom_ratio(&view, 1001, 1000);
+    transform_zoom_rational(&view, &n, &d);
     expect(n == 1002001 && d == 1000000, "two of them give %lld/%lld", n, d);
 
     /* Pinched all the way shut: clamped at the zoom floor, where the shorter
        side of the media rounds to a single displayed pixel. */
-    transform_zoom_ratio(media_view(render_media(window_render(win))), 1, 1000000);
-    transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
-    r = test_display_rect(win);
+    transform_zoom_ratio(&view, 1, 1000000);
+    transform_zoom_rational(&view, &n, &d);
+    transform_rect(&view, &r);
     expect(n == 1 && d == 16, "the pinch is clamped to the minimum zoom %lld/%lld", n, d);
     expect(r.dw == 1 && r.dh == 1, "the floor zoom displays %dx%d", r.dw, r.dh);
 
     /* Spread all the way open from 100%: clamped at the zoom rail. */
-    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
-    transform_zoom_ratio(media_view(render_media(window_render(win))), 100000000, 1);
-    transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
-    r = test_display_rect(win);
+    transform_set_mode(&view, ZOOM_HUNDRED);
+    transform_zoom_ratio(&view, 100000000, 1);
+    transform_zoom_rational(&view, &n, &d);
+    transform_rect(&view, &r);
     expect(n == 16777216 && d == 1 && r.dw == (1 << 27) && r.dh == (1 << 27),
            "the spread is clamped to %lld/%lld displaying %dx%d", n, d, r.dw, r.dh);
 
     /* Degenerate factors do nothing at all. */
-    transform_zoom_ratio(media_view(render_media(window_render(win))), 0, 1000);
-    transform_zoom_ratio(media_view(render_media(window_render(win))), 1000, 0);
-    transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
+    transform_zoom_ratio(&view, 0, 1000);
+    transform_zoom_ratio(&view, 1000, 0);
+    transform_zoom_rational(&view, &n, &d);
     expect(n == 16777216 && d == 1, "a factor of 0/1000 or 1000/0 changed the zoom to %lld/%lld",
            n, d);
-
-    test_close_scene(win, f);
 }
 
 /* -------------------------- T6.40 auto-fit never upscales */
@@ -1051,8 +1053,8 @@ const Test phase6_tests[] = {
     INTEGRATION_TEST("T6.28", "a clamped drag stops at the edge of the media area", t6_28_drag_is_clamped),
     INTEGRATION_TEST("T6.29", "an anchored zoom keeps the media inside the area", t6_29_zoom_keeps_media_inside),
     INTEGRATION_TEST("T6.30", "the pan step stays a positive int at the largest zoom", t6_30_pan_step_at_the_rails),
-    INTEGRATION_TEST("T6.31", "the zoom percentage is exact and bounded", t6_31_zoom_percent_bounded),
-    INTEGRATION_TEST("T6.34", "a zoom factor is applied exactly, not as a step", t6_34_zoom_ratio),
+    UNIT_TEST("T6.31", "the zoom percentage is exact and bounded", t6_31_zoom_percent_bounded),
+    UNIT_TEST("T6.34", "a zoom factor is applied exactly, not as a step", t6_34_zoom_ratio),
     INTEGRATION_TEST("T6.40", "auto-fit shows the whole media without upscaling", t6_40_auto_fit),
     INTEGRATION_TEST("T6.44", "the default zoom is the one of the media's class", t6_44_default_zoom_per_class),
     INTEGRATION_TEST("T6.45", "a media drag shows the four-way pan cursor", t6_45_a_drag_shows_the_pan_cursor),

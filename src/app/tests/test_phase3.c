@@ -331,7 +331,7 @@ static void t3_1_magic_table(void)
 
 /* --------------------------------------------------- T3.2 header vs extension */
 
-static void t3_2_header_beats_extension(Window* win)
+static void t3_2_header_beats_extension(void)
 {
 
     unsigned char head[MEDIATYPE_HEAD_BYTES];
@@ -1033,7 +1033,7 @@ static void t3_12_non_ascii_file_name(void)
 
 const Test phase3_tests[] = {
     UNIT_TEST("T3.1", "every supported format's magic is detected", t3_1_magic_table),
-    INTEGRATION_TEST("T3.2", "the header beats the extension", t3_2_header_beats_extension),
+    UNIT_TEST("T3.2", "the header beats the extension", t3_2_header_beats_extension),
     UNIT_TEST("T3.3", "unknown formats report an error, never crash", t3_3_unknown_format),
     UNIT_TEST("T3.4", "empty and truncated headers are described", t3_4_truncated_headers),
     UNIT_TEST("T3.5", "the view-order pattern filters file names", t3_5_view_order_pattern),
