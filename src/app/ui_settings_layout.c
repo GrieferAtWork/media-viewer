@@ -125,7 +125,8 @@ static HWND create_control(SettingsWindow* s, const ConfigKey* key, const Settin
     int py = row->py - s->_panel_y;
 
     if (key->kind == CFG_BOOL) {
-        HWND h = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
+        HWND h = CreateWindowExW(0, L"BUTTON", L"",
+                                 WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX,
                                  px, py, row->pw, row->ph, s->_panel, id,
                                  GetModuleHandleW(NULL), s);
         if (h) {
@@ -137,7 +138,7 @@ static HWND create_control(SettingsWindow* s, const ConfigKey* key, const Settin
 
     if (key->kind == CFG_ENUM) {
         HWND h = CreateWindowExW(0, L"COMBOBOX", NULL,
-                                 WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL,
+                                 WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL,
                                  px, py, row->pw, row->ph, s->_panel, id,
                                  GetModuleHandleW(NULL), s);
         if (h) {
@@ -153,9 +154,14 @@ static HWND create_control(SettingsWindow* s, const ConfigKey* key, const Settin
         return h;
     }
 
-    DWORD style = WS_CHILD | WS_VISIBLE;
-    if (key->kind == CFG_LAYOUT) style |= ES_MULTILINE | ES_WANTRETURN;
-    if (key->kind == CFG_INT)    style |= ES_NUMBER;
+    /* No edit refuses a keystroke: a single-line control scrolls with
+       ES_AUTOHSCROLL rather than dropping characters at its right edge, a
+       multiline one scrolls with ES_AUTOVSCROLL rather than beeping on ENTER,
+       and no control filters characters. WS_TABSTOP keeps it reachable from the
+       keyboard. */
+    DWORD style = WS_CHILD | WS_VISIBLE | WS_TABSTOP;
+    if (key->kind == CFG_LAYOUT) style |= ES_MULTILINE | ES_WANTRETURN | ES_AUTOVSCROLL;
+    else                        style |= ES_AUTOHSCROLL;
 
     HWND h = CreateWindowExW(0, L"EDIT", L"", style,
                              px, py, row->pw, row->ph, s->_panel, id,

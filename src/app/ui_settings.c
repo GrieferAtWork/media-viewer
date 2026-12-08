@@ -682,7 +682,8 @@ SettingsWindow* settings_window_create(Window* owner)
     s->_cancel = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
                                  0, 0, 1, 1, s->_hwnd, (HMENU)SET_ID_CANCEL,
                                  GetModuleHandleW(NULL), s);
-    s->_filter = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL,
+    s->_filter = CreateWindowExW(0, L"EDIT", L"",
+                                 WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
                                  0, 0, 1, 1, s->_panel, (HMENU)SET_ID_FILTER,
                                  GetModuleHandleW(NULL), s);
     if (!s->_apply || !s->_save || !s->_cancel || !s->_filter) {

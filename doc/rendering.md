@@ -445,9 +445,11 @@ padding; on a page with headings every option label starts `SET_INDENT` logical 
 further in. "All settings" lists every key in the table sorted by name,
 including keys with no tab of their own, with a filter edit that keeps the keys whose name
 contains the given text. Control per kind: checkbox for bool, `CBS_DROPDOWNLIST` combobox
-for enum, `ES_NUMBER` edit for int, plain edit for float and colour, multiline edit for the
-menu layout and the view-order list, one owner-drawn chip per trigger of a binding key —
-clicking a chip removes that trigger. Booleans use a plain `BS_AUTOCHECKBOX`; the system
+for enum, single-line `ES_AUTOHSCROLL` edit for int, float and colour, multiline
+`ES_MULTILINE | ES_WANTRETURN | ES_AUTOVSCROLL` edit for the menu layout and the
+view-order list, one owner-drawn chip per trigger of a binding key —
+clicking a chip removes that trigger. Every control carries `WS_TABSTOP` and no edit
+filters or drops a typed character. Booleans use a plain `BS_AUTOCHECKBOX`; the system
 draws its face.
 A dropdown is created as tall as its list (`WM_MEASUREITEM` gives the item size, its width
 the widest option), so the dropped list holds every enum value. Controls are destroyed and recreated when the tab or
