@@ -99,7 +99,7 @@ void settings_paint(SettingsWindow* s, HDC dc)
         if (row->type != ROW_CONTROL) continue;
 
         const ConfigKey* key = &config_key_table(NULL)[row->key];
-        draw_text(dc, row->head, (RECT){ s->_pad, ty, row->cx, ty + row->h },
+        draw_text(dc, row->head, (RECT){ s->_pad + s->_indent, ty, row->cx, ty + row->h },
                   (s->_tab == ALL_TAB && s->_changed[row->key]) ? s->_italic_font : s->_label_font, ink);
 
         if (key->kind == CFG_COLOUR) {

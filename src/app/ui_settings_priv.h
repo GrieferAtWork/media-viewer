@@ -37,6 +37,7 @@ extern const SettingsTab g_tabs[SETTINGS_TAB_COUNT];
 #define SET_TALL_H     44     /* multiline rows: the menu layout, the view-order list */
 #define SET_HEAD_H     20
 #define SET_SUB_H      16
+#define SET_INDENT     14     /* options sit under their section heading */
 #define SET_FOOT_H     36
 #define SET_LABEL_W    240
 #define SET_SCROLL_W   14
@@ -112,7 +113,7 @@ struct SettingsWindow {
     bool  _busy;                            /* [1..1] layout is running: control text        */
                                           /* changes reach WM_COMMAND re-entrantly         */
     int   _content_h, _panel_top, _panel_h, _panel_w; /* device px                                     */
-    int   _pad, _tab_h, _foot_h;            /* device px                                     */
+    int   _pad, _tab_h, _foot_h, _indent;    /* device px                                     */
 
     HFONT  _head_font, _label_font, _small_font, _mono_font, _italic_font;  /* [1..1] */
     HBRUSH _bg_brush, _band_brush, _ink_brush;   /* [1..1]                                        */

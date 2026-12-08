@@ -240,6 +240,10 @@ static void settings_layout_inner(SettingsWindow* s)
     int panel_w   = settings_larger(1, w - s->_pad - scroll_w);
     s->_panel_w   = panel_w;
 
+    /* Options on a tab with sections sit under the bold headings. */
+    s->_indent    = (s->_tab == ALL_TAB) ? 0 : dpi_scale(SET_INDENT, dpi);
+    int text_w    = settings_larger(1, panel_w - s->_indent);
+
     /* The label column is as wide as the widest label on the page. */
     int label_w = 0;
     HDC meas = GetDC(s->_hwnd);
@@ -254,7 +258,7 @@ static void settings_layout_inner(SettingsWindow* s)
     }
     ReleaseDC(s->_hwnd, meas);
     label_w = settings_larger(dpi_scale(120, dpi),
-                              settings_smaller(label_w + dpi_scale(12, dpi), panel_w * 3 / 4));
+                              settings_smaller(label_w + dpi_scale(12, dpi), text_w * 3 / 4));
 
     int warn_lines = config_warnings_count(&s->_warnings);
     if (warn_lines > SET_MAX_WARN) warn_lines = SET_MAX_WARN;
@@ -265,6 +269,7 @@ static void settings_layout_inner(SettingsWindow* s)
 
     int icon    = dpi_scale(SET_ICON_W, dpi);
     int gap     = dpi_scale(8, dpi);
+    int indent  = s->_indent;
     int right   = s->_pad + panel_w;
     int ctrl_end = (s->_tab == ALL_TAB) ? right - 2 * icon - gap : right;
     int top     = s->_panel_top;
@@ -369,7 +374,7 @@ static void settings_layout_inner(SettingsWindow* s)
         row->h    = (key->kind == CFG_LAYOUT) ? dpi_scale(SET_TALL_H, dpi)
                                               : dpi_scale(SET_ROW_H, dpi);
 
-        int cx    = s->_pad + label_w + gap;
+        int cx    = s->_pad + indent + label_w + gap;
         int cw;
         switch (key->kind) {
             case CFG_BOOL:    cw = dpi_scale(SET_W_BOOL, dpi);   break;

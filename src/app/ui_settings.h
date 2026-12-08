@@ -103,6 +103,9 @@ bool        test_settings_tab_rect(const SettingsWindow* s, int index,
                                    int* x, int* y, int* w, int* h);
 bool        test_settings_label_rect(const SettingsWindow* s, const char* key,
                                      int* x, int* y, int* w, int* h);
+int         test_settings_heading_count(const SettingsWindow* s);
+bool        test_settings_heading_rect(const SettingsWindow* s, int index,
+                                       int* x, int* y, int* h);
 bool        test_settings_swatch_rect(const SettingsWindow* s, const char* key,
                                       int* x, int* y, int* w, int* h);
 bool        test_settings_status_rect(const SettingsWindow* s,

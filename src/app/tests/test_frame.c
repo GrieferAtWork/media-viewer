@@ -65,14 +65,13 @@ Frame* test_frame_capture(Window* win, Render* r)
    top of it. PrintWindow only has content once the window is on screen, so a
    window the harness never shows is shown just for the capture. */
 /* Paint everything the window and its controls have queued, so the capture sees
-   content rather than a client area whose WM_PAINT has not run yet. */
+   content rather than a client area whose WM_PAINT has not run yet. RDW_UPDATENOW
+   delivers WM_PAINT to the window and - with RDW_ALLCHILDREN - to every control
+   before the call returns. */
 static void force_paint(HWND hwnd)
 {
     if (!hwnd) return;
-    for (HWND child = GetWindow(hwnd, GW_CHILD); child; child = GetWindow(child, GW_HWNDNEXT))
-        force_paint(child);
-    InvalidateRect(hwnd, NULL, TRUE);
-    UpdateWindow(hwnd);
+    RedrawWindow(hwnd, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN);
 }
 
 Frame* test_window_capture(HWND hwnd)
@@ -121,6 +120,9 @@ Frame* test_window_capture(HWND hwnd)
 
     HBITMAP old = SelectObject(dc, bmp);
     bool ok = PrintWindow(hwnd, dc, PW_CLIENTONLY | PW_RENDERFULLCONTENT) != FALSE;
+    /* A freshly resized or freshly shown window renders its right-hand content
+       into the DIB only on the second pass. */
+    if (ok) ok = PrintWindow(hwnd, dc, PW_CLIENTONLY | PW_RENDERFULLCONTENT) != FALSE;
     SelectObject(dc, old);
 
     Frame* f = NULL;

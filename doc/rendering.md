@@ -436,7 +436,9 @@ labels, the colour swatches and the owner-drawn faces. `WM_ERASEBKGND` is answer
 with 1 and `WM_PAINT` fills the client area.
 
 Every page comes from the config key table: the tabs are its `tab` field, the headings its
-`section` and `sub` fields. "All settings" lists every key in the table sorted by name,
+`section` and `sub` fields. A heading is lettered in the bold heading font at the panel
+padding; on a page with headings every option label starts `SET_INDENT` logical pixels
+further in. "All settings" lists every key in the table sorted by name,
 including keys with no tab of their own, with a filter edit that keeps the keys whose name
 contains the given text. Control per kind: checkbox for bool, `CBS_DROPDOWNLIST` combobox
 for enum, `ES_NUMBER` edit for int, plain edit for float and colour, multiline edit for the

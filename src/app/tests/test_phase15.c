@@ -8,6 +8,7 @@
 #include "../input.h"
 #include "../render.h"
 #include "../ui_settings.h"
+#include "../ui_settings_priv.h"   /* SET_PAD / SET_INDENT: the layout the tests measure */
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
@@ -612,6 +613,91 @@ static void t15_18_clicking_a_tab_selects_it(Window* win)
     expect(test_settings_control(s, "zoom-step") != NULL, "the zoom page was not rebuilt");
 }
 
+/* -------------------------------------------------------------- T15.44 */
+
+/* Section headings are drawn bold at the panel padding and the options under
+   them are indented, so a heading cannot be read as another setting. */
+static void t15_44_headings_are_bold_and_options_indented(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "general");
+
+    HWND hwnd = settings_window_handle(s);
+    UINT dpi = GetDpiForWindow(hwnd);
+    int pad = dpi_scale(SET_PAD, dpi), indent = dpi_scale(SET_INDENT, dpi);
+
+    expect(test_settings_heading_count(s) > 0, "the general page has no section headings");
+
+    int hx, hy, hh;
+    expect(test_settings_heading_rect(s, 0, &hx, &hy, &hh), "the first heading has no rectangle");
+    expect(hx == pad, "the heading starts at %d, expected the padding %d", hx, pad);
+
+    /* The heading font is heavier than the same face and size without weight. */
+    LOGFONTW plain;
+    memset(&plain, 0, sizeof(plain));
+    plain.lfHeight = -MulDiv(config()->ui_font_size + 1, (int)dpi, 96);
+    wchar_t* face = wide_from_utf8(config()->ui_font_name);
+    if (face) {
+        lstrcpynW(plain.lfFaceName, face, (int)countof(plain.lfFaceName));
+        free(face);
+    }
+    HFONT plain_font = CreateFontIndirectW(&plain);
+    if (!plain_font) return;
+
+    static const wchar_t probe[] = L"Surface";
+    HDC dc = GetDC(hwnd);
+    SIZE bold = { 0, 0 }, normal = { 0, 0 };
+    if (dc) {
+        SelectObject(dc, s->_head_font);
+        GetTextExtentPoint32W(dc, probe, (int)wcslen(probe), &bold);
+        SelectObject(dc, plain_font);
+        GetTextExtentPoint32W(dc, probe, (int)wcslen(probe), &normal);
+        ReleaseDC(hwnd, dc);
+    }
+    DeleteObject(plain_font);
+    expect(bold.cx > normal.cx, "the heading font is not bold: %d px wide, a plain font of the "
+                                "same face and size is %d px", bold.cx, normal.cx);
+
+    /* A control row under the heading: its label is indented, the strip between
+       the padding and the indent stays empty. */
+    int lx = 0, ly = 0, lw = 0, lh = 0;
+    bool option_found = false;
+    for (int i = 0; i < config_key_count(); ++i) {
+        if (!test_settings_label_rect(s, config_key_table(NULL)[i].name, &lx, &ly, &lw, &lh))
+            continue;
+        if (ly >= hy + hh) { option_found = true; break; }
+    }
+    expect(option_found, "no option is listed under the first heading");
+    if (!option_found) return;
+    expect(lx == pad + indent, "the option label starts at %d, expected the padding plus the "
+                               "indent %d", lx, pad + indent);
+
+    Frame* f = test_window_capture(hwnd);
+    if (!f) return;
+
+    int bg_r = config()->display_bg[0], bg_g = config()->display_bg[1], bg_b = config()->display_bg[2];
+    bool heading_ink = false, gap_ink = false;
+    for (int y = hy; y < hy + hh; ++y) {
+        for (int x = hx; x < hx + indent; ++x) {
+            int r, g, b;
+            if (!test_frame_px(f, x, y, &r, &g, &b, NULL)) continue;
+            if (abs(r - bg_r) > 8 || abs(g - bg_g) > 8 || abs(b - bg_b) > 8) heading_ink = true;
+        }
+    }
+    for (int y = ly; y < ly + lh; ++y) {
+        for (int x = pad; x < pad + indent; ++x) {
+            int r, g, b;
+            if (!test_frame_px(f, x, y, &r, &g, &b, NULL)) continue;
+            if (abs(r - bg_r) > 8 || abs(g - bg_g) > 8 || abs(b - bg_b) > 8) gap_ink = true;
+        }
+    }
+    expect(heading_ink, "the heading text is not painted at its padding edge");
+    expect(!gap_ink, "an option is painted in the indented strip at its left");
+    test_frame_free(f);
+}
+
 const Test phase15_settings_tests[] = {
     INTEGRATION_TEST("T15.1", "the All settings page holds a control for every config key",    t15_1_every_key_has_a_control),
     INTEGRATION_TEST("T15.2", "every key has its home tab, keys without one only All settings",  t15_2_tabs_hold_their_own_keys),
@@ -631,5 +717,6 @@ const Test phase15_settings_tests[] = {
     INTEGRATION_TEST("T15.16", "colour swatches are visible against a dark panel",              t15_16_swatch_visible_against_dark_panel),
     INTEGRATION_TEST("T15.17", "the footer shows the status line and the button faces",         t15_17_footer_status_and_buttons),
     INTEGRATION_TEST("T15.18", "clicking a tab in the strip selects it and rebuilds the page",   t15_18_clicking_a_tab_selects_it),
+    INTEGRATION_TEST("T15.44", "section headings are bold and their options indented",           t15_44_headings_are_bold_and_options_indented),
     TEST_TABLE_END
 };

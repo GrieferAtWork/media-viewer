@@ -95,12 +95,13 @@ void settings_set_control_text(HWND h, const char* utf8)
 
 /* ---------------------------------------------------------------- fonts and brushes */
 
-static HFONT make_font(UINT dpi, int logical_size, const char* name, bool italic)
+static HFONT make_font(UINT dpi, int logical_size, const char* name, bool italic, bool bold)
 {
     LOGFONTW lf;
     memset(&lf, 0, sizeof(lf));
     lf.lfHeight = -MulDiv(logical_size, (int)dpi, 96);
     lf.lfItalic = italic ? 1 : 0;
+    lf.lfWeight = bold ? FW_BOLD : FW_NORMAL;
 
     wchar_t* wide = wide_from_utf8(name ? name : "Segoe UI");
     if (!wide) return NULL;
@@ -122,11 +123,11 @@ void settings_make_fonts(SettingsWindow* s)
 
     int mono = c->font_size < 8 ? 8 : c->font_size;
 
-    s->_head_font   = make_font(dpi, c->ui_font_size + 1, c->ui_font_name, false);
-    s->_label_font  = make_font(dpi, c->ui_font_size,     c->ui_font_name, false);
-    s->_small_font  = make_font(dpi, c->ui_font_size - 2, c->ui_font_name, false);
-    s->_mono_font   = make_font(dpi, mono,               c->font_name,    false);
-    s->_italic_font = make_font(dpi, c->ui_font_size,    c->ui_font_name, true);
+    s->_head_font   = make_font(dpi, c->ui_font_size + 1, c->ui_font_name, false, true);
+    s->_label_font  = make_font(dpi, c->ui_font_size,     c->ui_font_name, false, false);
+    s->_small_font  = make_font(dpi, c->ui_font_size - 2, c->ui_font_name, false, false);
+    s->_mono_font   = make_font(dpi, mono,               c->font_name,    false, false);
+    s->_italic_font = make_font(dpi, c->ui_font_size,    c->ui_font_name, true,  false);
     s->_strip_w     = 0;   /* the tab labels re-measure with the new font */
 
     /* The old handles are gone: every control has to be given the new one. */
@@ -1028,6 +1029,34 @@ static int key_index_of(const char* key)
     return -1;
 }
 
+int test_settings_heading_count(const SettingsWindow* s)
+{
+    app_assert(s != NULL);
+    int n = 0;
+    for (int r = 0; r < s->_row_count; ++r)
+        if (s->_rows[r].type == ROW_SECTION) ++n;
+    return n;
+}
+
+bool test_settings_heading_rect(const SettingsWindow* s, int index,
+                                int* x, int* y, int* h)
+{
+    app_assert(s != NULL);
+    if (!x || !y || !h) return false;
+
+    int seen = 0;
+    for (int r = 0; r < s->_row_count; ++r) {
+        const SettingsRow* row = &s->_rows[r];
+        if (row->type != ROW_SECTION) continue;
+        if (seen++ != index) continue;
+        *x = s->_pad;
+        *y = row->cy;
+        *h = row->h;
+        return true;
+    }
+    return false;
+}
+
 bool test_settings_label_rect(const SettingsWindow* s, const char* key,
                               int* x, int* y, int* w, int* h)
 {
@@ -1038,9 +1067,9 @@ bool test_settings_label_rect(const SettingsWindow* s, const char* key,
     for (int r = 0; r < s->_row_count; ++r) {
         const SettingsRow* row = &s->_rows[r];
         if (row->type != ROW_CONTROL || row->key != ki) continue;
-        *x = s->_pad;
+        *x = s->_pad + s->_indent;
         *y = row->cy;
-        *w = row->cx - s->_pad;
+        *w = row->cx - (s->_pad + s->_indent);
         *h = row->h;
         return true;
     }

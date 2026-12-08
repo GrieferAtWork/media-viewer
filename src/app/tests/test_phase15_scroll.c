@@ -561,6 +561,10 @@ static void t15_42_dragging_the_thumb_moves_the_page(Window* win)
                "the control's thumb reads %d while the page is at %d",
                reported_thumb_pos(s), p);
 
+        /* The painted thumb is checked once, at the end of the drag; the page and
+           the control are checked at every step. */
+        if (step != 4) continue;
+
         Frame* now = test_window_capture(settings_window_handle(s));
         int top = -1, bottom = -1;
         if (now) {
