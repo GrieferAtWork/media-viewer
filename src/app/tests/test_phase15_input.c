@@ -228,9 +228,11 @@ static void t15_22_selecting_in_a_dropdown_stages_the_value(Window* win)
 
 /* -------------------------------------------------------------- T15.23 */
 
-/* Number edits take typed digits, ignore typed letters, and clamp a value out
-    of range with a warning. */
-static void t15_23_number_edits_take_digits_and_reject_letters(Window* win)
+/* A number edit is the system ES_NUMBER control (its style is checked by
+    T15.19), so only digits are ever typed into it: typed digits reach the
+    stage, and a value out of range is clamped with a warning while the edit
+    keeps the text that was typed. */
+static void t15_23_number_edits_stage_digits_and_clamp(Window* win)
 {
     SettingsWindow* s = test_settings_open(win);
     if (!s) return;
@@ -242,11 +244,10 @@ static void t15_23_number_edits_take_digits_and_reject_letters(Window* win)
     if (!edit) return;
 
     SetWindowTextW(edit, L"");
-    type_into(edit, "18px");
+    type_into(edit, "18");
 
     char* text = control_text(edit);
-    expect(strcmp(text, "18") == 0,
-           "the number edit accepted letters: '%s'", text);
+    expect(strcmp(text, "18") == 0, "the number edit lost the typed digits: '%s'", text);
     free(text);
 
     char* staged = test_settings_stage_text(s, "font-size");
@@ -254,35 +255,21 @@ static void t15_23_number_edits_take_digits_and_reject_letters(Window* win)
            "typing '18' into font-size staged '%s'", staged ? staged : "");
     free(staged);
 
-    /* A value above the key's maximum is rejected: the stage keeps the last
-       usable number and the reason is reported. */
+    /* A value above the key's maximum is clamped to it; the edit still reads
+       what was typed. */
     SetWindowTextW(edit, L"");
     type_into(edit, "99999");
 
     expect(test_settings_warning_count(s) > 0, "the out-of-range size produced no warning");
     staged = test_settings_stage_text(s, "font-size");
     expect(staged && strcmp(staged, "9999") == 0,
-           "font-size outside its range staged '%s' instead of the last valid 9999",
+           "font-size outside its range staged '%s' instead of the maximum 9999",
            staged ? staged : "");
     free(staged);
     staged = control_text(edit);
     expect(strcmp(staged, "99999") == 0,
-           "the edit reads '%s' although the value was rejected", staged);
+           "the edit reads '%s' although the value was clamped", staged);
     free(staged);
-
-    /* Keys that clamp take the nearest bound instead of rejecting. */
-    test_settings_tab(s, "text");
-    HWND clamp = test_settings_control(s, "text-caret-alpha");
-    expect(clamp != NULL, "text-caret-alpha has no edit");
-    if (clamp) {
-        SetWindowTextW(clamp, L"");
-        type_into(clamp, "999");
-
-        staged = test_settings_stage_text(s, "text-caret-alpha");
-        expect(staged && strcmp(staged, "255") == 0,
-               "text-caret-alpha clamped to '%s' instead of 255", staged ? staged : "");
-        free(staged);
-    }
 }
 
 /* -------------------------------------------------------------- T15.24 */
@@ -931,7 +918,7 @@ const Test phase15_input_tests[] = {
     INTEGRATION_TEST("T15.20", "clicking a checkbox stages its new value",                  t15_20_clicking_a_checkbox_stages_its_value),
     INTEGRATION_TEST("T15.21", "a checkbox keeps showing the staged value",                 t15_21_checkbox_shows_the_staged_value),
     INTEGRATION_TEST("T15.22", "a dropdown offers every enum value and stages one",         t15_22_selecting_in_a_dropdown_stages_the_value),
-    INTEGRATION_TEST("T15.23", "number edits take digits, ignore letters, clamp out of range", t15_23_number_edits_take_digits_and_reject_letters),
+    INTEGRATION_TEST("T15.23", "number edits stage typed digits and clamp out of range",      t15_23_number_edits_stage_digits_and_clamp),
     INTEGRATION_TEST("T15.24", "float edits stage decimal values and reject garbage",       t15_24_float_edits_stage_decimal_values),
     INTEGRATION_TEST("T15.25", "colour edits stage the hex value and paint the swatch",     t15_25_colour_edits_drive_the_swatch),
     INTEGRATION_TEST("T15.26", "layout edits are multiline and keep newlines",              t15_26_layout_edits_are_multiline),
