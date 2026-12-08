@@ -774,12 +774,13 @@ static void t10_20_two_orders_are_independent(Window* win)
 /* --------------------------------------------------------------- T10.21 */
 
 /* "Show in Explorer" un-minimizes the view it came from. The probe is a plain
-   top-level window: the restore path only reads and changes its show state. */
+   top-level window parked off the desktop: the restore path only reads and
+   changes its show state, and nothing of it lands on screen. */
 static void t10_21_restore_minimized_window(void)
 {
     HWND probe = CreateWindowExW(0, L"BUTTON", L"restore-probe",
-                                 WS_OVERLAPPEDWINDOW | WS_VISIBLE,
-                                 0, 0, 64, 64, NULL, NULL, NULL, NULL);
+                                 WS_OVERLAPPEDWINDOW,
+                                 -4000, -4000, 64, 64, NULL, NULL, NULL, NULL);
     char* why = win_error_text(GetLastError());
     expect(probe != NULL, "the probe window could not be created (error %s)", why);
     free(why);
