@@ -112,6 +112,8 @@ struct SettingsWindow {
     int   _scroll_pos;                      /* device px                                     */
     bool  _busy;                            /* [1..1] layout is running: control text        */
                                           /* changes reach WM_COMMAND re-entrantly         */
+    bool  _echo;                           /* [0..1] a control is being written with staged */
+                                          /* text: its EN_CHANGE is not a user attempt      */
     int   _content_h, _panel_top, _panel_h, _panel_w; /* device px                                     */
     int   _pad, _tab_h, _foot_h, _indent;    /* device px                                     */
 
@@ -128,7 +130,7 @@ int  settings_larger(int a, int b);
 int  settings_tab_index(const char* id);
 bool settings_contains_ci(const char* haystack, const char* needle);
 char* settings_window_text_utf8(HWND h);
-void settings_set_control_text(HWND h, const char* utf8);
+void settings_set_control_text(SettingsWindow* s, HWND h, const char* utf8);
 
 void settings_make_fonts(SettingsWindow* s);
 void settings_make_brushes(SettingsWindow* s);

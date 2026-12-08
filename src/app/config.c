@@ -45,7 +45,7 @@ const Config* config(void) { return &g_config; }
 static void config_reset_locked(void);   /* caller holds the config lock */
 
 /* The config's own warnings, one string per rejected value. */
-static void add_warning(const char* fmt, ...)
+static void add_warning(const char* key, const char* fmt, ...)
 {
     va_list ap;
     va_start(ap, fmt);
@@ -53,14 +53,20 @@ static void add_warning(const char* fmt, ...)
     va_end(ap);
     if (!msg) return;
 
+    char* tagged = key ? heap_strdup(key) : NULL;
+
     if (g_warnings.count == g_warnings.cap) {
         int cap = g_warnings.cap ? g_warnings.cap * 2 : 16;
-        char** grown = (char**)realloc(g_warnings.items, (size_t)cap * sizeof(char*));
-        if (!grown) { free(msg); return; }
-        g_warnings.items = grown;
+        char** items = (char**)realloc(g_warnings.items, (size_t)cap * sizeof(char*));
+        if (!items) { free(msg); free(tagged); return; }
+        g_warnings.items = items;
+        char** keys = (char**)realloc(g_warnings.keys, (size_t)cap * sizeof(char*));
+        if (!keys) { free(msg); free(tagged); return; }
+        g_warnings.keys = keys;
         g_warnings.cap = cap;
     }
-    g_warnings.items[g_warnings.count++] = msg;
+    g_warnings.items[g_warnings.count] = msg;
+    g_warnings.keys[g_warnings.count++] = tagged;
 }
 
 static void clear_warnings_locked(void)   /* caller holds the config lock */
@@ -218,13 +224,13 @@ bool config_load_file(const char* path)   // [lock]
 
                     const ConfigKey* k = config_find_key(key);
                     if (!k) {
-                        add_warning("line %d: unknown key '%s' (ignored)", line, key);
+                        add_warning(key, "line %d: unknown key '%s' (ignored)", line, key);
                     } else {
                         ConfigWarnings scratch;
-                        scratch.items = NULL; scratch.count = 0; scratch.cap = 0;
+                        scratch.items = NULL; scratch.keys = NULL; scratch.count = 0; scratch.cap = 0;
                         config_value_set(&g_config, k, value, &scratch, NULL, false);
                         for (int w = 0; w < scratch.count; ++w)
-                            add_warning("line %d: %s", line, config_warnings_at(&scratch, w));
+                            add_warning(scratch.keys[w], "line %d: %s", line, config_warnings_at(&scratch, w));
                         config_warnings_free(&scratch);
 
                         /* The writer only emits a placement key when a real
@@ -233,7 +239,7 @@ bool config_load_file(const char* path)   // [lock]
                         if (config_is_placement_key(k)) g_config.window_placement_known = true;
                     }
                 } else {
-                    add_warning("line %d: '%s' is not a key=value pair (ignored)", line, raw);
+                    add_warning(NULL, "line %d: '%s' is not a key=value pair (ignored)", line, raw);
                 }
             }
             free(raw);
@@ -288,7 +294,7 @@ static bool config_set_locked(const char* key_name, const char* value)
 {
     const ConfigKey* k = config_find_key(key_name);
     if (!k) {
-        add_warning("unknown key '%s' (ignored)", key_name ? key_name : "");
+        add_warning(key_name, "unknown key '%s' (ignored)", key_name ? key_name : "");
         return false;
     }
     bool moved = false;
@@ -450,10 +456,7 @@ bool config_apply(const Config* stage)   // [lock]
 /* Teardown: nothing uses the model afterwards, so no lock is taken. */
 void config_shutdown(void)
 {
-    config_warnings_clear(&g_warnings);
-    free(g_warnings.items);
-    g_warnings.items = NULL;
-    g_warnings.cap = 0;
+    config_warnings_free(&g_warnings);
 
     free(g_path);
     g_path = NULL;

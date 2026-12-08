@@ -41,8 +41,11 @@ key = value          # or ; comment; blank lines ignored
 - A line starting with `#` or `;` is a comment. Inside a value, `#` or `;` after
   whitespace starts a comment; glued to the value it is part of it (colours start
   with `#`, `;` separates `view-order-pattern` items).
-- An invalid value keeps the previous one and warns. Warnings are heap strings,
-  readable only by self-tests (`test_config_warning_count()`, `test_config_warning(i)`).
+- An invalid value keeps the previous one and warns. Warnings are heap strings, each
+  tagged with the key it is about (NULL for a line the parser cannot attribute to a
+  key), and readable only by self-tests (`test_config_warning_count()`,
+  `test_config_warning(i)`). `config_warnings_drop(&warnings, key)` removes the ones
+  about a key.
 
 | Kind | Accepted | Written as |
 |---|---|---|

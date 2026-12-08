@@ -910,6 +910,49 @@ static void t15_46_revert_and_reset_show_their_state(Window* win)
     expect_glyph_faces(s, revert, reset, lit_r, lit_g, lit_b, "usable");
 }
 
+/* -------------------------------------------------------------- T15.47 */
+
+/* A key's warnings are replaced by each attempt at its value: fixing a rejected
+   value clears the warning it produced. */
+static void t15_47_a_fixed_value_clears_its_warning(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "colors");
+
+    HWND edit = test_settings_control(s, "text-selection-color");
+    expect(edit != NULL, "text-selection-color has no edit");
+    if (!edit) return;
+
+    HWND dialog = settings_window_handle(s);
+    int id = SET_ID_CONTROL + (int)(config_find_key("text-selection-color") -
+                                    config_key_table(NULL));
+
+    SetWindowTextW(edit, L"#12z456");
+    SendMessageW(dialog, WM_COMMAND, MAKELONG(id, EN_CHANGE), (LPARAM)edit);
+    expect(test_settings_warning_count(s) == 1,
+           "the malformed colour produced %d warnings, expected 1",
+           test_settings_warning_count(s));
+
+    SetWindowTextW(edit, L"#00ff0g");
+    SendMessageW(dialog, WM_COMMAND, MAKELONG(id, EN_CHANGE), (LPARAM)edit);
+    expect(test_settings_warning_count(s) == 1,
+           "a second malformed colour produced %d warnings, expected 1",
+           test_settings_warning_count(s));
+
+    SetWindowTextW(edit, L"#123456");
+    SendMessageW(dialog, WM_COMMAND, MAKELONG(id, EN_CHANGE), (LPARAM)edit);
+    expect(test_settings_warning_count(s) == 0,
+           "the fixed colour left %d warning(s) behind", test_settings_warning_count(s));
+
+    int r, g, b;
+    expect(test_settings_swatch(s, "text-selection-color", &r, &g, &b),
+           "no swatch for text-selection-color");
+    expect(r == 0x12 && g == 0x34 && b == 0x56,
+           "the swatch reads %d,%d,%d after the fix", r, g, b);
+}
+
 const Test phase15_input_tests[] = {
     INTEGRATION_TEST("T15.19", "every key gets the widget its kind calls for",              t15_19_each_kind_uses_its_widget),
     INTEGRATION_TEST("T15.20", "clicking a checkbox stages its new value",                  t15_20_clicking_a_checkbox_stages_its_value),
@@ -928,5 +971,6 @@ const Test phase15_input_tests[] = {
     INTEGRATION_TEST("T15.38", "controls keep the dialog's fonts after Apply",               t15_38_controls_keep_their_font_after_apply),
     INTEGRATION_TEST("T15.41", "a checkbox box is centred and filled without a click",       t15_41_checkbox_box_is_centred_and_filled),
     INTEGRATION_TEST("T15.46", "revert and reset glyphs show whether they can be used",      t15_46_revert_and_reset_show_their_state),
+    INTEGRATION_TEST("T15.47", "a fixed value clears the warning it produced",               t15_47_a_fixed_value_clears_its_warning),
     TEST_TABLE_END
 };

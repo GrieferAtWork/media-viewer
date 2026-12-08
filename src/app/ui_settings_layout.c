@@ -170,7 +170,7 @@ static HWND create_control(SettingsWindow* s, const ConfigKey* key, const Settin
                              row->px, row->py, row->pw, row->ph, s->_hwnd, id,
                              GetModuleHandleW(NULL), s);
     if (h) {
-        settings_set_control_text(h, text);
+        settings_set_control_text(s, h, text);
         SendMessageW(h, WM_SETFONT, (WPARAM)s->_mono_font, TRUE);
     }
     return h;

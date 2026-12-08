@@ -87,10 +87,16 @@ static char* window_text_utf8(HWND h)
     return utf8;
 }
 
-void settings_set_control_text(HWND h, const char* utf8)
+void settings_set_control_text(SettingsWindow* s, HWND h, const char* utf8)
 {
     wchar_t* wide = wide_from_utf8(utf8 ? utf8 : "");
-    if (wide) { SetWindowTextW(h, wide); free(wide); }
+    if (!wide) return;
+
+    /* The control answers with EN_CHANGE while its text is being written. */
+    s->_echo = true;
+    SetWindowTextW(h, wide);
+    s->_echo = false;
+    free(wide);
 }
 
 /* ---------------------------------------------------------------- fonts and brushes */
@@ -180,6 +186,9 @@ bool settings_accept(SettingsWindow* s, const ConfigKey* key, const char* text)
     app_assert(s != NULL);
     app_assert(key != NULL);
 
+    /* A real attempt replaces the warnings recorded about its key. */
+    if (!s->_echo) config_warnings_drop(&s->_warnings, key->name);
+
     bool ok = config_stage_set(&s->_stage, key->name, text ? text : "", &s->_warnings);
     settings_update_changed(s);
     return ok;
@@ -203,7 +212,7 @@ void settings_refresh_control(SettingsWindow* s, int key_index)
             if (_stricmp(key->enums[i], text) == 0) { sel = i; break; }
         SendMessageW(h, CB_SETCURSEL, sel, 0);
     } else {
-        settings_set_control_text(h, text);
+        settings_set_control_text(s, h, text);
     }
     free(text);
 }

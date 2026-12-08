@@ -207,18 +207,21 @@ typedef struct ConfigKey {
     const char*  sub;          /* sub-heading under the section */
 } ConfigKey;
 
-/* Rejected values, one readable message each. The config keeps one of these;
+/* Rejected values, one readable message each, each tagged with the key it is
+   about (NULL when it is not about one key). The config keeps one of these;
    the settings dialog keeps its own. */
 typedef struct ConfigWarnings {
     char** items;      // [1..1] [owned] [0..count] [owned]
+    char** keys;       // [0..count] [owned] the key each warning is about, NULL for none
     int    count;
     int    cap;
 } ConfigWarnings;
 
 void        config_warnings_clear(ConfigWarnings* w);
-void        config_warnings_free(ConfigWarnings* w);   /* clear + release the array */
+void        config_warnings_free(ConfigWarnings* w);   /* clear + release the arrays */
 int         config_warnings_count(const ConfigWarnings* w);
 const char* config_warnings_at(const ConfigWarnings* w, int index);
+void        config_warnings_drop(ConfigWarnings* w, const char* key);  /* the warnings about `key` */
 
 /* The static key table and a lookup by name (case-insensitive). Neither takes
    the lock: the table never changes. */

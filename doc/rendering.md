@@ -461,7 +461,8 @@ height as its page and the scroll offset as its position, so the thumb is as tal
 as the visible page.
 
 Edits go to the staged copy. A rejected value is not stored and shows as a warning line
-(3 at most) under the tab strip. Apply commits the stage and repaints the main window with
+(3 at most) under the tab strip; a key keeps only the warnings of its latest attempt, so
+a value that is accepted clears the ones its key had. Apply commits the stage and repaints the main window with
 `ui_invalidate(window_render(owner))`, Save commits and writes the .ini, Cancel restores
 the snapshot taken when the dialog opened. Revert (↺) returns one key to the value it had
 when the dialog opened, reset (⊗) to its default; both are drawn per row on the "All
