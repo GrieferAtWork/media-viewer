@@ -120,7 +120,6 @@ the issue starts.
 
 ```
   FAIL  T11.35   the decode never armed the overlay
-  FAIL  T11.35   budget exceeded: 2170 ms > 1000 ms
 ```
 
 The test waits for the "Loading..." overlay of an 8000x2000 `huge.ppm` decode.
@@ -128,59 +127,3 @@ The overlay arms once the decode is still in flight past `LOADER_OVERLAY_MS` (10
 ms); the decode is only checked for that at the decode loop's cancel callbacks,
 so a release build that walks the pixels fast enough can reach the end of the
 file before the first check after the 10 ms mark, and the wait times out.
-
-### T7.74
-
-```
-  FAIL  T7.74    budget exceeded: 1322 ms > 1000 ms
-```
-
-Two About windows opened and closed in sequence: the wall-clock of the GDI window
-creation and the message pumping around it. Alone, or in phase 7, it runs in ~100
-ms; in a full suite run the surrounding UI tests and the machine's load push it
-past the 1 s budget. T7.11 and T7.77 have tripped the same way.
-
-### T7.47
-
-```
-  FAIL  T7.47    budget exceeded: 1009 ms > 1000 ms
-```
-
-Menu entries are opened and read for several media kinds in one pass; the menu
-windows and their font setup take the time. Barely over the budget in a full suite
-run, comfortably under it in a phase-7-only run.
-
-### T13.19
-
-```
-  FAIL  T13.19   budget exceeded: 2488 ms > 1000 ms
-```
-
-The test waits for a decoding video's first frame after the picture it replaced.
-The FFmpeg decode and the loader-thread handoff are both inside the budget; a cold
-decode of the fixture in a full run takes longer than the 1 s allowance.
-
-### T15.42
-
-```
-  FAIL  T15.42   budget exceeded: 1331 ms > 1000 ms
-```
-
-The drag test reads the scroll bar's range and thumb geometry at every step. Under a
-full suite run the surrounding UI tests and the machine's load push it past the 1 s
-budget; a phase-15-only run finishes in well under half a second.
-
-### T15.32, T15.33, T15.36, T15.38, T15.43, T15.45
-
-```
-  FAIL  T15.32   budget exceeded: 1026 ms > 1000 ms
-  FAIL  T15.33   budget exceeded: 3103 ms > 1000 ms
-  FAIL  T15.36   budget exceeded: 1128 ms > 1000 ms
-  FAIL  T15.38   budget exceeded: 1088 ms > 1000 ms
-  FAIL  T15.43   budget exceeded: 1035 ms > 1000 ms
-  FAIL  T15.45   budget exceeded: 1222 ms > 1000 ms
-```
-
-Each of these opens the settings dialog, rebuilds the page and captures the window.
-A full suite run carries the load of the preceding phases, so the same tests pass in
-well under the budget when phase 15 runs on its own (T15.32 162 ms, T15.33 399 ms).

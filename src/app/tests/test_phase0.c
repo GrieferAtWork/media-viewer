@@ -436,6 +436,13 @@ static void t0_6_time_budget(void)
            "the budget check trips at exactly the budget (%d ms)", TEST_BUDGET_MS);
     expect(!test_budget_would_trip(0), "the budget check trips on a 0 ms test");
 
+    expect(!test_budget_is_last_attempt(1),
+           "attempt 1 is treated as the last one");
+    expect(!test_budget_is_last_attempt(TEST_BUDGET_ATTEMPTS - 1),
+           "attempt %d is treated as the last one", TEST_BUDGET_ATTEMPTS - 1);
+    expect(test_budget_is_last_attempt(TEST_BUDGET_ATTEMPTS),
+           "attempt %d is not treated as the last one", TEST_BUDGET_ATTEMPTS);
+
     expect(!test_budget_tripped(),
            "the budget fired although this test took %lld ms", test_elapsed_ms());
     expect(test_elapsed_ms() < TEST_BUDGET_MS / 2,

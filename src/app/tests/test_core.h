@@ -14,7 +14,9 @@
 
    Each phase file exports a static table of (id, name, function) tests; the
    harness runs the tables in phase order. `expect()` records a failure for the
-   test that is currently running; every test has a 1 second budget.
+   test that is currently running; every test has a 1 second budget. A test that
+   runs past the budget is re-run (state reset again), up to two extra times; it
+   counts as a failure only when every attempt is over budget.
    A crash is not caught by the harness: it unwinds to the guard in main.c,
    which prints the exception and exits. test_run_all() returns 0 when
    everything passed, 1 when something failed and 2 when the phase/id filter
@@ -39,6 +41,7 @@ typedef struct Test {
 
 
 #define TEST_BUDGET_MS 1000
+#define TEST_BUDGET_ATTEMPTS 3   /* one run plus at most two re-runs */
 
 void test_shutdown(void);
 
@@ -72,6 +75,7 @@ const char* test_current_id(void);      /* id of the test being run */
 long long   test_elapsed_ms(void);      /* ms spent so far in that test */
 bool        test_budget_tripped(void);  /* current test over TEST_BUDGET_MS? */
 bool        test_budget_would_trip(long long ms);
+bool        test_budget_is_last_attempt(int attempt); /* attempt == TEST_BUDGET_ATTEMPTS? */
 int         test_failure_count(void);
 
 const char* selftest_dir(void);

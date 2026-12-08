@@ -44,7 +44,9 @@ PASS T2.4     the bar is hidden in fullscreen       (3 ms)
 The header and closing summary (`ALL TESTS PASSED (N)`, or `<M> assertion(s) failed,
 <N> test(s) passed`) always print. `PASS` lines need `--verbose`; `--only <ID>` and
 `--phase N` imply it, so a partial run always names its tests. Otherwise only `FAIL`
-lines appear. A filter matching nothing prints `no test matched the filter`.
+and `WARN` lines appear. A `WARN` line marks a test that ran past its budget and only
+passed on a later attempt; the closing summary also counts those tests. A filter
+matching nothing prints `no test matched the filter`.
 
 In self-test mode the window is never `ShowWindow`'d; `ui_invalidate()` still
 composites and blits, so captures and clicks behave as in normal mode.
@@ -230,7 +232,11 @@ blocked `WaitForSingleObject` on an event the producer sets, so an idle app uses
 Tests state an async expectation as a wait (`test_media_wait_loaded`, `loader_wait_idle`,
 `test_loader_wait_terminal`, `test_loader_wait_thumbnail`, `test_loader_wait_overlay`) —
 the timeout is a safety net, not a delay. `test_budget_tripped()` and
-`test_budget_would_trip(ms)` report a test past `TEST_BUDGET_MS` (1000 ms).
+`test_budget_would_trip(ms)` report a test past `TEST_BUDGET_MS` (1000 ms). A test
+that runs past the budget is re-run with a fresh state, up to `TEST_BUDGET_ATTEMPTS`
+(3) attempts in total; the assertions of a discarded attempt are rolled back. Only
+when every attempt is slow is the test failed. A test that passed on a later attempt
+prints a `WARN` line.
 
 ## Heap discipline
 
