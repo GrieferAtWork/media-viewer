@@ -41,7 +41,8 @@ extern const SettingsTab g_tabs[SETTINGS_TAB_COUNT];
 #define SET_FOOT_H     36
 #define SET_LABEL_W    240
 #define SET_SCROLL_W   14
-#define SET_WARN_H     14
+#define SET_WARN_H     14     /* one warning line in the status band            */
+#define SET_WARN_GAP   6      /* between the warning lines and the status text  */
 #define SET_MAX_WARN   3
 #define SET_ICON_W     22     /* the revert / reset-to-default buttons */
 #define SET_BOX_W      14     /* the square of a checkbox */

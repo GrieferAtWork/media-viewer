@@ -110,6 +110,8 @@ bool        test_settings_swatch_rect(const SettingsWindow* s, const char* key,
                                       int* x, int* y, int* w, int* h);
 bool        test_settings_status_rect(const SettingsWindow* s,
                                       int* x, int* y, int* w, int* h);
+bool        test_settings_warning_rect(const SettingsWindow* s, int index,
+                                       int* x, int* y, int* w, int* h);
 
 /* The colour swatch next to a colour control, RGBA. */
 bool        test_settings_swatch(const SettingsWindow* s, const char* key,

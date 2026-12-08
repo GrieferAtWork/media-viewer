@@ -1129,9 +1129,31 @@ bool test_settings_status_rect(const SettingsWindow* s, int* x, int* y, int* w, 
     if (!GetClientRect(s->_hwnd, &client)) return false;
     UINT dpi = GetDpiForWindow(s->_hwnd);
     *x = s->_pad;
-    *y = (client.bottom - client.top) - s->_foot_h + dpi_scale(6, dpi);
+    *y = (client.bottom - client.top) - dpi_scale(SET_FOOT_H, dpi) + dpi_scale(6, dpi);
     *w = (client.right - client.left) - 4 * dpi_scale(SET_BTN_W, dpi) - s->_pad;
     *h = dpi_scale(SET_WARN_H, dpi);
+    return true;
+}
+
+/* One warning line of the status band. */
+bool test_settings_warning_rect(const SettingsWindow* s, int index,
+                                int* x, int* y, int* w, int* hh)
+{
+    app_assert(s != NULL);
+    if (!x || !y || !w || !hh) return false;
+
+    int lines = config_warnings_count(&s->_warnings);
+    if (lines > SET_MAX_WARN) lines = SET_MAX_WARN;
+    if (index < 0 || index >= lines) return false;
+
+    RECT client;
+    if (!GetClientRect(s->_hwnd, &client)) return false;
+    UINT dpi = GetDpiForWindow(s->_hwnd);
+
+    *x = s->_pad;
+    *y = (client.bottom - client.top) - s->_foot_h + index * dpi_scale(SET_WARN_H, dpi);
+    *w = (client.right - client.left) - s->_pad;
+    *hh = dpi_scale(SET_WARN_H, dpi);
     return true;
 }
 

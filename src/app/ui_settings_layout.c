@@ -262,9 +262,10 @@ static void settings_layout_inner(SettingsWindow* s)
 
     int warn_lines = config_warnings_count(&s->_warnings);
     if (warn_lines > SET_MAX_WARN) warn_lines = SET_MAX_WARN;
-    int warn_h = warn_lines ? warn_lines * dpi_scale(SET_WARN_H, dpi) + dpi_scale(6, dpi) : 0;
+    int warn_h = warn_lines ? warn_lines * dpi_scale(SET_WARN_H, dpi) + dpi_scale(SET_WARN_GAP, dpi) : 0;
 
-    s->_panel_top = s->_tab_h + warn_h + s->_pad;
+    s->_foot_h    = dpi_scale(SET_FOOT_H, dpi) + warn_h;
+    s->_panel_top = s->_tab_h + s->_pad;
     s->_panel_h   = settings_larger(1, h - s->_panel_top - s->_foot_h - s->_pad);
 
     int icon    = dpi_scale(SET_ICON_W, dpi);
@@ -550,7 +551,7 @@ static void settings_layout_inner(SettingsWindow* s)
 
     int btn_w = dpi_scale(SET_BTN_W, dpi);
     int btn_h = dpi_scale(24, dpi);
-    int btn_y = h - s->_foot_h + dpi_scale(6, dpi);
+    int btn_y = h - dpi_scale(SET_FOOT_H, dpi) + dpi_scale(6, dpi);
     int right_x = w - s->_pad;
     MoveWindow(s->_cancel, right_x - btn_w, btn_y, btn_w, btn_h, TRUE);
     MoveWindow(s->_save,   right_x - 2 * btn_w - gap, btn_y, btn_w, btn_h, TRUE);

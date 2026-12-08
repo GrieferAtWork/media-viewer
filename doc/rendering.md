@@ -426,8 +426,9 @@ a `SettingsWindow*` per window, `NULL` while closed; the owner's `WM_CLOSE` and
 
 It is a top-level owned window of its own class, driven by the same message loop as the
 main window (`WM_DESTROY` posts no quit), and laid out in logical (96 dpi) pixels scaled
-by `dpi_scale`: a tab strip, a warning band below it, a scrollable panel, and a footer
-with the status line and the Apply/Save/Cancel buttons. The strip is a `WC_TABCONTROL`
+by `dpi_scale`: a tab strip, a scrollable panel, and a footer with the status line, the
+Apply/Save/Cancel buttons and, above them, up to `SET_MAX_WARN` warning lines that grow
+the band upward. The strip is a `WC_TABCONTROL`
 (`SysTabControl32`) common control with `TCS_MULTILINE`, initialized with
 `InitCommonControlsEx` (`ICC_TAB_CLASSES`); `TCN_SELCHANGE` picks the page, the control's
 item rectangles give the strip height. `ui_settings_layout.c` builds the page and its
@@ -461,7 +462,8 @@ height as its page and the scroll offset as its position, so the thumb is as tal
 as the visible page.
 
 Edits go to the staged copy. A rejected value is not stored and shows as a warning line
-(3 at most) under the tab strip; a key keeps only the warnings of its latest attempt, so
+(3 at most) in the status band, above the status text; the panel and its rows keep their
+places. A key keeps only the warnings of its latest attempt, so
 a value that is accepted clears the ones its key had. Apply commits the stage and repaints the main window with
 `ui_invalidate(window_render(owner))`, Save commits and writes the .ini, Cancel restores
 the snapshot taken when the dialog opened. Revert (↺) returns one key to the value it had

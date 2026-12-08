@@ -63,22 +63,25 @@ void settings_paint(SettingsWindow* s, HDC dc)
     RECT foot = { 0, h - s->_foot_h, w, h };
     FillRect(dc, &foot, s->_band_brush);
 
-    int lines = config_warnings_count(&s->_warnings);
-    if (lines > SET_MAX_WARN) lines = SET_MAX_WARN;
-    for (int i = 0; i < lines; ++i) {
-        int wy = s->_tab_h + s->_pad + i * dpi_scale(SET_WARN_H, dpi);
-        draw_text(dc, config_warnings_at(&s->_warnings, i),
-                  (RECT){ s->_pad, wy, w - s->_pad, wy + dpi_scale(SET_WARN_H, dpi) },
-                  s->_mono_font, ink);
-    }
+    int foot_base = dpi_scale(SET_FOOT_H, dpi);
+    int foot_top  = h - s->_foot_h;
 
     char status[64];
     if (s->_pending == 0) strcpy(status, "no changes");
     else sprintf(status, "%d pending change%s", s->_pending, s->_pending == 1 ? "" : "s");
     draw_text(dc, status,
-              (RECT){ s->_pad, h - s->_foot_h + dpi_scale(6, dpi),
+              (RECT){ s->_pad, h - foot_base + dpi_scale(6, dpi),
                       w - 4 * dpi_scale(SET_BTN_W, dpi), h - dpi_scale(6, dpi) },
               s->_small_font, ink);
+
+    int lines = config_warnings_count(&s->_warnings);
+    if (lines > SET_MAX_WARN) lines = SET_MAX_WARN;
+    for (int i = 0; i < lines; ++i) {
+        int wy = foot_top + i * dpi_scale(SET_WARN_H, dpi);
+        draw_text(dc, config_warnings_at(&s->_warnings, i),
+                  (RECT){ s->_pad, wy, w - s->_pad, wy + dpi_scale(SET_WARN_H, dpi) },
+                  s->_mono_font, ink);
+    }
 
     RECT panel = { 0, s->_panel_top, w, h - s->_foot_h };
     IntersectClipRect(dc, panel.left, panel.top, panel.right, panel.bottom);

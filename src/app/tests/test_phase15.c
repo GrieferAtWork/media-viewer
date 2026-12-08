@@ -698,6 +698,82 @@ static void t15_44_headings_are_bold_and_options_indented(Window* win)
     test_frame_free(f);
 }
 
+/* -------------------------------------------------------------- T15.48 */
+
+/* Warnings belong to the status band: they never push the panel or its rows
+   down, and they are painted inside the footer. */
+static void t15_48_warnings_sit_in_the_status_band(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    HWND hwnd = settings_window_handle(s);
+    UINT dpi = GetDpiForWindow(hwnd);
+
+    test_settings_tab(s, "colors");
+
+    int px, py, pw, ph;
+    expect(test_settings_panel_rect(s, &px, &py, &pw, &ph), "the panel has no rectangle");
+    int strip = test_settings_strip_height(s);
+    int pad = dpi_scale(SET_PAD, dpi);
+    expect(py == strip + pad, "the panel starts at %d, the strip ends at %d plus %d padding",
+           py, strip, pad);
+
+    int ex, ey, ew, eh;
+    expect(test_settings_row_rect(s, "text-selection-color", &ex, &ey, &ew, &eh),
+           "the colour row has no rectangle");
+
+    HWND edit = test_settings_control(s, "text-selection-color");
+    if (edit) {
+        SetWindowTextW(edit, L"#12z456");
+        SendMessageW(hwnd, WM_COMMAND,
+                     MAKELONG(SET_ID_CONTROL + (int)(config_find_key("text-selection-color") -
+                                                  config_key_table(NULL)), EN_CHANGE),
+                     (LPARAM)edit);
+    }
+    expect(test_settings_warning_count(s) > 0, "the malformed colour produced no warning");
+
+    int wx, wy, ww, wh;
+    expect(test_settings_warning_rect(s, 0, &wx, &wy, &ww, &wh),
+           "the warning line has no rectangle");
+
+    RECT client;
+    expect(GetClientRect(hwnd, &client), "the settings window has no client area");
+    int foot_top = (client.bottom - client.top) - (int)(s->_foot_h);
+    expect(wy >= foot_top, "the warning line is at %d, above the status band starting at %d",
+           wy, foot_top);
+    expect(wy + wh <= client.bottom, "the warning line runs past the bottom of the window");
+
+    int sx, sy, sw, sh;
+    expect(test_settings_status_rect(s, &sx, &sy, &sw, &sh), "the status line has no rectangle");
+    expect(wy + wh <= sy, "the warning line overlaps the status text at %d", sy);
+
+    int nx, ny, nw, nh;
+    expect(test_settings_row_rect(s, "text-selection-color", &nx, &ny, &nw, &nh),
+           "the colour row has no rectangle after the warning");
+    expect(nx == ex && ny == ey, "the warning moved the colour row from %d,%d to %d,%d",
+           ex, ey, nx, ny);
+
+    int npx, npy, npw, nph;
+    expect(test_settings_panel_rect(s, &npx, &npy, &npw, &nph), "the panel has no rectangle");
+    expect(npy == py, "the warning moved the panel top from %d to %d", py, npy);
+
+    Frame* f = test_window_capture(hwnd);
+    if (f) {
+        int ink_r = config()->text_fg[0], ink_g = config()->text_fg[1], ink_b = config()->text_fg[2];
+        int painted = 0;
+        for (int y = wy; y < wy + wh; ++y) {
+            for (int x = wx; x < wx + ww; ++x) {
+                int r, g, b;
+                if (!test_frame_px(f, x, y, &r, &g, &b, NULL)) continue;
+                if (abs(r - ink_r) <= 8 && abs(g - ink_g) <= 8 && abs(b - ink_b) <= 8) ++painted;
+            }
+        }
+        expect(painted > 0, "the warning line paints no ink");
+        test_frame_free(f);
+    }
+}
+
 const Test phase15_settings_tests[] = {
     INTEGRATION_TEST("T15.1", "the All settings page holds a control for every config key",    t15_1_every_key_has_a_control),
     INTEGRATION_TEST("T15.2", "every key has its home tab, keys without one only All settings",  t15_2_tabs_hold_their_own_keys),
@@ -718,5 +794,6 @@ const Test phase15_settings_tests[] = {
     INTEGRATION_TEST("T15.17", "the footer shows the status line and the button faces",         t15_17_footer_status_and_buttons),
     INTEGRATION_TEST("T15.18", "clicking a tab in the strip selects it and rebuilds the page",   t15_18_clicking_a_tab_selects_it),
     INTEGRATION_TEST("T15.44", "section headings are bold and their options indented",           t15_44_headings_are_bold_and_options_indented),
+    INTEGRATION_TEST("T15.48", "warnings sit in the status band and shift nothing",              t15_48_warnings_sit_in_the_status_band),
     TEST_TABLE_END
 };
