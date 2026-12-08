@@ -63,9 +63,7 @@ Frame* test_frame_capture(Window* win, Render* r)
 
 /* A plain window's client area: its own painting plus the child controls on
    top of it. PrintWindow only has content once the window is on screen, so a
-   window the harness never shows is shown just for the capture. */
-/* Paint everything the window and its controls have queued, so the capture sees
-   content rather than a client area whose WM_PAINT has not run yet. RDW_UPDATENOW
+   window the harness never shows is shown just for the capture. RDW_UPDATENOW
    delivers WM_PAINT to the window and - with RDW_ALLCHILDREN - to every control
    before the call returns. */
 static void force_paint(HWND hwnd)
