@@ -890,6 +890,80 @@ static void t15_53_a_control_outside_the_page_is_clipped(Window* win)
     test_frame_free(f);
 }
 
+/* -------------------------------------------------------------- T15.54 */
+
+/* Pixels of ink in a rectangle of the page: text drawn over the page
+   background. */
+static int page_ink(const Frame* f, int x0, int y0, int x1, int y1)
+{
+    const Config* c = config();
+    int ink = 0;
+    for (int y = y0; y < y1; ++y) {
+        for (int x = x0; x < x1; ++x) {
+            int r, g, b, a;
+            if (!test_frame_px(f, x, y, &r, &g, &b, &a)) continue;
+            if (abs(r - c->display_bg[0]) > 16 ||
+                abs(g - c->display_bg[1]) > 16 ||
+                abs(b - c->display_bg[2]) > 16)
+                ++ink;
+        }
+    }
+    return ink;
+}
+
+/* A page change starts at the top: every row of the new page sits inside the
+   page window and its label is painted. */
+static void t15_54_a_tab_change_starts_the_page_at_the_top(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    HWND h = settings_window_handle(s);
+    test_settings_tab(s, "all");
+    resize_settings(s, 780, 620);
+
+    int max = scroll_max(s);
+    expect(max > 0, "the All settings page does not overflow a 620 px window (max %d)", max);
+    scroll_to(s, SB_THUMBPOSITION, max);
+
+    int px, py, pw, ph;
+    expect(test_settings_panel_rect(s, &px, &py, &pw, &ph), "the page has no rectangle");
+
+    test_settings_tab(s, "zoom");
+    resize_settings(s, 780, 620);
+
+    int rows = test_settings_control_count(s);
+    expect(rows > 0, "the 'zoom' tab lists no keys");
+
+    int mx, pos;
+    expect(test_settings_scroll(s, &mx, &pos) && pos == 0,
+           "the page of the 'zoom' tab starts at scroll position %d", pos);
+
+    int outside = 0;
+    for (int r = 0; r < rows; ++r) {
+        const char* name = test_settings_control_name(s, r);
+        int x, y, w, hh;
+        if (!test_settings_row_rect(s, name, &x, &y, &w, &hh)) continue;
+        if (y + hh <= py || y >= py + ph) ++outside;
+    }
+    expect(outside == 0, "%d of the %d rows of the new page lie outside the page window",
+           outside, rows);
+
+    Frame* f = test_window_capture(h);
+    if (!f) return;
+
+    int painted = 0;
+    for (int r = 0; r < rows; ++r) {
+        const char* name = test_settings_control_name(s, r);
+        int lx, ly, lw, lh;
+        if (!test_settings_label_rect(s, name, &lx, &ly, &lw, &lh)) continue;
+        if (page_ink(f, lx, ly, lx + lw, ly + lh) > 0) ++painted;
+    }
+    expect(painted == rows, "the 'zoom' page paints %d of its %d labels", painted, rows);
+
+    test_frame_free(f);
+}
+
 const Test phase15_scroll_tests[] = {
     INTEGRATION_TEST("T15.31", "the scrollbar shows up only when the page overflows",      t15_31_the_scrollbar_appears_only_when_the_page_overflows),
     INTEGRATION_TEST("T15.32", "line, page and thumb requests move the page and the thumb",t15_32_scrolling_moves_the_rows_and_the_thumb),
@@ -906,5 +980,6 @@ const Test phase15_scroll_tests[] = {
     INTEGRATION_TEST("T15.51", "resizing the All settings page is fast",                     t15_51_resizing_the_all_page_is_fast),
     INTEGRATION_TEST("T15.52", "a height change leaves the page controls alone",               t15_52_a_height_change_leaves_the_page_alone),
     INTEGRATION_TEST("T15.53", "a control outside the page window is clipped",               t15_53_a_control_outside_the_page_is_clipped),
+    INTEGRATION_TEST("T15.54", "a tab change starts the page at the top",                    t15_54_a_tab_change_starts_the_page_at_the_top),
     TEST_TABLE_END
 };

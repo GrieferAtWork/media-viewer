@@ -297,6 +297,7 @@ static void settings_layout_inner(SettingsWindow* s)
             }
         }
         s->_page_tab = s->_tab;
+        s->_scroll_pos = 0;   /* a new page starts at its top */
         char* copy = heap_strdup(s->_filter_text);
         if (copy) {
             free(s->_page_filter);
