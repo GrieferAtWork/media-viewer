@@ -127,9 +127,12 @@ void settings_draw_item(SettingsWindow* s, const DRAWITEMSTRUCT* dis)
     const Config* c = config();
 
     /* The owner's paint DC is clipped by WS_CLIPCHILDREN, so the face is drawn
-       into the control's own window DC. */
-    HDC dc = GetDC(dis->hwndItem);
+       into the DC the draw item carries: the control's own, or the one a
+       caller-supplied WM_DRAWITEM brings. */
+    HDC dc = dis->hDC ? dis->hDC : GetDC(dis->hwndItem);
     if (!dc) return;
+    const bool own_dc = (dis->hDC == NULL);
+
     SetBkMode(dc, TRANSPARENT);
     SelectObject(dc, s->_label_font);
 
@@ -137,29 +140,21 @@ void settings_draw_item(SettingsWindow* s, const DRAWITEMSTRUCT* dis)
                   (int)(dis->rcItem.right - dis->rcItem.left),
                   (int)(dis->rcItem.bottom - dis->rcItem.top) };
     int id = (int)dis->CtlID;
+    const wchar_t revert[2] = { L'\u21ba', 0 };
+    const wchar_t reset[2]  = { L'\u2299', 0 };
 
-    if (id == SET_ID_APPLY)  { draw_face(dc, &face, c, "Apply",  (dis->itemState & ODS_DISABLED) != 0); ReleaseDC(dis->hwndItem, dc); return; }
-    if (id == SET_ID_SAVE)   { draw_face(dc, &face, c, "Save",   (dis->itemState & ODS_DISABLED) != 0); ReleaseDC(dis->hwndItem, dc); return; }
-    if (id == SET_ID_CANCEL) { draw_face(dc, &face, c, "Cancel", (dis->itemState & ODS_DISABLED) != 0); ReleaseDC(dis->hwndItem, dc); return; }
-
-    if (id >= SET_ID_REVERT && id < SET_ID_REVERT + config_key_count()) {
-        const wchar_t revert[2] = { L'\u21ba', 0 };
+    if (id == SET_ID_APPLY)       draw_face(dc, &face, c, "Apply",  (dis->itemState & ODS_DISABLED) != 0);
+    else if (id == SET_ID_SAVE)   draw_face(dc, &face, c, "Save",   (dis->itemState & ODS_DISABLED) != 0);
+    else if (id == SET_ID_CANCEL) draw_face(dc, &face, c, "Cancel", (dis->itemState & ODS_DISABLED) != 0);
+    else if (id >= SET_ID_REVERT && id < SET_ID_REVERT + config_key_count())
         draw_glyph(dc, &face, s, c, revert, (dis->itemState & ODS_DISABLED) != 0);
-        ReleaseDC(dis->hwndItem, dc);
-        return;
-    }
-
-    if (id >= SET_ID_RESET && id < SET_ID_RESET + config_key_count()) {
-        const wchar_t reset[2] = { L'\u2299', 0 };
+    else if (id >= SET_ID_RESET && id < SET_ID_RESET + config_key_count())
         draw_glyph(dc, &face, s, c, reset, (dis->itemState & ODS_DISABLED) != 0);
-        ReleaseDC(dis->hwndItem, dc);
-        return;
-    }
-
-    if (id >= SET_ID_CHIP) {
+    else if (id >= SET_ID_CHIP) {
         wchar_t text[256];
         GetWindowTextW(dis->hwndItem, text, (int)(sizeof(text) / sizeof(text[0])));
         draw_glyph(dc, &face, s, c, text, false);
-        ReleaseDC(dis->hwndItem, dc);
     }
+
+    if (own_dc) ReleaseDC(dis->hwndItem, dc);
 }

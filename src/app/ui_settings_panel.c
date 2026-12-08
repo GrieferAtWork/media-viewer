@@ -177,6 +177,15 @@ LRESULT CALLBACK settings_panel_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_ERASEBKGND:
             return 1;   /* WM_PAINT fills the page itself */
 
+        case WM_PRINTCLIENT:
+            /* WM_PRINT asks the page to draw itself into the given DC. */
+            {
+                RECT client;
+                if (GetClientRect(hwnd, &client))
+                    settings_paint_panel(s, (HDC)wp, &client);
+            }
+            return 0;
+
         case WM_PAINT: {
             PAINTSTRUCT ps;
             BeginPaint(hwnd, &ps);

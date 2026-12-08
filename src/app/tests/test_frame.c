@@ -61,15 +61,61 @@ Frame* test_frame_capture(Window* win, Render* r)
     return f;
 }
 
-/* A plain window's client area: its own painting plus the child controls on
-   top of it. PrintWindow only has content once the window is on screen, so a
-   window the harness never shows is shown just for the capture. RDW_UPDATENOW
-   delivers WM_PAINT to the window and - with RDW_ALLCHILDREN - to every control
-   before the call returns. */
-static void force_paint(HWND hwnd)
+/* A plain window's client area: its own painting plus the child controls on top
+   of it. A window renders itself into a device context when it is asked to with
+   WM_PRINTCLIENT, so nothing has to be shown on screen: every window is printed
+   into the capture DIB at the place it sits in its parent. An owner-drawn control
+   has no painting of its own - the owner answers WM_DRAWITEM, so the harness
+   hands it the capture DC the way the system hands a control its own. */
+static void print_owner_drawn(HWND owner, HWND child, HDC dc, int ox, int oy)
 {
-    if (!hwnd) return;
-    RedrawWindow(hwnd, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN);
+    if (!(GetWindowLongPtrW(child, GWL_STYLE) & BS_OWNERDRAW)) return;
+
+    RECT face;
+    if (!GetClientRect(child, &face)) return;
+
+    DRAWITEMSTRUCT dis;
+    memset(&dis, 0, sizeof(dis));
+    dis.CtlType   = ODT_BUTTON;
+    dis.CtlID     = (UINT)(UINT_PTR)GetWindowLongPtrW(child, GWL_ID);
+    dis.itemState = IsWindowEnabled(child) ? 0 : ODS_DISABLED;
+    dis.hDC       = dc;
+    dis.hwndItem  = child;
+    dis.rcItem    = face;
+
+    SaveDC(dc);
+    SetWindowOrgEx(dc, -ox, -oy, NULL);
+    SendMessageW(owner, WM_DRAWITEM, (WPARAM)child, (LPARAM)&dis);
+    RestoreDC(dc, -1);
+}
+
+static void print_window_tree(HWND hwnd, HDC dc, int ox, int oy)
+{
+    SaveDC(dc);
+    SetWindowOrgEx(dc, -ox, -oy, NULL);
+    SendMessageW(hwnd, WM_PRINTCLIENT, (WPARAM)dc, PRF_CLIENT);
+
+    for (HWND child = GetWindow(hwnd, GW_CHILD); child; child = GetWindow(child, GW_HWNDNEXT)) {
+        RECT box;
+        if (!GetWindowRect(child, &box)) continue;
+        POINT tl = { box.left, box.top };
+        if (!ScreenToClient(hwnd, &tl)) continue;
+
+        /* A control outside the parent's client area is clipped away entirely. */
+        RECT local = { tl.x, tl.y,
+                       tl.x + (box.right - box.left),
+                       tl.y + (box.bottom - box.top) };
+        RECT client;
+        if (GetClientRect(hwnd, &client) &&
+            (local.right <= client.left || local.left >= client.right ||
+             local.bottom <= client.top || local.top >= client.bottom))
+            continue;
+
+        print_window_tree(child, dc, ox + tl.x, oy + tl.y);
+        print_owner_drawn(hwnd, child, dc, ox + tl.x, oy + tl.y);
+    }
+
+    RestoreDC(dc, -1);
 }
 
 Frame* test_window_capture(HWND hwnd)
@@ -90,10 +136,6 @@ Frame* test_window_capture(HWND hwnd)
         util_set_error("test_window_capture: client area is %dx%d", w, h);
         return NULL;
     }
-
-    bool was_visible = IsWindowVisible(hwnd);
-    if (!was_visible) ShowWindow(hwnd, SW_SHOWNOACTIVATE);
-    force_paint(hwnd);
 
     BITMAPINFO bmi;
     memset(&bmi, 0, sizeof(bmi));
@@ -117,29 +159,22 @@ Frame* test_window_capture(HWND hwnd)
     }
 
     HBITMAP old = SelectObject(dc, bmp);
-    bool ok = PrintWindow(hwnd, dc, PW_CLIENTONLY | PW_RENDERFULLCONTENT) != FALSE;
-    /* A freshly resized or freshly shown window renders its right-hand content
-       into the DIB only on the second pass. */
-    if (ok) ok = PrintWindow(hwnd, dc, PW_CLIENTONLY | PW_RENDERFULLCONTENT) != FALSE;
+    print_window_tree(hwnd, dc, 0, 0);
     SelectObject(dc, old);
 
-    Frame* f = NULL;
-    if (ok) {
-        f = (Frame*)heap_alloc(sizeof(Frame));
-        if (f) {
-            f->w = w;
-            f->h = h;
-            f->bgra = (unsigned char*)heap_alloc((size_t)w * h * 4);
-            if (!f->bgra) { free(f); f = NULL; }
-            else memcpy(f->bgra, bits, (size_t)w * h * 4);
-        }
+    Frame* f = (Frame*)heap_alloc(sizeof(Frame));
+    if (f) {
+        f->w = w;
+        f->h = h;
+        f->bgra = (unsigned char*)heap_alloc((size_t)w * h * 4);
+        if (!f->bgra) { free(f); f = NULL; }
+        else memcpy(f->bgra, bits, (size_t)w * h * 4);
     } else {
-        util_set_error("test_window_capture: PrintWindow failed (%s)", win_error_text(GetLastError()));
+        util_set_error("test_window_capture: out of memory for a %dx%d capture", w, h);
     }
 
     DeleteObject(bmp);
     DeleteDC(dc);
-    if (!was_visible) ShowWindow(hwnd, SW_HIDE);
     return f;
 }
 

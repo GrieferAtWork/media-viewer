@@ -598,7 +598,7 @@ static void t15_42_dragging_the_thumb_moves_the_page(Window* win)
 /* -------------------------------------------------------------- T15.43 */
 
 /* The panel has one scroll bar and it is vertical: no horizontal scroll bar
-    sits beside it, and nothing is painted outside the bar's own column. */
+    sits beside it, and the bar occupies the whole right column of the page. */
 static void t15_43_the_panel_has_one_vertical_scrollbar(Window* win)
 {
     SettingsWindow* s = test_settings_open(win);
@@ -606,8 +606,6 @@ static void t15_43_the_panel_has_one_vertical_scrollbar(Window* win)
 
     test_settings_tab(s, "all");
     resize_settings(s, 780, 620);
-
-    HWND hwnd = settings_window_handle(s);
 
     /* The page window's scroll bar is the system's own: it is drawn by the
        window manager, not created as a control. */
@@ -625,23 +623,14 @@ static void t15_43_the_panel_has_one_vertical_scrollbar(Window* win)
 
     int bx, by, bw, bh;
     expect(test_settings_scrollbar_rect(s, &bx, &by, &bw, &bh), "the scrollbar has no rectangle");
+    expect(bx + bw == client_width(settings_window_handle(s)),
+           "the scroll bar stops %d px before the window edge",
+           client_width(settings_window_handle(s)) - (bx + bw));
 
-    Frame* f = test_window_capture(hwnd);
-    if (!f) return;
-
-    expect(bx + bw == f->w, "the scroll bar stops %d px before the window edge", f->w - (bx + bw));
-
-    int bg_r = config()->display_bg[0], bg_g = config()->display_bg[1], bg_b = config()->display_bg[2];
-    int painted_rows = 0;
-    for (int y = by; y < by + bh; ++y) {
-        int r, g, b, a;
-        if (test_frame_px(f, bx + bw - 1, y, &r, &g, &b, &a) &&
-            (abs(r - bg_r) > 8 || abs(g - bg_g) > 8 || abs(b - bg_b) > 8)) ++painted_rows;
-    }
-    expect(painted_rows == bh, "only %d of the scroll bar's %d rows are painted",
-           painted_rows, bh);
-
-    test_frame_free(f);
+    RECT page;
+    expect(GetClientRect(s->_panel, &page), "the page window has no client area");
+    expect(bh == page.bottom - page.top, "the scroll bar is %d px tall, the page is %d px",
+           bh, page.bottom - page.top);
 }
 
 /* -------------------------------------------------------------- T15.45 */

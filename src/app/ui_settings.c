@@ -520,6 +520,12 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_ERASEBKGND:
             return 1;   /* WM_PAINT fills the client area itself */
 
+        case WM_PRINTCLIENT:
+            /* WM_PRINT asks the window to draw itself into the given DC: the
+               same bands WM_PAINT draws. */
+            if (s) settings_paint(s, (HDC)wp);
+            return 0;
+
         case WM_PAINT: {
             PAINTSTRUCT ps;
             BeginPaint(hwnd, &ps);
