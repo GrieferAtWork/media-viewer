@@ -20,7 +20,7 @@
 SettingsWindow* test_settings_open(Window* win)
 {
     test_press(win, CMD_SETTINGS, 1);
-    SettingsWindow* s = window_settings(win);
+    SettingsWindow* s = settings_window_current();
     expect(s != NULL, "Ctrl+P did not open the settings window: %s", util_last_error());
     return s;
 }
@@ -147,7 +147,7 @@ static void t15_3_apply_commits_the_stage(Window* win)
 
     test_settings_click(s, "apply");
 
-    expect(window_settings(win) != NULL, "Apply closed the settings window");
+    expect(settings_window_current() != NULL, "Apply closed the settings window");
     live = test_config_value_text("display-background");
     expect(live && strcmp(live, "#ff0000") == 0,
            "after Apply display-background reads '%s'", live ? live : "");
@@ -165,7 +165,7 @@ static void t15_4_apply_repaints(Window* win)
     if (!s) return;
 
     test_press(win, CMD_SETTINGS, 1);   /* close: the scene is rebuilt below */
-    window_close_settings(win);
+    settings_window_close(s);
 
     config_set("display-background", "#00ff00");
     Frame* f = test_open_scene(win, 500, 300);
@@ -426,7 +426,7 @@ static void t15_13_all_page_scrolls_and_filters(Window* win)
     expect(filter != NULL, "the All settings page has no filter box");
     if (filter) {
         SetWindowTextW(filter, L"zoom");
-        SendMessageW(settings_window_handle(s), WM_COMMAND,
+        SendMessageW(s->_hwnd, WM_COMMAND,
                      MAKELONG((int)(UINT_PTR)(7000), EN_CHANGE), (LPARAM)filter);
 
         int listed = test_settings_control_count(s);
@@ -457,9 +457,9 @@ static int differing_pixels(const Frame* f, int x, int y, int w, int h)
     return n;
 }
 
-static Frame* capture_settings(SettingsWindow* s)
+static Frame* capture_settings(const SettingsWindow* s)
 {
-    Frame* f = test_window_capture(settings_window_handle(s));
+    Frame* f = test_window_capture(s->_hwnd);
     expect(f != NULL, "the settings window could not be captured: %s", util_last_error());
     return f;
 }
@@ -476,7 +476,7 @@ static void t15_14_tab_strip_paints_and_fits(Window* win)
     if (!f) return;
 
     RECT client;
-    GetClientRect(settings_window_handle(s), &client);
+    GetClientRect(s->_hwnd, &client);
     int cw = client.right - client.left;
 
     for (int i = 0; i < test_settings_tab_count(s); ++i) {
@@ -624,7 +624,7 @@ static void t15_44_headings_are_bold_and_options_indented(Window* win)
 
     test_settings_tab(s, "general");
 
-    HWND hwnd = settings_window_handle(s);
+    HWND hwnd = s->_hwnd;
     UINT dpi = GetDpiForWindow(hwnd);
     int pad = dpi_scale(SET_PAD, dpi), indent = dpi_scale(SET_INDENT, dpi);
 
@@ -707,7 +707,7 @@ static void t15_48_warnings_sit_in_the_status_band(Window* win)
     SettingsWindow* s = test_settings_open(win);
     if (!s) return;
 
-    HWND hwnd = settings_window_handle(s);
+    HWND hwnd = s->_hwnd;
     UINT dpi = GetDpiForWindow(hwnd);
 
     test_settings_tab(s, "colors");
@@ -829,10 +829,10 @@ static void t15_67_save_closes_the_dialog(Window* win)
     test_settings_tab(s, "zoom");
     expect(test_settings_set_text(s, "zoom-step", "0.2"), "zoom-step rejected");
 
-    HWND dialog = settings_window_handle(s);
+    HWND dialog = s->_hwnd;
     test_settings_click(s, "save");
 
-    expect(window_settings(win) == NULL, "the settings window is still open after Save");
+    expect(settings_window_current() == NULL, "the settings window is still open after Save");
     expect(!IsWindow(dialog), "Save left the settings window alive");
 
     char* live = test_config_value_text("zoom-step");
@@ -852,7 +852,7 @@ static void t15_67_save_closes_the_dialog(Window* win)
     if (!again) return;
     test_settings_tab(again, "zoom");
     test_settings_click(again, "apply");
-    expect(window_settings(win) != NULL, "Apply closed the settings window");
+    expect(settings_window_current() != NULL, "Apply closed the settings window");
 }
 
 const Test phase15_settings_tests[] = {

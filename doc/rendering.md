@@ -421,10 +421,12 @@ notice control, so the key closes it even when the text area holds the focus.
 
 `window_toggle_settings()` (`window.c`) opens it: `CMD_SETTINGS` (Ctrl+P) and the
 menu entry "Settings..." run it, `CMD_SETTINGS_CLOSE` and ESC close it. There is one
-settings window for the app: `settings_window_open(owner)` looks for a window of class
-`SETTINGS_CLASS` with `FindWindowW` and creates one owned by `owner` when there is none;
-`settings_window_close()` destroys it when it exists. Being an owned window, the system
-destroys it together with its owner.
+settings window for the app, identified by its class: `settings_window_current()` finds it
+in this process with `FindWindowW` and returns its `SettingsWindow` object, NULL while it is
+closed; `settings_window_ensure(parent)` returns that object, creating a window owned by
+`parent` (or a standalone one when `parent` is NULL) first; `settings_window_close(settings)`
+destroys the window of the given object. Being an owned window, the system destroys it
+together with its owner.
 
 It is a top-level owned window of its own class, driven by the same message loop as the
 main window (`WM_DESTROY` posts no quit), and laid out in logical (96 dpi) pixels scaled

@@ -209,7 +209,7 @@ static void t15_22_selecting_in_a_dropdown_stages_the_value(Window* win)
         for (int sel = 0; sel < count; ++sel) {
             SendMessageW(combo, CB_SETCURSEL, sel, 0);
             /* Picking an item in the list sends CBN_SELCHANGE to the parent. */
-            SendMessageW(settings_window_handle(s), WM_COMMAND,
+            SendMessageW(s->_hwnd, WM_COMMAND,
                          MAKELONG(SET_ID_CONTROL + (int)(key - config_key_table(NULL)),
                                   CBN_SELCHANGE),
                          (LPARAM)combo);
@@ -301,7 +301,7 @@ static void t15_24_float_edits_stage_decimal_values(Window* win)
     free(staged);
 
     SetWindowTextW(edit, L"banana");
-    SendMessageW(settings_window_handle(s), WM_COMMAND,
+    SendMessageW(s->_hwnd, WM_COMMAND,
                  MAKELONG(SET_ID_CONTROL + (int)(config_find_key("zoom-step") -
                                                 config_key_table(NULL)), EN_CHANGE),
                  (LPARAM)edit);
@@ -341,7 +341,7 @@ static void t15_25_colour_edits_drive_the_swatch(Window* win)
     expect(test_settings_swatch_rect(s, "text-selection-color", &x, &y, &w, &h),
            "the swatch has no rectangle");
 
-    Frame* f = test_window_capture(settings_window_handle(s));
+    Frame* f = test_window_capture(s->_hwnd);
     if (f) {
         int pr, pg, pb;
         expect(test_frame_px(f, x + w / 2, y + h / 2, &pr, &pg, &pb, NULL),
@@ -352,7 +352,7 @@ static void t15_25_colour_edits_drive_the_swatch(Window* win)
     }
 
     SetWindowTextW(edit, L"#12z456");
-    SendMessageW(settings_window_handle(s), WM_COMMAND,
+    SendMessageW(s->_hwnd, WM_COMMAND,
                  MAKELONG(SET_ID_CONTROL + (int)(config_find_key("text-selection-color") -
                                                 config_key_table(NULL)), EN_CHANGE),
                  (LPARAM)edit);
@@ -576,10 +576,10 @@ static void t15_35_checkbox_is_the_system_control(Window* win)
     RECT rc;
     expect(GetWindowRect(box, &rc), "the checkbox has no rectangle");
     POINT tl = { rc.left, rc.top };
-    expect(ScreenToClient(settings_window_handle(s), &tl), "the checkbox is off screen");
+    expect(ScreenToClient(s->_hwnd, &tl), "the checkbox is off screen");
     int bw = rc.right - rc.left, bh = rc.bottom - rc.top;
 
-    Frame* f = test_window_capture(settings_window_handle(s));
+    Frame* f = test_window_capture(s->_hwnd);
     if (!f) return;
 
     int want_r = config()->display_bg[0], want_g = config()->display_bg[1], want_b = config()->display_bg[2];
@@ -599,7 +599,7 @@ static void t15_35_checkbox_is_the_system_control(Window* win)
     SendMessageW(box, BM_SETCHECK,
                  (SendMessageW(box, BM_GETCHECK, 0, 0) == BST_CHECKED) ? BST_UNCHECKED : BST_CHECKED,
                  0);
-    Frame* g = test_window_capture(settings_window_handle(s));
+    Frame* g = test_window_capture(s->_hwnd);
     if (!g) return;
 
     for (int y = tl.y; y < tl.y + bh; ++y)
@@ -666,7 +666,7 @@ static void t15_36_a_dropdown_shows_and_picks_its_options(Window* win)
                keys[i], key->enums[count - 1]);
 
         int ki = (int)(key - config_key_table(NULL));
-        SendMessageW(settings_window_handle(s), WM_COMMAND,
+        SendMessageW(s->_hwnd, WM_COMMAND,
                      MAKELONG(SET_ID_CONTROL + ki, CBN_SELCHANGE), (LPARAM)combo);
 
         char* staged = test_settings_stage_text(s, keys[i]);
@@ -731,7 +731,7 @@ static void t15_41_checkbox_state_shows_without_a_click(Window* win)
     if (!s) return;
 
     test_settings_tab(s, "general");
-    HWND hwnd = settings_window_handle(s);
+    HWND hwnd = s->_hwnd;
 
     static const char* keys[] = { "autoplay", "watch-changes", "fullscreen-hides-bar",
                                   "reopen-after-restart" };
@@ -794,10 +794,10 @@ static bool control_client_rect(const SettingsWindow* s, HWND h, int* x, int* y,
     RECT rc;
     if (!h || !GetWindowRect(h, &rc)) return false;
     POINT tl = { rc.left, rc.top };
-    if (!ScreenToClient(settings_window_handle(s), &tl)) return false;
+    if (!ScreenToClient(s->_hwnd, &tl)) return false;
 
     RECT client;
-    if (!GetClientRect(settings_window_handle(s), &client)) return false;
+    if (!GetClientRect(s->_hwnd, &client)) return false;
     int cw = rc.right - rc.left, ch = rc.bottom - rc.top;
     if (tl.x < 0 || tl.y < 0 || tl.x + cw > client.right || tl.y + ch > client.bottom)
         return false;
@@ -821,7 +821,7 @@ static bool glyph_face(const SettingsWindow* s, HWND h, const Frame* f, int* r, 
 static void expect_glyph_faces(const SettingsWindow* s, HWND revert, HWND reset,
                                int want_r, int want_g, int want_b, const char* state)
 {
-    Frame* f = test_window_capture(settings_window_handle(s));
+    Frame* f = test_window_capture(s->_hwnd);
     if (!f) return;
 
     int r, g, b;
@@ -850,7 +850,7 @@ static void t15_46_revert_and_reset_show_their_state(Window* win)
     expect(filter != NULL, "the All settings page has no filter box");
     if (!filter) return;
     SetWindowTextW(filter, L"zoom-step");
-    SendMessageW(settings_window_handle(s), WM_COMMAND,
+    SendMessageW(s->_hwnd, WM_COMMAND,
                  MAKELONG(SET_ID_FILTER, EN_CHANGE), (LPARAM)filter);
 
     HWND revert = test_settings_revert(s, "zoom-step");
@@ -889,7 +889,7 @@ static void t15_47_a_fixed_value_clears_its_warning(Window* win)
     expect(edit != NULL, "text-selection-color has no edit");
     if (!edit) return;
 
-    HWND dialog = settings_window_handle(s);
+    HWND dialog = s->_hwnd;
     int id = SET_ID_CONTROL + (int)(config_find_key("text-selection-color") -
                                     config_key_table(NULL));
 
@@ -1043,9 +1043,9 @@ static void t15_62_every_control_fills_its_row(Window* win)
         expect(GetWindowRect(edge, &rc), "the '%s' control has no rectangle", key->name);
         POINT tl = { rc.left, rc.top };
         POINT tr = { rc.right, rc.top };
-        expect(ScreenToClient(settings_window_handle(s), &tl),
+        expect(ScreenToClient(s->_hwnd, &tl),
                "the '%s' control is off screen", key->name);
-        expect(ScreenToClient(settings_window_handle(s), &tr),
+        expect(ScreenToClient(s->_hwnd, &tr),
                "the '%s' control is off screen", key->name);
 
         int right = s->_pad + s->_panel_w;
@@ -1094,7 +1094,7 @@ static void t15_61_a_font_button_opens_the_font_picker(Window* win)
         SendMessageW(btn, BM_CLICK, 0, 0);
         expect(test_dialog_font_count() == asked + 1,
                "clicking the '%s' button opened no font dialog", keys[i]);
-        expect(test_dialog_font_owner() == settings_window_handle(s),
+        expect(test_dialog_font_owner() == s->_hwnd,
                "the '%s' font dialog has no owner window", keys[i]);
         char* opened_with = test_dialog_font_current();
         expect(staged && opened_with && strcmp(staged, opened_with) == 0,
@@ -1125,8 +1125,8 @@ static void t15_61_a_font_button_opens_the_font_picker(Window* win)
         RECT rc;
         if (GetWindowRect(btn, &rc)) {
             POINT tl = { rc.left, rc.top };
-            if (ScreenToClient(settings_window_handle(s), &tl)) {
-                Frame* f = test_window_capture(settings_window_handle(s));
+            if (ScreenToClient(s->_hwnd, &tl)) {
+                Frame* f = test_window_capture(s->_hwnd);
                 if (f) {
                     const Config* c = config();
                     int pr, pg, pb;
@@ -1172,7 +1172,7 @@ static void t15_59_the_swatch_opens_the_color_picker(Window* win)
     expect(test_settings_swatch_rect(s, "display-background", &sx, &sy, &sw, &sh),
            "the preview has no row rectangle");
     POINT tl = { rc.left, rc.top };
-    expect(ScreenToClient(settings_window_handle(s), &tl), "the preview is off screen");
+    expect(ScreenToClient(s->_hwnd, &tl), "the preview is off screen");
     expect(tl.x == sx && tl.y == sy, "the preview sits at %d,%d, its row says %d,%d",
           tl.x, tl.y, sx, sy);
 
@@ -1198,7 +1198,7 @@ static void t15_59_the_swatch_opens_the_color_picker(Window* win)
            "the dialog was opened with %02x%02x%02x, the preview shows %02x%02x%02x",
            GetRValue(test_dialog_color_current()), GetGValue(test_dialog_color_current()),
            GetBValue(test_dialog_color_current()), current_r, current_g, current_b);
-    expect(test_dialog_color_owner() == settings_window_handle(s),
+    expect(test_dialog_color_owner() == s->_hwnd,
            "the color dialog has no owner window");
 
     SendMessageW(swatch, BM_CLICK, 0, 0);
@@ -1215,7 +1215,7 @@ static void t15_59_the_swatch_opens_the_color_picker(Window* win)
         expect(lstrcmpiW(text, L"#234567") == 0, "the colour edit reads '%S'", text);
     }
 
-    Frame* f = test_window_capture(settings_window_handle(s));
+    Frame* f = test_window_capture(s->_hwnd);
     if (f) {
         int pr, pg, pb;
         expect(test_frame_px(f, sx + sw / 2, sy + sh / 2, &pr, &pg, &pb, NULL),

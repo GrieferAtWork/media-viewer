@@ -96,11 +96,9 @@ AboutWindow* window_about(Window* window);
 void         window_toggle_about(Window* window);  /* open it, close it if open */
 void         window_close_about(Window* window);   /* destroy it when there is one */
 
-/* The settings window this window owns: allocated the moment it is first shown
-   and released when it is closed. NULL while no settings window exists. */
-SettingsWindow* window_settings(Window* window);
+/* The settings window belongs to the app: it is opened as an owned window of
+   this one and closed by class lookup. */
 void            window_toggle_settings(Window* window);
-void            window_close_settings(Window* window);
 
 void    window_monitor_size(Window* window, int* w, int* h);
 /* The monitor the window lives on, in screen coordinates. */

@@ -196,29 +196,20 @@ static int run_settings_shot(const char* tab)
     config_reset();
     config_load();
 
-    Window* win = window_create(NULL);
-    if (!win) {
-        printf("could not open a window: %s\n", util_last_error());
-        return 1;
-    }
-
-    window_toggle_settings(win);
-    SettingsWindow* s = window_settings(win);
+    SettingsWindow* s = settings_window_ensure(NULL);
     if (!s) {
         printf("could not open the settings window: %s\n", util_last_error());
-        window_destroy(win);
         return 1;
     }
 
     int first = 0, last = test_settings_tab_count(s) - 1;
-    bool every = (strcmp(tab, "all-tabs") == 0);
-    if (!every) {
+    if (strcmp(tab, "all-tabs") != 0) {
         int idx = -1;
         for (int i = 0; i < test_settings_tab_count(s); ++i)
             if (_stricmp(test_settings_tab_id(s, i), tab) == 0) { idx = i; break; }
         if (idx < 0) {
             printf("no settings tab named '%s'\n", tab);
-            window_destroy(win);
+            settings_window_close(s);
             return 2;
         }
         first = last = idx;
@@ -228,7 +219,7 @@ static int run_settings_shot(const char* tab)
     for (int i = first; i <= last; ++i) {
         test_settings_select_tab(s, i);
 
-        Frame* f = test_window_capture(settings_window_handle(s));
+        Frame* f = test_settings_capture(s);
         if (!f) {
             printf("capture failed: %s\n", util_last_error());
             rc = 1;
@@ -251,7 +242,7 @@ static int run_settings_shot(const char* tab)
         test_frame_free(f);
     }
 
-    window_destroy(win);
+    settings_window_close(s);
     shutdown_all();
     fflush(stdout);
     return rc;

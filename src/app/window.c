@@ -189,21 +189,14 @@ void window_toggle_about(Window* w)
     else w->_about = about_window_create(w);
 }
 
-/* The settings window: one for the app, found by its window class. It is an
-   owned window, so the system destroys it together with its owner. */
-SettingsWindow* window_settings(Window* w) { app_assert(w != NULL); return settings_window_find(); }
-
-void window_close_settings(Window* w)
-{
-    app_assert(w != NULL);
-    settings_window_close();
-}
-
+/* The settings window belongs to the app, not to this window: opening it makes
+   it an owned window, so the system destroys it with its owner. */
 void window_toggle_settings(Window* w)
 {
     app_assert(w != NULL);
-    if (settings_window_find()) settings_window_close();
-    else settings_window_open(window_handle(w));
+    SettingsWindow* settings = settings_window_current();
+    if (settings) settings_window_close(settings);
+    else settings_window_ensure(window_handle(w));
 }
 
 void window_menu_show(Window* w, int x, int y) { ui_menu_show(window_menu(w), x, y); }

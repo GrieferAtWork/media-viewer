@@ -18,9 +18,9 @@
    between the tabs and the page.
    -------------------------------------------------------------------------- */
 
-static void resize_settings(SettingsWindow* s, int logical_w, int logical_h)
+static void resize_settings(const SettingsWindow* s, int logical_w, int logical_h)
 {
-    HWND h = settings_window_handle(s);
+    HWND h = s->_hwnd;
     UINT dpi = GetDpiForWindow(h);
     MoveWindow(h, 20, 20, MulDiv(logical_w, (int)dpi, 96), MulDiv(logical_h, (int)dpi, 96), TRUE);
 }
@@ -56,7 +56,7 @@ static int scroll_max(const SettingsWindow* s)
     return max;
 }
 
-static void scroll_to(SettingsWindow* s, int request, int thumb_pos)
+static void scroll_to(const SettingsWindow* s, int request, int thumb_pos)
 {
     SendMessageW(test_settings_scrollbar(s), WM_VSCROLL,
                  MAKELONG(request, thumb_pos), 0);
@@ -136,9 +136,9 @@ static void t15_31_the_scrollbar_appears_only_when_the_page_overflows(Window* wi
            "the scrollbar spans %d..%d while the panel spans %d..%d", by, by + bh, py, py + ph);
     expect(bw == s->_bar_w,
            "the scrollbar is %d px wide, the page reserved %d px for it", bw, s->_bar_w);
-    expect(bx + bw == client_width(settings_window_handle(s)),
+    expect(bx + bw == client_width(s->_hwnd),
            "the scrollbar leaves %d px of panel to its right",
-           client_width(settings_window_handle(s)) - (bx + bw));
+           client_width(s->_hwnd) - (bx + bw));
     expect(bx == px + pw, "the scrollbar starts %d px after the content column",
           bx - (px + pw));
 
@@ -180,7 +180,7 @@ static void t15_32_scrolling_moves_the_rows_and_the_thumb(Window* win)
     test_settings_tab(s, "all");
     resize_settings(s, 780, 620);
 
-    UINT dpi = GetDpiForWindow(settings_window_handle(s));
+    UINT dpi = GetDpiForWindow(s->_hwnd);
     int row_h = dpi_scale(SET_ROW_H, dpi);
     int max = scroll_max(s);
     expect(max > 0, "the All settings page does not overflow");
@@ -301,7 +301,7 @@ static void t15_34_no_line_between_the_tab_strip_and_the_page(Window* win)
     SettingsWindow* s = test_settings_open(win);
     if (!s) return;
 
-    HWND h = settings_window_handle(s);
+    HWND h = s->_hwnd;
 
     for (int pass = 0; pass < 2; ++pass) {
         int logical_w = (pass == 0) ? 1400 : 560;
@@ -350,7 +350,7 @@ static void t15_37_a_vertical_resize_keeps_the_strip_tight(Window* win)
     SettingsWindow* s = test_settings_open(win);
     if (!s) return;
 
-    HWND h = settings_window_handle(s);
+    HWND h = s->_hwnd;
     resize_settings(s, 780, 620);
 
     for (int pass = 0; pass < 3; ++pass) {
@@ -401,7 +401,7 @@ static void t15_39_scrolled_controls_stay_inside_the_panel(Window* win)
     test_settings_tab(s, "all");
     resize_settings(s, 780, 620);
 
-    HWND h = settings_window_handle(s);
+    HWND h = s->_hwnd;
     UINT dpi = GetDpiForWindow(h);
     int px, py, pw, ph;
     expect(test_settings_panel_rect(s, &px, &py, &pw, &ph), "the page has no rectangle");
@@ -476,7 +476,7 @@ static int bar_thumb_height(const SettingsWindow* s)
 }
 
 /* Captures the settings window and measures the thumb of its scrollbar. */
-static int captured_thumb(SettingsWindow* s)
+static int captured_thumb(const SettingsWindow* s)
 {
     return bar_thumb_height(s);
 }
@@ -626,9 +626,9 @@ static void t15_43_the_panel_has_one_vertical_scrollbar(Window* win)
 
     int bx, by, bw, bh;
     expect(test_settings_scrollbar_rect(s, &bx, &by, &bw, &bh), "the scrollbar has no rectangle");
-    expect(bx + bw == client_width(settings_window_handle(s)),
+    expect(bx + bw == client_width(s->_hwnd),
            "the scroll bar stops %d px before the window edge",
-           client_width(settings_window_handle(s)) - (bx + bw));
+           client_width(s->_hwnd) - (bx + bw));
 
     RECT page;
     expect(GetClientRect(s->_panel, &page), "the page window has no client area");
@@ -648,7 +648,7 @@ static void t15_45_the_wheel_scrolls_the_page(Window* win)
     test_settings_tab(s, "all");
     resize_settings(s, 780, 620);
 
-    HWND hwnd = settings_window_handle(s);
+    HWND hwnd = s->_hwnd;
     int row = dpi_scale(SET_ROW_H, GetDpiForWindow(hwnd));
     int max = scroll_max(s);
     expect(max > 0, "the All settings page does not overflow (max %d)", max);
@@ -688,7 +688,7 @@ static void t15_49_the_page_is_a_window_with_a_scroll_bar(Window* win)
     SettingsWindow* s = test_settings_open(win);
     if (!s) return;
 
-    HWND hwnd = settings_window_handle(s);
+    HWND hwnd = s->_hwnd;
     expect(s->_panel != NULL, "the settings window has no page window");
     expect(GetParent(s->_panel) == hwnd, "the page window is not a child of the settings window");
     LONG_PTR panel_style = GetWindowLongPtrW(s->_panel, GWL_STYLE);
@@ -812,7 +812,7 @@ static void t15_52_a_height_change_leaves_the_page_alone(Window* win)
         expect(GetWindowRect(h, &before[i]), "the '%s' control has no rectangle", keys[i]);
     }
 
-    UINT dpi = GetDpiForWindow(settings_window_handle(s));
+    UINT dpi = GetDpiForWindow(s->_hwnd);
     int box_h = dpi_scale(SET_EDIT_H, dpi);
 
     for (int step = 0; step < 4; ++step) {
@@ -840,9 +840,9 @@ static void t15_52_a_height_change_leaves_the_page_alone(Window* win)
 
         int bx, by, bw, bh;
         expect(test_settings_panel_rect(s, &bx, &by, &bw, &bh), "the page has no rectangle");
-        expect(by + bh <= client_height(settings_window_handle(s)),
+        expect(by + bh <= client_height(s->_hwnd),
               "the page extends %d px past the window's client area",
-              by + bh - client_height(settings_window_handle(s)));
+              by + bh - client_height(s->_hwnd));
     }
 }
 
@@ -858,7 +858,7 @@ static void t15_53_a_control_outside_the_page_is_clipped(Window* win)
     test_settings_tab(s, "general");
     resize_settings(s, 780, 620);
 
-    HWND h = settings_window_handle(s);
+    HWND h = s->_hwnd;
     HWND box = test_settings_control(s, "autoplay");
     expect(box != NULL, "'autoplay' has no control");
     if (!box) return;
@@ -910,7 +910,7 @@ static void t15_54_a_tab_change_starts_the_page_at_the_top(Window* win)
     SettingsWindow* s = test_settings_open(win);
     if (!s) return;
 
-    HWND h = settings_window_handle(s);
+    HWND h = s->_hwnd;
     test_settings_tab(s, "all");
     resize_settings(s, 780, 620);
 

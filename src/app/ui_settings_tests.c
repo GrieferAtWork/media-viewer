@@ -5,6 +5,7 @@
 #include "stubs.h"
 #include "util.h"
 #include "window.h"
+#include "tests/test_frame.h"
 
 /* --------------------------------------------------------------------------
    ui_settings_tests.c - the hooks the self-test suite uses to reach the
@@ -49,6 +50,13 @@ const char* test_settings_tab_id(const SettingsWindow* s, int index)
     app_assert(s != NULL);
     if (index < 0 || index >= SETTINGS_TAB_COUNT) return NULL;
     return g_tabs[index].id;
+}
+
+/* A capture of the whole settings window, child controls included. */
+Frame* test_settings_capture(const SettingsWindow* s)
+{
+    app_assert(s != NULL);
+    return test_window_capture(s->_hwnd);
 }
 
 HWND test_settings_tab_control(const SettingsWindow* s)

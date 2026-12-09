@@ -36,6 +36,8 @@ const SettingsTab g_tabs[SETTINGS_TAB_COUNT] = {
 
 /* ---------------------------------------------------------------- helpers */
 
+static SettingsWindow* settings_object(HWND settings);
+
 int settings_smaller(int a, int b) { return a < b ? a : b; }
 int settings_larger(int a, int b)  { return a > b ? a : b; }
 
@@ -287,7 +289,8 @@ static void settings_apply(SettingsWindow* s, bool write)
     InvalidateRect(s->_hwnd, NULL, TRUE);
     InvalidateRect(s->_panel, NULL, TRUE);
 
-    if (changed) PostMessageW(GetParent(s->_hwnd), WM_SETTINGS_CHANGED, 0, 0);
+    HWND owner = GetParent(s->_hwnd);
+    if (changed && owner) PostMessageW(owner, WM_SETTINGS_CHANGED, 0, 0);
 }
 
 static void settings_cancel(SettingsWindow* s)
@@ -426,9 +429,7 @@ LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
    system colour. */
 static SettingsWindow* settings_of_child(HWND hwnd)
 {
-    HWND parent = GetParent(hwnd);
-    if (!parent) return NULL;
-    return (SettingsWindow*)GetWindowLongPtrW(parent, GWLP_USERDATA);
+    return settings_object(GetParent(hwnd));
 }
 
 static LRESULT CALLBACK strip_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
@@ -606,27 +607,30 @@ static void settings_object_free(SettingsWindow* s)
 
 static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
-    SettingsWindow* s = (SettingsWindow*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
+    if (msg == WM_CREATE) {
+        SettingsWindow* me = (SettingsWindow*)heap_alloc_zero(sizeof(SettingsWindow));
+        if (!me) { util_set_error("out of memory for the settings window"); return -1; }
+        me->_hwnd = hwnd;
+        me->_tab  = 0;
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)me);
+        if (!create_content(hwnd, me)) { settings_object_free(me); return -1; }
+        SendMessageW(hwnd, WM_SETICON, ICON_SMALL, (WPARAM)app_icon_handle(16));
+        SendMessageW(hwnd, WM_SETICON, ICON_BIG,   (WPARAM)app_icon_handle(32));
+        return 0;
+    }
+
+    /* Every message after creation runs on the object; a window without one is
+       not a settings window anymore. */
+    SettingsWindow* s = settings_object(hwnd);
+    if (!s) return DefWindowProcW(hwnd, msg, wp, lp);
 
     switch (msg) {
-        case WM_CREATE: {
-            SettingsWindow* me = (SettingsWindow*)heap_alloc_zero(sizeof(SettingsWindow));
-            if (!me) { util_set_error("out of memory for the settings window"); return -1; }
-            me->_hwnd = hwnd;
-            me->_tab  = 0;
-            SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)me);
-            if (!create_content(hwnd, me)) { settings_object_free(me); return -1; }
-            SendMessageW(hwnd, WM_SETICON, ICON_SMALL, (WPARAM)app_icon_handle(16));
-            SendMessageW(hwnd, WM_SETICON, ICON_BIG,   (WPARAM)app_icon_handle(32));
-            return 0;
-        }
-
         case WM_SIZE:
-            if (s) { s->_dirty = true; settings_layout(s); }
+            s->_dirty = true;
+            settings_layout(s);
             return 0;
 
         case WM_DPICHANGED: {
-            if (!s) return 0;
             const RECT* suggested = (const RECT*)lp;
             settings_make_fonts(s);
             SetWindowPos(hwnd, NULL, suggested->left, suggested->top,
@@ -638,7 +642,6 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         }
 
         case WM_NOTIFY: {
-            if (!s) return 0;
             const NMHDR* hdr = (const NMHDR*)lp;
             if (hdr->hwndFrom == s->_tabs && hdr->code == TCN_SELCHANGE) {
                 s->_dirty = true;
@@ -651,29 +654,28 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 1;   /* WM_PAINT fills the client area itself */
 
         case WM_PRINTCLIENT:
-            if (s) settings_paint(s, (HDC)wp);
+            settings_paint(s, (HDC)wp);
             return 0;
 
         case WM_PAINT: {
             PAINTSTRUCT ps;
             BeginPaint(hwnd, &ps);
-            if (s) settings_paint(s, ps.hdc);
+            settings_paint(s, ps.hdc);
             EndPaint(hwnd, &ps);
             return 0;
         }
 
         case WM_MOUSEWHEEL:
-            if (s) settings_set_scroll(s, s->_scroll_pos -
-                                         settings_wheel_notches(wp) *
-                                         dpi_scale(SET_ROW_H, GetDpiForWindow(hwnd)));
+            settings_set_scroll(s, s->_scroll_pos -
+                                 settings_wheel_notches(wp) *
+                                 dpi_scale(SET_ROW_H, GetDpiForWindow(hwnd)));
             return 0;
 
         case WM_COMMAND:
-            if (s) return settings_command(s, wp, lp);
-            return 0;
+            return settings_command(s, wp, lp);
 
         case WM_DRAWITEM:
-            if (s) settings_draw_item(s, (const DRAWITEMSTRUCT*)lp);
+            settings_draw_item(s, (const DRAWITEMSTRUCT*)lp);
             return 0;
 
         case WM_CLOSE:
@@ -683,7 +685,7 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_DESTROY:
             /* The object the window was built from goes with it; the page gets
                its handle first, so its WM_DESTROY cannot use a freed object. */
-            SetWindowLongPtrW(s ? s->_panel : NULL, GWLP_USERDATA, 0);
+            SetWindowLongPtrW(s->_panel, GWLP_USERDATA, 0);
             settings_object_free(s);
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
             return 0;
@@ -709,28 +711,43 @@ static bool settings_register(void)
     return true;
 }
 
-SettingsWindow* settings_window_find(void)
+/* The object behind a settings window handle. */
+static SettingsWindow* settings_object(HWND settings)
+{
+    if (!settings) return NULL;
+    return (SettingsWindow*)GetWindowLongPtrW(settings, GWLP_USERDATA);
+}
+
+/* FindWindowW searches the whole desktop, so the hit must belong to this
+   process to count. */
+static HWND settings_window_handle(void)
 {
     HWND h = FindWindowW(SETTINGS_CLASS, NULL);
     if (!h) return NULL;
-    return (SettingsWindow*)GetWindowLongPtrW(h, GWLP_USERDATA);
+
+    DWORD pid = 0;
+    if (!GetWindowThreadProcessId(h, &pid) || pid != GetCurrentProcessId()) return NULL;
+    return h;
 }
 
-SettingsWindow* settings_window_open(HWND owner)
+SettingsWindow* settings_window_current(void)
 {
-    app_assert(owner != NULL);
+    return settings_object(settings_window_handle());
+}
 
-    SettingsWindow* s = settings_window_find();
-    if (s) return s;
+SettingsWindow* settings_window_ensure(HWND parent)
+{
+    SettingsWindow* existing = settings_window_current();
+    if (existing) return existing;
 
     if (!settings_register()) return NULL;
 
-    UINT dpi = GetDpiForWindow(owner);
+    UINT dpi = GetDpiForWindow(parent ? parent : GetDesktopWindow());
     HWND h = CreateWindowExW(0, SETTINGS_CLASS, L"Settings",
                              WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                              CW_USEDEFAULT, CW_USEDEFAULT,
                              dpi_scale(SET_CLIENT_W, dpi), dpi_scale(SET_CLIENT_H, dpi),
-                             owner, NULL, GetModuleHandleW(NULL), NULL);
+                             parent, NULL, GetModuleHandleW(NULL), NULL);
     if (!h) {
         char* why = win_error_text(GetLastError());
         util_set_error("could not create the settings window (%s)", why);
@@ -738,13 +755,10 @@ SettingsWindow* settings_window_open(HWND owner)
         return NULL;
     }
     if (!stubs_active()) ShowWindow(h, SW_SHOW);
-    return settings_window_find();
+    return settings_object(h);
 }
 
-void settings_window_close(void)
+void settings_window_close(SettingsWindow* settings)
 {
-    HWND h = FindWindowW(SETTINGS_CLASS, NULL);
-    if (h) DestroyWindow(h);
+    if (settings) DestroyWindow(settings->_hwnd);
 }
-
-HWND settings_window_handle(const SettingsWindow* s) { return s ? s->_hwnd : NULL; }

@@ -14,26 +14,25 @@
    doc/rendering.md.
    -------------------------------------------------------------------------- */
 
-/* One settings window for the whole app. Its members are private to
-   ui_settings.c; the object lives as long as its window does. */
+/* There is one settings window, and its HWND is its identity: the
+   `SettingsWindow` object is the window's user data, private to ui_settings.c
+   and alive as long as the window is. */
 typedef struct SettingsWindow SettingsWindow;
 
 /* Posted to the owner window when the settings dialog commits a change, so the
    main window repaints. */
 #define WM_SETTINGS_CHANGED (WM_APP + 2)
 
-/* The settings window owned by `owner`: the one that is already open, or a new
-   one when there is none. NULL when creation failed; util_last_error() then
-   holds the reason. */
-SettingsWindow* settings_window_open(HWND owner);
+/* The settings window of this process: NULL while it is closed. */
+SettingsWindow* settings_window_current(void);
 
-/* The open settings window, NULL when there is none. */
-SettingsWindow* settings_window_find(void);
+/* The settings window, created with `parent` as its owner when there is none.
+   `parent` may be NULL: the dialog then stands on its own. NULL when creation
+   failed; util_last_error() then holds the reason. */
+SettingsWindow* settings_window_ensure(HWND parent);
 
 /* Destroy the settings window; does nothing when there is none. */
-void settings_window_close(void);
-
-HWND settings_window_handle(const SettingsWindow* settings);
+void settings_window_close(SettingsWindow* settings);
 
 
 #ifndef WITHOUT_TESTS
@@ -44,6 +43,9 @@ const char* test_settings_tab_id(const SettingsWindow* s, int index);
 /* The tab control carrying the strip, and selecting one of its tabs. */
 HWND        test_settings_tab_control(const SettingsWindow* s);
 bool        test_settings_select_tab(SettingsWindow* s, int index);
+
+/* A capture of the whole settings window, child controls included. */
+struct Frame* test_settings_capture(const SettingsWindow* s);
 
 /* The active tab index (-1 when the id is unknown). */
 int         test_settings_active_tab(const SettingsWindow* s);
