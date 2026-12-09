@@ -371,6 +371,46 @@ static void t15_25_colour_edits_drive_the_swatch(void)
     test_settings_close(s);
 }
 
+/* -------------------------------------------------------------- T15.69 */
+
+/* The preview of a colour key repaints on the change itself: its pixels carry
+   the new value without the page being rebuilt. A swatch is owner-drawn, so it
+   has no pixels of its own: they come from the page capture. */
+static void t15_69_the_preview_repaints_on_a_change(void)
+{
+    SettingsWindow* s = test_settings_open();
+    if (!s) return;
+
+    test_settings_tab(s, "colors");
+
+    const char* key = "text-selection-color";
+    HWND swatch = test_settings_swatch_button(s, key);
+    expect(swatch != NULL, "text-selection-color has no colour preview");
+    if (!swatch) { test_settings_close(s); return; }
+
+    const ConfigKey* found = config_find_key(key);
+    expect(found != NULL, "'%s' is not a config key", key);
+
+    settings_accept(s, found, "#0a1b2c");
+
+    int x, y, w, h;
+    expect(test_settings_swatch_rect(s, key, &x, &y, &w, &h),
+           "the preview has no rectangle");
+
+    Frame* f = test_window_capture(s->_hwnd);
+    if (!f) { test_settings_close(s); return; }
+
+    int r, g, b;
+    bool painted = test_frame_px(f, x + w / 2, y + h / 2, &r, &g, &b, NULL);
+    test_frame_free(f);
+
+    expect(painted, "the preview has no pixels");
+    expect(r == 0x0a && g == 0x1b && b == 0x2c,
+           "the preview shows %d,%d,%d instead of 10,27,44", r, g, b);
+
+    test_settings_close(s);
+}
+
 /* -------------------------------------------------------------- T15.26 */
 
 /* The menu-layout edit is multiline: a newline typed at the keyboard stays in
@@ -1340,6 +1380,7 @@ const Test phase15_input_tests[] = {
     UNIT_TEST("T15.23", "number edits stage typed digits and clamp out of range",      t15_23_number_edits_stage_digits_and_clamp),
     UNIT_TEST("T15.24", "float edits stage decimal values and reject garbage",       t15_24_float_edits_stage_decimal_values),
     UNIT_TEST("T15.25", "colour edits stage the hex value and paint the swatch",     t15_25_colour_edits_drive_the_swatch),
+    UNIT_TEST("T15.69", "a colour change repaints its preview straight away",        t15_69_the_preview_repaints_on_a_change),
     UNIT_TEST("T15.26", "layout edits are multiline and keep newlines",              t15_26_layout_edits_are_multiline),
     UNIT_TEST("T15.27", "binding chips follow the triggers and can be removed",      t15_27_binding_chips_follow_the_triggers),
     UNIT_TEST("T15.28", "revert and reset restore the opened value and the default", t15_28_revert_and_reset_buttons),

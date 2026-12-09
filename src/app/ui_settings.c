@@ -195,6 +195,21 @@ static void settings_update_changed(SettingsWindow* s)
     for (int i = 0; i < config_key_count(); ++i) settings_mark_changed(s, i);
 }
 
+/* The colour preview paints the staged value, so a stage change reaches it
+   straight away: the preview window alone is invalidated. An invisible preview
+   is painted when its page shows it. */
+static void settings_refresh_swatch(SettingsWindow* s, int key_index)
+{
+    app_assert(s != NULL);
+    app_assert(key_index >= 0 && key_index < config_key_count());
+
+    HWND swatch = s->_ctl[key_index].swatch;
+    if (!swatch) return;
+    if (!(GetWindowLongPtrW(swatch, GWL_STYLE) & WS_VISIBLE)) return;
+
+    InvalidateRect(swatch, NULL, TRUE);
+}
+
 /* Store `text` for `key` in the stage; false when the value was rejected. A
    text that is already staged is no attempt at all: nothing changes. */
 bool settings_accept(SettingsWindow* s, const ConfigKey* key, const char* text)
@@ -212,6 +227,7 @@ bool settings_accept(SettingsWindow* s, const ConfigKey* key, const char* text)
     int index = (int)(key - config_key_table(NULL));
     app_assert(index >= 0 && index < config_key_count());
     settings_mark_changed(s, index);
+    if (ok) settings_refresh_swatch(s, index);
 
     s->_dirty = true;
     return ok;
@@ -321,6 +337,7 @@ static void settings_cancel(SettingsWindow* s)
     config_warnings_clear(&s->_warnings);
     settings_update_changed(s);
     settings_sync_values(s);
+    for (int i = 0; i < config_key_count(); ++i) settings_refresh_swatch(s, i);
 
     s->_dirty = true;
     settings_layout(s);
