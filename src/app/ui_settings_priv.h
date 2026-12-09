@@ -142,7 +142,7 @@ struct SettingsWindow {
     int     _bar_w;                          /* width of the page's scroll bar, 0 = none */
 
     HFONT  _head_font, _label_font, _small_font, _mono_font, _italic_font; /* [0..1] [owned] */
-    HBRUSH _bg_brush, _band_brush, _ink_brush;                              /* [0..1] [owned] */
+    HBRUSH _bg_brush, _band_brush, _ink_brush;                             /* [0..1] [owned] */
 
     ConfigWarnings _warnings;               /* [owned] rejected values of this dialog */
 };

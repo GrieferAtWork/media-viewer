@@ -82,4 +82,15 @@ int _test_exception_filter(const char* thread_name, /*DWORD*/unsigned long code)
     } __except (_test_exception_filter(thread_name, GetExceptionCode())) { }
 #endif
 
+
+/* >> gle_warnif(InvalidateRect(...))
+ * Print a warning (with GetLastError() info) to stdout if the given `expr` evaluates to `true` */
+#if defined(WITHOUT_TESTS) || !defined(_DEBUG)
+#define gle_warnif(expr) (void)(expr)
+#else // WITHOUT_TESTS || !_DEBUG
+void _gle_emit_warning(const char* expr, const char* file, int line, const char* func);
+#define gle_warnif(expr) (void)((expr) && (_gle_emit_warning(#expr, __FILE__, __LINE__, __func__), 0))
+#endif // !WITHOUT_TESTS && _DEBUG
+
+
 #endif

@@ -169,6 +169,7 @@ A general-purpose image/video/text viewer application for Windows.
 	- `// [lock]`: for functions (rather than fields): means that all locking is done internally, and is thus safe to call from any thread, at any time. Never applies to init/fini, when there is no lock, or when not thread-safe for some other reason.
 - Don't use `app_assert(A && B)`. Use `app_assert(A); app_assert(B);` on separate lines so failures show which sub-expression actually failed.
 - Invariants assumed by a function must be `app_assert()`ed first
+- OS functions that can fail, but whose return value is ignored, must be wrapped with `gle_warnif` (e.g. `gle_warnif(!InvalidateRect(...))`)
 
 ### Error fixing hints
 

@@ -674,3 +674,45 @@ restart:
 #undef MSG_FMT
 #undef MSG_ARGS
 }
+
+#ifdef _DEBUG
+static void gle_output_string(const char* s)
+{
+    if (!s) return;
+    OutputDebugStringA(s);
+    if (stubs_active()) printf("%s", s);
+}
+
+static void gle_output_int(int v)
+{
+    char buf[128]; // Enough for any sizeof(int)
+    sprintf(buf, "%d", v);
+    gle_output_string(buf);
+}
+
+void _gle_emit_warning(const char* expr, const char* file, int line, const char* func)
+{
+    DWORD err = GetLastError();
+    if (!stubs_active() && !IsDebuggerPresent())
+        return;
+    gle_output_string("[warn:");
+    if (g_current_id && *g_current_id) {
+        gle_output_string(g_current_id);
+        gle_output_string(":");
+    }
+    gle_output_string(test_simplify_file(file));
+    gle_output_string(":");
+    gle_output_int(line);
+    if (func) {
+        gle_output_string(":");
+        gle_output_string(func);
+    }
+    gle_output_string("]: unexpected error in '");
+    gle_output_string(expr);
+    gle_output_string("': ");
+    char *gle_message = win_error_text(err);
+    gle_output_string(gle_message);
+    free(gle_message);
+    gle_output_string("\n");
+}
+#endif // _DEBUG

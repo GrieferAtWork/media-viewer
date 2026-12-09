@@ -1,6 +1,7 @@
 #include "definc.h"
 
 #include "util.h"
+#include "stubs.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -707,7 +708,7 @@ static HANDLE perf_log_open(void)
     return g_perf_log;
 }
 
-static const char* simplify_file(const char* file)
+const char* test_simplify_file(const char* file)
 {
     static const char this_file[] = __FILE__;
     for (int i = 0; i < countof(this_file); ++i)
@@ -721,7 +722,7 @@ static const char* simplify_file(const char* file)
 
 void perf_trace_impl(const char* file, int line, const char* fmt, ...)   // [lock]
 {
-    file = simplify_file(file);
+    file = test_simplify_file(file);
     va_list ap;
     va_start(ap, fmt);
     char* msg = heap_format_v(fmt, ap);

@@ -164,6 +164,8 @@ void     perf_span_end_impl(PerfSpan span, const char* file, int line,
 #define perf_span_end(name, ...) \
     (perf_trace_enabled ? perf_span_end_impl(name, __FILE__, __LINE__, __VA_ARGS__) : (void)0)
 
+const char* test_simplify_file(const char* file);
+
 /* --------------------------------------------------------------------------
    Debug instrumentation.
    test_debug_runtime_setup() routes CRT errors to stderr and, in a debug build,
