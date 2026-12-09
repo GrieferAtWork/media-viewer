@@ -367,7 +367,7 @@ LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
     }
 
     if (id == SET_ID_APPLY)  { settings_apply(s, false); return 0; }
-    if (id == SET_ID_SAVE)   { settings_apply(s, true);  return 0; }
+    if (id == SET_ID_SAVE)   { settings_apply(s, true);  window_close_settings(s->_owner); return 0; }
     if (id == SET_ID_CANCEL) { settings_cancel(s);       return 0; }
 
     if (id >= SET_ID_SWATCH && id < SET_ID_SWATCH + config_key_count()) {

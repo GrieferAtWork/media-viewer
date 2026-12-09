@@ -24,7 +24,7 @@ tests the optimized build).
 | 11 | T11.1 – T11.39 | text pane, split unit, panes, backdrops |
 | 12 | T12.1 – T12.30 | change watch, clipboard reference, trash, reload |
 | 13 | T13.1 – T13.26, T13.30 – T13.37 | FFmpeg video, position store |
-| 15 | T15.1 – T15.64 | settings window, widgets, scrolling |
+| 15 | T15.1 – T15.67 | settings window, widgets, scrolling |
 
 ## Known flaky tests
 

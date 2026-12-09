@@ -445,7 +445,9 @@ bool config_apply(const Config* stage)   // [lock]
             free(text);
         }
     }
-    if (config_normalize(&g_config)) g_dirty = true;
+    /* A value the stage brought in is a change, whatever the derived rules do. */
+    bool derived = config_normalize(&g_config);
+    if (changed_keys > 0 || derived) g_dirty = true;
 
     config_unlock();
     return changed_keys > 0;

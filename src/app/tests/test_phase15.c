@@ -774,6 +774,87 @@ static void t15_48_warnings_sit_in_the_status_band(Window* win)
     }
 }
 
+/* -------------------------------------------------------------- T15.66 */
+
+/* A staged value Apply commits marks the config dirty; an Apply of nothing
+   changed does not. */
+static void t15_66_apply_marks_the_config_dirty(Window* win)
+{
+    config_reset();
+    expect(!test_config_dirty(), "config_reset() left the config dirty");
+
+    char* path = fixture_path("settings-phase15-dirty.ini");
+    config_set_path(path);
+    free(path);
+
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "zoom");
+    expect(test_settings_set_text(s, "zoom-step", "0.4"), "zoom-step rejected");
+    test_settings_click(s, "apply");
+
+    expect(test_config_dirty(), "Apply of a staged change left the config clean");
+    expect(config_save(), "the applied change was not written");
+    expect(!test_config_dirty(), "a successful write left the config dirty");
+
+    size_t len = 0;
+    char* text = heap_read_file(config_path(), &len);
+    expect(text != NULL, "the file Apply wrote could not be read: %s", util_last_error());
+    if (text) {
+        expect(strstr(text, "zoom-step=0.4") != NULL, "the written file has no zoom-step line");
+        free(text);
+    }
+
+    /* The stage now matches the live model: applying it again changes nothing. */
+    test_settings_click(s, "apply");
+    expect(!test_config_dirty(), "Apply of unchanged values marked the config dirty");
+}
+
+/* -------------------------------------------------------------- T15.67 */
+
+/* Save commits the stage, writes the .ini and closes the dialog; Apply keeps it
+   open. */
+static void t15_67_save_closes_the_dialog(Window* win)
+{
+    config_reset();
+
+    char* path = fixture_path("settings-phase15-save.ini");
+    config_set_path(path);
+    free(path);
+
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "zoom");
+    expect(test_settings_set_text(s, "zoom-step", "0.2"), "zoom-step rejected");
+
+    HWND dialog = settings_window_handle(s);
+    test_settings_click(s, "save");
+
+    expect(window_settings(win) == NULL, "the settings window is still open after Save");
+    expect(!IsWindow(dialog), "Save left the settings window alive");
+
+    char* live = test_config_value_text("zoom-step");
+    expect(live && strcmp(live, "0.2") == 0, "after Save zoom-step reads '%s'", live ? live : "");
+    free(live);
+
+    size_t len = 0;
+    char* text = heap_read_file(config_path(), &len);
+    expect(text != NULL, "the file Save wrote could not be read: %s", util_last_error());
+    if (text) {
+        expect(strstr(text, "zoom-step=0.2") != NULL, "the written file has no zoom-step line");
+        expect(!test_config_dirty(), "Save left the config dirty after writing it");
+        free(text);
+    }
+
+    SettingsWindow* again = test_settings_open(win);
+    if (!again) return;
+    test_settings_tab(again, "zoom");
+    test_settings_click(again, "apply");
+    expect(window_settings(win) != NULL, "Apply closed the settings window");
+}
+
 const Test phase15_settings_tests[] = {
     INTEGRATION_TEST("T15.1", "the All settings page holds a control for every config key",    t15_1_every_key_has_a_control),
     INTEGRATION_TEST("T15.2", "every key has its home tab, keys without one only All settings",  t15_2_tabs_hold_their_own_keys),
@@ -795,5 +876,7 @@ const Test phase15_settings_tests[] = {
     INTEGRATION_TEST("T15.18", "clicking a tab in the strip selects it and rebuilds the page",   t15_18_clicking_a_tab_selects_it),
     INTEGRATION_TEST("T15.44", "section headings are bold and their options indented",           t15_44_headings_are_bold_and_options_indented),
     INTEGRATION_TEST("T15.48", "warnings sit in the status band and shift nothing",              t15_48_warnings_sit_in_the_status_band),
+    INTEGRATION_TEST("T15.66", "Apply marks the config dirty so the change is written",          t15_66_apply_marks_the_config_dirty),
+    INTEGRATION_TEST("T15.67", "Save writes the .ini and closes the settings window",            t15_67_save_closes_the_dialog),
     TEST_TABLE_END
 };
