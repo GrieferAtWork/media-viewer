@@ -42,42 +42,13 @@ static int control_height(const ConfigKey* key, int row_h, UINT dpi)
     return dpi_scale(SET_EDIT_H, dpi);
 }
 
-/* ---------------------------------------------------------------- visibility */
-
-static void set_visible(HWND h, bool shown)
-{
-    if (!h) return;
-    bool is_shown = (GetWindowLongPtrW(h, GWL_STYLE) & WS_VISIBLE) != 0;
-    if (is_shown != shown) ShowWindow(h, shown ? SW_SHOW : SW_HIDE);
-}
-
-/* The only place that decides what is on screen: every window of every key is
-   accounted for, so a page cannot leave one behind. */
-static void page_visibility(SettingsWindow* s)
-{
-    bool glyphs = (s->_tab == ALL_TAB);
-
-    set_visible(s->_filter, s->_tab == ALL_TAB);
-
-    for (int i = 0; i < config_key_count(); ++i) {
-        SettingsControl* ctl = &s->_ctl[i];
-        bool on = ctl->on_page;
-
-        set_visible(ctl->value,  on);
-        set_visible(ctl->swatch, on);
-        set_visible(ctl->revert, on && glyphs);
-        set_visible(ctl->reset,  on && glyphs);
-
-        for (int k = 0; k < MAX_BINDINGS_PER_COMMAND; ++k)
-            set_visible(ctl->chip[k], on && k < ctl->chip_count);
-    }
-}
-
 /* ---------------------------------------------------------------- measuring */
 
 static int measure_label_width(SettingsWindow* s, const ConfigKey* table,
                                const char* filter, HDC dc, UINT dpi)
 {
+    perf_span(labels);
+
     int widest = 0;
     for (int i = 0; i < config_key_count(); ++i) {
         if (!key_listed(s, &table[i], filter)) continue;
@@ -89,6 +60,8 @@ static int measure_label_width(SettingsWindow* s, const ConfigKey* table,
         free(wide);
         if (sz.cx > widest) widest = sz.cx;
     }
+
+    perf_span_end(labels, "settings label widths over %d keys", config_key_count());
     return widest;
 }
 
@@ -111,6 +84,7 @@ static int prepare_chips(SettingsWindow* s, const ConfigKey* key, SettingsContro
                          HDC dc, int cw, UINT dpi)
 {
     app_assert(ctl != NULL);
+    perf_span(chips);
 
     int staged = s->_stage.binding_count[key->slot];
     if (staged > MAX_BINDINGS_PER_COMMAND) staged = MAX_BINDINGS_PER_COMMAND;
@@ -143,6 +117,7 @@ static int prepare_chips(SettingsWindow* s, const ConfigKey* key, SettingsContro
     }
 
     ctl->chip_count = count;
+    perf_span_end(chips, "settings chips of '%s': %d shown", key->name, count);
     return cw - taken;
 }
 
@@ -192,6 +167,8 @@ static void grow_rows(SettingsWindow* s, int needed)
 static void build_rows(SettingsWindow* s, const ConfigKey* table,
                        const char* filter, UINT dpi)
 {
+    perf_span(rows);
+
     int keys = config_key_count();
     int listed = 0;
     for (int i = 0; i < keys; ++i) {
@@ -258,6 +235,8 @@ static void build_rows(SettingsWindow* s, const ConfigKey* table,
 
     free(order);
     s->_content_h = y;
+
+    perf_span_end(rows, "settings rows: %d of %d keys listed, %d rows", listed, keys, s->_row_count);
 }
 
 /* Give every row its control column: the label takes its measured width, the
@@ -287,45 +266,79 @@ static void size_columns(SettingsWindow* s, const ConfigKey* table, HDC dc, UINT
 
 /* ---------------------------------------------------------------- placement */
 
-/* Every row of the page gets its geometry, visible or not: a row scrolled out
-   of the page window is clipped by it, and its windows still have to hold the
-   size the layout gave them so they read right when the page scrolls back. */
-
-/* MoveWindow updates the parent's child clip region, which costs a pass over
-   every child of the page: a control is only moved when its position or width
-   actually changed. Moves are deferred so a whole page is repositioned in one
-   screen-refreshing cycle. */
+/* Showing or hiding a window repaints on its own, so visibility travels with
+   the move: every window of every key is accounted for in one deferred batch
+   and lands in a single screen-refreshing cycle. A control is entered only
+   when its state or its geometry changed, since each deferred entry costs a
+   pass over the parent's children. A row scrolled out of the page window is
+   clipped by it and keeps the geometry the layout gave it. */
 static void place_control(SettingsWindow* s, HDWP* batch, HWND h,
-                          int x, int y, int w, int hh)
+                          int x, int y, int w, int hh, bool shown)
 {
-    if (!h || !(GetWindowLongPtrW(h, GWL_STYLE) & WS_VISIBLE)) return;
+    if (!h) return;
 
-    RECT cur;
-    if (GetWindowRect(h, &cur)) {
-        POINT tl = { cur.left, cur.top };
-        if (ScreenToClient(s->_panel, &tl) &&
-            tl.x == x && tl.y == y && (int)(cur.right - cur.left) == w)
-            return;
+    bool is_shown = (GetWindowLongPtrW(h, GWL_STYLE) & WS_VISIBLE) != 0;
+    UINT flags = SWP_NOZORDER | SWP_NOACTIVATE;
+
+    if (!shown) {
+        if (!is_shown) return;
+        flags |= SWP_HIDEWINDOW | SWP_NOMOVE | SWP_NOSIZE;
+    } else {
+        flags |= SWP_SHOWWINDOW;
+
+        RECT cur;
+        if (is_shown && GetWindowRect(h, &cur)) {
+            POINT tl = { cur.left, cur.top };
+            if (ScreenToClient(s->_panel, &tl) &&
+                tl.x == x && tl.y == y && (int)(cur.right - cur.left) == w)
+                return;
+        }
+        hh = settings_larger(1, hh);
     }
-
-    int th = settings_larger(1, hh);
 
     if (*batch) {
-        HDWP next = DeferWindowPos(*batch, h, NULL, x, y, w, th, SWP_NOZORDER);
+        HDWP next = DeferWindowPos(*batch, h, NULL, x, y, w, hh, flags);
         if (next) { *batch = next; return; }
-        /* A deferral that fails ends the batch: the rest move one by one. */
+        /* A deferral that fails ends the batch: the rest go one by one. */
         *batch = NULL;
     }
-    MoveWindow(h, x, y, w, th, TRUE);
+
+    ShowWindow(h, shown ? SW_SHOWNA : SW_HIDE);
+    if (shown) MoveWindow(h, x, y, w, hh, TRUE);
+}
+
+/* A window of a key that is not on the page: hidden, its geometry left alone
+   until the key is listed again. */
+static void hide_control(SettingsWindow* s, HDWP* batch, HWND h)
+{
+    place_control(s, batch, h, 0, 0, 1, 1, false);
 }
 
 static void place_page(SettingsWindow* s, const ConfigKey* table, UINT dpi)
 {
+    perf_span(place);
+
     int gap  = dpi_scale(8, dpi);
     int icon = dpi_scale(SET_ICON_W, dpi);
     int glyph = (s->_tab == ALL_TAB) ? 2 * icon + gap : 0;
+    bool glyphs = (s->_tab == ALL_TAB);
 
-    HDWP batch = BeginDeferWindowPos(s->_row_count * 4 + 1);
+    /* Every window of every key is accounted for, so a page cannot leave one
+      behind; the count is the upper bound of the batch. */
+    HDWP batch = BeginDeferWindowPos(config_key_count() * (4 + MAX_BINDINGS_PER_COMMAND) + 2);
+
+    for (int i = 0; i < config_key_count(); ++i) {
+        const SettingsControl* ctl = &s->_ctl[i];
+        if (ctl->on_page) continue;
+        hide_control(s, &batch, ctl->value);
+        hide_control(s, &batch, ctl->swatch);
+        hide_control(s, &batch, ctl->revert);
+        hide_control(s, &batch, ctl->reset);
+        for (int k = 0; k < MAX_BINDINGS_PER_COMMAND; ++k)
+            hide_control(s, &batch, ctl->chip[k]);
+    }
+
+    if (!glyphs) hide_control(s, &batch, s->_filter);
 
     for (int r = 0; r < s->_row_count; ++r) {
         const SettingsRow* row = &s->_rows[r];
@@ -333,7 +346,7 @@ static void place_page(SettingsWindow* s, const ConfigKey* table, UINT dpi)
         int y = row->y - s->_scroll_pos;
 
         if (row->type == ROW_FILTER) {
-            place_control(s, &batch, s->_filter, row->x, y, row->w, dpi_scale(SET_EDIT_H, dpi));
+            place_control(s, &batch, s->_filter, row->x, y, row->w, dpi_scale(SET_EDIT_H, dpi), true);
             continue;
         }
         if (row->type != ROW_CONTROL) continue;
@@ -341,31 +354,35 @@ static void place_page(SettingsWindow* s, const ConfigKey* table, UINT dpi)
         const ConfigKey* key = &table[row->key];
         SettingsControl* ctl = &s->_ctl[row->key];
 
-        place_control(s, &batch, ctl->value, row->x, y, row->w, control_height(key, row->h, dpi));
+        place_control(s, &batch, ctl->value, row->x, y, row->w, control_height(key, row->h, dpi), true);
 
         if (key->kind == CFG_COLOUR) {
             int sx = row->x + row->w + gap;
             int sw = settings_larger(1, s->_panel_w - glyph - sx);
-            place_control(s, &batch, ctl->swatch, sx, y, sw, row->h);
+            place_control(s, &batch, ctl->swatch, sx, y, sw, row->h, true);
         }
 
-        if (s->_tab == ALL_TAB) {
+        if (glyphs) {
+            /* The band is flush with the page edge: revert, a gap, reset. */
             int gx = s->_panel_w - glyph;
-            place_control(s, &batch, ctl->revert, gx - icon, y, icon, icon);
-            place_control(s, &batch, ctl->reset,  gx, y, icon, icon);
+            place_control(s, &batch, ctl->revert, gx + gap, y, icon, icon, true);
+            place_control(s, &batch, ctl->reset,  gx + gap + icon, y, icon, icon, true);
         }
 
         if (key->kind == CFG_BINDING) {
             int chip_gap = dpi_scale(SET_CHIP_GAP, dpi);
             int chip_x = row->x + row->w + chip_gap;
-            for (int i = 0; i < ctl->chip_count; ++i) {
-                place_control(s, &batch, ctl->chip[i], chip_x, y, ctl->chip_w[i], row->h);
+            for (int i = 0; i < MAX_BINDINGS_PER_COMMAND; ++i) {
+                if (i >= ctl->chip_count) { hide_control(s, &batch, ctl->chip[i]); continue; }
+                place_control(s, &batch, ctl->chip[i], chip_x, y, ctl->chip_w[i], row->h, true);
                 chip_x += ctl->chip_w[i] + chip_gap;
             }
         }
     }
 
     if (batch) EndDeferWindowPos(batch);
+
+    perf_span_end(place, "settings placement of %d rows", s->_row_count);
 }
 
 static void set_button_state(HWND h, bool enabled)
@@ -490,7 +507,6 @@ void settings_layout(SettingsWindow* s)
 
     free(filter);
 
-    page_visibility(s);
     place_page(s, table, dpi);
     refresh_states(s);
 

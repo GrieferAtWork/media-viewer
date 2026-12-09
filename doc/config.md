@@ -265,8 +265,8 @@ The settings dialog edits a copy rather than the live model:
 - `config_stage_set(&stage, key, text, &warnings)` runs the same validation and
   normalisation as a live setter, on the copy.
 - `config_apply(&stage)` commits every key of the copy into the live config and
-  returns whether anything changed; a committed value sets the dirty flag, so
-  `config_save()` writes afterwards.
+  returns whether anything changed; a committed value sets the dirty flag, so the
+  next `config_save()` (the one on app exit) writes it.
 
 Window geometry is never taken from a stage: `window.c` records the placement of
 the live window, and the dialog re-writes those keys from the live model before

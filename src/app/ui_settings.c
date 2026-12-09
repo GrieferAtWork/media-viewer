@@ -268,13 +268,12 @@ static void settings_sync_geometry(SettingsWindow* s)
     }
 }
 
-static void settings_apply(SettingsWindow* s, bool write)
+static void settings_apply(SettingsWindow* s)
 {
     app_assert(s != NULL);
 
     settings_sync_geometry(s);
     bool changed = config_apply(&s->_stage);
-    if (write) config_save();
 
     config_warnings_clear(&s->_warnings);
     settings_update_changed(s);
@@ -338,8 +337,8 @@ LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
         return 0;
     }
 
-    if (id == SET_ID_APPLY)  { settings_apply(s, false); return 0; }
-    if (id == SET_ID_SAVE)   { settings_apply(s, true);  DestroyWindow(s->_hwnd); return 0; }
+    if (id == SET_ID_APPLY)  { settings_apply(s); return 0; }
+    if (id == SET_ID_SAVE)   { settings_apply(s); DestroyWindow(s->_hwnd); return 0; }
     if (id == SET_ID_CANCEL) { settings_cancel(s);       return 0; }
 
     if (id >= SET_ID_SWATCH && id < SET_ID_SWATCH + config_key_count()) {
@@ -650,8 +649,10 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_NOTIFY: {
             const NMHDR* hdr = (const NMHDR*)lp;
             if (hdr->hwndFrom == s->_tabs && hdr->code == TCN_SELCHANGE) {
+                perf_span(tab);
                 s->_dirty = true;
                 settings_layout(s);
+                perf_span_end(tab, "settings tab '%s' opened", g_tabs[s->_tab].label);
             }
             return 0;
         }

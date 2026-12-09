@@ -845,13 +845,15 @@ static void t15_66_apply_marks_the_config_dirty(void)
 
 /* -------------------------------------------------------------- T15.67 */
 
-/* Save commits the stage, writes the .ini and closes the dialog; Apply keeps it
-   open. */
+/* Save commits the stage and closes the dialog; Apply keeps it open. The .ini is
+   written by the exit save, not by the dialog. */
 static void t15_67_save_closes_the_dialog(void)
 {
     config_reset();
 
     char* path = fixture_path("settings-phase15-save.ini");
+    wchar_t* wide = wide_from_utf8(path);
+    if (wide) { DeleteFileW(wide); free(wide); }
     config_set_path(path);
     free(path);
 
@@ -871,12 +873,21 @@ static void t15_67_save_closes_the_dialog(void)
     expect(live && strcmp(live, "0.2") == 0, "after Save zoom-step reads '%s'", live ? live : "");
     free(live);
 
+    expect(test_config_dirty(), "Save did not leave the config dirty for the exit save");
+
     size_t len = 0;
     char* text = heap_read_file(config_path(), &len);
-    expect(text != NULL, "the file Save wrote could not be read: %s", util_last_error());
+    expect(text == NULL, "Save wrote the .ini before the exit save");
+    free(text);
+
+    expect(config_save(), "the exit save did not write the staged values");
+    expect(!test_config_dirty(), "the exit save left the config dirty");
+
+    text = heap_read_file(config_path(), &len);
+    expect(text != NULL, "the file the exit save wrote could not be read: %s", util_last_error());
     if (text) {
         expect(strstr(text, "zoom-step=0.2") != NULL, "the written file has no zoom-step line");
-        expect(!test_config_dirty(), "Save left the config dirty after writing it");
+        expect(!test_config_dirty(), "the write left the config dirty");
         free(text);
     }
 
@@ -910,6 +921,6 @@ const Test phase15_settings_tests[] = {
     UNIT_TEST("T15.44", "section headings are bold and their options indented",           t15_44_headings_are_bold_and_options_indented),
     UNIT_TEST("T15.48", "warnings sit in the status band and shift nothing",              t15_48_warnings_sit_in_the_status_band),
     UNIT_TEST("T15.66", "Apply marks the config dirty so the change is written",          t15_66_apply_marks_the_config_dirty),
-    UNIT_TEST("T15.67", "Save writes the .ini and closes the settings window",            t15_67_save_closes_the_dialog),
+    UNIT_TEST("T15.67", "Save commits the stage and closes the settings window",          t15_67_save_closes_the_dialog),
     TEST_TABLE_END
 };

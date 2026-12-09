@@ -66,6 +66,8 @@ bool settings_panel_bar_rect(const SettingsWindow* s, int* x, int* y, int* w, in
    front of it. */
 void settings_paint_panel(SettingsWindow* s, HDC dc, const RECT* area)
 {
+    perf_span(paint);
+
     RECT client;
     if (!GetClientRect(s->_panel, &client)) return;
 
@@ -107,6 +109,8 @@ void settings_paint_panel(SettingsWindow* s, HDC dc, const RECT* area)
                   (s->_tab == ALL_TAB && s->_ctl[row->key].changed) ? s->_italic_font : s->_label_font,
                   ink);
     }
+
+    perf_span_end(paint, "settings page paint of %d rows", s->_row_count);
 }
 
 static LRESULT panel_button_color(SettingsWindow* s, HDC dc, HWND btn)

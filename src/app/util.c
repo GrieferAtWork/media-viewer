@@ -707,8 +707,21 @@ static HANDLE perf_log_open(void)
     return g_perf_log;
 }
 
+static const char* simplify_file(const char* file)
+{
+    static const char this_file[] = __FILE__;
+    for (int i = 0; i < countof(this_file); ++i)
+        if (file[i] != this_file[i]) {
+            while (i && file[i - 1] != '\\' && file[i - 1] != '/')
+                --i;
+            return file + i;
+        }
+    return file;
+}
+
 void perf_trace_impl(const char* file, int line, const char* fmt, ...)   // [lock]
 {
+    file = simplify_file(file);
     va_list ap;
     va_start(ap, fmt);
     char* msg = heap_format_v(fmt, ap);
