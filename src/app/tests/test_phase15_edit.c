@@ -51,9 +51,9 @@ static char* control_text(HWND h)
    scrolls instead of dropping characters at its edge, and filters nothing. The
    text typed past the width of a box - the ';' separated wildcard list of the
    view-order filter, for instance - stays whole. */
-static void t15_55_no_edit_refuses_typed_characters(Window* win)
+static void t15_55_no_edit_refuses_typed_characters(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "all");
@@ -132,15 +132,16 @@ static void t15_55_no_edit_refuses_typed_characters(Window* win)
                "the layout edit dropped typed characters: '%s'", text);
         free(text);
     }
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.56 */
 
 /* Every edit answers WM_GETDLGCODE with DLGC_WANTCHARS: the keystrokes of the
    page belong to the control, not to the window around it. */
-static void t15_56_every_edit_wants_the_keyboard(Window* win)
+static void t15_56_every_edit_wants_the_keyboard(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "all");
@@ -160,10 +161,11 @@ static void t15_56_every_edit_wants_the_keyboard(Window* win)
     if (filter)
         expect((SendMessageW(filter, WM_GETDLGCODE, 0, 0) & DLGC_WANTCHARS) != 0,
                "the filter box does not want character messages");
+    test_settings_close(s);
 }
 
 const Test phase15_edit_tests[] = {
-    INTEGRATION_TEST("T15.55", "no edit refuses a typed character",              t15_55_no_edit_refuses_typed_characters),
-    INTEGRATION_TEST("T15.56", "every edit wants the keyboard and keeps what is typed", t15_56_every_edit_wants_the_keyboard),
+    UNIT_TEST("T15.55", "no edit refuses a typed character",              t15_55_no_edit_refuses_typed_characters),
+    UNIT_TEST("T15.56", "every edit wants the keyboard and keeps what is typed", t15_56_every_edit_wants_the_keyboard),
     TEST_TABLE_END
 };

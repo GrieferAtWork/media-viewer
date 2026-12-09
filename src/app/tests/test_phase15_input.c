@@ -63,9 +63,9 @@ static bool contains_ci(const char* haystack, const char* needle)
 
 /* The widget a key gets follows its kind: checkbox, dropdown, number edit,
     plain edit, multiline edit. */
-static void t15_19_each_kind_uses_its_widget(Window* win)
+static void t15_19_each_kind_uses_its_widget(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "all");
@@ -103,15 +103,16 @@ static void t15_19_each_kind_uses_its_widget(Window* win)
                        "the '%s' layout edit is not multiline", key->name);
         }
     }
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.20 */
 
 /* Clicking a checkbox flips it, stages the new value and lights up the footer;
     clicking again returns to the applied value. */
-static void t15_20_clicking_a_checkbox_stages_its_value(Window* win)
+static void t15_20_clicking_a_checkbox_stages_its_value(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "general");
@@ -151,20 +152,21 @@ static void t15_20_clicking_a_checkbox_stages_its_value(Window* win)
         expect(SendMessageW(box, BM_GETCHECK, 0, 0) == before,
                "the second click did not restore the box");
     }
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.21 */
 
 /* After Apply and after Cancel the box still shows what the stage holds. */
-static void t15_21_checkbox_shows_the_staged_value(Window* win)
+static void t15_21_checkbox_shows_the_staged_value(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "playback");
     HWND box = test_settings_control(s, "loop-videos");
     expect(box != NULL, "loop-videos has no checkbox");
-    if (!box) return;
+    if (!box) { test_settings_close(s); return; }
 
     expect(test_settings_set_bool(s, "loop-videos", false), "loop-videos rejected");
     expect(SendMessageW(box, BM_GETCHECK, 0, 0) == BST_UNCHECKED,
@@ -181,15 +183,16 @@ static void t15_21_checkbox_shows_the_staged_value(Window* win)
            test_settings_pending(s));
     expect(SendMessageW(box, BM_GETCHECK, 0, 0) == BST_UNCHECKED,
            "Cancel did not restore the box to the live value");
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.22 */
 
 /* A dropdown holds every enum value, starts on the current one, and picking an
     entry stages it. */
-static void t15_22_selecting_in_a_dropdown_stages_the_value(Window* win)
+static void t15_22_selecting_in_a_dropdown_stages_the_value(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "zoom");
@@ -230,6 +233,7 @@ static void t15_22_selecting_in_a_dropdown_stages_the_value(Window* win)
                    "the '%s' dropdown lost its selection", keys[i]);
         }
     }
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.23 */
@@ -238,16 +242,16 @@ static void t15_22_selecting_in_a_dropdown_stages_the_value(Window* win)
     T15.19), so only digits are ever typed into it: typed digits reach the
     stage, and a value out of range is clamped with a warning while the edit
     keeps the text that was typed. */
-static void t15_23_number_edits_stage_digits_and_clamp(Window* win)
+static void t15_23_number_edits_stage_digits_and_clamp(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "layout");
 
     HWND edit = test_settings_control(s, "font-size");
     expect(edit != NULL, "font-size has no edit");
-    if (!edit) return;
+    if (!edit) { test_settings_close(s); return; }
 
     SetWindowTextW(edit, L"");
     type_into(edit, "18");
@@ -276,21 +280,22 @@ static void t15_23_number_edits_stage_digits_and_clamp(Window* win)
     expect(strcmp(staged, "99999") == 0,
            "the edit reads '%s' although the value was clamped", staged);
     free(staged);
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.24 */
 
 /* Float edits accept decimal text and reject garbage. */
-static void t15_24_float_edits_stage_decimal_values(Window* win)
+static void t15_24_float_edits_stage_decimal_values(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "zoom");
 
     HWND edit = test_settings_control(s, "zoom-step");
     expect(edit != NULL, "zoom-step has no edit");
-    if (!edit) return;
+    if (!edit) { test_settings_close(s); return; }
 
     SetWindowTextW(edit, L"");
     type_into(edit, "0.25");
@@ -311,22 +316,23 @@ static void t15_24_float_edits_stage_decimal_values(Window* win)
     expect(staged && strcmp(staged, "0.25") == 0,
            "the rejected float overwrote the stage with '%s'", staged ? staged : "");
     free(staged);
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.25 */
 
 /* Typing a colour into the edit stages it, and the swatch beside the row paints
     the same colour. */
-static void t15_25_colour_edits_drive_the_swatch(Window* win)
+static void t15_25_colour_edits_drive_the_swatch(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "colors");
 
     HWND edit = test_settings_control(s, "text-selection-color");
     expect(edit != NULL, "text-selection-color has no edit");
-    if (!edit) return;
+    if (!edit) { test_settings_close(s); return; }
 
     SetWindowTextW(edit, L"");
     type_into(edit, "#123456");
@@ -362,22 +368,23 @@ static void t15_25_colour_edits_drive_the_swatch(Window* win)
     expect(staged && strcmp(staged, "#123456") == 0,
            "the malformed colour reached the stage as '%s'", staged ? staged : "");
     free(staged);
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.26 */
 
 /* The menu-layout edit is multiline: a newline typed at the keyboard stays in
     the control and reaches the stage. */
-static void t15_26_layout_edits_are_multiline(Window* win)
+static void t15_26_layout_edits_are_multiline(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "menu");
 
     HWND edit = test_settings_control(s, "menu-items");
     expect(edit != NULL, "menu-items has no edit");
-    if (!edit) return;
+    if (!edit) { test_settings_close(s); return; }
 
     SetWindowTextW(edit, L"");
     type_into(edit, "prev, next");
@@ -397,22 +404,23 @@ static void t15_26_layout_edits_are_multiline(Window* win)
     expect(staged && strchr(staged, '\n') != NULL,
            "the staged layout has no newline: '%s'", staged ? staged : "");
     free(staged);
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.27 */
 
 /* A binding row shows one chip per trigger: typing triggers adds chips, clicking
     a chip removes that trigger from the stage and from the edit. */
-static void t15_27_binding_chips_follow_the_triggers(Window* win)
+static void t15_27_binding_chips_follow_the_triggers(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "bindings");
 
     HWND edit = test_settings_control(s, "bind-zoom-cycle");
     expect(edit != NULL, "bind-zoom-cycle has no edit");
-    if (!edit) return;
+    if (!edit) { test_settings_close(s); return; }
 
     int chips = test_settings_chip_count(s, "bind-zoom-cycle");
     int triggers = test_config_binding_count(CMD_ZOOM_CYCLE);
@@ -443,14 +451,15 @@ static void t15_27_binding_chips_follow_the_triggers(Window* win)
                "the stage reads '%s' after a chip was clicked", staged ? staged : "");
         free(staged);
     }
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.28 */
 
 /* The All settings page carries a revert and a reset button per row. */
-static void t15_28_revert_and_reset_buttons(Window* win)
+static void t15_28_revert_and_reset_buttons(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "all");
@@ -458,7 +467,7 @@ static void t15_28_revert_and_reset_buttons(Window* win)
     HWND revert = test_settings_revert(s, "zoom-step");
     HWND reset  = test_settings_reset(s, "zoom-step");
     expect(revert != NULL && reset != NULL, "the zoom-step row has no revert/reset button");
-    if (!revert || !reset) return;
+    if (!revert || !reset) { test_settings_close(s); return; }
 
     expect(!IsWindowEnabled(revert), "revert is enabled although nothing changed");
 
@@ -484,15 +493,16 @@ static void t15_28_revert_and_reset_buttons(Window* win)
     char* shown = control_text(test_settings_control(s, "zoom-step"));
     expect(strcmp(shown, "0.1") == 0, "the edit still reads '%s' after revert", shown);
     free(shown);
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.29 */
 
 /* Apply, Save and Cancel are disabled while nothing is pending and enabled
     once a change is staged. */
-static void t15_29_footer_buttons_track_the_pending_count(Window* win)
+static void t15_29_footer_buttons_track_the_pending_count(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     static const char* names[] = { "apply", "save", "cancel" };
@@ -514,6 +524,7 @@ static void t15_29_footer_buttons_track_the_pending_count(Window* win)
     for (int i = 0; i < 3; ++i)
         expect(IsWindowEnabled(test_settings_button(s, names[i])),
                "the %s button is still disabled with a change staged", names[i]);
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.30 */
@@ -527,9 +538,9 @@ static bool control_shown(HWND h)
     return h != NULL && (GetWindowLongPtrW(h, GWL_STYLE) & WS_VISIBLE) != 0;
 }
 
-static void t15_30_the_filter_box_only_shows_on_all_settings(Window* win)
+static void t15_30_the_filter_box_only_shows_on_all_settings(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     HWND filter = test_settings_filter(s);
@@ -551,6 +562,7 @@ static void t15_30_the_filter_box_only_shows_on_all_settings(Window* win)
     expect(test_settings_control_count(s) == want,
            "the filter 'caret' lists %d keys, expected %d",
            test_settings_control_count(s), want);
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.35 */
@@ -558,15 +570,15 @@ static void t15_30_the_filter_box_only_shows_on_all_settings(Window* win)
 /* The checkbox is the system control: an auto-checkbox whose face is the system's
    own - painted, not blank - on the page's background, and whose picture changes
    when its state does. */
-static void t15_35_checkbox_is_the_system_control(Window* win)
+static void t15_35_checkbox_is_the_system_control(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "general");
     HWND box = test_settings_control(s, "autoplay");
     expect(box != NULL, "autoplay has no checkbox");
-    if (!box) return;
+    if (!box) { test_settings_close(s); return; }
 
     LONG_PTR style = GetWindowLongPtrW(box, GWL_STYLE);
     expect((style & BS_AUTOCHECKBOX) == BS_AUTOCHECKBOX,
@@ -580,7 +592,7 @@ static void t15_35_checkbox_is_the_system_control(Window* win)
     int bw = rc.right - rc.left, bh = rc.bottom - rc.top;
 
     Frame* f = test_window_capture(s->_hwnd);
-    if (!f) return;
+    if (!f) { test_settings_close(s); return; }
 
     int want_r = config()->display_bg[0], want_g = config()->display_bg[1], want_b = config()->display_bg[2];
     int pr, pg, pb;
@@ -600,7 +612,7 @@ static void t15_35_checkbox_is_the_system_control(Window* win)
                  (SendMessageW(box, BM_GETCHECK, 0, 0) == BST_CHECKED) ? BST_UNCHECKED : BST_CHECKED,
                  0);
     Frame* g = test_window_capture(s->_hwnd);
-    if (!g) return;
+    if (!g) { test_settings_close(s); return; }
 
     for (int y = tl.y; y < tl.y + bh; ++y)
         for (int x = tl.x; x < tl.x + bw; ++x)
@@ -610,6 +622,7 @@ static void t15_35_checkbox_is_the_system_control(Window* win)
 
     expect(ink_on != ink_off, "the checkbox looks the same checked (%ld ink px) and unchecked (%ld)",
            ink_on, ink_off);
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.36 */
@@ -618,9 +631,9 @@ static void t15_35_checkbox_is_the_system_control(Window* win)
     and picking one sends the selection notification the parent needs to stage
     the value. The list is measured, never dropped: the harness keeps every
     window off screen, so an opened list would paint a popup on the desktop. */
-static void t15_36_a_dropdown_shows_and_picks_its_options(Window* win)
+static void t15_36_a_dropdown_shows_and_picks_its_options(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "zoom");
@@ -675,15 +688,16 @@ static void t15_36_a_dropdown_shows_and_picks_its_options(Window* win)
               key->enums[count - 1], keys[i], staged ? staged : "");
         free(staged);
     }
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.38 */
 
 /* Applying a font change remakes the dialog's fonts: the controls keep using
     them instead of falling back to the system default. */
-static void t15_38_controls_keep_their_font_after_apply(Window* win)
+static void t15_38_controls_keep_their_font_after_apply(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "all");
@@ -719,15 +733,16 @@ static void t15_38_controls_keep_their_font_after_apply(Window* win)
     HWND strip = test_settings_tab_control(s);
     expect((HFONT)SendMessageW(strip, WM_GETFONT, 0, 0) == s->_label_font,
            "the tab strip keeps the old font after Apply");
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.41 */
 
 /* Every checkbox shows the state its key is staged in - no click needed - and the
    system control's picture changes when that state is set. */
-static void t15_41_checkbox_state_shows_without_a_click(Window* win)
+static void t15_41_checkbox_state_shows_without_a_click(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "general");
@@ -750,6 +765,8 @@ static void t15_41_checkbox_state_shows_without_a_click(Window* win)
                "the '%s' checkbox reads %d, the stage says %d",
                keys[i], (int)SendMessageW(box, BM_GETCHECK, 0, 0), want);
 
+        test_settings_reveal_row(s, keys[i]);
+
         RECT rc;
         expect(GetWindowRect(box, &rc), "the '%s' checkbox has no rectangle", keys[i]);
         POINT tl = { rc.left, rc.top };
@@ -757,7 +774,7 @@ static void t15_41_checkbox_state_shows_without_a_click(Window* win)
         int cw = rc.right - rc.left, ch = rc.bottom - rc.top;
 
         Frame* a = test_window_capture(hwnd);
-        if (!a) return;
+        if (!a) { test_settings_close(s); return; }
         long shot_a = 0;
         for (int y = tl.y; y < tl.y + ch; ++y)
             for (int x = tl.x; x < tl.x + cw; ++x) {
@@ -769,7 +786,7 @@ static void t15_41_checkbox_state_shows_without_a_click(Window* win)
 
         SendMessageW(box, BM_SETCHECK, (want == BST_CHECKED) ? BST_UNCHECKED : BST_CHECKED, 0);
         Frame* b = test_window_capture(hwnd);
-        if (!b) return;
+        if (!b) { test_settings_close(s); return; }
         long shot_b = 0;
         for (int y = tl.y; y < tl.y + ch; ++y)
             for (int x = tl.x; x < tl.x + cw; ++x) {
@@ -784,6 +801,7 @@ static void t15_41_checkbox_state_shows_without_a_click(Window* win)
 
         SendMessageW(box, BM_SETCHECK, want, 0);
     }
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.46 */
@@ -838,9 +856,9 @@ static void expect_glyph_faces(const SettingsWindow* s, HWND revert, HWND reset,
 
 /* A revert or reset glyph is drawn in the lifted face while it can be used and
    in the band face when it cannot. */
-static void t15_46_revert_and_reset_show_their_state(Window* win)
+static void t15_46_revert_and_reset_show_their_state(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "all");
@@ -848,7 +866,7 @@ static void t15_46_revert_and_reset_show_their_state(Window* win)
     /* Filter to one key so its row sits inside the panel band. */
     HWND filter = test_settings_filter(s);
     expect(filter != NULL, "the All settings page has no filter box");
-    if (!filter) return;
+    if (!filter) { test_settings_close(s); return; }
     SetWindowTextW(filter, L"zoom-step");
     SendMessageW(s->_panel, WM_COMMAND,
                  MAKELONG(SET_ID_FILTER, EN_CHANGE), (LPARAM)filter);
@@ -856,7 +874,7 @@ static void t15_46_revert_and_reset_show_their_state(Window* win)
     HWND revert = test_settings_revert(s, "zoom-step");
     HWND reset  = test_settings_reset(s, "zoom-step");
     expect(revert && reset, "zoom-step has no revert or reset button");
-    if (!revert || !reset) return;
+    if (!revert || !reset) { test_settings_close(s); return; }
     expect(control_client_rect(s, revert, NULL, NULL, NULL, NULL),
            "the zoom-step revert button is parked off the band");
 
@@ -872,22 +890,23 @@ static void t15_46_revert_and_reset_show_their_state(Window* win)
     expect(test_settings_pending(s) > 0, "staging zoom-step left nothing pending");
 
     expect_glyph_faces(s, revert, reset, lit_r, lit_g, lit_b, "usable");
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.47 */
 
 /* A key's warnings are replaced by each attempt at its value: fixing a rejected
    value clears the warning it produced. */
-static void t15_47_a_fixed_value_clears_its_warning(Window* win)
+static void t15_47_a_fixed_value_clears_its_warning(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "colors");
 
     HWND edit = test_settings_control(s, "text-selection-color");
     expect(edit != NULL, "text-selection-color has no edit");
-    if (!edit) return;
+    if (!edit) { test_settings_close(s); return; }
 
     HWND dialog = s->_panel;
     int id = SET_ID_CONTROL + (int)(config_find_key("text-selection-color") -
@@ -915,6 +934,7 @@ static void t15_47_a_fixed_value_clears_its_warning(Window* win)
            "no swatch for text-selection-color");
     expect(r == 0x12 && g == 0x34 && b == 0x56,
            "the swatch reads %d,%d,%d after the fix", r, g, b);
+    test_settings_close(s);
 }
 
 
@@ -923,9 +943,9 @@ static void t15_47_a_fixed_value_clears_its_warning(Window* win)
 /* Every edit scrolls: a single-line one with ES_AUTOHSCROLL, a multiline one with
    ES_AUTOVSCROLL. Text typed past the width of a box is kept whole instead of
    being dropped at the edge. */
-static void t15_64_every_edit_scrolls(Window* win)
+static void t15_64_every_edit_scrolls(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "all");
@@ -946,7 +966,7 @@ static void t15_64_every_edit_scrolls(Window* win)
 
     HWND filter = test_settings_filter(s);
     expect(filter != NULL, "the All settings page has no filter box");
-    if (!filter) return;
+    if (!filter) { test_settings_close(s); return; }
     expect((style_of(filter) & ES_AUTOHSCROLL) != 0, "the filter box has no auto-scroll");
 
     SetWindowTextW(filter, L"");
@@ -954,15 +974,16 @@ static void t15_64_every_edit_scrolls(Window* win)
     expect(GetWindowTextLengthW(filter) == 52,
            "the filter box kept only %d of the 52 characters typed",
            GetWindowTextLengthW(filter));
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.63 */
 
 /* The per-key reset button is enabled only for the key whose staged value differs
    from its default: staging one key does not light up the reset of the others. */
-static void t15_63_reset_state_is_per_key(Window* win)
+static void t15_63_reset_state_is_per_key(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "all");
@@ -984,13 +1005,13 @@ static void t15_63_reset_state_is_per_key(Window* win)
     }
 
     expect(a >= 0 && b >= 0, "fewer than two keys sit on their default value");
-    if (a < 0 || b < 0) return;
+    if (a < 0 || b < 0) { test_settings_close(s); return; }
 
     HWND reset_a = test_settings_reset(s, table[a].name);
     HWND reset_b = test_settings_reset(s, table[b].name);
     expect(reset_a && reset_b, "'%s' or '%s' has no reset button",
            table[a].name, table[b].name);
-    if (!reset_a || !reset_b) return;
+    if (!reset_a || !reset_b) { test_settings_close(s); return; }
 
     expect(!IsWindowEnabled(reset_a), "the reset of '%s' is enabled on its default value",
            table[a].name);
@@ -1007,6 +1028,7 @@ static void t15_63_reset_state_is_per_key(Window* win)
     expect(IsWindowEnabled(reset_a), "the reset of '%s' stayed disabled", table[a].name);
     expect(!IsWindowEnabled(reset_b), "staging '%s' enabled the reset of '%s'",
            table[a].name, table[b].name);
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.62 */
@@ -1014,9 +1036,9 @@ static void t15_63_reset_state_is_per_key(Window* win)
 /* Every control spans the row from its label to the edge of the page. A colour
    swatch or the chips of a binding share the column, so the last of them is the
    one that reaches the edge. */
-static void t15_62_every_control_fills_its_row(Window* win)
+static void t15_62_every_control_fills_its_row(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     const ConfigKey* table = config_key_table(NULL);
@@ -1057,6 +1079,7 @@ static void t15_62_every_control_fills_its_row(Window* win)
 
     expect(checked == total, "only %d of %d keys with a tab were measured",
            checked, total);
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.61 */
@@ -1065,9 +1088,9 @@ static void t15_62_every_control_fills_its_row(Window* win)
    standard font dialog - recorded by the self-test instead of shown - and the
    picked face replaces the label and the staged value; a cancelled dialog leaves
    both alone. */
-static void t15_61_a_font_button_opens_the_font_picker(Window* win)
+static void t15_61_a_font_button_opens_the_font_picker(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "layout");
@@ -1145,6 +1168,7 @@ static void t15_61_a_font_button_opens_the_font_picker(Window* win)
 
     expect(test_settings_pending(s) == 2, "the two font picks left %d pending changes",
            test_settings_pending(s));
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.59 */
@@ -1152,16 +1176,16 @@ static void t15_61_a_font_button_opens_the_font_picker(Window* win)
 /* The colour preview is a button: clicking it opens the standard color dialog -
    recorded by the self-test instead of shown - and the picked colour lands in the
    staged value, the edit and the swatch. */
-static void t15_59_the_swatch_opens_the_color_picker(Window* win)
+static void t15_59_the_swatch_opens_the_color_picker(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "general");
 
     HWND swatch = test_settings_swatch_button(s, "display-background");
     expect(swatch != NULL, "display-background has no colour preview");
-    if (!swatch) return;
+    if (!swatch) { test_settings_close(s); return; }
 
     LONG_PTR style = GetWindowLongPtrW(swatch, GWL_STYLE);
     expect((style & BS_OWNERDRAW) == BS_OWNERDRAW, "the preview is not a button");
@@ -1227,15 +1251,16 @@ static void t15_59_the_swatch_opens_the_color_picker(Window* win)
 
     expect(test_settings_pending(s) == 1, "the picked colour left %d pending changes",
            test_settings_pending(s));
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.65 */
 
 /* A dropdown's dropped list needs a row for the selection field on top of one
     row per option; without it the list scrolls and an option is out of view. */
-static void t15_65_every_dropdown_has_a_row_per_option(Window* win)
+static void t15_65_every_dropdown_has_a_row_per_option(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "all");
@@ -1266,32 +1291,33 @@ static void t15_65_every_dropdown_has_a_row_per_option(Window* win)
     }
 
     expect(checked > 0, "no dropdown was measured");
+    test_settings_close(s);
 }
 
 const Test phase15_input_tests[] = {
-    INTEGRATION_TEST("T15.19", "every key gets the widget its kind calls for",              t15_19_each_kind_uses_its_widget),
-    INTEGRATION_TEST("T15.20", "clicking a checkbox stages its new value",                  t15_20_clicking_a_checkbox_stages_its_value),
-    INTEGRATION_TEST("T15.21", "a checkbox keeps showing the staged value",                 t15_21_checkbox_shows_the_staged_value),
-    INTEGRATION_TEST("T15.22", "a dropdown offers every enum value and stages one",         t15_22_selecting_in_a_dropdown_stages_the_value),
-    INTEGRATION_TEST("T15.23", "number edits stage typed digits and clamp out of range",      t15_23_number_edits_stage_digits_and_clamp),
-    INTEGRATION_TEST("T15.24", "float edits stage decimal values and reject garbage",       t15_24_float_edits_stage_decimal_values),
-    INTEGRATION_TEST("T15.25", "colour edits stage the hex value and paint the swatch",     t15_25_colour_edits_drive_the_swatch),
-    INTEGRATION_TEST("T15.26", "layout edits are multiline and keep newlines",              t15_26_layout_edits_are_multiline),
-    INTEGRATION_TEST("T15.27", "binding chips follow the triggers and can be removed",      t15_27_binding_chips_follow_the_triggers),
-    INTEGRATION_TEST("T15.28", "revert and reset restore the opened value and the default", t15_28_revert_and_reset_buttons),
-    INTEGRATION_TEST("T15.29", "Apply/Save/Cancel are enabled only with pending changes",   t15_29_footer_buttons_track_the_pending_count),
-    INTEGRATION_TEST("T15.30", "the filter box appears only on All settings",               t15_30_the_filter_box_only_shows_on_all_settings),
-    INTEGRATION_TEST("T15.35", "a checkbox is the system auto-checkbox",                      t15_35_checkbox_is_the_system_control),
-    INTEGRATION_TEST("T15.36", "a dropdown shows every option and picking one stages it",    t15_36_a_dropdown_shows_and_picks_its_options),
-    INTEGRATION_TEST("T15.38", "controls keep the dialog's fonts after Apply",               t15_38_controls_keep_their_font_after_apply),
-    INTEGRATION_TEST("T15.41", "a checkbox shows its state without a click",                  t15_41_checkbox_state_shows_without_a_click),
-    INTEGRATION_TEST("T15.46", "revert and reset glyphs show whether they can be used",      t15_46_revert_and_reset_show_their_state),
-    INTEGRATION_TEST("T15.47", "a fixed value clears the warning it produced",               t15_47_a_fixed_value_clears_its_warning),
-    INTEGRATION_TEST("T15.59", "a colour preview opens the system color picker",             t15_59_the_swatch_opens_the_color_picker),
-    INTEGRATION_TEST("T15.61", "a font button opens the system font picker",                 t15_61_a_font_button_opens_the_font_picker),
-    INTEGRATION_TEST("T15.62", "every control fills its row to the page edge",           t15_62_every_control_fills_its_row),
-    INTEGRATION_TEST("T15.63", "a reset button is enabled only for its own key",         t15_63_reset_state_is_per_key),
-    INTEGRATION_TEST("T15.64", "every edit scrolls instead of dropping characters",      t15_64_every_edit_scrolls),
-    INTEGRATION_TEST("T15.65", "every dropdown has a list row per option",               t15_65_every_dropdown_has_a_row_per_option),
+    UNIT_TEST("T15.19", "every key gets the widget its kind calls for",              t15_19_each_kind_uses_its_widget),
+    UNIT_TEST("T15.20", "clicking a checkbox stages its new value",                  t15_20_clicking_a_checkbox_stages_its_value),
+    UNIT_TEST("T15.21", "a checkbox keeps showing the staged value",                 t15_21_checkbox_shows_the_staged_value),
+    UNIT_TEST("T15.22", "a dropdown offers every enum value and stages one",         t15_22_selecting_in_a_dropdown_stages_the_value),
+    UNIT_TEST("T15.23", "number edits stage typed digits and clamp out of range",      t15_23_number_edits_stage_digits_and_clamp),
+    UNIT_TEST("T15.24", "float edits stage decimal values and reject garbage",       t15_24_float_edits_stage_decimal_values),
+    UNIT_TEST("T15.25", "colour edits stage the hex value and paint the swatch",     t15_25_colour_edits_drive_the_swatch),
+    UNIT_TEST("T15.26", "layout edits are multiline and keep newlines",              t15_26_layout_edits_are_multiline),
+    UNIT_TEST("T15.27", "binding chips follow the triggers and can be removed",      t15_27_binding_chips_follow_the_triggers),
+    UNIT_TEST("T15.28", "revert and reset restore the opened value and the default", t15_28_revert_and_reset_buttons),
+    UNIT_TEST("T15.29", "Apply/Save/Cancel are enabled only with pending changes",   t15_29_footer_buttons_track_the_pending_count),
+    UNIT_TEST("T15.30", "the filter box appears only on All settings",               t15_30_the_filter_box_only_shows_on_all_settings),
+    UNIT_TEST("T15.35", "a checkbox is the system auto-checkbox",                      t15_35_checkbox_is_the_system_control),
+    UNIT_TEST("T15.36", "a dropdown shows every option and picking one stages it",    t15_36_a_dropdown_shows_and_picks_its_options),
+    UNIT_TEST("T15.38", "controls keep the dialog's fonts after Apply",               t15_38_controls_keep_their_font_after_apply),
+    UNIT_TEST("T15.41", "a checkbox shows its state without a click",                  t15_41_checkbox_state_shows_without_a_click),
+    UNIT_TEST("T15.46", "revert and reset glyphs show whether they can be used",      t15_46_revert_and_reset_show_their_state),
+    UNIT_TEST("T15.47", "a fixed value clears the warning it produced",               t15_47_a_fixed_value_clears_its_warning),
+    UNIT_TEST("T15.59", "a colour preview opens the system color picker",             t15_59_the_swatch_opens_the_color_picker),
+    UNIT_TEST("T15.61", "a font button opens the system font picker",                 t15_61_a_font_button_opens_the_font_picker),
+    UNIT_TEST("T15.62", "every control fills its row to the page edge",           t15_62_every_control_fills_its_row),
+    UNIT_TEST("T15.63", "a reset button is enabled only for its own key",         t15_63_reset_state_is_per_key),
+    UNIT_TEST("T15.64", "every edit scrolls instead of dropping characters",      t15_64_every_edit_scrolls),
+    UNIT_TEST("T15.65", "every dropdown has a list row per option",               t15_65_every_dropdown_has_a_row_per_option),
     TEST_TABLE_END
 };

@@ -55,6 +55,7 @@ extern const SettingsTab g_tabs[SETTINGS_TAB_COUNT];
 #define SET_ICON_W     22     /* the revert / reset-to-default buttons              */
 #define SET_SWATCH_W   22
 #define SET_EDIT_H     20
+#define SET_EDIT_MIN_W 20     /* the narrowest a control may become                 */
 #define SET_CHIP_GAP   6      /* between two trigger chips                          */
 #define SET_BTN_W      90
 #define SET_BTN_H      24

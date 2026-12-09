@@ -87,6 +87,10 @@ HWND        test_settings_swatch_button(const SettingsWindow* s, const char* key
 /* Vertical scrolling of the panel: the range the scrollbar covers. */
 bool        test_settings_scroll(const SettingsWindow* s, int* max, int* pos);
 
+/* Scroll the page until the row of `key` lies inside the page window: a row
+   clipped by the page paints nothing. */
+bool        test_settings_reveal_row(const SettingsWindow* s, const char* key);
+
 /* The page rectangle and its scroll bar: NULL while the page fits.
     All rectangles are device pixels. */
 bool        test_settings_panel_rect(const SettingsWindow* s,

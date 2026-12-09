@@ -104,25 +104,32 @@ static int chip_width(const char* trigger, HDC dc, UINT dpi)
 }
 
 /* Letter the chips of a binding key and return the width its control keeps: the
-   chips take their space off the column first, and the ones that then no longer
-   fit are not shown. Returns the width the control keeps. */
+   chips that fit in the column are shown, the control takes exactly the rest,
+   so the last chip of the row ends at the page edge. Returns the width the
+   control keeps. */
 static int prepare_chips(SettingsWindow* s, const ConfigKey* key, SettingsControl* ctl,
-                         HDC dc, int x, int cw, int edge, UINT dpi)
+                         HDC dc, int cw, UINT dpi)
 {
     app_assert(ctl != NULL);
 
     int staged = s->_stage.binding_count[key->slot];
     if (staged > MAX_BINDINGS_PER_COMMAND) staged = MAX_BINDINGS_PER_COMMAND;
 
-    int gap = dpi_scale(SET_CHIP_GAP, dpi);
+    int gap  = dpi_scale(SET_CHIP_GAP, dpi);
+    int room = settings_larger(SET_EDIT_MIN_W, cw - SET_EDIT_MIN_W);
     int taken = 0;
+    int count = 0;
 
     for (int i = 0; i < staged; ++i) {
         char* trig = binding_trigger_text(&s->_stage.bindings[key->slot][i]);
         if (!trig) continue;
 
         int w = chip_width(trig, dc, dpi);
+        if (taken + w + gap > room) { free(trig); break; }
+
         ctl->chip_w[i] = w;
+        taken += w + gap;
+        ++count;
 
         wchar_t* text = (wchar_t*)heap_alloc_zero(sizeof(wchar_t) * (strlen(trig) + 3));
         if (text) {
@@ -132,22 +139,11 @@ static int prepare_chips(SettingsWindow* s, const ConfigKey* key, SettingsContro
             free(text);
         }
 
-        taken += w + gap;
         free(trig);
     }
 
-    int control_w = settings_larger(20, cw - taken);
-
-    int count = 0;
-    int px = x + control_w + gap;
-    for (int i = 0; i < staged; ++i) {
-        if (px + ctl->chip_w[i] > edge) break;
-        px += ctl->chip_w[i] + gap;
-        ++count;
-    }
-
     ctl->chip_count = count;
-    return control_w;
+    return cw - taken;
 }
 
 /* The tab strip wraps its items into rows on its own: lay it out tall, measure
@@ -283,10 +279,9 @@ static void size_columns(SettingsWindow* s, const ConfigKey* table, HDC dc, UINT
         if (key && key->kind == CFG_COLOUR) cw -= gap + dpi_scale(SET_SWATCH_W, dpi);
 
         if (key && key->kind == CFG_BINDING && dc)
-            row->w = prepare_chips(s, key, &s->_ctl[row->key], dc, row->x, cw,
-                                   s->_panel_w - glyph, dpi);
+            row->w = prepare_chips(s, key, &s->_ctl[row->key], dc, cw, dpi);
         else
-            row->w = settings_larger(20, cw);
+            row->w = settings_larger(SET_EDIT_MIN_W, cw);
     }
 }
 

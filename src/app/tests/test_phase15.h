@@ -18,8 +18,9 @@ extern const Test phase15_scroll_tests[];      /* T15.31 - T15.57 */
 extern const Test phase15_edit_tests[];        /* T15.55, T15.56 */
 
 /* Shared by the tables above. */
-SettingsWindow* test_settings_open(Window* win);
+SettingsWindow* test_settings_open(void);
 void            test_settings_tab(SettingsWindow* s, const char* tab_id);
 void            test_settings_click(SettingsWindow* s, const char* which);
+void            test_settings_close(SettingsWindow* s);
 
 #endif

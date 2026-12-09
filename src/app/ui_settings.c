@@ -756,3 +756,11 @@ void settings_window_close(SettingsWindow* settings)
 {
     if (settings) DestroyWindow(settings->_hwnd);
 }
+
+/* Leaves no settings window of this process open. */
+void settings_close_all(void)
+{
+    SettingsWindow* s;
+    while ((s = settings_window_current()) != NULL)
+        settings_window_close(s);
+}

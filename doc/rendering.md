@@ -459,7 +459,8 @@ view-order list, an owner-drawn button lettered with its face name for a font ke
 one owner-drawn chip per trigger of a binding key —
 clicking a chip removes that trigger. A control spans the row from its label to the edge of
 the control column; a swatch or the chips of a binding share that column and take their space
-off the control, so the last of them ends at the edge. On "All settings" the column stops
+off the control, so the last of them ends at the edge - a trigger chip that does not fit
+the column is not shown. On "All settings" the column stops
 short of the revert and reset icons. Every value control carries `WS_TABSTOP` and no edit
 filters or drops a typed character. Booleans use a plain `BS_AUTOCHECKBOX`; the system
 draws its face, and the page answers `WM_CTLCOLORBTN` with the page brush and the text

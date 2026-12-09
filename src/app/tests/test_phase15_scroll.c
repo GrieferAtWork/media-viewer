@@ -115,9 +115,9 @@ static int thumb_height(const Frame* f, int x, int y0, int y1)
 
 /* The scrollbar is there when the page overflows the panel and gone when the
     window is tall enough for the whole page; its rectangle spans the panel. */
-static void t15_31_the_scrollbar_appears_only_when_the_page_overflows(Window* win)
+static void t15_31_the_scrollbar_appears_only_when_the_page_overflows(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "all");
@@ -166,15 +166,16 @@ static void t15_31_the_scrollbar_appears_only_when_the_page_overflows(Window* wi
            "growing the window kept the scrollbar although the page fits again");
     expect(scroll_max(s) == 0, "the scroll range is %d after the page fits again",
            scroll_max(s));
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.32 */
 
 /* Line and page requests move the rows by the expected amount, the thumb in the
    scrollbar reports the same position, and both clamp at the ends. */
-static void t15_32_scrolling_moves_the_rows_and_the_thumb(Window* win)
+static void t15_32_scrolling_moves_the_rows_and_the_thumb(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "all");
@@ -252,14 +253,15 @@ static void t15_32_scrolling_moves_the_rows_and_the_thumb(Window* win)
         if (y >= py) ++moved;
     }
     expect(moved > 0, "no row moved down after a line-down request");
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.33 */
 
 /* A filter shortens the page: once the remaining rows fit, the scrollbar is gone. */
-static void t15_33_a_filtered_page_that_fits_has_no_scrollbar(Window* win)
+static void t15_33_a_filtered_page_that_fits_has_no_scrollbar(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "all");
@@ -289,6 +291,7 @@ static void t15_33_a_filtered_page_that_fits_has_no_scrollbar(Window* win)
     expect(test_settings_scrollbar(s) != NULL,
            "clearing the filter did not bring the scrollbar back");
     expect(scroll_max(s) > 0, "the full page has no scroll range (%d)", scroll_max(s));
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.34 */
@@ -296,9 +299,9 @@ static void t15_33_a_filtered_page_that_fits_has_no_scrollbar(Window* win)
 /* The tab band is exactly as tall as the rows the strip used: the system tab
    control draws its underline at the bottom of its own window, so a band taller
    than the tab rows shows up as a line floating below the tabs. */
-static void t15_34_no_line_between_the_tab_strip_and_the_page(Window* win)
+static void t15_34_no_line_between_the_tab_strip_and_the_page(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     HWND h = s->_hwnd;
@@ -338,6 +341,7 @@ static void t15_34_no_line_between_the_tab_strip_and_the_page(Window* win)
             test_frame_free(f);
         }
     }
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.37 */
@@ -345,9 +349,9 @@ static void t15_34_no_line_between_the_tab_strip_and_the_page(Window* win)
 /* A change of height alone keeps the strip band tight around the tabs: the
     strip is only measured when its width changes, so a vertical resize must
     not leave a band below the tab rows. */
-static void t15_37_a_vertical_resize_keeps_the_strip_tight(Window* win)
+static void t15_37_a_vertical_resize_keeps_the_strip_tight(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     HWND h = s->_hwnd;
@@ -386,6 +390,7 @@ static void t15_37_a_vertical_resize_keeps_the_strip_tight(Window* win)
             test_frame_free(f);
         }
     }
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.39 */
@@ -393,9 +398,9 @@ static void t15_37_a_vertical_resize_keeps_the_strip_tight(Window* win)
 /* Scrolling moves rows. A control that leaves the page window keeps its own
    rectangle: the page window clips it, so nothing of it is painted below the
    page. */
-static void t15_39_scrolled_controls_stay_inside_the_panel(Window* win)
+static void t15_39_scrolled_controls_stay_inside_the_panel(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "all");
@@ -410,7 +415,7 @@ static void t15_39_scrolled_controls_stay_inside_the_panel(Window* win)
         scroll_to(s, SB_LINEDOWN, 0);
 
         Frame* f = test_window_capture(h);
-        if (!f) return;
+        if (!f) { test_settings_close(s); return; }
 
         int clipped = 0;
         for (int r = 0; r < s->_row_count; ++r) {
@@ -455,6 +460,7 @@ static void t15_39_scrolled_controls_stay_inside_the_panel(Window* win)
 
         test_frame_free(f);
     }
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.40 */
@@ -481,9 +487,9 @@ static int captured_thumb(const SettingsWindow* s)
     return bar_thumb_height(s);
 }
 
-static void t15_40_the_thumb_matches_the_visible_page(Window* win)
+static void t15_40_the_thumb_matches_the_visible_page(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "all");
@@ -524,6 +530,7 @@ static void t15_40_the_thumb_matches_the_visible_page(Window* win)
     expect(wider_thumb > thumb,
            "the thumb stayed %d px while the page grew from %d to %d px",
            thumb, (int)si.nPage, (int)wide.nPage);
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.42 */
@@ -532,9 +539,9 @@ static void t15_40_the_thumb_matches_the_visible_page(Window* win)
    moves and SB_THUMBPOSITION when it is released. Every step lands the page at
    the position the control reports, the painted thumb follows it, and nothing
    moves after the drag ends. */
-static void t15_42_dragging_the_thumb_moves_the_page(Window* win)
+static void t15_42_dragging_the_thumb_moves_the_page(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "all");
@@ -542,7 +549,7 @@ static void t15_42_dragging_the_thumb_moves_the_page(Window* win)
 
     HWND bar = test_settings_scrollbar(s);
     expect(bar != NULL, "the overflowing page has no scrollbar");
-    if (!bar) return;
+    if (!bar) { test_settings_close(s); return; }
 
     SCROLLINFO si;
     expect(bar_scroll_info(s, &si), "the scrollbar carries no scroll info");
@@ -596,15 +603,16 @@ static void t15_42_dragging_the_thumb_moves_the_page(Window* win)
     scroll_to(s, SB_ENDSCROLL, 0);
     test_settings_scroll(s, &max, &pos);
     expect(pos == max, "ending the drag moved the page from %d to %d", max, pos);
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.43 */
 
 /* The panel has one scroll bar and it is vertical: no horizontal scroll bar
     sits beside it, and the bar occupies the whole right column of the page. */
-static void t15_43_the_panel_has_one_vertical_scrollbar(Window* win)
+static void t15_43_the_panel_has_one_vertical_scrollbar(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "all");
@@ -634,15 +642,16 @@ static void t15_43_the_panel_has_one_vertical_scrollbar(Window* win)
     expect(GetClientRect(s->_panel, &page), "the page window has no client area");
     expect(bh == page.bottom - page.top, "the scroll bar is %d px tall, the page is %d px",
            bh, page.bottom - page.top);
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.45 */
 
 /* The wheel moves the page by whole rows in the direction of the rotation, and
    does nothing on a page that fits. */
-static void t15_45_the_wheel_scrolls_the_page(Window* win)
+static void t15_45_the_wheel_scrolls_the_page(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "all");
@@ -677,15 +686,16 @@ static void t15_45_the_wheel_scrolls_the_page(Window* win)
     SendMessageW(hwnd, WM_MOUSEWHEEL, (WPARAM)(unsigned)(-WHEEL_DELTA << 16), 0);
     test_settings_scroll(s, &max, &pos);
     expect(max == 0 && pos == 0, "the wheel scrolled a page that fits to %d", pos);
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.49 */
 
 /* The page is a window of its own: the controls live inside it, and the scroll
    bar is the window's standard one. */
-static void t15_49_the_page_is_a_window_with_a_scroll_bar(Window* win)
+static void t15_49_the_page_is_a_window_with_a_scroll_bar(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     HWND hwnd = s->_hwnd;
@@ -724,14 +734,15 @@ static void t15_49_the_page_is_a_window_with_a_scroll_bar(Window* win)
     expect(test_settings_scroll_info(s, &fits), "the fitting page has no scroll info");
     expect((int)fits.nPage > fits.nMax, "the fitting page still has a scroll range");
     expect(test_settings_scrollbar(s) == NULL, "the fitting page still shows a scroll bar");
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.50 */
 
 /* A layout that has nothing to change leaves every control exactly where it is. */
-static void t15_50_a_layout_with_nothing_changed_moves_nothing(Window* win)
+static void t15_50_a_layout_with_nothing_changed_moves_nothing(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "all");
@@ -743,7 +754,7 @@ static void t15_50_a_layout_with_nothing_changed_moves_nothing(Window* win)
     for (int i = 0; i < (int)countof(keys); ++i) {
         HWND h = test_settings_control(s, keys[i]);
         expect(h != NULL, "'%s' has no control", keys[i]);
-        if (!h) return;
+        if (!h) { test_settings_close(s); return; }
         expect(GetWindowRect(h, &before[i]), "the '%s' control has no rectangle", keys[i]);
     }
 
@@ -765,15 +776,16 @@ static void t15_50_a_layout_with_nothing_changed_moves_nothing(Window* win)
     }
 
     expect(s->_dirty == false, "a layout with no changes left the page marked dirty");
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.51 */
 
 /* Dragging the window's size on the busiest page re-lays out quickly: every
    resize of the All settings page finishes well inside the test budget. */
-static void t15_51_resizing_the_all_page_is_fast(Window* win)
+static void t15_51_resizing_the_all_page_is_fast(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "all");
@@ -788,6 +800,7 @@ static void t15_51_resizing_the_all_page_is_fast(Window* win)
     }
 
     expect(total < 400, "eight resizes of the All settings page took %llu ms", total);
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.52 */
@@ -795,9 +808,9 @@ static void t15_51_resizing_the_all_page_is_fast(Window* win)
 /* Changing only the height changes the bands, not the page: every control keeps
    the rectangle it had, and a control keeps its own height instead of being
    clamped to the bottom of the page. */
-static void t15_52_a_height_change_leaves_the_page_alone(Window* win)
+static void t15_52_a_height_change_leaves_the_page_alone(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "all");
@@ -808,7 +821,7 @@ static void t15_52_a_height_change_leaves_the_page_alone(Window* win)
     for (int i = 0; i < (int)countof(keys); ++i) {
         HWND h = test_settings_control(s, keys[i]);
         expect(h != NULL, "'%s' has no control", keys[i]);
-        if (!h) return;
+        if (!h) { test_settings_close(s); return; }
         expect(GetWindowRect(h, &before[i]), "the '%s' control has no rectangle", keys[i]);
     }
 
@@ -844,15 +857,16 @@ static void t15_52_a_height_change_leaves_the_page_alone(Window* win)
               "the page extends %d px past the window's client area",
               by + bh - client_height(s->_hwnd));
     }
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.53 */
 
 /* A control positioned outside the page window's client area is not drawn: the
    system clips children to their parent's client area. */
-static void t15_53_a_control_outside_the_page_is_clipped(Window* win)
+static void t15_53_a_control_outside_the_page_is_clipped(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "general");
@@ -861,15 +875,15 @@ static void t15_53_a_control_outside_the_page_is_clipped(Window* win)
     HWND h = s->_hwnd;
     HWND box = test_settings_control(s, "autoplay");
     expect(box != NULL, "'autoplay' has no control");
-    if (!box) return;
+    if (!box) { test_settings_close(s); return; }
 
     int px, py, pw, ph;
-    if (!test_settings_panel_rect(s, &px, &py, &pw, &ph)) return;
+    if (!test_settings_panel_rect(s, &px, &py, &pw, &ph)) { test_settings_close(s); return; }
 
     MoveWindow(box, 30, ph + 10, 30, 30, TRUE);
 
     Frame* f = test_window_capture(h);
-    if (!f) return;
+    if (!f) { test_settings_close(s); return; }
 
     int r, g, b, a;
     expect(test_frame_px(f, px + 45, py + ph + 25, &r, &g, &b, &a),
@@ -880,6 +894,7 @@ static void t15_53_a_control_outside_the_page_is_clipped(Window* win)
            px + 45, py + ph + 25, r, g, b);
 
     test_frame_free(f);
+    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.54 */
@@ -905,9 +920,9 @@ static int page_ink(const Frame* f, int x0, int y0, int x1, int y1)
 
 /* A page change starts at the top: every row of the new page sits inside the
    page window and its label is painted. */
-static void t15_54_a_tab_change_starts_the_page_at_the_top(Window* win)
+static void t15_54_a_tab_change_starts_the_page_at_the_top(void)
 {
-    SettingsWindow* s = test_settings_open(win);
+    SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     HWND h = s->_hwnd;
@@ -942,7 +957,7 @@ static void t15_54_a_tab_change_starts_the_page_at_the_top(Window* win)
            outside, rows);
 
     Frame* f = test_window_capture(h);
-    if (!f) return;
+    if (!f) { test_settings_close(s); return; }
 
     int painted = 0;
     for (int r = 0; r < rows; ++r) {
@@ -954,24 +969,25 @@ static void t15_54_a_tab_change_starts_the_page_at_the_top(Window* win)
     expect(painted == rows, "the 'zoom' page paints %d of its %d labels", painted, rows);
 
     test_frame_free(f);
+    test_settings_close(s);
 }
 
 const Test phase15_scroll_tests[] = {
-    INTEGRATION_TEST("T15.31", "the scrollbar shows up only when the page overflows",      t15_31_the_scrollbar_appears_only_when_the_page_overflows),
-    INTEGRATION_TEST("T15.32", "line, page and thumb requests move the page and the thumb",t15_32_scrolling_moves_the_rows_and_the_thumb),
-    INTEGRATION_TEST("T15.33", "a filtered page that fits has no scrollbar",               t15_33_a_filtered_page_that_fits_has_no_scrollbar),
-    INTEGRATION_TEST("T15.34", "nothing is drawn between the tab strip and the page",      t15_34_no_line_between_the_tab_strip_and_the_page),
-    INTEGRATION_TEST("T15.37", "a vertical resize keeps the strip band tight",             t15_37_a_vertical_resize_keeps_the_strip_tight),
-    INTEGRATION_TEST("T15.39", "scrolled controls are clipped by the page window",         t15_39_scrolled_controls_stay_inside_the_panel),
-    INTEGRATION_TEST("T15.40", "the thumb height follows the visible page",                t15_40_the_thumb_matches_the_visible_page),
-    INTEGRATION_TEST("T15.42", "dragging the thumb tracks the page step by step",          t15_42_dragging_the_thumb_moves_the_page),
-    INTEGRATION_TEST("T15.43", "the panel has a single vertical scroll bar",               t15_43_the_panel_has_one_vertical_scrollbar),
-    INTEGRATION_TEST("T15.45", "the mouse wheel scrolls the page by rows",                 t15_45_the_wheel_scrolls_the_page),
-    INTEGRATION_TEST("T15.49", "the page is a window with a standard scroll bar",          t15_49_the_page_is_a_window_with_a_scroll_bar),
-    INTEGRATION_TEST("T15.50", "a layout with nothing changed moves nothing",              t15_50_a_layout_with_nothing_changed_moves_nothing),
-    INTEGRATION_TEST("T15.51", "resizing the All settings page is fast",                   t15_51_resizing_the_all_page_is_fast),
-    INTEGRATION_TEST("T15.52", "a height change leaves the page controls alone",           t15_52_a_height_change_leaves_the_page_alone),
-    INTEGRATION_TEST("T15.53", "a control outside the page window is clipped",             t15_53_a_control_outside_the_page_is_clipped),
-    INTEGRATION_TEST("T15.54", "a tab change starts the page at the top",                  t15_54_a_tab_change_starts_the_page_at_the_top),
+    UNIT_TEST("T15.31", "the scrollbar shows up only when the page overflows",      t15_31_the_scrollbar_appears_only_when_the_page_overflows),
+    UNIT_TEST("T15.32", "line, page and thumb requests move the page and the thumb",t15_32_scrolling_moves_the_rows_and_the_thumb),
+    UNIT_TEST("T15.33", "a filtered page that fits has no scrollbar",               t15_33_a_filtered_page_that_fits_has_no_scrollbar),
+    UNIT_TEST("T15.34", "nothing is drawn between the tab strip and the page",      t15_34_no_line_between_the_tab_strip_and_the_page),
+    UNIT_TEST("T15.37", "a vertical resize keeps the strip band tight",             t15_37_a_vertical_resize_keeps_the_strip_tight),
+    UNIT_TEST("T15.39", "scrolled controls are clipped by the page window",         t15_39_scrolled_controls_stay_inside_the_panel),
+    UNIT_TEST("T15.40", "the thumb height follows the visible page",                t15_40_the_thumb_matches_the_visible_page),
+    UNIT_TEST("T15.42", "dragging the thumb tracks the page step by step",          t15_42_dragging_the_thumb_moves_the_page),
+    UNIT_TEST("T15.43", "the panel has a single vertical scroll bar",               t15_43_the_panel_has_one_vertical_scrollbar),
+    UNIT_TEST("T15.45", "the mouse wheel scrolls the page by rows",                 t15_45_the_wheel_scrolls_the_page),
+    UNIT_TEST("T15.49", "the page is a window with a standard scroll bar",          t15_49_the_page_is_a_window_with_a_scroll_bar),
+    UNIT_TEST("T15.50", "a layout with nothing changed moves nothing",              t15_50_a_layout_with_nothing_changed_moves_nothing),
+    UNIT_TEST("T15.51", "resizing the All settings page is fast",                   t15_51_resizing_the_all_page_is_fast),
+    UNIT_TEST("T15.52", "a height change leaves the page controls alone",           t15_52_a_height_change_leaves_the_page_alone),
+    UNIT_TEST("T15.53", "a control outside the page window is clipped",             t15_53_a_control_outside_the_page_is_clipped),
+    UNIT_TEST("T15.54", "a tab change starts the page at the top",                  t15_54_a_tab_change_starts_the_page_at_the_top),
     TEST_TABLE_END
 };

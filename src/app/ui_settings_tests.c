@@ -219,6 +219,27 @@ bool test_settings_scroll(const SettingsWindow* s, int* max, int* pos)
     return true;
 }
 
+/* Scroll the page until the row of `key` is inside the page window: rows below
+   its bottom are clipped by it and paint nothing. */
+bool test_settings_reveal_row(const SettingsWindow* s, const char* key)
+{
+    app_assert(s != NULL);
+    int ki = test_key_index(s, key);
+    if (ki < 0) return false;
+
+    for (int r = 0; r < s->_row_count; ++r) {
+        const SettingsRow* row = &s->_rows[r];
+        if (row->type != ROW_CONTROL || row->key != ki) continue;
+
+        int bottom = s->_scroll_pos + s->_panel_h;
+        int want = (row->y >= s->_scroll_pos) ? row->y + row->h - s->_panel_h
+                                             : row->y;
+        settings_set_scroll((SettingsWindow*)s, want);
+        return true;
+    }
+    return false;
+}
+
 bool test_settings_panel_rect(const SettingsWindow* s, int* x, int* y, int* w, int* h)
 {
     app_assert(s != NULL);
