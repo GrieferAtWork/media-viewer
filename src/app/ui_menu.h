@@ -35,9 +35,9 @@ typedef struct UIMenu {
     Window* _owner_window;      /* [1..1] [const] the window the popup is tracked on */
     HMENU _shortcut_menu;       /* [0..1] [owned] the popup, rebuilt as the state changes */
     MenuEntry* _layout;         /* [0..1] [owned] the parsed `menu-items` layout */
-    int   _layout_count;        /* [0..] entries in _layout */
+    int   _layout_count;        /* entries in _layout */
     MenuEntry** _nodes;         /* [0..1] [owned] [0.._node_count] every appended entry */
-    int   _node_count;          /* [0..] */
+    int   _node_count;          /* entries in _nodes */
     int   _node_cap;            /* [valid_if(_nodes != NULL)] capacity of _nodes */
     int   _next_label_id;       /* id counter for label-only entries */
     HFONT _entry_font;          /* [0..1] [owned] the font the entries are lettered in */

@@ -127,10 +127,10 @@ typedef enum TriggerArea {
 #define KEY_MOD_ALT   4
 
 typedef struct Binding {
-    int kind;     /* TriggerKind                                        */
-    int code;     /* a VK code (TRIG_KEY) or a MouseGesture (TRIG_MOUSE) */
-    int mods;     /* MOD_* mask; keyboard bindings only                 */
-    int area;     /* TriggerArea; mouse bindings only                   */
+    int kind;     /* TriggerKind                                              */
+    int code;     /* a VK code (TRIG_KEY) or a MouseGesture (TRIG_MOUSE)     */
+    int mods;     /* [valid_if(kind == TRIG_KEY)] MOD_* mask                 */
+    int area;     /* [valid_if(kind == TRIG_MOUSE)] TriggerArea              */
 } Binding;
 
 /* ---------------------------------------------------------------- the input state */

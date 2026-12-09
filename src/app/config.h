@@ -173,8 +173,8 @@ typedef struct Config {
 
     /* Every command carries the triggers that run it: only the first
        binding_count[cmd] entries of bindings[cmd] are in use. */
-    Binding bindings[CMD_COUNT][MAX_BINDINGS_PER_COMMAND];
-    int     binding_count[CMD_COUNT];                        /* in use per command: 0..MAX_BINDINGS_PER_COMMAND */
+    Binding bindings[CMD_COUNT][MAX_BINDINGS_PER_COMMAND];   /* [1..1] [0..binding_count[cmd]] */
+    int     binding_count[CMD_COUNT];                        /* triggers per command: never more than MAX_BINDINGS_PER_COMMAND */
 } Config;
 
 /* --------------------------------------------------------------------------
@@ -191,30 +191,30 @@ typedef enum ConfigKind {
 } ConfigKind;
 
 typedef struct ConfigKey {
-    const char*  name;         /* the name written to the .ini */
-    const char*  label;        /* what the settings dialog shows */
+    const char*  name;         /* [1..1] [const] the name written to the .ini */
+    const char*  label;        /* [1..1] [const] what the settings dialog shows */
     ConfigKind   kind;
-    const char*  def;          /* documented default, in .ini syntax */
+    const char*  def;          /* [1..1] [const] documented default, in .ini syntax */
     size_t       offset;       /* address of the field inside Config */
-    double       min, max;     /* valid range, when has_range is set */
+    double       min, max;     /* [valid_if(has_range)] the valid range */
     bool         has_range;
     bool         clamp;        /* out of range -> clamp; otherwise keep old */
-    const char*  enums[8];     /* valid enum/key names, when applicable */
-    int          enum_count;
+    const char*  enums[8];     /* [1..1] [0..enum_count] accepted enum names */
+    int          enum_count;   /* entries in use: never more than 8 */
     int          slot;         /* the command a CFG_BINDING key belongs to */
-    const char*  tab;          /* the settings tab it belongs to, or NULL */
-    const char*  section;      /* heading on that tab */
-    const char*  sub;          /* sub-heading under the section */
+    const char*  tab;          /* [0..1] [const] the settings tab it belongs to, NULL for none */
+    const char*  section;      /* [1..1] [const] heading on that tab */
+    const char*  sub;          /* [0..1] [const] sub-heading under the section */
 } ConfigKey;
 
 /* Rejected values, one readable message each, each tagged with the key it is
    about (NULL when it is not about one key). The config keeps one of these;
    the settings dialog keeps its own. */
 typedef struct ConfigWarnings {
-    char** items;      // [1..1] [owned] [0..count] [owned]
-    char** keys;       // [0..count] [owned] the key each warning is about, NULL for none
-    int    count;
-    int    cap;
+    char** items;      // [1..1] [owned] [0..count] [owned] the messages
+    char** keys;       // [0..1] [owned] [0..count] [owned] the key each message is about
+    int    count;      // messages in the set
+    int    cap;        // slots both arrays were allocated for
 } ConfigWarnings;
 
 void        config_warnings_clear(ConfigWarnings* w);
