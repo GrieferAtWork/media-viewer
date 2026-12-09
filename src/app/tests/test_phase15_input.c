@@ -736,6 +736,44 @@ static void t15_38_controls_keep_their_font_after_apply(void)
     test_settings_close(s);
 }
 
+/* -------------------------------------------------------------- T15.68 */
+
+/* The font is applied while the dialog is built: every control carries it
+    before any Apply. */
+static void t15_68_controls_have_their_font_from_the_start(void)
+{
+    SettingsWindow* s = test_settings_open();
+    if (!s) return;
+
+    test_settings_tab(s, "all");
+
+    int combos = 0, edits = 0;
+    for (int i = 0; i < test_settings_control_count(s); ++i) {
+        const char* name = test_settings_control_name(s, i);
+        HWND h = test_settings_control(s, name);
+        if (!h) continue;
+        const ConfigKey* key = config_find_key(name);
+        if (!key) continue;
+
+        HFONT used = (HFONT)SendMessageW(h, WM_GETFONT, 0, 0);
+        expect(used != NULL, "the control for '%s' has no font before Apply", name);
+        if (key->kind == CFG_ENUM) {
+            expect(used == s->_label_font, "the dropdown for '%s' uses the wrong font", name);
+            ++combos;
+        } else {
+            expect(used == s->_mono_font, "the edit for '%s' uses the wrong font", name);
+            ++edits;
+        }
+    }
+    expect(edits > 0 && combos > 0, "the creation font check saw nothing to check (%d combos, %d edits)",
+           combos, edits);
+
+    HWND strip = test_settings_tab_control(s);
+    expect((HFONT)SendMessageW(strip, WM_GETFONT, 0, 0) == s->_label_font,
+           "the tab strip has no font before Apply");
+    test_settings_close(s);
+}
+
 /* -------------------------------------------------------------- T15.41 */
 
 /* Every checkbox shows the state its key is staged in - no click needed - and the
@@ -1311,6 +1349,7 @@ const Test phase15_input_tests[] = {
     UNIT_TEST("T15.36", "a dropdown shows every option and picking one stages it",    t15_36_a_dropdown_shows_and_picks_its_options),
     UNIT_TEST("T15.38", "controls keep the dialog's fonts after Apply",               t15_38_controls_keep_their_font_after_apply),
     UNIT_TEST("T15.41", "a checkbox shows its state without a click",                  t15_41_checkbox_state_shows_without_a_click),
+    UNIT_TEST("T15.68", "controls carry the dialog's fonts from creation",              t15_68_controls_have_their_font_from_the_start),
     UNIT_TEST("T15.46", "revert and reset glyphs show whether they can be used",      t15_46_revert_and_reset_show_their_state),
     UNIT_TEST("T15.47", "a fixed value clears the warning it produced",               t15_47_a_fixed_value_clears_its_warning),
     UNIT_TEST("T15.59", "a colour preview opens the system color picker",             t15_59_the_swatch_opens_the_color_picker),

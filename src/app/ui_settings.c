@@ -110,7 +110,7 @@ static HFONT make_font(UINT dpi, int logical_size, const char* name, bool italic
 
     wchar_t* wide = wide_from_utf8(name ? name : "Segoe UI");
     if (!wide) return NULL;
-    lstrcpynW(lf.lfFaceName, wide, 32);
+    lstrcpynW(lf.lfFaceName, wide, LF_FACESIZE);
     free(wide);
     return CreateFontIndirectW(&lf);
 }
@@ -131,8 +131,8 @@ void settings_make_fonts(SettingsWindow* s)
     s->_head_font   = make_font(dpi, c->ui_font_size + 1, c->ui_font_name, false, true);
     s->_label_font  = make_font(dpi, c->ui_font_size,     c->ui_font_name, false, false);
     s->_small_font  = make_font(dpi, c->ui_font_size - 2, c->ui_font_name, false, false);
-    s->_mono_font   = make_font(dpi, mono,               c->font_name,    false, false);
-    s->_italic_font = make_font(dpi, c->ui_font_size,    c->ui_font_name, true,  false);
+    s->_mono_font   = make_font(dpi, mono,                c->font_name,    false, false);
+    s->_italic_font = make_font(dpi, c->ui_font_size,     c->ui_font_name, true,  false);
 
     /* Every measured width belongs to the font that is gone. */
     s->_label_w = 0;
@@ -520,7 +520,6 @@ static bool create_content(HWND hwnd, SettingsWindow* s)
     s->_row_cap = keys * 3 + 2;
     if (!s->_ctl || !s->_rows) return false;
 
-    settings_make_fonts(s);
     settings_make_brushes(s);
     settings_update_changed(s);
 
@@ -574,6 +573,10 @@ static bool create_content(HWND hwnd, SettingsWindow* s)
     }
 
     for (int i = 0; i < keys; ++i) create_key_windows(s, i);
+
+    /* Fonts belong to controls that exist: the font is set here, after every
+       child window has been created. */
+    settings_make_fonts(s);
     settings_sync_values(s);
 
     s->_dirty = true;
