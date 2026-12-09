@@ -140,13 +140,6 @@ char* test_settings_stage_text(const SettingsWindow* s, const char* key)
     return found ? config_value_text(&s->_stage, found) : NULL;
 }
 
-char* test_settings_opened_text(const SettingsWindow* s, const char* key)
-{
-    app_assert(s != NULL);
-    const ConfigKey* found = config_find_key(key);
-    return found ? config_value_text(&s->_opened, found) : NULL;
-}
-
 int test_settings_pending(const SettingsWindow* s)
 {
     app_assert(s != NULL);

@@ -61,9 +61,8 @@ bool        test_settings_set_bool(SettingsWindow* s, const char* key, bool valu
 bool        test_settings_set_enum(SettingsWindow* s, const char* key, const char* value);
 
 /* Canonical text of a staged value (heap copy, caller frees) and the number of
-   keys whose staged value differs from the one the dialog opened with. */
+   keys whose staged value differs from the applied one. */
 char*       test_settings_stage_text(const SettingsWindow* s, const char* key);
-char*       test_settings_opened_text(const SettingsWindow* s, const char* key);
 int         test_settings_pending(const SettingsWindow* s);
 
 /* Rejected values the dialog still shows. */

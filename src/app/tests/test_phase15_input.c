@@ -108,7 +108,7 @@ static void t15_19_each_kind_uses_its_widget(Window* win)
 /* -------------------------------------------------------------- T15.20 */
 
 /* Clicking a checkbox flips it, stages the new value and lights up the footer;
-    clicking again returns to the value the dialog opened with. */
+    clicking again returns to the applied value. */
 static void t15_20_clicking_a_checkbox_stages_its_value(Window* win)
 {
     SettingsWindow* s = test_settings_open(win);
@@ -475,7 +475,7 @@ static void t15_28_revert_and_reset_buttons(Window* win)
     SendMessageW(revert, BM_CLICK, 0, 0);
     staged = test_settings_stage_text(s, "zoom-step");
     expect(staged && strcmp(staged, "0.1") == 0,
-           "revert staged '%s' instead of the value the dialog opened with",
+           "revert staged '%s' instead of the applied value",
            staged ? staged : "");
     free(staged);
     expect(test_settings_pending(s) == 0, "revert left %d pending changes",

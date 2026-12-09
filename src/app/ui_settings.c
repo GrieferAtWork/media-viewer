@@ -167,20 +167,20 @@ void settings_make_brushes(SettingsWindow* s)
 
 /* ---------------------------------------------------------------- staging */
 
-/* One key's staged value moved: compare it with the opened snapshot. */
+/* One key's staged value moved: compare it with the live config. */
 static void settings_mark_changed(SettingsWindow* s, int key_index)
 {
     const ConfigKey* table = config_key_table(NULL);
     const ConfigKey* key = &table[key_index];
     SettingsControl* ctl = &s->_ctl[key_index];
 
-    char* now    = config_value_text(&s->_stage,  key);
-    char* before = config_value_text(&s->_opened, key);
+    char* now  = config_value_text(&s->_stage, key);
+    char* live = config_value_text(config(), key);
 
-    bool changed = now && before && strcmp(now, before) != 0;
+    bool changed = now && live && strcmp(now, live) != 0;
     bool off_default = now && key->def && strcmp(now, key->def) != 0;
     free(now);
-    free(before);
+    free(live);
 
     if (changed != ctl->changed) s->_pending += changed ? 1 : -1;
     ctl->changed = changed;
@@ -276,8 +276,6 @@ static void settings_apply(SettingsWindow* s, bool write)
     bool changed = config_apply(&s->_stage);
     if (write) config_save();
 
-    config_snapshot_free(&s->_opened);
-    config_snapshot(&s->_opened);
     config_warnings_clear(&s->_warnings);
     settings_update_changed(s);
 
@@ -370,11 +368,11 @@ LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
 
     if (id >= SET_ID_REVERT && id < SET_ID_REVERT + config_key_count()) {
         int ki = id - SET_ID_REVERT;
-        char* before = config_value_text(&s->_opened, &table[ki]);
-        if (before) {
-            settings_accept(s, &table[ki], before);
+        char* live = config_value_text(config(), &table[ki]);
+        if (live) {
+            settings_accept(s, &table[ki], live);
             settings_refresh_control(s, ki);
-            free(before);
+            free(live);
         }
         settings_layout(s);
         return 0;
@@ -512,7 +510,7 @@ static bool create_content(HWND hwnd, SettingsWindow* s)
 
     if (!init_tab_classes()) return false;
 
-    if (!config_snapshot(&s->_stage) || !config_snapshot(&s->_opened)) return false;
+    if (!config_snapshot(&s->_stage)) return false;
     s->_stage_ready = true;
 
     int keys = config_key_count();
@@ -592,7 +590,7 @@ static void settings_object_free(SettingsWindow* s)
 
     if (s->_stage_ready) {
         config_snapshot_free(&s->_stage);
-        config_snapshot_free(&s->_opened);
+
     }
     config_warnings_free(&s->_warnings);
 

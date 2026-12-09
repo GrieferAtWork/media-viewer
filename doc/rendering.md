@@ -502,14 +502,14 @@ region.
 Edits go to the staged copy. A rejected value is not stored and shows as a warning line
 (3 at most) in the status band, above the status text; the panel and its rows keep their
 places. A key keeps only the warnings of its latest attempt, so
-a value that is accepted clears the ones its key had. Apply commits the stage and repaints the main window with
-`ui_invalidate(window_render(owner))` and stays open; Save commits, writes the .ini and closes the
-dialog through the owner (`window_close_settings()`); Cancel restores
-the snapshot taken when the dialog opened. Revert (↺) returns one key to the value it had
-when the dialog opened, reset (⊗) to its default; both are drawn per row on the "All
+a value that is accepted clears the ones its key had. Apply commits the stage to the live
+config and repaints the main window with
+`ui_invalidate(window_render(owner))` and stays open; Save commits, writes the .ini and closes
+the dialog; Cancel throws the stage away and reloads it from the live config. Revert (↺)
+returns one key to its applied value, reset (⊗) to its default; both are drawn per row on the "All
 settings" page - on the lifted face like the footer buttons while usable, on the band face
-with half-strength ink when disabled - revert while that key's stage differs from the
-opened value, reset while that key's stage differs from its default; `EnableWindow` alone does not repaint, so a
+with half-strength ink when disabled - revert while that key's stage differs from the applied
+value, reset while that key's stage differs from its default; `EnableWindow` alone does not repaint, so a
 change of state invalidates the glyph. Apply, Save and Cancel are disabled while nothing is pending. Fonts follow
 `ui-font`/`ui-font-size`/`font-size`, the background `display-background`, the bands
 `bar-background`, the ink `text-color`; remaking the fonts hands the new handles to the

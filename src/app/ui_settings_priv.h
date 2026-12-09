@@ -79,9 +79,9 @@ typedef struct SettingsRow {
     int key;              /* index in the key table; -1 for a heading or the filter row */
     int type;             /* ROW_*                                                     */
     const char* head;     /* heading text of a ROW_SECTION / ROW_SUB row               */
-    int y;                /* [0..] offset inside the page content, device px           */
+    int y;                /* offset inside the page content, device px                 */
     int h;                /* [1..] row height, device px                               */
-    int x;                /* [0..] control column start, page client px                */
+    int x;                /* control column start, page client px                      */
     int w;                /* [1..] control width, page client px                       */
 } SettingsRow;
 
@@ -90,26 +90,25 @@ typedef struct SettingsRow {
 typedef struct SettingsControl {
     HWND value;   /* [1..1] checkbox, dropdown, font button or edit */
     HWND swatch;  /* [0..1] colour preview: only a CFG_COLOUR key has one */
-    HWND revert;  /* [1..1] restore the value the dialog opened with   */
-    HWND reset;   /* [1..1] restore the default                        */
+    HWND revert;  /* [1..1] restore the applied value                       */
+    HWND reset;   /* [1..1] restore the default                             */
     HWND chip[MAX_BINDINGS_PER_COMMAND]; /* [0..1] one per trigger: only a binding key has them */
-    int chip_count;     /* [0..MAX_BINDINGS_PER_COMMAND] staged triggers of the key */
-    int chip_w[MAX_BINDINGS_PER_COMMAND]; /* [0..] width of each shown chip, device px */
-    bool on_page;       /* the key is listed on the page being built                 */
-    bool changed;       /* the staged value differs from the opened one              */
-    bool off_default;   /* the staged value differs from the default                 */
+    int chip_count;   /* number of shown chips, 0..MAX_BINDINGS_PER_COMMAND */
+    int chip_w[MAX_BINDINGS_PER_COMMAND]; /* width of each shown chip, device px */
+    bool on_page;     /* the key is listed on the page being built           */
+    bool changed;     /* the staged value differs from the applied one       */
+    bool off_default; /* the staged value differs from the default           */
 } SettingsControl;
 
 struct SettingsWindow {
     HWND    _hwnd;                 /* [1..1]                                     */
 
     Config  _stage;                /* [valid_if(_stage_ready)] [owned strings]   */
-    Config  _opened;               /* [valid_if(_stage_ready)] [owned strings]   */
     bool    _stage_ready;          /* [1..1]                                     */
 
     int     _tab;                  /* [0..SETTINGS_TAB_COUNT-1] the page in view  */
-    int     _scroll_pos;           /* [0..] page content px                       */
-    int     _pending;              /* keys whose staged value differs from the opened one */
+    int     _scroll_pos;           /* page content px                            */
+    int     _pending;              /* keys whose staged value differs from the applied one */
     bool    _dirty;                /* the layout has work to do                   */
 
     SettingsControl* _ctl;         /* [1..1] [owned] [0..config_key_count]        */
@@ -125,8 +124,8 @@ struct SettingsWindow {
 
     int     _pad, _tab_h, _foot_h, _indent;   /* device px                        */
     int     _panel_w, _panel_h, _panel_top;   /* device px: the content column     */
-    int     _content_h;                      /* [0..] height of the page content   */
-    int     _label_w;                        /* [0..] widest label on the page     */
+    int     _content_h;                      /* height of the page content         */
+    int     _label_w;                        /* widest label on the page           */
     int     _strip_w, _strip_dpi;            /* size the tab strip was measured at  */
     int     _bar_w;                          /* width of the page's scroll bar, 0 = none */
     int     _seen_tab_h, _seen_foot_h;       /* bands the last repaint covered      */
