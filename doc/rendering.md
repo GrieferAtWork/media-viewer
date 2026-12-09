@@ -460,9 +460,10 @@ A colour key has an owner-drawn preview button beside its edit; clicking it call
 `dialog_pick_color()` (`dialogs.c`, `ChooseColorW` from a lazily loaded `comdlg32.dll`)
 and stages the returned colour. Clicking a font button calls `dialog_pick_font()`
 (`ChooseFontW` from the same dll) and stages the face it returns.
-A dropdown is created as tall as its list (`WM_MEASUREITEM` gives the item size, its width
+A dropdown is created `item * (options + 2)` tall - one row per option plus one for
+the selection field (`WM_MEASUREITEM` gives the item size, its width
 the widest option - measured once per key and kept until the fonts change), so the dropped list
-holds every enum value. A control is hidden when the tab or the filter changes and shown again
+holds every enum value without a scroll bar. A control is hidden when the tab or the filter changes and shown again
 when its page comes back; only the chips are rebuilt. A page change resets the scroll offset to
 0, so a new page starts at its top. Every listed key always has a control, placed at its own row
 position and clipped by the page window when that row is scrolled out of it. A control is moved

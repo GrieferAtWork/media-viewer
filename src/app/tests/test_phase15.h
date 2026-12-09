@@ -13,7 +13,7 @@
    -------------------------------------------------------------------------- */
 
 extern const Test phase15_settings_tests[];    /* T15.1 - T15.18, T15.44, T15.48 */
-extern const Test phase15_input_tests[];       /* T15.19 - T15.47, T15.58 - T15.64 */
+extern const Test phase15_input_tests[];       /* T15.19 - T15.47, T15.58 - T15.65 */
 extern const Test phase15_scroll_tests[];      /* T15.31 - T15.57 */
 extern const Test phase15_edit_tests[];        /* T15.55, T15.56 */
 

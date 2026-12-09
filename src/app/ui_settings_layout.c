@@ -589,11 +589,12 @@ static void settings_layout_inner(SettingsWindow* s)
         row->cy = s->_panel_top + y - s->_scroll_pos;
         row->cw = cw;
         /* A layout edit needs the whole row height: a one-line-tall multiline
-           edit refuses the ENTER key. A dropdown's dropped list is as tall as
-           the control, so it needs the height of all its options. */
+           edit refuses the ENTER key. A dropdown's list drops below its
+           selection field, so it needs a row per option plus one
+           for the field. */
         row->ch = (key->kind == CFG_LAYOUT) ? row->h
                                             : dpi_scale(SET_EDIT_H, dpi);
-        if (key->kind == CFG_ENUM) row->ch *= key->enum_count + 1;
+        if (key->kind == CFG_ENUM) row->ch *= key->enum_count + 2;
         row->px = cx; row->py = row->cy; row->pw = cw; row->ph = row->ch;
 
         if (key->kind == CFG_COLOUR) {

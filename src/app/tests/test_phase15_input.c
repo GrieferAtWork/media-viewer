@@ -1229,6 +1229,45 @@ static void t15_59_the_swatch_opens_the_color_picker(Window* win)
            test_settings_pending(s));
 }
 
+/* -------------------------------------------------------------- T15.65 */
+
+/* A dropdown's dropped list needs a row for the selection field on top of one
+    row per option; without it the list scrolls and an option is out of view. */
+static void t15_65_every_dropdown_has_a_row_per_option(Window* win)
+{
+    SettingsWindow* s = test_settings_open(win);
+    if (!s) return;
+
+    test_settings_tab(s, "all");
+    const ConfigKey* table = config_key_table(NULL);
+
+    int checked = 0;
+    for (int i = 0; i < config_key_count(); ++i) {
+        const ConfigKey* key = &table[i];
+        if (key->kind != CFG_ENUM) continue;
+
+        HWND combo = test_settings_control(s, key->name);
+        expect(combo != NULL, "'%s' has no dropdown", key->name);
+        if (!combo) continue;
+
+        int count = (int)SendMessageW(combo, CB_GETCOUNT, 0, 0);
+        int item  = (int)SendMessageW(combo, CB_GETITEMHEIGHT, 0, 0);
+        expect(item > 0, "the '%s' dropdown has no item height", key->name);
+
+        RECT dropped;
+        expect((int)SendMessageW(combo, CB_GETDROPPEDCONTROLRECT, 0, (LPARAM)&dropped) != CB_ERR,
+               "the '%s' dropdown has no dropped rectangle", key->name);
+
+        int room = dropped.bottom - dropped.top;
+        expect(room >= (count + 2) * item,
+               "the '%s' dropdown drops %d px of list for %d options of %d px",
+               key->name, room, count, item);
+        ++checked;
+    }
+
+    expect(checked > 0, "no dropdown was measured");
+}
+
 const Test phase15_input_tests[] = {
     INTEGRATION_TEST("T15.19", "every key gets the widget its kind calls for",              t15_19_each_kind_uses_its_widget),
     INTEGRATION_TEST("T15.20", "clicking a checkbox stages its new value",                  t15_20_clicking_a_checkbox_stages_its_value),
@@ -1253,5 +1292,6 @@ const Test phase15_input_tests[] = {
     INTEGRATION_TEST("T15.62", "every control fills its row to the page edge",           t15_62_every_control_fills_its_row),
     INTEGRATION_TEST("T15.63", "a reset button is enabled only for its own key",         t15_63_reset_state_is_per_key),
     INTEGRATION_TEST("T15.64", "every edit scrolls instead of dropping characters",      t15_64_every_edit_scrolls),
+    INTEGRATION_TEST("T15.65", "every dropdown has a list row per option",               t15_65_every_dropdown_has_a_row_per_option),
     TEST_TABLE_END
 };
