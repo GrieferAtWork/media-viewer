@@ -52,8 +52,6 @@ struct Window {
     bool            _restore_bar_visible;  /* [valid_if(_fullscreen)] the bar master switch before fullscreen */
 };
 
-static const wchar_t WINDOW_CLASS[] = L"MediaViewerWindowClass";
-
 /* Mouse coordinates arrive packed as two signed 16-bit values. */
 static int coord_x(LPARAM lp) { return (int)(short)LOWORD(lp); }
 static int coord_y(LPARAM lp) { return (int)(short)HIWORD(lp); }
@@ -700,7 +698,7 @@ Window* window_create(const char* title)
     wc.hInstance     = GetModuleHandleW(NULL);
     wc.hCursor       = LoadCursor(NULL, IDC_ARROW);
     wc.hbrBackground = NULL;          /* painted by us, never by the system */
-    wc.lpszClassName = WINDOW_CLASS;
+    wc.lpszClassName = WINDOW_CLASS_NAME;
 
     /* The exe's own icon, taken from the icon group res.rc embeds under id 1.
        Loaded at the size the shell draws it at, so nothing is rescaled.
@@ -739,7 +737,7 @@ Window* window_create(const char* title)
     /* WS_CLIPCHILDREN: the composite blits the whole client area; the control
        bar's child windows are clipped out of it. */
     wchar_t* wide_title = wide_from_utf8(title ? title : NO_MEDIA_MESSAGE);
-    w->_hwnd = CreateWindowExW(0, WINDOW_CLASS, wide_title ? wide_title : L"",
+    w->_hwnd = CreateWindowExW(0, WINDOW_CLASS_NAME, wide_title ? wide_title : L"",
                                WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                                px, py,
                                r.right - r.left, r.bottom - r.top,

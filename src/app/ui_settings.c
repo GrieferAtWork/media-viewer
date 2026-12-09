@@ -1,5 +1,6 @@
 #include "ui_settings_priv.h"
 
+#include "window.h"
 #include "icons.h"
 #include "dialogs.h"
 #include "stubs.h"
@@ -268,6 +269,28 @@ static void settings_sync_geometry(SettingsWindow* s)
     }
 }
 
+/* Every main window of this process, found by its window class. */
+static BOOL CALLBACK settings_notify_window(HWND hwnd, LPARAM unused)
+{
+    (void)unused;
+
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    if (pid != GetCurrentProcessId()) return TRUE;
+
+    wchar_t cls[countof(WINDOW_CLASS_NAME)];
+    if (GetClassNameW(hwnd, cls, (int)countof(cls)) > 0 &&
+        _wcsicmp(cls, WINDOW_CLASS_NAME) == 0)
+        PostMessageW(hwnd, WM_SETTINGS_CHANGED, 0, 0);
+    return TRUE;
+}
+
+/* The committed config reaches every window of the app: each one repaints. */
+static void settings_notify_main_windows(void)
+{
+    EnumWindows(settings_notify_window, 0);
+}
+
 static void settings_apply(SettingsWindow* s)
 {
     app_assert(s != NULL);
@@ -288,8 +311,7 @@ static void settings_apply(SettingsWindow* s)
     InvalidateRect(s->_foot, NULL, TRUE);
     InvalidateRect(s->_tabs, NULL, TRUE);
 
-    HWND owner = GetParent(s->_hwnd);
-    if (changed && owner) PostMessageW(owner, WM_SETTINGS_CHANGED, 0, 0);
+    if (changed) settings_notify_main_windows();
 }
 
 static void settings_cancel(SettingsWindow* s)

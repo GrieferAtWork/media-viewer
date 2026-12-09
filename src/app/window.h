@@ -27,6 +27,9 @@
 typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
+/* The window class every main window of this process is registered under. */
+#define WINDOW_CLASS_NAME L"MediaViewerWindowClass"
+
 /* The message a change watch posts when a file it monitors changed: wParam is
    the WatchAction, lParam the heap-allocated path of that file, which the
    handler frees. */
