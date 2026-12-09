@@ -693,7 +693,7 @@ bool fixture_replace_open(const char* name, const void* data, size_t len)
         p += chunk;
         remaining -= chunk;
     }
-    CloseHandle(h);
+    gle_warnif(!CloseHandle(h));
     if (!ok) util_set_error("fixture_replace_open wrote too little to %s", path_basename(path));
     free(path);
     return ok;

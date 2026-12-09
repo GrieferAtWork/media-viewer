@@ -460,9 +460,9 @@ void ui_bar_init(UIBar* bar, Window* owner_window)
                slider_start_drag); everything else stays with the stock proc. */
             if (!bar->_stock_slider_proc)
                 bar->_stock_slider_proc = (WNDPROC)GetWindowLongPtrW(c->_hwnd, GWLP_WNDPROC);
-            SetWindowLongPtrW(c->_hwnd, GWLP_USERDATA, (LONG_PTR)bar);
+            gle_warnif(!SetWindowLongPtrW(c->_hwnd, GWLP_USERDATA, (LONG_PTR)bar));
             if (bar->_stock_slider_proc)
-                SetWindowLongPtrW(c->_hwnd, GWLP_WNDPROC, (LONG_PTR)bar_slider_proc);
+                gle_warnif(!SetWindowLongPtrW(c->_hwnd, GWLP_WNDPROC, (LONG_PTR)bar_slider_proc));
 
             /* Arrow keys step the volume by the same amount as the menu. */
             if (i == SLOT_VOLUME)
@@ -497,10 +497,10 @@ void ui_bar_init(UIBar* bar, Window* owner_window)
                state comes from a subclass of the stock BUTTON window proc. */
             if (!bar->_stock_button_proc)
                 bar->_stock_button_proc = (WNDPROC)GetWindowLongPtrW(c->_hwnd, GWLP_WNDPROC);
-            SetWindowLongPtrW(c->_hwnd, GWLP_USERDATA, (LONG_PTR)bar);
+            gle_warnif(!SetWindowLongPtrW(c->_hwnd, GWLP_USERDATA, (LONG_PTR)bar));
             if (bar->_stock_button_proc)
-                SetWindowLongPtrW(c->_hwnd, GWLP_WNDPROC,
-                                  (LONG_PTR)bar_button_proc);
+                gle_warnif(!SetWindowLongPtrW(c->_hwnd, GWLP_WNDPROC,
+                                             (LONG_PTR)bar_button_proc));
         }
     }
 
@@ -665,7 +665,7 @@ bool ui_bar_seek_scroll(UIBar* bar, int request)
                 if (video) video_set_playing(video, bar->_seek_drag_playing);
                 else       anim_set_playing(anim, bar->_seek_drag_playing);
             }
-            SetFocus(window_handle(bar->_owner_window));   /* the keyboard shortcuts live there */
+            gle_warnif(!SetFocus(window_handle(bar->_owner_window)));   /* the keyboard shortcuts live there */
             return true;
 
         default:
@@ -830,7 +830,7 @@ int ui_bar_composite_band(UIBar* bar, int client_w, int client_h)
 
         /* Controls are moved or resized only when the geometry differs. */
         if (c->_x != x || c->_y != band_y || c->_w != w || c->_h != bh) {
-            SetWindowPos(c->_hwnd, NULL, x, band_y, w, bh, SWP_NOZORDER);
+            gle_warnif(!SetWindowPos(c->_hwnd, NULL, x, band_y, w, bh, SWP_NOZORDER));
             c->_x = x; c->_y = band_y; c->_w = w; c->_h = bh;
         }
 
@@ -863,13 +863,13 @@ void ui_bar_fini(UIBar* bar)
     for (int i = 0; i < SLOT_COUNT; ++i) {
         UIBarControl* c = &bar->_controls[i];
         free(c->_label);
-        if (c->_face_bmp) DeleteObject(c->_face_bmp);
-        if (c->_face_dc)  DeleteDC(c->_face_dc);
+        if (c->_face_bmp) gle_warnif(!DeleteObject(c->_face_bmp));
+        if (c->_face_dc)  gle_warnif(!DeleteDC(c->_face_dc));
     }
 
     if (bar->_theme) CloseThemeData(bar->_theme);
-    if (bar->_text_font) DeleteObject(bar->_text_font);
-    if (bar->_zoom_font) DeleteObject(bar->_zoom_font);
+    if (bar->_text_font) gle_warnif(!DeleteObject(bar->_text_font));
+    if (bar->_zoom_font) gle_warnif(!DeleteObject(bar->_zoom_font));
     free(bar->_zoom_font_name);
     free(bar->_text_font_name);
 

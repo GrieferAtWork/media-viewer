@@ -247,7 +247,7 @@ static HFONT menu_font(UIMenu* m)
     int size = dpi_scale(config()->ui_font_size, (UINT)menu_dpi(m));
     if (m->_entry_font && m->_entry_font_size == size) return m->_entry_font;
 
-    if (m->_entry_font) DeleteObject(m->_entry_font);
+    if (m->_entry_font) gle_warnif(!DeleteObject(m->_entry_font));
 
     const char* name = config()->ui_font_name ? config()->ui_font_name : "Segoe UI";
     wchar_t* wide = wide_from_utf8(name);
@@ -268,10 +268,11 @@ static int menu_text_width(UIMenu* m, const char* text)
 
     int w = 0;
     HFONT old = SelectObject(dc, menu_font(m));
+    gle_warnif(old == HGDI_ERROR);
     SIZE sz;
     if (GetTextExtentPoint32A(dc, text, (int)strlen(text), &sz)) w = sz.cx;
-    if (old) SelectObject(dc, old);
-    DeleteDC(dc);
+    if (old) gle_warnif(SelectObject(dc, old) == HGDI_ERROR);
+    gle_warnif(!DeleteDC(dc));
 
     return w;
 }
@@ -416,11 +417,11 @@ static void menu_destroy(UIMenu* m)
 {
     for (int i = 0; i < m->_node_count; ++i) {
         if (m->_nodes[i] && m->_nodes[i]->submenu) {
-            DestroyMenu(m->_nodes[i]->submenu);
+            gle_warnif(!DestroyMenu(m->_nodes[i]->submenu));
             m->_nodes[i]->submenu = NULL;
         }
     }
-    if (m->_shortcut_menu) DestroyMenu(m->_shortcut_menu);
+    if (m->_shortcut_menu) gle_warnif(!DestroyMenu(m->_shortcut_menu));
     m->_shortcut_menu = NULL;
 }
 
@@ -467,7 +468,7 @@ void ui_menu_fini(UIMenu* menu)
 {
     app_assert(menu != NULL);
     menu_destroy(menu);
-    if (menu->_entry_font)    DeleteObject(menu->_entry_font);
+    if (menu->_entry_font)    gle_warnif(!DeleteObject(menu->_entry_font));
     menu_layout_free(menu->_layout, menu->_layout_count);
     free(menu->_nodes);
     DBG_memset(menu, sizeof(UIMenu));
@@ -525,8 +526,9 @@ void ui_menu_draw_item(UIMenu* m, const DRAWITEMSTRUCT* dis)
         bg = mix_colors(bg, GetSysColor(COLOR_HIGHLIGHT), 40);
 
     HBRUSH br = CreateSolidBrush(bg);
-    FillRect(dis->hDC, &r, br);
-    DeleteObject(br);
+    gle_warnif(!br);
+    gle_warnif(!FillRect(dis->hDC, &r, br));
+    gle_warnif(!DeleteObject(br));
 
     COLORREF ink = GetSysColor(COLOR_MENUTEXT);
     if (colour_luminance(bg) >= 128 && colour_luminance(ink) >= 192) ink = RGB(0, 0, 0);
@@ -549,8 +551,8 @@ void ui_menu_draw_item(UIMenu* m, const DRAWITEMSTRUCT* dis)
         RECT face = { gx - pad, gy - pad, gx + gs + pad, gy + gs + pad };
         HBRUSH face_brush = CreateSolidBrush(mix_colors(bg, ink, MENU_ACTIVE_TINT));
         if (face_brush) {
-            FillRect(dis->hDC, &face, face_brush);
-            DeleteObject(face_brush);
+            gle_warnif(!FillRect(dis->hDC, &face, face_brush));
+            gle_warnif(!DeleteObject(face_brush));
         }
     }
 
@@ -563,6 +565,7 @@ void ui_menu_draw_item(UIMenu* m, const DRAWITEMSTRUCT* dis)
 
     int text_x = gx + gs + dpi_scale(MENU_GAP_LOGICAL, dpi);
     HFONT old = SelectObject(dis->hDC, menu_font(m));
+    gle_warnif(old == HGDI_ERROR);
 
     const char* text = menu_entry_label(e);
     if (text) {
@@ -571,9 +574,9 @@ void ui_menu_draw_item(UIMenu* m, const DRAWITEMSTRUCT* dis)
         if (GetTextExtentPoint32A(dis->hDC, text, (int)strlen(text), &sz))
             ty = r.top + (h - sz.cy) / 2;
 
-        SetTextColor(dis->hDC, ink);
-        SetBkColor(dis->hDC, bg);
-        TextOutA(dis->hDC, text_x, ty, text, (int)strlen(text));
+        gle_warnif(SetTextColor(dis->hDC, ink) == CLR_INVALID);
+        gle_warnif(SetBkColor(dis->hDC, bg) == CLR_INVALID);
+        gle_warnif(!TextOutA(dis->hDC, text_x, ty, text, (int)strlen(text)));
     }
 
     char* shortcut = menu_entry_shortcut(m, e);
@@ -583,14 +586,14 @@ void ui_menu_draw_item(UIMenu* m, const DRAWITEMSTRUCT* dis)
         if (GetTextExtentPoint32A(dis->hDC, shortcut, (int)strlen(shortcut), &sz))
             ty = r.top + (h - sz.cy) / 2;
 
-        SetTextColor(dis->hDC, ink);
-        SetBkColor(dis->hDC, bg);
+        gle_warnif(SetTextColor(dis->hDC, ink) == CLR_INVALID);
+        gle_warnif(SetBkColor(dis->hDC, bg) == CLR_INVALID);
         int right = r.right - dpi_scale(MENU_RIGHT_LOGICAL, dpi) - menu_arrow_px(m, e);
-        TextOutA(dis->hDC, right - sz.cx, ty, shortcut, (int)strlen(shortcut));
+        gle_warnif(!TextOutA(dis->hDC, right - sz.cx, ty, shortcut, (int)strlen(shortcut)));
     }
     free(shortcut);
 
-    if (old) SelectObject(dis->hDC, old);
+    if (old) gle_warnif(SelectObject(dis->hDC, old) == HGDI_ERROR);
 
     if (dis->itemState & ODS_FOCUS) DrawFocusRect(dis->hDC, &r);
 }
@@ -615,7 +618,7 @@ void ui_menu_show(UIMenu* m, int x, int y)
     POINT pt;
     pt.x = x;
     pt.y = y;
-    ClientToScreen(window_handle(m->_owner_window), &pt);
+    gle_warnif(!ClientToScreen(window_handle(m->_owner_window), &pt));
 
     /* TPM_RIGHTBUTTON: the menu was opened with the right button, so the right
        button is what picks an item. */
@@ -797,9 +800,9 @@ bool test_ui_menu_invoke_at(UIMenu* m, int parent, int index)
     if (!menu_action_usable(m, e->cmd)) return false;
     if (e->cmd == CMD_NONE) return true;    /* a label-only entry: nothing runs */
 
-    PostMessageW(window_handle(m->_owner_window), WM_COMMAND,
-                 (WPARAM)(MENU_COMMAND_BASE + e->cmd),
-                 (LPARAM)0);
+    gle_warnif(!PostMessageW(window_handle(m->_owner_window), WM_COMMAND,
+                             (WPARAM)(MENU_COMMAND_BASE + e->cmd),
+                             (LPARAM)0));
     test_input_pump(m->_owner_window);
     return true;
 }

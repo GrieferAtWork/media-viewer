@@ -254,15 +254,15 @@ static void t7_19_seek_and_volume(Window* win)
     SendMessageW(vol, TBM_GETCHANNELRECT, 0, (LPARAM)&vc);
 
     ui_bar_set_volume(window_bar(win), 50);
-    PostMessageW(vol, WM_LBUTTONDOWN, 0, MAKELONG(vc.left + 2, vh / 2));
-    PostMessageW(vol, WM_LBUTTONUP,   0, MAKELONG(vc.left + 2, vh / 2));
+    gle_warnif(!PostMessageW(vol, WM_LBUTTONDOWN, 0, MAKELONG(vc.left + 2, vh / 2)));
+    gle_warnif(!PostMessageW(vol, WM_LBUTTONUP,   0, MAKELONG(vc.left + 2, vh / 2)));
     test_input_pump(win);
     expect(ui_bar_volume(window_bar(win)) < 30, "a press at the left end of the track set the volume to %d",
            ui_bar_volume(window_bar(win)));
 
     ui_bar_set_volume(window_bar(win), 50);
-    PostMessageW(vol, WM_LBUTTONDOWN, 0, MAKELONG(vc.right - 2, vh / 2));
-    PostMessageW(vol, WM_LBUTTONUP,   0, MAKELONG(vc.right - 2, vh / 2));
+    gle_warnif(!PostMessageW(vol, WM_LBUTTONDOWN, 0, MAKELONG(vc.right - 2, vh / 2)));
+    gle_warnif(!PostMessageW(vol, WM_LBUTTONUP,   0, MAKELONG(vc.right - 2, vh / 2)));
     test_input_pump(win);
     expect(ui_bar_volume(window_bar(win)) > 70, "a press at the right end of the track set the volume to %d",
            ui_bar_volume(window_bar(win)));
@@ -398,7 +398,7 @@ static void t7_22_unusable_controls_dispatch_nothing(Window* win)
 
     /* The very message the button would send: nothing happens. */
     int prev_moves = test_input_command_exec_count(win, CMD_PREV);
-    PostMessageW(window_handle(win), WM_COMMAND, MAKEWPARAM(prev_id, BN_CLICKED), 0);
+    gle_warnif(!PostMessageW(window_handle(win), WM_COMMAND, MAKEWPARAM(prev_id, BN_CLICKED), 0));
     test_input_pump(win);
     expect(test_input_command_exec_count(win, CMD_PREV) == prev_moves,
            "the disabled Prev control still dispatched a navigation");
@@ -532,7 +532,7 @@ static void t7_26_focus_returns_to_the_window_after_a_bar_click(Window* win)
     HWND fullscreen = ui_bar_control(window_bar(win), SLOT_FULLSCREEN);
     expect(fullscreen != NULL, "the fullscreen control does not exist");
 
-    SetFocus(fullscreen);                        /* what a real click does */
+    gle_warnif(!SetFocus(fullscreen));            /* what a real click does */
     expect(GetFocus() == fullscreen, "the control did not take the focus");
 
     test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_FULLSCREEN));
@@ -614,19 +614,19 @@ static void t7_50_bar_button_double_click_runs_twice(Window* win)
 
     int before = test_input_command_exec_count(win, CMD_ZOOM_IN);
 
-    PostMessageW(btn, WM_LBUTTONDOWN,   0, 0); test_input_pump(win);
+    gle_warnif(!PostMessageW(btn, WM_LBUTTONDOWN,   0, 0)); test_input_pump(win);
     expect(test_input_command_exec_count(win, CMD_ZOOM_IN) == before,
            "the first press ran the command");
 
-    PostMessageW(btn, WM_LBUTTONUP,     0, 0); test_input_pump(win);
+    gle_warnif(!PostMessageW(btn, WM_LBUTTONUP,     0, 0)); test_input_pump(win);
     expect(test_input_command_exec_count(win, CMD_ZOOM_IN) == before + 1,
            "the first release did not run the command");
 
-    PostMessageW(btn, WM_LBUTTONDBLCLK, 0, 0); test_input_pump(win);
+    gle_warnif(!PostMessageW(btn, WM_LBUTTONDBLCLK, 0, 0)); test_input_pump(win);
     expect(test_input_command_exec_count(win, CMD_ZOOM_IN) == before + 1,
            "the second press ran the command");
 
-    PostMessageW(btn, WM_LBUTTONUP,     0, 0); test_input_pump(win);
+    gle_warnif(!PostMessageW(btn, WM_LBUTTONUP,     0, 0)); test_input_pump(win);
     expect(test_input_command_exec_count(win, CMD_ZOOM_IN) == before + 2,
            "the second release did not run the command");
 
@@ -640,7 +640,7 @@ static void t7_50_bar_button_double_click_runs_twice(Window* win)
     ui_invalidate(window_render(win));
     test_input_pump(win);
     int zoom_out_before = test_input_command_exec_count(win, CMD_ZOOM_OUT);
-    PostMessageW(ui_bar_control(window_bar(win), SLOT_ZOOMOUT), WM_LBUTTONDBLCLK, 0, 0);
+    gle_warnif(!PostMessageW(ui_bar_control(window_bar(win), SLOT_ZOOMOUT), WM_LBUTTONDBLCLK, 0, 0));
     test_input_pump(win);
     expect(test_input_command_exec_count(win, CMD_ZOOM_OUT) == zoom_out_before,
            "a dropped Zoom-out still answered a double-click");
@@ -732,6 +732,8 @@ static void t7_52_middle_zoom_pointer(Window* win)
 
     HCURSOR arrow = LoadCursor(NULL, IDC_ARROW);
     HCURSOR zoom  = LoadCursor(NULL, IDC_SIZENS);
+    gle_warnif(!arrow);
+    gle_warnif(!zoom);
 
     expect(input_cursor_at(win, cw / 2, band_top / 2) == arrow,
            "the pointer over the media is not the arrow");
@@ -773,7 +775,7 @@ static void t7_52_middle_zoom_pointer(Window* win)
 
     /* A lost capture ends the mode: the pointer stops zooming. */
     test_ui_mouse_middle_down(win, cw / 2, band_top / 2);
-    ReleaseCapture();   /* the system took it away */
+    gle_warnif(!ReleaseCapture());   /* the system took it away */
     test_input_pump(win);
     expect(!test_input_middle_zoom(win), "a lost capture left the zoom mode open");
     expect(input_cursor_at(win, cw / 2, band_top / 2) == arrow, "the lost capture kept the zoom pointer");

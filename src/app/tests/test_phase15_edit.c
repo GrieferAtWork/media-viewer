@@ -16,7 +16,7 @@
 static const wchar_t* class_of(HWND h)
 {
     static wchar_t buf[32];
-    GetClassNameW(h, buf, (int)countof(buf));
+    gle_warnif(!GetClassNameW(h, buf, (int)countof(buf)));
     return buf;
 }
 
@@ -36,10 +36,12 @@ static void type_into(HWND edit, const char* text)
 static char* control_text(HWND h)
 {
     if (!h) return heap_strdup("");
+    SetLastError(0);
     int len = GetWindowTextLengthW(h);
+    gle_warnif(!len);
     wchar_t* wide = (wchar_t*)malloc(sizeof(wchar_t) * (size_t)(len + 1));
     if (!wide) return heap_strdup("");
-    GetWindowTextW(h, wide, len + 1);
+    gle_warnif(!GetWindowTextW(h, wide, len + 1));
     char* utf8 = heap_dup_w(wide);
     free(wide);
     return utf8 ? utf8 : heap_strdup("");
@@ -90,7 +92,7 @@ static void t15_55_no_edit_refuses_typed_characters(void)
     HWND number = test_settings_control(s, "font-size");
     expect(number != NULL, "font-size has no edit");
     if (number) {
-        SetWindowTextW(number, L"");
+        gle_warnif(!SetWindowTextW(number, L""));
         type_into(number, "abc123456789012345");
 
         char* text = control_text(number);
@@ -104,7 +106,7 @@ static void t15_55_no_edit_refuses_typed_characters(void)
     HWND pattern = test_settings_control(s, "view-order-pattern");
     expect(pattern != NULL, "view-order-pattern has no edit");
     if (pattern) {
-        SetWindowTextW(pattern, L"");
+        gle_warnif(!SetWindowTextW(pattern, L""));
         type_into(pattern, "*.jpg;*.png;*.txt");
 
         char* text = control_text(pattern);
@@ -118,7 +120,7 @@ static void t15_55_no_edit_refuses_typed_characters(void)
     HWND layout = test_settings_control(s, "menu-items");
     expect(layout != NULL, "menu-items has no edit");
     if (layout) {
-        SetWindowTextW(layout, L"");
+        gle_warnif(!SetWindowTextW(layout, L""));
         type_into(layout, "one\r"
                            "two\r"
                            "three");

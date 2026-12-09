@@ -411,10 +411,20 @@ HCURSOR input_cursor_at(Window* win, int x, int y)
     MediaSplit* split = render_split(window_render(win));
 
     if (in->_separator_down)                   return split_separator_cursor(split);
-    if (in->_middle_zoom)                      return LoadCursor(NULL, IDC_SIZENS);
-    if (in->_button_down)                      return LoadCursor(NULL, IDC_SIZEALL);
+    if (in->_middle_zoom) {
+        HCURSOR c = LoadCursor(NULL, IDC_SIZENS);
+        gle_warnif(!c);
+        return c;
+    }
+    if (in->_button_down) {
+        HCURSOR c = LoadCursor(NULL, IDC_SIZEALL);
+        gle_warnif(!c);
+        return c;
+    }
     if (split_separator_grab(split, x, y))     return split_separator_cursor(split);
-    return LoadCursor(NULL, IDC_ARROW);
+    HCURSOR arrow = LoadCursor(NULL, IDC_ARROW);
+    gle_warnif(!arrow);
+    return arrow;
 }
 
 void input_handle_mouse_down(Window* win, int x, int y)
@@ -534,7 +544,7 @@ void input_handle_middle_release(Window* win, int x, int y)
     in->_middle_zoom = false;
 
     HWND hwnd = window_handle(win);
-    if (!in->_button_down && GetCapture() == hwnd) ReleaseCapture();
+    if (!in->_button_down && GetCapture() == hwnd) gle_warnif(!ReleaseCapture());
     SetCursor(input_cursor_at(win, x, y));
 }
 
@@ -551,7 +561,7 @@ void input_handle_x_button(Window* win, int x, int y, int button)
 static void input_return_focus_to_window(Window* window)
 {
     HWND hwnd = window_handle(window);
-    if (hwnd && GetFocus() != hwnd) SetFocus(hwnd);
+    if (hwnd && GetFocus() != hwnd) gle_warnif(!SetFocus(hwnd));
 }
 
 bool input_handle_command(Window* win, int control_id, int notification)
@@ -633,8 +643,8 @@ void test_ui_send_key(Window* win, int vk)
 {
     HWND hwnd = window_handle(win);
     if (!hwnd) return;
-    PostMessageW(hwnd, WM_KEYDOWN, (WPARAM)vk, 0);
-    PostMessageW(hwnd, WM_KEYUP,   (WPARAM)vk, 0);
+    gle_warnif(!PostMessageW(hwnd, WM_KEYDOWN, (WPARAM)vk, 0));
+    gle_warnif(!PostMessageW(hwnd, WM_KEYUP,   (WPARAM)vk, 0));
     test_input_pump(win);
 }
 
@@ -649,13 +659,13 @@ void test_ui_send_key_combo(Window* win, int vk, int mods)
     static const int bit[3]  = { KEY_MOD_CTRL, KEY_MOD_SHIFT, KEY_MOD_ALT };
 
     for (int i = 0; i < 3; ++i)
-        if (mods & bit[i]) PostMessageW(hwnd, WM_KEYDOWN, (WPARAM)held[i], 0);
+        if (mods & bit[i]) gle_warnif(!PostMessageW(hwnd, WM_KEYDOWN, (WPARAM)held[i], 0));
 
-    PostMessageW(hwnd, WM_KEYDOWN, (WPARAM)vk, 0);
-    PostMessageW(hwnd, WM_KEYUP,   (WPARAM)vk, 0);
+    gle_warnif(!PostMessageW(hwnd, WM_KEYDOWN, (WPARAM)vk, 0));
+    gle_warnif(!PostMessageW(hwnd, WM_KEYUP,   (WPARAM)vk, 0));
 
     for (int i = 2; i >= 0; --i)
-        if (mods & bit[i]) PostMessageW(hwnd, WM_KEYUP, (WPARAM)held[i], 0);
+        if (mods & bit[i]) gle_warnif(!PostMessageW(hwnd, WM_KEYUP, (WPARAM)held[i], 0));
 
     test_input_pump(win);
 }
@@ -682,7 +692,7 @@ void test_ui_mouse_move(Window* win, int x, int y)
 {
     HWND hwnd = window_handle(win);
     if (!hwnd) return;
-    PostMessageW(hwnd, WM_MOUSEMOVE, 0, MAKELONG(x, y));
+    gle_warnif(!PostMessageW(hwnd, WM_MOUSEMOVE, 0, MAKELONG(x, y)));
     test_input_pump(win);
 }
 
@@ -694,8 +704,8 @@ void test_ui_mouse_wheel(Window* win, int x, int y, int delta)
     HWND hwnd = window_handle(win);
     if (!hwnd) return;
     POINT p = { x, y };
-    ClientToScreen(hwnd, &p);
-    PostMessageW(hwnd, WM_MOUSEWHEEL, (WPARAM)(delta << 16), MAKELONG(p.x, p.y));
+    gle_warnif(!ClientToScreen(hwnd, &p));
+    gle_warnif(!PostMessageW(hwnd, WM_MOUSEWHEEL, (WPARAM)(delta << 16), MAKELONG(p.x, p.y)));
     test_input_pump(win);
 }
 
@@ -705,8 +715,8 @@ void test_ui_mouse_drag(Window* win, int x0, int y0, int x1, int y1)
     HWND hwnd = window_handle(win);
     if (!hwnd) return;
     test_ui_mouse_down(win, x0, y0);
-    PostMessageW(hwnd, WM_MOUSEMOVE, 0, MAKELONG((x0 + x1) / 2, (y0 + y1) / 2));
-    PostMessageW(hwnd, WM_MOUSEMOVE, 0, MAKELONG(x1, y1));
+    gle_warnif(!PostMessageW(hwnd, WM_MOUSEMOVE, 0, MAKELONG((x0 + x1) / 2, (y0 + y1) / 2)));
+    gle_warnif(!PostMessageW(hwnd, WM_MOUSEMOVE, 0, MAKELONG(x1, y1)));
     test_ui_mouse_up(win, x1, y1);
 }
 
@@ -715,7 +725,7 @@ void test_ui_mouse_down(Window* win, int x, int y)
 {
     HWND hwnd = window_handle(win);
     if (!hwnd) return;
-    PostMessageW(hwnd, WM_LBUTTONDOWN, 0, MAKELONG(x, y));
+    gle_warnif(!PostMessageW(hwnd, WM_LBUTTONDOWN, 0, MAKELONG(x, y)));
     test_input_pump(win);
 }
 
@@ -723,7 +733,7 @@ void test_ui_mouse_up(Window* win, int x, int y)
 {
     HWND hwnd = window_handle(win);
     if (!hwnd) return;
-    PostMessageW(hwnd, WM_LBUTTONUP, 0, MAKELONG(x, y));
+    gle_warnif(!PostMessageW(hwnd, WM_LBUTTONUP, 0, MAKELONG(x, y)));
     test_input_pump(win);
 }
 
@@ -732,8 +742,8 @@ void test_ui_mouse_click(Window* win, int x, int y)
 {
     HWND hwnd = window_handle(win);
     if (!hwnd) return;
-    PostMessageW(hwnd, WM_LBUTTONDOWN, 0, MAKELONG(x, y));
-    PostMessageW(hwnd, WM_LBUTTONUP,   0, MAKELONG(x, y));
+    gle_warnif(!PostMessageW(hwnd, WM_LBUTTONDOWN, 0, MAKELONG(x, y)));
+    gle_warnif(!PostMessageW(hwnd, WM_LBUTTONUP,   0, MAKELONG(x, y)));
     test_input_pump(win);
 }
 
@@ -742,9 +752,9 @@ void test_ui_mouse_double_click(Window* win, int x, int y)
     HWND hwnd = window_handle(win);
     if (!hwnd) return;
     /* The messages the system really sends for one double-click. */
-    PostMessageW(hwnd, WM_LBUTTONDOWN,   0, MAKELONG(x, y));
-    PostMessageW(hwnd, WM_LBUTTONDBLCLK, 0, MAKELONG(x, y));
-    PostMessageW(hwnd, WM_LBUTTONUP,     0, MAKELONG(x, y));
+    gle_warnif(!PostMessageW(hwnd, WM_LBUTTONDOWN,   0, MAKELONG(x, y)));
+    gle_warnif(!PostMessageW(hwnd, WM_LBUTTONDBLCLK, 0, MAKELONG(x, y)));
+    gle_warnif(!PostMessageW(hwnd, WM_LBUTTONUP,     0, MAKELONG(x, y)));
     test_input_pump(win);
 }
 
@@ -752,7 +762,7 @@ void test_ui_mouse_right_click(Window* win, int x, int y)
 {
     HWND hwnd = window_handle(win);
     if (!hwnd) return;
-    PostMessageW(hwnd, WM_RBUTTONDOWN, 0, MAKELONG(x, y));
+    gle_warnif(!PostMessageW(hwnd, WM_RBUTTONDOWN, 0, MAKELONG(x, y)));
     test_input_pump(win);
 }
 
@@ -760,7 +770,7 @@ void test_ui_mouse_middle_down(Window* win, int x, int y)
 {
     HWND hwnd = window_handle(win);
     if (!hwnd) return;
-    PostMessageW(hwnd, WM_MBUTTONDOWN, 0, MAKELONG(x, y));
+    gle_warnif(!PostMessageW(hwnd, WM_MBUTTONDOWN, 0, MAKELONG(x, y)));
     test_input_pump(win);
 }
 
@@ -768,7 +778,7 @@ void test_ui_mouse_middle_up(Window* win, int x, int y)
 {
     HWND hwnd = window_handle(win);
     if (!hwnd) return;
-    PostMessageW(hwnd, WM_MBUTTONUP, 0, MAKELONG(x, y));
+    gle_warnif(!PostMessageW(hwnd, WM_MBUTTONUP, 0, MAKELONG(x, y)));
     test_input_pump(win);
 }
 
@@ -788,8 +798,8 @@ static void test_ui_mouse_x_button(Window* win, int x, int y, int button)
     /* Windows sends the button number in the high word and the vk code in the
        low word (WM_XBUTTONUP: HIWORD is 1 for back, 2 for forward). */
     WPARAM wp = (WPARAM)(((unsigned)button << 16) | (unsigned)vk);
-    PostMessageW(hwnd, WM_XBUTTONDOWN, wp, MAKELONG(x, y));
-    PostMessageW(hwnd, WM_XBUTTONUP,   wp, MAKELONG(x, y));
+    gle_warnif(!PostMessageW(hwnd, WM_XBUTTONDOWN, wp, MAKELONG(x, y)));
+    gle_warnif(!PostMessageW(hwnd, WM_XBUTTONUP,   wp, MAKELONG(x, y)));
     test_input_pump(win);
 }
 

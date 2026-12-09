@@ -53,12 +53,12 @@ static void t1_10_window_position(void)
     if (!hwnd) { window_destroy(win); return; }
 
     RECT outer;
-    GetWindowRect(hwnd, &outer);
+    gle_warnif(!GetWindowRect(hwnd, &outer));
     int w = outer.right - outer.left;
     int h = outer.bottom - outer.top;
 
     const int nx = 137, ny = 211;
-    SetWindowPos(hwnd, NULL, nx, ny, w, h, 0);
+    gle_warnif(!SetWindowPos(hwnd, NULL, nx, ny, w, h, 0));
     test_input_pump(win);                        /* WM_MOVE is delivered, not waited on */
 
     expect(config()->remember_position, "remember-position is not true by default");
@@ -82,7 +82,7 @@ static void t1_10_window_position(void)
     window_destroy(win);
     expect(win = window_create(NULL), "the window could not be recreated: %s",
            util_last_error());
-    GetWindowRect(window_handle(win), &outer);
+    gle_warnif(!GetWindowRect(window_handle(win), &outer));
     expect(outer.left == nx && outer.top == ny,
            "a recreated window opened at %d,%d instead of the remembered %d,%d",
            outer.left, outer.top, nx, ny);
@@ -101,7 +101,7 @@ static void t1_10_window_position(void)
     config_save();
 
     /* Moving the window now leaves the config untouched. */
-    SetWindowPos(window_handle(win), NULL, 400, 400, w, h, 0);
+    gle_warnif(!SetWindowPos(window_handle(win), NULL, 400, 400, w, h, 0));
     test_input_pump(win);
     expect(!test_config_dirty(), "moving the window changed the config while "
                                 "remembering is off");
@@ -269,10 +269,10 @@ static void t1_20_show_state_recorded(void)
 
     /* A known origin and size in the restored state. */
     RECT outer;
-    GetWindowRect(hwnd, &outer);
+    gle_warnif(!GetWindowRect(hwnd, &outer));
     const int nx = 240, ny = 180;
-    SetWindowPos(hwnd, NULL, nx, ny, outer.right - outer.left, outer.bottom - outer.top,
-                 SWP_NOZORDER);
+    gle_warnif(!SetWindowPos(hwnd, NULL, nx, ny, outer.right - outer.left, outer.bottom - outer.top,
+                             SWP_NOZORDER));
     test_input_pump(win);
 
     const int normal_x = config()->window_x, normal_y = config()->window_y;

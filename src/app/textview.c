@@ -140,7 +140,7 @@ static LRESULT pane_window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             POINT p = { (int)(short)LOWORD(lp), (int)(short)HIWORD(lp) };
             HWND parent = tv ? window_handle(tv->_owner_window) : NULL;
             if (parent) {
-                ClientToScreen(hwnd, &p);
+                gle_warnif(!ClientToScreen(hwnd, &p));
                 ScreenToClient(parent, &p);
             }
             input_handle_x_button(tv->_owner_window, p.x, p.y, (int)HIWORD(wp));
@@ -168,14 +168,14 @@ static bool pane_open(TextView* tv)
     }
 
     tv->_base_proc = (WNDPROC)(intptr_t)GetWindowLongPtrW(tv->_hwnd, GWLP_WNDPROC);
-    SetWindowLongPtrW(tv->_hwnd, GWLP_USERDATA, (LONG_PTR)(intptr_t)tv);
-    SetWindowLongPtrW(tv->_hwnd, GWLP_WNDPROC, (LONG_PTR)(intptr_t)pane_window_proc);
+    gle_warnif(!SetWindowLongPtrW(tv->_hwnd, GWLP_USERDATA, (LONG_PTR)(intptr_t)tv));
+    gle_warnif(!SetWindowLongPtrW(tv->_hwnd, GWLP_WNDPROC, (LONG_PTR)(intptr_t)pane_window_proc));
 
     tv->_fn  = (SciFnDirect)(intptr_t)SendMessageW(tv->_hwnd, SCI_GETDIRECTFUNCTION, 0, 0);
     tv->_ptr = (sptr_t)(intptr_t)SendMessageW(tv->_hwnd, SCI_GETDIRECTPOINTER, 0, 0);
     if (!tv->_fn || !tv->_ptr) {
         util_set_error("the text pane did not answer its direct function");
-        DestroyWindow(tv->_hwnd);
+        gle_warnif(!DestroyWindow(tv->_hwnd));
         tv->_hwnd = NULL;
         return false;
     }
@@ -258,19 +258,19 @@ void textview_layout(TextView* tv, int x, int y, int w, int h)
     if (h < 1) h = 1;
 
     if (!tv->_visible) { ShowWindow(tv->_hwnd, SW_SHOW); tv->_visible = true; }
-    MoveWindow(tv->_hwnd, x, y, w, h, TRUE);
+    gle_warnif(!MoveWindow(tv->_hwnd, x, y, w, h, TRUE));
 }
 
 void textview_hide(TextView* tv)
 {
     app_assert(tv != NULL);
     if (!tv->_hwnd || !IsWindow(tv->_hwnd)) return;
-    if (GetFocus() == tv->_hwnd) SetFocus(window_handle(tv->_owner_window));
+    if (GetFocus() == tv->_hwnd) gle_warnif(!SetFocus(window_handle(tv->_owner_window)));
 
     /* The pane belongs to the item that filled it. Destroying it releases the
        editor object, its document and its render surface; a later document
        opens the window again. */
-    DestroyWindow(tv->_hwnd);
+    gle_warnif(!DestroyWindow(tv->_hwnd));
     tv->_hwnd      = NULL;
     tv->_base_proc = NULL;
     tv->_fn        = NULL;
@@ -284,7 +284,7 @@ void textview_clear_focus(TextView* tv)
 {
     app_assert(tv != NULL);
     if (tv->_hwnd && IsWindow(tv->_hwnd) && window_handle(tv->_owner_window) && GetFocus() == tv->_hwnd)
-        SetFocus(window_handle(tv->_owner_window));
+        gle_warnif(!SetFocus(window_handle(tv->_owner_window)));
 }
 
 bool textview_is_focused(const TextView* tv)
@@ -493,7 +493,7 @@ int  test_textview_document_colour(const TextView* tv) { return (int)sci(tv, SCI
 
 void test_textview_focus(TextView* tv)
 {
-    if (tv && tv->_hwnd && IsWindow(tv->_hwnd)) SetFocus(tv->_hwnd);
+    if (tv && tv->_hwnd && IsWindow(tv->_hwnd)) gle_warnif(!SetFocus(tv->_hwnd));
 }
 
 void test_textview_clear_focus(TextView* tv)

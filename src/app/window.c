@@ -131,7 +131,7 @@ static void note_window_geometry(Window* w)
        a minimized window has no client area to measure. */
     if (!maximized && !minimized && !snapped) {
         RECT client;
-        GetClientRect(w->_hwnd, &client);
+        gle_warnif(!GetClientRect(w->_hwnd, &client));
         UINT dpi = GetDpiForWindow(w->_hwnd);
         config_note_window_size(device_to_logical(client.right - client.left, dpi),
                                 device_to_logical(client.bottom - client.top, dpi));
@@ -207,7 +207,7 @@ void window_set_title(Window* w, const char* utf8)
     if (!w->_hwnd) return;
     wchar_t* wide = wide_from_utf8(utf8 ? utf8 : "");
     if (!wide) return;
-    SetWindowTextW(w->_hwnd, wide);
+    gle_warnif(!SetWindowTextW(w->_hwnd, wide));
     free(wide);
 }
 
@@ -215,7 +215,7 @@ void window_set_title(Window* w, const char* utf8)
 void window_request_close(Window* w)
 {
     app_assert(w != NULL);
-    if (w->_hwnd) PostMessageW(w->_hwnd, WM_CLOSE, 0, 0);
+    if (w->_hwnd) gle_warnif(!PostMessageW(w->_hwnd, WM_CLOSE, 0, 0));
 }
 
 /* Is the mouse pointer on this window, with nothing stacked on top of it?
@@ -244,7 +244,7 @@ void window_get_client_size(Window* w, int* width, int* height)
     app_assert(w != NULL);
     if (!w->_hwnd) { if (width) *width = 0; if (height) *height = 0; return; }
     RECT rc;
-    GetClientRect(w->_hwnd, &rc);
+    gle_warnif(!GetClientRect(w->_hwnd, &rc));
     if (width)  *width  = rc.right - rc.left;
     if (height) *height = rc.bottom - rc.top;
 }
@@ -286,14 +286,15 @@ void window_set_size(Window* w, int width, int height)
     w->_sizing = true;
     for (int attempt = 0; attempt < 3; ++attempt) {
         RECT outer, client;
-        GetWindowRect(w->_hwnd, &outer);
-        GetClientRect(w->_hwnd, &client);
+        gle_warnif(!GetWindowRect(w->_hwnd, &outer));
+        gle_warnif(!GetClientRect(w->_hwnd, &client));
 
         int nc_w = (outer.right - outer.left) - (client.right - client.left);
         int nc_h = (outer.bottom - outer.top) - (client.bottom - client.top);
 
-        SetWindowPos(w->_hwnd, NULL, outer.left, outer.top,
-                     width + nc_w, height + nc_h, SWP_NOZORDER | SWP_NOACTIVATE);
+        gle_warnif(!SetWindowPos(w->_hwnd, NULL, outer.left, outer.top,
+                                 width + nc_w, height + nc_h,
+                                 SWP_NOZORDER | SWP_NOACTIVATE));
 
         int cw, ch;
         window_get_client_size(w, &cw, &ch);
@@ -316,7 +317,7 @@ void window_set_fullscreen(Window* w, bool on)
 
     if (on) {
         RECT outer;
-        GetWindowRect(w->_hwnd, &outer);
+        gle_warnif(!GetWindowRect(w->_hwnd, &outer));
         w->_restore_x = outer.left;
         w->_restore_y = outer.top;
         w->_restore_w = outer.right - outer.left;
@@ -338,21 +339,21 @@ void window_set_fullscreen(Window* w, bool on)
         /* True fullscreen means no caption, no borders: swap the style so the
            client area really is the whole monitor. */
         LONG popup = (w->_restore_style & ~WS_OVERLAPPEDWINDOW) | WS_POPUP;
-        SetWindowLongPtrW(w->_hwnd, GWL_STYLE, popup);
+        gle_warnif(!SetWindowLongPtrW(w->_hwnd, GWL_STYLE, popup));
         if (config()->fullscreen_hides_bar) ui_bar_set_visible(window_bar(w), false);
-        SetWindowPos(w->_hwnd, NULL, 0, 0, mw, mh,
-                     SWP_NOZORDER | SWP_FRAMECHANGED);
+        gle_warnif(!SetWindowPos(w->_hwnd, NULL, 0, 0, mw, mh,
+                                 SWP_NOZORDER | SWP_FRAMECHANGED));
 
         w->_sizing = false;
     } else {
         /* _fullscreen stays true while the restore runs, so the intermediate
            WM_SIZE does not overwrite the remembered geometry. */
         w->_sizing = true;
-        SetWindowLongPtrW(w->_hwnd, GWL_STYLE, w->_restore_style);
+        gle_warnif(!SetWindowLongPtrW(w->_hwnd, GWL_STYLE, w->_restore_style));
         ui_bar_set_visible(window_bar(w), w->_restore_bar_visible);
-        SetWindowPos(w->_hwnd, NULL, w->_restore_x, w->_restore_y,
-                     w->_restore_w, w->_restore_h,
-                     SWP_NOZORDER | SWP_FRAMECHANGED);
+        gle_warnif(!SetWindowPos(w->_hwnd, NULL, w->_restore_x, w->_restore_y,
+                                 w->_restore_w, w->_restore_h,
+                                 SWP_NOZORDER | SWP_FRAMECHANGED));
         w->_sizing = false;
         w->_fullscreen = false;   /* the restored geometry is the window's again */
     }
@@ -435,9 +436,9 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 SendMessageW(hwnd, WM_SETICON, ICON_SMALL,
                              (LPARAM)app_icon_handle(GetSystemMetricsForDpi(SM_CXSMICON, dpi)));
 
-                SetWindowPos(hwnd, NULL, r->left, r->top,
-                             r->right - r->left, r->bottom - r->top,
-                             SWP_NOZORDER | SWP_NOACTIVATE);
+                gle_warnif(!SetWindowPos(hwnd, NULL, r->left, r->top,
+                                        r->right - r->left, r->bottom - r->top,
+                                        SWP_NOZORDER | SWP_NOACTIVATE));
 
                 /* The pane re-measures its fonts, caret and cursors at the new
                    DPI. */
@@ -471,7 +472,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_PAINT:
             {
                 PAINTSTRUCT ps;
-                BeginPaint(hwnd, &ps);
+                gle_warnif(!BeginPaint(hwnd, &ps));
                 render_paint(window_render(w), ps.hdc);
                 EndPaint(hwnd, &ps);
                 ui_bar_repaint(window_bar(w));
@@ -597,7 +598,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             input_handle_mouse_up(w, coord_x(lp), coord_y(lp));
             /* A middle-button hold still needs the pointer's moves: the capture
                goes only when nothing else is held. */
-            if (GetCapture() == hwnd && !input_middle_zoom_active(w)) ReleaseCapture();
+            if (GetCapture() == hwnd && !input_middle_zoom_active(w)) gle_warnif(!ReleaseCapture());
             SetCursor(input_cursor_at(w, coord_x(lp), coord_y(lp)));
             return 0;
 
@@ -675,7 +676,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                posts the quit that ends the message loop in main.c. The object
                itself is released by its owner with window_destroy(). */
             window_close_about(w);
-            DestroyWindow(hwnd);
+            gle_warnif(!DestroyWindow(hwnd));
             w->_hwnd = NULL;
             return 0;
 
@@ -688,7 +689,11 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
 Window* window_create(const char* title)
 {
-    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    static bool g_did_set_dpi = false;
+    if (!g_did_set_dpi) {
+        g_did_set_dpi = true;
+        gle_warnif(!SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2));
+    }
 
     WNDCLASSEXW wc;
     memset(&wc, 0, sizeof(wc));
@@ -697,6 +702,7 @@ Window* window_create(const char* title)
     wc.lpfnWndProc   = on_message;
     wc.hInstance     = GetModuleHandleW(NULL);
     wc.hCursor       = LoadCursor(NULL, IDC_ARROW);
+    gle_warnif(!wc.hCursor);
     wc.hbrBackground = NULL;          /* painted by us, never by the system */
     wc.lpszClassName = WINDOW_CLASS_NAME;
 
@@ -751,7 +757,7 @@ Window* window_create(const char* title)
         free(w);
         return NULL;
     }
-    SetWindowLongPtrW(w->_hwnd, GWLP_USERDATA, (LONG_PTR)w);
+    gle_warnif(!SetWindowLongPtrW(w->_hwnd, GWLP_USERDATA, (LONG_PTR)w));
 
     /* The file the window remembers positions in: its database is opened the
        first time one is written. */
@@ -767,7 +773,7 @@ Window* window_create(const char* title)
         vieworder_fini(window_view_order(w));
         ui_menu_fini(window_menu(w));
         ui_bar_fini(window_bar(w));
-        DestroyWindow(w->_hwnd);
+        gle_warnif(!DestroyWindow(w->_hwnd));
         w->_hwnd = NULL;
         free(w);
         util_set_error("the view order could not be created: %s", util_last_error());
@@ -778,7 +784,7 @@ Window* window_create(const char* title)
         vieworder_fini(window_view_order(w));
         ui_menu_fini(window_menu(w));
         ui_bar_fini(window_bar(w));
-        DestroyWindow(w->_hwnd);
+        gle_warnif(!DestroyWindow(w->_hwnd));
         w->_hwnd = NULL;
         free(w);
         util_set_error("the display pipeline could not be created: %s",
@@ -813,7 +819,7 @@ void window_destroy(Window* w)
     app_assert(w != NULL);
     /* Prevent further window messages from talking to our `Window*` while its in a half-destroyed state */
     if (w->_hwnd)
-        SetWindowLongPtrW(w->_hwnd, GWLP_USERDATA, (LONG_PTR)NULL);
+        gle_warnif(!SetWindowLongPtrW(w->_hwnd, GWLP_USERDATA, (LONG_PTR)NULL));
 
     touchpad_motion_fini(window_touchpad(w));        /* the pad goes with the window */
     render_fini(window_render(w));                 /* the media items, their decode threads and their
@@ -830,7 +836,7 @@ void window_destroy(Window* w)
     while (PeekMessageW(&pending, w->_hwnd, WM_CHANGE_WATCH, WM_CHANGE_WATCH, PM_REMOVE))
         free((void*)pending.lParam);
     if (w->_hwnd) {
-        DestroyWindow(w->_hwnd);      /* destroys the child controls with it */
+        gle_warnif(!DestroyWindow(w->_hwnd));      /* destroys the child controls with it */
         w->_hwnd = NULL;
     }
     /* The menu was drawn by this window: it goes with it. */
@@ -855,7 +861,7 @@ void window_destroy(Window* w)
 static LARGE_INTEGER qpc_now(void)
 {
     LARGE_INTEGER t;
-    QueryPerformanceCounter(&t);
+    gle_warnif(!QueryPerformanceCounter(&t));
     return t;
 }
 
@@ -888,7 +894,7 @@ void window_loop(Window* w)
     Render* pipeline = window_render(w);
 
     LARGE_INTEGER freq;
-    QueryPerformanceFrequency(&freq);
+    gle_warnif(!QueryPerformanceFrequency(&freq));
 
     Media*        paced       = NULL;   /* the item the frame timing belongs to */
     LARGE_INTEGER next_frame  = {0};    /* QPC reading of the next frame boundary */

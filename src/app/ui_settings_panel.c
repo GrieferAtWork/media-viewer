@@ -18,6 +18,7 @@ bool settings_panel_register(void)
     wc.cbSize        = sizeof(wc);
     wc.lpfnWndProc   = settings_panel_proc;
     wc.hCursor       = LoadCursor(NULL, IDC_ARROW);
+    gle_warnif(!wc.hCursor);
     wc.lpszClassName = SETTINGS_PANEL_CLASS;
 
     if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
@@ -80,10 +81,10 @@ void settings_paint_panel(SettingsWindow* s, HDC dc, const RECT* area)
         page.right = bx;
 
     RECT part = page;
-    if (IntersectRect(&part, &part, area)) FillRect(dc, &part, s->_bg_brush);
+    if (IntersectRect(&part, &part, area)) gle_warnif(!FillRect(dc, &part, s->_bg_brush));
 
-    SetBkMode(dc, TRANSPARENT);
-    IntersectClipRect(dc, page.left, page.top, page.right, page.bottom);
+    gle_warnif(!SetBkMode(dc, TRANSPARENT));
+    gle_warnif(!IntersectClipRect(dc, page.left, page.top, page.right, page.bottom));
 
     for (int r = 0; r < s->_row_count; ++r) {
         const SettingsRow* row = &s->_rows[r];
@@ -116,7 +117,7 @@ void settings_paint_panel(SettingsWindow* s, HDC dc, const RECT* area)
 static LRESULT panel_button_color(SettingsWindow* s, HDC dc, HWND btn)
 {
     const Config* c = config();
-    SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
+    gle_warnif(SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2])) == CLR_INVALID);
     return (LRESULT)(INT_PTR)s->_bg_brush;
 }
 
@@ -140,7 +141,7 @@ LRESULT CALLBACK settings_panel_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
         case WM_PAINT: {
             PAINTSTRUCT ps;
-            BeginPaint(hwnd, &ps);
+            gle_warnif(!BeginPaint(hwnd, &ps));
             settings_paint_panel(s, ps.hdc, &ps.rcPaint);
             EndPaint(hwnd, &ps);
             return 0;

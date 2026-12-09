@@ -39,7 +39,7 @@ static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker);
 static LARGE_INTEGER now_ticks(void)
 {
     LARGE_INTEGER t;
-    QueryPerformanceCounter(&t);
+    gle_warnif(!QueryPerformanceCounter(&t));
     return t;
 }
 
@@ -60,7 +60,7 @@ static long long loader_now_ms(LoaderThread* loader)
 void loader_nudge(LoaderThread* loader, int reason)
 {
     HWND hwnd = window_handle(loader->_owner_window);
-    if (hwnd) PostMessageW(hwnd, WM_APP, (UINT_PTR)reason, 0);
+    if (hwnd) gle_warnif(!PostMessageW(hwnd, WM_APP, (UINT_PTR)reason, 0));
 }
 
 void loader_clear_stage(MediaStage* s)
@@ -114,7 +114,7 @@ static void publish_stage(LoaderThread* loader, MediaStage* s)
     loader_nudge(loader, LOADER_NUDGE_STAGE);
     ReleaseSRWLockExclusive(&loader->_lock);
 
-    SetEvent(loader->_state_event);
+    gle_warnif(!SetEvent(loader->_state_event));
 }
 
 bool loader_take_stage(LoaderThread* loader, MediaStage* out)   // [lock]
@@ -152,7 +152,10 @@ static HANDLE pool_empty_event(void)
 static void pool_note(void)
 {
     HANDLE e = pool_empty_event();
-    if (e) (g_pool_count == 0) ? SetEvent(e) : ResetEvent(e);
+    if (e) {
+        if (g_pool_count == 0) gle_warnif(!SetEvent(e));
+        else                   gle_warnif(!ResetEvent(e));
+    }
 }
 
 /* Take a parked worker out of the pool and attach a loader to it. The claim
@@ -160,7 +163,7 @@ static void pool_note(void)
 static void worker_claim_locked(LoaderWorker* w, LoaderThread* loader)
 {
     w->_loader = loader;
-    SetEvent(w->_claim);
+    gle_warnif(!SetEvent(w->_claim));
 }
 
 /* How long a parked worker waits for the next claim. */
@@ -190,10 +193,10 @@ static void worker_park_or_exit(LoaderWorker* w)
     if (parked) return;   /* the thread waits on _claim for the next loader */
 
     w->_quit = true;
-    SetEvent(w->_claim);
-    WaitForSingleObject(w->_thread, INFINITE);
-    CloseHandle(w->_thread);
-    CloseHandle(w->_claim);
+    gle_warnif(!SetEvent(w->_claim));
+    gle_warnif(WaitForSingleObject(w->_thread, INFINITE) == WAIT_FAILED);
+    gle_warnif(!CloseHandle(w->_thread));
+    gle_warnif(!CloseHandle(w->_claim));
     free(w);
 }
 
@@ -226,8 +229,8 @@ static DWORD WINAPI worker_loop(LPVOID arg)
             loader_thread_body(w->_loader, w);
         } else if (worker_retire(w)) {
             thumbcache_thread_release(&w->_sta);
-            CloseHandle(w->_claim);
-            CloseHandle(w->_thread);
+            gle_warnif(!CloseHandle(w->_claim));
+            gle_warnif(!CloseHandle(w->_thread));
             free(w);
             break;
         }
@@ -275,12 +278,12 @@ static LoaderWorker* worker_take(LoaderThread* loader)
         char* why = win_error_text(GetLastError());
         util_set_error("worker_take: the worker thread could not be created (error %s)", why);
         free(why);
-        CloseHandle(w->_claim);
+        gle_warnif(!CloseHandle(w->_claim));
         free(w);
         return NULL;
     }
 
-    SetEvent(w->_claim);
+    gle_warnif(!SetEvent(w->_claim));
     return w;
 }
 
@@ -300,10 +303,10 @@ void loader_pool_clear(void)   // [lock]
     for (int i = 0; i < n; ++i) {
         LoaderWorker* w = idle[i];
         w->_quit = true;
-        SetEvent(w->_claim);
-        WaitForSingleObject(w->_thread, INFINITE);
-        CloseHandle(w->_thread);
-        CloseHandle(w->_claim);
+        gle_warnif(!SetEvent(w->_claim));
+        gle_warnif(WaitForSingleObject(w->_thread, INFINITE) == WAIT_FAILED);
+        gle_warnif(!CloseHandle(w->_thread));
+        gle_warnif(!CloseHandle(w->_claim));
         free(w);
     }
 }
@@ -338,7 +341,7 @@ bool loader_decode_cancel(LoaderThread* loader)                                 
         loader->_overlay_armed = true;
         loader_nudge(loader, LOADER_NUDGE_OVERLAY);
         ReleaseSRWLockExclusive(&loader->_lock);
-        SetEvent(loader->_state_event);
+        gle_warnif(!SetEvent(loader->_state_event));
     }
 
     return false;
@@ -359,8 +362,8 @@ static void mark_first_frame_ready(LoaderThread* loader)
     loader->_first_frame_ready = true;
     ReleaseSRWLockExclusive(&loader->_lock);
 
-    if (loader->_first_frame_event) SetEvent(loader->_first_frame_event);
-    SetEvent(loader->_state_event);
+    if (loader->_first_frame_event) gle_warnif(!SetEvent(loader->_first_frame_event));
+    gle_warnif(!SetEvent(loader->_state_event));
 }
 
 /* ---------------------------------------------------------------- cached preview
@@ -404,7 +407,7 @@ static void publish_cached_preview(LoaderThread* loader, LoaderWorker* worker,
     loader->_preview_published = true;
     loader_nudge(loader, LOADER_NUDGE_STAGE);
     ReleaseSRWLockExclusive(&loader->_lock);
-    SetEvent(loader->_state_event);
+    gle_warnif(!SetEvent(loader->_state_event));
 }
 
 /* A handler that hands its embedded preview to the loader as soon as it has
@@ -450,7 +453,7 @@ static void preview_sink(void* cookie, Image* thumb)
     AcquireSRWLockExclusive(&c->loader->_lock);
     c->loader->_preview_published = true;
     ReleaseSRWLockExclusive(&c->loader->_lock);
-    SetEvent(c->loader->_state_event);
+    gle_warnif(!SetEvent(c->loader->_state_event));
 }
 
 /* Decode one file on the calling thread: route, open, load, take frame 0. The
@@ -670,10 +673,10 @@ static void video_loader_body(LoaderThread* loader, MediaProbe* probe,
         loader_nudge(loader, opened ? LOADER_NUDGE_STAGE : LOADER_NUDGE_OVERLAY);
     }
     ReleaseSRWLockExclusive(&loader->_lock);
-    SetEvent(loader->_state_event);
+    gle_warnif(!SetEvent(loader->_state_event));
 
     while (!loader->_stop_requested) {
-        WaitForSingleObject(loader->_queue_event, INFINITE);   /* a command, or a frame tick */
+        gle_warnif(WaitForSingleObject(loader->_queue_event, INFINITE) == WAIT_FAILED);   /* a command, or a frame tick */
         if (loader->_stop_requested) break;
         if (opened) video_work(video);
     }
@@ -689,7 +692,7 @@ static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker)
     loader->_status     = LOADER_RUNNING;
     loader->_started_ms = loader_now_ms(loader);
     ReleaseSRWLockExclusive(&loader->_lock);
-    SetEvent(loader->_state_event);
+    gle_warnif(!SetEvent(loader->_state_event));
 
     /* The sniff decides who serves the file: a video is decoded here, everything
        else by a format handler. */
@@ -698,7 +701,7 @@ static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker)
     if (mediatype_probe_file(loader->_path, &probe)) {
         if (probe.kind == KIND_VIDEO) {
             video_loader_body(loader, &probe, worker, &cookie);
-            SetEvent(loader->_finished_event);
+            gle_warnif(!SetEvent(loader->_finished_event));
             return;
         }
     }
@@ -724,12 +727,12 @@ static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker)
     loader->_overlay_armed = false;
     ReleaseSRWLockExclusive(&loader->_lock);
 
-    SetEvent(loader->_state_event);
+    gle_warnif(!SetEvent(loader->_state_event));
 
     /* The decode is over; the thread stays alive for as long as the LoaderThread
        does, pumping the frames of an animation on playback. */
     while (!loader->_stop_requested) {
-        WaitForSingleObject(loader->_queue_event, INFINITE);
+        gle_warnif(WaitForSingleObject(loader->_queue_event, INFINITE) == WAIT_FAILED);
         if (loader->_stop_requested) break;
 
         Anim* anim = media_anim_ref(loader->_media);
@@ -739,7 +742,7 @@ static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker)
         }
     }
 
-    SetEvent(loader->_finished_event);
+    gle_warnif(!SetEvent(loader->_finished_event));
 }
 
 /* ----------------------------------------------------------- entry points */
@@ -760,7 +763,7 @@ bool loader_thread_init(LoaderThread* loader, struct Media* media,
     loader->_path   = heap_strdup(path);
     if (!loader->_path) { util_set_error("loader_thread_init: out of memory"); return false; }
 
-    QueryPerformanceFrequency(&loader->_qpc_frequency);
+    gle_warnif(!QueryPerformanceFrequency(&loader->_qpc_frequency));
     for (int i = 0; i < LOADER_STAGE_QUEUE; ++i) image_init(&loader->_stage_queue[i].pixels);
 
     loader->_queue_event        = CreateEvent(NULL, FALSE, FALSE, NULL);   /* a wake-up for the pump */
@@ -796,8 +799,8 @@ void loader_thread_fini(LoaderThread* loader)
     ReleaseSRWLockExclusive(&loader->_lock);
 
     if (w) {
-        SetEvent(loader->_queue_event);                 /* wake the pump so it sees the stop */
-        WaitForSingleObject(loader->_finished_event, INFINITE);   /* the loader's work is done */
+        gle_warnif(!SetEvent(loader->_queue_event));                 /* wake the pump so it sees the stop */
+        gle_warnif(WaitForSingleObject(loader->_finished_event, INFINITE) == WAIT_FAILED);   /* the loader's work is done */
         worker_park_or_exit(w);
     }
 
@@ -813,10 +816,10 @@ void loader_thread_fini(LoaderThread* loader)
 
     if (video) video_destroy(video);   /* the decoder's buffers go with the thread */
 
-    if (loader->_queue_event)       CloseHandle(loader->_queue_event);
-    if (loader->_state_event)       CloseHandle(loader->_state_event);
-    if (loader->_finished_event)    CloseHandle(loader->_finished_event);
-    if (loader->_first_frame_event) CloseHandle(loader->_first_frame_event);
+    if (loader->_queue_event)       gle_warnif(!CloseHandle(loader->_queue_event));
+    if (loader->_state_event)       gle_warnif(!CloseHandle(loader->_state_event));
+    if (loader->_finished_event)    gle_warnif(!CloseHandle(loader->_finished_event));
+    if (loader->_first_frame_event) gle_warnif(!CloseHandle(loader->_first_frame_event));
 
     free(loader->_path);
     DBG_memset(loader, sizeof(LoaderThread));
@@ -828,7 +831,7 @@ void loader_wake(LoaderThread* loader)                                         /
     AcquireSRWLockExclusive(&loader->_lock);
     bool up = loader->_thread_is_up;
     ReleaseSRWLockExclusive(&loader->_lock);
-    if (up && loader->_queue_event) SetEvent(loader->_queue_event);
+    if (up && loader->_queue_event) gle_warnif(!SetEvent(loader->_queue_event));
 }
 
 void loader_abandon(LoaderThread* loader)                                     // [lock]
@@ -838,7 +841,7 @@ void loader_abandon(LoaderThread* loader)                                     //
     loader->_abandoned     = true;
     loader->_overlay_armed = false;
     ReleaseSRWLockExclusive(&loader->_lock);
-    SetEvent(loader->_state_event);
+    gle_warnif(!SetEvent(loader->_state_event));
 }
 
 LoaderStatus loader_status(LoaderThread* loader)                          // [lock]
@@ -908,7 +911,7 @@ static bool loader_wait(LoaderThread* loader, LoaderPredicate pred, int timeout_
 
         DWORD wait = (DWORD)(((limit - (now.QuadPart - start.QuadPart)) * 1000) / freq);
         if (wait == 0) wait = 1;
-        WaitForSingleObject(loader->_state_event, wait);
+        gle_warnif(WaitForSingleObject(loader->_state_event, wait) == WAIT_FAILED);
     }
 
     return pred(loader);

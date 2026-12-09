@@ -15,10 +15,10 @@ void settings_draw_text(HDC dc, const char* utf8, RECT r, HFONT font, COLORREF c
 {
     wchar_t* wide = wide_from_utf8(utf8 ? utf8 : "");
     if (!wide) return;
-    SelectObject(dc, font);
-    SetTextColor(dc, color);
-    SetBkMode(dc, TRANSPARENT);
-    DrawTextW(dc, wide, -1, &r, DT_LEFT | DT_TOP | DT_SINGLELINE);
+    gle_warnif(SelectObject(dc, font) == HGDI_ERROR);
+    gle_warnif(SetTextColor(dc, color) == CLR_INVALID);
+    gle_warnif(!SetBkMode(dc, TRANSPARENT));
+    gle_warnif(!DrawTextW(dc, wide, -1, &r, DT_LEFT | DT_TOP | DT_SINGLELINE));
     free(wide);
 }
 
@@ -54,6 +54,7 @@ bool settings_foot_register(void)
     wc.cbSize        = sizeof(wc);
     wc.lpfnWndProc   = settings_foot_proc;
     wc.hCursor       = LoadCursor(NULL, IDC_ARROW);
+    gle_warnif(!wc.hCursor);
     wc.lpszClassName = SETTINGS_FOOT_CLASS;
 
     if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
@@ -75,8 +76,8 @@ void settings_foot_paint(SettingsWindow* s, HDC dc)
     COLORREF ink = RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]);
     UINT dpi = GetDpiForWindow(s->_hwnd);
 
-    FillRect(dc, &band, s->_band_brush);
-    SetBkMode(dc, TRANSPARENT);
+    gle_warnif(!FillRect(dc, &band, s->_band_brush));
+    gle_warnif(!SetBkMode(dc, TRANSPARENT));
 
     int lines = config_warnings_count(&s->_warnings);
     if (lines > SET_MAX_WARN) lines = SET_MAX_WARN;
@@ -108,7 +109,7 @@ LRESULT CALLBACK settings_foot_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     switch (msg) {
         case WM_PAINT: {
             PAINTSTRUCT ps;
-            BeginPaint(hwnd, &ps);
+            gle_warnif(!BeginPaint(hwnd, &ps));
             settings_foot_paint(s, ps.hdc);
             EndPaint(hwnd, &ps);
             return 0;
@@ -135,15 +136,16 @@ static void draw_face(HDC dc, const RECT* face, const Config* c, const char* tex
                                  settings_larger(0, settings_smaller(255, c->bar_bg[1] + 40)),
                                  settings_larger(0, settings_smaller(255, c->bar_bg[2] + 40)));
     HBRUSH br = CreateSolidBrush(fill);
-    FillRect(dc, face, br);
-    DeleteObject(br);
+    gle_warnif(!br);
+    gle_warnif(!FillRect(dc, face, br));
+    gle_warnif(!DeleteObject(br));
 
     wchar_t* wide = wide_from_utf8(text ? text : "");
     if (!wide) return;
-    SetTextColor(dc, disabled ? RGB(c->text_fg[0] / 2, c->text_fg[1] / 2, c->text_fg[2] / 2)
-                              : RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
+    gle_warnif(SetTextColor(dc, disabled ? RGB(c->text_fg[0] / 2, c->text_fg[1] / 2, c->text_fg[2] / 2)
+                                        : RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2])) == CLR_INVALID);
     RECT r = *face;
-    DrawTextW(dc, wide, -1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    gle_warnif(!DrawTextW(dc, wide, -1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE));
     free(wide);
 }
 
@@ -151,19 +153,20 @@ static void draw_glyph(HDC dc, const RECT* face, SettingsWindow* s,
                        const Config* c, const wchar_t* text, bool disabled)
 {
     if (disabled) {
-        FillRect(dc, face, s->_band_brush);
-        SetTextColor(dc, RGB(c->text_fg[0] / 2, c->text_fg[1] / 2, c->text_fg[2] / 2));
+        gle_warnif(!FillRect(dc, face, s->_band_brush));
+        gle_warnif(SetTextColor(dc, RGB(c->text_fg[0] / 2, c->text_fg[1] / 2, c->text_fg[2] / 2)) == CLR_INVALID);
     } else {
         HBRUSH br = CreateSolidBrush(RGB(settings_larger(0, settings_smaller(255, c->bar_bg[0] + 40)),
                                          settings_larger(0, settings_smaller(255, c->bar_bg[1] + 40)),
                                          settings_larger(0, settings_smaller(255, c->bar_bg[2] + 40))));
-        FillRect(dc, face, br);
-        DeleteObject(br);
-        SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
+        gle_warnif(!br);
+        gle_warnif(!FillRect(dc, face, br));
+        gle_warnif(!DeleteObject(br));
+        gle_warnif(SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2])) == CLR_INVALID);
     }
-    SelectObject(dc, s->_label_font);
+    gle_warnif(SelectObject(dc, s->_label_font) == HGDI_ERROR);
     RECT r = *face;
-    DrawTextW(dc, text, -1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    gle_warnif(!DrawTextW(dc, text, -1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE));
 }
 
 void settings_draw_item(SettingsWindow* s, const DRAWITEMSTRUCT* dis)
@@ -175,8 +178,8 @@ void settings_draw_item(SettingsWindow* s, const DRAWITEMSTRUCT* dis)
     HDC dc = dis->hDC;
     if (!dc) return;
 
-    SetBkMode(dc, TRANSPARENT);
-    SelectObject(dc, s->_label_font);
+    gle_warnif(!SetBkMode(dc, TRANSPARENT));
+    gle_warnif(SelectObject(dc, s->_label_font) == HGDI_ERROR);
 
     RECT face = { 0, 0,
                   (int)(dis->rcItem.right - dis->rcItem.left),
@@ -196,7 +199,7 @@ void settings_draw_item(SettingsWindow* s, const DRAWITEMSTRUCT* dis)
              config_key_table(NULL)[id - SET_ID_CONTROL].kind == CFG_FONT) {
         /* A font key's control is a button carrying the face name it uses. */
         wchar_t text[256];
-        GetWindowTextW(dis->hwndItem, text, (int)(sizeof(text) / sizeof(text[0])));
+        gle_warnif(!GetWindowTextW(dis->hwndItem, text, (int)(sizeof(text) / sizeof(text[0]))));
         draw_glyph(dc, &face, s, c, text, (dis->itemState & ODS_DISABLED) != 0);
     }
     else if (id >= SET_ID_SWATCH && id < SET_ID_SWATCH + config_key_count()) {
@@ -207,15 +210,16 @@ void settings_draw_item(SettingsWindow* s, const DRAWITEMSTRUCT* dis)
         int cr = 0, cg = 0, cb = 0;
         if (settings_hex_to_rgb(text, &cr, &cg, &cb)) {
             HBRUSH br = CreateSolidBrush(RGB(cr, cg, cb));
-            FillRect(dc, &face, br);
-            DeleteObject(br);
+            gle_warnif(!br);
+            gle_warnif(!FillRect(dc, &face, br));
+            gle_warnif(!DeleteObject(br));
         }
         free(text);
         FrameRect(dc, &face, s->_band_brush);
     }
     else if (id >= SET_ID_CHIP) {
         wchar_t text[256];
-        GetWindowTextW(dis->hwndItem, text, (int)(sizeof(text) / sizeof(text[0])));
+        gle_warnif(!GetWindowTextW(dis->hwndItem, text, (int)(sizeof(text) / sizeof(text[0]))));
         draw_glyph(dc, &face, s, c, text, false);
     }
 }

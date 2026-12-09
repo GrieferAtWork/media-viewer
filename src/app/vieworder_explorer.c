@@ -70,7 +70,7 @@ static void preloaded_dlls_init(PreloadedDlls* out)
 static void preloaded_dlls_release(PreloadedDlls* in)
 {
     for (size_t i = 0; i < sizeof(in->dlls) / sizeof(in->dlls[0]); ++i)
-        if (in->dlls[i]) FreeLibrary(in->dlls[i]);
+        if (in->dlls[i]) gle_warnif(!FreeLibrary(in->dlls[i]));
 }
 
 /* The two callbacks a walk carries: where a kept entry goes, and whether the
@@ -210,7 +210,7 @@ static bool item_is_target(PCIDLIST_ABSOLUTE folder, PCIDLIST_ABSOLUTE pidl,
 
 static void free_cida(STGMEDIUM* medium, LPIDA cida)
 {
-    if (cida) GlobalUnlock(medium->hGlobal);
+    if (cida) gle_warnif(!GlobalUnlock(medium->hGlobal));
     ReleaseStgMedium(medium);
 }
 
@@ -226,8 +226,11 @@ static bool load_cida(IShellView* view, UINT flags, STGMEDIUM* medium, LPIDA* ci
                                           (void**)&data)) || !data)
         return false;
 
+    unsigned long id = RegisterClipboardFormatA(CFSTR_SHELLIDLIST);
+    gle_warnif(!id);
+
     FORMATETC fmt;
-    fmt.cfFormat = (CLIPFORMAT)RegisterClipboardFormatA(CFSTR_SHELLIDLIST); /* CF_IDLIST */
+    fmt.cfFormat = (CLIPFORMAT)id; /* CF_IDLIST */
     fmt.ptd      = NULL;
     fmt.dwAspect = DVASPECT_CONTENT;
     fmt.lindex   = -1;
@@ -479,7 +482,7 @@ bool vo_explorer_select(HWND view_window, const char* file)
            folder isn't the target's parent (e.g. search results). */
         selected = select_via_folder(ctx.view, ctx.hwnd, target);
         if (!selected) selected = select_via_cida(ctx.view, ctx.hwnd, target, target_path);
-        if (selected) SetForegroundWindow(ctx.hwnd);
+        if (selected) gle_warnif(!SetForegroundWindow(ctx.hwnd));
         release_context(&ctx);
     }
 

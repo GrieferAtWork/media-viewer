@@ -378,7 +378,7 @@ void touchpad_close(Touchpad* t)
         rid.usUsage     = HID_USAGE_DIGITIZER_TOUCH_PAD;
         rid.dwFlags     = RIDEV_REMOVE;  /* RIDEV_REMOVE needs a null target */
         rid.hwndTarget  = NULL;
-        RegisterRawInputDevices(&rid, 1, sizeof(rid));
+        gle_warnif(!RegisterRawInputDevices(&rid, 1, sizeof(rid)));
     }
 
     /* A frame half-collected when the filter went away is never completed. */

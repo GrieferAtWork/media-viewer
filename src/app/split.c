@@ -452,8 +452,16 @@ HCURSOR split_separator_cursor(const MediaSplit* s)
 {
     switch (config()->split_layout) {
         case SPLIT_TOP_BOTTOM:
-        case SPLIT_BOTTOM_TOP: return LoadCursor(NULL, IDC_SIZENS);
-        default:               return LoadCursor(NULL, IDC_SIZEWE);
+        case SPLIT_BOTTOM_TOP: {
+            HCURSOR c = LoadCursor(NULL, IDC_SIZENS);
+            gle_warnif(!c);
+            return c;
+        }
+        default: {
+            HCURSOR c = LoadCursor(NULL, IDC_SIZEWE);
+            gle_warnif(!c);
+            return c;
+        }
     }
 }
 

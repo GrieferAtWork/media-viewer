@@ -659,7 +659,7 @@ static void t10_17_empty_order_seeds_nothing(Window* win)
 
     char* seed = heap_vo_seed_filename();
     wchar_t* w = wide_from_utf8(seed);
-    if (w) { DeleteFileW(w); free(w); }
+    if (w) { (void)DeleteFileW(w); free(w); }
 
     int before = test_restart_count();
     SendMessageW(window_handle(win), WM_QUERYENDSESSION, 0, 0);
@@ -798,7 +798,7 @@ static void t10_21_restore_minimized_window(void)
 
     expect(!test_vo_explorer_restore(probe), "a window that was already shown counted as restored");
 
-    DestroyWindow(probe);
+    gle_warnif(!DestroyWindow(probe));
 }
 
 const Test phase10_tests[] = {

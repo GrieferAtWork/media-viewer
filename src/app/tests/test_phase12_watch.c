@@ -358,7 +358,7 @@ static void t12_7_named_pipe_arms_nothing(void)
 
     watch_manager_fini(&mgr);
     free(path);
-    CloseHandle(pipe);
+    gle_warnif(!CloseHandle(pipe));
 }
 
 /* -------------------------------------------------------------- T12.8 */

@@ -126,7 +126,7 @@ char* heap_dup_w_dbg(const wchar_t* s LEAK_DBG__PARAMS)
     if (len <= 0) return NULL;
     char* out = (char*)dbg_malloc((size_t)len, LEAK_DBG_GETFILE(), LEAK_DBG_GETLINE());
     if (!out) return NULL;
-    WideCharToMultiByte(CP_UTF8, 0, s, -1, out, len, NULL, NULL);
+    gle_warnif(!WideCharToMultiByte(CP_UTF8, 0, s, -1, out, len, NULL, NULL));
     return out;
 }
 
@@ -137,7 +137,7 @@ wchar_t* wide_from_utf8_dbg(const char* s LEAK_DBG__PARAMS)
     if (len <= 0) return NULL;
     wchar_t* out = (wchar_t*)dbg_malloc((size_t)len * sizeof(wchar_t), LEAK_DBG_GETFILE(), LEAK_DBG_GETLINE());
     if (!out) return NULL;
-    MultiByteToWideChar(CP_UTF8, 0, s, -1, out, len);
+    gle_warnif(!MultiByteToWideChar(CP_UTF8, 0, s, -1, out, len));
     return out;
 }
 
@@ -423,7 +423,7 @@ static char* read_file_bounded_dbg(const char* path, size_t max_bytes,
         if (!ReadFile(h, chunk, (DWORD)want, &read, NULL) || read == 0) break;
         buf_append_dbg(&b, chunk, read LEAK_DBG__ARGS);
     }
-    CloseHandle(h);
+    gle_warnif(!CloseHandle(h));
 
     if (!buf_reserve_dbg(&b, b.len LEAK_DBG__ARGS)) { /* no memory */
         buf_free(&b);
@@ -483,14 +483,14 @@ bool heap_write_file(const char* path, const void* data, size_t len)
         DWORD chunk = remaining > 65536 ? 65536 : (DWORD)remaining;
         DWORD written = 0;
         if (!WriteFile(h, p, chunk, &written, NULL) || written != chunk) {
-            CloseHandle(h);
+            gle_warnif(!CloseHandle(h));
             util_set_error("write to '%s' failed", path_basename(path));
             return false;
         }
         p += chunk;
         remaining -= chunk;
     }
-    CloseHandle(h);
+    gle_warnif(!CloseHandle(h));
     return true;
 }
 
@@ -591,7 +591,7 @@ void show_messagebox(const char* fmt, ...)
     va_end(ap);
 
     wchar_t* wide = wide_from_utf8(msg ? msg : "");
-    MessageBoxW(NULL, wide ? wide : L"", L"Media viewer", MB_OK | MB_ICONERROR);
+    gle_warnif(!MessageBoxW(NULL, wide ? wide : L"", L"Media viewer", MB_OK | MB_ICONERROR));
     free(wide);
     free(msg);
 }
@@ -662,7 +662,7 @@ static long long counter_delta_us(LARGE_INTEGER from, LARGE_INTEGER to)
 static long long perf_elapsed_us(void)
 {
     LARGE_INTEGER now;
-    QueryPerformanceCounter(&now);
+    gle_warnif(!QueryPerformanceCounter(&now));
     return counter_delta_us(g_perf_start, now);
 }
 
@@ -673,7 +673,7 @@ void perf_trace_start(void)
 
     /* Frequency falls back to 1 tick when no performance counter exists. */
     if (!QueryPerformanceFrequency(&freq) || freq.QuadPart <= 0) freq.QuadPart = 1;
-    QueryPerformanceCounter(&start);
+    gle_warnif(!QueryPerformanceCounter(&start));
 
     g_perf_freq    = freq;
     g_perf_start   = start;
@@ -704,7 +704,7 @@ static HANDLE perf_log_open(void)
 
     static const char header[] = "# us-since-start\tus-since-previous\tfile:line: message\n";
     DWORD written = 0;
-    WriteFile(g_perf_log, header, (DWORD)sizeof(header) - 1, &written, NULL);
+    gle_warnif(!WriteFile(g_perf_log, header, (DWORD)sizeof(header) - 1, &written, NULL));
     return g_perf_log;
 }
 
@@ -743,7 +743,7 @@ void perf_trace_impl(const char* file, int line, const char* fmt, ...)   // [loc
                                  msg ? msg : "");
         if (text) {
             DWORD written = 0;
-            WriteFile(log, text, (DWORD)strlen(text), &written, NULL);
+            gle_warnif(!WriteFile(log, text, (DWORD)strlen(text), &written, NULL));
             free(text);
         }
     }
@@ -759,7 +759,7 @@ PerfSpan perf_span_begin_impl(void)
     if (!perf_trace_enabled) return span;
 
     if (!g_perf_started) perf_trace_start();
-    QueryPerformanceCounter(&span.begin);
+    gle_warnif(!QueryPerformanceCounter(&span.begin));
     return span;
 }
 
@@ -767,7 +767,7 @@ void perf_span_end_impl(PerfSpan span, const char* file, int line,
                         const char* fmt, ...)
 {
     LARGE_INTEGER now;
-    QueryPerformanceCounter(&now);
+    gle_warnif(!QueryPerformanceCounter(&now));
     long long duration_us = counter_delta_us(span.begin, now);
 
     va_list ap;
@@ -787,7 +787,7 @@ void perf_trace_close(void)
 {
     AcquireSRWLockExclusive(&g_perf_lock);
     if (g_perf_log) {
-        CloseHandle(g_perf_log);
+        gle_warnif(!CloseHandle(g_perf_log));
         g_perf_log = NULL;
     }
     ReleaseSRWLockExclusive(&g_perf_lock);

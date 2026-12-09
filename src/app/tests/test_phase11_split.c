@@ -48,7 +48,7 @@ static bool pane_rect(Window* win, int* x, int* y, int* w, int* h)
     if (!GetWindowRect(pane, &r)) return false;
 
     POINT origin = { 0, 0 };
-    ClientToScreen(main, &origin);
+    gle_warnif(!ClientToScreen(main, &origin));
 
     *x = r.left - origin.x;
     *y = r.top - origin.y;
@@ -619,7 +619,7 @@ static void t11_26_the_separator_shows_the_resize_cursor(Window* win)
     if (GetCursorPos(&p)) {
         ScreenToClient(hwnd, &p);
         HCURSOR want = input_cursor_at(win, p.x, p.y);
-        PostMessageW(hwnd, WM_SETCURSOR, (WPARAM)hwnd, MAKELONG(HTCLIENT, WM_MOUSEMOVE));
+        gle_warnif(!PostMessageW(hwnd, WM_SETCURSOR, (WPARAM)hwnd, MAKELONG(HTCLIENT, WM_MOUSEMOVE)));
         test_input_pump(win);
         expect(GetCursor() == want, "WM_SETCURSOR did not set the cursor for the pointer");
     }

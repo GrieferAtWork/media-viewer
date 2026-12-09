@@ -662,7 +662,7 @@ static void t6_26_drag_past_the_window_edge(Window* win)
     ui_invalidate(window_render(win));
 
     RECT cl;
-    GetClientRect(window_handle(win), &cl);
+    gle_warnif(!GetClientRect(window_handle(win), &cl));
     int start_x = cl.right / 2, start_y = cl.bottom / 2;
     int far_x = cl.right + 200;                 /* outside the client area */
 
@@ -708,7 +708,7 @@ static void t6_27_capture_lost_ends_drag(Window* win)
     test_input_pump(win);
     expect(test_input_drag_active(win), "a repeated capture ended the drag");
 
-    ReleaseCapture();                    /* the system takes the capture away */
+    gle_warnif(!ReleaseCapture());        /* the system takes the capture away */
     test_input_pump(win);
 
     expect(!test_input_drag_active(win), "the drag survived the lost capture");
@@ -1006,9 +1006,11 @@ static void t6_45_a_drag_shows_the_pan_cursor(Window* win)
 
     HCURSOR arrow = LoadCursor(NULL, IDC_ARROW);
     HCURSOR pan   = LoadCursor(NULL, IDC_SIZEALL);
+    gle_warnif(!arrow);
+    gle_warnif(!pan);
 
     RECT cl;
-    GetClientRect(window_handle(win), &cl);
+    gle_warnif(!GetClientRect(window_handle(win), &cl));
     int x = cl.right / 2, y = cl.bottom / 2;
 
     expect(input_cursor_at(win, x, y) == arrow, "the pointer over the media is not the arrow");

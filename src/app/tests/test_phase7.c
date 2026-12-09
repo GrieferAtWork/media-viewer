@@ -46,7 +46,7 @@ char* p7_control_text(Window* win, BarSlot slot)
     if (!h || !IsWindow(h)) return heap_strdup("");
 
     wchar_t buf[64];
-    GetWindowTextW(h, buf, (int)countof(buf));
+    gle_warnif(!GetWindowTextW(h, buf, (int)countof(buf)));
     char* utf8 = heap_dup_w(buf);
     return utf8 ? utf8 : heap_strdup("");
 }
@@ -728,7 +728,7 @@ static void t7_80_time_label_mode(Window* win)
     if (!seek) { test_close_scene(win, f); return; }
 
     SendMessageW(seek, TBM_SETPOS, TRUE, 45000);
-    PostMessageW(window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_THUMBPOSITION, 0), (LPARAM)seek);
+    gle_warnif(!PostMessageW(window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_THUMBPOSITION, 0), (LPARAM)seek));
     test_input_pump(win);
     ui_invalidate(window_render(win));
 
@@ -779,7 +779,7 @@ static void t7_81_time_label_of_an_animation(Window* win)
     free(label);
 
     SendMessageW(seek, TBM_SETPOS, TRUE, 30);
-    PostMessageW(window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_THUMBPOSITION, 30), (LPARAM)seek);
+    gle_warnif(!PostMessageW(window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_THUMBPOSITION, 30), (LPARAM)seek));
     test_input_pump(win);
     expect(test_anim_wait_quiet(media_anim(render_media(window_render(win))), 2000),
            "the thumb at 30 did not settle");

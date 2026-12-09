@@ -94,9 +94,9 @@ static void t11_2_pane_covers_the_media_area(Window* win)
 
     RECT client, pane;
     POINT origin = { 0, 0 };
-    GetClientRect(hwnd, &client);
-    GetWindowRect(textview_handle(render_textview(window_render(win))), &pane);
-    ClientToScreen(hwnd, &origin);
+    gle_warnif(!GetClientRect(hwnd, &client));
+    gle_warnif(!GetWindowRect(textview_handle(render_textview(window_render(win))), &pane));
+    gle_warnif(!ClientToScreen(hwnd, &origin));
 
     int left = pane.left - origin.x, top = pane.top - origin.y;
     int w = pane.right - pane.left, h = pane.bottom - pane.top;
@@ -390,10 +390,10 @@ static void t11_31_two_panes_coexist(Window* win)
     textview_layout(&b, 240, 0, 300, 150);
 
     POINT origin = { 0, 0 };
-    ClientToScreen(main, &origin);
+    gle_warnif(!ClientToScreen(main, &origin));
     RECT ra, rb;
-    GetWindowRect(ha, &ra);
-    GetWindowRect(hb, &rb);
+    gle_warnif(!GetWindowRect(ha, &ra));
+    gle_warnif(!GetWindowRect(hb, &rb));
     expect(ra.left - origin.x == 0 && ra.top - origin.y == 0 &&
            ra.right - ra.left == 200 && ra.bottom - ra.top == 100,
            "pane A is not at (0,0) 200x100");
@@ -440,7 +440,7 @@ static bool scintilla_class_registered(HWND parent)
     HWND w = CreateWindowExW(0, L"Scintilla", L"", WS_CHILD, 0, 0, 1, 1,
                              parent, NULL, NULL, NULL);
     if (!w) return false;
-    DestroyWindow(w);
+    gle_warnif(!DestroyWindow(w));
     return true;
 }
 

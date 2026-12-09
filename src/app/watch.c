@@ -169,7 +169,7 @@ static void notify(ChangeWatch* watch, const FILE_NOTIFY_INFORMATION* entry)
         }
     }
     ReleaseSRWLockExclusive(&watch->_lock);
-    if (matched) SetEvent(watch->_change_event);
+    if (matched) gle_warnif(!SetEvent(watch->_change_event));
 }
 
 /* The read buffer overflowed: something in the directory changed, which file is
@@ -180,7 +180,7 @@ static void notify_every(ChangeWatch* watch)
     for (const WatchHandle* h = watch->_handles; h; h = h->_next)
         h->_callback(h->_cookie, WATCH_CHANGED, h->_path);
     ReleaseSRWLockExclusive(&watch->_lock);
-    if (watch->_handles) SetEvent(watch->_change_event);
+    if (watch->_handles) gle_warnif(!SetEvent(watch->_change_event));
 }
 
 static DWORD WINAPI watch_loop(void* arg)
@@ -199,7 +199,7 @@ static DWORD WINAPI watch_loop(void* arg)
 
     TRACE_THREAD_CRASHES_BEGIN();
     for (;;) {
-        ResetEvent(io);
+        gle_warnif(!ResetEvent(io));
 
         DWORD returned = 0;
         BOOL issued = ReadDirectoryChangesW(dir, buffer, sizeof(buffer), FALSE,
@@ -211,8 +211,8 @@ static DWORD WINAPI watch_loop(void* arg)
             /* Stop requested. This read was issued by this thread a few lines
                above, so the cancellation cannot race with another issuer; the
                drain keeps the OVERLAPPED alive until the read is truly done. */
-            CancelIoEx(dir, &ov);
-            GetOverlappedResult(dir, &ov, &returned, TRUE);
+            gle_warnif(!CancelIoEx(dir, &ov));
+            (void)GetOverlappedResult(dir, &ov, &returned, TRUE); /* Expected to fail */
             break;
         }
 
@@ -262,7 +262,7 @@ static bool watch_start(ChangeWatch* watch, const char* dirname)
     /* The pipe namespace opens as a handle too, but reports no file changes: a
        watch only lives on a real directory. */
     if (GetFileType(dir) != FILE_TYPE_DISK) {
-        CloseHandle(dir);
+        gle_warnif(!CloseHandle(dir));
         util_set_error("'%s' is not a directory on a disk", dirname);
         return false;
     }
@@ -271,10 +271,10 @@ static bool watch_start(ChangeWatch* watch, const char* dirname)
     HANDLE stop = CreateEventW(NULL, TRUE, FALSE, NULL);
     HANDLE done = CreateEventW(NULL, FALSE, FALSE, NULL);
     if (!io || !stop || !done) {
-        if (io)   CloseHandle(io);
-        if (stop) CloseHandle(stop);
-        if (done) CloseHandle(done);
-        CloseHandle(dir);
+        if (io)   gle_warnif(!CloseHandle(io));
+        if (stop) gle_warnif(!CloseHandle(stop));
+        if (done) gle_warnif(!CloseHandle(done));
+        gle_warnif(!CloseHandle(dir));
         char* why = win_error_text(GetLastError());
         util_set_error("the change watch could not set up (error %s)", why);
         free(why);
@@ -288,7 +288,7 @@ static bool watch_start(ChangeWatch* watch, const char* dirname)
     watch->_change_event = done;
     watch->_thread       = CreateThread(NULL, 0, watch_loop, watch, 0, NULL);
     if (!watch->_thread) {
-        CloseHandle(dir); CloseHandle(io); CloseHandle(stop); CloseHandle(done);
+        gle_warnif(!CloseHandle(dir)); gle_warnif(!CloseHandle(io)); gle_warnif(!CloseHandle(stop)); gle_warnif(!CloseHandle(done));
         free(watch->_dirname);
         memset(watch, 0, sizeof(*watch));
         util_set_error("the change watch thread could not be created");
@@ -299,13 +299,13 @@ static bool watch_start(ChangeWatch* watch, const char* dirname)
 
 static void watch_fini(ChangeWatch* watch)
 {
-    SetEvent(watch->_stop);
-    WaitForSingleObject(watch->_thread, INFINITE);
-    CloseHandle(watch->_thread);
-    CloseHandle(watch->_dir);
-    CloseHandle(watch->_io_event);
-    CloseHandle(watch->_stop);
-    CloseHandle(watch->_change_event);
+    gle_warnif(!SetEvent(watch->_stop));
+    gle_warnif(WaitForSingleObject(watch->_thread, INFINITE) == WAIT_FAILED);
+    gle_warnif(!CloseHandle(watch->_thread));
+    gle_warnif(!CloseHandle(watch->_dir));
+    gle_warnif(!CloseHandle(watch->_io_event));
+    gle_warnif(!CloseHandle(watch->_stop));
+    gle_warnif(!CloseHandle(watch->_change_event));
 
     AcquireSRWLockExclusive(&watch->_lock);
     while (watch->_handles) {

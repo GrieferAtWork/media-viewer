@@ -330,7 +330,7 @@ static void t7_44_repaint_waits_for_the_last_packet(Window* win)
     MediaRect before = test_display_rect(win);
 
     /* Packet two is already queued while packet one is applied. */
-    PostMessageW(window_handle(win), WM_INPUT, 0, 0);
+    gle_warnif(!PostMessageW(window_handle(win), WM_INPUT, 0, 0));
     frame[0].x += 100; frame[1].x += 100;
     expect(touchpad_motion_apply(window_touchpad(win), 2, frame, pad_w, pad_h),
            "the first packet did not move the view");
@@ -416,7 +416,7 @@ static void t7_48_touchpad_hook_follows_the_pointer(Window* win)
     Frame* f = test_scene(win, "seed8.png", 800, 600);
     HWND hwnd = window_handle(win);
 
-    PostMessageW(hwnd, WM_MOUSELEAVE, 0, 0);
+    gle_warnif(!PostMessageW(hwnd, WM_MOUSELEAVE, 0, 0));
     test_input_pump(win);
     expect(!test_touchpad_hook_is_open(window_touchpad(win)), "the hook stayed open after the pointer left");
 
@@ -426,7 +426,7 @@ static void t7_48_touchpad_hook_follows_the_pointer(Window* win)
     test_ui_mouse_move(win, 410, 310);
     expect(test_touchpad_hook_is_open(window_touchpad(win)), "a second move closed the hook");
 
-    PostMessageW(hwnd, WM_MOUSELEAVE, 0, 0);
+    gle_warnif(!PostMessageW(hwnd, WM_MOUSELEAVE, 0, 0));
     test_input_pump(win);
     expect(!test_touchpad_hook_is_open(window_touchpad(win)), "the hook is open at the end of the test");
 

@@ -815,7 +815,7 @@ static void t1_17_lock_serializes_reads_and_writes(void)
     }
 
     DWORD waited = WaitForSingleObject(reader, 2000);
-    CloseHandle(reader);
+    gle_warnif(!CloseHandle(reader));
     char* why_wait = win_error_text(GetLastError());
     expect(waited == WAIT_OBJECT_0, "the reader thread did not finish (error %s)", why_wait);
     free(why_wait);

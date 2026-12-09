@@ -295,12 +295,12 @@ static void t2_5_dpi_scaling(Window* win)
         ui_invalidate(window_render(win));
 
         RECT br;
-        GetWindowRect(btn, &br);
+        gle_warnif(!GetWindowRect(btn, &br));
         POINT o = { 0, 0 };
-        ClientToScreen(window_handle(win), &o);   /* child rects come back in screen coords */
+        gle_warnif(!ClientToScreen(window_handle(win), &o));   /* child rects come back in screen coords */
 
         RECT cl;
-        GetClientRect(window_handle(win), &cl);
+        gle_warnif(!GetClientRect(window_handle(win), &cl));
         int client_h = cl.bottom - cl.top;
         int band_top = ui_bar_band_top(window_bar(win), client_h);
         int band_h   = ui_bar_band_height(window_bar(win), client_h);
@@ -742,7 +742,7 @@ static void t2_16_dpi_change_refits(Window* win)
     test_input_pump(win);
 
     RECT outer;
-    GetWindowRect(window_handle(win), &outer);
+    gle_warnif(!GetWindowRect(window_handle(win), &outer));
     int w = outer.right - outer.left, h = outer.bottom - outer.top;
     RECT suggested = { outer.left + 37, outer.top + 21,
                        outer.left + 37 + w - 60, outer.top + 21 + h - 40 };
@@ -752,7 +752,7 @@ static void t2_16_dpi_change_refits(Window* win)
     test_input_pump(win);
 
     RECT now;
-    GetWindowRect(window_handle(win), &now);
+    gle_warnif(!GetWindowRect(window_handle(win), &now));
     expect(now.left == suggested.left && now.top == suggested.top &&
            now.right == suggested.right && now.bottom == suggested.bottom,
            "WM_DPICHANGED was ignored: the window sits at (%d,%d)-(%d,%d), "

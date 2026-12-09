@@ -443,7 +443,7 @@ static void t15_13_all_page_scrolls_and_filters(void)
     HWND filter = test_settings_filter(s);
     expect(filter != NULL, "the All settings page has no filter box");
     if (filter) {
-        SetWindowTextW(filter, L"zoom");
+        gle_warnif(!SetWindowTextW(filter, L"zoom"));
         SendMessageW(s->_panel, WM_COMMAND,
                      MAKELONG((int)(UINT_PTR)(7000), EN_CHANGE), (LPARAM)filter);
 
@@ -495,7 +495,7 @@ static void t15_14_tab_strip_paints_and_fits(void)
     if (!f) { test_settings_close(s); return; }
 
     RECT client;
-    GetClientRect(s->_hwnd, &client);
+    gle_warnif(!GetClientRect(s->_hwnd, &client));
     int cw = client.right - client.left;
 
     for (int i = 0; i < test_settings_tab_count(s); ++i) {
@@ -679,13 +679,13 @@ static void t15_44_headings_are_bold_and_options_indented(void)
     HDC dc = GetDC(hwnd);
     SIZE bold = { 0, 0 }, normal = { 0, 0 };
     if (dc) {
-        SelectObject(dc, s->_head_font);
-        GetTextExtentPoint32W(dc, probe, (int)wcslen(probe), &bold);
-        SelectObject(dc, plain_font);
-        GetTextExtentPoint32W(dc, probe, (int)wcslen(probe), &normal);
+        gle_warnif(SelectObject(dc, s->_head_font) == HGDI_ERROR);
+        gle_warnif(!GetTextExtentPoint32W(dc, probe, (int)wcslen(probe), &bold));
+        gle_warnif(SelectObject(dc, plain_font) == HGDI_ERROR);
+        gle_warnif(!GetTextExtentPoint32W(dc, probe, (int)wcslen(probe), &normal));
         ReleaseDC(hwnd, dc);
     }
-    DeleteObject(plain_font);
+    gle_warnif(!DeleteObject(plain_font));
     expect(bold.cx > normal.cx, "the heading font is not bold: %d px wide, a plain font of the "
                                 "same face and size is %d px", bold.cx, normal.cx);
 
@@ -755,8 +755,10 @@ static void t15_48_warnings_sit_in_the_status_band(void)
 
     HWND edit = test_settings_control(s, "text-selection-color");
     if (edit) {
-        SetWindowTextW(edit, L"#12z456");
-        SendMessageW(GetParent(edit), WM_COMMAND,
+        gle_warnif(!SetWindowTextW(edit, L"#12z456"));
+        HWND owner = GetParent(edit);
+        gle_warnif(!owner);
+        SendMessageW(owner, WM_COMMAND,
                      MAKELONG(SET_ID_CONTROL + (int)(config_find_key("text-selection-color") -
                                                   config_key_table(NULL)), EN_CHANGE),
                      (LPARAM)edit);
@@ -853,7 +855,7 @@ static void t15_67_save_closes_the_dialog(void)
 
     char* path = fixture_path("settings-phase15-save.ini");
     wchar_t* wide = wide_from_utf8(path);
-    if (wide) { DeleteFileW(wide); free(wide); }
+    if (wide) { gle_warnif(!DeleteFileW(wide)); free(wide); }
     config_set_path(path);
     free(path);
 

@@ -110,7 +110,7 @@ static void anim_destroy(Anim* anim)
     image_fini(&anim->_decode_slot);
     image_fini(&anim->_screen_buffer);
     if (anim->_decode_context && anim->_loader) anim->_loader->close(anim->_decode_context);
-    if (anim->_quiet_event) CloseHandle(anim->_quiet_event);
+    if (anim->_quiet_event) gle_warnif(!CloseHandle(anim->_quiet_event));
     free(anim);
 }
 
@@ -219,11 +219,11 @@ void anim_pump(Anim* anim)
             target = anim->_requested_frame;
             anim->_requested_frame = -1;
         } else if (!anim->_playing) {
-            SetEvent(anim->_quiet_event);
+            gle_warnif(!SetEvent(anim->_quiet_event));
             ReleaseSRWLockExclusive(&anim->_lock);
             return;
         } else if (anim->_dwell_ms < frame_delay(anim, anim->_current_frame)) {
-            SetEvent(anim->_quiet_event);
+            gle_warnif(!SetEvent(anim->_quiet_event));
             ReleaseSRWLockExclusive(&anim->_lock);
             return;
         } else {
@@ -232,7 +232,7 @@ void anim_pump(Anim* anim)
             if (target < 0) {
                 anim->_playing      = false;
                 anim->_run_finished = true;
-                SetEvent(anim->_quiet_event);
+                gle_warnif(!SetEvent(anim->_quiet_event));
                 ReleaseSRWLockExclusive(&anim->_lock);
                 return;
             }
@@ -271,7 +271,7 @@ void anim_pump(Anim* anim)
             if (wrap < 0) {
                 anim->_playing      = false;
                 anim->_run_finished = true;
-                SetEvent(anim->_quiet_event);
+                gle_warnif(!SetEvent(anim->_quiet_event));
                 ReleaseSRWLockExclusive(&anim->_lock);
                 return;
             }
@@ -283,7 +283,7 @@ void anim_pump(Anim* anim)
         if (st != LOAD_OK) {
             anim->_playing      = false;
             anim->_run_finished = true;
-            SetEvent(anim->_quiet_event);
+            gle_warnif(!SetEvent(anim->_quiet_event));
             ReleaseSRWLockExclusive(&anim->_lock);
             return;
         }
@@ -428,7 +428,7 @@ Anim* anim_create(struct Media* media, MediaStage* stage, Image* display,
        for a different one. */
     if (anim->_current_delay_ms >= FRAME_DELAY_FOREVER) anim->_playing = false;
 
-    if (anim->_quiet_event) ResetEvent(anim->_quiet_event);
+    if (anim->_quiet_event) gle_warnif(!ResetEvent(anim->_quiet_event));
 
     /* The seek bar knows the frame count from the moment the animation exists,
        not only once the pump has produced a frame. */
@@ -735,12 +735,12 @@ bool test_anim_wait_quiet(Anim* anim, int timeout_ms)   // [lock]
             ReleaseSRWLockExclusive(&anim->_lock);
             break;
         }
-        ResetEvent(anim->_quiet_event);
+        gle_warnif(!ResetEvent(anim->_quiet_event));
         ReleaseSRWLockExclusive(&anim->_lock);
 
         if (left <= 0) return false;
         DWORD slice = left < 100 ? (DWORD)left : 100;
-        WaitForSingleObject(anim->_quiet_event, slice);
+        gle_warnif(WaitForSingleObject(anim->_quiet_event, slice) == WAIT_FAILED);
         left -= slice;
         anim_harvest(anim);
     }
@@ -765,8 +765,8 @@ bool test_anim_wait_delivered(Anim* anim, int timeout_ms)   // [lock]
 
         if (left <= 0) return false;
         DWORD slice = left < 100 ? (DWORD)left : 100;
-        ResetEvent(anim->_quiet_event);
-        WaitForSingleObject(anim->_quiet_event, slice);
+        gle_warnif(!ResetEvent(anim->_quiet_event));
+        gle_warnif(WaitForSingleObject(anim->_quiet_event, slice) == WAIT_FAILED);
         left -= slice;
     }
 }

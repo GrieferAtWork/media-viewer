@@ -186,7 +186,7 @@ static void push_frame(Decoder* d, AVFrame* frame, int64_t stamp_ms)
         /* Nothing paces a paused item: the UI thread is nudged before the frame
            is announced, so whoever waits for it also gets the message. */
         if (!v->_playing && when <= v->_play_ms) loader_nudge(v->_loader, LOADER_NUDGE_FRAME);
-        SetEvent(v->_frames_ready);
+        gle_warnif(!SetEvent(v->_frames_ready));
     } else {
         ff->av_frame_free(&frame);
     }

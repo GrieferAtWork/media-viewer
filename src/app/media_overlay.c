@@ -33,9 +33,9 @@ void media_overlay_fini(MediaOverlay* overlay)
 {
     app_assert(overlay != NULL);
     if (overlay->_open_externally_button && IsWindow(overlay->_open_externally_button))
-        DestroyWindow(overlay->_open_externally_button);
+        gle_warnif(!DestroyWindow(overlay->_open_externally_button));
     if (overlay->_retry_button && IsWindow(overlay->_retry_button))
-        DestroyWindow(overlay->_retry_button);
+        gle_warnif(!DestroyWindow(overlay->_retry_button));
     DBG_memset(overlay, sizeof(MediaOverlay));
 }
 
@@ -80,7 +80,7 @@ typedef struct TextLine { int start; int end; } TextLine;
 static int text_width(HDC dc, const wchar_t* wide, int from, int to)
 {
     SIZE ext;
-    GetTextExtentPoint32W(dc, wide + from, to - from, &ext);
+    gle_warnif(!GetTextExtentPoint32W(dc, wide + from, to - from, &ext));
     return ext.cx;
 }
 
@@ -162,9 +162,9 @@ void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
 
     /* The font is selected before anything is measured: the wrap, the line
        height and the drawn glyphs have to use the same font. */
-    SelectObject(dc, render_text_font(window_render(window)));
-    SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
-    SetBkMode(dc, TRANSPARENT);
+    gle_warnif(SelectObject(dc, render_text_font(window_render(window))) == HGDI_ERROR);
+    gle_warnif(SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2])) == CLR_INVALID);
+    gle_warnif(!SetBkMode(dc, TRANSPARENT));
 
     int max_line = area_w - 2 * pad;
     if (max_line < 8) max_line = 8;
@@ -180,7 +180,7 @@ void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
     }
 
     SIZE measure;
-    GetTextExtentPoint32W(dc, L"W", 1, &measure);
+    gle_warnif(!GetTextExtentPoint32W(dc, L"W", 1, &measure));
     int line_h  = measure.cy;
     int gap     = line_h / 2;
     int block_h = line_count * line_h + (line_count - 1) * gap;
@@ -198,15 +198,15 @@ void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
     if (block_top < 0) block_top = 0;
 
     /* Text and the buttons never leave the media area. */
-    SelectClipRgn(dc, NULL);
-    IntersectClipRect(dc, ox, oy, ox + area_w, oy + area_h);
+    gle_warnif(!SelectClipRgn(dc, NULL));
+    gle_warnif(!IntersectClipRect(dc, ox, oy, ox + area_w, oy + area_h));
 
     for (int i = 0; i < line_count; ++i) {
         int ext = text_width(dc, wide, lines[i].start, lines[i].end);
         int x = (area_w - ext) / 2;
         if (x < 0) x = 0;
-        TextOutW(dc, ox + x, oy + block_top + i * (line_h + gap), wide + lines[i].start,
-                 lines[i].end - lines[i].start);
+        gle_warnif(!TextOutW(dc, ox + x, oy + block_top + i * (line_h + gap), wide + lines[i].start,
+                            lines[i].end - lines[i].start));
     }
 
     int button_top = block_top + block_h + gap;
@@ -227,15 +227,15 @@ void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
     if (open && IsWindow(open)) {
         SendMessageW(open, WM_SETFONT, (WPARAM)font, TRUE);
         ShowWindow(open, SW_SHOW);
-        SetWindowPos(open, NULL, row_left, button_top, bw, bh, SWP_NOZORDER);
+        gle_warnif(!SetWindowPos(open, NULL, row_left, button_top, bw, bh, SWP_NOZORDER));
     }
     if (retry && IsWindow(retry)) {
         SendMessageW(retry, WM_SETFONT, (WPARAM)font, TRUE);
         ShowWindow(retry, SW_SHOW);
-        SetWindowPos(retry, NULL, row_left + bw + bgap, button_top, bw, bh, SWP_NOZORDER);
+        gle_warnif(!SetWindowPos(retry, NULL, row_left + bw + bgap, button_top, bw, bh, SWP_NOZORDER));
     }
 
-    SelectClipRgn(dc, NULL);
+    gle_warnif(!SelectClipRgn(dc, NULL));
 
     free(lines);
     free(wide);
@@ -261,26 +261,26 @@ void media_overlay_draw_loading(Window* window, HDC dc, int area_w, int area_h,
     static const wchar_t text[] = L"Loading...";
     int len = (int)wcslen(text);
 
-    SelectObject(dc, render_text_font(window_render(window)));
-    SetBkMode(dc, TRANSPARENT);
+    gle_warnif(SelectObject(dc, render_text_font(window_render(window))) == HGDI_ERROR);
+    gle_warnif(!SetBkMode(dc, TRANSPARENT));
 
     SIZE ext;
-    GetTextExtentPoint32W(dc, text, len, &ext);
+    gle_warnif(!GetTextExtentPoint32W(dc, text, len, &ext));
 
     int x = ox + (area_w - ext.cx) / 2;
     int y = oy + (area_h - ext.cy) / 2;
 
-    SelectClipRgn(dc, NULL);
-    IntersectClipRect(dc, ox, oy, ox + area_w, oy + area_h);
+    gle_warnif(!SelectClipRgn(dc, NULL));
+    gle_warnif(!IntersectClipRect(dc, ox, oy, ox + area_w, oy + area_h));
 
     int sr, sg, sb;
     media_overlay_shadow_rgb(&sr, &sg, &sb);
-    SetTextColor(dc, RGB(sr, sg, sb));
-    TextOutW(dc, x + 1, y + 1, text, len);
+    gle_warnif(SetTextColor(dc, RGB(sr, sg, sb)) == CLR_INVALID);
+    gle_warnif(!TextOutW(dc, x + 1, y + 1, text, len));
 
-    SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
-    TextOutW(dc, x, y, text, len);
-    SelectClipRgn(dc, NULL);
+    gle_warnif(SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2])) == CLR_INVALID);
+    gle_warnif(!TextOutW(dc, x, y, text, len));
+    gle_warnif(!SelectClipRgn(dc, NULL));
 }
 
 #ifndef WITHOUT_TESTS

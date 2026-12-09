@@ -687,8 +687,8 @@ static void t8_76_seek_bar_spans_the_entries(Window* win)
     Frame* previous = NULL;
     for (int i = 0; i < 3; ++i) {
         SendMessageW(bar, TBM_SETPOS, TRUE, (LPARAM)pick[i]);
-        PostMessageW(window_handle(win), WM_HSCROLL,
-                     MAKEWPARAM(TB_THUMBPOSITION, pick[i]), (LPARAM)bar);
+        gle_warnif(!PostMessageW(window_handle(win), WM_HSCROLL,
+                                 MAKEWPARAM(TB_THUMBPOSITION, pick[i]), (LPARAM)bar));
         test_input_pump(win);
         expect(test_anim_wait_quiet(media_anim(render_media(window_render(win))), 2000), "the thumb at %d did not settle", pick[i]);
 
@@ -712,8 +712,8 @@ static void t8_76_seek_bar_spans_the_entries(Window* win)
     test_frame_free(previous);
 
     /* A drag of the thumb cannot start a play state the icon does not have. */
-    PostMessageW(window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_THUMBTRACK, 1), (LPARAM)bar);
-    PostMessageW(window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_ENDTRACK, 1), (LPARAM)bar);
+    gle_warnif(!PostMessageW(window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_THUMBTRACK, 1), (LPARAM)bar));
+    gle_warnif(!PostMessageW(window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_ENDTRACK, 1), (LPARAM)bar));
     test_input_pump(win);
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 1, "the drag left frame %d on screen", test_anim_frame_index(media_anim(render_media(window_render(win)))));
     expect(!anim_playing(media_anim(render_media(window_render(win)))) && !anim_playing(media_anim(render_media(window_render(win)))), "the drag released a play state");
@@ -749,8 +749,8 @@ static void t8_78_each_entry_zooms_at_its_own_size(Window* win)
     Media* m = render_media(window_render(win));
     for (int i = 0; i < 3; ++i) {
         SendMessageW(bar, TBM_SETPOS, TRUE, (LPARAM)i);
-        PostMessageW(window_handle(win), WM_HSCROLL,
-                     MAKEWPARAM(TB_THUMBPOSITION, i), (LPARAM)bar);
+        gle_warnif(!PostMessageW(window_handle(win), WM_HSCROLL,
+                                 MAKEWPARAM(TB_THUMBPOSITION, i), (LPARAM)bar));
         test_input_pump(win);
         expect(test_anim_wait_quiet(media_anim(m), 2000), "the thumb at %d did not settle", i);
         render_poll(window_render(win));

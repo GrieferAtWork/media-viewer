@@ -45,6 +45,7 @@ int main(void)
     /* First thing this process does: the window in front is probably the
        Explorer view that launched it. */
     HWND startup_foreground = GetForegroundWindow();
+    gle_warnif(!startup_foreground);
 
     /* The perf clock is anchored before anything else runs, so a trace reports
        the time since this process really started. */

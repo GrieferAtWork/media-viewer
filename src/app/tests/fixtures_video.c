@@ -101,14 +101,14 @@ static bool run_ffmpeg(const char* args)
 
     int code = 1;
     if (started) {
-        WaitForSingleObject(pi.hProcess, 20000);
+        gle_warnif(WaitForSingleObject(pi.hProcess, 20000) == WAIT_FAILED);
         DWORD exit_code = 1;
-        GetExitCodeProcess(pi.hProcess, &exit_code);
+        gle_warnif(!GetExitCodeProcess(pi.hProcess, &exit_code));
         code = (int)exit_code;
-        CloseHandle(pi.hThread);
-        CloseHandle(pi.hProcess);
+        gle_warnif(!CloseHandle(pi.hThread));
+        gle_warnif(!CloseHandle(pi.hProcess));
     }
-    if (out != INVALID_HANDLE_VALUE) CloseHandle(out);
+    if (out != INVALID_HANDLE_VALUE) gle_warnif(!CloseHandle(out));
 
     if (!started) {
         char* why = win_error_text(GetLastError());

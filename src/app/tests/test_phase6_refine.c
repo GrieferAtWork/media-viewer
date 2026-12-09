@@ -68,7 +68,7 @@ static void t6_20_refine_after_nearest(Window* win)
     aborts0 = test_render_refine_aborts(window_render(win));
 
     /* Input is waiting, so the pass stops at its first row. */
-    PostMessageW(window_handle(win), WM_MOUSEMOVE, 0, MAKELONG(10, 10));
+    gle_warnif(!PostMessageW(window_handle(win), WM_MOUSEMOVE, 0, MAKELONG(10, 10)));
     ui_invalidate(window_render(win));
 
     expect(test_render_refine_aborts(window_render(win)) == aborts0 + 1,
@@ -90,7 +90,7 @@ static void t6_20_refine_after_nearest(Window* win)
 
     /* A new zoom builds a new cell grid: the picture starts with the nearest
        source pixels and the exact averages follow row by row. */
-    PostMessageW(window_handle(win), WM_MOUSEMOVE, 0, MAKELONG(12, 12));
+    gle_warnif(!PostMessageW(window_handle(win), WM_MOUSEMOVE, 0, MAKELONG(12, 12)));
     test_press(win, CMD_ZOOM_OUT, 1);                    /* 4/5 -> 2/5: 40x20, pass stops */
 
     test_media_display_rect(render_media(window_render(win)), &x0, &y0, &x1, &y1);
@@ -155,9 +155,9 @@ static void t6_21_refine_restart_on_pan(Window* win)
     int rows0 = test_render_refine_rows(window_render(win)), aborts0 = test_render_refine_aborts(window_render(win));
     int cells0 = test_render_refine_cells(window_render(win));
 
-    PostMessageW(hwnd, WM_LBUTTONDOWN, 0, MAKELONG(300, 230));
+    gle_warnif(!PostMessageW(hwnd, WM_LBUTTONDOWN, 0, MAKELONG(300, 230)));
     test_input_pump(win);                                        /* the drag is underway */
-    PostMessageW(hwnd, WM_MOUSEMOVE, 0, MAKELONG(310, 230));   /* waiting, unhandled */
+    gle_warnif(!PostMessageW(hwnd, WM_MOUSEMOVE, 0, MAKELONG(310, 230)));   /* waiting, unhandled */
 
     MediaRect before = test_display_rect(win);
     ui_invalidate(window_render(win));                                    /* repaint, refinement stops */
@@ -183,7 +183,7 @@ static void t6_21_refine_restart_on_pan(Window* win)
     expect_region_is(g, x0, y0, x0, y0, 49, 43, 69, 255,
                      "the panned view is the exact picture");
 
-    PostMessageW(hwnd, WM_LBUTTONUP, 0, MAKELONG(310, 230));
+    gle_warnif(!PostMessageW(hwnd, WM_LBUTTONUP, 0, MAKELONG(310, 230)));
     test_input_pump(win);
     test_frame_free(g);
     test_close_scene(win, f);
@@ -200,7 +200,7 @@ static void t6_22_large_downsample_refines(Window* win)
 
     /* Input is already queued when the 640x320 (Fit, 8/15) view is composited,
        so the pass stops after the nearest samples have been painted. */
-    PostMessageW(window_handle(win), WM_MOUSEMOVE, 0, MAKELONG(5, 5));
+    gle_warnif(!PostMessageW(window_handle(win), WM_MOUSEMOVE, 0, MAKELONG(5, 5)));
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
     ui_invalidate(window_render(win));
 
@@ -428,7 +428,7 @@ static void t6_32_empty_area_cancels_refinement(Window* win)
 
     /* Input is queued, so the downsample stops after the nearest samples and the
        refinement keeps its rows. */
-    PostMessageW(window_handle(win), WM_MOUSEMOVE, 0, MAKELONG(10, 10));
+    gle_warnif(!PostMessageW(window_handle(win), WM_MOUSEMOVE, 0, MAKELONG(10, 10)));
     ui_invalidate(window_render(win));
 
     int rx0, ry0, rx1, ry1;
@@ -460,7 +460,7 @@ static void t6_33_refine_clipped_to_the_buffer(Window* win)
     Frame* f = test_scene(win, "media1200x600.ppm", 640, 480);
 
     /* Queue input so the 640x320 pass stops with its rows still outstanding. */
-    PostMessageW(window_handle(win), WM_MOUSEMOVE, 0, MAKELONG(5, 5));
+    gle_warnif(!PostMessageW(window_handle(win), WM_MOUSEMOVE, 0, MAKELONG(5, 5)));
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
     ui_invalidate(window_render(win));
 

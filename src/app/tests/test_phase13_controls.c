@@ -267,9 +267,9 @@ static bool loading_cell(Window* win, int area_w, int area_h, int* x, int* y)
 
     *x = 0; *y = 0;
     if (!dc) return false;
-    SelectObject(dc, render_text_font(window_render(win)));
+    gle_warnif(SelectObject(dc, render_text_font(window_render(win))) == HGDI_ERROR);
     bool ok = GetTextExtentPoint32W(dc, text, (int)wcslen(text), &ext);
-    DeleteDC(dc);
+    gle_warnif(!DeleteDC(dc));
     if (!ok) return false;
     *x = (area_w - ext.cx) / 2;
     *y = (area_h - ext.cy) / 2;

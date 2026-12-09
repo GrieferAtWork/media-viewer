@@ -34,7 +34,7 @@ static void shell_open(const char* path)
 {
     wchar_t* w = wide_from_utf8(path);
     if (!w) return;
-    ShellExecuteW(NULL, L"open", w, NULL, NULL, 0);
+    gle_warnif((INT_PTR)ShellExecuteW(NULL, L"open", w, NULL, NULL, 0) <= 32);
     free(w);
 }
 
@@ -121,7 +121,7 @@ void copy_to_clipboard(const char* text)
     size_t  bytes = (wcslen(wide) + 1) * sizeof(wchar_t);
     HGLOBAL hmem  = GlobalAlloc(GMEM_MOVEABLE, bytes);
     if (!hmem) {
-        CloseClipboard();
+        gle_warnif(!CloseClipboard());
         free(wide);
         util_set_error("out of memory for the clipboard text");
         return;
@@ -129,21 +129,21 @@ void copy_to_clipboard(const char* text)
 
     void* block = GlobalLock(hmem);
     if (block) memcpy(block, wide, bytes);
-    GlobalUnlock(hmem);
+    gle_warnif(!GlobalUnlock(hmem));
     free(wide);
 
     /* SetClipboardData takes ownership of the block; it is freed only when
        the write failed. */
     if (!block || !SetClipboardData(CF_UNICODETEXT, hmem)) {
         GlobalFree(hmem);
-        CloseClipboard();
+        gle_warnif(!CloseClipboard());
         char* why = win_error_text(GetLastError());
         util_set_error("could not write to the clipboard (error %s)", why);
         free(why);
         return;
     }
 
-    CloseClipboard();
+    gle_warnif(!CloseClipboard());
 }
 
 /* The modal yes/no popup. The answer is what the popup returns: IDYES is yes. */

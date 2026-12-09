@@ -63,10 +63,12 @@ bool settings_contains_ci(const char* haystack, const char* needle)
 
 char* settings_window_text_utf8(HWND h)
 {
+    SetLastError(0);
     int len = GetWindowTextLengthW(h);
+    gle_warnif(!len);
     wchar_t* wide = (wchar_t*)heap_alloc_zero(sizeof(wchar_t) * (size_t)(len + 1));
     if (!wide) return NULL;
-    GetWindowTextW(h, wide, len + 1);
+    gle_warnif(!GetWindowTextW(h, wide, len + 1));
     char* utf8 = heap_dup_w(wide);
     free(wide);
     return utf8;
@@ -76,7 +78,7 @@ void settings_set_control_text(SettingsWindow* s, HWND h, const char* utf8)
 {
     wchar_t* wide = wide_from_utf8(utf8 ? utf8 : "");
     if (!wide) return;
-    SetWindowTextW(h, wide);
+    gle_warnif(!SetWindowTextW(h, wide));
     free(wide);
     (void)s;
 }
@@ -113,7 +115,9 @@ static HFONT make_font(UINT dpi, int logical_size, const char* name, bool italic
     if (!wide) return NULL;
     lstrcpynW(lf.lfFaceName, wide, LF_FACESIZE);
     free(wide);
-    return CreateFontIndirectW(&lf);
+    HFONT font = CreateFontIndirectW(&lf);
+    gle_warnif(!font);
+    return font;
 }
 
 void settings_make_fonts(SettingsWindow* s)
@@ -121,11 +125,11 @@ void settings_make_fonts(SettingsWindow* s)
     const Config* c = config();
     UINT dpi = GetDpiForWindow(s->_hwnd);
 
-    if (s->_head_font)   DeleteObject(s->_head_font);
-    if (s->_label_font)  DeleteObject(s->_label_font);
-    if (s->_small_font)  DeleteObject(s->_small_font);
-    if (s->_mono_font)   DeleteObject(s->_mono_font);
-    if (s->_italic_font) DeleteObject(s->_italic_font);
+    if (s->_head_font)   gle_warnif(!DeleteObject(s->_head_font));
+    if (s->_label_font)  gle_warnif(!DeleteObject(s->_label_font));
+    if (s->_small_font)  gle_warnif(!DeleteObject(s->_small_font));
+    if (s->_mono_font)   gle_warnif(!DeleteObject(s->_mono_font));
+    if (s->_italic_font) gle_warnif(!DeleteObject(s->_italic_font));
 
     int mono = c->font_size < 8 ? 8 : c->font_size;
 
@@ -157,13 +161,16 @@ void settings_make_brushes(SettingsWindow* s)
 {
     const Config* c = config();
 
-    if (s->_bg_brush)   DeleteObject(s->_bg_brush);
-    if (s->_band_brush) DeleteObject(s->_band_brush);
-    if (s->_ink_brush)  DeleteObject(s->_ink_brush);
+    if (s->_bg_brush)   gle_warnif(!DeleteObject(s->_bg_brush));
+    if (s->_band_brush) gle_warnif(!DeleteObject(s->_band_brush));
+    if (s->_ink_brush)  gle_warnif(!DeleteObject(s->_ink_brush));
 
     s->_bg_brush   = CreateSolidBrush(RGB(c->display_bg[0], c->display_bg[1], c->display_bg[2]));
     s->_band_brush = CreateSolidBrush(RGB(c->bar_bg[0], c->bar_bg[1], c->bar_bg[2]));
     s->_ink_brush  = CreateSolidBrush(RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
+    gle_warnif(!s->_bg_brush);
+    gle_warnif(!s->_band_brush);
+    gle_warnif(!s->_ink_brush);
 }
 
 /* ---------------------------------------------------------------- staging */
@@ -207,7 +214,7 @@ static void settings_refresh_swatch(SettingsWindow* s, int key_index)
     if (!swatch) return;
     if (!(GetWindowLongPtrW(swatch, GWL_STYLE) & WS_VISIBLE)) return;
 
-    InvalidateRect(swatch, NULL, TRUE);
+    gle_warnif(!InvalidateRect(swatch, NULL, TRUE));
 }
 
 /* Store `text` for `key` in the stage; false when the value was rejected. A
@@ -297,14 +304,14 @@ static BOOL CALLBACK settings_notify_window(HWND hwnd, LPARAM unused)
     wchar_t cls[countof(WINDOW_CLASS_NAME)];
     if (GetClassNameW(hwnd, cls, (int)countof(cls)) > 0 &&
         _wcsicmp(cls, WINDOW_CLASS_NAME) == 0)
-        PostMessageW(hwnd, WM_SETTINGS_CHANGED, 0, 0);
+        gle_warnif(!PostMessageW(hwnd, WM_SETTINGS_CHANGED, 0, 0));
     return TRUE;
 }
 
 /* The committed config reaches every window of the app: each one repaints. */
 static void settings_notify_main_windows(void)
 {
-    EnumWindows(settings_notify_window, 0);
+    gle_warnif(!EnumWindows(settings_notify_window, 0));
 }
 
 static void settings_apply(SettingsWindow* s)
@@ -322,10 +329,10 @@ static void settings_apply(SettingsWindow* s)
 
     s->_dirty = true;
     settings_layout(s);
-    InvalidateRect(s->_hwnd, NULL, TRUE);
-    InvalidateRect(s->_panel, NULL, TRUE);
-    InvalidateRect(s->_foot, NULL, TRUE);
-    InvalidateRect(s->_tabs, NULL, TRUE);
+    gle_warnif(!InvalidateRect(s->_hwnd,  NULL, TRUE));
+    gle_warnif(!InvalidateRect(s->_panel, NULL, TRUE));
+    gle_warnif(!InvalidateRect(s->_foot,  NULL, TRUE));
+    gle_warnif(!InvalidateRect(s->_tabs,  NULL, TRUE));
 
     if (changed) settings_notify_main_windows();
 }
@@ -377,7 +384,7 @@ LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
     }
 
     if (id == SET_ID_APPLY)  { settings_apply(s); return 0; }
-    if (id == SET_ID_SAVE)   { settings_apply(s); DestroyWindow(s->_hwnd); return 0; }
+    if (id == SET_ID_SAVE)   { settings_apply(s); gle_warnif(!DestroyWindow(s->_hwnd)); return 0; }
     if (id == SET_ID_CANCEL) { settings_cancel(s);       return 0; }
 
     if (id >= SET_ID_SWATCH && id < SET_ID_SWATCH + config_key_count()) {
@@ -467,7 +474,9 @@ LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
    system colour. */
 static SettingsWindow* settings_of_child(HWND hwnd)
 {
-    return settings_object(GetParent(hwnd));
+    HWND parent = GetParent(hwnd);
+    gle_warnif(!parent);
+    return settings_object(parent);
 }
 
 static LRESULT CALLBACK strip_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
@@ -477,7 +486,7 @@ static LRESULT CALLBACK strip_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
     if (msg == WM_ERASEBKGND) {
         RECT r;
-        if (s->_band_brush && GetClientRect(hwnd, &r)) FillRect((HDC)wp, &r, s->_band_brush);
+        if (s->_band_brush && GetClientRect(hwnd, &r)) gle_warnif(!FillRect((HDC)wp, &r, s->_band_brush));
         return 1;
     }
     return CallWindowProcW(s->_tabs_proc, hwnd, msg, wp, lp);
@@ -588,13 +597,13 @@ static bool create_content(HWND hwnd, SettingsWindow* s)
                                 WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_VSCROLL,
                                 0, 0, 1, 1, hwnd, NULL, GetModuleHandleW(NULL), s);
     if (!s->_panel) { util_set_error("could not create the settings page"); return false; }
-    SetWindowLongPtrW(s->_panel, GWLP_USERDATA, (LONG_PTR)s);
+    gle_warnif(!SetWindowLongPtrW(s->_panel, GWLP_USERDATA, (LONG_PTR)s));
 
     s->_foot = CreateWindowExW(0, SETTINGS_FOOT_CLASS, L"",
                                WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN,
                                0, 0, 1, 1, hwnd, NULL, GetModuleHandleW(NULL), s);
     if (!s->_foot) { util_set_error("could not create the status band"); return false; }
-    SetWindowLongPtrW(s->_foot, GWLP_USERDATA, (LONG_PTR)s);
+    gle_warnif(!SetWindowLongPtrW(s->_foot, GWLP_USERDATA, (LONG_PTR)s));
 
     s->_filter = CreateWindowExW(0, L"EDIT", L"",
                                  WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL,
@@ -628,14 +637,14 @@ static void settings_object_free(SettingsWindow* s)
 {
     if (!s) return;
 
-    if (s->_head_font)   DeleteObject(s->_head_font);
-    if (s->_label_font)  DeleteObject(s->_label_font);
-    if (s->_small_font)  DeleteObject(s->_small_font);
-    if (s->_mono_font)   DeleteObject(s->_mono_font);
-    if (s->_italic_font) DeleteObject(s->_italic_font);
-    if (s->_bg_brush)    DeleteObject(s->_bg_brush);
-    if (s->_band_brush)  DeleteObject(s->_band_brush);
-    if (s->_ink_brush)   DeleteObject(s->_ink_brush);
+    if (s->_head_font)   gle_warnif(!DeleteObject(s->_head_font));
+    if (s->_label_font)  gle_warnif(!DeleteObject(s->_label_font));
+    if (s->_small_font)  gle_warnif(!DeleteObject(s->_small_font));
+    if (s->_mono_font)   gle_warnif(!DeleteObject(s->_mono_font));
+    if (s->_italic_font) gle_warnif(!DeleteObject(s->_italic_font));
+    if (s->_bg_brush)    gle_warnif(!DeleteObject(s->_bg_brush));
+    if (s->_band_brush)  gle_warnif(!DeleteObject(s->_band_brush));
+    if (s->_ink_brush)   gle_warnif(!DeleteObject(s->_ink_brush));
 
     if (s->_stage_ready) {
         config_snapshot_free(&s->_stage);
@@ -659,7 +668,7 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         if (!me) { util_set_error("out of memory for the settings window"); return -1; }
         me->_hwnd = hwnd;
         me->_tab  = 0;
-        SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)me);
+        gle_warnif(!SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)me));
         if (!create_content(hwnd, me)) { settings_object_free(me); return -1; }
         SendMessageW(hwnd, WM_SETICON, ICON_SMALL, (WPARAM)app_icon_handle(16));
         SendMessageW(hwnd, WM_SETICON, ICON_BIG,   (WPARAM)app_icon_handle(32));
@@ -680,10 +689,10 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_DPICHANGED: {
             const RECT* suggested = (const RECT*)lp;
             settings_make_fonts(s);
-            SetWindowPos(hwnd, NULL, suggested->left, suggested->top,
-                         suggested->right - suggested->left,
-                         suggested->bottom - suggested->top,
-                         SWP_NOZORDER | SWP_NOACTIVATE);
+            gle_warnif(!SetWindowPos(hwnd, NULL, suggested->left, suggested->top,
+                                     suggested->right - suggested->left,
+                                     suggested->bottom - suggested->top,
+                                     SWP_NOZORDER | SWP_NOACTIVATE));
             /* The WM_SIZE that follows runs the layout. */
             return 0;
         }
@@ -704,7 +713,7 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_ERASEBKGND:
         case WM_PRINTCLIENT: {
             RECT client;
-            if (GetClientRect(hwnd, &client)) FillRect((HDC)wp, &client, s->_bg_brush);
+            if (GetClientRect(hwnd, &client)) gle_warnif(!FillRect((HDC)wp, &client, s->_bg_brush));
             return (msg == WM_ERASEBKGND) ? 1 : 0;
         }
 
@@ -715,16 +724,16 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
 
         case WM_CLOSE:
-            DestroyWindow(hwnd);
+            gle_warnif(!DestroyWindow(hwnd));
             return 0;
 
         case WM_DESTROY:
             /* The object the window was built from goes with it; the page gets
                its handle first, so its WM_DESTROY cannot use a freed object. */
-            SetWindowLongPtrW(s->_panel, GWLP_USERDATA, 0);
-            SetWindowLongPtrW(s->_foot,  GWLP_USERDATA, 0);
+            gle_warnif(!SetWindowLongPtrW(s->_panel, GWLP_USERDATA, 0));
+            gle_warnif(!SetWindowLongPtrW(s->_foot,  GWLP_USERDATA, 0));
             settings_object_free(s);
-            SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+            gle_warnif(!SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0));
             return 0;
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
@@ -739,6 +748,7 @@ static bool settings_register(void)
     wc.cbSize        = sizeof(wc);
     wc.lpfnWndProc   = settings_proc;
     wc.hCursor       = LoadCursor(NULL, IDC_ARROW);
+    gle_warnif(!wc.hCursor);
     wc.hIcon         = app_icon_handle(32);
     wc.lpszClassName = SETTINGS_CLASS;
     if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
@@ -797,7 +807,7 @@ SettingsWindow* settings_window_ensure(HWND parent)
 
 void settings_window_close(SettingsWindow* settings)
 {
-    if (settings) DestroyWindow(settings->_hwnd);
+    if (settings) gle_warnif(!DestroyWindow(settings->_hwnd));
 }
 
 /* Leaves no settings window of this process open. */

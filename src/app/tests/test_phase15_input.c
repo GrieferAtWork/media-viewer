@@ -21,7 +21,7 @@
 static const wchar_t* class_of(HWND h)
 {
     static wchar_t buf[32];
-    GetClassNameW(h, buf, (int)countof(buf));
+    gle_warnif(!GetClassNameW(h, buf, (int)countof(buf)));
     return buf;
 }
 
@@ -41,10 +41,12 @@ static void type_into(HWND edit, const char* text)
 static char* control_text(HWND h)
 {
     if (!h) return heap_strdup("");
+    SetLastError(0);
     int len = GetWindowTextLengthW(h);
+    gle_warnif(!len);
     wchar_t* wide = (wchar_t*)malloc(sizeof(wchar_t) * (size_t)(len + 1));
     if (!wide) return heap_strdup("");
-    GetWindowTextW(h, wide, len + 1);
+    gle_warnif(!GetWindowTextW(h, wide, len + 1));
     char* utf8 = heap_dup_w(wide);
     free(wide);
     return utf8 ? utf8 : heap_strdup("");
@@ -253,7 +255,7 @@ static void t15_23_number_edits_stage_digits_and_clamp(void)
     expect(edit != NULL, "font-size has no edit");
     if (!edit) { test_settings_close(s); return; }
 
-    SetWindowTextW(edit, L"");
+    gle_warnif(!SetWindowTextW(edit, L""));
     type_into(edit, "18");
 
     char* text = control_text(edit);
@@ -267,7 +269,7 @@ static void t15_23_number_edits_stage_digits_and_clamp(void)
 
     /* A value above the key's maximum is clamped to it; the edit still reads
        what was typed. */
-    SetWindowTextW(edit, L"");
+    gle_warnif(!SetWindowTextW(edit, L""));
     type_into(edit, "99999");
 
     expect(test_settings_warning_count(s) > 0, "the out-of-range size produced no warning");
@@ -297,7 +299,7 @@ static void t15_24_float_edits_stage_decimal_values(void)
     expect(edit != NULL, "zoom-step has no edit");
     if (!edit) { test_settings_close(s); return; }
 
-    SetWindowTextW(edit, L"");
+    gle_warnif(!SetWindowTextW(edit, L""));
     type_into(edit, "0.25");
 
     char* staged = test_settings_stage_text(s, "zoom-step");
@@ -305,7 +307,7 @@ static void t15_24_float_edits_stage_decimal_values(void)
            "typing '0.25' into zoom-step staged '%s'", staged ? staged : "");
     free(staged);
 
-    SetWindowTextW(edit, L"banana");
+    gle_warnif(!SetWindowTextW(edit, L"banana"));
     SendMessageW(s->_panel, WM_COMMAND,
                  MAKELONG(SET_ID_CONTROL + (int)(config_find_key("zoom-step") -
                                                 config_key_table(NULL)), EN_CHANGE),
@@ -334,7 +336,7 @@ static void t15_25_colour_edits_drive_the_swatch(void)
     expect(edit != NULL, "text-selection-color has no edit");
     if (!edit) { test_settings_close(s); return; }
 
-    SetWindowTextW(edit, L"");
+    gle_warnif(!SetWindowTextW(edit, L""));
     type_into(edit, "#123456");
 
     int sr, sg, sb;
@@ -357,7 +359,7 @@ static void t15_25_colour_edits_drive_the_swatch(void)
         test_frame_free(f);
     }
 
-    SetWindowTextW(edit, L"#12z456");
+    gle_warnif(!SetWindowTextW(edit, L"#12z456"));
     SendMessageW(s->_panel, WM_COMMAND,
                  MAKELONG(SET_ID_CONTROL + (int)(config_find_key("text-selection-color") -
                                                 config_key_table(NULL)), EN_CHANGE),
@@ -426,7 +428,7 @@ static void t15_26_layout_edits_are_multiline(void)
     expect(edit != NULL, "menu-items has no edit");
     if (!edit) { test_settings_close(s); return; }
 
-    SetWindowTextW(edit, L"");
+    gle_warnif(!SetWindowTextW(edit, L""));
     type_into(edit, "prev, next");
 
     char* staged = test_settings_stage_text(s, "menu-items");
@@ -467,7 +469,7 @@ static void t15_27_binding_chips_follow_the_triggers(void)
     expect(chips == triggers,
            "the bind-zoom-cycle row shows %d chips for %d triggers", chips, triggers);
 
-    SetWindowTextW(edit, L"");
+    gle_warnif(!SetWindowTextW(edit, L""));
     type_into(edit, "q, w, e");
 
     chips = test_settings_chip_count(s, "bind-zoom-cycle");
@@ -558,7 +560,7 @@ static void t15_29_footer_buttons_track_the_pending_count(void)
     test_settings_tab(s, "zoom");
     HWND edit = test_settings_control(s, "zoom-step");
     expect(edit != NULL, "zoom-step has no edit");
-    SetWindowTextW(edit, L"");
+    gle_warnif(!SetWindowTextW(edit, L""));
     type_into(edit, "0.3");
 
     for (int i = 0; i < 3; ++i)
@@ -945,7 +947,7 @@ static void t15_46_revert_and_reset_show_their_state(void)
     HWND filter = test_settings_filter(s);
     expect(filter != NULL, "the All settings page has no filter box");
     if (!filter) { test_settings_close(s); return; }
-    SetWindowTextW(filter, L"zoom-step");
+    gle_warnif(!SetWindowTextW(filter, L"zoom-step"));
     SendMessageW(s->_panel, WM_COMMAND,
                  MAKELONG(SET_ID_FILTER, EN_CHANGE), (LPARAM)filter);
 
@@ -990,19 +992,19 @@ static void t15_47_a_fixed_value_clears_its_warning(void)
     int id = SET_ID_CONTROL + (int)(config_find_key("text-selection-color") -
                                     config_key_table(NULL));
 
-    SetWindowTextW(edit, L"#12z456");
+    gle_warnif(!SetWindowTextW(edit, L"#12z456"));
     SendMessageW(dialog, WM_COMMAND, MAKELONG(id, EN_CHANGE), (LPARAM)edit);
     expect(test_settings_warning_count(s) == 1,
            "the malformed colour produced %d warnings, expected 1",
            test_settings_warning_count(s));
 
-    SetWindowTextW(edit, L"#00ff0g");
+    gle_warnif(!SetWindowTextW(edit, L"#00ff0g"));
     SendMessageW(dialog, WM_COMMAND, MAKELONG(id, EN_CHANGE), (LPARAM)edit);
     expect(test_settings_warning_count(s) == 1,
            "a second malformed colour produced %d warnings, expected 1",
            test_settings_warning_count(s));
 
-    SetWindowTextW(edit, L"#123456");
+    gle_warnif(!SetWindowTextW(edit, L"#123456"));
     SendMessageW(dialog, WM_COMMAND, MAKELONG(id, EN_CHANGE), (LPARAM)edit);
     expect(test_settings_warning_count(s) == 0,
            "the fixed colour left %d warning(s) behind", test_settings_warning_count(s));
@@ -1047,7 +1049,7 @@ static void t15_64_every_edit_scrolls(void)
     if (!filter) { test_settings_close(s); return; }
     expect((style_of(filter) & ES_AUTOHSCROLL) != 0, "the filter box has no auto-scroll");
 
-    SetWindowTextW(filter, L"");
+    gle_warnif(!SetWindowTextW(filter, L""));
     type_into(filter, "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz");
     expect(GetWindowTextLengthW(filter) == 52,
            "the filter box kept only %d of the 52 characters typed",
@@ -1181,7 +1183,7 @@ static void t15_61_a_font_button_opens_the_font_picker(void)
 
         char* staged = test_settings_stage_text(s, keys[i]);
         wchar_t label[64] = L"";
-        GetWindowTextW(btn, label, (int)countof(label));
+        gle_warnif(!GetWindowTextW(btn, label, (int)countof(label)));
         wchar_t* want = wide_from_utf8(staged);
         expect(want != NULL && lstrcmpiW(label, want) == 0,
                "the '%s' button reads '%ls', expected the current face '%s'",
@@ -1216,7 +1218,7 @@ static void t15_61_a_font_button_opens_the_font_picker(void)
                keys[i], picked ? picked : "");
         free(picked);
 
-        GetWindowTextW(btn, label, (int)countof(label));
+        gle_warnif(!GetWindowTextW(btn, label, (int)countof(label)));
         expect(lstrcmpiW(label, L"Georgia") == 0,
                "the '%s' button still reads '%ls' after the pick", keys[i], label);
 
@@ -1313,7 +1315,7 @@ static void t15_59_the_swatch_opens_the_color_picker(void)
     HWND edit = test_settings_control(s, "display-background");
     if (edit) {
         wchar_t text[32];
-        GetWindowTextW(edit, text, (int)countof(text));
+        gle_warnif(!GetWindowTextW(edit, text, (int)countof(text)));
         expect(lstrcmpiW(text, L"#234567") == 0, "the colour edit reads '%S'", text);
     }
 

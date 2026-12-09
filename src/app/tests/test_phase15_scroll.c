@@ -22,20 +22,20 @@ static void resize_settings(const SettingsWindow* s, int logical_w, int logical_
 {
     HWND h = s->_hwnd;
     UINT dpi = GetDpiForWindow(h);
-    MoveWindow(h, 20, 20, MulDiv(logical_w, (int)dpi, 96), MulDiv(logical_h, (int)dpi, 96), TRUE);
+    gle_warnif(!MoveWindow(h, 20, 20, MulDiv(logical_w, (int)dpi, 96), MulDiv(logical_h, (int)dpi, 96), TRUE));
 }
 
 static int client_width(HWND h)
 {
     RECT rc;
-    GetClientRect(h, &rc);
+    gle_warnif(!GetClientRect(h, &rc));
     return rc.right - rc.left;
 }
 
 static int client_height(HWND h)
 {
     RECT rc;
-    GetClientRect(h, &rc);
+    gle_warnif(!GetClientRect(h, &rc));
     return rc.bottom - rc.top;
 }
 
@@ -370,7 +370,7 @@ static void t15_37_a_vertical_resize_keeps_the_strip_tight(void)
         }
 
         RECT tc;
-        GetWindowRect(test_settings_tab_control(s), &tc);
+        gle_warnif(!GetWindowRect(test_settings_tab_control(s), &tc));
         int strip_h = tc.bottom - tc.top;
 
         expect(band == tabs, "after a height change to %d the band is %d px while the tabs end at %d px",
@@ -880,7 +880,7 @@ static void t15_53_a_control_outside_the_page_is_clipped(void)
     int px, py, pw, ph;
     if (!test_settings_panel_rect(s, &px, &py, &pw, &ph)) { test_settings_close(s); return; }
 
-    MoveWindow(box, 30, ph + 10, 30, 30, TRUE);
+    gle_warnif(!MoveWindow(box, 30, ph + 10, 30, 30, TRUE));
 
     Frame* f = test_window_capture(h);
     if (!f) { test_settings_close(s); return; }

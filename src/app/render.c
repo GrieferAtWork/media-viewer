@@ -160,8 +160,8 @@ static HBITMAP make_dib(HDC ref_dc, int w, int h, unsigned char** out_bits)
 
 static void destroy_buffer(Render* r)
 {
-    if (r->_scene_dc)     { DeleteDC(r->_scene_dc);         r->_scene_dc     = NULL; }
-    if (r->_scene_bitmap) { DeleteObject(r->_scene_bitmap); r->_scene_bitmap = NULL; }
+    if (r->_scene_dc)     { gle_warnif(!DeleteDC(r->_scene_dc));         r->_scene_dc     = NULL; }
+    if (r->_scene_bitmap) { gle_warnif(!DeleteObject(r->_scene_bitmap)); r->_scene_bitmap = NULL; }
     r->_scene_bits        = NULL;
     r->_viewport_width = r->_viewport_height = 0;
     r->_world_width    = r->_world_height    = 0;
@@ -175,6 +175,7 @@ static bool create_buffer(Render* r, int w, int h)
 
     HWND hwnd = window_handle(r->_owner_window);
     HDC  ref  = GetDC(hwnd);
+    gle_warnif(!ref);
 
     r->_viewport_width  = w;
     r->_viewport_height = h;
@@ -191,7 +192,7 @@ static bool create_buffer(Render* r, int w, int h)
        a DC built from a released handle is invalid and silently breaks GDI
        text calls (GetTextExtentPoint32W returns 0). */
     r->_scene_dc = CreateCompatibleDC(ref);
-    if (r->_scene_bitmap && r->_scene_dc) SelectObject(r->_scene_dc, r->_scene_bitmap);
+    if (r->_scene_bitmap && r->_scene_dc) gle_warnif(SelectObject(r->_scene_dc, r->_scene_bitmap) == HGDI_ERROR);
 
     ReleaseDC(hwnd, ref);
 
@@ -215,7 +216,7 @@ static HFONT ensure_font(Render* r)
         strcmp(r->_text_font_name, name) == 0)
         return r->_text_font;
 
-    if (r->_text_font) DeleteObject(r->_text_font);
+    if (r->_text_font) gle_warnif(!DeleteObject(r->_text_font));
 
     wchar_t* wide = wide_from_utf8(name);
     r->_text_font = CreateFontW(-size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -271,7 +272,7 @@ void render_fini(Render* r)
     split_fini(&r->_pipeline);
     destroy_buffer(r);
 
-    if (r->_text_font) DeleteObject(r->_text_font);
+    if (r->_text_font) gle_warnif(!DeleteObject(r->_text_font));
     free(r->_text_font_name);
     free(r->_status_text);
 
@@ -346,27 +347,27 @@ void render_stage(Render* r)
 
     if (!media_painted && wide && media_bottom > 0) {
         HDC dc = r->_scene_dc;
-        SelectObject(dc, ensure_font(r));
-        SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
-        SetBkMode(dc, TRANSPARENT);
+        gle_warnif(SelectObject(dc, ensure_font(r)) == HGDI_ERROR);
+        gle_warnif(SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2])) == CLR_INVALID);
+        gle_warnif(!SetBkMode(dc, TRANSPARENT));
 
         /* The media area is a hard boundary: when the window is shorter than
            the font the text is clipped at the band instead of painting over it.
            The buffer is the world DIB, so the area is offset by the viewport. */
-        SelectClipRgn(dc, NULL);
-        IntersectClipRect(dc, r->_viewport_x, r->_viewport_y,
-                          r->_viewport_x + w, r->_viewport_y + media_bottom);
+        gle_warnif(!SelectClipRgn(dc, NULL));
+        gle_warnif(!IntersectClipRect(dc, r->_viewport_x, r->_viewport_y,
+                                     r->_viewport_x + w, r->_viewport_y + media_bottom));
 
         int len = (int)wcslen(wide);
         SIZE sz;
-        GetTextExtentPoint32W(dc, wide, len, &sz);
+        gle_warnif(!GetTextExtentPoint32W(dc, wide, len, &sz));
         int cx = r->_viewport_x + (w - sz.cx) / 2;
         int cy = r->_viewport_y + (media_bottom - sz.cy) / 2;
         if (cx < r->_viewport_x) cx = r->_viewport_x;
         if (cy < r->_viewport_y) cy = r->_viewport_y;
-        TextOutW(dc, cx, cy, wide, len);
+        gle_warnif(!TextOutW(dc, cx, cy, wide, len));
 
-        SelectClipRgn(dc, NULL);
+        gle_warnif(!SelectClipRgn(dc, NULL));
     }
     free(wide);
 
@@ -384,8 +385,8 @@ void render_commit(Render* r)
 
     HDC dc = GetDC(hwnd);
     if (dc) {
-        BitBlt(dc, 0, 0, r->_viewport_width, r->_viewport_height,
-               r->_scene_dc, r->_viewport_x, r->_viewport_y, SRCCOPY);
+        gle_warnif(!BitBlt(dc, 0, 0, r->_viewport_width, r->_viewport_height,
+                          r->_scene_dc, r->_viewport_x, r->_viewport_y, SRCCOPY));
         ReleaseDC(hwnd, dc);
         r->_blit_count++;
     }
@@ -396,8 +397,8 @@ void render_commit(Render* r)
 void render_paint(Render* r, HDC dc)
 {
     if (!r->_scene_bits || !dc) return;
-    BitBlt(dc, 0, 0, r->_viewport_width, r->_viewport_height,
-           r->_scene_dc, r->_viewport_x, r->_viewport_y, SRCCOPY);
+    gle_warnif(!BitBlt(dc, 0, 0, r->_viewport_width, r->_viewport_height,
+                       r->_scene_dc, r->_viewport_x, r->_viewport_y, SRCCOPY));
     r->_blit_count++;
 }
 

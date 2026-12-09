@@ -173,6 +173,7 @@ static const IconImage* icon_image(int icon_id, int size)
     ic->size = size;
     ic->data = (const unsigned char*)LoadResource(mod, image);
     ic->len  = SizeofResource(mod, image);
+    gle_warnif(!ic->len);
     if (!ic->data || !parse_image(ic)) return NULL;
 
     return ic;
@@ -206,7 +207,7 @@ static unsigned char* scratch_surface(int w, int h)
     if (g_scratch_w >= w && g_scratch_h >= h) return g_scratch_bits;
 
     if (g_scratch_dib) {
-        DeleteObject(g_scratch_dib);
+        gle_warnif(!DeleteObject(g_scratch_dib));
         g_scratch_dib = NULL;
         g_scratch_bits = NULL;
         g_scratch_w = g_scratch_h = 0;
@@ -224,7 +225,7 @@ static unsigned char* scratch_surface(int w, int h)
     g_scratch_dib = CreateDIBSection(g_scratch_dc, &bmi, DIB_RGB_COLORS,
                                      (void**)&g_scratch_bits, NULL, 0);
     if (!g_scratch_dib) { g_scratch_bits = NULL; return NULL; }
-    SelectObject(g_scratch_dc, g_scratch_dib);
+    gle_warnif(SelectObject(g_scratch_dc, g_scratch_dib) == HGDI_ERROR);
     g_scratch_w = w;
     g_scratch_h = h;
     return g_scratch_bits;
@@ -235,15 +236,15 @@ static unsigned char* scratch_surface(int w, int h)
 void icons_shutdown(void)
 {
     if (g_scratch_dib) {
-        SelectObject(g_scratch_dc, NULL);
-        DeleteObject(g_scratch_dib);
+        gle_warnif(SelectObject(g_scratch_dc, NULL) == HGDI_ERROR);
+        gle_warnif(!DeleteObject(g_scratch_dib));
         g_scratch_dib  = NULL;
         g_scratch_bits = NULL;
         g_scratch_w    = 0;
         g_scratch_h    = 0;
     }
     if (g_scratch_dc) {
-        DeleteDC(g_scratch_dc);
+        gle_warnif(!DeleteDC(g_scratch_dc));
         g_scratch_dc = NULL;
     }
 }

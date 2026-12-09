@@ -51,7 +51,7 @@ void vieworder_fini(ViewOrder* order)
 {
     app_assert(order != NULL);
     vo_shutdown(order);
-    if (order->_change_event) CloseHandle(order->_change_event);
+    if (order->_change_event) gle_warnif(!CloseHandle(order->_change_event));
     DBG_memset(order, sizeof(ViewOrder));
 }
 
@@ -70,13 +70,13 @@ bool vo_name_matches(const char* name)   // [lock]
 
 /* ------------------------------------------------------- the list and its cursor */
 
-static void wake(ViewOrder* order) { SetEvent(order->_change_event); }
+static void wake(ViewOrder* order) { gle_warnif(!SetEvent(order->_change_event)); }
 
 /* Tell the UI thread to re-read the order, so the bar's Prev/Next reflect it. */
 static void nudge_ui(ViewOrder* order)
 {
     HWND hwnd = window_handle(order->_owner_window);
-    if (hwnd) PostMessageW(hwnd, WM_APP, (UINT_PTR)1, 0);
+    if (hwnd) gle_warnif(!PostMessageW(hwnd, WM_APP, (UINT_PTR)1, 0));
 }
 
 static bool file_is_there(const char* path)
@@ -253,7 +253,7 @@ bool vo_seed_from_file(ViewOrder* order, const char* path, const char* initial,
     /* The whole file has been read: it is no longer needed. */
     if (delete_after) {
         wchar_t* w = wide_from_utf8(path);
-        if (w) { DeleteFileW(w); free(w); }
+        if (w) { gle_warnif(!DeleteFileW(w)); free(w); }
     }
 
     AcquireSRWLockExclusive(&order->_lock);
@@ -384,7 +384,7 @@ static bool wait_until(bool (*holds)(const VoWait*), const VoWait* wait, int tim
         if (done) return true;
 
         DWORD step = left < 50 ? (DWORD)left : 50;
-        WaitForSingleObject(wait->order->_change_event, step);
+        gle_warnif(WaitForSingleObject(wait->order->_change_event, step) == WAIT_FAILED);
         left -= (int)step;
     }
     return false;
@@ -647,8 +647,8 @@ void vo_shutdown(ViewOrder* order)   // [lock]
     ReleaseSRWLockExclusive(&order->_lock);
 
     if (thread) {
-        WaitForSingleObject(thread, 2000);
-        CloseHandle(thread);
+        gle_warnif(WaitForSingleObject(thread, 2000) == WAIT_FAILED);
+        gle_warnif(!CloseHandle(thread));
     }
 
     AcquireSRWLockExclusive(&order->_lock);
@@ -689,7 +689,7 @@ bool test_vo_wait_complete(ViewOrder* order, int timeout_ms)   // [lock]
     HANDLE thread = order->_walk_thread;
     ReleaseSRWLockExclusive(&order->_lock);
     if (thread)
-        WaitForSingleObject(thread, timeout_ms < 0 ? INFINITE : (DWORD)timeout_ms);
+        gle_warnif(WaitForSingleObject(thread, timeout_ms < 0 ? INFINITE : (DWORD)timeout_ms) == WAIT_FAILED);
 
     return test_vo_thread_exited(order);
 }

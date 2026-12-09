@@ -85,9 +85,9 @@ static bool loading_box(Window* win, int pane_w, int pane_h, int* x, int* y, int
 
     *x = 0; *y = 0; *w = 0; *h = 0;
     if (!dc) return false;
-    SelectObject(dc, render_text_font(window_render(win)));
-    if (!GetTextExtentPoint32W(dc, text, (int)wcslen(text), &ext)) { DeleteDC(dc); return false; }
-    DeleteDC(dc);
+    gle_warnif(SelectObject(dc, render_text_font(window_render(win))) == HGDI_ERROR);
+    if (!GetTextExtentPoint32W(dc, text, (int)wcslen(text), &ext)) { gle_warnif(!DeleteDC(dc)); return false; }
+    gle_warnif(!DeleteDC(dc));
 
     *w = ext.cx;
     *h = ext.cy;

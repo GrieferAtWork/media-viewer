@@ -200,7 +200,7 @@ void audio_sink_close(AudioSink* sink)
     }
     if (sink->_master) IXAudio2Voice_DestroyVoice(sink->_master);
     if (sink->_engine) { IXAudio2_StopEngine(sink->_engine); IXAudio2_Release(sink->_engine); }
-    if (sink->_xaudio2) FreeLibrary(sink->_xaudio2);
+    if (sink->_xaudio2) gle_warnif(!FreeLibrary(sink->_xaudio2));
     if (sink->_com_ready) CoUninitialize();
 
     DBG_memset(sink, sizeof(*sink));

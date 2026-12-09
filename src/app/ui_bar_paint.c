@@ -61,12 +61,14 @@ static void paint_button_face(UIBar* bar, HDC dc, const RECT* r, int state)
     else if (state == PBS_DISABLED) face = GetSysColor(COLOR_3DLIGHT);
 
     HBRUSH br = CreateSolidBrush(face);
-    FillRect(dc, r, br);
-    DeleteObject(br);
+    gle_warnif(!br);
+    gle_warnif(!FillRect(dc, r, br));
+    gle_warnif(!DeleteObject(br));
 
     HBRUSH frame = CreateSolidBrush(GetSysColor(COLOR_3DSHADOW));
+    gle_warnif(!frame);
     FrameRect(dc, r, frame);
-    DeleteObject(frame);
+    gle_warnif(!DeleteObject(frame));
 }
 
 /* The face of a button is painted into an off-screen bitmap the size of the
@@ -89,9 +91,9 @@ static HDC button_face_dc(HDC target, UIBarControl* c, int w, int h)
 
     HBITMAP bmp = CreateDIBSection(target, &bmi, DIB_RGB_COLORS, NULL, NULL, 0);
     if (!bmp) return NULL;
-    if (c->_face_bmp) DeleteObject(c->_face_bmp);
+    if (c->_face_bmp) gle_warnif(!DeleteObject(c->_face_bmp));
     c->_face_bmp = bmp;
-    SelectObject(c->_face_dc, bmp);
+    gle_warnif(SelectObject(c->_face_dc, bmp) == HGDI_ERROR);
     c->_face_w = w;
     c->_face_h = h;
     return c->_face_dc;
@@ -171,7 +173,7 @@ HFONT ui_bar_label_font(UIBar* bar)
         bar->_text_font_name && strcmp(bar->_text_font_name, name) == 0)
         return bar->_text_font;
 
-    if (bar->_text_font) DeleteObject(bar->_text_font);
+    if (bar->_text_font) gle_warnif(!DeleteObject(bar->_text_font));
 
     wchar_t* wide = wide_from_utf8(name);
     bar->_text_font = CreateFontW(-size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -192,11 +194,12 @@ int ui_bar_label_text_width(UIBar* bar, const char* text)
     if (!dc) return 0;
 
     HFONT old = SelectObject(dc, ui_bar_label_font(bar));
+    gle_warnif(old == HGDI_ERROR);
     SIZE sz;
     int w = 0;
     if (GetTextExtentPoint32A(dc, text, (int)strlen(text), &sz)) w = sz.cx;
-    if (old) SelectObject(dc, old);
-    DeleteDC(dc);
+    if (old) gle_warnif(SelectObject(dc, old) == HGDI_ERROR);
+    gle_warnif(!DeleteDC(dc));
 
     return w;
 }
@@ -212,7 +215,7 @@ HFONT ui_bar_zoom_font(UIBar* bar)
         bar->_zoom_font_name && strcmp(bar->_zoom_font_name, name) == 0)
         return bar->_zoom_font;
 
-    if (bar->_zoom_font) DeleteObject(bar->_zoom_font);
+    if (bar->_zoom_font) gle_warnif(!DeleteObject(bar->_zoom_font));
 
     wchar_t* wide = wide_from_utf8(name);
     bar->_zoom_font = CreateFontW(-size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -264,14 +267,18 @@ int ui_bar_zoom_mode_boxes(UIBar* bar, int w, int h,
         HDC probe = CreateCompatibleDC(NULL);
         if (probe) {
             HFONT font = ui_bar_zoom_font(bar);
-            HFONT old = font ? SelectObject(probe, font) : NULL;
+            HFONT old = NULL;
+            if (font) {
+                old = SelectObject(probe, font);
+                gle_warnif(old == HGDI_ERROR);
+            }
             SIZE sz;
             if (old && GetTextExtentPoint32A(probe, level, (int)strlen(level), &sz)) {
                 t_w = sz.cx;
                 t_h = sz.cy;
             }
-            if (old) SelectObject(probe, old);
-            DeleteDC(probe);
+            if (old) gle_warnif(SelectObject(probe, old) == HGDI_ERROR);
+            gle_warnif(!DeleteDC(probe));
         }
         if (t_h > h) { t_w = 0; t_h = 0; }   /* the number does not fit the height */
     }
@@ -316,15 +323,16 @@ static void paint_label_text(UIBar* bar, HDC dc, int w, int h,
     if (!wide) return;
 
     HFONT old = SelectObject(dc, font);
+    gle_warnif(old == HGDI_ERROR);
     SIZE sz;
     if (GetTextExtentPoint32W(dc, wide, (int)wcslen(wide), &sz)) {
         int x = (w - sz.cx) / 2; if (x < 0) x = 0;
         int y = (h - sz.cy) / 2; if (y < 0) y = 0;
-        SetBkMode(dc, TRANSPARENT);
-        SetTextColor(dc, face_ink(dc, w, h, state == PBS_DISABLED ? DISABLED_INK_DIM : 0));
-        TextOutW(dc, x, y, wide, (int)wcslen(wide));
+        gle_warnif(!SetBkMode(dc, TRANSPARENT));
+        gle_warnif(SetTextColor(dc, face_ink(dc, w, h, state == PBS_DISABLED ? DISABLED_INK_DIM : 0)) == CLR_INVALID);
+        gle_warnif(!TextOutW(dc, x, y, wide, (int)wcslen(wide)));
     }
-    if (old) SelectObject(dc, old);
+    if (old) gle_warnif(SelectObject(dc, old) == HGDI_ERROR);
     free(wide);
 }
 
@@ -345,10 +353,11 @@ static void paint_zoom_mode(UIBar* bar, HDC dc, int w, int h, int state)
         HFONT font = ui_bar_zoom_font(bar);
         if (font) {
             HFONT old = SelectObject(dc, font);
-            SetBkMode(dc, TRANSPARENT);
-            SetTextColor(dc, face_ink_rect(dc, tx, ty, tw, th, dim));
-            TextOutA(dc, tx, ty, level, (int)strlen(level));
-            if (old) SelectObject(dc, old);
+            gle_warnif(old == HGDI_ERROR);
+            gle_warnif(!SetBkMode(dc, TRANSPARENT));
+            gle_warnif(SetTextColor(dc, face_ink_rect(dc, tx, ty, tw, th, dim)) == CLR_INVALID);
+            gle_warnif(!TextOutA(dc, tx, ty, level, (int)strlen(level)));
+            if (old) gle_warnif(SelectObject(dc, old) == HGDI_ERROR);
         }
     }
 }
@@ -395,7 +404,7 @@ void ui_bar_draw_item(UIBar* bar, const DRAWITEMSTRUCT* dis)
     HDC face = button_face_dc(dis->hDC, c, w, h);
     if (face) {
         paint_button(bar, face, w, h, c, dis);
-        BitBlt(dis->hDC, dis->rcItem.left, dis->rcItem.top, w, h, face, 0, 0, SRCCOPY);
+        gle_warnif(!BitBlt(dis->hDC, dis->rcItem.left, dis->rcItem.top, w, h, face, 0, 0, SRCCOPY));
     } else {
         paint_button(bar, dis->hDC, w, h, c, dis);
     }

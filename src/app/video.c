@@ -191,7 +191,7 @@ void video_destroy(Video* video)
     error_clear(&v->_error);
     free(v->_path);
 
-    if (v->_frames_ready) CloseHandle(v->_frames_ready);
+    if (v->_frames_ready) gle_warnif(!CloseHandle(v->_frames_ready));
 
     DBG_memset(v, sizeof(*v));
     free(v);
@@ -315,7 +315,7 @@ bool video_harvest(Video* video)   // [lock]
         memset(&v->_frames[v->_frame_count], 0, sizeof(VideoFrame));  /* the slot the shift duplicated */
         new_frame = true;
     }
-    if (v->_frame_count == 0) ResetEvent(v->_frames_ready);
+    if (v->_frame_count == 0) gle_warnif(!ResetEvent(v->_frames_ready));
 
     if (v->_audio_up) {
         while (audio_sink_queued_buffers(&v->_audio) < AUDIO_MAX_QUEUED) {
@@ -532,7 +532,7 @@ void video_seek(Video* video, int ms)   // [lock]
     v->_eof = false;        /* reading resumes from the seek position */
     frames_clear(v);        /* the frames decoded before the seek are gone */
     pcm_clear(v);
-    ResetEvent(v->_frames_ready);
+    gle_warnif(!ResetEvent(v->_frames_ready));
     if (v->_audio_up) {
         audio_sink_flush(&v->_audio);       /* the sink's clock starts over at the target */
         v->_audio_anchor_ms = target;
@@ -609,9 +609,9 @@ bool test_video_wait_lookahead(Video* video, int timeout_ms)   // [lock]
         if (filled) return true;
 
         if (GetTickCount64() - start > (unsigned long long)timeout_ms) return false;
-        ResetEvent(v->_frames_ready);
+        gle_warnif(!ResetEvent(v->_frames_ready));
         wake_decoder(v);
-        WaitForSingleObject(v->_frames_ready, 200);
+        gle_warnif(WaitForSingleObject(v->_frames_ready, 200) == WAIT_FAILED);
     }
 }
 
@@ -626,7 +626,7 @@ bool test_video_wait_frames(Video* video, int count, int timeout_ms)   // [lock]
     unsigned long long start = GetTickCount64();
     while (test_video_frames_ready(v) < count) {
         if (video_eof(v)) break;
-        ResetEvent(v->_frames_ready);
+        gle_warnif(!ResetEvent(v->_frames_ready));
         wake_decoder(v);
         if (WaitForSingleObject(v->_frames_ready, (DWORD)timeout_ms) == WAIT_TIMEOUT) break;
         if (GetTickCount64() - start > (unsigned long long)timeout_ms) break;
@@ -650,7 +650,7 @@ bool test_video_wait_seek(Video* video, int target_ms, int timeout_ms)   // [loc
         if (in_hand) break;
 
         if (GetTickCount64() - start > (unsigned long long)timeout_ms) break;
-        ResetEvent(v->_frames_ready);
+        gle_warnif(!ResetEvent(v->_frames_ready));
         wake_decoder(v);
         if (WaitForSingleObject(v->_frames_ready, 200) == WAIT_TIMEOUT) break;
     }

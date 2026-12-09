@@ -62,7 +62,7 @@ static bool bitmap_to_image(HBITMAP hbm, WTS_ALPHATYPE alpha, Image* out)
 
     HDC dc = CreateCompatibleDC(NULL);
     long rows = dc ? GetDIBits(dc, hbm, 0, (UINT)h, px, &bi, DIB_RGB_COLORS) : 0;
-    if (dc) DeleteDC(dc);
+    if (dc) gle_warnif(!DeleteDC(dc));
 
     if (rows == 0) { free(px); return false; }
 

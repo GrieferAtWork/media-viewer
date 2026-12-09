@@ -525,7 +525,7 @@ static void t0_20_thread_local_last_error(void)
     if (th) {
         expect(WaitForSingleObject(th, 1000) == WAIT_OBJECT_0,
                "the helper thread did not finish");
-        CloseHandle(th);
+        gle_warnif(!CloseHandle(th));
 
         expect(g_thread_message != NULL &&
                strcmp(g_thread_message, "the loader thread failed: 42") == 0,

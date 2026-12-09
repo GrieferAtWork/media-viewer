@@ -73,10 +73,10 @@ static bool surface_open(int w, int h, int r, int g, int b, Surface* s)
 
     void* bits = NULL;
     s->dib = CreateDIBSection(NULL, &bmi, DIB_RGB_COLORS, &bits, NULL, 0);
-    if (!s->dib || !bits) { if (s->dib) DeleteObject(s->dib); return false; }
+    if (!s->dib || !bits) { if (s->dib) gle_warnif(!DeleteObject(s->dib)); return false; }
 
     s->dc   = CreateCompatibleDC(NULL);
-    SelectObject(s->dc, s->dib);
+    gle_warnif(SelectObject(s->dc, s->dib) == HGDI_ERROR);
     s->bits = (unsigned char*)bits;
     s->w    = w;
     s->h    = h;
@@ -86,8 +86,8 @@ static bool surface_open(int w, int h, int r, int g, int b, Surface* s)
 
 static void surface_close(Surface* s)
 {
-    if (s->dc)  { SelectObject(s->dc, NULL); DeleteDC(s->dc); }
-    if (s->dib) DeleteObject(s->dib);
+    if (s->dc)  { gle_warnif(SelectObject(s->dc, NULL) == HGDI_ERROR); gle_warnif(!DeleteDC(s->dc)); }
+    if (s->dib) gle_warnif(!DeleteObject(s->dib));
     s->dc = NULL; s->dib = NULL; s->bits = NULL;
 }
 
@@ -957,8 +957,8 @@ static int icon_image_size(HICON icon)
     int size = 0;
     if (GetObject(ii.hbmColor, sizeof(bm), &bm) > 0) size = bm.bmWidth;
 
-    DeleteObject(ii.hbmMask);
-    DeleteObject(ii.hbmColor);
+    gle_warnif(!DeleteObject(ii.hbmMask));
+    gle_warnif(!DeleteObject(ii.hbmColor));
     return size;
 }
 

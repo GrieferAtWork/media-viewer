@@ -249,7 +249,7 @@ const char* test_current_id(void) { return g_current_id; }
 static long long live_elapsed_ms(void)
 {
     LARGE_INTEGER now;
-    QueryPerformanceCounter(&now);
+    gle_warnif(!QueryPerformanceCounter(&now));
     return (now.QuadPart - g_test_start.QuadPart) * 1000 / g_qpc_freq.QuadPart;
 }
 
@@ -281,8 +281,8 @@ static void init_paths(void)
 
     wchar_t* w_dir   = wide_from_utf8(g_selftest_dir);
     wchar_t* w_media = wide_from_utf8(g_media_dir);
-    CreateDirectoryW(w_dir, NULL);
-    CreateDirectoryW(w_media, NULL);
+    (void)CreateDirectoryW(w_dir, NULL); /* Assumed to fail with ERROR_ALREADY_EXISTS */
+    (void)CreateDirectoryW(w_media, NULL); /* ditto */
     free(w_dir);
     free(w_media);
 
@@ -381,7 +381,7 @@ char* test_window_title(Window* win)
 {
     wchar_t buf[256];
     if (!window_handle(win)) return heap_strdup("");
-    GetWindowTextW(window_handle(win), buf, (int)countof(buf));
+    gle_warnif(!GetWindowTextW(window_handle(win), buf, (int)countof(buf)));
     char* utf8 = heap_dup_w(buf);
     return utf8 ? utf8 : heap_strdup("");
 }
@@ -453,7 +453,7 @@ static bool test_attempt(const Test *test, long long *elapsed_out)
 
     int failures_before = g_failure_count;
     g_current_id = test->id;
-    QueryPerformanceCounter(&g_test_start);
+    gle_warnif(!QueryPerformanceCounter(&g_test_start));
 
     run_test(test);
 
@@ -473,7 +473,7 @@ static bool test_attempt(const Test *test, long long *elapsed_out)
 int test_run_all(int phase, const char* only_id, bool verbose)
 {
     init_paths();
-    QueryPerformanceFrequency(&g_qpc_freq);
+    gle_warnif(!QueryPerformanceFrequency(&g_qpc_freq));
 
     int ran = 0;
     int passed = 0;
@@ -625,7 +625,7 @@ int _test_exception_filter(const char* thread_name, /*DWORD*/unsigned long code)
     }
     fflush(stdout);
     if (!IsDebuggerPresent())
-        MessageBoxW(NULL, L"Attach debugger", L"Media viewer (CRASH)", MB_OK | MB_ICONERROR);
+        gle_warnif(!MessageBoxW(NULL, L"Attach debugger", L"Media viewer (CRASH)", MB_OK | MB_ICONERROR));
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
@@ -693,6 +693,8 @@ static void gle_output_int(int v)
 void _gle_emit_warning(const char* expr, const char* file, int line, const char* func)
 {
     DWORD err = GetLastError();
+    if (err == 0)
+        return; /* Deal with functions that return error-values but don't set errors. */
     if (!stubs_active() && !IsDebuggerPresent())
         return;
     gle_output_string("[warn:");

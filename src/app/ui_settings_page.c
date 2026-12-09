@@ -56,7 +56,7 @@ static int measure_label_width(SettingsWindow* s, const ConfigKey* table,
         wchar_t* wide = wide_from_utf8(head);
         if (!wide) continue;
         SIZE sz;
-        GetTextExtentPoint32W(dc, wide, (int)wcslen(wide), &sz);
+        gle_warnif(!GetTextExtentPoint32W(dc, wide, (int)wcslen(wide), &sz));
         free(wide);
         if (sz.cx > widest) widest = sz.cx;
     }
@@ -71,7 +71,7 @@ static int chip_width(const char* trigger, HDC dc, UINT dpi)
     wchar_t* label = wide_from_utf8(trigger);
     if (!label) return 0;
     SIZE sz;
-    GetTextExtentPoint32W(dc, label, (int)wcslen(label), &sz);
+    gle_warnif(!GetTextExtentPoint32W(dc, label, (int)wcslen(label), &sz));
     free(label);
     return sz.cx + dpi_scale(16, dpi);
 }
@@ -109,7 +109,7 @@ static int prepare_chips(SettingsWindow* s, const ConfigKey* key, SettingsContro
         if (text) {
             text[0] = L'\u00d7'; text[1] = L' ';
             for (size_t k = 0; trig[k]; ++k) text[2 + k] = (wchar_t)trig[k];
-            SetWindowTextW(ctl->chip[i], text);
+            gle_warnif(!SetWindowTextW(ctl->chip[i], text));
             free(text);
         }
 
@@ -130,7 +130,7 @@ static void measure_strip(SettingsWindow* s, int w, UINT dpi)
     if (s->_strip_w == w && s->_strip_dpi == (int)dpi) {
         RECT tr;
         if (GetWindowRect(s->_tabs, &tr) && tr.bottom - tr.top != s->_tab_h)
-            MoveWindow(s->_tabs, 0, 0, w, s->_tab_h, TRUE);
+            gle_warnif(!MoveWindow(s->_tabs, 0, 0, w, s->_tab_h, TRUE));
         return;
     }
 
@@ -138,7 +138,7 @@ static void measure_strip(SettingsWindow* s, int w, UINT dpi)
     s->_strip_dpi = (int)dpi;
 
     int tab_row_h = dpi_scale(SET_TAB_H, dpi);
-    MoveWindow(s->_tabs, 0, 0, w, tab_row_h * 3, TRUE);
+    gle_warnif(!MoveWindow(s->_tabs, 0, 0, w, tab_row_h * 3, TRUE));
 
     int used = 0;
     for (int i = 0; i < SETTINGS_TAB_COUNT; ++i) {
@@ -146,7 +146,7 @@ static void measure_strip(SettingsWindow* s, int w, UINT dpi)
         if (TabCtrl_GetItemRect(s->_tabs, i, &ir) && ir.bottom > used) used = (int)ir.bottom;
     }
     s->_tab_h = used > 0 ? used : tab_row_h;
-    MoveWindow(s->_tabs, 0, 0, w, s->_tab_h, TRUE);
+    gle_warnif(!MoveWindow(s->_tabs, 0, 0, w, s->_tab_h, TRUE));
 }
 
 /* ---------------------------------------------------------------- the rows */
@@ -304,7 +304,7 @@ static void place_control(SettingsWindow* s, HDWP* batch, HWND h,
     }
 
     ShowWindow(h, shown ? SW_SHOWNA : SW_HIDE);
-    if (shown) MoveWindow(h, x, y, w, hh, TRUE);
+    if (shown) gle_warnif(!MoveWindow(h, x, y, w, hh, TRUE));
 }
 
 /* A window of a key that is not on the page: hidden, its geometry left alone
@@ -326,6 +326,7 @@ static void place_page(SettingsWindow* s, const ConfigKey* table, UINT dpi)
     /* Every window of every key is accounted for, so a page cannot leave one
       behind; the count is the upper bound of the batch. */
     HDWP batch = BeginDeferWindowPos(config_key_count() * (4 + MAX_BINDINGS_PER_COMMAND) + 2);
+    gle_warnif(!batch);
 
     for (int i = 0; i < config_key_count(); ++i) {
         const SettingsControl* ctl = &s->_ctl[i];
@@ -365,7 +366,7 @@ static void place_page(SettingsWindow* s, const ConfigKey* table, UINT dpi)
         if (glyphs) {
             /* The band is flush with the page edge: revert, a gap, reset. */
             int gx = s->_panel_w - glyph;
-            place_control(s, &batch, ctl->revert, gx + gap, y, icon, icon, true);
+            place_control(s, &batch, ctl->revert, gx + gap / 2, y, icon, icon, true);
             place_control(s, &batch, ctl->reset,  gx + gap + icon, y, icon, icon, true);
         }
 
@@ -380,7 +381,7 @@ static void place_page(SettingsWindow* s, const ConfigKey* table, UINT dpi)
         }
     }
 
-    if (batch) EndDeferWindowPos(batch);
+    if (batch) gle_warnif(!EndDeferWindowPos(batch));
 
     perf_span_end(place, "settings placement of %d rows", s->_row_count);
 }
@@ -390,7 +391,7 @@ static void set_button_state(HWND h, bool enabled)
     if (!h) return;
     if (IsWindowEnabled(h) != (BOOL)enabled) {
         EnableWindow(h, enabled);
-        InvalidateRect(h, NULL, FALSE);   /* EnableWindow does not repaint */
+        gle_warnif(!InvalidateRect(h, NULL, FALSE));   /* EnableWindow does not repaint */
     }
 }
 
@@ -433,10 +434,10 @@ static void place_footer(SettingsWindow* s, int w, int h, UINT dpi)
     int right = w - s->_pad;
     int y     = s->_foot_h - dpi_scale(SET_FOOT_H, dpi) + dpi_scale(6, dpi);
 
-    MoveWindow(s->_foot, 0, h - s->_foot_h, w, s->_foot_h, TRUE);
-    MoveWindow(s->_cancel, right - btn_w,               y, btn_w, btn_h, TRUE);
-    MoveWindow(s->_save,   right - 2 * btn_w - gap,    y, btn_w, btn_h, TRUE);
-    MoveWindow(s->_apply,  right - 3 * btn_w - 2 * gap, y, btn_w, btn_h, TRUE);
+    gle_warnif(!MoveWindow(s->_foot, 0, h - s->_foot_h, w, s->_foot_h, TRUE));
+    gle_warnif(!MoveWindow(s->_cancel, right - btn_w,               y, btn_w, btn_h, TRUE));
+    gle_warnif(!MoveWindow(s->_save,   right - 2 * btn_w - gap,    y, btn_w, btn_h, TRUE));
+    gle_warnif(!MoveWindow(s->_apply,  right - 3 * btn_w - 2 * gap, y, btn_w, btn_h, TRUE));
 }
 
 /* ---------------------------------------------------------------- layout */
@@ -473,7 +474,7 @@ void settings_layout(SettingsWindow* s)
     s->_foot_h    = dpi_scale(SET_FOOT_H, dpi) + warn_h;
     s->_panel_top = s->_tab_h + s->_pad;
     s->_panel_h   = settings_larger(1, h - s->_panel_top - s->_foot_h - s->_pad);
-    MoveWindow(s->_panel, s->_pad, s->_panel_top, w - s->_pad, s->_panel_h, TRUE);
+    gle_warnif(!MoveWindow(s->_panel, s->_pad, s->_panel_top, w - s->_pad, s->_panel_h, TRUE));
     place_footer(s, w, h, dpi);
 
     char* filter = (s->_tab == ALL_TAB) ? settings_window_text_utf8(s->_filter) : NULL;
@@ -492,7 +493,7 @@ void settings_layout(SettingsWindow* s)
 
     HDC meas = GetDC(s->_hwnd);
     if (meas) {
-        SelectObject(meas, s->_label_font);
+        gle_warnif(SelectObject(meas, s->_label_font) == HGDI_ERROR);
         s->_label_w = measure_label_width(s, table, filter, meas, dpi);
         ReleaseDC(s->_hwnd, meas);
     }
@@ -501,7 +502,7 @@ void settings_layout(SettingsWindow* s)
                                                    s->_panel_w - s->_indent));
 
     meas = GetDC(s->_panel);
-    if (meas) SelectObject(meas, s->_label_font);
+    if (meas) gle_warnif(SelectObject(meas, s->_label_font) == HGDI_ERROR);
     size_columns(s, table, meas, dpi);
     if (meas) ReleaseDC(s->_panel, meas);
 
@@ -511,8 +512,8 @@ void settings_layout(SettingsWindow* s)
     refresh_states(s);
 
     /* The band repaints its own face, status line and warnings. */
-    InvalidateRect(s->_foot, NULL, FALSE);
-    InvalidateRect(s->_panel, NULL, FALSE);
+    gle_warnif(!InvalidateRect(s->_foot, NULL, FALSE));
+    gle_warnif(!InvalidateRect(s->_panel, NULL, FALSE));
 
     perf_span_end(all, "settings layout tab=%d rows=%d content %d px",
                   s->_tab, s->_row_count, s->_content_h);
@@ -529,7 +530,7 @@ void settings_set_scroll(SettingsWindow* s, int pos)
     s->_scroll_pos = pos;
     place_page(s, config_key_table(NULL), GetDpiForWindow(s->_hwnd));
     apply_scroll_info(s);
-    InvalidateRect(s->_panel, NULL, FALSE);
+    gle_warnif(!InvalidateRect(s->_panel, NULL, FALSE));
 }
 
 int settings_wheel_notches(WPARAM wp)

@@ -253,7 +253,7 @@ static void media_watch_notice(void* cookie, WatchAction action, const char* pat
 {
     Media* m = (Media*)cookie;
     HWND hwnd = window_handle(m->_owner_window);
-    if (hwnd) PostMessageW(hwnd, WM_CHANGE_WATCH, (WPARAM)action, (LPARAM)heap_strdup(path));
+    if (hwnd) gle_warnif(!PostMessageW(hwnd, WM_CHANGE_WATCH, (WPARAM)action, (LPARAM)heap_strdup(path)));
 }
 
 Media* media_create(Window* owner_window, const char* path)

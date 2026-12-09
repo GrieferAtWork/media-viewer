@@ -93,11 +93,11 @@ static bool bind_all(LibFFmpeg* ff)
 static void unload_all(LibFFmpeg* ff)
 {
     /* avformat and avcodec import the others, so they go first. */
-    if (ff->avformat)    FreeLibrary(ff->avformat);
-    if (ff->avcodec)     FreeLibrary(ff->avcodec);
-    if (ff->swscale)     FreeLibrary(ff->swscale);
-    if (ff->swresample)  FreeLibrary(ff->swresample);
-    if (ff->avutil)      FreeLibrary(ff->avutil);
+    if (ff->avformat)    gle_warnif(!FreeLibrary(ff->avformat));
+    if (ff->avcodec)     gle_warnif(!FreeLibrary(ff->avcodec));
+    if (ff->swscale)     gle_warnif(!FreeLibrary(ff->swscale));
+    if (ff->swresample)  gle_warnif(!FreeLibrary(ff->swresample));
+    if (ff->avutil)      gle_warnif(!FreeLibrary(ff->avutil));
     memset(ff, 0, sizeof(*ff));
 }
 

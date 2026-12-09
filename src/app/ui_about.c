@@ -106,9 +106,9 @@ static bool make_fonts(AboutWindow* a)
     const Config* c = config();
     UINT dpi = GetDpiForWindow(a->_hwnd);
 
-    if (a->_name_font)   DeleteObject(a->_name_font);
-    if (a->_stamp_font)  DeleteObject(a->_stamp_font);
-    if (a->_notice_font) DeleteObject(a->_notice_font);
+    if (a->_name_font)   gle_warnif(!DeleteObject(a->_name_font));
+    if (a->_stamp_font)  gle_warnif(!DeleteObject(a->_stamp_font));
+    if (a->_notice_font) gle_warnif(!DeleteObject(a->_notice_font));
 
     a->_name_font   = make_font(dpi, c->ui_font_size + ABOUT_NAME_EXTRA, c->ui_font_name);
     a->_stamp_font  = make_font(dpi, c->ui_font_size, c->ui_font_name);
@@ -152,8 +152,9 @@ static void about_layout(AboutWindow* a)
 
     COLORREF bg = RGB(c->display_bg[0], c->display_bg[1], c->display_bg[2]);
     if (bg != a->_bg || !a->_bg_brush) {
-        if (a->_bg_brush) DeleteObject(a->_bg_brush);
+        if (a->_bg_brush) gle_warnif(!DeleteObject(a->_bg_brush));
         a->_bg_brush = CreateSolidBrush(bg);
+        gle_warnif(!a->_bg_brush);
         a->_bg = bg;
     }
 
@@ -165,9 +166,9 @@ static void about_layout(AboutWindow* a)
     int text_w   = larger(1, w - text_x - a->_pad);
     int line_gap = dpi_scale(ABOUT_LINE_LOGICAL, dpi);
 
-    SelectObject(a->_band_dc, a->_name_font);
+    gle_warnif(SelectObject(a->_band_dc, a->_name_font) == HGDI_ERROR);
     int name_h  = wrapped_text_height(a->_band_dc, about_name, text_w);
-    SelectObject(a->_band_dc, a->_stamp_font);
+    gle_warnif(SelectObject(a->_band_dc, a->_stamp_font) == HGDI_ERROR);
     int stamp_h = wrapped_text_height(a->_band_dc, about_stamp, text_w);
 
     /* The band is as tall as the taller of icon and text plus the padding, but
@@ -177,7 +178,7 @@ static void about_layout(AboutWindow* a)
                          larger(1, h - a->_pad));
 
     if (a->_band_dib) {
-        DeleteObject(a->_band_dib);
+        gle_warnif(!DeleteObject(a->_band_dib));
         a->_band_dib  = NULL;
         a->_band_bits = NULL;
     }
@@ -197,31 +198,31 @@ static void about_layout(AboutWindow* a)
         a->_band_w = a->_band_h = 0;
         util_set_error("could not create the About window's header band (%dx%d)", w, h);
     } else {
-        SelectObject(a->_band_dc, a->_band_dib);
+        gle_warnif(SelectObject(a->_band_dc, a->_band_dib) == HGDI_ERROR);
 
         RECT band = { 0, 0, a->_band_w, a->_band_h };
-        FillRect(a->_band_dc, &band, a->_bg_brush);
+        gle_warnif(!FillRect(a->_band_dc, &band, a->_bg_brush));
 
         HICON icon_handle = app_icon_handle(a->_icon_size);
         if (icon_handle)
             DrawIconEx(a->_band_dc, a->_pad, a->_pad, icon_handle,
                        a->_icon_size, a->_icon_size, 0, NULL, DI_NORMAL);
 
-        SetTextColor(a->_band_dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
-        SetBkMode(a->_band_dc, TRANSPARENT);
+        gle_warnif(SetTextColor(a->_band_dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2])) == CLR_INVALID);
+        gle_warnif(!SetBkMode(a->_band_dc, TRANSPARENT));
 
         RECT name_rc  = { text_x, a->_pad, text_x + text_w, a->_pad + name_h };
         RECT stamp_rc = { text_x, a->_pad + name_h + line_gap, text_x + text_w, a->_band_h };
 
-        SelectObject(a->_band_dc, a->_name_font);
-        DrawTextW(a->_band_dc, about_name, -1, &name_rc, DT_LEFT | DT_WORDBREAK);
-        SelectObject(a->_band_dc, a->_stamp_font);
-        DrawTextW(a->_band_dc, about_stamp, -1, &stamp_rc, DT_LEFT | DT_WORDBREAK);
+        gle_warnif(SelectObject(a->_band_dc, a->_name_font) == HGDI_ERROR);
+        gle_warnif(!DrawTextW(a->_band_dc, about_name, -1, &name_rc, DT_LEFT | DT_WORDBREAK));
+        gle_warnif(SelectObject(a->_band_dc, a->_stamp_font) == HGDI_ERROR);
+        gle_warnif(!DrawTextW(a->_band_dc, about_stamp, -1, &stamp_rc, DT_LEFT | DT_WORDBREAK));
     }
 
     int notice_w = larger(1, w - 2 * a->_pad);
     int notice_h = larger(1, h - a->_band_h - a->_pad);
-    MoveWindow(a->_notices, a->_pad, a->_band_h, notice_w, notice_h, TRUE);
+    gle_warnif(!MoveWindow(a->_notices, a->_pad, a->_band_h, notice_w, notice_h, TRUE));
 }
 
 /* ESC and F1 close the About window, also while the notice area holds the focus. */
@@ -249,10 +250,10 @@ static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             if (!a) return 0;
             const RECT* suggested = (const RECT*)lp;
             make_fonts(a);                       /* the new DPI needs new fonts    */
-            SetWindowPos(hwnd, NULL, suggested->left, suggested->top,
-                         suggested->right - suggested->left,
-                         suggested->bottom - suggested->top,
-                         SWP_NOZORDER | SWP_NOACTIVATE);   /* -> WM_SIZE -> layout */
+            gle_warnif(!SetWindowPos(hwnd, NULL, suggested->left, suggested->top,
+                                     suggested->right - suggested->left,
+                                     suggested->bottom - suggested->top,
+                                     SWP_NOZORDER | SWP_NOACTIVATE));   /* -> WM_SIZE -> layout */
             about_layout(a);                     /* also when the size stayed put  */
             return 0;
         }
@@ -264,9 +265,10 @@ static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             if (!a) return DefWindowProcW(hwnd, msg, wp, lp);
             PAINTSTRUCT ps;
             HDC dc = BeginPaint(hwnd, &ps);
+            gle_warnif(!dc);
 
-            if (a->_bg_brush) FillRect(dc, &ps.rcPaint, a->_bg_brush);
-            if (a->_band_dib) BitBlt(dc, 0, 0, a->_band_w, a->_band_h, a->_band_dc, 0, 0, SRCCOPY);
+            if (a->_bg_brush) gle_warnif(!FillRect(dc, &ps.rcPaint, a->_bg_brush));
+            if (a->_band_dib) gle_warnif(!BitBlt(dc, 0, 0, a->_band_w, a->_band_h, a->_band_dc, 0, 0, SRCCOPY));
 
             EndPaint(hwnd, &ps);
             return 0;
@@ -277,8 +279,8 @@ static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_CTLCOLORSTATIC: {
             if (a && a->_bg_brush) {
                 const Config* c = config();
-                SetTextColor((HDC)wp, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
-                SetBkColor((HDC)wp, a->_bg);
+                gle_warnif(SetTextColor((HDC)wp, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2])) == CLR_INVALID);
+                gle_warnif(SetBkColor((HDC)wp, a->_bg) == CLR_INVALID);
                 return (LRESULT)a->_bg_brush;
             }
             break;
@@ -294,7 +296,7 @@ static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_CLOSE:
             /* Closing goes through the owner, which owns this object. */
             if (a) window_close_about(a->_owner);
-            else   DestroyWindow(hwnd);
+            else   gle_warnif(!DestroyWindow(hwnd));
             return 0;
 
         case WM_DESTROY:
@@ -318,6 +320,7 @@ AboutWindow* about_window_create(Window* owner)
     wc.cbSize        = sizeof(wc);
     wc.lpfnWndProc   = about_proc;
     wc.hCursor       = LoadCursor(NULL, IDC_ARROW);
+    gle_warnif(!wc.hCursor);
     wc.hIcon         = app_icon_handle(32);
     wc.lpszClassName = ABOUT_CLASS;
     if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
@@ -345,7 +348,7 @@ AboutWindow* about_window_create(Window* owner)
         free(a);
         return NULL;
     }
-    SetWindowLongPtrW(a->_hwnd, GWLP_USERDATA, (LONG_PTR)a);
+    gle_warnif(!SetWindowLongPtrW(a->_hwnd, GWLP_USERDATA, (LONG_PTR)a));
 
     /* A plain multiline edit control with a vertical scrollbar: wide text wraps,
        text taller than the area scrolls. */
@@ -365,9 +368,9 @@ AboutWindow* about_window_create(Window* owner)
         return NULL;
     }
 
-    SetWindowLongPtrW(a->_notices, GWLP_USERDATA, (LONG_PTR)a);
+    gle_warnif(!SetWindowLongPtrW(a->_notices, GWLP_USERDATA, (LONG_PTR)a));
     a->_notices_proc = (WNDPROC)GetWindowLongPtrW(a->_notices, GWLP_WNDPROC);
-    SetWindowLongPtrW(a->_notices, GWLP_WNDPROC, (LONG_PTR)notice_proc);
+    gle_warnif(!SetWindowLongPtrW(a->_notices, GWLP_WNDPROC, (LONG_PTR)notice_proc));
 
     if (!make_fonts(a)) {
         about_window_destroy(a);
@@ -388,14 +391,14 @@ void about_window_destroy(AboutWindow* a)
     app_assert(a != NULL);
 
     /* Destroying the window takes its child controls with it. */
-    if (a->_hwnd && IsWindow(a->_hwnd)) DestroyWindow(a->_hwnd);
+    if (a->_hwnd && IsWindow(a->_hwnd)) gle_warnif(!DestroyWindow(a->_hwnd));
 
-    if (a->_band_dc)  DeleteDC(a->_band_dc);
-    if (a->_band_dib) DeleteObject(a->_band_dib);   /* releases _band_bits with it */
-    if (a->_bg_brush) DeleteObject(a->_bg_brush);
-    if (a->_name_font)   DeleteObject(a->_name_font);
-    if (a->_stamp_font)  DeleteObject(a->_stamp_font);
-    if (a->_notice_font) DeleteObject(a->_notice_font);
+    if (a->_band_dc)  gle_warnif(!DeleteDC(a->_band_dc));
+    if (a->_band_dib) gle_warnif(!DeleteObject(a->_band_dib));   /* releases _band_bits with it */
+    if (a->_bg_brush) gle_warnif(!DeleteObject(a->_bg_brush));
+    if (a->_name_font)   gle_warnif(!DeleteObject(a->_name_font));
+    if (a->_stamp_font)  gle_warnif(!DeleteObject(a->_stamp_font));
+    if (a->_notice_font) gle_warnif(!DeleteObject(a->_notice_font));
 
     DBG_memset(a, sizeof(*a));
     free(a);
@@ -465,7 +468,7 @@ char* test_about_notice_text(const AboutWindow* a)
     app_assert(a != NULL);
     wchar_t buf[8192];
     if (!a->_notices) return heap_strdup("");
-    GetWindowTextW(a->_notices, buf, (int)countof(buf));
+    gle_warnif(!GetWindowTextW(a->_notices, buf, (int)countof(buf)));
     char* utf8 = heap_dup_w(buf);
     return utf8 ? utf8 : heap_strdup("");
 }
@@ -482,14 +485,14 @@ void test_about_set_size_logical(AboutWindow* a, int logical_w, int logical_h)
             && ch == dpi_scale(logical_h, dpi)) return;
 
         RECT frame;
-        GetWindowRect(a->_hwnd, &frame);
+        gle_warnif(!GetWindowRect(a->_hwnd, &frame));
         int border_w = (frame.right - frame.left) - cw;
         int border_h = (frame.bottom - frame.top) - ch;
 
-        SetWindowPos(a->_hwnd, NULL, frame.left, frame.top,
-                     dpi_scale(logical_w, dpi) + border_w,
-                     dpi_scale(logical_h, dpi) + border_h,
-                     SWP_NOZORDER);
+        gle_warnif(!SetWindowPos(a->_hwnd, NULL, frame.left, frame.top,
+                                 dpi_scale(logical_w, dpi) + border_w,
+                                 dpi_scale(logical_h, dpi) + border_h,
+                                 SWP_NOZORDER));
     }
 }
 #endif // !WITHOUT_TESTS

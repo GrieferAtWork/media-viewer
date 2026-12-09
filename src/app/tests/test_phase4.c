@@ -749,7 +749,7 @@ static void t4_30_two_overlays_own_their_own_buttons(Window* win)
 
     HDC dc = CreateCompatibleDC(NULL);
     HBITMAP bmp = CreateCompatibleBitmap(dc, 200, 120);
-    SelectObject(dc, bmp);
+    gle_warnif(SelectObject(dc, bmp) == HGDI_ERROR);
 
     MediaOverlay a, b;
     media_overlay_init(&a);
@@ -783,8 +783,8 @@ static void t4_30_two_overlays_own_their_own_buttons(Window* win)
            !IsWindow(retry_a) && !IsWindow(retry_b),
            "a finished overlay left a control alive");
 
-    DeleteObject(bmp);
-    DeleteDC(dc);
+    gle_warnif(!DeleteObject(bmp));
+    gle_warnif(!DeleteDC(dc));
 }
 
 const Test phase4_tests[] = {
