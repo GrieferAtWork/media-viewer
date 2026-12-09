@@ -39,7 +39,6 @@ struct Window {
     ChangeWatchManager _watch_manager;     /* [owned] one watch per directory holding a file on display */
     PosStore*         _posstore;           /* [0..1] [owned] remembered positions of this window's media */
     AboutWindow*      _about;              /* [0..1] [owned] the About window: NULL while it is closed */
-    SettingsWindow*   _settings;           /* [0..1] [owned] the settings window: NULL while it is closed */
 
     bool            _fullscreen;           /* the client area covers the whole monitor */
     bool            _leave_tracking_armed; /* a WM_MOUSELEAVE request is outstanding */
@@ -190,24 +189,21 @@ void window_toggle_about(Window* w)
     else w->_about = about_window_create(w);
 }
 
-/* The settings window: the object exists only while the window is open. */
-SettingsWindow* window_settings(Window* w) { app_assert(w != NULL); return w->_settings; }
+/* The settings window: one for the app, found by its window class. It is an
+   owned window, so the system destroys it together with its owner. */
+SettingsWindow* window_settings(Window* w) { app_assert(w != NULL); return settings_window_find(); }
 
 void window_close_settings(Window* w)
 {
     app_assert(w != NULL);
-    if (!w->_settings) return;
-
-    SettingsWindow* settings = w->_settings;
-    w->_settings = NULL;
-    settings_window_destroy(settings);
+    settings_window_close();
 }
 
 void window_toggle_settings(Window* w)
 {
     app_assert(w != NULL);
-    if (w->_settings) window_close_settings(w);
-    else w->_settings = settings_window_create(w);
+    if (settings_window_find()) settings_window_close();
+    else settings_window_open(window_handle(w));
 }
 
 void window_menu_show(Window* w, int x, int y) { ui_menu_show(window_menu(w), x, y); }
@@ -504,6 +500,11 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             }
             return 0;
 
+        case WM_SETTINGS_CHANGED:
+            /* The settings dialog committed a change to the config. */
+            ui_invalidate(window_render(w));
+            return 0;
+
         case WM_CHANGE_WATCH:
             /* The watch thread saw the file on screen change. */
             react_to_change(w, (WatchAction)wp, (const char*)lp);   /* lp is the path the watch named */
@@ -683,7 +684,6 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                posts the quit that ends the message loop in main.c. The object
                itself is released by its owner with window_destroy(). */
             window_close_about(w);
-            window_close_settings(w);
             DestroyWindow(hwnd);
             w->_hwnd = NULL;
             return 0;
@@ -830,7 +830,6 @@ void window_destroy(Window* w)
                                                    releases their watch registrations */
     watch_manager_fini(window_change_manager(w));  /* no file is watched any more */
     window_close_about(w);                         /* the About window goes with its owner */
-    window_close_settings(w);                      /* so does the settings window          */
     vieworder_fini(window_view_order(w));          /* the walk stops with the window */
     posstore_destroy(w->_posstore);                /* remembered positions go with it */
     w->_posstore = NULL;

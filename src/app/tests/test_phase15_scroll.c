@@ -402,6 +402,7 @@ static void t15_39_scrolled_controls_stay_inside_the_panel(Window* win)
     resize_settings(s, 780, 620);
 
     HWND h = settings_window_handle(s);
+    UINT dpi = GetDpiForWindow(h);
     int px, py, pw, ph;
     expect(test_settings_panel_rect(s, &px, &py, &pw, &ph), "the page has no rectangle");
 
@@ -415,7 +416,7 @@ static void t15_39_scrolled_controls_stay_inside_the_panel(Window* win)
         for (int r = 0; r < s->_row_count; ++r) {
             const SettingsRow* row = &s->_rows[r];
             if (row->type != ROW_CONTROL) continue;
-            HWND ctrl = s->_control[row->key];
+            HWND ctrl = s->_ctl[row->key].value;
             if (!ctrl) continue;
 
             RECT rc;
@@ -424,11 +425,13 @@ static void t15_39_scrolled_controls_stay_inside_the_panel(Window* win)
             /* A combo box sizes its own window; every other control keeps the
                height the layout asked for. */
             const ConfigKey* key = &config_key_table(NULL)[row->key];
-            if (key->kind != CFG_ENUM && key->kind != CFG_BINDING)
-                expect(rc.bottom - rc.top == row->ph,
-                      "the control of row %d is %d px tall, the layout asked for %d px",
-                      r, rc.bottom - rc.top, row->ph);
-
+            if (key->kind != CFG_ENUM) {
+                int want = (key->kind == CFG_LAYOUT) ? dpi_scale(SET_TALL_H, dpi)
+                                                    : dpi_scale(SET_EDIT_H, dpi);
+                expect(rc.bottom - rc.top == want,
+                       "the control of row %d is %d px tall, the layout asked for %d px",
+                       r, rc.bottom - rc.top, want);
+            }
             POINT tl = { rc.left, rc.top };
             if (!ScreenToClient(h, &tl)) continue;
             if (tl.y >= py + ph || tl.y + (rc.bottom - rc.top) <= py) {

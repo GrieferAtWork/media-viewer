@@ -13,6 +13,31 @@
    -------------------------------------------------------------------------- */
 
 #ifndef WITHOUT_TESTS
+
+static int test_key_index(const SettingsWindow* s, const char* key)
+{
+    (void)s;
+    const ConfigKey* found = config_find_key(key);
+    if (!found) return -1;
+    return (int)(found - config_key_table(NULL));
+}
+
+/* A window's rectangle in the settings window's client coordinates. */
+static bool window_rect_in_owner(HWND h, const SettingsWindow* s,
+                                 int* x, int* y, int* w, int* hh)
+{
+    if (!h || !x || !y || !w || !hh) return false;
+    RECT r;
+    if (!GetWindowRect(h, &r)) return false;
+    POINT tl = { r.left, r.top };
+    if (!ScreenToClient(s->_hwnd, &tl)) return false;
+    *x = (int)tl.x;
+    *y = (int)tl.y;
+    *w = (int)(r.right - r.left);
+    *hh = (int)(r.bottom - r.top);
+    return true;
+}
+
 int test_settings_tab_count(const SettingsWindow* s)
 {
     app_assert(s != NULL);
@@ -73,24 +98,19 @@ const char* test_settings_control_name(const SettingsWindow* s, int index)
 HWND test_settings_control(const SettingsWindow* s, const char* key)
 {
     app_assert(s != NULL);
-    const ConfigKey* found = config_find_key(key);
-    if (!found) return NULL;
-    const ConfigKey* table = config_key_table(NULL);
-    for (int i = 0; i < config_key_count(); ++i)
-        if (found == &table[i])
-            /* Controls of keys the active page does not list are hidden. */
-            return ((GetWindowLongPtrW(s->_control[i], GWL_STYLE) & WS_VISIBLE) != 0)
-                   ? s->_control[i] : NULL;
-    return NULL;
+    int ki = test_key_index(s, key);
+    if (ki < 0) return NULL;
+    return settings_key_on_page(s, ki) ? s->_ctl[ki].value : NULL;
 }
 
 bool test_settings_set_text(SettingsWindow* s, const char* key, const char* text)
 {
     app_assert(s != NULL);
-    const ConfigKey* found = config_find_key(key);
-    if (!found) return false;
+    int ki = test_key_index(s, key);
+    if (ki < 0) return false;
+    const ConfigKey* found = &config_key_table(NULL)[ki];
     if (!settings_accept(s, found, text)) return false;
-    settings_refresh_control(s, (int)(found - config_key_table(NULL)));
+    settings_refresh_control(s, ki);
     settings_layout(s);
     return true;
 }
@@ -147,51 +167,40 @@ HWND test_settings_button(const SettingsWindow* s, const char* which)
     return NULL;
 }
 
-static int test_key_index(const SettingsWindow* s, const char* key)
-{
-    const ConfigKey* found = config_find_key(key);
-    if (!found) return -1;
-    return (int)(found - config_key_table(NULL));
-}
-
 HWND test_settings_revert(const SettingsWindow* s, const char* key)
 {
     app_assert(s != NULL);
     int ki = test_key_index(s, key);
-    return ki >= 0 ? s->_revert[ki] : NULL;
+    return ki >= 0 ? s->_ctl[ki].revert : NULL;
 }
 
 HWND test_settings_reset(const SettingsWindow* s, const char* key)
 {
     app_assert(s != NULL);
     int ki = test_key_index(s, key);
-    return ki >= 0 ? s->_reset[ki] : NULL;
+    return ki >= 0 ? s->_ctl[ki].reset : NULL;
 }
 
 int test_settings_chip_count(const SettingsWindow* s, const char* key)
 {
     app_assert(s != NULL);
     int ki = test_key_index(s, key);
-    if (ki < 0) return 0;
-    int n = 0;
-    for (int i = 0; i < MAX_BINDINGS_PER_COMMAND; ++i)
-        if (s->_chip[ki * MAX_BINDINGS_PER_COMMAND + i]) ++n;
-    return n;
+    return ki >= 0 ? s->_ctl[ki].chip_count : 0;
 }
 
 HWND test_settings_chip(const SettingsWindow* s, const char* key, int index)
 {
     app_assert(s != NULL);
     int ki = test_key_index(s, key);
-    if (ki < 0 || index < 0 || index >= MAX_BINDINGS_PER_COMMAND) return NULL;
-    return s->_chip[ki * MAX_BINDINGS_PER_COMMAND + index];
+    if (ki < 0 || index < 0 || index >= s->_ctl[ki].chip_count) return NULL;
+    return s->_ctl[ki].chip[index];
 }
 
 HWND test_settings_swatch_button(const SettingsWindow* s, const char* key)
 {
     app_assert(s != NULL);
     int ki = test_key_index(s, key);
-    return ki >= 0 ? s->_swatch[ki] : NULL;
+    return ki >= 0 ? s->_ctl[ki].swatch : NULL;
 }
 
 HWND test_settings_filter(const SettingsWindow* s)
@@ -235,8 +244,8 @@ bool test_settings_scrollbar_rect(const SettingsWindow* s, int* x, int* y, int* 
 
     int bx, by, bw, bh;
     if (!settings_panel_bar_rect(s, &bx, &by, &bw, &bh)) return false;
-    *x = s->_panel_x + bx;
-    *y = s->_panel_y + by;
+    *x = s->_pad + bx;
+    *y = s->_panel_top + by;
     *w = bw;
     *h = bh;
     return true;
@@ -258,7 +267,7 @@ int test_settings_strip_height(const SettingsWindow* s)
 }
 
 /* Rows the strip wrapped the tabs into: the tab items sit on that many distinct
-    rows. */
+   rows. */
 int test_settings_strip_rows(const SettingsWindow* s)
 {
     app_assert(s != NULL);
@@ -274,31 +283,19 @@ int test_settings_strip_rows(const SettingsWindow* s)
     return rows;
 }
 
-bool test_settings_row_rect(const SettingsWindow* s, const char* key, int* x, int* y, int* w, int* h)
+/* The rectangle a key's control occupies, in the settings window's client
+   coordinates. */
+bool test_settings_row_rect(const SettingsWindow* s, const char* key,
+                            int* x, int* y, int* w, int* h)
 {
     app_assert(s != NULL);
-    const ConfigKey* found = config_find_key(key);
-    if (!found || !x || !y || !w || !h) return false;
-
-    const ConfigKey* table = config_key_table(NULL);
-    int ki = -1;
-    for (int i = 0; i < config_key_count(); ++i)
-        if (found == &table[i]) { ki = i; break; }
+    int ki = test_key_index(s, key);
     if (ki < 0) return false;
-
-    for (int r = 0; r < s->_row_count; ++r) {
-        if (s->_rows[r].type == ROW_CONTROL && s->_rows[r].key == ki) {
-            *x = s->_rows[r].cx;
-            *y = s->_rows[r].cy;
-            *w = s->_rows[r].cw;
-            *h = s->_rows[r].ch;
-            return true;
-        }
-    }
-    return false;
+    return window_rect_in_owner(s->_ctl[ki].value, s, x, y, w, h);
 }
 
-bool test_settings_tab_rect(const SettingsWindow* s, int index, int* x, int* y, int* w, int* h)
+bool test_settings_tab_rect(const SettingsWindow* s, int index,
+                            int* x, int* y, int* w, int* h)
 {
     app_assert(s != NULL);
     if (!x || !y || !w || !h || index < 0 || index >= SETTINGS_TAB_COUNT) return false;
@@ -312,21 +309,11 @@ bool test_settings_tab_rect(const SettingsWindow* s, int index, int* x, int* y, 
     POINT tl = { box.left, box.top };
     if (!ScreenToClient(s->_hwnd, &tl)) return false;
 
-    *x = tl.x + (int)rc.left;
-    *y = tl.y + (int)rc.top;
+    *x = (int)(tl.x + rc.left);
+    *y = (int)(tl.y + rc.top);
     *w = (int)(rc.right - rc.left);
     *h = (int)(rc.bottom - rc.top);
     return true;
-}
-
-static int key_index_of(const char* key)
-{
-    const ConfigKey* found = config_find_key(key);
-    if (!found) return -1;
-    const ConfigKey* table = config_key_table(NULL);
-    for (int i = 0; i < config_key_count(); ++i)
-        if (found == &table[i]) return i;
-    return -1;
 }
 
 int test_settings_heading_count(const SettingsWindow* s)
@@ -350,7 +337,7 @@ bool test_settings_heading_rect(const SettingsWindow* s, int index,
         if (row->type != ROW_SECTION) continue;
         if (seen++ != index) continue;
         *x = s->_pad;
-        *y = row->cy;
+        *y = s->_panel_top + row->y - s->_scroll_pos;
         *h = row->h;
         return true;
     }
@@ -361,15 +348,15 @@ bool test_settings_label_rect(const SettingsWindow* s, const char* key,
                               int* x, int* y, int* w, int* h)
 {
     app_assert(s != NULL);
-    int ki = key_index_of(key);
+    int ki = test_key_index(s, key);
     if (ki < 0 || !x || !y || !w || !h) return false;
 
     for (int r = 0; r < s->_row_count; ++r) {
         const SettingsRow* row = &s->_rows[r];
         if (row->type != ROW_CONTROL || row->key != ki) continue;
         *x = s->_pad + s->_indent;
-        *y = row->cy;
-        *w = row->cx - (s->_pad + s->_indent);
+        *y = s->_panel_top + row->y - s->_scroll_pos;
+        *w = row->x - s->_indent;
         *h = row->h;
         return true;
     }
@@ -380,16 +367,9 @@ bool test_settings_swatch_rect(const SettingsWindow* s, const char* key,
                                int* x, int* y, int* w, int* h)
 {
     app_assert(s != NULL);
-    int ki = key_index_of(key);
-    if (ki < 0 || !x || !y || !w || !h) return false;
-
-    for (int r = 0; r < s->_row_count; ++r) {
-        const SettingsRow* row = &s->_rows[r];
-        if (row->type != ROW_CONTROL || row->key != ki) continue;
-        *x = row->sx; *y = row->sy; *w = row->sw; *h = row->sh;
-        return true;
-    }
-    return false;
+    int ki = test_key_index(s, key);
+    if (ki < 0) return false;
+    return window_rect_in_owner(s->_ctl[ki].swatch, s, x, y, w, h);
 }
 
 bool test_settings_status_rect(const SettingsWindow* s, int* x, int* y, int* w, int* h)
@@ -440,4 +420,5 @@ bool test_settings_swatch(const SettingsWindow* s, const char* key, int* r, int*
     free(text);
     return ok;
 }
+
 #endif // !WITHOUT_TESTS

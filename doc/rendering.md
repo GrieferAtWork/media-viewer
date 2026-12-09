@@ -419,23 +419,29 @@ notice control, so the key closes it even when the text area holds the focus.
 
 ## The settings window
 
-`window_toggle_settings()` (`ui_settings.c`) opens it: `CMD_SETTINGS` (Ctrl+P) and the
-menu entry "Settings..." run it, `CMD_SETTINGS_CLOSE` and ESC close it. `window.c` keeps
-a `SettingsWindow*` per window, `NULL` while closed; the owner's `WM_CLOSE` and
-`window_destroy()` close it too, so it never outlives its owner.
+`window_toggle_settings()` (`window.c`) opens it: `CMD_SETTINGS` (Ctrl+P) and the
+menu entry "Settings..." run it, `CMD_SETTINGS_CLOSE` and ESC close it. There is one
+settings window for the app: `settings_window_open(owner)` looks for a window of class
+`SETTINGS_CLASS` with `FindWindowW` and creates one owned by `owner` when there is none;
+`settings_window_close()` destroys it when it exists. Being an owned window, the system
+destroys it together with its owner.
 
 It is a top-level owned window of its own class, driven by the same message loop as the
 main window (`WM_DESTROY` posts no quit), and laid out in logical (96 dpi) pixels scaled
 by `dpi_scale`: a tab strip, a page window and a footer with the status line, the
 Apply/Save/Cancel buttons and, above them, up to `SET_MAX_WARN` warning lines that grow
-the band upward. The strip is a `WC_TABCONTROL`
+the band upward. `WM_CREATE` allocates the `SettingsWindow` object, keeps it in the
+window's `GWLP_USERDATA` and creates every window of the dialog once: the strip, the page,
+the footer buttons and one control per config key; `WM_DESTROY` frees the object. Layout
+never creates or destroys a control; it measures the bands and moves the existing windows.
+Apply posts `WM_SETTINGS_CHANGED` to the owner window, which repaints. The strip is a `WC_TABCONTROL`
 (`SysTabControl32`) common control with `TCS_MULTILINE`, initialized with
 `InitCommonControlsEx` (`ICC_TAB_CLASSES`); `TCN_SELCHANGE` picks the page, the control's
 item rectangles give the strip height. The page is a child window of class
 `SETTINGS_PANEL_CLASS` (`MediaViewerSettingsPanel`, `ui_settings_panel.c`) with
-`WS_CLIPCHILDREN | WS_VSCROLL`: every row control is its child, the labels, swatches and
-the filter caption are painted by it, and its scroll bar is the window's own.
-`ui_settings_layout.c` builds the page and its controls, `ui_settings_paint.c` draws the
+`WS_CLIPCHILDREN | WS_VSCROLL`: every row control is its child, the labels and swatches
+are painted by it, and its scroll bar is the window's own.
+`ui_settings_page.c` measures and places the page rows, `ui_settings_paint.c` draws the
 bands, the status text and the owner-drawn faces. `WM_ERASEBKGND` is answered
 with 1 and `WM_PAINT` fills the client area.
 
@@ -452,7 +458,7 @@ one owner-drawn chip per trigger of a binding key —
 clicking a chip removes that trigger. A control spans the row from its label to the edge of
 the control column; a swatch or the chips of a binding share that column and take their space
 off the control, so the last of them ends at the edge. On "All settings" the column stops
-short of the revert and reset icons. Every control carries `WS_TABSTOP` and no edit
+short of the revert and reset icons. Every value control carries `WS_TABSTOP` and no edit
 filters or drops a typed character. Booleans use a plain `BS_AUTOCHECKBOX`; the system
 draws its face, and the page answers `WM_CTLCOLORBTN` with the page brush and the text
 colour `text-color`, so the box sits on the page colour instead of the system gray.
@@ -461,20 +467,20 @@ A colour key has an owner-drawn preview button beside its edit; clicking it call
 and stages the returned colour. Clicking a font button calls `dialog_pick_font()`
 (`ChooseFontW` from the same dll) and stages the face it returns.
 A dropdown is created `item * (options + 2)` tall - one row per option plus one for
-the selection field (`WM_MEASUREITEM` gives the item size, its width
-the widest option - measured once per key and kept until the fonts change), so the dropped list
-holds every enum value without a scroll bar. A control is hidden when the tab or the filter changes and shown again
-when its page comes back; only the chips are rebuilt. A page change resets the scroll offset to
-0, so a new page starts at its top. Every listed key always has a control, placed at its own row
+the selection field - so the dropped list holds every enum value without a scroll bar.
+Every control of every key is created once, in `WM_CREATE`, and kept for the lifetime of
+the dialog; `page_visibility()` is the only place that decides which of them are shown,
+by tab and filter, and a page change resets the scroll offset to 0, so a new page starts
+at its top. Every listed key always has a row, placed at its own row
 position and clipped by the page window when that row is scrolled out of it. A control is moved
-only when its position or width changed, and only the rows touching the page window's client
-area - now, or at the previous offset - are placed at all; moves of a whole page go through
+only when its position or width changed, and moves of a whole page go through
 `BeginDeferWindowPos`/`DeferWindowPos`/`EndDeferWindowPos` so they land in one
-screen-refreshing cycle. A value is written to a control only when its current state differs
+screen-refreshing cycle; a deferral that fails ends the batch and the rest move one by one.
+A value is written to a control only when its current state differs
 from the staged one.
 The page window's scroll bar is the standard one: it exists only when the content is taller
 than the page, its width is read with `GetScrollBarInfo(..., OBJID_VSCROLL, ...)` and reserved
-from the content column (falling back to `SET_SCROLL_W` logical pixels);
+from the content column (zero when the system draws no bar);
 `SetScrollInfo(..., SB_VERT, ...)` gives it the content height as its range
 (`nMax = content - 1`), the page height as its page and the scroll offset as its position, so
 the thumb is as tall as the visible page. The page window handles `WM_VSCROLL`
@@ -485,10 +491,9 @@ same way.
 
 The layout runs only when something changed: tab, filter, size, dpi, trigger removal, Apply,
 Save or Cancel set a dirty flag, and `settings_layout()` returns immediately while it is clear.
-When the tab, the filter, the client size and the label column are as they were at the last
-layout, it stops after refreshing the enabled states of the footer buttons and the revert/reset
-glyphs. Scrolling does not run it: `settings_shift_page()` re-derives the row positions from the
-offset and places them. Only the bands whose geometry changed - the strip, the
+The tab strip is re-measured only when its width or dpi changed; otherwise it is moved back to
+the band it already has. Scrolling does not run it: `settings_set_scroll()` re-derives the row
+positions from the offset and places them. Only the bands whose geometry changed - the strip, the
 status band, the page - are invalidated, and the page window paints only its update
 region.
 

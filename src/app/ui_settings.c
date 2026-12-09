@@ -1,23 +1,22 @@
 #include "ui_settings_priv.h"
 
-#include "render.h"
 #include "icons.h"
 #include "dialogs.h"
 #include "stubs.h"
 #include "util.h"
-#include "window.h"
 
 /* --------------------------------------------------------------------------
-   ui_settings.c - the settings window object.
+   ui_settings.c - the settings window object: its creation, its messages and
+   the staged copy of the config it edits.
 
-   The dialog is built from the config key table: the tabs group the keys, and
-   "All settings" lists every key the app knows about, including keys with no
-   tab of their own. Adding a setting needs no change here.
+   Every control of every config key is created in WM_CREATE and lives until
+   the window is destroyed. A layout pass measures the bands and places the
+   controls of the page that is in view; it creates nothing.
 
-   Edits go into a staged copy of the config. Apply commits the stage to the
-   live model and repaints the main window; Save commits and writes the .ini;
-   Cancel throws the stage away. A rejected value is not stored: it shows up as
-   a warning line under the tab strip. Layout rules: doc/rendering.md.
+   The dialog edits a staged copy of the config. Apply commits it to the live
+   model, Save commits and writes the .ini, Cancel throws the stage away. A
+   rejected value is not stored: it shows up as a warning line in the status
+   band. Layout rules: doc/rendering.md.
    -------------------------------------------------------------------------- */
 
 const SettingsTab g_tabs[SETTINGS_TAB_COUNT] = {
@@ -36,24 +35,6 @@ const SettingsTab g_tabs[SETTINGS_TAB_COUNT] = {
 };
 
 /* ---------------------------------------------------------------- helpers */
-
-/* The tab strip is a SysTabControl32 common control: comctl32 has to register
-   its window class before the control can be created. */
-static bool settings_init_tabs(void)
-{
-    static bool ready = false;
-    if (ready) return true;
-
-    INITCOMMONCONTROLSEX icc;
-    icc.dwSize = sizeof(icc);
-    icc.dwICC  = ICC_TAB_CLASSES;
-    if (!InitCommonControlsEx(&icc)) {
-        util_set_error("could not initialize the tab control");
-        return false;
-    }
-    ready = true;
-    return true;
-}
 
 int settings_smaller(int a, int b) { return a < b ? a : b; }
 int settings_larger(int a, int b)  { return a > b ? a : b; }
@@ -77,7 +58,7 @@ bool settings_contains_ci(const char* haystack, const char* needle)
     return false;
 }
 
-static char* window_text_utf8(HWND h)
+char* settings_window_text_utf8(HWND h)
 {
     int len = GetWindowTextLengthW(h);
     wchar_t* wide = (wchar_t*)heap_alloc_zero(sizeof(wchar_t) * (size_t)(len + 1));
@@ -92,12 +73,27 @@ void settings_set_control_text(SettingsWindow* s, HWND h, const char* utf8)
 {
     wchar_t* wide = wide_from_utf8(utf8 ? utf8 : "");
     if (!wide) return;
-
-    /* The control answers with EN_CHANGE while its text is being written. */
-    s->_echo = true;
     SetWindowTextW(h, wide);
-    s->_echo = false;
     free(wide);
+    (void)s;
+}
+
+/* The tab strip is a SysTabControl32 common control: comctl32 has to register
+   its window class before the control can be created. */
+static bool init_tab_classes(void)
+{
+    static bool ready = false;
+    if (ready) return true;
+
+    INITCOMMONCONTROLSEX icc;
+    icc.dwSize = sizeof(icc);
+    icc.dwICC  = ICC_TAB_CLASSES;
+    if (!InitCommonControlsEx(&icc)) {
+        util_set_error("could not initialize the tab control");
+        return false;
+    }
+    ready = true;
+    return true;
 }
 
 /* ---------------------------------------------------------------- fonts and brushes */
@@ -122,11 +118,6 @@ void settings_make_fonts(SettingsWindow* s)
     const Config* c = config();
     UINT dpi = GetDpiForWindow(s->_hwnd);
 
-    /* A new font changes every measured label width. */
-    s->_label_extent = 0;
-    if (s->_list_w)
-        for (int i = 0; i < config_key_count(); ++i) s->_list_w[i] = 0;
-
     if (s->_head_font)   DeleteObject(s->_head_font);
     if (s->_label_font)  DeleteObject(s->_label_font);
     if (s->_small_font)  DeleteObject(s->_small_font);
@@ -140,19 +131,23 @@ void settings_make_fonts(SettingsWindow* s)
     s->_small_font  = make_font(dpi, c->ui_font_size - 2, c->ui_font_name, false, false);
     s->_mono_font   = make_font(dpi, mono,               c->font_name,    false, false);
     s->_italic_font = make_font(dpi, c->ui_font_size,    c->ui_font_name, true,  false);
-    s->_strip_w     = 0;   /* the tab labels re-measure with the new font */
 
-    /* The old handles are gone: every control has to be given the new one. */
-    if (s->_tabs) SendMessageW(s->_tabs, WM_SETFONT, (WPARAM)s->_label_font, TRUE);
+    /* Every measured width belongs to the font that is gone. */
+    s->_label_w = 0;
+    s->_strip_w = 0;
+
+    SendMessageW(s->_tabs, WM_SETFONT, (WPARAM)s->_label_font, TRUE);
+    SendMessageW(s->_filter, WM_SETFONT, (WPARAM)s->_mono_font, TRUE);
     for (int i = 0; i < config_key_count(); ++i) {
-        HWND h = s->_control[i];
-        if (!h) continue;
+        SettingsControl* ctl = &s->_ctl[i];
         HFONT font = (config_key_table(NULL)[i].kind == CFG_ENUM) ? s->_label_font
                                                                   : s->_mono_font;
-        SendMessageW(h, WM_SETFONT, (WPARAM)font, TRUE);
+        if (ctl->value)  SendMessageW(ctl->value,  WM_SETFONT, (WPARAM)font, TRUE);
+        if (ctl->revert) SendMessageW(ctl->revert, WM_SETFONT, (WPARAM)s->_label_font, TRUE);
+        if (ctl->reset)  SendMessageW(ctl->reset,  WM_SETFONT, (WPARAM)s->_label_font, TRUE);
+        for (int k = 0; k < MAX_BINDINGS_PER_COMMAND; ++k)
+            if (ctl->chip[k]) SendMessageW(ctl->chip[k], WM_SETFONT, (WPARAM)s->_label_font, TRUE);
     }
-    for (int i = 0; i < config_key_count() * MAX_BINDINGS_PER_COMMAND; ++i)
-        if (s->_chip[i]) SendMessageW(s->_chip[i], WM_SETFONT, (WPARAM)s->_label_font, TRUE);
 }
 
 void settings_make_brushes(SettingsWindow* s)
@@ -170,68 +165,52 @@ void settings_make_brushes(SettingsWindow* s)
 
 /* ---------------------------------------------------------------- staging */
 
-void settings_update_changed(SettingsWindow* s)
-{
-    int count = config_key_count();
-    const ConfigKey* table = config_key_table(NULL);
-    s->_pending = 0;
-
-    for (int i = 0; i < count; ++i) {
-        char* now    = config_value_text(&s->_stage,  &table[i]);
-        char* before = config_value_text(&s->_opened, &table[i]);
-        s->_changed[i] = now && before && strcmp(now, before) != 0;
-        s->_default_diff[i] = now && table[i].def && strcmp(now, table[i].def) != 0;
-        free(now);
-        free(before);
-        if (s->_changed[i]) ++s->_pending;
-    }
-}
-
-/* One key's staged value moved: only it needs comparing against the opened
-   snapshot, so an edit does not walk the whole table. */
-static void settings_mark_changed(SettingsWindow* s, const ConfigKey* key)
+/* One key's staged value moved: compare it with the opened snapshot. */
+static void settings_mark_changed(SettingsWindow* s, int key_index)
 {
     const ConfigKey* table = config_key_table(NULL);
-    int index = (int)(key - table);
-    app_assert(index >= 0 && index < config_key_count());
+    const ConfigKey* key = &table[key_index];
+    SettingsControl* ctl = &s->_ctl[key_index];
 
     char* now    = config_value_text(&s->_stage,  key);
     char* before = config_value_text(&s->_opened, key);
+
     bool changed = now && before && strcmp(now, before) != 0;
     bool off_default = now && key->def && strcmp(now, key->def) != 0;
     free(now);
     free(before);
 
-    s->_default_diff[index] = off_default;
-    if (changed != s->_changed[index]) {
-        s->_changed[index] = changed;
-        s->_pending += changed ? 1 : -1;
-    }
+    if (changed != ctl->changed) s->_pending += changed ? 1 : -1;
+    ctl->changed = changed;
+    ctl->off_default = off_default;
 }
 
-/* Store `text` for `key` in the stage; false when the value was rejected. */
+static void settings_update_changed(SettingsWindow* s)
+{
+    for (int i = 0; i < config_key_count(); ++i) s->_ctl[i].changed = false;
+    s->_pending = 0;
+    for (int i = 0; i < config_key_count(); ++i) settings_mark_changed(s, i);
+}
+
+/* Store `text` for `key` in the stage; false when the value was rejected. A
+   text that is already staged is no attempt at all: nothing changes. */
 bool settings_accept(SettingsWindow* s, const ConfigKey* key, const char* text)
 {
     app_assert(s != NULL);
     app_assert(key != NULL);
 
-    /* A real attempt replaces the warnings recorded about its key. */
-    int warn_before = config_warnings_count(&s->_warnings);
-    if (!s->_echo) config_warnings_drop(&s->_warnings, key->name);
+    char* current = config_value_text(&s->_stage, key);
+    if (current && text && strcmp(current, text) == 0) { free(current); return true; }
+    free(current);
 
-    char* before = config_value_text(&s->_stage, key);
+    config_warnings_drop(&s->_warnings, key->name);
     bool ok = config_stage_set(&s->_stage, key->name, text ? text : "", &s->_warnings);
-    char* after = config_value_text(&s->_stage, key);
 
-    /* A value that stayed the same leaves the page as it is. */
-    if (warn_before != config_warnings_count(&s->_warnings) ||
-        !before || !after || strcmp(before, after) != 0)
-        s->_dirty = true;
+    int index = (int)(key - config_key_table(NULL));
+    app_assert(index >= 0 && index < config_key_count());
+    settings_mark_changed(s, index);
 
-    free(before);
-    free(after);
-
-    settings_mark_changed(s, key);
+    s->_dirty = true;
     return ok;
 }
 
@@ -239,7 +218,7 @@ bool settings_accept(SettingsWindow* s, const ConfigKey* key, const char* text)
 void settings_refresh_control(SettingsWindow* s, int key_index)
 {
     const ConfigKey* key = &config_key_table(NULL)[key_index];
-    HWND h = s->_control[key_index];
+    HWND h = s->_ctl[key_index].value;
     if (!h) return;
 
     char* text = config_value_text(&s->_stage, key);
@@ -254,14 +233,17 @@ void settings_refresh_control(SettingsWindow* s, int key_index)
             if (_stricmp(key->enums[i], text) == 0) { sel = i; break; }
         if ((int)SendMessageW(h, CB_GETCURSEL, 0, 0) != sel) SendMessageW(h, CB_SETCURSEL, sel, 0);
     } else {
-        char* shown = window_text_utf8(h);
+        char* shown = settings_window_text_utf8(h);
         if (!shown || strcmp(shown, text) != 0) settings_set_control_text(s, h, text);
         free(shown);
     }
     free(text);
 }
 
-/* ---------------------------------------------------------------- commands */
+void settings_sync_values(SettingsWindow* s)
+{
+    for (int i = 0; i < config_key_count(); ++i) settings_refresh_control(s, i);
+}
 
 /* Keys the window itself records: the dialog does not change them, so they
    carry the geometry of the main window at the time of Apply. */
@@ -271,11 +253,10 @@ static void settings_sync_geometry(SettingsWindow* s)
 
     const ConfigKey* table = config_key_table(NULL);
     const Config* live = config();
-    int count = config_key_count();
 
-    for (int i = 0; i < count; ++i) {
+    for (int i = 0; i < config_key_count(); ++i) {
         const ConfigKey* key = &table[i];
-        if (!config_is_placement_key(key) || s->_changed[i]) continue;
+        if (!config_is_placement_key(key) || s->_ctl[i].changed) continue;
 
         char* text = config_value_text(live, key);
         if (text) {
@@ -294,31 +275,29 @@ static void settings_apply(SettingsWindow* s, bool write)
     if (write) config_save();
 
     config_snapshot_free(&s->_opened);
-    if (!config_snapshot(&s->_opened)) return;
-
+    config_snapshot(&s->_opened);
     config_warnings_clear(&s->_warnings);
     settings_update_changed(s);
 
     settings_make_fonts(s);
     settings_make_brushes(s);
+
     s->_dirty = true;
     settings_layout(s);
     InvalidateRect(s->_hwnd, NULL, TRUE);
     InvalidateRect(s->_panel, NULL, TRUE);
 
-    if (changed) ui_invalidate(window_render(s->_owner));
+    if (changed) PostMessageW(GetParent(s->_hwnd), WM_SETTINGS_CHANGED, 0, 0);
 }
 
 static void settings_cancel(SettingsWindow* s)
 {
     config_snapshot_free(&s->_stage);
-    if (!config_snapshot(&s->_stage)) return;
-
+    config_snapshot(&s->_stage);
     config_warnings_clear(&s->_warnings);
     settings_update_changed(s);
+    settings_sync_values(s);
 
-    int count = config_key_count();
-    for (int i = 0; i < count; ++i) settings_refresh_control(s, i);
     s->_dirty = true;
     settings_layout(s);
 }
@@ -326,25 +305,23 @@ static void settings_cancel(SettingsWindow* s)
 static void settings_remove_trigger(SettingsWindow* s, int key_index, int trig_index)
 {
     const ConfigKey* key = &config_key_table(NULL)[key_index];
+    SettingsControl* ctl = &s->_ctl[key_index];
     Binding list[MAX_BINDINGS_PER_COMMAND];
     int count = 0;
 
-    for (int i = 0; i < s->_stage.binding_count[key->slot]; ++i) {
-        if (i == trig_index) continue;
-        list[count++] = s->_stage.bindings[key->slot][i];
-    }
+    for (int i = 0; i < s->_stage.binding_count[key->slot]; ++i)
+        if (i != trig_index) list[count++] = s->_stage.bindings[key->slot][i];
 
     char* text = binding_list_text(list, count);
     if (!text) return;
 
-    if (settings_accept(s, key, text)) {
-        settings_refresh_control(s, key_index);
-        SettingsRow* row = settings_find_row(s, key_index);
-        if (row) settings_build_chips(s, key_index, row);
-    }
+    if (settings_accept(s, key, text)) settings_refresh_control(s, key_index);
     free(text);
-    s->_dirty = true;
+    settings_layout(s);
+    (void)ctl;
 }
+
+/* ---------------------------------------------------------------- commands */
 
 LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
 {
@@ -354,20 +331,12 @@ LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
     const ConfigKey* table = config_key_table(NULL);
 
     if (id == SET_ID_FILTER) {
-        if (note == EN_CHANGE) {
-            char* text = window_text_utf8(src);
-            if (text) {
-                free(s->_filter_text);
-                s->_filter_text = text;
-                s->_dirty = true;
-                settings_layout(s);
-            }
-        }
+        if (note == EN_CHANGE) { s->_dirty = true; settings_layout(s); }
         return 0;
     }
 
     if (id == SET_ID_APPLY)  { settings_apply(s, false); return 0; }
-    if (id == SET_ID_SAVE)   { settings_apply(s, true);  window_close_settings(s->_owner); return 0; }
+    if (id == SET_ID_SAVE)   { settings_apply(s, true);  DestroyWindow(s->_hwnd); return 0; }
     if (id == SET_ID_CANCEL) { settings_cancel(s);       return 0; }
 
     if (id >= SET_ID_SWATCH && id < SET_ID_SWATCH + config_key_count()) {
@@ -390,7 +359,7 @@ LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
         return 0;
     }
 
-    if (id >= SET_ID_CHIP) {
+    if (id >= SET_ID_CHIP && id < SET_ID_CHIP + config_key_count() * MAX_BINDINGS_PER_COMMAND) {
         int base = id - SET_ID_CHIP;
         settings_remove_trigger(s, base / MAX_BINDINGS_PER_COMMAND, base % MAX_BINDINGS_PER_COMMAND);
         return 0;
@@ -398,10 +367,9 @@ LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
 
     if (id >= SET_ID_REVERT && id < SET_ID_REVERT + config_key_count()) {
         int ki = id - SET_ID_REVERT;
-        const ConfigKey* key = &table[ki];
-        char* before = config_value_text(&s->_opened, key);
+        char* before = config_value_text(&s->_opened, &table[ki]);
         if (before) {
-            settings_accept(s, key, before);
+            settings_accept(s, &table[ki], before);
             settings_refresh_control(s, ki);
             free(before);
         }
@@ -420,7 +388,6 @@ LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
     if (id >= SET_ID_CONTROL && id < SET_ID_REVERT) {
         int ki = id - SET_ID_CONTROL;
         const ConfigKey* key = &table[ki];
-        if (!s->_control[ki]) return 0;   /* the control is still being built */
 
         if (key->kind == CFG_FONT && note == BN_CLICKED) {
             char* current = config_value_text(&s->_stage, key);
@@ -435,21 +402,17 @@ LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
             bool on = SendMessageW(src, BM_GETCHECK, 0, 0) == BST_CHECKED;
             settings_accept(s, key, on ? "true" : "false");
         } else if (key->kind == CFG_ENUM) {
-            /* A dropdown reports a changed selection as CBN_SELCHANGE (list
-               pick) or EN_CHANGE (its edit part). */
+            /* A dropdown reports a new selection as CBN_SELCHANGE. */
             int sel = (int)SendMessageW(src, CB_GETCURSEL, 0, 0);
             if (sel >= 0 && sel < key->enum_count) settings_accept(s, key, key->enums[sel]);
         } else if (note == EN_CHANGE) {
-            char* text = window_text_utf8(src);
+            char* text = settings_window_text_utf8(src);
             if (text) {
                 settings_accept(s, key, text);
                 free(text);
             }
-            if (key->kind == CFG_BINDING) {
-                SettingsRow* row = settings_find_row(s, ki);
-                if (row) settings_build_chips(s, ki, row);
-            }
         }
+
         settings_layout(s);
         return 0;
     }
@@ -457,9 +420,10 @@ LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
     return 0;
 }
 
-/* The object of the window a child control belongs to. Subclassing a control
-   keeps its own painting: the hooks only answer WM_ERASEBKGND and hand the rest
-   to the original procedure. */
+/* ---------------------------------------------------------------- creation */
+
+/* The tab strip is subclassed so its face uses the band brush instead of the
+   system colour. */
 static SettingsWindow* settings_of_child(HWND hwnd)
 {
     HWND parent = GetParent(hwnd);
@@ -480,83 +444,185 @@ static LRESULT CALLBACK strip_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     return CallWindowProcW(s->_tabs_proc, hwnd, msg, wp, lp);
 }
 
-/* A wheel notch is WHEEL_DELTA units; a forward rotation moves the page up. */
-int settings_wheel_notches(WPARAM wp)
+/* The windows of one key. They are created hidden and stay until the dialog is
+   destroyed; a page shows the ones of the keys it lists. */
+static void create_key_windows(SettingsWindow* s, int key_index)
 {
-    int delta    = (int)(short)HIWORD(wp);
-    int notches  = delta / WHEEL_DELTA;
-    if (!notches && delta) notches = delta > 0 ? 1 : -1;
-    return notches;
+    const ConfigKey* key = &config_key_table(NULL)[key_index];
+    SettingsControl* ctl = &s->_ctl[key_index];
+    HMENU id = (HMENU)(UINT_PTR)(SET_ID_CONTROL + key_index);
+    DWORD base = WS_CHILD | WS_TABSTOP;   /* no WS_VISIBLE: the page shows it */
+
+    if (key->kind == CFG_BOOL) {
+        ctl->value = CreateWindowExW(0, L"BUTTON", L"", base | BS_AUTOCHECKBOX,
+                                     0, 0, 1, 1, s->_panel, id, GetModuleHandleW(NULL), s);
+    } else if (key->kind == CFG_FONT) {
+        /* The face name is the label of a button: clicking it opens the system
+           font dialog. */
+        ctl->value = CreateWindowExW(0, L"BUTTON", L"", base | BS_OWNERDRAW,
+                                     0, 0, 1, 1, s->_panel, id, GetModuleHandleW(NULL), s);
+    } else if (key->kind == CFG_ENUM) {
+        ctl->value = CreateWindowExW(0, L"COMBOBOX", NULL,
+                                     base | CBS_DROPDOWNLIST | WS_VSCROLL,
+                                     0, 0, 1, 1, s->_panel, id, GetModuleHandleW(NULL), s);
+        for (int i = 0; i < key->enum_count; ++i) {
+            wchar_t* wide = wide_from_utf8(key->enums[i]);
+            if (wide) { SendMessageW(ctl->value, CB_ADDSTRING, 0, (WPARAM)wide); free(wide); }
+        }
+    } else {
+        /* No edit refuses a keystroke: a single-line control scrolls with
+           ES_AUTOHSCROLL rather than dropping characters at its right edge, a
+           multiline one scrolls with ES_AUTOVSCROLL rather than beeping on ENTER. */
+        DWORD style = (key->kind == CFG_LAYOUT) ? ES_MULTILINE | ES_WANTRETURN | ES_AUTOVSCROLL
+                                                : ES_AUTOHSCROLL;
+        ctl->value = CreateWindowExW(0, L"EDIT", L"", base | style,
+                                     0, 0, 1, 1, s->_panel, id, GetModuleHandleW(NULL), s);
+    }
+
+    if (key->kind == CFG_COLOUR)
+        ctl->swatch = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | BS_OWNERDRAW,
+                                      0, 0, 1, 1, s->_panel,
+                                      (HMENU)(UINT_PTR)(SET_ID_SWATCH + key_index),
+                                      GetModuleHandleW(NULL), s);
+
+    ctl->revert = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | BS_OWNERDRAW | WS_DISABLED,
+                                  0, 0, 1, 1, s->_panel,
+                                  (HMENU)(UINT_PTR)(SET_ID_REVERT + key_index),
+                                  GetModuleHandleW(NULL), s);
+    ctl->reset  = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | BS_OWNERDRAW | WS_DISABLED,
+                                  0, 0, 1, 1, s->_panel,
+                                  (HMENU)(UINT_PTR)(SET_ID_RESET + key_index),
+                                  GetModuleHandleW(NULL), s);
+
+    if (key->kind == CFG_BINDING) {
+        for (int i = 0; i < MAX_BINDINGS_PER_COMMAND; ++i)
+            ctl->chip[i] = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | BS_OWNERDRAW,
+                                           0, 0, 1, 1, s->_panel,
+                                           (HMENU)(UINT_PTR)(SET_ID_CHIP + key_index * MAX_BINDINGS_PER_COMMAND + i),
+                                           GetModuleHandleW(NULL), s);
+    }
 }
 
-void settings_set_scroll(SettingsWindow* s, int pos)
+static bool create_content(HWND hwnd, SettingsWindow* s)
 {
     app_assert(s != NULL);
 
-    int max = settings_larger(0, s->_content_h - s->_panel_h);
-    pos = settings_smaller(settings_larger(0, pos), max);
-    if (pos == s->_scroll_pos) return;
+    s->_hwnd = hwnd;   /* the children and the layout need the handle now */
 
-    s->_scroll_pos = pos;
-    if (s->_dirty) settings_layout(s);     /* the pending layout picks it up */
-    else           settings_shift_page(s); /* only the rows move */
-}
+    if (!init_tab_classes()) return false;
 
-static bool settings_create_tabs(SettingsWindow* s)
-{
-    app_assert(s != NULL);
+    if (!config_snapshot(&s->_stage) || !config_snapshot(&s->_opened)) return false;
+    s->_stage_ready = true;
 
-    if (!settings_init_tabs()) return false;
+    int keys = config_key_count();
+    s->_ctl  = (SettingsControl*)heap_alloc_zero(sizeof(SettingsControl) * (size_t)keys);
+    s->_rows = (SettingsRow*)heap_alloc_zero(sizeof(SettingsRow) * (size_t)(keys * 3 + 2));
+    s->_row_cap = keys * 3 + 2;
+    if (!s->_ctl || !s->_rows) return false;
+
+    settings_make_fonts(s);
+    settings_make_brushes(s);
+    settings_update_changed(s);
 
     s->_tabs = CreateWindowExW(0, WC_TABCONTROLW, L"",
                                WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | TCS_MULTILINE,
-                               0, 0, 1, 1, s->_hwnd, NULL,
-                               GetModuleHandleW(NULL), NULL);
-    if (!s->_tabs) {
-        util_set_error("could not create the tab control");
-        return false;
-    }
+                               0, 0, 1, 1, hwnd, NULL, GetModuleHandleW(NULL), s);
+    if (!s->_tabs) { util_set_error("could not create the tab control"); return false; }
     SendMessageW(s->_tabs, TCM_SETUNICODEFORMAT, 1, 0);
 
     for (int i = 0; i < SETTINGS_TAB_COUNT; ++i) {
         wchar_t* wide = wide_from_utf8(g_tabs[i].label);
-        if (!wide) {
-            util_set_error("out of memory for a tab label");
-            return false;
-        }
+        if (!wide) { util_set_error("out of memory for a tab label"); return false; }
         TCITEMW item;
         memset(&item, 0, sizeof(item));
         item.mask    = TCIF_TEXT;
         item.pszText = wide;
         int ok = (int)SendMessageW(s->_tabs, TCM_INSERTITEMW, (WPARAM)i, (LPARAM)&item) >= 0;
         free(wide);
-        if (!ok) {
-            util_set_error("could not add the '%s' tab", g_tabs[i].label);
-            return false;
-        }
+        if (!ok) { util_set_error("could not add the '%s' tab", g_tabs[i].label); return false; }
     }
 
     s->_tabs_proc = (WNDPROC)SetWindowLongPtrW(s->_tabs, GWLP_WNDPROC, (LONG_PTR)strip_proc);
-    if (!s->_tabs_proc) {
-        util_set_error("could not hook the tab control");
+    if (!s->_tabs_proc) { util_set_error("could not hook the tab control"); return false; }
+
+    if (!settings_panel_register()) return false;
+    s->_panel = CreateWindowExW(0, SETTINGS_PANEL_CLASS, L"",
+                                WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_VSCROLL,
+                                0, 0, 1, 1, hwnd, NULL, GetModuleHandleW(NULL), s);
+    if (!s->_panel) { util_set_error("could not create the settings page"); return false; }
+    SetWindowLongPtrW(s->_panel, GWLP_USERDATA, (LONG_PTR)s);
+
+    s->_filter = CreateWindowExW(0, L"EDIT", L"",
+                                 WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL,
+                                 0, 0, 1, 1, s->_panel, (HMENU)SET_ID_FILTER,
+                                 GetModuleHandleW(NULL), s);
+    s->_apply  = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_TABSTOP | WS_VISIBLE | BS_OWNERDRAW,
+                                 0, 0, 1, 1, hwnd, (HMENU)SET_ID_APPLY, GetModuleHandleW(NULL), s);
+    s->_save   = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_TABSTOP | WS_VISIBLE | BS_OWNERDRAW,
+                                 0, 0, 1, 1, hwnd, (HMENU)SET_ID_SAVE, GetModuleHandleW(NULL), s);
+    s->_cancel = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_TABSTOP | WS_VISIBLE | BS_OWNERDRAW,
+                                 0, 0, 1, 1, hwnd, (HMENU)SET_ID_CANCEL, GetModuleHandleW(NULL), s);
+    if (!s->_filter || !s->_apply || !s->_save || !s->_cancel) {
+        util_set_error("could not create the settings footer controls");
         return false;
     }
+
+    for (int i = 0; i < keys; ++i) create_key_windows(s, i);
+    settings_sync_values(s);
+
+    s->_dirty = true;
+    settings_layout(s);
     return true;
 }
+
+/* The object behind the window: made here, freed in WM_DESTROY. */
+static void settings_object_free(SettingsWindow* s)
+{
+    if (!s) return;
+
+    if (s->_head_font)   DeleteObject(s->_head_font);
+    if (s->_label_font)  DeleteObject(s->_label_font);
+    if (s->_small_font)  DeleteObject(s->_small_font);
+    if (s->_mono_font)   DeleteObject(s->_mono_font);
+    if (s->_italic_font) DeleteObject(s->_italic_font);
+    if (s->_bg_brush)    DeleteObject(s->_bg_brush);
+    if (s->_band_brush)  DeleteObject(s->_band_brush);
+    if (s->_ink_brush)   DeleteObject(s->_ink_brush);
+
+    if (s->_stage_ready) {
+        config_snapshot_free(&s->_stage);
+        config_snapshot_free(&s->_opened);
+    }
+    config_warnings_free(&s->_warnings);
+
+    free(s->_ctl);
+    free(s->_rows);
+
+    DBG_memset(s, sizeof(*s));
+    free(s);
+}
+
+/* ---------------------------------------------------------------- messages */
 
 static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     SettingsWindow* s = (SettingsWindow*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
 
     switch (msg) {
+        case WM_CREATE: {
+            SettingsWindow* me = (SettingsWindow*)heap_alloc_zero(sizeof(SettingsWindow));
+            if (!me) { util_set_error("out of memory for the settings window"); return -1; }
+            me->_hwnd = hwnd;
+            me->_tab  = 0;
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)me);
+            if (!create_content(hwnd, me)) { settings_object_free(me); return -1; }
+            SendMessageW(hwnd, WM_SETICON, ICON_SMALL, (WPARAM)app_icon_handle(16));
+            SendMessageW(hwnd, WM_SETICON, ICON_BIG,   (WPARAM)app_icon_handle(32));
+            return 0;
+        }
+
         case WM_SIZE:
-            if (s) {
-                /* A size that is the one the layout already used needs no work. */
-                if ((int)LOWORD(wp) != s->_seen_w || (int)HIWORD(wp) != s->_seen_h) {
-                    s->_dirty = true;
-                    settings_layout(s);
-                }
-            }
+            if (s) { s->_dirty = true; settings_layout(s); }
             return 0;
 
         case WM_DPICHANGED: {
@@ -567,8 +633,17 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                          suggested->right - suggested->left,
                          suggested->bottom - suggested->top,
                          SWP_NOZORDER | SWP_NOACTIVATE);
-            s->_dirty = true;
-            settings_layout(s);
+            /* The WM_SIZE that follows runs the layout. */
+            return 0;
+        }
+
+        case WM_NOTIFY: {
+            if (!s) return 0;
+            const NMHDR* hdr = (const NMHDR*)lp;
+            if (hdr->hwndFrom == s->_tabs && hdr->code == TCN_SELCHANGE) {
+                s->_dirty = true;
+                settings_layout(s);
+            }
             return 0;
         }
 
@@ -576,8 +651,6 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 1;   /* WM_PAINT fills the client area itself */
 
         case WM_PRINTCLIENT:
-            /* WM_PRINT asks the window to draw itself into the given DC: the
-               same bands WM_PAINT draws. */
             if (s) settings_paint(s, (HDC)wp);
             return 0;
 
@@ -591,23 +664,9 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
         case WM_MOUSEWHEEL:
             if (s) settings_set_scroll(s, s->_scroll_pos -
-                                        settings_wheel_notches(wp) *
-                                        dpi_scale(SET_ROW_H, GetDpiForWindow(hwnd)));
+                                         settings_wheel_notches(wp) *
+                                         dpi_scale(SET_ROW_H, GetDpiForWindow(hwnd)));
             return 0;
-
-        case WM_NOTIFY: {
-            if (!s) return 0;
-            const NMHDR* hdr = (const NMHDR*)lp;
-            if (hdr->hwndFrom == s->_tabs && hdr->code == TCN_SELCHANGE) {
-                int sel = (int)TabCtrl_GetCurSel(s->_tabs);
-                if (sel >= 0 && sel < SETTINGS_TAB_COUNT) {
-                    s->_tab = sel;
-                    s->_dirty = true;
-                    settings_layout(s);
-                }
-            }
-            return 0;
-        }
 
         case WM_COMMAND:
             if (s) return settings_command(s, wp, lp);
@@ -618,27 +677,24 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
 
         case WM_CLOSE:
-            /* Closing goes through the owner, which owns this object. */
-            if (s) window_close_settings(s->_owner);
-            else   DestroyWindow(hwnd);
+            DestroyWindow(hwnd);
             return 0;
 
         case WM_DESTROY:
-            return 0;   /* the message loop belongs to the main window */
+            /* The object the window was built from goes with it; the page gets
+               its handle first, so its WM_DESTROY cannot use a freed object. */
+            SetWindowLongPtrW(s ? s->_panel : NULL, GWLP_USERDATA, 0);
+            settings_object_free(s);
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+            return 0;
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
-SettingsWindow* settings_window_create(Window* owner)
+/* ---------------------------------------------------------------- open/close */
+
+static bool settings_register(void)
 {
-    app_assert(owner != NULL);
-
-    HWND parent = window_handle(owner);
-    if (!parent) {
-        util_set_error("the settings window has no owner window");
-        return NULL;
-    }
-
     WNDCLASSEXW wc;
     memset(&wc, 0, sizeof(wc));
     wc.cbSize        = sizeof(wc);
@@ -648,155 +704,47 @@ SettingsWindow* settings_window_create(Window* owner)
     wc.lpszClassName = SETTINGS_CLASS;
     if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
         util_set_error("could not register the settings window class");
-        return NULL;
+        return false;
     }
+    return true;
+}
 
-    UINT dpi = window_dpi(owner);
+SettingsWindow* settings_window_find(void)
+{
+    HWND h = FindWindowW(SETTINGS_CLASS, NULL);
+    if (!h) return NULL;
+    return (SettingsWindow*)GetWindowLongPtrW(h, GWLP_USERDATA);
+}
 
-    SettingsWindow* s = (SettingsWindow*)heap_alloc_zero(sizeof(SettingsWindow));
-    if (!s) {
-        util_set_error("out of memory for the settings window");
-        return NULL;
-    }
-    s->_owner     = owner;
-    s->_tab       = 0;
-    s->_page_tab  = 0;
-    s->_filter_text = heap_strdup("");
-    s->_page_filter = heap_strdup("");
-    if (!s->_filter_text || !s->_page_filter) {
-        free(s);
-        util_set_error("out of memory for the settings filter");
-        return NULL;
-    }
+SettingsWindow* settings_window_open(HWND owner)
+{
+    app_assert(owner != NULL);
 
-    s->_hwnd = CreateWindowExW(0, SETTINGS_CLASS, L"Settings",
-                               WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
-                               CW_USEDEFAULT, CW_USEDEFAULT,
-                               dpi_scale(SET_CLIENT_W, dpi), dpi_scale(SET_CLIENT_H, dpi),
-                               parent, NULL, GetModuleHandleW(NULL), s);
-    if (!s->_hwnd) {
+    SettingsWindow* s = settings_window_find();
+    if (s) return s;
+
+    if (!settings_register()) return NULL;
+
+    UINT dpi = GetDpiForWindow(owner);
+    HWND h = CreateWindowExW(0, SETTINGS_CLASS, L"Settings",
+                             WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+                             CW_USEDEFAULT, CW_USEDEFAULT,
+                             dpi_scale(SET_CLIENT_W, dpi), dpi_scale(SET_CLIENT_H, dpi),
+                             owner, NULL, GetModuleHandleW(NULL), NULL);
+    if (!h) {
         char* why = win_error_text(GetLastError());
         util_set_error("could not create the settings window (%s)", why);
         free(why);
-        free(s->_filter_text);
-        free(s->_page_filter);
-        free(s);
         return NULL;
     }
-    SetWindowLongPtrW(s->_hwnd, GWLP_USERDATA, (LONG_PTR)s);
-
-    int key_count = config_key_count();
-    s->_control = (HWND*)heap_alloc_zero(sizeof(HWND) * (size_t)key_count);
-    s->_revert  = (HWND*)heap_alloc_zero(sizeof(HWND) * (size_t)key_count);
-    s->_reset   = (HWND*)heap_alloc_zero(sizeof(HWND) * (size_t)key_count);
-    s->_chip    = (HWND*)heap_alloc_zero(sizeof(HWND) * (size_t)key_count * MAX_BINDINGS_PER_COMMAND);
-    s->_swatch  = (HWND*)heap_alloc_zero(sizeof(HWND) * (size_t)key_count);
-    s->_changed = (bool*)heap_alloc_zero(sizeof(bool) * (size_t)key_count);
-    s->_default_diff = (bool*)heap_alloc_zero(sizeof(bool) * (size_t)key_count);
-    s->_list_w  = (int*)heap_alloc_zero(sizeof(int) * (size_t)key_count);
-    s->_rows    = (SettingsRow*)heap_alloc_zero(sizeof(SettingsRow) * (size_t)(key_count * 3 + 2));
-    s->_row_cap = key_count * 3 + 2;
-
-    if (!s->_control || !s->_revert || !s->_reset || !s->_chip || !s->_swatch ||
-        !s->_changed || !s->_default_diff || !s->_list_w || !s->_rows) {
-        util_set_error("out of memory for the settings controls");
-        settings_window_destroy(s);
-        return NULL;
-    }
-
-    if (!config_snapshot(&s->_stage) || !config_snapshot(&s->_opened)) {
-        settings_window_destroy(s);
-        return NULL;
-    }
-    s->_stage_ready = true;
-    settings_update_changed(s);
-
-    if (!settings_create_tabs(s)) {
-        settings_window_destroy(s);
-        return NULL;
-    }
-
-    if (!settings_panel_register()) {
-        settings_window_destroy(s);
-        return NULL;
-    }
-    s->_panel = CreateWindowExW(0, SETTINGS_PANEL_CLASS, L"",
-                                WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_VSCROLL,
-                                0, 0, 1, 1, s->_hwnd, NULL,
-                                GetModuleHandleW(NULL), s);
-    if (!s->_panel) {
-        util_set_error("could not create the settings page");
-        settings_window_destroy(s);
-        return NULL;
-    }
-    SetWindowLongPtrW(s->_panel, GWLP_USERDATA, (LONG_PTR)s);
-    s->_dirty = true;
-
-    s->_apply  = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
-                                 0, 0, 1, 1, s->_hwnd, (HMENU)SET_ID_APPLY,
-                                 GetModuleHandleW(NULL), s);
-    s->_save   = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
-                                 0, 0, 1, 1, s->_hwnd, (HMENU)SET_ID_SAVE,
-                                 GetModuleHandleW(NULL), s);
-    s->_cancel = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
-                                 0, 0, 1, 1, s->_hwnd, (HMENU)SET_ID_CANCEL,
-                                 GetModuleHandleW(NULL), s);
-    s->_filter = CreateWindowExW(0, L"EDIT", L"",
-                                 WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
-                                 0, 0, 1, 1, s->_panel, (HMENU)SET_ID_FILTER,
-                                 GetModuleHandleW(NULL), s);
-    if (!s->_apply || !s->_save || !s->_cancel || !s->_filter) {
-        util_set_error("could not create the settings footer controls");
-        settings_window_destroy(s);
-        return NULL;
-    }
-    ShowWindow(s->_filter, SW_HIDE);
-
-    settings_make_fonts(s);
-    settings_make_brushes(s);
-    settings_layout(s);
-
-    SendMessageW(s->_hwnd, WM_SETICON, ICON_SMALL, (WPARAM)app_icon_handle(16));
-    SendMessageW(s->_hwnd, WM_SETICON, ICON_BIG,   (WPARAM)app_icon_handle(32));
-
-    if (!stubs_active()) ShowWindow(s->_hwnd, SW_SHOW);
-    return s;
+    if (!stubs_active()) ShowWindow(h, SW_SHOW);
+    return settings_window_find();
 }
 
-void settings_window_destroy(SettingsWindow* s)
+void settings_window_close(void)
 {
-    app_assert(s != NULL);
-
-    /* Destroying the window takes its child controls with it. */
-    if (s->_hwnd && IsWindow(s->_hwnd)) DestroyWindow(s->_hwnd);
-
-    if (s->_head_font)   DeleteObject(s->_head_font);
-    if (s->_label_font)  DeleteObject(s->_label_font);
-    if (s->_small_font)  DeleteObject(s->_small_font);
-    if (s->_mono_font)   DeleteObject(s->_mono_font);
-    if (s->_italic_font) DeleteObject(s->_italic_font);
-    if (s->_bg_brush)    DeleteObject(s->_bg_brush);
-    if (s->_band_brush)  DeleteObject(s->_band_brush);
-    if (s->_ink_brush)   DeleteObject(s->_ink_brush);
-
-    config_snapshot_free(&s->_stage);
-    config_snapshot_free(&s->_opened);
-    config_warnings_free(&s->_warnings);
-
-    free(s->_rows);
-    free(s->_control);
-    free(s->_revert);
-    free(s->_reset);
-    free(s->_chip);
-    free(s->_swatch);
-    free(s->_changed);
-    free(s->_default_diff);
-    free(s->_list_w);
-    free(s->_filter_text);
-    free(s->_page_filter);
-
-    DBG_memset(s, sizeof(*s));
-    free(s);
+    HWND h = FindWindowW(SETTINGS_CLASS, NULL);
+    if (h) DestroyWindow(h);
 }
 
 HWND settings_window_handle(const SettingsWindow* s) { return s ? s->_hwnd : NULL; }

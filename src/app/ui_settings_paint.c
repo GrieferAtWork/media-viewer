@@ -124,14 +124,12 @@ static void draw_glyph(HDC dc, const RECT* face, SettingsWindow* s,
 
 void settings_draw_item(SettingsWindow* s, const DRAWITEMSTRUCT* dis)
 {
-    const Config* c = config();
+    app_assert(s != NULL);
+    app_assert(dis != NULL);
 
-    /* The owner's paint DC is clipped by WS_CLIPCHILDREN, so the face is drawn
-       into the DC the draw item carries: the control's own, or the one a
-       caller-supplied WM_DRAWITEM brings. */
-    HDC dc = dis->hDC ? dis->hDC : GetDC(dis->hwndItem);
+    const Config* c = config();
+    HDC dc = dis->hDC;
     if (!dc) return;
-    const bool own_dc = (dis->hDC == NULL);
 
     SetBkMode(dc, TRANSPARENT);
     SelectObject(dc, s->_label_font);
@@ -176,6 +174,4 @@ void settings_draw_item(SettingsWindow* s, const DRAWITEMSTRUCT* dis)
         GetWindowTextW(dis->hwndItem, text, (int)(sizeof(text) / sizeof(text[0])));
         draw_glyph(dc, &face, s, c, text, false);
     }
-
-    if (own_dc) ReleaseDC(dis->hwndItem, dc);
 }

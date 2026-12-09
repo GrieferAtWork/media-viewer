@@ -6,11 +6,6 @@
 #include <windows.h>
 #include <stdbool.h>
 
-#ifndef APP_WINDOW_FWD
-#define APP_WINDOW_FWD
-typedef struct Window Window;   /* opaque: the object window.c defines */
-#endif /* APP_WINDOW_FWD */
-
 /* --------------------------------------------------------------------------
    ui_settings.c - the settings window: a tab strip, one control per config key
    and the "All settings" page that lists every key the app knows about. The
@@ -19,15 +14,24 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
    doc/rendering.md.
    -------------------------------------------------------------------------- */
 
-/* One settings window. Its members are private to ui_settings.c. */
+/* One settings window for the whole app. Its members are private to
+   ui_settings.c; the object lives as long as its window does. */
 typedef struct SettingsWindow SettingsWindow;
 
-/* Build the settings window of `owner`: the object, its window and the controls
-   inside it. NULL when anything failed; util_last_error() then holds the reason. */
-SettingsWindow* settings_window_create(Window* owner);
+/* Posted to the owner window when the settings dialog commits a change, so the
+   main window repaints. */
+#define WM_SETTINGS_CHANGED (WM_APP + 2)
 
-/* Destroy the window and free the object. */
-void settings_window_destroy(SettingsWindow* settings);
+/* The settings window owned by `owner`: the one that is already open, or a new
+   one when there is none. NULL when creation failed; util_last_error() then
+   holds the reason. */
+SettingsWindow* settings_window_open(HWND owner);
+
+/* The open settings window, NULL when there is none. */
+SettingsWindow* settings_window_find(void);
+
+/* Destroy the settings window; does nothing when there is none. */
+void settings_window_close(void);
 
 HWND settings_window_handle(const SettingsWindow* settings);
 
