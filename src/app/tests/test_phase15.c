@@ -426,7 +426,7 @@ static void t15_13_all_page_scrolls_and_filters(Window* win)
     expect(filter != NULL, "the All settings page has no filter box");
     if (filter) {
         SetWindowTextW(filter, L"zoom");
-        SendMessageW(s->_hwnd, WM_COMMAND,
+        SendMessageW(s->_panel, WM_COMMAND,
                      MAKELONG((int)(UINT_PTR)(7000), EN_CHANGE), (LPARAM)filter);
 
         int listed = test_settings_control_count(s);
@@ -726,7 +726,7 @@ static void t15_48_warnings_sit_in_the_status_band(Window* win)
     HWND edit = test_settings_control(s, "text-selection-color");
     if (edit) {
         SetWindowTextW(edit, L"#12z456");
-        SendMessageW(hwnd, WM_COMMAND,
+        SendMessageW(GetParent(edit), WM_COMMAND,
                      MAKELONG(SET_ID_CONTROL + (int)(config_find_key("text-selection-color") -
                                                   config_key_table(NULL)), EN_CHANGE),
                      (LPARAM)edit);
@@ -829,7 +829,7 @@ static void t15_67_save_closes_the_dialog(Window* win)
     test_settings_tab(s, "zoom");
     expect(test_settings_set_text(s, "zoom-step", "0.2"), "zoom-step rejected");
 
-    HWND dialog = s->_hwnd;
+    HWND dialog = s->_panel;
     test_settings_click(s, "save");
 
     expect(settings_window_current() == NULL, "the settings window is still open after Save");

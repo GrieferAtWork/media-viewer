@@ -286,6 +286,8 @@ static void settings_apply(SettingsWindow* s, bool write)
     settings_layout(s);
     InvalidateRect(s->_hwnd, NULL, TRUE);
     InvalidateRect(s->_panel, NULL, TRUE);
+    InvalidateRect(s->_foot, NULL, TRUE);
+    InvalidateRect(s->_tabs, NULL, TRUE);
 
     HWND owner = GetParent(s->_hwnd);
     if (changed && owner) PostMessageW(owner, WM_SETTINGS_CHANGED, 0, 0);
@@ -544,23 +546,29 @@ static bool create_content(HWND hwnd, SettingsWindow* s)
     s->_tabs_proc = (WNDPROC)SetWindowLongPtrW(s->_tabs, GWLP_WNDPROC, (LONG_PTR)strip_proc);
     if (!s->_tabs_proc) { util_set_error("could not hook the tab control"); return false; }
 
-    if (!settings_panel_register()) return false;
+    if (!settings_panel_register() || !settings_foot_register()) return false;
     s->_panel = CreateWindowExW(0, SETTINGS_PANEL_CLASS, L"",
                                 WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_VSCROLL,
                                 0, 0, 1, 1, hwnd, NULL, GetModuleHandleW(NULL), s);
     if (!s->_panel) { util_set_error("could not create the settings page"); return false; }
     SetWindowLongPtrW(s->_panel, GWLP_USERDATA, (LONG_PTR)s);
 
+    s->_foot = CreateWindowExW(0, SETTINGS_FOOT_CLASS, L"",
+                               WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN,
+                               0, 0, 1, 1, hwnd, NULL, GetModuleHandleW(NULL), s);
+    if (!s->_foot) { util_set_error("could not create the status band"); return false; }
+    SetWindowLongPtrW(s->_foot, GWLP_USERDATA, (LONG_PTR)s);
+
     s->_filter = CreateWindowExW(0, L"EDIT", L"",
                                  WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL,
                                  0, 0, 1, 1, s->_panel, (HMENU)SET_ID_FILTER,
                                  GetModuleHandleW(NULL), s);
     s->_apply  = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_TABSTOP | WS_VISIBLE | BS_OWNERDRAW,
-                                 0, 0, 1, 1, hwnd, (HMENU)SET_ID_APPLY, GetModuleHandleW(NULL), s);
+                                 0, 0, 1, 1, s->_foot, (HMENU)SET_ID_APPLY, GetModuleHandleW(NULL), s);
     s->_save   = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_TABSTOP | WS_VISIBLE | BS_OWNERDRAW,
-                                 0, 0, 1, 1, hwnd, (HMENU)SET_ID_SAVE, GetModuleHandleW(NULL), s);
+                                 0, 0, 1, 1, s->_foot, (HMENU)SET_ID_SAVE, GetModuleHandleW(NULL), s);
     s->_cancel = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_TABSTOP | WS_VISIBLE | BS_OWNERDRAW,
-                                 0, 0, 1, 1, hwnd, (HMENU)SET_ID_CANCEL, GetModuleHandleW(NULL), s);
+                                 0, 0, 1, 1, s->_foot, (HMENU)SET_ID_CANCEL, GetModuleHandleW(NULL), s);
     if (!s->_filter || !s->_apply || !s->_save || !s->_cancel) {
         util_set_error("could not create the settings footer controls");
         return false;
@@ -648,32 +656,19 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
         }
 
+        /* The strip, the page and the status band are child windows that paint
+           themselves; this window only shows the margin around them. */
         case WM_ERASEBKGND:
-            return 1;   /* WM_PAINT fills the client area itself */
-
-        case WM_PRINTCLIENT:
-            settings_paint(s, (HDC)wp);
-            return 0;
-
-        case WM_PAINT: {
-            PAINTSTRUCT ps;
-            BeginPaint(hwnd, &ps);
-            settings_paint(s, ps.hdc);
-            EndPaint(hwnd, &ps);
-            return 0;
+        case WM_PRINTCLIENT: {
+            RECT client;
+            if (GetClientRect(hwnd, &client)) FillRect((HDC)wp, &client, s->_bg_brush);
+            return (msg == WM_ERASEBKGND) ? 1 : 0;
         }
 
         case WM_MOUSEWHEEL:
             settings_set_scroll(s, s->_scroll_pos -
                                  settings_wheel_notches(wp) *
                                  dpi_scale(SET_ROW_H, GetDpiForWindow(hwnd)));
-            return 0;
-
-        case WM_COMMAND:
-            return settings_command(s, wp, lp);
-
-        case WM_DRAWITEM:
-            settings_draw_item(s, (const DRAWITEMSTRUCT*)lp);
             return 0;
 
         case WM_CLOSE:
@@ -684,6 +679,7 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             /* The object the window was built from goes with it; the page gets
                its handle first, so its WM_DESTROY cannot use a freed object. */
             SetWindowLongPtrW(s->_panel, GWLP_USERDATA, 0);
+            SetWindowLongPtrW(s->_foot,  GWLP_USERDATA, 0);
             settings_object_free(s);
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
             return 0;

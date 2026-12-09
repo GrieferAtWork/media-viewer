@@ -191,15 +191,11 @@ static void grow_rows(SettingsWindow* s, int needed)
     s->_row_cap = needed;
 }
 
-/* Builds the rows of the page: which keys it lists, where their controls sit
-   and how wide they are. */
-static void build_page(SettingsWindow* s, const ConfigKey* table,
+/* The rows of the page: which keys it lists and how tall each row is. The row
+   set and its height do not depend on the column widths, so they come first. */
+static void build_rows(SettingsWindow* s, const ConfigKey* table,
                        const char* filter, UINT dpi)
 {
-    int gap  = dpi_scale(8, dpi);
-    int icon = dpi_scale(SET_ICON_W, dpi);
-    int glyph = (s->_tab == ALL_TAB) ? 2 * icon + gap : 0;
-
     int keys = config_key_count();
     int listed = 0;
     for (int i = 0; i < keys; ++i) {
@@ -217,9 +213,6 @@ static void build_page(SettingsWindow* s, const ConfigKey* table,
         if (s->_ctl[i].on_page) order[n++] = i;
     if (s->_tab == ALL_TAB) qsort(order, (size_t)listed, sizeof(int), compare_names);
 
-    HDC dc = GetDC(s->_panel);
-    if (dc) SelectObject(dc, s->_label_font);
-
     int y = 0;
     const char* section = NULL, *sub = NULL;
 
@@ -228,15 +221,12 @@ static void build_page(SettingsWindow* s, const ConfigKey* table,
         fr->key = -1; fr->type = ROW_FILTER; fr->head = NULL;
         fr->y = 0;
         fr->h = dpi_scale(SET_ROW_H, dpi);
-        fr->x = s->_indent + s->_label_w + gap;
-        fr->w = settings_larger(20, s->_panel_w - fr->x);
         y += fr->h;
     }
 
     for (int r = 0; r < listed; ++r) {
         int ki = order[r];
         const ConfigKey* key = &table[ki];
-        SettingsControl* ctl = &s->_ctl[ki];
 
         if (s->_tab != ALL_TAB) {
             if (!section || _stricmp(section, key->section) != 0) {
@@ -267,26 +257,37 @@ static void build_page(SettingsWindow* s, const ConfigKey* table,
         row->h    = (key->kind == CFG_LAYOUT) ? dpi_scale(SET_TALL_H, dpi)
                                              : dpi_scale(SET_ROW_H, dpi);
 
-        /* A control spans the row from its label to the end of the control
-           column; a swatch or the chips of a binding share that column and take
-           their space off the control. */
-        row->x = s->_indent + s->_label_w + gap;
-        int cw = s->_panel_w - glyph - row->x;
-        if (key->kind == CFG_COLOUR) cw -= gap + dpi_scale(SET_SWATCH_W, dpi);
-
-        if (key->kind == CFG_BINDING && dc) row->w = prepare_chips(s, key, ctl, dc,
-                                                                   row->x, cw,
-                                                                   s->_panel_w - glyph, dpi);
-        else row->w = settings_larger(20, cw);
-
         y += row->h;
     }
 
-    if (dc) ReleaseDC(s->_panel, dc);
     free(order);
     s->_content_h = y;
+}
 
-    page_visibility(s);
+/* Give every row its control column: the label takes its measured width, the
+   swatch and the trigger chips take their space off the rest of the column, and
+   the chips that no longer fit are not shown. */
+static void size_columns(SettingsWindow* s, const ConfigKey* table, HDC dc, UINT dpi)
+{
+    int gap  = dpi_scale(8, dpi);
+    int icon = dpi_scale(SET_ICON_W, dpi);
+    int glyph = (s->_tab == ALL_TAB) ? 2 * icon + gap : 0;
+
+    for (int r = 0; r < s->_row_count; ++r) {
+        SettingsRow* row = &s->_rows[r];
+        row->x = s->_indent + s->_label_w + gap;
+
+        int cw = s->_panel_w - (row->type == ROW_FILTER ? 0 : glyph) - row->x;
+        const ConfigKey* key = (row->key < 0) ? NULL : &table[row->key];
+
+        if (key && key->kind == CFG_COLOUR) cw -= gap + dpi_scale(SET_SWATCH_W, dpi);
+
+        if (key && key->kind == CFG_BINDING && dc)
+            row->w = prepare_chips(s, key, &s->_ctl[row->key], dc, row->x, cw,
+                                   s->_panel_w - glyph, dpi);
+        else
+            row->w = settings_larger(20, cw);
+    }
 }
 
 /* ---------------------------------------------------------------- placement */
@@ -410,15 +411,17 @@ static void apply_scroll_info(SettingsWindow* s)
     SetScrollInfo(s->_panel, SB_VERT, &si, TRUE);
 }
 
-/* The footer buttons sit at the right edge of the footer band. */
+/* The status band spans the bottom edge; the footer buttons sit at its right
+   edge, in band coordinates. */
 static void place_footer(SettingsWindow* s, int w, int h, UINT dpi)
 {
     int btn_w = dpi_scale(SET_BTN_W, dpi);
     int btn_h = dpi_scale(SET_BTN_H, dpi);
     int gap   = dpi_scale(SET_CHIP_GAP, dpi);
-    int y     = h - dpi_scale(SET_FOOT_H, dpi) + dpi_scale(6, dpi);
     int right = w - s->_pad;
+    int y     = s->_foot_h - dpi_scale(SET_FOOT_H, dpi) + dpi_scale(6, dpi);
 
+    MoveWindow(s->_foot, 0, h - s->_foot_h, w, s->_foot_h, TRUE);
     MoveWindow(s->_cancel, right - btn_w,               y, btn_w, btn_h, TRUE);
     MoveWindow(s->_save,   right - 2 * btn_w - gap,    y, btn_w, btn_h, TRUE);
     MoveWindow(s->_apply,  right - 3 * btn_w - 2 * gap, y, btn_w, btn_h, TRUE);
@@ -463,43 +466,41 @@ void settings_layout(SettingsWindow* s)
 
     char* filter = (s->_tab == ALL_TAB) ? settings_window_text_utf8(s->_filter) : NULL;
 
-    /* The scroll bar takes width off the column only when the page needs one.
-       Its width is known once the scroll range is set, so the column is measured
-       with the bar the page has and rebuilt once when it appears or goes away. */
-    for (int pass = 0; pass < 2; ++pass) {
-        s->_panel_w = settings_larger(1, w - s->_pad - s->_bar_w);
+    /* The bar takes width off the column only when the page overflows; its width
+       is known once the scroll range is set, so the rows are built first and the
+       column sized with the bar the page has. */
+    build_rows(s, table, filter, dpi);
 
-        HDC meas = GetDC(s->_hwnd);
-        if (meas) {
-            SelectObject(meas, s->_label_font);
-            s->_label_w = measure_label_width(s, table, filter, meas, dpi);
-            ReleaseDC(s->_hwnd, meas);
-        }
-        s->_label_w = settings_larger(dpi_scale(120, dpi),
-                                      settings_smaller(s->_label_w + dpi_scale(12, dpi),
-                                                       s->_panel_w - s->_indent));
+    int max_scroll = settings_larger(0, s->_content_h - s->_panel_h);
+    if (s->_scroll_pos > max_scroll) s->_scroll_pos = max_scroll;
+    apply_scroll_info(s);
+    s->_bar_w = settings_panel_bar_width(s);
 
-        build_page(s, table, filter, dpi);
+    s->_panel_w = settings_larger(1, w - s->_pad - s->_bar_w);
 
-        int max_scroll = settings_larger(0, s->_content_h - s->_panel_h);
-        if (s->_scroll_pos > max_scroll) s->_scroll_pos = max_scroll;
-        apply_scroll_info(s);
-
-        int bar = settings_panel_bar_width(s);
-        if (bar != s->_bar_w && pass == 0) { s->_bar_w = bar; continue; }
-        break;
+    HDC meas = GetDC(s->_hwnd);
+    if (meas) {
+        SelectObject(meas, s->_label_font);
+        s->_label_w = measure_label_width(s, table, filter, meas, dpi);
+        ReleaseDC(s->_hwnd, meas);
     }
+    s->_label_w = settings_larger(dpi_scale(120, dpi),
+                                  settings_smaller(s->_label_w + dpi_scale(12, dpi),
+                                                   s->_panel_w - s->_indent));
+
+    meas = GetDC(s->_panel);
+    if (meas) SelectObject(meas, s->_label_font);
+    size_columns(s, table, meas, dpi);
+    if (meas) ReleaseDC(s->_panel, meas);
+
     free(filter);
 
+    page_visibility(s);
     place_page(s, table, dpi);
     refresh_states(s);
 
-    if (s->_seen_tab_h != s->_tab_h)
-        InvalidateRect(s->_hwnd, &(RECT){ 0, 0, w, s->_tab_h }, TRUE);
-    if (s->_seen_foot_h != s->_foot_h)
-        InvalidateRect(s->_hwnd, &(RECT){ 0, h - s->_foot_h, w, h }, TRUE);
-    s->_seen_tab_h  = s->_tab_h;
-    s->_seen_foot_h = s->_foot_h;
+    /* The band repaints its own face, status line and warnings. */
+    InvalidateRect(s->_foot, NULL, FALSE);
     InvalidateRect(s->_panel, NULL, FALSE);
 
     perf_span_end(all, "settings layout tab=%d rows=%d content %d px",

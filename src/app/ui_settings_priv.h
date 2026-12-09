@@ -16,7 +16,7 @@
    ui_settings_page.c  - the rows of the current page and the placement of the
                          controls that belong to it.
    ui_settings_panel.c - the page window: its class, its painting, its scroll bar.
-   ui_settings_paint.c - the bands of the window and the owner-drawn faces.
+   ui_settings_paint.c - the footer band window and the owner-drawn faces.
 
    Every control of every config key is created once, in WM_CREATE. A layout
    pass only measures the bands and moves the controls of the current page; it
@@ -25,6 +25,7 @@
 
 #define SETTINGS_CLASS L"MediaViewerSettings"
 #define SETTINGS_PANEL_CLASS L"MediaViewerSettingsPanel"
+#define SETTINGS_FOOT_CLASS L"MediaViewerSettingsFoot"
 
 /* Tab ids match the `tab` field of the config key table; "all" is the last page. */
 #define SETTINGS_TAB_COUNT 12
@@ -120,7 +121,8 @@ struct SettingsWindow {
     WNDPROC _tabs_proc;            /* [1..1] its original message procedure       */
     HWND    _panel;                /* [1..1] the page window: parent of every row control */
     HWND    _filter;               /* [1..1] the "All settings" filter box        */
-    HWND    _apply, _save, _cancel;/* [1..1]                                       */
+    HWND    _foot;                 /* [1..1] the status band window          */
+    HWND    _apply, _save, _cancel;/* [1..1] children of _foot               */
 
     int     _pad, _tab_h, _foot_h, _indent;   /* device px                        */
     int     _panel_w, _panel_h, _panel_top;   /* device px: the content column     */
@@ -128,7 +130,6 @@ struct SettingsWindow {
     int     _label_w;                        /* widest label on the page           */
     int     _strip_w, _strip_dpi;            /* size the tab strip was measured at  */
     int     _bar_w;                          /* width of the page's scroll bar, 0 = none */
-    int     _seen_tab_h, _seen_foot_h;       /* bands the last repaint covered      */
 
     HFONT  _head_font, _label_font, _small_font, _mono_font, _italic_font; /* [1..1] */
     HBRUSH _bg_brush, _band_brush, _ink_brush;                             /* [1..1] */
@@ -166,7 +167,10 @@ void  settings_paint_panel(SettingsWindow* s, HDC dc, const RECT* area);
 
 bool  settings_hex_to_rgb(const char* hex, int* r, int* g, int* b);
 void  settings_draw_text(HDC dc, const char* utf8, RECT r, HFONT font, COLORREF color);
-void  settings_paint(SettingsWindow* s, HDC dc);
+
+bool  settings_foot_register(void);
+LRESULT CALLBACK settings_foot_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
+void  settings_foot_paint(SettingsWindow* s, HDC dc);
 void  settings_draw_item(SettingsWindow* s, const DRAWITEMSTRUCT* dis);
 
 #endif

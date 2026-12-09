@@ -5,9 +5,10 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-   ui_settings_paint.c - the bands of the settings window, the status line, the
-   warning lines, and the faces of the owner-drawn footer buttons, revert/reset
-   icons and trigger chips. The page itself is painted by ui_settings_panel.c.
+   ui_settings_paint.c - the status band: its window class, its painting and the
+   status text and warning lines it carries, plus the owner-drawn faces of the
+   footer buttons, revert/reset icons, trigger chips and colour swatches. The
+   page itself is painted by ui_settings_panel.c.
    -------------------------------------------------------------------------- */
 
 void settings_draw_text(HDC dc, const char* utf8, RECT r, HFONT font, COLORREF color)
@@ -44,44 +45,87 @@ bool settings_hex_to_rgb(const char* hex, int* r, int* g, int* b)
     return true;
 }
 
-void settings_paint(SettingsWindow* s, HDC dc)
+/* The status band is a child window of its own: it paints the band face, the
+   status line and the warning lines, and owns the footer buttons. */
+bool settings_foot_register(void)
 {
-    RECT client;
-    if (!GetClientRect(s->_hwnd, &client)) return;
-    int w = client.right - client.left;
-    int h = client.bottom - client.top;
+    WNDCLASSEXW wc;
+    memset(&wc, 0, sizeof(wc));
+    wc.cbSize        = sizeof(wc);
+    wc.lpfnWndProc   = settings_foot_proc;
+    wc.hCursor       = LoadCursor(NULL, IDC_ARROW);
+    wc.lpszClassName = SETTINGS_FOOT_CLASS;
+
+    if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+        util_set_error("could not register the status band class");
+        return false;
+    }
+    return true;
+}
+
+void settings_foot_paint(SettingsWindow* s, HDC dc)
+{
+    app_assert(s != NULL);
+    app_assert(dc != NULL);
+
+    RECT band;
+    if (!GetClientRect(s->_foot, &band)) return;
 
     const Config* c = config();
-    COLORREF ink  = RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]);
+    COLORREF ink = RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]);
     UINT dpi = GetDpiForWindow(s->_hwnd);
 
-    FillRect(dc, &client, s->_bg_brush);
-    SetBkMode(dc, TRANSPARENT);
-
-    RECT band = { 0, 0, w, s->_tab_h };
     FillRect(dc, &band, s->_band_brush);
-    RECT foot = { 0, h - s->_foot_h, w, h };
-    FillRect(dc, &foot, s->_band_brush);
-
-    int foot_base = dpi_scale(SET_FOOT_H, dpi);
-    int foot_top  = h - s->_foot_h;
-
-    char status[64];
-    if (s->_pending == 0) strcpy(status, "no changes");
-    else sprintf(status, "%d pending change%s", s->_pending, s->_pending == 1 ? "" : "s");
-    settings_draw_text(dc, status,
-                       (RECT){ s->_pad, h - foot_base + dpi_scale(6, dpi),
-                               w - 4 * dpi_scale(SET_BTN_W, dpi), h - dpi_scale(6, dpi) },
-                       s->_small_font, ink);
+    SetBkMode(dc, TRANSPARENT);
 
     int lines = config_warnings_count(&s->_warnings);
     if (lines > SET_MAX_WARN) lines = SET_MAX_WARN;
     for (int i = 0; i < lines; ++i) {
-        int wy = foot_top + i * dpi_scale(SET_WARN_H, dpi);
+        int wy = i * dpi_scale(SET_WARN_H, dpi);
         settings_draw_text(dc, config_warnings_at(&s->_warnings, i),
-                           (RECT){ s->_pad, wy, w - s->_pad, wy + dpi_scale(SET_WARN_H, dpi) },
+                           (RECT){ s->_pad, wy, band.right - s->_pad,
+                                   wy + dpi_scale(SET_WARN_H, dpi) },
                            s->_mono_font, ink);
     }
+
+    char status[64];
+    if (s->_pending == 0) strcpy(status, "no changes");
+    else sprintf(status, "%d pending change%s", s->_pending, s->_pending == 1 ? "" : "s");
+
+    int text_top = band.bottom - dpi_scale(SET_FOOT_H, dpi) + dpi_scale(6, dpi);
+    settings_draw_text(dc, status,
+                       (RECT){ s->_pad, text_top,
+                               band.right - 4 * dpi_scale(SET_BTN_W, dpi),
+                               text_top + dpi_scale(SET_WARN_H, dpi) },
+                       s->_small_font, ink);
+}
+
+LRESULT CALLBACK settings_foot_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+{
+    SettingsWindow* s = (SettingsWindow*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
+    if (!s) return DefWindowProcW(hwnd, msg, wp, lp);
+
+    switch (msg) {
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            BeginPaint(hwnd, &ps);
+            settings_foot_paint(s, ps.hdc);
+            EndPaint(hwnd, &ps);
+            return 0;
+        }
+
+        case WM_PRINTCLIENT:
+            settings_foot_paint(s, (HDC)wp);
+            return 0;
+
+        case WM_DRAWITEM:
+            settings_draw_item(s, (const DRAWITEMSTRUCT*)lp);
+            return 0;
+
+        case WM_COMMAND:
+            return settings_command(s, wp, lp);
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
 static void draw_face(HDC dc, const RECT* face, const Config* c, const char* text, bool disabled)

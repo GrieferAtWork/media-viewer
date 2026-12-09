@@ -209,7 +209,7 @@ static void t15_22_selecting_in_a_dropdown_stages_the_value(Window* win)
         for (int sel = 0; sel < count; ++sel) {
             SendMessageW(combo, CB_SETCURSEL, sel, 0);
             /* Picking an item in the list sends CBN_SELCHANGE to the parent. */
-            SendMessageW(s->_hwnd, WM_COMMAND,
+            SendMessageW(s->_panel, WM_COMMAND,
                          MAKELONG(SET_ID_CONTROL + (int)(key - config_key_table(NULL)),
                                   CBN_SELCHANGE),
                          (LPARAM)combo);
@@ -301,7 +301,7 @@ static void t15_24_float_edits_stage_decimal_values(Window* win)
     free(staged);
 
     SetWindowTextW(edit, L"banana");
-    SendMessageW(s->_hwnd, WM_COMMAND,
+    SendMessageW(s->_panel, WM_COMMAND,
                  MAKELONG(SET_ID_CONTROL + (int)(config_find_key("zoom-step") -
                                                 config_key_table(NULL)), EN_CHANGE),
                  (LPARAM)edit);
@@ -352,7 +352,7 @@ static void t15_25_colour_edits_drive_the_swatch(Window* win)
     }
 
     SetWindowTextW(edit, L"#12z456");
-    SendMessageW(s->_hwnd, WM_COMMAND,
+    SendMessageW(s->_panel, WM_COMMAND,
                  MAKELONG(SET_ID_CONTROL + (int)(config_find_key("text-selection-color") -
                                                 config_key_table(NULL)), EN_CHANGE),
                  (LPARAM)edit);
@@ -666,7 +666,7 @@ static void t15_36_a_dropdown_shows_and_picks_its_options(Window* win)
                keys[i], key->enums[count - 1]);
 
         int ki = (int)(key - config_key_table(NULL));
-        SendMessageW(s->_hwnd, WM_COMMAND,
+        SendMessageW(s->_panel, WM_COMMAND,
                      MAKELONG(SET_ID_CONTROL + ki, CBN_SELCHANGE), (LPARAM)combo);
 
         char* staged = test_settings_stage_text(s, keys[i]);
@@ -850,7 +850,7 @@ static void t15_46_revert_and_reset_show_their_state(Window* win)
     expect(filter != NULL, "the All settings page has no filter box");
     if (!filter) return;
     SetWindowTextW(filter, L"zoom-step");
-    SendMessageW(s->_hwnd, WM_COMMAND,
+    SendMessageW(s->_panel, WM_COMMAND,
                  MAKELONG(SET_ID_FILTER, EN_CHANGE), (LPARAM)filter);
 
     HWND revert = test_settings_revert(s, "zoom-step");
@@ -889,7 +889,7 @@ static void t15_47_a_fixed_value_clears_its_warning(Window* win)
     expect(edit != NULL, "text-selection-color has no edit");
     if (!edit) return;
 
-    HWND dialog = s->_hwnd;
+    HWND dialog = s->_panel;
     int id = SET_ID_CONTROL + (int)(config_find_key("text-selection-color") -
                                     config_key_table(NULL));
 
