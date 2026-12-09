@@ -474,8 +474,8 @@ the selection field - so the dropped list holds every enum value without a scrol
 Every control of every key is created once, in `WM_CREATE`, and kept for the lifetime of
 the dialog; the page layout is the only place that decides which of them are shown,
 by tab and filter, and a page change resets the scroll offset to 0, so a new page starts
-at its top. Every listed key always has a row, placed at its own row
-position and clipped by the page window when that row is scrolled out of it. Show, hide
+at its top. Every listed key always has a row, placed at its row position shifted by the
+scroll offset and clipped by the page window when that row is scrolled out of it. Show, hide
 and move of a control go through the same `BeginDeferWindowPos`/`DeferWindowPos` entry
 (`SWP_SHOWWINDOW`/`SWP_HIDEWINDOW` with the geometry), so a whole page changes in one
 screen-refreshing cycle; an entry is made only when the control's state or position or
@@ -496,10 +496,13 @@ same way.
 The layout runs only when something changed: tab, filter, size, dpi, trigger removal, Apply,
 Save or Cancel set a dirty flag, and `settings_layout()` returns immediately while it is clear.
 The tab strip is re-measured only when its width or dpi changed; otherwise it is moved back to
-the band it already has. Scrolling does not run it: `settings_set_scroll()` re-derives the row
-positions from the offset and places them. Only the bands whose geometry changed - the strip, the
-status band, the page - are invalidated, and the page window paints only its update
-region.
+the band it already has. Scrolling does not run it: `settings_set_scroll()` shifts the page with
+`ScrollWindowEx(..., NULL, content_column, ..., SW_SCROLLCHILDREN | SW_INVALIDATE)`, which moves
+the painted content and every control of the page at once; the controls are placed once and
+touched again only when the tab, the filter, the dpi, the chips of a binding row or the width of
+the content column changed, so a height change or a scroll leaves them where they are. Only the
+bands whose geometry changed - the strip, the status band, the page - are invalidated, and the
+page window paints only its update region.
 
 Edits go to the staged copy. A rejected value is not stored and shows as a warning line
 (3 at most) in the status band, above the status text; the panel and its rows keep their

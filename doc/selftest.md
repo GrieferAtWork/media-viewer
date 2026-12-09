@@ -74,7 +74,7 @@ is expected. In a release build the media decode and the description read both r
 on helper threads, so the decode can finish before the description thread has been
 scheduled, and the loader check finds nothing running.
 
-### T15.55, T15.56, T15.57
+### T15.55, T15.56
 
 ```
   FAIL  T15.55   budget exceeded on all 3 attempts: 1504 ms, 1160 ms, 1071 ms (limit 1000 ms)

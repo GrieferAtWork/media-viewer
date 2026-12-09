@@ -654,6 +654,7 @@ static void settings_object_free(SettingsWindow* s)
 
     free(s->_ctl);
     free(s->_rows);
+    free(s->_placed_filter);
 
     DBG_memset(s, sizeof(*s));
     free(s);

@@ -12,10 +12,9 @@
 #include "test_frame.h"
 
 /* --------------------------------------------------------------------------
-   Phase 15, scrolling and the tab strip: the panel scrollbar shows up exactly
-   when the page is taller than the panel, tracks its thumb, and moves the rows;
-   the tab band is as tall as the rows the strip used and nothing else is drawn
-   between the tabs and the page.
+   Phase 15, scrolling of the settings page: the panel scrollbar shows up exactly
+   when the page is taller than the panel, tracks its thumb, and moves the rows
+   and the controls of the page with it.
    -------------------------------------------------------------------------- */
 
 static void resize_settings(const SettingsWindow* s, int logical_w, int logical_h)
@@ -291,105 +290,6 @@ static void t15_33_a_filtered_page_that_fits_has_no_scrollbar(void)
     expect(test_settings_scrollbar(s) != NULL,
            "clearing the filter did not bring the scrollbar back");
     expect(scroll_max(s) > 0, "the full page has no scroll range (%d)", scroll_max(s));
-    test_settings_close(s);
-}
-
-/* -------------------------------------------------------------- T15.34 */
-
-/* The tab band is exactly as tall as the rows the strip used: the system tab
-   control draws its underline at the bottom of its own window, so a band taller
-   than the tab rows shows up as a line floating below the tabs. */
-static void t15_34_no_line_between_the_tab_strip_and_the_page(void)
-{
-    SettingsWindow* s = test_settings_open();
-    if (!s) return;
-
-    HWND h = s->_hwnd;
-
-    for (int pass = 0; pass < 2; ++pass) {
-        int logical_w = (pass == 0) ? 1400 : 560;
-        resize_settings(s, logical_w, 620);
-
-        int rows = test_settings_strip_rows(s);
-        int band  = test_settings_strip_height(s);
-
-        int tab_bottom = 0;
-        for (int i = 0; i < test_settings_tab_count(s); ++i) {
-            int x, y, w, hh;
-            if (!test_settings_tab_rect(s, i, &x, &y, &w, &hh)) continue;
-            if (y + hh > tab_bottom) tab_bottom = y + hh;
-        }
-
-        expect(rows == (pass == 0 ? 1 : 2),
-               "a %d px wide strip uses %d rows, expected %d",
-               logical_w, rows, pass == 0 ? 1 : 2);
-        expect(band == tab_bottom,
-               "the tab band is %d px tall while the tabs end at %d px: %d px of dead space "
-               "below the tabs", band, tab_bottom, band - tab_bottom);
-
-        Frame* f = test_window_capture(h);
-        if (f) {
-            int bg_r = config()->display_bg[0], bg_g = config()->display_bg[1], bg_b = config()->display_bg[2];
-            int cw = client_width(h);
-            for (int y = tab_bottom; y < band; ++y) {
-                int r, g, b, a;
-                if (!test_frame_px(f, cw / 2, y, &r, &g, &b, &a)) continue;
-                expect(r == bg_r && g == bg_g && b == bg_b,
-                       "row %d inside the tab band is %d,%d,%d instead of the panel background",
-                       y, r, g, b);
-            }
-            test_frame_free(f);
-        }
-    }
-    test_settings_close(s);
-}
-
-/* -------------------------------------------------------------- T15.37 */
-
-/* A change of height alone keeps the strip band tight around the tabs: the
-    strip is only measured when its width changes, so a vertical resize must
-    not leave a band below the tab rows. */
-static void t15_37_a_vertical_resize_keeps_the_strip_tight(void)
-{
-    SettingsWindow* s = test_settings_open();
-    if (!s) return;
-
-    HWND h = s->_hwnd;
-    resize_settings(s, 780, 620);
-
-    for (int pass = 0; pass < 3; ++pass) {
-        int logical_h = (pass == 0) ? 620 : (pass == 1) ? 460 : 700;
-        resize_settings(s, 780, logical_h);
-
-        int band  = test_settings_strip_height(s);
-        int tabs  = 0;
-        for (int i = 0; i < test_settings_tab_count(s); ++i) {
-            int x, y, w, hh;
-            if (!test_settings_tab_rect(s, i, &x, &y, &w, &hh)) continue;
-            if (y + hh > tabs) tabs = y + hh;
-        }
-
-        RECT tc;
-        gle_warnif(!GetWindowRect(test_settings_tab_control(s), &tc));
-        int strip_h = tc.bottom - tc.top;
-
-        expect(band == tabs, "after a height change to %d the band is %d px while the tabs end at %d px",
-               logical_h, band, tabs);
-        expect(strip_h == band, "the tab control is %d px tall, the band %d px", strip_h, band);
-
-        Frame* f = test_window_capture(h);
-        if (f) {
-            int cw = client_width(h);
-            int bg_r = config()->display_bg[0], bg_g = config()->display_bg[1], bg_b = config()->display_bg[2];
-            for (int y = tabs; y < band; ++y) {
-                int r, g, b, a;
-                if (!test_frame_px(f, cw / 2, y, &r, &g, &b, &a)) continue;
-                expect(r == bg_r && g == bg_g && b == bg_b,
-                       "row %d of the strip band is %d,%d,%d instead of the panel background", y, r, g, b);
-            }
-            test_frame_free(f);
-        }
-    }
     test_settings_close(s);
 }
 
@@ -737,238 +637,89 @@ static void t15_49_the_page_is_a_window_with_a_scroll_bar(void)
     test_settings_close(s);
 }
 
-/* -------------------------------------------------------------- T15.50 */
+/* -------------------------------------------------------------- T15.60 */
 
-/* A layout that has nothing to change leaves every control exactly where it is. */
-static void t15_50_a_layout_with_nothing_changed_moves_nothing(void)
+/* Scrolling shifts the whole page with ScrollWindowEx: every control of the
+   page, inside the panel or outside it, ends up at its row's content offset
+   minus the scroll position. */
+static void t15_60_scrolling_shifts_every_control_with_the_page(void)
 {
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "all");
     resize_settings(s, 780, 620);
-    scroll_to(s, SB_PAGEDOWN, 0);
-
-    static const char* keys[] = { "zoom-step", "autoplay", "display-background", "pan-invert" };
-    RECT before[countof(keys)];
-    for (int i = 0; i < (int)countof(keys); ++i) {
-        HWND h = test_settings_control(s, keys[i]);
-        expect(h != NULL, "'%s' has no control", keys[i]);
-        if (!h) { test_settings_close(s); return; }
-        expect(GetWindowRect(h, &before[i]), "the '%s' control has no rectangle", keys[i]);
-    }
-
-    /* The same text, the same scroll position, the same window size. */
-    HWND filter = test_settings_filter(s);
-    if (filter)
-        SendMessageW(s->_panel, WM_COMMAND,
-                     MAKELONG(SET_ID_FILTER, EN_CHANGE), (LPARAM)filter);
-    scroll_to(s, SB_THUMBPOSITION, s->_scroll_pos);
-    settings_layout(s);
-
-    for (int i = 0; i < (int)countof(keys); ++i) {
-        RECT now;
-        HWND h = test_settings_control(s, keys[i]);
-        if (!h || !GetWindowRect(h, &now)) continue;
-        expect(now.left == before[i].left && now.top == before[i].top &&
-               now.right == before[i].right && now.bottom == before[i].bottom,
-               "the '%s' control moved although nothing changed", keys[i]);
-    }
-
-    expect(s->_dirty == false, "a layout with no changes left the page marked dirty");
-    test_settings_close(s);
-}
-
-/* -------------------------------------------------------------- T15.51 */
-
-/* Dragging the window's size on the busiest page re-lays out quickly: every
-   resize of the All settings page finishes well inside the test budget. */
-static void t15_51_resizing_the_all_page_is_fast(void)
-{
-    SettingsWindow* s = test_settings_open();
-    if (!s) return;
-
-    test_settings_tab(s, "all");
-    resize_settings(s, 780, 620);
-
-    unsigned long long total = 0;
-    for (int step = 0; step < 8; ++step) {
-        int logical = 420 + step * 60;
-        unsigned long long start = GetTickCount64();
-        resize_settings(s, 780, logical);
-        total += GetTickCount64() - start;
-    }
-
-    expect(total < 400, "eight resizes of the All settings page took %llu ms", total);
-    test_settings_close(s);
-}
-
-/* -------------------------------------------------------------- T15.52 */
-
-/* Changing only the height changes the bands, not the page: every control keeps
-   the rectangle it had, and a control keeps its own height instead of being
-   clamped to the bottom of the page. */
-static void t15_52_a_height_change_leaves_the_page_alone(void)
-{
-    SettingsWindow* s = test_settings_open();
-    if (!s) return;
-
-    test_settings_tab(s, "all");
-    resize_settings(s, 780, 620);
-
-    static const char* keys[] = { "autoplay", "zoom-step", "upscale-image", "bind-zoom-cycle" };
-    RECT before[countof(keys)];
-    for (int i = 0; i < (int)countof(keys); ++i) {
-        HWND h = test_settings_control(s, keys[i]);
-        expect(h != NULL, "'%s' has no control", keys[i]);
-        if (!h) { test_settings_close(s); return; }
-        expect(GetWindowRect(h, &before[i]), "the '%s' control has no rectangle", keys[i]);
-    }
-
-    UINT dpi = GetDpiForWindow(s->_hwnd);
-    int box_h = dpi_scale(SET_EDIT_H, dpi);
-
-    for (int step = 0; step < 4; ++step) {
-        resize_settings(s, 780, 460 + step * 80);
-
-        for (int i = 0; i < (int)countof(keys); ++i) {
-            HWND h = test_settings_control(s, keys[i]);
-            RECT now;
-            if (!h || !GetWindowRect(h, &now)) continue;
-            expect(now.left == before[i].left && now.right == before[i].right &&
-                   now.top == before[i].top && now.bottom == before[i].bottom,
-                   "the '%s' control moved when only the height changed: %d,%d -> %d,%d",
-                   keys[i], before[i].top, before[i].bottom, now.top, now.bottom);
-
-            int hh = now.bottom - now.top;
-            const ConfigKey* key = config_find_key(keys[i]);
-            if (key && (key->kind == CFG_BOOL || key->kind == CFG_FLOAT))
-                expect(hh == box_h, "the '%s' control is %d px tall, its height is %d px",
-                       keys[i], hh, box_h);
-        }
-
-        int max, pos;
-        expect(test_settings_scroll(s, &max, &pos), "the page has no scroll range");
-        expect(pos == 0, "the height change scrolled the page to %d", pos);
-
-        int bx, by, bw, bh;
-        expect(test_settings_panel_rect(s, &bx, &by, &bw, &bh), "the page has no rectangle");
-        expect(by + bh <= client_height(s->_hwnd),
-              "the page extends %d px past the window's client area",
-              by + bh - client_height(s->_hwnd));
-    }
-    test_settings_close(s);
-}
-
-/* -------------------------------------------------------------- T15.53 */
-
-/* A control positioned outside the page window's client area is not drawn: the
-   system clips children to their parent's client area. */
-static void t15_53_a_control_outside_the_page_is_clipped(void)
-{
-    SettingsWindow* s = test_settings_open();
-    if (!s) return;
-
-    test_settings_tab(s, "general");
-    resize_settings(s, 780, 620);
-
-    HWND h = s->_hwnd;
-    HWND box = test_settings_control(s, "autoplay");
-    expect(box != NULL, "'autoplay' has no control");
-    if (!box) { test_settings_close(s); return; }
-
-    int px, py, pw, ph;
-    if (!test_settings_panel_rect(s, &px, &py, &pw, &ph)) { test_settings_close(s); return; }
-
-    gle_warnif(!MoveWindow(box, 30, ph + 10, 30, 30, TRUE));
-
-    Frame* f = test_window_capture(h);
-    if (!f) { test_settings_close(s); return; }
-
-    int r, g, b, a;
-    expect(test_frame_px(f, px + 45, py + ph + 25, &r, &g, &b, &a),
-           "nothing was captured over the footer band");
-    expect(abs(r - config()->bar_bg[0]) <= 24 && abs(g - config()->bar_bg[1]) <= 24 &&
-           abs(b - config()->bar_bg[2]) <= 24,
-           "the control outside the page is drawn at (%d,%d) as %d,%d,%d",
-           px + 45, py + ph + 25, r, g, b);
-
-    test_frame_free(f);
-    test_settings_close(s);
-}
-
-/* -------------------------------------------------------------- T15.54 */
-
-/* Pixels of ink in a rectangle of the page: text drawn over the page
-   background. */
-static int page_ink(const Frame* f, int x0, int y0, int x1, int y1)
-{
-    const Config* c = config();
-    int ink = 0;
-    for (int y = y0; y < y1; ++y) {
-        for (int x = x0; x < x1; ++x) {
-            int r, g, b, a;
-            if (!test_frame_px(f, x, y, &r, &g, &b, &a)) continue;
-            if (abs(r - c->display_bg[0]) > 16 ||
-                abs(g - c->display_bg[1]) > 16 ||
-                abs(b - c->display_bg[2]) > 16)
-                ++ink;
-        }
-    }
-    return ink;
-}
-
-/* A page change starts at the top: every row of the new page sits inside the
-   page window and its label is painted. */
-static void t15_54_a_tab_change_starts_the_page_at_the_top(void)
-{
-    SettingsWindow* s = test_settings_open();
-    if (!s) return;
-
-    HWND h = s->_hwnd;
-    test_settings_tab(s, "all");
-    resize_settings(s, 780, 620);
-
-    int max = scroll_max(s);
-    expect(max > 0, "the All settings page does not overflow a 620 px window (max %d)", max);
-    scroll_to(s, SB_THUMBPOSITION, max);
 
     int px, py, pw, ph;
     expect(test_settings_panel_rect(s, &px, &py, &pw, &ph), "the page has no rectangle");
 
-    test_settings_tab(s, "zoom");
-    resize_settings(s, 780, 620);
+    int max = scroll_max(s);
+    expect(max > 0, "the All settings page does not overflow the panel");
 
-    int rows = test_settings_control_count(s);
-    expect(rows > 0, "the 'zoom' tab lists no keys");
+    for (int step = 0; step < 3; ++step) {
+        scroll_to(s, SB_PAGEDOWN, 0);
 
-    int mx, pos;
-    expect(test_settings_scroll(s, &mx, &pos) && pos == 0,
-           "the page of the 'zoom' tab starts at scroll position %d", pos);
+        int pos = s->_scroll_pos;
+        for (int r = 0; r < s->_row_count; ++r) {
+            const SettingsRow* row = &s->_rows[r];
+            if (row->type != ROW_CONTROL) continue;
 
-    int outside = 0;
-    for (int r = 0; r < rows; ++r) {
-        const char* name = test_settings_control_name(s, r);
+            HWND ctrl = s->_ctl[row->key].value;
+            if (!ctrl) continue;
+
+            int x, y, w, hh;
+            const char* name = config_key_table(NULL)[row->key].name;
+            if (!test_settings_row_rect(s, name, &x, &y, &w, &hh)) continue;
+
+            int want = py + row->y - pos;
+            expect(y == want, "scrolling to %d left the '%s' control at %d, expected %d",
+                   pos, name, y, want);
+        }
+    }
+
+    /* The rows painted on the page moved with the controls: every label inside
+       the panel still carries ink at its own rectangle. */
+    Frame* f = test_window_capture(s->_hwnd);
+    if (f) {
+        const Config* c = config();
+        for (int r = 0; r < s->_row_count; ++r) {
+            const SettingsRow* row = &s->_rows[r];
+            if (row->type != ROW_CONTROL) continue;
+
+            int lx, ly, lw, lh;
+            const char* name = config_key_table(NULL)[row->key].name;
+            if (!test_settings_label_rect(s, name, &lx, &ly, &lw, &lh)) continue;
+            if (ly < py || ly + lh > py + ph) continue;
+
+            int ink = 0;
+            for (int y = ly; y < ly + lh; ++y) {
+                for (int x = lx; x < lx + lw; ++x) {
+                    int cr, cg, cb, ca;
+                    if (!test_frame_px(f, x, y, &cr, &cg, &cb, &ca)) continue;
+                    if (abs(cr - c->display_bg[0]) > 16 ||
+                        abs(cg - c->display_bg[1]) > 16 ||
+                        abs(cb - c->display_bg[2]) > 16) ++ink;
+                }
+            }
+            expect(ink > 0, "the label of row %d has no ink after scrolling to %d",
+                   r, s->_scroll_pos);
+        }
+        test_frame_free(f);
+    }
+
+    /* Back to the top: the controls that scrolled out come back with the page. */
+    scroll_to(s, SB_THUMBPOSITION, 0);
+    for (int r = 0; r < s->_row_count; ++r) {
+        const SettingsRow* row = &s->_rows[r];
+        if (row->type != ROW_CONTROL) continue;
+
+        const char* name = config_key_table(NULL)[row->key].name;
         int x, y, w, hh;
         if (!test_settings_row_rect(s, name, &x, &y, &w, &hh)) continue;
-        if (y + hh <= py || y >= py + ph) ++outside;
+        expect(y == py + row->y, "the '%s' control ended at %d instead of %d",
+               name, y, py + row->y);
     }
-    expect(outside == 0, "%d of the %d rows of the new page lie outside the page window",
-           outside, rows);
 
-    Frame* f = test_window_capture(h);
-    if (!f) { test_settings_close(s); return; }
-
-    int painted = 0;
-    for (int r = 0; r < rows; ++r) {
-        const char* name = test_settings_control_name(s, r);
-        int lx, ly, lw, lh;
-        if (!test_settings_label_rect(s, name, &lx, &ly, &lw, &lh)) continue;
-        if (page_ink(f, lx, ly, lx + lw, ly + lh) > 0) ++painted;
-    }
-    expect(painted == rows, "the 'zoom' page paints %d of its %d labels", painted, rows);
-
-    test_frame_free(f);
     test_settings_close(s);
 }
 
@@ -976,18 +727,12 @@ const Test phase15_scroll_tests[] = {
     UNIT_TEST("T15.31", "the scrollbar shows up only when the page overflows",      t15_31_the_scrollbar_appears_only_when_the_page_overflows),
     UNIT_TEST("T15.32", "line, page and thumb requests move the page and the thumb",t15_32_scrolling_moves_the_rows_and_the_thumb),
     UNIT_TEST("T15.33", "a filtered page that fits has no scrollbar",               t15_33_a_filtered_page_that_fits_has_no_scrollbar),
-    UNIT_TEST("T15.34", "nothing is drawn between the tab strip and the page",      t15_34_no_line_between_the_tab_strip_and_the_page),
-    UNIT_TEST("T15.37", "a vertical resize keeps the strip band tight",             t15_37_a_vertical_resize_keeps_the_strip_tight),
     UNIT_TEST("T15.39", "scrolled controls are clipped by the page window",         t15_39_scrolled_controls_stay_inside_the_panel),
     UNIT_TEST("T15.40", "the thumb height follows the visible page",                t15_40_the_thumb_matches_the_visible_page),
     UNIT_TEST("T15.42", "dragging the thumb tracks the page step by step",          t15_42_dragging_the_thumb_moves_the_page),
     UNIT_TEST("T15.43", "the panel has a single vertical scroll bar",               t15_43_the_panel_has_one_vertical_scrollbar),
     UNIT_TEST("T15.45", "the mouse wheel scrolls the page by rows",                 t15_45_the_wheel_scrolls_the_page),
     UNIT_TEST("T15.49", "the page is a window with a standard scroll bar",          t15_49_the_page_is_a_window_with_a_scroll_bar),
-    UNIT_TEST("T15.50", "a layout with nothing changed moves nothing",              t15_50_a_layout_with_nothing_changed_moves_nothing),
-    UNIT_TEST("T15.51", "resizing the All settings page is fast",                   t15_51_resizing_the_all_page_is_fast),
-    UNIT_TEST("T15.52", "a height change leaves the page controls alone",           t15_52_a_height_change_leaves_the_page_alone),
-    UNIT_TEST("T15.53", "a control outside the page window is clipped",             t15_53_a_control_outside_the_page_is_clipped),
-    UNIT_TEST("T15.54", "a tab change starts the page at the top",                  t15_54_a_tab_change_starts_the_page_at_the_top),
+    UNIT_TEST("T15.60", "scrolling shifts every control with the page",              t15_60_scrolling_shifts_every_control_with_the_page),
     TEST_TABLE_END
 };

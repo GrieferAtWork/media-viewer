@@ -410,6 +410,39 @@ static void refresh_states(SettingsWindow* s)
     }
 }
 
+/* ---------------------------------------------------------------- scrolling */
+
+/* The content column of the page: everything left of the scroll bar. */
+static bool page_content_rect(const SettingsWindow* s, RECT* out)
+{
+    app_assert(s != NULL);
+    app_assert(out != NULL);
+
+    RECT client;
+    if (!GetClientRect(s->_panel, &client)) return false;
+
+    int bx, by, bw, bh;
+    int right = client.right;
+    if (settings_panel_bar_rect(s, &bx, &by, &bw, &bh) && bx < right) right = bx;
+    if (right <= 0) return false;
+
+    *out = (RECT){ 0, 0, right, client.bottom };
+    return true;
+}
+
+/* Shift the page and its controls by `delta` content pixels: positive `delta`
+   brings content from below into view. The scroll bar stands to the right of
+   the content column and is left out of the clip; every child of the page moves
+   with the content, so no control is placed again here. */
+static void scroll_page(SettingsWindow* s, int delta)
+{
+    RECT clip;
+    if (!page_content_rect(s, &clip)) return;
+
+    gle_warnif(!ScrollWindowEx(s->_panel, 0, -delta, NULL, &clip, NULL, NULL,
+                               SW_SCROLLCHILDREN | SW_INVALIDATE));
+}
+
 /* The page window's scroll bar: a page that covers the whole range shows no
    thumb. nMax is the last position, hence content_h - 1. */
 static void apply_scroll_info(SettingsWindow* s)
@@ -485,7 +518,7 @@ void settings_layout(SettingsWindow* s)
     build_rows(s, table, filter, dpi);
 
     int max_scroll = settings_larger(0, s->_content_h - s->_panel_h);
-    if (s->_scroll_pos > max_scroll) s->_scroll_pos = max_scroll;
+    if (s->_scroll_pos > max_scroll) settings_set_scroll(s, max_scroll);
     apply_scroll_info(s);
     s->_bar_w = settings_panel_bar_width(s);
 
@@ -506,9 +539,29 @@ void settings_layout(SettingsWindow* s)
     size_columns(s, table, meas, dpi);
     if (meas) ReleaseDC(s->_panel, meas);
 
+    /* The controls are placed once and touched again only when the page itself
+       changed: its tab, its filter, its dpi, the chips of a binding row or the
+       width of the content column. A height change or a scroll leaves every
+       control where it is. */
+    int chips = 0;
+    for (int i = 0; i < config_key_count(); ++i) chips += s->_ctl[i].chip_count;
+
+    bool same_filter = (filter && s->_placed_filter && strcmp(filter, s->_placed_filter) == 0) ||
+                       (!filter && !s->_placed_filter);
+    if (s->_panel_w != s->_placed_w || s->_tab != s->_placed_tab ||
+        (int)dpi != s->_placed_dpi || chips != s->_placed_chips || !same_filter) {
+        place_page(s, table, dpi);
+
+        s->_placed_w    = s->_panel_w;
+        s->_placed_tab  = s->_tab;
+        s->_placed_dpi  = (int)dpi;
+        s->_placed_chips = chips;
+        free(s->_placed_filter);
+        s->_placed_filter = filter ? heap_strdup(filter) : NULL;
+    }
+
     free(filter);
 
-    place_page(s, table, dpi);
     refresh_states(s);
 
     /* The band repaints its own face, status line and warnings. */
@@ -527,10 +580,9 @@ void settings_set_scroll(SettingsWindow* s, int pos)
     pos = settings_smaller(settings_larger(0, pos), max);
     if (pos == s->_scroll_pos) return;
 
+    scroll_page(s, pos - s->_scroll_pos);
     s->_scroll_pos = pos;
-    place_page(s, config_key_table(NULL), GetDpiForWindow(s->_hwnd));
     apply_scroll_info(s);
-    gle_warnif(!InvalidateRect(s->_panel, NULL, FALSE));
 }
 
 int settings_wheel_notches(WPARAM wp)

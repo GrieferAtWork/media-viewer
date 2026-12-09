@@ -88,6 +88,7 @@ static const struct { int phase; const Test* tests; } g_tables[] = {
     { 15, phase15_settings_tests },
     { 15, phase15_input_tests },
     { 15, phase15_scroll_tests },
+    { 15, phase15_layout_tests },
     { 15, phase15_edit_tests },
 };
 

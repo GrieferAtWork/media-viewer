@@ -141,6 +141,13 @@ struct SettingsWindow {
     int     _strip_w, _strip_dpi;            /* size the tab strip was measured at   */
     int     _bar_w;                          /* width of the page's scroll bar, 0 = none */
 
+    /* The page whose controls were last placed. Control geometry follows the
+       tab, the filter, the dpi and the width of the content column; the page
+       height and the scroll position do not touch it. */
+    int     _placed_tab, _placed_dpi, _placed_w;
+    int     _placed_chips;                   /* chips shown by that placement        */
+    char*   _placed_filter;                  /* [0..1] [owned] filter it was built with */
+
     HFONT  _head_font, _label_font, _small_font, _mono_font, _italic_font; /* [0..1] [owned] */
     HBRUSH _bg_brush, _band_brush, _ink_brush;                             /* [0..1] [owned] */
 
