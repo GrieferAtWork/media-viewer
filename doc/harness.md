@@ -17,8 +17,8 @@ media-viewer.exe --preload-ffmpeg-dlls      loads the FFmpeg dlls and exits
 ```
 
 `build.bat` compiles through msbuild on `.vs\media-viewer.sln`
-(`.vs\media-viewer.vcxproj`): the `Debug`, `Release` and `Dist` configurations,
-objects in `build\app_d`, `build\app_r`, `build\app_dist`.
+(`.vs\media-viewer.vcxproj`): the `Debug` and `Release` configurations,
+objects in `build\app_d`, `build\app_r`.
 
 All builds emit `.pdb` files. Exit codes: `doc/exit-codes.md`.
 

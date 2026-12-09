@@ -1,6 +1,6 @@
 # Missing TAB / SHIFT+TAB navigation between inputs
 
-TAB and SHIFT+TAB do not move focus between the editable inputs in the settings dialog.
+TAB and SHIFT+TAB do not move focus between the editable/clickable inputs in the settings dialog.
 
 Use the standard dialog-manager traversal: give every editable control `WS_TABSTOP` and
 create it in the order the fields appear on the panel. No custom focus handling.
