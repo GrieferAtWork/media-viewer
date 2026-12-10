@@ -14,6 +14,7 @@
 #include "vieworder.h"
 #include "watch.h"
 #include "posstore.h"
+#include "drop.h"
 
 /* --------------------------------------------------------------------------
    window.c - a top-level GDI window and the components belonging to it (menu,
@@ -102,6 +103,15 @@ void         window_close_about(Window* window);   /* destroy it when there is o
 /* The settings window belongs to the app: it is opened as an owned window of
    this one and closed by class lookup. */
 void            window_toggle_settings(Window* window);
+
+/* Re-open this window's content around `path`: the pipeline, the view order and
+   the change watches are finalized and built again with that file, exactly as
+   they were when the app started with it. The window itself - geometry, show
+   state, controls - is untouched. */
+void            window_open_file(Window* window, const char* path);
+
+/* The drop target this window owns: prepared with it, ended with it. */
+DropTarget*     window_drop_target(Window* window);
 
 void    window_monitor_size(Window* window, int* w, int* h);
 /* The monitor the window lives on, in screen coordinates. */

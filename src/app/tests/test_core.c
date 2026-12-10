@@ -53,6 +53,7 @@ static const struct { int phase; const Test* tests; } g_tables[] = {
     { 1, phase1_window_tests },
     { 2, phase2_tests },
     { 2, phase2_bar_tests },
+    { 2, phase2_drop_tests },
     { 3, phase3_tests },
     { 4, phase4_tests },
     { 4, phase4_5_tests },

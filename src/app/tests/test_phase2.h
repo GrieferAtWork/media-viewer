@@ -10,7 +10,8 @@
    exist, when they are shown, and how the status text is clipped.
    -------------------------------------------------------------------------- */
 
-extern const Test phase2_tests[];      /* T2.1 - T2.11, T2.16 - T2.18 */
-extern const Test phase2_bar_tests[];  /* T2.12 - T2.15 */
+extern const Test phase2_tests[];         /* T2.1 - T2.11, T2.16 - T2.18 */
+extern const Test phase2_bar_tests[];     /* T2.12 - T2.15 */
+extern const Test phase2_drop_tests[];    /* T2.19 - T2.26 */
 
 #endif

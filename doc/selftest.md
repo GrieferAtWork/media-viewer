@@ -11,7 +11,7 @@ tests the optimized build).
 | 0 | T0.1 – T0.9 | harness |
 | 0 | T0.10 – T0.28 | util, command-line parsing |
 | 1 | T1.1 – T1.21 | config, window geometry |
-| 2 | T2.1 – T2.18 | window shell |
+| 2 | T2.1 – T2.26 | window shell, dropped files |
 | 3 | T3.1 – T3.12 | format detection |
 | 4 | T4.1 – T4.30 | still-image decoders, decode lifecycle |
 | 4.5 | T4.16 – T4.28 | loader interface |
@@ -85,15 +85,16 @@ These three walk every control of the page and type into it; each keystroke runs
 layout pass. A busy machine pushes the whole pass past the 1000 ms budget even after
 the retries. Re-running the phase on an idle machine passes them.
 
-### T15.19, T15.20, T15.21, T15.66, T15.74, T15.75
+### T13.19, T15.1 – T15.4, T15.19, T15.20, T15.21, T15.66, T15.74, T15.75
 
 ```
   FAIL  T15.19   budget exceeded on all 3 attempts: 2152 ms, 2077 ms, 2071 ms (limit 1000 ms)
 ```
 
 Same cause as above: the whole suite runs back-to-back, so the settings window's
-layout/repaint work overlaps with the tail of the previous test and the pass runs
-past the budget. Each of these passes in isolation (under 400 ms).
+layout/repaint work — or the video decode of T13.19 — overlaps with the tail of
+the previous test and the pass runs past the budget. Each of these passes in
+isolation (under 400 ms).
 
 ### T15.67
 

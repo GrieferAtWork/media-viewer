@@ -1,6 +1,7 @@
 #include "definc.h"
 
 #include <windows.h>
+#include <ole2.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,6 +28,8 @@ static int run_settings_shot(const char* tab);
 #endif // !WITHOUT_TESTS
 
 /* Release everything we own before the process exits. */
+static bool g_ole_ready = false;
+
 static void shutdown_all(void)
 {
     icons_shutdown();
@@ -38,6 +41,7 @@ static void shutdown_all(void)
     perf_trace_close();       /* flush and release the perf log */
 #endif // !WITHOUT_TESTS
     util_thread_shutdown();   /* this thread's last-error slot */
+    if (g_ole_ready) OleUninitialize();
 }
 
 int main(void)
@@ -52,6 +56,11 @@ int main(void)
 #ifndef WITHOUT_TESTS
     perf_trace_start();
 #endif // !WITHOUT_TESTS
+
+    /* Registering a window as a drop target needs OLE's COM initialisation:
+       with plain CoInitializeEx, RegisterDragDrop fails. */
+    g_ole_ready = SUCCEEDED(OleInitialize(NULL));
+    gle_warnif(!g_ole_ready);
 
     /* Attach the spawning console if none was inherited: the report needs it. */
     util_attach_console();

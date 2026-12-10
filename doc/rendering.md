@@ -58,6 +58,9 @@ of windows can exist.
   (`doc/vieworder.md`).
 - `WM_MOUSEMOVE`/`WM_MOUSELEAVE` open/close the touchpad raw-input hook; `WM_INPUT`
   passes the raw report to `touchpad.c` (`doc/touchpad.md`).
+- `WM_DROPFILES` hands the shell's file list to `drop_shell_files()`; the window is
+  also registered as an OLE drop target. A drop re-initializes the content exactly
+  as a command-line file does (`doc/drop.md`).
 
 ## The composite buffer
 

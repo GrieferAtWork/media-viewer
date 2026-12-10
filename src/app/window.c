@@ -37,6 +37,7 @@ struct Window {
     ViewOrder       _media_order;          /* [owned] the order Prev/Next walks */
     Input           _input;                /* the key/pointer state of this window's messages */
     ChangeWatchManager _watch_manager;     /* [owned] one watch per directory holding a file on display */
+    DropTarget        _drop_target;        /* [owned] the shell and OLE drop target of this window */
     PosStore*         _posstore;           /* [0..1] [owned] remembered positions of this window's media */
     AboutWindow*      _about;              /* [0..1] [owned] the About window: NULL while it is closed */
 
@@ -165,6 +166,9 @@ Input* window_input(Window* w) { app_assert(w != NULL); return &w->_input; }
    with it. */
 ChangeWatchManager* window_change_manager(Window* w) { app_assert(w != NULL); return &w->_watch_manager; }
 
+/* The drop target of this window: prepared with it, ended with it. */
+DropTarget* window_drop_target(Window* w) { app_assert(w != NULL); return &w->_drop_target; }
+
 PosStore* window_posstore(Window* w) { app_assert(w != NULL); return w->_posstore; }
 
 /* The About window: the object exists only while the window is open. */
@@ -198,6 +202,35 @@ void window_toggle_settings(Window* w)
 }
 
 void window_menu_show(Window* w, int x, int y) { ui_menu_show(window_menu(w), x, y); }
+
+/* Re-open the window's content around `path`: everything on screen is finalized
+   and built again with that file, the way it was built at startup. The window
+   itself - geometry, show state, controls - stays as it is. */
+void window_open_file(Window* w, const char* path)
+{
+    app_assert(w != NULL);
+    if (!w->_hwnd || !path) return;
+
+    render_fini(window_render(w));                 /* the items, their decode threads and their panes */
+    watch_manager_fini(window_change_manager(w));  /* no file is watched any more */
+    vo_shutdown(window_view_order(w));             /* the walk ends: its thread is joined, the list is empty */
+
+    if (!render_init(window_render(w), w)) {
+        show_messagebox("The viewer could not rebuild its display.\n\n%s", util_last_error());
+        window_request_close(w);
+        return;
+    }
+    watch_manager_init(window_change_manager(w));
+
+    /* The order starts over with the dropped file, then fills in from the
+       Explorer view the way a freshly opened file does. */
+    const char* alone[1] = { path };
+    vo_seed(window_view_order(w), alone, 1, path);
+    render_show(window_render(w), path);
+    vo_start(window_view_order(w), path, GetForegroundWindow(), NULL, 0);
+
+    ui_invalidate(window_render(w));
+}
 
 /* The title-bar text: the media item on screen by its basename, or the message
    the media area shows when there is no item. */
@@ -505,6 +538,11 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             free((void*)lp);
             return 0;
 
+        case WM_DROPFILES:
+            /* The shell dropped files onto the window: wp is the drop handle. */
+            drop_shell_files(w, (HDROP)wp);
+            return 0;
+
         case WM_INPUT:
             /* Raw input reports from the pad this window's session owns. */
             touchpad_motion_handle_input(window_touchpad(w), (HRAWINPUT)lp);
@@ -678,6 +716,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                posts the quit that ends the message loop in main.c. The object
                itself is released by its owner with window_destroy(). */
             window_close_about(w);
+            drop_target_fini(window_drop_target(w));   /* the HWND goes with the drop target */
             gle_warnif(!DestroyWindow(hwnd));
             w->_hwnd = NULL;
             return 0;
@@ -812,6 +851,10 @@ Window* window_create(const char* title)
     touchpad_motion_init(window_touchpad(w), w);
     if (window_pointer_is_over(w)) touchpad_motion_open(window_touchpad(w));
 
+    /* Files dropped on the window open in it. The OLE registration can fail;
+       the shell's WM_DROPFILES path works either way. */
+    gle_warnif(!drop_target_init(window_drop_target(w), w));
+
     ui_invalidate(window_render(w));
     return w;
 }
@@ -824,6 +867,7 @@ void window_destroy(Window* w)
         gle_warnif(!SetWindowLongPtrW(w->_hwnd, GWLP_USERDATA, (LONG_PTR)NULL));
 
     touchpad_motion_fini(window_touchpad(w));        /* the pad goes with the window */
+    if (w->_hwnd) drop_target_fini(window_drop_target(w));  /* the target goes with the HWND */
     render_fini(window_render(w));                 /* the media items, their decode threads and their
                                                    panes go with the window; releasing the items
                                                    releases their watch registrations */
