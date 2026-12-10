@@ -514,8 +514,9 @@ bands whose geometry changed - the strip, the status band, the page - are invali
 page window paints only its update region.
 
 Edits go to the staged copy. A rejected value is not stored and shows as a warning line
-(3 at most) in the status band, above the status text; the panel and its rows keep their
-places. A key keeps only the warnings of its latest attempt, so
+(3 at most) in the status band, above the status text; the status text is drawn from the
+band's bottom minus `SET_FOOT_H` plus 6 down to the band's bottom edge, so descenders are not
+clipped; the panel and its rows keep their places. A key keeps only the warnings of its latest attempt, so
 a value that is accepted clears the ones its key had - a text identical to the staged one
 counts as an attempt and clears them as well. Text the dialog writes into a control
 itself (`_self_text`) is not an attempt: a clamped value keeps its warning. Apply commits the stage to the live

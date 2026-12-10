@@ -412,7 +412,7 @@ bool test_settings_status_rect(const SettingsWindow* s, int* x, int* y, int* w, 
     *x = s->_pad;
     *y = (client.bottom - client.top) - dpi_scale(SET_FOOT_H, dpi) + dpi_scale(6, dpi);
     *w = (client.right - client.left) - 4 * dpi_scale(SET_BTN_W, dpi) - s->_pad;
-    *h = dpi_scale(SET_WARN_H, dpi);
+    *h = (client.bottom - client.top) - *y;
     return true;
 }
 

@@ -97,7 +97,7 @@ void settings_foot_paint(SettingsWindow* s, HDC dc)
     settings_draw_text(dc, status,
                        (RECT){ s->_pad, text_top,
                                band.right - 4 * dpi_scale(SET_BTN_W, dpi),
-                               text_top + dpi_scale(SET_WARN_H, dpi) },
+                               band.bottom },
                        s->_small_font, ink);
 }
 
