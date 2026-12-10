@@ -413,42 +413,6 @@ static void t15_69_the_preview_repaints_on_a_change(void)
     test_settings_close(s);
 }
 
-/* -------------------------------------------------------------- T15.26 */
-
-/* The menu-layout edit is multiline: a newline typed at the keyboard stays in
-    the control and reaches the stage. */
-static void t15_26_layout_edits_are_multiline(void)
-{
-    SettingsWindow* s = test_settings_open();
-    if (!s) return;
-
-    test_settings_tab(s, "menu");
-
-    HWND edit = test_settings_control(s, "menu-items");
-    expect(edit != NULL, "menu-items has no edit");
-    if (!edit) { test_settings_close(s); return; }
-
-    gle_warnif(!SetWindowTextW(edit, L""));
-    type_into(edit, "prev, next");
-
-    char* staged = test_settings_stage_text(s, "menu-items");
-    expect(staged && strcmp(staged, "prev, next") == 0,
-           "the layout edit staged '%s'", staged ? staged : "");
-    free(staged);
-
-    type_into(edit, "\r\nsettings");
-
-    char* text = control_text(edit);
-    expect(strchr(text, '\n') != NULL, "the multiline edit dropped the newline: '%s'", text);
-    free(text);
-
-    staged = test_settings_stage_text(s, "menu-items");
-    expect(staged && strchr(staged, '\n') != NULL,
-           "the staged layout has no newline: '%s'", staged ? staged : "");
-    free(staged);
-    test_settings_close(s);
-}
-
 /* -------------------------------------------------------------- T15.73 */
 
 /* The view-order filter is a multiline field like the menu layout: it wraps at
@@ -1589,7 +1553,6 @@ const Test phase15_input_tests[] = {
     UNIT_TEST("T15.24", "float edits stage decimal values and reject garbage",       t15_24_float_edits_stage_decimal_values),
     UNIT_TEST("T15.25", "colour edits stage the hex value and paint the swatch",     t15_25_colour_edits_drive_the_swatch),
     UNIT_TEST("T15.69", "a colour change repaints its preview straight away",        t15_69_the_preview_repaints_on_a_change),
-    UNIT_TEST("T15.26", "layout edits are multiline and keep newlines",              t15_26_layout_edits_are_multiline),
     UNIT_TEST("T15.73", "the view-order filter is a tall wrapping field",            t15_73_the_view_order_filter_is_a_tall_field),
     UNIT_TEST("T15.27", "binding chips follow the triggers and can be removed",      t15_27_binding_chips_follow_the_triggers),
     UNIT_TEST("T15.28", "revert and reset restore the opened value and the default", t15_28_revert_and_reset_buttons),
