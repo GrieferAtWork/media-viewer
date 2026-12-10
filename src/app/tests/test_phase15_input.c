@@ -1474,6 +1474,51 @@ static void t15_71_chips_resize_with_the_trigger_text(void)
     test_settings_close(s);
 }
 
+/* -------------------------------------------------------------- T15.72 */
+
+/* Undoing a bad colour by typing back the value that is already staged clears
+   the complaint: the upper-case spelling and the exact staged text alike. */
+static void t15_72_typing_back_the_staged_value_clears_the_warning(void)
+{
+    SettingsWindow* s = test_settings_open();
+    if (!s) return;
+
+    test_settings_tab(s, "colors");
+
+    HWND edit = test_settings_control(s, "text-selection-color");
+    expect(edit != NULL, "text-selection-color has no edit");
+    if (!edit) { test_settings_close(s); return; }
+
+    HWND dialog = s->_panel;
+    int id = SET_ID_CONTROL + (int)(config_find_key("text-selection-color") -
+                                    config_key_table(NULL));
+
+    const char* spellings[2] = { "#AABBCC", "#aabbcc" };
+    for (int i = 0; i < 2; ++i) {
+        wchar_t wide[16];
+        MultiByteToWideChar(CP_UTF8, 0, spellings[i], -1, wide, (int)countof(wide));
+
+        gle_warnif(!SetWindowTextW(edit, wide));
+        SendMessageW(dialog, WM_COMMAND, MAKELONG(id, EN_CHANGE), (LPARAM)edit);
+        expect(test_settings_warning_count(s) == 0,
+               "'%s' produced %d warnings", spellings[i], test_settings_warning_count(s));
+
+        gle_warnif(!SetWindowTextW(edit, L"#AABBC"));
+        SendMessageW(dialog, WM_COMMAND, MAKELONG(id, EN_CHANGE), (LPARAM)edit);
+        expect(test_settings_warning_count(s) == 1,
+               "the truncated colour produced %d warnings, expected 1",
+               test_settings_warning_count(s));
+
+        gle_warnif(!SetWindowTextW(edit, wide));
+        SendMessageW(dialog, WM_COMMAND, MAKELONG(id, EN_CHANGE), (LPARAM)edit);
+        expect(test_settings_warning_count(s) == 0,
+               "restoring '%s' left %d warning(s) behind: '%s'", spellings[i],
+               test_settings_warning_count(s), test_settings_warning(s, 0));
+    }
+
+    test_settings_close(s);
+}
+
 const Test phase15_input_tests[] = {
     UNIT_TEST("T15.19", "every key gets the widget its kind calls for",              t15_19_each_kind_uses_its_widget),
     UNIT_TEST("T15.20", "clicking a checkbox stages its new value",                  t15_20_clicking_a_checkbox_stages_its_value),
@@ -1495,6 +1540,7 @@ const Test phase15_input_tests[] = {
     UNIT_TEST("T15.68", "controls carry the dialog's fonts from creation",              t15_68_controls_have_their_font_from_the_start),
     UNIT_TEST("T15.46", "revert and reset glyphs show whether they can be used",      t15_46_revert_and_reset_show_their_state),
     UNIT_TEST("T15.47", "a fixed value clears the warning it produced",               t15_47_a_fixed_value_clears_its_warning),
+    UNIT_TEST("T15.72", "typing back the staged value clears its warning",           t15_72_typing_back_the_staged_value_clears_the_warning),
     UNIT_TEST("T15.59", "a colour preview opens the system color picker",             t15_59_the_swatch_opens_the_color_picker),
     UNIT_TEST("T15.61", "a font button opens the system font picker",                 t15_61_a_font_button_opens_the_font_picker),
     UNIT_TEST("T15.62", "every control fills its row to the page edge",           t15_62_every_control_fills_its_row),

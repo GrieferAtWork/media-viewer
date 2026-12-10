@@ -120,6 +120,8 @@ struct SettingsWindow {
     int     _scroll_pos;           /* page content px scrolled off the top           */
     int     _pending;              /* keys whose staged value differs from the applied one */
     bool    _dirty;                /* the layout has work to do                      */
+    HWND    _self_text;            /* edit whose text the dialog wrote last: its
+                                    EN_CHANGE is that write, not a typed attempt     */
 
     SettingsControl* _ctl;         /* [1..1] [owned] [0..config_key_count] one per key */
     SettingsRow*     _rows;        /* [1..1] [owned] [0.._row_count] rows of the page in view */

@@ -78,9 +78,9 @@ void settings_set_control_text(SettingsWindow* s, HWND h, const char* utf8)
 {
     wchar_t* wide = wide_from_utf8(utf8 ? utf8 : "");
     if (!wide) return;
+    s->_self_text = h;   /* the EN_CHANGE this write sends is not a typed attempt */
     gle_warnif(!SetWindowTextW(h, wide));
     free(wide);
-    (void)s;
 }
 
 /* The tab strip is a SysTabControl32 common control: comctl32 has to register
@@ -218,17 +218,23 @@ static void settings_refresh_swatch(SettingsWindow* s, int key_index)
 }
 
 /* Store `text` for `key` in the stage; false when the value was rejected. A
-   text that is already staged is no attempt at all: nothing changes. */
+   text that is already staged is no attempt at all: nothing changes, but its
+   complaints are gone. */
 bool settings_accept(SettingsWindow* s, const ConfigKey* key, const char* text)
 {
     app_assert(s != NULL);
     app_assert(key != NULL);
 
-    char* current = config_value_text(&s->_stage, key);
-    if (current && text && strcmp(current, text) == 0) { free(current); return true; }
-    free(current);
-
     config_warnings_drop(&s->_warnings, key->name);
+
+    char* current = config_value_text(&s->_stage, key);
+    bool same = current && text && strcmp(current, text) == 0;
+    free(current);
+    if (same) {
+        s->_dirty = true;   /* the status band holds fewer lines now */
+        return true;
+    }
+
     bool ok = config_stage_set(&s->_stage, key->name, text ? text : "", &s->_warnings);
 
     int index = (int)(key - config_key_table(NULL));
@@ -454,6 +460,7 @@ LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
             int sel = (int)SendMessageW(src, CB_GETCURSEL, 0, 0);
             if (sel >= 0 && sel < key->enum_count) settings_accept(s, key, key->enums[sel]);
         } else if (note == EN_CHANGE) {
+            if (src == s->_self_text) { s->_self_text = NULL; return 0; }
             char* text = settings_window_text_utf8(src);
             if (text) {
                 settings_accept(s, key, text);

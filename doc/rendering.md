@@ -509,7 +509,9 @@ page window paints only its update region.
 Edits go to the staged copy. A rejected value is not stored and shows as a warning line
 (3 at most) in the status band, above the status text; the panel and its rows keep their
 places. A key keeps only the warnings of its latest attempt, so
-a value that is accepted clears the ones its key had. Apply commits the stage to the live
+a value that is accepted clears the ones its key had - a text identical to the staged one
+counts as an attempt and clears them as well. Text the dialog writes into a control
+itself (`_self_text`) is not an attempt: a clamped value keeps its warning. Apply commits the stage to the live
 config and repaints the main window with
 `ui_invalidate(window_render(owner))` and stays open; Save commits and closes
 the dialog; the .ini is written when the app exits; Cancel throws the stage away and reloads it from the live config. Revert (↺)
