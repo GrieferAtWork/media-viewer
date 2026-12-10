@@ -145,7 +145,8 @@ struct SettingsWindow {
        tab, the filter, the dpi and the width of the content column; the page
        height and the scroll position do not touch it. */
     int     _placed_tab, _placed_dpi, _placed_w;
-    int     _placed_chips;                   /* chips shown by that placement        */
+    unsigned _placed_chips;                  /* signature of the chips that placement
+                                              showed: their count and their widths    */
     char*   _placed_filter;                  /* [0..1] [owned] filter it was built with */
 
     HFONT  _head_font, _label_font, _small_font, _mono_font, _italic_font; /* [0..1] [owned] */

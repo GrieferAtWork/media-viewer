@@ -1419,6 +1419,61 @@ static void t15_70_revert_and_reset_show_only_on_all_settings(void)
     test_settings_close(s);
 }
 
+/* -------------------------------------------------------------- T15.71 */
+
+/* A chip is as wide as the text it carries: retyping a trigger with the same
+   number of triggers but different names resizes the chips and the control
+   beside them. */
+static void t15_71_chips_resize_with_the_trigger_text(void)
+{
+    SettingsWindow* s = test_settings_open();
+    if (!s) return;
+
+    test_settings_tab(s, "bindings");
+
+    HWND edit = test_settings_control(s, "bind-zoom-cycle");
+    expect(edit != NULL, "bind-zoom-cycle has no edit");
+    if (!edit) { test_settings_close(s); return; }
+
+    gle_warnif(!SetWindowTextW(edit, L"q, w"));
+    expect(test_settings_chip_count(s, "bind-zoom-cycle") == 2,
+           "two triggers produced %d chips", test_settings_chip_count(s, "bind-zoom-cycle"));
+
+    int before[2] = { 0, 0 };
+    for (int i = 0; i < 2; ++i) {
+        HWND chip = test_settings_chip(s, "bind-zoom-cycle", i);
+        expect(chip != NULL, "there is no chip %d", i);
+        if (!chip) { test_settings_close(s); return; }
+        RECT rc;
+        expect(GetWindowRect(chip, &rc), "chip %d has no rectangle", i);
+        before[i] = rc.right - rc.left;
+    }
+
+    gle_warnif(!SetWindowTextW(edit, L"ctrl+shift+z, alt+w"));
+    expect(test_settings_chip_count(s, "bind-zoom-cycle") == 2,
+           "the same number of triggers produced %d chips",
+           test_settings_chip_count(s, "bind-zoom-cycle"));
+
+    for (int i = 0; i < 2; ++i) {
+        HWND chip = test_settings_chip(s, "bind-zoom-cycle", i);
+        RECT rc;
+        expect(GetWindowRect(chip, &rc), "chip %d has no rectangle", i);
+        expect(rc.right - rc.left > before[i],
+               "chip %d stayed %d px wide after its trigger was renamed",
+               i, before[i]);
+    }
+
+    HWND last = test_settings_chip(s, "bind-zoom-cycle", 1);
+    RECT rc;
+    expect(GetWindowRect(last, &rc), "the last chip has no rectangle");
+    POINT tr = { rc.right, rc.top };
+    expect(ScreenToClient(s->_hwnd, &tr), "the last chip is off screen");
+    expect(tr.x == s->_pad + s->_panel_w,
+          "the last chip stops %d px short of the page edge", s->_pad + s->_panel_w - tr.x);
+
+    test_settings_close(s);
+}
+
 const Test phase15_input_tests[] = {
     UNIT_TEST("T15.19", "every key gets the widget its kind calls for",              t15_19_each_kind_uses_its_widget),
     UNIT_TEST("T15.20", "clicking a checkbox stages its new value",                  t15_20_clicking_a_checkbox_stages_its_value),
@@ -1447,5 +1502,6 @@ const Test phase15_input_tests[] = {
     UNIT_TEST("T15.64", "every edit scrolls instead of dropping characters",      t15_64_every_edit_scrolls),
     UNIT_TEST("T15.65", "every dropdown has a list row per option",               t15_65_every_dropdown_has_a_row_per_option),
     UNIT_TEST("T15.70", "revert and reset appear only on All settings",           t15_70_revert_and_reset_show_only_on_all_settings),
+    UNIT_TEST("T15.71", "chips resize when a trigger is renamed",                 t15_71_chips_resize_with_the_trigger_text),
     TEST_TABLE_END
 };

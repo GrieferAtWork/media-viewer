@@ -264,6 +264,21 @@ static void size_columns(SettingsWindow* s, const ConfigKey* table, HDC dc, UINT
     }
 }
 
+/* Signature of the chip set a page shows: the count and the width of every
+   shown chip, so a trigger whose text gets longer or shorter counts as a
+   change even when the number of chips stays the same. */
+static unsigned chip_signature(const SettingsWindow* s)
+{
+    unsigned sig = 0;
+    for (int i = 0; i < config_key_count(); ++i) {
+        const SettingsControl* ctl = &s->_ctl[i];
+        sig = sig * 1000003u + (unsigned)ctl->chip_count;
+        for (int k = 0; k < ctl->chip_count; ++k)
+            sig = sig * 31u + (unsigned)ctl->chip_w[k];
+    }
+    return sig;
+}
+
 /* ---------------------------------------------------------------- placement */
 
 /* Showing or hiding a window repaints on its own, so visibility travels with
@@ -549,8 +564,7 @@ void settings_layout(SettingsWindow* s)
        changed: its tab, its filter, its dpi, the chips of a binding row or the
        width of the content column. A height change or a scroll leaves every
        control where it is. */
-    int chips = 0;
-    for (int i = 0; i < config_key_count(); ++i) chips += s->_ctl[i].chip_count;
+    unsigned chips = chip_signature(s);
 
     bool same_filter = (filter && s->_placed_filter && strcmp(filter, s->_placed_filter) == 0) ||
                        (!filter && !s->_placed_filter);

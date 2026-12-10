@@ -493,14 +493,16 @@ the thumb is as tall as the visible page. The page window handles `WM_VSCROLL`
 row per notch in the direction of the rotation; the owner window answers `WM_MOUSEWHEEL` the
 same way.
 
-The layout runs only when something changed: tab, filter, size, dpi, trigger removal, Apply,
-Save or Cancel set a dirty flag, and `settings_layout()` returns immediately while it is clear.
+The layout runs only when something changed: tab, filter, size, dpi, any edit of a binding's
+triggers, Apply, Save or Cancel set a dirty flag, and `settings_layout()` returns immediately
+while it is clear.
 The tab strip is re-measured only when its width or dpi changed; otherwise it is moved back to
 the band it already has. Scrolling does not run it: `settings_set_scroll()` shifts the page with
 `ScrollWindowEx(..., NULL, content_column, ..., SW_SCROLLCHILDREN | SW_INVALIDATE)`, which moves
 the painted content and every control of the page at once; the controls are placed once and
-touched again only when the tab, the filter, the dpi, the chips of a binding row or the width of
-the content column changed, so a height change or a scroll leaves them where they are. Only the
+touched again only when the tab, the filter, the dpi, the width of the content column or the
+shown chips changed - a chip's count and its width, so renaming a trigger re-places it - so a
+height change or a scroll leaves them where they are. Only the
 bands whose geometry changed - the strip, the status band, the page - are invalidated, and the
 page window paints only its update region.
 
