@@ -246,7 +246,7 @@ static void size_columns(SettingsWindow* s, const ConfigKey* table, HDC dc, UINT
 {
     int gap  = dpi_scale(8, dpi);
     int icon = dpi_scale(SET_ICON_W, dpi);
-    int glyph = (s->_tab == ALL_TAB) ? 2 * icon + gap : 0;
+    int glyph = 2 * icon + gap;
 
     for (int r = 0; r < s->_row_count; ++r) {
         SettingsRow* row = &s->_rows[r];
@@ -335,8 +335,7 @@ static void place_page(SettingsWindow* s, const ConfigKey* table, UINT dpi)
 
     int gap  = dpi_scale(8, dpi);
     int icon = dpi_scale(SET_ICON_W, dpi);
-    int glyph = (s->_tab == ALL_TAB) ? 2 * icon + gap : 0;
-    bool glyphs = (s->_tab == ALL_TAB);
+    int glyph = 2 * icon + gap;
 
     /* Every window of every key is accounted for, so a page cannot leave one
       behind; the count is the upper bound of the batch. */
@@ -345,12 +344,6 @@ static void place_page(SettingsWindow* s, const ConfigKey* table, UINT dpi)
 
     for (int i = 0; i < config_key_count(); ++i) {
         SettingsControl* ctl = &s->_ctl[i];
-        /* The glyph band belongs to the All page: every revert and reset is
-          hidden on the other pages, listed keys included. */
-        if (!glyphs) {
-            hide_control(s, &batch, ctl->revert);
-            hide_control(s, &batch, ctl->reset);
-        }
         if (ctl->on_page) continue;
         hide_control(s, &batch, ctl->value);
         hide_control(s, &batch, ctl->swatch);
@@ -360,7 +353,7 @@ static void place_page(SettingsWindow* s, const ConfigKey* table, UINT dpi)
             hide_control(s, &batch, ctl->chip[k]);
     }
 
-    if (!glyphs) hide_control(s, &batch, s->_filter);
+    if (s->_tab != ALL_TAB) hide_control(s, &batch, s->_filter);
 
     for (int r = 0; r < s->_row_count; ++r) {
         const SettingsRow* row = &s->_rows[r];
@@ -384,12 +377,10 @@ static void place_page(SettingsWindow* s, const ConfigKey* table, UINT dpi)
             place_control(s, &batch, ctl->swatch, sx, y, sw, row->h, true);
         }
 
-        if (glyphs) {
-            /* The band is flush with the page edge: revert, a gap, reset. */
-            int gx = s->_panel_w - glyph;
-            place_control(s, &batch, ctl->revert, gx + gap / 2, y, icon, icon, true);
-            place_control(s, &batch, ctl->reset,  gx + gap + icon, y, icon, icon, true);
-        }
+        /* The band is flush with the page edge: revert, a gap, reset. */
+        int gx = s->_panel_w - glyph;
+        place_control(s, &batch, ctl->revert, gx + gap / 2, y, icon, icon, true);
+        place_control(s, &batch, ctl->reset,  gx + gap + icon, y, icon, icon, true);
 
         if (key->kind == CFG_BINDING) {
             int chip_gap = dpi_scale(SET_CHIP_GAP, dpi);

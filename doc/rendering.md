@@ -459,9 +459,9 @@ view-order list, an owner-drawn button lettered with its face name for a font ke
 one owner-drawn chip per trigger of a binding key —
 clicking a chip removes that trigger. A control spans the row from its label to the edge of
 the control column; a swatch or the chips of a binding share that column and take their space
-off the control, so the last of them ends at the edge - a trigger chip that does not fit
-the column is not shown. On "All settings" the column stops
-short of the revert and reset icons. Every value control carries `WS_TABSTOP` and no edit
+off the control, so the last of them ends at the glyph band - a trigger chip that does not fit
+the column is not shown. Every page reserves the same band at its right edge for
+the revert and reset icons. Every value control carries `WS_TABSTOP` and no edit
 filters or drops a typed character. Booleans use a plain `BS_AUTOCHECKBOX`; the system
 draws its face, and the page answers `WM_CTLCOLORBTN` with the page brush and the text
 colour `text-color`, so the box sits on the page colour instead of the system gray.
@@ -515,8 +515,8 @@ itself (`_self_text`) is not an attempt: a clamped value keeps its warning. Appl
 config and repaints the main window with
 `ui_invalidate(window_render(owner))` and stays open; Save commits and closes
 the dialog; the .ini is written when the app exits; Cancel throws the stage away and reloads it from the live config. Revert (↺)
-returns one key to its applied value, reset (⊗) to its default; both are drawn per row on the "All
-settings" page - on the lifted face like the footer buttons while usable, on the band face
+returns one key to its applied value, reset (⊗) to its default; both sit at the right edge of
+every listed row on every page - on the lifted face like the footer buttons while usable, on the band face
 with half-strength ink when disabled - revert while that key's stage differs from the applied
 value, reset while that key's stage differs from its default; `EnableWindow` alone does not repaint, so a
 change of state invalidates the glyph. Apply, Save and Cancel are disabled while nothing is pending. Fonts follow

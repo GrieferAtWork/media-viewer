@@ -1113,15 +1113,20 @@ static void t15_63_reset_state_is_per_key(void)
 
 /* -------------------------------------------------------------- T15.62 */
 
-/* Every control spans the row from its label to the edge of the page. A colour
-   swatch or the chips of a binding share the column, so the last of them is the
-   one that reaches the edge. */
+/* Every control spans the row from its label to the glyph band. A colour swatch
+   or the chips of a binding share the column, so the last of them is the one that
+   reaches the band; the band itself is revert, a gap, reset, flush with the page
+   edge. */
 static void t15_62_every_control_fills_its_row(void)
 {
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     const ConfigKey* table = config_key_table(NULL);
+    UINT dpi = GetDpiForWindow(s->_hwnd);
+    int icon = dpi_scale(SET_ICON_W, dpi);
+    int gap  = dpi_scale(8, dpi);
+    int band = 2 * icon + gap;
     int total = 0, checked = 0;
 
     for (int i = 0; i < config_key_count(); ++i) {
@@ -1150,10 +1155,36 @@ static void t15_62_every_control_fills_its_row(void)
         expect(ScreenToClient(s->_hwnd, &tr),
                "the '%s' control is off screen", key->name);
 
-        int right = s->_pad + s->_panel_w;
-        expect(tr.x == right, "the '%s' control stops %d px short of the page edge",
+        int right = s->_pad + s->_panel_w - band;
+        expect(tr.x == right, "the '%s' control stops %d px short of the glyph band",
               key->name, right - tr.x);
         expect(tl.x > s->_pad, "the '%s' control has no label beside it", key->name);
+
+        HWND revert = test_settings_revert(s, key->name);
+        HWND reset  = test_settings_reset(s, key->name);
+        expect(revert && reset, "the '%s' row has no revert or reset button", key->name);
+        if (!revert || !reset) continue;
+
+        RECT gr;
+        expect(GetWindowRect(revert, &gr), "the '%s' revert button has no rectangle", key->name);
+        POINT gt = { gr.left, gr.top };
+        POINT gb = { gr.right, gr.bottom };
+        expect(ScreenToClient(s->_hwnd, &gt) && ScreenToClient(s->_hwnd, &gb),
+               "the '%s' revert button is off screen", key->name);
+        expect(gt.x == s->_pad + s->_panel_w - band + gap / 2,
+               "the revert of '%s' starts %d px from the band edge instead of %d",
+               key->name, gt.x - (s->_pad + s->_panel_w - band), gap / 2);
+        expect(gr.right - gr.left == icon && gr.bottom - gr.top == icon,
+               "the revert of '%s' is %dx%d instead of %d px", key->name,
+               gr.right - gr.left, gr.bottom - gr.top, icon);
+        expect(gt.y == tl.y, "the revert of '%s' is not level with its row", key->name);
+
+        expect(GetWindowRect(reset, &gr), "the '%s' reset button has no rectangle", key->name);
+        POINT rt = { gr.right, gr.top };
+        expect(ScreenToClient(s->_hwnd, &rt), "the '%s' reset button is off screen", key->name);
+        expect(rt.x == s->_pad + s->_panel_w,
+               "the reset of '%s' stops %d px short of the page edge",
+               key->name, s->_pad + s->_panel_w - rt.x);
         ++checked;
     }
 
@@ -1376,44 +1407,39 @@ static void t15_65_every_dropdown_has_a_row_per_option(void)
 
 /* -------------------------------------------------------------- T15.70 */
 
-/* The revert and reset glyphs belong to the All settings page only: switching
-   to another tab hides every one of them. */
-static void t15_70_revert_and_reset_show_only_on_all_settings(void)
+/* Every page carries a revert and reset button per listed row; switching tabs
+   shows the buttons of the keys of that page and hides those of the rest. */
+static void t15_70_revert_and_reset_show_on_every_tab(void)
 {
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     const ConfigKey* table = config_key_table(NULL);
 
-    test_settings_tab(s, "all");
-    int listed = 0;
-    for (int i = 0; i < config_key_count(); ++i) {
-        const SettingsControl* ctl = &s->_ctl[i];
-        if (!ctl->on_page) continue;
-        ++listed;
-        expect(control_shown(ctl->revert), "the revert of '%s' is hidden on All settings",
-               table[i].name);
-        expect(control_shown(ctl->reset), "the reset of '%s' is hidden on All settings",
-               table[i].name);
-    }
-    expect(listed > 0, "the All settings page lists no keys");
-
     for (int i = 0; i < test_settings_tab_count(s); ++i) {
         const char* tab = test_settings_tab_id(s, i);
-        if (tab == NULL || _stricmp(tab, "all") == 0) continue;
+        if (tab == NULL) continue;
 
         test_settings_tab(s, tab);
-        int on_tab = 0;
+        int listed = 0;
         for (int k = 0; k < config_key_count(); ++k) {
             const SettingsControl* ctl = &s->_ctl[k];
-            if (!ctl->on_page) continue;
-            ++on_tab;
-            expect(!control_shown(ctl->revert),
-                   "the revert of '%s' stays visible on the '%s' tab", table[k].name, tab);
-            expect(!control_shown(ctl->reset),
-                   "the reset of '%s' stays visible on the '%s' tab", table[k].name, tab);
+            if (ctl->on_page) {
+                ++listed;
+                expect(control_shown(ctl->revert),
+                       "the revert of '%s' is hidden on the '%s' tab", table[k].name, tab);
+                expect(control_shown(ctl->reset),
+                       "the reset of '%s' is hidden on the '%s' tab", table[k].name, tab);
+            } else {
+                expect(!control_shown(ctl->revert),
+                       "the revert of '%s' stays visible although it is not on the '%s' tab",
+                       table[k].name, tab);
+                expect(!control_shown(ctl->reset),
+                       "the reset of '%s' stays visible although it is not on the '%s' tab",
+                       table[k].name, tab);
+            }
         }
-        expect(on_tab > 0, "the '%s' tab lists no keys", tab);
+        expect(listed > 0, "the '%s' tab lists no keys", tab);
     }
 
     test_settings_close(s);
@@ -1468,8 +1494,11 @@ static void t15_71_chips_resize_with_the_trigger_text(void)
     expect(GetWindowRect(last, &rc), "the last chip has no rectangle");
     POINT tr = { rc.right, rc.top };
     expect(ScreenToClient(s->_hwnd, &tr), "the last chip is off screen");
-    expect(tr.x == s->_pad + s->_panel_w,
-          "the last chip stops %d px short of the page edge", s->_pad + s->_panel_w - tr.x);
+    UINT dpi = GetDpiForWindow(s->_hwnd);
+    int band = 2 * dpi_scale(SET_ICON_W, dpi) + dpi_scale(8, dpi);
+    expect(tr.x == s->_pad + s->_panel_w - band,
+          "the last chip stops %d px short of the glyph band",
+          s->_pad + s->_panel_w - band - tr.x);
 
     test_settings_close(s);
 }
@@ -1547,7 +1576,7 @@ const Test phase15_input_tests[] = {
     UNIT_TEST("T15.63", "a reset button is enabled only for its own key",         t15_63_reset_state_is_per_key),
     UNIT_TEST("T15.64", "every edit scrolls instead of dropping characters",      t15_64_every_edit_scrolls),
     UNIT_TEST("T15.65", "every dropdown has a list row per option",               t15_65_every_dropdown_has_a_row_per_option),
-    UNIT_TEST("T15.70", "revert and reset appear only on All settings",           t15_70_revert_and_reset_show_only_on_all_settings),
+    UNIT_TEST("T15.70", "revert and reset appear on every tab",                  t15_70_revert_and_reset_show_on_every_tab),
     UNIT_TEST("T15.71", "chips resize when a trigger is renamed",                 t15_71_chips_resize_with_the_trigger_text),
     TEST_TABLE_END
 };
