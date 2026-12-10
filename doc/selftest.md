@@ -24,6 +24,7 @@ tests the optimized build).
 | 11 | T11.1 – T11.39 | text pane, split unit, panes, backdrops |
 | 12 | T12.1 – T12.30 | change watch, clipboard reference, trash, reload |
 | 13 | T13.1 – T13.26, T13.30 – T13.37 | FFmpeg video, position store |
+| 14 | T14.1 – T14.13 | rename popup, pair rename, Explorer stub |
 | 15 | T15.1 – T15.67 | settings window, widgets, scrolling |
 
 ## Known flaky tests
@@ -83,3 +84,23 @@ scheduled, and the loader check finds nothing running.
 These three walk every control of the page and type into it; each keystroke runs a
 layout pass. A busy machine pushes the whole pass past the 1000 ms budget even after
 the retries. Re-running the phase on an idle machine passes them.
+
+### T15.19, T15.20, T15.21, T15.66, T15.74, T15.75
+
+```
+  FAIL  T15.19   budget exceeded on all 3 attempts: 2152 ms, 2077 ms, 2071 ms (limit 1000 ms)
+```
+
+Same cause as above: the whole suite runs back-to-back, so the settings window's
+layout/repaint work overlaps with the tail of the previous test and the pass runs
+past the budget. Each of these passes in isolation (under 400 ms).
+
+### T15.67
+
+```
+  FAIL  T15.67   the settings window is still open after Save
+```
+
+Over the same budget overrun: the test clicks Save and immediately looks for the
+closed window, so a slow repaint/close pass leaves the window alive when the check
+runs. Passing alone, it closes normally.

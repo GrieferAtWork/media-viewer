@@ -27,6 +27,7 @@ order.
 | `vo_has_prev(order)` / `vo_has_next(order)` | true when a *resolved* neighbour exists in that direction. A list of one file has no neighbour. The ends wrap onto the opposite end only when **loop view-order** is on **and** the order is complete |
 | `vo_move(order, delta)` | advances by `delta`, stepping over entries whose file is gone (they are marked unresolved); returns the new path, NULL when there is no step to take |
 | `vo_mark_deleted(order, path)` | clears the resolved flag of the entry holding `path` - the file is gone, so navigation skips it; false when the order has no such entry |
+| `vo_rename(order, old_path, new_path)` | writes `new_path` into the entry holding `old_path` and marks it resolved; the cursor keeps its position. When the launched file is the one renamed, `_launched_path` follows it (matched case-insensitively). false when the order has no such entry |
 | `test_vo_clear(order)` / `vo_shutdown(order)` | release the list, cursor becomes -1 |
 
 Entries are heap strings owned by the order; callers keep their own copies.

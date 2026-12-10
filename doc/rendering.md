@@ -543,3 +543,43 @@ so the controls sit right after the labels. Colour previews are framed with the 
 so dark values stay distinguishable from the dark panel. Text is drawn with
 `SetBkMode(dc, TRANSPARENT)`, and owner-drawn faces are painted into the control's own DC —
 the owner's paint DC is clipped by `WS_CLIPCHILDREN`.
+
+## The rename popup
+
+`rename_dialog_open(win)` (`ui_rename.c`) is the only way in: `CMD_RENAME` (F2) and the menu
+entry "Rename file" run it. There is one popup per process: `rename_dialog_current()` returns
+its `RenameDialog` object, NULL while it is closed, and `rename_dialog_close(popup)` destroys
+its window. `RenameDialog` is built after the window exists — `WM_CREATE` is left to
+`DefWindowProc`, the object is created and put in `GWLP_USERDATA` right after
+`CreateWindowExW`, and `WM_DESTROY` frees it and clears `g_current`.
+
+It is an owned window of class `MediaViewerRenameDialog`, `WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN`,
+created `dpi_scale(420)` by `dpi_scale(170)` wide/tall — the size passed to `CreateWindowExW`
+includes the title bar and borders, so the client area is smaller than those numbers. The
+object holds the unit it renames: `_a` the media file, `_b` its description file or NULL. The
+edit is prefilled with `path_basename(_a)`, gets the keyboard focus, and has everything up to
+the last dot selected (`EM_SETSEL 0 .. stem length`).
+
+Layout, in logical pixels (`pad` 14, heading 22, edit 22, buttons 92x26, error line 18, gaps
+10) scaled by `dpi_scale`: heading at the padding, the `ES_AUTOHSCROLL` edit spanning the
+client width minus the padding, the button row below it with Confirm at the left and Cancel
+mirrored at the right edge, the error line under the buttons. `WM_SIZE` and `WM_DPICHANGED`
+run it; nothing is created or destroyed there. `WM_ACTIVATE` re-focuses the edit.
+
+Confirm is enabled while the typed name is non-empty and, for a paired unit, its extension
+equals the media file's (`_stricmp`); the description file takes the typed stem with its own
+extension, so a different extension means nothing. `EN_CHANGE` refreshes that state, and
+`EnableWindow` alone does not repaint, so the button is invalidated with it. Confirm writes
+both names with `MoveFileW`; when the second move fails the first is undone, so the unit is
+exactly what it was. A refused name leaves the popup open and puts the reason in the error
+line. A successful rename moves the files, re-points the view-order entries with
+`vo_rename`, puts the unit back on the pipeline with `render_show` and invalidates the render.
+
+`VK_RETURN` confirms and `VK_ESCAPE` closes, handled by the popup and by a subclass of the
+edit control, so the keys work whichever control holds the focus. `WM_ERASEBKGND` returns 1
+and `WM_PAINT` fills the client with `display-background`; the heading and error line use
+`text-color`, the edit takes `text-color` ink on a `bar-background` brush through
+`WM_CTLCOLOREDIT`, and the owner-drawn button faces are `bar-background` brightened by 40 per
+channel, dimmed to plain `bar-background` with half-strength ink when disabled. In self-test
+mode `ShowWindow` is skipped; the suite reaches the controls through the `test_rename_*()`
+hooks in `ui_rename.h`.

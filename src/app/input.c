@@ -18,6 +18,7 @@
 #include "anim.h"
 #include "reference.h"
 #include "trash.h"
+#include "ui_rename.h"
 
 /* ---------------------------------------------------------------- bindings */
 
@@ -180,9 +181,11 @@ void input_execute_command(Window* win, Command cmd)
         case CMD_EXIT_FULLSCREEN:   window_set_fullscreen(win, false); break;
         case CMD_PREV:              render_go_prev(window_render(win)); break;
         case CMD_NEXT:              render_go_next(window_render(win)); break;
-        case CMD_SHOW_IN_EXPLORER:
-            if (item) show_in_explorer(media_current_path(item), vo_origin_window(window_view_order(win)));
+        case CMD_SHOW_IN_EXPLORER: {
+            const char* path = split_side_a_path(render_split(window_render(win)));
+            if (path) show_in_explorer(path, vo_origin_window(window_view_order(win)));
             break;
+        }
         case CMD_ZOOM_CYCLE:
             if (view) transform_cycle_mode(view);
             ui_invalidate(window_render(win));
@@ -259,6 +262,15 @@ void input_execute_command(Window* win, Command cmd)
         case CMD_MOVE_TO_TRASH:
             window_trash_current_unit(win);
             break;
+        case CMD_RENAME:
+            if (item) rename_dialog_open(win);
+            break;
+        case CMD_RENAME_CONFIRM:
+            rename_dialog_confirm(rename_dialog_current());
+            break;
+        case CMD_RENAME_CANCEL:
+            rename_dialog_close(rename_dialog_current());
+            break;
         case CMD_CLOSE_APP:
             window_request_close(win);
             break;
@@ -303,8 +315,6 @@ void input_execute_command(Window* win, Command cmd)
             ui_bar_toggle_mute(window_bar(win));
             break;
         default:
-            /* The settings dialog and the rename popup belong to later phases:
-               their commands are counted, but nothing runs yet. */
             break;
     }
 }

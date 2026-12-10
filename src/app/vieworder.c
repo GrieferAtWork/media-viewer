@@ -503,6 +503,38 @@ bool vo_mark_deleted(ViewOrder* order, const char* path)   // [lock]
     return index >= 0;
 }
 
+/* The entry of `old_path` takes `new_path`'s name in place: its position and the
+   cursor are untouched, and the launched file follows when it was the renamed one. */
+bool vo_rename(ViewOrder* order, const char* old_path, const char* new_path)   // [lock]
+{
+    app_assert(order != NULL);
+    if (!old_path || !new_path || !new_path[0]) return false;
+
+    AcquireSRWLockExclusive(&order->_lock);
+
+    int index = find_locked(order, old_path);
+    if (index >= 0) {
+        char* renamed = heap_strdup(new_path);
+        if (renamed) {
+            free(order->_path_entries[index].path);
+            order->_path_entries[index].path     = renamed;
+            order->_path_entries[index].resolved = true;
+            wake(order);
+        }
+    }
+    if (order->_launched_path && _stricmp(order->_launched_path, old_path) == 0) {
+        char* renamed = heap_strdup(new_path);
+        if (renamed) {
+            free(order->_launched_path);
+            order->_launched_path = renamed;
+        }
+    }
+    ReleaseSRWLockExclusive(&order->_lock);
+
+    if (index >= 0) nudge_ui(order);
+    return index >= 0;
+}
+
 /* ----------------------------------------------------------- the enumeration     */
 
 /* The work the enumeration thread does for one order. */

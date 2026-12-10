@@ -138,6 +138,11 @@ const char* vo_move(ViewOrder* order, int delta);              // [lock]
    entry for that path. */
 bool vo_mark_deleted(ViewOrder* order, const char* path);     // [lock]
 
+/* Give the entry of `old_path` the name `new_path`: it keeps its place in the
+   order and stays the current entry if it was. false when the order holds no
+   entry for `old_path`. */
+bool vo_rename(ViewOrder* order, const char* old_path, const char* new_path);  // [lock]
+
 
 #ifndef WITHOUT_TESTS
 bool test_vo_wait_resolved(ViewOrder* order, int index, int timeout_ms); // [lock]

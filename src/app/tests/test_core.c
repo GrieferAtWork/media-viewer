@@ -32,6 +32,7 @@
 #include "test_phase11.h"
 #include "test_phase12.h"
 #include "test_phase13.h"
+#include "test_phase14.h"
 #include "test_phase15.h"
 
 #include <intrin.h>
@@ -85,6 +86,8 @@ static const struct { int phase; const Test* tests; } g_tables[] = {
     { 13, phase13_video_tests },
     { 13, phase13_controls_tests },
     { 13, phase13_position_tests },
+    { 14, phase14_dialog_tests },
+    { 14, phase14_pair_tests },
     { 15, phase15_settings_tests },
     { 15, phase15_input_tests },
     { 15, phase15_scroll_tests },
