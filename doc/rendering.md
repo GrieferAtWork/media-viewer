@@ -455,7 +455,9 @@ including keys with no tab of their own, with a filter edit that keeps the keys 
 contains the given text. Control per kind: checkbox for bool, `CBS_DROPDOWNLIST` combobox
 for enum, single-line `ES_AUTOHSCROLL` edit for int, float and colour, multiline
 `ES_MULTILINE | ES_WANTRETURN | ES_AUTOVSCROLL` edit for the menu layout and the
-view-order list, an owner-drawn button lettered with its face name for a font key,
+view-order list - a multiline edit wraps at its own width and its row is `SET_TALL_H`
+logical pixels tall, every other row `SET_ROW_H`,
+an owner-drawn button lettered with its face name for a font key,
 one owner-drawn chip per trigger of a binding key —
 clicking a chip removes that trigger. A control spans the row from its label to the edge of
 the control column; a swatch or the chips of a binding share that column and take their space

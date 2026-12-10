@@ -415,7 +415,9 @@ bool config_value_set(Config* cfg, const ConfigKey* key, const char* text,
                 return false;
             }
 
-            if (key->kind == CFG_LAYOUT) {
+            /* A layout value is a menu layout only for the menu key; the other
+               multiline keys hold plain text. */
+            if (key->offset == OFF(menu_items)) {
                 int items = 0;
                 char* why = NULL;
                 MenuEntry* parsed = menu_layout_parse(value, &items, &why);

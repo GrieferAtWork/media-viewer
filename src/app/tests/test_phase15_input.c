@@ -102,7 +102,7 @@ static void t15_19_each_kind_uses_its_widget(void)
                        "the '%s' number edit refuses everything but digits", key->name);
             if (key->kind == CFG_LAYOUT)
                 expect((style_of(h) & ES_MULTILINE) != 0,
-                       "the '%s' layout edit is not multiline", key->name);
+                       "the '%s' multiline edit is not multiline", key->name);
         }
     }
     test_settings_close(s);
@@ -446,6 +446,38 @@ static void t15_26_layout_edits_are_multiline(void)
     expect(staged && strchr(staged, '\n') != NULL,
            "the staged layout has no newline: '%s'", staged ? staged : "");
     free(staged);
+    test_settings_close(s);
+}
+
+/* -------------------------------------------------------------- T15.73 */
+
+/* The view-order filter is a multiline field like the menu layout: it wraps at
+   its own width and its row is as tall as a multiline row. */
+static void t15_73_the_view_order_filter_is_a_tall_field(void)
+{
+    SettingsWindow* s = test_settings_open();
+    if (!s) return;
+
+    UINT dpi = GetDpiForWindow(s->_hwnd);
+    test_settings_tab(s, "list");
+
+    HWND edit = test_settings_control(s, "view-order-pattern");
+    expect(edit != NULL, "view-order-pattern has no edit");
+    if (!edit) { test_settings_close(s); return; }
+
+    expect((style_of(edit) & ES_MULTILINE) != 0, "the view-order filter edit is not multiline");
+
+    RECT rc;
+    expect(GetWindowRect(edit, &rc), "the view-order filter edit has no rectangle");
+    expect(rc.bottom - rc.top == dpi_scale(SET_TALL_H, dpi),
+           "the view-order filter edit is %d px tall, a multiline row is %d px",
+           rc.bottom - rc.top, dpi_scale(SET_TALL_H, dpi));
+
+    char* text = control_text(edit);
+    expect(text && strchr(text, ';') != NULL,
+           "the view-order filter edit reads '%s'", text ? text : "");
+    free(text);
+
     test_settings_close(s);
 }
 
@@ -1558,6 +1590,7 @@ const Test phase15_input_tests[] = {
     UNIT_TEST("T15.25", "colour edits stage the hex value and paint the swatch",     t15_25_colour_edits_drive_the_swatch),
     UNIT_TEST("T15.69", "a colour change repaints its preview straight away",        t15_69_the_preview_repaints_on_a_change),
     UNIT_TEST("T15.26", "layout edits are multiline and keep newlines",              t15_26_layout_edits_are_multiline),
+    UNIT_TEST("T15.73", "the view-order filter is a tall wrapping field",            t15_73_the_view_order_filter_is_a_tall_field),
     UNIT_TEST("T15.27", "binding chips follow the triggers and can be removed",      t15_27_binding_chips_follow_the_triggers),
     UNIT_TEST("T15.28", "revert and reset restore the opened value and the default", t15_28_revert_and_reset_buttons),
     UNIT_TEST("T15.29", "Apply/Save/Cancel are enabled only with pending changes",   t15_29_footer_buttons_track_the_pending_count),

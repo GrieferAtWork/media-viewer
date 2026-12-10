@@ -226,7 +226,7 @@ static void build_rows(SettingsWindow* s, const ConfigKey* table,
         row->head = (s->_tab == ALL_TAB) ? key->name : key->label;
         row->y    = y;
         /* A multiline row needs its own height: a one-line-tall multiline edit
-           refuses the ENTER key. */
+           has no room to wrap. */
         row->h    = (key->kind == CFG_LAYOUT) ? dpi_scale(SET_TALL_H, dpi)
                                              : dpi_scale(SET_ROW_H, dpi);
 

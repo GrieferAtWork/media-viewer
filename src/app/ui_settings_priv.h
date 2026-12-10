@@ -45,7 +45,7 @@ extern const SettingsTab g_tabs[SETTINGS_TAB_COUNT];
 #define SET_PAD        12
 #define SET_TAB_H      26
 #define SET_ROW_H      24
-#define SET_TALL_H     44     /* multiline rows: the menu layout, the view-order list */
+#define SET_TALL_H     56     /* multiline rows: the menu layout, the view-order list */
 #define SET_HEAD_H     20
 #define SET_SUB_H      16
 #define SET_INDENT     14     /* options sit under their section heading            */

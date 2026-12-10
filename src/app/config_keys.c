@@ -109,7 +109,7 @@ static const ConfigKey g_keys[] = {
     {"video-hardware-decode", "Video hardware decoding",   CFG_ENUM,    "auto",    OFF(video_hw_decode),       0,      7,     true,  false,
         {"none", "auto", "cuvid", "qsv", "amf", "cuda", "d3d11va", "dxva2"}, 8, 0, "playback", "Decoding", "Video"},
 
-    {"view-order-pattern",    "Media view-order filter",   CFG_STRING,  VIEW_ORDER_DEFAULT, OFF(view_order_pattern), 0, 0, false, false, {NULL}, 0, 0, "list", "View order", "Filter"},
+    {"view-order-pattern",    "Media view-order filter",   CFG_LAYOUT,  VIEW_ORDER_DEFAULT, OFF(view_order_pattern), 0, 0, false, false, {NULL}, 0, 0, "list", "View order", "Filter"},
     {"preload-prev",          "Preload the previous item", CFG_BOOL,    "false",   OFF(preload_prev),          0,      0,     false, false, {NULL}, 0, 0, "list", "View order", "Preloading"},
     {"preload-next",          "Preload the next item",     CFG_BOOL,    "true",    OFF(preload_next),          0,      0,     false, false, {NULL}, 0, 0, "list", "View order", "Preloading"},
     {"split-layout",          "Split-screen layout",       CFG_ENUM,    "left-right", OFF(split_layout),       0,      4,     true,  false,
