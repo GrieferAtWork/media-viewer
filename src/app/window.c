@@ -747,7 +747,7 @@ Window* window_create(const char* title)
                                WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                                px, py,
                                r.right - r.left, r.bottom - r.top,
-                               NULL, NULL, GetModuleHandleW(NULL), NULL);
+                               NULL, NULL, NULL, NULL);
     free(wide_title);
 
     if (!w->_hwnd) {

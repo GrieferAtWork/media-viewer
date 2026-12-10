@@ -517,16 +517,16 @@ static void create_key_windows(SettingsWindow* s, int key_index)
 
     if (key->kind == CFG_BOOL) {
         ctl->value = CreateWindowExW(0, L"BUTTON", L"", base | BS_AUTOCHECKBOX,
-                                     0, 0, 1, 1, s->_panel, id, GetModuleHandleW(NULL), s);
+                                     0, 0, 1, 1, s->_panel, id, NULL, s);
     } else if (key->kind == CFG_FONT) {
         /* The face name is the label of a button: clicking it opens the system
            font dialog. */
         ctl->value = CreateWindowExW(0, L"BUTTON", L"", base | BS_OWNERDRAW,
-                                     0, 0, 1, 1, s->_panel, id, GetModuleHandleW(NULL), s);
+                                     0, 0, 1, 1, s->_panel, id, NULL, s);
     } else if (key->kind == CFG_ENUM) {
         ctl->value = CreateWindowExW(0, L"COMBOBOX", NULL,
                                      base | CBS_DROPDOWNLIST | WS_VSCROLL,
-                                     0, 0, 1, 1, s->_panel, id, GetModuleHandleW(NULL), s);
+                                     0, 0, 1, 1, s->_panel, id, NULL, s);
         for (int i = 0; i < key->enum_count; ++i) {
             wchar_t* wide = wide_from_utf8(key->enums[i]);
             if (wide) { SendMessageW(ctl->value, CB_ADDSTRING, 0, (WPARAM)wide); free(wide); }
@@ -538,14 +538,14 @@ static void create_key_windows(SettingsWindow* s, int key_index)
         DWORD style = (key->kind == CFG_LONG_STRING) ? ES_MULTILINE | ES_AUTOVSCROLL
                                                     : ES_AUTOHSCROLL;
         ctl->value = CreateWindowExW(0, L"EDIT", L"", base | style,
-                                     0, 0, 1, 1, s->_panel, id, GetModuleHandleW(NULL), s);
+                                     0, 0, 1, 1, s->_panel, id, NULL, s);
     }
 
     if (key->kind == CFG_COLOUR)
         ctl->swatch = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | BS_OWNERDRAW,
                                       0, 0, 1, 1, s->_panel,
                                       (HMENU)(UINT_PTR)(SET_ID_SWATCH + key_index),
-                                      GetModuleHandleW(NULL), s);
+                                      NULL, s);
 
     /* An int edit gets arrows: the up-down control is the buddy's partner, its
        range is the key's range, and every position it takes it writes into the
@@ -555,7 +555,7 @@ static void create_key_windows(SettingsWindow* s, int key_index)
                                     base | UDS_SETBUDDYINT | UDS_ARROWKEYS | UDS_NOTHOUSANDS,
                                     0, 0, 1, 1, s->_panel,
                                     (HMENU)(UINT_PTR)(SET_ID_SPIN + key_index),
-                                    GetModuleHandleW(NULL), s);
+                                    NULL, s);
         if (ctl->spin) {
             SendMessageW(ctl->spin, UDM_SETBUDDY, (WPARAM)ctl->value, 0);
             int lo = key->has_range ? (int)key->min : INT_MIN;
@@ -567,18 +567,18 @@ static void create_key_windows(SettingsWindow* s, int key_index)
     ctl->revert = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | BS_OWNERDRAW | WS_DISABLED,
                                   0, 0, 1, 1, s->_panel,
                                   (HMENU)(UINT_PTR)(SET_ID_REVERT + key_index),
-                                  GetModuleHandleW(NULL), s);
+                                  NULL, s);
     ctl->reset  = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | BS_OWNERDRAW | WS_DISABLED,
                                   0, 0, 1, 1, s->_panel,
                                   (HMENU)(UINT_PTR)(SET_ID_RESET + key_index),
-                                  GetModuleHandleW(NULL), s);
+                                  NULL, s);
 
     if (key->kind == CFG_BINDING) {
         for (int i = 0; i < MAX_BINDINGS_PER_COMMAND; ++i)
             ctl->chip[i] = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | BS_OWNERDRAW,
                                            0, 0, 1, 1, s->_panel,
                                            (HMENU)(UINT_PTR)(SET_ID_CHIP + key_index * MAX_BINDINGS_PER_COMMAND + i),
-                                           GetModuleHandleW(NULL), s);
+                                           NULL, s);
     }
 }
 
@@ -604,7 +604,7 @@ static bool create_content(HWND hwnd, SettingsWindow* s)
 
     s->_tabs = CreateWindowExW(0, WC_TABCONTROLW, L"",
                                WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | TCS_MULTILINE,
-                               0, 0, 1, 1, hwnd, NULL, GetModuleHandleW(NULL), s);
+                               0, 0, 1, 1, hwnd, NULL, NULL, s);
     if (!s->_tabs) { util_set_error("could not create the tab control"); return false; }
     SendMessageW(s->_tabs, TCM_SETUNICODEFORMAT, 1, 0);
 
@@ -626,26 +626,26 @@ static bool create_content(HWND hwnd, SettingsWindow* s)
     if (!settings_panel_register() || !settings_foot_register()) return false;
     s->_panel = CreateWindowExW(0, SETTINGS_PANEL_CLASS, L"",
                                 WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_VSCROLL,
-                                0, 0, 1, 1, hwnd, NULL, GetModuleHandleW(NULL), s);
+                                0, 0, 1, 1, hwnd, NULL, NULL, s);
     if (!s->_panel) { util_set_error("could not create the settings page"); return false; }
     gle_warnif(!SetWindowLongPtrW(s->_panel, GWLP_USERDATA, (LONG_PTR)s));
 
     s->_foot = CreateWindowExW(0, SETTINGS_FOOT_CLASS, L"",
                                WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN,
-                               0, 0, 1, 1, hwnd, NULL, GetModuleHandleW(NULL), s);
+                               0, 0, 1, 1, hwnd, NULL, NULL, s);
     if (!s->_foot) { util_set_error("could not create the status band"); return false; }
     gle_warnif(!SetWindowLongPtrW(s->_foot, GWLP_USERDATA, (LONG_PTR)s));
 
     s->_filter = CreateWindowExW(0, L"EDIT", L"",
                                  WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL,
                                  0, 0, 1, 1, s->_panel, (HMENU)SET_ID_FILTER,
-                                 GetModuleHandleW(NULL), s);
+                                 NULL, s);
     s->_apply  = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_TABSTOP | WS_VISIBLE | BS_OWNERDRAW,
-                                 0, 0, 1, 1, s->_foot, (HMENU)SET_ID_APPLY, GetModuleHandleW(NULL), s);
+                                 0, 0, 1, 1, s->_foot, (HMENU)SET_ID_APPLY, NULL, s);
     s->_save   = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_TABSTOP | WS_VISIBLE | BS_OWNERDRAW,
-                                 0, 0, 1, 1, s->_foot, (HMENU)SET_ID_SAVE, GetModuleHandleW(NULL), s);
+                                 0, 0, 1, 1, s->_foot, (HMENU)SET_ID_SAVE, NULL, s);
     s->_cancel = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_TABSTOP | WS_VISIBLE | BS_OWNERDRAW,
-                                 0, 0, 1, 1, s->_foot, (HMENU)SET_ID_CANCEL, GetModuleHandleW(NULL), s);
+                                 0, 0, 1, 1, s->_foot, (HMENU)SET_ID_CANCEL, NULL, s);
     if (!s->_filter || !s->_apply || !s->_save || !s->_cancel) {
         util_set_error("could not create the settings footer controls");
         return false;
@@ -826,7 +826,7 @@ SettingsWindow* settings_window_ensure(HWND parent)
                              WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                              CW_USEDEFAULT, CW_USEDEFAULT,
                              dpi_scale(SET_CLIENT_W, dpi), dpi_scale(SET_CLIENT_H, dpi),
-                             parent, NULL, GetModuleHandleW(NULL), NULL);
+                             parent, NULL, NULL, NULL);
     if (!h) {
         char* why = win_error_text(GetLastError());
         util_set_error("could not create the settings window (%s)", why);

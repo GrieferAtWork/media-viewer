@@ -342,7 +342,7 @@ AboutWindow* about_window_create(Window* owner)
                                CW_USEDEFAULT, CW_USEDEFAULT,
                                dpi_scale(ABOUT_CLIENT_W_LOGICAL, dpi),
                                dpi_scale(ABOUT_CLIENT_H_LOGICAL, dpi),
-                               parent, NULL, GetModuleHandleW(NULL), a);
+                               parent, NULL, NULL, a);
     if (!a->_hwnd) {
         util_set_error("could not create the About window (%s)", util_last_error());
         free(a);
@@ -355,7 +355,7 @@ AboutWindow* about_window_create(Window* owner)
     wchar_t* notices = notice_text();
     a->_notices = notices ? CreateWindowExW(0, L"EDIT", notices,
                                            WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_READONLY,
-                                           0, 0, 1, 1, a->_hwnd, NULL, GetModuleHandleW(NULL), NULL)
+                                           0, 0, 1, 1, a->_hwnd, NULL, NULL, NULL)
                           : NULL;
     free(notices);
 
