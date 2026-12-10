@@ -329,7 +329,13 @@ static void place_page(SettingsWindow* s, const ConfigKey* table, UINT dpi)
     gle_warnif(!batch);
 
     for (int i = 0; i < config_key_count(); ++i) {
-        const SettingsControl* ctl = &s->_ctl[i];
+        SettingsControl* ctl = &s->_ctl[i];
+        /* The glyph band belongs to the All page: every revert and reset is
+          hidden on the other pages, listed keys included. */
+        if (!glyphs) {
+            hide_control(s, &batch, ctl->revert);
+            hide_control(s, &batch, ctl->reset);
+        }
         if (ctl->on_page) continue;
         hide_control(s, &batch, ctl->value);
         hide_control(s, &batch, ctl->swatch);

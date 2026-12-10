@@ -1374,6 +1374,51 @@ static void t15_65_every_dropdown_has_a_row_per_option(void)
     test_settings_close(s);
 }
 
+/* -------------------------------------------------------------- T15.70 */
+
+/* The revert and reset glyphs belong to the All settings page only: switching
+   to another tab hides every one of them. */
+static void t15_70_revert_and_reset_show_only_on_all_settings(void)
+{
+    SettingsWindow* s = test_settings_open();
+    if (!s) return;
+
+    const ConfigKey* table = config_key_table(NULL);
+
+    test_settings_tab(s, "all");
+    int listed = 0;
+    for (int i = 0; i < config_key_count(); ++i) {
+        const SettingsControl* ctl = &s->_ctl[i];
+        if (!ctl->on_page) continue;
+        ++listed;
+        expect(control_shown(ctl->revert), "the revert of '%s' is hidden on All settings",
+               table[i].name);
+        expect(control_shown(ctl->reset), "the reset of '%s' is hidden on All settings",
+               table[i].name);
+    }
+    expect(listed > 0, "the All settings page lists no keys");
+
+    for (int i = 0; i < test_settings_tab_count(s); ++i) {
+        const char* tab = test_settings_tab_id(s, i);
+        if (tab == NULL || _stricmp(tab, "all") == 0) continue;
+
+        test_settings_tab(s, tab);
+        int on_tab = 0;
+        for (int k = 0; k < config_key_count(); ++k) {
+            const SettingsControl* ctl = &s->_ctl[k];
+            if (!ctl->on_page) continue;
+            ++on_tab;
+            expect(!control_shown(ctl->revert),
+                   "the revert of '%s' stays visible on the '%s' tab", table[k].name, tab);
+            expect(!control_shown(ctl->reset),
+                   "the reset of '%s' stays visible on the '%s' tab", table[k].name, tab);
+        }
+        expect(on_tab > 0, "the '%s' tab lists no keys", tab);
+    }
+
+    test_settings_close(s);
+}
+
 const Test phase15_input_tests[] = {
     UNIT_TEST("T15.19", "every key gets the widget its kind calls for",              t15_19_each_kind_uses_its_widget),
     UNIT_TEST("T15.20", "clicking a checkbox stages its new value",                  t15_20_clicking_a_checkbox_stages_its_value),
@@ -1401,5 +1446,6 @@ const Test phase15_input_tests[] = {
     UNIT_TEST("T15.63", "a reset button is enabled only for its own key",         t15_63_reset_state_is_per_key),
     UNIT_TEST("T15.64", "every edit scrolls instead of dropping characters",      t15_64_every_edit_scrolls),
     UNIT_TEST("T15.65", "every dropdown has a list row per option",               t15_65_every_dropdown_has_a_row_per_option),
+    UNIT_TEST("T15.70", "revert and reset appear only on All settings",           t15_70_revert_and_reset_show_only_on_all_settings),
     TEST_TABLE_END
 };
