@@ -84,6 +84,9 @@ HWND        test_settings_chip(const SettingsWindow* s, const char* key, int ind
 HWND        test_settings_filter(const SettingsWindow* s);
 HWND        test_settings_swatch_button(const SettingsWindow* s, const char* key);
 
+/* The up-down arrows beside an int key's edit: NULL for every other kind. */
+HWND        test_settings_spin(const SettingsWindow* s, const char* key);
+
 /* Vertical scrolling of the panel: the range the scrollbar covers. */
 bool        test_settings_scroll(const SettingsWindow* s, int* max, int* pos);
 

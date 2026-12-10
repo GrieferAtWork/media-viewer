@@ -204,6 +204,13 @@ HWND test_settings_swatch_button(const SettingsWindow* s, const char* key)
     return ki >= 0 ? s->_ctl[ki].swatch : NULL;
 }
 
+HWND test_settings_spin(const SettingsWindow* s, const char* key)
+{
+    app_assert(s != NULL);
+    int ki = test_key_index(s, key);
+    return ki >= 0 ? s->_ctl[ki].spin : NULL;
+}
+
 HWND test_settings_filter(const SettingsWindow* s)
 {
     app_assert(s != NULL);

@@ -1135,6 +1135,8 @@ static void t15_62_every_control_fills_its_row(void)
         HWND edge = test_settings_control(s, key->name);
         if (key->kind == CFG_COLOUR)
             edge = test_settings_swatch_button(s, key->name);
+        else if (key->kind == CFG_INT)
+            edge = test_settings_spin(s, key->name);
         else if (key->kind == CFG_BINDING) {
             int chips = test_settings_chip_count(s, key->name);
             if (chips > 0) edge = test_settings_chip(s, key->name, chips - 1);
@@ -1544,6 +1546,123 @@ static void t15_72_typing_back_the_staged_value_clears_the_warning(void)
     test_settings_close(s);
 }
 
+/* -------------------------------------------------------------- T15.74 */
+
+/* Every int key has up-down arrows beside its edit and no other kind has them;
+    the arrows are buddies of the edit and span the key's range. */
+static void t15_74_int_keys_get_updown_arrows(void)
+{
+    SettingsWindow* s = test_settings_open();
+    if (!s) return;
+
+    const ConfigKey* table = config_key_table(NULL);
+    int ints = 0;
+
+    for (int i = 0; i < config_key_count(); ++i) {
+        const ConfigKey* key = &table[i];
+        if (!key->tab) continue;
+
+        test_settings_tab(s, key->tab);
+        HWND spin = test_settings_spin(s, key->name);
+
+        if (key->kind != CFG_INT) {
+            expect(spin == NULL, "'%s' is not an int key but has up-down arrows", key->name);
+            continue;
+        }
+
+        ++ints;
+        expect(spin != NULL, "'%s' has no up-down control", key->name);
+        if (!spin) continue;
+
+        expect(lstrcmpiW(class_of(spin), L"msctls_updown32") == 0,
+               "the '%s' spinner is a %ls, expected an up-down control", key->name, class_of(spin));
+        expect(control_shown(spin), "the arrows of '%s' are hidden on the '%s' tab",
+               key->name, key->tab);
+        expect((LONG_PTR)SendMessageW(spin, UDM_GETBUDDY, 0, 0) ==
+               (LONG_PTR)test_settings_control(s, key->name),
+               "the arrows of '%s' are not buddies of its edit");
+
+        int lo = 0, hi = 0;
+        SendMessageW(spin, UDM_GETRANGE32, (WPARAM)&lo, (LPARAM)&hi);
+        if (key->has_range) {
+            expect(lo == (int)key->min && hi == (int)key->max,
+                   "the arrows of '%s' span [%d, %d] instead of [%g, %g]",
+                   key->name, lo, hi, key->min, key->max);
+        }
+    }
+
+    expect(ints > 0, "no int key was checked");
+    test_settings_close(s);
+}
+
+/* Press one of the arrows of an up-down control: the top half of its window is
+    the up button, the bottom half the down one. */
+static void click_spin_arrow(HWND spin, bool up)
+{
+    RECT rc;
+    if (!GetWindowRect(spin, &rc)) return;
+    int x = (rc.right - rc.left) / 2;
+    int y = up ? 2 : (rc.bottom - rc.top) - 2;
+
+    SendMessageW(spin, WM_LBUTTONDOWN, 0, MAKELONG(x, y));
+    SendMessageW(spin, WM_LBUTTONUP,   0, MAKELONG(x, y));
+}
+
+/* -------------------------------------------------------------- T15.75 */
+
+/* The arrows start at the staged value; clicking one steps it, writes it into
+    the edit and stages it; past the upper limit the position stays put. */
+static void t15_75_the_arrows_step_the_value(void)
+{
+    SettingsWindow* s = test_settings_open();
+    if (!s) return;
+
+    test_settings_tab(s, "layout");
+
+    const char* key = "bar-pad";
+    const ConfigKey* found = config_find_key(key);
+    HWND edit = test_settings_control(s, key);
+    HWND spin = test_settings_spin(s, key);
+    expect(edit && spin, "%s has no edit or no arrows", key);
+    if (!edit || !spin) { test_settings_close(s); return; }
+
+    char want[16];
+    int pos = (int)SendMessageW(spin, UDM_GETPOS32, 0, 0);
+    sprintf(want, "%d", pos);
+    char* shown = control_text(edit);
+    expect(strcmp(shown, want) == 0, "the '%s' edit reads '%s' while the arrows are at %d",
+           key, shown, pos);
+    free(shown);
+
+    click_spin_arrow(spin, true);
+
+    int up = (int)SendMessageW(spin, UDM_GETPOS32, 0, 0);
+    expect(up == pos + 1, "the up arrow moved %d to %d", pos, up);
+
+    sprintf(want, "%d", up);
+    shown = control_text(edit);
+    expect(strcmp(shown, want) == 0, "the edit reads '%s' although the arrows are at %d",
+           shown, up);
+    free(shown);
+
+    char* staged = test_settings_stage_text(s, key);
+    expect(staged && strcmp(staged, want) == 0, "the up arrow staged '%s'", staged ? staged : "");
+    free(staged);
+    expect(test_settings_pending(s) > 0, "the arrow left nothing pending");
+
+    click_spin_arrow(spin, false);
+    int back = (int)SendMessageW(spin, UDM_GETPOS32, 0, 0);
+    expect(back == pos, "the down arrow moved %d to %d", up, back);
+
+    /* At the upper limit the position does not wrap. */
+    SendMessageW(spin, UDM_SETPOS32, 0, (LPARAM)(int)found->max);
+    click_spin_arrow(spin, true);
+    int top = (int)SendMessageW(spin, UDM_GETPOS32, 0, 0);
+    expect(top == (int)found->max, "past the limit the arrows went to %d", top);
+
+    test_settings_close(s);
+}
+
 const Test phase15_input_tests[] = {
     UNIT_TEST("T15.19", "every key gets the widget its kind calls for",              t15_19_each_kind_uses_its_widget),
     UNIT_TEST("T15.20", "clicking a checkbox stages its new value",                  t15_20_clicking_a_checkbox_stages_its_value),
@@ -1574,5 +1693,7 @@ const Test phase15_input_tests[] = {
     UNIT_TEST("T15.65", "every dropdown has a list row per option",               t15_65_every_dropdown_has_a_row_per_option),
     UNIT_TEST("T15.70", "revert and reset appear on every tab",                  t15_70_revert_and_reset_show_on_every_tab),
     UNIT_TEST("T15.71", "chips resize when a trigger is renamed",                 t15_71_chips_resize_with_the_trigger_text),
+    UNIT_TEST("T15.74", "int keys get up-down arrows beside their edit",          t15_74_int_keys_get_updown_arrows),
+    UNIT_TEST("T15.75", "the arrows step the value into the edit and the stage",  t15_75_the_arrows_step_the_value),
     TEST_TABLE_END
 };

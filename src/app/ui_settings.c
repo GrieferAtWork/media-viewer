@@ -83,18 +83,18 @@ void settings_set_control_text(SettingsWindow* s, HWND h, const char* utf8)
     free(wide);
 }
 
-/* The tab strip is a SysTabControl32 common control: comctl32 has to register
-   its window class before the control can be created. */
-static bool init_tab_classes(void)
+/* The tab strip and the up-down controls are comctl32 common controls: the
+   library has to register their classes before they can be created. */
+static bool init_common_classes(void)
 {
     static bool ready = false;
     if (ready) return true;
 
     INITCOMMONCONTROLSEX icc;
     icc.dwSize = sizeof(icc);
-    icc.dwICC  = ICC_TAB_CLASSES;
+    icc.dwICC  = ICC_TAB_CLASSES | ICC_UPDOWN_CLASS;
     if (!InitCommonControlsEx(&icc)) {
-        util_set_error("could not initialize the tab control");
+        util_set_error("could not initialize the common controls");
         return false;
     }
     ready = true;
@@ -268,6 +268,13 @@ void settings_refresh_control(SettingsWindow* s, int key_index)
         char* shown = settings_window_text_utf8(h);
         if (!shown || strcmp(shown, text) != 0) settings_set_control_text(s, h, text);
         free(shown);
+    }
+
+    /* The arrows only follow the edit through an explicit position: writing the
+       buddy's text does not move them. */
+    if (key->kind == CFG_INT && s->_ctl[key_index].spin) {
+        long long v = strtoll(text, NULL, 10);
+        SendMessageW(s->_ctl[key_index].spin, UDM_SETPOS32, 0, (LPARAM)(int)v);
     }
     free(text);
 }
@@ -540,6 +547,23 @@ static void create_key_windows(SettingsWindow* s, int key_index)
                                       (HMENU)(UINT_PTR)(SET_ID_SWATCH + key_index),
                                       GetModuleHandleW(NULL), s);
 
+    /* An int edit gets arrows: the up-down control is the buddy's partner, its
+       range is the key's range, and every position it takes it writes into the
+       edit, which stages it like a typed value. */
+    if (key->kind == CFG_INT) {
+        ctl->spin = CreateWindowExW(0, UPDOWN_CLASSW, L"",
+                                    base | UDS_SETBUDDYINT | UDS_ARROWKEYS | UDS_NOTHOUSANDS,
+                                    0, 0, 1, 1, s->_panel,
+                                    (HMENU)(UINT_PTR)(SET_ID_SPIN + key_index),
+                                    GetModuleHandleW(NULL), s);
+        if (ctl->spin) {
+            SendMessageW(ctl->spin, UDM_SETBUDDY, (WPARAM)ctl->value, 0);
+            int lo = key->has_range ? (int)key->min : INT_MIN;
+            int hi = key->has_range ? (int)key->max : INT_MAX;
+            SendMessageW(ctl->spin, UDM_SETRANGE32, (WPARAM)lo, (LPARAM)hi);
+        }
+    }
+
     ctl->revert = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | BS_OWNERDRAW | WS_DISABLED,
                                   0, 0, 1, 1, s->_panel,
                                   (HMENU)(UINT_PTR)(SET_ID_REVERT + key_index),
@@ -564,7 +588,7 @@ static bool create_content(HWND hwnd, SettingsWindow* s)
 
     s->_hwnd = hwnd;   /* the children and the layout need the handle now */
 
-    if (!init_tab_classes()) return false;
+    if (!init_common_classes()) return false;
 
     if (!config_snapshot(&s->_stage)) return false;
     s->_stage_ready = true;

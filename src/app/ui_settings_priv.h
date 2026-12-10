@@ -55,6 +55,7 @@ extern const SettingsTab g_tabs[SETTINGS_TAB_COUNT];
 #define SET_MAX_WARN   3
 #define SET_ICON_W     22     /* the revert / reset-to-default buttons              */
 #define SET_SWATCH_W   22
+#define SET_SPIN_W     22     /* the up-down arrows beside an int edit          */
 #define SET_EDIT_H     20
 #define SET_EDIT_MIN_W 20     /* the narrowest a control may become                 */
 #define SET_CHIP_GAP   6      /* between two trigger chips                          */
@@ -68,6 +69,7 @@ enum {
     SET_ID_RESET   = 3000,
     SET_ID_CHIP    = 4000,
     SET_ID_SWATCH  = 5000,
+    SET_ID_SPIN    = 6000,
     SET_ID_FILTER  = 7000,
     SET_ID_APPLY   = 8001,
     SET_ID_SAVE    = 8002,
@@ -96,6 +98,7 @@ typedef struct SettingsRow {
    page shows the ones of the keys it lists and hides the rest. */
 typedef struct SettingsControl {
     HWND value;   /* [0..1] [owned] checkbox, dropdown, font button or edit     */
+    HWND spin;    /* [0..1] [owned] up-down arrows: only an int key has them     */
     HWND swatch;  /* [0..1] [owned] colour preview: only a CFG_COLOUR key has one */
     HWND revert;  /* [0..1] [owned] restore the applied value                   */
     HWND reset;   /* [0..1] [owned] restore the default                         */

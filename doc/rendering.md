@@ -459,8 +459,13 @@ view-order list - a multiline edit wraps at its own width and its row is `SET_TA
 logical pixels tall, every other row `SET_ROW_H`,
 an owner-drawn button lettered with its face name for a font key,
 one owner-drawn chip per trigger of a binding key —
-clicking a chip removes that trigger. A control spans the row from its label to the edge of
-the control column; a swatch or the chips of a binding share that column and take their space
+clicking a chip removes that trigger. An int edit also gets an `UPDOWN_CLASSW`
+up-down control (`UDS_SETBUDDYINT | UDS_ARROWKEYS | UDS_NOTHOUSANDS`) as its buddy:
+`UDM_SETRANGE32` gives it the key's range (`INT_MIN`/`INT_MAX` for a key with none)
+and `UDM_SETPOS32` moves it to the staged value whenever the edit is written; every
+position it takes it writes into the edit, which stages it like a typed value.
+A control spans the row from its label to the edge of
+the control column; a swatch, the arrows or the chips of a binding share that column and take their space
 off the control, so the last of them ends at the glyph band - a trigger chip that does not fit
 the column is not shown. Every page reserves the same band at its right edge for
 the revert and reset icons. Every value control carries `WS_TABSTOP` and no edit

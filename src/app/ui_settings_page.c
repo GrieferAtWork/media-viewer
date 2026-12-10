@@ -256,6 +256,7 @@ static void size_columns(SettingsWindow* s, const ConfigKey* table, HDC dc, UINT
         const ConfigKey* key = (row->key < 0) ? NULL : &table[row->key];
 
         if (key && key->kind == CFG_COLOUR) cw -= gap + dpi_scale(SET_SWATCH_W, dpi);
+        if (key && key->kind == CFG_INT)   cw -= gap + dpi_scale(SET_SPIN_W, dpi);
 
         if (key && key->kind == CFG_BINDING && dc)
             row->w = prepare_chips(s, key, &s->_ctl[row->key], dc, cw, dpi);
@@ -339,13 +340,14 @@ static void place_page(SettingsWindow* s, const ConfigKey* table, UINT dpi)
 
     /* Every window of every key is accounted for, so a page cannot leave one
       behind; the count is the upper bound of the batch. */
-    HDWP batch = BeginDeferWindowPos(config_key_count() * (4 + MAX_BINDINGS_PER_COMMAND) + 2);
+    HDWP batch = BeginDeferWindowPos(config_key_count() * (5 + MAX_BINDINGS_PER_COMMAND) + 2);
     gle_warnif(!batch);
 
     for (int i = 0; i < config_key_count(); ++i) {
         SettingsControl* ctl = &s->_ctl[i];
         if (ctl->on_page) continue;
         hide_control(s, &batch, ctl->value);
+        hide_control(s, &batch, ctl->spin);
         hide_control(s, &batch, ctl->swatch);
         hide_control(s, &batch, ctl->revert);
         hide_control(s, &batch, ctl->reset);
@@ -370,6 +372,12 @@ static void place_page(SettingsWindow* s, const ConfigKey* table, UINT dpi)
         SettingsControl* ctl = &s->_ctl[row->key];
 
         place_control(s, &batch, ctl->value, row->x, y, row->w, control_height(key, row->h, dpi), true);
+
+        if (key->kind == CFG_INT) {
+            int px = row->x + row->w + gap;
+            int pw = settings_larger(1, s->_panel_w - glyph - px);
+            place_control(s, &batch, ctl->spin, px, y, pw, row->h, true);
+        }
 
         if (key->kind == CFG_COLOUR) {
             int sx = row->x + row->w + gap;
