@@ -20,7 +20,7 @@
 
 #ifndef WITHOUT_TESTS
 
-static int run_selftest(bool list, int phase, char* only, bool verbose);
+static int run_selftest(CliOptions* opt);
 static int run_settings_shot(const char* tab);
 #include "tests/test_core.h"
 #include "tests/fixtures.h"
@@ -74,13 +74,7 @@ int main(void)
     if (opt.perf_log) perf_trace_enabled = true;
 
     if (opt.selftest) {
-        bool  list    = opt.list;
-        int   phase   = opt.phase;
-        bool  verbose = opt.verbose;
-        char* only    = opt.only;    /* run_selftest releases it */
-        opt.only      = NULL;
-        cli_fini(&opt);            /* nothing is left before the leak check */
-        return run_selftest(list, phase, only, verbose);
+        return run_selftest(&opt);
     }
 
     if (opt.settings_shot) {
@@ -141,7 +135,7 @@ int main(void)
 
 /* --------------------------------------------------------- the self-test run */
 #ifndef WITHOUT_TESTS
-static int run_selftest(bool list, int phase, char* only, bool verbose)
+static int run_selftest(CliOptions* opt)
 {
     int rc = 3;
 
@@ -156,16 +150,17 @@ static int run_selftest(bool list, int phase, char* only, bool verbose)
     config_set_path(selftest_config);
     free(selftest_config);
 
-    if (list) {
+    if (opt->list) {
         test_list();
-        free(only);
+        cli_fini(opt);                 /* nothing is left before the leak check */
         shutdown_all();
         return 0;
     }
 
     fixtures_prepare();
-    rc = test_run_all(phase, only, verbose);
-    free(only);
+    rc = test_run_all(opt->phases, opt->phase_count,
+                      opt->only_ids, opt->only_count, opt->verbose);
+    cli_fini(opt);
     shutdown_all();
 
     /* The heap check runs inside the exception guard: corruption surfaces

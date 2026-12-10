@@ -8,14 +8,71 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* --------------------------------------------------------------------------
+   Value lists for --only and --phase: values separated by ',' or blanks.
+   -------------------------------------------------------------------------- */
+
+/* Append every ',' or blank separated value in `text` to `out`, growing the
+   array. false when a value is not a non-negative number. */
+static bool add_ints(int** out, int* count, const char* text)
+{
+    char* copy = heap_strdup(text);
+    if (!copy) return false;
+
+    bool ok = true;
+    for (char* tok = strtok(copy, ", \t"); tok; tok = strtok(NULL, ", \t")) {
+        char* end = NULL;
+        long val = strtol(tok, &end, 10);
+        if (!end || *end != '\0' || val < 0) { ok = false; break; }
+
+        int* grown = realloc(*out, sizeof(int) * (size_t)(*count + 1));
+        if (!grown) { ok = false; break; }
+        *out = grown;
+        (*out)[(size_t)(*count)++] = (int)val;
+    }
+    free(copy);
+    return ok;
+}
+
+/* The same for text values (test ids). */
+static bool add_strings(char*** out, int* count, const char* text)
+{
+    char* copy = heap_strdup(text);
+    if (!copy) return false;
+
+    bool ok = true;
+    for (char* tok = strtok(copy, ", \t"); tok; tok = strtok(NULL, ", \t")) {
+        char** grown = realloc(*out, sizeof(char*) * (size_t)(*count + 1));
+        if (!grown) { ok = false; break; }
+        *out = grown;
+        (*out)[(size_t)(*count)++] = heap_strdup(tok);
+    }
+    free(copy);
+    return ok;
+}
+
+static void int_list_free(int* items)
+{
+    free(items);
+}
+
+static void str_list_free(char** items, int count)
+{
+    for (int i = 0; i < count; ++i) free(items[i]);
+    free(items);
+}
+
 void cli_print_usage(void)
 {
-    printf("usage: media-viewer.exe [file] [--selftest] [--list] [--only <ID>] [--phase N] [--verbose] [--perf-log]\n");
+    printf("usage: media-viewer.exe [file] [--selftest] [--list] [--only <ID>] [--phase <N>] [--verbose] [--perf-log]\n");
 #ifndef WITHOUT_TESTS
     printf("  --selftest                 run the built-in test harness instead of the GUI\n");
     printf("  --list                     print the registered tests and exit\n");
-    printf("  --only <ID>                run a single test (e.g. --only T0.3); implies --verbose\n");
-    printf("  --phase N                  run only tests of phase N (e.g. --phase 0); implies --verbose\n");
+    printf("  --only <ID>                run only the named tests; several ids separated by ',' or blanks\n");
+    printf("                             (`--only T0.3,T1.1`, `--only \"T0.3 T1.1\"`, `--only T0.3 T1.1`);\n");
+    printf("                             implies --selftest and --verbose\n");
+    printf("  --phase <N>                run only tests of the named phases (`--phase 1 2`, `--phase=1,2`);\n");
+    printf("                             implies --selftest and --verbose\n");
     printf("  --verbose                  print a PASS line for every test that runs; without it only failures are printed\n");
     printf("  --perf-log                 write perf_trace() lines to media-viewer-perf.log next to the exe\n");
     printf("  --settings-shot=<tab>      open the settings window, select <tab> (or `all-tabs` for every tab),\n");
@@ -32,9 +89,6 @@ bool cli_init(int argc, char** argv, CliOptions* out, bool quiet)
 {
     app_assert(out != NULL);
     memset(out, 0, sizeof(*out));
-#ifndef WITHOUT_TESTS
-    out->phase = -1;
-#endif // !WITHOUT_TESTS
 
     for (int i = 1; i < argc; ++i) {
         const char* a = argv[i];
@@ -47,27 +101,73 @@ bool cli_init(int argc, char** argv, CliOptions* out, bool quiet)
             out->list = true;
         } else if (strcmp(a, "--verbose") == 0) {
             out->verbose = true;
-        } else if (strcmp(a, "--only") == 0) {
-            if (i + 1 >= argc) {
+        } else if (strcmp(a, "--only") == 0 || strncmp(a, "--only=", 7) == 0) {
+            /* `--only T0.3 T1.1` reads one id per argument until the next
+               option; `--only=...` keeps every id in the same argument. */
+            bool in_one = (a[6] == '=');
+            if (in_one && a[7] == '\0') {
                 if (!quiet) printf("--only needs a test id\n");
                 return false;
             }
-            free(out->only);                       /* a repeated --only replaces the first */
-            out->only    = heap_strdup(argv[++i]);
-            out->verbose = true;
-        } else if (strcmp(a, "--phase") == 0) {
-            if (i + 1 >= argc) {
+            if (!in_one && (i + 1 >= argc || !argv[i + 1] || argv[i + 1][0] == '-')) {
+                if (!quiet) printf("--only needs a test id\n");
+                return false;
+            }
+            str_list_free(out->only_ids, out->only_count);   /* a repeated --only replaces the first */
+            out->only_ids   = NULL;
+            out->only_count = 0;
+
+            if (in_one) {
+                add_strings(&out->only_ids, &out->only_count, a + 7);
+                if (i + 1 < argc && argv[i + 1] && argv[i + 1][0] != '-') {
+                    if (!quiet) printf("--only= takes every id in one argument\n");
+                    return false;
+                }
+            } else {
+                while (i + 1 < argc && argv[i + 1] && argv[i + 1][0] != '-')
+                    add_strings(&out->only_ids, &out->only_count, argv[++i]);
+            }
+
+            if (out->only_count == 0) {
+                if (!quiet) printf("--only needs a test id\n");
+                return false;
+            }
+            out->selftest = true;
+            out->verbose  = true;
+        } else if (strcmp(a, "--phase") == 0 || strncmp(a, "--phase=", 8) == 0) {
+            bool in_one = (a[7] == '=');
+            if (in_one && a[8] == '\0') {
                 if (!quiet) printf("--phase needs a number\n");
                 return false;
             }
-            char* end = NULL;
-            long p = strtol(argv[++i], &end, 10);
-            if (!end || *end != '\0' || p < 0) {
-                if (!quiet) printf("invalid phase: %s\n", argv[i]);
+            if (!in_one && (i + 1 >= argc || !argv[i + 1] || argv[i + 1][0] == '-')) {
+                if (!quiet) printf("--phase needs a number\n");
                 return false;
             }
-            out->phase   = (int)p;
-            out->verbose = true;
+            int_list_free(out->phases);            /* a repeated --phase replaces the first */
+            out->phases      = NULL;
+            out->phase_count = 0;
+
+            if (in_one) {
+                if (!add_ints(&out->phases, &out->phase_count, a + 8)) {
+                    if (!quiet) printf("invalid phase: %s\n", a + 8);
+                    return false;
+                }
+                if (i + 1 < argc && argv[i + 1] && argv[i + 1][0] != '-') {
+                    if (!quiet) printf("--phase= takes every number in one argument\n");
+                    return false;
+                }
+            } else {
+                while (i + 1 < argc && argv[i + 1] && argv[i + 1][0] != '-') {
+                    if (!add_ints(&out->phases, &out->phase_count, argv[++i])) {
+                        if (!quiet) printf("invalid phase: %s\n", argv[i]);
+                        return false;
+                    }
+                }
+            }
+
+            out->selftest = true;
+            out->verbose  = true;
         } else if (strcmp(a, "--perf-log") == 0) {
             out->perf_log = true;
         } else if (strncmp(a, "--settings-shot=", 16) == 0) {
@@ -118,7 +218,8 @@ void cli_fini(CliOptions* o)
     free(o->initial_file);
     free(o->vo_seed_file);
 #ifndef WITHOUT_TESTS
-    free(o->only);
+    int_list_free(o->phases);
+    str_list_free(o->only_ids, o->only_count);
     free(o->settings_shot);
 #endif // !WITHOUT_TESTS
     DBG_memset(o, sizeof(CliOptions));

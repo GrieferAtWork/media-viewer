@@ -471,10 +471,24 @@ static bool test_attempt(const Test *test, long long *elapsed_out)
     return true;
 }
 
+/* Filter helpers: an empty list matches everything. */
+static bool int_in_list(const int* list, int count, int value)
+{
+    for (int i = 0; i < count; ++i) if (list[i] == value) return true;
+    return false;
+}
+
+static bool string_in_list(const char** list, int count, const char* value)
+{
+    for (int i = 0; i < count; ++i) if (strcmp(list[i], value) == 0) return true;
+    return false;
+}
+
 /* The report: the header line and the closing summary are always printed, a
    `FAIL` line always accompanies an assertion failure, a `WARN` line marks a test
    that needed a re-run, and a `PASS` line per test only when `verbose` is set. */
-int test_run_all(int phase, const char* only_id, bool verbose)
+int test_run_all(const int* phases, int phase_count,
+                 const char** only_ids, int only_count, bool verbose)
 {
     init_paths();
     gle_warnif(!QueryPerformanceFrequency(&g_qpc_freq));
@@ -487,9 +501,9 @@ int test_run_all(int phase, const char* only_id, bool verbose)
     fflush(stdout);
 
     for (int t = 0; t < TABLE_COUNT; ++t) {
-        if (phase >= 0 && g_tables[t].phase != phase) continue;
+        if (phase_count > 0 && !int_in_list(phases, phase_count, g_tables[t].phase)) continue;
         for (const Test* test = g_tables[t].tests; test->id; ++test) {
-            if (only_id && strcmp(test->id, only_id) != 0) continue;
+            if (only_count > 0 && !string_in_list(only_ids, only_count, test->id)) continue;
 
             int failures_before = g_failure_count;
             long long ms[TEST_BUDGET_ATTEMPTS] = {0};
@@ -556,8 +570,13 @@ int test_run_all(int phase, const char* only_id, bool verbose)
 
     printf("\n");
     if (ran == 0) {
-        printf("no test matched the filter (phase=%d, id=%s)\n",
-               phase, only_id ? only_id : "(any)");
+        printf("no test matched the filter (phase=");
+        for (int i = 0; i < phase_count; ++i) printf(i ? ",%d" : "%d", phases[i]);
+        if (phase_count == 0) printf("any");
+        printf(", id=");
+        for (int i = 0; i < only_count; ++i) printf(i ? ",%s" : "%s", only_ids[i]);
+        if (only_count == 0) printf("any");
+        printf(")\n");
         return 2;
     }
 

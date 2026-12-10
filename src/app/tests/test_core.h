@@ -45,11 +45,13 @@ typedef struct Test {
 
 void test_shutdown(void);
 
-/* Runs every registered test. phase < 0 runs all phases; `only_id` restricts
-   the run to one test id. `verbose` prints a `PASS ...` line for each test that
-   runs; without it only failures are printed. The header line and the closing
-   summary are printed either way. */
-int test_run_all(int phase, const char* only_id, bool verbose);
+/* Runs every registered test. `phases` (NULL = all of them) restricts the run
+   to the listed phase numbers, `only_ids` (NULL = all of them) to the listed
+   test ids; both filters are OR-ed. `verbose` prints a `PASS ...` line for each
+   test that runs; without it only failures are printed. The header line and the
+   closing summary are printed either way. */
+int test_run_all(const int* phases, int phase_count,
+                 const char** only_ids, int only_count, bool verbose);
 void test_list(void);
 
 /* Assertion. The message arguments are evaluated only when the predicate fails,

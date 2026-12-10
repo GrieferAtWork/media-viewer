@@ -9,7 +9,7 @@ tests the optimized build).
 | Phase | IDs | Covers |
 |---|---|---|
 | 0 | T0.1 – T0.9 | harness |
-| 0 | T0.10 – T0.27 | util |
+| 0 | T0.10 – T0.28 | util, command-line parsing |
 | 1 | T1.1 – T1.21 | config, window geometry |
 | 2 | T2.1 – T2.18 | window shell |
 | 3 | T3.1 – T3.12 | format detection |

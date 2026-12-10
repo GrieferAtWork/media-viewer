@@ -18,8 +18,10 @@ typedef struct CliOptions {
 #ifndef WITHOUT_TESTS
     bool  selftest;         /* run the harness instead of the GUI                       */
     bool  list;             /* print the registered tests and exit                      */
-    int   phase;            /* -1 = every phase                                         */
-    char* only;             /* [0..1] [owned] --only <ID>                               */
+    int*  phases;           /* [owned] [0..phase_count] --phase values           */
+    int   phase_count;      /* 0 = every phase                                          */
+    char** only_ids;        /* [1..1] [owned] [0..only_count] [owned] --only values    */
+    int   only_count;       /* 0 = every id                                             */
     bool  verbose;          /* print PASS lines; implied by --only/--phase              */
     bool  perf_log;         /* perf_trace() lines go to a log file next to the exe      */
     char* settings_shot;    /* [0..1] [owned] --settings-shot=<tab>: save PNGs of the   */

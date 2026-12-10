@@ -6,6 +6,7 @@
 #include "test_phase0.h"
 
 #include "../util.h"
+#include "../cli.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -172,7 +173,7 @@ static void t0_12_string_duplication(void)
            "heap_dup_w(L\"plain\") gave '%s'", ascii ? ascii : "(null)");
     free(ascii);
 
-    char* uni = heap_dup_w(L"\u00e9\u4e00");   /* é and 一: 2 + 3 UTF-8 bytes */
+    char* uni = heap_dup_w(L"\u00e9\u4e00");   /* Ã© and ä¸€: 2 + 3 UTF-8 bytes */
     expect(uni != NULL && strlen(uni) == 5,
            "heap_dup_w of two non-ASCII code points gave %lu bytes, expected 5",
            uni ? (unsigned long)strlen(uni) : 0);
@@ -209,7 +210,7 @@ static void t0_13_utf8_to_wide(void)
 
     /* UTF-8 in, wide out, UTF-8 out: the bytes come back identical. Written as
        escapes so the source stays readable in any code page. */
-    static const char utf8[] = "\xC3\xA9\xE4\xB8\x80";   /* é + 一 */
+    static const char utf8[] = "\xC3\xA9\xE4\xB8\x80";   /* Ã© + ä¸€ */
     wchar_t* uni = wide_from_utf8(utf8);
     expect(uni != NULL && wcslen(uni) == 2,
            "wide_from_utf8 of a 5-byte UTF-8 name decoded %d wide char(s)",
@@ -762,6 +763,135 @@ static void t0_27_win_error_text(void)
     }
 }
 
+/* -------------------------------------------------------------- T0.28 */
+
+/* --phase and --only take several values: one per argument, or a ',' / blank
+   separated list inside a single argument. A list attached with `=` stays in
+   that argument. Either filter runs the harness instead of the GUI, and implies
+   --verbose. Parsing a list stops at the first argument starting with '-'. */
+static void t0_28_multi_value_filters(void)
+{
+    CliOptions o;
+
+    char* p1[] = { "media-viewer.exe", "--phase", "1", "2", "3" };
+    expect(cli_init((int)countof(p1), p1, &o, true), "--phase 1 2 3 was rejected");
+    expect(o.selftest, "--phase does not run the self-test");
+    expect(o.verbose,  "--phase does not imply --verbose");
+    expect(o.phase_count == 3, "--phase 1 2 3 gave %d phase(s)", o.phase_count);
+    expect(o.phases && o.phases[0] == 1 && o.phases[1] == 2 && o.phases[2] == 3,
+           "--phase 1 2 3 gave a different list");
+    cli_fini(&o);
+
+    char* p2[] = { "media-viewer.exe", "--phase", "1,2,3" };
+    expect(cli_init((int)countof(p2), p2, &o, true), "--phase 1,2,3 was rejected");
+    expect(o.phase_count == 3 && o.phases[0] == 1 && o.phases[2] == 3,
+           "--phase 1,2,3 gave a different list");
+    cli_fini(&o);
+
+    char* p3[] = { "media-viewer.exe", "--phase=1,2,3" };
+    expect(cli_init((int)countof(p3), p3, &o, true), "--phase=1,2,3 was rejected");
+    expect(o.phase_count == 3 && o.phases[0] == 1 && o.phases[2] == 3,
+           "--phase=1,2,3 gave a different list");
+    cli_fini(&o);
+
+    char* p4[] = { "media-viewer.exe", "--phase", "1 2 3" };   /* quoted: one argument */
+    expect(cli_init((int)countof(p4), p4, &o, true), "--phase \"1 2 3\" was rejected");
+    expect(o.phase_count == 3 && o.phases[1] == 2, "--phase \"1 2 3\" gave a different list");
+    cli_fini(&o);
+
+    char* p5[] = { "media-viewer.exe", "--phase=1 2 3" };      /* quoted: one argument */
+    expect(cli_init((int)countof(p5), p5, &o, true), "--phase=\"1 2 3\" was rejected");
+    expect(o.phase_count == 3 && o.phases[2] == 3, "--phase=\"1 2 3\" gave a different list");
+    cli_fini(&o);
+
+    /* The `=` form does not span arguments. */
+    char* p6[] = { "media-viewer.exe", "--phase=1", "2", "3" };
+    expect(!cli_init((int)countof(p6), p6, &o, true), "--phase=1 2 3 across arguments was accepted");
+    cli_fini(&o);
+
+    /* An option ends the list; a plain argument continues it. */
+    char* p7[] = { "media-viewer.exe", "--phase", "1", "2", "--verbose", "C:\\pic.png" };
+    expect(cli_init((int)countof(p7), p7, &o, true), "--phase 1 2 --verbose was rejected");
+    expect(o.phase_count == 2, "--phase 1 2 --verbose took %d phase(s)", o.phase_count);
+    expect(o.initial_file && strcmp(o.initial_file, "C:\\pic.png") == 0,
+           "the file after the phase list was lost");
+    cli_fini(&o);
+
+    char* p8[] = { "media-viewer.exe", "--phase", "1,one" };
+    expect(!cli_init((int)countof(p8), p8, &o, true), "a non-numeric phase was accepted");
+    cli_fini(&o);
+
+    char* p9[] = { "media-viewer.exe", "--phase", "-1" };
+    expect(!cli_init((int)countof(p9), p9, &o, true), "--phase -1 was accepted");
+    cli_fini(&o);
+
+    char* p10[] = { "media-viewer.exe", "--phase" };
+    expect(!cli_init((int)countof(p10), p10, &o, true), "--phase without a number was accepted");
+    cli_fini(&o);
+
+    char* p11[] = { "media-viewer.exe", "--phase=" };
+    expect(!cli_init((int)countof(p11), p11, &o, true), "--phase= was accepted");
+    cli_fini(&o);
+
+    /* A repeated filter replaces the previous one. */
+    char* p12[] = { "media-viewer.exe", "--phase", "1", "2", "--phase", "3" };
+    expect(cli_init((int)countof(p12), p12, &o, true), "a repeated --phase was rejected");
+    expect(o.phase_count == 1 && o.phases[0] == 3, "the second --phase did not replace the first");
+    cli_fini(&o);
+
+    char* o1[] = { "media-viewer.exe", "--only", "T0.1", "T0.2" };
+    expect(cli_init((int)countof(o1), o1, &o, true), "--only with two ids was rejected");
+    expect(o.selftest, "--only does not run the self-test");
+    expect(o.verbose,  "--only does not imply --verbose");
+    expect(o.only_count == 2, "--only took %d id(s)", o.only_count);
+    expect(o.only_ids && strcmp(o.only_ids[0], "T0.1") == 0 &&
+                          strcmp(o.only_ids[1], "T0.2") == 0,
+           "--only gave a different list");
+    cli_fini(&o);
+
+    char* o2[] = { "media-viewer.exe", "--only=T0.1,T0.2" };
+    expect(cli_init((int)countof(o2), o2, &o, true), "--only=T0.1,T0.2 was rejected");
+    expect(o.only_count == 2, "--only=T0.1,T0.2 gave %d id(s)", o.only_count);
+    cli_fini(&o);
+
+    char* o3[] = { "media-viewer.exe", "--only", "T0.1 T0.2" };   /* quoted: one argument */
+    expect(cli_init((int)countof(o3), o3, &o, true), "--only \"T0.1 T0.2\" was rejected");
+    expect(o.only_count == 2, "--only \"T0.1 T0.2\" gave %d id(s)", o.only_count);
+    cli_fini(&o);
+
+    char* o4[] = { "media-viewer.exe", "--only=T0.1 T0.2" };      /* quoted: one argument */
+    expect(cli_init((int)countof(o4), o4, &o, true), "--only=\"T0.1 T0.2\" was rejected");
+    expect(o.only_count == 2, "--only=\"...\" gave %d id(s)", o.only_count);
+    cli_fini(&o);
+
+    char* o5[] = { "media-viewer.exe", "--only=T0.1", "T0.2" };
+    expect(!cli_init((int)countof(o5), o5, &o, true), "--only=... spanning arguments was accepted");
+    cli_fini(&o);
+
+    char* o6[] = { "media-viewer.exe", "--only" };
+    expect(!cli_init((int)countof(o6), o6, &o, true), "--only without an id was accepted");
+    cli_fini(&o);
+
+    char* o7[] = { "media-viewer.exe", "--only=" };
+    expect(!cli_init((int)countof(o7), o7, &o, true), "--only= was accepted");
+    cli_fini(&o);
+
+    /* Both filters at once: --phase stops at --only, both lists are kept. */
+    char* o8[] = { "media-viewer.exe", "--phase", "0", "1", "--only", "T0.1" };
+    expect(cli_init((int)countof(o8), o8, &o, true), "--phase 0 1 --only T0.1 was rejected");
+    expect(o.phase_count == 2, "--phase 0 1 --only took %d phase(s)", o.phase_count);
+    expect(o.only_count == 1 && strcmp(o.only_ids[0], "T0.1") == 0,
+           "--only after --phase gave %d id(s)", o.only_count);
+    cli_fini(&o);
+
+    /* No filter: every test runs. */
+    char* o9[] = { "media-viewer.exe", "--selftest" };
+    expect(cli_init((int)countof(o9), o9, &o, true), "a plain self-test run was rejected");
+    expect(o.phase_count == 0 && o.phases == NULL, "--selftest invented a phase filter");
+    expect(o.only_count == 0 && o.only_ids == NULL, "--selftest invented an id filter");
+    cli_fini(&o);
+}
+
 const Test phase0_util_tests[] = {
     UNIT_TEST("T0.10", "growable buffer",              t0_10_growable_buffer),
     UNIT_TEST("T0.11", "raw heap blocks, 0-size cases", t0_11_heap_blocks),
@@ -781,5 +911,6 @@ const Test phase0_util_tests[] = {
     UNIT_TEST("T0.25", "heap_temp_path is the temp directory", t0_25_temp_path),
     UNIT_TEST("T0.26", "the exe name and its .ini sidecar",    t0_26_module_name_and_sidecar),
     UNIT_TEST("T0.27", "win_error_text spells out a Win32 code", t0_27_win_error_text),
+    UNIT_TEST("T0.28", "--phase and --only take several values",  t0_28_multi_value_filters),
     TEST_TABLE_END,
 };

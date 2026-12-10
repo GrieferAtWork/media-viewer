@@ -10,7 +10,7 @@ build.bat                 debug   -> out\media-viewer-d.exe  (/MTd, _DEBUG) - th
 build.bat --release       release -> out\media-viewer-r.exe
 test.bat                  build + run whole suite (debug binary)
 test.bat --release        same, against the release binary
-media-viewer.exe --selftest [--list | --only <ID> | --phase N] [--verbose]
+media-viewer.exe --selftest [--list | --only <ID>[,<ID>...] | --phase <N>[,<N>...]] [--verbose]
 media-viewer.exe --settings-shot=<tab>   save build\selftest\settings-<tab>.png and exit (`all` captures every tab)
 media-viewer.exe [file] [--perf-log] [--vo-seed=<file> | --vo-seed-and-delete=<file>]
 media-viewer.exe --preload-ffmpeg-dlls      loads the FFmpeg dlls and exits
@@ -42,11 +42,14 @@ PASS T2.4     the bar is hidden in fullscreen       (3 ms)
 ```
 
 The header and closing summary (`ALL TESTS PASSED (N)`, or `<M> assertion(s) failed,
-<N> test(s) passed`) always print. `PASS` lines need `--verbose`; `--only <ID>` and
-`--phase N` imply it, so a partial run always names its tests. Otherwise only `FAIL`
-and `WARN` lines appear. A `WARN` line marks a test that ran past its budget and only
-passed on a later attempt; the closing summary also counts those tests. A filter
-matching nothing prints `no test matched the filter`.
+<N> test(s) passed`) always print. `PASS` lines need `--verbose`; `--only ...` and
+`--phase ...` imply it, so a partial run always names its tests. They also imply
+`--selftest`: a filter never opens the GUI. Several values are allowed, separated by
+`,` or blanks inside one argument (`--phase "1 2"`, `--only T10.1,T10.2`) or as
+several arguments (`--phase 1 2`); the `=` form keeps every value in the argument it
+is attached to. Otherwise only `FAIL` and `WARN` lines appear. A `WARN` line marks a
+test that ran past its budget and only passed on a later attempt; the closing summary
+also counts those tests. A filter matching nothing prints `no test matched the filter`.
 
 In self-test mode the window is never `ShowWindow`'d; `ui_invalidate()` still
 composites and blits, so captures and clicks behave as in normal mode.

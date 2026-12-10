@@ -579,7 +579,7 @@ static void t10_15_cli_arguments(void)
 
     char* argv9[] = { "media-viewer.exe", "--selftest", "--phase", "2" };
     expect(cli_init(4, argv9, &o, true), "--phase with a number was rejected");
-    expect(o.phase == 2, "--phase 2 did not set the phase");
+    expect(o.phase_count == 1 && o.phases[0] == 2, "--phase 2 did not set the phase");
     expect(o.verbose, "--phase does not imply --verbose");
     cli_fini(&o);
 }
