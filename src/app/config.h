@@ -187,7 +187,7 @@ typedef struct Config {
    -------------------------------------------------------------------------- */
 typedef enum ConfigKind {
     CFG_BOOL, CFG_INT, CFG_FLOAT, CFG_COLOUR, CFG_ENUM, CFG_BINDING,
-    CFG_STRING, CFG_LAYOUT, CFG_FONT
+    CFG_STRING, CFG_LONG_STRING, CFG_FONT
 } ConfigKind;
 
 typedef struct ConfigKey {

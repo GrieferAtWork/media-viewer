@@ -116,7 +116,7 @@ char* config_value_text(const Config* cfg, const ConfigKey* key)
         case CFG_ENUM:   return heap_format("%s", key->enums[*(const int*)p] ? key->enums[*(const int*)p] : "?");
         case CFG_STRING:
         case CFG_FONT:
-        case CFG_LAYOUT: return heap_format("%s", *(const char* const*)p ? *(const char* const*)p : "");
+        case CFG_LONG_STRING: return heap_format("%s", *(const char* const*)p ? *(const char* const*)p : "");
         case CFG_BINDING: {
             const Binding* row = cfg->bindings[key->slot];
             int n = cfg->binding_count[key->slot];
@@ -403,7 +403,7 @@ bool config_value_set(Config* cfg, const ConfigKey* key, const char* text,
         }
         case CFG_STRING:
         case CFG_FONT:
-        case CFG_LAYOUT: {
+        case CFG_LONG_STRING: {
             /* An empty name/face is not a value: it would reach CreateFontW
                as an empty string and silently fall back to some other font. */
             char* value = heap_strdup(text ? text : "");

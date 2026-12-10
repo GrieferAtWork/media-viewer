@@ -109,7 +109,7 @@ static const ConfigKey g_keys[] = {
     {"video-hardware-decode", "Video hardware decoding",   CFG_ENUM,    "auto",    OFF(video_hw_decode),       0,      7,     true,  false,
         {"none", "auto", "cuvid", "qsv", "amf", "cuda", "d3d11va", "dxva2"}, 8, 0, "playback", "Decoding", "Video"},
 
-    {"view-order-pattern",    "Media view-order filter",   CFG_LAYOUT,  VIEW_ORDER_DEFAULT, OFF(view_order_pattern), 0, 0, false, false, {NULL}, 0, 0, "list", "View order", "Filter"},
+    {"view-order-pattern",    "Media view-order filter",   CFG_LONG_STRING, VIEW_ORDER_DEFAULT, OFF(view_order_pattern), 0, 0, false, false, {NULL}, 0, 0, "list", "View order", "Filter"},
     {"preload-prev",          "Preload the previous item", CFG_BOOL,    "false",   OFF(preload_prev),          0,      0,     false, false, {NULL}, 0, 0, "list", "View order", "Preloading"},
     {"preload-next",          "Preload the next item",     CFG_BOOL,    "true",    OFF(preload_next),          0,      0,     false, false, {NULL}, 0, 0, "list", "View order", "Preloading"},
     {"split-layout",          "Split-screen layout",       CFG_ENUM,    "left-right", OFF(split_layout),       0,      4,     true,  false,
@@ -119,7 +119,7 @@ static const ConfigKey g_keys[] = {
     {"split-separator-limit", "Separator hard limit",      CFG_FLOAT,   "0.1",     OFF(split_separator_limit), 0.0,    0.5,   true,  true,  {NULL}, 0, 0, "list", "Split screen", "Separator"},
     {"split-separator-auto-limit", "Separator auto-position limit", CFG_FLOAT, "0.2", OFF(split_separator_auto_limit), 0.0, 0.5, true, true, {NULL}, 0, 0, "list", "Split screen", "Separator"},
 
-    {"menu-items",            "Right-click menu",          CFG_LAYOUT,  MENU_LAYOUT_DEFAULT, OFF(menu_items),    0,      0,     false, false, {NULL}, 0, 0, "menu", "Menu", NULL},
+    {"menu-items",            "Right-click menu",          CFG_LONG_STRING, MENU_LAYOUT_DEFAULT, OFF(menu_items),    0,      0,     false, false, {NULL}, 0, 0, "menu", "Menu", NULL},
 
     {"bind-prev",             "Previous media",            CFG_BINDING, "mouse_back, left, media_prev",                  OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_PREV, "bindings", "Navigation", NULL},
     {"bind-next",             "Next media",                CFG_BINDING, "mouse_forward, right, media_next",              OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_NEXT, "bindings", "Navigation", NULL},

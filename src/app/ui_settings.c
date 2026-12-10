@@ -528,8 +528,8 @@ static void create_key_windows(SettingsWindow* s, int key_index)
         /* No edit refuses a keystroke: a single-line control scrolls with
            ES_AUTOHSCROLL rather than dropping characters at its right edge, a
            multiline one wraps at its own width. */
-        DWORD style = (key->kind == CFG_LAYOUT) ? ES_MULTILINE | ES_WANTRETURN | ES_AUTOVSCROLL
-                                                : ES_AUTOHSCROLL;
+        DWORD style = (key->kind == CFG_LONG_STRING) ? ES_MULTILINE | ES_WANTRETURN | ES_AUTOVSCROLL
+                                                    : ES_AUTOHSCROLL;
         ctl->value = CreateWindowExW(0, L"EDIT", L"", base | style,
                                      0, 0, 1, 1, s->_panel, id, GetModuleHandleW(NULL), s);
     }

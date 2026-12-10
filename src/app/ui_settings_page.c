@@ -37,7 +37,7 @@ bool settings_key_on_page(const SettingsWindow* s, int key_index)
    field, so its dropped list holds every value without a scroll bar. */
 static int control_height(const ConfigKey* key, int row_h, UINT dpi)
 {
-    if (key->kind == CFG_LAYOUT) return row_h;
+    if (key->kind == CFG_LONG_STRING) return row_h;
     if (key->kind == CFG_ENUM)   return dpi_scale(SET_EDIT_H, dpi) * (key->enum_count + 2);
     return dpi_scale(SET_EDIT_H, dpi);
 }
@@ -227,8 +227,8 @@ static void build_rows(SettingsWindow* s, const ConfigKey* table,
         row->y    = y;
         /* A multiline row needs its own height: a one-line-tall multiline edit
            has no room to wrap. */
-        row->h    = (key->kind == CFG_LAYOUT) ? dpi_scale(SET_TALL_H, dpi)
-                                             : dpi_scale(SET_ROW_H, dpi);
+        row->h    = (key->kind == CFG_LONG_STRING) ? dpi_scale(SET_TALL_H, dpi)
+                                                  : dpi_scale(SET_ROW_H, dpi);
 
         y += row->h;
     }

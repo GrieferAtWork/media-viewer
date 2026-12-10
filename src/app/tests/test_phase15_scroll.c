@@ -331,8 +331,8 @@ static void t15_39_scrolled_controls_stay_inside_the_panel(void)
                height the layout asked for. */
             const ConfigKey* key = &config_key_table(NULL)[row->key];
             if (key->kind != CFG_ENUM) {
-                int want = (key->kind == CFG_LAYOUT) ? dpi_scale(SET_TALL_H, dpi)
-                                                    : dpi_scale(SET_EDIT_H, dpi);
+                int want = (key->kind == CFG_LONG_STRING) ? dpi_scale(SET_TALL_H, dpi)
+                                                         : dpi_scale(SET_EDIT_H, dpi);
                 expect(rc.bottom - rc.top == want,
                        "the control of row %d is %d px tall, the layout asked for %d px",
                        r, rc.bottom - rc.top, want);

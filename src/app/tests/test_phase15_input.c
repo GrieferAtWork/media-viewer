@@ -100,7 +100,7 @@ static void t15_19_each_kind_uses_its_widget(void)
             if (key->kind == CFG_INT)
                 expect((style_of(h) & ES_NUMBER) == 0,
                        "the '%s' number edit refuses everything but digits", key->name);
-            if (key->kind == CFG_LAYOUT)
+            if (key->kind == CFG_LONG_STRING)
                 expect((style_of(h) & ES_MULTILINE) != 0,
                        "the '%s' multiline edit is not multiline", key->name);
         }
