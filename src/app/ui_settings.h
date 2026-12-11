@@ -5,7 +5,8 @@
 
 #include <windows.h>
 #include <stdbool.h>
-#include "config.h"   /* Config: the model the dialog stages from */
+#include "config.h"      /* Config: the model the dialog stages from */
+#include "application.h" /* Application: the app the dialog belongs to */
 
 /* --------------------------------------------------------------------------
    ui_settings.c - the settings window: a tab strip, one control per config key
@@ -15,24 +16,28 @@
    doc/rendering.md.
    -------------------------------------------------------------------------- */
 
-/* There is one settings window, and its HWND is its identity: the
-   `SettingsWindow` object is the window's user data, private to ui_settings.c
-   and alive as long as the window is. */
+/* One settings window per app; the app keeps its HWND. The `SettingsWindow`
+   object is the window's user data, private to ui_settings.c and alive as long
+   as the window is. */
+#ifndef APP_SETTINGS_WINDOW_FWD
+#define APP_SETTINGS_WINDOW_FWD
 typedef struct SettingsWindow SettingsWindow;
+#endif /* APP_SETTINGS_WINDOW_FWD */
 
 /* Posted to the owner window when the settings dialog commits a change, so the
    main window repaints. */
 #define WM_SETTINGS_CHANGED (WM_APP + 2)
 
-/* The settings window of this process: NULL while it is closed. */
-SettingsWindow* settings_window_current(void);
+/* The settings window of `app`: NULL while it is closed. */
+SettingsWindow* settings_window_current(Application* app);
 
-/* The settings window, staging from `live`, created with `parent` as its owner
-   when there is one. `parent` may be NULL: the dialog then stands on its own.
-   NULL when creation failed; util_last_error() then holds the reason. */
-SettingsWindow* settings_window_ensure(Config* live, HWND parent);
+/* Build the settings dialog of `app` with `parent` as its owner when there is
+   one; `parent` may be NULL: the dialog then stands on its own. Its HWND, NULL
+   when creation failed; util_last_error() then holds the reason. The app keeps
+   the handle when the dialog is opened through app_settings_open(). */
+HWND settings_window_create(Application* app, HWND parent);
 
-/* Destroy the settings window; does nothing when there is none. */
+/* Destroy the settings window of the given dialog. */
 void settings_window_close(SettingsWindow* settings);
 
 

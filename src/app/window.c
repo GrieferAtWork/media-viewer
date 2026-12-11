@@ -40,8 +40,8 @@ struct Window {
     Input           _input;                /* the key/pointer state of this window's messages */
     ChangeWatchManager _watch_manager;     /* [owned] one watch per directory holding a file on display */
     DropTarget        _drop_target;        /* [owned] the shell and OLE drop target of this window */
-    PosStore*         _posstore;           /* [0..1] [owned] remembered positions of this window's media */
-    AboutWindow*      _about;              /* [0..1] [owned] the About window: NULL while it is closed */
+    Application*      _app;              /* [1..1] [const] the app this window belongs to */
+    PosStore*         _posstore;         /* [0..1] [owned] remembered positions of this window's media */
 
     bool            _fullscreen;           /* the client area covers the whole monitor */
     bool            _leave_tracking_armed; /* a WM_MOUSELEAVE request is outstanding */
@@ -180,24 +180,24 @@ DropTarget* window_drop_target(Window* w) { app_assert(w != NULL); return &w->_d
 
 PosStore* window_posstore(Window* w) { app_assert(w != NULL); return w->_posstore; }
 
-/* The About window: the object exists only while the window is open. */
-AboutWindow* window_about(Window* w) { app_assert(w != NULL); return w->_about; }
+/* The app this window belongs to. */
+Application* window_app(Window* w) { app_assert(w != NULL); return w->_app; }
+
+/* The About window of the app this window belongs to: it exists only while it
+   is open. */
+AboutWindow* window_about(Window* w) { app_assert(w != NULL); return about_window_current(w->_app); }
 
 void window_close_about(Window* w)
 {
     app_assert(w != NULL);
-    if (!w->_about) return;
-
-    AboutWindow* about = w->_about;
-    w->_about = NULL;
-    about_window_destroy(about);
+    app_about_close(w->_app);
 }
 
 void window_toggle_about(Window* w)
 {
     app_assert(w != NULL);
-    if (w->_about) window_close_about(w);
-    else w->_about = about_window_create(w);
+    if (about_window_current(w->_app)) app_about_close(w->_app);
+    else app_about_open(w->_app, w);
 }
 
 /* The settings window belongs to the app, not to this window: opening it makes
@@ -205,9 +205,9 @@ void window_toggle_about(Window* w)
 void window_toggle_settings(Window* w)
 {
     app_assert(w != NULL);
-    SettingsWindow* settings = settings_window_current();
-    if (settings) settings_window_close(settings);
-    else settings_window_ensure(w->_config, window_handle(w));
+    SettingsWindow* settings = settings_window_current(w->_app);
+    if (settings) app_settings_close(w->_app);
+    else app_settings_open(w->_app, window_handle(w));
 }
 
 void window_menu_show(Window* w, int x, int y) { ui_menu_show(window_menu(w), x, y); }
@@ -785,6 +785,7 @@ Window* window_create(Application* app, const char* title)
     if (!w) { util_set_error("out of memory for a window"); return NULL; }
     memset(w, 0, sizeof(*w));
     w->_config = app_config(app);
+    w->_app    = app;
 
     UINT dpi = 96;
     int logical_w = w->_config->logical_w;

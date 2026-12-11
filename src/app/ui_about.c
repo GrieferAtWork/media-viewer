@@ -34,10 +34,10 @@ static const wchar_t ABOUT_CLASS[] = L"MediaViewerAboutWindowClass";
 #define ABOUT_NAME_EXTRA       4     /* the name is the ui font plus this    */
 
 struct AboutWindow {
-    HWND           _hwnd;         /* [0..1] [owned] the About window                  */
-    HWND           _notices;      /* [0..1] [owned] the scrollable notice area        */
-    WNDPROC        _notices_proc; /* [0..1] original window proc for _notices         */
-    Window*        _owner;        /* [1..1] [const] the window this one belongs to    */
+    HWND           _hwnd;         /* [1..1] the About window                            */
+    HWND           _notices;      /* [0..1] [owned] the scrollable notice area          */
+    WNDPROC        _notices_proc; /* [1..1] original window proc for _notices           */
+    Application*   _app;          /* [1..1] [const] the app this window belongs to      */
     HFONT          _name_font;    /* [1..1] [owned] remade when the DPI changes       */
     HFONT          _stamp_font;   /* [1..1] [owned]                                   */
     HFONT          _notice_font;  /* [1..1] [owned]                                   */
@@ -103,7 +103,7 @@ static bool make_fonts(AboutWindow* a)
     app_assert(a->_hwnd != NULL);
     app_assert(a->_notices != NULL);
 
-    const Config* c = window_config(a->_owner);
+    const Config* c = app_config(a->_app);
     UINT dpi = GetDpiForWindow(a->_hwnd);
 
     if (a->_name_font)   gle_warnif(!DeleteObject(a->_name_font));
@@ -146,7 +146,7 @@ static void about_layout(AboutWindow* a)
     int h = client.bottom - client.top;
     if (w < 1 || h < 1) return;
 
-    const Config* c = window_config(a->_owner);
+    const Config* c = app_config(a->_app);
     UINT dpi = GetDpiForWindow(a->_hwnd);
     a->_pad = dpi_scale(ABOUT_PAD_LOGICAL, dpi);
 
@@ -225,13 +225,90 @@ static void about_layout(AboutWindow* a)
     gle_warnif(!MoveWindow(a->_notices, a->_pad, a->_band_h, notice_w, notice_h, TRUE));
 }
 
+/* ---------------------------------------------------------------- open/close */
+
+static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
+static LRESULT CALLBACK notice_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
+
+static bool about_register(void)
+{
+    WNDCLASSEXW wc;
+    memset(&wc, 0, sizeof(wc));
+    wc.cbSize        = sizeof(wc);
+    wc.lpfnWndProc   = about_proc;
+    wc.hCursor       = LoadCursor(NULL, IDC_ARROW);
+    gle_warnif(!wc.hCursor);
+    wc.hIcon         = app_icon_handle(32);
+    wc.lpszClassName = ABOUT_CLASS;
+    if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+        util_set_error("could not register the About window class");
+        return false;
+    }
+    return true;
+}
+
+/* The object behind an About window handle. */
+static AboutWindow* about_object(HWND hwnd)
+{
+    if (!hwnd) return NULL;
+    return (AboutWindow*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
+}
+
+/* The windows of the dialog, made once: the notice area, the band's DC, the
+   fonts and the first layout. */
+static bool create_content(HWND hwnd, AboutWindow* a)
+{
+    wchar_t* notices = notice_text();
+    a->_notices = notices ? CreateWindowExW(0, L"EDIT", notices,
+                                           WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_READONLY,
+                                           0, 0, 1, 1, a->_hwnd, NULL, NULL, NULL)
+                          : NULL;
+    free(notices);
+
+    a->_band_dc = CreateCompatibleDC(NULL);
+
+    if (!a->_notices || !a->_band_dc) {
+        util_set_error(a->_notices ? "could not create a DC for the About window's header band"
+                                   : "could not create the About window's text area");
+        return false;
+    }
+
+    gle_warnif(!SetWindowLongPtrW(a->_notices, GWLP_USERDATA, (LONG_PTR)a));
+    a->_notices_proc = (WNDPROC)GetWindowLongPtrW(a->_notices, GWLP_WNDPROC);
+    gle_warnif(!SetWindowLongPtrW(a->_notices, GWLP_WNDPROC, (LONG_PTR)notice_proc));
+
+    if (!make_fonts(a)) return false;
+
+    about_layout(a);
+
+    SendMessageW(a->_hwnd, WM_SETICON, ICON_SMALL, (WPARAM)app_icon_handle(16));
+    SendMessageW(a->_hwnd, WM_SETICON, ICON_BIG,   (WPARAM)app_icon_handle(32));
+    return true;
+}
+
+/* The object behind the window: made in WM_CREATE, freed in WM_DESTROY. */
+static void about_object_free(AboutWindow* a)
+{
+    if (!a) return;
+
+    if (a->_band_dc)  gle_warnif(!DeleteDC(a->_band_dc));
+    if (a->_band_dib) gle_warnif(!DeleteObject(a->_band_dib));   /* releases _band_bits with it */
+    if (a->_bg_brush) gle_warnif(!DeleteObject(a->_bg_brush));
+    if (a->_name_font)   gle_warnif(!DeleteObject(a->_name_font));
+    if (a->_stamp_font)  gle_warnif(!DeleteObject(a->_stamp_font));
+    if (a->_notice_font) gle_warnif(!DeleteObject(a->_notice_font));
+
+    DBG_memset(a, sizeof(*a));
+    free(a);
+}
+
 /* ESC and F1 close the About window, also while the notice area holds the focus. */
 static LRESULT CALLBACK notice_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     AboutWindow* a = (AboutWindow*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
     if (!a) return DefWindowProcW(hwnd, msg, wp, lp);
     if (msg == WM_KEYDOWN && (wp == VK_ESCAPE || wp == VK_F1)) {
-        window_close_about(a->_owner);
+        about_window_close(a);
         return 0;
     }
     return CallWindowProcW(a->_notices_proc, hwnd, msg, wp, lp);
@@ -239,6 +316,20 @@ static LRESULT CALLBACK notice_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
 static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
+    /* WM_CREATE carries a CREATESTRUCT, not the lpParam itself: the app this
+       window belongs to is its lpCreateParams member. */
+    if (msg == WM_CREATE) {
+        const CREATESTRUCTW* cs = (const CREATESTRUCTW*)lp;
+        AboutWindow* me = (AboutWindow*)heap_alloc_zero(sizeof(AboutWindow));
+        if (!me) { util_set_error("out of memory for the About window"); return -1; }
+        me->_hwnd = hwnd;
+        me->_app  = (Application*)cs->lpCreateParams;
+        if (!me->_app) { util_set_error("the About window has no app"); about_object_free(me); return -1; }
+        gle_warnif(!SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)me));
+        if (!create_content(hwnd, me)) { about_object_free(me); return -1; }
+        return 0;
+    }
+
     AboutWindow* a = (AboutWindow*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
 
     switch (msg) {
@@ -278,7 +369,7 @@ static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
            colours instead of the system's white. */
         case WM_CTLCOLORSTATIC: {
             if (a && a->_bg_brush) {
-                const Config* c = window_config(a->_owner);
+                const Config* c = app_config(a->_app);
                 gle_warnif(SetTextColor((HDC)wp, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2])) == CLR_INVALID);
                 gle_warnif(SetBkColor((HDC)wp, a->_bg) == CLR_INVALID);
                 return (LRESULT)a->_bg_brush;
@@ -288,25 +379,34 @@ static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
         case WM_KEYDOWN:
             if (a && (wp == VK_ESCAPE || wp == VK_F1)) {
-                window_close_about(a->_owner);
+                about_window_close(a);
                 return 0;
             }
             break;
 
         case WM_CLOSE:
-            /* Closing goes through the owner, which owns this object. */
-            if (a) window_close_about(a->_owner);
+            /* Closing goes through the object, which owns this window. */
+            if (a) about_window_close(a);
             else   gle_warnif(!DestroyWindow(hwnd));
             return 0;
 
         case WM_DESTROY:
-            return 0;   /* the message loop belongs to the main window */
+            /* The object the window was built from goes with it; the notice area
+               loses its handle first, so its own WM_DESTROY cannot use a freed
+               object. The message loop belongs to the main window. */
+            if (a) {
+                gle_warnif(!SetWindowLongPtrW(a->_notices, GWLP_USERDATA, 0));
+                about_object_free(a);
+            }
+            gle_warnif(!SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0));
+            return 0;
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
-AboutWindow* about_window_create(Window* owner)
+HWND about_window_create(Application* app, Window* owner)
 {
+    app_assert(app != NULL);
     app_assert(owner != NULL);
 
     HWND parent = window_handle(owner);
@@ -315,93 +415,35 @@ AboutWindow* about_window_create(Window* owner)
         return NULL;
     }
 
-    WNDCLASSEXW wc;
-    memset(&wc, 0, sizeof(wc));
-    wc.cbSize        = sizeof(wc);
-    wc.lpfnWndProc   = about_proc;
-    wc.hCursor       = LoadCursor(NULL, IDC_ARROW);
-    gle_warnif(!wc.hCursor);
-    wc.hIcon         = app_icon_handle(32);
-    wc.lpszClassName = ABOUT_CLASS;
-    if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
-        util_set_error("could not register the About window class");
-        return NULL;
-    }
+    if (!about_register()) return NULL;
 
     UINT dpi = window_dpi(owner);
 
-    AboutWindow* a = (AboutWindow*)heap_alloc_zero(sizeof(AboutWindow));
-    if (!a) {
-        util_set_error("out of memory for the About window");
+    HWND h = CreateWindowExW(0, ABOUT_CLASS, about_name,
+                             WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+                             CW_USEDEFAULT, CW_USEDEFAULT,
+                             dpi_scale(ABOUT_CLIENT_W_LOGICAL, dpi),
+                             dpi_scale(ABOUT_CLIENT_H_LOGICAL, dpi),
+                             parent, NULL, NULL, app);
+    if (!h) {
+        char* why = win_error_text(GetLastError());
+        util_set_error("could not create the About window (%s)", why);
+        free(why);
         return NULL;
     }
-    a->_owner = owner;
-
-    a->_hwnd = CreateWindowExW(0, ABOUT_CLASS, about_name,
-                               WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
-                               CW_USEDEFAULT, CW_USEDEFAULT,
-                               dpi_scale(ABOUT_CLIENT_W_LOGICAL, dpi),
-                               dpi_scale(ABOUT_CLIENT_H_LOGICAL, dpi),
-                               parent, NULL, NULL, a);
-    if (!a->_hwnd) {
-        util_set_error("could not create the About window (%s)", util_last_error());
-        free(a);
-        return NULL;
-    }
-    gle_warnif(!SetWindowLongPtrW(a->_hwnd, GWLP_USERDATA, (LONG_PTR)a));
-
-    /* A plain multiline edit control with a vertical scrollbar: wide text wraps,
-       text taller than the area scrolls. */
-    wchar_t* notices = notice_text();
-    a->_notices = notices ? CreateWindowExW(0, L"EDIT", notices,
-                                           WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_READONLY,
-                                           0, 0, 1, 1, a->_hwnd, NULL, NULL, NULL)
-                          : NULL;
-    free(notices);
-
-    a->_band_dc = CreateCompatibleDC(NULL);
-
-    if (!a->_notices || !a->_band_dc) {
-        util_set_error(a->_notices ? "could not create a DC for the About window's header band"
-                                   : "could not create the About window's text area");
-        about_window_destroy(a);
-        return NULL;
-    }
-
-    gle_warnif(!SetWindowLongPtrW(a->_notices, GWLP_USERDATA, (LONG_PTR)a));
-    a->_notices_proc = (WNDPROC)GetWindowLongPtrW(a->_notices, GWLP_WNDPROC);
-    gle_warnif(!SetWindowLongPtrW(a->_notices, GWLP_WNDPROC, (LONG_PTR)notice_proc));
-
-    if (!make_fonts(a)) {
-        about_window_destroy(a);
-        return NULL;
-    }
-
-    about_layout(a);
-
-    SendMessageW(a->_hwnd, WM_SETICON, ICON_SMALL, (WPARAM)app_icon_handle(16));
-    SendMessageW(a->_hwnd, WM_SETICON, ICON_BIG,   (WPARAM)app_icon_handle(32));
-
-    if (!stubs_active()) ShowWindow(a->_hwnd, SW_SHOW);
-    return a;
+    return h;
 }
 
-void about_window_destroy(AboutWindow* a)
+AboutWindow* about_window_current(Application* app)
 {
-    app_assert(a != NULL);
+    app_assert(app != NULL);
+    return about_object(app_about_window(app));
+}
 
-    /* Destroying the window takes its child controls with it. */
-    if (a->_hwnd && IsWindow(a->_hwnd)) gle_warnif(!DestroyWindow(a->_hwnd));
-
-    if (a->_band_dc)  gle_warnif(!DeleteDC(a->_band_dc));
-    if (a->_band_dib) gle_warnif(!DeleteObject(a->_band_dib));   /* releases _band_bits with it */
-    if (a->_bg_brush) gle_warnif(!DeleteObject(a->_bg_brush));
-    if (a->_name_font)   gle_warnif(!DeleteObject(a->_name_font));
-    if (a->_stamp_font)  gle_warnif(!DeleteObject(a->_stamp_font));
-    if (a->_notice_font) gle_warnif(!DeleteObject(a->_notice_font));
-
-    DBG_memset(a, sizeof(*a));
-    free(a);
+void about_window_close(AboutWindow* about)
+{
+    app_assert(about != NULL);
+    if (about->_hwnd) gle_warnif(!DestroyWindow(about->_hwnd));
 }
 
 HWND about_window_handle(const AboutWindow* a)  { return a ? a->_hwnd : NULL; }

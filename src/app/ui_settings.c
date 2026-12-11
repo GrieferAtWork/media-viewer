@@ -696,15 +696,16 @@ static void settings_object_free(SettingsWindow* s)
 static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     if (msg == WM_CREATE) {
-        /* WM_CREATE carries a CREATESTRUCT, not the lpParam itself: the config
-           this dialog stages from is its lpCreateParams member. */
+        /* WM_CREATE carries a CREATESTRUCT, not the lpParam itself: the app this
+           dialog belongs to is its lpCreateParams member. */
         const CREATESTRUCTW* cs = (const CREATESTRUCTW*)lp;
         SettingsWindow* me = (SettingsWindow*)heap_alloc_zero(sizeof(SettingsWindow));
         if (!me) { util_set_error("out of memory for the settings window"); return -1; }
         me->_hwnd = hwnd;
         me->_tab  = 0;
-        me->_live = (Config*)cs->lpCreateParams;
-        if (!me->_live) { util_set_error("the settings window has no config to stage from"); settings_object_free(me); return -1; }
+        me->_app  = (Application*)cs->lpCreateParams;
+        if (!me->_app) { util_set_error("the settings window has no app"); settings_object_free(me); return -1; }
+        me->_live = app_config(me->_app);
         gle_warnif(!SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)me));
         if (!create_content(hwnd, me)) { settings_object_free(me); return -1; }
         SendMessageW(hwnd, WM_SETICON, ICON_SMALL, (WPARAM)app_icon_handle(16));
@@ -766,7 +767,8 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
         case WM_DESTROY:
             /* The object the window was built from goes with it; the page gets
-               its handle first, so its WM_DESTROY cannot use a freed object. */
+               its handle first, so its WM_DESTROY cannot use a freed object. The
+               app forgets the handle through the validity check on its getter. */
             gle_warnif(!SetWindowLongPtrW(s->_panel, GWLP_USERDATA, 0));
             gle_warnif(!SetWindowLongPtrW(s->_foot,  GWLP_USERDATA, 0));
             settings_object_free(s);
@@ -802,27 +804,15 @@ static SettingsWindow* settings_object(HWND settings)
     return (SettingsWindow*)GetWindowLongPtrW(settings, GWLP_USERDATA);
 }
 
-/* FindWindowW searches the whole desktop, so the hit must belong to this
-   process to count. */
-static HWND settings_window_handle(void)
+SettingsWindow* settings_window_current(Application* app)
 {
-    HWND h = FindWindowW(SETTINGS_CLASS, NULL);
-    if (!h) return NULL;
-
-    DWORD pid = 0;
-    if (!GetWindowThreadProcessId(h, &pid) || pid != GetCurrentProcessId()) return NULL;
-    return h;
+    app_assert(app != NULL);
+    return settings_object(app_settings_window(app));
 }
 
-SettingsWindow* settings_window_current(void)
+HWND settings_window_create(Application* app, HWND parent)
 {
-    return settings_object(settings_window_handle());
-}
-
-SettingsWindow* settings_window_ensure(Config* live, HWND parent)
-{
-    SettingsWindow* existing = settings_window_current();
-    if (existing) return existing;
+    app_assert(app != NULL);
 
     if (!settings_register()) return NULL;
 
@@ -831,27 +821,18 @@ SettingsWindow* settings_window_ensure(Config* live, HWND parent)
                              WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                              CW_USEDEFAULT, CW_USEDEFAULT,
                              dpi_scale(SET_CLIENT_W, dpi), dpi_scale(SET_CLIENT_H, dpi),
-                             parent, NULL, NULL, live);
+                             parent, NULL, NULL, app);
     if (!h) {
         char* why = win_error_text(GetLastError());
         util_set_error("could not create the settings window (%s)", why);
         free(why);
         return NULL;
     }
-    if (!stubs_active()) ShowWindow(h, SW_SHOW);
-    return settings_object(h);
+    return h;
 }
 
 void settings_window_close(SettingsWindow* settings)
 {
     app_assert(settings != NULL);
     if (settings->_hwnd) gle_warnif(!DestroyWindow(settings->_hwnd));
-}
-
-/* Leaves no settings window of this process open. */
-void settings_close_all(void)
-{
-    SettingsWindow* s;
-    while ((s = settings_window_current()) != NULL)
-        settings_window_close(s);
 }

@@ -100,14 +100,17 @@ ChangeWatchManager* window_change_manager(Window* window);
    caret and top line of text files. It comes up with the window and ends with it. */
 PosStore* window_posstore(Window* window);
 
-/* The About window this window owns: allocated the moment it is first shown and
-   released when it is closed. NULL while no About window exists. */
+/* The app this window belongs to: its config, its dialogs. */
+Application*    window_app(Window* window);
+
+/* The About window of the app this window belongs to: allocated the moment it is
+   first shown and released when it is closed. NULL while no About window exists. */
 AboutWindow* window_about(Window* window);
 void         window_toggle_about(Window* window);  /* open it, close it if open */
 void         window_close_about(Window* window);   /* destroy it when there is one */
 
 /* The settings window belongs to the app: it is opened as an owned window of
-   this one and closed by class lookup. */
+   this one and closed through the app. */
 void            window_toggle_settings(Window* window);
 
 /* Re-open this window's content around `path`: the pipeline, the view order and

@@ -5,6 +5,7 @@
 
 #include <windows.h>
 #include <stdbool.h>
+#include "application.h"  /* Application: the app the window belongs to */
 
 #ifndef APP_WINDOW_FWD
 #define APP_WINDOW_FWD
@@ -14,23 +15,32 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 /* --------------------------------------------------------------------------
    ui_about.c - the About window: the application icon, the application name,
    the build stamp and the third-party notices in a scrollable text area. It is
-   created on demand (window.c owns the object) and destroyed when it is closed.
+   created on demand by the app and destroyed when it is closed.
    doc/rendering.md.
    -------------------------------------------------------------------------- */
 
 /* The resource res.rc embeds the notices in. */
 #define RID_ABOUT_NOTICES 100
 
-/* One About window. Its members are private to ui_about.c. */
-typedef struct AboutWindow AboutWindow;
+#ifndef APP_ABOUT_WINDOW_FWD
+#define APP_ABOUT_WINDOW_FWD
+typedef struct AboutWindow AboutWindow;         /* opaque: the object ui_about.c defines */
+#endif /* APP_ABOUT_WINDOW_FWD */
 
-/* Build the About window of `owner`: the object, its window and the notice
-   area inside it. NULL when anything failed; util_last_error() then holds the
-   reason. */
-AboutWindow* about_window_create(Window* owner);
+/* The resource res.rc embeds the notices in. */
+#define RID_ABOUT_NOTICES 100
 
-/* Destroy the window and free the object. */
-void about_window_destroy(AboutWindow* about);
+/* Build the About window of `app` with `owner` as its owner window: the window,
+   its header band and the notice area inside it. Its HWND, NULL when anything
+   failed; util_last_error() then holds the reason. The app keeps the handle when
+   the window is opened through app_about_open(). */
+HWND about_window_create(Application* app, Window* owner);
+
+/* The About window of `app`: NULL while it is closed. */
+AboutWindow* about_window_current(Application* app);
+
+/* Destroy the About window of the given object. */
+void about_window_close(AboutWindow* about);
 
 HWND about_window_handle(const AboutWindow* about);
 

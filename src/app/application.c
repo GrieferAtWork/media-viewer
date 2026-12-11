@@ -1,12 +1,18 @@
 #include "definc.h"
 
 #include "application.h"
+
 #include "config.h"
+#include "util.h"
+#include "stubs.h"
+#include "ui_settings.h"
+#include "ui_about.h"
 
 /* --------------------------------------------------------------------------
    application.c - the app-level object. Its storage belongs to the caller;
    app_init() fills it and app_fini() empties it. Everything that reads settings
-   is created from it. doc/config.md.
+   is created from it, and the dialogs the app opens are opened and closed
+   through it. doc/config.md.
    -------------------------------------------------------------------------- */
 
 void app_init(Application* app)
@@ -27,4 +33,78 @@ Config* app_config(Application* app)
 {
     app_assert(app != NULL);
     return &app->_config;
+}
+
+/* A handle this app kept: valid as long as its window is. A dialog closed by
+   its title bar or by the system leaves nothing behind that could clear it, so
+   the handle is forgotten the moment it stops being a window. */
+static HWND app_live_window(HWND hwnd)
+{
+    return (hwnd && IsWindow(hwnd)) ? hwnd : NULL;
+}
+
+HWND app_settings_window(Application* app)
+{
+    app_assert(app != NULL);
+    app->_settings = app_live_window(app->_settings);
+    return app->_settings;
+}
+
+HWND app_about_window(Application* app)
+{
+    app_assert(app != NULL);
+    app->_about = app_live_window(app->_about);
+    return app->_about;
+}
+
+SettingsWindow* app_settings_open(Application* app, HWND parent)
+{
+    app_assert(app != NULL);
+
+    SettingsWindow* open = settings_window_current(app);
+    if (open) return open;
+
+    HWND h = settings_window_create(app, parent);
+    if (!h) return NULL;
+
+    app->_settings = h;
+    if (!stubs_active()) ShowWindow(h, SW_SHOW);
+    return settings_window_current(app);
+}
+
+void app_settings_close(Application* app)
+{
+    app_assert(app != NULL);
+
+    SettingsWindow* open = settings_window_current(app);
+    if (!open) return;
+
+    settings_window_close(open);
+    app->_settings = NULL;
+}
+
+AboutWindow* app_about_open(Application* app, Window* owner)
+{
+    app_assert(app != NULL);
+
+    AboutWindow* open = about_window_current(app);
+    if (open) return open;
+
+    HWND h = about_window_create(app, owner);
+    if (!h) return NULL;
+
+    app->_about = h;
+    if (!stubs_active()) ShowWindow(h, SW_SHOW);
+    return about_window_current(app);
+}
+
+void app_about_close(Application* app)
+{
+    app_assert(app != NULL);
+
+    AboutWindow* open = about_window_current(app);
+    if (!open) return;
+
+    about_window_close(open);
+    app->_about = NULL;
 }

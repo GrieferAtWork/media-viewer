@@ -195,7 +195,7 @@ static int run_settings_shot(const char* tab)
     Application app;
     app_init(&app);
     config_load(app_config(&app));
-    SettingsWindow* s = settings_window_ensure(app_config(&app), NULL);
+    SettingsWindow* s = app_settings_open(&app, NULL);
     if (!s) {
         printf("could not open the settings window: %s\n", util_last_error());
         app_fini(&app);

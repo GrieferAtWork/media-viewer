@@ -19,8 +19,7 @@
 
 SettingsWindow* test_settings_open(void)
 {
-    Config* cfg = app_config(test_app());
-    SettingsWindow* s = settings_window_ensure(cfg, NULL);
+    SettingsWindow* s = app_settings_open(test_app(), NULL);
     expect(s != NULL, "the settings window did not open: %s", util_last_error());
     return s;
 }
@@ -150,7 +149,7 @@ static void t15_3_apply_commits_the_stage(void)
 
     test_settings_click(s, "apply");
 
-    expect(settings_window_current() != NULL, "Apply closed the settings window");
+    expect(settings_window_current(test_app()) != NULL, "Apply closed the settings window");
     live = test_config_value_text(cfg, "display-background");
     expect(live && strcmp(live, "#ff0000") == 0,
            "after Apply display-background reads '%s'", live ? live : "");
@@ -875,7 +874,7 @@ static void t15_67_save_closes_the_dialog(void)
     HWND dialog = s->_panel;
     test_settings_click(s, "save");
 
-    expect(settings_window_current() == NULL, "the settings window is still open after Save");
+    expect(settings_window_current(test_app()) == NULL, "the settings window is still open after Save");
     expect(!IsWindow(dialog), "Save left the settings window alive");
 
     char* live = test_config_value_text(cfg, "zoom-step");
@@ -904,7 +903,7 @@ static void t15_67_save_closes_the_dialog(void)
     if (!again) { return; }
     test_settings_tab(again, "zoom");
     test_settings_click(again, "apply");
-    expect(settings_window_current() != NULL, "Apply closed the settings window");
+    expect(settings_window_current(test_app()) != NULL, "Apply closed the settings window");
     settings_window_close(again);
 }
 

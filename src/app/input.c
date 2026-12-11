@@ -281,7 +281,7 @@ void input_execute_command(Window* win, Command cmd)
             window_toggle_settings(win);
             break;
         case CMD_SETTINGS_CLOSE:
-            settings_window_close(settings_window_current());
+            app_settings_close(window_app(win));
             break;
         case CMD_OPEN_MENU: {
             int mx, my;

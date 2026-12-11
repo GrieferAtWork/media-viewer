@@ -392,14 +392,17 @@ for a greyed entry or a header, nothing, and the call returns false.
 
 ## The About window
 
-`window_toggle_about()` (`ui_about.c`) is the only way in: the About window has no menu
-entry and no button. `window.c` keeps an `AboutWindow*` per window, `NULL` while the
-window is closed — the object and its HWND are allocated on the first `CMD_ABOUT` and
-destroyed when it is closed (F1 again, ESC, or the title-bar close). `window_destroy()`
-and the owner's `WM_CLOSE` close it, so it never outlives its owner.
+`window_toggle_about()` (`window.c`) is the only way in: the About window has no menu
+entry and no button. The app keeps its HWND (`Application::_about`), NULL while the
+window is closed: `app_about_open(app, owner)` creates it and `app_about_close(app)`
+destroys it, and a handle whose window is gone is dropped by `app_about_window()`.
+`window_destroy()` and the owner's `WM_CLOSE` close it, so it never outlives its owner.
 
 It is a top-level owned window of its own class, driven by the same message loop as the
-main window (`WM_DESTROY` posts no quit). Only its header band — the application icon at
+main window (`WM_DESTROY` posts no quit). `WM_CREATE` allocates the `AboutWindow`
+object, keeps it in the window's `GWLP_USERDATA` and builds the dialog once: the notice
+control, the band's DC, the fonts and the first layout; `WM_DESTROY` frees the object.
+Only the header band — the application icon at
 the left, `APP_NAME` and `built __DATE__ __TIME__` lettered beside it — is composited,
 into an off-screen DIB the size of the band, and blitted on `WM_PAINT`; the same
 `WM_PAINT` fills the rest of the client area with the display background, and
@@ -426,12 +429,14 @@ notice control, so the key closes it even when the text area holds the focus.
 
 `window_toggle_settings()` (`window.c`) opens it: `CMD_SETTINGS` (Ctrl+P) and the
 menu entry "Settings..." run it, `CMD_SETTINGS_CLOSE` and ESC close it. There is one
-settings window for the app, identified by its class: `settings_window_current()` finds it
-in this process with `FindWindowW` and returns its `SettingsWindow` object, NULL while it is
-closed; `settings_window_ensure(parent)` returns that object, creating a window owned by
-`parent` (or a standalone one when `parent` is NULL) first; `settings_window_close(settings)`
-destroys the window of the given object. Being an owned window, the system destroys it
-together with its owner.
+settings window per app: the app keeps its HWND (`Application::_settings`), NULL while
+the dialog is closed. `app_settings_open(app, parent)` creates a window owned by
+`parent` (or a standalone one when `parent` is NULL) and returns its `SettingsWindow`
+object, `app_settings_close(app)` destroys it; a handle whose window is gone is dropped
+by `app_settings_window()`, so a dialog closed by its title bar is never reported as
+open. `settings_window_current(app)` returns the object of the dialog `app` has open,
+NULL while it is closed. Being an owned window, the system destroys the dialog together
+with its owner.
 
 It is a top-level owned window of its own class, driven by the same message loop as the
 main window (`WM_DESTROY` posts no quit), and laid out in logical (96 dpi) pixels scaled
