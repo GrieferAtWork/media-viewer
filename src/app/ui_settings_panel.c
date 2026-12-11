@@ -72,7 +72,7 @@ void settings_paint_panel(SettingsWindow* s, HDC dc, const RECT* area)
     RECT client;
     if (!GetClientRect(s->_panel, &client)) return;
 
-    const Config* c = s->_live;
+    const Config* c = app_config(s->_app);
     COLORREF ink = RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]);
 
     RECT page = { 0, 0, client.right, client.bottom };
@@ -116,7 +116,7 @@ void settings_paint_panel(SettingsWindow* s, HDC dc, const RECT* area)
 
 static LRESULT panel_button_color(SettingsWindow* s, HDC dc, HWND btn)
 {
-    const Config* c = s->_live;
+    const Config* c = app_config(s->_app);
     gle_warnif(SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2])) == CLR_INVALID);
     return (LRESULT)(INT_PTR)s->_bg_brush;
 }

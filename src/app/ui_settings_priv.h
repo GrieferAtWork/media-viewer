@@ -116,7 +116,6 @@ struct SettingsWindow {
     HWND    _hwnd;                 /* [1..1] the dialog itself                       */
 
     Application* _app;             /* [1..1] [const] the app this dialog belongs to  */
-    Config* _live;                 /* [1..1] [const] the model this dialog stages from */
     Config  _stage;                /* [owned] staged model: its heap strings are
                                     released when the dialog closes                  */
     bool    _stage_ready;          /* [const] set once while the stage was taken    */

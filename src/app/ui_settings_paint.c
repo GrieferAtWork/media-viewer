@@ -3,6 +3,7 @@
 #include "config.h"
 #include "render.h"
 #include "util.h"
+#include "application.h"   /* app_config */
 
 /* --------------------------------------------------------------------------
    ui_settings_paint.c - the status band: its window class, its painting and the
@@ -72,7 +73,7 @@ void settings_foot_paint(SettingsWindow* s, HDC dc)
     RECT band;
     if (!GetClientRect(s->_foot, &band)) return;
 
-    const Config* c = s->_live;
+    const Config* c = app_config(s->_app);
     COLORREF ink = RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]);
     UINT dpi = GetDpiForWindow(s->_hwnd);
 
@@ -174,7 +175,7 @@ void settings_draw_item(SettingsWindow* s, const DRAWITEMSTRUCT* dis)
     app_assert(s != NULL);
     app_assert(dis != NULL);
 
-    const Config* c = s->_live;
+    const Config* c = app_config(s->_app);
     HDC dc = dis->hDC;
     if (!dc) return;
 
