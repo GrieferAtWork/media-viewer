@@ -98,7 +98,7 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `middle-zoom-step` | 0.004 | 0.0001..10 | clamp |
 | `seek-step-seconds` | 10 | 0..3600 | clamp |
 | `autoplay` | true | bool | reject |
-| `view-order-pattern` | `*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.ico;*.txt;*.md;*.mp4;*.mov;*.m4v;*.3gp;*.3g2;*.mkv;*.mk3d;*.webm;*.avi;*.flv;*.asf;*.wmv;*.mpg;*.mpeg;*.m2v;*.vob;*.ts;*.mts;*.m2ts;*.ogv;*.webp` | wildcard list | reject |
+| `view-order-pattern` | `*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.ico;*.cur;*.ani;*.txt;*.md;*.mp4;*.mov;*.m4v;*.3gp;*.3g2;*.mkv;*.mk3d;*.webm;*.avi;*.flv;*.asf;*.wmv;*.mpg;*.mpeg;*.m2v;*.vob;*.ts;*.mts;*.m2ts;*.ogv;*.webp` | wildcard list | reject |
 | `menu-items` | the built-in layout (see "Right-click menu") | menu layout | reject |
 | `split-layout` | `left-right` | left-right, right-left, top-bottom, bottom-top, none | reject |
 | `split-text-pattern` | `*.txt;*.md` | wildcard list | reject |

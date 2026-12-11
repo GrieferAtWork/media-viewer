@@ -14,12 +14,14 @@
 #include "stream.h"
 
 /* --------------------------------------------------------------------------
-   .ico: 6-byte header, one 16-byte directory entry per image, then the images.
-   Each entry is a frame (size 0 means 256) whose delay is FRAME_DELAY_FOREVER.
-   The image at an entry's offset is either a bare BITMAPINFOHEADER - whose
-   declared height includes the rows of the 1-bit AND mask - or a whole PNG. The
-   probe's handle is reused: a re-windable one seeks by entry offset, otherwise
-   the file is walked in order. doc/decoders.md.
+   .ico and .cur: 6-byte header, one 16-byte directory entry per image, then the
+   images. Each entry is a frame (size 0 means 256) whose delay is
+   FRAME_DELAY_FOREVER. The image at an entry's offset is either a bare
+   BITMAPINFOHEADER - whose declared height includes the rows of the 1-bit AND
+   mask - or a whole PNG. A cursor (type 2) keeps its hotspot in the record's
+   planes and bit-count fields, which are not read: the depth comes from the
+   entry's BITMAPINFOHEADER. The probe's handle is reused: a re-windable one seeks
+   by entry offset, otherwise the file is walked in order. doc/decoders.md.
    -------------------------------------------------------------------------- */
 
 #define ICO_HEADER_BYTES 6
@@ -37,12 +39,6 @@ static bool is_png_head(const unsigned char* p, size_t len)
 {
     return len >= 8 && p[0] == 0x89 && p[1] == 'P' && p[2] == 'N' && p[3] == 'G';
 }
-
-typedef struct IcoEntry {
-    int       w, h;    /* the image's size; 0 in the directory means 256 */
-    long long at;      /* where the image starts in the file             */
-    long long len;     /* how many bytes the image holds                 */
-} IcoEntry;
 
 typedef struct IcoCtx {
     ByteSource  src;           /* [owned] the handle the probe opened         */
@@ -70,6 +66,64 @@ static bool mask_bit(const unsigned char* mask, int w, int row, int x)
 {
     size_t stride = bmp_mask_stride(w);
     return (mask[row * stride + (size_t)(x / 8)] >> (7 - (x % 8))) & 1u;
+}
+
+/* Parse a CUR/ICO directory held in memory: 6-byte header, then 16 bytes per
+   record. The record array is heap-allocated for the caller. */
+LoadStatus ico_directory_parse(const unsigned char* blob, size_t len,
+                               IcoEntry** out, int* out_count)
+{
+    app_assert(out != NULL);
+    app_assert(out_count != NULL);
+    *out = NULL;
+    *out_count = 0;
+
+    if (!blob || len < ICO_HEADER_BYTES) {
+        util_set_error("the icon header is shorter than %d bytes", ICO_HEADER_BYTES);
+        return LOAD_ERROR;
+    }
+    if (blob[0] != 0 || blob[1] != 0) {
+        util_set_error("the icon header does not start with 00 00");
+        return LOAD_ERROR;
+    }
+    int type = (int)le16(blob + 2);
+    if (type != 1 && type != 2) {
+        util_set_error("the icon header type is %d; only icons (1) and cursors (2) are read",
+                       type);
+        return LOAD_ERROR;
+    }
+    int count = (int)le16(blob + 4);
+    if (count <= 0) {
+        util_set_error("the icon directory lists no images");
+        return LOAD_ERROR;
+    }
+    if (len < (size_t)ICO_HEADER_BYTES + (size_t)count * ICO_ENTRY_BYTES) {
+        util_set_error("the directory of a %d-entry icon is incomplete", count);
+        return LOAD_ERROR;
+    }
+
+    IcoEntry* entries = (IcoEntry*)malloc((size_t)count * sizeof(IcoEntry));
+    if (!entries) {
+        util_set_error("out of memory for the icon directory");
+        return LOAD_ERROR;
+    }
+
+    for (int i = 0; i < count; ++i) {
+        const unsigned char* rec = blob + ICO_HEADER_BYTES + (size_t)i * ICO_ENTRY_BYTES;
+        entries[i].w  = rec[0] ? rec[0] : 256;
+        entries[i].h  = rec[1] ? rec[1] : 256;
+        entries[i].at  = (long long)le32(rec + 12);
+        entries[i].len = (long long)le32(rec + 8);
+        if (entries[i].at < ICO_HEADER_BYTES || entries[i].len < 8) {
+            util_set_error("icon entry %d has an invalid offset or length", i);
+            free(entries);
+            return LOAD_ERROR;
+        }
+    }
+
+    *out = entries;
+    *out_count = count;
+    return LOAD_OK;
 }
 
 /* Read the bytes of entry `index` into a heap buffer. */
@@ -181,7 +235,7 @@ static LoadStatus ico_decode_bmp(const IcoEntry* e, const unsigned char* data,
     }
 
     int bpp = (int)le16(data + 14);
-    if (bpp != 4 && bpp != 8 && bpp != 16 && bpp != 24 && bpp != 32) {
+    if (bpp != 1 && bpp != 4 && bpp != 8 && bpp != 16 && bpp != 24 && bpp != 32) {
         util_set_error("the icon entry at %lld uses %d bits per pixel", e->at, bpp);
         return LOAD_ERROR;
     }
@@ -249,6 +303,12 @@ static LoadStatus ico_decode_bmp(const IcoEntry* e, const unsigned char* data,
                     a = has_mask ? (mask_bit(mask, w, src_row, x) ? 0 : 255) : 255;
                     break;
                 }
+                case 1: {   /* monochrome: two palette entries */
+                    int idx = (row[x / 8] >> (7 - (x % 8))) & 1;
+                    b = pal[idx * 4]; g = pal[idx * 4 + 1]; r = pal[idx * 4 + 2];
+                    a = has_mask ? (mask_bit(mask, w, src_row, x) ? 0 : 255) : 255;
+                    break;
+                }
                 default: {   /* 8- and 4-bit indexed */
                     int idx;
                     if (bpp == 8) idx = row[x];
@@ -269,6 +329,26 @@ static LoadStatus ico_decode_bmp(const IcoEntry* e, const unsigned char* data,
     return image_set(out, w, h, px) ? LOAD_OK : LOAD_ERROR;
 }
 
+/* Decode record `e` from the bytes of that record: `blob` holds the record's
+   image, `len` how many of them are readable. */
+LoadStatus ico_decode_record(const IcoEntry* e, const unsigned char* blob, size_t len,
+                             Image* out)
+{
+    app_assert(e != NULL);
+    app_assert(blob != NULL);
+    app_assert(out != NULL);
+
+    if (len < (size_t)e->len) {
+        util_set_error("the icon entry at %lld is truncated (%llu of %lld bytes readable)",
+                       e->at, (unsigned long long)len, (unsigned long long)e->len);
+        return LOAD_ERROR;
+    }
+
+    if (is_png_head(blob, len))
+        return ico_decode_png(blob, len, out);
+    return ico_decode_bmp(e, blob, len, out);
+}
+
 static LoadStatus ico_decode(IcoCtx* c, int index, Image* out,
                              CancelCheckFn cancel, void* cancel_cookie)
 {
@@ -281,10 +361,7 @@ static LoadStatus ico_decode(IcoCtx* c, int index, Image* out,
     LoadStatus st = ico_read_entry(c, index, &data, cancel, cancel_cookie);
     if (st != LOAD_OK) return st;
 
-    const IcoEntry* e = &c->entries[index];
-    st = is_png_head(data, (size_t)e->len)
-       ? ico_decode_png(data, (size_t)e->len, out)
-       : ico_decode_bmp(e, data, (size_t)e->len, out);
+    st = ico_decode_record(&c->entries[index], data, (size_t)c->entries[index].len, out);
 
     free(data);
     return st;
@@ -307,74 +384,40 @@ LoadStatus dec_ico_open(ByteSource* src, const LoaderOptions* opts,
         return LOAD_ERROR;
     }
 
-    if (head[0] || head[1]) {
-        util_set_error("the icon header does not start with 00 00");
-        return LOAD_ERROR;
-    }
-
-    int type = (int)le16(head + 2);
-    if (type != 1) {
-        util_set_error("the icon header type is %d; only icons (type 1) are read", type);
-        return LOAD_ERROR;
-    }
-
     int count = (int)le16(head + 4);
-    if (count < 1) {
-        util_set_error("the icon directory lists no images");
-        return LOAD_ERROR;
-    }
+    size_t dir_len = count > 0 ? (size_t)count * ICO_ENTRY_BYTES : 0;
 
-    size_t dir_len = (size_t)count * ICO_ENTRY_BYTES;
-    unsigned char* dir = (unsigned char*)malloc(dir_len);
-    if (!dir) {
+    unsigned char* blob = (unsigned char*)malloc(ICO_HEADER_BYTES + dir_len);
+    if (!blob) {
         util_set_error("out of memory for the directory of a %d-entry icon", count);
         return LOAD_ERROR;
     }
-    if (source_read(src, dir, dir_len) != dir_len) {
-        free(dir);
+    memcpy(blob, head, ICO_HEADER_BYTES);
+    if (dir_len && source_read(src, blob + ICO_HEADER_BYTES, dir_len) != dir_len) {
+        free(blob);
         util_set_error("the directory of a %d-entry icon is incomplete", count);
         return LOAD_ERROR;
     }
 
-    IcoEntry* entries = (IcoEntry*)calloc((size_t)count, sizeof(IcoEntry));
-    if (!entries) {
-        free(dir);
-        util_set_error("out of memory for the directory of a %d-entry icon", count);
-        return LOAD_ERROR;
-    }
+    IcoEntry* entries = NULL;
+    LoadStatus st = ico_directory_parse(blob, ICO_HEADER_BYTES + dir_len, &entries, &count);
+    free(blob);
+    if (st != LOAD_OK) return st;
 
     int widest = 0, tallest = 0;
     for (int i = 0; i < count; ++i) {
-        const unsigned char* d = dir + (size_t)i * ICO_ENTRY_BYTES;
-        long long at  = (long long)le32(d + 12);
-        long long len = (long long)le32(d + 8);
-
-        if (at < ICO_HEADER_BYTES || len < 8) {
-            free(entries);
-            free(dir);
-            util_set_error("icon entry %d points at %lld bytes starting at %lld", i, len, at);
-            return LOAD_ERROR;
-        }
-
-        entries[i].w  = d[0] ? d[0] : 256;
-        entries[i].h  = d[1] ? d[1] : 256;
-        entries[i].at = at;
-        entries[i].len = len;
-
         if (entries[i].w > widest)  widest  = entries[i].w;
         if (entries[i].h > tallest) tallest = entries[i].h;
     }
 
     if (cancel && cancel(cancel_cookie)) {
         free(entries);
-        free(dir);
         return LOAD_CANCELLED;
     }
 
     IcoCtx* c = (IcoCtx*)calloc(1, sizeof(IcoCtx));
     if (!c) {
         free(entries);
-        free(dir);
         util_set_error("out of memory for the icon context");
         return LOAD_ERROR;
     }
@@ -395,7 +438,6 @@ LoadStatus dec_ico_open(ByteSource* src, const LoaderOptions* opts,
         info->can_seek = src->seekable;
     }
 
-    free(dir);
     *ctx = (LoaderCtx*)c;
     return LOAD_OK;
 }

@@ -157,4 +157,5 @@ T3.5 (wildcards, default pattern covers every supported extension), T5.5/T5.8
 growth, closed order, always-included launched file, deleted siblings, loop
 boundaries, "Show in Explorer", thread exit, neighbours while growing, a closed
 window ending the enumeration), T10.20 (two orders are independent objects),
-T10.11–T10.16 (seed files). See `doc/selftest.md`.
+T10.11–T10.16 (seed files), T17.3 (`*.cur` and `*.ani` are pattern material),
+T17.22 (a `.cur` and an `.ani` navigate with prev/next). See `doc/selftest.md`.

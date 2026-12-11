@@ -15,7 +15,7 @@
 
 typedef struct IcoFrameSpec {
     int            w, h;    /* the directory's size; 0 stands for 256        */
-    int            bpp;     /* 32, 24, 16, 8, 4; 0 stores a whole PNG        */
+    int            bpp;     /* 32, 24, 16, 8, 4, 1; 0 stores a whole PNG       */
     unsigned int   seed;
     bool           mask;    /* a 1-bit AND mask follows the pixels           */
     int            rows;    /* 0: the header's height is 2*h with a mask,
@@ -25,6 +25,16 @@ typedef struct IcoFrameSpec {
 } IcoFrameSpec;
 
 bool fixture_write_ico(const char* name, const IcoFrameSpec* frames, int count);
+
+/* A cursor: the same layout with header type 2 and the hotspot written into the
+   record's planes and bit-count bytes. */
+bool fixture_write_cur(const char* name, const IcoFrameSpec* frames, int count,
+                       int hotspot_x, int hotspot_y);
+
+/* One CUR resource as a heap buffer: the bytes an ANI frame chunk carries.
+   `type` is the directory type the header carries; 2 is a cursor. */
+bool fixture_cur_blob(const IcoFrameSpec* frame, int type,
+                      unsigned char** out, size_t* out_len);
 
 /* A header of 6 bytes followed by `count` zero-filled directory records. */
 bool fixture_write_ico_header(const char* name, int type, int count);

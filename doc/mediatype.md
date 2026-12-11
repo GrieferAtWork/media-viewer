@@ -7,7 +7,7 @@ bytes (`MEDIATYPE_HEAD_BYTES`) and the path. No I/O inside the sniff itself.
 
 | Kind | Formats |
 |---|---|
-| `KIND_IMAGE` | bmp, jpg/jpeg, png/apng, gif, svg, psd, tga, ppm, pgm, ico |
+| `KIND_IMAGE` | bmp, jpg/jpeg, png/apng, gif, svg, psd, tga, ppm, pgm, ico, cur, ani |
 | `KIND_TEXT`  | txt, md |
 | `KIND_VIDEO` | mp4/mov/m4v/3gp/3g2, mkv/webm/mk3d, avi, flv, asf/wmv, mpeg, mpegts, ogv, webp |
 | `KIND_UNKNOWN` | anything else |
@@ -56,7 +56,8 @@ exempt — an SVG file is text.
 | `RIFF` + `WEBP` at offset 8 | webp | |
 | — | mpegts | no signature fits in 64 bytes: the packets are 188 bytes wide, so only the extension identifies `.ts`, `.mts`, `.m2ts` |
 | `00 00 01 00` | ico | 4 bytes minimum |
-| `00 00 02 00` + non-zero entry count | — | cursors: known family, no decoder; count required because a raw TGA header starts with the same bytes |
+| `00 00 02 00` + non-zero entry count | cur | 6 bytes minimum; the count keeps a raw TGA header out, which starts with the same bytes |
+| `RIFF` + `ACON` at offset 8 | ani | 12 bytes minimum |
 | `P2`/`P5` | pgm | |
 | `P3`/`P6` | ppm | |
 | `P1`/`P4` | — | PBM: unsupported, decisive header |
@@ -125,4 +126,5 @@ list the supported extensions in table order.
 T3.1–T3.11 (`src/app/tests/test_phase3.c`): magic table, header beats extension,
 unknown types, truncated/empty headers, view-order pattern, loader routing,
 handler capabilities, real fixtures, text encodings, unreadable files, the
-binary-head gate. See `doc/selftest.md`.
+binary-head gate. `T17.1`/`T17.2` (`src/app/tests/test_phase17_cur_ani.c`) cover
+the cursor and animated-cursor signatures. See `doc/selftest.md`.

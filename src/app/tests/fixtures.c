@@ -6,6 +6,7 @@
 #include "fixtures_apng.h"
 #include "fixtures_svg.h"
 #include "fixtures_ico.h"
+#include "fixtures_ani.h"
 #include "fixtures_video.h"
 #include "test_core.h"
 
@@ -1024,6 +1025,9 @@ void fixtures_prepare(void)
 
     /* Icon fixtures for the .ico handler (fixtures_ico.c). */
     fixtures_prepare_ico();
+
+    /* Animated cursor fixtures for the .ani handler (fixtures_ani.c). */
+    fixtures_prepare_ani();
 
     /* Video fixtures written by ffmpeg.exe (fixtures_video.c). */
     fixtures_prepare_video();

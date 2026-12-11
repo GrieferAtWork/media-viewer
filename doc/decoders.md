@@ -1,4 +1,4 @@
-# Decoders (`src/app/image.c`, `dec_stb.c`, `dec_png.c`, `dec_jpeg.c`, `dec_gif.c`, `dec_svg.c`, `dec_txt.c`)
+# Decoders (`src/app/image.c`, `dec_stb.c`, `dec_png.c`, `dec_jpeg.c`, `dec_gif.c`, `dec_ico.c`, `dec_ani.c`, `dec_svg.c`, `dec_txt.c`)
 
 Every decoder ends in the same shape, so nothing downstream cares which format the
 pixels came from.
@@ -218,26 +218,43 @@ delivered.
   descriptor`, `the frame data ends after P of Q pixels (LZW code size N)`, `the
   media stream is closed`.
 
-## `dec_ico.c` — icons
+## `dec_ico.c` — icons and cursors
 
-An icon is a directory of images: 6-byte header (`00 00`, type, count), 16 bytes per
-record (width, height, colour count, planes, byte length, file offset), then one
-image per record. Every record is a frame; a directory size of 0 is 256.
+An icon or cursor is a directory of images: 6-byte header (`00 00`, type, count),
+16 bytes per record (width, height, colour count, planes, byte length, file
+offset), then one image per record. Every record is a frame; a directory size of
+0 is 256.
 
-- `open` reads header and records only. It accepts type 1 and rejects anything else
-  (`the icon header type is %d; only icons (type 1) are read`), a count of 0, a
-  record with non-positive offset or length, and a directory the file cannot supply
-  in full. `frames` = record count, `loops` = 1, `can_seek` = the handle's,
+The directory walk and the per-record decode are shared helpers, so an `.ani`
+frame is parsed the same way:
+
+```c
+LoadStatus ico_directory_parse(const unsigned char* blob, size_t len,
+                               IcoEntry** out, int* out_count);
+LoadStatus ico_decode_record(const IcoEntry* e, const unsigned char* blob,
+                             size_t len, Image* out);
+```
+
+`ico_decode_record` is handed the record's own bytes, not the file.
+
+- `open` reads header and records only. It accepts type 1 (icon) and type 2
+  (cursor) and rejects anything else (`the icon header type is %d; only icons
+  (1) and cursors (2) are read`), a count of 0, a record with non-positive offset
+  or length, and a directory the file cannot supply in full. For type 2 the
+  hotspot lives in the planes and bit-count fields, so those two fields are not
+  read as depth: the entry's own `BITMAPINFOHEADER` gives the depth.
+  `frames` = record count, `loops` = 1, `can_seek` = the handle's,
   `width`/`height` = the largest record.
 - Each entry is read whole into a scratch buffer: a seekable handle is positioned at
   the record's offset, a sequential one skips forward and fails on a record behind
   it. The buffer starts with a PNG signature or a bare 40-byte `BITMAPINFOHEADER`;
   anything else is an error.
 - A PNG entry goes through libpng's simplified reader as `PNG_FORMAT_BGRA`.
-- A BMP entry must be uncompressed (`BICompression != 0` is an error) and 4, 8, 16,
-  24 or 32 bpp. Header height is the pixel rows, or twice them when a 1-bit AND mask
+- A BMP entry must be uncompressed (`BICompression != 0` is an error) and 1, 4, 8,
+  16, 24 or 32 bpp. Header height is the pixel rows, or twice them when a 1-bit AND mask
   follows; any other height is an error. Rows are bottom-up unless the height is
-  negative. Indexed entries use the palette (`biClrUsed`, clamped to `1 << bpp`). A
+  negative. Indexed entries (1, 4 and 8 bpp) use the palette (`biClrUsed`, clamped to
+  `1 << bpp`); a 1-bit entry indexes two palette entries. A
   32-bit entry's alpha is its fourth channel; every other entry takes alpha from the
   mask (set bit = transparent) or is opaque.
 - Every frame reports `FRAME_DELAY_FOREVER`, so playback never advances on its own
@@ -245,6 +262,33 @@ image per record. Every record is a frame; a directory size of 0 is 256.
   `seek` is `LOAD_ERROR`.
 - `first` re-decodes record 0 unless already held, then hands it over with
   `loader_hand_over_frame`. Cancellation is checked before each 4096-byte read.
+
+## `dec_ani.c` — animated cursors
+
+An `.ani` is a RIFF container: `RIFF`, size, `ACON`, then fourcc+size chunks.
+`open` walks the chunks and keeps only what playback needs.
+
+- `anih` must be 36 bytes (`the animation header is %lld bytes; it is 36`) with
+  `cbSizeof == 36`, `cFrames` and `cSteps` in 1..65536, and the flags bit
+  `AF_ICON` set (`the animation header does not mark its frames as icons`).
+  `jifRate` gives every step the same delay.
+- The frames live in a top-level `LIST` chunk whose type is `fram`; each
+  sub-chunk is `icon` and holds one complete cursor directory
+  (`the frame chunk is '%c%c%c%c'; every frame is an icon`). Optional `rate` and
+  `seq ` tables override the delay and the frame order; unknown chunks are
+  skipped. `frames` = steps, `loops` = 0, `can_seek` = the handle's,
+  `width`/`height` = the largest directory entry across all frames. A frame list
+  whose count does not match the header is an error at open
+  (`the frame list holds %d frames; the header declares %d`).
+- Step `i` shows frame `seq[i]` when a table exists, else `i`; its delay is
+  `rate[i]` when present, else `jifRate`. Jiffies become milliseconds through
+  `(jiffies * 1000 + 30) / 60`. A `seq` entry naming a frame the file does not
+  have, or a `rate` table shorter than the step count, fails at open.
+- Decoded frames are kept in a heap array of `cFrames` images, so a step that
+  revisits a frame does not re-read it. Each frame is delivered at the size of
+  its own largest directory entry. `seek` past the last step is `LOAD_ERROR`
+  (`step %d is out of range: the animation has %d steps`); `next` past it is
+  `LOAD_END`. Cancellation is checked before each 4096-byte read.
 
 ## `dec_svg.c` — SVG (nanosvg)
 
@@ -317,5 +361,6 @@ abandoned load leaves the previous item's text untouched.
 
 Per-decoder tests: T4.x (still formats, alpha, 16-bit rounding, errors, lifecycle,
 cancellation, frame-0 ownership), T5.1/T5.9/T5.10 (previews), T8.20–T8.38 (GIF),
-T8.40–T8.58 (APNG), T8.60–T8.78 (icons), T9.1–T9.5 (SVG). Fixture shapes:
+T8.40–T8.58 (APNG), T8.60–T8.78 (icons), T9.1–T9.5 (SVG), T17.1–T17.25 (cursors and
+animated cursors). Fixture shapes:
 `doc/media-fixtures.md`; full catalogue: `doc/selftest.md`.

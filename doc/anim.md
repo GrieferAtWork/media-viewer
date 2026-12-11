@@ -91,6 +91,15 @@ inside the wait — tests use it instead of sleeping.
 `test_anim_wait_delivered(anim, timeout_ms)` blocks until the pump has a frame in the
 delivery slot and leaves it there: the UI thread still has to harvest it.
 
+## Steps and frames
+
+An animated cursor separates the two: `_frame_count` is the step count
+(`cSteps`), the decoder's `first`/`next`/`seek` index is the step, and a step maps
+to a frame through the container's sequence table. The pump caches the frames it
+has decoded, so a step that revisits a frame reuses the buffer rather than
+decoding again. Icons and cursors report `loops = 1` with `FRAME_DELAY_FOREVER`
+delays; animated cursors report `loops = 0` (forever) and a real delay per step.
+
 ## Looping
 
 `_passes_left = loop_animations ? info.loops : 1`; 0 = forever. `next_frame_index`
@@ -121,4 +130,6 @@ Play/Pause and seek only for animated media, non-seekable handles caching frames
 demand, a repaint taking no frame, a frame step of a paused animation reaching the
 screen and a frame step pausing a playing one. `src/app/tests/test_phase8_ico.c`: forever delay —
 no play state, no Play/Pause,
-stepping/seeking across entries.
+stepping/seeking across entries. `src/app/tests/test_phase17_cur_ani.c`: an
+animated cursor's steps play and wrap, a cursor steps its entries, streamed and
+cached frame counts.

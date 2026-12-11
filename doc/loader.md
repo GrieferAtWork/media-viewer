@@ -101,7 +101,8 @@ vector region it shows (`sub_x, sub_y`): raster pixel `(x, y)` samples
 | `stb pgm` | image | pgm | open, load, first, close |
 | `libpng` | image | png (incl. apng) | open, load, first, next, seek, close |
 | `gif` | image | gif | open, first, next, seek, close |
-| `icon` | image | ico | open, first, next, seek, close |
+| `icon` | image | ico, cur | open, first, next, seek, close |
+| `ani reader` | image | ani | open, first, next, seek, close |
 | `nanosvg` | image | svg | open, raster, close |
 | `scintilla text` | text | txt | text |
 | `ffmpeg` | video | mp4/mov/m4v/3gp, mkv/webm, avi, flv, asf/wmv, mpeg, mpegts, ogv, webp | none |
@@ -113,9 +114,10 @@ From that table: animated = `next != NULL` (`loader_is_animated`), index-address
 points; the media engine reports "no decoder yet" and the composite draws the technical
 message instead of pixels.
 
-GIF, APNG and icons are the animated decoders: `open` already knows `frames` and
-`loops` (GIF from a header-only walk of the block chain, APNG from `acTL`, icons from
-the directory), `next` continues the cursor and `seek` rewinds and composites up to an
+GIF, APNG, icons/cursors and animated cursors are the animated decoders: `open`
+already knows `frames` and `loops` (GIF from a header-only walk of the block chain,
+APNG from `acTL`, icons and cursors from the directory, animated cursors from the
+`anih` chunk), `next` continues the cursor and `seek` rewinds and composites up to an
 index. A raster-only handler (nanosvg) publishes geometry but no pixels and keeps its
 context open for the paints that follow. File-based decoders keep the handle open in
 the context so the frame cursor can be rewound.

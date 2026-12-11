@@ -107,7 +107,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"middle-zoom-step",      "0.004"},
     {"seek-step-seconds",     "10"},
     {"autoplay",              "true"},
-    {"view-order-pattern",    "*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.ico;*.txt;*.md;*.mp4;*.mov;*.m4v;*.3gp;*.3g2;*.mkv;*.mk3d;*.webm;*.avi;*.flv;*.asf;*.wmv;*.mpg;*.mpeg;*.m2v;*.vob;*.ts;*.mts;*.m2ts;*.ogv;*.webp"},
+    {"view-order-pattern",    "*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.ico;*.cur;*.ani;*.txt;*.md;*.mp4;*.mov;*.m4v;*.3gp;*.3g2;*.mkv;*.mk3d;*.webm;*.avi;*.flv;*.asf;*.wmv;*.mpg;*.mpeg;*.m2v;*.vob;*.ts;*.mts;*.m2ts;*.ogv;*.webp"},
     {"menu-items",            "play_pause?:{seek_back, seek_forward, prev_frame, next_frame}, volume_mute?:{volume_up, volume_down}, prev, next, enter_fullscreen?, exit_fullscreen?, zoom_cycle:{zoom_in, zoom_out, -, zoom_auto, zoom_fit, zoom_fill, zoom_hundred}, 36.\"Pan\":{pan_left, pan_right, pan_up, pan_down}, -, show_in_explorer, open_externally, copy_filename, copy_reference, -, reload, rename, move_to_trash, -, settings, close"},
     {"split-layout",          "left-right"},
     {"split-separator",       "0.5"},

@@ -56,6 +56,7 @@ void fixture_ico_pixel(unsigned int seed, int x, int y, int bpp, bool mask,
     /* An indexed entry stores its column as the palette index; its rows repeat. */
     if (bpp == 8)      { px = x & 0xFF; py = 0; }
     else if (bpp == 4) { px = x & 15;   py = 0; }
+    else if (bpp == 1) { px = x & 1;    py = 0; }
 
     int er, eg, eb, ea;
     fixture_expected_pixel(seed, px, py, &er, &eg, &eb, &ea);
@@ -133,6 +134,9 @@ static unsigned char* build_bmp(int w, int h, int bpp, bool mask,
                 case 8:
                     p[x] = (unsigned char)(x & 0xFF);
                     break;
+                case 1:
+                    if (x & 1) p[x / 8] |= (unsigned char)(1u << (7 - (x % 8)));
+                    break;
                 default:   /* 4-bit: the even column is the high nibble */
                     p[x / 2] = (unsigned char)((x & 1) ? (p[x / 2] | (x & 15))
                                                        : ((x & 15) << 4));
@@ -160,54 +164,101 @@ static unsigned char* build_png(int w, int h, unsigned int seed, size_t* out_len
     return (unsigned char*)data;
 }
 
-bool fixture_write_ico(const char* name, const IcoFrameSpec* frames, int count)
+/* The whole file: a 6-byte header, one record per image, then one body per
+   record. A type-2 (cursor) record keeps the hotspot in its planes and bit-count
+   bytes. */
+static unsigned char* build_directory(int type, int hotspot_x, int hotspot_y,
+                                      const IcoFrameSpec* frames, int count,
+                                      size_t* out_len)
 {
-    if (count <= 0 || !frames) return false;
+    if (count <= 0 || !frames) return NULL;
 
     unsigned char** body = (unsigned char**)calloc((size_t)count, sizeof(unsigned char*));
     size_t* len = (size_t*)calloc((size_t)count, sizeof(size_t));
-    if (!body || !len) { free(body); free(len); return false; }
+    if (!body || !len) { free(body); free(len); return NULL; }
 
     for (int i = 0; i < count; ++i) {
         const IcoFrameSpec* f = &frames[i];
         if (f->bpp == 0) body[i] = build_png(f->w, f->h, f->seed, &len[i]);
         else             body[i] = build_bmp(entry_dim(f->w), entry_dim(f->h), f->bpp,
                                             f->mask, f->rows, f->comp, f->seed, &len[i]);
-        if (!body[i]) { free(body); free(len); return false; }
+        if (!body[i]) { free(body); free(len); return NULL; }
     }
 
-    char* path = fixture_path(name);
-    FILE* fp = fopen(path, "wb");
-    if (!fp) { free(path); free(body); free(len); return false; }
+    size_t total = 6 + (size_t)count * 16;
+    for (int i = 0; i < count; ++i) total += len[i];
 
-    unsigned char head[6] = { 0, 0, 1, 0, 0, 0 };
-    put16(head + 4, (unsigned)count);
-    fwrite(head, 1, sizeof head, fp);
+    unsigned char* file = (unsigned char*)calloc(total, 1);
+    if (!file) { free(body); free(len); return NULL; }
+
+    file[2] = (unsigned char)(type & 0xFF);
+    put16(file + 4, (unsigned)count);
 
     long long at = 6 + 16 * count;
     for (int i = 0; i < count; ++i) {
         const IcoFrameSpec* f = &frames[i];
-        unsigned char rec[16];
-        memset(rec, 0, sizeof rec);
+        unsigned char* rec = file + 6 + (size_t)i * 16;
         rec[0]  = (unsigned char)(f->w == 256 ? 0 : f->w);
         rec[1]  = (unsigned char)(f->h == 256 ? 0 : f->h);
         rec[2]  = (unsigned char)(f->bpp <= 8 ? (1 << f->bpp) : 0);
         rec[3]  = 1;
+        if (type == 2) { rec[3] = (unsigned char)(hotspot_x & 0xFF); rec[4] = (unsigned char)(hotspot_y & 0xFF); }
         put32(rec + 8,  (unsigned)len[i]);
         put32(rec + 12, (unsigned)(f->offset >= 0 ? f->offset : at));
-        fwrite(rec, 1, sizeof rec, fp);
         at += (long long)len[i];
     }
 
-    for (int i = 0; i < count; ++i) fwrite(body[i], 1, len[i], fp);
+    /* Copy the bodies into their places. */
+    size_t pos = 6 + (size_t)count * 16;
+    for (int i = 0; i < count; ++i) {
+        const IcoFrameSpec* f = &frames[i];
+        size_t where = (size_t)(f->offset >= 0 ? (long long)f->offset : (long long)pos);
+        if (where + len[i] > total) where = total > len[i] ? total - len[i] : 0;
+        memcpy(file + where, body[i], len[i]);
+        pos += len[i];
+    }
 
-    fclose(fp);
-    free(path);
     for (int i = 0; i < count; ++i) free(body[i]);
     free(body);
     free(len);
+    *out_len = total;
+    return file;
+}
+
+bool fixture_write_ico(const char* name, const IcoFrameSpec* frames, int count)
+{
+    size_t len = 0;
+    unsigned char* file = build_directory(1, 0, 0, frames, count, &len);
+    if (!file) return false;
+    bool ok = fixture_write_raw(name, file, len);
+    free(file);
+    return ok;
+}
+
+/* A cursor: type 2, with the hotspot in the record's planes and bit-count bytes. */
+bool fixture_write_cur(const char* name, const IcoFrameSpec* frames, int count,
+                       int hotspot_x, int hotspot_y)
+{
+    size_t len = 0;
+    unsigned char* file = build_directory(2, hotspot_x, hotspot_y, frames, count, &len);
+    if (!file) return false;
+    bool ok = fixture_write_raw(name, file, len);
+    free(file);
+    return ok;
+}
+
+/* One CUR resource as a heap bytes: the shape an ANI frame chunk holds. */
+bool fixture_cur_blob(const IcoFrameSpec* frame, int type,
+                      unsigned char** out, size_t* out_len)
+{
+    app_assert(out != NULL);
+    app_assert(out_len != NULL);
+    unsigned char* file = build_directory(type, 0, 0, frame, 1, out_len);
+    if (!file) return false;
+    *out = file;
     return true;
 }
+
 
 bool fixture_write_ico_header(const char* name, int type, int count)
 {
@@ -258,7 +309,25 @@ void fixtures_prepare_ico(void)
     fixture_write_ico("icon_far.ico",   past_end, 1);
     fixture_write_ico("icon_rows.ico",  rows, 1);
 
-    /* A cursor: type 2, recognisable as a family this viewer does not read. */
+    /* Cursors: type 2, with the hotspot in the record's planes and bit-count
+       bytes. */
+    static const IcoFrameSpec cur_three[] = {
+        { 16, 16, 32, 1, true,  0, 0, -1 },
+        {  8,  8, 24, 2, true,  0, 0, -1 },
+        { 24, 24, 32, 3, false, 0, 0, -1 }
+    };
+    static const IcoFrameSpec cur_pngs[]  = { { 10, 10, 0, 5, false, 0, 0, -1 },
+                                              { 20, 20, 0, 6, false, 0, 0, -1 } };
+    static const IcoFrameSpec cur_far[]   = { { 8, 8, 32, 1, false, 0, 0, 100000 } };
+    static const IcoFrameSpec cur_mono[]  = { { 32, 32, 1, 7, true, 0, 0, -1 } };
+
+    fixture_write_cur("cursor_arrow.cur", cur_three, 3, 12, 12);
+    fixture_write_cur("cursor_png.cur",   cur_pngs,  2, 4, 5);
+    fixture_write_cur("cursor_far.cur",   cur_far,   1, 3, 7);
+    fixture_write_cur("cursor_mono.cur",  cur_mono,  1, 5, 5);
+    fixture_write_ico_header("cursor_empty.cur", 2, 0);
+
+    /* A cursor head cut short: the extension decides, the header is incomplete. */
     static const unsigned char cursor[] = {
         0x00, 0x00, 0x02, 0x00, 0x01, 0x00, 0x10, 0x10, 0x00, 0x00,
         0x00, 0x00, 0x28, 0x00, 0x00, 0x00, 0x16, 0x00, 0x00, 0x00

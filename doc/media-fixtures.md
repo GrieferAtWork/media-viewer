@@ -111,7 +111,39 @@ tests compare against, so no assertion carries a hand-copied value.
 | `icon_rle.ico` | one 8x8 entry with `BICompression = 1` | T8.71 |
 | `icon_far.ico` | one record pointing at offset 100000 of an 80-byte file | T8.71 |
 | `icon_rows.ico` | a 6x6 record whose header declares 18 rows | T8.71 |
-| `cursor.ico` | raw type-2 cursor header | T3.1 |
+| `cursor.ico` | a raw type-2 cursor head, one record | T17.1 |
+| `cursor_arrow.cur` | type 2, hotspot (12,12): 16x16 32-bit with a mask (seed 1), 8x8 24-bit with a mask (seed 2), 24x24 32-bit without one (seed 3) | T17.1, T17.4, T17.5, T17.15, T17.22 |
+| `cursor_png.cur` | type 2, two PNG entries 10x10 (seed 5) and 20x20 (seed 6) | T17.6 |
+| `cursor_far.cur` | one record pointing at offset 100000 of an 80-byte file | T17.7 |
+| `cursor_empty.cur` | type 2, record count 0 | T17.7 |
+| `cursor_mono.cur` | type 2, one 32x32 1-bit entry with a mask (seed 7) | T17.25 |
+
+## Animated cursor fixtures (`src/app/tests/fixtures_ani.c`)
+
+`fixture_write_ani(name, const AniSpec* spec)` builds a RIFF/`ACON` container: an
+`anih` chunk of the given head size, optional `rate` and `seq ` tables, then a
+`LIST`/`fram` chunk of `icon` sub-chunks. Each frame is a complete cursor written
+by `fixture_cur_blob`; `cut` truncates a frame's bytes and `type` sets its
+directory type.
+
+| name | shape | used by |
+|---|---|---|
+| `ani_spin.ani` | 3 frames, 3 steps, jifRate 6 (100 ms), 24x24 | T17.2, T17.8, T17.9, T17.13, T17.14, T17.21, T17.22 |
+| `ani_seq.ani` | 2 frames, 4 steps (`0,1,1,0`), jifRate 30 | T17.10 |
+| `ani_rate.ani` | 4 steps, rates 6/12/6/18 jiffies | T17.11 |
+| `ani_sizes.ani` | frames 16x16 and 40x40 | T17.8 |
+| `ani_big.ani` | 1 frame, 65536 steps, seq and rate tables of 65536 | T17.23 |
+| `ani_bad_head.ani` | `anih` declared 40 bytes | T17.16 |
+| `ani_no_frames.ani` | no frame list | T17.17 |
+| `ani_no_icon.ani` | a frame chunk fourcc'd `fram` instead of `icon` | T17.17 |
+| `ani_bad_cur.ani` | a frame whose cursor header type is 5 | T17.19 |
+| `ani_bad_seq.ani` | 3 steps naming frame 2 of a 2-frame file | T17.18 |
+| `ani_bad_rate.ani` | 3 steps, a 2-entry rate table | T17.18 |
+| `ani_zero_frames.ani` | `cFrames` 0 | T17.16 |
+| `ani_zero_steps.ani` | `cSteps` 0 | T17.16 |
+| `ani_no_flag.ani` | `AF_ICON` clear | T17.16 |
+| `ani_cut_frame.ani` | a frame whose bytes are cut to 60 | T17.19 |
+| `ani_cut_head.ani` | `RIFF` + size only, no `ACON` | T17.23 |
 
 ## SVG fixtures (`src/app/tests/fixtures_svg.c`)
 

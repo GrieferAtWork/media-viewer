@@ -204,8 +204,8 @@ static void t3_1_magic_table(void)
     }
 
     /* An icon directory is a 4-byte signature: 00 00 then type 1. A cursor
-       (type 2) is a known family with no handler, and the rejection is decisive,
-       so an '.ico' name cannot rescue it. */
+       (type 2) needs its entry count too: a raw TGA header starts with the same
+       four bytes, so a type-2 match without a count is not decisive. */
     {
         unsigned char head[MEDIATYPE_HEAD_BYTES];
         size_t len = 0;
@@ -213,10 +213,19 @@ static void t3_1_magic_table(void)
 
         head_copy(head, cursor_head, sizeof(cursor_head), &len);
         mediatype_detect("pointer.ico", head, len, &p);
-        expect(p.kind == KIND_UNKNOWN && p.from_header,
-               "a '.ico' extension rescued a cursor header");
-        expect(detail_contains(&p, "cursor"),
-               "the cursor rejection does not name the header: %s", mediatype_error_text(&p));
+        expect(p.format == FMT_CUR && p.kind == KIND_IMAGE && p.from_header,
+               "a cursor header named '.ico' detected as %s", mediatype_format_name(p.format));
+        expect(detail_contains(&p, "cursor header 00 00 02 00"),
+               "the cursor detection does not name the header: %s", mediatype_error_text(&p));
+        mediatype_probe_free(&p);
+
+        head_copy(head, cursor_head, 4, &len);
+        mediatype_detect("pointer.cur", head, len, &p);
+        expect(p.format == FMT_CUR && !p.header.conclusive,
+               "a 4-byte cursor head was treated as conclusive");
+        expect(detail_contains(&p, "truncated"),
+               "the short cursor head is not reported as truncated: %s",
+               mediatype_error_text(&p));
         mediatype_probe_free(&p);
     }
 

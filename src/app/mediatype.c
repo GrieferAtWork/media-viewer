@@ -63,6 +63,8 @@ static int min_header_bytes(MediaFormat fmt)
         case FMT_PPM: return 2;
         case FMT_PGM: return 2;
         case FMT_ICO: return 4;
+        case FMT_CUR: return 6;
+        case FMT_ANI: return 12;
         case FMT_SVG: return 4;
         case FMT_TXT: return 1;
         default:      return 0;
@@ -274,14 +276,17 @@ static HeaderProbe mediatype_probe_header(const unsigned char* head, size_t head
         if (head_has(head, head_len, 0, "RIFF") && head_has(head, head_len, 8, "WEBP"))
             return probe_result(FMT_WEBP, "magic 'RIFF' + 'WEBP' at offset 8");
 
-        /* The icon directory header: reserved 00 00, type 1 (icon). Type 2 is a
-           cursor: a known family this viewer does not read. A raw TGA header
-           starts with the same four bytes, so a type-2 match needs a directory
-           with at least one entry. */
+        /* The icon directory header: reserved 00 00, type 1 (icon) or 2 (cursor).
+           A raw TGA header starts with the same four bytes as a cursor, so a
+           type-2 match needs a directory with at least one entry. An animated
+           cursor is a RIFF container carrying 'ACON'. */
         if (head_has_n(head, head_len, 0, (const unsigned char*)"\x00\x00\x01\x00", 4))
             return probe_result(FMT_ICO, "icon header 00 00 01 00");
-        if (head_len >= 6 && head[2] == 2 && head[3] == 0 && (head[4] || head[5]))
-            return probe_unsupported("cursor header 00 00 02 00 is not supported");
+        if (head_has(head, head_len, 0, "RIFF") && head_has(head, head_len, 8, "ACON"))
+            return probe_result(FMT_ANI, "magic 'RIFF' + 'ACON' at offset 8");
+        if (head_len >= 6 && head[0] == 0 && head[1] == 0 && head[2] == 2 && head[3] == 0 &&
+            (head[4] || head[5]))
+            return probe_result(FMT_CUR, "cursor header 00 00 02 00");
 
         /* Netpbm: only P2/P3/P5/P6 are decodable; P1/P4 (PBM) are unsupported. */
         if (head_len >= 2 && head[0] == 'P' && head[1] >= '1' && head[1] <= '6') {
@@ -327,14 +332,15 @@ static HeaderProbe mediatype_probe_header(const unsigned char* head, size_t head
 
 static const char* g_format_names[] = {
     "unknown", "bmp", "jpg", "png", "gif", "svg", "psd", "tga", "ppm", "pgm",
-    "ico", "txt", "mp4", "mkv", "avi", "flv", "asf", "mpeg", "mpegts", "ogg", "webp"
+    "ico", "cur", "ani", "txt", "mp4", "mkv", "avi", "flv", "asf", "mpeg",
+    "mpegts", "ogg", "webp"
 };
 
 static const MediaKind g_format_kinds[] = {
     KIND_UNKNOWN, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE,
-    KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_TEXT,
-    KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO,
-    KIND_VIDEO, KIND_VIDEO, KIND_VIDEO
+    KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE,
+    KIND_IMAGE, KIND_TEXT, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO,
+    KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO
 };
 
 /* Supported extensions. The header beats the extension. Every container here is
@@ -344,6 +350,7 @@ static const struct { const char* ext; MediaFormat fmt; } g_ext_table[] = {
     {"bmp",  FMT_BMP}, {"jpg",  FMT_JPG}, {"jpeg", FMT_JPG}, {"png",  FMT_PNG},
     {"apng", FMT_PNG}, {"gif",  FMT_GIF}, {"svg",  FMT_SVG}, {"psd",  FMT_PSD},
     {"tga",  FMT_TGA}, {"ppm",  FMT_PPM}, {"pgm",  FMT_PGM}, {"ico",  FMT_ICO},
+    {"cur",  FMT_CUR}, {"ani",  FMT_ANI},
     {"txt",  FMT_TXT}, {"md",   FMT_TXT},
     {"mp4",  FMT_MP4}, {"mov",  FMT_MP4}, {"m4v",  FMT_MP4}, {"3gp",  FMT_MP4},
     {"3g2",  FMT_MP4},

@@ -35,6 +35,8 @@ typedef enum MediaFormat {
     FMT_PPM,
     FMT_PGM,
     FMT_ICO,  /* icon: one image per directory entry */
+    FMT_CUR,  /* cursor: an icon directory with a hotspot */
+    FMT_ANI,  /* animated cursor: RIFF/ACON of CUR frames */
     FMT_TXT,
     FMT_MP4,   /* mp4 / mov / m4v / 3gp     */
     FMT_MKV,   /* mkv / webm: same EBML container */
