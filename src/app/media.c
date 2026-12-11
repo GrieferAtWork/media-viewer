@@ -76,6 +76,9 @@ struct Media {
 
     TextView            _textview;        /* [valid_if(_kind == KIND_TEXT)] [owned] the
                                            pane of a text item                          */
+    TextDoc             _text;            /* [0..1] [owned] the document a text item
+                                           decoded while it was only in the preload
+                                           cache; empty once the pane holds it         */
     Transform           _view;            /* the zoom/pan of the pane                      */
     bool                _inherited;       /* _view was taken over from the object this one
                                            replaces; cleared by the first stage            */
@@ -214,6 +217,9 @@ static void media_clear(Media* m)
         note_text_position(m);
         textview_fini(&m->_textview);
     }
+    free(m->_text.data);
+    m->_text.data = NULL;
+    m->_text.len  = 0;
 
     /* The frames of a video belong to the playback object its loader thread runs:
        the item only holds a view of one of them. A decoded still's buffer is the
@@ -256,7 +262,7 @@ static void media_watch_notice(void* cookie, WatchAction action, const char* pat
     if (hwnd) gle_warnif(!PostMessageW(hwnd, WM_CHANGE_WATCH, (WPARAM)action, (LPARAM)heap_strdup(path)));
 }
 
-Media* media_create(Window* owner_window, const char* path)
+Media* media_create(Window* owner_window, const char* path, bool displayed)
 {
     app_assert(owner_window != NULL);
     app_assert(path != NULL);
@@ -272,8 +278,10 @@ Media* media_create(Window* owner_window, const char* path)
                                       media_watch_notice, m);
 
     /* The loader thread sniffs the file and decides how it is served: a video is
-       decoded and played by that thread, anything else by a format handler. */
-    if (!loader_thread_init(&m->_loader, m, owner_window, path)) {
+       decoded and played by that thread, anything else by a format handler. An
+       item that starts out in the preload cache is never painted, so its pane and
+       pump stay unmade. */
+    if (!loader_thread_init(&m->_loader, m, owner_window, path, displayed)) {
         media_destroy(m);
         return NULL;
     }
@@ -459,16 +467,24 @@ static void media_apply_stage(Media* m, MediaStage* s)
     m->_kind     = s->kind;
     m->_handler  = s->loader;
     if (m->_kind == KIND_TEXT && s->text.data) {
-        TextView* tv = &m->_textview;
-        if (!textview_init(tv, m->_owner_window) ||
-        !textview_set_text(tv, &s->text)) {
-            m->_error = heap_format("could not display \"%s\": %s",
-                                    path_basename(m->_path), util_last_error());
+        if (!loader_displayed(&m->_loader)) {
+            /* The item is only in the preload cache: its document is held here
+               until the pane is made, when the item is first painted. */
+            m->_text = s->text;
+            s->text.data = NULL;
+            s->text.len  = 0;
+        } else {
+            TextView* tv = &m->_textview;
+            if (!textview_init(tv, m->_owner_window) ||
+            !textview_set_text(tv, &s->text)) {
+                m->_error = heap_format("could not display \"%s\": %s",
+                                        path_basename(m->_path), util_last_error());
+            }
+            restore_text_position(m);
+            free(s->text.data);
+            s->text.data = NULL;
+            s->text.len  = 0;
         }
-        restore_text_position(m);
-        free(s->text.data);
-        s->text.data = NULL;
-        s->text.len  = 0;
     }
 
     m->_frames  = s->info.frames;
@@ -499,6 +515,14 @@ static void media_apply_stage(Media* m, MediaStage* s)
     AcquireSRWLockExclusive(&m->_anim_lock);
     m->_anim = anim_create(m, s, &m->_pixels, m->_owner_window, was_playing);
     ReleaseSRWLockExclusive(&m->_anim_lock);
+}
+
+/* Say whether this item is the one on screen. A preload-cache item is taken off
+   the screen before it decodes; the cursor landing on it puts it back. */
+void media_set_displayed(Media* m, bool displayed)
+{
+    app_assert(m != NULL);
+    loader_set_displayed(&m->_loader, displayed);
 }
 
 /* Apply a stage the loader thread published. */
@@ -851,6 +875,20 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
 {
     app_assert(m != NULL);
 
+    /* A text item decoded while it sat in the preload cache gets its Scintilla
+       pane the first time it is painted. */
+    if (m->_kind == KIND_TEXT && m->_text.data) {
+        TextView* tv = &m->_textview;
+        if (!textview_init(tv, m->_owner_window) || !textview_set_text(tv, &m->_text)) {
+            m->_error = heap_format("could not display \"%s\": %s",
+                                    path_basename(m->_path), util_last_error());
+        }
+        free(m->_text.data);
+        m->_text.data = NULL;
+        m->_text.len  = 0;
+        restore_text_position(m);
+    }
+
     /* The refinement belongs to the view being composited. A client with no media area
        paints nothing and must not leave the previous view's rows queued: they index
        a buffer that no longer has them. */
@@ -1086,7 +1124,7 @@ void test_media_clear(Media* media) { if (media) media_clear(media); }
 /* The item, with its decode waited for and its stages applied. */
 Media* test_media_create(Window* owner_window, const char* path)
 {
-    Media* m = media_create(owner_window, path);
+    Media* m = media_create(owner_window, path, true);
     if (!m) return NULL;
 
     test_media_wait_loaded(m, 4000);
@@ -1096,6 +1134,14 @@ Media* test_media_create(Window* owner_window, const char* path)
 
 const Image* test_media_image(Media* m)   { app_assert(m != NULL); return &m->_pixels; }
 MediaFormat  test_media_format(Media* m)  { app_assert(m != NULL); return m->_format; }
+
+/* UTF-8 bytes of a text item's document: the pane's own when it has one, the
+   document an item decoded in the preload cache is holding for it. */
+size_t test_media_text_length(Media* m)
+{
+    app_assert(m != NULL);
+    return m->_text.len;
+}
 
 int  test_media_frame_count(Media* m) { app_assert(m != NULL); return m->_frames; }
 int  test_media_loops(Media* m)       { app_assert(m != NULL); return m->_loops; }

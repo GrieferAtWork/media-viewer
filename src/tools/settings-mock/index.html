@@ -192,8 +192,9 @@ const SETTINGS = [
       enums:['none','auto','cuvid','qsv','amf','cuda','d3d11va','dxva2'], tab:'playback', section:'Decoding', sub:'Video'},
 
   {key:'view-order-pattern', label:'Media view-order filter', kind:'string', def:VIEW_ORDER_DEFAULT, multiline:true, tab:'list', section:'View order', sub:'Filter'},
-  {key:'preload-prev',       label:'Preload the previous item', kind:'bool', def:'false', tab:'list', section:'View order', sub:'Preloading'},
-  {key:'preload-next',       label:'Preload the next item',     kind:'bool', def:'true',  tab:'list', section:'View order', sub:'Preloading'},
+  {key:'preload-prev-count',   label:'Cached items behind the cursor',  kind:'int', def:'0', min:0, max:64, clamp:true, tab:'list', section:'View order', sub:'Preloading'},
+  {key:'preload-next-count',   label:'Cached items ahead of the cursor',kind:'int', def:'1', min:0, max:64, clamp:true, tab:'list', section:'View order', sub:'Preloading'},
+  {key:'preload-threads',      label:'Parallel preload decodes',        kind:'int', def:'2', min:0, max:16, clamp:true, tab:'list', section:'View order', sub:'Preloading'},
   {key:'split-layout',       label:'Split-screen layout',       kind:'enum', def:'left-right',
       enums:['left-right','right-left','top-bottom','bottom-top','none'], tab:'list', section:'Split screen', sub:'Layout'},
   {key:'split-text-pattern', label:'Description-file filter',   kind:'string', def:'*.txt;*.md',                tab:'list', section:'Split screen', sub:'Layout'},

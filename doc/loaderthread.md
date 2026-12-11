@@ -35,12 +35,19 @@ so "in the pool" is the whole story of who is idle. Joining a worker that must
 exit happens outside that lock. Before a worker thread ends — retired by itself
 or joined by the pool owner — `thumbcache_thread_release()` ends its COM context.
 
+A worker whose loader has no pump left to run hands itself back to the pool
+(`worker_self_park`) only when there is room in it; otherwise it stays attached
+and `loader_thread_fini` joins it. A cached decode parks before its terminal
+status is published, so a loader seen at rest has already released its worker.
+
 | entry point | what it does |
 |---|---|
-| `loader_thread_init(loader, media, window, path)` / `loader_thread_fini(loader)` | prepare/retire the object, its events and worker; `fini` also destroys the `Video` the worker made. false plus a last-error message if the events or thread can't be created |
+| `loader_thread_init(loader, media, window, path, displayed)` / `loader_thread_fini(loader)` | prepare/retire the object, its events and worker; `fini` also destroys the `Video` the worker made. false plus a last-error message if the events or thread can't be created |
 | `loader_pool_clear()` | empty the pool |
 | `loader_abandon(loader)` | the item is no longer on screen: the decode stops at its next unit of work and publishes nothing; the worker stays up for playback |
 | `loader_wake(loader)` | wake the worker so it runs its pump |
+| `loader_set_displayed(loader, displayed)` / `loader_displayed(loader)` | put the loader's item on or off the screen; going on wakes the pump and, when the worker is down, claims one again |
+| `loader_holds_worker(loader)` | the worker is claimed by this loader: a cached decode that ended and has nothing to pump parked it |
 | `loader_video(loader)` | the `Video` this loader plays, NULL for every other kind |
 | `loader_status(loader)` | `LOADER_PENDING` / `LOADER_RUNNING` / `LOADER_LOADED` / `LOADER_FAILED` |
 | `loader_running(loader)` / `loader_idle(loader)` | decode in flight / terminal |
@@ -108,12 +115,15 @@ size: the item displays the preview at that size (`doc/media.md`).
 
 ## The playback pump
 
-After the decode the worker stays alive as long as the `LoaderThread` does: it waits on
-`_queue_event` and runs the item's pump — `anim_pump()` for an animation, `video_work()`
-for a video. `loader_wake(loader)` sets that event. Before each pass the thread takes a
+After the decode the worker keeps going as long as the item needs it: the pump runs
+while the loader has a `Video` or its item is displayed. It waits on `_queue_event`
+and runs the item's pump — `anim_pump()` for an animation, `video_work()` for a
+video. `loader_wake(loader)` sets that event. Before each pass the thread takes a
 reference with `media_anim_ref(media)` and releases it afterwards, so a frame is never
 freed while the pump is decoding it. The pump touches no window or bar state — it only
-fills the delivery slot (`doc/anim.md`).
+fills the delivery slot (`doc/anim.md`). A loader created for a preload slot is not
+displayed and has no video, so its worker parks as soon as the decode is done;
+`loader_set_displayed(loader, true)` claims a worker again for it.
 
 ## Nudging the UI thread
 
@@ -121,9 +131,11 @@ The loader thread never draws and never schedules a composite. It posts `WM_APP`
 reason in `wParam`: `LOADER_NUDGE_STAGE` (0) = a stage waits to be harvested,
 `LOADER_NUDGE_OVERLAY` (1) = the "Loading..." overlay appeared or went away,
 `LOADER_NUDGE_FRAME` (2) = a frame landed for an item nothing is pacing: the frame a seek
-queued for a paused video, the frame a pump delivered to a paused animation. Frames of
-running playback are not nudged - the UI thread takes them at the frame boundary in
-`window_loop` (`doc/rendering.md`). The nudge is posted while `_lock` is held, so a state
+queued for a paused video, the frame a pump delivered to a paused animation,
+`LOADER_NUDGE_PRELOAD` (3) = a cached decode ended and its worker is back in the pool.
+Frames of running playback are not nudged - the UI thread takes them at the frame boundary in
+`window_loop` (`doc/rendering.md`). Only `LOADER_NUDGE_PRELOAD` is posted for an item that
+is not the one on screen. The nudge is posted while `_lock` is held, so a state
 a waiter can read is never visible before the message carrying it has been posted.
 
 ## Waits

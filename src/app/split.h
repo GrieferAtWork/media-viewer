@@ -19,6 +19,19 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
    without a unit). Backdrop and layout rules: doc/split.md.
    -------------------------------------------------------------------------- */
 
+/* One preload slot: a view-order entry and the media object decoding it. */
+typedef struct CachedItem {
+    char*  _path;    /* [0..1] [owned] the view-order entry, NULL in an empty slot */
+    Media* _media;   /* [0..1] [owned] the object decoding it; NULL in an empty slot */
+} CachedItem;
+
+/* The decoded neighbours of the cursor. `_slots` is as long as the matching
+   config count and holds nothing when that count is 0. */
+typedef struct PreloadCache {
+    CachedItem* _slots;   /* [1..1] [owned] [0.._count] nearest neighbour first */
+    int         _count;   /* slots the cache has: never more than the config count */
+} PreloadCache;
+
 /* One pipeline. Its members belong to split.c. */
 typedef struct MediaSplit {
     Window*    _owner_window;   /* [1..1] [const] the window the panes are painted into  */
@@ -27,12 +40,14 @@ typedef struct MediaSplit {
     Media*     _b;              /* [0..1] [owned] the media object of side B             */
     Media*     _prev_a;       /* [0..1] [owned] side A of the unit this one replaced,
                               still painting the media pane until _a has something
-                              to show                                                  */
+                              to show; unused while the prev cache has slots           */
     Media*     _prev_b;       /* [0..1] [owned] likewise for the pane of side B        */
     char*      _item;         /* [0..1] [owned] the view-order entry the pipeline shows,
                               NULL until split_show puts one on it                   */
     char*      _a_path;       /* [0..1] [owned] the file _a decodes                    */
     char*      _b_path;       /* [0..1] [owned] the file _b decodes                    */
+    PreloadCache _cache_prev; /* the entries behind the cursor, decoded in advance    */
+    PreloadCache _cache_next; /* the entries ahead of it                              */
 } MediaSplit;
 
 /* Prepare the pipeline the caller supplies: empty, painting into `owner_window`
@@ -87,6 +102,16 @@ const char* split_item_path(const MediaSplit* split);     /* the entry the curso
 /* true when `path` is one of the two files of the unit on screen. */
 bool split_item_in_unit(const MediaSplit* split, const char* path);
 
+/* Bring the preload caches to the cursor: the window of entries around it is
+   recomputed and the nearest empty slots are started while the thread cap allows
+   it. Called by the UI thread when navigation changes, when the config counts
+   change, and when a cached decode ended. */
+void split_preload_sync(MediaSplit* split);
+
+/* Destroy the cached media object for `path` - its file changed or was deleted.
+   true when a slot held it. */
+bool split_cache_drop(MediaSplit* split, const char* path);
+
 /* Divides the media area (client_w x media_bottom) into the media pane and the
    pane of side B. false when the unit is not shown side by side: then `media` is
    the whole area. A pane can be empty (a separator ratio of 0.0 or 1.0). */
@@ -138,5 +163,22 @@ const char* test_split_side_b_error(const MediaSplit* split);
 /* true when the pipeline holds no backdrop: every pane is painted by the unit's
    own side. */
 bool test_split_has_no_backdrop(const MediaSplit* split);
+
+/* The media object the preload cache holds for the entry `delta` steps from the
+   cursor (delta < 0 behind it, > 0 ahead), NULL when that slot is empty. */
+Media* test_split_cached_side(const MediaSplit* split, int delta);
+
+/* The view-order entry slot `delta` names, NULL when the slot is empty. */
+const char* test_split_cached_path(const MediaSplit* split, int delta);
+
+/* How many slots of each cache hold a media object; the return value is their
+   total. */
+int test_split_cached_count(const MediaSplit* split, int* prev, int* next);
+
+/* How many cached decodes still hold a loader worker. */
+int test_split_cached_running(const MediaSplit* split);
+
+/* true when every cached decode has come to rest. */
+bool test_split_wait_cached(const MediaSplit* split, int timeout_ms);
 #endif // !WITHOUT_TESTS
 #endif

@@ -34,6 +34,7 @@
 #include "test_phase13.h"
 #include "test_phase14.h"
 #include "test_phase15.h"
+#include "test_phase16.h"
 #include "test_phase17.h"
 
 #include <intrin.h>
@@ -95,6 +96,7 @@ static const struct { int phase; const Test* tests; } g_tables[] = {
     { 15, phase15_scroll_tests },
     { 15, phase15_layout_tests },
     { 15, phase15_edit_tests },
+    { 16, phase16_preload_tests },
     { 17, phase17_cursor_tests },
 };
 
@@ -421,6 +423,10 @@ static void test_reset_state(void)
     config_reset();                       /* the documented defaults         */
     pin_zoom_defaults();
     config_set("video-hardware-decode", "none");   /* deterministic decoding */
+    /* Preloading is off: a test that needs the cache sets the counts itself. */
+    test_config_set_int("preload-prev-count", 0);
+    test_config_set_int("preload-next-count", 0);
+    test_config_set_int("preload-threads", 0);
 }
 
 static void run_test(const Test *test)

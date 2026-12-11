@@ -7,13 +7,15 @@ the loader hands back. The result is full-resolution heap BGRA, an `AVFrame` han
 by FFmpeg, a rasterized-per-paint vector, or a technical error string the composite
 renders where the media would have been.
 
-`Media` is opaque: `media_create(window, path)` makes one for one file — its decode
-thread comes up with it and starts immediately — and `media_destroy(media)` releases
-the thread, pane and buffers. `test_media_create(window, path)` is the self-test
+`Media` is opaque: `media_create(window, path, displayed)` makes one for one file —
+its decode thread comes up with it and starts immediately — and `media_destroy(media)`
+releases the thread, pane and buffers. `displayed` says whether the item is on screen:
+an item kept only in the preload cache decodes, but composites nothing, arms no overlay,
+opens no pane and runs no pump. `test_media_create(window, path)` is the self-test
 constructor and returns once the decode is terminal. `render.c` holds the window's one
-`MediaSplit` (`doc/split.md`), which owns the `Media` objects of the unit on screen and
-the ones still painting its panes. Each side of a unit is a separate `Media` with its
-own loader thread.
+`MediaSplit` (`doc/split.md`), which owns the `Media` objects of the unit on screen,
+the ones still painting its panes and the preload cache's decoded neighbours. Each side
+of a unit is a separate `Media` with its own loader thread.
 
 ## State
 
@@ -45,6 +47,9 @@ struct Media {                      /* members are private to media.c (_) */
     TextView            _textview;  /* [valid_if(_kind == KIND_TEXT)] [owned] the pane
                                       of a text item                       */
     Transform           _view;      /* the zoom/pan of the pane                 */
+    TextDoc             _text;      /* [0..1] [owned] the document a text item holds while
+                                       it sits in the preload cache; empty once its pane
+                                       takes it                             */
     bool                _inherited; /* _view came from the item this one replaces */
     MediaOverlay        _overlay;   /* [owned] loading text, error view, its buttons */
     Anim*               _anim;      /* [0..1] [owned] the playback: the UI thread reads
@@ -69,7 +74,8 @@ frame are on screen), `media_is_vector(m)`, `media_can_display(m)`, `test_media_
 `test_media_open_button(...)`, `test_media_retry_button(...)`,
 `test_media_image_size(m, &w, &h)`, `test_media_display_rect(m, &x0, &y0, &x1, &y1)`,
 `media_is_animated(m)`, `test_media_frame_count(m)`, `test_media_loops(m)`,
-`test_media_displayed_is_preview(m)`. The error slot is written with `error_set()`,
+`test_media_displayed_is_preview(m)`, `test_media_text_length(m)` (the document a
+text item holds before its pane exists). The error slot is written with `error_set()`,
 read with `error_get()` — an empty slot reads as `""`, so a "no error" test checks the
 first character, not the pointer — and released by `media_clear(m)` with the pixels.
 
@@ -85,7 +91,8 @@ there is no handle (`doc/watch.md`).
 
 | entry point | what it does |
 |---|---|
-| `media_create(window, path)` / `media_destroy(media)` | the item for one file, decode starting at once / clear the item, stop its loader thread and release everything. The loader thread probes the file itself (`doc/mediatype.md`): a `KIND_VIDEO` is played by that thread (`doc/video.md`), every other kind is decoded by a handler |
+| `media_create(window, path, displayed)` / `media_destroy(media)` | the item for one file, decode starting at once / clear the item, stop its loader thread and release everything. The loader thread probes the file itself (`doc/mediatype.md`): a `KIND_VIDEO` is played by that thread (`doc/video.md`), every other kind is decoded by a handler |
+| `media_set_displayed(media, displayed)` | put the item on or off the screen: an item taken off it paints nothing and opens no pane; a text document decoded while it was off is handed to the pane the first time the item is composed |
 | `test_media_create(window, path)` | the same item, with the decode waited for |
 | `media_poll(media)` | apply one stage the loader thread published; true when one was applied |
 | `media_harvest_frame(media)` | take the frame the item's playback produced: a video harvests its frame ring and PCM, an animation its delivery slot; true when the screen's frame changed |

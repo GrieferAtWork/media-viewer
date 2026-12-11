@@ -133,6 +133,12 @@ bool        vo_has_next(ViewOrder* order);                     // [lock]
    entry whose file is gone is stepped over. */
 const char* vo_move(ViewOrder* order, int delta);              // [lock]
 
+/* The entry `offset` navigable entries `dir` steps from the cursor without moving
+   it: +1 is the next file, -1 the one before, 2 the one after that. Entries whose
+   file is gone are stepped over; past an end the order wraps only once closed.
+   NULL when there is no such entry. The pointer belongs to the order. */
+const char* vo_entry_at(ViewOrder* order, int dir, int offset); // [lock]
+
 /* Take `path` out of the navigable list: its entry stays in the order but is
    skipped by every navigation and never shown. false when the order has no
    entry for that path. */

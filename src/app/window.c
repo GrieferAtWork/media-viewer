@@ -409,8 +409,14 @@ static void react_to_change(Window* w, WatchAction action, const char* path)
         /* Only a file the unit on screen is reading is read again. */
         const char* a = split_side_a_path(unit);
         const char* b = split_side_b_path(unit);
-        if ((a && strcmp(a, path) == 0) || (b && strcmp(b, path) == 0))
+        if ((a && strcmp(a, path) == 0) || (b && strcmp(b, path) == 0)) {
             input_execute_command(w, CMD_RELOAD);
+            return;
+        }
+
+        /* A cached neighbour's file changed: its decode is thrown away and the
+           next sync starts it from the file on disk. */
+        if (split_cache_drop(unit, path)) split_preload_sync(unit);
         return;
     }
 
@@ -518,9 +524,14 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             /* The loader thread posts this when a stage is ready, when the
                "Loading..." overlay appeared or went away, or when a frame landed
                for an item nothing is pacing. Frames of running playback are left
-               for the frame timing in window_loop. */
+               for the frame timing in window_loop. A cached decode ending only
+               frees a worker: the window is not repainted for it. */
             {
                 Render* r = window_render(w);
+                if (wp == LOADER_NUDGE_PRELOAD) {
+                    split_preload_sync(render_split(r));
+                    return 0;
+                }
                 bool due = (wp == LOADER_NUDGE_FRAME) ? render_poll(r)
                                                      : render_apply_stages(r);
                 if (due || wp != 0) ui_invalidate(r);

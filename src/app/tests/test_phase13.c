@@ -119,7 +119,7 @@ static void play_to_end(Video* video, Window* win)
 static void t13_1_lazy_dll(Window* win)
 {
     char* path = fixture_path("video_av.mkv");
-    Media* item = media_create(win, path);
+    Media* item = media_create(win, path, true);
     free(path);
     if (!item) return;
 

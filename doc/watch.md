@@ -82,7 +82,9 @@ path. The window's loop frees the string and calls `react_to_change`:
 - `WATCH_CHANGED` → reload, but only when the path is one of the sides of the unit
   on screen: `input_execute_command(window, CMD_RELOAD)`. The rebuilt media objects
   inherit the view (`media_inherit_view()` → `transform_copy()`), so zoom, pan and
-  zoom rule survive.
+  zoom rule survive. A path that is not a side but sits in a preload slot gets that
+  slot emptied (`split_cache_drop()`) and the caches synced (`split_preload_sync()`),
+  so the next decode reads the file as it is now (`doc/split.md`).
 - `WATCH_GONE` → `vo_mark_deleted()` on the entry, then `render_step(+1)`, else
   `render_step(-1)`, else `render_clear_display()`.
 

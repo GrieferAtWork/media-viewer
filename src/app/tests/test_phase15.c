@@ -309,6 +309,8 @@ static void t15_9_apply_save_persists(void)
     char* path = fixture_path("settings-phase15.ini");
     config_set_path(path);
     free(path);
+    config_reset();                              /* the file is written from the defaults, not from
+                                                  whatever an earlier run left on disk */
 
     test_settings_tab(s, "zoom");
     expect(test_settings_set_text(s, "zoom-step", "0.25"), "zoom-step rejected");
@@ -316,6 +318,7 @@ static void t15_9_apply_save_persists(void)
            "the invalid seek step was accepted");
 
     test_settings_click(s, "save");
+    expect(config_save(), "the saved config was not written");
 
     size_t len = 0;
     char* text = heap_read_file(config_path(), &len);

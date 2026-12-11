@@ -86,7 +86,9 @@ render_poll()    apply stages + harvest the frames the items produced
 when the frame on screen has run out of its hold, and on a `WM_APP` frame nudge from a
 loader thread (`doc/loaderthread.md`): a paused item has no boundary, so the frame its
 seek queued is taken by that nudge. A repaint for any other reason applies stages only
-(`render_apply_stages`) and never takes a frame. The item the boundary belongs to is
+(`render_apply_stages`) and never takes a frame. A `WM_APP` carrying
+`LOADER_NUDGE_PRELOAD` repaints nothing: it only runs `split_preload_sync()` on the
+pipeline, which starts the nearest empty preload slot (`doc/split.md`). The item the boundary belongs to is
 `render_paced_media()`: the unit's own side while its playback runs, the backdrop
 painting its pane when it does not — a video decoding behind a backdrop is paced by
 its own clock, so its frames come off the decoder before the pane takes them. The

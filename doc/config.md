@@ -119,7 +119,8 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `loop-vieworder` / `loop-videos` / `loop-animations` | true | bool | reject |
 | `pan-beyond-edges` | true | bool | reject |
 | `pan-invert` | false | bool | reject |
-| `preload-prev` / `preload-next` | false / true | bool | reject |
+| `preload-prev-count` / `preload-next-count` | 0 / 1 | 0..64 | clamp |
+| `preload-threads` | 2 | 0..16 | clamp |
 | `stream-animations` | true | bool | reject |
 | `shell-thumbnail-cache` | true | bool | reject |
 | `loader-thread-worker-timeout-ms` | 30000 | 1..3600000 | clamp |

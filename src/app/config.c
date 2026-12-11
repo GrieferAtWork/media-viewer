@@ -339,6 +339,8 @@ static bool set_from_formatted(const char* key, char* text)
 
 bool test_config_set_bool(const char* key, bool v)    // [lock]
     { return set_from_formatted(key, heap_format("%s", v ? "true" : "false")); }
+bool test_config_set_int(const char* key, int v)      // [lock]
+    { return set_from_formatted(key, heap_format("%d", v)); }
 bool test_config_set_double(const char* key, double v) // [lock]
     { return set_from_formatted(key, heap_format("%g", v)); }
 bool test_config_set_colour(const char* key, int r, int g, int b) // [lock]

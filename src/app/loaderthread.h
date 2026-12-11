@@ -43,6 +43,7 @@ typedef struct Video Video;     /* opaque: the object video.c defines */
 #define LOADER_NUDGE_STAGE   0  /* a stage is waiting to be harvested  */
 #define LOADER_NUDGE_OVERLAY 1  /* the overlay appeared or went away   */
 #define LOADER_NUDGE_FRAME   2  /* a frame landed with nothing pacing it */
+#define LOADER_NUDGE_PRELOAD 3  /* a cached decode ended or a worker was handed back */
 
 typedef enum LoaderStatus {
     LOADER_PENDING = 0,
@@ -104,6 +105,9 @@ typedef struct LoaderThread {
                                                       10 ms mark                             */
     bool             _first_frame_ready;               /* [lock(_lock)] frame 0 is in a stage */
     bool             _thread_is_up;                    /* [lock(_lock)] the worker is running  */
+    bool             _displayed;                       /* [lock(_lock)] this item is on screen:
+                                                      every pipeline side starts true, a cached
+                                                      preload item is taken out of it           */
     bool             _stop_requested;                  /* [lock(_lock)] the loader is being
                                                       shut down                              */
     bool             _abandoned;                       /* [lock(_lock)] the decode is no
@@ -124,7 +128,7 @@ typedef struct LoaderThread {
    worker, releases everything the object holds and hands the worker back to the
    pool; it never frees the object. */
 bool loader_thread_init(LoaderThread* loader, struct Media* media,
-                        Window* owner_window, const char* path);
+                        Window* owner_window, const char* path, bool displayed);
 void loader_thread_fini(LoaderThread* loader);
 
 /* Empty the worker pool (every parked worker exits, is joined and freed). */
@@ -134,8 +138,21 @@ void loader_pool_clear(void);
 void loader_wake(LoaderThread* loader);                         // [lock]
 
 /* Post a nudge to the UI thread so it looks at the pipeline: `reason` is one of
-   the LOADER_NUDGE_* values. Nothing is drawn from the loader thread itself. */
-void loader_nudge(LoaderThread* loader, int reason);
+   the LOADER_NUDGE_* values. Nothing is drawn from the loader thread itself. A
+   reason other than LOADER_NUDGE_PRELOAD reaches the window only while this
+   loader's item is the one on screen. */
+void loader_nudge(LoaderThread* loader, int reason);            // [lock]
+
+/* Say whether this loader's item is the one the pipeline shows. A loader created
+   for a preload slot is taken out of the screen before it decodes; an item the
+   cursor lands on is put back on it. Putting one on it wakes the pump, so a video
+   that only opened its decoder starts filling its lookahead then. */
+void loader_set_displayed(LoaderThread* loader, bool displayed); // [lock]
+bool loader_displayed(LoaderThread* loader);                     // [lock]
+
+/* true while this loader's worker thread is claimed by it: a cached decode that
+   ended and has nothing to pump hands the worker back to the pool. */
+bool loader_holds_worker(LoaderThread* loader);                  // [lock]
 
 /* The item this loader decodes is no longer the one on screen: its decode stops
    at the next unit of work and publishes nothing. The worker stays up for

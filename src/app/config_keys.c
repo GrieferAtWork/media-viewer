@@ -110,8 +110,9 @@ static const ConfigKey g_keys[] = {
         {"none", "auto", "cuvid", "qsv", "amf", "cuda", "d3d11va", "dxva2"}, 8, 0, "playback", "Decoding", "Video"},
 
     {"view-order-pattern",    "Media view-order filter",   CFG_LONG_STRING, VIEW_ORDER_DEFAULT, OFF(view_order_pattern), 0, 0, false, false, {NULL}, 0, 0, "list", "View order", "Filter"},
-    {"preload-prev",          "Preload the previous item", CFG_BOOL,    "false",   OFF(preload_prev),          0,      0,     false, false, {NULL}, 0, 0, "list", "View order", "Preloading"},
-    {"preload-next",          "Preload the next item",     CFG_BOOL,    "true",    OFF(preload_next),          0,      0,     false, false, {NULL}, 0, 0, "list", "View order", "Preloading"},
+    {"preload-prev-count",    "Cached items behind the cursor", CFG_INT, "0",       OFF(preload_prev_count),    0,      64,    true,  true,  {NULL}, 0, 0, "list", "View order", "Preloading"},
+    {"preload-next-count",    "Cached items ahead of the cursor", CFG_INT, "1",     OFF(preload_next_count),    0,      64,    true,  true,  {NULL}, 0, 0, "list", "View order", "Preloading"},
+    {"preload-threads",       "Parallel preload decodes",     CFG_INT,     "2",       OFF(preload_thread_limit),  0,      16,    true,  true,  {NULL}, 0, 0, "list", "View order", "Preloading"},
     {"split-layout",          "Split-screen layout",       CFG_ENUM,    "left-right", OFF(split_layout),       0,      4,     true,  false,
         {"left-right", "right-left", "top-bottom", "bottom-top", "none"}, 5, 0, "list", "Split screen", "Layout"},
     {"split-text-pattern",    "Description-file filter",   CFG_STRING,  "*.txt;*.md", OFF(split_text_pattern),  0,      0,     false, false, {NULL}, 0, 0, "list", "Split screen", "Layout"},

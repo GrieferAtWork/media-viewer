@@ -111,8 +111,10 @@ unwinds to `main.c`'s `__try/__except`, which prints the code and stops the run.
   close/rebuild) takes no parameter and is registered as a `UNIT_TEST`.
 
 Before every test `test_reset_state()` clears the worker pool (`loader_pool_clear()`),
-resets the config to the documented defaults and pins every `default-zoom-*` key to
-`100`. `test_close_scene()` frees the captured frame, resets the config, re-applies the zoom
+resets the config to the documented defaults, pins every `default-zoom-*` key to
+`100` and pins `preload-prev-count`, `preload-next-count` and `preload-threads` to
+`0`, so no test sees a background decode it did not ask for. `test_close_scene()` frees
+the captured frame, resets the config, re-applies the zoom
 pin, sets the status placeholder and resizes the window to the configured logical size.
 
 Every test function is `static`; helpers shared between files are the exceptions:

@@ -56,11 +56,24 @@ static long long loader_now_ms(LoaderThread* loader)
 }
 
 /* The loader thread never draws: it queues a stage and nudges the UI thread,
-   which harvests it inside its own message handler. */
-void loader_nudge(LoaderThread* loader, int reason)
+   which harvests it inside its own message handler. A loader whose item is not
+   the one on screen says nothing: only a cached decode ending is reported, and
+   that carries LOADER_NUDGE_PRELOAD. Caller holds loader->_lock. */
+static void loader_nudge_locked(LoaderThread* loader, int reason)
 {
+    if (reason != LOADER_NUDGE_PRELOAD && !loader->_displayed) return;
+
     HWND hwnd = window_handle(loader->_owner_window);
     if (hwnd) gle_warnif(!PostMessageW(hwnd, WM_APP, (UINT_PTR)reason, 0));
+}
+
+void loader_nudge(LoaderThread* loader, int reason)              // [lock]
+{
+    app_assert(loader != NULL);
+
+    AcquireSRWLockExclusive(&loader->_lock);
+    loader_nudge_locked(loader, reason);
+    ReleaseSRWLockExclusive(&loader->_lock);
 }
 
 void loader_clear_stage(MediaStage* s)
@@ -111,7 +124,7 @@ static void publish_stage(LoaderThread* loader, MediaStage* s)
        can see the queued stage has therefore also had the message posted. */
     AcquireSRWLockExclusive(&loader->_lock);
     publish_stage_locked(loader, s);
-    loader_nudge(loader, LOADER_NUDGE_STAGE);
+    loader_nudge_locked(loader, LOADER_NUDGE_STAGE);
     ReleaseSRWLockExclusive(&loader->_lock);
 
     gle_warnif(!SetEvent(loader->_state_event));
@@ -214,6 +227,22 @@ static bool worker_retire(LoaderWorker* w)
     }
     ReleaseSRWLockExclusive(&g_pool_lock);
     return at >= 0;
+}
+
+/* A worker whose loader's decode ended and which has nothing left to pump offers
+   itself to the pool. false when the pool is full: the worker stays attached to
+   its loader, which joins it at fini. Caller does not hold g_pool_lock. */
+static bool worker_self_park(LoaderWorker* w)
+{
+    AcquireSRWLockExclusive(&g_pool_lock);
+    if (g_pool_count >= LOADER_WORKER_POOL) {
+        ReleaseSRWLockExclusive(&g_pool_lock);
+        return false;
+    }
+    g_pool[g_pool_count++] = w;
+    pool_note();
+    ReleaseSRWLockExclusive(&g_pool_lock);
+    return true;
 }
 
 /* A worker thread: wait to be claimed, run that loader, then park or exit. A
@@ -338,10 +367,16 @@ bool loader_decode_cancel(LoaderThread* loader)                                 
 
     if (!armed && loader_now_ms(loader) - started >= LOADER_OVERLAY_MS) {
         AcquireSRWLockExclusive(&loader->_lock);
-        loader->_overlay_armed = true;
-        loader_nudge(loader, LOADER_NUDGE_OVERLAY);
-        ReleaseSRWLockExclusive(&loader->_lock);
-        gle_warnif(!SetEvent(loader->_state_event));
+        /* Only an item on screen can arm the overlay: a cached decode shows
+           nothing, so it never has one. */
+        if (loader->_displayed && !loader->_overlay_armed) {
+            loader->_overlay_armed = true;
+            loader_nudge_locked(loader, LOADER_NUDGE_OVERLAY);
+            ReleaseSRWLockExclusive(&loader->_lock);
+            gle_warnif(!SetEvent(loader->_state_event));
+        } else {
+            ReleaseSRWLockExclusive(&loader->_lock);
+        }
     }
 
     return false;
@@ -405,7 +440,7 @@ static void publish_cached_preview(LoaderThread* loader, LoaderWorker* worker,
     AcquireSRWLockExclusive(&loader->_lock);
     publish_stage_locked(loader, &s);
     loader->_preview_published = true;
-    loader_nudge(loader, LOADER_NUDGE_STAGE);
+    loader_nudge_locked(loader, LOADER_NUDGE_STAGE);
     ReleaseSRWLockExclusive(&loader->_lock);
     gle_warnif(!SetEvent(loader->_state_event));
 }
@@ -636,7 +671,9 @@ static void video_loader_body(LoaderThread* loader, MediaProbe* probe,
     ReleaseSRWLockExclusive(&loader->_lock);
 
     bool opened = video != NULL && !decode_cancel(cookie) && video_open(video);
-    if (opened) video_work(video);   /* the lookahead is filled before the stage lands */
+    /* The lookahead is filled only for a video on screen: a cached one opens its
+       decoder and stops there until the cursor lands on it. */
+    if (opened && loader_displayed(loader)) video_work(video);
 
     MediaStage stage;
     memset(&stage, 0, sizeof(stage));
@@ -670,7 +707,7 @@ static void video_loader_body(LoaderThread* loader, MediaProbe* probe,
     } else {
         loader->_status = opened ? LOADER_LOADED : LOADER_FAILED;
         publish_stage_locked(loader, &stage);
-        loader_nudge(loader, opened ? LOADER_NUDGE_STAGE : LOADER_NUDGE_OVERLAY);
+        loader_nudge_locked(loader, opened ? LOADER_NUDGE_STAGE : LOADER_NUDGE_OVERLAY);
     }
     ReleaseSRWLockExclusive(&loader->_lock);
     gle_warnif(!SetEvent(loader->_state_event));
@@ -678,7 +715,55 @@ static void video_loader_body(LoaderThread* loader, MediaProbe* probe,
     while (!loader->_stop_requested) {
         gle_warnif(WaitForSingleObject(loader->_queue_event, INFINITE) == WAIT_FAILED);   /* a command, or a frame tick */
         if (loader->_stop_requested) break;
-        if (opened) video_work(video);
+        if (opened && loader_displayed(loader)) video_work(video);
+    }
+}
+
+/* ------------------------------------------------------------ the pump */
+
+/* Does this loader still have a pump to run? The decoder of a video lives in its
+   loader thread, and the frames of an animation are read there while the item is
+   on screen. An item kept only in the preload cache has neither. Caller does not
+   hold loader->_lock. */
+static bool pump_needed(LoaderThread* loader)
+{
+    AcquireSRWLockExclusive(&loader->_lock);
+    bool needed = loader->_video != NULL || loader->_displayed;
+    ReleaseSRWLockExclusive(&loader->_lock);
+    return needed;
+}
+
+static void loader_pump_loop(LoaderThread* loader)
+{
+    while (!loader->_stop_requested && pump_needed(loader)) {
+        gle_warnif(WaitForSingleObject(loader->_queue_event, INFINITE) == WAIT_FAILED);
+        if (loader->_stop_requested) break;
+        if (!pump_needed(loader)) break;
+
+        Anim* anim = media_anim_ref(loader->_media);
+        if (anim) {
+            anim_pump(anim);
+            anim_release(anim);
+        }
+    }
+}
+
+/* A cached item has no pump to run: its worker goes back to the pool before the
+   decode is declared finished, so the pool sees the worker released at the same
+   moment the loader does. The worker that cannot park stays attached; the loader
+   joins it at fini. */
+static void release_worker_if_cached(LoaderThread* loader)
+{
+    AcquireSRWLockExclusive(&loader->_lock);
+    bool cached = !loader->_displayed && loader->_video == NULL && !loader->_stop_requested;
+    LoaderWorker* w = cached ? loader->_worker : NULL;
+    ReleaseSRWLockExclusive(&loader->_lock);
+
+    if (w && worker_self_park(w)) {
+        AcquireSRWLockExclusive(&loader->_lock);
+        loader->_worker       = NULL;
+        loader->_thread_is_up = false;
+        ReleaseSRWLockExclusive(&loader->_lock);
     }
 }
 
@@ -688,59 +773,63 @@ static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker)
     cookie.loader  = loader;
     cookie.worker  = worker;
 
+    /* A claimed worker decodes the file once. A loader whose decode ended and
+       whose item came back on screen is claimed again, for the pump alone. */
     AcquireSRWLockExclusive(&loader->_lock);
-    loader->_status     = LOADER_RUNNING;
-    loader->_started_ms = loader_now_ms(loader);
-    ReleaseSRWLockExclusive(&loader->_lock);
-    gle_warnif(!SetEvent(loader->_state_event));
-
-    /* The sniff decides who serves the file: a video is decoded here, everything
-       else by a format handler. */
-    MediaProbe probe;
-    memset(&probe, 0, sizeof(probe));
-    if (mediatype_probe_file(loader->_path, &probe)) {
-        if (probe.kind == KIND_VIDEO) {
-            video_loader_body(loader, &probe, worker, &cookie);
-            gle_warnif(!SetEvent(loader->_finished_event));
-            return;
-        }
-    }
-
-    MediaStage stage;
-    int st = decode_media(loader->_path, &probe, &stage, decode_cancel, &cookie, true);
-
-    AcquireSRWLockExclusive(&loader->_lock);
-    if (st < 0) {
-        loader_clear_stage(&stage);
-        loader->_status = LOADER_FAILED;
-    } else if (loader->_stop_requested) {
-        /* The UI thread abandoned this decode before it finished: the work is
-        undone and nothing is handed over. */
-        loader_clear_stage(&stage);
-    } else {
-        loader->_status = (st == 1) ? LOADER_LOADED : LOADER_FAILED;
-        publish_stage_locked(loader, &stage);
-        /* Posted before the status can be seen: whoever waits for the loader to
-           come to rest also gets the message that carries the stage. */
-        loader_nudge(loader, (st == 1) ? LOADER_NUDGE_STAGE : LOADER_NUDGE_OVERLAY);
-    }
-    loader->_overlay_armed = false;
+    bool fresh = loader->_status == LOADER_PENDING;
     ReleaseSRWLockExclusive(&loader->_lock);
 
-    gle_warnif(!SetEvent(loader->_state_event));
+    if (fresh) {
+        AcquireSRWLockExclusive(&loader->_lock);
+        loader->_status     = LOADER_RUNNING;
+        loader->_started_ms = loader_now_ms(loader);
+        ReleaseSRWLockExclusive(&loader->_lock);
+        gle_warnif(!SetEvent(loader->_state_event));
 
-    /* The decode is over; the thread stays alive for as long as the LoaderThread
-       does, pumping the frames of an animation on playback. */
-    while (!loader->_stop_requested) {
-        gle_warnif(WaitForSingleObject(loader->_queue_event, INFINITE) == WAIT_FAILED);
-        if (loader->_stop_requested) break;
-
-        Anim* anim = media_anim_ref(loader->_media);
-        if (anim) {
-            anim_pump(anim);
-            anim_release(anim);
+        /* The sniff decides who serves the file: a video is decoded here, everything
+           else by a format handler. */
+        MediaProbe probe;
+        memset(&probe, 0, sizeof(probe));
+        if (mediatype_probe_file(loader->_path, &probe)) {
+            if (probe.kind == KIND_VIDEO) {
+                video_loader_body(loader, &probe, worker, &cookie);
+                gle_warnif(!SetEvent(loader->_finished_event));
+                return;
+            }
         }
+
+        MediaStage stage;
+        int st = decode_media(loader->_path, &probe, &stage, decode_cancel, &cookie, true);
+
+        /* Hand the worker back before the decode is declared finished: whoever
+           sees the loader at rest sees the worker free too. */
+        release_worker_if_cached(loader);
+
+        AcquireSRWLockExclusive(&loader->_lock);
+        if (st < 0) {
+            loader_clear_stage(&stage);
+            loader->_status = LOADER_FAILED;
+        } else if (loader->_stop_requested) {
+            /* The UI thread abandoned this decode before it finished: the work is
+            undone and nothing is handed over. */
+            loader_clear_stage(&stage);
+        } else {
+            loader->_status = (st == 1) ? LOADER_LOADED : LOADER_FAILED;
+            publish_stage_locked(loader, &stage);
+            /* Posted before the status can be seen: whoever waits for the loader to
+               come to rest also gets the message that carries the stage. */
+            loader_nudge_locked(loader, (st == 1) ? LOADER_NUDGE_STAGE : LOADER_NUDGE_OVERLAY);
+        }
+        loader->_overlay_armed = false;
+        ReleaseSRWLockExclusive(&loader->_lock);
+
+        gle_warnif(!SetEvent(loader->_state_event));
     }
+
+    loader_pump_loop(loader);
+
+    /* A decode that ended in the cache tells the UI thread to start the next slot. */
+    if (!loader->_stop_requested) loader_nudge(loader, LOADER_NUDGE_PRELOAD);
 
     gle_warnif(!SetEvent(loader->_finished_event));
 }
@@ -748,7 +837,7 @@ static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker)
 /* ----------------------------------------------------------- entry points */
 
 bool loader_thread_init(LoaderThread* loader, struct Media* media,
-                        Window* owner_window, const char* path)
+                        Window* owner_window, const char* path, bool displayed)
 {
     app_assert(loader != NULL);
     app_assert(media != NULL);
@@ -785,6 +874,7 @@ bool loader_thread_init(LoaderThread* loader, struct Media* media,
 
     AcquireSRWLockExclusive(&loader->_lock);
     loader->_thread_is_up = true;
+    loader->_displayed    = displayed;
     ReleaseSRWLockExclusive(&loader->_lock);
     return true;
 }
@@ -832,6 +922,54 @@ void loader_wake(LoaderThread* loader)                                         /
     bool up = loader->_thread_is_up;
     ReleaseSRWLockExclusive(&loader->_lock);
     if (up && loader->_queue_event) gle_warnif(!SetEvent(loader->_queue_event));
+}
+
+void loader_set_displayed(LoaderThread* loader, bool displayed)                // [lock]
+{
+    app_assert(loader != NULL);
+
+    AcquireSRWLockExclusive(&loader->_lock);
+    if (loader->_displayed == displayed) {
+        ReleaseSRWLockExclusive(&loader->_lock);
+        return;
+    }
+    loader->_displayed = displayed;
+
+    /* A cached item that comes back on screen needs a worker again: the one that
+       ended its decode went back to the pool. */
+    LoaderWorker* w = NULL;
+    if (displayed && !loader->_thread_is_up && !loader->_stop_requested) {
+        w = worker_take(loader);
+        if (w) {
+            loader->_worker       = w;
+            loader->_thread_is_up = true;
+            gle_warnif(!ResetEvent(loader->_finished_event));
+        }
+    }
+    bool wake = loader->_thread_is_up;
+    ReleaseSRWLockExclusive(&loader->_lock);
+
+    /* The wake re-runs the pump decision: a cached item has no pump to run and
+       hands its worker back. */
+    if (wake && loader->_queue_event) gle_warnif(!SetEvent(loader->_queue_event));
+}
+
+bool loader_displayed(LoaderThread* loader)                                    // [lock]
+{
+    app_assert(loader != NULL);
+    AcquireSRWLockExclusive(&loader->_lock);
+    bool v = loader->_displayed;
+    ReleaseSRWLockExclusive(&loader->_lock);
+    return v;
+}
+
+bool loader_holds_worker(LoaderThread* loader)                                 // [lock]
+{
+    app_assert(loader != NULL);
+    AcquireSRWLockExclusive(&loader->_lock);
+    bool up = loader->_thread_is_up;
+    ReleaseSRWLockExclusive(&loader->_lock);
+    return up;
 }
 
 void loader_abandon(LoaderThread* loader)                                     // [lock]

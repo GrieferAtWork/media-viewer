@@ -134,8 +134,9 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"loop-animations",       "true"},
     {"pan-beyond-edges",      "true"},
     {"pan-invert",            "false"},
-    {"preload-prev",          "false"},
-    {"preload-next",          "true"},
+    {"preload-prev-count",    "0"},
+    {"preload-next-count",    "1"},
+    {"preload-threads",       "2"},
     {"stream-animations",     "true"},
     {"shell-thumbnail-cache", "true"},
     {"loader-thread-worker-timeout-ms", "30000"},
@@ -432,7 +433,7 @@ static void t1_6_round_trip(void)
     config_set("font", "Cascadia Mono");
     config_set("ui-font", "Arial");
     config_set("bind-pan-up", "w, up, mouse_forward_on_media");
-    test_config_set_bool("preload-prev", true);
+    test_config_set_int("preload-prev-count", 3);
     config_set("view-order-pattern", "*.jpg;*.png;holiday*.txt");   /* ';' inside a value */
     config_set_int("window-x", 25);
     config_set_int("window-y", 30);

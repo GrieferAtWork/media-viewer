@@ -33,11 +33,13 @@ typedef struct Media Media;
 typedef struct PaneRect { int x, y, w, h; } PaneRect;
 
 /* The media item for the file `path` in the window `window`: its decode thread
-   comes up with it and starts decoding that file at once. NULL when the thread
-   could not be created; the reason lands in the calling thread's last-error slot.
+   comes up with it and starts decoding that file at once. `displayed` says
+   whether the item is on screen: an item kept only in the preload cache decodes
+   but paints nothing, opens no pane and runs no pump. NULL when the thread could
+   not be created; the reason lands in the calling thread's last-error slot.
    media_destroy stops the thread and releases what the item holds, never the
    object's storage. */
-Media* media_create(Window* owner_window, const char* path);
+Media* media_create(Window* owner_window, const char* path, bool displayed);
 void   media_destroy(Media* media);
 
 /* Hand the view of `replaced` - its zoom, its pan, its zoom rule - to `media`,
@@ -48,6 +50,11 @@ void media_inherit_view(Media* media, const Media* replaced);
    stopped: the offset of a video or animation, the caret line and top line of a
    text document. */
 void media_remember_position(Media* media);   // [lock]
+
+/* Say whether this item is the one the pipeline shows: a preload-cache item is
+   taken off the screen before it decodes, and the cursor landing on it puts it
+   back. Nothing a non-displayed item produces reaches the window. */
+void media_set_displayed(Media* media, bool displayed);   // [lock]
 
 /* Apply a stage the loader thread published. True when one was applied. The
     frames of a playing item are taken by media_harvest_frame, never here. */
@@ -166,6 +173,10 @@ void test_media_clear(Media* media);          // [lock]
 const Image*  test_media_image(Media* media);
 
 MediaFormat   test_media_format(Media* media);
+
+/* UTF-8 bytes of this item's text document: the pane's own when it holds one,
+   the document an item decoded in the preload cache is holding for it. */
+size_t        test_media_text_length(Media* media);
 
 int           test_media_frame_count(Media* media);
 int           test_media_loops(Media* media);

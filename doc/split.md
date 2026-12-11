@@ -20,6 +20,16 @@ separator and the pane rectangles; `input.c` moves the separator.
 ## State
 
 ```c
+typedef struct CachedItem {             /* one preload slot */
+    char*  _path;    /* [0..1] [owned] the view-order entry, NULL in an empty slot */
+    Media* _media;   /* [0..1] [owned] the object decoding it; NULL in an empty slot */
+} CachedItem;
+
+typedef struct PreloadCache {
+    CachedItem* _slots;  /* [1..1] [owned] [0.._count] nearest neighbour first */
+    int         _count;  /* slots the cache has: never more than the config count */
+} PreloadCache;
+
 typedef struct MediaSplit {            /* members are private to split.c (_) */
     Window*    _owner_window; /* [1..1] [const] the window the panes are painted into */
     ViewOrder* _order;        /* [1..1] [const] the order the unit is read from        */
@@ -31,6 +41,8 @@ typedef struct MediaSplit {            /* members are private to split.c (_) */
                             the first split_show                                    */
     char*      _a_path;    /* [0..1] [owned] the file _a decodes                    */
     char*      _b_path;    /* [0..1] [owned] the file _b decodes                    */
+    PreloadCache _cache_prev; /* the entries behind the cursor, decoded in advance  */
+    PreloadCache _cache_next; /* the entries ahead of it                            */
 } MediaSplit;
 ```
 
@@ -111,6 +123,32 @@ before the object that takes its place is created. The second
 is `adopt_panes()` plus `painted_side()` at the top of `split_composite()`; an
 empty media area is `split_composite()` returning false, and `render.c` then paints
 the display background and the status text there (`doc/rendering.md`).
+
+## Preloading
+
+The entries around the cursor are decoded ahead of time, so a step left or right
+lands on a media object that already exists. `_cache_next` slot `i` holds the entry
+`i + 1` steps ahead of the cursor, `_cache_prev` slot `i` the entry `i + 1` steps
+behind it. Slot 0 of the prev cache holds the media the cursor left as long as that
+file is still in the order; that object is what paints the media pane while side A
+decodes (`backdrop_a()`), so a prev cache of any size keeps the backdrop alive.
+
+| | |
+|---|---|
+| which entry a slot wants | `vo_entry_at(order, dir, i)` (`doc/vieworder.md`): unresolved entries are stepped over, wrapping past an end happens only once the order is closed and `loop-vieworder` is on |
+| a file already owned by the unit | never put in a slot: `held_by_pipeline()` covers both sides and both backdrops |
+| an entry that left the window | its slot is emptied |
+| starting a decode | only when `preload-threads` is above 0 and fewer than that many cached loaders hold a worker, nearest slot first; a slot stays empty until a worker frees |
+| a worker claim | a still image hands its worker back when the decode ends; a cached video keeps one for as long as it is cached (its loader is its decoder and its pump); a cached animation keeps one while its frames are still being read |
+| what a cached item does | nothing on screen: it is created with `displayed` false, so it composites never, arms no overlay, posts no `WM_APP` and its harvested stages are not a change (`cache_poll()` in `split_poll()`). A text item keeps its document in `Media._text` until its pane is first placed (`doc/media.md`) |
+| navigation onto a cached entry | `cache_take()` removes the object from its slot, `media_set_displayed(m, true)` re-claims a worker for it, and it inherits the zoom, pan and rule of the side it replaces |
+| the counts changing | `cache_reserve()` sizes both caches to `preload-prev-count` / `preload-next-count`; slots past the count are destroyed, a count of 0 allocates nothing |
+
+`split_preload_sync(split)` (the UI thread only) is called when navigation changes,
+when either count changes, and when a cached loader parked its worker
+(`LOADER_NUDGE_PRELOAD`, `doc/rendering.md`). When a watched file changes or is
+deleted, `react_to_change()` calls `split_cache_drop(split, path)` and syncs
+immediately after.
 
 ## The panes
 
@@ -198,5 +236,10 @@ points; the path the step landed on, or NULL, is what `render_step` returns.
 |---|---|
 | `test_split_side_b_error(render_split())` | side B's error text, empty when there is none |
 | `test_split_has_no_backdrop(render_split())` | every pane is painted by the unit's own side |
-| `test_split_wait_idle(render_split(), ms)` | every decode the pipeline holds is at rest |
+| `test_split_wait_idle(render_split())` | every decode the pipeline holds is at rest |
 | `test_split_wait_loaded(render_split())` | all decodes waited for and their stages applied |
+| `test_split_cached_side(render_split(), delta)` | the cached media object `delta` steps from the cursor (`delta < 0` behind), NULL when that slot is empty |
+| `test_split_cached_path(render_split(), delta)` | the entry that slot wants, NULL when it wants nothing |
+| `test_split_cached_count(render_split(), &prev, &next)` | how many slots of each cache hold an object; the return value is their total |
+| `test_split_cached_running(render_split())` | how many cached decodes still hold a loader worker |
+| `test_split_wait_cached(render_split(), ms)` | every cached decode has come to rest |

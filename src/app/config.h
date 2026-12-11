@@ -157,8 +157,9 @@ typedef struct Config {
                                              the first hardware way that works   */
     bool pan_beyond_edges;            /* the media may be dragged out of the area   */
     bool pan_invert;                  /* pan commands move the media the other way  */
-    bool preload_prev;
-    bool preload_next;
+    int preload_prev_count;           /* view-order entries decoded behind the cursor */
+    int preload_next_count;           /* view-order entries decoded ahead of it       */
+    int preload_thread_limit;         /* cached decodes running at the same time      */
     bool stream_animations;
     bool shell_thumbnail_cache;       /* a loader thread asks the shell's thumbnail
                                          cache for a stored picture of the file it
@@ -327,6 +328,7 @@ void config_shutdown(void);
 bool test_config_dirty(void); // [lock]
 
 bool test_config_set_bool(const char* key, bool value);            // [lock]
+bool test_config_set_int(const char* key, int value);             // [lock]
 bool test_config_set_double(const char* key, double value);        // [lock]
 bool test_config_set_colour(const char* key, int r, int g, int b); // [lock]
 

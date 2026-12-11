@@ -423,15 +423,12 @@ static bool loop_enabled(void)
     return loop;
 }
 
-/* The index `delta` steps away that still exists, or -1: entries whose file is
-   gone are stepped over. Past an end, wrapping happens only once the order is
-   closed. */
-static int neighbour_locked(ViewOrder* order, int delta)
+static int neighbour_from(ViewOrder* order, int from, int delta)
 {
-    if (order->_path_count <= 1 || order->_current_index < 0) return -1;
+    if (order->_path_count <= 1 || from < 0) return -1;
 
     bool loop = loop_enabled();
-    int i = order->_current_index;
+    int i = from;
 
     for (int step = 0; step < order->_path_count; ++step) {
         int t = i + delta;
@@ -445,6 +442,14 @@ static int neighbour_locked(ViewOrder* order, int delta)
         i = t;
     }
     return -1;
+}
+
+/* The index `delta` steps away that still exists, or -1: entries whose file is
+   gone are stepped over. Past an end, wrapping happens only once the order is
+   closed. */
+static int neighbour_locked(ViewOrder* order, int delta)
+{
+    return neighbour_from(order, order->_current_index, delta);
 }
 
 bool vo_has_prev(ViewOrder* order)   // [lock]
@@ -480,6 +485,25 @@ const char* vo_move(ViewOrder* order, int delta)   // [lock]
 
     if (target >= 0) order->_current_index = target;
     const char* path = (target >= 0) ? order->_path_entries[target].path : NULL;
+    ReleaseSRWLockExclusive(&order->_lock);
+    return path;
+}
+
+/* The entry `offset` navigable entries `dir` steps from the cursor: +1 is the
+   next file, -1 the one before it, 2 the one after that. Entries whose file is
+   gone are stepped over, and past an end the order wraps only once it is closed.
+   NULL when there is no such entry. The pointer belongs to the order. */
+const char* vo_entry_at(ViewOrder* order, int dir, int offset)   // [lock]
+{
+    app_assert(order != NULL);
+    app_assert(offset >= 0);
+
+    AcquireSRWLockExclusive(&order->_lock);
+
+    int at = order->_current_index;
+    for (int i = 0; i <= offset && at >= 0; ++i) at = neighbour_from(order, at, dir);
+
+    const char* path = (at >= 0) ? order->_path_entries[at].path : NULL;
     ReleaseSRWLockExclusive(&order->_lock);
     return path;
 }
