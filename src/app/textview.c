@@ -261,6 +261,17 @@ void textview_layout(TextView* tv, int x, int y, int w, int h)
     gle_warnif(!MoveWindow(tv->_hwnd, x, y, w, h, TRUE));
 }
 
+/* Take the pane off the screen without giving up its document. */
+void textview_unplace(TextView* tv)
+{
+    app_assert(tv != NULL);
+    if (!tv->_hwnd || !IsWindow(tv->_hwnd)) return;
+    if (GetFocus() == tv->_hwnd) gle_warnif(!SetFocus(window_handle(tv->_owner_window)));
+
+    gle_warnif(!ShowWindow(tv->_hwnd, SW_HIDE));
+    tv->_visible = false;
+}
+
 void textview_hide(TextView* tv)
 {
     app_assert(tv != NULL);

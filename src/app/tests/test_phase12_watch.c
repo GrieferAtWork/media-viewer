@@ -136,12 +136,12 @@ static void t12_2_one_watch_per_window(Window* win)
 
 /* -------------------------------------------------------------- T12.3 */
 
-/* Navigating to a file in another directory arms a watch for that directory: the
-   old one keeps watching the file it still holds, the new one reloads on a write. */
-static void t12_3_navigation_rearms(Window* win)
+/* A split unit reads both of its files at once, so both directories it spans hold
+   a live watch. Rewriting either side reloads the unit. */
+static void t12_3_split_unit_watches_both_directories(Window* win)
 {
-    const char* first_name  = "watch_nav_a.png";
-    const char* second_name = "watchsub/watch_nav_b.png";
+    const char* media_name = "watch_nav_a.png";
+    const char* text_name  = "watchsub\\watch_nav_a.txt";
 
     char* sub = heap_join_path(selftest_media_dir(), "watchsub");
     wchar_t* sub_w = wide_from_utf8(sub);
@@ -149,35 +149,56 @@ static void t12_3_navigation_rearms(Window* win)
            "the fixture subdirectory could not be created");
     free(sub_w);
 
-    expect(fixture_write_png(first_name, 12, 12, 3),  "the first fixture could not be written");
-    expect(fixture_write_png(second_name, 12, 12, 4), "the second fixture could not be written");
+    expect(fixture_write_png(media_name, 12, 12, 3), "the media fixture could not be written");
+    expect(fixture_write_txt(text_name, "the description of the picture"),
+           "the description fixture could not be written");
 
-    char* first  = fixture_path(first_name);
-    char* second = fixture_path(second_name);
+    char* media = fixture_path(media_name);
+    char* text  = fixture_path(text_name);
+    const char* order[2] = { media, text };
+    vo_seed(window_view_order(win), order, 2, media);
+    render_show(window_render(win), media);
+    expect(test_render_wait_idle(window_render(win), 2000), "the unit never came up");
+    ui_invalidate(window_render(win));
 
-    const char* order[2] = { first, second };
-    show_two(win, order);
+    expect(split_side_a(render_split(window_render(win))) != NULL, "the unit has no media side");
+    expect(split_side_b(render_split(window_render(win))) != NULL, "the unit has no description side");
 
     ChangeWatchManager* mgr = window_change_manager(win);
-    ChangeWatch* here = test_watch_of_directory(mgr, selftest_media_dir());
-    expect(here != NULL, "the watch of the first directory is missing");
-
-    test_press(win, CMD_NEXT, 1);
-    test_render_wait_idle(window_render(win), 2000);
-
-    expect(strcmp(split_item_path(render_split(window_render(win))), second) == 0,
-           "the cursor did not move to the next entry");
-    expect(test_watch_count(mgr) == 2, "%d watches are live after navigating into another "
-                                      "directory, expected 2", test_watch_count(mgr));
+    expect(test_watch_count(mgr) == 2, "%d watches are live for a two-directory unit, expected 2",
+           test_watch_count(mgr));
+    expect(test_watch_of_directory(mgr, selftest_media_dir()) != NULL,
+           "no watch reads the media directory");
     expect(test_watch_of_directory(mgr, sub) != NULL, "no watch reads \"%s\"", sub);
-    expect(test_watch_of_directory(mgr, selftest_media_dir()) == here,
-           "the watch of the directory left behind was replaced");
 
-    expect(fixture_write_png(second_name, 12, 12, 5), "the fixture could not be rewritten");
-    expect(watch_manager_wait_reload(mgr, second, 2000), "the new watch never saw the change");
+    int reloads = test_input_command_exec_count(win, CMD_RELOAD);
+    expect(fixture_write_png(media_name, 12, 12, 5), "the media fixture could not be rewritten");
+    expect(watch_manager_wait_reload(mgr, media, 2000), "the watch never saw the media rewrite");
+    test_input_pump(win);
+    test_render_wait_idle(window_render(win), 2000);
+    ui_invalidate(window_render(win));
 
-    free(first);
-    free(second);
+    Frame* f = test_frame_capture(win, window_render(win));
+    int er, eg, eb, ea;
+    fixture_expected_pixel(5, 3, 4, &er, &eg, &eb, &ea);
+    MediaRect shown = test_display_rect(win);
+    expect_region_is(f, shown.x0 + 3, shown.y0 + 4, shown.x0 + 3, shown.y0 + 4,
+                     er, eg, eb, 255, "the media side still holds the old pixels");
+    test_frame_free(f);
+
+    expect(test_input_command_exec_count(win, CMD_RELOAD) > reloads,
+           "the media rewrite ran no Reload command");
+
+    reloads = test_input_command_exec_count(win, CMD_RELOAD);
+    expect(fixture_write_txt(text_name, "the description, rewritten"),
+           "the description fixture could not be rewritten");
+    expect(watch_manager_wait_reload(mgr, text, 2000), "the watch never saw the description rewrite");
+    test_input_pump(win);
+    expect(test_input_command_exec_count(win, CMD_RELOAD) > reloads,
+           "the description rewrite ran no Reload command");
+
+    free(media);
+    free(text);
     free(sub);
     test_close_scene(win, test_open_scene(win, 400, 300));
 }
@@ -473,7 +494,7 @@ static void t12_9_watch_ends_with_its_last_registration(Window* win)
 const Test phase12_watch_tests[] = {
     INTEGRATION_TEST("T12.1", "a rewritten file reloads the unit on screen",      t12_1_written_file_reloads),
     INTEGRATION_TEST("T12.2", "one live watch, on the media file and its directory", t12_2_one_watch_per_window),
-    INTEGRATION_TEST("T12.3", "navigation re-arms the watch on the new file",     t12_3_navigation_rearms),
+    INTEGRATION_TEST("T12.3", "a split unit spanning two directories watches both", t12_3_split_unit_watches_both_directories),
     INTEGRATION_TEST("T12.4", "watch-changes off arms nothing and reloads nothing", t12_4_monitoring_off),
     INTEGRATION_TEST("T12.5", "a deleted file steps the cursor to the next one",  t12_5_delete_moves_to_next),
     INTEGRATION_TEST("T12.6", "an automatic reload keeps zoom and pan",           t12_6_reload_keeps_zoom_and_pan),

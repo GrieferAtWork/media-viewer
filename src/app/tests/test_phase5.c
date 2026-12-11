@@ -546,10 +546,10 @@ static void t5_7_main_thread_never_blocks(Window* win)
     expect(test_loader_thread_id(loader) != GetCurrentThreadId(),
            "the decode runs on the UI thread (%lu)", (unsigned long)test_loader_thread_id(loader));
 
-    /* The call returned before the worker thread could have decoded anything: no
-       composite happened, and the decode is not terminal. */
-    expect(test_render_composite_count(window_render(win)) == c0, "bringing up a pipeline composited %d scenes",
-           test_render_composite_count(window_render(win)) - c0);
+    /* The call returned before the worker thread could have decoded anything: the
+       unit was painted once, and the decode is not terminal. */
+    int composited = test_render_composite_count(window_render(win)) - c0;
+    expect(composited == 1, "bringing up a pipeline composited %d scenes", composited);
     expect(loader_status(loader) != LOADER_LOADED, "render_show returned a finished decode");
 
     expect(test_loader_wait_running(loader, 2000), "the loader thread never picked up the decode");
@@ -717,7 +717,9 @@ static void t5_10_no_stage_from_abandoned_pipeline(Window* win)
     Media* item = render_media(window_render(win));
     expect(item != NULL, "navigating produced no item for seed8.png: %s", util_last_error());
     expect(test_media_wait_loaded(item, 2000), "seed8.png never finished loading");
-    expect(test_loader_pending_stages(media_loader(item)) == 1, "the loaded item queued %d stages",
+    /* The navigation's own composite may already have taken the item's single
+       stage: nothing from the abandoned decode can be in the queue. */
+    expect(test_loader_pending_stages(media_loader(item)) <= 1, "the loaded item queued %d stages",
            test_loader_pending_stages(media_loader(item)));
 
     ui_invalidate(window_render(win));

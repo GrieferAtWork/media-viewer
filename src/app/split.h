@@ -62,8 +62,8 @@ void split_fini(MediaSplit* split);
 void split_clear(MediaSplit* split);
 
 /* Put the view-order entry `item` on the pipeline. An entry that is already part of
-   the unit on screen changes nothing. */
-void split_show(MediaSplit* split, const char* item);
+   the unit on screen changes nothing: true when the unit on screen changed. */
+bool split_show(MediaSplit* split, const char* item);
 
 /* Read the unit on screen from the start: both of its sides get a media object of
    their own again, decoding the files they name from the first byte. */

@@ -82,6 +82,8 @@ struct Media {
     Transform           _view;            /* the zoom/pan of the pane                      */
     bool                _inherited;       /* _view was taken over from the object this one
                                            replaces; cleared by the first stage            */
+    bool                _text_pending;    /* the saved reading place is put back as soon
+                                           as the pane has its on-screen size              */
     MediaOverlay        _overlay;         /* [owned] loading text, error view, its button  */
     MediaRefine         _refine;          /* [owned] the cell cache and the exact averages
                                            the last composite left outstanding             */
@@ -335,7 +337,7 @@ bool media_item_present(Media* m)
     if (error_get(m->_error)[0]) return true;
     if (media_has_pixels(m))     return true;
     if (m->_vec_ctx)             return true;
-    return m->_kind == KIND_TEXT && m->_path != NULL;
+    return m->_kind == KIND_TEXT && textview_has_document(&m->_textview);
 }
 
 /* A handler walks frames only if it can; the frame count of a file the loader
@@ -480,7 +482,7 @@ static void media_apply_stage(Media* m, MediaStage* s)
                 m->_error = heap_format("could not display \"%s\": %s",
                                         path_basename(m->_path), util_last_error());
             }
-            restore_text_position(m);
+            m->_text_pending = true;
             free(s->text.data);
             s->text.data = NULL;
             s->text.len  = 0;
@@ -517,12 +519,47 @@ static void media_apply_stage(Media* m, MediaStage* s)
     ReleaseSRWLockExclusive(&m->_anim_lock);
 }
 
+/* A text item decoded in the preload cache keeps its document here instead of a
+   pane; the pane is made when the item is put on screen. */
+static void open_deferred_document(Media* m)
+{
+    app_assert(m != NULL);
+    if (m->_kind != KIND_TEXT || !m->_text.data) return;
+
+    TextView* tv = &m->_textview;
+    if (!textview_init(tv, m->_owner_window) || !textview_set_text(tv, &m->_text)) {
+        m->_error = heap_format("could not display \"%s\": %s",
+                                path_basename(m->_path), util_last_error());
+    }
+    free(m->_text.data);
+    m->_text.data = NULL;
+    m->_text.len  = 0;
+    m->_text_pending = true;
+}
+
 /* Say whether this item is the one on screen. A preload-cache item is taken off
-   the screen before it decodes; the cursor landing on it puts it back. */
+   the screen before it decodes; the cursor landing on it puts it back: the
+   document it held in place of a pane gets one, and the records of the scene it
+   last painted are dropped - the composite buffer holds another unit's pixels. */
 void media_set_displayed(Media* m, bool displayed)
 {
     app_assert(m != NULL);
     loader_set_displayed(&m->_loader, displayed);
+    if (!displayed) {
+        /* The pane belongs to the screen the item left; its document stays in the
+           object until the cursor comes back. */
+        if (m->_kind == KIND_TEXT) textview_unplace(&m->_textview);
+        return;
+    }
+
+    open_deferred_document(m);
+
+    /* An item taken out of a slot comes back with the view it built while it sat
+       there: the cursor landing on it starts it at the configured default zoom. */
+    transform_reset(&m->_view, config_default_zoom(m->_kind, media_frames_advance(m)));
+
+    media_scene_reset(m);
+    media_background_reset(m);
 }
 
 /* Apply a stage the loader thread published. */
@@ -773,7 +810,9 @@ static bool composite_vector(Media* m, HDC dc, unsigned char* dst, int world_w, 
     return true;
 }
 
-/* The Scintilla pane of a text item: hidden when it holds no document. */
+/* The Scintilla pane of a text item: hidden when it holds no document. The saved
+   reading place is put back only once the pane has its on-screen size: a pane that
+   is not laid out yet clamps the top line to its own height. */
 void media_place_pane(Media* m, const PaneRect* pane)
 {
     app_assert(m != NULL);
@@ -781,6 +820,7 @@ void media_place_pane(Media* m, const PaneRect* pane)
     TextView* tv = &m->_textview;
     if (!textview_has_document(tv)) { textview_hide(tv); return; }
     textview_layout(tv, pane->x, pane->y, pane->w, pane->h);
+    if (m->_text_pending) { m->_text_pending = false; restore_text_position(m); }
 }
 
 /* The "Loading..." text of a decode not yet on screen, centred in the pane it will
@@ -877,17 +917,7 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
 
     /* A text item decoded while it sat in the preload cache gets its Scintilla
        pane the first time it is painted. */
-    if (m->_kind == KIND_TEXT && m->_text.data) {
-        TextView* tv = &m->_textview;
-        if (!textview_init(tv, m->_owner_window) || !textview_set_text(tv, &m->_text)) {
-            m->_error = heap_format("could not display \"%s\": %s",
-                                    path_basename(m->_path), util_last_error());
-        }
-        free(m->_text.data);
-        m->_text.data = NULL;
-        m->_text.len  = 0;
-        restore_text_position(m);
-    }
+    open_deferred_document(m);
 
     /* The refinement belongs to the view being composited. A client with no media area
        paints nothing and must not leave the previous view's rows queued: they index

@@ -53,7 +53,8 @@ static bool same_string(const char* a, const char* b)
 }
 
 /* The partner of entry `index`: the resolved entry `delta` away whose name differs
-   only in the extension. -1 when there is none. */
+   only in the extension. The pair is decided by the names, not the directories: the
+   view order can mix files from several places. -1 when there is none. */
 static int partner_index(ViewOrder* order, int index, int delta)
 {
     int j = index + delta;
@@ -63,7 +64,7 @@ static int partner_index(ViewOrder* order, int index, int delta)
     const char* other = vo_path_at(order, j);
     if (!here || !other) return -1;
     if (is_text_name(here) == is_text_name(other)) return -1;   /* both side B names, or neither */
-    return same_stem(here, other) ? j : -1;
+    return same_stem(path_basename(here), path_basename(other)) ? j : -1;
 }
 
 /* ------------------------------------------------------------ the unit */
@@ -135,8 +136,9 @@ static PreloadCache* cache_of_mut(MediaSplit* s, int dir)
     return (dir < 0) ? &s->_cache_prev : &s->_cache_next;
 }
 
-/* How many cached decodes hold a worker: one still running, or a video whose
-   decoder and pump live in its loader thread. */
+/* How many cached decodes hold a worker: one whose decode is in flight, or a
+   video whose decoder and pump live in its loader thread. A decode that has
+   claimed a worker but has not got to the point of running yet holds it too. */
 static int cache_running(const MediaSplit* s)
 {
     int n = 0;
@@ -144,9 +146,7 @@ static int cache_running(const MediaSplit* s)
         const PreloadCache* cache = cache_of(s, dir);
         for (int i = 0; i < cache->_count; ++i) {
             Media* m = cache->_slots[i]._media;
-            if (!m) continue;
-            LoaderThread* l = media_loader(m);
-            if (loader_status(l) == LOADER_RUNNING || loader_video(l) != NULL) ++n;
+            if (m && loader_holds_worker(media_loader(m))) ++n;
         }
     }
     return n;
@@ -166,6 +166,9 @@ static void cache_put_backdrop(MediaSplit* s, Media* media, const char* path)
     if (s->_cache_prev._count == 0) return;
 
     slot_clear(&s->_cache_prev._slots[0]);
+    /* Off screen from here on: the slot's decode keeps running, only its repaint
+       and its pump stop. `slot_clear` is what ends it. */
+    media_set_displayed(media, false);
     s->_cache_prev._slots[0]._media = media;
     s->_cache_prev._slots[0]._path  = heap_strdup(path);
 }
@@ -278,10 +281,12 @@ static int cache_sync(MediaSplit* s)
 }
 
 /* The media painting the media pane while side A has nothing of its own: the
-   prev cache's nearest slot when it has one, the backdrop otherwise. */
+   prev cache's nearest slot when it has one, the backdrop otherwise. A text
+   item is never the media pane's backdrop: it belongs to the description pane. */
 static Media* backdrop_a(const MediaSplit* s)
 {
-    if (s->_cache_prev._count > 0) return s->_cache_prev._slots[0]._media;
+    Media* slot = (s->_cache_prev._count > 0) ? s->_cache_prev._slots[0]._media : NULL;
+    if (slot && media_kind(slot) != KIND_TEXT) return slot;
     return s->_prev_a;
 }
 
@@ -338,6 +343,18 @@ static void set_pair(MediaSplit* s, const char* a, const char* b, bool restart)
     const char* paths[2]     = { a, b };
     const char* was_paths[2] = { s->_a_path, s->_b_path };
 
+    /* Both sides of the new unit are taken out of the cache before anything else
+       is moved: a slot holding a file the new unit needs is emptied here, so the
+       object the cursor leaves behind cannot land in it instead. */
+    Media* adopted[2] = { NULL, NULL };
+    for (int i = 0; i < 2; ++i) {
+        if (!restart && same_string(paths[i], was_paths[i])) continue;
+        adopted[i] = paths[i] ? cache_take(s, paths[i]) : NULL;
+        /* An adopted object is already decoded: everything it published is
+           applied here, so the navigation's own repaint shows it whole. */
+        if (adopted[i]) while (media_poll(adopted[i])) { }
+    }
+
     for (int i = 0; i < 2; ++i) {
         if (!restart && same_string(paths[i], was_paths[i])) continue;
         if (!paths[i] && !was_paths[i]) continue;
@@ -354,16 +371,10 @@ static void set_pair(MediaSplit* s, const char* a, const char* b, bool restart)
         }
 
         /* Built while the object it replaces is still alive: a side rebuilt from
-           the same file takes that object's zoom, pan and zoom rule. A side whose
-           file the cursor landed on is already decoded in the cache: its object is
-           adopted instead of a new one, and takes the view of the side it replaces. */
-        Media* made = paths[i] ? cache_take(s, paths[i]) : NULL;
-        bool adopted = made != NULL;
-        /* The adopted object is already decoded: everything it published is
-           applied here, so the navigation's own repaint shows it whole. */
-        if (adopted) while (media_poll(made)) { }
+           the same file takes that object's zoom, pan and zoom rule. */
+        Media* made = adopted[i];
         if (!made && paths[i]) made = media_create(s->_owner_window, paths[i], true);
-        if (made && old && (restart || adopted)) media_inherit_view(made, old);
+        if (made && old && restart) media_inherit_view(made, old);
 
         if (old) {
             if (paths[i] && media_item_present(old)) {
@@ -373,8 +384,9 @@ static void set_pair(MediaSplit* s, const char* a, const char* b, bool restart)
                 } else {
                     release(i ? s->_prev_b : s->_prev_a);
                     if (i) s->_prev_b = old; else s->_prev_a = old;
+                    /* It could not go into a slot: its decode ends with its pane. */
+                    loader_abandon(media_loader(old));
                 }
-                loader_abandon(media_loader(old));
             } else {
                 /* A pane the new unit does not have, and everything behind it, go
                    with the unit they came from. */
@@ -424,12 +436,12 @@ void split_init(MediaSplit* split, Window* owner_window)
 
 /* Put the view-order entry `item` on the pipeline. An entry that is already part of
    the unit on screen changes nothing. */
-void split_show(MediaSplit* split, const char* item)
+bool split_show(MediaSplit* split, const char* item)
 {
     app_assert(split != NULL);
     app_assert(item != NULL);
     app_assert(item[0] != '\0');
-    if (split_item_in_unit(split, item)) return;
+    if (split_item_in_unit(split, item)) return false;
 
     /* The entry the pipeline already holds: its files are read from the start,
        the sides on screen behind them as backdrops. */
@@ -437,7 +449,7 @@ void split_show(MediaSplit* split, const char* item)
 
     free(split->_item);
     split->_item = heap_strdup(item);
-    sync_unit(split, restart);
+    return sync_unit(split, restart);
 }
 
 /* The unit already on the pipeline, read from the start: the same files, each

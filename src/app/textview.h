@@ -66,6 +66,10 @@ bool textview_has_document(const TextView* tv);
    no document. */
 void textview_layout(TextView* tv, int x, int y, int w, int h);
 
+/* Hide the pane of an item that left the screen: the window stays, its document
+   stays, and the next time the item is painted the pane is placed again. */
+void textview_unplace(TextView* tv);
+
 /* Destroy the pane window and return focus to the parent. The object stays
    usable: the next document opens the window again. */
 void textview_hide(TextView* tv);

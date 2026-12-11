@@ -509,6 +509,10 @@ static void t2_19_ole_drop_shows_file(Window* win)
    the dropped file, the cursor starts at it, the window keeps its size and bar. */
 static void t2_20_drop_reinitializes_view_order(Window* win)
 {
+    /* The bar rule hides the band for a still image; the shell itself is what a
+       drop must keep. */
+    config_set("control-bar-visibility", "always");
+
     Frame* scene = test_scene(win, "seed16.png", 640, 480);
     if (!scene) return;
     test_frame_free(scene);

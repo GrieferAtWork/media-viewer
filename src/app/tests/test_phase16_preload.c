@@ -5,6 +5,7 @@
 #include "fixtures.h"
 #include "fixtures_video.h"
 #include "test_phase16.h"
+#include "test_phase16_helpers.h"
 
 #include "../window.h"
 #include "../render.h"
@@ -16,6 +17,7 @@
 #include "../split.h"
 #include "../transform.h"
 #include "../textview.h"
+#include "../video.h"
 #include "../stubs.h"
 #include "../ui_bar.h"
 #include "../util.h"
@@ -34,34 +36,6 @@
 
    `counts(a, b, c)` is preload-prev-count / preload-next-count / preload-threads.
    -------------------------------------------------------------------------- */
-
-static Render*     rd(Window* win)   { return window_render(win); }
-static MediaSplit* un(Window* win)   { return render_split(window_render(win)); }
-
-static void counts(int prev, int next, int threads)
-{
-    test_config_set_int("preload-prev-count", prev);
-    test_config_set_int("preload-next-count", next);
-    test_config_set_int("preload-threads", threads);
-}
-
-/* A small still written for this test; the caller frees the path. */
-static char* still(const char* name, unsigned int seed)
-{
-    fixture_write_png(name, 16, 16, seed);
-    return fixture_path(name);
-}
-
-/* Seed the order and put `start` on screen; everything the pipeline holds has
-   come to rest when this returns. */
-static bool show_order(Window* win, const char** paths, int n, const char* start)
-{
-    window_set_size(win, 600, 400);
-    vo_seed(window_view_order(win), paths, n, start);
-    render_show(rd(win), start);
-    if (!test_render_wait_idle(rd(win), 2000)) return false;
-    return test_split_wait_cached(un(win), 2000);
-}
 
 /* -------------------------------------------------------------- T16.1 */
 
@@ -197,9 +171,12 @@ static void t16_5_navigation_adopts_the_cached_object(Window* win)
 
     render_go_next(rd(win));
     expect(test_render_wait_idle(rd(win), 2000), "the new unit never came up");
+    expect(test_split_wait_cached(un(win), 2000), "the forward window never came to rest");
     expect(render_media(rd(win)) == ahead, "the navigation built a new object instead of adopting the cached one");
-    expect(test_image_live_buffers() == baseline + 2,
-           "%lld buffers are live after the step; adopting changes nothing",
+    /* Three decodes are alive: the shown item, the backdrop in the prev slot and
+       the slot the window slid to. */
+    expect(test_image_live_buffers() == baseline + 3,
+           "%lld buffers are live after the step; adopting builds none",
            (int)(test_image_live_buffers() - baseline));
     expect(test_split_cached_side(un(win), -1) == shown, "the left-behind object is not in the prev slot");
     expect(test_split_cached_path(un(win), 1) && strcmp(test_split_cached_path(un(win), 1), c) == 0,
@@ -272,9 +249,10 @@ static void t16_7_step_back_reuses_the_object(Window* win)
 
 /* -------------------------------------------------------------- T16.8 */
 
-/* Zoom, pan and zoom rule of the item the cursor leaves carry onto the adopted
-   object and back again. */
-static void t16_8_view_survives_rotation(Window* win)
+/* The view of an item belongs to the item: neither the neighbour the cursor
+   lands on nor the one it comes back to carries the zoom, pan or rule of the
+   side the cursor left. */
+static void t16_8_view_does_not_survive_navigation(Window* win)
 {
     counts(1, 1, 2);
     char* a = still("p16_1.png", 41);
@@ -283,25 +261,25 @@ static void t16_8_view_survives_rotation(Window* win)
     const char* order[3] = { a, b, c };
 
     expect(show_order(win, order, 3, a), "the first unit never came up");
+    int base = transform_zoom_percent(media_view(render_media(rd(win))));
 
     Transform* view = media_view(render_media(rd(win)));
     transform_set_mode(view, ZOOM_HUNDRED);
     transform_zoom_ratio(view, 2, 1);
     transform_pan(view, 12, 7);
-    int zoom  = transform_zoom_percent(view);
-    int mode  = (int)transform_mode(view);
 
     render_go_next(rd(win));
     expect(test_render_wait_idle(rd(win), 2000), "the second unit never came up");
-    expect(transform_zoom_percent(media_view(render_media(rd(win)))) == zoom,
-           "the adopted object lost its zoom");
-    expect((int)transform_mode(media_view(render_media(rd(win)))) == mode,
-           "the adopted object lost its zoom rule");
+    expect(transform_zoom_percent(media_view(render_media(rd(win)))) == base,
+           "the adopted object took the zoom of the item left behind");
+    expect((int)transform_mode(media_view(render_media(rd(win)))) ==
+           (int)config_default_zoom(media_kind(split_side_a(un(win))), media_is_animated(split_side_a(un(win)))),
+           "the adopted object took the zoom rule of the item left behind");
 
     render_go_prev(rd(win));
     expect(test_render_wait_idle(rd(win), 2000), "the first unit never came back");
-    expect(transform_zoom_percent(media_view(render_media(rd(win)))) == zoom,
-           "the zoom did not survive the round trip");
+    expect(transform_zoom_percent(media_view(render_media(rd(win)))) == base,
+           "the item the cursor came back to kept the zoom it had before");
 
     free(a); free(b); free(c);
 }
@@ -1013,7 +991,7 @@ const Test phase16_preload_tests[] = {
     INTEGRATION_TEST("T16.5",  "navigation adopts the cached object",                 t16_5_navigation_adopts_the_cached_object),
     INTEGRATION_TEST("T16.6",  "the window slides under counts 2/2",                  t16_6_window_slides_under_counts_2_2),
     INTEGRATION_TEST("T16.7",  "stepping back reuses the held object",                t16_7_step_back_reuses_the_object),
-    INTEGRATION_TEST("T16.8",  "zoom, pan and rule survive a rotation",               t16_8_view_survives_rotation),
+    INTEGRATION_TEST("T16.8",  "zoom, pan and rule do not survive navigation",        t16_8_view_does_not_survive_navigation),
     INTEGRATION_TEST("T16.9",  "a cap of one runs the nearest slot first",            t16_9_cap_one_runs_one_nearest_first),
     INTEGRATION_TEST("T16.10", "a cap of two runs two decodes at once",               t16_10_cap_two_runs_two),
     INTEGRATION_TEST("T16.11", "a cached video's claim meets the cap",                t16_11_a_video_claim_meets_the_cap),

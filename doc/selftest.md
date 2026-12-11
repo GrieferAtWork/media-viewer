@@ -26,8 +26,17 @@ tests the optimized build).
 | 13 | T13.1 – T13.26, T13.30 – T13.37 | FFmpeg video, position store |
 | 14 | T14.1 – T14.13 | rename popup, pair rename, Explorer stub |
 | 15 | T15.1 – T15.67 | settings window, widgets, scrolling |
-| 16 | T16.1 – T16.30 | preload cache: the slots around the cursor, the thread cap, cached decodes staying silent |
+| 16 | T16.1 – T16.40 | preload cache: the slots around the cursor, the thread cap, cached decodes staying silent |
 | 17 | T17.1 – T17.25 | cursors, animated cursors |
+
+## Waiting for asynchronous work
+
+A test that looks at what a loader produced waits for the loader to come to rest on
+its state event (`loader_wait_idle`, `test_render_wait_idle`, `test_split_wait_cached`)
+and then harvests the published stages on the UI thread (`render_apply_stages` or
+`render_poll`) before asserting: a stage sitting in the loader's ring is not yet on
+the pipeline. `settle_unit(win, ms)` (`src/app/tests/test_phase16_helpers.h`) does
+both for a navigation.
 
 ## Known flaky tests
 
@@ -77,26 +86,24 @@ is expected. In a release build the media decode and the description read both r
 on helper threads, so the decode can finish before the description thread has been
 scheduled, and the loader check finds nothing running.
 
-### T15.55, T15.56
+### T5.19
 
 ```
-  FAIL  T15.55   budget exceeded on all 3 attempts: 1504 ms, 1160 ms, 1071 ms (limit 1000 ms)
+  FAIL  T5.19    479955 pixels are inked; the preview covers 800x600
 ```
 
-These three walk every control of the page and type into it; each keystroke runs a
-layout pass. A busy machine pushes the whole pass past the 1000 ms budget even after
-the retries. Re-running the phase on an idle machine passes them.
+The preview's displayed rect comes out a hair short of the media area on a loaded
+machine, so a few background pixels stay uninked. Re-running the phase passes.
 
-### T13.19, T15.1 – T15.4, T15.19, T15.20, T15.21, T15.66, T15.74, T15.75
+### T16.9, T16.10
 
 ```
-  FAIL  T15.19   budget exceeded on all 3 attempts: 2152 ms, 2077 ms, 2071 ms (limit 1000 ms)
+  FAIL  T16.10   the two decodes never came to rest
 ```
 
-Same cause as above: the whole suite runs back-to-back, so the settings window's
-layout/repaint work — or the video decode of T13.19 — overlaps with the tail of
-the previous test and the pass runs past the budget. Each of these passes in
-isolation (under 400 ms).
+Both wait for cached decodes to park their workers within a fixed timeout. On a
+loaded machine the same run also reports the 1000 ms budget exceeded for them; the
+phase passes on its own.
 
 ### T15.67
 
@@ -107,3 +114,31 @@ isolation (under 400 ms).
 Over the same budget overrun: the test clicks Save and immediately looks for the
 closed window, so a slow repaint/close pass leaves the window alive when the check
 runs. Passing alone, it closes normally.
+
+## Budget issues
+
+These tests are often seen with the `budget exceeded on all 3 attempts` failure. Report here and move on.
+
+- T13.19
+- T15.1
+- T15.2
+- T15.3
+- T15.4
+- T15.19
+- T15.20
+- T15.21
+- T15.34
+- T15.37
+- T15.46
+- T15.47
+- T15.50
+- T15.51
+- T15.52
+- T15.55
+- T15.56
+- T15.59
+- T15.61
+- T15.66
+- T15.72
+- T15.74
+- T15.75

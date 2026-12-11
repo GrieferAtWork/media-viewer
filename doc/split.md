@@ -66,7 +66,8 @@ typedef struct MediaSplit {            /* members are private to split.c (_) */
 `partner_index()` looks at the resolved entry `+1` from the item, then the one at
 `-1`, and accepts it only when it is inside the list, resolved, exactly one of the
 two names matches `split-text-pattern`, and the stems (the name without its
-extension) match case-insensitively. Side B is whichever file matches the pattern,
+extension) match case-insensitively - the directories are not compared, so the two
+files of a unit may sit in different ones. Side B is whichever file matches the pattern,
 side A the other. With `split-layout` `none` no unit is ever found, and an item
 with no partner is side A alone. The description has to be in the order to be a
 neighbour, so every item of the default `split-text-pattern` is also an item of the
@@ -131,7 +132,8 @@ lands on a media object that already exists. `_cache_next` slot `i` holds the en
 `i + 1` steps ahead of the cursor, `_cache_prev` slot `i` the entry `i + 1` steps
 behind it. Slot 0 of the prev cache holds the media the cursor left as long as that
 file is still in the order; that object is what paints the media pane while side A
-decodes (`backdrop_a()`), so a prev cache of any size keeps the backdrop alive.
+decodes (`backdrop_a()`), so a prev cache of any size keeps the backdrop alive. A
+text item in that slot is never the media pane's backdrop: it has no media to show.
 
 | | |
 |---|---|
@@ -141,7 +143,7 @@ decodes (`backdrop_a()`), so a prev cache of any size keeps the backdrop alive.
 | starting a decode | only when `preload-threads` is above 0 and fewer than that many cached loaders hold a worker, nearest slot first; a slot stays empty until a worker frees |
 | a worker claim | a still image hands its worker back when the decode ends; a cached video keeps one for as long as it is cached (its loader is its decoder and its pump); a cached animation keeps one while its frames are still being read |
 | what a cached item does | nothing on screen: it is created with `displayed` false, so it composites never, arms no overlay, posts no `WM_APP` and its harvested stages are not a change (`cache_poll()` in `split_poll()`). A text item keeps its document in `Media._text` until its pane is first placed (`doc/media.md`) |
-| navigation onto a cached entry | `cache_take()` removes the object from its slot, `media_set_displayed(m, true)` re-claims a worker for it, and it inherits the zoom, pan and rule of the side it replaces |
+| navigation onto a cached entry | `cache_take()` removes the object from its slot, `media_set_displayed(m, true)` re-claims a worker for it, re-opens the text document it held and resets its view to the configured default zoom rule; both sides of the new unit are taken out of the slots before the leaving side goes into prev slot 0 |
 | the counts changing | `cache_reserve()` sizes both caches to `preload-prev-count` / `preload-next-count`; slots past the count are destroyed, a count of 0 allocates nothing |
 
 `split_preload_sync(split)` (the UI thread only) is called when navigation changes,

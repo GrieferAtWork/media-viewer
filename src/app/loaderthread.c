@@ -828,6 +828,10 @@ static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker)
 
     loader_pump_loop(loader);
 
+    /* Nothing is left to pump: the worker this body ran on is offered back to the
+       pool, so the loader holds no thread once its item comes back on screen. */
+    release_worker_if_cached(loader);
+
     /* A decode that ended in the cache tells the UI thread to start the next slot. */
     if (!loader->_stop_requested) loader_nudge(loader, LOADER_NUDGE_PRELOAD);
 

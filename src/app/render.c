@@ -96,9 +96,12 @@ void render_show(Render* r, const char* path)
 {
     if (!path || !path[0]) return;
 
-    split_show(&r->_pipeline, path);
+    /* A unit that changed is a scene that changed: the new sides are composited
+       straight away, so a navigation needs no other event to reach the screen. */
+    bool changed = split_show(&r->_pipeline, path);
     note_window_title(r);
     note_status_text(r);
+    if (changed) ui_invalidate(r);
 }
 
 /* The unit already on the pipeline, read from the start: the same files, decoded

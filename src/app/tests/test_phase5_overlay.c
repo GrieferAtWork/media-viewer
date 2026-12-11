@@ -189,11 +189,13 @@ static void t5_11_overlay_comes_and_goes_by_nudge(Window* win)
     char* path = fixture_path("huge.ppm");        /* 8000x2000: far past 10 ms */
     Frame* scene = empty_scene(win, 800, 600);
 
+    /* Captured before the media is put on the pipeline: the overlay cannot have
+       armed yet, so the difference the nudge makes is the text itself. */
+    Frame* before = test_frame_capture(win, window_render(win));               /* nothing but the background */
     render_show(window_render(win), path);
     LoaderThread* loader = media_loader(render_media(window_render(win)));
     expect(loader != NULL, "no pipeline for huge.ppm: %s", util_last_error());
 
-    Frame* before = test_frame_capture(win, window_render(win));               /* nothing but the background */
     expect(test_loader_wait_overlay(loader, 2000),
            "the 8000x2000 decode never passed the %d ms mark", LOADER_OVERLAY_MS);
     expect(loader_status(loader) == LOADER_RUNNING,

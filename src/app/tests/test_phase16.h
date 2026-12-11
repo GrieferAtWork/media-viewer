@@ -14,5 +14,6 @@
    -------------------------------------------------------------------------- */
 
 extern const Test phase16_preload_tests[];
+extern const Test phase16_cache_tests[];
 
 #endif

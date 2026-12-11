@@ -404,6 +404,7 @@ static void react_to_change(Window* w, WatchAction action, const char* path)
 {
     Render*     render = window_render(w);
     MediaSplit* unit   = render_split(render);
+    (void)unit;
 
     if (action == WATCH_CHANGED) {
         /* Only a file the unit on screen is reading is read again. */
