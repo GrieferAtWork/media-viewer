@@ -9,7 +9,7 @@ tests the optimized build).
 | Phase | IDs | Covers |
 |---|---|---|
 | 0 | T0.1 – T0.9 | harness |
-| 0 | T0.10 – T0.28 | util, command-line parsing |
+| 0 | T0.10 – T0.29 | util, command-line parsing |
 | 1 | T1.1 – T1.21 | config, window geometry |
 | 2 | T2.1 – T2.26 | window shell, dropped files |
 | 3 | T3.1 – T3.12 | format detection |
@@ -115,10 +115,21 @@ Over the same budget overrun: the test clicks Save and immediately looks for the
 closed window, so a slow repaint/close pass leaves the window alive when the check
 runs. Passing alone, it closes normally.
 
+### T10.17
+
+```
+  FAIL  T10.17   the loaded media was not applied
+```
+
+The seed order is read on the view-order thread; under load the apply lands after
+the test's wait. Passing alone, it applies immediately.
+
 ## Budget issues
 
 These tests are often seen with the `budget exceeded on all 3 attempts` failure. Report here and move on.
 
+- T5.15
+- T7.47
 - T13.19
 - T15.1
 - T15.2
@@ -142,3 +153,4 @@ These tests are often seen with the `budget exceeded on all 3 attempts` failure.
 - T15.72
 - T15.74
 - T15.75
+- T16.10

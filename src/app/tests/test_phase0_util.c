@@ -833,10 +833,11 @@ static void t0_28_multi_value_filters(void)
     expect(!cli_init((int)countof(p11), p11, &o, true), "--phase= was accepted");
     cli_fini(&o);
 
-    /* A repeated filter replaces the previous one. */
+    /* A repeated filter adds to the values already collected. */
     char* p12[] = { "media-viewer.exe", "--phase", "1", "2", "--phase", "3" };
     expect(cli_init((int)countof(p12), p12, &o, true), "a repeated --phase was rejected");
-    expect(o.phase_count == 1 && o.phases[0] == 3, "the second --phase did not replace the first");
+    expect(o.phase_count == 3 && o.phases[0] == 1 && o.phases[2] == 3,
+           "the second --phase did not add to the first");
     cli_fini(&o);
 
     char* o1[] = { "media-viewer.exe", "--only", "T0.1", "T0.2" };
@@ -892,6 +893,51 @@ static void t0_28_multi_value_filters(void)
     cli_fini(&o);
 }
 
+/* -------------------------------------------------------------- T0.29 */
+
+/* Repeating --only or --phase adds to the values already collected, in the
+   order the arguments appear, no matter how the values were written or which
+   filter came first. */
+static void t0_29_repeated_filters_accumulate(void)
+{
+    CliOptions o;
+
+    char* r1[] = { "media-viewer.exe", "--only", "T0.1", "--only", "T0.2", "T0.3" };
+    expect(cli_init((int)countof(r1), r1, &o, true), "a repeated --only was rejected");
+    expect(o.only_count == 3 && strcmp(o.only_ids[0], "T0.1") == 0 &&
+                           strcmp(o.only_ids[2], "T0.3") == 0,
+           "the repeated --only did not keep every id");
+    cli_fini(&o);
+
+    char* r2[] = { "media-viewer.exe", "--only=T0.1", "--only=T0.2,T0.3" };
+    expect(cli_init((int)countof(r2), r2, &o, true), "a repeated --only= was rejected");
+    expect(o.only_count == 3 && strcmp(o.only_ids[0], "T0.1") == 0 &&
+                           strcmp(o.only_ids[2], "T0.3") == 0,
+           "--only=T0.1 --only=T0.2,T0.3 gave a different list");
+    cli_fini(&o);
+
+    char* r3[] = { "media-viewer.exe", "--phase", "1", "2", "--phase=3" };
+    expect(cli_init((int)countof(r3), r3, &o, true), "--phase 1 2 --phase=3 was rejected");
+    expect(o.phase_count == 3 && o.phases[0] == 1 && o.phases[2] == 3,
+           "--phase 1 2 --phase=3 gave a different list");
+    cli_fini(&o);
+
+    /* The two filters interleave: each keeps what it collected before. */
+    char* r4[] = { "media-viewer.exe", "--phase", "0", "1", "--only", "T1.1",
+                   "--phase", "2", "--only", "T1.2,T1.3" };
+    expect(cli_init((int)countof(r4), r4, &o, true), "interleaved filters were rejected");
+    expect(o.phase_count == 3 && o.phases[2] == 2, "the later --phase lost the earlier phases");
+    expect(o.only_count == 3 && strcmp(o.only_ids[0], "T1.1") == 0 &&
+                           strcmp(o.only_ids[2], "T1.3") == 0,
+           "the later --only lost the earlier ids");
+    cli_fini(&o);
+
+    /* A value the filter cannot parse rejects the whole command line. */
+    char* r5[] = { "media-viewer.exe", "--phase", "1", "--phase", "two" };
+    expect(!cli_init((int)countof(r5), r5, &o, true), "a repeated --phase with a word was accepted");
+    cli_fini(&o);
+}
+
 const Test phase0_util_tests[] = {
     UNIT_TEST("T0.10", "growable buffer",              t0_10_growable_buffer),
     UNIT_TEST("T0.11", "raw heap blocks, 0-size cases", t0_11_heap_blocks),
@@ -912,5 +958,6 @@ const Test phase0_util_tests[] = {
     UNIT_TEST("T0.26", "the exe name and its .ini sidecar",    t0_26_module_name_and_sidecar),
     UNIT_TEST("T0.27", "win_error_text spells out a Win32 code", t0_27_win_error_text),
     UNIT_TEST("T0.28", "--phase and --only take several values",  t0_28_multi_value_filters),
+    UNIT_TEST("T0.29", "repeated --phase and --only accumulate",  t0_29_repeated_filters_accumulate),
     TEST_TABLE_END,
 };

@@ -47,7 +47,8 @@ The header and closing summary (`ALL TESTS PASSED (N)`, or `<M> assertion(s) fai
 `--selftest`: a filter never opens the GUI. Several values are allowed, separated by
 `,` or blanks inside one argument (`--phase "1 2"`, `--only T10.1,T10.2`) or as
 several arguments (`--phase 1 2`); the `=` form keeps every value in the argument it
-is attached to. Otherwise only `FAIL` and `WARN` lines appear. A `WARN` line marks a
+is attached to. A repeated flag adds to the values already collected (`--phase 1
+--phase 2` = phases 1 and 2). Otherwise only `FAIL` and `WARN` lines appear. A `WARN` line marks a
 test that ran past its budget and only passed on a later attempt; the closing summary
 also counts those tests. A filter matching nothing prints `no test matched the filter`.
 

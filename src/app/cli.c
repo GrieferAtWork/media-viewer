@@ -51,17 +51,6 @@ static bool add_strings(char*** out, int* count, const char* text)
     return ok;
 }
 
-static void int_list_free(int* items)
-{
-    free(items);
-}
-
-static void str_list_free(char** items, int count)
-{
-    for (int i = 0; i < count; ++i) free(items[i]);
-    free(items);
-}
-
 void cli_print_usage(void)
 {
     printf("usage: media-viewer.exe [file] [--selftest] [--list] [--only <ID>] [--phase <N>] [--verbose] [--perf-log]\n");
@@ -70,6 +59,7 @@ void cli_print_usage(void)
     printf("  --list                     print the registered tests and exit\n");
     printf("  --only <ID>                run only the named tests; several ids separated by ',' or blanks\n");
     printf("                             (`--only T0.3,T1.1`, `--only \"T0.3 T1.1\"`, `--only T0.3 T1.1`);\n");
+    printf("                             a repeated flag adds to the values already given;\n");
     printf("                             implies --selftest and --verbose\n");
     printf("  --phase <N>                run only tests of the named phases (`--phase 1 2`, `--phase=1,2`);\n");
     printf("                             implies --selftest and --verbose\n");
@@ -113,10 +103,7 @@ bool cli_init(int argc, char** argv, CliOptions* out, bool quiet)
                 if (!quiet) printf("--only needs a test id\n");
                 return false;
             }
-            str_list_free(out->only_ids, out->only_count);   /* a repeated --only replaces the first */
-            out->only_ids   = NULL;
-            out->only_count = 0;
-
+            /* A repeated --only adds to the ids collected so far. */
             if (in_one) {
                 add_strings(&out->only_ids, &out->only_count, a + 7);
                 if (i + 1 < argc && argv[i + 1] && argv[i + 1][0] != '-') {
@@ -144,10 +131,7 @@ bool cli_init(int argc, char** argv, CliOptions* out, bool quiet)
                 if (!quiet) printf("--phase needs a number\n");
                 return false;
             }
-            int_list_free(out->phases);            /* a repeated --phase replaces the first */
-            out->phases      = NULL;
-            out->phase_count = 0;
-
+            /* A repeated --phase adds to the phases collected so far. */
             if (in_one) {
                 if (!add_ints(&out->phases, &out->phase_count, a + 8)) {
                     if (!quiet) printf("invalid phase: %s\n", a + 8);
@@ -218,8 +202,9 @@ void cli_fini(CliOptions* o)
     free(o->initial_file);
     free(o->vo_seed_file);
 #ifndef WITHOUT_TESTS
-    int_list_free(o->phases);
-    str_list_free(o->only_ids, o->only_count);
+    for (int i = 0; i < o->only_count; ++i) free(o->only_ids[i]);
+    free(o->only_ids);
+    free(o->phases);
     free(o->settings_shot);
 #endif // !WITHOUT_TESTS
     DBG_memset(o, sizeof(CliOptions));
