@@ -51,7 +51,7 @@ typedef struct Test {
    test that runs; without it only failures are printed. The header line and the
    closing summary are printed either way. */
 int test_run_all(const int* phases, int phase_count,
-                 const char** only_ids, int only_count, bool verbose);
+                 const char** only_ids, int only_count);
 void test_list(void);
 
 /* Assertion. The message arguments are evaluated only when the predicate fails,

@@ -134,7 +134,7 @@ static void t15_55_no_edit_refuses_typed_characters(void)
                "the layout edit dropped typed characters: '%s'", text);
         free(text);
     }
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.56 */
@@ -163,7 +163,7 @@ static void t15_56_every_edit_wants_the_keyboard(void)
     if (filter)
         expect((SendMessageW(filter, WM_GETDLGCODE, 0, 0) & DLGC_WANTCHARS) != 0,
                "the filter box does not want character messages");
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 const Test phase15_edit_tests[] = {

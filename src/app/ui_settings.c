@@ -844,7 +844,8 @@ SettingsWindow* settings_window_ensure(Config* live, HWND parent)
 
 void settings_window_close(SettingsWindow* settings)
 {
-    if (settings) gle_warnif(!DestroyWindow(settings->_hwnd));
+    app_assert(settings != NULL);
+    if (settings->_hwnd) gle_warnif(!DestroyWindow(settings->_hwnd));
 }
 
 /* Leaves no settings window of this process open. */

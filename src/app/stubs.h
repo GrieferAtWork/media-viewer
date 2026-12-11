@@ -27,7 +27,8 @@ bool register_restart(const char* command_line);
 #ifdef WITHOUT_TESTS
 #define stubs_active() false
 #else // WITHOUT_TESTS
-bool stubs_active(void);
+extern bool _g_selftest; /* From test_context.c */
+#define stubs_active() (!!_g_selftest)
 
 void stubs_set_selftest(bool on);
 void test_audio_sink_write(const short* pcm, int sample_count);

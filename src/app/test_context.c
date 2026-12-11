@@ -13,12 +13,15 @@
    -------------------------------------------------------------------------- */
 
 #ifndef WITHOUT_TESTS
+bool _g_selftest = false;
+
 static TestContext g_test_context;
 
 TestContext* test_context(void) { return &g_test_context; }
 
-void test_context_init(void)
+void test_context_init(bool verbose)
 {
+    _g_selftest = true;
     memset(&g_test_context, 0, sizeof(g_test_context));
     g_test_context.current_id = "";
     app_init(&g_test_context._app);
@@ -44,13 +47,17 @@ void test_context_init(void)
     /* `base` is an alias of root or module_dir: free the owners, not the alias. */
     free(root);
     free(module_dir);
+
+    g_test_context.ran = 0;
+    g_test_context.passed = 0;
+    g_test_context.re_ran = 0;
+    g_test_context.verbose = verbose;
 }
 
-void test_context_reset(void)
+void test_context_reset(TestContext* ctx)
 {
-    app_fini(&g_test_context._app);
-    app_init(&g_test_context._app);
-    g_test_context.current_id = "";
+    app_fini(&ctx->_app);
+    app_init(&ctx->_app);
 }
 
 void test_context_fini(void)
@@ -70,7 +77,20 @@ void test_context_fini(void)
     app_fini(&g_test_context._app);
 
     DBG_memset(&g_test_context, sizeof(TestContext));
+    _g_selftest = false;
 }
 
-Application* test_app(void) { return &g_test_context._app; }
+
+void test_context_vprintf(const char* format, va_list args)
+{
+    vprintf(format, args); /* For now, just this... */
+}
+void test_context_printf(const char* format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    test_context_vprintf(format, args);
+    va_end(args);
+}
+
 #endif // !WITHOUT_TESTS

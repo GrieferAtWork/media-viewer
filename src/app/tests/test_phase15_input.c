@@ -105,7 +105,7 @@ static void t15_19_each_kind_uses_its_widget(void)
                        "the '%s' multiline edit is not multiline", key->name);
         }
     }
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.20 */
@@ -154,7 +154,7 @@ static void t15_20_clicking_a_checkbox_stages_its_value(void)
         expect(SendMessageW(box, BM_GETCHECK, 0, 0) == before,
                "the second click did not restore the box");
     }
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.21 */
@@ -168,7 +168,7 @@ static void t15_21_checkbox_shows_the_staged_value(void)
     test_settings_tab(s, "playback");
     HWND box = test_settings_control(s, "loop-videos");
     expect(box != NULL, "loop-videos has no checkbox");
-    if (!box) { test_settings_close(s); return; }
+    if (!box) { settings_window_close(s); return; }
 
     expect(test_settings_set_bool(s, "loop-videos", false), "loop-videos rejected");
     expect(SendMessageW(box, BM_GETCHECK, 0, 0) == BST_UNCHECKED,
@@ -185,7 +185,7 @@ static void t15_21_checkbox_shows_the_staged_value(void)
            test_settings_pending(s));
     expect(SendMessageW(box, BM_GETCHECK, 0, 0) == BST_UNCHECKED,
            "Cancel did not restore the box to the live value");
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.22 */
@@ -235,7 +235,7 @@ static void t15_22_selecting_in_a_dropdown_stages_the_value(void)
                    "the '%s' dropdown lost its selection", keys[i]);
         }
     }
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.23 */
@@ -253,7 +253,7 @@ static void t15_23_number_edits_stage_digits_and_clamp(void)
 
     HWND edit = test_settings_control(s, "font-size");
     expect(edit != NULL, "font-size has no edit");
-    if (!edit) { test_settings_close(s); return; }
+    if (!edit) { settings_window_close(s); return; }
 
     gle_warnif(!SetWindowTextW(edit, L""));
     type_into(edit, "18");
@@ -282,7 +282,7 @@ static void t15_23_number_edits_stage_digits_and_clamp(void)
     expect(strcmp(staged, "99999") == 0,
            "the edit reads '%s' although the value was clamped", staged);
     free(staged);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.24 */
@@ -297,7 +297,7 @@ static void t15_24_float_edits_stage_decimal_values(void)
 
     HWND edit = test_settings_control(s, "zoom-step");
     expect(edit != NULL, "zoom-step has no edit");
-    if (!edit) { test_settings_close(s); return; }
+    if (!edit) { settings_window_close(s); return; }
 
     gle_warnif(!SetWindowTextW(edit, L""));
     type_into(edit, "0.25");
@@ -318,7 +318,7 @@ static void t15_24_float_edits_stage_decimal_values(void)
     expect(staged && strcmp(staged, "0.25") == 0,
            "the rejected float overwrote the stage with '%s'", staged ? staged : "");
     free(staged);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.25 */
@@ -334,7 +334,7 @@ static void t15_25_colour_edits_drive_the_swatch(void)
 
     HWND edit = test_settings_control(s, "text-selection-color");
     expect(edit != NULL, "text-selection-color has no edit");
-    if (!edit) { test_settings_close(s); return; }
+    if (!edit) { settings_window_close(s); return; }
 
     gle_warnif(!SetWindowTextW(edit, L""));
     type_into(edit, "#123456");
@@ -370,7 +370,7 @@ static void t15_25_colour_edits_drive_the_swatch(void)
     expect(staged && strcmp(staged, "#123456") == 0,
            "the malformed colour reached the stage as '%s'", staged ? staged : "");
     free(staged);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.69 */
@@ -388,7 +388,7 @@ static void t15_69_the_preview_repaints_on_a_change(void)
     const char* key = "text-selection-color";
     HWND swatch = test_settings_swatch_button(s, key);
     expect(swatch != NULL, "text-selection-color has no colour preview");
-    if (!swatch) { test_settings_close(s); return; }
+    if (!swatch) { settings_window_close(s); return; }
 
     const ConfigKey* found = config_find_key(key);
     expect(found != NULL, "'%s' is not a config key", key);
@@ -400,7 +400,7 @@ static void t15_69_the_preview_repaints_on_a_change(void)
            "the preview has no rectangle");
 
     Frame* f = test_window_capture(s->_hwnd);
-    if (!f) { test_settings_close(s); return; }
+    if (!f) { settings_window_close(s); return; }
 
     int r, g, b;
     bool painted = test_frame_px(f, x + w / 2, y + h / 2, &r, &g, &b, NULL);
@@ -410,7 +410,7 @@ static void t15_69_the_preview_repaints_on_a_change(void)
     expect(r == 0x0a && g == 0x1b && b == 0x2c,
            "the preview shows %d,%d,%d instead of 10,27,44", r, g, b);
 
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.73 */
@@ -427,7 +427,7 @@ static void t15_73_the_view_order_filter_is_a_tall_field(void)
 
     HWND edit = test_settings_control(s, "view-order-pattern");
     expect(edit != NULL, "view-order-pattern has no edit");
-    if (!edit) { test_settings_close(s); return; }
+    if (!edit) { settings_window_close(s); return; }
 
     expect((style_of(edit) & ES_MULTILINE) != 0, "the view-order filter edit is not multiline");
 
@@ -442,7 +442,7 @@ static void t15_73_the_view_order_filter_is_a_tall_field(void)
            "the view-order filter edit reads '%s'", text ? text : "");
     free(text);
 
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.27 */
@@ -459,7 +459,7 @@ static void t15_27_binding_chips_follow_the_triggers(void)
 
     HWND edit = test_settings_control(s, "bind-zoom-cycle");
     expect(edit != NULL, "bind-zoom-cycle has no edit");
-    if (!edit) { test_settings_close(s); return; }
+    if (!edit) { settings_window_close(s); return; }
 
     int chips = test_settings_chip_count(s, "bind-zoom-cycle");
     int triggers = test_config_binding_count(cfg, CMD_ZOOM_CYCLE);
@@ -490,7 +490,7 @@ static void t15_27_binding_chips_follow_the_triggers(void)
                "the stage reads '%s' after a chip was clicked", staged ? staged : "");
         free(staged);
     }
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.28 */
@@ -506,7 +506,7 @@ static void t15_28_revert_and_reset_buttons(void)
     HWND revert = test_settings_revert(s, "zoom-step");
     HWND reset  = test_settings_reset(s, "zoom-step");
     expect(revert != NULL && reset != NULL, "the zoom-step row has no revert/reset button");
-    if (!revert || !reset) { test_settings_close(s); return; }
+    if (!revert || !reset) { settings_window_close(s); return; }
 
     expect(!IsWindowEnabled(revert), "revert is enabled although nothing changed");
 
@@ -532,7 +532,7 @@ static void t15_28_revert_and_reset_buttons(void)
     char* shown = control_text(test_settings_control(s, "zoom-step"));
     expect(strcmp(shown, "0.1") == 0, "the edit still reads '%s' after revert", shown);
     free(shown);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.29 */
@@ -563,7 +563,7 @@ static void t15_29_footer_buttons_track_the_pending_count(void)
     for (int i = 0; i < 3; ++i)
         expect(IsWindowEnabled(test_settings_button(s, names[i])),
                "the %s button is still disabled with a change staged", names[i]);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.30 */
@@ -601,7 +601,7 @@ static void t15_30_the_filter_box_only_shows_on_all_settings(void)
     expect(test_settings_control_count(s) == want,
            "the filter 'caret' lists %d keys, expected %d",
            test_settings_control_count(s), want);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.35 */
@@ -618,7 +618,7 @@ static void t15_35_checkbox_is_the_system_control(void)
     test_settings_tab(s, "general");
     HWND box = test_settings_control(s, "autoplay");
     expect(box != NULL, "autoplay has no checkbox");
-    if (!box) { test_settings_close(s); return; }
+    if (!box) { settings_window_close(s); return; }
 
     LONG_PTR style = GetWindowLongPtrW(box, GWL_STYLE);
     expect((style & BS_AUTOCHECKBOX) == BS_AUTOCHECKBOX,
@@ -632,7 +632,7 @@ static void t15_35_checkbox_is_the_system_control(void)
     int bw = rc.right - rc.left, bh = rc.bottom - rc.top;
 
     Frame* f = test_window_capture(s->_hwnd);
-    if (!f) { test_settings_close(s); return; }
+    if (!f) { settings_window_close(s); return; }
 
     int want_r = cfg->display_bg[0], want_g = cfg->display_bg[1], want_b = cfg->display_bg[2];
     int pr, pg, pb;
@@ -652,7 +652,7 @@ static void t15_35_checkbox_is_the_system_control(void)
                  (SendMessageW(box, BM_GETCHECK, 0, 0) == BST_CHECKED) ? BST_UNCHECKED : BST_CHECKED,
                  0);
     Frame* g = test_window_capture(s->_hwnd);
-    if (!g) { test_settings_close(s); return; }
+    if (!g) { settings_window_close(s); return; }
 
     for (int y = tl.y; y < tl.y + bh; ++y)
         for (int x = tl.x; x < tl.x + bw; ++x)
@@ -662,7 +662,7 @@ static void t15_35_checkbox_is_the_system_control(void)
 
     expect(ink_on != ink_off, "the checkbox looks the same checked (%ld ink px) and unchecked (%ld)",
            ink_on, ink_off);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.36 */
@@ -728,7 +728,7 @@ static void t15_36_a_dropdown_shows_and_picks_its_options(void)
               key->enums[count - 1], keys[i], staged ? staged : "");
         free(staged);
     }
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.38 */
@@ -773,7 +773,7 @@ static void t15_38_controls_keep_their_font_after_apply(void)
     HWND strip = test_settings_tab_control(s);
     expect((HFONT)SendMessageW(strip, WM_GETFONT, 0, 0) == s->_label_font,
            "the tab strip keeps the old font after Apply");
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.68 */
@@ -811,7 +811,7 @@ static void t15_68_controls_have_their_font_from_the_start(void)
     HWND strip = test_settings_tab_control(s);
     expect((HFONT)SendMessageW(strip, WM_GETFONT, 0, 0) == s->_label_font,
            "the tab strip has no font before Apply");
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.41 */
@@ -852,7 +852,7 @@ static void t15_41_checkbox_state_shows_without_a_click(void)
         int cw = rc.right - rc.left, ch = rc.bottom - rc.top;
 
         Frame* a = test_window_capture(hwnd);
-        if (!a) { test_settings_close(s); return; }
+        if (!a) { settings_window_close(s); return; }
         long shot_a = 0;
         for (int y = tl.y; y < tl.y + ch; ++y)
             for (int x = tl.x; x < tl.x + cw; ++x) {
@@ -864,7 +864,7 @@ static void t15_41_checkbox_state_shows_without_a_click(void)
 
         SendMessageW(box, BM_SETCHECK, (want == BST_CHECKED) ? BST_UNCHECKED : BST_CHECKED, 0);
         Frame* b = test_window_capture(hwnd);
-        if (!b) { test_settings_close(s); return; }
+        if (!b) { settings_window_close(s); return; }
         long shot_b = 0;
         for (int y = tl.y; y < tl.y + ch; ++y)
             for (int x = tl.x; x < tl.x + cw; ++x) {
@@ -879,7 +879,7 @@ static void t15_41_checkbox_state_shows_without_a_click(void)
 
         SendMessageW(box, BM_SETCHECK, want, 0);
     }
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.46 */
@@ -945,7 +945,7 @@ static void t15_46_revert_and_reset_show_their_state(void)
     /* Filter to one key so its row sits inside the panel band. */
     HWND filter = test_settings_filter(s);
     expect(filter != NULL, "the All settings page has no filter box");
-    if (!filter) { test_settings_close(s); return; }
+    if (!filter) { settings_window_close(s); return; }
     gle_warnif(!SetWindowTextW(filter, L"zoom-step"));
     SendMessageW(s->_panel, WM_COMMAND,
                  MAKELONG(SET_ID_FILTER, EN_CHANGE), (LPARAM)filter);
@@ -953,7 +953,7 @@ static void t15_46_revert_and_reset_show_their_state(void)
     HWND revert = test_settings_revert(s, "zoom-step");
     HWND reset  = test_settings_reset(s, "zoom-step");
     expect(revert && reset, "zoom-step has no revert or reset button");
-    if (!revert || !reset) { test_settings_close(s); return; }
+    if (!revert || !reset) { settings_window_close(s); return; }
     expect(control_client_rect(s, revert, NULL, NULL, NULL, NULL),
            "the zoom-step revert button is parked off the band");
 
@@ -968,7 +968,7 @@ static void t15_46_revert_and_reset_show_their_state(void)
     expect(test_settings_pending(s) > 0, "staging zoom-step left nothing pending");
 
     expect_glyph_faces(s, revert, reset, lit_r, lit_g, lit_b, "usable");
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.47 */
@@ -984,7 +984,7 @@ static void t15_47_a_fixed_value_clears_its_warning(void)
 
     HWND edit = test_settings_control(s, "text-selection-color");
     expect(edit != NULL, "text-selection-color has no edit");
-    if (!edit) { test_settings_close(s); return; }
+    if (!edit) { settings_window_close(s); return; }
 
     HWND dialog = s->_panel;
     int id = SET_ID_CONTROL + (int)(config_find_key("text-selection-color") -
@@ -1012,7 +1012,7 @@ static void t15_47_a_fixed_value_clears_its_warning(void)
            "no swatch for text-selection-color");
     expect(r == 0x12 && g == 0x34 && b == 0x56,
            "the swatch reads %d,%d,%d after the fix", r, g, b);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 
@@ -1044,7 +1044,7 @@ static void t15_64_every_edit_scrolls(void)
 
     HWND filter = test_settings_filter(s);
     expect(filter != NULL, "the All settings page has no filter box");
-    if (!filter) { test_settings_close(s); return; }
+    if (!filter) { settings_window_close(s); return; }
     expect((style_of(filter) & ES_AUTOHSCROLL) != 0, "the filter box has no auto-scroll");
 
     gle_warnif(!SetWindowTextW(filter, L""));
@@ -1052,7 +1052,7 @@ static void t15_64_every_edit_scrolls(void)
     expect(GetWindowTextLengthW(filter) == 52,
            "the filter box kept only %d of the 52 characters typed",
            GetWindowTextLengthW(filter));
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.63 */
@@ -1083,13 +1083,13 @@ static void t15_63_reset_state_is_per_key(void)
     }
 
     expect(a >= 0 && b >= 0, "fewer than two keys sit on their default value");
-    if (a < 0 || b < 0) { test_settings_close(s); return; }
+    if (a < 0 || b < 0) { settings_window_close(s); return; }
 
     HWND reset_a = test_settings_reset(s, table[a].name);
     HWND reset_b = test_settings_reset(s, table[b].name);
     expect(reset_a && reset_b, "'%s' or '%s' has no reset button",
            table[a].name, table[b].name);
-    if (!reset_a || !reset_b) { test_settings_close(s); return; }
+    if (!reset_a || !reset_b) { settings_window_close(s); return; }
 
     expect(!IsWindowEnabled(reset_a), "the reset of '%s' is enabled on its default value",
            table[a].name);
@@ -1106,7 +1106,7 @@ static void t15_63_reset_state_is_per_key(void)
     expect(IsWindowEnabled(reset_a), "the reset of '%s' stayed disabled", table[a].name);
     expect(!IsWindowEnabled(reset_b), "staging '%s' enabled the reset of '%s'",
            table[a].name, table[b].name);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.62 */
@@ -1190,7 +1190,7 @@ static void t15_62_every_control_fills_its_row(void)
 
     expect(checked == total, "only %d of %d keys with a tab were measured",
            checked, total);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.61 */
@@ -1279,7 +1279,7 @@ static void t15_61_a_font_button_opens_the_font_picker(void)
 
     expect(test_settings_pending(s) == 2, "the two font picks left %d pending changes",
            test_settings_pending(s));
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.59 */
@@ -1296,7 +1296,7 @@ static void t15_59_the_swatch_opens_the_color_picker(void)
 
     HWND swatch = test_settings_swatch_button(s, "display-background");
     expect(swatch != NULL, "display-background has no colour preview");
-    if (!swatch) { test_settings_close(s); return; }
+    if (!swatch) { settings_window_close(s); return; }
 
     LONG_PTR style = GetWindowLongPtrW(swatch, GWL_STYLE);
     expect((style & BS_OWNERDRAW) == BS_OWNERDRAW, "the preview is not a button");
@@ -1362,7 +1362,7 @@ static void t15_59_the_swatch_opens_the_color_picker(void)
 
     expect(test_settings_pending(s) == 1, "the picked colour left %d pending changes",
            test_settings_pending(s));
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.65 */
@@ -1402,7 +1402,7 @@ static void t15_65_every_dropdown_has_a_row_per_option(void)
     }
 
     expect(checked > 0, "no dropdown was measured");
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.70 */
@@ -1442,7 +1442,7 @@ static void t15_70_revert_and_reset_show_on_every_tab(void)
         expect(listed > 0, "the '%s' tab lists no keys", tab);
     }
 
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.71 */
@@ -1459,7 +1459,7 @@ static void t15_71_chips_resize_with_the_trigger_text(void)
 
     HWND edit = test_settings_control(s, "bind-zoom-cycle");
     expect(edit != NULL, "bind-zoom-cycle has no edit");
-    if (!edit) { test_settings_close(s); return; }
+    if (!edit) { settings_window_close(s); return; }
 
     gle_warnif(!SetWindowTextW(edit, L"q, w"));
     expect(test_settings_chip_count(s, "bind-zoom-cycle") == 2,
@@ -1469,7 +1469,7 @@ static void t15_71_chips_resize_with_the_trigger_text(void)
     for (int i = 0; i < 2; ++i) {
         HWND chip = test_settings_chip(s, "bind-zoom-cycle", i);
         expect(chip != NULL, "there is no chip %d", i);
-        if (!chip) { test_settings_close(s); return; }
+        if (!chip) { settings_window_close(s); return; }
         RECT rc;
         expect(GetWindowRect(chip, &rc), "chip %d has no rectangle", i);
         before[i] = rc.right - rc.left;
@@ -1500,7 +1500,7 @@ static void t15_71_chips_resize_with_the_trigger_text(void)
           "the last chip stops %d px short of the glyph band",
           s->_pad + s->_panel_w - band - tr.x);
 
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.72 */
@@ -1516,7 +1516,7 @@ static void t15_72_typing_back_the_staged_value_clears_the_warning(void)
 
     HWND edit = test_settings_control(s, "text-selection-color");
     expect(edit != NULL, "text-selection-color has no edit");
-    if (!edit) { test_settings_close(s); return; }
+    if (!edit) { settings_window_close(s); return; }
 
     HWND dialog = s->_panel;
     int id = SET_ID_CONTROL + (int)(config_find_key("text-selection-color") -
@@ -1545,7 +1545,7 @@ static void t15_72_typing_back_the_staged_value_clears_the_warning(void)
                test_settings_warning_count(s), test_settings_warning(s, 0));
     }
 
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.74 */
@@ -1594,7 +1594,7 @@ static void t15_74_int_keys_get_updown_arrows(void)
     }
 
     expect(ints > 0, "no int key was checked");
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* Press one of the arrows of an up-down control: the top half of its window is
@@ -1626,7 +1626,7 @@ static void t15_75_the_arrows_step_the_value(void)
     HWND edit = test_settings_control(s, key);
     HWND spin = test_settings_spin(s, key);
     expect(edit && spin, "%s has no edit or no arrows", key);
-    if (!edit || !spin) { test_settings_close(s); return; }
+    if (!edit || !spin) { settings_window_close(s); return; }
 
     char want[16];
     int pos = (int)SendMessageW(spin, UDM_GETPOS32, 0, 0);
@@ -1662,7 +1662,7 @@ static void t15_75_the_arrows_step_the_value(void)
     int top = (int)SendMessageW(spin, UDM_GETPOS32, 0, 0);
     expect(top == (int)found->max, "past the limit the arrows went to %d", top);
 
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 const Test phase15_input_tests[] = {

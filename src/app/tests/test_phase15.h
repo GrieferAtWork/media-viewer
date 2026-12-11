@@ -22,6 +22,5 @@ extern const Test phase15_edit_tests[];        /* T15.55, T15.56 */
 SettingsWindow* test_settings_open(void);
 void            test_settings_tab(SettingsWindow* s, const char* tab_id);
 void            test_settings_click(SettingsWindow* s, const char* which);
-void            test_settings_close(SettingsWindow* s);
 
 #endif

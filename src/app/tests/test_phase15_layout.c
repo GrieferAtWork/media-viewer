@@ -97,7 +97,7 @@ static void t15_34_no_line_between_the_tab_strip_and_the_page(void)
             test_frame_free(f);
         }
     }
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.37 */
@@ -147,7 +147,7 @@ static void t15_37_a_vertical_resize_keeps_the_strip_tight(void)
             test_frame_free(f);
         }
     }
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.39 */
@@ -168,7 +168,7 @@ static void t15_50_a_layout_with_nothing_changed_moves_nothing(void)
     for (int i = 0; i < (int)countof(keys); ++i) {
         HWND h = test_settings_control(s, keys[i]);
         expect(h != NULL, "'%s' has no control", keys[i]);
-        if (!h) { test_settings_close(s); return; }
+        if (!h) { settings_window_close(s); return; }
         expect(GetWindowRect(h, &before[i]), "the '%s' control has no rectangle", keys[i]);
     }
 
@@ -190,7 +190,7 @@ static void t15_50_a_layout_with_nothing_changed_moves_nothing(void)
     }
 
     expect(s->_dirty == false, "a layout with no changes left the page marked dirty");
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.51 */
@@ -214,7 +214,7 @@ static void t15_51_resizing_the_all_page_is_fast(void)
     }
 
     expect(total < 400, "eight resizes of the All settings page took %llu ms", total);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.52 */
@@ -235,7 +235,7 @@ static void t15_52_a_height_change_leaves_the_page_alone(void)
     for (int i = 0; i < (int)countof(keys); ++i) {
         HWND h = test_settings_control(s, keys[i]);
         expect(h != NULL, "'%s' has no control", keys[i]);
-        if (!h) { test_settings_close(s); return; }
+        if (!h) { settings_window_close(s); return; }
         expect(GetWindowRect(h, &before[i]), "the '%s' control has no rectangle", keys[i]);
     }
 
@@ -271,7 +271,7 @@ static void t15_52_a_height_change_leaves_the_page_alone(void)
               "the page extends %d px past the window's client area",
               by + bh - client_height(s->_hwnd));
     }
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.53 */
@@ -290,15 +290,15 @@ static void t15_53_a_control_outside_the_page_is_clipped(void)
     HWND h = s->_hwnd;
     HWND box = test_settings_control(s, "autoplay");
     expect(box != NULL, "'autoplay' has no control");
-    if (!box) { test_settings_close(s); return; }
+    if (!box) { settings_window_close(s); return; }
 
     int px, py, pw, ph;
-    if (!test_settings_panel_rect(s, &px, &py, &pw, &ph)) { test_settings_close(s); return; }
+    if (!test_settings_panel_rect(s, &px, &py, &pw, &ph)) { settings_window_close(s); return; }
 
     gle_warnif(!MoveWindow(box, 30, ph + 10, 30, 30, TRUE));
 
     Frame* f = test_window_capture(h);
-    if (!f) { test_settings_close(s); return; }
+    if (!f) { settings_window_close(s); return; }
 
     int r, g, b, a;
     expect(test_frame_px(f, px + 45, py + ph + 25, &r, &g, &b, &a),
@@ -309,7 +309,7 @@ static void t15_53_a_control_outside_the_page_is_clipped(void)
            px + 45, py + ph + 25, r, g, b);
 
     test_frame_free(f);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.54 */
@@ -372,7 +372,7 @@ static void t15_54_a_tab_change_starts_the_page_at_the_top(void)
            outside, rows);
 
     Frame* f = test_window_capture(h);
-    if (!f) { test_settings_close(s); return; }
+    if (!f) { settings_window_close(s); return; }
 
     int painted = 0;
     for (int r = 0; r < rows; ++r) {
@@ -384,7 +384,7 @@ static void t15_54_a_tab_change_starts_the_page_at_the_top(void)
     expect(painted == rows, "the 'zoom' page paints %d of its %d labels", painted, rows);
 
     test_frame_free(f);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 const Test phase15_layout_tests[] = {

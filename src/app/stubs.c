@@ -11,10 +11,6 @@
 #include "vieworder_explorer.h"
 #include "test_context.h"
 
-#ifndef WITHOUT_TESTS
-static bool g_selftest = false;   /* records replace the real side effects */
-#endif // !WITHOUT_TESTS
-
 /* ShellExecuteW takes UTF-16, so every open goes through here. */
 static void shell_open(const char* path)
 {
@@ -28,7 +24,7 @@ void open_externally(const char* path)
 {
     if (!path) return;
 #ifndef WITHOUT_TESTS
-    if (g_selftest) {
+    if (stubs_active()) {
         TestContext* c = test_context();
         free(c->last_open);
         c->last_open = heap_strdup(path);
@@ -45,7 +41,7 @@ void open_externally(const char* path)
 void show_in_explorer(const char* file, HWND origin_window)
 {
 #ifndef WITHOUT_TESTS
-    if (g_selftest) {
+    if (stubs_active()) {
         TestContext* c = test_context();
         free(c->last_explorer);
         c->last_explorer = heap_strdup(file ? file : "");
@@ -85,7 +81,7 @@ void copy_to_clipboard(const char* text)
     if (!text) return;
 
 #ifndef WITHOUT_TESTS
-    if (g_selftest) {
+    if (stubs_active()) {
         TestContext* c = test_context();
         free(c->last_clipboard);
         c->last_clipboard = heap_strdup(text);
@@ -139,7 +135,7 @@ void copy_to_clipboard(const char* text)
 bool confirm_yes_no(HWND owner, const char* title, const char* text)
 {
 #ifndef WITHOUT_TESTS
-    if (g_selftest) {
+    if (stubs_active()) {
         TestContext* c = test_context();
         free(c->last_confirm);
         c->last_confirm = heap_format("%s: %s", title ? title : "", text ? text : "");
@@ -164,7 +160,7 @@ bool move_to_trash(const char* path)
     if (!path || !path[0]) return false;
 
 #ifndef WITHOUT_TESTS
-    if (g_selftest) {
+    if (stubs_active()) {
         TestContext* c = test_context();
         if (c->trash_count == c->trash_space) {
             size_t space = c->trash_space ? c->trash_space * 2 : 8;
@@ -213,7 +209,7 @@ bool register_restart(const char* command_line)
     if (!command_line) return false;
 
 #ifndef WITHOUT_TESTS
-    if (g_selftest) {
+    if (stubs_active()) {
         TestContext* c = test_context();
         free(c->last_restart);
         c->last_restart = heap_strdup(command_line);
@@ -230,10 +226,6 @@ bool register_restart(const char* command_line)
 }
 
 #ifndef WITHOUT_TESTS
-bool stubs_active(void) { return g_selftest; }
-
-void stubs_set_selftest(bool on) { g_selftest = on; }
-
 /* Null audio sink: the decode/resample path still runs, nothing is played. */
 void test_audio_sink_write(const short* pcm, int sample_count)
 {

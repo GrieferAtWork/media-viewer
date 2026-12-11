@@ -120,7 +120,7 @@ static void record_failure(const char* message)
     }
 
     ctx->failure_count++;
-    printf("  FAIL  %-8s %s\n", test_current_id(), message);
+    test_context_printf("  FAIL  %-8s %s\n", test_current_id(), message);
     fflush(stdout);
 }
 
@@ -358,22 +358,6 @@ int test_ink_extent(const Frame* f, int y0, int y1, int* left, int* right)
     return n;
 }
 
-/* Shared runtime state, back to what a fresh run has. Window state is not
-   touched here: every test builds and destroys its own window. */
-static void test_reset_state(void)
-{
-    loader_pool_clear(); /* no worker thread is parked      */
-    test_context_reset();
-    Config* cfg = app_config(test_app());
-    config_set(cfg, "default-zoom-image",     "100");
-    config_set(cfg, "default-zoom-animation", "100");
-    config_set(cfg, "default-zoom-video",     "100");
-    config_set(cfg, "video-hardware-decode",  "none");
-    test_config_set_int(cfg, "preload-prev-count", 0);
-    test_config_set_int(cfg, "preload-next-count", 0);
-    test_config_set_int(cfg, "preload-threads", 0);
-}
-
 static void run_test(const Test *test)
 {
     switch (test->kind) {
@@ -408,10 +392,18 @@ static void run_test(const Test *test)
 static bool test_attempt(const Test *test, long long *elapsed_out)
 {
     TestContext* ctx = test_context();
-    test_reset_state();
+    loader_pool_clear(); /* no worker thread is parked      */
+    test_context_reset(ctx);
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "default-zoom-image",     "100");
+    config_set(cfg, "default-zoom-animation", "100");
+    config_set(cfg, "default-zoom-video",     "100");
+    config_set(cfg, "video-hardware-decode",  "none");
+    test_config_set_int(cfg, "preload-prev-count", 0);
+    test_config_set_int(cfg, "preload-next-count", 0);
+    test_config_set_int(cfg, "preload-threads", 0);
 
     int failures_before = ctx->failure_count;
-    ctx->current_id = test->id;
     gle_warnif(!QueryPerformanceCounter(&ctx->test_start));
 
     run_test(test);
@@ -439,17 +431,78 @@ static bool string_in_list(const char** list, int count, const char* value)
     return false;
 }
 
+void test_run_one(const Test* test)
+{
+    TestContext* ctx = test_context();
+    int failures_before = ctx->failure_count;
+    long long ms[TEST_BUDGET_ATTEMPTS] = {0};
+    int attempts = 0;
+    bool inside_budget = false;
+    ctx->current_id = test->id;
+
+    /* A test that runs past its budget is re-run (up to
+       TEST_BUDGET_ATTEMPTS times in total) and only failed if every
+       attempt is slow. */
+    for (int attempt = 1; attempt <= TEST_BUDGET_ATTEMPTS; ++attempt) {
+        /* A clean slate: every system's state, then the documented defaults.
+           The zoom pin keeps the composite 1:1, so pixel probes can compare a
+           screen pixel with a media pixel directly; the zoom and pan tests set
+           their own mode. */
+        if (!test_attempt(test, &ms[attempts])) {
+            if (!test_budget_is_last_attempt(attempt)) {
+                test_context_printf("WARN  %-8s %-42s attempt %d/%d ran past the budget "
+                                    "(%lld ms > %d ms): re-running\n",
+                                    test->id, test->name, attempt, TEST_BUDGET_ATTEMPTS,
+                                    ms[attempts], TEST_BUDGET_MS);
+                fflush(stdout);
+            }
+        } else {
+            inside_budget = true;
+        }
+        attempts++;
+        if (inside_budget) break;
+    }
+
+    if (!inside_budget) {
+        char* why = heap_format("budget exceeded on all %d attempts: "
+                                "%lld ms, %lld ms, %lld ms (limit %d ms)",
+                                attempts, ms[0], ms[1], ms[2], TEST_BUDGET_MS);
+        record_failure(why);
+        free(why);
+    }
+
+    ctx->ran++;
+    if (ctx->failure_count == failures_before) {
+        if (attempts > 1) {
+            ctx->re_ran++;
+            long long slowest = 0;
+            for (int i = 0; i < attempts - 1; ++i)
+                if (ms[i] > slowest) slowest = ms[i];
+
+            test_context_printf("WARN  %-8s %-42s passed on attempt %d/%d: %d earlier "
+                                "attempt(s) ran past the budget (slowest %lld ms > %d ms)\n",
+                                test->id, test->name, attempts, TEST_BUDGET_ATTEMPTS,
+                                attempts - 1, slowest, TEST_BUDGET_MS);
+            test_context_printf("      Re-running a slow test is allowed and does not "
+                                "count as a failure, but it should be avoided: fix the "
+                                "test so it fits the budget.\n");
+            fflush(stdout);
+        }
+        if (ctx->verbose)
+            test_context_printf("PASS %-8s %-42s (%lld ms)\n",
+                                test->id, test->name, ms[attempts - 1]);
+        ctx->passed++;
+    }
+    ctx->current_id = "";
+}
+
 /* The report: the header line and the closing summary are always printed, a
    `FAIL` line always accompanies an assertion failure, a `WARN` line marks a test
    that needed a re-run, and a `PASS` line per test only when `verbose` is set. */
 int test_run_all(const int* phases, int phase_count,
-                 const char** only_ids, int only_count, bool verbose)
+                 const char** only_ids, int only_count)
 {
     TestContext* ctx = test_context();
-
-    int ran = 0;
-    int passed = 0;
-    int re_ran = 0;
 
     printf("self-test suite: %d test(s)\n", test_total());
     fflush(stdout);
@@ -458,72 +511,12 @@ int test_run_all(const int* phases, int phase_count,
         if (phase_count > 0 && !int_in_list(phases, phase_count, g_tables[t].phase)) continue;
         for (const Test* test = g_tables[t].tests; test->id; ++test) {
             if (only_count > 0 && !string_in_list(only_ids, only_count, test->id)) continue;
-
-            int failures_before = ctx->failure_count;
-            long long ms[TEST_BUDGET_ATTEMPTS] = {0};
-            int attempts = 0;
-            bool inside_budget = false;
-
-            /* A test that runs past its budget is re-run (up to
-               TEST_BUDGET_ATTEMPTS times in total) and only failed if every
-               attempt is slow. */
-            for (int attempt = 1; attempt <= TEST_BUDGET_ATTEMPTS; ++attempt) {
-                /* A clean slate: every system's state, then the documented defaults.
-                   The zoom pin keeps the composite 1:1, so pixel probes can compare a
-                   screen pixel with a media pixel directly; the zoom and pan tests set
-                   their own mode. */
-                if (!test_attempt(test, &ms[attempts])) {
-                    if (!test_budget_is_last_attempt(attempt)) {
-                        printf("WARN  %-8s %-42s attempt %d/%d ran past the budget "
-                               "(%lld ms > %d ms): re-running\n",
-                               test->id, test->name, attempt, TEST_BUDGET_ATTEMPTS,
-                               ms[attempts], TEST_BUDGET_MS);
-                        fflush(stdout);
-                    }
-                } else {
-                    inside_budget = true;
-                }
-                attempts++;
-                if (inside_budget) break;
-            }
-
-            if (!inside_budget) {
-                char* why = heap_format("budget exceeded on all %d attempts: "
-                                        "%lld ms, %lld ms, %lld ms (limit %d ms)",
-                                        attempts, ms[0], ms[1], ms[2], TEST_BUDGET_MS);
-                record_failure(why);
-                free(why);
-            }
-
-            ran++;
-            if (ctx->failure_count == failures_before) {
-                if (attempts > 1) {
-                    re_ran++;
-                    long long slowest = 0;
-                    for (int i = 0; i < attempts - 1; ++i)
-                        if (ms[i] > slowest) slowest = ms[i];
-
-                    printf("WARN  %-8s %-42s passed on attempt %d/%d: %d earlier "
-                           "attempt(s) ran past the budget (slowest %lld ms > %d ms)\n",
-                           test->id, test->name, attempts, TEST_BUDGET_ATTEMPTS,
-                           attempts - 1, slowest, TEST_BUDGET_MS);
-                    printf("      Re-running a slow test is allowed and does not "
-                           "count as a failure, but it should be avoided: fix the "
-                           "test so it fits the budget.\n");
-                    fflush(stdout);
-                }
-                if (verbose)
-                    printf("PASS %-8s %-42s (%lld ms)\n",
-                           test->id, test->name, ms[attempts - 1]);
-                passed++;
-            }
+            test_run_one(test);
         }
     }
 
-    ctx->current_id = "";
-
     printf("\n");
-    if (ran == 0) {
+    if (ctx->ran == 0) {
         printf("no test matched the filter (phase=");
         for (int i = 0; i < phase_count; ++i) printf(i ? ",%d" : "%d", phases[i]);
         if (phase_count == 0) printf("any");
@@ -534,15 +527,15 @@ int test_run_all(const int* phases, int phase_count,
         return 2;
     }
 
-    if (re_ran)
-        printf("%d test(s) needed a re-run to stay inside the budget\n", re_ran);
+    if (ctx->re_ran)
+        printf("%d test(s) needed a re-run to stay inside the budget\n", ctx->re_ran);
 
     if (ctx->failure_count == 0) {
-        printf("ALL TESTS PASSED (%d)\n", ran);
+        printf("ALL TESTS PASSED (%d)\n", ctx->ran);
         return 0;
     }
 
-    printf("%d assertion(s) failed, %d test(s) passed\n", ctx->failure_count, passed);
+    printf("%d assertion(s) failed, %d test(s) passed\n", ctx->failure_count, ctx->passed);
     return 1;
 }
 

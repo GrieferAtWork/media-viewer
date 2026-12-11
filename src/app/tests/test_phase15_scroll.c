@@ -165,7 +165,7 @@ static void t15_31_the_scrollbar_appears_only_when_the_page_overflows(void)
            "growing the window kept the scrollbar although the page fits again");
     expect(scroll_max(s) == 0, "the scroll range is %d after the page fits again",
            scroll_max(s));
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.32 */
@@ -252,7 +252,7 @@ static void t15_32_scrolling_moves_the_rows_and_the_thumb(void)
         if (y >= py) ++moved;
     }
     expect(moved > 0, "no row moved down after a line-down request");
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.33 */
@@ -290,7 +290,7 @@ static void t15_33_a_filtered_page_that_fits_has_no_scrollbar(void)
     expect(test_settings_scrollbar(s) != NULL,
            "clearing the filter did not bring the scrollbar back");
     expect(scroll_max(s) > 0, "the full page has no scroll range (%d)", scroll_max(s));
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.39 */
@@ -315,7 +315,7 @@ static void t15_39_scrolled_controls_stay_inside_the_panel(void)
         scroll_to(s, SB_LINEDOWN, 0);
 
         Frame* f = test_window_capture(h);
-        if (!f) { test_settings_close(s); return; }
+        if (!f) { settings_window_close(s); return; }
 
         int clipped = 0;
         for (int r = 0; r < s->_row_count; ++r) {
@@ -360,7 +360,7 @@ static void t15_39_scrolled_controls_stay_inside_the_panel(void)
 
         test_frame_free(f);
     }
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.40 */
@@ -430,7 +430,7 @@ static void t15_40_the_thumb_matches_the_visible_page(void)
     expect(wider_thumb > thumb,
            "the thumb stayed %d px while the page grew from %d to %d px",
            thumb, (int)si.nPage, (int)wide.nPage);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.42 */
@@ -449,7 +449,7 @@ static void t15_42_dragging_the_thumb_moves_the_page(void)
 
     HWND bar = test_settings_scrollbar(s);
     expect(bar != NULL, "the overflowing page has no scrollbar");
-    if (!bar) { test_settings_close(s); return; }
+    if (!bar) { settings_window_close(s); return; }
 
     SCROLLINFO si;
     expect(bar_scroll_info(s, &si), "the scrollbar carries no scroll info");
@@ -503,7 +503,7 @@ static void t15_42_dragging_the_thumb_moves_the_page(void)
     scroll_to(s, SB_ENDSCROLL, 0);
     test_settings_scroll(s, &max, &pos);
     expect(pos == max, "ending the drag moved the page from %d to %d", max, pos);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.43 */
@@ -542,7 +542,7 @@ static void t15_43_the_panel_has_one_vertical_scrollbar(void)
     expect(GetClientRect(s->_panel, &page), "the page window has no client area");
     expect(bh == page.bottom - page.top, "the scroll bar is %d px tall, the page is %d px",
            bh, page.bottom - page.top);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.45 */
@@ -586,7 +586,7 @@ static void t15_45_the_wheel_scrolls_the_page(void)
     SendMessageW(hwnd, WM_MOUSEWHEEL, (WPARAM)(unsigned)(-WHEEL_DELTA << 16), 0);
     test_settings_scroll(s, &max, &pos);
     expect(max == 0 && pos == 0, "the wheel scrolled a page that fits to %d", pos);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.49 */
@@ -634,7 +634,7 @@ static void t15_49_the_page_is_a_window_with_a_scroll_bar(void)
     expect(test_settings_scroll_info(s, &fits), "the fitting page has no scroll info");
     expect((int)fits.nPage > fits.nMax, "the fitting page still has a scroll range");
     expect(test_settings_scrollbar(s) == NULL, "the fitting page still shows a scroll bar");
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.60 */
@@ -720,7 +720,7 @@ static void t15_60_scrolling_shifts_every_control_with_the_page(void)
                name, y, py + row->y);
     }
 
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.76 */
@@ -776,7 +776,7 @@ static void t15_76_the_spin_arrows_keep_the_page_scrolled(void)
                name, y, py + row->y - pos);
     }
 
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 const Test phase15_scroll_tests[] = {

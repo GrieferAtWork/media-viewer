@@ -53,13 +53,13 @@ int main(void)
     perf_trace_start();
 #endif // !WITHOUT_TESTS
 
+    /* Attach the spawning console if none was inherited: the report needs it. */
+    util_attach_console();
+
     /* Registering a window as a drop target needs OLE's COM initialisation:
        with plain CoInitializeEx, RegisterDragDrop fails. */
     g_ole_ready = SUCCEEDED(OleInitialize(NULL));
     gle_warnif(!g_ole_ready);
-
-    /* Attach the spawning console if none was inherited: the report needs it. */
-    util_attach_console();
 
     /* The wide command line: the CRT's argv is ANSI, so a file name with
        non-ASCII characters would arrive as '?'. */
@@ -146,12 +146,11 @@ static int run_selftest(CliOptions* opt)
 {
     int rc = 3;
     TRACE_THREAD_CRASHES_BEGIN();
-    test_context_init();
+    test_context_init(opt->verbose);
     test_debug_runtime_setup();
     setvbuf(stdout, NULL, _IONBF, 0);
     setvbuf(stderr, NULL, _IONBF, 0);
     fixtures_prepare();
-    stubs_set_selftest(true);
 
     if (opt->list) {
         test_list();
@@ -162,7 +161,7 @@ static int run_selftest(CliOptions* opt)
     }
 
     rc = test_run_all(opt->phases, opt->phase_count,
-                      opt->only_ids, opt->only_count, opt->verbose);
+                      opt->only_ids, opt->only_count);
     cli_fini(opt);
     test_context_fini();
     shutdown_globals();

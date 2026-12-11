@@ -25,13 +25,6 @@ SettingsWindow* test_settings_open(void)
     return s;
 }
 
-/* Releases the dialog the test opened. Save destroys the window itself, so the
-   handle is only used while it still belongs to the live settings window. */
-void test_settings_close(SettingsWindow* s)
-{
-    if (s && settings_window_current() == s) settings_window_close(s);
-}
-
 static int tab_of(const SettingsWindow* s, const char* id)
 {
     if (!id) return -1;
@@ -81,7 +74,7 @@ static void t15_1_every_key_has_a_control(void)
     /* Sorted by name, each key exactly once. */
     const ConfigKey* table = config_key_table();
     int* order = (int*)malloc((size_t)keys * sizeof(int));
-    if (!order) { test_settings_close(s); return; }
+    if (!order) { settings_window_close(s); return; }
     for (int i = 0; i < keys; ++i) order[i] = i;
     for (int i = 0; i < keys; ++i)
         for (int j = i + 1; j < keys; ++j)
@@ -96,7 +89,7 @@ static void t15_1_every_key_has_a_control(void)
                i, shown ? shown : "", table[order[i]].name);
     }
     free(order);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.2 */
@@ -129,7 +122,7 @@ static void t15_2_tabs_hold_their_own_keys(void)
                "the '%s' tab shows %d controls, expected %d", tab,
                test_settings_control_count(s), expect_count);
     }
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.3 */
@@ -164,7 +157,7 @@ static void t15_3_apply_commits_the_stage(void)
     free(live);
     expect(test_settings_pending(s) == 0, "Apply left %d pending changes",
            test_settings_pending(s));
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.4 */
@@ -177,7 +170,6 @@ static void t15_4_apply_repaints(Window* win)
     if (!s) return;
 
     test_press(win, CMD_SETTINGS, 1);   /* close: the scene is rebuilt below */
-    test_settings_close(s);
 
     config_set(cfg, "display-background", "#00ff00");
     Frame* f = test_open_scene(win, 500, 300);
@@ -196,7 +188,7 @@ static void t15_4_apply_repaints(Window* win)
     f = test_open_scene(win, 500, 300);
     expect_region_is(f, 1, 1, 5, 5, 0, 0, 255, 255, "the background after Apply");
     test_close_scene(win, f);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.5 */
@@ -225,7 +217,7 @@ static void t15_5_cancel_discards_edits(void)
     expect(live && strcmp(live, "0.1") == 0,
            "Cancel changed the live zoom-step to '%s'", live ? live : "");
     free(live);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.6 */
@@ -252,7 +244,7 @@ static void t15_6_invalid_input_is_rejected(void)
            "the non-numeric tile size was accepted");
     expect(test_settings_warning_count(s) > 1, "the second rejection produced no warning");
     free(control);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.7 */
@@ -272,7 +264,7 @@ static void t15_7_out_of_range_is_clamped(void)
     expect(staged && strcmp(staged, "10000") == 0,
            "the tile size clamped to '%s' instead of 10000", staged ? staged : "");
     free(staged);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.8 */
@@ -299,7 +291,7 @@ static void t15_8_derived_bar_height(void)
     expect(live && strcmp(live, "40") == 0,
            "after Apply the bar height is '%s'", live ? live : "");
     free(live);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.9 */
@@ -344,7 +336,6 @@ static void t15_9_apply_save_persists(void)
            "reload gave zoom-step '%s'", live ? live : "");
     free(live);
     expect(test_config_warning_count(cfg) == 0, "loading the written file produced warnings");
-    test_settings_close(s);
 }
 
 /* -------------------------------------------------------------- T15.10 */
@@ -368,7 +359,7 @@ static void t15_10_window_position_saved(void)
     expect(y && strcmp(y, "456") == 0, "window-y reads '%s'", y ? y : "");
     free(x);
     free(y);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.11 */
@@ -392,7 +383,7 @@ static void t15_11_position_remembered_off(void)
     expect(x && strcmp(x, "-1") == 0, "window-x is '%s' although remembering is off",
            x ? x : "");
     free(x);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.12 */
@@ -422,7 +413,7 @@ static void t15_12_binding_chips(void)
     expect(!test_settings_set_text(s, "bind-zoom-cycle", "qqqqq"),
            "an unparseable trigger list was accepted");
     expect(test_settings_warning_count(s) > 0, "the bad trigger list produced no warning");
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.13 */
@@ -466,7 +457,7 @@ static void t15_13_all_page_scrolls_and_filters(void)
             if (strstr(table[i].name, "zoom") != NULL) ++want;
         expect(listed == want, "the filter 'zoom' lists %d keys, expected %d", listed, want);
     }
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* ----------------------------------------------------------- pixel checks */
@@ -504,7 +495,7 @@ static void t15_14_tab_strip_paints_and_fits(void)
     if (!s) return;
 
     Frame* f = capture_settings(s);
-    if (!f) { test_settings_close(s); return; }
+    if (!f) { settings_window_close(s); return; }
 
     RECT client;
     gle_warnif(!GetClientRect(s->_hwnd, &client));
@@ -520,7 +511,7 @@ static void t15_14_tab_strip_paints_and_fits(void)
     }
 
     test_frame_free(f);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.15 */
@@ -544,7 +535,7 @@ static void t15_15_row_labels_are_painted(void)
                "the '%s' row is not on the page", table[i].name);
 
         Frame* f = capture_settings(s);
-        if (!f) { test_settings_close(s); return; }
+        if (!f) { settings_window_close(s); return; }
 
         int x, y, w, h;
         expect(test_settings_label_rect(s, table[i].name, &x, &y, &w, &h),
@@ -555,7 +546,7 @@ static void t15_15_row_labels_are_painted(void)
     }
     expect(checked > 0, "the zoom tab lists no keys");
 
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.16 */
@@ -576,7 +567,7 @@ static void t15_16_swatch_visible_against_dark_panel(void)
     expect(test_settings_swatch_rect(s, key, &x, &y, &w, &h), "no swatch rectangle for '%s'", key);
 
     Frame* f = capture_settings(s);
-    if (!f) { test_settings_close(s); return; }
+    if (!f) { settings_window_close(s); return; }
 
     int pr, pg, pb;
     expect(test_frame_px(f, x + w / 2, y + h / 2, &pr, &pg, &pb, NULL), "the swatch is outside the capture");
@@ -590,7 +581,7 @@ static void t15_16_swatch_visible_against_dark_panel(void)
     expect(differing_pixels(f, x, y, w, h) > 0, "the swatch has no frame");
 
     test_frame_free(f);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 static int ink_count(HWND hwnd, const Frame* f)
@@ -612,7 +603,7 @@ static void t15_17_footer_status_and_buttons(void)
     if (!s) return;
 
     Frame* f = capture_settings(s);
-    if (!f) { test_settings_close(s); return; }
+    if (!f) { settings_window_close(s); return; }
 
     int x, y, w, h;
     expect(test_settings_status_rect(s, &x, &y, &w, &h), "the status line has no rectangle");
@@ -626,7 +617,7 @@ static void t15_17_footer_status_and_buttons(void)
     }
 
     test_frame_free(f);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.18 */
@@ -651,7 +642,7 @@ static void t15_18_clicking_a_tab_selects_it(void)
 
     expect(test_settings_active_tab(s) == 4, "clicking the strip did not select the zoom tab");
     expect(test_settings_control(s, "zoom-step") != NULL, "the zoom page was not rebuilt");
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.44 */
@@ -686,7 +677,7 @@ static void t15_44_headings_are_bold_and_options_indented(void)
         free(face);
     }
     HFONT plain_font = CreateFontIndirectW(&plain);
-    if (!plain_font) { test_settings_close(s); return; }
+    if (!plain_font) { settings_window_close(s); return; }
 
     static const wchar_t probe[] = L"Surface";
     HDC dc = GetDC(hwnd);
@@ -712,12 +703,12 @@ static void t15_44_headings_are_bold_and_options_indented(void)
         if (ly >= hy + hh) { option_found = true; break; }
     }
     expect(option_found, "no option is listed under the first heading");
-    if (!option_found) { test_settings_close(s); return; }
+    if (!option_found) { settings_window_close(s); return; }
     expect(lx == pad + indent, "the option label starts at %d, expected the padding plus the "
                                "indent %d", lx, pad + indent);
 
     Frame* f = test_window_capture(hwnd);
-    if (!f) { test_settings_close(s); return; }
+    if (!f) { settings_window_close(s); return; }
 
     int bg_r = cfg->display_bg[0], bg_g = cfg->display_bg[1], bg_b = cfg->display_bg[2];
     bool heading_ink = false, gap_ink = false;
@@ -738,7 +729,7 @@ static void t15_44_headings_are_bold_and_options_indented(void)
     expect(heading_ink, "the heading text is not painted at its padding edge");
     expect(!gap_ink, "an option is painted in the indented strip at its left");
     test_frame_free(f);
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.48 */
@@ -818,7 +809,7 @@ static void t15_48_warnings_sit_in_the_status_band(void)
         expect(painted > 0, "the warning line paints no ink");
         test_frame_free(f);
     }
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.66 */
@@ -857,7 +848,7 @@ static void t15_66_apply_marks_the_config_dirty(void)
     /* The stage now matches the live model: applying it again changes nothing. */
     test_settings_click(s, "apply");
     expect(!test_config_dirty(cfg), "Apply of unchanged values marked the config dirty");
-    test_settings_close(s);
+    settings_window_close(s);
 }
 
 /* -------------------------------------------------------------- T15.67 */
@@ -910,11 +901,11 @@ static void t15_67_save_closes_the_dialog(void)
     }
 
     SettingsWindow* again = test_settings_open();
-    if (!again) { test_settings_close(s); return; }
+    if (!again) { return; }
     test_settings_tab(again, "zoom");
     test_settings_click(again, "apply");
     expect(settings_window_current() != NULL, "Apply closed the settings window");
-    test_settings_close(s);
+    settings_window_close(again);
 }
 
 const Test phase15_settings_tests[] = {

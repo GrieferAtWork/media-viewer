@@ -3,6 +3,7 @@
 
 #include "definc.h"
 
+#include <stdarg.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <windows.h>
@@ -51,15 +52,25 @@ typedef struct TestContext {
     const char* failure_file; /* [0..1] */
     int         failure_line;
     DWORD       failure_thread; /* thread that raised that failure                */
+
+    bool        verbose;  /* Enable verbose logging */
+
+    /* State for how many tests were ran. */
+    int         ran;
+    int         passed;
+    int         re_ran;
 } TestContext;
 
 TestContext* test_context(void);
-void test_context_init(void);
-void test_context_reset(void);
+void test_context_reset(TestContext* ctx);
+void test_context_init(bool verbose);
 void test_context_fini(void);
 
+void test_context_printf(const char* format, ...);
+void test_context_vprintf(const char* format, va_list args);
+
 /* The Application the suite runs on. */
-Application* test_app(void);
+#define test_app() (&test_context()->_app)
 #endif // !WITHOUT_TESTS
 
 #endif
