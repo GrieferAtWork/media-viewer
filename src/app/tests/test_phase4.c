@@ -130,8 +130,8 @@ static void expect_screen_matches_image(Window* win, const Frame* f, const Image
 
 static void expect_display_background(const Frame* f, int x0, int y0, int x1, int y1)
 {
-    const Config* c = config();
-    expect_region_is(f, x0, y0, x1, y1, c->display_bg[0], c->display_bg[1], c->display_bg[2], 255,
+    const Config* cfg = app_config(test_app());
+    expect_region_is(f, x0, y0, x1, y1, cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
                      "area outside the image keeps the display background");
 }
 
@@ -280,6 +280,7 @@ static void t4_7_grayscale_png_expands(Window* win)
 
 static void t4_8_alpha_survives_decode(Window* win)
 {
+    Config* cfg = app_config(test_app());
     Frame* f = test_scene(win, "alpha8.png", 640, 480);
     const Image* im = test_media_image(render_media(window_render(win)));
     expect_decoded(win, "alpha8.png");
@@ -306,8 +307,8 @@ static void t4_8_alpha_survives_decode(Window* win)
 
         /* Alpha-aware compositing: over a solid media background a pixel with
            alpha a shows (rgb*a + bg*(255-a) + 127)/255. */
-        config_set("media-background-mode", "solid");
-        test_config_set_colour("media-background", 200, 100, 50);
+        config_set(cfg, "media-background-mode", "solid");
+        test_config_set_colour(cfg, "media-background", 200, 100, 50);
         ui_invalidate(window_render(win));
         test_frame_free(f);
         f = test_frame_capture(win, window_render(win));
@@ -319,8 +320,7 @@ static void t4_8_alpha_survives_decode(Window* win)
             int er, eg, eb, ea;
             test_image_px(im, x, y, &er, &eg, &eb, &ea);
 
-            const Config* c = config();
-            int br = c->media_bg[0], bg = c->media_bg[1], bb = c->media_bg[2];
+            int br = cfg->media_bg[0], bg = cfg->media_bg[1], bb = cfg->media_bg[2];
             int inv = 255 - ea;
             int sr = (er * ea + br * inv + 127) / 255;
             int sg = (eg * ea + bg * inv + 127) / 255;
@@ -583,6 +583,7 @@ static void t4_13_open_externally_control(Window* win)
 
 static void t4_14_stills_decode_without_a_dll(void)
 {
+    Config* cfg = app_config(test_app());
     /* Every still format decodes from code linked into the exe, so nothing has
        been loaded from a DLL: FFmpeg is only pulled in when a video is opened. */
     static const char* stills[] = { "seed8.bmp", "blocks32.jpg", "seed64.png",
@@ -591,7 +592,7 @@ static void t4_14_stills_decode_without_a_dll(void)
     for (int i = 0; i < (int)countof(stills); ++i) {
         char* path = fixture_path(stills[i]);
         MediaStage stage;
-        expect(test_loader_decode_now(path, &stage), "%s failed to decode: %s", stills[i],
+        expect(test_loader_decode_now(cfg, path, &stage), "%s failed to decode: %s", stills[i],
                stage.error ? stage.error : util_last_error());
         loader_clear_stage(&stage);
         free(path);
@@ -610,13 +611,14 @@ static void t4_14_stills_decode_without_a_dll(void)
 
 static void t4_15_error_text_stays_inside_the_media_area(Window* win)
 {
+    const Config* cfg = app_config(test_app());
     /* Narrow frames force both wrapping and a cut inside a long path token. */
     static const int widths[] = { 200, 120 };
     const int overhang = 2;      /* ink may run a pixel or two past a glyph's advance */
 
     for (int i = 0; i < (int)countof(widths); ++i) {
         Frame* f = test_scene(win, "truncated.png", widths[i], 160);
-        int pad  = dpi_scale(config()->bar_pad, (int)window_dpi(win));
+        int pad  = dpi_scale(cfg->bar_pad, (int)window_dpi(win));
 
         int left, right;
         int ink = test_ink_extent(f, 0, f->h, &left, &right);
@@ -636,9 +638,10 @@ static void t4_15_error_text_stays_inside_the_media_area(Window* win)
 
 static void t4_25_grayscale_jpeg_expands_to_gray(void)
 {
+    Config* cfg = app_config(test_app());
     char* path = fixture_path("gray_blocks32.jpg");
     MediaStage stage;
-    expect(test_loader_decode_now(path, &stage), "the grayscale JPEG did not decode: %s",
+    expect(test_loader_decode_now(cfg, path, &stage), "the grayscale JPEG did not decode: %s",
            stage.error ? stage.error : util_last_error());
     free(path);
 
@@ -671,9 +674,10 @@ static void t4_25_grayscale_jpeg_expands_to_gray(void)
 
 static void t4_26_cmyk_jpeg_applies_its_key(void)
 {
+    Config* cfg = app_config(test_app());
     char* path = fixture_path("cmyk_blocks32.jpg");
     MediaStage stage;
-    expect(test_loader_decode_now(path, &stage), "the CMYK JPEG did not decode: %s",
+    expect(test_loader_decode_now(cfg, path, &stage), "the CMYK JPEG did not decode: %s",
            stage.error ? stage.error : util_last_error());
     free(path);
 
@@ -709,6 +713,7 @@ static void t4_26_cmyk_jpeg_applies_its_key(void)
 
 static void t4_29_non_ascii_name_decodes(void)
 {
+    Config* cfg = app_config(test_app());
     char*  name  = heap_dup_w(L"\u30AA\u30F3\u25CB.png");   /* unicode name */
     char*  path  = fixture_path(name);
     char*  seed  = fixture_path("seed8.png");
@@ -721,7 +726,7 @@ static void t4_29_non_ascii_name_decodes(void)
     free(bytes); free(seed);
 
     MediaStage stage;
-    expect(test_loader_decode_now(path, &stage), "the unicode-named PNG did not decode: %s",
+    expect(test_loader_decode_now(cfg, path, &stage), "the unicode-named PNG did not decode: %s",
            stage.error ? stage.error : util_last_error());
     const Image* im = &stage.pixels;
     expect(im->w == 8 && im->h == 8, "the unicode-named PNG decoded as %dx%d",

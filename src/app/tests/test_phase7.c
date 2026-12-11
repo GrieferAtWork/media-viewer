@@ -36,7 +36,8 @@
    so they turn it on explicitly. Shared with test_phase7_input.c. */
 void p7_bar_always(void)
 {
-    config_set("control-bar-visibility", "always");
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "control-bar-visibility", "always");
 }
 
 /* Text on a control: the band's labels are short, so a fixed buffer suffices. */
@@ -66,6 +67,7 @@ int p7_shown_bar_controls(Window* win)
    has no next one. A disabled control cannot be clicked and dispatches nothing. */
 static void t7_1_prev_next_state(Window* win)
 {
+    Config* cfg = app_config(test_app());
     p7_bar_always();
 
     char* a = fixture_path("seed8.png");
@@ -83,13 +85,13 @@ static void t7_1_prev_next_state(Window* win)
            "Prev and Next are missing from the bar");
 
     /* Looping (the default) makes both ends reachable. */
-    expect(config()->loop_vieworder, "loop-vieworder is off by default");
+    expect(cfg->loop_vieworder, "loop-vieworder is off by default");
     expect(test_ui_bar_control_enabled(window_bar(win), SLOT_PREV),
            "Prev is disabled at the first item although looping is on");
     expect(test_ui_bar_control_enabled(window_bar(win), SLOT_NEXT),
            "Next is disabled although a second item exists");
 
-    config_set("loop-vieworder", "false");
+    config_set(cfg, "loop-vieworder", "false");
     ui_invalidate(window_render(win));
     expect(!test_ui_bar_control_enabled(window_bar(win), SLOT_PREV),
            "with looping off Prev is still enabled at the first item");
@@ -116,14 +118,14 @@ static void t7_1_prev_next_state(Window* win)
     expect(!test_ui_bar_control_enabled(window_bar(win), SLOT_NEXT), "Next is enabled at the last item with looping off");
 
     /* The loop config is live: it changes the answer without a reload. */
-    config_set("loop-vieworder", "true");
+    config_set(cfg, "loop-vieworder", "true");
     ui_invalidate(window_render(win));
     expect(test_ui_bar_control_enabled(window_bar(win), SLOT_NEXT), "loop-vieworder=true did not enable Next");
     expect(test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_NEXT)), "the enabled Next could not be clicked");
     expect(vo_index(window_view_order(win)) == 0, "looping from the last item landed on %d, expected 0", vo_index(window_view_order(win)));
 
     /* A file with no siblings has no neighbour at all, loop or not. */
-    config_set("loop-vieworder", "true");
+    config_set(cfg, "loop-vieworder", "true");
     vo_seed(window_view_order(win), order, 1, a);
     ui_invalidate(window_render(win));
     expect(!test_ui_bar_control_enabled(window_bar(win), SLOT_PREV) && !test_ui_bar_control_enabled(window_bar(win), SLOT_NEXT),
@@ -166,6 +168,7 @@ static void expect_fullscreen(Window* win, View v, const char* how)
 
 static void t7_2_fullscreen_button(Window* win)
 {
+    Config* cfg = app_config(test_app());
     window_set_size(win, 640, 480);
     p7_bar_always();
     ui_invalidate(window_render(win));
@@ -185,7 +188,7 @@ static void t7_2_fullscreen_button(Window* win)
            "the hidden fullscreen button was still clickable inside fullscreen");
 
     /* With the config allowing the bar, the button itself is the way back out. */
-    config_set("fullscreen-hides-bar", "false");
+    config_set(cfg, "fullscreen-hides-bar", "false");
     window_set_fullscreen(win, false);
     test_input_pump(win);
     ui_invalidate(window_render(win));
@@ -209,9 +212,10 @@ static void t7_2_fullscreen_button(Window* win)
 /* F11 and the bar button produce the identical state change. */
 static void t7_3_F11_equals_button(Window* win)
 {
+    Config* cfg = app_config(test_app());
     window_set_size(win, 640, 480);
     p7_bar_always();
-    config_set("fullscreen-hides-bar", "false");
+    config_set(cfg, "fullscreen-hides-bar", "false");
     ui_invalidate(window_render(win));
 
     View via_key = view_now(win);
@@ -302,6 +306,7 @@ static void t7_5_esc_exits_fullscreen(Window* win)
 
 static void t7_6_zoom_cycle(Window* win)
 {
+    Config* cfg = app_config(test_app());
     p7_bar_always();
     Frame* f = test_scene(win, "media100x50.ppm", 600, 400);
     int cw = 0, ch = 0;
@@ -348,7 +353,7 @@ static void t7_6_zoom_cycle(Window* win)
     expect(transform_mode(media_view(render_media(window_render(win)))) == ZOOM_FIT, "O ends in mode %d, expected Fit", transform_mode(media_view(render_media(window_render(win)))));
 
     /* The +/- buttons on the bar move the zoom the same way the keys do. */
-    config_set("zoom-step", "0.5");
+    config_set(cfg, "zoom-step", "0.5");
     test_reset_view_zoom(render_media(window_render(win)));
     ui_invalidate(window_render(win));
     long long n, d;
@@ -366,7 +371,8 @@ static void t7_6_zoom_cycle(Window* win)
 
 static void t7_7_WASD_pan(Window* win)
 {
-    config_set("control-bar-visibility", "never");   /* the bar would shrink the media area */
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "control-bar-visibility", "never");   /* the bar would shrink the media area */
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
 
     int x0, y0, x1, y1;
@@ -411,42 +417,43 @@ static void t7_7_WASD_pan(Window* win)
 
 static void t7_8_bar_visibility_modes(Window* win)
 {
+    Config* cfg = app_config(test_app());
     Frame* f = test_scene(win, "seed8.png", 400, 300);
     int band = ui_bar_band_top(window_bar(win), f->h);
 
     /* Default "video+animation": a still image gets no bar at all. */
-    expect(config()->bar_visibility == BAR_VIDEO_ANIMATION,
-           "the documented default visibility is %d", config()->bar_visibility);
+    expect(cfg->bar_visibility == BAR_VIDEO_ANIMATION,
+           "the documented default visibility is %d", cfg->bar_visibility);
     expect(!ui_bar_is_visible(window_bar(win)), "a still image gets a control bar by default");
     expect(band < 0, "the hidden bar still paints a band at row %d", band);
     expect(p7_shown_bar_controls(win) == 0, "a hidden bar still has %d controls shown",
            p7_shown_bar_controls(win));
     expect_region_is(f, 0, f->h - 1, f->w - 1, f->h - 1,
-                     config()->display_bg[0], config()->display_bg[1],
-                     config()->display_bg[2], 255,
+                     cfg->display_bg[0], cfg->display_bg[1],
+                     cfg->display_bg[2], 255,
                      "the row where the bar would be is not the display background");
 
     /* "always": the band is painted and the controls are there. */
-    config_set("control-bar-visibility", "always");
+    config_set(cfg, "control-bar-visibility", "always");
     ui_invalidate(window_render(win));
     Frame* g = test_frame_capture(win, window_render(win));
     band = ui_bar_band_top(window_bar(win), g->h);
     expect(band > 0, "'always' paints no control-bar band");
     expect_region_is(g, 0, band, g->w - 1, g->h - 1,
-                     config()->bar_bg[0], config()->bar_bg[1], config()->bar_bg[2], 255,
+                     cfg->bar_bg[0], cfg->bar_bg[1], cfg->bar_bg[2], 255,
                      "'always' does not paint the control bar in its own colour");
     expect(p7_shown_bar_controls(win) >= 3, "'always' shows only %d controls", p7_shown_bar_controls(win));
     test_frame_free(g);
 
     /* "never": no bar for any media type. */
-    config_set("control-bar-visibility", "never");
+    config_set(cfg, "control-bar-visibility", "never");
     ui_invalidate(window_render(win));
     expect(!ui_bar_is_visible(window_bar(win)), "'never' shows the bar for animated media");
     expect(p7_shown_bar_controls(win) == 0, "'never' leaves %d controls on the band",
            p7_shown_bar_controls(win));
 
     /* And back to the media rule: animated media gets the bar, still media does not. */
-    config_set("control-bar-visibility", "video+animation");
+    config_set(cfg, "control-bar-visibility", "video+animation");
     Frame* animated = test_scene(win, "anim4.gif", 400, 300);
     test_frame_free(animated);
     expect(ui_bar_is_visible(window_bar(win)), "animated media gets no bar under 'video+animation'");
@@ -456,7 +463,7 @@ static void t7_8_bar_visibility_modes(Window* win)
     expect(!ui_bar_is_visible(window_bar(win)), "a still media gets a bar under 'video+animation'");
 
     /* Fullscreen turns the master switch off, whatever the config says. */
-    config_set("control-bar-visibility", "always");
+    config_set(cfg, "control-bar-visibility", "always");
     ui_invalidate(window_render(win));
     test_ui_send_key(win, VK_F11);
     expect(window_is_fullscreen(win), "F11 did not enter fullscreen");
@@ -471,8 +478,9 @@ static void t7_8_bar_visibility_modes(Window* win)
 
 static void t7_9_wheel_zoom_direction(Window* win)
 {
-    config_set("control-bar-visibility", "never");
-    config_set("zoom-step", "0.5");
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "control-bar-visibility", "never");
+    config_set(cfg, "zoom-step", "0.5");
     Frame* f = test_scene(win, "media100x50.ppm", 400, 400);
 
     long long n, d;
@@ -508,7 +516,8 @@ static void t7_9_wheel_zoom_direction(Window* win)
 
 static void t7_10_drag_pan(Window* win)
 {
-    config_set("control-bar-visibility", "never");
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "control-bar-visibility", "never");
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
 
     int x0, y0, x1, y1;
@@ -559,10 +568,11 @@ bool p7_menu_spot(Window* win, Command cmd, int* out_parent, int* out_index)
 
 static void t7_12_bindings_config_live(Window* win)
 {
-    config_set("control-bar-visibility", "never");
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "control-bar-visibility", "never");
     Frame* f = test_scene(win, "seed8.png", 300, 300);
 
-    expect(config_set("bind-zoom-in", "none"), "unbind bind-zoom-in was rejected");
+    expect(config_set(cfg, "bind-zoom-in", "none"), "unbind bind-zoom-in was rejected");
     ui_invalidate(window_render(win));
 
     int zoom_before = test_input_command_exec_count(win, CMD_ZOOM_IN);
@@ -574,7 +584,7 @@ static void t7_12_bindings_config_live(Window* win)
     transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
     expect(n == 1 && d == 1, "the unbound key changed the zoom to %lld/%lld", n, d);
 
-    expect(config_set("bind-zoom-in", "j"), "binding bind-zoom-in to 'j' was rejected");
+    expect(config_set(cfg, "bind-zoom-in", "j"), "binding bind-zoom-in to 'j' was rejected");
     ui_invalidate(window_render(win));
     test_ui_send_key(win, 'J');
     expect(test_input_command_exec_count(win, CMD_ZOOM_IN) == zoom_before + 1,
@@ -583,7 +593,7 @@ static void t7_12_bindings_config_live(Window* win)
     expect(n == 11 && d == 10, "'j' zooms by %lld/%lld, expected 11/10 (zoom-step 0.1)", n, d);
 
     /* Rebinding the pan keys moves the media through the new key. */
-    config_set("bind-pan-left", "h");
+    config_set(cfg, "bind-pan-left", "h");
     ui_invalidate(window_render(win));
     int pan_before = test_input_command_exec_count(win, CMD_PAN_LEFT);
     test_ui_send_key(win, 'H');
@@ -715,8 +725,9 @@ static void t7_79_time_label_follows_playable_media(Window* win)
    between the two, and the choice is the config's `time-label-mode`. */
 static void t7_80_time_label_mode(Window* win)
 {
+    Config* cfg = app_config(test_app());
     p7_bar_always();
-    config_set("time-label-mode", "current");
+    config_set(cfg, "time-label-mode", "current");
     Frame* f = test_scene(win, "video_long.mkv", 800, 300);
 
     char* label = p7_control_text(win, SLOT_TIME);
@@ -742,8 +753,8 @@ static void t7_80_time_label_mode(Window* win)
 
     label = p7_control_text(win, SLOT_TIME);
     expect(strcmp(label, "-00:15 / 01:00") == 0, "after the click the label reads \"%s\"", label);
-    expect(config()->time_label_mode == TIME_LABEL_REMAINING, "the click left time-label-mode at %d",
-           (int)config()->time_label_mode);
+    expect(cfg->time_label_mode == TIME_LABEL_REMAINING, "the click left time-label-mode at %d",
+           (int)cfg->time_label_mode);
     free(label);
 
     /* Clicking again returns to the time played. */
@@ -751,8 +762,8 @@ static void t7_80_time_label_mode(Window* win)
     ui_invalidate(window_render(win));
     label = p7_control_text(win, SLOT_TIME);
     expect(strcmp(label, "00:45 / 01:00") == 0, "the second click reads \"%s\"", label);
-    expect(config()->time_label_mode == TIME_LABEL_CURRENT, "the second click left time-label-mode at %d",
-           (int)config()->time_label_mode);
+    expect(cfg->time_label_mode == TIME_LABEL_CURRENT, "the second click left time-label-mode at %d",
+           (int)cfg->time_label_mode);
     free(label);
 
     test_close_scene(win, f);
@@ -764,9 +775,10 @@ static void t7_80_time_label_mode(Window* win)
    the part before the slash. */
 static void t7_81_time_label_of_an_animation(Window* win)
 {
+    Config* cfg = app_config(test_app());
     p7_bar_always();
-    config_set("autoplay", "false");
-    config_set("time-label-mode", "current");
+    config_set(cfg, "autoplay", "false");
+    config_set(cfg, "time-label-mode", "current");
 
     /* slow75.gif: 75 frames held one second each - 75 s in total. */
     Frame* f = test_scene(win, "slow75.gif", 400, 300);
@@ -804,8 +816,9 @@ static void t7_81_time_label_of_an_animation(Window* win)
    frees up goes to the seek bar. */
 static void t7_83_volume_slider_is_capped(Window* win)
 {
+    Config* cfg = app_config(test_app());
     p7_bar_always();
-    config_set("volume-slider-max-width", "150");
+    config_set(cfg, "volume-slider-max-width", "150");
     Frame* f = test_scene_logical(win, "video_av.mkv", 1200, 300);
     int dpi = (int)window_dpi(win);
 
@@ -819,7 +832,7 @@ static void t7_83_volume_slider_is_capped(Window* win)
 
     /* A lower ceiling narrows the volume bar and widens the seek bar by exactly
        the freed width. */
-    config_set("volume-slider-max-width", "100");
+    config_set(cfg, "volume-slider-max-width", "100");
     ui_invalidate(window_render(win));
 
     int seek_w2 = 0, vol_w2 = 0;
@@ -830,13 +843,13 @@ static void t7_83_volume_slider_is_capped(Window* win)
            seek_w2, seek_w + (vol_w - vol_w2));
 
     /* A ceiling past the bar's share leaves the two bars equal again. */
-    config_set("volume-slider-max-width", "100000");
+    config_set(cfg, "volume-slider-max-width", "100000");
     ui_invalidate(window_render(win));
     expect(test_ui_bar_control_geometry(window_bar(win), SLOT_SEEK, &x, &y, &seek_w2, &h), "the seek bar lost its geometry");
     expect(test_ui_bar_control_geometry(window_bar(win), SLOT_VOLUME, &x, &y, &vol_w2, &h), "the volume bar lost its geometry");
     expect(seek_w2 == vol_w2, "with no effective ceiling the bars measure %d and %d px", seek_w2, vol_w2);
 
-    config_set("volume-slider-max-width", "150");
+    config_set(cfg, "volume-slider-max-width", "150");
     test_close_scene(win, f);
 }
 
@@ -846,8 +859,9 @@ static void t7_83_volume_slider_is_capped(Window* win)
    nor counted in its width, so the seek bar keeps the space. */
 static void t7_84_no_volume_control_without_audio(Window* win)
 {
+    Config* cfg = app_config(test_app());
     p7_bar_always();
-    config_set("volume-slider-max-width", "100000");
+    config_set(cfg, "volume-slider-max-width", "100000");
     Frame* f = test_scene_logical(win, "video_av.mkv", 1200, 300);
 
     int x, y, w, h;
@@ -868,7 +882,7 @@ static void t7_84_no_volume_control_without_audio(Window* win)
     expect(test_ui_bar_control_geometry(window_bar(win), SLOT_SEEK, &x, &y, &seek_silent, &h), "the seek bar lost its geometry");
     expect(seek_silent > seek_with_audio, "the seek bar stayed at %d px after the volume control vanished", seek_silent);
 
-    config_set("volume-slider-max-width", "150");
+    config_set(cfg, "volume-slider-max-width", "150");
     test_close_scene(win, f);
 }
 
@@ -876,8 +890,9 @@ static void t7_84_no_volume_control_without_audio(Window* win)
 
 static void t7_49_zoom_button_reads_auto_fit(Window* win)
 {
+    Config* cfg = app_config(test_app());
     p7_bar_always();
-    config_set("default-zoom-image", "auto-fit");
+    config_set(cfg, "default-zoom-image", "auto-fit");
     Frame* f = test_scene(win, "media100x50.ppm", 400, 400);
     ui_invalidate(window_render(win));
 

@@ -6,6 +6,7 @@
 #include <windows.h>
 
 #include "image.h"
+#include "config.h"      /* Config: the settings a decode reads */
 #include "loader.h"
 #include "mediatype.h"
 
@@ -200,6 +201,6 @@ bool test_loader_wait_first_frame(LoaderThread* loader, int timeout_ms);   // [l
 
 /* Decode on the calling thread: no worker thread, no cancellation. Returns
    true when the stage carries pixels. */
-bool test_loader_decode_now(const char* path, MediaStage* out);
+bool test_loader_decode_now(Config* cfg, const char* path, MediaStage* out);
 #endif // !WITHOUT_TESTS
 #endif

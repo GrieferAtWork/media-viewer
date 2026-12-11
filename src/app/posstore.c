@@ -62,6 +62,7 @@ static const char* const k_migrations[] = {
 
 struct PosStore {
     char*    _path;   /* [1..1] [owned] the file this store writes            */
+    Config*  _config; /* [1..1] [const] the app's settings                     */
     sqlite3* _db;     /* [0..1] [owned] [lock(_lock)] open handle, on demand  */
     SRWLOCK  _lock;   /* guards _db                                          */
 };
@@ -210,8 +211,9 @@ static char* store_key(const char* path)
     return heap_absolute_path(path);
 }
 
-PosStore* posstore_create(const char* path)
+PosStore* posstore_create(const char* path, Config* cfg)
 {
+    app_assert(cfg != NULL);
     char* file = (path && path[0]) ? heap_strdup(path) : heap_module_sidecar("db");
     if (!file) { util_set_error("could not name the position database"); return NULL; }
 
@@ -223,7 +225,8 @@ PosStore* posstore_create(const char* path)
     }
 
     InitializeSRWLock(&store->_lock);
-    store->_path = file;
+    store->_path   = file;
+    store->_config = cfg;
     return store;
 }
 
@@ -247,19 +250,19 @@ const char* posstore_path(const PosStore* store)
     return store->_path;
 }
 
-bool posstore_wants_video_positions(void)   // [lock]
+bool posstore_wants_video_positions(Config* cfg)   // [lock]
 {
-    config_lock();
-    bool on = config()->remember_video_position;
-    config_unlock();
+    config_lock(cfg);
+    bool on = cfg->remember_video_position;
+    config_unlock(cfg);
     return on;
 }
 
-bool posstore_wants_text_positions(void)   // [lock]
+bool posstore_wants_text_positions(Config* cfg)   // [lock]
 {
-    config_lock();
-    bool on = config()->remember_text_position;
-    config_unlock();
+    config_lock(cfg);
+    bool on = cfg->remember_text_position;
+    config_unlock(cfg);
     return on;
 }
 
@@ -271,7 +274,7 @@ bool posstore_save_play(PosStore* store, const char* path,
     app_assert(position_ms >= 0);
     app_assert(duration_ms >= 0);
 
-    if (!posstore_wants_video_positions()) return false;
+    if (!posstore_wants_video_positions(store->_config)) return false;
 
     AcquireSRWLockExclusive(&store->_lock);
     bool ok = false;
@@ -313,7 +316,7 @@ bool posstore_save_text(PosStore* store, const char* path, const TextPos* pos)  
     app_assert(path != NULL);
     app_assert(pos != NULL);
 
-    if (!posstore_wants_text_positions()) return false;
+    if (!posstore_wants_text_positions(store->_config)) return false;
 
     AcquireSRWLockExclusive(&store->_lock);
     bool ok = false;
@@ -383,7 +386,7 @@ bool posstore_load_play(PosStore* store, const char* path, PlayPos* out)   // [l
     app_assert(path != NULL);
     app_assert(out != NULL);
 
-    if (!posstore_wants_video_positions()) return false;
+    if (!posstore_wants_video_positions(store->_config)) return false;
 
     AcquireSRWLockExclusive(&store->_lock);
     bool found = false;
@@ -412,7 +415,7 @@ bool posstore_load_text(PosStore* store, const char* path, TextPos* out)   // [l
     app_assert(path != NULL);
     app_assert(out != NULL);
 
-    if (!posstore_wants_text_positions()) return false;
+    if (!posstore_wants_text_positions(store->_config)) return false;
 
     AcquireSRWLockExclusive(&store->_lock);
     bool found = false;
@@ -440,7 +443,7 @@ bool posstore_save_frame(PosStore* store, const char* path, const FramePos* pos)
     app_assert(pos->frame_index >= 0);
     app_assert(pos->frame_count >= 0);
 
-    if (!posstore_wants_video_positions()) return false;
+    if (!posstore_wants_video_positions(store->_config)) return false;
 
     AcquireSRWLockExclusive(&store->_lock);
     bool ok = false;
@@ -482,7 +485,7 @@ bool posstore_load_frame(PosStore* store, const char* path, FramePos* out)   // 
     app_assert(path != NULL);
     app_assert(out != NULL);
 
-    if (!posstore_wants_video_positions()) return false;
+    if (!posstore_wants_video_positions(store->_config)) return false;
 
     AcquireSRWLockExclusive(&store->_lock);
     bool found = false;

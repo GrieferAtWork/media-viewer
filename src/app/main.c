@@ -13,6 +13,7 @@
 #include "vieworder.h"
 #include "icons.h"
 #include "input.h"
+#include "application.h"
 #include "config.h"
 #include "stubs.h"
 #include "util.h"
@@ -30,11 +31,11 @@ static int run_settings_shot(const char* tab);
 /* Release everything we own before the process exits. */
 static bool g_ole_ready = false;
 
-static void shutdown_all(void)
+static void shutdown_all(Application* app)
 {
     icons_shutdown();
     loader_pool_clear();        /* the loader threads parked in the worker pool */
-    config_shutdown();
+    app_fini(app);
 #ifndef WITHOUT_TESTS
     stubs_shutdown();
     test_shutdown();
@@ -94,17 +95,22 @@ int main(void)
     }
 #endif // !WITHOUT_TESTS
 
-    config_reset();
-    config_load();                 /* the .ini named after this exe, next to it, if present */
+    Application app;
+    app_init(&app);
+    Config* cfg = app_config(&app);
+
+    config_reset(cfg);
+    config_load(cfg);              /* the .ini named after this exe, next to it, if present */
 
     /* The title bar names the file the viewer opened with; with no file it
        shows the message the empty media area carries. */
-    Window* win = window_create(opt.initial_file ? path_basename(opt.initial_file)
-                                                 : NO_MEDIA_MESSAGE);
+    Window* win = window_create(&app, opt.initial_file ? path_basename(opt.initial_file)
+                                                       : NO_MEDIA_MESSAGE);
     if (!win) {
         show_messagebox("Media viewer could not open its window.\n\n%s",
                         util_last_error());
         cli_fini(&opt);
+        app_fini(&app);
         return 1;
     }
 
@@ -135,9 +141,9 @@ int main(void)
     window_loop(win);
 
     /* Written only when something actually changed. */
-    config_save();
+    config_save(cfg);
     window_destroy(win);   /* bar, pipeline, order and pad go with it */
-    shutdown_all();
+    shutdown_all(&app);
     cli_fini(&opt);
     return 0;
 }
@@ -154,15 +160,13 @@ static int run_selftest(CliOptions* opt)
     stubs_set_selftest(true);
     setvbuf(stdout, NULL, _IONBF, 0);
     setvbuf(stderr, NULL, _IONBF, 0);
-    config_reset();
-    char* selftest_config = heap_join_path(selftest_dir(), "config.ini");
-    config_set_path(selftest_config);
-    free(selftest_config);
+    Application* app = test_app();   /* the app every test runs with */
 
     if (opt->list) {
+        app_init(app);
         test_list();
         cli_fini(opt);                 /* nothing is left before the leak check */
-        shutdown_all();
+        shutdown_all(app);
         return 0;
     }
 
@@ -170,7 +174,7 @@ static int run_selftest(CliOptions* opt)
     rc = test_run_all(opt->phases, opt->phase_count,
                       opt->only_ids, opt->only_count, opt->verbose);
     cli_fini(opt);
-    shutdown_all();
+    shutdown_all(app);
 
     /* The heap check runs inside the exception guard: corruption surfaces
        as STATUS_HEAP_CORRUPTION. */
@@ -198,12 +202,17 @@ static int run_selftest(CliOptions* opt)
    the capture. */
 static int run_settings_shot(const char* tab)
 {
-    config_reset();
-    config_load();
+    Application app;
+    app_init(&app);
+    Config* cfg = app_config(&app);
 
-    SettingsWindow* s = settings_window_ensure(NULL);
+    config_reset(cfg);
+    config_load(cfg);
+
+    SettingsWindow* s = settings_window_ensure(cfg, NULL);
     if (!s) {
         printf("could not open the settings window: %s\n", util_last_error());
+        shutdown_all(&app);
         return 1;
     }
 
@@ -248,7 +257,7 @@ static int run_settings_shot(const char* tab)
     }
 
     settings_window_close(s);
-    shutdown_all();
+    shutdown_all(&app);
     fflush(stdout);
     return rc;
 }

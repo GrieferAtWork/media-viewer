@@ -117,7 +117,7 @@ static void rename_set_text(RenameDialog* r, HWND h, const char* utf8)
 
 static void rename_make_fonts(RenameDialog* r)
 {
-    const Config* c = config();
+    const Config* c = window_config(r->_owner);
     UINT dpi = GetDpiForWindow(r->_hwnd);
 
     if (r->_head_font)  gle_warnif(!DeleteObject(r->_head_font));
@@ -145,7 +145,7 @@ static void rename_make_fonts(RenameDialog* r)
 
 static void rename_make_brushes(RenameDialog* r)
 {
-    const Config* c = config();
+    const Config* c = window_config(r->_owner);
 
     if (r->_bg_brush)       gle_warnif(!DeleteObject(r->_bg_brush));
     if (r->_control_brush)  gle_warnif(!DeleteObject(r->_control_brush));
@@ -162,7 +162,7 @@ static void rename_draw_item(const RenameDialog* r, const DRAWITEMSTRUCT* item)
     app_assert(r != NULL);
     app_assert(item != NULL);
 
-    const Config* c = config();
+    const Config* c = window_config(r->_owner);
     HDC dc = item->hDC;
     bool disabled = (item->itemState & ODS_DISABLED) != 0;
 
@@ -226,7 +226,7 @@ static void rename_paint(RenameDialog* r, HDC dc)
     RECT client;
     if (!GetClientRect(r->_hwnd, &client)) return;
 
-    const Config* c = config();
+    const Config* c = window_config(r->_owner);
     gle_warnif(!FillRect(dc, &client, r->_bg_brush));
 
     COLORREF ink = RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]);
@@ -529,12 +529,11 @@ static LRESULT CALLBACK rename_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             break;
 
         case WM_CTLCOLOREDIT:
-            gle_warnif(SetTextColor((HDC)wp, RGB(config()->text_fg[0],
-                                                 config()->text_fg[1],
-                                                 config()->text_fg[2])) == CLR_INVALID);
-            gle_warnif(SetBkColor((HDC)wp, RGB(config()->bar_bg[0],
-                                              config()->bar_bg[1],
-                                              config()->bar_bg[2])) == CLR_INVALID);
+            const Config* c = window_config(r->_owner);
+            gle_warnif(SetTextColor((HDC)wp, RGB(c->text_fg[0], c->text_fg[1],
+                                                 c->text_fg[2])) == CLR_INVALID);
+            gle_warnif(SetBkColor((HDC)wp, RGB(c->bar_bg[0], c->bar_bg[1],
+                                              c->bar_bg[2])) == CLR_INVALID);
             return (LRESULT)r->_control_brush;
 
         case WM_DRAWITEM:

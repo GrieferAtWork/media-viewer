@@ -451,6 +451,7 @@ static void t15_73_the_view_order_filter_is_a_tall_field(void)
     a chip removes that trigger from the stage and from the edit. */
 static void t15_27_binding_chips_follow_the_triggers(void)
 {
+    Config* cfg = app_config(test_app());
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 
@@ -461,7 +462,7 @@ static void t15_27_binding_chips_follow_the_triggers(void)
     if (!edit) { test_settings_close(s); return; }
 
     int chips = test_settings_chip_count(s, "bind-zoom-cycle");
-    int triggers = test_config_binding_count(CMD_ZOOM_CYCLE);
+    int triggers = test_config_binding_count(cfg, CMD_ZOOM_CYCLE);
     expect(chips == triggers,
            "the bind-zoom-cycle row shows %d chips for %d triggers", chips, triggers);
 
@@ -610,6 +611,7 @@ static void t15_30_the_filter_box_only_shows_on_all_settings(void)
    when its state does. */
 static void t15_35_checkbox_is_the_system_control(void)
 {
+    const Config* cfg = app_config(test_app());
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 
@@ -632,7 +634,7 @@ static void t15_35_checkbox_is_the_system_control(void)
     Frame* f = test_window_capture(s->_hwnd);
     if (!f) { test_settings_close(s); return; }
 
-    int want_r = config()->display_bg[0], want_g = config()->display_bg[1], want_b = config()->display_bg[2];
+    int want_r = cfg->display_bg[0], want_g = cfg->display_bg[1], want_b = cfg->display_bg[2];
     int pr, pg, pb;
     expect(test_frame_px(f, tl.x + bw - 3, tl.y + bh / 2, &pr, &pg, &pb, NULL),
            "the checkbox face is outside the capture");
@@ -735,6 +737,7 @@ static void t15_36_a_dropdown_shows_and_picks_its_options(void)
     them instead of falling back to the system default. */
 static void t15_38_controls_keep_their_font_after_apply(void)
 {
+    const Config* cfg = app_config(test_app());
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 
@@ -743,9 +746,8 @@ static void t15_38_controls_keep_their_font_after_apply(void)
     expect(test_settings_set_text(s, "ui-font", "Arial"), "the font edit refused 'Arial'");
     test_settings_click(s, "apply");
 
-    const Config* c = config();
-    expect(c->ui_font_size == 11, "Apply did not commit the font size");
-    expect(_stricmp(c->ui_font_name, "Arial") == 0, "Apply did not commit the font name");
+    expect(cfg->ui_font_size == 11, "Apply did not commit the font size");
+    expect(_stricmp(cfg->ui_font_name, "Arial") == 0, "Apply did not commit the font name");
 
     int combos = 0, edits = 0;
     for (int i = 0; i < test_settings_control_count(s); ++i) {
@@ -934,6 +936,7 @@ static void expect_glyph_faces(const SettingsWindow* s, HWND revert, HWND reset,
    in the band face when it cannot. */
 static void t15_46_revert_and_reset_show_their_state(void)
 {
+    const Config* cfg = app_config(test_app());
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 
@@ -954,8 +957,7 @@ static void t15_46_revert_and_reset_show_their_state(void)
     expect(control_client_rect(s, revert, NULL, NULL, NULL, NULL),
            "the zoom-step revert button is parked off the band");
 
-    const Config* c = config();
-    int band_r = c->bar_bg[0], band_g = c->bar_bg[1], band_b = c->bar_bg[2];
+    int band_r = cfg->bar_bg[0], band_g = cfg->bar_bg[1], band_b = cfg->bar_bg[2];
     int lit_r  = settings_smaller(255, band_r + 40),
         lit_g  = settings_smaller(255, band_g + 40),
         lit_b  = settings_smaller(255, band_b + 40);
@@ -1199,6 +1201,7 @@ static void t15_62_every_control_fills_its_row(void)
    both alone. */
 static void t15_61_a_font_button_opens_the_font_picker(void)
 {
+    const Config* cfg = app_config(test_app());
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 
@@ -1260,12 +1263,11 @@ static void t15_61_a_font_button_opens_the_font_picker(void)
             if (ScreenToClient(s->_hwnd, &tl)) {
                 Frame* f = test_window_capture(s->_hwnd);
                 if (f) {
-                    const Config* c = config();
                     int pr, pg, pb;
                     expect(test_frame_px(f, tl.x + 4, tl.y + (rc.bottom - rc.top) / 2,
                                         &pr, &pg, &pb, NULL),
                            "the '%s' button is outside the capture", keys[i]);
-                    int want_r = settings_larger(0, settings_smaller(255, c->bar_bg[0] + 40));
+                    int want_r = settings_larger(0, settings_smaller(255, cfg->bar_bg[0] + 40));
                     expect(abs(pr - want_r) <= 6,
                            "the '%s' button face is %d, expected the band colour %d",
                            keys[i], pr, want_r);

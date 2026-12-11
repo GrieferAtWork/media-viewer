@@ -5,6 +5,7 @@
 
 #include <stdbool.h>
 #include <windows.h>
+#include "config.h"   /* Config: the name filter the walk applies */
 
 /* --------------------------------------------------------------------------
    vieworder_explorer.c - read the order an Explorer window displays, on the
@@ -25,7 +26,7 @@ typedef bool (*VoCancelCheck)(void* ctx);
    with the context `vo_explorer_order` was given. */
 typedef void (*VoOriginSink)(HWND view_window, void* ctx);
 
-bool vo_explorer_order(const char* initial_path, HWND foreground_window,
+bool vo_explorer_order(Config* cfg, const char* initial_path, HWND foreground_window,
                        VoOrderSink sink, void* sink_ctx,
                        VoCancelCheck cancelled, void* cancelled_ctx,
                        VoOriginSink origin, void* origin_ctx);

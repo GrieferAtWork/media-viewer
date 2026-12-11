@@ -36,9 +36,10 @@ static const char* k_three_lines = "one\ntwo\nthree\n";
    is not text. */
 static TextDoc open_text(const char* fixture)
 {
+    Config* cfg = app_config(test_app());
     char* path = fixture_path(fixture);
     MediaStage stage;
-    bool decoded = test_loader_decode_now(path, &stage);
+    bool decoded = test_loader_decode_now(cfg, path, &stage);
     free(path);
 
     TextDoc out; out.data = NULL; out.len = 0;

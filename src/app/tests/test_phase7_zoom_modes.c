@@ -149,6 +149,7 @@ static void mask_bbox(const unsigned char* mask, int size, int* x0, int* y0, int
    pixels. */
 static void t7_88_mode_commands_set_the_rule(Window* win)
 {
+    Config* cfg = app_config(test_app());
     p7_bar_always();
     Frame* f = test_scene(win, "media100x50.ppm", 600, 400);
 
@@ -232,7 +233,7 @@ static void t7_88_mode_commands_set_the_rule(Window* win)
            cw, area_h, fit_n, fit_d);
 
     /* The zoom is a level of its own as soon as a step moves it. */
-    config_set("zoom-step", "0.5");
+    config_set(cfg, "zoom-step", "0.5");
     input_execute_command(win, CMD_ZOOM_HUNDRED);
     input_execute_command(win, CMD_ZOOM_IN);
     const Transform* view = media_view(render_media(window_render(win)));
@@ -333,8 +334,9 @@ static void t7_89_the_button_shows_the_rule(Window* win)
    inside the button. A button too narrow for both drops the percentage. */
 static void t7_90_custom_level_shows_its_percent(Window* win)
 {
+    Config* cfg = app_config(test_app());
     p7_bar_always();
-    config_set("zoom-step", "0.5");
+    config_set(cfg, "zoom-step", "0.5");
     Frame* f = test_scene(win, "media100x50.ppm", 600, 400);
 
     int cw = 0, ch = 0;

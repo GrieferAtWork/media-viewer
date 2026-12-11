@@ -4,6 +4,7 @@
 #include "definc.h"
 
 #include <stdbool.h>
+#include "config.h"   /* Config: which positions are remembered */
 
 /* --------------------------------------------------------------------------
    posstore.c - where each file was last left: the playback position of a video
@@ -42,7 +43,7 @@ typedef struct FramePos {
 
 /* A store for one database. `path` NULL takes the sidecar named after the exe
    (`<exe>.db`). NULL when the object cannot be allocated. */
-PosStore* posstore_create(const char* path);
+PosStore* posstore_create(const char* path, Config* cfg);
 void      posstore_destroy(PosStore* store);
 
 /* The database file this store writes to. */
@@ -62,8 +63,8 @@ bool posstore_load_text(PosStore* store, const char* path, TextPos* out);  // [l
 bool posstore_load_frame(PosStore* store, const char* path, FramePos* out); // [lock]
 
 /* true when remembering that kind of position is switched on in the config. */
-bool posstore_wants_video_positions(void);   // [lock]
-bool posstore_wants_text_positions(void);    // [lock]
+bool posstore_wants_video_positions(Config* cfg);   // [lock]
+bool posstore_wants_text_positions(Config* cfg);    // [lock]
 
 
 #ifndef WITHOUT_TESTS

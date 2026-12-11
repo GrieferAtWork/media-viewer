@@ -455,6 +455,7 @@ static void t14_10_no_media_no_popup(Window* win)
    when enabled and the bar face when disabled. */
 static void t14_11_popup_painted(Window* win)
 {
+    const Config* cfg = app_config(test_app());
     char* a = fixture_path("paint_a.png");
     fixture_write_png("paint_a.png", 8, 8, 36);
 
@@ -470,8 +471,7 @@ static void t14_11_popup_painted(Window* win)
     expect(f != NULL, "the popup could not be captured: %s", util_last_error());
     if (!f) { click(r, "cancel"); free(a); return; }
 
-    const Config* c = config();
-    expect_region_is(f, 0, 0, 2, 2, c->display_bg[0], c->display_bg[1], c->display_bg[2], 0,
+    expect_region_is(f, 0, 0, 2, 2, cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 0,
                      "the popup background");
 
     int x, y, w, h;
@@ -483,7 +483,7 @@ static void t14_11_popup_painted(Window* win)
     int bright_r, bright_g, bright_b;
     expect(test_frame_px(f, x + w / 2, y + h / 2, &bright_r, &bright_g, &bright_b, NULL),
            "the Confirm face is outside the capture");
-    expect(bright_r > c->bar_bg[0] || bright_g > c->bar_bg[1] || bright_b > c->bar_bg[2],
+    expect(bright_r > cfg->bar_bg[0] || bright_g > cfg->bar_bg[1] || bright_b > cfg->bar_bg[2],
            "the enabled Confirm face is the plain bar colour");
 
     test_rename_type(r, "");
@@ -532,6 +532,7 @@ static int face_ink_columns(const Frame* f, int x, int y, int w, int h,
    paints: Confirm on the left face, Cancel on the right one. */
 static void t14_12_each_button_names_itself(Window* win)
 {
+    const Config* cfg = app_config(test_app());
     char* a = fixture_path("label_a.png");
     fixture_write_png("label_a.png", 8, 8, 36);
 
@@ -547,10 +548,9 @@ static void t14_12_each_button_names_itself(Window* win)
     expect(f != NULL, "the popup could not be captured: %s", util_last_error());
     if (!f) { click(r, "cancel"); free(a); return; }
 
-    const Config* c = config();
-    int fr = c->bar_bg[0] + 40; if (fr > 255) fr = 255;
-    int fg = c->bar_bg[1] + 40; if (fg > 255) fg = 255;
-    int fb = c->bar_bg[2] + 40; if (fb > 255) fb = 255;
+    int fr = cfg->bar_bg[0] + 40; if (fr > 255) fr = 255;
+    int fg = cfg->bar_bg[1] + 40; if (fg > 255) fg = 255;
+    int fb = cfg->bar_bg[2] + 40; if (fb > 255) fb = 255;
 
     int x, y, w, h;
     expect(test_rename_rect(r, "confirm", &x, &y, &w, &h), "Confirm has no rectangle");

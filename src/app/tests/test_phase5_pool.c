@@ -26,10 +26,11 @@
    ends. */
 static void t5_17_idle_worker_leaves_the_pool(Window* win)
 {
+    Config* cfg = app_config(test_app());
     char* path = fixture_path("seed64.png");
     const char* order[1] = { path };
 
-    config_set_int("loader-thread-worker-timeout-ms", 1);
+    config_set_int(cfg, "loader-thread-worker-timeout-ms", 1);
 
     vo_seed(window_view_order(win), order, 1, path);
     render_show(window_render(win), path);

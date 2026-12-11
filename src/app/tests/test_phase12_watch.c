@@ -209,11 +209,12 @@ static void t12_3_split_unit_watches_both_directories(Window* win)
    produces no reload. Switching monitoring on registers it again. */
 static void t12_4_monitoring_off(Window* win)
 {
+    Config* cfg = app_config(test_app());
     const char* name = "watch_off.png";
     const unsigned int seed_before = 3, seed_after = 41;
 
-    config_set("watch-changes", "false");
-    expect(config()->watch_changes == false, "the config did not take watch-changes=false");
+    config_set(cfg, "watch-changes", "false");
+    expect(cfg->watch_changes == false, "the config did not take watch-changes=false");
 
     expect(fixture_write_png(name, 8, 8, seed_before), "the fixture could not be written");
     char* path = fixture_path(name);
@@ -236,7 +237,7 @@ static void t12_4_monitoring_off(Window* win)
     expect_region_is(f, shown.x0 + 3, shown.y0 + 4, shown.x0 + 3, shown.y0 + 4,
                      er, eg, eb, 255, "the file still shows what was read before the rewrite");
 
-    config_set("watch-changes", "true");
+    config_set(cfg, "watch-changes", "true");
     test_press(win, CMD_RELOAD, 1);
     expect(test_watch_count(mgr) == 1, "switching monitoring on registered no file");
 

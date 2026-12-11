@@ -122,7 +122,7 @@ static HFONT make_font(UINT dpi, int logical_size, const char* name, bool italic
 
 void settings_make_fonts(SettingsWindow* s)
 {
-    const Config* c = config();
+    const Config* c = s->_live;
     UINT dpi = GetDpiForWindow(s->_hwnd);
 
     if (s->_head_font)   gle_warnif(!DeleteObject(s->_head_font));
@@ -159,7 +159,7 @@ void settings_make_fonts(SettingsWindow* s)
 
 void settings_make_brushes(SettingsWindow* s)
 {
-    const Config* c = config();
+    const Config* c = s->_live;
 
     if (s->_bg_brush)   gle_warnif(!DeleteObject(s->_bg_brush));
     if (s->_band_brush) gle_warnif(!DeleteObject(s->_band_brush));
@@ -183,7 +183,7 @@ static void settings_mark_changed(SettingsWindow* s, int key_index)
     SettingsControl* ctl = &s->_ctl[key_index];
 
     char* now  = config_value_text(&s->_stage, key);
-    char* live = config_value_text(config(), key);
+    char* live = config_value_text(s->_live, key);
 
     bool changed = now && live && strcmp(now, live) != 0;
     bool off_default = now && key->def && strcmp(now, key->def) != 0;
@@ -291,7 +291,7 @@ static void settings_sync_geometry(SettingsWindow* s)
     app_assert(s != NULL);
 
     const ConfigKey* table = config_key_table(NULL);
-    const Config* live = config();
+    const Config* live = s->_live;
 
     for (int i = 0; i < config_key_count(); ++i) {
         const ConfigKey* key = &table[i];
@@ -332,7 +332,7 @@ static void settings_apply(SettingsWindow* s)
     app_assert(s != NULL);
 
     settings_sync_geometry(s);
-    bool changed = config_apply(&s->_stage);
+    bool changed = config_apply(s->_live, &s->_stage);
 
     config_warnings_clear(&s->_warnings);
     settings_update_changed(s);
@@ -353,7 +353,7 @@ static void settings_apply(SettingsWindow* s)
 static void settings_cancel(SettingsWindow* s)
 {
     config_snapshot_free(&s->_stage);
-    config_snapshot(&s->_stage);
+    config_snapshot(s->_live, &s->_stage);
     config_warnings_clear(&s->_warnings);
     settings_update_changed(s);
     settings_sync_values(s);
@@ -428,7 +428,7 @@ LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
 
     if (id >= SET_ID_REVERT && id < SET_ID_REVERT + config_key_count()) {
         int ki = id - SET_ID_REVERT;
-        char* live = config_value_text(config(), &table[ki]);
+        char* live = config_value_text(s->_live, &table[ki]);
         if (live) {
             settings_accept(s, &table[ki], live);
             settings_refresh_control(s, ki);
@@ -590,7 +590,7 @@ static bool create_content(HWND hwnd, SettingsWindow* s)
 
     if (!init_common_classes()) return false;
 
-    if (!config_snapshot(&s->_stage)) return false;
+    if (!config_snapshot(s->_live, &s->_stage)) return false;
     s->_stage_ready = true;
 
     int keys = config_key_count();
@@ -696,10 +696,15 @@ static void settings_object_free(SettingsWindow* s)
 static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     if (msg == WM_CREATE) {
+        /* WM_CREATE carries a CREATESTRUCT, not the lpParam itself: the config
+           this dialog stages from is its lpCreateParams member. */
+        const CREATESTRUCTW* cs = (const CREATESTRUCTW*)lp;
         SettingsWindow* me = (SettingsWindow*)heap_alloc_zero(sizeof(SettingsWindow));
         if (!me) { util_set_error("out of memory for the settings window"); return -1; }
         me->_hwnd = hwnd;
         me->_tab  = 0;
+        me->_live = (Config*)cs->lpCreateParams;
+        if (!me->_live) { util_set_error("the settings window has no config to stage from"); settings_object_free(me); return -1; }
         gle_warnif(!SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)me));
         if (!create_content(hwnd, me)) { settings_object_free(me); return -1; }
         SendMessageW(hwnd, WM_SETICON, ICON_SMALL, (WPARAM)app_icon_handle(16));
@@ -814,7 +819,7 @@ SettingsWindow* settings_window_current(void)
     return settings_object(settings_window_handle());
 }
 
-SettingsWindow* settings_window_ensure(HWND parent)
+SettingsWindow* settings_window_ensure(Config* live, HWND parent)
 {
     SettingsWindow* existing = settings_window_current();
     if (existing) return existing;
@@ -826,7 +831,7 @@ SettingsWindow* settings_window_ensure(HWND parent)
                              WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                              CW_USEDEFAULT, CW_USEDEFAULT,
                              dpi_scale(SET_CLIENT_W, dpi), dpi_scale(SET_CLIENT_H, dpi),
-                             parent, NULL, NULL, NULL);
+                             parent, NULL, NULL, live);
     if (!h) {
         char* why = win_error_text(GetLastError());
         util_set_error("could not create the settings window (%s)", why);

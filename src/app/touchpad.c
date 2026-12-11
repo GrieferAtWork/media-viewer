@@ -346,13 +346,16 @@ void touchpad_init(Touchpad* t, TouchpadFrameSink sink, void* sink_ctx)
     if (t->_ctx) memset(t->_ctx, 0, sizeof(TouchpadCtx));
 }
 
-bool touchpad_open(Touchpad* t, HWND hwnd)
+bool touchpad_open(Touchpad* t, HWND hwnd, const Config* cfg)
 {
+    app_assert(t != NULL);
+    app_assert(cfg != NULL);
+    t->_config = cfg;
     if (!t->_ctx) return false;
     if (t->_ctx->hook_open) return true;
     t->_ctx->hook_open = true;
 
-    if (stubs_active() || !config()->touchpad_enabled) return true;
+    if (stubs_active() || !cfg->touchpad_enabled) return true;
 
     RAWINPUTDEVICE rid;
     rid.usUsagePage = HID_USAGE_PAGE_DIGITIZER;
@@ -372,7 +375,7 @@ void touchpad_close(Touchpad* t)
     if (!ctx || !ctx->hook_open) return;
     ctx->hook_open = false;
 
-    if (!stubs_active() && config()->touchpad_enabled) {
+    if (!stubs_active() && t->_config->touchpad_enabled) {
         RAWINPUTDEVICE rid;
         rid.usUsagePage = HID_USAGE_PAGE_DIGITIZER;
         rid.usUsage     = HID_USAGE_DIGITIZER_TOUCH_PAD;

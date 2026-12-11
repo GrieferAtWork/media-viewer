@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "vieworder.h"
+#include "window.h"   /* window_config */
 #include "util.h"
 
 /* --------------------------------------------------------------------------
@@ -496,8 +497,8 @@ bool vo_explorer_select(HWND view_window, const char* file)
 
 /* Hand every entry of the view that passes the name filter to the walk's sink,
    in view order. The launched file is kept whatever its name. */
-static bool publish_view_order(const WinCtx* ctx, const char* target_path,
-                               const Walk* walk)
+static bool publish_view_order(const Config* cfg, const WinCtx* ctx,
+                               const char* target_path, const Walk* walk)
 {
     STGMEDIUM medium;
     LPIDA cida;
@@ -523,7 +524,7 @@ static bool publish_view_order(const WinCtx* ctx, const char* target_path,
 
         char* path = pidl_path(absolute);   /* NULL for namespace items */
         if (path) {
-            if (vo_name_matches(path_basename(path)) ||
+            if (vo_name_matches((Config*)cfg, path_basename(path)) ||
                 (target_path && _stricmp(path, target_path) == 0)) {
                 walk->sink(path, walk->sink_ctx);
                 appended = true;
@@ -537,7 +538,7 @@ static bool publish_view_order(const WinCtx* ctx, const char* target_path,
     return appended;
 }
 
-bool vo_explorer_order(const char* initial_path, HWND foreground_window,
+bool vo_explorer_order(Config* cfg, const char* initial_path, HWND foreground_window,
                        VoOrderSink sink, void* sink_ctx,
                        VoCancelCheck cancelled, void* cancelled_ctx,
                        VoOriginSink origin, void* origin_ctx)
@@ -588,7 +589,7 @@ bool vo_explorer_order(const char* initial_path, HWND foreground_window,
                 /* The view - not a folder: a view may be a virtual search folder
                    with no directory anyone can open. */
                 origin(ctx.hwnd, origin_ctx);
-                found = publish_view_order(&ctx, target_path, &walk);
+                found = publish_view_order(cfg, &ctx, target_path, &walk);
                 release_context(&ctx);
             }
 

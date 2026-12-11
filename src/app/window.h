@@ -5,6 +5,7 @@
 
 #include <windows.h>
 #include <stdbool.h>
+#include "application.h"    /* Application: the app a window is created from */
 #include "ui_menu.h"
 #include "ui_bar.h"
 #include "render.h"
@@ -36,15 +37,20 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
    handler frees. */
 #define WM_CHANGE_WATCH (WM_APP + 1)
 
-/* Creates a window at the client size from config(), scaled to the monitor's
-   DPI. `title` is the title-bar text (UTF-8); NULL means the "no media"
-   message. NULL when creation failed; the reason is then in util_last_error(). */
-Window* window_create(const char* title);
+/* Creates a window at the client size from the app's settings, scaled to the
+   monitor's DPI. `title` is the title-bar text (UTF-8); NULL means the "no
+   media" message. NULL when creation failed; the reason is then in
+   util_last_error(). */
+Window* window_create(Application* app, const char* title);
 
 /* Finalizes the window and everything it owns and releases the object itself. */
 void    window_destroy(Window* window);
 
 HWND    window_handle(const Window* window);
+
+/* The settings this window's app uses: the object every component of the window
+   reads its geometry, colours and behaviour from. */
+Config* window_config(Window* window);
 
 /* Replaces the title-bar text (UTF-8). A no-op when the window is gone. */
 void    window_set_title(Window* window, const char* utf8);

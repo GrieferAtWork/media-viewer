@@ -261,6 +261,7 @@ static void t9_2_the_shape_moves_exactly_with_the_zoom(void)
 
 static void t9_3_fifty_zoom_changes_allocate_one_buffer(Window* win)
 {
+    Config* cfg = app_config(test_app());
     const Loader* l = svg_handler();
     if (!l) return;
 
@@ -285,8 +286,8 @@ static void t9_3_fifty_zoom_changes_allocate_one_buffer(Window* win)
 
     /* 25 zoom-ins and 25 zoom-outs land exactly back at 100%, so the screen
        still shows the drawing where the transform says it is. */
-    config_set("media-background-mode", "solid");
-    test_config_set_colour("media-background", 250, 100, 20);
+    config_set(cfg, "media-background-mode", "solid");
+    test_config_set_colour(cfg, "media-background", 250, 100, 20);
     ui_invalidate(window_render(win));
     test_input_pump(win);
 
@@ -312,7 +313,8 @@ static void t9_3_fifty_zoom_changes_allocate_one_buffer(Window* win)
 
 static void t9_4_a_viewbox_only_svg_fits_the_window(Window* win)
 {
-    config_set("default-zoom-image", "fit");
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "default-zoom-image", "fit");
 
     Frame* f = test_scene(win, "viewbox64x32.svg", 300, 200);
     if (!f) return;
@@ -341,9 +343,10 @@ static void t9_4_a_viewbox_only_svg_fits_the_window(Window* win)
 
 static void t9_5_an_unterminated_tag_reports_the_parse_error(void)
 {
+    Config* cfg = app_config(test_app());
     char* path = fixture_path("broken.svg");
     MediaStage stage;
-    expect(!test_loader_decode_now(path, &stage), "an svg whose tag never closes loaded anyway");
+    expect(!test_loader_decode_now(cfg, path, &stage), "an svg whose tag never closes loaded anyway");
     expect(strstr(stage.error, "unterminated tag") != NULL,
            "the error text is \"%s\"", stage.error ? stage.error : "");
     expect(stage.ctx == NULL, "a failed svg still holds a vector context");
@@ -384,9 +387,10 @@ static void t9_6_an_svg_keeps_no_full_resolution_pixels(Window* win)
 
 static void t9_7_the_wheel_zooms_an_svg(Window* win)
 {
-    config_set("zoom-step", "1");            /* every notch doubles the zoom */
-    config_set("media-background-mode", "solid");
-    test_config_set_colour("media-background", 250, 100, 20);
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "zoom-step", "1");            /* every notch doubles the zoom */
+    config_set(cfg, "media-background-mode", "solid");
+    test_config_set_colour(cfg, "media-background", 250, 100, 20);
 
     Frame* f = test_scene(win, "shapes100.svg", 400, 300);
     if (!f) return;
@@ -437,10 +441,11 @@ static void t9_7_the_wheel_zooms_an_svg(Window* win)
    controls stay live. */
 static void t9_8_an_svg_with_no_media_area_paints_no_error(Window* win)
 {
-    config_set("control-bar-visibility", "always");
-    test_config_set_colour("bar-background", 0xF0, 0xAB, 0x11);
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "control-bar-visibility", "always");
+    test_config_set_colour(cfg, "bar-background", 0xF0, 0xAB, 0x11);
 
-    int band_px = dpi_scale(config()->bar_height, window_dpi(win));
+    int band_px = dpi_scale(cfg->bar_height, window_dpi(win));
     if (band_px < 1) return;
 
     Frame* f = test_scene(win, "shapes100.svg", 400, band_px);
@@ -456,7 +461,7 @@ static void t9_8_an_svg_with_no_media_area_paints_no_error(Window* win)
     expect(test_ui_bar_control_enabled(window_bar(win), SLOT_ZOOMIN), "the zoom-in control is disabled");
 
     expect_region_is(f, 0, 0, f->w - 1, f->h - 1,
-                     config()->bar_bg[0], config()->bar_bg[1], config()->bar_bg[2], 255,
+                     cfg->bar_bg[0], cfg->bar_bg[1], cfg->bar_bg[2], 255,
                      "the client area the band fills");
 
     test_close_scene(win, f);

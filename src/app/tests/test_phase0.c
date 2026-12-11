@@ -147,20 +147,21 @@ static void t0_1_negative_probe(Window* win)
 
 static void t0_2_window_and_capture(Window* win)
 {
+    const Config* cfg = app_config(test_app());
     HWND hwnd = window_handle(win);
     expect(hwnd != NULL, "the window was not created");
     if (!hwnd) return;
 
     int dpi = (int)window_dpi(win);
-    int want_w = dpi_scale(config()->logical_w, (UINT)dpi);
-    int want_h = dpi_scale(config()->logical_h, (UINT)dpi);
+    int want_w = dpi_scale(cfg->logical_w, (UINT)dpi);
+    int want_h = dpi_scale(cfg->logical_h, (UINT)dpi);
 
     int w = 0, h = 0;
     window_get_client_size(win, &w, &h);
     expect(w == want_w && h == want_h,
           "client area is %dx%d, expected the DPI-scaled default %dx%d "
           "(logical %dx%d at %d dpi)", w, h, want_w, want_h,
-          config()->logical_w, config()->logical_h, dpi);
+          cfg->logical_w, cfg->logical_h, dpi);
 
     ui_invalidate(window_render(win));
     Frame* f = test_frame_capture(win, window_render(win));
@@ -170,21 +171,20 @@ static void t0_2_window_and_capture(Window* win)
     expect(f->w == w && f->h == h,
           "captured frame is %dx%d but the client area is %dx%d", f->w, f->h, w, h);
 
-    const Config* c = config();
     int black_pixels = count_pixels_equal(f, 0, 0, w - 1, h - 1,
-                                         c->display_bg[0], c->display_bg[1], c->display_bg[2]);
+                                         cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2]);
     expect(w * h - black_pixels > 0, "the captured frame is entirely the background colour");
 
-    expect_region_is(f, 0, 0, 0, 0, c->display_bg[0], c->display_bg[1],
-                     c->display_bg[2], 255, "display background");
+    expect_region_is(f, 0, 0, 0, 0, cfg->display_bg[0], cfg->display_bg[1],
+                     cfg->display_bg[2], 255, "display background");
 
     int bar_h = ui_bar_height(window_bar(win));
-    expect(bar_h == dpi_scale(c->bar_height, (UINT)dpi),
+    expect(bar_h == dpi_scale(cfg->bar_height, (UINT)dpi),
           "the bar is %d device pixels tall; config says %d logical at %d dpi",
-          bar_h, c->bar_height, dpi);
-    expect(bar_h == dpi_scale(c->button_h + 2 * c->bar_pad, (UINT)dpi),
+          bar_h, cfg->bar_height, dpi);
+    expect(bar_h == dpi_scale(cfg->button_h + 2 * cfg->bar_pad, (UINT)dpi),
           "the bar (%d px) does not fit a padded row of buttons "
-          "(button %d + 2 x pad %d logical)", bar_h, c->button_h, c->bar_pad);
+          "(button %d + 2 x pad %d logical)", bar_h, cfg->button_h, cfg->bar_pad);
 
     int bar_top = h - bar_h;
     expect(bar_top > 0, "the control bar fills the whole client area");
@@ -192,10 +192,10 @@ static void t0_2_window_and_capture(Window* win)
     /* The band boundary is exactly ui_bar_height(): bar colour below,
        display background above. */
     expect_region_is(f, w - 40, bar_top, w - 10, h - 1,
-                     c->bar_bg[0], c->bar_bg[1], c->bar_bg[2], 255,
+                     cfg->bar_bg[0], cfg->bar_bg[1], cfg->bar_bg[2], 255,
                      "control-bar band");
     expect_region_is(f, 0, bar_top - 1, w - 1, bar_top - 1,
-                     c->display_bg[0], c->display_bg[1], c->display_bg[2], 255,
+                     cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
                      "row just above the control bar");
 
     /* The placeholder status line renders above the bar. */
@@ -204,8 +204,8 @@ static void t0_2_window_and_capture(Window* win)
         for (int x = 0; x < w; ++x) {
             int pr, pg, pb, pa;
             if (test_frame_px(f, x, y, &pr, &pg, &pb, &pa) &&
-                (pr != c->display_bg[0] || pg != c->display_bg[1] ||
-                 pb != c->display_bg[2])) text_pixels++;
+                (pr != cfg->display_bg[0] || pg != cfg->display_bg[1] ||
+                 pb != cfg->display_bg[2])) text_pixels++;
         }
     expect(text_pixels > 20,
            "no status text rendered above the control bar (%d non-background pixels)",
@@ -218,13 +218,14 @@ static void t0_2_window_and_capture(Window* win)
 
 static void t0_3_config_seam(Window* win)
 {
+    Config* cfg = app_config(test_app());
     int w = 0, h = 0;
     window_get_client_size(win, &w, &h);
     UINT dpi = window_dpi(win);
 
-    test_config_set_colour("display-background", 0x12, 0x34, 0x56);
-    test_config_set_colour("bar-background",     0xFE, 0xDC, 0xBA);
-    test_config_set_colour("text-color",         0x01, 0x02, 0x03);
+    test_config_set_colour(cfg, "display-background", 0x12, 0x34, 0x56);
+    test_config_set_colour(cfg, "bar-background",     0xFE, 0xDC, 0xBA);
+    test_config_set_colour(cfg, "text-color",         0x01, 0x02, 0x03);
     ui_invalidate(window_render(win));
 
     Frame* f = test_frame_capture(win, window_render(win));
@@ -239,7 +240,7 @@ static void t0_3_config_seam(Window* win)
     }
 
     /* A taller band moves the boundary; the window is not recreated. */
-    config_set_int("bar-height", 80);
+    config_set_int(cfg, "bar-height", 80);
     ui_invalidate(window_render(win));
     f = test_frame_capture(win, window_render(win));
     if (f) {
@@ -256,29 +257,29 @@ static void t0_3_config_seam(Window* win)
     }
 
     /* The band can never be smaller than a padded row of buttons. */
-    config_set_int("bar-height", 1);
-    expect(config()->bar_height == config()->button_h + 2 * config()->bar_pad,
+    config_set_int(cfg, "bar-height", 1);
+    expect(cfg->bar_height == cfg->button_h + 2 * cfg->bar_pad,
            "a bar height of 1 logical px was not clamped to %d",
-           config()->button_h + 2 * config()->bar_pad);
+           cfg->button_h + 2 * cfg->bar_pad);
 
     /* Invalid values are ignored, not applied. */
-    config_set_int("bar-height", -5);
-    config_set_int("window-width", 0);
-    config_set_int("window-height", 0);
-    config_set_int("font-size", 0);
-    expect(config()->logical_w == 800 && config()->logical_h == 600,
+    config_set_int(cfg, "bar-height", -5);
+    config_set_int(cfg, "window-width", 0);
+    config_set_int(cfg, "window-height", 0);
+    config_set_int(cfg, "font-size", 0);
+    expect(cfg->logical_w == 800 && cfg->logical_h == 600,
            "rejecting window-width=0 still changed the size to %dx%d",
-           config()->logical_w, config()->logical_h);
+           cfg->logical_w, cfg->logical_h);
 
     /* Fullscreen respects the hide-bar setting. */
-    config_reset();
-    expect(config()->display_bg[0] == 0x00 &&
-           config()->bar_bg[0] == 0x33 &&
-           config()->bar_height == 40 &&
-           config()->fullscreen_hides_bar,
+    config_reset(cfg);
+    expect(cfg->display_bg[0] == 0x00 &&
+           cfg->bar_bg[0] == 0x33 &&
+           cfg->bar_height == 40 &&
+           cfg->fullscreen_hides_bar,
            "config_reset() did not restore the defaults");
 
-    test_config_set_bool("fullscreen-hides-bar", false);
+    test_config_set_bool(cfg, "fullscreen-hides-bar", false);
     window_set_fullscreen(win, true);
     expect(ui_bar_is_visible(window_bar(win)),
            "the bar stayed hidden in fullscreen although hiding is disabled");
@@ -453,6 +454,7 @@ static void t0_6_time_budget(void)
 
 static void t0_7_input_injection(Window* win)
 {
+    const Config* cfg = app_config(test_app());
     expect(ui_bar_control(window_bar(win), SLOT_FULLSCREEN) != NULL,
            "the 'fullscreen' control is not registered with the input layer");
     expect(!test_ui_click_button(win, NULL),
@@ -500,9 +502,8 @@ static void t0_7_input_injection(Window* win)
 
     Frame* f = test_frame_capture(win, window_render(win));
     if (f) {
-        const Config* c = config();
         expect_region_is(f, 0, h - 1, w - 1, h - 1,
-                         c->display_bg[0], c->display_bg[1], c->display_bg[2], 255,
+                         cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
                          "control bar removed in fullscreen");
         test_frame_free(f);
     }
@@ -512,8 +513,8 @@ static void t0_7_input_injection(Window* win)
     expect(!window_is_fullscreen(win), "ESC did not leave fullscreen");
     expect(ui_bar_is_visible(window_bar(win)), "the bar did not reappear after fullscreen");
     window_get_client_size(win, &w, &h);
-    expect(w == dpi_scale(config()->logical_w, window_dpi(win)) &&
-           h == dpi_scale(config()->logical_h, window_dpi(win)),
+    expect(w == dpi_scale(cfg->logical_w, window_dpi(win)) &&
+           h == dpi_scale(cfg->logical_h, window_dpi(win)),
            "after leaving fullscreen the client is %dx%d", w, h);
 
     /* Double-click toggles fullscreen through the same dispatch path as F11. */

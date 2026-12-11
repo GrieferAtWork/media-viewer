@@ -39,7 +39,7 @@ static void media_area(Window* win, int* w, int* bottom)
 static bool ink_box(const Frame* f, int x0, int y0, int x1, int y1,
                     int* left, int* top, int* right, int* bottom, int* count)
 {
-    const Config* c = config();
+    const Config* cfg = app_config(test_app());
     int n = 0;
 
     *left = x1; *top = y1; *right = x0 - 1; *bottom = y0 - 1;
@@ -49,7 +49,7 @@ static bool ink_box(const Frame* f, int x0, int y0, int x1, int y1,
     for (int y = y0; y < y1; ++y)
         for (int x = x0; x < x1; ++x) {
             const unsigned char* p = f->bgra + (size_t)y * (size_t)f->w * 4 + (size_t)x * 4;
-            if (p[0] == c->display_bg[0] && p[1] == c->display_bg[1] && p[2] == c->display_bg[2])
+            if (p[0] == cfg->display_bg[0] && p[1] == cfg->display_bg[1] && p[2] == cfg->display_bg[2])
                 continue;
             ++n;
             if (x < *left)   *left = x;
@@ -64,14 +64,14 @@ static bool ink_box(const Frame* f, int x0, int y0, int x1, int y1,
 /* Pixels of the text colour inside a rectangle: the "Loading..." glyphs. */
 static int text_ink(const Frame* f, int x0, int y0, int x1, int y1)
 {
-    const Config* c = config();
+    const Config* cfg = app_config(test_app());
     int n = 0;
 
     if (!f || x0 < 0 || y0 < 0 || x1 > f->w || y1 > f->h) return 0;
     for (int y = y0; y < y1; ++y)
         for (int x = x0; x < x1; ++x) {
             const unsigned char* p = f->bgra + (size_t)y * (size_t)f->w * 4 + (size_t)x * 4;
-            if (p[0] == c->text_fg[0] && p[1] == c->text_fg[1] && p[2] == c->text_fg[2]) ++n;
+            if (p[0] == cfg->text_fg[0] && p[1] == cfg->text_fg[1] && p[2] == cfg->text_fg[2]) ++n;
         }
     return n;
 }
@@ -284,8 +284,9 @@ static void t11_35_a_unit_without_side_b_has_no_text_pane(Window* win)
    one takes the pane. */
 static void t11_36_a_decoding_video_is_paced_by_its_own_clock(Window* win)
 {
+    Config* cfg = app_config(test_app());
     Render* r = window_render(win);
-    config_set("video-decode-ahead", "60000");   /* the whole fixture decodes at once */
+    config_set(cfg, "video-decode-ahead", "60000");   /* the whole fixture decodes at once */
 
     char* held_path = fixture_path("pair.png");
     char* video     = fixture_path("video_av.mkv");
@@ -339,7 +340,7 @@ static void t11_36_a_decoding_video_is_paced_by_its_own_clock(Window* win)
     expect_region_is(f, x0, y0, x1 - 1, y1 - 1, fr, fg, fb, 255, "the video frame in the pane");
     test_frame_free(f);
 
-    config_set("video-decode-ahead", "250");
+    config_set(cfg, "video-decode-ahead", "250");
     free(held_path);
     free(video);
 }

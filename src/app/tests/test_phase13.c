@@ -173,8 +173,9 @@ static void t13_3_seek_accuracy(Window* win)
 
 static void t13_4_audio_samples(Window* win)
 {
+    Config* cfg = app_config(test_app());
     /* Without looping the sink sees exactly one pass of the audio track. */
-    test_config_set_bool("loop-videos", false);
+    test_config_set_bool(cfg, "loop-videos", false);
 
     long before = test_audio_sample_count();
     Video* video = test_video_scene(win, "video_av.mkv");
@@ -236,7 +237,8 @@ static void t13_4_audio_samples(Window* win)
 
 static void t13_5_loop_video(Window* win)
 {
-    expect(config()->loop_videos, "loop-videos is off by default");
+    Config* cfg = app_config(test_app());
+    expect(cfg->loop_videos, "loop-videos is off by default");
 
     Video* video = test_video_scene(win, "video_noaudio.mkv");
     if (!video) return;
@@ -251,7 +253,7 @@ static void t13_5_loop_video(Window* win)
     test_expect_flat_frame(win, 0, "the frame the loop returned to");
 
     /* Looping off: the last frame stays and playback stops. */
-    test_config_set_bool("loop-videos", false);
+    test_config_set_bool(cfg, "loop-videos", false);
     video = test_video_scene(win, "video_noaudio.mkv");
     if (!video) return;
 
@@ -338,8 +340,9 @@ static void t13_7_unsupported_codec(Window* win)
 
 static void t13_8_video_without_audio(Window* win)
 {
+    Config* cfg = app_config(test_app());
     long before = test_audio_sample_count();
-    test_config_set_bool("loop-videos", false);   /* so the run has an end */
+    test_config_set_bool(cfg, "loop-videos", false);   /* so the run has an end */
 
     Video* video = test_video_scene(win, "video_noaudio.mkv");
     if (!video) return;
@@ -443,6 +446,7 @@ static int area_pixels_off_colour(const Frame* f, int band_top, int x0, int y0, 
 
 static void t13_11_backdrop_tracks_view(Window* win)
 {
+    Config* cfg = app_config(test_app());
     Video* video = test_video_scene(win, "video_noaudio.mkv");
     if (!video) return;
     video_set_playing(video, false);
@@ -453,7 +457,7 @@ static void t13_11_backdrop_tracks_view(Window* win)
     test_media_display_rect(item, &x0, &y0, &x1, &y1);
     expect(x1 > x0 && y1 > y0, "no part of the video is on screen");
 
-    test_config_set_colour("display-background", 0x11, 0x22, 0x33);
+    test_config_set_colour(cfg, "display-background", 0x11, 0x22, 0x33);
     test_video_settle(win);
     Frame* a = test_frame_capture(win, window_render(win));
     int band_top = ui_bar_composite_band(window_bar(win), a->w, a->h);
@@ -471,7 +475,7 @@ static void t13_11_backdrop_tracks_view(Window* win)
     test_frame_free(b);
 
     /* A bar-colour change repaints the band with the view unchanged. */
-    test_config_set_colour("bar-background", 0x77, 0x88, 0x99);
+    test_config_set_colour(cfg, "bar-background", 0x77, 0x88, 0x99);
     test_video_settle(win);
     Frame* band = test_frame_capture(win, window_render(win));
     expect_region_is(band, 0, band_top, band->w - 1, band->h - 1, 0x77, 0x88, 0x99, 255,
@@ -479,7 +483,7 @@ static void t13_11_backdrop_tracks_view(Window* win)
     test_frame_free(band);
 
     /* A display-background change repaints the area with the view unchanged. */
-    test_config_set_colour("display-background", 0x44, 0x55, 0x66);
+    test_config_set_colour(cfg, "display-background", 0x44, 0x55, 0x66);
     test_video_settle(win);
     Frame* c = test_frame_capture(win, window_render(win));
     off = area_pixels_off_colour(c, band_top, x0, y0, x1, y1, 0x44, 0x55, 0x66);
@@ -504,7 +508,7 @@ static void t13_11_backdrop_tracks_view(Window* win)
     test_frame_free(c);
     test_frame_free(e);
 
-    config_reset();
+    config_reset(cfg);
 }
 
 /* ------------- T13.12 a video panned above the top edge scales its visible rows */
@@ -595,6 +599,7 @@ enum { kTintR = 0xFF, kTintG = 0x00, kTintB = 0xFF };
 
 static void t13_13_a_frame_leaves_the_backdrop(Window* win)
 {
+    Config* cfg = app_config(test_app());
     Video* video = test_video_scene_dry(win, "video_noaudio.mkv");
     if (!video) return;
 
@@ -602,7 +607,7 @@ static void t13_13_a_frame_leaves_the_backdrop(Window* win)
     Media* item = render_media(r);
 
     transform_set_mode(media_view(item), ZOOM_FIT);
-    test_config_set_colour("display-background", 0x11, 0x22, 0x33);
+    test_config_set_colour(cfg, "display-background", 0x11, 0x22, 0x33);
     test_video_settle(win);
 
     int x0, y0, x1, y1;
@@ -630,7 +635,7 @@ static void t13_13_a_frame_leaves_the_backdrop(Window* win)
                      "the pan did not repaint the backdrop beside the media rect");
     test_frame_free(f);
 
-    config_reset();
+    config_reset(cfg);
 }
 
 
@@ -638,7 +643,8 @@ static void t13_13_a_frame_leaves_the_backdrop(Window* win)
 
 static void t13_22_audio_sync(Window* win)
 {
-    test_config_set_bool("loop-videos", false);
+    Config* cfg = app_config(test_app());
+    test_config_set_bool(cfg, "loop-videos", false);
 
     Video* video = test_video_scene(win, "video_av.mkv");
     if (!video) return;
@@ -685,7 +691,8 @@ static void t13_22_audio_sync(Window* win)
 
 static void t13_23_sync_after_seek(Window* win)
 {
-    test_config_set_bool("loop-videos", false);
+    Config* cfg = app_config(test_app());
+    test_config_set_bool(cfg, "loop-videos", false);
 
     Video* video = test_video_scene(win, "video_av.mkv");
     if (!video) return;
@@ -768,7 +775,8 @@ static void t13_24_split_video_keeps_its_audio(Window* win)
 
 static void t13_26_soft_loop(Window* win)
 {
-    test_config_set_bool("loop-videos", true);
+    Config* cfg = app_config(test_app());
+    test_config_set_bool(cfg, "loop-videos", true);
     long before = test_audio_sample_count();
 
     Video* video = test_video_scene(win, "video_av.mkv");

@@ -166,7 +166,8 @@ static void show_media(Window* win, const char* fixture)
    control with it, and a later item with sound brings it back. */
 static void t13_16_volume_follows_the_media(Window* win)
 {
-    config_set("control-bar-visibility", "always");
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "control-bar-visibility", "always");
 
     show_media(win, "video_av.mkv");
     expect(ui_bar_has_audio(window_bar(win)), "the bar does not know the video has audio");
@@ -278,14 +279,14 @@ static bool loading_cell(Window* win, int area_w, int area_h, int* x, int* y)
 
 static int text_ink(const Frame* f, int x0, int y0, int x1, int y1)
 {
-    const Config* c = config();
+    const Config* cfg = app_config(test_app());
     int count = 0;
     for (int y = y0; y <= y1; ++y)
         for (int x = x0; x <= x1; ++x) {
             int r, g, b, a;
             if (test_frame_px(f, x, y, &r, &g, &b, &a) &&
-                abs(r - c->text_fg[0]) <= 6 && abs(g - c->text_fg[1]) <= 6 &&
-                abs(b - c->text_fg[2]) <= 6) ++count;
+                abs(r - cfg->text_fg[0]) <= 6 && abs(g - cfg->text_fg[1]) <= 6 &&
+                abs(b - cfg->text_fg[2]) <= 6) ++count;
         }
     return count;
 }
@@ -295,8 +296,9 @@ static int text_ink(const Frame* f, int x0, int y0, int x1, int y1)
    decoded frame takes the pane. */
 static void t13_19_a_decoding_video_keeps_the_picture(Window* win)
 {
+    Config* cfg = app_config(test_app());
     Render* r = window_render(win);
-    config_set("video-decode-ahead", "60000");   /* the whole fixture decodes */
+    config_set(cfg, "video-decode-ahead", "60000");   /* the whole fixture decodes */
 
     char* picture = fixture_path("seed64.png");
     char* video   = fixture_path("video_big.mkv");
@@ -347,7 +349,7 @@ static void t13_19_a_decoding_video_keeps_the_picture(Window* win)
 
     test_frame_free(before);
     test_frame_free(during);
-    config_set("video-decode-ahead", "250");
+    config_set(cfg, "video-decode-ahead", "250");
     free(picture);
     free(video);
 }
@@ -358,6 +360,7 @@ static void t13_19_a_decoding_video_keeps_the_picture(Window* win)
    run stops at that end. The step is a config value, not a constant. */
 static void t13_20_seek_keys_jump(Window* win)
 {
+    Config* cfg = app_config(test_app());
     Video* video = test_video_scene(win, "video_100s.mkv");
     if (!video) return;
 
@@ -389,18 +392,18 @@ static void t13_20_seek_keys_jump(Window* win)
     test_expect_flat_frame(win, 0, "the frame the seek back selected");
 
     /* A smaller step: the position moves by exactly what the config says. */
-    config_set("seek-step-seconds", "2.5");
+    config_set(cfg, "seek-step-seconds", "2.5");
     test_ui_send_key(win, 'L');
     expect(video_position_ms(video) == 2500, "the 2.5-second step landed at %d ms",
            video_position_ms(video));
 
     /* A step past the end of the run clamps to its last millisecond. */
-    config_set("seek-step-seconds", "3600");
+    config_set(cfg, "seek-step-seconds", "3600");
     test_ui_send_key(win, 'L');
     expect(video_position_ms(video) == total, "the jump past the end landed at %d of %d ms",
            video_position_ms(video), total);
 
-    config_set("seek-step-seconds", "10");
+    config_set(cfg, "seek-step-seconds", "10");
     expect(test_input_command_exec_count(win, CMD_SEEK_BACK)    == back_before + 1,
            "the 'j' key ran %d seek-back commands",
            test_input_command_exec_count(win, CMD_SEEK_BACK) - back_before);

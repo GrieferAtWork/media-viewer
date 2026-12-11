@@ -79,6 +79,7 @@ static void t7_69_about_notice_control(Window* win)
    is only the display background. */
 static void t7_72_about_header_icon(Window* win)
 {
+    const Config* cfg = app_config(test_app());
     test_press(win, CMD_ABOUT, 1);
     AboutWindow* about = window_about(win);
     expect(about != NULL, "F1 did not open the About window: %s", util_last_error());
@@ -88,21 +89,20 @@ static void t7_72_about_header_icon(Window* win)
     expect(test_about_header(about, &icon, &header), "the About window has no header band");
     expect(icon > 0, "the About window's icon is %d px wide", icon);
 
-    const Config* c = config();
     int ink = 0;
     for (int y = 0; y < icon; ++y)
         for (int x = 0; x < icon; ++x) {
             int r, g, b, a;
             if (!test_about_pixel(about, x, y, &r, &g, &b, &a)) continue;
-            if (r != c->display_bg[0] || g != c->display_bg[1] || b != c->display_bg[2]) ++ink;
+            if (r != cfg->display_bg[0] || g != cfg->display_bg[1] || b != cfg->display_bg[2]) ++ink;
         }
     expect(ink > 0, "nothing was drawn in the header's icon box");
 
     int r, g, b, a;
     expect(test_about_pixel(about, 0, 0, &r, &g, &b, &a), "the scene is empty");
-    expect(r == c->display_bg[0] && g == c->display_bg[1] && b == c->display_bg[2],
+    expect(r == cfg->display_bg[0] && g == cfg->display_bg[1] && b == cfg->display_bg[2],
           "outside the header band the background is %d,%d,%d instead of %d,%d,%d",
-          r, g, b, c->display_bg[0], c->display_bg[1], c->display_bg[2]);
+          r, g, b, cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2]);
 
     window_close_about(win);
 }
@@ -195,19 +195,19 @@ static void t7_76_about_has_no_menu_entry(Window* win)
    colour, the notice area uses the media font. */
 static void t7_77_about_follows_config(Window* win)
 {
-    config_set("display-background", "#101010");
-    config_set("text-color", "#00ff00");
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "display-background", "#101010");
+    config_set(cfg, "text-color", "#00ff00");
 
     test_press(win, CMD_ABOUT, 1);
     AboutWindow* about = window_about(win);
     expect(about != NULL, "F1 did not open the About window: %s", util_last_error());
-    if (!about) { config_reset(); return; }
+    if (!about) { config_reset(cfg); return; }
 
     int icon, header;
     expect(test_about_header(about, &icon, &header), "the About window has no header band");
 
-    const Config* c = config();
-    expect(c->display_bg[0] == 0x10 && c->display_bg[1] == 0x10 && c->display_bg[2] == 0x10,
+    expect(cfg->display_bg[0] == 0x10 && cfg->display_bg[1] == 0x10 && cfg->display_bg[2] == 0x10,
            "the About window did not take the configured background");
 
     int ink_rows = 0;
@@ -215,13 +215,13 @@ static void t7_77_about_follows_config(Window* win)
         for (int x = icon + 2; x < 400; ++x) {
             int r, g, b, a;
             if (!test_about_pixel(about, x, y, &r, &g, &b, &a)) break;
-            if (r == c->text_fg[0] && g == c->text_fg[1] && b == c->text_fg[2]) { ++ink_rows; break; }
+            if (r == cfg->text_fg[0] && g == cfg->text_fg[1] && b == cfg->text_fg[2]) { ++ink_rows; break; }
         }
     }
     expect(ink_rows >= 2, "the header letters %d lines in the configured text colour", ink_rows);
 
     window_close_about(win);
-    config_reset();
+    config_reset(cfg);
 }
 
 /* -------------------------------------------------------------- T7.78 */

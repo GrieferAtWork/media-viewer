@@ -88,7 +88,8 @@ static int text_width(HDC dc, const wchar_t* wide, int from, int to)
    wider than the area on its own is cut after the last character that still
    fits. Returns the number of lines. Each pass places at least one character,
    so both loops are bounded by `len`. */
-static int wrap_lines(const wchar_t* wide, int len, HDC dc, int max_width, TextLine* lines)
+static int wrap_lines(const Config* cfg, const wchar_t* wide, int len, HDC dc,
+                        int max_width, TextLine* lines)
 {
     int n = 0;
     int i = 0;                     /* first character not yet placed on a line */
@@ -150,7 +151,7 @@ void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
     app_assert(overlay != NULL);
     app_assert(error_text != NULL);
 
-    const Config* c = config();
+    const Config* c = window_config(window);
     int dpi  = (int)window_dpi(window);
     int pad  = dpi_scale(c->bar_pad, dpi);
 
@@ -172,7 +173,7 @@ void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
     TextLine* lines = (TextLine*)heap_alloc((size_t)(len + 1) * sizeof(TextLine));
     if (!lines) { free(wide); return; }
 
-    int line_count = wrap_lines(wide, len, dc, max_line, lines);
+    int line_count = wrap_lines(c, wide, len, dc, max_line, lines);
     if (line_count <= 0) {
         free(lines);
         free(wide);
@@ -244,10 +245,9 @@ void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
 /* The ink of the overlay's shadow: the extreme that stands farthest from the
    configured text colour, so the glyphs stay readable on a background that
    matches that colour (a previous media whose pixels are the text colour). */
-void media_overlay_shadow_rgb(int* r, int* g, int* b)
+void media_overlay_shadow_rgb(const Config* cfg, int* r, int* g, int* b)
 {
-    const Config* c = config();
-    int lum = (c->text_fg[0] * 299 + c->text_fg[1] * 587 + c->text_fg[2] * 114) / 1000;
+    int lum = (cfg->text_fg[0] * 299 + cfg->text_fg[1] * 587 + cfg->text_fg[2] * 114) / 1000;
     *r = lum >= 128 ? 0 : 255;
     *g = lum >= 128 ? 0 : 255;
     *b = lum >= 128 ? 0 : 255;
@@ -257,7 +257,7 @@ void media_overlay_shadow_rgb(int* r, int* g, int* b)
 void media_overlay_draw_loading(Window* window, HDC dc, int area_w, int area_h,
                                   int ox, int oy)
 {
-    const Config* c = config();
+    const Config* c = window_config(window);
     static const wchar_t text[] = L"Loading...";
     int len = (int)wcslen(text);
 
@@ -274,7 +274,7 @@ void media_overlay_draw_loading(Window* window, HDC dc, int area_w, int area_h,
     gle_warnif(!IntersectClipRect(dc, ox, oy, ox + area_w, oy + area_h));
 
     int sr, sg, sb;
-    media_overlay_shadow_rgb(&sr, &sg, &sb);
+    media_overlay_shadow_rgb(c, &sr, &sg, &sb);
     gle_warnif(SetTextColor(dc, RGB(sr, sg, sb)) == CLR_INVALID);
     gle_warnif(!TextOutW(dc, x + 1, y + 1, text, len));
 

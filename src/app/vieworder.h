@@ -5,6 +5,7 @@
 
 #include <stdbool.h>
 #include <windows.h>
+#include "config.h"   /* Config: the name filter and the wrap rule */
 
 #ifndef APP_WINDOW_FWD
 #define APP_WINDOW_FWD
@@ -86,7 +87,7 @@ char* heap_vo_seed_filename_dbg(LEAK_DBG_PARAMS);
    wildcard list of the view-order-pattern config ('*' any run of characters,
    '?' exactly one, case-insensitive). Used only while building an order; a
    file that is opened is never filtered. */
-bool vo_name_matches(const char* name);   // [lock]
+bool vo_name_matches(Config* cfg, const char* name);   // [lock]
 
 /* Append one path to the end of the order. Returns its index, or -1 when the
    order is closed or the allocation failed. */

@@ -40,9 +40,10 @@ static int reload_menu_index(Window* win)
 
 static bool reload_key_bound(Command cmd, int vk, int mods)
 {
-    int n = test_config_binding_count(cmd);
+    Config* cfg = app_config(test_app());
+    int n = test_config_binding_count(cfg, cmd);
     for (int i = 0; i < n; ++i) {
-        const Binding* b = test_config_binding(cmd, i);
+        const Binding* b = test_config_binding(cfg, cmd, i);
         if (b && b->kind == TRIG_KEY && b->code == vk && b->mods == mods) return true;
     }
     return false;
@@ -63,6 +64,7 @@ static void show_order(Window* win, const char** paths, int count, const char* i
    dimensions, "Retry" to the right of "Open Externally". */
 static void t12_22_retry_beside_open_externally(Window* win)
 {
+    const Config* cfg = app_config(test_app());
     Frame* f = test_scene(win, "truncated.png", 600, 400);
 
     Media* item = render_media(window_render(win));
@@ -77,8 +79,8 @@ static void t12_22_retry_beside_open_externally(Window* win)
     expect(test_ui_control_is_shown(retry), "the Retry control is hidden on an error view");
 
     int dpi = GetDpiForWindow(window_handle(win));
-    int bw = dpi_scale(config()->button_w, dpi);
-    int bh = dpi_scale(config()->button_h, dpi);
+    int bw = dpi_scale(cfg->button_w, dpi);
+    int bh = dpi_scale(cfg->button_h, dpi);
 
     RECT ro, rr;
     expect(GetWindowRect(open,  &ro), "the Open Externally control has no rect");
@@ -263,10 +265,11 @@ static void t12_26_reload_menu_entry_and_glyph(Window* win)
    works. */
 static void t12_27_reload_key(Window* win)
 {
+    Config* cfg = app_config(test_app());
     Frame* f = test_scene(win, "seed64.png", 600, 400);
 
-    expect(test_config_binding_count(CMD_RELOAD) == 2,
-           "Reload has %d default triggers", test_config_binding_count(CMD_RELOAD));
+    expect(test_config_binding_count(cfg, CMD_RELOAD) == 2,
+           "Reload has %d default triggers", test_config_binding_count(cfg, CMD_RELOAD));
     expect(reload_key_bound(CMD_RELOAD, VK_F5, 0),           "f5 is not bound to Reload");
     expect(reload_key_bound(CMD_RELOAD, 'R', KEY_MOD_CTRL),  "ctrl+r is not bound to Reload");
 
@@ -288,9 +291,9 @@ static void t12_27_reload_key(Window* win)
     test_media_image_size(render_media(window_render(win)), &w, &h);
     expect(w == 64 && h == 64, "f5 left the media at %dx%d", w, h);
 
-    config_set("bind-reload", "none");
-    expect(test_config_binding_count(CMD_RELOAD) == 0,
-           "bind-reload still reports %d triggers", test_config_binding_count(CMD_RELOAD));
+    config_set(cfg, "bind-reload", "none");
+    expect(test_config_binding_count(cfg, CMD_RELOAD) == 0,
+           "bind-reload still reports %d triggers", test_config_binding_count(cfg, CMD_RELOAD));
 
     int at = reload_menu_index(win);
     expect(at >= 0, "an unbound Reload left the menu");

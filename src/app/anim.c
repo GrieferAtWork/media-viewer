@@ -80,10 +80,10 @@ static int next_frame_index(Anim* anim)   /* caller holds _lock */
 }
 
 /* The number of passes left for a finite run; 0 loops forever. */
-static int passes_of(int loops)
+static int passes_of(const Anim* anim)
 {
-    if (!config()->loop_animations) return 1;
-    return loops > 0 ? loops : 0;
+    if (!window_config(anim->_owner_window)->loop_animations) return 1;
+    return anim->_declared_loops > 0 ? anim->_declared_loops : 0;
 }
 
 /* The last reference: nothing else can reach the object, so every buffer it
@@ -389,7 +389,7 @@ Anim* anim_create(struct Media* media, MediaStage* stage, Image* display,
     stage->ctx               = NULL;
     anim->_frame_count       = stage->info.frames;
     anim->_declared_loops    = stage->info.loops;
-    anim->_passes_left       = passes_of(anim->_declared_loops);
+    anim->_passes_left       = passes_of(anim);
     anim->_current_frame     = 0;
     anim->_dwell_ms          = 0;
     anim->_current_delay_ms  = stage->first_delay;
@@ -550,7 +550,7 @@ void anim_set_playing(Anim* anim, bool playing)   // [lock]
     if (playing) {
         if (anim->_run_finished) {          /* a finished run starts over */
             anim->_run_finished   = false;
-            anim->_passes_left    = passes_of(anim->_declared_loops);
+            anim->_passes_left    = passes_of(anim);
             anim->_current_frame  = 0;
             anim->_requested_frame = 0;
         }

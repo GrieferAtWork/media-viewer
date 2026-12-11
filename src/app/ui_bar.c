@@ -18,7 +18,7 @@
 
 /* --------------------------------------------------------------------------
    The control bar: real GDI child windows (buttons, track bars), so accessibility
-   works and the harness can click them with BM_CLICK. Geometry comes from config(),
+   works and the harness can click them with BM_CLICK. Geometry comes from the app's Config,
    scaled to the window's DPI. Controls are created once and laid out by each
    composite pass. Buttons are BS_OWNERDRAW: the system owns the control, this
    module paints its face, glyph or letters. Layout rules: doc/rendering.md.
@@ -70,7 +70,7 @@ static void slider_set(UIBarControl* c, int min, int max, int pos)
 /* Does the config rule allow the bar with the media the user is looking at? */
 static bool config_allows_bar(const UIBar* bar)
 {
-    switch (config()->bar_visibility) {
+    switch (window_config(bar->_owner_window)->bar_visibility) {
         case BAR_NEVER:            return false;
         case BAR_ALWAYS:           return true;
         default:                   /* BAR_VIDEO_ANIMATION */
@@ -114,7 +114,7 @@ void ui_bar_restart_play_state(UIBar* bar)
 int ui_bar_height(UIBar* bar)
 {
     if (!ui_bar_is_visible(bar)) return 0;
-    return dpi_scale(config()->bar_height, window_dpi(bar->_owner_window));
+    return dpi_scale(window_config(bar->_owner_window)->bar_height, window_dpi(bar->_owner_window));
 }
 
 /* A window smaller than the band still renders: the band is clamped instead
@@ -282,7 +282,7 @@ static void time_label_text(UIBar* bar, char* out, size_t out_size)
 
     if (total_ms < 0) total_ms = 0;
 
-    bool remaining = (config()->time_label_mode == TIME_LABEL_REMAINING);
+    bool remaining = (window_config(bar->_owner_window)->time_label_mode == TIME_LABEL_REMAINING);
     int first = remaining ? total_ms - at_ms : at_ms;
     if (first < 0) first = 0;
 
@@ -296,8 +296,9 @@ void ui_bar_toggle_time_mode(UIBar* bar)
 {
     app_assert(bar != NULL);
 
-    bool showing_current = (config()->time_label_mode == TIME_LABEL_CURRENT);
-    config_set("time-label-mode", showing_current ? "remaining" : "current");
+    bool showing_current = (window_config(bar->_owner_window)->time_label_mode == TIME_LABEL_CURRENT);
+    config_set(window_config(bar->_owner_window), "time-label-mode",
+               showing_current ? "remaining" : "current");
 
     /* The label is lettered, so the band has to be laid out again. */
     ui_invalidate(window_render(bar->_owner_window));
@@ -421,8 +422,9 @@ void ui_bar_init(UIBar* bar, Window* owner_window)
     app_assert(parent != NULL);
 
     int dpi = (int)window_dpi(owner_window);
-    int w   = dpi_scale(config()->button_w, dpi);
-    int h   = dpi_scale(config()->button_h, dpi);
+    const Config* cfg = window_config(bar->_owner_window);
+    int w   = dpi_scale(cfg->button_w, dpi);
+    int h   = dpi_scale(cfg->button_h, dpi);
 
     for (BarSlot i = 0; i < SLOT_COUNT; ++i) {
         UIBarControl* c = &bar->_controls[i];
@@ -713,9 +715,10 @@ int ui_bar_composite_band(UIBar* bar, int client_w, int client_h)
     if (band_top < 0) { hide_all_controls(bar); return -1; }
 
     int dpi = (int)window_dpi(bar->_owner_window);
-    int bw  = dpi_scale(config()->button_w, dpi);
-    int bh  = dpi_scale(config()->button_h, dpi);
-    int pad = dpi_scale(config()->bar_pad, dpi);
+    const Config* cfg = window_config(bar->_owner_window);
+    int bw  = dpi_scale(cfg->button_w, dpi);
+    int bh  = dpi_scale(cfg->button_h, dpi);
+    int pad = dpi_scale(cfg->bar_pad, dpi);
 
     /* A control taller than the band cannot sit inside it: the band stays empty. */
     if (bh > band_h) { hide_all_controls(bar); return band_top; }
@@ -801,7 +804,7 @@ int ui_bar_composite_band(UIBar* bar, int client_w, int client_h)
         /* The volume bar has a configured ceiling; the width it gives back goes
            to the seek bar. */
         if (shown[SLOT_VOLUME]) {
-            int cap = dpi_scale(config()->volume_slider_max_w, dpi);
+            int cap = dpi_scale(window_config(bar->_owner_window)->volume_slider_max_w, dpi);
             if (cap < 1) cap = 1;
             if (slider_widths[SLOT_VOLUME] > cap) {
                 int freed = slider_widths[SLOT_VOLUME] - cap;

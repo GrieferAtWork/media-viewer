@@ -16,7 +16,7 @@
 /* --------------------------------------------------------------------------
    config.c - every tunable in one key table: default, kind, storage in Config,
    valid range. Parsing, UI setters and serialisation share one validate-and-store
-   path. No UI module hard-codes a colour, size or font: it reads config().
+   path. No UI module hard-codes a colour, size or font: it reads the app's Config.
    A setter takes effect on the next ui_invalidate(); the window is not recreated.
    -------------------------------------------------------------------------- */
 
@@ -77,8 +77,18 @@ typedef enum TimeLabelMode {
     TIME_LABEL_REMAINING = 1
 } TimeLabelMode;
 
-/* The one shared model. Its heap strings are owned by it and replaced by the
-   setters. Sizes are logical (96 dpi) pixels. */
+/* Rejected values, one readable message each, each tagged with the key it is
+   about (NULL when it is not about one key). A config keeps one of these; the
+   settings dialog keeps its own. */
+typedef struct ConfigWarnings {
+    char** items;      // [1..1] [owned] [0..count] [owned] the messages
+    char** keys;       // [0..1] [owned] [0..count] [owned] the key each message is about
+    int    count;      // messages in the set
+    int    cap;        // slots both arrays were allocated for
+} ConfigWarnings;
+
+/* The settings of one Application. Its heap strings are owned by it and replaced
+   by the setters. Sizes are logical (96 dpi) pixels. */
 typedef struct Config {
     unsigned char display_bg[3];      /* everything that is not media or UI */
     unsigned char bar_bg[3];          /* control-bar band                   */
@@ -176,6 +186,14 @@ typedef struct Config {
        binding_count[cmd] entries of bindings[cmd] are in use. */
     Binding bindings[CMD_COUNT][MAX_BINDINGS_PER_COMMAND];   /* [1..1] [0..binding_count[cmd]] */
     int     binding_count[CMD_COUNT];                        /* triggers per command: never more than MAX_BINDINGS_PER_COMMAND */
+
+    /* The model's own state: the file it reads and writes, whether it moved
+       since that file was read, and the values it refused. */
+    char*            _path;         /* [0..1] [owned] the .ini this model uses             */
+    bool             _dirty;        /* a value changed since that file was written         */
+    ConfigWarnings   _warnings;     /* [owned] rejected values, one message each           */
+    CRITICAL_SECTION _lock;         /* [1..1] guards every field above: built by
+                                     config_init() or config_snapshot()                    */
 } Config;
 
 /* --------------------------------------------------------------------------
@@ -207,16 +225,6 @@ typedef struct ConfigKey {
     const char*  section;      /* [1..1] [const] heading on that tab */
     const char*  sub;          /* [0..1] [const] sub-heading under the section */
 } ConfigKey;
-
-/* Rejected values, one readable message each, each tagged with the key it is
-   about (NULL when it is not about one key). The config keeps one of these;
-   the settings dialog keeps its own. */
-typedef struct ConfigWarnings {
-    char** items;      // [1..1] [owned] [0..count] [owned] the messages
-    char** keys;       // [0..1] [owned] [0..count] [owned] the key each message is about
-    int    count;      // messages in the set
-    int    cap;        // slots both arrays were allocated for
-} ConfigWarnings;
 
 void        config_warnings_clear(ConfigWarnings* w);
 void        config_warnings_free(ConfigWarnings* w);   /* clear + release the arrays */
@@ -256,7 +264,7 @@ bool config_is_placement_key(const ConfigKey* key);
    released with config_snapshot_free().
    -------------------------------------------------------------------------- */
 /* Copy the live config into `out`. false when an allocation failed. */
-bool config_snapshot(Config* out);                        // [lock]
+bool config_snapshot(Config* cfg, Config* out);           // [lock]
 void config_snapshot_free(Config* stage);
 
 /* Set one key of a staged copy. The live config is not touched. */
@@ -265,77 +273,77 @@ bool config_stage_set(Config* stage, const char* key, const char* text,
 
 /* Commit a staged copy: every key of `stage` goes into the live config. Returns
    true when at least one value changed. */
-bool config_apply(const Config* stage);                   // [lock]
+bool config_apply(Config* cfg, const Config* stage);      // [lock]
 
-/* `[lock]` on an entry point: it takes the config lock itself, so it is safe to
-   call from any thread. `config()` takes no lock: a thread reading through it
-   holds config_lock() while it does, since a setter can replace a heap string at
-   any moment. An entry point without the mark touches only the static key table. */
-void config_lock(void);
-void config_unlock(void);
+/* `[lock]` on an entry point: it takes the config's own lock, so it is safe
+   to call from any thread. Reading through the pointer `app_config()` returns
+   takes no lock: a thread doing so holds config_lock() while it does, since a
+   setter can replace a heap string at any moment. An entry point without the
+   mark touches only the static key table. */
+void config_lock(Config* cfg);
+void config_unlock(Config* cfg);
 
-/* Pointer to the shared config; takes no lock (safe on the UI thread only). Any
-   string copied from it must be copied while the lock is held. */
-const Config* config(void);
+/* Set up the model in the storage the caller provides: the lock, the warnings
+   and the documented defaults. */
+void config_init(Config* cfg);
+/* Release the model's heap strings, warnings and lock. Teardown: no lock, the
+   config is not used afterwards. */
+void config_fini(Config* cfg);
 
 /* Restore the built-in defaults (clears warnings and the dirty flag). */
-void config_reset(void);                       // [lock]
+void config_reset(Config* cfg);                // [lock]
 
 /* The .ini sits next to the exe, named after it. A path supplied here overrides
    that; NULL restores the exe-derived default. Neither call touches the model,
    so neither takes the lock. */
-const char* config_path(void);
-void        config_set_path(const char* path);
+const char* config_path(Config* cfg);
+void        config_set_path(Config* cfg, const char* path);
 
 /* true when a file was read; a missing file is not an error - defaults stay in
    effect. */
-bool config_load(void);                       // [lock]
-bool config_load_file(const char* path);      // [lock]
+bool config_load(Config* cfg);              // [lock]
+bool config_load_file(Config* cfg, const char* path); // [lock]
 
 /* true when a file was written, false when nothing changed. */
-bool config_save(void);                       // [lock]
+bool config_save(Config* cfg);              // [lock]
 
 /* Set a key from text exactly as the .ini parser would: invalid text is rejected
    (previous value kept) and warned about. true on success. */
-bool config_set(const char* key, const char* value);   // [lock]
-bool config_set_int(const char* key, long long value); // [lock]
+bool config_set(Config* cfg, const char* key, const char* value);   // [lock]
+bool config_set_int(Config* cfg, const char* key, long long value); // [lock]
 
 /* The zoom rule a media item's view starts with: a video takes its own key, a
    media whose frames advance the animation key, everything else the image one. */
-ZoomMode config_default_zoom(MediaKind kind, bool animated); // [lock]
+ZoomMode config_default_zoom(Config* cfg, MediaKind kind, bool animated); // [lock]
 
 /* Canonical .ini text of the current config (heap string, caller frees). */
-char* config_serialize(void); // [lock]
+char* config_serialize(Config* cfg);        // [lock]
 
-void config_clear_warnings(void); // [lock]
+void config_clear_warnings(Config* cfg);      // [lock]
 
 /* Called by window.c on move/resize so the geometry can be remembered (sizes are
    logical px; disabled by remember-position = false). `x`/`y` are the outer origin
    of the *restored* window and `maximized` its show state. */
-void config_note_window_placement(int x, int y, bool maximized); // [lock]
-void config_note_window_size(int logical_w, int logical_h);      // [lock]
+void config_note_window_placement(Config* cfg, int x, int y, bool maximized); // [lock]
+void config_note_window_size(Config* cfg, int logical_w, int logical_h);      // [lock]
 
 /* true when a placement has actually been recorded; window-x, window-y and
    window-maximized are written to the .ini only then. */
-bool config_window_placement_known(void);        // [lock]
-
-/* Releases the model's heap strings and warnings. Teardown: no lock, nothing
-   uses the config afterwards. */
-void config_shutdown(void);
+bool config_window_placement_known(Config* cfg); // [lock]
 
 
 #ifndef WITHOUT_TESTS
-bool test_config_dirty(void); // [lock]
+bool test_config_dirty(Config* cfg);           // [lock]
 
-bool test_config_set_bool(const char* key, bool value);            // [lock]
-bool test_config_set_int(const char* key, int value);             // [lock]
-bool test_config_set_double(const char* key, double value);        // [lock]
-bool test_config_set_colour(const char* key, int r, int g, int b); // [lock]
+bool test_config_set_bool(Config* cfg, const char* key, bool value);            // [lock]
+bool test_config_set_int(Config* cfg, const char* key, int value);             // [lock]
+bool test_config_set_double(Config* cfg, const char* key, double value);        // [lock]
+bool test_config_set_colour(Config* cfg, const char* key, int r, int g, int b); // [lock]
 
 /* Lookups: canonical text of the current value (heap string, caller frees) and
    of the documented default. The default text and the key list are static table
    data: they need no lock. */
-char*       test_config_value_text(const char* key); // [lock]
+char*       test_config_value_text(Config* cfg, const char* key); // [lock]
 const char* test_config_default_text(const char* key);
 int         test_config_key_count(void);
 bool        test_config_key_exists(const char* key);
@@ -343,11 +351,11 @@ bool        test_config_key_exists(const char* key);
 /* How many triggers a command has, and the index-th one of them. Reading these
    through the accessors is safe on any thread; indexing c->bindings directly
    needs the lock. */
-int test_config_binding_count(Command cmd);                  // [lock]
-const Binding* test_config_binding(Command cmd, int index);  // [lock]
+int test_config_binding_count(Config* cfg, Command cmd);                  // [lock]
+const Binding* test_config_binding(Config* cfg, Command cmd, int index);  // [lock]
 
 /* Invalid values, one heap string each: "line 4: zoom-step 'banana' ...". */
-int         test_config_warning_count(void); // [lock]
-const char* test_config_warning(int index);  // [lock]
+int         test_config_warning_count(Config* cfg); // [lock]
+const char* test_config_warning(Config* cfg, int index);  // [lock]
 #endif // !WITHOUT_TESTS
 #endif

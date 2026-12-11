@@ -148,7 +148,7 @@ static void expect_screen_matches(Window* win, const Frame* f, unsigned int seed
 static int ink_box(const Frame* f, int y1, int* left, int* top, int* right,
                    int* bottom, int* brightest)
 {
-    const Config* c = config();
+    const Config* cfg = app_config(test_app());
     int count = 0;
 
     *left = f->w; *top = f->h; *right = -1; *bottom = -1; *brightest = 0;
@@ -159,7 +159,7 @@ static int ink_box(const Frame* f, int y1, int* left, int* top, int* right,
         for (int x = 0; x < f->w; ++x) {
             int r, g, b, a;
             if (!test_frame_px(f, x, y, &r, &g, &b, &a)) return 0;
-            if (r == c->display_bg[0] && g == c->display_bg[1] && b == c->display_bg[2])
+            if (r == cfg->display_bg[0] && g == cfg->display_bg[1] && b == cfg->display_bg[2])
                 continue;
             ++count;
             if (x < *left)   *left   = x;
@@ -285,6 +285,7 @@ static void t5_1_thumbnail_first(Window* win)
    area; once the media is on screen the overlay is gone. */
 static void t5_2_loading_overlay(Window* win)
 {
+    const Config* cfg = app_config(test_app());
     char* path = fixture_path("huge.ppm");        /* 8000x2000: far past 10 ms */
     Frame* scene = empty_scene(win, 800, 600);
     int area = media_area_bottom(win);
@@ -320,10 +321,9 @@ static void t5_2_loading_overlay(Window* win)
 
     /* The ink is the text colour: antialiased glyph edges dim the outer pixels,
        so the brightest ink must be most of the configured text colour. */
-    const Config* c = config();
-    expect(bright * 5 >= 3 * (c->text_fg[0] + c->text_fg[1] + c->text_fg[2]),
+    expect(bright * 5 >= 3 * (cfg->text_fg[0] + cfg->text_fg[1] + cfg->text_fg[2]),
            "the overlay ink peaks at %d, not near the text colour %d,%d,%d",
-           bright, c->text_fg[0], c->text_fg[1], c->text_fg[2]);
+           bright, cfg->text_fg[0], cfg->text_fg[1], cfg->text_fg[2]);
     test_frame_free(f);
 
     expect(test_loader_wait_terminal(loader, 4000), "the 8000x2000 decode never finished");
@@ -813,6 +813,7 @@ static void t5_19_preview_at_media_size(Window* win)
    the overlay mark in a release build too. */
 static void t5_20_loading_text_over_preview(Window* win)
 {
+    const Config* cfg = app_config(test_app());
     char* path = fixture_path("exif_preview_big.jpg");
     Frame* scene = empty_scene(win, 800, 600);
 
@@ -838,11 +839,10 @@ static void t5_20_loading_text_over_preview(Window* win)
     window_get_client_size(win, &area_w, &area_h);
     area_h = media_area_bottom(win);
 
-    const Config* c = config();
     int sr, sg, sb;
-    media_overlay_shadow_rgb(&sr, &sg, &sb);
+    media_overlay_shadow_rgb(cfg, &sr, &sg, &sb);
     int gl, gt, gr, gb, sl, st, slr, slb;
-    int glyph  = colour_box(f, area_w, area_h, c->text_fg[0], c->text_fg[1], c->text_fg[2], 6, &gl, &gt, &gr, &gb);
+    int glyph  = colour_box(f, area_w, area_h, cfg->text_fg[0], cfg->text_fg[1], cfg->text_fg[2], 6, &gl, &gt, &gr, &gb);
     int shadow = colour_box(f, area_w, area_h, sr, sg, sb, 6, &sl, &st, &slr, &slb);
 
     expect(glyph > 20, "%d pixels of the text colour: the loading text is not drawn over the preview", glyph);
@@ -864,7 +864,7 @@ static void t5_20_loading_text_over_preview(Window* win)
     ui_invalidate(window_render(win));
     test_frame_free(f);
     f = test_frame_capture(win, window_render(win));
-    glyph  = colour_box(f, area_w, area_h, c->text_fg[0], c->text_fg[1], c->text_fg[2], 6, &gl, &gt, &gr, &gb);
+    glyph  = colour_box(f, area_w, area_h, cfg->text_fg[0], cfg->text_fg[1], cfg->text_fg[2], 6, &gl, &gt, &gr, &gb);
     shadow = colour_box(f, area_w, area_h, sr, sg, sb, 6, &sl, &st, &slr, &slb);
     expect(glyph == 0, "%d pixels of the text colour are left after the decode", glyph);
     expect(shadow == 0, "%d pixels of the shadow colour are left after the decode", shadow);

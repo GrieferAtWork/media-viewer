@@ -103,6 +103,10 @@ static const struct { int phase; const Test* tests; } g_tables[] = {
 
 #define TABLE_COUNT (int)countof(g_tables)
 
+/* The app the whole suite runs on: the harness owns its storage. */
+static Application g_test_app;
+Application* test_app(void) { return &g_test_app; }
+
 static int g_failure_count  = 0;
 static int g_probe_depth    = 0;
 static int g_probe_failures = 0;
@@ -358,25 +362,28 @@ MediaRect test_display_rect(Window* win)
    predictable: doc/harness.md. */
 static void pin_zoom_defaults(void)
 {
-    config_set("default-zoom-image",     "100");
-    config_set("default-zoom-animation", "100");
-    config_set("default-zoom-video",     "100");
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "default-zoom-image",     "100");
+    config_set(cfg, "default-zoom-animation", "100");
+    config_set(cfg, "default-zoom-video",     "100");
 }
 
 void test_reset_view_zoom(Media* item)
 {
+    Config* cfg = app_config(test_app());
     if (!item) return;
     transform_reset(media_view(item),
-                    config_default_zoom(media_kind(item), media_is_animated(item)));
+                    config_default_zoom(cfg, media_kind(item), media_is_animated(item)));
 }
 
 void test_close_scene(Window* win, Frame* f)
 {
+    Config* cfg = app_config(test_app());
     test_frame_free(f);
-    config_reset();
+    config_reset(cfg);
     pin_zoom_defaults();
     render_set_status_text(window_render(win), "no media loaded");
-    test_window_set_size_logical(win, config()->logical_w, config()->logical_h);
+    test_window_set_size_logical(win, cfg->logical_w, cfg->logical_h);
     ui_invalidate(window_render(win));
 }
 
@@ -398,8 +405,8 @@ char* test_window_title(Window* win)
 
 int test_ink_extent(const Frame* f, int y0, int y1, int* left, int* right)
 {
+    const Config* cfg = app_config(test_app());
     if (!f || y0 < 0 || y1 > f->h || y0 >= y1) return -1;
-    const Config* c = config();
     int n = 0;
     *left = f->w;
     *right = -1;
@@ -407,7 +414,7 @@ int test_ink_extent(const Frame* f, int y0, int y1, int* left, int* right)
         for (int x = 0; x < f->w; ++x) {
             int r, g, b, a;
             if (!test_frame_px(f, x, y, &r, &g, &b, &a)) return -1;
-            if (r == c->display_bg[0] && g == c->display_bg[1] && b == c->display_bg[2])
+            if (r == cfg->display_bg[0] && g == cfg->display_bg[1] && b == cfg->display_bg[2])
                 continue;
             ++n;
             if (x < *left) *left = x;
@@ -420,14 +427,15 @@ int test_ink_extent(const Frame* f, int y0, int y1, int* left, int* right)
    touched here: every test builds and destroys its own window. */
 static void test_reset_state(void)
 {
+    Config* cfg = app_config(test_app());
     loader_pool_clear();                  /* no worker thread is parked      */
-    config_reset();                       /* the documented defaults         */
+    config_reset(cfg);                       /* the documented defaults         */
     pin_zoom_defaults();
-    config_set("video-hardware-decode", "none");   /* deterministic decoding */
+    config_set(cfg, "video-hardware-decode", "none");   /* deterministic decoding */
     /* Preloading is off: a test that needs the cache sets the counts itself. */
-    test_config_set_int("preload-prev-count", 0);
-    test_config_set_int("preload-next-count", 0);
-    test_config_set_int("preload-threads", 0);
+    test_config_set_int(cfg, "preload-prev-count", 0);
+    test_config_set_int(cfg, "preload-next-count", 0);
+    test_config_set_int(cfg, "preload-threads", 0);
 }
 
 static void run_test(const Test *test)
@@ -438,7 +446,7 @@ static void run_test(const Test *test)
             break;
 
         case TEST_KIND_INTEGRATION: {
-            Window* win = window_create(NULL);
+            Window* win = window_create(test_app(), NULL);
             if (!win) {
                 expect(false, "the test window could not be created");
                 return;
@@ -500,6 +508,7 @@ static bool string_in_list(const char** list, int count, const char* value)
 int test_run_all(const int* phases, int phase_count,
                  const char** only_ids, int only_count, bool verbose)
 {
+    app_init(test_app());
     init_paths();
     gle_warnif(!QueryPerformanceFrequency(&g_qpc_freq));
 
@@ -599,6 +608,7 @@ int test_run_all(const int* phases, int phase_count,
     }
 
     printf("%d assertion(s) failed, %d test(s) passed\n", g_failure_count, passed);
+    app_fini(test_app());
     return 1;
 }
 

@@ -105,9 +105,9 @@ static void decimal_rational(double s, long long* n, long long* d)
     if (*n <= 0) { *n = 1; *d = 1; }
 }
 
-static void zoom_step_rational(long long* n, long long* d)
+static void zoom_step_rational(const Transform* t, long long* n, long long* d)
 {
-    decimal_rational(config()->zoom_step, n, d);
+    decimal_rational(t->_config->zoom_step, n, d);
 }
 
 /* Keep the ratio inside the rails. */
@@ -161,7 +161,7 @@ static void auto_fit_zoom(const Transform* t, long long* n, long long* d)
    with it, its shorter side may shrink to a single pixel, at zoom 1/(2*shorter). */
 static void min_zoom(const Transform* t, long long* n, long long* d)
 {
-    if (!config()->pan_beyond_edges) { area_zoom(t, n, d, 0); return; }
+    if (!t->_config->pan_beyond_edges) { area_zoom(t, n, d, 0); return; }
 
     int shorter = t->_media_w < t->_media_h ? t->_media_w : t->_media_h;
     if (shorter <= 0) { *n = 1; *d = 1; return; }
@@ -237,7 +237,7 @@ static void origin_limit(int size, int area, long long* lo, long long* hi)
 /* Bring the pan back inside the range that keeps the media within the area. */
 static void clamp_pan(Transform* t)
 {
-    if (config()->pan_beyond_edges) return;
+    if (t->_config->pan_beyond_edges) return;
 
     long long n, d, lo, hi;
     int dw, dh;
@@ -257,14 +257,17 @@ static void clamp_pan(Transform* t)
 
 /* ------------------------------------------------------------- public state */
 
-void transform_init(Transform* t)
+void transform_init(Transform* t, Config* cfg)
 {
+    app_assert(t != NULL);
+    app_assert(cfg != NULL);
+    t->_config = cfg;
     t->_media_w = t->_media_h = 0;
     t->_area_w  = t->_area_h  = 0;
     t->_paint_limit = DISPLAY_LIMIT;
     /* No media has been noted yet: the still-image default applies until the
        item's first stage settles its class. */
-    transform_reset(t, config_default_zoom(KIND_UNKNOWN, false));
+    transform_reset(t, config_default_zoom(cfg, KIND_UNKNOWN, false));
 }
 
 void transform_note_media(Transform* t, int w, int h, int paint_limit)
@@ -357,7 +360,7 @@ void transform_pan_delta(const Transform* t, int* dx, int* dy)
 
     effective_zoom(t, &n, &d);
     displayed_size(t->_media_w, t->_media_h, n, d, &dw, &dh);
-    zoom_step_rational(&sn, &sd);
+    zoom_step_rational(t, &sn, &sd);
 
     long long step_x = mul_div_round(dw, sn, sd);
     long long step_y = mul_div_round(dh, sn, sd);
@@ -422,7 +425,7 @@ static void apply_zoom(Transform* t, long long num, long long den,
 static void apply_zoom_step(Transform* t, int direction, int anchor_x, int anchor_y, int anchored)
 {
     long long sn, sd;
-    zoom_step_rational(&sn, &sd);
+    zoom_step_rational(t, &sn, &sd);
 
     if (direction > 0) apply_zoom(t, sn + sd, sd, anchor_x, anchor_y, anchored);
     else               apply_zoom(t, sd, sn + sd, anchor_x, anchor_y, anchored);
@@ -459,7 +462,7 @@ void transform_zoom_about_pointer_dy(Transform* t, int anchor_x, int anchor_y, i
     app_assert(t != NULL);
 
     long long n, d;
-    decimal_rational(config()->middle_zoom_step, &n, &d);
+    decimal_rational(t->_config->middle_zoom_step, &n, &d);
 
     long long num = d - (long long)dy * n;   /* dy < 0 makes the factor > 1 */
     if (num < 1) num = 1;                    /* a zoom is never zero */
@@ -479,7 +482,7 @@ void transform_rect(const Transform* t, MediaRect* out)
     long long origin_x = (long long)t->_area_w / 2 + t->_pan_x - (long long)dw / 2;
     long long origin_y = (long long)t->_area_h / 2 + t->_pan_y - (long long)dh / 2;
 
-    if (!config()->pan_beyond_edges) {
+    if (!t->_config->pan_beyond_edges) {
         /* The media never leaves the media area: it is either inside it or
            covering it. */
         long long lo, hi;

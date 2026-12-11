@@ -23,9 +23,10 @@ static MediaSplit* un(Window* win)   { return render_split(window_render(win)); 
 
 static void counts(int prev, int next, int threads)
 {
-    test_config_set_int("preload-prev-count", prev);
-    test_config_set_int("preload-next-count", next);
-    test_config_set_int("preload-threads", threads);
+    Config* cfg = app_config(test_app());
+    test_config_set_int(cfg, "preload-prev-count", prev);
+    test_config_set_int(cfg, "preload-next-count", next);
+    test_config_set_int(cfg, "preload-threads", threads);
 }
 
 /* A small still written for this test; the caller frees the path. */

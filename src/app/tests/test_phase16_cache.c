@@ -40,6 +40,7 @@
    carries both the media and the background around it. */
 static void t16_31_navigation_paints_the_cached_item(Window* win)
 {
+    const Config* cfg = app_config(test_app());
     counts(0, 1, 2);
     char* a = still("p16_paint_a.png", 301);
     char* b = still("p16_paint_b.png", 302);
@@ -71,9 +72,8 @@ static void t16_31_navigation_paints_the_cached_item(Window* win)
     fixture_expected_pixel(302, 0, 0, &er, &eg, &eb, &ea);
     expect_region_is(f, x0, y0, x0, y0, er, eg, eb, 255, "the corner of the neighbour's pixels");
 
-    const Config* c = config();
     if (x0 > 0)
-        expect_region_is(f, 0, 0, x0 - 1, y1, c->display_bg[0], c->display_bg[1], c->display_bg[2], 255,
+        expect_region_is(f, 0, 0, x0 - 1, y1, cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
                          "the display background beside the media");
 
     test_frame_free(f);
@@ -156,6 +156,7 @@ static void t16_33_cached_video_plays_after_the_step(Window* win)
    media of the unit it left does not survive behind it. */
 static void t16_34_rotation_back_repaints_the_whole_pane(Window* win)
 {
+    const Config* cfg = app_config(test_app());
     counts(1, 1, 2);
     char* little = still("p16_back_little.png", 331);
     char* big    = fixture_path("media1200x600.ppm");
@@ -182,9 +183,8 @@ static void t16_34_rotation_back_repaints_the_whole_pane(Window* win)
     fixture_expected_pixel(331, 0, 0, &er, &eg, &eb, &ea);
     expect_region_is(f, x0, y0, x0, y0, er, eg, eb, 255, "the corner of the media's pixels");
 
-    const Config* c = config();
     if (x0 > 0)
-        expect_region_is(f, 0, 0, x0 - 1, y1, c->display_bg[0], c->display_bg[1], c->display_bg[2], 255,
+        expect_region_is(f, 0, 0, x0 - 1, y1, cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
                          "the background beside the media after the rotation");
 
     test_frame_free(f);
@@ -273,6 +273,7 @@ static void t16_36_cached_video_survives_a_round_trip(Window* win)
    on starts at its own default zoom, not at the zoom of the item left behind. */
 static void t16_37_navigation_resets_zoom_and_pan(Window* win)
 {
+    Config* cfg = app_config(test_app());
     counts(1, 1, 2);
     char* first  = still("p16_zoom_first.png", 371);
     char* second = still("p16_zoom_second.png", 372);
@@ -300,7 +301,7 @@ static void t16_37_navigation_resets_zoom_and_pan(Window* win)
     expect(transform_zoom_percent(view) == base_zoom,
            "the neighbour starts at %d%% instead of the default %d%%",
            transform_zoom_percent(view), base_zoom);
-    expect(transform_mode(view) == config_default_zoom(media_kind(shown), media_is_animated(shown)),
+    expect(transform_mode(view) == config_default_zoom(cfg, media_kind(shown), media_is_animated(shown)),
            "the neighbour starts with the zoom rule of the item left behind");
 
     int x0 = 0, y0 = 0, x1 = 0, y1 = 0;

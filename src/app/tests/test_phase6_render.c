@@ -104,41 +104,41 @@ static void t6_10_downsample_area(void)
 
 static void t6_11_scale_mode_configs(void)
 {
-    const Config* c = config();
+    Config* cfg = app_config(test_app());
 
-    config_set("upscale-image",     "linear");
-    config_set("downscale-image",   "nearest");
-    config_set("upscale-animation", "nearest");
-    config_set("downscale-animation","linear");
-    config_set("upscale-video",     "nearest");
-    config_set("downscale-video",   "linear");
+    config_set(cfg, "upscale-image",     "linear");
+    config_set(cfg, "downscale-image",   "nearest");
+    config_set(cfg, "upscale-animation", "nearest");
+    config_set(cfg, "downscale-animation","linear");
+    config_set(cfg, "upscale-video",     "nearest");
+    config_set(cfg, "downscale-video",   "linear");
 
-    expect(scale_method_for(c, SCALE_IMAGE, 10, 10, 20, 20) == KERNEL_LINEAR,
+    expect(scale_method_for(cfg, SCALE_IMAGE, 10, 10, 20, 20) == KERNEL_LINEAR,
            "an image that grows must use upscale-image (linear)");
-    expect(scale_method_for(c, SCALE_IMAGE, 20, 20, 10, 10) == KERNEL_NEAREST,
+    expect(scale_method_for(cfg, SCALE_IMAGE, 20, 20, 10, 10) == KERNEL_NEAREST,
            "an image that shrinks must use downscale-image (nearest)");
-    expect(scale_method_for(c, SCALE_ANIMATION, 10, 10, 20, 20) == KERNEL_NEAREST,
+    expect(scale_method_for(cfg, SCALE_ANIMATION, 10, 10, 20, 20) == KERNEL_NEAREST,
            "an animation that grows must use upscale-animation (nearest)");
-    expect(scale_method_for(c, SCALE_ANIMATION, 20, 20, 10, 10) == KERNEL_LINEAR,
+    expect(scale_method_for(cfg, SCALE_ANIMATION, 20, 20, 10, 10) == KERNEL_LINEAR,
            "an animation that shrinks must use downscale-animation (linear)");
-    expect(scale_method_for(c, SCALE_VIDEO, 10, 10, 20, 20) == KERNEL_NEAREST,
+    expect(scale_method_for(cfg, SCALE_VIDEO, 10, 10, 20, 20) == KERNEL_NEAREST,
            "a video that grows must use upscale-video (nearest)");
-    expect(scale_method_for(c, SCALE_VIDEO, 20, 20, 10, 10) == KERNEL_LINEAR,
+    expect(scale_method_for(cfg, SCALE_VIDEO, 20, 20, 10, 10) == KERNEL_LINEAR,
            "a video that shrinks must use downscale-video (linear)");
 
     /* One axis grows while the other shrinks: the kernel of the axis that
        moves is the one that matters. */
-    expect(scale_method_for(c, SCALE_IMAGE, 10, 20, 20, 10) == KERNEL_LINEAR,
+    expect(scale_method_for(cfg, SCALE_IMAGE, 10, 20, 20, 10) == KERNEL_LINEAR,
            "a mixed image pair follows the growing axis (upscale-image)");
-    expect(scale_method_for(c, SCALE_IMAGE, 10, 10, 10, 10) == KERNEL_NEAREST,
+    expect(scale_method_for(cfg, SCALE_IMAGE, 10, 10, 10, 10) == KERNEL_NEAREST,
            "an unchanged size is copied pixel for pixel");
-    expect(scale_method_for(c, SCALE_IMAGE, 10, 10, 10, 11) == KERNEL_LINEAR,
+    expect(scale_method_for(cfg, SCALE_IMAGE, 10, 10, 10, 11) == KERNEL_LINEAR,
            "one axis unchanged and one growing is an upscale (upscale-image), "
            "not a downsample");
 
-    config_set("upscale-image",    "nearest");
-    config_set("downscale-image",  "linear");
-    expect(scale_method_for(c, SCALE_IMAGE, 10, 10, 20, 20) == KERNEL_NEAREST,
+    config_set(cfg, "upscale-image",    "nearest");
+    config_set(cfg, "downscale-image",  "linear");
+    expect(scale_method_for(cfg, SCALE_IMAGE, 10, 10, 20, 20) == KERNEL_NEAREST,
            "the config is read live, not at load time");
 }
 
@@ -167,6 +167,7 @@ static Frame* recapture(Window* win)
 
 static void t6_41_each_kind_uses_its_own_configs(Window* win)
 {
+    Config* cfg = app_config(test_app());
     /* A half-size view of a 100x100 media: every screen cell covers more than
        one source pixel, so nearest and area-average disagree. */
     Frame* f = test_scene(win, "noisy.gif", 200, 200);
@@ -178,17 +179,17 @@ static void t6_41_each_kind_uses_its_own_configs(Window* win)
     expect(r.dw < 100 && r.dw > 0, "the animation is displayed at %dx%d, "
                                    "which is not a downsample", r.dw, r.dh);
 
-    config_set("downscale-image",     "linear");
-    config_set("downscale-animation", "nearest");
+    config_set(cfg, "downscale-image",     "linear");
+    config_set(cfg, "downscale-animation", "nearest");
     Frame* nearest = recapture(win);
 
-    config_set("downscale-animation", "linear");
+    config_set(cfg, "downscale-animation", "linear");
     Frame* averaged = recapture(win);
     expect(rect_pixel_differences(nearest, averaged, &r) > 0,
            "downscale-animation has no effect on the animation's pixels");
 
     /* The image configs do not touch an animation. */
-    config_set("downscale-image", "nearest");
+    config_set(cfg, "downscale-image", "nearest");
     Frame* same = recapture(win);
     expect(rect_pixel_differences(averaged, same, &r) == 0,
            "downscale-image changed the pixels of an animation");
@@ -203,17 +204,17 @@ static void t6_41_each_kind_uses_its_own_configs(Window* win)
     transform_zoom_ratio(media_view(render_media(window_render(win))), 1, 2);
     r = test_display_rect(win);
 
-    config_set("downscale-image",     "nearest");
-    config_set("downscale-animation", "linear");
+    config_set(cfg, "downscale-image",     "nearest");
+    config_set(cfg, "downscale-animation", "linear");
     Frame* still_nearest = recapture(win);
 
-    config_set("downscale-image", "linear");
+    config_set(cfg, "downscale-image", "linear");
     Frame* still_averaged = recapture(win);
     expect(rect_pixel_differences(still_nearest, still_averaged, &r) > 0,
            "downscale-image has no effect on a still image's pixels");
     test_frame_free(still_nearest);
 
-    config_set("downscale-animation", "nearest");
+    config_set(cfg, "downscale-animation", "nearest");
     Frame* still_same = recapture(win);
     expect(rect_pixel_differences(still_averaged, still_same, &r) == 0,
            "downscale-animation changed the pixels of a still image");
@@ -438,7 +439,8 @@ static int frame_diff(const Frame* a, const Frame* b)
 
 static void t6_36_pan_reuses_the_composited_scene(Window* win)
 {
-    config_set("control-bar-visibility", "always");
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "control-bar-visibility", "always");
 
     Frame* f = test_scene(win, "media100x50.ppm", 640, 480);
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
@@ -459,10 +461,9 @@ static void t6_36_pan_reuses_the_composited_scene(Window* win)
 
     /* The area the media left is display background, the area it covers is media. */
     MediaRect view = test_display_rect(win);
-    const Config* c = config();
     if (view.x0 > 0)
         expect_region_is(slid, 0, view.y0 + 10, view.x0 - 1, view.y0 + 20,
-                         c->display_bg[0], c->display_bg[1], c->display_bg[2], 255,
+                         cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
                          "the strip the media left shows the display background");
 
     int r, g, b, a;
@@ -492,7 +493,7 @@ static void t6_36_pan_reuses_the_composited_scene(Window* win)
 
     test_frame_free(back);
     test_frame_free(fresh2);
-    config_set("control-bar-visibility", "video+animation");
+    config_set(cfg, "control-bar-visibility", "video+animation");
     test_close_scene(win, f);
 }
 
@@ -529,6 +530,7 @@ static void t6_37_pan_past_the_world_margin(Window* win)
 
 static void t6_38_alpha_pan_keeps_the_tiles_anchored(Window* win)
 {
+    const Config* cfg = app_config(test_app());
     Frame* f = test_scene(win, "alpha8.png", 640, 480);   /* per-pixel alpha, checkerboard bg */
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
@@ -549,10 +551,10 @@ static void t6_38_alpha_pan_keeps_the_tiles_anchored(Window* win)
        still sits on the tile its screen position belongs to. */
     MediaBg bg;
     bg.mode = MEDIA_BG_CHECKERBOARD;
-    bg.rgb[0] = config()->media_bg[0];
-    bg.rgb[1] = config()->media_bg[1];
-    bg.rgb[2] = config()->media_bg[2];
-    bg.tile = dpi_scale(config()->checker_tile, window_dpi(win));
+    bg.rgb[0] = cfg->media_bg[0];
+    bg.rgb[1] = cfg->media_bg[1];
+    bg.rgb[2] = cfg->media_bg[2];
+    bg.tile = dpi_scale(cfg->checker_tile, window_dpi(win));
 
     MediaRect view = test_display_rect(win);
     int x = view.x0 + 3, y = view.y0 + 3;   /* inside the media rect */
@@ -689,11 +691,12 @@ static void t6_43_nearest_samples_the_cell_centre(void)
 
 static void t6_42_view_objects_are_independent(Window* win)
 {
+    Config* cfg = app_config(test_app());
     /* Two views the test allocates and initializes itself. Both see the same
        media and the same area, and each keeps its own zoom and pan. */
     Transform a, b;
-    transform_init(&a);
-    transform_init(&b);
+    transform_init(&a, cfg);
+    transform_init(&b, cfg);
 
     transform_note_media(&a, 100, 50, DISPLAY_LIMIT);
     transform_note_media(&b, 100, 50, DISPLAY_LIMIT);

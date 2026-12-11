@@ -56,6 +56,7 @@ static void scroll_to(const SettingsWindow* s, int request, int thumb_pos)
    than the tab rows shows up as a line floating below the tabs. */
 static void t15_34_no_line_between_the_tab_strip_and_the_page(void)
 {
+    const Config* cfg = app_config(test_app());
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 
@@ -84,7 +85,7 @@ static void t15_34_no_line_between_the_tab_strip_and_the_page(void)
 
         Frame* f = test_window_capture(h);
         if (f) {
-            int bg_r = config()->display_bg[0], bg_g = config()->display_bg[1], bg_b = config()->display_bg[2];
+            int bg_r = cfg->display_bg[0], bg_g = cfg->display_bg[1], bg_b = cfg->display_bg[2];
             int cw = client_width(h);
             for (int y = tab_bottom; y < band; ++y) {
                 int r, g, b, a;
@@ -106,6 +107,7 @@ static void t15_34_no_line_between_the_tab_strip_and_the_page(void)
     not leave a band below the tab rows. */
 static void t15_37_a_vertical_resize_keeps_the_strip_tight(void)
 {
+    const Config* cfg = app_config(test_app());
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 
@@ -135,7 +137,7 @@ static void t15_37_a_vertical_resize_keeps_the_strip_tight(void)
         Frame* f = test_window_capture(h);
         if (f) {
             int cw = client_width(h);
-            int bg_r = config()->display_bg[0], bg_g = config()->display_bg[1], bg_b = config()->display_bg[2];
+            int bg_r = cfg->display_bg[0], bg_g = cfg->display_bg[1], bg_b = cfg->display_bg[2];
             for (int y = tabs; y < band; ++y) {
                 int r, g, b, a;
                 if (!test_frame_px(f, cw / 2, y, &r, &g, &b, &a)) continue;
@@ -278,6 +280,7 @@ static void t15_52_a_height_change_leaves_the_page_alone(void)
    system clips children to their parent's client area. */
 static void t15_53_a_control_outside_the_page_is_clipped(void)
 {
+    const Config* cfg = app_config(test_app());
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 
@@ -300,8 +303,8 @@ static void t15_53_a_control_outside_the_page_is_clipped(void)
     int r, g, b, a;
     expect(test_frame_px(f, px + 45, py + ph + 25, &r, &g, &b, &a),
            "nothing was captured over the footer band");
-    expect(abs(r - config()->bar_bg[0]) <= 24 && abs(g - config()->bar_bg[1]) <= 24 &&
-           abs(b - config()->bar_bg[2]) <= 24,
+    expect(abs(r - cfg->bar_bg[0]) <= 24 && abs(g - cfg->bar_bg[1]) <= 24 &&
+           abs(b - cfg->bar_bg[2]) <= 24,
            "the control outside the page is drawn at (%d,%d) as %d,%d,%d",
            px + 45, py + ph + 25, r, g, b);
 
@@ -315,15 +318,15 @@ static void t15_53_a_control_outside_the_page_is_clipped(void)
    background. */
 static int page_ink(const Frame* f, int x0, int y0, int x1, int y1)
 {
-    const Config* c = config();
+    const Config* cfg = app_config(test_app());
     int ink = 0;
     for (int y = y0; y < y1; ++y) {
         for (int x = x0; x < x1; ++x) {
             int r, g, b, a;
             if (!test_frame_px(f, x, y, &r, &g, &b, &a)) continue;
-            if (abs(r - c->display_bg[0]) > 16 ||
-                abs(g - c->display_bg[1]) > 16 ||
-                abs(b - c->display_bg[2]) > 16)
+            if (abs(r - cfg->display_bg[0]) > 16 ||
+                abs(g - cfg->display_bg[1]) > 16 ||
+                abs(b - cfg->display_bg[2]) > 16)
                 ++ink;
         }
     }

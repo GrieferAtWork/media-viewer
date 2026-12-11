@@ -72,7 +72,7 @@ void settings_foot_paint(SettingsWindow* s, HDC dc)
     RECT band;
     if (!GetClientRect(s->_foot, &band)) return;
 
-    const Config* c = config();
+    const Config* c = s->_live;
     COLORREF ink = RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]);
     UINT dpi = GetDpiForWindow(s->_hwnd);
 
@@ -174,7 +174,7 @@ void settings_draw_item(SettingsWindow* s, const DRAWITEMSTRUCT* dis)
     app_assert(s != NULL);
     app_assert(dis != NULL);
 
-    const Config* c = config();
+    const Config* c = s->_live;
     HDC dc = dis->hDC;
     if (!dc) return;
 

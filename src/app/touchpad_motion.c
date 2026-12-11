@@ -123,7 +123,7 @@ void touchpad_motion_fini(TouchpadMotion* m)
 
 bool touchpad_motion_open(TouchpadMotion* m)
 {
-    return touchpad_open(&m->_pad, window_handle(m->_owner_window));
+    return touchpad_open(&m->_pad, window_handle(m->_owner_window), window_config(m->_owner_window));
 }
 
 void touchpad_motion_close(TouchpadMotion* m) { touchpad_close(&m->_pad); }
@@ -149,7 +149,7 @@ bool touchpad_motion_apply(TouchpadMotion* m, size_t count,
        on this window, nothing stacked above it. */
     bool pointer_here = window_pointer_is_over(m->_owner_window);
 
-    const Config* cfg = config();
+    const Config* cfg = window_config(m->_owner_window);
     UINT dpi = window_dpi(m->_owner_window);
 
     PadPoint frame[2];

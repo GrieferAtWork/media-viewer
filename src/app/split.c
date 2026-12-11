@@ -27,9 +27,9 @@
 /* ------------------------------------------------------------ name matching */
 
 /* The side B of a unit: a name the split-text-pattern matches. */
-static bool is_text_name(const char* path)
+static bool is_text_name(const Config* cfg, const char* path)
 {
-    return name_matches_patterns(config()->split_text_pattern, path_basename(path));
+    return name_matches_patterns(cfg->split_text_pattern, path_basename(path));
 }
 
 /* The name without its extension, compared case-insensitively. */
@@ -55,7 +55,7 @@ static bool same_string(const char* a, const char* b)
 /* The partner of entry `index`: the resolved entry `delta` away whose name differs
    only in the extension. The pair is decided by the names, not the directories: the
    view order can mix files from several places. -1 when there is none. */
-static int partner_index(ViewOrder* order, int index, int delta)
+static int partner_index(const Config* cfg, ViewOrder* order, int index, int delta)
 {
     int j = index + delta;
     if (j < 0 || j >= vo_count(order) || !vo_is_resolved(order, j)) return -1;
@@ -63,7 +63,7 @@ static int partner_index(ViewOrder* order, int index, int delta)
     const char* here  = vo_path_at(order, index);
     const char* other = vo_path_at(order, j);
     if (!here || !other) return -1;
-    if (is_text_name(here) == is_text_name(other)) return -1;   /* both side B names, or neither */
+    if (is_text_name(cfg, here) == is_text_name(cfg, other)) return -1;   /* both side B names, or neither */
     return same_stem(path_basename(here), path_basename(other)) ? j : -1;
 }
 
@@ -78,19 +78,19 @@ static void unit_files(const MediaSplit* s, char** a, char** b)
     *b = NULL;
 
     int i = vo_find(s->_order, s->_item);
-    if (config()->split_layout == SPLIT_NONE || i < 0) {
+    if (window_config(s->_owner_window)->split_layout == SPLIT_NONE || i < 0) {
         *a = heap_strdup(s->_item);
         return;
     }
 
-    int j = partner_index(s->_order, i, +1);
-    if (j < 0) j = partner_index(s->_order, i, -1);
+    int j = partner_index(window_config(s->_owner_window), s->_order, i, +1);
+    if (j < 0) j = partner_index(window_config(s->_owner_window), s->_order, i, -1);
     if (j < 0) { *a = heap_strdup(s->_item); return; }
 
     const char* here  = vo_path_at(s->_order, i);
     const char* other = vo_path_at(s->_order, j);
 
-    if (is_text_name(other)) { *a = heap_strdup(here);  *b = heap_strdup(other); }
+    if (is_text_name(window_config(s->_owner_window), other)) { *a = heap_strdup(here);  *b = heap_strdup(other); }
     else                     { *a = heap_strdup(other); *b = heap_strdup(here);  }
 }
 
@@ -237,11 +237,11 @@ static int cache_sync(MediaSplit* s)
     app_assert(s != NULL);
 
     int want_prev, want_next, cap;
-    config_lock();
-    want_prev = config()->preload_prev_count;
-    want_next = config()->preload_next_count;
-    cap       = config()->preload_thread_limit;
-    config_unlock();
+    config_lock(window_config(s->_owner_window));
+    want_prev = window_config(s->_owner_window)->preload_prev_count;
+    want_next = window_config(s->_owner_window)->preload_next_count;
+    cap       = window_config(s->_owner_window)->preload_thread_limit;
+    config_unlock(window_config(s->_owner_window));
 
     cache_reserve(&s->_cache_prev, want_prev);
     cache_reserve(&s->_cache_next, want_next);
@@ -606,16 +606,16 @@ static void client_and_area(const MediaSplit* s, int* w, int* h, int* area_h)
     *area_h = (band_top >= 0) ? band_top : *h;
 }
 
-static bool layout_is_horizontal(void)
+static bool layout_is_horizontal(const Config* cfg)
 {
-    return config()->split_layout == SPLIT_LEFT_RIGHT ||
-           config()->split_layout == SPLIT_RIGHT_LEFT;
+    return cfg->split_layout == SPLIT_LEFT_RIGHT ||
+           cfg->split_layout == SPLIT_RIGHT_LEFT;
 }
 
-static bool layout_is_vertical(void)
+static bool layout_is_vertical(const Config* cfg)
 {
-    return config()->split_layout == SPLIT_TOP_BOTTOM ||
-           config()->split_layout == SPLIT_BOTTOM_TOP;
+    return cfg->split_layout == SPLIT_TOP_BOTTOM ||
+           cfg->split_layout == SPLIT_BOTTOM_TOP;
 }
 
 /* The ratio range the separator may take: `limit` mirrored around 0.5, tightened
@@ -644,20 +644,20 @@ static void ratio_bounds(int span, double limit, double* lo, double* hi)
     if (*hi < *lo) *hi = *lo;
 }
 
-static double clamp_ratio(double ratio, int span)
+static double clamp_ratio(const Config* cfg, double ratio, int span)
 {
     double lo, hi;
-    ratio_bounds(span, config()->split_separator_limit, &lo, &hi);
+    ratio_bounds(span, cfg->split_separator_limit, &lo, &hi);
     if (ratio < lo) ratio = lo;
     if (ratio > hi) ratio = hi;
     return ratio;
 }
 
 /* The pixel the separator sits on, measured along the axis the layout splits. */
-static int separator_boundary(int client_w, int media_bottom)
+static int separator_boundary(const Config* cfg, int client_w, int media_bottom)
 {
-    int span = layout_is_vertical() ? media_bottom : client_w;
-    return (int)(clamp_ratio(config()->split_separator, span) * (double)span + 0.5);
+    int span = layout_is_vertical(cfg) ? media_bottom : client_w;
+    return (int)(clamp_ratio(cfg, cfg->split_separator, span) * (double)span + 0.5);
 }
 
 bool split_rects(const MediaSplit* s, int client_w, int media_bottom,
@@ -668,9 +668,9 @@ bool split_rects(const MediaSplit* s, int client_w, int media_bottom,
 
     if (!split_active(s) || client_w <= 0 || media_bottom <= 0) return false;
 
-    int b = separator_boundary(client_w, media_bottom);
+    int b = separator_boundary(window_config(s->_owner_window), client_w, media_bottom);
 
-    switch (config()->split_layout) {
+    switch (window_config(s->_owner_window)->split_layout) {
         case SPLIT_LEFT_RIGHT:
             media->w = b;  text->x = b; text->w = client_w - b; text->h = media_bottom;
             break;
@@ -699,10 +699,10 @@ bool split_separator_grab(const MediaSplit* s, int x, int y)
     client_and_area(s, &w, &h, &area_h);
     if (!split_active(s) || w <= 0 || h <= 0 || area_h <= 0) return false;
 
-    int b = separator_boundary(w, area_h);
+    int b = separator_boundary(window_config(s->_owner_window), w, area_h);
     int grab = dpi_scale(SEPARATOR_GRAB_LOGICAL, window_dpi(s->_owner_window));
 
-    if (layout_is_horizontal())
+    if (layout_is_horizontal(window_config(s->_owner_window)))
         return y >= 0 && y < area_h && x >= b - grab && x <= b + grab;
 
     return x >= 0 && x < w && y >= b - grab && y <= b + grab;
@@ -712,7 +712,7 @@ bool split_separator_grab(const MediaSplit* s, int x, int y)
    splits along. */
 HCURSOR split_separator_cursor(const MediaSplit* s)
 {
-    switch (config()->split_layout) {
+    switch (window_config(s->_owner_window)->split_layout) {
         case SPLIT_TOP_BOTTOM:
         case SPLIT_BOTTOM_TOP: {
             HCURSOR c = LoadCursor(NULL, IDC_SIZENS);
@@ -733,15 +733,15 @@ void split_separator_drag(MediaSplit* s, int x, int y)
     client_and_area(s, &w, &h, &area_h);
     if (!split_active(s) || w <= 0 || h <= 0 || area_h <= 0) return;
 
-    int span = layout_is_horizontal() ? w : area_h;
+    int span = layout_is_horizontal(window_config(s->_owner_window)) ? w : area_h;
 
-    int at = layout_is_horizontal() ? x : y;
+    int at = layout_is_horizontal(window_config(s->_owner_window)) ? x : y;
     if (at < 0) at = 0;
     if (at > span) at = span;
 
-    char* b = heap_format("%g", clamp_ratio((double)at / (double)span, span));
+    char* b = heap_format("%g", clamp_ratio(window_config(s->_owner_window), (double)at / (double)span, span));
     if (b) {
-        config_set("split-separator", b);
+        config_set(window_config(s->_owner_window), "split-separator", b);
         free(b);
     }
 }
@@ -764,20 +764,20 @@ void split_separator_auto(MediaSplit* s)
     media_natural_size(media, &mw, &mh);
     if (mw <= 0 || mh <= 0) return;
 
-    int span = layout_is_horizontal() ? w : area_h;
+    int span = layout_is_horizontal(window_config(s->_owner_window)) ? w : area_h;
 
     /* The pane whose area matches the media: `span * ratio` is its distance from
        the edge the span is measured from; the layouts with the media on the far
        side take the complement. */
-    double pane = layout_is_horizontal() ? (double)area_h * mw / (double)mh
+    double pane = layout_is_horizontal(window_config(s->_owner_window)) ? (double)area_h * mw / (double)mh
                                          : (double)w * mh / (double)mw;
     double ratio = pane / (double)span;
-    if (config()->split_layout == SPLIT_RIGHT_LEFT ||
-        config()->split_layout == SPLIT_BOTTOM_TOP) ratio = 1.0 - ratio;
+    if (window_config(s->_owner_window)->split_layout == SPLIT_RIGHT_LEFT ||
+        window_config(s->_owner_window)->split_layout == SPLIT_BOTTOM_TOP) ratio = 1.0 - ratio;
 
-    double limit = config()->split_separator_limit;
-    if (config()->split_separator_auto_limit > limit)
-        limit = config()->split_separator_auto_limit;
+    double limit = window_config(s->_owner_window)->split_separator_limit;
+    if (window_config(s->_owner_window)->split_separator_auto_limit > limit)
+        limit = window_config(s->_owner_window)->split_separator_auto_limit;
 
     double lo, hi;
     ratio_bounds(span, limit, &lo, &hi);
@@ -786,7 +786,7 @@ void split_separator_auto(MediaSplit* s)
 
     char* text = heap_format("%g", ratio);
     if (text) {
-        config_set("split-separator", text);
+        config_set(window_config(s->_owner_window), "split-separator", text);
         free(text);
     }
 }
@@ -823,7 +823,7 @@ static void adopt_panes(MediaSplit* s)
 
 /* The media area with nothing in it: the control-bar band and the display
    background, viewport centred. */
-static void blank_area(unsigned char* dst, int world_w, int world_h, int client_w,
+static void blank_area(const Config* cfg, unsigned char* dst, int world_w, int world_h, int client_w,
                        int client_h, int media_bottom, int* view_x, int* view_y)
 {
     int vx = (world_w - client_w) / 2;
@@ -831,10 +831,9 @@ static void blank_area(unsigned char* dst, int world_w, int world_h, int client_
     *view_x = vx;
     *view_y = vy;
 
-    const Config* c = config();
     unsigned char* vb = dst + (size_t)vy * (size_t)world_w * 4 + (size_t)vx * 4;
-    paint_band(vb, world_w, client_w, media_bottom, client_h, c);
-    paint_area_background(vb, world_w, client_w, media_bottom, 0, 0, 0, 0, c);
+    paint_band(vb, world_w, client_w, media_bottom, client_h, cfg);
+    paint_area_background(vb, world_w, client_w, media_bottom, 0, 0, 0, 0, cfg);
 }
 
 bool split_composite(MediaSplit* s, HDC dc, unsigned char* dst, int world_w, int world_h,
@@ -866,7 +865,7 @@ bool split_composite(MediaSplit* s, HDC dc, unsigned char* dst, int world_w, int
         bool overlay = (s->_a && media_overlay_wanted(s->_a)) ||
                        (s->_b && media_overlay_wanted(s->_b));
         if (!overlay) return false;
-        blank_area(dst, world_w, world_h, client_w, client_h, media_bottom, view_x, view_y);
+        blank_area(window_config(s->_owner_window), dst, world_w, world_h, client_w, client_h, media_bottom, view_x, view_y);
     }
 
     /* A pane held by the unit this one replaced carries the loading text of the

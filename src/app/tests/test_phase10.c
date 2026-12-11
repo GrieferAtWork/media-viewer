@@ -42,17 +42,18 @@ static void p10_write_order_files(void)
    characters, '?' exactly one, and the match is case-insensitive. */
 static void t10_1_pattern_filter(void)
 {
+    Config* cfg = app_config(test_app());
     p10_write_order_files();
-    config_set("view-order-pattern", "*.png;*.txt");
+    config_set(cfg, "view-order-pattern", "*.png;*.txt");
 
-    expect(vo_name_matches("Order.PNG"),  "an admitted name was rejected");
-    expect(vo_name_matches("order.txt"),  "an admitted name was rejected");
-    expect(!vo_name_matches("order.exe"), "a name outside the pattern was accepted");
-    expect(!vo_name_matches("order.mp4"), "a name outside the pattern was accepted");
+    expect(vo_name_matches(cfg, "Order.PNG"),  "an admitted name was rejected");
+    expect(vo_name_matches(cfg, "order.txt"),  "an admitted name was rejected");
+    expect(!vo_name_matches(cfg, "order.exe"), "a name outside the pattern was accepted");
+    expect(!vo_name_matches(cfg, "order.mp4"), "a name outside the pattern was accepted");
 
-    config_set("view-order-pattern", "Seed?.png");
-    expect(vo_name_matches("seed8.png"), "Seed?.png does not match seed8.png");
-    expect(!vo_name_matches("seed88.png"), "Seed?.png matches a longer name");
+    config_set(cfg, "view-order-pattern", "Seed?.png");
+    expect(vo_name_matches(cfg, "seed8.png"), "Seed?.png does not match seed8.png");
+    expect(!vo_name_matches(cfg, "seed88.png"), "Seed?.png matches a longer name");
 }
 
 /* --------------------------------------------------------------- T10.2 */
@@ -62,9 +63,10 @@ static void t10_1_pattern_filter(void)
    and an end only wraps once the order is complete. */
 static void t10_2_lazy_growth(Window* win)
 {
+    Config* cfg = app_config(test_app());
     p10_write_order_files();
-    config_set("view-order-pattern", "*.png;*.txt");
-    config_set("control-bar-visibility", "always");
+    config_set(cfg, "view-order-pattern", "*.png;*.txt");
+    config_set(cfg, "control-bar-visibility", "always");
 
     char* png = fixture_path("order.png");
     char* txt = fixture_path("order.txt");
@@ -104,8 +106,9 @@ static void t10_2_lazy_growth(Window* win)
    is complete the order is closed. */
 static void t10_3_closed_order(Window* win)
 {
+    Config* cfg = app_config(test_app());
     p10_write_order_files();
-    config_set("view-order-pattern", "*.png;*.txt");
+    config_set(cfg, "view-order-pattern", "*.png;*.txt");
 
     char* png = fixture_path("order.png");
     char* txt = fixture_path("order.txt");
@@ -142,8 +145,9 @@ static void t10_3_closed_order(Window* win)
    order, at the position its view holds. */
 static void t10_8_filtered_initial_file(Window* win)
 {
+    Config* cfg = app_config(test_app());
     p10_write_order_files();
-    config_set("view-order-pattern", "*.png");
+    config_set(cfg, "view-order-pattern", "*.png");
 
     char* png = fixture_path("order.png");
     char* txt = fixture_path("order.txt");
@@ -203,6 +207,7 @@ static void t10_4_gone_sibling(Window* win)
 /* With looping off the ends have no neighbour; with looping on they wrap. */
 static void t10_5_loop_config(Window* win)
 {
+    Config* cfg = app_config(test_app());
     char* a = fixture_path("loop-a.png");
     char* b = fixture_path("loop-b.png");
     char* c = fixture_path("loop-c.png");
@@ -212,8 +217,8 @@ static void t10_5_loop_config(Window* win)
 
     const char* order[3] = { a, b, c };
 
-    config_set("loop-vieworder", "false");
-    config_set("control-bar-visibility", "always");
+    config_set(cfg, "loop-vieworder", "false");
+    config_set(cfg, "control-bar-visibility", "always");
     vo_seed(window_view_order(win), order, 3, c);
     ui_invalidate(window_render(win));
     expect(vo_index(window_view_order(win)) == 2, "the cursor is not on the last entry");
@@ -226,7 +231,7 @@ static void t10_5_loop_config(Window* win)
     expect(!vo_has_prev(window_view_order(win)) && vo_has_next(window_view_order(win)), "the first entry reports a previous neighbour");
     expect(vo_move(window_view_order(win), -1) == NULL, "stepping before the start moved anyway");
 
-    config_set("loop-vieworder", "true");
+    config_set(cfg, "loop-vieworder", "true");
     vo_seed(window_view_order(win), order, 3, c);
     expect(vo_has_next(window_view_order(win)), "with looping on the last entry has no next neighbour");
     expect(strcmp(vo_move(window_view_order(win), +1), a) == 0, "the last entry did not wrap to the first");
@@ -301,6 +306,7 @@ static void t10_7_thread_exits(Window* win)
    enough for Prev/Next, and only the wrapped ends wait for the whole order. */
 static void t10_9_neighbours_while_growing(Window* win)
 {
+    Config* cfg = app_config(test_app());
     char* a = fixture_path("grow-a.png");
     char* b = fixture_path("grow-b.png");   /* the launched file */
     char* c = fixture_path("grow-c.png");
@@ -308,7 +314,7 @@ static void t10_9_neighbours_while_growing(Window* win)
     fixture_write_png("grow-b.png", 8, 8, 62);
     fixture_write_png("grow-c.png", 8, 8, 63);
 
-    config_set("control-bar-visibility", "always");
+    config_set(cfg, "control-bar-visibility", "always");
 
     vo_rebuild_start(window_view_order(win));
     vo_append(window_view_order(win), a);
@@ -334,7 +340,7 @@ static void t10_9_neighbours_while_growing(Window* win)
     vo_set_index(window_view_order(win), 2);
     expect(vo_has_next(window_view_order(win)), "the last entry does not wrap once the order is complete");
 
-    config_set("loop-vieworder", "false");
+    config_set(cfg, "loop-vieworder", "false");
     vo_set_index(window_view_order(win), 0);
     expect(!vo_has_prev(window_view_order(win)), "looping off still wraps to the end");
     vo_set_index(window_view_order(win), 2);
@@ -591,6 +597,7 @@ static void t10_15_cli_arguments(void)
    registered. */
 static void t10_16_query_end_session(Window* win)
 {
+    Config* cfg = app_config(test_app());
     char* a = fixture_path("end-a.png");
     char* b = fixture_path("end-b.png");
     fixture_write_png("end-a.png", 8, 8, 101);
@@ -633,7 +640,7 @@ static void t10_16_query_end_session(Window* win)
     free(w);
 
     /* With the config off the query answers, but registers nothing. */
-    config_set("reopen-after-restart", "false");
+    config_set(cfg, "reopen-after-restart", "false");
     before = test_restart_count();
     SendMessageW(hwnd, WM_QUERYENDSESSION, 0, 0);
     expect(test_restart_count() == before, "a restart was registered with the config off");
@@ -684,19 +691,20 @@ static void t10_17_empty_order_seeds_nothing(Window* win)
 /* A changed configuration is written to its file when the session ends. */
 static void t10_18_config_saved_at_session_end(Window* win)
 {
-    config_set("autoplay", "false");
-    expect(test_config_dirty(), "config_set did not mark the config dirty");
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "autoplay", "false");
+    expect(test_config_dirty(cfg), "config_set did not mark the config dirty");
 
     SendMessageW(window_handle(win), WM_QUERYENDSESSION, 0, 0);
-    expect(!test_config_dirty(), "the session end left the config unsaved");
+    expect(!test_config_dirty(cfg), "the session end left the config unsaved");
 
-    char* text = heap_read_file(config_path(), NULL);
+    char* text = heap_read_file(config_path(cfg), NULL);
     expect(text && strstr(text, "autoplay=false") != NULL,
            "the saved config does not hold autoplay=false");
     free(text);
 
     /* A clean config writes nothing. */
-    wchar_t* w = wide_from_utf8(config_path());
+    wchar_t* w = wide_from_utf8(config_path(cfg));
     expect(w && GetFileAttributesW(w) != INVALID_FILE_ATTRIBUTES,
            "the config file disappeared");
     free(w);
@@ -708,8 +716,9 @@ static void t10_18_config_saved_at_session_end(Window* win)
    default split-text-pattern has to be a name the view-order filter admits. */
 static void t10_19_text_patterns_are_admitted_by_the_filter(void)
 {
-    const char* texts = config()->split_text_pattern;
-    const char* order = config()->view_order_pattern;
+    Config* cfg = app_config(test_app());
+    const char* texts = cfg->split_text_pattern;
+    const char* order = cfg->view_order_pattern;
 
     for (const char* item = texts; *item; ) {
         while (*item == ' ' || *item == '\t') ++item;
@@ -727,7 +736,7 @@ static void t10_19_text_patterns_are_admitted_by_the_filter(void)
     }
 
     /* The concrete case: a markdown description is enumerated. */
-    expect(vo_name_matches("holiday.md"), "the default filter rejects holiday.md");
+    expect(vo_name_matches(cfg, "holiday.md"), "the default filter rejects holiday.md");
 }
 
 /* --------------------------------------------------------------- T10.20 */

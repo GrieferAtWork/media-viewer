@@ -6,6 +6,7 @@
 #include <windows.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include "config.h"   /* Config: the switch that opens the pad */
 
 /* --------------------------------------------------------------------------
    touchpad.h - a precision touchpad: init/open register it with raw input,
@@ -35,6 +36,7 @@ typedef struct Touchpad {
     TouchpadCtx*      _ctx;        /* [0..1] [owned] the hook and the devices it has parsed */
     TouchpadFrameSink _sink;       /* [1..1] where a completed frame goes           */
     void*             _sink_ctx;   /* [0..1] handed to that sink                    */
+    const Config*     _config;     /* [1..1] [const] the app's settings              */
 } Touchpad;
 
 /* Prepare a pad whose completed frames go to `sink`, with `sink_ctx`. */
@@ -47,7 +49,7 @@ void touchpad_fini(Touchpad* t);
    Returns false when the filter could not be registered. Opening a pad that is
    already open is a no-op. In self-test mode the open state is tracked but
    nothing is registered, so pad reports never reach a test. */
-bool touchpad_open(Touchpad* t, HWND hwnd);
+bool touchpad_open(Touchpad* t, HWND hwnd, const Config* cfg);
 
 /* Remove the registration and drop the frames half collected so far. */
 void touchpad_close(Touchpad* t);

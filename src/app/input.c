@@ -52,7 +52,7 @@ static int gesture_area(Window* win, int x, int y)
 
 static int run_key_bindings(Window* win, int vk, int mods)
 {
-    const Config* c = config();
+    const Config* c = window_config(win);
     int ran = 0;
 
     for (int cmd = 1; cmd < CMD_COUNT; ++cmd)
@@ -68,7 +68,7 @@ static int run_key_bindings(Window* win, int vk, int mods)
 static int run_gesture_bindings(Window* win, int gesture, int x, int y)
 {
     int area = gesture_area(win, x, y);
-    const Config* c = config();
+    const Config* c = window_config(win);
     int ran = 0;
 
     for (int cmd = 1; cmd < CMD_COUNT; ++cmd)
@@ -128,9 +128,9 @@ void input_handle_key_release(Window* win, int vk)
 /* A jump along the run of the media on screen: `direction` steps of
    seek-step-seconds. A video is seeked in milliseconds; an animation's frame
    that covers that time is picked. Playback is not touched. */
-static void seek_along_run(Anim* anim, Video* video, int direction)
+static void seek_along_run(Window* win, Anim* anim, Video* video, int direction)
 {
-    double seconds = config()->seek_step_seconds;
+    double seconds = window_config(win)->seek_step_seconds;
     int step_ms = (int)(seconds * 1000.0 + 0.5);
     if (step_ms <= 0) return;
 
@@ -218,7 +218,7 @@ void input_execute_command(Window* win, Command cmd)
             int step_x, step_y;
             if (view) {
                 transform_pan_delta(view, &step_x, &step_y);
-                if (config()->pan_invert) { step_x = -step_x; step_y = -step_y; }
+                if (window_config(win)->pan_invert) { step_x = -step_x; step_y = -step_y; }
                 switch (cmd) {
                     case CMD_PAN_LEFT:  transform_pan(view,  step_x, 0); break;
                     case CMD_PAN_RIGHT: transform_pan(view, -step_x, 0); break;
@@ -300,8 +300,8 @@ void input_execute_command(Window* win, Command cmd)
             if (anim)   anim_step(anim, 1);
             else if (video) video_step_frame(video, 1);
             break;
-        case CMD_SEEK_BACK:    seek_along_run(anim, video, -1); break;
-        case CMD_SEEK_FORWARD: seek_along_run(anim, video, 1);  break;
+        case CMD_SEEK_BACK:    seek_along_run(win, anim, video, -1); break;
+        case CMD_SEEK_FORWARD: seek_along_run(win, anim, video, 1);  break;
         case CMD_TIME_LABEL_MODE:
             ui_bar_toggle_time_mode(window_bar(win));
             break;

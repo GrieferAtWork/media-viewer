@@ -57,14 +57,14 @@ void vieworder_fini(ViewOrder* order)
 
 /* ------------------------------------------------------------ name filtering */
 
-bool vo_name_matches(const char* name)   // [lock]
+bool vo_name_matches(Config* cfg, const char* name)   // [lock]
 {
     if (!name) return false;
 
-    config_lock();
-    const char* p = config()->view_order_pattern;
+    config_lock(cfg);
+    const char* p = cfg->view_order_pattern;
     bool matched = name_matches_patterns(p, name);
-    config_unlock();
+    config_unlock(cfg);
     return matched;
 }
 
@@ -414,12 +414,13 @@ HWND vo_origin_window(ViewOrder* order)   // [lock]
 
 /* ---------------------------------------------------------------- navigation */
 
-static bool loop_enabled(void)
+static bool loop_enabled(const ViewOrder* order)
 {
+    Config* cfg = window_config(order->_owner_window);
     bool loop;
-    config_lock();
-    loop = config()->loop_vieworder;
-    config_unlock();
+    config_lock(cfg);
+    loop = cfg->loop_vieworder;
+    config_unlock(cfg);
     return loop;
 }
 
@@ -427,7 +428,7 @@ static int neighbour_from(ViewOrder* order, int from, int delta)
 {
     if (order->_path_count <= 1 || from < 0) return -1;
 
-    bool loop = loop_enabled();
+    bool loop = loop_enabled(order);
     int i = from;
 
     for (int step = 0; step < order->_path_count; ++step) {
@@ -616,12 +617,12 @@ static DWORD WINAPI view_order_thread(void* arg)
             if (!window_handle(order->_owner_window)) break;   /* the app is closing */
             const char* path = job->source_paths[i];
             if (!path) continue;
-            if (_stricmp(path, launched) == 0 || vo_name_matches(path_basename(path)))
+            if (_stricmp(path, launched) == 0 || vo_name_matches(window_config(order->_owner_window), path_basename(path)))
                 vo_append(order, path);
         }
     } else if (!stubs_active() && window_handle(order->_owner_window) &&
                CoInitializeEx(NULL, COINIT_APARTMENTTHREADED) == S_OK) {
-        vo_explorer_order(launched, job->foreground_window,
+        vo_explorer_order(window_config(order->_owner_window), launched, job->foreground_window,
                           vo_sink_append, order, vo_walk_stopped, order,
                           vo_sink_origin, order);
         CoUninitialize();

@@ -84,11 +84,11 @@ static int capture_difference(Window* win, const Frame* a, const Frame* b)
    colour, or the checkerboard tile that position falls in. */
 static void expect_media_bg(Window* win, int screen_x, int screen_y, int* r, int* g, int* b)
 {
-    const Config* c = config();
-    int base[3] = { c->media_bg[0], c->media_bg[1], c->media_bg[2] };
+    const Config* cfg = app_config(test_app());
+    int base[3] = { cfg->media_bg[0], cfg->media_bg[1], cfg->media_bg[2] };
 
-    int tile = dpi_scale(c->checker_tile, window_dpi(win));
-    if (c->media_bg_mode != MEDIA_BG_CHECKERBOARD || tile <= 0) {
+    int tile = dpi_scale(cfg->checker_tile, window_dpi(win));
+    if (cfg->media_bg_mode != MEDIA_BG_CHECKERBOARD || tile <= 0) {
         *r = base[0]; *g = base[1]; *b = base[2];
         return;
     }
@@ -212,8 +212,9 @@ static void t8_3_pause_stops_the_frames(Window* win)
 
 static void t8_4_loop_and_no_loop(Window* win)
 {
+    Config* cfg = app_config(test_app());
     /* anim_once.gif: two frames, 250 ms each, no Netscape extension. */
-    test_config_set_bool("loop_animations", false);
+    test_config_set_bool(cfg, "loop_animations", false);
     Frame* f = test_scene(win, "anim_once.gif", 400, 300);
     expect(test_anim_frame_count(media_anim(render_media(window_render(win)))) == 2, "anim_once.gif has %d frames", test_anim_frame_count(media_anim(render_media(window_render(win)))));
 
@@ -240,7 +241,7 @@ static void t8_4_loop_and_no_loop(Window* win)
     test_close_scene(win, f);
 
     /* A declared number of passes plays exactly that many and stops. */
-    test_config_set_bool("loop_animations", true);
+    test_config_set_bool(cfg, "loop_animations", true);
     f = test_scene(win, "anim_loop3.gif", 400, 300);     /* 3 frames, 100 ms, loops 3 */
     expect(test_media_loops(render_media(window_render(win))) == 3, "anim_loop3.gif declares %d loops", test_media_loops(render_media(window_render(win))));
     for (int i = 0; i < 9; ++i) anim_tick(media_anim(render_media(window_render(win))), 100);
@@ -263,6 +264,7 @@ static void t8_4_loop_and_no_loop(Window* win)
 
 static void t8_5_streaming_residency(Window* win)
 {
+    Config* cfg = app_config(test_app());
     long long baseline;
 
     test_media_clear(render_media(window_render(win)));
@@ -283,7 +285,7 @@ static void t8_5_streaming_residency(Window* win)
     test_close_scene(win, f);
 
     /* Full mode: every frame is its own buffer, and the count is the file's. */
-    test_config_set_bool("stream-animations", false);
+    test_config_set_bool(cfg, "stream-animations", false);
     test_media_clear(render_media(window_render(win)));
     baseline = test_image_live_buffers();
     f = test_scene(win, "anim4.gif", 400, 300);
@@ -312,6 +314,7 @@ static void t8_5_streaming_residency(Window* win)
 
 static void t8_6_first_frame_early(Window* win)
 {
+    Config* cfg = app_config(test_app());
     /* Frame 1's compressed data stops after 8 pixels: the file cannot be read
        to the end, yet frame 0 is decodable. */
     static const GifFrameSpec frames[2] = {
@@ -321,7 +324,7 @@ static void t8_6_first_frame_early(Window* win)
     expect(fixture_write_gif_frames("late_break.gif", 8, 8, 0, frames, 2, false),
            "late_break.gif could not be written");
 
-    test_config_set_bool("stream-animations", false);   /* frames are cached one by one */
+    test_config_set_bool(cfg, "stream-animations", false);   /* frames are cached one by one */
 
     Frame* f = test_open_scene(win, 400, 300);
     char* path = fixture_path("late_break.gif");
@@ -423,9 +426,10 @@ static void t8_7_seek_bar_selects_the_frame(Window* win)
 
 static void t8_8_gif_transparency(Window* win)
 {
+    Config* cfg = app_config(test_app());
     /* transparent.gif: rows 0 and 4 carry the frame's transparent index. */
-    config_set("media-background-mode", "solid");
-    test_config_set_colour("media-background", 12, 34, 56);
+    config_set(cfg, "media-background-mode", "solid");
+    test_config_set_colour(cfg, "media-background", 12, 34, 56);
 
     Frame* f = test_scene(win, "transparent.gif", 400, 300);
     MediaRect r = test_display_rect(win);
@@ -445,7 +449,7 @@ static void t8_8_gif_transparency(Window* win)
 
     /* The default checkerboard: every transparent pixel takes the colour of the
        tile its screen position falls in. */
-    config_set_int("checker-tile", 4);
+    config_set_int(cfg, "checker-tile", 4);
     Frame* g = test_scene(win, "transparent.gif", 400, 300);
     r = test_display_rect(win);
     for (int y = 0; y < 6; ++y) {
@@ -470,7 +474,8 @@ static void t8_8_gif_transparency(Window* win)
 
 static void t8_10_autoplay_config(Window* win)
 {
-    test_config_set_bool("autoplay", false);
+    Config* cfg = app_config(test_app());
+    test_config_set_bool(cfg, "autoplay", false);
     Frame* f = test_scene(win, "anim4.gif", 400, 300);
 
     expect(!anim_playing(media_anim(render_media(window_render(win)))), "autoplay=false started playing anyway");
@@ -493,7 +498,7 @@ static void t8_10_autoplay_config(Window* win)
     test_close_scene(win, f);
 
     /* The default: autoplay on. */
-    expect(config()->autoplay, "autoplay defaults to false");
+    expect(cfg->autoplay, "autoplay defaults to false");
     Frame* g = test_scene(win, "anim4.gif", 400, 300);
     expect(anim_playing(media_anim(render_media(window_render(win)))), "autoplay=true did not start playback");
     expect(ui_bar_playing(window_bar(win)), "the band does not say Pause for a playing animation");
@@ -544,9 +549,10 @@ static void t8_11b_animated_gif_vs_still_gif(Window* win)
 
 static void t8_12_play_pause_only_for_animation(Window* win)
 {
+    Config* cfg = app_config(test_app());
     /* The band is up regardless of the media, so the missing controls are the
        media's doing, not the bar's visibility rule. */
-    config_set("control-bar-visibility", "always");
+    config_set(cfg, "control-bar-visibility", "always");
 
     Frame* f = test_scene(win, "seed8.png", 400, 300);
     expect(ui_bar_is_visible(window_bar(win)), "the band is hidden with visibility=always");
@@ -716,6 +722,7 @@ static void t8_9_non_seekable_fallback(Window* win)
 
 static void t8_13_streaming_disabled_if_not_seekable(void)
 {
+    Config* cfg = app_config(test_app());
     PipeFeed feed;
     HANDLE feed_thread = NULL;
     char* path = pipe_stream_of("anim4.gif", "mv-streamcheck", &feed, &feed_thread);
@@ -724,7 +731,7 @@ static void t8_13_streaming_disabled_if_not_seekable(void)
 
     MediaStage stage;
     memset(&stage, 0, sizeof(stage));
-    bool ok = test_loader_decode_now(path, &stage);
+    bool ok = test_loader_decode_now(cfg, path, &stage);
     pipe_feed_finish(&feed, feed_thread);
     free(path);
 
@@ -742,7 +749,7 @@ static void t8_13_streaming_disabled_if_not_seekable(void)
     char* file = fixture_path("anim4.gif");
     MediaStage good;
     memset(&good, 0, sizeof(good));
-    expect(test_loader_decode_now(file, &good), "the file decode failed: %s",
+    expect(test_loader_decode_now(cfg, file, &good), "the file decode failed: %s",
            good.error ? good.error : util_last_error());
     free(file);
 
@@ -845,6 +852,7 @@ static void t8_14_drag_holds_and_restores(Window* win)
 
 static void t8_15_pipe_fed_stb_image(void)
 {
+    Config* cfg = app_config(test_app());
     static const char* fixtures[] = { "seed8.bmp", "seed8.tga", "seed8.pgm" };
 
     for (int i = 0; i < 3; ++i) {
@@ -857,7 +865,7 @@ static void t8_15_pipe_fed_stb_image(void)
 
         MediaStage piped;
         memset(&piped, 0, sizeof(piped));
-        bool ok = test_loader_decode_now(pipe, &piped);
+        bool ok = test_loader_decode_now(cfg, pipe, &piped);
         pipe_feed_finish(&feed, feed_thread);
         free(pipe);
 
@@ -874,7 +882,7 @@ static void t8_15_pipe_fed_stb_image(void)
         char* file = fixture_path(fixtures[i]);
         MediaStage direct;
         memset(&direct, 0, sizeof(direct));
-        expect(test_loader_decode_now(file, &direct), "the file decode of %s failed: %s",
+        expect(test_loader_decode_now(cfg, file, &direct), "the file decode of %s failed: %s",
                fixtures[i], direct.error ? direct.error : util_last_error());
         free(file);
 
@@ -922,12 +930,13 @@ static void t8_78_repaint_takes_no_frame(Window* win)
 
 static void t8_79_a_frame_leaves_the_backdrop(Window* win)
 {
+    Config* cfg = app_config(test_app());
     Frame*  f    = test_scene(win, "anim4.gif", 400, 300);
     Render* r    = window_render(win);
     Media*  item = render_media(r);
     Anim*   anim = media_anim(item);
 
-    test_config_set_colour("display-background", 0x11, 0x22, 0x33);
+    test_config_set_colour(cfg, "display-background", 0x11, 0x22, 0x33);
     play_settle(win);
     ui_invalidate(r);
 

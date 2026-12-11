@@ -29,8 +29,9 @@
 /* A 100x50 media at 4/5 zoom is an 80x40 downsample in a 640x480 area. */
 static Frame* downsample_scene(Window* win)
 {
+    Config* cfg = app_config(test_app());
     Frame* f = test_scene(win, "media100x50.ppm", 640, 480);
-    config_set("zoom-step", "1");
+    config_set(cfg, "zoom-step", "1");
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);          /* 32/5 */
     test_press(win, CMD_ZOOM_OUT, 3);                /* 32/5 -> 16/5 -> 8/5 -> 4/5 */
     ui_invalidate(window_render(win));
@@ -41,6 +42,7 @@ static Frame* downsample_scene(Window* win)
 
 static void t6_20_refine_after_nearest(Window* win)
 {
+    Config* cfg = app_config(test_app());
     /* The counters are cumulative over the run, so every check is a delta. */
     int rows0 = test_render_refine_rows(window_render(win)), cells0 = test_render_refine_cells(window_render(win));
     int aborts0 = test_render_refine_aborts(window_render(win));
@@ -136,7 +138,7 @@ static void t6_20_refine_after_nearest(Window* win)
 
     /* A nearest downsample is already exact: nothing is left to refine. */
     rows0 = test_render_refine_rows(window_render(win));
-    config_set("downscale-image", "nearest");
+    config_set(cfg, "downscale-image", "nearest");
     ui_invalidate(window_render(win));
     expect(test_render_refine_rows(window_render(win)) == rows0,
            "a nearest downsample scheduled %d refinement rows",
@@ -261,6 +263,7 @@ static void t6_22_large_downsample_refines(Window* win)
 
 static void t6_24_pan_reuses_cells(Window* win)
 {
+    const Config* cfg = app_config(test_app());
     int cells0 = test_render_refine_cells(window_render(win));
 
     Frame* f = test_scene(win, "media1200x600.ppm", 640, 480);
@@ -316,9 +319,9 @@ static void t6_24_pan_reuses_cells(Window* win)
     /* The newly visible cells match the kernel applied directly to the media. */
     MediaBg bg;
     bg.mode = MEDIA_BG_SOLID;
-    bg.rgb[0] = config()->display_bg[0];
-    bg.rgb[1] = config()->display_bg[1];
-    bg.rgb[2] = config()->display_bg[2];
+    bg.rgb[0] = cfg->display_bg[0];
+    bg.rgb[1] = cfg->display_bg[1];
+    bg.rgb[2] = cfg->display_bg[2];
     bg.tile = 0;
 
     unsigned char* row = heap_alloc_zero((size_t)view.dw * 4);
@@ -337,9 +340,8 @@ static void t6_24_pan_reuses_cells(Window* win)
     free(row);
 
     /* Space the media no longer covers is the display background. */
-    const Config* c = config();
     expect_region_is(g1, 0, 200, after.x0 - 1, 210,
-                     c->display_bg[0], c->display_bg[1], c->display_bg[2], 255,
+                     cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
                      "the area the media left shows the display background");
 
     test_frame_free(g0);
@@ -415,7 +417,8 @@ static void t6_25_cache_follows_visible_rect(Window* win)
 
 static void t6_32_empty_area_cancels_refinement(Window* win)
 {
-    config_set("control-bar-visibility", "always");
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "control-bar-visibility", "always");
 
     Frame* f = test_scene(win, "media1200x600.ppm", 640, 480);
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);                      /* 640x320 in the area */
@@ -449,7 +452,7 @@ static void t6_32_empty_area_cancels_refinement(Window* win)
            "the composite left rows %d..%d queued for a %d-row client area",
            ry0, ry1, band);
 
-    config_set("control-bar-visibility", "video+animation");
+    config_set(cfg, "control-bar-visibility", "video+animation");
     test_close_scene(win, f);
 }
 

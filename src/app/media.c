@@ -136,7 +136,7 @@ static Media* media_new(Window* owner_window)
     m->_owner_window = owner_window;
     image_init(&m->_pixels);
     image_init(&m->_vec_raster);
-    transform_init(&m->_view);
+    transform_init(&m->_view, window_config(m->_owner_window));
     media_overlay_init(&m->_overlay);
     media_refine_init(&m->_refine);
     return m;
@@ -275,7 +275,7 @@ Media* media_create(Window* owner_window, const char* path, bool displayed)
 
     /* The file is registered with its directory's watch before the decode starts,
        so a change while the loader thread is reading it is noticed. */
-    if (config()->watch_changes)
+    if (window_config(m->_owner_window)->watch_changes)
         m->_watch = watch_manager_add(window_change_manager(owner_window), path,
                                       media_watch_notice, m);
 
@@ -448,7 +448,7 @@ static void media_apply_stage(Media* m, MediaStage* s)
     bool first_stage = m->_path == NULL;
     Anim* previous = media_anim(m);
     bool was_playing = (previous && anim_active(previous)) ? anim_playing(previous)
-                                                          : config()->autoplay;
+                                                          : window_config(m->_owner_window)->autoplay;
 
     /* A geometry-only stage leaves whatever is on screen untouched: only its
        numbers are recorded. */
@@ -509,7 +509,7 @@ static void media_apply_stage(Media* m, MediaStage* s)
            class the stage identified. */
         if (m->_inherited) m->_inherited = false;
         else               transform_reset(&m->_view,
-                                          config_default_zoom(m->_kind, media_frames_advance(m)));
+                                          config_default_zoom(window_config(m->_owner_window), m->_kind, media_frames_advance(m)));
         ui_bar_restart_play_state(window_bar(m->_owner_window));
     }
 
@@ -556,7 +556,7 @@ void media_set_displayed(Media* m, bool displayed)
 
     /* An item taken out of a slot comes back with the view it built while it sat
        there: the cursor landing on it starts it at the configured default zoom. */
-    transform_reset(&m->_view, config_default_zoom(m->_kind, media_frames_advance(m)));
+    transform_reset(&m->_view, config_default_zoom(window_config(m->_owner_window), m->_kind, media_frames_advance(m)));
 
     media_scene_reset(m);
     media_background_reset(m);
@@ -928,7 +928,7 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
         world_w < client_w || world_h < client_h) return false;
     if (media_bottom < 0) media_bottom = 0;
     app_assert(pane != NULL);
-    const Config* c = config();
+    const Config* c = window_config(m->_owner_window);
     bool loading = media_overlay_wanted(m);
     int area_h = media_bottom;
 

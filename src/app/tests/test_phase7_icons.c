@@ -364,12 +364,13 @@ static void t7_30_blending_is_exact(void)
 
 /* --------------------------------------------------------------- T7.31 */
 
-/* icon_draw_contrast() picks the ink from the surface the glyph sits on: the
+/* icon_draw_contrast(cfg) picks the ink from the surface the glyph sits on: the
    configured UI colour when it reads against that surface, the opposite
    extreme when it is too close to it. With a dim, that ink is mixed towards
    the surface - what a disabled control uses. */
 static void t7_31_contrast_ink(void)
 {
+    Config* cfg = app_config(test_app());
     const int S = 32;
     Surface s;
     if (!surface_open(S, S, 0, 0, 0, &s)) {
@@ -396,13 +397,13 @@ static void t7_31_contrast_ink(void)
     };
 
     for (int i = 0; i < 4; ++i) {
-        test_config_set_colour("display-background", cases[i].ir, cases[i].ig, cases[i].ib);
-        test_config_set_colour("text-color",         cases[i].ir, cases[i].ig, cases[i].ib);
+        test_config_set_colour(cfg, "display-background", cases[i].ir, cases[i].ig, cases[i].ib);
+        test_config_set_colour(cfg, "text-color",         cases[i].ir, cases[i].ig, cases[i].ib);
         surface_fill(&s, cases[i].fr, cases[i].fg, cases[i].fb);
 
         for (int dim = 0; dim <= DISABLED_INK_DIM; dim += DISABLED_INK_DIM) {
             surface_fill(&s, cases[i].fr, cases[i].fg, cases[i].fb);
-            expect(icon_draw_contrast(s.dc, CMD_ZOOM_IN, 0, 0, S, dim),
+            expect(icon_draw_contrast(cfg, s.dc, CMD_ZOOM_IN, 0, 0, S, dim),
                    "icon_draw_contrast failed");
 
             int ir = expected_ink[i][0], ig = expected_ink[i][1], ib = expected_ink[i][2];
@@ -572,6 +573,7 @@ static void t7_82_time_label_is_lettered(Window* win)
    glyph dimmed towards that face, the way a greyed menu entry is. */
 static void t7_33_disabled_button_keeps_its_glyph(Window* win)
 {
+    Config* cfg = app_config(test_app());
     window_set_fullscreen(win, false);
     p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 1200, 600);
@@ -590,7 +592,7 @@ static void t7_33_disabled_button_keeps_its_glyph(Window* win)
     draw_bar_button(win, SLOT_PREV, &on);
     expect(test_ui_bar_control_enabled(window_bar(win), SLOT_PREV), "Prev is disabled although looping is on");
 
-    config_set("loop-vieworder", "false");
+    config_set(cfg, "loop-vieworder", "false");
     vo_set_index(window_view_order(win), 0);
     ui_invalidate(window_render(win));
 
@@ -737,13 +739,14 @@ static void t7_34_menu_entries(Window* win)
    ui-font-size makes the entry wider, the glyph size stays the same. */
 static void t7_35_menu_font_size(Window* win)
 {
+    Config* cfg = app_config(test_app());
     int index = p7_menu_index_of(win, CMD_SHOW_IN_EXPLORER);
     expect(index >= 0, "the menu has no \"Show in Explorer\" entry");
 
     MEASUREITEMSTRUCT mis;
     int narrow_px = 0, wide_px = 0, gs_narrow = 0, gs_wide = 0;
 
-    config_set("ui-font-size", "10");
+    config_set(cfg, "ui-font-size", "10");
     memset(&mis, 0, sizeof(mis));
     mis.CtlType = ODT_MENU;
     mis.itemID  = (UINT)(MENU_COMMAND_BASE + CMD_SHOW_IN_EXPLORER);
@@ -751,7 +754,7 @@ static void t7_35_menu_font_size(Window* win)
     narrow_px = (int)mis.itemWidth;
     expect(test_ui_menu_item_glyph(window_menu(win), index, NULL, NULL, &gs_narrow), "the entry has no glyph");
 
-    config_set("ui-font-size", "28");
+    config_set(cfg, "ui-font-size", "28");
     memset(&mis, 0, sizeof(mis));
     mis.CtlType = ODT_MENU;
     mis.itemID  = (UINT)(MENU_COMMAND_BASE + CMD_SHOW_IN_EXPLORER);

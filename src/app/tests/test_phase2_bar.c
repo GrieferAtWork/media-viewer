@@ -26,6 +26,7 @@
    entry, not the config's logical size. */
 static void t2_12_fullscreen_toggles(Window* win)
 {
+    Config* cfg = app_config(test_app());
     window_set_size(win, 640, 480);
     ui_invalidate(window_render(win));
     test_input_pump(win);
@@ -55,7 +56,7 @@ static void t2_12_fullscreen_toggles(Window* win)
            cw, ch);
 
     /* The button keeps working inside fullscreen when the bar may stay. */
-    config_set("fullscreen-hides-bar", "false");
+    config_set(cfg, "fullscreen-hides-bar", "false");
     ui_invalidate(window_render(win));
     test_input_pump(win);
     expect(test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_FULLSCREEN)), "the fullscreen button could not be clicked");
@@ -78,6 +79,7 @@ static void t2_12_fullscreen_toggles(Window* win)
    whole client area; WS_CLIPCHILDREN keeps the controls out of it. */
 static void t2_13_hidden_controls_are_not_clickable(Window* win)
 {
+    Config* cfg = app_config(test_app());
     window_set_size(win, 600, 400);
     ui_invalidate(window_render(win));
     test_input_pump(win);
@@ -87,7 +89,7 @@ static void t2_13_hidden_controls_are_not_clickable(Window* win)
 
     int before = test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN);
 
-    config_set("control-bar-visibility", "never");
+    config_set(cfg, "control-bar-visibility", "never");
     ui_invalidate(window_render(win));
     test_input_pump(win);
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_FULLSCREEN), "'never' leaves the control shown");
@@ -97,7 +99,7 @@ static void t2_13_hidden_controls_are_not_clickable(Window* win)
     expect(!window_is_fullscreen(win), "a hidden control entered fullscreen");
 
     /* The same when the band cannot hold the button. */
-    config_reset();
+    config_reset(cfg);
     window_set_size(win, 600, 20);
     ui_invalidate(window_render(win));
     test_input_pump(win);
@@ -126,13 +128,14 @@ static void t2_13_hidden_controls_are_not_clickable(Window* win)
    clipped at the band instead of painting over it. */
 static void t2_14_status_text_clipped_at_the_band(Window* win)
 {
-    test_config_set_colour("display-background", 0x10, 0x20, 0x30);
-    test_config_set_colour("bar-background", 0xF0, 0xAB, 0x11);
-    test_config_set_colour("text-color", 0xFF, 0xFF, 0xFF);
-    config_set_int("font-size", 28);
+    Config* cfg = app_config(test_app());
+    test_config_set_colour(cfg, "display-background", 0x10, 0x20, 0x30);
+    test_config_set_colour(cfg, "bar-background", 0xF0, 0xAB, 0x11);
+    test_config_set_colour(cfg, "text-color", 0xFF, 0xFF, 0xFF);
+    config_set_int(cfg, "font-size", 28);
 
     UINT dpi = window_dpi(win);
-    int band_px  = dpi_scale(config()->bar_height, dpi);
+    int band_px  = dpi_scale(cfg->bar_height, dpi);
     int media_px = dpi_scale(20, dpi);      /* less than one line of text */
     if (band_px < 1 || media_px < 1) { test_close_scene(win, NULL); return; }
 
@@ -151,7 +154,7 @@ static void t2_14_status_text_clipped_at_the_band(Window* win)
 
     /* Without the media-area clip the text would run down into these rows. */
     expect_region_is(f, 0, band_top, f->w - 1, f->h - 1,
-                     config()->bar_bg[0], config()->bar_bg[1], config()->bar_bg[2], 255,
+                     cfg->bar_bg[0], cfg->bar_bg[1], cfg->bar_bg[2], 255,
                      "the status text was painted over the control-bar band");
 
     int left = 0, right = 0;
@@ -169,11 +172,12 @@ static void t2_14_status_text_clipped_at_the_band(Window* win)
    published instead of being left blank. */
 static void t2_15_band_covers_the_whole_window(Window* win)
 {
-    test_config_set_colour("display-background", 0x10, 0x20, 0x30);
-    test_config_set_colour("bar-background", 0xF0, 0xAB, 0x11);
+    Config* cfg = app_config(test_app());
+    test_config_set_colour(cfg, "display-background", 0x10, 0x20, 0x30);
+    test_config_set_colour(cfg, "bar-background", 0xF0, 0xAB, 0x11);
 
     UINT dpi = window_dpi(win);
-    int band_px = dpi_scale(config()->bar_height, dpi);
+    int band_px = dpi_scale(cfg->bar_height, dpi);
     if (band_px < 1) { test_close_scene(win, NULL); return; }
 
     window_set_size(win, 400, band_px);
@@ -192,7 +196,7 @@ static void t2_15_band_covers_the_whole_window(Window* win)
     expect(ui_bar_band_top(window_bar(win), f->h) == 0,
            "the band does not cover the %d-row client area", f->h);
     expect_region_is(f, 0, 0, f->w - 1, f->h - 1,
-                     config()->bar_bg[0], config()->bar_bg[1], config()->bar_bg[2], 255,
+                     cfg->bar_bg[0], cfg->bar_bg[1], cfg->bar_bg[2], 255,
                      "the client area is not fully painted when the band fills it");
     expect(test_render_composite_count(window_render(win)) == passes_before + 1,
            "the scene was composited %d times, expected once",

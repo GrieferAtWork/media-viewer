@@ -31,11 +31,12 @@ typedef struct Transform {
     int _media_w, _media_h;     /* the media, in its own pixels               */
     int _area_w, _area_h;       /* the area the media is fitted to            */
     int _paint_limit;           /* largest displayed side the handler can draw */
+    const Config* _config;      /* [1..1] [const] the app's settings             */
 } Transform;
 
 /* A fresh view: the configured default zoom of a media that is not known yet
    (the still-image key), no pan, nothing fitted yet. */
-void transform_init(Transform* t);
+void transform_init(Transform* t, Config* cfg);
 
 /* Called by the media model whenever the media or the media area changes.
    `paint_limit` is the largest displayed side the handler can produce: a pixel

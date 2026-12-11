@@ -254,6 +254,7 @@ static void t16_7_step_back_reuses_the_object(Window* win)
    side the cursor left. */
 static void t16_8_view_does_not_survive_navigation(Window* win)
 {
+    Config* cfg = app_config(test_app());
     counts(1, 1, 2);
     char* a = still("p16_1.png", 41);
     char* b = still("p16_2.png", 42);
@@ -273,7 +274,7 @@ static void t16_8_view_does_not_survive_navigation(Window* win)
     expect(transform_zoom_percent(media_view(render_media(rd(win)))) == base,
            "the adopted object took the zoom of the item left behind");
     expect((int)transform_mode(media_view(render_media(rd(win)))) ==
-           (int)config_default_zoom(media_kind(split_side_a(un(win))), media_is_animated(split_side_a(un(win)))),
+           (int)config_default_zoom(cfg, media_kind(split_side_a(un(win))), media_is_animated(split_side_a(un(win)))),
            "the adopted object took the zoom rule of the item left behind");
 
     render_go_prev(rd(win));
@@ -377,8 +378,9 @@ static void t16_11_a_video_claim_meets_the_cap(Window* win)
    the nudge it posts starts the slot behind it. */
 static void t16_12_an_animation_claim_ends_and_the_next_starts(Window* win)
 {
+    Config* cfg = app_config(test_app());
     counts(0, 2, 1);
-    config_set("stream-animations", "false");
+    config_set(cfg, "stream-animations", "false");
     char* shown = still("p16_1.png", 81);
     char* anim  = fixture_path("anim4.gif");
     char* after = still("p16_3.png", 83);
@@ -739,8 +741,9 @@ static void t16_23_promotion_shows_the_full_media(Window* win)
    sync rebuilds it from the file on disk. */
 static void t16_24_cached_file_change_rebuilds_the_slot(Window* win)
 {
+    Config* cfg = app_config(test_app());
     counts(0, 1, 2);
-    config_set("watch-changes", "true");
+    config_set(cfg, "watch-changes", "true");
     const char* name = "p16_watch.png";
     fixture_write_png(name, 16, 16, 201);
     char* shown = still("p16_img.png", 202);
@@ -810,6 +813,7 @@ static void t16_25_cached_delete_skips_the_slot(Window* win)
    forward count fills two slots, lowering it to 0 frees them. */
 static void t16_26_settings_counts_take_effect_at_once(Window* win)
 {
+    Config* cfg = app_config(test_app());
     counts(0, 0, 2);
     char* files[4];
     const char* order[4];
@@ -825,13 +829,13 @@ static void t16_26_settings_counts_take_effect_at_once(Window* win)
     expect(show_order(win, order, 4, order[0]), "the first unit never came up");
     expect(test_split_cached_count(un(win), NULL, NULL) == 0, "a slot is filled with the counts at 0");
 
-    test_config_set_int("preload-next-count", 2);
+    test_config_set_int(cfg, "preload-next-count", 2);
     render_poll(rd(win));
     expect(test_split_wait_cached(un(win), 2000), "the new slots never decoded");
     expect(test_split_cached_count(un(win), NULL, NULL) == 2, "raising the count filled %d slots",
            test_split_cached_count(un(win), NULL, NULL));
 
-    test_config_set_int("preload-next-count", 0);
+    test_config_set_int(cfg, "preload-next-count", 0);
     render_poll(rd(win));
     expect(test_split_cached_count(un(win), NULL, NULL) == 0, "lowering the count left slots behind");
     expect(test_image_live_buffers() == baseline + 1,
@@ -890,8 +894,9 @@ static void t16_27_growing_order_widens_the_window(Window* win)
    ones. An order still being walked does not. */
 static void t16_28_wrapping_forward_window(Window* win)
 {
+    Config* cfg = app_config(test_app());
     counts(0, 2, 2);
-    config_set("loop-vieworder", "true");
+    config_set(cfg, "loop-vieworder", "true");
     char* files[4];
     const char* order[4];
     for (int i = 0; i < 4; ++i) {

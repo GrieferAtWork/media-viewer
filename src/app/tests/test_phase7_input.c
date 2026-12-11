@@ -81,7 +81,8 @@ static void t7_15_click_and_right_click(Window* win)
 /* A menu item performs the same command as the key bound to it. */
 static void t7_16_menu_equals_key(Window* win)
 {
-    config_set("control-bar-visibility", "never");
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "control-bar-visibility", "never");
     Frame* f = test_scene(win, "seed16.png", 300, 300);
 
     int parent = 0, zoom_out_at = 0;
@@ -162,6 +163,7 @@ static void t7_17_controls_fit_the_band(Window* win)
    smallest button will not fit, drops the controls at the end of the band. */
 static void t7_18_narrow_window(Window* win)
 {
+    Config* cfg = app_config(test_app());
     p7_bar_always();
     /* Logical sizes: the band and its controls scale with the DPI together, so
        which controls fit is the same on every display. 130 logical px leave
@@ -191,7 +193,7 @@ static void t7_18_narrow_window(Window* win)
     expect(test_ui_bar_control_shown(window_bar(win), SLOT_ZOOMOUT), "Zoom-out did not return with the wider band");
 
     /* The commands behind the dropped controls still work from the keyboard. */
-    config_set("zoom-step", "1");
+    config_set(cfg, "zoom-step", "1");
     test_window_set_size_logical(win, 130, 120);
     ui_invalidate(window_render(win));
     test_reset_view_zoom(render_media(window_render(win)));
@@ -296,17 +298,18 @@ static void t7_19_seek_and_volume(Window* win)
    that state. */
 static void t7_20_play_pause_button(Window* win)
 {
+    const Config* cfg = app_config(test_app());
     p7_bar_always();
     Frame* f = test_scene(win, "anim4.gif", 800, 300);
     ui_invalidate(window_render(win));
 
-    expect(ui_bar_playing(window_bar(win)) == config()->autoplay,
+    expect(ui_bar_playing(window_bar(win)) == cfg->autoplay,
            "a freshly loaded animation is %s, autoplay says %s",
            ui_bar_playing(window_bar(win)) ? "playing" : "paused",
-           config()->autoplay ? "on" : "off");
+           cfg->autoplay ? "on" : "off");
 
     char* label = p7_control_text(win, SLOT_PLAYPAUSE);
-    expect(strcmp(label, config()->autoplay ? "Pause" : "Play") == 0,
+    expect(strcmp(label, cfg->autoplay ? "Pause" : "Play") == 0,
            "the play/pause button reads \"%s\" while the media is %s",
            label, ui_bar_playing(window_bar(win)) ? "playing" : "paused");
     free(label);
@@ -331,6 +334,7 @@ static void t7_20_play_pause_button(Window* win)
    from the start, and the play state comes from the autoplay config again. */
 static void t7_21_reload_of_the_same_entry_restarts_playback(Window* win)
 {
+    const Config* cfg = app_config(test_app());
     p7_bar_always();
     test_window_set_size_logical(win, 800, 600);
     char* path = fixture_path("anim4.gif");
@@ -341,9 +345,9 @@ static void t7_21_reload_of_the_same_entry_restarts_playback(Window* win)
     expect(test_render_wait_idle(window_render(win), 2000), "the animation never came to rest");
     ui_invalidate(window_render(win));   /* the composite pass is what hands the decode over */
     expect(anim_active(media_anim(render_media(window_render(win)))), "the animation did not open");
-    expect(ui_bar_playing(window_bar(win)) == config()->autoplay,
+    expect(ui_bar_playing(window_bar(win)) == cfg->autoplay,
            "a fresh animation is %s, autoplay is %s",
-           ui_bar_playing(window_bar(win)) ? "playing" : "paused", config()->autoplay ? "on" : "off");
+           ui_bar_playing(window_bar(win)) ? "playing" : "paused", cfg->autoplay ? "on" : "off");
 
     test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_PLAYPAUSE));
     expect(!ui_bar_playing(window_bar(win)), "the pause was not recorded");
@@ -356,16 +360,16 @@ static void t7_21_reload_of_the_same_entry_restarts_playback(Window* win)
     expect(test_render_wait_idle(window_render(win), 2000), "the reload never came to rest");
     ui_invalidate(window_render(win));
     expect(anim_active(media_anim(render_media(window_render(win)))), "the reloaded animation did not open");
-    expect(ui_bar_playing(window_bar(win)) == config()->autoplay,
+    expect(ui_bar_playing(window_bar(win)) == cfg->autoplay,
            "reloading the entry left it %s; the state comes from autoplay (%s)",
-           ui_bar_playing(window_bar(win)) ? "playing" : "paused", config()->autoplay ? "on" : "off");
+           ui_bar_playing(window_bar(win)) ? "playing" : "paused", cfg->autoplay ? "on" : "off");
 
     /* A different file restarts it the same way. */
     char* other = fixture_path("apng4.png");
     test_render_load(window_render(win), other);
     free(other);
     ui_invalidate(window_render(win));
-    expect(ui_bar_playing(window_bar(win)) == config()->autoplay,
+    expect(ui_bar_playing(window_bar(win)) == cfg->autoplay,
            "a new file did not restart play/pause from the autoplay config");
 
     test_close_scene(win, test_frame_capture(win, window_render(win)));
@@ -377,6 +381,7 @@ static void t7_21_reload_of_the_same_entry_restarts_playback(Window* win)
    not a command, so even the WM_COMMAND its button would send has no effect. */
 static void t7_22_unusable_controls_dispatch_nothing(Window* win)
 {
+    Config* cfg = app_config(test_app());
     p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 800, 600);
 
@@ -388,7 +393,7 @@ static void t7_22_unusable_controls_dispatch_nothing(Window* win)
 
     int prev_id = UI_BAR_CONTROL_ID(SLOT_PREV);
 
-    config_set("loop-vieworder", "false");
+    config_set(cfg, "loop-vieworder", "false");
     ui_invalidate(window_render(win));
     expect(test_ui_bar_control_shown(window_bar(win), SLOT_PREV), "Prev is not on the band");
     expect(!test_ui_bar_control_enabled(window_bar(win), SLOT_PREV), "Prev is enabled with no neighbour");
@@ -404,7 +409,7 @@ static void t7_22_unusable_controls_dispatch_nothing(Window* win)
            "the disabled Prev control still dispatched a navigation");
 
     /* Re-enabled: it carries its command again. */
-    config_set("loop-vieworder", "true");
+    config_set(cfg, "loop-vieworder", "true");
     ui_invalidate(window_render(win));
     expect(test_ui_bar_control_enabled(window_bar(win), SLOT_PREV), "Prev stayed disabled with looping on");
     expect(ui_bar_command_for_id(window_bar(win), prev_id) == CMD_PREV,
@@ -556,9 +561,10 @@ static void t7_26_focus_returns_to_the_window_after_a_bar_click(Window* win)
    view in that direction. */
 static void t7_29_pan_invert(Window* win)
 {
+    Config* cfg = app_config(test_app());
     p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 640, 480);
-    config_set("zoom-step", "0.5");    /* one press = 4 px of an 8 px media */
+    config_set(cfg, "zoom-step", "0.5");    /* one press = 4 px of an 8 px media */
 
     static const struct { Command cmd; int dx, dy; const char* name; } pans[] = {
         { CMD_PAN_LEFT,  4,  0, "pan-left" },
@@ -568,7 +574,7 @@ static void t7_29_pan_invert(Window* win)
     };
 
     for (int invert = 0; invert < 2; ++invert) {
-        config_set("pan-invert", invert ? "true" : "false");
+        config_set(cfg, "pan-invert", invert ? "true" : "false");
 
         for (size_t i = 0; i < countof(pans); ++i) {
             Transform* view = media_view(render_media(window_render(win)));
@@ -589,7 +595,7 @@ static void t7_29_pan_invert(Window* win)
         }
     }
 
-    config_set("pan-invert", "false");
+    config_set(cfg, "pan-invert", "false");
     test_close_scene(win, f);
 }
 
@@ -600,10 +606,11 @@ static void t7_29_pan_invert(Window* win)
    twice, on the two releases. */
 static void t7_50_bar_button_double_click_runs_twice(Window* win)
 {
+    Config* cfg = app_config(test_app());
     p7_bar_always();
     window_set_fullscreen(win, false);
     Frame* f = test_scene(win, "seed8.png", 800, 600);
-    config_set("zoom-step", "0.1");
+    config_set(cfg, "zoom-step", "0.1");
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
     test_input_pump(win);          /* the composite lays the band out */
@@ -656,9 +663,10 @@ static void t7_50_bar_button_double_click_runs_twice(Window* win)
    and the release ends the mode. */
 static void t7_51_middle_button_zoom(Window* win)
 {
-    config_set("control-bar-visibility", "never");
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "control-bar-visibility", "never");
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
-    config_set("middle-zoom-step", "0.04");   /* 25 px of travel doubles the zoom */
+    config_set(cfg, "middle-zoom-step", "0.04");   /* 25 px of travel doubles the zoom */
 
     Transform* view = media_view(render_media(window_render(win)));
     transform_set_mode(view, ZOOM_HUNDRED);   /* the 100x50 media at (50,75)-(150,125) */

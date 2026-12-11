@@ -15,7 +15,7 @@
 /* --------------------------------------------------------------------------
    A text pane is one Scintilla child window plus a caller-supplied TextView. All
    Scintilla access goes through the object's direct function, so nothing travels
-   through the message queue. Appearance comes from config(); the number margin
+   through the message queue. Appearance comes from the app's Config; the number margin
    follows the widest line number. doc/textview.md.
    -------------------------------------------------------------------------- */
 
@@ -64,7 +64,7 @@ static sptr_t sci(const TextView* tv, unsigned int msg, uptr_t w, sptr_t l)
 
 static void apply_style(const TextView* tv)
 {
-    const Config* c = config();
+    const Config* c = window_config(tv->_owner_window);
 
     int bg = SC_RGB(c->display_bg[0], c->display_bg[1], c->display_bg[2]);
     int fg = SC_RGB(c->text_fg[0],    c->text_fg[1],    c->text_fg[2]);
@@ -120,7 +120,7 @@ static void set_number_margin(const TextView* tv)
     char* buf = heap_format("%d", lines);
     int width = buf ? (int)sci(tv, SCI_TEXTWIDTH, STYLE_LINENUMBER, (sptr_t)(intptr_t)buf) : 16;
     free(buf);
-    width += config()->number_pad; /* Extra left-padding to match the pad column */
+    width += window_config(tv->_owner_window)->number_pad; /* Extra left-padding to match the pad column */
     sci(tv, SCI_SETMARGINWIDTHN, 0, width);
 }
 

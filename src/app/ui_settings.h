@@ -5,6 +5,7 @@
 
 #include <windows.h>
 #include <stdbool.h>
+#include "config.h"   /* Config: the model the dialog stages from */
 
 /* --------------------------------------------------------------------------
    ui_settings.c - the settings window: a tab strip, one control per config key
@@ -26,10 +27,10 @@ typedef struct SettingsWindow SettingsWindow;
 /* The settings window of this process: NULL while it is closed. */
 SettingsWindow* settings_window_current(void);
 
-/* The settings window, created with `parent` as its owner when there is none.
-   `parent` may be NULL: the dialog then stands on its own. NULL when creation
-   failed; util_last_error() then holds the reason. */
-SettingsWindow* settings_window_ensure(HWND parent);
+/* The settings window, staging from `live`, created with `parent` as its owner
+   when there is one. `parent` may be NULL: the dialog then stands on its own.
+   NULL when creation failed; util_last_error() then holds the reason. */
+SettingsWindow* settings_window_ensure(Config* live, HWND parent);
 
 /* Destroy the settings window; does nothing when there is none. */
 void settings_window_close(SettingsWindow* settings);

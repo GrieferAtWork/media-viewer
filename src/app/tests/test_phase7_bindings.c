@@ -25,14 +25,16 @@
 
 static void bar_always(Window* win)
 {
-    config_set("control-bar-visibility", "always");
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "control-bar-visibility", "always");
     ui_invalidate(window_render(win));
 }
 
 static bool bound_key(Command cmd, int vk, int mods)
 {
-    for (int i = 0; i < test_config_binding_count(cmd); ++i) {
-        const Binding* b = test_config_binding(cmd, i);
+    Config* cfg = app_config(test_app());
+    for (int i = 0; i < test_config_binding_count(cfg, cmd); ++i) {
+        const Binding* b = test_config_binding(cfg, cmd, i);
         if (b && b->kind == TRIG_KEY && b->code == vk && b->mods == mods) return true;
     }
     return false;
@@ -40,8 +42,9 @@ static bool bound_key(Command cmd, int vk, int mods)
 
 static bool bound_gesture(Command cmd, int gesture, int area)
 {
-    for (int i = 0; i < test_config_binding_count(cmd); ++i) {
-        const Binding* b = test_config_binding(cmd, i);
+    Config* cfg = app_config(test_app());
+    for (int i = 0; i < test_config_binding_count(cfg, cmd); ++i) {
+        const Binding* b = test_config_binding(cfg, cmd, i);
         if (b && b->kind == TRIG_MOUSE && b->code == gesture && b->area == area) return true;
     }
     return false;
@@ -53,6 +56,7 @@ static bool bound_gesture(Command cmd, int gesture, int area)
    binds them to, exactly like any other key. */
 static void t7_54_multimedia_keys(Window* win)
 {
+    Config* cfg = app_config(test_app());
     bar_always(win);
     Frame* f = test_scene(win, "anim4.gif", 600, 400);
     ui_invalidate(window_render(win));
@@ -79,12 +83,12 @@ static void t7_54_multimedia_keys(Window* win)
     }
 
     /* A multimedia key with no trigger on it runs nothing. */
-    config_set("bind-play-pause", "space");
+    config_set(cfg, "bind-play-pause", "space");
     int before = test_input_command_exec_count(win, CMD_PLAY_PAUSE);
     test_ui_send_key(win, VK_MEDIA_PLAY_PAUSE);
     expect(test_input_command_exec_count(win, CMD_PLAY_PAUSE) == before,
            "media_play_pause still ran play/pause after being unbound");
-    config_set("bind-play-pause", "space, left_click_on_media, media_play_pause");
+    config_set(cfg, "bind-play-pause", "space, left_click_on_media, media_play_pause");
 
     test_close_scene(win, f);
 }
@@ -131,6 +135,7 @@ static void t7_55_mouse_back_and_forward(Window* win)
    gesture without the suffix fires everywhere. */
 static void t7_56_gesture_area(Window* win)
 {
+    Config* cfg = app_config(test_app());
     bar_always(win);
     Frame* f = test_scene(win, "seed8.png", 600, 400);
     ui_invalidate(window_render(win));
@@ -139,7 +144,7 @@ static void t7_56_gesture_area(Window* win)
     window_get_client_size(win, &cw, &ch);
     int band_top = ui_bar_band_top(window_bar(win), ch);
 
-    config_set("bind-explorer", "mouse_forward_on_media");
+    config_set(cfg, "bind-explorer", "mouse_forward_on_media");
     expect(bound_gesture(CMD_SHOW_IN_EXPLORER, GEST_FORWARD_BUTTON, AREA_MEDIA),
            "bind-explorer lost its media-restricted trigger");
 
@@ -153,12 +158,12 @@ static void t7_56_gesture_area(Window* win)
            "a forward click on the media did not run the trigger");
 
     /* The same trigger without the suffix covers the band too. */
-    config_set("bind-explorer", "mouse_forward");
+    config_set(cfg, "bind-explorer", "mouse_forward");
     test_ui_mouse_forward_click(win, 8, band_top + 2);
     expect(test_input_command_exec_count(win, CMD_SHOW_IN_EXPLORER) == before + 2,
            "the unrestricted forward click ignored the band");
 
-    config_set("bind-explorer", "u");
+    config_set(cfg, "bind-explorer", "u");
     test_close_scene(win, f);
 }
 
@@ -168,6 +173,7 @@ static void t7_56_gesture_area(Window* win)
    a command takes the gesture, the menu stays closed. */
 static void t7_57_bound_gesture_replaces_the_menu(Window* win)
 {
+    Config* cfg = app_config(test_app());
     Frame* f = test_scene(win, "seed8.png", 600, 400);
     ui_invalidate(window_render(win));
 
@@ -178,7 +184,7 @@ static void t7_57_bound_gesture_replaces_the_menu(Window* win)
     expect(test_input_command_exec_count(win, CMD_ZOOM_OUT) == zoom_before,
            "an unbound right click ran a command");
 
-    config_set("bind-zoom-out", "minus, right_click");
+    config_set(cfg, "bind-zoom-out", "minus, right_click");
     menus_before = test_ui_menu_show_count(window_menu(win));
     zoom_before  = test_input_command_exec_count(win, CMD_ZOOM_OUT);
     test_ui_mouse_right_click(win, 300, 100);
@@ -187,7 +193,7 @@ static void t7_57_bound_gesture_replaces_the_menu(Window* win)
     expect(test_input_command_exec_count(win, CMD_ZOOM_OUT) == zoom_before + 1,
            "the bound right click did not run zoom-out");
 
-    config_set("bind-zoom-out", "minus");
+    config_set(cfg, "bind-zoom-out", "minus");
     test_ui_mouse_right_click(win, 300, 100);
     expect(test_ui_menu_show_count(window_menu(win)) == menus_before + 1,
            "the menu did not come back after the gesture was unbound");
@@ -201,6 +207,7 @@ static void t7_57_bound_gesture_replaces_the_menu(Window* win)
    Ctrl+w does not. */
 static void t7_58_modifier_bindings(Window* win)
 {
+    Config* cfg = app_config(test_app());
     bar_always(win);
     Frame* f = test_scene(win, "anim4.gif", 600, 400);
     ui_invalidate(window_render(win));
@@ -230,7 +237,7 @@ static void t7_58_modifier_bindings(Window* win)
            "ctrl+p did not open settings");
 
     /* Two triggers on one command: both run it. */
-    config_set("bind-mute", "m, volume_mute");
+    config_set(cfg, "bind-mute", "m, volume_mute");
     int mute_before = test_input_command_exec_count(win, CMD_VOLUME_MUTE);
     test_ui_send_key(win, 'M');
     test_ui_send_key(win, VK_VOLUME_MUTE);
@@ -247,6 +254,7 @@ static void t7_58_modifier_bindings(Window* win)
    sends for those characters. */
 static void t7_59_frame_step_keys(Window* win)
 {
+    Config* cfg = app_config(test_app());
     bar_always(win);
     Frame* f = test_scene(win, "anim4.gif", 600, 400);
     ui_invalidate(window_render(win));
@@ -285,7 +293,7 @@ static void t7_59_frame_step_keys(Window* win)
            test_input_command_exec_count(win, CMD_NEXT_FRAME) - next_before);
 
     /* 'none' removes the triggers entirely: the keys then do nothing. */
-    config_set("bind-next-frame", "none");
+    config_set(cfg, "bind-next-frame", "none");
     next_before = test_input_command_exec_count(win, CMD_NEXT_FRAME);
     test_ui_send_key(win, VK_OEM_PERIOD);
     expect(test_input_command_exec_count(win, CMD_NEXT_FRAME) == next_before,
@@ -299,11 +307,12 @@ static void t7_59_frame_step_keys(Window* win)
 /* The middle mouse button is a gesture like the others: it can be bound. */
 static void t7_60_middle_click(Window* win)
 {
+    Config* cfg = app_config(test_app());
     bar_always(win);
     Frame* f = test_scene(win, "seed8.png", 600, 400);
     ui_invalidate(window_render(win));
 
-    config_set("bind-zoom-cycle", "o, middle_click_on_media");
+    config_set(cfg, "bind-zoom-cycle", "o, middle_click_on_media");
     int cw = 0, ch = 0;
     window_get_client_size(win, &cw, &ch);
     int band_top = ui_bar_band_top(window_bar(win), ch);
@@ -322,7 +331,7 @@ static void t7_60_middle_click(Window* win)
     expect(test_input_command_exec_count(win, CMD_ZOOM_CYCLE) == before + 2,
            "the middle-click binding displaced the 'o' key");
 
-    config_set("bind-zoom-cycle", "o");
+    config_set(cfg, "bind-zoom-cycle", "o");
     test_close_scene(win, f);
 }
 
@@ -332,7 +341,7 @@ static void t7_60_middle_click(Window* win)
    lives until window_destroy(). */
 static void t7_61_close_app(void)
 {
-    Window* win = window_create(NULL);
+    Window* win = window_create(test_app(), NULL);
     if (!win) {
         expect(false, "the test window could not be created");
         return;
@@ -360,7 +369,7 @@ static void t7_61_close_app(void)
 
     /* The closed object is finished: a new window carries the teardown. */
     window_destroy(win);
-    expect(win = window_create(NULL), "a second window could not be created: %s",
+    expect(win = window_create(test_app(), NULL), "a second window could not be created: %s",
            util_last_error());
     bar_always(win);
 
@@ -374,32 +383,33 @@ static void t7_61_close_app(void)
    unusable trigger leaves the list untouched. */
 static void t7_62_binding_round_trip(void)
 {
-    config_set("bind-next", "right, mouse_forward_on_media, shift+n, media_next");
-    expect(test_config_binding_count(CMD_NEXT) == 4,
-           "bind-next carries %d triggers", test_config_binding_count(CMD_NEXT));
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "bind-next", "right, mouse_forward_on_media, shift+n, media_next");
+    expect(test_config_binding_count(cfg, CMD_NEXT) == 4,
+           "bind-next carries %d triggers", test_config_binding_count(cfg, CMD_NEXT));
 
-    char* text = test_config_value_text("bind-next");
+    char* text = test_config_value_text(cfg, "bind-next");
     expect(text && strcmp(text, "right, mouse_forward_on_media, shift+n, media_next") == 0,
            "bind-next serialises as '%s'", text ? text : "");
     free(text);
 
-    config_save();
-    config_reset();
-    expect(config_load_file(config_path()), "the written config did not reload");
+    config_save(cfg);
+    config_reset(cfg);
+    expect(config_load_file(cfg, config_path(cfg)), "the written config did not reload");
 
-    expect(test_config_binding_count(CMD_NEXT) == 4,
-           "the reloaded bind-next carries %d triggers", test_config_binding_count(CMD_NEXT));
+    expect(test_config_binding_count(cfg, CMD_NEXT) == 4,
+           "the reloaded bind-next carries %d triggers", test_config_binding_count(cfg, CMD_NEXT));
     expect(bound_gesture(CMD_NEXT, GEST_FORWARD_BUTTON, AREA_MEDIA),
            "the reloaded list lost the media-restricted gesture");
     expect(bound_key(CMD_NEXT, 'N', KEY_MOD_SHIFT), "the reloaded list lost shift+n");
 
     /* More triggers than the table holds are refused. */
-    expect(!config_set("bind-next", "a, b, c, d, e, f, g, h, i"),
+    expect(!config_set(cfg, "bind-next", "a, b, c, d, e, f, g, h, i"),
            "a list of 9 triggers was accepted");
-    expect(test_config_binding_count(CMD_NEXT) == 4,
+    expect(test_config_binding_count(cfg, CMD_NEXT) == 4,
            "the rejected list changed bind-next to %d triggers",
-           test_config_binding_count(CMD_NEXT));
-    expect(test_config_warning_count() >= 1, "the oversized list produced no warning");
+           test_config_binding_count(cfg, CMD_NEXT));
+    expect(test_config_warning_count(cfg) >= 1, "the oversized list produced no warning");
 }
 
 /* -------------------------------------------------------------- T7.85 */
@@ -442,6 +452,7 @@ static void t7_85_explorer_and_seek_keys(Window* win)
    the frame that covers that time, and a jump past either end stays at it. */
 static void t7_86_seek_keys_step_an_animation(Window* win)
 {
+    Config* cfg = app_config(test_app());
     bar_always(win);
     Frame* f = test_scene(win, "slow75.gif", 600, 400);
     ui_invalidate(window_render(win));
@@ -478,13 +489,13 @@ static void t7_86_seek_keys_step_an_animation(Window* win)
            test_anim_frame_index(anim));
 
     /* The step is a config value, and a jump past the end stops at the last frame. */
-    config_set("seek-step-seconds", "3");
+    config_set(cfg, "seek-step-seconds", "3");
     test_ui_send_key(win, 'L');
     expect(test_anim_wait_quiet(anim, 2000), "the three-second step did not settle");
     expect(test_anim_frame_index(anim) == 3, "a three-second step landed on frame %d",
            test_anim_frame_index(anim));
 
-    config_set("seek-step-seconds", "3600");
+    config_set(cfg, "seek-step-seconds", "3600");
     test_ui_send_key(win, 'L');
     expect(test_anim_wait_quiet(anim, 2000), "the oversized step did not settle");
     expect(test_anim_frame_index(anim) == 74, "a jump past the end landed on frame %d",
@@ -497,7 +508,7 @@ static void t7_86_seek_keys_step_an_animation(Window* win)
            "'l' ran %d seek-forward commands",
            test_input_command_exec_count(win, CMD_SEEK_FORWARD) - forward_before);
 
-    config_set("seek-step-seconds", "10");
+    config_set(cfg, "seek-step-seconds", "10");
     test_close_scene(win, f);
 }
 
@@ -507,25 +518,26 @@ static void t7_86_seek_keys_step_an_animation(Window* win)
    as it was read; an unknown suffix is not a trigger. */
 static void t7_87_separator_gesture_area(void)
 {
-    config_set("bind-auto-separator", "double_click_on_split_divider, f12");
-    expect(test_config_warning_count() == 0, "the separator trigger list produced %d warnings",
-           test_config_warning_count());
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "bind-auto-separator", "double_click_on_split_divider, f12");
+    expect(test_config_warning_count(cfg) == 0, "the separator trigger list produced %d warnings",
+           test_config_warning_count(cfg));
     expect(bound_gesture(CMD_AUTO_SEPARATOR, GEST_DOUBLE_CLICK, AREA_SEPARATOR),
            "the double click is not bound to the separator area");
     expect(bound_key(CMD_AUTO_SEPARATOR, VK_F12, 0), "f12 was not read as a key trigger");
 
-    char* text = test_config_value_text("bind-auto-separator");
+    char* text = test_config_value_text(cfg, "bind-auto-separator");
     expect(text && strcmp(text, "double_click_on_split_divider, f12") == 0,
            "the list reads back as \"%s\"", text ? text : "(none)");
     free(text);
 
-    expect(!config_set("bind-auto-separator", "double_click_on_divider"),
+    expect(!config_set(cfg, "bind-auto-separator", "double_click_on_divider"),
            "a gesture with an unknown suffix was accepted");
-    expect(test_config_warning_count() == 1, "the rejected trigger produced %d warnings",
-           test_config_warning_count());
+    expect(test_config_warning_count(cfg) == 1, "the rejected trigger produced %d warnings",
+           test_config_warning_count(cfg));
 
-    config_set("bind-auto-separator", "double_click_on_split_divider");
-    config_clear_warnings();
+    config_set(cfg, "bind-auto-separator", "double_click_on_split_divider");
+    config_clear_warnings(cfg);
 }
 
 const Test phase7_binding_tests[] = {

@@ -19,7 +19,8 @@
 
 SettingsWindow* test_settings_open(void)
 {
-    SettingsWindow* s = settings_window_ensure(NULL);
+    Config* cfg = app_config(test_app());
+    SettingsWindow* s = settings_window_ensure(cfg, NULL);
     expect(s != NULL, "the settings window did not open: %s", util_last_error());
     return s;
 }
@@ -136,6 +137,7 @@ static void t15_2_tabs_hold_their_own_keys(void)
 /* A staged edit does not reach the live config until Apply is clicked. */
 static void t15_3_apply_commits_the_stage(void)
 {
+    Config* cfg = app_config(test_app());
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 
@@ -148,7 +150,7 @@ static void t15_3_apply_commits_the_stage(void)
            test_settings_warning(s, 0));
     expect(test_settings_pending(s) == 1, "the edit is not pending");
 
-    char* live = test_config_value_text("display-background");
+    char* live = test_config_value_text(cfg, "display-background");
     expect(live && strcmp(live, "#000000") == 0,
            "Apply was not clicked, yet display-background reads '%s'", live ? live : "");
     free(live);
@@ -156,7 +158,7 @@ static void t15_3_apply_commits_the_stage(void)
     test_settings_click(s, "apply");
 
     expect(settings_window_current() != NULL, "Apply closed the settings window");
-    live = test_config_value_text("display-background");
+    live = test_config_value_text(cfg, "display-background");
     expect(live && strcmp(live, "#ff0000") == 0,
            "after Apply display-background reads '%s'", live ? live : "");
     free(live);
@@ -170,13 +172,14 @@ static void t15_3_apply_commits_the_stage(void)
 /* Applying repaints the main window with the new values. */
 static void t15_4_apply_repaints(Window* win)
 {
+    Config* cfg = app_config(test_app());
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_press(win, CMD_SETTINGS, 1);   /* close: the scene is rebuilt below */
     test_settings_close(s);
 
-    config_set("display-background", "#00ff00");
+    config_set(cfg, "display-background", "#00ff00");
     Frame* f = test_open_scene(win, 500, 300);
     expect_region_is(f, 1, 1, 5, 5, 0, 255, 0, 255, "the display background");
 
@@ -201,6 +204,7 @@ static void t15_4_apply_repaints(Window* win)
 /* Cancel throws the stage away; the live config never saw the edit. */
 static void t15_5_cancel_discards_edits(void)
 {
+    Config* cfg = app_config(test_app());
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 
@@ -217,7 +221,7 @@ static void t15_5_cancel_discards_edits(void)
            "after Cancel the stage still holds zoom-step '%s'", staged ? staged : "");
     free(staged);
 
-    char* live = test_config_value_text("zoom-step");
+    char* live = test_config_value_text(cfg, "zoom-step");
     expect(live && strcmp(live, "0.1") == 0,
            "Cancel changed the live zoom-step to '%s'", live ? live : "");
     free(live);
@@ -276,6 +280,7 @@ static void t15_7_out_of_range_is_clamped(void)
 /* The derived bar height follows the button height and the padding. */
 static void t15_8_derived_bar_height(void)
 {
+    Config* cfg = app_config(test_app());
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 
@@ -290,7 +295,7 @@ static void t15_8_derived_bar_height(void)
     free(staged);
 
     test_settings_click(s, "apply");
-    char* live = test_config_value_text("bar-height");
+    char* live = test_config_value_text(cfg, "bar-height");
     expect(live && strcmp(live, "40") == 0,
            "after Apply the bar height is '%s'", live ? live : "");
     free(live);
@@ -303,13 +308,14 @@ static void t15_8_derived_bar_height(void)
    them. */
 static void t15_9_apply_save_persists(void)
 {
+    Config* cfg = app_config(test_app());
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     char* path = fixture_path("settings-phase15.ini");
-    config_set_path(path);
+    config_set_path(cfg, path);
     free(path);
-    config_reset();                              /* the file is written from the defaults, not from
+    config_reset(cfg);                              /* the file is written from the defaults, not from
                                                   whatever an earlier run left on disk */
 
     test_settings_tab(s, "zoom");
@@ -318,10 +324,10 @@ static void t15_9_apply_save_persists(void)
            "the invalid seek step was accepted");
 
     test_settings_click(s, "save");
-    expect(config_save(), "the saved config was not written");
+    expect(config_save(cfg), "the saved config was not written");
 
     size_t len = 0;
-    char* text = heap_read_file(config_path(), &len);
+    char* text = heap_read_file(config_path(cfg), &len);
     expect(text != NULL, "the settings file could not be read: %s", util_last_error());
     if (text) {
         expect(strstr(text, "zoom-step=0.25") != NULL,
@@ -331,13 +337,13 @@ static void t15_9_apply_save_persists(void)
         free(text);
     }
 
-    config_reset();
-    expect(config_load_file(config_path()), "the written file did not load");
-    char* live = test_config_value_text("zoom-step");
+    config_reset(cfg);
+    expect(config_load_file(cfg, config_path(cfg)), "the written file did not load");
+    char* live = test_config_value_text(cfg, "zoom-step");
     expect(live && strcmp(live, "0.25") == 0,
            "reload gave zoom-step '%s'", live ? live : "");
     free(live);
-    expect(test_config_warning_count() == 0, "loading the written file produced warnings");
+    expect(test_config_warning_count(cfg) == 0, "loading the written file produced warnings");
     test_settings_close(s);
 }
 
@@ -346,6 +352,7 @@ static void t15_9_apply_save_persists(void)
 /* The remembered window placement survives the settings dialog. */
 static void t15_10_window_position_saved(void)
 {
+    Config* cfg = app_config(test_app());
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 
@@ -354,9 +361,9 @@ static void t15_10_window_position_saved(void)
     expect(test_settings_set_text(s, "window-y", "456"), "window-y rejected");
     test_settings_click(s, "apply");
 
-    expect(config_window_placement_known(), "the placement was not marked as known");
-    char* x = test_config_value_text("window-x");
-    char* y = test_config_value_text("window-y");
+    expect(config_window_placement_known(cfg), "the placement was not marked as known");
+    char* x = test_config_value_text(cfg, "window-x");
+    char* y = test_config_value_text(cfg, "window-y");
     expect(x && strcmp(x, "123") == 0, "window-x reads '%s'", x ? x : "");
     expect(y && strcmp(y, "456") == 0, "window-y reads '%s'", y ? y : "");
     free(x);
@@ -369,8 +376,9 @@ static void t15_10_window_position_saved(void)
 /* Turning remember-position off drops the remembered placement. */
 static void t15_11_position_remembered_off(void)
 {
-    config_set("window-x", "40");
-    config_set("window-y", "30");
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "window-x", "40");
+    config_set(cfg, "window-y", "30");
 
     SettingsWindow* s = test_settings_open();
     if (!s) return;
@@ -379,8 +387,8 @@ static void t15_11_position_remembered_off(void)
     expect(test_settings_set_bool(s, "remember-position", false), "remember-position rejected");
     test_settings_click(s, "apply");
 
-    expect(!config_window_placement_known(), "the placement is still marked known");
-    char* x = test_config_value_text("window-x");
+    expect(!config_window_placement_known(cfg), "the placement is still marked known");
+    char* x = test_config_value_text(cfg, "window-x");
     expect(x && strcmp(x, "-1") == 0, "window-x is '%s' although remembering is off",
            x ? x : "");
     free(x);
@@ -392,11 +400,12 @@ static void t15_11_position_remembered_off(void)
 /* Each trigger of a binding is a chip; clicking a chip removes the trigger. */
 static void t15_12_binding_chips(void)
 {
+    Config* cfg = app_config(test_app());
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 
     test_settings_tab(s, "bindings");
-    int before = test_config_binding_count(CMD_ZOOM_CYCLE);
+    int before = test_config_binding_count(cfg, CMD_ZOOM_CYCLE);
     expect(before > 0, "zoom-cycle has no triggers to remove");
 
     HWND first = test_settings_control(s, "bind-zoom-cycle");
@@ -406,9 +415,9 @@ static void t15_12_binding_chips(void)
            "the empty trigger list was rejected");
     test_settings_click(s, "apply");
 
-    expect(test_config_binding_count(CMD_ZOOM_CYCLE) == 0,
+    expect(test_config_binding_count(cfg, CMD_ZOOM_CYCLE) == 0,
            "zoom-cycle still has %d triggers after Apply",
-           test_config_binding_count(CMD_ZOOM_CYCLE));
+           test_config_binding_count(cfg, CMD_ZOOM_CYCLE));
 
     expect(!test_settings_set_text(s, "bind-zoom-cycle", "qqqqq"),
            "an unparseable trigger list was accepted");
@@ -651,6 +660,7 @@ static void t15_18_clicking_a_tab_selects_it(void)
    them are indented, so a heading cannot be read as another setting. */
 static void t15_44_headings_are_bold_and_options_indented(void)
 {
+    const Config* cfg = app_config(test_app());
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 
@@ -669,8 +679,8 @@ static void t15_44_headings_are_bold_and_options_indented(void)
     /* The heading font is heavier than the same face and size without weight. */
     LOGFONTW plain;
     memset(&plain, 0, sizeof(plain));
-    plain.lfHeight = -MulDiv(config()->ui_font_size + 1, (int)dpi, 96);
-    wchar_t* face = wide_from_utf8(config()->ui_font_name);
+    plain.lfHeight = -MulDiv(cfg->ui_font_size + 1, (int)dpi, 96);
+    wchar_t* face = wide_from_utf8(cfg->ui_font_name);
     if (face) {
         lstrcpynW(plain.lfFaceName, face, (int)countof(plain.lfFaceName));
         free(face);
@@ -709,7 +719,7 @@ static void t15_44_headings_are_bold_and_options_indented(void)
     Frame* f = test_window_capture(hwnd);
     if (!f) { test_settings_close(s); return; }
 
-    int bg_r = config()->display_bg[0], bg_g = config()->display_bg[1], bg_b = config()->display_bg[2];
+    int bg_r = cfg->display_bg[0], bg_g = cfg->display_bg[1], bg_b = cfg->display_bg[2];
     bool heading_ink = false, gap_ink = false;
     for (int y = hy; y < hy + hh; ++y) {
         for (int x = hx; x < hx + indent; ++x) {
@@ -737,6 +747,7 @@ static void t15_44_headings_are_bold_and_options_indented(void)
    down, and they are painted inside the footer. */
 static void t15_48_warnings_sit_in_the_status_band(void)
 {
+    const Config* cfg = app_config(test_app());
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 
@@ -795,7 +806,7 @@ static void t15_48_warnings_sit_in_the_status_band(void)
 
     Frame* f = test_window_capture(hwnd);
     if (f) {
-        int ink_r = config()->text_fg[0], ink_g = config()->text_fg[1], ink_b = config()->text_fg[2];
+        int ink_r = cfg->text_fg[0], ink_g = cfg->text_fg[1], ink_b = cfg->text_fg[2];
         int painted = 0;
         for (int y = wy; y < wy + wh; ++y) {
             for (int x = wx; x < wx + ww; ++x) {
@@ -816,11 +827,12 @@ static void t15_48_warnings_sit_in_the_status_band(void)
    changed does not. */
 static void t15_66_apply_marks_the_config_dirty(void)
 {
-    config_reset();
-    expect(!test_config_dirty(), "config_reset() left the config dirty");
+    Config* cfg = app_config(test_app());
+    config_reset(cfg);
+    expect(!test_config_dirty(cfg), "config_reset() left the config dirty");
 
     char* path = fixture_path("settings-phase15-dirty.ini");
-    config_set_path(path);
+    config_set_path(cfg, path);
     free(path);
 
     SettingsWindow* s = test_settings_open();
@@ -830,12 +842,12 @@ static void t15_66_apply_marks_the_config_dirty(void)
     expect(test_settings_set_text(s, "zoom-step", "0.4"), "zoom-step rejected");
     test_settings_click(s, "apply");
 
-    expect(test_config_dirty(), "Apply of a staged change left the config clean");
-    expect(config_save(), "the applied change was not written");
-    expect(!test_config_dirty(), "a successful write left the config dirty");
+    expect(test_config_dirty(cfg), "Apply of a staged change left the config clean");
+    expect(config_save(cfg), "the applied change was not written");
+    expect(!test_config_dirty(cfg), "a successful write left the config dirty");
 
     size_t len = 0;
-    char* text = heap_read_file(config_path(), &len);
+    char* text = heap_read_file(config_path(cfg), &len);
     expect(text != NULL, "the file Apply wrote could not be read: %s", util_last_error());
     if (text) {
         expect(strstr(text, "zoom-step=0.4") != NULL, "the written file has no zoom-step line");
@@ -844,7 +856,7 @@ static void t15_66_apply_marks_the_config_dirty(void)
 
     /* The stage now matches the live model: applying it again changes nothing. */
     test_settings_click(s, "apply");
-    expect(!test_config_dirty(), "Apply of unchanged values marked the config dirty");
+    expect(!test_config_dirty(cfg), "Apply of unchanged values marked the config dirty");
     test_settings_close(s);
 }
 
@@ -854,12 +866,13 @@ static void t15_66_apply_marks_the_config_dirty(void)
    written by the exit save, not by the dialog. */
 static void t15_67_save_closes_the_dialog(void)
 {
-    config_reset();
+    Config* cfg = app_config(test_app());
+    config_reset(cfg);
 
     char* path = fixture_path("settings-phase15-save.ini");
     wchar_t* wide = wide_from_utf8(path);
     if (wide) { gle_warnif(!DeleteFileW(wide)); free(wide); }
-    config_set_path(path);
+    config_set_path(cfg, path);
     free(path);
 
     SettingsWindow* s = test_settings_open();
@@ -874,25 +887,25 @@ static void t15_67_save_closes_the_dialog(void)
     expect(settings_window_current() == NULL, "the settings window is still open after Save");
     expect(!IsWindow(dialog), "Save left the settings window alive");
 
-    char* live = test_config_value_text("zoom-step");
+    char* live = test_config_value_text(cfg, "zoom-step");
     expect(live && strcmp(live, "0.2") == 0, "after Save zoom-step reads '%s'", live ? live : "");
     free(live);
 
-    expect(test_config_dirty(), "Save did not leave the config dirty for the exit save");
+    expect(test_config_dirty(cfg), "Save did not leave the config dirty for the exit save");
 
     size_t len = 0;
-    char* text = heap_read_file(config_path(), &len);
+    char* text = heap_read_file(config_path(cfg), &len);
     expect(text == NULL, "Save wrote the .ini before the exit save");
     free(text);
 
-    expect(config_save(), "the exit save did not write the staged values");
-    expect(!test_config_dirty(), "the exit save left the config dirty");
+    expect(config_save(cfg), "the exit save did not write the staged values");
+    expect(!test_config_dirty(cfg), "the exit save left the config dirty");
 
-    text = heap_read_file(config_path(), &len);
+    text = heap_read_file(config_path(cfg), &len);
     expect(text != NULL, "the file the exit save wrote could not be read: %s", util_last_error());
     if (text) {
         expect(strstr(text, "zoom-step=0.2") != NULL, "the written file has no zoom-step line");
-        expect(!test_config_dirty(), "the write left the config dirty");
+        expect(!test_config_dirty(cfg), "the write left the config dirty");
         free(text);
     }
 

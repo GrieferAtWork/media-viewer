@@ -294,7 +294,7 @@ bool icon_draw(HDC dc, Command cmd, int x, int y, int size,
     return icon_draw_id(dc, g_icon_ids[cmd], x, y, size, ink_r, ink_g, ink_b);
 }
 
-bool icon_draw_contrast_id(HDC dc, int icon_id, int x, int y, int size, int dim)
+bool icon_draw_contrast_id(const Config* cfg, HDC dc, int icon_id, int x, int y, int size, int dim)
 {
     if (!dc || size <= 0) return false;
 
@@ -319,10 +319,9 @@ bool icon_draw_contrast_id(HDC dc, int icon_id, int x, int y, int size, int dim)
     fg /= size * size;
     fb /= size * size;
 
-    const Config* c = config();
     int ir, ig, ib;
-    if (face >= 128) { ir = c->display_bg[0]; ig = c->display_bg[1]; ib = c->display_bg[2]; }
-    else             { ir = c->text_fg[0];    ig = c->text_fg[1];    ib = c->text_fg[2];    }
+    if (face >= 128) { ir = cfg->display_bg[0]; ig = cfg->display_bg[1]; ib = cfg->display_bg[2]; }
+    else             { ir = cfg->text_fg[0];    ig = cfg->text_fg[1];    ib = cfg->text_fg[2];    }
 
     /* The configured colours belong to the display background and the bar
        text; when one of them is too close to the face, use the extreme that
@@ -346,10 +345,10 @@ bool icon_draw_contrast_id(HDC dc, int icon_id, int x, int y, int size, int dim)
     return BitBlt(dc, x, y, size, size, g_scratch_dc, 0, 0, SRCCOPY) == TRUE;
 }
 
-bool icon_draw_contrast(HDC dc, Command cmd, int x, int y, int size, int dim)
+bool icon_draw_contrast(const Config* cfg, HDC dc, Command cmd, int x, int y, int size, int dim)
 {
     if (cmd <= 0 || cmd >= CMD_COUNT) return false;
-    return icon_draw_contrast_id(dc, g_icon_ids[cmd], x, y, size, dim);
+    return icon_draw_contrast_id(cfg, dc, g_icon_ids[cmd], x, y, size, dim);
 }
 
 /* The glyph of a zoom rule: the four special modes have one each, a level of

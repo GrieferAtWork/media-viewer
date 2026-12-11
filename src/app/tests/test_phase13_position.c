@@ -30,8 +30,9 @@
 /* A store of its own, in the self-test directory. Caller destroys it. */
 static PosStore* probe_store(const char* name)
 {
+    Config* cfg = app_config(test_app());
     char* path = heap_join_path(selftest_dir(), name);
-    PosStore* store = posstore_create(path);
+    PosStore* store = posstore_create(path, cfg);
     free(path);
     return store;
 }
@@ -113,8 +114,9 @@ static void t13_30_position_round_trip(void)
 
 static void t13_31_migrations_recorded(void)
 {
+    Config* cfg = app_config(test_app());
     char* path = heap_join_path(selftest_dir(), "positions-migrations.db");
-    PosStore* store = posstore_create(path);
+    PosStore* store = posstore_create(path, cfg);
     expect(store != NULL, "the position store could not be created: %s", util_last_error());
     if (!store) { free(path); return; }
 
@@ -125,7 +127,7 @@ static void t13_31_migrations_recorded(void)
     posstore_destroy(store);
 
     /* Opening the same file again applies nothing: the count stays put. */
-    store = posstore_create(path);
+    store = posstore_create(path, cfg);
     expect(store != NULL, "the position store could not be reopened: %s", util_last_error());
     if (store) {
         expect(test_posstore_migration_count(store) == test_posstore_migration_total(),
@@ -141,13 +143,14 @@ static void t13_31_migrations_recorded(void)
 
 static void t13_32_foreign_database_rebuilt(void)
 {
+    Config* cfg = app_config(test_app());
     char* path = heap_join_path(selftest_dir(), "positions-foreign.db");
 
     /* A file that is not a database at all. */
     expect(heap_write_file(path, "this is not a sqlite file", 22),
            "the probe file could not be written: %s", util_last_error());
 
-    PosStore* store = posstore_create(path);
+    PosStore* store = posstore_create(path, cfg);
     expect(store != NULL, "the position store could not be created: %s", util_last_error());
     if (store) {
         expect(posstore_save_play(store, "probe.mkv", 50, 100),
@@ -161,14 +164,14 @@ static void t13_32_foreign_database_rebuilt(void)
 
     /* A database carrying a migration this build does not know: deleted and
        rebuilt, so the remembered positions go with it. */
-    store = posstore_create(path);
+    store = posstore_create(path, cfg);
     expect(store != NULL, "the position store could not be created: %s", util_last_error());
     if (store) {
         expect(test_posstore_play_count(store) == 1, "the probe row is gone before the test");
         posstore_destroy(store);
         plant_foreign_migration(path);
 
-        store = posstore_create(path);
+        store = posstore_create(path, cfg);
         expect(store != NULL, "the position store could not be created: %s", util_last_error());
         if (store) {
             expect(posstore_save_play(store, "probe.mkv", 60, 100),
@@ -188,17 +191,18 @@ static void t13_32_foreign_database_rebuilt(void)
 
 static void t13_33_toggles_gate_the_store(void)
 {
+    Config* cfg = app_config(test_app());
     PosStore* store = probe_store("positions-toggles.db");
     expect(store != NULL, "the position store could not be created: %s", util_last_error());
     if (!store) return;
 
     expect(test_posstore_clear(store), "the position tables could not be emptied");
 
-    expect(posstore_wants_video_positions(), "video positions are not remembered by default");
-    expect(posstore_wants_text_positions(),  "text positions are not remembered by default");
+    expect(posstore_wants_video_positions(cfg), "video positions are not remembered by default");
+    expect(posstore_wants_text_positions(cfg),  "text positions are not remembered by default");
 
-    config_set("remember-video-position", "false");
-    expect(!posstore_wants_video_positions(), "the config switch did not take effect");
+    config_set(cfg, "remember-video-position", "false");
+    expect(!posstore_wants_video_positions(cfg), "the config switch did not take effect");
     expect(!posstore_save_play(store, "video10.mkv", 400, 1000),
            "a switched-off store wrote a playback position");
     expect(test_posstore_play_count(store) == 0,
@@ -206,14 +210,14 @@ static void t13_33_toggles_gate_the_store(void)
            test_posstore_play_count(store));
 
     TextPos pos = {1, 0, 0};
-    config_set("remember-text-position", "false");
+    config_set(cfg, "remember-text-position", "false");
     expect(!posstore_save_text(store, "notes.txt", &pos),
            "a switched-off store wrote a reading position");
     expect(test_posstore_text_count(store) == 0,
            "the text table holds %d rows with the switch off", test_posstore_text_count(store));
 
-    config_set("remember-video-position", "true");
-    config_set("remember-text-position", "true");
+    config_set(cfg, "remember-video-position", "true");
+    config_set(cfg, "remember-text-position", "true");
 
     posstore_destroy(store);
 }
@@ -355,11 +359,12 @@ static void t13_36_text_resumes(Window* win)
 
 static void t13_37_off_switch_means_no_file(void)
 {
-    config_set("remember-video-position", "false");
-    config_set("remember-text-position", "false");
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "remember-video-position", "false");
+    config_set(cfg, "remember-text-position", "false");
 
     char* path = heap_join_path(selftest_dir(), "positions-never.db");
-    PosStore* store = posstore_create(path);
+    PosStore* store = posstore_create(path, cfg);
     expect(store != NULL, "the position store could not be created: %s", util_last_error());
     if (store) {
         expect(!posstore_save_play(store, "video10.mkv", 10, 100),
@@ -370,8 +375,8 @@ static void t13_37_off_switch_means_no_file(void)
     }
     free(path);
 
-    config_set("remember-video-position", "true");
-    config_set("remember-text-position", "true");
+    config_set(cfg, "remember-video-position", "true");
+    config_set(cfg, "remember-text-position", "true");
 }
 
 const Test phase13_position_tests[] = {

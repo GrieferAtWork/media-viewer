@@ -103,7 +103,7 @@ static bool make_fonts(AboutWindow* a)
     app_assert(a->_hwnd != NULL);
     app_assert(a->_notices != NULL);
 
-    const Config* c = config();
+    const Config* c = window_config(a->_owner);
     UINT dpi = GetDpiForWindow(a->_hwnd);
 
     if (a->_name_font)   gle_warnif(!DeleteObject(a->_name_font));
@@ -146,7 +146,7 @@ static void about_layout(AboutWindow* a)
     int h = client.bottom - client.top;
     if (w < 1 || h < 1) return;
 
-    const Config* c = config();
+    const Config* c = window_config(a->_owner);
     UINT dpi = GetDpiForWindow(a->_hwnd);
     a->_pad = dpi_scale(ABOUT_PAD_LOGICAL, dpi);
 
@@ -278,7 +278,7 @@ static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
            colours instead of the system's white. */
         case WM_CTLCOLORSTATIC: {
             if (a && a->_bg_brush) {
-                const Config* c = config();
+                const Config* c = window_config(a->_owner);
                 gle_warnif(SetTextColor((HDC)wp, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2])) == CLR_INVALID);
                 gle_warnif(SetBkColor((HDC)wp, a->_bg) == CLR_INVALID);
                 return (LRESULT)a->_bg_brush;

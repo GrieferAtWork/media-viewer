@@ -9,6 +9,7 @@
 #include "ui_settings.h"
 #include "input.h"
 #include "touchpad_motion.h"
+#include "application.h"
 #include "config.h"
 #include "util.h"
 #include "stubs.h"
@@ -30,6 +31,7 @@
 /* A window instance. Its members are private to window.c. */
 struct Window {
     HWND            _hwnd;                 /* [0..1] [owned] the top-level window: NULL once it is destroyed */
+    Config*         _config;               /* [1..1] [const] the settings of the app this window belongs to */
     UIMenu          _right_click_menu;     /* [owned] the shortcut menu this window displays */
     UIBar           _control_bar;          /* [owned] the band of controls along the bottom */
     Render          _pipeline;             /* [owned] the off-screen composite blitted to the client area */
@@ -124,7 +126,7 @@ static void note_window_geometry(Window* w)
     const bool minimized  = IsIconic(w->_hwnd) != FALSE;
     const bool snapped    = window_is_arranged(w->_hwnd);
 
-    config_note_window_placement(place.rcNormalPosition.left, place.rcNormalPosition.top,
+    config_note_window_placement(w->_config, place.rcNormalPosition.left, place.rcNormalPosition.top,
                                  maximized);
 
     /* The remembered size is the restored window's client area: only a window in
@@ -134,7 +136,7 @@ static void note_window_geometry(Window* w)
         RECT client;
         gle_warnif(!GetClientRect(w->_hwnd, &client));
         UINT dpi = GetDpiForWindow(w->_hwnd);
-        config_note_window_size(device_to_logical(client.right - client.left, dpi),
+        config_note_window_size(w->_config, device_to_logical(client.right - client.left, dpi),
                                 device_to_logical(client.bottom - client.top, dpi));
     }
 }
@@ -143,6 +145,13 @@ HWND window_handle(const Window* w)
 {
     app_assert(w != NULL);
     return w->_hwnd;
+}
+
+/* The settings of the app this window belongs to. */
+Config* window_config(Window* w)
+{
+    app_assert(w != NULL);
+    return w->_config;
 }
 
 /* The right-click menu this window owns. */
@@ -198,7 +207,7 @@ void window_toggle_settings(Window* w)
     app_assert(w != NULL);
     SettingsWindow* settings = settings_window_current();
     if (settings) settings_window_close(settings);
-    else settings_window_ensure(window_handle(w));
+    else settings_window_ensure(w->_config, window_handle(w));
 }
 
 void window_menu_show(Window* w, int x, int y) { ui_menu_show(window_menu(w), x, y); }
@@ -373,7 +382,7 @@ void window_set_fullscreen(Window* w, bool on)
            client area really is the whole monitor. */
         LONG popup = (w->_restore_style & ~WS_OVERLAPPEDWINDOW) | WS_POPUP;
         gle_warnif(!SetWindowLongPtrW(w->_hwnd, GWL_STYLE, popup));
-        if (config()->fullscreen_hides_bar) ui_bar_set_visible(window_bar(w), false);
+        if (w->_config->fullscreen_hides_bar) ui_bar_set_visible(window_bar(w), false);
         gle_warnif(!SetWindowPos(w->_hwnd, NULL, 0, 0, mw, mh,
                                  SWP_NOZORDER | SWP_FRAMECHANGED));
 
@@ -692,9 +701,9 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             /* Session ending (a reboot): write the view-order to a seed file and
                ask the OS to relaunch the viewer with it plus the media on screen.
                Best-effort: nothing here may hinder the shutdown. */
-            config_save();               /* nothing is written when it is clean */
+            config_save(w->_config);     /* nothing is written when it is clean */
 
-            if (config()->reopen_after_restart) {
+            if (w->_config->reopen_after_restart) {
                 const char* shown = vo_current_path(window_view_order(w));
                 Media* item = render_media(window_render(w));
                 if (!shown && item) shown = media_current_path(item);
@@ -740,7 +749,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
-Window* window_create(const char* title)
+Window* window_create(Application* app, const char* title)
 {
     static bool g_did_set_dpi = false;
     if (!g_did_set_dpi) {
@@ -775,10 +784,11 @@ Window* window_create(const char* title)
     Window* w = (Window*)heap_alloc(sizeof(Window));
     if (!w) { util_set_error("out of memory for a window"); return NULL; }
     memset(w, 0, sizeof(*w));
+    w->_config = app_config(app);
 
     UINT dpi = 96;
-    int logical_w = config()->logical_w;
-    int logical_h = config()->logical_h;
+    int logical_w = w->_config->logical_w;
+    int logical_h = w->_config->logical_h;
 
     /* Rough outer size first, then the client area is corrected exactly. */
     RECT r = { 0, 0, (LONG)logical_w, (LONG)logical_h };
@@ -788,10 +798,10 @@ Window* window_create(const char* title)
        be negative); with none stored, Windows chooses the placement. The show
        state is read here, before the size is set: that first resize reports the
        window as restored and would otherwise erase it. */
-    const bool remembered           = config_window_placement_known();
-    const bool remembered_maximized = remembered && config()->window_maximized;
-    int px = remembered ? config()->window_x : CW_USEDEFAULT;
-    int py = remembered ? config()->window_y : CW_USEDEFAULT;
+    const bool remembered           = config_window_placement_known(w->_config);
+    const bool remembered_maximized = remembered && w->_config->window_maximized;
+    int px = remembered ? w->_config->window_x : CW_USEDEFAULT;
+    int py = remembered ? w->_config->window_y : CW_USEDEFAULT;
 
     /* WS_CLIPCHILDREN: the composite blits the whole client area; the control
        bar's child windows are clipped out of it. */
@@ -814,7 +824,7 @@ Window* window_create(const char* title)
 
     /* The file the window remembers positions in: its database is opened the
        first time one is written. */
-    w->_posstore = posstore_create(NULL);
+    w->_posstore = posstore_create(NULL, w->_config);
 
     dpi = GetDpiForWindow(w->_hwnd);
 

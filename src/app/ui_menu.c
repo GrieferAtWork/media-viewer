@@ -200,7 +200,7 @@ static char* menu_entry_shortcut(const UIMenu* m, const MenuEntry* e)
 {
     if (e->cmd == CMD_NONE) return NULL;
 
-    const Config* c = config();
+    const Config* c = window_config(m->_owner_window);
     const Binding* row = c->bindings[e->cmd];
     int n = c->binding_count[e->cmd];
 
@@ -244,12 +244,12 @@ static bool menu_rule_is_active(const UIMenu* m, Command cmd)
 /* The font the entries are lettered in: config ui-font at the owner's DPI. */
 static HFONT menu_font(UIMenu* m)
 {
-    int size = dpi_scale(config()->ui_font_size, (UINT)menu_dpi(m));
+    int size = dpi_scale(window_config(m->_owner_window)->ui_font_size, (UINT)menu_dpi(m));
     if (m->_entry_font && m->_entry_font_size == size) return m->_entry_font;
 
     if (m->_entry_font) gle_warnif(!DeleteObject(m->_entry_font));
 
-    const char* name = config()->ui_font_name ? config()->ui_font_name : "Segoe UI";
+    const char* name = window_config(m->_owner_window)->ui_font_name ? window_config(m->_owner_window)->ui_font_name : "Segoe UI";
     wchar_t* wide = wide_from_utf8(name);
     m->_entry_font = CreateFontW(-size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                  wide ? wide : L"Segoe UI");
@@ -395,10 +395,10 @@ static HMENU menu_build(UIMenu* m)
     m->_layout_count = 0;
 
     char* why = NULL;
-    m->_layout = menu_layout_parse(config()->menu_items, &m->_layout_count, &why);
+    m->_layout = menu_layout_parse(window_config(m->_owner_window)->menu_items, &m->_layout_count, &why);
     if (!m->_layout) {
         util_set_error("the menu layout \"%s\" is not usable: %s",
-                       config()->menu_items ? config()->menu_items : "",
+                       window_config(m->_owner_window)->menu_items ? window_config(m->_owner_window)->menu_items : "",
                        why ? why : "unreadable");
         free(why);
         m->_layout_count = 0;

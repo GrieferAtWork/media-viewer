@@ -64,7 +64,7 @@ static void media_origin(Window* win, int* ox, int* oy)
 static int ink_box(const Frame* f, int y1, int* left, int* top, int* right,
                    int* bottom, int* brightest)
 {
-    const Config* c = config();
+    const Config* cfg = app_config(test_app());
     int count = 0;
 
     *left = f->w; *top = f->h; *right = -1; *bottom = -1; *brightest = 0;
@@ -75,7 +75,7 @@ static int ink_box(const Frame* f, int y1, int* left, int* top, int* right,
         for (int x = 0; x < f->w; ++x) {
             int r, g, b, a;
             if (!test_frame_px(f, x, y, &r, &g, &b, &a)) return 0;
-            if (r == c->display_bg[0] && g == c->display_bg[1] && b == c->display_bg[2])
+            if (r == cfg->display_bg[0] && g == cfg->display_bg[1] && b == cfg->display_bg[2])
                 continue;
             ++count;
             if (x < *left)   *left   = x;
@@ -186,6 +186,7 @@ static bool frames_equal(const Frame* a, const Frame* b)
    "Loading..." text appears and disappears through the loader's nudge. */
 static void t5_11_overlay_comes_and_goes_by_nudge(Window* win)
 {
+    const Config* cfg = app_config(test_app());
     char* path = fixture_path("huge.ppm");        /* 8000x2000: far past 10 ms */
     Frame* scene = empty_scene(win, 800, 600);
 
@@ -223,10 +224,9 @@ static void t5_11_overlay_comes_and_goes_by_nudge(Window* win)
            "is %d..%d, %d..%d", left, right, top, bottom, tx, tx + tw - 1, ty, ty + th - 1);
 
     ink_box(f, area, &left, &top, &right, &bottom, &bright);
-    const Config* c = config();
-    expect(bright * 5 >= 3 * (c->text_fg[0] + c->text_fg[1] + c->text_fg[2]),
+    expect(bright * 5 >= 3 * (cfg->text_fg[0] + cfg->text_fg[1] + cfg->text_fg[2]),
            "the overlay ink peaks at %d, not near the text colour %d,%d,%d",
-           bright, c->text_fg[0], c->text_fg[1], c->text_fg[2]);
+           bright, cfg->text_fg[0], cfg->text_fg[1], cfg->text_fg[2]);
 
     /* The frame the nudge painted is the frame the app composites. */
     ui_invalidate(window_render(win));
@@ -378,17 +378,17 @@ static void t5_13_abandoned_pipelines_are_freed(Window* win)
    shadow - one pixel down and right of the text box. */
 static void t5_14_overlay_shadow(Window* win)
 {
-    test_config_set_colour("text-color", 120, 120, 120);
-    test_config_set_colour("display-background", 120, 120, 120);
+    Config* cfg = app_config(test_app());
+    test_config_set_colour(cfg, "text-color", 120, 120, 120);
+    test_config_set_colour(cfg, "display-background", 120, 120, 120);
 
-    const Config* c = config();
     int sr, sg, sb;
-    media_overlay_shadow_rgb(&sr, &sg, &sb);
-    int text_lum   = (c->text_fg[0] * 299 + c->text_fg[1] * 587 + c->text_fg[2] * 114) / 1000;
+    media_overlay_shadow_rgb(cfg, &sr, &sg, &sb);
+    int text_lum   = (cfg->text_fg[0] * 299 + cfg->text_fg[1] * 587 + cfg->text_fg[2] * 114) / 1000;
     int shadow_lum = (sr * 299 + sg * 587 + sb * 114) / 1000;
     expect(abs(text_lum - shadow_lum) >= 128,
            "the shadow ink %d,%d,%d does not contrast the text colour %d,%d,%d",
-           sr, sg, sb, c->text_fg[0], c->text_fg[1], c->text_fg[2]);
+           sr, sg, sb, cfg->text_fg[0], cfg->text_fg[1], cfg->text_fg[2]);
 
     char* path = fixture_path("huge.ppm");        /* 8000x2000: far past 10 ms */
     Frame* scene = empty_scene(win, 800, 600);

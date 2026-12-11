@@ -1,6 +1,7 @@
 #include "definc.h"
 
 #include "video_decoder.h"
+#include "window.h"   /* window_config */
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -331,9 +332,10 @@ static AVCodecContext* open_video_decoder(const LibFFmpeg* ff, Decoder* d,
         return NULL;
     }
 
-    config_lock();
-    int choice = config()->video_hw_decode;
-    config_unlock();
+    Config* cfg = window_config(d->_video->_owner_window);
+    config_lock(cfg);
+    int choice = cfg->video_hw_decode;
+    config_unlock(cfg);
 
     if (choice != HW_NONE) {
         for (int i = 0; i < (int)countof(g_hw_ways); ++i) {
@@ -555,9 +557,10 @@ static bool loop_rewind(Decoder* d)
     const LibFFmpeg* ff = d->_ff;
     app_assert(d != NULL);
 
-    config_lock();
-    bool looping = config()->loop_videos;
-    config_unlock();
+    Config* cfg = window_config(v->_owner_window);
+    config_lock(cfg);
+    bool looping = cfg->loop_videos;
+    config_unlock(cfg);
     if (!looping) return false;
 
     AcquireSRWLockShared(&v->_lock);

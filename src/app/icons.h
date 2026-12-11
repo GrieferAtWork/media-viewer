@@ -48,8 +48,10 @@ bool icon_draw(HDC dc, Command cmd, int x, int y, int size,
    rectangle: dark ink on a light face, light ink on a dark one. `dim` mixes
    that ink `dim` percent towards the face - 0 for full strength, 60 is the
    dimming a disabled control uses. */
-bool icon_draw_contrast_id(HDC dc, int icon_id, int x, int y, int size, int dim);
-bool icon_draw_contrast(HDC dc, Command cmd, int x, int y, int size, int dim);
+bool icon_draw_contrast_id(const Config* cfg, HDC dc, int icon_id, int x, int y, int size,
+                            int dim);
+bool icon_draw_contrast(const Config* cfg, HDC dc, Command cmd, int x, int y, int size,
+                         int dim);
 
 /* Release the scratch surface used for blending. */
 void icons_shutdown(void);

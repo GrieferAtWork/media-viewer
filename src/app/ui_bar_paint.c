@@ -114,10 +114,9 @@ static unsigned long long control_stamp(const UIBarControl* c)
 /* The ink that reads against the face already painted on `dc`: the display
    background ink on a light face, the bar text ink on a dark one, dimmed
    `dim` percent towards the face when the control is disabled. */
-static COLORREF face_ink_rect(HDC dc, int x, int y, int w, int h, int dim)
+static COLORREF face_ink_rect(const Config* cfg, HDC dc, int x, int y, int w, int h,
+                              int dim)
 {
-    const Config* cfg = config();
-
     long long sum = 0;
     int samples = 0;
     for (int yy = y; yy < y + h; yy += 3)
@@ -148,9 +147,9 @@ static COLORREF face_ink_rect(HDC dc, int x, int y, int w, int h, int dim)
     return RGB(ir, ig, ib);
 }
 
-static COLORREF face_ink(HDC dc, int w, int h, int dim)
+static COLORREF face_ink(const Config* cfg, HDC dc, int w, int h, int dim)
 {
-    return face_ink_rect(dc, 0, 0, w, h, dim);
+    return face_ink_rect(cfg, dc, 0, 0, w, h, dim);
 }
 
 bool ui_bar_glyph_box(const UIBar* bar, int w, int h, int* gx, int* gy, int* gs)
@@ -166,8 +165,9 @@ bool ui_bar_glyph_box(const UIBar* bar, int w, int h, int* gx, int* gy, int* gs)
 
 HFONT ui_bar_label_font(UIBar* bar)
 {
-    const char* name = config()->ui_font_name ? config()->ui_font_name : "Segoe UI";
-    int size = dpi_scale(config()->ui_font_size, (UINT)window_dpi(bar->_owner_window));
+    const Config* cfg = window_config(bar->_owner_window);
+    const char* name = cfg->ui_font_name ? cfg->ui_font_name : "Segoe UI";
+    int size = dpi_scale(cfg->ui_font_size, (UINT)window_dpi(bar->_owner_window));
 
     if (bar->_text_font && bar->_text_font_size == size &&
         bar->_text_font_name && strcmp(bar->_text_font_name, name) == 0)
@@ -206,8 +206,9 @@ int ui_bar_label_text_width(UIBar* bar, const char* text)
 
 HFONT ui_bar_zoom_font(UIBar* bar)
 {
-    const char* name = config()->ui_font_name ? config()->ui_font_name : "Segoe UI";
-    int logical = config()->ui_font_size / ZOOM_TEXT_FONT_DIV;
+    const Config* cfg = window_config(bar->_owner_window);
+    const char* name = cfg->ui_font_name ? cfg->ui_font_name : "Segoe UI";
+    int logical = cfg->ui_font_size / ZOOM_TEXT_FONT_DIV;
     if (logical < ZOOM_TEXT_FONT_MIN) logical = ZOOM_TEXT_FONT_MIN;
     int size = dpi_scale(logical, (UINT)window_dpi(bar->_owner_window));
 
@@ -329,7 +330,9 @@ static void paint_label_text(UIBar* bar, HDC dc, int w, int h,
         int x = (w - sz.cx) / 2; if (x < 0) x = 0;
         int y = (h - sz.cy) / 2; if (y < 0) y = 0;
         gle_warnif(!SetBkMode(dc, TRANSPARENT));
-        gle_warnif(SetTextColor(dc, face_ink(dc, w, h, state == PBS_DISABLED ? DISABLED_INK_DIM : 0)) == CLR_INVALID);
+        COLORREF ink = face_ink(window_config(bar->_owner_window), dc, w, h,
+                                   state == PBS_DISABLED ? DISABLED_INK_DIM : 0);
+        gle_warnif(SetTextColor(dc, ink) == CLR_INVALID);
         gle_warnif(!TextOutW(dc, x, y, wide, (int)wcslen(wide)));
     }
     if (old) gle_warnif(SelectObject(dc, old) == HGDI_ERROR);
@@ -347,7 +350,7 @@ static void paint_zoom_mode(UIBar* bar, HDC dc, int w, int h, int state)
     if (!glyph) return;
 
     int dim = state == PBS_DISABLED ? DISABLED_INK_DIM : 0;
-    icon_draw_contrast_id(dc, glyph, gx, gy, gs, dim);
+    icon_draw_contrast_id(window_config(bar->_owner_window), dc, glyph, gx, gy, gs, dim);
 
     if (tw > 0) {
         HFONT font = ui_bar_zoom_font(bar);
@@ -355,7 +358,7 @@ static void paint_zoom_mode(UIBar* bar, HDC dc, int w, int h, int state)
             HFONT old = SelectObject(dc, font);
             gle_warnif(old == HGDI_ERROR);
             gle_warnif(!SetBkMode(dc, TRANSPARENT));
-            gle_warnif(SetTextColor(dc, face_ink_rect(dc, tx, ty, tw, th, dim)) == CLR_INVALID);
+            gle_warnif(SetTextColor(dc, face_ink_rect(window_config(bar->_owner_window), dc, tx, ty, tw, th, dim)) == CLR_INVALID);
             gle_warnif(!TextOutA(dc, tx, ty, level, (int)strlen(level)));
             if (old) gle_warnif(SelectObject(dc, old) == HGDI_ERROR);
         }
@@ -383,7 +386,7 @@ static void paint_button(UIBar* bar, HDC dc, int w, int h,
 
     int gx, gy, gs;
     if (c->_command != CMD_NONE && ui_bar_glyph_box(bar, w, h, &gx, &gy, &gs))
-        icon_draw_contrast(dc, c->_command, gx, gy, gs,
+        icon_draw_contrast(window_config(bar->_owner_window), dc, c->_command, gx, gy, gs,
                            state == PBS_DISABLED ? DISABLED_INK_DIM : 0);
 }
 

@@ -73,7 +73,7 @@ static bool bitmap_to_image(HBITMAP hbm, WTS_ALPHATYPE alpha, Image* out)
     return image_set(out, w, h, px);      /* takes ownership of px */
 }
 
-bool thumbcache_lookup(const char* path, bool* sta, Image* out)
+bool thumbcache_lookup(Config* cfg, const char* path, bool* sta, Image* out)
 {
     app_assert(path != NULL);
     app_assert(sta != NULL);
@@ -85,9 +85,9 @@ bool thumbcache_lookup(const char* path, bool* sta, Image* out)
        under the self-test suite. */
     if (stubs_active()) return false;
 
-    config_lock();
-    bool enabled = config()->shell_thumbnail_cache;
-    config_unlock();
+    config_lock(cfg);
+    bool enabled = cfg->shell_thumbnail_cache;
+    config_unlock(cfg);
     if (!enabled) return false;
 
     if (!sta_ready(sta)) return false;

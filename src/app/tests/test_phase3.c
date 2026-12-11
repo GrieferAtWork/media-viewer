@@ -573,53 +573,54 @@ static void t3_4_truncated_headers(void)
 
 static void t3_5_view_order_pattern(void)
 {
+    Config* cfg = app_config(test_app());
 
     /* The default pattern lists every extension the format table supports. */
     for (int i = 0; i < test_mediatype_supported_extension_count(); ++i) {
         const char* ext = test_mediatype_supported_extension(i);
         char* name = heap_format("file.%s", ext);
-        expect(vo_name_matches(name),
+        expect(vo_name_matches(cfg, name),
                "the default pattern does not match 'file.%s'", ext);
         free(name);
     }
 
-    expect(vo_name_matches("notes.md"),
+    expect(vo_name_matches(cfg, "notes.md"),
            "the default pattern does not match 'notes.md'");
-    expect(!vo_name_matches("notes.zzz"),
+    expect(!vo_name_matches(cfg, "notes.zzz"),
            "the default pattern matches 'notes.zzz', an unsupported extension");
-    expect(vo_name_matches("HOLIDAY.PNG"),
+    expect(vo_name_matches(cfg, "HOLIDAY.PNG"),
            "the pattern is case-sensitive: 'HOLIDAY.PNG' did not match");
 
     /* Wildcards: '*' is any run of characters, '?' exactly one. */
-    expect(config_set("view-order-pattern", "holiday*"), "the wildcard pattern was rejected");
-    expect(vo_name_matches("Holiday.jpg"), "'holiday*' does not match 'Holiday.jpg'");
-    expect(!vo_name_matches("other.jpg"), "'holiday*' matches 'other.jpg'");
+    expect(config_set(cfg, "view-order-pattern", "holiday*"), "the wildcard pattern was rejected");
+    expect(vo_name_matches(cfg, "Holiday.jpg"), "'holiday*' does not match 'Holiday.jpg'");
+    expect(!vo_name_matches(cfg, "other.jpg"), "'holiday*' matches 'other.jpg'");
 
-    expect(config_set("view-order-pattern", "?.png"), "'?.png' was rejected");
-    expect(vo_name_matches("a.png"), "'?.png' does not match 'a.png'");
-    expect(!vo_name_matches("ab.png"), "'?.png' matches 'ab.png'");
+    expect(config_set(cfg, "view-order-pattern", "?.png"), "'?.png' was rejected");
+    expect(vo_name_matches(cfg, "a.png"), "'?.png' does not match 'a.png'");
+    expect(!vo_name_matches(cfg, "ab.png"), "'?.png' matches 'ab.png'");
 
     /* Several items, whitespace between them ignored. */
-    expect(config_set("view-order-pattern", "*.jpg; *.txt"),
+    expect(config_set(cfg, "view-order-pattern", "*.jpg; *.txt"),
            "the pattern '*.jpg; *.txt' was rejected");
-    expect(vo_name_matches("holiday.jpg"), "'holiday.jpg' is out of the view-order");
-    expect(vo_name_matches("holiday.TXT"), "'holiday.TXT' is out of the view-order");
-    expect(!vo_name_matches("movie.mp4"), "movie.mp4 passed a pattern that does not name it");
+    expect(vo_name_matches(cfg, "holiday.jpg"), "'holiday.jpg' is out of the view-order");
+    expect(vo_name_matches(cfg, "holiday.TXT"), "'holiday.TXT' is out of the view-order");
+    expect(!vo_name_matches(cfg, "movie.mp4"), "movie.mp4 passed a pattern that does not name it");
 
     /* A wildcard matches the whole name, not a stretch of it. */
-    expect(config_set("view-order-pattern", "*.jpg"), "'*.jpg' was rejected");
-    expect(!vo_name_matches("holiday.jpg.txt"), "'*.jpg' matches the name 'holiday.jpg.txt'");
+    expect(config_set(cfg, "view-order-pattern", "*.jpg"), "'*.jpg' was rejected");
+    expect(!vo_name_matches(cfg, "holiday.jpg.txt"), "'*.jpg' matches the name 'holiday.jpg.txt'");
 
     /* The filter looks at the name only: what the file holds is decided when it
        is opened, not here. */
-    expect(config_set("view-order-pattern", "*.dat"), "'*.dat' was rejected");
-    expect(vo_name_matches("notes.dat"), "'*.dat' does not match 'notes.dat'");
+    expect(config_set(cfg, "view-order-pattern", "*.dat"), "'*.dat' was rejected");
+    expect(vo_name_matches(cfg, "notes.dat"), "'*.dat' does not match 'notes.dat'");
 
     /* An empty pattern is not a value: the previous one stays in effect. */
-    expect(!config_set("view-order-pattern", ""), "an empty pattern was accepted");
-    expect(config()->view_order_pattern && strcmp(config()->view_order_pattern, "*.dat") == 0,
+    expect(!config_set(cfg, "view-order-pattern", ""), "an empty pattern was accepted");
+    expect(cfg->view_order_pattern && strcmp(cfg->view_order_pattern, "*.dat") == 0,
            "the rejected pattern changed the value to '%s'",
-           config()->view_order_pattern ? config()->view_order_pattern : "");
+           cfg->view_order_pattern ? cfg->view_order_pattern : "");
 }
 
 /* -------------------------------------------------- T3.6 the loader registry */

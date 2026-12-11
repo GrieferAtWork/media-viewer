@@ -116,12 +116,13 @@ static void t12_16_refused_move(Window* win)
    neighbour, and the cursor lands on the next live entry. */
 static void t12_17_single_file(Window* win)
 {
+    Config* cfg = app_config(test_app());
     char* a = fixture_path("seed8.png");
     char* b = fixture_path("seed64.png");
     const char* order[2] = { a, b };
 
     Frame* f = test_open_scene(win, 600, 400);
-    config_set("loop-vieworder", "false");
+    config_set(cfg, "loop-vieworder", "false");
     show_unit(win, order, 2, a);
 
     size_t moved = test_trash_count();
@@ -157,13 +158,14 @@ static void t12_17_single_file(Window* win)
 /* A media file and its description are one unit and go to the Bin together. */
 static void t12_18_media_pair(Window* win)
 {
+    Config* cfg = app_config(test_app());
     char* media = fixture_path("pair.png");
     char* text  = fixture_path("pair.txt");
     char* other = fixture_path("seed8.png");
     const char* order[3] = { media, text, other };
 
     Frame* f = test_open_scene(win, 700, 400);
-    config_set("loop-vieworder", "false");
+    config_set(cfg, "loop-vieworder", "false");
     show_unit(win, order, 3, media);
     expect(split_active(render_split(window_render(win))), "the unit is not split");
 
@@ -201,11 +203,12 @@ static void t12_18_media_pair(Window* win)
 /* With no live unit left the media area carries the placeholder message. */
 static void t12_19_order_empty(Window* win)
 {
+    Config* cfg = app_config(test_app());
     char* media = fixture_path("pair.png");
     char* text  = fixture_path("pair.txt");
     const char* order[2] = { media, text };
 
-    config_set("control-bar-visibility", "always");
+    config_set(cfg, "control-bar-visibility", "always");
     Frame* f = test_open_scene(win, 600, 400);
     show_unit(win, order, 2, media);
 
@@ -250,13 +253,14 @@ static void t12_19_order_empty(Window* win)
 /* Marking entries deleted is what makes navigation skip them. */
 static void t12_20_skipping_entries(Window* win)
 {
+    Config* cfg = app_config(test_app());
     char* a = fixture_path("seed8.png");
     char* b = fixture_path("seed64.png");
     char* c = fixture_path("anim4.gif");
     const char* order[3] = { a, b, c };
 
     Frame* f = test_open_scene(win, 600, 400);
-    config_set("loop-vieworder", "false");
+    config_set(cfg, "loop-vieworder", "false");
     show_unit(win, order, 3, a);
 
     ViewOrder* vo = window_view_order(win);
@@ -284,6 +288,7 @@ static void t12_20_skipping_entries(Window* win)
 /* The menu entry, its glyph and the delete key. */
 static void t12_21_menu_glyph_and_key(Window* win)
 {
+    Config* cfg = app_config(test_app());
     Frame* f = test_scene(win, "seed8.png", 400, 300);
 
     int at = menu_index_of(win, CMD_MOVE_TO_TRASH);
@@ -315,12 +320,12 @@ static void t12_21_menu_glyph_and_key(Window* win)
     expect(test_input_command_exec_count(win, CMD_MOVE_TO_TRASH) == ran + 1,
            "delete ran %d trash commands", test_input_command_exec_count(win, CMD_MOVE_TO_TRASH) - ran);
 
-    config_set("bind-move-to-trash", "none");
+    config_set(cfg, "bind-move-to-trash", "none");
     ran = test_input_command_exec_count(win, CMD_MOVE_TO_TRASH);
     test_ui_send_key(win, VK_DELETE);
     expect(test_input_command_exec_count(win, CMD_MOVE_TO_TRASH) == ran,
            "delete still runs the command after the binding is removed");
-    config_set("bind-move-to-trash", "delete");
+    config_set(cfg, "bind-move-to-trash", "delete");
 
     /* With nothing on screen the entry is greyed and the key does nothing. */
     render_clear_display(window_render(win));

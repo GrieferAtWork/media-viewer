@@ -88,10 +88,11 @@ static void t6_2_zoom_100(Window* win)
 
 static void t6_3_plus_minus_step(Window* win)
 {
+    Config* cfg = app_config(test_app());
     Frame* f = test_scene(win, "seed8.png", 640, 480);
     long long n, d;
 
-    config_set("zoom-step", "0.15");
+    config_set(cfg, "zoom-step", "0.15");
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
 
@@ -108,7 +109,7 @@ static void t6_3_plus_minus_step(Window* win)
     expect(n == 1 && d == 1, "zooming out twice returns to 1/1, got %lld/%lld", n, d);
 
     /* The step itself is a config value: 0.5 halves-and-doubles in one press. */
-    config_set("zoom-step", "0.5");
+    config_set(cfg, "zoom-step", "0.5");
     test_press(win, CMD_ZOOM_IN, 1);
     transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
     expect(n == 3 && d == 2, "zoom-step 0.5 turns 1/1 into %lld/%lld, expected 3/2", n, d);
@@ -120,8 +121,9 @@ static void t6_3_plus_minus_step(Window* win)
 
 static void t6_4_wheel_anchor(Window* win)
 {
+    Config* cfg = app_config(test_app());
     Frame* f = test_scene(win, "seed8.png", 640, 480);
-    config_set("zoom-step", "1");          /* every wheel notch doubles the zoom */
+    config_set(cfg, "zoom-step", "1");          /* every wheel notch doubles the zoom */
 
     /* At 100% the 8x8 media occupies (316,236)-(324,244); the cursor at
        (320,240) sits on media pixel (4,4). */
@@ -220,11 +222,11 @@ static void t6_6_resize_100pct(Window* win)
 
 static void t6_7_pan_clamp(Window* win)
 {
-    const Config* c = config();
+    Config* cfg = app_config(test_app());
 
     /* Clamping on: the media is never pushed out of the media area. */
-    config_set("pan-beyond-edges", "false");
-    config_set("zoom-step", "10");          /* one pan press = 10% of the media */
+    config_set(cfg, "pan-beyond-edges", "false");
+    config_set(cfg, "zoom-step", "10");          /* one pan press = 10% of the media */
     Frame* f = test_scene(win, "seed8.png", 640, 480);
 
     test_press(win, CMD_PAN_LEFT, 20);
@@ -243,7 +245,7 @@ static void t6_7_pan_clamp(Window* win)
     expect_region_is(f, 639, 240, 639, 240, er, eg, eb, 255,
                      "the last media column sits at the area's right edge");
     expect_region_is(f, 631, 240, 631, 240,
-                     c->display_bg[0], c->display_bg[1], c->display_bg[2], 255,
+                     cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
                      "beyond the media edge is the display background");
 
     /* The pan itself stops at the limit, so one press back moves the media
@@ -253,7 +255,7 @@ static void t6_7_pan_clamp(Window* win)
     expect(r.x0 == 632 - 80, "one press back pans by one step (80 px); x0 = %d", r.x0);
 
     /* Clamping off: the media can be panned completely out of view. */
-    config_set("pan-beyond-edges", "true");
+    config_set(cfg, "pan-beyond-edges", "true");
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);       /* resets the pan */
     test_press(win, CMD_PAN_LEFT, 20);
     r = test_display_rect(win);
@@ -263,7 +265,7 @@ static void t6_7_pan_clamp(Window* win)
     expect(x1 <= x0 || y1 <= y0, "nothing of the media is visible, yet the rect is %dx%d",
            x1 - x0, y1 - y0);
     expect_region_is(f, 0, 0, 639, 479,
-                     c->display_bg[0], c->display_bg[1], c->display_bg[2], 255,
+                     cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
                      "everything beyond the panned-out media is display background");
 
     test_close_scene(win, f);
@@ -273,7 +275,7 @@ static void t6_7_pan_clamp(Window* win)
 
 static void expect_checker_pixel(const Frame* f, int x, int y, int tile, const char* what)
 {
-    const Config* c = config();
+    const Config* cfg = app_config(test_app());
     int r, g, b, a;
     if (!test_frame_px(f, x, y, &r, &g, &b, &a)) {
         expect(false, "screen pixel (%d,%d) is outside the capture", x, y);
@@ -282,27 +284,28 @@ static void expect_checker_pixel(const Frame* f, int x, int y, int tile, const c
 
     int want[3];
     for (int i = 0; i < 3; ++i) {
-        int v = c->media_bg[i];
+        int v = cfg->media_bg[i];
         want[i] = (v + 64 <= 255) ? v + 64 : v - 64;
     }
     int tx = x / tile, ty = y / tile;
     if (((tx + ty) & 1) == 0)
-        for (int i = 0; i < 3; ++i) want[i] = c->media_bg[i];
+        for (int i = 0; i < 3; ++i) want[i] = cfg->media_bg[i];
 
     expect(r == want[0] && g == want[1] && b == want[2],
            "%s: screen pixel (%d,%d) is %d,%d,%d; the tile (%d,%d) of a %d,%d,%d background "
            "is %d,%d,%d", what, x, y, r, g, b, tx, ty,
-           c->media_bg[0], c->media_bg[1], c->media_bg[2], want[0], want[1], want[2]);
+           cfg->media_bg[0], cfg->media_bg[1], cfg->media_bg[2], want[0], want[1], want[2]);
 }
 
 static void t6_12_checkerboard_invariant(Window* win)
 {
-    config_set("checker-tile", "8");
-    config_set("media-background-mode", "checkerboard");
-    test_config_set_colour("media-background", 64, 64, 64);
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "checker-tile", "8");
+    config_set(cfg, "media-background-mode", "checkerboard");
+    test_config_set_colour(cfg, "media-background", 64, 64, 64);
 
     Frame* f = test_scene(win, "clear8.png", 640, 480);
-    int tile = dpi_scale(config()->checker_tile, window_dpi(win));
+    int tile = dpi_scale(cfg->checker_tile, window_dpi(win));
 
     /* The pattern is defined by the client-anchored grid, not by the media. */
     for (int x = 316; x < 324; ++x)
@@ -310,12 +313,12 @@ static void t6_12_checkerboard_invariant(Window* win)
 
     /* Outside the media rect there is no checkerboard at all. */
     expect_region_is(f, 315, 236, 315, 243,
-                     config()->display_bg[0], config()->display_bg[1], config()->display_bg[2], 255,
+                     cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
                      "outside the media rect the display background shows");
 
     /* Zoom 4x: the tiles do not move. Every screen pixel that is inside the
        media at both zooms keeps exactly the colour it had before. */
-    config_set("zoom-step", "1");
+    config_set(cfg, "zoom-step", "1");
     test_press(win, CMD_ZOOM_IN, 2);
     ui_invalidate(window_render(win));
     Frame* g = test_frame_capture(win, window_render(win));
@@ -346,16 +349,16 @@ static void t6_12_checkerboard_invariant(Window* win)
 
 static void t6_13_fit_bars_visible(Window* win)
 {
-    config_set("pan-beyond-edges", "false");
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "pan-beyond-edges", "false");
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
 
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
     ui_invalidate(window_render(win));
 
-    const Config* c = config();
-    expect_region_is(f, 0, 0, 199, 49, c->display_bg[0], c->display_bg[1], c->display_bg[2], 255,
+    expect_region_is(f, 0, 0, 199, 49, cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
                      "Fit leaves display-background bars above the media");
-    expect_region_is(f, 0, 150, 199, 199, c->display_bg[0], c->display_bg[1], c->display_bg[2], 255,
+    expect_region_is(f, 0, 150, 199, 199, cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
                      "Fit leaves display-background bars below the media");
 
     int er, eg, eb, ea;
@@ -370,7 +373,8 @@ static void t6_13_fit_bars_visible(Window* win)
 
 static void t6_14_zoom_out_clamped_at_fit(Window* win)
 {
-    config_set("pan-beyond-edges", "false");
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "pan-beyond-edges", "false");
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
 
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
@@ -394,8 +398,9 @@ static void t6_14_zoom_out_clamped_at_fit(Window* win)
 
 static void t6_15_zoom_floor_one_pixel(Window* win)
 {
-    config_set("pan-beyond-edges", "true");
-    config_set("zoom-step", "1");
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "pan-beyond-edges", "true");
+    config_set(cfg, "zoom-step", "1");
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
 
     test_press(win, CMD_ZOOM_OUT, 20);
@@ -469,12 +474,13 @@ static void rail_expected(long long dx, long long dy, long long D, int out[3])
 
 static void t6_16_zoom_rails(Window* win)
 {
+    Config* cfg = app_config(test_app());
     const long long MAG = 1LL << 30;
     long long n, d;
 
     /* Repeated zooming through the UI must never overflow the rational. */
     Frame* f = test_scene(win, "seed8.png", 640, 480);
-    config_set("zoom-step", "10");
+    config_set(cfg, "zoom-step", "10");
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
 
@@ -495,7 +501,7 @@ static void t6_16_zoom_rails(Window* win)
        is where the exact sums come closest to leaving 64 bits. A linear upscale
        of an 8x8 media must still give the exact average of the pixels the cell
        covers. */
-    config_set("upscale-image", "linear");
+    config_set(cfg, "upscale-image", "linear");
     f = refreshed(win, f);
 
     int checked = 0;
@@ -522,8 +528,9 @@ static void t6_16_zoom_rails(Window* win)
 
 static void t6_17_pan_step_follows_zoom(Window* win)
 {
+    Config* cfg = app_config(test_app());
     Frame* f = test_scene(win, "seed8.png", 640, 480);
-    config_set("zoom-step", "0.5");
+    config_set(cfg, "zoom-step", "0.5");
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
 
@@ -535,9 +542,9 @@ static void t6_17_pan_step_follows_zoom(Window* win)
            "one pan press moves an 8px media by 4 px at 100%% zoom, got %d px",
            after.y0 - before.y0);
 
-    config_set("zoom-step", "1");
+    config_set(cfg, "zoom-step", "1");
     test_press(win, CMD_ZOOM_IN, 2);              /* 4x: the media is 32 px on screen */
-    config_set("zoom-step", "0.5");
+    config_set(cfg, "zoom-step", "0.5");
     ui_invalidate(window_render(win));
 
     before = test_display_rect(win);
@@ -554,14 +561,15 @@ static void t6_17_pan_step_follows_zoom(Window* win)
 
 static void t6_18_solid_media_background(Window* win)
 {
-    config_set("media-background-mode", "solid");
-    test_config_set_colour("media-background", 250, 100, 20);
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "media-background-mode", "solid");
+    test_config_set_colour(cfg, "media-background", 250, 100, 20);
 
     Frame* f = test_scene(win, "clear8.png", 640, 480);
     expect_region_is(f, 316, 236, 323, 243, 250, 100, 20, 255,
                      "a fully transparent media shows the solid media background");
     expect_region_is(f, 315, 236, 315, 243,
-                     config()->display_bg[0], config()->display_bg[1], config()->display_bg[2], 255,
+                     cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
                      "the solid background stops at the media edge");
 
     test_close_scene(win, f);
@@ -571,8 +579,9 @@ static void t6_18_solid_media_background(Window* win)
 
 static void t6_19_pan_directions(Window* win)
 {
+    Config* cfg = app_config(test_app());
     Frame* f = test_scene(win, "seed8.png", 640, 480);
-    config_set("zoom-step", "0.5");      /* one press = 4 px of an 8 px media */
+    config_set(cfg, "zoom-step", "0.5");      /* one press = 4 px of an 8 px media */
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
 
@@ -623,8 +632,9 @@ static void t6_19_pan_directions(Window* win)
 
 static void t6_23_wheel_notches(Window* win)
 {
+    Config* cfg = app_config(test_app());
     Frame* f = test_scene(win, "media100x50.ppm", 640, 480);
-    config_set("zoom-step", "1");
+    config_set(cfg, "zoom-step", "1");
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
 
@@ -656,7 +666,8 @@ static void t6_23_wheel_notches(Window* win)
 
 static void t6_26_drag_past_the_window_edge(Window* win)
 {
-    config_set("pan-beyond-edges", "true");     /* unclamped: the pan is measurable */
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "pan-beyond-edges", "true");     /* unclamped: the pan is measurable */
     Frame* f = test_scene(win, "media100x50.ppm", 640, 480);
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
@@ -692,7 +703,8 @@ static void t6_26_drag_past_the_window_edge(Window* win)
 
 static void t6_27_capture_lost_ends_drag(Window* win)
 {
-    config_set("pan-beyond-edges", "true");
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "pan-beyond-edges", "true");
     Frame* f = test_scene(win, "media100x50.ppm", 640, 480);
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
@@ -726,7 +738,8 @@ static void t6_27_capture_lost_ends_drag(Window* win)
 
 static void t6_28_drag_is_clamped(Window* win)
 {
-    config_set("pan-beyond-edges", "false");
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "pan-beyond-edges", "false");
     Frame* f = test_scene(win, "media1200x600.ppm", 640, 480);
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);               /* 640x320 in a 640x480 area */
     ui_invalidate(window_render(win));
@@ -754,8 +767,9 @@ static void t6_28_drag_is_clamped(Window* win)
 
 static void t6_29_zoom_keeps_media_inside(Window* win)
 {
-    config_set("pan-beyond-edges", "false");
-    config_set("zoom-step", "1");
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "pan-beyond-edges", "false");
+    config_set(cfg, "zoom-step", "1");
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);          /* origin (50,75) */
     ui_invalidate(window_render(win));
@@ -774,8 +788,9 @@ static void t6_29_zoom_keeps_media_inside(Window* win)
 
 static void t6_30_pan_step_at_the_rails(Window* win)
 {
+    Config* cfg = app_config(test_app());
     Frame* f = test_scene(win, "seed8.png", 640, 480);
-    config_set("zoom-step", "10");
+    config_set(cfg, "zoom-step", "10");
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
     test_press(win, CMD_ZOOM_IN, 40);                 /* the displayed side saturates at 2^30 */
@@ -809,17 +824,18 @@ static void t6_30_pan_step_at_the_rails(Window* win)
 
 static void t6_31_zoom_percent_bounded(void)
 {
+    Config* cfg = app_config(test_app());
     /* A 1x1 media at the rail is a zoom of 1<<27, i.e. 13,421,772,800 percent -
        more than an int can hold, so the read-out saturates. */
     Transform view;
-    transform_init(&view);
+    transform_init(&view, cfg);
     transform_note_media(&view, 1, 1, DISPLAY_LIMIT);
     transform_note_area(&view, 640, 480);
     transform_set_mode(&view, ZOOM_HUNDRED);
     expect(transform_zoom_percent(&view) == 100, "100%% zoom reads %d%%",
            transform_zoom_percent(&view));
 
-    config_set("zoom-step", "10");
+    config_set(cfg, "zoom-step", "10");
     for (int i = 0; i < 40; ++i) transform_zoom_in(&view);
     long long n, d;
     transform_zoom_rational(&view, &n, &d);
@@ -838,15 +854,16 @@ static void t6_31_zoom_percent_bounded(void)
 
 static void t6_34_zoom_ratio(void)
 {
+    Config* cfg = app_config(test_app());
     Transform view;                                   /* an 8x8 media in a 640 x 480 area */
-    transform_init(&view);
+    transform_init(&view, cfg);
     transform_note_media(&view, 8, 8, DISPLAY_LIMIT);
     transform_note_area(&view, 640, 480);
 
     long long n, d;
     MediaRect r;
 
-    config_set("zoom-step", "100");      /* a factor never consults the step */
+    config_set(cfg, "zoom-step", "100");      /* a factor never consults the step */
     transform_set_mode(&view, ZOOM_HUNDRED);
 
     transform_zoom_ratio(&view, 1, 1);
@@ -889,7 +906,8 @@ static void t6_34_zoom_ratio(void)
 
 static void t6_40_auto_fit(Window* win)
 {
-    config_set("default-zoom-image", "auto-fit");
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "default-zoom-image", "auto-fit");
     long long n, d, fn, fd;
 
     /* A media smaller than the media area: whole, at its own pixels. */
@@ -922,7 +940,7 @@ static void t6_40_auto_fit(Window* win)
     test_close_scene(win, f);
 
     /* A media larger than the area behaves exactly like Fit. */
-    config_set("default-zoom-image", "auto-fit");   /* test_close_scene restored the harness pin */
+    config_set(cfg, "default-zoom-image", "auto-fit");   /* test_close_scene restored the harness pin */
     f = test_scene(win, "media1200x600.ppm", 400, 400);
     ui_invalidate(window_render(win));
     expect(transform_mode(media_view(render_media(window_render(win)))) == ZOOM_AUTO_FIT, "auto-fit was not the mode after the reset, got %d",
@@ -938,7 +956,7 @@ static void t6_40_auto_fit(Window* win)
     expect(!r.clipped, "auto-fit always shows the whole media");
 
     /* A zoom step leaves auto-fit for a custom ratio. */
-    config_set("zoom-step", "1");
+    config_set(cfg, "zoom-step", "1");
     long long bn, bd;
     transform_zoom_rational(media_view(render_media(window_render(win))), &bn, &bd);
     test_press(win, CMD_ZOOM_IN, 1);
@@ -953,11 +971,12 @@ static void t6_40_auto_fit(Window* win)
 
 static void t6_44_default_zoom_per_class(Window* win)
 {
+    Config* cfg = app_config(test_app());
     /* Three classes, three rules: the key belonging to the class the loader
        identified is the one a fresh view starts from. */
-    config_set("default-zoom-image",     "fit");
-    config_set("default-zoom-animation", "fill");
-    config_set("default-zoom-video",     "100");
+    config_set(cfg, "default-zoom-image",     "fit");
+    config_set(cfg, "default-zoom-animation", "fill");
+    config_set(cfg, "default-zoom-video",     "100");
 
     static const struct { const char* fixture; ZoomMode want; const char* what; } cases[] = {
         { "media100x50.ppm", ZOOM_FIT,     "a still image" },
@@ -976,26 +995,26 @@ static void t6_44_default_zoom_per_class(Window* win)
                "%s is %s and starts in mode %d, expected %d",
                cases[i].fixture, cases[i].what,
                (int)transform_mode(media_view(item)), (int)cases[i].want);
-        expect(config_default_zoom(media_kind(item), media_is_animated(item))
+        expect(config_default_zoom(cfg, media_kind(item), media_is_animated(item))
                == cases[i].want,
                "%s (%s: kind %d, animated %d) maps to zoom mode %d",
                cases[i].fixture, cases[i].what, (int)media_kind(item),
                media_is_animated(item) ? 1 : 0,
-               (int)config_default_zoom(media_kind(item), media_is_animated(item)));
+               (int)config_default_zoom(cfg, media_kind(item), media_is_animated(item)));
         test_frame_free(f);
     }
 
     /* The documented defaults: auto-fit for a still image and an animation,
        Fit for a video. */
-    config_reset();
-    expect(config_default_zoom(KIND_IMAGE, 1) == ZOOM_AUTO_FIT,
-           "a still image defaults to %d", (int)config_default_zoom(KIND_IMAGE, 1));
-    expect(config_default_zoom(KIND_IMAGE, 4) == ZOOM_AUTO_FIT,
-           "an animation defaults to %d", (int)config_default_zoom(KIND_IMAGE, 4));
-    expect(config_default_zoom(KIND_VIDEO, 0) == ZOOM_FIT,
-           "a video defaults to %d", (int)config_default_zoom(KIND_VIDEO, 0));
-    expect(config_default_zoom(KIND_TEXT, 1) == ZOOM_AUTO_FIT,
-           "a text item defaults to %d", (int)config_default_zoom(KIND_TEXT, 1));
+    config_reset(cfg);
+    expect(config_default_zoom(cfg, KIND_IMAGE, 1) == ZOOM_AUTO_FIT,
+           "a still image defaults to %d", (int)config_default_zoom(cfg, KIND_IMAGE, 1));
+    expect(config_default_zoom(cfg, KIND_IMAGE, 4) == ZOOM_AUTO_FIT,
+           "an animation defaults to %d", (int)config_default_zoom(cfg, KIND_IMAGE, 4));
+    expect(config_default_zoom(cfg, KIND_VIDEO, 0) == ZOOM_FIT,
+           "a video defaults to %d", (int)config_default_zoom(cfg, KIND_VIDEO, 0));
+    expect(config_default_zoom(cfg, KIND_TEXT, 1) == ZOOM_AUTO_FIT,
+           "a text item defaults to %d", (int)config_default_zoom(cfg, KIND_TEXT, 1));
 }
 
 /* ------------------- T6.45 a media drag carries the four-way pan pointer */

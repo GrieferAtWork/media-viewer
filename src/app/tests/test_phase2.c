@@ -73,13 +73,14 @@ static void t2_1_client_size(Window* win)
    configured display background, pixel for pixel. */
 static void t2_2_background_colour(Window* win)
 {
+    Config* cfg = app_config(test_app());
 
     const int dr = 0x12, dg = 0x34, db = 0x56;
     const int br = 0xF0, bg = 0xAB, bb = 0x11;
 
-    expect(test_config_set_colour("display-background", dr, dg, db),
+    expect(test_config_set_colour(cfg, "display-background", dr, dg, db),
            "the display background could not be set");
-    expect(test_config_set_colour("bar-background", br, bg, bb),
+    expect(test_config_set_colour(cfg, "bar-background", br, bg, bb),
            "the control bar colour could not be set");
 
     Frame* f = test_open_scene(win, 512, 384);
@@ -112,6 +113,7 @@ static void t2_2_background_colour(Window* win)
    reaches the window when render_commit() blits it. */
 static void t2_3_no_flicker(Window* win)
 {
+    Config* cfg = app_config(test_app());
 
     Frame* before = test_open_scene(win, 600, 400);
     if (!before) { test_close_scene(win, NULL); return; }
@@ -144,7 +146,7 @@ static void t2_3_no_flicker(Window* win)
            test_render_commit_count(window_render(win)) - commits_before);
 
     /* The composed scene reaches the window only when it is committed. */
-    test_config_set_colour("display-background", 0xFF, 0x00, 0x00);
+    test_config_set_colour(cfg, "display-background", 0xFF, 0x00, 0x00);
     render_stage(window_render(win));
     expect(test_render_pending(window_render(win)), "render_stage() did not leave a scene to publish");
 
@@ -170,6 +172,7 @@ static void t2_3_no_flicker(Window* win)
    says fullscreen may keep the bar. */
 static void t2_4_fullscreen_hides_bar(Window* win)
 {
+    Config* cfg = app_config(test_app());
 
     Frame* normal = test_open_scene(win, 700, 500);
     if (!normal) { test_close_scene(win, NULL); return; }
@@ -180,7 +183,7 @@ static void t2_4_fullscreen_hides_bar(Window* win)
     expect(band_top > 0 && ui_bar_is_visible(window_bar(win)), "the bar is not visible before fullscreen");
 
     expect_region_is(normal, 0, ch - 1, cw - 1, ch - 1,
-                     config()->bar_bg[0], config()->bar_bg[1], config()->bar_bg[2], 255,
+                     cfg->bar_bg[0], cfg->bar_bg[1], cfg->bar_bg[2], 255,
                      "the bottom row of the window is not the control-bar band");
 
     HWND btn = ui_bar_control(window_bar(win), SLOT_FULLSCREEN);
@@ -205,12 +208,12 @@ static void t2_4_fullscreen_hides_bar(Window* win)
     Frame* fs = test_frame_capture(win, window_render(win));
     if (fs) {
         expect_region_is(fs, 0, ch - 1, cw - 1, ch - 1,
-                         config()->display_bg[0], config()->display_bg[1],
-                         config()->display_bg[2], 255,
+                         cfg->display_bg[0], cfg->display_bg[1],
+                         cfg->display_bg[2], 255,
                          "the rows the control bar used to occupy are not display background");
         expect_region_is(fs, 0, 0, cw - 1, ch - 1,
-                         config()->display_bg[0], config()->display_bg[1],
-                         config()->display_bg[2], 255,
+                         cfg->display_bg[0], cfg->display_bg[1],
+                         cfg->display_bg[2], 255,
                          "fullscreen left something other than the background on screen");
         test_frame_free(fs);
     }
@@ -224,14 +227,14 @@ static void t2_4_fullscreen_hides_bar(Window* win)
         int back_band = ui_bar_band_top(window_bar(win), back->h);
         expect(back_band > 0, "the bar band is missing after leaving fullscreen");
         expect_region_is(back, 0, back_band, back->w - 1, back->h - 1,
-                         config()->bar_bg[0], config()->bar_bg[1],
-                         config()->bar_bg[2], 255,
+                         cfg->bar_bg[0], cfg->bar_bg[1],
+                         cfg->bar_bg[2], 255,
                          "the restored bar band is not the configured bar colour");
         test_frame_free(back);
     }
 
     /* Config override: fullscreen keeps the bar when asked to. */
-    test_config_set_bool("fullscreen-hides-bar", false);
+    test_config_set_bool(cfg, "fullscreen-hides-bar", false);
     ui_invalidate(window_render(win));
     window_set_fullscreen(win, true);
     test_input_pump(win);
@@ -250,6 +253,7 @@ static void t2_4_fullscreen_hides_bar(Window* win)
    window's actual DPI, and the real child-window geometry matches it. */
 static void t2_5_dpi_scaling(Window* win)
 {
+    Config* cfg = app_config(test_app());
 
     UINT dpi = window_dpi(win);
     expect(dpi >= 96, "the window reports a DPI of %u", (unsigned)dpi);
@@ -269,19 +273,19 @@ static void t2_5_dpi_scaling(Window* win)
     ui_invalidate(window_render(win));
     test_input_pump(win);
 
-    int want_bar = dpi_scale(config()->bar_height, dpi);
+    int want_bar = dpi_scale(cfg->bar_height, dpi);
     expect(ui_bar_height(window_bar(win)) == want_bar,
            "the bar is %d device px, config bar-height %d scaled by DPI %u is %d",
-           ui_bar_height(window_bar(win)), config()->bar_height, (unsigned)dpi, want_bar);
+           ui_bar_height(window_bar(win)), cfg->bar_height, (unsigned)dpi, want_bar);
 
     /* Doubling the logical value doubles the device geometry exactly. */
-    int doubled = config()->bar_height * 2;
-    config_set_int("bar-height", doubled);
+    int doubled = cfg->bar_height * 2;
+    config_set_int(cfg, "bar-height", doubled);
     ui_invalidate(window_render(win));
     expect(ui_bar_height(window_bar(win)) == dpi_scale(doubled, dpi),
            "bar-height %d gives %d device px at DPI %u",
            doubled, ui_bar_height(window_bar(win)), (unsigned)dpi);
-    config_reset();
+    config_reset(cfg);
 
     /* The leftmost control of the band carries the geometry: it sits at the
        padding, at the configured size, centred in the band. */
@@ -304,18 +308,18 @@ static void t2_5_dpi_scaling(Window* win)
         int client_h = cl.bottom - cl.top;
         int band_top = ui_bar_band_top(window_bar(win), client_h);
         int band_h   = ui_bar_band_height(window_bar(win), client_h);
-        int bw = dpi_scale(config()->button_w, dpi);
-        int bh = dpi_scale(config()->button_h, dpi);
-        int pad = dpi_scale(config()->bar_pad, dpi);
+        int bw = dpi_scale(cfg->button_w, dpi);
+        int bh = dpi_scale(cfg->button_h, dpi);
+        int pad = dpi_scale(cfg->bar_pad, dpi);
         int y_off = (band_h - bh) / 2;
 
         int bx = br.left - o.x, by = br.top - o.y;
         int w = br.right - br.left, h = br.bottom - br.top;
 
         expect(h == bh, "the fullscreen button is %d px tall; config button-height %d "
-                        "at DPI %u is %d", h, config()->button_h, (unsigned)dpi, bh);
+                        "at DPI %u is %d", h, cfg->button_h, (unsigned)dpi, bh);
         expect(w == bw, "the fullscreen button is %d px wide; config button-width %d "
-                        "at DPI %u is %d", w, config()->button_w, (unsigned)dpi, bw);
+                        "at DPI %u is %d", w, cfg->button_w, (unsigned)dpi, bw);
         expect(bx == pad, "the button starts at x=%d, expected the DPI-scaled padding %d",
                bx, pad);
         expect(by == band_top + y_off, "the button is at row %d, expected row %d "
@@ -350,6 +354,7 @@ static void t2_5_dpi_scaling(Window* win)
    the control bar at the bottom of the new geometry. */
 static void t2_6_resize_reactivity(Window* win)
 {
+    const Config* cfg = app_config(test_app());
     render_set_status_text(window_render(win), NULL);
 
     window_set_size(win, 640, 480);
@@ -378,12 +383,12 @@ static void t2_6_resize_reactivity(Window* win)
         expect(band_top == f->h - ui_bar_height(window_bar(win)),
                "the bar band starts at row %d in a %d-row window", band_top, f->h);
         expect_region_is(f, 0, 0, f->w - 1, band_top - 1,
-                         config()->display_bg[0], config()->display_bg[1],
-                         config()->display_bg[2], 255,
+                         cfg->display_bg[0], cfg->display_bg[1],
+                         cfg->display_bg[2], 255,
                          "the resized capture does not show the display background");
         expect_region_is(f, 0, band_top, f->w - 1, f->h - 1,
-                         config()->bar_bg[0], config()->bar_bg[1],
-                         config()->bar_bg[2], 255,
+                         cfg->bar_bg[0], cfg->bar_bg[1],
+                         cfg->bar_bg[2], 255,
                          "the resized capture does not show the control bar in its new position");
         test_frame_free(f);
     }
@@ -404,6 +409,7 @@ static void t2_6_resize_reactivity(Window* win)
    must clamp instead of spilling outside the client area. */
 static void t2_7_degenerate_sizes(Window* win)
 {
+    const Config* cfg = app_config(test_app());
     render_set_status_text(window_render(win), NULL);
 
     /* ---- the minimum geometry the OS accepts ---------------------------- */
@@ -434,13 +440,13 @@ static void t2_7_degenerate_sizes(Window* win)
                tiny->w, tiny->h, cw, ch);
         if (band == ch) {
             expect_region_is(tiny, 0, 0, tiny->w - 1, tiny->h - 1,
-                             config()->bar_bg[0], config()->bar_bg[1],
-                             config()->bar_bg[2], 255,
+                             cfg->bar_bg[0], cfg->bar_bg[1],
+                             cfg->bar_bg[2], 255,
                              "a window shorter than the bar is not filled with the bar colour");
         } else {
             expect_region_is(tiny, 0, 0, tiny->w - 1, band - 1,
-                             config()->display_bg[0], config()->display_bg[1],
-                             config()->display_bg[2], 255,
+                             cfg->display_bg[0], cfg->display_bg[1],
+                             cfg->display_bg[2], 255,
                              "the media area of the tiny window is not the display background");
         }
         test_frame_free(tiny);
@@ -467,12 +473,12 @@ static void t2_7_degenerate_sizes(Window* win)
         int big_band = ui_bar_band_top(window_bar(win), big->h);
         expect(big_band > 0, "the oversized window has no control-bar band");
         expect_region_is(big, 0, 0, big->w - 1, big_band - 1,
-                         config()->display_bg[0], config()->display_bg[1],
-                         config()->display_bg[2], 255,
+                         cfg->display_bg[0], cfg->display_bg[1],
+                         cfg->display_bg[2], 255,
                          "the oversized media area is not the display background");
         expect_region_is(big, 0, big_band, big->w - 1, big->h - 1,
-                         config()->bar_bg[0], config()->bar_bg[1],
-                         config()->bar_bg[2], 255,
+                         cfg->bar_bg[0], cfg->bar_bg[1],
+                         cfg->bar_bg[2], 255,
                          "the oversized window has no control bar at its bottom");
         test_frame_free(big);
     }
@@ -496,11 +502,12 @@ static void t2_7_degenerate_sizes(Window* win)
    "video+animation" mode keys on. */
 static void t2_8_bar_visibility_modes(Window* win)
 {
+    Config* cfg = app_config(test_app());
 
     Frame* f = test_open_scene(win, 400, 300);
     if (!f) { test_close_scene(win, NULL); return; }
 
-    expect(config_set("control-bar-visibility", "never"),
+    expect(config_set(cfg, "control-bar-visibility", "never"),
            "the visibility mode could not be set to never");
     ui_invalidate(window_render(win));
     expect(ui_bar_height(window_bar(win)) == 0, "'never' leaves a bar height of %d", ui_bar_height(window_bar(win)));
@@ -508,8 +515,8 @@ static void t2_8_bar_visibility_modes(Window* win)
     Frame* none = test_frame_capture(win, window_render(win));
     if (none) {
         expect_region_is(none, 0, 0, none->w - 1, none->h - 1,
-                         config()->display_bg[0], config()->display_bg[1],
-                         config()->display_bg[2], 255,
+                         cfg->display_bg[0], cfg->display_bg[1],
+                         cfg->display_bg[2], 255,
                          "'never' still paints a control-bar band");
         test_frame_free(none);
     }
@@ -518,9 +525,9 @@ static void t2_8_bar_visibility_modes(Window* win)
 
     test_frame_free(f);
 
-    config_set("control-bar-visibility", "always");
+    config_set(cfg, "control-bar-visibility", "always");
     ui_invalidate(window_render(win));
-    expect(ui_bar_height(window_bar(win)) == dpi_scale(config()->bar_height, window_dpi(win)),
+    expect(ui_bar_height(window_bar(win)) == dpi_scale(cfg->bar_height, window_dpi(win)),
            "'always' hides the bar even though nothing else asks for it");
 
     Frame* yes = test_frame_capture(win, window_render(win));
@@ -528,8 +535,8 @@ static void t2_8_bar_visibility_modes(Window* win)
         int band = ui_bar_band_top(window_bar(win), yes->h);
         expect(band > 0, "'always' paints no control-bar band");
         expect_region_is(yes, 0, band, yes->w - 1, yes->h - 1,
-                         config()->bar_bg[0], config()->bar_bg[1],
-                         config()->bar_bg[2], 255,
+                         cfg->bar_bg[0], cfg->bar_bg[1],
+                         cfg->bar_bg[2], 255,
                          "'always' does not paint the control bar");
         expect(test_control_shown(btn), "'always' leaves its control hidden");
         test_frame_free(yes);
@@ -537,7 +544,7 @@ static void t2_8_bar_visibility_modes(Window* win)
 
     /* "video+animation": the media on screen decides. A still hides the bar, an
        animation shows it; with nothing loaded the bar is the window shell. */
-    config_set("control-bar-visibility", "video+animation");
+    config_set(cfg, "control-bar-visibility", "video+animation");
 
     Frame* still = test_scene(win, "seed8.png", 400, 300);
     expect(media_item_present(render_media(window_render(win))), "the still image is not on screen");
@@ -565,12 +572,13 @@ static void t2_8_bar_visibility_modes(Window* win)
    nowhere when there is no status text. */
 static void t2_9_status_text_in_media_area(Window* win)
 {
+    Config* cfg = app_config(test_app());
     const int dr = 0x10, dg = 0x20, db = 0x30;
-    expect(test_config_set_colour("display-background", dr, dg, db),
+    expect(test_config_set_colour(cfg, "display-background", dr, dg, db),
            "the display background could not be set");
-    expect(test_config_set_colour("bar-background", 0xF0, 0xAB, 0x11),
+    expect(test_config_set_colour(cfg, "bar-background", 0xF0, 0xAB, 0x11),
            "the control bar colour could not be set");
-    expect(test_config_set_colour("text-color", 0xFF, 0xFF, 0xFF),
+    expect(test_config_set_colour(cfg, "text-color", 0xFF, 0xFF, 0xFF),
            "the text colour could not be set");
 
     window_set_size(win, 600, 400);
@@ -594,12 +602,12 @@ static void t2_9_status_text_in_media_area(Window* win)
                "the status text is not centred: it spans columns %d..%d of %d",
                left, right, f->w);
     expect_region_is(f, 0, band_top, f->w - 1, f->h - 1,
-                     config()->bar_bg[0], config()->bar_bg[1], config()->bar_bg[2], 255,
+                     cfg->bar_bg[0], cfg->bar_bg[1], cfg->bar_bg[2], 255,
                      "the status text spilled into the control-bar band");
     test_frame_free(f);
 
     /* With no bar at all the media area is the whole client area. */
-    config_set("control-bar-visibility", "never");
+    config_set(cfg, "control-bar-visibility", "never");
     ui_invalidate(window_render(win));
     test_input_pump(win);
     f = test_frame_capture(win, window_render(win));
@@ -615,8 +623,8 @@ static void t2_9_status_text_in_media_area(Window* win)
     }
 
     /* Fullscreen: the bar is gone, so the text fills the whole client area. */
-    config_reset();
-    test_config_set_colour("display-background", dr, dg, db);
+    config_reset(cfg);
+    test_config_set_colour(cfg, "display-background", dr, dg, db);
     window_set_fullscreen(win, true);
     test_input_pump(win);
     f = test_frame_capture(win, window_render(win));
@@ -653,7 +661,8 @@ static void t2_9_status_text_in_media_area(Window* win)
    must restore what was there before, not latch the bar off permanently. */
 static void t2_10_fullscreen_restores_master(Window* win)
 {
-    config_set("control-bar-visibility", "video+animation");
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "control-bar-visibility", "video+animation");
 
     /* A still image: the media rule hides the bar, the master switch is on. */
     Frame* still = test_scene(win, "seed8.png", 600, 400);
@@ -690,7 +699,7 @@ static void t2_10_fullscreen_restores_master(Window* win)
    and a click on them fails. */
 static void t2_11_closed_window_controls(void)
 {
-    Window* win = window_create(NULL);
+    Window* win = window_create(test_app(), NULL);
     if (!win) {
         expect(false, "the test window could not be created");
         return;
@@ -717,7 +726,7 @@ static void t2_11_closed_window_controls(void)
 
     /* The closed object is finished: a fresh one takes its place. */
     window_destroy(win);
-    expect(win = window_create(NULL), "the window could not be recreated: %s", util_last_error());
+    expect(win = window_create(test_app(), NULL), "the window could not be recreated: %s", util_last_error());
     test_input_pump(win);
 
     HWND btn = ui_bar_control(window_bar(win), SLOT_FULLSCREEN);
@@ -737,6 +746,7 @@ static void t2_11_closed_window_controls(void)
    composite buffers and the capture in step with the client area. */
 static void t2_16_dpi_change_refits(Window* win)
 {
+    const Config* cfg = app_config(test_app());
     window_set_size(win, 600, 400);
     ui_invalidate(window_render(win));
     test_input_pump(win);
@@ -774,7 +784,7 @@ static void t2_16_dpi_change_refits(Window* win)
         int band_top = ui_bar_band_top(window_bar(win), f->h);
         expect(band_top > 0, "the control bar disappeared after the DPI change");
         expect_region_is(f, 0, band_top, f->w - 1, f->h - 1,
-                         config()->bar_bg[0], config()->bar_bg[1], config()->bar_bg[2], 255,
+                         cfg->bar_bg[0], cfg->bar_bg[1], cfg->bar_bg[2], 255,
                          "the band does not fill the bottom of the window after the DPI change");
         test_frame_free(f);
     }
@@ -791,7 +801,7 @@ static void t2_17_title_names_the_item(void)
 {
     /* The window is built here: the assertion needs a title given at creation,
        which the harness's plain test window never has. */
-    Window* win = window_create("holiday.jpg");
+    Window* win = window_create(test_app(), "holiday.jpg");
     if (!win) {
         expect(false, "the test window could not be created: %s", util_last_error());
         return;

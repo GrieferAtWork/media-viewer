@@ -644,6 +644,7 @@ static void t15_49_the_page_is_a_window_with_a_scroll_bar(void)
    minus the scroll position. */
 static void t15_60_scrolling_shifts_every_control_with_the_page(void)
 {
+    const Config* cfg = app_config(test_app());
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 
@@ -681,7 +682,6 @@ static void t15_60_scrolling_shifts_every_control_with_the_page(void)
        the panel still carries ink at its own rectangle. */
     Frame* f = test_window_capture(s->_hwnd);
     if (f) {
-        const Config* c = config();
         for (int r = 0; r < s->_row_count; ++r) {
             const SettingsRow* row = &s->_rows[r];
             if (row->type != ROW_CONTROL) continue;
@@ -696,9 +696,9 @@ static void t15_60_scrolling_shifts_every_control_with_the_page(void)
                 for (int x = lx; x < lx + lw; ++x) {
                     int cr, cg, cb, ca;
                     if (!test_frame_px(f, x, y, &cr, &cg, &cb, &ca)) continue;
-                    if (abs(cr - c->display_bg[0]) > 16 ||
-                        abs(cg - c->display_bg[1]) > 16 ||
-                        abs(cb - c->display_bg[2]) > 16) ++ink;
+                    if (abs(cr - cfg->display_bg[0]) > 16 ||
+                        abs(cg - cfg->display_bg[1]) > 16 ||
+                        abs(cb - cfg->display_bg[2]) > 16) ++ink;
                 }
             }
             expect(ink > 0, "the label of row %d has no ink after scrolling to %d",

@@ -128,6 +128,8 @@ Video* video_create(Window* owner_window, LoaderThread* loader, const char* path
     app_assert(path != NULL);
     app_assert(path[0] != '\0');
 
+    Config* cfg = window_config(owner_window);
+
     LibFFmpeg* ff = ffmpeg_require();
     if (!ff) return NULL;
 
@@ -142,9 +144,9 @@ Video* video_create(Window* owner_window, LoaderThread* loader, const char* path
     v->_ffmpeg       = ff;
     v->_path         = heap_strdup(path);
 
-    config_lock();
-    v->_ahead_ms     = config()->video_decode_ahead_ms;
-    config_unlock();
+    config_lock(cfg);
+    v->_ahead_ms     = cfg->video_decode_ahead_ms;
+    config_unlock(cfg);
 
     v->_volume       = 100;
     v->_seek_ms      = -1;
@@ -160,9 +162,9 @@ Video* video_create(Window* owner_window, LoaderThread* loader, const char* path
         return NULL;
     }
 
-    config_lock();
-    bool autoplay = config()->autoplay;
-    config_unlock();
+    config_lock(cfg);
+    bool autoplay = cfg->autoplay;
+    config_unlock(cfg);
     if (autoplay) video_set_playing(v, true);
     return v;
 }
@@ -336,7 +338,7 @@ bool video_harvest(Video* video)   // [lock]
                    v->_play_ms >= v->_duration_ms;
     bool restart = false;
     if (v->_playing && drained) {
-        if (config()->loop_videos) {
+        if (window_config(v->_owner_window)->loop_videos) {
             v->_play_ms = 0;
             pcm_clear(v);
             if (v->_audio_up) {

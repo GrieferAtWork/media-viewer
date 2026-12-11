@@ -211,7 +211,7 @@ static bool create_buffer(Render* r, int w, int h)
    rebuilt whenever the configured face, size or the DPI changes. */
 static HFONT ensure_font(Render* r)
 {
-    const Config* c = config();
+    const Config* c = window_config(r->_owner_window);
     int size = dpi_scale(c->font_size, window_dpi(r->_owner_window));
     const char* name = c->font_name ? c->font_name : "Consolas";
 
@@ -312,7 +312,7 @@ void render_stage(Render* r)
        arrive at the frame boundary in window_loop. */
     render_apply_stages(r);
 
-    const Config* c = config();
+    const Config* c = window_config(r->_owner_window);
     int w = r->_viewport_width, h = r->_viewport_height;
 
     /* The text is converted before anything is drawn, so a status string that

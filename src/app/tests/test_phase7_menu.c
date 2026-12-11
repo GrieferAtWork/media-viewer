@@ -69,6 +69,7 @@ static const char* menu_label(Window* win, Command cmd)
    Every command has a name and a label, so a layout can list any of them. */
 static void t7_11_menu_items(Window* win)
 {
+    Config* cfg = app_config(test_app());
     UIMenu* m = window_menu(win);
 
     static const char* top_labels[] = {
@@ -168,10 +169,10 @@ static void t7_11_menu_items(Window* win)
     }
 
     /* Dropping all triggers of an action leaves its entry on the menu. */
-    expect(test_config_binding_count(CMD_SETTINGS) > 0, "bind-settings has no default triggers");
-    config_set("bind-settings", "none");
+    expect(test_config_binding_count(cfg, CMD_SETTINGS) > 0, "bind-settings has no default triggers");
+    config_set(cfg, "bind-settings", "none");
     expect(menu_present(win, CMD_SETTINGS), "an unbound action left the menu");
-    config_set("bind-settings", "ctrl+p");
+    config_set(cfg, "bind-settings", "ctrl+p");
 
     test_close_scene(win, NULL);
 }
@@ -244,6 +245,7 @@ static void t7_27_menu_volume_actions(Window* win)
    nothing. */
 static void t7_45_unusable_menu_entries_are_greyed(Window* win)
 {
+    Config* cfg = app_config(test_app());
     p7_bar_always();
 
     char* a = fixture_path("seed8.png");
@@ -253,7 +255,7 @@ static void t7_45_unusable_menu_entries_are_greyed(Window* win)
 
     Frame* f = test_scene(win, "seed8.png", 600, 400);
     vo_seed(window_view_order(win), order, 3, a);
-    config_set("loop-vieworder", "false");
+    config_set(cfg, "loop-vieworder", "false");
     ui_invalidate(window_render(win));
 
     expect(menu_present(win, CMD_PREV) && menu_present(win, CMD_NEXT),
@@ -300,7 +302,7 @@ static void t7_45_unusable_menu_entries_are_greyed(Window* win)
            "navigation to the second item never finished");
 
     /* Turning looping on makes Prev usable again without a reload. */
-    config_set("loop-vieworder", "true");
+    config_set(cfg, "loop-vieworder", "true");
     ui_invalidate(window_render(win));
     expect(test_ui_menu_item_enabled(window_menu(win), prev_at), "loop-vieworder=true did not enable Prev");
     expect(test_ui_menu_invoke(window_menu(win), prev_at), "the enabled Prev entry could not be invoked");
@@ -652,6 +654,7 @@ static void t7_65_menu_instances_are_independent(Window* win)
    effect: exactly one of the four is marked, and a custom level marks none. */
 static void t7_92_zoom_rule_entries_set_and_mark_the_rule(Window* win)
 {
+    Config* cfg = app_config(test_app());
     p7_bar_always();
     Frame* f = test_scene(win, "media100x50.ppm", 600, 400);
 
@@ -686,7 +689,7 @@ static void t7_92_zoom_rule_entries_set_and_mark_the_rule(Window* win)
     }
 
     /* A level of its own marks none of them. */
-    config_set("zoom-step", "0.5");
+    config_set(cfg, "zoom-step", "0.5");
     expect(menu_invoke(win, CMD_ZOOM_HUNDRED), "the 100% entry could not be invoked");
     expect(menu_invoke(win, CMD_ZOOM_IN), "the zoom-in entry could not be invoked");
     ZoomMode custom = transform_mode(media_view(render_media(window_render(win))));
@@ -697,7 +700,7 @@ static void t7_92_zoom_rule_entries_set_and_mark_the_rule(Window* win)
             expect(!test_ui_menu_item_active_at(window_menu(win), parent, at),
                    "the entry \"%s\" is marked under a custom level", menu_label(win, rules[j]));
     }
-    config_set("zoom-step", "0.1");
+    config_set(cfg, "zoom-step", "0.1");
 
     test_close_scene(win, f);
 }
@@ -710,6 +713,7 @@ static void t7_92_zoom_rule_entries_set_and_mark_the_rule(Window* win)
    rejected with a warning while the old one stays. */
 static void t7_94_menu_layout_config(Window* win)
 {
+    Config* cfg = app_config(test_app());
     p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 600, 400);
     ui_invalidate(window_render(win));
@@ -717,7 +721,7 @@ static void t7_94_menu_layout_config(Window* win)
     UIMenu* m = window_menu(win);
 
     /* Only the entries the layout names. */
-    expect(config_set("menu-items", "next, prev, -"), "a short layout was rejected");
+    expect(config_set(cfg, "menu-items", "next, prev, -"), "a short layout was rejected");
     int items = test_ui_menu_item_count(m);
     expect(items == 3, "the layout gives %d entries, expected 3", items);
     expect(strcmp(test_ui_menu_item_text(m, 0), "Next") == 0, "the first entry reads \"%s\"",
@@ -733,7 +737,7 @@ static void t7_94_menu_layout_config(Window* win)
 
     /* A sub-menu nested inside another one: the header's own command comes
        first inside it, so it is the entry a click can run. */
-    expect(config_set("menu-items", "prev:{next, settings:{close}}"), "a nested layout was rejected");
+    expect(config_set(cfg, "menu-items", "prev:{next, settings:{close}}"), "a nested layout was rejected");
     int prev_at = -1;
     expect(test_ui_menu_header_of(m, CMD_PREV, &prev_at), "the layout has no Previous header");
     expect(test_ui_menu_item_has_submenu(m, prev_at), "the header has no sub-menu");
@@ -754,7 +758,7 @@ static void t7_94_menu_layout_config(Window* win)
            (int)test_ui_menu_item_command_at(m, prev_at, 2));
 
     /* A label-only entry with a glyph runs nothing when clicked. */
-    expect(config_set("menu-items", "36.\"Pan\":{pan_left}, reload"), "a label entry was rejected");
+    expect(config_set(cfg, "menu-items", "36.\"Pan\":{pan_left}, reload"), "a label entry was rejected");
     int pan_at = -1;
     for (int i = 0; i < test_ui_menu_item_count(m); ++i)
         if (test_ui_menu_item_command(m, i) == CMD_NONE && !test_ui_menu_item_spacer(m, i)) pan_at = i;
@@ -768,32 +772,32 @@ static void t7_94_menu_layout_config(Window* win)
     expect(test_input_command_exec_count(win, CMD_PAN_LEFT) == pan_runs, "the header entry panned the media");
 
     /* `?` hides an entry the state cannot carry; without it the entry stays greyed. */
-    config_set("menu-items", "exit_fullscreen?, enter_fullscreen");
+    config_set(cfg, "menu-items", "exit_fullscreen?, enter_fullscreen");
     expect(!menu_present(win, CMD_EXIT_FULLSCREEN), "an optional entry showed outside fullscreen");
     expect(menu_present(win, CMD_ENTER_FULLSCREEN), "the unmarked entry is missing");
 
     /* An unparseable layout is refused and the previous one is kept. */
     int kept = test_ui_menu_item_count(m);
-    int warnings_before = test_config_warning_count();
-    expect(!config_set("menu-items", "prev, banana"), "an unknown command was accepted");
-    expect(test_config_warning_count() > warnings_before, "the bad layout produced no warning");
+    int warnings_before = test_config_warning_count(cfg);
+    expect(!config_set(cfg, "menu-items", "prev, banana"), "an unknown command was accepted");
+    expect(test_config_warning_count(cfg) > warnings_before, "the bad layout produced no warning");
     expect(test_ui_menu_item_count(m) == kept, "the rejected layout changed the menu to %d entries",
            test_ui_menu_item_count(m));
 
-    expect(!config_set("menu-items", "prev:{next"), "an unclosed sub-menu was accepted");
-    expect(!config_set("menu-items", "prev:next"), "a sub-menu without braces was accepted");
-    expect(!config_set("menu-items", "prev,{next}"), "a sub-menu without ':' was accepted");
-    expect(!config_set("menu-items", "999.\"Ghost\""), "an unknown glyph id was accepted");
-    expect(!config_set("menu-items", ""), "an empty layout was accepted");
-    expect(!config_set("menu-items", "\"\""), "an empty label was accepted");
-    expect(!config_set("menu-items", "-:{next}"), "a separator was given a sub-menu");
+    expect(!config_set(cfg, "menu-items", "prev:{next"), "an unclosed sub-menu was accepted");
+    expect(!config_set(cfg, "menu-items", "prev:next"), "a sub-menu without braces was accepted");
+    expect(!config_set(cfg, "menu-items", "prev,{next}"), "a sub-menu without ':' was accepted");
+    expect(!config_set(cfg, "menu-items", "999.\"Ghost\""), "an unknown glyph id was accepted");
+    expect(!config_set(cfg, "menu-items", ""), "an empty layout was accepted");
+    expect(!config_set(cfg, "menu-items", "\"\""), "an empty label was accepted");
+    expect(!config_set(cfg, "menu-items", "-:{next}"), "a separator was given a sub-menu");
     expect(test_ui_menu_item_count(m) == kept, "the rejected layouts changed the menu to %d entries",
            test_ui_menu_item_count(m));
-    expect(!config_set("menu-items", "prev,, next"), "an empty item was accepted");
-    expect(!config_set("menu-items", "next extra"), "two items without a separator were accepted");
+    expect(!config_set(cfg, "menu-items", "prev,, next"), "an empty item was accepted");
+    expect(!config_set(cfg, "menu-items", "next extra"), "two items without a separator were accepted");
 
     /* A label with no glyph is a plain label-only entry. */
-    expect(config_set("menu-items", "\"Divider\", next"), "a label-only entry was rejected");
+    expect(config_set(cfg, "menu-items", "\"Divider\", next"), "a label-only entry was rejected");
     expect(test_ui_menu_item_count(m) == 2, "the label layout gives %d entries",
            test_ui_menu_item_count(m));
     expect(test_ui_menu_item_command(m, 0) == CMD_NONE, "the label entry carries command %d",
@@ -802,7 +806,7 @@ static void t7_94_menu_layout_config(Window* win)
            test_ui_menu_item_text(m, 0));
 
     /* Restore the built-in layout. */
-    config_set("menu-items", test_config_default_text("menu-items"));
+    config_set(cfg, "menu-items", test_config_default_text("menu-items"));
     expect(test_ui_menu_item_count(m) == 17, "the default layout gives %d entries",
            test_ui_menu_item_count(m));
 
@@ -846,6 +850,7 @@ static int menu_width(Window* win, Command cmd)
 
 static void t7_95_menu_entries_show_their_bindings(Window* win)
 {
+    Config* cfg = app_config(test_app());
     p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 600, 400);
     ui_invalidate(window_render(win));
@@ -858,34 +863,34 @@ static void t7_95_menu_entries_show_their_bindings(Window* win)
     free(next_key);
 
     /* A mouse gesture is not a key: it is not shown. */
-    config_set("bind-next", "mouse_forward");
+    config_set(cfg, "bind-next", "mouse_forward");
     char* gesture = menu_shortcut(win, CMD_NEXT);
     expect(gesture == NULL, "the Next entry still shows the binding \"%s\"", gesture ? gesture : "(null)");
     free(gesture);
 
     /* Several key triggers are listed together. */
-    config_set("bind-next", "right, j");
+    config_set(cfg, "bind-next", "right, j");
     char* two = menu_shortcut(win, CMD_NEXT);
     expect(two && strcmp(two, "Right, J") == 0, "the Next entry shows \"%s\"",
            two ? two : "(null)");
     free(two);
 
     /* A modifier is spelled out, titlecased. */
-    config_set("bind-copy-filename", "ctrl+w");
+    config_set(cfg, "bind-copy-filename", "ctrl+w");
     char* copy_key = menu_shortcut(win, CMD_COPY_FILENAME);
     expect(copy_key && strcmp(copy_key, "Ctrl+W") == 0, "the Copy filename entry shows \"%s\"",
            copy_key ? copy_key : "(null)");
     free(copy_key);
 
     /* A chained trigger capitalises every part of it. */
-    config_set("bind-copy-filename", "ctrl+shift+f11");
+    config_set(cfg, "bind-copy-filename", "ctrl+shift+f11");
     char* chain = menu_shortcut(win, CMD_COPY_FILENAME);
     expect(chain && strcmp(chain, "Ctrl+Shift+F11") == 0, "the Copy filename entry shows \"%s\"",
            chain ? chain : "(null)");
     free(chain);
 
     /* An entry with no key trigger and a separator carry no column. */
-    config_set("bind-copy-filename", "none");
+    config_set(cfg, "bind-copy-filename", "none");
     char* unbound = menu_shortcut(win, CMD_COPY_FILENAME);
     expect(unbound == NULL, "an unbound entry shows the binding \"%s\"", unbound ? unbound : "(null)");
     free(unbound);
@@ -898,22 +903,22 @@ static void t7_95_menu_entries_show_their_bindings(Window* win)
 
     /* The column makes the entry wider. */
     int without = menu_width(win, CMD_COPY_FILENAME);
-    config_set("bind-copy-filename", "ctrl+c");
+    config_set(cfg, "bind-copy-filename", "ctrl+c");
     int with = menu_width(win, CMD_COPY_FILENAME);
     expect(with > without, "the binding column left the width at %d px (label alone %d px)",
            with, without);
 
     /* An entry that opens a sub-menu leaves room for the system's arrow, so the
        column moves left instead of running under it. */
-    config_set("menu-items", "copy_filename");
+    config_set(cfg, "menu-items", "copy_filename");
     int plain = menu_width_at(win, -1, 0);
-    config_set("menu-items", "copy_filename:{next}");
+    config_set(cfg, "menu-items", "copy_filename:{next}");
     int nested = menu_width_at(win, -1, 0);
     expect(nested == plain + (int)dpi_scale(MENU_ARROW_LOGICAL, window_dpi(win)),
            "the sub-menu header is %d px wide, the plain entry %d px", nested, plain);
 
-    config_set("menu-items", test_config_default_text("menu-items"));
-    config_set("bind-next", "right");
+    config_set(cfg, "menu-items", test_config_default_text("menu-items"));
+    config_set(cfg, "bind-next", "right");
 
     test_close_scene(win, f);
 }
@@ -924,12 +929,13 @@ static void t7_95_menu_entries_show_their_bindings(Window* win)
    so it can be rebound or taken away. */
 static void t7_96_menu_key_opens_the_menu(Window* win)
 {
+    Config* cfg = app_config(test_app());
     p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 600, 400);
     ui_invalidate(window_render(win));
 
-    expect(test_config_binding_count(CMD_OPEN_MENU) == 1,
-           "the menu key has %d triggers", test_config_binding_count(CMD_OPEN_MENU));
+    expect(test_config_binding_count(cfg, CMD_OPEN_MENU) == 1,
+           "the menu key has %d triggers", test_config_binding_count(cfg, CMD_OPEN_MENU));
 
     int before = test_ui_menu_show_count(window_menu(win));
     test_ui_send_key(win, VK_APPS);
@@ -937,7 +943,7 @@ static void t7_96_menu_key_opens_the_menu(Window* win)
            "the menu key did not open the menu");
 
     /* Rebinding moves it: the bare key stops working, the new one takes over. */
-    config_set("bind-open-menu", "f9");
+    config_set(cfg, "bind-open-menu", "f9");
     before = test_ui_menu_show_count(window_menu(win));
     test_ui_send_key(win, VK_APPS);
     expect(test_ui_menu_show_count(window_menu(win)) == before,
@@ -947,7 +953,7 @@ static void t7_96_menu_key_opens_the_menu(Window* win)
            "the rebound key did not open the menu");
 
     /* 'none' leaves the key with no effect. */
-    config_set("bind-open-menu", "none");
+    config_set(cfg, "bind-open-menu", "none");
     before = test_ui_menu_show_count(window_menu(win));
     test_ui_send_key(win, VK_APPS);
     test_ui_send_key(win, VK_F9);
@@ -959,7 +965,7 @@ static void t7_96_menu_key_opens_the_menu(Window* win)
     expect(test_ui_menu_show_count(window_menu(win)) == before + 1,
            "the right click stopped opening the menu");
 
-    config_set("bind-open-menu", test_config_default_text("bind-open-menu"));
+    config_set(cfg, "bind-open-menu", test_config_default_text("bind-open-menu"));
     test_close_scene(win, f);
 }
 
@@ -970,12 +976,13 @@ static void t7_96_menu_key_opens_the_menu(Window* win)
    label-only header has no command to repeat. */
 static void t7_97_a_header_runs_its_command_as_the_first_sub_entry(Window* win)
 {
+    Config* cfg = app_config(test_app());
     p7_bar_always();
     Frame* f = test_scene(win, "media100x50.ppm", 600, 400);
     ui_invalidate(window_render(win));
 
     UIMenu* m = window_menu(win);
-    expect(config_set("menu-items", "zoom_cycle:{zoom_in, zoom_out}"), "the header layout was rejected");
+    expect(config_set(cfg, "menu-items", "zoom_cycle:{zoom_in, zoom_out}"), "the header layout was rejected");
 
     int header = -1;
     expect(test_ui_menu_header_of(m, CMD_ZOOM_CYCLE, &header), "the layout has no zoom header");
@@ -1000,7 +1007,7 @@ static void t7_97_a_header_runs_its_command_as_the_first_sub_entry(Window* win)
            "the first sub-entry did not dispatch its command");
 
     /* A label-only header repeats nothing. */
-    expect(config_set("menu-items", "36.\"Pan\":{pan_left, pan_right}"), "the label header was rejected");
+    expect(config_set(cfg, "menu-items", "36.\"Pan\":{pan_left, pan_right}"), "the label header was rejected");
     int pan = -1;
     for (int i = 0; i < test_ui_menu_item_count(m); ++i)
         if (test_ui_menu_item_has_submenu(m, i)) { pan = i; break; }
@@ -1010,7 +1017,7 @@ static void t7_97_a_header_runs_its_command_as_the_first_sub_entry(Window* win)
     expect(test_ui_menu_submenu_count(m, pan) == 2, "the label header's sub-menu has %d entries",
            test_ui_menu_submenu_count(m, pan));
 
-    config_set("menu-items", test_config_default_text("menu-items"));
+    config_set(cfg, "menu-items", test_config_default_text("menu-items"));
     test_close_scene(win, f);
 }
 

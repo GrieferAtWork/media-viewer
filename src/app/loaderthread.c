@@ -180,12 +180,12 @@ static void worker_claim_locked(LoaderWorker* w, LoaderThread* loader)
 }
 
 /* How long a parked worker waits for the next claim. */
-static DWORD worker_idle_ms(void)
+static DWORD worker_idle_ms(Config* cfg)
 {
     long long ms;
-    config_lock();
-    ms = config()->loader_worker_timeout_ms;
-    config_unlock();
+    config_lock(cfg);
+    ms = cfg->loader_worker_timeout_ms;
+    config_unlock(cfg);
     return (DWORD)ms;
 }
 
@@ -253,7 +253,7 @@ static DWORD WINAPI worker_loop(LPVOID arg)
     LoaderWorker* w = (LoaderWorker*)arg;
 
     for (;;) {
-        if (WaitForSingleObject(w->_claim, worker_idle_ms()) == WAIT_OBJECT_0) {
+        if (WaitForSingleObject(w->_claim, worker_idle_ms(window_config(w->_loader->_owner_window))) == WAIT_OBJECT_0) {
             if (w->_quit) break;              /* the pool owner joins and frees it */
             loader_thread_body(w->_loader, w);
         } else if (worker_retire(w)) {
@@ -417,7 +417,7 @@ static void publish_cached_preview(LoaderThread* loader, LoaderWorker* worker,
 
     Image thumb;
     image_init(&thumb);
-    if (!thumbcache_lookup(loader->_path, &worker->_sta, &thumb)) return;
+    if (!thumbcache_lookup(window_config(loader->_owner_window), loader->_path, &worker->_sta, &thumb)) return;
 
     LoaderInfo info;
     memset(&info, 0, sizeof(info));
@@ -495,7 +495,7 @@ static void preview_sink(void* cookie, Image* thumb)
    probe is the item's own sniff of the file and its open handle: the file is not
    opened again here. The stage owns whatever the decode produced; a bad file's
    stage carries the handler's description. Return: 1 pixels, 0 error, -1 cancelled. */
-static int decode_media(const char* path, MediaProbe* probe, MediaStage* out,
+static int decode_media(Config* cfg, const char* path, MediaProbe* probe, MediaStage* out,
                         CancelCheckFn cancel, void* cancel_cookie, bool publish_preview)
 {
     app_assert(path != NULL);
@@ -546,9 +546,9 @@ static int decode_media(const char* path, MediaProbe* probe, MediaStage* out,
     } else {
         LoaderOptions opts;
         opts.stream_frames = true;
-        config_lock();
-        opts.stream_frames = config()->stream_animations;
-        config_unlock();
+        config_lock(cfg);
+        opts.stream_frames = cfg->stream_animations;
+        config_unlock(cfg);
 
         LoaderCtx* ctx = NULL;
         LoaderInfo info;
@@ -799,7 +799,7 @@ static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker)
         }
 
         MediaStage stage;
-        int st = decode_media(loader->_path, &probe, &stage, decode_cancel, &cookie, true);
+        int st = decode_media(window_config(loader->_owner_window), loader->_path, &probe, &stage, decode_cancel, &cookie, true);
 
         /* Hand the worker back before the decode is declared finished: whoever
            sees the loader at rest sees the worker free too. */
@@ -1093,7 +1093,7 @@ bool test_loader_wait_pool_empty(int timeout_ms)                     // [lock]
     return event && WaitForSingleObject(event, (DWORD)timeout_ms) == WAIT_OBJECT_0;
 }
 
-bool test_loader_decode_now(const char* path, MediaStage* out)
+bool test_loader_decode_now(Config* cfg, const char* path, MediaStage* out)
 {
     app_assert(out != NULL);
 
@@ -1101,7 +1101,7 @@ bool test_loader_decode_now(const char* path, MediaStage* out)
     memset(&probe, 0, sizeof(probe));
     mediatype_probe_file(path, &probe);      /* decode_media frees the probe, whatever
                                                 the sniff found                          */
-    return decode_media(path, &probe, out, NULL, NULL, false) == 1;
+    return decode_media(cfg, path, &probe, out, NULL, NULL, false) == 1;
 }
 
 DWORD test_loader_thread_id(LoaderThread* loader)                             // [lock]

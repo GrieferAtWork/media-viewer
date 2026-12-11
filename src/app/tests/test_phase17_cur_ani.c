@@ -223,20 +223,21 @@ static void t17_2_ani_probe(void)
 
 static void t17_3_extensions_and_pattern(void)
 {
+    Config* cfg = app_config(test_app());
     int found_cur = 0, found_ani = 0;
     for (int i = 0; i < test_mediatype_supported_extension_count(); ++i) {
         const char* ext = test_mediatype_supported_extension(i);
         if (strcmp(ext, "cur") == 0) found_cur = 1;
         if (strcmp(ext, "ani") == 0) found_ani = 1;
         char* name = heap_format("file.%s", ext);
-        expect(vo_name_matches(name), "the default pattern does not match 'file.%s'", ext);
+        expect(vo_name_matches(cfg, name), "the default pattern does not match 'file.%s'", ext);
         free(name);
     }
     expect(found_cur, "the extension table has no 'cur' entry");
     expect(found_ani, "the extension table has no 'ani' entry");
 
-    expect(vo_name_matches("cursor_arrow.cur"), "the pattern leaves out 'cursor_arrow.cur'");
-    expect(vo_name_matches("ani_spin.ani"), "the pattern leaves out 'ani_spin.ani'");
+    expect(vo_name_matches(cfg, "cursor_arrow.cur"), "the pattern leaves out 'cursor_arrow.cur'");
+    expect(vo_name_matches(cfg, "ani_spin.ani"), "the pattern leaves out 'ani_spin.ani'");
 
     char* a = fixture_path("cursor_arrow.cur");
     char* b = fixture_path("ani_spin.ani");
@@ -900,9 +901,10 @@ static void t17_13_ani_on_screen(Window* win)
 
 static void t17_14_loop_off_and_on(Window* win)
 {
+    Config* cfg = app_config(test_app());
     Anim* anim;
 
-    test_config_set_bool("loop-animations", false);
+    test_config_set_bool(cfg, "loop-animations", false);
     Frame* f = test_scene(win, "ani_spin.ani", 400, 300);
     anim = media_anim(render_media(window_render(win)));
     expect(anim, "the animation did not open");
@@ -918,7 +920,7 @@ static void t17_14_loop_off_and_on(Window* win)
     }
     test_close_scene(win, f);
 
-    test_config_set_bool("loop-animations", true);
+    test_config_set_bool(cfg, "loop-animations", true);
     f = test_scene(win, "ani_spin.ani", 400, 300);
     anim = media_anim(render_media(window_render(win)));
     if (anim) {
@@ -990,12 +992,13 @@ static void t17_15_cursor_on_screen(Window* win)
 
 static void t17_21_streaming_residency(Window* win)
 {
+    Config* cfg = app_config(test_app());
     long long baseline;
 
     test_media_clear(render_media(window_render(win)));
     baseline = test_image_live_buffers();
 
-    test_config_set_bool("stream-animations", true);
+    test_config_set_bool(cfg, "stream-animations", true);
     Frame* f = test_scene(win, "ani_spin.ani", 400, 300);
     Anim* anim = media_anim(render_media(window_render(win)));
     expect(test_anim_streaming(anim), "a seekable .ani is not streamed");
@@ -1010,7 +1013,7 @@ static void t17_21_streaming_residency(Window* win)
     expect(held == 2, "a streamed .ani holds %d pixel buffers", (int)held);
     test_close_scene(win, f);
 
-    test_config_set_bool("stream-animations", false);
+    test_config_set_bool(cfg, "stream-animations", false);
     test_media_clear(render_media(window_render(win)));
     baseline = test_image_live_buffers();
     f = test_scene(win, "ani_spin.ani", 400, 300);
