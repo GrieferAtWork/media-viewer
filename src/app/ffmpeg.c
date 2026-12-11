@@ -127,16 +127,6 @@ LibFFmpeg* ffmpeg_require(void)
     return result;
 }
 
-void ffmpeg_shutdown(void)
-{
-    AcquireSRWLockExclusive(&g_ffmpeg_lock);
-    if (g_ffmpeg_bound) {
-        unload_all(&g_ffmpeg);
-        g_ffmpeg_bound = false;
-    }
-    ReleaseSRWLockExclusive(&g_ffmpeg_lock);
-}
-
 char* ffmpeg_error_text(const LibFFmpeg* ff, int code)
 {
     app_assert(ff != NULL);

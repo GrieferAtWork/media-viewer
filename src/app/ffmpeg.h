@@ -97,11 +97,6 @@ typedef struct LibFFmpeg {
  * loading anything again. */
 LibFFmpeg* ffmpeg_require(void);   // [lock]
 
-/* FreeLibrary for every module ffmpeg_require loaded. Safe to call when nothing
- * was ever loaded. Nothing that uses FFmpeg may be alive when it is called: every
- * media item, loader thread and decoder must be gone first. */
-void      ffmpeg_shutdown(void);
-
 /* FFmpeg's message for a return code, as a heap string (NULL when the code has
  * no text). */
 char*     ffmpeg_error_text(const LibFFmpeg* ff, int code);

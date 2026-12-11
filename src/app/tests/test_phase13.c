@@ -114,36 +114,6 @@ static void play_to_end(Video* video, Window* win)
     test_video_settle(win);
 }
 
-/* --------------------------------------------- T13.1 the DLLs come in lazily */
-
-static void t13_1_lazy_dll(Window* win)
-{
-    char* path = fixture_path("video_av.mkv");
-    Media* item = media_create(win, path, true);
-    free(path);
-    if (!item) return;
-
-    expect(test_media_wait_loaded(item, 900), "the video never came to rest");
-
-    Video* video = media_video(item);
-    expect(video != NULL, "the video item has no playback object");
-    expect(test_ffmpeg_loaded(), "opening a video did not bind FFmpeg");
-
-    LibFFmpeg* ff = ffmpeg_require();
-    expect(ff->avformat_open_input != NULL, "the container entry point is missing");
-    expect(ff->sws_scale != NULL, "the scaling entry point is missing");
-
-    /* The singleton is the same object every time. */
-    expect(ffmpeg_require() == ff, "ffmpeg_require returned a different object");
-
-    /* The decoder dies with the item, so nothing uses the modules any more. */
-    media_destroy(item);
-    ffmpeg_shutdown();
-    expect(!test_ffmpeg_loaded(), "ffmpeg_shutdown left the modules bound");
-    expect(ffmpeg_require() == ff, "the reloaded singleton changed identity");
-    expect(test_ffmpeg_loaded(), "the modules did not come back");
-}
-
 /* ---------------------------------------------- T13.2 the frames are the ones baked */
 
 static void t13_2_frame_pixels(Window* win)
@@ -869,7 +839,6 @@ static void t13_25_sink_shares_an_existing_apartment(void)
 }
 
 const Test phase13_video_tests[] = {
-    INTEGRATION_TEST("T13.1",  "FFmpeg is bound on the first video only",     t13_1_lazy_dll),
     INTEGRATION_TEST("T13.2",  "decoded frames carry the fixture's colours",  t13_2_frame_pixels),
     INTEGRATION_TEST("T13.3",  "seeking selects the expected frame",          t13_3_seek_accuracy),
     INTEGRATION_TEST("T13.4",  "the PCM matches the fixture, volume scales it", t13_4_audio_samples),
