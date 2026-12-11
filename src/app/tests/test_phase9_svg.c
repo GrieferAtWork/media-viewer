@@ -241,7 +241,7 @@ static void t9_2_the_shape_moves_exactly_with_the_zoom(void)
     }
 
     /* The same buffer rasterized again holds only the new region. */
-    long long reused_before = test_svg_raster_alloc_count();
+    const unsigned char* held = raster.bgra;
     if (raster_region(l, ctx, &raster, 1.0, w, h, 20.0, 20.0)) {
         int r, g, b, a;
         expect(test_image_px(&raster, rect_right - 21, 10, &r, &g, &b, &a) && a == 255,
@@ -249,8 +249,8 @@ static void t9_2_the_shape_moves_exactly_with_the_zoom(void)
         expect(test_image_px(&raster, rect_right - 20, 10, &r, &g, &b, &a) && a == 0,
                "the shifted raster still carries the previous one at column %d",
                rect_right - 20);
-        expect(test_svg_raster_alloc_count() == reused_before,
-               "re-rasterizing the same region size allocated a new buffer");
+        expect(raster.bgra == held,
+               "re-rasterizing a region of the same size allocated a new buffer");
     }
 
     image_fini(&raster);
@@ -265,21 +265,27 @@ static void t9_3_fifty_zoom_changes_allocate_one_buffer(Window* win)
     const Loader* l = svg_handler();
     if (!l) return;
 
-    long long before = test_svg_raster_alloc_count();
-
     Frame* f = test_scene(win, "shapes100.svg", 400, 300);
     if (!f) return;
 
-    int rw = 0, rh = 0;
-    test_svg_last_raster_size(&rw, &rh);
-    expect(rw == f->w, "the raster is %d wide, the client area is %d", rw, f->w);
-    expect(rh > 0 && rh <= f->h, "the raster is %d rows tall in a %d row window", rh, f->h);
+    const Image* raster = test_media_vector_raster(render_media(window_render(win)));
+    expect(raster != NULL, "the svg on screen has no raster scratch");
+    if (!raster) { test_close_scene(win, f); return; }
+
+    const unsigned char* scratch = raster->bgra;
+    expect(scratch != NULL, "the raster scratch holds no pixels");
+    expect(raster->w == f->w, "the raster is %d wide, the client area is %d",
+           raster->w, f->w);
+    expect(raster->h > 0 && raster->h <= f->h,
+           "the raster is %d rows tall in a %d row window", raster->h, f->h);
 
     for (int i = 0; i < 50; ++i)
         test_press(win, (i & 1) ? CMD_ZOOM_IN : CMD_ZOOM_OUT, 1);
 
-    long long allocated = test_svg_raster_alloc_count() - before;
-    expect(allocated == 1, "51 zoom repaints allocated %lld raster buffer(s)", allocated);
+    const Image* repainted = test_media_vector_raster(render_media(window_render(win)));
+    expect(repainted == raster, "the item's raster scratch changed");
+    expect(repainted && repainted->bgra == scratch,
+           "51 zoom repaints allocated a new raster buffer");
     expect(test_image_live_buffers() == 1,
            "an svg on screen holds %lld pixel buffer(s)", test_image_live_buffers());
     expect(!media_has_pixels(render_media(window_render(win))), "the svg item keeps a decoded bitmap");
@@ -425,9 +431,11 @@ static void t9_7_the_wheel_zooms_an_svg(Window* win)
         expect_region_is(g, cx, cy, cx, cy, 255, 0, 0, 255,
                          "the drawing under the cursor stays under it");
 
-        int rw = 0, rh = 0;
-        test_svg_last_raster_size(&rw, &rh);
-        expect(rw == g->w, "the raster is %d wide for a %d wide client area", rw, g->w);
+        const Image* raster = test_media_vector_raster(render_media(window_render(win)));
+        expect(raster != NULL, "the svg on screen has no raster scratch");
+        expect(raster && raster->w == g->w,
+               "the raster is %d wide for a %d wide client area",
+               raster ? raster->w : 0, g->w);
         test_frame_free(g);
     }
 

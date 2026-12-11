@@ -172,6 +172,10 @@ void test_media_clear(Media* media);          // [lock]
 
 const Image*  test_media_image(Media* media);
 
+/* The scratch a vector item rasterizes each paint into: its size is the pane the
+    item fills, NULL when the item is not a vector. */
+const Image*  test_media_vector_raster(Media* media);
+
 MediaFormat   test_media_format(Media* media);
 
 /* UTF-8 bytes of this item's text document: the pane's own when it holds one,

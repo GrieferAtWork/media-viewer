@@ -74,7 +74,9 @@ Observables: `media_current_path(m)` (NULL when nothing is displayed),
 `test_media_image(m)`, `media_error_text(m)`, `media_has_pixels(m)` (pixels or a video
 frame are on screen), `media_is_vector(m)`, `media_can_display(m)`, `test_media_format(m)`, `media_kind(m)`,
 `test_media_open_button(...)`, `test_media_retry_button(...)`,
-`test_media_image_size(m, &w, &h)`, `test_media_display_rect(m, &x0, &y0, &x1, &y1)`,
+`test_media_image_size(m, &w, &h)`, `test_media_vector_raster(m)` (the scratch a
+vector item rasterizes each paint into, NULL for every other kind),
+`test_media_display_rect(m, &x0, &y0, &x1, &y1)`,
 `media_is_animated(m)`, `test_media_frame_count(m)`, `test_media_loops(m)`,
 `test_media_displayed_is_preview(m)`, `test_media_text_length(m)` (the document a
 text item holds before its pane exists). The error slot is written with `error_set()`,

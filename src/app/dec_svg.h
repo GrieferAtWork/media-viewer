@@ -23,12 +23,4 @@ LoadStatus dec_svg_raster(const LoaderCtx* ctx, Image* out, const RasterRequest*
                           CancelCheckFn cancel, void* cancel_cookie);
 
 void     dec_svg_close  (LoaderCtx* ctx);
-
-
-#ifndef WITHOUT_TESTS
-/* Pixel buffers the handler has allocated for rasters since it was wired up,
-   and the size of the raster it produced last. */
-long long test_svg_raster_alloc_count(void);
-void      test_svg_last_raster_size(int* w, int* h);
-#endif // !WITHOUT_TESTS
 #endif

@@ -310,10 +310,9 @@ nanosvg's fixed point counts 1024ths of a device pixel in an `int`, so the scale
 bounded by `SVG_RASTERIZER_RANGE (1<<20) / extent` — the same bound the view model
 caps a vector's zoom at, keeping raster and media rect in step. The destination
 `Image` is refilled with `image_reuse`, rasterized as RGBA (the rasterizer clears the
-buffer itself) and swapped to BGRA. The rasterizer is created and destroyed per call,
-so nothing resident grows with the zoom.
-`test_svg_raster_alloc_count()` counts buffers the rasters allocated;
-`test_svg_last_raster_size()` reports the last request's destination size.
+buffer itself) and swapped to BGRA, so a paint at the same size keeps the buffer it
+had. The rasterizer is created and destroyed per call, so nothing resident grows with
+the zoom.
 
 ## `dec_txt.c` — text
 

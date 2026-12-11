@@ -1163,6 +1163,12 @@ Media* test_media_create(Window* owner_window, const char* path)
 }
 
 const Image* test_media_image(Media* m)   { app_assert(m != NULL); return &m->_pixels; }
+
+const Image* test_media_vector_raster(Media* m)
+{
+    app_assert(m != NULL);
+    return media_is_vector(m) ? &m->_vec_raster : NULL;
+}
 MediaFormat  test_media_format(Media* m)  { app_assert(m != NULL); return m->_format; }
 
 /* UTF-8 bytes of a text item's document: the pane's own when it has one, the
