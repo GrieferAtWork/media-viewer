@@ -108,7 +108,7 @@ static void apply_style(const TextView* tv)
     sci(tv, SCI_SETMARGINWIDTHN, 1, c->number_pad); /* Width of pad-column */
 
     /* Make whitespace visible */
-    sci(tv, SCI_SETELEMENTCOLOUR, SC_ELEMENT_WHITE_SPACE, SC_RGB(c->text_ws_fg[0], c->text_ws_fg[1], c->text_ws_fg[2]));
+    sci(tv, SCI_SETELEMENTCOLOUR, SC_ELEMENT_WHITE_SPACE, SC_RGBA(c->text_ws_fg[0], c->text_ws_fg[1], c->text_ws_fg[2], 0xff));
     sci(tv, SCI_SETVIEWWS, SCWS_VISIBLEALWAYS, 0);
     sci(tv, SCI_SETTABDRAWMODE, SCTD_LONGARROW, 0);
     sci(tv, SCI_SETWHITESPACESIZE, c->whitespace_size, 0);
