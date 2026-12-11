@@ -1,0 +1,255 @@
+{{short description|Windows icon file format}}
+{{Infobox file format
+| name = ICO
+| icon = File:Windows_11_Folder_Favorites.png
+| iconcaption = A Windows icon (Favorites Folder)
+| extension    = <code>.ico</code>
+| mime         = <code>image/x-icon</code><ref name="mimesniff">{{Cite web |date=January 17, 2014 |title=MIME Sniffing Standard |url=http://mimesniff.spec.whatwg.org/#image-type-pattern-matching-algorithm |access-date=2014-04-18 |publisher=WHATWG |archive-url=https://web.archive.org/web/20140327061951/http://mimesniff.spec.whatwg.org/#image-type-pattern-matching-algorithm |archive-date=2014-03-27 |url-status=live}}</ref> (but [[#MIME type|see below]])
+|_nomimecode   = true
+| type code    = 
+| uniform type = <code>com.microsoft.ico</code>
+| owner        = [[Microsoft]]
+| genre        = [[Graphics file format]] for [[computer icon]]s
+| containerfor = [[BMP file format|BMP]] and [[Portable Network Graphics|PNG]]
+| containedby  = 
+| extendedfrom = 
+| extendedto   = CUR
+}}
+{{Infobox file format
+| name          = CUR
+| icon          = Windows 10 Aero arrow 32x32-32.svg
+| iconcaption   = A Windows mouse cursor
+| extension     = <code>.cur</code>
+| mime          = 
+| type code     = 
+| uniform type  = <code>com.microsoft.cur</code>
+| owner         = [[Microsoft]]
+| genre         = [[Graphics file format]] for [[cursor (computers)#Mouse cursor|mouse cursors]]
+| containerfor  = [[BMP file format|BMP]] and [[Portable Network Graphics|PNG]]
+| containedby   = 
+| extendedfrom  = ICO
+| extendedto    = 
+}}
+
+The '''ICO file format''' is an [[image file format]] for [[computer icon]]s in [[Microsoft Windows]]. An ICO file holds one or more images at multiple sizes and [[color depth]]s, from which Windows [[Image scaling|selects and scales]] the most appropriate one for a given use. A Windows application's own icon — shown on the desktop, in the Start menu, or in [[File Explorer]] — is stored in the same format inside its [[executable]] as an icon [[resource (Windows)|resource]], rather than as a separate file.
+
+The '''CUR file format''' is an almost identical format for non-animated [[cursor (computing)|cursors]] in Microsoft Windows. The two differ only in the bytes that identify the file and in a hotspot recorded in the CUR header — the pixel offset, in x,y coordinates, from the top-left corner of the cursor image to the point at which the user is actually pointing.<ref>{{Cite web |title=CUR File Format |url=https://docs.aspose.net/file-formats/cur/ |access-date=2026-07-12 |website=Aspose |quote=Essentially, CUR files are stationary images similar to ICO (icon) files but with distinct extensions. Both formats are based on the Device-Independent Bitmap (DIB) specification.}}</ref>
+
+The [[ANI (file format)|ANI]] file format is used for [[Cursor (user interface)#Pointer trails and animation|animated Windows cursors]]. ANI is a [[Resource Interchange File Format|RIFF]] container; each frame within it is a complete CUR-format image and may itself contain images at multiple sizes.
+
+First introduced as monochrome images in [[Windows 1.0]], the format acquired its directory-based multi-image structure in [[Windows 3.0]] and support for larger sizes and higher color depths in [[Windows 95]]; [[Windows Vista]] added 256×256 images and [[Portable Network Graphics|PNG]] compression. Each image is stored either as a [[Device-independent bitmap|DIB]] or as a complete PNG file, and a file typically bundles several so the best match for the requested size and color depth can be chosen.
+
+== History ==
+Icons introduced in [[Windows 1.0]] were monochrome;<ref>{{Cite web |last=Fekete |first=Gyorgy |date=March 11, 2009 |title=Operating System Interface Design Between 1981-2009 |url=http://www.webdesignerdepot.com/2009/03/operating-system-interface-design-between-1981-2009/ |access-date=2011-06-06 |website=Webdesigner Depot}}</ref> in [[Windows 1.x]] and [[Windows 2.x|2.x]], ICO and CUR files were raw binary images with no directory wrapper<ref name="sdk20pr">{{Cite book |title=Microsoft Windows Software Development Kit: Programmer's Reference |edition=Version 2.0 |publisher=Microsoft Corporation |date=1987 |chapter=Appendix B: Binary-Resource File Format for Icons and Cursors |at=pp. 678–680 |id=Document Number 050051053-200-102-1087 |url=https://archive.org/details/part-no-00475-document-no-050051053-200-102-1087-microsoft-windows-2.0-sdk-progr |access-date=2026-09-09}}</ref>{{rp|page=678}} — each file contained a single such image, at 64×64 pixels for icons and 32×32 for cursors.<ref name="sdk103">{{Cite book |title=Microsoft Windows Software Development Kit: Programmer's Utility Guide |edition=Version 1.03 |publisher=Microsoft Corporation |date=1986 |chapter=Icon Editor |id=Document Number 050051051-103-101-1086 |url=https://winworldpc.com/product/windows-sdk-ddk/windows-1x |access-date=2026-09-09}}</ref>{{rp|page=134}} The 64×64 icon size was designed for a 1024×1024 target display and was shown downscaled on the lower-resolution monitors of the era.<ref name="sdk103" />{{rp|page=134}} These single-image icons and cursors were created with the SDK's Icon Editor ({{mono|ICONEDIT}}), which worked in separate Icon, Cursor and Bitmap modes.<ref name="sdk103" />{{rp|pages=125–128}} In icon and cursor modes it offered four pen "colors" — White, Black, Screen and {{mono|-Screen}} — where a Screen pixel took on the color of the screen pixel already beneath it and a {{mono|-Screen}} pixel took the opposite (inverted) color, the same transparent-and-invert behavior later carried by the 1-bit AND/XOR mask of the ICONDIR format (see [[#DIB format|below]]).<ref name="sdk103" />{{rp|page=129}} The two masks were stored in the opposite order used by that later format, however: the AND mask came first, followed by the XOR mask, and each mask's rows were padded to a 2-byte (word) boundary rather than the 4-byte boundary the ICONDIR format uses.<ref name="sdk20pr" />{{rp|page=679}} Cursors additionally stored a hotspot, which the Icon Editor placed at the image's center by default if the author did not set one explicitly.<ref name="sdk103" />{{rp|pages=130–131}} Applications loaded icons and cursors only from the resources compiled into an executable module, via the {{mono|LoadIcon}} and {{mono|LoadCursor}} functions, each taking a module handle and a resource name.<ref name="sdk103pr">{{Cite book |title=Microsoft Windows Software Development Kit: Programmer's Reference |edition=Version 1.03 |publisher=Microsoft Corporation |date=1986 |chapter=System Resource Functions |at=pp. 209–210 ("LoadCursor", "LoadIcon") |id=Document Number 050051053-103-101-1086 |url=https://winworldpc.com/product/windows-sdk-ddk/windows-1x |access-date=2026-09-09}}</ref>
+
+The multi-image ICONDIR format and the [[Device-independent bitmap|DIB]]-based frame layout were introduced in [[Windows 3.0]], replacing the raw binary format: each file now begins with a directory of fixed-size entries followed by the image data as DIBs, using the 40-byte {{mono|BITMAPINFOHEADER}} as the norm.<ref name="sdk30pr">{{Cite book |author=Microsoft Corporation |title=Microsoft Windows Programmer's Reference |publisher=[[Microsoft Press]] |date=1990 |isbn=1-55615-309-0 |volume=2 |chapter=Chapter 9: File Formats |at=§§9.2–9.3, pp. 9-2 – 9-5}}</ref><ref name="sdk31pr4">{{Cite book |title=Microsoft Windows Programmer's Reference, Volume 4: Resources |publisher=Microsoft Corporation |date=1992 |chapter=Chapter 1: Graphics File Formats |at=pp. 5–16 |id=Document Number PC30211-0492 |url=https://archive.org/details/bitsavers_microsoftwindows3.1SDK1992PC302110492ProgrammersRe_14016743 |access-date=2026-09-09}}</ref> The legacy 12-byte {{mono|BITMAPCOREHEADER}} is also accepted;<ref name="graphicsfileformats">{{Cite book |last=Murray |first=James D. |last2=vanRyper |first2=William |title=Encyclopedia of Graphics File Formats |edition=Second |publisher=[[O'Reilly Media|O'Reilly]] |date=April 1996 |isbn=1-56592-161-5 |chapter=Microsoft Windows Bitmap |url=https://archive.org/details/mac_Graphics_File_Formats_Second_Edition_1996 |access-date=2026-09-09}}</ref> it is the bitmap header of [[OS/2]] [[Presentation Manager]] 1.x, whose own icon and pointer resources were likewise built around an AND/XOR-mask-plus-image scheme comparable to the one Windows uses, though held in a different, multi-image-capable container.<ref>{{Cite book |last=IBM |title=OS/2 Warp Presentation Manager Programming Reference, Volume 2 |publisher=IBM Corporation |date=1994 |at=Appendix D, "Standard Bit-Map Formats" |id=Order No. G25H-7191-00 |url=https://archive.org/details/bitsavers_ibmpcos2waWARPV3PresentationManagerProgrammingRefe_35734439 |access-date=2026-09-09}}</ref> Shipping 3.x icons used only 1 bpp (monochrome) and 4 bpp (16-color VGA),<ref name="htg">{{Cite web |last=Edwards |first=Benj |date=June 21, 2021 |title=A Visual History of Windows Icons: From Windows 1 to 11 |url=https://www.howtogeek.com/733912/a-visual-history-of-windows-icons-from-windows-1-to-11/ |access-date=2026-07-27 |website=How-To Geek}}</ref> often pairing both depths in a single file, with 8 bpp not yet in common use.
+
+With [[Windows 95]], the icon directory gained the headroom to describe images of any size from 1×1 up to 256×256 pixels (including non-square sizes) — by letting a {{mono|bWidth}} or {{mono|bHeight}} value of 0 stand for 256 pixels<ref name="chen-part1">{{Cite web |last=Chen |first=Raymond |date=October 18, 2010 |title=The evolution of the ICO file format, part 1: Monochrome beginnings |url=https://devblogs.microsoft.com/oldnewthing/?p=12513 |access-date=2022-11-27 |website=The Old New Thing}}</ref> — and added a new [[32-bit color|32 bpp]] color depth (16.7 million colors, without an alpha channel) on top of the 1, 4 and 8 bpp depths the format already supported; though these were format capabilities rather than depths the shell of the era actually rendered, and the shell could not display very large icons.<ref name="win95">{{Cite web |last=Hornick |first=John |date=September 29, 1995 |title=Icons |url=https://learn.microsoft.com/previous-versions/ms997538(v=msdn.10) |access-date=2011-06-05 |work=Windows User Interface Technical Articles ([[MSDN]]) |publisher=Microsoft Corporation}}</ref><ref>{{Cite web |title=Windows 95 Architecture Components |url=https://learn.microsoft.com/previous-versions/cc751120(v=technet.10) |access-date=2011-06-06 |work=[[Microsoft TechNet]] |publisher=Microsoft Corporation}}</ref> Shipped system icons of the era remained 16-color (4 bpp) in practice.<ref name="htg" /> It was possible to enable 16-bit (65535 color) icons by setting the ''Shell Icon BPP'' value in the registry;<ref name="win95"/><ref>{{Cite web |title=Shell Icon BPP |url=https://learn.microsoft.com/previous-versions/windows/it-pro/windows-2000-server/cc938238(v=technet.10) |access-date=2011-06-06 |work=Windows 2000 Registry Reference |publisher=Microsoft Corporation}}</ref><ref name="graphic-images">{{Cite web |title=Design of Graphic Images |url=https://learn.microsoft.com/previous-versions/ms997621(v=msdn.10) |access-date=2026-07-30 |work=The Windows Interface Guidelines for Software Design |publisher=Microsoft Corporation}}</ref><ref name="high-color-icons">{{Cite web |title=To use high color icons |url=https://learn.microsoft.com/previous-versions/windows/it-pro/windows-2000-server/cc958731(v=technet.10) |access-date=2026-08-03 |work=Windows 2000 Resource Kit |publisher=Microsoft Corporation}}</ref> the high-color icons feature of [[Microsoft Plus!]] for Windows 95 applied this setting. The ''Shell Icon Size'' registry value set the size of the large (desktop) shell icons and could be adjusted from 16 to 72 pixels through the Appearance tab of the Display Properties dialog, defaulting to 32 pixels;<ref name="win95" /><ref name="shell-icon-size">{{Cite web |title=ShellIconSize |url=https://learn.microsoft.com/previous-versions/windows/it-pro/windows-2000-server/cc938239(v=technet.10) |access-date=2026-08-03 |work=Windows 2000 Registry Reference |publisher=Microsoft Corporation}}</ref> the small shell icon size was fixed and could not be changed.<ref name="win95" /><ref name="graphic-images" /> The notification area of the Windows [[taskbar]] was limited to 4 bpp icons until [[Windows Me]] when it was updated to support 16-bit icons.{{Citation needed|date=August 2026}}
+
+[[Windows NT 4.0]] was the first release to ship system icons at 8 [[bits per pixel]] (256 colors) and to add a 48×48-pixel size alongside the existing 16×16 and 32×32.<ref name="htg" /> The 256-color depth and the 48×48 size became common across the [[Windows 98|98]], [[Windows Me|Me]] and [[Windows 2000|2000]] generation.<ref name="htg" />
+
+[[Windows XP]] extended the 32-bit format with an 8-bit [[Alpha compositing|alpha channel]] ([[RGB color model#32-bit RGBA (RGB plus alpha channel)|24-bit color plus per-pixel transparency]]) and was the first release to ship system icons that used it, allowing semitransparent areas like [[drop shadow|shadows]], [[Spatial anti-aliasing|anti-aliasing]], and glass-like effects to be drawn in an icon. Its shell used 48×48-pixel icons in [[Windows Explorer]], the largest size Microsoft recommended for the release; larger images were downscaled when no closer size was available.<ref name="winxp">{{Cite web |date=July 2001 |title=Creating Windows XP Icons |url=https://learn.microsoft.com/previous-versions/ms997636(v=msdn.10) |access-date=2022-11-27 |work=Windows XP Technical Articles (MSDN) |publisher=Microsoft Corporation}}</ref>
+
+The format could describe a 256×256 image well before Vista, but an uncompressed 32-bit image at that size needs about a quarter of a megabyte per frame (256 × 256 × 4 bytes), which made shipping such icons impractical. [[Windows Vista]] made 256×256 icons practical by adding support for storing frames in the [[data compression|compressed]] [[Portable Network Graphics|PNG]] format,<ref name="vista">{{Cite web |last=Chen |first=Raymond |date=October 22, 2010 |title=The evolution of the ICO file format, part 4: PNG images |url=https://devblogs.microsoft.com/oldnewthing/?p=12473 |access-date=2022-11-27 |website=The Old New Thing}}</ref> and was the first release to render and ship system icons at that size.<ref group="Notes" name="bigSize" /> Although compression is not required, Microsoft recommends that all 32-bit color 256×256 icons in ICO files should be stored in PNG format to reduce the overall size of the file.<ref>{{Cite web |date=9 February 2021 |title=Icons (Design basics) - Win32 apps |url=https://learn.microsoft.com/windows/win32/uxguide/vis-icons |website=Microsoft Learn |quote=Icons have a maximum size of 256x256 pixels, making them suitable for high-dpi (dots per inch) displays. These high-resolution icons allow for high visual quality in list views with large icons... Only a 32-bit copy of the 256x256 pixel image should be included, and only the 256x256 pixel image should be compressed to keep the file size down.}}</ref> The Windows Vista Explorer supports smoothly scaling icons to non-standard sizes which are rendered on the fly even if an image is not present for that size in the icon file. The Windows Vista shell adds a slider for "zooming" the icon sizes in and out. With users using higher resolutions and high DPI modes, larger icon formats (such as 256×256) are recommended. Windows Vista and later versions also dropped the ability to display icons stored in 16-bit ([[New Executable]]) modules.<ref>{{Cite web |last=Chen |first=Raymond |date=May 2008 |title=Windows Confidential - 16-Bit Icons Are So Passé |url=https://learn.microsoft.com/previous-versions/technet-magazine/cc462815(v=msdn.10) |access-date=2022-11-27 |work=TechNet Magazine}}</ref>
+
+The color depth of cursors trailed that of icons. On the 16-bit [[Windows 3.x]] line, cursors stayed monochrome (1 bpp) even after icons had moved to 16 colors (4 bpp) in [[Windows 3.0]]. Color cursors first appeared on the [[Windows NT 3.x|NT 3.x]] line, which shipped 4 bpp cursors, and reached the consumer line with [[Windows 95]]. 32-bit cursors did not appear until [[Windows Vista]].{{Citation needed|date=July 2026}} Cursors that invert the screen pixels beneath them still include a monochrome (1 bpp) frame, since that is the only way to produce the effect (described [[#DIB format|below]]).
+
+The pixel size of cursors stayed fixed at 32×32 on standard-DPI systems throughout the 9x and NT eras, up to Windows Vista. Through [[Windows XP]], the desktop was not scaled continuously with [[Dots per inch#Display resolution|DPI]].{{Citation needed|date=August 2026}} On systems Windows XP treated as high-DPI — those whose primary display was 150 DPI or greater — XP doubled the nominal cursor size ({{mono|SM_CXCURSOR}}/{{mono|SM_CYCURSOR}}) to 64×64 so the pointer would not become too small to use, and Microsoft recommended authoring cursor sets with both 32×32 and 64×64 images for such systems — though the cursors XP itself shipped contained only 32×32.<ref name="kb307213" /> [[Windows Vista]] was the first release to scale icon sizes continuously with the display DPI.{{Citation needed|date=August 2026}} From [[Windows 7]], the cursors shipped with Windows began carrying several sizes in a single file for the same reason — adding a 48×48 tier alongside the existing 32×32. [[Windows 8.1]] added a 64×64 tier{{Citation needed|date=August 2026}} and introduced per-monitor DPI awareness, letting windows on different displays use different scale factors.<ref name="msdn-hidpi">{{Cite web |title=High DPI Desktop Application Development on Windows |url=https://learn.microsoft.com/en-us/windows/win32/hidpi/high-dpi-desktop-application-development-on-windows |access-date=2026-09-12 |website=Microsoft Learn}}</ref> From [[Windows 10]] cursors also shipped in a larger five-size set.{{Citation needed|date=July 2026}} The system selects among these sizes by display scaling (see [[#Default sizes and DPI scaling|Default sizes and DPI scaling]] for the exact set).
+
+=== Icon size and color-depth timeline ===
+The standard color depths and pixel sizes shipped in system icons changed over successive releases, as summarized below.
+
+{| class="wikitable"
+|+ Standard shipped icon color depths and sizes by release
+! Release !! Color depths ({{Abbr|bpp|Bits per pixel}}) !! Standard sizes (px) !! Notes
+|-
+| [[Windows 1.x]]–[[Windows 2.x|2.x]] || 1 || 64 (icons), 32 (cursors) || Raw single image, no directory
+|-
+| [[Windows 3.x]] / [[Windows NT 3.x|NT 3.x]] || 1, 4 || 32 || ICONDIR + {{Abbr|DIB|Device-independent bitmap}} introduced; 1 bpp + 4 bpp paired
+|-
+| [[Windows 95]] || 4 || 16, 32 || Higher depths supported by the shell but rarely shipped; 16 px is the small (taskbar/notification-area) icon size
+|-
+| [[Windows NT 4.0]] / [[Windows 98|98]] / [[Windows Me|Me]] / [[Windows 2000|2000]] || 4, 8 || 16, 32, 48 || 8 bpp and 48 px introduced in NT 4.0; became common by Windows 98/Me<ref name="htg" />
+|-
+| [[Windows XP]] || 4, 8, 32 || 16, 32, 48 || 32 bpp with alpha channel introduced
+|-
+| [[Windows Vista]] / [[Windows 7|7]] || 4, 8, 32 || 16, 32, 48, 256 || 256 px added, stored as PNG
+|-
+| [[Windows 8]] / [[Windows 8.1|8.1]] || 4, 8, 32 || 16, 20, 24, 32, 40, 48, 64, 256 || Eight-size ladder completed
+|-
+| [[Windows 10]] / [[Windows 11|11]] || 32 || 16, 20, 24, 32, 40, 48, 64, 256 || Shipped icons are 32 bpp only
+|}
+
+== MIME type ==
+While the [[Internet Assigned Numbers Authority|IANA]]-registered [[MIME type]] for ICO files is <code>image/vnd.microsoft.icon</code>,<ref name="Butcher">{{Cite web |last=Butcher |first=Simon |date=3 Sep 2003 |title=image/vnd.microsoft.icon |url=https://www.iana.org/assignments/media-types/image/vnd.microsoft.icon |access-date=2014-01-03 |website=IANA}}</ref> it was submitted to IANA in 2003 by a third party and is not recognized by Microsoft software, which uses <code>image/x-icon</code> or <code>image/ico</code> instead.<ref name="ericlaw">{{Cite web |last=Lawrence |first=Eric |date=11 Feb 2011 |title=IE9 RC Minor Changes List |url=https://blogs.msdn.microsoft.com/ieinternals/2011/02/11/ie9-rc-minor-changes-list/#comment-1108 |access-date=2016-08-20 |website=IEInternals |publisher=[[MSDN Blogs]] |quote=We use "image/x-icon" because that's the MIME type we've always used. Someone at some point (AFAIK, not related to Microsoft) proposed registration of the MIME type as "vnd.microsoft.icon", but Windows doesn't actually use that, it uses image/x-icon.}} See the second comment.</ref><ref>{{Cite web |title=Windows Imaging Component - ICO Format Overview |url=https://learn.microsoft.com/windows/win32/wic/ico-format-overview |website=Microsoft Learn}}</ref> Erroneous types <code>image/ico</code>, <code>image/icon</code>, <code>text/ico</code> and <code>application/ico</code> have also been seen in use.
+
+Both ICO and CUR remain partially supported in current web browsers for legacy reasons,<ref>{{Cite web |title=CSS Basic User Interface Module Level 3 (CSS3 UI) |url=https://drafts.csswg.org/css-ui-3/#cursor |access-date=2026-07-12 |website=W3C |quote=At the time of writing this specification (spring 2015), the only file formats supported for cursors in common desktop browsers are the .ico and .cur file formats, as designed by Microsoft. For compatibility with legacy content, UAs are encouraged to support these, even though the lack of an open specification makes it impossible to have a normative requirement about these formats.}}</ref> although the CUR format's screen pixel inversion feature was never implemented there.<ref>{{Cite web |date=January 3, 2010 |title=Custom cursor: Blank .cur file seen as black box |url=https://issues.chromium.org/issues/40339696 |access-date=2026-07-12 |website=Chromium Issue Tracker |quote=It is simply not possible to do this with .cur files in chrome - inversion pixels show as transparent.}}</ref>
+
+== Structure ==
+An ICO or CUR file is made up of an [[#ICONDIR structure|ICONDIR]] ("Icon directory") structure, containing an [[#ICONDIRENTRY structure|ICONDIRENTRY]] structure for each image in the file, followed by a contiguous block of all image data. Each image is stored either as a raw [[Device-independent bitmap|DIB]] (see [[#DIB format|DIB format]]) or as a complete [[Portable Network Graphics|PNG]] file (see [[#PNG format|PNG format]]).<ref name="win95" /> It is customary practice to store the image data in the same order as the entries in the image directory.
+
+All values in ICO/CUR files are represented in [[little-endian]] byte order.
+
+=== ICONDIR structure ===
+{{Tabular nums styles}}
+{| class="wikitable"
+|-
+! [[Offset (computer science)|Offset]]<br>(bytes) !! Field !! Size<br>(bytes) !! Description
+|-
+| 0 || idReserved || 2 || '''Reserved'''. Must be 0.
+|-
+| 2 || idType || 2 || '''Image type''': 1 for ICO image, 2 for CUR image. Other values are invalid.
+|-
+| 4 || idCount || 2 || '''Number of images''' in the file.
+|-
+| 6 || idEntries || idCount * 16 || '''[[#ICONDIRENTRY structure|ICONDIRENTRY]] array'''. Each entry represents an image.
+|}
+
+=== ICONDIRENTRY structure ===
+
+{| class="wikitable col1tabularnums col3tabularnums"
+|-
+! Offset<br>(bytes) || Field || Size<br>(bytes) || Description
+|-
+| 0 || bWidth || 1 || '''Image width''' in pixels. Can be any number between 0 and 255. 0 means width is 256.{{refn|group=Notes|name=bigSize|Since Windows 95 size of an image in the {{mono|ICONDIRENTRY}} structure might be set to zero, which means 256 pixels.<ref name="chen-part1" /> Since Windows Vista, the size of an image is  determined from the {{mono|BITMAPINFOHEADER}} structure or PNG image data which technically allows storing icons with larger than 256 pixels, but such larger sizes are not recommended by Microsoft.}}
+|-
+| 1 || bHeight || 1 || '''Image height''' in pixels. Can be any number between 0 and 255. 0 means height is 256.<ref group="Notes" name="bigSize" />
+|-
+| 2 || bColorCount || 1 || '''Number of colors''' in the color table. For paletted depths: 2 for 1 bpp, 16 for 4 bpp; 0 for 8 bpp and above. An incorrect value affects [[#Image selection|image selection scoring]] for icons.
+|-
+| 3 || bReserved || 1 || '''Reserved'''. Must be 0.
+|-
+| 4 || wPlanes || 2 ||
+* '''In icon format:''' Specifies color planes. Should be 0 or 1.<ref group="Notes" name="iconPlanes">Setting the color planes to 0 or 1 is treated equivalently by the operating system, but if the color planes are set higher than 1, this value should be multiplied by the bits per pixel to determine the final color depth of the image.  It is unknown if the various Windows operating system versions are resilient to different color plane values.</ref>
+* '''In cursor format:''' Specifies the horizontal coordinates of the hotspot in number of pixels from the left.<ref group="Notes" name="cursorBpp">{{Cite web |date=November 18, 2005 |title=Windows XP icon and cursor support |url=https://support.microsoft.com/kb/307213 |access-date=2023-07-03 |publisher=Microsoft |archive-url=https://web.archive.org/web/20110630025042/http://support.microsoft.com/kb/307213 |archive-date=2011-06-30 |url-status=live |quote=The cursor is loaded properly at whatever color depth the cursor was authored. However, the system cannot distinguish between multiple candidates in the same cursor file or resource that differ only by their color depths. Icons, however, fully support multiple icon candidates with varying color depths.}}</ref>
+|-
+| 6 || wBitCount || 2 ||
+* '''In icon format:''' Specifies bits per pixel.<ref group="Notes" name="iconBpp">The bits per pixel might be set to zero, but can be inferred from the other data; specifically, if the bitmap is not PNG compressed, then the bits per pixel can be calculated based on the length of the bitmap data relative to the size of the image. If the bitmap is PNG compressed, the bits per pixel are stored within the PNG data. It is unknown if the various Windows operating system versions contain logic to infer the bit depth for all possibilities if this value is set to zero.</ref>
+* '''In cursor format:''' Specifies the vertical coordinates of the hotspot in number of pixels from the top.<ref group="Notes" name="cursorBpp"/>
+|-
+| 8 || dwBytesInRes || 4 || '''Image data size''' in bytes.
+|-
+| 12 || dwImageOffset || 4 || Specifies the [[Offset (computer science)|offset]] of the [[Device-independent bitmap|DIB]] or [[Portable Network Graphics|PNG]] data from the beginning of the ICO/CUR file.
+|}
+
+=== DIB format ===
+DIB frames are stored as raw [[Device-independent bitmap|DIB]] ([[BMP file format|.bmp]]) data: a {{mono|BITMAPINFOHEADER}} followed by the pixel data and a 1-bit AND mask, without the {{mono|BITMAPFILEHEADER}} that precedes DIB data in a standalone .bmp file. Frames should use the standard 40-byte {{mono|BITMAPINFOHEADER}} ({{mono|biSize {{=}} 40}}); the extended {{mono|BITMAPV4HEADER}} (108 bytes) and {{mono|BITMAPV5HEADER}} (124 bytes) are not accepted.{{Citation needed|date=July 2026}}
+
+The height declared in the {{mono|BITMAPINFOHEADER}} is twice the height declared in the image directory, because the DIB holds two stacked parts of equal dimensions: the color image (the XOR mask) above the 1-bit AND mask.<ref name="win95" /><ref name="chen-part1" /><ref name="sdk31pr4" /> Rows in both parts are padded to a multiple of four bytes.
+
+The AND mask is one bit per pixel regardless of the image's color depth: a 0 bit draws the corresponding image pixel, while a 1 bit leaves the screen unchanged, making the pixel transparent.
+
+The color image is conventionally stored at 1, 4, 8 or 32 bits per pixel, the depths authoring tools produce; 16- and 24-bit frames are also loaded by Windows, described below.
+
+A 1-bit (monochrome) frame carries a two-entry color table: index 0 is black ({{mono|#00000000}}) and index 1 is white ({{mono|#00FFFFFF}}). This format dates to the monochrome displays for which icons and cursors were originally designed, where the result was computed as {{code|1=Output = (Existing AND Mask) XOR Image}}.<ref>{{Cite web |last=Heckel |first=Paul |date=1992 |title=Debunking the Software Patent Myths |url=https://groups.csail.mit.edu/mac/classes/6.805/articles/int-prop/heckel-debunking.html |website=MIT CSAIL}}</ref><ref name="chen-part1" /> The AND and XOR bits combine to give four pixel types:
+
+{| class="wikitable col1tabularnums col2tabularnums"
+! AND bit !! XOR bit !! Pixel type
+|-
+| 0 || 1 || White
+|-
+| 0 || 0 || Black
+|-
+| 1 || 0 || Transparent (screen pixel unchanged)
+|-
+| 1 || 1 || Inverted (screen pixel color inverted)
+|}
+
+On color frames the XOR step draws from the color bitmap instead of a 1-bit image, so transparency is carried by the AND mask alone.
+
+4- and 8-bit frames are paletted: a color table follows the header, and each pixel is an index into it.<ref name="kb81498">{{Cite web |title=SAMPLE: DIBs and Their Uses |url=http://support.microsoft.com/kb/81498 |archive-url=https://web.archive.org/web/20101224095930/http://support.microsoft.com/kb/81498 |archive-date=2010-12-24 |url-status=dead |access-date=2026-08-03 |work=Microsoft Knowledge Base |publisher=Microsoft Corporation}}</ref>
+
+16- and 24-bit frames store their pixels directly, with no color table and no alpha channel,<ref name="kb94326">{{Cite web |title=SAMPLE: 16 and 32 Bits-Per-Pel Bitmap Formats |url=http://support.microsoft.com/kb/94326 |archive-url=https://web.archive.org/web/20121108043434/http://support.microsoft.com/kb/94326 |archive-date=2012-11-08 |url-status=dead |access-date=2026-08-03 |work=Microsoft Knowledge Base |publisher=Microsoft Corporation}}</ref> so transparency comes only from the AND mask. Neither is commonly produced by icon authoring tools. Windows loads both and promotes them to 32 bpp; Microsoft additionally lists 24-bit outside the supported color formats, recommending conversion to 0RGB 32-bit beforehand.<ref name="chen-part2">{{Cite web |last=Chen |first=Raymond |date=October 19, 2010 |title=The evolution of the ICO file format, part 2: Now in color! |url=https://devblogs.microsoft.com/oldnewthing/?p=12503 |access-date=2022-11-27 |website=The Old New Thing}}</ref>
+
+32-bit frames store pixels in blue, green, red, alpha order (A8R8G8B8) and use [[Alpha compositing#Straight versus premultiplied|straight (non-premultiplied)]] alpha — R, G and B are full-intensity values not multiplied by the alpha. When every alpha byte is zero the frame is treated as fully opaque 32-bit color with an unused zero byte (X8R8G8B8; supported since Windows 9x); when any alpha byte is non-zero the frame uses 8-bit per-pixel alpha compositing (supported since Windows XP).<ref name="chen-part3">{{Cite web |last=Chen |first=Raymond |date=October 21, 2010 |title=The evolution of the ICO file format, part 3: Alpha-blended images |url=https://devblogs.microsoft.com/oldnewthing/?p=12483 |access-date=2022-11-27 |website=The Old New Thing}}</ref> The AND mask should still be correct, with its bit set to 1 wherever the alpha is zero. A mask left entirely zero renders correctly under alpha blending but produces wrong results wherever the 1-bit mask is used directly, such as monochrome rendering or compositing drag images and drop-shadow silhouettes.
+
+=== PNG format ===
+A PNG frame is a complete PNG file embedded verbatim, with no {{mono|BITMAPINFOHEADER}}, no doubled height, and no AND mask. Windows recognizes it by the [[PNG#File header|PNG file signature]] at the start of the image data; any other leading bytes are interpreted as a {{mono|BITMAPINFOHEADER}}-prefixed DIB frame. The PNG is stored raw rather than wrapped in a DIB with {{mono|biCompression {{=}} BI_PNG}}, because icon editors of the era crashed on the unrecognized compression value, whereas a raw signature made those parsers fail early and safely.<ref name="vista" />
+
+The image data is conventionally 32-bit RGBA, the format authoring tools produce. Dimensions and color depth are taken directly from the PNG data, and Windows derives the AND mask automatically from the alpha channel, so none need be supplied.<ref name="vista" />
+
+A PNG frame can be stored at any size, but compression is conventionally applied only to the 256×256 frame; because PNG frames are unreadable on pre-Vista Windows, keeping the smaller frames as uncompressed DIB preserves down-level compatibility.<ref name="rwvista">{{Cite web |title=Vista icon format |url=https://www.rw-designer.com/vista-icon |website=RealWorld Icon Editor |access-date=2026-07-29}}</ref>
+
+=== In executable files ===
+
+Icons and cursors in [[Portable Executable]] ([[.exe|EXE]] or [[Dynamic-link library|DLL]]) files are organized in [[Resource (Windows)|resources]] of type {{mono|RT_GROUP_ICON}} (14), {{mono|RT_GROUP_CURSOR}} (12), {{mono|RT_ICON}} (3) and {{mono|RT_CURSOR}} (1).<ref>{{Cite web |date=2020-08-19 |title=Resource File Formats - Win32 apps |url=https://learn.microsoft.com/en-us/windows/win32/menurc/resource-file-formats |access-date=2023-05-22 |website=Microsoft Learn}}</ref>
+
+A {{mono|RT_GROUP_ICON}} or {{mono|RT_GROUP_CURSOR}} resource has the same shape as the [[#ICONDIR structure|ICONDIR]] directory of an ICO or CUR file — a header giving the image type and count, followed by one fixed-size entry per image — with the entries differing from the file's [[#ICONDIRENTRY structure|ICONDIRENTRY]] in two ways. Each entry's trailing four-byte {{mono|dwImageOffset}} is replaced by a two-byte ordinal that indexes the corresponding {{mono|RT_ICON}} or {{mono|RT_CURSOR}} resource rather than a file offset, so an entry is 14 bytes rather than 16.<ref>{{Cite web |title=RESDIR structure |url=https://learn.microsoft.com/windows/win32/menurc/resdir |website=Microsoft Learn |publisher=Microsoft}}</ref><ref>{{Cite web |title=ICONRESDIR structure |url=https://learn.microsoft.com/windows/win32/menurc/iconresdir |website=Microsoft Learn |publisher=Microsoft}}</ref> In the cursor form, the entry stores its width and height as two WORD values and holds no hotspot data; as described below, the hotspot is instead part of the {{mono|RT_CURSOR}} resource itself, in contrast to CUR files, where it is held in the directory entry.<ref>{{Cite web |title=CURSORDIR structure |url=https://learn.microsoft.com/windows/win32/menurc/cursordir |website=Microsoft Learn |publisher=Microsoft}}</ref><ref name="sdk31pr4" />{{rp|at=Chapter 7, §§7.1–7.4, pp. 85–87}}
+
+These two structures have no single agreed name. Microsoft's current documentation calls the header {{mono|NEWHEADER}} and each entry {{mono|RESDIR}};<ref>{{Cite web |title=NEWHEADER structure |url=https://learn.microsoft.com/windows/win32/menurc/newheader |website=Microsoft Learn |publisher=Microsoft}}</ref> other sources call them {{mono|GRPICONDIR}} and {{mono|GRPICONDIRENTRY}};<ref>{{Cite web |last=Chen |first=Raymond |date=July 20, 2012 |title=The format of icon resources |url=https://devblogs.microsoft.com/oldnewthing/?p=7083 |access-date=2023-05-20 |website=The Old New Thing}}</ref> and the original Windows SDK documentation gave the in-executable entry no distinct name at all, reusing the file-format names {{mono|ICONDIRENTRY}} and {{mono|CURSORDIRENTRY}}.<ref name="sdk31pr4" />{{rp|at=Chapter 7, §§7.1–7.4, pp. 85–87}}
+
+{{mono|RT_ICON}} and {{mono|RT_CURSOR}} resources have the same image data format as in ICO files and can store PNG images as well.<ref name="chen-revisited">{{Cite web |last=Chen |first=Raymond |date=October 25, 2023 |title=The format of icon resources, revisited |url=https://devblogs.microsoft.com/oldnewthing/?p=108925 |access-date=2026-07-30 |website=The Old New Thing}}</ref> The first four bytes of an {{mono|RT_CURSOR}} resource contain the cursor [[Screen hotspot|hotspot]] as two WORD values (x, y);<ref>{{Cite web |date=2020-12-11 |title=LOCALHEADER structure - Win32 apps |url=https://learn.microsoft.com/windows/win32/menurc/localheader |access-date=2023-05-22 |website=Microsoft Learn}}</ref><ref name="chen-revisited" /> the resource entry's {{mono|dwBytesInRes}} includes these four bytes, unlike in CUR files, where the hotspot lives in the directory entry and is not counted in {{mono|dwBytesInRes}}.
+
+The icon a module presents to Windows [[File Explorer]] is the alphabetically first ''named'' icon group, or, if none are named, the group with the numerically lowest resource identifier.<ref name="win95" />
+
+=== Icon library ===
+An '''icon library''' is a way to package Windows icons; it is typically a 32-bit [[Portable Executable]] binary file having an .ICL extension, with icon [[resource (Windows)|resource]]s being the packaged icons. Unlike an ordinary EXE or DLL, an ICL file conventionally contains only icon resources, with no cursors or other resource types.<ref name="rwicl">{{Cite web |title=Icon Library (.icl) |url=https://www.rw-designer.com/icon-library-icl |website=RealWorld Icon Editor |access-date=2026-07-29}}</ref><ref name="livingston">{{Cite book |last=Livingston |first=Brian |title=Windows 3.1 Secrets |chapter=Icon Manager |publisher=IDG Books Worldwide |date=1992 |isbn=1-878058-43-6 |pages=816–820}}</ref> As in an ordinary DLL, each icon in the library is identified by a numeric (0–32767) or named resource identifier together with a language code, and this identifier/language-code pair must be unique within the file.<ref name="rwicl" /> An ICL file may also carry an optional, non-standardized block of user-friendly icon names.<ref name="rwicl" /> A legacy 16-bit [[New Executable]] variant of the format dates to Windows 3.11 and is no longer generally supported;<ref name="rwicl" /> Windows Vista and later dropped the ability to display icons from such 16-bit libraries (see [[#History|History]]).
+
+== Image selection ==
+
+When Windows loads an ICO or CUR file with multiple images, it scores each candidate entry and picks the one with the lowest score. The target size comes from the system metrics (see [[#Default sizes and DPI scaling|below]]) and the target color depth is that of the primary monitor, since no API supplies an explicit depth.<ref name="kb307213">{{Cite web |date=November 18, 2005 |title=Windows XP icon and cursor support |url=https://support.microsoft.com/kb/307213 |access-date=2026-07-31 |publisher=Microsoft |archive-url=https://web.archive.org/web/20110630025042/http://support.microsoft.com/kb/307213 |archive-date=2011-06-30 |url-status=live}}</ref> The score combines a size component and a color depth component:
+
+<math display="block">\text{WidthScore} = \left|\text{EntryWidth} - \text{TargetWidth}\right| \times \begin{cases} 2 & \text{EntryWidth} < \text{TargetWidth} \\ 1 & \text{EntryWidth} \geq \text{TargetWidth} \end{cases}</math>
+<math display="block">\text{HeightScore} = \left|\text{EntryHeight} - \text{TargetHeight}\right| \times \begin{cases} 2 & \text{EntryHeight} < \text{TargetHeight} \\ 1 & \text{EntryHeight} \geq \text{TargetHeight} \end{cases}</math>
+<math display="block">\text{BppScore} = \left|\text{EntryBpp} - \text{TargetBpp}\right| \times 2</math>
+<math display="block">\text{TotalScore} = \text{WidthScore} + \text{HeightScore} + \text{BppScore}</math>
+{{block indent|left=1.5|1=Widths, heights and target values are in pixels; ''bpp'' is bits per pixel.}}
+
+Images smaller than the requested size are penalized with a ×2 multiplier.<ref name="kb307213" /> An entry that scores 0 is an exact match on size and color depth. When two entries have the same score, the one with higher color depth wins. A {{mono|bWidth}} or {{mono|bHeight}} value of 0 in {{mono|ICONDIRENTRY}} is interpreted as 256 for scoring purposes. Because these fields are one byte each, they cannot represent sizes above 256, and the size used for scoring is taken from these directory fields rather than from the embedded image.
+
+For icons, a non-zero {{mono|bColorCount}} gives the size of the color table, and for image-selection purposes Windows derives the color depth as the number of bits needed to represent that many colors — so 2 colors map to 1 bpp, 16 to 4 bpp, and 256 to 8 bpp — the color counts of real indexed images; if {{mono|bColorCount}} is 0, {{mono|wBitCount}} is used directly instead. Cursors have no equivalent field to read: in the cursor form of {{mono|ICONDIRENTRY}}, {{mono|bColorCount}} is unused and {{mono|wBitCount}} instead holds the hotspot's vertical coordinate (see [[#ICONDIRENTRY structure|above]]). Through [[Windows Vista]], this meant cursor candidates differing only by color depth could not be distinguished during scoring.<ref group="Notes" name="cursorBpp" /><ref name="sdk31pr4" /> From [[Windows 7]] onward, the color depth for cursor scoring is instead read from the cursor's own image data.{{Citation needed|date=July 2026}}
+
+Earlier versions of Windows further penalized color compression by doubling the color-depth delta a second time; [[Windows XP]] dropped this extra penalty so that a 32-bpp icon can be chosen over an 8-bpp one on a 24-bpp display, which the alpha-blended XP user interface relies on.<ref name="kb307213" />
+
+Although the scoring algorithm is independent of the order in which images are stored, Windows-shipped files follow a consistent convention: modern single-depth icons and cursors store the largest image first, while legacy files containing multiple color depths tend to group their entries in ascending order of color depth (4-bit, then 8-bit, then 32-bit). Third-party icon editors apply the same ascending-depth ordering.<ref name="gmg">{{Cite web |title=Creating icons with GIF Movie Gear |url=https://www.gamani.com/support_icon.htm |access-date=2026-07-30 |website=Gamani |publisher=Gamani Productions}}</ref> The order matters only when two images tie on both score and color depth: the one stored first is then kept — most likely when no specific size is requested.
+
+=== Default sizes and DPI scaling ===
+{{See also|Dots per inch#How Microsoft Windows handles DPI scaling}}
+
+Windows exposes the nominal icon and cursor sizes through the Win32 {{mono|GetSystemMetrics}} function.<ref>{{Cite web |title=GetSystemMetrics function |url=https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getsystemmetrics |website=Microsoft Learn}}</ref> {{mono|SM_CXICON}}/{{mono|SM_CYICON}} report the default icon size; {{mono|SM_CXSMICON}}/{{mono|SM_CYSMICON}} report the small icon size. {{mono|SM_CXCURSOR}}/{{mono|SM_CYCURSOR}} report the nominal cursor size. These values are used as the default target dimensions when loading an image without an explicit size.<ref>{{Cite web |last=Chen |first=Raymond |date=August 19, 2021 |title=What is the deal with the SM_CXCURSOR system metric? |url=https://devblogs.microsoft.com/oldnewthing/?p=105572 |access-date=2026-07-27 |website=The Old New Thing}}</ref>
+
+On current versions of Windows (Windows 10 and later), higher DPI settings make Windows request larger images. Both icons and cursors are always square. Icon sizes scale linearly with DPI; cursor sizes are rounded to a fixed set of five discrete slots. When no image at the exact target size is available, Windows applies the scoring algorithm above to select the nearest candidate and scales it to the target size.
+
+{| class="wikitable" style="text-align:center;"
+|+ DPI scaling from [[Windows 10]] onward
+|-
+! DPI range !! 96–143 !! 144–191 !! 192–287 !! 288–383 !! ≥&nbsp;384
+|-
+! Scale range !! 100%–149% !! 150%–199% !! 200%–299% !! 300%–399% !! ≥&nbsp;400%
+|-
+! {{mono|SM_CXICON}}
+| colspan="5" | 32–128 px
+|-
+! {{mono|SM_CXSMICON}}
+| colspan="5" | 16–64 px
+|-
+! {{mono|SM_CXCURSOR}}
+| 32 px || 48 px || 64 px || 96 px || 128 px
+|}
+
+The {{mono|SM_CXCURSOR}} values above assume the default cursor size setting (pointer size = 1 in Windows Settings). The cursor size slider scales all five slots proportionally: at pointer size 2 all values double, at size 3 they triple, and so on. {{mono|SM_CXICON}} and {{mono|SM_CXSMICON}} are not affected by the cursor size setting.
+
+==See also==
+* [[Apple Icon Image format]]
+* [[BMP file format]]
+* [[Computer icon]]
+* [[Favicon]]
+* [[List of icon software]]
+
+==Notes==
+<references group="Notes"/>
+
+==References==
+{{Reflist}}
+
+==External links==
+* [https://learn.microsoft.com/windows/apps/design/style/iconography/app-icon-design Icon design guidelines for Windows 10 app icons]
+* [https://books.google.com/books?id=LpkFEO2FG8sC&pg=PA318 A Look Inside Windows Icons, Part 1 - PC Mag Jan 26, 1993 Vol.12 No. 2]
+* [https://books.google.com/books?id=qR6ngUchllsC&pg=PA349 A Look Inside Windows Icons, Part 2 - PC Mag Feb 9, 1993 Vol.12 No. 3]
+* [http://www.informit.com/articles/article.aspx?p=1186882 Enhance Java GUIs with Windows Icons]
+
+{{Graphics file formats}}
+
+[[Category:Raster graphics file formats]]
+[[Category:Microsoft Windows multimedia technology]]
+[[Category:Computer icons]]

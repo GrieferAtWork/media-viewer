@@ -1,0 +1,94 @@
+{{Short description|File format for animated mouse cursors}}
+{{about|the file format||Ani (disambiguation)}}
+{{Infobox file format
+| name = ANI
+| icon = File:Windows_8_+_10_wait_cursor.gif
+| iconcaption = The wait cursor in [[Windows 8.x]], [[Windows 10]], and [[Windows 11]] 
+| extension = {{mono|.ani}}
+| mime =
+| magic ={{code|ACON}} (4 bytes, ASCII)
+| owner = [[Microsoft]]
+| genre = [[Computer animation|animated]] [[raster graphics|raster]] [[image format]] for [[cursor (computers)#Mouse cursor|mouse cursors]]<ref>{{cite web|url=https://www.nationalarchives.gov.uk/pronom/fmt/386|access-date=April 1, 2025|title=Details for: Microsoft Animated Cursor Format|website=The National Archives}}</ref>
+| containerfor = [[ICO (file format)|CUR]] frames
+| containedby = 
+| extendedfrom = 
+| extendedto = 
+}}
+The '''ANI file format''' is a [[graphics file format]] used for [[animation|animated]] [[cursor (computers)|mouse cursors]] on the [[Microsoft Windows]] [[operating system]].<ref>{{Cite web |title=ANI File - What is an .ani file and how do I open it? |url=https://fileinfo.com/extension/ani |access-date=2024-04-27 |website=fileinfo.com}}</ref>
+
+The format is based on the Microsoft [[Resource Interchange File Format]],<ref name="riffmci">{{cite book |title=Multimedia Programming Interface and Data Specifications 1.0 |date=August 1991 |publisher=IBM Corporation and Microsoft Corporation |url=https://www.mmsp.ece.mcgill.ca/Documents/AudioFormats/WAVE/Docs/riffmci.pdf}}</ref> which is used as a [[container format (digital)|container]] for storing the individual frames (which are standard [[ICO (file format)|Windows cursors]]) of the animation.
+
+== History ==
+The concept of an animated mouse pointer originated on [[OS/2]] [[Presentation Manager]], whose animated pointers were produced by an early Microsoft animation tool later ported to [[Windows NT]].{{Citation needed|date=July 2026}} The RIFF/ACON container was not part of the original 1991 RIFF specification;<ref name="riffmci" /> the {{mono|ACON}} form type was registered by Microsoft in April 1993.<ref name="riffnew">{{cite book |title=Multimedia Standards Update, New Multimedia Data Types and Data Techniques |date=April 15, 1994 |publisher=Microsoft Corporation |url=https://www.mmsp.ece.mcgill.ca/Documents/AudioFormats/WAVE/Docs/RIFFNEW.pdf}}</ref> Early third-party documentation described the {{mono|AF_ICON}} flag in the {{mono|anih}} header as selecting between two frame formats: with the flag set, each frame is a complete icon or cursor resource; without it, frames would be raw [[device-independent bitmap]]s described by the {{mono|cx}}, {{mono|cy}}, {{mono|cBitCount}} and {{mono|cPlanes}} header fields.<ref name="gff">{{Cite book |last1=Murray |first1=James D. |last2=vanRyper |first2=William |title=Encyclopedia of Graphics File Formats |edition=2nd |date=1996 |publisher=O'Reilly & Associates |isbn=1-56592-161-5 |chapter=Microsoft RIFF}}</ref> This raw-bitmap mode did not appear in Microsoft's own published specification, however, and no version of Windows accepts a frame with the flag unset; in every animated cursor shipped with Windows the flag is set and those four header fields are zero.{{Citation needed|date=July 2026}}
+
+The Animated Cursor Editor for Windows NT (ANIEDIT) provides a reference implementation of the ANI format. Its source code was distributed as a sample in the Windows [[Software development kit|SDK]] — as source only, with compiled binaries provided instead in the [[Windows 95]] and [[Windows NT]] Resource Kits<ref name="gff" /> — and is preserved in the MSDN October 2001 Library.<ref>{{Cite web |title=MSDN Library October 2001 - Internet Archive |url=https://archive.org/details/MSDN_Library_October_2001 |access-date=2025-05-03 |website=archive.org}}</ref>
+
+The 16-bit [[Windows 3.x]] line had no animated cursor support of any kind.{{Citation needed|date=July 2026}} [[Windows NT]] 3.5 was the first version to load and display animated cursors, and shipped a set of ANI files — such as the animated hourglass — as part of its default cursor scheme; these early frames were 16-color (4 bpp) 32×32 images, some using a reversing "ping-pong" playback sequence.{{Citation needed|date=July 2026}} [[Windows 95]] brought animated cursor support to the consumer line, adding a monochrome (1 bpp) fallback image to the first frame for display adapters running in 16 colors.{{Citation needed|date=July 2026}} On [[Windows 9x]], animating a cursor required a protected-mode disk driver together with a suitable display driver; on systems lacking them the pointer was shown in color but did not animate.<ref name="kb123334">{{Cite web |title=Animated Mouse Pointers May Not Work in Windows |url=http://support.microsoft.com/kb/123334 |access-date=2026-07-29 |work=Microsoft Knowledge Base |id=KB123334 |publisher=Microsoft Corporation |archive-date=2007-01-06 |archive-url=https://web.archive.org/web/20070106023913/http://support.microsoft.com/kb/123334 |url-status=bot: unknown }}</ref>
+
+[[Windows Vista]] introduced 32-bit color cursors with its [[Windows Aero|Aero]] theme, and its animated cursors were the first to store several sizes within each frame so that a larger pointer could be drawn at higher [[Dots per inch#Display resolution|display scaling]] — the built-in {{mono|aero_busy.ani}}, for example, carries 32×32, 48×48 and 64×64 variants in every frame, for 100%, 150% and 200% scaling respectively.{{Citation needed|date=July 2026}}
+
+== File structure ==
+An ANI file is a [[Resource Interchange File Format|RIFF]] container with the chunk identifier {{mono|ACON}}. It contains a mandatory animation header chunk ({{mono|anih}}), a mandatory list of frame chunks ({{mono|fram}}), and optional chunks for per-step timing ({{mono|rate}}), frame sequencing ({{mono|seq}}), and metadata ({{mono|INFO}}).
+
+<pre>
+#define AF_ICON     0x1
+
+typedef struct {
+    DWORD cbSizeof;           // 36
+    DWORD cFrames;            // unique frame count
+    DWORD cSteps;             // animation step count
+    DWORD cx, cy;             // unused (legacy)
+    DWORD cBitCount, cPlanes; // unused (legacy)
+    DWORD jifRate;            // default rate in jiffies (1/60 s)
+    DWORD fl;                 // flags; AF_ICON (0x1) must be set; see Sequence and playback
+} ANIHEADER;
+
+RIFF('ACON'
+    [LIST('INFO'
+        [INAM(<ZSTR>)]          // title (optional)
+        [IART(<ZSTR>)]          // author (optional)
+    )]
+    [<DISP-ck>]                 // display preview (optional)
+    'anih'(<ANIHEADER>)
+    ['rate'(<DWORD>...)]        // exactly cSteps DWORDs; per-step rates in jiffies; see Timing
+    ['seq '(<DWORD>...)]        // exactly cSteps DWORDs; 0-based frame indices; see Sequence and playback
+    LIST('fram'
+        'icon'(<icon_data>)...  // exactly cFrames icon chunks
+    )
+)</pre>
+
+The {{mono|cbSizeof}} field must be exactly 36; any other value causes the file to fail to load.{{Citation needed|date=July 2026}} The {{mono|anih}} chunk must appear before {{mono|rate}}, {{mono|seq }}, and the {{mono|fram}} list; this is the only strict ordering constraint defined in the specification.<ref name="riffnew" /> The {{mono|INFO}} list may contain standard RIFF metadata sub-chunks, including {{mono|INAM}} (title) and {{mono|IART}} (author). All are null-terminated strings encoded in ASCII or the system ANSI code page; the original RIFF specification defines ISO 8859/1 as the default.<ref name="riffmci" /> Windows ignores all {{mono|INFO}} sub-chunks when loading a cursor; the metadata is only read by third-party editors.
+
+=== Frames ===
+The {{mono|AF_ICON}} flag in {{mono|anih}} is required and marks each frame in the {{mono|fram}} list as a complete [[ICO (file format)|CUR-format]] resource.<ref name="riffnew" /> Because the frame format is identical to a standalone CUR file, a frame may contain images at multiple sizes within a single chunk — this capability is part of the original 1993 specification. Within each {{mono|icon}} chunk, the {{mono|dwImageOffset}} field of each directory entry is relative to the start of the chunk content and must fit within 16 bits.
+
+{{mono|cFrames}} must be at least 1; a value of 1 is treated as a static cursor. Both {{mono|cFrames}} and {{mono|cSteps}} are effectively 16-bit on modern Windows: non-zero upper bits cause the file to fail to load.{{Citation needed|date=July 2026}} Without a {{mono|seq}} chunk, {{mono|cSteps}} must not exceed {{mono|cFrames}}; with one, every frame index in the table must be less than {{mono|cFrames}}.
+
+Because frames use the ICO/CUR image format, they may also contain [[Portable Network Graphics|PNG]]-compressed images since [[Windows Vista]] (see [[ICO (file format)#PNG format|PNG format]]). PNG compression can reduce file size by around 40× compared to uncompressed BMP for typical semi-transparent cursors; existing Windows cursor tools only emit uncompressed BMP frames.
+
+=== Timing ===
+Frame rates are measured in [[Jiffy (time)|jiffies]], with one jiffy equal to 1/60 of a second, or approximately 16.7 ms.<ref name="aniformat">{{Cite web |title=Description of the ani file format |url=http://www.gdgsoft.com/anituner/help/aniformat.htm |access-date=2026-07-30 |website=AniTuner |publisher=GDGSoft}}</ref> The {{mono|anih}} header specifies a default rate ({{mono|jifRate}}) applied to all steps. The optional {{mono|rate}} chunk overrides this with a per-entry rate table, allowing individual frames to be held for different durations. The table must contain exactly {{mono|cSteps}} entries.
+
+=== Sequence and playback ===
+The optional {{mono|seq}} chunk contains a table of {{mono|cSteps}} frame indices, mapping each animation step to a frame index and allowing frames to be played in any order and reused across multiple steps. For example, an animation with three unique images and the step sequence 0–1–2–1–0 only needs to store three frames while playing five steps, saving storage space. The {{mono|fl}} field also carries a {{mono|0x2}} bit, not part of Microsoft's own published specification but described in early third-party documentation as a sequence flag — conventionally referred to as {{mono|AF_SEQUENCE}} — set when a {{mono|seq}} chunk is present.<ref name="gff" /> It is informational only: Windows parses the {{mono|seq}} chunk unconditionally whenever it appears, regardless of whether the bit is set.{{Citation needed|date=July 2026}}
+
+When an ANI file is used as a [[Windows]] cursor, the sequence loops continuously; the {{mono|fl}} field defines no play-once or other playback-control bits.<ref>{{Cite web |title=file-format-ani |url=https://www.daubnet.com/en/file-format-ani |access-date=2025-05-03 |website=www.daubnet.com}}</ref> An application can also draw a chosen animation step directly with the Win32 {{mono|DrawIconEx}} function, whose {{mono|istepIfAniCur}} parameter selects the frame index to render when the handle refers to an animated cursor.<ref name="drawiconex">{{Cite web |date=2018-12-05 |title=DrawIconEx function (winuser.h) - Win32 apps |url=https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-drawiconex |access-date=2026-08-03 |website=Microsoft Learn |publisher=Microsoft Corporation}}</ref>
+
+== Animated cursor resources ==
+ANI files stored in [[Portable Executable]] binaries use the resource type {{mono|RT_ANICURSOR}} (21) for animated cursors and {{mono|RT_ANIICON}} (22) for animated icons.<ref name="restypes">{{Cite web |date=2018-05-31 |title=Resource Types (Winuser.h) - Win32 apps |url=https://learn.microsoft.com/windows/win32/menurc/resource-types |access-date=2026-07-30 |website=Microsoft Learn |publisher=Microsoft Corporation}}</ref> Unlike static icons and cursors, an animated cursor is embedded as a single unmodified RIFF/ACON blob rather than split into a group resource and individual frame resources.<ref name="resfmt">{{Cite web |date=2018-05-31 |title=Resource File Formats - Win32 apps |url=https://learn.microsoft.com/windows/win32/menurc/resource-file-formats |access-date=2026-07-30 |website=Microsoft Learn |publisher=Microsoft Corporation}}</ref> The Win32 {{mono|LoadImage}}, {{mono|LoadCursor}}, and {{mono|CreateIconFromResource}} functions detect the RIFF/ACON signature automatically and route it to the ANI loader. In a resource-definition script, an animated cursor or icon is declared with the ordinary {{mono|CURSOR}} or {{mono|ICON}} statement pointing at the {{mono|.ani}} file; the resource compiler recognises the animated format and emits an {{mono|RT_ANICURSOR}} or {{mono|RT_ANIICON}} resource rather than the static {{mono|RT_CURSOR}}/{{mono|RT_ICON}} group-and-image pair.<ref name="rc-statements">{{Cite web |date=2018-05-31 |title=Resource-Definition Statements - Win32 apps |url=https://learn.microsoft.com/windows/win32/menurc/resource-definition-statements |access-date=2026-08-03 |website=Microsoft Learn |publisher=Microsoft Corporation}}</ref><ref name="rc-cursor">{{Cite web |date=2018-05-31 |title=CURSOR resource - Win32 apps |url=https://learn.microsoft.com/windows/win32/menurc/cursor-resource |access-date=2026-08-03 |website=Microsoft Learn |publisher=Microsoft Corporation}}</ref>
+
+== Security ==
+Because Windows renders animated cursors automatically from files that may come from untrusted sources, the ANI parser has been the target of several remote-code-execution vulnerabilities. On January 11, 2005, Microsoft's security bulletin MS05-002 fixed three such flaws: insufficient validation of cursor, animated-cursor, and icon files could allow remote code execution ({{CVE|2004-1049}}) or crash the kernel ({{CVE|2004-1305}}) from a malformed file, and a specific stack-based [[buffer overflow]] in the animation-header length field of an ANI file could allow code execution ({{CVE|2005-0416}}); affected systems ranged from [[Windows NT]] through [[Windows Server 2003]].<ref name="ms05-002">{{Cite web |date=January 11, 2005 |title=Microsoft Security Bulletin MS05-002 – Critical: Vulnerability in Cursor and Icon Format Handling Could Allow Remote Code Execution (891711) |url=https://learn.microsoft.com/security-updates/securitybulletins/2005/ms05-002 |access-date=2026-07-29 |publisher=Microsoft Corporation}}</ref><ref name="eeye0416">{{Cite web |last=eEye Digital Security |date=January 11, 2005 |title=Windows ANI File Parsing Buffer Overflow |url=http://eeye.com/html/research/advisories/AD20050111.html |access-date=2026-07-29}}</ref> In late March 2007, a further animated-cursor parsing flaw ({{CVE|2007-0038}}) — discovered by [[Alexander Sotirov]] of Determina Security Research — was disclosed and was already being exploited in the wild. It was a recurrence of the MS05-002 class of bug: the validation added in 2005 checked the length of only the first animation header, so a file carrying a second, malformed {{mono|anih}} header bypassed the check and overflowed a fixed-size buffer.<ref name="giac2007">{{Cite web |last=Gonchigar |first=Shashank |date=October 19, 2007 |title=ANI vulnerability: History repeats |url=https://www.giac.org/paper/gcih/3531/ani-vulnerability-history-repeats/112876 |access-date=2026-07-29 |website=SANS Institute |type=GIAC GCIH Gold Certification}}</ref> Microsoft released bulletin MS07-017 the following week, covering [[Windows 2000]], [[Windows XP]], Windows Server 2003, and [[Windows Vista]].<ref name="sans2007">{{Cite web |last=Frantzen |first=Swa |date=March 30, 2007 |title=Windows Animated Cursor Handling vulnerability - CVE-2007-0038 |url=https://isc.sans.edu/diary/Windows+Animated+Cursor+Handling+vulnerability+-+CVE-2007-0038/2534 |access-date=2026-07-29 |website=SANS Internet Storm Center}}</ref><ref name="ms07-017">{{Cite web |date=April 3, 2007 |title=Microsoft Security Bulletin MS07-017 – Critical: Vulnerabilities in GDI Could Allow Remote Code Execution (925902) |url=https://learn.microsoft.com/security-updates/securitybulletins/2007/ms07-017 |access-date=2026-07-29 |publisher=Microsoft Corporation}}</ref> Later that year, a buffer overflow in the ANI handling of the third-party image viewer [[IrfanView]] 3.99 — showing the risk was not limited to Microsoft's own code — was assigned {{CVE|2007-1867}}.<ref name="cve20071867">{{Cite web |title=CVE-2007-1867 |url=https://www.cve.org/CVERecord?id=CVE-2007-1867 |access-date=2026-07-29 |website=CVE |publisher=MITRE Corporation}}</ref>
+
+== See also ==
+*[[Pointer (user interface)]]
+*[[ICO (file format)]]
+*[[List of icon software]]
+
+==References==
+{{reflist}}
+
+{{Graphics file formats}}
+[[Category:Animated graphics file formats]]
+[[Category:Raster graphics file formats]]
+[[Category:Windows architecture]]
