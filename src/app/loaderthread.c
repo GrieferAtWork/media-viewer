@@ -183,9 +183,9 @@ static void worker_claim_locked(LoaderWorker* w, LoaderThread* loader)
 static DWORD worker_idle_ms(Config* cfg)
 {
     long long ms;
-    config_lock(cfg);
+    config_rlock(cfg);
     ms = cfg->loader_worker_timeout_ms;
-    config_unlock(cfg);
+    config_runlock(cfg);
     return (DWORD)ms;
 }
 
@@ -546,9 +546,9 @@ static int decode_media(Config* cfg, const char* path, MediaProbe* probe, MediaS
     } else {
         LoaderOptions opts;
         opts.stream_frames = true;
-        config_lock(cfg);
+        config_rlock(cfg);
         opts.stream_frames = cfg->stream_animations;
-        config_unlock(cfg);
+        config_runlock(cfg);
 
         LoaderCtx* ctx = NULL;
         LoaderInfo info;

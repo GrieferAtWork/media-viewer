@@ -8,17 +8,20 @@ the next `ui_invalidate()`; the window is not recreated.
 
 ## Locking
 
-One critical section guards the config. Every write path (`config_set*()`,
-`config_note_*()`, `config_reset()`, `config_load*()`, `config_save()`) takes it,
-so writes are atomic and `normalize()` is never observed half-applied. Entry
-points marked `[lock]` take it themselves; the `*_locked` helpers behind them run
-with it already held.
+One SRW lock guards the config: `config_wlock()`/`config_wunlock()` take it
+exclusively, `config_rlock()`/`config_runlock()` in shared mode. Every write
+path (`config_set*()`, `config_note_*()`, `config_reset()`, `config_load*()`,
+`config_save()`) takes it exclusively, so writes are atomic and `normalize()`
+is never observed half-applied; readers may overlap each other but are blocked
+while a writer holds it. Entry points marked `[lock]` take it themselves; the
+`*_locked` helpers behind them run with it already held. Neither mode is
+re-entrant, so a locked entry point never calls another entry point.
 
-`config()` returns a pointer to the shared struct. Only the UI thread sets values,
-so UI code reads it without the lock. Loader threads never write but must hold
-`config_lock()` around a read and copy any string they need while holding it —
-setters free and replace heap strings. Table data (key names, defaults) needs no
-lock.
+`config()` returns a pointer to the shared struct. Only the UI thread sets
+values, so UI code reads it without the lock. Loader threads never write but
+must hold `config_rlock()` around a read and copy any string they need while
+holding it — setters free and replace heap strings. Table data (key names,
+defaults) needs no lock.
 
 ## File
 

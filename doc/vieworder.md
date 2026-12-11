@@ -47,7 +47,7 @@ match the `;`-separated wildcard list of the `view-order-pattern` config
 (`*` any run of characters, `?` exactly one, case-insensitive, whitespace
 between items ignored). It is applied only while the order is being built - a
 file that is opened is displayed whatever its name. The config is read under
-`config_lock()`/`config_unlock()`.
+`config_rlock()`/`config_runlock()`.
 
 ## The Explorer enumeration (`vieworder_explorer.c`)
 

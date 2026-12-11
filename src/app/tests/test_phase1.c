@@ -783,7 +783,7 @@ static DWORD WINAPI config_reader_thread(void* arg)
     const int iterations = (int)(size_t)arg;
 
     for (int i = 0; i < iterations; ++i) {
-        config_lock(cfg);
+        config_rlock(cfg);
 
         /* normalize() guarantees both; a torn read could break either. */
         if (cfg->bar_height < cfg->button_h + 2 * cfg->bar_pad) ++g_lock_inconsist;
@@ -794,10 +794,44 @@ static DWORD WINAPI config_reader_thread(void* arg)
         if (!cfg->font_name || (strcmp(cfg->font_name, "Consolas") != 0 &&
                               strcmp(cfg->font_name, "Segoe UI") != 0)) ++g_lock_inconsist;
 
-        config_unlock(cfg);
+        config_runlock(cfg);
         ++g_lock_reads;
     }
     return 0;
+}
+
+/* SRW locks are not re-entrant: a locked entry point uses the `*_locked`
+   helpers instead of acquiring the lock again. Shared mode still lets two
+   readers hold the lock at the same time. */
+static volatile LONG g_shared_held = 0;
+
+static DWORD WINAPI shared_reader_second(void* arg)
+{
+    Config* cfg = app_config(test_app());
+    HANDLE* events = (HANDLE*)arg;   /* [first_in, second_in] */
+
+    if (WaitForSingleObject(events[0], 2000) != WAIT_OBJECT_0) return 1;
+
+    config_rlock(cfg);
+    InterlockedIncrement(&g_shared_held);
+    gle_warnif(!SetEvent(events[1]));
+    config_runlock(cfg);
+    return 0;
+}
+
+static DWORD WINAPI shared_reader_first(void* arg)
+{
+    Config* cfg = app_config(test_app());
+    HANDLE* events = (HANDLE*)arg;   /* [first_in, second_in] */
+
+    config_rlock(cfg);
+    InterlockedIncrement(&g_shared_held);
+    gle_warnif(!SetEvent(events[0]));
+
+    /* Shared acquisition succeeds while this reader still holds the lock. */
+    DWORD got = WaitForSingleObject(events[1], 2000);
+    config_runlock(cfg);
+    return got == WAIT_OBJECT_0 ? 0 : 1;
 }
 
 static void t1_17_lock_serializes_reads_and_writes(void)
@@ -805,15 +839,25 @@ static void t1_17_lock_serializes_reads_and_writes(void)
     Config* cfg = app_config(test_app());
     start_config("t1-17.ini");
 
-    /* Critical sections are re-entrant: a setter called while the lock is
-       already held must work, not deadlock. */
-    config_lock(cfg);
-    bool nested_ok = config_set_int(cfg, "checker-tile", 20);
-    config_unlock(cfg);
-    config_unlock(cfg);
-    expect(nested_ok, "a setter inside a held lock was rejected");
-    expect(cfg->checker_tile == 20, "the nested setter left checker-tile at %d",
-           cfg->checker_tile);
+    /* Two readers overlap: the second acquires the shared lock while the first
+       still holds it. A blocking acquisition would leave the second reader
+       stuck and the count at 1. */
+    HANDLE events[2] = { CreateEvent(NULL, TRUE, FALSE, NULL),
+                         CreateEvent(NULL, TRUE, FALSE, NULL) };
+    HANDLE a = CreateThread(NULL, 0, shared_reader_first, events, 0, NULL);
+    HANDLE b = CreateThread(NULL, 0, shared_reader_second, events, 0, NULL);
+    expect(a != NULL && b != NULL, "could not start the shared readers");
+
+    DWORD wa = WaitForSingleObject(a, 2000);
+    DWORD wb = WaitForSingleObject(b, 2000);
+    gle_warnif(!CloseHandle(a));
+    gle_warnif(!CloseHandle(b));
+    gle_warnif(!CloseHandle(events[0]));
+    gle_warnif(!CloseHandle(events[1]));
+    expect(wa == WAIT_OBJECT_0 && wb == WAIT_OBJECT_0,
+           "the overlapping readers did not finish");
+    expect(g_shared_held == 2, "only %d readers got the shared lock",
+           (int)g_shared_held);
 
     HANDLE reader = CreateThread(NULL, 0, config_reader_thread,
                                  (void*)(intptr_t)3000, 0, NULL);

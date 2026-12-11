@@ -16,21 +16,6 @@
    a copy for the settings dialog are here. doc/config.md.
    -------------------------------------------------------------------------- */
 
-/* The model's state (the .ini path, the dirty flag, the warnings and the lock)
-   lives in Config itself. */
-
-void config_lock(Config* cfg)
-{
-    app_assert(cfg != NULL);
-    EnterCriticalSection(&cfg->_lock);
-}
-
-void config_unlock(Config* cfg)
-{
-    app_assert(cfg != NULL);
-    LeaveCriticalSection(&cfg->_lock);
-}
-
 /* The config's own warnings, one string per rejected value. */
 static void add_warning(Config* cfg, const char* key, const char* fmt, ...)
 {
@@ -56,16 +41,16 @@ static void add_warning(Config* cfg, const char* key, const char* fmt, ...)
     cfg->_warnings.keys[cfg->_warnings.count++] = tagged;
 }
 
-static void clear_warnings_locked(Config* cfg)   /* caller holds the config lock */
+static void clear_warnings_locked(Config* cfg)   /* caller holds the config write lock */
 {
     config_warnings_clear(&cfg->_warnings);
 }
 
 void config_clear_warnings(Config* cfg)   // [lock]
 {
-    config_lock(cfg);
+    config_wlock(cfg);
     clear_warnings_locked(cfg);
-    config_unlock(cfg);
+    config_wunlock(cfg);
 }
 
 /* ------------------------------------------------------------ file i/o */
@@ -84,7 +69,7 @@ const char* config_path(Config* cfg)
     return cfg->_path;
 }
 
-static char* serialize_locked(Config* cfg)   /* caller holds the config lock */
+static char* serialize_locked(Config* cfg)   /* caller holds a config lock */
 {
     Buf b;
     buf_init(&b);
@@ -111,31 +96,31 @@ static char* serialize_locked(Config* cfg)   /* caller holds the config lock */
 
 bool config_save(Config* cfg)   // [lock]
 {
-    config_lock(cfg);
-    if (!cfg->_dirty) { config_unlock(cfg); return false; }
+    config_wlock(cfg);
+    if (!cfg->_dirty) { config_wunlock(cfg); return false; }
 
     char* text = serialize_locked(cfg);
-    if (!text) { config_unlock(cfg); return false; }
+    if (!text) { config_wunlock(cfg); return false; }
 
     if (!heap_write_file(config_path(cfg), text, strlen(text))) {
         char* why = win_error_text(GetLastError());
         util_set_error("could not write %s (error %s)", path_basename(config_path(cfg)), why);
         free(why);
         free(text);
-        config_unlock(cfg);
+        config_wunlock(cfg);
         return false;
     }
     free(text);
     cfg->_dirty = false;
-    config_unlock(cfg);
+    config_wunlock(cfg);
     return true;
 }
 
 char* config_serialize(Config* cfg)   // [lock]
 {
-    config_lock(cfg);
+    config_rlock(cfg);
     char* out = serialize_locked(cfg);
-    config_unlock(cfg);
+    config_runlock(cfg);
     return out;
 }
 
@@ -157,7 +142,7 @@ static void config_reset_locked(Config* cfg);
 
 bool config_load_file(Config* cfg, const char* path)   // [lock]
 {
-    config_lock(cfg);
+    config_wlock(cfg);
     config_reset_locked(cfg);
 
     size_t len = 0;
@@ -166,7 +151,7 @@ bool config_load_file(Config* cfg, const char* path)   // [lock]
         char* why = win_error_text(GetLastError());
         util_set_error("could not read %s (error %s)", path_basename(path), why);
         free(why);
-        config_unlock(cfg);
+        config_wunlock(cfg);
         return false;
     }
 
@@ -242,7 +227,7 @@ bool config_load_file(Config* cfg, const char* path)   // [lock]
        result does not depend on the order of the lines. */
     config_normalize(cfg);
     cfg->_dirty = false;
-    config_unlock(cfg);
+    config_wunlock(cfg);
     return true;
 }
 
@@ -253,7 +238,7 @@ bool config_load(Config* cfg)   // [lock]
 
 /* ------------------------------------------------------------ defaults */
 
-static void config_reset_locked(Config* cfg)   /* caller holds the config lock */
+static void config_reset_locked(Config* cfg)   /* caller holds the config write lock */
 {
     clear_warnings_locked(cfg);
     /* Every key is written below, so the model needs no zeroing; the string
@@ -271,9 +256,9 @@ static void config_reset_locked(Config* cfg)   /* caller holds the config lock *
 
 void config_reset(Config* cfg)   // [lock]
 {
-    config_lock(cfg);
+    config_wlock(cfg);
     config_reset_locked(cfg);
-    config_unlock(cfg);
+    config_wunlock(cfg);
 }
 
 void config_init(Config* cfg)
@@ -281,13 +266,13 @@ void config_init(Config* cfg)
     app_assert(cfg != NULL);
 
     memset(cfg, 0, sizeof(Config));
-    InitializeCriticalSection(&cfg->_lock);
+    InitializeSRWLock(&cfg->_lock);
     config_reset_locked(cfg);
 }
 
 /* ------------------------------------------------------------ setters */
 
-/* The caller holds the config lock. */
+/* The caller holds the config write lock. */
 static bool config_set_locked(Config* cfg, const char* key_name, const char* value)
 {
     const ConfigKey* k = config_find_key(key_name);
@@ -302,7 +287,7 @@ static bool config_set_locked(Config* cfg, const char* key_name, const char* val
     return true;
 }
 
-static bool set_int_locked(Config* cfg, const char* key_name, long long v)   /* caller holds the config lock */
+static bool set_int_locked(Config* cfg, const char* key_name, long long v)   /* caller holds the config write lock */
 {
     char* text = heap_format("%lld", v);
     bool ok = config_set_locked(cfg, key_name, text);
@@ -312,17 +297,17 @@ static bool set_int_locked(Config* cfg, const char* key_name, long long v)   /* 
 
 bool config_set(Config* cfg, const char* key, const char* value)   // [lock]
 {
-    config_lock(cfg);
+    config_wlock(cfg);
     bool ok = config_set_locked(cfg, key, value);
-    config_unlock(cfg);
+    config_wunlock(cfg);
     return ok;
 }
 
 bool config_set_int(Config* cfg, const char* key, long long value)   // [lock]
 {
-    config_lock(cfg);
+    config_wlock(cfg);
     bool ok = set_int_locked(cfg, key, value);
-    config_unlock(cfg);
+    config_wunlock(cfg);
     return ok;
 }
 
@@ -347,11 +332,11 @@ bool test_config_set_colour(Config* cfg, const char* key, int r, int g, int b) /
 /* The zoom rule a media item's view starts with. */
 ZoomMode config_default_zoom(Config* cfg, MediaKind kind, bool animated)   // [lock]
 {
-    config_lock(cfg);
+    config_rlock(cfg);
     ZoomMode mode = (kind == KIND_VIDEO) ? cfg->default_zoom_video
                   : animated              ? cfg->default_zoom_animation
                                           : cfg->default_zoom_image;
-    config_unlock(cfg);
+    config_runlock(cfg);
     return mode;
 }
 
@@ -359,7 +344,7 @@ ZoomMode config_default_zoom(Config* cfg, MediaKind kind, bool animated)   // [l
 
 void config_note_window_placement(Config* cfg, int x, int y, bool maximized)   // [lock]
 {
-    config_lock(cfg);
+    config_wlock(cfg);
     if (cfg->remember_position) {
         /* Set the flag before the values: a real placement may be exactly the
            placeholder coordinates (-1,-1), which a plain value comparison cannot
@@ -369,24 +354,24 @@ void config_note_window_placement(Config* cfg, int x, int y, bool maximized)   /
         set_int_locked(cfg, "window-y", y);
         config_set_locked(cfg, "window-maximized", maximized ? "true" : "false");
     }
-    config_unlock(cfg);
+    config_wunlock(cfg);
 }
 
 void config_note_window_size(Config* cfg, int logical_w, int logical_h)   // [lock]
 {
-    config_lock(cfg);
+    config_wlock(cfg);
     if (cfg->remember_position) {
         set_int_locked(cfg, "window-width", logical_w);
         set_int_locked(cfg, "window-height", logical_h);
     }
-    config_unlock(cfg);
+    config_wunlock(cfg);
 }
 
 bool config_window_placement_known(Config* cfg)   // [lock]
 {
-    config_lock(cfg);
+    config_rlock(cfg);
     bool known = cfg->window_placement_known;
-    config_unlock(cfg);
+    config_runlock(cfg);
     return known;
 }
 
@@ -396,12 +381,12 @@ bool config_snapshot(Config* cfg, Config* out)   // [lock]
 {
     app_assert(out != NULL);
 
-    config_lock(cfg);
+    config_rlock(cfg);
     memcpy(out, cfg, sizeof(Config));   /* the binding arrays are fixed size */
 
     /* The staged copy is a value model of its own: its own lock, no file,
        nothing dirty, no warnings. */
-    InitializeCriticalSection(&out->_lock);
+    InitializeSRWLock(&out->_lock);
     out->_path           = NULL;
     out->_dirty          = false;
     out->_warnings.items = NULL;
@@ -414,7 +399,7 @@ bool config_snapshot(Config* cfg, Config* out)   // [lock]
     out->view_order_pattern = heap_strdup(out->view_order_pattern);
     out->split_text_pattern = heap_strdup(out->split_text_pattern);
     out->menu_items         = heap_strdup(out->menu_items);
-    config_unlock(cfg);
+    config_runlock(cfg);
 
     if (!out->font_name || !out->ui_font_name || !out->view_order_pattern ||
         !out->split_text_pattern || !out->menu_items) {
@@ -433,14 +418,13 @@ void config_snapshot_free(Config* stage)
     free(stage->view_order_pattern); stage->view_order_pattern = NULL;
     free(stage->split_text_pattern); stage->split_text_pattern = NULL;
     free(stage->menu_items);         stage->menu_items         = NULL;
-    DeleteCriticalSection(&stage->_lock);
 }
 
 bool config_apply(Config* cfg, const Config* stage)   // [lock]
 {
     app_assert(stage != NULL);
 
-    config_lock(cfg);
+    config_wlock(cfg);
 
     /* Window geometry is whatever the staged copy carries: the settings dialog
       writes the keys the main window records back before committing. */
@@ -461,7 +445,7 @@ bool config_apply(Config* cfg, const Config* stage)   // [lock]
     bool derived = config_normalize(cfg);
     if (changed_keys > 0 || derived) cfg->_dirty = true;
 
-    config_unlock(cfg);
+    config_wunlock(cfg);
     return changed_keys > 0;
 }
 
@@ -471,40 +455,30 @@ bool config_apply(Config* cfg, const Config* stage)   // [lock]
 void config_fini(Config* cfg)
 {
     app_assert(cfg != NULL);
-
     config_warnings_free(&cfg->_warnings);
-
     free(cfg->_path);
-    cfg->_path = NULL;
-
     free(cfg->font_name);
-    cfg->font_name = NULL;
     free(cfg->ui_font_name);
-    cfg->ui_font_name = NULL;
     free(cfg->view_order_pattern);
-    cfg->view_order_pattern = NULL;
     free(cfg->split_text_pattern);
-    cfg->split_text_pattern = NULL;
     free(cfg->menu_items);
-    cfg->menu_items = NULL;
-
-    DeleteCriticalSection(&cfg->_lock);
+    DBG_memset(cfg, sizeof(Config));
 }
 
 #ifndef WITHOUT_TESTS
 int test_config_warning_count(Config* cfg)   // [lock]
 {
-    config_lock(cfg);
+    config_rlock(cfg);
     int n = config_warnings_count(&cfg->_warnings);
-    config_unlock(cfg);
+    config_runlock(cfg);
     return n;
 }
 
 const char* test_config_warning(Config* cfg, int i)   // [lock]
 {
-    config_lock(cfg);
+    config_rlock(cfg);
     const char* s = config_warnings_at(&cfg->_warnings, i);
-    config_unlock(cfg);
+    config_runlock(cfg);
     return s;
 }
 
@@ -512,9 +486,9 @@ char* test_config_value_text(Config* cfg, const char* key)   // [lock]
 {
     const ConfigKey* k = config_find_key(key);
     if (!k) return NULL;
-    config_lock(cfg);
+    config_rlock(cfg);
     char* text = config_value_text(cfg, k);
-    config_unlock(cfg);
+    config_runlock(cfg);
     return text;
 }
 
@@ -531,27 +505,27 @@ bool test_config_key_exists(const char* key) { return config_find_key(key) != NU
 int test_config_binding_count(Config* cfg, Command cmd)   // [lock]
 {
     if (cmd <= 0 || cmd >= CMD_COUNT) return 0;
-    config_lock(cfg);
+    config_rlock(cfg);
     int n = cfg->binding_count[cmd];
-    config_unlock(cfg);
+    config_runlock(cfg);
     return n;
 }
 
 const Binding* test_config_binding(Config* cfg, Command cmd, int index)   // [lock]
 {
     if (cmd <= 0 || cmd >= CMD_COUNT || index < 0) return NULL;
-    config_lock(cfg);
+    config_rlock(cfg);
     const Binding* b = (index < cfg->binding_count[cmd])
                      ? &cfg->bindings[cmd][index] : NULL;
-    config_unlock(cfg);
+    config_runlock(cfg);
     return b;
 }
 
 bool test_config_dirty(Config* cfg)   // [lock]
 {
-    config_lock(cfg);
+    config_rlock(cfg);
     bool dirty = cfg->_dirty;
-    config_unlock(cfg);
+    config_runlock(cfg);
     return dirty;
 }
 #endif // !WITHOUT_TESTS

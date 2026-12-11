@@ -192,7 +192,7 @@ typedef struct Config {
     char*            _path;         /* [0..1] [owned] the .ini this model uses             */
     bool             _dirty;        /* a value changed since that file was written         */
     ConfigWarnings   _warnings;     /* [owned] rejected values, one message each           */
-    CRITICAL_SECTION _lock;         /* [1..1] guards every field above: built by
+    SRWLOCK _lock;                  /* [1..1] guards every field above: built by
                                      config_init() or config_snapshot()                    */
 } Config;
 
@@ -277,11 +277,18 @@ bool config_apply(Config* cfg, const Config* stage);      // [lock]
 
 /* `[lock]` on an entry point: it takes the config's own lock, so it is safe
    to call from any thread. Reading through the pointer `app_config()` returns
-   takes no lock: a thread doing so holds config_lock() while it does, since a
-   setter can replace a heap string at any moment. An entry point without the
-   mark touches only the static key table. */
-void config_lock(Config* cfg);
-void config_unlock(Config* cfg);
+   takes no lock: a thread doing so holds a config read lock while it does,
+   since a setter can replace a heap string at any moment. An entry point
+   without the mark touches only the static key table.
+
+   The lock is an SRW lock: `config_rlock()`/`config_runlock()` take it in
+   shared mode (readers may overlap), `config_wlock()`/`config_wunlock()` take
+   it exclusively. Neither mode can be acquired recursively: a locked entry
+   point calls the `*_locked` helpers, never another entry point. */
+#define config_rlock(cfg) AcquireSRWLockShared(&(cfg)->_lock)
+#define config_runlock(cfg) ReleaseSRWLockShared(&(cfg)->_lock)
+#define config_wlock(cfg) AcquireSRWLockExclusive(&(cfg)->_lock)
+#define config_wunlock(cfg) ReleaseSRWLockExclusive(&(cfg)->_lock)
 
 /* Set up the model in the storage the caller provides: the lock, the warnings
    and the documented defaults. */

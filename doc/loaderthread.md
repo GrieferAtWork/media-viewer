@@ -162,7 +162,7 @@ still answers `test_loader_first_frame` before its terminal state.
 - The terminal hand-over of a decode (queueing its stage, clearing `_overlay_armed`,
   writing the status) runs with `_lock` held.
 - `g_pool`/`g_pool_count` and the `_claim` events are guarded by `g_pool_lock`.
-- Config reads from the loader thread use `config_lock()`/`config_unlock()`.
+- Config reads from the loader thread use `config_rlock()`/`config_runlock()`.
 - `loader_thread_fini(loader)` sets `_stop_requested`, wakes the pump, waits for
   `_finished_event`, parks or joins the worker, clears the stages, destroys the playback
   object the worker made, closes the events and fills the instance with `0xCC`. A failed

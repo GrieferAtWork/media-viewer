@@ -252,17 +252,17 @@ const char* posstore_path(const PosStore* store)
 
 bool posstore_wants_video_positions(Config* cfg)   // [lock]
 {
-    config_lock(cfg);
+    config_rlock(cfg);
     bool on = cfg->remember_video_position;
-    config_unlock(cfg);
+    config_runlock(cfg);
     return on;
 }
 
 bool posstore_wants_text_positions(Config* cfg)   // [lock]
 {
-    config_lock(cfg);
+    config_rlock(cfg);
     bool on = cfg->remember_text_position;
-    config_unlock(cfg);
+    config_runlock(cfg);
     return on;
 }
 

@@ -333,9 +333,9 @@ static AVCodecContext* open_video_decoder(const LibFFmpeg* ff, Decoder* d,
     }
 
     Config* cfg = window_config(d->_video->_owner_window);
-    config_lock(cfg);
+    config_rlock(cfg);
     int choice = cfg->video_hw_decode;
-    config_unlock(cfg);
+    config_runlock(cfg);
 
     if (choice != HW_NONE) {
         for (int i = 0; i < (int)countof(g_hw_ways); ++i) {
@@ -558,9 +558,9 @@ static bool loop_rewind(Decoder* d)
     app_assert(d != NULL);
 
     Config* cfg = window_config(v->_owner_window);
-    config_lock(cfg);
+    config_rlock(cfg);
     bool looping = cfg->loop_videos;
-    config_unlock(cfg);
+    config_runlock(cfg);
     if (!looping) return false;
 
     AcquireSRWLockShared(&v->_lock);

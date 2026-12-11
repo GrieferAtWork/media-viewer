@@ -119,6 +119,7 @@ runs. Passing alone, it closes normally.
 
 ```
   FAIL  T12.8    1 watches are live for two directories, expected 2
+  FAIL  T12.8    1 files are registered in one directory, expected 2
 ```
 
 The watch threads start late under load, so one directory is not yet registered when

@@ -73,7 +73,7 @@ static const ConfigKey g_keys[] = {
     {"text-caret-alpha",      "Caret opacity",             CFG_INT,     "200",     OFF(caret_alpha),           0,      255,   true,  true,  {NULL}, 0, 0, "text", "Text pane", "Caret"},
     {"text-caret-blink-ms",   "Caret blink period",        CFG_INT,     "500",     OFF(caret_blink_ms),        0,      10000, true,  true,  {NULL}, 0, 0, "text", "Text pane", "Caret"},
     {"text-caret-width",      "Caret thickness",           CFG_INT,     "1",       OFF(caret_width),           1,      10,    true,  true,  {NULL}, 0, 0, "text", "Text pane", "Caret"},
-    {"text-tab-width",        "Tab width",                CFG_INT,     "4",       OFF(tab_width),             1,      1024,  true,  true,  {NULL}, 0, 0, "text", "Text pane", "Margins"},
+    {"text-tab-width",        "Tab width",                 CFG_INT,     "4",       OFF(tab_width),             1,      1024,  true,  true,  {NULL}, 0, 0, "text", "Text pane", "Margins"},
     {"text-number-pad",       "Number-column gap",         CFG_INT,     "10",      OFF(number_pad),            0,      10000, true,  true,  {NULL}, 0, 0, "text", "Text pane", "Margins"},
     {"text-whitespace-size",  "Visible-whitespace dot size", CFG_INT,   "1",       OFF(whitespace_size),       0,      10,    true,  true,  {NULL}, 0, 0, "text", "Text pane", "Margins"},
 

@@ -85,9 +85,9 @@ bool thumbcache_lookup(Config* cfg, const char* path, bool* sta, Image* out)
        under the self-test suite. */
     if (stubs_active()) return false;
 
-    config_lock(cfg);
+    config_rlock(cfg);
     bool enabled = cfg->shell_thumbnail_cache;
-    config_unlock(cfg);
+    config_runlock(cfg);
     if (!enabled) return false;
 
     if (!sta_ready(sta)) return false;

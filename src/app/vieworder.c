@@ -61,10 +61,10 @@ bool vo_name_matches(Config* cfg, const char* name)   // [lock]
 {
     if (!name) return false;
 
-    config_lock(cfg);
+    config_rlock(cfg);
     const char* p = cfg->view_order_pattern;
     bool matched = name_matches_patterns(p, name);
-    config_unlock(cfg);
+    config_runlock(cfg);
     return matched;
 }
 
@@ -418,9 +418,9 @@ static bool loop_enabled(const ViewOrder* order)
 {
     Config* cfg = window_config(order->_owner_window);
     bool loop;
-    config_lock(cfg);
+    config_rlock(cfg);
     loop = cfg->loop_vieworder;
-    config_unlock(cfg);
+    config_runlock(cfg);
     return loop;
 }
 

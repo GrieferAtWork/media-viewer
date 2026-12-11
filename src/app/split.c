@@ -237,11 +237,11 @@ static int cache_sync(MediaSplit* s)
     app_assert(s != NULL);
 
     int want_prev, want_next, cap;
-    config_lock(window_config(s->_owner_window));
+    config_rlock(window_config(s->_owner_window));
     want_prev = window_config(s->_owner_window)->preload_prev_count;
     want_next = window_config(s->_owner_window)->preload_next_count;
     cap       = window_config(s->_owner_window)->preload_thread_limit;
-    config_unlock(window_config(s->_owner_window));
+    config_runlock(window_config(s->_owner_window));
 
     cache_reserve(&s->_cache_prev, want_prev);
     cache_reserve(&s->_cache_next, want_next);

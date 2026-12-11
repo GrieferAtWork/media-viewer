@@ -144,9 +144,9 @@ Video* video_create(Window* owner_window, LoaderThread* loader, const char* path
     v->_ffmpeg       = ff;
     v->_path         = heap_strdup(path);
 
-    config_lock(cfg);
+    config_rlock(cfg);
     v->_ahead_ms     = cfg->video_decode_ahead_ms;
-    config_unlock(cfg);
+    config_runlock(cfg);
 
     v->_volume       = 100;
     v->_seek_ms      = -1;
@@ -162,9 +162,9 @@ Video* video_create(Window* owner_window, LoaderThread* loader, const char* path
         return NULL;
     }
 
-    config_lock(cfg);
+    config_rlock(cfg);
     bool autoplay = cfg->autoplay;
-    config_unlock(cfg);
+    config_runlock(cfg);
     if (autoplay) video_set_playing(v, true);
     return v;
 }
