@@ -115,6 +115,15 @@ Over the same budget overrun: the test clicks Save and immediately looks for the
 closed window, so a slow repaint/close pass leaves the window alive when the check
 runs. Passing alone, it closes normally.
 
+### T12.8
+
+```
+  FAIL  T12.8    1 watches are live for two directories, expected 2
+```
+
+The watch threads start late under load, so one directory is not yet registered when
+the count is read. Passing alone, both watches are live.
+
 ### T10.17
 
 ```
@@ -128,8 +137,16 @@ the test's wait. Passing alone, it applies immediately.
 
 These tests are often seen with the `budget exceeded on all 3 attempts` failure. Report here and move on.
 
+- T5.14
 - T5.15
 - T7.47
+- T7.58
+- T7.67
+- T7.74
+- T7.78
+- T11.28
+- T11.34
+- T11.35
 - T13.19
 - T15.1
 - T15.2

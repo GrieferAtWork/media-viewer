@@ -723,6 +723,62 @@ static void t15_60_scrolling_shifts_every_control_with_the_page(void)
     test_settings_close(s);
 }
 
+/* -------------------------------------------------------------- T15.76 */
+
+/* The arrows of an int setting are a scroll-bar control: their movement is
+   reported to the page window, and must not scroll it. */
+static void t15_76_the_spin_arrows_keep_the_page_scrolled(void)
+{
+    SettingsWindow* s = test_settings_open();
+    if (!s) return;
+
+    test_settings_tab(s, "all");
+    resize_settings(s, 780, 620);
+
+    scroll_to(s, SB_PAGEDOWN, 0);
+    int pos = s->_scroll_pos;
+    expect(pos > 0, "the All settings page did not scroll");
+
+    int px, py, pw, ph;
+    expect(test_settings_panel_rect(s, &px, &py, &pw, &ph), "the page has no rectangle");
+
+    HWND spin = test_settings_spin(s, "bar-pad");
+    expect(spin != NULL, "bar-pad has no arrows");
+
+    RECT rc;
+    expect(GetWindowRect(spin, &rc), "the arrows have no rectangle");
+    int cx = (rc.left + rc.right) / 2;
+
+    int before = (int)SendMessageW(spin, UDM_GETPOS32, 0, 0);
+
+    /* The up arrow: clicked. */
+    SendMessageW(spin, WM_LBUTTONDOWN, 0, MAKELONG(cx, rc.top + 2));
+    SendMessageW(spin, WM_LBUTTONUP,   0, MAKELONG(cx, rc.top + 2));
+
+    expect((int)SendMessageW(spin, UDM_GETPOS32, 0, 0) > before,
+           "the arrows of 'bar-pad' did not step its value from %d", before);
+
+    expect(s->_scroll_pos == pos, "the arrows of 'bar-pad' moved the page from %d to %d",
+           pos, s->_scroll_pos);
+
+    SCROLLINFO si;
+    if (test_settings_scroll_info(s, &si))
+        expect(si.nPos == pos, "the thumb moved from %d to %d", pos, si.nPos);
+
+    for (int r = 0; r < s->_row_count; ++r) {
+        const SettingsRow* row = &s->_rows[r];
+        if (row->type != ROW_CONTROL) continue;
+
+        int x, y, w, hh;
+        const char* name = config_key_table(NULL)[row->key].name;
+        if (!test_settings_row_rect(s, name, &x, &y, &w, &hh)) continue;
+        expect(y == py + row->y - pos, "the arrows of 'bar-pad' moved the '%s' control to %d, expected %d",
+               name, y, py + row->y - pos);
+    }
+
+    test_settings_close(s);
+}
+
 const Test phase15_scroll_tests[] = {
     UNIT_TEST("T15.31", "the scrollbar shows up only when the page overflows",      t15_31_the_scrollbar_appears_only_when_the_page_overflows),
     UNIT_TEST("T15.32", "line, page and thumb requests move the page and the thumb",t15_32_scrolling_moves_the_rows_and_the_thumb),
@@ -734,5 +790,6 @@ const Test phase15_scroll_tests[] = {
     UNIT_TEST("T15.45", "the mouse wheel scrolls the page by rows",                 t15_45_the_wheel_scrolls_the_page),
     UNIT_TEST("T15.49", "the page is a window with a standard scroll bar",          t15_49_the_page_is_a_window_with_a_scroll_bar),
     UNIT_TEST("T15.60", "scrolling shifts every control with the page",              t15_60_scrolling_shifts_every_control_with_the_page),
+    UNIT_TEST("T15.76", "the arrows of an int setting do not scroll the page",       t15_76_the_spin_arrows_keep_the_page_scrolled),
     TEST_TABLE_END
 };

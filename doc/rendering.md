@@ -503,7 +503,9 @@ the thumb is as tall as the visible page. The page window handles `WM_VSCROLL`
 (`SB_LINEUP`/`SB_LINEDOWN` one row, `SB_PAGEUP`/`SB_PAGEDOWN` one page, `SB_THUMBTRACK` and
 `SB_THUMBPOSITION` the reported position) and `WM_MOUSEWHEEL`, which moves the page by one
 row per notch in the direction of the rotation; the owner window answers `WM_MOUSEWHEEL` the
-same way.
+same way. A `WM_VSCROLL` whose `lParam` names a scroll-bar control — the up-down arrows of an
+int key report their own movement to their owner — is ignored: only the standard scroll bar,
+which sends `lParam` NULL, moves the page.
 
 The layout runs only when something changed: tab, filter, size, dpi, any edit of a binding's
 triggers, Apply, Save or Cancel set a dirty flag, and `settings_layout()` returns immediately

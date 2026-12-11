@@ -152,6 +152,11 @@ LRESULT CALLBACK settings_panel_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return panel_button_color(s, (HDC)wp, (HWND)lp);
 
         case WM_VSCROLL:
+            /* A scroll-bar control reports its own movement to its owner: the
+               up-down arrows of an int setting are such a control, and only the
+               page's standard scroll bar (lParam NULL) scrolls the page. */
+            if (lp) return 0;
+
             switch (LOWORD(wp)) {
                 case SB_LINEUP:        settings_set_scroll(s, s->_scroll_pos - dpi_scale(SET_ROW_H, GetDpiForWindow(hwnd))); break;
                 case SB_LINEDOWN:      settings_set_scroll(s, s->_scroll_pos + dpi_scale(SET_ROW_H, GetDpiForWindow(hwnd))); break;
