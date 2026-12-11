@@ -108,6 +108,9 @@ A general-purpose image/video/text viewer application for Windows.
 - `/build/tools/<name>/...`: Object files for tools
 - `/doc`: Implementation documentation
 - `/doc/index.md`: Overview of documentation
+- `/doc/tasks/...`: Implementation plans and tasks (by implementer, for implementer)
+	- Tests listed here are a lower bound; implementation may have more tests
+	- Approved by customer; do not edit
 - `/media`: Doc media files
 - `/src/app`: Source code for "media-viewer"
 - `/src/external`: External dependencies
@@ -120,9 +123,6 @@ A general-purpose image/video/text viewer application for Windows.
 - `/tools/<name>/...`: Input/output data for tools
 - `/build.bat`: Build `/out/media-viewer-d.exe` (`--release` for `media-viewer-r.exe`)
 - `/test.bat`: Run the entire "self-test suite" on `/out/media-viewer-d.exe` (`--release` for `media-viewer-r.exe`)
-- `/PLAN.md`: Detailed, step-by-step plan (by implementer, for implementer)
-	- Tests listed here are a lower bound; implementation may have more tests
-	- Approved by customer; do not edit
 
 ## Agent Directives
 
