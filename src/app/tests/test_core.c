@@ -2,6 +2,7 @@
 //
 
 #include "test_core.h"
+#include "../test_context.h"
 #include "fixtures.h"
 #include "../util.h"
 #include "../window.h"
@@ -101,67 +102,41 @@ static const struct { int phase; const Test* tests; } g_tables[] = {
     { 17, phase17_cursor_tests },
 };
 
-#define TABLE_COUNT (int)countof(g_tables)
-
-/* The app the whole suite runs on: the harness owns its storage. */
-static Application g_test_app;
-Application* test_app(void) { return &g_test_app; }
-
-static int g_failure_count  = 0;
-static int g_probe_depth    = 0;
-static int g_probe_failures = 0;
-
-static const char*   g_current_id    = "";
-static LARGE_INTEGER g_qpc_freq;
-static LARGE_INTEGER g_test_start;
-
-static char* g_selftest_dir = NULL;
-static char* g_media_dir    = NULL;
 
 static int test_total(void)
 {
     int n = 0;
-    for (int t = 0; t < TABLE_COUNT; ++t)
+    for (int t = 0; t < (int)countof(g_tables); ++t)
         for (const Test* test = g_tables[t].tests; test->id; ++test) ++n;
     return n;
 }
 
-void test_shutdown(void)
-{
-    free(g_selftest_dir);
-    free(g_media_dir);
-    g_selftest_dir = NULL;
-    g_media_dir    = NULL;
-}
-
 static void record_failure(const char* message)
 {
-    if (g_probe_depth > 0) {
-        g_probe_failures++;          /* expected: a probe deliberately fails */
+    TestContext* ctx = test_context();
+    if (ctx->probe_depth > 0) {
+        ctx->probe_failures++;         /* expected: a probe deliberately fails */
         return;
     }
 
-    g_failure_count++;
+    ctx->failure_count++;
     printf("  FAIL  %-8s %s\n", test_current_id(), message);
     fflush(stdout);
 }
 
 
-static const char* g_current_failure_pred = NULL;
-static const char* g_current_failure_file = NULL;
-static int g_current_failure_line = 0;
-static DWORD g_current_failure_thread = 0;
-
 void _test_start_failure(const char* pred, const char* file, int line)
 {
-    g_current_failure_pred = pred;
-    g_current_failure_file = file;
-    g_current_failure_line = line;
-    g_current_failure_thread = GetCurrentThreadId();
+    TestContext* ctx = test_context();
+    ctx->failure_pred   = pred;
+    ctx->failure_file   = file;
+    ctx->failure_line   = line;
+    ctx->failure_thread = GetCurrentThreadId();
 }
 
 void _test_commit_failure(const char* fmt, ...)
 {
+    TestContext* ctx = test_context();
     va_list ap;
     va_start(ap, fmt);
     char* msg = heap_format_v(fmt, ap);
@@ -169,9 +144,9 @@ void _test_commit_failure(const char* fmt, ...)
 
     record_failure(msg ? msg : "(could not format the failure message)");
     free(msg);
-    g_current_failure_pred = NULL;
-    g_current_failure_file = NULL;
-    g_current_failure_line = 0;
+    ctx->failure_pred = NULL;
+    ctx->failure_file = NULL;
+    ctx->failure_line = 0;
 }
 
 static void mark_red(unsigned char* px, int w, int h, int x, int y)
@@ -255,16 +230,17 @@ void expect_region_is(const Frame* f, int x0, int y0, int x1, int y1,
     dump_failure_frame(f, x0, y0, x1, y1);
 }
 
-void test_probe_begin(void) { g_probe_depth++; g_probe_failures = 0; }
-int  test_probe_end(void)   { if (g_probe_depth > 0) g_probe_depth--; return g_probe_failures; }
+void test_probe_begin(void) { TestContext* ctx = test_context(); ctx->probe_depth++; ctx->probe_failures = 0; }
+int  test_probe_end(void)   { TestContext* ctx = test_context(); if (ctx->probe_depth > 0) ctx->probe_depth--; return ctx->probe_failures; }
 
-const char* test_current_id(void) { return g_current_id; }
+const char* test_current_id(void) { return test_context()->current_id; }
 
 static long long live_elapsed_ms(void)
 {
+    TestContext* ctx = test_context();
     LARGE_INTEGER now;
     gle_warnif(!QueryPerformanceCounter(&now));
-    return (now.QuadPart - g_test_start.QuadPart) * 1000 / g_qpc_freq.QuadPart;
+    return (now.QuadPart - ctx->test_start.QuadPart) * 1000 / ctx->qpc_freq.QuadPart;
 }
 
 long long test_elapsed_ms(void)     { return live_elapsed_ms(); }
@@ -277,36 +253,10 @@ bool test_budget_would_trip(long long ms) { return ms > TEST_BUDGET_MS; }
 /* The attempt after which a slow test is no longer re-run and is failed. */
 bool test_budget_is_last_attempt(int attempt) { return attempt >= TEST_BUDGET_ATTEMPTS; }
 
-int test_failure_count(void) { return g_failure_count; }
+int test_failure_count(void) { return test_context()->failure_count; }
 
-static void init_paths(void)
-{
-    if (g_selftest_dir) return;
-
-    /* Paths are initialised lazily so fixtures can be prepared before the
-       first test runs; without this fixture_path() returns a bare relative
-       name and the files land in whatever the current directory is. */
-    char* module_dir = heap_module_dir();
-    char* root       = heap_parent_dir(module_dir);   /* exe lives in <root>\out */
-    const char* base = root ? root : module_dir;
-
-    g_selftest_dir = heap_join_path(base, "build\\selftest");
-    g_media_dir    = heap_join_path(g_selftest_dir, "media");
-
-    wchar_t* w_dir   = wide_from_utf8(g_selftest_dir);
-    wchar_t* w_media = wide_from_utf8(g_media_dir);
-    (void)CreateDirectoryW(w_dir, NULL); /* Assumed to fail with ERROR_ALREADY_EXISTS */
-    (void)CreateDirectoryW(w_media, NULL); /* ditto */
-    free(w_dir);
-    free(w_media);
-
-    /* `base` is an alias of root or module_dir: free the owners, not the alias. */
-    free(root);
-    free(module_dir);
-}
-
-const char* selftest_dir(void)       { init_paths(); return g_selftest_dir; }
-const char* selftest_media_dir(void) { init_paths(); return g_media_dir; }
+const char* selftest_dir(void)       { return test_context()->selftest_dir; }
+const char* selftest_media_dir(void) { return test_context()->media_dir; }
 
 /* ---------------------------------------------------------------- scene helpers
    Every UI test builds and tears down a scene the same way, both times running
@@ -358,16 +308,6 @@ MediaRect test_display_rect(Window* win)
     return r;
 }
 
-/* The harness pins every default zoom to 100% so a fresh view's geometry is
-   predictable: doc/harness.md. */
-static void pin_zoom_defaults(void)
-{
-    Config* cfg = app_config(test_app());
-    config_set(cfg, "default-zoom-image",     "100");
-    config_set(cfg, "default-zoom-animation", "100");
-    config_set(cfg, "default-zoom-video",     "100");
-}
-
 void test_reset_view_zoom(Media* item)
 {
     Config* cfg = app_config(test_app());
@@ -378,13 +318,8 @@ void test_reset_view_zoom(Media* item)
 
 void test_close_scene(Window* win, Frame* f)
 {
-    Config* cfg = app_config(test_app());
+    (void)win;
     test_frame_free(f);
-    config_reset(cfg);
-    pin_zoom_defaults();
-    render_set_status_text(window_render(win), "no media loaded");
-    test_window_set_size_logical(win, cfg->logical_w, cfg->logical_h);
-    ui_invalidate(window_render(win));
 }
 
 bool test_control_shown(HWND h)
@@ -427,12 +362,13 @@ int test_ink_extent(const Frame* f, int y0, int y1, int* left, int* right)
    touched here: every test builds and destroys its own window. */
 static void test_reset_state(void)
 {
+    loader_pool_clear(); /* no worker thread is parked      */
+    test_context_reset();
     Config* cfg = app_config(test_app());
-    loader_pool_clear();                  /* no worker thread is parked      */
-    config_reset(cfg);                       /* the documented defaults         */
-    pin_zoom_defaults();
-    config_set(cfg, "video-hardware-decode", "none");   /* deterministic decoding */
-    /* Preloading is off: a test that needs the cache sets the counts itself. */
+    config_set(cfg, "default-zoom-image",     "100");
+    config_set(cfg, "default-zoom-animation", "100");
+    config_set(cfg, "default-zoom-video",     "100");
+    config_set(cfg, "video-hardware-decode",  "none");
     test_config_set_int(cfg, "preload-prev-count", 0);
     test_config_set_int(cfg, "preload-next-count", 0);
     test_config_set_int(cfg, "preload-threads", 0);
@@ -471,11 +407,12 @@ static void run_test(const Test *test)
    the next attempt decides on its own. Returns false when it was too slow. */
 static bool test_attempt(const Test *test, long long *elapsed_out)
 {
+    TestContext* ctx = test_context();
     test_reset_state();
 
-    int failures_before = g_failure_count;
-    g_current_id = test->id;
-    gle_warnif(!QueryPerformanceCounter(&g_test_start));
+    int failures_before = ctx->failure_count;
+    ctx->current_id = test->id;
+    gle_warnif(!QueryPerformanceCounter(&ctx->test_start));
 
     run_test(test);
 
@@ -483,7 +420,7 @@ static bool test_attempt(const Test *test, long long *elapsed_out)
     *elapsed_out = elapsed;
 
     if (elapsed > TEST_BUDGET_MS) {
-        g_failure_count = failures_before;
+        ctx->failure_count = failures_before;
         return false;
     }
     return true;
@@ -508,9 +445,7 @@ static bool string_in_list(const char** list, int count, const char* value)
 int test_run_all(const int* phases, int phase_count,
                  const char** only_ids, int only_count, bool verbose)
 {
-    app_init(test_app());
-    init_paths();
-    gle_warnif(!QueryPerformanceFrequency(&g_qpc_freq));
+    TestContext* ctx = test_context();
 
     int ran = 0;
     int passed = 0;
@@ -519,12 +454,12 @@ int test_run_all(const int* phases, int phase_count,
     printf("self-test suite: %d test(s)\n", test_total());
     fflush(stdout);
 
-    for (int t = 0; t < TABLE_COUNT; ++t) {
+    for (int t = 0; t < (int)countof(g_tables); ++t) {
         if (phase_count > 0 && !int_in_list(phases, phase_count, g_tables[t].phase)) continue;
         for (const Test* test = g_tables[t].tests; test->id; ++test) {
             if (only_count > 0 && !string_in_list(only_ids, only_count, test->id)) continue;
 
-            int failures_before = g_failure_count;
+            int failures_before = ctx->failure_count;
             long long ms[TEST_BUDGET_ATTEMPTS] = {0};
             int attempts = 0;
             bool inside_budget = false;
@@ -561,7 +496,7 @@ int test_run_all(const int* phases, int phase_count,
             }
 
             ran++;
-            if (g_failure_count == failures_before) {
+            if (ctx->failure_count == failures_before) {
                 if (attempts > 1) {
                     re_ran++;
                     long long slowest = 0;
@@ -585,7 +520,7 @@ int test_run_all(const int* phases, int phase_count,
         }
     }
 
-    g_current_id = "";
+    ctx->current_id = "";
 
     printf("\n");
     if (ran == 0) {
@@ -602,25 +537,23 @@ int test_run_all(const int* phases, int phase_count,
     if (re_ran)
         printf("%d test(s) needed a re-run to stay inside the budget\n", re_ran);
 
-    if (g_failure_count == 0) {
+    if (ctx->failure_count == 0) {
         printf("ALL TESTS PASSED (%d)\n", ran);
         return 0;
     }
 
-    printf("%d assertion(s) failed, %d test(s) passed\n", g_failure_count, passed);
-    app_fini(test_app());
+    printf("%d assertion(s) failed, %d test(s) passed\n", ctx->failure_count, passed);
     return 1;
 }
 
 void test_list(void)
 {
     printf("%d test(s):\n", test_total());
-    for (int t = 0; t < TABLE_COUNT; ++t)
+    for (int t = 0; t < (int)countof(g_tables); ++t)
         for (const Test* test = g_tables[t].tests; test->id; ++test)
             printf("  %-8s  phase %2d  %s\n", test->id, g_tables[t].phase, test->name);
     fflush(stdout);
 }
-
 
 
 
@@ -674,7 +607,8 @@ int _test_exception_filter(const char* thread_name, /*DWORD*/unsigned long code)
 
 void _test_report_context(void)
 {
-    if (g_current_failure_pred && g_current_failure_thread == GetCurrentThreadId()) {
+    const TestContext* ctx = test_context();
+    if (ctx->failure_pred && ctx->failure_thread == GetCurrentThreadId()) {
         /* In case the assertion failure happened while trying to evaluate the message-
            arguments of an `expect()` -- since evaluation of those arguments is a rarely
            traveled code-path (after all: tests don't usually fail, and even if they do:
@@ -684,7 +618,7 @@ void _test_report_context(void)
            to make debugging as straight-format as possible. */
         record_failure("<unable to construct message>");
         printf("%s(%d): while evaluating message arguments of `expect(%s, ...)`:\n",
-               g_current_failure_file, g_current_failure_line, g_current_failure_pred);
+               ctx->failure_file, ctx->failure_line, ctx->failure_pred);
     }
 }
 
@@ -735,14 +669,15 @@ static void gle_output_int(int v)
 
 void _gle_emit_warning(const char* expr, const char* file, int line, const char* func)
 {
+    const TestContext* ctx = test_context();
     DWORD err = GetLastError();
     if (err == 0)
         return; /* Deal with functions that return error-values but don't set errors. */
     if (!stubs_active() && !IsDebuggerPresent())
         return;
     gle_output_string("[warn:");
-    if (g_current_id && *g_current_id) {
-        gle_output_string(g_current_id);
+    if (ctx->current_id && *ctx->current_id) {
+        gle_output_string(ctx->current_id);
         gle_output_string(":");
     }
     gle_output_string(test_simplify_file(file));

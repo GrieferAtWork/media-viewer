@@ -92,7 +92,7 @@ static char* serialize_locked(Config* cfg)   /* caller holds the config lock */
 
     int count = config_key_count();
     for (int i = 0; i < count; ++i) {
-        const ConfigKey* key = config_key_table(NULL) + i;
+        const ConfigKey* key = config_key_table() + i;
 
         /* A remembered placement is written as a group; with none, its keys are
            omitted. */
@@ -262,7 +262,7 @@ static void config_reset_locked(Config* cfg)   /* caller holds the config lock *
 
     int count = config_key_count();
     for (int i = 0; i < count; ++i) {
-        const ConfigKey* key = config_key_table(NULL) + i;
+        const ConfigKey* key = config_key_table() + i;
         config_value_set(cfg, key, key->def, NULL, NULL, false);
     }
     config_normalize(cfg);
@@ -448,7 +448,7 @@ bool config_apply(Config* cfg, const Config* stage)   // [lock]
     int changed_keys = 0;
     int count = config_key_count();
     for (int i = 0; i < count; ++i) {
-        const ConfigKey* key = config_key_table(NULL) + i;
+        const ConfigKey* key = config_key_table() + i;
         char* text = config_value_text(work, key);
         if (text) {
             bool moved = false;

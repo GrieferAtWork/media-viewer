@@ -22,7 +22,7 @@ static bool key_listed(const SettingsWindow* s, const ConfigKey* key, const char
 
 static int compare_names(const void* a, const void* b)
 {
-    const ConfigKey* table = config_key_table(NULL);
+    const ConfigKey* table = config_key_table();
     return _stricmp(table[*(const int*)a].name, table[*(const int*)b].name);
 }
 
@@ -510,7 +510,7 @@ void settings_layout(SettingsWindow* s)
     perf_span(all);
 
     UINT dpi = GetDpiForWindow(s->_hwnd);
-    const ConfigKey* table = config_key_table(NULL);
+    const ConfigKey* table = config_key_table();
 
     s->_tab = (int)TabCtrl_GetCurSel(s->_tabs);
     if (s->_tab < 0 || s->_tab >= SETTINGS_TAB_COUNT) s->_tab = 0;

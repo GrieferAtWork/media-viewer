@@ -71,7 +71,7 @@ static void t15_19_each_kind_uses_its_widget(void)
     if (!s) return;
 
     test_settings_tab(s, "all");
-    const ConfigKey* table = config_key_table(NULL);
+    const ConfigKey* table = config_key_table();
 
     for (int i = 0; i < config_key_count(); ++i) {
         const ConfigKey* key = &table[i];
@@ -215,7 +215,7 @@ static void t15_22_selecting_in_a_dropdown_stages_the_value(void)
             SendMessageW(combo, CB_SETCURSEL, sel, 0);
             /* Picking an item in the list sends CBN_SELCHANGE to the parent. */
             SendMessageW(s->_panel, WM_COMMAND,
-                         MAKELONG(SET_ID_CONTROL + (int)(key - config_key_table(NULL)),
+                         MAKELONG(SET_ID_CONTROL + (int)(key - config_key_table()),
                                   CBN_SELCHANGE),
                          (LPARAM)combo);
 
@@ -310,7 +310,7 @@ static void t15_24_float_edits_stage_decimal_values(void)
     gle_warnif(!SetWindowTextW(edit, L"banana"));
     SendMessageW(s->_panel, WM_COMMAND,
                  MAKELONG(SET_ID_CONTROL + (int)(config_find_key("zoom-step") -
-                                                config_key_table(NULL)), EN_CHANGE),
+                                                config_key_table()), EN_CHANGE),
                  (LPARAM)edit);
 
     expect(test_settings_warning_count(s) > 0, "the bad float produced no warning");
@@ -362,7 +362,7 @@ static void t15_25_colour_edits_drive_the_swatch(void)
     gle_warnif(!SetWindowTextW(edit, L"#12z456"));
     SendMessageW(s->_panel, WM_COMMAND,
                  MAKELONG(SET_ID_CONTROL + (int)(config_find_key("text-selection-color") -
-                                                config_key_table(NULL)), EN_CHANGE),
+                                                config_key_table()), EN_CHANGE),
                  (LPARAM)edit);
 
     expect(test_settings_warning_count(s) > 0, "the malformed colour produced no warning");
@@ -592,7 +592,7 @@ static void t15_30_the_filter_box_only_shows_on_all_settings(void)
 
     type_into(filter, "caret");
 
-    const ConfigKey* table = config_key_table(NULL);
+    const ConfigKey* table = config_key_table();
     int want = 0;
     for (int i = 0; i < config_key_count(); ++i)
         if (contains_ci(table[i].name, "caret")) ++want;
@@ -718,7 +718,7 @@ static void t15_36_a_dropdown_shows_and_picks_its_options(void)
         expect(pick == count - 1, "the '%s' dropdown does not offer '%s'",
                keys[i], key->enums[count - 1]);
 
-        int ki = (int)(key - config_key_table(NULL));
+        int ki = (int)(key - config_key_table());
         SendMessageW(s->_panel, WM_COMMAND,
                      MAKELONG(SET_ID_CONTROL + ki, CBN_SELCHANGE), (LPARAM)combo);
 
@@ -988,7 +988,7 @@ static void t15_47_a_fixed_value_clears_its_warning(void)
 
     HWND dialog = s->_panel;
     int id = SET_ID_CONTROL + (int)(config_find_key("text-selection-color") -
-                                    config_key_table(NULL));
+                                    config_key_table());
 
     gle_warnif(!SetWindowTextW(edit, L"#12z456"));
     SendMessageW(dialog, WM_COMMAND, MAKELONG(id, EN_CHANGE), (LPARAM)edit);
@@ -1027,7 +1027,7 @@ static void t15_64_every_edit_scrolls(void)
     if (!s) return;
 
     test_settings_tab(s, "all");
-    const ConfigKey* table = config_key_table(NULL);
+    const ConfigKey* table = config_key_table();
 
     for (int i = 0; i < config_key_count(); ++i) {
         HWND h = test_settings_control(s, table[i].name);
@@ -1066,7 +1066,7 @@ static void t15_63_reset_state_is_per_key(void)
 
     test_settings_tab(s, "all");
 
-    const ConfigKey* table = config_key_table(NULL);
+    const ConfigKey* table = config_key_table();
     int a = -1, b = -1;
     for (int i = 0; i < config_key_count(); ++i) {
         const ConfigKey* key = &table[i];
@@ -1120,7 +1120,7 @@ static void t15_62_every_control_fills_its_row(void)
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 
-    const ConfigKey* table = config_key_table(NULL);
+    const ConfigKey* table = config_key_table();
     UINT dpi = GetDpiForWindow(s->_hwnd);
     int icon = dpi_scale(SET_ICON_W, dpi);
     int gap  = dpi_scale(8, dpi);
@@ -1375,7 +1375,7 @@ static void t15_65_every_dropdown_has_a_row_per_option(void)
     if (!s) return;
 
     test_settings_tab(s, "all");
-    const ConfigKey* table = config_key_table(NULL);
+    const ConfigKey* table = config_key_table();
 
     int checked = 0;
     for (int i = 0; i < config_key_count(); ++i) {
@@ -1414,7 +1414,7 @@ static void t15_70_revert_and_reset_show_on_every_tab(void)
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 
-    const ConfigKey* table = config_key_table(NULL);
+    const ConfigKey* table = config_key_table();
 
     for (int i = 0; i < test_settings_tab_count(s); ++i) {
         const char* tab = test_settings_tab_id(s, i);
@@ -1520,7 +1520,7 @@ static void t15_72_typing_back_the_staged_value_clears_the_warning(void)
 
     HWND dialog = s->_panel;
     int id = SET_ID_CONTROL + (int)(config_find_key("text-selection-color") -
-                                    config_key_table(NULL));
+                                    config_key_table());
 
     const char* spellings[2] = { "#AABBCC", "#aabbcc" };
     for (int i = 0; i < 2; ++i) {
@@ -1557,7 +1557,7 @@ static void t15_74_int_keys_get_updown_arrows(void)
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 
-    const ConfigKey* table = config_key_table(NULL);
+    const ConfigKey* table = config_key_table();
     int ints = 0;
 
     for (int i = 0; i < config_key_count(); ++i) {

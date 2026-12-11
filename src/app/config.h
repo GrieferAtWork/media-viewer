@@ -233,8 +233,8 @@ const char* config_warnings_at(const ConfigWarnings* w, int index);
 void        config_warnings_drop(ConfigWarnings* w, const char* key);  /* the warnings about `key` */
 
 /* The static key table and a lookup by name (case-insensitive). Neither takes
-   the lock: the table never changes. */
-const ConfigKey* config_key_table(int* out_count);
+   the lock: the table never changes. Its size is config_key_count(). */
+const ConfigKey* config_key_table(void);
 const ConfigKey* config_find_key(const char* name);
 
 /* Canonical .ini text of `key`'s value in `cfg`. Heap string; the caller frees. */

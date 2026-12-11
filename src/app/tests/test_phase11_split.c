@@ -186,6 +186,7 @@ static void t11_14_names_that_do_not_pair(Window* win)
     pane = render_textview(window_render(win));
     expect(!pane || !test_textview_is_showing(pane), "the pane survived a layout of none");
     test_close_scene(win, f);
+    config_reset(cfg);
 
     /* The stem match is case-insensitive. */
     f = load_unit(win, "PairCaps.PNG", "paircaps.txt");

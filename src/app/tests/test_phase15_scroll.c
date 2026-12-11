@@ -232,7 +232,7 @@ static void t15_32_scrolling_moves_the_rows_and_the_thumb(void)
     /* Rows really move: every row inside the panel shifts by the same amount. */
     test_settings_scroll(s, &mx, &pos);
     int first_key = -1;
-    const ConfigKey* table = config_key_table(NULL);
+    const ConfigKey* table = config_key_table();
     for (int i = 0; i < config_key_count(); ++i) {
         int x, y, w, h;
         if (test_settings_row_rect(s, table[i].name, &x, &y, &w, &h) && y >= py) {
@@ -329,7 +329,7 @@ static void t15_39_scrolled_controls_stay_inside_the_panel(void)
 
             /* A combo box sizes its own window; every other control keeps the
                height the layout asked for. */
-            const ConfigKey* key = &config_key_table(NULL)[row->key];
+            const ConfigKey* key = &config_key_table()[row->key];
             if (key->kind != CFG_ENUM) {
                 int want = (key->kind == CFG_LONG_STRING) ? dpi_scale(SET_TALL_H, dpi)
                                                          : dpi_scale(SET_EDIT_H, dpi);
@@ -669,7 +669,7 @@ static void t15_60_scrolling_shifts_every_control_with_the_page(void)
             if (!ctrl) continue;
 
             int x, y, w, hh;
-            const char* name = config_key_table(NULL)[row->key].name;
+            const char* name = config_key_table()[row->key].name;
             if (!test_settings_row_rect(s, name, &x, &y, &w, &hh)) continue;
 
             int want = py + row->y - pos;
@@ -687,7 +687,7 @@ static void t15_60_scrolling_shifts_every_control_with_the_page(void)
             if (row->type != ROW_CONTROL) continue;
 
             int lx, ly, lw, lh;
-            const char* name = config_key_table(NULL)[row->key].name;
+            const char* name = config_key_table()[row->key].name;
             if (!test_settings_label_rect(s, name, &lx, &ly, &lw, &lh)) continue;
             if (ly < py || ly + lh > py + ph) continue;
 
@@ -713,7 +713,7 @@ static void t15_60_scrolling_shifts_every_control_with_the_page(void)
         const SettingsRow* row = &s->_rows[r];
         if (row->type != ROW_CONTROL) continue;
 
-        const char* name = config_key_table(NULL)[row->key].name;
+        const char* name = config_key_table()[row->key].name;
         int x, y, w, hh;
         if (!test_settings_row_rect(s, name, &x, &y, &w, &hh)) continue;
         expect(y == py + row->y, "the '%s' control ended at %d instead of %d",
@@ -770,7 +770,7 @@ static void t15_76_the_spin_arrows_keep_the_page_scrolled(void)
         if (row->type != ROW_CONTROL) continue;
 
         int x, y, w, hh;
-        const char* name = config_key_table(NULL)[row->key].name;
+        const char* name = config_key_table()[row->key].name;
         if (!test_settings_row_rect(s, name, &x, &y, &w, &hh)) continue;
         expect(y == py + row->y - pos, "the arrows of 'bar-pad' moved the '%s' control to %d, expected %d",
                name, y, py + row->y - pos);

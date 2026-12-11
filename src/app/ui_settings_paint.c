@@ -196,7 +196,7 @@ void settings_draw_item(SettingsWindow* s, const DRAWITEMSTRUCT* dis)
     else if (id >= SET_ID_RESET && id < SET_ID_RESET + config_key_count())
         draw_glyph(dc, &face, s, c, reset, (dis->itemState & ODS_DISABLED) != 0);
     else if (id >= SET_ID_CONTROL && id < SET_ID_REVERT &&
-             config_key_table(NULL)[id - SET_ID_CONTROL].kind == CFG_FONT) {
+             config_key_table()[id - SET_ID_CONTROL].kind == CFG_FONT) {
         /* A font key's control is a button carrying the face name it uses. */
         wchar_t text[256];
         gle_warnif(!GetWindowTextW(dis->hwndItem, text, (int)(sizeof(text) / sizeof(text[0]))));
@@ -205,7 +205,7 @@ void settings_draw_item(SettingsWindow* s, const DRAWITEMSTRUCT* dis)
     else if (id >= SET_ID_SWATCH && id < SET_ID_SWATCH + config_key_count()) {
         /* The colour preview: the staged colour, framed so a swatch the same
            colour as the page is still a swatch. */
-        const ConfigKey* key = &config_key_table(NULL)[id - SET_ID_SWATCH];
+        const ConfigKey* key = &config_key_table()[id - SET_ID_SWATCH];
         char* text = config_value_text(&s->_stage, key);
         int cr = 0, cg = 0, cb = 0;
         if (settings_hex_to_rgb(text, &cr, &cg, &cb)) {

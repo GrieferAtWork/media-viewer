@@ -28,7 +28,6 @@ bool register_restart(const char* command_line);
 #define stubs_active() false
 #else // WITHOUT_TESTS
 bool stubs_active(void);
-void stubs_shutdown(void);
 
 void stubs_set_selftest(bool on);
 void test_audio_sink_write(const short* pcm, int sample_count);

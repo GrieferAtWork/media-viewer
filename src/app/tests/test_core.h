@@ -3,6 +3,7 @@
 
 #include <windows.h>
 #include "../application.h" /* Application: the app the suite runs on */
+#include "../test_context.h" /* TestContext: every runtime state of the suite */
 #include <stdbool.h>
 #include "../render.h"
 #include "../input.h"
@@ -43,12 +44,6 @@ typedef struct Test {
 
 #define TEST_BUDGET_MS 1000
 #define TEST_BUDGET_ATTEMPTS 3   /* one run plus at most two re-runs */
-
-void test_shutdown(void);
-
-/* The Application the suite runs on: its storage belongs to the harness, the
-   self-test entry point sets it up and shutdown releases it. */
-Application* test_app(void);
 
 /* Runs every registered test. `phases` (NULL = all of them) restricts the run
    to the listed phase numbers, `only_ids` (NULL = all of them) to the listed

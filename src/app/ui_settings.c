@@ -147,7 +147,7 @@ void settings_make_fonts(SettingsWindow* s)
     SendMessageW(s->_filter, WM_SETFONT, (WPARAM)s->_mono_font, TRUE);
     for (int i = 0; i < config_key_count(); ++i) {
         SettingsControl* ctl = &s->_ctl[i];
-        HFONT font = (config_key_table(NULL)[i].kind == CFG_ENUM) ? s->_label_font
+        HFONT font = (config_key_table()[i].kind == CFG_ENUM) ? s->_label_font
                                                                   : s->_mono_font;
         if (ctl->value)  SendMessageW(ctl->value,  WM_SETFONT, (WPARAM)font, TRUE);
         if (ctl->revert) SendMessageW(ctl->revert, WM_SETFONT, (WPARAM)s->_label_font, TRUE);
@@ -178,7 +178,7 @@ void settings_make_brushes(SettingsWindow* s)
 /* One key's staged value moved: compare it with the live config. */
 static void settings_mark_changed(SettingsWindow* s, int key_index)
 {
-    const ConfigKey* table = config_key_table(NULL);
+    const ConfigKey* table = config_key_table();
     const ConfigKey* key = &table[key_index];
     SettingsControl* ctl = &s->_ctl[key_index];
 
@@ -237,7 +237,7 @@ bool settings_accept(SettingsWindow* s, const ConfigKey* key, const char* text)
 
     bool ok = config_stage_set(&s->_stage, key->name, text ? text : "", &s->_warnings);
 
-    int index = (int)(key - config_key_table(NULL));
+    int index = (int)(key - config_key_table());
     app_assert(index >= 0 && index < config_key_count());
     settings_mark_changed(s, index);
     if (ok) settings_refresh_swatch(s, index);
@@ -249,7 +249,7 @@ bool settings_accept(SettingsWindow* s, const ConfigKey* key, const char* text)
 /* Put the staged value of `key` back into its control. */
 void settings_refresh_control(SettingsWindow* s, int key_index)
 {
-    const ConfigKey* key = &config_key_table(NULL)[key_index];
+    const ConfigKey* key = &config_key_table()[key_index];
     HWND h = s->_ctl[key_index].value;
     if (!h) return;
 
@@ -290,7 +290,7 @@ static void settings_sync_geometry(SettingsWindow* s)
 {
     app_assert(s != NULL);
 
-    const ConfigKey* table = config_key_table(NULL);
+    const ConfigKey* table = config_key_table();
     const Config* live = s->_live;
 
     for (int i = 0; i < config_key_count(); ++i) {
@@ -365,7 +365,7 @@ static void settings_cancel(SettingsWindow* s)
 
 static void settings_remove_trigger(SettingsWindow* s, int key_index, int trig_index)
 {
-    const ConfigKey* key = &config_key_table(NULL)[key_index];
+    const ConfigKey* key = &config_key_table()[key_index];
     SettingsControl* ctl = &s->_ctl[key_index];
     Binding list[MAX_BINDINGS_PER_COMMAND];
     int count = 0;
@@ -389,7 +389,7 @@ LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
     int id = LOWORD(wp);
     int note = HIWORD(wp);
     HWND src = (HWND)lp;
-    const ConfigKey* table = config_key_table(NULL);
+    const ConfigKey* table = config_key_table();
 
     if (id == SET_ID_FILTER) {
         if (note == EN_CHANGE) { s->_dirty = true; settings_layout(s); }
@@ -510,7 +510,7 @@ static LRESULT CALLBACK strip_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
    destroyed; a page shows the ones of the keys it lists. */
 static void create_key_windows(SettingsWindow* s, int key_index)
 {
-    const ConfigKey* key = &config_key_table(NULL)[key_index];
+    const ConfigKey* key = &config_key_table()[key_index];
     SettingsControl* ctl = &s->_ctl[key_index];
     HMENU id = (HMENU)(UINT_PTR)(SET_ID_CONTROL + key_index);
     DWORD base = WS_CHILD | WS_TABSTOP;   /* no WS_VISIBLE: the page shows it */

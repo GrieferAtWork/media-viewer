@@ -73,13 +73,13 @@ static void t15_1_every_key_has_a_control(void)
            test_settings_control_count(s), keys);
 
     for (int i = 0; i < keys; ++i) {
-        const ConfigKey* key = &config_key_table(NULL)[i];
+        const ConfigKey* key = &config_key_table()[i];
         expect(test_settings_control(s, key->name) != NULL,
                "key '%s' has no control on the All settings page", key->name);
     }
 
     /* Sorted by name, each key exactly once. */
-    const ConfigKey* table = config_key_table(NULL);
+    const ConfigKey* table = config_key_table();
     int* order = (int*)malloc((size_t)keys * sizeof(int));
     if (!order) { test_settings_close(s); return; }
     for (int i = 0; i < keys; ++i) order[i] = i;
@@ -108,7 +108,7 @@ static void t15_2_tabs_hold_their_own_keys(void)
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 
-    const ConfigKey* table = config_key_table(NULL);
+    const ConfigKey* table = config_key_table();
     int keys = config_key_count();
     int all = tab_of(s, "all");
 
@@ -460,7 +460,7 @@ static void t15_13_all_page_scrolls_and_filters(void)
                      MAKELONG((int)(UINT_PTR)(7000), EN_CHANGE), (LPARAM)filter);
 
         int listed = test_settings_control_count(s);
-        const ConfigKey* table = config_key_table(NULL);
+        const ConfigKey* table = config_key_table();
         int want = 0;
         for (int i = 0; i < config_key_count(); ++i)
             if (strstr(table[i].name, "zoom") != NULL) ++want;
@@ -533,7 +533,7 @@ static void t15_15_row_labels_are_painted(void)
 
     test_settings_tab(s, "zoom");
 
-    const ConfigKey* table = config_key_table(NULL);
+    const ConfigKey* table = config_key_table();
     int checked = 0;
     for (int i = 0; i < config_key_count(); ++i) {
         if (!table[i].tab || _stricmp(table[i].tab, "zoom") != 0) continue;
@@ -707,7 +707,7 @@ static void t15_44_headings_are_bold_and_options_indented(void)
     int lx = 0, ly = 0, lw = 0, lh = 0;
     bool option_found = false;
     for (int i = 0; i < config_key_count(); ++i) {
-        if (!test_settings_label_rect(s, config_key_table(NULL)[i].name, &lx, &ly, &lw, &lh))
+        if (!test_settings_label_rect(s, config_key_table()[i].name, &lx, &ly, &lw, &lh))
             continue;
         if (ly >= hy + hh) { option_found = true; break; }
     }
@@ -774,7 +774,7 @@ static void t15_48_warnings_sit_in_the_status_band(void)
         gle_warnif(!owner);
         SendMessageW(owner, WM_COMMAND,
                      MAKELONG(SET_ID_CONTROL + (int)(config_find_key("text-selection-color") -
-                                                  config_key_table(NULL)), EN_CHANGE),
+                                                  config_key_table()), EN_CHANGE),
                      (LPARAM)edit);
     }
     expect(test_settings_warning_count(s) > 0, "the malformed colour produced no warning");

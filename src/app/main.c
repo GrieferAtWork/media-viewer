@@ -31,17 +31,12 @@ static int run_settings_shot(const char* tab);
 /* Release everything we own before the process exits. */
 static bool g_ole_ready = false;
 
-static void shutdown_all(Application* app)
+static void shutdown_globals(void)
 {
     icons_shutdown();
-    loader_pool_clear();        /* the loader threads parked in the worker pool */
-    app_fini(app);
-#ifndef WITHOUT_TESTS
-    stubs_shutdown();
-    test_shutdown();
-    perf_trace_close();       /* flush and release the perf log */
-#endif // !WITHOUT_TESTS
-    util_thread_shutdown();   /* this thread's last-error slot */
+    loader_pool_clear();    /* the loader threads parked in the worker pool */
+    perf_trace_close();     /* flush and release the perf log */
+    util_thread_shutdown(); /* this thread's last-error slot */
     if (g_ole_ready) OleUninitialize();
 }
 
@@ -82,25 +77,21 @@ int main(void)
 
 #ifndef WITHOUT_TESTS
     if (opt.perf_log) perf_trace_enabled = true;
-
-    if (opt.selftest) {
-        return run_selftest(&opt);
-    }
+    if (opt.selftest) return run_selftest(&opt);
 
     if (opt.settings_shot) {
         char* tab = opt.settings_shot;
         opt.settings_shot = NULL;
         cli_fini(&opt);
-        return run_settings_shot(tab);
+        int result = run_settings_shot(tab);
+        shutdown_globals();
+        return result;
     }
 #endif // !WITHOUT_TESTS
 
     Application app;
     app_init(&app);
-    Config* cfg = app_config(&app);
-
-    config_reset(cfg);
-    config_load(cfg);              /* the .ini named after this exe, next to it, if present */
+    config_load(app_config(&app));
 
     /* The title bar names the file the viewer opened with; with no file it
        shows the message the empty media area carries. */
@@ -141,9 +132,10 @@ int main(void)
     window_loop(win);
 
     /* Written only when something actually changed. */
-    config_save(cfg);
+    config_save(app_config(&app));
     window_destroy(win);   /* bar, pipeline, order and pad go with it */
-    shutdown_all(&app);
+    app_fini(&app);
+    shutdown_globals();
     cli_fini(&opt);
     return 0;
 }
@@ -153,28 +145,27 @@ int main(void)
 static int run_selftest(CliOptions* opt)
 {
     int rc = 3;
-
-    test_debug_runtime_setup();
-
     TRACE_THREAD_CRASHES_BEGIN();
-    stubs_set_selftest(true);
+    test_context_init();
+    test_debug_runtime_setup();
     setvbuf(stdout, NULL, _IONBF, 0);
     setvbuf(stderr, NULL, _IONBF, 0);
-    Application* app = test_app();   /* the app every test runs with */
+    fixtures_prepare();
+    stubs_set_selftest(true);
 
     if (opt->list) {
-        app_init(app);
         test_list();
-        cli_fini(opt);                 /* nothing is left before the leak check */
-        shutdown_all(app);
+        cli_fini(opt);
+        test_context_fini();
+        shutdown_globals();
         return 0;
     }
 
-    fixtures_prepare();
     rc = test_run_all(opt->phases, opt->phase_count,
                       opt->only_ids, opt->only_count, opt->verbose);
     cli_fini(opt);
-    shutdown_all(app);
+    test_context_fini();
+    shutdown_globals();
 
     /* The heap check runs inside the exception guard: corruption surfaces
        as STATUS_HEAP_CORRUPTION. */
@@ -204,15 +195,11 @@ static int run_settings_shot(const char* tab)
 {
     Application app;
     app_init(&app);
-    Config* cfg = app_config(&app);
-
-    config_reset(cfg);
-    config_load(cfg);
-
-    SettingsWindow* s = settings_window_ensure(cfg, NULL);
+    config_load(app_config(&app));
+    SettingsWindow* s = settings_window_ensure(app_config(&app), NULL);
     if (!s) {
         printf("could not open the settings window: %s\n", util_last_error());
-        shutdown_all(&app);
+        app_fini(&app);
         return 1;
     }
 
@@ -224,6 +211,7 @@ static int run_settings_shot(const char* tab)
         if (idx < 0) {
             printf("no settings tab named '%s'\n", tab);
             settings_window_close(s);
+            app_fini(&app);
             return 2;
         }
         first = last = idx;
@@ -257,8 +245,8 @@ static int run_settings_shot(const char* tab)
     }
 
     settings_window_close(s);
-    shutdown_all(&app);
     fflush(stdout);
+    app_fini(&app);
     return rc;
 }
 #endif // !WITHOUT_TESTS

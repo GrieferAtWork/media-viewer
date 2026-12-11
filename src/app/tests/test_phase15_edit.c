@@ -59,7 +59,7 @@ static void t15_55_no_edit_refuses_typed_characters(void)
     if (!s) return;
 
     test_settings_tab(s, "all");
-    const ConfigKey* table = config_key_table(NULL);
+    const ConfigKey* table = config_key_table();
 
     for (int i = 0; i < config_key_count(); ++i) {
         const ConfigKey* key = &table[i];
@@ -147,7 +147,7 @@ static void t15_56_every_edit_wants_the_keyboard(void)
     if (!s) return;
 
     test_settings_tab(s, "all");
-    const ConfigKey* table = config_key_table(NULL);
+    const ConfigKey* table = config_key_table();
 
     for (int i = 0; i < config_key_count(); ++i) {
         const ConfigKey* key = &table[i];

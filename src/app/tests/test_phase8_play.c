@@ -496,6 +496,7 @@ static void t8_10_autoplay_config(Window* win)
     play_settle(win);
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 1, "the restarted run started at frame %d", test_anim_frame_index(media_anim(render_media(window_render(win)))));
     test_close_scene(win, f);
+    config_reset(cfg);
 
     /* The default: autoplay on. */
     expect(cfg->autoplay, "autoplay defaults to false");

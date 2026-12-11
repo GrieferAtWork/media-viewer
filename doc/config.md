@@ -252,7 +252,7 @@ wheel is not a binding: it always zooms about the cursor.
 
 `config_keys.c` holds the table: `name`, `label`, `kind`, `def`, the offset into
 `Config`, the range, the enum names, the binding slot, and the settings-dialog
-`tab`, `section` and `sub`. `config_key_table(NULL)` gives the array,
+`tab`, `section` and `sub`. `config_key_table()` gives the array,
 `config_key_count()` its length, `config_find_key(name)` one entry. A key with no
 `tab` belongs only to the "All settings" page. Table data is read-only and needs
 no lock.

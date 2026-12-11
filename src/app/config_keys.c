@@ -167,11 +167,7 @@ static const ConfigKey g_keys[] = {
 
 int config_key_count(void) { return (int)countof(g_keys); }
 
-const ConfigKey* config_key_table(int* out_count)
-{
-    if (out_count) *out_count = (int)countof(g_keys);
-    return g_keys;
-}
+const ConfigKey* config_key_table(void) { return g_keys; }
 
 const ConfigKey* config_find_key(const char* name)
 {

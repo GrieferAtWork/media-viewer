@@ -61,8 +61,10 @@ Every function outside `src/app/tests` that exists only to drive the suite (inpu
 injection, frame capture, counters, state getters) is named `test_...` and is dead
 code in a normal run; it loses the prefix as soon as the app calls it. Each such
 function and its declaration sits at the end of its `.c`/`.h` inside one
-`#ifndef WITHOUT_TESTS` block. Test-only globals stay at the head of the file, since
-application code writes them.
+`#ifndef WITHOUT_TESTS` block. Runtime state shared between the stubs and the
+harness lives in the `TestContext` object (`src/app/test_context.c`):
+`test_context()` returns it, `test_context_init()` / `test_context_fini()` set it
+up and release it.
 
 ## Modules
 
@@ -71,6 +73,7 @@ application code writes them.
 | `main.c` | command line, master `__try/__except`, `shutdown_all()` |
 | `cli.c` | argument parsing |
 | `definc.h` | CRT debug config, `LEAK_DBG_*`, `countof()`, `app_assert()` (first include everywhere) |
+| `test_context.c` | the `TestContext` singleton: the suite's `Application`, the stubs' recorded side effects, the harness counters |
 | `test_core.c` | phase tables, `expect()`, failure dumps, report, `test_reset_state()`, shared scene helpers (`test_open_scene`, `test_scene`, `test_close_scene`, `test_press`, `test_display_rect`, `test_control_shown`, `test_window_title`, …) |
 | `test_frame.c` | captured frame: `test_frame_capture()`, `test_frame_px()`, `test_frame_free()` |
 | `test_phase*.c` | one file per phase, named after the subsystem it covers (config, window/bar, media type, decoders, decode interface, async loading, zoom/scale, bar/input/menu/icons/bindings, GIF/APNG/ICO, SVG, view-order, text pane/split, watch/reference/trash/reload) |

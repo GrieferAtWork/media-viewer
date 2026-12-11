@@ -20,7 +20,7 @@ static int test_key_index(const SettingsWindow* s, const char* key)
     (void)s;
     const ConfigKey* found = config_find_key(key);
     if (!found) return -1;
-    return (int)(found - config_key_table(NULL));
+    return (int)(found - config_key_table());
 }
 
 /* A window's rectangle in the settings window's client coordinates. */
@@ -97,7 +97,7 @@ const char* test_settings_control_name(const SettingsWindow* s, int index)
     int n = 0;
     for (int r = 0; r < s->_row_count; ++r) {
         if (s->_rows[r].type != ROW_CONTROL) continue;
-        if (n == index) return config_key_table(NULL)[s->_rows[r].key].name;
+        if (n == index) return config_key_table()[s->_rows[r].key].name;
         ++n;
     }
     return NULL;
@@ -116,7 +116,7 @@ bool test_settings_set_text(SettingsWindow* s, const char* key, const char* text
     app_assert(s != NULL);
     int ki = test_key_index(s, key);
     if (ki < 0) return false;
-    const ConfigKey* found = &config_key_table(NULL)[ki];
+    const ConfigKey* found = &config_key_table()[ki];
     if (!settings_accept(s, found, text)) return false;
     settings_refresh_control(s, ki);
     settings_layout(s);
