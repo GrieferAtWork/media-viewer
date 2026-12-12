@@ -81,8 +81,10 @@ bool cli_init(int argc, char** argv, CliOptions* out, bool quiet)
 {
     app_assert(out != NULL);
     memset(out, 0, sizeof(*out));
+#ifndef WITHOUT_TESTS
     out->times   = 1;
     out->threads = 1;
+#endif // !WITHOUT_TESTS
 
     for (int i = 1; i < argc; ++i) {
         const char* a = argv[i];

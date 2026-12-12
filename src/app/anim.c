@@ -148,7 +148,7 @@ static LoadStatus cache_reach(Anim* anim, int index, LoaderCtx* ctx, int* out_de
             anim->_cached_frames  = nc;
             anim->_cached_delays  = nd;
             for (int i = anim->_cache_capacity; i < bigger; ++i)
-                image_init(&anim->_cached_frames[i]);
+                image_init(&anim->_cached_frames[i], window_app(anim->_owner_window));
             anim->_cache_capacity = bigger;
         }
         int slot = anim->_cache_filled;
@@ -399,7 +399,7 @@ Anim* anim_create(struct Media* media, MediaStage* stage, Image* display,
     anim->_playing           = start_playing;
     anim->_run_finished      = false;
     anim->_display           = display;         /* playback owns its buffer */
-    image_init(&anim->_decode_slot);
+    image_init(&anim->_decode_slot, window_app(owner_window));
 
     if (stage->keep_frames) {
         /* The frame the decode produced is the first entry of the cache, and it
@@ -418,7 +418,7 @@ Anim* anim_create(struct Media* media, MediaStage* stage, Image* display,
             return NULL;
         }
         for (int i = 0; i < anim->_cache_capacity; ++i)
-            image_init(&anim->_cached_frames[i]);
+            image_init(&anim->_cached_frames[i], window_app(owner_window));
         anim->_cached_frames[0] = *display;
         anim->_cached_delays[0] = stage->first_delay;
         anim->_cache_filled     = 1;
@@ -459,7 +459,7 @@ void anim_retire(Anim* anim)   // [lock]
             /* A cached run views a buffer of the cache; a streamed run owns the
                screen buffer itself. */
             if (!frames_are_cached(anim)) anim->_screen_buffer = *anim->_display;
-            image_init(anim->_display);
+            image_init(anim->_display, window_app(anim->_owner_window));
             anim->_display = NULL;
         }
         anim->_retired         = true;

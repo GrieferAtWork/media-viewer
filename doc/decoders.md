@@ -40,8 +40,9 @@ non-empty buffer, `image_byte_count()` is `w*h*4`.
 
 No maximum size — everything is sized from the decoded dimensions. The struct holds
 pixels only: no channel count, no error string; the reason a decode failed belongs
-to the media item. `test_image_live_buffers()`/`test_image_live_bytes()` count the
-BGRA buffers currently allocated (every `image_alloc`/`image_set` increments, every
+to the media item. `image_init(im, app)` records the app the image belongs to;
+`test_image_live_buffers()`/`test_image_live_bytes()` count the BGRA buffers that
+app's images currently hold (every `image_alloc`/`image_set` increments, every
 `image_clear`/`image_fini` decrements).
 
 ## `dec_stb.c` — bmp, tga, psd, ppm, pgm

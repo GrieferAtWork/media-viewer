@@ -9,6 +9,7 @@
 
 #include <string.h>
 
+#include "application.h"
 #include "config.h"
 #include "image.h"
 #include "stubs.h"
@@ -73,13 +74,15 @@ static bool bitmap_to_image(HBITMAP hbm, WTS_ALPHATYPE alpha, Image* out)
     return image_set(out, w, h, px);      /* takes ownership of px */
 }
 
-bool thumbcache_lookup(Config* cfg, const char* path, bool* sta, Image* out)
+bool thumbcache_lookup(Application* app, const char* path, bool* sta, Image* out)
 {
     app_assert(path != NULL);
     app_assert(sta != NULL);
     app_assert(out != NULL);
+    app_assert(app != NULL);
 
-    image_init(out);
+    Config* cfg = app_config(app);
+    image_init(out, app);
 
     /* The cache holds what Explorer stored on this machine: not reproducible
        under the self-test suite. */

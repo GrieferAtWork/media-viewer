@@ -37,6 +37,7 @@ typedef bool (*CancelCheckFn)(void* cookie);
 typedef void (*ThumbnailSinkFn)(void* cookie, Image* thumb);
 
 typedef struct LoaderOptions {
+    Application* app;       /* [1..1] [const] the app a handler's Images belong to */
     bool stream_frames;     /* true: the loader keeps frame 0 + current frame.
                              false: the caller caches every frame itself. */
 } LoaderOptions;

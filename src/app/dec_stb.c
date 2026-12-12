@@ -76,6 +76,7 @@ static const stbi_io_callbacks g_stb_io = {
 
 typedef struct StbCtx {
     ByteSource    src;           /* [owned] the handle the probe opened        */
+    Application*  app;           /* [1..1] [const] the app its Images are booked on */
     bool          sequential;    /* the handle cannot be re-wound            */
     int           w, h;          /* geometry read from the header            */
     bool          streaming;     /* LoaderOptions.stream_frames: the caller streams frames */
@@ -300,9 +301,10 @@ LoadStatus dec_stb_open(ByteSource* src, const LoaderOptions* opts,
     }
 
     c->src        = *src;
+    c->app        = opts ? opts->app : NULL;
     c->sequential = !source_seek(&c->src, 0);
     c->streaming  = opts ? opts->stream_frames : true;
-    image_init(&c->frame0);
+    image_init(&c->frame0, c->app);
 
     if (c->sequential) {
         /* A handle that cannot be re-wound is read once: the pixels are decoded
@@ -366,12 +368,12 @@ LoadStatus dec_stb_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_cookie
     /* Photoshop writes a flattened preview after the channel planes: the only
        embedded image an stb format carries. */
     if (sink) {
-        Image thumb; image_init(&thumb);
+        Image thumb; image_init(&thumb, c->app);
         int p = psd_preview_image(c, &thumb, cancel, cancel_cookie);
         if (p == -1) return LOAD_CANCELLED;
         if (p == 1) {
             sink(sink_cookie, &thumb);   /* the sink owns the buffer afterwards */
-            image_init(&thumb);
+            image_init(&thumb, c->app);
         }
     }
 

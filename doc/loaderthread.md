@@ -96,7 +96,7 @@ opens the container and publishes one stage (geometry, or the failure text — f
 `video_error()` when the playback object exists, from the thread's last error when
 `video_create` never built one) and pumps
 the decode (`doc/video.md`, `doc/thumbcache.md`). Everything else goes through
-`decode_media(path, probe, &stage, cancel, cookie, publish_preview)`: the probe → registry
+`decode_media(app, path, probe, &stage, cancel, cookie, publish_preview)`: the probe → registry
 route (`doc/loader.md`) → `open` through `source_open(probe, ...)` (header) → the shell
 cache is asked for the file's picture, queued as a preview stage carrying the geometry
 `open` reported → `load` (frame 0) → stream through the open context or cache every

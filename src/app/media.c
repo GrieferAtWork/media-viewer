@@ -134,8 +134,8 @@ static Media* media_new(Window* owner_window)
     memset(m, 0, sizeof(*m));
     InitializeSRWLock(&m->_anim_lock);
     m->_owner_window = owner_window;
-    image_init(&m->_pixels);
-    image_init(&m->_vec_raster);
+    image_init(&m->_pixels, window_app(owner_window));
+    image_init(&m->_vec_raster, window_app(owner_window));
     transform_init(&m->_view, window_config(m->_owner_window));
     media_overlay_init(&m->_overlay);
     media_refine_init(&m->_refine);
@@ -462,7 +462,7 @@ static void media_apply_stage(Media* m, MediaStage* s)
        the item's pixels: the preview the pane is showing survives it. */
     if (image_is_valid(&s->pixels)) {
         m->_pixels  = s->pixels;
-        image_init(&s->pixels);
+        image_init(&s->pixels, window_app(m->_owner_window));
     }
 
     m->_format   = s->format;

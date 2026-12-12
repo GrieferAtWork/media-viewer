@@ -42,6 +42,7 @@ static bool is_png_head(const unsigned char* p, size_t len)
 
 typedef struct IcoCtx {
     ByteSource  src;           /* [owned] the handle the probe opened         */
+    Application* app;          /* [1..1] [const] the app its Images are booked on */
     bool        streaming;     /* LoaderOptions.stream_frames              */
     int         frames;
     IcoEntry*   entries;       /* [0..frames] [owned] the directory entries   */
@@ -423,12 +424,13 @@ LoadStatus dec_ico_open(ByteSource* src, const LoaderOptions* opts,
     }
 
     c->src        = *src;
+    c->app        = opts ? opts->app : NULL;
     c->streaming  = opts && opts->stream_frames;
     c->frames     = count;
     c->entries    = entries;
     c->read_to    = (long long)ICO_HEADER_BYTES + (long long)dir_len;
     c->cursor     = -1;
-    image_init(&c->frame0);
+    image_init(&c->frame0, c->app);
 
     if (info) {
         info->width    = widest;

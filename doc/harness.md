@@ -80,7 +80,8 @@ Every function outside `src/app/tests` that exists only to drive the suite (inpu
 injection, frame capture, counters, state getters) is named `test_...` and is dead
 code in a normal run; it loses the prefix as soon as the app calls it. Each such
 function and its declaration sits at the end of its `.c`/`.h` inside one
-`#ifndef WITHOUT_TESTS` block. The side effects the stubs record live on the
+`#ifndef WITHOUT_TESTS` block. The side effects the stubs record and the pixel-buffer
+counters (`image_live_buffers`, `image_live_bytes`) live on the
 `Application` the stub call is made with (`src/app/application.h`); the rest of
 the runtime state the harness keeps lives in the `TestContext` object
 (`src/app/test_context.c`): `test_context()` returns it, `test_context_init()` /

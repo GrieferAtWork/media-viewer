@@ -232,7 +232,7 @@ bool register_restart(Application* app, const char* command_line)
 
     wchar_t* wide = wide_from_utf8(command_line);
     if (!wide) return false;
-    bool ok = RegisterApplicationRestart(wide, RESTART_NO_CRASH | RESTART_NO_HANG) != FALSE;
+    bool ok = RegisterApplicationRestart(wide, RESTART_NO_CRASH | RESTART_NO_HANG) == S_OK;
     free(wide);
     return ok;
 }

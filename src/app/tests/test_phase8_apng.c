@@ -47,6 +47,7 @@ static LoadStatus png_open(const char* fixture, bool streaming,
 
     LoaderOptions opts;
     opts.stream_frames = streaming;
+    opts.app = test_app();
 
     ByteSource src;
     if (!source_open(&probe, &src)) {
@@ -208,7 +209,7 @@ static void t8_41_frame_order_and_delays(void)
     static const int want_color[4] = { 1, 17, 33, 51 };
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
     memset(&fi, 0, sizeof(fi));
 
@@ -261,7 +262,7 @@ static void t8_42_still_pngs_stay_single_frame(void)
         expect(info.frames == 1, "%s reports %d frames", cases[i].name, info.frames);
 
         Image out;
-        image_init(&out);
+        image_init(&out, test_app());
         FrameInfo fi;
 
         LoadStatus st = l->first(ctx, &out, true, &fi, NULL, NULL);
@@ -276,7 +277,7 @@ static void t8_42_still_pngs_stay_single_frame(void)
 
         /* Seeking frame 0 redelivers the same pixels. */
         Image again;
-        image_init(&again);
+        image_init(&again, test_app());
         expect(l->seek(ctx, 0, &again, &fi, NULL, NULL) == LOAD_OK,
                "seeking frame 0 of %s failed: %s", cases[i].name, util_last_error());
         expect(pixels_equal(&out, &again), "seeking frame 0 of %s changes the pixels",
@@ -300,7 +301,7 @@ static void t8_43_an_interlaced_still_is_complete(void)
     if (png_open("png_interlaced.png", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     expect(l->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_OK,
@@ -324,7 +325,7 @@ static void t8_44_partial_frames_composite(void)
     if (png_open("apng_partial.png", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     /* Frame 1: an 8x8 patch at (4,2) on top of the full frame 0. */
@@ -346,7 +347,7 @@ static void t8_44_partial_frames_composite(void)
 
     /* Walking there in order gives the same canvas. */
     Image walk;
-    image_init(&walk);
+    image_init(&walk, test_app());
     expect(walk_frames(l, ctx, &walk, &fi, 3) == LOAD_END, "walking apng_partial.png did not end");
     expect(pixels_equal(&out, &walk), "walking to frame 2 gives a different canvas than seeking it");
 
@@ -365,7 +366,7 @@ static void t8_45_dispose_1_clears_the_frame(void)
     if (png_open("apng_dispose1.png", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     /* Frame 1 paints an 8x8 patch at (4,2) and disposes it afterwards. */
@@ -396,7 +397,7 @@ static void t8_46_dispose_2_restores_the_canvas(void)
     if (png_open("apng_dispose2.png", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     expect(l->seek(ctx, 1, &out, &fi, NULL, NULL) == LOAD_OK,
@@ -428,7 +429,7 @@ static void t8_47_blend_over_composites_alpha(void)
     if (png_open("apng_blend.png", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     expect(l->seek(ctx, 1, &out, &fi, NULL, NULL) == LOAD_OK,
@@ -459,7 +460,7 @@ static void t8_48_blend_source_paints_transparency(void)
     if (png_open("apng_hole.png", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     expect(l->seek(ctx, 1, &out, &fi, NULL, NULL) == LOAD_OK,
@@ -488,7 +489,7 @@ static void t8_49_interlaced_frames_are_complete(void)
     expect(info.frames == 2, "apng_interlaced.png reports %d frames", info.frames);
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     LoadStatus st = l->first(ctx, &out, false, &fi, NULL, NULL);
@@ -517,7 +518,7 @@ static void t8_50_a_hidden_first_frame_is_not_delivered(void)
     expect(info.frames == 2, "apng_hidden.png reports %d frames", info.frames);
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     LoadStatus st = l->first(ctx, &out, false, &fi, NULL, NULL);
@@ -561,7 +562,7 @@ static void t8_51_first_rewinds_the_animation(void)
     static const int want_color[3] = { 1, 17, 33 };
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     /* Run to the end. */
@@ -570,7 +571,7 @@ static void t8_51_first_rewinds_the_animation(void)
     /* Then start again: the replay is identical, frame by frame. */
     for (int pass = 0; pass < 2; ++pass) {
         Image step;
-        image_init(&step);
+        image_init(&step, test_app());
 
         LoadStatus st = l->first(ctx, &step, false, &fi, NULL, NULL);
         for (int i = 0; i < 3 && st == LOAD_OK; ++i) {
@@ -599,7 +600,7 @@ static void t8_52_seek_out_of_range(void)
     if (png_open("apng4.png", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     expect(l->seek(ctx, -1, &out, &fi, NULL, NULL) == LOAD_ERROR, "seeking frame -1 is not an error");
@@ -639,7 +640,7 @@ static void t8_53_a_broken_fctl_is_an_error(void)
         if (st != LOAD_OK) continue;
 
         Image out;
-        image_init(&out);
+        image_init(&out, test_app());
         FrameInfo fi;
 
         expect(l->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_OK,
@@ -668,7 +669,7 @@ static void t8_54_truncated_frame_data_is_an_error(void)
     expect(info.frames == 4, "apng_cut.png reports %d frames", info.frames);
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     LoadStatus st = l->first(ctx, &out, false, &fi, NULL, NULL);
@@ -718,7 +719,7 @@ static void t8_55_cancellation_stops_the_decode(void)
         probe.stop_after = 4;
 
         Image out;
-        image_init(&out);
+        image_init(&out, test_app());
         FrameInfo fi;
 
         LoadStatus st = l->first(ctx, &out, false, &fi, cancel_after, &probe);
@@ -760,7 +761,7 @@ static void t8_56_streaming_reuses_one_buffer(void)
     if (png_open("apng_partial.png", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     /* frame 0 is kept by the context for the loop; the caller's buffer is
@@ -805,7 +806,7 @@ static void t8_57_non_streaming_hands_over_frame_zero(void)
     if (png_open("apng4.png", false, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     LoadStatus st = l->first(ctx, &out, false, &fi, NULL, NULL);
@@ -840,7 +841,7 @@ static void t8_58_a_single_frame_apng_needs_no_canvas(void)
     expect(info.frames == 1, "apng_still_dispose.png reports %d frames", info.frames);
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     /* The frame carries an fcTL with dispose "previous", which needs a

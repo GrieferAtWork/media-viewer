@@ -6,6 +6,11 @@
 #include <stddef.h>
 #include <stdbool.h>
 
+#ifndef APP_APPLICATION_FWD
+#define APP_APPLICATION_FWD
+typedef struct Application Application;   /* opaque: defined by application.c */
+#endif /* APP_APPLICATION_FWD */
+
 /* --------------------------------------------------------------------------
    image.c - one decoded still image: a heap buffer, no caps. Pixels are 8-bit
    BGRA (the order GDI reads a 32-bit DIB); decoders expand grayscale, palette
@@ -18,9 +23,13 @@ typedef struct Image {
     unsigned char* bgra;                  /* [0..w * h * 4] [owned] the pixels; NULL when
                                           the image is empty                        */
     bool           has_alpha;             /* some pixel has alpha below 255 */
+#ifndef WITHOUT_TESTS
+    Application*   _app;                  /* [1..1] [const] the app whose pixel counters
+                                          these pixels are booked on                */
+#endif // !WITHOUT_TESTS
 } Image;
 
-void   image_init(Image* im);
+void   image_init(Image* im, Application* app);
 void   image_clear(Image* im);            /* release the pixels, stay reusable */
 void   image_fini(Image* im);             /* last call on this instance        */
 bool   image_is_valid(const Image* im);

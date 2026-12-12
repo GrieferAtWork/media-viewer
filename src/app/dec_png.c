@@ -28,6 +28,7 @@
 
 typedef struct PngCtx {
     ByteSource    src;           /* [owned] the handle the probe opened          */
+    Application*  app;           /* [1..1] [const] the app its Images are booked on */
     bool          sequential;    /* the handle cannot be re-wound            */
     png_structp   png;           /* [0..1] [owned] the live read structure     */
     png_infop     info;          /* [0..1] owned by png                        */
@@ -441,14 +442,15 @@ LoadStatus dec_png_open(ByteSource* src, const LoaderOptions* opts,
         return LOAD_ERROR;
     }
     c->src = *src;
+    c->app = opts ? opts->app : NULL;
     c->sequential = !source_seek(&c->src, 0);
     c->streaming  = (opts ? opts->stream_frames : true) && !c->sequential;
     c->cancel    = cancel;
     c->cancel_cookie = cancel_cookie;
     c->cursor    = -1;
-    image_init(&c->frame0);
-    image_init(&c->canvas);
-    image_init(&c->scratch);
+    image_init(&c->frame0,  c->app);
+    image_init(&c->canvas,  c->app);
+    image_init(&c->scratch, c->app);
 
     png_stream_start(c);
     if (!c->png) {

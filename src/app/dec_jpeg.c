@@ -46,6 +46,7 @@ typedef struct JpegSource {
 
 typedef struct JpegCtx {
     ByteSource      src;           /* [owned] the handle the probe opened       */
+    Application*    app;           /* [1..1] [const] the app its Images are booked on */
     bool            sequential;    /* the handle cannot be re-wound            */
     struct jpeg_decompress_struct jpeg;
     JpegErr       err;
@@ -400,7 +401,7 @@ static int jpeg_preview_from_exif(JpegCtx* c, Image* out,
 
     PreviewDecode* pd = (PreviewDecode*)heap_alloc_zero(sizeof(PreviewDecode));
     if (!pd) return 0;
-    image_init(&pd->px);
+    image_init(&pd->px, c->app);
 
     struct jpeg_decompress_struct jpeg;
     PreviewErr err;
@@ -598,9 +599,10 @@ LoadStatus dec_jpeg_open(ByteSource* src, const LoaderOptions* opts,
     }
 
     c->src        = *src;
+    c->app        = opts ? opts->app : NULL;
     c->sequential = !source_seek(&c->src, 0);
     c->streaming  = opts ? opts->stream_frames : true;
-    image_init(&c->frame0);
+    image_init(&c->frame0, c->app);
 
     /* The cancel predicate is installed before the first read. */
     c->cancel        = cancel;
@@ -647,7 +649,7 @@ LoadStatus dec_jpeg_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_cooki
     /* The EXIF preview is handed over before the main pixels: it is small,
        complete, and already in the header the decompressor kept. */
     if (sink) {
-        Image thumb; image_init(&thumb);
+        Image thumb; image_init(&thumb, c->app);
         int p = jpeg_preview_from_exif(c, &thumb, cancel, cancel_cookie);
         if (p == -1) return LOAD_CANCELLED;
         if (p == 1) sink(sink_cookie, &thumb);   /* the sink owns the buffer afterwards */

@@ -47,6 +47,7 @@ static LoadStatus gif_open(const char* fixture, bool streaming,
 
     LoaderOptions opts;
     opts.stream_frames = streaming;
+    opts.app = test_app();
 
     ByteSource src;
     if (!source_open(&probe, &src)) {
@@ -169,7 +170,7 @@ static void t8_21_frame_order_and_delays(void)
     static const int want_color[4] = { 17, 33, 51, 67 };
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
     memset(&fi, 0, sizeof(fi));
 
@@ -211,7 +212,7 @@ static void t8_22_first_rewinds_the_animation(void)
     static const int want_color[4] = { 17, 33, 51, 67 };
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     /* Run to the end. */
@@ -252,7 +253,7 @@ static void t8_23_seek_lands_on_any_frame(void)
     static const int order[4]      = { 3, 0, 2, 1 };   /* any order, not just forward */
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     for (int i = 0; i < 4; ++i) {
@@ -284,7 +285,7 @@ static void t8_24_seek_out_of_range(void)
     if (gif_open("anim4.gif", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     int bad[3] = { 4, -1, 100 };
@@ -316,7 +317,7 @@ static void t8_25_partial_frames_composite(void)
     expect(info.frames == 2, "delta.gif reports %d frames", info.frames);
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     LoadStatus st = l->first(ctx, &out, true, &fi, NULL, NULL);
@@ -344,7 +345,7 @@ static void t8_26_dispose_2_clears_the_frame(void)
     if (gif_open("dispose2.gif", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     /* Frame 1 paints a 5x7 patch at (3,4). */
@@ -364,7 +365,7 @@ static void t8_26_dispose_2_clears_the_frame(void)
 
     /* Walking there in order gives the same canvas. */
     Image walk;
-    image_init(&walk);
+    image_init(&walk, test_app());
     l->first(ctx, &walk, true, &fi, NULL, NULL);
     l->next(ctx, &walk, &fi, NULL, NULL);
     l->next(ctx, &walk, &fi, NULL, NULL);
@@ -385,7 +386,7 @@ static void t8_27_dispose_3_restores_the_canvas(void)
     if (gif_open("dispose3.gif", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     expect(l->seek(ctx, 1, &out, &fi, NULL, NULL) == LOAD_OK,
@@ -415,7 +416,7 @@ static void t8_28_transparency_leaves_the_canvas(void)
     if (gif_open("transparent.gif", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     LoadStatus st = l->first(ctx, &out, true, &fi, NULL, NULL);
@@ -442,7 +443,7 @@ static void t8_29_interlaced_pass_order(void)
     if (gif_open("interlaced.gif", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     LoadStatus st = l->first(ctx, &out, true, &fi, NULL, NULL);
@@ -466,7 +467,7 @@ static void t8_30_a_frame_palette_overrides_the_global_one(void)
     if (gif_open("local_palette.gif", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     LoadStatus st = l->first(ctx, &out, true, &fi, NULL, NULL);
@@ -496,7 +497,7 @@ static void t8_31_gif87a_has_no_delays(void)
     expect(info.loops == 1, "gif87a.gif reports %d loops", info.loops);
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     LoadStatus st = l->first(ctx, &out, true, &fi, NULL, NULL);
@@ -544,7 +545,7 @@ static void t8_33_frame_data_short_of_its_pixels(void)
     expect(info.frames == 1, "short_frame.gif reports %d frames", info.frames);
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     LoadStatus st = l->first(ctx, &out, true, &fi, NULL, NULL);
@@ -610,7 +611,7 @@ static void t8_35_cancellation_stops_the_decode(void)
         probe.stop_after = 5;
 
         Image out;
-        image_init(&out);
+        image_init(&out, test_app());
         FrameInfo fi;
 
         LoadStatus st = l->first(ctx, &out, false, &fi, cancel_after, &probe);
@@ -645,7 +646,7 @@ static void t8_36_streaming_reuses_one_buffer(void)
     if (gif_open("anim4.gif", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     /* Frame 0 is kept by the context for the loop; the caller's buffer is
@@ -684,7 +685,7 @@ static void t8_37_non_streaming_hands_over_frame_zero(void)
     if (gif_open("anim4.gif", false, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     LoadStatus st = l->first(ctx, &out, false, &fi, NULL, NULL);

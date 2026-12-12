@@ -74,6 +74,7 @@ typedef struct LoaderInfo {
 } LoaderInfo;
 
 typedef struct LoaderOptions {
+    Application* app;           /* the app the handler's Images belong to   */
     bool stream_frames;         /* the config's "Stream animations"         */
 } LoaderOptions;
 ```

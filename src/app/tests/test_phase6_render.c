@@ -261,7 +261,7 @@ static void t6_35_composite_blend_matches_the_formula(void)
     }
 
     Image im;
-    image_init(&im);
+    image_init(&im, test_app());
     expect(image_set(&im, w, 1, src), "the test row could not become an image");
 
     MediaBg bg;
@@ -292,7 +292,7 @@ static void t6_35_composite_blend_matches_the_formula(void)
 
     /* An opaque run ignores the background entirely. */
     Image solid;
-    image_init(&solid);
+    image_init(&solid, test_app());
     {
         unsigned char* opaque = heap_alloc((size_t)w * 4);
         expect(opaque != NULL, "could not allocate the opaque row");
@@ -391,7 +391,7 @@ static void t6_35_composite_blend_matches_the_formula(void)
     expect(test_scale_linear(src, w, 1, upsrc, up, 1), "the linear upscale could not run");
 
     Image up_im;
-    image_init(&up_im);
+    image_init(&up_im, test_app());
     expect(image_set(&up_im, up, 1, upsrc), "the upscaled row could not become an image");
 
     unsigned char* wide = heap_alloc_zero((size_t)up * 4);
@@ -593,7 +593,7 @@ static void t6_39_row_composite_matches_the_kernel(void)
     pixels_to_bgra(px, (size_t)sw * (size_t)sh);
 
     Image im;
-    image_init(&im);
+    image_init(&im, test_app());
     expect(image_set(&im, sw, sh, px), "the comparison image could not be built");
 
     MediaBg bg = { MEDIA_BG_SOLID, { 0, 0, 0 }, 0 };

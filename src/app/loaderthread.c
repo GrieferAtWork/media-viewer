@@ -93,8 +93,12 @@ void loader_clear_stage(MediaStage* s)
     free(s->path);
     free(s->error);
     free(s->text.data);
+
+    /* The emptied image is carried over the memset: it stays empty and keeps
+      the app its pixels belonged to. */
+    Image pixels = s->pixels;
     memset(s, 0, sizeof(*s));
-    image_init(&s->pixels);
+    s->pixels = pixels;
 }
 
 /* Queues a stage. Caller holds loader->_lock. */
@@ -114,7 +118,7 @@ static void publish_stage_locked(LoaderThread* loader, MediaStage* s)
 
     /* Ownership of the pixels, path, error, text and context moves into the
        queue, so the caller's stage is empty and can be cleared safely. */
-    image_init(&s->pixels);
+    image_init(&s->pixels, window_app(loader->_owner_window));
     s->path      = NULL;
     s->error     = NULL;
     s->text.data = NULL;
@@ -143,13 +147,13 @@ bool loader_take_stage(LoaderThread* loader, MediaStage* out)   // [lock]
     if (loader->_stage_count == 0) {
         ReleaseSRWLockExclusive(&loader->_lock);
         memset(out, 0, sizeof(*out));
-        image_init(&out->pixels);
+        image_init(&out->pixels, window_app(loader->_owner_window));
         return false;
     }
 
     *out = loader->_stage_queue[loader->_stage_head];
     memset(&loader->_stage_queue[loader->_stage_head], 0, sizeof(MediaStage));
-    image_init(&loader->_stage_queue[loader->_stage_head].pixels);
+    image_init(&loader->_stage_queue[loader->_stage_head].pixels, window_app(loader->_owner_window));
     loader->_stage_head = (loader->_stage_head + 1) % LOADER_STAGE_QUEUE;
     loader->_stage_count--;
     ReleaseSRWLockExclusive(&loader->_lock);
@@ -460,8 +464,9 @@ static void publish_cached_preview(LoaderThread* loader, LoaderWorker* worker,
     app_assert(worker != NULL);
 
     Image thumb;
-    image_init(&thumb);
-    if (!thumbcache_lookup(window_config(loader->_owner_window), loader->_path, &worker->_sta, &thumb)) return;
+    image_init(&thumb, window_app(loader->_owner_window));
+    if (!thumbcache_lookup(window_app(loader->_owner_window), loader->_path,
+                           &worker->_sta, &thumb)) return;
 
     LoaderInfo info;
     memset(&info, 0, sizeof(info));
@@ -515,11 +520,11 @@ static void preview_sink(void* cookie, Image* thumb)
 
     MediaStage s;
     memset(&s, 0, sizeof(s));
-    image_init(&s.pixels);
+    image_init(&s.pixels, c->loader ? window_app(c->loader->_owner_window) : NULL);
     s.is_thumbnail = true;
     s.path         = heap_strdup(c->path);
     s.pixels       = *thumb;      /* the sink owns the buffer from here on */
-    image_init(thumb);
+    image_init(thumb, c->loader ? window_app(c->loader->_owner_window) : NULL);
     s.format       = c->format;
     s.kind         = c->kind;
     s.loader       = c->handler;
@@ -539,14 +544,15 @@ static void preview_sink(void* cookie, Image* thumb)
    probe is the item's own sniff of the file and its open handle: the file is not
    opened again here. The stage owns whatever the decode produced; a bad file's
    stage carries the handler's description. Return: 1 pixels, 0 error, -1 cancelled. */
-static int decode_media(Config* cfg, const char* path, MediaProbe* probe, MediaStage* out,
+static int decode_media(Config* cfg, Application* app, const char* path, MediaProbe* probe, MediaStage* out,
                         CancelCheckFn cancel, void* cancel_cookie, bool publish_preview)
 {
     app_assert(path != NULL);
     app_assert(probe != NULL);
+    app_assert(app != NULL);
 
     memset(out, 0, sizeof(*out));
-    image_init(&out->pixels);
+    image_init(&out->pixels, app);
 
     if (!path || !path[0]) {
         out->error = heap_strdup("no media file was given");
@@ -590,6 +596,7 @@ static int decode_media(Config* cfg, const char* path, MediaProbe* probe, MediaS
     } else {
         LoaderOptions opts;
         opts.stream_frames = true;
+        opts.app           = app;
         config_rlock(cfg);
         opts.stream_frames = cfg->stream_animations;
         config_runlock(cfg);
@@ -721,7 +728,7 @@ static void video_loader_body(LoaderThread* loader, MediaProbe* probe,
 
     MediaStage stage;
     memset(&stage, 0, sizeof(stage));
-    image_init(&stage.pixels);
+    image_init(&stage.pixels, window_app(loader->_owner_window));
     stage.path   = heap_strdup(loader->_path);
     stage.format = format;
     stage.kind   = KIND_VIDEO;
@@ -845,7 +852,8 @@ static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker)
         }
 
         MediaStage stage;
-        int st = decode_media(window_config(loader->_owner_window), loader->_path, &probe, &stage, decode_cancel, &cookie, true);
+        int st = decode_media(window_config(loader->_owner_window), window_app(loader->_owner_window), loader->_path,
+                              &probe, &stage, decode_cancel, &cookie, true);
 
         /* Hand the worker back before the decode is declared finished: whoever
            sees the loader at rest sees the worker free too. */
@@ -903,7 +911,7 @@ bool loader_thread_init(LoaderThread* loader, struct Media* media,
     if (!loader->_path) { util_set_error("loader_thread_init: out of memory"); return false; }
 
     gle_warnif(!QueryPerformanceFrequency(&loader->_qpc_frequency));
-    for (int i = 0; i < LOADER_STAGE_QUEUE; ++i) image_init(&loader->_stage_queue[i].pixels);
+    for (int i = 0; i < LOADER_STAGE_QUEUE; ++i) image_init(&loader->_stage_queue[i].pixels, window_app(loader->_owner_window));
 
     loader->_queue_event        = CreateEvent(NULL, FALSE, FALSE, NULL);   /* a wake-up for the pump */
     loader->_state_event        = CreateEvent(NULL, FALSE, FALSE, NULL);   /* a state changed        */
@@ -1183,7 +1191,7 @@ bool test_loader_decode_now(Config* cfg, const char* path, MediaStage* out)
     memset(&probe, 0, sizeof(probe));
     mediatype_probe_file(path, &probe);      /* decode_media frees the probe, whatever
                                                 the sniff found                          */
-    return decode_media(cfg, path, &probe, out, NULL, NULL, false) == 1;
+    return decode_media(cfg, test_app(), path, &probe, out, NULL, NULL, false) == 1;
 }
 
 DWORD test_loader_thread_id(LoaderThread* loader)                             // [lock]

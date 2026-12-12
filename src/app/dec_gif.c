@@ -47,6 +47,7 @@ typedef struct GifFrame {
 
 typedef struct GifCtx {
     ByteSource      src;             /* [owned] the handle the probe opened    */
+    Application*    app;             /* [1..1] [const] the app its Images are booked on */
     bool            sequential;      /* the handle cannot be re-wound        */
     bool            pending_descriptor; /* the next frame's marker is read   */
     int             w, h;            /* the logical screen                   */
@@ -382,14 +383,15 @@ LoadStatus dec_gif_open(ByteSource* src, const LoaderOptions* opts,
     }
 
     c->src        = *src;
+    c->app        = opts ? opts->app : NULL;
     c->sequential = !source_seek(&c->src, 0);
     c->streaming  = (opts ? opts->stream_frames : true) && !c->sequential;
     c->cursor     = -1;
     c->cancel        = cancel;
     c->cancel_cookie = cancel_cookie;
     buf_init(&c->index);
-    image_init(&c->canvas);
-    image_init(&c->frame0);
+    image_init(&c->canvas, c->app);
+    image_init(&c->frame0, c->app);
 
     if (!gif_read_header(c, info)) {
         LoadStatus st = c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;

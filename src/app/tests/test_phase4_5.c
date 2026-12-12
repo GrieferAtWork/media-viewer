@@ -52,6 +52,7 @@ static LoadStatus open_fixture(const char* fixture, bool streaming,
 
     LoaderOptions opts;
     opts.stream_frames = streaming;
+    opts.app = test_app();
     memset(info, 0, sizeof(*info));
     *ctx = NULL;
 
@@ -124,7 +125,7 @@ static void t4_16_open_reports_geometry_without_pixels(void)
         /* A header without pixel data is readable, and the decode that follows
            it is what fails - the geometry never depends on the pixels. */
         if (strcmp(cases[i].fixture, "header_only.ppm") == 0) {
-            Image out; image_init(&out);
+            Image out; image_init(&out, test_app());
             FrameInfo fi; fi.index = -1; fi.delay_ms = -1;
             LoadStatus decode = l->first(ctx, &out, 1, &fi, NULL, NULL);
             expect(decode == LOAD_ERROR, "a header-only PPM decoded anyway (status %d)",
@@ -162,7 +163,7 @@ static void t4_17_last_call_gives_frame_0_to_the_caller(void)
 
     if (open_fixture("seed8.bmp", true, NULL, NULL, &ctx, &info, &l) != LOAD_OK) return;
 
-    Image a; image_init(&a);
+    Image a; image_init(&a, test_app());
     FrameInfo fi; fi.index = -1; fi.delay_ms = -1;
 
     expect(l->first(ctx, &a, 1, &fi, NULL, NULL) == LOAD_OK,
@@ -172,7 +173,7 @@ static void t4_17_last_call_gives_frame_0_to_the_caller(void)
     expect_pixels_match(&a, 1, "the transferred frame 0");
 
     /* The context gave its buffer away, so the next call re-reads the file. */
-    Image b; image_init(&b);
+    Image b; image_init(&b, test_app());
     expect(l->first(ctx, &b, 1, &fi, NULL, NULL) == LOAD_OK,
            "the second call failed: %s", util_last_error());
     expect(a.bgra != b.bgra, "two transfers returned the same buffer");
@@ -189,10 +190,10 @@ static void t4_17_last_call_gives_frame_0_to_the_caller(void)
     const Loader* png = NULL;
     if (open_fixture("seed64.png", true, NULL, NULL, &pctx, &pinfo, &png) != LOAD_OK) return;
 
-    Image c; image_init(&c);
+    Image c; image_init(&c, test_app());
     expect(png->first(pctx, &c, 1, &fi, NULL, NULL) == LOAD_OK,
            "the PNG's frame 0 failed: %s", util_last_error());
-    Image d; image_init(&d);
+    Image d; image_init(&d, test_app());
     expect(png->first(pctx, &d, 1, &fi, NULL, NULL) == LOAD_OK,
            "the PNG's second frame 0 failed: %s", util_last_error());
     expect(c.bgra != d.bgra, "two PNG transfers returned the same buffer");
@@ -210,12 +211,12 @@ static void t4_17_last_call_gives_frame_0_to_the_caller(void)
     const Loader* jpeg = NULL;
     if (open_fixture("blocks32.jpg", true, NULL, NULL, &jctx, &jinfo, &jpeg) != LOAD_OK) return;
 
-    Image e; image_init(&e);
+    Image e; image_init(&e, test_app());
     expect(jpeg->first(jctx, &e, 1, &fi, NULL, NULL) == LOAD_OK,
            "the JPEG's frame 0 failed: %s", util_last_error());
     expect(e.w == 32 && e.h == 32, "the transferred JPEG frame is %dx%d", e.w, e.h);
 
-    Image g; image_init(&g);
+    Image g; image_init(&g, test_app());
     expect(jpeg->first(jctx, &g, 1, &fi, NULL, NULL) == LOAD_OK,
            "the JPEG's second frame 0 failed: %s", util_last_error());
     expect(e.bgra != g.bgra, "two JPEG transfers returned the same buffer");
@@ -243,7 +244,7 @@ static void t4_17_last_call_gives_frame_0_to_the_caller(void)
         return;
     }
 
-    Image ok; image_init(&ok);
+    Image ok; image_init(&ok, test_app());
     expect(hjpeg->first(hctx, &ok, 1, &fi, NULL, NULL) == LOAD_OK,
            "the first handover decode failed: %s", util_last_error());
     expect(ok.w == 32 && ok.h == 32, "the handover frame is %dx%d", ok.w, ok.h);
@@ -271,7 +272,7 @@ static void t4_17_last_call_gives_frame_0_to_the_caller(void)
     expect(sos != 0, "handover.jpg has no start-of-scan marker");
 
     util_set_error("");
-    Image bad; image_init(&bad);
+    Image bad; image_init(&bad, test_app());
     LoadStatus st = hjpeg->first(hctx, &bad, 1, &fi, NULL, NULL);
     expect(st == LOAD_ERROR, "re-decoding the truncated handover file returned %d", (int)st);
     expect(!image_is_valid(&bad), "the failed re-decode produced pixels");
@@ -298,7 +299,7 @@ static void t4_18_first_keeps_frame_0_while_the_caller_streams(void)
 
     if (open_fixture("seed64.png", true, NULL, NULL, &ctx, &info, &l) != LOAD_OK) return;
 
-    Image copy; image_init(&copy);
+    Image copy; image_init(&copy, test_app());
     FrameInfo fi; fi.index = -1; fi.delay_ms = -1;
 
     /* last_call = false: the caller will loop, so the context holds frame 0 and the
@@ -307,7 +308,7 @@ static void t4_18_first_keeps_frame_0_while_the_caller_streams(void)
            "first(last_call=false) failed: %s", util_last_error());
     expect_pixels_match(&copy, 7, "the copied frame 0");
 
-    Image moved; image_init(&moved);
+    Image moved; image_init(&moved, test_app());
     expect(l->first(ctx, &moved, 1, &fi, NULL, NULL) == LOAD_OK,
            "first(last_call=true) failed: %s", util_last_error());
     expect(moved.bgra != copy.bgra, "the retained frame 0 was handed to two callers");
@@ -322,7 +323,7 @@ static void t4_18_first_keeps_frame_0_while_the_caller_streams(void)
 
 static void t4_19_handover_moves_or_copies_as_asked(void)
 {
-    Image f0; image_init(&f0);
+    Image f0; image_init(&f0, test_app());
     image_alloc(&f0, 3, 2);
     for (int i = 0; i < 6; ++i) {
         f0.bgra[i * 4 + 0] = (unsigned char)(i + 1);
@@ -332,7 +333,7 @@ static void t4_19_handover_moves_or_copies_as_asked(void)
     }
     unsigned char* original = f0.bgra;
 
-    Image out; image_init(&out);
+    Image out; image_init(&out, test_app());
 
     expect(loader_hand_over_frame(&out, &f0, true, true), "the last-call hand-over failed");
     expect(out.bgra == original, "the last call copied instead of moving the buffer");
@@ -357,7 +358,7 @@ static void t4_19_handover_moves_or_copies_as_asked(void)
     image_fini(&out);
 
     /* image_reuse keeps the buffer when the size is unchanged. */
-    Image frame; image_init(&frame);
+    Image frame; image_init(&frame, test_app());
     expect(image_reuse(&frame, 4, 4), "image_reuse could not allocate 4x4");
     unsigned char* p = frame.bgra;
     expect(image_reuse(&frame, 4, 4) && frame.bgra == p,
@@ -366,7 +367,7 @@ static void t4_19_handover_moves_or_copies_as_asked(void)
            "image_reuse kept a buffer of the wrong size");
     expect(frame.w == 5 && frame.h == 4, "image_reuse left the size at %dx%d", frame.w, frame.h);
 
-    Image dup; image_init(&dup);
+    Image dup; image_init(&dup, test_app());
     expect(image_copy(&dup, &frame), "image_copy failed");
     expect(dup.bgra != frame.bgra && memcmp(dup.bgra, frame.bgra, image_byte_count(&frame)) == 0,
            "image_copy did not copy the pixels");
@@ -405,7 +406,7 @@ static void expect_cancelled_decode(const char* fixture, int limit)
     if (st == LOAD_OK) {
         if (l->load) st = l->load(ctx, NULL, NULL, cancel_after_n_calls, &cc);
         if (st == LOAD_OK) {
-            Image out; image_init(&out);
+            Image out; image_init(&out, test_app());
             FrameInfo fi; fi.index = -1; fi.delay_ms = -1;
             st = l->first(ctx, &out, true, &fi, cancel_after_n_calls, &cc);
             expect(!image_is_valid(&out), "a cancelled decode of %s produced pixels", fixture);
@@ -439,7 +440,7 @@ static void t4_20_cancellation_stops_at_each_unit_of_work(void)
         if (st == LOAD_OK) {
             if (l->load) st = l->load(ctx, NULL, NULL, cancel_after_n_calls, &cc);
             if (st == LOAD_OK) {
-                Image out; image_init(&out);
+                Image out; image_init(&out, test_app());
                 FrameInfo fi; fi.index = 0; fi.delay_ms = 0;
                 st = l->first(ctx, &out, true, &fi, cancel_after_n_calls, &cc);
                 image_fini(&out);
@@ -497,7 +498,7 @@ static LoadStatus seq_open(ByteSource* src, const LoaderOptions* opts,
     c->loops    = 2;
     c->streaming = opts ? opts->stream_frames : true;
     c->next_index = 0;
-    image_init(&c->frame0);
+    image_init(&c->frame0, test_app());
 
     if (info) {
         info->width             = c->w;
@@ -519,7 +520,7 @@ static LoadStatus seq_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_coo
     if (!seq_frame(c, 0, &c->frame0)) return LOAD_ERROR;
 
     if (sink) {
-        Image thumb; image_init(&thumb);
+        Image thumb; image_init(&thumb, test_app());
         if (image_alloc(&thumb, 2, 2)) {
             for (int y = 0; y < 2; ++y) {
                 for (int x = 0; x < 2; ++x) {
@@ -627,7 +628,7 @@ static void t4_21_a_frame_sequence_ends_with_load_end(void)
 
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    LoaderOptions opts; opts.stream_frames = true;
+    LoaderOptions opts; opts.stream_frames = true; opts.app = test_app();
 
     expect(g_seq_loader.open(NULL, &opts, NULL, NULL, &ctx, &info) == LOAD_OK,
            "the sequence handler could not open");
@@ -636,7 +637,7 @@ static void t4_21_a_frame_sequence_ends_with_load_end(void)
     expect(loader_is_animated(&g_seq_loader), "a handler with `next` is not animated");
     expect(loader_decoder_ready(&g_seq_loader), "the sequence handler is not ready");
 
-    Image img; image_init(&img);
+    Image img; image_init(&img, test_app());
     FrameInfo fi; fi.index = -1; fi.delay_ms = -1;
 
     expect(g_seq_loader.first(ctx, &img, 0, &fi, NULL, NULL) == LOAD_OK, "first() failed");
@@ -674,7 +675,7 @@ static void t4_21_a_frame_sequence_ends_with_load_end(void)
     expect(fi.index == 0, "the rewound frame is %d", fi.index);
     expect(memcmp(img.bgra, frame0, sizeof(frame0)) == 0, "the rewound frame is not frame 0");
 
-    Image target; image_init(&target);
+    Image target; image_init(&target, test_app());
     expect(g_seq_loader.seek(ctx, 2, &target, &fi, NULL, NULL) == LOAD_OK, "seek(2) failed");
     expect(fi.index == 2, "seek(2) reported frame %d", fi.index);
 
@@ -688,7 +689,7 @@ static void t4_21_a_frame_sequence_ends_with_load_end(void)
     req.dst_w = 6; req.dst_h = 4;
     req.sub_x = 1; req.sub_y = 2;
 
-    Image raster; image_init(&raster);
+    Image raster; image_init(&raster, test_app());
     expect(g_seq_loader.raster(ctx, &raster, &req, NULL, NULL) == LOAD_OK, "raster() failed");
     expect(raster.w == req.dst_w && raster.h == req.dst_h,
            "the raster is %dx%d, the request asked for %dx%d",
@@ -733,7 +734,7 @@ static void t4_22_the_sink_owns_what_it_is_handed(void)
 
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    image_init(&g_adopted_thumb);
+    image_init(&g_adopted_thumb, test_app());
     g_sink_calls = 0;
 
     if (open_fixture("seed64.png", true, NULL, NULL, &ctx, &info, NULL) != LOAD_OK) return;
@@ -878,14 +879,14 @@ static void t4_27_a_failed_decode_can_be_tried_again(void)
     FrameInfo fi; fi.index = -1; fi.delay_ms = -1;
     util_set_error("");
 
-    Image a; image_init(&a);
+    Image a; image_init(&a, test_app());
     LoadStatus st = l->first(ctx, &a, 1, &fi, NULL, NULL);
     expect(st == LOAD_ERROR, "the truncated JPEG returned %d", (int)st);
     expect(!image_is_valid(&a), "the failed decode handed out a buffer");
 
     /* The retry reads the stream from the start and reports the same
        unfinished scan. */
-    Image b; image_init(&b);
+    Image b; image_init(&b, test_app());
     st = l->first(ctx, &b, 1, &fi, NULL, NULL);
     expect(st == LOAD_ERROR, "retrying the truncated JPEG returned %d", (int)st);
     expect(!image_is_valid(&b), "the retry handed out a buffer");

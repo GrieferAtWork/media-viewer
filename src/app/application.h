@@ -54,6 +54,11 @@ typedef struct Application {
     int     confirm_count;
     bool    confirm_answer;   /* what the test answers the popup with             */
     bool    decode_hold;      /* decodes created while set start held at their first unit of work */
+
+    /* Pixel buffers this app's Images hold. Both counters move atomically, so a
+       decoder thread and the UI thread each read a consistent number. */
+    long long image_live_buffers;
+    size_t    image_live_bytes;
 #endif // !WITHOUT_TESTS
 } Application;
 

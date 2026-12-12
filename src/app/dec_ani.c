@@ -59,6 +59,7 @@ typedef struct AniFrame {
 
 typedef struct AniCtx {
     ByteSource  src;          /* [owned] the handle the probe opened              */
+    Application* app;         /* [1..1] [const] the app its Images are booked on  */
     bool        streaming;    /* LoaderOptions.stream_frames                      */
     int         frames;       /* [const] cFrames: unique frames                   */
     int         steps;        /* [const] cSteps: playback positions               */
@@ -399,7 +400,7 @@ static LoadStatus ani_read_header(AniCtx* c, CancelCheckFn cancel, void* cookie)
             c->frame[seen].len = sub_size;
             c->frame[seen].w   = w;
             c->frame[seen].h   = h;
-            image_init(&c->frame[seen].image);
+            image_init(&c->frame[seen].image, c->app);
             ++seen;
 
             long long rest = sub_size - 6 - dir_len;
@@ -465,7 +466,7 @@ static LoadStatus ani_decode_step(AniCtx* c, int step, Image* out,
        file again. */
     if (fr->uses > 1) {
         Image kept;
-        image_init(&kept);
+        image_init(&kept, c->app);
         if (!image_copy(&kept, out)) return LOAD_OK;
         image_fini(&fr->image);
         fr->image   = kept;
@@ -508,6 +509,7 @@ LoadStatus dec_ani_open(ByteSource* src, const LoaderOptions* opts,
         return LOAD_ERROR;
     }
     c->src       = *src;
+    c->app       = opts ? opts->app : NULL;
     c->streaming = opts && opts->stream_frames;
     c->read_to   = ANI_HEAD_BYTES;
     c->cursor    = -1;

@@ -8,35 +8,51 @@
 
 #include "util.h"
 
+#ifndef WITHOUT_TESTS
+#include "test_context.h"
+#endif // !WITHOUT_TESTS
+
 /* --------------------------------------------------------------------------
    A decoded still image is one heap buffer of BGRA pixels, sized from the
    media - the layout GDI reads a 32-bit DIB with, so compositing needs no
-   channel shuffle. The counters track the pixel buffers an Image owns.
+   channel shuffle. The counters track the pixel buffers an Image owns, booked
+   on the app the image belongs to.
    -------------------------------------------------------------------------- */
 
-static volatile long long g_test_live_buffers = 0;
-static volatile size_t    g_test_live_bytes   = 0;
-
-static void image_account_hold(int w, int h)
+#ifndef WITHOUT_TESTS
+static void image_account_hold(Image* im, int w, int h)
 {
     if (w <= 0 || h <= 0) return;
-    InterlockedIncrement64(&g_test_live_buffers);
-    InterlockedAdd64((LONGLONG*)&g_test_live_bytes, (LONGLONG)((size_t)w * (size_t)h * 4));
+    app_assert(im->_app != NULL);
+    InterlockedIncrement64(&im->_app->image_live_buffers);
+    InterlockedAdd64((LONGLONG*)&im->_app->image_live_bytes,
+                     (LONGLONG)((size_t)w * (size_t)h * 4));
 }
 
-static void image_account_release(int w, int h)
+static void image_account_release(Image* im, int w, int h)
 {
     if (w <= 0 || h <= 0) return;
-    InterlockedDecrement64(&g_test_live_buffers);
-    InterlockedAdd64((LONGLONG*)&g_test_live_bytes, -(LONGLONG)((size_t)w * (size_t)h * 4));
+    app_assert(im->_app != NULL);
+    InterlockedDecrement64(&im->_app->image_live_buffers);
+    InterlockedAdd64((LONGLONG*)&im->_app->image_live_bytes,
+                     -(LONGLONG)((size_t)w * (size_t)h * 4));
 }
+#else // !WITHOUT_TESTS
+#define image_account_hold(im, w, h)    ((void)0)
+#define image_account_release(im, w, h) ((void)0)
+#endif // WITHOUT_TESTS
 
-void image_init(Image* im)
+void image_init(Image* im, Application* app)
 {
     app_assert(im != NULL);
+    app_assert(app != NULL);
     im->w = im->h = 0;
     im->bgra = NULL;
     im->has_alpha = false;
+    (void)app;
+#ifndef WITHOUT_TESTS
+    im->_app = app;
+#endif // !WITHOUT_TESTS
 }
 
 /* Release the pixels the image holds; the image goes on living and can be
@@ -45,7 +61,7 @@ void image_clear(Image* im)
 {
     app_assert(im != NULL);
     if (im->bgra) {
-        image_account_release(im->w, im->h);
+        image_account_release(im, im->w, im->h);
         free(im->bgra);
     }
     im->bgra = NULL;
@@ -120,7 +136,7 @@ bool image_set(Image* im, int w, int h, unsigned char* bgra)
     im->h = h;
     im->bgra = bgra;
     im->has_alpha = any_alpha(bgra, (size_t)w * (size_t)h);
-    image_account_hold(w, h);
+    image_account_hold(im, w, h);
     return true;
 }
 
@@ -170,6 +186,6 @@ bool test_image_px(const Image* im, int x, int y, int* r, int* g, int* b, int* a
     return true;
 }
 
-long long test_image_live_buffers(void) { return g_test_live_buffers; }
-size_t    test_image_live_bytes(void)   { return g_test_live_bytes; }
+long long test_image_live_buffers(void) { return test_app()->image_live_buffers; }
+size_t    test_image_live_bytes(void)   { return test_app()->image_live_bytes; }
 #endif // !WITHOUT_TESTS

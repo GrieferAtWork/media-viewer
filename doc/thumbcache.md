@@ -9,7 +9,7 @@ one the cache holds for that file.
 
 | entry point | what it does |
 |---|---|
-| `thumbcache_lookup(path, &sta, &image)` | true when `image` holds pixels. `shell-thumbnail-cache` off, self-test mode, or any failing COM call: false and `image` stays empty |
+| `thumbcache_lookup(app, path, &sta, &image)` | true when `image` holds pixels. `shell-thumbnail-cache` off, self-test mode, or any failing COM call: false and `image` stays empty |
 | `thumbcache_thread_release(&sta)` | `CoUninitialize()` when this thread created a COM context |
 
 ## COM context

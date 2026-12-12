@@ -66,6 +66,7 @@ static LoadStatus ico_open(const char* fixture, bool streaming,
 
     LoaderOptions opts;
     opts.stream_frames = streaming;
+    opts.app = test_app();
 
     ByteSource src;
     if (!source_open(&probe, &src)) {
@@ -178,7 +179,7 @@ static void t8_61_frames_in_order_held_forever(void)
     if (ico_open("icon3.ico", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
     memset(&fi, 0, sizeof(fi));
 
@@ -216,7 +217,7 @@ static void t8_62_entries_keep_their_own_size(void)
     static const int want[3] = { 16, 8, 32 };
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     expect(l->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_OK,
@@ -248,7 +249,7 @@ static void t8_63_32_bit_alpha_from_the_channel(void)
     if (ico_open("icon3.ico", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     expect(l->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_OK,
@@ -270,7 +271,7 @@ static void t8_64_masks_and_maskless_entries(void)
     if (ico_open("icon3.ico", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     /* The 24-bit entry: transparent wherever the mask bit is set. */
@@ -301,7 +302,7 @@ static void t8_65_png_entries_decode_as_frames(void)
     expect(info.frames == 2, "iconpng.ico reports %d frames", info.frames);
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     expect(l->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_OK,
@@ -331,7 +332,7 @@ static void t8_66_a_directory_size_of_zero_is_256(void)
            "the 0x0 entry reports %dx%d", info.width, info.height);
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     expect(l->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_OK,
@@ -358,7 +359,7 @@ static void t8_67_seek_lands_on_any_entry(void)
     static const bool masks[3] = { true, true, false };
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     for (int i = 0; i < 3; ++i) {
@@ -403,7 +404,7 @@ static void t8_68_first_rewinds_to_entry_zero(void)
     if (ico_open("icon3.ico", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     l->first(ctx, &out, false, &fi, NULL, NULL);
@@ -456,7 +457,7 @@ static void t8_71_broken_entries_are_errors(void)
     LoaderCtx* ctx;
     LoaderInfo info;
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     /* A compressed entry: the header is read, the pixels are not. */
@@ -513,7 +514,7 @@ static void t8_72_cancellation_stops_the_decode(void)
         if (ico_open("icon3.ico", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
         Image out;
-        image_init(&out);
+        image_init(&out, test_app());
         FrameInfo fi;
 
         CancelProbe probe;
@@ -553,7 +554,7 @@ static void t8_73_streaming_keeps_two_pixel_buffers(void)
     if (ico_open("icon3.ico", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     /* The context holds entry 0 for the rewind; the caller holds one frame. */
@@ -587,7 +588,7 @@ static void t8_74_non_streaming_hands_entry_zero_over(void)
     if (ico_open("icon3.ico", false, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
 
     LoadStatus st = l->first(ctx, &out, false, &fi, NULL, NULL);

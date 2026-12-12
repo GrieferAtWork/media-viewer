@@ -18,7 +18,7 @@
    thread's COM-context flag: it is raised the first time a context is created
    on that thread. Returns true when `out` holds pixels; false on any failure,
    including a file the cache knows nothing about. */
-bool thumbcache_lookup(Config* cfg, const char* path, bool* sta, Image* out);
+bool thumbcache_lookup(Application* app, const char* path, bool* sta, Image* out);
 
 /* End the COM context this thread created through thumbcache_lookup(). A
    thread calls it once, right before it ends. */

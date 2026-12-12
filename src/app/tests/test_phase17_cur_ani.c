@@ -98,6 +98,7 @@ static LoadStatus handler_open_path(const char* path, const Loader* l, bool stre
 
     LoaderOptions opts;
     opts.stream_frames = streaming;
+    opts.app = test_app();
 
     ByteSource src;
     if (!source_open(&probe, &src)) {
@@ -267,7 +268,7 @@ static void t17_4_cursor_directory_geometry(void)
 
     static const int want[3] = { 16, 8, 24 };
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
     memset(&fi, 0, sizeof(fi));
 
@@ -311,7 +312,7 @@ static void t17_5_hotspot_is_not_read_as_depth(void)
     free(path);
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
     memset(&fi, 0, sizeof(fi));
 
@@ -356,7 +357,7 @@ static void t17_6_png_entries_in_a_cursor(void)
     static const unsigned int seed[2] = { 5, 6 };
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
     memset(&fi, 0, sizeof(fi));
 
@@ -429,7 +430,7 @@ static void t17_9_jif_rate_holds_each_step(void)
     if (handler_open("ani_spin.ani", l, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
     memset(&fi, 0, sizeof(fi));
 
@@ -462,8 +463,8 @@ static void t17_10_sequence_maps_steps(void)
     static const unsigned int frame_seed[2] = { 21, 22 };
     Image out;
     Image shown[4];
-    image_init(&out);
-    for (int i = 0; i < 4; ++i) image_init(&shown[i]);
+    image_init(&out, test_app());
+    for (int i = 0; i < 4; ++i) image_init(&shown[i], test_app());
     FrameInfo fi;
     memset(&fi, 0, sizeof(fi));
 
@@ -524,7 +525,7 @@ static void t17_11_rate_table_per_step(void)
 
     static const int want[4] = { 100, 200, 100, 300 };
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
     memset(&fi, 0, sizeof(fi));
 
@@ -550,8 +551,8 @@ static void t17_12_seek_a_step(void)
 
     static const int pick[3] = { 2, 0, 1 };
     Image a, b;
-    image_init(&a);
-    image_init(&b);
+    image_init(&a, test_app());
+    image_init(&b, test_app());
     FrameInfo fi;
     memset(&fi, 0, sizeof(fi));
 
@@ -669,7 +670,7 @@ static void t17_19_broken_frame_blobs(void)
     if (handler_open("ani_cut_frame.ani", l, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
     memset(&fi, 0, sizeof(fi));
 
@@ -704,7 +705,7 @@ static void t17_20_cancellation_stops_the_walk(void)
     if (handler_open("ani_seq.ani", l, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
     memset(&fi, 0, sizeof(fi));
 
@@ -780,7 +781,7 @@ static void t17_24_the_reference_hourglass(void)
            info.width, info.height);
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
     memset(&fi, 0, sizeof(fi));
     expect(l->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_OK,
@@ -805,7 +806,7 @@ static void t17_25_monochrome_cursor_entry(void)
            info.width, info.height);
 
     Image out;
-    image_init(&out);
+    image_init(&out, test_app());
     FrameInfo fi;
     memset(&fi, 0, sizeof(fi));
 
@@ -846,7 +847,7 @@ static void t17_25_monochrome_cursor_entry(void)
            info.width, info.height);
 
     for (int i = 0; i < info.frames; ++i) {
-        image_init(&out);
+        image_init(&out, test_app());
         memset(&fi, 0, sizeof(fi));
         expect(l->seek(ctx, i, &out, &fi, NULL, NULL) == LOAD_OK,
                "beam.cur entry %d failed: %s", i, util_last_error());

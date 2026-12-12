@@ -63,6 +63,7 @@ static LoadStatus svg_open(const char* fixture, LoaderCtx** ctx, LoaderInfo* inf
 
     LoaderOptions opts;
     opts.stream_frames = false;
+    opts.app = test_app();
     LoadStatus st = l->open(&src, &opts, NULL, NULL, ctx, info);
 
     mediatype_probe_free(&probe);
@@ -146,7 +147,7 @@ static void t9_1_the_raster_matches_the_shapes(void)
     expect(info.frames == 1, "an svg reports %d frames", info.frames);
 
     Image raster;
-    image_init(&raster);
+    image_init(&raster, test_app());
     if (raster_region(l, ctx, &raster, 1.0, w, h, 0.0, 0.0)) {
         expect(raster.w == w && raster.h == h, "the zoom-1 raster is %dx%d", raster.w, raster.h);
 
@@ -194,7 +195,7 @@ static void t9_2_the_shape_moves_exactly_with_the_zoom(void)
     int rect_right = rx + rw, rect_bottom = ry + rh;
 
     Image raster;
-    image_init(&raster);
+    image_init(&raster, test_app());
 
     /* Zoom 1: the rect ends at raster column 70, row 50. */
     if (raster_region(l, ctx, &raster, 1.0, w, h, 0.0, 0.0)) {
