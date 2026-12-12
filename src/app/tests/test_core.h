@@ -9,6 +9,7 @@
 #include "../input.h"
 #include "../transform.h"
 #include "../media.h"     /* Media: test_reset_view_zoom */
+#include "../posstore.h"  /* PosStore: the position helpers below */
 #include "test_frame.h"   /* Frame, test_frame_capture/free/px */
 
 /* --------------------------------------------------------------------------
@@ -112,5 +113,19 @@ MediaRect test_display_rect(Window* win);
 bool      test_control_shown(HWND h);
 char*     test_window_title(Window* win);   /* title-bar text as UTF-8; caller frees it */
 int       test_ink_extent(const Frame* f, int y0, int y1, int* left, int* right);
+
+/* ---------------------------------------------------------------- position store
+   Both remember-* switches are off for every test, so the position database is
+   touched by nothing unless a test asks for it.
+
+   test_posstore_on(): switch remembering on for the running test.
+   test_posstore_path(): a self-test database file named after the thread that
+   runs the test, so tests never share one. Heap string; the caller frees it.
+   test_posstore_own(): switches remembering on and moves the window's store onto
+   such a file; returns that store, NULL when the window has none.
+*/
+void      test_posstore_on(void);
+char*     test_posstore_path(const char* tag);
+PosStore* test_posstore_own(Window* win, const char* tag);
 
 #endif

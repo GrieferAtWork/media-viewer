@@ -28,10 +28,11 @@
     -------------------------------------------------------------------------- */
 
 /* A store of its own, in the self-test directory. Caller destroys it. */
-static PosStore* probe_store(const char* name)
+static PosStore* probe_store(const char* tag)
 {
+    test_posstore_on();
     Config* cfg = app_config(test_app());
-    char* path = heap_join_path(selftest_dir(), name);
+    char* path = test_posstore_path(tag);
     PosStore* store = posstore_create(path, cfg);
     free(path);
     return store;
@@ -56,7 +57,7 @@ static void plant_foreign_migration(const char* path)
 
 static void t13_30_position_round_trip(void)
 {
-    PosStore* store = probe_store("positions-roundtrip.db");
+    PosStore* store = probe_store("roundtrip");
     expect(store != NULL, "the position store could not be created: %s", util_last_error());
     if (!store) return;
 
@@ -115,7 +116,7 @@ static void t13_30_position_round_trip(void)
 static void t13_31_migrations_recorded(void)
 {
     Config* cfg = app_config(test_app());
-    char* path = heap_join_path(selftest_dir(), "positions-migrations.db");
+    char* path = test_posstore_path("migrations");
     PosStore* store = posstore_create(path, cfg);
     expect(store != NULL, "the position store could not be created: %s", util_last_error());
     if (!store) { free(path); return; }
@@ -144,7 +145,8 @@ static void t13_31_migrations_recorded(void)
 static void t13_32_foreign_database_rebuilt(void)
 {
     Config* cfg = app_config(test_app());
-    char* path = heap_join_path(selftest_dir(), "positions-foreign.db");
+    test_posstore_on();
+    char* path = test_posstore_path("foreign");
 
     /* A file that is not a database at all. */
     expect(heap_write_file(path, "this is not a sqlite file", 22),
@@ -192,14 +194,14 @@ static void t13_32_foreign_database_rebuilt(void)
 static void t13_33_toggles_gate_the_store(void)
 {
     Config* cfg = app_config(test_app());
-    PosStore* store = probe_store("positions-toggles.db");
+    PosStore* store = probe_store("toggles");
     expect(store != NULL, "the position store could not be created: %s", util_last_error());
     if (!store) return;
 
     expect(test_posstore_clear(store), "the position tables could not be emptied");
 
-    expect(posstore_wants_video_positions(cfg), "video positions are not remembered by default");
-    expect(posstore_wants_text_positions(cfg),  "text positions are not remembered by default");
+    expect(posstore_wants_video_positions(cfg), "video positions are not switched on for this test");
+    expect(posstore_wants_text_positions(cfg),  "text positions are not switched on for this test");
 
     config_set(cfg, "remember-video-position", "false");
     expect(!posstore_wants_video_positions(cfg), "the config switch did not take effect");
@@ -216,9 +218,6 @@ static void t13_33_toggles_gate_the_store(void)
     expect(test_posstore_text_count(store) == 0,
            "the text table holds %d rows with the switch off", test_posstore_text_count(store));
 
-    config_set(cfg, "remember-video-position", "true");
-    config_set(cfg, "remember-text-position", "true");
-
     posstore_destroy(store);
 }
 
@@ -226,8 +225,8 @@ static void t13_33_toggles_gate_the_store(void)
 
 static void t13_34_video_resumes(Window* win)
 {
-    PosStore* store = window_posstore(win);
-    expect(store != NULL, "the window owns no position store");
+    PosStore* store = test_posstore_own(win, "video-resume");
+    expect(store != NULL, "the window has no position store of its own");
     if (!store) return;
     expect(test_posstore_clear(store), "the position tables could not be emptied");
 
@@ -268,8 +267,8 @@ static void t13_34_video_resumes(Window* win)
 
 static void t13_35_animation_resumes(Window* win)
 {
-    PosStore* store = window_posstore(win);
-    expect(store != NULL, "the window owns no position store");
+    PosStore* store = test_posstore_own(win, "anim-resume");
+    expect(store != NULL, "the window has no position store of its own");
     if (!store) return;
     expect(test_posstore_clear(store), "the position tables could not be emptied");
 
@@ -311,8 +310,8 @@ static void t13_35_animation_resumes(Window* win)
 
 static void t13_36_text_resumes(Window* win)
 {
-    PosStore* store = window_posstore(win);
-    expect(store != NULL, "the window owns no position store");
+    PosStore* store = test_posstore_own(win, "text-resume");
+    expect(store != NULL, "the window has no position store of its own");
     if (!store) return;
     expect(test_posstore_clear(store), "the position tables could not be emptied");
 
@@ -363,7 +362,7 @@ static void t13_37_off_switch_means_no_file(void)
     config_set(cfg, "remember-video-position", "false");
     config_set(cfg, "remember-text-position", "false");
 
-    char* path = heap_join_path(selftest_dir(), "positions-never.db");
+    char* path = test_posstore_path("never");
     PosStore* store = posstore_create(path, cfg);
     expect(store != NULL, "the position store could not be created: %s", util_last_error());
     if (store) {
@@ -374,9 +373,6 @@ static void t13_37_off_switch_means_no_file(void)
         posstore_destroy(store);
     }
     free(path);
-
-    config_set(cfg, "remember-video-position", "true");
-    config_set(cfg, "remember-text-position", "true");
 }
 
 const Test phase13_position_tests[] = {

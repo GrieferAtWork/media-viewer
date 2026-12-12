@@ -11,6 +11,7 @@
 #include "../input.h"
 #include "../media.h"
 #include "../loaderthread.h"
+#include "../posstore.h"
 #include "../media_overlay.h"
 #include "../split.h"
 #include "../transform.h"
@@ -358,6 +359,38 @@ int test_ink_extent(const Frame* f, int y0, int y1, int* left, int* right)
     return n;
 }
 
+/* The switches every position write goes through: on for the running test only. */
+void test_posstore_on(void)
+{
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "remember-video-position", "true");
+    config_set(cfg, "remember-text-position",  "true");
+}
+
+/* One database per test thread: doc/harness.md. Caller frees the string. */
+char* test_posstore_path(const char* tag)
+{
+    char* name = heap_format("positions-%s-%lu.db", tag, GetThreadId(GetCurrentThread()));
+    char* path = heap_join_path(selftest_dir(), name);
+    free(name);
+    return path;
+}
+
+PosStore* test_posstore_own(Window* win, const char* tag)
+{
+    app_assert(win != NULL);
+    app_assert(tag != NULL);
+    test_posstore_on();
+
+    PosStore* store = window_posstore(win);
+    if (!store) return NULL;
+
+    char* path = test_posstore_path(tag);
+    bool ok = path && test_posstore_set_path(store, path);
+    free(path);
+    return ok ? store : NULL;
+}
+
 static void run_test(const Test *test)
 {
     switch (test->kind) {
@@ -371,9 +404,6 @@ static void run_test(const Test *test)
                 expect(false, "the test window could not be created");
                 return;
             }
-            /* Positions remembered by earlier tests would change where a fresh
-               scene opens: doc/harness.md. */
-            test_posstore_clear(window_posstore(win));
             ((void(*)(Window*))test->fn)(win);
             window_destroy(win);
             break;
@@ -402,6 +432,9 @@ static bool test_attempt(const Test *test, long long *elapsed_out)
     test_config_set_int(cfg, "preload-prev-count", 0);
     test_config_set_int(cfg, "preload-next-count", 0);
     test_config_set_int(cfg, "preload-threads", 0);
+    /* No test touches the position database unless it asks for it. */
+    config_set(cfg, "remember-video-position", "false");
+    config_set(cfg, "remember-text-position",  "false");
 
     int failures_before = ctx->failure_count;
     gle_warnif(!QueryPerformanceCounter(&ctx->test_start));

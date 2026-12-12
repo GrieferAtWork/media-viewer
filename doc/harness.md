@@ -117,7 +117,11 @@ unwinds to `main.c`'s `__try/__except`, which prints the code and stops the run.
 Before every test `test_reset_state()` clears the worker pool (`loader_pool_clear()`),
 resets the config to the documented defaults, pins every `default-zoom-*` key to
 `100` and pins `preload-prev-count`, `preload-next-count` and `preload-threads` to
-`0`, so no test sees a background decode it did not ask for. `test_close_scene()` frees
+`0`, so no test sees a background decode it did not ask for. It also pins
+`remember-video-position` and `remember-text-position` to `false`: the position
+database is never touched unless a test switches those back on, and such a test
+names its database after the thread running it (`positions-<tag>-<thread id>.db`
+in `build\selftest\`) so separate tests never share a file. `test_close_scene()` frees
 the captured frame, resets the config, re-applies the zoom
 pin, sets the status placeholder and resizes the window to the configured logical size.
 

@@ -79,6 +79,10 @@ int  test_posstore_migration_count(PosStore* store); // [lock]
 /* Empty every position table. false when the database could not be brought up. */
 bool test_posstore_clear(PosStore* store);         // [lock]
 
+/* Point the store at `path`: the open handle is closed, the next use opens the
+   new file. false when the path could not be copied. */
+bool test_posstore_set_path(PosStore* store, const char* path); // [lock]
+
 /* The number of migrations the app knows about. */
 int  test_posstore_migration_total(void);
 #endif // !WITHOUT_TESTS

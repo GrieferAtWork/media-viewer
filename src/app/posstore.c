@@ -558,4 +558,23 @@ bool test_posstore_clear(PosStore* store)   // [lock]
     ReleaseSRWLockExclusive(&store->_lock);
     return ok;
 }
+
+bool test_posstore_set_path(PosStore* store, const char* path)   // [lock]
+{
+    app_assert(store != NULL);
+    app_assert(path != NULL);
+    app_assert(path[0] != '\0');
+
+    AcquireSRWLockExclusive(&store->_lock);
+    char* copy = heap_strdup(path);
+    bool ok = copy != NULL;
+    if (ok) {
+        if (store->_db) sqlite3_close(store->_db);
+        store->_db = NULL;
+        free(store->_path);
+        store->_path = copy;
+    }
+    ReleaseSRWLockExclusive(&store->_lock);
+    return ok;
+}
 #endif // !WITHOUT_TESTS
