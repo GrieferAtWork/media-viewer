@@ -63,29 +63,6 @@ Actually figuring out the issue will require a process as stated above, so an ov
 verbose analysis wouldn't even be that useful once the process of actually fixing
 the issue starts.
 
-### T11.35
-
-```
-  FAIL  T11.35   the decode never armed the overlay
-```
-
-The test waits for the "Loading..." overlay of an 8000x2000 `huge.ppm` decode.
-The overlay arms once the decode is still in flight past `loading-overlay-ms` (10
-ms by default); the decode is only checked for that at the decode loop's cancel callbacks,
-so a release build that walks the pixels fast enough can reach the end of the
-file before the first check after that mark, and the wait times out.
-
-### T11.28
-
-```
-  FAIL  T11.28   the media finished before its description was read
-```
-
-The test asks for a media whose loader is still running when the description text
-is expected. In a release build the media decode and the description read both run
-on helper threads, so the decode can finish before the description thread has been
-scheduled, and the loader check finds nothing running.
-
 ### T5.19
 
 ```
@@ -94,16 +71,6 @@ scheduled, and the loader check finds nothing running.
 
 The preview's displayed rect comes out a hair short of the media area on a loaded
 machine, so a few background pixels stay uninked. Re-running the phase passes.
-
-### T16.9, T16.10
-
-```
-  FAIL  T16.10   the two decodes never came to rest
-```
-
-Both wait for cached decodes to park their workers within a fixed timeout. On a
-loaded machine the same run also reports the 1000 ms budget exceeded for them; the
-phase passes on its own.
 
 ### T15.67
 

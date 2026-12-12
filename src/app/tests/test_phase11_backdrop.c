@@ -105,8 +105,8 @@ static void t11_33_a_decoding_side_keeps_the_media_pane(Window* win)
 {
     char* fast_media = fixture_path("pair.png");
     char* fast_text  = fixture_path("pair.txt");
-    char* slow_media = fixture_path("huge.ppm");
-    char* slow_text  = fixture_path("huge.txt");
+    char* slow_media = fixture_path("media1200x600.ppm");
+    char* slow_text  = fixture_path("media1200x600.txt");
     const char* order[4] = { fast_media, fast_text, slow_media, slow_text };
 
     window_set_size(win, 800, 600);
@@ -116,10 +116,14 @@ static void t11_33_a_decoding_side_keeps_the_media_pane(Window* win)
     ui_invalidate(window_render(win));
     Frame* before = test_frame_capture(win, window_render(win));
 
+    test_loader_hold_upcoming(true);
     render_show(window_render(win), slow_media);
     LoaderThread* slow = media_loader(split_side_a(render_split(window_render(win))));
     expect(slow != NULL, "the new media side has no loader: %s", util_last_error());
-    expect(test_loader_wait_overlay(slow, 2000), "the 8000x2000 decode never armed the overlay");
+    expect(test_loader_wait_overlay(slow, 2000), "the held decode never armed the overlay");
+
+    LoaderThread* new_text = media_loader(split_side_b(render_split(window_render(win))));
+    test_loader_release(new_text);
     expect(test_media_wait_loaded(split_side_b(render_split(window_render(win))), 2000),
            "the new description never came up");
     ui_invalidate(window_render(win));
@@ -165,6 +169,8 @@ static void t11_33_a_decoding_side_keeps_the_media_pane(Window* win)
 
     test_frame_free(before);
     test_frame_free(after);
+    test_loader_release(slow);
+    test_loader_hold_upcoming(false);
     free(fast_media); free(fast_text); free(slow_media); free(slow_text);
 }
 
@@ -176,8 +182,8 @@ static void t11_34_the_loading_text_survives_a_pan(Window* win)
 {
     char* fast_media = fixture_path("pair.png");
     char* fast_text  = fixture_path("pair.txt");
-    char* slow_media = fixture_path("huge.ppm");
-    char* slow_text  = fixture_path("huge.txt");
+    char* slow_media = fixture_path("media1200x600.ppm");
+    char* slow_text  = fixture_path("media1200x600.txt");
     const char* order[4] = { fast_media, fast_text, slow_media, slow_text };
 
     window_set_size(win, 800, 600);
@@ -185,9 +191,11 @@ static void t11_34_the_loading_text_survives_a_pan(Window* win)
     render_show(window_render(win), fast_media);
     expect(test_render_wait_idle(window_render(win), 2000), "the first unit never came up");
 
+    test_loader_hold_upcoming(true);
     render_show(window_render(win), slow_media);
     LoaderThread* slow = media_loader(split_side_a(render_split(window_render(win))));
-    expect(test_loader_wait_overlay(slow, 2000), "the decode never armed the overlay");
+    expect(test_loader_wait_overlay(slow, 2000), "the held decode never armed the overlay");
+    test_loader_release(media_loader(split_side_b(render_split(window_render(win)))));
 
     int w, bottom;
     media_area(win, &w, &bottom);
@@ -207,7 +215,9 @@ static void t11_34_the_loading_text_survives_a_pan(Window* win)
            "the loading text vanished when the pane was panned");
 
     /* The media arrives: its own pixels replace the backdrop and the text. */
-    expect(test_loader_wait_terminal(slow, 4000), "the 8000x2000 decode never finished");
+    test_loader_release(slow);
+    expect(test_loader_wait_terminal(slow, 4000), "the held decode never finished");
+    test_loader_hold_upcoming(false);
     while (test_loader_pending_stages(slow) > 0) media_poll(split_side_a(render_split(window_render(win))));
     expect(!media_overlay_wanted(split_side_a(render_split(window_render(win)))),
            "the media still asks for the loading text once it is on screen");
@@ -234,7 +244,7 @@ static void t11_35_a_unit_without_side_b_has_no_text_pane(Window* win)
 {
     char* fast_media = fixture_path("pair.png");
     char* fast_text  = fixture_path("pair.txt");
-    char* slow_media = fixture_path("huge.ppm");
+    char* slow_media = fixture_path("media1200x600.ppm");
     const char* order[3] = { fast_media, fast_text, slow_media };
 
     window_set_size(win, 800, 600);
@@ -243,9 +253,10 @@ static void t11_35_a_unit_without_side_b_has_no_text_pane(Window* win)
     expect(test_render_wait_idle(window_render(win), 2000), "the first unit never came up");
     expect(split_active(render_split(window_render(win))), "the first unit is not a pair");
 
+    test_loader_hold_upcoming(true);
     render_show(window_render(win), slow_media);
     LoaderThread* slow = media_loader(split_side_a(render_split(window_render(win))));
-    expect(test_loader_wait_overlay(slow, 2000), "the decode never armed the overlay");
+    expect(test_loader_wait_overlay(slow, 2000), "the held decode never armed the overlay");
 
     expect(split_side_b(render_split(window_render(win))) == NULL, "a unit with no partner has a side B");
     expect(split_shown_b(render_split(window_render(win))) == NULL, "the text pane still holds the previous description");
@@ -265,7 +276,9 @@ static void t11_35_a_unit_without_side_b_has_no_text_pane(Window* win)
            pane.x, pane.y, pane.w, pane.h);
 
     /* The decode finishes: its backdrop goes with it. */
-    expect(test_loader_wait_terminal(slow, 4000), "the decode never finished");
+    test_loader_release(slow);
+    expect(test_loader_wait_terminal(slow, 4000), "the held decode never finished");
+    test_loader_hold_upcoming(false);
     while (test_loader_pending_stages(slow) > 0) media_poll(split_side_a(render_split(window_render(win))));
     ui_invalidate(window_render(win));
     expect(render_media(window_render(win)) == split_side_a(render_split(window_render(win))),

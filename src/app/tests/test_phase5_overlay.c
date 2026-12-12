@@ -187,18 +187,20 @@ static bool frames_equal(const Frame* a, const Frame* b)
 static void t5_11_overlay_comes_and_goes_by_nudge(Window* win)
 {
     const Config* cfg = app_config(test_app());
-    char* path = fixture_path("huge.ppm");        /* 8000x2000: far past 10 ms */
+    char* path = fixture_path("media1200x600.ppm");   /* held: the decode stays in flight */
     Frame* scene = empty_scene(win, 800, 600);
+
+    test_loader_hold_upcoming(true);
 
     /* Captured before the media is put on the pipeline: the overlay cannot have
        armed yet, so the difference the nudge makes is the text itself. */
     Frame* before = test_frame_capture(win, window_render(win));               /* nothing but the background */
     render_show(window_render(win), path);
     LoaderThread* loader = media_loader(render_media(window_render(win)));
-    expect(loader != NULL, "no pipeline for huge.ppm: %s", util_last_error());
+    expect(loader != NULL, "no pipeline for the held media: %s", util_last_error());
 
     expect(test_loader_wait_overlay(loader, 2000),
-           "the 8000x2000 decode never armed the overlay");
+           "the held decode never armed the overlay");
     expect(loader_status(loader) == LOADER_RUNNING,
            "the decode is %s, so nothing is in flight to overlay",
            loader_state(loader));
@@ -236,7 +238,8 @@ static void t5_11_overlay_comes_and_goes_by_nudge(Window* win)
     test_frame_free(f);
 
     /* The media arrives: the same nudge takes the overlay off. */
-    expect(test_loader_wait_terminal(loader, 4000), "the 8000x2000 decode never finished");
+    test_loader_release(loader);
+    expect(test_loader_wait_terminal(loader, 4000), "the held decode never finished");
     expect(loader_idle(loader), "the loader never came to rest");
     expect(!loader_overlay_armed(loader), "the overlay is still armed once the media is loaded");
 
@@ -250,6 +253,7 @@ static void t5_11_overlay_comes_and_goes_by_nudge(Window* win)
 
     test_frame_free(before);
     test_close_scene(win, scene);
+    test_loader_hold_upcoming(false);
     free(path);
 }
 
@@ -260,7 +264,7 @@ static void t5_11_overlay_comes_and_goes_by_nudge(Window* win)
 static void t5_12_overlay_over_previous_media(Window* win)
 {
     char* shown  = fixture_path("seed64.png");
-    char* slow   = fixture_path("huge.ppm");
+    char* slow   = fixture_path("media1200x600.ppm");
     char* tiny   = fixture_path("seed8.png");
     const char* order[3] = { shown, slow, tiny };
     Frame* scene = empty_scene(win, 800, 600);
@@ -274,12 +278,13 @@ static void t5_12_overlay_over_previous_media(Window* win)
     Frame* before = test_frame_capture(win, window_render(win));
     expect_screen_matches(win, before, 7, 0, 0, 0);
 
-    /* Navigation brings up the slow item: its decode runs and the overlay arms. */
+    /* Navigation brings up the held item: its decode runs and the overlay arms. */
+    test_loader_hold_upcoming(true);
     test_ui_send_key(win, VK_RIGHT);
     LoaderThread* second = media_loader(split_side_a(render_split(window_render(win))));
-    expect(second != NULL, "navigation produced no pipeline for huge.ppm: %s", util_last_error());
+    expect(second != NULL, "navigation produced no pipeline for the held media: %s", util_last_error());
     expect(test_loader_wait_overlay(second, 2000),
-           "the 8000x2000 decode never armed the overlay");
+           "the held decode never armed the overlay");
 
     test_input_pump(win);                                  /* nothing but the nudge repaints */
     ui_invalidate(window_render(win));                                    /* the composite caught up with the pipeline */
@@ -303,6 +308,7 @@ static void t5_12_overlay_over_previous_media(Window* win)
 
     /* Navigating on drops the pipeline mid-decode: nothing it decodes reaches
        the screen, and the overlay is gone without another input. */
+    test_loader_hold_upcoming(false);
     test_ui_send_key(win, VK_RIGHT);
     Media* next = split_side_a(render_split(window_render(win)));
     expect(next != NULL, "the second navigation produced no item: %s", util_last_error());
@@ -344,16 +350,19 @@ static void t5_12_overlay_over_previous_media(Window* win)
    its decode stopped, its pixel buffers released, its worker back in the pool. */
 static void t5_13_abandoned_pipelines_are_freed(Window* win)
 {
-    char* a = fixture_path("huge.ppm");
+    char* a = fixture_path("media1200x600.ppm");
     char* b = fixture_path("seed64.png");
     const char* order[2] = { a, b };
     Frame* scene = empty_scene(win, 800, 600);
 
     vo_seed(window_view_order(win), order, 2, a);
 
+    test_loader_hold_upcoming(true);
     render_show(window_render(win), a);
-    expect(test_loader_wait_running(media_loader(render_media(window_render(win))), 2000), "huge.ppm never started decoding");
+    expect(test_loader_held(media_loader(render_media(window_render(win)))),
+           "the held decode never stopped at a unit of work");
 
+    test_loader_hold_upcoming(false);
     render_show(window_render(win), b);
     expect(test_media_wait_loaded(render_media(window_render(win)), 2000), "seed64.png never finished loading");
     ui_invalidate(window_render(win));
@@ -390,14 +399,15 @@ static void t5_14_overlay_shadow(Window* win)
            "the shadow ink %d,%d,%d does not contrast the text colour %d,%d,%d",
            sr, sg, sb, cfg->text_fg[0], cfg->text_fg[1], cfg->text_fg[2]);
 
-    char* path = fixture_path("huge.ppm");        /* 8000x2000: far past 10 ms */
+    char* path = fixture_path("media1200x600.ppm");   /* held: the decode stays in flight */
     Frame* scene = empty_scene(win, 800, 600);
+    test_loader_hold_upcoming(true);
     render_show(window_render(win), path);
     LoaderThread* loader = media_loader(render_media(window_render(win)));
 
-    expect(loader != NULL, "no pipeline for huge.ppm: %s", util_last_error());
+    expect(loader != NULL, "no pipeline for the held media: %s", util_last_error());
     expect(test_loader_wait_overlay(loader, 2000),
-           "the 8000x2000 decode never armed the overlay");
+           "the held decode never armed the overlay");
 
     ui_invalidate(window_render(win));
     Frame* f = test_frame_capture(win, window_render(win));
@@ -422,7 +432,9 @@ static void t5_14_overlay_shadow(Window* win)
            "the shadow ink peaks at %d, not near %d,%d,%d", bright, sr, sg, sb);
 
     test_frame_free(f);
-    expect(test_loader_wait_terminal(loader, 4000), "the 8000x2000 decode never finished");
+    test_loader_release(loader);
+    expect(test_loader_wait_terminal(loader, 4000), "the held decode never finished");
+    test_loader_hold_upcoming(false);
     expect(!loader_overlay_armed(loader), "the overlay is still armed once the media is loaded");
     ui_invalidate(window_render(win));
     f = test_frame_capture(win, window_render(win));
@@ -442,7 +454,7 @@ static void t5_14_overlay_shadow(Window* win)
 static void t5_15_title_names_the_item(Window* win)
 {
     char* shown  = fixture_path("seed64.png");
-    char* coming = fixture_path("huge.ppm");
+    char* coming = fixture_path("media1200x600.ppm");
     Frame* scene = empty_scene(win, 800, 600);
     char* title;
 
@@ -454,27 +466,29 @@ static void t5_15_title_names_the_item(Window* win)
            "the title reads \"%s\" for the item on screen", title);
     free(title);
 
+    test_loader_hold_upcoming(true);
     render_show(window_render(win), coming);
     LoaderThread* loader = media_loader(split_side_a(render_split(window_render(win))));
-    expect(loader != NULL, "no pipeline for huge.ppm: %s", util_last_error());
-    expect(test_loader_wait_running(loader, 2000), "the loader thread never picked up huge.ppm");
+    expect(loader != NULL, "no pipeline for the incoming media: %s", util_last_error());
+    expect(test_loader_held(loader), "the held decode never stopped at a unit of work");
     expect(loader_status(loader) == LOADER_RUNNING,
-           "huge.ppm is %s when the title is checked", loader_state(loader));
+           "%s is %s when the title is checked", path_basename(coming), loader_state(loader));
 
     title = test_window_title(win);
-    expect(strcmp(title, "huge.ppm") == 0,
-           "the title reads \"%s\" while huge.ppm is being decoded", title);
+    expect(strcmp(title, "media1200x600.ppm") == 0,
+           "the title reads \"%s\" while the media is being decoded", title);
     free(title);
 
     /* The media on screen is still the previous one. */
     ui_invalidate(window_render(win));
     int w = 0, h = 0;
     test_media_image_size(render_media(window_render(win)), &w, &h);
-    expect(w == 64 && h == 64, "the screen switched to %dx%d before huge.ppm decoded", w, h);
+    expect(w == 64 && h == 64, "the screen switched to %dx%d before the media decoded", w, h);
 
-    expect(test_loader_wait_terminal(loader, 4000), "huge.ppm never finished");
+    test_loader_release(loader);
+    expect(test_loader_wait_terminal(loader, 4000), "the incoming media never finished");
     title = test_window_title(win);
-    expect(strcmp(title, "huge.ppm") == 0,
+    expect(strcmp(title, "media1200x600.ppm") == 0,
            "the title reads \"%s\" once the decode is over", title);
     free(title);
 
@@ -482,8 +496,8 @@ static void t5_15_title_names_the_item(Window* win)
        the item. Only an empty pipeline shows the message the media area carries. */
     test_media_clear(render_media(window_render(win)));
     title = test_window_title(win);
-    expect(strcmp(title, "huge.ppm") == 0,
-           "the title reads \"%s\" while the pipeline holds huge.ppm", title);
+    expect(strcmp(title, "media1200x600.ppm") == 0,
+           "the title reads \"%s\" while the pipeline holds the media", title);
     free(title);
 
     render_clear_display(window_render(win));
@@ -493,6 +507,7 @@ static void t5_15_title_names_the_item(Window* win)
     free(title);
 
     test_close_scene(win, scene);
+    test_loader_hold_upcoming(false);
     free(shown);
     free(coming);
 }

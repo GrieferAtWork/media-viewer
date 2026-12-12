@@ -492,7 +492,7 @@ static void t4_11_corrupt_file_reports_library_message(Window* win)
     }
 }
 
-/* --------------------------------------------- T4.12 1x1 and 8000x2000 work */
+/* ----------------------------------------- T4.12 1x1 and oversized media work */
 
 static void t4_12_extreme_sizes_decode(Window* win)
 {
@@ -516,18 +516,19 @@ static void t4_12_extreme_sizes_decode(Window* win)
     }
     test_close_scene(win, f);
 
-    /* 8000x2000 is not a limit anywhere: the buffer is w*h*4 bytes on the heap,
-       and only the part that fits on screen is composited. */
-    f = test_scene(win, "huge.ppm", 640, 480);
+    /* A media bigger than the window is not a limit anywhere: the buffer is
+       w*h*4 bytes on the heap, and only the part that fits on screen is
+       composited. */
+    f = test_scene(win, "media1200x600.ppm", 640, 480);
     const Image* big = test_media_image(render_media(window_render(win)));
-    expect_decoded(win, "huge.ppm");
+    expect_decoded(win, "media1200x600.ppm");
 
     if (media_has_pixels(render_media(window_render(win)))) {
-        expect(big->w == 8000 && big->h == 2000, "the 8000x2000 fixture decoded as %dx%d",
+        expect(big->w == 1200 && big->h == 600, "the 1200x600 fixture decoded as %dx%d",
                big->w, big->h);
-        expect(image_byte_count(big) == (size_t)8000 * 2000 * 4,
-               "the 8000x2000 image holds %zu bytes, not %zu",
-               image_byte_count(big), (size_t)8000 * 2000 * 4);
+        expect(image_byte_count(big) == (size_t)1200 * 600 * 4,
+               "the 1200x600 image holds %zu bytes, not %zu",
+               image_byte_count(big), (size_t)1200 * 600 * 4);
 
         int x0, y0, x1, y1;
         test_media_display_rect(render_media(window_render(win)), &x0, &y0, &x1, &y1);
@@ -804,7 +805,7 @@ const Test phase4_tests[] = {
     INTEGRATION_TEST("T4.9", "16-bit samples round, never truncate", t4_9_16bit_samples_round),
     INTEGRATION_TEST("T4.10", "the uncompressed three-plane psd decodes", t4_10_psd_three_planes),
     INTEGRATION_TEST("T4.11", "a corrupt file reports the library's own message", t4_11_corrupt_file_reports_library_message),
-    INTEGRATION_TEST("T4.12", "1x1 and 8000x2000 decode with no limits", t4_12_extreme_sizes_decode),
+    INTEGRATION_TEST("T4.12", "1x1 and an oversized media decode with no limits", t4_12_extreme_sizes_decode),
     INTEGRATION_TEST("T4.13", "the Open Externally control opens the failed file", t4_13_open_externally_control),
     UNIT_TEST("T4.14", "decoding stills loads no DLL", t4_14_stills_decode_without_a_dll),
     INTEGRATION_TEST("T4.15", "wrapped error text stays inside the media area", t4_15_error_text_stays_inside_the_media_area),

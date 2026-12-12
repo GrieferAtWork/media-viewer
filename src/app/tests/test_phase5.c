@@ -388,7 +388,7 @@ static void t5_3_no_overlay_for_fast(Window* win)
 static void t5_4_previous_stays(Window* win)
 {
     char* shown  = fixture_path("seed64.png");
-    char* coming = fixture_path("huge.ppm");
+    char* coming = fixture_path("media1200x600.ppm");
     Frame* scene = empty_scene(win, 800, 600);
 
     render_show(window_render(win), shown);
@@ -399,20 +399,21 @@ static void t5_4_previous_stays(Window* win)
     expect_screen_matches(win, f, 7, 0, 0, 0);
     test_frame_free(f);
 
+    test_loader_hold_upcoming(true);   /* the incoming decode is held in flight */
     render_show(window_render(win), coming);
     LoaderThread* second = media_loader(split_side_a(render_split(window_render(win))));
-    expect(second != NULL, "the navigation produced no pipeline for huge.ppm: %s", util_last_error());
-    expect(test_loader_wait_running(second, 2000), "the loader thread never picked up huge.ppm");
+    expect(second != NULL, "the navigation produced no pipeline for the incoming media: %s", util_last_error());
+    expect(test_loader_held(second), "the held decode never stopped at a unit of work");
     expect(loader_status(second) == LOADER_RUNNING,
-           "huge.ppm is %s before the screen is composited", loader_state(second));
-    expect(test_loader_pending_stages(second) == 0, "huge.ppm published a stage while it was decoding");
+           "the incoming media is %s before the screen is composited", loader_state(second));
+    expect(test_loader_pending_stages(second) == 0, "the incoming media published a stage while held");
 
     ui_invalidate(window_render(win));
     f = test_frame_capture(win, window_render(win));
 
     int w = 0, h = 0;
     test_media_image_size(render_media(window_render(win)), &w, &h);
-    expect(w == 64 && h == 64, "the screen switched to %dx%d while huge.ppm was decoding", w, h);
+    expect(w == 64 && h == 64, "the screen switched to %dx%d while the incoming media was decoding", w, h);
     expect(strcmp(shown_path(win), shown) == 0,
            "the current path changed to %s before its decode finished", shown_path(win));
     expect(media_has_pixels(render_media(window_render(win))) && !media_error_text(render_media(window_render(win)))[0],
@@ -420,16 +421,18 @@ static void t5_4_previous_stays(Window* win)
     expect_screen_matches(win, f, 7, 0, 0, 0);
     test_frame_free(f);
 
-    expect(test_loader_wait_terminal(second, 4000), "huge.ppm never finished");
-    expect(loader_status(second) == LOADER_LOADED, "huge.ppm ended %s", loader_state(second));
+    test_loader_release(second);
+    expect(test_loader_wait_terminal(second, 4000), "the incoming media never finished");
+    expect(loader_status(second) == LOADER_LOADED, "the incoming media ended %s", loader_state(second));
     ui_invalidate(window_render(win));
     f = test_frame_capture(win, window_render(win));
     test_media_image_size(render_media(window_render(win)), &w, &h);
-    expect(w == 8000 && h == 2000, "the promoted media is %dx%d, the file is 8000x2000", w, h);
+    expect(w == 1200 && h == 600, "the promoted media is %dx%d, the file is 1200x600", w, h);
     expect(strcmp(shown_path(win), coming) == 0, "the screen still shows %s", shown_path(win));
 
     test_frame_free(f);
     test_close_scene(win, scene);
+    test_loader_hold_upcoming(false);
     free(shown);
     free(coming);
 }
@@ -438,10 +441,12 @@ static void t5_4_previous_stays(Window* win)
    and loads the neighbour instead. */
 static void t5_5_cancel_on_navigate(Window* win)
 {
-    char* a = fixture_path("huge.ppm");
+    char* a = fixture_path("media1200x600.ppm");
     char* b = fixture_path("seed64.png");
     const char* order[2] = { a, b };
     Frame* scene = empty_scene(win, 800, 600);
+
+    test_loader_hold_upcoming(true);
 
     vo_seed(window_view_order(win), order, 2, a);
     expect(vo_current_path(window_view_order(win)) && strcmp(vo_current_path(window_view_order(win)), a) == 0,
@@ -449,13 +454,14 @@ static void t5_5_cancel_on_navigate(Window* win)
 
     render_show(window_render(win), a);
     LoaderThread* first = media_loader(split_side_a(render_split(window_render(win))));
-    expect(first != NULL, "no pipeline for huge.ppm: %s", util_last_error());
-    expect(test_loader_wait_running(first, 2000), "the loader thread never started huge.ppm");
+    expect(first != NULL, "no pipeline for the held media: %s", util_last_error());
+    expect(test_loader_held(first), "the held decode never stopped at a unit of work");
     long long buffers = test_image_live_buffers();
 
+    test_loader_hold_upcoming(false);
     test_ui_send_key(win, VK_RIGHT);
 
-    /* Navigation replaced the pipeline: the huge decode is gone with it, and the
+    /* Navigation replaced the pipeline: the held decode is gone with it, and the
        neighbour's pipeline is what the screen shows. */
     LoaderThread* second = media_loader(split_side_a(render_split(window_render(win))));
     expect(second != NULL && strcmp(split_side_a_path(render_split(window_render(win))), b) == 0,
@@ -478,11 +484,12 @@ static void t5_5_cancel_on_navigate(Window* win)
     expect_screen_matches(win, f, 7, 0, 0, 1);
 
     expect(test_image_live_buffers() == buffers + 1,
-           "%d pixel buffers are live; the abandoned 48 MB decode produced none",
+           "%d pixel buffers are live; the abandoned decode produced none",
            (int)test_image_live_buffers());
 
     test_frame_free(f);
     test_close_scene(win, scene);
+    test_loader_hold_upcoming(false);
     free(a);
     free(b);
 }
@@ -540,24 +547,26 @@ static void t5_6_zoom_survives_promotion(Window* win)
    decode is still running both come back without waiting for the decode. */
 static void t5_7_main_thread_never_blocks(Window* win)
 {
-    char* path = fixture_path("huge.ppm");
+    char* path = fixture_path("media1200x600.ppm");
     Frame* scene = empty_scene(win, 800, 600);
     int c0, m0, b0;
+
+    test_loader_hold_upcoming(true);
 
     c0 = test_render_composite_count(window_render(win));
     render_show(window_render(win), path);
     LoaderThread* loader = media_loader(split_side_a(render_split(window_render(win))));
-    expect(loader != NULL, "no pipeline for huge.ppm: %s", util_last_error());
+    expect(loader != NULL, "no pipeline for the held media: %s", util_last_error());
     expect(test_loader_thread_id(loader) != GetCurrentThreadId(),
            "the decode runs on the UI thread (%lu)", (unsigned long)test_loader_thread_id(loader));
 
-    /* The call returned before the worker thread could have decoded anything: the
-       unit was painted once, and the decode is not terminal. */
+    /* The call returned while the held decode was still at its first unit of
+       work: the unit was painted once, and the decode is not terminal. */
     int composited = test_render_composite_count(window_render(win)) - c0;
     expect(composited == 1, "bringing up a pipeline composited %d scenes", composited);
     expect(loader_status(loader) != LOADER_LOADED, "render_show returned a finished decode");
 
-    expect(test_loader_wait_running(loader, 2000), "the loader thread never picked up the decode");
+    expect(test_loader_held(loader), "the held decode never stopped at a unit of work");
 
     c0 = test_render_composite_count(window_render(win));
     m0 = test_render_commit_count(window_render(win));
@@ -577,8 +586,9 @@ static void t5_7_main_thread_never_blocks(Window* win)
     expect(loader_status(loader) == LOADER_RUNNING,
            "the UI thread's repaint came back after the decode was %s", loader_state(loader));
 
-    expect(test_loader_wait_terminal(loader, 4000), "huge.ppm never finished");
-    expect(loader_status(loader) == LOADER_LOADED, "huge.ppm ended %s", loader_state(loader));
+    test_loader_release(loader);
+    expect(test_loader_wait_terminal(loader, 4000), "the held decode never finished");
+    expect(loader_status(loader) == LOADER_LOADED, "the held decode ended %s", loader_state(loader));
 
     ui_invalidate(window_render(win));
     Frame* f = test_frame_capture(win, window_render(win));
@@ -586,21 +596,24 @@ static void t5_7_main_thread_never_blocks(Window* win)
     test_frame_free(f);
 
     test_close_scene(win, scene);
+    test_loader_hold_upcoming(false);
     free(path);
 }
 
 /* T5.8 loader_is_reentrant: 50 navigations in a row leave one loaded item and
-   no buffers behind. Every queued file takes far longer to decode than a key
-   press takes, so no request other than the newest can finish before navigation
-   overtakes it: exactly one decode reaches the screen. */
+   no buffers behind. Every decode is held at its first unit of work, so no
+   request other than the newest can finish before navigation overtakes it:
+   exactly one decode reaches the screen. */
 static void t5_8_loader_is_reentrant(Window* win)
 {
-    static const char* names[3] = { "exif_thumb.jpg", "huge.ppm", "preview.psd" };
+    static const char* names[3] = { "exif_thumb.jpg", "media1200x600.ppm", "preview.psd" };
     char* paths[61];
     const char* order[61];
     long long baseline;
 
-    paths[0] = fixture_path("huge.ppm");
+    test_loader_hold_upcoming(true);
+
+    paths[0] = fixture_path("media1200x600.ppm");
     order[0] = paths[0];
     for (int i = 1; i < 61; ++i) {
         paths[i] = fixture_path(names[i % 3]);
@@ -612,8 +625,8 @@ static void t5_8_loader_is_reentrant(Window* win)
 
     render_show(window_render(win), order[0]);
     LoaderThread* loader = media_loader(split_side_a(render_split(window_render(win))));
-    expect(loader != NULL, "no pipeline for huge.ppm: %s", util_last_error());
-    expect(test_loader_wait_running(loader, 2000), "the loader thread never started huge.ppm");
+    expect(loader != NULL, "no pipeline for the first item: %s", util_last_error());
+    expect(test_loader_held(loader), "the first decode never stopped at a unit of work");
 
     baseline = test_image_live_buffers();
 
@@ -629,8 +642,10 @@ static void t5_8_loader_is_reentrant(Window* win)
            split_side_a_path(render_split(window_render(win))), order[50]);
 
     LoaderThread* last = media_loader(split_side_a(render_split(window_render(win))));
+    test_loader_release(last);
     expect(test_loader_wait_terminal(last, 4000), "the newest decode never finished");
     expect(loader_status(last) == LOADER_LOADED, "the newest decode ended %s", loader_state(last));
+    test_loader_hold_upcoming(false);
 
     /* The newest item publishes its stages in order: the embedded preview first,
        then the media. Each composite harvests one of them. */
@@ -704,20 +719,23 @@ static void t5_9_psd_preview_first(Window* win)
    over. */
 static void t5_10_no_stage_from_abandoned_pipeline(Window* win)
 {
-    char* a = fixture_path("huge.ppm");
+    char* a = fixture_path("media1200x600.ppm");
     char* b = fixture_path("seed8.png");
     Frame* scene = empty_scene(win, 800, 600);
 
+    test_loader_hold_upcoming(true);
+
     render_show(window_render(win), a);
     LoaderThread* loader = media_loader(render_media(window_render(win)));
-    expect(loader != NULL, "no pipeline for huge.ppm: %s", util_last_error());
-    expect(test_loader_wait_running(loader, 2000), "the loader thread never started huge.ppm");
+    expect(loader != NULL, "no pipeline for the held media: %s", util_last_error());
+    expect(test_loader_held(loader), "the held decode never stopped at a unit of work");
     expect(!test_loader_preview(loader), "a PPM has no embedded preview");
 
     long long buffers = test_image_live_buffers();
 
     /* Navigating away drops the pipeline mid-decode: nothing it read reaches
        the queue or the screen. */
+    test_loader_hold_upcoming(false);
     render_show(window_render(win), b);
     Media* item = render_media(window_render(win));
     expect(item != NULL, "navigating produced no item for seed8.png: %s", util_last_error());
@@ -735,11 +753,12 @@ static void t5_10_no_stage_from_abandoned_pipeline(Window* win)
     expect(strcmp(shown_path(win), b) == 0, "the screen shows %s", shown_path(win));
     expect_screen_matches(win, f, 1, 0, 0, 1);
     expect(test_image_live_buffers() == buffers + 1,
-           "%d pixel buffers are live; the abandoned 48 MB decode produced none",
+           "%d pixel buffers are live; the abandoned decode produced none",
            (int)test_image_live_buffers());
     test_frame_free(f);
 
     test_close_scene(win, scene);
+    test_loader_hold_upcoming(false);
     free(a);
     free(b);
 }

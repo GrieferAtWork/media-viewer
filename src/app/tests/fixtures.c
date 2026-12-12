@@ -832,7 +832,6 @@ void fixtures_prepare(void)
     fixture_write_png_16("sample16.png", 8, 8, 5);
     fixture_write_psd("sample.psd", 12, 9, 6, 0);
     fixture_write_png("dot.png", 1, 1, 3);
-    fixture_write_ppm("huge.ppm", 8000, 2000, 9);
 
     /* Phase 5 fixtures: a picture that carries a preview of itself, a PSD with
        a flattened preview plane, and a small PNG whose decode cannot reach the
@@ -936,8 +935,9 @@ void fixtures_prepare(void)
     fixture_write_png("widepair.png", 1200, 300, 38);
     fixture_write_txt("widepair.txt", "a wide media and its description\n");
 
-    /* A media that takes long to decode, with its description beside it. */
-    fixture_write_txt("huge.txt", "the description arrives first\n");
+    /* A media decode the self-test can hold in flight, with its description
+        beside it: the pair is split while the media is still being read. */
+    fixture_write_txt("media1200x600.txt", "the description beside the picture\n");
 
     /* A line long enough to wrap and a document long enough to scroll. */
     {

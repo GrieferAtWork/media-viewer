@@ -293,12 +293,13 @@ static void t16_9_cap_one_runs_one_nearest_first(Window* win)
 {
     counts(0, 4, 1);
     char* a = still("p16_1.png", 51);
-    char* b = fixture_path("huge.ppm");          /* slow: keeps the single worker busy */
+    char* b = still("p16_2.png", 52);
     char* c = still("p16_3.png", 53);
     char* d = still("p16_4.png", 54);
     const char* order[4] = { a, b, c, d };
 
     window_set_size(win, 600, 400);
+    test_loader_hold_upcoming(true);   /* every decode starts held */
     vo_seed(window_view_order(win), order, 4, a);
     render_show(rd(win), a);
 
@@ -308,6 +309,8 @@ static void t16_9_cap_one_runs_one_nearest_first(Window* win)
     expect(test_split_cached_side(un(win), 2) == NULL, "a slot started while the cap is met");
     expect(test_split_cached_side(un(win), 3) == NULL, "a slot started while the cap is met");
 
+    test_loader_release(media_loader(test_split_cached_side(un(win), 1)));
+    test_loader_hold_upcoming(false);
     expect(test_split_wait_cached(un(win), 4000), "the cached decode never ended");
     expect(test_split_cached_running(un(win)) <= 1, "%d workers are held after the decode ended",
            test_split_cached_running(un(win)));
@@ -322,13 +325,14 @@ static void t16_9_cap_one_runs_one_nearest_first(Window* win)
 static void t16_10_cap_two_runs_two(Window* win)
 {
     counts(0, 3, 2);
-    char* a = fixture_path("huge.ppm");
-    char* b = fixture_path("huge.ppm");
+    char* a = still("p16_1.png", 61);
+    char* b = still("p16_2.png", 62);
     char* c = still("p16_3.png", 63);
     char* d = still("p16_4.png", 64);
     const char* order[4] = { a, b, c, d };
 
     window_set_size(win, 600, 400);
+    test_loader_hold_upcoming(true);   /* the two decodes the cap allows stay in flight */
     vo_seed(window_view_order(win), order, 4, a);
     render_show(rd(win), a);
 
@@ -340,6 +344,9 @@ static void t16_10_cap_two_runs_two(Window* win)
     expect(test_split_cached_side(un(win), 3) == NULL, "a third slot started past the cap");
     expect(test_split_cached_path(un(win), 3) != NULL, "the waiting slot names no entry");
 
+    test_loader_release(media_loader(test_split_cached_side(un(win), 1)));
+    test_loader_release(media_loader(test_split_cached_side(un(win), 2)));
+    test_loader_hold_upcoming(false);
     expect(test_split_wait_cached(un(win), 2000), "the two decodes never came to rest");
     prev = 0; next = 0;
     expect(test_split_cached_count(un(win), &prev, &next) == 3,
@@ -684,26 +691,31 @@ static void t16_21_cached_decode_repaints_nothing(Window* win)
 
 /* -------------------------------------------------------------- T16.22 */
 
-/* A slow cached decode arms no "Loading..." overlay, and leaves the shown
-   item's overlay state alone. */
+/* A cached item that is still decoding arms no "Loading..." overlay, and leaves
+   the shown item's overlay state alone. */
 static void t16_22_cached_item_arms_no_overlay(Window* win)
 {
     counts(0, 1, 2);
     char* shown  = still("p16_img.png", 181);
-    char* slow   = fixture_path("huge.ppm");
-    const char* order[2] = { shown, slow };
+    char* cached_media = still("p16_next.png", 182);
+    const char* order[2] = { shown, cached_media };
 
     window_set_size(win, 600, 400);
+    test_loader_hold_upcoming(true);   /* both decodes start held */
     vo_seed(window_view_order(win), order, 2, shown);
     render_show(rd(win), shown);
-    test_render_wait_idle(rd(win), 2000);
 
     Media* cached = test_split_cached_side(un(win), 1);
-    expect(cached != NULL, "the slow file is not cached");
+    expect(cached != NULL, "the next file is not cached");
+    expect(loader_running(media_loader(cached)), "the cached decode is not in flight");
     expect(!media_overlay_wanted(cached), "a cached item wants the loading overlay");
-    expect(!media_overlay_wanted(render_media(rd(win))), "the shown item's overlay state changed");
 
-    free(shown); free(slow);
+    test_loader_release(media_loader(render_media(rd(win))));
+    expect(!media_overlay_wanted(render_media(rd(win))), "the shown item's overlay state changed");
+    test_loader_release(media_loader(cached));
+    test_loader_hold_upcoming(false);
+
+    free(shown); free(cached_media);
 }
 
 /* -------------------------------------------------------------- T16.23 */
@@ -931,21 +943,22 @@ static void t16_28_wrapping_forward_window(Window* win)
 
 /* -------------------------------------------------------------- T16.29 */
 
-/* Starting a big cached decode does not hold the UI: render_show returns while
-   it is still in flight and the shown item composites. */
+/* Starting a cached decode does not hold the UI: render_show returns while it is
+   still in flight and the shown item composites. */
 static void t16_29_preload_does_not_block_the_ui(Window* win)
 {
     counts(0, 1, 1);
     char* shown = still("p16_img.png", 251);
-    char* big   = fixture_path("huge.ppm");
-    const char* order[2] = { shown, big };
+    char* ahead = still("p16_next.png", 252);
+    const char* order[2] = { shown, ahead };
 
     window_set_size(win, 600, 400);
+    test_loader_hold_upcoming(true);   /* the cached decode stays in flight */
     vo_seed(window_view_order(win), order, 2, shown);
     render_show(rd(win), shown);
 
     LoaderThread* cached = media_loader(test_split_cached_side(un(win), 1));
-    expect(cached != NULL, "the big file is not cached");
+    expect(cached != NULL, "the next file is not cached");
     expect(loader_status(cached) != LOADER_LOADED, "the cached decode ended before render_show returned");
 
     int composites = test_render_composite_count(rd(win));
@@ -953,7 +966,9 @@ static void t16_29_preload_does_not_block_the_ui(Window* win)
     render_commit(rd(win));
     expect(test_render_composite_count(rd(win)) > composites, "the shown item did not composite");
 
-    free(shown); free(big);
+    test_loader_release(cached);
+    test_loader_hold_upcoming(false);
+    free(shown); free(ahead);
 }
 
 /* -------------------------------------------------------------- T16.30 */

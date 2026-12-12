@@ -248,7 +248,12 @@ exits when the order is complete (`doc/vieworder.md`). Nothing polls: every wait
 blocked `WaitForSingleObject` on an event the producer sets, so an idle app uses no CPU.
 Tests state an async expectation as a wait (`test_media_wait_loaded`, `loader_wait_idle`,
 `test_loader_wait_terminal`, `test_loader_wait_thumbnail`, `test_loader_wait_overlay`) —
-the timeout is a safety net, not a delay. `test_budget_tripped()` and
+the timeout is a safety net, not a delay. A decode that must still be in flight while the
+UI is looked at is stopped at its first unit of work instead of made large:
+`test_loader_hold_upcoming(true)` marks every loader created afterwards as held,
+`test_loader_release(loader)` lets one run to its end (the hold is cleared before each
+test attempt). The held decode is in `LOADER_RUNNING` and its overlay arms exactly
+`loading-overlay-ms` after it started. `test_budget_tripped()` and
 `test_budget_would_trip(ms)` report a test past `TEST_BUDGET_MS` (1000 ms). A test
 that runs past the budget is re-run with a fresh state, up to `TEST_BUDGET_ATTEMPTS`
 (3) attempts in total; the assertions of a discarded attempt are rolled back. Only

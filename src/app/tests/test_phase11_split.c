@@ -685,16 +685,17 @@ static void t11_27_none_layout_keeps_the_files_apart(Window* win)
 
 /* -------------------------------------------------------------- T11.28 */
 
-/* The description is queued ahead of the media: it is decoded while the large
-   media file is still being read. */
+/* The description is queued ahead of the media: it is decoded while the media
+   is still being read. */
 static void t11_28_the_description_is_read_first(Window* win)
 {
     window_set_size(win, 800, 600);
 
-    char* media = fixture_path("huge.ppm");   /* 8000x2000: far past 10 ms */
-    char* text  = fixture_path("huge.txt");
+    char* media = fixture_path("media1200x600.ppm");
+    char* text  = fixture_path("media1200x600.txt");
     const char* order[2] = { media, text };
 
+    test_loader_hold_upcoming(true);   /* every decode starts held */
     vo_seed(window_view_order(win), order, 2, media);
     render_show(window_render(win), media);
 
@@ -705,16 +706,19 @@ static void t11_28_the_description_is_read_first(Window* win)
     expect(text_item  != NULL, "the unit produced no description item");
     if (!media_item || !text_item) { free(media); free(text); return; }
 
-    /* Both decodes run at once; the small one is read while the large one is
-       still being decoded. */
+    /* The description is released first: it is read while the media's decode is
+       still held at its first unit of work. */
+    test_loader_release(media_loader(text_item));
     expect(test_loader_wait_terminal(media_loader(text_item), 4000), "the description never finished");
     expect(loader_status(media_loader(text_item)) == LOADER_LOADED, "the description ended with status %d",
            (int)loader_status(media_loader(text_item)));
     expect(loader_running(media_loader(media_item)), "the media finished before its description was read");
 
+    test_loader_release(media_loader(media_item));
     expect(test_loader_wait_terminal(media_loader(media_item), 6000), "the media never finished");
     expect(loader_status(media_loader(media_item)) == LOADER_LOADED, "the media ended with status %d",
            (int)loader_status(media_loader(media_item)));
+    test_loader_hold_upcoming(false);
 
     for (int i = 0; i < 4; ++i) ui_invalidate(window_render(win));
     Frame* f = test_frame_capture(win, window_render(win));

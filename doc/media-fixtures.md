@@ -41,9 +41,8 @@ Values below 16 are pushed up, so no fixture is near-black.
 | `dot.png` | 1x1, seed 3 | libpng | T4.12 |
 | `seed16.png` | 16x16, seed 11 | libpng | T5.3 |
 | `media100x50.ppm` | 100x50, seed 13 | hand-written P6 | T6.1, T6.2, T6.5, T6.13, T6.14, T6.15, T6.20, T6.21 |
-| `media1200x600.ppm` | 1200x600, seed 9 | hand-written P6 | T5.2, T6.22 |
+| `media1200x600.ppm` | 1200x600, seed 9 | hand-written P6 | T4.12, T4.20, T5.2, T5.4, T5.5, T5.7, T5.8, T5.10, T5.11, T5.12, T5.14, T6.22, T11.28, T11.33, T11.34, T11.35 |
 | `clear8.png` | 8x8 RGBA, seed-1 colour, alpha 0 everywhere | libpng | T6.12, T6.18 |
-| `huge.ppm` | 8000x2000, seed 9 | hand-written P6 | T4.12, T4.20, T5.4, T5.5, T5.7, T5.8, T5.10, T5.11, T5.12, T5.14, T11.28, T11.33, T11.34, T11.35 |
 | `header_only.ppm` | `P6\n8 8\n255\n` - a full header, no pixels | raw bytes | T4.16 |
 | `truncated.png` | first 40 bytes of `seed64.png` | raw copy | T4.11, T4.13 |
 | `truncated.jpg` | `blocks32.jpg` cut 20 bytes past its start-of-scan marker | raw copy | T4.11 |
@@ -56,7 +55,7 @@ Values below 16 are pushed up, so no fixture is near-black.
 | `wrappair.png` / `wrappair.txt`, `scrollpair.png` / `scrollpair.txt` | 48x32 seed 34 with one 690-character line, and 60x40 seed 35 with 200 lines | `fixture_write_png`, `fixture_write_txt` | T11.19, T11.20, T11.21 |
 | `mdpair.png` / `mdpair.md` | 40x30 seed 36 beside a 15-byte `# heading\nbody\n` | `fixture_write_png`, `fixture_write_txt` | T11.29, T11.30 |
 | `tallpair.png` / `tallpair.txt`, `widepair.png` / `widepair.txt` | 900x1200 seed 37 and 1200x300 seed 38, each with its description: media whose shape pulls the separator away from the centre | `fixture_write_png`, `fixture_write_txt` | T11.37, T11.38 |
-| `huge.txt` | `the description arrives first\n` beside `huge.ppm` | `fixture_write_txt` | T11.28, T11.33, T11.34 |
+| `media1200x600.txt` | `the description beside the picture\n` beside `media1200x600.ppm` | `fixture_write_txt` | T11.28, T11.33, T11.34 |
 | `clip.mp4/mkv/avi/flv`, `png_named_as_txt.txt` | header-only containers | raw bytes | T3.x |
 | `extension_only.mov` | 4 bytes, no container magic: the extension alone identifies it | raw bytes | T3.8 |
 | `empty.png` (0 B), `truncated_bmp.bmp` ("BMx"), `truncated_gif.gif` (6 B), `one_byte.ppm`, `mystery.dat` | deliberately broken | raw bytes | T3.x, T4.11, T8.32 |

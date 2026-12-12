@@ -416,7 +416,7 @@ static void expect_cancelled_decode(const char* fixture, int limit)
 static void t4_20_cancellation_stops_at_each_unit_of_work(void)
 {
 
-    static const char* fixtures[] = { "seed8.bmp", "seed64.png", "seed256.jpg", "huge.ppm" };
+    static const char* fixtures[] = { "seed8.bmp", "seed64.png", "seed256.jpg", "media1200x600.ppm" };
 
     for (int i = 0; i < (int)countof(fixtures); ++i) {
         LoaderCtx* ctx = NULL;

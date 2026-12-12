@@ -111,6 +111,10 @@ typedef struct LoaderThread {
                                                       shut down                              */
     bool             _abandoned;                       /* [lock(_lock)] the decode is no
                                                       longer wanted by the UI               */
+    bool             _held;                            /* [lock(_lock)] (self-test only) the decode
+                                                      waits at a unit boundary until released */
+    HANDLE           _hold_gate;                       /* [0..1] [owned] manual reset: set when a
+                                                      held decode is released or abandoned   */
     MediaStage       _stage_queue[LOADER_STAGE_QUEUE]; /* [owned] [lock(_lock)] ring of stages
                                                       awaiting the UI thread                */
     int              _stage_head;                      /* [lock(_lock)] ring slot of the oldest
@@ -182,6 +186,14 @@ void loader_clear_stage(MediaStage* s);
 
 
 #ifndef WITHOUT_TESTS
+/* Deterministic "decode in flight": decodes created while the hold is on stop at
+   their first unit of work and stay LOADER_RUNNING until the test releases them.
+   The overlay timer runs during the hold, so the "Loading..." text arms exactly
+   `loading-overlay-ms` after the decode started. */
+void test_loader_hold_upcoming(bool hold);            /* decodes created from now on start held */
+void test_loader_release(LoaderThread* loader);       // [lock] let a held decode run to its end
+bool test_loader_held(LoaderThread* loader);          // [lock] the decode waits at a boundary
+
 DWORD test_loader_thread_id(LoaderThread* loader);              // [lock]  its worker thread id, 0 while down
 int  test_loader_pool_count(void);                              // [lock]  how many workers are parked
 bool test_loader_wait_pool_empty(int timeout_ms);               // [lock]  false: one is still parked

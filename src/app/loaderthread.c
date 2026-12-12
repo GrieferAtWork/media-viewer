@@ -32,6 +32,11 @@ static int           g_pool_count = 0;            /* [lock(g_pool_lock)] how man
 static SRWLOCK       g_pool_lock  = SRWLOCK_INIT;
 static HANDLE        g_pool_empty;                /* [0..1] [owned] manual reset: no worker parked */
 
+/* Self-test: decodes created while this is set start held at their first unit of
+   work, so a test can look at the UI while a decode is in flight. It is set only
+   by the test hooks; a build without tests never touches it. */
+static bool g_hold_upcoming = false;
+
 static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker);
 
 /* A monotonic tick reading: the overlay timer and the waits use it, never a
@@ -364,6 +369,24 @@ typedef struct DecodeCookie {
 /* One unit of work of the decode: true when it is no longer wanted. Passing this
    check is also how the "Loading..." overlay mark is noticed: the timer is read
    inside the decode, never by a poll or a sleeping thread. */
+static void arm_overlay_if_due(LoaderThread* loader, bool armed, long long started)
+{
+    if (armed) return;
+    if (loader_now_ms(loader) - started < overlay_delay_ms(loader)) return;
+
+    AcquireSRWLockExclusive(&loader->_lock);
+    /* Only an item on screen can arm the overlay: a cached decode shows
+       nothing, so it never has one. */
+    if (loader->_displayed && !loader->_overlay_armed) {
+        loader->_overlay_armed = true;
+        loader_nudge_locked(loader, LOADER_NUDGE_OVERLAY);
+        ReleaseSRWLockExclusive(&loader->_lock);
+        gle_warnif(!SetEvent(loader->_state_event));
+    } else {
+        ReleaseSRWLockExclusive(&loader->_lock);
+    }
+}
+
 bool loader_decode_cancel(LoaderThread* loader)                                 // [lock]
 {
     app_assert(loader != NULL);
@@ -376,21 +399,37 @@ bool loader_decode_cancel(LoaderThread* loader)                                 
 
     if (stop) return true;
 
-    if (!armed && loader_now_ms(loader) - started >= overlay_delay_ms(loader)) {
-        AcquireSRWLockExclusive(&loader->_lock);
-        /* Only an item on screen can arm the overlay: a cached decode shows
-           nothing, so it never has one. */
-        if (loader->_displayed && !loader->_overlay_armed) {
-            loader->_overlay_armed = true;
-            loader_nudge_locked(loader, LOADER_NUDGE_OVERLAY);
-            ReleaseSRWLockExclusive(&loader->_lock);
-            gle_warnif(!SetEvent(loader->_state_event));
-        } else {
-            ReleaseSRWLockExclusive(&loader->_lock);
-        }
-    }
-
+    arm_overlay_if_due(loader, armed, started);
     return false;
+}
+
+/* A held decode (self-test) sits at this boundary until it is released, so the
+   UI can be looked at while the decode is in flight. The overlay timer runs
+   through the hold: the loading text arms at the mark, the hold then lasts until
+   the test opens the gate. */
+static void hold_decode(LoaderThread* loader)                                   // [lock]
+{
+    for (;;) {
+        AcquireSRWLockExclusive(&loader->_lock);
+        bool held   = loader->_held;
+        bool stop   = loader->_stop_requested || loader->_abandoned;
+        bool armed  = loader->_overlay_armed;
+        long long started = loader->_started_ms;
+        HANDLE gate = loader->_hold_gate;
+        ReleaseSRWLockExclusive(&loader->_lock);
+
+        if (!held || stop) return;
+
+        arm_overlay_if_due(loader, armed, started);
+
+        /* Wake at the overlay mark when it has not passed yet, otherwise stay
+           held until the gate opens. */
+        if (!gate) return;
+        long long elapsed = loader_now_ms(loader) - started;
+        long long delay   = overlay_delay_ms(loader);
+        DWORD wait = (delay > elapsed && !armed) ? (DWORD)(delay - elapsed) : INFINITE;
+        gle_warnif(WaitForSingleObject(gate, wait) == WAIT_FAILED);
+    }
 }
 
 /* The decode's cancellation check: it runs on the loader thread while that decode
@@ -797,6 +836,9 @@ static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker)
         ReleaseSRWLockExclusive(&loader->_lock);
         gle_warnif(!SetEvent(loader->_state_event));
 
+        /* A held decode stays in this state until the test releases it. */
+        hold_decode(loader);
+
         /* The sniff decides who serves the file: a video is decoded here, everything
            else by a format handler. */
         MediaProbe probe;
@@ -890,6 +932,10 @@ bool loader_thread_init(LoaderThread* loader, struct Media* media,
     AcquireSRWLockExclusive(&loader->_lock);
     loader->_thread_is_up = true;
     loader->_displayed    = displayed;
+    if (g_hold_upcoming) {
+        loader->_held      = true;
+        loader->_hold_gate = CreateEvent(NULL, TRUE, FALSE, NULL);
+    }
     ReleaseSRWLockExclusive(&loader->_lock);
     return true;
 }
@@ -901,6 +947,9 @@ void loader_thread_fini(LoaderThread* loader)
     AcquireSRWLockExclusive(&loader->_lock);
     loader->_stop_requested = true;
     LoaderWorker* w = loader->_worker;
+    /* A held decode only leaves its boundary through the gate: opening it here
+       lets the worker see the stop. */
+    if (loader->_hold_gate) gle_warnif(!SetEvent(loader->_hold_gate));
     ReleaseSRWLockExclusive(&loader->_lock);
 
     if (w) {
@@ -925,6 +974,7 @@ void loader_thread_fini(LoaderThread* loader)
     if (loader->_state_event)       gle_warnif(!CloseHandle(loader->_state_event));
     if (loader->_finished_event)    gle_warnif(!CloseHandle(loader->_finished_event));
     if (loader->_first_frame_event) gle_warnif(!CloseHandle(loader->_first_frame_event));
+    if (loader->_hold_gate)         gle_warnif(!CloseHandle(loader->_hold_gate));
 
     free(loader->_path);
     DBG_memset(loader, sizeof(LoaderThread));
@@ -993,6 +1043,8 @@ void loader_abandon(LoaderThread* loader)                                     //
     AcquireSRWLockExclusive(&loader->_lock);
     loader->_abandoned     = true;
     loader->_overlay_armed = false;
+    /* A decode held at a boundary wakes here and finds itself abandoned. */
+    if (loader->_hold_gate) gle_warnif(!SetEvent(loader->_hold_gate));
     ReleaseSRWLockExclusive(&loader->_lock);
     gle_warnif(!SetEvent(loader->_state_event));
 }
@@ -1078,6 +1130,30 @@ bool loader_wait_idle(LoaderThread* loader, int timeout_ms)                    /
 }
 
 #ifndef WITHOUT_TESTS
+/* Decodes created from now on start held at their first unit of work. */
+void test_loader_hold_upcoming(bool hold)          // [lock]
+{
+    g_hold_upcoming = hold;
+}
+
+/* Let a held decode run to its end. */
+void test_loader_release(LoaderThread* loader)     // [lock]
+{
+    app_assert(loader != NULL);
+
+    AcquireSRWLockExclusive(&loader->_lock);
+    loader->_held = false;
+    if (loader->_hold_gate) gle_warnif(!SetEvent(loader->_hold_gate));
+    ReleaseSRWLockExclusive(&loader->_lock);
+    gle_warnif(!SetEvent(loader->_state_event));
+}
+
+bool test_loader_held(LoaderThread* loader)        // [lock]
+{
+    app_assert(loader != NULL);
+    return loader_flag(loader, &loader->_held);
+}
+
 int test_loader_pool_count(void)                                      // [lock]
 {
     int n;
