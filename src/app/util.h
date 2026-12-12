@@ -28,6 +28,8 @@ void  buf_append_dbg(Buf* b, const void* src, size_t n LEAK_DBG__PARAMS);
 #define buf_append(b, src, n) buf_append_dbg(b, src, n LEAK_DBG__HERE)
 void  buf_append_str_dbg(Buf* b, const char* s LEAK_DBG__PARAMS);
 #define buf_append_str(b, s) buf_append_str_dbg(b, s LEAK_DBG__HERE)
+void  buf_append_vformat_dbg(Buf* b, LEAK_DBG_PARAMS_ const char* fmt, va_list ap);
+#define buf_append_vformat(b, fmt, ap) buf_append_vformat_dbg(b, LEAK_DBG_HERE_ fmt, ap)
 char* buf_take_dbg(Buf* b LEAK_DBG__PARAMS); /* NUL-terminated heap string; caller owns it */
 #define buf_take(b) buf_take_dbg(b LEAK_DBG__HERE)
 void  buf_free(Buf* b);

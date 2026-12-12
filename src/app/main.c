@@ -147,25 +147,25 @@ static int run_selftest(CliOptions* opt)
 {
     int rc = 3;
     TRACE_THREAD_CRASHES_BEGIN();
-    test_context_init(opt->verbose);
+    test_subsystem_init(opt->verbose);
     test_debug_runtime_setup();
     setvbuf(stdout, NULL, _IONBF, 0);
     setvbuf(stderr, NULL, _IONBF, 0);
-    test_private_clean();
-    fixtures_prepare();
 
     if (opt->list) {
         test_list();
         cli_fini(opt);
-        test_context_fini();
+        test_subsystem_fini();
         shutdown_globals();
         return 0;
     }
 
+    test_private_clean();
+    fixtures_prepare();
     rc = test_run_all(opt->phases, opt->phase_count,
                       opt->only_ids, opt->only_count);
     cli_fini(opt);
-    test_context_fini();
+    test_subsystem_fini();
     shutdown_globals();
 
     /* The heap check runs inside the exception guard: corruption surfaces

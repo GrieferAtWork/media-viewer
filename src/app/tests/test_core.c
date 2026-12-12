@@ -256,9 +256,6 @@ bool test_budget_is_last_attempt(int attempt) { return attempt >= TEST_BUDGET_AT
 
 int test_failure_count(void) { return test_context()->failure_count; }
 
-const char* selftest_dir(void)       { return test_context()->selftest_dir; }
-const char* selftest_media_dir(void) { return test_context()->media_dir; }
-
 /* ---------------------------------------------------------------- private files
    Every file a test creates, rewrites or deletes sits in a directory named
    after the test and the thread that runs it, so no test ever touches a fixture
@@ -556,7 +553,7 @@ static void test_posstore_pin(Window* win)
     free(path);
 }
 
-static void run_test(const Test *test)
+static void run_test(TestContext* ctx, const Test *test)
 {
     switch (test->kind) {
         case TEST_KIND_UNIT:
@@ -564,7 +561,7 @@ static void run_test(const Test *test)
             break;
 
         case TEST_KIND_INTEGRATION: {
-            Window* win = window_create(test_app(), NULL);
+            Window* win = window_create(test_context_app(ctx), NULL);
             if (!win) {
                 expect(false, "the test window could not be created");
                 return;
@@ -590,7 +587,7 @@ static bool test_attempt(const Test *test, long long *elapsed_out)
     TestContext* ctx = test_context();
     loader_pool_clear(); /* no worker thread is parked */
     test_context_reset(ctx); /* Also resets config to defaults */
-    Config* cfg = app_config(test_app());
+    Config* cfg = app_config(test_context_app(ctx));
     config_set(cfg, "default-zoom-image",     "100");
     config_set(cfg, "default-zoom-animation", "100");
     config_set(cfg, "default-zoom-video",     "100");
@@ -605,7 +602,7 @@ static bool test_attempt(const Test *test, long long *elapsed_out)
     int failures_before = ctx->failure_count;
     gle_warnif(!QueryPerformanceCounter(&ctx->test_start));
 
-    run_test(test);
+    run_test(ctx, test);
 
     long long elapsed = live_elapsed_ms();
     *elapsed_out = elapsed;
@@ -632,12 +629,10 @@ static bool string_in_list(const char** list, int count, const char* value)
 
 void test_run_one(const Test* test)
 {
-    TestContext* ctx = test_context();
-    int failures_before = ctx->failure_count;
+    TestContext* ctx = test_context_init(test->id);
     long long ms[TEST_BUDGET_ATTEMPTS] = {0};
     int attempts = 0;
     bool inside_budget = false;
-    ctx->current_id = test->id;
 
     /* A test that runs past its budget is re-run (up to
        TEST_BUDGET_ATTEMPTS times in total) and only failed if every
@@ -670,10 +665,10 @@ void test_run_one(const Test* test)
         free(why);
     }
 
-    ctx->ran++;
-    if (ctx->failure_count == failures_before) {
+    test_track_increment_run();
+    if (ctx->failure_count == 0) {
         if (attempts > 1) {
-            ctx->re_ran++;
+            test_track_increment_rerun();
             long long slowest = 0;
             for (int i = 0; i < attempts - 1; ++i)
                 if (ms[i] > slowest) slowest = ms[i];
@@ -687,12 +682,27 @@ void test_run_one(const Test* test)
                                 "test so it fits the budget.\n");
             fflush(stdout);
         }
-        if (ctx->verbose)
+        if (test_verbose_logging())
             test_context_printf("PASS %-8s %-42s (%lld ms)\n",
                                 test->id, test->name, ms[attempts - 1]);
-        ctx->passed++;
+        test_track_increment_pass();
+    } else {
+        test_track_increment_failures(ctx->failure_count);
     }
-    ctx->current_id = "";
+    test_context_flush(ctx);
+    test_context_fini(ctx);
+}
+
+void test_run_all_impl(const int* phases, int phase_count,
+                       const char** only_ids, int only_count)
+{
+    for (int t = 0; t < (int)countof(g_tables); ++t) {
+        if (phase_count > 0 && !int_in_list(phases, phase_count, g_tables[t].phase)) continue;
+        for (const Test* test = g_tables[t].tests; test->id; ++test) {
+            if (only_count > 0 && !string_in_list(only_ids, only_count, test->id)) continue;
+            test_run_one(test);
+        }
+    }
 }
 
 /* The report: the header line and the closing summary are always printed, a
@@ -701,21 +711,14 @@ void test_run_one(const Test* test)
 int test_run_all(const int* phases, int phase_count,
                  const char** only_ids, int only_count)
 {
-    TestContext* ctx = test_context();
-
     printf("self-test suite: %d test(s)\n", test_total());
     fflush(stdout);
 
-    for (int t = 0; t < (int)countof(g_tables); ++t) {
-        if (phase_count > 0 && !int_in_list(phases, phase_count, g_tables[t].phase)) continue;
-        for (const Test* test = g_tables[t].tests; test->id; ++test) {
-            if (only_count > 0 && !string_in_list(only_ids, only_count, test->id)) continue;
-            test_run_one(test);
-        }
-    }
+    test_run_all_impl(phases, phase_count, only_ids, only_count);
+    fflush(stdout);
 
     printf("\n");
-    if (ctx->ran == 0) {
+    if (test_track_get_run() == 0) {
         printf("no test matched the filter (phase=");
         for (int i = 0; i < phase_count; ++i) printf(i ? ",%d" : "%d", phases[i]);
         if (phase_count == 0) printf("any");
@@ -726,15 +729,16 @@ int test_run_all(const int* phases, int phase_count,
         return 2;
     }
 
-    if (ctx->re_ran)
-        printf("%d test(s) needed a re-run to stay inside the budget\n", ctx->re_ran);
+    if (test_track_get_rerun())
+        printf("%d test(s) needed a re-run to stay inside the budget\n", test_track_get_rerun());
 
-    if (ctx->failure_count == 0) {
-        printf("ALL TESTS PASSED (%d)\n", ctx->ran);
+    int failures = test_track_get_failures();
+    if (failures == 0) {
+        printf("ALL TESTS PASSED (%d)\n", test_track_get_run());
         return 0;
     }
 
-    printf("%d assertion(s) failed, %d test(s) passed\n", ctx->failure_count, ctx->passed);
+    printf("%d assertion(s) failed, %d test(s) passed\n", failures, test_track_get_pass());
     return 1;
 }
 
@@ -753,6 +757,23 @@ void test_list(void)
       Test/debug runtime helpers (written by a human -- NO UNSOLICITED EDITS)
    ==================================================================================== */
 
+static void _test_report_context(void)
+{
+    const TestContext* ctx = test_try_getcontext();
+    if (ctx && ctx->failure_pred && ctx->failure_thread == GetCurrentThreadId()) {
+        /* In case the assertion failure happened while trying to evaluate the message-
+           arguments of an `expect()` -- since evaluation of those arguments is a rarely
+           traveled code-path (after all: tests don't usually fail, and even if they do:
+           most expect()-expression have never failed), we explicitly include information
+           about the context of the failing expect()-call here. That way, even if failure
+           messages cannot be constructed, we still print as much information as we have,
+           to make debugging as straight-format as possible. */
+        printf("  FAIL  %-8s <unable to construct message>\n"
+               "%s(%d): while evaluating message arguments of `expect(%s, ...)`:\n",
+               ctx->current_id, ctx->failure_file, ctx->failure_line, ctx->failure_pred);
+    }
+}
+
 /* Windows exception codes named in the crash report. */
 static const char* exception_name(DWORD code)
 {
@@ -770,6 +791,10 @@ static const char* exception_name(DWORD code)
 
 int _test_exception_filter(const char* thread_name, /*DWORD*/unsigned long code)
 {
+    TestContext* ctx = test_try_getcontext();
+    _test_subsystem_output_lock(); /* Prevent other test reports. */
+    if (ctx)
+        test_context_flush(ctx); /* Print any partial output of failing test */
     _test_report_context();
     if (stubs_active()) {
         const char* last_test = test_current_id();
@@ -794,24 +819,8 @@ int _test_exception_filter(const char* thread_name, /*DWORD*/unsigned long code)
     fflush(stdout);
     if (!IsDebuggerPresent())
         gle_warnif(!MessageBoxW(NULL, L"Attach debugger", L"Media viewer (CRASH)", MB_OK | MB_ICONERROR));
+    _test_subsystem_output_unlock();
     return EXCEPTION_CONTINUE_SEARCH;
-}
-
-void _test_report_context(void)
-{
-    const TestContext* ctx = test_context();
-    if (ctx->failure_pred && ctx->failure_thread == GetCurrentThreadId()) {
-        /* In case the assertion failure happened while trying to evaluate the message-
-           arguments of an `expect()` -- since evaluation of those arguments is a rarely
-           traveled code-path (after all: tests don't usually fail, and even if they do:
-           most expect()-expression have never failed), we explicitly include information
-           about the context of the failing expect()-call here. That way, even if failure
-           messages cannot be constructed, we still print as much information as we have,
-           to make debugging as straight-format as possible. */
-        record_failure("<unable to construct message>");
-        printf("%s(%d): while evaluating message arguments of `expect(%s, ...)`:\n",
-               ctx->failure_file, ctx->failure_line, ctx->failure_pred);
-    }
 }
 
 /* Invariant check (app_assert): prints the failing expression, the source
@@ -820,9 +829,12 @@ void _test_report_context(void)
    into the debugger. */
 __declspec(noreturn) void _app_assert(const char* expr, const char* file, int line, const char* func)
 {
-    const char* last_test = test_current_id();
-    if (last_test && !*last_test) last_test = NULL;
+    TestContext* ctx = test_try_getcontext();
+    const char* last_test = ctx ? ctx->current_id : NULL;
     if (!last_test && stubs_active()) last_test = "before first test / after last test";
+    _test_subsystem_output_lock(); /* Prevent other test reports. */
+    if (ctx)
+        test_context_flush(ctx); /* Print any partial output of failing test */
 restart:
 #define MSG_FMT  "%s(%d): %s: assertion failure%s%s%s: %s\n"
 #define MSG_ARGS file, line, func,                  \
@@ -849,7 +861,7 @@ static void gle_output_string(const char* s)
 {
     if (!s) return;
     OutputDebugStringA(s);
-    if (stubs_active()) printf("%s", s);
+    if (stubs_active()) test_context_printf("%s", s);
 }
 
 static void gle_output_int(int v)
@@ -861,14 +873,14 @@ static void gle_output_int(int v)
 
 void _gle_emit_warning(const char* expr, const char* file, int line, const char* func)
 {
-    const TestContext* ctx = test_context();
+    const TestContext* ctx = test_try_getcontext();
     DWORD err = GetLastError();
     if (err == 0)
         return; /* Deal with functions that return error-values but don't set errors. */
     if (!stubs_active() && !IsDebuggerPresent())
         return;
     gle_output_string("[warn:");
-    if (ctx->current_id && *ctx->current_id) {
+    if (ctx) {
         gle_output_string(ctx->current_id);
         gle_output_string(":");
     }

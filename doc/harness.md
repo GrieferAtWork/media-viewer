@@ -27,7 +27,10 @@ does not pay for the cold `LoadLibrary` of the (95 MB) avcodec module.
 
 The binaries are GUI-subsystem (`/SUBSYSTEM:WINDOWS`): no command window is opened,
 and `util_attach_console()` attaches the spawning console when none was inherited.
-Self-test output is unbuffered. Arguments come from the wide command line
+Self-test output collected by `test_context_printf()` sits in the `TestContext`'s
+pending-output `Buf` and is written to the stdout handle with `WriteFile` by
+`test_context_flush()`, which `test_run_one()` calls after every test. Arguments
+come from the wide command line
 (`command_line_split(GetCommandLineW(), &argc)`) as heap-allocated UTF-8 — the ANSI
 `argv` would turn a non-ASCII file name into `?`.
 

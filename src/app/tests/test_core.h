@@ -60,7 +60,6 @@ void test_list(void);
    the running test is supplied by the harness. */
 void _test_start_failure(const char* pred, const char* file, int line);
 void _test_commit_failure(const char* fmt, ...);
-void _test_report_context(void);
 #define expect(pred, ...) (void)((pred) || (_test_start_failure(#pred, __FILE__, __LINE__), \
                                             _test_commit_failure(__VA_ARGS__), 0))
 
@@ -80,9 +79,6 @@ bool        test_budget_tripped(void);  /* current test over TEST_BUDGET_MS? */
 bool        test_budget_would_trip(long long ms);
 bool        test_budget_is_last_attempt(int attempt); /* attempt == TEST_BUDGET_ATTEMPTS? */
 int         test_failure_count(void);
-
-const char* selftest_dir(void);
-const char* selftest_media_dir(void);
 
 /* ---------------------------------------------------------------- scene helpers
    Shared by the UI tests: a scene is always set up the same way.

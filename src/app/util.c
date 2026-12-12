@@ -61,6 +61,20 @@ void buf_append_str_dbg(Buf* b, const char* s LEAK_DBG__PARAMS)
 
 /* Hands over the buffer contents as a NUL-terminated heap string, or NULL if
    the buffer cannot be grown to hold the terminator. */
+/* Appends the formatted text; `ap` is consumed. */
+void buf_append_vformat_dbg(Buf* b, LEAK_DBG_PARAMS_ const char* fmt, va_list ap)
+{
+    va_list probe;
+    va_copy(probe, ap);
+    int n = vsnprintf(NULL, 0, fmt, probe);
+    va_end(probe);
+    if (n < 0) return;
+
+    if (!buf_reserve_dbg(b, b->len + (size_t)n LEAK_DBG__ARGS)) return;
+    vsnprintf(b->data + b->len, (size_t)n + 1, fmt, ap);
+    b->len += (size_t)n;
+}
+
 char* buf_take_dbg(Buf* b LEAK_DBG__PARAMS)
 {
     if (!b->data) return heap_strdup_dbg("" LEAK_DBG__ARGS);
