@@ -124,7 +124,7 @@ const char* selftest_media_dir(void) { return g_media_dir; }
 
 
 
-static TestContext g_test_context;
+static __declspec(thread) TestContext g_test_context;
 
 TestContext* test_context_dbg(const char* file, int line, const char* func)
 {
