@@ -219,19 +219,31 @@ static int colour_box(const Frame* f, int area_w, int area_h, int r, int g, int 
 }
 
 /* T5.1 thumbnail_first: a JPEG that carries an EXIF thumbnail shows that
-   thumbnail while its 2000x2000 picture is still being decoded. */
+   thumbnail while its picture is still being decoded. */
 static void t5_1_thumbnail_first(Window* win)
 {
-    char* path = fixture_path("exif_thumb.jpg");
+    Config* cfg = app_config(test_app());
+    char* path = fixture_path("exif_preview.jpg");
     Frame* scene = empty_scene(win, 800, 600);
     int w = 0, h = 0;
 
+    /* The held decode sits long enough for the overlay mark to pass; this test
+       is about the preview, not the loading text. */
+    expect(test_config_set_int(cfg, "loading-overlay-ms", 100000),
+           "the overlay delay cannot be raised");
+
+    test_loader_hold_upcoming(true);
     render_show(window_render(win), path);
     LoaderThread* loader = media_loader(render_media(window_render(win)));
-    expect(loader != NULL, "no pipeline for exif_thumb.jpg: %s", util_last_error());
+    expect(loader != NULL, "no pipeline for exif_preview.jpg: %s", util_last_error());
     if (!loader) { test_close_scene(win, scene); free(path); return; }
 
-    expect(test_loader_wait_thumbnail(loader, 2000), "exif_thumb.jpg handed over no embedded preview");
+    /* The embedded strip is handed over while the header is read; the decode is
+       stepped through that pass and stops at its next boundary. */
+    int units = 0;
+    while (!test_loader_preview(loader) && test_loader_step(loader)) ++units;
+    expect(test_loader_preview(loader),
+           "the embedded strip never arrived: the decode came to rest after %d units of work", units);
     expect(loader_status(loader) == LOADER_RUNNING,
            "the preview arrived when the decode was already %s", loader_state(loader));
 
@@ -243,7 +255,7 @@ static void t5_1_thumbnail_first(Window* win)
     expect(test_media_displayed_is_preview(render_media(window_render(win))), "the preview is not recorded as a preview");
     expect(strcmp(shown_path(win), path) == 0,
            "the preview belongs to %s", shown_path(win));
-    /* The preview stands for the 2000x2000 picture it previews: it covers the whole
+    /* The preview stands for the 1200x900 picture it previews: it covers the whole
        media area, its pixels sampled up. */
     int area_w, area_h;
     window_get_client_size(win, &area_w, &area_h);
@@ -259,22 +271,23 @@ static void t5_1_thumbnail_first(Window* win)
     int rx0, ry0, rx1, ry1;
     test_media_display_rect(render_media(window_render(win)), &rx0, &ry0, &rx1, &ry1);
     expect(rx1 - rx0 == area_w && ry1 - ry0 == area_h,
-           "the 32x32 preview covers %dx%d; the 2000x2000 picture clipped to the "
+           "the 32x32 preview covers %dx%d; the 1200x900 picture clipped to the "
            "area covers %dx%d", rx1 - rx0, ry1 - ry0, area_w, area_h);
-    expect_screen_matches(win, f, 5, 8, 1, 0);
+    expect_screen_matches(win, f, 9, 8, 1, 0);
 
     /* The full picture replaces the preview: same file, own pixels. */
     test_frame_free(f);
-    expect(test_loader_wait_terminal(loader, 3000), "the 2000x2000 decode never finished");
-    expect(loader_status(loader) == LOADER_LOADED, "the 2000x2000 decode ended %s",
+    test_loader_release(loader);
+    expect(test_loader_wait_terminal(loader, 4000), "the held decode never finished");
+    expect(loader_status(loader) == LOADER_LOADED, "the decode ended %s",
            loader_state(loader));
     ui_invalidate(window_render(win));
     f = test_frame_capture(win, window_render(win));
 
     test_media_image_size(render_media(window_render(win)), &w, &h);
-    expect(w == 2000 && h == 2000, "the promoted media is %dx%d, the file is 2000x2000", w, h);
+    expect(w == 1200 && h == 900, "the promoted media is %dx%d, the file is 1200x900", w, h);
     expect(!test_media_displayed_is_preview(render_media(window_render(win))), "the full media is still flagged as a preview");
-    expect_screen_matches(win, f, 2, 8, 1, 1);
+    expect_screen_matches(win, f, 4, 8, 1, 1);
 
     test_frame_free(f);
     test_close_scene(win, scene);
@@ -432,7 +445,6 @@ static void t5_4_previous_stays(Window* win)
 
     test_frame_free(f);
     test_close_scene(win, scene);
-    test_loader_hold_upcoming(false);
     free(shown);
     free(coming);
 }
@@ -489,7 +501,6 @@ static void t5_5_cancel_on_navigate(Window* win)
 
     test_frame_free(f);
     test_close_scene(win, scene);
-    test_loader_hold_upcoming(false);
     free(a);
     free(b);
 }
@@ -499,21 +510,26 @@ static void t5_5_cancel_on_navigate(Window* win)
    still points at the same place. */
 static void t5_6_zoom_survives_promotion(Window* win)
 {
-    char* path = fixture_path("exif_thumb.jpg");
+    char* path = fixture_path("exif_preview.jpg");
     Frame* scene = empty_scene(win, 800, 600);
     int ax0, ay0, ax1, ay1, bx0, by0, bx1, by1;
 
+    test_loader_hold_upcoming(true);
     render_show(window_render(win), path);
     LoaderThread* loader = media_loader(render_media(window_render(win)));
-    expect(loader != NULL, "no pipeline for exif_thumb.jpg: %s", util_last_error());
-    expect(test_loader_wait_thumbnail(loader, 2000), "exif_thumb.jpg handed over no embedded preview");
+    expect(loader != NULL, "no pipeline for exif_preview.jpg: %s", util_last_error());
+    int units = 0;
+    while (!test_loader_preview(loader) && test_loader_step(loader)) ++units;
+    expect(test_loader_preview(loader),
+           "the embedded strip never arrived: the decode came to rest after %d units of work", units);
     ui_invalidate(window_render(win));
 
     test_media_display_rect(render_media(window_render(win)), &ax0, &ay0, &ax1, &ay1);
     int cx = (ax0 + ax1) / 2, cy = (ay0 + ay1) / 2;
     int half_w = (ax1 - ax0) / 2, half_h = (ay1 - ay0) / 2;
 
-    expect(test_loader_wait_terminal(loader, 3000), "the 2000x2000 decode never finished");
+    test_loader_release(loader);
+    expect(test_loader_wait_terminal(loader, 4000), "the held decode never finished");
     ui_invalidate(window_render(win));
 
     test_media_display_rect(render_media(window_render(win)), &bx0, &by0, &bx1, &by1);
@@ -596,7 +612,6 @@ static void t5_7_main_thread_never_blocks(Window* win)
     test_frame_free(f);
 
     test_close_scene(win, scene);
-    test_loader_hold_upcoming(false);
     free(path);
 }
 
@@ -606,7 +621,7 @@ static void t5_7_main_thread_never_blocks(Window* win)
    exactly one decode reaches the screen. */
 static void t5_8_loader_is_reentrant(Window* win)
 {
-    static const char* names[3] = { "exif_thumb.jpg", "media1200x600.ppm", "preview.psd" };
+    static const char* names[3] = { "exif_preview.jpg", "media1200x600.ppm", "preview.psd" };
     char* paths[61];
     const char* order[61];
     long long baseline;
@@ -645,7 +660,6 @@ static void t5_8_loader_is_reentrant(Window* win)
     test_loader_release(last);
     expect(test_loader_wait_terminal(last, 4000), "the newest decode never finished");
     expect(loader_status(last) == LOADER_LOADED, "the newest decode ended %s", loader_state(last));
-    test_loader_hold_upcoming(false);
 
     /* The newest item publishes its stages in order: the embedded preview first,
        then the media. Each composite harvests one of them. */
@@ -758,24 +772,27 @@ static void t5_10_no_stage_from_abandoned_pipeline(Window* win)
     test_frame_free(f);
 
     test_close_scene(win, scene);
-    test_loader_hold_upcoming(false);
     free(a);
     free(b);
 }
 /* T5.19 preview_at_media_size: a preview is displayed at the resolution of the
-   media it stands for. The 500x500 EXIF preview of a 2000x2000 picture covers
-   the media area at 100% zoom instead of its own 500x500, and at 25% zoom the
-   view is exactly 500x500 - the preview shown one pixel per media pixel. */
+   media it stands for. The 200x200 EXIF preview of an 800x800 picture covers the
+   media area at 100% zoom instead of its own 200x200, and at 25% zoom the view is
+   exactly 200x200 - the preview shown one pixel per media pixel. */
 static void t5_19_preview_at_media_size(Window* win)
 {
     char* path = fixture_path("exif_preview_4x.jpg");
     Frame* scene = empty_scene(win, 800, 600);
     int w = 0, h = 0, rx0, ry0, rx1, ry1;
 
+    test_loader_hold_upcoming(true);
     render_show(window_render(win), path);
     LoaderThread* loader = media_loader(render_media(window_render(win)));
     expect(loader != NULL, "no pipeline for exif_preview_4x.jpg: %s", util_last_error());
-    expect(test_loader_wait_thumbnail(loader, 2000), "exif_preview_4x.jpg handed over no embedded preview");
+    int units = 0;
+    while (!test_loader_preview(loader) && test_loader_step(loader)) ++units;
+    expect(test_loader_preview(loader),
+           "the embedded strip never arrived: the decode came to rest after %d units of work", units);
     expect(loader_status(loader) == LOADER_RUNNING,
            "the preview arrived when the decode was already %s", loader_state(loader));
 
@@ -783,7 +800,7 @@ static void t5_19_preview_at_media_size(Window* win)
     Frame* f = test_frame_capture(win, window_render(win));
 
     test_media_image_size(render_media(window_render(win)), &w, &h);
-    expect(w == 500 && h == 500, "the preview holds %dx%d pixels", w, h);
+    expect(w == 200 && h == 200, "the preview holds %dx%d pixels", w, h);
     expect(transform_zoom_percent(media_view(render_media(window_render(win)))) == 100,
            "the preview reads %d%% zoom",
            transform_zoom_percent(media_view(render_media(window_render(win)))));
@@ -794,7 +811,7 @@ static void t5_19_preview_at_media_size(Window* win)
 
     test_media_display_rect(render_media(window_render(win)), &rx0, &ry0, &rx1, &ry1);
     expect(rx1 - rx0 == area_w && ry1 - ry0 == area_h,
-           "the preview covers %dx%d of the screen; the 2000x2000 picture clipped "
+           "the preview covers %dx%d of the screen; the 800x800 picture clipped "
            "to the area covers %dx%d", rx1 - rx0, ry1 - ry0, area_w, area_h);
 
     int left, top, right, bottom, bright;
@@ -810,19 +827,20 @@ static void t5_19_preview_at_media_size(Window* win)
     test_frame_free(f);
     f = test_frame_capture(win, window_render(win));
     test_media_display_rect(render_media(window_render(win)), &rx0, &ry0, &rx1, &ry1);
-    expect(rx1 - rx0 == 500 && ry1 - ry0 == 500,
-           "the view is %dx%d at 25%% zoom; 25%% of a 2000x2000 media is 500x500",
+    expect(rx1 - rx0 == 200 && ry1 - ry0 == 200,
+           "the view is %dx%d at 25%% zoom; 25%% of an 800x800 media is 200x200",
            rx1 - rx0, ry1 - ry0);
     expect_screen_matches(win, f, 6, 8, 1, 1);
 
     /* The promoted media keeps the same view. */
-    expect(test_loader_wait_terminal(loader, 4000), "the 2000x2000 decode never finished");
+    test_loader_release(loader);
+    expect(test_loader_wait_terminal(loader, 4000), "the held decode never finished");
     ui_invalidate(window_render(win));
     test_frame_free(f);
     f = test_frame_capture(win, window_render(win));
     test_media_display_rect(render_media(window_render(win)), &rx0, &ry0, &rx1, &ry1);
-    expect(rx1 - rx0 == 500 && ry1 - ry0 == 500,
-           "the promoted media is displayed as %dx%d, its preview as 500x500",
+    expect(rx1 - rx0 == 200 && ry1 - ry0 == 200,
+           "the promoted media is displayed as %dx%d, its preview as 200x200",
            rx1 - rx0, ry1 - ry0);
     expect_screen_matches(win, f, 3, 8, 1, 1);
 
@@ -833,22 +851,30 @@ static void t5_19_preview_at_media_size(Window* win)
 
 /* T5.20 loading_text_over_preview: the "Loading..." text is painted on top of the
    preview that stands for a decode still in flight, and its ink is gone once the
-   picture itself arrives. The fixture is 4000x4000: its decode spans well past
-   the overlay mark in a release build too. */
+   picture itself arrives. */
 static void t5_20_loading_text_over_preview(Window* win)
 {
     const Config* cfg = app_config(test_app());
-    char* path = fixture_path("exif_preview_big.jpg");
+    char* path = fixture_path("exif_preview.jpg");
     Frame* scene = empty_scene(win, 800, 600);
 
+    test_loader_hold_upcoming(true);
     render_show(window_render(win), path);
     LoaderThread* loader = media_loader(render_media(window_render(win)));
-    expect(loader != NULL, "no pipeline for exif_preview_big.jpg: %s", util_last_error());
+    expect(loader != NULL, "no pipeline for exif_preview.jpg: %s", util_last_error());
     if (!loader) { test_close_scene(win, scene); free(path); return; }
 
-    expect(test_loader_wait_thumbnail(loader, 2000), "exif_preview_big.jpg handed over no embedded preview");
+    /* The embedded strip is handed over while the header is read: step the held
+       decode through that pass until the preview is on the pipeline. */
+    /* The embedded strip is handed over while the header is read: step the held
+       decode through that pass until the preview is on the pipeline. */
+    int units = 0;
+    while (!test_loader_preview(loader) && test_loader_step(loader)) ++units;
+    expect(test_loader_preview(loader),
+           "the embedded strip never arrived: the decode came to rest after %d units of work", units);
+    expect(test_loader_held(loader), "the decode ran past its next boundary");
     expect(test_loader_wait_overlay(loader, 2000),
-           "the 4000x4000 decode never armed the overlay");
+           "the held decode never armed the overlay");
     expect(loader_status(loader) == LOADER_RUNNING,
            "the decode is %s while its preview is displayed", loader_state(loader));
     expect(media_overlay_wanted(render_media(window_render(win))),
@@ -881,7 +907,8 @@ static void t5_20_loading_text_over_preview(Window* win)
            ink, shadow, area_w, area_h);
     expect_screen_matches(win, f, 9, 8, 1, 0);
 
-    expect(test_loader_wait_terminal(loader, 4000), "the 4000x4000 decode never finished");
+    test_loader_release(loader);
+    expect(test_loader_wait_terminal(loader, 4000), "the released decode never finished");
     expect(!media_overlay_wanted(render_media(window_render(win))),
            "the overlay is still wanted once the media's own pixels are on screen");
 

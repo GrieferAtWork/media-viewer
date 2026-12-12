@@ -253,7 +253,6 @@ static void t5_11_overlay_comes_and_goes_by_nudge(Window* win)
 
     test_frame_free(before);
     test_close_scene(win, scene);
-    test_loader_hold_upcoming(false);
     free(path);
 }
 
@@ -434,7 +433,6 @@ static void t5_14_overlay_shadow(Window* win)
     test_frame_free(f);
     test_loader_release(loader);
     expect(test_loader_wait_terminal(loader, 4000), "the held decode never finished");
-    test_loader_hold_upcoming(false);
     expect(!loader_overlay_armed(loader), "the overlay is still armed once the media is loaded");
     ui_invalidate(window_render(win));
     f = test_frame_capture(win, window_render(win));
@@ -470,6 +468,8 @@ static void t5_15_title_names_the_item(Window* win)
     render_show(window_render(win), coming);
     LoaderThread* loader = media_loader(split_side_a(render_split(window_render(win))));
     expect(loader != NULL, "no pipeline for the incoming media: %s", util_last_error());
+    expect(test_loader_wait_running(loader, 2000),
+           "the incoming decode never reached its first unit of work");
     expect(test_loader_held(loader), "the held decode never stopped at a unit of work");
     expect(loader_status(loader) == LOADER_RUNNING,
            "%s is %s when the title is checked", path_basename(coming), loader_state(loader));
@@ -507,7 +507,6 @@ static void t5_15_title_names_the_item(Window* win)
     free(title);
 
     test_close_scene(win, scene);
-    test_loader_hold_upcoming(false);
     free(shown);
     free(coming);
 }

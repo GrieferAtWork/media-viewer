@@ -275,9 +275,6 @@ void fixtures_prepare_video(void)
        the largest thumb position WM_HSCROLL can carry. */
     if (!fixture_write_video("video_100s.mkv", 32, 24, 1000, 10, 0))
         printf("[fixtures] video_100s.mkv: %s\n", util_last_error());
-    /* 150 frames of 480x360: a decode that runs well past the overlay mark. */
-    if (!fixture_write_video("video_big.mkv", 480, 360, 150, 10, 0))
-        printf("[fixtures] video_big.mkv: %s\n", util_last_error());
     /* Subsampled chroma: three eight-row bands, so a view clipped at the top can
        be checked for the rows it actually read. */
     if (!fixture_write_video_bands("video_bands.mkv", 32, 24, 10, 10, 8))

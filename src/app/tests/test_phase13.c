@@ -34,7 +34,6 @@
    first also carries one second of pcm_s16le audio at 48000 Hz.
    video_long.mkv: 600 frames of 64x48 - far more than the lookahead can hold.
     video10.mkv: the same ten frames, used by the frame step keys.
-     video_big.mkv: 150 frames of 480x360 - a decode that outlasts the overlay mark.
     video_100s.mkv: 1000 frames of 32x24 - a seek range wider than the 16-bit
     thumb field of WM_HSCROLL.
    broken.mkv: a real MKV whose container is cut off after 256 bytes.

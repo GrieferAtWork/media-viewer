@@ -658,7 +658,7 @@ static void t16_21_cached_decode_repaints_nothing(Window* win)
 {
     counts(0, 1, 2);
     char* shown  = still("p16_img.png", 171);
-    char* preview = fixture_path("exif_thumb.jpg");
+    char* preview = fixture_path("exif_preview.jpg");
     const char* order[2] = { shown, preview };
 
     expect(show_order(win, order, 2, shown), "the first unit never came up");
@@ -713,7 +713,6 @@ static void t16_22_cached_item_arms_no_overlay(Window* win)
     test_loader_release(media_loader(render_media(rd(win))));
     expect(!media_overlay_wanted(render_media(rd(win))), "the shown item's overlay state changed");
     test_loader_release(media_loader(cached));
-    test_loader_hold_upcoming(false);
 
     free(shown); free(cached_media);
 }
@@ -726,7 +725,7 @@ static void t16_23_promotion_shows_the_full_media(Window* win)
 {
     counts(0, 1, 2);
     char* shown   = still("p16_img.png", 191);
-    char* preview = fixture_path("exif_preview_4x.jpg");
+    char* preview = fixture_path("exif_preview.jpg");
     const char* order[2] = { shown, preview };
 
     expect(show_order(win, order, 2, shown), "the first unit never came up");
@@ -742,7 +741,7 @@ static void t16_23_promotion_shows_the_full_media(Window* win)
     Media* item = render_media(rd(win));
     int w = 0, h = 0;
     test_media_image_size(item, &w, &h);
-    expect(w == 2000 && h == 2000, "the screen holds a %dx%d preview instead of the media", w, h);
+    expect(w == 1200 && h == 900, "the screen holds a %dx%d preview instead of the media", w, h);
 
     free(shown); free(preview);
 }
@@ -967,7 +966,6 @@ static void t16_29_preload_does_not_block_the_ui(Window* win)
     expect(test_render_composite_count(rd(win)) > composites, "the shown item did not composite");
 
     test_loader_release(cached);
-    test_loader_hold_upcoming(false);
     free(shown); free(ahead);
 }
 

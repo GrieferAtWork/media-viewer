@@ -12,6 +12,9 @@
 #include "media.h"
 #include "video.h"
 #include "thumbcache.h"
+#ifndef WITHOUT_TESTS
+#include "test_context.h"
+#endif // !WITHOUT_TESTS
 
 /* ---------------------------------------------------------------- the pool
    A worker is a thread plus the events driving it. It sits in the pool until a
@@ -31,11 +34,6 @@ static LoaderWorker* g_pool[LOADER_WORKER_POOL];  /* [0..LOADER_WORKER_POOL] [lo
 static int           g_pool_count = 0;            /* [lock(g_pool_lock)] how many are parked */
 static SRWLOCK       g_pool_lock  = SRWLOCK_INIT;
 static HANDLE        g_pool_empty;                /* [0..1] [owned] manual reset: no worker parked */
-
-/* Self-test: decodes created while this is set start held at their first unit of
-   work, so a test can look at the UI while a decode is in flight. It is set only
-   by the test hooks; a build without tests never touches it. */
-static bool g_hold_upcoming = false;
 
 static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker);
 
@@ -391,44 +389,41 @@ bool loader_decode_cancel(LoaderThread* loader)                                 
 {
     app_assert(loader != NULL);
 
-    AcquireSRWLockExclusive(&loader->_lock);
-    bool stop  = loader->_stop_requested || loader->_abandoned;
-    bool armed = loader->_overlay_armed;
-    long long started = loader->_started_ms;
-    ReleaseSRWLockExclusive(&loader->_lock);
-
-    if (stop) return true;
-
-    arm_overlay_if_due(loader, armed, started);
-    return false;
-}
-
-/* A held decode (self-test) sits at this boundary until it is released, so the
-   UI can be looked at while the decode is in flight. The overlay timer runs
-   through the hold: the loading text arms at the mark, the hold then lasts until
-   the test opens the gate. */
-static void hold_decode(LoaderThread* loader)                                   // [lock]
-{
     for (;;) {
         AcquireSRWLockExclusive(&loader->_lock);
-        bool held   = loader->_held;
-        bool stop   = loader->_stop_requested || loader->_abandoned;
-        bool armed  = loader->_overlay_armed;
+        bool stop  = loader->_stop_requested || loader->_abandoned;
+        bool armed = loader->_overlay_armed;
         long long started = loader->_started_ms;
+#ifndef WITHOUT_TESTS
         HANDLE gate = loader->_hold_gate;
+        bool held = loader->_held;
+        if (held && loader->_hold_passes > 0) {
+            loader->_hold_passes--;
+            ReleaseSRWLockExclusive(&loader->_lock);
+            return false;
+        }
+#endif // !WITHOUT_TESTS
         ReleaseSRWLockExclusive(&loader->_lock);
 
-        if (!held || stop) return;
+        if (stop) return true;
 
         arm_overlay_if_due(loader, armed, started);
 
-        /* Wake at the overlay mark when it has not passed yet, otherwise stay
-           held until the gate opens. */
-        if (!gate) return;
-        long long elapsed = loader_now_ms(loader) - started;
-        long long delay   = overlay_delay_ms(loader);
-        DWORD wait = (delay > elapsed && !armed) ? (DWORD)(delay - elapsed) : INFINITE;
-        gle_warnif(WaitForSingleObject(gate, wait) == WAIT_FAILED);
+#ifndef WITHOUT_TESTS
+        /* A held decode sits at this boundary. A step lets one unit of work
+           through; a release or an abandon opens the gate for good. The overlay
+           mark is reached while the decode sits. */
+        if (held && gate) {
+            long long elapsed = loader_now_ms(loader) - started;
+            long long delay   = overlay_delay_ms(loader);
+            DWORD wait = (delay > elapsed) ? (DWORD)(delay - elapsed) : INFINITE;
+            gle_warnif(!SetEvent(loader->_hold_sitting));
+            DWORD r = WaitForSingleObject(gate, wait);
+            gle_warnif(r == WAIT_FAILED);
+            continue;
+        }
+#endif // !WITHOUT_TESTS
+        return false;
     }
 }
 
@@ -836,9 +831,6 @@ static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker)
         ReleaseSRWLockExclusive(&loader->_lock);
         gle_warnif(!SetEvent(loader->_state_event));
 
-        /* A held decode stays in this state until the test releases it. */
-        hold_decode(loader);
-
         /* The sniff decides who serves the file: a video is decoded here, everything
            else by a format handler. */
         MediaProbe probe;
@@ -932,10 +924,13 @@ bool loader_thread_init(LoaderThread* loader, struct Media* media,
     AcquireSRWLockExclusive(&loader->_lock);
     loader->_thread_is_up = true;
     loader->_displayed    = displayed;
-    if (g_hold_upcoming) {
-        loader->_held      = true;
-        loader->_hold_gate = CreateEvent(NULL, TRUE, FALSE, NULL);
+#ifndef WITHOUT_TESTS
+    if (test_context()->decode_hold) {
+        loader->_held         = true;
+        loader->_hold_gate    = CreateEvent(NULL, FALSE, FALSE, NULL);
+        loader->_hold_sitting = CreateEvent(NULL, FALSE, FALSE, NULL);
     }
+#endif // !WITHOUT_TESTS
     ReleaseSRWLockExclusive(&loader->_lock);
     return true;
 }
@@ -947,9 +942,11 @@ void loader_thread_fini(LoaderThread* loader)
     AcquireSRWLockExclusive(&loader->_lock);
     loader->_stop_requested = true;
     LoaderWorker* w = loader->_worker;
+#ifndef WITHOUT_TESTS
     /* A held decode only leaves its boundary through the gate: opening it here
        lets the worker see the stop. */
     if (loader->_hold_gate) gle_warnif(!SetEvent(loader->_hold_gate));
+#endif // !WITHOUT_TESTS
     ReleaseSRWLockExclusive(&loader->_lock);
 
     if (w) {
@@ -974,7 +971,10 @@ void loader_thread_fini(LoaderThread* loader)
     if (loader->_state_event)       gle_warnif(!CloseHandle(loader->_state_event));
     if (loader->_finished_event)    gle_warnif(!CloseHandle(loader->_finished_event));
     if (loader->_first_frame_event) gle_warnif(!CloseHandle(loader->_first_frame_event));
+#ifndef WITHOUT_TESTS
     if (loader->_hold_gate)         gle_warnif(!CloseHandle(loader->_hold_gate));
+    if (loader->_hold_sitting)      gle_warnif(!CloseHandle(loader->_hold_sitting));
+#endif // !WITHOUT_TESTS
 
     free(loader->_path);
     DBG_memset(loader, sizeof(LoaderThread));
@@ -1043,8 +1043,10 @@ void loader_abandon(LoaderThread* loader)                                     //
     AcquireSRWLockExclusive(&loader->_lock);
     loader->_abandoned     = true;
     loader->_overlay_armed = false;
+#ifndef WITHOUT_TESTS
     /* A decode held at a boundary wakes here and finds itself abandoned. */
     if (loader->_hold_gate) gle_warnif(!SetEvent(loader->_hold_gate));
+#endif // !WITHOUT_TESTS
     ReleaseSRWLockExclusive(&loader->_lock);
     gle_warnif(!SetEvent(loader->_state_event));
 }
@@ -1133,7 +1135,21 @@ bool loader_wait_idle(LoaderThread* loader, int timeout_ms)                    /
 /* Decodes created from now on start held at their first unit of work. */
 void test_loader_hold_upcoming(bool hold)          // [lock]
 {
-    g_hold_upcoming = hold;
+    test_context()->decode_hold = hold;
+}
+
+/* One unit of work of a held decode: it runs to the next boundary and sits there
+   again. false when the decode came to rest instead of sitting. */
+bool test_loader_step(LoaderThread* loader)          // [lock]
+{
+    app_assert(loader != NULL);
+
+    AcquireSRWLockExclusive(&loader->_lock);
+    loader->_hold_passes++;
+    if (loader->_hold_gate) gle_warnif(!SetEvent(loader->_hold_gate));
+    ReleaseSRWLockExclusive(&loader->_lock);
+
+    return WaitForSingleObject(loader->_hold_sitting, 2000) == WAIT_OBJECT_0;
 }
 
 /* Let a held decode run to its end. */

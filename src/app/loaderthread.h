@@ -111,10 +111,16 @@ typedef struct LoaderThread {
                                                       shut down                              */
     bool             _abandoned;                       /* [lock(_lock)] the decode is no
                                                       longer wanted by the UI               */
-    bool             _held;                            /* [lock(_lock)] (self-test only) the decode
-                                                      waits at a unit boundary until released */
-    HANDLE           _hold_gate;                       /* [0..1] [owned] manual reset: set when a
-                                                      held decode is released or abandoned   */
+#ifndef WITHOUT_TESTS
+    bool             _held;                            /* [lock(_lock)] the decode waits at a
+                                                      unit boundary until released          */
+    int              _hold_passes;                     /* [lock(_lock)] units of work a held
+                                                      decode is still allowed to pass      */
+    HANDLE           _hold_gate;                       /* [0..1] [owned] auto reset: set to
+                                                      wake a held decode                   */
+    HANDLE           _hold_sitting;                    /* [0..1] [owned] auto reset: set while
+                                                      the held decode waits at a boundary  */
+#endif // !WITHOUT_TESTS
     MediaStage       _stage_queue[LOADER_STAGE_QUEUE]; /* [owned] [lock(_lock)] ring of stages
                                                       awaiting the UI thread                */
     int              _stage_head;                      /* [lock(_lock)] ring slot of the oldest
@@ -191,6 +197,7 @@ void loader_clear_stage(MediaStage* s);
    The overlay timer runs during the hold, so the "Loading..." text arms exactly
    `loading-overlay-ms` after the decode started. */
 void test_loader_hold_upcoming(bool hold);            /* decodes created from now on start held */
+bool test_loader_step(LoaderThread* loader);          // [lock] one unit of work of a held decode
 void test_loader_release(LoaderThread* loader);       // [lock] let a held decode run to its end
 bool test_loader_held(LoaderThread* loader);          // [lock] the decode waits at a boundary
 

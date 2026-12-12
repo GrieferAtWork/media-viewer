@@ -30,9 +30,8 @@ Values below 16 are pushed up, so no fixture is near-black.
 | `cmyk_blocks32.jpg` | 32x32 of flat 8x8 blocks, four CMYK samples per pixel, seed 2, quality 100, Adobe marker | libjpeg writer (`JCS_CMYK`) | T4.26 |
 | `handover.jpg` | 32x32 of flat 8x8 blocks, seed 2, quality 100 | libjpeg writer | T4.17 (its own bytes are cut 20 past the start-of-scan marker partway through that test) |
 | `seed256.jpg` | 256x256, seed 9, quality 80 | stb JPEG writer | T4.20 |
-| `exif_thumb.jpg` | 2000x2000 of flat 8x8 blocks, seed 2, quality 100, carrying a 32x32 seed-5 JPEG strip in its APP1 `Exif` IFD | libjpeg writer, then the strip spliced into a hand-built TIFF | T5.1, T5.6, T5.8 |
-| `exif_preview_4x.jpg` | 2000x2000 of flat 8x8 blocks, seed 3, quality 100, carrying a 500x500 seed-6 JPEG strip in its APP1 `Exif` IFD | libjpeg writer, then the strip spliced into a hand-built TIFF | T5.19 |
-| `exif_preview_big.jpg` | 4000x4000 of flat 8x8 blocks, seed 4, quality 100, carrying a 32x32 seed-9 JPEG strip in its APP1 `Exif` IFD; its decode spans well past the overlay mark in a release build | libjpeg writer, then the strip spliced into a hand-built TIFF | T5.20 |
+| `exif_preview_4x.jpg` | 800x800 of flat 8x8 blocks, seed 3, quality 100, carrying a 200x200 seed-6 JPEG strip in its APP1 `Exif` IFD | libjpeg writer, then the strip spliced into a hand-built TIFF | T5.19 |
+| `exif_preview.jpg` | 1200x900 of flat 8x8 blocks, seed 4, quality 100, carrying a 32x32 seed-9 JPEG strip in its APP1 `Exif` IFD | libjpeg writer, then the strip spliced into a hand-built TIFF | T5.1, T5.6, T5.8, T5.20, T16.21, T16.23, T16.35 |
 | `gray8.png` | 8x8, 8-bit gray, seed 1 | libpng | T4.7 |
 | `alpha8.png` | 8x8 RGBA, per-pixel alpha, seed 4 | libpng | T4.8 |
 | `sample16.png` | 8x8, 16-bit RGB, seed 5 | libpng | T4.9 |
@@ -224,11 +223,10 @@ subsampled chroma neutral, so a band decodes to exactly that value.
 
 | name | shape | used by |
 |---|---|---|
-| `video10.mkv`, `video_av.mkv` | 32x24, ten frames at 10 fps, 1 s of 48000 Hz stereo audio | T7.11, T7.14, T7.19, T7.27, T7.53, T13.1-T13.4, T13.10, T13.15, T13.16 |
+| `video10.mkv`, `video_av.mkv` | 32x24, ten frames at 10 fps, 1 s of 48000 Hz stereo audio | T7.11, T7.14, T7.19, T7.27, T7.53, T13.1-T13.4, T13.10, T13.15, T13.16, T13.19 |
 | `video_noaudio.mkv` | the same picture, no audio stream | T13.5, T13.8, T13.9, T13.10 |
 | `video_long.mkv` | 64x48, 600 frames at 10 fps with audio | T13.6 |
 | `video_100s.mkv` | 32x24, 1000 frames at 10 fps, no audio: a seek bar range past 65535 | T13.14 |
-| `video_big.mkv` | 480x360, 150 frames at 10 fps, no audio: a decode that outlasts the overlay delay | T13.19 |
 | `video_bands.mkv` | 32x24, ten frames at 10 fps, three eight-row bands of flat grey, `yuv420p` | T13.12 |
 | `broken.mkv` | the first 256 bytes of a real MKV - FFmpeg's three truncation messages are asserted by the tests that open it | T12.30, T13.7 |
 | `container.webm/m4v/wmv/mpg/m2ts/ts/ogv/webp` | 32x24, ten frames at 10 fps, muxed into every container the format table routes to FFmpeg, each with the codec that container defaults to (`mpeg2video` for `.mpg`, `libwebp` for `.webp`) - lossy, so only geometry and the arrival of a frame are checked | T3.8, T13.17 |

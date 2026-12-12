@@ -249,8 +249,10 @@ blocked `WaitForSingleObject` on an event the producer sets, so an idle app uses
 Tests state an async expectation as a wait (`test_media_wait_loaded`, `loader_wait_idle`,
 `test_loader_wait_terminal`, `test_loader_wait_thumbnail`, `test_loader_wait_overlay`) —
 the timeout is a safety net, not a delay. A decode that must still be in flight while the
-UI is looked at is stopped at its first unit of work instead of made large:
+UI is looked at is stopped at its unit of work instead of made large:
 `test_loader_hold_upcoming(true)` marks every loader created afterwards as held,
+`test_loader_step(loader)` lets exactly one unit of work through and returns when the
+decode is sitting at the next boundary (false when it came to rest), and
 `test_loader_release(loader)` lets one run to its end (the hold is cleared before each
 test attempt). The held decode is in `LOADER_RUNNING` and its overlay arms exactly
 `loading-overlay-ms` after it started. `test_budget_tripped()` and

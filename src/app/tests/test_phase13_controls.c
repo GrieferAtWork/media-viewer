@@ -301,7 +301,7 @@ static void t13_19_a_decoding_video_keeps_the_picture(Window* win)
     config_set(cfg, "video-decode-ahead", "60000");   /* the whole fixture decodes */
 
     char* picture = fixture_path("seed64.png");
-    char* video   = fixture_path("video_big.mkv");
+    char* video   = fixture_path("video_av.mkv");
 
     window_set_size(win, 800, 600);
     expect(test_render_load(r, picture), "seed64.png never came up: %s", util_last_error());
@@ -309,6 +309,7 @@ static void t13_19_a_decoding_video_keeps_the_picture(Window* win)
     Media* held = render_media(r);
     expect(held != NULL && media_has_pixels(held), "the picture is not on screen");
 
+    test_loader_hold_upcoming(true);   /* the decode stops at its first unit of work */
     render_show(r, video);
     Media* item   = split_side_a(render_split(r));
     LoaderThread* loader = media_loader(item);
@@ -320,7 +321,7 @@ static void t13_19_a_decoding_video_keeps_the_picture(Window* win)
        the picture it replaced and names the file it is working on. */
     expect(!media_item_present(item), "the video counts as shown with no frame and no thumbnail");
     expect(render_media(r) == held, "the pane dropped the picture the video replaced");
-    expect(strcmp(test_render_status_text(r), "video_big.mkv") == 0,
+    expect(strcmp(test_render_status_text(r), "video_av.mkv") == 0,
            "the empty media area reads \"%s\"", test_render_status_text(r));
 
     Frame* before = test_frame_capture(win, r);
@@ -339,6 +340,7 @@ static void t13_19_a_decoding_video_keeps_the_picture(Window* win)
            "no loading text appeared over the picture");
 
     /* The first frame lands: it is the media, the backdrop is let go, the text is gone. */
+    test_loader_release(loader);
     expect(test_loader_wait_terminal(loader, 8000), "the video decode never came to rest");
     render_poll(r);
     ui_invalidate(r);

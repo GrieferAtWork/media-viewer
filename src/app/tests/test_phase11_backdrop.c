@@ -170,7 +170,6 @@ static void t11_33_a_decoding_side_keeps_the_media_pane(Window* win)
     test_frame_free(before);
     test_frame_free(after);
     test_loader_release(slow);
-    test_loader_hold_upcoming(false);
     free(fast_media); free(fast_text); free(slow_media); free(slow_text);
 }
 
@@ -217,7 +216,6 @@ static void t11_34_the_loading_text_survives_a_pan(Window* win)
     /* The media arrives: its own pixels replace the backdrop and the text. */
     test_loader_release(slow);
     expect(test_loader_wait_terminal(slow, 4000), "the held decode never finished");
-    test_loader_hold_upcoming(false);
     while (test_loader_pending_stages(slow) > 0) media_poll(split_side_a(render_split(window_render(win))));
     expect(!media_overlay_wanted(split_side_a(render_split(window_render(win)))),
            "the media still asks for the loading text once it is on screen");
@@ -278,7 +276,6 @@ static void t11_35_a_unit_without_side_b_has_no_text_pane(Window* win)
     /* The decode finishes: its backdrop goes with it. */
     test_loader_release(slow);
     expect(test_loader_wait_terminal(slow, 4000), "the held decode never finished");
-    test_loader_hold_upcoming(false);
     while (test_loader_pending_stages(slow) > 0) media_poll(split_side_a(render_split(window_render(win))));
     ui_invalidate(window_render(win));
     expect(render_media(window_render(win)) == split_side_a(render_split(window_render(win))),

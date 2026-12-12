@@ -200,7 +200,7 @@ static void t16_35_cached_picture_keeps_decoding(Window* win)
 {
     counts(1, 0, 2);
     char* away = still("p16_away.png", 351);
-    char* big  = fixture_path("exif_preview_4x.jpg");   /* 2000x2000, 500x500 preview */
+    char* big  = fixture_path("exif_preview.jpg");   /* 1200x900, 32x32 preview */
     const char* order[2] = { away, big };
 
     expect(show_order(win, order, 2, big), "the first unit never came up");
@@ -216,7 +216,7 @@ static void t16_35_cached_picture_keeps_decoding(Window* win)
 
     int w = 0, h = 0;
     test_media_image_size(held, &w, &h);
-    expect(w == 2000 && h == 2000, "the cached picture holds %dx%d, the file is 2000x2000", w, h);
+    expect(w == 1200 && h == 900, "the cached picture holds %dx%d, the file is 1200x900", w, h);
 
     render_go_next(rd(win));
     expect(split_side_a(un(win)) == held, "stepping back built a new object");

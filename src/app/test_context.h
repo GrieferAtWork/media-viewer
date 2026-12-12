@@ -38,6 +38,7 @@ typedef struct TestContext {
     char*   last_confirm;     /* [0..1] [owned] "title: text" of the last popup   */
     int     confirm_count;
     bool    confirm_answer;   /* what the test answers the popup with             */
+    bool    decode_hold;      /* decodes created while set start held at their first unit of work */
 
     /* Harness state (test_core.c). */
     int         failure_count;

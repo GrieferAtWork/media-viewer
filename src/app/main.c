@@ -21,7 +21,6 @@
 #include "ui_settings.h"
 
 #ifndef WITHOUT_TESTS
-
 static int run_selftest(CliOptions* opt);
 static int run_settings_shot(const char* tab);
 #include "tests/test_core.h"
@@ -35,7 +34,9 @@ static void shutdown_globals(void)
 {
     icons_shutdown();
     loader_pool_clear();    /* the loader threads parked in the worker pool */
+#ifndef WITHOUT_TESTS
     perf_trace_close();     /* flush and release the perf log */
+#endif // !WITHOUT_TESTS
     util_thread_shutdown(); /* this thread's last-error slot */
     if (g_ole_ready) OleUninitialize();
 }

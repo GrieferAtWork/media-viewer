@@ -857,7 +857,7 @@ static void t15_67_save_closes_the_dialog(void)
 
     char* path = fixture_path("settings-phase15-save.ini");
     wchar_t* wide = wide_from_utf8(path);
-    if (wide) { gle_warnif(!DeleteFileW(wide)); free(wide); }
+    if (wide) { (void)DeleteFileW(wide); free(wide); }
     config_set_path(cfg, path);
     free(path);
 

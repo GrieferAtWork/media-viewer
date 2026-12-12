@@ -58,6 +58,7 @@ void test_context_reset(TestContext* ctx)
 {
     app_fini(&ctx->_app);
     app_init(&ctx->_app);
+    ctx->decode_hold = false;
 }
 
 void test_context_fini(void)

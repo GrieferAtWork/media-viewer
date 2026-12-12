@@ -718,7 +718,6 @@ static void t11_28_the_description_is_read_first(Window* win)
     expect(test_loader_wait_terminal(media_loader(media_item), 6000), "the media never finished");
     expect(loader_status(media_loader(media_item)) == LOADER_LOADED, "the media ended with status %d",
            (int)loader_status(media_loader(media_item)));
-    test_loader_hold_upcoming(false);
 
     for (int i = 0; i < 4; ++i) ui_invalidate(window_render(win));
     Frame* f = test_frame_capture(win, window_render(win));

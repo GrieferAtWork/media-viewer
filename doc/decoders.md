@@ -346,7 +346,7 @@ NULL when the caller has no use for one.
 
 A cancelled preview decode returns nothing and leaves the error text empty; EXIF with
 no JPEG strip is not an error. The preview keeps its own dimensions (a 32x32 EXIF
-thumbnail of a 2000x2000 picture arrives as a 32x32 stage).
+thumbnail of a 1200x900 picture arrives as a 32x32 stage).
 
 ## Error reporting
 

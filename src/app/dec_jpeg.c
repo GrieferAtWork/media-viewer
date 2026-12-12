@@ -374,7 +374,6 @@ static bool exif_preview_location(const unsigned char* data, size_t len,
 typedef struct PreviewErr {
     struct jpeg_error_mgr pub;
     jmp_buf               jump;
-    bool                   cancelled;
 } PreviewErr;
 
 static void preview_fail(j_common_ptr cinfo)
@@ -390,7 +389,7 @@ typedef struct PreviewDecode {
     bool           cancelled;
 } PreviewDecode;
 
-/* -1 cancelled, 0 nothing usable, 1: *out holds the preview pixels. */
+/* -1: cancelled. 0: nothing usable. 1: *out holds the preview pixels. */
 static int jpeg_preview_from_exif(JpegCtx* c, Image* out,
                                   CancelCheckFn cancel, void* cancel_cookie)
 {
@@ -405,7 +404,6 @@ static int jpeg_preview_from_exif(JpegCtx* c, Image* out,
 
     struct jpeg_decompress_struct jpeg;
     PreviewErr err;
-    err.cancelled = false;
     jpeg.err = jpeg_std_error(&err.pub);
     err.pub.error_exit   = preview_fail;
     err.pub.emit_message = jpeg_silent;
@@ -415,7 +413,7 @@ static int jpeg_preview_from_exif(JpegCtx* c, Image* out,
         free(pd->scratch);
         image_fini(&pd->px);
         free(pd);
-        return err.cancelled ? -1 : 0;
+        return 0;
     }
     jpeg_create_decompress(&jpeg);
 
@@ -425,11 +423,6 @@ static int jpeg_preview_from_exif(JpegCtx* c, Image* out,
         jpeg_destroy_decompress(&jpeg);
         free(pd);
         return 0;
-    }
-    if (cancel && cancel(cancel_cookie)) {
-        jpeg_destroy_decompress(&jpeg);
-        free(pd);
-        return -1;
     }
 
     jpeg_start_decompress(&jpeg);
@@ -657,10 +650,7 @@ LoadStatus dec_jpeg_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_cooki
         Image thumb; image_init(&thumb);
         int p = jpeg_preview_from_exif(c, &thumb, cancel, cancel_cookie);
         if (p == -1) return LOAD_CANCELLED;
-        if (p == 1) {
-            sink(sink_cookie, &thumb);   /* the sink owns the buffer afterwards */
-            image_init(&thumb);
-        }
+        if (p == 1) sink(sink_cookie, &thumb);   /* the sink owns the buffer afterwards */
     }
 
     int r = jpeg_frame0(c, cancel, cancel_cookie);

@@ -109,10 +109,13 @@ stage is published; a video decode does not, because its stage carries geometry 
 the pane is filled by the first frame the UI thread takes (`doc/media.md`). Elapsed time
 comes from `QueryPerformanceCounter` converted to ms using the
 object's `_qpc_frequency`, measured from the decode's start. A decode created while
-the self-test hold is on stops at this boundary before the probe runs and stays
-`LOADER_RUNNING` until `test_loader_release` opens its `_hold_gate`; the overlay timer
-keeps running through the hold. `_hold_gate` is also set by `loader_abandon` and
-`loader_thread_fini`, so a held worker always sees the stop. An embedded preview reaches the queue through `preview_sink`, which sets
+the self-test hold is on sits at its unit-of-work boundary and stays `LOADER_RUNNING`:
+`test_loader_step` lets exactly one unit through (`_hold_passes`) and waits for the
+decode to sit at the next boundary, `test_loader_release` clears `_held` so it runs to
+its end. The overlay timer keeps running through the sitting. `_hold_gate` is auto
+reset and is also set by `loader_abandon` and `loader_thread_fini`, so a held worker
+always sees the stop; `_hold_sitting` is set each time a held decode starts waiting,
+which is how a step knows the decode is back at a boundary. An embedded preview reaches the queue through `preview_sink`, which sets
 `_preview_published`; a cached thumbnail is queued the same way and sets the same
 flag. A preview stage's `info` is the media's own geometry, not the preview's pixel
 size: the item displays the preview at that size (`doc/media.md`).
