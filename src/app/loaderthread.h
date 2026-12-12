@@ -202,15 +202,12 @@ void test_loader_release(LoaderThread* loader);       // [lock] let a held decod
 bool test_loader_held(LoaderThread* loader);          // [lock] the decode waits at a boundary
 
 DWORD test_loader_thread_id(LoaderThread* loader);              // [lock]  its worker thread id, 0 while down
-int  test_loader_pool_count(void);                              // [lock]  how many workers are parked
-bool test_loader_wait_pool_empty(int timeout_ms);               // [lock]  false: one is still parked
 
 int  test_loader_pending_stages(LoaderThread* loader);          // [lock]
 bool test_loader_preview(LoaderThread* loader);                 // [lock] a preview was handed over
 bool test_loader_first_frame(LoaderThread* loader);             // [lock] frame 0 is decodable
 
 bool test_loader_wait_running(LoaderThread* loader, int timeout_ms);       // [lock]
-bool test_loader_wait_loaded(LoaderThread* loader, int timeout_ms);        // [lock]
 bool test_loader_wait_terminal(LoaderThread* loader, int timeout_ms);      // [lock]
 bool test_loader_wait_thumbnail(LoaderThread* loader, int timeout_ms);     // [lock]
 bool test_loader_wait_overlay(LoaderThread* loader, int timeout_ms);       // [lock]

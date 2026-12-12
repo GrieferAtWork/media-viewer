@@ -53,7 +53,6 @@ status is published, so a loader seen at rest has already released its worker.
 | `loader_running(loader)` / `loader_idle(loader)` | decode in flight / terminal |
 | `loader_overlay_armed(loader)` | the decode ran at least `loading-overlay-ms` (10 by default) |
 | `test_loader_thread_id(loader)` | the loader's thread id, 0 while it is down |
-| `test_loader_pool_count()` / `test_loader_wait_pool_empty(timeout_ms)` | how many workers are parked / wait until none |
 | `test_loader_pending_stages(loader)` | published stages not yet harvested |
 | `test_loader_preview(loader)` / `test_loader_first_frame(loader)` | a preview was handed over / frame 0 is decodable |
 
@@ -152,9 +151,8 @@ that the worker sets at each state change:
 
 ```c
 loader_wait_idle(loader, ms);            test_loader_wait_running(loader, ms);
-test_loader_wait_terminal(loader, ms);   test_loader_wait_loaded(loader, ms);
-test_loader_wait_thumbnail(loader, ms);  test_loader_wait_overlay(loader, ms);
-test_loader_wait_first_frame(loader, ms);
+test_loader_wait_terminal(loader, ms);   test_loader_wait_thumbnail(loader, ms);
+test_loader_wait_overlay(loader, ms);    test_loader_wait_first_frame(loader, ms);
 ```
 
 They return true when the state is reached; the timeout is a safety net, not a sleep.

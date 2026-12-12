@@ -33,7 +33,6 @@ struct LoaderWorker {
 static LoaderWorker* g_pool[LOADER_WORKER_POOL];  /* [0..LOADER_WORKER_POOL] [lock(g_pool_lock)] parked workers */
 static int           g_pool_count = 0;            /* [lock(g_pool_lock)] how many are parked */
 static SRWLOCK       g_pool_lock  = SRWLOCK_INIT;
-static HANDLE        g_pool_empty;                /* [0..1] [owned] manual reset: no worker parked */
 
 static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker);
 
@@ -157,23 +156,6 @@ bool loader_take_stage(LoaderThread* loader, MediaStage* out)   // [lock]
 
 /* ----------------------------------------------------------- the worker pool */
 
-/* The "no worker is parked" handle, created on first use. Caller holds g_pool_lock. */
-static HANDLE pool_empty_event(void)
-{
-    if (!g_pool_empty) g_pool_empty = CreateEvent(NULL, TRUE, TRUE, NULL);
-    return g_pool_empty;
-}
-
-/* Keep that handle in step with the pool; call with g_pool_lock held. */
-static void pool_note(void)
-{
-    HANDLE e = pool_empty_event();
-    if (e) {
-        if (g_pool_count == 0) gle_warnif(!SetEvent(e));
-        else                   gle_warnif(!ResetEvent(e));
-    }
-}
-
 /* Take a parked worker out of the pool and attach a loader to it. The claim
    happens under the pool lock: a worker that is not in the pool is claimed. */
 static void worker_claim_locked(LoaderWorker* w, LoaderThread* loader)
@@ -203,7 +185,6 @@ static void worker_park_or_exit(LoaderWorker* w)
     } else {
         parked = false;
     }
-    pool_note();
     ReleaseSRWLockExclusive(&g_pool_lock);
 
     if (parked) return;   /* the thread waits on _claim for the next loader */
@@ -226,7 +207,6 @@ static bool worker_retire(LoaderWorker* w)
     if (!w->_quit) {
         for (int i = 0; i < g_pool_count; ++i) if (g_pool[i] == w) { at = i; break; }
         if (at >= 0) g_pool[at] = g_pool[--g_pool_count];
-        pool_note();
     }
     ReleaseSRWLockExclusive(&g_pool_lock);
     return at >= 0;
@@ -243,7 +223,6 @@ static bool worker_self_park(LoaderWorker* w)
         return false;
     }
     g_pool[g_pool_count++] = w;
-    pool_note();
     ReleaseSRWLockExclusive(&g_pool_lock);
     return true;
 }
@@ -286,7 +265,6 @@ static LoaderWorker* worker_take(LoaderThread* loader)
     if (g_pool_count > 0) {
         w = g_pool[--g_pool_count];
         worker_claim_locked(w, loader);
-        pool_note();
     }
     ReleaseSRWLockExclusive(&g_pool_lock);
 
@@ -329,7 +307,6 @@ void loader_pool_clear(void)   // [lock]
     n = g_pool_count;
     memcpy(idle, g_pool, (size_t)n * sizeof(LoaderWorker*));
     g_pool_count = 0;
-    pool_note();
     ReleaseSRWLockExclusive(&g_pool_lock);
 
     for (int i = 0; i < n; ++i) {
@@ -1170,32 +1147,6 @@ bool test_loader_held(LoaderThread* loader)        // [lock]
     return loader_flag(loader, &loader->_held);
 }
 
-int test_loader_pool_count(void)                                      // [lock]
-{
-    int n;
-    AcquireSRWLockExclusive(&g_pool_lock);
-    n = g_pool_count;
-    ReleaseSRWLockExclusive(&g_pool_lock);
-    return n;
-}
-
-/* Wait until no parked worker is left: an idle one leaves the pool when its
-   claim does not arrive within loader-thread-worker-timeout-ms. */
-bool test_loader_wait_pool_empty(int timeout_ms)                     // [lock]
-{
-    HANDLE event;
-
-    AcquireSRWLockExclusive(&g_pool_lock);
-    if (g_pool_count == 0) {
-        ReleaseSRWLockExclusive(&g_pool_lock);
-        return true;
-    }
-    event = pool_empty_event();
-    ReleaseSRWLockExclusive(&g_pool_lock);
-
-    return event && WaitForSingleObject(event, (DWORD)timeout_ms) == WAIT_OBJECT_0;
-}
-
 bool test_loader_decode_now(Config* cfg, const char* path, MediaStage* out)
 {
     app_assert(out != NULL);
@@ -1246,8 +1197,6 @@ bool test_loader_first_frame(LoaderThread* loader)                             /
 
 static bool test_pred_running(LoaderThread* l)   { return loader_status(l) == LOADER_RUNNING; }
 
-static bool test_pred_loaded(LoaderThread* l)    { return loader_status(l) == LOADER_LOADED; }
-
 static bool test_pred_thumbnail(LoaderThread* l) { return loader_flag(l, &l->_preview_published); }
 
 static bool test_pred_overlay(LoaderThread* l)   { return loader_flag(l, &l->_overlay_armed); }
@@ -1262,11 +1211,6 @@ bool test_loader_wait_running(LoaderThread* loader, int timeout_ms)            /
 bool test_loader_wait_terminal(LoaderThread* loader, int timeout_ms)           // [lock]
 {
     return loader_wait(loader, pred_terminal, timeout_ms);
-}
-
-bool test_loader_wait_loaded(LoaderThread* loader, int timeout_ms)             // [lock]
-{
-    return loader_wait(loader, test_pred_loaded, timeout_ms);
 }
 
 bool test_loader_wait_thumbnail(LoaderThread* loader, int timeout_ms)          // [lock]
