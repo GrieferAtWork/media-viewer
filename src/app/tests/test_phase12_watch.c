@@ -284,6 +284,11 @@ static void t12_5_delete_moves_to_next(Window* win)
     expect(watch_manager_wait_reload(mgr, gone, 2000), "the watch never saw the file go away");
     test_input_pump(win);
 
+    /* The stepped-to unit decodes asynchronously: its pane keeps the backdrop of
+       the deleted file until its own pixels are in. */
+    test_split_wait_loaded(render_split(window_render(win)));
+    ui_invalidate(window_render(win));
+
     MediaSplit* unit = render_split(window_render(win));
     expect(strcmp(split_item_path(unit), other) == 0,
            "the cursor stayed on \"%s\"", split_item_path(unit) ? split_item_path(unit) : "(none)");

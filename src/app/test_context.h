@@ -21,6 +21,7 @@
 #ifndef WITHOUT_TESTS
 typedef struct TestContext {
     Application _app;         /* [1..1] the app every test runs on */
+    Buf         _out;         /* [owned] pending stdout output, written by flush */
 
     /* Recorded side effects (stubs.c): the real action is replaced by a note. */
     char*   last_open;        /* [0..1] [owned] last external-open request        */
@@ -31,7 +32,6 @@ typedef struct TestContext {
     long    audio_samples;    /* samples the null audio sink was handed           */
     int     audio_peak;       /* largest absolute value among them                */
     Buf     audio_pcm;        /* [owned] every sample the null sink was handed    */
-    Buf     _out;             /* [owned] pending stdout output, written by flush  */
     char**  trash_paths;      /* [1..1] [owned] [0..trash_count] [owned]
                                paths move_to_trash was asked for, in order        */
     size_t  trash_count;
