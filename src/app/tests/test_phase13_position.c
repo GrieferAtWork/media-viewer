@@ -343,6 +343,9 @@ static void t13_36_text_resumes(Window* win)
            saved.caret_line, saved.caret_column, saved.first_visible_line);
 
     expect(test_render_load(window_render(win), text), "scrollpair.txt did not come up again");
+    /* The saved place is put back when the pane is laid out, which a composite
+       does: the pipeline is composited before the pane is read. */
+    ui_invalidate(window_render(win));
     TextView* back = render_textview(window_render(win));
     expect(back != NULL, "the reopened text media has no pane");
     if (back) {
