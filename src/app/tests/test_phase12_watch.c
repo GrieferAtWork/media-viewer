@@ -33,12 +33,18 @@
    -------------------------------------------------------------------------- */
 
 /* Put `path` alone in the view order, show it and let its decode come to rest. */
+static void settle(Window* win)
+{
+    expect(test_render_wait_idle(window_render(win), 2000), "the pipeline never came to rest");
+    render_apply_stages(window_render(win));   /* what the loaders published is on the pipeline */
+}
+
 static void show_one(Window* win, const char* path)
 {
     const char* one[1] = { path };
     vo_seed(window_view_order(win), one, 1, path);
     render_show(window_render(win), path);
-    test_render_wait_idle(window_render(win), 2000);
+    settle(win);
     ui_invalidate(window_render(win));
 }
 
@@ -47,7 +53,7 @@ static void show_two(Window* win, const char** paths)
 {
     vo_seed(window_view_order(win), paths, 2, paths[0]);
     render_show(window_render(win), paths[0]);
-    test_render_wait_idle(window_render(win), 2000);
+    settle(win);
     ui_invalidate(window_render(win));
 }
 
@@ -435,7 +441,7 @@ static void t12_8_same_directory_reuses_the_watch(Window* win)
     HANDLE thread_before = before ? before->_thread : NULL;
 
     test_press(win, CMD_NEXT, 1);
-    test_render_wait_idle(window_render(win), 2000);
+    settle(win);
 
     ChangeWatch* same_dir = test_watch_of_directory(mgr, priv_dir);
     expect(same_dir == before, "the watch of \"%s\" was rebuilt for a file in it",
@@ -448,9 +454,10 @@ static void t12_8_same_directory_reuses_the_watch(Window* win)
 
     /* A directory the pipeline has nothing in yet gets its own watch. */
     render_show(window_render(win), sub_file);
-    test_render_wait_idle(window_render(win), 2000);
+    settle(win);
 
     char* sub_of_file = heap_parent_dir(sub_file);
+
     expect(test_watch_count(mgr) == 2, "%d watches are live for two directories, expected 2",
            test_watch_count(mgr));
     ChangeWatch* sub_watch = test_watch_of_directory(mgr, sub_of_file);

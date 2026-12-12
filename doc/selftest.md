@@ -94,16 +94,6 @@ its quiet event expires. Seen in a full `--release` run; passing alone.
 The frame cache is read straight after the tick loop: the pump on the loader thread
 has not consumed every boundary the test posted. Seen in a full `--release` run.
 
-### T12.8
-
-```
-  FAIL  T12.8    1 watches are live for two directories, expected 2
-  FAIL  T12.8    1 files are registered in one directory, expected 2
-```
-
-The watch thread for the sub-directory registers after the test counts the manager's
-watches. Passing alone.
-
 ### T13.36
 
 ```
