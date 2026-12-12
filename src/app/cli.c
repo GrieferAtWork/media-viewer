@@ -65,6 +65,7 @@ void cli_print_usage(void)
     printf("                             implies --selftest and --verbose\n");
     printf("  --verbose                  print a PASS line for every test that runs; without it only failures are printed\n");
     printf("  --times <N>               run the filtered suite N times, stopping at the first failing run (`--times 3`, `--times=3`)\n");
+    printf("  --threads <N>             run tests on N worker threads (`--threads 4`, `--threads=4`); 1 by default\n");
     printf("  --perf-log                 write perf_trace() lines to media-viewer-perf.log next to the exe\n");
     printf("  --settings-shot=<tab>      open the settings window, select <tab> (or `all-tabs` for every tab),\n");
     printf("                             save build\\selftest\\settings-<tab>.png and exit\n");
@@ -80,7 +81,8 @@ bool cli_init(int argc, char** argv, CliOptions* out, bool quiet)
 {
     app_assert(out != NULL);
     memset(out, 0, sizeof(*out));
-    out->times = 1;
+    out->times   = 1;
+    out->threads = 1;
 
     for (int i = 1; i < argc; ++i) {
         const char* a = argv[i];
@@ -174,6 +176,26 @@ bool cli_init(int argc, char** argv, CliOptions* out, bool quiet)
                 return false;
             }
             out->times = (int)n;
+        } else if (strcmp(a, "--threads") == 0 || strncmp(a, "--threads=", 10) == 0) {
+            /* One positive number: the test pool's worker count. */
+            bool in_one = (a[9] == '=');
+            if (in_one && a[10] == '\0') {
+                if (!quiet) printf("--threads needs a number\n");
+                return false;
+            }
+            if (!in_one && (i + 1 >= argc || !argv[i + 1] || argv[i + 1][0] == '-')) {
+                if (!quiet) printf("--threads needs a number\n");
+                return false;
+            }
+
+            const char* value = in_one ? a + 10 : argv[++i];
+            char* end = NULL;
+            long n = strtol(value, &end, 10);
+            if (!end || *end != '\0' || n < 1) {
+                if (!quiet) printf("invalid --threads: %s\n", value);
+                return false;
+            }
+            out->threads = (int)n;
         } else if (strcmp(a, "--perf-log") == 0) {
             out->perf_log = true;
         } else if (strncmp(a, "--settings-shot=", 16) == 0) {

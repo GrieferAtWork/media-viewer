@@ -10,7 +10,7 @@ build.bat                 debug   -> out\media-viewer-d.exe  (/MTd, _DEBUG) - th
 build.bat --release       release -> out\media-viewer-r.exe
 test.bat                  build + run whole suite (debug binary)
 test.bat --release        same, against the release binary
-media-viewer.exe --selftest [--list | --only <ID>[,<ID>...] | --phase <N>[,<N>...]] [--verbose] [--times <N>]
+media-viewer.exe --selftest [--list | --only <ID>[,<ID>...] | --phase <N>[,<N>...]] [--verbose] [--times <N>] [--threads <N>]
 media-viewer.exe --settings-shot=<tab>   save build\selftest\settings-<tab>.png and exit (`all` captures every tab)
 media-viewer.exe [file] [--perf-log] [--vo-seed=<file> | --vo-seed-and-delete=<file>]
 media-viewer.exe --preload-ffmpeg-dlls      loads the FFmpeg dlls and exits
@@ -58,6 +58,18 @@ also counts those tests. A filter matching nothing prints `no test matched the f
 `--times <N>` (`--times=N`) repeats the filtered set N times, 1 by default: the header
 prints once and every run is preceded by a `run <n> of <N>` line, the closing summary
 totals the runs that took place, and the first run with a failure ends the loop.
+
+`--threads <N>` (`--threads=N`, 1 by default) hands the filtered tests to a pool of N
+worker threads: each worker takes the next pending test, runs it and then takes the
+next one, so `PASS`/`FAIL` lines appear in completion order rather than table order.
+A worker count larger than the number of pending tests is cut down to it. The join
+waits for every worker and gives up when no test has been handed out for 20 s — that
+is 20 s after the last test finished, not 20 s after the last one was distributed —
+then prints `test workers stalled: ...` with one `still running: <ID> <name>` line per
+test still in progress and exits with `7`. Tests never handed out are not listed.
+`TestContext` is thread-local, the harness counters are atomic and stdout writes are
+serialised through the output lock, so a test runs the same on any thread; private
+files live in `private-<test id>-<thread id>`.
 
 In self-test mode the window is never `ShowWindow`'d; `ui_invalidate()` still
 composites and blits, so captures and clicks behave as in normal mode.
@@ -253,7 +265,9 @@ milliseconds.
 
 The UI thread never waits for a decode; each media item has its own loader thread
 (`doc/loaderthread.md`) and the view-order enumeration runs on its own STA thread, which
-exits when the order is complete (`doc/vieworder.md`). Nothing polls: every wait is a
+exits when the order is complete (`doc/vieworder.md`). Tests run on one thread by
+default and on the pool workers `--threads` names (`doc/harness.md`, report section
+above); every thread that runs a test carries its own `TestContext`. Nothing polls: every wait is a
 blocked `WaitForSingleObject` on an event the producer sets, so an idle app uses no CPU.
 Tests state an async expectation as a wait (`test_media_wait_loaded`, `loader_wait_idle`,
 `test_loader_wait_terminal`, `test_loader_wait_thumbnail`, `test_loader_wait_overlay`) —

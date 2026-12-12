@@ -12,10 +12,11 @@ the code of the self-test run unchanged (`exit /b %errorlevel%`).
 | 4 | `_CrtCheckMemory()` reported heap corruption at the end of the self-test run. |
 | 5 | `_CrtDumpMemoryLeaks()` found blocks still allocated at the end of the self-test run. |
 | 6 | An `app_assert()` invariant failed: the expression, file, line, function and the running test are printed, the remaining tests are skipped, the process exits. |
+| 7 | A multi-threaded self-test run (`--threads <N>`) stalled: no test was handed out for 20 s (`TEST_JOIN_TIMEOUT_MS`) while workers were still inside a test. The stalled tests are printed as `still running: <ID> <name>`, the process exits immediately. |
 
 ## Which code wins
 
-- `3` and `6` are reached through `exit()` inside the harness: nothing afterwards
+- `3`, `6` and `7` are reached through `exit()` inside the harness: nothing afterwards
   runs, so the summary and the heap checks are never reached.
 - `4` and `5` are checked after the tests and replace the result of
   `test_run_all()` (`src/app/main.c`, `run_selftest`); if both fail, the leak check
@@ -25,7 +26,7 @@ the code of the self-test run unchanged (`exit /b %errorlevel%`).
 - `3` and `6` are only returned when no debugger is attached
   (`IsDebuggerPresent()`); under a debugger the message is printed and the process
   breaks into the debugger instead.
-- `3`, `4`, `5` and `6` come only from a self-test run. A GUI run exits with `0`,
+- `3`, `4`, `5`, `6` and `7` come only from a self-test run. A GUI run exits with `0`,
   with `1` when its window fails to open, and with `2` on a bad command line; there
   the main message loop is unguarded, so a crash terminates with the Windows
   exception code (`0xC0000005`, …).

@@ -988,6 +988,56 @@ static void t0_30_times_flag(void)
     cli_fini(&o);
 }
 
+/* -------------------------------------------------------------- T0.31 */
+
+/* --threads takes one positive number, in either form; anything else is refused. */
+static void t0_31_threads_flag(void)
+{
+    CliOptions o;
+
+    char* x1[] = { "media-viewer.exe", "--selftest", "--threads", "4" };
+    expect(cli_init((int)countof(x1), x1, &o, true), "--threads 4 was rejected");
+    expect(o.threads == 4, "--threads 4 gave %d", o.threads);
+    cli_fini(&o);
+
+    char* x2[] = { "media-viewer.exe", "--selftest", "--threads=1" };
+    expect(cli_init((int)countof(x2), x2, &o, true), "--threads=1 was rejected");
+    expect(o.threads == 1, "--threads=1 gave %d", o.threads);
+    cli_fini(&o);
+
+    /* Without the flag the tests run one after the other. */
+    char* x3[] = { "media-viewer.exe", "--selftest" };
+    expect(cli_init((int)countof(x3), x3, &o, true), "a plain self-test run was rejected");
+    expect(o.threads == 1, "the default thread count is %d", o.threads);
+    cli_fini(&o);
+
+    /* A repeated flag keeps the last value. */
+    char* x4[] = { "media-viewer.exe", "--selftest", "--threads", "2", "--threads=8" };
+    expect(cli_init((int)countof(x4), x4, &o, true), "a repeated --threads was rejected");
+    expect(o.threads == 8, "the last --threads did not win (%d)", o.threads);
+    cli_fini(&o);
+
+    char* x5[] = { "media-viewer.exe", "--selftest", "--threads" };
+    expect(!cli_init((int)countof(x5), x5, &o, true), "--threads without a number was accepted");
+    cli_fini(&o);
+
+    char* x6[] = { "media-viewer.exe", "--selftest", "--threads=" };
+    expect(!cli_init((int)countof(x6), x6, &o, true), "--threads= was accepted");
+    cli_fini(&o);
+
+    char* x7[] = { "media-viewer.exe", "--selftest", "--threads", "0" };
+    expect(!cli_init((int)countof(x7), x7, &o, true), "--threads 0 was accepted");
+    cli_fini(&o);
+
+    char* x8[] = { "media-viewer.exe", "--selftest", "--threads", "-3" };
+    expect(!cli_init((int)countof(x8), x8, &o, true), "--threads -3 was accepted");
+    cli_fini(&o);
+
+    char* x9[] = { "media-viewer.exe", "--selftest", "--threads", "four" };
+    expect(!cli_init((int)countof(x9), x9, &o, true), "--threads four was accepted");
+    cli_fini(&o);
+}
+
 const Test phase0_util_tests[] = {
     UNIT_TEST("T0.10", "growable buffer",              t0_10_growable_buffer),
     UNIT_TEST("T0.11", "raw heap blocks, 0-size cases", t0_11_heap_blocks),
@@ -1010,5 +1060,6 @@ const Test phase0_util_tests[] = {
     UNIT_TEST("T0.28", "--phase and --only take several values",  t0_28_multi_value_filters),
     UNIT_TEST("T0.29", "repeated --phase and --only accumulate",  t0_29_repeated_filters_accumulate),
     UNIT_TEST("T0.30", "--times takes one positive number",       t0_30_times_flag),
+    UNIT_TEST("T0.31", "--threads takes one positive number",     t0_31_threads_flag),
     TEST_TABLE_END,
 };

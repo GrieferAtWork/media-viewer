@@ -44,6 +44,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <windows.h>
+#include <ole2.h>
 
 /* --------------------------------------------------------------------------
    The suite is fixed at build time: every phase file exports its own table of
@@ -92,7 +93,7 @@ static const struct { int phase; const Test* tests; } g_tables[] = {
     { 13, phase13_position_tests },
     { 14, phase14_dialog_tests },
     { 14, phase14_pair_tests },
-    //{ 15, phase15_settings_tests }, // Disabled; take too long; re-enable once tests are threaded
+    //{ 15, phase15_settings_tests }, // Disabled for now; take too long
     //{ 15, phase15_input_tests }, // ditto
     //{ 15, phase15_scroll_tests }, // ditto
     //{ 15, phase15_layout_tests }, // ditto
@@ -691,25 +692,194 @@ void test_run_one(const Test* test)
     test_context_fini(ctx);
 }
 
-void test_run_all_impl(const int* phases, int phase_count,
-                       const char** only_ids, int only_count)
+/* ---------------------------------------------------------------- the test pool
+   The filtered tests sit in one list; every worker takes the next pending test,
+   runs it, then takes the next one. `last_take` is the stall anchor: the hand-out
+   happens right after a test finished, so the join gives up 20 s after the last
+   test finished, not 20 s after the list ran out.
+   ---------------------------------------------------------------- */
+
+#define TEST_JOIN_TIMEOUT_MS  20000  /* no test handed out for this long: stalled */
+#define TEST_STALL_EXIT_CODE  7
+
+typedef struct TestPool {
+    const Test** tests;          /* [owned] [1..1] [0..count] the filtered tests        */
+    int count;                   /* tests in `tests`                                   */
+    int next;                    /* index of the next test to hand out                 */
+    char* running;               /* [owned] [1..1] [0..count] non-zero while it runs   */
+    int running_count;           /* tests in progress right now                        */
+    int worker_count;            /* threads feeding the pool                           */
+    CRITICAL_SECTION lock;       /* [lock] next, running, running_count, last_take     */
+    LARGE_INTEGER last_take;     /* QPC reading of the most recent hand-out            */
+} TestPool;
+
+static void test_pool_init(TestPool* pool, const Test** tests, int count, int workers)
 {
+    app_assert(pool != NULL);
+    memset(pool, 0, sizeof(*pool));
+    pool->tests        = tests;
+    pool->count        = count;
+    pool->worker_count = workers;
+    pool->running      = heap_alloc_zero((size_t)count * sizeof(char));
+    InitializeCriticalSection(&pool->lock);
+    gle_warnif(!QueryPerformanceCounter(&pool->last_take));
+}
+
+static void test_pool_fini(TestPool* pool)
+{
+    DeleteCriticalSection(&pool->lock);
+    free(pool->running);
+    free(pool->tests);
+}
+
+/* The next pending test, or -1 when the list is exhausted. Handing one out is
+   what resets the stall timer. */
+static int test_pool_take(TestPool* pool)
+{
+    EnterCriticalSection(&pool->lock);
+    int idx = pool->next < pool->count ? pool->next++ : -1;
+    if (idx >= 0) {
+        pool->running[idx]    = 1;
+        pool->running_count++;
+        gle_warnif(!QueryPerformanceCounter(&pool->last_take));
+    }
+    LeaveCriticalSection(&pool->lock);
+    return idx;
+}
+
+static void test_pool_finish(TestPool* pool, int idx)
+{
+    EnterCriticalSection(&pool->lock);
+    pool->running[idx]    = 0;
+    pool->running_count--;
+    LeaveCriticalSection(&pool->lock);
+}
+
+static DWORD WINAPI test_pool_worker(void* arg)
+{
+    TestPool* pool = (TestPool*)arg;
+
+    /* OLE is per thread: a worker that registers a drop target needs its own
+       OleInitialize, the main thread's does not cover it. */
+    bool ole = SUCCEEDED(OleInitialize(NULL));
+    TRACE_THREAD_CRASHES_BEGIN();
+    for (;;) {
+        int idx = test_pool_take(pool);
+        if (idx < 0) break;
+        test_run_one(pool->tests[idx]);
+        test_pool_finish(pool, idx);
+    }
+    TRACE_THREAD_CRASHES_END("test worker thread");
+    if (ole) OleUninitialize();
+    util_thread_shutdown();   /* this thread's last-error slot */
+    return 0;
+}
+
+/* Joins the workers one exit at a time: the wait ends as soon as any worker is
+   done, and lasts at most as long as the stall deadline leaves. A hand-out moves
+   that deadline, so a run is declared stalled only when no test was handed out for
+   TEST_JOIN_TIMEOUT_MS while a worker is still inside one. The stuck tests are
+   listed and the run ends with TEST_STALL_EXIT_CODE; tests that were never handed
+   out are not part of that list. */
+static void test_pool_join(TestPool* pool, HANDLE* workers)
+{
+    LARGE_INTEGER freq;
+    gle_warnif(!QueryPerformanceFrequency(&freq));
+    if (freq.QuadPart <= 0) freq.QuadPart = 1;
+
+    int live = pool->worker_count;
+    while (live > 0) {
+        EnterCriticalSection(&pool->lock);
+        LARGE_INTEGER now;
+        gle_warnif(!QueryPerformanceCounter(&now));
+        long long left_ms = TEST_JOIN_TIMEOUT_MS
+                          - (now.QuadPart - pool->last_take.QuadPart) * 1000 / freq.QuadPart;
+        if (left_ms <= 0) {
+            printf("\ntest workers stalled: no test handed out for %d s, %d test(s) still running\n",
+                   TEST_JOIN_TIMEOUT_MS / 1000, pool->running_count);
+            for (int i = 0; i < pool->count; ++i)
+                if (pool->running[i])
+                    printf("  still running: %-8s %-42s\n",
+                           pool->tests[i]->id, pool->tests[i]->name);
+            fflush(stdout);
+            LeaveCriticalSection(&pool->lock);
+            exit(TEST_STALL_EXIT_CODE);
+        }
+        LeaveCriticalSection(&pool->lock);
+
+        if (IsDebuggerPresent()) left_ms = INFINITE; /* For when a human is debugging */
+        DWORD done = WaitForMultipleObjects(live, workers, FALSE, (DWORD)left_ms);
+        gle_warnif(done == WAIT_FAILED);
+        if (done >= WAIT_OBJECT_0 && done < WAIT_OBJECT_0 + (DWORD)live) {
+            int idx = (int)(done - WAIT_OBJECT_0);   /* the worker that just exited */
+            gle_warnif(!CloseHandle(workers[idx]));
+            memmove(&workers[idx], &workers[idx + 1],
+                    (size_t)(live - idx - 1) * sizeof(HANDLE));   /* keep the live handles contiguous */
+            --live;
+        }
+        /* WAIT_TIMEOUT: the deadline passed; the next pass re-reads it, which a
+           late hand-out may have moved. */
+    }
+}
+
+void test_run_all_impl(const int* phases, int phase_count,
+                       const char** only_ids, int only_count, int threads)
+{
+    app_assert(threads >= 1);
+
+    /* Collect everything the filter matched: the pool is what the workers pull from. */
+    int total = 0;
+    for (int t = 0; t < (int)countof(g_tables); ++t)
+        for (const Test* test = g_tables[t].tests; test->id; ++test)
+            if ((phase_count == 0 || int_in_list(phases, phase_count, g_tables[t].phase)) &&
+                (only_count == 0 || string_in_list(only_ids, only_count, test->id)))
+                ++total;
+
+    const Test** list = heap_alloc((size_t)total * sizeof(const Test*));
+    int n = 0;
     for (int t = 0; t < (int)countof(g_tables); ++t) {
         if (phase_count > 0 && !int_in_list(phases, phase_count, g_tables[t].phase)) continue;
         for (const Test* test = g_tables[t].tests; test->id; ++test) {
             if (only_count > 0 && !string_in_list(only_ids, only_count, test->id)) continue;
-            test_run_one(test);
+            list[n++] = test;
         }
     }
+    app_assert(n == total);
+
+    /* A worker with no test left to take would only sit idle. */
+    int workers = threads < n ? threads : n;
+    if (workers < 1) workers = 1;
+
+    TestPool pool;
+    test_pool_init(&pool, list, n, workers);
+
+    HANDLE* handles = heap_alloc((size_t)workers * sizeof(HANDLE));
+    for (int i = 0; i < workers; ++i) {
+        HANDLE h = CreateThread(NULL, 0, test_pool_worker, &pool, 0, NULL);
+        if (!h) {
+            char* why = win_error_text(GetLastError());
+            printf("test worker %d could not be started (error %s): it runs on the main thread\n",
+                   i + 1, why);
+            free(why);
+            fflush(stdout);
+            test_pool_worker(&pool);   /* the remaining tests still get run */
+        }
+        handles[i] = h;
+    }
+
+    test_pool_join(&pool, handles);
+    free(handles);
+    test_pool_fini(&pool);
 }
 
 /* The report: the header line and the closing summary are always printed, a
    `FAIL` line always accompanies an assertion failure, a `WARN` line marks a test
    that needed a re-run, and a `PASS` line per test only when `verbose` is set. */
 int test_run_all(const int* phases, int phase_count,
-                 const char** only_ids, int only_count, int times)
+                 const char** only_ids, int only_count, int times, int threads)
 {
     app_assert(times >= 1);
+    app_assert(threads >= 1);
 
     printf("self-test suite: %d test(s)\n", test_total());
     fflush(stdout);
@@ -717,7 +887,7 @@ int test_run_all(const int* phases, int phase_count,
     for (int run = 1; run <= times; ++run) {
         if (times > 1) { printf("run %d of %d\n", run, times); fflush(stdout); }
 
-        test_run_all_impl(phases, phase_count, only_ids, only_count);
+        test_run_all_impl(phases, phase_count, only_ids, only_count, threads);
         fflush(stdout);
 
         /* A failing run, or one where the filter matched nothing, ends the loop. */

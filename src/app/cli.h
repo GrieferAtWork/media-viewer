@@ -24,6 +24,7 @@ typedef struct CliOptions {
     int   only_count;       /* 0 = every id                                             */
     bool  verbose;          /* print PASS lines; implied by --only/--phase              */
     int   times;            /* --times=<N>: run the suite N times, 1 by default         */
+    int   threads;          /* --threads=<N>: tests handed out to N worker threads      */
     bool  perf_log;         /* perf_trace() lines go to a log file next to the exe      */
     char* settings_shot;    /* [0..1] [owned] --settings-shot=<tab>: save PNGs of the   */
                             /* settings window and exit                                   */

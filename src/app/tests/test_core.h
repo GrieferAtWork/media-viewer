@@ -20,8 +20,9 @@
    test that is currently running; every test has a 1 second budget. A test that
    runs past the budget is re-run (state reset again), up to two extra times; it
    counts as a failure only when every attempt is over budget.
-   A crash is not caught by the harness: it unwinds to the guard in main.c,
-   which prints the exception and exits. test_run_all() returns 0 when
+   A crash is caught by the guard around the thread that runs the test (main.c for
+   the main thread, `test_pool_worker()` for a pool worker), which prints the
+   exception and exits. test_run_all() returns 0 when
    everything passed, 1 when something failed and 2 when the phase/id filter
    matched no test at all.
    -------------------------------------------------------------------------- */
@@ -53,9 +54,10 @@ typedef struct Test {
    closing summary are printed either way.
    `times` runs the whole filtered set that many times (>= 1); the first run with
    a failure stops the loop, so the counters in the summary cover the runs that
-   actually took place. */
+   actually took place. `threads` (>= 1) is the number of worker threads the tests are
+    handed out to. */
 int test_run_all(const int* phases, int phase_count,
-                 const char** only_ids, int only_count, int times);
+                 const char** only_ids, int only_count, int times, int threads);
 void test_list(void);
 
 /* Assertion. The message arguments are evaluated only when the predicate fails,

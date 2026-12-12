@@ -9,7 +9,7 @@ tests the optimized build).
 | Phase | IDs | Covers |
 |---|---|---|
 | 0 | T0.1 – T0.9 | harness |
-| 0 | T0.10 – T0.30 | util, command-line parsing |
+| 0 | T0.10 – T0.31 | util, command-line parsing |
 | 1 | T1.1 – T1.21 | config, window geometry |
 | 2 | T2.1 – T2.26 | window shell, dropped files |
 | 3 | T3.1 – T3.12 | format detection |
@@ -72,6 +72,28 @@ When writing one such report, I should NOT overanalyse the issue or get distract
 Actually figuring out the issue will require a process as stated above, so an overly
 verbose analysis wouldn't even be that useful once the process of actually fixing
 the issue starts.
+
+---
+
+### T16.22
+
+```
+  FAIL  T16.22   the shown item's overlay state changed
+```
+
+A cached decode on a loader thread reaches its overlay arm while the test reads the
+overlay state of the shown item.
+
+## Tests that need `--threads 1`
+
+A test that counts a process-wide resource sees the resources held by the tests
+running beside it, so those assertions only hold with a single worker (`doc/harness.md`).
+Observed with `--threads 4`:
+
+- T1.5, T1.11 — the config file/serialisation is compared byte-for-byte
+- T5.8, T5.13, T8.9, T8.56, T8.57, T9.3, T9.6 — live pixel-buffer counts
+- T7.36 — GDI object counts
+- T11.13, T11.31, T11.32 — Scintilla pane counts and class registration
 
 ## Budget issues
 
