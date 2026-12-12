@@ -58,9 +58,9 @@
 #define DBG_memset(p, s) (void)0
 #define TRACE_THREAD_CRASHES_BEGIN() {
 #define TRACE_THREAD_CRASHES_END(thread_name) }
-#else
+#else // WITHOUT_TESTS
 
-/* Custom assert() that  */
+/* Custom assert() that includes info on surrounding test */
 __declspec(noreturn) void _app_assert(const char* expr, const char* file, int line, const char* func);
 #define app_assert(expr) (void)((expr) || (_app_assert(#expr, __FILE__, __LINE__, __func__), 0))
 
@@ -80,10 +80,10 @@ int _test_exception_filter(const char* thread_name, /*DWORD*/unsigned long code)
     __try {
 #define TRACE_THREAD_CRASHES_END(thread_name) \
     } __except (_test_exception_filter(thread_name, GetExceptionCode())) { }
-#endif
+#endif // !WITHOUT_TESTS
 
 
-/* >> gle_warnif(InvalidateRect(...))
+/* >> gle_warnif(!InvalidateRect(...))
  * Print a warning (with GetLastError() info) to stdout if the given `expr` evaluates to `true` */
 #if defined(WITHOUT_TESTS) || !defined(_DEBUG)
 #define gle_warnif(expr) (void)(expr)
