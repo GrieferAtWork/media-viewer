@@ -342,6 +342,17 @@ void loader_pool_clear(void)   // [lock]
 
 /* ----------------------------------------------------------- decode state */
 
+/* How long a decode must be in flight before it arms the "Loading..." overlay. */
+static int overlay_delay_ms(LoaderThread* loader)
+{
+    Config* cfg = window_config(loader->_owner_window);
+    int ms;
+    config_rlock(cfg);
+    ms = cfg->loading_overlay_ms;
+    config_runlock(cfg);
+    return ms;
+}
+
 /* The decoder's cancellation check. Its cookie is the loader: the flags it
    consults belong to the single decode that loader is running. */
 typedef struct DecodeCookie {
@@ -351,7 +362,7 @@ typedef struct DecodeCookie {
 } DecodeCookie;
 
 /* One unit of work of the decode: true when it is no longer wanted. Passing this
-   check is also how the 10 ms "Loading..." mark is noticed: the timer is read
+   check is also how the "Loading..." overlay mark is noticed: the timer is read
    inside the decode, never by a poll or a sleeping thread. */
 bool loader_decode_cancel(LoaderThread* loader)                                 // [lock]
 {
@@ -365,7 +376,7 @@ bool loader_decode_cancel(LoaderThread* loader)                                 
 
     if (stop) return true;
 
-    if (!armed && loader_now_ms(loader) - started >= LOADER_OVERLAY_MS) {
+    if (!armed && loader_now_ms(loader) - started >= overlay_delay_ms(loader)) {
         AcquireSRWLockExclusive(&loader->_lock);
         /* Only an item on screen can arm the overlay: a cached decode shows
            nothing, so it never has one. */

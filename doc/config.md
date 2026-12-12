@@ -127,6 +127,7 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `stream-animations` | true | bool | reject |
 | `shell-thumbnail-cache` | true | bool | reject |
 | `loader-thread-worker-timeout-ms` | 30000 | 1..3600000 | clamp |
+| `loading-overlay-ms` | 10 | 0..60000 (ms) | clamp |
 | `reopen-after-restart` | true | bool | reject |
 | `touchpad-enabled` | true | bool | reject |
 | `touchpad-scale-x` / `touchpad-scale-y` | 1500 / 1500 | 0.0..100000.0 | clamp |

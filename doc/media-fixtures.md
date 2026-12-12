@@ -41,9 +41,9 @@ Values below 16 are pushed up, so no fixture is near-black.
 | `dot.png` | 1x1, seed 3 | libpng | T4.12 |
 | `seed16.png` | 16x16, seed 11 | libpng | T5.3 |
 | `media100x50.ppm` | 100x50, seed 13 | hand-written P6 | T6.1, T6.2, T6.5, T6.13, T6.14, T6.15, T6.20, T6.21 |
-| `media1200x600.ppm` | 1200x600, seed 9 | hand-written P6 | T6.22 |
+| `media1200x600.ppm` | 1200x600, seed 9 | hand-written P6 | T5.2, T6.22 |
 | `clear8.png` | 8x8 RGBA, seed-1 colour, alpha 0 everywhere | libpng | T6.12, T6.18 |
-| `huge.ppm` | 8000x2000, seed 9 | hand-written P6 | T4.12, T4.20, T5.2, T5.4, T5.5, T5.7, T5.8, T5.10, T5.11, T5.12, T5.14, T11.28, T11.33, T11.34, T11.35 |
+| `huge.ppm` | 8000x2000, seed 9 | hand-written P6 | T4.12, T4.20, T5.4, T5.5, T5.7, T5.8, T5.10, T5.11, T5.12, T5.14, T11.28, T11.33, T11.34, T11.35 |
 | `header_only.ppm` | `P6\n8 8\n255\n` - a full header, no pixels | raw bytes | T4.16 |
 | `truncated.png` | first 40 bytes of `seed64.png` | raw copy | T4.11, T4.13 |
 | `truncated.jpg` | `blocks32.jpg` cut 20 bytes past its start-of-scan marker | raw copy | T4.11 |
@@ -229,7 +229,7 @@ subsampled chroma neutral, so a band decodes to exactly that value.
 | `video_noaudio.mkv` | the same picture, no audio stream | T13.5, T13.8, T13.9, T13.10 |
 | `video_long.mkv` | 64x48, 600 frames at 10 fps with audio | T13.6 |
 | `video_100s.mkv` | 32x24, 1000 frames at 10 fps, no audio: a seek bar range past 65535 | T13.14 |
-| `video_big.mkv` | 480x360, 150 frames at 10 fps, no audio: a decode that outlasts the 10 ms overlay mark | T13.19 |
+| `video_big.mkv` | 480x360, 150 frames at 10 fps, no audio: a decode that outlasts the overlay delay | T13.19 |
 | `video_bands.mkv` | 32x24, ten frames at 10 fps, three eight-row bands of flat grey, `yuv420p` | T13.12 |
 | `broken.mkv` | the first 256 bytes of a real MKV - FFmpeg's three truncation messages are asserted by the tests that open it | T12.30, T13.7 |
 | `container.webm/m4v/wmv/mpg/m2ts/ts/ogv/webp` | 32x24, ten frames at 10 fps, muxed into every container the format table routes to FFmpeg, each with the codec that container defaults to (`mpeg2video` for `.mpg`, `libwebp` for `.webp`) - lossy, so only geometry and the arrival of a frame are checked | T3.8, T13.17 |

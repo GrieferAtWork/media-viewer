@@ -281,20 +281,25 @@ static void t5_1_thumbnail_first(Window* win)
     free(path);
 }
 
-/* T5.2 loading_overlay: a decode past 10 ms draws "Loading..." in the media
-   area; once the media is on screen the overlay is gone. */
+/* T5.2 loading_overlay: with the overlay delay set to 0 ms the "Loading..." text
+   is drawn in the media area of any decode still in flight; once the media is on
+   screen the overlay is gone. The delay is set to 0 so the test does not depend
+   on how fast the fixture decodes. */
 static void t5_2_loading_overlay(Window* win)
 {
-    const Config* cfg = app_config(test_app());
-    char* path = fixture_path("huge.ppm");        /* 8000x2000: far past 10 ms */
+    Config* cfg = app_config(test_app());
+    expect(test_config_set_int(cfg, "loading-overlay-ms", 0),
+           "the overlay delay cannot be set to 0");
+
+    char* path = fixture_path("media1200x600.ppm");
     Frame* scene = empty_scene(win, 800, 600);
     int area = media_area_bottom(win);
 
     render_show(window_render(win), path);
     LoaderThread* loader = media_loader(render_media(window_render(win)));
-    expect(loader != NULL, "no pipeline for huge.ppm: %s", util_last_error());
+    expect(loader != NULL, "no pipeline for media1200x600.ppm: %s", util_last_error());
     expect(test_loader_wait_overlay(loader, 2000),
-           "the 8000x2000 decode never passed the %d ms mark", LOADER_OVERLAY_MS);
+           "the decode never armed the overlay with a 0 ms delay");
     expect(loader_status(loader) == LOADER_RUNNING,
            "the decode is %s, so there is nothing in flight to overlay", loader_state(loader));
     expect(!media_has_pixels(render_media(window_render(win))), "the media's pixels arrived before the overlay armed");
@@ -326,8 +331,8 @@ static void t5_2_loading_overlay(Window* win)
            bright, cfg->text_fg[0], cfg->text_fg[1], cfg->text_fg[2]);
     test_frame_free(f);
 
-    expect(test_loader_wait_terminal(loader, 4000), "the 8000x2000 decode never finished");
-    expect(loader_status(loader) == LOADER_LOADED, "the 8000x2000 decode ended %s",
+    expect(test_loader_wait_terminal(loader, 4000), "the 1200x600 decode never finished");
+    expect(loader_status(loader) == LOADER_LOADED, "the 1200x600 decode ended %s",
            loader_state(loader));
     expect(!loader_overlay_armed(loader), "the overlay is still armed once the media is loaded");
     expect(!test_media_loading(render_media(window_render(win))), "the media is still reported as loading");
@@ -346,8 +351,8 @@ static void t5_2_loading_overlay(Window* win)
     free(path);
 }
 
-/* T5.3 no_overlay_for_fast: a small file that decodes under 10 ms never arms
-   the overlay, and nothing but the media itself is drawn. */
+/* T5.3 no_overlay_for_fast: a small file decoded within the default overlay
+   delay never arms the overlay, and nothing but the media itself is drawn. */
 static void t5_3_no_overlay_for_fast(Window* win)
 {
     char* path = fixture_path("seed16.png");
@@ -824,7 +829,7 @@ static void t5_20_loading_text_over_preview(Window* win)
 
     expect(test_loader_wait_thumbnail(loader, 2000), "exif_preview_big.jpg handed over no embedded preview");
     expect(test_loader_wait_overlay(loader, 2000),
-           "the 4000x4000 decode never passed the %d ms mark", LOADER_OVERLAY_MS);
+           "the 4000x4000 decode never armed the overlay");
     expect(loader_status(loader) == LOADER_RUNNING,
            "the decode is %s while its preview is displayed", loader_state(loader));
     expect(media_overlay_wanted(render_media(window_render(win))),

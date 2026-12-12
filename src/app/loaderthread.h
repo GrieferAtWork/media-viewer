@@ -31,8 +31,6 @@ typedef struct Video Video;     /* opaque: the object video.c defines */
    worker sets: no polling, no sleeping. Details: doc/loaderthread.md.
    -------------------------------------------------------------------------- */
 
-#define LOADER_OVERLAY_MS 10   /* a decode still in flight past this arms the overlay */
-
 /* Idle worker threads the pool keeps ready. */
 #define LOADER_WORKER_POOL 3
 
@@ -102,8 +100,8 @@ typedef struct LoaderThread {
     long long        _started_ms;                      /* [lock(_lock)] when the decode began */
     bool             _preview_published;               /* [lock(_lock)] an embedded preview was
                                                       handed over                            */
-    bool             _overlay_armed;                   /* [lock(_lock)] the decode passed the
-                                                      10 ms mark                             */
+    bool             _overlay_armed;                   /* [lock(_lock)] the decode ran past
+                                                      `loading-overlay-ms`                   */
     bool             _first_frame_ready;               /* [lock(_lock)] frame 0 is in a stage */
     bool             _thread_is_up;                    /* [lock(_lock)] the worker is running  */
     bool             _displayed;                       /* [lock(_lock)] this item is on screen:
@@ -166,7 +164,7 @@ bool loader_idle(LoaderThread* loader);                         // [lock] the de
 
 /* One unit of work of the decode: true when it is no longer wanted - the item was
    abandoned or the loader is shutting down. Every pass of it that the decode is
-   still doing arms the "Loading..." overlay once LOADER_OVERLAY_MS have elapsed. */
+   still doing arms the "Loading..." overlay once `loading-overlay-ms` have elapsed. */
 bool loader_decode_cancel(LoaderThread* loader);                // [lock]
 bool loader_overlay_armed(LoaderThread* loader);                // [lock]
 

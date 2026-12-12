@@ -122,6 +122,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"remember-position",        "true"},
     {"remember-video-position",  "true"},
     {"remember-text-position",   "true"},
+    {"loading-overlay-ms",       "10"},
     {"window-x",              "-1"},
     {"window-y",              "-1"},
     {"window-maximized",      "false"},

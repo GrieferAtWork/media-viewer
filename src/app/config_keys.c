@@ -53,6 +53,7 @@ static const ConfigKey g_keys[] = {
     {"reopen-after-restart",  "Restart after reboot",          CFG_BOOL,  "true",    OFF(reopen_after_restart), 0,      0,     false, false, {NULL}, 0, 0, "general", "Behaviour", NULL},
     {"remember-video-position","Remember where a video stopped", CFG_BOOL, "true",   OFF(remember_video_position), 0,   0,     false, false, {NULL}, 0, 0, "general", "Behaviour", NULL},
     {"remember-text-position","Remember the caret line of a text file", CFG_BOOL, "true", OFF(remember_text_position), 0, 0, false, false, {NULL}, 0, 0, "general", "Behaviour", NULL},
+    {"loading-overlay-ms",    "Loading overlay delay",     CFG_INT,     "10",      OFF(loading_overlay_ms),      0,      60000, true,  true,  {NULL}, 0, 0, "general", "Behaviour", NULL},
 
     {"bar-height",            "Control-bar height",        CFG_INT,     "40",      OFF(bar_height),            1,      100000, true, false, {NULL}, 0, 0, "layout", "Bar", NULL},
     {"bar-pad",               "Bar padding",               CFG_INT,     "8",       OFF(bar_pad),               0,      10000, true,  true,  {NULL}, 0, 0, "layout", "Bar", NULL},

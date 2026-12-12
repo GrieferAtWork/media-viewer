@@ -252,7 +252,7 @@ their window is gone.
 ## The "Loading..." overlay
 
 `media_overlay_wanted(m)` is true when the item's loader has its overlay armed -
-the decode passed `LOADER_OVERLAY_MS` (10 ms) - and the item's own media is not on
+the decode has run for at least `loading-overlay-ms` (10 ms by default) - and the item's own media is not on
 screen: `media_item_present(m)` is false, or the pixels displayed are a preview
 (`_preview`).
 A handler decode clears the flag as it publishes its terminal stage; a video decode

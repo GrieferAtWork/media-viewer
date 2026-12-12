@@ -198,7 +198,7 @@ static void t5_11_overlay_comes_and_goes_by_nudge(Window* win)
     expect(loader != NULL, "no pipeline for huge.ppm: %s", util_last_error());
 
     expect(test_loader_wait_overlay(loader, 2000),
-           "the 8000x2000 decode never passed the %d ms mark", LOADER_OVERLAY_MS);
+           "the 8000x2000 decode never armed the overlay");
     expect(loader_status(loader) == LOADER_RUNNING,
            "the decode is %s, so nothing is in flight to overlay",
            loader_state(loader));
@@ -279,7 +279,7 @@ static void t5_12_overlay_over_previous_media(Window* win)
     LoaderThread* second = media_loader(split_side_a(render_split(window_render(win))));
     expect(second != NULL, "navigation produced no pipeline for huge.ppm: %s", util_last_error());
     expect(test_loader_wait_overlay(second, 2000),
-           "the 8000x2000 decode never passed the %d ms mark", LOADER_OVERLAY_MS);
+           "the 8000x2000 decode never armed the overlay");
 
     test_input_pump(win);                                  /* nothing but the nudge repaints */
     ui_invalidate(window_render(win));                                    /* the composite caught up with the pipeline */
@@ -397,7 +397,7 @@ static void t5_14_overlay_shadow(Window* win)
 
     expect(loader != NULL, "no pipeline for huge.ppm: %s", util_last_error());
     expect(test_loader_wait_overlay(loader, 2000),
-           "the 8000x2000 decode never passed the %d ms mark", LOADER_OVERLAY_MS);
+           "the 8000x2000 decode never armed the overlay");
 
     ui_invalidate(window_render(win));
     Frame* f = test_frame_capture(win, window_render(win));

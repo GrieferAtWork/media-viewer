@@ -70,10 +70,10 @@ the issue starts.
 ```
 
 The test waits for the "Loading..." overlay of an 8000x2000 `huge.ppm` decode.
-The overlay arms once the decode is still in flight past `LOADER_OVERLAY_MS` (10
-ms); the decode is only checked for that at the decode loop's cancel callbacks,
+The overlay arms once the decode is still in flight past `loading-overlay-ms` (10
+ms by default); the decode is only checked for that at the decode loop's cancel callbacks,
 so a release build that walks the pixels fast enough can reach the end of the
-file before the first check after the 10 ms mark, and the wait times out.
+file before the first check after that mark, and the wait times out.
 
 ### T11.28
 

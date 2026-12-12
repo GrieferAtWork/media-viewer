@@ -152,6 +152,9 @@ typedef struct Config {
     int window_x;                     /* [valid_if(window_placement_known)] outer origin of the restored window */
     int window_y;                     /* [valid_if(window_placement_known)] likewise */
     bool window_maximized;            /* [valid_if(window_placement_known)] the show state the window was left in */
+    int  loading_overlay_ms;          /* decode time past which a decode still
+                                         in flight arms the "Loading..." overlay:
+                                         0..60000 ms                            */
     ScaleMethod upscale_image;
     ScaleMethod downscale_image;
     ScaleMethod upscale_animation;

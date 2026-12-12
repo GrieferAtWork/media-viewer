@@ -51,7 +51,7 @@ status is published, so a loader seen at rest has already released its worker.
 | `loader_video(loader)` | the `Video` this loader plays, NULL for every other kind |
 | `loader_status(loader)` | `LOADER_PENDING` / `LOADER_RUNNING` / `LOADER_LOADED` / `LOADER_FAILED` |
 | `loader_running(loader)` / `loader_idle(loader)` | decode in flight / terminal |
-| `loader_overlay_armed(loader)` | the decode passed `LOADER_OVERLAY_MS` (10) |
+| `loader_overlay_armed(loader)` | the decode ran at least `loading-overlay-ms` (10 by default) |
 | `test_loader_thread_id(loader)` | the loader's thread id, 0 while it is down |
 | `test_loader_pool_count()` / `test_loader_wait_pool_empty(timeout_ms)` | how many workers are parked / wait until none |
 | `test_loader_pending_stages(loader)` | published stages not yet harvested |
@@ -102,9 +102,9 @@ and freed there. Returns 1 for a decoded media, 0 for an error stage, -1 when ca
 `cancel` is `decode_cancel`, a per-decode wrapper of `loader_decode_cancel(loader)`,
 the predicate every decoder consults at each unit of work. It returns true when
 `_stop_requested` or `_abandoned` is set and otherwise arms
-`_overlay_armed` once the decode's elapsed time passes `LOADER_OVERLAY_MS`. The timer is
+`_overlay_armed` once the decode's elapsed time reaches `loading-overlay-ms`. The timer is
 read *inside* the decode — no timer thread, no polling — so a decode finishing under
-10 ms never arms anything. A handler decode clears `_overlay_armed` before its terminal
+the delay never arms anything. A handler decode clears `_overlay_armed` before its terminal
 stage is published; a video decode does not, because its stage carries geometry only and
 the pane is filled by the first frame the UI thread takes (`doc/media.md`). Elapsed time
 comes from `QueryPerformanceCounter` converted to ms using the
