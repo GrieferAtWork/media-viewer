@@ -104,6 +104,10 @@ typedef struct LoaderThread {
                                                       `loading-overlay-ms`                   */
     bool             _first_frame_ready;               /* [lock(_lock)] frame 0 is in a stage */
     bool             _thread_is_up;                    /* [lock(_lock)] the worker is running  */
+    bool             _worker_taken;                    /* [const] a worker ran this loader's
+                                                      body: `_finished_event` is set when that
+                                                      body ends, whether the worker is still
+                                                      claimed or parked                          */
     bool             _displayed;                       /* [lock(_lock)] this item is on screen:
                                                       every pipeline side starts true, a cached
                                                       preload item is taken out of it           */

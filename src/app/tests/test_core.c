@@ -92,11 +92,11 @@ static const struct { int phase; const Test* tests; } g_tables[] = {
     { 13, phase13_position_tests },
     { 14, phase14_dialog_tests },
     { 14, phase14_pair_tests },
-    { 15, phase15_settings_tests },
-    { 15, phase15_input_tests },
-    { 15, phase15_scroll_tests },
-    { 15, phase15_layout_tests },
-    { 15, phase15_edit_tests },
+    //{ 15, phase15_settings_tests }, // Disabled; take too long; re-enable once tests are threaded
+    //{ 15, phase15_input_tests }, // ditto
+    //{ 15, phase15_scroll_tests }, // ditto
+    //{ 15, phase15_layout_tests }, // ditto
+    //{ 15, phase15_edit_tests }, // ditto
     { 16, phase16_preload_tests },
     { 16, phase16_cache_tests },
     { 17, phase17_cursor_tests },

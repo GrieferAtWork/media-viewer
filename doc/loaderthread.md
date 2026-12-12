@@ -21,13 +21,14 @@ composite pass.
 
 | moment | what happens |
 |---|---|
-| `loader_thread_init` | pops and claims a parked worker, or creates a new thread when the pool is empty. The worker belongs to that `LoaderThread` for its lifetime |
-| `loader_thread_fini` | hands the worker back: parks it if there is room, otherwise tells it to exit, joins it and closes its handles |
+| `loader_thread_init` | pops and claims a parked worker, or creates a new thread when the pool is empty. The worker belongs to that `LoaderThread` until its decode has nothing left to do |
+| `loader_thread_fini` | waits for the worker's body to end, then hands the worker back: parks it if there is room, otherwise tells it to exit, joins it and closes its handles |
 | idle | a parked worker waits for the next claim for `loader-thread-worker-timeout-ms` (30000), then removes itself from the pool (a claim arriving while it leaves is served instead), closes its handles and ends |
 | `loader_pool_clear()` | every parked worker exits, is joined and freed. Called at exit (`shutdown_all`) and by the harness before each test |
 
 A worker is a `LoaderWorker` (`_thread`, `_claim` — auto-reset event —, the
-`LoaderThread` it was claimed for, an exit flag, and the `_sta` flag marking the
+`LoaderThread` it is claimed for (NULL while it sits in the pool), the idle
+timeout it waits with, an exit flag, and the `_sta` flag marking the
 COM (STA) context it opened for the shell thumbnail cache — `doc/thumbcache.md`).
 `worker_loop` waits on `_claim`, runs `loader_thread_body` for the claimed loader,
 then parks again. Claiming, parking and retiring all happen under `g_pool_lock`,
@@ -36,9 +37,14 @@ exit happens outside that lock. Before a worker thread ends — retired by itsel
 or joined by the pool owner — `thumbcache_thread_release()` ends its COM context.
 
 A worker whose loader has no pump left to run hands itself back to the pool
-(`worker_self_park`) only when there is room in it; otherwise it stays attached
-and `loader_thread_fini` joins it. A cached decode parks before its terminal
-status is published, so a loader seen at rest has already released its worker.
+(`worker_self_park`); a full pool makes room for it by dropping an idle parked
+worker, which is woken, joined and freed. A cached decode therefore never keeps
+a worker claimed, and parks before its terminal status is published: a loader
+seen at rest has already released its worker. The body goes on using the loader
+after the park, so `loader_thread_fini` waits for `_finished_event` — set by the
+body at its end — whenever a worker was ever claimed for it. A parked worker
+holds no loader at all: it keeps only the idle timeout read from the config when
+it came back.
 
 | entry point | what it does |
 |---|---|
@@ -169,7 +175,9 @@ still answers `test_loader_first_frame` before its terminal state.
 - `g_pool`/`g_pool_count` and the `_claim` events are guarded by `g_pool_lock`.
 - Config reads from the loader thread use `config_rlock()`/`config_runlock()`.
 - `loader_thread_fini(loader)` sets `_stop_requested`, wakes the pump, waits for
-  `_finished_event`, parks or joins the worker, clears the stages, destroys the playback
+  `_finished_event` (always, once a worker was claimed for the loader: a worker that
+  parked itself is still inside the body that set that event), parks or joins the
+  worker, clears the stages, destroys the playback
   object the worker made, closes the events and fills the instance with `0xCC`. A failed
   `init` leaves the events it did create for the owner's `fini`. The thread's error slot is
   released by `util_thread_shutdown()`.

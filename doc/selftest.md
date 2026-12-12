@@ -26,7 +26,7 @@ tests the optimized build).
 | 13 | T13.1 – T13.26, T13.30 – T13.37 | FFmpeg video, position store |
 | 14 | T14.1 – T14.13 | rename popup, pair rename, Explorer stub |
 | 15 | T15.1 – T15.67 | settings window, widgets, scrolling |
-| 16 | T16.1 – T16.40 | preload cache: the slots around the cursor, the thread cap, cached decodes staying silent |
+| 16 | T16.1 – T16.41 | preload cache: the slots around the cursor, the thread cap, cached decodes staying silent |
 | 17 | T17.1 – T17.25 | cursors, animated cursors |
 
 ## Waiting for asynchronous work

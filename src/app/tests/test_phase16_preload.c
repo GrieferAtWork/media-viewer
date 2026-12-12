@@ -993,6 +993,35 @@ static void t16_30_cache_array_is_the_config_size(Window* win)
     for (int i = 0; i < 12; ++i) free(files[i]);
 }
 
+/* -------------------------------------------------------------- T16.41 */
+
+/* More cached decodes than the parked-worker pool holds: a decode that came to
+   rest leaves its worker in the pool, so none of them keeps a thread the cap
+   still counts. */
+static void t16_41_every_cached_worker_returns_to_the_pool(Window* win)
+{
+    counts(0, 5, 5);
+    char* shown  = still("p16_pool_a.png", 271);
+    char* files[5];
+    const char* order[6];
+    order[0] = shown;
+    for (int i = 0; i < 5; ++i) {
+        char name[32];
+        sprintf(name, "p16_pool%d.png", i + 1);
+        files[i] = still(name, (unsigned int)(272 + i));
+        order[i + 1] = files[i];
+    }
+
+    expect(show_order(win, order, 6, shown), "the first unit never came up");
+    expect(test_split_cached_count(un(win), NULL, NULL) == 5,
+           "%d of the 5 forward slots decoded", test_split_cached_count(un(win), NULL, NULL));
+    expect(test_split_cached_running(un(win)) == 0,
+           "%d ended cached decodes still hold a worker", test_split_cached_running(un(win)));
+
+    free(shown);
+    for (int i = 0; i < 5; ++i) free(files[i]);
+}
+
 /* ---------------------------------------------------------------- the table */
 
 const Test phase16_preload_tests[] = {
@@ -1026,5 +1055,6 @@ const Test phase16_preload_tests[] = {
     INTEGRATION_TEST("T16.28", "a closed order wraps the forward window",             t16_28_wrapping_forward_window),
     INTEGRATION_TEST("T16.29", "preloading does not block the UI",                    t16_29_preload_does_not_block_the_ui),
     INTEGRATION_TEST("T16.30", "the cache array is the config size",                  t16_30_cache_array_is_the_config_size),
+    INTEGRATION_TEST("T16.41", "an ended cached decode holds no worker",              t16_41_every_cached_worker_returns_to_the_pool),
     TEST_TABLE_END
 };
