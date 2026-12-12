@@ -33,7 +33,7 @@ static PosStore* probe_store(void)
 {
     test_posstore_on();
     Config* cfg = app_config(test_app());
-    char* path = test_posstore_path(test_current_id());
+    char* path = test_posstore_path();
     PosStore* store = posstore_create(path, cfg);
     free(path);
     return store;
@@ -117,7 +117,7 @@ static void t13_30_position_round_trip(void)
 static void t13_31_migrations_recorded(void)
 {
     Config* cfg = app_config(test_app());
-    char* path = test_posstore_path(test_current_id());
+    char* path = test_posstore_path();
     PosStore* store = posstore_create(path, cfg);
     expect(store != NULL, "the position store could not be created: %s", util_last_error());
     if (!store) { free(path); return; }
@@ -147,7 +147,7 @@ static void t13_32_foreign_database_rebuilt(void)
 {
     Config* cfg = app_config(test_app());
     test_posstore_on();
-    char* path = test_posstore_path(test_current_id());
+    char* path = test_posstore_path();
 
     /* A file that is not a database at all. */
     expect(heap_write_file(path, "this is not a sqlite file", 22),
@@ -366,7 +366,7 @@ static void t13_37_off_switch_means_no_file(void)
     config_set(cfg, "remember-video-position", "false");
     config_set(cfg, "remember-text-position", "false");
 
-    char* path = test_posstore_path(test_current_id());
+    char* path = test_posstore_path();
     PosStore* store = posstore_create(path, cfg);
     expect(store != NULL, "the position store could not be created: %s", util_last_error());
     if (store) {

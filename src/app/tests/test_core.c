@@ -471,27 +471,24 @@ void test_posstore_on(void)
     config_set(cfg, "remember-text-position",  "true");
 }
 
-/* One database per test thread: doc/harness.md. Caller frees the string. */
-char* test_posstore_path(const char* tag)
+/* One database per test thread, in that test's private directory: doc/harness.md.
+   Caller frees the string. */
+char* test_posstore_path(void)
 {
-    char* name = heap_format("positions-%s-%lu.db", tag, GetThreadId(GetCurrentThread()));
-    char* path = heap_join_path(selftest_dir(), name);
-    free(name);
-    return path;
+    return test_private_path("positions.db");
 }
 
 /* Every integration window gets its own database file, so a remembered position
    can never come from another test - the file is only opened once something is
    actually written to it. */
-static void test_posstore_pin(Window* win, const char* tag)
+static void test_posstore_pin(Window* win)
 {
     app_assert(win != NULL);
-    app_assert(tag != NULL);
 
     PosStore* store = window_posstore(win);
     if (!store) return;
 
-    char* path = test_posstore_path(tag);
+    char* path = test_posstore_path();
     if (!path || !test_posstore_set_path(store, path))
         expect(false, "the position store could not be moved to its own file");
     free(path);
@@ -510,7 +507,7 @@ static void run_test(const Test *test)
                 expect(false, "the test window could not be created");
                 return;
             }
-            test_posstore_pin(win, test->id);
+            test_posstore_pin(win);
             ((void(*)(Window*))test->fn)(win);
             window_destroy(win);
             break;

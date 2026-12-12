@@ -111,8 +111,8 @@ unwinds to `main.c`'s `__try/__except`, which prints the code and stops the run.
 - `INTEGRATION_TEST(id, name, fn)` — `void fn(Window* win)`: `run_test()` creates the
   window with `window_create(NULL)`, passes it in, and destroys it afterwards. The
   window brings its own pipeline, bar, menu, view order and pad session, so no test
-  sees another's state. Its position store is pointed at `positions-<ID>-<thread id>.db`
-  in `build\selftest\` before the test runs, so a remembered position never comes from
+  sees another's state. Its position store is pointed at `positions.db` in its
+  private directory before the test runs: a remembered position never comes from
   another test and the database beside the exe is never used. A test that must control
   the window itself (custom title, close/rebuild) takes no parameter and is registered
   as a `UNIT_TEST`.
@@ -124,8 +124,8 @@ the documented defaults; it then pins every `default-zoom-*` key to
 `0`, so no test sees a background decode it did not ask for. It also pins
 `remember-video-position` and `remember-text-position` to `false`: the position
 database is never opened unless a test switches those back on with
-`test_posstore_on()`. `test_posstore_path(tag)` builds the per-test file name
-(`positions-<tag>-<thread id>.db`), so separate tests never share one.
+`test_posstore_on()`. `test_posstore_path()` is that test's own `positions.db`, in
+`build\selftest\media\private-<test id>-<thread id>`, so separate tests never share one.
 A test that changes the config does not restore it: the next attempt starts from the
 defaults again. `test_close_scene()` frees the captured frame.
 

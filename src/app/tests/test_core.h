@@ -117,16 +117,16 @@ int       test_ink_extent(const Frame* f, int y0, int y1, int* left, int* right)
 /* ---------------------------------------------------------------- position store
    Both remember-* switches are off for every test, so the position database is
    touched by nothing unless a test asks for it. Every integration window starts
-   with its store pointed at a file named after the test id and the thread that
-   runs it, so a remembered position never comes from another test and the
-   database beside the exe is never used.
+   with its store pointed at `positions.db` in its own private directory: no test
+   reads another's remembered position, and the database beside the exe is never
+   used.
 
    test_posstore_on(): switch remembering on for the running test.
-   test_posstore_path(): the self-test database file for `tag`. Heap string; the
-   caller frees it.
+   test_posstore_path(): `positions.db` in the running test's private directory.
+   Heap string; the caller frees it.
 */
 void      test_posstore_on(void);
-char*     test_posstore_path(const char* tag);
+char*     test_posstore_path(void);
 
 /* ---------------------------------------------------------------- private files
    A file a test writes, rewrites or deletes lives in its own directory:
