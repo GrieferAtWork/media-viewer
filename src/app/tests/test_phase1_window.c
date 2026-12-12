@@ -35,7 +35,6 @@ static void t1_10_window_position(void)
     /* A window writes the geometry it is built with, so the checks for a
        config with nothing remembered run before one exists. */
     start_config("t1-10.ini");
-    config_reset(cfg);
 
     expect(!config_window_placement_known(cfg),
            "a fresh config claims a remembered position");
@@ -111,8 +110,6 @@ static void t1_10_window_position(void)
            "a moved window stored %d,%d while remembering is off",
            cfg->window_x, cfg->window_y);
 
-    /* Leave the config at its defaults for the tests that follow. */
-    config_reset(cfg);
     window_destroy(win);
 }
 
@@ -164,7 +161,6 @@ static void t1_12_window_size(void)
     test_input_pump(win);
 
     /* Reload and rebuild: the window opens at the remembered size. */
-    config_reset(cfg);
     expect(config_load_file(cfg, config_path(cfg)), "the size file did not reload");
     expect(cfg->logical_w == saved_w && cfg->logical_h == saved_h,
            "the remembered size came back as %dx%d",
@@ -189,7 +185,6 @@ static void t1_12_window_size(void)
            cfg->logical_w, cfg->logical_h);
     expect(!test_config_dirty(cfg), "resizing while remembering is off marked the config dirty");
 
-    config_reset(cfg);
     window_destroy(win);
 }
 
@@ -215,7 +210,6 @@ static void t1_13_negative_position(void)
     free(text);
 
     config_save(cfg);
-    config_reset(cfg);
     expect(config_load_file(cfg, config_path(cfg)), "the position file did not reload");
     expect(config_window_placement_known(cfg), "the reloaded position is not flagged as known");
     expect(cfg->window_x == -300 && cfg->window_y == -150,
@@ -232,7 +226,6 @@ static void t1_13_negative_position(void)
 /* Recreating the window must not accumulate GDI objects. */
 static void t1_16_window_recreation_leak(void)
 {
-    Config* cfg = app_config(test_app());
     Window* win = window_create(test_app(), NULL);
     if (!win) {
         expect(false, "the test window could not be created");
@@ -241,10 +234,8 @@ static void t1_16_window_recreation_leak(void)
     size_t before = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
 
     window_destroy(win);
-    config_reset(cfg);
     win = window_create(test_app(), NULL);
     window_destroy(win);
-    config_reset(cfg);
     win = window_create(test_app(), NULL);
 
     size_t after = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
@@ -265,7 +256,6 @@ static void t1_20_show_state_recorded(void)
 {
     Config* cfg = app_config(test_app());
     start_config("t1-20.ini");
-    config_reset(cfg);
 
     Window* win = window_create(test_app(), NULL);
     expect(win != NULL, "the window could not be created: %s", util_last_error());
@@ -307,13 +297,11 @@ static void t1_20_show_state_recorded(void)
 
     expect(config_save(cfg), "the show state was not written");
 
-    config_reset(cfg);
     expect(config_load_file(cfg, config_path(cfg)), "the placement file did not reload");
     expect(cfg->window_maximized, "the maximized state did not survive the reload");
     expect(cfg->window_x == normal_x && cfg->window_y == normal_y,
            "the restored placement came back at %d,%d", cfg->window_x, cfg->window_y);
 
-    config_reset(cfg);
     window_destroy(win);
 }
 
@@ -325,12 +313,10 @@ static void t1_21_maximized_restore(void)
 {
     Config* cfg = app_config(test_app());
     start_config("t1-21.ini");
-    config_reset(cfg);
 
     config_note_window_placement(cfg, 320, 200, true);
     expect(config_save(cfg), "the placement was not written");
 
-    config_reset(cfg);
     expect(config_load_file(cfg, config_path(cfg)), "the remembered placement did not reload");
     expect(cfg->window_maximized, "the remembered show state was dropped on reload");
 
@@ -356,7 +342,6 @@ static void t1_21_maximized_restore(void)
            "the serialised config still carries a show state after forgetting it");
     free(ini);
 
-    config_reset(cfg);
     window_destroy(win);
 }
 

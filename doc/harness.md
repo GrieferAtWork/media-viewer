@@ -117,17 +117,17 @@ unwinds to `main.c`'s `__try/__except`, which prints the code and stops the run.
   the window itself (custom title, close/rebuild) takes no parameter and is registered
   as a `UNIT_TEST`.
 
-Before every test `test_reset_state()` clears the worker pool (`loader_pool_clear()`),
-resets the config to the documented defaults, pins every `default-zoom-*` key to
+Before every test attempt `test_attempt()` clears the worker pool (`loader_pool_clear()`)
+and rebuilds the app (`test_context_reset()`), which starts from a fresh config holding
+the documented defaults; it then pins every `default-zoom-*` key to
 `100` and pins `preload-prev-count`, `preload-next-count` and `preload-threads` to
 `0`, so no test sees a background decode it did not ask for. It also pins
 `remember-video-position` and `remember-text-position` to `false`: the position
 database is never opened unless a test switches those back on with
 `test_posstore_on()`. `test_posstore_path(tag)` builds the per-test file name
 (`positions-<tag>-<thread id>.db`), so separate tests never share one.
-`test_close_scene()` frees
-the captured frame, resets the config, re-applies the zoom
-pin, sets the status placeholder and resizes the window to the configured logical size.
+A test that changes the config does not restore it: the next attempt starts from the
+defaults again. `test_close_scene()` frees the captured frame.
 
 Every test function is `static`; helpers shared between files are the exceptions:
 general ones in `test_core.c` (`test_`), fixtures in `fixtures.c` (`fixture_`),

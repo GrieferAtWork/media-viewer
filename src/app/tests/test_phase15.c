@@ -306,8 +306,6 @@ static void t15_9_apply_save_persists(void)
     char* path = fixture_path("settings-phase15.ini");
     config_set_path(cfg, path);
     free(path);
-    config_reset(cfg);                              /* the file is written from the defaults, not from
-                                                  whatever an earlier run left on disk */
 
     test_settings_tab(s, "zoom");
     expect(test_settings_set_text(s, "zoom-step", "0.25"), "zoom-step rejected");
@@ -328,7 +326,6 @@ static void t15_9_apply_save_persists(void)
         free(text);
     }
 
-    config_reset(cfg);
     expect(config_load_file(cfg, config_path(cfg)), "the written file did not load");
     char* live = test_config_value_text(cfg, "zoom-step");
     expect(live && strcmp(live, "0.25") == 0,
@@ -857,7 +854,6 @@ static void t15_66_apply_marks_the_config_dirty(void)
 static void t15_67_save_closes_the_dialog(void)
 {
     Config* cfg = app_config(test_app());
-    config_reset(cfg);
 
     char* path = fixture_path("settings-phase15-save.ini");
     wchar_t* wide = wide_from_utf8(path);

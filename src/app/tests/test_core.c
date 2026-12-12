@@ -425,8 +425,8 @@ static void run_test(const Test *test)
 static bool test_attempt(const Test *test, long long *elapsed_out)
 {
     TestContext* ctx = test_context();
-    loader_pool_clear(); /* no worker thread is parked      */
-    test_context_reset(ctx);
+    loader_pool_clear(); /* no worker thread is parked */
+    test_context_reset(ctx); /* Also resets config to defaults */
     Config* cfg = app_config(test_app());
     config_set(cfg, "default-zoom-image",     "100");
     config_set(cfg, "default-zoom-animation", "100");

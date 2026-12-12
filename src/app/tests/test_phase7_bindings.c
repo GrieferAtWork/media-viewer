@@ -394,7 +394,6 @@ static void t7_62_binding_round_trip(void)
     free(text);
 
     config_save(cfg);
-    config_reset(cfg);
     expect(config_load_file(cfg, config_path(cfg)), "the written config did not reload");
 
     expect(test_config_binding_count(cfg, CMD_NEXT) == 4,

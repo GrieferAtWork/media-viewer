@@ -91,8 +91,8 @@ const char* selftest_media_dir(void);
    test_scene(): a fixture loaded through media_load, then test_open_scene.
    test_scene_logical(): the same with a logical window size, so band and
    control geometry can be asserted in logical pixels at any DPI.
-   test_close_scene(): free the frame, reset the config, restore the default
-   window size.
+   test_close_scene(): free the captured frame.
+
    test_press(): execute a command `times` times.
    test_reset_view_zoom(item): put the item's view back at the default zoom of
    its media class.

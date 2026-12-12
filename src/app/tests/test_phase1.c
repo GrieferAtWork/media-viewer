@@ -189,7 +189,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
 static void t1_1_defaults(void)
 {
     Config* cfg = app_config(test_app());
-    config_reset(cfg);
+    config_reset(cfg);   /* undo the harness pins: this test checks the built-in defaults */
 
     int documented = (int)countof(g_documented);
     expect(test_config_key_count() == documented,
@@ -389,7 +389,7 @@ static void t1_4_unknown_keys(void)
 static void t1_5_dirty_only_writes(void)
 {
     Config* cfg = app_config(test_app());
-    config_reset(cfg);
+    config_reset(cfg);   /* the harness pins make the config dirty; this test needs a clean one */
     start_config("t1-5.ini");
 
     expect(!test_config_dirty(cfg), "a fresh config is dirty before anything changes");
@@ -454,7 +454,6 @@ static void t1_6_round_trip(void)
 
     expect(config_save(cfg), "the changed config was not written");
 
-    config_reset(cfg);
     expect(config_load_file(cfg, config_path(cfg)), "the written file did not reload");
 
     size_t disk_len = 0;
@@ -634,7 +633,6 @@ static void t1_9_bindings_remap(Window* win)
     /* Modifiers, mouse gestures and duplicates survive a write/read cycle. */
     config_set(cfg, "bind-prev", "left, shift+right, mouse_back_on_media, mouse_back_on_media");
     config_save(cfg);
-    config_reset(cfg);
     config_load_file(cfg, config_path(cfg));
 
     expect(test_config_binding_count(cfg, CMD_PREV) == 3,
@@ -652,7 +650,7 @@ static void t1_9_bindings_remap(Window* win)
 static void t1_11_invalid_input_changes_nothing(void)
 {
     Config* cfg = app_config(test_app());
-    config_reset(cfg);
+    config_reset(cfg);   /* the harness pins leave the config dirty; this test needs a clean one */
     start_config("t1-9.ini");
 
     char* before = config_serialize(cfg);

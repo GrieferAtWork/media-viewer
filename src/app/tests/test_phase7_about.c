@@ -202,7 +202,7 @@ static void t7_77_about_follows_config(Window* win)
     test_press(win, CMD_ABOUT, 1);
     AboutWindow* about = window_about(win);
     expect(about != NULL, "F1 did not open the About window: %s", util_last_error());
-    if (!about) { config_reset(cfg); return; }
+    if (!about) return;
 
     int icon, header;
     expect(test_about_header(about, &icon, &header), "the About window has no header band");
@@ -221,7 +221,6 @@ static void t7_77_about_follows_config(Window* win)
     expect(ink_rows >= 2, "the header letters %d lines in the configured text colour", ink_rows);
 
     window_close_about(win);
-    config_reset(cfg);
 }
 
 /* -------------------------------------------------------------- T7.78 */

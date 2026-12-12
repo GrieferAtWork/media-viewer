@@ -507,8 +507,6 @@ static void t13_11_backdrop_tracks_view(Window* win)
     expect(changed == 0, "panning back changed %d pixels", changed);
     test_frame_free(c);
     test_frame_free(e);
-
-    config_reset(cfg);
 }
 
 /* ------------- T13.12 a video panned above the top edge scales its visible rows */
@@ -634,8 +632,6 @@ static void t13_13_a_frame_leaves_the_backdrop(Window* win)
     expect_region_is(f, 0, 0, kTintW - 1, kTintH - 1, 0x11, 0x22, 0x33, 255,
                      "the pan did not repaint the backdrop beside the media rect");
     test_frame_free(f);
-
-    config_reset(cfg);
 }
 
 

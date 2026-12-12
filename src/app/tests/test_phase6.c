@@ -940,7 +940,7 @@ static void t6_40_auto_fit(Window* win)
     test_close_scene(win, f);
 
     /* A media larger than the area behaves exactly like Fit. */
-    config_set(cfg, "default-zoom-image", "auto-fit");   /* test_close_scene restored the harness pin */
+    config_set(cfg, "default-zoom-image", "auto-fit");
     f = test_scene(win, "media1200x600.ppm", 400, 400);
     ui_invalidate(window_render(win));
     expect(transform_mode(media_view(render_media(window_render(win)))) == ZOOM_AUTO_FIT, "auto-fit was not the mode after the reset, got %d",
