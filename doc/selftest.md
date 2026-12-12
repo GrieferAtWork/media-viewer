@@ -130,6 +130,27 @@ state is already gone when the capture is read. Passing alone.
 The reload re-decodes on a loader thread; under load the media object is not yet
 back on the pipeline when the size is read. Passing alone, `f5` reloads normally.
 
+### T5.2
+
+```
+  FAIL  T5.2     the decode never armed the overlay with a 0 ms delay
+  FAIL  T5.2     the decode is loaded, so there is nothing in flight to overlay
+  FAIL  T5.2     the overlay ink spans columns 0..799; the text box is 340..459
+  FAIL  T5.2     the overlay ink spans rows 0..539; the text box is 258..281
+```
+
+The decode finishes inside the attempt's budget on a loaded machine, so the overlay is
+already gone when the ink is read. Passing alone.
+
+### T8.6
+
+```
+  FAIL  T8.6     the decode published no stage
+```
+
+The reader on the loader thread is ahead of the test's wait under load, so the stage
+is past the "in flight" point when it is read. Passing alone.
+
 ## Budget issues
 
 These tests are often seen with the `budget exceeded on all 3 attempts` failure. Report here and move on.

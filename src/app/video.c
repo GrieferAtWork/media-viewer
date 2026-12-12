@@ -654,7 +654,9 @@ bool test_video_wait_seek(Video* video, int target_ms, int timeout_ms)   // [loc
         if (GetTickCount64() - start > (unsigned long long)timeout_ms) break;
         gle_warnif(!ResetEvent(v->_frames_ready));
         wake_decoder(v);
-        if (WaitForSingleObject(v->_frames_ready, 200) == WAIT_TIMEOUT) break;
+        /* A frame not queued yet is not a give-up: the round is re-woken and the
+           wait runs to its timeout. */
+        gle_warnif(WaitForSingleObject(v->_frames_ready, 200) == WAIT_FAILED);
     }
 
     AcquireSRWLockShared(&v->_lock);

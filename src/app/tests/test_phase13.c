@@ -208,7 +208,13 @@ static void t13_4_audio_samples(Window* win)
     video_set_volume(video, 50);
     expect(video_volume(video) == 50, "the volume is %d", video_volume(video));
     video_seek(video, 0);
-    expect(test_video_wait_seek(video, 0, 500), "the restart after the seek decoded nothing");
+    expect(test_video_wait_seek(video, 0, 500), "the restart after the seek decoded nothing: %s",
+           video_error(video));
+    /* The picture at the target says nothing about the sound: the PCM of the
+       restarted run is decoded on the loader thread and has to reach the
+       lookahead before the sink is measured. */
+    expect(test_video_wait_lookahead(video, 900), "the restarted run decoded no lookahead: %s",
+           video_error(video));
 
     before = test_audio_sample_count();
     test_video_settle(win);
