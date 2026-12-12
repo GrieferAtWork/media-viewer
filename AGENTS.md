@@ -106,6 +106,7 @@ A general-purpose image/video/text viewer application for Windows.
 - `/out`: `media-viewer-X.exe` binary goes here
 - `/build/app*/...`: Object files for app
 - `/build/tools/<name>/...`: Object files for tools
+- `/build/temp`: Temporary scripts, logs, etc.
 - `/doc`: Implementation documentation
 - `/doc/index.md`: Overview of documentation
 - `/doc/tasks/...`: Implementation plans and tasks (by implementer, for implementer)
@@ -138,7 +139,7 @@ A general-purpose image/video/text viewer application for Windows.
 	- Never mention changes or past behavior in documentation or source code.
 - Run tests with `test.bat` first, `test.bat --release` second.
 - Don't directly run `media-viewer-X.exe -selftest` from the CLI. It is a `/SUBSYSTEM:WINDOWS` program, so powershell/cmd will not wait for it to exit before returning control. Instead, use `test.bat` or run it as `start /wait ...`. In pwsh, use `Start-Process ... -Wait`.
-	- Do NOT filter output. Unless you pass `--verbose`, only message from failing tests are included, alongside a summary.
+	- NEVER filter output. Unless you pass `--verbose`, `--phase` or `--only`, only message from failing tests are included, alongside a summary. If you need to filter, ALWAYS output to a file so non-reproducible errors cann be reviewed.
 	- ONLY run tests (`--only TX.Y`) / phases (`--phase N`) you're actually interested in. The entire test-suite should only be run during verification before commit.
 - If something doesn't work, add debug logs (remove once no longer needed), check which API(s) return errors, read their documentation, and go from there.
 	- Always translate `GetLastError()` with `win_error_text()`
