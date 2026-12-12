@@ -10,7 +10,10 @@
 /* --------------------------------------------------------------------------
    icons.c - command glyphs embedded in the exe as ICON resources (ids from
    icon_ids.h). Ink is in RGB, coverage in alpha; icon_draw() blends through a
-   shared scratch DIB because GDI has no alpha blending. doc/icons.md.
+   shared scratch DIB because GDI has no alpha blending. The glyph cache and
+   that scratch surface live in one process-wide store whose lock every entry
+   point takes itself, so drawing from several windows on several threads is
+   safe. doc/icons.md.
    -------------------------------------------------------------------------- */
 
 /* The application icon (resource id 1 in src/app/res.rc), taken from the image
@@ -35,25 +38,27 @@ int icon_id_for_zoom_mode(ZoomMode mode);
 int icon_id_for_command(Command cmd);
 
 /* Paint the glyph of an icon resource id (icon_ids.h) at (x,y) in the given
-    ink, blended over what `dc` already shows there. */
+    ink, blended over what `dc` already shows there. [lock]: safe from any
+    thread. */
 bool icon_draw_id(HDC dc, int icon_id, int x, int y, int size,
                   unsigned char ink_r, unsigned char ink_g, unsigned char ink_b);
 
 /* Paint a command's glyph at (x,y) in the given ink, blended over what `dc`
-   already shows there. */
+   already shows there. [lock] */
 bool icon_draw(HDC dc, Command cmd, int x, int y, int size,
                unsigned char ink_r, unsigned char ink_g, unsigned char ink_b);
 
 /* Same, with the ink chosen so it contrasts with the pixels already in the
    rectangle: dark ink on a light face, light ink on a dark one. `dim` mixes
    that ink `dim` percent towards the face - 0 for full strength, 60 is the
-   dimming a disabled control uses. */
+   dimming a disabled control uses. [lock] */
 bool icon_draw_contrast_id(const Config* cfg, HDC dc, int icon_id, int x, int y, int size,
                             int dim);
 bool icon_draw_contrast(const Config* cfg, HDC dc, Command cmd, int x, int y, int size,
                          int dim);
 
-/* Release the scratch surface used for blending. */
+/* Release the scratch surface used for blending: called once, at process exit,
+   after every window is gone. */
 void icons_shutdown(void);
 
 

@@ -75,14 +75,24 @@ typedef struct IconImage {
     size_t               mask_stride;
 } IconImage;
 
-static IconImage g_icons[ICON_ID_MAX + 1];
+/* --------------------------------------------------------------------------
+   The glyph store: one process-wide singleton holding the image cache and the
+   scratch surface blending shares. `_lock` guards every field below it, so
+   windows painted on different threads take turns. doc/object.md.
+   -------------------------------------------------------------------------- */
+typedef struct IconStore {
+    SRWLOCK           _lock;                       /* guards every field below */
+    IconImage         _images[ICON_ID_MAX + 1];    /* [lock(_lock)] one per icon resource id */
+    HDC               _scratch_dc;                 /* [0..1] [owned] [lock(_lock)] the surface glyphs are blended on */
+    HBITMAP           _scratch_dib;                /* [0..1] [owned] [lock(_lock)] the bitmap that DC selects */
+    unsigned char*    _scratch_bits;               /* [lock(_lock)] [0.._scratch_w * _scratch_h * 4] the DIB pixels */
+    int               _scratch_w, _scratch_h;      /* [lock(_lock)] size of the surface */
+} IconStore;
 
-/* Scratch surface big enough for the largest glyph drawn so far. */
-static HDC            g_scratch_dc    = NULL;   /* [0..1] [owned] the surface glyphs are blended on */
-static HBITMAP        g_scratch_dib   = NULL;   /* [0..1] [owned] the bitmap that DC selects        */
-static unsigned char* g_scratch_bits  = NULL;   /* [0..g_scratch_w * g_scratch_h * 4] the DIB pixels */
-static int            g_scratch_w     = 0;
-static int            g_scratch_h     = 0;
+static IconStore g_store = { SRWLOCK_INIT };
+
+#define store_lock()   AcquireSRWLockExclusive(&g_store._lock)
+#define store_unlock() ReleaseSRWLockExclusive(&g_store._lock)
 
 static int luminance(int r, int g, int b)
 {
@@ -149,12 +159,13 @@ static int cell_coverage(const IconImage* ic, int x, int y, int size)
 }
 
 /* The image for a command at a glyph size: the system helper picks the group's
-   image best fitting `size`; the data is part of the executable image. */
-static const IconImage* icon_image(int icon_id, int size)
+   image best fitting `size`; the data is part of the executable image. The
+   store must be locked by the caller. */
+static const IconImage* store_image(IconStore* s, int icon_id, int size)
 {
     if (icon_id <= 0 || icon_id > ICON_ID_MAX || size <= 0) return NULL;
 
-    IconImage* ic = &g_icons[icon_id];
+    IconImage* ic = &s->_images[icon_id];
     if (ic->data && ic->size == size) return ic;
 
     HMODULE mod = GetModuleHandle(NULL);
@@ -199,18 +210,20 @@ int icon_square_size(int w, int h, int margin_logical, UINT dpi)
     return side > 0 ? side : 0;
 }
 
-/* The scratch surface, grown when a bigger glyph is drawn. */
-static unsigned char* scratch_surface(int w, int h)
+/* The scratch surface, grown when a bigger glyph is drawn. The store must be
+   locked by the caller. */
+static unsigned char* store_scratch(IconStore* s, int w, int h)
 {
-    if (!g_scratch_dc) g_scratch_dc = CreateCompatibleDC(NULL);
-    if (!g_scratch_dc) return NULL;
-    if (g_scratch_w >= w && g_scratch_h >= h) return g_scratch_bits;
+    if (!s->_scratch_dc) s->_scratch_dc = CreateCompatibleDC(NULL);
+    if (!s->_scratch_dc) return NULL;
+    if (s->_scratch_w >= w && s->_scratch_h >= h) return s->_scratch_bits;
 
-    if (g_scratch_dib) {
-        gle_warnif(!DeleteObject(g_scratch_dib));
-        g_scratch_dib = NULL;
-        g_scratch_bits = NULL;
-        g_scratch_w = g_scratch_h = 0;
+    if (s->_scratch_dib) {
+        gle_warnif(!DeleteObject(s->_scratch_dib));
+        s->_scratch_dib  = NULL;
+        s->_scratch_bits = NULL;
+        s->_scratch_w    = 0;
+        s->_scratch_h    = 0;
     }
 
     BITMAPINFO bmi;
@@ -222,30 +235,31 @@ static unsigned char* scratch_surface(int w, int h)
     bmi.bmiHeader.biBitCount    = 32;
     bmi.bmiHeader.biCompression = BI_RGB;
 
-    g_scratch_dib = CreateDIBSection(g_scratch_dc, &bmi, DIB_RGB_COLORS,
-                                     (void**)&g_scratch_bits, NULL, 0);
-    if (!g_scratch_dib) { g_scratch_bits = NULL; return NULL; }
-    gle_warnif(SelectObject(g_scratch_dc, g_scratch_dib) == HGDI_ERROR);
-    g_scratch_w = w;
-    g_scratch_h = h;
-    return g_scratch_bits;
+    s->_scratch_dib = CreateDIBSection(s->_scratch_dc, &bmi, DIB_RGB_COLORS,
+                                       (void**)&s->_scratch_bits, NULL, 0);
+    if (!s->_scratch_dib) { s->_scratch_bits = NULL; return NULL; }
+    gle_warnif(SelectObject(s->_scratch_dc, s->_scratch_dib) == HGDI_ERROR);
+    s->_scratch_w = w;
+    s->_scratch_h = h;
+    return s->_scratch_bits;
 }
 
 /* Release the scratch surface. The icon images themselves are part of the
-   executable image and are never freed. */
+   executable image and are never freed. Called once, at process exit, when no
+   window paints any more. */
 void icons_shutdown(void)
 {
-    if (g_scratch_dib) {
-        gle_warnif(SelectObject(g_scratch_dc, NULL) == HGDI_ERROR);
-        gle_warnif(!DeleteObject(g_scratch_dib));
-        g_scratch_dib  = NULL;
-        g_scratch_bits = NULL;
-        g_scratch_w    = 0;
-        g_scratch_h    = 0;
+    if (g_store._scratch_dib) {
+        gle_warnif(SelectObject(g_store._scratch_dc, NULL) == HGDI_ERROR);
+        gle_warnif(!DeleteObject(g_store._scratch_dib));
+        g_store._scratch_dib  = NULL;
+        g_store._scratch_bits = NULL;
+        g_store._scratch_w    = 0;
+        g_store._scratch_h    = 0;
     }
-    if (g_scratch_dc) {
-        gle_warnif(!DeleteDC(g_scratch_dc));
-        g_scratch_dc = NULL;
+    if (g_store._scratch_dc) {
+        gle_warnif(!DeleteDC(g_store._scratch_dc));
+        g_store._scratch_dc = NULL;
     }
 }
 
@@ -267,18 +281,31 @@ static void blend_ink(unsigned char* surface, int stride, const IconImage* ic, i
     }
 }
 
+/* Blend a glyph into the `size` x `size` box at (x, y) of `dc`. The store is
+   locked for the whole round trip: the scratch surface is the one shared
+   between threads, so a draw keeps it to itself from the blit in to the blit
+   back out. */
+static bool draw_glyph(IconStore* s, HDC dc, int icon_id, int x, int y, int size,
+                       unsigned char ink_r, unsigned char ink_g, unsigned char ink_b)
+{
+    const IconImage* ic = store_image(s, icon_id, size);
+    unsigned char* surface = store_scratch(s, size, size);
+    if (!ic || !surface) return false;
+
+    if (BitBlt(s->_scratch_dc, 0, 0, size, size, dc, x, y, SRCCOPY) != TRUE) return false;
+    blend_ink(surface, s->_scratch_w, ic, size, ink_r, ink_g, ink_b);
+    return BitBlt(dc, x, y, size, size, s->_scratch_dc, 0, 0, SRCCOPY) == TRUE;
+}
+
 bool icon_draw_id(HDC dc, int icon_id, int x, int y, int size,
                   unsigned char ink_r, unsigned char ink_g, unsigned char ink_b)
 {
     if (!dc || size <= 0) return false;
 
-    const IconImage* ic = icon_image(icon_id, size);
-    unsigned char* surface = scratch_surface(size, size);
-    if (!ic || !surface) return false;
-
-    if (BitBlt(g_scratch_dc, 0, 0, size, size, dc, x, y, SRCCOPY) != TRUE) return false;
-    blend_ink(surface, g_scratch_w, ic, size, ink_r, ink_g, ink_b);
-    return BitBlt(dc, x, y, size, size, g_scratch_dc, 0, 0, SRCCOPY) == TRUE;
+    store_lock();
+    bool ok = draw_glyph(&g_store, dc, icon_id, x, y, size, ink_r, ink_g, ink_b);
+    store_unlock();
+    return ok;
 }
 
 int icon_id_for_command(Command cmd)
@@ -296,18 +323,23 @@ bool icon_draw(HDC dc, Command cmd, int x, int y, int size,
 
 bool icon_draw_contrast_id(const Config* cfg, HDC dc, int icon_id, int x, int y, int size, int dim)
 {
-    if (!dc || size <= 0) return false;
+    if (!cfg || !dc || size <= 0) return false;
 
-    const IconImage* ic = icon_image(icon_id, size);
-    unsigned char* surface = scratch_surface(size, size);
-    if (!ic || !surface) return false;
-    if (BitBlt(g_scratch_dc, 0, 0, size, size, dc, x, y, SRCCOPY) != TRUE) return false;
+    store_lock();
+
+    const IconImage* ic = store_image(&g_store, icon_id, size);
+    unsigned char* surface = store_scratch(&g_store, size, size);
+    if (!ic || !surface) { store_unlock(); return false; }
+    if (BitBlt(g_store._scratch_dc, 0, 0, size, size, dc, x, y, SRCCOPY) != TRUE) {
+        store_unlock();
+        return false;
+    }
 
     long long sum = 0;
     int fr = 0, fg = 0, fb = 0;
-    for (int y = 0; y < size; ++y) {
-        for (int x = 0; x < size; ++x) {
-            const unsigned char* p = surface + ((size_t)y * (size_t)g_scratch_w + (size_t)x) * 4;
+    for (int yy = 0; yy < size; ++yy) {
+        for (int xx = 0; xx < size; ++xx) {
+            const unsigned char* p = surface + ((size_t)yy * (size_t)g_store._scratch_w + (size_t)xx) * 4;
             sum += luminance(p[2], p[1], p[0]);
             fr += p[2];
             fg += p[1];
@@ -341,8 +373,11 @@ bool icon_draw_contrast_id(const Config* cfg, HDC dc, int icon_id, int x, int y,
         ib = (ib * (100 - d) + fb * d) / 100;
     }
 
-    blend_ink(surface, g_scratch_w, ic, size, (unsigned char)ir, (unsigned char)ig, (unsigned char)ib);
-    return BitBlt(dc, x, y, size, size, g_scratch_dc, 0, 0, SRCCOPY) == TRUE;
+    blend_ink(surface, g_store._scratch_w, ic, size, (unsigned char)ir, (unsigned char)ig, (unsigned char)ib);
+    bool ok = BitBlt(dc, x, y, size, size, g_store._scratch_dc, 0, 0, SRCCOPY) == TRUE;
+
+    store_unlock();
+    return ok;
 }
 
 bool icon_draw_contrast(const Config* cfg, HDC dc, Command cmd, int x, int y, int size, int dim)
@@ -367,12 +402,17 @@ int icon_id_for_zoom_mode(ZoomMode mode)
 #ifndef WITHOUT_TESTS
 bool test_icon_mask_id(int icon_id, int size, unsigned char* out)
 {
-    const IconImage* ic = icon_image(icon_id, size);
-    if (!ic || !out) return false;
+    if (!out) return false;
+
+    store_lock();
+    const IconImage* ic = store_image(&g_store, icon_id, size);
+    if (!ic) { store_unlock(); return false; }
 
     for (int y = 0; y < size; ++y)
         for (int x = 0; x < size; ++x)
             out[(size_t)y * size + x] = (unsigned char)cell_coverage(ic, x, y, size);
+
+    store_unlock();
     return true;
 }
 

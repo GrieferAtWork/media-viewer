@@ -9,9 +9,13 @@ Every command with a control carries a glyph embedded in the executable.
 32, 48, 64 and 96 px images. Commands whose action belongs to a dialog that is not on
 screen (`CMD_NONE`, `CMD_RENAME_CONFIRM`, `CMD_RENAME_CANCEL`, `CMD_SETTINGS_CLOSE`)
 have no glyph and no id. `src/app/icons.c` maps each `Command` to its id, and
-`icon_image()` asks the system which image of the group best fits the requested size
+`store_image()` asks the system which image of the group best fits the requested size
 (`LookupIconIdFromDirectoryEx`) and caches it per id — the resource data is part of
 the executable image and is used in place. The cache is sized by `ICON_ID_MAX`.
+
+Cache and scratch surface sit in one process-wide `IconStore`; its `_lock` guards
+every field and each entry point takes it itself, so a glyph drawn by one window
+on one thread never sees another window's half-blended scratch.
 
 Five ids have no control-bar button: `CMD_ICON_ZOOM_AUTO`, `CMD_ICON_ZOOM_FIT`,
 `CMD_ICON_ZOOM_FILL`, `CMD_ICON_ZOOM_HUNDRED` and `CMD_ICON_ZOOM_CUSTOM`. They are the
@@ -74,7 +78,8 @@ source pixels into the cell grid of the requested size, so a glyph is always
 
 GDI has no alpha blending: the destination rectangle is BitBlt'd into one
 reused scratch DIB, every cell mixed as `dst = (dst*(255-a) + ink*a)/255`, and
-the rectangle blitted back.
+the rectangle blitted back. The store lock is held for that whole round trip,
+so the scratch never grows or is replaced under a draw in progress.
 
 ## Ink choice
 

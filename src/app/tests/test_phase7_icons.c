@@ -1078,6 +1078,104 @@ static void t7_87_seek_glyphs_point_the_right_way(void)
            back_left, fwd_left, back_right, fwd_right);
 }
 
+/* --------------------------------------------------------------- T7.98 */
+
+/* The glyph cache and the scratch surface are shared by every window, so
+    windows painted on different threads take turns: each draw ends up exactly
+    as it would have on its own, whatever size its glyph asks for. */
+typedef struct GlyphThread {
+    Surface              s;                    /* its own surface to paint on */
+    Command              cmd;
+    int                  size;
+    int                  ink[3];
+    const unsigned char* mask;                 /* coverage taken before the run */
+    int                  rounds;
+    bool                 ok;
+} GlyphThread;
+
+static DWORD WINAPI glyph_thread(void* arg)
+{
+    TRACE_THREAD_CRASHES_BEGIN();
+    GlyphThread* t = (GlyphThread*)arg;
+    t->ok = true;
+
+    for (int i = 0; i < t->rounds; ++i) {
+        surface_fill(&t->s, 120, 160, 200);
+        if (!icon_draw(t->s.dc, t->cmd, 0, 0, t->size, t->ink[0], t->ink[1], t->ink[2]))
+            t->ok = false;
+    }
+    TRACE_THREAD_CRASHES_END("glyph-draw test thread");
+    return 0;
+}
+
+static void t7_98_glyphs_survive_concurrent_draws(void)
+{
+    static const Command cmds[4]   = { CMD_PREV, CMD_NEXT, CMD_ZOOM_IN, CMD_SETTINGS };
+    static const int     sizes[4]  = { 32, 48, 64, 96 };
+    static const int     inks[4][3] = { {255,0,0}, {0,255,0}, {0,0,255}, {255,255,0} };
+    static unsigned char masks[4][96 * 96];
+    GlyphThread threads[4];
+    HANDLE      joined[4];
+
+    for (int i = 0; i < 4; ++i) {
+        expect(test_icon_mask(cmds[i], sizes[i], masks[i]),
+               "no glyph for command %d at %d px", (int)cmds[i], sizes[i]);
+        if (!surface_open(sizes[i], sizes[i], 120, 160, 200, &threads[i].s)) {
+            expect(false, "the test surface could not be created");
+            return;
+        }
+        threads[i].cmd   = cmds[i];
+        threads[i].size  = sizes[i];
+        threads[i].ink[0] = inks[i][0];
+        threads[i].ink[1] = inks[i][1];
+        threads[i].ink[2] = inks[i][2];
+        threads[i].mask  = masks[i];
+        threads[i].rounds = 20;
+        threads[i].ok    = false;
+
+        joined[i] = CreateThread(NULL, 0, glyph_thread, &threads[i], 0, NULL);
+        expect(joined[i] != NULL, "the glyph thread could not be started");
+    }
+
+    for (int i = 0; i < 4; ++i) {
+        DWORD waited = WaitForSingleObject(joined[i], 2000);
+        expect(waited == WAIT_OBJECT_0, "glyph thread %d did not finish (%d)", i, (int)waited);
+        gle_warnif(!CloseHandle(joined[i]));
+    }
+
+    for (int i = 0; i < 4; ++i) {
+        expect(threads[i].ok, "thread %d reported a failed draw", i);
+
+        int wrong = 0;
+        for (int y = 0; y < threads[i].size; ++y) {
+            for (int x = 0; x < threads[i].size; ++x) {
+                int a = threads[i].mask[(size_t)y * threads[i].size + x];
+                int er = (120 * (255 - a) + threads[i].ink[0] * a) / 255;
+                int eg = (160 * (255 - a) + threads[i].ink[1] * a) / 255;
+                int eb = (200 * (255 - a) + threads[i].ink[2] * a) / 255;
+                int r, g, b;
+                surface_pixel(&threads[i].s, x, y, &r, &g, &b);
+                if (r != er || g != eg || b != eb) ++wrong;
+            }
+        }
+        expect(wrong == 0, "thread %d left %d wrong pixels for its glyph", i, wrong);
+        surface_close(&threads[i].s);
+    }
+
+    /* The cache came out of the run unchanged: the masks read afterwards are
+       the masks read before it. */
+    for (int i = 0; i < 4; ++i) {
+        unsigned char after[96 * 96];
+        expect(test_icon_mask(cmds[i], sizes[i], after),
+               "the glyph of command %d at %d px is gone after the run",
+               (int)cmds[i], sizes[i]);
+        int differs = 0;
+        for (int i2 = 0; i2 < sizes[i] * sizes[i]; ++i2)
+            if (after[i2] != masks[i][i2]) ++differs;
+        expect(differs == 0, "the cache for command %d changed in %d cells", (int)cmds[i], differs);
+    }
+}
+
 const Test phase7_icon_tests[] = {
     INTEGRATION_TEST("T7.28", "every command with a control carries an embedded glyph", t7_28_embedded_glyphs),
     UNIT_TEST("T7.29", "the glyph size comes from box, margin and DPI", t7_29_glyph_size_rules),
@@ -1094,5 +1192,6 @@ const Test phase7_icon_tests[] = {
     INTEGRATION_TEST("T7.63", "the exe carries an application icon and the window class uses it", t7_63_application_icon_is_registered),
     INTEGRATION_TEST("T7.64", "the window icons match the icon sizes of the monitor DPI", t7_64_window_icons_follow_the_monitor_dpi),
     UNIT_TEST("T7.87", "the seek glyphs point the way the run jumps", t7_87_seek_glyphs_point_the_right_way),
+    UNIT_TEST("T7.98", "glyphs drawn from several threads at once stay exact", t7_98_glyphs_survive_concurrent_draws),
     TEST_TABLE_END,
 };
