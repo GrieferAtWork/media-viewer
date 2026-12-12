@@ -776,12 +776,19 @@ static void t1_15_values_that_do_not_fit(void)
 static volatile LONG g_lock_reads      = 0;
 static volatile LONG g_lock_inconsist = 0;
 
+/* Helper threads get the config they must read as an argument: the test context
+   is per-thread, so a spawned thread cannot reach `test_app()`. */
+typedef struct ConfigReader {
+    Config* cfg;       /* [1..1] the config the thread locks           */
+    int     rounds;
+} ConfigReader;
+
 static DWORD WINAPI config_reader_thread(void* arg)
 {
-    Config* cfg = app_config(test_app());
-    const int iterations = (int)(size_t)arg;
+    ConfigReader* r = (ConfigReader*)arg;
 
-    for (int i = 0; i < iterations; ++i) {
+    for (int i = 0; i < r->rounds; ++i) {
+        Config* cfg = r->cfg;
         config_rlock(cfg);
 
         /* normalize() guarantees both; a torn read could break either. */
@@ -804,31 +811,36 @@ static DWORD WINAPI config_reader_thread(void* arg)
    readers hold the lock at the same time. */
 static volatile LONG g_shared_held = 0;
 
+typedef struct SharedReader {
+    Config*  cfg;      /* [1..1] the config both readers lock         */
+    HANDLE*  events;   /* [first_in, second_in]                       */
+} SharedReader;
+
 static DWORD WINAPI shared_reader_second(void* arg)
 {
-    Config* cfg = app_config(test_app());
-    HANDLE* events = (HANDLE*)arg;   /* [first_in, second_in] */
+    const SharedReader* r = (const SharedReader*)arg;
+    Config* cfg = r->cfg;
 
-    if (WaitForSingleObject(events[0], 2000) != WAIT_OBJECT_0) return 1;
+    if (WaitForSingleObject(r->events[0], 2000) != WAIT_OBJECT_0) return 1;
 
     config_rlock(cfg);
     InterlockedIncrement(&g_shared_held);
-    gle_warnif(!SetEvent(events[1]));
+    gle_warnif(!SetEvent(r->events[1]));
     config_runlock(cfg);
     return 0;
 }
 
 static DWORD WINAPI shared_reader_first(void* arg)
 {
-    Config* cfg = app_config(test_app());
-    HANDLE* events = (HANDLE*)arg;   /* [first_in, second_in] */
+    const SharedReader* r = (const SharedReader*)arg;
+    Config* cfg = r->cfg;
 
     config_rlock(cfg);
     InterlockedIncrement(&g_shared_held);
-    gle_warnif(!SetEvent(events[0]));
+    gle_warnif(!SetEvent(r->events[0]));
 
     /* Shared acquisition succeeds while this reader still holds the lock. */
-    DWORD got = WaitForSingleObject(events[1], 2000);
+    DWORD got = WaitForSingleObject(r->events[1], 2000);
     config_runlock(cfg);
     return got == WAIT_OBJECT_0 ? 0 : 1;
 }
@@ -843,8 +855,9 @@ static void t1_17_lock_serializes_reads_and_writes(void)
        stuck and the count at 1. */
     HANDLE events[2] = { CreateEvent(NULL, TRUE, FALSE, NULL),
                          CreateEvent(NULL, TRUE, FALSE, NULL) };
-    HANDLE a = CreateThread(NULL, 0, shared_reader_first, events, 0, NULL);
-    HANDLE b = CreateThread(NULL, 0, shared_reader_second, events, 0, NULL);
+    SharedReader shared = { cfg, events };
+    HANDLE a = CreateThread(NULL, 0, shared_reader_first, &shared, 0, NULL);
+    HANDLE b = CreateThread(NULL, 0, shared_reader_second, &shared, 0, NULL);
     expect(a != NULL && b != NULL, "could not start the shared readers");
 
     DWORD wa = WaitForSingleObject(a, 2000);
@@ -858,8 +871,8 @@ static void t1_17_lock_serializes_reads_and_writes(void)
     expect(g_shared_held == 2, "only %d readers got the shared lock",
            (int)g_shared_held);
 
-    HANDLE reader = CreateThread(NULL, 0, config_reader_thread,
-                                 (void*)(intptr_t)3000, 0, NULL);
+    ConfigReader reader_args = { cfg, 3000 };
+    HANDLE reader = CreateThread(NULL, 0, config_reader_thread, &reader_args, 0, NULL);
     char* why = win_error_text(GetLastError());
     expect(reader != NULL, "could not start the reader thread (error %s)", why);
     free(why);

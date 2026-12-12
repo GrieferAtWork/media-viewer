@@ -162,9 +162,11 @@ These tests are often seen with the `budget exceeded on all 3 attempts` failure.
 - T15.55
 - T15.56
 - T15.59
+- T15.60
 - T15.61
 - T15.66
 - T15.72
 - T15.74
 - T15.75
+- T15.76
 - T16.10
