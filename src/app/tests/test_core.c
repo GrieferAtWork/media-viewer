@@ -120,7 +120,7 @@ static void record_failure(const char* message)
     }
 
     ctx->failure_count++;
-    test_context_printf("  FAIL  %-8s %s\n", test_current_id(), message);
+    test_context_printf("  FAIL  %-8s %s\n", ctx->current_id, message);
     fflush(stdout);
 }
 
@@ -182,7 +182,8 @@ static void dump_failure_frame(const Frame* f, int x0, int y0, int x1, int y1)
         mark_red(copy, f->w, f->h, x1, y);
     }
 
-    char* name = heap_format("fail-%s.png", test_current_id());
+    const char* id = test_context()->current_id;
+    char* name = heap_format("fail-%s.png", id);
     char* path = name ? heap_join_path(selftest_dir(), name) : NULL;
     if (path) test_write_png_rgba(path, f->w, f->h, copy);
     free(name);
@@ -232,8 +233,6 @@ void expect_region_is(const Frame* f, int x0, int y0, int x1, int y1,
 
 void test_probe_begin(void) { TestContext* ctx = test_context(); ctx->probe_depth++; ctx->probe_failures = 0; }
 int  test_probe_end(void)   { TestContext* ctx = test_context(); if (ctx->probe_depth > 0) ctx->probe_depth--; return ctx->probe_failures; }
-
-const char* test_current_id(void) { return test_context()->current_id; }
 
 static long long live_elapsed_ms(void)
 {
@@ -325,7 +324,8 @@ void test_private_clean(void)
 
 static char* private_dir_rel(void)
 {
-    const char* id = test_current_id();
+    TestContext* ctx = test_try_getcontext();
+    const char* id = ctx ? ctx->current_id : NULL;
     if (!id || !*id) id = "shared";
     return heap_format("private-%s-%lu", id, (unsigned long)GetCurrentThreadId());
 }
@@ -795,15 +795,15 @@ int _test_exception_filter(const char* thread_name, /*DWORD*/unsigned long code)
         test_context_flush(ctx); /* Print any partial output of failing test */
     _test_report_context();
     if (stubs_active()) {
-        const char* last_test = test_current_id();
-        if (last_test && !*last_test) last_test = NULL;
-        if (!last_test) last_test = "before first test / after last test";
         if (!thread_name) { /* Main thread... */
+           const char* last_test = ctx ? ctx->current_id : NULL;
+           if (last_test && !*last_test) last_test = NULL;
+           if (!last_test) last_test = "before first test / after last test";
             printf("self-test aborted at <%s>: exception 0x%08lx (%s)\n",
                    last_test, (unsigned long)code, exception_name(code));
         } else {
-            printf("self-test aborted at <%s>: exception 0x%08lx (%s)\n",
-                   last_test, (unsigned long)code, exception_name(code));
+            printf("self-test aborted due to crash in thread <%s>: exception 0x%08lx (%s)\n",
+                   thread_name, (unsigned long)code, exception_name(code));
         }
         printf("subsequent tests are skipped.\n");
         fflush(stdout);
